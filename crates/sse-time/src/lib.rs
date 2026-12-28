@@ -21,6 +21,7 @@ pub mod series;
 pub mod spin;
 pub mod star;
 pub mod white_dwarf;
+pub mod worlds;
 
 #[cfg(test)]
 mod aged_pairs_tests;
@@ -52,3 +53,5 @@ mod spin_tests;
 mod tests;
 #[cfg(test)]
 mod white_dwarf_tests;
+#[cfg(test)]
+mod worlds_tests;

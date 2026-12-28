@@ -197,6 +197,27 @@ pub fn survey_world(
     ground(s, Level::Survey, body, seed, epoch_gyr, opts)
 }
 
+/// The climate zones and extremes of a surveyed world under another climate
+/// of its own (TP11), `sea` whether any of its sea is left: read off the same
+/// ground, where a sea's dry floor is land like any other. None where it has
+/// none today (a giant).
+pub fn climate_map_under(
+    sv: &Survey,
+    climate: &WorldClimate,
+    sea: bool,
+) -> Option<crate::climate_map::ClimateMap> {
+    let now = sv.climate_map.as_ref()?;
+    let mut heights = sv.atlas.heights(1);
+    Some(crate::climate_map::climate_map_over(
+        &sv.settings.climate,
+        climate,
+        &crate::plates::Grid::new(now.n),
+        sv.envelope.reference_radius_m.max(1.0),
+        sea && now.code.contains(&0),
+        |d| heights.at(d),
+    ))
+}
+
 /// The Orbit detail level of `body` (S16): the one atlas every screen reads.
 pub fn orbit_world(
     s: &SurfaceSettings,
@@ -424,13 +445,13 @@ fn chain(
         .with_landforms(s, e.gravity_m_s2);
     // L7: on a real world the zones and extremes read the measured land and heights, not the generated plate run.
     let climate_map = match atlas.measured() {
-        Some(mw) => crate::climate_map::climate_map_measured(
+        Some(mw) => crate::climate_map::climate_map_over(
             &s.climate,
             &climate,
             &crate::plates::Grid::new(w.climate_map.n),
             e.reference_radius_m.max(1.0),
             w.climate_map.code.contains(&0),
-            mw,
+            |d| mw.height(d, 1),
         ),
         None => w.climate_map.clone(),
     };

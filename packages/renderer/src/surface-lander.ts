@@ -9,11 +9,13 @@
 // sized from its height alone. Where the lander is the party's own ship (LR6b), the caller passes the ship's model
 // (ship-mesh.ts `shipMesh`, from its design) and its style's albedos as `ship`: it stands on its tail, its drive
 // down, at its own length, its lamps on its sides near the ground.
-import { flashAt, hueOf } from "./ground-built.ts";
+import type { SurfaceLook } from "./materials/gpu-material.ts";
+import { flashAt, hueOf, chartMaterials, outline } from "./ground-built.ts";
 import type { ShipLamp } from "./running-lights.ts";
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, LatheGeometry, Matrix4, Mesh, Quaternion, SphereGeometry, Vector2, Vector3, DoubleSide, type Material } from "three";
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, LatheGeometry, type LineSegments, Matrix4, Mesh, Quaternion, SphereGeometry, Vector2, Vector3, DoubleSide, type Material } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { Fn, abs, cameraPosition, dot, exp, float, mix, normalWorld, normalize, positionLocal, positionWorld, sin, step, fract, uniform, uv, vec3, vec4 } from "three/tsl";
+import { disposeWireEdges } from "./wire-look.ts";
 import { LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO } from "../../ui-contract/src/index.ts";
 import type { ShipMesh, Surface } from "./ship-mesh.ts";
 import { STOCK_LEG } from "./lander-rest.ts";
@@ -33,6 +35,8 @@ export interface LanderShip {
   /** How it is painted (livery.ts `standardLivery` with its design's `look` over it; absent: plain), and the library its materials are read from. */
   livery?: Livery;
   library?: Library;
+  /** Whose hull it is: the same name wears the same panels everywhere. */
+  name?: string;
   /** Its own lamps when it stands on its tail (a belly lander names its own): added to the stock ones, in its build's frame. */
   lamps?: ShipLamp[];
 }
@@ -85,9 +89,12 @@ export interface LanderFlight {
 
 /** How the surface paints: a lit surface of an albedo, an emitter of a radiance, and the diagram looks' ink. */
 export interface LanderPaint {
-  lit(albedo: Node<"vec3">): Node<"vec4">;
+  /** `look`: how it shines and which way it faces at the pixel, where it is more than plain paint. */
+  lit(albedo: Node<"vec3">, look?: SurfaceLook): Node<"vec4">;
   glow(radiance: Node<"vec3">): Node<"vec4">;
   ink: Node<"vec4">;
+  /** The diagram's paper: what fills a thing drawn as an outline there. */
+  paper: Node<"vec4">;
   /** What a clear pane sends back, its share as the opacity. */
   glass?: Node<"vec4">;
 }
@@ -95,8 +102,12 @@ export interface LanderPaint {
 export interface LanderOnGround {
   readonly group: Group;
   set(pose: LanderPose | null): void;
-  /** Each frame: the scene is drawn about the eye, so the lander is placed relative to it; the look picks the paint. */
-  place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null): void;
+  /**
+   * Each frame: the scene is drawn about the eye, so the lander is placed relative to it; the look picks the paint.
+   * Seen from `aboard`, its own bow wave and flames are the window's to draw (gpu-window.ts), and a screen that draws
+   * the ground in lines draws none of the ship round the eye.
+   */
+  place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null, aboard?: boolean): void;
   /** The lamps' places in the site's frame, for tests and marks: a tail lander's five stock ones, then its own. */
   lamps(): [number, number, number][];
   /** Its base in the site's metres: the middle of the face its engines are on, and how wide. */
@@ -137,9 +148,10 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   inkMat.colorNode = paint.ink;
   const inkWire = new MeshBasicNodeMaterial({ wireframe: true });
   inkWire.colorNode = paint.ink;
+  const { paper, inkLine } = chartMaterials(paint);
 
   const geoms: BufferGeometry[] = [];
-  const parts: { mesh: Mesh; lit: Material; lamp?: boolean; dressed?: Material }[] = [];
+  const parts: { mesh: Mesh; lit: Material; lamp?: boolean; dressed?: Material; line?: LineSegments }[] = [];
   const stock = new Group();
   const add = (g: BufferGeometry, lit: Material, at: [number, number, number], rot?: [number, number, number], lamp = false) => {
     geoms.push(g);
@@ -284,7 +296,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   // The ship's own model, when set: built once per ship, its parts painted like the stock shape's.
   const own = new Group();
   group.add(own);
-  let ownParts: { mesh: Mesh; lit: Material; lamp?: number; small?: boolean }[] = [];
+  let ownParts: { mesh: Mesh; lit: Material; lamp?: number; small?: boolean; line?: LineSegments }[] = [];
   let ownLamps: { at: [number, number, number]; l?: ShipLamp }[] = [];
   /** The materials of its coloured and flashing lamps, one for each way of burning. */
   const burns = new Map<string, { mat: MeshBasicNodeMaterial; on: { value: number }; l: ShipLamp }>();
@@ -309,6 +321,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   let ownStates: { entry: Group; landed: Group } | null = null;
   const dropOwn = () => {
     for (const p of ownParts) {
+      disposeWireEdges(p.mesh.geometry);
       p.mesh.geometry.dispose();
       if (!p.lamp) p.lit.dispose();
       p.mesh.removeFromParent();
@@ -365,7 +378,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       mesh.geometry.setAttribute("facing", own(plate.normals));
       mesh.geometry.setAttribute("tint", new BufferAttribute(new Float32Array(3 * n).map((_, i) => LANDER_HULL_ALBEDO * [1, 0.97, 0.9][i % 3]!), 3));
     }
-    stockPaint = liveryPaint(d.library, standardLivery(d.name, plate, "tail"), BODY.z0 * height_m, "tail");
+    stockPaint = liveryPaint(d.library, standardLivery(d.name, plate, "tail"), BODY.z0 * height_m, { stance: "tail", name: d.name });
     const lit = new MeshBasicNodeMaterial();
     lit.colorNode = finish(stockPaint.albedo("plate"));
     for (const b of bodies) b.dressed = lit;
@@ -376,7 +389,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     const H = hi[2] - lo[2];
     const mid = b.feet.reduce((a, f) => a + f[0] / b.feet.length, 0);
     const own01 = (p: readonly number[]): [number, number, number] => [(p[0]! - mid) / H, p[1]! / H, (p[2]! - lo[2]) / H];
-    ownPaint = liveryPaint(sh.library, sh.livery ?? {}, b.hull[0][2]);
+    ownPaint = liveryPaint(sh.library, sh.livery ?? {}, b.hull[0][2], { name: sh.name ?? "" });
     const painted = (cover: Cover) => {
       const lit = new MeshBasicNodeMaterial({ side: DoubleSide });
       const seen = finish(ownPaint!.albedo(cover));
@@ -418,7 +431,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     const [lo, hi] = sh.mesh.bounds;
     const len = hi[0] - lo[0];
     if (!(len > 0)) return;
-    if (sh.library && sh.livery) ownPaint = liveryPaint(sh.library, sh.livery, sh.mesh.hull_bounds[0][0], "tail");
+    if (sh.library && sh.livery) ownPaint = liveryPaint(sh.library, sh.livery, sh.mesh.hull_bounds[0][0], { stance: "tail", name: sh.name ?? "" });
     // Ship x (stern to bow) becomes up; its y and z the ground's east and north: a turn of the axes, so faces keep their winding.
     for (const [surface, b] of Object.entries(sh.mesh.surfaces) as [Surface, NonNullable<ShipMesh["surfaces"][Surface]>][]) {
       const n = b.positions.length / 3;
@@ -465,13 +478,15 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   };
 
   let pose: LanderPose | null = null;
+  let flaming = false;
   let look = "";
   const tilt = new Quaternion();
   /** The lander's own frame in the site's metres (for its lamps' places). */
   const frame = new Matrix4();
   const paintFor = (l: string) => {
-    for (const p of parts) p.mesh.material = l === "true" ? (p.dressed ?? p.lit) : l === "wireframe" ? inkWire : inkMat;
-    for (const p of ownParts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : inkMat;
+    for (const p of parts) p.mesh.material = l === "true" ? (p.dressed ?? p.lit) : l === "wireframe" ? inkWire : p.lamp ? inkMat : paper;
+    for (const p of ownParts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : p.lamp ? inkMat : paper;
+    for (const p of [...parts, ...ownParts]) if (!p.lamp) outline(p, inkLine, l === "3d");
     for (const p of flown) p.mesh.material = l === "true" ? p.lit : l === "wireframe" || p.glows ? inkWire : inkMat;
   };
   return {
@@ -505,7 +520,6 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       if (fl) group.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), (-p.heading_deg * Math.PI) / 180).premultiply(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(...fl.up).normalize()));
       for (const l of legs) l.leg.visible = l.pad.visible = !fl || fl.legs_out;
       if (ownStates) (ownStates.entry.visible = !!fl && !fl.engines_down), (ownStates.landed.visible = !ownStates.entry.visible);
-      flight.visible = !!fl;
       flight.scale.set(base.long ?? base.r, base.r, base.r);
       // A belly lander's own tiles glow; the air stands off them as it does off any face.
       face.visible = !ownStates;
@@ -517,7 +531,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       canopy.position.set(0, 0, 0.9);
       const bright = (v: readonly [number, number, number] | undefined) => !!v && Math.max(...v) > 0;
       sheath.visible = bright(fl?.sheath);
-      flames.visible = bright(fl?.flame);
+      flaming = bright(fl?.flame);
       uFace.value.set(...(fl?.face ?? NONE));
       uSheath.value.set(...(fl?.sheath ?? NONE));
       uFlame.value.set(...(fl?.flame ?? NONE));
@@ -536,8 +550,11 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       lampR = on ? lr : 0;
       for (const q of ownParts) if (q.lamp) q.mesh.scale.setScalar(lampR * q.lamp);
     },
-    place(eye, l, t_s = null) {
+    place(eye, l, t_s = null, aboard = false) {
       if (!pose) return;
+      group.visible = pose.height_m > 0 && !(aboard && l !== "true");
+      flight.visible = !!pose.flight && !aboard;
+      flames.visible = flaming && !aboard;
       for (const b of burns.values()) b.on.value = flashAt(b.l.flash_s, t_s, b.l.lit);
       group.position.set(pose.at_m[0] - eye[0], pose.at_m[1] - eye[1], pose.ground_m - eye[2]);
       // A running light is seen from far past where its glass is wider than a dot, so it never draws smaller than one.
@@ -563,8 +580,8 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       for (const b of burns.values()) b.mat.dispose();
       for (const b of bodies) b.dressed?.dispose();
       stockPaint?.dispose();
-      for (const g of geoms) g.dispose();
-      for (const m of [hullTrue, legTrue, lampMat, inkMat, inkWire, faceMat, sheathMat, flameMat, clothMat]) m.dispose();
+      for (const g of geoms) (disposeWireEdges(g), g.dispose());
+      for (const m of [hullTrue, legTrue, lampMat, inkMat, inkWire, paper, inkLine, faceMat, sheathMat, flameMat, clothMat]) m.dispose();
     },
   };
 }

@@ -9,13 +9,12 @@
  "elements": [
   {
    "key": "thrust",
-   "part": "hull-section-six",
+   "part": "fan.for-all-mankind-parts.sojourner-class-thrust",
    "placements": [
     {
      "from": "1994-07-01",
      "length_m": 3.0,
-     "radius_m": 3.6,
-     "paint": "#4A4E53"
+     "radius_m": 3.6
     }
    ],
    "src": "show",
@@ -24,7 +23,7 @@
   },
   {
    "key": "tank",
-   "part": "tank-10m",
+   "part": "fan.for-all-mankind-parts.sojourner-class-tank",
    "placements": [
     {
      "from": "1994-07-01",
@@ -32,8 +31,7 @@
      "place": "front",
      "length_m": 22.0,
      "radius_m": 4.2,
-     "fuel": "hydrogen",
-     "paint": "#D3D0C6"
+     "fuel": "hydrogen"
     }
    ],
    "src": "show",
@@ -42,7 +40,7 @@
   },
   {
    "key": "leg-1",
-   "part": "landing-leg",
+   "part": "fan.for-all-mankind-parts.sojourner-class-leg",
    "placements": [
     {
      "from": "1994-07-01",
@@ -60,7 +58,7 @@
   },
   {
    "key": "leg-2",
-   "part": "landing-leg",
+   "part": "fan.for-all-mankind-parts.sojourner-class-leg",
    "placements": [
     {
      "from": "1994-07-01",
@@ -78,7 +76,7 @@
   },
   {
    "key": "leg-3",
-   "part": "landing-leg",
+   "part": "fan.for-all-mankind-parts.sojourner-class-leg",
    "placements": [
     {
      "from": "1994-07-01",
@@ -96,7 +94,7 @@
   },
   {
    "key": "leg-4",
-   "part": "landing-leg",
+   "part": "fan.for-all-mankind-parts.sojourner-class-leg",
    "placements": [
     {
      "from": "1994-07-01",
@@ -114,15 +112,14 @@
   },
   {
    "key": "shadow",
-   "part": "shadow-shield",
+   "part": "fan.for-all-mankind-parts.sojourner-class-shadow",
    "placements": [
     {
      "from": "1994-07-01",
      "on": "tank",
      "place": "front",
      "length_m": 0.8,
-     "radius_m": 4.0,
-     "paint": "#686D72"
+     "radius_m": 4.0
     }
    ],
    "src": "show",
@@ -131,15 +128,14 @@
   },
   {
    "key": "life",
-   "part": "life-support",
+   "part": "fan.for-all-mankind-parts.sojourner-class-life",
    "placements": [
     {
      "from": "1994-07-01",
      "on": "shadow",
      "place": "front",
      "length_m": 4.0,
-     "radius_m": 3.6,
-     "paint": "#8A8E8D"
+     "radius_m": 3.6
     }
    ],
    "src": "show",
@@ -148,15 +144,14 @@
   },
   {
    "key": "decks",
-   "part": "crew-deck",
+   "part": "fan.for-all-mankind-parts.sojourner-class-decks",
    "placements": [
     {
      "from": "1994-07-01",
      "on": "life",
      "place": "front",
      "length_m": 10.0,
-     "radius_m": 3.9,
-     "paint": "#D3D0C6"
+     "radius_m": 3.9
     }
    ],
    "src": "show",
@@ -165,7 +160,7 @@
   },
   {
    "key": "lock",
-   "part": "airlock",
+   "part": "fan.for-all-mankind-parts.sojourner-class-lock",
    "placements": [
     {
      "from": "1994-07-01",
@@ -173,8 +168,7 @@
      "place": "port",
      "length_m": 2.4,
      "radius_m": 1.2,
-     "point": "port3",
-     "paint": "#686D72"
+     "point": "port3"
     }
    ],
    "src": "show",
@@ -183,15 +177,14 @@
   },
   {
    "key": "bridge",
-   "part": "command-module",
+   "part": "fan.for-all-mankind-parts.sojourner-class-bridge",
    "placements": [
     {
      "from": "1994-07-01",
      "on": "decks",
      "place": "front",
      "length_m": 5.0,
-     "radius_m": 3.2,
-     "paint": "#D3D0C6"
+     "radius_m": 3.2
     }
    ],
    "src": "show",
@@ -200,14 +193,13 @@
   },
   {
    "key": "shield",
-   "part": "heat-shield",
+   "part": "fan.for-all-mankind-parts.sojourner-class-shield",
    "placements": [
     {
      "from": "1994-07-01",
      "on": "bridge",
      "place": "front",
-     "radius_m": 3.0,
-     "paint": "#26282B"
+     "radius_m": 3.0
     }
    ],
    "src": "show",
@@ -269,7 +261,7 @@
   },
   {
    "key": "side-1",
-   "part": "tank-10m",
+   "part": "fan.for-all-mankind-parts.sojourner-class-side",
    "placements": [
     {
      "from": "1994-07-01",
@@ -280,8 +272,7 @@
      "clock_deg": 0.0,
      "sym": "side",
      "along": 0.5,
-     "fuel": "hydrogen",
-     "paint": "#D3D0C6"
+     "fuel": "hydrogen"
     }
    ],
    "until": "2012-03-01",
@@ -291,7 +282,7 @@
   },
   {
    "key": "side-2",
-   "part": "tank-10m",
+   "part": "fan.for-all-mankind-parts.sojourner-class-side",
    "placements": [
     {
      "from": "1994-07-01",
@@ -302,8 +293,7 @@
      "clock_deg": 180.0,
      "sym": "side",
      "along": 0.5,
-     "fuel": "hydrogen",
-     "paint": "#D3D0C6"
+     "fuel": "hydrogen"
     }
    ],
    "until": "2012-03-01",
@@ -419,7 +409,7 @@
   },
   {
    "key": "drop-1",
-   "part": "tank-10m",
+   "part": "fan.for-all-mankind-parts.sojourner-1-drop",
    "placements": [
     {
      "from": "2012-03-01",
@@ -430,8 +420,7 @@
      "clock_deg": 45.0,
      "sym": "drop",
      "along": 0.5,
-     "fuel": "hydrogen",
-     "paint": "foil-gold"
+     "fuel": "hydrogen"
     }
    ],
    "src": "show",
@@ -440,7 +429,7 @@
   },
   {
    "key": "drop-2",
-   "part": "tank-10m",
+   "part": "fan.for-all-mankind-parts.sojourner-1-drop",
    "placements": [
     {
      "from": "2012-03-01",
@@ -451,8 +440,7 @@
      "clock_deg": 135.0,
      "sym": "drop",
      "along": 0.5,
-     "fuel": "hydrogen",
-     "paint": "foil-gold"
+     "fuel": "hydrogen"
     }
    ],
    "src": "show",
@@ -461,7 +449,7 @@
   },
   {
    "key": "drop-3",
-   "part": "tank-10m",
+   "part": "fan.for-all-mankind-parts.sojourner-1-drop",
    "placements": [
     {
      "from": "2012-03-01",
@@ -472,8 +460,7 @@
      "clock_deg": 225.0,
      "sym": "drop",
      "along": 0.5,
-     "fuel": "hydrogen",
-     "paint": "foil-gold"
+     "fuel": "hydrogen"
     }
    ],
    "src": "show",
@@ -482,7 +469,7 @@
   },
   {
    "key": "drop-4",
-   "part": "tank-10m",
+   "part": "fan.for-all-mankind-parts.sojourner-1-drop",
    "placements": [
     {
      "from": "2012-03-01",
@@ -493,8 +480,7 @@
      "clock_deg": 315.0,
      "sym": "drop",
      "along": 0.5,
-     "fuel": "hydrogen",
-     "paint": "foil-gold"
+     "fuel": "hydrogen"
     }
    ],
    "src": "show",

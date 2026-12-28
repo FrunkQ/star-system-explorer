@@ -8,13 +8,13 @@
 import { AdditiveBlending, AmbientLight, Box3, CylinderGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, type Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Vector2, Vector3 } from "three";
 import type { StageDevice } from "./stage/stage.ts";
 import { shipMesh, type SkinSpec, type Surface } from "./ship-mesh.ts";
-import { FINISH_MATERIAL, hexToLinear, Library, paintedMaterial, skinMaterial, type Looks } from "./materials/library.ts";
+import { FINISH_MATERIAL, hexToLinear, Library, type Looks } from "./materials/library.ts";
 import { materialMaker, type LibMaterial } from "./materials/gpu-material.ts";
 import type { Material as LookMaterial } from "./materials/material.ts";
 import type { ShipLayout } from "./ship-design.ts";
 import type { PlacedPart } from "./ship-build.ts";
-import type { ShipFrame, ShipPose } from "./ship-states.ts";
-import { liveryPaint, type LiveryPaint } from "./livery.ts";
+import { swept, type ShipFrame, type ShipPose } from "./ship-states.ts";
+import { dressFor, finishOf, type Coat, type Dress, wornBy } from "./dress.ts";
 import { hotSide, scorchOn } from "./livery-marks.ts";
 import { lampGlares } from "./lamp-glare.ts";
 import { partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
@@ -179,15 +179,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
   const packLooks = o.looks ?? [];
   let maker = materialMaker(new Library(...packLooks), { backend, white: 2.4 / Math.PI });
   let looksKey = "";
-  const finishMaterial = (f: Finish, paint: string | undefined): { m: LookMaterial; side: "front" | "double" } => {
-    if (f === "cells" || f === "window" || f === "dark" || f === "rock") {
-      const own = maker.library.material(FINISH_MATERIAL[f]) ?? { id: FINISH_MATERIAL[f] };
-      return { m: f === "rock" ? paintedMaterial(maker.library, own, paint) : own, side: f === "window" ? "front" : "double" };
-    }
-    const look = (f === "shield" ? skin.surfaces.shield : skin.surfaces[f]) ?? skin.surfaces.hull;
-    const surface = skinMaterial(maker.library, `skin.${f}`, look, skin);
-    return { m: f === "hull" || f === "tanks" ? paintedMaterial(maker.library, surface, paint) : surface, side: "double" };
-  };
+  const finishMaterial = (f: Finish, paint: string | undefined) => finishOf(maker, skin, f, paint);
   // Selected parts get a material of their own (lit with the accent); let them go at the next show.
   let mine: LibMaterial[] = [];
 
@@ -203,8 +195,6 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
   let cables: Mesh[] = [];
   let cableMat: MeshBasicMaterial | null = null;
   const owned: { dispose(): void }[] = [];
-  /** The build's livery as paint, and what its marks are measured from. */
-  let worn: { paint: LiveryPaint; scorch: ReturnType<typeof scorchOn> } | null = null;
   const disposeAll = () => {
     for (const d of owned.splice(0)) d.dispose();
   };
@@ -441,8 +431,9 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       b.copy(g.boundingBox!);
       const at = pose?.moved.get(p.key);
       if (at) b.applyMatrix4(at);
-      lo.min(b.min);
-      hi.max(b.max);
+      const all = pose ? swept(b, pose, p.key) : b;
+      lo.min(all.min);
+      hi.max(all.max);
     }
     if (!Number.isFinite(lo.x)) lo.set(-5, -3, -3), hi.set(5, 3, 3);
     return { lo, hi };
@@ -473,9 +464,8 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
     const f = standing;
     const m = new Matrix4();
     for (const d of drawn) {
-      const at = f?.pose.moved.get(d.key);
       d.o.matrixAutoUpdate = false;
-      if (f) d.o.matrix.copy(at ? m.multiplyMatrices(f.turn, at) : f.turn);
+      if (f) f.at(d.key, d.o.matrix);
       else d.o.matrix.identity();
       d.o.matrixWorldNeedsUpdate = true;
       d.o.visible = !d.hidden && !f?.pose.gone.has(d.key);
@@ -551,35 +541,11 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       const sel = new Set(s.selected ?? []);
       const isGhost = (key: string) => !!s.ghost && (key === s.ghost || key.startsWith(`${s.ghost}-`));
       const wireLook: WireLook | null = s.wire === true ? "lines" : s.wire ? s.wire : null;
-      // A livery (a design's `look`) dresses the parts painted a colour in its plate and the shields in its tiles, by the
-      // same nodes the ground view lights; everything else keeps its own finish. A ship that never meets air reads
-      // along its length.
       const livery = s.looks?.livery;
-      const hot = livery && s.placed?.length ? hotSide(s.placed) : null;
-      worn = livery && hot ? { paint: liveryPaint(maker.library, livery, hot.foot_m, livery.soot_m ? hot.stance : "belly", true), scorch: scorchOn(s.placed!.filter((q) => !isGhost(q.key))) } : null;
-      if (worn) owned.push(worn.paint);
+      const worn: Dress | null = s.placed?.length ? dressFor(maker, { name: s.name ?? "", placed: s.placed.filter((q) => !isGhost(q.key)), livery }) : null;
+      if (worn) owned.push(worn);
       const coats = new Map<string, LibMaterial>();
-      const dress = (q: PlacedPart, g: BufferGeometry, f: Finish): { cover: Cover; m: LookMaterial } | null => {
-        if (!worn || !livery) return null;
-        const paint = s.paints?.[q.key];
-        const hex = paint && /^#[0-9a-f]{6}$/i.test(paint) ? hexToLinear(paint) : null;
-        const cover: Cover | null = f === "shield" ? "tiles" : hex && (f === "hull" || f === "tanks") ? "plate" : null;
-        const id = cover === "tiles" ? livery.tiles : livery.plate;
-        const m = cover && id ? maker.library.material(id) : undefined;
-        if (!cover || !m) return null;
-        const p = g.attributes.position!;
-        const n = p.count;
-        const [tint, at] = [hex ?? maker.library.resolve(m).colour, worn.scorch];
-        const [tints, scorch] = [new Float32Array(3 * n), new Float32Array(n)];
-        for (let i = 0; i < n; i++) tints.set(tint, 3 * i), (scorch[i] = at(p.getX(i), p.getY(i), p.getZ(i)));
-        g.setAttribute("tint", new BufferAttribute(tints, 3));
-        g.setAttribute("scorch", new BufferAttribute(scorch, 1));
-        g.setAttribute("coord", g.attributes.uv!);
-        g.setAttribute("place", p);
-        g.setAttribute("facing", g.attributes.normal!);
-        return { cover, m };
-      };
-      const addMesh = (key: string, g: BufferGeometry, look: { m: LookMaterial; side: "front" | "double" }, coat: ReturnType<typeof dress> = null, letter: ReturnType<typeof namePaint> | null = null) => {
+      const addMesh = (key: string, g: BufferGeometry, look: { m: LookMaterial; side: "front" | "double" }, coat: Coat | null = null, letter: ReturnType<typeof namePaint> | null = null) => {
         const ghost = isGhost(key);
         owned.push(g);
         let mat: LibMaterial["material"] | null = null;
@@ -588,8 +554,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
           const id = `${coat.cover}|${sel.has(key)}|${!!letter}`;
           let lm = coats.get(id);
           if (!lm) {
-            coats.set(id, (lm = maker.make(coat.m, { side: "double", own: true })));
-            lm.material.colorNode = worn.paint.albedo(coat.cover, letter?.over);
+            coats.set(id, (lm = maker.make(coat.m, { side: "double", own: true, ...worn.painted(coat.cover, letter?.over) })));
             if (sel.has(key)) lm.addGlow([ACCENT.r, ACCENT.g, ACCENT.b], 0.35);
             mine.push(lm);
           }
@@ -627,7 +592,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
         }
         for (const q of s.placed)
           for (const p of partShapes(q, o.segments, { cut: s.cut === true }))
-            addMesh(q.key, p.geometry, finishMaterial(p.finish, s.paints?.[q.key]), dress(q, p.geometry, p.finish), q === host && (p.finish === "hull" || p.finish === "tanks") ? letter : null);
+            addMesh(q.key, p.geometry, wornBy(maker, skin, p, s.paints?.[q.key]), (p.material ? null : worn?.coat(p.geometry, p.finish, s.paints?.[q.key])) ?? null, q === host && !p.material && (p.finish === "hull" || p.finish === "tanks") ? letter : null);
       } else {
         const keys = [...new Set(s.layout.pieces.map((p) => p.member ?? ""))];
         for (const key of keys) {
@@ -709,8 +674,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       lamps.place(cam, (key) => {
         if (!standing) return still;
         if (standing.pose.gone.has(key)) return null;
-        const moved = standing.pose.moved.get(key);
-        return moved ? m.multiplyMatrices(standing.turn, moved) : standing.turn;
+        return standing.at(key, m);
       });
       renderer.clear();
       renderer.render(bg, bgCam);

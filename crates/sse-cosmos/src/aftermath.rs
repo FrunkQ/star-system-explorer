@@ -291,21 +291,17 @@ pub fn heavy(
         &hs.params.assembly,
         crate::assembly::Level::Chart,
     )?;
-    tree.progenitors
-        .retain(|p| p.psi >= HEAVY_PSI || p.mass_at_infall_msun >= STARRY_MSUN);
+    let (big, small) = std::mem::take(&mut tree.progenitors)
+        .into_iter()
+        .partition::<Vec<_>, _>(|p| p.psi >= HEAVY_PSI || p.mass_at_infall_msun >= STARRY_MSUN);
+    tree.progenitors = big;
     if tree.progenitors.is_empty() {
         return Ok(unfed);
     }
     let (pull, members) = crate::feed::members(c, hs, gp, op, host, &unfed, &tree, gyr_of(now))?;
-    let arrivals = crate::feed::arrivals(c, &members);
-    let galaxy = crate::galaxy::evolve_feeding(c, gp, host, &[], Some((rp, &arrivals)));
-    let mut fed = crate::feed::Fed {
-        tree,
-        members,
-        arrivals,
-        galaxy,
-        host: std::sync::Arc::new(pull),
-    };
+    // The rest still feed its halo and turn it, and so its gas and disc.
+    let light = crate::feed::light(c, hs, gp, op, host, &small)?;
+    let mut fed = crate::feed::fed_by(c, hs, gp, rp, host, &[], tree, members, pull, light);
     crate::feed::with_remains(&mut fed, c, gp, op, with.rings, with.remains, hs.seed);
     Ok(fed.galaxy)
 }

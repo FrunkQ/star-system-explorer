@@ -17,6 +17,7 @@ pub mod predicate;
 pub mod quantity;
 pub mod sheet;
 pub mod slug;
+pub mod sphere;
 pub mod time;
 
 pub use address::Address;

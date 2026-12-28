@@ -5,8 +5,8 @@
 // shapes (station-design.ts), which this only picks. The same seed gives the same colony. Pure numbers.
 import { SIMPLE_LIGHTS } from "./running-lights.ts";
 import { sayNumber, type BaseDesignRules, type BaseSums, type PartsPalette, type RoomStyle, type StationSums } from "../../ui-contract/src/index.ts";
-import { plantOf, tankFarm, tanksOf } from "./base-farm.ts";
-import { programme, storeWords, type BaseOrder } from "./base-maker.ts";
+import { boomDishes, boomDishesRoom, plantOf, tankFarm, tanksOf } from "./base-farm.ts";
+import { linkWords, programme, storeWords, type BaseOrder } from "./base-maker.ts";
 import type { BuildRecipe, BuiltPart } from "./ship-build.ts";
 import type { StationRecipe, StationShape } from "./station-design.ts";
 
@@ -47,7 +47,7 @@ function rng32(seed: number): () => number {
 }
 
 /** Lay a colony out. `sums` is the kernel's station sums for its people and sunlight, `power` its choice of power there. */
-export function makeOrbital(o: OrbitOrder, rules: BaseDesignRules, palette: PartsPalette, shapes: Readonly<Record<string, StationShape>>, sums: StationSums, power: Pick<BaseSums, "source" | "source_why" | "reactor"> & Partial<Pick<BaseSums, "stores">>): MadeOrbital {
+export function makeOrbital(o: OrbitOrder, rules: BaseDesignRules, palette: PartsPalette, shapes: Readonly<Record<string, StationShape>>, sums: StationSums, power: Pick<BaseSums, "source" | "source_why" | "reactor"> & Partial<Pick<BaseSums, "stores" | "links">>): MadeOrbital {
   const rnd = rng32(o.seed ^ 0x0b17);
   const people = Math.max(1, Math.round(o.people));
   const purpose = rules.purposes.find((p) => p.id === o.purpose) ?? rules.purposes[0];
@@ -163,9 +163,12 @@ export function makeOrbital(o: OrbitOrder, rules: BaseDesignRules, palette: Part
   const thick = (id: string, span: number) => (span * parts.get(id)!.shape.radius_m) / (parts.get(id)!.shape.span_m ?? 1);
   const sun = area > 0 ? wings(area, 36) : null;
   const cool = wings(sums.radiator_m2 / 2, 18);
-  const boomL = Math.ceil((sun ? sun.pairs * (sun.len + 1.5) : 0) + cool.pairs * (cool.len + 1.5) + 2 * canR + (sun ? 0 : 6 * canR));
+  const dishes = boomDishesRoom(power.links);
+  const boomL = Math.ceil((sun ? sun.pairs * (sun.len + 1.5) : 0) + cool.pairs * (cool.len + 1.5) + 2 * canR + (sun ? 0 : 6 * canR) + dishes);
   out.push({ key: "boom", part: "truss", on: "hub", place: "behind", length_m: boomL, radius_m: Math.max(0.6, canR * 0.16) });
   let at = boomL - canR * 1.4;
+  out.push(...boomDishes(power.links, "boom", boomL, at));
+  at -= dishes;
   for (let i = 0; i < cool.pairs; i++) {
     at -= cool.len / 2;
     for (const c of [0, 180]) out.push({ key: `radiator-${2 * i + (c ? 2 : 1)}`, part: "radiator-panel", paint: "#D8D6CF", on: "boom", place: "hull", along: at / boomL, clock_deg: c, length_m: cool.len, radius_m: thick("radiator-panel", cool.span) });
@@ -179,7 +182,7 @@ export function makeOrbital(o: OrbitOrder, rules: BaseDesignRules, palette: Part
     }
   // Drawn as the one can whichever way it makes its heat.
   if (power.source !== "solar") out.push({ key: "shadow", part: "shadow-shield", on: "boom", place: "behind"}, { key: "reactor", part: "tech-fission-reactor", on: "shadow", place: "behind"});
-  out.push({ key: "dish", part: "dish", on: "boom", place: "hull", along: 0.96, clock_deg: 45, radius_m: canR * 0.5 }, { key: "beacon", part: "beacon", on: "boom", place: "hull", along: 0.02, clock_deg: 45 });
+  out.push({ key: "beacon", part: "beacon", on: "boom", place: "hull", along: 0.02, clock_deg: 45 });
 
   const count = new Map<string, number>();
   for (const [id, n] of used) count.set(id, n);
@@ -190,6 +193,7 @@ export function makeOrbital(o: OrbitOrder, rules: BaseDesignRules, palette: Part
     `About ${sayNumber(sums.radiator_m2, 2)} m² of radiators get rid of its heat.`,
   ];
   if (power.stores?.length) why.push(...storeWords({ stores: power.stores }, "racks"));
+  why.push(...linkWords(power));
   if (berths > 1) why.push(`${sayNumber(berths)} ships can lie at its arms at once.`);
   return { name: o.name, recipe: { format: "sse.build/1", name: o.name, crew: people, parts: out, running_lights: SIMPLE_LIGHTS }, station: null, style, rooms: rules.rooms.map((r) => ({ id: r.id, name: r.name, count: count.get(r.id) ?? 0 })).filter((r) => r.count), why };
 }

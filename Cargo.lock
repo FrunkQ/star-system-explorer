@@ -697,6 +697,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "sse-harness-wasm"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "sse-activity",
+ "sse-builtin",
+ "sse-codes",
+ "sse-core",
+ "sse-cosmos",
+ "sse-formation",
+ "sse-gravity",
+ "sse-life",
+ "sse-light",
+ "sse-nav",
+ "sse-nebula",
+ "sse-observe",
+ "sse-place",
+ "sse-resolve",
+ "sse-sift",
+ "sse-surface",
+ "sse-survey",
+ "sse-time",
+ "sse-weather",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "sse-hazard"
 version = "0.1.0"
 dependencies = [
@@ -1105,6 +1132,8 @@ dependencies = [
  "sse-light",
  "sse-pack",
  "sse-physics",
+ "sse-reference",
+ "sse-resolve",
  "ts-rs",
 ]
 
@@ -1126,26 +1155,8 @@ name = "sse-wasm"
 version = "0.1.0"
 dependencies = [
  "serde_json",
- "sse-activity",
  "sse-builtin",
- "sse-codes",
- "sse-core",
- "sse-cosmos",
- "sse-formation",
- "sse-gravity",
  "sse-kernel",
- "sse-life",
- "sse-light",
- "sse-nav",
- "sse-nebula",
- "sse-observe",
- "sse-place",
- "sse-resolve",
- "sse-sift",
- "sse-surface",
- "sse-survey",
- "sse-time",
- "sse-weather",
  "wasm-bindgen",
 ]
 
@@ -1158,6 +1169,7 @@ dependencies = [
  "sse-builtin",
  "sse-climate",
  "sse-core",
+ "sse-flow",
  "sse-pack",
  "sse-physics",
  "sse-reference",

@@ -90,6 +90,13 @@ pub fn made_share(s: &WeatherSettings, c: &Conditions, name: &str) -> f64 {
         .fold(0.0, f64::max)
 }
 
+/// The temperature above the weather, K (`sse.weather.tropopause_temperature`).
+pub fn tropopause_k(c: &Conditions) -> f64 {
+    sse_physics::run("sse.weather.tropopause_temperature", &[c.t_eff_k()])
+        .map_or(f64::NAN, |v| v[0])
+}
+
+// plumbing: walks up step by step; the vapour's pressure is a block (`sse.weather.vapour_pressure_aloft`), the lapse and the vapour curve are the climate's laws.
 /// Height above the surface where `sub` first saturates going up the dry adiabat, m;
 /// None if the air holds none of it or it stays unsaturated to the tropopause. The walk
 /// steps in 1 % of a scale height (20 to 500 m) and cools by the air's own heat capacity
@@ -104,7 +111,8 @@ pub fn base_of(
         return None;
     }
     let h = c.scale_height_m();
-    let t_top = c.t_eff_k() * m::pow(0.5, 0.25);
+    let t_top = tropopause_k(c);
+    let aloft = sse_physics::law("sse.weather.vapour_pressure_aloft").ok()?;
     let p0 = c.pressure_bar * 1.0e5;
     let dz = (h * 0.01).clamp(20.0, 500.0);
     let mut z = 0.0;
@@ -113,7 +121,7 @@ pub fn base_of(
         if t < t_top {
             return None;
         }
-        let p_i = x * p0 * m::exp(-z / h);
+        let p_i = aloft.run1(&[x, p0, z, h]).unwrap_or(0.0);
         if p_i >= p_sat(sub, t) {
             return Some(z);
         }
@@ -151,7 +159,7 @@ pub fn deck_place(
                 .position(|b| base < b.1 * 1000.0)
                 .unwrap_or(last)
                 .min(last);
-            let t_top = c.t_eff_k() * m::pow(0.5, 0.25);
+            let t_top = tropopause_k(c);
             let top =
                 sse_climate::air_heat::adiabat_top(&s.climate, c, t_top, 40.0 * c.scale_height_m());
             (k, Some((base, top.max(base))))
@@ -160,6 +168,7 @@ pub fn deck_place(
     }
 }
 
+// plumbing: a smooth shape to blend by, not a law.
 /// Gaussian bump, unit height.
 pub(crate) fn bump(x: f64, w: f64) -> f64 {
     m::exp(-0.5 * (x / w) * (x / w))

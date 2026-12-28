@@ -56,14 +56,10 @@ export interface RungAim {
   leave?: Vec3;
   up?: Vec3;
   /**
-   * How it stands at its two seams where the rung on the other side has axes of its own (a system lies at a slant in its
-   * galaxy, GZ7): the picture's up and the pole a cinematic path swings about, as the two rungs share them there. Left
-   * out: `up`, and the frame's own pole.
+   * Where the rung above has other axes (a system lies at a slant in its galaxy, GZ7): takes this rung's directions to
+   * that one's. The turn between their good views is then one, spread evenly over the zoom between their stops.
    */
-  arrive_up?: Vec3;
-  arrive_pole?: Vec3;
-  leave_up?: Vec3;
-  leave_pole?: Vec3;
+  slant?: Turn3;
 }
 
 export interface JourneyAsk {
@@ -182,8 +178,6 @@ interface Key {
   w: number;
   dir: Vec3;
   up: Vec3;
-  /** What a cinematic path swings about; left out, the frame's pole. */
-  pole?: Vec3;
 }
 
 export interface JourneyPlan {
@@ -204,6 +198,9 @@ export interface JourneyPlan {
   travel?: JourneyTravel;
   /** Per entry, the camera's directions through time (journeyAt reads them). */
   keys: Key[][];
+  /** The one turn between two rungs with axes of their own (`RungAim.slant`): entry `low` and the one above it, over the
+   * times `t`, from the one's good view to the other's, both along the upper's axes. */
+  slant?: { low: number; m: Turn3; t: [number, number]; from: { dir: Vec3; up: Vec3 }; to: { dir: Vec3; up: Vec3 } };
 }
 
 export type JourneyPlanned = { ok: true; plan: JourneyPlan } | { ok: false; why: string };
@@ -309,20 +306,6 @@ export type Turn3 = readonly [Vec3, Vec3, Vec3];
 /** Between two axes frames, `m` taking the lower rung's directions to the upper's: a direction taken up, and one brought down. */
 export const takenUp = (m: Turn3, v: Vec3): Vec3 => [dot(m[0], v), dot(m[1], v), dot(m[2], v)];
 export const broughtDown = (m: Turn3, v: Vec3): Vec3 => [m[0][0] * v[0] + m[1][0] * v[1] + m[2][0] * v[2], m[0][1] * v[0] + m[1][1] * v[1] + m[2][1] * v[2], m[0][2] * v[0] + m[1][2] * v[1] + m[2][2] * v[2]];
-
-/**
- * The aims either side of a seam between two rungs whose axes lie at a slant to each other (GZ7: Local stars in the
- * galaxy's axes, the system in its own), so the picture does not turn at the seam: the turn from the upper rung's good
- * view to the lower's is spread evenly over the zoom between their stops, `share` of it done at the seam. `m` takes the
- * lower rung's directions to the upper's. What leaves the one is what arrives in the other, said in each one's axes.
- */
-export function slantSeam(m: Turn3, share: number, upper: Pick<RungAim, "good" | "up"> = {}, lower: Pick<RungAim, "good" | "up"> = {}): { upper: Pick<RungAim, "leave" | "leave_up" | "leave_pole">; lower: Pick<RungAim, "arrive" | "arrive_up" | "arrive_pole"> } {
-  const u = Math.max(0, Math.min(1, share));
-  const leave = slerp(upper.good ?? DEFAULT_GOOD, takenUp(m, lower.good ?? DEFAULT_GOOD), u);
-  const leave_up = squareUp(slerp(upper.up ?? DEFAULT_UP, takenUp(m, lower.up ?? DEFAULT_UP), u), leave);
-  const leave_pole = slerp([0, 0, 1], takenUp(m, [0, 0, 1]), u);
-  return { upper: { leave, leave_up, leave_pole }, lower: { arrive: broughtDown(m, leave), arrive_up: broughtDown(m, leave_up), arrive_pole: broughtDown(m, leave_pole) } };
-}
 
 // --- the zoom profile ------------------------------------------------------------------------------------------
 // A run of D factors of ten between two rests, at 1 s a factor of ten: ramps of 2R s at each end (R factors of ten
@@ -620,17 +603,26 @@ export function journeyPlan(ask: JourneyAsk): JourneyPlanned {
     const keys: Key[] = [];
     const sIn = seams.find((s) => s.to_entry === i);
     const sOut = seams.find((s) => s.from_entry === i);
-    const atT = (tt: number, dir: Vec3, u: Vec3, pole?: Vec3) => keys.push({ t: tt, w: widthAt(plan, tt), dir: norm(dir), up: u, ...(pole ? { pole: norm(pole) } : {}) });
+    const atT = (tt: number, dir: Vec3, u: Vec3) => keys.push({ t: tt, w: widthAt(plan, tt), dir: norm(dir), up: u });
     if (i === 0 || !sIn) atT(0, good, up);
-    else atT(sIn.t, e.aim.arrive ?? good, e.aim.arrive_up ?? up, e.aim.arrive_pole);
+    else atT(sIn.t, e.aim.arrive ?? good, up);
     if (!reduced) {
       const tg = crossing(plan, stopW[i]!, sIn ? sIn.t : 0, sOut ? sOut.t : total);
       if (tg !== null && tg > keys[0]!.t) atT(tg, good, up);
     }
     if (i === n - 1) atT(total, ask.end?.eye_dir ?? good, ask.end?.up ?? up);
-    else if (sOut) atT(sOut.t, e.aim.leave ?? good, e.aim.leave_up ?? up, e.aim.leave_pole);
+    else if (sOut) atT(sOut.t, e.aim.leave ?? good, up);
     return keys.sort((x, y) => x.t - y.t);
   });
+  const low = entries.findIndex((e, i) => i > 0 && e.side === "down" && !!e.aim.slant);
+  if (low > 0 && !reduced) {
+    // From the good view of the one to the good view of the other: where each is reached, else its first or last moment.
+    const m = entries[low]!.aim.slant!;
+    const seam = seams.find((s) => s.to_entry === low)!;
+    const start = plan.keys[low - 1]!.filter((k) => k.t < seam.t).at(-1)!;
+    const end = plan.keys[low]!.find((k) => k.t > seam.t);
+    if (end) plan.slant = { low, m, t: [start.t, end.t], from: frameOf(start.dir, start.up), to: frameOf(takenUp(m, end.dir), takenUp(m, end.up)) };
+  }
   return { ok: true, plan };
 }
 
@@ -669,10 +661,18 @@ export function widthAt(plan: JourneyPlan, t: number): number {
 
 const POLE: Vec3 = [0, 0, 1];
 function aimAt(plan: JourneyPlan, entry: number, t: number, w: number): { dir: Vec3; up: Vec3; pole: Vec3 } {
+  const s = plan.slant;
+  if (s && (entry === s.low || entry === s.low - 1) && t > s.t[0] && t < s.t[1]) {
+    const [w0, w1] = [widthAt(plan, s.t[0]), widthAt(plan, s.t[1])];
+    const u = Math.max(0, Math.min(1, lg(widthAt(plan, t) / w0) / lg(w1 / w0)));
+    const at = turnBetween(s.from, s.to, u);
+    const pole = slerp(POLE, takenUp(s.m, POLE), u);
+    return entry === s.low ? { dir: broughtDown(s.m, at.dir), up: broughtDown(s.m, at.up), pole: broughtDown(s.m, pole) } : { ...at, pole };
+  }
   const keys = plan.keys[entry]!;
-  if (t <= keys[0]!.t || keys.length === 1) return { dir: keys[0]!.dir, up: squareUp(keys[0]!.up, keys[0]!.dir), pole: keys[0]!.pole ?? POLE };
+  if (t <= keys[0]!.t || keys.length === 1) return { dir: keys[0]!.dir, up: squareUp(keys[0]!.up, keys[0]!.dir), pole: POLE };
   const last = keys[keys.length - 1]!;
-  if (t >= last.t) return { dir: last.dir, up: squareUp(last.up, last.dir), pole: last.pole ?? POLE };
+  if (t >= last.t) return { dir: last.dir, up: squareUp(last.up, last.dir), pole: POLE };
   let j = 0;
   while (j < keys.length - 2 && t > keys[j + 1]!.t) j++;
   const k0 = keys[j]!;
@@ -680,9 +680,59 @@ function aimAt(plan: JourneyPlan, entry: number, t: number, w: number): { dir: V
   // Eased by the width, not the clock, so the line of sight is tied to how far the zoom has gone.
   const span = lg(k1.w / k0.w);
   const u = Math.abs(span) > 1e-9 ? Math.max(0, Math.min(1, lg(w / k0.w) / span)) : (t - k0.t) / (k1.t - k0.t);
-  const dir = slerp(k0.dir, k1.dir, u);
-  return { dir, up: squareUp(slerp(k0.up, k1.up, u), dir), pole: k0.pole || k1.pole ? slerp(k0.pole ?? POLE, k1.pole ?? POLE, u) : POLE };
+  return { ...roundThePole(k0, k1, u), pole: POLE };
 }
+
+const frameOf = (dir: Vec3, up: Vec3) => ({ dir: norm(dir), up: squareUp(up, norm(dir)) });
+/** From one view to another by the one turn that takes the first onto the second, `u` of it done. */
+function turnBetween(a: { dir: Vec3; up: Vec3 }, b: { dir: Vec3; up: Vec3 }, u: number): { dir: Vec3; up: Vec3 } {
+  const [ra, rb] = [cross(a.up, a.dir), cross(b.up, b.dir)];
+  // The turn's axis is what is left of it against its own inverse; at a half turn, the halfway line of any axis it moves.
+  const cos = Math.max(-1, Math.min(1, (dot(a.dir, b.dir) + dot(a.up, b.up) + dot(ra, rb) - 1) / 2));
+  const by = [cross(a.dir, b.dir), cross(a.up, b.up), cross(ra, rb)];
+  let axis: Vec3 = [0, 1, 2].map((k) => by[0]![k]! + by[1]![k]! + by[2]![k]!) as Vec3;
+  if (Math.hypot(...axis) < 1e-6) {
+    if (cos > 0) return b;
+    const half = ([[a.dir, b.dir], [a.up, b.up], [ra, rb]] as const).map(([p, q]) => [p[0] + q[0], p[1] + q[1], p[2] + q[2]] as Vec3);
+    axis = half.sort((p, q) => Math.hypot(...q) - Math.hypot(...p))[0]!;
+  }
+  const n = norm(axis);
+  const by_rad = Math.acos(cos) * u;
+  return { dir: turned(a.dir, n, by_rad), up: turned(a.up, n, by_rad) };
+}
+
+/** From one view to another about the same pole as a turntable goes, round and up or down apart, so two level views stay
+ * level all the way between. The shortest arc from one to the other rolled the picture over and back, most of all where it
+ * passed near the pole (the last stretch down to a world, 27 Dec 2026). */
+function roundThePole(a: { dir: Vec3; up: Vec3 }, b: { dir: Vec3; up: Vec3 }, u: number): { dir: Vec3; up: Vec3 } {
+  const read = (k: { dir: Vec3; up: Vec3 }) => {
+    const d = norm(k.dir);
+    // From straight above or below, the bottom of the picture is the side it is seen from.
+    const s = Math.hypot(d[0], d[1]) > 1e-6 ? d : ([-k.up[0] * Math.sign(d[2]), -k.up[1] * Math.sign(d[2]), 0] as Vec3);
+    const yaw = Math.atan2(s[1], s[0]);
+    const pitch = Math.asin(Math.max(-1, Math.min(1, d[2])));
+    const [right, up] = level(yaw, pitch);
+    const v = squareUp(k.up, d);
+    return { yaw, pitch, roll: Math.atan2(-dot(v, right), dot(v, up)) };
+  };
+  const [p, q] = [read(a), read(b)];
+  const yaw = p.yaw + u * around(q.yaw - p.yaw);
+  const pitch = p.pitch + u * (q.pitch - p.pitch);
+  const roll = p.roll + u * around(q.roll - p.roll);
+  const [right, up] = level(yaw, pitch);
+  const [c, s] = [Math.cos(roll), Math.sin(roll)];
+  return {
+    dir: [Math.cos(pitch) * Math.cos(yaw), Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch)],
+    up: [up[0] * c - right[0] * s, up[1] * c - right[1] * s, up[2] * c - right[2] * s],
+  };
+}
+/** The right and the up of a level picture seen from (yaw, pitch). */
+const level = (yaw: number, pitch: number): [Vec3, Vec3] => [
+  [-Math.sin(yaw), Math.cos(yaw), 0],
+  [-Math.sin(pitch) * Math.cos(yaw), -Math.sin(pitch) * Math.sin(yaw), Math.cos(pitch)],
+];
+/** An angle the short way round, -π to π. */
+const around = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const smooth = (x: number) => {
   const c = Math.max(0, Math.min(1, x));

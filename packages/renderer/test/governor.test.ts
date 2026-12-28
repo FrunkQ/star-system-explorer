@@ -75,6 +75,10 @@ test("a device measured quick keeps what it draws through a burst of slow frames
     quick(30);
   }
   assert.equal(g.level, 0);
+  // A spell just too short, then quick frames while the average is still high (the RTX 4070's landing).
+  run([...Array.from({ length: 21 }, (_, i) => 96 + 6 * i), 8, 6.7, 7.2, 7.7, 8]);
+  quick(30);
+  assert.equal(g.level, 0);
   // Without being measured quick, two long frames are enough: a press must not wait on them.
   const slow = new Governor(3, { budget_ms: 16.9 });
   [430, 480, 479].forEach((ms) => slow.sample(ms));
@@ -176,4 +180,17 @@ test("frames far over budget step down in the same wall time as frames at budget
   let n = 0;
   while (h.level === 0 && n < 100) (h.sample(34), n++);
   assert.equal(n, 10);
+});
+
+test("one slow frame just after a step does not bring the next step", () => {
+  const g = new Governor(3, { budget_ms: 16.9 });
+  while (g.level === 0) g.sample(24);
+  for (let i = 0; i < 4; i++) g.sample(10); // settling
+  g.sample(120);
+  for (let i = 0; i < 60; i++) g.sample(12);
+  assert.equal(g.level, 1, "the frames after it fit the budget");
+  // Slow from the first frame on, it steps as soon as it ever did: two frames of half a second.
+  const slow = new Governor(3, { budget_ms: 16.9 });
+  slow.sample(500);
+  assert.equal(slow.sample(500), "down");
 });

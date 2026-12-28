@@ -10,9 +10,9 @@
 // surface's GPU path (gpu-surface.ts `setBuilt`) draws with the lander's own paint hooks.
 import { lineRgb } from "./line-colour.ts";
 import { lightsSetting, runningLights } from "./running-lights.ts";
-import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, SphereGeometry, Vector3 } from "three";
-import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { attribute, distance, float, select, uniform, vec3 } from "three/tsl";
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, SphereGeometry, Vector3, LineSegments } from "three";
+import { MeshBasicNodeMaterial, type Node, LineBasicNodeMaterial } from "three/webgpu";
+import { attribute, distance, float, select, uniform, vec2, vec3 } from "three/tsl";
 import { keyedShare, type PartsPalette } from "../../ui-contract/src/index.ts";
 import { chunkLevels, floorsOf, liftOf, type Floors } from "./ground-levels.ts";
 import { settle, shipFooting } from "./lander-rest.ts";
@@ -22,9 +22,12 @@ import { buildPieces, frameOf, isEnvelope, placeBuild, roomAt, type BuildRecipe,
 import { shipMesh, SURFACE_OF, type ShipMesh, type Surface } from "./ship-mesh.ts";
 import type { Piece } from "./ship-design.ts";
 import { beamShare } from "./lights.ts";
-import { materialColour } from "./materials/gpu-material.ts";
+import { partShapes } from "./builder-shapes.ts";
+import { formOf } from "./part-form.ts";
+import { materialColour, materialLook } from "./materials/gpu-material.ts";
 import type { Library } from "./materials/library.ts";
 import { linear255 } from "./srgb.ts";
+import { disposeWireEdges, wireEdges } from "./wire-look.ts";
 import type { LanderPaint } from "./surface-lander.ts";
 
 type V3 = [number, number, number];
@@ -63,6 +66,8 @@ export interface BuiltModel {
    * all over where the wall has no joints. */
   uvs: Float32Array;
   indices: Uint32Array;
+  /** Its parts drawn to a form of their own (part-form.ts), where they were asked for: what is not in the mesh above. One for each material. */
+  formed?: { material: string | null; positions: Float32Array; normals: Float32Array; colours: Float32Array; uvs: Float32Array }[];
   /** Its corners in metres, x from the stern. */
   bounds: [V3, V3];
   mesh: ShipMesh;
@@ -185,8 +190,10 @@ function pointsOver(o: readonly [number, number][], edge: boolean): [number, num
 }
 
 /** A build as a thing to stand on the ground; null when none of its parts is on the palette. */
-export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: Partial<Record<Surface, readonly number[]>> = {}, segments = 28): BuiltModel | null {
+export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: Partial<Record<Surface, readonly number[]>> = {}, segments = 28, o: { /** The look library, for a picture that draws `formed`: without it such parts are plain. */ forms?: Library } = {}): BuiltModel | null {
   const { placed } = placeBuild(recipe, palette);
+  const forms = o.forms ? placed.filter((q) => formOf(q.part)) : [];
+  const formed = new Set(forms.map((q) => q.key));
   // Radiators are stowed on a craft with a drive (as the lander's are); a plant's cooling panels stay out.
   const flies = placed.some((q) => q.part.kind === "engine");
   const pieces = buildPieces(placed).filter((p) => SURFACE_OF[p.system] && !(flies && p.system === "radiators"));
@@ -208,6 +215,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   const plated = (p: Piece) => p.tone !== "soil" && p.tone !== "dark" && p.tone !== "glass" && !seamless.has(p.part ?? "");
   const byColour = new Map<string, typeof pieces>();
   for (const p of pieces) {
+    if (p.part && formed.has(p.part)) continue;
     const k = `${plan ? floorOf(p.part) : ""}${plated(p) ? "+" : ""}|` + (p.tone ? (paintOf(p.hue) ?? TONES[p.tone]).join() : p.part ? (paint.get(p.part)?.join() ?? "") : "");
     (byColour.get(k) ?? (byColour.set(k, []), byColour.get(k)!)).push(p);
   }
@@ -270,6 +278,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     indices: new Uint32Array(idx),
     bounds: mesh.bounds,
     mesh,
+    ...(forms.length ? { formed: formedOf(forms, paint, o.forms!, albedo.hull ?? HULL) } : {}),
     ...(slab ? { slab: { radius_m: slab.part.shape.radius_m, sides: slab.part.shape.sides ?? 24, top_m: slab.x0 + slab.part.shape.length_m } } : {}),
     ...(feet.length ? { legs: { at: feet, radius_m: Math.max(...feet.map((p) => Math.hypot(...p))) } } : {}),
     ...(skirts.length ? { skirts } : {}),
@@ -299,6 +308,29 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   };
 }
 
+/** The parts with a form, gathered by material: each corner in the build's frame, its colour the piece's own, the part's paint or the material's. */
+function formedOf(parts: readonly PlacedPart[], paint: ReadonlyMap<string, V3 | null>, library: Library, plain: readonly number[]): NonNullable<BuiltModel["formed"]> {
+  const by = new Map<string, Record<"positions" | "normals" | "colours" | "uvs", number[]>>();
+  for (const q of parts)
+    for (const s of partShapes(q, 48)) {
+      const material = s.material && library.material(s.material) ? s.material : "";
+      const to = by.get(material) ?? { positions: [], normals: [], colours: [], uvs: [] };
+      by.set(material, to);
+      const c = paintOf(s.colour) ?? (material ? library.resolve(material).colour : (paint.get(q.key) ?? plain));
+      const g = s.geometry.index ? s.geometry.toNonIndexed() : s.geometry;
+      const [p, n, u] = [g.attributes.position!, g.attributes.normal!, g.attributes.uv!];
+      for (let i = 0; i < p.count; i++) {
+        to.positions.push(p.getX(i), p.getY(i), p.getZ(i));
+        to.normals.push(n.getX(i), n.getY(i), n.getZ(i));
+        to.colours.push(c[0]!, c[1]!, c[2]!);
+        to.uvs.push(u.getX(i), u.getY(i));
+      }
+      if (g !== s.geometry) g.dispose();
+      s.geometry.dispose();
+    }
+  return [...by].map(([m, v]) => ({ material: m || null, positions: new Float32Array(v.positions), normals: new Float32Array(v.normals), colours: new Float32Array(v.colours), uvs: new Float32Array(v.uvs) }));
+}
+
 /** A built thing at a spot on the site's ground. */
 export interface BuiltThing {
   /** Its address. */
@@ -309,6 +341,10 @@ export interface BuiltThing {
   model: BuiltModel;
   /** It lies there a wreck. */
   wrecked: boolean;
+  /** Which way it is turned, degrees clockwise from north: its design's north, or a wreck's nose. */
+  faces_deg?: number;
+  /** How much of a wreck lies in the ground, 0 to 1 of its height; a tenth where nobody says. */
+  buried?: number;
 }
 
 /** How it stands: its own frame in the site's metres, and how far its foundation reaches below its stern. */
@@ -337,12 +373,56 @@ const norm = (v: V3): V3 => {
 };
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
+const DEG = Math.PI / 180;
+/** The sine and cosine of which way a standing thing is turned. */
+const turnOf = (t: Pick<BuiltThing, "faces_deg">): [number, number] => (t.faces_deg ? [Math.sin(t.faces_deg * DEG), Math.cos(t.faces_deg * DEG)] : [0, 1]);
+/** Where a point of a standing design (its y east and z north before it is turned) comes to on the site, metres. */
+export function onTheGround(t: Pick<BuiltThing, "at_m" | "faces_deg">, [y, z]: readonly [number, number]): [number, number] {
+  const [s, c] = turnOf(t);
+  return [t.at_m[0] + y * c + z * s, t.at_m[1] - y * s + z * c];
+}
+
 /** How far out from its spot a thing covers, metres: plants and rocks keep off this disc. */
 export function footprint(t: BuiltThing): number {
   const [lo, hi] = t.model.bounds;
   if (t.model.legs) return t.model.legs.radius_m + 2;
   if ((t.wrecked || t.model.winged) && !t.model.slab) return Math.max((hi[0] - lo[0]) / 2, Math.abs(lo[1]), hi[1]);
   return t.model.slab ? t.model.slab.radius_m * 1.1 : Math.max(-lo[1], hi[1], -lo[2], hi[2]);
+}
+
+/** Which way a wreck with nothing under it lies, radians clockwise from north: as it was laid, else its own way. */
+const lies = (t: BuiltThing): number => (t.faces_deg !== undefined ? t.faces_deg * DEG : 2 * Math.PI * keyedShare(`${t.id}/heading`));
+
+/** The most discs one wreck's length is covered with, and how far past its side they reach, m. */
+const LYING = { most: 24, past_m: 2 } as const;
+
+/**
+ * The ground a thing covers, as discs plants and rocks keep off: one for what stands (its footprint), and for a long
+ * wreck a row of them along it, each as wide as it is there, so the woods come up to its sides.
+ */
+export function covers(t: BuiltThing): { x: number; y: number; r: number }[] {
+  const [lo, hi] = t.model.bounds;
+  const len = hi[0] - lo[0];
+  const wide = Math.max(1, hi[1] - lo[1], hi[2] - lo[2]);
+  if (!t.wrecked || t.model.slab || t.model.legs || len < 2 * wide) return [{ x: t.at_m[0], y: t.at_m[1], r: footprint(t) }];
+  const n = Math.min(LYING.most, Math.ceil((3 * len) / wide));
+  const side = Array.from({ length: n }, () => [Infinity, -Infinity] as [number, number]);
+  for (const b of Object.values(t.model.mesh.surfaces))
+    for (let i = 0; b && i < b.positions.length; i += 3) {
+      const k = side[Math.min(n - 1, Math.max(0, Math.floor(((b.positions[i]! - lo[0]) / len) * n)))]!;
+      // One that rolled as it came down may lie on any side.
+      const y = b.positions[i + 1]!;
+      const out = t.faces_deg !== undefined ? null : Math.hypot(y, b.positions[i + 2]!);
+      k[0] = Math.min(k[0], out === null ? y : -out);
+      k[1] = Math.max(k[1], out ?? y);
+    }
+  const h = lies(t);
+  const [e, m] = [Math.sin(h), Math.cos(h)];
+  return side.flatMap(([a, b], i) => {
+    if (a > b) return [];
+    const [along, across] = [((i + 0.5) / n - 0.5) * len, (a + b) / 2];
+    return [{ x: t.at_m[0] + along * e - across * m, y: t.at_m[1] + along * m + across * e, r: Math.max((b - a) / 2, len / n / 2) + LYING.past_m }];
+  });
 }
 
 /** Ground read over a disc: its highest and lowest, at the centre and three rings. */
@@ -369,8 +449,9 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
   // A wreck's way of lying is its own, the same on every screen and every visit. What had a slab under it is still on
   // it, subsided to one side; anything else lies along the ground.
   if (t.wrecked && !t.model.slab && !t.model.legs) {
-    const h = 2 * Math.PI * keyedShare(`${t.id}/heading`);
-    const roll = 2 * Math.PI * keyedShare(`${t.id}/roll`);
+    const h = lies(t);
+    // One laid down on purpose lies as it was drawn, its top up.
+    const roll = t.faces_deg !== undefined ? 0 : 2 * Math.PI * keyedShare(`${t.id}/roll`);
     const r = Math.max(0.1, Math.min(Math.max(hi[1], -lo[1]), Math.max(hi[2], -lo[2])));
     const [e, n] = [Math.sin(h), Math.cos(h)];
     const at = (d: number) => ground(t.at_m[0] + d * e, t.at_m[1] + d * n);
@@ -387,7 +468,8 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
     const s = Math.sin(roll);
     const y = [0, 1, 2].map((k) => side[k]! * c + up[k]! * s) as V3;
     const z = cross(x, y);
-    const mid: V3 = [t.at_m[0], t.at_m[1], (a + b) / 2 + over + 0.8 * r];
+    // What was dug in by its fall lies through what stands between its ends.
+    const mid: V3 = [t.at_m[0], t.at_m[1], (a + b) / 2 + (t.buried === undefined ? over : 0) + (1 - 2 * (t.buried ?? 0.1)) * r];
     const half = lo[0] + len / 2;
     return { origin: [mid[0] - x[0] * half, mid[1] - x[1] * half, mid[2] - x[2] * half], axes: [x, y, z], foundation_m: 0 };
   }
@@ -402,9 +484,11 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
   // Standing: x up, y east, z north (a turn of the axes, so faces keep their winding).
   if (t.model.slab || t.model.legs) {
     const reach = t.model.slab?.radius_m ?? t.model.legs!.radius_m;
+    const [s, c] = turnOf(t);
+    const land = (y: number, z: number) => ground(...onTheGround(t, [y, z]));
+    const axes: BuiltStand["axes"] = [[0, 0, 1], [c, -s, 0], [s, c, 0]];
     const floors = t.wrecked ? undefined : t.model.floors;
     if (floors) {
-      const land = (y: number, z: number) => ground(t.at_m[0] + y, t.at_m[1] + z);
       const level = chunkLevels(floors.plan, floors.feet, land);
       const root = level[0]!;
       const levels = level.map((v) => v - root);
@@ -414,9 +498,9 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
       for (const p of floors.posts) deep.set(p.on, Math.max(deep.get(p.on) ?? 0, lift(p.on, ...p.at) + root - land(...p.at)));
       const rims = (t.model.skirts ?? []).filter((k) => !k.legs || (deep.get(k.on ?? 0) ?? 0) > LEGS_MOST_M).map((k) => ({ ...k, rise: (y: number, z: number) => lift(k.on ?? 0, y, z) }));
       const bank = bankUnder(rims, lo[0], (y, z) => land(y, z) - root, t.model.doors);
-      return { origin: [t.at_m[0], t.at_m[1], root - lo[0]], axes: [[0, 0, 1], [1, 0, 0], [0, 1, 0]], foundation_m: Math.max(0, ...deep.values()) + 0.3, levels, ...(bank ? { bank } : {}) };
+      return { origin: [t.at_m[0], t.at_m[1], root - lo[0]], axes, foundation_m: Math.max(0, ...deep.values()) + 0.3, levels, ...(bank ? { bank } : {}) };
     }
-    const zs = t.model.legs?.at.map(([y, z]) => ground(t.at_m[0] + y, t.at_m[1] + z));
+    const zs = t.model.legs?.at.map((p) => land(...p));
     const g = zs ? { hi: Math.max(...zs), lo: Math.min(...zs) } : overDisc(ground, t.at_m, reach);
     if (t.wrecked) {
       const h = 2 * Math.PI * keyedShare(`${t.id}/heading`);
@@ -427,8 +511,8 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
       return { origin: [t.at_m[0] - x[0] * lo[0], t.at_m[1] - x[1] * lo[0], at], axes: [x, cross(z, x), z], foundation_m: g.hi - g.lo + 0.3 + reach * Math.tan(lean) };
     }
     const rims = t.model.slab ? [{ o: slabRim(t.model.slab), soil: false }] : (t.model.skirts ?? []).filter((k) => !k.legs || g.hi - g.lo > LEGS_MOST_M);
-    const bank = g.hi - g.lo > 0.05 ? bankUnder(rims, lo[0], (y, z) => ground(t.at_m[0] + y, t.at_m[1] + z) - g.hi, t.model.doors) : null;
-    return { origin: [t.at_m[0], t.at_m[1], g.hi - lo[0]], axes: [[0, 0, 1], [1, 0, 0], [0, 1, 0]], foundation_m: g.hi - g.lo + 0.3, ...(bank ? { bank } : {}) };
+    const bank = g.hi - g.lo > 0.05 ? bankUnder(rims, lo[0], (y, z) => land(y, z) - g.hi, t.model.doors) : null;
+    return { origin: [t.at_m[0], t.at_m[1], g.hi - lo[0]], axes, foundation_m: g.hi - g.lo + 0.3, ...(bank ? { bank } : {}) };
   }
   const rest = settle(shipFooting(t.model.mesh), len, 0, t.at_m, ground);
   const x = norm([-rest.slope[0], -rest.slope[1], 1]);
@@ -602,11 +686,31 @@ export function lifted(m: BuiltModel, levels: readonly number[]): { positions: F
 export interface BuiltOnGround {
   readonly group: Group;
   /** The things to draw and how each stands; `lit` lights their lamps at `lamp_rgb` radiance for a lamp `lamp_r_m` in radius.
-   * `library` gives the plates and grime over their paint (absent: plain). `soil` is the bare ground's own reflectance there, for what is heaped up from it; absent: a plain brown. */
+   * `library` gives the wall panels over their paint (absent: plain). `soil` is the bare ground's own reflectance there, for what is heaped up from it; absent: a plain brown. */
   set(things: readonly { thing: BuiltThing; stand: BuiltStand }[], lamp: { lit: boolean; rgb: readonly number[]; r_m: (flux_lm: number) => number }, soil?: V3 | null, library?: Library | null): void;
   /** `t_s` is the lamps' clock, for those that flash; null: steady. */
   place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null): void;
   dispose(): void;
+}
+
+/** Two faces that turn by more than this meet in an edge the Chart draws, degrees: a round tank keeps its rims, not its sides. */
+const OUTLINE_DEG = 28;
+/** The Chart's own look for what is built: paper inside, ink along every edge. The faces stand a hair back, so their edges are whole. */
+export function chartMaterials(paint: LanderPaint): { paper: MeshBasicNodeMaterial; inkLine: LineBasicNodeMaterial } {
+  const paper = new MeshBasicNodeMaterial({ side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  paper.colorNode = paint.paper;
+  const inkLine = new LineBasicNodeMaterial();
+  inkLine.colorNode = paint.ink;
+  return { paper, inkLine };
+}
+/** A shape's edges in ink, shown or not; made the first time they are asked for. */
+export function outline(p: { mesh: Mesh; line?: LineSegments }, ink: LineBasicNodeMaterial, on: boolean): void {
+  if (on && !p.line) {
+    p.line = new LineSegments(wireEdges(p.mesh.geometry, OUTLINE_DEG), ink);
+    p.line.frustumCulled = false;
+    p.mesh.add(p.line);
+  }
+  if (p.line) p.line.visible = on;
 }
 
 export function createBuilt(paint: LanderPaint): BuiltOnGround {
@@ -617,11 +721,27 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   const authored = attribute("albedo", "vec3") as Node<"vec3">;
   const albedo = select(distance(authored, vec3(...TONES.soil)).lessThan(float(1e-4)), uSoil, authored) as Node<"vec3">;
   let dressedBy: Library | null = null;
-  /** Plates and grime over the paint, at their own size in metres: what tells the eye how big a wall is. */
-  const walled = (c: Node<"vec3">) => (dressedBy?.material(WALL) ? (materialColour(dressedBy, WALL, c, attribute("uv", "vec2")) as Node<"vec3">) : c);
+  /** Wall panels over the paint, at their own size in metres: what tells the eye how big a wall is. */
+  const walled = (c: Node<"vec3">) => {
+    if (!dressedBy?.material(WALL)) return c;
+    const at = attribute("uv", "vec2") as Node<"vec2">;
+    return select(distance(at, vec2(SMOOTH_AT, SMOOTH_AT)).lessThan(float(1e-5)), c, materialColour(dressedBy, WALL, c, at)) as Node<"vec3">;
+  };
   const uShade = (s: number) => {
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
     m.colorNode = paint.lit(walled(albedo).mul(s) as Node<"vec3">);
+    return m;
+  };
+  /** A formed part's material, lit as the ground is; `s` is a wreck's scorching. Made once for each. */
+  const formedMats = new Map<string, MeshBasicNodeMaterial>();
+  const formedMat = (material: string | null, s: number) => {
+    const key = `${material ?? ""}|${s}`;
+    const had = formedMats.get(key);
+    if (had) return had;
+    const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+    const look = material && dressedBy?.material(material) ? materialLook(dressedBy, material, authored, attribute("uv", "vec2")) : null;
+    m.colorNode = look ? paint.lit(look.colour.mul(s), look) : paint.lit(authored.mul(s) as Node<"vec3">);
+    formedMats.set(key, m);
     return m;
   };
   let whole = uShade(1);
@@ -649,6 +769,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   };
   const ink = new MeshBasicNodeMaterial();
   ink.colorNode = paint.ink;
+  const { paper, inkLine } = chartMaterials(paint);
   const inkWire = new MeshBasicNodeMaterial({ wireframe: true });
   inkWire.colorNode = paint.ink;
   const ball = new SphereGeometry(1, 8, 6);
@@ -661,6 +782,12 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     g.setIndex(f.indices);
     return g;
   };
+  const formedGeoms = (m: BuiltModel) =>
+    (m.formed ?? []).map((f) => {
+      const g = new BufferGeometry();
+      for (const [name, v, n] of [["position", f.positions, 3], ["normal", f.normals, 3], ["albedo", f.colours, 3], ["uv", f.uvs, 2]] as const) g.setAttribute(name, new BufferAttribute(v, n));
+      return g;
+    });
   /** A design on several levels as it stands here: its corners lifted with their floors, and its legs. */
   const liftedOf = (m: BuiltModel, stand: BuiltStand) => {
     const { plan, posts } = m.floors!;
@@ -677,9 +804,9 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       const p = posts[Math.floor(i / 16)]!;
       f.positions[3 * i] = m.bounds[0][0] + liftOf(plan, stand.levels!, p.on, ...p.at).up - (i % 4 < 2 ? 0 : stand.foundation_m);
     }
-    return { body, foot: posts.length ? footGeom(f) : null };
+    return { body, foot: posts.length ? footGeom(f) : null, formed: formedGeoms(m) };
   };
-  const geoms = new Map<BuiltModel, { body: BufferGeometry; foot: BufferGeometry | null }>();
+  const geoms = new Map<BuiltModel, { body: BufferGeometry; foot: BufferGeometry | null; formed: BufferGeometry[] }>();
   const geomOf = (m: BuiltModel) => {
     const had = geoms.get(m);
     if (had) return had;
@@ -696,14 +823,14 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       const f = m.slab ? foundation(m.slab, stern) : legsDown(m.legs!.at.filter((p) => !onLegs.has(p)), stern);
       foot = footGeom(f);
     }
-    const g = { body, foot };
+    const g = { body, foot, formed: formedGeoms(m) };
     geoms.set(m, g);
     return g;
   };
   let banks: BufferGeometry[] = [];
   /** Each lamp's glass: where it is and looks in the site's frame, and its size when it faces the eye. */
   let bulbs: { mesh: Mesh; l: BuiltLamp; at: V3; aim: V3; r_m: number }[] = [];
-  let parts: { mesh: Mesh; lit: MeshBasicNodeMaterial }[] = [];
+  let parts: { mesh: Mesh; lit: MeshBasicNodeMaterial; line?: LineSegments }[] = [];
   let at: { root: Group; origin: V3 }[] = [];
   let look = "";
   const put = (root: Group, geo: BufferGeometry, lit: MeshBasicNodeMaterial) => {
@@ -720,11 +847,13 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
         dressedBy = library;
         whole.dispose();
         burnt.dispose();
+        for (const m of formedMats.values()) m.dispose();
+        formedMats.clear();
         [whole, burnt] = [uShade(1), uShade(SCORCHED)];
       }
       uSoil.value.set(...(soil ?? TONES.soil));
       group.clear();
-      for (const b of banks) b.dispose();
+      for (const b of banks) (disposeWireEdges(b), b.dispose());
       banks = [];
       bulbs = [];
       parts = [];
@@ -734,12 +863,13 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       uLamp.value.set(lamp.rgb[0] ?? 0, lamp.rgb[1] ?? 0, lamp.rgb[2] ?? 0);
       for (const { thing, stand } of things) {
         const own = stand.levels ? liftedOf(thing.model, stand) : null;
-        if (own) banks.push(own.body, ...(own.foot ? [own.foot] : []));
+        if (own) banks.push(own.body, ...own.formed, ...(own.foot ? [own.foot] : []));
         const g = own ?? geomOf(thing.model);
         const root = new Group();
         const [x, y, z] = stand.axes;
         root.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)));
-        put(root, g.body, thing.wrecked ? burnt : whole);
+        if (thing.model.indices.length) put(root, g.body, thing.wrecked ? burnt : whole);
+        g.formed.forEach((f, i) => put(root, f, formedMat(thing.model.formed![i]!.material, thing.wrecked ? SCORCHED : 1)));
         const clear = thing.model.glass;
         if (clear && paint.glass && !thing.wrecked) {
           const panes = new BufferGeometry();
@@ -781,7 +911,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
         at.push({ root, origin: stand.origin });
       }
       const used = new Set(things.map((t) => t.thing.model));
-      for (const [m, g] of geoms) if (!used.has(m)) (g.body.dispose(), g.foot?.dispose(), geoms.delete(m));
+      for (const [m, g] of geoms) if (!used.has(m)) ([g.body, g.foot, ...g.formed].forEach((b) => b && (disposeWireEdges(b), b.dispose())), geoms.delete(m));
     },
     place(eye, l, t_s = null) {
       for (const b of beats.values()) b.on.value = flashAt(b.l.flash_s, t_s, b.l.lit);
@@ -795,12 +925,15 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       if (l !== look) {
         look = l;
         for (const g of glazed) g.visible = l === "true";
-        for (const p of parts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : ink;
+        for (const p of parts) {
+          p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : p.mesh.geometry === ball ? ink : paper;
+          if (p.mesh.geometry !== ball) outline(p, inkLine, l === "3d");
+        }
       }
     },
     dispose() {
-      for (const g of geoms.values()) (g.body.dispose(), g.foot?.dispose());
-      for (const m of [whole, burnt, footing, pane, lampMat, ink, inkWire, ...[...beats.values()].map((b) => b.mat)]) m.dispose();
+      for (const g of geoms.values()) for (const x of [g.body, g.foot, ...g.formed]) if (x) (disposeWireEdges(x), x.dispose());
+      for (const m of [...formedMats.values(), whole, burnt, footing, pane, lampMat, ink, paper, inkLine, inkWire, ...[...beats.values()].map((b) => b.mat)]) m.dispose();
       ball.dispose();
     },
   };

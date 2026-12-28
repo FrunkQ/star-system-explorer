@@ -17,8 +17,17 @@ use sse_light::photometry::{photometry_of, Sight};
 
 type Out = Result<serde_json::Value, Response>;
 
+/// A campaign system's place in the galaxy: the star it was put at (GZ13),
+/// or the Sun's place for the Solar System before it is given one.
+pub(crate) enum Seat {
+    Star(Box<StarSystem>),
+    Sun,
+}
+
 pub(crate) struct Ask<'a> {
     pub observer: Option<&'a str>,
+    /// Where the observer is, when it is a campaign system and not a star.
+    pub seat: Option<Seat>,
     pub position_pc: Option<[f64; 3]>,
     pub t_myr: f64,
     pub limit_mag: f64,
@@ -143,6 +152,12 @@ pub(crate) fn axes(obs: [f64; 3]) -> [[f64; 3]; 3] {
     [ex, ey, ez]
 }
 
+/// A galactocentric direction in the observer's sky axes: what every `dir`
+/// of a sky read holds, so it agrees with its own l and b.
+pub(crate) fn along(ax: &[[f64; 3]; 3], d: [f64; 3]) -> [f64; 3] {
+    [dot(d, ax[0]), dot(d, ax[1]), dot(d, ax[2])]
+}
+
 pub(crate) fn lb(ax: &[[f64; 3]; 3], d: [f64; 3]) -> (f64, f64) {
     let (x, y, z) = (dot(d, ax[0]), dot(d, ax[1]), dot(d, ax[2]));
     let mut l = m::atan2(y, x).to_degrees();
@@ -221,7 +236,19 @@ pub(crate) fn sky_from_here(
         .scale;
 
     // Where the observer is.
+    let sun = || st.from_grid([st.env.sun_radius_kpc() * 1000.0, 0.0, 0.0], t);
+    let mut obs_star = None;
     let (obs_addr, obs) = match (ask.observer, ask.position_pc) {
+        (Some(a), _) if ask.seat.is_some() => (
+            Some(a.to_string()),
+            match &ask.seat {
+                Some(Seat::Star(s)) => {
+                    obs_star = Some(s.address.to_string());
+                    st.at(s, t).xyz_pc
+                }
+                _ => sun(),
+            },
+        ),
         (Some(a), _) => {
             let addr: sse_core::Address = a
                 .parse()
@@ -232,13 +259,11 @@ pub(crate) fn sky_from_here(
                 .cloned()
                 .or(st.draw_one(&addr).map_err(|e| err("bad_address", e))?)
                 .ok_or_else(|| err("bad_address", format!("{a}: no such star system")))?;
+            obs_star = Some(a.to_string());
             (Some(a.to_string()), st.at(&s, t).xyz_pc)
         }
         (None, Some(p)) => (None, p),
-        (None, None) => (
-            None,
-            st.from_grid([st.env.sun_radius_kpc() * 1000.0, 0.0, 0.0], t),
-        ),
+        (None, None) => (None, sun()),
     };
     let ax = axes(obs);
     let cone = ask.cone.as_ref().map(|c| {
@@ -362,7 +387,7 @@ pub(crate) fn sky_from_here(
                 "light_time_yr": lt_yr,
                 "l_deg": l,
                 "b_deg": b,
-                "dir": dir,
+                "dir": along(&ax, dir),
                 "a_v": a_v,
                 "teff_k": at.state.teff_k,
                 "luminosity_lsun": at.state.luminosity_lsun,
@@ -449,7 +474,7 @@ pub(crate) fn sky_from_here(
     if ask.points {
         let mut out = serde_json::json!({
             "galaxy": st.galaxy.to_string(),
-            "observer": {"address": obs_addr, "xyz_pc": obs},
+            "observer": {"address": obs_addr, "star": obs_star, "xyz_pc": obs},
             "t_myr": t,
             "frame": frame,
             "limit_mag": ask.limit_mag,
@@ -476,7 +501,7 @@ pub(crate) fn sky_from_here(
     }
     let mut out = serde_json::json!({
         "galaxy": st.galaxy.to_string(),
-        "observer": {"address": obs_addr, "xyz_pc": obs},
+        "observer": {"address": obs_addr, "star": obs_star, "xyz_pc": obs},
         "t_myr": t,
         "frame": frame,
         "limit_mag": ask.limit_mag,
@@ -490,7 +515,7 @@ pub(crate) fn sky_from_here(
         "galaxy_walk": galaxy_walk,
         "truncated": truncated,
         "kept_to_mag": kept_to_mag,
-        "conventions": "l is measured from the direction of the galaxy's centre, b from its plane toward +z; magnitudes are Vega unless m_ab; counts are cumulative (stars brighter than mag); positions are where each star was when its light left",
+        "conventions": "l is measured from the direction of the galaxy's centre, b from its plane toward +z; dir is the same direction as a unit vector (x toward l 0, b 0; z the north galactic pole); magnitudes are Vega unless m_ab; counts are cumulative (stars brighter than mag); positions are where each star was when its light left",
     });
     if let Some((n, w)) = nebulae {
         out["nebulae"] = serde_json::Value::Array(n);

@@ -5,21 +5,22 @@
 // metres across beside a world of tens of thousands of kilometres, which no depth buffer holds both ends of, so it is
 // drawn nearer than it is and smaller in the same share: from the eye that is the same picture exactly.
 import { Box3, Vector3 } from "three";
-import type { PartsPalette, ShipState } from "../../ui-contract/src/index.ts";
+import type { DriveJet, PartsPalette, ShipState } from "../../ui-contract/src/index.ts";
+import type { Livery } from "./belly-lander.ts";
 import type { Looks } from "./materials/library.ts";
 import { lightsSetting, partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
 import { buildPieces, placeBuild, type BuildRecipe, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, type SkinSpec } from "./ship-mesh.ts";
-import { MAX_DRAWN_RPM, shipPose, type ShipPose, type SpinAbout } from "./ship-states.ts";
+import { MAX_DRAWN_RPM, shipPose, swept, type ShipPose, type StateTurns } from "./ship-states.ts";
+import { cross, dot, unit, type Heading, type V3 } from "./space-stand.ts";
 
-type V3 = [number, number, number];
-const dot = (a: Readonly<V3>, b: Readonly<V3>) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: Readonly<V3>, b: Readonly<V3>): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const scaled = (a: Readonly<V3>, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
-const unit = (a: Readonly<V3>): V3 => scaled(a, 1 / (Math.hypot(...a) || 1));
 
 /** A build ready to be drawn in space: its parts where its state has them, their paint, and its size. */
 export interface SpaceModel {
+  /** The craft's name as its build gives it: whose panels it wears. */
+  name: string;
+  livery?: Livery;
   /** The build's own words and its state's: the same of both is drawn from the same geometry. */
   key: string;
   placed: readonly PlacedPart[];
@@ -34,12 +35,16 @@ export interface SpaceModel {
   radius_m: number;
   /** Its size along the build's x, y and z, metres. */
   across_m: V3;
+  /** The box round each part where it stands, metres. */
+  boxes: readonly Box3[];
+  /** What its engines throw out when they burn, by part, from the kernel (`ship_sums` `jets`). */
+  jets?: readonly DriveJet[];
 }
 
-/** `stand` is the state it is in, with the kernel's centre for its spin; none is the build as it was put together. */
-export function spaceModel(recipe: BuildRecipe, palette: PartsPalette, skin: SkinSpec, looks: readonly Looks[] = [], stand: { state: ShipState; about?: SpinAbout | null | undefined } | null = null): SpaceModel | null {
+/** `stand` is the state it is in, with what the kernel's sums say of its turns; none is the build as it was put together. */
+export function spaceModel(recipe: BuildRecipe, palette: PartsPalette, skin: SkinSpec, looks: readonly Looks[] = [], stand: { state: ShipState; turns?: StateTurns | undefined } | null = null): SpaceModel | null {
   const { placed: all } = placeBuild(recipe, palette);
-  const pose = stand ? shipPose(all, stand.state, stand.state, 1, { [stand.state.id]: stand.about }) : null;
+  const pose = stand ? shipPose(all, stand.state, stand.state, 1, { [stand.state.id]: stand.turns }) : null;
   const placed = pose ? all.filter((q) => !pose.gone.has(q.key)) : all;
   if (!placed.length) return null;
   // Each part's box where it stands, and the box round them all.
@@ -49,14 +54,17 @@ export function spaceModel(recipe: BuildRecipe, palette: PartsPalette, skin: Ski
     const [a, b] = shipMesh({ pieces: ps }, { segments: 8, panel_m: 1 }).bounds;
     const box = new Box3(new Vector3(...a), new Vector3(...b));
     const m = pose?.moved.get(key);
-    return m ? box.applyMatrix4(m) : box;
+    if (m) box.applyMatrix4(m);
+    return pose ? swept(box, pose, key) : box;
   });
   const { min: lo, max: hi } = boxes.reduce((a, b) => a.union(b), new Box3());
   const across_m: V3 = [hi.x - lo.x, hi.y - lo.y, hi.z - lo.z];
   const about = pose?.spin?.centre;
   const reach = (c: V3) => Math.max(...boxes.map((b) => Math.hypot(Math.max(b.max.x - c[0], c[0] - b.min.x), Math.max(b.max.y - c[1], c[1] - b.min.y), Math.max(b.max.z - c[2], c[2] - b.min.z))));
   return {
-    key: JSON.stringify([recipe.parts, recipe.looks ?? null, stand?.state ?? null, stand?.about ?? null]),
+    name: recipe.name,
+    ...(recipe.looks?.livery ? { livery: recipe.looks.livery } : {}),
+    key: JSON.stringify([recipe.name, recipe.parts, recipe.looks ?? null, stand?.state ?? null, stand?.turns ?? null]),
     placed,
     paints: Object.fromEntries(recipe.parts.flatMap((p) => (p.paint ? [[p.key, p.paint]] : []))),
     skin,
@@ -66,6 +74,7 @@ export function spaceModel(recipe: BuildRecipe, palette: PartsPalette, skin: Ski
     centre_m: about ?? [(lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2],
     radius_m: about ? reach(about) : Math.hypot(...across_m) / 2,
     across_m,
+    boxes,
   };
 }
 
@@ -88,6 +97,12 @@ export function hangs(across_m: Readonly<V3>, r: Readonly<V3>, v: Readonly<V3>):
   const m = order[1]!;
   out[m] = cross(out[(m + 1) % 3]!, out[(m + 2) % 3]!);
   return out as [V3, V3, V3];
+}
+
+/** The same as a heading it can be told to hold, so nothing turns when it is. */
+export function hangingHeading(across_m: Readonly<V3>): Heading {
+  const [x, y] = hangs(across_m, [1, 0, 0], [0, 1, 0]);
+  return { of: "orbit", x, y };
 }
 
 /**
@@ -176,6 +191,35 @@ export function drawnShare(rel: Readonly<V3>, radius: number, near: number, worl
     if (t > 0 && half2 > 0 && t - Math.sqrt(half2) < d - radius) return null;
   }
   return (NEARS * near) / d;
+}
+
+/**
+ * The shares for several at once. Two whose balls meet (one held by the other, or just let go) are drawn at one share, so
+ * each hides just what it should of the other, and so are two on one line (`tie` alike); the rest go behind one another in the order the eye meets them.
+ */
+export function drawnShares(things: readonly { rel: Readonly<V3>; radius: number; tie?: string | undefined }[], near: number, world?: { rel: Readonly<V3>; radius: number } | null): (number | null)[] {
+  const out = things.map((t) => drawnShare(t.rel, t.radius, near, world));
+  const group = things.map((_, i) => i);
+  const top = (i: number): number => (group[i] === i ? i : top(group[i]!));
+  for (let i = 0; i < things.length; i++)
+    for (let j = 0; j < i; j++) {
+      const [a, b] = [things[i]!, things[j]!];
+      const tied = a.tie !== undefined && a.tie === b.tie;
+      if (out[i] !== null && out[j] !== null && (tied || Math.hypot(a.rel[0] - b.rel[0], a.rel[1] - b.rel[1], a.rel[2] - b.rel[2]) < a.radius + b.radius)) group[top(i)] = top(j);
+    }
+  const sets = new Map<number, number[]>();
+  things.forEach((_, i) => out[i] !== null && sets.set(top(i), [...(sets.get(top(i)) ?? []), i]));
+  // Balls that do not meet hide each other in the order of the tangent from the eye to each.
+  const reach = (i: number) => Math.hypot(...things[i]!.rel);
+  const tangent = (s: readonly number[]) => Math.min(...s.map((i) => reach(i) ** 2 - things[i]!.radius ** 2));
+  let behind = 0;
+  for (const s of [...sets.values()].sort((a, b) => tangent(a) - tangent(b))) {
+    const front = Math.min(...s.map((i) => reach(i) - things[i]!.radius));
+    const k = Math.max(...s.map((i) => out[i]!), front > 0 ? behind / front : 0);
+    for (const i of s) out[i] = k;
+    behind = Math.max(behind, k * Math.max(...s.map((i) => reach(i) + things[i]!.radius)));
+  }
+  return out;
 }
 
 /** Where the camera stands to show it against its world's edge: the way out from it (turn and tilt), `fovY` the view's

@@ -1,8 +1,8 @@
 // What a pack's flight logs have standing on a world on the date in view: a lander, a base, a rocket on its pad. The
 // pack gives each a place and the days it stood there (`files.logs`), and a model (`files.craft_designs`), a base as it
 // stood on that day (renderer assembly.ts `craftModel`). Pure reads of the packs in the stack; nothing goes in the record.
-import { heldFiles, readPartsFile, stackPalette, type Json, type LandingBuilt, type Part, type PointOfInterest } from "../../../ui-contract/src/index.ts";
-import { craftModel, heldBuilds, type BuildRecipe } from "../../../renderer/src/index.ts";
+import { heldFiles, readPartsFile, type Json, type LandingBuilt, type Part, type PointOfInterest } from "../../../ui-contract/src/index.ts";
+import { craftModel, everyPart, type BuildRecipe } from "../../../renderer/src/index.ts";
 
 /** One stay on the ground, from a log. */
 interface Stay {
@@ -113,7 +113,7 @@ export async function packParts(packs: readonly unknown[]): Promise<((build: Bui
   const base = (await readPartsFile())?.palette;
   if (!base) return null;
   const own = new Set(base.parts.map((p) => p.id));
-  const all = new Map<string, Part>([...heldBuilds(packs).parts, ...stackPalette(base, packs).parts].map((p) => [p.id, p]));
+  const all = new Map<string, Part>(everyPart(base, packs).parts.map((p) => [p.id, p]));
   return (build) => [...new Set(build.parts.map((p) => p.part))].flatMap((id) => (own.has(id) || !all.has(id) ? [] : [all.get(id)!]));
 }
 

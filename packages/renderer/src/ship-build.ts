@@ -66,6 +66,8 @@ export interface BuiltPart {
   /** Its mass is already inside this placed part's own figure (a launcher's engines: a stage's dry mass counts them),
    * so the sum says so and does not count it twice. */
   mass_in?: string;
+  /** No running light is put on it, wherever the slider stands: its makers have no use for light. A picture value. */
+  unlit?: boolean;
   /** What a tank holds (a base-nav fuel id); missing is the ship's first fuel. */
   fuel?: string;
   /** A finish or a colour (#rrggbb). */
@@ -567,7 +569,7 @@ export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
       continue;
     }
     if (s.solids) {
-      out.push(...solidPieces({ key: q.key, shape: s, x0: q.x0, y: q.y, z: q.z }, system, label));
+      out.push(...solidPieces({ key: q.key, shape: s, x0: q.x0, y: q.y, z: q.z, engine: q.part.kind === "engine" }, system, label));
       continue;
     }
     if (isRoom(s)) {
@@ -584,6 +586,10 @@ export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
     }
     if (s.look === "open") {
       out.push(...openFrame(q.x0, q.x0 + s.length_m, s.radius_m, q.y, q.z, system, label, q.key));
+      continue;
+    }
+    if (s.hint === "dish" && q.built.place === "hull") {
+      out.push(...outwardDish(q, system, label));
       continue;
     }
     const prof = profileOf(s);
@@ -607,6 +613,40 @@ export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
     }
   }
   return out;
+}
+
+/** A dish on a hull or a boom: its bowl faces straight out along its clock on a short stalk, with the horn it looks at held
+ * out before it. The plans, which draw along the build's axes alone, take the nearest of them (`axis`). */
+function outwardDish(q: PlacedPart, system: SystemKind, label: string): Piece[] {
+  const R = q.part.shape.radius_m;
+  const [y, z] = [Math.sin(rad(q.roll_deg)), Math.cos(rad(q.roll_deg))];
+  const mid = q.x0 + q.part.shape.length_m / 2;
+  const deep = Math.max(0.6 * q.part.shape.length_m, 0.25 * R);
+  const foot = 0.3 * deep;
+  const focus = foot + (R * R) / (4 * deep);
+  const axis = Math.abs(y) >= Math.abs(z) ? ("y" as const) : ("z" as const);
+  const way = axis === "y" ? Math.sign(y) : Math.sign(z);
+  const at = (a: number, x: number, side: number): [number, number, number] => [x, a * y + side * z, a * z - side * y];
+  const rod = (p: readonly [number, number, number], t: readonly [number, number, number], r0: number, r1: number, more: Partial<Piece> = {}, bowl = false): Piece => {
+    const l = Math.hypot(t[0] - p[0], t[1] - p[1], t[2] - p[2]);
+    const dir = p.map((v, i) => (t[i]! - v) / l) as [number, number, number];
+    const c = p.map((v, i) => (v + t[i]!) / 2);
+    const big = Math.max(r0, r1);
+    const own = axis === "y" ? q.y : q.z;
+    const [from, to] = axis === "y" ? [own + p[1], own + t[1]] : [own + p[2], own + t[2]];
+    const half = (Math.abs(dir[0]) * l) / 2 + big;
+    return { system, shape: "body", x0: mid + c[0]! - half, x1: mid + c[0]! + half, r0: way > 0 ? r0 : r1, r1: way > 0 ? r1 : r0, y: q.y + c[1]!, z: q.z + c[2]!, axis, a0: Math.min(from, to), a1: Math.max(from, to) + 1e-6, aimed: { dir, from: -l / 2, to: l / 2, r0, r1, ...(bowl ? { bowl } : {}) }, label, part: q.key, member: q.key, ...more };
+  };
+  const thin = { tone: "trim" as const };
+  return [
+    rod(at(-foot, 0, 0), at(foot, 0, 0), 0.07 * R, 0.07 * R, thin),
+    rod(at(foot, 0, 0), at(foot + deep, 0, 0), 0, R, {}, true),
+    ...[0, 1, 2].map((i) => {
+      const a = (2 * Math.PI * i) / 3;
+      return rod(at(foot + 0.36 * deep, 0.6 * R * Math.cos(a), 0.6 * R * Math.sin(a)), at(focus, 0.03 * R * Math.cos(a), 0.03 * R * Math.sin(a)), 0.012 * R, 0.012 * R, thin);
+    }),
+    rod(at(focus - 0.06 * R, 0, 0), at(focus + 0.06 * R, 0, 0), 0.04 * R, 0.07 * R, thin),
+  ];
 }
 
 /** The nearest of the build's axes to a direction: which (0 x, 1 y, 2 z) and which way. */

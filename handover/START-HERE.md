@@ -64,6 +64,11 @@ Read in this order:
   (`scripts/audit-old-shapes.py`, ledger `handover/packages/KS-old-shapes.txt`). Read a body's rows through the one body view,
   `sse_core::body` (`host_of`, `is_star`, `Bodies::star_of`/`year_of`), never a private host or star rule (track BV,
   `handover/status/body-view.md`).
+  The hash harness and the engine golden scenarios are their own wasm (`crates/sse-harness-wasm`), never in the players'
+  kernel; the check page runs the contract on the players' own file. The op table's and the quantity kinds' descriptions
+  are left out of it too: tests write them to `packages/contracts/src/generated/op-notes.json` and `kind-notes.json`, so
+  commit those after adding an op or a kind (SZ1, `handover/packages/SZ1-smaller-kernel.md`). CI builds the kernel once
+  per run, in its `kernel` job, and hands it to the jobs that test it; its size line is in that job's log.
   The start-up built-in files travel as four content-hashed bundles (physics, Sol, reference and atlas, the rest;
   `scripts/build-builtin.mjs`).
 - **Never append a test at the end of a shared test file** (coordinator, 1 Dec): put it next to the tests it belongs
@@ -237,6 +242,7 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/vegetation.md` | VG: pigments, living cover, tint and canopy carpet, plant kinds, plants up close |
 | `status/jungle-drop.md` | CP, GC, WX, DM, TV: things built on the ground, landing decks, the storm, the film |
 | `status/base-maker.md` | BM: bases and orbital colonies generated or built by hand, the Base yard, roads, game codes |
+| `status/launch.md` | LP: launch pads, the climb to orbit and the takeoff film |
 | `status/space-centres.md` | LS: the real launch sites as a pack, launch pads for bases, finer ground patches |
 | `status/east-west-climate.md` | East-west climate |
 | `status/climate-zones.md` | Climate zones and extremes |

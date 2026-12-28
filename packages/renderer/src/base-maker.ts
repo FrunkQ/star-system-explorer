@@ -4,7 +4,7 @@
 // its power (`base_sums`, read here, never worked out here); this file arranges them: rooms on a grid of cells round a
 // command room, joined by passages, with garages and airlocks facing out, then what stands apart (pads, a field of
 // panels, a reactor over the way) and the roads between. The same seed gives the same base everywhere. Pure numbers.
-import { say, sayNumber, type BaseDesignRules, type BasePurpose, type BaseRoomRule, type BaseSums, type PartsPalette, type RoomStyle } from "../../ui-contract/src/index.ts";
+import { say, sayNumber, type BaseAerial, type BaseDesignRules, type BaseLink, type BasePurpose, type BaseRoomRule, type BaseSums, type PartsPalette, type RoomStyle } from "../../ui-contract/src/index.ts";
 import { cellsOf, coveredBy, joinsOf, LOOKS, quarter, buildOfPlan, shellOf, type BasePlan, type PlanRoom } from "./base-plan.ts";
 import { digReach, pitOf, tipOf, type Dig } from "./base-digs.ts";
 import { launchPad } from "./launch-pad.ts";
@@ -339,6 +339,7 @@ export interface Drawn {
   loads: Record<string, number>;
   ships_fuelled: number;
   wares: string[];
+  links: string[];
 }
 
 /** How many ships a base keeps fuel for, by what it is for and how many pads it has. */
@@ -479,6 +480,88 @@ function putStores(yard: ReturnType<typeof yardOf>, name: string, s: BaseSums, p
   const fuel = s.stores.find((x) => x.id === "fuel");
   // Out where a leak or a fire reaches nobody, and fanned out toward the pads.
   if (fuel) for (let i = 0; i < fuel.count; i++) put(`fuel-${i + 1}`, `${name} fuel ${i + 1}`.trim(), tankFarm(`${name} fuel`.trim(), [tankOf("fuel", fuel.each_m3, style, 2)]), yard.reach + 45, ahead + (i % 2 ? 1 : -1) * (0.7 + 0.45 * Math.floor(i / 2)));
+}
+
+/** What a base's dishes are for, by what it is for. */
+export const linksOf = (rules: BaseDesignRules, purpose: BasePurpose | undefined): string[] => purpose?.links ?? rules.radio?.usual ?? [];
+
+/** Which way from its front door a base listens, radians: away from its works and its pads; how far off, m, its listening
+ * dishes stand from what hums; and the ground each dish has to itself, for each metre of its radius; and
+ * the shortest post, m, that lifts one over a passer-by (fudge register, BM7-aerials). */
+const LISTEN = { side: -2.3, off_m: 45, apart: 3, post_m: 3 } as const;
+
+/** The dishes of one of its jobs, in rows: those that work as one all look one way, those that follow different things
+ * each their own. */
+function dishField(name: string, l: BaseLink, tall: number): BuildRecipe {
+  const r = Math.round(50 * l.dish_m) / 100;
+  const cols = Math.max(1, Math.round(Math.sqrt(l.count * 1.5)));
+  const rows = Math.ceil(l.count / cols);
+  const step = LISTEN.apart * r + 2;
+  const spots = Array.from({ length: l.count }, (_, i) => {
+    const row = Math.floor(i / cols);
+    // Every other row stands in the gaps of the last, so none looks into another's back.
+    return [((i % cols) - (cols - 1) / 2 + (row % 2 ? 0.25 : -0.25) * (rows > 1 ? 1 : 0)) * step, (row - (rows - 1) / 2) * step] as const;
+  }).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+  const each = Math.max(1, Math.round(l.count / l.at_once));
+  const [e0, n0] = spots[0]!;
+  return {
+    format: "sse.build/1",
+    name,
+    parts: spots.map(([e, n], i): BuiltPart => {
+      const [de, dn] = [e - e0, n - n0];
+      const own = { key: `dish-${i + 1}`, part: "aerial-dish", radius_m: r, length_m: Math.round(100 * Math.max(tall * r, r + LISTEN.post_m)) / 100, turn_deg: (35 + 137 * Math.floor(i / each)) % 360 };
+      return i ? { ...own, on: "dish-1", place: "hull", along: 0.5, clock_deg: ((Math.atan2(de, dn) * 180) / Math.PI + 360) % 360, out_m: Math.hypot(de, dn) - 2 * r } : own;
+    }),
+  };
+}
+
+/** Its dishes, as the kernel sized them. */
+function putDishes(yard: ReturnType<typeof yardOf>, name: string, s: BaseSums, palette: PartsPalette, was: ReadonlyMap<string, SetPiece> = new Map()): void {
+  const part = palette.parts.find((p) => p.id === "aerial-dish");
+  if (!part) return;
+  const ahead = yard.main?.a ?? 0;
+  (s.links ?? []).forEach((l, k) => {
+    const id = `dishes-${l.id}`;
+    const recipe = dishField(`${name} ${l.count > 1 ? "dishes" : "dish"}`.trim(), l, part.shape.length_m / part.shape.radius_m);
+    const r = groundReach(recipe, palette) + 1;
+    const old = was.get(id);
+    if (old && yard.clear(old.east_m, old.north_m, r)) {
+      yard.took({ ...old, recipe }, r);
+      yard.pieces.push({ ...old, recipe });
+      return;
+    }
+    const p = yard.stand({ id, name: recipe.name, recipe }, r, l.listens ? yard.reach + r + LISTEN.off_m : 0, ahead + LISTEN.side + 0.7 * k);
+    yard.links.push({ from: nearestDoor(yard.doors, p) ?? yard.hall, to: [p.east_m, p.north_m], kind: "path" });
+  });
+}
+
+/** Its masts, flat panels and domed dishes. */
+function putAerials(yard: ReturnType<typeof yardOf>, name: string, people: number, list: readonly BaseAerial[], palette: PartsPalette, style: RoomStyle | null): void {
+  const parts = new Map(palette.parts.map((p) => [p.id, p]));
+  const ahead = yard.main?.a ?? 0;
+  let k = 0;
+  for (const a of list) {
+    const part = parts.get(a.part);
+    if (!part) continue;
+    const n = Math.min(a.most, Math.max(a.least ?? 1, Math.round(people / a.people_each)));
+    for (let i = 0; i < n; i++, k++) {
+      const paint = a.part === "aerial-radome" ? style?.paints?.[0] : undefined;
+      const recipe: BuildRecipe = { format: "sse.build/1", name: part.name, parts: [{ key: "aerial", part: a.part, turn_deg: 90 * (i % 4), ...(paint ? { paint } : {}) }, ...(a.part === "aerial-mast" ? [{ key: "beacon", part: "beacon", on: "aerial", place: "front" as const }] : [])] };
+      // All round it, so that no building stands between any part of the sky and one of them.
+      yard.stand({ id: `${a.part}-${i + 1}`, name: `${name} ${part.name.split(",")[0]}${n > 1 ? ` ${i + 1}` : ""}`.trim(), recipe }, groundReach(recipe, palette), 0, ahead + LISTEN.side + 2.4 * k);
+    }
+  }
+}
+
+/** What its dishes reach and hear, a sentence for each job. */
+export function linkWords(s: Pick<BaseSums, "links">): string[] {
+  return (s.links ?? []).map((l) => {
+    const wide = say(l.dish_m, "length", undefined, { sig: 2 }).text;
+    const dishes = l.count > 1 ? `${sayNumber(l.count)} dishes, each ${wide} across,` : `One dish ${wide} across`;
+    const short = l.carries_bits_s < 0.98 * l.bits_s;
+    if (l.listens) return `${dishes.replace(/^./, (c) => c.toUpperCase())} ${l.count > 1 ? "listen" : "listens"} for ${l.says}, and ${l.count > 1 ? "hear" : "hears"} them out to ${say(short ? l.reach_m : l.distance_m, "length", undefined, { sig: 2 }).text}.`;
+    return `${dishes.replace(/^./, (c) => c.toUpperCase())} ${l.count > 1 ? "talk" : "talks"} to ${l.says}${short ? `, at ${sayNumber(Math.max(1, (100 * l.carries_bits_s) / l.bits_s), 2)} percent of the speed its people would like` : ""}.`;
+  });
 }
 
 /** How a ware's store is shaped, as its part and its height for each metre of its radius: high pressure asks for balls,
@@ -640,7 +723,7 @@ const MINE_OFF_M = 40;
 const WORKS_SIDE = 1.9;
 
 /** What the kernel sizes: its power and its tanks. */
-export const isSized = (id: string) => /^(solar|reactor|tanks-\d+|fuel-\d+|ware-.+)$/.test(id);
+export const isSized = (id: string) => /^(solar|reactor|tanks-\d+|fuel-\d+|ware-.+|dishes-.+)$/.test(id);
 /** The same set with its power and its tanks sized afresh, for a plan changed by hand: what stood where it was stays there. */
 export function withPower(set: Pick<MadeBase, "plan" | "pieces" | "style">, s: BaseSums, palette: PartsPalette, latitude_deg = 0): { plan: BasePlan; pieces: SetPiece[] } {
   const was = new Map(set.pieces.filter((p) => isSized(p.id)).map((p) => [p.id, p]));
@@ -649,6 +732,7 @@ export function withPower(set: Pick<MadeBase, "plan" | "pieces" | "style">, s: B
   const yard = yardOf(set.plan, rest, palette, rng32(1));
   putPower(yard, "", s, palette, set.style, latitude_deg, was);
   putStores(yard, "", s, palette, set.style, was);
+  putDishes(yard, "", s, palette, was);
   // Ways to what is no longer there go with it.
   const now = new Map(rest.map((p) => [p.id, p]));
   const gone = [...was.values()].filter((p) => now.get(p.id)?.east_m !== p.east_m || now.get(p.id)?.north_m !== p.north_m);
@@ -754,11 +838,13 @@ export async function makeBase(asked: BaseOrder, rules: BaseDesignRules, palette
   }
   const watch = purpose?.kit?.includes("watch") ? 4 : o.people >= 10 ? 2 : 1;
   for (let i = 0; i < watch; i++) stand({ id: `light-${i + 1}`, design: "light-tower", name: `${o.name} light ${i + 1}`, recipe: tower("Light tower") }, 2, 0, ahead + 0.5 + (2 * Math.PI * i) / watch);
+  putAerials(yard, o.name, o.people, purpose?.aerials ?? rules.radio?.aerials ?? [], palette, style);
   // Its power last, once everything that draws on it is there.
-  const s = await again({ shell_m2, loads: loadsOf(plan, pieces), ships_fuelled: shipsFuelled(purpose, pads), wares: purpose?.wares ?? [] });
+  const s = await again({ shell_m2, loads: loadsOf(plan, pieces), ships_fuelled: shipsFuelled(purpose, pads), wares: purpose?.wares ?? [], links: linksOf(rules, purpose) });
   const digs = putMine(yard, o.name, s);
   putPower(yard, o.name, s, palette, style, latitude_deg);
   putStores(yard, o.name, s, palette, style);
+  putDishes(yard, o.name, s, palette);
   // A path between every way in that a person uses and the nearest other, so the base is walked round.
   if (o.walkable) for (const d of doors) if (!d.gate && d !== main) links.push({ from: [d.x, d.y], to: hall, kind: "path" });
   for (const g of yard.gates.slice(1)) links.push({ from: [g.x, g.y], to: hall, kind: "track" });
@@ -845,6 +931,7 @@ export function whyWords(o: BaseOrder, s: BaseSums, style: RoomStyle | null): st
   else if (!o.walkable) out.push(`Nobody can step outside without a suit, so every room is joined and there is more than one airlock.`);
   out.push(...powerWords(s));
   out.push(...storeWords(s));
+  out.push(...linkWords(s));
   if (s.braced) out.push(`Gusts push hard on anything that stands up, so it keeps low.`);
   if (style) out.push(`${style.name}: ${style.about.charAt(0).toLowerCase()}${style.about.slice(1)}.`);
   return out;

@@ -1,7 +1,8 @@
 // Flat-sided parts (a part whose shape gives `solids`): an armoured hull, its tiles, an engine pod, a foot. Each body is a
-// row of outlines along the part, drawn as one prism between each pair. The ground, the plans and the Shipyard draw the
+// row of outlines along the part, drawn as one prism between each pair. One that is `smooth` (a grown hull, a cast shell)
+// is lit as one rounded skin, not as flat walls. The ground, the plans and the Shipyard draw the
 // same pieces. Pure numbers.
-import type { PartShape } from "../../ui-contract/src/index.ts";
+import { nozzleOf, type PartShape, type PartSolid } from "../../ui-contract/src/index.ts";
 import type { Piece, SystemKind } from "./ship-design.ts";
 
 /** Where the part's stern sits and its own line, and what to call its pieces. */
@@ -11,19 +12,40 @@ export interface SolidAt {
   x0: number;
   y: number;
   z: number;
+  /** An engine: its nozzle is open. */
+  engine?: boolean;
 }
 
 export function solidPieces(at: SolidAt, system: SystemKind, label: string): Piece[] {
   const { length_m: L, radius_m: R, solids } = at.shape;
+  const nozzle = at.engine ? nozzleOf(solids) : null;
   const out: Piece[] = [];
-  for (const b of solids ?? [])
+  for (const b of solids ?? []) {
+    const skin = b.smooth ? skinOf(b.stations, L, R) : null;
     for (let i = 1; i < b.stations.length; i++) {
       const [f, g] = [b.stations[i - 1]!, b.stations[i]!];
       const own = (c: readonly [number, number][]) => c.map(([y, z]): [number, number] => [y * R, z * R]);
       // What draws only round bodies draws one as tall as it, round its middle.
       const all = [...f.corners, ...g.corners];
       const tall = (Math.max(...all.map((c) => c[1])) - Math.min(...all.map((c) => c[1]))) / 2;
-      out.push({ system, shape: "body", x0: at.x0 + f.at * L, x1: at.x0 + g.at * L, r0: tall * R, r1: tall * R, y: at.y, z: at.z, sides: 4, prism: { foot: own(f.corners), head: own(g.corners) }, ...(b.tone ? { tone: b.tone } : {}), label, part: at.key, member: at.key });
+      out.push({ system, shape: "body", x0: at.x0 + f.at * L, x1: at.x0 + g.at * L, r0: tall * R, r1: tall * R, y: at.y, z: at.z, sides: 4, prism: { foot: own(f.corners), head: own(g.corners), ...(skin ? { skin: { foot: skin[i - 1]!, head: skin[i]!, lid0: i === 1, lid1: i === b.stations.length - 1 } } : {}) }, ...(b.tone ? { tone: b.tone } : {}), ...(b === nozzle ? { hollow: true } : {}), label, part: at.key, member: at.key });
     }
+  }
   return out;
+}
+
+/** The way a rounded skin faces at each corner of each outline: across the run of the outlines either side of it. */
+function skinOf(stations: PartSolid["stations"], L: number, R: number): [number, number, number][][] {
+  return stations.map((s, i) => {
+    const [a, b] = [stations[Math.max(0, i - 1)]!, stations[Math.min(stations.length - 1, i + 1)]!];
+    const n = s.corners.length;
+    return s.corners.map((_, k): [number, number, number] => {
+      const [p, q] = [s.corners[(k + n - 1) % n]!, s.corners[(k + 1) % n]!];
+      const round = [0, (q[0] - p[0]) * R, (q[1] - p[1]) * R];
+      const along = [(b.at - a.at) * L, (b.corners[k]![0] - a.corners[k]![0]) * R, (b.corners[k]![1] - a.corners[k]![1]) * R];
+      const m = [round[1]! * along[2]! - round[2]! * along[1]!, round[2]! * along[0]!, -round[1]! * along[0]!];
+      const l = Math.hypot(...m) || 1;
+      return [m[0]! / l, m[1]! / l, m[2]! / l];
+    });
+  });
 }

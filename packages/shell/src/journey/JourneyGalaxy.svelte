@@ -46,6 +46,7 @@
     onway,
     names = false,
     named = null,
+    changes = 0,
   }: {
     session: ViewSession;
     system: string;
@@ -67,6 +68,8 @@
     names?: boolean;
     /** The campaign's other systems with a name that the GM is not hiding. */
     named?: (() => Promise<{ system: string; name: string }[]>) | null;
+    /** The campaign's count of changes: `named` is asked again at each, so one the GM hides on the way loses its name. */
+    changes?: number;
   } = $props();
 
   /** A kiloparsec in metres (IAU 2015 B2). */
@@ -88,14 +91,18 @@
   }
   /** Each one's star: the one its system stands at, or the system's own (a system of the galaxy's own is its star). */
   let stood = $state.raw<WayNamed[]>([]);
+  let askedNames = 0;
   $effect(() => {
+    void changes;
     if (!stars || !named) return;
+    const turn = ++askedNames;
     void untrack(() => named())
       .then((list) => Promise.all(list.map(async (n) => {
         const slot = await session.starSlot(n.system);
         return { address: (slot.ok && slot.slot.star) || n.system, name: n.name };
       })))
-      .then((list) => (stood = list), () => undefined);
+      .catch(() => [])
+      .then((list) => void (turn === askedNames && (stood = list)));
   });
   /** How far a star is from the place flown to, in words. */
   const farOf = (pc: number) => say(pc * constant("pc"), "length", { class: "galaxy" }, { depth: "curious", sig: 2 }).text;

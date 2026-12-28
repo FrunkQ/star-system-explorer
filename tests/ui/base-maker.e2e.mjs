@@ -72,6 +72,13 @@ try {
   await maker.locator("[data-base-purpose]").selectOption("mining");
   await gm.waitForFunction(() => /\bore\b/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
   await shot(gm, "1c-a-mine");
+  // A listening post: a few people and more dishes than anything else there, and it says what each lot is for.
+  await maker.locator("[data-base-purpose]").selectOption("surveillance");
+  await gm.waitForFunction(() => /\d+ dishes, each [^.]* listen for/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
+  assert.match(await maker.locator("[data-base-why]").innerText(), /talks? to ships and satellites overhead/);
+  await shot(gm, "1e-a-listening-post");
+  await maker.locator("[data-base-purpose]").selectOption("mining");
+  await gm.waitForFunction(() => /\bore\b/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
   // The same mine strapped round a small asteroid in orbit, then back on the ground.
   await maker.locator("[data-base-rock]").click();
   await gm.waitForFunction(() => /wrapped round a rock/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
@@ -95,6 +102,17 @@ try {
   await maker.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(await maker.innerText()));
   await gm.waitForSelector(`${surface}[data-built='${pieces}']`, { timeout: 60000 }).catch(async () => (await shot(gm, "failed"), assert.fail(`${pieces} should stand here, not ${await gm.locator(surface).getAttribute("data-built")}; ${errors.join("; ")}`)));
   await shot(gm, "3-standing");
+  // In the Chart what stands there is an outline with its name.
+  const style = async (name) => {
+    await gm.locator('[data-frame-chip="View style"]').click();
+    await gm.locator("[data-chip-tray]").getByRole("group", { name: "View style" }).getByRole("button", { name }).first().click();
+  };
+  const styled = await gm.locator(surface).getAttribute("data-look");
+  await style("Chart");
+  await gm.waitForFunction(() => Number(document.querySelector("[data-built-names]")?.getAttribute("data-built-names")) > 0, undefined, { timeout: 30000 });
+  await gm.waitForTimeout(1500);
+  await shot(gm, "3b-chart");
+  if (styled === "true" || styled === "wireframe") await style(styled === "true" ? "True" : "Wireframe");
 
   // Mars given a class C starport: its codes call for a downport, and one press lays one out and puts it down as theirs.
   const mars = decodeURIComponent(gm.url()).match(/u:[^/]+\/sys:[^/]+\/body:[\w@-]+/)?.[0];

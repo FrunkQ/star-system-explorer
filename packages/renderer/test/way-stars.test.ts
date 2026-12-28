@@ -2,7 +2,7 @@
 // lists' axes agree, the target brightens as it nears without beating, and the exposure ends as System True's does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TARGET_CLIP, WAY_STARS, wayClouds, wayExposure, wayLeast, wayMeter, wayPlace, wayPointers, wayStars, type SeenFromPlace, type WayReader } from "../src/way-stars.ts";
+import { TARGET_CLIP, WAY_STARS, wayClouds, wayExposure, wayLeast, wayGasScale, wayMeter, wayPlace, wayPointers, wayStars, type SeenFromPlace, type WayReader } from "../src/way-stars.ts";
 import { glareLadder, glareTotal } from "../src/finish-glare.ts";
 import { luxOfStar } from "../src/lights.ts";
 import { LONG_STARS } from "../src/stars-behind.ts";
@@ -16,7 +16,10 @@ function seenFrom(eye: Vec3, stars: Record<string, Vec3>): SeenFromPlace {
   const at = Object.values(stars).map((p) => [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]]);
   const d = at.map((v) => Math.hypot(...v));
   const V = d.map((x) => SUN_V + 5 * Math.log10(x * PC_AU));
-  return { xyz_pc: eye, address: Object.keys(stars), dir: at.flatMap((v, i) => v.map((x) => x / d[i]!)), distance_pc: d, mag: { V, B: V.map((m) => m + 0.65) }, sun_mag_v: SUN_V };
+  // Along the eye's sky axes, as the kernel gives them: x toward the galaxy's centre.
+  const r = Math.hypot(eye[0], eye[1]);
+  const [cx, cy] = [-eye[0] / r, -eye[1] / r];
+  return { xyz_pc: eye, address: Object.keys(stars), dir: at.flatMap((v, i) => [v[0]! * cx + v[1]! * cy, v[1]! * cx - v[0]! * cy, v[2]!].map((x) => x / d[i]!)), distance_pc: d, mag: { V, B: V.map((m) => m + 0.65) }, sun_mag_v: SUN_V };
 }
 const local = (address: string, xyz_pc: Vec3, more: Partial<LocalStar> = {}) => ({ address, xyz_pc, luminosity_lsun: 1, teff_k: 5772, centre: false, ...more }) as LocalStar;
 const near = (a: number, b: number, rel: number, what: string) => assert.ok(Math.abs(a - b) <= rel * Math.max(1e-30, Math.abs(b)), `${what}: ${a} is not ${b}`);
@@ -122,20 +125,29 @@ test("the exposure: the thousandth brightest fills its pixel far out, the system
   for (const [d, count] of [[2, WAY_STARS], [1e-3, LONG_STARS]] as const) near((lux[count - 1]! / 1e8) * wayExposure(w, [0, 0, d], sr) / sr, 1, 0.08, `${count}th`);
 });
 
-test("the place: its own star, else its star slot, else the Sun's place, asking for no stars; none where neither answers", async () => {
+test("the place: the system's own, or the star it was put at, else the Sun's, asking for no stars; none where neither answers", async () => {
   const asked: { observer?: string; limit_mag?: number }[] = [];
-  const reader = (own: boolean, sun: boolean, slot = false) =>
+  const reader = (own: { star?: string } | null, sun: boolean) =>
     ({
       universe: { id: "u", seed: "1" },
-      starSlot: async () => (slot ? { ok: true, slot: { star: "t:star", xyz_pc: [7, 8, 9] } } : { ok: true, slot: { star: null } }),
       skyFromHere: async (a: { observer?: string; limit_mag?: number }) => {
         asked.push(a);
-        return (a.observer ? own : sun) ? { ok: true, sky: { observer: { xyz_pc: a.observer ? [1, 2, 3] : [4, 5, 6] } } } : { ok: false, why: "none" };
+        return (a.observer ? own : sun) ? { ok: true, sky: { observer: { ...own, xyz_pc: a.observer ? [0, 8000, 3] : [-8000, 0, 6] }, ...(a.observer ? { system_frame: { to_galactic: [[0, 0, 1], [1, 0, 0], [0, 1, 0]] } } : {}) } } : { ok: false, why: "none" };
       },
     }) as unknown as WayReader;
-  assert.deepEqual(await wayPlace(reader(false, true, true), "t:slot"), { pc: [7, 8, 9], from: "system", star: "t:star", to_galactic: null });
-  assert.deepEqual(await wayPlace(reader(true, true), "t:own"), { pc: [1, 2, 3], from: "system", star: "t:own", to_galactic: null });
-  assert.deepEqual(await wayPlace(reader(false, true), "t:none"), { pc: [4, 5, 6], from: "sun", to_galactic: null });
-  assert.equal(await wayPlace(reader(false, false), "t:none"), null);
+  const put = (await wayPlace(reader({ star: "t:star" }, true), "t:put"))!;
+  assert.deepEqual({ ...put, to_galaxy: 0 }, { pc: [0, 8000, 3], from: "system", star: "t:star", to_galaxy: 0 });
+  // Its z axis is toward the galaxy's centre (l 0), which from there is down the galaxy's own y; its y axis is its pole.
+  assert.deepEqual(put.to_galaxy.map((r) => r.map((x) => x + 0)), [[1, 0, 0], [0, 0, -1], [0, 1, 0]]);
+  assert.equal((await wayPlace(reader({}, true), "t:sol"))!.star, undefined, "at the Sun's place, with no star of the galaxy's");
+  const none = (await wayPlace(reader(null, true), "t:none"))!;
+  assert.deepEqual([none.pc, none.from], [[-8000, 0, 6], "sun"]);
+  assert.deepEqual(none.to_galaxy.map((r) => r.map((x) => x + 0)), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+  assert.equal(await wayPlace(reader(null, false), "t:none"), null);
   assert.ok(asked.every((a) => a.limit_mag! < -2), "brighter than any star");
+});
+
+test("the galaxy's gas never fades to black on the way in: it stays about as bright as the band on the system's own screen", () => {
+  for (const cd of [1e-6, 1e-4]) assert.ok(Math.abs(cd * wayGasScale(cd) - 0.008) < 1e-9, "the middling part of the frame a fifth of the band's brightest");
+  assert.equal(wayGasScale(0), 0);
 });

@@ -61,6 +61,7 @@ export function runningLights(placed: readonly PlacedPart[], setting: number): S
   const tips: ShipLamp[] = [];
   const [lo, hi] = [new Vector3(Infinity, Infinity, Infinity), new Vector3(-Infinity, -Infinity, -Infinity)];
   for (const q of placed) {
+    if (q.built.unlit) continue;
     const panel = isPanel(q);
     if (!panel && (!BODY.has(q.part.kind) || (q.part.kind === "shell" && q.part.shape.hint === "panel"))) continue;
     if (panel && setting <= SIMPLE_LIGHTS) continue;

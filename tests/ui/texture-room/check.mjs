@@ -19,7 +19,7 @@ await build({ root: "tests/ui/texture-room", base: "./", logLevel: "warn", build
 const server = await serve(dir);
 let failed = false;
 try {
-  for (const scene of ["ultra", "high", "basic", "system", "world", "globe"]) {
+  for (const scene of ["ultra", "high", "basic", "system", "world", "globe", "craft"]) {
     const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu", ...high], ...(channel ? { channel } : {}) });
     const page = await browser.newPage();
     if (process.env.SSE_DEBUG) page.on("console", (m) => console.log(`  ${m.text()}`));

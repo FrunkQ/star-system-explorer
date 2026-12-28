@@ -137,9 +137,15 @@ export interface Piece {
   sides?: number;
   /** A body with its own outline in place of a round one: the corners of its foot (at x0) and its head (at x1), as many of
    * each, convex and anticlockwise in (y, z) from the piece's own line. What draws only round bodies draws its box. */
-  prism?: { foot: [number, number][]; head: [number, number][] };
+  prism?: { foot: [number, number][]; head: [number, number][]; /** Lit as one rounded skin: which way it faces at each corner, and which ends are closed. */ skin?: { foot: [number, number, number][]; head: [number, number, number][]; lid0: boolean; lid1: boolean } };
+  /** A prism with no lids and an inside wall: an engine's nozzle, seen into from behind. */
+  hollow?: boolean;
   /** A small asteroid in place of a round body: its own lump, with what was cut from it (mined-rock.ts). */
   rock?: RockShape;
+  /** A round body about a line of its own, through (the middle of x0..x1, y, z) along `dir` (up the ship, y, z): from
+   * radius r0 at `from` to r1 at `to`, metres along it. A bowl is a dish antenna's: open at `to`, its floor at `from`. What
+   * draws only bodies along x draws the block it fits in (x0..x1, `reach`). */
+  aimed?: { dir: [number, number, number]; from: number; to: number; r0: number; r1: number; bowl?: boolean };
   /** One band of a taller turned shape: no lids where the next band covers them, its slope at each end (metres in for
    * each metre up) so that light runs over the joins, and how many sides round are enough for its size. */
   band?: { slope0: number; slope1: number; lid0: boolean; lid1: boolean; round: number };

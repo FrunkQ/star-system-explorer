@@ -1,6 +1,13 @@
 // Every shader True asks for in its stand-in scenes (stage/warm-scenes.ts), and how many textures each stage of it
 // reads. Built and run by tests/ui/texture-room/check.mjs.
 import { createGpu } from "../../../packages/renderer/src/gpu.ts";
+import { PerspectiveCamera, Scene } from "three";
+import { createSpaceBuilt } from "../../../packages/renderer/src/gpu-space-built.ts";
+import { packDesigns, readLooks, spaceModel } from "../../../packages/renderer/src/index.ts";
+import type { PartsPalette } from "../../../packages/ui-contract/src/index.ts";
+import baseParts from "../../../packs/base-parts/pack.json";
+import baseShips from "../../../packs/base-ships/pack.json";
+import starshipParts from "../../../store-packs/starship-parts/pack.json";
 import { surfaceLayer } from "../../../packages/renderer/src/gpu-surface.ts";
 import { CLIPMAP_TIERS, type ClipmapTier } from "../../../packages/renderer/src/ground-clipmap.ts";
 import { buildsOf } from "../../../packages/renderer/src/stage/builds.ts";
@@ -78,6 +85,22 @@ async function run(): Promise<Out> {
     layer.setStanding(s.standing);
     layer.setLander(s.lander);
     await until(() => layer.draw(s.frame), () => buildsOf(d.renderer).idle());
+  } else if (scene === "craft") {
+    // A craft beside a world in its whole livery: plate, tiles, bands and number, shadowed, with its lamps.
+    const d = await openDevice(canvas());
+    if (d?.backend !== "webgpu") return { backend: d?.backend ?? "none" };
+    backend = d.backend;
+    d.renderer.setSize(WARM_PX, WARM_PX, false);
+    const own = baseShips.provides.other as unknown as { ship_styles: Record<string, { skin: Parameters<typeof spaceModel>[2] }> } & Parameters<typeof readLooks>[0];
+    const palette = baseParts.provides.other.palette as unknown as PartsPalette;
+    const parts = (starshipParts.provides.other as { palette?: { parts?: PartsPalette["parts"] } }).palette?.parts ?? [];
+    const model = spaceModel(packDesigns([starshipParts])[0]!.build, { ...palette, parts: [...palette.parts, ...parts] }, Object.values(own.ship_styles)[0]!.skin, [readLooks(own)])!;
+    const built = createSpaceBuilt(d.renderer, d.backend);
+    const [stage, camera] = [new Scene(), new PerspectiveCamera(40, 1, 0.5, 1e4)];
+    stage.add(built.group);
+    camera.updateMatrixWorld();
+    built.set([{ id: "craft", model, rel: [0, 0, -3 * model.radius_m], per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], light: { star: 1, world: [0.1, 0.1, 0.1] }, lux: 1e5, sun: [0.5, 0.6, 0.6], down: [0, -1, 0], t_s: 0 }], camera.near, WARM_PX, camera, null);
+    for (let i = 0; i < 3; i++) await d.renderer.renderAsync(stage, camera);
   } else {
     const g = await createGpu(canvas());
     if (g?.backend !== "webgpu") return { backend: g?.backend ?? "none" };
