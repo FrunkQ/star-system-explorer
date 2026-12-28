@@ -208,7 +208,7 @@ export { smallPicture, type SmallScene } from "./small-picture.ts";
 export { hullIs, standardLivery, type PaintedPlate, type Stance } from "./livery.ts";
 export { bellyShip, type BellyShip, type Livery, type PosedShip } from "./belly-lander.ts";
 export { namesSeen, topsOf, type GroundLens, type NamedTop, type NameSeen } from "./built-names.ts";
-export { builtModel, builtPoint, builtWay, covers, deckOf, faceShare, flashAt, footprint, lampPoint, lifted, onTheGround, standBuilt, type BuiltDeck, type BuiltLamp, type BuiltModel, type BuiltStand, type BuiltThing } from "./ground-built.ts";
+export { builtModel, builtPoint, builtWay, covers, deckOf, faceShare, flashAt, footprint, lampPoint, lifted, onTheGround, standBuilt, standThings, type BuiltDeck, type BuiltLamp, type BuiltModel, type BuiltStand, type BuiltThing } from "./ground-built.ts";
 export { settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type LanderFooting, type LanderRest, type Touchdown, type TouchdownLimits } from "./lander-rest.ts";
 // One light system (track LT): lamps placed, carried or on a ship, their light and their glow in the air.
 export { aimOf, airHere, beamSolidAngle, carriedLamp, lampCandela, glowPeak, lampGlow, lampLux, lampOf, lampPoolLooks, lampReach, lampRgb, lampSceneLight, lampsToDraw, luminousEfficacy, luxOfStar, MAX_GLOWS, MAX_LAMPS, NO_AIR, starLuxAtTop } from "./lights.ts";
@@ -264,14 +264,14 @@ export type { SmallFigure, SmallLobe, SmallMesh } from "./small-body.ts";
 export { ADAPT_RANGE, adaptedExposure, NIGHT_SKY_LUX, homeShare, nightSkyAlong, nightSkyOnGround, siteSkyTurn, starsOnGround, starsOverSite } from "./night-sky.ts";
 export type { SiteSkyFrame, SiteSkyStar, SiteStar } from "./night-sky.ts";
 export { readCloudPatch, type CloudPatch } from "./ground-cloud-patch.ts";
-export { wetness, deckExposure, deckSeen, glowOver, groundWeather, showerOver, lightningAsk, topOverClear } from "./ground-weather.ts";
+export { wetness, deckExposure, deckSeen, glowOver, groundWeather, siteCloud, lightningAsk, topOverClear } from "./ground-weather.ts";
 export { CHANNEL_K } from "./gpu-flash.ts";
 export type { CloudDeck, GroundWeather } from "./ground-weather.ts";
 // Aurorae (VP-AU5): the plan from read_field and the air, and its exposure.
 export { AURORA_REFERENCES, auroraSky, lineName, cieXyz, COLOUR_VISION_CD_M2, exposeAurora, loadAurora, skyGlowAlong, starFluxAt, toSite, kiloRayleighRadiance, lineRgb, oxygenShare, OXYGEN_STAND_IN, planAurora, RAYLEIGH_PH_M2_S_SR } from "./aurora.ts";
 export type { AuroraDraw, AuroraDrawLayer, AuroraSession, AuroraSky, AuroraEmissionJson, AuroraExposure, AuroraJson, AuroraLayer, AuroraOvalJson, AuroraPlan, AuroraWorld } from "./aurora.ts";
 // Close-up: the camera down to a grazing orbit over a world in True, and the ground under it.
-export { CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, CLOSE_REACH, STAR_CLOSE_SHARE, closeMin, outlineRadius, grazeLook, groundUnder, globeAxes, intoAxes, fromAxes, standOver, type Axes, orbitEye, orbitOf, zoomNear, type GroundView, type Orbit } from "./close-up.ts";
+export { CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, CLOSE_REACH, STAR_CLOSE_SHARE, closeMin, outlineRadius, grazeLook, groundUnder, groundAhead, globeAxes, intoAxes, fromAxes, standOver, type Axes, orbitEye, orbitOf, zoomNear, type GroundView, type Orbit } from "./close-up.ts";
 // The shared finish (VP1) and the sky's stars behind True (VP2).
 export { startFinish, type Finish, type FinishFrame } from "./finish.ts";
 export { GLARE_FLOOR_DEG, glareLadder, glareShare, glareTotal, rungScale, type GlareRung } from "./finish-glare.ts";
@@ -305,11 +305,13 @@ export { FIELD_DEG, paintSpaceBehind } from "./space-behind.ts";
 export { bedAt, bedHeight, bedHere, type Bed, type Layers } from "./ground-beds.ts";
 // GP5: a close pair of stars in True: shapes drawn out by the partner, the stream and the disc it feeds.
 export { boostAt, darkeningExponent, discRings, hotSpotGlow, DISC_RINGS, frameAxes, JET_SEGMENTS, jetBeams, jetKey, jetLights, pairFrame, rocheMesh, streamLine, visibleOver, windGlow, type DiscRead, type JetRead, type PairFlowRead, type PairFrame, type RocheShapeRead, type StreamRead, type ThickRead } from "./pair-look.ts";
+export { LONG_CLIP } from "./stars-behind.ts";
 export { coastsOnMap, findShore, standOnShore, toWatersEdge, type FoundShore, type Shore } from "./find-shore.ts";
 export { berthOf, steadiestWay, WAYS_ROUND, comeFrom, dockPlaces, spotsAlong, usualBerth, usualPlace, type Berthed, type Come, type DockPlace } from "./berth.ts";
 export { HEADINGS, headingId, stood, type Berth, type Heading, type Standing, type Stands, type Triad, cross } from "./space-stand.ts";
 export { lineEnd, pairNow, type HeldLine, type LineEnd } from "./pair.ts";
 export { carriedOn, drawnShares, firstLook, hangingHeading, hangs, spaceLight, spaceModel, turning, type SpaceLight, type SpaceModel, drawnShare } from "./space-built.ts";
+export { brokenDrawn, brokenModel, partMiddles, type BrokenDrawn } from "./space-broken.ts";
 export type { GpuBuilt } from "./gpu-space-built.ts";
 export { linear255 } from "./srgb.ts";
 export { nameInk, nameLines, type NameInk } from "./name-paint.ts";

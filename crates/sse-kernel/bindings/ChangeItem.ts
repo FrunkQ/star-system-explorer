@@ -52,4 +52,4 @@ when?: unknown,
  * value the kernel works out: `{"albedo": "body.albedo"}`. Only
  * from `world.resolved`.
  */
-sets?: { [key in string]: string }, } | { set: string, starts?: Array<unknown>, value?: number, };
+sets?: { [key in string]: string }, } | { set: string, starts?: Array<unknown>, value?: number, } | { rows: string, put: Array<unknown>, };

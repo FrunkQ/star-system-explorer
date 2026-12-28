@@ -122,7 +122,7 @@ def apply(substances):
         for at_t in both.values():
             assert [r[0] for r in at_t] == T and all(len(r) == len(MIDDLES) + 1 for r in at_t), gas
         rows[gas].setdefault("optical", {}).setdefault("absorption", []).append({
-            "id": f"{gas}.lines", "kind": "lines",
+            "id": f"{gas}.lines", "kind": "lines", "averaged": "bands",
             # Wavelengths rise, so the bands run from the shortest.
             "lambda_nm": [float("%.6g" % (1.0e7 / nu)) for nu in reversed(MIDDLES)],
             "k": {"unit": "m2", "v": [list(reversed(r[1:])) for r in both["k"]]},

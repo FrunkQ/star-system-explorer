@@ -15,6 +15,12 @@
       "range": "^0.1"
     }
   ],
+  "suggests": [
+    {
+      "id": "sse.space-centres",
+      "range": "^0.1"
+    }
+  ],
   "kernel_range": "^0.1",
   "licence": "CC-BY-4.0 AND Apache-2.0",
   "provides": {

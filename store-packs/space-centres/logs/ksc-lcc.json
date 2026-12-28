@@ -1,0 +1,22 @@
+{
+ "construct": "ksc-lcc",
+ "name": "Launch Control Center",
+ "about": "Where every launch from the two pads is run from, behind a wall of windows that looks at them.",
+ "gcat": "ksc-lcc",
+ "pieces": [
+  {
+   "from_s": -1083456000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.585278,
+    "lon_deg": -80.649722
+   },
+   "mark": "recorded",
+   "src": "nasa-lcc",
+   "writer": "pack",
+   "why": "the day is ours"
+  }
+ ],
+ "events": []
+}

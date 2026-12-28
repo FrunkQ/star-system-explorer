@@ -1,0 +1,22 @@
+{
+ "construct": "ksc-pad-b-lox",
+ "name": "39B liquid oxygen",
+ "about": "The ball that keeps 900,000 US gallons of liquid oxygen for pad 39B.",
+ "gcat": "ksc-pad-b-lox",
+ "pieces": [
+  {
+   "from_s": -1033603200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.63001,
+    "lon_deg": -80.624009
+   },
+   "mark": "estimated",
+   "src": "nasa-39a",
+   "writer": "pack",
+   "why": "the corner of the pad and its load are published; how far out it stands is ours"
+  }
+ ],
+ "events": []
+}

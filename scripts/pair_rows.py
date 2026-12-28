@@ -106,7 +106,7 @@ def apply(substances):
     for (gas, partner), at_t in kept.items():
         assert [r[0] for r in at_t] == T and all(len(r) == len(MIDDLES) + 1 for r in at_t), (gas, partner)
         rows[gas].setdefault("optical", {}).setdefault("absorption", []).append({
-            "id": f"{gas}.pairs-with-{partner}", "kind": "pair", "partner": partner,
+            "id": f"{gas}.pairs-with-{partner}", "kind": "pair", "partner": partner, "averaged": "bands",
             # Wavelengths rise, so the bands run from the shortest.
             "lambda_nm": [float("%.6g" % (1.0e7 / nu)) for nu in reversed(MIDDLES)],
             "k": {"unit": "m5", "v": [list(reversed(r[1:])) for r in at_t]},

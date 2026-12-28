@@ -5,6 +5,7 @@
 // step (see handover/packages/V13.md).
 import { keyOf, kindOf, lastOf, parentAddress, rootOf } from "./address.ts";
 import { starClassWords } from "./star-class.ts";
+import { lightLeftOf } from "./light.ts";
 import type { Json } from "./json.ts";
 import type { SceneFact, SceneSubject, SystemScene } from "./scene.ts";
 import { YEAR_S } from "./intent.ts";
@@ -670,6 +671,7 @@ export function sceneFromResolved(r: SystemResolved, title?: string): SystemScen
         ...(tilt !== undefined && kind !== "belt" ? { tilt_rad: tilt } : {}),
         // The tides hold one face to its host (the kernel's surface record, `locked`): the Sizes lineup keeps it still.
         ...(s?.locked || val(a, "spin.host_locked") === true || val(a, "spin.star_locked") === true ? { locked: true } : {}),
+        ...(kind === "star" && lightLeftOf(facts[a]) ? { light_left: lightLeftOf(facts[a])! } : {}),
         facts: out,
         stamps: r.evidence
           ? [...(grown ? ["generated"] : r.source === "v3" ? ["imported"] : []), ...(classes(a).has("authored") ? ["authored"] : []), ...(classes(a).has("catalogued") ? ["catalogued"] : []), ...(classes(a).has("authored-impossible") ? ["authored", "impossible"] : []), ...(s?.speculative ? ["speculative"] : [])].filter((x, j, all) => all.indexOf(x) === j)

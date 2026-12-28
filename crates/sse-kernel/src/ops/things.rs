@@ -139,6 +139,7 @@ impl Kernel {
             address,
             level,
             facts,
+            known,
         }: args::MakeThing,
     ) -> Result<Response, Response> {
         let row = levels::levels()
@@ -150,6 +151,7 @@ impl Kernel {
                 format!("level {level} is drawn: its things are kept with keep_thing, never made"),
             ));
         }
+        let start = self.starts_known(known.as_deref())?;
         let u = self.universe()?;
         let a = in_universe(&u.root, &address)?;
         let last = a.last();
@@ -205,6 +207,7 @@ impl Kernel {
                 json_to_value(v).map_err(|e| err("bad_request", format!("{k}: {e}")))?,
             );
         }
+        f.extend(start.map(|(k, v)| (k, Value::Text(v))));
         let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
         if state.facts.get(&a).is_some_and(|x| !x.is_empty()) {
             return Err(err(

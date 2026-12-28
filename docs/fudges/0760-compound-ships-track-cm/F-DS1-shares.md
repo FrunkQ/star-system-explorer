@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-DS1-shares | `packs/base-ships/pack.json` `ship_design.breakup` | A ruptured pair of tanks reacts 5 in 100 of what could (15 with charges set to mix them), 40 in 100 of a blast moves things, a quarter of its heat reaches the rest of the spill, a self-destruct carries a thousandth of the hull's mass in charges, 40 kJ/kg breaks a craft up fully and 12 MJ/kg leaves nothing solid | Mixing and coupling in a burst tank vary by an order of magnitude between real accidents, and a game needs one figure of the right size | A mixing and burning model of two sprays meeting in a vacuum, and fragment sizes from strain rate and toughness | Open |

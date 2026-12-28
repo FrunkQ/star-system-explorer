@@ -2627,6 +2627,7 @@ Make an authored object from a template under `under` (`<under>/<kind>:<key>`, t
 | `under` | text | required |  |
 | `key` | text | optional |  |
 | `name` | text | optional |  |
+| `known` | text | optional | Who knows of it from its first moment: `gm_only`, and no player does until they are shown it; or the address of a thing already there, and it is as known as that. Left out, as what it is under. |
 | `at_s` | date (universe seconds) | required |  |
 
 ## `retire`
@@ -2770,6 +2771,58 @@ AT3: which way a free craft points, and how it turns. With `heading` it points s
 | `from_rpm` | number | optional |  |
 | `axis` | list of number | optional |  |
 | `over_s` | number (seconds) | optional |  |
+| `at_s` | date (universe seconds) | required |  |
+
+## `craft_limits`
+
+DS1: how near a craft's hull is to coming apart: every joint between two parts, what it carries under a push of `push_m_s2` along the ship (absent: its own engines at full), what it breaks at, and the pushes the whole is built for and breaks at. `at_m` says where the middle of each part is on the build as drawn, by its key. The game master's alone: nothing breaks by itself, and what a hull can really take is not told to players.
+
+- light, reads; needs gm; settling
+- Answers: `craft_limits_are`
+- Edge: one pass over the ship's parts a joint
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required |  |
+| `at_m` | map | optional |  |
+| `push_m_s2` | number (m/s²) | optional |  |
+| `outside_pa` | number | optional | The pressure round it, Pa; absent: none, in space. |
+| `at_s` | date (universe seconds) | required |  |
+
+## `destroy_craft`
+
+DS1: the game master destroys a craft at `at_s`. `cause` is how: `hull` (it gives way at its weakest joint, under `push_m_s2` or as if pushed just that far), `self_destruct` (charges on its tanks and joints). What it holds goes off where fuel and what burns it both spill. Craft attached to it are let go first. The break is worked out once and written as one fact, the same for everybody; players see the craft as they last knew it until `told`. `amend_break` takes it back.
+
+- light, writes (shared); touches system, flights, record; needs gm; settling
+- Answers: `craft_broken`
+- Edge: one universe event
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required |  |
+| `cause` | text | required |  |
+| `at_m` | map | optional |  |
+| `push_m_s2` | number (m/s²) | optional |  |
+| `outside_pa` | number | optional |  |
+| `heading` | Heading | optional | Which way it points, where the record does not say. |
+| `told` | true or false | optional |  |
+| `fixture` | text | optional |  |
+| `nav` | NavSystem | optional |  |
+| `system` | address | optional |  |
+| `at_s` | date (universe seconds) | required |  |
+
+## `amend_break`
+
+DS1: tell players of a craft's break (`told`), or keep it from them; with no `told`, take the break back, and the craft is whole again.
+
+- trivial, writes (shared); touches system, flights, record; needs gm; settling
+- Answers: `break_amended`
+- Edge: one universe event
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required |  |
+| `told` | true or false | optional |  |
 | `at_s` | date (universe seconds) | required |  |
 
 ## `line_construct`
@@ -3291,6 +3344,7 @@ Make a thing by hand on an authored level (R0b): one engine record, how `authore
 | `address` | address | required |  |
 | `level` | text | required |  |
 | `facts` | any JSON | required |  |
+| `known` | text | optional | Who knows of it from its first moment: `gm_only`, and no player does until they are shown it; or the address of a thing already there, and it is as known as that. Left out, as what it is under. |
 
 ## `campaign_tags`
 
@@ -3365,6 +3419,7 @@ Adopt one dressing candidate: an authored object from its template under the wor
 |---|---|---|---|
 | `candidate` | text | required |  |
 | `name` | text | optional |  |
+| `known` | text | optional | Who knows of it from its first moment: `gm_only`, and no player does until they are shown it; or the address of a thing already there, and it is as known as that. Left out, as what it is under. |
 | `at_s` | date (universe seconds) | required |  |
 
 ## `hold_dressing`

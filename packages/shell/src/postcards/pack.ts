@@ -5,7 +5,7 @@
 // A route card (travelogues TL7, design section 4) takes its route with it: the campaign's own flight as a clip of its
 // one log beside the world clip, a flight held from a pack as that pack named as needed; a route that is neither cannot
 // go, and Send says why.
-import { clipThroughSeat, copyClip, goesInOrigin, routeForSending, type FlightClip, type PackDoc, type PostcardOrigin, envelope, primaryOf, subtree, within, type Card, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { clipThroughSeat, copyClip, goesInOrigin, knownAt, speaksOf, tableHides, type PlayerScene, routeForSending, shipsForCard, type FlightClip, type PackDoc, type PostcardOrigin, envelope, primaryOf, subtree, within, type Card, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { folderRead, packFolder } from "../rollcall/feed.ts";
 
 /** The History of spaceflight pack opened from a `?spaceflight=` folder (not on the stack), by name and version. */
@@ -24,7 +24,26 @@ export function logPackOf(stack: readonly PackDoc[]): { id: string; version: str
   return null;
 }
 
-export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Card & { at_yr: number }, opts: { packs: readonly { id: string; version: string }[]; kernel: string; credit: readonly string[]; asTable: boolean }): Promise<Postcard | string> {
+/** A card ready to go, with what it says of things players do not know. */
+export interface Packed {
+  card: Postcard;
+  /** In it, and known to the game master alone: said before it is saved or sent. */
+  only_you: string[];
+  /** Left out of it, since players do not know of them. */
+  left: string[];
+}
+
+const NAMES = ["name.common", "name", "feature.name"];
+/** Everything a thing is called. */
+const namesOf = (x: { label?: string; facts: readonly { field: string; value?: unknown }[] }): string[] => [...x.facts.filter((f) => NAMES.includes(f.field)).map((f) => f.value), x.label].filter((v): v is string => typeof v === "string" && v !== "");
+
+const calledIn = (s: PlayerScene, address: string): string => {
+  const x = s.subjects.find((y) => y.address === address);
+  return (x && namesOf({ facts: x.facts })[0]) || "something only you know of";
+};
+
+/** `asTable`: as players know the place (always so while the campaign is shared), or as the game master does. */
+export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Card & { at_yr: number }, opts: { packs: readonly { id: string; version: string }[]; kernel: string; credit: readonly string[]; asTable: boolean }): Promise<Packed | string> {
   if (b.scope !== scene.system) return "Open this postcard's system to send it.";
   const primary = primaryOf(scene);
   if (!primary) return "There is no star here to send with it.";
@@ -38,7 +57,11 @@ export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Ca
     if ("flight" in r) flight = r.flight;
     else logPack = r.pack;
   }
-  const about = b.pose?.about ?? b.selected ?? primary.address;
+  // Beside a ship, the world it circles is what goes, and the ship with it.
+  const asked = b.pose?.about ?? b.selected ?? primary.address;
+  const there = b.at_s !== undefined && ctx.session.shipsAt ? await ctx.session.shipsAt({ at_s: b.at_s, system: scene.system }) : null;
+  const ship = there?.ok ? there.ships.ships.find((x) => x.construct === asked) : undefined;
+  const about = ship?.near?.with ?? ship?.with ?? asked;
   const tree = subtree(scene, primary.address);
   const copied = copyClip(scene, primary.address, { packs: opts.packs, credit: [...opts.credit] });
   if (!copied) return "This system could not be copied.";
@@ -47,17 +70,28 @@ export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Ca
   const ancestors = new Set<string>();
   for (let s = scene.subjects.find((x) => x.address === about); s; s = s.parent ? scene.subjects.find((x) => x.address === s!.parent) : undefined) ancestors.add(s.address);
   ancestors.add(primary.address);
-  let seen: { bodies: Set<string>; facts: Map<string, Set<string>> } | null = null;
-  if (opts.asTable) {
-    const r = await ctx.session.scene(scene.system, { audience: "everyone" });
-    if (!r.ok) return `What the table knows could not be read: ${r.message}`;
-    const facts = new Map(r.scene.subjects.map((s) => [s.address, new Set(s.facts.filter((f) => f.value !== undefined).map((f) => f.field))]));
-    seen = { bodies: new Set(facts.keys()), facts };
+  const r = await ctx.session.scene(scene.system, { audience: "everyone" });
+  if (!r.ok) return `What the table knows could not be read: ${r.message}`;
+  const known = new Map(r.scene.subjects.map((s) => [s.address, new Set(s.facts.filter((f) => f.value !== undefined).map((f) => f.field))]));
+  const seen = opts.asTable ? { bodies: new Set(known.keys()), facts: known } : null;
+  const hides = tableHides(ctx.session, BigInt(knownAt(ctx.workspace).at_s));
+  const inFrame = (a: string) => ancestors.has(a) || within(a, about) || scene.subjects.find((x) => x.address === a)?.parent === about;
+  // What in the picture players do not know of: worlds, and whatever stands on the one it is of, seen from its ground or
+  // from above. `spoken`: everything any of them is called, a place's own name by hand (`name.common`) too.
+  const kept = scene.subjects.filter((x) => inFrame(x.address) && !known.has(x.address));
+  const secret = kept.map((x) => x.label);
+  const spoken = kept.flatMap(namesOf);
+  const ground = b.world ?? (b.site ? (b.selected ?? b.scope) : about);
+  if (b.site || ground !== primary.address) {
+    const [mine, theirs] = await Promise.all([ctx.session.scene(ground, { audience: "gm" }), ctx.session.scene(ground, { audience: "everyone" })]);
+    if (!mine.ok || !theirs.ok) return "What the table knows of this ground could not be read.";
+    const told = new Set(theirs.scene.subjects.map((x) => x.address));
+    for (const x of mine.scene.subjects) if (!told.has(x.address) && !scene.subjects.some((y) => y.address === x.address)) secret.push(calledIn(mine.scene, x.address)), spoken.push(...namesOf(x));
   }
   const clip = clipThroughSeat(copied.clip, {
     body: (n) => {
       const a = addrOf.get(n.id) ?? "";
-      return (ancestors.has(a) || within(a, about) || scene.subjects.find((x) => x.address === a)?.parent === about) && (!seen || seen.bodies.has(a));
+      return inFrame(a) && (!seen || seen.bodies.has(a));
     },
     fact: (n, field) => !seen || field === "name" || !!seen.facts.get(addrOf.get(n.id) ?? "")?.has(field),
   });
@@ -67,8 +101,8 @@ export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Ca
   const rs = await ctx.session.resolvedSystem(scene.system);
   const age = rs.ok ? rs.result.facts[scene.system]?.["system.age"] : undefined;
   const node = [...addrOf].find(([id, a]) => a === about && clip.nodes.some((n) => n.id === id))?.[0];
-  // Where it was made, with every authored fact the bodies that go hold (and the system's own), so a visit opens the
-  // same world, ground and all. Only bodies the seat sees go (the clip is already through the seat); notes and words
+  // Where it was made, with every fact written of the bodies that go (and the system's own), by a hand or from a
+  // catalogue (the Solar System's), so a visit opens the same world where it stands on its orbit, ground and all. Only bodies the seat sees go (the clip is already through the seat); notes and words
   // for the GM never do (goesInOrigin).
   const nodes: Record<string, string> = {};
   for (const n of clip.nodes) {
@@ -81,12 +115,36 @@ export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Ca
       const ev = rs.result.evidence?.[a] ?? {};
       for (const [field, value] of Object.entries(rs.result.facts[a] ?? {})) {
         const e = ev[field]?.evidence ?? "";
-        if (!e.startsWith("authored") || !goesInOrigin(field) || value === undefined) continue;
+        if (!(e.startsWith("authored") || e === "catalogued") || !goesInOrigin(field) || value === undefined) continue;
+        if (seen && (await hides(a, field))) continue;
         facts.push({ address: a, field, value, ...(e === "authored-impossible" ? { impossible: true } : {}) });
       }
     }
   }
+  // The craft beside the worlds that go, at the card's own second (a card from before cards kept one goes without).
+  const worlds = new Map(Object.entries(nodes).map(([n, a]) => [a, `@${n}`]));
+  const beside = b.at_s === undefined ? null : await shipsForCard(ctx.session, { system: scene.system, at_s: b.at_s, worlds, first: asked, ...(seen ? { hides } : {}) });
+  if (typeof beside === "string") return beside;
+  if (seen) {
+    // A card that is of a thing they do not know, or whose own words name one, is not sent short of its subject.
+    const left = [...secret, ...(beside?.left ?? [])];
+    for (const a of [b.pose?.about, b.selected, b.route?.ship]) {
+      if (!a || !(await hides(a))) continue;
+      const name = there?.ok ? there.ships.ships.find((x) => x.construct === a)?.name : undefined;
+      return `Players do not know of ${name || scene.subjects.find((x) => x.address === a)?.label || "what this card shows"}, and this card is of it. Press its eye to show it to them first.`;
+    }
+    const told = speaksOf([b.name], [...left, ...spoken]);
+    if (told) return `Players do not know of ${told}, and this card's name speaks of it. Rename the card, or press the eye to show it to them first.`;
+  } else {
+    for (const [a, id] of beside?.names ?? []) if (await hides(a)) secret.push(beside!.ships!.list.find((s) => s.id === id)?.name ?? "a ship");
+    if (b.route && !beside?.names.has(b.route.ship) && (await hides(b.route.ship))) secret.push(flight?.name ?? "the flight it follows");
+  }
+  const left = seen ? [...secret, ...(beside?.left ?? [])] : [];
+  // The kept picture was taken as the game master sees it, so it stays behind when anything in it does.
+  const { stamp, ...bare } = b;
+  const stands = beside?.names.get(asked) ?? node;
   const origin: PostcardOrigin = { universe: { id: ctx.session.universe.id, seed: ctx.session.universe.seed }, system: scene.system, nodes, facts };
   const packs = logPack && !clip.packs.some((p) => p.id === logPack.id) ? [...clip.packs, logPack] : clip.packs;
-  return envelope(b, { how: "clip", clip, packs, made_with: opts.kernel, ...(flight ? { flight } : {}), ...(node ? { about: node } : {}), ...(typeof age === "number" && age > 0 ? { age_s: age } : {}), ...(facts.length ? { origin } : {}) }, { name: b.name, credit: opts.credit });
+  const card = envelope(left.length || !stamp ? bare : { ...bare, stamp }, { how: "clip", clip, packs, made_with: opts.kernel, ...(flight ? { flight } : {}), ...(stands ? { about: stands } : {}), ...(beside?.ships ? { ships: beside.ships } : {}), ...(typeof age === "number" && age > 0 ? { age_s: age } : {}), ...(facts.length ? { origin } : {}) }, { name: b.name, credit: opts.credit });
+  return { card, only_you: seen ? [] : [...new Set(secret)], left: [...new Set(left)] };
 }

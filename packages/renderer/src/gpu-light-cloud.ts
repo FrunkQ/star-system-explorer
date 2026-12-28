@@ -8,11 +8,12 @@
 // moves the origin (the eye) and the scale.
 //
 // Why not the other ways light is added: a `glow` is one textured sprite per object, a `sheet` a textured plane, and
-// a `dot` a three.js Points, one pixel across on the WebGPU renderer however large it is asked to be.
+// a point source a square one point of the page across (screen-dots.ts).
 import { turnedBy } from "./turned.ts";
-import { AdditiveBlending, CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, BufferGeometry, Data3DTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, Object3D, Points, RedFormat, RepeatWrapping, Sprite, UnsignedByteType } from "three";
+import { AdditiveBlending, CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, BufferGeometry, Data3DTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, Object3D, RedFormat, RepeatWrapping, Sprite, UnsignedByteType } from "three";
+import { dotSprite } from "./screen-dots.ts";
 import { PointsNodeMaterial, SpriteNodeMaterial, type Node } from "three/webgpu";
-import { atan, attribute, clamp, dot, exp, float, length, log, log2, max, min, mix, modelViewMatrix, positionLocal, positionView, select, sin, sqrt, smoothstep, tanh, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { atan, attribute, clamp, dot, exp, float, length, log, log2, max, min, mix, modelViewMatrix, positionView, select, sin, sqrt, smoothstep, tanh, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
 import { GIVEN, LEVEL } from "./soft-volumes.ts";
 
@@ -129,6 +130,8 @@ export interface LightCloud {
   /** What a point must be brighter than to be drawn, in the same units (0 by default): it comes up from nothing there, and the
    * fainter ones are the smooth light's. */
   points_least?: number;
+  /** The brightest the middle of any one Gaussian may be, in the scene's linear units (none by default): as `points_most`. */
+  most?: number;
   /** Where the eye is, in the cloud's units (the scene's origin is the eye). */
   origin: Vec3;
   /** How far the cloud is turned about its own z axis, radians (0 by default): a disc turns whole, with nothing written
@@ -142,7 +145,7 @@ export interface LightCloud {
   size?: number;
   /** cd/m² to the scene's linear units (the view's meter: 0.18 / the metered luminance). */
   scale: number;
-  /** One pixel's solid angle, steradians (point sources' light is spread over it). */
+  /** One pixel's solid angle, steradians, at one pixel a point of the page whatever it is drawn at (point sources' light is spread over it). */
   pixel_sr: number;
   /** A share of the light drawn, 0..1 (a level fading out; 1 by default). */
   alpha?: number;
@@ -176,12 +179,13 @@ interface Built {
   /** The light, one a layer (one only with no dust), and the dark clouds between the layers. */
   glow: Sprite[];
   dust: Sprite[];
-  stars: Points | null;
+  stars: Sprite | null;
   uScale: { value: number };
   uPoint: { value: number };
   uNear2: { value: number };
   uMost: { value: number };
   uLeast: { value: number };
+  uTop: { value: number };
   uPix: { value: number };
   uFadeAt: { value: Vector3 };
   uFadeR: { value: number };
@@ -205,7 +209,8 @@ interface Built {
 
 export interface LightClouds {
   /** The objects for this frame's clouds, built or reused. */
-  objects(clouds: readonly LightCloud[]): Object3D[];
+  /** `dot_px`: drawn pixels across a point source (screen-dots.ts `dotPx`). */
+  objects(clouds: readonly LightCloud[], dot_px?: number): Object3D[];
   dispose(): void;
 }
 
@@ -295,6 +300,7 @@ export function makeLightClouds(): LightClouds {
     const uNear2 = uniform(0);
     const uMost = uniform(1e30);
     const uLeast = uniform(0);
+    const uTop = uniform(1e30);
     // One pixel's angle, radians: an emitter narrower than about a pixel is drawn a pixel wide with the same whole
     // light (its middle dimmed by the square of the widening), so a glow and a point are the same object at any size.
     const uPix = uniform(1e-3);
@@ -499,7 +505,9 @@ export function makeLightClouds(): LightClouds {
         // Its middle: the whole light over 2π √(det) of the seen covariance (a round one gives back rgb).
         m.scaleNode = size;
         m.rotationNode = turn;
-        const keep = varying(sig.mul(sig).div(major.mul(minor)).mul(fade));
+        const spread = sig.mul(sig).div(major.mul(minor));
+        const own = attribute("cloudRgb", "vec3").mul(spread).mul(uScale);
+        const keep = varying(spread.mul(fade).mul(min(float(1), uTop.div(max(max(own.x, own.y), max(own.z, float(1e-20)))))));
         m.colorNode = vec4(attribute("cloudRgb", "vec3").mul(bell()).mul(keep).mul(detailed(rows, c.phase, at)).mul(uScale), float(1));
       } else {
         const wide = max(sig, pix);
@@ -543,21 +551,20 @@ export function makeLightClouds(): LightClouds {
       rows.lay(geo, nd, (l) => l.dark);
       dust = sprites(geo, m, nd, Array.from({ length: DUST_LAYERS - 1 }, (_, k) => k + 0.5));
     }
-    let stars: Points | null = null;
+    let stars: Sprite | null = null;
     if (c.points && c.points_rgb && c.points.length) {
-      const geo = new BufferGeometry();
-      geo.setAttribute("position", new Float32BufferAttribute(c.points, 3));
-      geo.setAttribute("cloudLux", new Float32BufferAttribute(c.points_rgb, 3));
-      const m = new PointsNodeMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, sizeAttenuation: false });
+      const m = new PointsNodeMaterial({ size: 1, transparent: true, blending: AdditiveBlending, depthWrite: false, sizeAttenuation: false });
+      const at = attribute("dotAt", "vec3");
+      m.positionNode = at;
       // Illuminance falls as the square of the distance; spread over one pixel it is that pixel's luminance.
-      const keep = varying(select(length(positionLocal.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1)));
-      const seen = varying(attribute("cloudLux", "vec3").div(dot(positionView, positionView).add(uNear2)).mul(keep).mul(uPoint));
+      const keep = varying(select(length(at.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1)));
+      const off = modelViewMatrix.mul(vec4(at, 1)).xyz;
+      const seen = varying(attribute("cloudLux", "vec3").div(dot(off, off).add(uNear2)).mul(keep).mul(uPoint));
       const top = max(max(seen.x, seen.y), max(seen.z, float(1e-20)));
       m.colorNode = vec4(seen.mul(min(float(1), uMost.div(top))).mul(max(float(0), float(1).sub(uLeast.div(top)))), float(1));
-      stars = new Points(geo, m);
-      stars.frustumCulled = false;
+      stars = dotSprite({ dotAt: Float32Array.from(c.points), cloudLux: Float32Array.from(c.points_rgb) }, m);
     }
-    return { key: c.key, glow, dust, stars, uScale, uPoint, uNear2, uMost, uLeast, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha, uSlabAt, uSlabTo, uSlabS, uEye, uGone, uGoneYoung, uEase, uEaseDark, stamp: c.live?.stamp ?? 0, rewrite: rewrites.length ? (live) => rewrites.forEach((f) => f(live)) : null };
+    return { key: c.key, glow, dust, stars, uScale, uPoint, uNear2, uMost, uLeast, uTop, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha, uSlabAt, uSlabTo, uSlabS, uEye, uGone, uGoneYoung, uEase, uEaseDark, stamp: c.live?.stamp ?? 0, rewrite: rewrites.length ? (live) => rewrites.forEach((f) => f(live)) : null };
   };
   const drop = (b: Built) => {
     for (const o of [b.glow[0], b.dust[0], b.stars]) {
@@ -567,7 +574,7 @@ export function makeLightClouds(): LightClouds {
     }
   };
   return {
-    objects(clouds) {
+    objects(clouds, dot_px = 1) {
       const out: Object3D[] = [];
       const seen = new Set<string>();
       for (const [turn, c] of clouds.entries()) {
@@ -575,11 +582,13 @@ export function makeLightClouds(): LightClouds {
         if (!b) built.set(c.key, (b = build(c)));
         seen.add(c.key);
         const a = Math.max(0, Math.min(1, c.alpha ?? 1));
+        if (b.stars) (b.stars.material as unknown as PointsNodeMaterial).size = dot_px;
         b.uScale.value = c.scale * a;
         b.uPoint.value = (c.scale * a) / Math.max(1e-30, c.pixel_sr);
         b.uNear2.value = ((c.points_near ?? 0) * (c.size ?? 1)) ** 2;
         b.uMost.value = c.points_most ?? 1e30;
         b.uLeast.value = c.points_least ?? 0;
+        b.uTop.value = c.most ?? 1e30;
         b.uPix.value = Math.sqrt(Math.max(0, c.pixel_sr));
         b.uFadeAt.value.set(c.fade?.centre[0] ?? 0, c.fade?.centre[1] ?? 0, c.fade?.centre[2] ?? 0);
         b.uFadeR.value = c.fade ? c.fade.radius : 0;

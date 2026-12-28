@@ -1,0 +1,26 @@
+{
+ "format": "sse.assembly/1",
+ "id": "ksc-pad-b-lh2-new",
+ "name": "39B liquid hydrogen, second ball",
+ "about": "The largest hydrogen ball ever made, for the Moon rocket of the 2020s: 1,250,000 US gallons.",
+ "sources": {
+  "lh2-sphere": "NASA, World's Largest Liquid Hydrogen Tank Nearing Completion (2022): https://ntrs.nasa.gov/citations/20220004276"
+ },
+ "elements": [
+  {
+   "key": "ball",
+   "part": "room-ball",
+   "placements": [
+    {
+     "from": "2022-06-01",
+     "length_m": 28.589,
+     "radius_m": 12.65,
+     "paint": "#DCDDD8"
+    }
+   ],
+   "src": "lh2-sphere",
+   "mark": "estimated",
+   "why": "its width is scaled from the first ball's by what it holds"
+  }
+ ]
+}

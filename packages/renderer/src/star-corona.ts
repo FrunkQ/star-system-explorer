@@ -47,7 +47,7 @@ export function drawCorona(out: { width: number; data: Uint8ClampedArray }, s: L
   const R = c * disc;
   const act = cycleActivity(s);
   // Scattered starlight keeps the star's colour (the K corona is Thomson scattering by free electrons).
-  const col = (thermalColour(s.teff).match(/[0-9a-f]{2}/gi) ?? ["ff", "ff", "ff"]).map((h) => decode(parseInt(h, 16) / 255));
+  const col = (thermalColour(s.teff, s.left).match(/[0-9a-f]{2}/gi) ?? ["ff", "ff", "ff"]).map((h) => decode(parseInt(h, 16) / 255));
   const top = baumbach(1);
   const tilt = (tilt_deg * Math.PI) / 180;
   for (let py = 0; py < n; py++)

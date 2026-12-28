@@ -11,7 +11,7 @@ use sse_core::{Address, ContentHash};
 use sse_observe::known::{exceptions, KnownChange, Landmark};
 use sse_observe::scene::{Scene, GM};
 use sse_observe::EVERYONE;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn bad(code: &str, m: impl Into<String>) -> Response {
     err(code, m)
@@ -25,6 +25,58 @@ impl Kernel {
                 "the pack stack defines no data views (provides.other.observe)",
             )
         })
+    }
+
+    /// The fact a thing made with `known` carries from its first event, so no
+    /// player's screen is ever sent it in between (`create`, `make_thing`,
+    /// `adopt_dressing`): `gm_only`, or the address of a thing already there
+    /// that it is as known as. Showing it later is a dated reveal.
+    pub(crate) fn starts_known(
+        &mut self,
+        known: Option<&str>,
+    ) -> Result<Option<(String, String)>, Response> {
+        match known {
+            None => Ok(None),
+            Some("gm_only") => {
+                let view = self.observe.setup.as_ref().map_or_else(
+                    || sse_observe::GM_ONLY_VIEW.to_string(),
+                    |s| s.landmarks().gm_only,
+                );
+                Ok(Some((sse_observe::players_field(), view)))
+            }
+            Some(x) if x.contains(':') => {
+                let with = self.known_address(x)?;
+                Ok(Some((sse_observe::KNOWN_WITH.into(), with.to_string())))
+            }
+            Some(x) => Err(bad(
+                "bad_landmark",
+                format!("{x:?}: a new thing starts gm_only, or as known as another (its address)"),
+            )),
+        }
+    }
+
+    /// Which of these places and things `audience` may not hear of: the GM's
+    /// scene holds it and theirs does not. What a list of the record's items
+    /// (links, lights, holdings) leaves out for them, so an item everyone may
+    /// see never names a thing they have not been shown.
+    pub(crate) fn kept_from<'a>(
+        &mut self,
+        audience: &str,
+        at_s: Option<i64>,
+        named: impl IntoIterator<Item = &'a Address>,
+    ) -> Result<BTreeSet<Address>, Response> {
+        let mut out = BTreeSet::new();
+        if audience == GM || self.observe.setup.is_none() {
+            return Ok(out);
+        }
+        let at_s = at_s.unwrap_or(i64::MAX);
+        for a in named.into_iter().collect::<BTreeSet<_>>() {
+            let has = |s: &Scene| s.subjects.iter().any(|x| x.address == *a);
+            if !has(&self.known_scene(audience, a, at_s)?) && has(&self.known_scene(GM, a, at_s)?) {
+                out.insert(a.clone());
+            }
+        }
+        Ok(out)
     }
 
     fn known_address(&mut self, address: &str) -> Result<Address, Response> {
@@ -263,7 +315,11 @@ impl Kernel {
                         .facts
                         .iter()
                         .filter(|(x, f)| {
-                            **x != a && a.contains(x) && (field.is_some() || f.contains_key(&key))
+                            **x != a
+                                && a.contains(x)
+                                && (field.is_some()
+                                    || f.contains_key(&key)
+                                    || f.contains_key(&sse_observe::players_field()))
                         })
                         .filter(|(_, f)| {
                             field.is_none_or(|fd| f.contains_key(fd) || f.contains_key(&key))

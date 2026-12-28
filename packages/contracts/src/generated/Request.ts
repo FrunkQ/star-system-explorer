@@ -641,7 +641,13 @@ ship?: unknown, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, 
  * seconds) or `"present"` (seconds from the universe's present, as
  * a pack's `dates.count_from` declares; Sol today's do).
  */
-count_from?: string, } | { "op": "orbit_stability", system: string, bodies?: unknown[], add?: unknown[], at_s?: bigint, } | { "op": "set_campaign_now", at_s: bigint, } | { "op": "campaign_now" } | { "op": "calendar" } | { "op": "set_calendars", calendars: unknown[], shown?: string, } | { "op": "intents" } | { "op": "set_seats", seats: unknown[], at_s: bigint, } | { "op": "send_intent", seat: string, intent: unknown, at_s: bigint, check_only?: boolean, for_seat?: unknown, } | { "op": "templates" } | { "op": "create", template?: string, design?: BuiltTo, under: string, key?: string, name?: string, at_s: bigint, } | { "op": "retire", address: string, reason?: string, at_s: bigint, } | { "op": "rehost", address: string, to: string, keep?: "tidy" | "motion", at_s: bigint, } | { "op": "preview_tree", system: string, at_s: bigint, edits: unknown[], } | { "op": "split_construct", address: string, key?: string, name?: string, parts?: Array<string>, mass_kg?: number, at_s: bigint, } | { "op": "join_constructs", address: string, with: string, how?: "dock" | "undock" | "merge", at_s: bigint, } | { "op": "mount_construct", address: string, on: string, place: "front" | "behind" | "inside" | "hull" | "outside", port?: string, own_port?: string, bay?: string, along_m?: number, clock_deg?: number, stand_off_m?: number, bond?: "fixed" | "latch" | "rest", lines?: Array<string>, push_m_s?: number, 
+count_from?: string, } | { "op": "orbit_stability", system: string, bodies?: unknown[], add?: unknown[], at_s?: bigint, } | { "op": "set_campaign_now", at_s: bigint, } | { "op": "campaign_now" } | { "op": "calendar" } | { "op": "set_calendars", calendars: unknown[], shown?: string, } | { "op": "intents" } | { "op": "set_seats", seats: unknown[], at_s: bigint, } | { "op": "send_intent", seat: string, intent: unknown, at_s: bigint, check_only?: boolean, for_seat?: unknown, } | { "op": "templates" } | { "op": "create", template?: string, design?: BuiltTo, under: string, key?: string, name?: string, 
+/**
+ * Who knows of it from its first moment: `gm_only`, and no player
+ * does until they are shown it; or the address of a thing already
+ * there, and it is as known as that. Left out, as what it is under.
+ */
+known?: string, at_s: bigint, } | { "op": "retire", address: string, reason?: string, at_s: bigint, } | { "op": "rehost", address: string, to: string, keep?: "tidy" | "motion", at_s: bigint, } | { "op": "preview_tree", system: string, at_s: bigint, edits: unknown[], } | { "op": "split_construct", address: string, key?: string, name?: string, parts?: Array<string>, mass_kg?: number, at_s: bigint, } | { "op": "join_constructs", address: string, with: string, how?: "dock" | "undock" | "merge", at_s: bigint, } | { "op": "mount_construct", address: string, on: string, place: "front" | "behind" | "inside" | "hull" | "outside", port?: string, own_port?: string, bay?: string, along_m?: number, clock_deg?: number, stand_off_m?: number, bond?: "fixed" | "latch" | "rest", lines?: Array<string>, push_m_s?: number, 
 /**
  * Where it sits on the carrier, measured from the two builds: its
  * middle from the carrier's middle (`at_m`) and its axes `x`, `y` in the carrier's
@@ -679,7 +685,15 @@ fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "rel
  * is worked out in (as for `mount_construct`); without one the
  * carrier's orbit is copied and the push only noted.
  */
-fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "point_construct", address: string, heading?: { of: "orbit" | "star" | "sky"; x: [number, number, number]; y: [number, number, number] }, rpm?: number, from_rpm?: number, axis?: [number, number, number], over_s?: number, at_s: bigint, } | { "op": "line_construct", address: string, let_out_m?: number, rpm?: number, over_s?: number, ends?: Record<"on" | "held", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number; rooms_m?: [number, number, number][] }>, made?: { name: string; strength_j_kg: number; kg_m: number }, fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "transfer_propellant", from: string, to: string, t: number, tank?: "propellant" | "jump", writer?: string, reason?: string, 
+fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "point_construct", address: string, heading?: { of: "orbit" | "star" | "sky"; x: [number, number, number]; y: [number, number, number] }, rpm?: number, from_rpm?: number, axis?: [number, number, number], over_s?: number, at_s: bigint, } | { "op": "craft_limits", address: string, at_m: { [key in string]?: [number, number, number] }, push_m_s2?: number, 
+/**
+ * The pressure round it, Pa; absent: none, in space.
+ */
+outside_pa?: number, at_s: bigint, } | { "op": "destroy_craft", address: string, cause: string, at_m: { [key in string]?: [number, number, number] }, push_m_s2?: number, outside_pa?: number, 
+/**
+ * Which way it points, where the record does not say.
+ */
+heading?: { of: "orbit" | "star" | "sky"; x: [number, number, number]; y: [number, number, number] }, told?: boolean, fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "amend_break", address: string, told?: boolean, at_s: bigint, } | { "op": "line_construct", address: string, let_out_m?: number, rpm?: number, over_s?: number, ends?: Record<"on" | "held", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number; rooms_m?: [number, number, number][] }>, made?: { name: string; strength_j_kg: number; kg_m: number }, fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "transfer_propellant", from: string, to: string, t: number, tank?: "propellant" | "jump", writer?: string, reason?: string, 
 /**
  * What `from` holds, in tonnes, where its record keeps no level yet
  * (a tank never set is full, and only its build says how much that is).
@@ -832,7 +846,19 @@ sheet?: Record<string, unknown>,
 /**
  * `catalogued` (the default: measured) or `authored` (made up).
  */
-evidence?: string, apply?: boolean, } | { "op": "make_thing", address: string, level: string, facts: Record<string, unknown>, } | { "op": "campaign_tags" } | { "op": "read_matter", table?: string, id?: string, } | { "op": "phase_at", substance: string, p_pa: number, t_k: number, } | { "op": "read_reach", constant: string, value?: number, } | { "op": "dressing", scope: string, at_s?: bigint, } | { "op": "adopt_dressing", candidate: string, name?: string, at_s: bigint, } | { "op": "hold_dressing", candidate: string, held?: boolean, } | { "op": "name_sample", scheme: string, kind: string, layer?: string, count?: number, start?: number, seed?: string, 
+evidence?: string, apply?: boolean, } | { "op": "make_thing", address: string, level: string, facts: Record<string, unknown>, 
+/**
+ * Who knows of it from its first moment: `gm_only`, and no player
+ * does until they are shown it; or the address of a thing already
+ * there, and it is as known as that. Left out, as what it is under.
+ */
+known?: string, } | { "op": "campaign_tags" } | { "op": "read_matter", table?: string, id?: string, } | { "op": "phase_at", substance: string, p_pa: number, t_k: number, } | { "op": "read_reach", constant: string, value?: number, } | { "op": "dressing", scope: string, at_s?: bigint, } | { "op": "adopt_dressing", candidate: string, name?: string, 
+/**
+ * Who knows of it from its first moment: `gm_only`, and no player
+ * does until they are shown it; or the address of a thing already
+ * there, and it is as known as that. Left out, as what it is under.
+ */
+known?: string, at_s: bigint, } | { "op": "hold_dressing", candidate: string, held?: boolean, } | { "op": "name_sample", scheme: string, kind: string, layer?: string, count?: number, start?: number, seed?: string, 
 /**
  * The parent's name, for forms that follow it.
  */

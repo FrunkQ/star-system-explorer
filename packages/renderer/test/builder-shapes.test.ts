@@ -30,6 +30,12 @@ test("every palette part draws as solid pieces within the reach its size gives i
   }
 });
 
+test("a part whose makers have no use for light has no lit windows", () => {
+  const windows = (unlit: boolean) => PALETTE.parts.filter((part) => partShapes(placeBuild({ format: "sse.build/1", name: "one", parts: [{ key: "a", part: part.id, ...(unlit ? { unlit } : {}) }] }, PALETTE).placed[0]!, 12).some((p) => p.finish === "window")).map((p) => p.id);
+  assert.ok(windows(false).includes("habitat-10m"));
+  assert.deepEqual(windows(true), []);
+});
+
 test("a panel on the hull reaches straight out along its clock", () => {
   for (const [clock, dir] of [[90, new Vector3(0, 1, 0)], [0, new Vector3(0, 0, 1)], [270, new Vector3(0, -1, 0)]] as const) {
     const r: BuildRecipe = { format: "sse.build/1", name: "wing", parts: [{ key: "hab", part: "habitat-4m" }, { key: "w", part: "solar-panel", on: "hab", place: "hull", along: 0.5, clock_deg: clock }] };

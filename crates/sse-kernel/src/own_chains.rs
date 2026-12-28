@@ -186,7 +186,7 @@ pub const READS_AS: &[(&str, &str)] = &[
     ("star.mass", "body.mass"),
 ];
 
-fn reads_as(kind: &str) -> &str {
+pub(crate) fn reads_as(kind: &str) -> &str {
     READS_AS
         .iter()
         .find(|(k, _)| *k == kind)
@@ -871,6 +871,9 @@ impl Kernel {
         Ok(kinds
             .into_iter()
             .map(|k| {
+                if k == sse_light::blocks::MAKEUP_KIND {
+                    return (k, crate::star_light::makeup_given(&t.subject.facts));
+                }
                 let v = t.subject.num(reads_as(&k));
                 let v = v.map_or(
                     sse_flow::Val::Text("not known".into()),

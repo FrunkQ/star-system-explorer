@@ -1,0 +1,22 @@
+{
+ "construct": "svobodny-lc5",
+ "name": "Pad 5",
+ "about": "5 launches toward orbit from here by late 2026, most of them Start-1.",
+ "gcat": "svobodny-lc5",
+ "pieces": [
+  {
+   "from_s": -105062400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 51.7917,
+    "lon_deg": 128.185
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

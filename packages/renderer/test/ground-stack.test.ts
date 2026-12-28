@@ -1,7 +1,8 @@
 // DN1: the stack of fact levels between the globe and the fact floor (ground-stack.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { finestLevel, levelCentre, levelSpacing, stackPlan, STACK_HALF_TILES, STACK_LEVELS, STACK_TOP } from "../src/ground-stack.ts";
+import { AHEAD_HALF_TILES, AHEAD_TILES, aheadPlan, finestLevel, levelCentre, levelSpacing, onSquare, squareHalf, stackPlan, STACK_HALF_TILES, STACK_LEVELS, STACK_TOP, wantedAt } from "../src/ground-stack.ts";
+import { groundAhead } from "../src/close-up.ts";
 import { composePatch, composePatchSteps, directionFace, faceDirection, samplePatch, type TileKey } from "../src/texture-ladder.ts";
 import { sampleColour, type SurfaceTile } from "../../ui-contract/src/index.ts";
 
@@ -134,4 +135,53 @@ test("DN2: the speed cap gives up one level for each doubling of speed, and none
   const p = aimAhead([1, 0, 0], [0, 0.01, 0], 2);
   assert.ok(Math.abs(Math.hypot(...p) - 1) < 1e-12 && p[1] > 0.019 && p[1] < 0.021);
   assert.deepEqual(aimAhead([1, 0, 0], null, 2), [1, 0, 0]);
+});
+
+// ------------------------------------------------------------------ OB2: the ground in the picture
+
+const EARTH_R = 6.371e6;
+/** A camera 400 km up over (0, 0, 1), its look tipped `tip` from straight down, the world of radius 1. */
+const orbit = (tip_deg: number) => {
+  const d = 1 + 4e5 / EARTH_R;
+  const t = (tip_deg * Math.PI) / 180;
+  return { eye: [0, 0, d] as [number, number, number], look: [Math.sin(t), 0, d - Math.cos(t)] as [number, number, number], fovY: 0.8, width: 1920, height: 1080 };
+};
+
+test("OB2: the ground ahead is named only when the point under the eye is out of the picture, and lies on the world in it", () => {
+  assert.equal(groundAhead(orbit(5), [0, 0, 0], 1, EARTH_R), undefined, "looking down: the point below is in the picture");
+  const a = groundAhead(orbit(60), [0, 0, 0], 1, EARTH_R)!;
+  assert.ok(a.length > 20, `${a.length} places`);
+  for (const p of a) {
+    assert.ok(Math.abs(Math.hypot(...(p.toward as [number, number, number])) - 1) < 1e-9);
+    // All ahead (toward +x), none under the eye, none past the horizon (acos(R / (R + h)) = 19.8 degrees round).
+    const round = Math.acos(p.toward[2]!);
+    assert.ok(p.toward[0]! > 0 && round > 0.02 && round < 0.346, `${round}`);
+    // Never finer than the same pixels straight down, 0.313 km.
+    assert.ok(p.m_per_px > 313, `${p.m_per_px}`);
+  }
+  assert.deepEqual(groundAhead(orbit(150), [0, 0, 0], 1, EARTH_R), [], "looking up: no ground");
+});
+
+test("OB2: beside a ship every level goes to the ground in the picture that wants it, nearest first, few enough to hold", () => {
+  const a = groundAhead(orbit(60), [0, 0, 0], 1, EARTH_R)!;
+  const plan = aheadPlan(a, EARTH_R, S, 8);
+  const want = wantedAt(a, EARTH_R, S, 8);
+  assert.deepEqual(plan.map((l) => l.level), [3, 4, 5, 6].slice(0, plan.length));
+  assert.ok(plan.length >= 3);
+  assert.ok(plan.reduce((n, l) => n + l.keys.length, 0) <= AHEAD_TILES);
+  // The ground each square covers, of the ground that wants it; the levels under the eye covered none of it.
+  const covers = (l: (typeof plan)[number]) => {
+    const half = squareHalf(l.level, AHEAD_HALF_TILES);
+    const of = a.filter((_, i) => want[i]! >= l.level);
+    return of.filter((p) => { const at = onSquare(l, half, p.toward); return at && Math.max(Math.abs(at[0]), Math.abs(at[1])) <= 0.85; }).length / of.length;
+  };
+  assert.ok(covers(plan[0]!) > 0.7, `level 3 covers ${covers(plan[0]!)}`);
+  assert.ok(covers(plan[1]!) > 0.4, `level 4 covers ${covers(plan[1]!)}`);
+  // Nearest the eye first.
+  const near = [...a].sort((x, y) => x.m_per_px - y.m_per_px)[0]!.toward;
+  for (const l of plan) {
+    const d = l.keys.map((k) => { const n = 1 << k.level; const c = faceDirection(k.face, -1 + (2 * (k.x + 0.5)) / n, -1 + (2 * (k.y + 0.5)) / n); return c[0] * near[0]! + c[1] * near[1]! + c[2] * near[2]!; });
+    for (let i = 1; i < d.length; i++) assert.ok(d[i]! <= d[i - 1]! + 1e-12);
+  }
+  assert.deepEqual(aheadPlan([], EARTH_R, S, 8), []);
 });

@@ -45,7 +45,9 @@
   // A tank the table has not yet learned the level of reads as unknown, never as the default full.
   const fact = (k: string) => ship?.facts.find((f) => f.field === k);
   const gauges = $derived(fuelShip && ship ? fuelGauges(fuelShip, (k) => fact(k)?.value) : []);
-  const unknownTank = (t: FuelTank) => fact(FUEL_FIELDS[t])?.placeholder !== undefined;
+  // A ship they have only heard of comes with its name and nothing else, so its tanks are unknown too.
+  const onlyHeardOf = $derived(!!ship && ship.facts.every((f) => f.field === "name" || f.placeholder !== undefined));
+  const unknownTank = (t: FuelTank) => onlyHeardOf || fact(FUEL_FIELDS[t])?.placeholder !== undefined;
   const TANK_WORDS: Record<FuelTank, string> = { propellant: "Reaction mass", jump: "Jump fuel" };
   // The shared Pictures panel reads only its session here (nothing is kept from a players' screen).
   const ctx = $derived(session ? ({ session, workspace: {}, params: {}, mark: () => ({}) } as unknown as ViewContext) : null);

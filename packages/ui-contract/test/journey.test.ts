@@ -275,6 +275,20 @@ test("a seam between axes at a slant (GZ7): what is in the picture does not turn
   }
 });
 
+test("the turn to a system's own axes goes no faster across the empty space round it", () => {
+  // The stars stop at 1,000 au across and the system's screen starts at 2: that is crossed in one fade.
+  const AU = 1.495978707e11;
+  const m: Turn3 = [[0, 1, 0], [0, 0, 1], [1, 0, 0]];
+  const p = plan({ to: "world", approach: { from: "galaxy", pace: "stately", stops: "none" }, down: { stars: { floor_m: 1000 * AU }, system: { widest_m: 2 * AU, width_m: AU, slant: m } } });
+  assert.ok(p.seams[1]!.gap, "a gap to cross");
+  const up = (t: number) => journeyAt(p, t, 0).views.map((v) => (v.rung === "stars" ? v.eye_dir : takenUp(m, v.eye_dir)))[0]!;
+  const [t0, t1] = p.seams[1]!.fade;
+  const rate = (a: number, b: number) => angle(up(a), up(b)) / (b - a);
+  const before = rate(t0 - 1, t0 - 0.5);
+  assert.ok(before > 0.01, `it is turning: ${before}`);
+  for (let t = t0; t < t1 - 0.1; t += 0.1) assert.ok(rate(t, t + 0.1) < 2 * before, `${rate(t, t + 0.1)} rad/s at ${t - t0} s into the fade, ${before} before it`);
+});
+
 test("a role travels only from as high as it knows", () => {
   const p = plan({ to: "world", ceiling: "system", approach: { from: "web", stops: "each" } });
   assert.equal(p.from, "system");

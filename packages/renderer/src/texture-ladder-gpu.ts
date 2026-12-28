@@ -124,7 +124,8 @@ export function stackNodes(d: N, opts: { screenFade?: boolean; slots?: number } 
         }
         colData.a.set(p.rgba, s * n * n * 4);
         const o = s * n * n * 4;
-        for (let i = 0; i < n * n; i++) {
+        if (p.normal16) norData.a.set(p.normal16, o);
+        else for (let i = 0; i < n * n; i++) {
           norData.a[o + i * 4] = DataUtils.toHalfFloat(p.normal[i * 3]!);
           norData.a[o + i * 4 + 1] = DataUtils.toHalfFloat(p.normal[i * 3 + 1]!);
           norData.a[o + i * 4 + 2] = DataUtils.toHalfFloat(p.normal[i * 3 + 2]!);
@@ -147,6 +148,21 @@ export function stackNodes(d: N, opts: { screenFade?: boolean; slots?: number } 
       tex.nor.dispose();
     },
   };
+}
+
+/** A picture's normals as the atlas keeps them, a row of texels a step (`PatchPicture.normal16`). */
+export function* normal16Steps(p: Pick<PatchPicture, "n" | "normal">): Generator<void, Uint16Array, void> {
+  const { n, normal } = p;
+  const out = new Uint16Array(n * n * 4);
+  const one = DataUtils.toHalfFloat(1);
+  for (let j = 0; j < n; j++) {
+    for (let i = j * n; i < (j + 1) * n; i++) {
+      for (let k = 0; k < 3; k++) out[i * 4 + k] = DataUtils.toHalfFloat(normal[i * 3 + k]!);
+      out[i * 4 + 3] = one;
+    }
+    yield;
+  }
+  return out;
 }
 
 function toHalf(a: Float32Array): Uint16Array {

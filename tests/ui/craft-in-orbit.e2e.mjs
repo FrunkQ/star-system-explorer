@@ -78,8 +78,21 @@ try {
   await form.locator("[data-construct-add]").click();
   await form.waitFor({ state: "hidden", timeout: 30000 }).catch(async () => assert.fail(await form.innerText()));
   await visit("Long Haul", "2-ship");
+  // OB2: turned by hand, then asked for again: the view stays as it was turned.
+  const yaw = () => view.getAttribute("data-yaw");
+  const first = await yaw();
+  const pic = await view.locator("canvas").first().boundingBox();
+  await gm.mouse.move(pic.x + pic.width / 2, pic.y + pic.height / 2);
+  await gm.mouse.down();
+  await gm.mouse.move(pic.x + pic.width / 2 - 90, pic.y + pic.height / 2, { steps: 5 });
+  await gm.mouse.up();
+  await gm.waitForFunction((was) => document.querySelector(".s3d")?.getAttribute("data-yaw") !== was, first);
+  const turned = await yaw();
+  await gm.locator("[data-go-beside]").click({ timeout: 60000 });
+  await gm.waitForTimeout(1500);
+  assert.equal(await yaw(), turned, "asked for again, a turned view stays turned");
 
-  // Two docked ships, set turning on their tether: the picture is of that state, and it moves only while the clock runs.
+  // Two ships side by side, set turning: the picture is of that state, and it moves only while the clock runs.
   await more(gm, "Campaign…");
   const od = gm.getByRole("dialog", { name: "Campaign" });
   await od.getByLabel("File", { exact: true }).setInputFiles("store-packs/hail-mary/pack.json");
@@ -88,12 +101,12 @@ try {
   await od.getByText(/^Added\./).waitFor({ timeout: 60000 });
   await od.getByRole("button", { name: "Close", exact: true }).click();
   assert.equal((await drive("add_construct", { at: address })).status, "done");
-  await form.locator('[data-construct-design="fan.hail-mary.docked-pair"]').click({ timeout: 60000 });
+  await form.locator('[data-construct-design="fan.hail-mary.side-by-side"]').click({ timeout: 60000 });
   await form.locator("[data-construct-name]").fill("The Pair");
   await form.locator("[data-construct-add]").click();
   await form.waitFor({ state: "hidden", timeout: 30000 }).catch(async () => assert.fail(await form.innerText()));
-  await visit("The Pair", "3-docked");
-  assert.equal(await view.getAttribute("data-visiting-spin"), null, "docked, it hangs still");
+  await visit("The Pair", "3-side-by-side");
+  assert.equal(await view.getAttribute("data-visiting-spin"), null, "before they turn, it hangs still");
   await desk(gm, "Edit");
   await gm.locator('[data-craft-state] [data-to-state="turning"]').click({ timeout: 30000 });
   await gm.waitForSelector(".s3d[data-visiting-spin]", { timeout: 60000 });

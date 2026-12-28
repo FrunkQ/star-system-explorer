@@ -228,6 +228,22 @@ pub(crate) fn grant_field(audience: &str) -> String {
     }
 }
 
+/// The fact that says what every player audience sees of a thing until it is
+/// told more: the rule word `players` in place of one audience, so it holds
+/// for a seat added later too. A thing the GM made to keep to themselves
+/// carries it from its first event (`create`, `make_thing`: `known`).
+pub fn players_field() -> String {
+    grant_field(sse_core::access::PLAYERS)
+}
+
+/// The fact that ties one thing's standing to another's: the place a wreck
+/// lies at, or the plant beside a base, is as known as the wreck or the base
+/// for as long as it has no grant of its own, so one reveal shows them all.
+pub const KNOWN_WITH: &str = "observe.with";
+
+/// How many such ties are followed: more is a ring somebody typed by hand.
+const WITH_MOST: usize = 8;
+
 /// The view in force for `audience` at `addr`: its own grant, else the
 /// nearest ancestor's (moons follow their planet), else the audience's
 /// session default, else the campaign default. Tags are not consulted; see
@@ -243,7 +259,9 @@ pub fn effective_view(
 
 /// As `effective_view`, with the campaign's tag grants: walking up from
 /// `addr`, at each level an explicit grant wins, then a tag grant matching a
-/// tag on that body (first rule in campaign order).
+/// tag on that body (first rule in campaign order), then what the thing
+/// starts as for every player ([`players_field`]), then the standing of the
+/// thing it goes with ([`KNOWN_WITH`]).
 pub fn effective_view_tagged(
     state: &State,
     tags: &BTreeMap<Address, BTreeSet<String>>,
@@ -252,12 +270,14 @@ pub fn effective_view_tagged(
     campaign: &Campaign,
 ) -> String {
     let f = grant_field(audience);
+    let start = players_field();
     let wanted: Vec<(String, &str)> = campaign
         .tag_grants
         .iter()
         .filter_map(|g| g.tag_for(audience).map(|t| (t, g.view.as_str())))
         .collect();
     let mut cur = Some(addr.clone());
+    let mut ties = 0;
     while let Some(a) = cur {
         if let Some(Value::Text(v)) = state.get(&a, &f) {
             return v.clone();
@@ -267,7 +287,16 @@ pub fn effective_view_tagged(
                 return (*v).to_string();
             }
         }
-        cur = a.parent();
+        if let (true, Some(Value::Text(v))) = (audience != crate::scene::GM, state.get(&a, &start))
+        {
+            return v.clone();
+        }
+        let with = match state.get(&a, KNOWN_WITH) {
+            Some(Value::Text(w)) if ties < WITH_MOST => w.parse::<Address>().ok(),
+            _ => None,
+        };
+        ties += usize::from(with.is_some());
+        cur = with.or_else(|| a.parent());
     }
     let root = addr.segments()[0].clone();
     let root = Address::universe(root.key()).expect("valid root");

@@ -33,18 +33,57 @@
    "shelf_made_from": "Natural Earth 1:10m Antarctic ice shelves (public domain; github.com/nvkelso/natural-earth-vector 10m_physical/ne_10m_antarctic_ice_shelves_polys), rasterised at 0.02 degrees to 1000 inside, packed by scripts/build-real-ground.py earth-shelf <tif> 6371000 0 1 <out> as each sample's share per mille",
    "shelf_sums": [1059981, 4319138],
    "sums": [-979545684, -3915799756],
-   "detail_files": [
-    "packs/base-sol/ground/earth-detail-L2.srg",
-    "packs/base-sol/ground/earth-detail-L3.srg",
-    "packs/base-sol/ground/earth-detail-L4.srg",
-    "packs/base-sol/ground/earth-detail-L5.srg",
-    "packs/base-sol/ground/earth-detail-L6.srg",
-    "packs/base-sol/ground/earth-detail-L7.srg"
-   ],
-   "detail_spacing_m": 90,
-   "detail_made_from": "Everest and the Khumbu (L7b): AWS Terrain Tiles zoom 11 GeoTIFF (SRTM 3 arc-second in the Himalaya, public domain; Mapzen joerd), 156 tiles over 85.95-87.9 E, 27.1-28.85 N, packed by scripts/build-real-detail.py earth packs/base-sol/ground 6371000 7 27.988 86.925 60000 <tiles> <out>, levels 2 to 7 (305 m)",
-   "detail_sums": [130852575, 160549992, 371730058, 805413539, 972665079, 1693761939],
-   "detail_area": {"lat_deg": 27.988, "lon_deg": 86.925, "inner_m": 35000, "outer_m": 60000, "radius_m": 6371000}
+   "patches": [
+    {
+     "name": "Everest and the Khumbu",
+     "files": [
+      "packs/base-sol/ground/earth-detail-L2.srg",
+      "packs/base-sol/ground/earth-detail-L3.srg",
+      "packs/base-sol/ground/earth-detail-L4.srg",
+      "packs/base-sol/ground/earth-detail-L5.srg",
+      "packs/base-sol/ground/earth-detail-L6.srg",
+      "packs/base-sol/ground/earth-detail-L7.srg"
+     ],
+     "spacing_m": 90,
+     "made_from": "Everest and the Khumbu (L7b): AWS Terrain Tiles zoom 11 GeoTIFF (SRTM 3 arc-second in the Himalaya, public domain; Mapzen joerd), 156 tiles over 85.95-87.9 E, 27.1-28.85 N, packed by scripts/build-real-detail.py earth packs/base-sol/ground 6371000 7 27.988 86.925 60000 <tiles> <out>, levels 2 to 7 (305 m)",
+     "sums": [130852575, 160549992, 371730058, 805413539, 972665079, 1693761939],
+     "area": {"lat_deg": 27.988, "lon_deg": 86.925, "inner_m": 35000, "outer_m": 60000, "radius_m": 6371000}
+    },
+    {
+     "name": "Kennedy Space Center and Cape Canaveral",
+     "files": [
+      "packs/base-sol/ground/earth-canaveral-L2.srg",
+      "packs/base-sol/ground/earth-canaveral-L3.srg",
+      "packs/base-sol/ground/earth-canaveral-L4.srg",
+      "packs/base-sol/ground/earth-canaveral-L5.srg",
+      "packs/base-sol/ground/earth-canaveral-L6.srg",
+      "packs/base-sol/ground/earth-canaveral-L7.srg",
+      "packs/base-sol/ground/earth-canaveral-L8.srg",
+      "packs/base-sol/ground/earth-canaveral-L9.srg"
+     ],
+     "spacing_m": 17,
+     "made_from": "The coast of Florida round Merritt Island (LS1): AWS Terrain Tiles zoom 13 GeoTIFF (Mapzen joerd), 484 tiles over 81.07-80.15 W, 28.13-28.95 N; the land is the US Geological Survey's 3D Elevation Program (Brevard coast laser survey of 2007 and its neighbours, public domain), the sea floor NOAA ETOPO1. Packed by scripts/build-real-detail.py earth packs/base-sol/ground 6371000 9 28.54 -80.61 42000 <tiles> <out> canaveral shore, levels 2 to 9 (76 m). Every place is kept on its own side of sea level when rounded to whole metres.",
+     "sums": [-100873327, -45589977, -5702335, -22429077, 123771, 520022, -6333502, -14903515],
+     "area": {"lat_deg": 28.54, "lon_deg": -80.61, "inner_m": 30000, "outer_m": 42000, "radius_m": 6371000}
+    },
+    {
+     "name": "Starbase and the mouth of the Rio Grande",
+     "files": [
+      "packs/base-sol/ground/earth-starbase-L2.srg",
+      "packs/base-sol/ground/earth-starbase-L3.srg",
+      "packs/base-sol/ground/earth-starbase-L4.srg",
+      "packs/base-sol/ground/earth-starbase-L5.srg",
+      "packs/base-sol/ground/earth-starbase-L6.srg",
+      "packs/base-sol/ground/earth-starbase-L7.srg",
+      "packs/base-sol/ground/earth-starbase-L8.srg",
+      "packs/base-sol/ground/earth-starbase-L9.srg"
+     ],
+     "spacing_m": 17,
+     "made_from": "The coast of Texas round Boca Chica (LS1): AWS Terrain Tiles zoom 13 GeoTIFF (Mapzen joerd), 484 tiles over 97.62-96.69 W, 25.58-26.41 N; the land is the US Geological Survey's 3D Elevation Program (Cameron County laser survey of 2006 and its neighbours, public domain) and NASA SRTM south of the river, the sea floor NOAA ETOPO1. Packed by scripts/build-real-detail.py earth packs/base-sol/ground 6371000 9 25.9966 -97.1562 42000 <tiles> <out> starbase shore, levels 2 to 9 (76 m).",
+     "sums": [36645528, -35733217, 9132387, -12810350, -33631322, -13354926, -8369057, -26084950],
+     "area": {"lat_deg": 25.9966, "lon_deg": -97.1562, "inner_m": 30000, "outer_m": 42000, "radius_m": 6371000}
+    }
+   ]
   },
   "mars": {
    "fill_gain": 0.5,

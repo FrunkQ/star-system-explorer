@@ -1,0 +1,23 @@
+{
+ "construct": "vandenberg-abresa2",
+ "name": "Vandenberg pad ABRESA2",
+ "about": "4 launches toward orbit from here by late 2026, most of them Atlas F.",
+ "gcat": "vandenberg-abresa2",
+ "pieces": [
+  {
+   "from_s": -1085788800,
+   "to_s": -896313600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 34.7775,
+    "lon_deg": -120.5969
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m"
+  }
+ ],
+ "events": []
+}

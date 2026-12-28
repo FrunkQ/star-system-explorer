@@ -7,8 +7,9 @@
 //! - infall: each step's gas lands as an exponential disc as wide as its own
 //!   turning holds it (`landing`, AM2), so discs grow inside out because later
 //!   gas turns more;
-//!   infall is primordial except for the share that is earlier wind
-//!   material falling back, which carries the disc's mean abundances;
+//!   it carries the metals of the hot gas round the galaxy, where the winds'
+//!   metals have mixed in, and turning slower than the disc it drags the
+//!   disc's gas inwards;
 //! - star formation: Kennicutt-Schmidt, Sigma_SFR = A Sigma_gas^1.4
 //!   (Kennicutt 1998), dropping steeply below a threshold density
 //!   (Martin and Kennicutt 2001);
@@ -62,10 +63,6 @@ pub struct RingParams {
     pub threshold: f64,
     pub threshold_slope: f64,
     pub return_fraction: f64,
-    /// Slow inward gas drift, km/s (Lacey and Fall 1985; Spitoni and Matteucci 2011
-    /// find about 1 km/s steepens the gradient as observed). Gas that
-    /// has drifted to the innermost ring stays there and makes stars.
-    pub drift_kms: f64,
     /// Yields in solar units per solar mass of stars formed.
     pub yield_alpha: f64,
     pub yield_fe_cc: f64,
@@ -99,7 +96,6 @@ impl Default for RingParams {
             threshold: 4.0,
             threshold_slope: 2.0,
             return_fraction: 0.4,
-            drift_kms: 1.0,
             yield_alpha: 2.0,
             yield_fe_cc: 0.7,
             yield_cn: 1.5,
@@ -263,8 +259,7 @@ pub fn evolve(
 
     let mut gas = vec![0.0; nr];
     let mut units = vec![[0.0f64; 6]; nr];
-    let mut thrown = vec![0.0; nr];
-    let mut thrown_units = vec![[0.0f64; 6]; nr];
+    let (mut thrown, mut thrown_units, mut hot_units) = (0.0f64, [0.0f64; 6], [0.0f64; 6]);
     let mut formed = vec![vec![0.0f64; n]; nr];
     let mut feh = vec![vec![-9.0f64; n]; nr];
     let mut afe = vec![vec![0.0f64; n]; nr];
@@ -278,36 +273,49 @@ pub fn evolve(
         let hist =
             &gal.history[(k * every / gp.history_every.max(1) as usize).min(gal.history.len() - 1)];
         let eta = gp.eta(hist.v_c, hist.z);
-        // What the winds threw out falls back to where it left, with its own
-        // metals: it kept its turning.
-        let back: f64 = gal.returned[k * every..(k + 1) * every].iter().sum();
-        let away: f64 = thrown.iter().sum();
-        if away > 0.0 {
-            let share = (back / away).min(1.0);
-            for i in 0..nr {
-                gas[i] += thrown[i] * share;
-                thrown[i] -= thrown[i] * share;
-                for g in 0..6 {
-                    units[i][g] += thrown_units[i][g] * share;
-                    thrown_units[i][g] -= thrown_units[i][g] * share;
-                }
-            }
+        // What the winds threw out mixes into all the hot gas, and its metals
+        // come back with whatever of that cools.
+        let steps = k * every..(k + 1) * every;
+        let sum = |x: &[f64]| x[steps.clone()].iter().sum::<f64>();
+        let back = if thrown > 0.0 {
+            (sum(&gal.returned) / thrown).min(1.0)
+        } else {
+            0.0
+        };
+        thrown *= 1.0 - back;
+        // All that was there or came in during these steps.
+        let round = gal.hot_gas[steps.start] + sum(&gal.inflow) - gal.inflow[steps.start];
+        let cools = (sum(&gal.inflow) / round.max(1.0e-30) * laws.richer(hist.halo)).min(1.0);
+        let mut brings = [0.0; 6];
+        for g in 0..6 {
+            hot_units[g] += thrown_units[g] * back;
+            thrown_units[g] *= 1.0 - back;
+            brings[g] = hot_units[g] * cools;
+            hot_units[g] -= brings[g];
         }
         // Each step's gas lies as wide as its own turning holds it (`landing`).
         let mut adds = vec![0.0f64; nr];
-        for q in k * every..(k + 1) * every {
-            let (msun, wide) = (gal.inflow[q] - gal.returned[q], gal.landed_kpc[q]);
+        for q in steps {
+            let (msun, wide) = (gal.inflow[q], gal.landed_kpc[q]);
             if msun <= 0.0 {
                 continue;
             }
             // Where all circle at one speed, turning goes as distance.
-            for (a, share) in adds.iter_mut().zip(laws.landed(&edges, 2.0 * wide)) {
+            for (a, share) in adds
+                .iter_mut()
+                .zip(laws.landed(&edges, laws.among(2.0 * wide)))
+            {
                 *a += msun * share;
             }
         }
-        for (g, add) in gas.iter_mut().zip(&adds) {
+        let came: f64 = adds.iter().sum();
+        for ((g, add), units) in gas.iter_mut().zip(&adds).zip(&mut units) {
             *g += add;
+            for (u, b) in units.iter_mut().zip(brings) {
+                *u += b * add / came.max(1.0e-30);
+            }
         }
+        let lies: Vec<f64> = gas.iter().map(|g| g.max(1.0)).collect();
         let column: Vec<f64> = gas.iter().zip(&area).map(|(g, a)| g / a).collect();
         let made = laws.stars_per_year(p, &column);
         let places: Vec<(f64, f64)> = (0..nr).map(|i| (made[i] * area[i], mid[i])).collect();
@@ -337,9 +345,9 @@ pub fn evolve(
                 0.0
             };
             let blown = eta * sf / gas[i].max(1.0e-30);
-            thrown[i] += eta * sf;
+            thrown += eta * sf;
             for g in 0..6 {
-                thrown_units[i][g] += units[i][g] * blown;
+                thrown_units[g] += units[i][g] * blown;
             }
             gas[i] *= keep;
             for u in units[i].iter_mut() {
@@ -396,10 +404,12 @@ pub fn evolve(
                 nsm_so_far: deaths[i].neutron_star_mergers,
             });
         }
-        // Inward drift: a share v dt / width of each ring's gas moves one ring in.
-        let reach = p.drift_kms * 1.0227 * dt; // kpc per step (1 km/s = 1.0227 kpc/Gyr)
+        // It lands turning slower than the disc there, and drags what it joins
+        // inwards: a share of each ring's gas moves one ring in.
+        let lands: Vec<f64> = adds.iter().map(|a| a / dt).collect();
+        let speed = laws.drags_in(1.0, &lands, &lies, &mid);
         for i in 1..nr {
-            let share = (reach / (edges[i + 1] - edges[i])).min(0.5);
+            let share = (speed[i] * dt / (edges[i + 1] - edges[i])).min(0.5);
             let moved = gas[i] * share;
             let mu: [f64; 6] = core::array::from_fn(|g| units[i][g] * share);
             gas[i] -= moved;

@@ -491,3 +491,19 @@ test("a mine's pit and tip lie clear of everything that stands there and of each
   for (const d of [pit!, tip!]) for (const p of m.pieces) assert.ok(Math.hypot(p.east_m - d.east_m, p.north_m - d.north_m) > digReach(d.digs) + groundReach(p.recipe, palette), `${p.id} by the ${d.id}`);
   assert.equal((await make({ people: 60, purpose: "refinery" }, MOON)).digs, undefined);
 });
+
+test("a launch pad stands clear of the base, its tower falling short of the rooms: a ring for a small place, a trench for a big one", async () => {
+  for (const [people, table] of [[12, "launch-ring"], [200, "launch-mount"]] as const)
+    for (const there of [MOON, MILD]) {
+      const m = await make({ people, launch: true }, there);
+      const pad = m.pieces.find((p) => p.id === "launch")!;
+      const model = builtModel(pad.recipe, palette)!;
+      assert.ok(pad.recipe.parts.some((b) => b.part === table) && model.table);
+      const tower = placeBuild(pad.recipe, palette).placed.find((q) => q.key === "tower")!;
+      const top = tower.x0 + tower.part.shape.length_m;
+      for (const q of placeBuild(m.pieces[0]!.recipe, palette).placed) assert.ok(Math.hypot(q.y - pad.east_m, q.z - pad.north_m) > top, `${q.key}: ${Math.hypot(q.y - pad.east_m, q.z - pad.north_m)} from a tower ${top} high`);
+      for (const p of m.pieces) if (p !== pad) assert.ok(Math.hypot(p.east_m - pad.east_m, p.north_m - pad.north_m) > groundReach(pad.recipe, palette), p.id);
+      assert.ok(m.plan.ways!.length > 0);
+    }
+  assert.ok(!(await make({ people: 12 }, MOON)).pieces.some((p) => p.id === "launch"));
+});

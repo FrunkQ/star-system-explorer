@@ -601,7 +601,6 @@ crates/sse-surface/src/lib.rs::round_ratio
 crates/sse-surface/src/lib.rs::water_layer_m
 crates/sse-surface/src/measured.rs::block_slope
 crates/sse-surface/src/measured.rs::load
-crates/sse-surface/src/measured.rs::with_detail
 crates/sse-surface/src/named.rs::angle
 crates/sse-surface/src/named.rs::centre
 crates/sse-surface/src/named.rs::from_lat_lon
@@ -780,6 +779,7 @@ crates/sse-kernel/src/living.rs plumbing 1
 crates/sse-kernel/src/orbits.rs plumbing 1 grew 2026-12-27: the direction of a place on an ellipse, read off its two axes (geometry)
 crates/sse-kernel/src/survey.rs plumbing 1
 crates/sse-nav/src/ascent.rs plumbing 5 grew 2026-12-27: how fast a place on a turning ball goes and the way through its air (geometry), a round face's width, reading between table rows, and the search over trial climbs; every law of the climb is a block (sse.launch.*)
+crates/sse-nav/src/breakup.rs plumbing 1 grew 2026-12-27: DS1, the push at which the load block reaches the strength block's answer, the block turned round
 crates/sse-nav/src/build.rs plumbing 1
 crates/sse-nav/src/descent.rs plumbing 3 grew 2026-12-27: how a craft rides rough air: a round face's width, the band it is in, units; its laws are four sse.flight blocks. The way in from orbit: the angle of an ellipse
 crates/sse-nav/src/pair.rs plumbing 3 grew 2026-12-27: turning a way about a line, and where two doors and a taut line put two craft (geometry); the momentum, the rate and the pull are blocks
@@ -795,11 +795,13 @@ crates/sse-surface/src/dam.rs plumbing 13 grew 2026-12-27: geometry on a flat sh
 crates/sse-surface/src/flood.rs plumbing 6 grew 2026-12-27: cuts read across the valley, strips added up, a level found by halving; the speed is block sse.surface.flood_speed
 crates/sse-surface/src/ice_ground.rs plumbing 1
 crates/sse-surface/src/landforms.rs plumbing 3
+crates/sse-surface/src/measured.rs plumbing 1 grew 2026-12-27: LS1, the middle and edges of a finer patch's area on the sphere (it was with_detail)
 crates/sse-surface/src/rocks.rs plumbing 1
 crates/sse-surface/src/streaks.rs plumbing 1
 crates/sse-surface/src/valleys.rs plumbing 8 grew 2026-12-27: walks the channels step by step and turns the cross-section between the numbers block sse.surface.river_valley gives
 crates/sse-surface/src/weathering.rs plumbing 1
 crates/sse-time/src/pair.rs plumbing 4
+crates/sse-time/src/white_dwarf.rs plumbing 3 grew 2026-12-27: finds the pressure where the opacity and the pressure agree by halving a bracket, and reads rows of the sheet for the scattering block and for hydrogen's pairing; every law it runs is a block
 crates/sse-trigger/src/stand.rs plumbing 2 grew 2026-12-27: turning a point about a line, and the turn between two ways (geometry); the rates are blocks
 crates/sse-weather/src/aloft.rs plumbing 5 grew 2026-12-27: UR8, one more: the pressure at a height, by halving the span; the 4 before (PR 1367) step up the air column, read between its steps, halve a span, add up a height; the laws are blocks
 crates/sse-weather/src/barriers.rs plumbing 1 grew 2026-12-27: RB6w, finds where a giant's zonal wind turns with latitude; the wind is its block

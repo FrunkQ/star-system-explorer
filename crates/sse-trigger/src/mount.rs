@@ -493,7 +493,7 @@ pub struct Done {
     pub carrier_stood: Option<Stood>,
 }
 
-fn live<'s>(st: &'s State, a: &Address) -> Result<&'s BTreeMap<String, Value>, String> {
+pub(crate) fn live<'s>(st: &'s State, a: &Address) -> Result<&'s BTreeMap<String, Value>, String> {
     let row = st
         .facts
         .get(a)
@@ -501,10 +501,13 @@ fn live<'s>(st: &'s State, a: &Address) -> Result<&'s BTreeMap<String, Value>, S
     if retired(row) {
         return Err(format!("{a} is retired"));
     }
+    if row.contains_key(crate::broken::BROKEN) {
+        return Err(format!("{a} is broken up"));
+    }
     Ok(row)
 }
 
-fn in_root(root: &Address, a: &Address) -> Result<(), String> {
+pub(crate) fn in_root(root: &Address, a: &Address) -> Result<(), String> {
     if !root.contains(a) || a == root {
         return Err(format!("{a} is not a construct in universe {root}"));
     }
@@ -619,7 +622,7 @@ fn later_change(universe: &Chronicle, a: &Address, at: UniverseTime) -> Option<U
         .min()
 }
 
-fn event(
+pub(crate) fn event(
     kind: &str,
     subject: Vec<Address>,
     at: UniverseTime,

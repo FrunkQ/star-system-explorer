@@ -1,0 +1,25 @@
+{
+ "format": "sse.assembly/1",
+ "id": "ksc-pad-b-lh2",
+ "name": "39B liquid hydrogen",
+ "about": "The ball that keeps 850,000 US gallons of liquid hydrogen for pad 39B.",
+ "sources": {
+  "nasa-39a": "NASA Kennedy, Launch Complex 39-A: https://science.ksc.nasa.gov/facilities/lc39a.html"
+ },
+ "elements": [
+  {
+   "key": "ball",
+   "part": "room-ball",
+   "placements": [
+    {
+     "from": "1967-04-01",
+     "length_m": 24.114199999999997,
+     "radius_m": 10.67,
+     "paint": "#DCDDD8"
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated"
+  }
+ ]
+}

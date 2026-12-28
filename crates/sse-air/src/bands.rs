@@ -56,10 +56,12 @@ impl Bands {
                 .row("substances", id)
                 .and_then(|r| r.get("optical")?.get("absorption")?.as_array());
             for row in rows.into_iter().flatten() {
-                let pair = row["kind"] == "pair";
-                if !pair && row["kind"] != "lines" {
+                // Rows averaged over the bands of heat; finer tables, for a
+                // star's own colours, are the light's to read.
+                if row["averaged"] != "bands" {
                     continue;
                 }
+                let pair = row["kind"] == "pair";
                 let bad = || format!("{id}: its absorption row in bands is not whole");
                 let nm = numbers(&row["lambda_nm"]).ok_or_else(bad)?;
                 let at_k = numbers(&row["at_k"]).ok_or_else(bad)?;

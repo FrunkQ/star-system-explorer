@@ -1,0 +1,22 @@
+{
+ "construct": "baikonur-lc90-19",
+ "name": "Pad 90/19",
+ "about": "90 launches toward orbit from here by late 2026, most of them Tsiklon-2.",
+ "gcat": "baikonur-lc90-19",
+ "pieces": [
+  {
+   "from_s": -1031356800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 46.081,
+    "lon_deg": 62.932
+   },
+   "mark": "estimated",
+   "src": "wiki-baikonur",
+   "writer": "pack",
+   "why": "placed to about 60 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

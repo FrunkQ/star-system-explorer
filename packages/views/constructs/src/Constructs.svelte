@@ -10,11 +10,12 @@
   import { untrack } from "svelte";
   import { planOfBuild, type BuildRecipe } from "../../../renderer/src/index.ts";
   import BaseBlocks from "./BaseBlocks.svelte";
-  import { designById, readPartsFile, type PartsPalette, BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, aboardOf, craftStateOf, STATE_FIELD, type ShipState, stateWay, packShipDesigns, secondsToYears, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import WhoKnows from "./WhoKnows.svelte";
+  import { designById, PLACED_IS_KNOWN, readPartsFile, type PartsPalette, BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, aboardOf, craftStateOf, STATE_FIELD, type ShipState, stateWay, packShipDesigns, secondsToYears, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { KnownTo, dateWords, defaultCalendar, fromPackCalendar, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { fieldWords, valueWords } from "./words.ts";
   import { Aboard, Picture } from "../../manifest/src/index.ts";
-  import { AttachRow, StateRow } from "../../ship/src/index.ts";
+  import { AttachRow, DestroyRow, StateRow } from "../../ship/src/index.ts";
   import { Power } from "../../flow/src/index.ts";
 
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
@@ -72,6 +73,7 @@
   let choice = $state<string | null>(null);
   let under = $state<string>("");
   let newName = $state("");
+  let newKnown = $state(PLACED_IS_KNOWN);
   let busy = $state(false);
   // Where it goes: the world in view when there is one, else the system itself.
   function openAdd() {
@@ -81,12 +83,13 @@
     under = sel ?? scene.system;
     choice = null;
     newName = "";
+    newKnown = PLACED_IS_KNOWN;
   }
   const chosen = $derived(templates.find((t) => t.id === choice) ?? null);
   async function add() {
     if (!chosen) return;
     busy = true;
-    const r = await session.createFrom?.({ template: chosen.id, under, ...(newName.trim() ? { name: newName.trim() } : {}), at_s: await campaignAt() });
+    const r = await session.createFrom?.({ template: chosen.id, under, ...(newName.trim() ? { name: newName.trim() } : {}), ...(newKnown ? {} : { known: "gm_only" }), at_s: await campaignAt() });
     busy = false;
     if (!r) return;
     if (!r.ok) return void (note = r.message);
@@ -291,10 +294,16 @@
   });
   const navOf = (s: PlayerSubject) => built[s.address] ?? navShipOf(factOf(s, "construct.nav_ship"), shipRows);
   const isParty = (s: PlayerSubject) => ws.party?.ship === s.address;
+  /** Players travel in the party's ship, so they know there is one; what it holds stays the game master's to tell. */
+  async function tellOfParty(address: string) {
+    const k = await session.knownTo(address);
+    if (k.ok && tableOf(k.value)?.landmark === "gm_only") await setKnownOf(address)({ audience: "everyone", landmark: "heard_of", scope: "this" });
+  }
   function makeParty(s: PlayerSubject) {
     const nav = navOf(s);
     if (!nav || !ws.setParty) return;
     ws.setParty(isParty(s) ? null : { ship: s.address, name: nameOf(s), nav, at: parentOf(s.address) });
+    if (isParty(s)) void tellOfParty(s.address);
     note = isParty(s) ? `${nameOf(s)} is the party's ship: Voyages starts where it is, and Land lands it.` : `The party has no ship.`;
   }
   const bodyAt = (a: string) => {
@@ -338,6 +347,7 @@
         {/each}
         <div class="row">
           <button type="button" class="go" disabled={!chosen || busy} onclick={add} data-add>{chosen ? `Add ${chosen.label}` : "Pick one"}</button>
+          <WhoKnows bind:known={newKnown} />
           <span class="small muted">{chosen ? `From ${chosen.pack}. Its facts start as the template gives them; edit any of them after.` : ""}</span>
         </div>
       </section>
@@ -393,7 +403,7 @@
             {/if}
           </dl>
           {#key current.address}<StateRow {session} construct={current} way={stateWay(ws.desk, gm)} now_s={ws.time?.now_s} tick={ws.revision} bind:standing={craftStanding} bind:design={craftDesign} onlook={() => (pictureOpen = true)} />{/key}
-          {#if craftNow}{#key current.address}<AttachRow {session} system={scene.system} ship={craftNow} ships={ctx.ships?.()?.now.ships ?? []} way={stateWay(ws.desk, gm)} />{/key}{/if}
+          {#if craftNow}{#key current.address}<AttachRow {session} system={scene.system} ship={craftNow} ships={ctx.ships?.()?.now.ships ?? []} way={stateWay(ws.desk, gm)} />{/key}{#if ["set", "begin"].includes(stateWay(ws.desk, gm))}{#key current.address}<DestroyRow {ctx} system={scene.system} ship={craftNow} ships={ctx.ships?.()?.now.ships ?? []} />{/key}{/if}{/if}
           {#if depth === "curious" && current.facts.length > shownFacts.length}<p class="small muted">More at Science depth.</p>{/if}
           <nav class="links">
             {#if bodyAt(current.address)}<a href={placeHash({ scale: "world", system: scene.system, world: bodyAt(current.address)! })}>Open the world it is at</a>{/if}

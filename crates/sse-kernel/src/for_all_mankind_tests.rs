@@ -122,6 +122,53 @@ fn the_timeline_flies() {
     }
 }
 
+/// The same answer, whether a whole number was written with its point (Rust) or without (JavaScript).
+fn same(a: &J, b: &J) -> bool {
+    match (a, b) {
+        (J::Number(a), J::Number(b)) => a.as_f64() == b.as_f64(),
+        (J::Array(a), J::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same(a, b))
+        }
+        (J::Object(a), J::Object(b)) => {
+            a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| same(v, w)))
+        }
+        _ => a == b,
+    }
+}
+
+/// Goldilocks is the app's own generated asteroid, and the mine on it is what the kernel's sums give its people: the
+/// answers `scripts/for-all-mankind/ask-rock.mjs` wrote down are still the kernel's.
+#[test]
+fn goldilocks_is_what_the_kernel_says() {
+    let held = read("scripts/for-all-mankind/rock-asked.json");
+    let packs: Vec<J> = held["packs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| read(&format!("packs/{}/pack.json", p.as_str().unwrap())))
+        .collect();
+    let mut k = crate::Kernel::new();
+    send(&mut k, json!({"op":"load_stack","packs":packs}));
+    send(&mut k, held["universe"].clone());
+    let body = send(&mut k, held["asks"]["shape"].clone())["body"].clone();
+    assert_eq!(body["round"], false, "{body}");
+    for (key, was) in held["shape"].as_object().unwrap() {
+        let now = body["figure"].get(key).unwrap_or(&body[key]);
+        assert!(
+            same(now, was),
+            "the lump's {key} is {now}, was {was}: run ask-rock.mjs, then rock.mjs"
+        );
+    }
+    for ask in ["base", "station"] {
+        let now = send(&mut k, held["asks"][ask].clone())["sums"].clone();
+        assert!(
+            same(&now, &held[ask]),
+            "{ask} is {now}, was {}: run ask-rock.mjs, then rock.mjs",
+            held[ask]
+        );
+    }
+}
+
 /// Every log is drawn as a model that a pack this one requires really has.
 #[test]
 fn every_craft_has_its_model() {
@@ -157,4 +204,44 @@ fn every_craft_has_its_model() {
             r["name"]
         );
     }
+}
+
+/// The space centres pack: the kernel holds every pad and hall as it reads them, and Kennedy's pad is on the Earth from
+/// the year it was built.
+#[test]
+fn the_space_centres_stand() {
+    const CENTRES: &str = "store-packs/space-centres";
+    let mut k = open_sol(&[]);
+    let logs: Vec<J> = read(&format!("{CENTRES}/logs/index.json"))["logs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| read(&format!("{CENTRES}/logs/{}", r["path"].as_str().unwrap())))
+        .collect();
+    assert!(logs.len() > 140);
+    let r = send(
+        &mut k,
+        json!({"op":"hold_flights","source":"sse.space-centres","system":SOL,"logs":logs,"count_from":"present"}),
+    );
+    assert_eq!(r["held"], logs.len(), "{r}");
+    // The chart counts them with the Earth, each from the day it was built: Kennedy's first in 1965.
+    let standing = |r: &J| {
+        r["gathered"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|g| g["with"].as_str().unwrap().ends_with("/body:earth"))
+            .map(|g| g["count"].as_u64().unwrap())
+            .sum::<u64>()
+    };
+    let (early, moon, now) = (
+        standing(&at(&mut k, noon(1957, 10, 4))),
+        standing(&at(&mut k, noon(1969, 7, 15))),
+        standing(&at(&mut k, noon(2026, 12, 1))),
+    );
+    assert!(early > 0 && early < 10, "{early} in 1957");
+    assert!(
+        moon > 40 && moon < now && now > 120,
+        "{moon} in 1969, {now} in 2026"
+    );
 }

@@ -1,0 +1,22 @@
+{
+ "construct": "baikonur-lc110l",
+ "name": "Pad 110 left",
+ "about": "3 launches toward orbit from here by late 2026, most of them N-1 11A52.",
+ "gcat": "baikonur-lc110l",
+ "pieces": [
+  {
+   "from_s": -915753600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 45.965,
+    "lon_deg": 63.305
+   },
+   "mark": "estimated",
+   "src": "wiki-baikonur",
+   "writer": "pack",
+   "why": "placed to about 60 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}
