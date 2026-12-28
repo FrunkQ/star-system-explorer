@@ -1686,6 +1686,9 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("secular.y", "an orbit's tilt as Poincare's y, 0 for a flat one"),
     ("secular.y_squared", "an orbit's tilt, counted so that angular momentum adds up: the square of Poincare's y"),
     ("secular.years", "a time, in years"),
+    // Carbon lost in a growing world's hot air
+    ("growth.floor_temperature", "how hot the gas is where it meets a growing world"),
+    ("growth.soot_kept", "the share of the soot in falling pebbles that reaches the ground"),
     ("weather.torn", "1 when a band's shear tears an eddy apart, 0 when it holds a steady shape"),
     ("weather.deck_pressure", "pressure inside a cloud deck (Pa)"),
     ("weather.deck_thickness", "a cloud deck's thickness (m)"),

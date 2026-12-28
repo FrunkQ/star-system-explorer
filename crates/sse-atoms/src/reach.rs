@@ -218,6 +218,9 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.secular.tilt_amplitude", Reach::Follows(&[])),
     ("sse.secular.tilt_of_amplitude", Reach::Follows(&[])),
     ("sse.secular.mode_weight", Reach::Follows(&[])),
+    // Carbon lost in a growing world's hot air
+    ("sse.growth.air_floor_temperature", Reach::Follows(&[])),
+    ("sse.growth.pebble_survival", Reach::Follows(&[])),
     // RB2b: the climate's cold laws, held in force where the climate runs.
     ("sse.air.knudsen", Reach::Follows(&[])),
     ("sse.air.lennard_jones_viscosity", Reach::Follows(&[])),

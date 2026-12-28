@@ -22,7 +22,7 @@ pub const REF_MORI: &str = "Mori, S. et al. 2019: midplane temperature of an acc
 pub const REF_OBERG: &str = "Oberg, K. I., Murray-Clay, R. and Bergin, E. A. 2011, ApJL 743, L16: H2O 135 K, CO2 47 K, CO 20 K";
 pub const REF_LODDERS: &str = "Lodders, K. 2003, ApJ 591, 1220: condensation temperatures (forsterite and iron about 1350 to 1400 K) and protosolar abundances";
 pub const REF_LI_SOOT: &str =
-    "Li, J. et al. 2021, Science Advances 7, eabd3632: the soot line near 500 K";
+    "Li, J. et al. 2021, Science Advances 7, eabd3632: the soot line near 500 K; soot lost to heat does not come back";
 pub const REF_ANDREWS: &str = "Andrews, S. M. et al. 2010, ApJ 723, 1241 (characteristic radii 14 to 200 AU); Andrews et al. 2013, ApJ 771, 129 (disc mass scales with stellar mass)";
 pub const REF_LIFETIME: &str = "Haisch, Lada and Lada 2001, ApJL 553, L153; Mamajek 2009, AIP Conf. Proc. 1158, 3: half of discs gone by about 3 Myr, e-folding about 2.5 Myr";
 pub const REF_OWEN: &str = "Owen, J. E., Clarke, C. J. and Ercolano, B. 2012, MNRAS 422, 1880: X-ray photoevaporation, about 1e-9 to 1e-8 solar masses a year";
@@ -78,6 +78,12 @@ impl Group {
             Group::Co2 => 47.0,
             Group::Co => 20.0,
         }
+    }
+    /// Whether its vapour freezes back out as the disc cools. Soot does not: heat
+    /// breaks it into light gases, which stay gas at soot's own temperatures
+    /// (irreversible sublimation, `REF_LI_SOOT`).
+    pub fn returns_from_vapour(self) -> bool {
+        self != Group::Carbon
     }
 }
 
