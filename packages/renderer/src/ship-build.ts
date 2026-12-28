@@ -66,7 +66,7 @@ export interface BuiltPart {
   /** Its mass is already inside this placed part's own figure (a launcher's engines: a stage's dry mass counts them),
    * so the sum says so and does not count it twice. */
   mass_in?: string;
-  /** No running light is put on it, wherever the slider stands: its makers have no use for light. A picture value. */
+  /** No running light is put on it, wherever the slider stands, and it has no lit windows: its makers have no use for light. A picture value. */
   unlit?: boolean;
   /** What a tank holds (a base-nav fuel id); missing is the ship's first fuel. */
   fuel?: string;

@@ -215,10 +215,10 @@ fn the_hail_mary_turns_for_one_g() {
     assert!((g - 1.0).abs() < 0.03, "{g}");
 }
 
-/// Docked, the Blip-A outweighs the Hail Mary so much that the pair turns about a point inside its hub: the crew's
-/// stack still feels one g, at a slower turn than the Hail Mary needs alone.
+/// Side by side, each ship turns about its own middle on one line: the Hail Mary's crew feels just what it feels when she
+/// turns alone, however heavy her neighbour, and joining the tube changes nothing.
 #[test]
-fn the_docked_pair_turns_for_one_g() {
+fn the_two_side_by_side_turn_for_one_g() {
     let mut k = stacked();
     let mut states = |id: &str| {
         let r = ask(&mut k, json!({"op": "ship_sums", "design": id}));
@@ -227,9 +227,13 @@ fn the_docked_pair_turns_for_one_g() {
     };
     let (alone, pair) = (
         states("fan.hail-mary.hail-mary"),
-        states("fan.hail-mary.docked-pair"),
+        states("fan.hail-mary.side-by-side"),
     );
-    assert_eq!(pair[3]["mounts"]["joint"], alone[3]["mounts"]["joint"]);
-    let g = pair[3]["spin"]["decks"][0]["felt_g"].as_f64().unwrap();
-    assert!((g - 1.0).abs() < 0.03, "{g}: {}", pair[3]);
+    let felt = |s: &J| s["spin"]["decks"][0]["felt_g"].as_f64().unwrap();
+    for s in [&pair[1], &pair[2]] {
+        assert_eq!(s["mounts"]["joint"], alone[3]["mounts"]["joint"]);
+        let g = felt(s);
+        assert!((g - 1.0).abs() < 0.03, "{g}: {s}");
+        assert!((g - felt(&alone[3])).abs() < 0.01, "{g}: {s}");
+    }
 }

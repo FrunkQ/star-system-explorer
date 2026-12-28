@@ -29,6 +29,7 @@
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { groundAhead } from "../../../renderer/src/close-up.ts";
   import { rangeRingLines } from "./range-rings.ts";
+  import { shipNames } from "../../system-chart/src/ship-names.ts";
   import { besideOf, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere, flownOn } from "./crafts.ts";
   import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D } from "./bodies.ts";
 
@@ -1294,6 +1295,15 @@
   const rel = (p: [number, number, number]): Vec3 => [Math.fround(p[0] - cam.eye[0]), Math.fround(p[1] - cam.eye[1]), Math.fround(p[2] - cam.eye[2])];
   const pins = $derived(shown.map((b) => ({ b, p: project(t, cam, b.id) })));
   const shipPins = $derived(lay ? shipsLocal.marks.map((m) => ({ m, p: project(t, cam, lay!.centre.id, m.local) })) : []);
+  /** Where the worlds' own names are written. A ship's is asked for by its foot, a world's by its middle: 4 px between. */
+  const worldNames = $derived(
+    pins.flatMap(({ b, p }) => {
+      const x0 = p ? p.x + Math.max(7, radiusPx(b, p.depth)) + 6 : 0;
+      return p ? [{ x0: p.x - 7, x1: x0 + NAME_CHAR_PX * b.name.length, y: p.y + 4 }] : [];
+    }),
+  );
+  // Craft at one world lie on one spot: their names go in lines under it, as on the chart.
+  const shipNamed = $derived(new Map(!labels ? [] : shipNames(shipPins.flatMap(({ m, p }) => (p && m.strong ? [{ id: m.id, name: m.name, x: p.x, y: p.y, sel: m.id === selection }] : [])), worldNames).map((n) => [n.id, n])));
 
   let canvas: HTMLCanvasElement | undefined = $state();
   let canvas2d: HTMLCanvasElement | undefined = $state();
@@ -1345,7 +1355,7 @@
         // GZ3: where a body is drawn, in metres about the centred world (a journey aims at its world from afar).
         where: (id) => {
           // The rest of the system, drawn round a world framed on its own, is where it truly is.
-          const at = drawnAt(id) ?? restAt.get(id)?.local ?? null;
+          const at = aboutFrame(drawnAt(id) ?? restAt.get(id)?.local ?? null);
           const f = camFrame();
           return at && f ? [at[0] * f.m_per_unit, at[1] * f.m_per_unit, at[2] * f.m_per_unit] : null;
         },
@@ -2059,23 +2069,39 @@
     if (o.roll !== undefined) roll = o.roll;
     handMoved = true;
   }
-  /** The frame a pose is said in: metres about the centred world, its drawn radius the scale. */
+  /** Where the camera's frame has its middle, in the drawing's units about the centred world: the craft it stands beside, or the world. */
+  const frameMiddle = (): Vec3 => visitAt ?? [0, 0, 0];
+  const aboutFrame = (at: Vec3 | null): Vec3 | null => {
+    const o = frameMiddle();
+    return at && [at[0] - o[0], at[1] - o[1], at[2] - o[2]];
+  };
+  /** The frame a pose is said in: metres about the centred world, its drawn radius the scale, or about the craft the camera stands beside. */
   function camFrame() {
     const r_m = centreBody?.radius_m;
-    // Beside a craft the camera goes round that, and a pose is said about a world.
-    return !visitAt && centreBody && r_m && centreR > 0 ? { about: centreBody.id, m_per_unit: r_m / centreR, fovY: FOV, frame: "still" as const } : null;
+    if (visited) return { about: visited.id, m_per_unit: 1 / perM, fovY: FOV, frame: "still" as const };
+    return centreBody && r_m && centreR > 0 ? { about: centreBody.id, m_per_unit: r_m / centreR, fovY: FOV, frame: "still" as const } : null;
   }
   function camOfPose(p: Pose, now: OrbitCam): OrbitCam | string {
     // A world whose size this view is not given (a players' screen under fog of war, PV): no metres to stand by, so the
     // camera's angle, slide and field are taken and its distance is kept where it is.
     const f = camFrame() ?? (centreBody?.id === p.about && centreR > 0 && now.dist > 0 && p.eye_m > 0 ? { about: p.about, m_per_unit: p.eye_m / now.dist, fovY: FOV, frame: "still" as const } : null);
     if (!f) return "this view has no world at its centre to stand the camera by";
-    const c = orbitOfPose(p, f, camLimits(), { slide: true, hold: true, placeOf: drawnAt });
+    const c = orbitOfPose(p, f, camLimits(), { slide: true, hold: true, placeOf: (id) => aboutFrame(drawnAt(id)) });
     if (typeof c === "string") return c;
     return { ...now, ...c, held: c.held ?? null, roll: c.roll ?? 0, fov: p.fov_deg > 0 && p.fov_deg < 170 ? p.fov_deg * RAD : now.fov };
   }
   /** Its world first comes to the centre (the frame it is drawn in), then the camera can go where the pose says. */
   async function placeFor(p: Pose): Promise<string | null> {
+    if (visited?.id === p.about) return null;
+    // A pose about a craft: the camera stands beside it. It may still be on its way from the kernel.
+    if (!byId(p.about)) {
+      for (let i = 0; i < 300 && !crafts.some((c) => c.id === p.about); i++) await new Promise((r) => setTimeout(r, 16));
+      if (crafts.some((c) => c.id === p.about)) {
+        await visit(p.about);
+        aimedAt = p.about;
+        return visited?.id === p.about ? null : `${crafts.find((c) => c.id === p.about)?.name ?? p.about} has no build to draw here`;
+      }
+    } else if (visiting) endVisit();
     if (centreBody?.id === p.about && centreR > 0) return null;
     if (!byId(p.about)) return `${p.about} is not in this system`;
     if (centreBody?.id !== p.about) ((flying += 1), (framings += 1), (tweening = false), (frame = p.about));
@@ -2331,8 +2357,9 @@
     {/if}
   {/each}
   {#each shipPins as { m, p } (m.id)}
+    {@const n = shipNamed.get(m.id)}
     {#if p && p.x > -20 && p.x < w + 20 && p.y > -20 && p.y < h + 20}
-      <button type="button" class="ship-pin" class:sel={m.id === selection} class:strong={m.strong} style="left: {p.x}px; top: {p.y}px" aria-pressed={m.id === selection} aria-label="{m.name}, {m.words}" title="{m.name}: {m.words}" data-ship={m.id} onclick={() => (onship?.(m.id), pressFrames && void visit(m.id))}>{#if labels && m.strong}<span class="name">{m.name}</span>{/if}</button>
+      <button type="button" class="ship-pin" class:sel={m.id === selection} class:strong={m.strong} style="left: {p.x}px; top: {p.y}px" aria-pressed={m.id === selection} aria-label="{m.name}, {m.words}" title="{m.name}: {m.words}" data-ship={m.id} onclick={() => (onship?.(m.id), pressFrames && void visit(m.id))}>{#if n && p}<span class="name" style="left: {n.x - p.x + 5}px; top: {n.y - p.y - 6}px">{n.text}</span>{/if}</button>
     {/if}
   {/each}
   <div class="bar">
@@ -2600,8 +2627,6 @@
   }
   .ship-pin .name {
     position: absolute;
-    left: 14px;
-    top: 8px;
     white-space: nowrap;
     font-size: 11px;
     font-family: var(--sse-font-body);
