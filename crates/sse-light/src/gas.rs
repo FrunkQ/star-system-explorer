@@ -468,13 +468,19 @@ pub fn pass(
                 );
                 continue;
             }
-            if !features.iter().any(|f| f.reaches(wavelengths_m)) {
+            // A table with nothing to say of these colours is left alone.
+            let here: Vec<&Feature> = features
+                .iter()
+                .filter(|f| f.reaches(wavelengths_m))
+                .collect();
+            if here.is_empty() {
                 note(&mut not_looked_up, format!("{}: the data sheet has no absorption rows for this gas in these colours yet, so it is read as clear", a.gas));
+                continue;
             }
             let column = a.number_density_m3 * layer.path_m;
             let t = layer.t_k;
             let meets = |f: &&Feature| !matches!(f, Feature::Pair { partner, .. } if density_of(partner) <= 0.0);
-            if !features.iter().any(|f| meets(&f)) {
+            if !here.iter().any(meets) {
                 note(
                     &mut none_known,
                     format!(
@@ -483,9 +489,7 @@ pub fn pass(
                     ),
                 );
             }
-            // A table with nothing to say of these colours is left alone.
-            let speaks = |f: &&Feature| meets(f) && f.reaches(wavelengths_m);
-            for f in features.iter().filter(speaks) {
+            for f in here.into_iter().filter(meets) {
                 if let Some([lo, hi]) = f.valid_k() {
                     if t < lo || t > hi {
                         note(

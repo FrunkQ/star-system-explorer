@@ -298,6 +298,9 @@ One pull request carries the three. Saved answers were recorded once with everyt
   one early gas. **Time:** its manifest and first event name the worlds, whose air changed.
 - **A fault found by reading them:** `sse-light` could not read a gas known only over bands of heat (the new ammonia rows), so any light
   sum that asked for that gas failed. Such a row is skipped there now, and `every_gas_on_the_sheet_reads` holds it.
+- **A second one, found by the full run:** with helium absent, hydrogen in visible colours no longer said that it takes light only beside a
+  gas that is not there, because its infrared pairs were counted. Only rows that reach the colours asked for are weighed now.
+- **The full round on the joined work:** every crate passes; the engine 801 and that one, which passes since.
 - **The craters' new law** is the block `sse.crater.creep_done`, as the surface's other crater laws are.
 
 ## Left out, on purpose
