@@ -13,9 +13,10 @@
 // viewer's device preference (ui-contract wire-look.ts). The three.js parts (wireMesh, wireLines, wireDots,
 // wireLights) serve every three.js scene; wireSvg gives the same looks to a view drawn in SVG.
 import { AdditiveBlending, AmbientLight, BufferGeometry, Color, DataTexture, DirectionalLight, LinearFilter, RGBAFormat, DoubleSide, EdgesGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, Points, PointsMaterial, type Material, type Object3D } from "three";
-import { InstancedBufferAttribute, Sprite } from "three";
+import type { Sprite } from "three";
 import { PointsNodeMaterial } from "three/webgpu";
 import { attribute } from "three/tsl";
+import { dotSprite } from "./screen-dots.ts";
 import type { WireLook } from "../../ui-contract/src/index.ts";
 import type { Vec3 } from "./frames.ts";
 
@@ -174,15 +175,7 @@ function spotMaterial(colour: string, size: number): PointsNodeMaterial {
 }
 /** Spots at `at` (x, y, z each) in a spot material: one sprite drawn once per place. */
 export function wireSpots(at: Float32Array, material: PointsNodeMaterial): Sprite {
-  const geo = new BufferGeometry();
-  geo.setAttribute("position", new Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
-  geo.setAttribute("uv", new Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-  geo.setIndex([0, 1, 2, 0, 2, 3]);
-  geo.setAttribute("spotAt", new InstancedBufferAttribute(at, 3));
-  const s = new Sprite(material as unknown as ConstructorParameters<typeof Sprite>[0]);
-  s.geometry = geo;
-  s.count = at.length / 3;
-  s.frustumCulled = false;
+  const s = dotSprite({ spotAt: at }, material);
   s.userData.wireSpots = true;
   return s;
 }
