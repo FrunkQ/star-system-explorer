@@ -1344,7 +1344,8 @@
         place: placeFor,
         // GZ3: where a body is drawn, in metres about the centred world (a journey aims at its world from afar).
         where: (id) => {
-          const at = drawnAt(id);
+          // The rest of the system, drawn round a world framed on its own, is where it truly is.
+          const at = drawnAt(id) ?? restAt.get(id)?.local ?? null;
           const f = camFrame();
           return at && f ? [at[0] * f.m_per_unit, at[1] * f.m_per_unit, at[2] * f.m_per_unit] : null;
         },

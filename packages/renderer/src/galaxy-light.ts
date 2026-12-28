@@ -159,13 +159,15 @@ export const GALAXY_SHAPES = {
  * three hundred parsecs long to ten.
  */
 export const GALAXY_CLOUDS: { gas: SplitLook; knot: SplitLook; veil: SplitLook; cluster: SplitLook; dust: SplitLook; most: number } = {
-  gas: { children: 7, apart: 0.75, clumpy: 1, hues: 0.55, deepest: 5, from: 0.1 },
+  gas: { children: 7, apart: 0.75, clumpy: 1, hues: 0.55, deepest: 5, from: 0.2 },
   /** The nebulae: small and bright, so they show what they are made of sooner. */
-  knot: { children: 7, apart: 0.7, clumpy: 1, hues: 0.55, deepest: 4, from: 0.012 },
+  knot: { children: 7, apart: 0.7, clumpy: 1, hues: 0.55, deepest: 3, from: 0.012 },
   /** Clusters still in the cloud that made them light its dust: blue nebulae. Sooner than the gas: whole, each is a pale ball. */
-  veil: { children: 7, apart: 0.7, clumpy: 1, hues: 0.2, deepest: 4, from: 0.004 },
-  /** Young clusters come apart into stars: hardly any of the spread is the children's own size. */
-  cluster: { children: 7, apart: 0.975, clumpy: 1.3, hues: 0.1, deepest: 3, from: 0.0015 },
+  veil: { children: 7, apart: 0.7, clumpy: 1, hues: 0.2, deepest: 2, from: 0.004 },
+  /** Young clusters come apart into stars at one go, while they are still about a pixel wide: a star is a point at any
+   * distance, and all of a cluster's light in one round bell burns out to a hard white ball, however little of it is left
+   * whole. As unequal as young stars are, so a few carry most of the light. Points cost next to no pixels, so they take little room. */
+  cluster: { children: 16, apart: 0.9998, clumpy: 1.5, hues: 0.2, deepest: 1, from: 0.0003, room: 0.15 },
   dust: { children: 7, apart: 0.75, clumpy: 1, deepest: 5, from: 0.1 },
   /** At most this many near clouds of each kind at once, whatever is flown through. */
   most: 1200,

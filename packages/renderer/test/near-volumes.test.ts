@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NEAR, nearVolumes, widths, type VolumeKind } from "../src/near-volumes.ts";
 import { volumeTile } from "../src/volume-tile.ts";
-import { cloudMeter } from "../src/galaxy-light.ts";
+import { cloudMeter, GALAXY_CLOUDS } from "../src/galaxy-light.ts";
+import { keptShare } from "../src/soft-volumes.ts";
 import type { Vec3 } from "../src/frames.ts";
 
 // Test data, not physics: round clouds of width 1 that split twice.
@@ -109,4 +110,19 @@ test("inside an even haze the meter reads the haze's own brightness, not all its
   // One lumen in each unit cube over a radius N: L = j R, j = 1 / (4 pi) per steradian.
   const want = (N + 0.5) / (4 * Math.PI);
   assert.ok(Math.abs(read / want - 1) < 0.1, `${read} against ${want}`);
+});
+
+test("a star cluster well inside our galaxy is points, not a ball: many of them, each narrower than a pixel, taking little of the room", () => {
+  // A middling cluster, 2.5 pc over 1.18 wide, from 400 pc (kpc), where the picture asks for three times the room there is.
+  const s = 0.0025 / 1.18;
+  const PIXEL = 0.7 / 1080;
+  const one = (x: number, look = GALAXY_CLOUDS.cluster): VolumeKind => ({ ...kind([[x, 0, 0]]), sigma: Float32Array.of(s), shape: Float32Array.of(s * s, s * s, s * s, 0, 0, 0), wide: Float32Array.of(s), look, plain: true });
+  assert.ok(keptShare(s / 0.4 / 3, GALAXY_CLOUDS.cluster) === 0, "nothing of it is left whole");
+  const c = nearVolumes("n", { glow: [one(0)], dark: [] }, 100).cloud([-0.4, 0, 0], VIEW)!;
+  assert.ok(c.live!.count >= 12, `${c.live!.count} stars`);
+  for (let i = 0; i < c.live!.count; i++) assert.ok(c.sigma[i]! / 0.4 < PIXEL / 2, `a star ${c.sigma[i]! / 0.4 / PIXEL} pixels wide`);
+  // Room for six clouds holds all of a cluster's stars; were each to take a cloud's room it would not.
+  assert.ok(nearVolumes("n", { glow: [one(0)], dark: [] }, 6).cloud([-0.4, 0, 0], VIEW)!.live!.count >= 12);
+  const whole = nearVolumes("n", { glow: [one(0, { ...GALAXY_CLOUDS.cluster, room: 1 })], dark: [] }, 6).cloud([-0.4, 0, 0], VIEW);
+  assert.ok((whole?.live!.count ?? 0) <= 6);
 });

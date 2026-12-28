@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
+import { SkyStore } from "../src/sky-store.ts";
 import { gmSeat } from "../src/seat.ts";
 import { nodeKernel } from "./node-kernel.ts";
 
@@ -57,6 +58,27 @@ test("a chain of asks, each asked when the last is answered, keeps its place ahe
     const back = s.skyFromHere({ limit_mag: 5, band: "V", behind: true });
     await Promise.all([chain, back]);
     assert.deepEqual(order, ["1", "2", "3", "5"], "the backdrop read waits for the whole chain");
+  } finally {
+    await k.close();
+  }
+});
+
+// The Grand Zoom ends on a system's own sky, so it reads it before it sets off. Left to the backdrop's lane that waited
+// behind every picture of the way, and the last seconds of the zoom had no stars (27 Dec 2026).
+test("a sky wanted soon is read once, in its turn, with no brighter step first, and kept for the next to ask", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
+    const asked: { limit_mag?: number; behind?: boolean }[] = [];
+    const reader = Object.assign(Object.create(s) as typeof s, { skyFromHere: (a: Parameters<typeof s.skyFromHere>[0]) => (asked.push(a), s.skyFromHere(a)) });
+    const store = new SkyStore();
+    const sky = await store.until(reader, null, 5.5, true);
+    assert.ok(sky.points.n > 0);
+    assert.ok(asked.length > 0 && asked.every((a) => !a.behind), "not behind the pictures");
+    assert.equal(new Set(asked.map((a) => a.limit_mag)).size, 1, "one step only");
+    const n = asked.length;
+    assert.equal(await store.until(reader, null, 5.5), sky, "the same sky for the next to ask");
+    assert.equal(asked.length, n);
   } finally {
     await k.close();
   }

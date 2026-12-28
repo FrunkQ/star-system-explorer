@@ -43,7 +43,7 @@
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
-  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
+  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { enterSol, packSystems, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
@@ -757,7 +757,11 @@
       // The system: about the star, aimed at the world where the view draws it (the view slides its centre there).
       if (screen === "system" && world && port) {
         const at = port.where?.(world) ?? null;
-        if (at) return journeyPose(cam, { about, target_m: at, look_at: world, fov_deg: fovOf(port) });
+        // From its star over to it, once the two stand well apart.
+        if (at) {
+          const u = overToWorld(cam.width_m, Math.hypot(...at));
+          return journeyPose(cam, { about, target_m: [at[0] * u, at[1] * u, at[2] * u], ...(u >= 1 ? { look_at: world } : {}), fov_deg: fovOf(port) });
+        }
       }
       return journeyPose(cam, { about, fov_deg: fovOf(port) });
     };
@@ -812,6 +816,17 @@
         // The card exactly: its own record, camera and all, as Go there without a journey. One the journey framed is there.
         if (framesItself(card)) return;
         go(card);
+      },
+      apart() {
+        if (!world || !port?.where) return null;
+        if (screen === "system") return port.where(world);
+        // A view about the world itself: its star's place there, the other way round.
+        if (about !== world) return null;
+        const of = (id: string) => scene.subjects.find((s) => s.address === id);
+        let top = of(world);
+        for (let i = 0; top?.parent && i < 8; i++) top = of(top.parent);
+        const star = top && top.address !== world ? port.where(top.address) : null;
+        return star && [-star[0], -star[1], -star[2]];
       },
       box() {
         // The biggest picture of the screen in front.
