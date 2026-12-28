@@ -129,8 +129,8 @@ export type { GuideDoc, GuideDone, GuideGesture, GuideSeen, GuideStep, GuideTarg
 export { POSTCARDS_OPENS, checkIntroduction, packIntros } from "./pack-intro.ts";
 export type { PackIntro, PackIntroduction } from "./pack-intro.ts";
 // A pack's pages (track PP): lists of blocks from a fixed set the app owns; the page `intro` is the introduction.
-export { BLOCK_KEYS, FIGURE_MARKS, INTRO_PAGE, PAGE_LIMITS, PAGE_SCHEMA, blockFaults, checkPages, httpsHost, introAsPage, packHolds, packPages, pagePlain } from "./pack-pages.ts";
-export type { PageFigureMark, PackHolds, PackPage, PageBlock, PageFault, PageFigure, PageOpens, PageStep, PageWords } from "./pack-pages.ts";
+export { BLOCK_KEYS, FIGURE_MARKS, INTRO_PAGE, PAGE_LIMITS, PAGE_SCHEMA, blockFaults, checkPages, httpsHost, countWords, introAsPage, packFoot, pageHolds, packPages, pagePlain } from "./pack-pages.ts";
+export type { PageFigureMark, PackFoot, PackHolds, PackPage, PageBlock, PageFault, PageFigure, PageOpens, PageStep, PageWords } from "./pack-pages.ts";
 export { KEEP_ALL, POSE_FOV_MAX, POSE_FOV_MIN, POSE_FRAMES, checkPose, fovToFit, globeOfPose, lookDir, poseFrom, poseOfGlobe } from "./pose.ts";
 export type { Pose, PoseExposure, PoseFrame, PoseLook, Vec3 } from "./pose.ts";
 export * from "./free-camera.ts";

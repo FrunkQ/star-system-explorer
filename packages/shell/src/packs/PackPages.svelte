@@ -8,34 +8,29 @@
 -->
 <script lang="ts">
   import Words from "../../../chart-grammar/src/Words.svelte";
-  import { aboutOf } from "../../../ui-contract/src/pack-label.ts";
-  import { needRows } from "../../../ui-contract/src/pack-needs.ts";
-  import { httpsHost, packPages, pagePlain, type PackPage, type PageBlock, type PageOpens, type PageWords, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { countWords, httpsHost, packFoot, packPages, sayNumber, pagePlain, type PackFoot, type PackPage, type PageBlock, type PageOpens, type PageWords, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { about } from "./about.svelte.ts";
 
   let { ctx }: { ctx: ViewContext; scene: SystemScene } = $props();
   const ws = $derived(ctx.workspace);
 
-  type Doc = Parameters<typeof aboutOf>[0];
   // Every pack of the stack that has something to show, newest first. Read again when the stack changes.
   const shown = $derived.by(() => {
     void ws.revision;
     const st = ctx.session.stack();
-    const out: { doc: Doc; id: string; label: string; pages: PackPage[]; faults: number; counts: ReadonlyMap<string, number> }[] = [];
-    for (const p of [...st.base].reverse() as Doc[]) {
+    const out: { id: string; foot: PackFoot; pages: PackPage[]; faults: number; counts: ReadonlyMap<string, number> }[] = [];
+    for (const p of [...st.base].reverse()) {
       const got = packPages(p, ctx.pages?.screens);
       if (!got.pages.length || out.some((o) => o.id === p.id)) continue;
-      out.push({ doc: p, id: p.id, label: aboutOf(p).title ?? p.id, pages: got.pages, faults: got.faults.length, counts: got.holds.counts });
+      out.push({ id: p.id, foot: packFoot(p, st), pages: got.pages, faults: got.faults.length, counts: got.holds.counts });
     }
-    return { packs: out, stack: st };
+    return out;
   });
-  const pack = $derived(shown.packs.find((p) => p.id === about.pack) ?? shown.packs[0] ?? null);
+  const pack = $derived(shown.find((p) => p.id === about.pack) ?? shown[0] ?? null);
   const page = $derived(pack ? (pack.pages.find((p) => p.id === about.page) ?? pack.pages[0]!) : null);
-  const label = $derived(pack ? aboutOf(pack.doc) : null);
-  const needs = $derived(pack ? needRows(pack.doc, shown.stack) : []);
+  const foot = $derived(pack?.foot ?? null);
 
   const parts = (w: PageWords) => (typeof w === "string" ? [w] : w);
-  const COUNT_WORDS: Record<string, [string, string]> = { designs: ["design", "designs"], systems: ["system", "systems"], postcards: ["postcard", "postcards"], scenarios: ["mission plan", "mission plans"], crews: ["crew", "crews"], dates: ["date", "dates"] };
   const DRAWN: ReadonlySet<PageBlock["block"]> = new Set(["lead", "heading", "words", "steps", "figures", "walk", "open", "table", "link"]);
   const blocks = $derived(page ? page.blocks.filter((b) => DRAWN.has(b.block)) : []);
 
@@ -51,13 +46,13 @@
 </script>
 
 <section class="about" aria-label="About this pack" data-about-pack={pack?.id ?? ""}>
-  {#if !pack || !page || !label}
+  {#if !pack || !page || !foot}
     <p class="none" data-about-none>No added pack has pages yet. Add a pack from <b>Packs</b>, and what it is and how it is used shows here.</p>
   {:else}
-    {#if shown.packs.length > 1}
+    {#if shown.length > 1}
       <nav class="which" aria-label="Packs">
-        {#each shown.packs as p (p.id)}
-          <button type="button" class:on={p.id === pack.id} aria-pressed={p.id === pack.id} data-about-pick={p.id} onclick={() => ((about.pack = p.id), (about.page = null))}>{p.label}</button>
+        {#each shown as p (p.id)}
+          <button type="button" class:on={p.id === pack.id} aria-pressed={p.id === pack.id} data-about-pick={p.id} onclick={() => ((about.pack = p.id), (about.page = null))}>{p.foot.title}</button>
         {/each}
       </nav>
     {/if}
@@ -70,7 +65,7 @@
     {/if}
 
     <article class="page" data-page={page.id}>
-      {#if (label.title ?? pack.id) !== page.title}<p class="eyebrow">{label.title ?? pack.id}</p>{/if}
+      {#if foot.title !== page.title}<p class="eyebrow">{foot.title}</p>{/if}
       <h1>{page.title}</h1>
       {#each blocks as b, i (i)}
         {#if b.block === "lead"}
@@ -96,7 +91,7 @@
             {#each b.figures as g, n (n)}
               {#if "count" in g}
                 {@const v = pack.counts.get(g.count) ?? 0}
-                <div><dt>{v.toLocaleString("en-GB")}</dt><dd>{COUNT_WORDS[g.count]?.[v === 1 ? 0 : 1] ?? g.count}<span class="mark">counted</span></dd></div>
+                <div><dt>{sayNumber(v, 3, { decimals: 0 })}</dt><dd>{countWords(g.count, v)}<span class="mark">counted</span></dd></div>
               {:else}
                 <div><dt>{g.value}</dt><dd>{g.of}<span class="mark" data-mark={g.mark}>{g.mark}</span></dd></div>
               {/if}
@@ -130,15 +125,15 @@
 
     <!-- The app's own foot: never the pack's to write or to leave out. -->
     <footer class="foot" data-about-foot>
-      {#if needs.length}
-        <p><b>Needs</b> {#each needs as n, i (n.id)}{#if i}{" · "}{/if}<span data-need={n.id} data-met={n.met}>{n.id} {n.range}{n.met ? "" : " (not added)"}</span>{/each}</p>
+      {#if foot.needs.length}
+        <p><b>Needs</b> {#each foot.needs as n, i (n.id)}{#if i}{" · "}{/if}<span data-need={n.id} data-met={n.met}>{n.id} {n.range}{n.met ? "" : " (not added)"}</span>{/each}</p>
       {/if}
-      {#if label.credits.length}
-        <div><b>Credits</b><ul>{#each label.credits as c, i (i)}<li>{c.text}{#if c.licence}{" "}<span class="host">{c.licence}</span>{/if}</li>{/each}</ul></div>
+      {#if foot.credits.length}
+        <div><b>Credits</b><ul>{#each foot.credits as c, i (i)}<li>{c.text}{#if c.licence}{" "}<span class="host">{c.licence}</span>{/if}</li>{/each}</ul></div>
       {/if}
-      {#if label.notice?.text}<p class="notice" data-about-notice>{label.notice.text}</p>{/if}
-      <p class="small"><span data-about-id>{pack.id} {pack.doc.version}</span>{#if typeof (pack.doc as { licence?: unknown }).licence === "string"}{" · "}<span data-about-licence>{(pack.doc as { licence?: string }).licence}</span>{/if}{#if label.maker?.name}{" · by "}{label.maker.name}{/if}</p>
-      {#if pack.faults}<p class="small" data-about-faults>{pack.faults === 1 ? "One part of this pack's pages could not be shown." : `${pack.faults} parts of this pack's pages could not be shown.`} The Packs screen says why.</p>{/if}
+      {#if foot.notice}<p class="notice" data-about-notice>{foot.notice}</p>{/if}
+      <p class="small"><span data-about-id>{pack.id} {foot.version}</span>{#if foot.licence}{" · "}<span data-about-licence>{foot.licence}</span>{/if}{#if foot.maker}{" · by "}{foot.maker}{/if}</p>
+      {#if pack.faults}<p class="small" data-about-faults>{pack.faults === 1 ? "One part of this pack's pages could not be shown." : `${pack.faults} parts of this pack's pages could not be shown.`}</p>{/if}
     </footer>
   {/if}
 </section>

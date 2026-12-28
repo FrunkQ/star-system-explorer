@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { PAGE_LIMITS, blockFaults, checkPages, httpsHost, introAsPage, packHolds, packPages, type PackHolds } from "../src/index.ts";
+import { PAGE_LIMITS, blockFaults, checkPages, httpsHost, introAsPage, pageHolds, packPages, type PackHolds } from "../src/index.ts";
 
 const guide = { schema: "sse.guide/1", id: "see-it", title: "See it", steps: [{ caption: "Look." }] };
 const pack = {
@@ -16,7 +16,7 @@ const pack = {
     },
   },
 };
-const holds: PackHolds = packHolds(pack, new Set(["shipyard", "postcards"]));
+const holds: PackHolds = pageHolds(pack, new Set(["shipyard", "postcards"]));
 const page = (blocks: unknown[], id = "intro") => ({ schema: "sse.page/1", id, title: "Test pack", blocks });
 const good = [{ block: "lead", words: "What it is." }, { block: "steps", steps: ["Do this."] }];
 const words = (pages: unknown) => checkPages(pages, holds).map((f) => `${f.at}: ${f.words}`);
@@ -67,7 +67,7 @@ test("a page opens only the app's own screens and the Explore or Edit desk", () 
   assert.match(f({ desk: "run" }), /Explore or Edit desk only/);
   for (const o of [{ link: "https://x" }, { dialog: "orac" }, { door: "sol" }, { control: "x" }, { screen: "shipyard", link: "https://x" }]) assert.match(f(o), /a screen or a desk, nothing else/, JSON.stringify(o));
   // With no list of screens (the store), a plainly named screen passes and anything else does not.
-  const store = packHolds(pack);
+  const store = pageHolds(pack);
   assert.deepEqual(blockFaults({ block: "open", words: "Go", opens: { screen: "anything-plain" } }, store), []);
   assert.match(blockFaults({ block: "open", words: "Go", opens: { screen: "../x" } }, store).join(), /lower case words/);
 });

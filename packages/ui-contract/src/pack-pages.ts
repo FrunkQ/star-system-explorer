@@ -9,6 +9,9 @@
 // only the faulty block. Design: project file sse4/designs/SSE4-pack-pages-design.md.
 import { GUIDE_SCHEMA, type GuideDoc } from "./guide.ts";
 import type { PackIntroduction } from "./pack-intro.ts";
+import { packHolds } from "./push-pictures.ts";
+import { aboutOf } from "./pack-label.ts";
+import { needRows, type StackParts } from "./pack-needs.ts";
 import type { WordPart } from "./safe-text.ts";
 
 export const PAGE_SCHEMA = "sse.page/1";
@@ -67,7 +70,7 @@ export const BLOCK_KEYS: Readonly<Record<PageBlock["block"], readonly string[]>>
   link: ["href", "words"],
 };
 
-/** What a page may point at in its own pack, and what the app can count there. Built by `packHolds`. */
+/** What a page may point at in its own pack, and what the app can count there. Built by `pageHolds`. */
 export interface PackHolds {
   /** Postcards people are told of, by id (a GM-only card is not one). */
   postcards: ReadonlySet<string>;
@@ -281,7 +284,7 @@ interface PackDoc {
 }
 
 /** What a pack holds that its pages may point at or count. */
-export function packHolds(pack: unknown, screens?: ReadonlySet<string>): PackHolds {
+export function pageHolds(pack: unknown, screens?: ReadonlySet<string>): PackHolds {
   const other = (isObject(pack) ? (pack as PackDoc).provides?.other : undefined) ?? {};
   const postcards = new Set<string>();
   const sets = new Set<string>();
@@ -301,24 +304,18 @@ export function packHolds(pack: unknown, screens?: ReadonlySet<string>): PackHol
   if (isObject(other.introduction)) walk(other.introduction.walk);
   const scenarios = new Set<string>();
   for (const s of Array.isArray(other.scenarios) ? other.scenarios : []) if (isObject(s) && typeof s.id === "string") scenarios.add(s.id);
-  const counts = new Map<string, number>();
-  const count = (name: string, n: number) => {
-    if (n > 0) counts.set(name, n);
-  };
-  const size = (x: unknown) => (Array.isArray(x) ? x.length : isObject(x) ? Object.keys(x).length : 0);
-  count("designs", size(other.designs));
-  count("systems", size(other.systems));
-  count("postcards", postcards.size);
-  count("scenarios", scenarios.size);
-  count("crews", size(other.crews));
-  count("dates", size(other.dates));
+  // Counted as the store counts a pack (push-pictures.ts `packHolds`: its things, plumbing left out), so a page and
+  // the pack's card on the store never disagree; and the two things only a page points at.
+  const counts = new Map<string, number>(Object.entries(packHolds(pack)).filter(([, n]) => n > 0));
+  if (postcards.size) counts.set("postcards", postcards.size);
+  if (scenarios.size) counts.set("scenarios", scenarios.size);
   return { postcards, sets, walks, scenarios, counts, ...(screens ? { screens } : {}) };
 }
 
 /** A pack's pages as the app shows them: its own `pages`, else its `introduction` read as one. Faulty blocks are left
  * out and reported; a page left with no block is left out too. */
 export function packPages(pack: unknown, screens?: ReadonlySet<string>): { pages: PackPage[]; faults: PageFault[]; holds: PackHolds } {
-  const holds = packHolds(pack, screens);
+  const holds = pageHolds(pack, screens);
   const other = (isObject(pack) ? (pack as PackDoc).provides?.other : undefined) ?? {};
   const about = isObject(other.about) ? other.about : {};
   const label = typeof about.label === "string" ? about.label : typeof about.title === "string" ? about.title : isObject(pack) && typeof pack.id === "string" ? pack.id : "This pack";
@@ -336,4 +333,35 @@ export function packPages(pack: unknown, screens?: ReadonlySet<string>): { pages
     pages.push({ schema: PAGE_SCHEMA, id: p.id, title: typeof p.title === "string" && p.title.trim() ? p.title.slice(0, 80) : label, blocks });
   }
   return { pages, faults, holds };
+}
+
+/** The words for something counted: "17 designs", "1 star system". */
+export function countWords(thing: string, n: number): string {
+  const words = thing === "scenarios" ? "mission plans" : thing.replace(/_/g, " ");
+  return n === 1 ? words.replace(/ies$/, "y").replace(/s$/, "") : words;
+}
+
+/** The app's own foot of a pack's pages: what it needs, its credits, its notice, who made it and its licence. Never
+ * the pack's to write on a page, and never left out. */
+export interface PackFoot {
+  title: string;
+  version: string;
+  licence: string | null;
+  maker: string | null;
+  needs: { id: string; range: string; met: boolean }[];
+  credits: { text: string; licence?: string }[];
+  notice: string | null;
+}
+export function packFoot(pack: unknown, stack: StackParts): PackFoot {
+  const doc = pack as Parameters<typeof aboutOf>[0] & { licence?: unknown };
+  const about = aboutOf(doc);
+  return {
+    title: about.title ?? doc.id,
+    version: doc.version,
+    licence: typeof doc.licence === "string" ? doc.licence : null,
+    maker: about.maker?.name ?? null,
+    needs: needRows(doc, stack).map((n) => ({ id: n.id, range: n.range, met: n.met })),
+    credits: about.credits.map((c) => ({ text: c.text, ...(c.licence ? { licence: c.licence } : {}) })),
+    notice: about.notice?.text ?? null,
+  };
 }
