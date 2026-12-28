@@ -2363,8 +2363,8 @@
       canvas2d: line,
       layer: SURFACE_DEVICE,
       backend: untrack(() => String(params.tier ?? "auto")) === "canvas" ? "canvas2d" : "auto",
-      // Drawn at the view's size in CSS pixels, as the ground always was: every pixel is ground and air marched.
-      pixelRatio: () => 1,
+      // One pixel a point while it moves (every pixel is ground and air marched), the screen's own at rest or at Full.
+      pixelRatio: "rest",
       // Quality in True (VP4 part 2b, VP5): placed by the device's measured speed on the land-true recipe, stepped
       // down on slow frames, and sharpened while the view holds still (jittered frames averaged in the finish).
       quality: { recipe: LAND_TRUE, source: "render.land" },
@@ -3313,9 +3313,9 @@
   /** Its face for this frame, as wide as the disc is drawn. */
   function starFaceNow(f: StageFrame) {
     if (!starLive || !world) return null;
-    if (starSeenH !== f.height) starSeenH = f.height;
+    if (starSeenH !== f.css_h) starSeenH = f.css_h;
     const t = starTime(f.now);
-    const px = (2 * Math.asin(world.sun_radius) * f.height) / LAND_FOV;
+    const px = (2 * Math.asin(world.sun_radius) * f.css_h) / LAND_FOV;
     const { face } = liveFace(`land:${starLive.address}`, starLive, { px, t, clock: starRate, ...(starFilmed === null ? { span: starRate / STAR_PICTURES_PER_S, calm } : { span: 0, calm: false, fine: true }), disc: 0.96 });
     return { key: `${face.key}:${face.version}`, width: face.width, data: face.data, disc: face.disc };
   }
@@ -3422,6 +3422,7 @@
       ...(lens && shotOn.camera === "window" ? { window: windowNow(eyeL, flashTime) } : {}),
       width: f.width,
       height: f.height,
+      ratio: f.dpr,
       sun,
       sunRgb: linear(thermalColour(world.star_k, world.star_left)),
       tau: air ? air.zenith_depth : [0, 0, 0],

@@ -24,8 +24,15 @@ Asking to go beside a craft that is already in view put the camera back where it
 
 `deckSeen` counted cloud between the clouds' own horizon and the eye's level, where there is clear sky (7.6 degrees of it from 66 km). It uses `shellPath` now.
 
+## On the RTX 4070, and what it showed (OB3, 28 Dec 2026)
+
+By day the clouds were there at 12 s with this change and not yet at 20 s without it; at dusk there was no clear gain. The coasts at 45 s by day are crisper on the left of the picture. The middle frame time is 17.1 to 17.5 ms with and without. Another build was running during part of it, so the times are rough, and the stalls (single ones of 1 to 3 s in both) can't be compared.
+
+**The early clouds jumped** by up to 11 pixels when the full look came. The quick first face was drawn as a ball, and the full look flattened by the world's spin (21 km at Earth's poles). The clouds came early enough to show it. The shape is now read beside the quick face's gas and worn from the start (`true-store.ts` `drawnShape`), for a locked moon's stretched shape too. In software drawing at 960 by 352 the clouds moved 4 pixels before and 0 now.
+
 ## Checks
 
+- `tests/ui/rough-shape.test.ts`: the quick face, the early clouds and the full look share one shape (fails without OB3).
 - `ground-stack.test.ts`, `finer-tiles.test.ts`: the levels over the ground in view, and what a turn drops.
 - `haze-pq4.test.ts`: on Venus the weather is read first, once, and laid on the coarse ground before the whole ground is asked for, with the same air as the whole look.
 - `ground-weather.test.ts`: nothing is hidden between the clouds' horizon and the eye's level.
