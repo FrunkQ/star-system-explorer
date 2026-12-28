@@ -127,7 +127,7 @@ test("the land's shadow reaches as far as a ray walked toward the sun says, whic
   const s = landShadow(t, u, tan);
   for (let l = 0; l < 3; l++) {
     const cell = (2 * t.halves[l]! * 0.9999) / (FAR_LAND_N - 1);
-    for (const [i, j] of [[50, 70], [64, 64], [30, 90], [80, 40]] as const) {
+    for (const [i, j] of [[0.39, 0.55], [0.5, 0.5], [0.23, 0.7], [0.63, 0.31]].map((p) => p.map((q) => Math.round(q * FAR_LAND_N)) as [number, number])) {
       const [x, y] = [-t.halves[l]! * 0.9999 + i * cell, -t.halves[l]! * 0.9999 + j * cell];
       let best = -Infinity;
       let far = 0;

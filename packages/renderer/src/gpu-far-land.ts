@@ -6,13 +6,15 @@
 // A march in the shader stepped over most rims: each level of the ground stepped at its own distances, and one found a
 // far crater's rim that its neighbours missed, a black band round the eye (Moon, 43 S 11 W, sun low, 27 Dec 2026).
 import { ClampToEdgeWrapping, DataArrayTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, Vector2 } from "three";
-import { Fn, If, abs, atan, float, int, max, select, smoothstep, texture, uniform, uniformArray, vec2 } from "three/tsl";
+import { Fn, If, abs, atan, float, int, max, select, smoothstep, texture, uniform, uniformArray, varying, vec2 } from "three/tsl";
 import { curveDrop } from "./surface-patch.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 
-export const FAR_LAND_N = 128;
+/** Fine enough for the ground read round the site (up to 321 samples over the finest square): with 128 a rim's crest fell
+ * between samples by turns, and its shadow's edge had even teeth (Moon, 20 S 20 E, 27 Dec 2026). */
+export const FAR_LAND_N = 256;
 const LAYERS = 3;
 /** Land nearer than this many of the table's samples is not asked about: its chords would shade their own slopes. */
 const CLEAR = 2;
@@ -22,6 +24,8 @@ const HIGH_M = 16;
 const SUN_STEP = 9e-4;
 /** Samples run edge to edge, held a hair inside so the outermost are still ground. */
 const INSIDE = 0.9999;
+/** Time a frame gives to a sweep for a sun that moved, ms (a whole one takes about 20). */
+const SWEEP_MS = 2;
 
 /** The half widths of the nested squares, widest first, and each one's heights (m over the site's level plane). */
 export interface FarLandTable {
@@ -53,8 +57,8 @@ export interface LandShadow {
   off: Float32Array;
 }
 
-/** The sweep: `dir` is the sun's flat heading (unit), `tan` its height over the level plane. Widest square first, so a finer one takes what comes in over its edge from the wider. */
-export function landShadow(t: FarLandTable, dir: readonly [number, number], tan: number): LandShadow {
+/** The sweep: `dir` is the sun's flat heading (unit), `tan` its height over the level plane. Widest square first, so a finer one takes what comes in over its edge from the wider. A row at a time, so a frame can stop part way. */
+export function* landShadowRows(t: FarLandTable, dir: readonly [number, number], tan: number): Generator<void, LandShadow, void> {
   const n = FAR_LAND_N;
   const top = new Float32Array(t.z.length);
   const off = new Float32Array(t.z.length);
@@ -98,19 +102,32 @@ export function landShadow(t: FarLandTable, dir: readonly [number, number], tan:
           off[k] = d + len;
         }
       }
+      yield;
     }
   }
   return { top, off };
 }
 
+/** The whole sweep at once. */
+export function landShadow(t: FarLandTable, dir: readonly [number, number], tan: number): LandShadow {
+  const rows = landShadowRows(t, dir, tan);
+  for (;;) {
+    const r = rows.next();
+    if (r.done) return r.value;
+  }
+}
+
 export interface FarLand {
   set(t: FarLandTable | null): void;
-  /** The sun's direction in the site's frame (unit), each frame: the sweep is made again when it has moved. */
+  /** The sun's direction in the site's frame (unit), each frame. New land is swept at once; for a sun that has moved the
+   * last sweep stays while the next is worked out over some frames. */
   sun(x: number, y: number, z: number): void;
+  /** Whether a sweep is on its way. */
+  busy(): boolean;
   /** The steepest rise (tan) of the land toward the sun seen from the point `xy`, `z` (site metres); −10 where there is
    * none. For a vertex stage. */
   rise(xy: N, z: N): N;
-  /** The share of the sun's disc, of angular radius `sun_r`, the land leaves clear there. For a vertex stage. */
+  /** The share of the sun's disc, of angular radius `sun_r`, the land leaves clear there: the horizon at a mesh's corners, the share at its pixels. */
   clear(xy: N, z: N, sun_r: N): N;
   dispose(): void;
 }
@@ -118,6 +135,7 @@ export interface FarLand {
 export function createFarLand(): FarLand {
   const n = FAR_LAND_N;
   const half = new Uint16Array(LAYERS * n * n * 4);
+  const next = new Uint16Array(half.length);
   const tex = new DataArrayTexture(half, n, n, LAYERS);
   tex.format = RGBAFormat;
   tex.type = HalfFloatType;
@@ -131,6 +149,26 @@ export function createFarLand(): FarLand {
   const uUp = uniform(0);
   let table: FarLandTable | null = null;
   let swept: readonly [number, number, number] | null = null;
+  let job: { rows: Generator<void, void, void>; sun: readonly [number, number, number] } | null = null;
+  /** The sweep for a sun, then the picture's numbers from it, and last the picture and its sun together. */
+  function* sweep(of: FarLandTable, [x, y, z]: readonly [number, number, number]): Generator<void, void, void> {
+    const flat = Math.hypot(x, y);
+    const dir: [number, number] = flat > 1e-4 ? [x / flat, y / flat] : [1, 0];
+    const tan = z / Math.max(flat, 1e-4);
+    const s = yield* landShadowRows(of, dir, tan);
+    for (let q = 0; q < s.top.length; q++) {
+      const hi = Math.round(s.top[q]! / HIGH_M);
+      next[q * 4] = DataUtils.toHalfFloat(hi);
+      next[q * 4 + 1] = DataUtils.toHalfFloat(s.top[q]! - hi * HIGH_M);
+      next[q * 4 + 2] = DataUtils.toHalfFloat(s.off[q]! / HIGH_M);
+      if (q % n === n - 1) yield;
+    }
+    half.set(next);
+    tex.needsUpdate = true;
+    uDir.value.set(...dir);
+    uTan.value = tan;
+    uUp.value = Math.asin(Math.min(1, Math.max(-1, z)));
+  }
   /** The layer that reaches a point `m` metres out along its longer axis. */
   const layerAt = (m: N): N => select(m.lessThan((uHalf as N).element(int(2)).mul(0.97)), int(2), select(m.lessThan((uHalf as N).element(int(1)).mul(0.97)), int(1), int(0)));
   const rise = (xy: N, z: N): N =>
@@ -154,28 +192,25 @@ export function createFarLand(): FarLand {
       uOn.value = t ? 1 : 0;
       table = t;
       swept = null;
+      job = null;
       if (t) (uHalf.array as number[]) = [...t.halves];
     },
     sun(x, y, z) {
-      if (!table || (swept && Math.hypot(x - swept[0], y - swept[1], z - swept[2]) < SUN_STEP)) return;
-      swept = [x, y, z];
-      const flat = Math.max(Math.hypot(x, y), 1e-4);
-      const dir: [number, number] = Math.hypot(x, y) > 1e-4 ? [x / flat, y / flat] : [1, 0];
-      uDir.value.set(...dir);
-      uTan.value = z / flat;
-      uUp.value = Math.asin(Math.min(1, Math.max(-1, z)));
-      const s = landShadow(table, dir, uTan.value);
-      for (let q = 0; q < s.top.length; q++) {
-        const hi = Math.round(s.top[q]! / HIGH_M);
-        half[q * 4] = DataUtils.toHalfFloat(hi);
-        half[q * 4 + 1] = DataUtils.toHalfFloat(s.top[q]! - hi * HIGH_M);
-        half[q * 4 + 2] = DataUtils.toHalfFloat(s.off[q]! / HIGH_M);
-      }
-      tex.needsUpdate = true;
+      if (!table) return;
+      // One on its way is finished first, wherever the sun has gone since: begun again at every step, none would be.
+      if (!job && (!swept || Math.hypot(x - swept[0], y - swept[1], z - swept[2]) >= SUN_STEP)) job = { rows: sweep(table, [x, y, z]), sun: [x, y, z] };
+      if (!job) return;
+      const until = swept ? performance.now() + SWEEP_MS : Infinity;
+      do {
+        if (!job.rows.next().done) continue;
+        swept = job.sun;
+        job = null;
+      } while (job && performance.now() < until);
     },
+    busy: () => job !== null,
     rise,
     clear(xy, z, sun_r) {
-      const horizon = atan(rise(xy, z));
+      const horizon: N = varying(atan(rise(xy, z)));
       return smoothstep(horizon.sub(sun_r), horizon.add(sun_r), uUp);
     },
     dispose() {
