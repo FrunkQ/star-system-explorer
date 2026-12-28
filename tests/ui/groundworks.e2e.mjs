@@ -238,9 +238,14 @@ try {
     // where it is highest, the one is taken whose link stands nearest the wall's own line.
     const east = 1 / (111195 * Math.cos((line[0][0] * Math.PI) / 180));
     const spots = line.slice(6, 10).flatMap((p, i) => Array.from({ length: 10 }, (_, k) => [0, 1].map((c) => p[c] + (k / 10) * (line[i + 7][c] - p[c]))));
+    // A dam is bowed toward its lake, so from the straight between its ends to its middle is the way to the water (north, east).
+    const mid = line[Math.floor(line.length / 2)];
+    const bow = [0, 1].map((c) => (mid[c] - (line[0][c] + line.at(-1)[c]) / 2) / (c ? east : 1 / 111195));
+    const lakeward = bow.map((m) => m / Math.hypot(...bow));
     const sites = (shift_m) => spots.map(([la, lo]) => {
-      const at = [+la.toFixed(4), +(lo + shift_m * east).toFixed(4)];
-      return { at, off: Math.hypot((at[0] - la) * 111195, (at[1] - lo) / east - shift_m) };
+      const to = [la + (shift_m * lakeward[0]) / 111195, lo + shift_m * lakeward[1] * east];
+      const at = to.map((x) => +x.toFixed(4));
+      return { at, off: Math.hypot((at[0] - to[0]) * 111195, (at[1] - to[1]) / east) };
     });
     const nearest = (shift_m) => sites(shift_m).reduce((best, x) => (x.off < best.off ? x : best)).at;
     await standAt(nearest(0));
@@ -256,12 +261,18 @@ try {
     const over = height(stands);
     assert.ok(over >= 30 && over <= 62, `the walk stands on the walkway: ${stands.slice(0, 200)}`);
 
-    // Then 12 m west of the wall, on the lake, turned to face it: straight ahead is the wall's face, 3 m of it over the
+    // Then 12 m from the wall, on the lake, turned to face it: straight ahead is the wall's face, 3 m of it over the
     // water, and a press there says a dam.
-    await standAt(nearest(-12));
+    await standAt(nearest(12));
+    const toWall = (Math.atan2(-lakeward[1], -lakeward[0]) * 180) / Math.PI;
     const heading = async () => Number(/(\d+)°/.exec(await gm.locator(S).innerText())?.[1]);
-    for (let i = 0; i < 60 && Math.abs((await heading()) - 90) > 12; i++) await gm.getByRole("button", { name: "Turn right" }).click({ delay: 60 });
-    assert.ok(Math.abs((await heading()) - 90) <= 12, `the walk has turned to the wall: ${await heading()}°`);
+    const off = async () => ((((toWall - (await heading())) % 360) + 540) % 360) - 180;
+    for (let i = 0; i < 60; i++) {
+      const turn = await off();
+      if (Math.abs(turn) <= 12) break;
+      await gm.getByRole("button", { name: turn > 0 ? "Turn right" : "Turn left" }).click({ delay: 60 });
+    }
+    assert.ok(Math.abs(await off()) <= 12, `the walk has turned to the wall: ${await heading()}°`);
     await settled(gm);
     await press(0.4, 0.5);
     await gm.waitForFunction(() => /^Artificial: a dam/.test(document.querySelector("[data-spot-title]")?.textContent ?? ""), null, { timeout: 10000 }).catch(async () => assert.fail(`a press on the wall says: ${await gm.locator("[data-ground-spot]").innerText()}`));

@@ -321,3 +321,9 @@ One pull request carries the three. Saved answers were recorded once with everyt
 - Impacts that strip air or bring it: nothing yet links a system's leftover bodies to what hits a world.
 - Ammonia in a sea does not yet lower where that sea freezes; stars have no spin history.
 - Stand-ins are in the fudge register: AG1-*, AG2-*, AG4-*.
+
+## The first online run of the shared pull request (28 Dec 2026)
+
+- **A slowness of our own, fixed.** Planning a landing on Venus took 4.4 s natively against main's 2.3 s (5 to 7 s in the browser), so buttons that wait on the kernel came late (`base-afloat`, `players-ships`). `sse.heat.flow_between` was asked once for each 25-million-year step of each crater's life. It is now run down the whole list at once (`laws::heat_through`, `Law::run_many`), and today's crater making is worked out once a field, not once a crater: 2.5 s, every answer the same to the byte.
+- **Three screen checks that stood on the old ground.** The dam's check stood west of the wall; the valley now found has its lake to the east, so it takes the side from the way the wall bows (`groundworks`). Adrian's green was read off one 24-pixel spot, which fell on a dark red streak once its weather moved; the same limit is now held over the middle of the globe, and still fails with the weather off (`pack-systems`). The Mars base's names were asked for wherever the party happened to face, and main failed it too; the party now turns to the base (`base-maker`).
+- Lesson: a law that replaces plain arithmetic inside a loop over craters needs timing on a cratered world, natively, before the push (`sse ask` with a `plan_descent` on Venus).

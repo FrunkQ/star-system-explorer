@@ -508,6 +508,9 @@ pub struct CraterField {
     /// The renewals expected in each step of each span, whole: every crater
     /// older than a span lives through the same ones.
     span_renewals: Vec<Vec<f64>>,
+    /// Craters at least 1 km across dug on each km² each second now, asked
+    /// once for the creep every crater wears by.
+    making_now: f64,
     wet: (f64, f64),
     pressure_bar: f64,
     creep: crate::creep::CreepRates,
@@ -621,7 +624,7 @@ impl CraterField {
         let mut unstirred = self.creep.clone();
         unstirred.dry_m2_s = 0.0;
         let steady = crate::creep::diffusivity(&unstirred, wet_share, self.pressure_bar * 1.0e5);
-        let now = self.made_now_km2_s(1.0);
+        let now = self.making_now;
         move |t| {
             let since = self.n_prod(1.0, t, self.epoch);
             let age_s = (self.epoch - t) * crate::creep::MYR_S;
@@ -793,9 +796,8 @@ impl CraterField {
         }
         let steps = m::ceil((b - a) / 25.0).max(1.0) as u32;
         let dt = (b - a) / steps as f64;
-        let q: Vec<f64> = (0..steps)
-            .map(|k| self.heat_at(a + (k as f64 + 0.5) * dt))
-            .collect();
+        let mids: Vec<f64> = (0..steps).map(|k| a + (k as f64 + 0.5) * dt).collect();
+        let q = crate::laws::heat_through(&self.laws.heat, x, &mids);
         self.laws.renewals(&self.s, r, dt, &q)
     }
 
@@ -1212,6 +1214,7 @@ pub fn impacts(
         atm_cut_km,
         spans,
         span_renewals: vec![],
+        making_now: 0.0,
         wet: (
             inputs.water.wet_from_gyr * 1000.0,
             inputs.water.wet_until_gyr * 1000.0,
@@ -1223,6 +1226,7 @@ pub fn impacts(
         plains_cut: vec![],
         laws: CraterLaws::take(is),
     };
+    field.making_now = field.made_now_km2_s(1.0);
     field.span_renewals = (0..field.spans.len())
         .map(|i| field.renewals_in(i, f64::NEG_INFINITY))
         .collect();

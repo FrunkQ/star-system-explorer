@@ -109,6 +109,14 @@ try {
   };
   const styled = await gm.locator(surface).getAttribute("data-look");
   await style("Chart");
+  // The base stands on the nearest ground that fits it, so on any side of the party: turn round until it is in view.
+  await gm.locator("[data-built-names]").waitFor({ state: "attached", timeout: 30000 });
+  const named = async () => Number(await gm.locator("[data-built-names]").getAttribute("data-built-names"));
+  // Each press is held longer than a slow frame takes, or it would turn nothing; the picture then settles before it is read.
+  for (let i = 0; i < 60 && !(await named()); i++) {
+    await gm.getByRole("button", { name: "Turn right" }).click({ delay: 300 });
+    await gm.waitForTimeout(300);
+  }
   await gm.waitForFunction(() => Number(document.querySelector("[data-built-names]")?.getAttribute("data-built-names")) > 0, undefined, { timeout: 30000 });
   await gm.waitForTimeout(1500);
   await shot(gm, "3b-chart");

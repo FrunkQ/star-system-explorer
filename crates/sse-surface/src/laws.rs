@@ -86,6 +86,18 @@ pub(crate) fn heat_at(law: &Law, spans: &[Span], t: f64) -> f64 {
     ask(law, &[*then, *later, way])
 }
 
+/// The heat flow at many dates of one span, Myr: [`heat_at`]'s own answers,
+/// with the law run down the whole list at once.
+pub(crate) fn heat_through(law: &Law, span: &Span, at: &[f64]) -> Vec<f64> {
+    let (from, to, _, then, later) = span;
+    let way: Vec<f64> = at.iter().map(|t| (t - from) / (to - from)).collect();
+    let mut out = vec![0.0; at.len()];
+    match law.run_many(&[&[*then], &[*later], &way], &mut out) {
+        Ok(()) => out,
+        Err(_) => vec![0.0; at.len()],
+    }
+}
+
 /// How tall bumps finer than a real map are, asked by the map's steepness and
 /// their width, m.
 pub(crate) fn unseen_height(f: &crate::measured::FillRule) -> Fixed {
