@@ -294,6 +294,8 @@ export interface SurfaceGpu {
   setLander(l: LanderPose | null): void;
   /** What else is built here (GC1, ground-built.ts): bases, pads, parked ships and wrecks, each as it stands on the drawn ground. */
   setBuilt: BuiltOnGround["set"];
+  /** One of them moved (a vehicle being driven); its shadow goes with it. */
+  moveBuilt: BuiltOnGround["move"];
   /** The lander's lamps in the site's frame (metres), so the page can light the ground from them (lights.ts). */
   landerLamps(): [number, number, number][];
   /** The lander's base, where its flame comes out (surface-lander.ts). */
@@ -1074,6 +1076,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     setBuilt(things, lamp, soil, library) {
       builtHere.set(things, lamp, soil, library);
       castShadows(builtHere.group);
+      builtN++;
+    },
+    moveBuilt(id, stand) {
+      builtHere.move(id, stand);
       builtN++;
     },
     landerBase() {

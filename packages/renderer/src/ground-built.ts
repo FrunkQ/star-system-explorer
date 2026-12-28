@@ -457,11 +457,19 @@ function onWheels(t: BuiltThing, wheels: NonNullable<BuiltModel["wheels"]>, grou
   const feet = wheels.map((w): [number, number] => [-(w.at[1] - mid[1]), w.at[0] - mid[0]]).sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
   const h = lies(t);
   const rest = settle({ feet, com: Math.max(0, (t.model.mesh.hull_bounds[0][2] + t.model.mesh.hull_bounds[1][2]) / 2 - sole), stroke: 0 }, 1, (h * 180) / Math.PI, t.at_m, ground);
-  const z = norm([-rest.slope[0], -rest.slope[1], 1]);
-  const x = norm([Math.sin(h), Math.cos(h), rest.slope[0] * Math.sin(h) + rest.slope[1] * Math.cos(h)]);
+  return wheelStand(wheels, [t.at_m[0], t.at_m[1], rest.base_m], h, rest.slope);
+}
+
+/** A vehicle with the middle of its wheels' treads at a point, facing `heading` (radians, clockwise from north), its floor along a slope (rise per metre east and north). */
+export function wheelStand(wheels: NonNullable<BuiltModel["wheels"]>, at: readonly [number, number, number], heading: number, slope: readonly [number, number]): BuiltStand {
+  const mid = [0, 1].map((k) => wheels.reduce((a, w) => a + w.at[k]!, 0) / wheels.length) as [number, number];
+  const sole = Math.min(...wheels.map((w) => w.at[2] - w.r_m));
+  const [e, n] = [Math.sin(heading), Math.cos(heading)];
+  const z = norm([-slope[0], -slope[1], 1]);
+  const x = norm([e, n, slope[0] * e + slope[1] * n]);
   const y = cross(z, x);
-  const origin = [0, 1].map((k) => t.at_m[k]! - x[k]! * mid[0] - y[k]! * mid[1] - z[k]! * sole);
-  return { origin: [origin[0]!, origin[1]!, rest.base_m - x[2] * mid[0] - y[2] * mid[1] - z[2] * sole], axes: [x, y, z], foundation_m: 0 };
+  const origin = [0, 1, 2].map((k) => at[k]! - x[k]! * mid[0] - y[k]! * mid[1] - z[k]! * sole);
+  return { origin: [origin[0]!, origin[1]!, origin[2]!], axes: [x, y, z], foundation_m: 0 };
 }
 
 /** How a built thing stands on the drawn ground (see the head of this file). */
@@ -692,6 +700,8 @@ export interface BuiltOnGround {
   /** The things to draw and how each stands; `lit` lights their lamps at `lamp_rgb` radiance for a lamp `lamp_r_m` in radius.
    * `library` gives the wall panels over their paint (absent: plain). `soil` is the bare ground's own reflectance there, for what is heaped up from it; absent: a plain brown. */
   set(things: readonly { thing: BuiltThing; stand: BuiltStand }[], lamp: { lit: boolean; rgb: readonly number[]; r_m: (flux_lm: number) => number }, soil?: V3 | null, library?: Library | null): void;
+  /** One of them stands elsewhere now: a vehicle being driven. */
+  move(id: string, stand: BuiltStand): void;
   /** `t_s` is the lamps' clock, for those that flash; null: steady. */
   place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null): void;
   dispose(): void;
@@ -833,10 +843,11 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   };
   let banks: BufferGeometry[] = [];
   /** Each lamp's glass: where it is and looks in the site's frame, and its size when it faces the eye. */
-  let bulbs: { mesh: Mesh; l: BuiltLamp; at: V3; aim: V3; r_m: number }[] = [];
+  let bulbs: { mesh: Mesh; l: BuiltLamp; at: V3; aim: V3; r_m: number; id: string }[] = [];
   let parts: { mesh: Mesh; lit: MeshBasicNodeMaterial; line?: LineSegments }[] = [];
-  let at: { root: Group; origin: V3 }[] = [];
+  let at: { root: Group; origin: V3; id: string }[] = [];
   let look = "";
+  const turnTo = (root: Group, { axes: [x, y, z] }: BuiltStand) => void root.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)));
   const put = (root: Group, geo: BufferGeometry, lit: MeshBasicNodeMaterial) => {
     const m = new Mesh(geo, lit);
     m.frustumCulled = false;
@@ -870,8 +881,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
         if (own) banks.push(own.body, ...own.formed, ...(own.foot ? [own.foot] : []));
         const g = own ?? geomOf(thing.model);
         const root = new Group();
-        const [x, y, z] = stand.axes;
-        root.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)));
+        turnTo(root, stand);
         if (thing.model.indices.length) put(root, g.body, thing.wrecked ? burnt : whole);
         g.formed.forEach((f, i) => put(root, f, formedMat(thing.model.formed![i]!.material, thing.wrecked ? SCORCHED : 1)));
         const clear = thing.model.glass;
@@ -909,13 +919,17 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
             b.position.set(l.at[0] + up, l.at[1], l.at[2]);
             const r_m = lamp.lit ? lamp.r_m(l.flux_lm) : 0;
             b.scale.setScalar(r_m);
-            bulbs.push({ mesh: b, l, at, aim: builtWay(stand, l.aim), r_m });
+            bulbs.push({ mesh: b, l, at, aim: builtWay(stand, l.aim), r_m, id: thing.id });
           }
         group.add(root);
-        at.push({ root, origin: stand.origin });
+        at.push({ root, origin: stand.origin, id: thing.id });
       }
       const used = new Set(things.map((t) => t.thing.model));
       for (const [m, g] of geoms) if (!used.has(m)) ([g.body, g.foot, ...g.formed].forEach((b) => b && (disposeWireEdges(b), b.dispose())), geoms.delete(m));
+    },
+    move(id, stand) {
+      for (const a of at) if (a.id === id) ((a.origin = stand.origin), turnTo(a.root, stand));
+      for (const b of bulbs) if (b.id === id) ((b.at = builtPoint(stand, b.l.at)), (b.aim = builtWay(stand, b.l.aim)));
     },
     place(eye, l, t_s = null) {
       for (const b of beats.values()) b.on.value = flashAt(b.l.flash_s, t_s, b.l.lit);

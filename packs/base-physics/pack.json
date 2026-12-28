@@ -859,6 +859,383 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "vehicle.drive",
+        "id": "sse.base.ground-drive",
+        "inputs": [
+          {
+            "kind": "drive.vehicle_mass",
+            "name": "vehicle_mass"
+          },
+          {
+            "kind": "drive.gravity",
+            "name": "gravity"
+          },
+          {
+            "kind": "drive.wheel_count",
+            "name": "wheel_count"
+          },
+          {
+            "kind": "drive.wheel_width",
+            "name": "wheel_width"
+          },
+          {
+            "kind": "drive.tread_width",
+            "name": "tread_width"
+          },
+          {
+            "kind": "drive.sink_cohesive",
+            "name": "sink_cohesive"
+          },
+          {
+            "kind": "drive.sink_frictional",
+            "name": "sink_frictional"
+          },
+          {
+            "kind": "drive.sink_exponent",
+            "name": "sink_exponent"
+          },
+          {
+            "kind": "drive.ground_cohesion",
+            "name": "ground_cohesion"
+          },
+          {
+            "kind": "drive.ground_friction",
+            "name": "ground_friction"
+          },
+          {
+            "kind": "drive.shear_slide",
+            "name": "shear_slide"
+          },
+          {
+            "kind": "drive.tyre_loss",
+            "name": "tyre_loss"
+          },
+          {
+            "kind": "drive.track_width",
+            "name": "track_width"
+          },
+          {
+            "kind": "drive.weight_height",
+            "name": "weight_height"
+          },
+          {
+            "kind": "drive.wheel_power",
+            "name": "wheel_power"
+          },
+          {
+            "kind": "drive.efficiency",
+            "name": "drive_efficiency"
+          },
+          {
+            "kind": "drive.geared_speed",
+            "name": "geared_speed"
+          },
+          {
+            "kind": "drive.air_density",
+            "name": "air_density"
+          },
+          {
+            "kind": "drive.face_area",
+            "name": "face_area"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.drive.wheel_sinkage",
+            "id": "sink"
+          },
+          {
+            "atom": "sse.drive.wheel_grip",
+            "id": "grip"
+          },
+          {
+            "atom": "sse.drive.slope_and_turn",
+            "id": "limits"
+          },
+          {
+            "atom": "sse.drive.top_speed",
+            "id": "speed"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "sink.wheel_load",
+            "kind": "drive.wheel_load"
+          },
+          {
+            "from": "sink.sinkage",
+            "kind": "drive.sinkage"
+          },
+          {
+            "from": "sink.rut_resistance",
+            "kind": "drive.rut_resistance"
+          },
+          {
+            "from": "sink.contact_length",
+            "kind": "drive.contact_length"
+          },
+          {
+            "from": "grip.grip",
+            "kind": "drive.grip"
+          },
+          {
+            "from": "limits.steepest_climb",
+            "kind": "drive.steepest_climb"
+          },
+          {
+            "from": "limits.tipping_slope",
+            "kind": "drive.tipping_slope"
+          },
+          {
+            "from": "limits.hardest_turn",
+            "kind": "drive.hardest_turn"
+          },
+          {
+            "from": "limits.hardest_stop",
+            "kind": "drive.hardest_stop"
+          },
+          {
+            "from": "speed.rolling_resistance",
+            "kind": "drive.rolling_resistance"
+          },
+          {
+            "from": "speed.top_speed",
+            "kind": "drive.top_speed"
+          },
+          {
+            "from": "speed.energy_per_metre",
+            "kind": "drive.energy_per_metre"
+          }
+        ],
+        "starts": [
+          "picture.drawn"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "drive.sinkage": {
+                "tol": 0.35,
+                "unit": "m",
+                "value": 0.015
+              },
+              "drive.steepest_climb": {
+                "tol": 0.08,
+                "unit": "one",
+                "value": 0.394
+              },
+              "drive.top_speed": {
+                "tol": 0.001,
+                "unit": "m_s",
+                "value": 3.9
+              }
+            },
+            "inputs": {
+              "air_density": {
+                "unit": "kg_m3",
+                "value": 0.0
+              },
+              "drive_efficiency": {
+                "unit": "one",
+                "value": 0.8
+              },
+              "face_area": {
+                "unit": "m2",
+                "value": 2.0
+              },
+              "geared_speed": {
+                "unit": "m_s",
+                "value": 3.9
+              },
+              "gravity": {
+                "unit": "m_s2",
+                "value": 1.62
+              },
+              "ground_cohesion": {
+                "unit": "pa",
+                "value": 170.0
+              },
+              "ground_friction": {
+                "unit": "one",
+                "value": 0.7
+              },
+              "shear_slide": {
+                "unit": "m",
+                "value": 0.0178
+              },
+              "sink_cohesive": {
+                "unit": "n_m",
+                "value": 1400.0
+              },
+              "sink_exponent": {
+                "unit": "one",
+                "value": 1.0
+              },
+              "sink_frictional": {
+                "unit": "pa",
+                "value": 820000.0
+              },
+              "track_width": {
+                "unit": "m",
+                "value": 1.83
+              },
+              "tread_width": {
+                "unit": "m",
+                "value": 0.229
+              },
+              "tyre_loss": {
+                "unit": "one",
+                "value": 0.02
+              },
+              "vehicle_mass": {
+                "unit": "kg",
+                "value": 650.0
+              },
+              "weight_height": {
+                "unit": "m",
+                "value": 0.6
+              },
+              "wheel_count": {
+                "unit": "one",
+                "value": 4.0
+              },
+              "wheel_power": {
+                "unit": "w",
+                "value": 186.0
+              },
+              "wheel_width": {
+                "unit": "m",
+                "value": 0.813
+              }
+            },
+            "name": "Apollo's rover with its crew on the Moon's soil: a rut of a centimetre or two, and slopes of 20 to 23 degrees climbed (NASA TR R-401)"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.vehicle_mass",
+            "to": "sink.vehicle_mass"
+          },
+          {
+            "from": "in.gravity",
+            "to": "sink.gravity"
+          },
+          {
+            "from": "in.wheel_count",
+            "to": "sink.wheel_count"
+          },
+          {
+            "from": "in.wheel_width",
+            "to": "sink.wheel_width"
+          },
+          {
+            "from": "in.tread_width",
+            "to": "sink.tread_width"
+          },
+          {
+            "from": "in.sink_cohesive",
+            "to": "sink.sink_cohesive"
+          },
+          {
+            "from": "in.sink_frictional",
+            "to": "sink.sink_frictional"
+          },
+          {
+            "from": "in.sink_exponent",
+            "to": "sink.sink_exponent"
+          },
+          {
+            "from": "sink.wheel_load",
+            "to": "grip.wheel_load"
+          },
+          {
+            "from": "sink.contact_length",
+            "to": "grip.contact_length"
+          },
+          {
+            "from": "in.tread_width",
+            "to": "grip.tread_width"
+          },
+          {
+            "from": "in.ground_cohesion",
+            "to": "grip.ground_cohesion"
+          },
+          {
+            "from": "in.ground_friction",
+            "to": "grip.ground_friction"
+          },
+          {
+            "from": "in.shear_slide",
+            "to": "grip.shear_slide"
+          },
+          {
+            "from": "sink.wheel_load",
+            "to": "limits.wheel_load"
+          },
+          {
+            "from": "grip.grip",
+            "to": "limits.grip"
+          },
+          {
+            "from": "sink.rut_resistance",
+            "to": "limits.rut_resistance"
+          },
+          {
+            "from": "in.tyre_loss",
+            "to": "limits.tyre_loss"
+          },
+          {
+            "from": "in.gravity",
+            "to": "limits.gravity"
+          },
+          {
+            "from": "in.track_width",
+            "to": "limits.track_width"
+          },
+          {
+            "from": "in.weight_height",
+            "to": "limits.weight_height"
+          },
+          {
+            "from": "in.wheel_count",
+            "to": "speed.wheel_count"
+          },
+          {
+            "from": "in.wheel_power",
+            "to": "speed.wheel_power"
+          },
+          {
+            "from": "in.drive_efficiency",
+            "to": "speed.drive_efficiency"
+          },
+          {
+            "from": "sink.rut_resistance",
+            "to": "speed.rut_resistance"
+          },
+          {
+            "from": "sink.wheel_load",
+            "to": "speed.wheel_load"
+          },
+          {
+            "from": "in.tyre_loss",
+            "to": "speed.tyre_loss"
+          },
+          {
+            "from": "in.geared_speed",
+            "to": "speed.geared_speed"
+          },
+          {
+            "from": "in.air_density",
+            "to": "speed.air_density"
+          },
+          {
+            "from": "in.face_area",
+            "to": "speed.face_area"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "moon.tides",
         "id": "sse.base.moon-tides",
         "inputs": [
@@ -85635,6 +86012,742 @@
         ],
         "family": "launch",
         "format": "sse.formulas/1"
+      },
+      {
+        "about": "Physics blocks whose maths is a formula: a wheeled vehicle on any world's ground (track GV). The vehicle's figures come from its own design, and the gravity, the air and the ground from the world it stands on; the flow sse.base.ground-drive joins them.",
+        "atoms": [
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.8,
+                  "L": 0.12143025381197085,
+                  "N": 4.0,
+                  "R": 32.27388464596289,
+                  "W": 283.5,
+                  "b": 0.23,
+                  "c": 1400.0,
+                  "f": 820000.0,
+                  "g": 1.62,
+                  "m": 700.0,
+                  "n": 1.0,
+                  "tolerance": 1e-6,
+                  "z": 0.018431633176049577
+                },
+                {
+                  "D": 1.2,
+                  "L": 0.4213494711254914,
+                  "N": 8.0,
+                  "R": 5174.467189260419,
+                  "W": 19600.0,
+                  "b": 0.4,
+                  "c": 990.0,
+                  "f": 1500000.0,
+                  "g": 9.8,
+                  "m": 16000.0,
+                  "n": 1.1,
+                  "tolerance": 1e-6,
+                  "z": 0.14794614734810946
+                },
+                {
+                  "D": 1.2,
+                  "L": 0.04451327298382972,
+                  "N": 8.0,
+                  "R": 545.2875940519145,
+                  "W": 19600.0,
+                  "b": 0.4,
+                  "c": 0.0,
+                  "f": 1000000000.0,
+                  "g": 9.8,
+                  "m": 16000.0,
+                  "n": 1.0,
+                  "tolerance": 1e-6,
+                  "z": 0.0016511928931107875
+                }
+              ],
+              "explain": {
+                "curious": "A wheel on loose ground sinks until the ground pushes back as hard as the wheel presses down. Then it has to go on pressing a rut ahead of it, and that is what slows it. On the Moon the lunar rover sank a centimetre or two.",
+                "science": "Bekker's pressure and sinkage law p = (k_c/b + k_φ) zⁿ under a rigid wheel, all wheels loaded alike. The rut's resistance is the work of pressing it, a metre at a time. A springy tyre lies flatter and sinks less, so for one this is the upper end; the law was measured under one Earth gravity, and in weaker gravity loose ground may be softer."
+              },
+              "formula": "W = m * g / N\nk = c / b + f\nx = (3 * W / ((3 - n) * b * k * sqrt(D * u))) ^ (2 / (2 * n + 1))\nz = u * x\nR = b * k * u * x ^ (n + 1) / (n + 1)\nL = sqrt(D * z)",
+              "inputs": {
+                "D": {
+                  "kind": "drive.wheel_width",
+                  "name": "how tall a wheel is, from tread to tread",
+                  "unit": "m"
+                },
+                "N": {
+                  "kind": "drive.wheel_count",
+                  "name": "wheels on the ground",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "drive.tread_width",
+                  "name": "width of the tread",
+                  "unit": "m"
+                },
+                "c": {
+                  "kind": "drive.sink_cohesive",
+                  "name": "how the ground resists sinking by sticking together, a metre down (Bekker's k_c)",
+                  "unit": "N m-1"
+                },
+                "f": {
+                  "kind": "drive.sink_frictional",
+                  "name": "how the ground resists sinking by its grains' friction, a metre down (Bekker's k_phi)",
+                  "unit": "Pa"
+                },
+                "g": {
+                  "kind": "drive.gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "m": {
+                  "kind": "drive.vehicle_mass",
+                  "name": "mass of the vehicle and all it carries",
+                  "unit": "kg"
+                },
+                "n": {
+                  "kind": "drive.sink_exponent",
+                  "name": "how quickly the ground stiffens with depth",
+                  "unit": "1"
+                },
+                "u": {
+                  "kind": "model.sink_reference_depth",
+                  "name": "a metre, the depth the two stiffnesses are quoted at",
+                  "unit": "m"
+                }
+              },
+              "name": "How far a wheel sinks into the ground, and what pressing its rut costs",
+              "outputs": {
+                "L": {
+                  "kind": "drive.contact_length",
+                  "name": "length of tread on the ground",
+                  "unit": "m"
+                },
+                "R": {
+                  "kind": "drive.rut_resistance",
+                  "name": "force each wheel spends pressing its rut",
+                  "unit": "N"
+                },
+                "W": {
+                  "kind": "drive.wheel_load",
+                  "name": "weight on each wheel",
+                  "unit": "N"
+                },
+                "z": {
+                  "kind": "drive.sinkage",
+                  "name": "depth of the rut",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Bekker 1969, Introduction to Terrain-Vehicle Systems",
+                "url": "https://hdl.handle.net/2027.42/5450",
+                "where": "part 1, wheel sinkage and compaction resistance"
+              }
+            },
+            "id": "sse.drive.wheel_sinkage",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "vehicle_mass"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "N",
+                "port": "wheel_count"
+              },
+              {
+                "letter": "D",
+                "port": "wheel_width"
+              },
+              {
+                "letter": "b",
+                "port": "tread_width"
+              },
+              {
+                "letter": "c",
+                "port": "sink_cohesive"
+              },
+              {
+                "letter": "f",
+                "port": "sink_frictional"
+              },
+              {
+                "letter": "n",
+                "port": "sink_exponent"
+              }
+            ],
+            "models": {
+              "u": {
+                "grade": "derived",
+                "source": "definition: Bekker's figures are per metre of depth to the power n",
+                "value": 1.0
+              }
+            },
+            "outputs": [
+              {
+                "letter": "W",
+                "port": "wheel_load"
+              },
+              {
+                "letter": "z",
+                "port": "sinkage"
+              },
+              {
+                "letter": "R",
+                "port": "rut_resistance"
+              },
+              {
+                "letter": "L",
+                "port": "contact_length"
+              }
+            ],
+            "references": [
+              "Bekker, M. G. 1969, Introduction to Terrain-Vehicle Systems, University of Michigan Press, part 1: pressure and sinkage of a wheel in soft ground, and the work of pressing its rut. https://hdl.handle.net/2027.42/5450",
+              "Costes, N. C., Farmer, J. E. and George, E. B. 1972, Mobility performance of the lunar roving vehicle: terrestrial studies, Apollo 15 results, NASA TR R-401: what the lunar rover did. https://ntrs.nasa.gov/citations/19730008090"
+            ],
+            "shown": "z = [3W/((3 − n) b (k_c/b + k_φ) √D)]^(2/(2n+1))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 170.0,
+                  "H": 144.37346590696424,
+                  "K": 0.018,
+                  "L": 0.12,
+                  "W": 283.5,
+                  "b": 0.23,
+                  "t": 0.7,
+                  "tolerance": 1e-6
+                },
+                {
+                  "C": 1000.0,
+                  "H": 9299.61591660405,
+                  "K": 0.025,
+                  "L": 0.42,
+                  "W": 19600.0,
+                  "b": 0.4,
+                  "t": 0.53,
+                  "tolerance": 1e-6
+                },
+                {
+                  "C": 0.0,
+                  "H": 14693.466666666667,
+                  "K": 0.00001,
+                  "L": 0.045,
+                  "W": 19600.0,
+                  "b": 0.4,
+                  "t": 0.75,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Loose ground only pushes back once it has been dragged a little way. So a wheel must spin slightly to pull at all, and a long flat footprint pulls better than a short round one.",
+                "science": "The Mohr-Coulomb strength of the ground under the tread, built up along the contact as it is sheared by the slip s. Beyond about half slip a wheel mostly throws ground backwards and sinks, so the pull is taken there. With tan φ 0.7 and no cohesion this is plain friction where K is far shorter than the footprint."
+              },
+              "formula": "j = s * L / K\nH = (b * L * C + W * t) * (1 - (1 - exp(-j)) / j)",
+              "inputs": {
+                "C": {
+                  "kind": "drive.ground_cohesion",
+                  "name": "how strongly the ground sticks together",
+                  "unit": "Pa"
+                },
+                "K": {
+                  "kind": "drive.shear_slide",
+                  "name": "how far the ground must slide before it grips fully",
+                  "unit": "m"
+                },
+                "L": {
+                  "kind": "drive.contact_length",
+                  "name": "length of tread on the ground",
+                  "unit": "m"
+                },
+                "W": {
+                  "kind": "drive.wheel_load",
+                  "name": "weight on each wheel",
+                  "unit": "N"
+                },
+                "b": {
+                  "kind": "drive.tread_width",
+                  "name": "width of the tread",
+                  "unit": "m"
+                },
+                "s": {
+                  "kind": "drive.wheel_slip",
+                  "name": "how much faster the tread turns than the ground passes",
+                  "unit": "1"
+                },
+                "t": {
+                  "kind": "drive.ground_friction",
+                  "name": "friction of the ground on itself, or of a tread on rock",
+                  "unit": "1"
+                }
+              },
+              "name": "How hard a wheel can push before it digs itself in",
+              "outputs": {
+                "H": {
+                  "kind": "drive.grip",
+                  "name": "most each wheel can push",
+                  "unit": "N"
+                }
+              },
+              "source": {
+                "text": "Janosi and Hanamoto 1961, 1st International Conference on the Mechanics of Soil-Vehicle Systems",
+                "url": "https://www.istvs.org/",
+                "where": "shear stress against shear displacement"
+              }
+            },
+            "id": "sse.drive.wheel_grip",
+            "inputs": [
+              {
+                "letter": "W",
+                "port": "wheel_load"
+              },
+              {
+                "letter": "L",
+                "port": "contact_length"
+              },
+              {
+                "letter": "b",
+                "port": "tread_width"
+              },
+              {
+                "letter": "C",
+                "port": "ground_cohesion"
+              },
+              {
+                "letter": "t",
+                "port": "ground_friction"
+              },
+              {
+                "letter": "K",
+                "port": "shear_slide"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "H",
+                "port": "grip"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.5,
+                "description": "How much faster the tread may turn than the ground passes before the wheel only digs itself in.",
+                "letter": "s",
+                "param": "slip",
+                "range": [
+                  0.02,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Janosi, Z. and Hanamoto, B. 1961, The analytical determination of drawbar pull as a function of slip for tracked vehicles in deformable soils, Proc. 1st International Conference on the Mechanics of Soil-Vehicle Systems, Turin: how the grip of loose ground builds up as it is sheared.",
+              "Wong, J. Y. 2008, Theory of Ground Vehicles, 4th edition, Wiley, chapters 2 to 5: grip, climbing, top speed and turning of wheeled vehicles. https://www.wiley.com/en-us/Theory+of+Ground+Vehicles%2C+4th+Edition",
+              "Costes, N. C., Farmer, J. E. and George, E. B. 1972, Mobility performance of the lunar roving vehicle: terrestrial studies, Apollo 15 results, NASA TR R-401: what the lunar rover did. https://ntrs.nasa.gov/citations/19730008090"
+            ],
+            "shown": "H = (b L c + W tan φ) [1 − K/(sL) (1 − e^(−sL/K))]",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 0.8285714285714286,
+                  "B": 1.83,
+                  "G": 0.3785890652557319,
+                  "H": 145.0,
+                  "Q": 0.8285714285714286,
+                  "R": 32.0,
+                  "T": 1.4076923076923078,
+                  "W": 283.5,
+                  "g": 1.62,
+                  "h": 0.65,
+                  "o": 0.02,
+                  "tolerance": 1e-6
+                },
+                {
+                  "A": 4.65,
+                  "B": 2.4,
+                  "G": 0.19428571428571428,
+                  "H": 9300.0,
+                  "Q": 4.65,
+                  "R": 5100.0,
+                  "T": 1.0,
+                  "W": 19600.0,
+                  "g": 9.8,
+                  "h": 1.2,
+                  "o": 0.02,
+                  "tolerance": 1e-6
+                },
+                {
+                  "A": 0.5,
+                  "B": 2.4,
+                  "G": 0.0,
+                  "H": 1000.0,
+                  "Q": 0.5,
+                  "R": 5100.0,
+                  "T": 1.0,
+                  "W": 19600.0,
+                  "g": 9.8,
+                  "h": 1.2,
+                  "o": 0.02,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Low gravity makes a vehicle clumsy, not nimble. It weighs less, so its wheels grip less, but it is just as hard to turn or stop as at home. The slope it can climb hardly changes.",
+                "science": "All wheels driven and loaded alike. Climbing is grip left over after the rut and the tyres, per unit weight; the sinking on the slope is taken as on the level. A turn is held by the lesser of sideways grip and the pull that lifts the inner wheels, and both go with g, so turning circles and stopping distances at a given speed grow as 1/g."
+              },
+              "formula": "G = max(0, (H - R) / W - o)\nT = B / (2 * h)\nA = g * min(T, H / W)\nQ = g * H / W",
+              "inputs": {
+                "B": {
+                  "kind": "drive.track_width",
+                  "name": "distance between the left and right wheels",
+                  "unit": "m"
+                },
+                "H": {
+                  "kind": "drive.grip",
+                  "name": "most each wheel can push",
+                  "unit": "N"
+                },
+                "R": {
+                  "kind": "drive.rut_resistance",
+                  "name": "force each wheel spends pressing its rut",
+                  "unit": "N"
+                },
+                "W": {
+                  "kind": "drive.wheel_load",
+                  "name": "weight on each wheel",
+                  "unit": "N"
+                },
+                "g": {
+                  "kind": "drive.gravity",
+                  "name": "pull of the world's gravity",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "drive.weight_height",
+                  "name": "height of the balance point above the ground",
+                  "unit": "m"
+                },
+                "o": {
+                  "kind": "drive.tyre_loss",
+                  "name": "force to roll a wheel on hard ground, over the weight on it",
+                  "unit": "1"
+                }
+              },
+              "name": "The slope a vehicle climbs, the one that tips it over, and how hard it can turn and stop",
+              "outputs": {
+                "A": {
+                  "kind": "drive.hardest_turn",
+                  "name": "hardest it can turn without sliding or tipping",
+                  "unit": "m s-2"
+                },
+                "G": {
+                  "kind": "drive.steepest_climb",
+                  "name": "rise over run of the steepest slope it climbs",
+                  "unit": "1"
+                },
+                "Q": {
+                  "kind": "drive.hardest_stop",
+                  "name": "hardest it can brake",
+                  "unit": "m s-2"
+                },
+                "T": {
+                  "kind": "drive.tipping_slope",
+                  "name": "rise over run of the side slope that tips it over",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Wong 2008, Theory of Ground Vehicles, 4th edition",
+                "url": "https://www.wiley.com/en-us/Theory+of+Ground+Vehicles%2C+4th+Edition-p-9780470170380",
+                "where": "chapters 3 and 5"
+              }
+            },
+            "id": "sse.drive.slope_and_turn",
+            "inputs": [
+              {
+                "letter": "W",
+                "port": "wheel_load"
+              },
+              {
+                "letter": "H",
+                "port": "grip"
+              },
+              {
+                "letter": "R",
+                "port": "rut_resistance"
+              },
+              {
+                "letter": "o",
+                "port": "tyre_loss"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "B",
+                "port": "track_width"
+              },
+              {
+                "letter": "h",
+                "port": "weight_height"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "G",
+                "port": "steepest_climb"
+              },
+              {
+                "letter": "T",
+                "port": "tipping_slope"
+              },
+              {
+                "letter": "A",
+                "port": "hardest_turn"
+              },
+              {
+                "letter": "Q",
+                "port": "hardest_stop"
+              }
+            ],
+            "references": [
+              "Wong, J. Y. 2008, Theory of Ground Vehicles, 4th edition, Wiley, chapters 2 to 5: grip, climbing, top speed and turning of wheeled vehicles. https://www.wiley.com/en-us/Theory+of+Ground+Vehicles%2C+4th+Edition"
+            ],
+            "shown": "tan θ_climb = (H − R)/W − c_r, tan θ_tip = B/2h, a_turn = g min(B/2h, H/W)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 188.3500000190125,
+                  "F": 150.68,
+                  "N": 4.0,
+                  "P": 186.0,
+                  "R": 32.0,
+                  "S": 2.0,
+                  "V": 3.9,
+                  "W": 283.5,
+                  "e": 0.8,
+                  "o": 0.02,
+                  "r": 0.0,
+                  "tolerance": 1e-6,
+                  "v": 3.9
+                },
+                {
+                  "E": 58706.678826321215,
+                  "F": 43936.0,
+                  "N": 8.0,
+                  "P": 37500.0,
+                  "R": 5100.0,
+                  "S": 6.0,
+                  "V": 28.0,
+                  "W": 19600.0,
+                  "e": 0.75,
+                  "o": 0.02,
+                  "r": 1.2,
+                  "tolerance": 1e-6,
+                  "v": 5.110151110532498
+                },
+                {
+                  "E": 10660.775666244423,
+                  "F": 4752.0,
+                  "N": 8.0,
+                  "P": 40000.0,
+                  "R": 300.0,
+                  "S": 6.0,
+                  "V": 60.0,
+                  "W": 19600.0,
+                  "e": 0.75,
+                  "o": 0.015,
+                  "r": 1.2,
+                  "tolerance": 1e-6,
+                  "v": 30.016577594182653
+                }
+              ],
+              "explain": {
+                "curious": "Soft ground, not the engine's size, decides how fast most off-road machines go. On hard ground with thick air around, the wind takes over.",
+                "science": "The one real root of k v³ + F v = P η, with k = ½ρC_dS, written with sinh so that it stays exact as the air thins to nothing. Slip on the level is left out: the lunar rover's was two or three parts in a hundred."
+              },
+              "formula": "F = N * (R + o * W)\nk = max(a, r * S * d / 2)\nq = 3 * N * P * e / (2 * F) * sqrt(3 * k / F)\nw = exp(ln(q + sqrt(q * q + 1)) / 3)\nv = min(V, sqrt(F / (3 * k)) * (w - 1 / w))\nE = (F + k * v * v) / e",
+              "inputs": {
+                "N": {
+                  "kind": "drive.wheel_count",
+                  "name": "wheels on the ground",
+                  "unit": "1"
+                },
+                "P": {
+                  "kind": "drive.wheel_power",
+                  "name": "power of each wheel's motor, or its share of the engine",
+                  "unit": "W"
+                },
+                "R": {
+                  "kind": "drive.rut_resistance",
+                  "name": "force each wheel spends pressing its rut",
+                  "unit": "N"
+                },
+                "S": {
+                  "kind": "drive.face_area",
+                  "name": "size of its front, met head on",
+                  "unit": "m2"
+                },
+                "V": {
+                  "kind": "drive.geared_speed",
+                  "name": "fastest its gears let the wheels turn",
+                  "unit": "m s-1"
+                },
+                "W": {
+                  "kind": "drive.wheel_load",
+                  "name": "weight on each wheel",
+                  "unit": "N"
+                },
+                "a": {
+                  "kind": "model.least_air_hold",
+                  "name": "floor that keeps the root finite with no air",
+                  "unit": "kg m-1"
+                },
+                "d": {
+                  "kind": "drive.drag_coefficient",
+                  "name": "drag over the air's push on its front",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "drive.efficiency",
+                  "name": "share of that power that reaches the ground",
+                  "unit": "1"
+                },
+                "o": {
+                  "kind": "drive.tyre_loss",
+                  "name": "force to roll a wheel on hard ground, over the weight on it",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "drive.air_density",
+                  "name": "density of the air it drives through",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How fast a vehicle goes on level ground, and what each metre costs it",
+              "outputs": {
+                "E": {
+                  "kind": "drive.energy_per_metre",
+                  "name": "energy each metre takes at that speed",
+                  "unit": "J m-1"
+                },
+                "F": {
+                  "kind": "drive.rolling_resistance",
+                  "name": "force that holds it back on the level, all wheels together",
+                  "unit": "N"
+                },
+                "v": {
+                  "kind": "drive.top_speed",
+                  "name": "fastest it goes on the level",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Wong 2008, Theory of Ground Vehicles, 4th edition",
+                "url": "https://www.wiley.com/en-us/Theory+of+Ground+Vehicles%2C+4th+Edition-p-9780470170380",
+                "where": "chapters 3 and 5"
+              }
+            },
+            "id": "sse.drive.top_speed",
+            "inputs": [
+              {
+                "letter": "N",
+                "port": "wheel_count"
+              },
+              {
+                "letter": "P",
+                "port": "wheel_power"
+              },
+              {
+                "letter": "e",
+                "port": "drive_efficiency"
+              },
+              {
+                "letter": "R",
+                "port": "rut_resistance"
+              },
+              {
+                "letter": "W",
+                "port": "wheel_load"
+              },
+              {
+                "letter": "o",
+                "port": "tyre_loss"
+              },
+              {
+                "letter": "V",
+                "port": "geared_speed"
+              },
+              {
+                "letter": "r",
+                "port": "air_density"
+              },
+              {
+                "letter": "S",
+                "port": "face_area"
+              }
+            ],
+            "models": {
+              "a": {
+                "grade": "assumed",
+                "source": "guard: far below what the thinnest air does",
+                "value": 1e-9
+              }
+            },
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "rolling_resistance"
+              },
+              {
+                "letter": "v",
+                "port": "top_speed"
+              },
+              {
+                "letter": "E",
+                "port": "energy_per_metre"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.0,
+                "description": "How the vehicle's blunt front meets the air: drag over the air's push on its face.",
+                "letter": "d",
+                "param": "drag_coefficient",
+                "range": [
+                  0.2,
+                  2.0
+                ]
+              }
+            ],
+            "references": [
+              "Wong, J. Y. 2008, Theory of Ground Vehicles, 4th edition, Wiley, chapters 2 to 5: grip, climbing, top speed and turning of wheeled vehicles. https://www.wiley.com/en-us/Theory+of+Ground+Vehicles%2C+4th+Edition"
+            ],
+            "shown": "P η = (F + ½ ρ C_d S v²) v, v ≤ v_geared",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "drive",
+        "format": "sse.formulas/1"
       }
     ],
     "quantity_kinds": [
@@ -89976,6 +91089,440 @@
           0
         ],
         "id": "disc.water_share",
+        "range": null
+      },
+      {
+        "description": "density of the air it drives through",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.air_density",
+        "range": null
+      },
+      {
+        "description": "length of tread on the ground",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.contact_length",
+        "range": null
+      },
+      {
+        "description": "share of that power that reaches the ground",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.efficiency",
+        "range": null
+      },
+      {
+        "description": "energy each metre takes at that speed",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.energy_per_metre",
+        "range": null
+      },
+      {
+        "description": "size of its front, met head on",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.face_area",
+        "range": null
+      },
+      {
+        "description": "fastest its gears let the wheels turn",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.geared_speed",
+        "range": null
+      },
+      {
+        "description": "pull of the world's gravity",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.gravity",
+        "range": null
+      },
+      {
+        "description": "most each wheel can push",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.grip",
+        "range": null
+      },
+      {
+        "description": "how strongly the ground sticks together",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.ground_cohesion",
+        "range": null
+      },
+      {
+        "description": "friction of the ground on itself, or of a tread on rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.ground_friction",
+        "range": null
+      },
+      {
+        "description": "hardest it can brake",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.hardest_stop",
+        "range": null
+      },
+      {
+        "description": "hardest it can turn without sliding or tipping",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.hardest_turn",
+        "range": null
+      },
+      {
+        "description": "force that holds it back on the level, all wheels together",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.rolling_resistance",
+        "range": null
+      },
+      {
+        "description": "force each wheel spends pressing its rut",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.rut_resistance",
+        "range": null
+      },
+      {
+        "description": "how far the ground must slide before it grips fully",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.shear_slide",
+        "range": null
+      },
+      {
+        "description": "how the ground resists sinking by sticking together, a metre down (Bekker's k_c)",
+        "dim": [
+          0,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.sink_cohesive",
+        "range": null
+      },
+      {
+        "description": "how quickly the ground stiffens with depth",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.sink_exponent",
+        "range": null
+      },
+      {
+        "description": "how the ground resists sinking by its grains' friction, a metre down (Bekker's k_phi)",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.sink_frictional",
+        "range": null
+      },
+      {
+        "description": "depth of the rut",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.sinkage",
+        "range": null
+      },
+      {
+        "description": "rise over run of the steepest slope it climbs",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.steepest_climb",
+        "range": null
+      },
+      {
+        "description": "rise over run of the side slope that tips it over",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.tipping_slope",
+        "range": null
+      },
+      {
+        "description": "fastest it goes on the level",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.top_speed",
+        "range": null
+      },
+      {
+        "description": "distance between the left and right wheels",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.track_width",
+        "range": null
+      },
+      {
+        "description": "width of the tread",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.tread_width",
+        "range": null
+      },
+      {
+        "description": "force to roll a wheel on hard ground, over the weight on it",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.tyre_loss",
+        "range": null
+      },
+      {
+        "description": "mass of the vehicle and all it carries",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.vehicle_mass",
+        "range": null
+      },
+      {
+        "description": "height of the balance point above the ground",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.weight_height",
+        "range": null
+      },
+      {
+        "description": "wheels on the ground",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.wheel_count",
+        "range": null
+      },
+      {
+        "description": "weight on each wheel",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.wheel_load",
+        "range": null
+      },
+      {
+        "description": "power of each wheel's motor, or its share of the engine",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.wheel_power",
+        "range": null
+      },
+      {
+        "description": "how tall a wheel is, from tread to tread",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "drive.wheel_width",
         "range": null
       },
       {
@@ -109388,6 +110935,21 @@
     "units": [
       {
         "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "m2",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "m²"
+      },
+      {
+        "dim": [
           3,
           0,
           0,
@@ -109400,6 +110962,21 @@
         "offset": 0.0,
         "scale": 1.0,
         "symbol": "m³"
+      },
+      {
+        "dim": [
+          0,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "n_m",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "N/m"
       },
       {
         "dim": [

@@ -81,6 +81,8 @@ pub const FAMILIES: &[&str] = &[
     "base",
     // A rocket's climb from its pad to orbit (LP1).
     "launch",
+    // A wheeled vehicle on any world's ground (GV2).
+    "drive",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries

@@ -125,6 +125,8 @@ SOURCES = {
     "dupont-kevlar2017": ("DuPont 2017, Kevlar aramid fiber technical guide, Table II-1: typical properties of Kevlar 29 and 49 yarns (Kevlar 49 straight-test yarn 3,000 MPa, resin-impregnated strand 3,600 MPa, density 1.44 g/cm3; typical values, not specifications)", None, "https://www.r-g.de/wiki/images/e/ec/Td_en_Kevlar_guide.pdf", "verified"),
     "fiberline-zylon": ("Fiber-Line, Zylon PBO datasheet (fibre made by Toyobo): high-modulus grade breaking tenacity 42.0 g/d, specific gravity 1.56; typical values, not a specification. Toyobo's own technical information gives 5.8 GPa", None, "https://automotive.polyone.com/sites/default/files/2021-06/fl.us-.datasheet-zylonr-pbo.pdf", "verified"),
     "yu2000": ("Yu, M.-F., Lourie, O., Dyer, M. J., Moloni, K., Kelly, T. F. and Ruoff, R. S. 2000, Science 287, 637: strength and breaking mechanism of multiwalled carbon nanotubes under tensile load (outer shells broke at 11 to 63 GPa)", "10.1126/science.287.5453.637", None, "unverified"),
+    "carrier1991": ("Carrier, W. D., Olhoeft, G. R. and Mendell, W. 1991, Physical properties of the lunar surface, in Lunar Sourcebook (eds. Heiken, G. H., Vaniman, D. T. and French, B. M.), Cambridge University Press, chapter 9", None, "https://www.lpi.usra.edu/publications/books/lunar_sourcebook/", "unverified"),
+    "wong2008": ("Wong, J. Y. 2008, Theory of Ground Vehicles, 4th edition, Wiley", None, "https://www.wiley.com/en-us/Theory+of+Ground+Vehicles%2C+4th+Edition-p-9780470170380", "unverified"),
     "fassett2014": ("Fassett, C. I. and Thomson, B. J. 2014, JGR Planets 119, 2255: crater degradation on the lunar maria read as topographic diffusion, about 5.5 m2 per Myr (the abstract: ~5.5 m2/Myr; docs/citations/surfaces.md)", "10.1002/2014JE004698", "https://ui.adsabs.harvard.edu/abs/2014JGRE..119.2255F", "verified"),
     "turcotte2014": ("Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press (typical crust 2700, mantle 3300 and sediment 2300 kg/m3 of its worked problems)", "10.1017/CBO9780511843877", None, "unverified"),
     "wallace-hobbs2006": ("Wallace, J. M. and Hobbs, P. V. 2006, Atmospheric Science: An Introductory Survey, 2nd edition, Academic Press (dry air c_p = 1004 J/kg/K)", "10.1016/C2009-0-00034-8", None, "unverified"),
@@ -1109,6 +1111,32 @@ for _id, _key, _v, _unit, _src, _check, _note in [
     _row = next(x for x in MIXTURES if x["id"] == _id)
     assert _key not in _row.setdefault("hillslope", {}), (_id, _key)
     _row["hillslope"][_key] = val(_v, _unit, _src, _check, note=_note)
+# How each ground treats a wheel (GV2, blocks sse.drive.*): loose ground sinks and shears, rock and ice only grip or do
+# not. The same two loose grounds as the creep above: what bombardment grinds where there is no air, what air and water
+# lay down where there is.
+_LOOSE = "a firm tyre's own loss, about 2% of the weight on it"
+for _id, _src, _check, _note, _w in [
+    ("lunar-soil-mature-mare", "carrier1991", "unverified",
+     "the values recommended for driving on the Moon, table 9.14; read at second hand (arXiv:2610.30080), which warns of unit slips in the table's footnotes",
+     (1400.0, 8.2e5, 1.0, 170.0, 0.700, 0.0178, 0.02)),
+    ("sediment", "wong2008", "unverified", "dry sand, table 2.3",
+     (990.0, 1.52843e6, 1.1, 1040.0, 0.532, 0.025, 0.02)),
+    ("surface-rock", "wong2008", "unverified", "a tyre on dry stone: between dry concrete (0.8 to 0.9) and gravel (0.6), table 1.3",
+     (0.0, 1.0e9, 1.0, 0.0, 0.7, 1.0e-5, 0.015)),
+    ("surface-ice", "wong2008", "unverified", "a tyre on ice near its melting point, table 1.3; far colder ice grips better, and nothing here says how much",
+     (0.0, 1.0e9, 1.0, 0.0, 0.1, 1.0e-5, 0.015)),
+]:
+    _row = next(x for x in MIXTURES if x["id"] == _id)
+    _hard = _w[1] >= 1e9
+    _row["wheels"] = {k: val(v, u, "fudge-register" if own else _src, "authored" if own else _check, note=n) for k, v, u, own, n in [
+        ("sink_cohesive", _w[0], "N m-1", _hard, "it does not give" if _hard else "Bekker's k_c, at a metre deep: " + _note),
+        ("sink_frictional", _w[1], "Pa", _hard, "so stiff that no wheel dents it" if _hard else "Bekker's k_phi, at a metre deep: " + _note),
+        ("sink_exponent", _w[2], "1", _hard, "of no account where nothing sinks" if _hard else "Bekker's n: " + _note),
+        ("ground_cohesion", _w[3], "Pa", _hard, "a tread does not stick to it" if _hard else _note),
+        ("ground_friction", _w[4], "1", False, _note if _hard else "tangent of the angle of friction: " + _note),
+        ("shear_slide", _w[5], "m", _hard, "it grips at once" if _hard else "Janosi and Hanamoto's K: " + _note),
+        ("tyre_loss", _w[6], "1", not _hard, "a tyre rolling on a hard road, chapter 1" if _hard else _LOOSE),
+    ]}
 
 
 def elements():

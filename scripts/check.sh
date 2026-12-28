@@ -23,6 +23,7 @@ python3 scripts/build-shade-blocks.py --check
 python3 scripts/build-web-blocks.py --check
 python3 scripts/build-galaxy-light-blocks.py --check
 python3 scripts/build-sound-blocks.py --check
+python3 scripts/build-drive-blocks.py --check
 python3 scripts/build-base-names.py --check
 # The class atlas reads the sheet and base-sol (its builder is what the MP22 audit reads).
 python3 scripts/build-base-atlas.py --check

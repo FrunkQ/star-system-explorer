@@ -33519,7 +33519,29 @@
    "name": "Lunar rover chassis, batteries and fenders",
    "kind": "truss",
    "alone": true,
-   "figures": {},
+   "figures": {
+    "load_t": {
+     "v": 0.44,
+     "unit": "t",
+     "src": "lrv-mobility",
+     "mark": "cited",
+     "why": "lrv-mobility: 970 lb: two astronauts in their suits, tools and rocks"
+    },
+    "turn_radius_m": {
+     "v": 3.05,
+     "unit": "m",
+     "src": "lrv-mobility",
+     "mark": "cited",
+     "why": "lrv-mobility: ten feet, front and rear wheels steering together"
+    },
+    "store_j": {
+     "v": 31400000,
+     "unit": "J",
+     "src": "lrv-mobility",
+     "mark": "cited",
+     "why": "two batteries of 36 V and 121 ampere hours"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -35687,7 +35709,29 @@
    "name": "Lunar rover wire wheel, with its own motor",
    "kind": "legs",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "drive_w": {
+     "v": 186,
+     "unit": "W",
+     "src": "lrv-mobility",
+     "mark": "cited",
+     "why": "lrv-mobility: a quarter of a horsepower in each wheel"
+    },
+    "geared_m_s": {
+     "v": 3.9,
+     "unit": "m s-1",
+     "src": "lrv-mobility",
+     "mark": "cited",
+     "why": "lrv-mobility: about 14 km/h, as fast as its harmonic drives turn; downhill it was seen to go faster"
+    },
+    "efficiency": {
+     "v": 0.8,
+     "unit": "1",
+     "src": "lrv-mobility",
+     "mark": "authored",
+     "why": "estimated: a small motor and its harmonic drive"
+    }
+   },
    "points": [
     {
      "id": "hub",

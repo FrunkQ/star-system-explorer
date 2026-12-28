@@ -569,13 +569,15 @@ def carrier():
     ]
     w = "ours: about what an armoured eight-wheeler of this size weighs today, less its wheels"
     p = shaped("carrier-hull", "Armoured carrier hull", "habitat", L, R, hull, "ours: a sloped hull that seals against bad air or none, a ramp behind and a command post on top", lines=CREW, mass=(20.0, w),
-               more={"volume_m3": geo(25.0, "m3", "the room inside its outline, less a fifth for walls and works")}, grows=("mass_t", "volume_m3"))
+               more={"volume_m3": geo(25.0, "m3", "the room inside its outline, less a fifth for walls and works"), "load_t": fig(1.4, "t", "ours: twelve people and what they carry"),
+                     "turn_radius_m": fig(9.0, "m", "ours: about what an eight-wheeler of today needs, its front two axles steering"), "store_j": fig(8.0e9, "J", "ours: about a tonne of hydrogen and oxygen through good fuel cells")}, grows=("mass_t", "volume_m3"))
     p["points"] += [{"id": f"w{i + 1 + (4 if s < 0 else 0)}", "place": "port", "size_m": 0.8, "lines": ["power"], "at": [x, s * 0.99, -0.55], "facing": [0, s, 0]} for s in (1, -1) for i, x in enumerate((1.0, 2.5, 4.95, 6.4))]
     p["points"] += [{"id": "roof", "place": "port", "size_m": 1.0, "lines": ["power"], "at": [2.75, 0, 1.52], "facing": [0, 0, 1]}, {"id": "roof-2", "place": "port", "size_m": 1.0, "lines": ["power"], "at": [0.42, 0, 1.12], "facing": [0, 0, 1]}]
     p["alone"] = True
     size = {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size (ours)"}
     tyre = [[0.0, 0.62], [0.02, 0.86], [0.14, 0.97], [0.3, 1.0], [0.7, 1.0], [0.86, 0.97], [0.98, 0.86], [1.0, 0.62], [1.0, 0.0]]
-    wheel = {"id": "carrier-wheel", "name": "Armoured carrier wheel, with its own motor", "kind": "legs", "figures": {"mass_t": fig(0.35, "t", "ours: a solid tyre, its rim, a motor and an arm")},
+    wheel = {"id": "carrier-wheel", "name": "Armoured carrier wheel, with its own motor", "kind": "legs", "figures": {"mass_t": fig(0.35, "t", "ours: a solid tyre, its rim, a motor and an arm"), "drive_w": fig(5.0e4, "W", "ours: 400 kW over eight wheels, about what an eight-wheeler of today has"),
+                         "geared_m_s": fig(27.8, "m s-1", "ours: 100 km/h, about what an eight-wheeler of today reaches on a road"), "efficiency": fig(0.85, "1", "ours: an electric motor and its gears")},
              "points": [{"id": "hub", "place": "behind", "size_m": 0.8, "lines": ["power"], "at": [0, 0, 0], "facing": [-1, 0, 0]}],
              "shape": {"hint": "lathe", "length_m": 0.42, "radius_m": 0.62, "profile": tyre, "look": "wheel", "shape_src": "ours"}, "scale": size, "year": YEAR, "year_src": p["year_src"]}
     st = lambda *q: [{"x": x, "r": r, **({"hard": True} if len(k) else {})} for x, r, *k in q]

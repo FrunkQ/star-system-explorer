@@ -151,6 +151,11 @@ pub(crate) fn write(
         if piece.to_s.is_some_and(|t| t < piece.from_s) {
             return Err(bad("a piece ends after it starts"));
         }
+        if let State::Landed { drove, .. } = &piece.state {
+            if let Some(why) = sse_nav::flightlog::drive_fault(drove) {
+                return Err(bad(why));
+            }
+        }
         (Entry::Piece, serde_json::to_string(&piece).expect("plain"))
     } else if let Some(v) = w.event {
         let ev: LogEvent = serde_json::from_value(v).map_err(|e| bad(format!("event: {e}")))?;
@@ -1338,8 +1343,9 @@ fn ship_json(
 }
 
 /// Where on the ground a landed craft stands (CP1): its latitude and
-/// longitude, the made place it is at, and what wrecked it, when it is one.
-fn ground_json(p: &Piece) -> Option<serde_json::Value> {
+/// longitude, the made place it is at, and what wrecked it, when it is one. On
+/// a drive (GV2) it is as far along as the date says.
+fn ground_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
     let State::Landed {
         lat_deg,
         lon_deg,
@@ -1347,11 +1353,17 @@ fn ground_json(p: &Piece) -> Option<serde_json::Value> {
         wrecked,
         faces_deg,
         buried,
+        drove,
         ..
     } = &p.state
     else {
         return None;
     };
+    if let Some([lat, lon, faces]) = sse_nav::flightlog::driven(drove, (at_s - p.from_s) as f64) {
+        return Some(
+            serde_json::json!({ "lat_deg": lat, "lon_deg": lon, "faces_deg": faces, "driving": true }),
+        );
+    }
     let mut g = serde_json::json!({ "lat_deg": lat_deg, "lon_deg": lon_deg });
     if let Some(x) = place {
         g["place"] = x.as_str().into();
@@ -1523,7 +1535,7 @@ pub(crate) fn ships_at(
         let stood = at.with.as_deref().is_some_and(|w| eph.stood_in(w));
         if at.r_m.is_some() {
             let mut v = ship_json(&cs, &log.name, "record", &at, stood);
-            if let Some(g) = log.piece_at(at_s).and_then(|(_, p)| ground_json(p)) {
+            if let Some(g) = log.piece_at(at_s).and_then(|(_, p)| ground_json(p, at_s)) {
                 v["ground"] = g;
             }
             if let Some(a) = log.piece_at(at_s).and_then(|(_, p)| aloft_json(p, at_s)) {

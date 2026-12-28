@@ -150,6 +150,19 @@ def slab(z0, z1, y=0.66, x0=0.0, x1=1.0, R=0.6):
     return {"stations": [{"at": x0, "corners": c}, {"at": x1, "corners": c}]}
 
 
+# What it can do (GV2): read by the driving blocks, `sse.drive.*`, with the world it is on.
+DROVE = "lrv-mobility: "
+
+
+def fig(v, unit, why, mark="cited"):
+    return {"v": v, "unit": unit, "src": "lrv-mobility", "mark": mark, "why": why}
+
+
+MOTOR = {"drive_w": fig(186.0, "W", DROVE + "a quarter of a horsepower in each wheel"), "geared_m_s": fig(3.9, "m s-1", DROVE + "about 14 km/h, as fast as its harmonic drives turn; downhill it was seen to go faster"),
+         "efficiency": fig(0.8, "1", "estimated: a small motor and its harmonic drive", "authored")}
+CARRIES = {"load_t": fig(0.44, "t", DROVE + "970 lb: two astronauts in their suits, tools and rocks"), "turn_radius_m": fig(3.05, "m", DROVE + "ten feet, front and rear wheels steering together"),
+           "store_j": fig(3.14e7, "J", "two batteries of 36 V and 121 ampere hours")}
+
 FIXED = {"law": "fixed", "stretch": False, "widen": False, "src": WHY}
 
 
@@ -162,10 +175,10 @@ def parts(part, pt):
     ends = [pt("front", "front", [L, 0, 0], [1, 0, 0]), pt("behind", "behind", [0, 0, 0], [-1, 0, 0])]
     hubs = [pt(id_, "port", [x, s * HUB_Y, AXLE_Z], [0, s, 0], lines=["power"]) for id_, x, s in (("w1", REAR, 1), ("w2", FRONT, 1), ("w3", REAR, -1), ("w4", FRONT, -1))]
     out = [
-        flat(part("lrv-chassis", "Lunar rover chassis, batteries and fenders", "truss", "box", L, 0.6, points=ends + hubs, year=1971, alone=True, scale=FIXED, why=WHY), [slab(0.0, 0.04, x0=0.31, x1=0.72), slab(0.0, 0.17, 0.5, 0.72, 0.94), slab(0.0, 0.04, 0.5, 0.02, 0.31)]),
+        flat(part("lrv-chassis", "Lunar rover chassis, batteries and fenders", "truss", "box", L, 0.6, points=ends + hubs, figures=CARRIES, year=1971, alone=True, scale=FIXED, why=WHY), [slab(0.0, 0.04, x0=0.31, x1=0.72), slab(0.0, 0.17, 0.5, 0.72, 0.94), slab(0.0, 0.04, 0.5, 0.02, 0.31)]),
         flat(part("lrv-seats", "Lunar rover seats, hand controller and console", "truss", "box", SEATS_L, 0.6, points=[pt("front", "front", [SEATS_L, 0, 0], [1, 0, 0]), pt("behind", "behind", [0, 0, 0], [-1, 0, 0])], year=1971, scale=FIXED, why=SEEN), [slab(0.2, 0.24, x0=0.11, x1=0.48), slab(0.24, 0.68, x0=0.02, x1=0.08), slab(0.4, 0.62, 0.17, 0.8, 0.94)]),
         flat(part("lrv-gear", "Lunar rover dish, camera and tool carrier", "truss", "box", L, 0.6, points=ends, year=1971, scale=FIXED, why=SEEN), [slab(0.06, 0.5, 0.42, 0.04, 0.11), slab(0.0, 1.6, 0.02, 0.915, 0.925)]),
-        part("lrv-wheel", "Lunar rover wire wheel, with its own motor", "legs", "lathe", TYRE_W, TYRE_R, look="wheel", points=[pt("hub", "behind", [0, 0, 0], [-1, 0, 0], lines=["power"])], year=1971, scale=FIXED, why=WHY),
+        part("lrv-wheel", "Lunar rover wire wheel, with its own motor", "legs", "lathe", TYRE_W, TYRE_R, look="wheel", points=[pt("hub", "behind", [0, 0, 0], [-1, 0, 0], lines=["power"])], figures=MOTOR, year=1971, scale=FIXED, why=WHY),
     ]
     looks = {"lrv-chassis": chassis, "lrv-seats": seats, "lrv-gear": gear, "lrv-wheel": wheel}
     for p in out:

@@ -17727,6 +17727,57 @@
       "src": "lineweaver2010",
       "check": "unverified",
       "note": "calibrated so rock rounds at about 300 km"
+     },
+     "wheels": {
+      "sink_cohesive": {
+       "v": 0.0,
+       "unit": "N m-1",
+       "src": "fudge-register",
+       "check": "authored",
+       "note": "it does not give"
+      },
+      "sink_frictional": {
+       "v": 1000000000.0,
+       "unit": "Pa",
+       "src": "fudge-register",
+       "check": "authored",
+       "note": "so stiff that no wheel dents it"
+      },
+      "sink_exponent": {
+       "v": 1.0,
+       "unit": "1",
+       "src": "fudge-register",
+       "check": "authored",
+       "note": "of no account where nothing sinks"
+      },
+      "ground_cohesion": {
+       "v": 0.0,
+       "unit": "Pa",
+       "src": "fudge-register",
+       "check": "authored",
+       "note": "a tread does not stick to it"
+      },
+      "ground_friction": {
+       "v": 0.7,
+       "unit": "1",
+       "src": "wong2008",
+       "check": "unverified",
+       "note": "a tyre on dry stone: between dry concrete (0.8 to 0.9) and gravel (0.6), table 1.3"
+      },
+      "shear_slide": {
+       "v": 1e-05,
+       "unit": "m",
+       "src": "fudge-register",
+       "check": "authored",
+       "note": "it grips at once"
+      },
+      "tyre_loss": {
+       "v": 0.015,
+       "unit": "1",
+       "src": "wong2008",
+       "check": "unverified",
+       "note": "a tyre rolling on a hard road, chapter 1"
+      }
      }
     },
     {
@@ -17788,6 +17839,57 @@
        "src": "goldsby-kohlstedt2001",
        "check": "unverified",
        "note": "diffusion creep"
+      }
+     },
+     "wheels": {
+      "sink_cohesive": {
+       "v": 0.0,
+       "unit": "N m-1",
+       "src": "fudge-register",
+       "check": "authored",
+       "note": "it does not give"
+      },
+      "sink_frictional": {
+       "v": 1000000000.0,
+       "unit": "Pa",
+       "src": "fudge-register",
+       "check": "authored",
+       "note": "so stiff that no wheel dents it"
+      },
+      "sink_exponent": {
+       "v": 1.0,
+       "unit": "1",
+       "src": "fudge-register",
+       "check": "authored",
+       "note": "of no account where nothing sinks"
+      },
+      "ground_cohesion": {
+       "v": 0.0,
+       "unit": "Pa",
+       "src": "fudge-register",
+       "check": "authored",
+       "note": "a tread does not stick to it"
+      },
+      "ground_friction": {
+       "v": 0.1,
+       "unit": "1",
+       "src": "wong2008",
+       "check": "unverified",
+       "note": "a tyre on ice near its melting point, table 1.3; far colder ice grips better, and nothing here says how much"
+      },
+      "shear_slide": {
+       "v": 1e-05,
+       "unit": "m",
+       "src": "fudge-register",
+       "check": "authored",
+       "note": "it grips at once"
+      },
+      "tyre_loss": {
+       "v": 0.015,
+       "unit": "1",
+       "src": "wong2008",
+       "check": "unverified",
+       "note": "a tyre rolling on a hard road, chapter 1"
       }
      }
     },
@@ -18088,6 +18190,57 @@
        "src": "fudge-register",
        "check": "authored",
        "note": "100 m2 per Myr per bar of air: wind-driven creep and infill"
+      }
+     },
+     "wheels": {
+      "sink_cohesive": {
+       "v": 990.0,
+       "unit": "N m-1",
+       "src": "wong2008",
+       "check": "unverified",
+       "note": "Bekker's k_c, at a metre deep: dry sand, table 2.3"
+      },
+      "sink_frictional": {
+       "v": 1528430.0,
+       "unit": "Pa",
+       "src": "wong2008",
+       "check": "unverified",
+       "note": "Bekker's k_phi, at a metre deep: dry sand, table 2.3"
+      },
+      "sink_exponent": {
+       "v": 1.1,
+       "unit": "1",
+       "src": "wong2008",
+       "check": "unverified",
+       "note": "Bekker's n: dry sand, table 2.3"
+      },
+      "ground_cohesion": {
+       "v": 1040.0,
+       "unit": "Pa",
+       "src": "wong2008",
+       "check": "unverified",
+       "note": "dry sand, table 2.3"
+      },
+      "ground_friction": {
+       "v": 0.532,
+       "unit": "1",
+       "src": "wong2008",
+       "check": "unverified",
+       "note": "tangent of the angle of friction: dry sand, table 2.3"
+      },
+      "shear_slide": {
+       "v": 0.025,
+       "unit": "m",
+       "src": "wong2008",
+       "check": "unverified",
+       "note": "Janosi and Hanamoto's K: dry sand, table 2.3"
+      },
+      "tyre_loss": {
+       "v": 0.02,
+       "unit": "1",
+       "src": "fudge-register",
+       "check": "authored",
+       "note": "a firm tyre's own loss, about 2% of the weight on it"
       }
      }
     },
@@ -20540,6 +20693,57 @@
        "unit": "m2 s-1",
        "src": "fassett2014",
        "note": "5.5 m2 per Myr: lunar crater degradation read as diffusion, impact gardening on airless ground"
+      }
+     },
+     "wheels": {
+      "sink_cohesive": {
+       "v": 1400.0,
+       "unit": "N m-1",
+       "src": "carrier1991",
+       "check": "unverified",
+       "note": "Bekker's k_c, at a metre deep: the values recommended for driving on the Moon, table 9.14; read at second hand (arXiv:2610.30080), which warns of unit slips in the table's footnotes"
+      },
+      "sink_frictional": {
+       "v": 820000.0,
+       "unit": "Pa",
+       "src": "carrier1991",
+       "check": "unverified",
+       "note": "Bekker's k_phi, at a metre deep: the values recommended for driving on the Moon, table 9.14; read at second hand (arXiv:2610.30080), which warns of unit slips in the table's footnotes"
+      },
+      "sink_exponent": {
+       "v": 1.0,
+       "unit": "1",
+       "src": "carrier1991",
+       "check": "unverified",
+       "note": "Bekker's n: the values recommended for driving on the Moon, table 9.14; read at second hand (arXiv:2610.30080), which warns of unit slips in the table's footnotes"
+      },
+      "ground_cohesion": {
+       "v": 170.0,
+       "unit": "Pa",
+       "src": "carrier1991",
+       "check": "unverified",
+       "note": "the values recommended for driving on the Moon, table 9.14; read at second hand (arXiv:2610.30080), which warns of unit slips in the table's footnotes"
+      },
+      "ground_friction": {
+       "v": 0.7,
+       "unit": "1",
+       "src": "carrier1991",
+       "check": "unverified",
+       "note": "tangent of the angle of friction: the values recommended for driving on the Moon, table 9.14; read at second hand (arXiv:2610.30080), which warns of unit slips in the table's footnotes"
+      },
+      "shear_slide": {
+       "v": 0.0178,
+       "unit": "m",
+       "src": "carrier1991",
+       "check": "unverified",
+       "note": "Janosi and Hanamoto's K: the values recommended for driving on the Moon, table 9.14; read at second hand (arXiv:2610.30080), which warns of unit slips in the table's footnotes"
+      },
+      "tyre_loss": {
+       "v": 0.02,
+       "unit": "1",
+       "src": "fudge-register",
+       "check": "authored",
+       "note": "a firm tyre's own loss, about 2% of the weight on it"
       }
      }
     },
@@ -24433,6 +24637,12 @@
      "doi": "10.1016/j.epsl.2021.116886"
     },
     {
+     "id": "carrier1991",
+     "text": "Carrier, W. D., Olhoeft, G. R. and Mendell, W. 1991, Physical properties of the lunar surface, in Lunar Sourcebook (eds. Heiken, G. H., Vaniman, D. T. and French, B. M.), Cambridge University Press, chapter 9",
+     "status": "unverified",
+     "url": "https://www.lpi.usra.edu/publications/books/lunar_sourcebook/"
+    },
+    {
      "id": "carrillosanchez2016",
      "text": "Carrillo-Sánchez, J. D., Nesvorný, D., Pokorný, P., Janches, D. and Plane, J. M. C. 2016, Geophysical Research Letters 43, 11979: sources of cosmic dust in the Earth's atmosphere; 43 ± 14 t/day, dust grains of 2.2 g/cm³",
      "status": "unverified",
@@ -25858,6 +26068,12 @@
      "id": "wohlfarth2008",
      "text": "Wohlfarth, C. 2008, Refractive index of diphosphine, in Landolt-Boernstein III/47, Optical Constants, Springer; as quoted by Sromovsky et al. 2019, section 3.4.2",
      "status": "unverified"
+    },
+    {
+     "id": "wong2008",
+     "text": "Wong, J. Y. 2008, Theory of Ground Vehicles, 4th edition, Wiley",
+     "status": "unverified",
+     "url": "https://www.wiley.com/en-us/Theory+of+Ground+Vehicles%2C+4th+Edition-p-9780470170380"
     },
     {
      "id": "wu1998",

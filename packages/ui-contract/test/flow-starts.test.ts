@@ -7,6 +7,7 @@ import { Session, type DeriveRef } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
 import { deriveScene, type DerivationDoc } from "../src/derivation.ts";
 import { ASKED, PAGE_BUILT, PICTURE_DRAWN, lastRan, runFlowNow, startsWhen } from "../src/flow-starts.ts";
+import { driveLimits, readWheelGround } from "../../renderer/src/drive.ts";
 import { readTrueShape, type ShapeReader } from "../../renderer/src/true-shape.ts";
 import type { SystemScene } from "../src/scene.ts";
 import type { Workspace } from "../src/view.ts";
@@ -41,9 +42,15 @@ test("the screen's two start points run exactly the flows that declare them", as
     const reader = (locked: boolean): ShapeReader => ({ resolvedSystem: async () => ({ ok: true, result: { facts: { [at]: facts, "u:x/sys:0/body:0": { "body.mass": 6e24 } }, surfaces: [{ address: at, locked }] } }), derive: spy as never });
     for (const locked of [true, false]) assert.notEqual(typeof (await readTrueShape(reader(locked), "u:x/sys:0", at)), "string");
 
-    // Absolute: the six by name.
+    // A vehicle about to be driven (GV2): Apollo's rover on the Moon's own soil, from the sheet.
+    const soil = await readWheelGround(s, "lunar-soil-mature-mare");
+    const rover = { wheel_count: 4, wheel_width: 0.818, tread_width: 0.229, wheel_power: 186, drive_efficiency: 0.8, geared_speed: 3.9, track_width: 1.6, base_m: 2.286, weight_height: 0.8, face_area: 2, turn_radius_m: 3.05, store_j: 3.14e7, load_kg: 440 };
+    const can = await driveLimits({ readMatter: s.readMatter.bind(s), derive: spy as never }, rover, 650, { gravity: 1.62, air_density: 0 }, soil!, at);
+    assert.ok(typeof can !== "string" && can.steepest_climb > 0.36 && can.steepest_climb < 0.43, `20 to 23 degrees, as NASA measured: ${JSON.stringify(can)}`);
+
+    // Absolute: the seven by name.
     const page = ["sse.base.orbit-basics", BULK, "sse.base.planet-climate", "sse.base.star-main-sequence"];
-    const picture = ["sse.base.body-shape", "sse.base.body-tidal-shape"];
+    const picture = ["sse.base.body-shape", "sse.base.body-tidal-shape", "sse.base.ground-drive"];
     assert.deepEqual(declared(PAGE_BUILT), page);
     assert.deepEqual(declared(PICTURE_DRAWN), picture);
     assert.deepEqual([...ran].sort(), [...page.map((f) => `${PAGE_BUILT} ${f}`), ...picture.map((f) => `${PICTURE_DRAWN} ${f}`)].sort());

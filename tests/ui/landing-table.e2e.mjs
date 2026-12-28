@@ -6,11 +6,16 @@
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, more, pinClock } from "./nav.mjs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
 const server = await serve();
 const base = server.base;
+const tmp = mkdtempSync(join(tmpdir(), "landing-"));
 const shot = shooter(screens, { settle: 600 });
 
 try {
@@ -37,12 +42,24 @@ try {
   await more(gm, "Start sheet");
   await gm.locator('[data-door="sol"]').click();
   await gm.waitForFunction(() => [...document.querySelectorAll(".area-chart .body")].some((b) => /^Earth\b/.test(b.getAttribute("aria-label") ?? "")), null, { timeout: 30000 });
+  // An armoured carrier to drive once down (GV2), from the packs it comes in.
+  await more(gm, "Campaign…");
+  const packs = gm.getByRole("dialog", { name: "Campaign" });
+  for (const p of ["starship-parts", "mothership-ships"]) {
+    const file = join(tmp, `${p}.json`);
+    execFileSync("node", ["scripts/pack.mjs", "bundle", `store-packs/${p}`, file]);
+    await packs.getByLabel("File", { exact: true }).setInputFiles(file);
+    await packs.locator("[data-pack-check]").waitFor({ timeout: 30000 });
+    await packs.getByRole("button", { name: "Add it to this campaign" }).click();
+    await packs.getByText(/^Added\./).waitFor({ timeout: 60000 });
+  }
+  await packs.getByRole("button", { name: "Close", exact: true }).click();
   await gm.locator('.area-chart .body[aria-label^="Earth"]').first().locator(".hit").click();
   await go(gm, "surface");
   await gm.waitForSelector("[data-surface] [data-site-map]", { timeout: 30000 });
   const map = gm.locator("[data-site-map]");
   const box = await map.boundingBox();
-  await map.click({ position: { x: ((75.97 + 180) / 360) * box.width, y: ((90 - 10.5) / 180) * box.height } });
+  await map.click({ position: { x: ((77.5 + 180) / 360) * box.width, y: ((90 - 10.9) / 180) * box.height } });
   await gm.waitForSelector("[data-surface]:not([data-verdict=''])", { timeout: 20000 });
   assert.equal(await pl.locator("[data-surface]").count(), 0, "nothing of the landing reaches the table before it is sent");
 
@@ -93,6 +110,33 @@ try {
   await gm.keyboard.up("ArrowUp");
   await pl.waitForFunction((b) => document.querySelector("[data-surface]")?.getAttribute("data-walk") !== b, before, { timeout: 15000 });
   await shot(pl, "landing-player-down");
+
+  // The GM puts an armoured carrier down and drives it (GV2): the player's screen goes with it. It gathers speed, backs
+  // up, and once left it stands where it was driven to on both screens, the date moved on by the time the drive took.
+  const surface = (p, k) => p.locator("[data-surface]").getAttribute(k);
+  const walked = async (p) => (await surface(p, "data-walk")).split(",").map(Number);
+  await gm.locator("[data-put-here]").click();
+  const form = gm.locator("[data-add-construct]");
+  await form.locator('[data-construct-design="fan.mothership-ships.comoco-sawtooth"]').click({ timeout: 30000 });
+  await form.locator("[data-construct-faces]").fill("0");
+  await form.locator("[data-construct-add]").click();
+  await form.waitFor({ state: "hidden", timeout: 30000 });
+  await gm.locator("[data-drive]").click({ timeout: 60000 });
+  await gm.locator("[data-driving='on']").waitFor({ timeout: 30000 });
+  await gm.locator("[data-ground]").focus();
+  await gm.keyboard.down("ArrowUp");
+  await gm.waitForFunction(() => Number(/([\d.]+) m driven/.exec(document.querySelector("[data-driving='on']")?.textContent ?? "")?.[1]) > 15, null, { timeout: 60000 }).catch(async () => assert.fail(`it does not go: ${await gm.locator("[data-driving]").innerText()}`));
+  await gm.keyboard.up("ArrowUp");
+  await shot(gm, "driving-gm");
+  await gm.locator("[data-drive-brake]").dispatchEvent("pointerdown");
+  await gm.waitForFunction(() => /^0 m\/s/.test(document.querySelector("[data-driving='on']")?.textContent ?? ""), null, { timeout: 30000 });
+  await gm.locator("[data-drive-brake]").dispatchEvent("pointerup");
+  const [gx, gy] = await walked(gm);
+  await pl.waitForFunction(([x, y]) => { const [a, b] = (document.querySelector("[data-surface]")?.getAttribute("data-walk") ?? "").split(",").map(Number); return Math.hypot(a - x, b - y) < 1; }, [gx, gy], { timeout: 30000 }).catch(async () => assert.fail(`the player's screen is at ${await surface(pl, "data-walk")}, the driver at ${gx},${gy}`));
+  await shot(pl, "driving-player");
+  await gm.locator("[data-drive-out]").click();
+  await gm.locator("[data-drive]").waitFor({ timeout: 30000 });
+  assert.equal(await gm.locator("[data-driving]").count(), 0, "a drive kept says nothing more");
 
   // The GM digs the ground and passes it off as natural (DG1): the players' ground is dug too, and a press on it by a
   // player says a natural feature, by the name the GM gave it, while the GM's own press says it is artificial.

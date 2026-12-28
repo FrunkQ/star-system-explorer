@@ -2,7 +2,7 @@
 // pack gives each a place and the days it stood there (`files.logs`), and a model (`files.craft_designs`), a base as it
 // stood on that day (renderer assembly.ts `craftModel`). Pure reads of the packs in the stack; nothing goes in the record.
 import { heldFiles, readPartsFile, type Json, type LandingBuilt, type Part, type PointOfInterest } from "../../../ui-contract/src/index.ts";
-import { craftModel, everyPart, type BuildRecipe } from "../../../renderer/src/index.ts";
+import { craftModel, everyPart, frameOf, placeBuild, type BuildRecipe } from "../../../renderer/src/index.ts";
 
 /** One stay on the ground, from a log. */
 interface Stay {
@@ -73,6 +73,16 @@ const dayAt = (t_s: number): string | undefined => {
   const d = new Date(Date.UTC(2000, 0, 1, 12) + t_s * 1000);
   return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : undefined;
 };
+
+/** How far out one of them reaches from its middle, m, from its parts; null where its model cannot be read. */
+export async function heldReach(packs: readonly unknown[], id: string, t_s: number): Promise<number | null> {
+  const s = packs.flatMap(staysOf).find((x) => `held:${x.id}` === id && x.from_s <= t_s && t_s < x.to_s);
+  const base = s && (await readPartsFile())?.palette;
+  const m = base && craftModel(packs, s.gcat, dayAt(t_s));
+  if (!m) return null;
+  const out = placeBuild(m.build, everyPart(base, packs)).placed.map((q) => Math.hypot(frameOf(q).c[0], frameOf(q).c[1]) + Math.max(q.part.shape.length_m, q.part.shape.radius_m, q.part.shape.span_m ?? 0));
+  return out.length ? Math.max(...out) : null;
+}
 
 /** Reads which parts a build uses that the app's own parts pack does not have, so a seat without the pack that has
  * them can draw it too. Null where the page cannot read the parts pack. */

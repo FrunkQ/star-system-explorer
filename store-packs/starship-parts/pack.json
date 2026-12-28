@@ -21804,6 +21804,27 @@
         "src": "geometry",
         "mark": "derived",
         "why": "the room inside its outline, less a fifth for walls and works"
+       },
+       "load_t": {
+        "v": 1.4,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: twelve people and what they carry"
+       },
+       "turn_radius_m": {
+        "v": 9.0,
+        "unit": "m",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about what an eight-wheeler of today needs, its front two axles steering"
+       },
+       "store_j": {
+        "v": 8000000000.0,
+        "unit": "J",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about a tonne of hydrogen and oxygen through good fuel cells"
        }
       },
       "points": [
@@ -23092,6 +23113,27 @@
         "src": "pack choice",
         "mark": "authored",
         "why": "ours: a solid tyre, its rim, a motor and an arm"
+       },
+       "drive_w": {
+        "v": 50000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: 400 kW over eight wheels, about what an eight-wheeler of today has"
+       },
+       "geared_m_s": {
+        "v": 27.8,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: 100 km/h, about what an eight-wheeler of today reaches on a road"
+       },
+       "efficiency": {
+        "v": 0.85,
+        "unit": "1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: an electric motor and its gears"
        }
       },
       "points": [
