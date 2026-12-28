@@ -2,7 +2,7 @@
 // into the ground lets nothing through, and light scattered many times is bluer than red and grows with the air.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { airLuts, airShapeOf, opaqueEnd, readMultiple, readTransmittance, shapedRay, shellSpan, stepShare, TOP_H } from "../src/air-luts.ts";
+import { airLuts, airShapeOf, cloudSpan, heightInAir, opaqueEnd, readMultiple, readTransmittance, shapedRay, shellSpan, stepShare, TOP_H } from "../src/air-luts.ts";
 import { NUM } from "../src/ladder-noise.ts";
 
 // Earth-like: Rayleigh at the ground per metre at 680, 550 and 440 nm (Bucholtz 1995 order), 8.5 km scale height.
@@ -221,4 +221,26 @@ test("under the Body screen's flat (orthographic) camera the air's ground is the
   // And the drawing tells the shell when its camera is flat.
   assert.match(readFileSync(new URL("../src/gpu.ts", import.meta.url), "utf8"), /sh\.set\([^\n]*o\.ortho \? o\.forward : null\)/);
   assert.match(readFileSync(new URL("../src/gpu-air-shell.ts", import.meta.url), "utf8"), /normalize\(mix\(normalize\(positionWorld\), uLook, uFlat\)\)/);
+});
+
+test("a cloud is seen through the air above it alone, by the share of the air that is there (OB1)", () => {
+  const H = 8500;
+  const share = Array.from({ length: 90 }, (_, i) => Math.exp((-i * 1000) / H));
+  const even = { ...EARTH, above: { step_m: 1000, share } };
+  // Evenly thinning air: a top stands where it is, in radii.
+  assert.ok(Math.abs(heightInAir(even, 8000) - 8000 / 6.371e6) < 1e-6);
+  // Air counted from the clouds up (Venus): a top the air starts at stands on its ground, one below it no lower.
+  const from = { ...EARTH, above: { step_m: 1000, share: share.map((x) => x / share[8]!) } };
+  assert.ok(Math.abs(heightInAir(from, 8000)) < 1e-9);
+  assert.equal(heightInAir(from, 3000), 0);
+  // No word on the air above: under all of it, as before.
+  assert.equal(heightInAir(EARTH, 8000), 0);
+  // Straight down from 400 km the way to the top is shorter than to the ground by its height; past the edge it ends at the ray's lowest point.
+  const top = 1 + TOP_H * EARTH.scale_height;
+  const r = 1 + 4e5 / 6.371e6;
+  const low = 1 + heightInAir(even, 8000);
+  const down = cloudSpan(NUM, -r, r * r, 0, top, low);
+  assert.ok(Math.abs(down.tEnd - (r - low)) < 1e-9 && Math.abs(down.tIn - (r - top)) < 1e-9);
+  const past = cloudSpan(NUM, -r * 0.2, r * r, 0, top, low);
+  assert.ok(past.tEnd >= past.tIn && Math.abs(past.tEnd - r * 0.2) < 1e-9);
 });

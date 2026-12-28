@@ -20,6 +20,7 @@ const AIDS_LATER = "The Aids are drawn in the scene's own light: they come with 
 export const SURFACE_CONTROLS: ViewControlsSpec = {
   styles: { chart: true, true: true, wireframe: true },
   chartTurns: true,
+  wireDetail: true,
   seen: { free: true, above: "On the ground the view is your own: drag to look about", tilted: "On the ground the view is your own: drag to look about", edge: "On the ground the view is your own: drag to look about" },
   scale: { real: true, readable: "The ground is always drawn at its true size" },
   hud: true,

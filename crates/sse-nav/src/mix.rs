@@ -334,6 +334,8 @@ pub struct Store {
     pub name: String,
     pub share: f64,
     pub kg_m3: f64,
+    /// What it is kept at for that density, K, where the sheet says.
+    pub at_k: Option<f64>,
     pub src: String,
 }
 
@@ -379,6 +381,7 @@ pub fn stores(r: &Reference, id: &str) -> Option<Vec<Store>> {
             name,
             share,
             kg_m3,
+            at_k: d.get("at_k").and_then(|k| k.as_f64()),
             src: d.get("src").and_then(|s| s.as_str()).unwrap_or("").into(),
         });
     }

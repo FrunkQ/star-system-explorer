@@ -36,18 +36,16 @@
 
 #![allow(clippy::needless_range_loop)] // matrix sums read clearest by index
 
+use crate::laws::SecularLaws;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-/// G in au^3 per solar mass per year^2: 4 pi^2 by the choice of units
-/// (Kepler's third law), as `sse_time::kepler::G`.
-const G_AU: f64 = 4.0 * m::PI * m::PI; // not-sheet: fixed by the units, not a measured value
-
 /// Laplace coefficient b_s^(j)(alpha) = (1/pi) integral over 0..2pi of
 /// cos(j psi) / (1 - 2 alpha cos psi + alpha^2)^s, by the trapezoid rule on
 /// 1024 points (exponentially convergent for a periodic integrand).
+// code block: sse.secular.laplace_coefficient
 pub fn laplace(s: f64, j: f64, alpha: f64) -> f64 {
     let n = 1024;
     let mut sum = 0.0;
@@ -81,58 +79,13 @@ pub fn gr_precession(mass: f64, a: f64, one_minus_e2: f64) -> f64 {
     w * yr
 }
 
-/// The secular self terms of a ring of unit G m (au^3/yr^2) at radius `ak`
-/// on a world at radius `aj`, to fourth order: the orbit-averaged disturbing
-/// function R = c2 e^2 + c4 e^4 for an eccentric coplanar orbit and
-/// R = d2 s^2 + d4 s^4 for a circular orbit tilted by I (s = sin I).
-///
-/// The ring's potential Phi(r) = -(1/2 pi) integral of (r^2 + ak^2 -
-/// 2 r ak cos psi)^(-1/2) d psi and its first four r-derivatives come from
-/// one trapezoid sum (1024 points, as `laplace`). The eccentric average uses
-/// the mean-anomaly moments <(r - a)^n> = a^n (e^2/2, e^2/2, 3e^4/8, 3e^4/8)
-/// for n = 1..4; the tilted average expands Phi(R, z) about the plane with
-/// Laplace's equation (Phi_zz = -(Phi'' + Phi'/R)) and <sin^2 u> = 1/2,
-/// <sin^4 u> = 3/8. Derived in this module; `ring_terms_match_laplace_lagrange`
-/// checks c2 and d2 against the classical first-order coefficient.
-pub fn ring_terms(aj: f64, ak: f64) -> (f64, f64, f64, f64) {
-    let n = 1024;
-    let mut d = [0.0_f64; 5];
-    for k in 0..n {
-        let psi = 2.0 * m::PI * k as f64 / n as f64;
-        let cp = m::cos(psi);
-        let dd = aj * aj + ak * ak - 2.0 * aj * ak * cp;
-        let u = aj - ak * cp;
-        let inv = 1.0 / dd;
-        let r1 = 1.0 / m::sqrt(dd);
-        let r3 = r1 * inv;
-        let r5 = r3 * inv;
-        let r7 = r5 * inv;
-        let r9 = r7 * inv;
-        let u2 = u * u;
-        d[0] += r1;
-        d[1] += -u * r3;
-        d[2] += -r3 + 3.0 * u2 * r5;
-        d[3] += 9.0 * u * r5 - 15.0 * u2 * u * r7;
-        d[4] += 9.0 * r5 - 90.0 * u2 * r7 + 105.0 * u2 * u2 * r9;
-    }
-    // Phi^(n)(aj) = -(1/2 pi) * (2 pi / n) * sum = -sum / n.
-    let p: Vec<f64> = d.iter().map(|x| -x / n as f64).collect();
-    let a = aj;
-    let (a2, a3, a4) = (a * a, a * a * a, a * a * a * a);
-    // R = -<Phi>.
-    let c2 = -(a * p[1] / 2.0 + a2 * p[2] / 4.0);
-    let c4 = -(a3 * p[3] / 16.0 + a4 * p[4] / 64.0);
-    let d2 = -c2;
-    let d4 = -(-a * p[1] / 8.0 + a2 * p[2] / 8.0 + a3 * p[3] / 8.0 + a4 * p[4] / 64.0);
-    (c2, c4, d2, d4)
-}
-
 /// A ring's potential at (R, z) about its axis, for unit G m and the ring at
 /// radius `rho`: -1 / AGM(far, near), far and near the distances to the
 /// ring's farthest and nearest points in the meridian plane. This is the
 /// closed form -(2/pi) K(k) / far with K by the arithmetic-geometric mean
 /// (Gauss); twelve steps reach double precision unless the point sits on the
 /// ring itself, where the potential has its logarithmic spike.
+// code block: sse.secular.ring_on_eccentric_orbit
 pub fn ring_potential(r: f64, z: f64, rho: f64) -> f64 {
     let mut p = m::sqrt((r + rho) * (r + rho) + z * z);
     let mut q = m::sqrt((r - rho) * (r - rho) + z * z);
@@ -166,8 +119,9 @@ pub struct SelfTable {
 /// The disturbing function of a unit ring at `rho` on an orbit of radius 1
 /// with Poincare x^2 (eccentric, coplanar): the mean over the mean anomaly,
 /// taken as a sum over the eccentric anomaly E with weight 1 - e cos E.
+// code block: sse.secular.ring_on_eccentric_orbit
 pub fn ring_on_ecc(rho: f64, x2: f64) -> f64 {
-    let e = m::sqrt((x2 * (1.0 - 0.25 * x2)).max(0.0));
+    let e = SecularLaws::held().stretch_of.one(&[x2]);
     let n = 256;
     let mut s = 0.0;
     for k in 0..n {
@@ -181,6 +135,7 @@ pub fn ring_on_ecc(rho: f64, x2: f64) -> f64 {
 /// The same on a circular orbit of radius 1 tilted by I against the ring,
 /// y^2 = 4 sin^2(I/2): the mean over the orbit of the potential at
 /// R = sqrt(cos^2 u + sin^2 u cos^2 I), z = sin u sin I.
+// code block: sse.secular.ring_on_tilted_orbit
 pub fn ring_on_tilt(rho: f64, y2: f64) -> f64 {
     let si2 = (0.25 * y2).clamp(0.0, 1.0);
     // cos I = 1 - 2 sin^2(I/2); sin I = 2 sin(I/2) cos(I/2).
@@ -249,6 +204,7 @@ fn node(i: usize, top: f64) -> f64 {
 }
 
 /// The table at amplitude `v`, straight between the nodes either side (in v).
+// plumbing: reading a table
 fn lerp(t: &[f64; SELF_NODES + 1], v: f64, top: f64) -> f64 {
     let v = v.clamp(0.0, node(SELF_NODES, top));
     let u = m::sqrt(v / top) * (SELF_NODES as f64 + 0.5);
@@ -263,6 +219,7 @@ const LN_RHO_STEP: f64 = 0.01;
 /// The table at grid point `key` (rho = exp(key LN_RHO_STEP)), built once and
 /// kept: it depends on nothing else. The keep is a cache of a pure function,
 /// so what it holds never changes an answer.
+// plumbing: a kept table and its grid
 fn grid_table(key: i64) -> Arc<SelfTable> {
     static KEPT: Mutex<BTreeMap<i64, Arc<SelfTable>>> = Mutex::new(BTreeMap::new());
     if let Some(t) = KEPT.lock().ok().and_then(|k| k.get(&key).cloned()) {
@@ -284,6 +241,7 @@ fn grid_table(key: i64) -> Arc<SelfTable> {
 /// runs and a star's mass loss (which widens every orbit alike) build almost
 /// nothing new; the tables vary smoothly with rho away from rho = 1, where
 /// the orbits would cross anyway.
+// code block: sse.secular.own_rates
 pub fn self_table(rho: f64) -> SelfTable {
     let u = m::ln(rho) / LN_RHO_STEP;
     let lo = m::floor(u);
@@ -298,13 +256,6 @@ pub fn self_table(rho: f64) -> SelfTable {
         t.dt[i] = a.dt[i] + (b.dt[i] - a.dt[i]) * f;
     }
     t
-}
-
-/// e^2 = x^2 (1 - x^2/4) and sqrt(1 - e^2) = 1 - x^2/2 for Poincare's x;
-/// x^2 = 2 e^2 / (1 + sqrt(1 - e^2)) without cancellation at small e.
-fn x_of_e(e: f64) -> f64 {
-    let e = e.clamp(0.0, 1.0);
-    m::sqrt(2.0 * e * e / (1.0 + m::sqrt(1.0 - e * e)))
 }
 
 /// One planet for secular theory.
@@ -323,6 +274,7 @@ pub struct Planet {
 
 /// Symmetric eigen-decomposition by cyclic Jacobi rotations, a fixed 60
 /// sweeps (far more than an 8 by 8 needs). Returns (values, vectors by column).
+// plumbing: solving a matrix
 pub fn jacobi(mut a: Vec<Vec<f64>>) -> (Vec<f64>, Vec<Vec<f64>>) {
     let n = a.len();
     let mut v = vec![vec![0.0; n]; n];
@@ -386,7 +338,9 @@ impl Secular {
         Self::build(star_mass, ps, false)
     }
 
+    // code block: sse.secular.modes
     fn build(star_mass: f64, ps: &[Planet], own_rates: bool) -> Self {
+        let laws = SecularLaws::held();
         let n = ps.len();
         let mut a = vec![vec![0.0; n]; n];
         let mut b = vec![vec![0.0; n]; n];
@@ -395,18 +349,13 @@ impl Secular {
         // frequency (the total angular momentum is kept).
         let mut selfs: Vec<Vec<Option<RingSelf>>> = vec![vec![None; n]; n];
         for j in 0..n {
-            let nj = m::sqrt(G_AU * (star_mass + ps[j].mass) / (ps[j].a * ps[j].a * ps[j].a));
             for k in 0..n {
                 if j == k {
                     continue;
                 }
-                let (al, albar) = if ps[j].a < ps[k].a {
-                    let x = ps[j].a / ps[k].a;
-                    (x, x)
-                } else {
-                    (ps[k].a / ps[j].a, 1.0)
-                };
-                let f = nj * 0.25 * ps[k].mass / (star_mass + ps[j].mass) * al * albar;
+                let [al, f, ring] = laws
+                    .pull
+                    .get(&[star_mass, ps[j].mass, ps[j].a, ps[k].mass, ps[k].a]);
                 let b1 = laplace(1.5, 1.0, al);
                 let b2 = laplace(1.5, 2.0, al);
                 a[j][j] += f * b1;
@@ -415,13 +364,11 @@ impl Secular {
                 b[j][k] = f * b1;
                 // Own rates at all orders from this ring (`self_table`):
                 // the shift is 2 dR/d(x^2) / (n a^2), R per unit G m / a.
-                let gm = G_AU * ps[k].mass;
-                let na2 = nj * ps[j].a * ps[j].a;
-                selfs[j][k] = Some((self_table(ps[k].a / ps[j].a), 2.0 * gm / (ps[j].a * na2)));
+                selfs[j][k] = Some((self_table(ps[k].a / ps[j].a), ring));
             }
         }
         // Symmetrise with w_j = sqrt(m_j sqrt(a_j)): S = W A W^-1.
-        let w: Vec<f64> = ps.iter().map(|p| m::sqrt(p.mass * m::sqrt(p.a))).collect();
+        let w: Vec<f64> = ps.iter().map(|p| laws.weight.one(&[p.mass, p.a])).collect();
         let sym = |x: &Vec<Vec<f64>>| -> Vec<Vec<f64>> {
             (0..n)
                 .map(|j| {
@@ -498,6 +445,7 @@ impl Secular {
     }
 
     /// Rotate (k, h) pairs by the modes for `dt` years.
+    // code block: sse.secular.advance
     fn evolve(
         w: &[f64],
         vals: &[f64],
@@ -527,6 +475,7 @@ impl Secular {
 
     /// Each world's share of each eccentricity mode, as a size in Poincare's
     /// x (world by row, mode by column).
+    // code block: sse.secular.reach
     pub fn shares(&self, ps: &[Planet]) -> Vec<Vec<f64>> {
         let (xs, _) = canonical(ps);
         mode_shares(&self.weights, &self.ve, &xs)
@@ -542,16 +491,12 @@ impl Secular {
     /// change would take its angular momentum through zero, so it reaches
     /// e = 1 (it crosses its neighbours or the star first).
     pub fn reach(&self, ps: &[Planet]) -> Vec<f64> {
+        let laws = SecularLaws::held();
         self.shares(ps)
             .iter()
             .map(|sh| {
                 let x: f64 = sh.iter().sum();
-                let xx = x * x;
-                if xx >= 2.0 {
-                    1.0
-                } else {
-                    m::sqrt(xx * (1.0 - 0.25 * xx))
-                }
+                laws.stretch_of.one(&[x * x])
             })
             .collect()
     }
@@ -563,6 +508,7 @@ impl Secular {
     /// first order in e): neighbours that share a mode swing together, so a
     /// pair can be safe though each world alone reaches far (Laskar and Petit
     /// 2017 judge crossing the same way, by the pair).
+    // code block: sse.secular.reach
     pub fn pair_reach(&self, ps: &[Planet]) -> Vec<f64> {
         let (xs, _) = canonical(ps);
         let sh = mode_shares(&self.weights, &self.ve, &xs);
@@ -584,17 +530,16 @@ impl Secular {
     /// The largest tilt each world reaches to the reference plane, radians,
     /// from its inclination modes' shares added in size (y = 2 sin(I/2) on a
     /// near-circular orbit); pi where they would sum past y = 2.
+    // code block: sse.secular.reach
     pub fn tilt_reach(&self, ps: &[Planet]) -> Vec<f64> {
+        let laws = SecularLaws::held();
         let (_, ys) = canonical(ps);
         mode_shares(&self.weights, &self.vi, &ys)
             .iter()
             .map(|sh| {
                 let y: f64 = sh.iter().map(|(r, i)| m::sqrt(r * r + i * i)).sum();
-                if y >= 2.0 {
-                    m::PI
-                } else {
-                    2.0 * m::asin(0.5 * y)
-                }
+                let [tilt, _] = laws.tilt_of.get(&[y * y, 0.0]);
+                tilt
             })
             .collect()
     }
@@ -603,6 +548,7 @@ impl Secular {
     /// line from any start: half their beat period, pi / |g_a - g_b|. Zero
     /// for a world one mode carries alone (its e hardly changes).
     pub fn line_up_years(&self, ps: &[Planet]) -> Vec<f64> {
+        let laws = SecularLaws::held();
         self.shares(ps)
             .iter()
             .map(|sh| {
@@ -610,9 +556,8 @@ impl Secular {
                 idx.sort_by(|a, b| sh[*b].total_cmp(&sh[*a]).then(a.cmp(b)));
                 match idx.as_slice() {
                     [a, b, ..] if sh[*b] > 0.01 * sh[*a] => {
-                        let dg = (self.g[*a] - self.g[*b]).abs();
-                        if dg > 0.0 {
-                            m::PI / dg
+                        if self.g[*a] != self.g[*b] {
+                            laws.line_up.one(&[self.g[*a], self.g[*b]])
                         } else {
                             f64::INFINITY
                         }
@@ -624,7 +569,9 @@ impl Secular {
     }
 
     /// The planets after `dt` years (a and mass unchanged).
+    // code block: sse.secular.advance
     pub fn advance(&self, ps: &[Planet], dt: f64) -> Vec<Planet> {
+        let laws = SecularLaws::held();
         let (xs, ys) = canonical(ps);
         let x2 = Self::evolve(&self.weights, &self.g, &self.ve, &xs, dt);
         let y2 = Self::evolve(&self.weights, &self.f, &self.vi, &ys, dt);
@@ -638,14 +585,8 @@ impl Secular {
                 // overflowing y, which is where a 180 degree tilt came from.
                 let xx = k * k + h * h;
                 let yy = q * q + pp * pp;
-                let s1e2 = 1.0 - 0.5 * xx;
-                // y = 2 sin(I/2) (1 - e^2)^(1/4).
-                let si2 = if s1e2 > 0.0 {
-                    yy / (4.0 * s1e2)
-                } else {
-                    f64::INFINITY
-                };
-                if si2 > 1.0 {
+                let [tilt, lost] = laws.tilt_of.get(&[yy, xx]);
+                if lost > 0.0 {
                     return Planet {
                         e: 1.0,
                         varpi: m::atan2(*h, *k),
@@ -653,9 +594,9 @@ impl Secular {
                     };
                 }
                 Planet {
-                    e: m::sqrt(xx * (1.0 - 0.25 * xx)),
+                    e: laws.stretch_of.one(&[xx]),
                     varpi: m::atan2(*h, *k),
-                    i: 2.0 * m::asin(m::sqrt(si2)),
+                    i: tilt,
                     node: m::atan2(*pp, *q),
                     ..*p
                 }
@@ -674,19 +615,20 @@ type Pairs = Vec<(f64, f64)>;
 /// (q, p) = y (cos Omega, sin Omega), x^2 = 2 (1 - sqrt(1 - e^2)) and
 /// y^2 = 2 sqrt(1 - e^2) (1 - cos I): Lambda (x^2 + y^2) / 2 is the angular
 /// momentum deficit, exactly.
+// plumbing: a size and a direction as two parts
 fn canonical(ps: &[Planet]) -> (Pairs, Pairs) {
+    let laws = SecularLaws::held();
     let xs = ps
         .iter()
         .map(|p| {
-            let x = x_of_e(p.e);
+            let x = laws.stretch.one(&[p.e]);
             (x * m::cos(p.varpi), x * m::sin(p.varpi))
         })
         .collect();
     let ys = ps
         .iter()
         .map(|p| {
-            let e = p.e.clamp(0.0, 1.0);
-            let y = 2.0 * m::sin(0.5 * p.i) * m::sqrt(m::sqrt(1.0 - e * e));
+            let y = laws.tilt.one(&[p.i, p.e]);
             (y * m::cos(p.node), y * m::sin(p.node))
         })
         .collect();

@@ -21063,6 +21063,39 @@
      }
     },
     {
+     "id": "alumina",
+     "names": {
+      "physics": "aluminium oxide (corundum)",
+      "plain": "alumina",
+      "story": "alumina"
+     },
+     "recipe": {},
+     "by": "mass",
+     "note": "what burning aluminium leaves: the white smoke of a solid rocket",
+     "melting_point_k": {
+      "v": 2327.0,
+      "unit": "K",
+      "src": "nist-janaf",
+      "check": "unverified",
+      "note": "Al2O3 crystal to liquid; from memory, the table not read"
+     },
+     "latent_fusion": {
+      "v": 1090000.0,
+      "unit": "J kg-1",
+      "src": "nist-janaf",
+      "check": "unverified",
+      "at_k": 2327.0,
+      "note": "about 111 kJ/mol; from memory, the table not read"
+     },
+     "density": {
+      "v": 3990.0,
+      "unit": "kg m-3",
+      "src": "nist-janaf",
+      "check": "unverified",
+      "note": "corundum at room temperature; from memory"
+     }
+    },
+    {
      "id": "stainless-304l",
      "names": {
       "physics": "stainless steel type 304L",

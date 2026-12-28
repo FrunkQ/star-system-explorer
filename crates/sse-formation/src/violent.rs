@@ -54,10 +54,13 @@ pub const REF_BRYAN18: &str = "Bryan, M. L. et al. 2018, Nature Astronomy 2, 138
 const R_EARTH_AU: f64 = sse_core::sheet::R_EARTH_MEAN / sse_core::sheet::AU;
 const R_EARTH_M: f64 = sse_core::sheet::R_EARTH_MEAN;
 const M_EARTH_KG: f64 = sse_core::sheet::M_EARTH;
-/// Escape speed from the surface of Earth, km/s; orbital speed at 1 AU around the Sun, km/s.
-fn v_esc_earth() -> f64 {
-    m::sqrt(2.0 * sse_core::sheet::GM_EARTH / R_EARTH_M) / 1e3
+/// Escape speed, km/s, from a body of `mass` and `radius` in Earths.
+fn escape_km_s(laws: &UpheavalLaws, mass: f64, radius: f64) -> f64 {
+    laws.escape_speed
+        .one(&[mass * M_EARTH_KG, radius * R_EARTH_M])
+        / 1e3
 }
+/// Orbital speed at 1 AU around the Sun, km/s.
 fn v_kep_1au() -> f64 {
     m::sqrt(sse_core::sheet::GM_SUN / sse_core::sheet::AU) / 1e3
 }
@@ -784,12 +787,23 @@ impl Ctx<'_> {
     fn theta(&self, w: &World) -> f64 {
         w.safronov(self.host)
     }
-    fn hill(&self, i: usize) -> f64 {
+    /// The pair (i, i + 1) by the stability block: mutual Hill radius (au),
+    /// spacing, closest gap (both in Hill radii) and verdict. Masses in
+    /// Earths and orbits in au: the block's ratios keep the units.
+    fn spacing(&self, i: usize) -> [f64; 4] {
         let (a, b) = (&self.worlds[i], &self.worlds[i + 1]);
-        let rh = m::cbrt((a.mass_earth() + b.mass_earth()) / (3.0 * MSUN_IN_EARTH * self.host))
-            * 0.5
-            * (a.a_au + b.a_au);
-        (b.a_au * (1.0 - b.e) - a.a_au * (1.0 + a.e)) / rh
+        self.laws.hill_spacing.get(&[
+            a.a_au,
+            a.e,
+            a.mass_earth(),
+            b.a_au,
+            b.e,
+            b.mass_earth(),
+            MSUN_IN_EARTH * self.host,
+        ])
+    }
+    fn hill(&self, i: usize) -> f64 {
+        self.spacing(i)[2]
     }
     /// How far secular change swings each neighbour pair's orbits against each
     /// other, with the time each world's modes need to line up
@@ -912,22 +926,7 @@ impl Ctx<'_> {
     /// difference (`pair_reach`, au).
     fn hill_at(&self, i: usize, swing: &[f64]) -> f64 {
         let (a, b) = (&self.worlds[i], &self.worlds[i + 1]);
-        // The mutual Hill radius from the stability block (masses in Earths, the
-        // host in Earths too, orbits in au: the block's ratios keep the units).
-        let rh = sse_physics::run(
-            "sse.stability.hill_spacing",
-            &[
-                a.a_au,
-                0.0,
-                a.mass_earth(),
-                b.a_au,
-                0.0,
-                b.mass_earth(),
-                MSUN_IN_EARTH * self.host,
-            ],
-        )
-        .expect("hill spacing block")[0];
-        (b.a_au - a.a_au - swing[i]) / rh
+        (b.a_au - a.a_au - swing[i]) / self.spacing(i)[0]
     }
     fn protected(&self, i: usize) -> bool {
         matches!(&self.worlds[i + 1].resonance, Some((id, _, _)) if *id == self.worlds[i].id)
@@ -1129,7 +1128,7 @@ impl Ctx<'_> {
         let laws = self.laws.clone();
         let theta = impact_angle(u_angle);
         let s = m::sin(theta);
-        let vesc = v_esc_earth() * m::sqrt(mt / (r1 + r2));
+        let vesc = escape_km_s(&laws, mt, r1 + r2);
         let abar = (m1 * big.a_au + m2 * small.a_au) / mt;
         let vk = self.v_kep(abar);
         let e_rel = m::hypot(big.e, small.e);
@@ -1421,7 +1420,7 @@ impl Ctx<'_> {
             (s, wf)
         };
         // Hits on every world inside or near the belt (Opik-style focused cross-sections).
-        let (v_esc_earth, v_kep_1au) = (v_esc_earth(), v_kep_1au());
+        let (v_esc_earth, v_kep_1au) = (escape_km_s(&laws, 1.0, 1.0), v_kep_1au());
         let mut hits = vec![];
         for (wi, w) in self.worlds.iter().enumerate() {
             if w.a_au > belt_a * 1.3 {
@@ -1431,7 +1430,7 @@ impl Ctx<'_> {
             let h = laws.belt_hits.one(&[
                 r,
                 w.a_au,
-                v_esc_earth * m::sqrt(w.mass_earth() / r),
+                escape_km_s(&laws, w.mass_earth(), r),
                 self.v_kep(w.a_au),
                 v_esc_earth,
                 v_kep_1au,
@@ -2015,7 +2014,7 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
                         }
                         let sig = |w: &World| {
                             laws.kicked_eccentricity.one(&[
-                                v_esc_earth() * m::sqrt(w.mass_earth() / w.radius_earth()),
+                                escape_km_s(&laws, w.mass_earth(), w.radius_earth()),
                                 v_kep_1au() * m::sqrt(host / w.a_au),
                             ])
                         };

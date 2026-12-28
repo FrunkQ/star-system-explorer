@@ -2,7 +2,7 @@
 // row of outlines along the part, drawn as one prism between each pair. One that is `smooth` (a grown hull, a cast shell)
 // is lit as one rounded skin, not as flat walls. The ground, the plans and the Shipyard draw the
 // same pieces. Pure numbers.
-import type { PartShape, PartSolid } from "../../ui-contract/src/index.ts";
+import { nozzleOf, type PartShape, type PartSolid } from "../../ui-contract/src/index.ts";
 import type { Piece, SystemKind } from "./ship-design.ts";
 
 /** Where the part's stern sits and its own line, and what to call its pieces. */
@@ -12,10 +12,13 @@ export interface SolidAt {
   x0: number;
   y: number;
   z: number;
+  /** An engine: its nozzle is open. */
+  engine?: boolean;
 }
 
 export function solidPieces(at: SolidAt, system: SystemKind, label: string): Piece[] {
   const { length_m: L, radius_m: R, solids } = at.shape;
+  const nozzle = at.engine ? nozzleOf(solids) : null;
   const out: Piece[] = [];
   for (const b of solids ?? []) {
     const skin = b.smooth ? skinOf(b.stations, L, R) : null;
@@ -25,7 +28,7 @@ export function solidPieces(at: SolidAt, system: SystemKind, label: string): Pie
       // What draws only round bodies draws one as tall as it, round its middle.
       const all = [...f.corners, ...g.corners];
       const tall = (Math.max(...all.map((c) => c[1])) - Math.min(...all.map((c) => c[1]))) / 2;
-      out.push({ system, shape: "body", x0: at.x0 + f.at * L, x1: at.x0 + g.at * L, r0: tall * R, r1: tall * R, y: at.y, z: at.z, sides: 4, prism: { foot: own(f.corners), head: own(g.corners), ...(skin ? { skin: { foot: skin[i - 1]!, head: skin[i]!, lid0: i === 1, lid1: i === b.stations.length - 1 } } : {}) }, ...(b.tone ? { tone: b.tone } : {}), label, part: at.key, member: at.key });
+      out.push({ system, shape: "body", x0: at.x0 + f.at * L, x1: at.x0 + g.at * L, r0: tall * R, r1: tall * R, y: at.y, z: at.z, sides: 4, prism: { foot: own(f.corners), head: own(g.corners), ...(skin ? { skin: { foot: skin[i - 1]!, head: skin[i]!, lid0: i === 1, lid1: i === b.stations.length - 1 } } : {}) }, ...(b.tone ? { tone: b.tone } : {}), ...(b === nozzle ? { hollow: true } : {}), label, part: at.key, member: at.key });
     }
   }
   return out;

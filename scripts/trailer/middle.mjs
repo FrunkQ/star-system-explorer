@@ -1,6 +1,6 @@
 // The show-off film's shots of the interface at work (trailer, 27 Dec 2026): each is one take in one page, stepped
 // picture by picture so it is smooth whatever the machine's speed. No words are put on; the app's own stay.
-// Usage (after scripts/build-shell.sh): node scripts/trailer/middle.mjs --out <dir> [--only own-system,shipyard,law]
+// Usage (after scripts/build-shell.sh): node scripts/trailer/middle.mjs --out <dir> [--only own-system,shipyard,law,undock]
 //   [--fps 60] [--scale 2.4] [--gpu]
 // The window is 1600 by 900, so --scale 2.4 films at 3840 by 2160 and --scale 1 is a quick look.
 // Writes <shot>.mp4 (H.264, nearly lossless) and <shot>.json (frames, page errors, what was pressed and when).
@@ -58,6 +58,25 @@ async function rig(page, dir) {
     async hold(s) {
       for (let i = 0; i < Math.round(s * fps); i++) await shoot();
     },
+    /** The panel `to` sits in rolls until all of it shows (or its top, where it is taller than the panel). */
+    async scroll(to, s = 0.6) {
+      const k = Math.max(1, Math.round(s * fps));
+      for (let i = 1; i <= k; i++) {
+        await to.evaluate((e, q) => {
+          let box = e.parentElement;
+          while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+          box ??= document.scrollingElement;
+          const [r, b] = [e.getBoundingClientRect(), box.getBoundingClientRect()];
+          if (box.filmFrom === undefined) {
+            box.filmFrom = box.scrollTop;
+            box.filmBy = Math.max(0, Math.min(r.top - b.top - 12, r.bottom - b.bottom + 12));
+          }
+          box.scrollTop = box.filmFrom + box.filmBy * q * q * (3 - 2 * q);
+          if (q === 1) (delete box.filmFrom, delete box.filmBy);
+        }, i / k);
+        await shoot();
+      }
+    },
     /** The hand moves there, easing in and out; `down` keeps the button pressed (a drag). */
     async move(to, s = 0.6, down = false) {
       const from = { ...at };
@@ -97,6 +116,8 @@ async function rig(page, dir) {
 }
 
 const still = (page) => page.waitForTimeout(700);
+/** The app's own word for done: the kernel has answered and the picture in front is the real one. */
+const settled = (page, timeout_ms = 60000) => page.evaluate((ms) => globalThis.sse.settled("proper", { timeout_ms: ms }), timeout_ms);
 /** Hold the picture clock from here, so only the camera moves it. */
 const holdClock = (page) => page.evaluate(() => globalThis.ssePictureTime?.hold());
 
@@ -165,6 +186,20 @@ const SHOTS = {
           return { say, ...q };
         });
       });
+    // Off camera: a tank takes its fuel from the ship the list names, and the build remembers it. One is clipped on with a
+    // hydrogen and oxygen ship named, then taken off, so the tank clipped on film is full and her range is not nought.
+    await b.locator("[data-plan]").selectOption("chemical-transfer");
+    await b.locator('[data-palette-part="tank-4m"]').click();
+    await page.waitForFunction(() => Number(document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.markers) > 0);
+    await page.waitForTimeout(1500);
+    const first = (await points()).find((q) => /behind/i.test(q.say));
+    await page.mouse.click(first.x, first.y);
+    await page.waitForFunction(() => document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.parts === "2");
+    await b.locator("[data-remove]").click();
+    await page.waitForFunction(() => document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.parts === "1");
+    await b.locator("[data-plan]").selectOption("");
+    if (Number(await model.getAttribute("data-markers")) > 0) await b.locator('[data-palette-part="tank-4m"]').click();
+    await page.waitForTimeout(5000);
     const cam = await rig(page, dir);
     const clip = async (part, want) => {
       const row = b.locator(`[data-palette-part="${part}"]`);
@@ -198,10 +233,15 @@ const SHOTS = {
     await cam.press(b.locator("[data-remove]"), 0.5);
     await cam.hold(0.4);
     await clip("engine-j-2", /^behind of prop/i);
-    // The engine is put down (a second press on it), so the points go.
-    await cam.cut(() => b.locator('[data-palette-part="engine-j-2"]').click());
+    // Any part still in hand is put down (a second press on it), so the points and their words go.
+    await cam.cut(async () => {
+      if (Number(await model.getAttribute("data-markers")) > 0) await b.locator('[data-palette-part="engine-j-2"]').click();
+      await page.waitForFunction(() => Number(document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.markers) === 0);
+      // The turn drags across the clip points, whose words would stand still while the ship turns under them.
+      await page.addStyleTag({ content: "[data-builder-tip]{visibility:hidden!important}" });
+    });
     await cam.drag(model, 420, -40, 2);
-    await cam.hold(0.6);
+    await cam.hold(1);
     return cam;
   },
 
@@ -215,6 +255,9 @@ const SHOTS = {
     const drawn = () => page.waitForTimeout(v.gpu ? 25000 : 45000);
     await drive(page, "starter", { id: "varrow" });
     await nav.desk(page, "Edit");
+    // The other system first, off camera: the stars behind arrive late, and would otherwise come in part way through.
+    await drive(page, "place", { place: { scale: "system", system: "u:kestrel/sys:1", screen: "system" } });
+    await drawn();
     await drive(page, "place", ixora);
     await drawn();
     const cam = await rig(page, dir);
@@ -231,7 +274,9 @@ const SHOTS = {
     await cam.press(surface, 0.7);
     const why = page.locator("[role=region][aria-label^='Why']");
     await cam.cut(() => why.locator(".formula").waitFor());
-    await cam.hold(1.8);
+    // The answer opens below the panel's sight: it is rolled up into view, then given time to be read.
+    await cam.scroll(why, 0.6);
+    await cam.hold(2.6);
     await cam.press(why.getByRole("button", { name: "Change this" }), 0.6);
     const block = page.locator("section[aria-label^='Block ']");
     await cam.cut(async () => {
@@ -267,6 +312,96 @@ const SHOTS = {
     await cam.hold(4);
     return cam;
   },
+
+  /** The drop ship lets go of the Metamorphosis over Samsa VI (needs ships that attach and let go, AT1). No interface. */
+  undock: async (page, dir) => {
+    for (const pack of ["starship-parts", "mothership-ships", "another-bug-hunt"]) {
+      await nav.more(page, "Campaign…");
+      const od = page.getByRole("dialog", { name: "Campaign" });
+      await od.getByLabel("File", { exact: true }).setInputFiles(`store-packs/${pack}/pack.json`);
+      await od.locator("[data-pack-check]").waitFor({ timeout: 120000 });
+      await od.getByRole("button", { name: "Add it to this campaign" }).click();
+      await od.getByText(/^Added\./).waitFor({ timeout: 120000 });
+      await od.getByRole("button", { name: "Close", exact: true }).click();
+    }
+    await nav.go(page, "system");
+    await nav.more(page, "Make a system");
+    await page.getByRole("dialog", { name: "Make a system" }).locator('[data-pack-system="samsa"]').click();
+    await still(page);
+    // Samsa's own address, once its sixth world is on the chart (not the system shown before it).
+    await page.getByText("Samsa VI", { exact: true }).first().waitFor({ timeout: 60000 });
+    const place = await page.evaluate(() => document.body.outerHTML.match(/u:[^/"]+\/sys:[\w@-]+\/body:5(?=")/)?.[0]);
+    console.log(place);
+    await page.waitForTimeout(6000);
+
+    await nav.desk(page, "Edit");
+    for (const [design, name] of [["fan.mothership-ships.metamorphosis", "The Metamorphosis"], ["dunlin", "Drop ship"]]) {
+      await drive(page, "add_construct", { at: place });
+      const form = page.locator("[data-add-construct]");
+      await form.locator(`[data-construct-design$="${design}"]`).click({ timeout: 60000 });
+      await form.locator("[data-construct-name]").fill(name);
+      await form.locator("[data-construct-add]").click();
+      await form.waitFor({ state: "hidden", timeout: 60000 });
+    }
+    const row = page.locator("[data-ship-card] [data-craft-held]");
+    await row.locator("[data-attach-to]").selectOption({ label: "The Metamorphosis" }, { timeout: 60000 });
+    await row.locator("[data-attach]").click({ timeout: 60000 });
+    await row.locator("[data-detach]").waitFor({ timeout: 60000 });
+    // Eight minutes on, the pair is over the day side.
+    await drive(page, "date", { when: "Year 1, day 1, 00:08" });
+    await page.getByRole("button", { name: "Make this now" }).click({ timeout: 30000 });
+    await still(page);
+    // The Play desk's clock counts whole seconds, and can look ahead by any number of them.
+    await nav.desk(page, "Play");
+    await page.locator("[data-go-beside]").click({ timeout: 60000 });
+    await page.waitForSelector(".s3d[data-visiting]", { timeout: 90000 });
+    await page.waitForTimeout(v.gpu ? 8000 : 15000);
+    const cam = await rig(page, dir);
+    // The picture alone, filling the window.
+    await page.addStyleTag({ content: `body *{visibility:hidden!important} .s3d{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:9999!important} .s3d canvas{visibility:visible!important}` });
+    // The world's finer face is read in the background after the ship is drawn: filmed only once nothing is left to read.
+    await cam.cut(async () => {
+      for (let quiet = 0, k = 0; quiet < 5 && k < 90; k++) {
+        await page.waitForTimeout(2000);
+        const w = await page.evaluate(() => globalThis.sse.where());
+        quiet = w.asking || w.behind ? 0 : quiet + 1;
+      }
+      await settled(page);
+      await page.waitForTimeout(v.gpu ? 25000 : 10000);
+    });
+    await cam.hold(1.5);
+    // Let go gently: at the usual half metre a second she is out of the picture in under a second of film.
+    await cam.cut(async () => {
+      await page.evaluate((push) => {
+        const post = Worker.prototype.postMessage;
+        // Put into the words themselves: read as numbers, the date would lose its last seconds.
+        Worker.prototype.postMessage = function (m, ...rest) {
+          const said = typeof m?.request === "string" && m.request.includes('"op":"release_construct"');
+          return post.call(this, said ? { ...m, request: m.request.replace('"ask":{', `"ask":{"push_m_s":${push},`) } : m, ...rest);
+        };
+      }, 0.06);
+      await row.locator("[data-detach]").evaluate((e) => e.click());
+      await page.waitForTimeout(3000);
+      // The card reads a second or so behind the campaign's now, so it says so once the clock is on.
+      await drive(page, "plan_ahead", { seconds: 2 });
+      await row.locator("[data-attach-to]").waitFor({ state: "attached", timeout: 30000 }).catch(async () => {
+        throw new Error(`it did not let go: ${(await row.allTextContents()).join(" ").replace(/\s+/g, " ").slice(0, 400)}`);
+      });
+      await still(page);
+    });
+    // A minute of campaign time a second: one whole second for each picture at 60 a second. The ships' places are asked
+    // of the kernel for each second, so each picture waits until the app says that second is answered and drawn.
+    const late = [];
+    for (let i = 1; i <= Math.round(7 * fps); i++) {
+      const seconds = Math.round((i * 60) / fps);
+      await drive(page, "plan_ahead", { seconds });
+      const done = await settled(page, 20000);
+      if (!done.settled) late.push(`${seconds}: ${done.why}`);
+      await cam.hold(1 / fps);
+    }
+    if (late.length) console.log("undock: not settled in time at", late.join("; "));
+    return cam;
+  },
 };
 
 const wanted = v.only ? v.only.split(",") : Object.keys(SHOTS);
@@ -290,7 +425,7 @@ try {
       await startAt(page, server.base);
       await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
       cam = await SHOTS[id](page, dir);
-      execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(fps), "-i", join(dir, "%05d.jpg"), "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(v.out, `${id}.mp4`)]);
+      execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(fps), "-i", join(dir, "%05d.jpg"), "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-vf", "scale=in_range=full:out_range=tv:out_color_matrix=bt709", "-pix_fmt", "yuv420p", "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", join(v.out, `${id}.mp4`)]);
       rmSync(dir, { recursive: true, force: true });
     } catch (e) {
       failed = e.message.split("\n").slice(0, 6).join(" | ");

@@ -42,6 +42,8 @@ export interface ViewLens {
   layers: LensLayer[];
   /** single: decades of brightness the ramp spans. */
   decades?: number;
+  /** single: "heat" colours by temperature on the one infrared ramp (heat-ramp.ts), not along the layer's colour. */
+  ramp?: "heat";
   /** camera: how far saturation is raised (1 = none). */
   saturation?: number;
   legend: string;
@@ -161,7 +163,7 @@ export function lensRecipe(l: ViewLens): BandRecipe | null {
     honesty,
     mode,
     channels: mode === "single" ? channels.slice(0, 1) : channels,
-    ...(mode === "single" ? { decades: l.decades ?? 8 } : {}),
+    ...(mode === "single" ? { decades: l.decades ?? 8, ...(l.ramp ? { ramp: l.ramp } : {}) } : {}),
     ...(l.saturation !== undefined ? { saturation: l.saturation } : {}),
     legend: l.legend,
     why: l.why,
@@ -186,6 +188,7 @@ export function checkViewLens(x: unknown): string[] {
   if (l.mode === "single" && layers.length !== 1) out.push("a single-band lens has one layer");
   if ((l.mode === "composite" || l.mode === "camera") && layers.length < 2) out.push(`${l.mode} needs at least two layers`);
   if (l.mode === "single" && l.decades !== undefined && !(typeof l.decades === "number" && l.decades >= 1 && l.decades <= 30)) out.push("decades must be a number from 1 to 30");
+  if (l.ramp !== undefined && !(l.ramp === "heat" && l.mode === "single")) out.push("ramp is heat, on a single-band lens");
   for (const y of layers) {
     if (!(y?.colour === "natural" || HEX.test(y?.colour ?? ""))) out.push(`layer colour ${y?.colour} must be #rrggbb or natural`);
     if (!y?.label) out.push("every layer has a label");

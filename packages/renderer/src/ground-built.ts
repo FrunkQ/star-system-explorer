@@ -8,20 +8,27 @@
 //   a wreck lies along the ground on its side, sunk a little, turned and rolled by a draw keyed to its address.
 // Its own light parts are lamps in the one light system. Pure numbers in this file but for `createBuilt`, which the
 // surface's GPU path (gpu-surface.ts `setBuilt`) draws with the lander's own paint hooks.
+import { createWireShapes, wireAskKey, type WireAsk } from "./gpu-wire-shapes.ts";
 import { lineRgb } from "./line-colour.ts";
 import { lightsSetting, runningLights } from "./running-lights.ts";
-import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, SphereGeometry, Vector3 } from "three";
-import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { attribute, uniform, vec3 } from "three/tsl";
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, SphereGeometry, Vector3, LineSegments } from "three";
+import { MeshBasicNodeMaterial, type Node, LineBasicNodeMaterial } from "three/webgpu";
+import { attribute, distance, float, select, uniform, vec2, vec3 } from "three/tsl";
 import { keyedShare, type PartsPalette } from "../../ui-contract/src/index.ts";
 import { chunkLevels, floorsOf, liftOf, type Floors } from "./ground-levels.ts";
 import { settle, shipFooting } from "./lander-rest.ts";
+import { domePanes } from "./works-pieces.ts";
 import { doorOf, isRoom, roomSkirt } from "./room-pieces.ts";
-import { buildPieces, frameOf, placeBuild, roomAt, type BuildRecipe, type BuiltWay, type PlacedPart } from "./ship-build.ts";
+import { buildPieces, frameOf, isEnvelope, placeBuild, roomAt, type BuildRecipe, type BuiltWay, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, SURFACE_OF, type ShipMesh, type Surface } from "./ship-mesh.ts";
 import type { Piece } from "./ship-design.ts";
 import { beamShare } from "./lights.ts";
+import { partShapes } from "./builder-shapes.ts";
+import { formOf } from "./part-form.ts";
+import { materialColour, materialLook } from "./materials/gpu-material.ts";
+import type { Library } from "./materials/library.ts";
 import { linear255 } from "./srgb.ts";
+import { disposeWireEdges, wireEdges } from "./wire-look.ts";
 import type { LanderPaint } from "./surface-lander.ts";
 
 type V3 = [number, number, number];
@@ -56,7 +63,12 @@ export interface BuiltModel {
   positions: Float32Array;
   normals: Float32Array;
   colours: Float32Array;
+  /** Where each corner is on its own wall, metres up it and along it: what its plates and grime are drawn by. One point
+   * all over where the wall has no joints. */
+  uvs: Float32Array;
   indices: Uint32Array;
+  /** Its parts drawn to a form of their own (part-form.ts), where they were asked for: what is not in the mesh above. One for each material. */
+  formed?: { material: string | null; positions: Float32Array; normals: Float32Array; colours: Float32Array; uvs: Float32Array }[];
   /** Its corners in metres, x from the stern. */
   bounds: [V3, V3];
   mesh: ShipMesh;
@@ -79,10 +91,18 @@ export interface BuiltModel {
   /** The deck a craft may land on, when a part of it is one and nothing stands on that part but its marking. */
   deck?: BuiltDeck;
   lamps: BuiltLamp[];
+  /** Its clear roofs' panes, each three corners, with the way out of each. */
+  glass?: { positions: Float32Array; normals: Float32Array };
+  /** The envelope it hangs from, for its name (name-paint.ts), and that part's own colour. */
+  lettered?: { host: PlacedPart; name: string; on: V3 };
   /** Ways laid out with it, metres east and north of its middle (ground-tracks.ts). */
   ways?: readonly BuiltWay[];
 }
 
+/** The middle of a plate: a wall with no joints is all at this one point of the pattern. */
+export const SMOOTH_AT = 1.2;
+/** The library material whose plates and grime go over a built thing's own paint (base-ships `built_materials`). */
+const WALL = "base-wall";
 const HULL: V3 = [0.6, 0.58, 0.54];
 /** Glass and openings, and frames and legs, whatever the part is painted: authored for the picture (fudge register, JD3-rooms). */
 export const TONES: Record<NonNullable<Piece["tone"]>, V3> = { dark: [0.025, 0.028, 0.03], trim: [0.16, 0.155, 0.145], glass: [0.07, 0.13, 0.12], light: [0.6, 0.6, 0.56], soil: [0.2, 0.175, 0.145] };
@@ -162,8 +182,10 @@ function pointsOver(o: readonly [number, number][], edge: boolean): [number, num
 }
 
 /** A build as a thing to stand on the ground; null when none of its parts is on the palette. */
-export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: Partial<Record<Surface, readonly number[]>> = {}, segments = 20): BuiltModel | null {
+export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: Partial<Record<Surface, readonly number[]>> = {}, segments = 28, o: { /** The look library, for a picture that draws `formed`: without it such parts are plain. */ forms?: Library } = {}): BuiltModel | null {
   const { placed } = placeBuild(recipe, palette);
+  const forms = o.forms ? placed.filter((q) => formOf(q.part)) : [];
+  const formed = new Set(forms.map((q) => q.key));
   // Radiators are stowed on a craft with a drive (as the lander's are); a plant's cooling panels stay out.
   const flies = placed.some((q) => q.part.kind === "engine");
   const pieces = buildPieces(placed).filter((p) => SURFACE_OF[p.system] && !(flies && p.system === "radiators"));
@@ -180,27 +202,49 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     for (let k = key; k !== undefined; k = carriers.get(k)) if (plan?.of.has(k)) return plan.of.get(k)!;
     return 0;
   };
+  // Cloth, foam and what was grown or heaped has no plates to join.
+  const seamless = new Set(placed.filter((q) => isEnvelope(q) || (isRoom(q.part.shape) && roomAt(q).style?.seams === false)).map((q) => q.key));
+  const plated = (p: Piece) => p.tone !== "soil" && p.tone !== "dark" && p.tone !== "glass" && !seamless.has(p.part ?? "");
   const byColour = new Map<string, typeof pieces>();
   for (const p of pieces) {
-    const k = (plan ? `${floorOf(p.part)}|` : "|") + (p.tone ? (paintOf(p.hue) ?? TONES[p.tone]).join() : p.part ? (paint.get(p.part)?.join() ?? "") : "");
+    if (p.part && formed.has(p.part)) continue;
+    const k = `${plan ? floorOf(p.part) : ""}${plated(p) ? "+" : ""}|` + (p.tone ? (paintOf(p.hue) ?? TONES[p.tone]).join() : p.part ? (paint.get(p.part)?.join() ?? "") : "");
     (byColour.get(k) ?? (byColour.set(k, []), byColour.get(k)!)).push(p);
   }
   const pos: number[] = [];
   const nor: number[] = [];
   const col: number[] = [];
+  const uvs: number[] = [];
   const idx: number[] = [];
   const of: number[] = [];
   for (const [both, list] of byColour) {
     const k = both.slice(both.indexOf("|") + 1);
     const on = Number.parseInt(both, 10) || 0;
+    const joints = both[both.indexOf("|") - 1] === "+";
     const m = shipMesh({ pieces: list }, { segments, panel_m: 1 });
     for (const [surface, b] of Object.entries(m.surfaces) as [Surface, NonNullable<ShipMesh["surfaces"][Surface]>][]) {
       const c = k ? k.split(",").map(Number) : (albedo[surface] ?? HULL);
       const base = pos.length / 3;
       for (const v of b.positions) pos.push(v);
       for (const v of b.normals) nor.push(v);
+      for (const v of b.uvs) uvs.push(joints ? v : SMOOTH_AT);
       for (let i = 0; i < b.positions.length / 3; i++) (col.push(c[0]!, c[1]!, c[2]!), plan && of.push(on));
       for (const i of b.indices) idx.push(base + i);
+    }
+  }
+  const held = placed.find(isEnvelope);
+  const panes = placed.flatMap((q) => {
+    if (q.part.shape.roof !== "dome") return [];
+    const at = roomAt(q);
+    return domePanes(q.part.shape).map((p) => p.map(([x, y, z]): V3 => [at.x0 + x, at.y + y, at.z + z]));
+  });
+  // A gas bag is one smooth skin, however few faces it is drawn with.
+  if (held) {
+    const { length_m: L, radius_m: r } = held.part.shape;
+    for (let i = 0; i < pos.length; i += 3) {
+      const [x, y, z] = [pos[i]! - held.x0 - L / 2, pos[i + 1]! - held.y, pos[i + 2]! - held.z];
+      const d = Math.hypot(x, y, z);
+      if (Math.abs(d - r) < 0.01 * r) ((nor[i] = x / d), (nor[i + 1] = y / d), (nor[i + 2] = z / d));
     }
   }
   const slab = placed.filter((q) => q.part.kind === "deck").sort((a, b) => a.x0 - b.x0 || b.part.shape.radius_m - a.part.shape.radius_m)[0];
@@ -221,9 +265,11 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     positions: new Float32Array(pos),
     normals: new Float32Array(nor),
     colours: new Float32Array(col),
+    uvs: new Float32Array(uvs),
     indices: new Uint32Array(idx),
     bounds: mesh.bounds,
     mesh,
+    ...(forms.length ? { formed: formedOf(forms, paint, o.forms!, albedo.hull ?? HULL) } : {}),
     ...(slab ? { slab: { radius_m: slab.part.shape.radius_m, sides: slab.part.shape.sides ?? 24, top_m: slab.x0 + slab.part.shape.length_m } } : {}),
     ...(feet.length ? { legs: { at: feet, radius_m: Math.max(...feet.map((p) => Math.hypot(...p))) } } : {}),
     ...(skirts.length ? { skirts } : {}),
@@ -234,8 +280,45 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     ...(placed.some((q) => q.part.kind === "wing") && !placed.some((q) => q.part.kind === "stage" && q.built.place === "hull") ? { winged: true } : {}),
     doors: rooms.map(doorOf).filter((d) => d !== null),
     lamps: [...lampsOf(placed, plan ? floorOf : null), ...runningLights(placed, lightsSetting(recipe, placed)).map(({ key: _on, ...l }): BuiltLamp => ({ ...l, aim: [1, 0, 0] }))],
+    ...(panes.length
+      ? {
+          glass: {
+            positions: new Float32Array(panes.flat(2)),
+            normals: new Float32Array(panes.flatMap(([a, b, c]) => {
+              const n = norm(cross([b![0] - a![0], b![1] - a![1], b![2] - a![2]], [c![0] - a![0], c![1] - a![1], c![2] - a![2]]));
+              // Out: up, or away from its middle where a pane stands upright.
+              const out = n[0] < 0 ? n.map((v) => -v) : n;
+              return [...out, ...out, ...out];
+            })),
+          },
+        }
+      : {}),
+    ...(held && recipe.name ? { lettered: { host: held, name: recipe.name, on: paint.get(held.key) ?? HULL } } : {}),
     ...(recipe.ways?.length ? { ways: recipe.ways } : {}),
   };
+}
+
+/** The parts with a form, gathered by material: each corner in the build's frame, its colour the piece's own, the part's paint or the material's. */
+function formedOf(parts: readonly PlacedPart[], paint: ReadonlyMap<string, V3 | null>, library: Library, plain: readonly number[]): NonNullable<BuiltModel["formed"]> {
+  const by = new Map<string, Record<"positions" | "normals" | "colours" | "uvs", number[]>>();
+  for (const q of parts)
+    for (const s of partShapes(q, 48)) {
+      const material = s.material && library.material(s.material) ? s.material : "";
+      const to = by.get(material) ?? { positions: [], normals: [], colours: [], uvs: [] };
+      by.set(material, to);
+      const c = paintOf(s.colour) ?? (material ? library.resolve(material).colour : (paint.get(q.key) ?? plain));
+      const g = s.geometry.index ? s.geometry.toNonIndexed() : s.geometry;
+      const [p, n, u] = [g.attributes.position!, g.attributes.normal!, g.attributes.uv!];
+      for (let i = 0; i < p.count; i++) {
+        to.positions.push(p.getX(i), p.getY(i), p.getZ(i));
+        to.normals.push(n.getX(i), n.getY(i), n.getZ(i));
+        to.colours.push(c[0]!, c[1]!, c[2]!);
+        to.uvs.push(u.getX(i), u.getY(i));
+      }
+      if (g !== s.geometry) g.dispose();
+      s.geometry.dispose();
+    }
+  return [...by].map(([m, v]) => ({ material: m || null, positions: new Float32Array(v.positions), normals: new Float32Array(v.normals), colours: new Float32Array(v.colours), uvs: new Float32Array(v.uvs) }));
 }
 
 /** A built thing at a spot on the site's ground. */
@@ -573,25 +656,74 @@ export function lifted(m: BuiltModel, levels: readonly number[]): { positions: F
 
 export interface BuiltOnGround {
   readonly group: Group;
-  /** The things to draw and how each stands; `lit` lights their lamps at `lamp_rgb` radiance for a lamp `lamp_r_m` in radius. */
-  set(things: readonly { thing: BuiltThing; stand: BuiltStand }[], lamp: { lit: boolean; rgb: readonly number[]; r_m: (flux_lm: number) => number }): void;
+  /** The things to draw and how each stands; `lit` lights their lamps at `lamp_rgb` radiance for a lamp `lamp_r_m` in radius.
+   * `library` gives the wall panels over their paint (absent: plain). `soil` is the bare ground's own reflectance there, for what is heaped up from it; absent: a plain brown. */
+  set(things: readonly { thing: BuiltThing; stand: BuiltStand }[], lamp: { lit: boolean; rgb: readonly number[]; r_m: (flux_lm: number) => number }, soil?: V3 | null, library?: Library | null): void;
   /** `t_s` is the lamps' clock, for those that flash; null: steady. */
-  place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null): void;
+  /** `wire`: which Wireframe look, in that style. */
+  place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null, wire?: WireAsk): void;
   dispose(): void;
+}
+
+/** Two faces that turn by more than this meet in an edge the Chart draws, degrees: a round tank keeps its rims, not its sides. */
+const OUTLINE_DEG = 28;
+/** The Chart's own look for what is built: paper inside, ink along every edge. The faces stand a hair back, so their edges are whole. */
+export function chartMaterials(paint: LanderPaint): { paper: MeshBasicNodeMaterial; inkLine: LineBasicNodeMaterial } {
+  const paper = new MeshBasicNodeMaterial({ side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  paper.colorNode = paint.paper;
+  const inkLine = new LineBasicNodeMaterial();
+  inkLine.colorNode = paint.ink;
+  return { paper, inkLine };
+}
+/** A shape's edges in ink, shown or not; made the first time they are asked for. */
+export function outline(p: { mesh: Mesh; line?: LineSegments }, ink: LineBasicNodeMaterial, on: boolean): void {
+  if (on && !p.line) {
+    p.line = new LineSegments(wireEdges(p.mesh.geometry, OUTLINE_DEG), ink);
+    p.line.frustumCulled = false;
+    p.mesh.add(p.line);
+  }
+  if (p.line) p.line.visible = on;
 }
 
 export function createBuilt(paint: LanderPaint): BuiltOnGround {
   const group = new Group();
   const uLamp = uniform(new Vector3(0, 0, 0));
+  // Soil heaped on a room or banked under it was dug where it lies, so it has that ground's own colour.
+  const uSoil = uniform(new Vector3(...TONES.soil));
+  const authored = attribute("albedo", "vec3") as Node<"vec3">;
+  const albedo = select(distance(authored, vec3(...TONES.soil)).lessThan(float(1e-4)), uSoil, authored) as Node<"vec3">;
+  let dressedBy: Library | null = null;
+  /** Wall panels over the paint, at their own size in metres: what tells the eye how big a wall is. */
+  const walled = (c: Node<"vec3">) => {
+    if (!dressedBy?.material(WALL)) return c;
+    const at = attribute("uv", "vec2") as Node<"vec2">;
+    return select(distance(at, vec2(SMOOTH_AT, SMOOTH_AT)).lessThan(float(1e-5)), c, materialColour(dressedBy, WALL, c, at)) as Node<"vec3">;
+  };
   const uShade = (s: number) => {
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
-    m.colorNode = paint.lit((attribute("albedo", "vec3") as Node<"vec3">).mul(s));
+    m.colorNode = paint.lit(walled(albedo).mul(s) as Node<"vec3">);
     return m;
   };
-  const whole = uShade(1);
-  const burnt = uShade(SCORCHED);
+  /** A formed part's material, lit as the ground is; `s` is a wreck's scorching. Made once for each. */
+  const formedMats = new Map<string, MeshBasicNodeMaterial>();
+  const formedMat = (material: string | null, s: number) => {
+    const key = `${material ?? ""}|${s}`;
+    const had = formedMats.get(key);
+    if (had) return had;
+    const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+    const look = material && dressedBy?.material(material) ? materialLook(dressedBy, material, authored, attribute("uv", "vec2")) : null;
+    m.colorNode = look ? paint.lit(look.colour.mul(s), look) : paint.lit(authored.mul(s) as Node<"vec3">);
+    formedMats.set(key, m);
+    return m;
+  };
+  let whole = uShade(1);
+  let burnt = uShade(SCORCHED);
   const footing = new MeshBasicNodeMaterial({ side: DoubleSide });
-  footing.colorNode = paint.lit(attribute("albedo", "vec3") as Node<"vec3">);
+  footing.colorNode = paint.lit(albedo);
+  // Clear panes: all that shows of them is what they send back, more the flatter the look along them. They cast no shadow.
+  const pane = new MeshBasicNodeMaterial({ side: DoubleSide, transparent: true, depthWrite: false });
+  if (paint.glass) pane.colorNode = paint.glass;
+  let glazed: Mesh[] = [];
   const lampMat = new MeshBasicNodeMaterial();
   lampMat.colorNode = paint.glow(uLamp);
   // One more material for each colour and each beat a marker flashes at.
@@ -609,8 +741,8 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   };
   const ink = new MeshBasicNodeMaterial();
   ink.colorNode = paint.ink;
-  const inkWire = new MeshBasicNodeMaterial({ wireframe: true });
-  inkWire.colorNode = paint.ink;
+  const { paper, inkLine } = chartMaterials(paint);
+  const wires = createWireShapes(paint.wire);
   const ball = new SphereGeometry(1, 8, 6);
   // One geometry per design, however many of it stand here.
   const footGeom = (f: { positions: number[]; normals: number[]; indices: number[] }) => {
@@ -621,6 +753,12 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     g.setIndex(f.indices);
     return g;
   };
+  const formedGeoms = (m: BuiltModel) =>
+    (m.formed ?? []).map((f) => {
+      const g = new BufferGeometry();
+      for (const [name, v, n] of [["position", f.positions, 3], ["normal", f.normals, 3], ["albedo", f.colours, 3], ["uv", f.uvs, 2]] as const) g.setAttribute(name, new BufferAttribute(v, n));
+      return g;
+    });
   /** A design on several levels as it stands here: its corners lifted with their floors, and its legs. */
   const liftedOf = (m: BuiltModel, stand: BuiltStand) => {
     const { plan, posts } = m.floors!;
@@ -629,6 +767,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     body.setAttribute("position", new BufferAttribute(positions, 3));
     body.setAttribute("normal", new BufferAttribute(normals, 3));
     body.setAttribute("albedo", new BufferAttribute(m.colours, 3));
+    body.setAttribute("uv", new BufferAttribute(m.uvs, 2));
     body.setIndex(new BufferAttribute(m.indices, 1));
     const f = legsDown(posts.map((p) => p.at), 0);
     // Four sides of four corners to a leg, the first two of each at its top.
@@ -636,9 +775,9 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       const p = posts[Math.floor(i / 16)]!;
       f.positions[3 * i] = m.bounds[0][0] + liftOf(plan, stand.levels!, p.on, ...p.at).up - (i % 4 < 2 ? 0 : stand.foundation_m);
     }
-    return { body, foot: posts.length ? footGeom(f) : null };
+    return { body, foot: posts.length ? footGeom(f) : null, formed: formedGeoms(m) };
   };
-  const geoms = new Map<BuiltModel, { body: BufferGeometry; foot: BufferGeometry | null }>();
+  const geoms = new Map<BuiltModel, { body: BufferGeometry; foot: BufferGeometry | null; formed: BufferGeometry[] }>();
   const geomOf = (m: BuiltModel) => {
     const had = geoms.get(m);
     if (had) return had;
@@ -646,6 +785,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     body.setAttribute("position", new BufferAttribute(m.positions, 3));
     body.setAttribute("normal", new BufferAttribute(m.normals, 3));
     body.setAttribute("albedo", new BufferAttribute(m.colours, 3));
+    body.setAttribute("uv", new BufferAttribute(m.uvs, 2));
     body.setIndex(new BufferAttribute(m.indices, 1));
     let foot: BufferGeometry | null = null;
     if (m.slab || m.legs) {
@@ -654,14 +794,14 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       const f = m.slab ? foundation(m.slab, stern) : legsDown(m.legs!.at.filter((p) => !onLegs.has(p)), stern);
       foot = footGeom(f);
     }
-    const g = { body, foot };
+    const g = { body, foot, formed: formedGeoms(m) };
     geoms.set(m, g);
     return g;
   };
   let banks: BufferGeometry[] = [];
   /** Each lamp's glass: where it is and looks in the site's frame, and its size when it faces the eye. */
   let bulbs: { mesh: Mesh; l: BuiltLamp; at: V3; aim: V3; r_m: number }[] = [];
-  let parts: { mesh: Mesh; lit: MeshBasicNodeMaterial }[] = [];
+  let parts: { mesh: Mesh; lit: MeshBasicNodeMaterial; line?: LineSegments }[] = [];
   let at: { root: Group; origin: V3 }[] = [];
   let look = "";
   const put = (root: Group, geo: BufferGeometry, lit: MeshBasicNodeMaterial) => {
@@ -673,23 +813,46 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   };
   return {
     group,
-    set(things, lamp) {
+    set(things, lamp, soil, library) {
+      if (library && library !== dressedBy) {
+        dressedBy = library;
+        whole.dispose();
+        burnt.dispose();
+        for (const m of formedMats.values()) m.dispose();
+        formedMats.clear();
+        [whole, burnt] = [uShade(1), uShade(SCORCHED)];
+      }
+      uSoil.value.set(...(soil ?? TONES.soil));
       group.clear();
-      for (const b of banks) b.dispose();
+      for (const b of banks) (disposeWireEdges(b), b.dispose());
       banks = [];
       bulbs = [];
       parts = [];
+      glazed = [];
       at = [];
       look = "";
       uLamp.value.set(lamp.rgb[0] ?? 0, lamp.rgb[1] ?? 0, lamp.rgb[2] ?? 0);
       for (const { thing, stand } of things) {
         const own = stand.levels ? liftedOf(thing.model, stand) : null;
-        if (own) banks.push(own.body, ...(own.foot ? [own.foot] : []));
+        if (own) banks.push(own.body, ...own.formed, ...(own.foot ? [own.foot] : []));
         const g = own ?? geomOf(thing.model);
         const root = new Group();
         const [x, y, z] = stand.axes;
         root.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)));
-        put(root, g.body, thing.wrecked ? burnt : whole);
+        if (thing.model.indices.length) put(root, g.body, thing.wrecked ? burnt : whole);
+        g.formed.forEach((f, i) => put(root, f, formedMat(thing.model.formed![i]!.material, thing.wrecked ? SCORCHED : 1)));
+        const clear = thing.model.glass;
+        if (clear && paint.glass && !thing.wrecked) {
+          const panes = new BufferGeometry();
+          panes.setAttribute("position", new BufferAttribute(clear.positions, 3));
+          panes.setAttribute("normal", new BufferAttribute(clear.normals, 3));
+          banks.push(panes);
+          const m = new Mesh(panes, pane);
+          m.frustumCulled = false;
+          m.userData["glows"] = true;
+          root.add(m);
+          glazed.push(m);
+        }
         if (stand.bank) {
           const made = new BufferGeometry();
           made.setAttribute("position", new BufferAttribute(new Float32Array(stand.bank.positions), 3));
@@ -719,9 +882,9 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
         at.push({ root, origin: stand.origin });
       }
       const used = new Set(things.map((t) => t.thing.model));
-      for (const [m, g] of geoms) if (!used.has(m)) (g.body.dispose(), g.foot?.dispose(), geoms.delete(m));
+      for (const [m, g] of geoms) if (!used.has(m)) ([g.body, g.foot, ...g.formed].forEach((b) => b && (disposeWireEdges(b), b.dispose())), geoms.delete(m));
     },
-    place(eye, l, t_s = null) {
+    place(eye, l, t_s = null, wire = { look: "lines" }) {
       for (const b of beats.values()) b.on.value = flashAt(b.l.flash_s, t_s, b.l.lit);
       for (const { root, origin } of at) root.position.set(origin[0] - eye[0], origin[1] - eye[1], origin[2] - eye[2]);
       // A floodlight's face is bright only to an eye in its beam: from behind or beside, what shows is the light its glass
@@ -730,15 +893,23 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
         const d: V3 = [eye[0] - b.at[0], eye[1] - b.at[1], eye[2] - b.at[2]];
         b.mesh.scale.setScalar(b.r_m * Math.sqrt(faceShare(b.l, b.aim, norm(d))));
       }
-      if (l !== look) {
-        look = l;
-        for (const p of parts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : ink;
+      const now = l === "wireframe" ? `${l}|${wireAskKey(wire)}` : l;
+      if (now !== look) {
+        look = now;
+        for (const g of glazed) g.visible = l === "true";
+        for (const p of parts) {
+          const round = p.mesh.geometry === ball;
+          if (!round) outline(p, inkLine, l === "3d");
+          if (l === "wireframe") wires.show(p.mesh, wire);
+          else wires.leave(p.mesh, l === "true" ? p.lit : round ? ink : paper);
+        }
       }
     },
     dispose() {
-      for (const g of geoms.values()) (g.body.dispose(), g.foot?.dispose());
-      for (const m of [whole, burnt, footing, lampMat, ink, inkWire, ...[...beats.values()].map((b) => b.mat)]) m.dispose();
+      for (const g of geoms.values()) for (const x of [g.body, g.foot, ...g.formed]) if (x) (disposeWireEdges(x), x.dispose());
+      for (const m of [...formedMats.values(), whole, burnt, footing, pane, lampMat, ink, paper, inkLine, ...[...beats.values()].map((b) => b.mat)]) m.dispose();
       ball.dispose();
+      wires.dispose();
     },
   };
 }

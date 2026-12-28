@@ -7,7 +7,7 @@
 import { systemOf } from "./address.ts";
 import type { Json } from "./json.ts";
 import { FUEL_FIELDS, KG_PER_T, fuelNow, shipRecordOf, tonnesWords, type FuelShip } from "./manifest.ts";
-import type { NavShip, ShipChoice } from "./route.ts";
+import { pushWords, type NavShip, type ShipChoice } from "./route.ts";
 
 export interface PartyShip {
   /** The construct's address. */
@@ -62,7 +62,7 @@ export const PARTY_CHOICE = "party";
 export function withPartyChoice<R extends ShipChoice>(rows: R[], party: PartyShip | null): (R | ShipChoice)[] {
   if (!party) return rows;
   const like = typeof party.nav === "string" ? rows.find((r) => r.id === party.nav) : undefined;
-  const drive = like?.drive ?? (typeof party.nav === "string" ? "" : rows.find((r) => r.ship === party.nav)?.drive ?? `${party.nav.accel_g} g`);
+  const drive = like?.drive ?? (typeof party.nav === "string" ? "" : rows.find((r) => r.ship === party.nav)?.drive ?? pushWords(party.nav.accel_g));
   return [{ id: PARTY_CHOICE, name: `${party.name} (the party's ship)`, drive, ...(typeof party.nav === "string" ? {} : { ship: party.nav }) } as ShipChoice, ...rows];
 }
 

@@ -52,6 +52,16 @@ fn live<'s>(st: &'s State, a: &Address) -> Result<&'s BTreeMap<String, Value>, S
 /// order from `a`'s side; refused, with the reason, when the two are not
 /// in one compound or a mount on the way has no `line` line.
 pub fn line_path(st: &State, a: &Address, b: &Address, line: &str) -> Result<Vec<Address>, String> {
+    path(st, a, b, Some(line))
+}
+
+/// As [`line_path`]; with no `line`, only that the two are held together.
+pub fn path(
+    st: &State,
+    a: &Address,
+    b: &Address,
+    line: Option<&str>,
+) -> Result<Vec<Address>, String> {
     live(st, a)?;
     live(st, b)?;
     if a == b {
@@ -65,13 +75,17 @@ pub fn line_path(st: &State, a: &Address, b: &Address, line: &str) -> Result<Vec
     let (ua, ub) = (up(a), up(b));
     let Some(meet) = ua.iter().find(|x| ub.contains(x)).cloned() else {
         return Err(format!(
-            "{a} and {b} are not mounted together at that second: mount one on the other (or both on a third) with a {line} line"
+            "{a} and {b} are not mounted together at that second: mount one on the other (or both on a third){}",
+            line.map(|l| format!(" with a {l} line")).unwrap_or_default()
         ));
     };
     let mut crossed: Vec<Address> = ua.iter().take_while(|x| **x != meet).cloned().collect();
     let mut theirs: Vec<Address> = ub.iter().take_while(|x| **x != meet).cloned().collect();
     theirs.reverse();
     crossed.extend(theirs);
+    let Some(line) = line else {
+        return Ok(crossed);
+    };
     for x in &crossed {
         let m = st
             .facts
@@ -120,13 +134,17 @@ pub fn later_write(ch: &Chronicle, at: UniverseTime, on: &[&Address], key: &str)
 /// Move `kg` of whole mass from `a` to `b` at `at` (the mass half of a
 /// transfer): one `construct.transfer` event, or nothing when neither
 /// construct has a `construct.mass`. Refused when only one has one (the
-/// kilograms would be made or lost) or the source has too little.
+/// kilograms would be made or lost), unless `lone`: the other's mass is then
+/// its build's, which follows its tanks by itself. Refused too when the
+/// source has too little.
+#[allow(clippy::too_many_arguments)]
 pub fn move_mass(
     universe: &mut Chronicle,
     a: &Address,
     b: &Address,
     kg: f64,
     what: &str,
+    lone: bool,
     at: UniverseTime,
     publisher: &Publisher,
 ) -> Result<Option<ContentHash>, String> {
@@ -140,30 +158,32 @@ pub fn move_mass(
     let st = universe.state_at(at);
     let ma = live(&st, a)?.get(MASS).and_then(num);
     let mb = live(&st, b)?.get(MASS).and_then(num);
-    let (ma, mb) = match (ma, mb) {
-        (None, None) => return Ok(None),
-        (Some(x), Some(y)) => (x, y),
-        (None, Some(_)) => {
-            return Err(format!(
-                "{a} has no {MASS}: give it one, so the {what} moved is not made from nothing"
-            ))
-        }
-        (Some(_), None) => {
-            return Err(format!(
-                "{b} has no {MASS}: give it one, so the {what} moved is not lost"
-            ))
-        }
-    };
-    if kg > ma {
+    if !lone && ma.is_some() != mb.is_some() {
+        let (x, end) = if ma.is_none() {
+            (a, "made from nothing")
+        } else {
+            (b, "lost")
+        };
+        return Err(format!(
+            "{x} has no {MASS}: give it one, so the {what} moved is not {end}"
+        ));
+    }
+    if ma.is_none() && mb.is_none() {
+        return Ok(None);
+    }
+    if let Some(ma) = ma.filter(|m| kg > *m) {
         return Err(format!(
             "{a} has {ma} kg in all, less than the {kg} kg of {what} asked for"
         ));
     }
     let mut set = BTreeMap::new();
-    for (x, m) in [(a, ma - kg), (b, mb + kg)] {
-        let mut row = BTreeMap::new();
-        row.insert(MASS.to_string(), Value::Float(m));
-        set.insert(x.clone(), row);
+    for (x, m) in [(a, ma.map(|m| m - kg)), (b, mb.map(|m| m + kg))] {
+        if let Some(m) = m {
+            set.insert(
+                x.clone(),
+                BTreeMap::from([(MASS.to_string(), Value::Float(m))]),
+            );
+        }
     }
     let mut data = BTreeMap::new();
     data.insert("what".to_string(), Value::Text(what.into()));

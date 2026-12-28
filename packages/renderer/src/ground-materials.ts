@@ -64,7 +64,7 @@ export const STRUCTURES: readonly Structure[] = [
   { name: "hard ice", tile: { per: "crack", count: 3, fallback_m: 2 }, relief: 0.02, surge: 0.3, surge_width: 0.05, dusty: 0.1, gloss: 0.5, rough_deg: 5 },
   { name: "firn and snow", tile: { per: "ripple", count: 3, fallback_m: 1.5 }, relief: 0.05, surge: 0.4, surge_width: 0.04, dusty: 0.3, gloss: 0.15, rough_deg: 10 },
   { name: "salt crust", tile: { per: "fixed", m: 0.8 }, relief: 0.04, surge: 0.5, surge_width: 0.06, dusty: 0.3, gloss: 0.1, rough_deg: 15 },
-  { name: "pitted regolith", tile: { per: "fixed", m: 0.7 }, relief: 0.05, surge: 1.8, surge_width: 0.05, dusty: 1, gloss: 0, rough_deg: 20 },
+  { name: "pitted regolith", tile: { per: "fixed", m: 0.7 }, relief: 0.035, surge: 1.8, surge_width: 0.05, dusty: 1, gloss: 0, rough_deg: 20 },
   { name: "crust", tile: { per: "fixed", m: 0.5 }, relief: 0.06, surge: 0.6, surge_width: 0.06, dusty: 0.4, gloss: 0.2, rough_deg: 15 },
   { name: "soil and litter", tile: { per: "fixed", m: 0.6 }, relief: 0.05, surge: 0.5, surge_width: 0.08, dusty: 0.3, gloss: 0, rough_deg: 15 },
   { name: "living mat", tile: { per: "fixed", m: 0.5 }, relief: 0.05, surge: 0.3, surge_width: 0.1, dusty: 0.1, gloss: 0.05, rough_deg: 10 },
@@ -224,6 +224,9 @@ function stones(seed: number, x: number, y: number, flat: number): number {
   return top;
 }
 
+/** A new small crater's depth over its width (Pike 1977, simple craters). */
+const PIT_NEW = 0.2;
+
 /** One structure's raw height at (x, y) in the unit square (any range; ranked afterwards). */
 export function structureHeight(kind: number, x: number, y: number): number {
   const s = 0x3c6ef372 + kind * 7919;
@@ -280,10 +283,21 @@ export function structureHeight(kind: number, x: number, y: number): number {
       return 1 - smooth(0, 0.08, c.f2 - c.f1) + 0.15 * fbm(s + 3, x, y, 16, 3);
     }
     case "pitted regolith": {
-      const c = cells(s, x, y, 10);
-      const r = 0.25 + 0.35 * unit24(mix32(c.id ^ 3));
-      const pit = unit24(c.id) < 0.45 ? (c.f1 < r ? -(1 - (c.f1 / r) ** 2) + 0.15 : 0.15 * smooth(r * 1.6, r, c.f1)) : 0;
-      return 0.3 * fbm(s + 4, x, y, 16, 4) + 0.6 * pit;
+      // Small craters of many sizes, more the smaller, over fine clods. Each is as deep for its width as the Moon's small
+      // ones are: a fifth when new (Pike 1977), worn down to a few hundredths; its rim stands a fifth of its depth.
+      // Heights are shares of the picture's width, so `relief` is their true range. (One size of pit, half as deep as
+      // wide or more, stood black at every sun under 40 degrees: a sieve, 27 Dec 2026.)
+      let h = 0.03 * fbm(s + 4, x, y, 16, 4);
+      for (const [q, n, share] of [[0, 3, 0.5], [1, 7, 0.45], [2, 16, 0.4]] as const) {
+        const c = cells(s + 7 * q, x, y, n);
+        if (unit24(c.id) > share) continue;
+        const r = 0.2 + 0.22 * unit24(mix32(c.id ^ 3));
+        const deep = PIT_NEW * (0.15 + 0.85 * unit24(mix32(c.id ^ 5)) ** 2) * ((2 * r) / n);
+        const t = c.f1 / r;
+        const rim = 0.2 * deep;
+        h += (t < 1 ? rim - (deep + rim) * (1 - t * t) : rim * (1 - smooth(1, 1.7, t))) * smooth(0, 0.3, c.f2 - c.f1);
+      }
+      return h;
     }
     case "crust": {
       const c = cells(s, x, y, 9);

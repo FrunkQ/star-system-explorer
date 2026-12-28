@@ -7,7 +7,7 @@
 use crate::protocol::*;
 use crate::Kernel;
 use serde_json::Value;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 fn root() -> PathBuf {
@@ -371,6 +371,25 @@ fn the_typescript_op_table_is_written() {
     let text = commands_reference();
     std::fs::write(&path, &text).unwrap();
     assert!(text.contains("\n## `local_stars`\n"));
+}
+
+/// The descriptions the browser kernel reads from a file (`op_read`),
+/// written from the table and left alone when nothing changed, so cargo has
+/// nothing to rebuild.
+#[test]
+fn the_op_notes_file_is_written() {
+    let mut notes = BTreeMap::new();
+    for d in Request::TABLE {
+        notes.insert(d.op.to_string(), d.doc);
+        for a in d.args.iter().filter(|a| !a.doc.is_empty()) {
+            notes.insert(format!("{}.{}", d.op, a.name), a.doc);
+        }
+    }
+    let text = serde_json::to_string_pretty(&notes).unwrap() + "\n";
+    let path = root().join(crate::op_read::OP_NOTES);
+    if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
+        std::fs::write(&path, text).unwrap();
+    }
 }
 
 /// The reference for every kernel command, written beside the TypeScript

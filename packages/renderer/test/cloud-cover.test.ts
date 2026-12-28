@@ -120,3 +120,30 @@ test("each deck's heights are the kernel's, cover-weighted", () => {
   assert.equal(h[0]!.top_m, 4000);
   assert.deepEqual(deckHeights([cell([layer(0.5, 0, 0)])] as never, 1), {}, "no heights read, none made up");
 });
+
+test("the pattern's slope over a pixel is the pattern's own change, not a difference between neighbours (OB1)", () => {
+  // A pixel that moves each way by a small step along its own direction: the slope from the octaves' gradients is what
+  // the pattern changes by over that step. The groups' warp is followed too, by the places it moves.
+  const e = 1e-4;
+  const dirs: [number, number, number][] = [[0.6, 0.64, 0.48], [-0.48, 0.6, 0.64]];
+  const warped = (q: [number, number, number]) => {
+    const at: [number, number, number][] = [];
+    coverDetail({ ...NUM, across: (p) => (at.push([...p]), [[0, 0, 0], [0, 0, 0]]) }, q, null);
+    return at;
+  };
+  for (let i = 0; i < 40; i++) {
+    const q: [number, number, number] = [51 + ((i * 0.618) % 7), 62 + ((i * 0.414) % 7), 73 + ((i * 0.732) % 7)];
+    const moved = (d: [number, number, number], s: number) => q.map((x, k) => x + s * d[k]!) as [number, number, number];
+    const ways = dirs.map((d) => [warped(moved(d, e)), warped(moved(d, -e))] as const);
+    let n = 0;
+    const got = coverDetail({ ...NUM, across: () => {
+      const k = n++;
+      const step = ways.map(([a, b]) => a[k]!.map((x, j) => (x - b[k]![j]!) / 2) as [number, number, number]);
+      return [step[0]!, step[1]!];
+    } }, q, null).slope;
+    dirs.forEach((d, w) => {
+      const want = (coverDetail(NUM, moved(d, e), null).value - coverDetail(NUM, moved(d, -e), null).value) / 2;
+      assert.ok(Math.abs(got[w]! - want) < 1e-3 * e + 1e-3 * Math.abs(want), `${got[w]} vs ${want}`);
+    });
+  }
+});

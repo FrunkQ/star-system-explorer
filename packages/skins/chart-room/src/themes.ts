@@ -29,7 +29,9 @@ export type Filter =
   | { kind: "grain"; strength: number }
   | { kind: "vignette"; strength: number }
   | { kind: "tint"; colour: string; strength: number }
-  | { kind: "flicker"; strength: number };
+  | { kind: "flicker"; strength: number }
+  /** The curved glass of a CRT: how curved is the viewer's own choice (ui-contract crt-glass.ts). */
+  | { kind: "glass" };
 
 /** The dark workbench (the mock-up's look): dark themes set it; light ones follow the theme with a blue blueprint. */
 export const DARK_BENCH: Readonly<Record<string, string>> = {

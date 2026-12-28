@@ -2,7 +2,7 @@
 // selection made on the chart reaches the card and the ruler.
 import { withChoice, type AppliedEdit, type ChangeRequest, type DeriveRef, type Workspace } from "../../ui-contract/src/index.ts";
 import { untrack } from "svelte";
-import { pictureNow, ageYears, atAge, clockRate, clockStarting, emptyPlaybook, followTime, fromYears, lookAt, makeNow, PRESENT_S, stepBy, stoppedAt, withRate, YEAR_SECONDS, type SessionClock } from "../../ui-contract/src/index.ts";
+import { pictureNow, ageYears, atAge, clockRate, clockStarting, emptyPlaybook, followTime, fromYears, lookAt, makeNowAt, PRESENT_S, stepBy, stoppedAt, withRate, YEAR_SECONDS, type SessionClock } from "../../ui-contract/src/index.ts";
 
 // The picture time (CLK4), so a held, stepped picture and the campaign clock stay one.
 const wallNow = () => pictureNow();
@@ -55,6 +55,7 @@ export function createWorkspace(age_yr: number): Workspace {
     metered: null,
     zoom: null,
     zoomAsk: null,
+    airAsk: null,
     blendAsk: null,
     requests: [],
     changes: { adopted: [], draft: null },
@@ -99,7 +100,7 @@ export function createWorkspace(age_yr: number): Workspace {
       put(clockRate(untrack(() => ws.time!), rate));
     },
     setCampaignNow(yr: number) {
-      put(makeNow(untrack(() => ws.time!), atAge(untrack(() => ws.birth_s) ?? PRESENT_S, yr)));
+      put(makeNowAt(untrack(() => ws.time!), untrack(() => ws.birth_s) ?? PRESENT_S, yr));
     },
     party: null,
     setParty(p) {

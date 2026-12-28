@@ -44,6 +44,16 @@ fn store_of(r: &sse_reference::Reference, fuel: &str) -> Option<Vec<StoredPart>>
     (!out.is_empty()).then_some(out)
 }
 
+/// How cold a fuel is kept: that of its reactant that takes the most room,
+/// where the sheet says.
+fn stored_k(r: &sse_reference::Reference, fuel: &str) -> Option<f64> {
+    let room = |s: &sse_nav::mix::Store| s.share / s.kg_m3;
+    sse_nav::mix::stores(r, fuel)?
+        .iter()
+        .max_by(|a, b| room(a).total_cmp(&room(b)))?
+        .at_k
+}
+
 fn alloy_of(r: &sse_reference::Reference, id: &str) -> Option<Alloy> {
     let a = row(r, "mixtures", id)?;
     let num = |k: &str| a.get(k).and_then(|x| x["v"].as_f64());
@@ -159,6 +169,17 @@ pub(crate) fn answer(
         let (list, bands) = sensors_of(&ship.sensors, &parts.sensor_kinds);
         out["sensors"] = J::Array(list);
         out["bands"] = json!(bands);
+    }
+    if let Some(r) = &recipe {
+        let jets = build::jets(r, parts);
+        if !jets.is_empty() {
+            out["jets"] = json!(jets);
+        }
+        let cold = |fuel: &str| stored_k(reference, fuel);
+        let skins = sse_nav::skins::skins(r, parts, needs.radiator_k, &cold);
+        if !skins.is_empty() {
+            out["skins"] = json!(skins);
+        }
     }
     if let Some(t) = totals {
         out["totals"] = serde_json::to_value(t).expect("totals");
@@ -472,6 +493,7 @@ impl crate::Kernel {
             wares,
             aloft_bar,
             fill,
+            links,
         }: crate::protocol::args::BaseSums,
     ) -> Result<Response, Response> {
         let (mut open, c) = match &world {
@@ -558,6 +580,8 @@ impl crate::Kernel {
                 .as_ref()
                 .and_then(|s| mole_of(&self.observe.reference, &s.air)),
             afloat,
+            links,
+            star_distance_m: open.star_distance_m,
         };
         let s = sse_nav::base::base_sums(
             rules,
@@ -613,15 +637,20 @@ impl crate::Kernel {
     /// that draws from them.
     pub(crate) fn settings_in_force(
         &self,
-        crate::protocol::args::SettingsInForce { keys }: crate::protocol::args::SettingsInForce,
+        crate::protocol::args::SettingsInForce { keys, every }: crate::protocol::args::SettingsInForce,
     ) -> Result<Response, Response> {
         let p = sse_physics::now().ok_or_else(|| err("no_stack", "no packs are in force"))?;
         Ok(Response::SettingsAre {
             settings: keys
                 .into_iter()
                 .filter_map(|k| {
-                    let v = serde_json::to_value(p.settings(&k)?).ok()?;
-                    Some((k, v))
+                    let v = if every == Some(true) {
+                        let all: Vec<_> = p.settings_all(&k).iter().map(|(_, v)| v).collect();
+                        serde_json::to_value((!all.is_empty()).then_some(all)?)
+                    } else {
+                        serde_json::to_value(p.settings(&k)?)
+                    };
+                    Some((k, v.ok()?))
                 })
                 .collect(),
         })
@@ -669,6 +698,10 @@ impl crate::Kernel {
             co2_share: c.gases.get("co2").copied(),
             open_water: Some(c.liquid.as_deref() == Some("water") && c.ocean_fraction > 0.0),
             ground_ice: Some(c.ground_ice_kg_m2.get("h2o").is_some_and(|m| *m > 0.0)),
+            star_distance_m: b
+                .star_au
+                .or(b.orbit.as_ref().map(|o| o.a_au))
+                .map(|au| au * sse_core::sheet::AU),
         };
         Ok((open, c))
     }
@@ -688,4 +721,5 @@ struct OpenGround {
     co2_share: Option<f64>,
     open_water: Option<bool>,
     ground_ice: Option<bool>,
+    star_distance_m: Option<f64>,
 }

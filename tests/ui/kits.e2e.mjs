@@ -6,7 +6,7 @@
 // palette chosen on the card recolours the screen. Desktop and phone sizes.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { desk, openCard } from "./nav.mjs";
+import { desk, openCard, pressSeen } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -97,7 +97,7 @@ try {
   const atlas = desktop.locator(`[data-player-atlas="${hauler.edition}"]`);
   await atlas.waitFor({ timeout: 20000 });
   const before = await atlas.locator("article[data-atlas-page] h1").innerText();
-  await atlas.locator('[data-kit-control="step"]').last().click();
+  await pressSeen(desktop, atlas.locator('[data-kit-control="step"]').last());
   await desktop.waitForFunction((b) => document.querySelector("[data-player-atlas] article[data-atlas-page] h1")?.textContent !== b, before, { timeout: 5000 });
   // Hauler shows keys: B steps back.
   await atlas.locator("article[data-atlas-page] h1").focus();

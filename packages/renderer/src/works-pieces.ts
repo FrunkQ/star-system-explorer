@@ -4,13 +4,15 @@
 // columns, compressors, a vent stack, pipe racks, a well head, a crusher with its belt, and a furnace hall. Sizes are for
 // the picture (fudge register, BM2-works); what a store holds is the kernel's figure. Pure numbers.
 import type { RoomTone } from "../../ui-contract/src/index.ts";
+import { plainRock } from "./mined-rock.ts";
 import { sharesOf, type MassRoom } from "./room-masses.ts";
 import type { Piece } from "./ship-design.ts";
 
 type P2 = [number, number];
+type V3 = [number, number, number];
 
 /** The parts this file draws, by their shape's `roof`. */
-export const WORKS = ["ball", "silo", "columns", "compressors", "flare", "rack", "wellhead", "crusher", "furnace", "tower", "terrace", "dome", "rock", "hoop"] as const;
+export const WORKS = ["ball", "silo", "columns", "compressors", "flare", "rack", "wellhead", "crusher", "furnace", "tower", "terrace", "dome", "rock", "hoop", "lift", "aerial-dish", "aerial-mast", "aerial-panels", "aerial-radome"] as const;
 export const isWorks = (roof: string | undefined): boolean => (WORKS as readonly string[]).includes(roof ?? "");
 
 /** Metres from one floor of a tower to the next, at the least, and the most bands of windows drawn up one. */
@@ -25,18 +27,38 @@ const BALL: P2[] = Array.from({ length: 13 }, (_, i) => {
   return [Math.sin(a), Math.cos(a)];
 });
 
-/** How far out a small asteroid's face is at a share `t` of the way along it and a clock (0 up, 90 to +y), as a share of its
- * radius: a worn lump with a flat at each end. Drawn, and what is strapped round it is set out, from this one shape. */
-export function rockShare(t: number, clock_deg: number): number {
-  const a = (clock_deg * Math.PI) / 180;
-  const x = 2 * t - 1;
-  // Its ends are cut flat at a little over half its width. Every outline stays convex: a corner in would not be drawn.
-  const round = Math.sqrt(1 - 0.52 * x * x);
-  return round * (0.84 + 0.09 * Math.cos(2 * a + 1.4 * x) + 0.04 * Math.cos(3 * a - 1.3 + 2.2 * x) + 0.03 * Math.sin(5 * x + 0.4));
+/** How steeply a ball's wall leans in at one of its rings, so that light runs over the joins. */
+const ballSlope = (i: number) => Math.max(-50, Math.min(50, Math.tan(-Math.PI / 2 + (Math.PI * i) / 12)));
+
+/** Where a clear dome's ribs meet, from its foot up: node `i` round it on ring `k`, about its middle and above its foot. */
+export function domeNode(s: { radius_m: number; length_m: number }, i: number, k: number): [number, number, number] {
+  const [w, T] = [s.radius_m, s.length_m];
+  // Part of a ball, so that the air under it pulls every rib alike.
+  const R = (w * w + T * T) / (2 * T);
+  const up = Math.asin(w / R) * (T > w ? -1 : 1) + (T > w ? Math.PI : 0);
+  const a = up * (1 - k / RIBS.up);
+  const round = (2 * Math.PI * (i + (k % 2) / 2)) / RIBS.round;
+  return [T - R + R * Math.cos(a), R * Math.sin(a) * Math.cos(round), R * Math.sin(a) * Math.sin(round)];
 }
-/** The rock's corners round and rings along, and a hoop's sections and legs. */
-const ROCK = { round: 28, along: 18, boulders: 44, bare: [0.06, 0.22, 0.4, 0.6, 0.78, 0.94] } as const;
+/** Its panes, each the three nodes at its corners. */
+export function domePanes(s: { radius_m: number; length_m: number }): [number, number, number][][] {
+  const out: [number, number, number][][] = [];
+  for (let k = 0; k < RIBS.up; k++)
+    for (let i = 0; i < RIBS.round; i++) {
+      out.push([domeNode(s, i, k), domeNode(s, i + 1, k), domeNode(s, k % 2 ? i + 1 : i, k + 1)]);
+      if (k + 1 < RIBS.up) out.push([domeNode(s, i, k + 1), domeNode(s, k % 2 ? i : i + 1, k), domeNode(s, i + 1, k + 1)]);
+    }
+  return out;
+}
+
+/** A hoop's sections and legs. */
 const HOOP = { round: 36, legs: 9 } as const;
+/** How many lifts stand in a pit, and how far up each its cage is. */
+const LIFT = { towers: 3, cages: [0.12, 0.62, 0.34] } as const;
+
+/** A steerable dish, as shares of its radius: how far under its top its middle rides, how deep its bowl is and how many ribs hold it;
+ * how far up it looks; and the least radius, m, that has a hut of its own (fudge register, BM7-aerials). */
+const AERIAL = { over: 1, deep: 0.34, up_deg: 52, ribs: 12, hut_m: 2.5 } as const;
 
 export function worksPieces(r: MassRoom): Piece[] {
   const s = r.shape;
@@ -47,9 +69,12 @@ export function worksPieces(r: MassRoom): Piece[] {
   const put = (y: number, z: number): P2 => (q === 0 ? [y, z] : q === 1 ? [z, -y] : q === 2 ? [-y, -z] : [-z, y]);
   const lying = q % 2 === 0;
   /** An upright round thing, heights above the ground. */
-  const can = (y: number, z: number, x0: number, x1: number, r0: number, r1 = r0, tone?: RoomTone, sides = 16) => {
+  const can = (y: number, z: number, x0: number, x1: number, r0: number, r1 = r0, tone?: RoomTone, sides = 16, slopes?: P2) => {
     const [dy, dz] = put(y, z);
-    out.push({ ...r.own, shape: "body", x0: r.foot + x0, x1: r.foot + x1, r0, r1, y: r.y + dy, z: r.z + dz, sides, ...r.toned(tone) });
+    // Ten sides or more stand for a round wall: lit as one curve, not as flats.
+    const slope = (r0 - r1) / Math.max(x1 - x0, 1e-6);
+    const faces = sides < 10 ? { sides } : { band: { slope0: slopes?.[0] ?? slope, slope1: slopes?.[1] ?? slope, lid0: true, lid1: true, round: 40 } };
+    out.push({ ...r.own, shape: "body", x0: r.foot + x0, x1: r.foot + x1, r0, r1, y: r.y + dy, z: r.z + dz, ...faces, ...r.toned(tone) });
   };
   /** A box, its top moved by `slope`: a belt that climbs, or a leg that leans. */
   const box = (y0: number, y1: number, z0: number, z1: number, x0: number, x1: number, tone?: RoomTone, slope: P2 = [0, 0]) => {
@@ -84,10 +109,155 @@ export function worksPieces(r: MassRoom): Piece[] {
     for (const x of floors) box(y0 - thick, y1 + thick, z0 - thick, z1 + thick, x - 0.12, x, "trim");
   };
 
+  /** A round thing about any line: from `a` to `b`, each [height, across, along], turned as finely as the part is. */
+  const [ct, st] = [Math.cos((r.turn_deg * Math.PI) / 180), Math.sin((r.turn_deg * Math.PI) / 180)];
+  const swing = ([x, y, z]: V3): V3 => [x, y * ct + z * st, -y * st + z * ct];
+  const rod = (from: V3, to: V3, r0: number, r1 = r0, tone?: RoomTone, bowl = false) => {
+    const [a, b] = [swing(from), swing(to)];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1;
+    const dir = [0, 1, 2].map((i) => (b[i]! - a[i]!) / l) as V3;
+    const mid = [0, 1, 2].map((i) => (a[i]! + b[i]!) / 2) as V3;
+    const big = Math.max(r0, r1);
+    const up = (Math.abs(dir[0]) * l) / 2 + big * Math.sqrt(Math.max(0, 1 - dir[0] ** 2));
+    const side = (Math.hypot(dir[1], dir[2]) * l) / 2 + big;
+    out.push({ ...r.own, shape: "body", x0: r.foot + mid[0] - up, x1: r.foot + mid[0] + up, r0: side, r1: side, y: r.y + mid[1], z: r.z + mid[2], aimed: { dir, from: -l / 2, to: l / 2, r0, r1, ...(bowl ? { bowl } : {}) }, ...r.toned(tone) });
+  };
+
+  if (s.roof === "aerial-dish") {
+    // A dish that turns to follow what it talks to: a pedestal, a head that turns on it, arms either side of the bowl's
+    // back with a counterweight behind, and the small horn it looks at held out on legs. A real antenna's proportions.
+    const [hub, lean] = [T - AERIAL.over * w, (AERIAL.up_deg * Math.PI) / 180];
+    const face: V3 = [Math.sin(lean), 0, Math.cos(lean)];
+    const over: V3 = [Math.cos(lean), 0, -Math.sin(lean)];
+    /** So far out along where it looks, so far up its face, so far to the side. */
+    const at = (a: number, u: number, side: number): V3 => [hub + a * face[0] + u * over[0], side, a * face[2] + u * over[2]];
+    const post = Math.max(0.12, 0.2 * w);
+    can(0, 0, 0, 0.12 * w, 0.42 * w, 0.42 * w, "trim", 8);
+    can(0, 0, 0.12 * w, hub - 0.34 * w, 1.15 * post, 0.85 * post);
+    can(0, 0, hub - 0.36 * w, hub - 0.26 * w, 1.25 * post, 1.25 * post, "trim");
+    for (const y of [-1, 1]) {
+      rod([hub - 0.3 * w, y * 0.16 * w, 0], [hub + 0.06 * w, y * 0.16 * w, 0], 0.05 * w, 0.05 * w, "trim");
+      rod(at(0, 0, y * 0.16 * w), at(-0.42 * w, 0, y * 0.12 * w), 0.045 * w, 0.045 * w, "trim");
+    }
+    rod(at(-0.5 * w, 0, 0), at(-0.32 * w, 0, 0), 0.15 * w, 0.15 * w, "trim");
+    rod(at(0, 0, -0.2 * w), at(0, 0, 0.2 * w), 0.05 * w, 0.05 * w, "trim");
+    // The bowl, on a frame of ribs out from its hub.
+    const [back, deep] = [0.16 * w, AERIAL.deep * w];
+    rod(at(-0.06 * w, 0, 0), at(back, 0, 0), 0.24 * w, 0.2 * w, "trim");
+    for (let i = 0; i < AERIAL.ribs; i++) {
+      const a = (2 * Math.PI * i) / AERIAL.ribs;
+      rod(at(0.02 * w, 0.2 * w * Math.cos(a), 0.2 * w * Math.sin(a)), at(back + 0.5 * deep, 0.8 * w * Math.cos(a), 0.8 * w * Math.sin(a)), 0.014 * w, 0.014 * w, "trim");
+    }
+    rod(at(back, 0, 0), at(back + deep, 0, 0), 0, w, "light", true);
+    // Where the bowl brings it all together.
+    const focus = back + w ** 2 / (4 * deep);
+    for (let i = 0; i < 4; i++) {
+      const a = (Math.PI * (i + 0.5)) / 2;
+      const k = 0.62;
+      rod(at(back + deep * k * k, k * w * Math.cos(a), k * w * Math.sin(a)), at(focus - 0.02 * w, 0.05 * w * Math.cos(a), 0.05 * w * Math.sin(a)), 0.012 * w, 0.012 * w, "trim");
+    }
+    rod(at(focus - 0.08 * w, 0, 0), at(focus + 0.08 * w, 0, 0), 0.05 * w, 0.085 * w, "trim");
+    rod(at(back, 0, 0), at(back + 0.2 * w, 0, 0), 0.07 * w, 0.03 * w);
+    // The hut its receiver is in, and a door to it; a small one's is in the building it is wired to.
+    if (w < AERIAL.hut_m) return out;
+    box(0.5 * w, 0.5 * w + 2.4, -1.6, 1.6, 0, 2.5);
+    box(0.5 * w + 2.4, 0.5 * w + 2.46, -0.5, 0.5, 0, 2.05, "dark");
+    box(0.5 * w - 0.1, 0.5 * w + 2.5, -1.7, 1.7, 2.5, 2.65, "trim");
+    return out;
+  }
+  if (s.roof === "aerial-mast") {
+    // A lattice mast: whips on its head, drums that talk to the next hill, and flat panels that talk to anyone about.
+    const legs = [0, 1, 2].map((i) => [Math.cos((2 * Math.PI * i) / 3), Math.sin((2 * Math.PI * i) / 3)] as P2);
+    const top = 0.8 * T;
+    const wide = (x: number) => 0.62 * w * (1 - 0.72 * (x / top));
+    const leg = (i: number, x: number): V3 => [x, wide(x) * legs[i % 3]![0], wide(x) * legs[i % 3]![1]];
+    for (const [y, z] of legs) can(0.62 * w * y, 0.62 * w * z, 0, 0.3, 0.32, 0.32, "trim", 8);
+    const bays = Math.max(4, Math.round(top / 2.4));
+    for (let i = 0; i < 3; i++) {
+      rod(leg(i, 0), leg(i, top), 0.07, 0.05, "trim");
+      for (let k = 0; k < bays; k++) {
+        const [lo, hi] = [(k * top) / bays, ((k + 1) * top) / bays];
+        rod(k % 2 ? leg(i + 1, lo) : leg(i, lo), k % 2 ? leg(i, hi) : leg(i + 1, hi), 0.028, 0.028, "trim");
+        rod(leg(i, hi), leg(i + 1, hi), 0.028, 0.028, "trim");
+      }
+    }
+    can(0, 0, top - 0.1, top + 0.05, 0.75, 0.75, "trim", 12);
+    for (const [y, z, tall] of [[0, 0, 1], [0.55, 0.1, 0.62], [-0.35, 0.45, 0.74], [-0.2, -0.55, 0.5]] as const) can(y, z, top, top + tall * (T - top), 0.045, 0.018, "light", 6);
+    // Drums and panels, each looking its own way.
+    for (const [share, turn, big] of [[0.86, 40, 0.75], [0.74, 200, 0.95], [0.6, 310, 0.6], [0.66, 110, 0.5]] as const) {
+      const a = (turn * Math.PI) / 180;
+      const [c, n, off] = [Math.cos(a), Math.sin(a), wide(share * top) * 0.7];
+      rod([share * top, off * c, off * n], [share * top, (off + 0.35) * c, (off + 0.35) * n], 0.06, 0.06, "trim");
+      rod([share * top, (off + 0.35) * c, (off + 0.35) * n], [share * top, (off + 0.35 + 0.8 * big) * c, (off + 0.35 + 0.8 * big) * n], big, big, "light");
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = (2 * Math.PI * (i + 0.5)) / 3;
+      const off = wide(0.95 * top) + 0.45;
+      for (const side of [-0.32, 0.32]) rod([0.88 * top, off * Math.cos(a) - side * Math.sin(a), off * Math.sin(a) + side * Math.cos(a)], [0.88 * top + 2.1, off * Math.cos(a) - side * Math.sin(a), off * Math.sin(a) + side * Math.cos(a)], 0.14, 0.14, "light");
+    }
+    box(0.75 * w, 0.75 * w + 1.1, -0.8, 0.8, 0, 1.7);
+    box(0.75 * w - 0.05, 0.75 * w + 1.15, -0.85, 0.85, 1.7, 1.8, "trim");
+    return out;
+  }
+  if (s.roof === "aerial-panels") {
+    // A phased array: a flat face of many small aerials that looks about without turning, leant back on its frame.
+    const back = 0.42 * T;
+    const [y0, y1, foot] = [-0.6 * w, -0.6 * w + 0.5, 0.9];
+    for (const z of [-0.8, -0.27, 0.27, 0.8]) {
+      box(y1 - 0.1, y1 + 0.1, z * h - 0.1, z * h + 0.1, 0, foot + 0.4, "trim");
+      box(0.8 * w - 0.1, 0.8 * w + 0.1, z * h - 0.1, z * h + 0.1, 0, 0.78 * T, "trim", [y1 + 0.74 * back - 0.8 * w, 0]);
+      box(y1, 0.8 * w, z * h - 0.08, z * h + 0.08, 0, 0.16, "trim");
+    }
+    box(y0, y1, -h, h, foot, T, "trim", [back, 0]);
+    const [cols, rows] = [6, 4];
+    const [dz, dx] = [(2 * h) / cols, (T - foot) / rows];
+    for (let i = 0; i < rows; i++) {
+      const [lo, hi] = [foot + i * dx + 0.09, foot + (i + 1) * dx - 0.09];
+      const lean = (x: number) => (back * (x - foot)) / (T - foot);
+      for (let k = 0; k < cols; k++) box(y0 - 0.12 + lean(lo), y0 + 0.02 + lean(lo), -h + k * dz + 0.09, -h + (k + 1) * dz - 0.09, lo, hi, "light", [lean(hi) - lean(lo), 0]);
+    }
+    return out;
+  }
+  if (s.roof === "aerial-radome") {
+    // A ball that keeps the weather, and prying eyes, off the dish inside: which way it looks is nobody's business.
+    const base = Math.max(1.2, 0.35 * w);
+    const [R, sit] = [w, 0.72];
+    const mid = base + sit * R;
+    can(0, 0, 0, base, 0.78 * R, 0.76 * R);
+    can(0, 0, base - 0.25, base + 0.05, 0.84 * R, 0.84 * R, "trim");
+    box(0.7 * R, 0.8 * R + 0.1, -0.55, 0.55, 0, Math.min(2.1, base - 0.3), "dark");
+    const rings = 12;
+    const from = Math.asin(-sit);
+    const lat = (i: number) => from + ((Math.PI / 2 - from) * i) / rings;
+    for (let i = 0; i < rings; i++) {
+      const [a, b] = [lat(i), lat(i + 1)];
+      const slope = (x: number) => Math.max(-50, Math.min(50, Math.tan(x)));
+      can(0, 0, mid + R * Math.sin(a), mid + R * Math.sin(b), Math.max(0.02, R * Math.cos(a)), Math.max(0.02, R * Math.cos(b)), "light", 24, [slope(a), slope(b)]);
+    }
+    // The seams between its panels: triangles all the way up.
+    const node = (i: number, k: number): V3 => {
+      const [a, t] = [from + ((Math.PI / 2 - from) * k) / 5, (2 * Math.PI * (i + (k % 2) / 2)) / 10];
+      return [mid + 1.004 * R * Math.sin(a), 1.004 * R * Math.cos(a) * Math.cos(t), 1.004 * R * Math.cos(a) * Math.sin(t)];
+    };
+    const seam = Math.max(0.025, 0.007 * R);
+    for (let k = 0; k < 5; k++)
+      for (let i = 0; i < 10; i++) {
+        arc(node(i, k), node(k % 2 ? i + 1 : i, k + 1));
+        if (k < 4) (arc(node(i, k), node(k % 2 ? i : i - 1, k + 1)), arc(node(i, k + 1), node(i + 1, k + 1)));
+      }
+    function arc(p: V3, q: V3): void {
+      // Two lengths to a seam, bent at the middle to keep to the ball.
+      const m = p.map((x, i) => (x + q[i]!) / 2 - (i ? 0 : mid)) as V3;
+      const l = Math.hypot(...m) || 1;
+      const bent: V3 = [mid + (1.004 * R * m[0]) / l, (1.004 * R * m[1]) / l, (1.004 * R * m[2]) / l];
+      (rod(p, bent, seam, seam, "trim"), rod(bent, q, seam, seam, "trim"));
+    }
+    return out;
+  }
   if (s.roof === "ball") {
     // High pressure asks for a ball: the same wall holds most, evenly. On legs, with a stair and its valves on top.
     const mid = T - w;
-    for (let i = 0; i + 1 < BALL.length; i++) can(0, 0, mid + BALL[i]![0] * w, mid + BALL[i + 1]![0] * w, Math.max(0.02, BALL[i]![1] * w), Math.max(0.02, BALL[i + 1]![1] * w), undefined, 24);
+    for (let i = 0; i + 1 < BALL.length; i++) can(0, 0, mid + BALL[i]![0] * w, mid + BALL[i + 1]![0] * w, Math.max(0.02, BALL[i]![1] * w), Math.max(0.02, BALL[i + 1]![1] * w), undefined, 24, [ballSlope(i), ballSlope(i + 1)]);
     can(0, 0, mid - 0.05 * w, mid + 0.05 * w, 1.012 * w, 1.012 * w, "trim", 24);
     const legs = Math.max(6, Math.round(w * 1.3));
     for (let i = 0; i < legs; i++) {
@@ -192,6 +362,28 @@ export function worksPieces(r: MassRoom): Piece[] {
     box(-0.5 * w, 0.5 * w, -0.35 * h, 0.05 * h, 0, up);
     box(-0.55 * w, 0.55 * w, -0.38 * h, 0.08 * h, up, up + 0.4, "trim");
     for (const k of [0.3, 0.6]) for (const y of [-0.25, 0.25]) box(y * w - 0.7, y * w + 0.7, -0.35 * h - 0.06, -0.35 * h, k * up, k * up + 1.2, "dark");
+    // What a person uses, at a person's size: doors at its foot, and landings up both sides with a rail and stairs between.
+    const [a0, a1] = [-0.35 * h, 0.05 * h];
+    for (const y of [-0.5 * w, 0.5 * w]) {
+      const out = Math.sign(y);
+      const side = (d0: number, d1: number, za: number, zb: number, x0: number, x1: number, tone: RoomTone, slope: P2 = [0, 0]) => box(Math.min(y + out * d0, y + out * d1), Math.max(y + out * d0, y + out * d1), za, zb, x0, x1, tone, slope);
+      side(-0.05, 0.1, a0 + 0.9, a0 + 2.5, 0, 2.5, "trim");
+      side(-0.05, 0.14, a0 + 1.1, a0 + 2.3, 0.1, 2.3, "dark");
+      const floors = Math.max(1, Math.floor(up / 3.6));
+      const each = up / (floors + 0.35);
+      for (let k = 1; k <= floors; k++) {
+        const x = k * each;
+        side(0, 1.3, a0, a1, x - 0.12, x, "trim");
+        for (const t of [0.55, 1.1]) side(1.22, 1.28, a0, a1, x + t - 0.05, x + t, "trim");
+        const posts = Math.max(2, Math.round((a1 - a0) / 1.8));
+        for (let i = 0; i <= posts; i++) side(1.22, 1.28, a0 + (i / posts) * (a1 - a0 - 0.06), a0 + (i / posts) * (a1 - a0 - 0.06) + 0.06, x, x + 1.1, "trim");
+        // A flight up from the floor below, the other way about on each.
+        const run = Math.min(a1 - a0 - 1.2, 0.9 * each);
+        const from = k % 2 ? a1 - 0.6 : a0;
+        side(0.35, 1.15, from, from + 0.35, x - each, x - 0.12, "trim", [0, k % 2 ? -run : run]);
+        side(-0.05, 0.06, a0 + 0.3 * (a1 - a0), a0 + 0.3 * (a1 - a0) + 1.2, x + 0.9, x + 1.9, "dark");
+      }
+    }
     box(-0.14 * w, 0.14 * w, -0.62 * h, -0.62 * h + 2.2, 2.4, 0.9 * up, "trim", [0, 0.27 * h]);
     // The belt out: a long climb on trestles to the tower at the far end.
     const [z0, z1, t0, t1] = [0.02 * h, 0.8 * h, 0.3 * up, 0.92 * T];
@@ -226,24 +418,51 @@ export function worksPieces(r: MassRoom): Piece[] {
     return out;
   }
   if (s.roof === "rock") {
-    const ring = (t: number): P2[] =>
-      Array.from({ length: ROCK.round }, (_, i) => {
-        const a = (2 * Math.PI * i) / ROCK.round;
-        const at = w * rockShare(t, 90 - (360 * i) / ROCK.round);
-        return [at * Math.cos(a), at * Math.sin(a)];
-      });
-    for (let k = 0; k < ROCK.along; k++) out.push({ ...r.own, shape: "body", x0: r.foot + (T * k) / ROCK.along, x1: r.foot + (T * (k + 1)) / ROCK.along, r0: w, r1: w, y: r.y, z: r.z, sides: ROCK.round, prism: { foot: ring(k / ROCK.along), head: ring((k + 1) / ROCK.along) }, ...r.toned("soil") });
-    // Boulders half sunk in its face, between where belts go.
-    for (let i = 0; i < ROCK.boulders; i++) {
-      const [a, b, c] = [1, 2, 3].map((k) => (Math.sin((i + 1) * 12.9898 * k + k) * 43758.5453) % 1).map(Math.abs) as [number, number, number];
-      const t = ROCK.bare[i % ROCK.bare.length]! + 0.05 * (a - 0.5);
-      const size = w * (0.035 + 0.075 * b * b);
-      const clock = 360 * c;
-      const at = w * rockShare(t, clock) - 0.45 * size;
-      const [y, z] = [at * Math.sin((clock * Math.PI) / 180), at * Math.cos((clock * Math.PI) / 180)];
-      const o = (k: number): P2[] => Array.from({ length: 7 }, (_, j) => [y + size * k * (0.85 + 0.15 * Math.cos(2 * j + i)) * Math.cos((2 * Math.PI * j) / 7 + i), z + size * k * (0.85 + 0.15 * Math.cos(2 * j + i)) * Math.sin((2 * Math.PI * j) / 7 + i)]);
-      for (const [p, q, f, h] of [[-0.9, -0.35, 0.45, 1], [-0.35, 0.4, 1, 0.9], [0.4, 0.8, 0.9, 0.4]] as const) out.push({ ...r.own, shape: "body", x0: r.foot + t * T + p * size, x1: r.foot + t * T + q * size, r0: size, r1: size, y: r.y, z: r.z, sides: 7, prism: { foot: o(f), head: o(h) }, ...r.toned("soil") });
+    out.push({ ...r.own, shape: "body", x0: r.foot, x1: r.foot + T, r0: w, r1: w, y: r.y, z: r.z, rock: r.rock ?? plainRock(T, w), ...r.toned("soil") });
+    return out;
+  }
+  if (s.roof === "lift") {
+    // Lifts down a pit: frames of open steel from its floor up past its rim, tied to each other above it, a cage in each.
+    const [side, post] = [Math.max(1.4, 0.16 * w), Math.max(0.09, 0.012 * w)];
+    const ring = w - side;
+    const step = Math.max(2 * side, T / 14);
+    const n = Math.max(3, Math.floor(T / step));
+    const tall = T / n;
+    const tops: P2[] = [];
+    for (let i = 0; i < LIFT.towers; i++) {
+      const a = (2 * Math.PI * i) / LIFT.towers;
+      const [cy, cz] = [ring * Math.sin(a), ring * Math.cos(a)];
+      tops.push([cy, cz]);
+      const at: P2[] = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [cy + side * u!, cz + side * v!]);
+      for (const [y, z] of at) box(y - post, y + post, z - post, z + post, 0, T, "trim");
+      for (let k = 0; k < n; k++)
+        at.forEach(([y, z], q) => {
+          const [ty, tz] = at[(q + 1) % 4]!;
+          // A brace corner to corner on each face, the other way about on each floor, and a rail at its head.
+          const [from, to] = k % 2 ? [[ty, tz], [y, z]] : [[y, z], [ty, tz]];
+          box(from![0]! - 0.6 * post, from![0]! + 0.6 * post, from![1]! - 0.6 * post, from![1]! + 0.6 * post, k * tall, (k + 1) * tall, "trim", [to![0]! - from![0]!, to![1]! - from![1]!]);
+          box(Math.min(y, ty) - post, Math.max(y, ty) + post, Math.min(z, tz) - post, Math.max(z, tz) + post, (k + 1) * tall - 2 * post, (k + 1) * tall, "trim");
+        });
+      const car = T * LIFT.cages[i % LIFT.cages.length]!;
+      box(cy - 0.8 * side, cy + 0.8 * side, cz - 0.8 * side, cz + 0.8 * side, car, car + 1.8 * side, "light");
+      box(cy - 0.82 * side, cy + 0.82 * side, cz - 0.82 * side, cz + 0.82 * side, car + 0.7 * side, car + 1.2 * side, "glass");
+      // The winding house on its head.
+      box(cy - 1.15 * side, cy + 1.15 * side, cz - 1.15 * side, cz + 1.15 * side, T, T + 1.1 * side);
+      box(cy - 1.2 * side, cy + 1.2 * side, cz - 1.2 * side, cz + 1.2 * side, T + 1.1 * side, T + 1.25 * side, "trim");
     }
+    // A bridge from head to head.
+    const head = T - tall;
+    tops.forEach(([y0, z0], i) => {
+      const [y1, z1] = tops[(i + 1) % tops.length]!;
+      const l = Math.hypot(y1 - y0, z1 - z0);
+      const [u, v] = [((y1 - y0) / l) * 0.45 * side, ((z1 - z0) / l) * 0.45 * side];
+      const deck = (x0: number, x1: number, k: number) => {
+        const quad: P2[] = [[y0 + k * v, z0 - k * u], [y1 + k * v, z1 - k * u], [y1 - k * v, z1 + k * u], [y0 - k * v, z0 + k * u]];
+        out.push({ ...r.own, shape: "body", x0: r.foot + x0, x1: r.foot + x1, r0: l / 2, r1: l / 2, y: r.y, z: r.z, sides: 4, prism: { foot: quad, head: quad }, ...r.toned("trim") });
+      };
+      deck(head, head + 2 * post, 1);
+      deck(head + side, head + side + 2 * post, 0.25);
+    });
     return out;
   }
   if (s.roof === "hoop") {
@@ -260,14 +479,8 @@ export function worksPieces(r: MassRoom): Piece[] {
     return out;
   }
   if (s.roof === "dome") {
-    // A clear roof over everything: only its ribs are seen. Part of a ball, so that the air under it pulls every rib alike.
-    const R = (w * w + T * T) / (2 * T);
-    const at = (i: number, k: number): [number, number, number] => {
-      const up = Math.asin(w / R) * (T > w ? -1 : 1) + (T > w ? Math.PI : 0);
-      const a = up * (1 - k / RIBS.up);
-      const round = (2 * Math.PI * (i + (k % 2) / 2)) / RIBS.round;
-      return [T - R + R * Math.cos(a), R * Math.sin(a) * Math.cos(round), R * Math.sin(a) * Math.sin(round)];
-    };
+    // A clear roof over everything: these are its ribs, and its panes are drawn as glass (ground-built.ts, `domePanes`).
+    const at = (i: number, k: number) => domeNode(s, i, k);
     const thick = Math.max(0.12, 0.0035 * w);
     const beam = (p: readonly number[], q: readonly number[], t = thick) => {
       const [a, b] = p[0]! <= q[0]! ? [p, q] : [q, p];
@@ -286,15 +499,27 @@ export function worksPieces(r: MassRoom): Piece[] {
         beam(at(i, k), at(k % 2 ? i + 1 : i, k + 1));
         beam(at(i, k), at(k % 2 ? i : i - 1, k + 1));
       }
-    // The ring it stands in, with a way through on each side, and the vent at the crown.
+    // The ring it stands in, each length mitred to the next, with an airlock on each side: a lock house through the wall.
+    const wall = (p: readonly number[], q: readonly number[], in_m: number, out_m: number, x0: number, x1: number, tone?: RoomTone) => {
+      const far = (n: readonly number[], d: number): P2 => {
+        const l = Math.hypot(n[1]!, n[2]!);
+        return [(n[1]! * (l + d)) / l, (n[2]! * (l + d)) / l];
+      };
+      const quad = [far(p, out_m), far(q, out_m), far(q, -in_m), far(p, -in_m)];
+      const l = Math.hypot(q[1]! - p[1]!, q[2]! - p[2]!);
+      out.push({ ...r.own, shape: "body", x0: r.foot + x0, x1: r.foot + x1, r0: l / 2, r1: l / 2, y: r.y, z: r.z, sides: 4, prism: { foot: quad, head: quad }, ...r.toned(tone) });
+    };
     for (let i = 0; i < RIBS.round; i++) {
       const [p, q] = [at(i, 0), at(i + 1, 0)];
-      if (i % 5) for (const [x0, x1, t, tone] of [[0, 3, 3 * thick, undefined], [3, 3.5, 4 * thick, "trim"]] as const) {
-        const l = Math.hypot(q[1] - p[1], q[2] - p[2]);
-        const [u, v] = [((q[1] - p[1]) / l) * t, ((q[2] - p[2]) / l) * t];
-        const quad: P2[] = [[p[1] + v, p[2] - u], [q[1] + v, q[2] - u], [q[1] - v, q[2] + u], [p[1] - v, p[2] + u]];
-        out.push({ ...r.own, shape: "body", x0: r.foot + x0, x1: r.foot + x1, r0: l / 2, r1: l / 2, y: r.y, z: r.z, sides: 4, prism: { foot: quad, head: quad }, ...r.toned(tone) });
-      }
+      wall(p, q, 3 * thick, 3 * thick, 0, 3);
+      wall(p, q, 4 * thick, 4 * thick, 3, 3.5, "trim");
+      if (i % 5) continue;
+      const across = (share: number) => p.map((v, k) => v + (q[k]! - v) * share);
+      const half = Math.min(0.4, 4 / Math.hypot(q[1] - p[1], q[2] - p[2]));
+      const [a, b, c, d] = [0.5 - half, 0.5 + half, 0.5 - 0.7 * half, 0.5 + 0.7 * half].map(across) as [number[], number[], number[], number[]];
+      wall(a, b, 5, 5, 0, 4.6);
+      wall(a, b, 5.3, 5.3, 4.6, 5, "trim");
+      wall(c, d, 5.08, 5.08, 0, 3.8, "dark");
     }
     can(0, 0, T - 0.6, T + 0.8, 0.03 * w, 0.02 * w, "trim", 10);
     return out;

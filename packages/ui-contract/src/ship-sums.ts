@@ -141,6 +141,35 @@ export interface ShipSumsRecord {
   [k: string]: unknown;
 }
 
+/** One engine's jet as light (TV12; blocks `sse.jet.*`): what glows on it and behind it in a vacuum. */
+export interface DriveJet {
+  /** The part it is. */
+  key: string;
+  /** Its bell's own temperature where the wall sheds its heat by glowing, K; absent: cooled, and dark. */
+  wall_k?: number;
+  /** The gas in the throat: its temperature, and its light as a share of a black body's. */
+  throat?: { k: number; share: number };
+  /** Grains it throws out: how much of the light across the exit they stop, how hot they leave, how far they go before
+   * their glow is a third, and the share of light they throw back. */
+  grains?: { tau: number; k: number; fade_m: number; albedo: number };
+  /** Light its gas gives in its own lines, W, and where they are, nm, with each one's share. */
+  lines?: { w: number; at: [nm: number, share: number][] };
+  /** A drive that throws light: its power, W, its wavelength, µm, its beam's half-angle, degrees, and the share its mirror scatters. */
+  beam?: { w: number; um: number; half_deg: number; stray: number };
+}
+
+/** A part that keeps its own heat or cold (TV12a): a tank as cold as what it holds, a cabin, a radiator at work. */
+export interface PartSkin {
+  /** The part it is. */
+  key: string;
+  /** What it is kept at inside, K, and the heat its wall lets through, W/m² for each kelvin. */
+  within_k?: number;
+  u_w_m2_k?: number;
+  /** What the heat it sheds alone would keep it at, K: always, and what the drive's adds while it burns. */
+  sheds_k?: number;
+  burning_k?: number;
+}
+
 export interface ShipSums {
   record: ShipSumsRecord;
   needs: ShipNeeds;
@@ -152,6 +181,10 @@ export interface ShipSums {
   design?: import("./ship-design.ts").ShipDesignAbout;
   /** Each of the design's states, summed as it stands (YD19). */
   states?: ShipStateSums[];
+  /** What each engine throws out at full thrust and the light it gives (TV12), by the build's part keys. */
+  jets?: DriveJet[];
+  /** The parts of a build that keep their own heat or cold. */
+  skins?: PartSkin[];
   /** The state the sums were asked in. */
   state?: string;
   /** SN1: each sensor aboard, with what its instruments catch (absent: no sensors). */
@@ -160,6 +193,17 @@ export interface ShipSums {
   bands?: ViewBand[];
 }
 
+/** One spin of a state, summed. */
+export interface ShipSpinSums {
+  /** Null where it is set by gravity and nothing says how far out its floor is. */
+  rpm: number | null;
+  axis?: [number, number, number] | null;
+  /** The floor's distance from the axis and the gravity felt there, in standard gravities. */
+  decks: { part: string; name: string; radius_m: number; felt_g: number; how: string }[];
+  why: string;
+  comfort_rpm: number | null;
+  comfortable: boolean | null;
+}
 /** One state of a design, summed (YD19): the build as it stands, its push, and for a spin the felt gravity at each
  * crew room (blocks sse.ship.spin_gravity and sse.ship.spin_lever). */
 export interface ShipStateSums {
@@ -174,18 +218,16 @@ export interface ShipStateSums {
   accel_g: number;
   exhaust_km_s: number;
   thrust_n?: number;
-  spin?: {
-    rpm: number;
-    axis?: [number, number, number] | null;
+  spin?: ShipSpinSums & {
     /** Two sides on one cable: how far the near side (the part it is clipped to) and the far side are from the centre
      * of mass they turn about, m. */
     about?: { mount: string; near_m: number; far_m: number } | null;
-    decks: { part: string; name: string; radius_m: number; felt_g: number; how: string }[];
-    why: string;
-    comfort_rpm: number | null;
-    comfortable: boolean | null;
     blocks: string[];
   };
+  /** The sections that turn by themselves, those with nothing left aboard passed over. `rpm` is against the ship they are on. */
+  sections?: (ShipSpinSums & { parts: string[]; turns_with_it: number; wet_t: number })[];
+  /** How much of the sections' turning is left over between them: 0 where they cancel, 1 where all turn one way; null where it is not known. */
+  turning_left?: number | null;
   /** Changes out of it; a one-way change releases a mount for good. */
   to: { state: string; s: number; one_way: boolean }[];
 }

@@ -2,8 +2,9 @@
 //!
 //! One search over one graph: the nodes are star systems, the edges are the
 //! legs one ship can make, and the weight is what the GM or the autopilot
-//! chose to minimise. A leg is a **jump** (a pack's FTL rule: a rating, fuel
-//! per parsec and a fixed time; fictional, marked so) or a **flight** there
+//! chose to minimise. A leg is faster than light by the universe's rule
+//! (`ftl.rs`; fictional, marked so): a **jump** that takes the same time
+//! whatever its length, or **ftl** at a speed; or it is a **flight** there
 //! for real (constant proper acceleration with turnover, special relativity,
 //! the relativistic rocket equation; coasting at the best speed the
 //! propellant allows). Fuel is carried from leg to leg; a stop where the
@@ -17,7 +18,9 @@
 //! fall into each system are NAV's in-system courses and are not counted
 //! here, and the ship's mass during a flight leaves out its jump fuel.
 
+use crate::ftl::{clear_days, Drive, FtlLeg};
 use crate::links::Links;
+use crate::star_burns::{carry_on, stop, StarDrift};
 use crate::{Ship, G0};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -28,63 +31,7 @@ use std::collections::{BTreeMap, BinaryHeap};
 /// One parsec in metres (IAU 2015 B2: 648000/π au).
 pub const PC_M: f64 = sse_core::sheet::PC;
 
-/// A jump drive (a pack's FTL rule). "Jump-N" is the rating; the counted
-/// parsecs of a jump are its length rounded up when `whole_parsecs`.
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-pub struct JumpDrive {
-    /// Longest single jump, parsecs (the rating N of "Jump-N").
-    pub rating_pc: f64,
-    /// Fuel burnt per parsec jumped, tonnes (the pack's rule).
-    pub fuel_t_per_pc: f64,
-    /// Jump fuel the tanks hold, tonnes.
-    pub tank_t: f64,
-    /// Jump fuel aboard now (default: full).
-    #[serde(default)]
-    pub fuel_t: Option<f64>,
-    /// Days a jump takes whatever its length (the pack's rule).
-    pub days_per_jump: f64,
-    /// Count and pay for whole parsecs, rounded up (Traveller-like rules).
-    #[serde(default = "yes")]
-    pub whole_parsecs: bool,
-    /// Which pack rule this is, shown with the leg ("jump drive, a pack rule").
-    #[serde(default)]
-    pub rule: String,
-    /// The fuel the drive burns.
-    #[serde(default = "hydrogen")]
-    pub fuel: String,
-    /// The setting's jump limit: a jump starts and ends at least this many
-    /// star diameters out (a per-system rule, as Traveller's 100 diameters),
-    /// reached under the ship's own thrust.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub limit_diameters: Option<f64>,
-}
-fn yes() -> bool {
-    true
-}
-fn hydrogen() -> String {
-    "hydrogen".into()
-}
-
-impl JumpDrive {
-    pub fn fuel(&self) -> f64 {
-        self.fuel_t
-            .unwrap_or(self.tank_t)
-            .clamp(0.0, self.tank_t.max(0.0))
-    }
-    /// The rating as a whole number for its wording ("Jump-2").
-    pub fn rating_words(&self) -> String {
-        format!("Jump-{}", fmt_pc(self.rating_pc))
-    }
-    fn counted(&self, d_pc: f64) -> f64 {
-        if self.whole_parsecs {
-            m::ceil(d_pc - 1e-9).max(1.0)
-        } else {
-            d_pc
-        }
-    }
-}
-
-fn fmt_pc(x: f64) -> String {
+pub(crate) fn fmt_pc(x: f64) -> String {
     if (x - m::round(x)).abs() < 1e-9 {
         format!("{}", m::round(x) as i64)
     } else {
@@ -145,6 +92,10 @@ impl StarWell {
     pub fn limit_m(&self, diameters: f64) -> f64 {
         diameters * 2.0 * self.radius_rsun * R_SUN
     }
+    /// How far out the star's own gravity has fallen to `g`, m.
+    pub fn gravity_radius_m(&self, g: f64) -> f64 {
+        m::sqrt(GM_SUN * self.mass_msun.max(0.0) / g.max(1e-12))
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize, Default)]
@@ -166,6 +117,9 @@ pub enum Minimise {
 pub struct VoyageSettings {
     /// Longest flight leg considered, parsecs.
     pub max_flight_pc: f64,
+    /// Longest faster-than-light leg considered where neither the drive nor its tank sets one, parsecs.
+    #[serde(default = "twenty")]
+    pub max_ftl_pc: f64,
     /// Longest leg worth offering, years at home.
     pub max_leg_years: f64,
     /// Time to refuel at a stop, days (skimming, cracking ice or buying).
@@ -187,6 +141,9 @@ pub struct VoyageSettings {
     /// Refuelling kinds, what they need and what they give (part 3c).
     #[serde(default)]
     pub refuel: crate::refuel::RefuelRules,
+}
+fn twenty() -> f64 {
+    20.0
 }
 fn half() -> f64 {
     0.5
@@ -223,6 +180,7 @@ impl Default for VoyageSettings {
     fn default() -> Self {
         VoyageSettings {
             max_flight_pc: 6.0,
+            max_ftl_pc: twenty(),
             max_leg_years: 20_000.0,
             refuel_days: 2.0,
             labels_per_system: 6,
@@ -355,7 +313,7 @@ pub fn flight(ship: &Ship, prop_t: f64, d_pc: f64, escape_m_s: f64) -> Result<Fl
 pub struct Leg {
     pub from: String,
     pub to: String,
-    /// "jump" or "flight".
+    /// "jump" or "ftl" (by the ship's own drive), "link" or "flight".
     pub means: String,
     pub distance_pc: f64,
     /// Parsecs counted by the jump rule (whole parsecs when it says so).
@@ -392,6 +350,19 @@ pub struct Leg {
     /// In-system legs: speed over escape at the destination before the arrival burn, m/s.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arrive_v_inf_m_s: Option<f64>,
+    /// Between the stars: where the leg starts and ends, parsecs in the
+    /// galaxy frame of the star map. A flight, or a leg at a speed, has a
+    /// place all the way between them; a jump has only its ends.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_pc: Option<[f64; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to_pc: Option<[f64; 3]>,
+    /// A leg that starts from a drift between the stars (VS2): how it moved then, and the stop before it turned.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub leaves: Option<crate::star_burns::Leaves>,
+    /// A faster-than-light leg: what it keeps of the universe's rule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ftl: Option<FtlLeg>,
     /// The standing link this leg runs along (a gate pair, a charted lane), by id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link: Option<String>,
@@ -498,7 +469,7 @@ fn group(x: f64) -> String {
 /// there is none, each naming what is missing.
 pub fn plan(
     ship: &Ship,
-    jump: Option<&JumpDrive>,
+    jump: Option<&Drive>,
     systems: &[VoyageSystem],
     from: &str,
     goal: &Goal,
@@ -512,9 +483,49 @@ pub fn plan(
 /// it, and `links.only` keeps every leg to a link.
 pub fn plan_with_links(
     ship: &Ship,
-    jump: Option<&JumpDrive>,
+    jump: Option<&Drive>,
     systems: &[VoyageSystem],
     from: &str,
+    goal: &Goal,
+    o: &Options,
+    links: &Links,
+) -> Result<Voyage, Vec<String>> {
+    chart(ship, jump, systems, from, None, goal, o, links)
+}
+
+/// [`plan_with_links`], for a ship that drifts between the stars (VS2). The
+/// voyage starts from the drift: a place with no star and no name, so its
+/// first leg's `from` is empty.
+pub fn plan_from_drift(
+    ship: &Ship,
+    jump: Option<&Drive>,
+    systems: &[VoyageSystem],
+    drift: StarDrift,
+    goal: &Goal,
+    o: &Options,
+    links: &Links,
+) -> Result<Voyage, Vec<String>> {
+    let mut systems = systems.to_vec();
+    systems.push(VoyageSystem {
+        id: String::new(),
+        name: "where it drifts".into(),
+        xyz_pc: drift.at_pc,
+        fuel: vec![],
+        surveyed: true,
+        fuel_odds: None,
+        odds_from: String::new(),
+        star: None,
+    });
+    chart(ship, jump, &systems, "", Some(drift), goal, o, links)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn chart(
+    ship: &Ship,
+    jump: Option<&Drive>,
+    systems: &[VoyageSystem],
+    from: &str,
+    drift: Option<StarDrift>,
     goal: &Goal,
     o: &Options,
     links: &Links,
@@ -532,7 +543,7 @@ pub fn plan_with_links(
         )]);
     }
     let set = &o.settings;
-    let jump_reach = jump.map(|j| j.rating_pc).unwrap_or(0.0);
+    let jump_reach = jump.map(|j| j.longest_pc(set.max_ftl_pc)).unwrap_or(0.0);
     let reach = jump_reach.max(if flies { set.max_flight_pc } else { 0.0 });
     let maker = Interstellar {
         ship,
@@ -544,6 +555,7 @@ pub fn plan_with_links(
         name: name.clone(),
         set,
         links,
+        drift: drift.map(|d| (systems.len() - 1, d)),
     };
     search(ship, jump, systems, from, goal, o, &maker).map_err(|mut why| {
         if links.only {
@@ -578,7 +590,7 @@ pub trait LegMaker {
 
 struct Interstellar<'a> {
     ship: &'a Ship,
-    jump: Option<&'a JumpDrive>,
+    jump: Option<&'a Drive>,
     systems: &'a [VoyageSystem],
     grid: Grid,
     reach: f64,
@@ -586,12 +598,90 @@ struct Interstellar<'a> {
     name: String,
     set: &'a VoyageSettings,
     links: &'a Links,
+    /// The voyage starts from a drift between the stars: which place of `systems` stands for it, and the drift.
+    drift: Option<(usize, StarDrift)>,
 }
 
 impl LegMaker for Interstellar<'_> {
     fn legs(&self, from: usize, _t_s: f64, jf: f64, pr: f64) -> Vec<(usize, Leg)> {
+        match &self.drift {
+            Some((node, d)) if *node == from => self.legs_from_drift(from, d, jf, pr),
+            _ => self.legs_from(from, &self.systems[from], jf, pr),
+        }
+    }
+    fn refusals(&self, start: usize, target: Option<usize>, visited: &[usize]) -> Vec<String> {
+        let mut out = refusals(
+            self.ship,
+            self.jump,
+            self.systems,
+            start,
+            target,
+            visited,
+            &self.name,
+            self.flies,
+            self.set,
+            &self.grid,
+        );
+        if let Some((_, d)) = &self.drift {
+            if let Err(why) = stop(self.ship, self.ship.propellant(), d) {
+                out.insert(0, format!("{}: {why}", self.name));
+            }
+        }
+        out
+    }
+}
+
+impl Interstellar<'_> {
+    /// Legs from a drift (VS2): every leg it could make once stopped, the stop at the head of each; and, to a star
+    /// it already drifts towards, a flight that carries on.
+    fn legs_from_drift(&self, node: usize, d: &StarDrift, jf: f64, pr: f64) -> Vec<(usize, Leg)> {
+        let mut out = vec![];
+        if self.flies {
+            for (v, s) in self.systems.iter().enumerate() {
+                if v != node {
+                    if let Some(l) = carry_on(self.ship, pr, d, s, self.set) {
+                        out.push((
+                            v,
+                            Leg {
+                                jump_fuel_left_t: jf,
+                                ..l
+                            },
+                        ));
+                    }
+                }
+            }
+        }
+        let Ok(stopped) = stop(self.ship, pr, d) else {
+            return out;
+        };
+        let Some(s) = stopped else {
+            out.extend(self.legs_from(node, &self.systems[node], jf, pr));
+            return out;
+        };
+        let first = s.leaves.stops.as_ref().expect("a stop has its place");
+        let rest = VoyageSystem {
+            xyz_pc: first.at_pc,
+            ..self.systems[node].clone()
+        };
+        for (v, l) in self.legs_from(node, &rest, jf, s.left_t) {
+            out.push((
+                v,
+                Leg {
+                    distance_pc: l.distance_pc + first.distance_pc,
+                    home_days: l.home_days + first.home_days,
+                    ship_days: l.ship_days + first.ship_days,
+                    propellant_t: l.propellant_t + s.burned_t,
+                    from_pc: Some(d.at_pc),
+                    leaves: Some(s.leaves.clone()),
+                    ..l
+                },
+            ));
+        }
+        out
+    }
+
+    fn legs_from(&self, from: usize, a: &VoyageSystem, jf: f64, pr: f64) -> Vec<(usize, Leg)> {
         let (ship, jump, set, systems) = (self.ship, self.jump, self.set, self.systems);
-        let a = &systems[from];
         let mut out = vec![];
         for v in self.grid.near(&a.xyz_pc, self.reach) {
             if v == from {
@@ -600,22 +690,29 @@ impl LegMaker for Interstellar<'_> {
             let b = &systems[v];
             let d = dist(&a.xyz_pc, &b.xyz_pc);
             if let Some(j) = jump {
-                let n = j.counted(d);
-                let need = j.fuel_t_per_pc * n;
-                if n <= j.rating_pc + 1e-9 && need <= jf + 1e-9 {
-                    let t =
-                        j.days_per_jump + jump_limit_days(ship, j, a) + jump_limit_days(ship, j, b);
+                let n = j.rule.counted(d);
+                let need = j.need_t(n);
+                if n <= j.longest_pc(set.max_ftl_pc) + 1e-9 && need <= jf + 1e-9 {
+                    let run = j.rule.duration.home_days(d, j.own.rating);
+                    let clear = [
+                        clear_days(ship, &j.rule.start, a.star),
+                        clear_days(ship, &j.rule.end, b.star),
+                    ];
+                    let speed = j.rule.has_speed();
                     out.push((
                         v,
                         Leg {
-                            means: "jump".into(),
-                            counted_pc: Some(n),
-                            home_days: t,
-                            ship_days: t,
+                            means: if speed { "ftl" } else { "jump" }.into(),
+                            counted_pc: (!speed || j.rule.whole_parsecs).then_some(n),
+                            home_days: run + clear[0] + clear[1],
+                            ship_days: run * j.rule.aboard_per_home + clear[0] + clear[1],
                             jump_fuel_t: need,
-                            fictional: true,
+                            fictional: j.rule.fictional,
                             jump_fuel_left_t: jf - need,
                             propellant_left_t: pr,
+                            from_pc: Some(a.xyz_pc),
+                            to_pc: Some(b.xyz_pc),
+                            ftl: Some(FtlLeg::of(&j.rule, j.own.rating, clear)),
                             ..Leg::between(&a.id, &b.id, d)
                         },
                     ));
@@ -632,6 +729,8 @@ impl LegMaker for Interstellar<'_> {
                                 ship_days: days(f.ship_s),
                                 propellant_t: f.propellant_t,
                                 peak_beta: Some(f.peak_beta),
+                                from_pc: Some(a.xyz_pc),
+                                to_pc: Some(b.xyz_pc),
                                 coast: f.coast,
                                 jump_fuel_left_t: jf,
                                 propellant_left_t: pr - f.propellant_t,
@@ -642,23 +741,9 @@ impl LegMaker for Interstellar<'_> {
                 }
             }
         }
-        let rating = jump.map(|j| j.rating_pc).unwrap_or(1.0);
+        let rating = jump.map(|j| j.own.rating).unwrap_or(1.0);
         out.extend(self.links.ruled_legs(systems, from, rating, jf, pr));
         self.links.mark(systems, from, out)
-    }
-    fn refusals(&self, start: usize, target: Option<usize>, visited: &[usize]) -> Vec<String> {
-        refusals(
-            self.ship,
-            self.jump,
-            self.systems,
-            start,
-            target,
-            visited,
-            &self.name,
-            self.flies,
-            self.set,
-            &self.grid,
-        )
     }
 }
 
@@ -687,6 +772,10 @@ impl Leg {
             course: None,
             wait_days: None,
             arrive_v_inf_m_s: None,
+            from_pc: None,
+            to_pc: None,
+            leaves: None,
+            ftl: None,
             link: None,
             words: String::new(),
             dose_msv: None,
@@ -697,7 +786,7 @@ impl Leg {
 /// The search itself: one graph, any leg-maker.
 pub fn search(
     ship: &Ship,
-    jump: Option<&JumpDrive>,
+    jump: Option<&Drive>,
     systems: &[VoyageSystem],
     from: &str,
     goal: &Goal,
@@ -735,7 +824,7 @@ pub fn search(
 
     let set = &o.settings;
     let full_pr = (ship.wet_t - ship.dry_t).max(0.0);
-    let full_jf = jump.map(|j| j.tank_t).unwrap_or(0.0);
+    let full_jf = jump.map(|j| j.own.tank_t).unwrap_or(0.0);
 
     let mut labels: Vec<Label> = vec![];
     let mut at: Vec<Vec<usize>> = vec![vec![]; systems.len()];
@@ -936,6 +1025,7 @@ pub fn search(
     }
     let longest = chain
         .iter()
+        .filter(|l| l.means == "jump")
         .filter_map(|l| l.counted_pc)
         .fold(0.0_f64, f64::max);
     let v = Voyage {
@@ -993,6 +1083,24 @@ fn leg_words(l: &Leg, from: &str, to: &str) -> String {
             fmt_pc(l.counted_pc.unwrap_or(l.distance_pc)),
             span_words(l.home_days)
         ),
+        "ftl" => {
+            let aboard = if (l.ship_days - l.home_days).abs() > 1e-9 * l.home_days.max(1.0) {
+                format!(" at home and {} aboard", span_words(l.ship_days))
+            } else {
+                String::new()
+            };
+            let speed = l
+                .ftl
+                .as_ref()
+                .and_then(|f| f.times_light)
+                .map(|x| format!(" at {} times light", crate::ftl::light_words(x)))
+                .unwrap_or_default();
+            format!(
+                "Cross {} pc from {from} to {to}{speed}, {}{aboard}",
+                fmt1(l.distance_pc),
+                span_words(l.home_days),
+            )
+        }
         _ => {
             let peak = l.peak_beta.unwrap_or(0.0);
             let speed = if peak >= 0.01 {
@@ -1009,6 +1117,18 @@ fn leg_words(l: &Leg, from: &str, to: &str) -> String {
             )
         }
     };
+    if let Some(d) = &l.leaves {
+        s.push_str(&match &d.stops {
+            Some(x) => format!(
+                ", the first {} of it braking to a stop",
+                span_words(x.home_days)
+            ),
+            None => ", carrying on from the speed it has".into(),
+        });
+        if let Some(t) = d.reserve_t {
+            s.push_str(&format!(", braking with {} t of its reserve", fmt1(t)));
+        }
+    }
     if l.means != "link" && l.link.is_some() {
         s.push_str(", along a charted lane");
     }
@@ -1037,7 +1157,7 @@ fn fmt1(x: f64) -> String {
 #[allow(clippy::too_many_arguments)]
 fn refusals(
     ship: &Ship,
-    jump: Option<&JumpDrive>,
+    jump: Option<&Drive>,
     systems: &[VoyageSystem],
     start: usize,
     target: Option<usize>,
@@ -1086,18 +1206,14 @@ fn refusals(
         f64::INFINITY
     };
     let reach_words = match (jump, flies) {
-        (Some(j), true) => format!(
-            "{} or a {} pc flight",
-            j.rating_words(),
-            fmt_pc(set.max_flight_pc)
-        ),
-        (Some(j), false) => j.rating_words(),
+        (Some(j), true) => format!("{} or a {} pc flight", j.words(), fmt_pc(set.max_flight_pc)),
+        (Some(j), false) => j.words(),
         (None, _) => format!("a {} pc flight", fmt_pc(set.max_flight_pc)),
     };
-    let reach =
-        jump.map(|j| j.rating_pc)
-            .unwrap_or(0.0)
-            .max(if flies { set.max_flight_pc } else { 0.0 });
+    let reach = jump
+        .map(|j| j.longest_pc(set.max_ftl_pc))
+        .unwrap_or(0.0)
+        .max(if flies { set.max_flight_pc } else { 0.0 });
     {
         let g = gap(reach);
         if g.is_infinite() {
@@ -1112,10 +1228,16 @@ fn refusals(
         }
         if g > reach + 1e-9 {
             let what = match jump {
+                Some(j) if j.rule.has_speed() => format!(
+                    "needs a {} pc leg, and {name}'s {} reaches {} pc",
+                    fmt1(g),
+                    j.rule.name,
+                    fmt_pc(reach)
+                ),
                 Some(j) => format!(
                     "needs Jump-{}, {name} is {}",
-                    fmt_pc(j.counted(g)),
-                    j.rating_words()
+                    fmt_pc(j.rule.counted(g)),
+                    j.words()
                 ),
                 None => format!(
                     "needs a {} pc leg, longer than the {} pc a flight is offered",
@@ -1161,13 +1283,28 @@ fn refusals(
         return out;
     }
     if let Some(j) = jump {
-        let one = j.fuel_t_per_pc * j.counted(1.0).min(j.rating_pc);
+        // The least one leg costs: a parsec's worth for a jump; for a speed, what it takes to start.
+        let one = if j.rule.has_speed() {
+            j.need_t(0.0)
+        } else {
+            j.need_t(j.rule.counted(1.0).min(j.longest_pc(set.max_ftl_pc)))
+        };
         if j.fuel() + 1e-9 < one && !flies {
-            out.push(format!(
-                "{name} has {} t of jump fuel; a jump needs at least {} t",
-                fmt1(j.fuel()),
-                fmt1(one)
-            ));
+            out.push(if j.rule.has_speed() {
+                format!(
+                    "{name} has {} t of {} for its {}; starting it takes {} t",
+                    fmt1(j.fuel()),
+                    j.own.fuel,
+                    j.rule.name,
+                    fmt1(one)
+                )
+            } else {
+                format!(
+                    "{name} has {} t of jump fuel; a jump needs at least {} t",
+                    fmt1(j.fuel()),
+                    fmt1(one)
+                )
+            });
             return out;
         }
     }
@@ -1228,21 +1365,8 @@ fn nm(s: &VoyageSystem) -> String {
 }
 
 /// The Δv to climb out of a system's well (0 when its star is not known).
-fn well(s: &VoyageSystem) -> f64 {
+pub(crate) fn well(s: &VoyageSystem) -> f64 {
     s.star.map(|w| w.escape_m_s()).unwrap_or(0.0)
-}
-
-/// Days to fly from the star out to the jump limit (or in from it) under
-/// the ship's own thrust, accelerating then braking: 2√(d/a).
-fn jump_limit_days(ship: &Ship, j: &JumpDrive, s: &VoyageSystem) -> f64 {
-    match (j.limit_diameters, s.star) {
-        (Some(n), Some(w)) if n > 0.0 => {
-            let a = ship.accel_g.min(ship.g_limit).max(1e-6) * G0;
-            let d = (w.limit_m(n) - w.parking_m()).max(0.0);
-            2.0 * m::sqrt(d / a) / DAY
-        }
-        _ => 0.0,
-    }
 }
 
 /// Systems bucketed by cube so neighbours within `reach` are found quickly.

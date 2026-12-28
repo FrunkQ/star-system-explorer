@@ -5,7 +5,9 @@
     "black-hole",
     "blends",
     "composite",
+    "craft-in-orbit",
     "earth-spin",
+    "engines-burning",
     "in-space",
     "journey",
     "postcards",
@@ -15,6 +17,7 @@
     "travelogue-play"
   ],
   "part": [
+    "attach-ships",
     "body-pictures",
     "cluster",
     "compare",

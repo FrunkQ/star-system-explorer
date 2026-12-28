@@ -174,19 +174,25 @@ pub const ENGINES: &[Engine] = &[
         starts: &[SYSTEM_FORMED],
         stages: &[
             stage(
-                "inheritance",
+                "sse.formation.inheritance",
                 "What the system is given: gas, dust and spin",
             ),
-            stage("stars", "Its stars, and their lives"),
-            stage("disc", "The disc round them, and where each ice freezes"),
-            stage("growth", "Planets grow and drift in the disc"),
+            stage("sse.formation.stars", "Its stars, and their lives"),
             stage(
-                "upheaval",
+                "sse.formation.disc",
+                "The disc round them, and where each ice freezes",
+            ),
+            stage("sse.formation.growth", "Planets grow and drift in the disc"),
+            stage(
+                "sse.formation.upheaval",
                 "The violent years: collisions and planets thrown out",
             ),
-            stage("leftovers", "Belts, comets and what still falls"),
             stage(
-                "early-life",
+                "sse.formation.leftovers",
+                "Belts, comets and what still falls",
+            ),
+            stage(
+                "sse.formation.early_life",
                 "Each world's first ages: magma, air and water",
             ),
             stage("sse.base.planet-heat", "The heat each solid world makes"),

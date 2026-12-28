@@ -102,6 +102,11 @@ def apply(mixtures, weights, val):
     row("titanium", "titanium metal", "titanium", "titanium", "pure metal; Ti-6Al-4V is the usual airframe alloy")
     row("iron", "iron metal", "iron", "iron", "pure iron; steels melt lower and have their own heats")
     row("graphite", "graphite (carbon)", "graphite", "carbon", "does not melt at 1 bar; it turns straight to vapour")
+    # A solid rocket's smoke (TV12): JANAF's crystal and liquid tables for Al2O3, from memory.
+    al2o3 = row("alumina", "aluminium oxide (corundum)", "alumina", "alumina", "what burning aluminium leaves: the white smoke of a solid rocket")
+    al2o3["melting_point_k"] = val(2327.0, "K", J, U, note="Al2O3 crystal to liquid; from memory, the table not read")
+    al2o3["latent_fusion"] = val(1090000.0, "J kg-1", J, U, at_k=2327.0, note="about 111 kJ/mol; from memory, the table not read")
+    al2o3["density"] = val(3990.0, "kg m-3", J, U, note="corundum at room temperature; from memory")
 
     for el, (tab, cp, tm, hs, hl, tb, hlb, hgb) in JANAF.items():
         r = by_id[ROW_OF[el]]

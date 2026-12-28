@@ -15,6 +15,7 @@ pub mod formulas;
 pub mod heat;
 pub mod hurley;
 pub mod inertia;
+mod kind_notes;
 pub mod layers;
 pub mod light;
 pub mod loops;
@@ -30,6 +31,7 @@ pub mod star;
 mod was;
 pub mod water;
 
+pub use kind_notes::kind_note;
 use sse_core::{Dimension, QuantityKind};
 use sse_flow::AtomRegistry;
 use std::collections::BTreeMap;
@@ -86,7 +88,8 @@ pub fn registry() -> AtomRegistry {
 }
 
 /// Descriptions of every quantity kind the atoms' ports use. A port kind
-/// missing here fails `every_port_kind_is_described`.
+/// missing here fails `every_port_kind_is_described`. Shipped code asks
+/// `kind_note`: the browser kernel leaves this table out.
 pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("gravity.gravitational_radius", "GM/c², the length every strong-gravity distance scales with (m)"),
     ("gravity.spin", "a black hole's spin a = Jc/GM², 0 to 1; signed where the direction of an orbit or ray matters"),
@@ -407,7 +410,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
         "body.surface_magnetic_field",
         "equatorial dipole magnetic field at the body's surface",
     ),
-    ("body.magnetic_moment", "magnetic dipole moment of the body"),
     ("body.age", "time since the body formed"),
     (
         "inheritance.k40_rel",
@@ -534,10 +536,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ocean.solvent_mole_fraction", "the solvent's share of all the particles in a liquid, each ion of a salt counted"),
     ("material.melting_point", "temperature at which a pure substance's solid melts"),
     ("material.molar_heat_of_fusion", "heat to melt one mole of a substance at its melting point"),
-    (
-        "layer.thickness",
-        "thickness of a layer, or depth within it",
-    ),
     ("layer.top_temperature", "temperature at the top of a layer"),
     (
         "layer.base_temperature",
@@ -1184,7 +1182,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("feed.thick_luminosity", "light of a thick disc and its wind (W)"),
     ("light.neighbour_luminosity", "a neighbour's light heading toward a surface (W)"),
     ("light.neighbour_distance", "distance from a surface to a bright neighbour (m)"),
-    ("light.incidence_cosine", "cosine of the angle light strikes a surface at, from straight down"),
     ("outflow.shock_light", "light a jet's shocks give off"),
     ("fog.heat_power", "heat a craft must shed at one temperature"),
     ("fog.radiator_temperature", "temperature a craft's waste heat leaves at"),
@@ -1194,6 +1191,26 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("fog.plume_temperature", "temperature of a drive's hot exhaust"),
     ("fog.jet_power", "power carried away in a drive's exhaust"),
     ("fog.plume_luminosity", "light a drive plume gives off"),
+    ("jet.heat_ratio", "heat capacity ratio of the exhaust gas"),
+    ("jet.chamber_temperature", "temperature of the gas in the chamber"),
+    ("jet.exit_temperature", "temperature of the exhaust at the bell's lip"),
+    ("jet.thrust", "the engine's thrust"),
+    ("jet.bell_area", "area the bell sheds heat from"),
+    ("jet.wall_temperature", "temperature of the bell's wall"),
+    ("jet.grain_share", "share of the exhaust's mass that is grains"),
+    ("jet.grain_radius", "radius of a grain"),
+    ("jet.grain_density", "density of a grain"),
+    ("jet.grain_blocking", "light a grain stops, as a share of its own outline"),
+    ("jet.exit_radius", "radius of the bell's lip"),
+    ("jet.throat_radius", "radius of the throat"),
+    ("jet.exit_depth", "optical depth looking across the lip"),
+    ("jet.throat_share", "light of the throat as a share of a black body's"),
+    ("jet.grain_heat", "heat to warm a kilogram of grains by a degree"),
+    ("jet.grain_freezing", "heat a kilogram of grains gives up as it freezes"),
+    ("jet.grain_emissivity", "how well a grain glows (1 is a perfect black body)"),
+    ("jet.grain_temperature", "temperature the grains leave at"),
+    ("jet.fade_length", "distance flown before the glow is down to about a third"),
+    ("jet.stray_share", "share of the light sent aside, out of the beam"),
     ("fog.speed", "speed a contact was last seen moving at"),
     ("fog.acceleration", "most a contact's drive can accelerate it"),
     ("fog.since", "time since a contact was last seen"),
@@ -1263,6 +1280,13 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     // A ship's states (YD19).
     ("ship.cable_length", "distance between two bodies let out on a cable or boom"),
     ("ship.body_mass", "mass of one body of a ship split in two"),
+    // Two ships on one line, turning together (AT2).
+    ("ship.gyration_radius", "radius of gyration of a body about its own centre of mass"),
+    ("ship.turn_inertia", "moment of inertia about the axis a ship or a pair turns about"),
+    ("ship.turn_momentum", "angular momentum of a turning ship or pair"),
+    ("ship.passing_speed", "how fast one ship goes sideways past another as they join"),
+    ("ship.line_density", "mass of a metre of line"),
+    ("ship.line_force", "pull in a line, or the most it can hold"),
     // One set of station sums (SS2).
     ("station.gravity", "gravity at a spun hull's rim or a world's surface"),
     ("station.spin_rate", "turns a second of a spun hull"),
@@ -1326,10 +1350,76 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("flight.braking_distance", "distance a ship needs to stop at full thrust"),
     ("flight.drag_deceleration", "slowing the air gives a craft as it starts to brake"),
     ("flight.burn_time", "length of a burn at steady thrust"),
+    ("flight.face_area", "area a craft turns to the air it meets"),
+    ("flight.craft_length", "length of a craft from end to end"),
+    ("flight.gust", "speed of the gusts in rough air"),
+    ("flight.eddy_size", "size of the swirls that make up rough air"),
+    ("flight.righting_slope", "how hard the air swings a tilted craft back, for each radian"),
+    ("flight.lift_slope", "sideways push on a tilted craft, for each radian"),
+    ("flight.wake_shake", "share of the air's push that a craft's own wake shakes it with"),
+    ("flight.steering_rate", "how quickly a craft's own steering turns it back"),
+    ("flight.damping_share", "how quickly a craft's swing dies away, 1 with no swing back"),
+    ("flight.swing_rate", "how quickly a craft swings back and forth"),
+    ("flight.air_share", "share of a craft's swing that is the air's doing"),
+    ("flight.shaking_followed", "share of a shaking that a craft follows"),
+    ("flight.acceleration_limit", "hardest push a craft is built to bear"),
+    ("flight.heating", "heat reaching a craft's skin"),
+    ("flight.heating_limit", "most heat a craft's skin is built to bear"),
+    ("flight.hull_load", "share of what a craft can bear that it bears now"),
+    ("flight.rock", "how far rough air usually rocks a craft"),
+    ("flight.swing_time", "time of one swing of a craft there and back"),
+    ("flight.jolt", "how hard rough air usually jolts a craft"),
     ("flight.height", "height of a craft above the ground"),
     ("flight.ballistic_coefficient", "a craft's mass over its drag area"),
     ("flight.speed_left", "speed a craft has left after the air below it"),
     ("flight.steady_fall", "speed at which drag holds a falling craft steady"),
+    // Steady burns from a drift (VS2).
+    ("flight.miss", "how far off a ship would be if it only drifted"),
+    ("flight.speed_change", "change of speed a course asks for, along one direction"),
+    ("flight.flight_time", "time a flight takes"),
+    ("flight.push", "steady push of a drive along one direction"),
+    ("flight.speed_along", "speed of a craft along one direction"),
+    ("flight.time_since", "time since a push started"),
+    ("flight.way", "distance a craft moves along one direction"),
+    ("flight.proper_speed", "way covered per second of the craft's own clock, in light speeds"),
+    ("flight.ship_time", "time aboard a craft"),
+    // The climb from a pad to orbit (track LP).
+    ("launch.air_pressure", "pressure of the air around the nozzle"),
+    ("launch.air_heat_capacity", "heat to warm a kilogram of the air by one kelvin at steady pressure"),
+    ("launch.air_speed", "speed through the air"),
+    ("launch.dynamic_pressure", "push of the air on each square metre met head on"),
+    ("launch.mach", "speed over the speed of sound"),
+    ("launch.free_heating", "energy the air brings to each square metre met head on"),
+    ("launch.body_length", "length of the rocket"),
+    ("launch.body_width", "width of the rocket"),
+    ("launch.nose_shape", "how much of a shock wave a rocket's tapers make"),
+    ("launch.base_filled", "share of the base that burning engines fill"),
+    ("launch.drag_coefficient", "drag over the air's push on the body's face"),
+    ("launch.push", "thrust over the rocket's mass"),
+    ("launch.pitch", "how far the thrust points above level, radians"),
+    ("launch.drag_slowing", "drag over the rocket's mass"),
+    ("launch.air_path", "how far its way through the air points above level, radians"),
+    ("launch.gravity", "pull of gravity at the reference radius"),
+    ("launch.world_radius", "the world's radius"),
+    ("launch.along_speed", "level speed, as seen from the stars"),
+    ("launch.climb_speed", "speed upward"),
+    ("launch.along_change", "change of the level speed each second"),
+    ("launch.climb_change", "change of the climb each second"),
+    ("launch.ground_speed", "how fast the point below moves over an unspinning world"),
+    ("launch.height_to_go", "height still to climb"),
+    ("launch.time_to_go", "time left until the engines stop"),
+    ("launch.pitch_sine", "sine of how far the thrust points above level"),
+    ("launch.centre_distance", "distance from the world's centre"),
+    ("launch.gravity_strength", "the world's mass times the constant of gravity"),
+    ("launch.lowest", "nearest it comes to the world's centre"),
+    ("launch.highest", "farthest it goes from the world's centre"),
+    ("launch.circular_speed", "speed that keeps a circle at this distance"),
+    ("launch.exit_width", "width of the nozzle's mouth"),
+    ("launch.exit_mach", "Mach number of the gas at the nozzle's mouth"),
+    ("launch.exhaust_gamma", "ratio of the exhaust's heat capacities"),
+    ("launch.exit_pressure", "pressure of the gas at the nozzle's mouth"),
+    ("launch.jet_width", "width of the jet once it has opened out"),
+    ("launch.jet_turn", "angle the jet's edge turns outward by at the mouth, radians"),
     ("range.spread", "beam quality M²: how much faster than a perfect beam it spreads"),
     ("range.jitter", "pointing wobble of a beam, as an angle"),
     ("range.distance", "distance from the weapon to its target"),
@@ -1585,6 +1675,17 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("planet.insolation_earths", "starlight on a world, against Earth's today"),
     // RB6: formation's laws moved out of Rust (collisions, leftovers, early life, classic Accrete).
     ("belt.size_slope", "how steeply numbers climb toward small sizes"),
+    // RB6b: secular orbit change
+    ("secular.angle", "an angle, in radians"),
+    ("secular.lost", "one when no orbit is left, zero otherwise"),
+    ("secular.near_ratio", "the inner orbit over the outer one"),
+    ("secular.rate", "how fast an orbit slowly turns, in radians a year"),
+    ("secular.weight", "how much a world counts in the sum of angular momentum"),
+    ("secular.x", "an orbit's stretch as Poincare's x, 0 for a circle"),
+    ("secular.x_squared", "an orbit's stretch, counted so that angular momentum adds up: the square of Poincare's x, 0 for a circle and 2 for a fall to the star"),
+    ("secular.y", "an orbit's tilt as Poincare's y, 0 for a flat one"),
+    ("secular.y_squared", "an orbit's tilt, counted so that angular momentum adds up: the square of Poincare's y"),
+    ("secular.years", "a time, in years"),
     ("weather.torn", "1 when a band's shear tears an eddy apart, 0 when it holds a steady shape"),
     ("weather.deck_pressure", "pressure inside a cloud deck (Pa)"),
     ("weather.deck_thickness", "a cloud deck's thickness (m)"),
@@ -1607,7 +1708,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("weather.deck_scale_heights", "a cloud deck's thickness in pressure scale heights"),
     ("weather.overturn_rate", "how fast air rising and sinking through a cloud deck replaces it (s⁻¹)"),
     // P1: giants' cloud decks from their gas mix (formulas/weather.json).
-    ("atmosphere.skin_temperature", "temperature of the thin air above a giant's clouds, where it stops cooling with height (K)"),
+    ("atmosphere.skin_temperature", "temperature of the thin air above the weather, where it stops cooling with height (K)"),
     ("atmosphere.kappa", "the air's gas constant over its heat capacity, R / c_p: how fast rising air cools"),
     ("model.sedimentation_efficiency", "how fast a cloud's particles fall against how fast the air mixes them (f_sed)"),
     ("weather.eddy_diffusivity", "how fast rising heat mixes the air up and down (m²/s)"),

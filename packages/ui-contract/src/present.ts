@@ -26,6 +26,7 @@ export const fromPresent = (s: number | bigint): bigint => PRESENT_S + (typeof s
 export const FLIGHT_OPS: ReadonlySet<string> = new Set([
   "plan_route", "log_flight", "flight_log", "solve_flight", "can_fly", "places_for", "commit_flight", "change_flight",
   "flight_now", "flight_figures", "ships_at", "flight_track", "ship_at_world", "jump_map", "window_view", "plan_voyage",
+  "mount_construct", "release_construct", "line_construct", "point_construct", "transfer_propellant",
 ]);
 
 /**
@@ -82,10 +83,16 @@ export const flightRequestOut = (request: unknown): unknown =>
 /**
  * A flight write carried by an intent (`send_intent` with a `write` intent, the one intent system) crosses the same
  * flight door as the op sent bare: the intent stays in the screen's terms (seconds from the present, as it is logged
- * and replayed) and its ask and date leave as universe seconds. Null for any other request.
+ * and replayed) and its ask and date leave as universe seconds. A player's screen carries the same intent inside
+ * `replay`, and it crosses there too: left alone, its flights were dated from the Big Bang on every player's machine,
+ * so a ship on its way was drawn as one long arrived. Null for any other request.
  */
 export function flightIntentOut(request: unknown): unknown {
-  const r = request as { op?: unknown; intent?: { kind?: unknown; op?: unknown; ask?: unknown } } | null;
+  const r = request as { op?: unknown; request?: unknown; intent?: { kind?: unknown; op?: unknown; ask?: unknown } } | null;
+  if (r?.op === "replay") {
+    const carried = flightIntentOut(r.request);
+    return carried ? { ...r, request: carried } : null;
+  }
   const i = r?.intent;
   if (r?.op !== "send_intent" || i?.kind !== "write" || typeof i.op !== "string" || typeof i.ask !== "object" || i.ask === null) return null;
   const bare = { op: i.op, ...(i.ask as Record<string, unknown>) };

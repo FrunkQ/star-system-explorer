@@ -4,7 +4,7 @@
 // toward zero phase.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HORIZON_SIZE, KIT_SIZE, kitHorizon, cliffOf, reflectanceTable, KitMaker, STRUCTURE, STRUCTURES, byteWidth, kitHas, kitPicture, overlayCover, packRecipe, recipeOf, repeatWidth, structurePicture, sunRatio, hapkeRoughness, widthByte, type RecipeIn } from "../src/ground-materials.ts";
+import { HORIZON_SIZE, KIT_SIZE, kitHorizon, cliffOf, reflectanceTable, KitMaker, STRUCTURE, STRUCTURES, byteWidth, kitHas, kitPicture, overlayCover, packRecipe, recipeOf, repeatWidth, structureHeight, structurePicture, sunRatio, hapkeRoughness, widthByte, type RecipeIn } from "../src/ground-materials.ts";
 import { GroundClipmap, type ClipmapSetup } from "../src/ground-clipmap.ts";
 import { seedOf } from "../src/place-noise.ts";
 import { faceOf, type SurfaceTile } from "../../ui-contract/src/index.ts";
@@ -192,4 +192,21 @@ test("each picture keeps its texels' horizons in eight directions: low on smooth
   const lava = mean(STRUCTURE["blocky lava"]!);
   assert.ok(dust < 15, `dust ${dust}`);
   assert.ok(lava > dust + 10, `lava ${lava} vs dust ${dust}`);
+});
+
+test("the airless regolith's pits are as shallow as small craters are, so a low sun leaves few of them black", () => {
+  const kind = STRUCTURE["pitted regolith"]!;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let j = 0; j < 128; j++)
+    for (let i = 0; i < 128; i++) {
+      const h = structureHeight(kind, i / 128, j / 128);
+      (lo = Math.min(lo, h)), (hi = Math.max(hi, h));
+    }
+  assert.ok(Math.abs(STRUCTURES[kind]!.relief - (hi - lo)) < 0.004, `its relief is its heights' true range, ${(hi - lo).toFixed(4)}`);
+  kitPicture(kind);
+  const horizon = kitHorizon(kind)!;
+  const dark = (sun_deg: number) => horizon.reduce((n, h) => n + ((h / 255) * 90 > sun_deg ? 1 : 0), 0) / horizon.length;
+  assert.ok(dark(29) < 0.02, `under a sun 29 degrees up ${(100 * dark(29)).toFixed(1)}% lies in shadow (it was 10%)`);
+  assert.ok(dark(5) > 0.2, "and a grazing sun still picks its pits out");
 });

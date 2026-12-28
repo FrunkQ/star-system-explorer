@@ -238,6 +238,7 @@
        "construct.mass": 40000000.0,
        "construct.length": 320.0,
        "construct.crew_max": 300.0,
+       "construct.nav_ship": "so.lancer",
        "construct.source": "written for this pack"
       },
       "tags": [
@@ -256,6 +257,7 @@
        "construct.mass": 15000000.0,
        "construct.cargo_capacity": 8000000.0,
        "construct.crew_max": 40.0,
+       "construct.nav_ship": "so.lane-trader",
        "construct.source": "written for this pack"
       },
       "tags": [
@@ -593,7 +595,100 @@
      ],
      "cost": "light"
     }
-   ]
+   ],
+   "ftl_rules": [
+    {
+     "id": "so.starlane",
+     "name": "Starlane drive",
+     "family": "formula",
+     "start": [
+      {
+       "kind": "clear_of",
+       "multiple": 20.0,
+       "of": "diameter",
+       "bodies": {
+        "which": "every"
+       }
+      }
+     ],
+     "end": [
+      {
+       "kind": "clear_of",
+       "multiple": 20.0,
+       "of": "diameter",
+       "bodies": {
+        "which": "every"
+       }
+      }
+     ],
+     "crew": "awake; the clocks aboard and at home agree",
+     "duration": {
+      "form": "formula",
+      "times_light": 1.0,
+      "power": 1.0
+     },
+     "stopping": "drops_out",
+     "exit_speed": "kept",
+     "cost": "hydrogen by the parsec",
+     "messages": {
+      "by": "ships"
+     },
+     "fictional": true
+    }
+   ],
+   "nav_ships": {
+    "about": "The Reach's starships for voyages. Their drives run on the starlane rule, which is this setting's, not physics.",
+    "ships": {
+     "so.lane-trader": {
+      "name": "Lane trader",
+      "accel_g": 1.0,
+      "sustained": true,
+      "exhaust_km_s": 3000.0,
+      "dry_t": 15000.0,
+      "wet_t": 15750.0,
+      "fuels": [
+       "deuterium"
+      ],
+      "refuel": [
+       "docking",
+       "scoop",
+       "ice processor"
+      ],
+      "ftl": {
+       "rule": "so.starlane",
+       "rating": 100.0,
+       "fuel_t_per_pc": 150.0,
+       "tank_t": 900.0,
+       "fuel": "hydrogen",
+       "about": "a starlane drive (fictional): 100 times light, 6 parsecs on a tank"
+      }
+     },
+     "so.lancer": {
+      "name": "Household lancer",
+      "accel_g": 3.0,
+      "sustained": true,
+      "exhaust_km_s": 3000.0,
+      "dry_t": 40000.0,
+      "wet_t": 42000.0,
+      "fuels": [
+       "deuterium"
+      ],
+      "refuel": [
+       "docking",
+       "scoop",
+       "ice processor"
+      ],
+      "ftl": {
+       "rule": "so.starlane",
+       "rating": 300.0,
+       "fuel_t_per_pc": 600.0,
+       "tank_t": 4800.0,
+       "fuel": "hydrogen",
+       "about": "a starlane drive (fictional): 300 times light, 8 parsecs on a tank"
+      }
+     }
+    }
+   }
   }
  }
 }
