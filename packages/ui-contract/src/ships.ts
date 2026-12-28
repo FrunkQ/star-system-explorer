@@ -113,6 +113,19 @@ export interface ShipBroken {
   cloud: { at_m: V3; debris_kg: number; vapour_kg: number; ice_kg: number; reacted?: { mix: string; kg: number; energy_j: number }; middle_m_s: number; fast_m_s: number; over_10cm: number; over_1cm: number };
 }
 
+/** A craft with no place in this system: between the stars, or lost sight of. */
+export interface ShipElsewhere extends Pick<ShipNow, "construct" | "name" | "kind" | "words" | "progress" | "held" | "burn" | "heading"> {
+  source?: string;
+  /** Between the stars: where, on the star map's axes (parsecs), and how it moves there (km/s). */
+  at_pc?: V3;
+  v_km_s?: V3;
+  /** Between the stars: where it stands off the craft `with` (itself, when it is by itself), metres and m/s by the clocks aboard, on the star map's axes. `burn` and `heading` are on those too. */
+  near?: { with: string; r_m: V3; v_m_s: V3 };
+}
+
+/** The craft called `id`, wherever it is that a picture can stand beside it: by a world, or between the stars. */
+export const besideable = (now: ShipsAt | null | undefined, id: string): boolean => !!now && (now.ships.some((s) => s.construct === id && s.near) || now.elsewhere.some((s) => s.construct === id && s.near));
+
 /** How near a craft's hull is to coming apart (`craft_limits`, the game master's alone). */
 export interface CraftLimits {
   push_m_s2: number;
@@ -137,7 +150,7 @@ export interface ShipsGathered {
 export interface ShipsAt {
   at_s: number;
   ships: ShipNow[];
-  elsewhere: { construct: string; name: string; kind: string; words: string; progress?: number }[];
+  elsewhere: ShipElsewhere[];
   gathered: ShipsGathered[];
   held_elsewhere: number;
   notes: string[];

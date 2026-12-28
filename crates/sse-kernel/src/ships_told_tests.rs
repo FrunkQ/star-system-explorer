@@ -357,6 +357,61 @@ fn a_ship_broken_up_at_a_secret_world_is_told_by_what_is_known_round_it() {
     assert_eq!(ship(&spies, FERRY)["with"], earth.as_str(), "{spies}");
 }
 
+/// Between the stars a craft is told by the one beside it, and only to those who know that one.
+#[test]
+fn one_let_go_from_a_secret_ship_between_the_stars_is_told_on_its_own() {
+    let (mut k, _) = table();
+    let t = now();
+    done(
+        &mut k,
+        json!({"op":"log_flight","construct":LURK,"at_s":t+150,"piece":{"from_s":t+150,"mark":"authored",
+            "state":{"kind":"adrift","at_pc":[1.0,2.0,3.0],"v_km_s":[0.0,1.0e5,0.0],"epoch_s":t+150}}}),
+        "flight_logged",
+    );
+    done(
+        &mut k,
+        json!({"op":"point_construct","address":LURK,"system":SOL,"at_s":t+155,
+            "heading":{"of":"sky","x":[0.0,1.0,0.0],"y":[0.0,0.0,1.0]}}),
+        "construct_pointed",
+    );
+    let out = |r: &J, c: &str| {
+        r["elsewhere"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["construct"] == c)
+            .unwrap_or_else(|| panic!("no {c}: {r}"))
+            .clone()
+    };
+    let check = |k: &mut Kernel, t: i64| {
+        let (spies, crew) = (told(k, SPIES, t), told(k, CREW, t));
+        assert_eq!(out(&spies, FERRY)["near"]["with"], LURK, "{spies}");
+        assert_eq!(out(&spies, LURK)["near"]["with"], LURK, "{spies}");
+        let f = out(&crew, FERRY);
+        assert_eq!(f["near"]["with"], FERRY, "{f}");
+        assert_eq!(f["near"]["r_m"], json!([0.0, 0.0, 0.0]), "{f}");
+        let w = crew.to_string();
+        assert!(!w.contains(LURK) && !w.contains("Lurking"), "{w}");
+        out(&spies, FERRY)
+    };
+    let held = check(&mut k, t + 160);
+    assert_eq!(held["held"]["on"], LURK, "{held}");
+    done(
+        &mut k,
+        json!({"op":"release_construct","address":FERRY,"push_m_s":0.0,"system":SOL,"at_s":t+200}),
+        "construct_released",
+    );
+    let free = check(&mut k, t + 230);
+    assert_eq!(free["held"], J::Null, "{free}");
+    let r: [f64; 3] = serde_json::from_value(free["near"]["r_m"].clone()).unwrap();
+    assert!(
+        (r.iter().map(|x| x * x).sum::<f64>().sqrt() - (76.0_f64 * 76.0 + 14.0 * 14.0).sqrt())
+            .abs()
+            < 1e-6,
+        "{free}"
+    );
+}
+
 #[test]
 fn orbits_are_told_only_to_those_who_know_them() {
     let (mut k, earth) = table();

@@ -25,10 +25,10 @@ const near = (iso: string, lat: number, lon: number) =>
 
 test("Hadley Base: the whole lander on its day, and what it left ever after", () => {
   const during = near("1971-08-01T12:00:00Z", 26.13, 3.63);
-  assert.ok(during.includes("Falcon") && during.includes("LRV-1"), during.join());
+  assert.ok(during.includes("Falcon") && during.includes("Lunar rover LRV-1"), during.join());
   assert.ok(!during.includes("Falcon's descent stage"));
   const after = near("1980-01-01T12:00:00Z", 26.13, 3.63);
-  assert.ok(after.includes("Falcon's descent stage") && after.includes("LRV-1") && !after.includes("Falcon"), after.join());
+  assert.ok(after.includes("Falcon's descent stage") && after.includes("Lunar rover LRV-1") && !after.includes("Falcon"), after.join());
 });
 
 test("Tranquility Base has its lander, and then its descent stage", () => {

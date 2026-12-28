@@ -20,11 +20,13 @@ pub mod breakup;
 pub mod build;
 pub mod burns;
 pub mod canfly;
+pub mod company;
 pub mod computer;
 pub mod courses;
 pub mod descent;
 pub mod design;
 pub mod drift;
+pub mod endurance;
 pub mod entry;
 pub mod flightlog;
 pub mod flightplan;
@@ -252,7 +254,7 @@ pub struct Ship {
     pub name: String,
     /// Thrust acceleration, g. Torch courses need a sustained drive.
     pub accel_g: f64,
-    /// Sustained: can thrust for days (a torch); otherwise burns are short.
+    /// Sustained: can hold one long burn (a torch, an ion drive); otherwise burns are short kicks.
     #[serde(default)]
     pub sustained: bool,
     /// Exhaust velocity, km/s (Isp × g0). Zero for a sail, which carries no reaction mass.
@@ -624,6 +626,9 @@ pub struct NavSystem {
     pub bodies: Vec<NavBody>,
     #[serde(default)]
     pub belts: Vec<Belt>,
+    /// The campaign's own systems by address, with their names: only for the words of a craft between the stars.
+    #[serde(skip)]
+    pub system_names: std::collections::BTreeMap<String, String>,
 }
 fn one() -> f64 {
     1.0

@@ -137,7 +137,7 @@ export interface SurfaceFrame {
    * GD1: the star's own live face (star-now.ts `liveFace`: its cells, spots and darker limb), drawn on its disc where
    * that is wide enough to see; uploaded once per key and version. Absent: a plain disc darker at its limb.
    */
-  star_face?: { key: string; width: number; data: Uint8ClampedArray; disc: number } | null;
+  star_face?: { key: string; width: number; data: Uint8ClampedArray; disc: number; /** Its edge is a plain circle; a giant's is lifted and dropped by its cells, and is the face's own. */ round?: boolean } | null;
   /** The site's direction to the sky's pole, which the star's own pole is drawn along. */
   star_up?: [number, number, number];
   /** GD1: the ground's own light, linear radiance in the drawing's units: hot enough, it glows (hot-glow.ts). Absent: none. */
@@ -277,8 +277,8 @@ function brightest(stars: { dirs: ArrayLike<number>; light: ArrayLike<number> })
   return most;
 }
 
-/** A live face as linear half floats, and what brings its disc's mean to 1 in each colour: the star's colour and light are the drawing's own. */
-export function starFaceTexels(face: { width: number; data: Uint8ClampedArray; disc: number }): { texels: Uint16Array<ArrayBuffer>; over_mean: [number, number, number] } {
+/** A live face as linear half floats (one that brings its own edge fades to nothing over it), and what brings its disc's mean to 1 in each colour: the star's colour and light are the drawing's own. */
+export function starFaceTexels(face: { width: number; data: Uint8ClampedArray; disc: number; round?: boolean }): { texels: Uint16Array<ArrayBuffer>; over_mean: [number, number, number] } {
   const { width: w, data } = face;
   const texels = new Uint16Array(w * w * 4);
   const sum = [0, 0, 0];
@@ -290,12 +290,13 @@ export function starFaceTexels(face: { width: number; data: Uint8ClampedArray; d
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
       const on = Math.hypot(x + 0.5 - w / 2, y + 0.5 - w / 2) < R - 1;
+      const there = face.round === false ? data[i + 3]! / 255 : 1;
       for (let c = 0; c < 3; c++) {
-        texels[i + c] = half[data[i + c]!]!;
-        if (on) sum[c]! += lin[data[i + c]!]!;
+        texels[i + c] = there === 1 ? half[data[i + c]!]! : DataUtils.toHalfFloat(lin[data[i + c]!]! * there);
+        if (on) sum[c]! += lin[data[i + c]!]! * there;
       }
       texels[i + 3] = half[255]!;
-      if (on) n++;
+      if (on) n += there;
     }
   return { texels, over_mean: sum.map((v) => (v > 0 ? n / v : 1)) as [number, number, number] };
 }
@@ -314,6 +315,8 @@ export interface SurfaceGpu {
   /** A rocket and its pad (LP3), each piece a thing of its own; null: none. Posed and burning by `launchFrame`. */
   setLaunch(things: Parameters<LaunchOnGround["set"]>[0] | null, lamp?: Parameters<LaunchOnGround["set"]>[1], soil?: [number, number, number] | null, library?: Library | null): void;
   launchFrame(f: LaunchFrame | null): void;
+  /** One of them moved (a vehicle being driven); its shadow goes with it. */
+  moveBuilt: BuiltOnGround["move"];
   /** The lander's lamps in the site's frame (metres), so the page can light the ground from them (lights.ts). */
   landerLamps(): [number, number, number][];
   /** The lander's base, where its flame comes out (surface-lander.ts). */
@@ -376,6 +379,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   // Its live face: the picture, how much of it the disc takes, and the way the star's pole points.
   const uFaceOn = uniform(0);
   const uFaceDisc = uniform(0.9);
+  const uFaceRound = uniform(1); // 1: the star's edge is a circle; 0: the face brings its own
   const uFaceK = uniform(new Vector3(1, 1, 1));
   const uFaceUp = uniform(new Vector3(0, 0, 1));
   const uFaceSide = uniform(new Vector3(1, 0, 0));
@@ -638,7 +642,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // is the sine of its angle from the middle over the disc's own, which holds for a giant that fills the sky too.
     const off = d.sub(uSun.mul(dot(d, uSun))).div(uDiscS);
     const out2 = dot(off, off);
-    const disc = smoothstep(float(1).add(uDiscE), float(1).sub(uDiscE), out2).mul(select(dot(d, uSun).greaterThan(0), float(1), float(0))).mul(overLand(d));
+    const disc = mix(float(1), smoothstep(float(1).add(uDiscE), float(1).sub(uDiscE), out2), uFaceRound).mul(select(dot(d, uSun).greaterThan(0), float(1), float(0))).mul(overLand(d));
     // Darker toward its limb (Eddington's grey law over its mean), or its own live face.
     const limb = float(2).add(sqrt(max(float(1).sub(out2), float(0))).mul(3)).div(4);
     const faceAt = vec2(dot(off, uFaceSide), dot(off, uFaceUp).negate()).mul(uFaceDisc).mul(0.5).add(0.5);
@@ -1153,6 +1157,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // Shadows follow what has moved a hand's breadth.
       launchKey = f ? f.stands.map((s) => `${s.origin.map((v) => Math.round(v * 10))},${s.axes[0].map((v) => Math.round(v * 500))},${s.axes[1].map((v) => Math.round(v * 500))}`).join("|") : "";
     },
+    moveBuilt(id, stand) {
+      builtHere.move(id, stand);
+      builtN++;
+    },
     landerBase() {
       return lander.base();
     },
@@ -1290,6 +1298,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         uDiscE.value = Math.max(0.002, Math.min(0.2, (2 * pixel) / drawn));
         const face = isTrue ? f.star_face : null;
         uFaceOn.value = face ? 1 : 0;
+        uFaceRound.value = face?.round === false ? 0 : 1;
         if (face && face.key !== faceKey) {
           faceKey = face.key;
           faceTex.dispose();

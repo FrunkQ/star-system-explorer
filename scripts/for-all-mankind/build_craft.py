@@ -22,7 +22,19 @@ from forms_fam import LOOKS, OWN as OWN_FORMS, form_for, tidy  # noqa: E402
 ROOT = HERE.parent.parent
 OUT = ROOT / "store-packs" / "for-all-mankind-parts"
 NS = "fan.for-all-mankind-parts"
-VERSION = "0.1.1"
+VERSION = "0.1.2"
+# How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
+# intro and a how to use). Checked by tests/ui/store-packs.test.ts.
+INTRODUCTION = {
+    "what": "The ships, stations and bases of the show as Shipyard models, from the lunar access module to Sojourner, built mostly from real rockets. An unofficial fan pack.",
+    "how": [
+        "In the Shipyard, Example ships has all 55. Open one to look inside and change it.",
+        "Jamestown, Zvezda and Happy Valley each come as they stood in several years, so you can see them grow.",
+        "On the Edit desk, right-click a world and Put a ship or station here to place one.",
+        "Add the For All Mankind pack as well to see each one appear on its date.",
+        "The names are the show's. The designs, weights and pushes are ours."
+    ]
+}
 
 WHITE, GREY, DARK, STEEL = "#D3D0C6", "#8A8E8D", "#4A4E53", "#686D72"
 BLACK, FOIL, RED, BLUE, OCHRE, SOVIET, HELIOS = "#26282B", "foil-gold", "#A8352A", "#33506E", "#B8792E", "#7E8A72", "#C8602C"
@@ -943,6 +955,7 @@ def build():
         "requires": [{"id": "sse.spaceflight-parts", "range": "^0.1"}, {"id": "sse.starship-parts", "range": "^0.1"}],
         "licence": "CC-BY-4.0",
         "provides": {"other": {
+            "introduction": INTRODUCTION,
             "about": {
                 "label": "For All Mankind: parts and craft", "title": "For All Mankind: parts and craft",
                 "text": "An unofficial fan pack: the ships, stations and bases of the show as Shipyard models, from the lunar access module to Sojourner-T, and the few parts it invents. Most of it is built from the real rockets and craft in the Spaceflight history parts pack. "

@@ -17,7 +17,7 @@ import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, Clam
 import type { WireLook } from "./wire-look.ts";
 import { wireStride } from "../../ui-contract/src/index.ts";
 import { LineBasicNodeMaterial, MeshBasicNodeMaterial } from "three/webgpu";
-import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sign, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { cliffOf, FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { CARPET_FROM, createPlantsGpu, type PlantsDrawn } from "./gpu-plants.ts";
@@ -26,7 +26,7 @@ import { NO_SLOPE } from "./ground-relief.ts";
 import type { FarLand } from "./gpu-far-land.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
 import { PLANT_REACH, type PlantReach } from "./ground-plants.ts";
-import { MAX_WORN, nearestWorn } from "./ground-tracks.ts";
+import { MAX_WORN, nearestWorn, RUT_GROUPS, RUTS_IN_GROUP } from "./ground-tracks.ts";
 import { createStandingGpu, type StandingMesh } from "./gpu-standing.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -396,6 +396,43 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
           const rut: N = float(1).sub(smoothstep(float(0.15), float(0.5), abs(side.sub(1.1)))).mul((uWornR[i] as N).y);
           out.assign(vec2(max(out.x, on), max(out.y, rut.mul(on))));
         }
+      });
+      return out;
+    })();
+  // A vehicle's ruts (GV2b) in groups of runs: each group's circle from the eye (z: how far it reaches, below 0 none) and
+  // its first run's place, each run's ends, and each group's half spacing, half floor, side and depth.
+  const uRutIn = uniformArray(Array.from({ length: RUT_GROUPS }, () => new Vector4(0, 0, -1, 0)));
+  const uRutRun = uniformArray(Array.from({ length: RUT_GROUPS * RUTS_IN_GROUP }, () => new Vector4(0, 0, 0, 0)));
+  const uRutOf = uniformArray(Array.from({ length: RUT_GROUPS }, () => new Vector4(1, 0.1, 0.01, 0)));
+  /** x: how many groups there are; y: how far from the eye the mesh itself still has their shape, m. */
+  const uRuts = uniform(new Vector2(0, 0));
+  /** x: how much of the ground at `q` (from the eye, m) lies in a rut, over a pixel `foot` wide; yz: how its sides lean, where the mesh is too coarse to. */
+  const rutAt = (q: N, foot: N): N =>
+    Fn(() => {
+      const out: N = vec3(0, 0, 0).toVar();
+      Loop({ start: int(0), end: int((uRuts as N).x), type: "int", condition: "<" }, ({ i: g }: { i: N }) => {
+        const ring: N = (uRutIn as N).element(g);
+        If(length(q.sub(ring.xy)).lessThan(ring.z.add(foot)), () => {
+          const of: N = (uRutOf as N).element(g);
+          Loop({ start: int(0), end: int(ring.w), type: "int", condition: "<", name: "r" } as N, (({ r }: { r: N }) => {
+            const ab: N = (uRutRun as N).element(g.mul(RUTS_IN_GROUP).add(r));
+            const u: N = ab.zw.sub(ab.xy);
+            const l = max(length(u), float(1e-3));
+            const along = u.div(l);
+            const v: N = q.sub(ab.xy);
+            const t = dot(v, along);
+            const side = v.x.mul(along.y).sub(v.y.mul(along.x));
+            const off = abs(side).sub(of.x);
+            const past = abs(off).sub(of.y);
+            // Past its ends a run has none, but for the little that closes a bend.
+            const on = select(t.greaterThan(-0.1).and(t.lessThan(l.add(0.1))), float(1), float(0));
+            const wide = of.y.mul(2).add(of.z);
+            const share = float(1).sub(smoothstep(foot.mul(-0.5), of.z.add(foot.mul(0.5)), past)).mul(min(float(1), wide.div(max(foot, float(1e-4))))).mul(on);
+            const s = clamp(past.div(of.z), float(0), float(1));
+            const lean = s.mul(float(1).sub(s)).mul(6).mul(of.w.div(of.z)).mul(clamp(of.z.div(max(foot, float(1e-4))), float(0), float(1))).mul(on);
+            If(share.greaterThan(out.x), () => out.assign(vec3(share as N, (vec2(along.y, along.x.negate()) as N).mul(sign(side)).mul(sign(off)).mul(lean)) as N));
+          }) as N);
+        });
       });
       return out;
     })();
@@ -824,8 +861,11 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const own = dot(alb0, vec3(0.2126, 0.7152, 0.0722));
       const mud = vec3(max(own, float(MUD_LEAST))).mul(MUD_TINT).mul(float(1).sub(wet.mul(MUD_WET)));
       const churned = mix(alb0.mul(TRODDEN), mud, uSoil.mul(float(1).sub(smoothstep(float(SNOW_BRIGHT[0]), float(SNOW_BRIGHT[1]), own))));
-      const alb = mix(alb0, churned.mul(float(1).sub(worn.y.mul(0.35))).mul(float(1).sub(pool.mul(0.55))), worn.x);
-      const nrm: N = normalize(mix(nrm0, vec3(0, 0, 1), pool.mul(0.95)));
+      // A vehicle's ruts: trodden as worn ground is, and leaning in at their sides past where the mesh has their shape.
+      const rut: N = rutAt(vec2(p.x, p.y), px.foot);
+      const alb = mix(alb0, churned.mul(float(1).sub(worn.y.mul(0.35))).mul(float(1).sub(pool.mul(0.55))), worn.x).mul(mix(float(1), float(TRODDEN), rut.x));
+      const ruts = rut.yz.mul(smoothstep(uRuts.y.mul(0.7), max(uRuts.y, float(1e-3)), length(p)));
+      const nrm: N = normalize(mix((nrm0 as N).sub(vec3(ruts.x, ruts.y, 0)), vec3(0, 0, 1), pool.mul(0.95)));
       // The one reflectance model, with the numbers of the structure on top at this point.
       const kTop = select(cover.greaterThan(0.5), ko, select(fb.greaterThan(fa), kb, ka));
       const [topP, topQ] = numbersOf(kTop);
@@ -903,6 +943,14 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         if (strips.length) uWornIn.value.set((lx + hx) / 2 - f.eye[0], (ly + hy) / 2 - f.eye[1], Math.hypot(hx - lx, hy - ly) / 2 + 4);
         else uWornIn.value.set(0, 0, -1);
       }
+      const ruts = c.rutsNear(f.eye[0], f.eye[1]);
+      ruts.forEach((g, i) => {
+        const of = g.runs[0]!;
+        (uRutIn.array[i] as Vector4).set(g.x - f.eye[0], g.y - f.eye[1], g.r, g.runs.length);
+        (uRutOf.array[i] as Vector4).set(of.apart, of.half, Math.max(1e-3, of.side), of.depth);
+        g.runs.forEach((r, k) => (uRutRun.array[i * RUTS_IN_GROUP + k] as Vector4).set(r.ax - f.eye[0], r.ay - f.eye[1], r.bx - f.eye[0], r.by - f.eye[1]));
+      });
+      uRuts.value.set(ruts.length, ruts.length ? c.rutsShaped(2 * ruts[0]!.runs[0]!.half + ruts[0]!.runs[0]!.side, finest) : 0);
       const bare = c.sweptNear(f.eye[0], f.eye[1], MAX_SWEPT);
       uSwept.forEach((u, i) => u.value.set(bare[i] ? bare[i]!.x - f.eye[0] : 0, bare[i] ? bare[i]!.y - f.eye[1] : 0, bare[i]?.r ?? 0));
       uSweptBright.value = c.s.air ? 0 : SWEPT_BRIGHT;

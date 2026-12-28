@@ -31,6 +31,8 @@
   // A ship chosen on the chart (TV5): what the kernel's `ships_at` says of it at the date shown, in words. Nothing
   // here works out where it is; the figures are the kernel's, said by the units engine.
   const shipNow = $derived(subject ? null : (ctx.ships?.()?.now.ships.find((x) => x.construct === ws.selection) ?? null));
+  /** One chosen that is between the stars, with no place in this system. */
+  const farShip = $derived(subject || shipNow ? null : (ctx.ships?.()?.now.elsewhere.find((x) => x.construct === ws.selection && x.near) ?? null));
   /** UR8: see it where it is, beside the world it circles. */
   const beside = $derived((shipNow?.near || shipNow?.aloft) && ctx.goBeside ? () => ctx.goBeside!(shipNow!.construct) : undefined);
   const shipFacts = $derived.by(() => {
@@ -321,6 +323,13 @@
       {/if}
       {#if params.prose && depth !== "curious" && rule.density === "full" && subject.prose && !through}<p class="prose">{subject.prose}</p>{/if}
       {#if note}<p class="note" aria-live="polite">{note}</p>{/if}
+    </Card>
+  {:else if farShip}
+    <Card title={farShip.name || farShip.construct}>
+      <div data-ship-card={farShip.construct}>
+        <p class="prose">{farShip.words[0]?.toUpperCase()}{farShip.words.slice(1)}.</p>
+        {#if ctx.goBeside}<p><button type="button" class="names-open" onclick={() => ctx.goBeside!(farShip.construct)} data-go-beside>See it out there ›</button></p>{/if}
+      </div>
     </Card>
   {:else if shipNow}
     <Card title={shipNow.name || shipNow.construct}>

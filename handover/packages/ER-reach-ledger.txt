@@ -98,7 +98,6 @@ untested name_sample
 untested orbits_at
 untested pack_reports
 untested phase_at
-untested plan_voyage
 untested programs
 untested programs_step
 untested read_air_optics

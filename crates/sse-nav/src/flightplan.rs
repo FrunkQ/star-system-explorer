@@ -1009,18 +1009,7 @@ pub(crate) fn star_progress(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Opt
     let t = ((t_s - p.from_s) as f64).clamp(0.0, span);
     // The speed of light in force (the physics door), so an edited sheet reaches the flight.
     let c = sse_physics::in_force().constants().c;
-    let w = m::atanh(beta);
-    let (ch, sh) = (m::cosh(w), m::sinh(w));
-    let coasting = leg["coast"].as_bool().unwrap_or(false);
-    // Proper acceleration: from the span alone with no coast, else the one that fits both the distance and the span.
-    let mut a = 2.0 * c * sh / span;
-    if coasting {
-        let fit = c * c * 2.0 * (1.0 / ch - 1.0) / (d - beta * c * span);
-        if fit.is_finite() && fit > 0.0 {
-            a = fit;
-        }
-    }
-    let ta = (c / a * sh).min(0.5 * span);
+    let (a, ta) = steady_burn(leg, beta, d, span);
     let x = |t: f64| c * c / a * (m::sqrt(1.0 + (a * t / c) * (a * t / c)) - 1.0);
     let v = |t: f64| a * t / m::sqrt(1.0 + (a * t / c) * (a * t / c));
     let whole = 2.0 * x(ta) + beta * c * (span - 2.0 * ta);
@@ -1073,6 +1062,81 @@ fn once_stopped(
             ..p.clone()
         },
     ))
+}
+
+/// The steady push of a leg that starts and ends at rest, m/s² felt aboard, and how long each of its two burns lasts,
+/// seconds at home: from the span alone with no coast, else the one that fits both the distance and the span.
+// plumbing: moved out of `star_progress`, which it was written in, so the pushes of a leg can be read by themselves
+fn steady_burn(leg: &serde_json::Value, beta: f64, d: f64, span: f64) -> (f64, f64) {
+    let c = sse_physics::in_force().constants().c;
+    let w = m::atanh(beta);
+    let (ch, sh) = (m::cosh(w), m::sinh(w));
+    let mut a = 2.0 * c * sh / span;
+    if leg["coast"].as_bool().unwrap_or(false) {
+        let fit = c * c * 2.0 * (1.0 / ch - 1.0) / (d - beta * c * span);
+        if fit.is_finite() && fit > 0.0 {
+            a = fit;
+        }
+    }
+    (a, (c / a * sh).min(0.5 * span))
+}
+
+/// A steady push on a craft between the stars, or none: for how long, seconds from its leg's start at home, and how
+/// hard and which way.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct StarPush {
+    pub begins_in_s: f64,
+    pub ends_in_s: f64,
+    /// Felt aboard, m/s², in the star map's frame; zero while it coasts.
+    pub push_m_s2: V3,
+}
+
+/// Every push of a leg between the stars, in order, the coasts among them with none. None faster than light, and for a
+/// leg that does not say where its ends are.
+pub fn star_pushes(leg: &serde_json::Value, p: &Piece) -> Option<Vec<StarPush>> {
+    if ftl_leg(leg).is_some() || leg["means"].as_str() == Some("jump") {
+        return None;
+    }
+    let span = leg_span(leg, p)?;
+    let end = |k: &str| serde_json::from_value::<V3>(leg.get(k)?.clone()).ok();
+    let way = unit(sub(end("to_pc")?, end("from_pc")?));
+    let three = |a: f64, t1: f64, t3: f64| {
+        let all = [(0.0, t1, a), (t1, span - t3, 0.0), (span - t3, span, -a)];
+        all.into_iter()
+            .filter(|(x, y, _)| y > x)
+            .map(|(begins_in_s, ends_in_s, by)| StarPush {
+                begins_in_s,
+                ends_in_s,
+                push_m_s2: scale(way, by),
+            })
+            .collect::<Vec<_>>()
+    };
+    if let Some(l) = leaves_of(leg) {
+        if let Some(s) = &l.stops {
+            let (rest, q) = once_stopped(leg, s, p)?;
+            let later = (q.from_s - p.from_s) as f64;
+            let mut out = vec![StarPush {
+                begins_in_s: 0.0,
+                ends_in_s: later,
+                push_m_s2: scale(unit(l.v_km_s), -l.accel_m_s2),
+            }];
+            out.extend(star_pushes(&rest, &q)?.into_iter().map(|b| StarPush {
+                begins_in_s: b.begins_in_s + later,
+                ends_in_s: b.ends_in_s + later,
+                ..b
+            }));
+            return Some(out);
+        }
+        let [t1, t3] = crate::star_burns::turns(&l, leg["peak_beta"].as_f64()?);
+        return Some(three(l.accel_m_s2, t1, t3));
+    }
+    let beta = leg["peak_beta"].as_f64()?;
+    let d = leg["distance_pc"].as_f64()? * PC_M;
+    if !(span > 0.0 && beta > 0.0 && beta < 1.0 && d > 0.0) {
+        return None;
+    }
+    let (a, ta) = steady_burn(leg, beta, d, span);
+    Some(three(a, ta, ta))
 }
 
 /// A leg that left a drift (VS2): the share of its way flown at `t_s`, its speed then (m/s), and its place and motion
@@ -1880,6 +1944,9 @@ impl Ephemeris for Lenient<'_> {
             Some((n, false)) => self.inner.name_of(&n),
             _ => name.to_string(),
         }
+    }
+    fn system_name(&self, address: &str) -> String {
+        self.inner.system_name(address)
     }
 }
 

@@ -158,9 +158,25 @@ pub(crate) fn answer(
         (Some(s), _) => (s, None),
         (None, Some(r)) => {
             let t = build::totals(r, &parts.palette, &sheet, a.year.unwrap_or(DEFAULT_YEAR));
-            (build::record(r, &t), Some(t))
+            (
+                build::record(r, &t, &parts.palette, &parts.rules, &stores),
+                Some(t),
+            )
         }
         (None, None) => unreachable!("one of ship or build"),
+    };
+    // Why a build with an engine burns in short kicks, where it does (VS4).
+    let short_burns = totals
+        .as_ref()
+        .filter(|_| ship.accel_g > 0.0)
+        .and_then(|t| sse_nav::endurance::short_of_long(&ship, t, &parts.rules, &stores));
+    // What holds a build with nobody aboard, where that is not a crew (VS4).
+    let limit_says = match (&totals, &recipe) {
+        (Some(t), Some(r)) if r.crew == Some(0) => {
+            sse_nav::endurance::frame_limit(r, t, &parts.palette, &parts.rules, &stores)
+                .map(|f| f.says())
+        }
+        _ => None,
     };
     let mut ship = ship;
     if let Some(k) = a.aboard {
@@ -192,6 +208,12 @@ pub(crate) fn answer(
         "needs": needs,
         "blocks": sums::blocks(),
     });
+    if let Some(why) = short_burns {
+        out["short_burns"] = why.into();
+    }
+    if let Some(says) = limit_says {
+        out["limit_says"] = says.into();
+    }
     if !ship.sensors.is_empty() {
         let (list, bands) = sensors_of(&ship.sensors, &parts.sensor_kinds);
         out["sensors"] = J::Array(list);

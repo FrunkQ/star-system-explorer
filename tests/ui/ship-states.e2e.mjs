@@ -2,7 +2,8 @@
 // Usage: node tests/ui/ship-states.e2e.mjs [--screens <dir>]
 // The Hail Mary fan pack is added; its ship opens in the Shipyard in Wireframe with its three states: pressing one
 // changes the picture, the turning one keeps turning, and the kernel's felt gravity is said. A state is added, named
-// and kept with the design. A ship in the system is built to the design: its card's State row sets how it stands on
+// and kept with the design. A ready-made crew wheel is clipped on an example ship, turning, set, paired, and said to hit a
+// wing made too long. A ship in the system is built to the design: its card's State row sets how it stands on
 // Edit, looks on Explore without writing, and begins a timed change on Play. Phone width fits.
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -113,6 +114,68 @@ try {
   await page.getByText(/is kept as a design/).waitFor({ timeout: 20000 });
   await page.waitForFunction(() => document.querySelectorAll(".states [data-state]").length === 5, null, { timeout: 20000 });
   step("a state is added and kept");
+
+  // --- a ready-made crew wheel (CW1) ---
+  await b.locator("[data-example-ships]").click();
+  await b.locator('[data-example-ship="long-hauler"]').click();
+  await page.waitForFunction(() => document.querySelectorAll(".states [data-state]").length === 0);
+  const count = async () => Number(await canvas.getAttribute("data-parts"));
+  const before = 13;
+  await page.waitForFunction((n) => Number(document.querySelector("[data-builder-screen] canvas[data-ship-model]")?.dataset.parts) === n, before);
+  await b.locator("[data-palette-wheel=crew-wheel]").click();
+  await page.waitForFunction(() => Number(document.querySelector("[data-builder-screen] canvas[data-ship-model]")?.dataset.markers) > 0);
+  await page.waitForTimeout(800);
+  // Its glowing points are found as a hand finds them: the pointer goes over the ship's nose until the wheel is shown there.
+  const box = await canvas.boundingBox();
+  let on = null;
+  for (let x = 0.76; x > 0.4 && !on; x -= 0.01)
+    for (let y = 0.5; y < 0.7 && !on; y += 0.02) {
+      await page.mouse.move(box.x + box.width * x, box.y + box.height * y);
+      await page.waitForTimeout(15);
+      if (!(await b.locator("[data-builder-tip]").count())) continue;
+      await page.waitForTimeout(500);
+      if ((await count()) === before + 9) on = [box.x + box.width * x - 3, box.y + box.height * y];
+    }
+  assert.ok(on, "a point offers the wheel");
+  await page.mouse.click(...on);
+  await stands("turning");
+  await page.waitForFunction((n) => Number(document.querySelector("[data-builder-screen] canvas[data-ship-model]")?.dataset.parts) === n, before + 9);
+  const wheel = b.locator("[data-wheel-spin]");
+  const feels = (g) => page.waitForFunction((g) => Math.abs(Number(document.querySelector("[data-wheel-spin] [data-felt]")?.dataset.felt) - g) < 1e-3, g, { timeout: 20000 });
+  await feels(0.379);
+  assert.equal(await wheel.locator("[data-too-fast]").count(), 0, "comfortable as it comes");
+  assert.notEqual(await look(10000), "quiet", "it turns from the start");
+  await shot("yard-wheel");
+  await wheel.locator("[data-weight=Earth]").click();
+  await wheel.locator("[data-too-fast]").waitFor({ timeout: 20000 });
+  assert.match(await wheel.locator("[data-too-fast]").innerText(), /its floor 56 m out/);
+  await shot("yard-wheel-too-fast");
+  const slide = (which, v) => b.locator(`[data-${which}]`).evaluate((el, v) => ((el.value = v === "max" ? el.max : String(v)), el.dispatchEvent(new Event("input", { bubbles: true }))), v);
+  await slide("wheel-floor", Math.log(60));
+  await wheel.locator("[data-too-fast]").waitFor({ state: "detached", timeout: 20000 });
+  await b.locator("[data-wheel-pods='6']").click();
+  await b.locator("[data-wheel-pair]").check();
+  await page.waitForFunction((n) => Number(document.querySelector("[data-builder-screen] canvas[data-ship-model]")?.dataset.parts) === n, before + 27);
+  await feels(1);
+  assert.equal(await b.locator("[data-hit]").count(), 0);
+  await page.waitForTimeout(1500);
+  await shot("yard-wheel-pair");
+  await b.locator("[data-tab=states]").click();
+  assert.ok(Number(await b.locator("[data-turning-left]").getAttribute("data-turning-left")) < 1e-6, "the pair cancels");
+  // A wing made long enough to reach the wheel is said to be hit, and left to the person.
+  await b.locator("[data-tab=tree]").click();
+  await b.locator("[data-tree] button", { hasText: /solar/i }).first().click();
+  await slide("length", "max");
+  await slide("along", 1);
+  await b.locator("[data-tab=states]").click();
+  await b.locator("[data-state-hits] [data-hit]").first().waitFor({ timeout: 20000 });
+  assert.match(await b.locator("[data-hit]").first().innerText(), /^As it turns, the .* would hit the .*solar/);
+  await page.waitForTimeout(1500);
+  await shot("yard-wheel-hit");
+  await b.locator("[data-undo]").click();
+  await b.locator("[data-undo]").click();
+  await page.waitForFunction(() => !document.querySelector("[data-hit]"), null, { timeout: 20000 });
+  step("a crew wheel goes on turning, is set, paired and said to hit");
 
   // --- a ship's card ---
   await go(page, "packs");

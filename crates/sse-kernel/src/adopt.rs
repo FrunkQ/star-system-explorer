@@ -3434,11 +3434,10 @@ pub(crate) fn evidence_of(ch: &Chronicle, system: &Address, at_s: i64) -> serde_
     serde_json::to_value(who).expect("plain data")
 }
 
-/// The systems of a universe (the outermost `sys:*` under the root, at any
-/// depth, with facts at or under them), with where each came from and a name if one is known.
-pub(crate) fn systems_of(ch: &Chronicle, root: &Address) -> Vec<serde_json::Value> {
-    let mut st = ch.state_at(UniverseTime::seconds(i64::MAX));
-    crate::withdraw::drop_withdrawn(&mut st.facts);
+/// The systems a state holds (the outermost `sys:*` under the root, at any
+/// depth, with facts at or under them), and how many addresses each has.
+/// Withdrawn things are left out by whoever read the state.
+pub(crate) fn systems_in(st: &sse_chronicle::State, root: &Address) -> BTreeMap<Address, u32> {
     let mut found: BTreeMap<Address, u32> = BTreeMap::new();
     for a in st.facts.keys() {
         if !root.contains(a) || a.segments().len() <= root.segments().len() {
@@ -3464,6 +3463,13 @@ pub(crate) fn systems_of(ch: &Chronicle, root: &Address) -> Vec<serde_json::Valu
         !matches!(st.get(sys, crate::slot::SLOT_OF).and_then(as_text), Some(of) if of != sys.to_string())
     });
     found
+}
+
+/// The systems of a universe (`systems_in`), with where each came from and a name if one is known.
+pub(crate) fn systems_of(ch: &Chronicle, root: &Address) -> Vec<serde_json::Value> {
+    let mut st = ch.state_at(UniverseTime::seconds(i64::MAX));
+    crate::withdraw::drop_withdrawn(&mut st.facts);
+    systems_in(&st, root)
         .into_iter()
         .map(|(sys, n)| {
             let adopted = ch.events().iter().find(|e| {

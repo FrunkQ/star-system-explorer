@@ -206,6 +206,54 @@ pub fn drifted_lon(lon_deg: f64, drift_deg_day: f64, epoch_s: i64, t_s: i64) -> 
     x - 360.0 * sse_core::math::floor(x / 360.0) - 180.0
 }
 
+/// Where a craft stood off another at one second and how it moved from it, on the star map's axes, in the frame that
+/// moved with the other.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Off {
+    /// The other craft's address.
+    pub of: String,
+    pub r_m: V3,
+    pub v_m_s: V3,
+}
+
+/// Where a vehicle is `s` seconds into a drive: latitude, longitude and the
+/// way it faces, degrees clockwise from north. `None` before it sets out and
+/// once it is there.
+// plumbing: reads a kept path between two of its points, and the bearing from one to the next
+pub fn driven(way: &[[f64; 3]], s: f64) -> Option<[f64; 3]> {
+    let k = way.windows(2).position(|w| w[0][0] <= s && s < w[1][0])?;
+    let (a, b) = (way[k], way[k + 1]);
+    let u = (s - a[0]) / (b[0] - a[0]);
+    let (north, east) = (b[1] - a[1], lon_step(a[2], b[2]));
+    let faces =
+        sse_core::math::atan2(east * sse_core::math::cos(a[1].to_radians()), north).to_degrees();
+    let lon = drifted_lon(a[2] + u * east, 0.0, 0, 0);
+    Some([a[1] + u * north, lon, (faces + 360.0) % 360.0])
+}
+
+/// From one longitude to another the short way round, degrees.
+fn lon_step(a: f64, b: f64) -> f64 {
+    let d = b - a + 180.0;
+    d - 360.0 * sse_core::math::floor(d / 360.0) - 180.0
+}
+
+/// Most points a drive keeps.
+pub const DRIVE_POINTS: usize = 1024;
+
+/// Why a drive cannot be kept, when it cannot.
+pub fn drive_fault(way: &[[f64; 3]]) -> Option<String> {
+    if way.len() == 1 || way.len() > DRIVE_POINTS {
+        return Some(format!("a drive has 2 to {DRIVE_POINTS} points"));
+    }
+    if way.iter().flatten().any(|x| !x.is_finite()) {
+        return Some("a drive's points are finite numbers".into());
+    }
+    if way.first().is_some_and(|p| p[0] < 0.0) || way.windows(2).any(|w| w[1][0] <= w[0][0]) {
+        return Some("a drive's points come one after another".into());
+    }
+    None
+}
+
 /// What a craft is doing over one piece of its log.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
@@ -241,6 +289,14 @@ pub enum State {
         /// its height. Absent: a little.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         buried: Option<f64>,
+        /// The way it was driven there from where it stood (GV2): seconds
+        /// from the piece's start, latitude and longitude, first to last.
+        /// It stands at `lat_deg`, `lon_deg` once the last has passed.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        drove: Vec<[f64; 3]>,
+        /// What that drive took from its store, MJ.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        drove_mj: Option<f64>,
     },
     /// Held up in a world's air at a level (BM4, render design 21.11): a
     /// balloon, an aerostat, a floating station. It keeps to its pressure
@@ -310,6 +366,10 @@ pub enum State {
         from: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         to: Option<String>,
+        /// Where it stood off the craft it was let go from at `epoch_s`: metres a place in parsecs cannot hold
+        /// ([`crate::company`]).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        off: Option<Off>,
     },
     /// A recorded path (a Horizons file), the yardstick for error only.
     Track {
@@ -522,6 +582,10 @@ pub trait Ephemeris {
     fn name_of(&self, name: &str) -> String {
         name.to_string()
     }
+    /// What to call a whole system in words, by its address.
+    fn system_name(&self, address: &str) -> String {
+        drawn_star_name(address).unwrap_or_else(|| address.to_string())
+    }
 }
 
 /// When a planned leg leaves (TP2): the piece's start plus any wait for a
@@ -573,6 +637,22 @@ impl Ephemeris for NavSystem {
         }
         NavSystem::body(self, name).map_or_else(|| name.to_string(), |b| b.name.clone())
     }
+    fn system_name(&self, address: &str) -> String {
+        self.system_names
+            .get(address)
+            .cloned()
+            .or_else(|| drawn_star_name(address))
+            .unwrap_or_else(|| address.to_string())
+    }
+}
+
+/// A drawn star nobody has named, as the Stars screen calls it: "k76 in 694.0.0", its number and its star cell.
+fn drawn_star_name(address: &str) -> Option<String> {
+    let mut parts = address.rsplit('/');
+    let k = parts.next()?.strip_prefix("sys:f")?.split_once('k')?.1;
+    let cell = parts.next()?.strip_prefix("cell:")?;
+    let number = !k.is_empty() && k.bytes().all(|c| c.is_ascii_digit());
+    (number && cell.split('_').count() == 3).then(|| format!("k{k} in {}", cell.replace('_', ".")))
 }
 
 fn add(a: V3, b: V3) -> V3 {
@@ -820,12 +900,17 @@ impl FlightLog {
                 epoch_s,
                 from,
                 to,
+                ..
             } => {
                 let words = match (from, to) {
-                    (Some(f), Some(t)) => {
-                        format!("adrift between the stars, on the way from {f} to {t}")
+                    (Some(f), Some(t)) => format!(
+                        "adrift between the stars, on the way from {} to {}",
+                        eph.system_name(f),
+                        eph.system_name(t)
+                    ),
+                    (Some(f), None) => {
+                        format!("adrift between the stars, out from {}", eph.system_name(f))
                     }
-                    (Some(f), None) => format!("adrift between the stars, out from {f}"),
                     _ => "adrift between the stars".into(),
                 };
                 let mut a = blank("adrift", None, words);

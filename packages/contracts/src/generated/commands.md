@@ -2004,7 +2004,7 @@ Lights: the placed lights standing at `at_s` (absent: latest), on or off, hung u
 
 ## `set_groundwork`
 
-Groundworks: dig out or fill in ground on `world`, one dated record event at `<world>/groundwork:<id>`. `shape` is a line of points `[lat_deg, lon_deg]` (one: a round spot), the half width that gets the whole change, the side it fades over, and either `by_m` (metres added, below 0 taken) or `to_m` (the level the ground is brought to, m on the world's datum: one, or one a point), with `only` to dig or to fill alone. The world's own ground is never changed: works are laid over it in the order made. `natural` (a name, or "") has players told it is a natural feature. `kind` says what it is in words ("mine pit", "spoil tip"). `made_for` is the address of the thing it was made for: an audience that does not know of that thing is not told of the work, and has the ground as it was. Left out, a work changed keeps the one it had; null clears it. A shape with `freeboard_m` is a dam: a wall that holds a lake back (`read_dams`). A shape with `under` is a hollow under the ground, `high_m` from its floor (`to_m`) to its roof: a passage along a line, a round chamber at one point, or a shaft (`open` to the sky). It leaves the ground over it as it was, and a cave is all the hollows that overlap, natural or cut. A later call for the same id replaces it in its place in the order; `withdraw` takes it away.
+Groundworks: dig out or fill in ground on `world`, one dated record event at `<world>/groundwork:<id>`. `shape` is a line of points `[lat_deg, lon_deg]` (one: a round spot), the half width that gets the whole change, the side it fades over, and either `by_m` (metres added, below 0 taken) or `to_m` (the level the ground is brought to, m on the world's datum: one, or one a point), with `only` to dig or to fill alone. The world's own ground is never changed: works are laid over it in the order made. `natural` (a name, or "") has players told it is a natural feature. `kind` says what it is in words ("mine pit", "spoil tip"). `made_for` is the address of the thing it was made for: an audience that does not know of that thing is not told of the work, and has the ground as it was. Left out, a work changed keeps the one it had; null clears it. A shape with `freeboard_m` is a dam: a wall that holds a lake back (`read_dams`). One with `ruts_m` is a vehicle's tracks: a pair of ruts that far apart, one each side of the line. A shape with `under` is a hollow under the ground, `high_m` from its floor (`to_m`) to its roof: a passage along a line, a round chamber at one point, or a shaft (`open` to the sky). It leaves the ground over it as it was, and a cave is all the hollows that overlap, natural or cut. A later call for the same id replaces it in its place in the order; `withdraw` takes it away.
 
 - trivial, writes (shared); touches system, record; needs gm; settling
 - Answers: `groundwork_set`
@@ -3214,6 +3214,7 @@ G5 through the kernel (night sky design, Y7a): one 10 pc star cell of the campai
 |---|---|---|---|
 | `cell` | list of integer | optional |  |
 | `t_myr` | number (million years) | optional |  |
+| `own` | true or false | optional | Also the campaign's own systems that have a place among the stars, wherever they are: `own: [{system, name, star, xyz_pc}]`. |
 
 ## `local_stars`
 

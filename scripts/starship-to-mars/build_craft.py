@@ -26,6 +26,18 @@ ROOT = HERE.parent.parent
 OUT = ROOT / "store-packs" / "starship-to-mars-craft"
 NS = "fan.starship-to-mars-craft"
 VERSION = "0.1.0"
+# How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
+# intro and a how to use). Checked by tests/ui/store-packs.test.ts.
+INTRODUCTION = {
+    "what": "The third Starship for crews and as a tanker, on legs for Mars and for the Moon, an orbital depot, the announced fourth Starship, a Mars base that makes its own fuel, and a Mars-only ship of our own. An unofficial pack.",
+    "how": [
+        "In the Shipyard, Example ships has every one of them, from the tanker to Arcadia base. Open one to look inside.",
+        "Set the real Starship beside our Mars-only ship and compare their weights and reach.",
+        "On the Edit desk, right-click a world and Put a ship or station here to fly one.",
+        "Add Starship to Mars as well to see them fly the whole plan, tanker by tanker.",
+        "Published figures are marked as SpaceX's. The rest are our guesses and say so."
+    ]
+}
 CH4 = "methane-oxygen"
 
 DARK, TILE, WHITE, GREY, OCHRE = "#4A4E53", "#1D1E21", "#D9D8D2", "#8A8E8D", "#B8792E"
@@ -420,6 +432,7 @@ def build():
     pack = {
         "format": "sse.pack/2", "id": NS, "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1", "requires": [{"id": "sse.spaceflight-parts", "range": "^0.1"}], "licence": "CC-BY-4.0",
         "provides": {"other": {
+            "introduction": INTRODUCTION,
             "about": {"label": "Starship to Mars: craft", "title": "Starship to Mars: craft",
                       "text": "An unofficial pack: the third Starship for crews and as a tanker, on legs for Mars and for the Moon, an orbital depot, the announced fourth Starship, a Mars base that makes its own fuel, and a ship of our own made only for the Mars run, to set beside the real one. "
                               "The third Starship and its booster as they flew are in the Spaceflight history parts pack, which this one needs. Load it by itself to look inside and fly them, or with the Starship to Mars timeline to see them do it.",

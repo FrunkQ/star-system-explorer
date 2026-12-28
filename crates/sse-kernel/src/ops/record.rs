@@ -924,6 +924,7 @@ impl Kernel {
                 spots: false,
                 sweeps: None,
                 under: None,
+                ruts_m: None,
             },
             None => return Err(err("bad_groundwork", "give a shape, or withdraw")),
         };

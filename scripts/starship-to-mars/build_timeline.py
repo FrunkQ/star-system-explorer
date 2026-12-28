@@ -523,15 +523,14 @@ def build():
                       "text": "An unofficial pack: SpaceX's published plan for Mars, flown as a dated schedule on the real Solar System. Tankers fill ships in orbit and come home to go again, a fleet leaves at each close pass, and a base on Mars makes the fuel for the way back. "
                               "Every crossing is a course the app works out, and every landing is one it can fly.",
                       "note": "Written by scripts/starship-to-mars/build_timeline.py. Planned was announced, estimated is our own guess."},
+            # At most six how lines: the front page leaves out a longer introduction without a word.
             "introduction": {
                 "what": f"From the first pouring of propellant between two ships, announced for early 2027, to a crew home from Mars in September 2033: {len(launches)} launches, {f['2028']['ships'] + f['2031']['ships'] + f['2033']['ships'] + f['2033-crew']['ships']} ships to Mars and one base.",
                 "how": ["Roll call says who is in space on any day, and aboard what. Press a craft to go to it.",
                         f"One ship with 100 t for Mars needs about {outbound('ship', 3.61)[0]:.0f} t of propellant in orbit: six tanker flights, not a full tank of 1,600 t.",
-                        f"December 2028: five ships leave for Mars after {f['2028']['tanker_flights']} tanker flights. They land in July 2029, 220 days later.",
-                        f"January 2031: twenty ships leave after {f['2031']['tanker_flights']} tanker flights from twelve pads in Louisiana, and the first people land in August.",
+                        f"December 2028: five ships leave for Mars after {f['2028']['tanker_flights']} tanker flights. January 2031: twenty leave after {f['2031']['tanker_flights']}, and the first people land in August.",
                         f"January 2033: the first ship comes home on {f['home']['ship_t']:.0f} t of propellant made from Mars's air and ice.",
                         f"April 2033: nineteen of the announced bigger Starship carry 200 t each on {f['2033']['tanker_flights']} tanker flights. That it flies by then is our guess.",
-                        f"The Mars-only ship is our own idea: it would go home on {f['home']['mars_ship_t']:.0f} t, but could never land on Earth.",
                         "None of this has happened yet. The flights that have, the third Starship's in 2026, are in the History of spaceflight pack. SpaceX's own dates have slipped before, and these are later than some it has given."],
                 "opens": {"screen": "rollcall"}},
             "notice": {"text": NOTICE}, "credits": CREDITS,

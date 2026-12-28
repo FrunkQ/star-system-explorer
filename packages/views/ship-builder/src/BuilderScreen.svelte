@@ -28,13 +28,29 @@
   type Mine = { id: string; name: string; build: BuildRecipe; states: ShipState[]; was: ShipDesign };
   const MINE = "mine:";
   let mine = $state<Mine[]>([]);
+  // A design changed from outside this screen (Orac's Accept or Undo) is drawn afresh, even where it was already open.
+  let fresh = $state(0);
   $effect(() => {
     void ctx.workspace.revision;
+    void ctx.workspace.yardAsk;
     void ctx.session.designs().then((r) => {
       if (!r.ok) return;
       mine = r.designs.flatMap((d) => ("build" in d.design.made && afloat(d.design) ? [{ id: d.id, name: d.name || d.id, build: dressed(d.design.made.build as BuildRecipe, d.design.look), states: d.design.states ?? [], was: d.design }] : []));
+      const ask = ctx.workspace.yardAsk;
+      if (ask && mine.some((d) => d.id === ask.design)) {
+        ctx.workspace.yardAsk = null;
+        bench = "ships";
+        note = null;
+        pick = `${MINE}${ask.design}`;
+        fresh++;
+      } else if (pick.startsWith(MINE) && !mine.some((d) => `${MINE}${d.id}` === pick)) pick = STOCK_SHIPS[0]?.id ?? "";
     });
   });
+  // OS1: Orac is told which design is open, where it is one he can read; the GM finishes the sentence.
+  function askOrac() {
+    const d = design ?? fromPack;
+    ctx.askOrac?.(d ? `${design ? "Change my design" : "Start from the design"} "${d.name}" (design:${d.id}): ` : "Design a ship: ");
+  }
   // A pack's ships open as they are, after the catalogue's; keeping one keeps a copy as the campaign's own.
   const PACK = "pack:";
   const theirs = $derived.by(() => {
@@ -97,6 +113,9 @@
   <div class="benches" role="tablist" aria-label="Shipyard">
     <button type="button" role="tab" aria-selected={bench === "ships"} onclick={() => (bench = "ships")} data-bench="ships">Ships</button>
     <button type="button" role="tab" aria-selected={bench === "bases"} onclick={() => (bench = "bases")} data-bench="bases">Base yard</button>
+    <span class="grow"></span>
+    {#if ctx.openHelp}<button type="button" onclick={() => ctx.openHelp?.("ships")} data-yard-help>How to build a ship</button>{/if}
+    {#if ctx.askOrac && bench === "ships"}<button type="button" onclick={askOrac} title="Say what the ship is for in plain words, and Orac drafts her" data-ask-orac>Ask Orac</button>{/if}
   </div>
   {#if bench === "bases"}<BaseYard {ctx} {scene} />{:else}
   {#if note || (ctx.publish && (design || mine.length > 1))}<div class="top">
@@ -108,14 +127,15 @@
       <button type="button" class="link" data-builder-publish-all onclick={() => ctx.publish?.(mine.map((d) => `designs/${d.id}`))}>Publish all {mine.length} of your designs…</button>
     {/if}
   </div>{/if}
-  {#key pick}<ShipBuilder {ctx} {ship} {scene} saved={(design ?? fromPack)?.build ?? null} states={(design ?? fromPack)?.states ?? []} {catalogue} onopen={(id) => (pick = id)} onkeep={(r, _ports, states) => keepDesign(r, states)} keepLabel="Keep as a design" {onport} {look} about={design || fromPack ? `design:${(design ?? fromPack)!.id}` : undefined} />{/key}
+  {#key `${pick} ${fresh}`}<ShipBuilder {ctx} {ship} {scene} saved={(design ?? fromPack)?.build ?? null} states={(design ?? fromPack)?.states ?? []} {catalogue} onopen={(id) => (pick = id)} onkeep={(r, _ports, states) => keepDesign(r, states)} keepLabel="Keep as a design" {onport} {look} about={design || fromPack ? `design:${(design ?? fromPack)!.id}` : undefined} />{/key}
   {/if}
 </section>
 
 <style>
   .screen { display: flex; flex-direction: column; gap: 4px; padding: 0.5em; box-sizing: border-box; min-width: 0; }
   .screen > :global(.builder), .screen > :global(.yard) { flex: 1; height: auto; min-height: 0; }
-  .benches { display: flex; gap: 2px; }
+  .benches { display: flex; flex-wrap: wrap; gap: 2px; }
+  .grow { flex: 1; }
   .benches button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 3px 10px; color: var(--sse-ink-muted); font: inherit; cursor: pointer; }
   .benches button[aria-selected="true"] { color: var(--sse-ink); border-bottom-color: var(--sse-accent); }
   .note { color: var(--sse-ink-muted); font-size: 0.85em; margin: 0; }

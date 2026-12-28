@@ -66,7 +66,8 @@ impl Work {
             .iter()
             .map(|p| m::sqrt(dot(sub(*p, middle), sub(*p, middle))))
             .fold(0.0, f64::max);
-        let reach = far + (shape.half_width_m + shape.side_m) / radius_m;
+        let out = shape.ruts_m.unwrap_or(0.0) / 2.0;
+        let reach = far + (out + shape.half_width_m + shape.side_m) / radius_m;
         Work {
             reach2: if whole { 4.0 } else { reach * reach },
             shape,
@@ -82,6 +83,10 @@ impl Work {
         let from = sub(d, self.middle);
         if dot(from, from) > self.reach2 {
             return (0.0, 0, 0.0);
+        }
+        if let Some(apart) = self.shape.ruts_m {
+            let past = self.rut(d, 0.5 * apart / radius_m) * radius_m - self.shape.half_width_m;
+            return (self.fade(past), 0, 0.0);
         }
         let (mut best, mut at, mut along) = (f64::INFINITY, 0, 0.0);
         // Spots stand alone: each point is a run of no length.
@@ -104,15 +109,56 @@ impl Work {
             }
         }
         let past = m::sqrt(best) * radius_m - self.shape.half_width_m;
-        let w = if past <= 0.0 {
+        (self.fade(past), at, along)
+    }
+
+    /// The share of the change that reaches `past` metres beyond its full width.
+    // plumbing: geometry, the fade at a work's side.
+    fn fade(&self, past: f64) -> f64 {
+        if past <= 0.0 {
             1.0
         } else if past >= self.shape.side_m {
             0.0
         } else {
             let x = 1.0 - past / self.shape.side_m;
             x * x * (3.0 - 2.0 * x)
-        };
-        (w, at, along)
+        }
+    }
+
+    /// How far `d` is from the middle of the nearest of a pair of ruts, each
+    /// `out` to one side of the line, in radii. Where the line crosses itself
+    /// every run's ruts count; past its ends there are none, and round the
+    /// outside of a corner they bend.
+    // plumbing: geometry, how far a point is from two lines beside a line.
+    fn rut(&self, d: [f64; 3], out: f64) -> f64 {
+        let mut best = f64::INFINITY;
+        // How far the run before went past its own end, for a corner's outside.
+        let mut before = -1.0;
+        for k in 0..self.points.len() - 1 {
+            let (a, ab) = (self.points[k], sub(self.points[k + 1], self.points[k]));
+            let l2 = dot(ab, ab);
+            if l2 <= 0.0 {
+                continue;
+            }
+            let t = dot(sub(d, a), ab) / l2;
+            let q = if t < 0.0 {
+                // The corner itself, only from between the two runs.
+                if before <= 1.0 {
+                    before = t;
+                    continue;
+                }
+                a
+            } else if t > 1.0 {
+                before = t;
+                continue;
+            } else {
+                unit([a[0] + t * ab[0], a[1] + t * ab[1], a[2] + t * ab[2]])
+            };
+            before = t;
+            let e = sub(d, q);
+            best = best.min((m::sqrt(dot(e, e)) - out).abs());
+        }
+        best
     }
 
     /// The metres it changes ground standing at `h`.

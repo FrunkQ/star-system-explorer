@@ -84,6 +84,11 @@ pub struct GroundShape {
     /// chamber are each one more hollow.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub under: Option<Under>,
+    /// GV2b: a vehicle's tracks: the change is a pair of ruts this far apart,
+    /// one each side of the line, m, and the ground between them is as it was.
+    /// `half_width_m` and `side_m` are one rut's. Only for metres taken.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ruts_m: Option<f64>,
 }
 
 /// Which loose stones a jet rolled away: every one up to `stone_m` wide
@@ -283,6 +288,17 @@ pub fn check(s: &GroundShape) -> Result<(), String> {
     if s.spots && !matches!(s.change, Change::ByM(_)) {
         return Err("spots goes with by_m: metres added or taken at each point".into());
     }
+    if let Some(apart) = s.ruts_m {
+        wide(apart, "ruts_m")?;
+        if s.line.len() < 2 || s.spots || !matches!(s.change, Change::ByM(m) if m < 0.0) {
+            return Err(
+                "ruts_m goes with a line of two points or more, not spots, and by_m below 0".into(),
+            );
+        }
+        if apart < 2.0 * s.half_width_m {
+            return Err("ruts_m is from middle to middle, so at least one rut's width".into());
+        }
+    }
     if let Some(w) = s.sweeps {
         wide(w.stone_m, "sweeps.stone_m")?;
         wide(w.out_m, "sweeps.out_m")?;
@@ -389,6 +405,9 @@ pub fn set_groundwork(
         if let Some(f) = d.shape.freeboard_m {
             m.insert("freeboard_m".into(), Value::Float(f));
         }
+        if let Some(apart) = d.shape.ruts_m {
+            m.insert("ruts_m".into(), Value::Float(apart));
+        }
         if d.shape.spots {
             m.insert("spots".into(), Value::Bool(true));
         }
@@ -486,6 +505,7 @@ fn read(e: &Event, m: &BTreeMap<String, Value>) -> Option<GroundworkRecord> {
             _ => None,
         },
         freeboard_m: num(m.get("freeboard_m")),
+        ruts_m: num(m.get("ruts_m")),
         spots: matches!(m.get("spots"), Some(Value::Bool(true))),
         sweeps: nums(m.get("sweeps")).and_then(|v| match v[..] {
             [stone_m, out_m, bared_m] => Some(Sweep {

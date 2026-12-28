@@ -22,6 +22,7 @@ import type { Hole } from "./ground-solids.ts";
 import { cubeDirection as direction, type LiquidOptics, type LivingLook, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { PLANT_REACH } from "./ground-plants.ts";
 import { offStrip, type WornStrip } from "./ground-tracks.ts";
+import { nearestRuts, rutGroups, type RutGroup, type RutRun } from "./ground-tracks.ts";
 import { bareAt, groundColours, plantsAt, siteFrame, wetCover, type GroundPoint } from "./surface-patch.ts";
 import { bump, low32, mix32 } from "./place-noise.ts";
 import { coverContrast, NO_SLOPE, slopeAtMetre } from "./ground-relief.ts";
@@ -118,6 +119,13 @@ const SLOPE_DAMP_TAN2 = TAN2_30;
  */
 export const FIRST_BUMP_CAP = 0.25;
 
+/** A groundwork as the levels lay it: alone, the width a level must resolve to show it, and level 0's nodes it reaches. */
+interface LaidWork {
+  shape: DrawnWork;
+  one: GroundWorks;
+  wide_m: number;
+  box: [number, number, number, number];
+}
 /** The three drawing tiers' settings (design 3.2, 7): nodes a side per level (odd, so edges sit on parent nodes), finest spacing, triangle aim. */
 export const CLIPMAP_TIERS = {
   ultra: { n: 255, finest_m: 0.02 },
@@ -307,7 +315,11 @@ export class GroundClipmap {
   /** Whether anything is drawn on top of the chain of levels (landforms, rivers, rocks). */
   private onTop: boolean;
   /** What was dug out or filled in, laid last. Each work alone, with the width a level must resolve to show it. */
-  private works: { shape: DrawnWork; one: GroundWorks; wide_m: number }[] = [];
+  private works: LaidWork[] = [];
+  /** Each work as it is laid, kept while its shape is: a drive adds one every few metres and the rest are as they were. */
+  private readonly laidAs = new WeakMap<DrawnWork, LaidWork>();
+  /** The vehicles' tracks among them, as the ground's own shading draws them where its nodes are too far apart. */
+  private ruts: RutGroup[] = [];
   private laid: DrawnWork[] = [];
   private charByKey = new Map<string, GroundCharacterTile>();
   readonly frame: ReturnType<typeof siteFrame>;
@@ -575,7 +587,7 @@ export class GroundClipmap {
     for (const w of this.works) {
       const nodes = w.wide_m / this.spacing(k);
       const weight = Math.min(1, Math.max(0, (nodes - LANDFORM_RESOLVE_NODES) / LANDFORM_RESOLVE_NODES));
-      const box = weight > 0 ? this.boxOf(w.shape, k) : null;
+      const box = weight > 0 ? this.boxOf(w, k) : null;
       if (!box) continue;
       const sc = 2 ** k;
       for (let j = Math.max(y0, box[1]); j <= Math.min(y1, box[3]); j++)
@@ -587,8 +599,20 @@ export class GroundClipmap {
     }
   }
 
+  private laidWork(shape: DrawnWork): LaidWork {
+    let w = this.laidAs.get(shape);
+    if (!w) this.laidAs.set(shape, (w = { shape, one: new GroundWorks([shape], this.s.radius_m), wide_m: workWidth(shape), box: this.box0(shape) }));
+    return w;
+  }
+
   /** The nodes of level k a groundwork can reach, inclusive. */
-  private boxOf(s: DrawnWork, k: number): [number, number, number, number] {
+  private boxOf({ box: [x0, y0, x1, y1] }: LaidWork, k: number): [number, number, number, number] {
+    const sc = 2 ** k;
+    return [Math.floor(x0 * sc), Math.floor(y0 * sc), Math.ceil(x1 * sc), Math.ceil(y1 * sc)];
+  }
+
+  /** The same, in level 0's node units. */
+  private box0(s: DrawnWork): [number, number, number, number] {
     // A straight run between two points bows off the face's own straight line by its length squared over 8 radii.
     const run = s.line.reduce((most, p, i) => (i ? Math.max(most, Math.hypot(p[0] - s.line[i - 1]![0], ((p[1] - s.line[i - 1]![1] + 540) % 360) - 180) * (Math.PI / 180) * this.s.radius_m) : 0), 0);
     const pad = ((workReach(s, ROCK_MIN_M) + (run * run) / (8 * this.s.radius_m)) / this.s.spacing_m) * WORK_BOX_SLACK + 1;
@@ -600,8 +624,7 @@ export class GroundClipmap {
       const y = ((v + 1) / 2) * this.N0 - 0.5;
       ((x0 = Math.min(x0, x)), (y0 = Math.min(y0, y)), (x1 = Math.max(x1, x)), (y1 = Math.max(y1, y)));
     }
-    const sc = 2 ** k;
-    return [Math.floor((x0 - pad) * sc), Math.floor((y0 - pad) * sc), Math.ceil((x1 + pad) * sc), Math.ceil((y1 + pad) * sc)];
+    return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
   }
 
   /**
@@ -615,14 +638,20 @@ export class GroundClipmap {
     const here = this.frame.up;
     // A work past the horizon of the site's face cannot be in any level's window.
     const near = (s: DrawnWork) => s.line.some(([la, lo]) => dot(siteFrame(la, lo).up, here) > 0.5);
-    this.works = now.filter(near).map((shape) => ({ shape, one: new GroundWorks([shape], this.s.radius_m), wide_m: workWidth(shape) }));
+    this.works = now.filter(near).map((shape) => this.laidWork(shape));
+    this.ruts = rutGroups(this.works.flatMap(({ shape: s }): RutRun[] => {
+      if (s.ruts_m === undefined || !("by_m" in s.change)) return [];
+      const more = { apart: s.ruts_m / 2, half: s.half_width_m, side: s.side_m, depth: -s.change.by_m };
+      const at = s.line.map((p) => this.localOfDir(siteFrame(...p).up));
+      return at.slice(1).map(([bx, by], i) => ({ ax: at[i]![0], ay: at[i]![1], bx, by, ...more }));
+    }));
     this.onTop ||= this.works.length > 0;
     const n = this.s.n;
     let laid = 0;
     for (const L of this.levels) {
       if (!L.filled) continue;
       for (const s of changed) {
-        const b = this.boxOf(s, L.k);
+        const b = this.boxOf(this.laidWork(s), L.k);
         const [x0, y0, x1, y1] = [Math.max(b[0], L.ox), Math.max(b[1], L.oy), Math.min(b[2], L.ox + n - 1), Math.min(b[3], L.oy + n - 1)];
         if (x0 > x1 || y0 > y1) continue;
         // What grows is level 0's own look: cleared where the ground is fresh, back where it is not.
@@ -947,6 +976,17 @@ export class GroundClipmap {
     const [px, py] = this.nodeOfLocal(x, y);
     const d = this.dirOfNode(px, py);
     return this.works.some((w) => !w.shape.grown && (w.shape.sweeps && stone_m > 0 ? stone_m <= stoneSwept(w.shape.sweeps, w.one.off(d)) : w.one.share(d) > 0.1));
+  }
+
+  /** The vehicles' tracks nearest to a local point (ground-tracks.ts). */
+  rutsNear(x: number, y: number): readonly RutGroup[] {
+    return nearestRuts(this.ruts, x, y);
+  }
+
+  /** How far from the eye the levels up to `finest` still show a rut this wide as shape, m (0: none does). */
+  rutsShaped(wide_m: number, finest: number): number {
+    for (let k = finest; k > 0; k--) if (wide_m / this.spacing(k) < 1.5 * LANDFORM_RESOLVE_NODES) return k === finest ? 0 : (this.s.n / 2) * this.spacing(k + 1);
+    return (this.s.n / 2) * this.spacing(0);
   }
 
   /** The nearest blast zones to a local point, at most `most`: the middle and how far out the ground's old skin is gone, m. */

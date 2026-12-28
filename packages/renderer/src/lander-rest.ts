@@ -271,6 +271,8 @@ export interface Touchdown {
   /** Every pad on the ground at the rest, and at the aimed spot (always for a rigid base, which rocks on three). */
   down: boolean;
   aimed_down: boolean;
+  /** Something already stands on the aimed spot. */
+  aimed_taken?: boolean;
   /** It has legs that give, stiff ones, or feet of its own under a craft that lies along the ground (a rigid base stands on its tail). */
   legs: boolean | "stiff" | "feet";
   /** A boulder this high stood on the aimed spot, m. */
@@ -305,25 +307,28 @@ const LEAST_BOULDER_M = 0.25;
 /**
  * Where the automatic touchdown sets down: the aimed spot if fit, else the nearest fit spot on rings out to the
  * divert reach (twelve spokes, rings half a footprint apart), the flattest on the first ring that has one; else the
- * least bad spot seen. Deterministic: the same ground gives the same spot on every seat.
+ * least bad spot seen. Never on a spot where something stands (`clear`), while there is another. Deterministic: the same ground gives the same spot on every seat.
  */
-export function touchdown(f: LanderFooting, h_m: number, heading_deg: number, aim: readonly [number, number], ground: Ground, lim: TouchdownLimits, boulder: Boulders = () => 0): Touchdown {
+export function touchdown(f: LanderFooting, h_m: number, heading_deg: number, aim: readonly [number, number], ground: Ground, lim: TouchdownLimits, boulder: Boulders = () => 0, clear: (x: number, y: number) => boolean = () => true): Touchdown {
   const aimed = settle(f, h_m, heading_deg, aim, ground);
   const blocked = boulder(aimed.at_m);
-  const told = (rest: LanderRest, moved_m: number, fit: boolean): Touchdown => restedAt({ rest, aimed, moved_m, fit, ...(blocked > 0 ? { boulder_m: blocked } : {}), down: true, aimed_down: !hangs(f, aimed, h_m), legs: f.stroke > 0 || (f.own_feet ? "feet" : f.on_legs ? "stiff" : false), level: "ok" }, f, rest, h_m, lim);
-  if (!blocked && fitOf(f, aimed, h_m, lim)) return told(aimed, 0, true);
+  const taken = !clear(aim[0], aim[1]);
+  const told = (rest: LanderRest, moved_m: number, fit: boolean): Touchdown => restedAt({ rest, aimed, moved_m, fit, ...(blocked > 0 ? { boulder_m: blocked } : {}), down: true, ...(taken ? { aimed_taken: true } : {}), aimed_down: !hangs(f, aimed, h_m), legs: f.stroke > 0 || (f.own_feet ? "feet" : f.on_legs ? "stiff" : false), level: "ok" }, f, rest, h_m, lim);
+  if (!taken && !blocked && fitOf(f, aimed, h_m, lim)) return told(aimed, 0, true);
   const foot = Math.max(...f.feet.map(([x, y]) => Math.hypot(x, y))) * h_m;
   const reachM = lim.reach_heights * h_m;
   // Rings half a footprint apart, at most 24 of them (a long ship's reach is many footprints).
   const step = Math.max(0.5, foot / 2, reachM / 24);
   let worst = aimed;
   // A boulder under it is worse than any slope it can stand on.
-  let worstBad = badness(f, aimed, h_m, lim) + (blocked > 0 ? 1 : 0);
+  let worstBad = taken ? Infinity : badness(f, aimed, h_m, lim) + (blocked > 0 ? 1 : 0);
   for (let ring = 1; ring * step <= reachM + 1e-9; ring++) {
     let best: LanderRest | null = null;
     for (let k = 0; k < 12; k++) {
       const a = (k * Math.PI) / 6;
-      const r = settle(f, h_m, heading_deg, [aim[0] + ring * step * Math.sin(a), aim[1] + ring * step * Math.cos(a)], ground);
+      const at: [number, number] = [aim[0] + ring * step * Math.sin(a), aim[1] + ring * step * Math.cos(a)];
+      if (!clear(...at)) continue;
+      const r = settle(f, h_m, heading_deg, at, ground);
       // Off the drawn ground (past the patch): not a place to go.
       if (!Number.isFinite(r.base_m) || !Number.isFinite(r.tilt_deg)) continue;
       const fit = fitOf(f, r, h_m, lim);
@@ -358,6 +363,7 @@ export function touchdownWords(t: Touchdown): string {
   if (t.moved_m > 0) {
     const [dx, dy] = [t.rest.at_m[0] - t.aimed.at_m[0], t.rest.at_m[1] - t.aimed.at_m[1]];
     const dir = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(((Math.atan2(dx, dy) * 180) / Math.PI + 360) / 45) % 8];
+    if (t.aimed_taken) return `Set down ${say(t.moved_m, "length", undefined, { sig: 2 }).text} ${dir} of the aim, as something stands there; here ${deg(t.rest.tilt_deg)}, ${feet}${t.fit ? "" : ", the best within reach"}.`;
     const why = t.boulder_m ? `a boulder ${say(t.boulder_m, "length", undefined, { sig: 2 }).text} high stood there` : t.aimed.stands ? `the aimed spot sloped ${deg(t.aimed.tilt_deg)}${t.aimed_down ? "" : " with a foot hanging"}` : `it would have tipped over on the aimed spot (${deg(t.aimed.tilt_deg)})`;
     return `Hazardous ground: set down ${say(t.moved_m, "length", undefined, { sig: 2 }).text} ${dir} of the aim, as ${why}; here ${deg(t.rest.tilt_deg)}, ${feet}${t.fit ? "" : ", the best within reach"}.`;
   }

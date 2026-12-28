@@ -30,6 +30,11 @@ test("the shelf: every passage has an id, a title and text; questions find the r
   assert.equal(findPassages("How do I change the physics of a flow?", SHELF)[0]!.id, "physics");
   assert.equal(findPassages("what can my players see, and the scanned button", SHELF)[0]!.id, "player-data");
   assert.equal(findPassages("where are my keys kept?", SHELF)[0]!.id, "agents");
+  // OS1: the "Build a ship" help page is on his shelf, section by section, whole within what he is sent.
+  assert.equal(findPassages("how do I add a spinning crew wheel?", SHELF)[0]!.id, "ships-crew-wheel");
+  assert.equal(findPassages("can orac design a ship for me?", SHELF)[0]!.id, "ships-ask-orac");
+  assert.equal(findPassages("how do I build a ship part by part?", SHELF)[0]!.id, "ships-by-hand");
+  for (const p of SHELF.filter((x) => x.id.startsWith("ships-"))) assert.ok(p.text.length < 1500, `${p.id} is ${p.text.length} characters`);
   assert.deepEqual(findPassages("zzzz qqqq", SHELF), []);
 });
 

@@ -1,0 +1,1 @@
+One answer in the ship sums area gains a line: a built lander with an engine and empty tanks now says why it cannot hold a long burn (`short_burns`, VS4). No figure in it moved. Built ships with the fuel and radiators for it are now recorded as able to hold a long burn, and one with nobody aboard is held to what its joints are built for, not a crew's 3 g.

@@ -4136,8 +4136,9 @@ pub enum Request {
     /// audience that does not know of that thing is not told of the work, and
     /// has the ground as it was. Left out, a work changed keeps the one it had;
     /// null clears it. A shape with `freeboard_m` is a dam: a wall that holds a
-    /// lake back (`read_dams`). A shape with `under` is a hollow under the
-    /// ground, `high_m` from its floor (`to_m`) to its roof: a passage along
+    /// lake back (`read_dams`). One with `ruts_m` is a vehicle's tracks: a pair
+    /// of ruts that far apart, one each side of the line. A shape with `under`
+    /// is a hollow under the ground, `high_m` from its floor (`to_m`) to its roof: a passage along
     /// a line, a round chamber at one point, or a shaft (`open` to the sky).
     /// It leaves the ground over it as it was, and a cave is all the hollows
     /// that overlap, natural or cut. A later call for the same id replaces it in its
@@ -4156,7 +4157,7 @@ pub enum Request {
         #[serde(default)]
         #[ts(
             optional,
-            type = "{ line: [number, number][], half_width_m: number, side_m: number, change: { by_m: number } | { to_m: number[] }, only?: \"dig\" | \"fill\", freeboard_m?: number, spots?: boolean, sweeps?: { stone_m: number, out_m: number, bared_m: number }, under?: { high_m: number, open?: boolean } }"
+            type = "{ line: [number, number][], half_width_m: number, side_m: number, change: { by_m: number } | { to_m: number[] }, only?: \"dig\" | \"fill\", freeboard_m?: number, spots?: boolean, sweeps?: { stone_m: number, out_m: number, bared_m: number }, under?: { high_m: number, open?: boolean }, ruts_m?: number }"
         )]
         shape: Option<serde_json::Value>,
         #[serde(default)]
@@ -6260,6 +6261,11 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         t_myr: Option<f64>,
+        /// Also the campaign's own systems that have a place among the
+        /// stars, wherever they are: `own: [{system, name, star, xyz_pc}]`.
+        #[serde(default)]
+        #[ts(optional)]
+        own: Option<bool>,
     },
     /// LG1 (the Local galaxy map, parity F1): every star system within
     /// `radius_pc` (default 15, at most 50) of a centre at `t_myr` (default
@@ -8987,7 +8993,8 @@ pub enum Response {
     },
     /// `star_cell`: `{galaxy, cell, frame, frame_start_myr, t_myr, cell_pc, expected, pins,
     /// systems: [{address, pinned, drawn_in {cell, frame, slot}, mass_msun,
-    /// companions, birth_gyr, feh, xyz_pc, state}], model}`.
+    /// companions, birth_gyr, feh, xyz_pc, state}], own?: [{system, name, star,
+    /// xyz_pc}], model}`.
     StarCelled {
         #[ts(type = "unknown")]
         cell: serde_json::Value,
