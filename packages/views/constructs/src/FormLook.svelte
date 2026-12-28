@@ -5,7 +5,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { readShipsFile, type BuiltForm } from "../../../ui-contract/src/index.ts";
-  import { checkDress, dressOf, hasHull, MAX_DOCKS, nextPort, readHullTables, type HullDress, type HullTables } from "../../../renderer/src/index.ts";
+  import { checkDress, dressOf, hasHull, MAX_DOCKS, nextPort, portedHull, readHullTables, type HullDress, type HullTables } from "../../../renderer/src/index.ts";
   import { sayDoor } from "./put-form.ts";
 
   let { form, address, dress, ondress }: {
@@ -22,7 +22,7 @@
   });
   const hull = $derived(hasHull(form));
   const on = $derived<HullDress | null>(tables ? (dress !== undefined && !checkDress(dress).length ? (dress as HullDress) : dressOf(address ?? "", undefined, tables).dress) : null);
-  const ball = $derived(form.parts.find((p) => p.shape === "ball"));
+  const ported = $derived(portedHull(form));
   const SLIDERS = [
     { id: "busy", name: "Busy", v: 0.5, what: "How much stands on the hull: left alone, or built over." },
     { id: "ports", name: "Ports", v: 0.5, what: "How many hangars and bays open in it." },
@@ -39,14 +39,14 @@
   // So do another size's.
   let sized: number | null = null;
   $effect(() => {
-    const r = ball?.radius_m ?? null;
+    const r = ported;
     if (sized !== null && r !== null && Math.abs(r / sized - 1) > 1e-9 && untrack(() => on?.docks?.length)) untrack(() => anew({}));
     sized = r ?? sized;
   });
   let none = $state(false);
   function open() {
-    if (!tables || !on || ball?.shape !== "ball") return;
-    const p = nextPort(ball.radius_m, { tables, dress: on }, on.docks ?? []);
+    if (!tables || !on || ported === null) return;
+    const p = nextPort(ported, { tables, dress: on }, on.docks ?? []);
     none = !p;
     if (p) put({ docks: [...(on.docks ?? []), p] });
   }
@@ -67,7 +67,7 @@
         </label>
       {/each}
       <div><button type="button" onclick={() => anew({ seed: ((on.seed ?? 0) + 1) >>> 0 })} title="Lay its plates, dish and trenches out afresh" data-form-roll>Roll again</button></div>
-      {#if ball}
+      {#if ported !== null}
         {#each on.docks ?? [] as d (d.id)}
           <div class="port" data-form-port={d.id}>
             <input type="text" aria-label="Port's name" value={d.name} onchange={(e) => put({ docks: on.docks!.map((o) => (o.id === d.id ? { ...o, name: e.currentTarget.value.trim() || o.name } : o)) })} />

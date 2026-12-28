@@ -44,6 +44,11 @@ const unit = (a: Vec3): Vec3 => {
 export const hasHull = (f: { parts: readonly FormPart[] }): boolean => f.parts.some(wears);
 const wears = (p: FormPart) => p.shape === "ball" || p.shape === "band" || (p.shape === "shell" && p.made === "ground");
 
+/** How big round the hull is whose ports may be opened (a station's), or null: a ring's and a shell's cannot yet. */
+export function portedHull(f: { parts: readonly FormPart[] }): number | null {
+  for (const p of f.parts) if (p.shape === "ball") return p.radius_m;
+  return null;
+}
 export interface FormMiddle {
   at: Vec3;
   r: number;
