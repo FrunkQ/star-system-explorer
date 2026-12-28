@@ -508,7 +508,6 @@ crates/sse-small/src/ring.rs::omega
 crates/sse-small/src/ring.rs::reflectance_of_w
 crates/sse-small/src/ring.rs::slab_w
 crates/sse-small/src/ring.rs::structure
-crates/sse-surface/src/survey.rs::day_hours
 crates/sse-survey/src/lib.rs::cos_inclination
 crates/sse-survey/src/lib.rs::photometric_noise_ppm
 crates/sse-survey/src/lib.rs::position_wobble
