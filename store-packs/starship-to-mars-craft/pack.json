@@ -15,6 +15,16 @@
  "licence": "CC-BY-4.0",
  "provides": {
   "other": {
+   "introduction": {
+    "what": "The third Starship for crews and as a tanker, on legs for Mars and for the Moon, an orbital depot, the announced fourth Starship, a Mars base that makes its own fuel, and a Mars-only ship of our own. An unofficial pack.",
+    "how": [
+     "In the Shipyard, Example ships has every one of them, from the tanker to Arcadia base. Open one to look inside.",
+     "Set the real Starship beside our Mars-only ship and compare their weights and reach.",
+     "On the Edit desk, right-click a world and Put a ship or station here to fly one.",
+     "Add Starship to Mars as well to see them fly the whole plan, tanker by tanker.",
+     "Published figures are marked as SpaceX's. The rest are our guesses and say so."
+    ]
+   },
    "about": {
     "label": "Starship to Mars: craft",
     "title": "Starship to Mars: craft",

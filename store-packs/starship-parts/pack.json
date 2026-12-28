@@ -9,6 +9,16 @@
  "licence": "CC-BY-4.0",
  "provides": {
   "other": {
+   "introduction": {
+    "what": "Parts for working ships of the fusion age, for anybody's setting: drives, radiators, reactors, crew decks, holds, hangars, weapons and landing craft.",
+    "how": [
+     "In the Shipyard, its parts sit beside the app's own. Build a ship and watch the sums: weight, push, heat and reach.",
+     "The fusion drive is honest: 100 t of it pushes with about 5 kN, so long ships manage milligees, for weeks.",
+     "Example ships has the Dunlin light drop ship, ready to open and change.",
+     "The jump drive and the gravity deck are for settings that have them. Each says that it is fiction.",
+     "Several ship packs are built from these parts and bring this pack with them."
+    ]
+   },
    "about": {
     "label": "Starship parts",
     "title": "Starship parts",

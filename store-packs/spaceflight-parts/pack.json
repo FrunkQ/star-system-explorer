@@ -16,6 +16,17 @@
     "fictional": false,
     "note": "Track HC (handover/status/historic-craft.md). Published on Explorers, not built into SSE4. Built by scripts/spaceflight/build_craft.py, build_rockets.py and build_iss_assembly.py."
    },
+   "introduction": {
+    "what": "Every real rocket stage, engine, station module and craft from 1957 to now as Shipyard parts, and every historic craft already built from them.",
+    "how": [
+     "In the Shipyard, Example ships has every craft, from Vostok to the ISS. Open one to see what it is made of.",
+     "Build your own from the same parts: a Saturn V first stage under anything you like.",
+     "The ISS, Mir and Tiangong are built module by module, in the order they went up.",
+     "On the Edit desk, right-click a world and Put a ship or station here to fly one in your own campaign.",
+     "Add History of spaceflight as well to see every one of them fly on its real date.",
+     "Sizes come from the launch catalogue and the agencies. Shapes are estimated."
+    ]
+   },
    "credits": [
     "Shapes, colours and markings of the best-known craft checked against NASA photographs, public domain, https://images.nasa.gov/ ; each part says which. NASA does not endorse this pack.",
     "Rocket stages, engines and craft sizes from GCAT: General Catalog of Artificial Space Objects, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0. Rearranged; values unchanged.",

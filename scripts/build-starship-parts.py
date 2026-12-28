@@ -15,6 +15,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "starship-parts" / "pack.json"
 VERSION = "0.1.1"
+# How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
+# intro and a how to use). Checked by tests/ui/store-packs.test.ts.
+INTRODUCTION = {
+    "what": "Parts for working ships of the fusion age, for anybody's setting: drives, radiators, reactors, crew decks, holds, hangars, weapons and landing craft.",
+    "how": [
+        "In the Shipyard, its parts sit beside the app's own. Build a ship and watch the sums: weight, push, heat and reach.",
+        "The fusion drive is honest: 100 t of it pushes with about 5 kN, so long ships manage milligees, for weeks.",
+        "Example ships has the Dunlin light drop ship, ready to open and change.",
+        "The jump drive and the gravity deck are for settings that have them. Each says that it is fiction.",
+        "Several ship packs are built from these parts and bring this pack with them."
+    ]
+}
 YEAR = 2300
 
 SOURCES = {
@@ -667,6 +679,7 @@ def build():
     return {
         "format": "sse.pack/2", "id": "sse.starship-parts", "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
         "provides": {"other": {
+            "introduction": INTRODUCTION,
             "about": {
                 "label": "Starship parts", "title": "Starship parts",
                 "text": "Parts for working ships of the fusion age: drives, radiators, reactors, crew and sleeper sections, holds, hangars, weapons and landing craft. A jump drive and a gravity deck are here for settings that have them, and say that they are fiction.",

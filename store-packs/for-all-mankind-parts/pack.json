@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.for-all-mankind-parts",
- "version": "0.1.1",
+ "version": "0.1.2",
  "kind": [
   "universe"
  ],
@@ -19,6 +19,16 @@
  "licence": "CC-BY-4.0",
  "provides": {
   "other": {
+   "introduction": {
+    "what": "The ships, stations and bases of the show as Shipyard models, from the lunar access module to Sojourner, built mostly from real rockets. An unofficial fan pack.",
+    "how": [
+     "In the Shipyard, Example ships has all 55. Open one to look inside and change it.",
+     "Jamestown, Zvezda and Happy Valley each come as they stood in several years, so you can see them grow.",
+     "On the Edit desk, right-click a world and Put a ship or station here to place one.",
+     "Add the For All Mankind pack as well to see each one appear on its date.",
+     "The names are the show's. The designs, weights and pushes are ours."
+    ]
+   },
    "about": {
     "label": "For All Mankind: parts and craft",
     "title": "For All Mankind: parts and craft",
