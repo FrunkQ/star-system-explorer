@@ -56,7 +56,6 @@ impl GroundDay {
 
     /// How far the hottest hour stands above the day's mean, K; none where
     /// the sun never moves.
-    // plumbing: a difference of two readings.
     pub fn swing_k(&self) -> f64 {
         if self.hottest_k() > self.coldest_k() {
             self.hottest_k() - self.mean_k()
@@ -65,7 +64,6 @@ impl GroundDay {
         }
     }
 
-    // plumbing: an average over the hours.
     pub fn mean_k(&self) -> f64 {
         self.ground_k.iter().sum::<f64>() / self.ground_k.len() as f64
     }
@@ -82,7 +80,6 @@ pub struct GroundYear {
 }
 
 /// The ground over the year at a place, from the days of its four quarters.
-// plumbing: an average over four days.
 pub fn ground_year(
     cs: &ClimateSettings,
     c: &Conditions,
@@ -118,7 +115,6 @@ sse_kept::weigh_by_serde!(Swings);
 
 impl Swings {
     /// The swing at a latitude, in a straight line between the two beside it.
-    // plumbing: reading a table.
     pub fn at(&self, lat_deg: f64) -> f64 {
         let v = &self.0;
         let x = lat_deg.abs().min(90.0) / SWING_STEP as f64;

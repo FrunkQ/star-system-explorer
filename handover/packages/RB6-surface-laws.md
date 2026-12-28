@@ -72,12 +72,19 @@ day, heat sinking in and glowing out. It has every reader now:
 
 | Reader | Read before | Reads now |
 |---|---|---|
-| A base's walls on a world with no air | the temperature that would shed the mean sunlight (about 270 K near the Moon's equator) | the ground's mean over its days and year at the base's latitude (about 227 K). A world with one face kept to its star keeps the old figure, as nobody says which side the base is on |
+| A base's walls on a world with no air | the temperature that would shed the mean sunlight (288 K for the whole Moon) | the ground's mean over its days and year at the base's latitude (about 227 K). A world with one face kept to its star keeps the old figure, as nobody says which side the base is on |
 | "Outside" with no air | the same | the ground at each hour. The answer is the hardest hour's; where hours differ, `by_hour` and `hour` give each, and the card follows the hour in view (Mercury: a suit at midnight, nothing at noon) |
 | The daily swing that breaks rock (`swing_k`) | `sse.surface.airless_day_swing`, a straight-line estimate, held to 0.6 of the mean | how far the hottest hour stands above the day's mean, over the year, every 15 degrees of latitude, kept per world (`climate.airless_swings`). The old block is retired and the cap is only for ground under air (fudge GU3-swing-cap) |
 
 "Outside" also counts radiation dose on every world a system is read for, with air or without. Inside a planet's radiation
 belts no dose is known (fudge BM1-moon-dose), so there it still says "not counted".
+
+The app's Moon swings 151 K at 5 degrees north, was about 77 K. The saved ground of the test fixtures' moons (Moon, Io, Europa,
+Enceladus) reads 0: those fixtures have no star distance, so they keep one face to the star and have no day. The old estimate
+gave such ground a swing all the same. `star_weather_tests.rs::the_ground_swings_by_the_same_day` holds the app's own Moon.
+
+Saved answers: `areas/ground.jsonl`, `landforms.jsonl` and `living.jsonl` move, one block's `reach/` file is new, and one line
+of `contract.jsonl` moves (178, a world's volcanoes and craters through time) from the heat law above.
 
 ## What is left
 

@@ -19,7 +19,10 @@ fn place(k: &mut crate::Kernel, name: &str, lat: f64, lon: f64) -> Value {
         json!({"op":"weather","want":"place","system":SOL,"body":body,"lat":lat,"lon":lon,"day":10.0,"height_m":0.0}),
     );
     assert_eq!(r["type"], "weather_read", "{name}: {r}");
-    println!("{name}: {}", r["data"]["airless"]);
+    println!(
+        "{name}: {} K, {}",
+        r["data"]["now"]["temperature_k"], r["data"]["airless"]
+    );
     r["data"].clone()
 }
 
@@ -83,4 +86,23 @@ fn the_pressure_decides_and_never_the_name() {
     // The Moon given air has weather again.
     let mut k = open_sol(&[("moon", "atmosphere.surface_pressure", 5.0e4.into())]);
     assert!(place(&mut k, "Moon", 5.0, 24.7).get("airless").is_none());
+}
+
+/// The ground under that Moon is broken by the same day: its swing is the day's, not nothing and not a guess.
+#[test]
+fn the_ground_swings_by_the_same_day() {
+    let mut k = open_sol(&[]);
+    let r = send(&mut k, json!({"op":"resolved_system","system":SOL}));
+    let facts = r["facts"].as_object().unwrap();
+    for (name, low, high) in [("Moon", 130.0, 190.0), ("Europa", 5.0, 60.0)] {
+        let body = facts.iter().find(|(_, f)| f["name"] == name).unwrap().0;
+        let r = send(
+            &mut k,
+            json!({"op":"read_ground_character","system":SOL,"body":body,"quick":true,"points":[[5.0, 24.7]]}),
+        );
+        let swing = r["ground"]["points"][0]["character"]["swing_k"].as_f64();
+        let swing = swing.unwrap_or_else(|| panic!("{name}: {r}"));
+        println!("{name}: swing {swing} K");
+        assert!((low..high).contains(&swing), "{name}: {swing}");
+    }
 }

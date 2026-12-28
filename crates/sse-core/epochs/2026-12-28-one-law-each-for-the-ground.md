@@ -11,7 +11,7 @@
   has 13 in each half, not 6. `sse.weather.sketch_bands` is retired.
 - With no air, the ground is followed through its day hour by hour everywhere (`sse.climate.airless_day`). Its daily swing
   is that day's own, no longer an estimate held to 0.6 of the mean (`sse.surface.airless_day_swing` is retired); a base's
-  walls lose heat to the ground's mean, about 227 K near the Moon's equator and not 270 K; "Outside" judges each hour.
+  walls lose heat to the ground's mean, about 227 K near the Moon's equator and not 288 K; "Outside" judges each hour.
 - "Outside" counts the radiation on the ground.
 
 Log: `handover/packages/RB6-surface-laws.md`.

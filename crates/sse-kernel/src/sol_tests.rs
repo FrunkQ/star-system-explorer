@@ -3643,8 +3643,8 @@ fn a_base_reads_its_worlds_open_ground() {
     near(&earth, "outside_pa", 101_325.0, 0.02);
     assert_eq!(earth["cover_m"], 0.0, "{earth}");
     // The walls lose heat to the bare ground's own mean through day and
-    // night, about 227 K here, not to the 270 K or so that would shed the
-    // same sunlight.
+    // night, about 227 K here, not to the 288 K that would shed the whole
+    // Moon's sunlight.
     let mut walls = |t: Option<f64>| {
         let mut q = serde_json::json!({"op":"base_sums","population":20,"latitude_deg":10,"world":at("Moon"),"shell_m2":1000.0});
         if let Some(t) = t {
