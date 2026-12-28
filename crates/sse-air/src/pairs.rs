@@ -72,8 +72,8 @@ impl Pairs {
                         "{id}: its pairs are not in the same bands as the rest"
                     ));
                 }
-                let laid = (COLD_K..=WARM_K).step_by(STEP_K).map(|t| {
-                    let t = t as f64;
+                let laid = (COLD_K..=WARM_K).step_by(STEP_K).map(|kelvin| {
+                    let t = kelvin as f64;
                     let i = at_k.partition_point(|x| *x <= t);
                     let (lo, hi) = (i.max(1) - 1, i.min(at_k.len() - 1));
                     let span = at_k[hi] - at_k[lo];

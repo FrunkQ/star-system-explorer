@@ -84,8 +84,8 @@ fn dissolves(id: &str, water_full: &[f64], critical_k: f64) -> Result<Option<Dis
         "sse.ocean.gas_in_cool_water"
     })?;
     let mut henry = vec![];
-    for t in COLD_K..=WARM_K {
-        let t = (t as f64).clamp(from, to);
+    for k in COLD_K..=WARM_K {
+        let t = (k as f64).clamp(from, to);
         let h = if hot {
             let [a, b, c] = list("terms").ok_or_else(bad)?[..] else {
                 return Err(bad());
@@ -134,7 +134,7 @@ fn curve(sheet: &Reference, id: &str) -> Option<Vec<f64>> {
         let ((ta, pa), (tb, pb)) = (line[i.max(1) - 1], line[i.max(1)]);
         Some(pa + (pb - pa) * ((t - ta) / (tb - ta)).clamp(0.0, 1.0))
     };
-    (COLD_K..=WARM_K).map(|t| at(t as f64)).collect()
+    (COLD_K..=WARM_K).map(|k| at(k as f64)).collect()
 }
 
 // plumbing: reads between two kept values

@@ -794,7 +794,7 @@ fn air_facts(
         &sse_formation::early::WorldStart,
     ),
     fits: &sse_formation::hurley::Fits,
-    now_s: f64,
+    age_s: f64,
 ) {
     let stars = &run.history.stars;
     let host = run.host_index(&p.address);
@@ -802,7 +802,7 @@ fn air_facts(
     let born = &run.history.inheritance;
     let metals = [born.k40_rel, born.r_process_rel];
     let now = stars.get(host).and_then(|s| {
-        sse_formation::early::air_now(p, w, (fits, &s.life), metals, albedo, now_s)
+        sse_formation::early::air_now(p, w, (fits, &s.life), metals, albedo, age_s)
             .unwrap_or_else(|e| panic!("{e}"))
     });
     let water = |row: &mut BTreeMap<String, Value>, kg: f64| {
