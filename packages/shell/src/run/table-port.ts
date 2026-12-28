@@ -26,6 +26,7 @@ export function tablePort(share: Share, live: () => Shown, seatCtx?: SeatContext
         can_undo: st.can_undo,
         can_redo: st.can_redo,
         waiting: st.waiting.length,
+        gets: st.gets,
         cards: share.cards,
         ...(st.problem ? { problem: st.problem } : {}),
         ...(share.travel() ? { travel: share.travel()! } : {}),

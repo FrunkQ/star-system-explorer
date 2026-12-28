@@ -267,6 +267,8 @@ mod star_weather;
 #[cfg(test)]
 mod star_weather_tests;
 #[cfg(test)]
+mod start_hidden_tests;
+#[cfg(test)]
 mod starters_tests;
 #[cfg(test)]
 mod starts_tests;

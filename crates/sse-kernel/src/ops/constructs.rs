@@ -18,10 +18,11 @@ impl Kernel {
             under,
             key,
             name,
+            known,
             at_s,
         }: args::Create,
     ) -> Result<Response, Response> {
-        let t = match (template, design) {
+        let mut t = match (template, design) {
             (Some(template), None) => self
                 .observe
                 .templates
@@ -41,6 +42,9 @@ impl Kernel {
                 ))
             }
         };
+        if let Some((f, v)) = self.starts_known(known.as_deref())? {
+            t.doc.facts.insert(f, v.into());
+        }
         let reg = self.observe.record.clone();
         let u = self.universe()?;
         let under = in_universe(&u.root, &under)?;
