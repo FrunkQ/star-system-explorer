@@ -709,7 +709,7 @@ impl Atlas {
 
     /// [`Self::fills_at`] for a feature placed by latitude and longitude, degrees.
     pub fn fills_near(&self, size_km: f64, lat_deg: f64, lon_deg: f64) -> bool {
-        self.fills_at(size_km, sse_core::sphere::from_lat_lon(lat_deg, lon_deg))
+        self.fills_at(size_km, from_lat_lon(lat_deg, lon_deg))
     }
 
     /// L7b: the smallest feature the map resolves, km, at a direction or within `reach_km` of it.

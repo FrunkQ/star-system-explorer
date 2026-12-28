@@ -289,6 +289,18 @@ test("the turn to a system's own axes goes no faster across the empty space roun
   for (let t = t0; t < t1 - 0.1; t += 0.1) assert.ok(rate(t, t + 0.1) < 2 * before, `${rate(t, t + 0.1)} rad/s at ${t - t0} s into the fade, ${before} before it`);
 });
 
+test("the turn to a system's own axes comes to rest softly", () => {
+  const AU = 1.495978707e11;
+  const m: Turn3 = [[0, 1, 0], [0, 0, 1], [1, 0, 0]];
+  const p = plan({ to: "world", approach: { from: "galaxy", pace: "stately", stops: "none" }, down: { stars: { floor_m: 1000 * AU }, system: { widest_m: 2 * AU, width_m: AU, slant: m } } });
+  const up = (t: number) => journeyAt(p, t, 0).views.map((v) => (v.rung === "stars" || v.rung === "galaxy" ? v.eye_dir : takenUp(m, v.eye_dir)))[0]!;
+  const [t0, t1] = p.slant!.t;
+  const step = (t: number) => angle(up(t), up(t + 1 / 60));
+  let most = 0;
+  for (let t = t0; t < t1; t += 0.05) most = Math.max(most, step(t));
+  for (const t of [t0 + 0.02, t1 - 0.04]) assert.ok(step(t) < 0.15 * most, `${step(t)} of ${most} at ${t}, the turn is ${t0} to ${t1}`);
+});
+
 test("a role travels only from as high as it knows", () => {
   const p = plan({ to: "world", ceiling: "system", approach: { from: "web", stops: "each" } });
   assert.equal(p.from, "system");
