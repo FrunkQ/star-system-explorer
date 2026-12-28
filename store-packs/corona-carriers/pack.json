@@ -15,6 +15,17 @@
  ],
  "provides": {
   "other": {
+   "introduction": {
+    "headline": "Discord Special: Corona carriers",
+    "what": "Five original ships for a star drive that has to be lit inside a star's corona and fed antimatter for two months afterwards.",
+    "how": [
+     "In the Shipyard, Example ships has the carriers Long Way Down and Heavy Weather and the three ships that ride with them.",
+     "Open a carrier and fold her heat blades: they lie flat for the dive.",
+     "The voyage planner lists both carriers: about 2.3 parsecs on full flasks, after nearly three days falling to the star.",
+     "The drive must be lit within 3 radii of a star, and a ship drops out where she is if the antimatter stops.",
+     "The drive is fiction and says so. The heat it leaves is real, and both carriers can shed it."
+    ]
+   },
    "about": {
     "label": "Discord Special: Corona carriers",
     "title": "Discord Special: Corona carriers",

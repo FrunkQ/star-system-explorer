@@ -17,6 +17,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "corona-carriers" / "pack.json"
 NS, VERSION, YEAR = "sse.corona-carriers", "0.1.0", 2600
+# How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
+# intro and a how to use). Checked by tests/ui/store-packs.test.ts.
+INTRODUCTION = {
+    "headline": "Discord Special: Corona carriers",
+    "what": "Five original ships for a star drive that has to be lit inside a star's corona and fed antimatter for two months afterwards.",
+    "how": [
+        "In the Shipyard, Example ships has the carriers Long Way Down and Heavy Weather and the three ships that ride with them.",
+        "Open a carrier and fold her heat blades: they lie flat for the dive.",
+        "The voyage planner lists both carriers: about 2.3 parsecs on full flasks, after nearly three days falling to the star.",
+        "The drive must be lit within 3 radii of a star, and a ship drops out where she is if the antimatter stops.",
+        "The drive is fiction and says so. The heat it leaves is real, and both carriers can shed it."
+    ]
+}
 
 _spec = importlib.util.spec_from_file_location("ship_kit", ROOT / "scripts" / "build-mothership-ships.py")
 kit = importlib.util.module_from_spec(_spec)
@@ -553,6 +566,7 @@ def pack():
         "format": "sse.pack/2", "id": NS, "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
         "requires": [{"id": "sse.starship-parts", "range": "^0.1"}],
         "provides": {"other": {
+            "introduction": INTRODUCTION,
             "about": {"label": "Discord Special: Corona carriers", "title": "Discord Special: Corona carriers", "fictional": True,
                       "text": "Ships for a star drive that has to be lit inside a star's corona and fed antimatter for two months afterwards. Two carriers that can make the dive, and three ships that ride with them.",
                       "note": "Our own shapes and names. Written by scripts/build-corona-carriers.py."},
