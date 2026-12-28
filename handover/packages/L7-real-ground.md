@@ -251,3 +251,30 @@ Generated over real roughness (geometric mean), before and after:
 - **Tests** (`crater_ground_tests.rs`), each red with the old fill: `maria_are_as_rough_as_the_real_moon` (0.15 times real),
   `dry_ground_is_not_folded_into_crests` (creases 113, now 3 to 5; smooth random ground is 3), `a_worlds_history_chooses_its_fill`.
 - No saved answer moved: the kernel's examples do not read this ground. The epoch note is there because the Moon, Mercury, Mars and Venus do change.
+
+## Part 9 (28 Dec): craters' outer slopes, and no ring round large ones (L7h)
+A crater's outer slope was a bell cut off at 2.2 radii, where it still stood a seventieth of the rim: 10 m on a rim of 750 m, a thin bright ring
+in low sun. It was also far too broad. `profiles::crater` now falls as the cube of the distance (O'Brien and Byrne 2022, 10.3847/PSJ/ac9130) and
+eases to level ground at 2.2 radii, with no step and no kink. What is ours and not the paper's is in the fudge register, L7-apron.
+
+Share of the rim's height left, in crater radii from the centre. Real: the middle of 17 lunar craters 18 to 132 km across on LOLA's 118 m map
+(Copernicus, Tycho, Aristarchus, Kepler, Langrenus, Theophilus, Eratosthenes, Bullialdus, Aristillus, Timocharis, Euler, Lambert, Pytheas,
+Diophantus, Harpalus, Jackson, King), each bearing measured from its own rim, level ground taken at 2.3 to 2.5 radii.
+
+| | 1.1 | 1.2 | 1.3 | 1.5 | 1.8 | 2.0 | Usual miss |
+|---|---|---|---|---|---|---|---|
+| Real | 0.77 | 0.59 | 0.44 | 0.19 | 0.07 | 0.04 | |
+| Bell, before | 0.97 | 0.89 | 0.76 | 0.47 | 0.15 | 0.05 | 0.19 |
+| Now | 0.85 | 0.64 | 0.48 | 0.28 | 0.11 | 0.03 | 0.05 |
+
+- **Every cratered world moves, generated ones too.** Where many large craters overlap, ground drops by up to about 2.3 km in the saved answers
+  (2.1 km on the generated Moon at 0 N 0 E). Traced on the generated Mars at 10 N 30 E: eight craters' outer slopes overlap there, up to 4,100 km across,
+  and together stand 4.0 km high where they stood 5.8. The steps alone were 0.19 km of that; the rest is the slope having been too broad.
+- **Apollo.** The ground under the six landers does not move (to 0.1 m, nor within 250 m of them). The most any place on their tiles moves is 4.3 m,
+  on Apollo 16's, and 0.3 m on Apollo 11's; the other four tiles are the same.
+- **Roughness** (the method of part 8): no band on the Moon moves by more than 0.05 of the real figure. Mars's roughest places go from 2.99, 3.44
+  and 2.86 times real to 2.87, 3.34 and 2.68, so the fault there stays open.
+- Goldens moved: contract.jsonl lines 161, 173, 177, 178; 18 area lines (ground, groundworks, landforms, launch, living); surface-cover,
+  surface-impacts. Some generated names change.
+- Tests (`impacts_tests.rs`): `a_craters_apron_ends_without_a_step` (red with the bare bell), `a_craters_outer_slope_falls_as_real_ones_do` (red
+  with the bell), `a_craters_crest_is_no_sharper_than_its_allowance`. Pictures: project files `sse4/handover-screens/L7h-screens/`.

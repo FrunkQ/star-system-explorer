@@ -23,7 +23,13 @@ pub fn crater(r: f64, depth_m: f64, rim_m: f64, peak_m: f64, form: u8) -> f64 {
         let q = 1.0 - r * r;
         rim_m - (depth_m + rim_m) * q * q
     } else {
-        rim_m * m::exp(-3.0 * (r - 1.0) * (r - 1.0))
+        // The rim's height falls as the cube of the distance (O'Brien and Byrne 2022), on the rim's crest rounded over
+        // CREST so no slope breaks there, and eased to nothing where the crater ends so none breaks there either.
+        let x = r - 1.0;
+        let from = 1.0 + x * (1.0 - m::exp(-x / CREST));
+        let out = x / (CRATER_REACH - 1.0);
+        let ease = 1.0 - out * out * out * out;
+        rim_m / (from * from * from) * ease * ease
     };
     match form {
         1 => h += peak_m * m::exp(-(r / 0.2) * (r / 0.2)),
@@ -35,6 +41,10 @@ pub fn crater(r: f64, depth_m: f64, rim_m: f64, peak_m: f64, form: u8) -> f64 {
 
 /// Crater radii past which a crater adds nothing.
 pub const CRATER_REACH: f64 = 2.2;
+
+/// How far out from the rim, in crater radii, its crest is rounded: the sharpest the shape's curvature allowance
+/// (`impacts::crater_curvature_err`, 8 (depth + rim)) has room for on a simple crater.
+const CREST: f64 = 0.12;
 
 /// A shield volcano's height at `r` of its foot's radius, metres: a broad
 /// shield with a summit caldera a tenth of its width.
@@ -242,8 +252,8 @@ pub fn profiles() -> Vec<Stage> {
             height,
             PIKE,
             [
-                "Walk out from the middle of a crater: down off the central peak, across the floor, up the wall to the rim, then gently down over the rubble it threw out.",
-                "A quartic bowl from floor to rim, a bell-shaped apron outside it, and a Gaussian peak or ring of peaks for the larger forms. A drawn shape held to the measured depth and rim, not a model of collapse.",
+                "Walk out from the middle of a crater: down off the central peak, across the floor, up the wall to the rim, then down over the rubble it threw out, steeply at first.",
+                "A quartic bowl from floor to rim, an apron outside it that falls as the cube of the distance (O'Brien and Byrne 2022, 10.3847/PSJ/ac9130) and runs out to level ground at 2.2 radii, and a Gaussian peak or ring of peaks for the larger forms. A drawn shape held to the measured depth and rim, not a model of collapse.",
             ],
             |v, _| {
                 let [r, depth, rim, peak, form] = taken(v);
