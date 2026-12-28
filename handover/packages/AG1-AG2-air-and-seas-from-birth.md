@@ -125,6 +125,8 @@ Proxima Centauri comes out 1.6 times its measured value, TRAPPIST-1 0.6 times.
 - **Speed**, one build, 90 worlds: 17.9 ms a world and 94 at worst before, 6.4 and 18.5 after. The list form of a block now
   runs when the block has checks and every input passes them; it used to go one place at a time.
 - **Kernel size**: 23.39 MiB, 1.61 under the limit.
+- **Colour through a gas** (`sse-light`): hydrogen's pair rows are infrared only, and a light sum in visible colours asked for
+  them. Rows outside the asked colours are now skipped, and a gas with none there is noted as not looked up.
 
 ## Left out, on purpose
 
