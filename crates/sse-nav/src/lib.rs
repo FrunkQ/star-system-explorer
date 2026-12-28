@@ -26,6 +26,7 @@ pub mod courses;
 pub mod descent;
 pub mod design;
 pub mod drift;
+pub mod endurance;
 pub mod entry;
 pub mod flightlog;
 pub mod flightplan;
@@ -253,7 +254,7 @@ pub struct Ship {
     pub name: String,
     /// Thrust acceleration, g. Torch courses need a sustained drive.
     pub accel_g: f64,
-    /// Sustained: can thrust for days (a torch); otherwise burns are short.
+    /// Sustained: can hold one long burn (a torch, an ion drive); otherwise burns are short kicks.
     #[serde(default)]
     pub sustained: bool,
     /// Exhaust velocity, km/s (Isp × g0). Zero for a sail, which carries no reaction mass.

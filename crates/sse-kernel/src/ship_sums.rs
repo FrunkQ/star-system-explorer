@@ -158,10 +158,18 @@ pub(crate) fn answer(
         (Some(s), _) => (s, None),
         (None, Some(r)) => {
             let t = build::totals(r, &parts.palette, &sheet, a.year.unwrap_or(DEFAULT_YEAR));
-            (build::record(r, &t), Some(t))
+            (
+                build::record(r, &t, &parts.palette, &parts.rules, &stores),
+                Some(t),
+            )
         }
         (None, None) => unreachable!("one of ship or build"),
     };
+    // Why a build with an engine burns in short kicks, where it does (VS4).
+    let short_burns = totals
+        .as_ref()
+        .filter(|_| ship.accel_g > 0.0)
+        .and_then(|t| sse_nav::endurance::short_of_long(&ship, t, &parts.rules, &stores));
     let mut ship = ship;
     if let Some(k) = a.aboard {
         k.onto_ship(&mut ship);
@@ -192,6 +200,9 @@ pub(crate) fn answer(
         "needs": needs,
         "blocks": sums::blocks(),
     });
+    if let Some(why) = short_burns {
+        out["short_burns"] = why.into();
+    }
     if !ship.sensors.is_empty() {
         let (list, bands) = sensors_of(&ship.sensors, &parts.sensor_kinds);
         out["sensors"] = J::Array(list);

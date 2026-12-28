@@ -1137,13 +1137,20 @@ fn wall(p: &Part, sheet: &Sheet) -> Option<(f64, f64, String, f64)> {
 }
 
 /// The build as the ship record every flight and sum reads: masses from
-/// the totals, push from the thrust over the whole mass.
-pub fn record(r: &Recipe, t: &Totals) -> crate::Ship {
+/// the totals, push from the thrust over the whole mass, and what it can
+/// keep up from its fuel, radiators and frame (`endurance`).
+pub fn record(
+    r: &Recipe,
+    t: &Totals,
+    palette: &Palette,
+    rules: &sums::DesignRules,
+    stores: &sums::Stores,
+) -> crate::Ship {
     let dry = (t.dry_t + r.cargo_t.unwrap_or(0.0)).max(1e-3);
     let wet = (dry + t.propellant_t).max(dry);
     let accel = sums::thrust_to_weight(t.thrust_n, wet * 1000.0);
     let mut v = serde_json::json!({
-        "name": r.name, "accel_g": accel, "sustained": false,
+        "name": r.name, "accel_g": accel,
         "exhaust_km_s": t.exhaust_km_s, "wet_t": wet, "dry_t": dry,
     });
     if !r.fuels.is_empty() {
@@ -1161,5 +1168,13 @@ pub fn record(r: &Recipe, t: &Totals) -> crate::Ship {
     if !t.sensors.is_empty() {
         v["sensors"] = serde_json::to_value(&t.sensors).expect("plain");
     }
-    serde_json::from_value(v).expect("a ship record")
+    let mut ship: crate::Ship = serde_json::from_value(v).expect("a ship record");
+    if r.crew == Some(0) {
+        if let Some(g) = crate::endurance::frame_g(r, t, palette, rules, stores) {
+            ship.g_limit = g;
+        }
+    }
+    // Asked last: the push she is flown at is held to the limit above.
+    ship.sustained = crate::endurance::short_of_long(&ship, t, rules, stores).is_none();
+    ship
 }
