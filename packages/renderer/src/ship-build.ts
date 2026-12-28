@@ -66,6 +66,9 @@ export interface BuiltPart {
   /** Its mass is already inside this placed part's own figure (a launcher's engines: a stage's dry mass counts them),
    * so the sum says so and does not count it twice. */
   mass_in?: string;
+  /** On a rocket's way up it lets go by itself, with all that is clipped to it: so many seconds after the second stage
+   * lights, or once the air no longer heats what it covers (an escape tower, a fairing, a ring between two stages). */
+  lets_go?: { after_s?: number; name?: string };
   /** No running light is put on it, wherever the slider stands, and it has no lit windows: its makers have no use for light. A picture value. */
   unlit?: boolean;
   /** What a tank holds (a base-nav fuel id); missing is the ship's first fuel. */

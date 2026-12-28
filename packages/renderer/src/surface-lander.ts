@@ -100,6 +100,8 @@ export interface LanderPaint {
   wire: WirePaint;
   /** What a clear pane sends back, its share as the opacity. */
   glass?: Node<"vec4">;
+  /** A cloud of an albedo at a point of its face, hiding this share of what is behind it: light goes round it and through it. */
+  cloud?(albedo: Node<"vec3">, normal: Node<"vec3">, hides: Node<"float">): Node<"vec4">;
 }
 
 export interface LanderOnGround {

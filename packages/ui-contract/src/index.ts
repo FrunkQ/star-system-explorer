@@ -104,6 +104,7 @@ export * from "./placed-lights.ts";
 export * from "./groundworks.ts";
 export { areaShares, areasFromHoldings, insideRings, itemArea, letterArea, nearestWithin, parsecs, ringArea, traceRings, type AreasAsk } from "./areas.ts";
 export * from "./landing.ts";
+export * from "./launching.ts";
 export * from "./points-of-interest.ts";
 export * from "./planet-map.ts";
 export { deepestIn, findLand, LAND_GROUPS, landOf, readLand, landShare, thickestWoods, type FoundLand, type Land, type LandGroup, type LandKind, type LandPlace, type LandReader, type Woods } from "./land-kinds.ts";
@@ -361,7 +362,7 @@ export type { PartSkin, ShipSums, ShipSumsAsk, ShipStateSums, ShipSpinSums, Ship
 export { SAMPLE_UNIVERSE, universeIdOf, freshSeed, mintUniverse, checkUniverse, reroot, universeOfSave, type UniverseIdentity } from "./universe-id.ts";
 export { missionOf, type Mission, type MissionFact, type HeldRead } from "./mission.ts";
 export { PARTS_PACK, readPartsFile, readShipsFile, type DesignGroup, type PartsFile } from "./built-in-designs.ts";
-export type { BuiltFrom, LandingBuilt, LandingDeck } from "./landing.ts";
+export type { BuiltFrom, LandingBuilt, LandingDeck, LaunchShow } from "./landing.ts";
 export { addressSlug, isAuthored, isWithin, keyOf, kindOf, lastOf, parentAddress, readAddress, rootOf, systemOf } from "./address.ts";
 export { canPlaceWorlds, forAudience, knowsAllPlaced, maySee, playersGet, type Look } from "./players-see.ts";
 export { newestOnly } from "./newest.ts";

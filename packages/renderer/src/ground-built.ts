@@ -190,9 +190,11 @@ function pointsOver(o: readonly [number, number][], edge: boolean): [number, num
   return [...(edge ? rim : []), ...rim.map((p): [number, number] => [(p[0] + mid[0]) / 2, (p[1] + mid[1]) / 2]), mid];
 }
 
-/** A build as a thing to stand on the ground; null when none of its parts is on the palette. */
-export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: Partial<Record<Surface, readonly number[]>> = {}, segments = 28, o: { /** The look library, for a picture that draws `formed`: without it such parts are plain. */ forms?: Library } = {}): BuiltModel | null {
-  const { placed } = placeBuild(recipe, palette);
+/** A build as a thing to stand on the ground; null when none of its parts is on the palette. `o.only`: these parts of it
+ * alone, where the whole build puts them (a stage that falls away, an arm that swings back). */
+export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: Partial<Record<Surface, readonly number[]>> = {}, segments = 28, o: { /** The look library, for a picture that draws `formed`: without it such parts are plain. */ forms?: Library; only?: ReadonlySet<string> } = {}): BuiltModel | null {
+  const whole = placeBuild(recipe, palette).placed;
+  const placed = o.only ? whole.filter((q) => o.only!.has(q.key)) : whole;
   const forms = o.forms ? placed.filter((q) => formOf(q.part)) : [];
   const formed = new Set(forms.map((q) => q.key));
   // Radiators are stowed on a craft with a drive (as the lander's are); a plant's cooling panels stay out.
@@ -689,6 +691,8 @@ export interface BuiltOnGround {
   /** The things to draw and how each stands; `lit` lights their lamps at `lamp_rgb` radiance for a lamp `lamp_r_m` in radius.
    * `library` gives the wall panels over their paint (absent: plain). `soil` is the bare ground's own reflectance there, for what is heaped up from it; absent: a plain brown. */
   set(things: readonly { thing: BuiltThing; stand: BuiltStand }[], lamp: { lit: boolean; rgb: readonly number[]; r_m: (flux_lm: number) => number }, soil?: V3 | null, library?: Library | null): void;
+  /** The same things, standing otherwise: for what moves, frame by frame. In the order they were set. */
+  repose(stands: readonly BuiltStand[]): void;
   /** `t_s` is the lamps' clock, for those that flash; null: steady. */
   /** `wire`: which Wireframe look, in that style. */
   place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null, wire?: WireAsk): void;
@@ -830,7 +834,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   };
   let banks: BufferGeometry[] = [];
   /** Each lamp's glass: where it is and looks in the site's frame, and its size when it faces the eye. */
-  let bulbs: { mesh: Mesh; l: BuiltLamp; at: V3; aim: V3; r_m: number }[] = [];
+  let bulbs: { mesh: Mesh; l: BuiltLamp; at: V3; aim: V3; r_m: number; of: number }[] = [];
   let parts: { mesh: Mesh; lit: MeshBasicNodeMaterial; line?: LineSegments }[] = [];
   let at: { root: Group; origin: V3 }[] = [];
   let look = "";
@@ -841,8 +845,19 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     parts.push({ mesh: m, lit });
     return m;
   };
+  const turnTo = (root: Group, [x, y, z]: BuiltStand["axes"]) => root.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)));
   return {
     group,
+    repose(stands) {
+      stands.forEach((s, i) => {
+        const a = at[i];
+        if (a) turnTo(a.root, s.axes), (a.origin = s.origin);
+      });
+      for (const b of bulbs) {
+        const s = stands[b.of];
+        if (s) (b.at = builtPoint(s, b.l.at)), (b.aim = builtWay(s, b.l.aim));
+      }
+    },
     set(things, lamp, soil, library) {
       if (library && library !== dressedBy) {
         dressedBy = library;
@@ -862,13 +877,13 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       at = [];
       look = "";
       uLamp.value.set(lamp.rgb[0] ?? 0, lamp.rgb[1] ?? 0, lamp.rgb[2] ?? 0);
-      for (const { thing, stand } of things) {
+      for (const [n, { thing, stand }] of things.entries()) {
         const own = stand.levels ? liftedOf(thing.model, stand) : null;
         if (own) banks.push(own.body, ...own.formed, ...(own.foot ? [own.foot] : []));
         const g = own ?? geomOf(thing.model);
         const root = new Group();
         const [x, y, z] = stand.axes;
-        root.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)));
+        turnTo(root, [x, y, z]);
         if (thing.model.indices.length) put(root, g.body, thing.wrecked ? burnt : whole);
         g.formed.forEach((f, i) => put(root, f, formedMat(thing.model.formed![i]!.material, thing.wrecked ? SCORCHED : 1)));
         const clear = thing.model.glass;
@@ -906,7 +921,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
             b.position.set(l.at[0] + up, l.at[1], l.at[2]);
             const r_m = lamp.lit ? lamp.r_m(l.flux_lm) : 0;
             b.scale.setScalar(r_m);
-            bulbs.push({ mesh: b, l, at, aim: builtWay(stand, l.aim), r_m });
+            bulbs.push({ mesh: b, l, at, aim: builtWay(stand, l.aim), r_m, of: n });
           }
         group.add(root);
         at.push({ root, origin: stand.origin });

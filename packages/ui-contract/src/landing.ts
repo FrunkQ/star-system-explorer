@@ -266,6 +266,20 @@ export interface LandingDeck {
   height_m: number;
 }
 
+/** A rocket on its pad at the site, or leaving it (LP3): what a seat needs to draw and fly the same one. */
+export interface LaunchShow {
+  name: string;
+  /** Its build, and the parts of it the app's own parts pack does not have. */
+  build: Json;
+  parts?: Json[];
+  /** Which pad it stands on (renderer launch-pad.ts). */
+  look: string;
+  /** Leaving: how far through the film, how it is watched and how fast. Absent: it stands on the pad. */
+  fly?: { u: number; camera: string; pace: number };
+  /** It has gone. */
+  gone?: boolean;
+}
+
 /** One landing as the table watches it. */
 export interface LandingShow {
   system: string;
@@ -283,6 +297,7 @@ export interface LandingShow {
   /** TV13: the camera the game master has on the way down (the film's own cuts, or one held) and the Play speed, 0 still to 1 the film's own. */
   film?: { camera: string; pace: number };
   pose?: LandingPose;
+  launch?: LaunchShow;
   /**
    * Where the lander set down, metres east and north of the site (LR7: off the aim when the aimed spot was too steep
    * or rough for it), so every seat stands it on the same spot; each seat settles it on its own drawn ground there.
@@ -356,6 +371,7 @@ export interface LandingGround {
   surfaceTiles: import("./session.ts").ViewSession["surfaceTiles"];
   surfaceTilesAt: import("./session.ts").ViewSession["surfaceTilesAt"];
   planDescent: import("./session.ts").ViewSession["planDescent"];
+  planAscent?: import("./session.ts").ViewSession["planAscent"];
   surveyCaves?: import("./session.ts").ViewSession["surveyCaves"];
   groundCharacter?: import("./session.ts").ViewSession["groundCharacter"];
   livingCover?: import("./session.ts").ViewSession["livingCover"];
