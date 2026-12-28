@@ -39,8 +39,9 @@ pub const WORLD_RESOLVED: &str = "world.resolved";
 pub const LIGHT_ASKED: &str = "light.asked";
 pub const MAKEUP_ASKED: &str = "makeup.asked";
 pub const SHIP_SUMMED: &str = "ship.summed";
-pub const GALAXY_DRAWN: &str = "galaxy.drawn";
+/// A megastructure worked out where it stands (MG1).
 pub const BUILT_WORKED: &str = "built.worked";
+pub const GALAXY_DRAWN: &str = "galaxy.drawn";
 pub const PAGE_BUILT: &str = "page.built";
 pub const PICTURE_DRAWN: &str = "picture.drawn";
 /// A flow that declares no start point: it runs only when somebody asks.
@@ -110,16 +111,16 @@ pub const TABLE: [StartPoint; 11] = [
     )
     .not_own(),
     row(
-        GALAXY_DRAWN,
-        "When a galaxy's turning is read",
-        "each galaxy charted",
+        BUILT_WORKED,
+        "When a built thing is worked out",
+        "each megastructure",
         false,
     )
     .not_own(),
     row(
-        BUILT_WORKED,
-        "When a built thing is worked out",
-        "each built thing that acts on its star or world",
+        GALAXY_DRAWN,
+        "When a galaxy's turning is read",
+        "each galaxy charted",
         false,
     )
     .not_own(),

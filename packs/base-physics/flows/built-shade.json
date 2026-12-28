@@ -1,0 +1,63 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.built-shade",
+  "version": "0.1.0",
+  "hook": "built.shade",
+  "starts": [
+    "built.worked"
+  ],
+  "inputs": [
+    {
+      "name": "stops",
+      "kind": "built.stops"
+    },
+    {
+      "name": "share",
+      "kind": "built.disc_share"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "kept",
+      "atom": "sse.built.light_stopped"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.stops",
+      "to": "kept.stops"
+    },
+    {
+      "from": "in.share",
+      "to": "kept.share"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "built.light_kept_off",
+      "from": "kept.light_kept_off"
+    }
+  ],
+  "tests": [
+    {
+      "name": "Angel 2006: 1.8 % of the Sun covered by an opaque sheet",
+      "inputs": {
+        "stops": {
+          "value": 1,
+          "unit": "one"
+        },
+        "share": {
+          "value": 0.018,
+          "unit": "one"
+        }
+      },
+      "expect": {
+        "built.light_kept_off": {
+          "value": 0.018,
+          "unit": "one",
+          "tol": 1e-12
+        }
+      }
+    }
+  ]
+}

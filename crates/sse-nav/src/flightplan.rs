@@ -1557,6 +1557,9 @@ impl Ephemeris for Lenient<'_> {
         let (n, _) = self.resolve(name)?;
         self.inner.radius_of(&n)
     }
+    fn dock(&self, to: &str, port: Option<&str>, t_s: i64) -> Option<crate::docks::Held> {
+        self.inner.dock(to, port, t_s)
+    }
     fn name_of(&self, name: &str) -> String {
         match self.resolve(name) {
             // A moon drawn at its planet keeps its own name in words.

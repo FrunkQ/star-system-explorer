@@ -21,7 +21,7 @@ use crate::adopt::M_SUN_KG;
 use crate::clock::{as_f64, MYR_S};
 use crate::protocol::TryEngine;
 use crate::{err, Response};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sse_chronicle::State;
 use sse_core::body::{Facts, Row};
 use sse_core::cbor::Value;
@@ -31,6 +31,7 @@ use sse_core::Address;
 use sse_cosmos::pushed::{Push, Pushed};
 use sse_cosmos::stars::{DrawnAt, Orbit, StarSystem, Stars};
 use sse_formation::lifeline::LifeLine;
+use sse_nav::forms;
 use sse_time::engines::{
     course, follow_course, is_engine, stirs_in, Course, EngineSpec, Runs, FIGURES,
 };
@@ -43,50 +44,63 @@ use std::sync::Arc;
 /// `{mass, left}`, kg, what it would have had and what it has.
 pub(crate) use sse_time::branch::BEFORE_ENGINES as BEFORE;
 
-/// A built thing's form, as far as an engine reads it. The rest of the form
-/// is the shape's business.
-#[derive(Deserialize)]
-struct Form {
-    #[serde(rename = "type")]
-    kind: String,
-    #[serde(default)]
-    settings: BTreeMap<String, serde_json::Value>,
-    #[serde(default)]
-    runs: Runs,
+/// What the ships pack calls a kind of engine, and the figures it gives one
+/// where nothing is set: the ones its shape is drawn with.
+fn kind(form: &str) -> (String, BTreeMap<String, f64>) {
+    let parts = sse_physics::read::<sse_nav::build::ShipParts>();
+    let types = parts.forms.iter().flat_map(|r| &r.types);
+    types.into_iter().find(|t| t.id == form).map_or_else(
+        || (form.to_string(), BTreeMap::new()),
+        |t| {
+            let set = t.settings.iter().filter(|s| s.times.is_none());
+            (t.name.clone(), set.map(|s| (s.id.clone(), s.v)).collect())
+        },
+    )
 }
 
-/// What an engine nobody has named is called.
-fn words(form: &str) -> &'static str {
-    match form {
-        "caplan-thruster" => "Caplan thruster",
-        _ => "Shkadov thruster",
-    }
+/// When a form runs, as the steps take it: whole universe seconds.
+fn runs_of(runs: Option<&serde_json::Value>) -> Result<Runs, String> {
+    let r: forms::Runs = match runs.filter(|v| !v.is_null()) {
+        Some(v) => serde_json::from_value(v.clone()).map_err(|e| e.to_string())?,
+        None => forms::Runs::default(),
+    };
+    Ok(Runs {
+        from_s: r.from_s.map(|x| x.0.s),
+        to_s: r.to_s.map(|x| x.0.s),
+        when: r.when,
+        off: r.off,
+    })
 }
 
-/// The engine a row describes, if it is one.
+/// The engine a row describes, if it is one in service.
 fn engine_of(a: &Address, row: &Row) -> Option<EngineSpec> {
     let Value::Map(design) = row.get("construct.design")? else {
         return None;
     };
-    let form = design.get("form")?;
-    let Value::Map(f) = form else { return None };
+    // A look at its type first: most built things are not engines.
+    let Value::Map(f) = design.get("form")? else {
+        return None;
+    };
     if !matches!(f.get("type"), Some(Value::Text(k)) if is_engine(k)) {
         return None;
     }
-    let form: Form = serde_json::from_value(serde_json::to_value(form).ok()?).ok()?;
-    let mut runs = form.runs;
+    let form = crate::forms::form_of(row)?;
+    // Dates nobody can read stop it, as they stop any built thing.
+    let mut runs = runs_of(form.runs.as_ref()).unwrap_or(Runs {
+        off: true,
+        ..Runs::default()
+    });
     // An engine with no first date starts at the universe's present, never
     // at the star's birth.
     runs.from_s = Some(runs.from_s.unwrap_or_else(crate::clock::present_s));
+    let (name, mut settings) = kind(&form.kind);
+    let set = form.settings.iter();
+    settings.extend(set.filter_map(|(k, v)| Some((k.clone(), v.as_f64()?))));
     Some(EngineSpec {
         address: a.to_string(),
-        name: crate::names::typed_common(row).unwrap_or_else(|| words(&form.kind).into()),
+        name: crate::names::typed_common(row).unwrap_or(name),
         form: form.kind,
-        settings: form
-            .settings
-            .into_iter()
-            .filter_map(|(k, v)| Some((k, v.as_f64()?)))
-            .collect(),
+        settings,
         runs,
     })
 }
@@ -101,9 +115,15 @@ fn rows_of<'f>(
         .take_while(move |(a, _)| system.contains(a))
 }
 
-/// The engines on a system's star, in address order.
-pub(crate) fn engines_in(facts: &Facts, system: &Address) -> Vec<EngineSpec> {
+/// The engines on a system's own star, in address order. One built round a
+/// companion is left out: how a pair's stars pull each other along is not
+/// worked out.
+pub(crate) fn engines_in(facts: &Facts, system: &Address, star: &Address) -> Vec<EngineSpec> {
     rows_of(facts, system)
+        .filter(|(a, r)| {
+            let host = sse_core::body::host_of(a, Some(r));
+            host.is_none_or(|h| h == *star || h == *system)
+        })
         .filter_map(|(a, r)| engine_of(a, r))
         .filter(|e| {
             e.address
@@ -137,7 +157,7 @@ pub(crate) fn with_engines(spec: &mut SystemSpec, facts: &Facts) {
         return;
     };
     if spec.engines.is_empty() {
-        spec.engines = engines_in(facts, &system);
+        spec.engines = engines_in(facts, &system, &star);
     }
     if spec.engines.is_empty() {
         return;
@@ -259,14 +279,17 @@ fn pushes_of(c: &Course, engines: &[EngineSpec], birth: f64) -> Vec<Push> {
 /// A system's spec as its star's engines read it, and the star's birth on
 /// the universe's clock (the system's own age shift counted).
 pub(crate) fn spec_of(state: &State, system: &Address) -> Option<(SystemSpec, i64)> {
-    let engines = engines_in(&state.facts, system);
-    if engines.is_empty() {
+    // Asked of every star on the map, so the cheap look comes first.
+    if !rows_of(&state.facts, system).any(|(a, r)| engine_of(a, r).is_some()) {
         return None;
     }
     let facts: Facts = rows_of(&state.facts, system)
         .map(|(a, r)| (a.clone(), r.clone()))
         .collect();
     let sp = crate::adopt::spec_from_facts(&facts, system)?;
+    if sp.engines.is_empty() {
+        return None;
+    }
     let birth = crate::clock::shifted_birth_s(state, system, sp.birth_s);
     Some((sp, birth))
 }
@@ -462,17 +485,16 @@ impl Read {
                     format!("{}: not a form that pushes a star", t.form),
                 ));
             }
-            let mut runs: Runs = match &t.runs {
-                Some(v) => serde_json::from_value(v.clone())
-                    .map_err(|e| err("bad_engine", format!("runs: {e}")))?,
-                None => Runs::default(),
-            };
+            let mut runs = runs_of(t.runs.as_ref())
+                .map_err(|e| err("bad_engine", format!("runs: {e}")))?;
             runs.from_s = Some(runs.from_s.unwrap_or(ask.now_s));
+            let (name, mut settings) = kind(&t.form);
+            settings.extend(t.settings.clone());
             let e = EngineSpec {
                 address: t.address.clone().unwrap_or_else(|| "tried".into()),
-                name: words(&t.form).into(),
+                name,
                 form: t.form.clone(),
-                settings: t.settings.clone(),
+                settings,
                 runs,
             };
             match spec.engines.iter_mut().find(|x| x.address == e.address) {

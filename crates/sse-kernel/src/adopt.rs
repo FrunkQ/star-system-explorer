@@ -940,7 +940,7 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
         _ => None,
     }
     .unwrap_or_else(|| sse_core::time::Instant::at_age_myr(present, -age_myr).s);
-    let engines = crate::star_engines::engines_in(facts, system);
+    let engines = crate::star_engines::engines_in(facts, system, &star_view.address);
     let star_kg = if engines.is_empty() {
         star_view.mass_kg()?
     } else {
@@ -1225,7 +1225,7 @@ pub(crate) fn run_bodies(
 ) -> Vec<sse_surface::Body> {
     let facts = run_facts(run);
     let spec = sse_time::generated::spec_from_run(run);
-    let mut bodies = bodies_from_facts(&facts, &Facts::new(), &facts, &spec, s);
+    let mut bodies = bodies_from_facts(&facts, &Facts::new(), &facts, &spec, s, None);
     // In the run's own order, as formation grew them.
     let order = |b: &sse_surface::Body| run.worlds.iter().position(|w| w.address == b.address);
     bodies.sort_by_key(order);
@@ -1246,6 +1246,7 @@ pub(crate) fn bodies_from_facts(
     grown: &Facts,
     spec: &SystemSpec,
     s: &sse_surface::SurfaceSettings,
+    now_s: Option<i64>,
 ) -> Vec<sse_surface::Body> {
     let star: Address = match spec.star_address.parse() {
         Ok(a) => a,
@@ -1545,6 +1546,7 @@ pub(crate) fn bodies_from_facts(
             // IC2: filled once every world of the system is read (`worlds_at`).
             perihelion_ls_deg: None,
             shade: shade_of(a, &host, around_star, facts),
+            built: crate::forms::lights_on(a, &host, facts, radius, (r_star, a_star), now_s),
             bond_albedo: measured_albedo,
             // TC1: a typed makeup's share that is not gas; the star's metals from its record.
             heavy_share: {
@@ -2043,6 +2045,7 @@ fn worlds_with(
                 &facts_left_by(ch, system, |e| e.body.publisher.pack == "sse.formation"),
                 sp,
                 s,
+                season_date(at_s, Some(sp)).or((at_s != i64::MAX).then_some(at_s)),
             )
         })
         .unwrap_or_default();
@@ -3086,6 +3089,12 @@ impl Worlds {
             }
         }
     }
+}
+
+/// The date a system's worlds are read at, s: none on the latest there is
+/// where nothing ties it to the calendar.
+pub(crate) fn dated(w: &Worlds) -> Option<i64> {
+    season_date(w.at_s, w.spec.as_ref()).or((w.at_s != i64::MAX).then_some(w.at_s))
 }
 
 /// CT2: the facts of a system's stars and worlds as [`resolved_system`]

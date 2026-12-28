@@ -1,18 +1,26 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { apartDrawing, engineOf, neighboursChange, newEngine, pathsOnMap, readStarEngines, withEngine, type PathPoint } from "../src/star-engines.ts";
+import { apartDrawing, engineOf, neighboursChange, newEngine, pathsOnMap, readStarEngines, STAR_ENGINES, type PathPoint } from "../src/star-engines.ts";
 
 const point = (at_s: number, apart: [number, number, number]): PathPoint => ({ at_s, free_here: [at_s, 0, 0], pushed_here: [at_s + apart[0], apart[1], apart[2]], apart, apart_pc: Math.hypot(...apart), faster_kms: 0 });
 
-test("an engine written into a design leaves the rest of the design alone", () => {
-  const design = { look: "gold", form: { type: "shkadov-thruster", settings: { coverage: 60, panels: 8 }, tilt: 3 } };
-  const e = engineOf(design)!;
-  assert.equal(e.form.settings.coverage, 60);
-  const to = withEngine(e.design, { ...e.form, settings: { ...e.form.settings, coverage: 90 }, runs: { from_s: 5, off: false } });
-  assert.deepEqual(to, { look: "gold", form: { type: "shkadov-thruster", settings: { coverage: 90, panels: 8 }, tilt: 3, runs: { from_s: 5 } } });
+test("an engine is read out of a design, and nothing else is", () => {
+  const e = engineOf({ look: "gold", form: { type: "shkadov-thruster", settings: { coverage: 60, note: "x" }, runs: { from_s: "5" } } })!;
+  assert.deepEqual(e, { type: "shkadov-thruster", settings: { coverage: 60 }, runs: { from_s: "5" } });
   assert.equal(engineOf({ form: { type: "soletta" } }), null);
   assert.equal(engineOf({ design: "lab" }), null);
-  assert.equal(newEngine("caplan-thruster", 7).settings.mass_flow_kg_s, 1e14);
+  assert.equal(newEngine("caplan-thruster", "7").runs.from_s, "7");
+});
+
+test("the engines' names and starting figures are the ships pack's, which draws their shapes", () => {
+  const pack = JSON.parse(readFileSync(new URL("../../../packs/base-ships/pack.json", import.meta.url), "utf8"));
+  const kinds = pack.provides.other.built_forms.types as { id: string; name: string; settings: { id: string; v: number }[] }[];
+  for (const e of STAR_ENGINES) {
+    const k = kinds.find((x) => x.id === e.type)!;
+    assert.equal(e.name, k.name);
+    for (const [id, v] of Object.entries(e.start)) assert.equal(v, k.settings.find((x) => x.id === id)?.v, `${e.type} ${id}`);
+  }
 });
 
 test("both paths go round the centre system in the map's own unit", () => {

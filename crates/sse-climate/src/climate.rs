@@ -322,6 +322,7 @@ pub fn year(
     if let Some(w) = crate::shade::why(c) {
         why.push(w);
     }
+    why.extend(c.built.iter().map(crate::conditions::BuiltFlux::why));
     if c.retrograde() {
         why.push("It spins backwards, so its winds and storms turn the other way.".into());
     }

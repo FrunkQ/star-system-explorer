@@ -7,8 +7,9 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
+  import { changeForm, putForm } from "../../constructs/src/put-form.ts";
   import { ConditionRows } from "../../flow-editor/src/index.ts";
-  import { apartDrawing, commitFields, constant, engineKind, engineOf, neighboursChange, newEngine, say, sayNumber, STAR_ENGINES, withEngine, type Beside, type Json, type StarAt, type StarEngine, type StarEngineForm, type StarEnginesRead, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+  import { apartDrawing, constant, engineKind, engineOf, neighboursChange, newEngine, say, sayNumber, STAR_ENGINES, type Beside, type Json, type StarAt, type StarEngine, type StarEngineForm, type StarEnginesRead, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -38,17 +39,17 @@
   let saved = $state<string | null>(null);
 
   /** The engine being changed: null address is a new one. Dates are typed as years from the campaign's now. */
-  let draft = $state<{ address: string | null; design: Record<string, unknown>; form: StarEngineForm; from_yr: number; to_yr: number | null } | null>(null);
+  let draft = $state<{ address: string | null; form: StarEngineForm; from_yr: number; to_yr: number | null } | null>(null);
   let whenWhy = $state<string | null>(null);
   const kind = $derived(draft ? engineKind(draft.form.type) : undefined);
 
-  const second = (yr: number) => Math.round((read?.now_s ?? 0) + yr * YR);
-  const years = (s: number) => Math.round((s - (read?.now_s ?? 0)) / YR);
+  const second = (yr: number) => String(BigInt(Math.round((read?.now_s ?? 0) + yr * YR)));
+  const years = (s: string) => Math.round((Number(s) - (read?.now_s ?? 0)) / YR);
   /** The draft's form with its typed dates; a date nobody changed keeps its own second. */
   function formNow(): StarEngineForm | null {
     if (!draft) return null;
     const { from_s, to_s, ...runs } = draft.form.runs;
-    const date = (was: number | undefined, yr: number | null) => (yr === null || !Number.isFinite(yr) ? undefined : was !== undefined && years(was) === yr ? was : second(yr));
+    const date = (was: string | undefined, yr: number | null) => (yr === null || !Number.isFinite(yr) ? undefined : was !== undefined && years(was) === yr ? was : second(yr));
     return { ...draft.form, runs: { ...runs, from_s: date(from_s, draft.from_yr), to_s: date(to_s, draft.to_yr) } };
   }
 
@@ -77,40 +78,34 @@
   function add(type: string) {
     saved = null;
     whenWhy = null;
-    draft = { address: null, design: {}, form: newEngine(type, read?.now_s ?? 0), from_yr: 0, to_yr: null };
+    draft = { address: null, form: newEngine(type, second(0)), from_yr: 0, to_yr: null };
   }
   function change(e: StarEngine) {
     const of = engineOf(e.design);
     if (!of) return;
     saved = null;
     whenWhy = null;
-    const settings = { ...(engineKind(e.form)?.start ?? {}), ...of.form.settings };
-    draft = { address: e.address, design: of.design, form: { ...of.form, settings }, from_yr: of.form.runs.from_s === undefined ? 0 : years(of.form.runs.from_s), to_yr: of.form.runs.to_s === undefined ? null : years(of.form.runs.to_s) };
+    const settings = { ...(engineKind(e.form)?.start ?? {}), ...of.settings };
+    draft = { address: e.address, form: { ...of, settings }, from_yr: of.runs.from_s === undefined ? 0 : years(of.runs.from_s), to_yr: of.runs.to_s === undefined ? null : years(of.runs.to_s) };
   }
-  async function write(address: string | null, design: Record<string, unknown>, form: StarEngineForm, words: string) {
-    const taken = new Set(read?.engines.map((e) => e.address));
-    let to = address;
-    for (let i = 1; !to; i++) {
-      const a = `${system}/construct:@star-engine${i > 1 ? `-${i}` : ""}`;
-      if (!taken.has(a)) to = a;
-    }
-    const star = read?.star_address ?? null;
-    const edits = [
-      { field: "construct.design", value: withEngine(design, form) as unknown as Json, before: (address ? design : null) as unknown as Json },
-      ...(!address && star ? [{ field: "orbit.host", value: star as Json, before: null as Json }] : []),
-    ];
-    const r = await commitFields(session, workspace, { address: to, edits, display: words, before_display: address ? "as it was" : "no engine" });
-    if (r.status !== "applied") return void (problem = r.status === "refused" ? r.reason : r.status === "error" ? r.message : "Sent to the game master.");
+  /** Built and changed as every megastructure is: one Undo takes it back, and the rest of its record stays. */
+  async function write(e: StarEngine | null, form: StarEngineForm, words: string) {
+    const star = read?.star_address;
+    if (!e && !star) return void (problem = "This system has no star to build it round.");
+    const { off, ...rest } = form.runs;
+    const to = { ...form, runs: off ? { off, ...rest } : rest };
+    const r = e ? await changeForm(session, workspace, { address: e.address, label: e.name }, to) : await putForm(session, workspace, star!, kind?.name ?? "Engine", to);
+    if (!r.ok) return void (problem = r.message);
     draft = null;
     saved = `${words}. Undo takes it back.`;
   }
   function keep() {
     const form = $state.snapshot(formNow()) as StarEngineForm | null;
-    if (draft && form && !whenWhy) void write(draft.address, $state.snapshot(draft.design) as Record<string, unknown>, form, `${kind?.name ?? "Engine"} ${draft.address ? "changed" : "built"}`);
+    if (draft && form && !whenWhy) void write(read?.engines.find((e) => e.address === draft?.address && e.design) ?? null, form, `${kind?.name ?? "Engine"} ${draft.address ? "changed" : "built"}`);
   }
   function toggle(e: StarEngine) {
     const of = engineOf(e.design);
-    if (of) void write(e.address, of.design, { ...of.form, runs: { ...of.form.runs, off: !e.off } }, `${e.name} switched ${e.off ? "on" : "off"}`);
+    if (of) void write(e, { ...of, runs: { ...of.runs, off: !e.off } }, `${e.name} switched ${e.off ? "on" : "off"}`);
   }
 
   const time = (yr: number) => say(Math.abs(yr) * YR, "time").text;

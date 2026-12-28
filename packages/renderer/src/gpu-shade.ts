@@ -66,9 +66,11 @@ export interface ShadeState {
 /**
  * How a cloud deck's tops take the light (render-mining item 1), as per-pixel values its colour writes (TSL
  * properties, read here after the colour is worked out):
- * - `height`: the tops' relief above the deck's shell, in the world's radii. The light falls on the slope of the tops,
- *   worked out from how the height changes across the pixel (Mikkelsen 2010, the surface gradient from screen
- *   derivatives), so thick cloud stands up with a lit side and a shaded side and thin cloud lies flat.
+ * - `slope`: how the tops' relief changes across the pixel and up it, in the world's radii. The light falls on the slope
+ *   of the tops (Mikkelsen 2010, the surface gradient from its change over a pixel), so thick cloud stands up with a
+ *   lit side and a shaded side and thin cloud lies flat.
+ * - `star`: OB1, the starlight that gets down to the top through the air over it (gpu-air-shell.ts `starAt`), by the
+ *   star's zenith cosine there: white from high up, less and redder at dusk. Absent, all of it.
  * - `lift`: the tops' height above the ground, in radii. A top sees the star until it sets below that top's own
  *   horizon, which lies below the ground's by the dip angle (cos dip = 1 / (1 + lift)): the tops stay lit past the
  *   ground's terminator. Plain geometry of a sphere.
@@ -81,7 +83,8 @@ export interface ShadeState {
  *   slab, Chandrasekhar 1960 / Liou 2002 eq. 3.5.13 form).
  */
 export interface CloudLight {
-  height: N;
+  slope: N;
+  star?: ((mu: N) => { beam: N; all: N }) | undefined;
   lift: N;
   tau: N;
   rough: N;
@@ -182,8 +185,8 @@ export function makeShade(): ShadeState {
       const r2 = cross(nn, sx);
       const det = dot(sx, r1);
       // Radii to the scene's units: the world's radius as drawn.
-      const h = c.height.mul(uR);
-      const grad = det.sign().mul(r1.mul(h.dFdx()).add(r2.mul(h.dFdy())));
+      const h = c.slope.mul(uR);
+      const grad = det.sign().mul(r1.mul(h.x).add(r2.mul(h.y)));
       const tilted = normalize(abs(det).mul(nn).sub(grad));
       // The star above this top's own horizon (its centre sets at μ = −sin dip, its disc spans ±its angular radius).
       const rho = float(1).add(max(c.lift, 0));
@@ -191,6 +194,7 @@ export function makeShade(): ShadeState {
       const mu = dot(normalize(local()), s());
       const sees = smoothstep(dip.negate().sub(uAs), dip.negate().add(uAs), mu);
       const lit = lightColor.mul(sees);
+      const star = c.star?.(mu);
       const mt = dot(tilted, l);
       const sg = max(c.rough, 1e-4);
       const x = mt.div(sg);
@@ -200,7 +204,7 @@ export function makeShade(): ShadeState {
       const xc = x.clamp(-6, 6);
       const big = float(0.5).mul(float(1).add(tanh(xc.add(xc.mul(xc).mul(xc).mul(0.044715)).mul(0.7978845608))));
       const mu0t = max(sg.mul(phi).add(mt.mul(big)), 0);
-      args.reflectedLight.directDiffuse.addAssign(lit.mul(mu0t).mul(diffuseColor.rgb).mul(1 / Math.PI));
+      args.reflectedLight.directDiffuse.addAssign((star ? lit.mul(star.all) : lit).mul(mu0t).mul(diffuseColor.rgb).mul(1 / Math.PI));
       // Thin cloud's forward glow: once-scattered light, the excess of the droplets' phase function over an even one.
       const g = c.g;
       const mu0 = max(dot(nn, l), 1e-3);
@@ -211,7 +215,7 @@ export function makeShade(): ShadeState {
       const once = float(1).sub(exp(c.tau.mul(float(1).div(mu0).add(float(1).div(muv))).negate()));
       const tint = diffuseColor.rgb.div(max(max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b), 1e-4));
       const lit0 = select(dot(nn, l).greaterThan(0), float(1), float(0));
-      args.reflectedLight.directDiffuse.addAssign(lit.mul(tint).mul(excess).mul(once).mul(mu0.div(mu0.add(muv))).mul(lit0));
+      args.reflectedLight.directDiffuse.addAssign((star ? lit.mul(star.beam) : lit).mul(tint).mul(excess).mul(once).mul(mu0.div(mu0.add(muv))).mul(lit0));
     }
   }
 

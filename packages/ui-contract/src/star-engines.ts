@@ -1,19 +1,13 @@
 // Engines that push a star, as the screens read and write them (kernel `star_engines`): each engine's push and dates,
 // where the star goes with them and without, the stars it ends up beside, how far out its worlds go with it. The form
 // an engine is written as (`construct.design` `{form: {type, settings, runs}}`) is every megastructure's own.
+import type { FormRuns } from "./built-forms.ts";
 import type { Json } from "./json.ts";
 import { starOnMap } from "./local-map.ts";
 import type { MapPoint } from "./your-systems.ts";
 
 export type V3 = [number, number, number];
 
-/** When a built thing works: universe seconds, a condition, or switched off. */
-export interface FormRuns {
-  from_s?: number;
-  to_s?: number;
-  when?: unknown;
-  off?: boolean;
-}
 export interface StarEngineForm {
   type: string;
   settings: Record<string, number>;
@@ -107,7 +101,7 @@ const TURN: EngineDial[] = [
   { id: "aim_deg", words: "Push direction", unit: "°", about: "0 is forward, the way the galaxy turns; 90 is toward the galaxy's centre; 180 is back", each: 1, min: -180, max: 180, step: 5 },
   { id: "aim_up_deg", words: "Up out of the disc", unit: "°", about: "90 is the galaxy's north, -90 its south", each: 1, min: -90, max: 90, step: 5 },
 ];
-/** The two engines SSE3 had, by their form's type. */
+/** The two engines SSE3 had, by their form's type: named, and started at the figures, that the ships pack gives. */
 export const STAR_ENGINES: readonly { type: string; name: string; about: string; start: Record<string, number>; dials: readonly EngineDial[] }[] = [
   {
     type: "shkadov-thruster",
@@ -135,22 +129,15 @@ export const STAR_ENGINES: readonly { type: string; name: string; about: string;
 export const engineKind = (type: string) => STAR_ENGINES.find((e) => e.type === type);
 
 /** A new engine of a type, starting at a date. */
-export const newEngine = (type: string, from_s: number): StarEngineForm => ({ type, settings: { ...(engineKind(type)?.start ?? {}) }, runs: { from_s } });
+export const newEngine = (type: string, from_s: string): StarEngineForm => ({ type, settings: { ...(engineKind(type)?.start ?? {}) }, runs: { from_s } });
 
-/** The engine a construct's design describes, if it is one; the rest of the design is kept in `rest`. */
-export function engineOf(design: unknown): { form: StarEngineForm; design: Record<string, unknown> } | null {
+/** The engine a construct's design describes, if it is one. */
+export function engineOf(design: unknown): StarEngineForm | null {
   const d = design as { form?: { type?: string; settings?: Record<string, unknown>; runs?: FormRuns } } | null;
   const f = d?.form;
   if (!f || typeof f.type !== "string" || !engineKind(f.type)) return null;
   const settings = Object.fromEntries(Object.entries(f.settings ?? {}).filter((x): x is [string, number] => typeof x[1] === "number"));
-  return { form: { type: f.type, settings, runs: { ...(f.runs ?? {}) } }, design: d as Record<string, unknown> };
-}
-
-/** The design with its engine as set: everything else about it (its shape, its look) is left as it was. */
-export function withEngine(design: Record<string, unknown>, form: StarEngineForm): Record<string, unknown> {
-  const was = (design.form ?? {}) as Record<string, unknown>;
-  const runs = Object.fromEntries(Object.entries(form.runs).filter(([, v]) => v !== undefined && v !== false));
-  return { ...design, form: { ...was, type: form.type, settings: { ...((was.settings as object | undefined) ?? {}), ...form.settings }, runs } };
+  return { type: f.type, settings, runs: { ...(f.runs ?? {}) } };
 }
 
 /** Both paths on the star map, round the centre system's place, in the map's unit; null when a parsec has no size there. */

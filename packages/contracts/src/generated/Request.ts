@@ -518,7 +518,31 @@ state?: string, } | { "op": "station_sums", population: number, living?: string,
 /**
  * A port (shipyard, dock, refined fuel): the rules' bonus berths.
  */
-port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "settings_in_force", keys: Array<string>, every?: boolean, } | { "op": "base_sums", population: number, 
+port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "built_forms", system: string, at_s?: bigint, 
+/**
+ * The star or world to try one at.
+ */
+try_at?: string, 
+/**
+ * The one to try: its kind and the figures set.
+ */
+try_form?: { type: string, settings?: Record<string, number> }, 
+/**
+ * The structure standing there that the one tried takes the place of.
+ */
+instead_of?: string, } | { "op": "warm_to", world: string, 
+/**
+ * The mean surface temperature wanted, K.
+ */
+t_k: number, at_s?: bigint, 
+/**
+ * A mirror or shade already there that this one takes the place of.
+ */
+instead_of?: string, 
+/**
+ * Figures to keep as set (its distance, what it reflects).
+ */
+form?: { type: string, settings?: Record<string, number> }, } | { "op": "settings_in_force", keys: Array<string>, every?: boolean, } | { "op": "base_sums", population: number, 
 /**
  * The world it stands on: its air, warmth, sunlight, day and radiation
  * in the open are read from it wherever they are not given below.

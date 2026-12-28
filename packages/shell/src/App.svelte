@@ -3657,7 +3657,7 @@
 </dialog>
 
 <dialog bind:this={constructDialog} class="help seats-dialog" data-construct-dialog onclose={() => !constructDialog?.open && ((constructAt = null), ws.adding?.what === "construct" && (ws.adding = null))}>
-  {#if constructAt && session}<AddConstruct {session} workspace={ws} place={constructAt} star={primaryOf(scene)?.label ?? scene.title} onadded={constructAdded} />{/if}
+  {#if constructAt && session}<AddConstruct {session} workspace={ws} place={constructAt} star={primaryOf(scene)?.label ?? scene.title} starAt={primaryOf(scene)?.address} onadded={constructAdded} />{/if}
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 

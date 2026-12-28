@@ -103,6 +103,7 @@ fn ideal() -> NavSystem {
         t0_s: 0.0,
         bodies: vec![b("earth", 1.0, 0.0), b("mars", 1.524, 0.0)],
         belts: vec![],
+        structures: vec![],
     }
 }
 

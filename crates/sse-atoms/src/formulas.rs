@@ -83,6 +83,8 @@ pub const FAMILIES: &[&str] = &[
     "launch",
     // Engines that move a star, and what their push does to its worlds.
     "stellar-engine",
+    // What megastructures do to light, heat and weight (MG1).
+    "built",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries
