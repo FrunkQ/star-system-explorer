@@ -336,6 +336,15 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.launch.steer_to_orbit", Reach::Follows(&[])),
     ("sse.launch.orbit_reached", Reach::Follows(&[])),
     ("sse.launch.jet_width", Reach::Follows(&[])),
+    // SX1: engines that push a star.
+    ("sse.engine.mirror_thrust", Reach::Follows(&["c"])),
+    ("sse.engine.open_side_light", Reach::Follows(&[])),
+    ("sse.engine.lifted_flow", Reach::Follows(&["G"])),
+    ("sse.engine.jet_thrust", Reach::Follows(&[])),
+    ("sse.engine.star_push", Reach::Follows(&[])),
+    ("sse.engine.hold_limit", Reach::Follows(&["G"])),
+    ("sse.engine.stir_time", Reach::Follows(&["G"])),
+    ("sse.galaxy.pull", Reach::Follows(&[])),
 ];
 
 /// The cosmos chain's stages (DM1, galaxy histories design section 3.3).

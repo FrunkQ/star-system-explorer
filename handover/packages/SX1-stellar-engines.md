@@ -41,7 +41,7 @@ what is drawn is only what the engine did, and lists the star's nearest neighbou
 
 ## Found on the way
 The galaxy's own line ends on its last whole ten-million-year step, up to one step short of the calendar's present. A
-universe date on a star's path must go through `cosmos::galaxy_now_myr` (or the `now` `with_stars` gives), never
+universe date on a star's path must go through `cosmos::galaxy_now_s` (or the `now` `with_stars` gives), never
 `now_gyr`: the first cut started every engine 2 million years late.
 
 ## Left
