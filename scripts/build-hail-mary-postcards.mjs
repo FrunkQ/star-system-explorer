@@ -1,7 +1,8 @@
 // The Hail Mary fan pack's postcards, in the order of the story: made in the built shell exactly as a GM makes one (the
 // pack added as a file, its systems opened from Make a system, a camera on a view, the shutter, Send, Save file), then
-// written beside the pack, where scripts/build-hail-mary-pack.py picks them up. A ship is shown in the Shipyard: a craft
-// is not yet drawn standing in space by a postcard. What the story still needs and SSE4 cannot do yet is not here, and is
+// written beside the pack, where scripts/build-hail-mary-pack.py picks them up. A ship is put in orbit of a world, given its
+// state and heading on its card, and photographed beside it at a second when that side of the world is in daylight; the
+// card carries the ship and the world, so it opens in any campaign that has the pack. What the story still needs and SSE4 cannot do yet is not here, and is
 // listed in the pack's README; nothing is staged.
 // Usage: scripts/build-shell.sh first, then node scripts/build-hail-mary-postcards.mjs [--only=<id>] [--check], then
 // python3 -I scripts/build-hail-mary-pack.py.
@@ -12,18 +13,21 @@ const PACK = "store-packs/hail-mary/pack.json";
 const FILE = "store-packs/hail-mary/postcards.json";
 const SET = { schema: "sse.postcards/1", id: "fan.hail-mary.postcards", title: "Hail Mary, in order" };
 const NOT_OFFICIAL = "Fan work, not official.";
-const ship = (id, name, design, caption, more = {}) => ({ id, name, design: `fan.hail-mary.${design}`, caption, ...more });
+/** A ship in orbit: `put` a design or a set, each given `state` and `points`; `after_s` seconds round its orbit from where it is put; the camera beside the first of them. */
+const ship = (id, name, put, camera, caption, more = {}) => ({ id, name, ship: `fan.hail-mary.${put}`, system: "tau_ceti", body: "Adrian", camera, caption, ...more });
+const EARTH = { system: "sol", body: "Earth" };
 const world = (id, name, system, body, caption, more = {}) => ({ id, name, system, body, caption, ...more });
 
 const CARDS = [
-  ship("leaving", "Hail Mary, ready to leave", "hail-mary", "Forty-seven metres, three crew, and 41,500 t of Astrophage: what it takes to hold 1.5 g to Tau Ceti and stop there. The book gives her 2,000 t, enough to get there and not to stop. Nearly 4 years aboard, 13 at home.", { state: "whole", closer: 1 }),
+  ship("leaving", "Hail Mary, ready to leave", "hail-mary", { after_s: 5014, eye: [-0.7708, 0.1909, 0.6078], up: [-0.6026, -0.5278, -0.5985], eye_m: 88 }, "Forty-seven metres, three crew, and 41,500 t of Astrophage: what it takes to hold 1.5 g to Tau Ceti and stop there. The book gives her 2,000 t, enough to get there and not to stop. Nearly 4 years aboard, 13 at home.", EARTH),
   world("tau-ceti", "Arrival at Tau Ceti", "tau_ceti", null, "The one star nearby that is not dimming. Four of its worlds were once claimed by astronomers, and the belt of debris was pictured by ALMA; the outermost planet is ours."),
-  ship("blip-a", "The Blip-A", "blip-a", "Someone else is here. Racks of xenonite rods round a dark hull, and not one light on her: her crew have no eyes."),
-  ship("spinning", "Turning for weight", "hail-mary", "To work in the laboratory, the Hail Mary splits on her own cables and turns, 3.45 times a minute, for one g.", { state: "turning", closer: 1 }),
-  ship("docked", "Two ships, made fast", "docked-pair", "The Hail Mary alongside the Blip-A on a short gangway: a human and an Eridian, with one problem between them.", { state: "whole", closer: 7 }),
-  ship("turning-together", "Turning together", "docked-pair", "As in the film: the Hail Mary lets out her line and spins up alone, the Blip-A matches her, and the tube between them joins again. Joined, the two turn as one about the point they balance on.", { state: "turning", closer: 4 }),
+  ship("blip-a", "The Blip-A", "blip-a", { after_s: 8225, eye: [-0.1399, -0.7065, -0.6938], up: [0.5433, -0.6405, 0.5427], eye_m: 470 }, "Someone else is here. Racks of xenonite rods round a dark hull, and not one light on her: her crew have no eyes.", { points: "flight" }),
+  ship("spinning", "Turning for weight", "hail-mary", { after_s: 5389, eye: [-0.6283, -0.4512, 0.6338], up: [-0.7627, 0.1966, -0.6162], eye_m: 215 }, "To work in the laboratory, the Hail Mary splits on her own cables and turns, 3.45 times a minute, for one g.", { state: "turning" }),
+  ship("docked", "Two ships, made fast", "docked-pair", { after_s: 5389, eye: [-0.611, -0.4398, -0.6583], up: [-0.7762, 0.1695, 0.6072], eye_m: 330 }, "The Hail Mary alongside the Blip-A on a short gangway: a human and an Eridian, with one problem between them.", { points: "flight" }),
+  ship("turning-apart", "Let go, and turning", "side-by-side", { after_s: 5389, eye: [-0.8109, 0.5847, -0.0265], up: [-0.5852, -0.8105, 0.0258], eye_m: 400 }, "As in the film: they let go, the Hail Mary lets out her line and spins up, and the Blip-A turns beside her to match, like two wheels on one axle.", { state: "turning" }),
+  ship("turning-together", "Turning together", "side-by-side", { after_s: 5389, eye: [-0.6203, -0.4964, -0.6073], up: [-0.7705, 0.2406, 0.5904], eye_m: 430 }, "Side by side at one rate, neither moves past the other, so the tube between them joins again while they turn.", { state: "joined" }),
   world("adrian", "Adrian", "tau_ceti", "Adrian", "Green with Taumoeba and streaked dark red with the Astrophage it eats. The answer is in that air, where the pressure is a fiftieth of Earth's.", { weather: true }),
-  ship("beetle", "A beetle", "beetle", "John, Paul, George and Ringo: four of these carry the answer home. Half a metre long and nearly all fuel.", { closer: 2 }),
+  ship("beetle", "A beetle", "beetle", { after_s: 5014, eye: [-0.5781, -0.4923, 0.6507], up: [-0.7872, 0.1265, -0.6036], eye_m: 1.05 }, "John, Paul, George and Ringo: four of these carry the answer home. Half a metre long and nearly all fuel.", { ...EARTH, points: "flight" }),
   world("forty-eridani", "40 Eridani", "40_eridani", null, "Rocky's star, and the two small ones that go round it far out. Erid is the innermost world; Threeworld, the third, is where this star's Astrophage goes to breed."),
   world("erid", "Erid", "40_eridani", "Erid", "Rocky's home: twice Earth's gravity, 29 atmospheres of hot ammonia, and no light at the ground.", { weather: true }),
 ].map((c) => ({ ...c, caption: `${c.caption} ${NOT_OFFICIAL}` }));
@@ -39,8 +43,8 @@ if (process.argv.includes("--check")) {
     return [
       ...(k.caption === c.caption && k.name === c.name ? [] : [`${c.name}: its words are old`]),
       ...(/^data:image\//.test(k.stamp ?? "") ? [] : [`${c.name}: no stamp`]),
-      ...(c.design && k.bookmark.pose?.about !== `design:${c.design}${c.state ? `#${c.state}` : ""}` ? [`${c.name}: shows ${k.bookmark.pose?.about}`] : []),
-      ...(k.world?.how !== (c.design ? "here" : "clip") ? [`${c.name}: its world is ${k.world?.how}`] : []),
+      ...(k.world?.how !== "clip" ? [`${c.name}: its world is ${k.world?.how}`] : []),
+      ...((k.world?.ships?.list ?? []).length === (c.ship ? (c.many ?? 1) : 0) ? [] : [`${c.name}: it carries ${(k.world?.ships?.list ?? []).length} ships`]),
     ];
   });
   if (set.cards.length > CARDS.length) bad.push("cards that are not in the list");
@@ -55,6 +59,17 @@ const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split("
 const looks = process.argv.find((a) => a.startsWith("--looks="))?.slice(8);
 const server = await serve();
 
+/** The campaign's now on each system's clock, seconds from the present, on the date the browser is pinned to (nav.mjs SKY_DATE_MS). */
+const NOW_S = { sol: 848966478, tau_ceti: 0 };
+const openSystem = async (page, id) => {
+  if (id === "sol") {
+    await more(page, "Start sheet");
+    return page.locator('[data-door="sol"]').click();
+  }
+  await more(page, "Make a system");
+  await page.getByRole("dialog", { name: "Make a system" }).locator(`[data-pack-system="${id}"]`).click();
+};
+
 async function make(browser, c) {
   // Each card on a browser of its own: a page holds only so many drawing contexts.
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
@@ -68,27 +83,45 @@ async function make(browser, c) {
   await od.getByRole("button", { name: "Add it to this campaign" }).click();
   await od.getByText(/^Added\./).waitFor({ timeout: 120000 });
   await od.getByRole("button", { name: "Close", exact: true }).click();
-  if (c.design) {
+  if (c.ship) {
+    await go(page, "system");
+    await openSystem(page, c.system);
     await desk(page, "Edit");
-    await go(page, "ship-builder");
-    const builder = page.locator("[data-builder-screen]");
-    await builder.locator("[data-builder]").waitFor({ timeout: 30000 });
-    await builder.locator("[data-example-ships]").click();
-    await builder.locator(`[data-catalogue-ship="pack:${c.design}"]`).click();
-    await page.waitForSelector(`[data-builder-screen][data-opened="pack:${c.design}"] canvas[data-ship-model]`, { timeout: 30000 });
-    if (c.state) await page.locator(`[data-state="${c.state}"]`).first().click();
-    // Closer, by so many turns of the wheel.
-    const model = await page.locator("[data-builder] canvas[data-ship-model]").boundingBox();
-    await page.mouse.move(model.x + model.width / 2, model.y + model.height / 2);
-    for (let i = 0; i < (c.closer ?? 0); i++) {
-      await page.mouse.wheel(0, -100);
-      await page.waitForTimeout(150);
+    const mark = page.locator(`.area-chart .body[aria-label^="${c.body}"]`).first();
+    await mark.waitFor({ timeout: 60000 });
+    await mark.locator(".hit").click();
+    await page.waitForTimeout(500);
+    const drive = async (command, args) => {
+      const r = await page.evaluate(([x, y]) => window.sse.drive(x, y), [command, args]);
+      if (r.status !== "done") throw new Error(`${c.name}: ${command}: ${JSON.stringify(r)}`);
+    };
+    await drive("add_construct", {});
+    const form = page.locator("[data-add-construct]");
+    await form.locator(`[data-construct-${c.many ? "group" : "design"}="${c.ship}"]`).click({ timeout: 60000 });
+    await form.locator("[data-construct-add]").click();
+    await form.waitFor({ state: "hidden", timeout: 60000 });
+    const scope = decodeURIComponent(page.url()).match(/u:[^/]+\/sys:[\w@-]+/)[0];
+    const one = (n) => `${scope}/body:${c.body.toLowerCase()}/ship:${n}`;
+    // Each in its state, the first last, so the view goes beside her.
+    for (let n = c.many ?? 1; n >= 1; n--) {
+      await drive("select", { address: one(n) });
+      await page.locator("[data-heading]").waitFor({ timeout: 60000 });
+      if (c.state) await page.locator(`[data-craft-state] [data-to-state="${c.state}"]`).click({ timeout: 30000 });
+      await page.waitForTimeout(1000);
+      if (c.points) await page.locator("[data-heading]").selectOption(c.points);
+      await page.waitForTimeout(1000);
     }
-    await page.waitForTimeout(3000);
+    await page.locator("[data-go-beside]").click({ timeout: 60000 });
+    await page.waitForSelector(".s3d[data-visiting]", { timeout: 90000 });
+    const { after_s, eye, up, eye_m } = c.camera;
+    const pose = { about: one(1), eye_dir: eye, eye_m, up, fov_deg: 45, exposure: { mode: "eye", ev: 0 }, keep: [0, 0, 1, 1], frame: "still" };
+    await drive("go", { to: { scope, scale: "system", instrument: "sse.workspace.gm", selected: one(1), view: { style: "true", seen: "free", hud: false }, pose, at_s: NOW_S[c.system] + after_s } });
+    await page.waitForTimeout(1500);
+    await page.waitForSelector(".s3d[data-visiting]", { timeout: 90000 });
+    await settled(page, "rest", { timeout: 60000 }).catch((e) => console.log(`${c.name}: ${e.message}`));
   } else {
     await go(page, "system");
-    await more(page, "Make a system");
-    await page.getByRole("dialog", { name: "Make a system" }).locator(`[data-pack-system="${c.system}"]`).click();
+    await openSystem(page, c.system);
     const first = c.body ?? (c.system === "tau_ceti" ? "Adrian" : "Erid");
     const mark = page.locator(`.area-chart .body[aria-label^="${first}"]`).first();
     await mark.waitFor({ timeout: 60000 });
@@ -125,8 +158,7 @@ async function make(browser, c) {
   if (looks) writeFileSync(`${looks}/${c.id}.webp`, Buffer.from(card.stamp.split(",")[1], "base64"));
   if (c.weather && !card.bookmark.view?.weather) throw new Error(`${c.name}: the weather is not on it`);
   await ctx.close();
-  // A ship is drawn from the pack's own design, in whichever campaign holds the pack, so its card carries no world.
-  return { ...card, ...(c.design ? { world: { how: "here" } } : {}), id: cardId(c), name: c.name, caption: c.caption, bookmark: { ...card.bookmark, id: c.id, name: c.name } };
+  return { ...card, id: cardId(c), name: c.name, caption: c.caption, bookmark: { ...card.bookmark, id: c.id, name: c.name } };
 }
 
 try {

@@ -41,6 +41,8 @@ export interface ViewRecord {
   instrument?: string;
   /** The ruler's date, in years; null follows the campaign's now. */
   at_yr?: number | null;
+  /** The same date to the second, from the universe's present: a year count is half a minute coarse at a star's age, and a ship is elsewhere by then. */
+  at_s?: number;
   /** How it is looked at: view style, seen from, scale, band, HUD. */
   view?: ViewChoice;
   /** What is selected. Present (even null) makes the record exact: the selection and camera are set, not kept. */
@@ -127,6 +129,8 @@ export function isStamp(x: unknown): x is string {
 export interface Whereabouts {
   scope: string;
   now_yr: number;
+  /** The same date, whole seconds from the universe's present. */
+  now_s?: number;
   /** The instrument in front, by its screen document's id. */
   instrument: string;
   scale?: string;
@@ -169,6 +173,7 @@ export function makeCard(list: readonly Card[], at: Whereabouts, what: string, i
     name: cardName(list, what, instrumentWords),
     scope: at.scope,
     at_yr: at.now_yr,
+    ...(at.now_s !== undefined && Number.isSafeInteger(at.now_s) ? { at_s: at.now_s } : {}),
     instrument: at.instrument,
     ...(at.scale ? { scale: at.scale } : {}),
     ...(at.above ? { above: at.above } : {}),
@@ -272,6 +277,7 @@ export function cardsFrom(raw: unknown): Card[] {
       ...(o.view && typeof o.view === "object" ? { view: o.view as ViewChoice } : {}),
       selected: typeof o.selected === "string" ? o.selected : null,
     });
+    if (o.at_yr !== null && Number.isSafeInteger(o.at_s)) out[out.length - 1]!.at_s = o.at_s as number;
     // A malformed camera is dropped, never the bookmark.
     const pose = o.pose === undefined ? null : poseFrom(o.pose);
     if (pose) out[out.length - 1]!.pose = pose;

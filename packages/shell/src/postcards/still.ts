@@ -2,8 +2,8 @@
 // The globe draws one through the renderer's still tier (R3, `photograph`); the system view in True through
 // `photographView` (PC2 part 2); other views join as they gain stills, and until then the card says so plainly and
 // shows the stamp if it has one.
-import type { Globe, Postcard, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
-import { COMPOSITE, COMPOSITE_WORD, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, choiceBand, frontView, globeOfPose, sceneFromResolved, skyLightOf, skyStore, type SkyLight, VIEW_BAND_WORDS, type PostcardView } from "../../../ui-contract/src/index.ts";
+import type { Globe, Postcard, ShipsAt, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
+import { atAge, epochSecond, fromPresent, placedAt, sincePresent, COMPOSITE, COMPOSITE_WORD, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, choiceBand, frontView, globeOfPose, sceneFromResolved, skyLightOf, skyStore, type SkyLight, VIEW_BAND_WORDS, type PostcardView } from "../../../ui-contract/src/index.ts";
 import { LIBRARY, paintSpaceBehind, photograph, TRUE_RELIEF, type Photo } from "../../../renderer/src/index.ts";
 import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
 import { loadSurface } from "../../../views/body/src/surface.ts";
@@ -13,7 +13,7 @@ import { layVisit } from "./visiting.ts";
 import { photographView } from "../../../views/system-chart/src/index.ts";
 import { DESIGN_ABOUT, photographBuild } from "../../../views/ship-builder/src/index.ts";
 
-export type Still = { ok: true; photo: Photo; lon: number; lat: number } | { ok: false; why: string };
+export type Still = { ok: true; photo: Photo; lon: number; lat: number; /** What the picture lacks here, said on its front: ships whose design is not to be had. */ lacks?: string } | { ok: false; why: string };
 
 /** What in the look itself keeps the front from being drawn (the view, the camera, the band); null when it can be. */
 function lookBlocker(p: Postcard, view: PostcardView): string | null {
@@ -43,7 +43,7 @@ export function stillBlocker(p: Postcard, scene: SystemScene, lens?: string): st
   if (b.scope !== scene.system) return "It is a postcard of another system in this campaign: open that system to draw it.";
   const look = lookBlocker(p, view);
   if (look) return look;
-  if (!scene.subjects.some((s) => s.address === b.pose!.about)) return "The world it shows is not in this system any more.";
+  if (b.instrument !== SYSTEM_INSTRUMENT && !scene.subjects.some((s) => s.address === b.pose!.about)) return "The world it shows is not in this system any more.";
   return null;
 }
 
@@ -65,25 +65,41 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
       return { ok: false, why: e instanceof Error ? e.message : String(e) };
     }
   }
-  let where: { ctx: ViewContext; scene: SystemScene; system: string; about: string; kind: string; label: string };
+  // The craft there at the card's date: the card's own on a visit, the campaign's at home.
+  const at_s = p.world.how === "clip" && p.world.ships ? p.world.ships.at_s : p.bookmark.at_s;
+  const shipsThere = async (session: ViewContext["session"], system: string, only?: ReadonlySet<string>): Promise<ShipsAt | null> => {
+    if (at_s === undefined || !session.shipsAt || p.bookmark.instrument !== SYSTEM_INSTRUMENT) return null;
+    const r = await session.shipsAt({ at_s, system });
+    return r.ok ? { ...r.ships, ships: r.ships.ships.filter((s) => !only || only.has(s.construct)) } : null;
+  };
+  let where: { ctx: ViewContext; scene: SystemScene; system: string; about: string; kind: string; label: string; ships: ShipsAt | null; missing?: string | null; birth_s?: bigint };
   if (drawnInVisit(p, scene)) {
     const v = await layVisit(p, ctx.session.stack().base);
     if (typeof v === "string") return { ok: false, why: v };
+    // The ship it was taken of has no design here: said, never an empty sky.
+    if (v.ships.undrawn.has(v.about)) return { ok: false, why: v.ships.missing! };
     // The visit's own system, read back from its kernel, for a view that draws the whole system.
     const rs = p.bookmark.instrument === SYSTEM_INSTRUMENT ? await v.session.resolvedSystem(v.system) : null;
     if (rs && !rs.ok) return { ok: false, why: `Its world could not be read back: ${rs.message}` };
-    where = { ctx: { ...ctx, session: v.session }, scene: rs?.ok ? sceneFromResolved(rs.result) : scene, system: v.system, about: v.about, kind: v.kind, label: v.label };
+    where = { ctx: { ...ctx, session: v.session }, scene: rs?.ok ? sceneFromResolved(rs.result) : scene, system: v.system, about: v.about, kind: v.kind, label: v.label, ships: await shipsThere(v.session, v.system, v.ships.at), missing: v.ships.missing, ...(rs?.ok && rs.result.birth_s !== undefined ? { birth_s: BigInt(rs.result.birth_s) } : {}) };
   } else {
-    const sub = scene.subjects.find((s) => s.address === pose.about)!;
-    where = { ctx, scene, system: scene.system, about: pose.about, kind: sub.kind, label: sub.label };
+    const sub = scene.subjects.find((s) => s.address === pose.about);
+    const ships = await shipsThere(ctx.session, scene.system);
+    if (!sub && !ships?.ships.some((s) => s.construct === pose.about)) return { ok: false, why: "What it shows is not in this system any more." };
+    where = { ctx, scene, system: scene.system, about: pose.about, kind: sub?.kind ?? "ship", label: sub?.label ?? "", ships };
   }
   if (p.bookmark.instrument === SYSTEM_INSTRUMENT) {
+    // Every body where it was at the card's date, so its light falls as it fell; a card from before cards kept their
+    // second is of its year, near enough for a world on a visit (at home it is left as the date in view has it).
+    const yr = p.bookmark.at_yr;
+    const at = at_s !== undefined ? fromPresent(at_s) : where.birth_s !== undefined && typeof yr === "number" ? atAge(where.birth_s, yr) : null;
+    const placed = at === null ? where.scene : await placedAt(where.ctx.session, where.scene, at, epochSecond(ctx.workspace));
     // The same square front as the globe's.
-    const shot = await photographView({ ctx: where.ctx, scene: where.scene, pose: { ...pose, about: where.about }, view, width: size, height: size, ...(opts.onProgress ? { onProgress: () => opts.onProgress!(0, 1) } : {}) });
+    const shot = await photographView({ ctx: where.ctx, scene: placed, ...(at === null ? {} : { at_s: sincePresent(at) }), pose: { ...pose, about: where.about }, view, width: size, height: size, ...(where.ships ? { ships: where.ships } : {}), ...(where.birth_s !== undefined ? { birth_s: where.birth_s } : {}), ...(opts.onProgress ? { onProgress: () => opts.onProgress!(0, 1) } : {}) });
     opts.onProgress?.(1, 1);
     const photo: Photo = { canvas: shot.canvas, tier: "still", backend: shot.backend, recipe: "system-true", frames: 0, ms: shot.ms, note: shot.note };
     const { lon, lat } = globeOfPose(pose);
-    return { ok: true, photo, lon, lat };
+    return { ok: true, photo, lon, lat, ...(where.missing ? { lacks: where.missing } : {}) };
   }
   if (where.kind === "star") return { ok: false, why: "A star's still comes with the renderer's next step." };
   const surf = await loadSurface(where.ctx, where.system, where.about, yearOf(where.scene.subjects, where.about));

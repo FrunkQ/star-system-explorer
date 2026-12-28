@@ -38,7 +38,7 @@ Alex asked for the Hail Mary and the Blip-A as the film has them, the centre of 
 - A ship told to change state drew one frame and stopped on a slow GPU: the stage asked whether anything was moving only before it drew (`tick`, `stage.ts`).
 - A postcard taken after a state made the ship longer or set it turning stood as near as the state before, and cut the ship off. The builder now reports its camera again when the framed size changes. Seen by eye on the cards; no automatic test covers it.
 
-**Known.** In the docked turn the line is drawn straight along the Hail Mary, though the pair's centre of mass sits to one side, so a real one would hang about ten degrees over. Since AT2 the two ships can be joined, let out and turned as two craft, and then they do hang that way; the docked design stays as it was.
+**Known, and mended 27 Dec.** The docked turn had the pair swinging round a point in the Blip-A's hub. The film has them side by side: see "How the two turn" below.
 
 ## Third pass, 27 Dec 2026: whole systems, the beetle, and the story as postcards
 
@@ -59,8 +59,24 @@ Alex: no running lights on the Blip-A ("Rocky was blind"); "at least 3 developpe
 
 **Found, and left.**
 
-- A habitat always draws its rows of windows, so the Blip-A's hub has some.
 - Flights between stars take only generated stars, and a ship between stars has no place to be drawn ("Plan voyages between placed systems").
-- A pack's tech advance needs the future tech pack below it, which a campaign in the app does not have, so a pack that brings one is refused. A xenonite line for the joined ships waits for that.
+- Fixed on main since (FT2, PR 1397): a pack that brings a tech advance joins the built-in ladder by itself, so none has to name `sse.base-tech`. `every_store_pack.rs` holds that every pack in `store-packs` goes into a fresh campaign. The pack now brings a xenonite line, marked fiction, for joining two ships.
 
 **From the film** (Alex, 27 Dec, 13:36): "in the film after they first meet... so hm can extend and spin and blip-a matches it", "and reconnects the tube". The Blip-A has a turning state at the Hail Mary's own rate, about a line that lies the same way.
+
+## Ships on postcards, 27 Dec 2026
+
+Alex, 13:23: "you can show ships in situ now". A postcard taken beside a craft (UR8, AT1) shows it in space, at home and wherever the card is sent. Not only for this pack: any craft, any card of the system view.
+
+- **What a card carries** (`card-ships.ts`): for each craft beside the worlds that go, its name, its authored facts and the pieces of its flight log about the card's second (the one in force and its neighbours), word for word. So a state, a heading, what holds it, a line or a burn comes along unasked. Addresses alone are changed, for places on the card. Notes and words for the GM never go. At most 24 craft and 200 KB.
+- **Its own second** (`at_s`, seconds from the present, beside `at_yr`): a date in years is half a minute out at a star's age, and a craft in orbit is 200 km on by then.
+- **A design that is not here** is named, with the pack to add; the kept picture stays. If only some are missing the rest are drawn, and the card says which are not.
+- **Found on the way, and mended for every card.** A still never asked where the bodies were at the card's date (`placedAt`), so its sunlight was the date in view's. A sent card carried authored facts and left the catalogued ones at home, so the Solar System's worlds came out at angle nought on their orbits. In a visit the ship stood in the dark. The test now compares the visit's picture with the sender's; the first one, which counted shades, passed with both faults in.
+- **A set keeps its distances.** Each craft of a set was parked 3 km from the last, whatever the set said. Now the first finds a berth and the rest keep their places from it.
+- **`unlit` parts have no lit windows** either: the Blip-A's hub had a row of them.
+- **Names at one world** (`ship-names.ts`): craft close together stack their names in up to four lines, the chosen one first, and the rest are counted.
+- A card with its own world travels as a file or as copied words, not as a link: the standing rule for such cards.
+
+Checked: `card-ships.test.ts`, `ship-names.test.ts`, and `ship-postcard.e2e.mjs` in True (on the PC's list).
+
+**How the two turn** (Alex, 27 Dec, 16:23, with two clips: "is how the hail mary and blip a rotate - beside one another"). Side by side on one line, like two wheels on an axle: each turns about its own middle at the same rate, and the tube runs from the Hail Mary's crew section straight across, along the direction of the axle, to the Blip-A's rods. It is the better physics too: the middles both lie on the line they turn about, so neither ship pulls on the other and the tube carries no load. One design, `side-by-side`, holds both beats: `turning` with the tube let go, `joined` with it back. The docked pair keeps only its docked look, and the set "The two ships, let go" is gone: two ships strung out along an orbit do not share an axle. The clips are the film's, so nothing from them is kept in the repo.

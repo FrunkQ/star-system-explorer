@@ -5,7 +5,7 @@
 // A route card (travelogues TL7, design section 4) takes its route with it: the campaign's own flight as a clip of its
 // one log beside the world clip, a flight held from a pack as that pack named as needed; a route that is neither cannot
 // go, and Send says why.
-import { clipThroughSeat, copyClip, goesInOrigin, routeForSending, type FlightClip, type PackDoc, type PostcardOrigin, envelope, primaryOf, subtree, within, type Card, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { clipThroughSeat, copyClip, goesInOrigin, routeForSending, shipsForCard, type FlightClip, type PackDoc, type PostcardOrigin, envelope, primaryOf, subtree, within, type Card, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { folderRead, packFolder } from "../rollcall/feed.ts";
 
 /** The History of spaceflight pack opened from a `?spaceflight=` folder (not on the stack), by name and version. */
@@ -38,7 +38,11 @@ export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Ca
     if ("flight" in r) flight = r.flight;
     else logPack = r.pack;
   }
-  const about = b.pose?.about ?? b.selected ?? primary.address;
+  // Beside a ship, the world it circles is what goes, and the ship with it.
+  const asked = b.pose?.about ?? b.selected ?? primary.address;
+  const there = b.at_s !== undefined && ctx.session.shipsAt ? await ctx.session.shipsAt({ at_s: b.at_s, system: scene.system }) : null;
+  const ship = there?.ok ? there.ships.ships.find((x) => x.construct === asked) : undefined;
+  const about = ship?.near?.with ?? ship?.with ?? asked;
   const tree = subtree(scene, primary.address);
   const copied = copyClip(scene, primary.address, { packs: opts.packs, credit: [...opts.credit] });
   if (!copied) return "This system could not be copied.";
@@ -67,8 +71,8 @@ export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Ca
   const rs = await ctx.session.resolvedSystem(scene.system);
   const age = rs.ok ? rs.result.facts[scene.system]?.["system.age"] : undefined;
   const node = [...addrOf].find(([id, a]) => a === about && clip.nodes.some((n) => n.id === id))?.[0];
-  // Where it was made, with every authored fact the bodies that go hold (and the system's own), so a visit opens the
-  // same world, ground and all. Only bodies the seat sees go (the clip is already through the seat); notes and words
+  // Where it was made, with every fact written of the bodies that go (and the system's own), by a hand or from a
+  // catalogue (the Solar System's), so a visit opens the same world where it stands on its orbit, ground and all. Only bodies the seat sees go (the clip is already through the seat); notes and words
   // for the GM never do (goesInOrigin).
   const nodes: Record<string, string> = {};
   for (const n of clip.nodes) {
@@ -81,12 +85,17 @@ export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Ca
       const ev = rs.result.evidence?.[a] ?? {};
       for (const [field, value] of Object.entries(rs.result.facts[a] ?? {})) {
         const e = ev[field]?.evidence ?? "";
-        if (!e.startsWith("authored") || !goesInOrigin(field) || value === undefined) continue;
+        if (!(e.startsWith("authored") || e === "catalogued") || !goesInOrigin(field) || value === undefined) continue;
         facts.push({ address: a, field, value, ...(e === "authored-impossible" ? { impossible: true } : {}) });
       }
     }
   }
+  // The craft beside the worlds that go, at the card's own second (a card from before cards kept one goes without).
+  const worlds = new Map(Object.entries(nodes).map(([n, a]) => [a, `@${n}`]));
+  const beside = b.at_s === undefined ? null : await shipsForCard(ctx.session, { system: scene.system, at_s: b.at_s, worlds, first: asked, ...(seen ? { sees: (c) => seen!.bodies.has(c) } : {}) });
+  if (typeof beside === "string") return beside;
+  const stands = beside?.names.get(asked) ?? node;
   const origin: PostcardOrigin = { universe: { id: ctx.session.universe.id, seed: ctx.session.universe.seed }, system: scene.system, nodes, facts };
   const packs = logPack && !clip.packs.some((p) => p.id === logPack.id) ? [...clip.packs, logPack] : clip.packs;
-  return envelope(b, { how: "clip", clip, packs, made_with: opts.kernel, ...(flight ? { flight } : {}), ...(node ? { about: node } : {}), ...(typeof age === "number" && age > 0 ? { age_s: age } : {}), ...(facts.length ? { origin } : {}) }, { name: b.name, credit: opts.credit });
+  return envelope(b, { how: "clip", clip, packs, made_with: opts.kernel, ...(flight ? { flight } : {}), ...(stands ? { about: stands } : {}), ...(beside?.ships ? { ships: beside.ships } : {}), ...(typeof age === "number" && age > 0 ? { age_s: age } : {}), ...(facts.length ? { origin } : {}) }, { name: b.name, credit: opts.credit });
 }

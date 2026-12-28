@@ -5,6 +5,7 @@
 // Usage: node tests/ui/pack-systems.e2e.mjs [--screens DIR]
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { desk, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
 
@@ -108,8 +109,10 @@ try {
   await go(page, "postcards");
   const cards = page.locator('[data-postcard-row="set:fan.hail-mary.postcards"] [data-postcard-tile]');
   await cards.first().waitFor({ timeout: 60000 });
-  assert.equal(await cards.count(), 10);
-  assert.equal(await cards.locator("img").count(), 10, "each with its picture");
+  const told = JSON.parse(readFileSync("store-packs/hail-mary/postcards.json", "utf8")).cards.length;
+  assert.ok(told >= 11, `the story has its cards: ${told}`);
+  assert.equal(await cards.count(), told);
+  assert.equal(await cards.locator("img").count(), told, "each with its picture");
   await cards.filter({ hasText: "Turning together" }).click();
   await page.locator("[data-postcard-drawn]").first().waitFor({ timeout: 90000 });
   await shot(page, "postcards");

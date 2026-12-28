@@ -360,3 +360,4 @@ export { PARTS_PACK, readPartsFile, readShipsFile, type DesignGroup, type PartsF
 export type { BuiltFrom, LandingBuilt, LandingDeck } from "./landing.ts";
 export { addressSlug, isAuthored, isWithin, keyOf, kindOf, lastOf, parentAddress, readAddress, rootOf, systemOf } from "./address.ts";
 export { newestOnly } from "./newest.ts";
+export { layShips, missingWords, shipsForCard, type ShipOnCard, type ShipsOnCard } from "./card-ships.ts";

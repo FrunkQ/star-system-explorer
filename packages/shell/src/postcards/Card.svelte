@@ -170,6 +170,7 @@
       host.replaceChildren(r.photo.canvas);
       drawn = r.photo.canvas;
       note = r.photo.note;
+      why = r.lacks ?? null;
       // The stamp is the card's own picture: a look under another lens is not kept as it.
       const s = c === card ? stampOf(r.photo.canvas, STAMP_SIDE) : null;
       if (s) onstamp?.(s);
@@ -241,7 +242,7 @@
     </div>
     {#if travelling}<span class="mark" data-postcard-travelogue title={travelLine(card.bookmark, nameOf)}>▶ {TRAVELOGUE_WORD}</span>{/if}
     {#if progress}<div class="refine" data-postcard-progress>{progress}</div>{/if}
-    {#if why && !progress}<p class="why" data-postcard-why>{stamp ? "Kept picture. " : ""}{why}</p>{/if}
+    {#if why && !progress}<p class="why" data-postcard-why>{stamp && !drawn ? "Kept picture. " : ""}{why}</p>{/if}
     <div class="corner">
       <button type="button" class="ctl" data-postcard-turn onclick={() => (side = "back")}>Turn over</button>
       {#if reachable && ongo}<button type="button" class="ctl" data-postcard-go onclick={ongo} title={travelling ? travelLine(card.bookmark, nameOf) : undefined}>{travelling ? "▶ Go there" : "Go there"}</button>{/if}

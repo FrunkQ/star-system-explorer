@@ -306,6 +306,8 @@ export async function putConstructs(
   }
   // The same thing at each spot, numbered, or a set of different things, each with its own name.
   const things: { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace; wrecked?: string; gm_only?: boolean }[] = "set" in ask ? ask.set : ask.at.map((at, i) => ({ from: ask.from, at, name: ask.at.length > 1 ? `${ask.name} ${i + 1}` : ask.name }));
+  // A set keeps the distances it says: where its first finds the berth asked for in use, the whole of it moves along.
+  let along: number | undefined;
   for (const { from, at, name, wrecked = ask.wrecked, gm_only } of things) {
     let here = at;
     // Kept from the players from the moment it is there: they see nothing where it is until the game master shows it.
@@ -329,10 +331,15 @@ export async function putConstructs(
       if (named.status !== "applied") return stop(named.status === "refused" ? named.reason : named.status === "error" ? named.message : "the place's name waits for the game master's screen");
       here = { ...at, ground: { ...at.ground, place } };
     }
-    if (here.around === "world" && !here.ground && !here.aloft && session.shipsAt) {
+    if ("set" in ask && along !== undefined && here.around === "world" && !here.ground && !here.aloft) here = { ...here, angle_deg: here.angle_deg + along };
+    else if (here.around === "world" && !here.ground && !here.aloft && session.shipsAt) {
       const world = here.world;
       const now = await session.shipsAt({ at_s: ask.since_present_s, system: world.split("/").slice(0, 2).join("/") });
-      if (now.ok) here = { ...here, angle_deg: freeBerth(here.angle_deg, here.radius_m + here.height_km * 1000, now.ships.ships.flatMap((s) => (s.near && s.with === world ? [s.near.r_m] : []))) };
+      if (now.ok) {
+        const berth = freeBerth(here.angle_deg, here.radius_m + here.height_km * 1000, now.ships.ships.flatMap((s) => (s.near && s.with === world ? [s.near.r_m] : [])));
+        along = berth - here.angle_deg;
+        here = { ...here, angle_deg: berth };
+      }
     }
     const c = "adopt" in from ? ((await session.adoptDressing?.(from.adopt, name, made_at_s)) ?? { ok: false as const, message: "ports and bases are made on the game master's machine" }) : await session.createFrom({ ...from, under: constructUnder(here), name, at_s: made_at_s });
     if (!c.ok) return stop(c.message);
