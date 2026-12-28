@@ -3366,6 +3366,19 @@
           "layers": [{"texture": "crumple", "strength": 0.8, "drives": ["relief"], "relief_m": 0.05}]
         }
       ],
+      "hull_districts": [
+        {"id": "armour", "name": "Armour", "stop": 0.34, "port": 0.02, "relief": 0.05, "cap_m": 90, "street_m": 16, "tone": 1.0, "rough": 0.55, "metal": 0.1, "windows": 0.04, "lamps": 0.08, "raise": 0.34},
+        {"id": "city", "name": "City", "stop": 0.08, "port": 0.05, "relief": 0.34, "cap_m": 420, "street_m": 22, "tone": 0.97, "rough": 0.5, "metal": 0.1, "windows": 0.55, "lamps": 0.7, "polar": -0.7, "raise": 0.72},
+        {"id": "docks", "name": "Docks", "stop": 0.12, "port": 0.2, "relief": 0.16, "cap_m": 180, "street_m": 34, "tone": 0.94, "rough": 0.6, "metal": 0.15, "windows": 0.3, "lamps": 1.0, "carved": 6, "raise": 0.5},
+        {"id": "works", "name": "Works", "stop": 0.03, "port": 0.05, "relief": 0.26, "cap_m": 260, "street_m": 18, "tone": 0.9, "rough": 0.45, "metal": 0.4, "windows": 0.12, "lamps": 0.45, "carved": 2, "raise": 0.8},
+        {"id": "stores", "name": "Stores", "stop": 0.22, "port": 0.06, "relief": 0.12, "cap_m": 140, "street_m": 20, "tone": 1.04, "rough": 0.6, "metal": 0.1, "windows": 0.05, "lamps": 0.15, "raise": 0.6},
+        {"id": "radiators", "name": "Radiators", "stop": 0.2, "port": 0.01, "relief": 0.05, "cap_m": 40, "street_m": 14, "tone": 0.86, "rough": 0.4, "metal": 0.2, "windows": 0.0, "lamps": 0.04, "polar": 1.5, "raise": 0.22}
+      ],
+      "hull_styles": [
+        {"id": "ceramic", "name": "Pale ceramic", "colour": [0.52, 0.52, 0.5], "lamp": [1, 0.86, 0.62], "shares": {"armour": 0.42, "city": 0.14, "docks": 0.1, "works": 0.12, "stores": 0.16, "radiators": 0.06}, "usual": {"dish": 1, "trench": 2, "mouth": 1}},
+        {"id": "armour", "name": "Grey armour", "colour": [0.27, 0.28, 0.29], "lamp": [0.85, 0.93, 1], "shares": {"armour": 0.6, "docks": 0.08, "works": 0.16, "stores": 0.1, "radiators": 0.06}, "usual": {"dish": 1, "trench": 3}},
+        {"id": "harbour", "name": "Working harbour", "colour": [0.42, 0.41, 0.38], "lamp": [1, 0.8, 0.5], "shares": {"armour": 0.2, "city": 0.18, "docks": 0.28, "works": 0.18, "stores": 0.12, "radiators": 0.04}, "usual": {"mouth": 1, "trench": 3}}
+      ],
       "built_forms": {
         "about": "Things too big for the shipyard (MG1, crates/sse-nav/src/forms.rs): each kind is a list of parts (cable, band, panels, shade, mirror, shell, swarm, globe, ball, cap, engine) and the figures that may be set. A setting starts at v, times the host's own scale where times names one: radius (the world's), hold (how far out it keeps hold of what circles it) warm_orbit (where the star's light is the Earth's), one_g (where its own pull is the Earth's) or near (close by, whatever it is). The ends of a slider steer; a typed figure past them stands. Everything else about a structure is worked out from these by the kernel.",
         "types": [

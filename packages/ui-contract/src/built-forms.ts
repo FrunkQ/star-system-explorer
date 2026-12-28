@@ -37,6 +37,10 @@ export interface FormDock {
   low_m: number;
   /** Absent when it never comes back. */
   high_m?: number;
+  /** On a hull that goes round: how far from its middle, away from its host, along its way and north. */
+  off_m?: [number, number, number];
+  /** Its door, wide and high. */
+  door_m?: [number, number];
   then: "ground" | "falls" | "lower" | "stays" | "higher" | "leaves";
   /** Where it stands: at a longitude of the ground, going round its host by itself, or on its host's axis. */
   way: { on: "ground"; lon_deg: number } | { on: "round" } | { on: "axis"; from_north_deg: number };
@@ -61,6 +65,8 @@ export interface FormAsk {
   type: string;
   settings?: Record<string, number>;
   runs?: FormRuns;
+  /** How its hull looks (`sse.dress/1`, renderer hull-dress.ts). */
+  dress?: unknown;
 }
 
 export interface BuiltForm {

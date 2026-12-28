@@ -288,8 +288,8 @@ export function ballPlace(p: Extract<FormPart, { shape: "ball" }>, f: Pick<FormD
 }
 
 /** Where a dock is now, from its host's middle in the drawing's units (sse-nav docks.rs `Place::of`); `at` is a height as
- * its cable is drawn. */
-export function dockPlace(d: Pick<FormDock, "at_m" | "way" | "turn_s">, f: Pick<FormDraw, "axes" | "hostward" | "t_s" | "per_m">, at: (r_m: number) => number = (r) => r): Vec3 {
+ * its cable is drawn. One let into a hull (`off_m`) stands off its middle: away from the host, along the way and north. */
+export function dockPlace(d: Pick<FormDock, "at_m" | "way" | "turn_s" | "off_m">, f: Pick<FormDraw, "axes" | "hostward" | "t_s" | "per_m">, at: (r_m: number) => number = (r) => r): Vec3 {
   const [x, y, z] = f.axes;
   const r = at(d.at_m) * f.per_m;
   if (d.way.on === "ground") {
@@ -298,7 +298,10 @@ export function dockPlace(d: Pick<FormDock, "at_m" | "way" | "turn_s">, f: Pick<
   }
   const n = equatorNode(z);
   const a = d.way.on === "axis" ? (d.way.from_north_deg * Math.PI) / 180 : turned(d.turn_s, f.t_s);
-  return d.way.on === "axis" ? add(mul(z, r * Math.cos(a)), n, r * Math.sin(a)) : add(mul(n, r * Math.cos(a)), cross(z, n), r * Math.sin(a));
+  if (d.way.on === "axis") return add(mul(z, r * Math.cos(a)), n, r * Math.sin(a));
+  const out = add(mul(n, Math.cos(a)), cross(z, n), Math.sin(a));
+  const [away, along, north] = d.off_m ?? [0, 0, 0];
+  return add(add(mul(out, r + away * f.per_m), cross(z, out), along * f.per_m), z, north * f.per_m);
 }
 
 /** A structure's surfaces. `eye` turns a cable's ribbon to face whoever looks. */

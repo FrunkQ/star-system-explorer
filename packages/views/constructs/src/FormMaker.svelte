@@ -7,6 +7,7 @@
   import { untrack } from "svelte";
   import { systemOfPlace, type BuiltForm, type FormHere, type FormKind, type FormRuns, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
   import { changeForm, offSlider, onSlider, putForm, readSetting, saySetting } from "./put-form.ts";
+  import FormLook from "./FormLook.svelte";
   import FormSays from "./FormSays.svelte";
   import RunsRow from "./RunsRow.svelte";
 
@@ -35,7 +36,8 @@
   let name = $state("");
   const picked = $derived(kinds?.find((k) => k.id === kind) ?? null);
   let runs = $state.raw<FormRuns | undefined>(untrack(() => was?.runs));
-  const form = $derived({ type: kind, settings: { ...set }, ...(runs ? { runs } : {}) });
+  let dress = $state.raw<unknown>(untrack(() => was?.dress));
+  const form = $derived({ type: kind, settings: { ...set }, ...(runs ? { runs } : {}), ...(dress === undefined ? {} : { dress }) });
 
   // The kernel works the one in hand out as its figures change; the last asked wins.
   let worked = $state.raw<BuiltForm | null>(null);
@@ -61,6 +63,7 @@
     kind = id;
     set = {};
     runs = undefined;
+    dress = undefined;
     worked = null;
   }
   let typed = $state<Record<string, string>>({});
@@ -107,6 +110,7 @@
       <RunsRow {workspace} {runs} id="form-{kind}" onruns={(r) => (runs = r)} />
       {#if worked}
         <FormSays form={worked} {workspace} />
+        <FormLook form={worked} address={standing?.address} {dress} ondress={(d) => (dress = d)} />
       {/if}
       <div><button type="button" class="go" disabled={busy || !worked} onclick={put} data-form-put>{busy ? "Working…" : standing ? "Change it" : `Put it ${on === "star" ? "round" : "at"} ${label}`}</button></div>
     {/if}

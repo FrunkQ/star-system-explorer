@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { carriedOn, firstLook, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
+  import { carriedOn, firstLook, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow, type HullTables } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ShedShell, SkyLight, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, heatRgb, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
@@ -29,7 +29,7 @@
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { rangeRingLines } from "./range-rings.ts";
   import { besideOf, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere, flownOn } from "./crafts.ts";
-  import { docksDrawn, formAnchor, formDrawn, formLines, formShapes, lightAfter, NO_FORMS, type FormHere } from "./forms.ts";
+  import { docksDrawn, formAnchor, formDrawn, formLines, formMiddle, formShapes, hasHull, HULL_NEAR, lightAfter, NO_FORMS, type FormHere, type FormMiddle, type FormPlace } from "./forms.ts";
   import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D } from "./bodies.ts";
 
   let {
@@ -90,6 +90,7 @@
     crafts: craftsGiven = NO_CRAFTS,
     craftsAt_s,
     forms = NO_FORMS,
+    hullTables = null,
     onship,
     pressFrames = true,
     frameAsk = null,
@@ -216,6 +217,8 @@
     craftsAt_s?: number;
     /** MG1: the system's megastructures, as the kernel works them out (`built_forms`). */
     forms?: readonly FormHere[];
+    /** MY1: the districts and styles a hull is dressed from. */
+    hullTables?: HullTables | null;
     /** A ship pressed: follow it. */
     onship?: (construct: string) => void;
     /** FC1: a press on a body frames it and a further press steps the ladder (Explore, Play); false: a press only
@@ -385,8 +388,17 @@
   // The craft visited, once its build is here, and where it is.
   const visited = $derived(visiting && isTrue && perM > 0 ? (crafts.find((c) => c.id === visiting && c.with === centreId && c.model) ?? null) : null);
   const beside = $derived(visited ? besideOf(visited, crafts) : null);
-  const visitAt = $derived<Vec3 | null>(beside ? [beside.at_m[0] * perM, beside.at_m[1] * perM, beside.at_m[2] * perM] : null);
-  const visitR = $derived(beside ? beside.reach_m * perM : 0);
+  // MY1: a megastructure with a hull is gone to as a craft is, and stands far bigger than the camera's way round it.
+  const visitedForm = $derived.by<({ f: FormHere } & FormMiddle) | null>(() => {
+    if (!visiting || visited || !isTrue || !lay || !centreBody) return null;
+    const f = forms.find((x) => x.address === visiting && x.host === centreId);
+    const place = f && formPlace(f, centreBody, null);
+    const g = place && formDrawn(f, place);
+    const middle = g && formMiddle(g);
+    return f && middle ? { f, ...middle } : null;
+  });
+  const visitAt = $derived<Vec3 | null>(beside ? [beside.at_m[0] * perM, beside.at_m[1] * perM, beside.at_m[2] * perM] : visitedForm?.at ?? null);
+  const visitR = $derived(beside ? beside.reach_m * perM : (visitedForm?.r ?? 0));
   // Two on a line that is let out (AT2): the camera draws back with them, so both stay as they were in the frame.
   let framed: { id: string; r: number } | null = null;
   $effect(() => {
@@ -433,7 +445,7 @@
   // FC5: Follow (design 4.4): the camera keeps a body framed as the clock runs; null when it follows nothing.
   let following = $state<string | null>(null);
   const closeUp = $derived(isTrue && centreR > 0 && pan[0] === 0 && pan[1] === 0 && !lookingAround && !visitAt);
-  const MIN = $derived(visitAt ? visitR * VISIT_NEAR : closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
+  const MIN = $derived(visitedForm ? visitR * HULL_NEAR : visitAt ? visitR * VISIT_NEAR : closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
   const MAX = $derived(visitAt ? visitR * VISIT_FAR : 60);
   let w = $state(0);
   let h = $state(0);
@@ -467,7 +479,7 @@
     centre,
   });
   // The near plane comes down under the camera's height, so the ground is never clipped.
-  const nearPlane = $derived(closeUp ? Math.min(1e-3, Math.max(1e-9, (dist - centreR) * 0.2)) : visitAt ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.05)) : lookingAround && centreR > 0 ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.2)) : 1e-3);
+  const nearPlane = $derived(closeUp ? Math.min(1e-3, Math.max(1e-9, (dist - centreR) * 0.2)) : visitedForm ? Math.min(1e-3, Math.max(1e-9, visitedForm.gap(eyeAt) * 0.2)) : visitAt ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.05)) : lookingAround && centreR > 0 ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.2)) : 1e-3);
   // The ground under the camera, for the detail ladder's deep tiles (VP3 part 4), at most five times a second.
   let groundAt = 0;
   let groundSent: string | null = null;
@@ -644,6 +656,7 @@
     untrack(() => {
       const id = a.id === "@system" ? root : a.id;
       if (crafts.some((c) => c.id === id)) (onship?.(id), void visit(id));
+      else if (forms.some((f) => f.address === id)) void visitForm(id);
       else if (byId(id) && a.move) cameraMove(id, a.move);
       else if (byId(id)) {
         if (a.step) (a.id !== "@system" && onselect(id), void frameAt(id, a.step));
@@ -691,6 +704,34 @@
     const at = firstLook(visited.near.r_m, centreBody.radius_m, FOV, lightOf(centreBody));
     ({ yaw, pitch } = at);
     dist = (visitR / Math.sin((Math.min(1, clearW / clearH) * FOV) / 2)) * 0.95;
+    handMoved = false;
+  }
+  /** Go to a megastructure's hull: its host comes to the centre, and the camera stands off it on its lit side. */
+  async function visitForm(id: string) {
+    const f = forms.find((x) => x.address === id);
+    if (!f || !isTrue || !byId(f.host)) return;
+    flying += 1;
+    const run = ++framings;
+    tweening = false;
+    ladder = null;
+    dropHead();
+    roll = 0;
+    following = null;
+    visiting = id;
+    frame = f.host === root ? null : f.host;
+    pan = [0, 0];
+    fovDeg = LENS_DEG;
+    for (let i = 0; i < 60 && !visitedForm; i++) {
+      await new Promise((r) => setTimeout(r, 16));
+      if (run !== framings || visiting !== id) return;
+    }
+    if (!visitedForm || !centreBody) return void (visiting = null);
+    const at = visitedForm.at;
+    const away = Math.hypot(...at) || 1;
+    // A little to the side of the star, so its relief shows. A ring round a star is lit on its inside alone: from there,
+    // over its rim.
+    ({ yaw, pitch } = centreStar ? { yaw: Math.atan2(-at[1], -at[0]) + 0.6, pitch: 0.7 } : firstLook([at[0] / away, at[1] / away, at[2] / away], 1 / 3, FOV, lightOf(centreBody)));
+    dist = (visitR / Math.sin((Math.min(1, clearW / clearH) * FOV) / 2)) * 1.15;
     handMoved = false;
   }
   function endVisit() {
@@ -1095,6 +1136,7 @@
       const b = byId(n.id);
       if (b && n.id !== centreId) out.push({ at: [n.local[0], n.local[1], n.local[2]], r: Math.max(1e-9, sizeOf(b, false)) });
     }
+    if (visitedForm?.solid) out.push({ at: visitedForm.at, r: visitedForm.r });
     return out;
   }
   /** Fly's speed from an eye: how near the nearest thing drawn is (free-camera.ts `flySpeed`), display units a second. */
@@ -1721,28 +1763,34 @@
 
   // Megastructures round the worlds of this frame (MG1). Their ink is the chart's; the one selected takes the accent.
   const pixelOf = $derived((2 * Math.tan(cam.fovY / 2)) / Math.max(1, h));
+  /** One as this frame draws it; `eye` null says only where it stands, which the camera itself goes by. */
+  function formPlace(f: FormHere, b: Body3D, eye: { rel: Vec3; light: Vec3; pixel: number } | null): FormPlace | null {
+    if (!lay || !b.radius_m) return null;
+    const l = eye?.light ?? [0, 0, 1];
+    const d = Math.hypot(...l) || 1;
+    const host = {
+      rel: eye?.rel ?? ([0, 0, 0] as Vec3),
+      radius_m: b.radius_m,
+      radius: b.id === centreId ? centreR : sizeOf(b, false),
+      axes: ownAxes(b) as [Vec3, Vec3, Vec3],
+      star: [l[0] / d, l[1] / d, l[2] / d] as Vec3,
+      is_star: b.parent === null || !!b.star,
+      ...(b.t_k ? { star_k: b.t_k } : {}),
+      ...(b.parent ? { hostward: towardHost(b.id, b.parent) } : {}),
+    };
+    return { host, dist: lay.dist, real: realScale, centre: b.id === centreId, first: b.id === centreId && lay.placed[0] ? { r_m: lay.placed[0].a_m!, drawn: lay.dist(lay.placed[0].a_m!) } : null, t_s: since_s + (Number.isFinite(pictureT) ? pictureT : 0), pixel: eye?.pixel ?? 0, colour: token(f.address === selection ? "--sse-accent" : "--sse-ink"), selected: f.address === selection, tables: hullTables };
+  }
   const formsDrawn = $derived.by(() => {
     if (!lay || !forms.length || h === 0) return [];
     return forms.flatMap((f) => {
       const b = shown.find((x) => x.id === f.host);
-      if (!b?.radius_m) return [];
-      const l = lightOf(b);
-      const d = Math.hypot(...l) || 1;
-      const host = {
-        rel: relOf(b.id),
-        radius_m: b.radius_m,
-        radius: b.id === centreId ? centreR : sizeOf(b, false),
-        axes: ownAxes(b) as [Vec3, Vec3, Vec3],
-        star: [l[0] / d, l[1] / d, l[2] / d] as Vec3,
-        is_star: b.parent === null || !!b.star,
-        ...(b.t_k ? { star_k: b.t_k } : {}),
-        ...(b.parent ? { hostward: towardHost(b.id, b.parent) } : {}),
-      };
-      const place = { host, dist: lay!.dist, real: realScale, centre: b.id === centreId, first: b.id === centreId && lay!.placed[0] ? { r_m: lay!.placed[0].a_m!, drawn: lay!.dist(lay!.placed[0].a_m!) } : null, t_s: since_s + (Number.isFinite(pictureT) ? pictureT : 0), pixel: pixelOf, colour: token(f.address === selection ? "--sse-accent" : "--sse-ink"), selected: f.address === selection };
-      const g = formDrawn(f, place);
+      if (!b) return [];
+      const eye = { rel: relOf(b.id), light: lightOf(b), pixel: pixelOf };
+      const place = formPlace(f, b, eye);
+      const g = place && formDrawn(f, place);
+      if (!g) return [];
       // Its docks are marked at its own world, and wherever it is the one chosen.
-      const docks = g && (f.address === selection || f.host === centreId) ? docksDrawn(f, g, place) : [];
-      return g ? [{ f, g, docks }] : [];
+      return [{ f, g, docks: f.address === selection || f.host === centreId ? docksDrawn(f, g, place) : [] }];
     });
   });
   // Each has its name where it can be read, and is pressed there.
@@ -2340,7 +2388,7 @@
   onkeydown={key}
   data-tier={using}
   data-frame={centreId}
-  data-visiting={visited?.id}
+  data-visiting={visited?.id ?? visitedForm?.f.address}
   data-visiting-burn={visited?.burn?.throttle}
   data-visiting-spin={visited?.model?.pose?.spin?.rpm}
   data-visiting-sections={visited?.model?.pose?.sections.map((x) => sayNumber(x.rpm, 3)).join(" ") || undefined}
@@ -2423,11 +2471,12 @@
   {/each}
   {#each formPins as { f, p, named, up } (f.address)}
     {#if p.x > -20 && p.x < w + 20 && p.y > -20 && p.y < h + 20}
-      <button type="button" class="ship-pin form-pin" class:up class:sel={f.address === selection} style="left: {p.x}px; top: {p.y}px" aria-pressed={f.address === selection} aria-label="{f.label}, {f.name}" title="{f.label}: {f.name}" data-form={f.address} onclick={() => onselect(f.address)}>{#if labels && named}<span class="name">{f.label}</span>{/if}</button>
+      <button type="button" class="ship-pin form-pin" class:up class:sel={f.address === selection} style="left: {p.x}px; top: {p.y}px" aria-pressed={f.address === selection} aria-label="{f.label}, {f.name}" title="{f.label}: {f.name}" data-form={f.address} onclick={() => (onselect(f.address), pressFrames && hasHull(f) && void visitForm(f.address))}>{#if labels && named}<span class="name">{f.label}</span>{/if}</button>
     {/if}
   {/each}
   <div class="bar">
     {#if visited}<button type="button" onclick={endVisit}>‹ {centreBody?.name}</button><span>Beside <b>{visited.name}</b></span>
+    {:else if visitedForm}<button type="button" onclick={endVisit}>‹ {centreBody?.name}</button><span>At <b>{visitedForm.f.label}</b></span>
     {:else if centreId !== root}<button type="button" onclick={leave}>‹ {byId(root)?.name ?? title}</button><span>{hasChildren(bodies, centreId) ? "Moons of" : "Close up of"} <b>{byId(centreId)?.name}</b></span>{/if}
     {#if canEnter}<button type="button" onclick={() => enter(canEnter.id)}>Moons of {canEnter.name} ›</button>{/if}
   </div>

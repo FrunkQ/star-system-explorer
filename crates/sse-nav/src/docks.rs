@@ -103,8 +103,14 @@ impl Place {
             }
         };
         let a = angle.to_radians();
+        let off = d.off_m.unwrap_or_default();
+        let (out, along) = (
+            mix(x, m::cos(a), cross(s.z, x), m::sin(a)),
+            mix(x, -m::sin(a), cross(s.z, x), m::cos(a)),
+        );
+        let level = mix(out, d.at_m + off[0], along, off[1]);
         Place {
-            at_m: mix(x, d.at_m * m::cos(a), cross(s.z, x), d.at_m * m::sin(a)),
+            at_m: mix(level, 1.0, s.z, off[2]),
             turn_s,
             lon_deg: match d.way {
                 DockWay::Ground { lon_deg } => Some(lon_deg),
@@ -165,4 +171,57 @@ pub fn held(all: &[Structure], to: &str, port: Option<&str>, t_s: i64) -> Option
         v_m_s,
         lon_deg: d.lon_deg,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A port let into a hull stays where it is cut: its hull keeps a face to
+    /// its host all the way round, so the port keeps its distance from the
+    /// hull's middle and from the host.
+    #[test]
+    fn a_port_goes_round_with_its_hull() {
+        let dock = |off_m| Dock {
+            id: "a".into(),
+            name: "A".into(),
+            at_m: 4.0e8,
+            along_m_s: 0.0,
+            felt_m_s2: 0.0,
+            low_m: 0.0,
+            high_m: None,
+            then: "stays",
+            way: DockWay::Round,
+            turn_s: 2.4e6,
+            off_m,
+            door_m: None,
+        };
+        let s = Stand {
+            x: [1.0, 0.0, 0.0],
+            z: [0.0, m::sin(0.4), m::cos(0.4)],
+            turn_s: 86_400.0,
+            from_s: 0,
+            zero_s: 0,
+        };
+        let far = |a: V3, b: V3| {
+            m::sqrt(
+                [0, 1, 2]
+                    .map(|i| (a[i] - b[i]) * (a[i] - b[i]))
+                    .iter()
+                    .sum(),
+            )
+        };
+        let off = [3.0e4, -4.0e4, 5.0e4];
+        let (hull, port) = (Place::of(&dock(None), &s), Place::of(&dock(Some(off)), &s));
+        let out = m::hypot(m::hypot(4.0e8 + off[0], off[1]), off[2]);
+        for t in [0, 400_000, 1_500_000, 9_000_000] {
+            let ((c, _), (p, v)) = (hull.at(t), port.at(t));
+            assert!((far(c, p) - m::hypot(5.0e4, 5.0e4)).abs() < 0.01, "{t}");
+            assert!((far(p, [0.0; 3]) - out).abs() < 0.01, "{t}");
+            // Its speed is how its place changes.
+            let ((a, _), (b, _)) = (port.at(t - 10), port.at(t + 10));
+            let went = [0, 1, 2].map(|i| (b[i] - a[i]) / 20.0);
+            assert!(far(went, v) < 1e-3, "{t} {went:?} {v:?}");
+        }
+    }
 }

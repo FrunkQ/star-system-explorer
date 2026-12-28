@@ -813,6 +813,36 @@ fn a_ship_rides_a_dock_as_the_world_turns_and_leaves_with_its_speed() {
 }
 
 #[test]
+fn a_ship_holds_to_a_port_its_stations_dress_has_opened() {
+    let mut k = open_sol(&[]);
+    let earth = world(&mut k, "Earth");
+    let port = "port:9:14:3:1x7kq2";
+    let form = json!({"type":"battle-station","settings":{"distance_m":2.0e8},
+        "dress":{"seed":7,"docks":[{"id":port,"name":"Bay 7","off_m":[80_000,0,0],"door_m":[180,60]}]}});
+    let bastion = put(&mut k, &earth, "Bastion", &form);
+    let ship = craft(&mut k, &earth);
+    let r = send(
+        &mut k,
+        json!({"op":"mount_construct","address":ship,"on":bastion,"place":"outside",
+            "port":port,"system":SOL,"at_s":NOW + 10,"authored":true}),
+    );
+    assert_eq!(r["type"], "construct_mounted", "{r}");
+    // Its far side from the Earth, always.
+    for later in [20, 90_000, 9_000_000] {
+        let (_, at, _) = stands(&mut k, &ship, NOW + later);
+        let d = m::sqrt(dot(at, at));
+        assert!((d - 2.0008e8).abs() < 10.0, "+{later}: {d} m");
+    }
+    // What is kept of it is what was written, its looks with it.
+    let r = send(&mut k, json!({"op":"built_forms","system":SOL}));
+    let f = r["forms"].as_array().unwrap().iter();
+    let f = f.clone().find(|f| f["address"] == bastion).unwrap();
+    assert_eq!(f["kept"]["dress"], form["dress"], "{f}");
+    assert_eq!(f["docks"][1]["id"], port, "{f}");
+    assert_eq!(f["docks"][1]["door_m"], json!([180.0, 60.0]), "{f}");
+}
+
+#[test]
 fn a_v3_save_brings_its_swarm_and_what_it_does() {
     let mut save: J = serde_json::from_str(include_str!(
         "../../../tests/fixtures/v3/synthetic-sol.json"

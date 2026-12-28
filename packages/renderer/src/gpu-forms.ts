@@ -6,6 +6,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, Color, Vector
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { abs, clamp, dot, float, floor, fract, mix, mx_fractal_noise_float, normalize, normalLocal, positionLocal, select, smoothstep, sin, uniform, uv, vec3 } from "three/tsl";
 import { formMeshes, type FormDraw, type FormMesh } from "./forms.ts";
+import { dotLook, type FormDress } from "./form-hull.ts";
 import type { Vec3 } from "./frames.ts";
 
 /** A structure in one frame of True. */
@@ -18,6 +19,13 @@ export interface GpuForm extends FormDraw {
   glow?: [number, number, number] | null;
   /** In True's other bands: a flat level instead of the star's light. */
   emit?: number;
+  /** What its hull wears (form-hull.ts); absent, it is plain. */
+  hull?: FormDress;
+  /** It goes round a star, not a world; else how big its world is. */
+  at_star?: boolean;
+  host_radius_m?: number;
+  /** Parts drawn as a hull in this frame, left out here: all of one but a ring's floor. */
+  instead?: readonly string[];
 }
 
 export interface FormsLayer {
@@ -35,7 +43,7 @@ type Rgb = Node<"vec3">;
 
 /** One structure's own materials and what drives them, and its surfaces while nothing about them changes. */
 function kit() {
-  const n = { count: uniform(0), share: uniform(0), edge: uniform(0.01), zero: uniform(0), star: uniform(new Vector3(0, 0, 1)), emit: uniform(-1), eye: uniform(new Vector3()), glow: uniform(new Vector3()) };
+  const n = { count: uniform(0), share: uniform(0), edge: uniform(0.01), zero: uniform(0), star: uniform(new Vector3(0, 0, 1)), emit: uniform(-1), eye: uniform(new Vector3()), glow: uniform(new Vector3()), paint: uniform(new Vector3()), lamps: uniform(new Vector3()), dressed: uniform(0), floor: uniform(0) };
   // How squarely the star falls on it, from the side it is on.
   const inside = dot(normalLocal, n.eye.sub(positionLocal)).greaterThan(0);
   const face = normalLocal.mul(select(inside, float(1), float(-1)));
@@ -80,11 +88,11 @@ function kit() {
     // Bare ground lit by nothing but its own heat: a stand-in until its face is worked out. What stands higher is a little cooler.
     ground: mat(vec3(n.glow).mul(mx_fractal_noise_float(normalize(normalLocal).mul(5), 6, 2.1, 0.55).mul(0.45).add(0.85)).add(vec3(hull).mul(0.004))),
     // Plating in bands and blocks with a trench at its middle: a stand-in until its hull is designed.
-    ball: mat((() => {
+    ball: mat(select(n.dressed.greaterThan(0.5), vec3(n.paint).mul(falls).add(vec3(n.lamps)), (() => {
       const block = fract(sin(floor(u.mul(36)).mul(12.99).add(floor(v.mul(72)).mul(78.2))).mul(43758.5));
       const trench = smoothstep(0.006, 0.01, abs(u.sub(0.5)));
       return rgb("#8d939b").mul(block.mul(0.28).add(0.72)).mul(mix(float(0.25), float(1), trench)).mul(falls.add(0.004));
-    })()),
+    })())),
     jet: jet(),
     cable: mat(rgb("#c9d2dc").mul(0.6)),
     mirror: mat((() => {
@@ -98,6 +106,8 @@ function kit() {
       return rgb("#c8b27a").mul(mix(float(0.7), float(0.3), ribs)).mul(falls);
     })()),
   };
+  // Its outside is a hull of its own, a hand's breadth off.
+  mats.band.maskNode = inside.or(n.floor.lessThan(0.5));
   return { n, mats, built: "", surfaces: [] as { what: FormMesh["what"]; geometry: BufferGeometry }[] };
 }
 type Kit = ReturnType<typeof kit>;
@@ -108,7 +118,7 @@ const free = (k: Kit) => {
 };
 
 /** What its surfaces are made from: the same again, and they are kept. A cable faces the eye, so it follows it. */
-const madeOf = (f: GpuForm) => JSON.stringify([f.parts, f.per_m, f.axes, f.star, f.hostward ?? 0, f.pixel, f.parts.some((p) => p.shape === "panels" || p.shape === "ball" || (p.shape === "shell" && p.turn_s > 0)) ? f.t_s : 0, f.rel]);
+const madeOf = (f: GpuForm) => JSON.stringify([f.instead ?? 0, f.parts, f.per_m, f.axes, f.star, f.hostward ?? 0, f.pixel, f.parts.some((p) => p.shape === "panels" || p.shape === "ball" || (p.shape === "shell" && p.turn_s > 0)) ? f.t_s : 0, f.rel]);
 
 export function createForms(): FormsLayer {
   const kits = new Map<string, Kit>();
@@ -131,11 +141,16 @@ export function createForms(): FormsLayer {
         k.n.share.value = f.nights?.share ?? 0;
         k.n.edge.value = f.nights?.edge ?? 0.01;
         k.n.zero.value = f.nights?.zero ?? 0;
+        const look = f.hull && dotLook(f.hull);
+        k.n.dressed.value = look ? 1 : 0;
+        if (look) (k.n.paint.value.set(...look.colour), k.n.lamps.value.set(...look.glow));
+        const off = new Set(f.instead);
+        k.n.floor.value = f.parts.some((p) => p.shape === "band" && off.has(p.id)) ? 1 : 0;
         const made = madeOf(f);
         if (k.built !== made) {
           free(k);
           k.built = made;
-          k.surfaces = formMeshes(f).map((m) => {
+          k.surfaces = formMeshes(off.size ? { ...f, parts: f.parts.filter((p) => p.shape === "band" || !off.has(p.id)) } : f).filter((m) => m.what !== "wall" || !k!.n.floor.value).map((m) => {
             const geometry = new BufferGeometry();
             geometry.setAttribute("position", new BufferAttribute(m.positions, 3));
             geometry.setAttribute("normal", new BufferAttribute(m.normals, 3));
