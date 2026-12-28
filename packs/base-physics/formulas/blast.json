@@ -68,20 +68,32 @@
       0.4,
       1.0
      ],
-     "description": "share of its strength loose ground brings to bear as it gives way"
+     "description": "share of its strength the loose top of the ground brings to bear against a jet"
+    },
+    {
+     "param": "settled_shear",
+     "letter": "K",
+     "default": 1.0,
+     "range": [
+      0.4,
+      1.0
+     ],
+     "description": "share of its strength the settled ground under a foot brings to bear"
     }
    ],
    "references": [
     "Terzaghi, K. 1943, Theoretical Soil Mechanics, Wiley: the bearing capacity of ground under a footing, and the weaker local failure of loose soil. doi:10.1002/9780470172766",
     "Vesic, A. S. 1973, Analysis of ultimate loads of shallow foundations, Journal of the Soil Mechanics and Foundations Division 99, 45. doi:10.1061/JSFEAQ.0001846",
+    "Scott, R. F. and Roberson, F. I. 1968, Soil mechanics surface sampler: lunar surface tests, results, and analyses, Journal of Geophysical Research 73, 4045: the ground under Surveyor's feet and scoop gave way in general shear. doi:10.1029/JB073i012p04045",
+    "Christensen, E. M. et al. 1968, Lunar surface mechanical properties at the landing site of Surveyor 3, Journal of Geophysical Research 73, 4081: 20 to 60 kPa under a foot 20 to 30 cm wide, 2 to 5 cm down. doi:10.1029/JB073i012p04081",
     "Rumpf, H. 1962, The strength of granules and agglomerates, in Agglomeration, ed. W. A. Knepper, Interscience, 379: the strength of packed grains from the pull between two.",
     "Kok, J. F., Parteli, E. J. R., Michaels, T. I. and Bou Karam, D. 2012, The physics of wind-blown sand and dust, Reports on Progress in Physics 75, 106901. doi:10.1088/0034-4885/75/10/106901",
     "Metzger, P. T., Latta, R. C., Schuler, J. M. and Immer, C. D. 2009, Craters Formed in Granular Beds by Impinging Jets of Gas, AIP Conference Proceedings 1145, 767. doi:10.1063/1.3180041"
    ],
-   "shown": "C = γ (w/D + (1−w)/D_f); q = c N_c s_c + 0.3 ρ g B N_γ, with ⅔ of c and tan φ",
+   "shown": "C = γ (w/D + (1−w)/D_f); q = c N_c s_c + 0.3 ρ g B N_γ; against a jet only c, with ⅔ of c and tan φ",
    "equation": {
     "name": "How much pressure loose ground bears",
-    "formula": "C = c * (w / G + (1 - w) / f)\nt = k * sin(a) / sqrt(1 - sin(a) * sin(a))\ne = sqrt(1 + t * t)\nN = exp(pi * t) * (e + t) * (e + t)\nM = (N - 1) / t\nj = k * C * (M + N)\nq = j + 3 / 5 * s * g * B * (N + 1) * t\nQ = s * g * N",
+    "formula": "C = c * (w / G + (1 - w) / f)\nt = k * sin(a) / sqrt(1 - sin(a) * sin(a))\ne = sqrt(1 + t * t)\nN = exp(pi * t) * (e + t) * (e + t)\nj = k * C * ((N - 1) / t + N)\nT = K * sin(a) / sqrt(1 - sin(a) * sin(a))\nE = sqrt(1 + T * T)\nM = exp(pi * T) * (E + T) * (E + T)\nq = K * C * ((M - 1) / T + M) + 3 / 5 * s * g * B * (M + 1) * T\nQ = s * g * M",
     "inputs": {
      "G": {
       "kind": "surface.grain_diameter",
@@ -126,7 +138,12 @@
      "k": {
       "kind": "model.local_shear",
       "unit": "1",
-      "name": "share of its strength loose ground brings to bear as it gives way"
+      "name": "share of its strength the loose top of the ground brings to bear against a jet"
+     },
+     "K": {
+      "kind": "model.settled_shear",
+      "unit": "1",
+      "name": "share of its strength the settled ground under a foot brings to bear"
      }
     },
     "outputs": {
@@ -154,11 +171,11 @@
     "source": {
      "text": "Terzaghi 1943, Theoretical Soil Mechanics; Vesic 1973",
      "doi": "10.1002/9780470172766",
-     "where": "the bearing capacity equation, local shear failure"
+     "where": "the bearing capacity equation"
     },
     "explain": {
      "curious": "Press on loose ground and at first it holds. Press harder than its grains can grip and it squeezes out sideways, like stepping on a sandcastle. Fine dust clings together and makes it stronger; clean dune sand hardly holds at all.",
-     "science": "The bearing capacity of a round footing on the surface, with Prandtl and Reissner's factors, Vesic's shape factors, and Terzaghi's two thirds for the local failure of loose soil. The cohesion is the pull between two grains spread over the grains' own area (Rumpf), taken at the finest dust present, since that is what fills the gaps; where wind keeps the sand sorted, at the sand's own size. A jet of gas also soaks into the ground and carries the weight of the grains on its way out (diffusion-driven flow, Metzger et al. 2009), so against a jet only the grip counts. A crust cemented by salts or ice is stronger than this and is not known from orbit: the blocks that use this then dig too deep."
+     "science": "The bearing capacity of a round footing on the surface, with Prandtl and Reissner's factors, and Vesic's shape factors. A foot presses on ground a foot's width down, which has settled and gives way all at once (general shear, as under Surveyor's feet), so all of its strength counts. A jet works on the loosest few centimetres at the top, for which Terzaghi takes two thirds. For the Moon's soil under a foot 25 cm wide this gives about 32 kPa, where Surveyor 3 found 20 to 60. The cohesion is the pull between two grains spread over the grains' own area (Rumpf), taken at the finest dust present, since that is what fills the gaps; where wind keeps the sand sorted, at the sand's own size. A jet of gas also soaks into the ground and carries the weight of the grains on its way out (diffusion-driven flow, Metzger et al. 2009), so against a jet only the grip counts. A crust cemented by salts or ice is stronger than this and is not known from orbit: the blocks that use this then dig too deep."
     },
     "examples": [
      {
@@ -171,9 +188,10 @@
       "g": 1.6,
       "B": 0.9,
       "k": 0.6666666666666666,
+      "K": 1.0,
       "C": 300.0,
-      "q": 11976.530753358373,
-      "Q": 23179.25935297055,
+      "q": 46870.65805511766,
+      "Q": 68995.0260428194,
       "j": 5810.905249047662,
       "tolerance": 1e-06
      },
@@ -187,9 +205,10 @@
       "g": 3.7,
       "B": 0.4,
       "k": 0.6666666666666666,
+      "K": 1.0,
       "C": 180.6,
-      "q": 9412.598314061783,
-      "Q": 50028.56810349477,
+      "q": 37438.279866460274,
+      "Q": 148914.26454241853,
       "j": 3498.164959926693,
       "tolerance": 1e-06
      },
@@ -203,9 +222,10 @@
       "g": 9.0,
       "B": 1.2,
       "k": 0.6666666666666666,
+      "K": 1.0,
       "C": 1.0,
-      "q": 49344.373718649185,
-      "Q": 139075.5561178233,
+      "q": 206578.90295353552,
+      "Q": 413970.15625691635,
       "j": 19.36968416349221,
       "tolerance": 1e-06
      }
@@ -1601,12 +1621,13 @@
    ],
    "references": [
     "Terzaghi, K. 1943, Theoretical Soil Mechanics, Wiley: the bearing capacity of ground under a footing, and the weaker local failure of loose soil. doi:10.1002/9780470172766",
-    "Vesic, A. S. 1973, Analysis of ultimate loads of shallow foundations, Journal of the Soil Mechanics and Foundations Division 99, 45. doi:10.1061/JSFEAQ.0001846"
+    "Vesic, A. S. 1973, Analysis of ultimate loads of shallow foundations, Journal of the Soil Mechanics and Foundations Division 99, 45. doi:10.1061/JSFEAQ.0001846",
+    "Scott, R. F., Carrier, W. D., Costes, N. C. and Mitchell, J. K. 1971, Apollo 12 soil mechanics investigation, Geotechnique 21, 1: the lander's feet sank 2.5 to 5 cm, one of them 10 cm. doi:10.1680/geot.1971.21.1.1"
    ],
-   "shown": "z = k B min(1, P/q) + max(0, P − q)/Q, P = 4m(g + v²/2l)/πB²",
+   "shown": "(q + Q z) l + q z + Q z²/2 = ½ m v²/A + (m g/A)(l + z), and k B min(1, P/q) more",
    "equation": {
     "name": "How far a landing ship's foot sinks in",
-    "formula": "P = 4 * m * (g + v * v / (2 * l)) / (pi * B * B)\nz = k * B * min(1, P / q) + max(0, P - q) / Q",
+    "formula": "w = 4 * m * g / (pi * B * B)\ne = 2 * m * v * v / (pi * B * B)\nb = Q * l + q - w\nc = max(0, e + (w - q) * l)\nd = (sqrt(b * b + 2 * Q * c) - b) / Q\nz = k * B * min(1, (w + e / l) / q) + d",
     "inputs": {
      "m": {
       "kind": "blast.mass",
@@ -1663,7 +1684,7 @@
     },
     "explain": {
      "curious": "A ship's feet press dents into soft ground, deeper for a heavy ship, a small foot or a hard landing. The dents stay when it leaves.",
-     "science": "The ground first gives in proportion, by about a tenth of the foot's width as it reaches what it can bear, and past that the foot goes down until the deeper ground bears the rest. The load is the weight and what it takes to stop the ship within its legs' give."
+     "science": "The ground first gives in proportion, by about a tenth of the foot's width as it reaches what it can bear, and past that the foot goes down until the ship is stopped. What stops it is work: the legs giving under the most the ground presses back with, and the ground pressing harder on the foot the deeper it goes. Together they take up the ship's speed and its weight's fall. The legs and the ground share it, so a ship with short legs sinks further, but never as if its legs were all it had to stop in. Checked against Apollo 12's four feet, 2.5 to 10 cm deep."
     },
     "examples": [
      {
@@ -1675,7 +1696,7 @@
       "q": 6000.0,
       "Q": 23000.0,
       "k": 0.1,
-      "z": 0.15717927078522714,
+      "z": 0.14169147200778137,
       "tolerance": 1e-06
      },
      {
@@ -1687,7 +1708,7 @@
       "q": 3000.0,
       "Q": 50000.0,
       "k": 0.1,
-      "z": 4.432359532995771,
+      "z": 3.553320454061468,
       "tolerance": 1e-06
      },
      {

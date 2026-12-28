@@ -31,7 +31,9 @@ rocks", and "maybe another thread - one that does terraforming as that can chang
 
 | Landing | Ours | Seen |
 |---|---|---|
-| Apollo's lunar module | 3.5 cm deep, soil lifted out to 13 m, feet 6.5 cm, no pit | 3 to 12 cm deep (Metzger 2024); a faint brightening to 96 m (Clegg et al. 2014) |
+| Apollo's lunar module | 3.5 cm deep, soil lifted out to 13 m, no pit | 3 to 12 cm deep (Metzger 2024); a faint brightening to 96 m (Clegg et al. 2014) |
+| Apollo 12's feet, 0.9 m/s down | 1.5 to 7 cm, as its legs give 30 cm or 3 | 2.5 to 5 cm, one 10 cm (Scott et al. 1971) |
+| The ground under a 25 cm foot, Surveyor 3 | 32 kPa | 20 to 60 kPa (Christensen et al. 1968) |
 | Tianwen-1, Mars | a pit 0.69 m deep | 0.35 m deep, 1.5 m across (Luo et al. 2023) |
 | InSight, Mars | dust gone out to 13 m | 15 to 21 m (Williams et al. 2019) |
 | A 330 t Moon lander on 24 small engines 33 m up its hull (our guess at their thrust) | As its pack flies it: 4 mm swept and no pit; its main engines would sweep 7 cm and dig a 0.37 m pit 18 m out | not flown |
@@ -42,6 +44,14 @@ of the Moon's blast zones is not worked out (fudge row LB1-swept-far).
 A lander with engines of its own for the last stretch (`sets_down_on`, Starship's Moon lander) is asked for by those, at
 their own height, and pushes no harder than they can (`HighEngines::burning`): the flight still flies its tail engines.
 A design on its own legs dents the ground with their soles.
+
+## The feet, mended (28 Dec)
+
+The Turnstone, on 1.1 m legs, sank 2.3 m into the Moon. Two causes. The stop was counted over the legs' give alone, so
+short legs meant a huge load all turned into depth: `sse.blast.foot_sinks` is now a balance of work, legs and ground
+stopping the ship together. And the ground under a foot had Terzaghi's cut for freshly poured soil, three times weaker
+than Surveyor 3 measured: `sse.blast.ground_strength` keeps that cut for the loose top a jet works on, and has
+`settled_shear` for the ground under a foot. Jets, pits and sweeps are as they were.
 
 ## Left out
 

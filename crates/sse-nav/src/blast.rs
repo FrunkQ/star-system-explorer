@@ -174,8 +174,8 @@ pub struct Blow {
 const BLOWS: usize = 32;
 
 /// The blocks, held for the loop.
-struct Laws {
-    strength: Law,
+pub(crate) struct Laws {
+    pub(crate) strength: Law,
     jet: Law,
     land: Law,
     gas: Law,
@@ -186,14 +186,14 @@ struct Laws {
     foot: Law,
 }
 
-fn ask<const N: usize>(l: &Law, x: &[f64]) -> Result<[f64; N], String> {
+pub(crate) fn ask<const N: usize>(l: &Law, x: &[f64]) -> Result<[f64; N], String> {
     let mut out = [f64::NAN; N];
     l.run_into(x, &mut out)?;
     Ok(out)
 }
 
 impl Laws {
-    fn take() -> Result<Laws, String> {
+    pub(crate) fn take() -> Result<Laws, String> {
         let l = |n: &str| sse_physics::law(&format!("sse.blast.{n}"));
         Ok(Laws {
             strength: l("ground_strength")?,

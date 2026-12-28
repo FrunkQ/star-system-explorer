@@ -1,4 +1,4 @@
-use crate::blast::{scar, Blaster, Feet, Moment, Scar, Soil};
+use crate::blast::{ask, scar, Blaster, Feet, Laws, Moment, Scar, Soil};
 use crate::scenario::settings;
 
 /// Coming straight down from `from_m` at a speed that eases to `end_m_s` at the ground.
@@ -84,9 +84,78 @@ fn an_apollo_landing_sweeps_a_shallow_dish_and_digs_no_pit() {
     // The ground lifts out to about 13 m. From orbit a faint brightening reaches some 96 m (Clegg et al. 2014): the
     // blown soil scouring ground the gas alone cannot lift, which is not worked out here.
     assert!((8.0..100.0).contains(&r.dust_m), "{}", r.dust_m);
-    // The feet sank by centimetres.
-    let foot = r.foot_m.unwrap();
-    assert!((0.01..0.2).contains(&foot), "{foot}");
+}
+
+#[test]
+fn apollo_12s_feet_sink_as_far_as_they_did() {
+    // Scott et al. 1971: three feet 2.5 to 5 cm deep, one 10 cm. How far its legs gave is not told; they can give
+    // 0.8 m and the landings were soft, so from a few centimetres to a third of that.
+    for give_m in [0.03, 0.05, 0.1, 0.3] {
+        let feet = Feet {
+            count: 4,
+            width_m: 0.94,
+            give_m,
+        };
+        let sunk = dent(7500.0, 0.9, feet);
+        assert!((0.01..0.11).contains(&sunk), "{give_m} {sunk}");
+    }
+}
+
+/// A foot's dent on the Moon: the ship's mass, its speed down and its feet.
+fn dent(mass_kg: f64, down_m_s: f64, feet: Feet) -> f64 {
+    let b = Blaster {
+        feet: Some(feet),
+        ..apollo()
+    };
+    let r = run(
+        &b,
+        &moon(),
+        &down(40.0, 0.6, 12_150.0),
+        305.0,
+        mass_kg,
+        down_m_s,
+    );
+    r.foot_m.unwrap()
+}
+
+#[test]
+fn a_ship_on_short_legs_is_stopped_by_the_ground_as_well() {
+    let feet = |give_m| Feet {
+        count: 4,
+        width_m: 1.1,
+        give_m,
+    };
+    // The Turnstone: 16 t before its burn, legs 1.1 m long, down at 2.1 m/s. It was 2.3 m.
+    let short = dent(16_000.0, 2.1, feet(0.11));
+    assert!((0.05..0.4).contains(&short), "{short}");
+    // Longer legs and a softer landing sink less, and legs that hardly give sink no further than the ground allows.
+    assert!(dent(16_000.0, 2.1, feet(0.5)) < short);
+    assert!(dent(16_000.0, 0.5, feet(0.11)) < short);
+    assert!(dent(16_000.0, 2.1, feet(0.001)) < 2.0 * short);
+}
+
+#[test]
+fn the_moon_bears_what_surveyor_3_found() {
+    // Christensen et al. 1968: 20 to 60 kPa under a foot 20 to 30 cm wide, 2 to 5 cm down.
+    let l = Laws::take().unwrap();
+    let s = moon();
+    let p = settings().blast;
+    let [_, bears, deeper, _] = ask::<4>(
+        &l.strength,
+        &[
+            s.grain_m,
+            p.fine_grain_m,
+            s.sorted,
+            s.cohesion_n_m,
+            s.repose_deg.to_radians(),
+            s.grain_density_kg_m3 * p.solid_share,
+            s.gravity_m_s2,
+            0.25,
+        ],
+    )
+    .unwrap();
+    let at = bears + 0.035 * deeper;
+    assert!((20.0e3..60.0e3).contains(&at), "{at}");
 }
 
 #[test]
