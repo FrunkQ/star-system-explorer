@@ -316,7 +316,7 @@ export function journeyPose(cam: Pick<JourneyCamera, "width_m" | "eye_dir" | "up
     exposure: { mode: "eye", ev: 0 },
     keep: [...KEEP_ALL],
     // Off the target there is nothing to name: the line of sight itself says where it looks.
-    ...(cam.pan ? { look: { dir: [-d[0], -d[1], -d[2]] as Vec3 } } : at.look_at ? { look: { at: at.look_at } } : {}),
+    ...(cam.pan || (!at.look_at && Math.hypot(...c) > 0) ? { look: { dir: [-d[0], -d[1], -d[2]] as Vec3 } } : at.look_at ? { look: { at: at.look_at } } : {}),
   };
 }
 
@@ -410,10 +410,54 @@ export interface JourneyRoom {
   /** The widest picture the screen drawing this rung can show, metres across, once it is prepared (GZB1: the journey
    * crosses wider widths than this by one cross-fade instead of holding the screen at its widest). Null: not known. */
   widest?(r: LadderRung): number | null;
+  /** Where the world gone to lies from its star, m, in the room's own axes, once the room has drawn them (`overToWorld`).
+   * Null: no world, or not known. */
+  apart?(): Vec3 | null;
   /** Where the picture of the screen in front is on the page, in page pixels (GZM1: the mark on the destination goes over
    * it), and `at`, the point in it the camera looks at (off its middle where a card covers part of it). Its height is the
    * journey's width. Null: nothing drawn yet. */
   box?(): { x: number; y: number; w: number; h: number; at: readonly [number, number] } | null;
+}
+
+/** Where the camera goes over from the star to its world on the way down, in the world's distance from it: the picture is
+ * this many times as wide as that where it starts, and where it has the world in the middle. */
+export const OVER_TO_WORLD = [6, 1.2] as const;
+/**
+ * How far over it is, 0 on the star to 1 on the world, where the picture is `width_m` wide and the world `far_m` from the
+ * star. Aimed at the world all the way, it lay in the middle of its star's glare as that thinned, and the star seemed to
+ * turn into the planet (27 Dec 2026): the star keeps the middle until the two are well apart.
+ */
+export function overToWorld(width_m: number, far_m: number): number {
+  if (!(far_m > 0) || !(width_m > 0)) return 1;
+  const [from, to] = OVER_TO_WORLD;
+  const k = Math.max(0, Math.min(1, Math.log((from * far_m) / width_m) / Math.log(from / to)));
+  return k * k * (3 - 2 * k);
+}
+
+/**
+ * Where the star sits in the picture as the camera goes over from it to its world: right and up of the middle, as parts of
+ * the picture's width. `apart` is the world from the star, m, in the axes `cam` is said in. It leaves to its own true side.
+ */
+export function starAside(cam: Pick<JourneyCamera, "eye_dir" | "up">, apart: Vec3, width_m: number): [number, number] {
+  const u = overToWorld(width_m, Math.hypot(...apart));
+  if (!(u > 0)) return [0, 0];
+  const along = (pan: [number, number]) => {
+    const a = panShift({ ...cam, pan }, 1);
+    return ((a[0] * apart[0] + a[1] * apart[1] + a[2] * apart[2]) * u) / width_m;
+  };
+  return [along([1, 0]), along([0, 1])];
+}
+
+/**
+ * How far the room's own picture has come in, 0 to 1, where it can only show the world up close (a view framed on it) and
+ * all the widths out to the stars are crossed in one fade: not until the star has slid well away, or the world showed in the
+ * middle of its star's glare. `alone_m` is how wide the picture is where the fade is over. Null: the fade as it is timed.
+ */
+export function worldIn(width_m: number, far_m: number, alone_m: number): number | null {
+  const from = OVER_TO_WORLD[1] * far_m / 2;
+  if (!(far_m > 0) || !(alone_m > 0) || alone_m > from / 2) return null;
+  const k = Math.max(0, Math.min(1, Math.log(from / width_m) / Math.log(from / alone_m)));
+  return k * k * (3 - 2 * k);
 }
 
 /** How long the dip through the page's ground takes each way at a change of the room's screen, seconds. */

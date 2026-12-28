@@ -62,6 +62,15 @@ test("a card sent as players know the place names nothing they have not been sho
     assert.deepEqual([theirs.only_you, theirs.left, theirs.card.stamp], [[], ["Sallow Wreck"], undefined]);
     for (const word of ["Sallow", secret, secret.split("/").at(-1)!, "blip-a"]) assert.ok(!text.includes(word), `${word} is in the card: ${text}`);
 
+    // A card of the world itself, seen from above, with a base on it only the game master knows: the picture may show it.
+    const base = await s.createFrom({ design: { id: "wreck", kind: "wreck", label: "Wreck" }, under: WORLD, name: "Quiet Hollow", known: "gm_only", at_s: 0 });
+    assert.ok(base.ok, JSON.stringify(base));
+    const above = ok(await send({ ...card(WORLD, "The world"), at_s: undefined } as never, true));
+    assert.ok(above.left.includes("Quiet Hollow"), JSON.stringify(above.left));
+    assert.deepEqual([above.card.stamp, JSON.stringify(above.card).includes("Quiet Hollow")], [undefined, false]);
+    assert.match(String(await send(card(WORLD, "Over Quiet Hollow"), true)), /speaks of it/);
+    assert.equal((await s.send({ kind: "set_known", address: base.result.address, audience: "everyone", landmark: "known", scope: "this", at_yr: 0 })).status, "applied");
+
     // A card that is of it, or is named after it, does not go at all until it is shown.
     assert.match(String(await send(card(secret, "Beside something"), true)), /Players do not know of Sallow Wreck, and this card is of it/);
     assert.match(String(await send(card(open, "The Sallow Wreck, from the Open Hand"), true)), /speaks of it/);

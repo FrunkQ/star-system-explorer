@@ -12,27 +12,32 @@
   let text = $state(DEFAULT_MESSAGE);
   let from = $state("");
   let packed = $state.raw<Postcard | null>(null);
-  // What only the game master knows is said before it goes; the box leaves it out. While players are connected it always is.
+  // What only the game master knows is said before it goes, and left out unless they untick the box. While players are
+  // connected it always is.
   let onlyYou = $state.raw<string[]>([]);
   let left = $state.raw<string[]>([]);
-  let leave = $state(false);
+  let leave = $state(true);
   let refused = $state<string | null>(null);
   let note = $state<string | null>(null);
   let asked = 0;
-  function pack() {
+  async function pack() {
     if (card.world.how !== "here" || !onpack) return void (packed = card);
     const n = ++asked;
     packed = null;
     refused = note = null;
-    void onpack(leave).then((r) => {
-      if (n !== asked) return;
-      if (typeof r === "string") return void ((refused = r), (left = []));
-      if (!leave) onlyYou = r.only_you;
-      left = r.left;
-      packed = r.card;
-    });
+    left = [];
+    // As the game master sees it first: that is what says whether there is anything to leave out.
+    let r = shared ? await onpack(true) : await onpack(false);
+    if (n === asked && !shared && typeof r !== "string") {
+      onlyYou = r.only_you;
+      if (leave && r.only_you.length) r = await onpack(true);
+    }
+    if (n !== asked) return;
+    if (typeof r === "string") return void (refused = r);
+    left = r.left;
+    packed = r.card;
   }
-  onMount(pack);
+  onMount(() => void pack());
   const ready = $derived(packed ? withMessage(stamp && !packed.stamp && !left.length ? { ...packed, stamp } : packed, text.trim() || from.trim() ? makeMessage(text, from) : null) : null);
   const goes = $derived(packed ? goesWith(packed) : null);
   const link = $derived(ready ? postcardLink(ready, ownSite()) : null);
@@ -67,7 +72,7 @@
   {#if onlyYou.length && !shared}
     <p class="only-you" data-postcard-only-you>
       {leave ? `Only you know of ${someNames(onlyYou)}.` : `Only you know of ${someNames(onlyYou)}, and it goes with this card.`}
-      <label class="leave"><input type="checkbox" bind:checked={leave} onchange={pack} data-postcard-leave /> Leave out what players do not know of</label>
+      <label class="leave"><input type="checkbox" bind:checked={leave} onchange={() => void pack()} data-postcard-leave /> Leave out what players do not know of</label>
     </p>
   {/if}
   {#if refused}<p data-postcard-refused>{refused}</p>{/if}

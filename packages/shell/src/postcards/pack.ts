@@ -33,9 +33,13 @@ export interface Packed {
   left: string[];
 }
 
+const NAMES = ["name.common", "name", "feature.name"];
+/** Everything a thing is called. */
+const namesOf = (x: { label?: string; facts: readonly { field: string; value?: unknown }[] }): string[] => [...x.facts.filter((f) => NAMES.includes(f.field)).map((f) => f.value), x.label].filter((v): v is string => typeof v === "string" && v !== "");
+
 const calledIn = (s: PlayerScene, address: string): string => {
-  const f = s.subjects.find((x) => x.address === address)?.facts.find((x) => x.field === "name.common" || x.field === "name");
-  return typeof f?.value === "string" ? f.value : "something only you know of";
+  const x = s.subjects.find((y) => y.address === address);
+  return (x && namesOf({ facts: x.facts })[0]) || "something only you know of";
 };
 
 /** `asTable`: as players know the place (always so while the campaign is shared), or as the game master does. */
@@ -72,14 +76,17 @@ export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Ca
   const seen = opts.asTable ? { bodies: new Set(known.keys()), facts: known } : null;
   const hides = tableHides(ctx.session, BigInt(knownAt(ctx.workspace).at_s));
   const inFrame = (a: string) => ancestors.has(a) || within(a, about) || scene.subjects.find((x) => x.address === a)?.parent === about;
-  // What in the picture players do not know of: worlds, and, for a card taken on the ground, whatever stands there.
-  const secret = scene.subjects.filter((x) => inFrame(x.address) && !known.has(x.address)).map((x) => x.label);
-  if (b.site) {
-    const ground = b.world ?? b.selected ?? b.scope;
+  // What in the picture players do not know of: worlds, and whatever stands on the one it is of, seen from its ground or
+  // from above. `spoken`: everything any of them is called, a place's own name by hand (`name.common`) too.
+  const kept = scene.subjects.filter((x) => inFrame(x.address) && !known.has(x.address));
+  const secret = kept.map((x) => x.label);
+  const spoken = kept.flatMap(namesOf);
+  const ground = b.world ?? (b.site ? (b.selected ?? b.scope) : about);
+  if (b.site || ground !== primary.address) {
     const [mine, theirs] = await Promise.all([ctx.session.scene(ground, { audience: "gm" }), ctx.session.scene(ground, { audience: "everyone" })]);
     if (!mine.ok || !theirs.ok) return "What the table knows of this ground could not be read.";
     const told = new Set(theirs.scene.subjects.map((x) => x.address));
-    for (const x of mine.scene.subjects) if (!told.has(x.address) && !scene.subjects.some((y) => y.address === x.address)) secret.push(calledIn(mine.scene, x.address));
+    for (const x of mine.scene.subjects) if (!told.has(x.address) && !scene.subjects.some((y) => y.address === x.address)) secret.push(calledIn(mine.scene, x.address)), spoken.push(...namesOf(x));
   }
   const clip = clipThroughSeat(copied.clip, {
     body: (n) => {
@@ -126,7 +133,7 @@ export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Ca
       const name = there?.ok ? there.ships.ships.find((x) => x.construct === a)?.name : undefined;
       return `Players do not know of ${name || scene.subjects.find((x) => x.address === a)?.label || "what this card shows"}, and this card is of it. Press its eye to show it to them first.`;
     }
-    const told = speaksOf([b.name], left);
+    const told = speaksOf([b.name], [...left, ...spoken]);
     if (told) return `Players do not know of ${told}, and this card's name speaks of it. Rename the card, or press the eye to show it to them first.`;
   } else {
     for (const [a, id] of beside?.names ?? []) if (await hides(a)) secret.push(beside!.ships!.list.find((s) => s.id === id)?.name ?? "a ship");

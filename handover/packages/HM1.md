@@ -79,8 +79,8 @@ Alex, 13:23: "you can show ships in situ now". A postcard taken beside a craft (
 
 **What only the game master knows** (28 Dec, with the table secrets work). A card is opened by anyone, and a placed craft starts known only to the game master, so a card is held against `known_to` before it goes (`card-secrets.ts`).
 
-- While players are connected a card goes as they know the place. Otherwise Send names what only the game master knows and has a box to leave it out.
-- Left out means: the craft or world, its name, address, design and log; any fact or log piece on a known craft that names it; any fact kept back from players; and the kept picture, since it may show it.
+- While players are connected a card goes as they know the place. Otherwise Send names what only the game master knows and leaves it out unless they untick the box.
+- Left out means: the craft or world, its name, address, design and log; any fact or log piece on a known craft that names it; any fact kept back from players; and the kept picture, if anything players do not know of is in it or stands on the world it is of.
 - A card that is of a hidden thing, or whose name speaks of it, is refused until the thing is shown. A lookup that fails counts as hidden.
 - Save picture saves what is on the screen, so it says first what players do not know of and saves on the second press.
 - Not covered: a hidden thing drawn in a picture the game master has already sent, or words they write on the back.
