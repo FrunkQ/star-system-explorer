@@ -47,6 +47,8 @@ test("the meter reads the stars in the frame, and near the target its light alon
   near(at(0.001) / at(0.01), 100, 0.01, "inverse square");
   // Looking away from everything there is nothing to read.
   assert.deepEqual(wayMeter(w, [0, -20, 0], { ...view, forward: [0, -1, 0] }), { stars: 0, target: 0 });
+  // As the camera goes over to its world the target leaves the picture, and the exposure is held.
+  near(wayMeter(w, [0.05, -0.01, 0], view).target / at(0.01), 1, 1e-6, "off to the side it counts as ahead");
   // A star flown past a thousandth of a parsec off is thousands of times brighter than the gas, and still counts for little.
   const gas = 1e-4;
   const past: Vec3 = [0, w.at_pc[3 * w.address.indexOf("behind") + 1]! - 1e-3, 0];

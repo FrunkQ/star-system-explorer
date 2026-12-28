@@ -42,7 +42,7 @@
   import { Segmented } from "../../../chart-grammar/src/index.ts";
   import { savePref } from "../prefs.ts";
   import { SPACE_CSS, type WayFrame, type WayPlace } from "../../../renderer/src/index.ts";
-  import { REDUCED_FADE_S, ROOM_DIP_S, aloneFrom, arrival, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, DEFAULT_GOOD, type RungAim, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, type MarkGoal, markGoalAt, markOf, towardAt, type Turn3, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, rungRank, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { REDUCED_FADE_S, ROOM_DIP_S, aloneFrom, OVER_TO_WORLD, overToWorld, starAside, worldIn, arrival, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, DEFAULT_GOOD, type RungAim, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, type MarkGoal, markGoalAt, markOf, towardAt, type Turn3, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, rungRank, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -327,6 +327,10 @@
     if (webBehind && i === clusterAt - 1) return camOf(clusterAt)?.opacity ?? 0;
     if (webBehind && i === clusterAt) return (1 - (camOf(clusterAt - 1)?.opacity ?? 0)) * (camOf(clusterAt)?.opacity ?? 0);
     if (arrives > 0 && i === galaxyAt) return Math.max(own(i), arrives);
+    if (i === discAt && roomShows && plan) {
+      const k = worldIn(frame!.width_m, far_m, aloneFrom(plan, roomFirst));
+      if (k !== null) return 1 - k;
+    }
     return own(i);
   };
   /** Local stars has no layer of its own beside the galaxy's. */
@@ -337,7 +341,13 @@
   const homeHanded = $derived(galaxyAt >= 0 && (shown(galaxyAt) || shown(starsAt)) ? 1 : arrives);
   const layerZ = (i: number) => (webBehind && i === clusterAt - 1 ? 0 : Math.max(layerOrder(i), i === discAt ? layerOrder(starsAt) : -1) + 1);
   /** The camera our galaxy is seen by: its own level's, or before that the galaxies nearby's, which it is among. */
-  const galaxyCam = (i: number): JourneyCamera | null => (camOf(i) ? camFor(i) : camOf(starsAt) ? camFor(starsAt) : arrives > 0 ? { ...camOf(clusterAt)!, entry: i, rung: "galaxy" } : camFor(i));
+  /** The star slides off to its own side as the camera goes over to its world, while its picture still shows. */
+  const aside = (c: JourneyCamera): JourneyCamera => {
+    const at = roomShows && apart ? roomCam(frame!, roomEntry) : null;
+    const [x, y] = at ? starAside(at, [...apart!], frame!.width_m) : [0, 0];
+    return x || y ? { ...c, pan: [(c.pan?.[0] ?? 0) + x, (c.pan?.[1] ?? 0) + y] } : c;
+  };
+  const galaxyCam = (i: number): JourneyCamera | null => (camOf(i) ? (i === starsAt ? aside(camFor(i)!) : camFor(i)) : camOf(starsAt) ? aside(camFor(starsAt)!) : arrives > 0 ? { ...camOf(clusterAt)!, entry: i, rung: "galaxy" } : camFor(i));
   const restsNow = $derived(!playing || !!frame?.done || (!!frame?.stop && released <= (plan?.stops.filter((s) => s.hold_s === null).indexOf(frame.stop!) ?? -1)));
   const picture = (i: number): "proper" | "coarse" | "hold" => {
     const p = levelShows(ready[i], how, showed[i] ?? null, restsNow);
@@ -388,7 +398,7 @@
     const worldly = !handover && plan.path.some((e) => rungRank(e.rung) > rungRank("system"));
     return [
       ...(galaxyAt >= 0 && leaves ? [{ name: galaxy, within: "", size_m: GALAXY_M, until_m: leaves }] : []),
-      ...(goes!.star && worldly ? [{ name: goes!.star, within: galaxy, size_m: 0, until_m: Math.max(systemStop_m, RUNG_INFO.system.stop_m) }] : []),
+      ...(goes!.star && worldly ? [{ name: goes!.star, within: galaxy, size_m: 0, until_m: far_m > 0 ? far_m * Math.sqrt(OVER_TO_WORLD[0] * OVER_TO_WORLD[1]) : Math.max(systemStop_m, RUNG_INFO.system.stop_m) }] : []),
       last,
     ];
   });
@@ -400,11 +410,16 @@
     if (plan.travel && last === "galaxy" && !handover) return `fly along the strands to ${ours}`;
     return `${plan.travel ? `fly along the strands to ${ours}, then ` : ""}travel down to ${handover ? "the place" : RUNG_WORDS[last].toLowerCase()}`;
   });
+  /** Where the world gone to lies from its star, m (the room says, once drawn): the camera goes over from the one to the
+   * other on the way down, and the name with it. */
+  let apart = $state.raw<readonly [number, number, number] | null>(null);
+  const far_m = $derived(apart ? Math.hypot(...apart) : 0);
   let roomEl = $state<HTMLDivElement | null>(null);
   let roomBox = $state.raw<ReturnType<NonNullable<JourneyRoom["box"]>>>(null);
   $effect(() => {
     void [roomScreen, box, boxH, clock, ready];
     roomBox = roomFirst >= 0 && proper(roomFirst) ? (room?.box?.() ?? null) : null;
+    apart = (roomFirst >= 0 && proper(roomFirst) ? room?.apart?.() : null) ?? untrack(() => apart);
   });
   /**
    * Where the picture is on the page: its middle, and how many pixels the journey's width covers. The square for the levels
@@ -439,7 +454,7 @@
   let way = $state.raw<WayFrame | null>(null);
   /** The star flown to fills its circle by its glare long before by its size: from so many pixels of light, and to. */
   const GLARE = [150, 600] as const;
-  const glare = $derived(way && layerShown(discAt) && !roomShows ? 1 - eased(Math.log(way.target / GLARE[0]) / Math.log(GLARE[1] / GLARE[0])) : 1);
+  const glare = $derived(way && layerShown(discAt) ? 1 - eased(Math.log(way.target / GLARE[0]) / Math.log(GLARE[1] / GLARE[0])) : 1);
   /** Why the picture's exposure is what it is, among the gas and the stars: the camera's own meter says which (GZ7). */
   const lightLine = $derived.by(() => {
     if (!way || !frame || !layerShown(discAt) || (shown(galaxyAt) && galaxyAt > 0 && shown(galaxyAt - 1)) || roomShows) return null;
@@ -457,7 +472,14 @@
     const x = midX + at[0] * px;
     const on = markGoalAt(goals, frame.width_m, px);
     if (!on) return null;
-    return { x, y: midY - at[1] * px, name: on.goal.name, within: go && go.to_go_mpc > 1 ? `${say(go.to_go_mpc * 1e6 * constant("pc"), "length", { class: "galaxy" }, { depth: "curious", sig: 2 }).text} to go` : on.goal.within, ring: on.ring * glare, label: on.label, flip: x > box * 0.62 };
+    // Between the star and its world the middle of the picture is neither: no name until the camera has gone over.
+    const over = far_m > 0 && roomShows ? overToWorld(frame.width_m, far_m) : 0;
+    // (A view framed on a world of the system it was opened for has no goal of its own: its own names say what it is.)
+    const named = goals.length > 1 && goals.at(-2)!.name === goes?.star;
+    const there = 1 - Math.min(1, 8 * over * (named ? 1 - over : 1));
+    // The circle has gone once the star's glare filled it, and does not come back on the system's own screen.
+    const filled = way && roomShows && !(named && on.goal === goals.at(-1)) ? 0 : glare;
+    return { x, y: midY - at[1] * px, name: on.goal.name, within: go && go.to_go_mpc > 1 ? `${say(go.to_go_mpc * 1e6 * constant("pc"), "length", { class: "galaxy" }, { depth: "curious", sig: 2 }).text} to go` : on.goal.within, ring: on.ring * filled * there, label: on.label * there, flip: x > box * 0.62 };
   });
 
   // A players' screen (TL5): its readiness goes to the GM's light, and the GM's Play starts it (once per Play).

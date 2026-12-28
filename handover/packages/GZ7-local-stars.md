@@ -115,3 +115,17 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
 - **Pale and brown discs (19 to 21 s).** Blue nebulae waiting for their detail: the picture asked for three times the 1,200
   near clouds there is room for, so every kind waited until it was three times larger. Gas now starts at 0.2 of its distance
   and nebulae split 3 and 2 times, not 4. The wait at the end of the zoom is about 2.8 times; one or two faint discs are left.
+- **No stars in the last seconds (27.5 to 30.4 s).** The system's own sky was asked for behind every picture of the way, so
+  it came after the zoom was over. The zoom now reads it into the app's store in its own turn before it leaves
+  (`SkyStore.until(..., soon)`, `readWayStars`).
+- **The sky swung round in a second (26.25 to 27.3 s).** The turn to the system's own axes went by the picture's width, and a
+  gap crossed in one fade is four factors of ten in a moment. It now goes by how far the zoom has gone as it is travelled
+  (`aimAt`, `gone`).
+- **The ring came back on the star.** It goes when the star's glare fills it, and that was forgotten once the system's
+  screen showed.
+- **The planet showed in the middle of its star's glare.** The way in is aimed at the star, and a view framed on the world
+  came in on top of it. The camera now goes over from the star to its world between 6 and 1.2 times their distance
+  (`OVER_TO_WORLD`, chosen for the eye), the star slides off to its true side (`starAside`), and a view that can only show
+  the world comes in after that (`worldIn`). The name goes while the middle of the picture is neither.
+  A star out of the picture was not metered, so the gas lit up in one picture as it left: the exposure is now held
+  (`wayMeter`).
