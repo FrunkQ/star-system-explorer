@@ -31,7 +31,7 @@
   import { PLAYER_STACK, ScreenRuntime } from "../../views/player-stack/src/index.ts";
   import { themeCss } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES, PLAYER_THEMES, filterLayers } from "../../skins/player/src/index.ts";
-  import { FilterChain, Segmented, onPhone, opensFrom } from "../../chart-grammar/src/index.ts";
+  import { crtGlass, curvedGlass, FilterChain, GlassSlider, Segmented, onPhone, opensFrom } from "../../chart-grammar/src/index.ts";
   import { PartyShipCard } from "../../views/manifest/src/index.ts";
   import { deliver, deliverOut } from "../../chart-grammar/src/deliver.ts";
   import { resolveDelivery, type DeliveryPlan } from "../../ui-contract/src/index.ts";
@@ -505,6 +505,8 @@
     savePref("perf.readout", perfOn ? "on" : "off");
   });
   const layers = $derived(filterLayers(themeDoc.filters, { reducedMotion: media("(prefers-reduced-motion: reduce)"), off: !effects || media("(prefers-contrast: more)") }));
+  /** A CRT look bends its picture (Alex, 27 Dec 2026), as much as this device's own slider says. */
+  const glass = $derived(layers.some((l) => l.kind === "glass") ? crtGlass.strength : 0);
   const rootFx = $derived(layers.map((l) => l.root).join(" "));
   // Screen delivery (atlas design 11A.4a, AT15a): the picture arrives and leaves in the look's own way. Power on when
   // the screen first shows a picture or a hold is released; Arrive for each new send (in full the first time); Power
@@ -631,6 +633,7 @@
           <select bind:value={symbology}>{#each SHIPPED as d (d.id)}<option value={d.id}>{d.name}</option>{/each}</select>
         </label>
         {#if themeDoc.filters?.length}<label class="pick"><input type="checkbox" bind:checked={effects} /> Screen effects</label>{/if}
+        {#if layers.some((l) => l.kind === "glass") || watching}<span class="pick"><GlassSlider /></span>{/if}
         <label class="pick" title="Time this device, for the minimum spec; nothing is sent"><input type="checkbox" bind:checked={perfOn} data-perf-switch /> Performance</label>
       {/snippet}
       {#snippet controls()}
@@ -706,10 +709,12 @@
   {:else if !scene || !checked?.ok}
     <main class="problem" aria-busy="true"><p data-join-words>{say(words.waiting)}</p><p class="alpha" data-alpha>An alpha preview of what is coming. To use Star System Explorer for real today, use <a href={V3_URL} target="_blank" rel="noopener">version 3 ›</a></p></main>
   {:else}
+    <div class="tube" use:curvedGlass={{ strength: glass, presses: true }}>
     {#key vocabId}
       <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} data-freedom={freedom}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} picture={seatSystem ? () => seatSystem.picture : undefined} {ground} shown={shownNow} {controlSet} still={clean} {freedom} {places} {...bare ? {} : { frame: (f: SeatFill | null) => (fill = f), ownView: () => seatView, panel: panelHead, ...(canAsk ? { foot: askGm } : {}) }} bind:panelOpen bind:selection /></main>
       {#if bare}{@render steeredNotes()}{/if}
     {/key}
+    </div>
     {#if sayWords && sayHidden !== sayWords}
       <!-- A Read aloud sent to screens (PB6, design 4.3): plain words on a card over the picture. The player may put it away; new words bring it back. -->
       <aside class="say-card" data-say role="status" aria-live="polite">
@@ -884,6 +889,16 @@
     background: var(--sse-ground-raised);
     color: var(--sse-ink);
     font: inherit;
+  }
+  /* What a CRT look bends: the picture, not the frame round it. */
+  .tube {
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+  }
+  .page:not(.bare) .tube {
+    position: absolute;
+    inset: 0;
   }
   .grid {
     padding: 20px 24px;

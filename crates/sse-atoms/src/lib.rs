@@ -1365,6 +1365,16 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("flight.ballistic_coefficient", "a craft's mass over its drag area"),
     ("flight.speed_left", "speed a craft has left after the air below it"),
     ("flight.steady_fall", "speed at which drag holds a falling craft steady"),
+    // Steady burns from a drift (VS2).
+    ("flight.miss", "how far off a ship would be if it only drifted"),
+    ("flight.speed_change", "change of speed a course asks for, along one direction"),
+    ("flight.flight_time", "time a flight takes"),
+    ("flight.push", "steady push of a drive along one direction"),
+    ("flight.speed_along", "speed of a craft along one direction"),
+    ("flight.time_since", "time since a push started"),
+    ("flight.way", "distance a craft moves along one direction"),
+    ("flight.proper_speed", "way covered per second of the craft's own clock, in light speeds"),
+    ("flight.ship_time", "time aboard a craft"),
     // The climb from a pad to orbit (track LP).
     ("launch.air_pressure", "pressure of the air around the nozzle"),
     ("launch.air_heat_capacity", "heat to warm a kilogram of the air by one kelvin at steady pressure"),
@@ -1657,6 +1667,17 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("planet.insolation_earths", "starlight on a world, against Earth's today"),
     // RB6: formation's laws moved out of Rust (collisions, leftovers, early life, classic Accrete).
     ("belt.size_slope", "how steeply numbers climb toward small sizes"),
+    // RB6b: secular orbit change
+    ("secular.angle", "an angle, in radians"),
+    ("secular.lost", "one when no orbit is left, zero otherwise"),
+    ("secular.near_ratio", "the inner orbit over the outer one"),
+    ("secular.rate", "how fast an orbit slowly turns, in radians a year"),
+    ("secular.weight", "how much a world counts in the sum of angular momentum"),
+    ("secular.x", "an orbit's stretch as Poincare's x, 0 for a circle"),
+    ("secular.x_squared", "an orbit's stretch, counted so that angular momentum adds up: the square of Poincare's x, 0 for a circle and 2 for a fall to the star"),
+    ("secular.y", "an orbit's tilt as Poincare's y, 0 for a flat one"),
+    ("secular.y_squared", "an orbit's tilt, counted so that angular momentum adds up: the square of Poincare's y"),
+    ("secular.years", "a time, in years"),
     ("weather.torn", "1 when a band's shear tears an eddy apart, 0 when it holds a steady shape"),
     ("weather.deck_pressure", "pressure inside a cloud deck (Pa)"),
     ("weather.deck_thickness", "a cloud deck's thickness (m)"),
@@ -1679,7 +1700,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("weather.deck_scale_heights", "a cloud deck's thickness in pressure scale heights"),
     ("weather.overturn_rate", "how fast air rising and sinking through a cloud deck replaces it (s⁻¹)"),
     // P1: giants' cloud decks from their gas mix (formulas/weather.json).
-    ("atmosphere.skin_temperature", "temperature of the thin air above a giant's clouds, where it stops cooling with height (K)"),
+    ("atmosphere.skin_temperature", "temperature of the thin air above the weather, where it stops cooling with height (K)"),
     ("atmosphere.kappa", "the air's gas constant over its heat capacity, R / c_p: how fast rising air cools"),
     ("model.sedimentation_efficiency", "how fast a cloud's particles fall against how fast the air mixes them (f_sed)"),
     ("weather.eddy_diffusivity", "how fast rising heat mixes the air up and down (m²/s)"),

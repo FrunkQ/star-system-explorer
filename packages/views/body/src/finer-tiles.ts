@@ -233,13 +233,24 @@ const idle = (now: number) => now - lastInput >= IDLE_MS;
 /** Warming allowed now: idle, the depth allows it, the device is not held back (warmPlan's rules), and no live view (Land) holds it (settle.ts `holdBackground`). */
 const mayWarm = (now: number) => idle(now) && depth.warm && !(host.hot || host.data_saver || host.memory_over) && !backgroundHeld();
 
+/** OB1: worlds in view whose first face is being read now. */
+let facesInView = 0;
+/** A world in view is having its first face read: nothing is read ahead until the release is called (twice lets go once). */
+export function readingInView(): () => void {
+  facesInView++;
+  let held = true;
+  return () => {
+    if (held) (held = false), facesInView--;
+  };
+}
+
 /**
  * May a world off screen (or a speck) have its first face read now? Only on the same terms as warming (quiet for
- * IDLE_MS, the depth allows it, the device not held back) and with no world on screen waiting for finer ground, so
+ * IDLE_MS, the depth allows it, the device not held back) and with no world on screen waiting for its first face or finer ground, so
  * the worlds in view, and any other kernel read, never queue behind a world nobody is looking at.
  */
 export function mayReadAhead(now = performance.now()): boolean {
-  return mayWarm(now) && ![...jobs.values()].some((j) => j.px > 0);
+  return mayWarm(now) && facesInView === 0 && ![...jobs.values()].some((j) => j.px > 0);
 }
 
 function pick(now: number): Job | null {

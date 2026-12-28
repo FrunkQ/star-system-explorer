@@ -44,6 +44,16 @@ fn store_of(r: &sse_reference::Reference, fuel: &str) -> Option<Vec<StoredPart>>
     (!out.is_empty()).then_some(out)
 }
 
+/// How cold a fuel is kept: that of its reactant that takes the most room,
+/// where the sheet says.
+fn stored_k(r: &sse_reference::Reference, fuel: &str) -> Option<f64> {
+    let room = |s: &sse_nav::mix::Store| s.share / s.kg_m3;
+    sse_nav::mix::stores(r, fuel)?
+        .iter()
+        .max_by(|a, b| room(a).total_cmp(&room(b)))?
+        .at_k
+}
+
 fn alloy_of(r: &sse_reference::Reference, id: &str) -> Option<Alloy> {
     let a = row(r, "mixtures", id)?;
     let num = |k: &str| a.get(k).and_then(|x| x["v"].as_f64());
@@ -164,6 +174,11 @@ pub(crate) fn answer(
         let jets = build::jets(r, parts);
         if !jets.is_empty() {
             out["jets"] = json!(jets);
+        }
+        let cold = |fuel: &str| stored_k(reference, fuel);
+        let skins = sse_nav::skins::skins(r, parts, needs.radiator_k, &cold);
+        if !skins.is_empty() {
+            out["skins"] = json!(skins);
         }
     }
     if let Some(t) = totals {

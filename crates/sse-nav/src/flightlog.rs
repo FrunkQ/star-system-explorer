@@ -157,15 +157,18 @@ pub enum Course {
         #[serde(default, skip_serializing_if = "is_zero")]
         to_off_m: V3,
     },
-    /// A torch flight (TV1): a straight line from `from_m` to `to_m` in the
-    /// star's frame, at a steady `accel_m_s2` for `burn_s`, a coast, and the
-    /// same braking at the end. The star's pull is checked by the planner,
-    /// not followed here (fudge register: "torch flights fly straight").
-    Torch {
+    /// A torch flight (TV1, VS2): two steady burns. The craft is at `from_m`,
+    /// moving at `v_m_s` (its world's own speed, or a drift's), when the
+    /// first starts. `first_m_s2` for `burn_s`, a coast, and `second_m_s2`
+    /// for `burn_s` up to the piece's end, where it meets `to` at its speed.
+    /// The star's pull is checked by the planner, not followed here (fudge
+    /// register: F-VS2-two-burns).
+    TwoBurns {
         from_m: V3,
-        to_m: V3,
-        accel_m_s2: f64,
+        v_m_s: V3,
         burn_s: f64,
+        first_m_s2: V3,
+        second_m_s2: V3,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         to: Option<String>,
     },
@@ -471,10 +474,16 @@ pub struct At {
     /// leg says enough to work it out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub progress: Option<f64>,
-    /// Off any system (adrift between the stars): its place in the galaxy
+    /// Off any system (flying or adrift between the stars): its place in the galaxy
     /// frame at this second, parsecs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub at_pc: Option<V3>,
+    /// Off any system: how it moves in that frame, km/s against the stars.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub v_km_s: Option<V3>,
+    /// Faster than light: how many times the speed of light it covers the way at.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub times_light: Option<f64>,
 }
 
 /// Where bodies are: the star at the origin, each body on its orbit.
@@ -586,6 +595,8 @@ impl FlightLog {
                 mark: None,
                 progress: None,
                 at_pc: None,
+                v_km_s: None,
+                times_light: None,
                 words: if before {
                     "before its log begins".into()
                 } else {
@@ -602,6 +613,8 @@ impl FlightLog {
             words,
             progress: None,
             at_pc: None,
+            v_km_s: None,
+            times_light: None,
         };
         let t = Instant::seconds(t_s);
         match &p.state {
@@ -617,6 +630,8 @@ impl FlightLog {
                         words: format!("in orbit around {}", eph.name_of(around)),
                         progress: None,
                         at_pc: None,
+                        v_km_s: None,
+                        times_light: None,
                     }
                 }
                 None => blank(
@@ -651,6 +666,8 @@ impl FlightLog {
                                     words: format!("on its way to {to}, solved to arrive on time"),
                                     progress: None,
                                     at_pc: None,
+                                    v_km_s: None,
+                                    times_light: None,
                                 }
                             }
                             None => blank(
@@ -687,6 +704,8 @@ impl FlightLog {
                         },
                         progress: None,
                         at_pc: None,
+                        v_km_s: None,
+                        times_light: None,
                     },
                     None => blank("course", None, "on a planned course".into()),
                 }
@@ -705,6 +724,8 @@ impl FlightLog {
                     },
                     progress: None,
                     at_pc: None,
+                    v_km_s: None,
+                    times_light: None,
                 }
             }
             State::Aloft { body, p_bar, .. } => {
@@ -722,6 +743,8 @@ impl FlightLog {
                     ),
                     progress: None,
                     at_pc: None,
+                    v_km_s: None,
+                    times_light: None,
                 }
             }
             State::Docked { to } => blank("docked", Some(to.clone()), format!("docked with {to}")),
@@ -737,11 +760,22 @@ impl FlightLog {
                 },
             ),
             State::Course {
-                course: c @ (Course::Coast { .. } | Course::Torch { .. } | Course::Spiral { .. }),
+                course: c @ (Course::Coast { .. } | Course::TwoBurns { .. } | Course::Spiral { .. }),
             } => crate::flightplan::at_solved(c, p, t_s, eph),
             State::BetweenStars { leg } => {
                 let mut a = blank("between_stars", None, "between stars".into());
-                a.progress = crate::flightplan::star_progress(leg, p, t_s);
+                a.progress = crate::flightplan::star_progress(leg, p, t_s).map(|x| x.0);
+                if let Some((at, v)) = crate::flightplan::star_place(leg, p, t_s) {
+                    a.at_pc = Some(at);
+                    a.v_km_s = Some(v);
+                }
+                if let Some(x) = crate::flightplan::faster_than_light(leg, p, t_s) {
+                    a.words = format!(
+                        "between stars, at {} times light",
+                        crate::ftl::light_words(x)
+                    );
+                    a.times_light = Some(x);
+                }
                 a
             }
             State::Adrift {
@@ -760,6 +794,7 @@ impl FlightLog {
                 };
                 let mut a = blank("adrift", None, words);
                 a.at_pc = Some(adrift_at(at_pc, v_km_s, *epoch_s, t_s));
+                a.v_km_s = Some(*v_km_s);
                 a
             }
             State::Track { file } => blank("track", None, format!("on a recorded track ({file})")),

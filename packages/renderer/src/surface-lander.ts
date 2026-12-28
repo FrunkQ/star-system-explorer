@@ -9,6 +9,7 @@
 // sized from its height alone. Where the lander is the party's own ship (LR6b), the caller passes the ship's model
 // (ship-mesh.ts `shipMesh`, from its design) and its style's albedos as `ship`: it stands on its tail, its drive
 // down, at its own length, its lamps on its sides near the ground.
+import { createWireShapes, wireAskKey, type WireAsk, type WirePaint } from "./gpu-wire-shapes.ts";
 import type { SurfaceLook } from "./materials/gpu-material.ts";
 import { flashAt, hueOf, chartMaterials, outline } from "./ground-built.ts";
 import type { ShipLamp } from "./running-lights.ts";
@@ -95,6 +96,8 @@ export interface LanderPaint {
   ink: Node<"vec4">;
   /** The diagram's paper: what fills a thing drawn as an outline there. */
   paper: Node<"vec4">;
+  /** The Wireframe looks' (gpu-wire-shapes.ts). */
+  wire: WirePaint;
   /** What a clear pane sends back, its share as the opacity. */
   glass?: Node<"vec4">;
 }
@@ -107,7 +110,8 @@ export interface LanderOnGround {
    * Seen from `aboard`, its own bow wave and flames are the window's to draw (gpu-window.ts), and a screen that draws
    * the ground in lines draws none of the ship round the eye.
    */
-  place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null, aboard?: boolean): void;
+  /** `wire`: which Wireframe look, in that style. */
+  place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null, aboard?: boolean, wire?: WireAsk): void;
   /** The lamps' places in the site's frame, for tests and marks: a tail lander's five stock ones, then its own. */
   lamps(): [number, number, number][];
   /** Its base in the site's metres: the middle of the face its engines are on, and how wide. */
@@ -483,11 +487,14 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   const tilt = new Quaternion();
   /** The lander's own frame in the site's metres (for its lamps' places). */
   const frame = new Matrix4();
-  const paintFor = (l: string) => {
-    for (const p of parts) p.mesh.material = l === "true" ? (p.dressed ?? p.lit) : l === "wireframe" ? inkWire : p.lamp ? inkMat : paper;
-    for (const p of ownParts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : p.lamp ? inkMat : paper;
-    for (const p of [...parts, ...ownParts]) if (!p.lamp) outline(p, inkLine, l === "3d");
-    for (const p of flown) p.mesh.material = l === "true" ? p.lit : l === "wireframe" || p.glows ? inkWire : inkMat;
+  const wires = createWireShapes(paint.wire);
+  const paintFor = (l: string, wire: WireAsk) => {
+    const wear = (mesh: Mesh, other: Material, glows = false) => (l === "wireframe" ? wires.show(mesh, wire, glows) : wires.leave(mesh, other));
+    for (const p of [...parts, ...ownParts]) {
+      if (!p.lamp) outline(p, inkLine, l === "3d");
+      wear(p.mesh, l !== "true" ? (p.lamp ? inkMat : paper) : (("dressed" in p ? p.dressed : undefined) ?? p.lit));
+    }
+    for (const p of flown) wear(p.mesh, l === "true" ? p.lit : p.glows ? inkWire : inkMat, p.glows);
   };
   return {
     group,
@@ -550,7 +557,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       lampR = on ? lr : 0;
       for (const q of ownParts) if (q.lamp) q.mesh.scale.setScalar(lampR * q.lamp);
     },
-    place(eye, l, t_s = null, aboard = false) {
+    place(eye, l, t_s = null, aboard = false, wire = { look: "lines" }) {
       if (!pose) return;
       group.visible = pose.height_m > 0 && !(aboard && l !== "true");
       flight.visible = !!pose.flight && !aboard;
@@ -562,7 +569,8 @@ export function createLander(paint: LanderPaint): LanderOnGround {
         const dot = (LAMP_DOT * group.position.length()) / group.scale.x;
         for (const q of ownParts) if (q.lamp && q.small) q.mesh.scale.setScalar(Math.max(lampR * q.lamp, dot));
       }
-      if (l !== look) ((look = l), paintFor(l));
+      const now = l === "wireframe" ? `${l}|${wireAskKey(wire)}` : l;
+      if (now !== look) ((look = now), paintFor(l, wire));
     },
     lamps() {
       if (!pose) return [];
@@ -581,6 +589,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       for (const b of bodies) b.dressed?.dispose();
       stockPaint?.dispose();
       for (const g of geoms) (disposeWireEdges(g), g.dispose());
+      wires.dispose();
       for (const m of [hullTrue, legTrue, lampMat, inkMat, inkWire, paper, inkLine, faceMat, sheathMat, flameMat, clothMat]) m.dispose();
     },
   };

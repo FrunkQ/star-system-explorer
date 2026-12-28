@@ -77,23 +77,39 @@ fn a_torch_burns_out_and_brakes_and_coasts_between() {
     let s = at(&mut k, go + 600);
     let (r, v, along) = (
         v3(&s["near"]["r_m"]),
-        v3(&s["v_m_s"]),
+        v3(&s["near"]["v_m_s"]),
         v3(&s["burn"]["along"]),
     );
     assert_eq!(s["near"]["with"], "Earth", "just gone: {s}");
     assert!(dot(r, r).sqrt() < 1e8, "{s}");
     assert!((dot(along, along) - 1.0).abs() < 1e-9, "{s}");
+    // It keeps Earth's motion (VS2), so it speeds up as seen from Earth, not always as seen from the Sun.
     assert!(dot(v, along) > 0.0, "speeding up: {s}");
+    assert_eq!(s["words"], "under thrust on its way to Mars", "{s}");
     let s = at(&mut k, b - 600);
     assert_eq!(s["near"]["with"], "Mars", "{s}");
     assert!(
         dot(v3(&s["v_m_s"]), v3(&s["burn"]["along"])) < 0.0,
         "its engines ahead of it: {s}"
     );
-    let s = at(&mut k, go + (b - go) / 2);
-    assert_eq!(s["near"]["with"], "star", "{s}");
-    assert!(s["burn"].is_null(), "it coasts at 1 g to spare: {s}");
+    // Three days to Mars take 1.8 g, more than the 1 g it has: it burns the whole way, and at the middle it turns over.
+    let half = go + (b - go) / 2;
+    let push = |k: &mut Kernel, t: i64| {
+        let s = at(k, t);
+        assert_eq!(s["near"]["with"], "star", "{s}");
+        dot(v3(&s["v_m_s"]), v3(&s["burn"]["along"]))
+    };
+    assert!(push(&mut k, half - 600) > 0.0);
+    assert!(push(&mut k, half) < 0.0 && push(&mut k, half + 600) < 0.0);
     assert!(at(&mut k, b + D)["burn"].is_null(), "parked at Mars");
+    // With 3 g it has push to spare, so it coasts between two short burns.
+    let mut k = flown(None, "torch", a, b, 3.0);
+    for t in [half - 3 * 3600, half, half + 3 * 3600] {
+        let s = at(&mut k, t);
+        assert_eq!(s["words"], "coasting on its way to Mars", "{s}");
+        assert!(s["burn"].is_null(), "{s}");
+    }
+    assert!(!at(&mut k, go + 600)["burn"].is_null() && !at(&mut k, b - 600)["burn"].is_null());
 }
 
 #[test]

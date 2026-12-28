@@ -29,7 +29,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
-  import { lightsSetting, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckSeen, groundWeather, showerOver, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow } from "../../../renderer/src/index.ts";
+  import { lightsSetting, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckSeen, groundWeather, showerOver, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
   import { spanWords } from "../../../ui-contract/src/index.ts";
@@ -46,7 +46,7 @@
   import FilmHud from "./FilmHud.svelte";
   import BuiltNames from "./BuiltNames.svelte";
   import { filterLayers } from "../../../skins/player/src/filters.ts";
-  import { DAY_S, FilterChain, InfoPanel, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
+  import { crtGlass, curvedGlass, DAY_S, FilterChain, GlassSlider, InfoPanel, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
   import { hearHere } from "../../../sound/src/here.ts";
   import ListenPanel from "../../../sound/src/ListenPanel.svelte";
   import { landerHull } from "../../../sound/src/lander-hull.ts";
@@ -1516,6 +1516,13 @@
   const siteZ = $derived(near ? groundHeightAt(near, 0, 0) : 0);
   /** The cloud and the falling drops as the picture draws them (WX1). */
   const skyHere = $derived(steamOver(siteZ) ?? groundWeather(weatherHere, siteZ, cloudPatch));
+  /** What is falling here, for the looks that say it instead of drawing it (Alex, 27 Dec 2026: "crt or diagram view would not
+   * show rain - rather an [TEXT] or icon respectively"); null above the cloud it falls from. */
+  const fallingHere = $derived.by(() => {
+    const now = weatherHere?.now;
+    if (!skyHere?.falls || !now || (tel && skyHere.deck && tel.altitude_m > skyHere.deck.lift_m)) return null;
+    return { name: fallingName(now.falling, now.falling_of), flakes: skyHere.falls.kind === "snow" };
+  });
   const lightningHere = $derived(lightningAsk(weatherHere, skyHere, siteZ, subject?.address ?? ""));
   const calm = reducedMotion();
   const roughness = $derived(plan?.site.roughness_m ?? 1);
@@ -2897,7 +2904,7 @@
   function moving(): boolean {
     // A film steps the clocks itself: between its pictures nothing moves, so each comes to rest and its edges are smoothed.
     if (phase === "down" && clockFilmed !== null && (starFilmed !== null || !starStirs)) return bakingNow;
-    const on = phase === "flying" || (phase === "down" && ((starStirs && pictureWhole) || WALK_KEYS.some((k) => held.has(k)) || !!seaNow || !!skyHere?.falls || !!lightningHere || (landerLit && !calm && !stopped() && look === "true" && (landerShip?.belly?.lamps ?? landerShip?.lamps ?? []).some((l) => l.flash_s)) || (builtLit && !calm && !stopped() && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
+    const on = phase === "flying" || (phase === "down" && ((starStirs && pictureWhole) || WALK_KEYS.some((k) => held.has(k)) || !!seaNow || (look === "true" && !!skyHere?.falls) || !!lightningHere || (landerLit && !calm && !stopped() && look === "true" && (landerShip?.belly?.lamps ?? landerShip?.lamps ?? []).some((l) => l.flash_s)) || (builtLit && !calm && !stopped() && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
     if (!on) last = 0;
     return on;
   }
@@ -2911,7 +2918,7 @@
   });
   // What the picture is drawn from: any change draws it again (frames that run on read the rest themselves).
   $effect(() => {
-    void [phase, look, shown.ev, shown.wire, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, starLive, site, near, mid, far, plan, track, clockOfFilm, filmChoice, pace, flightS, openings, siteStars, siteDome, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, roughness, w, h, carry, placed, lightParts, ctx?.workspace.clock?.rate];
+    void [phase, look, shown.ev, shown.wire, shown.wireDetail, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, starLive, site, near, mid, far, plan, track, clockOfFilm, filmChoice, pace, flightS, openings, siteStars, siteDome, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, roughness, w, h, carry, placed, lightParts, ctx?.workspace.clock?.rate];
     untrack(() => groundStage)?.invalidate();
   });
   // All read and laid for the date after the last frame of it was drawn: one more, so the page can say it is whole.
@@ -2999,7 +3006,7 @@
       const rock = calm ? { pitch: 0, roll: 0 } : rockNow(felt, swung);
       craft = { ...steady, up: rocked(steady.up, steady.heading, steady.up, rock) };
       const stand = standBy();
-      const v = filmView(camera, { at: craft.at, height_m: landerSize || 3, ...(landerShip?.belly ? { mid_m: landerH / 2, windscreen: onCraft(craft.at, craft.heading, craft.up, ...landerShip.belly.bow) } : {}), heading: craft.heading, radius_m: world.radius_m, stand, ground: heightFar }, cut?.share ?? 0);
+      const v = filmView(camera, { at: craft.at, height_m: landerSize || 3, ...(landerShip?.belly ? { mid_m: landerH / 2, windscreen: onCraft(craft.at, craft.heading, craft.up, ...landerShip.belly.bow) } : {}), heading: craft.heading, radius_m: world.radius_m, stand, ground: heightFar }, shotShare(filmChoice, cut, flyU));
       // From the window the whole view turns with the hull. A jolt rattles what flies with the craft, never the ground's own camera.
       const aboard = camera === "window";
       const turn = (d: [number, number, number]) => (aboard ? rocked(d, steady.heading, v.up, rock) : d);
@@ -3290,6 +3297,7 @@
       ...(q ? { quality: { ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}), ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}), render_scale: q.render_scale, ...(step ? { accumulate: step.k, jitter: step.jitter } : {}) } } : {}),
       look: lookNow,
       wire: wireNow,
+      ...(shown.wireDetail !== undefined ? { wire_detail: shown.wireDetail } : {}),
       ...(lampClock !== null ? { lamp_time_s: lampClock } : {}),
       eye,
       forward: fwd,
@@ -3426,6 +3434,10 @@
   const paceSays = $derived(pace <= 0 ? "stopped" : playRateNow < 1.5 ? "real time" : `${sayNumber(playRateNow, 2)} times real time`);
   /** The green screen's faults: the theme filters' own (skins/player filters.ts). */
   const SCREEN_FEED = filterLayers([{ kind: "scanlines", strength: 0.7, spacing: 3 }, { kind: "grain", strength: 0.5 }, { kind: "vignette", strength: 0.8 }, { kind: "flicker", strength: 0.8 }], { reducedMotion: reducedMotion() });
+  /** The ship's own screen is a CRT: its glass is curved (Alex, 27 Dec 2026), unless the players' whole screen is one already, or more contrast is asked for. */
+  const onScreen = $derived(phase === "flying" && shotOn.screen);
+  const moreContrast = typeof matchMedia === "function" && matchMedia("(prefers-contrast: more)").matches;
+  const screenGlass = $derived(onScreen && !moreContrast && !groundEl?.closest("[data-crt-glass]") ? crtGlass.strength : 0);
   const faceNow = $derived.by(() => {
     const k = tel ? craftLight(tel.heat_w_cm2, 0, null).face_k : 0;
     return tel && tel.heat_w_cm2 >= 0.5 ? `${say(k, "temperature").text}` : "";
@@ -3780,13 +3792,23 @@
   {/if}
   {#if tiles}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="stage" bind:this={groundEl} class:hidden={!grounded} style:right={framed ? `${cardRoom}px` : undefined} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={groundDown} onpointerup={groundUp} onkeydown={lampKey} onwheel={hoverWheel} data-ground>
+    <div class="stage" bind:this={groundEl} class:hidden={!grounded} style:background={screenGlass > 0 ? SHIP_SCREEN.rim : undefined} style:right={framed ? `${cardRoom}px` : undefined} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={groundDown} onpointerup={groundUp} onkeydown={lampKey} onwheel={hoverWheel} data-ground>
+      <!-- The picture and what is drawn on it, bent together by the ship's screen's glass. Nothing in it is pressed on the way down. -->
+      <div class="tube" class:crt={screenGlass > 0} use:curvedGlass={{ strength: screenGlass }}>
       <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
       <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
       {#if phase === "flying" && shotOn.screen}<div class="feed" data-film-screen={screenWire}><FilterChain layers={SCREEN_FEED} within /></div>{/if}
+      {#if fallingHere && (look !== "true" || (phase === "flying" && shotOn.screen))}
+        {#if look === "wireframe" || (phase === "flying" && shotOn.screen)}
+          <span class="falling said" class:in-frame={phase === "flying" && shotOn.screen} class:on-dark={shown.wire === "vector"} role="status" style:color={phase === "flying" && shotOn.screen ? SHIP_SCREEN.ink : undefined} data-falling="text">[{fallingHere.name.toUpperCase()}]</span>
+        {:else}
+          <span class="falling" role="img" aria-label={fallingHere.name} title={fallingHere.name} data-falling="icon"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19.5a5.5 5.5 0 0 1 .6-11A7.5 7.5 0 0 1 24 10.6a4.5 4.5 0 0 1-.6 8.9z" />{#if fallingHere.flakes}<path d="M10 23v4M8.3 24l3.4 2M11.7 24l-3.4 2M16.5 25v4M14.8 26l3.4 2M18.2 26l-3.4 2M23 23v4M21.3 24l3.4 2M24.7 24l-3.4 2" />{:else}<path d="M11 23l-1.6 4M17 23l-2.4 6M23 23l-1.6 4" />{/if}</svg></span>
+        {/if}
+      {/if}
       {#if phase === "flying" && filmLens && world && (el("trajectory") || el("horizon"))}
         <FilmHud lens={filmLens} {w} {h} radius_m={world.radius_m} colour={shotOn.screen ? SHIP_SCREEN.ink : undefined} gates={el("trajectory") && (shotOn.camera === "window" || shotOn.camera === "chase") ? gatesAhead(track, clockOfFilm, flyU, flightS, pace) : []} horizon={el("horizon") && shotOn.camera === "window"} />
       {/if}
+      </div>
       {#if then?.gone && subject}
         <!-- GD1: a look ahead took the world itself. -->
         <p class="gone" role="status" data-then-gone={then.gone}>{then.gone === "swallowed" ? `${starName} has swallowed ${subject.label}. There is no ground left to stand on.` : `${subject.label} has left ${starName} for the dark between the stars.`}</p>
@@ -3841,6 +3863,7 @@
             </div>
             <label>Moment <input type="range" min="0" max="1" step="0.001" value={flyU} oninput={(e) => ((flyU = Math.min(0.999, Number(e.currentTarget.value))), groundStage?.invalidate())} aria-valuetext="T+{fmtT(flyT)}" data-film-at /></label>
             <label>Play speed <input type="range" min="0" max="1" step="0.02" value={paceAt} oninput={(e) => (paceAt = Number(e.currentTarget.value))} aria-valuetext={paceSays} data-film-pace /> <span class="says">{paceSays}</span></label>
+            {#if onScreen}<GlassSlider />{/if}
             <button onclick={skip} data-skip>Skip to the ground</button>
           </div>
         {/if}
@@ -4123,6 +4146,16 @@
     outline: none;
     touch-action: none;
   }
+  .tube {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+  }
+  /* The tube's rounded corners; what is past the glass is its dark rim. */
+  .tube.crt {
+    overflow: hidden;
+    border-radius: 4%;
+  }
   .stage canvas {
     position: absolute;
     inset: 0;
@@ -4166,6 +4199,33 @@
     font-size: 0.85em;
     background: color-mix(in srgb, var(--sse-ground) 75%, transparent);
     padding: 6px 8px;
+  }
+  /* What falls, at the head of the picture in the middle: clear of the readings at one side and the log at the other. */
+  .falling {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 4px 8px;
+    color: var(--sse-ink);
+    pointer-events: none;
+  }
+  .falling:not(.said) {
+    display: flex;
+    background: color-mix(in srgb, var(--sse-ground) 75%, transparent);
+    border-radius: var(--sse-radius);
+  }
+  /* Inside the ship's screen, under its rim. */
+  .falling.in-frame {
+    top: 38px;
+  }
+  /* Vector's screen is dark whatever the theme. */
+  .falling.on-dark {
+    color: color-mix(in srgb, var(--sse-ink) 25%, white);
+  }
+  .falling.said {
+    font: 600 16px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    letter-spacing: 0.08em;
   }
   .feed {
     position: absolute;

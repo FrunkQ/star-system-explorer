@@ -51,6 +51,7 @@
         "light",
         "sensing",
         "nav",
+        "ftl_rules",
         "placement",
         "time",
         "processes",
@@ -465,6 +466,15 @@
       "read_by": "screens",
       "floor": null,
       "about": "Files a pack carries."
+    },
+    {
+      "key": "ftl_rules",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-nav",
+      "about": "The universe's faster-than-light rules: where a leg starts and ends, how long it takes, what calling it off does.",
+      "refers_to": []
     },
     {
       "key": "galaxy_tails",

@@ -76,11 +76,15 @@ export interface ShipChoice {
   ship?: NavShip;
 }
 
+/** A push in words, in g: three figures are all anyone reads. */
+export const pushWords = (g: number): string => `${sayNumber(g)} g`;
+
 /** A pack ship's drive in words, from its own figures. */
 export function packDriveWords(ship: NavShip): string {
-  const j = (ship as NavShip & { jump?: { rating_pc?: number } }).jump;
-  const g = `${ship.accel_g} g${ship.sustained ? " sustained" : ""}`;
-  return j && typeof j.rating_pc === "number" ? `Jump-${j.rating_pc}, a pack rule (fictional); ${g} in a system` : g;
+  const j = (ship as NavShip & { ftl?: { rating?: number; about?: string } }).ftl;
+  const g = `${pushWords(ship.accel_g)}${ship.sustained ? " sustained" : ""}`;
+  // The maker's own words up to the colon ("Traveller jump-2 (fictional): up to 2 parsecs...").
+  return j ? `${j.about?.split(":")[0] || "faster than light by the universe's rule (fictional)"}; ${g} in a system` : g;
 }
 
 /**

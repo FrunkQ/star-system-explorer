@@ -5871,40 +5871,36 @@
             "version": "1.0.0"
           },
           {
+            "constants": {
+              "Y": "sheet/yr_julian"
+            },
             "cost": "trivial",
             "equation": {
               "examples": [
                 {
-                  "L": 0.7,
-                  "M": 1.0,
-                  "R": 0.9,
-                  "t": 49.84126984126984
+                  "T": 990800000000000.0,
+                  "t": 62.79311481227977
                 }
               ],
               "explain": {
                 "curious": "Before hydrogen burns, a star shines by shrinking.",
-                "science": "The Kelvin-Helmholtz time, with the light and size it has when hydrogen catches."
+                "science": "Twice the Kelvin-Helmholtz settling time (sse.star.thermal_timescale takes half the binding energy), with the light and size it has when hydrogen catches."
               },
-              "formula": "t = k * M * M / (R * L)",
+              "formula": "t = k * T / (Y * 10 ^ 6)",
               "inputs": {
-                "L": {
-                  "kind": "star.luminosity_suns",
-                  "name": "its light then, in Suns",
-                  "unit": "1"
+                "T": {
+                  "kind": "star.thermal_timescale",
+                  "name": "the star’s settling time (sse.star.thermal_timescale, with no core) at the size and light it has when it lights up",
+                  "unit": "s"
                 },
-                "M": {
-                  "kind": "star.mass_msun",
-                  "name": "the star’s mass, in solar masses",
-                  "unit": "1"
-                },
-                "R": {
-                  "kind": "star.radius_suns",
-                  "name": "its radius when it lights up, in Suns",
-                  "unit": "1"
+                "Y": {
+                  "kind": "constant.yr_julian",
+                  "name": "one year",
+                  "unit": "s"
                 },
                 "k": {
-                  "kind": "model.time_at_sun",
-                  "name": "the time for a star like the Sun, millions of years: G M²/(R L)",
+                  "kind": "model.settling_times",
+                  "name": "how many settling times it takes",
                   "unit": "1"
                 }
               },
@@ -5919,22 +5915,14 @@
               "source": {
                 "text": "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, MNRAS 329, 897: evolution of binary stars; a star's thermal timescale is the time its light takes to carry off its gravitational binding energy (Kelvin and Helmholtz)",
                 "url": "https://arxiv.org/abs/astro-ph/0201220",
-                "where": "G M² / (R L) in solar units"
+                "where": "τ_KH with the whole star as its envelope, eq. 61"
               }
             },
             "id": "sse.star.contraction_time",
             "inputs": [
               {
-                "letter": "M",
-                "port": "mass"
-              },
-              {
-                "letter": "R",
-                "port": "radius"
-              },
-              {
-                "letter": "L",
-                "port": "luminosity"
+                "letter": "T",
+                "port": "settling_time"
               }
             ],
             "outputs": [
@@ -5945,31 +5933,27 @@
             ],
             "params": [
               {
-                "default": 31.4,
-                "description": "the time for a star like the Sun, millions of years: G M²/(R L)",
+                "default": 2.0,
+                "description": "how many settling times it takes: 2, so that its whole binding energy G M²/R has been shone away",
                 "letter": "k",
-                "param": "time_at_sun",
+                "param": "settling_times",
                 "range": [
-                  1,
-                  1000
+                  0.1,
+                  10
                 ]
               }
             ],
             "positive": [
               {
-                "port": "radius",
-                "says": "radius"
-              },
-              {
-                "port": "luminosity",
-                "says": "luminosity"
+                "port": "settling_time",
+                "says": "settling time"
               }
             ],
             "references": [
               "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, MNRAS 329, 897: evolution of binary stars; a star's thermal timescale is the time its light takes to carry off its gravitational binding energy (Kelvin and Helmholtz). https://arxiv.org/abs/astro-ph/0201220"
             ],
-            "shown": "t = 31.4 Myr M² / (R L)",
-            "version": "1.0.0"
+            "shown": "t = 2 τ_KH",
+            "version": "2.0.0"
           },
           {
             "cost": "trivial",
@@ -51103,6 +51087,568 @@
         "format": "sse.formulas/1"
       },
       {
+        "about": "RB6b: how planets slowly change each other's orbits: the stretch and tilt counted so angular momentum adds up, and how strongly one turns another.",
+        "atoms": [
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "e": 0.0,
+                  "x": 0.0
+                },
+                {
+                  "e": 0.2,
+                  "x": 0.20101792401041638
+                },
+                {
+                  "e": 0.6,
+                  "x": 0.6324555320336759
+                }
+              ],
+              "explain": {
+                "curious": "A stretched orbit has less angular momentum than a round one of the same size, and planets can only trade that shortfall, never lose it.",
+                "science": "Poincaré's canonical variable: half its square, times the orbit's circular angular momentum, is what the stretch takes away. Counted this way a planet can never be pushed past a fall into its star."
+              },
+              "formula": "c = clamp(e, 0, 1)\nx = sqrt(2 * c * c / (1 + sqrt(1 - c * c)))",
+              "inputs": {
+                "e": {
+                  "kind": "orbit.eccentricity_plain",
+                  "name": "how stretched the orbit is, 0 for a circle",
+                  "unit": "1"
+                }
+              },
+              "name": "An orbit's stretch, counted fairly",
+              "outputs": {
+                "x": {
+                  "kind": "secular.x",
+                  "name": "the stretch as Poincare's x",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1051/0004-6361/201630022",
+                "text": "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72",
+                "where": "Poincare's variables and the angular momentum deficit, section 2"
+              }
+            },
+            "id": "sse.secular.stretch_amplitude",
+            "inputs": [
+              {
+                "letter": "e",
+                "port": "eccentricity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "amplitude"
+              }
+            ],
+            "references": [
+              "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72. doi:10.1051/0004-6361/201630022"
+            ],
+            "shown": "x² = 2(1 − √(1−e²))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "X": 0.0,
+                  "e": 0.0
+                },
+                {
+                  "X": 0.5,
+                  "e": 0.6614378277661477
+                },
+                {
+                  "X": 2.0,
+                  "e": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "At the top of the scale the orbit is a straight line, and the planet falls into its star.",
+                "science": "The inverse of Poincaré's variable. Past two there is no orbit left: all the angular momentum is gone."
+              },
+              "formula": "e = if X >= 2 then 1 else sqrt(X * (1 - 1 / 4 * X))",
+              "inputs": {
+                "X": {
+                  "kind": "secular.x_squared",
+                  "name": "the square of Poincare's x",
+                  "unit": "1"
+                }
+              },
+              "name": "How stretched an orbit is, from its share of the shortfall",
+              "outputs": {
+                "e": {
+                  "kind": "orbit.eccentricity_plain",
+                  "name": "how stretched the orbit is, 0 for a circle",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1051/0004-6361/201630022",
+                "text": "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72",
+                "where": "Poincare's variables and the angular momentum deficit, section 2"
+              }
+            },
+            "id": "sse.secular.stretch_of_amplitude",
+            "inputs": [
+              {
+                "letter": "X",
+                "port": "amplitude_squared"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "e",
+                "port": "eccentricity"
+              }
+            ],
+            "references": [
+              "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72. doi:10.1051/0004-6361/201630022"
+            ],
+            "shown": "e² = x²(1 − x²/4)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "I": 0.0,
+                  "e": 0.0,
+                  "y": 0.0
+                },
+                {
+                  "I": 0.5,
+                  "e": 0.2,
+                  "y": 0.48978383720766167
+                }
+              ],
+              "explain": {
+                "curious": "Tilting an orbit costs the system angular momentum just as stretching it does.",
+                "science": "Poincaré's canonical variable for the tilt: with the one for the stretch, it splits a planet's angular momentum shortfall in two."
+              },
+              "formula": "c = clamp(e, 0, 1)\ny = 2 * sin(1 / 2 * I) * sqrt(sqrt(1 - c * c))",
+              "inputs": {
+                "I": {
+                  "kind": "secular.angle",
+                  "name": "the tilt of the orbit, in radians",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "orbit.eccentricity_plain",
+                  "name": "how stretched the orbit is, 0 for a circle",
+                  "unit": "1"
+                }
+              },
+              "name": "An orbit's tilt, counted fairly",
+              "outputs": {
+                "y": {
+                  "kind": "secular.y",
+                  "name": "the tilt as Poincare's y",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1051/0004-6361/201630022",
+                "text": "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72",
+                "where": "Poincare's variables and the angular momentum deficit, section 2"
+              }
+            },
+            "id": "sse.secular.tilt_amplitude",
+            "inputs": [
+              {
+                "letter": "I",
+                "port": "tilt"
+              },
+              {
+                "letter": "e",
+                "port": "eccentricity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "y",
+                "port": "amplitude"
+              }
+            ],
+            "references": [
+              "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72. doi:10.1051/0004-6361/201630022"
+            ],
+            "shown": "y² = 2√(1−e²)(1 − cos I)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "I": 0.0,
+                  "X": 0.0,
+                  "Y": 0.0,
+                  "l": 0.0
+                },
+                {
+                  "I": 0.5696213190729302,
+                  "X": 0.1,
+                  "Y": 0.3,
+                  "l": 0.0
+                },
+                {
+                  "I": 3.141592653589793,
+                  "X": 1.0,
+                  "Y": 3.0,
+                  "l": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "An orbit tilted right over runs backwards.",
+                "science": "The inverse of Poincaré's variable for the tilt, at the stretch the orbit has. Where the two together would take more angular momentum than there is, no orbit is left."
+              },
+              "formula": "s = 1 - 1 / 2 * X\nq = if s > 0 then Y / (4 * s) else 2\nl = if q > 1 then 1 else 0\nI = if q > 1 then pi else 2 * asin(sqrt(q))",
+              "inputs": {
+                "X": {
+                  "kind": "secular.x_squared",
+                  "name": "the square of Poincare's x",
+                  "unit": "1"
+                },
+                "Y": {
+                  "kind": "secular.y_squared",
+                  "name": "the square of Poincare's y",
+                  "unit": "1"
+                }
+              },
+              "name": "How tilted an orbit is, from its share of the shortfall",
+              "outputs": {
+                "I": {
+                  "kind": "secular.angle",
+                  "name": "the tilt of the orbit, in radians",
+                  "unit": "1"
+                },
+                "l": {
+                  "kind": "secular.lost",
+                  "name": "one when no orbit is left, zero otherwise",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1051/0004-6361/201630022",
+                "text": "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72",
+                "where": "Poincare's variables and the angular momentum deficit, section 2"
+              }
+            },
+            "id": "sse.secular.tilt_of_amplitude",
+            "inputs": [
+              {
+                "letter": "Y",
+                "port": "tilt_squared"
+              },
+              {
+                "letter": "X",
+                "port": "stretch_squared"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "I",
+                "port": "tilt"
+              },
+              {
+                "letter": "l",
+                "port": "lost"
+              }
+            ],
+            "references": [
+              "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72. doi:10.1051/0004-6361/201630022"
+            ],
+            "shown": "I = 2 asin(y / (2(1−e²)^¼))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 5.0,
+                  "m": 0.001,
+                  "w": 0.047287080450158794
+                }
+              ],
+              "explain": {
+                "curious": "Jupiter hardly notices what makes Mercury's orbit swing wildly.",
+                "science": "The square root of the angular momentum of the circular orbit, but for a factor all the planets share. Weighed this way, what one planet does to another is what the other does back."
+              },
+              "formula": "w = sqrt(m * sqrt(a))",
+              "inputs": {
+                "a": {
+                  "kind": "orbit.separation_au",
+                  "name": "how far out it is, in astronomical units",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "star.mass_msun",
+                  "name": "the planet's mass, in solar masses",
+                  "unit": "1"
+                }
+              },
+              "name": "How much a planet counts when orbits trade stretch",
+              "outputs": {
+                "w": {
+                  "kind": "secular.weight",
+                  "name": "its weight in the sum",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9781139174817",
+                "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press",
+                "where": "sections 7.2 to 7.4, the scaling that makes the equations symmetric"
+              }
+            },
+            "id": "sse.secular.mode_weight",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "mass"
+              },
+              {
+                "letter": "a",
+                "port": "distance"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "weight"
+              }
+            ],
+            "positive": [
+              {
+                "port": "mass",
+                "says": "mass"
+              },
+              {
+                "port": "distance",
+                "says": "distance"
+              }
+            ],
+            "references": [
+              "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
+            ],
+            "shown": "w = √(m√a)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1.0,
+                  "a": 5.0,
+                  "b": 10.0,
+                  "f": 0.000010531957433681092,
+                  "k": 0.0003,
+                  "m": 0.001,
+                  "s": 0.00033702263787779494,
+                  "x": 0.5
+                },
+                {
+                  "M": 1.0,
+                  "a": 10.0,
+                  "b": 5.0,
+                  "f": 0.000024832746031911962,
+                  "k": 0.001,
+                  "m": 0.0003,
+                  "s": 0.00039732393651059145,
+                  "x": 0.5
+                }
+              ],
+              "explain": {
+                "curious": "The planets have been slowly turning each other's orbits since they formed; Earth's ice ages follow the beat.",
+                "science": "Averaged over many turns each planet is a ring of mass. The rate is a quarter of the orbit's own, times the other planet's mass over the star's and the ratio of the two orbits, once for a planet inside and twice for one outside."
+              },
+              "formula": "n = sqrt(4 * pi * pi * (M + m) / (a * a * a))\nx = if a < b then a / b else b / a\ny = if a < b then x else 1\nf = n * (1 / 4) * k / (M + m) * x * y\ns = 2 * (4 * pi * pi * k) / (a * (n * a * a))",
+              "inputs": {
+                "M": {
+                  "kind": "star.mass_msun",
+                  "name": "the mass of the star, in solar masses",
+                  "unit": "1"
+                },
+                "a": {
+                  "kind": "orbit.separation_au",
+                  "name": "how far out it is, in astronomical units",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "orbit.separation_au",
+                  "name": "how far out the other is, in astronomical units",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "star.mass_msun",
+                  "name": "the other planet's mass, in solar masses",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "star.mass_msun",
+                  "name": "the turned planet's mass, in solar masses",
+                  "unit": "1"
+                }
+              },
+              "name": "How strongly one planet slowly turns another's orbit",
+              "outputs": {
+                "f": {
+                  "kind": "secular.rate",
+                  "name": "the pull, in radians a year, before the shape of the two orbits (the Laplace coefficient) is counted",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "secular.rate",
+                  "name": "the same for the other planet spread into a ring, in radians a year",
+                  "unit": "1"
+                },
+                "x": {
+                  "kind": "secular.near_ratio",
+                  "name": "the inner orbit over the outer one",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9781139174817",
+                "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press",
+                "where": "section 7.2, eqs. 7.9 and 7.10"
+              }
+            },
+            "id": "sse.secular.pull_on_neighbour",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "host_mass"
+              },
+              {
+                "letter": "m",
+                "port": "mass"
+              },
+              {
+                "letter": "a",
+                "port": "distance"
+              },
+              {
+                "letter": "k",
+                "port": "other_mass"
+              },
+              {
+                "letter": "b",
+                "port": "other_distance"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "near_ratio"
+              },
+              {
+                "letter": "f",
+                "port": "pull"
+              },
+              {
+                "letter": "s",
+                "port": "ring_scale"
+              }
+            ],
+            "positive": [
+              {
+                "port": "host_mass",
+                "says": "host mass"
+              },
+              {
+                "port": "distance",
+                "says": "distance"
+              },
+              {
+                "port": "other_distance",
+                "says": "other distance"
+              }
+            ],
+            "references": [
+              "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
+            ],
+            "shown": "A = ¼ n (m′/(M+m)) α ᾱ",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "g": 0.00001,
+                  "h": 0.00003,
+                  "t": 157079.63267948967
+                }
+              ],
+              "explain": {
+                "curious": "Some orbits look safe for millions of years, until two slow swings happen to line up.",
+                "science": "Two turning swings drift apart and together at the difference of their rates; from any start they are in line within half that beat."
+              },
+              "formula": "t = pi / abs(g - h)",
+              "inputs": {
+                "g": {
+                  "kind": "secular.rate",
+                  "name": "how fast one swing turns, in radians a year",
+                  "unit": "1"
+                },
+                "h": {
+                  "kind": "secular.rate",
+                  "name": "how fast the other does",
+                  "unit": "1"
+                }
+              },
+              "name": "How long two slow swings take to add up",
+              "outputs": {
+                "t": {
+                  "kind": "secular.years",
+                  "name": "the longest wait until they line up, in years",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9781139174817",
+                "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press",
+                "where": "section 7.4, a sum of modes"
+              }
+            },
+            "id": "sse.secular.line_up_time",
+            "inputs": [
+              {
+                "letter": "g",
+                "port": "rate"
+              },
+              {
+                "letter": "h",
+                "port": "other_rate"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "time"
+              }
+            ],
+            "references": [
+              "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
+            ],
+            "shown": "t = π/|g₁ − g₂|",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "sse.secular",
+        "format": "sse.formulas/1"
+      },
+      {
         "about": "How much of a world's starlight is taken by what passes in front of it (SH1): a body's disc covering the world's, and a ring's slant path.",
         "atoms": [
           {
@@ -58612,7 +59158,7 @@
                 }
               ],
               "explain": {
-                "curious": "Climb a giant's air and it cools until the air gets too thin to hold heat in; above that it stops cooling. That coldest point sets which gases can freeze into clouds at all: Saturn's is too warm for methane snow, Uranus's is not.",
+                "curious": "Climb a world's air and it cools until the air gets too thin to hold heat in; above that it stops cooling. That coldest point sets which gases can freeze into clouds at all: Saturn's is too warm for methane snow, Uranus's is not.",
                 "science": "A thin top layer of a grey atmosphere, heated from below by the outgoing radiation, settles at the skin temperature T_eff / 2^¼, with σ T_eff⁴ the heat sent out. The dry adiabat below cools until it meets it; above, the air is taken as isothermal."
               },
               "formula": "T = (F / (2 * sigma)) ^ (1/4)",
@@ -58628,11 +59174,11 @@
                   "unit": "W m-2 K-4"
                 }
               },
-              "name": "How cold the top of a giant's air gets",
+              "name": "How cold the top of the air gets",
               "outputs": {
                 "T": {
                   "kind": "atmosphere.skin_temperature",
-                  "name": "temperature of the thin air above the clouds",
+                  "name": "temperature of the thin air above the weather",
                   "unit": "K"
                 }
               },
@@ -61501,60 +62047,6 @@
               "Nastrom, G. D. and Gage, K. S. 1985, Journal of the Atmospheric Sciences 42, 950: a climatology of atmospheric wavenumber spectra observed by commercial aircraft. doi:10.1175/1520-0469(1985)042<0950:ACOAWS>2.0.CO;2"
             ],
             "shown": "A = 2^((1−p)/2)",
-            "version": "1.0.0"
-          },
-          {
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "T": 214.4285858896972,
-                  "Te": 255.0
-                }
-              ],
-              "explain": {
-                "curious": "Airliners cruise at the edge of this layer, at more than fifty below.",
-                "science": "Thin air above the weather soaks up heat from below and gives it off both up and down, so it settles at the temperature seen from space over the fourth root of two."
-              },
-              "formula": "T = Te * (1 / 2) ^ (1 / 4)",
-              "inputs": {
-                "Te": {
-                  "kind": "atmosphere.temperature",
-                  "name": "the temperature the world shines at, seen from space",
-                  "unit": "K"
-                }
-              },
-              "name": "How cold the top of the weather is",
-              "outputs": {
-                "T": {
-                  "kind": "atmosphere.temperature",
-                  "name": "the temperature above the weather",
-                  "unit": "K"
-                }
-              },
-              "source": {
-                "doi": "10.1017/CBO9780511780783",
-                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
-                "where": "the skin temperature of a grey atmosphere"
-              }
-            },
-            "id": "sse.weather.tropopause_temperature",
-            "inputs": [
-              {
-                "letter": "Te",
-                "port": "effective_temperature"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "T",
-                "port": "temperature"
-              }
-            ],
-            "references": [
-              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
-            ],
-            "shown": "T = T_eff / 2^¼",
             "version": "1.0.0"
           },
           {
@@ -72843,505 +73335,6 @@
                 "finite": true,
                 "min": 0,
                 "port": "closing_speed",
-                "says": "the closing speed must be zero or more, got {}"
-              },
-              {
-                "finite": true,
-                "min": 0,
-                "port": "acceleration",
-                "says": "the acceleration must be zero or more, got {}"
-              }
-            ],
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "a": 10.0,
-                  "d": 50000.0,
-                  "v": 1000.0
-                },
-                {
-                  "a": 0.0,
-                  "d": 0.0,
-                  "v": 4330.0
-                }
-              ],
-              "explain": {
-                "curious": "The distance a ship needs to kill its speed with the engine flat out. Once the target is nearer than this, braking alone can no longer stop it short: the ship is committed.",
-                "science": "Constant deceleration from v to rest covers v squared over twice the deceleration. The ship's thrust over its mass now is used throughout; a ship that burns propellant gets lighter and brakes a little harder, so the true distance is a little shorter than this. No thrust gives no braking, answered as 0 and said so by the reader."
-              },
-              "formula": "d = if a <= 0 then 0 else v * v / (2 * a)",
-              "inputs": {
-                "a": {
-                  "kind": "flight.acceleration",
-                  "name": "acceleration at full thrust",
-                  "unit": "m s-2"
-                },
-                "v": {
-                  "kind": "flight.closing_speed",
-                  "name": "speed towards the target",
-                  "unit": "m s-1"
-                }
-              },
-              "name": "How far a ship needs to stop at full thrust",
-              "outputs": {
-                "d": {
-                  "kind": "flight.braking_distance",
-                  "name": "braking distance",
-                  "unit": "m"
-                }
-              },
-              "source": {
-                "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
-                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
-                "where": "section 2.4"
-              }
-            },
-            "id": "sse.flight.braking_distance",
-            "inputs": [
-              {
-                "letter": "v",
-                "port": "closing_speed"
-              },
-              {
-                "letter": "a",
-                "port": "acceleration"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "d",
-                "port": "braking_distance"
-              }
-            ],
-            "references": [
-              "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, section 2.4 (motion at constant acceleration: v² = v₀² + 2aΔx, so stopping from v at a steady a takes v² / 2a). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
-            ],
-            "shown": "d = v² / 2a",
-            "version": "1.0.0"
-          },
-          {
-            "checks": [
-              {
-                "finite": true,
-                "min": 0,
-                "port": "closing_speed",
-                "says": "the closing speed must be zero or more, got {}"
-              },
-              {
-                "finite": true,
-                "min": 0,
-                "port": "acceleration",
-                "says": "the acceleration must be zero or more, got {}"
-              },
-              {
-                "finite": true,
-                "min": 0,
-                "port": "drag_deceleration",
-                "says": "the drag must be zero or more, got {}"
-              }
-            ],
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "a": 10.0,
-                  "d": 50000.0,
-                  "q": 0.0,
-                  "v": 1000.0
-                },
-                {
-                  "a": 10.0,
-                  "d": 34657.35902799726,
-                  "q": 10.0,
-                  "tolerance": 1e-12,
-                  "v": 1000.0
-                },
-                {
-                  "a": 15.0,
-                  "d": 163.31700217745112,
-                  "q": 0.003,
-                  "tolerance": 1e-12,
-                  "v": 70.0
-                },
-                {
-                  "a": 0.0,
-                  "d": 0.0,
-                  "q": 9.0,
-                  "v": 70.0
-                }
-              ],
-              "explain": {
-                "curious": "Air helps a craft to stop, most of all while it is fast. As it slows the help fades, so the engines have to finish the job. This says how low a lander can wait before it lights them.",
-                "science": "The engines slow the craft by a steady a. The air adds q at first, falling as the square of the speed. Integrating v dv/dx = −(a + q (v/v₀)²) from v₀ to rest gives v₀²/2q times ln(1 + q/a). With no air it is v²/2a. The air is taken as even along the way, so in air that thickens downward the true distance is a little shorter. No steady slowing gives 0, said so by the reader."
-              },
-              "formula": "x = if a <= 0 then 0 else q / a\ns = if x < 1 / (32 * 32) then 1 - x * (1 / 2 - x * (1 / 3 - x / 4)) else ln(1 + x) / x\nd = if a <= 0 then 0 else v * v / (2 * a) * s",
-              "inputs": {
-                "a": {
-                  "kind": "flight.acceleration",
-                  "name": "steady slowing from the engines",
-                  "unit": "m s-2"
-                },
-                "q": {
-                  "kind": "flight.drag_deceleration",
-                  "name": "slowing from the air when braking starts",
-                  "unit": "m s-2"
-                },
-                "v": {
-                  "kind": "flight.closing_speed",
-                  "name": "speed when braking starts",
-                  "unit": "m s-1"
-                }
-              },
-              "name": "How far a craft needs to stop with the air helping",
-              "outputs": {
-                "d": {
-                  "kind": "flight.braking_distance",
-                  "name": "braking distance",
-                  "unit": "m"
-                }
-              },
-              "source": {
-                "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
-                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
-                "where": "sections 2.4 and 6.2, put together here"
-              }
-            },
-            "id": "sse.flight.braking_in_air",
-            "inputs": [
-              {
-                "letter": "v",
-                "port": "closing_speed"
-              },
-              {
-                "letter": "a",
-                "port": "acceleration"
-              },
-              {
-                "letter": "q",
-                "port": "drag_deceleration"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "d",
-                "port": "braking_distance"
-              }
-            ],
-            "references": [
-              "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, sections 2.4 and 6.2 (motion at constant acceleration, and drag that goes as the square of the speed). The distance is worked out here from the two together: v dv/dx = −(a + q (v / v₀)²), taken from v₀ to rest. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
-            ],
-            "shown": "d = (v² / 2a) ln(1 + q/a) / (q/a)",
-            "version": "1.0.0"
-          },
-          {
-            "checks": [
-              {
-                "finite": true,
-                "min": 0,
-                "port": "delta_v",
-                "says": "the burn's change of speed must be zero or more, got {}"
-              },
-              {
-                "finite": true,
-                "min": 0,
-                "port": "exhaust_speed",
-                "says": "exhaust speed must be zero or more, got {}"
-              },
-              {
-                "finite": true,
-                "min": 0,
-                "port": "start_mass",
-                "says": "the mass when the burn starts must be zero or more, got {}"
-              },
-              {
-                "finite": true,
-                "min": 0,
-                "port": "thrust",
-                "says": "thrust must be zero or more, got {}"
-              }
-            ],
-            "constants": {
-              "c": "constants/c"
-            },
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "F": 50000.0,
-                  "dv": 1000.0,
-                  "m0": 10000.0,
-                  "t": 176.95937354345378,
-                  "tolerance": 1e-12,
-                  "v": 4000.0
-                },
-                {
-                  "F": 0.0,
-                  "dv": 1000.0,
-                  "m0": 10000.0,
-                  "t": 0.0,
-                  "v": 4000.0
-                }
-              ],
-              "explain": {
-                "curious": "A big push from a weak engine takes a long time: a chemical rocket's capture burn lasts minutes, an ion drive's the best part of a year.",
-                "science": "At steady thrust the ship's mass flows at F / v_e. The share of it a burn of Δv spends is 1 - m1/m0 from the relativistic rocket (the same mass ratio as sse.ship.mass_ratio; Tsiolkovsky's 1 − e^(−Δv/v_e) at chemical speeds), so the burn lasts that mass over the flow. No thrust or no exhaust speed gives 0, said so by the reader."
-              },
-              "formula": "u = dv / c\ns = u * u\ny = if u < 1 / 32 then u * (1 + s * (1 / 3 + s * (1 / 5 + s * (1 / 7 + s * (1 / 9 + s * (1 / 11 + s / 13)))))) else if u >= 1 then 0 else ln((1 + u) / (1 - u)) / 2\nx = if v <= 0 then 0 else c / v * y\nt = if F <= 0 or v <= 0 then 0 else if u >= 1 then m0 * v / F else m0 * v / F * (0 - expm1(0 - x))",
-              "inputs": {
-                "F": {
-                  "kind": "ship.thrust",
-                  "name": "thrust",
-                  "unit": "N"
-                },
-                "c": {
-                  "kind": "constant.c",
-                  "name": "speed of light",
-                  "unit": "m s-1"
-                },
-                "dv": {
-                  "kind": "ship.delta_v",
-                  "name": "change of speed the burn gives",
-                  "unit": "m s-1"
-                },
-                "m0": {
-                  "kind": "ship.start_mass",
-                  "name": "whole mass when the burn starts",
-                  "unit": "kg"
-                },
-                "v": {
-                  "kind": "ship.exhaust_speed",
-                  "name": "exhaust speed",
-                  "unit": "m s-1"
-                }
-              },
-              "name": "How long a burn takes at steady thrust",
-              "outputs": {
-                "t": {
-                  "kind": "flight.burn_time",
-                  "name": "length of the burn",
-                  "unit": "s"
-                }
-              },
-              "source": {
-                "text": "Sutton and Biblarz 2017, Rocket Propulsion Elements",
-                "url": "https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651",
-                "where": "sections 2.3 and 4.1"
-              }
-            },
-            "id": "sse.flight.burn_time",
-            "inputs": [
-              {
-                "letter": "dv",
-                "port": "delta_v"
-              },
-              {
-                "letter": "v",
-                "port": "exhaust_speed"
-              },
-              {
-                "letter": "m0",
-                "port": "start_mass"
-              },
-              {
-                "letter": "F",
-                "port": "thrust"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "t",
-                "port": "burn_time"
-              }
-            ],
-            "references": [
-              "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley, sections 2.3 and 4.1 (mass flow is thrust over exhaust speed; the propellant a burn of Δv uses follows from the rocket equation, m₀(1 − e^(−Δv/v_e)), so at steady thrust the burn lasts that mass over the flow). https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651",
-              "Ackeret, J. 1946, Zur Theorie der Raketen, Helvetica Physica Acta 19, 103 (the relativistic rocket equation: the change of speed is c tanh((v_e / c) ln(m0 / m1)), which is Tsiolkovsky's v_e ln(m0 / m1) at speeds well below light's; the ship's rest mass falls at thrust over exhaust speed); the equation is restated and derived in Haug, E. G. 2018, The ultimate limits of the relativistic rocket equation: the Planck photon rocket, arXiv:1807.10280, section 2. https://arxiv.org/abs/1807.10280"
-            ],
-            "shown": "t = (m₀ v_e / F)(1 − m₁ / m₀), m₀ / m₁ = exp((c / v_e) artanh(Δv / c))",
-            "version": "2.0.0"
-          },
-          {
-            "checks": [
-              {
-                "finite": true,
-                "min": 0,
-                "port": "closing_speed",
-                "says": "the speed must be zero or more, got {}"
-              },
-              {
-                "finite": true,
-                "min": 0,
-                "port": "height",
-                "says": "the height must be zero or more, got {}"
-              },
-              {
-                "finite": true,
-                "min": 0,
-                "port": "air_density_here",
-                "says": "the air's density here must be zero or more, got {}"
-              },
-              {
-                "finite": true,
-                "min": 0,
-                "port": "air_density_ground",
-                "says": "the air's density at the ground must be zero or more, got {}"
-              },
-              {
-                "finite": true,
-                "min": 0,
-                "port": "ballistic_coefficient",
-                "says": "the ballistic coefficient must be zero or more, got {}"
-              },
-              {
-                "finite": true,
-                "min": 0,
-                "port": "gravity",
-                "says": "the gravity must be zero or more, got {}"
-              }
-            ],
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "B": 1400.0,
-                  "R": 1.2,
-                  "g": 9.8,
-                  "r": 0.001,
-                  "s": 341.6720256343276,
-                  "tolerance": 1e-12,
-                  "v": 7000.0,
-                  "w": 151.21728296285008,
-                  "z": 50000.0
-                },
-                {
-                  "B": 1400.0,
-                  "R": 1.5,
-                  "g": 9.0,
-                  "r": 1.2,
-                  "s": 71.04589013937199,
-                  "tolerance": 1e-12,
-                  "v": 300.0,
-                  "w": 129.6148139681572,
-                  "z": 3000.0
-                },
-                {
-                  "B": 1400.0,
-                  "R": 1.2,
-                  "g": 9.0,
-                  "r": 1.2,
-                  "s": 99.57234562822663,
-                  "tolerance": 1e-12,
-                  "v": 100.0,
-                  "w": 144.9137674618944,
-                  "z": 10.0
-                }
-              ],
-              "explain": {
-                "curious": "Every kilogram of air a craft ploughs through takes a share of its speed. If enough air lies below, it arrives already falling as slowly as the air can make it, and its engines need only do the last bit.",
-                "science": "Drag alone takes the same share of the speed for each kilogram of air met per square metre, so the speed falls as exp(−column / 2B), with B the mass over drag coefficient times area. The column is the air under the craft straight down, for air whose density changes evenly by share with height. A slanting path meets more, so the true speed is lower. The steady fall is where drag at the ground balances weight. No air gives a column and a steady fall of 0, said so by the reader."
-              },
-              "formula": "k = if r <= 0 then 0 else R / r - 1\nm = if r <= 0 then 0 else if k <= 0 then z * r else if k < 1 / (32 * 32) then z * r * (1 + k * (1 / 2 - k / 12)) else z * (R - r) / ln(R / r)\ns = if B <= 0 then 0 else v * exp(0 - m / (2 * B))\nw = if R <= 0 then 0 else sqrt(2 * B * g / R)",
-              "inputs": {
-                "B": {
-                  "kind": "flight.ballistic_coefficient",
-                  "name": "mass over drag area",
-                  "unit": "kg m-2"
-                },
-                "R": {
-                  "kind": "air.density",
-                  "name": "density of the air at the ground",
-                  "unit": "kg m-3"
-                },
-                "g": {
-                  "kind": "body.surface_gravity",
-                  "name": "gravity at the ground",
-                  "unit": "m s-2"
-                },
-                "r": {
-                  "kind": "air.density",
-                  "name": "density of the air here",
-                  "unit": "kg m-3"
-                },
-                "v": {
-                  "kind": "flight.closing_speed",
-                  "name": "speed now",
-                  "unit": "m s-1"
-                },
-                "z": {
-                  "kind": "flight.height",
-                  "name": "height above the ground",
-                  "unit": "m"
-                }
-              },
-              "name": "How much the air below will slow a craft",
-              "outputs": {
-                "s": {
-                  "kind": "flight.speed_left",
-                  "name": "speed left at the ground, falling straight down",
-                  "unit": "m s-1"
-                },
-                "w": {
-                  "kind": "flight.steady_fall",
-                  "name": "steady fall in the air at the ground",
-                  "unit": "m s-1"
-                }
-              },
-              "source": {
-                "text": "Allen and Eggers 1958, NACA Report 1381",
-                "url": "https://ntrs.nasa.gov/citations/19930091020",
-                "where": "motion of a body through the air"
-              }
-            },
-            "id": "sse.flight.slowed_by_air",
-            "inputs": [
-              {
-                "letter": "v",
-                "port": "closing_speed"
-              },
-              {
-                "letter": "z",
-                "port": "height"
-              },
-              {
-                "letter": "r",
-                "port": "air_density_here"
-              },
-              {
-                "letter": "R",
-                "port": "air_density_ground"
-              },
-              {
-                "letter": "B",
-                "port": "ballistic_coefficient"
-              },
-              {
-                "letter": "g",
-                "port": "gravity"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "s",
-                "port": "speed_left"
-              },
-              {
-                "letter": "w",
-                "port": "steady_fall"
-              }
-            ],
-            "references": [
-              "Allen, H. J. and Eggers, A. J. 1958, A study of the motion and aerodynamic heating of ballistic missiles entering the Earth's atmosphere at high supersonic speeds, NACA Report 1381 (a body's speed through the air with its weight left out beside the drag). https://ntrs.nasa.gov/citations/19930091020"
-            ],
-            "shown": "s = v exp(−column / 2B), column = z (R − r) / ln(R / r), w = √(2 B g / R)",
-            "version": "1.0.0"
-          },
-          {
-            "checks": [
-              {
-                "finite": true,
-                "min": 0,
-                "port": "closing_speed",
                 "says": "speed through the air must be zero or more, got {}"
               },
               {
@@ -73545,132 +73538,931 @@
                 "finite": true,
                 "min": 0,
                 "port": "closing_speed",
-                "says": "speed through the air must be zero or more, got {}"
+                "says": "the closing speed must be zero or more, got {}"
               },
               {
                 "finite": true,
                 "min": 0,
-                "port": "swing_rate",
-                "says": "how quickly it swings must be zero or more, got {}"
+                "port": "acceleration",
+                "says": "the acceleration must be zero or more, got {}"
               }
             ],
             "cost": "trivial",
             "equation": {
               "examples": [
                 {
-                  "E": 533.0,
-                  "F": 1.069435116388898,
-                  "o": 3.0,
-                  "tolerance": 1e-12,
-                  "v": 300.0,
-                  "z": 0.3
+                  "a": 10.0,
+                  "d": 50000.0,
+                  "v": 1000.0
                 },
                 {
-                  "E": 20.0,
-                  "F": 0.11546637662333772,
-                  "o": 2.0,
-                  "tolerance": 1e-12,
-                  "v": 5000.0,
-                  "z": 0.3
-                },
-                {
-                  "E": 533.0,
-                  "F": 1.0,
-                  "o": 1.0,
-                  "tolerance": 1e-12,
-                  "v": 0.0,
-                  "z": 0.3
-                },
-                {
-                  "E": 533.0,
-                  "F": 0.0,
-                  "o": 0.0,
-                  "tolerance": 1e-12,
-                  "v": 10.0,
-                  "z": 0.3
+                  "a": 0.0,
+                  "d": 0.0,
+                  "v": 4330.0
                 }
               ],
               "explain": {
-                "curious": "Shake something slowly and it moves along with you. Shake it very fast and it hardly moves at all. A craft racing through small swirls of air shudders but keeps its line; a slow one is rolled by every swirl. In between, a craft that swings at the swirls' own pace moves more than they do.",
-                "science": "The shaking's likeness to itself dies away as exp(−t v/E), the time to cross one swirl. Put through a spring of rate ω and damping z, the root mean square of the answer over that of the shaking is F, from integrating the response over all frequencies. F goes to 1 for slow changes and falls as √(v/E) for fast ones with little damping."
+                "curious": "The distance a ship needs to kill its speed with the engine flat out. Once the target is nearer than this, braking alone can no longer stop it short: the ship is committed.",
+                "science": "Constant deceleration from v to rest covers v squared over twice the deceleration. The ship's thrust over its mass now is used throughout; a ship that burns propellant gets lighter and brakes a little harder, so the true distance is a little shorter than this. No thrust gives no braking, answered as 0 and said so by the reader."
               },
-              "formula": "b = v / E\ns = o * o\nd = 2 * z * o\nF = if s <= 0 then 0 else sqrt(s * (1 + b / d) / (s + d * b + b * b))",
+              "formula": "d = if a <= 0 then 0 else v * v / (2 * a)",
               "inputs": {
-                "E": {
-                  "kind": "flight.eddy_size",
-                  "name": "length over which the shaking changes",
-                  "unit": "m"
-                },
-                "o": {
-                  "kind": "flight.swing_rate",
-                  "name": "how quickly it swings",
-                  "unit": "s-1"
+                "a": {
+                  "kind": "flight.acceleration",
+                  "name": "acceleration at full thrust",
+                  "unit": "m s-2"
                 },
                 "v": {
                   "kind": "flight.closing_speed",
-                  "name": "speed through the air",
+                  "name": "speed towards the target",
                   "unit": "m s-1"
-                },
-                "z": {
-                  "kind": "flight.damping_share",
-                  "name": "how quickly a swing dies away: 1 is with no swing back",
-                  "unit": "1"
                 }
               },
-              "name": "How much of a shaking a craft follows",
+              "name": "How far a ship needs to stop at full thrust",
               "outputs": {
-                "F": {
-                  "kind": "flight.shaking_followed",
-                  "name": "share of the shaking it follows",
-                  "unit": "1"
+                "d": {
+                  "kind": "flight.braking_distance",
+                  "name": "braking distance",
+                  "unit": "m"
                 }
               },
               "source": {
-                "doi": "10.2514/3.57498",
-                "text": "Etkin 1981, Journal of Aircraft 18, 327",
-                "where": "response of a rigid craft to turbulence; the closed form is worked out here"
+                "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+                "where": "section 2.4"
               }
             },
-            "id": "sse.flight.shaking_followed",
+            "id": "sse.flight.braking_distance",
             "inputs": [
               {
                 "letter": "v",
                 "port": "closing_speed"
               },
               {
-                "letter": "E",
-                "port": "eddy"
-              },
-              {
-                "letter": "o",
-                "port": "swing_rate"
-              },
-              {
-                "letter": "z",
-                "port": "damping"
+                "letter": "a",
+                "port": "acceleration"
               }
             ],
             "outputs": [
               {
+                "letter": "d",
+                "port": "braking_distance"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, section 2.4 (motion at constant acceleration: v² = v₀² + 2aΔx, so stopping from v at a steady a takes v² / 2a). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
+            ],
+            "shown": "d = v² / 2a",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "closing_speed",
+                "says": "the closing speed must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "acceleration",
+                "says": "the acceleration must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "drag_deceleration",
+                "says": "the drag must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 10.0,
+                  "d": 50000.0,
+                  "q": 0.0,
+                  "v": 1000.0
+                },
+                {
+                  "a": 10.0,
+                  "d": 34657.35902799726,
+                  "q": 10.0,
+                  "tolerance": 1e-12,
+                  "v": 1000.0
+                },
+                {
+                  "a": 15.0,
+                  "d": 163.31700217745112,
+                  "q": 0.003,
+                  "tolerance": 1e-12,
+                  "v": 70.0
+                },
+                {
+                  "a": 0.0,
+                  "d": 0.0,
+                  "q": 9.0,
+                  "v": 70.0
+                }
+              ],
+              "explain": {
+                "curious": "Air helps a craft to stop, most of all while it is fast. As it slows the help fades, so the engines have to finish the job. This says how low a lander can wait before it lights them.",
+                "science": "The engines slow the craft by a steady a. The air adds q at first, falling as the square of the speed. Integrating v dv/dx = −(a + q (v/v₀)²) from v₀ to rest gives v₀²/2q times ln(1 + q/a). With no air it is v²/2a. The air is taken as even along the way, so in air that thickens downward the true distance is a little shorter. No steady slowing gives 0, said so by the reader."
+              },
+              "formula": "x = if a <= 0 then 0 else q / a\ns = if x < 1 / (32 * 32) then 1 - x * (1 / 2 - x * (1 / 3 - x / 4)) else ln(1 + x) / x\nd = if a <= 0 then 0 else v * v / (2 * a) * s",
+              "inputs": {
+                "a": {
+                  "kind": "flight.acceleration",
+                  "name": "steady slowing from the engines",
+                  "unit": "m s-2"
+                },
+                "q": {
+                  "kind": "flight.drag_deceleration",
+                  "name": "slowing from the air when braking starts",
+                  "unit": "m s-2"
+                },
+                "v": {
+                  "kind": "flight.closing_speed",
+                  "name": "speed when braking starts",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How far a craft needs to stop with the air helping",
+              "outputs": {
+                "d": {
+                  "kind": "flight.braking_distance",
+                  "name": "braking distance",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+                "where": "sections 2.4 and 6.2, put together here"
+              }
+            },
+            "id": "sse.flight.braking_in_air",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "closing_speed"
+              },
+              {
+                "letter": "a",
+                "port": "acceleration"
+              },
+              {
+                "letter": "q",
+                "port": "drag_deceleration"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "d",
+                "port": "braking_distance"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, sections 2.4 and 6.2 (motion at constant acceleration, and drag that goes as the square of the speed). The distance is worked out here from the two together: v dv/dx = −(a + q (v / v₀)²), taken from v₀ to rest. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
+            ],
+            "shown": "d = (v² / 2a) ln(1 + q/a) / (q/a)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "distance",
+                "says": "the distance must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "acceleration",
+                "says": "the acceleration must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 1.0,
+                  "d": 400000000.0,
+                  "t": 40000.0,
+                  "w": 20000.0
+                },
+                {
+                  "a": 0.0,
+                  "d": 1000.0,
+                  "t": 0.0,
+                  "w": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "The quickest way across a gap with a drive that never tires: push all the way to the middle, turn round, and brake the rest.",
+                "science": "Half the distance at constant acceleration from rest, and the mirror image to stop. No thrust gives no crossing, answered as 0 and said so by the reader."
+              },
+              "formula": "t = if a <= 0 then 0 else 2 * sqrt(d / a)\nw = if a <= 0 then 0 else sqrt(a * d)",
+              "inputs": {
+                "a": {
+                  "kind": "flight.acceleration",
+                  "name": "acceleration at full thrust",
+                  "unit": "m s-2"
+                },
+                "d": {
+                  "kind": "flight.way",
+                  "name": "distance to cross, from rest to rest",
+                  "unit": "m"
+                }
+              },
+              "name": "Time to cross a distance, speeding up then braking",
+              "outputs": {
+                "t": {
+                  "kind": "flight.flight_time",
+                  "name": "time to cross",
+                  "unit": "s"
+                },
+                "w": {
+                  "kind": "flight.speed_along",
+                  "name": "speed at the halfway point",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+                "where": "section 2.4"
+              }
+            },
+            "id": "sse.flight.burn_and_brake",
+            "inputs": [
+              {
+                "letter": "d",
+                "port": "distance"
+              },
+              {
+                "letter": "a",
+                "port": "acceleration"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "crossing_time"
+              },
+              {
+                "letter": "w",
+                "port": "peak_speed"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, section 2.4 (motion at constant acceleration: half the distance is covered speeding up, d / 2 = a (t / 2)² / 2). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
+            ],
+            "shown": "t = 2 √(d / a), v = √(a d)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "delta_v",
+                "says": "the burn's change of speed must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "exhaust_speed",
+                "says": "exhaust speed must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "start_mass",
+                "says": "the mass when the burn starts must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "thrust",
+                "says": "thrust must be zero or more, got {}"
+              }
+            ],
+            "constants": {
+              "c": "constants/c"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 50000.0,
+                  "dv": 1000.0,
+                  "m0": 10000.0,
+                  "t": 176.95937354345378,
+                  "tolerance": 1e-12,
+                  "v": 4000.0
+                },
+                {
+                  "F": 0.0,
+                  "dv": 1000.0,
+                  "m0": 10000.0,
+                  "t": 0.0,
+                  "v": 4000.0
+                }
+              ],
+              "explain": {
+                "curious": "A big push from a weak engine takes a long time: a chemical rocket's capture burn lasts minutes, an ion drive's the best part of a year.",
+                "science": "At steady thrust the ship's mass flows at F / v_e. The share of it a burn of Δv spends is 1 - m1/m0 from the relativistic rocket (the same mass ratio as sse.ship.mass_ratio; Tsiolkovsky's 1 − e^(−Δv/v_e) at chemical speeds), so the burn lasts that mass over the flow. No thrust or no exhaust speed gives 0, said so by the reader."
+              },
+              "formula": "u = dv / c\ns = u * u\ny = if u < 1 / 32 then u * (1 + s * (1 / 3 + s * (1 / 5 + s * (1 / 7 + s * (1 / 9 + s * (1 / 11 + s / 13)))))) else if u >= 1 then 0 else ln((1 + u) / (1 - u)) / 2\nx = if v <= 0 then 0 else c / v * y\nt = if F <= 0 or v <= 0 then 0 else if u >= 1 then m0 * v / F else m0 * v / F * (0 - expm1(0 - x))",
+              "inputs": {
+                "F": {
+                  "kind": "ship.thrust",
+                  "name": "thrust",
+                  "unit": "N"
+                },
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m s-1"
+                },
+                "dv": {
+                  "kind": "ship.delta_v",
+                  "name": "change of speed the burn gives",
+                  "unit": "m s-1"
+                },
+                "m0": {
+                  "kind": "ship.start_mass",
+                  "name": "whole mass when the burn starts",
+                  "unit": "kg"
+                },
+                "v": {
+                  "kind": "ship.exhaust_speed",
+                  "name": "exhaust speed",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How long a burn takes at steady thrust",
+              "outputs": {
+                "t": {
+                  "kind": "flight.burn_time",
+                  "name": "length of the burn",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "text": "Sutton and Biblarz 2017, Rocket Propulsion Elements",
+                "url": "https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651",
+                "where": "sections 2.3 and 4.1"
+              }
+            },
+            "id": "sse.flight.burn_time",
+            "inputs": [
+              {
+                "letter": "dv",
+                "port": "delta_v"
+              },
+              {
+                "letter": "v",
+                "port": "exhaust_speed"
+              },
+              {
+                "letter": "m0",
+                "port": "start_mass"
+              },
+              {
                 "letter": "F",
-                "port": "shaking_followed"
+                "port": "thrust"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "burn_time"
+              }
+            ],
+            "references": [
+              "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley, sections 2.3 and 4.1 (mass flow is thrust over exhaust speed; the propellant a burn of Δv uses follows from the rocket equation, m₀(1 − e^(−Δv/v_e)), so at steady thrust the burn lasts that mass over the flow). https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651",
+              "Ackeret, J. 1946, Zur Theorie der Raketen, Helvetica Physica Acta 19, 103 (the relativistic rocket equation: the change of speed is c tanh((v_e / c) ln(m0 / m1)), which is Tsiolkovsky's v_e ln(m0 / m1) at speeds well below light's; the ship's rest mass falls at thrust over exhaust speed); the equation is restated and derived in Haug, E. G. 2018, The ultimate limits of the relativistic rocket equation: the Planck photon rocket, arXiv:1807.10280, section 2. https://arxiv.org/abs/1807.10280"
+            ],
+            "shown": "t = (m₀ v_e / F)(1 − m₁ / m₀), m₀ / m₁ = exp((c / v_e) artanh(Δv / c))",
+            "version": "2.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "exhaust_speed",
+                "says": "exhaust speed must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "start_mass",
+                "says": "the mass now must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "burnout_mass",
+                "says": "the mass at burnout must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "start_proper_speed",
+                "says": "the speed must be zero or more, got {}"
+              }
+            ],
+            "constants": {
+              "c": "constants/c"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "m0": 5000.0,
+                  "m1": 1000.0,
+                  "tolerance": 1e-9,
+                  "u": 0.0,
+                  "v": 30000000.0,
+                  "w": 0.08061466620822615
+                },
+                {
+                  "m0": 5000.0,
+                  "m1": 1000.0,
+                  "tolerance": 1e-9,
+                  "u": 0.05,
+                  "v": 30000000.0,
+                  "w": 0.10571311185417329
+                }
+              ],
+              "explain": {
+                "curious": "Every bit of speed gained has to be paid for twice, once to get it and once to lose it at the other end. A ship already moving has had some of its speed for nothing, but must still pay to stop.",
+                "science": "The usable fuel gives a total change of rapidity (v_e / c) ln(m₀ / m₁). Speeding up from rapidity θ₀ to θ and braking to rest takes 2θ − θ₀, so θ is half their sum. An answer below the speed the ship has means the tanks cannot stop it."
+              },
+              "formula": "y = if m0 <= 0 or m1 <= 0 or m1 >= m0 then 0 else v / c * ln(m0 / m1)\nk = (expm1(y) + 1) * (u + sqrt(1 + u * u))\nx = expm1(ln(k) / 2)\nw = (x + x / (1 + x)) / 2",
+              "inputs": {
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m s-1"
+                },
+                "m0": {
+                  "kind": "ship.start_mass",
+                  "name": "whole mass now",
+                  "unit": "kg"
+                },
+                "m1": {
+                  "kind": "ship.burnout_mass",
+                  "name": "whole mass with the usable fuel gone",
+                  "unit": "kg"
+                },
+                "u": {
+                  "kind": "flight.proper_speed",
+                  "name": "way covered per second of the ship's own clock now, in light speeds",
+                  "unit": "1"
+                },
+                "v": {
+                  "kind": "ship.exhaust_speed",
+                  "name": "exhaust speed",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "The best cruising speed the fuel allows, with enough kept to stop",
+              "outputs": {
+                "w": {
+                  "kind": "flight.proper_speed",
+                  "name": "the same at the best cruise (below the speed now: there is not the fuel to stop)",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Ackeret 1946, Zur Theorie der Raketen, Helvetica Physica Acta 19, 103; reviewed in Haug 2018, The ultimate limits of the relativistic rocket equation",
+                "url": "https://arxiv.org/abs/1807.10280",
+                "where": "section 2 (Ackeret's relativistic rocket equation)"
+              }
+            },
+            "id": "sse.flight.fuelled_turnover",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "exhaust_speed"
+              },
+              {
+                "letter": "m0",
+                "port": "start_mass"
+              },
+              {
+                "letter": "m1",
+                "port": "burnout_mass"
+              },
+              {
+                "letter": "u",
+                "port": "start_proper_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "turnover_proper_speed"
+              }
+            ],
+            "references": [
+              "Ackeret, J. 1946, Zur Theorie der Raketen, Helvetica Physica Acta 19, 103 (the relativistic rocket: the rapidity gained is (v_e / c) ln(m0 / m1)); restated in Haug, E. G. 2018, The ultimate limits of the relativistic rocket equation, arXiv:1807.10280, section 2. https://arxiv.org/abs/1807.10280",
+              "Misner, C. W., Thorne, K. S. and Wheeler, J. A. 1973 (Princeton 2017), Gravitation, section 6.2 (hyperbolic motion: at a steady felt acceleration a, sinh(a τ / c) = a t / c and cosh(a τ / c) = 1 + a x / c²). https://press.princeton.edu/books/hardcover/9780691177793/gravitation"
+            ],
+            "shown": "u = sinh((v_e / c) ln(m₀ / m₁) / 2 + asinh(u₀) / 2)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "acceleration",
+                "says": "steady push on the craft must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "jolt",
+                "says": "how hard it is usually jolted must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "heating",
+                "says": "heat reaching its skin must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 30.0,
+                  "H": 100000.0,
+                  "J": 2.0,
+                  "Q": 1000000.0,
+                  "U": 0.5,
+                  "X": 60.0,
+                  "Y": 0.03333333333333333,
+                  "tolerance": 1e-12
+                },
+                {
+                  "A": 1.0,
+                  "H": 500000.0,
+                  "J": 0.0,
+                  "Q": 1000000.0,
+                  "U": 0.5,
+                  "X": 60.0,
+                  "Y": 0.0,
+                  "tolerance": 1e-12
+                }
+              ],
+              "explain": {
+                "curious": "Any push on a ship, from engines, air or a hard turn, squeezes its frame. This says how much of what it can take is being used. As that climbs and falls, the joints rub and the metal creaks.",
+                "science": "The steady push over the hardest push the craft is built for, or the heat on its skin over the most that is built for, whichever is nearer its limit. The jolt is the unsteady part of the push over the same limit. It does not ask what makes the push, so it serves an engine burn or a turn as well as a landing. Past 1 the craft is beyond its rating."
+              },
+              "formula": "p = A / X\nh = H / Q\nU = if p > h then p else h\nY = J / X",
+              "inputs": {
+                "A": {
+                  "kind": "flight.acceleration",
+                  "name": "steady push on the craft",
+                  "unit": "m s-2"
+                },
+                "H": {
+                  "kind": "flight.heating",
+                  "name": "heat reaching its skin",
+                  "unit": "W m-2"
+                },
+                "J": {
+                  "kind": "flight.jolt",
+                  "name": "how hard it is usually jolted",
+                  "unit": "m s-2"
+                },
+                "Q": {
+                  "kind": "flight.heating_limit",
+                  "name": "most heat its skin is built to bear",
+                  "unit": "W m-2"
+                },
+                "X": {
+                  "kind": "flight.acceleration_limit",
+                  "name": "hardest push it is built to bear",
+                  "unit": "m s-2"
+                }
+              },
+              "name": "How near a hull is to its limits",
+              "outputs": {
+                "U": {
+                  "kind": "flight.hull_load",
+                  "name": "share of what it can bear that it bears now",
+                  "unit": "1"
+                },
+                "Y": {
+                  "kind": "flight.hull_load",
+                  "name": "what a usual jolt adds to that, either way",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "NASA-STD-5001B, Structural Design and Test Factors of Safety for Spaceflight Hardware",
+                "url": "https://standards.nasa.gov/standard/nasa/nasa-std-5001",
+                "where": "the idea of a rating; the share itself is a definition"
+              }
+            },
+            "id": "sse.flight.hull_load",
+            "inputs": [
+              {
+                "letter": "A",
+                "port": "acceleration"
+              },
+              {
+                "letter": "J",
+                "port": "jolt"
+              },
+              {
+                "letter": "X",
+                "port": "acceleration_limit"
+              },
+              {
+                "letter": "H",
+                "port": "heating"
+              },
+              {
+                "letter": "Q",
+                "port": "heating_limit"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "U",
+                "port": "hull_load"
+              },
+              {
+                "letter": "Y",
+                "port": "hull_jolt"
               }
             ],
             "positive": [
               {
-                "port": "eddy",
-                "says": "length over which the shaking changes"
+                "port": "acceleration_limit",
+                "says": "hardest push it is built to bear"
               },
               {
-                "port": "damping",
-                "says": "how quickly a swing dies away"
+                "port": "heating_limit",
+                "says": "most heat its skin is built to bear"
               }
             ],
             "references": [
-              "Dryden, H. L. 1943, A review of the statistical theory of turbulence, Quarterly of Applied Mathematics 1, 7: gusts whose likeness to themselves dies away with distance. doi:10.1090/qam/8209",
-              "Etkin, B. 1981, Turbulent wind and its effect on flight, Journal of Aircraft 18, 327: a craft as a rigid body on the air's spring, shaken by gusts. doi:10.2514/3.57498"
+              "NASA-STD-5001B, Structural Design and Test Factors of Safety for Spaceflight Hardware: a structure is judged against the most it is designed to carry. https://standards.nasa.gov/standard/nasa/nasa-std-5001"
             ],
-            "shown": "F² = ω²(1 + b/2zω) / (ω² + 2zωb + b²), b = v/E",
+            "shown": "U = max(a/a_max, H/H_max), Y = j/a_max",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "port": "push",
+                "says": "the push must be a number, got {}"
+              },
+              {
+                "finite": true,
+                "port": "start_proper_speed",
+                "says": "the speed must be a number, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "time",
+                "says": "the time must be zero or more, got {}"
+              }
+            ],
+            "constants": {
+              "c": "constants/c"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 10.0,
+                  "d": 3727166188935446.5,
+                  "t": 30000000.0,
+                  "tolerance": 1e-9,
+                  "u": 0.0,
+                  "w": 1.0006922855944562,
+                  "y": 26437588.302839648
+                },
+                {
+                  "a": -10.0,
+                  "d": 2246887946842044.0,
+                  "t": 22484434.35,
+                  "tolerance": 1e-9,
+                  "u": 0.75,
+                  "w": 0.0,
+                  "y": 20780029.701583583
+                }
+              ],
+              "explain": {
+                "curious": "However long a ship pushes it never reaches light's speed, but the way it covers for each second of its own clock grows without end. That is why the crew of a fast ship crosses in years what takes decades at home.",
+                "science": "Hyperbolic motion. The proper speed u = γβ grows evenly with the time at home, u₀ + a t / c. The way is (c² / a)(γ − γ₀), written as c t (u + u₀) / (γ + γ₀) so it keeps every digit at low speeds and with no push. The time aboard is (c / a)(asinh u − asinh u₀), the two joined first as asinh(u γ₀ − u₀ γ); where the push has barely changed the speed, it is the time at home over the mean of γ. A braking push runs the same law backwards."
+              },
+              "formula": "w = u + a * t / c\ng = sqrt(1 + u * u)\nh = sqrt(1 + w * w)\nd = c * t * (w + u) / (h + g)\nz = w * g - u * h\nq = z / sqrt(1 + z * z)\ns = q * q\nr = if s < 1 / (32 * 32) then q * (1 + s * (1 / 3 + s * (1 / 5 + s * (1 / 7 + s / 9)))) else ln(abs(z) + sqrt(1 + z * z)) * (if z < 0 then 0 - 1 else 1)\ny = if s < 1 / (32 * 32 * 32 * 32 * 32 * 32) then 2 * t / (g + h) else c / a * r",
+              "inputs": {
+                "a": {
+                  "kind": "flight.push",
+                  "name": "steady push felt aboard, along the way (less than zero brakes)",
+                  "unit": "m s-2"
+                },
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m s-1"
+                },
+                "t": {
+                  "kind": "flight.time_since",
+                  "name": "time at home since the push started",
+                  "unit": "s"
+                },
+                "u": {
+                  "kind": "flight.proper_speed",
+                  "name": "way covered per second of the ship's own clock when the push starts, in light speeds",
+                  "unit": "1"
+                }
+              },
+              "name": "A steady push near light's speed",
+              "outputs": {
+                "d": {
+                  "kind": "flight.way",
+                  "name": "distance moved, measured from home",
+                  "unit": "m"
+                },
+                "w": {
+                  "kind": "flight.proper_speed",
+                  "name": "the same then",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "flight.ship_time",
+                  "name": "time aboard since the push started",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "text": "Misner, Thorne and Wheeler 1973, Gravitation",
+                "url": "https://press.princeton.edu/books/hardcover/9780691177793/gravitation",
+                "where": "section 6.2 (hyperbolic motion)"
+              }
+            },
+            "id": "sse.flight.near_light_push",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "push"
+              },
+              {
+                "letter": "u",
+                "port": "start_proper_speed"
+              },
+              {
+                "letter": "t",
+                "port": "time"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "proper_speed"
+              },
+              {
+                "letter": "d",
+                "port": "way"
+              },
+              {
+                "letter": "y",
+                "port": "ship_time"
+              }
+            ],
+            "references": [
+              "Misner, C. W., Thorne, K. S. and Wheeler, J. A. 1973 (Princeton 2017), Gravitation, section 6.2 (hyperbolic motion: at a steady felt acceleration a, sinh(a τ / c) = a t / c and cosh(a τ / c) = 1 + a x / c²). https://press.princeton.edu/books/hardcover/9780691177793/gravitation"
+            ],
+            "shown": "u(t) = u₀ + a t / c, d = (c² / a)(√(1 + u²) − √(1 + u₀²)), τ = (c / a)(asinh u − asinh u₀)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "port": "start_proper_speed",
+                "says": "the speed must be a number, got {}"
+              },
+              {
+                "finite": true,
+                "port": "proper_speed",
+                "says": "the speed must be a number, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "exhaust_speed",
+                "says": "exhaust speed must be zero or more, got {}"
+              }
+            ],
+            "constants": {
+              "c": "constants/c"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "f": 0.6312550735412329,
+                  "tolerance": 1e-9,
+                  "u": 0.0,
+                  "v": 30000000.0,
+                  "w": 0.1
+                },
+                {
+                  "f": 0.5115668910158657,
+                  "tolerance": 1e-9,
+                  "u": 0.75,
+                  "v": 290000000.0,
+                  "w": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Speeding up and slowing down cost the same. The ship pays for every change of speed in mass thrown away, whichever way it points.",
+                "science": "The relativistic rocket: a change of rapidity Δθ takes a mass ratio exp(c Δθ / v_e). The rapidity is asinh of the proper speed, and the two are joined first as asinh(u γ₀ − u₀ γ) so that small burns keep their digits."
+              },
+              "formula": "z = abs(w * sqrt(1 + u * u) - u * sqrt(1 + w * w))\nq = z / sqrt(1 + z * z)\ns = q * q\nr = if s < 1 / (32 * 32) then q * (1 + s * (1 / 3 + s * (1 / 5 + s * (1 / 7 + s / 9)))) else ln(z + sqrt(1 + z * z))\nf = if v <= 0 then (if z > 0 then 1 else 0) else 0 - expm1(0 - c / v * r)",
+              "inputs": {
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m s-1"
+                },
+                "u": {
+                  "kind": "flight.proper_speed",
+                  "name": "way covered per second of the ship's own clock before the burn, in light speeds",
+                  "unit": "1"
+                },
+                "v": {
+                  "kind": "ship.exhaust_speed",
+                  "name": "exhaust speed",
+                  "unit": "m s-1"
+                },
+                "w": {
+                  "kind": "flight.proper_speed",
+                  "name": "the same after it",
+                  "unit": "1"
+                }
+              },
+              "name": "The share of a ship burned to change its speed near light's",
+              "outputs": {
+                "f": {
+                  "kind": "ship.burned_share",
+                  "name": "share of the mass at lighting that is burned",
+                  "unit": "1",
+                  "valid": [
+                    0.0,
+                    1.0
+                  ]
+                }
+              },
+              "source": {
+                "text": "Ackeret 1946, Zur Theorie der Raketen, Helvetica Physica Acta 19, 103; reviewed in Haug 2018, The ultimate limits of the relativistic rocket equation",
+                "url": "https://arxiv.org/abs/1807.10280",
+                "where": "section 2 (Ackeret's relativistic rocket equation)"
+              }
+            },
+            "id": "sse.flight.push_fuel",
+            "inputs": [
+              {
+                "letter": "u",
+                "port": "start_proper_speed"
+              },
+              {
+                "letter": "w",
+                "port": "proper_speed"
+              },
+              {
+                "letter": "v",
+                "port": "exhaust_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "f",
+                "port": "burned_share"
+              }
+            ],
+            "references": [
+              "Ackeret, J. 1946, Zur Theorie der Raketen, Helvetica Physica Acta 19, 103 (the relativistic rocket: the rapidity gained is (v_e / c) ln(m0 / m1)); restated in Haug, E. G. 2018, The ultimate limits of the relativistic rocket equation, arXiv:1807.10280, section 2. https://arxiv.org/abs/1807.10280"
+            ],
+            "shown": "f = 1 − exp(−(c / v_e) |asinh u − asinh u₀|)",
             "version": "1.0.0"
           },
           {
@@ -73941,144 +74733,655 @@
               {
                 "finite": true,
                 "min": 0,
-                "port": "acceleration",
-                "says": "steady push on the craft must be zero or more, got {}"
+                "port": "closing_speed",
+                "says": "speed through the air must be zero or more, got {}"
               },
               {
                 "finite": true,
                 "min": 0,
-                "port": "jolt",
-                "says": "how hard it is usually jolted must be zero or more, got {}"
-              },
-              {
-                "finite": true,
-                "min": 0,
-                "port": "heating",
-                "says": "heat reaching its skin must be zero or more, got {}"
+                "port": "swing_rate",
+                "says": "how quickly it swings must be zero or more, got {}"
               }
             ],
             "cost": "trivial",
             "equation": {
               "examples": [
                 {
-                  "A": 30.0,
-                  "H": 100000.0,
-                  "J": 2.0,
-                  "Q": 1000000.0,
-                  "U": 0.5,
-                  "X": 60.0,
-                  "Y": 0.03333333333333333,
-                  "tolerance": 1e-12
+                  "E": 533.0,
+                  "F": 1.069435116388898,
+                  "o": 3.0,
+                  "tolerance": 1e-12,
+                  "v": 300.0,
+                  "z": 0.3
                 },
                 {
-                  "A": 1.0,
-                  "H": 500000.0,
-                  "J": 0.0,
-                  "Q": 1000000.0,
-                  "U": 0.5,
-                  "X": 60.0,
-                  "Y": 0.0,
-                  "tolerance": 1e-12
+                  "E": 20.0,
+                  "F": 0.11546637662333772,
+                  "o": 2.0,
+                  "tolerance": 1e-12,
+                  "v": 5000.0,
+                  "z": 0.3
+                },
+                {
+                  "E": 533.0,
+                  "F": 1.0,
+                  "o": 1.0,
+                  "tolerance": 1e-12,
+                  "v": 0.0,
+                  "z": 0.3
+                },
+                {
+                  "E": 533.0,
+                  "F": 0.0,
+                  "o": 0.0,
+                  "tolerance": 1e-12,
+                  "v": 10.0,
+                  "z": 0.3
                 }
               ],
               "explain": {
-                "curious": "Any push on a ship, from engines, air or a hard turn, squeezes its frame. This says how much of what it can take is being used. As that climbs and falls, the joints rub and the metal creaks.",
-                "science": "The steady push over the hardest push the craft is built for, or the heat on its skin over the most that is built for, whichever is nearer its limit. The jolt is the unsteady part of the push over the same limit. It does not ask what makes the push, so it serves an engine burn or a turn as well as a landing. Past 1 the craft is beyond its rating."
+                "curious": "Shake something slowly and it moves along with you. Shake it very fast and it hardly moves at all. A craft racing through small swirls of air shudders but keeps its line; a slow one is rolled by every swirl. In between, a craft that swings at the swirls' own pace moves more than they do.",
+                "science": "The shaking's likeness to itself dies away as exp(−t v/E), the time to cross one swirl. Put through a spring of rate ω and damping z, the root mean square of the answer over that of the shaking is F, from integrating the response over all frequencies. F goes to 1 for slow changes and falls as √(v/E) for fast ones with little damping."
               },
-              "formula": "p = A / X\nh = H / Q\nU = if p > h then p else h\nY = J / X",
+              "formula": "b = v / E\ns = o * o\nd = 2 * z * o\nF = if s <= 0 then 0 else sqrt(s * (1 + b / d) / (s + d * b + b * b))",
               "inputs": {
-                "A": {
-                  "kind": "flight.acceleration",
-                  "name": "steady push on the craft",
-                  "unit": "m s-2"
+                "E": {
+                  "kind": "flight.eddy_size",
+                  "name": "length over which the shaking changes",
+                  "unit": "m"
                 },
-                "H": {
-                  "kind": "flight.heating",
-                  "name": "heat reaching its skin",
-                  "unit": "W m-2"
+                "o": {
+                  "kind": "flight.swing_rate",
+                  "name": "how quickly it swings",
+                  "unit": "s-1"
                 },
-                "J": {
-                  "kind": "flight.jolt",
-                  "name": "how hard it is usually jolted",
-                  "unit": "m s-2"
+                "v": {
+                  "kind": "flight.closing_speed",
+                  "name": "speed through the air",
+                  "unit": "m s-1"
                 },
-                "Q": {
-                  "kind": "flight.heating_limit",
-                  "name": "most heat its skin is built to bear",
-                  "unit": "W m-2"
-                },
-                "X": {
-                  "kind": "flight.acceleration_limit",
-                  "name": "hardest push it is built to bear",
-                  "unit": "m s-2"
+                "z": {
+                  "kind": "flight.damping_share",
+                  "name": "how quickly a swing dies away: 1 is with no swing back",
+                  "unit": "1"
                 }
               },
-              "name": "How near a hull is to its limits",
+              "name": "How much of a shaking a craft follows",
               "outputs": {
-                "U": {
-                  "kind": "flight.hull_load",
-                  "name": "share of what it can bear that it bears now",
-                  "unit": "1"
-                },
-                "Y": {
-                  "kind": "flight.hull_load",
-                  "name": "what a usual jolt adds to that, either way",
+                "F": {
+                  "kind": "flight.shaking_followed",
+                  "name": "share of the shaking it follows",
                   "unit": "1"
                 }
               },
               "source": {
-                "text": "NASA-STD-5001B, Structural Design and Test Factors of Safety for Spaceflight Hardware",
-                "url": "https://standards.nasa.gov/standard/nasa/nasa-std-5001",
-                "where": "the idea of a rating; the share itself is a definition"
+                "doi": "10.2514/3.57498",
+                "text": "Etkin 1981, Journal of Aircraft 18, 327",
+                "where": "response of a rigid craft to turbulence; the closed form is worked out here"
               }
             },
-            "id": "sse.flight.hull_load",
+            "id": "sse.flight.shaking_followed",
             "inputs": [
               {
-                "letter": "A",
-                "port": "acceleration"
+                "letter": "v",
+                "port": "closing_speed"
               },
               {
-                "letter": "J",
-                "port": "jolt"
+                "letter": "E",
+                "port": "eddy"
               },
               {
-                "letter": "X",
-                "port": "acceleration_limit"
+                "letter": "o",
+                "port": "swing_rate"
               },
               {
-                "letter": "H",
-                "port": "heating"
-              },
-              {
-                "letter": "Q",
-                "port": "heating_limit"
+                "letter": "z",
+                "port": "damping"
               }
             ],
             "outputs": [
               {
-                "letter": "U",
-                "port": "hull_load"
-              },
-              {
-                "letter": "Y",
-                "port": "hull_jolt"
+                "letter": "F",
+                "port": "shaking_followed"
               }
             ],
             "positive": [
               {
-                "port": "acceleration_limit",
-                "says": "hardest push it is built to bear"
+                "port": "eddy",
+                "says": "length over which the shaking changes"
               },
               {
-                "port": "heating_limit",
-                "says": "most heat its skin is built to bear"
+                "port": "damping",
+                "says": "how quickly a swing dies away"
               }
             ],
             "references": [
-              "NASA-STD-5001B, Structural Design and Test Factors of Safety for Spaceflight Hardware: a structure is judged against the most it is designed to carry. https://standards.nasa.gov/standard/nasa/nasa-std-5001"
+              "Dryden, H. L. 1943, A review of the statistical theory of turbulence, Quarterly of Applied Mathematics 1, 7: gusts whose likeness to themselves dies away with distance. doi:10.1090/qam/8209",
+              "Etkin, B. 1981, Turbulent wind and its effect on flight, Journal of Aircraft 18, 327: a craft as a rigid body on the air's spring, shaken by gusts. doi:10.2514/3.57498"
             ],
-            "shown": "U = max(a/a_max, H/H_max), Y = j/a_max",
+            "shown": "F² = ω²(1 + b/2zω) / (ω² + 2zωb + b²), b = v/E",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "closing_speed",
+                "says": "the speed must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "height",
+                "says": "the height must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_density_here",
+                "says": "the air's density here must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_density_ground",
+                "says": "the air's density at the ground must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "ballistic_coefficient",
+                "says": "the ballistic coefficient must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "gravity",
+                "says": "the gravity must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 1400.0,
+                  "R": 1.2,
+                  "g": 9.8,
+                  "r": 0.001,
+                  "s": 341.6720256343276,
+                  "tolerance": 1e-12,
+                  "v": 7000.0,
+                  "w": 151.21728296285008,
+                  "z": 50000.0
+                },
+                {
+                  "B": 1400.0,
+                  "R": 1.5,
+                  "g": 9.0,
+                  "r": 1.2,
+                  "s": 71.04589013937199,
+                  "tolerance": 1e-12,
+                  "v": 300.0,
+                  "w": 129.6148139681572,
+                  "z": 3000.0
+                },
+                {
+                  "B": 1400.0,
+                  "R": 1.2,
+                  "g": 9.0,
+                  "r": 1.2,
+                  "s": 99.57234562822663,
+                  "tolerance": 1e-12,
+                  "v": 100.0,
+                  "w": 144.9137674618944,
+                  "z": 10.0
+                }
+              ],
+              "explain": {
+                "curious": "Every kilogram of air a craft ploughs through takes a share of its speed. If enough air lies below, it arrives already falling as slowly as the air can make it, and its engines need only do the last bit.",
+                "science": "Drag alone takes the same share of the speed for each kilogram of air met per square metre, so the speed falls as exp(−column / 2B), with B the mass over drag coefficient times area. The column is the air under the craft straight down, for air whose density changes evenly by share with height. A slanting path meets more, so the true speed is lower. The steady fall is where drag at the ground balances weight. No air gives a column and a steady fall of 0, said so by the reader."
+              },
+              "formula": "k = if r <= 0 then 0 else R / r - 1\nm = if r <= 0 then 0 else if k <= 0 then z * r else if k < 1 / (32 * 32) then z * r * (1 + k * (1 / 2 - k / 12)) else z * (R - r) / ln(R / r)\ns = if B <= 0 then 0 else v * exp(0 - m / (2 * B))\nw = if R <= 0 then 0 else sqrt(2 * B * g / R)",
+              "inputs": {
+                "B": {
+                  "kind": "flight.ballistic_coefficient",
+                  "name": "mass over drag area",
+                  "unit": "kg m-2"
+                },
+                "R": {
+                  "kind": "air.density",
+                  "name": "density of the air at the ground",
+                  "unit": "kg m-3"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "gravity at the ground",
+                  "unit": "m s-2"
+                },
+                "r": {
+                  "kind": "air.density",
+                  "name": "density of the air here",
+                  "unit": "kg m-3"
+                },
+                "v": {
+                  "kind": "flight.closing_speed",
+                  "name": "speed now",
+                  "unit": "m s-1"
+                },
+                "z": {
+                  "kind": "flight.height",
+                  "name": "height above the ground",
+                  "unit": "m"
+                }
+              },
+              "name": "How much the air below will slow a craft",
+              "outputs": {
+                "s": {
+                  "kind": "flight.speed_left",
+                  "name": "speed left at the ground, falling straight down",
+                  "unit": "m s-1"
+                },
+                "w": {
+                  "kind": "flight.steady_fall",
+                  "name": "steady fall in the air at the ground",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Allen and Eggers 1958, NACA Report 1381",
+                "url": "https://ntrs.nasa.gov/citations/19930091020",
+                "where": "motion of a body through the air"
+              }
+            },
+            "id": "sse.flight.slowed_by_air",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "closing_speed"
+              },
+              {
+                "letter": "z",
+                "port": "height"
+              },
+              {
+                "letter": "r",
+                "port": "air_density_here"
+              },
+              {
+                "letter": "R",
+                "port": "air_density_ground"
+              },
+              {
+                "letter": "B",
+                "port": "ballistic_coefficient"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "speed_left"
+              },
+              {
+                "letter": "w",
+                "port": "steady_fall"
+              }
+            ],
+            "references": [
+              "Allen, H. J. and Eggers, A. J. 1958, A study of the motion and aerodynamic heating of ballistic missiles entering the Earth's atmosphere at high supersonic speeds, NACA Report 1381 (a body's speed through the air with its weight left out beside the drag). https://ntrs.nasa.gov/citations/19930091020"
+            ],
+            "shown": "s = v exp(−column / 2B), column = z (R − r) / ln(R / r), w = √(2 B g / R)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "distance",
+                "says": "the distance must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "acceleration",
+                "says": "the acceleration must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "start_proper_speed",
+                "says": "the speed must be zero or more, got {}"
+              }
+            ],
+            "constants": {
+              "c": "constants/c"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 10.0,
+                  "d": 3.973506798483936e+16,
+                  "tolerance": 1e-12,
+                  "u": 0.0,
+                  "w": 3.050852952742445
+                },
+                {
+                  "a": 10.0,
+                  "d": 3.973506798483936e+16,
+                  "tolerance": 1e-12,
+                  "u": 1.0,
+                  "w": 3.2680965382778777
+                }
+              ],
+              "explain": {
+                "curious": "Speed up for as long as you dare, then turn round and brake: leave the turn too late and the star goes past the window.",
+                "science": "Speeding up from γ₀ to γ takes (c² / a)(γ − γ₀) and braking from γ to rest takes (c² / a)(γ − 1); together they are the distance, which gives γ at the turn. From rest this is the midpoint turnover. An answer below the speed the ship already has means even braking at once overshoots."
+              },
+              "formula": "g = u * u / (sqrt(1 + u * u) + 1)\nx = (d * a / (c * c) + g) / 2\nw = sqrt(x * (x + 2))",
+              "inputs": {
+                "a": {
+                  "kind": "flight.acceleration",
+                  "name": "steady push felt aboard",
+                  "unit": "m s-2"
+                },
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m s-1"
+                },
+                "d": {
+                  "kind": "flight.way",
+                  "name": "distance still to go, ending at rest",
+                  "unit": "m"
+                },
+                "u": {
+                  "kind": "flight.proper_speed",
+                  "name": "way covered per second of the ship's own clock now, in light speeds",
+                  "unit": "1"
+                }
+              },
+              "name": "The speed at which a ship must turn and brake",
+              "outputs": {
+                "w": {
+                  "kind": "flight.proper_speed",
+                  "name": "the same at turnover (below the speed now: it can no longer stop in time)",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Misner, Thorne and Wheeler 1973, Gravitation",
+                "url": "https://press.princeton.edu/books/hardcover/9780691177793/gravitation",
+                "where": "section 6.2 (hyperbolic motion)"
+              }
+            },
+            "id": "sse.flight.turnover_speed",
+            "inputs": [
+              {
+                "letter": "d",
+                "port": "distance"
+              },
+              {
+                "letter": "a",
+                "port": "acceleration"
+              },
+              {
+                "letter": "u",
+                "port": "start_proper_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "turnover_proper_speed"
+              }
+            ],
+            "references": [
+              "Misner, C. W., Thorne, K. S. and Wheeler, J. A. 1973 (Princeton 2017), Gravitation, section 6.2 (hyperbolic motion: at a steady felt acceleration a, sinh(a τ / c) = a t / c and cosh(a τ / c) = 1 + a x / c²). https://press.princeton.edu/books/hardcover/9780691177793/gravitation"
+            ],
+            "shown": "γ = 1 + (a d / c² + γ₀ − 1) / 2, u = √(γ² − 1)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "port": "miss",
+                "says": "the miss must be a number, got {}"
+              },
+              {
+                "finite": true,
+                "port": "speed_change",
+                "says": "the change of speed must be a number, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "flight_time",
+                "says": "the flight must last zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "burn_time",
+                "says": "the burn must last zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 1000000.0,
+                  "b": 200000.0,
+                  "p": 0.08125,
+                  "q": -0.23125,
+                  "s": 10000000000.0,
+                  "tolerance": 1e-12,
+                  "w": -30000.0
+                },
+                {
+                  "T": 4000.0,
+                  "b": 2000.0,
+                  "p": 1.0,
+                  "q": -1.0,
+                  "s": 4000000.0,
+                  "tolerance": 1e-12,
+                  "w": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "A ship already moving cannot just point at a world and go. One burn bends its drift onto the right line, and a second one, at the end, matches the world's speed. Between them it coasts.",
+                "science": "Two burns of equal length b at the two ends of a flight of T, each a steady push, must add up to the change of speed w and carry the ship s further than drifting would. The first push acts for the rest of the flight, so it moves the ship by p₁ b (T − b / 2); the second moves it by p₂ b² / 2; and (p₁ + p₂) b = w. Those two lines have one answer. Each direction in space is worked on its own, and the size of each push is the three together. The pull of the star is left out, as for every hard burn (fudge register F-VS2-two-burns)."
+              },
+              "formula": "p = if b <= 0 or b >= T then 0 else (s - w * b / 2) / (b * (T - b))\nq = if b <= 0 or b >= T then 0 else w / b - p",
+              "inputs": {
+                "T": {
+                  "kind": "flight.flight_time",
+                  "name": "time from the first burn's start to the second burn's end",
+                  "unit": "s"
+                },
+                "b": {
+                  "kind": "flight.burn_time",
+                  "name": "length of each burn",
+                  "unit": "s"
+                },
+                "s": {
+                  "kind": "flight.miss",
+                  "name": "how far off the ship would be on that date if it only drifted, along one direction",
+                  "unit": "m"
+                },
+                "w": {
+                  "kind": "flight.speed_change",
+                  "name": "change of speed wanted by then, along that direction",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "The two pushes that change a drift into a meeting",
+              "outputs": {
+                "p": {
+                  "kind": "flight.push",
+                  "name": "steady push of the first burn along that direction",
+                  "unit": "m s-2"
+                },
+                "q": {
+                  "kind": "flight.push",
+                  "name": "steady push of the second burn along that direction",
+                  "unit": "m s-2"
+                }
+              },
+              "source": {
+                "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+                "where": "section 2.4"
+              }
+            },
+            "id": "sse.flight.two_burns",
+            "inputs": [
+              {
+                "letter": "s",
+                "port": "miss"
+              },
+              {
+                "letter": "w",
+                "port": "speed_change"
+              },
+              {
+                "letter": "T",
+                "port": "flight_time"
+              },
+              {
+                "letter": "b",
+                "port": "burn_time"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "p",
+                "port": "first_push"
+              },
+              {
+                "letter": "q",
+                "port": "second_push"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, section 2.4 (motion at constant acceleration: x = v₀t + at²/2 and v = v₀ + at, applied to each of the two burns and the coast between them, along each direction in turn). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
+            ],
+            "shown": "p₁ = (s − w b / 2) / (b (T − b)), p₂ = w / b − p₁",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "port": "start_speed",
+                "says": "the speed must be a number, got {}"
+              },
+              {
+                "finite": true,
+                "port": "push",
+                "says": "the push must be a number, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "time",
+                "says": "the time must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": -10.0,
+                  "d": 50000.0,
+                  "t": 100.0,
+                  "v": 1000.0,
+                  "w": 0.0
+                },
+                {
+                  "a": 0.0,
+                  "d": 60.0,
+                  "t": 3.0,
+                  "v": 20.0,
+                  "w": 20.0
+                }
+              ],
+              "explain": {
+                "curious": "Push steadily on something that is already moving and its speed changes evenly. A push against its motion slows it, stops it, and then sends it back the way it came.",
+                "science": "Constant acceleration, one direction at a time, far below light's speed. No push is a plain coast. The pull of the star is left out."
+              },
+              "formula": "d = v * t + a * t * t / 2\nw = v + a * t",
+              "inputs": {
+                "a": {
+                  "kind": "flight.push",
+                  "name": "steady push along that direction",
+                  "unit": "m s-2"
+                },
+                "t": {
+                  "kind": "flight.time_since",
+                  "name": "time since the push started",
+                  "unit": "s"
+                },
+                "v": {
+                  "kind": "flight.speed_along",
+                  "name": "speed along one direction when the push starts",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "Where a steady push takes a moving ship",
+              "outputs": {
+                "d": {
+                  "kind": "flight.way",
+                  "name": "distance moved along that direction",
+                  "unit": "m"
+                },
+                "w": {
+                  "kind": "flight.speed_along",
+                  "name": "speed along that direction then",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+                "where": "section 2.4"
+              }
+            },
+            "id": "sse.flight.under_push",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "start_speed"
+              },
+              {
+                "letter": "a",
+                "port": "push"
+              },
+              {
+                "letter": "t",
+                "port": "time"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "d",
+                "port": "way"
+              },
+              {
+                "letter": "w",
+                "port": "speed"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, section 2.4 (motion at constant acceleration: x − x₀ = v₀t + at²/2 and v = v₀ + at). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
+            ],
+            "shown": "d = v t + a t² / 2, w = v + a t",
             "version": "1.0.0"
           }
         ],
@@ -86479,7 +87782,7 @@
         "range": null
       },
       {
-        "description": "temperature of the thin air above a giant's clouds, where it stops cooling with height (K)",
+        "description": "temperature of the thin air above the weather, where it stops cooling with height (K)",
         "dim": [
           0,
           0,
@@ -91253,6 +92556,20 @@
         "range": null
       },
       {
+        "description": "time a flight takes",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.flight_time",
+        "range": null
+      },
+      {
         "description": "speed of the gusts in rough air",
         "dim": [
           1,
@@ -91351,6 +92668,48 @@
         "range": null
       },
       {
+        "description": "how far off a ship would be if it only drifted",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.miss",
+        "range": null
+      },
+      {
+        "description": "way covered per second of the craft's own clock, in light speeds",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.proper_speed",
+        "range": null
+      },
+      {
+        "description": "steady push of a drive along one direction",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.push",
+        "range": null
+      },
+      {
         "description": "how hard the air swings a tilted craft back, for each radian",
         "dim": [
           0,
@@ -91390,6 +92749,48 @@
           0
         ],
         "id": "flight.shaking_followed",
+        "range": null
+      },
+      {
+        "description": "time aboard a craft",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.ship_time",
+        "range": null
+      },
+      {
+        "description": "speed of a craft along one direction",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.speed_along",
+        "range": null
+      },
+      {
+        "description": "change of speed a course asks for, along one direction",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.speed_change",
         "range": null
       },
       {
@@ -91463,6 +92864,20 @@
         "range": null
       },
       {
+        "description": "time since a push started",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.time_since",
+        "range": null
+      },
+      {
         "description": "share of the air's push that a craft's own wake shakes it with",
         "dim": [
           0,
@@ -91474,6 +92889,20 @@
           0
         ],
         "id": "flight.wake_shake",
+        "range": null
+      },
+      {
+        "description": "distance a craft moves along one direction",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.way",
         "range": null
       },
       {
@@ -102572,6 +104001,146 @@
           0
         ],
         "id": "satellite.bulk_density",
+        "range": null
+      },
+      {
+        "description": "an angle, in radians",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.angle",
+        "range": null
+      },
+      {
+        "description": "one when no orbit is left, zero otherwise",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.lost",
+        "range": null
+      },
+      {
+        "description": "the inner orbit over the outer one",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.near_ratio",
+        "range": null
+      },
+      {
+        "description": "how fast an orbit slowly turns, in radians a year",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.rate",
+        "range": null
+      },
+      {
+        "description": "how much a world counts in the sum of angular momentum",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.weight",
+        "range": null
+      },
+      {
+        "description": "an orbit's stretch as Poincare's x, 0 for a circle",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.x",
+        "range": null
+      },
+      {
+        "description": "an orbit's stretch, counted so that angular momentum adds up: the square of Poincare's x, 0 for a circle and 2 for a fall to the star",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.x_squared",
+        "range": null
+      },
+      {
+        "description": "an orbit's tilt as Poincare's y, 0 for a flat one",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.y",
+        "range": null
+      },
+      {
+        "description": "an orbit's tilt, counted so that angular momentum adds up: the square of Poincare's y",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.y_squared",
+        "range": null
+      },
+      {
+        "description": "a time, in years",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.years",
         "range": null
       },
       {

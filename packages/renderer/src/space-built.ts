@@ -5,7 +5,7 @@
 // metres across beside a world of tens of thousands of kilometres, which no depth buffer holds both ends of, so it is
 // drawn nearer than it is and smaller in the same share: from the eye that is the same picture exactly.
 import { Box3, Vector3 } from "three";
-import type { DriveJet, PartsPalette, ShipState } from "../../ui-contract/src/index.ts";
+import type { DriveJet, PartSkin, PartsPalette, ShipState } from "../../ui-contract/src/index.ts";
 import type { Livery } from "./belly-lander.ts";
 import type { Looks } from "./materials/library.ts";
 import { lightsSetting, partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
@@ -39,6 +39,8 @@ export interface SpaceModel {
   boxes: readonly Box3[];
   /** What its engines throw out when they burn, by part, from the kernel (`ship_sums` `jets`). */
   jets?: readonly DriveJet[];
+  /** Its parts that keep their own heat or cold, from the kernel (`ship_sums` `skins`). */
+  skins?: readonly PartSkin[];
 }
 
 /** `stand` is the state it is in, with what the kernel's sums say of its turns; none is the build as it was put together. */

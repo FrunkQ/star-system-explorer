@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pickStyle, readViewChoice, viewOptions, withDeviceWire, type ViewControlsSpec } from "../src/view-controls.ts";
-import { nextWireLook, readWireLook, WIRE_LOOKS } from "../src/wire-look.ts";
+import { DEFAULT_WIRE_DETAIL, nextWireLook, readWireDetail, readWireLook, WIRE_DETAILS, WIRE_LOOKS, wireStride } from "../src/wire-look.ts";
 
 const spec: ViewControlsSpec = { styles: { chart: true, "3d": true, true: true, wireframe: true } };
 
@@ -28,6 +28,24 @@ test("the first press on Wireframe shows it; each press after moves to the next 
   assert.equal(viewOptions(spec, { ...c, style: "chart" }).styles[3]!.label, "Wireframe", "not shown: just Wireframe");
   // Another style keeps the look for next time.
   assert.equal(pickStyle({ ...c, wire: "flat" }, "true", "wireframe").wire, "flat");
+});
+
+test("how many cells Wireframe draws is kept with the look, and goes to whole powers of two of the grid's own", () => {
+  assert.equal(viewOptions(spec, { style: "wireframe", seen: "tilted" }).shown.wireDetail, undefined, "only where it can be chosen");
+  assert.equal(viewOptions({ ...spec, wireDetail: true }, { style: "wireframe", seen: "tilted" }).shown.wireDetail, DEFAULT_WIRE_DETAIL);
+  assert.equal(readViewChoice(JSON.stringify({ style: "wireframe", wireDetail: 4 })).wireDetail, 4);
+  assert.equal(readViewChoice(JSON.stringify({ style: "wireframe", wireDetail: 9 })).wireDetail, undefined);
+  assert.equal(withDeviceWire({ style: "wireframe", seen: "tilted" }, "flat", "0").wireDetail, 0);
+  assert.equal(withDeviceWire({ style: "wireframe", seen: "tilted" }, null, null).wireDetail, undefined);
+  assert.equal(readWireDetail("x"), DEFAULT_WIRE_DETAIL);
+  // The baked ground's three sizes, at each step: never finer than a step up, and every one at the last.
+  for (const cells of [94, 158, 254]) {
+    const s = WIRE_DETAILS.map((_, d) => wireStride(cells, d));
+    assert.deepEqual([...s].sort((a, b) => b - a), s);
+    assert.equal(s.at(-1), 1);
+    assert.ok(s.every((x) => Number.isInteger(Math.log2(x))));
+  }
+  assert.equal(wireStride(48, undefined), 1, "a grid with few cells keeps them");
 });
 
 test("a view that cannot draw Wireframe never cycles the look", () => {

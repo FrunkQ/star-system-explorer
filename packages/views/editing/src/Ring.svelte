@@ -36,7 +36,9 @@
   let svg: SVGSVGElement | undefined = $state();
   const shown = $derived(pencil ?? value);
   const said = $derived(shown === null ? null : say(shown, "angle", { class: "planet" }, { depth }));
-  const caught = $derived(shown === null ? null : (catches.find((c) => Math.abs(wrap(shown - c.at + Math.PI) - Math.PI) < 1e-9) ?? null));
+  // A place read back from the kernel is good to about 1e-5 (a phase over the universe's whole age), so it is at a catch
+  // when it is within a hundredth of a degree of it.
+  const caught = $derived(shown === null ? null : (catches.find((c) => Math.abs(wrap(shown - c.at + Math.PI) - Math.PI) < 1e-4) ?? null));
   const R = 34;
   const C = 44;
   const at = (a: number) => [C + R * Math.cos(a), C - R * Math.sin(a)] as const;

@@ -4,7 +4,7 @@
 // faces the main view wears, finer ground and all, and a world either reads is never read again by the other. Before
 // this the card built its own picture from the level-0 tiles with a renderer of its own (Alex, 2 Dec: Callisto's card
 // globe "should be identical" to the main view).
-import { plumeFacts, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFiner, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueTexture } from "../../../renderer/src/index.ts";
+import { plumeFacts, readRoughAir, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFiner, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueTexture } from "../../../renderer/src/index.ts";
 import { PICTURE_DRAWN, reachStart, type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { dropFiner, finerTiles } from "./finer-tiles.ts";
 import { campaignAt, seasonKey } from "./ground-season.ts";
@@ -51,6 +51,11 @@ export const trueAirs = new Watched<TrueAir>();
  * never in its place once it has come. Only a view's picture reads it; postcards and reference shots wait for the face.
  */
 export const trueRough = new Watched<TrueTexture>();
+/** OB1: the air of a world's quick first face, its gas alone: worn with `trueRough` and, like it, never in the full look's place. */
+export const trueRoughAirs = new Watched<TrueAir>();
+const roughAirReading = new Map<string, Promise<TrueAir | null>>();
+/** The air to wear with a world's quick first face, once read (`readRoughWorld` asks for it); null for none. */
+export const roughAir = (key: string): Promise<TrueAir | null> => roughAirReading.get(key) ?? Promise.resolve(null);
 
 /** Call `f` whenever `system|world`'s look changes; returns the way to stop. */
 export function onTrue(key: string, f: () => void): () => void {
@@ -135,6 +140,17 @@ export async function readRoughWorld(ctx: StoreContext, system: string, address:
   if (face || trueRough.has(key) || roughNone.has(key) || !ctx.session.coarseGround) return;
   const on = roughReading.get(key);
   if (on) return on;
+  // Its air is asked for beside its ground, not after it: the kernel answers it before anything the full face asks for.
+  if (!roughAirReading.has(key))
+    roughAirReading.set(
+      key,
+      readRoughAir(ctx.session as unknown as FaceReader, system, address)
+        .then((air) => {
+          if (air) trueRoughAirs.set(key, { air });
+          return trueRoughAirs.get(key) ?? null;
+        })
+        .catch(() => null),
+    );
   const p = (async () => {
     const r = await ctx.session.coarseGround!(system, address);
     // None to show: not asked again this page (the full read says why).

@@ -14,7 +14,10 @@
 //! (`packs/base-sol/motion/`, built by `scripts/build-sol-motion.py`), built
 //! in (`sse_time::series::BUILT_IN`), read once and kept.
 
+use sse_chronicle::{Chronicle, EventBody};
+use sse_core::cbor::Value;
 use sse_core::math as m;
+use sse_core::Address;
 use sse_time::earth::EarthOrientation;
 use sse_time::series::Series;
 use sse_time::spin::SpinTable;
@@ -23,6 +26,117 @@ use std::sync::OnceLock;
 
 /// The fact that names a body's motion model.
 pub const MOTION_FIELD: &str = "orbit.motion";
+/// What an orbit set by hand leaves on a body with a motion model, written
+/// by [`hand_over`] and read by [`by_hand_since`]: `since_s`, the date the
+/// hand took over, and `was`, the orbit facts the model came with.
+pub const BY_HAND_FIELD: &str = "orbit.by_hand";
+/// The facts that say which orbit a body is on.
+const ORBIT_FIELDS: [&str; 9] = [
+    "orbit.host",
+    "orbit.semi_major_axis",
+    "orbit.eccentricity",
+    "orbit.inclination",
+    "orbit.ascending_node",
+    "orbit.argument_of_periapsis",
+    "orbit.mean_anomaly_at_epoch",
+    "orbit.epoch",
+    "orbit.epoch_from_present",
+];
+
+type Row = BTreeMap<String, Value>;
+
+/// A body's orbit facts, numbers as numbers and an empty value as none.
+fn orbit_of(row: &Row) -> Row {
+    ORBIT_FIELDS
+        .iter()
+        .filter_map(|f| match row.get(*f)? {
+            Value::Null => None,
+            v => {
+                let v = sse_core::body::num(v).map_or_else(|| v.clone(), Value::Float);
+                Some((f.to_string(), v))
+            }
+        })
+        .collect()
+}
+
+/// When an orbit set by hand took over from a body's motion model, universe
+/// seconds. None while its orbit is the one the model came with, so putting
+/// the old values back (Undo) gives the model back at every date.
+pub(crate) fn by_hand_since(row: &Row) -> Option<i64> {
+    let Value::Map(m) = row.get(BY_HAND_FIELD)? else {
+        return None;
+    };
+    let (Value::Int(since), Value::Map(was)) = (m.get("since_s")?, m.get("was")?) else {
+        return None;
+    };
+    (orbit_of(row) != *was)
+        .then(|| i64::try_from(*since).ok())
+        .flatten()
+}
+
+/// Put into an authored change what it does to motion models: a body whose
+/// orbit is now set by hand leaves its model at `at_s` (a second change by
+/// hand keeps the earlier date).
+pub(crate) fn hand_over(ch: &Chronicle, body: &mut EventBody, at_s: i64) {
+    let touched: Vec<Address> = body
+        .payload
+        .set
+        .iter()
+        .filter(|(_, r)| ORBIT_FIELDS.iter().any(|f| r.contains_key(*f)))
+        .filter(|(_, r)| !r.contains_key(MOTION_FIELD))
+        .map(|(a, _)| a.clone())
+        .collect();
+    for a in touched {
+        let Some((mut row, came_with)) = with_model(ch, &a) else {
+            continue;
+        };
+        let left = by_hand_since(&row);
+        let set = body.payload.set.get_mut(&a).expect("it is touched");
+        row.extend(set.iter().map(|(f, v)| (f.clone(), v.clone())));
+        if orbit_of(&row) != came_with {
+            let since = left.map_or(at_s, |s| s.min(at_s));
+            set.insert(
+                BY_HAND_FIELD.into(),
+                Value::Map(BTreeMap::from([
+                    ("since_s".to_string(), Value::Int(since.into())),
+                    ("was".to_string(), Value::Map(came_with)),
+                ])),
+            );
+        }
+    }
+}
+
+/// A body's facts at the last date, and the orbit facts it had when its
+/// motion model was laid. None for a body that follows no model.
+fn with_model(ch: &Chronicle, a: &Address) -> Option<(Row, Row)> {
+    let mut events: Vec<_> = ch
+        .events()
+        .iter()
+        .filter(|e| {
+            let p = &e.body.payload;
+            p.set.contains_key(a) || p.unset.contains_key(a)
+        })
+        .collect();
+    events.sort_by_key(|e| e.order_key());
+    let mut row = Row::new();
+    let mut came_with = None;
+    for e in events {
+        for f in e.body.payload.unset.get(a).into_iter().flatten() {
+            row.remove(f);
+        }
+        let Some(set) = e.body.payload.set.get(a) else {
+            continue;
+        };
+        row.extend(set.iter().map(|(f, v)| (f.clone(), v.clone())));
+        if set.contains_key(MOTION_FIELD) {
+            came_with = Some(orbit_of(&row));
+        }
+    }
+    matches!(row.get(MOTION_FIELD), Some(Value::Text(_)))
+        .then_some(row)
+        .zip(came_with)
+}
+
 /// The fact on a system's root star that anchors its motion models in
 /// universe time: J2000.0 TT, whole seconds after the universe's present
 /// (`present_s`). A pack never types the present itself (time design 4).
@@ -30,10 +144,10 @@ pub const ANCHOR_FIELD: &str = "time.j2000_from_present";
 
 /// A system's J2000.0 TT as a universe second, from its anchor fact: the
 /// universe's present plus the stated offset. Whole seconds only.
-pub fn anchor_from(v: &sse_core::cbor::Value) -> Option<i64> {
+pub fn anchor_from(v: &Value) -> Option<i64> {
     let off = match v {
-        sse_core::cbor::Value::Int(i) => i64::try_from(*i).ok()?,
-        sse_core::cbor::Value::Float(x) if x.fract() == 0.0 && x.abs() < 9.0e15 => *x as i64,
+        Value::Int(i) => i64::try_from(*i).ok()?,
+        Value::Float(x) if x.fract() == 0.0 && x.abs() < 9.0e15 => *x as i64,
         _ => return None,
     };
     crate::clock::present_s().checked_add(off)

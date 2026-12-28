@@ -186,6 +186,7 @@
     {"id": "observe.with", "shape": "text", "stability": "internal", "describes": "the thing whose standing this one shares until it has a grant of its own"},
     {"id": "orbit.argument_of_periapsis", "shape": "number", "unit": "rad", "on": ["body", "star", "craft", "bary"], "stability": "settled", "describes": "argument of periapsis"},
     {"id": "orbit.ascending_node", "shape": "number", "unit": "rad", "on": ["body", "star", "craft", "bary"], "stability": "settled", "describes": "longitude of the ascending node"},
+    {"id": "orbit.by_hand", "shape": "map", "on": ["body"], "stability": "settling", "describes": "an orbit set by hand on a body that follows a motion theory: since when (since_s, universe seconds), and the orbit facts the theory came with (was), which put back give the theory back"},
     {"id": "orbit.eccentricity", "shape": "number", "unit": "1", "on": ["body", "star", "craft", "bary"], "stability": "settled", "describes": "eccentricity"},
     {"id": "orbit.epoch", "shape": "number", "unit": "s", "on": ["body", "star", "craft", "bary"], "stability": "settled", "describes": "universe time the elements hold at"},
     {"id": "orbit.epoch_from_present", "shape": "number", "unit": "s", "on": ["body", "star", "craft", "bary"], "stability": "settled", "describes": "how a pack dates its elements: whole seconds after the universe's present, used when orbit.epoch is absent"},

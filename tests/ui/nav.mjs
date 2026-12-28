@@ -2,6 +2,7 @@
 // Workshop, More). `go(page, id)` opens a screen by its id from the list of the level that has it, going to that level
 // first or into the Workshop as needed; `level(page, l)` goes to a level by its cell; `levelList(page)` opens the list of
 // the level in view; `more(page, name)` presses an entry of the More menu.
+import { throughGlass } from "../../packages/ui-contract/src/index.ts";
 
 import { decodeExact, encodeRequest } from "../../packages/ui-contract/src/json.ts";
 
@@ -124,11 +125,37 @@ async function unfold(page) {
   if ((await fold.count()) && (await fold.getAttribute("aria-expanded")) !== "true") await fold.click();
 }
 
+/** Where on the screen the middle of a thing is seen: under a CRT look's curved glass that is a little aside of where its
+ * box is, and a press goes to what is seen. */
+export async function seenAt(locator) {
+  await locator.scrollIntoViewIfNeeded();
+  const { at, box, strength } = await locator.evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    const tube = e.closest("[data-crt-glass]");
+    const b = tube?.getBoundingClientRect();
+    return { at: [r.x + r.width / 2, r.y + r.height / 2], box: b && [b.x, b.y, b.width, b.height], strength: Number(tube?.dataset.crtGlass ?? 0) };
+  });
+  if (!strength) return at;
+  const want = [(at[0] - box[0]) / box[2], (at[1] - box[1]) / box[3]];
+  // The glass's own sum turned round, by steps.
+  let seen = want;
+  for (let i = 0; i < 40; i++) {
+    const got = throughGlass(...seen, strength);
+    seen = [seen[0] + (want[0] - got[0]) * 0.7, seen[1] + (want[1] - got[1]) * 0.7];
+  }
+  return [box[0] + seen[0] * box[2], box[1] + seen[1] * box[3]];
+}
+/** Press a thing as a person does: where it is seen. */
+export async function pressSeen(page, locator) {
+  if (await locator.evaluate((e) => !e.closest("[data-crt-glass]"))) return locator.click();
+  await page.mouse.click(...(await seenAt(locator)));
+}
+
 /** Open the frame's card where it is a tab (on a phone it is a sheet that waits for a press, UF5). Already open: nothing. */
 export async function openCard(page, timeout = 15000) {
   const tab = page.locator("[data-panel-tab]");
   await page.locator("[data-panel-tab], [data-info-panel]").first().waitFor({ timeout });
-  if (await tab.count()) await tab.first().click();
+  if (await tab.count()) await pressSeen(page, tab.first());
   await page.locator("[data-info-panel]").waitFor({ timeout: 15000 });
 }
 

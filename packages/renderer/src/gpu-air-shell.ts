@@ -6,8 +6,8 @@
 // stretch (a giant's flattening), and the march runs where both are spheres (air-luts.ts `shapedRay`).
 import { CustomBlending, DataTexture, DataUtils, FrontSide, HalfFloatType, LinearFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, ClampToEdgeWrapping, Matrix3, Matrix4, Quaternion, Vector3 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Fn, Loop, clamp, dot, exp, float, length, max, mix, normalize, positionWorld, sqrt, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
-import { hazeExt, MS_N, opaqueEnd, shapedRay, shellSpan, stepShare, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
+import { Fn, Loop, clamp, dot, exp, float, length, max, min, mix, normalize, positionWorld, sqrt, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { cloudSpan, hazeExt, MS_N, opaqueEnd, shapedRay, shellSpan, stepShare, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
 import { TSL } from "./ladder-node.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 
@@ -27,6 +27,16 @@ export interface AirShell {
   material: MeshBasicNodeMaterial;
   /** The shell's radius over the globe's. */
   top: number;
+  /**
+   * OB1: the air between the eye and a cloud top `height` radii up (air-luts.ts `heightInAir`), for the cloud deck's own
+   * shader: the light the air adds in front of it and what it lets through, colour by colour. The deck is drawn after
+   * the shell, so the ground is seen through all the air and a cloud through what is over it.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  over(height: any): { light: any; through: any };
+  /** OB1: the starlight on a cloud top `height` radii up where the star stands at zenith cosine `mu`, as a share of what reaches the top of the air: the beam, and the beam with the light the air above scatters down. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  starAt(height: any, mu: any): { beam: any; all: any };
   /**
    * Each frame: the globe's camera-relative centre and drawn radius, the unit direction to the star, the sun's
    * strength, and the globe's turn and stretch along its own axes (its mesh's quaternion and scale over the radius;
@@ -74,6 +84,8 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
   const uExt0 = uniform(ext0);
   const uTop = uniform(top);
   const uTall = uniform(top - 1);
+  // The share of what the air takes from a beam that it scatters rather than absorbs, colour by colour.
+  const uSca = uniform(new Vector3(...([0, 1, 2] as const).map((c) => (shape.beta[c]! + hazeExt(shape) * (shape.haze?.albedo[c] ?? 1)) / Math.max(1e-30, shape.beta[c]! + (shape.absorb?.[c] ?? 0) + hazeExt(shape)))));
   const material = new MeshBasicNodeMaterial({ side: FrontSide, transparent: true, depthWrite: false });
   material.blending = CustomBlending;
   material.blendSrc = OneFactor;
@@ -85,7 +97,8 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const uvOf = (mu: any, h: any, w: number, hh: number) =>
     vec2(clamp(mu.add(1).mul(0.5), 0, 1).mul((w - 1) / w).add(0.5 / w), clamp(h.div(uTall), 0, 1).mul((hh - 1) / hh).add(0.5 / hh));
-  material.outputNode = Fn(() => {
+  /** The view ray through the pixel, from the shell's or the deck's own fragment, in the globe's units and shape. */
+  const viewRay = () => {
     // In the globe's own units, measured from this fragment of the shell's front face, so the numbers stay near 1
     // however far the camera is. The march runs where the ray is in the shell's true sphere (air-luts.ts `shellSpan`),
     // not from the fragment: the mesh's flat facets dip inside that sphere, below the ground on a giant (issue 1236).
@@ -100,18 +113,16 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
     const ray = shapedRay(TSL, [oT.x, oT.y, oT.z], [dT.x, dT.y, dT.z], [uInv.x, uInv.y, uInv.z]);
     const o = vec3(ray.o[0], ray.o[1], ray.o[2]);
     const dS = vec3(ray.d[0], ray.d[1], ray.d[2]);
-    const b = dot(o, dS);
-    const oo = dot(o, o);
     // How far behind the fragment the camera is (shaped units); an orthographic camera is as good as infinitely far.
     const camBack = mix(length(positionWorld).div(uR).mul(ray.k), float(1e6), uFlat);
-    const span = shellSpan(TSL, b, oo, camBack, uTop);
-    const tIn = span.tIn;
-    // An opaque air ends the march where nothing behind reaches the eye (air-luts.ts `opaqueEnd`), so the steps fall
-    // where the light comes from. Along the ray a shaped unit is 1/k of a true radius, so its extinction is over k.
-    const tEnd = opaqueEnd(TSL, b, oo, tIn, span.tEnd, uExt0.div(ray.k), uH);
+    return { d, o, dS, k: ray.k, b: dot(o, dS), oo: dot(o, o), camBack };
+  };
+  /** The light the air adds along the ray from tIn to tEnd, and the depth it has there, in `steps` steps. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const march = ({ d, o, dS, k }: ReturnType<typeof viewRay>, tIn: any, tEnd: any, steps: number) => {
     // A step in the shaped space; its true length (for the air's depth) is that over k.
-    const dsS = max(tEnd.sub(tIn), 0).div(N);
-    const ds = dsS.div(ray.k);
+    const dsS = max(tEnd.sub(tIn), 0).div(steps);
+    const ds = dsS.div(k);
     const lT = uTurn.mul(uL);
     const tau = vec3(0, 0, 0).toVar();
     const sum = vec3(0, 0, 0).toVar();
@@ -120,11 +131,15 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
     // Henyey-Greenstein: (1 - g²) / (4π (1 + g² - 2gν)^1.5).
     const hgBase = max(float(1).add(uG.mul(uG)).sub(nu.mul(uG).mul(2)), 1e-4);
     const henyey = float(1).sub(uG.mul(uG)).div(4 * Math.PI).div(hgBase.mul(sqrt(hgBase)));
-    Loop(N, ({ i }) => {
+    Loop(steps, ({ i }) => {
       const p = o.add(dS.mul(tIn.add(float(i).add(0.5).mul(dsS))));
       const r = length(p);
       const h = max(r.sub(1), 0);
-      const rho = exp(h.div(uH).negate());
+      // OB1: the step's mean density, not its middle's: over a step that rises by 2y scale heights the mean of e^-h is
+      // the middle's times sinh(y)/y, near 1 + y²/6 for the steps here (y at most 5/8). The middle alone left out one
+      // part in sixteen of the air straight over a cloud (deck-folds.e2e.mjs, the air above a cloud).
+      const y = dot(p, dS).div(r).mul(dsS).mul(0.5).div(uH);
+      const rho = exp(h.div(uH).negate()).mul(min(y.mul(y), 1).div(6).add(1));
       const sigma = uBeta.mul(rho);
       const hazeE = uExt.mul(rho);
       const hazeS = uW.mul(hazeE);
@@ -142,6 +157,15 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
       sum.addAssign(exp(tau.negate()).mul(single.add(sigma.add(hazeS).mul(psi))).mul(share));
       tau.addAssign(ext.mul(ds));
     });
+    return { sum, tau };
+  };
+  material.outputNode = Fn(() => {
+    const ray = viewRay();
+    const span = shellSpan(TSL, ray.b, ray.oo, ray.camBack, uTop);
+    // An opaque air ends the march where nothing behind reaches the eye (air-luts.ts `opaqueEnd`), so the steps fall
+    // where the light comes from. Along the ray a shaped unit is 1/k of a true radius, so its extinction is over k.
+    const tEnd = opaqueEnd(TSL, ray.b, ray.oo, span.tIn, span.tEnd, uExt0.div(ray.k), uH);
+    const { sum, tau } = march(ray, span.tIn, tEnd, N);
     const tv = exp(tau.negate());
     return vec4(sum.mul(uSun), float(1).sub(tv.x.add(tv.y).add(tv.z).div(3)));
   })();
@@ -149,6 +173,19 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
   return {
     material,
     top,
+    over(height) {
+      const ray = viewRay();
+      const span = cloudSpan(TSL, ray.b, ray.oo, ray.camBack, uTop, max(height, 0).add(1));
+      const tEnd = opaqueEnd(TSL, ray.b, ray.oo, span.tIn, span.tEnd, uExt0.div(ray.k), uH);
+      const { sum, tau } = march(ray, span.tIn, tEnd, Math.max(4, N / 2));
+      return { light: sum.mul(uSun), through: exp(tau.negate()) };
+    },
+    starAt(height, mu) {
+      const beam = texture(tTex, uvOf(mu, max(height, 0), TRANS_W, TRANS_H)).xyz;
+      // Of what a thin air scatters out of the beam half goes on down (Coakley and Chylek 1975, the two-stream answer
+      // for a thin layer): the clouds' own skylight, blue where the beam has lost its blue.
+      return { beam, all: beam.add(uSca.mul(vec3(1, 1, 1).sub(beam)).mul(0.5)) };
+    },
     set(centre, radius, toStar, sun, turn, stretch, look) {
       if (look) uLook.value.set(look[0]!, look[1]!, look[2]!).normalize();
       uFlat.value = look ? 1 : 0;

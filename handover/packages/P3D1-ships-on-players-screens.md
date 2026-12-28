@@ -53,6 +53,9 @@ What the players were given to see could not be started at the table. Mended, jo
   known carrier says nothing of a hidden ship turning with it (`two_on_a_line_are_told_only_to_those_who_know_both`).
 - The face of a look ahead's date and the infrared colours, new in `SystemChart.svelte` on main, are in `SystemPicture.svelte` now, by `reads(address)`.
 
+Joined again after 1400 (voyages) and 1409 (a world's air at once): the flight dates fix is main's now, and the quick air is read in
+`SystemPicture.svelte`. `traveller-codes.json` moved in one line again: the Traveller pack changed on both sides, so its hash is a new one.
+
 ## Joined with "placed things start as the game master's own secret" (PR 1408, 28 Dec)
 
 - `Told` is the one rule for what a player hears of a ship; their `keep_back`, which held the gap until now, is gone and its test passes.

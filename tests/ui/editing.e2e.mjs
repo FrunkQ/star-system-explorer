@@ -12,7 +12,7 @@
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { depth, desk, pinClock } from "./nav.mjs";
-import { chromium, cli, startAt, serve, shooter } from "./harness.mjs";
+import { chromium, cli, startAt, serve, shooter, settled as landed } from "./harness.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -432,6 +432,8 @@ try {
       await gm.waitForFunction(() => document.querySelector('[data-box="orbit"] [data-chip="retrograde"]')?.getAttribute("aria-pressed") === "false");
 
       // Where it is now: typed 180 catches at the farthest point.
+      await landed(gm);
+      const dialWas = await obox.locator('[data-ring="now"]').innerText();
       await obox.locator('[data-ring="now"] [data-ring-figure]').click();
       await obox.locator('[data-ring="now"] [data-ring-entry]').fill("180");
       await obox.locator('[data-ring="now"] [data-ring-entry]').press("Enter");
@@ -439,7 +441,14 @@ try {
         throw new Error(`${e.message}\nring says: ${await obox.locator('[data-ring="now"]').innerText()}`);
       });
       await gm.waitForFunction(() => /Where it is now 180° from its closest point/.test(document.querySelector("[data-followed]")?.textContent ?? ""), null, { timeout: 20000 });
+      // And it stays there once the change has landed: the dial reads the kernel's place, not the value being sent. (Mars
+      // follows a published series, which used to win over what was set by hand: the dial fell back.)
+      await landed(gm);
+      const dial = () => obox.locator('[data-ring="now"]').innerText();
+      assert.match(await dial(), /180[\s\S]*farthest/, "the place set by hand holds");
       await undoTo();
+      await landed(gm);
+      assert.equal(await dial(), dialWas, "Undo gives the published place back");
 
       // Spin: Locked sets the day to the year; the sun's day says the same face looks at the star.
       await row.locator('[data-handle="spin"]').click();

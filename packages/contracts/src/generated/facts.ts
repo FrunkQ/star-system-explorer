@@ -177,6 +177,7 @@ export const FACTS = {
   "observe.with": { shape: "text", stability: "internal", describes: "the thing whose standing this one shares until it has a grant of its own" },
   "orbit.argument_of_periapsis": { shape: "number", unit: "rad", stability: "settled", describes: "argument of periapsis" },
   "orbit.ascending_node": { shape: "number", unit: "rad", stability: "settled", describes: "longitude of the ascending node" },
+  "orbit.by_hand": { shape: "map", stability: "settling", describes: "an orbit set by hand on a body that follows a motion theory: since when (since_s, universe seconds), and the orbit facts the theory came with (was), which put back give the theory back" },
   "orbit.eccentricity": { shape: "number", unit: "1", stability: "settled", describes: "eccentricity" },
   "orbit.epoch": { shape: "number", unit: "s", stability: "settled", describes: "universe time the elements hold at" },
   "orbit.epoch_from_present": { shape: "number", unit: "s", stability: "settled", describes: "how a pack dates its elements: whole seconds after the universe's present, used when orbit.epoch is absent" },

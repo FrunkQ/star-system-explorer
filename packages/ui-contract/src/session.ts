@@ -449,7 +449,7 @@ export interface ViewSession {
   /** TV10: planned legs solved and written to a construct's log as one flight (kernel `commit_flight`, GM only). */
   commitFlight?(ask: { construct: string; legs: Json[]; accel_g?: number; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; flight: Json } | { ok: false; code: string; message: string }>;
   /** TV10: cancel, put back or move a flight (kernel `change_flight`, GM only); `dry_run` writes nothing. */
-  changeFlight?(ask: { construct: string; change: "cancel" | "put_back" | "move"; when_s: number; to?: Json; dry_run?: boolean; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }>;
+  changeFlight?(ask: { construct: string; change: "cancel" | "put_back" | "move"; when_s: number; to?: Json; dry_run?: boolean; ship?: unknown; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }>;
   /** TV10: where a construct is in its flights at a second and what Cancel would do there (kernel `flight_now`). */
   flightNow?(ask: { construct: string; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; now: Json } | { ok: false; code: string; message: string }>;
   /** TV6: the Flight HUD's figures for a construct at a second and the light delay to its home or `light_to` (kernel `flight_figures`). Writes nothing. */
@@ -2060,7 +2060,7 @@ export class Session implements ViewSession {
   }
 
   /** TV10: cancel a flight (what it does and its risk), or, GM only, put it back or move the ship. `dry_run` writes nothing. */
-  async changeFlight(ask: { construct: string; change: "cancel" | "put_back" | "move"; when_s: number; to?: Json; dry_run?: boolean; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }> {
+  async changeFlight(ask: { construct: string; change: "cancel" | "put_back" | "move"; when_s: number; to?: Json; dry_run?: boolean; ship?: unknown; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "flights are changed on the game master's machine; a seat with flight controls asks" };
     const w = await this.#write("change_flight", { ...ask, when_s: Math.round(ask.when_s), at_s: Math.round(ask.at_s) });
     if (!w.ok) return w;
