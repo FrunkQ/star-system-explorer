@@ -58792,6 +58792,1237 @@
             ],
             "shown": "F = S μ",
             "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "mass_beyond",
+                "says": "mass the joint carries beyond it must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "acceleration",
+                "says": "push along the ship must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "turning_pull",
+                "says": "pull from turning must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "outside_pressure",
+                "says": "pressure of what is outside the hull (none in space) must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "joint_radius",
+                "says": "radius of the joint must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 600000.0,
+                  "M": 20000.0,
+                  "P": 0.0,
+                  "T": 0.0,
+                  "a": 30.0,
+                  "r": 2.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "F": 319159.2653589793,
+                  "M": 1000.0,
+                  "P": 100000.0,
+                  "T": 4000.0,
+                  "a": 3.0,
+                  "r": 1.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Every joint has to push along whatever is in front of it. The harder the ship is pushed, the faster it turns or the deeper it dives, the more each joint carries.",
+                "science": "The force that gives the mass beyond the joint the ship's own acceleration, with the pull of its turning at right angles to it, and the squeeze of the pressure outside on the joint's cross-section. Bending of parts hung off to one side is left out."
+              },
+              "formula": "F = sqrt((M * a)^2 + T * T) + P * pi * r * r",
+              "inputs": {
+                "M": {
+                  "kind": "ship.body_mass",
+                  "name": "mass the joint carries beyond it",
+                  "unit": "kg"
+                },
+                "P": {
+                  "kind": "ship.outside_pressure",
+                  "name": "pressure of what is outside the hull (none in space)",
+                  "unit": "Pa"
+                },
+                "T": {
+                  "kind": "ship.line_force",
+                  "name": "pull from turning",
+                  "unit": "N"
+                },
+                "a": {
+                  "kind": "ship.push_felt",
+                  "name": "push along the ship",
+                  "unit": "m s-2"
+                },
+                "r": {
+                  "kind": "ship.joint_radius",
+                  "name": "radius of the joint",
+                  "unit": "m"
+                }
+              },
+              "name": "What a joint between two parts of a ship has to carry",
+              "outputs": {
+                "F": {
+                  "kind": "ship.joint_force",
+                  "name": "force through the joint",
+                  "unit": "N"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapters 5, 6 and 14"
+              }
+            },
+            "id": "sse.ship.joint_load",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "mass_beyond"
+              },
+              {
+                "letter": "a",
+                "port": "acceleration"
+              },
+              {
+                "letter": "T",
+                "port": "turning_pull"
+              },
+              {
+                "letter": "P",
+                "port": "outside_pressure"
+              },
+              {
+                "letter": "r",
+                "port": "joint_radius"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "joint_load"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 5 and 6: F = m a, and the pull that holds a turning body. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "F = √((M a)² + T²) + P π r²",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "inside_pressure",
+                "says": "pressure its hull is built to hold must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "joint_radius",
+                "says": "radius of the joint must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "design_load",
+                "says": "largest load it was built to meet must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.0,
+                  "F": 3518583.772020568,
+                  "k": 1.4,
+                  "p": 100000.0,
+                  "r": 2.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "D": 5000000.0,
+                  "F": 7000000.0,
+                  "k": 1.4,
+                  "p": 100000.0,
+                  "r": 1.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A hull that can hold its own air in is already strong. If the ship's engines ask for more than that, its builders made the joint stronger to suit, and then added a margin nobody on board is told about.",
+                "science": "A thin cylinder made thick enough for the stress round it has twice the strength it needs along it, so it carries 2 pi r^2 p end to end. Where the design load is larger the joint is built to that. The breaking load is the larger of the two times the ultimate factor."
+              },
+              "formula": "F = k * max(2 * pi * r * r * p, D)",
+              "inputs": {
+                "D": {
+                  "kind": "ship.joint_force",
+                  "name": "largest load it was built to meet",
+                  "unit": "N"
+                },
+                "k": {
+                  "kind": "station.safety",
+                  "name": "how far past what it is built for it breaks",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "ship.tank_pressure",
+                  "name": "pressure its hull is built to hold",
+                  "unit": "Pa"
+                },
+                "r": {
+                  "kind": "ship.joint_radius",
+                  "name": "radius of the joint",
+                  "unit": "m"
+                }
+              },
+              "name": "The most a joint between two parts can carry",
+              "outputs": {
+                "F": {
+                  "kind": "ship.joint_force",
+                  "name": "force at which the joint breaks",
+                  "unit": "N"
+                }
+              },
+              "source": {
+                "text": "NASA-STD-5001B, with the thin-wall stresses of Roark's Formulas",
+                "url": "https://standards.nasa.gov/standard/nasa/nasa-std-5001",
+                "where": "the ultimate design factor for metal; chapter 13 of Roark"
+              }
+            },
+            "id": "sse.ship.joint_strength",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "inside_pressure"
+              },
+              {
+                "letter": "r",
+                "port": "joint_radius"
+              },
+              {
+                "letter": "D",
+                "port": "design_load"
+              },
+              {
+                "letter": "k",
+                "port": "breaking_factor"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "joint_strength"
+              }
+            ],
+            "positive": [
+              {
+                "port": "breaking_factor",
+                "says": "how far past what it is built for it breaks"
+              }
+            ],
+            "references": [
+              "Young, W. C. and Budynas, R. G. 2002, Roark's Formulas for Stress and Strain, 7th edn, McGraw-Hill, chapter 13 (thin-walled shells under internal pressure: the stress along a long cylinder is half the stress round it). https://openlibrary.org/isbn/007072542X",
+              "NASA-STD-5001B, Structural Design and Test Factors of Safety for Spaceflight Hardware: a structure is built to carry its largest expected load times a stated factor, 1.4 at the point of breaking for metal. https://standards.nasa.gov/standard/nasa/nasa-std-5001"
+            ],
+            "shown": "F = k max(2 π r² p, D)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "inside_pressure",
+                "says": "pressure in the tank must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "volume",
+                "says": "room inside the tank must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "reactant_mass",
+                "says": "propellant in the tank must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "reaction_energy",
+                "says": "energy its propellant can give must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "reacted_share",
+                "says": "share of it that finds something to react with must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 68947500.0,
+                  "V": 100.0,
+                  "g": 1.4,
+                  "m": 0.0,
+                  "p": 275790.0,
+                  "q": 0.0,
+                  "tolerance": 1e-9,
+                  "y": 0.0
+                },
+                {
+                  "E": 100000000.0,
+                  "V": 1.0,
+                  "g": 1.4,
+                  "m": 1000.0,
+                  "p": 0.0,
+                  "q": 10000000.0,
+                  "tolerance": 1e-9,
+                  "y": 0.01
+                }
+              ],
+              "explain": {
+                "curious": "A tank is a squeezed spring. Tear it and the gas inside throws the pieces apart. If the fuel meets what burns it, that adds far more, but in empty space most of it is gone before it can.",
+                "science": "The energy of the pressurised gas over the vacuum outside, and the share of the propellant's reaction energy that is released before the two reactants fly apart."
+              },
+              "formula": "E = if g <= 1 then 0 else p * V / (g - 1) + y * q * m",
+              "inputs": {
+                "V": {
+                  "kind": "ship.stowed_volume",
+                  "name": "room inside the tank",
+                  "unit": "m3"
+                },
+                "g": {
+                  "kind": "ship.gas_index",
+                  "name": "ratio of the heats of the gas in it",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "ship.stowed_mass",
+                  "name": "propellant in the tank",
+                  "unit": "kg"
+                },
+                "p": {
+                  "kind": "ship.tank_pressure",
+                  "name": "pressure in the tank",
+                  "unit": "Pa"
+                },
+                "q": {
+                  "kind": "ship.reaction_energy",
+                  "name": "energy its propellant can give",
+                  "unit": "J kg-1"
+                },
+                "y": {
+                  "kind": "ship.reacted_share",
+                  "name": "share of it that finds something to react with",
+                  "unit": "1"
+                }
+              },
+              "name": "The energy a tank gives up when it is torn open",
+              "outputs": {
+                "E": {
+                  "kind": "ship.burst_energy",
+                  "name": "energy let go",
+                  "unit": "J"
+                }
+              },
+              "source": {
+                "text": "Brode 1959, Blast wave from a spherical charge",
+                "url": "https://doi.org/10.1063/1.1705911",
+                "where": "the energy of a burst vessel"
+              }
+            },
+            "id": "sse.ship.burst_energy",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "inside_pressure"
+              },
+              {
+                "letter": "V",
+                "port": "volume"
+              },
+              {
+                "letter": "g",
+                "port": "gas_index"
+              },
+              {
+                "letter": "m",
+                "port": "reactant_mass"
+              },
+              {
+                "letter": "q",
+                "port": "reaction_energy"
+              },
+              {
+                "letter": "y",
+                "port": "reacted_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "E",
+                "port": "burst_energy"
+              }
+            ],
+            "positive": [
+              {
+                "port": "gas_index",
+                "says": "ratio of the heats of the gas in it"
+              }
+            ],
+            "references": [
+              "Brode, H. L. 1959, Blast wave from a spherical charge, Physics of Fluids 2, 217 (a burst vessel gives up p V / (gamma - 1), less what it had against the pressure outside). doi:10.1063/1.1705911"
+            ],
+            "shown": "E = p V / (γ − 1) + y q m",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "blast_energy",
+                "says": "energy let go must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "moving_share",
+                "says": "share of it that ends up moving things must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "gas_mass",
+                "says": "mass of the gas and mist the blast drives must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "distance",
+                "says": "how far off the blast is must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 1000000000.0,
+                  "G": 0.0,
+                  "d": 1.0,
+                  "f": 0.4,
+                  "m": 10000.0,
+                  "r": 2.0,
+                  "tolerance": 1e-9,
+                  "v": 141.4213562373095
+                },
+                {
+                  "E": 1000000000.0,
+                  "G": 60000.0,
+                  "d": 20.0,
+                  "f": 0.4,
+                  "m": 10000.0,
+                  "r": 2.0,
+                  "tolerance": 1e-9,
+                  "v": 14.106912317171966
+                }
+              ],
+              "explain": {
+                "curious": "A blast goes out every way at once. Each piece catches only what heads its way, so near and light pieces are flung hard and far and heavy ones drift.",
+                "science": "The blast's moving energy spreads over a sphere of area 4 pi d^2; a piece of cross-section pi r^2 catches that share of it, and shares it with the gas behind it, which counts as a third of its mass, Gurney's sum for a slab of gas. No piece catches more than a quarter, its share when the blast is at its own surface, and none can outrun the gas that drives it."
+              },
+              "formula": "s = r / max(d, r)\nw = s * s / 4\nv = sqrt(2 * f * E * w / (m + G * w / 3))",
+              "inputs": {
+                "E": {
+                  "kind": "ship.burst_energy",
+                  "name": "energy let go",
+                  "unit": "J"
+                },
+                "G": {
+                  "kind": "ship.body_mass",
+                  "name": "mass of the gas and mist the blast drives",
+                  "unit": "kg"
+                },
+                "d": {
+                  "kind": "ship.cable_length",
+                  "name": "how far off the blast is",
+                  "unit": "m"
+                },
+                "f": {
+                  "kind": "ship.moving_share",
+                  "name": "share of it that ends up moving things",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "ship.body_mass",
+                  "name": "mass of the piece",
+                  "unit": "kg"
+                },
+                "r": {
+                  "kind": "ship.joint_radius",
+                  "name": "how wide the piece is, as a radius",
+                  "unit": "m"
+                }
+              },
+              "name": "How fast a blast throws a piece",
+              "outputs": {
+                "v": {
+                  "kind": "ship.piece_speed",
+                  "name": "speed it is given",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 7 (kinetic energy)"
+              }
+            },
+            "id": "sse.ship.blast_speed",
+            "inputs": [
+              {
+                "letter": "E",
+                "port": "blast_energy"
+              },
+              {
+                "letter": "f",
+                "port": "moving_share"
+              },
+              {
+                "letter": "G",
+                "port": "gas_mass"
+              },
+              {
+                "letter": "m",
+                "port": "piece_mass"
+              },
+              {
+                "letter": "r",
+                "port": "piece_radius"
+              },
+              {
+                "letter": "d",
+                "port": "distance"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "speed"
+              }
+            ],
+            "positive": [
+              {
+                "port": "piece_mass",
+                "says": "mass of the piece"
+              },
+              {
+                "port": "piece_radius",
+                "says": "how wide the piece is, as a radius"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 7: kinetic energy, and the area of a sphere. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+              "Gurney, R. W. 1943, The initial velocities of fragments from bombs, shells and grenades, Ballistic Research Laboratories Report 405 (the pieces share the energy with the gas that drives them; for a flat slab of gas thinning evenly from the piece it counts as a third of its mass). https://apps.dtic.mil/sti/html/tr/ADA289704/index.html"
+            ],
+            "shown": "v = √(2 f E w / (m + G w / 3)), w = r² / (4 max(d, r)²)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "speed",
+                "says": "speed it was given must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "offset",
+                "says": "how far off its middle it was pushed must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "break_energy",
+                "says": "energy a kilogram that breaks it up must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "b": 40000.0,
+                  "g": 2.0,
+                  "n": 0.3978873577297384,
+                  "o": 1.0,
+                  "tolerance": 1e-9,
+                  "v": 10.0
+                },
+                {
+                  "b": 40000.0,
+                  "g": 1.0,
+                  "n": 45.015815807855304,
+                  "o": 1.0,
+                  "tolerance": 1e-9,
+                  "v": 1000.0
+                }
+              ],
+              "explain": {
+                "curious": "Push a thing off its middle and it spins as well as moves. Past a certain rate it would fly to bits, so nothing left whole turns faster.",
+                "science": "An impulse m v at a distance o from the centre of mass gives angular momentum m v o; over the moment of inertia m g^2 that is the turn. A piece turning so fast that its energy of turning, (2 pi n g)^2 / 2 a kilogram, passes what breaks a craft up would not be one piece."
+              },
+              "formula": "n = min(v * o / (g * g), sqrt(2 * b) / g) / (2 * pi)",
+              "inputs": {
+                "b": {
+                  "kind": "ship.reaction_energy",
+                  "name": "energy a kilogram that breaks it up",
+                  "unit": "J kg-1"
+                },
+                "g": {
+                  "kind": "ship.gyration_radius",
+                  "name": "its radius of gyration",
+                  "unit": "m"
+                },
+                "o": {
+                  "kind": "ship.cable_length",
+                  "name": "how far off its middle it was pushed",
+                  "unit": "m"
+                },
+                "v": {
+                  "kind": "ship.piece_speed",
+                  "name": "speed it was given",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How fast a flung piece tumbles",
+              "outputs": {
+                "n": {
+                  "kind": "station.spin_rate",
+                  "name": "turns a second",
+                  "unit": "Hz"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 11 (angular momentum); the limit is ours"
+              }
+            },
+            "id": "sse.ship.piece_tumble",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "speed"
+              },
+              {
+                "letter": "o",
+                "port": "offset"
+              },
+              {
+                "letter": "g",
+                "port": "gyration"
+              },
+              {
+                "letter": "b",
+                "port": "break_energy"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "n",
+                "port": "tumble_rate"
+              }
+            ],
+            "positive": [
+              {
+                "port": "gyration",
+                "says": "its radius of gyration"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 11: angular momentum of an off-centre push, and the energy of a turning body. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "n = min(v o / g², √(2 b) / g) / 2π",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "blast_energy",
+                "says": "energy let go must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "small_share",
+                "says": "share that a full break-up makes small must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 40000000.0,
+                  "M": 1000.0,
+                  "b": 12000000.0,
+                  "c": 40000.0,
+                  "s": 0.15,
+                  "tolerance": 1e-9,
+                  "w": 0.15283333333333332
+                },
+                {
+                  "E": 20000000000.0,
+                  "M": 1000.0,
+                  "b": 12000000.0,
+                  "c": 40000.0,
+                  "s": 0.15,
+                  "tolerance": 1e-9,
+                  "w": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "A gentle blast leaves big pieces and a little grit. A violent one leaves mostly grit. Enough energy leaves nothing solid at all.",
+                "science": "Rises straight to the small-debris share of a full break-up at the energy that defines one, then on to the whole hull at the energy that boils it. The break-up model gives the first point; the shape between the points is a stand-in."
+              },
+              "formula": "x = E / M\nw = s * min(1, x / c) + (1 - s) * min(1, x / b)",
+              "inputs": {
+                "E": {
+                  "kind": "ship.burst_energy",
+                  "name": "energy let go",
+                  "unit": "J"
+                },
+                "M": {
+                  "kind": "ship.body_mass",
+                  "name": "mass the blast is shared among",
+                  "unit": "kg"
+                },
+                "b": {
+                  "kind": "ship.reaction_energy",
+                  "name": "energy a kilogram that leaves nothing solid",
+                  "unit": "J kg-1"
+                },
+                "c": {
+                  "kind": "ship.reaction_energy",
+                  "name": "energy a kilogram that breaks a craft up fully",
+                  "unit": "J kg-1"
+                },
+                "s": {
+                  "kind": "ship.shattered_share",
+                  "name": "share that a full break-up makes small",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of a ship is shattered to small pieces",
+              "outputs": {
+                "w": {
+                  "kind": "ship.shattered_share",
+                  "name": "share of it in small pieces",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Johnson et al. 2001, NASA's new breakup model of EVOLVE 4.0, as restated in arXiv:2407.18197",
+                "url": "https://arxiv.org/abs/2407.18197",
+                "where": "40 kJ a kilogram as the line between damage and a full break-up; the straight lines between are ours"
+              }
+            },
+            "id": "sse.ship.shattered_share",
+            "inputs": [
+              {
+                "letter": "E",
+                "port": "blast_energy"
+              },
+              {
+                "letter": "M",
+                "port": "ship_mass"
+              },
+              {
+                "letter": "s",
+                "port": "small_share"
+              },
+              {
+                "letter": "c",
+                "port": "break_energy"
+              },
+              {
+                "letter": "b",
+                "port": "boil_energy"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "shattered_share"
+              }
+            ],
+            "positive": [
+              {
+                "port": "ship_mass",
+                "says": "mass the blast is shared among"
+              },
+              {
+                "port": "break_energy",
+                "says": "energy a kilogram that breaks a craft up fully"
+              },
+              {
+                "port": "boil_energy",
+                "says": "energy a kilogram that leaves nothing solid"
+              }
+            ],
+            "references": [
+              "Johnson, N. L. et al. 2001, NASA's new breakup model of EVOLVE 4.0, Advances in Space Research 28, 1377; not read itself: its equations are taken as restated in arXiv:2407.18197, equations 21 and 26 to 29. https://arxiv.org/abs/2407.18197"
+            ],
+            "shown": "w = s min(1, E/(M c)) + (1 − s) min(1, E/(M b))",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "blast_scale",
+                "says": "size of the break-up: 1 for a craft of 600 to 1000 kg must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 1.0,
+                  "N": 6.0,
+                  "S": 1.0,
+                  "tolerance": 1e-9,
+                  "u": 1.0
+                },
+                {
+                  "L": 0.1,
+                  "N": 238.86430233209842,
+                  "S": 1.0,
+                  "tolerance": 1e-9,
+                  "u": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "For every large piece there are dozens of small ones and thousands of tiny ones.",
+                "science": "A power law fitted to tracked explosions in orbit, with the size in metres."
+              },
+              "formula": "N = 6 * S * (L / u) ^ (0 - 8 / 5)",
+              "inputs": {
+                "L": {
+                  "kind": "ship.piece_size",
+                  "name": "size of the smallest piece counted",
+                  "unit": "m"
+                },
+                "S": {
+                  "kind": "ship.blast_scale",
+                  "name": "size of the break-up: 1 for a craft of 600 to 1000 kg",
+                  "unit": "1"
+                },
+                "u": {
+                  "kind": "ship.piece_size",
+                  "name": "size the count is stated at",
+                  "unit": "m"
+                }
+              },
+              "name": "How many pieces larger than a size an explosion leaves",
+              "outputs": {
+                "N": {
+                  "kind": "ship.piece_count",
+                  "name": "pieces that size or larger",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Johnson et al. 2001, NASA's new breakup model of EVOLVE 4.0, as restated in arXiv:2407.18197",
+                "url": "https://arxiv.org/abs/2407.18197",
+                "where": "equation 21"
+              }
+            },
+            "id": "sse.ship.debris_count",
+            "inputs": [
+              {
+                "letter": "L",
+                "port": "piece_size"
+              },
+              {
+                "letter": "S",
+                "port": "blast_scale"
+              },
+              {
+                "letter": "u",
+                "port": "unit_size"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "N",
+                "port": "pieces"
+              }
+            ],
+            "positive": [
+              {
+                "port": "piece_size",
+                "says": "size of the smallest piece counted"
+              },
+              {
+                "port": "unit_size",
+                "says": "size the count is stated at"
+              }
+            ],
+            "references": [
+              "Johnson, N. L. et al. 2001, NASA's new breakup model of EVOLVE 4.0, Advances in Space Research 28, 1377; not read itself: its equations are taken as restated in arXiv:2407.18197, equations 21 and 26 to 29. https://arxiv.org/abs/2407.18197"
+            ],
+            "shown": "N = 6 S L^−1.6",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "unit_speed",
+                "says": "middle speed there must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "spread",
+                "says": "spread of the speeds, in powers of ten must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "k": 0.4,
+                  "s": 70.79457843841381,
+                  "tolerance": 1e-9,
+                  "u": 1.0,
+                  "v": 70.79457843841381,
+                  "w": 177.82794100389233,
+                  "x": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "Light flakes are flung faster than lumps. Most leave at the speed of a fast car or train, a few at the speed of a jet.",
+                "science": "The logarithm of the speed is spread about 0.2 chi + 1.85 with a standard deviation of 0.4, chi being the logarithm of area over mass in square metres a kilogram. 10^1.85 is 70.8 m/s, so the middle speed is that times the fifth root of area over mass."
+              },
+              "formula": "v = s * (x / u) ^ (1 / 5)\nw = v * 10 ^ k",
+              "inputs": {
+                "k": {
+                  "kind": "ship.speed_spread",
+                  "name": "spread of the speeds, in powers of ten",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "ship.piece_speed",
+                  "name": "middle speed there",
+                  "unit": "m s-1"
+                },
+                "u": {
+                  "kind": "ship.area_to_mass",
+                  "name": "area over mass the speed is stated at",
+                  "unit": "m2 kg-1"
+                },
+                "x": {
+                  "kind": "ship.area_to_mass",
+                  "name": "area of the debris over its mass",
+                  "unit": "m2 kg-1"
+                }
+              },
+              "name": "How fast small debris leaves an explosion",
+              "outputs": {
+                "v": {
+                  "kind": "ship.piece_speed",
+                  "name": "speed half of it is faster than",
+                  "unit": "m s-1"
+                },
+                "w": {
+                  "kind": "ship.piece_speed",
+                  "name": "speed one piece in six is faster than",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Johnson et al. 2001, NASA's new breakup model of EVOLVE 4.0, as restated in arXiv:2407.18197",
+                "url": "https://arxiv.org/abs/2407.18197",
+                "where": "the change of speed for explosions"
+              }
+            },
+            "id": "sse.ship.debris_speed",
+            "inputs": [
+              {
+                "letter": "x",
+                "port": "area_to_mass"
+              },
+              {
+                "letter": "u",
+                "port": "unit_area_to_mass"
+              },
+              {
+                "letter": "s",
+                "port": "unit_speed"
+              },
+              {
+                "letter": "k",
+                "port": "spread"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "middle_speed"
+              },
+              {
+                "letter": "w",
+                "port": "fast_speed"
+              }
+            ],
+            "positive": [
+              {
+                "port": "area_to_mass",
+                "says": "area of the debris over its mass"
+              },
+              {
+                "port": "unit_area_to_mass",
+                "says": "area over mass the speed is stated at"
+              }
+            ],
+            "references": [
+              "Johnson, N. L. et al. 2001, NASA's new breakup model of EVOLVE 4.0, Advances in Space Research 28, 1377; not read itself: its equations are taken as restated in arXiv:2407.18197, equations 21 and 26 to 29. https://arxiv.org/abs/2407.18197"
+            ],
+            "shown": "log₁₀ v = 0.2 log₁₀(A/m) + 1.85, spread 0.4",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "joint_radius",
+                "says": "radius of the joint must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "c": 1500.0,
+                  "r": 2.0,
+                  "t": 0.0041887902047863905,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A crack runs round a hull in a few thousandths of a second. The next joint finds out it is carrying too much just after.",
+                "science": "A crack started at one place runs both ways and meets itself on the far side, half the way round."
+              },
+              "formula": "t = pi * r / c",
+              "inputs": {
+                "c": {
+                  "kind": "ship.piece_speed",
+                  "name": "speed a crack runs in its metal",
+                  "unit": "m s-1"
+                },
+                "r": {
+                  "kind": "ship.joint_radius",
+                  "name": "radius of the joint",
+                  "unit": "m"
+                }
+              },
+              "name": "How long a joint takes to tear",
+              "outputs": {
+                "t": {
+                  "kind": "ship.tear_time",
+                  "name": "time to tear all the way round",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 2; the crack runs both ways round the joint"
+              }
+            },
+            "id": "sse.ship.tear_time",
+            "inputs": [
+              {
+                "letter": "r",
+                "port": "joint_radius"
+              },
+              {
+                "letter": "c",
+                "port": "crack_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "tear_time"
+              }
+            ],
+            "positive": [
+              {
+                "port": "crack_speed",
+                "says": "speed a crack runs in its metal"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 2: distance over speed. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "t = π r / c",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "heat_capacity",
+                "says": "heat to warm a kilogram of it by a kelvin must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "above_freezing",
+                "says": "how far above freezing it was kept must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "melting_heat",
+                "says": "heat to melt a kilogram must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 35.8,
+                  "F": 13900.0,
+                  "L": 213000.0,
+                  "c": 1700.0,
+                  "i": 0.7054319804383248,
+                  "tolerance": 1e-9,
+                  "x": 0.2945680195616752
+                }
+              ],
+              "explain": {
+                "curious": "With no air pressing on it a liquid boils at once, however cold it is. Boiling takes heat, and the only heat to be had is its own, so the rest of it freezes. A burst tank makes steam and snow together.",
+                "science": "Boiling away dm takes L dm from the liquid left, which cools by c dT, so the share left at the freezing point is exp(-c dT / L). There each kilogram boiled freezes L / F of what is left. Drops too large to lose their heat stay liquid for a while, which is left out."
+              },
+              "formula": "k = exp(0 - c * D / L)\ni = k * L / (L + F)\nx = 1 - i",
+              "inputs": {
+                "D": {
+                  "kind": "ship.above_freezing",
+                  "name": "how far above freezing it was kept",
+                  "unit": "K"
+                },
+                "F": {
+                  "kind": "ship.reaction_energy",
+                  "name": "heat to melt a kilogram",
+                  "unit": "J kg-1"
+                },
+                "L": {
+                  "kind": "ship.reaction_energy",
+                  "name": "heat to boil a kilogram",
+                  "unit": "J kg-1"
+                },
+                "c": {
+                  "kind": "ship.liquid_heat_capacity",
+                  "name": "heat to warm a kilogram of it by a kelvin",
+                  "unit": "J kg-1 K-1"
+                }
+              },
+              "name": "What a liquid does when it is spilled into a vacuum",
+              "outputs": {
+                "i": {
+                  "kind": "ship.spill_share",
+                  "name": "share that freezes",
+                  "unit": "1"
+                },
+                "x": {
+                  "kind": "ship.spill_share",
+                  "name": "share that boils away",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 18 (heats of transformation)"
+              }
+            },
+            "id": "sse.ship.flash_freeze",
+            "inputs": [
+              {
+                "letter": "c",
+                "port": "heat_capacity"
+              },
+              {
+                "letter": "D",
+                "port": "above_freezing"
+              },
+              {
+                "letter": "L",
+                "port": "boiling_heat"
+              },
+              {
+                "letter": "F",
+                "port": "melting_heat"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "vapour_share"
+              },
+              {
+                "letter": "i",
+                "port": "ice_share"
+              }
+            ],
+            "positive": [
+              {
+                "port": "boiling_heat",
+                "says": "heat to boil a kilogram"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 18: heats of transformation and specific heat. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "ice = e^(−c ΔT / L) L / (L + F), vapour = the rest",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.ship",
@@ -105337,6 +106568,20 @@
         "range": null
       },
       {
+        "description": "how far above its freezing point a liquid is kept",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "ship.above_freezing",
+        "range": null
+      },
+      {
         "description": "share of a dish's area that works",
         "dim": [
           0,
@@ -105351,6 +106596,20 @@
         "range": null
       },
       {
+        "description": "area of a piece of debris over its mass",
+        "dim": [
+          2,
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.area_to_mass",
+        "range": null
+      },
+      {
         "description": "energy per bit over noise density a link's coding needs, as a ratio",
         "dim": [
           0,
@@ -105362,6 +106621,20 @@
           0
         ],
         "id": "ship.bit_energy_ratio",
+        "range": null
+      },
+      {
+        "description": "how large a break-up is, against one tonne-sized craft",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.blast_scale",
         "range": null
       },
       {
@@ -105404,6 +106677,20 @@
           0
         ],
         "id": "ship.burnout_mass",
+        "range": null
+      },
+      {
+        "description": "energy a break-up lets go",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.burst_energy",
         "range": null
       },
       {
@@ -105561,6 +106848,20 @@
         "range": null
       },
       {
+        "description": "ratio of the heats of the gas in a tank",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.gas_index",
+        "range": null
+      },
+      {
         "description": "radius of gyration of a body about its own centre of mass",
         "dim": [
           1,
@@ -105600,6 +106901,34 @@
           0
         ],
         "id": "ship.jet_power",
+        "range": null
+      },
+      {
+        "description": "force through a joint, or the most it can carry",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.joint_force",
+        "range": null
+      },
+      {
+        "description": "radius of a joint between two parts, or of a piece",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.joint_radius",
         "range": null
       },
       {
@@ -105659,6 +106988,20 @@
         "range": null
       },
       {
+        "description": "heat to warm a kilogram of a liquid by a kelvin",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "ship.liquid_heat_capacity",
+        "range": null
+      },
+      {
         "description": "mass at lighting over mass at burnout",
         "dim": [
           0,
@@ -105670,6 +107013,20 @@
           0
         ],
         "id": "ship.mass_ratio",
+        "range": null
+      },
+      {
+        "description": "share of a blast that ends up moving things",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.moving_share",
         "range": null
       },
       {
@@ -105715,6 +107072,20 @@
         "range": null
       },
       {
+        "description": "pressure of what is outside a hull: none in space, an air's, or a sea's at a depth",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.outside_pressure",
+        "range": null
+      },
+      {
         "description": "how densely a load packs: a liquid's density or cargo's stowage",
         "dim": [
           -3,
@@ -105743,6 +107114,48 @@
         "range": null
       },
       {
+        "description": "number of pieces a break-up leaves",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.piece_count",
+        "range": null
+      },
+      {
+        "description": "size of a piece of debris",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.piece_size",
+        "range": null
+      },
+      {
+        "description": "speed of a piece of a broken ship, or of a crack in it",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.piece_speed",
+        "range": null
+      },
+      {
         "description": "mass a drive spends each second",
         "dim": [
           0,
@@ -105754,6 +107167,20 @@
           0
         ],
         "id": "ship.propellant_flow",
+        "range": null
+      },
+      {
+        "description": "push along a ship that its parts are carried by",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.push_felt",
         "range": null
       },
       {
@@ -105799,6 +107226,34 @@
         "range": null
       },
       {
+        "description": "share of a propellant that reacts as its tank bursts",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.reacted_share",
+        "range": null
+      },
+      {
+        "description": "energy a kilogram of something gives, or takes",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.reaction_energy",
+        "range": null
+      },
+      {
         "description": "gain of the receiving dish, as a ratio",
         "dim": [
           0,
@@ -105810,6 +107265,20 @@
           0
         ],
         "id": "ship.receive_gain",
+        "range": null
+      },
+      {
+        "description": "share of a hull broken into small pieces",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.shattered_share",
         "range": null
       },
       {
@@ -105852,6 +107321,34 @@
           0
         ],
         "id": "ship.shield_mass",
+        "range": null
+      },
+      {
+        "description": "spread of debris speeds in powers of ten",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.speed_spread",
+        "range": null
+      },
+      {
+        "description": "share of a spilled liquid that boils or freezes",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.spill_share",
         "range": null
       },
       {
@@ -105936,6 +107433,20 @@
           0
         ],
         "id": "ship.tank_pressure",
+        "range": null
+      },
+      {
+        "description": "time a joint takes to tear",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.tear_time",
         "range": null
       },
       {

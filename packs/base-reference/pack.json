@@ -12804,6 +12804,36 @@
        "at_place": "1 au from a quiet Sun; scales as the distance squared",
        "note": "quiet Sun, all branches (mostly H2O to H + OH); about a day. The active Sun's is about half"
       }
+     },
+     "kept_liquid": {
+      "kept_k": {
+       "v": 293.15,
+       "unit": "K",
+       "src": "fudge-register",
+       "note": "room temperature: how a tank keeps it"
+      },
+      "freezes_k": {
+       "v": 273.15,
+       "unit": "K",
+       "src": "wikipedia-latent-heat"
+      },
+      "boiling_heat": {
+       "v": 2264705.0,
+       "unit": "J kg-1",
+       "src": "wikipedia-latent-heat"
+      },
+      "melting_heat": {
+       "v": 334000.0,
+       "unit": "J kg-1",
+       "src": "wikipedia-latent-heat"
+      },
+      "heat_capacity": {
+       "v": 4180.0,
+       "unit": "J kg-1 K-1",
+       "src": "fudge-register",
+       "check": "unverified",
+       "note": "the liquid near its boiling point (water at room temperature); textbook figure from memory, not read"
+      }
      }
     },
     {
@@ -13663,6 +13693,36 @@
        "check": "unverified",
        "note": "ideal gas at 1 bar, JANAF table C-067; interpolate linearly in T, hold the end rows"
       }
+     },
+     "kept_liquid": {
+      "kept_k": {
+       "v": 111.55,
+       "unit": "K",
+       "src": "wikipedia-latent-heat",
+       "note": "boiling at one atmosphere: how a tank keeps it"
+      },
+      "freezes_k": {
+       "v": 90.55,
+       "unit": "K",
+       "src": "wikipedia-latent-heat"
+      },
+      "boiling_heat": {
+       "v": 511000.0,
+       "unit": "J kg-1",
+       "src": "wikipedia-latent-heat"
+      },
+      "melting_heat": {
+       "v": 59000.0,
+       "unit": "J kg-1",
+       "src": "wikipedia-latent-heat"
+      },
+      "heat_capacity": {
+       "v": 3480.0,
+       "unit": "J kg-1 K-1",
+       "src": "fudge-register",
+       "check": "unverified",
+       "note": "the liquid near its boiling point (water at room temperature); textbook figure from memory, not read"
+      }
      }
     },
     {
@@ -13911,6 +13971,35 @@
        "src": "nist-janaf-gases",
        "check": "unverified",
        "note": "ideal gas at 1 bar, JANAF table H-083; interpolate linearly in T, hold the end rows"
+      }
+     },
+     "kept_liquid": {
+      "kept_k": {
+       "v": 239.81,
+       "unit": "K",
+       "src": "wikipedia-latent-heat",
+       "note": "boiling at one atmosphere: how a tank keeps it"
+      },
+      "freezes_k": {
+       "v": 195.41,
+       "unit": "K",
+       "src": "wikipedia-latent-heat"
+      },
+      "boiling_heat": {
+       "v": 1369000.0,
+       "unit": "J kg-1",
+       "src": "wikipedia-latent-heat"
+      },
+      "melting_heat": {
+       "v": 332170.0,
+       "unit": "J kg-1",
+       "src": "wikipedia-latent-heat"
+      },
+      "heat_capacity": {
+       "v": 4700.0,
+       "unit": "J kg-1 K-1",
+       "src": "wikipedia-specific-heats",
+       "check": "unverified"
       }
      }
     },
@@ -14207,6 +14296,36 @@
        "check": "unverified",
        "note": "ideal gas at 1 bar, JANAF table N-023; interpolate linearly in T, hold the end rows"
       }
+     },
+     "kept_liquid": {
+      "kept_k": {
+       "v": 77.15,
+       "unit": "K",
+       "src": "wikipedia-latent-heat",
+       "note": "boiling at one atmosphere: how a tank keeps it"
+      },
+      "freezes_k": {
+       "v": 63.15,
+       "unit": "K",
+       "src": "wikipedia-latent-heat"
+      },
+      "boiling_heat": {
+       "v": 200000.0,
+       "unit": "J kg-1",
+       "src": "wikipedia-latent-heat"
+      },
+      "melting_heat": {
+       "v": 25700.0,
+       "unit": "J kg-1",
+       "src": "wikipedia-latent-heat"
+      },
+      "heat_capacity": {
+       "v": 2040.0,
+       "unit": "J kg-1 K-1",
+       "src": "fudge-register",
+       "check": "unverified",
+       "note": "the liquid near its boiling point (water at room temperature); textbook figure from memory, not read"
+      }
      }
     },
     {
@@ -14342,6 +14461,36 @@
        "src": "nist-janaf-gases",
        "check": "unverified",
        "note": "ideal gas at 1 bar, JANAF table O-029; interpolate linearly in T, hold the end rows"
+      }
+     },
+     "kept_liquid": {
+      "kept_k": {
+       "v": 90.15,
+       "unit": "K",
+       "src": "wikipedia-latent-heat",
+       "note": "boiling at one atmosphere: how a tank keeps it"
+      },
+      "freezes_k": {
+       "v": 54.15,
+       "unit": "K",
+       "src": "wikipedia-latent-heat"
+      },
+      "boiling_heat": {
+       "v": 213000.0,
+       "unit": "J kg-1",
+       "src": "wikipedia-latent-heat"
+      },
+      "melting_heat": {
+       "v": 13900.0,
+       "unit": "J kg-1",
+       "src": "wikipedia-latent-heat"
+      },
+      "heat_capacity": {
+       "v": 1700.0,
+       "unit": "J kg-1 K-1",
+       "src": "fudge-register",
+       "check": "unverified",
+       "note": "the liquid near its boiling point (water at room temperature); textbook figure from memory, not read"
       }
      }
     },
@@ -15729,6 +15878,36 @@
        "src": "nist-janaf-gases",
        "check": "unverified",
        "note": "ideal gas at 1 bar, JANAF table H-050; interpolate linearly in T, hold the end rows"
+      }
+     },
+     "kept_liquid": {
+      "kept_k": {
+       "v": 20.15,
+       "unit": "K",
+       "src": "wikipedia-latent-heat",
+       "note": "boiling at one atmosphere: how a tank keeps it"
+      },
+      "freezes_k": {
+       "v": 14.15,
+       "unit": "K",
+       "src": "wikipedia-latent-heat"
+      },
+      "boiling_heat": {
+       "v": 455000.0,
+       "unit": "J kg-1",
+       "src": "wikipedia-latent-heat"
+      },
+      "melting_heat": {
+       "v": 58000.0,
+       "unit": "J kg-1",
+       "src": "wikipedia-latent-heat"
+      },
+      "heat_capacity": {
+       "v": 9700.0,
+       "unit": "J kg-1 K-1",
+       "src": "fudge-register",
+       "check": "unverified",
+       "note": "the liquid near its boiling point (water at room temperature); textbook figure from memory, not read"
       }
      }
     },
@@ -26998,6 +27177,18 @@
      "text": "Wikipedia, Phases of ice (read 22 Nov 2026): table of phases with formation conditions; used only where it agrees with the LSBU tables",
      "status": "verified",
      "url": "https://en.wikipedia.org/wiki/Phases_of_ice"
+    },
+    {
+     "id": "wikipedia-latent-heat",
+     "text": "Wikipedia, Latent heat, the table of heats of fusion and vaporisation with freezing and boiling points (read 27 Dec 2026)",
+     "status": "verified",
+     "url": "https://en.wikipedia.org/wiki/Latent_heat"
+    },
+    {
+     "id": "wikipedia-specific-heats",
+     "text": "Wikipedia, Table of specific heat capacities (read 27 Dec 2026)",
+     "status": "verified",
+     "url": "https://en.wikipedia.org/wiki/Table_of_specific_heat_capacities"
     },
     {
      "id": "wohlfarth2008",

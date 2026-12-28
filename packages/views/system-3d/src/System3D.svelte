@@ -1911,7 +1911,7 @@
       const d_m = own ? Math.hypot(...r) : away;
       return d_m > 0 ? { star_k: starK, full_w_m2: daylightFlux({ t_k: starK, r_m: star.radius_m, d_m }), world_w_m2: constant("sigma_SB") * (b.t_k ?? 0) ** 4, ...(heatColours ? {} : { grey: true }) } : null;
     };
-    const things = here.flatMap((c) => craftDrawn(c, { heat: heatAt(c.near.r_m), eye: cam.eye, per_m: perM, radius_m: b.radius_m!, sun: own ? null : l, star_rad, albedo, lux: own ? luxOut(c.near.r_m) : luxAt(b), t_s, turned_s }) ?? []);
+    const things = here.flatMap((c) => craftDrawn(c, { heat: heatAt(c.near.r_m), eye: cam.eye, per_m: perM, radius_m: b.radius_m!, sun: own ? null : l, star_rad, albedo, lux: own ? luxOut(c.near.r_m) : luxAt(b), t_s, turned_s, calm: reducedMotion() }) ?? []);
     return { things, world: { rel: relOf(b.id), radius: centreR } };
   }
 

@@ -1495,6 +1495,76 @@ fn flying(kind: &str) -> bool {
     !matches!(kind, "before" | "gone" | "unlogged")
 }
 
+/// Where a craft going freely through space is round what holds it, how it
+/// moves there, and where that is: nothing for one on the ground, in the
+/// air or between the stars.
+pub(crate) fn free_state(
+    u: &mut crate::Universe,
+    c: &Address,
+    at_s: i64,
+    nav: &sse_nav::NavSystem,
+) -> Option<(V3, V3, V3)> {
+    let eph = Lenient { inner: nav };
+    let at = record_solved(u, c, None, &eph).at(at_s, &eph);
+    let (r, v, _) = eph.body(free_round(&at, &eph)?, Instant::seconds(at_s))?;
+    Some((sub(at.r_m?, r), sub(at.v_m_s?, v), r))
+}
+
+/// What a craft goes freely round.
+fn free_round<'a>(at: &'a sse_nav::flightlog::At, eph: &Lenient) -> Option<&'a str> {
+    let with = at.with.as_deref().unwrap_or("star");
+    match at.kind.as_str() {
+        "orbit" => (!eph.stood_in(with)).then_some(with),
+        "course" => Some("star"),
+        _ => None,
+    }
+}
+
+/// A craft broken up (DS1), as a picture needs it at `at_s`: `then` is how
+/// it was the second it broke. The craft's own place becomes that of the
+/// middle of its mass, going on unpushed, and each piece goes its own way
+/// round the same world. Nothing where it is not yet broken, or, for
+/// players, where they have not been told.
+fn broken_json(
+    row: &BTreeMap<String, Value>,
+    then: &sse_nav::flightlog::At,
+    at_s: i64,
+    eph: &Lenient,
+    players: bool,
+) -> Option<(serde_json::Value, V3, V3)> {
+    let mut b = serde_json::to_value(row.get(sse_trigger::broken::BROKEN)?).ok()?;
+    if players && b[sse_trigger::broken::TOLD] != true {
+        return None;
+    }
+    let from_s = b["at_s"].as_i64()?;
+    let round = free_round(then, eph)?;
+    let (rb, vb, mu) = eph.body(round, Instant::seconds(from_s))?;
+    let (r0, v0) = (sub(then.r_m?, rb), sub(then.v_m_s?, vb));
+    let dt = (at_s - from_s) as f64;
+    let goes = |r: V3, v: V3| -> Option<(V3, V3)> {
+        if dt == 0.0 {
+            return Some((r, v));
+        }
+        Some(elements_from_state(r, v, mu, from_s)?.state(mu, dt))
+    };
+    let (r, v) = goes(r0, v0)?;
+    let axes: [V3; 3] = serde_json::from_value(b["axes"].clone()).ok()?;
+    let world =
+        |p: V3| [0, 1, 2].map(|i| axes[0][i] * p[0] + axes[1][i] * p[1] + axes[2][i] * p[2]);
+    let three = |x: &serde_json::Value| serde_json::from_value::<V3>(x.clone()).ok();
+    for p in b["pieces"].as_array_mut().into_iter().flatten() {
+        let (at_m, kick) = (three(&p["at_m"])?, three(&p["v_m_s"])?);
+        let (pr, pv) = goes(add(r0, world(at_m)), add(v0, world(kick)))?;
+        p["r_m"] = serde_json::json!(sub(pr, r));
+        p["goes_m_s"] = serde_json::json!(sub(pv, v));
+        let turns = p["hz"].as_f64()? * dt;
+        p["turns"] = serde_json::json!(turns - sse_core::math::floor(turns));
+    }
+    b["after_s"] = dt.into();
+    let (rn, vn, _) = eph.body(round, Instant::seconds(at_s))?;
+    Some((b, add(rn, r), add(vn, v)))
+}
+
 /// `ships_at`: every ship placed in this system at `at_s`.
 #[allow(clippy::type_complexity)]
 pub(crate) fn ships_at(
@@ -1553,9 +1623,34 @@ pub(crate) fn ships_at(
         if !flying(&at.kind) {
             continue;
         }
+        let broken = then
+            .as_ref()
+            .and_then(|st| st.facts.get(&c))
+            .filter(|row| row.contains_key(sse_trigger::broken::BROKEN))
+            .and_then(|row| {
+                let from_s = match row.get(sse_trigger::broken::BROKEN) {
+                    Some(Value::Map(m)) => match m.get("at_s") {
+                        Some(Value::Int(s)) => i64::try_from(*s).ok()?,
+                        _ => return None,
+                    },
+                    _ => return None,
+                };
+                let before = log.at(from_s, &eph);
+                let (b, r, v) = broken_json(row, &before, at_s, &eph, shown.is_some())?;
+                // It goes where it was going, whatever was planned for it.
+                at = sse_nav::flightlog::At {
+                    r_m: Some(r),
+                    v_m_s: Some(v),
+                    ..before
+                };
+                Some(b)
+            });
         let stood = at.with.as_deref().is_some_and(|w| eph.stood_in(w));
         if at.r_m.is_some() {
             let mut v = ship_json(&cs, &log.name, "record", &at, stood);
+            if let Some(b) = broken {
+                v["broken"] = b;
+            }
             if let Some(g) = log.piece_at(at_s).and_then(|(_, p)| ground_json(p)) {
                 v["ground"] = g;
             }

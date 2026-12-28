@@ -36,6 +36,8 @@ mod body_view_reads_tests;
 #[cfg(test)]
 mod body_view_tests;
 #[cfg(test)]
+mod break_tests;
+#[cfg(test)]
 mod budget_tests;
 mod budgets;
 mod caller;

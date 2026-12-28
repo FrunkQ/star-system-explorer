@@ -68,6 +68,7 @@ export const FACTS = {
   "cohort.population": { shape: "text", stability: "settling", describes: "which stellar population the cohort belongs to" },
   "cohort.to": { shape: "number", unit: "s", stability: "settling", describes: "youngest birth time of the cohort, as an age" },
   "cohort.velocity_dispersion": { shape: "number", unit: "m s-1", stability: "settling", describes: "velocity dispersion" },
+  "construct.broken": { shape: "map", stability: "settling", describes: "it has broken up: when and why, the way it stood, its pieces and where each goes, the cloud of small ones, and whether players have been told" },
   "construct.cargo_capacity": { shape: "number", unit: "kg", stability: "settled", describes: "cargo it can carry" },
   "construct.crew_max": { shape: "number", unit: "1", stability: "settled", describes: "most crew it can carry" },
   "construct.design": { shape: "map", stability: "settling", describes: "its design: a recipe, a kept build, or a named design (an object)" },

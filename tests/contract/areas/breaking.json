@@ -1,0 +1,19 @@
+[
+  {"op": "load_stack", "packs": ["$pack:base-physics"]},
+  {"op": "open_universe", "id": "br1", "seed": "br1"},
+  {"op": "keep_design", "at_s": 63115200000, "design": {"format": "sse.design/1", "id": "hauler", "name": "Hauler", "made": {"build": {"name": "Hauler", "fuels": ["hydrogen-oxygen"], "parts": [{"key": "engine", "part": "engine-rl10a-3"}, {"key": "tank", "part": "tank-4m", "on": "engine", "place": "front"}, {"key": "truss", "part": "truss", "on": "tank", "place": "front"}, {"key": "cabin", "part": "habitat-4m", "on": "truss", "place": "front"}]}}}},
+  {"op": "set_authored_batch", "occurred_at_s": 63115200000, "edits": [{"address": "u:br1/construct:hauler", "field": "construct.design", "value": {"design": "hauler"}}, {"address": "u:br1/construct:bare", "field": "construct.mass", "value": 2000.0}]},
+  {"op": "log_flight", "construct": "u:br1/construct:hauler", "piece": {"from_s": 63115200000, "state": {"kind": "orbit", "around": "Earth", "elements": {"a_m": 7000000.0, "e": 0.0, "epoch_s": 63115200000}}, "mark": "authored"}, "at_s": 63115200000},
+  {"op": "craft_limits", "address": "u:br1/construct:hauler", "at_m": {"engine": [-14.0, 0.0, 0.0], "tank": [-9.0, 0.0, 0.0], "truss": [0.0, 0.0, 0.0], "cabin": [9.0, 0.0, 0.0]}, "at_s": 63115200010},
+  {"op": "craft_limits", "address": "u:br1/construct:hauler", "at_m": {"engine": [-14.0, 0.0, 0.0], "tank": [-9.0, 0.0, 0.0], "truss": [0.0, 0.0, 0.0], "cabin": [9.0, 0.0, 0.0]}, "push_m_s2": 40.0, "outside_pa": 1000000.0, "at_s": 63115200010},
+  {"op": "destroy_craft", "address": "u:br1/construct:bare", "cause": "hull", "at_m": {}, "fixture": "sol", "at_s": 63115200020},
+  {"op": "destroy_craft", "address": "u:br1/construct:hauler", "cause": "self_destruct", "at_m": {"engine": [-14.0, 0.0, 0.0], "tank": [-9.0, 0.0, 0.0], "truss": [0.0, 0.0, 0.0], "cabin": [9.0, 0.0, 0.0]}, "heading": {"of": "orbit", "x": [0.0, 1.0, 0.0], "y": [0.0, 0.0, 1.0]}, "fixture": "sol", "at_s": 63115200100},
+  {"op": "ships_at", "fixture": "sol", "at_s": 63115200100},
+  {"op": "ships_at", "fixture": "sol", "at_s": 63115200110},
+  {"op": "destroy_craft", "address": "u:br1/construct:hauler", "cause": "hull", "at_m": {"engine": [-14.0, 0.0, 0.0], "tank": [-9.0, 0.0, 0.0], "truss": [0.0, 0.0, 0.0], "cabin": [9.0, 0.0, 0.0]}, "heading": {"of": "orbit", "x": [0.0, 1.0, 0.0], "y": [0.0, 0.0, 1.0]}, "fixture": "sol", "at_s": 63115200200},
+  {"op": "amend_break", "address": "u:br1/construct:hauler", "told": true, "at_s": 63115200100},
+  {"op": "amend_break", "address": "u:br1/construct:hauler", "at_s": 63115200100},
+  {"op": "ships_at", "fixture": "sol", "at_s": 63115200110},
+  {"op": "destroy_craft", "address": "u:br1/construct:hauler", "cause": "hull", "at_m": {"engine": [-14.0, 0.0, 0.0], "tank": [-9.0, 0.0, 0.0], "truss": [0.0, 0.0, 0.0], "cabin": [9.0, 0.0, 0.0]}, "heading": {"of": "orbit", "x": [0.0, 1.0, 0.0], "y": [0.0, 0.0, 1.0]}, "fixture": "sol", "at_s": 63115200300, "push_m_s2": 60.0, "told": true},
+  {"op": "ships_at", "fixture": "sol", "at_s": 63115200301}
+]
