@@ -148,3 +148,6 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   of its way (`softEnds`, `aimAt`, test seen red).
 - **The zoom not getting ready in the app's own universe** was seen on the PC only. The same build of main without a graphics
   card gets ready and goes in the same universe. Open: the PC's comparison with an earlier build.
+- **Online check "Start fresh" in Firefox, "socket hang up".** Not the zoom: `scripts/serve.mjs` let an idle connection go
+  after six seconds, and the test's own read (`route.fetch`) could take it up in that moment. 54 of 1,200 reads timed to it
+  failed; none do now that connections are kept open.
