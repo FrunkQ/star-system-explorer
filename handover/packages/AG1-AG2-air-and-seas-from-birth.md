@@ -265,8 +265,11 @@ gases the air is made of (list: project files, `sse4/air-that-ages/worlds-that-m
   - A GM's 5 per cent on bare warmth: no world past it, now but for one with a sea, whose vapour adds to it (7.3 per cent on one).
   - A water and ammonia sea: at 2 AU, was 2.5; same limits. The old greenhouse went by weight alone and held it at 191 K; its
     nitrogen and oxygen hold it at 163.
-- **One check allowed for Pluto, by Alex's choice** (card, 28 Dec 2026 11:02 UTC): its trace of carbon monoxide may put it up to
-  1e-5 K off the airless answer. Every other airless world keeps the old limit.
+- **One check follows each world's own air, by Alex's choice** (card, 28 Dec 2026 11:02 UTC: Pluto's trace of air may count; 11:02,
+  in the project chat: "make general rather than specific fixes - so all similar planets are treated similarly"). A GM's factor now
+  has to bring every unmeasured Sol world to its bare warmth times the factor, plus what its own stated air holds in there. That is
+  nothing where there is no air, so the limit stays a billionth part for all of them and no world is named. Measured worlds are
+  told by their stated temperature, not by a list of names.
 - **A warmth that always settles.** A sea drinks more gas when cold, so more warmth can mean less air. The rounds could swing
   between two warmths up to 20 K apart and stop on either. They now close in on the one between, and never step over the first
   warmth that holds (`a_sea_that_drinks_its_air_comes_to_one_warmth`: 7 of 576 seas wrong on the old code, none now).
