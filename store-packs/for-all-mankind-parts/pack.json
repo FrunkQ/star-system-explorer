@@ -21748,7 +21748,8 @@
          "length_m": 18.0,
          "radius_m": 1.1,
          "point": "port1",
-         "sym": "arm-1"
+         "sym": "arm-1",
+         "turn_deg": 90
         },
         {
          "key": "pod-1-1",
@@ -21769,7 +21770,8 @@
          "length_m": 18.0,
          "radius_m": 1.1,
          "point": "port5",
-         "sym": "arm-1"
+         "sym": "arm-1",
+         "turn_deg": 90
         },
         {
          "key": "pod-1-5",
@@ -21783,9 +21785,17 @@
          "sym": "pod-1"
         },
         {
+         "key": "fore",
+         "part": "fan.for-all-mankind-parts.uss-bradford-fore",
+         "on": "hub-1",
+         "place": "front",
+         "length_m": 18.0,
+         "radius_m": 4.6
+        },
+        {
          "key": "hub-2",
          "part": "fan.for-all-mankind-parts.uss-bradford-hub",
-         "on": "hub-1",
+         "on": "fore",
          "place": "front",
          "length_m": 6.0,
          "radius_m": 3.6
@@ -21831,14 +21841,6 @@
          "point": "tip",
          "across": true,
          "sym": "pod-2"
-        },
-        {
-         "key": "fore",
-         "part": "fan.for-all-mankind-parts.uss-bradford-fore",
-         "on": "hub-2",
-         "place": "front",
-         "length_m": 18.0,
-         "radius_m": 4.6
         },
         {
          "key": "cooler-1",
@@ -21925,7 +21927,7 @@
         {
          "key": "bridge",
          "part": "fan.for-all-mankind-parts.uss-bradford-bridge",
-         "on": "fore",
+         "on": "hub-2",
          "place": "front",
          "length_m": 9.0,
          "radius_m": 3.8
@@ -21941,10 +21943,6 @@
         }
        ]
       }
-     },
-     "year": 2012,
-     "fit_out": {
-      "crew": 120
      },
      "states": [
       {
@@ -21997,7 +21995,11 @@
         }
        ]
       }
-     ]
+     ],
+     "year": 2012,
+     "fit_out": {
+      "crew": 120
+     }
     },
     {
      "format": "sse.design/1",
@@ -22814,8 +22816,7 @@
        "id": "turning",
        "name": "Turning for weight",
        "spin": {
-        "rpm": 3.5,
-        "radius_m": 67.0
+        "felt_g": 0.92
        },
        "to": [
         {
@@ -23332,8 +23333,7 @@
        "id": "turning",
        "name": "Turning for weight",
        "spin": {
-        "rpm": 2.25,
-        "radius_m": 67.0
+        "felt_g": 0.38
        },
        "to": [
         {
@@ -24152,8 +24152,7 @@
        "id": "turning",
        "name": "Turning for weight",
        "spin": {
-        "rpm": 2.25,
-        "radius_m": 67.0
+        "felt_g": 0.38
        },
        "to": [
         {
@@ -24616,8 +24615,7 @@
        "id": "turning",
        "name": "Turning for weight",
        "spin": {
-        "rpm": 2.68,
-        "radius_m": 46.7
+        "felt_g": 0.38
        },
        "to": [
         {

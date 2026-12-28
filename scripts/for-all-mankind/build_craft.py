@@ -211,15 +211,15 @@ class Build:
         assert all(r.get("on") is None or r["on"] in keys for r in here), self.slug
         return here
 
-    def design(self, slug=None, name=None, about=None, day=None, year=None, crew=None, turns=None):
-        """`turns`: (turns a minute, metres from the axis to the wheel's floor) for one that turns as a whole for weight. It stands turning: a design's first state is the one it is in."""
+    def design(self, slug=None, name=None, about=None, day=None, year=None, crew=None, turns=None, states=None):
+        """`turns`: the weight at its outermost floor, in Earth's, for one that turns as a whole for it; the app measures the floor and works out the rate. It stands turning: a design's first state is the one it is in."""
         crew = self.crew if crew is None else crew
         name = name or self.name
         return {"format": "sse.design/1", "id": f"{NS}.{slug or self.slug}", "name": name, "class": self.cls, "about": about or self.about,
                 "made": {"build": {"format": "sse.build/1", "name": name, **({"fuels": self.fuels} if self.fuels else {}), **({"crew": crew} if crew else {}),
                                    **({"cargo_t": self.cargo_t} if self.cargo_t else {}), "parts": self.built(day)}},
-                **({"states": [{"id": "turning", "name": "Turning for weight", "spin": {"rpm": turns[0], "radius_m": turns[1]}, "to": [{"state": "still", "s": 1800}]},
-                               {"id": "still", "name": "Held still", "to": [{"state": "turning", "s": 1800}]}]} if turns else {}),
+                **({"states": [{"id": "turning", "name": "Turning for weight", "spin": {"felt_g": turns}, "to": [{"state": "still", "s": 1800}]},
+                               {"id": "still", "name": "Held still", "to": [{"state": "turning", "s": 1800}]}]} if turns else {"states": states} if states else {}),
                 "year": year or self.year, **({"fit_out": {"crew": crew}} if crew else {})}
 
     def assembly(self):
@@ -570,11 +570,15 @@ def bradford():
         for i in range(4):
             s.put(f"shuttle-{row * 4 + i + 1}", "carried-skiff", "hull", "dock", clock_deg=45 + 90 * i, along=along, sym="shuttle", paint=GREY)
     for n, pts in ((1, (1, 5)), (2, (3, 7))):
+        # The gun deck stands between the wheels: they turn opposite ways, and their pods, 16 m long, must pass clear.
+        if n == 2:
+            s.put("fore", "armoured-hull", L=18.0, R=4.6, paint=GREY)
         hub = s.put(f"hub-{n}", "ring-hub", L=6.0, R=3.6, paint=GREY)
         for p in pts:
-            s.put(f"arm-{n}-{p}", "spoke", "port", hub, point=f"port{p}", L=18.0, R=1.1, paint=STEEL, sym=f"arm-{n}")
+            s.put(f"arm-{n}-{p}", "spoke", "port", hub, point=f"port{p}", L=18.0, R=1.1, paint=STEEL, sym=f"arm-{n}",
+                  # Rolled so that the pods of both wheels lie along the ship.
+                  **({"turn_deg": 90} if n == 1 else {}))
             s.put(f"pod-{n}-{p}", "ring-section", "port", f"arm-{n}-{p}", point="tip", across=True, L=16.0, R=2.8, paint=GREY, sym=f"pod-{n}")
-    s.put("fore", "armoured-hull", L=18.0, R=4.6, paint=GREY)
     s.around("cooler", "radiator-panel", "tank", 2, start=0, along=0.4, L=10.0, R=0.1, paint=BLACK)
     for i, c in enumerate((0, 120, 240)):
         for j, side in enumerate((-1, 1)):
@@ -582,6 +586,13 @@ def bradford():
     s.put("bridge", "command-block", L=9.0, R=3.8, paint=GREY)
     s.put("dish", "dish", "hull", "bridge", clock_deg=0, along=0.4, R=1.4)
     return s
+
+
+# Its two wheels turn opposite ways, so the hull between them stays still. Mars's weight is ours: the show gives no figure we have found.
+BRADFORD_STATES = [
+    {"id": "turning", "name": "Crew wheels turning", "sections": [{"parts": [f"arm-{n}-{p}" for p in pts], "spin": {"felt_g": 0.38, "axis": [way, 0, 0]}} for n, pts, way in ((1, (1, 5), 1), (2, (3, 7), -1))],
+     "to": [{"state": "still", "s": 1800}]},
+    {"id": "still", "name": "Held still", "to": [{"state": "turning", "s": 1800}]}]
 
 
 def landing_shuttle():
@@ -909,19 +920,15 @@ def build():
     grew = [phoenix(), space_port(), base_jamestown(), base_zvezda(), mine_bravo(), china_base(), happy_valley(), helios_1995(), chollima(), isn_base(), korolev(), elevator(), goldilocks(), sojourner()]
     for s in single + [g for g in grew if g.cls != "site"]:
         dress(s)
-    designs = [s.design() for s in single]
-    # The Bradford's two crew wheels turn against each other while its hull holds still, for Mars's weight, which is ours.
-    wheels = [{"parts": [f"arm-{n}-{p}" for p in pts], "spin": {"felt_g": 0.38, "axis": [way, 0, 0]}} for n, pts, way in ((1, (1, 5), 1), (2, (3, 7), -1))]
-    next(d for d in designs if d["id"] == f"{NS}.uss-bradford")["states"] = [
-        {"id": "turning", "name": "Crew wheels turning", "sections": wheels, "to": [{"state": "still", "s": 1800}]}, {"id": "still", "name": "Held still", "to": [{"state": "turning", "s": 1800}]}]
+    designs = [s.design(states=BRADFORD_STATES if s.slug == "uss-bradford" else None) for s in single]
     hotel, port, james, zvezda, bravo, china, happy, helios, *others, rock, first_ship = grew
     hotel_as = ("The hotel as it opened in 1992: one wheel, 137 m across, turning about three and a half times a minute for nearly the weight of home, and solar panels 80 m long either side.")
-    # The floor is a little out from the middle of the wheel's tube. The hotel gives 0.92 of home's weight (the show: Earth's); the
+    # The hotel gives 0.92 of home's weight (the show: Earth's); the
     # others give Mars's 0.38, which is ours: the show gives no figure we have found.
-    home, mars, port_mars = (3.5, 67.0), (2.25, 67.0), (2.68, 46.7)
+    home, mars = 0.92, 0.38
     designs += [
         hotel.design("polaris-hotel", "Polaris hotel", hotel_as, "1992-07-17", 1992, 40, turns=home), hotel.design("phoenix-1994", "Phoenix, 1994", day="1994-10-15", year=1994, turns=mars), hotel.design("phoenix-2012", "Phoenix station, 2012", year=2012, crew=200, turns=mars),
-        port.design(turns=port_mars), james.design("jamestown-1973", "Jamestown, 1973", day="1973-10-12", year=1973, crew=3), james.design("jamestown-1983", "Jamestown, 1983", day="1983-09-01", year=1983, crew=30), james.design("jamestown-1994", "Jamestown, 1994"),
+        port.design(turns=mars), james.design("jamestown-1973", "Jamestown, 1973", day="1973-10-12", year=1973, crew=3), james.design("jamestown-1983", "Jamestown, 1983", day="1983-09-01", year=1983, crew=30), james.design("jamestown-1994", "Jamestown, 1994"),
         zvezda.design("zvezda-1974", "Zvezda, 1974", day="1974-08-15", year=1974, crew=3), zvezda.design("zvezda-1983", "Zvezda, 1983", day="1983-09-01"), bravo.design(), china.design(),
         happy.design("happy-valley-1995", "Happy Valley, 1995", day="1995-02-18", year=1995, crew=10), happy.design("happy-valley-2003", "Happy Valley, 2003", day="2003-10-07", year=2003, crew=300), happy.design("happy-valley-2012", "Happy Valley, 2012"),
         helios.design(), *(s.design() for s in others), rock.design(day="2003-10-07"),

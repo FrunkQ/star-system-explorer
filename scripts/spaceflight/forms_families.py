@@ -171,6 +171,16 @@ def genesis():
     return form(4.4, 1.27, [hull([(0, 0.85), (0.5, 0.9, {"hard": True}), (0.8, 1.2), (1.6, 1.27), (2.8, 1.27), (3.6, 1.2), (3.9, 0.9, {"hard": True}), (4.4, 0.85)], curved=True, material="felt-white", colour="#d8d6cc")], [ribs(0.8, 3.6, 5, 0.03, 0.1)], GUESS)
 
 
+def docking_ring():
+    # Its collar, the soft ring standing before it, and the three guide petals that turn two craft to match.
+    return form(0.3, 0.7, [
+        hull([(0, 0.7), (0.2, 0.7, {"hard": True}), (0.2, 0.58)], ends=[None, "open"], material="truss-metal"),
+        hull([(0.05, 0.4), (0.06, 0.4)], ends=["dark-opening", "dark-opening"], material="paint-aluminium"),
+        {"family": "ring", "at": [0.27, 0, 0], "r": 0.6, "tube": [0.03, 0.04], "material": "drive-metal"},
+        hull([(0.2, [0.14, 0.02], {"square": 0.8}), (0.3, [0.07, 0.015], {"square": 0.8})], at=[0, 0, 0.52], material="paint-aluminium", array=[around(3)]),
+    ], None, "photo-iss: the general shape; each craft's own differs")
+
+
 def mating_adapter():
     return form(1.86, 0.95, [hull([(0, 0.95), (0.4, 0.95), (1.4, 0.78), (1.86, 0.76)], ends=["dark-opening", "dark-opening"], material="blanket-dark", colour="#2b2c2c"), port_ring(1.84, 0.7)], [ribs(0.1, 1.7, 3)], "photo-iss: black, off its axis in life")
 
@@ -204,7 +214,7 @@ FAMILIES = {
     "docking-module": module([(0, 0.8), (0.4, 1.45), (4.2, 1.45), (4.7, 0.8)], {"material": "felt-white", "colour": "#b5713f"}, "estimated: it was wrapped in orange cloth", windows=0),
     "iss-pirs": small(4.91, 1.275), "iss-poisk": small(4.04, 1.275), "iss-rassvet": small(6.0, 1.175),
     "iss-prichal": module([(0, 0.66), (0.5, 0.75), (1.3, 1.4), (2.2, 1.65), (3.1, 1.4), (4.0, 0.75), (4.91, 0.66)], CLOTH, "photo-iss", windows=0),
-    "iss-jef": jem_deck, "iss-beam": beam, "iss-pma": mating_adapter, "bigelow": genesis, "skylab-ows": skylab, "agena": agena,
+    "iss-jef": jem_deck, "iss-beam": beam, "iss-pma": mating_adapter, "docking-ring": docking_ring, "bigelow": genesis, "skylab-ows": skylab, "agena": agena,
     "lk-cabin": lk_cabin, "lifting-body": lifting,
 }
 

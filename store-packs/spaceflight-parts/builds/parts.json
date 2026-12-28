@@ -274,7 +274,8 @@
       1,
       0.8
      ]
-    ]
+    ],
+    "look": "port"
    },
    "scale": {
     "law": "fixed",
