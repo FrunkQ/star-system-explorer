@@ -86,7 +86,11 @@ fn flow_departing(id: &str, factor: f64) -> Value {
         .unwrap()
         .clone();
     for t in f["tests"].as_array_mut().unwrap() {
-        for kind in ["body.surface_gravity", "built.cable_strength"] {
+        for kind in [
+            "body.surface_gravity",
+            "built.ground_gravity",
+            "built.cable_strength",
+        ] {
             let Some(e) = t["expect"].get_mut(kind) else {
                 continue;
             };
