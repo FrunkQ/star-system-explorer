@@ -214,7 +214,7 @@ fn the_books_balance() {
             .filter_map(|e| e[what].as_f64())
             .sum()
     };
-    let (mut lifted, mut landed) = (0.0, 0.0);
+    let (mut lifted, mut landed, mut boiled) = (0.0, 0.0, 0.0);
     for log in &logs {
         let id = log["construct"].as_str().unwrap();
         if id.starts_with("stm-depot") {
@@ -230,6 +230,11 @@ fn the_books_balance() {
                 assert!((0.0..=tank).contains(&held), "{id} holds {held} t");
             }
             lifted += sum(log, "load", "tonnes");
+            boiled += sum(log, "vent", "tonnes");
+            assert!(
+                events(log, "stop").all(|e| e["journey_id"].is_string()),
+                "{id} says which step of the plan each fill serves"
+            );
         } else if id.contains("-ship-") {
             let took = sum(log, "refuel", "fuel_kg") / 1000.0;
             let burned: f64 = events(log, "burn")
@@ -242,6 +247,7 @@ fn the_books_balance() {
                 .sum::<f64>();
         }
     }
-    println!("{lifted} t of propellant lifted, {landed} t landed on Mars");
+    println!("{lifted} t of propellant lifted, {landed} t landed on Mars, {boiled} t boiled away");
     assert!(landed > 4000.0 && lifted > 5.0 * landed);
+    assert!(boiled > 0.02 * lifted && boiled < 0.1 * lifted);
 }

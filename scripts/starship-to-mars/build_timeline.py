@@ -135,6 +135,13 @@ def orbit(body, low_km, i=0.0, node=0.0, m0=0.0):
 
 
 ALL, LAUNCHES = [], []
+# The step of the plan being written: every launch and stop made while it is set belongs to it (`journey_id` on a stop).
+STEP = {"now": None}
+
+
+def launched(t, vehicle, site, craft, purpose, mark):
+    """One row of the launch schedule, with what the flight was for, its step of the plan and the craft it sent up."""
+    LAUNCHES.append((t, vehicle, site, craft, purpose, STEP["now"], mark))
 
 
 class Craft:
@@ -187,7 +194,8 @@ class Craft:
         return self.step(when, {"kind": "gone", "how": how}, mark, why)
 
     def stop(self, when, kind, text=None, mark=OURS, **k):
-        return self.event(when, "stop", mark, type=kind, **({"text": text} if text else {}), **k)
+        step = {"journey_id": STEP["now"]} if STEP["now"] else {}
+        return self.event(when, "stop", mark, type=kind, **step, **({"text": text} if text else {}), **k)
 
     def log(self):
         self.events.sort(key=lambda e: e["at_s"])
@@ -227,7 +235,8 @@ class Pad:
         self.booster.stop(t + 7 * MINUTE, "refuel", fuel_kg=(V4_BOOSTER if self.v == 4 else 3650.0) * 1000)
         self.free = t + 7 * MINUTE
         self.flights += 1
-        LAUNCHES.append((t, f"Starship V{self.v}", self.name, ship.name, OURS))
+        purpose = next(p for k, p in (("tanker", "tanker"), ("depot", "store"), ("mars-crew", "crew"), ("mars-", "cargo")) if ship.drawn.startswith(k))
+        launched(t, f"Starship V{self.v}", self.name, ship, purpose, OURS)
 
 
 # --- filling the depots ----------------------------------------------------------------------------------------------
@@ -255,10 +264,13 @@ class Campaign:
             every = (self.end - self.start) / len(turns)
             times = [(self.start + round(j * every), i) for j, (_, i) in enumerate(turns)]
             books = [self.book(i, [t + 7 * HOUR for t, d in times if d == i], drains[i]) for i in range(k)]
-            if all(low >= 0 for low, _ in books):
+            if all(low >= 0 for low, _, _ in books):
                 break
-            loads = [n + (low < 0) for n, (low, _) in zip(loads, books)]
-        self.lost = sum(lost for _, lost in books)
+            loads = [n + (low < 0) for n, (low, _, _) in zip(loads, books)]
+        self.lost = sum(lost for _, lost, _ in books)
+        for i, (_, _, vents) in enumerate(books):
+            for t, tonnes in vents:
+                self.depots[i].stop(t - MINUTE, "vent", "boiled away since the tank was last drawn on", tonnes=round(tonnes, 1), resource_key="methane-oxygen")
         ups = [(t, lambda pad, t=t, j=j, i=i: self.loop(t, self.tankers[j % len(self.tankers)], pad, self.depots[i])) for j, (t, i) in enumerate(times)]
         ups += [(leave - (wait[i] + 1) * DAY, lambda pad, i=i, fly=fly: fly(pad, self.depots[i % k], wait[i])) for i, (leave, fly, _) in enumerate(self.ships)]
         for j, (_, up) in enumerate(sorted(ups, key=lambda x: x[0])):
@@ -266,15 +278,19 @@ class Campaign:
         return len(times)
 
     def book(self, i, fills, drains):
-        """The least a depot ever holds, and what boils away."""
-        held = low = lost = 0.0
+        """The least a depot ever holds, what boils away, and that loss as it stands each time the tank is drawn on."""
+        held = low = lost = told = 0.0
+        vents = []
         last = self.start
         for t, tonnes in sorted([(t, self.load) for t in fills] + [(t, -x) for t, x in drains]):
             gone = max(held, 0) * (1 - (1 - BOIL) ** ((t - last) / DAY))
             held, lost, last = held - gone + tonnes, lost + gone, t
+            if tonnes < 0:
+                vents.append((t, lost - told))
+                told = lost
             low = min(low, held)
             assert held <= self.tank, (self.depots[i].name, held)
-        return low, lost
+        return low, lost, vents
 
     def loop(self, t, tanker, pad, depot):
         """Up, across to the depot, home belly first, caught by its tower and stood in the yard."""
@@ -330,7 +346,7 @@ def flown():
         s.first = day_of(at(when))
         s.climb(when, FLOWN).fly(at(when) + 9 * MINUTE, orbit(EARTH, 150, 26.5), OURS, "just short of an orbit; drawn as one")
         s.gone(at(when) + 66 * MINUTE, "reentered", OURS, "down in the Indian Ocean")
-        LAUNCHES.append((at(when), "Starship V3", SITES[OLP2], s.name, FLOWN))
+        launched(at(when), "Starship V3", SITES[OLP2], s, "test", FLOWN)
     s = Craft("flight-14", "Starship flight 14", "ship", "The first Starship to reach orbit with a working load: 26 Starlink satellites. How and when it came down is ours.", day_of(at("2026-09-28 12:48")))
     s.climb("2026-09-28 12:48", FLOWN).fly("2026-09-28 12:57", orbit(EARTH, 200, 26.5), OURS, "the height is ours").gone("2026-09-29 12:48", "reentered", OURS)
     s = Craft("flight-15", "Starship flight 15", "ship", "26 Starlink satellites to orbit, and the first ship caught by its tower; its booster was lost. The hour it came home is ours.", day_of(at("2026-11-13 22:47")))
@@ -338,7 +354,7 @@ def flown():
     s = Craft("flight-16", "Starship flight 16", "ship", "24 Starlink satellites, and the first flight with both the booster and the ship caught. The hour the ship came home is ours.", day_of(at("2026-12-21 21:13")))
     s.climb("2026-12-21 21:13", FLOWN).fly("2026-12-21 21:22", orbit(EARTH, 200, 26.5), OURS, "the height is ours").land("2026-12-22 21:10", EARTH, OLP2, FLOWN, "caught; the hour is ours", 25 * MINUTE).gone("2027-01-12", "landed_lost", OURS, "taken indoors")
     for n, when in ((14, "2026-09-28 12:48"), (15, "2026-11-13 22:47"), (16, "2026-12-21 21:13")):
-        LAUNCHES.append((at(when), "Starship V3", SITES[OLP2], f"Starship flight {n}", FLOWN))
+        launched(at(when), "Starship V3", SITES[OLP2], next(c for c in ALL if c.id == f"stm-flight-{n}"), "test", FLOWN)
 
     # Announced for early 2027: one ship fills another in orbit.
     into = orbit(EARTH, 300, 28.6)
@@ -351,7 +367,8 @@ def flown():
     a.stop(t + 3 * DAY + HOUR, "refuel", "the first ship filled in orbit", fuel_kg=50000, from_construct_id=b.id)
     b.fly(t + 4 * DAY, into).land(t + 5 * DAY, EARTH, OLP2, OURS, None, 25 * MINUTE).gone(t + 20 * DAY, "landed_lost", OURS, "taken indoors")
     a.land(t + 6 * DAY, EARTH, OLP1, OURS, None, 25 * MINUTE).gone(t + 20 * DAY, "landed_lost", OURS, "taken indoors")
-    LAUNCHES.extend([(t, "Starship V3", SITES[OLP1], a.name, SAID), (t + 2 * DAY, "Starship V3", SITES[OLP2], b.name, SAID)])
+    launched(t, "Starship V3", SITES[OLP1], a, "test", SAID)
+    launched(t + 2 * DAY, "Starship V3", SITES[OLP2], b, "test", SAID)
 
 
 def depots(names, pads, when, into, about, drawn="depot"):
@@ -395,6 +412,7 @@ def schedule():
     base.on("2029-08-15", MARS, BASE, OURS, "set up from the first five ships' loads; the place is ours, in the region SpaceX has looked at most")
 
     # The window of December 2028: five ships with nobody aboard.
+    STEP["now"] = "machines-2028"
     pads = [Pad(c, n, p, "2028-07-01") for c, n, p in PADS_2028]
     deps = depots(["Depot 1", "Depot 2", "Depot 3"], pads, "2028-08-10 15:00", LOW, "A tank in orbit, filled by tankers and emptied by the ships of December 2028. SpaceX and NASA have said there will be one; three, and the days, are ours.")
     camp = Campaign(pads, tankers(1, 6, pads, "2028-07-01"), deps, "2028-08-20 06:00", "2028-12-04 00:00", LOW, "2028")
@@ -402,6 +420,7 @@ def schedule():
     window("2028", camp, [("ship", f"2028-12-{8 + 1 * i:02d} 18:00", f"2029-07-{16 + 1 * i:02d} 14:00", 3.61, 7.0, 0) for i in range(5)], [(f"Mars ship {i + 1}", about, i) for i in range(5)])
 
     # January 2031: twenty ships from Louisiana, one with people.
+    STEP["now"] = "people-2031"
     pads = [Pad(c, n, p, "2030-09-01") for c, n, p in PADS_2031]
     deps = depots([f"Depot {i}" for i in range(4, 11)], pads, "2030-10-01 15:00", WIDE, "One of the seven tanks in orbit that fill the fleet of early 2031. The number and the days are ours.")
     fleet = [("crew" if i == 19 else "ship", at("2031-01-22 06:00") + i * 15 * HOUR, at("2031-08-01 02:00") + i * 11 * HOUR, 3.62, 7.5, 12 if i == 19 else 0) for i in range(20)]
@@ -411,6 +430,7 @@ def schedule():
     crew = second[-1]
 
     # Home: the first crew ship, filled on Mars.
+    STEP["now"] = "home-2033"
     need = home("ship")
     base.stop("2032-11-20", "mine", f"{need * WATER:.0f} t of buried ice melted, since the works opened, for one ship's fuel", tonnes=round(need * WATER, 1), resource_key="water", duration_s=at("2032-11-20") - at("2029-09-15"))
     base.stop("2032-12-01", "unload", "into the crew ship's tanks", tonnes=need, resource_key="methane-oxygen", place_id=crew.id)
@@ -424,6 +444,7 @@ def schedule():
     crew.stop("2033-09-02 15:00", "arrive", "eight people and 20 t of Mars", duration_s=at("2033-09-02 15:00") - go)
 
     # Spring 2033. People go the quick way, which needs a steep orbit; cargo takes the slow one from an easy orbit.
+    STEP["now"] = "crew-2033"
     quick = [Pad(c, n, p, "2032-12-01") for c, n, p in [(f"{c}-b", f"{n} (2033)", p) for c, n, p in PADS_2028]]
     deps = depots(["Depot 11"], quick, "2033-01-10 15:00", STEEP, "The tank in a steep orbit that fills the two crew ships of April 2033. The number and the days are ours.")
     camp = Campaign(quick, tankers(19, 4, quick, "2032-12-01"), deps, "2033-01-20 06:00", "2033-03-28 00:00", STEEP, "2033-crew")
@@ -431,6 +452,7 @@ def schedule():
     window("2033-crew", camp, [("crew", f"2033-04-{4 + 2 * i:02d} 12:00", f"2033-09-{29 + i} 18:00", 3.58, 6.3, 24) for i in range(2)], [(f"Mars ship {26 + i} (crew)", people, 25 + i) for i in range(2)])
 
     # The cargo goes on the fourth Starship: announced with no date, so that it flies by now is our guess.
+    STEP["now"] = "cargo-2033"
     slow = [Pad(f"{c}-v4", f"{n} (V4)", p, "2032-12-01", 4) for c, n, p in PADS_2031]
     for old in pads:
         old.booster.on("2032-11-30", EARTH, (round(old.spot[0] + 0.003, 4), round(old.spot[1] - 0.012, 4)), OURS, "stood down in the yard, its pad given to the bigger rocket")
@@ -440,6 +462,7 @@ def schedule():
     load = "A cargo ship of the third window, on the slow road of 274 days, which needs no steep orbit. It is the fourth Starship, with 200 t aboard. SpaceX has spoken of about a hundred ships in this window; we fly twenty."
     third = window("2033", camp, fleet, [(f"Mars ship {i + 28}" if i < 19 else "Mars-only ship (our design)", load if i < 19 else "Our own idea, sent beside the published ships so the two can be compared. It carries the same 100 t on less propellant, both ways, but can never land on Earth.", i + 27) for i in range(20)])
     ours = third[-1]
+    STEP["now"] = "home-2035"
     need = home("mars-ship")
     ours.stop("2035-04-01", "refuel", f"{need:.0f} t made on Mars, against {home('ship'):.0f} t for the published ship", fuel_kg=round(need * 1000), from_construct_id=base.id, duration_s=20 * DAY)
     base.stop("2035-04-01", "unload", "into the Mars-only ship's tanks", tonnes=need, resource_key="methane-oxygen", place_id=ours.id)
@@ -509,6 +532,7 @@ def dump(doc):
 def build():
     ALL.clear()
     LAUNCHES.clear()
+    STEP["now"] = None
     schedule()
     assert len({c.id for c in ALL}) == len(ALL)
     rows, drawn, index, files = [], {}, [], {}
@@ -521,9 +545,9 @@ def build():
         index.append({"construct": c.id, "path": f"{c.id}.json", "name": c.name, "gcat": c.jcat, "from_s": c.pieces[0]["from_s"], "to_s": None})
     files["logs/index.json"] = dump({"about": "One row per flight log in this folder.", "logs": index})
     credit = "SpaceX's published plan (facts only); every day after December 2026 is ours unless its mark says planned"
-    launches = [[f"STM {day_of(t)[:4]}-{i + 1:03d}", day_of(t), v, site, None, None, name, None] for i, (t, v, site, name, _) in enumerate(sorted(LAUNCHES, key=lambda x: x[0]))]
+    launches = [[f"STM {day_of(t)[:4]}-{i + 1:03d}", day_of(t), v, site, None, None, c.name, None, purpose, step, c.id] for i, (t, v, site, c, purpose, step, _) in enumerate(sorted(LAUNCHES, key=lambda x: x[0]))]
     files["catalogue.json"] = dump({"about": "Every ship, booster, depot and base in the timeline, and its launch schedule. Written by scripts/starship-to-mars/build_timeline.py.", "credit": credit,
-                                    "launch_columns": ["tag", "date_utc", "vehicle", "site", "pad", "gcat_launch_code", "dest", "orbital_payload_t"], "launches": launches, "departed": rows, "landings": []})
+                                    "launch_columns": ["tag", "date_utc", "vehicle", "site", "pad", "gcat_launch_code", "dest", "orbital_payload_t", "purpose", "step", "construct"], "launches": launches, "departed": rows, "landings": []})
     files["craft-designs.json"] = dump({"about": "Which model each craft is drawn as, in the craft pack this one requires.", "by_jcat": drawn})
     people, aboard = crews({c.name: c for c in ALL})
     files["crews.json"] = dump({"about": "Seats, not people: nobody has been chosen to go to Mars. How many go, and when, is our own guess.", "credit": credit, "listed_from_km": 80, "edge_of_space_km": 100, "people": people, "aboard": aboard})

@@ -37,6 +37,10 @@ SpaceX's published plan for Mars, flown as a dated schedule on the real Solar Sy
 
 **The depot sum.** 0.1% a day, wrapped, is the published figure for a simple insulated depot in orbit (NASA and ULA give under 0.1%, and under 0.05% for a better one). For bare steel: 1,000 m² of wall takes in 35% of the sunlight that falls on it and 19% of the Earth's warmth, about 110 kW in all, and a kilogram of the mixture takes 278 kJ to boil. It is an estimate of ours; the app does not yet work boil-off out for itself.
 
+## Adding it up
+
+Each launch in `catalogue.json` says what it was for (`purpose`: tanker, store, cargo, crew or test), its step of the plan (`step`) and the craft it sent up (`construct`). Every `stop` in a log carries the same step in `journey_id`, with `home-2033` and `home-2035` for the two trips back. What boils away in a depot is a `vent` stop just before each ship draws on it. Count launches from the catalogue, because a ship and its booster each log one, and count only one side of each transfer.
+
 ## Where it differs from what SpaceX has said
 
 - **Legs.** A SpaceX spokesman has said the very first ships may land with none, on the skirt. We give every one legs.

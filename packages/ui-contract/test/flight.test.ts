@@ -124,3 +124,9 @@ test("cancelling a jump that cannot be stopped keeps the ship on its way, withou
   assert.equal(flightNow(r.party.flight!, 5).stage, "flying");
   assert.equal(flightNow(r.party.flight!, 11).at, "B");
 });
+
+test("a tank that boiled away some of what it held says how much", async () => {
+  const { flightLines } = await import("../src/constructs.ts");
+  const log = { events: [{ at_s: 0, kind: "stop", type: "vent", tonnes: 60, resource_key: "methane-oxygen", writer: "pack" }] };
+  assert.equal(flightLines(log, (s) => s, (a) => a)[0]!.text, "Lost 60 t of methane oxygen to boiling");
+});
