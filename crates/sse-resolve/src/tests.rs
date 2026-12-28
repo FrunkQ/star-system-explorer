@@ -480,7 +480,7 @@ fn queries_mutate_nothing_until_a_pick_is_committed() {
 }
 
 /// Golden digest (tests/golden/resolve.json). The same function runs in
-/// the browser harness (sse-wasm `engines_run`), so this is cross-device.
+/// the browser harness (sse-harness-wasm `engines_run`), so this is cross-device.
 #[test]
 fn golden_digest() {
     crate::golden::check("resolve.json", &crate::scenario::golden());

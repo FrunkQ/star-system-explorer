@@ -1200,13 +1200,15 @@ pub(crate) const CODE_BLOCK_NOTE: &str = "This is a code block: hard Rust code, 
 /// What a quantity kind is, in words: the physics blocks' own table, then
 /// the climate's, formation's and the weather's records'.
 pub(crate) fn kind_says(kind: &str) -> Option<&'static str> {
-    sse_atoms::KIND_DESCRIPTIONS
-        .iter()
-        .chain(sse_climate::stages::PORT_SAYS)
-        .chain(sse_formation::stages::PORT_SAYS)
-        .chain(sse_weather::stages::PORT_SAYS)
-        .find(|(id, says)| *id == kind && !says.is_empty())
-        .map(|(_, says)| *says)
+    let told = |says: &&'static str| !says.is_empty();
+    sse_atoms::kind_note(kind).filter(told).or_else(|| {
+        sse_climate::stages::PORT_SAYS
+            .iter()
+            .chain(sse_formation::stages::PORT_SAYS)
+            .chain(sse_weather::stages::PORT_SAYS)
+            .find(|(id, says)| *id == kind && !says.is_empty())
+            .map(|(_, says)| *says)
+    })
 }
 
 // ------------------------------------------------------------ the ops
