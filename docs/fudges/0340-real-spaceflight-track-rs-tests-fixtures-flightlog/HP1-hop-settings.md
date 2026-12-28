@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| HP1-hop-settings. `nav.hop` in `packs/base-nav`: `burn_pitch_deg`, `brake_share`, `gate_m`, `gate_m_s`, `clear_m`, `reserve`; `GATE_PUSH` in `crates/sse-nav/src/hop.rs` | Every hop is flown the same way: one burn at one slope and full thrust, a coast, an even braking burn to 50 m over the place, then down on low engines | How a crew flies it is a choice, not a law. The slope and the length of the burn are searched for, so only the plan's shape is fixed | A path steered all the way for the least propellant, as the climb's upper stages are; it would save a few per cent on a weak engine | stand-in, editable |

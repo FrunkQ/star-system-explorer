@@ -262,6 +262,24 @@ pub enum State {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         implausible: Option<String>,
     },
+    /// Hopping from one place on a world to another (HP1): up, over and down
+    /// on its own engines, landed again when the piece ends.
+    Hop {
+        body: String,
+        lat_deg: f64,
+        lon_deg: f64,
+        to_lat_deg: f64,
+        to_lon_deg: f64,
+        /// The way it flies: seconds since it left, the share of the way
+        /// done, metres above the world's reference radius.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        path: Vec<[f64; 3]>,
+        /// The made places at each end, by address (as `Landed`'s `place`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        place: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to_place: Option<String>,
+    },
     Docked {
         to: String,
     },
@@ -742,6 +760,24 @@ impl FlightLog {
                         sse_core::math::round(p_bar * 100.0) / 100.0
                     ),
                     progress: None,
+                    at_pc: None,
+                    v_km_s: None,
+                    times_light: None,
+                }
+            }
+            State::Hop { body, .. } => {
+                let r = eph.body(body, t);
+                At {
+                    kind: "hop".into(),
+                    r_m: r.map(|x| x.0),
+                    v_m_s: r.map(|x| x.1),
+                    with: Some(body.clone()),
+                    mark: Some(p.mark),
+                    words: format!("hopping from place to place on {}", eph.name_of(body)),
+                    progress: p
+                        .to_s
+                        .filter(|end| *end > p.from_s)
+                        .map(|end| (t_s - p.from_s) as f64 / (end - p.from_s) as f64),
                     at_pc: None,
                     v_km_s: None,
                     times_light: None,

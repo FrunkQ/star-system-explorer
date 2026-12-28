@@ -30,6 +30,7 @@ pub mod flightlog;
 pub mod flightplan;
 pub mod ftl;
 pub mod hazards;
+pub mod hop;
 pub mod insystem;
 pub mod jets;
 pub mod kepler;
@@ -94,6 +95,8 @@ pub struct NavSettings {
     pub ascent: ascent::AscentPack,
     /// What a jet and feet do to open ground (LB1).
     pub blast: blast::BlastPack,
+    /// A landed craft's hop to another place on its world (HP1).
+    pub hop: hop::HopPack,
     /// A ship at a world: aerocapture, entry, landing and take-off.
     pub entry: entry::EntrySettings,
     /// Ship templates by id.
@@ -986,6 +989,8 @@ mod entry_tests;
 mod flightlog_tests;
 #[cfg(test)]
 mod ftl_tests;
+#[cfg(test)]
+mod hop_tests;
 #[cfg(test)]
 mod links_tests;
 #[cfg(test)]

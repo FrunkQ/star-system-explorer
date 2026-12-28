@@ -42,10 +42,13 @@ fn bad(e: impl std::fmt::Display) -> Response {
     err("bad_request", e.to_string())
 }
 
-pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
-    let nav = sse_nav::settings();
+/// A craft that lands, as a request gives one: a template's id, a ship on its own numbers, or the numbers themselves.
+pub(crate) fn lander_of(
+    nav: &sse_nav::NavSettings,
+    v: &serde_json::Value,
+) -> Result<Lander, Response> {
     let d = &nav.descent;
-    let lander: Lander = match a.lander {
+    Ok(match v {
         serde_json::Value::String(id) => d.landers.get(id).cloned().ok_or_else(|| {
             err(
                 "unknown_lander",
@@ -57,10 +60,29 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         })?,
         // The party's own ship (`{ship: <id or nav ship>}`): landed on its own numbers.
         serde_json::Value::Object(o) if o.contains_key("ship") => {
-            sse_nav::entry::ship_as_lander(&nav.entry, &crate::nav::ship_value(&nav, &o["ship"])?)
+            sse_nav::entry::ship_as_lander(&nav.entry, &crate::nav::ship_value(nav, &o["ship"])?)
         }
         other => serde_json::from_value(other.clone()).map_err(|e| bad(format!("lander: {e}")))?,
-    };
+    })
+}
+
+/// How hard this gas heats a nose that meets it fast: its own figure, or the usual one.
+pub(crate) fn heating_k(d: &sse_nav::descent::DescentPack, gas: &str) -> f64 {
+    d.sutton_graves
+        .get(gas)
+        .or_else(|| {
+            gas.split_whitespace()
+                .next()
+                .and_then(|g| d.sutton_graves.get(g))
+        })
+        .copied()
+        .unwrap_or(d.sutton_graves_default)
+}
+
+pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
+    let nav = sse_nav::settings();
+    let d = &nav.descent;
+    let lander = lander_of(&nav, a.lander)?;
     if !(-90.0..=90.0).contains(&a.lat_deg) || !a.lon_deg.is_finite() {
         return Err(bad("site: lat_deg in -90..90 and a finite lon_deg"));
     }
@@ -107,17 +129,7 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         let t = t.max(1.0);
         (p_bar * 1.0e5 / (r_spec * t), m::sqrt(gamma * r_spec * t))
     };
-    let k = d
-        .sutton_graves
-        .get(&air.gas)
-        .or_else(|| {
-            air.gas
-                .split_whitespace()
-                .next()
-                .and_then(|g| d.sutton_graves.get(g))
-        })
-        .copied()
-        .unwrap_or(d.sutton_graves_default);
+    let k = heating_k(d, &air.gas);
     let w = World {
         name: body.label.clone(),
         radius_m: radius,

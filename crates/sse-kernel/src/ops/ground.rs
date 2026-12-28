@@ -482,6 +482,66 @@ impl Kernel {
         Ok(Response::AscentPlanned { ascent })
     }
 
+    pub(crate) fn plan_hop(
+        &mut self,
+        args::PlanHop {
+            system,
+            body,
+            fixture,
+            at_s,
+            options,
+            quick,
+            craft,
+            burn,
+            land,
+            least_thrust,
+            arms,
+            cargo_kg,
+            propellant_kg,
+            lat_deg,
+            lon_deg,
+            to_lat_deg,
+            to_lon_deg,
+            start,
+            reserve,
+            back_cargo_kg,
+        }: args::PlanHop,
+    ) -> Result<Response, Response> {
+        let to = match (to_lat_deg, to_lon_deg) {
+            (Some(lat), Some(lon)) => Some((lat, lon)),
+            (None, None) => None,
+            _ => {
+                return Err(err(
+                    "bad_request",
+                    "a place to go to has both to_lat_deg and to_lon_deg",
+                ))
+            }
+        };
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let hidden = self.works_hidden(&w)?;
+        let works = |radius_m: f64| self.works_laid_on(&w, &hidden, radius_m, true);
+        let hop = hop::plan_hop(hop::Ask {
+            from: self.world_from(&w),
+            options: options.as_ref(),
+            quick: quick.unwrap_or(false),
+            craft: &craft,
+            burn,
+            land,
+            least_thrust,
+            arms,
+            cargo_kg: cargo_kg.unwrap_or(0.0),
+            propellant_kg,
+            lat_deg,
+            lon_deg,
+            to,
+            start: start.as_ref(),
+            reserve,
+            back_cargo_kg,
+            works: &works,
+        })?;
+        Ok(Response::HopPlanned { hop })
+    }
+
     pub(crate) fn life_view(
         &mut self,
         args::LifeView { body, fixture }: args::LifeView,

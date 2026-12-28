@@ -462,7 +462,62 @@ orbit_m?: number,
 /**
  * Height of the pad's table above the ground, m.
  */
-pad_height_m?: number, } | { "op": "survey_surface", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, tiles?: Array<SurfaceTile>, quick?: boolean, limit?: number, register?: boolean, 
+pad_height_m?: number, } | { "op": "plan_hop", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, 
+/**
+ * The craft, as `plan_descent` takes a lander: a template's id,
+ * `{ship}` on its own numbers, or the numbers themselves.
+ */
+craft: unknown, 
+/**
+ * The engines it leaves on, where they are not the ones it lands on.
+ */
+burn?: unknown, 
+/**
+ * The engines it lands on, lot by lot: each but the last hands over at its `to_m_s`.
+ */
+land?: unknown, 
+/**
+ * Least share of its full thrust an engine can be held to.
+ */
+least_thrust?: number, 
+/**
+ * Arms that take it at the end, in place of the ground there: `{rail_m, fitting_m, within_m}`.
+ */
+arms?: unknown, 
+/**
+ * Cargo added to what the craft weighs, kg (default none).
+ */
+cargo_kg?: number, 
+/**
+ * Propellant aboard now, kg (default the craft's own tanks full).
+ */
+propellant_kg?: number, 
+/**
+ * Where it stands.
+ */
+lat_deg: number, lon_deg: number, 
+/**
+ * Where it goes. Both left out: how far it could go.
+ */
+to_lat_deg?: number, to_lon_deg?: number, 
+/**
+ * Already flying, over the place it leaves from: a dropped booster on
+ * its way home (`altitude_m`, `level_m_s` toward the target,
+ * `vertical_m_s`, `pitch_deg`, `wait_s` before its engines light, and
+ * `takes_s` where it is to be there by a set time).
+ */
+start?: unknown, 
+/**
+ * Share of what is put in that is meant to be left at the end (default
+ * the pack's, a tenth).
+ */
+reserve?: number, 
+/**
+ * It comes back too, with this much cargo in it, kg (zero: empty). The
+ * trip back is flown on what the trip out leaves, and the reserve is
+ * meant to be left at the end of both.
+ */
+back_cargo_kg?: number, } | { "op": "survey_surface", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, tiles?: Array<SurfaceTile>, quick?: boolean, limit?: number, register?: boolean, 
 /**
  * The climate (its zones, winds and warmth) as it is at another date
  * of its star's life; the four are `read_living_cover`'s. The ground
@@ -489,7 +544,7 @@ id?: string, withdraw?: boolean, writer?: string, reason?: string,
 /**
  * The import or pack it comes from, for "Why?".
  */
-source?: string, at_s: bigint, } | { "op": "designs", at_s?: bigint, history?: boolean, } | { "op": "set_light", parent: string, id: string, kind?: string, name?: string, flux_lm: number, beam_deg?: number, colour_k?: number, spread_m?: number, at: { lat_deg: number, lon_deg: number, up_m?: number } | { x_m: number, y_m: number, z_m: number }, aim?: { az_deg: number, el_deg: number }, on?: boolean, audience?: unknown, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "lights_in", bounds?: string, at_s?: bigint, audience?: string, history?: boolean, } | { "op": "set_groundwork", world: string, id: string, shape?: { line: [number, number][], half_width_m: number, side_m: number, change: { by_m: number } | { to_m: number[] }, only?: "dig" | "fill", freeboard_m?: number, spots?: boolean, sweeps?: { stone_m: number, out_m: number, bared_m: number }, under?: { high_m: number, open?: boolean } }, name?: string, made_by?: string, kind?: string, natural?: string, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "groundworks_on", world: string, at_s?: bigint, audience?: string, } | { "op": "set_tech", holder: string, level?: bigint, gain?: Array<string>, lose?: Array<string>, writer?: string, reason?: string, at_s: bigint, } | { "op": "tech_of", holder: string, at_s?: bigint, } | { "op": "tech_reading", holder: string, parts: unknown[], at_s?: bigint, } | { "op": "check_part", part: unknown, 
+source?: string, at_s: bigint, } | { "op": "designs", at_s?: bigint, history?: boolean, } | { "op": "set_light", parent: string, id: string, kind?: string, name?: string, flux_lm: number, beam_deg?: number, colour_k?: number, spread_m?: number, at: { lat_deg: number, lon_deg: number, up_m?: number } | { x_m: number, y_m: number, z_m: number }, aim?: { az_deg: number, el_deg: number }, on?: boolean, audience?: unknown, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "lights_in", bounds?: string, at_s?: bigint, audience?: string, history?: boolean, } | { "op": "set_groundwork", world: string, id: string, shape?: { line: [number, number][], half_width_m: number, side_m: number, change: { by_m: number } | { to_m: number[] }, only?: "dig" | "fill", freeboard_m?: number, spots?: boolean, sweeps?: { stone_m: number, out_m: number, bared_m: number }, under?: { high_m: number, open?: boolean } }, name?: string, made_by?: string, kind?: string, made_for?: string | null, natural?: string, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "groundworks_on", world: string, at_s?: bigint, audience?: string, } | { "op": "set_tech", holder: string, level?: bigint, gain?: Array<string>, lose?: Array<string>, writer?: string, reason?: string, at_s: bigint, } | { "op": "tech_of", holder: string, at_s?: bigint, } | { "op": "tech_reading", holder: string, parts: unknown[], at_s?: bigint, } | { "op": "check_part", part: unknown, 
 /**
  * The year to read it at (else the part's own).
  */

@@ -352,6 +352,8 @@ export interface ViewSession {
   /** A rocket flown up from a site, from its own numbers (LP1). */
   planAscent(ask: import("./launching.ts").AscentAsk): Promise<{ ok: true; plan: import("./launching.ts").AscentPlan } | { ok: false; code: string; message: string }>;
   planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck; rough?: import("./landing.ts").RoughAir[]; blast?: import("./landing.ts").LandingBlast }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }>;
+  /** A hop from one place on a world to another, or how far the craft could go when no place is given (HP1, kernel `plan_hop`); GM only. */
+  planHop?(ask: import("./hop.ts").HopAsk): Promise<{ ok: true; plan: import("./hop.ts").HopPlan } | { ok: false; code: string; message: string }>;
   /** The lava tube passages within `radius_km` of a site (S14a, kernel `survey_caves` on the quick survey): their fallen-roof openings are cut into the ground (renderer cave-mouths.ts). */
   surveyCaves(ask: { system: string; body: string; lat_deg: number; lon_deg: number; radius_km?: number }): Promise<{ ok: true; caves: Json } | { ok: false; code: string; message: string }>;
   /** GU3's ground character below the fact floor: packed per-sample tiles (at most 16) and the landforms placed round a site. */
@@ -1895,6 +1897,14 @@ export class Session implements ViewSession {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master plans a descent against a world's full record" };
     const r = await this.#call({ op: "plan_descent", system: ask.system, body: ask.body, quick: true, lander: ask.lander as Json, lat_deg: ask.lat_deg, lon_deg: ask.lon_deg, ...(ask.deck ? { deck: ask.deck as unknown as Json } : {}), ...(ask.rough ? { rough: ask.rough as unknown as Json } : {}), ...(ask.blast ? { blast: ask.blast as unknown as Json } : {}) });
     return r.type === "descent_planned" ? { ok: true, plan: (r as unknown as { descent: import("./landing.ts").DescentPlan }).descent } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async planHop(ask: import("./hop.ts").HopAsk): Promise<{ ok: true; plan: import("./hop.ts").HopPlan } | { ok: false; code: string; message: string }> {
+    // The ground between two places is the whole record's: what a player has not been shown could be told from it.
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master plans a hop against a world's full record" };
+    const { to, craft, ...rest } = ask;
+    const r = await this.#call({ op: "plan_hop", ...rest, quick: true, craft: craft as Json, ...(to ? { to_lat_deg: to.lat_deg, to_lon_deg: to.lon_deg } : {}) });
+    return r.type === "hop_planned" ? { ok: true, plan: (r as unknown as { hop: import("./hop.ts").HopPlan }).hop } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async surveyClimate(system: string, body: string, opts?: { places?: number; under?: import("./living.ts").DateUnder }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }> {

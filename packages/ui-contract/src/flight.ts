@@ -190,6 +190,11 @@ export function stageWords(f: Flight, now: FlightNow, now_s: number, name: (a: s
   const n = now.next;
   const stop = nextStopLeg(f, now);
   const via = n && n.place !== stop.to ? `, by way of ${name(n.place)}` : "";
+  // A hop (HP1) starts and ends on one world, so its words name the world once.
+  if (f.course === "hop" && now.stage !== "arrived" && !f.ended && n)
+    return n.kind === "leave" && n.at_s > now_s
+      ? `At ${name(stop.to)}: hops to another place there in ${spanWords(n.at_s - now_s)}.`
+      : `Hopping to another place on ${name(stop.to)}: lands in ${spanWords(stop.to_s - now_s)}.`;
   // At its leaving second the ship is still where it leaves from, but it goes now: say so, with its arrival.
   if ((now.stage === "waiting" || now.stage === "stopped") && n && n.at_s <= now_s)
     return `${now.at ? `Leaving ${name(now.at)} now` : "Leaving its drift now"} for ${name(stop.to)}${via}: arrives in ${spanWords(stop.to_s - now_s)}.`;

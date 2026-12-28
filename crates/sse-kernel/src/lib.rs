@@ -143,6 +143,9 @@ mod gz15c_tests;
 mod home_tests;
 #[cfg(test)]
 mod hooks_tests;
+mod hop;
+#[cfg(test)]
+mod hop_tests;
 mod ice_ages;
 mod inventory;
 #[cfg(test)]

@@ -3464,6 +3464,93 @@ pub enum Request {
         #[ts(optional)]
         pad_height_m: Option<f64>,
     },
+    /// Fly a landed craft from one place on a world to another: up, over and
+    /// down on its own engines, through the world's own air and over the ground
+    /// between. The answer says whether it gets there, how much propellant to
+    /// put in for the trip, and holds the flight moment by moment; with no
+    /// place to go to it says how far the craft could go on what is aboard.
+    #[op(
+        heavy,
+        reads,
+        answers = "hop_planned",
+        edge = "a survey as survey_surface (cached for the same world), two site reads and 240 heights, and some hundreds of trial hops at 0.25 s steps (about a second native; longer for a trip far round the world)"
+    )]
+    PlanHop {
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        body: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        options: Option<sse_surface::survey::SurveyOptions>,
+        #[serde(default)]
+        #[ts(optional)]
+        quick: Option<bool>,
+        /// The craft, as `plan_descent` takes a lander: a template's id,
+        /// `{ship}` on its own numbers, or the numbers themselves.
+        #[ts(type = "unknown")]
+        craft: serde_json::Value,
+        /// The engines it leaves on, where they are not the ones it lands on.
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        burn: Option<Vec<sse_nav::ascent::Engines>>,
+        /// The engines it lands on, lot by lot: each but the last hands over at its `to_m_s`.
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        land: Option<Vec<sse_nav::hop::Slows>>,
+        /// Least share of its full thrust an engine can be held to.
+        #[serde(default)]
+        #[ts(optional)]
+        least_thrust: Option<f64>,
+        /// Arms that take it at the end, in place of the ground there: `{rail_m, fitting_m, within_m}`.
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        arms: Option<sse_nav::hop::Arms>,
+        /// Cargo added to what the craft weighs, kg (default none).
+        #[serde(default)]
+        #[ts(optional)]
+        cargo_kg: Option<f64>,
+        /// Propellant aboard now, kg (default the craft's own tanks full).
+        #[serde(default)]
+        #[ts(optional)]
+        propellant_kg: Option<f64>,
+        /// Where it stands.
+        lat_deg: f64,
+        lon_deg: f64,
+        /// Where it goes. Both left out: how far it could go.
+        #[serde(default)]
+        #[ts(optional)]
+        to_lat_deg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        to_lon_deg: Option<f64>,
+        /// Already flying, over the place it leaves from: a dropped booster on
+        /// its way home (`altitude_m`, `level_m_s` toward the target,
+        /// `vertical_m_s`, `pitch_deg`, `wait_s` before its engines light, and
+        /// `takes_s` where it is to be there by a set time).
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        start: Option<sse_nav::hop::Start>,
+        /// Share of what is put in that is meant to be left at the end (default
+        /// the pack's, a tenth).
+        #[serde(default)]
+        #[ts(optional)]
+        reserve: Option<f64>,
+        /// It comes back too, with this much cargo in it, kg (zero: empty). The
+        /// trip back is flown on what the trip out leaves, and the reserve is
+        /// meant to be left at the end of both.
+        #[serde(default)]
+        #[ts(optional)]
+        back_cargo_kg: Option<f64>,
+    },
     /// S2 to S7 in order for one world: a surface `fixture` (`Earth`,
     /// `Moon`, ...; no universe needed) or a `body` of an adopted `system`
     /// at `at_s`. `options` is sse-surface's `SurveyOptions` (rotation_hours,
@@ -7934,6 +8021,21 @@ pub enum Response {
     AscentPlanned {
         #[ts(type = "unknown")]
         ascent: serde_json::Value,
+    },
+    /// `plan_hop`: `{body, label, source, at_s?, craft, from, gravity_m_s2,
+    /// radius_m, reserve}`, and with a place to go to `{to, distance_km,
+    /// heading_deg, spin_m_s, hazards, verdict (landed, landed-on-a-bad-site,
+    /// caught, missed-the-arms, ground-in-the-way, short, stays-on-the-ground, hard-landing, crash,
+    /// out-of-fuel, burned-up), fill (put_in_kg, burns_kg, reserve; null when
+    /// its tanks are too small), hop (outcome, events, telemetry), leg
+    /// (duration_s, state: a flight-log hop, ready for `commit_flight`)}`, without
+    /// one `{reach (distance_km, anywhere, propellant_kg)}`. Asked to come back
+    /// too: `fill_back` in place of `fill` (what to put in for both trips), and
+    /// when it gets there `back (cargo_kg, propellant_kg aboard as it sets out,
+    /// heading_deg, hazards, verdict, hop, leg)`; without a place `reach_back`.
+    HopPlanned {
+        #[ts(type = "unknown")]
+        hop: serde_json::Value,
     },
     /// `survey_surface`: `{body, label, source (fixture:<name>, formation, v3
     /// or facts), version, epoch_myr, at_s?, stages, envelope, deposit_kinds,

@@ -419,18 +419,18 @@ pub struct Ascent {
 }
 
 /// The blocks a climb runs, held for the loop.
-struct Laws {
-    thrust: Law,
+pub(crate) struct Laws {
+    pub(crate) thrust: Law,
     push: Law,
     drag: Law,
     rates: Law,
     steer: Law,
-    orbit: Law,
+    pub(crate) orbit: Law,
     jet: Law,
 }
 
 /// Run a held law; NaN for each answer when it refuses.
-fn ask<const N: usize>(l: &Law, x: &[f64]) -> [f64; N] {
+pub(crate) fn ask<const N: usize>(l: &Law, x: &[f64]) -> [f64; N] {
     let mut out = [f64::NAN; N];
     if l.outputs() != N || l.run_into(x, &mut out).is_err() {
         return [f64::NAN; N];
@@ -439,7 +439,7 @@ fn ask<const N: usize>(l: &Law, x: &[f64]) -> [f64; N] {
 }
 
 impl Laws {
-    fn take() -> Result<Laws, String> {
+    pub(crate) fn take() -> Result<Laws, String> {
         let l = |n: &str| sse_physics::law(&format!("sse.launch.{n}"));
         Ok(Laws {
             thrust: l("thrust_in_air")?,
@@ -454,9 +454,9 @@ impl Laws {
 }
 
 /// The air read once on even heights, so a trial flight asks a table.
-struct AirTable {
+pub(crate) struct AirTable {
     dz: f64,
-    rows: Vec<AirAt>,
+    pub(crate) rows: Vec<AirAt>,
 }
 
 /// Steps of the air's table, and how high air is looked for, m.
@@ -464,7 +464,7 @@ const AIR_STEP_M: f64 = 250.0;
 const AIR_TOP_M: f64 = 2.0e6;
 
 impl AirTable {
-    fn read(air: &dyn Fn(f64) -> AirAt, ground: f64, least: f64) -> AirTable {
+    pub(crate) fn read(air: &dyn Fn(f64) -> AirAt, ground: f64, least: f64) -> AirTable {
         let mut rows = vec![];
         let mut z = 0.0;
         while z < AIR_TOP_M {
@@ -483,7 +483,7 @@ impl AirTable {
     /// The air at height `z` over the pad: straight between rows in the
     /// logarithm, none above the last.
     // plumbing: reading between two rows of a table already worked out.
-    fn at(&self, z: f64) -> AirAt {
+    pub(crate) fn at(&self, z: f64) -> AirAt {
         let f = (z / self.dz).max(0.0);
         let k = f as usize;
         let (Some(a), Some(b)) = (self.rows.get(k), self.rows.get(k + 1)) else {
@@ -516,7 +516,7 @@ impl AirTable {
 /// One kind of engine as flown.
 #[derive(Clone, Debug)]
 pub(crate) struct Lit {
-    count: u32,
+    pub(crate) count: u32,
     pub(crate) vacuum_n: f64,
     pub(crate) ground_n: f64,
     pub(crate) flow: f64,
@@ -572,7 +572,7 @@ pub(crate) fn lit(p: &AscentPack, e: &Engines) -> Lit {
 
 impl Lit {
     /// (vacuum thrust, ground thrust, flow) of one engine `t` after lighting.
-    fn now(&self, t: f64) -> (f64, f64, f64) {
+    pub(crate) fn now(&self, t: f64) -> (f64, f64, f64) {
         match self.ease {
             Some((after, share, flow)) if t >= after => (
                 self.vacuum_n * share,
@@ -595,11 +595,11 @@ struct Live {
 
 /// Seen from the stars, in the plane of the climb.
 #[derive(Clone, Copy)]
-struct State {
-    h: f64,
-    u: f64,
-    w: f64,
-    x: f64,
+pub(crate) struct State {
+    pub(crate) h: f64,
+    pub(crate) u: f64,
+    pub(crate) w: f64,
+    pub(crate) x: f64,
 }
 
 /// What the crew chooses before it leaves: how far it tips over once clear of
@@ -621,29 +621,29 @@ enum Drift {
     Closing,
 }
 
-struct Flight<'a> {
-    p: &'a AscentPack,
-    s: &'a Site<'a>,
-    v: &'a Rocket,
-    laws: &'a Laws,
-    air: &'a AirTable,
-    target_m: f64,
+pub(crate) struct Flight<'a> {
+    pub(crate) p: &'a AscentPack,
+    pub(crate) s: &'a Site<'a>,
+    pub(crate) v: &'a Rocket,
+    pub(crate) laws: &'a Laws,
+    pub(crate) air: &'a AirTable,
+    pub(crate) target_m: f64,
 }
 
 /// What a step needs of the air round the rocket.
-struct Around {
-    air: AirAt,
-    va: f64,
-    path: f64,
-    q: f64,
-    mach: f64,
-    heat: f64,
+pub(crate) struct Around {
+    pub(crate) air: AirAt,
+    pub(crate) va: f64,
+    pub(crate) path: f64,
+    pub(crate) q: f64,
+    pub(crate) mach: f64,
+    pub(crate) heat: f64,
 }
 
 impl Flight<'_> {
     /// The place, its air and the rocket's way through it.
     // plumbing: geometry of moving over a turning ball: the way through its air, and that way's slant.
-    fn around(&self, c: State) -> Around {
+    pub(crate) fn around(&self, c: State) -> Around {
         let air = self.air.at(c.h - self.s.ground_m);
         // The air turns with the world, faster the higher it is.
         let r = self.s.radius_m + c.h;
@@ -665,7 +665,15 @@ impl Flight<'_> {
     }
 
     /// One RK4 step at a steady push and drag.
-    fn step(&self, c: State, dt: f64, push: f64, pitch: f64, slow: f64, path: f64) -> State {
+    pub(crate) fn step(
+        &self,
+        c: State,
+        dt: f64,
+        push: f64,
+        pitch: f64,
+        slow: f64,
+        path: f64,
+    ) -> State {
         let (g, r) = (self.s.gravity_m_s2, self.s.radius_m);
         let d = |c: State| -> [f64; 4] {
             let [du, dw, x] = ask(

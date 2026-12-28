@@ -498,6 +498,16 @@ pub fn descend(s: &DescentSettings, w: &World, v: &Lander, entry: &EntryState) -
     fly(s, w, v, entry, false)
 }
 
+/// The last of a way down whose braking is already done: on its engines from the first step, no entry weighed against it.
+pub(crate) fn on_engines(
+    s: &DescentSettings,
+    w: &World,
+    v: &Lander,
+    entry: &EntryState,
+) -> Descent {
+    fly(s, w, v, entry, true)
+}
+
 /// How good a descent's ending is, best first: landed, then a hard landing,
 /// then the rest (a crash, out of fuel, burned up, still descending).
 fn rank(o: &DescentOutcome) -> u8 {

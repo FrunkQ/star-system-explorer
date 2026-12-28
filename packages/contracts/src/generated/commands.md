@@ -1645,6 +1645,37 @@ LP1's climb, the landing's mirror: survey a world as `plan_descent` does, stand 
 | `orbit_m` | number (metres) | optional | The orbit's height above the world's mean radius, m (default the lowest clear of the air). |
 | `pad_height_m` | number (metres) | optional | Height of the pad's table above the ground, m. |
 
+## `plan_hop`
+
+Fly a landed craft from one place on a world to another: up, over and down on its own engines, through the world's own air and over the ground between. The answer says whether it gets there, how much propellant to put in for the trip, and holds the flight moment by moment; with no place to go to it says how far the craft could go on what is aboard.
+
+- heavy, reads; needs seat; settling
+- Answers: `hop_planned`
+- Edge: a survey as survey_surface (cached for the same world), two site reads and 240 heights, and some hundreds of trial hops at 0.25 s steps (about a second native; longer for a trip far round the world)
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | optional |  |
+| `body` | text | optional |  |
+| `fixture` | text | optional |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `options` | SurveyOptions | optional |  |
+| `quick` | true or false | optional |  |
+| `craft` | any JSON | required | The craft, as `plan_descent` takes a lander: a template's id, `{ship}` on its own numbers, or the numbers themselves. |
+| `burn` | list of Engines | optional | The engines it leaves on, where they are not the ones it lands on. |
+| `land` | list of Slows | optional | The engines it lands on, lot by lot: each but the last hands over at its `to_m_s`. |
+| `least_thrust` | number | optional | Least share of its full thrust an engine can be held to. |
+| `arms` | Arms | optional | Arms that take it at the end, in place of the ground there: `{rail_m, fitting_m, within_m}`. |
+| `cargo_kg` | number (kilograms) | optional | Cargo added to what the craft weighs, kg (default none). |
+| `propellant_kg` | number (kilograms) | optional | Propellant aboard now, kg (default the craft's own tanks full). |
+| `lat_deg` | number (degrees) | required | Where it stands. |
+| `lon_deg` | number (degrees) | required |  |
+| `to_lat_deg` | number (degrees) | optional | Where it goes. Both left out: how far it could go. |
+| `to_lon_deg` | number (degrees) | optional |  |
+| `start` | Start | optional | Already flying, over the place it leaves from: a dropped booster on its way home (`altitude_m`, `level_m_s` toward the target, `vertical_m_s`, `pitch_deg`, `wait_s` before its engines light, and `takes_s` where it is to be there by a set time). |
+| `reserve` | number | optional | Share of what is put in that is meant to be left at the end (default the pack's, a tenth). |
+| `back_cargo_kg` | number (kilograms) | optional | It comes back too, with this much cargo in it, kg (zero: empty). The trip back is flown on what the trip out leaves, and the reserve is meant to be left at the end of both. |
+
 ## `survey_surface`
 
 S2 to S7 in order for one world: a surface `fixture` (`Earth`, `Moon`, ...; no universe needed) or a `body` of an adopted `system` at `at_s`. `options` is sse-surface's `SurveyOptions` (rotation_hours, obliquity_deg, life, settle, reshape, names, renames, wind_m_s); `tiles` are S1 tiles of this world with S7's layers; `quick` is the Orbit detail level (S16): the world's one ground atlas, the same one its globe is drawn from (track GA), the coarse plate run a full survey refines. `limit` caps the features and deposits listed (default 200, 0 for all): remarkable features first, then the named landscape, then craters by size; deposits by size. Totals are always given. `register` false leaves the feature register out (track GA2: the climate and heat panels read none, and a world's first register reads its six whole faces at the year's mean, about 1 s).

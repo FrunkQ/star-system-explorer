@@ -95,6 +95,8 @@ test("landmarks, descents and the ground round a site on the sample Earth and Mo
 
     const player = await Session.open(k.client, tableSeat(), { id: "kestrel", seed: "k" }, packs);
     assert.equal((await player.planDescent({ system: sys, body: earth.address, lat_deg: 0, lon_deg: 0, lander: "capsule" })).ok, false);
+    // A hop is the GM's to plan too (HP1): it would tell of ground the seat has not seen.
+    assert.equal((await player.planHop!({ system: sys, body: earth.address, lat_deg: 0, lon_deg: 0, craft: "capsule" })).ok, false);
     assert.equal((await player.surfaceLandmarks(sys, earth.address)).ok, false);
     assert.equal((await player.surfaceTilesAt(sys, earth.address, keys)).ok, false);
     // While the table watches a landing on Earth, the seat may ask its own kernel for that world's ground, and no

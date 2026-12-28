@@ -106,6 +106,8 @@ export * from "./hollows.ts";
 export { areaShares, areasFromHoldings, insideRings, itemArea, letterArea, nearestWithin, parsecs, ringArea, traceRings, type AreasAsk } from "./areas.ts";
 export * from "./landing.ts";
 export * from "./launching.ts";
+export * from "./hop.ts";
+export * from "./hop-picture.ts";
 export * from "./points-of-interest.ts";
 export * from "./planet-map.ts";
 export { deepestIn, findLand, LAND_GROUPS, landOf, readLand, landShare, thickestWoods, type FoundLand, type Land, type LandGroup, type LandKind, type LandPlace, type LandReader, type Woods } from "./land-kinds.ts";

@@ -1447,6 +1447,32 @@ fn ground_json(p: &Piece) -> Option<serde_json::Value> {
     Some(g)
 }
 
+/// Where a craft is on a hop (HP1): over what latitude and longitude, how high, where it comes down and when.
+fn hop_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
+    let State::Hop {
+        lat_deg,
+        lon_deg,
+        to_lat_deg,
+        to_lon_deg,
+        path,
+        ..
+    } = &p.state
+    else {
+        return None;
+    };
+    let gone = (at_s - p.from_s) as f64;
+    let to = (*to_lat_deg, *to_lon_deg);
+    let (lat, lon, h) = sse_nav::hop::along((*lat_deg, *lon_deg), to, path, gone);
+    Some(serde_json::json!({
+        "lat_deg": lat,
+        "lon_deg": lon,
+        "height_m": h,
+        "to_lat_deg": to.0,
+        "to_lon_deg": to.1,
+        "left_s": p.to_s.map(|t| t - at_s),
+    }))
+}
+
 /// Where in a world's air something afloat is by now (BM4): over what
 /// latitude and longitude, and at what level.
 fn aloft_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
@@ -1703,6 +1729,9 @@ pub(crate) fn ships_at(
             if let Some(a) = log.piece_at(at_s).and_then(|(_, p)| aloft_json(p, at_s)) {
                 v["aloft"] = a;
             }
+            if let Some(h) = log.piece_at(at_s).and_then(|(_, p)| hop_json(p, at_s)) {
+                v["hop"] = h;
+            }
             if at.kind == "orbit" && !stood {
                 if let Some(n) = near_json(&at, at.with.as_deref(), at_s, &eph) {
                     v["near"] = n;
@@ -1802,11 +1831,11 @@ pub(crate) fn ships_at(
             };
             // At a world (not the star): gathered by the body it is with.
             let world = match at.kind.as_str() {
-                "orbit" | "landed" | "aloft" => at.with.clone(),
+                "orbit" | "landed" | "aloft" | "hop" => at.with.clone(),
                 "docked" | "mounted" => cur
                     .with
                     .clone()
-                    .filter(|_| matches!(cur.kind.as_str(), "orbit" | "landed" | "aloft")),
+                    .filter(|_| matches!(cur.kind.as_str(), "orbit" | "landed" | "aloft" | "hop")),
                 _ => None,
             }
             .filter(|w| eph.resolve(w).is_some_and(|(n, _)| n != "star"));
@@ -1936,6 +1965,7 @@ fn stage(p: &Piece, t_s: i64, eph: &dyn Ephemeris) -> &'static str {
         },
         State::Landed { .. } => "landed",
         State::Aloft { .. } => "aloft",
+        State::Hop { .. } => "hopping",
         State::Docked { .. } => "docked",
         State::Mounted { .. } => "mounted",
         State::BetweenStars { .. } => "between_stars",
@@ -1991,7 +2021,7 @@ pub(crate) fn now(
     v["construct"] = c.to_string().into();
     if matches!(
         stage.as_str(),
-        "parked" | "landed" | "aloft" | "docked" | "mounted"
+        "parked" | "landed" | "aloft" | "hopping" | "docked" | "mounted"
     ) {
         if let Some(w) = &at.with {
             v["at"] = w.clone().into();
@@ -2090,20 +2120,21 @@ fn plan_ahead(record: &Chronicle, c: &Address, from_s: i64) -> Vec<String> {
         .collect()
 }
 
-/// When a leg under way at `t_s` that cannot be called off ends (`CalledOff::RunsOn`).
+/// When a leg under way at `t_s` that cannot be called off ends (`CalledOff::RunsOn`, or a hop already up).
 fn runs_on_to(log: &FlightLog, t_s: i64) -> Option<i64> {
     let (_, p) = log.piece_at(t_s)?;
-    let State::BetweenStars { leg } = &p.state else {
-        return None;
+    let runs_on = match &p.state {
+        State::BetweenStars { leg } => called_off(leg, p, t_s) == Some(CalledOff::RunsOn),
+        State::Hop { .. } => true,
+        _ => false,
     };
-    (p.from_s < t_s && called_off(leg, p, t_s) == Some(CalledOff::RunsOn))
-        .then_some(p.to_s)
-        .flatten()
+    (p.from_s < t_s && runs_on).then_some(p.to_s).flatten()
 }
 
-/// As [`plan_ahead`] from the second a leg ends, keeping its own arrival then.
-fn after_arrival(record: &Chronicle, c: &Address, end_s: i64) -> Vec<String> {
-    let mut out = plan_ahead(record, c, end_s);
+/// As [`plan_ahead`] from the second a leg ends, keeping its own arrival then. A hop's arrival is a piece of its own: it
+/// stands there from that second (`stands`).
+fn after_arrival(record: &Chronicle, c: &Address, end_s: i64, stands: bool) -> Vec<String> {
+    let mut out = plan_ahead(record, c, end_s + i64::from(stands));
     let (_, es) = assemble(record, c, UniverseTime::seconds(i64::MAX));
     out.extend(
         es.iter()
@@ -2270,6 +2301,45 @@ fn leg_pieces(
             }
             Ok((vec![raw.clone()], vec![], vec![], names(l, "means")))
         }
+        // A hop between two places on one world (HP1), flown by `plan_hop`; it stands at the second from then on.
+        State::Hop {
+            body,
+            to_lat_deg,
+            to_lon_deg,
+            path,
+            to_place,
+            ..
+        } => {
+            let Some(end) = raw.to_s.filter(|t| *t > raw.from_s) else {
+                return Err(bad("a hop says when it comes down (to_s)"));
+            };
+            if path.iter().flatten().any(|x| !x.is_finite())
+                || path.windows(2).any(|w| w[1][0] < w[0][0])
+            {
+                return Err(bad("a hop's path is lines of seconds, share of the way and height, in order"));
+            }
+            let stands = Piece {
+                from_s: end,
+                to_s: None,
+                state: State::Landed {
+                    body: body.clone(),
+                    lat_deg: *to_lat_deg,
+                    lon_deg: *to_lon_deg,
+                    place: to_place.clone(),
+                    wrecked: None,
+                    faces_deg: None,
+                    buried: None,
+                },
+                ..raw.clone()
+            };
+            // It is at one world all along; the pieces keep the places on it.
+            Ok((
+                vec![raw.clone(), stands],
+                vec![],
+                vec![],
+                [body.clone(), body.clone(), "hop".into()],
+            ))
+        }
         // Left adrift off any system (FL2): a stay, not a trip, open-ended
         // unless it says when it stops; it reaches no place, so it has no
         // arrive stop and leaves no tank levels.
@@ -2281,7 +2351,7 @@ fn leg_pieces(
             Ok((vec![raw.clone()], vec![], vec![], [name(from), name(to), "adrift".into()]))
         }
         _ => Err(bad(
-            "a flight's legs are planned courses inside a system (course kind planned), legs between the stars, or left adrift",
+            "a flight's legs are planned courses inside a system (course kind planned), legs between the stars, hops between places on a world, or left adrift",
         )),
     }
 }
@@ -2411,8 +2481,12 @@ pub(crate) fn commit(
     for leg in w.legs {
         let tanks = tanks_of(leg)?;
         let (ps, ms, ns, [from, to, course]) = leg_pieces(leg, nav, w.accel_g)?;
-        let travel =
-            |p: &&Piece| matches!(p.state, State::Course { .. } | State::BetweenStars { .. });
+        let travel = |p: &&Piece| {
+            matches!(
+                p.state,
+                State::Course { .. } | State::BetweenStars { .. } | State::Hop { .. }
+            )
+        };
         let first = ps.first().map_or(0, |p| p.from_s);
         let leave_s = ps.iter().find(travel).map_or(first, |p| p.from_s);
         let to_s = ps
@@ -2601,6 +2675,14 @@ pub(crate) fn cancel_outcome(
         State::Aloft { body, .. } => (
             Some(keep("flight cancelled before leaving: stays afloat")),
             format!("does not leave: stays afloat at {}", eph.name_of(body)),
+            "safe",
+        ),
+        State::Hop { body, .. } => (
+            None,
+            format!(
+                "is already up: it comes down on {} where it was going, and stays there",
+                eph.name_of(body)
+            ),
             "safe",
         ),
         State::Docked { to } | State::Mounted { to, .. } => (
@@ -2895,7 +2977,10 @@ pub(crate) fn change(
             // A leg that cannot be stopped is flown to its end: only the plan after it goes.
             let runs_on = runs_on_to(&log, w.when_s);
             let old = match runs_on {
-                Some(end) => after_arrival(&u.record, &c, end),
+                Some(end) => {
+                    let hop = |(_, p): (usize, &Piece)| matches!(p.state, State::Hop { .. });
+                    after_arrival(&u.record, &c, end, log.piece_at(w.when_s).is_some_and(hop))
+                }
                 None => plan_ahead(&u.record, &c, w.when_s),
             };
             if w.dry_run {
