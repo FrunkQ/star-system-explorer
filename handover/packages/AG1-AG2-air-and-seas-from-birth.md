@@ -286,6 +286,20 @@ gases the air is made of (list: project files, `sse4/air-that-ages/worlds-that-m
 - **Colour through a gas** (`sse-light`): hydrogen's pair rows are infrared only, and a light sum in visible colours asked for
   them. Rows outside the asked colours are now skipped, and a gas with none there is noted as not looked up.
 
+## Joined with the surface's blocks and the real ground's craters (28 Dec 2026)
+
+One pull request carries the three. Saved answers were recorded once with everything in, and every line that moved was read.
+- **contract.jsonl, against the surface piece:** 124, 125, 127, 291 to 294, 321, 323 to 325, 330, 352, 353 and 366 are made worlds
+  under their own air: warmer or wetter ground, some thin hydrogen envelopes gone, less hydrogen breathed out. 161, 173, 177 and 178
+  are the real ground's, craters worn by the impacts that fell.
+- **Areas:** climate 4, small-bodies 3 and 16, world-stack 3 are the air. Ground, groundworks, landforms, launch and living are the craters.
+  Engine 16 and 20 to 24 are one crater kept with its wear, and the state hashes after it.
+- **Formation:** less hydrogen in what young mantles breathe out, and six envelopes stripped that were kept. **Life:** about 1% more of
+  one early gas. **Time:** its manifest and first event name the worlds, whose air changed.
+- **A fault found by reading them:** `sse-light` could not read a gas known only over bands of heat (the new ammonia rows), so any light
+  sum that asked for that gas failed. Such a row is skipped there now, and `every_gas_on_the_sheet_reads` holds it.
+- **The craters' new law** is the block `sse.crater.creep_done`, as the surface's other crater laws are.
+
 ## Left out, on purpose
 
 - Loss by the fastest molecules alone (Jeans), sulphur and noble gases, the rest of sunlight's chemistry between gases (AG5).
