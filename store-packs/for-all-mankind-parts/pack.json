@@ -22975,9 +22975,17 @@
          "sym": "pod-1"
         },
         {
+         "key": "fore",
+         "part": "fan.for-all-mankind-parts.uss-bradford-fore",
+         "on": "hub-1",
+         "place": "front",
+         "length_m": 18.0,
+         "radius_m": 4.6
+        },
+        {
          "key": "hub-2",
          "part": "fan.for-all-mankind-parts.uss-bradford-hub",
-         "on": "hub-1",
+         "on": "fore",
          "place": "front",
          "length_m": 6.0,
          "radius_m": 3.6
@@ -23023,14 +23031,6 @@
          "point": "tip",
          "across": true,
          "sym": "pod-2"
-        },
-        {
-         "key": "fore",
-         "part": "fan.for-all-mankind-parts.uss-bradford-fore",
-         "on": "hub-2",
-         "place": "front",
-         "length_m": 18.0,
-         "radius_m": 4.6
         },
         {
          "key": "cooler-1",
@@ -23117,7 +23117,7 @@
         {
          "key": "bridge",
          "part": "fan.for-all-mankind-parts.uss-bradford-bridge",
-         "on": "fore",
+         "on": "hub-2",
          "place": "front",
          "length_m": 9.0,
          "radius_m": 3.8
@@ -23134,6 +23134,58 @@
        ]
       }
      },
+     "states": [
+      {
+       "id": "turning",
+       "name": "Crew wheels turning",
+       "sections": [
+        {
+         "parts": [
+          "arm-1-1",
+          "arm-1-5"
+         ],
+         "spin": {
+          "felt_g": 0.38,
+          "axis": [
+           1,
+           0,
+           0
+          ]
+         }
+        },
+        {
+         "parts": [
+          "arm-2-3",
+          "arm-2-7"
+         ],
+         "spin": {
+          "felt_g": 0.38,
+          "axis": [
+           -1,
+           0,
+           0
+          ]
+         }
+        }
+       ],
+       "to": [
+        {
+         "state": "still",
+         "s": 1800
+        }
+       ]
+      },
+      {
+       "id": "still",
+       "name": "Held still",
+       "to": [
+        {
+         "state": "turning",
+         "s": 1800
+        }
+       ]
+      }
+     ],
      "year": 2012,
      "fit_out": {
       "crew": 120
@@ -23954,8 +24006,7 @@
        "id": "turning",
        "name": "Turning for weight",
        "spin": {
-        "rpm": 3.5,
-        "radius_m": 67.0
+        "felt_g": 0.92
        },
        "to": [
         {
@@ -24472,8 +24523,7 @@
        "id": "turning",
        "name": "Turning for weight",
        "spin": {
-        "rpm": 2.25,
-        "radius_m": 67.0
+        "felt_g": 0.38
        },
        "to": [
         {
@@ -25292,8 +25342,7 @@
        "id": "turning",
        "name": "Turning for weight",
        "spin": {
-        "rpm": 2.25,
-        "radius_m": 67.0
+        "felt_g": 0.38
        },
        "to": [
         {
@@ -25756,8 +25805,7 @@
        "id": "turning",
        "name": "Turning for weight",
        "spin": {
-        "rpm": 2.68,
-        "radius_m": 46.7
+        "felt_g": 0.38
        },
        "to": [
         {

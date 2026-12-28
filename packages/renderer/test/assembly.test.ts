@@ -96,7 +96,7 @@ test("craft that docked by their noses have a door there, and Apollo and its lun
   const craft = packDesigns([sp("pack")]);
   const model = (id: string) => spaceModel(craft.find((d) => d.id === id || d.id.endsWith(`.${id}`))!.build, pal, { surfaces: {} } as never)!;
   const door = (m: ReturnType<typeof model>) => dockPlaces(m).filter((p) => p.door_m);
-  for (const id of ["apollo-csm", "apollo-lm", "apollo-lm-ascent", "soyuz-7k-ok", "soyuz-ms", "progress-m"]) {
+  for (const id of ["apollo-csm", "apollo-lm", "apollo-lm-ascent", "soyuz-7k-ok", "soyuz-ms", "progress-m", "shenzhou", "starliner", "orion", "skylab", "dos-station", "tiangong-lab"]) {
     assert.deepEqual(door(model(id)).map((p) => p.facing), [[1, 0, 0]], id);
   }
   const [csm, lm] = [model("apollo-csm"), model("apollo-lm")];
