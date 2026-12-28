@@ -25,6 +25,9 @@
     "disclosure": {
      "fields": {
       "name": "obvious",
+      "name.common": "obvious",
+      "feature.*": "obvious",
+      "place.*": "obvious",
       "body.kind": "obvious",
       "body.size_label": "obvious",
       "body.colour": "obvious",

@@ -167,6 +167,11 @@ export function suggestLander(pressure_bar: number, t_surface_k: number): StockL
 /** A value written the same way whatever order its keys came in. */
 const written = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
 
+/** Whether a craft is of a design that can be flown down: it names it, or is built as it is. */
+export function flownAs(design: { id: string; made: object }, craft: { design?: string; build?: unknown }): boolean {
+  return design.id === craft.design || (!!craft.build && "build" in design.made && written(design.made.build) === written(craft.build));
+}
+
 /**
  * The craft waiting overhead that can fly the drop, suggested before any stock lander: the first in orbit here that
  * names a design with `lander` figures or is built as one, else the first such design in the set the place was found
@@ -174,8 +179,7 @@ const written = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (x
  */
 export function landerOverhead<D extends { id: string; made: object }>(flown: readonly D[], above: readonly { design?: string; build?: unknown }[], set: readonly { design: string; height_km?: number }[]): D | null {
   for (const a of above) {
-    const w = a.build ? written(a.build) : null;
-    const d = flown.find((x) => x.id === a.design || (w !== null && "build" in x.made && written(x.made.build) === w));
+    const d = flown.find((x) => flownAs(x, a));
     if (d) return d;
   }
   for (const t of set) {
@@ -369,6 +373,8 @@ export interface LandingShow {
   built?: LandingBuilt[];
   /** What was dug out or filled in here, in the order made, as players are told of it. */
   works?: import("./groundworks.ts").Groundwork[];
+  /** The date they were read at, s: what each role is told of them is read again for that date when it is sent. */
+  works_at_s?: number;
   /** The dams among them with their lakes, by the work's id. */
   dams?: Record<string, import("./groundworks.ts").Dam>;
   /**
@@ -478,6 +484,12 @@ export function landingTitle(show: unknown, world?: string | null): string {
   const deg = (x: number) => Math.round(Math.abs(x) * 10) / 10;
   const where = s.site.label || `${deg(s.site.lat_deg)}° ${s.site.lat_deg >= 0 ? "N" : "S"}, ${deg(s.site.lon_deg)}° ${s.site.lon_deg >= 0 ? "E" : "W"}`;
   return `${world || s.label}, landing at ${where}${time ? `, ${time}` : ""}`;
+}
+
+/** What the table is on, with its landing moved on to `show`: the title says where that is, not where the first one was. */
+export function landingMoved<S extends { title?: string; site?: unknown; landing?: unknown }>(shown: S, show: unknown): S {
+  const l = landingShowOf(show);
+  return { ...shown, title: landingTitle(show), ...(shown.site && l ? { site: { lat_deg: l.site.lat_deg, lon_deg: l.site.lon_deg } } : {}), landing: show };
 }
 
 /** The players' "In orbit" screen (LR4): the world the GM's send names, turning below, on the seat's own kernel. */

@@ -135,6 +135,8 @@ export interface Groundwork {
   made_by?: string;
   /** What kind of thing it is, in words: "mine pit", "spoil tip", "dam". */
   kind?: string;
+  /** The address of the thing it was made for (a mine, a base): who does not know of that is not told of the work. Players are never sent this. */
+  made_for?: string | null;
   /** The game master passes it off as a natural feature under this name ("" for none). Players are never sent this. */
   natural?: string;
   /** Known to be somebody's work; false only in what a player is told of one passed off as natural. */
@@ -152,6 +154,8 @@ export interface GroundworkDraft {
   made_by?: string;
   /** What kind of thing it is, in words: "mine pit", "spoil tip", "dam". */
   kind?: string;
+  /** The address of the thing it is made for: players know of the work when they know of that. Left out, a change keeps the one it had; null: for no thing. */
+  made_for?: string | null;
   natural?: string;
   reason?: string;
   withdraw?: boolean;
@@ -315,6 +319,79 @@ export function floodSays(dam: Dam, water: DamWater, places: readonly string[]):
   return [head, ...at];
 }
 
+/** The levelled ground people built on, whose fate in a flood is told. */
+export const floodPlaces = (works: readonly Groundwork[]): Groundwork[] => works.filter((k) => k.name && k.shape.line.length === 1 && "to_m" in k.shape.change && !k.shape.under);
+
+/**
+ * The dams of `works` (one list, by its works' ids) as someone told only `told` of them has them: by the ids they were
+ * given, with a flood saying what it does to the places they know of. A work is the same one when it has the same shape.
+ */
+export function toldDams(works: readonly Groundwork[], told: readonly Groundwork[], dams: Readonly<Record<string, Dam>>): Record<string, Dam> {
+  const shape = (g: Groundwork) => JSON.stringify(g.shape);
+  const places = floodPlaces(works).map(shape);
+  const theirs = floodPlaces(told).map((g) => places.indexOf(shape(g)));
+  return Object.fromEntries(
+    told.flatMap((t) => {
+      const of = works.find((g) => dams[g.id] && shape(g) === shape(t));
+      if (!of) return [];
+      const d = dams[of.id]!;
+      const down = <F extends Flood>(f: F): F => ({ ...f, places: theirs.map((i) => f.places[i] ?? null) });
+      return [[t.id, d.flood ? { ...d, flood: { ...d.flood, ...(d.flood.spill ? { spill: down(d.flood.spill) } : {}), ...(d.flood.breaks ? { breaks: down(d.flood.breaks) } : {}) } } : d]];
+    }),
+  );
+}
+
+/** Something placed on a world's ground that work may be done for. */
+export interface StandsThere {
+  /** Its address. */
+  id: string;
+  lat_deg: number;
+  lon_deg: number;
+  /** Players do not know of it. */
+  gm_only?: boolean;
+}
+
+/** How near a thing only the game master knows of new work is taken to be for it, m from the work's edge. */
+export const DUG_FOR_M = 200;
+
+/**
+ * The thing new ground work is taken to be for, by its address: what the work it digs into was made for (a cave widened, a
+ * pit dug deeper), else the nearest thing standing close by that players do not know of, so digging there gives nothing
+ * away. Undefined: for no thing, and players see it. Only a first answer: the game master can say otherwise.
+ */
+export function dugFor(shape: GroundShape, radius_m: number, works: readonly Pick<Groundwork, "shape" | "kind" | "made_for">[], things: readonly StandsThere[]): string | undefined {
+  const [la, lo] = shape.line[0]!;
+  const k = (radius_m * Math.PI) / 180;
+  const flat = (line: readonly (readonly [number, number])[]) => line.map(([a, b]): [number, number] => [(((b - lo + 540) % 360) - 180) * k * Math.cos((la * Math.PI) / 180), (a - la) * k]);
+  const reach = (g: GroundShape) => g.half_width_m + g.side_m;
+  const here = flat(shape.line);
+  const met = works.filter((w) => w.made_for && w.kind !== LANDING_MARK && apart(here, flat(w.shape.line)) <= reach(shape) + reach(w.shape));
+  if (met.length) return met[met.length - 1]!.made_for!;
+  const near = things.filter((t) => t.gm_only).map((t) => ({ id: t.id, m: apart(here, flat([[t.lat_deg, t.lon_deg]])) - reach(shape) })).sort((a, b) => a.m - b.m)[0];
+  return near && near.m <= DUG_FOR_M ? near.id : undefined;
+}
+
+type Flat = readonly (readonly [number, number])[];
+
+/** How far apart two lines run at their nearest, 0 where they cross. */
+function apart(a: Flat, b: Flat): number {
+  const legs = (l: Flat) => (l.length > 1 ? l.slice(1).map((q, i) => [l[i]!, q] as const) : [[l[0]!, l[0]!] as const]);
+  const side = (p: Flat[number], q: Flat[number], r: Flat[number]) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const off = (r: Flat[number], [p, q]: readonly [Flat[number], Flat[number]]) => {
+    const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
+    const l2 = dx * dx + dy * dy;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((r[0] - p[0]) * dx + (r[1] - p[1]) * dy) / l2)) : 0;
+    return Math.hypot(r[0] - p[0] - t * dx, r[1] - p[1] - t * dy);
+  };
+  let least = Infinity;
+  for (const u of legs(a))
+    for (const v of legs(b)) {
+      if (side(u[0], u[1], v[0]) * side(u[0], u[1], v[1]) < 0 && side(v[0], v[1], u[0]) * side(v[0], v[1], u[1]) < 0) return 0;
+      least = Math.min(least, off(u[0], v), off(u[1], v), off(v[0], u), off(v[1], u));
+    }
+  return least;
+}
+
 /** The id of a new groundwork: one after the last standing, since an id used before keeps its place in the order laid. */
 export function nextGroundworkId(standing: readonly { id: string }[]): string {
   const n = standing.map((g) => Number(/^ground-(\d+)$/.exec(g.id)?.[1] ?? 0));
@@ -394,6 +471,7 @@ const draftOf = (g: Groundwork): GroundworkDraft => ({
   ...(g.name ? { name: g.name } : {}),
   ...(g.made_by ? { made_by: g.made_by } : {}),
   ...(g.kind ? { kind: g.kind } : {}),
+  ...(g.made_for ? { made_for: g.made_for } : {}),
   ...(g.natural !== undefined ? { natural: g.natural } : {}),
   ...(g.reason ? { reason: g.reason } : {}),
 });

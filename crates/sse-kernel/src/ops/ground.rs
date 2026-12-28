@@ -2,6 +2,7 @@
 
 use crate::protocol::args;
 use crate::*;
+use std::collections::BTreeSet;
 
 /// The world a ground op reads: a named fixture, or a body of a system in
 /// the open universe (checked, with its formation run made sure of). Every
@@ -73,12 +74,28 @@ impl Kernel {
         }
     }
 
+    /// What ground was worked for that whoever asks this kernel does not know of.
+    fn works_hidden(&mut self, w: &WorldAsk) -> Result<BTreeSet<Address>, Response> {
+        match w {
+            WorldAsk::System { body, at_s, .. } => {
+                let who = self.caller.audience.clone();
+                match body.parse() {
+                    Ok(world) => self.works_kept_from(&who, &world, *at_s),
+                    Err(_) => Ok(BTreeSet::new()),
+                }
+            }
+            WorldAsk::Fixture(_) => Ok(BTreeSet::new()),
+        }
+    }
+
     /// What was dug out or filled in on a world by the date asked, ready to
     /// lay over its heights; `dams` says whether the walls of dams are among
-    /// it.
+    /// it. A player's own machine has the ground as that player knows it:
+    /// `hidden` is what the works left out were made for ([`Self::works_hidden`]).
     fn works_laid_on(
         &self,
         w: &WorldAsk,
+        hidden: &BTreeSet<Address>,
         radius_m: f64,
         dams: bool,
     ) -> sse_record::groundlay::Groundworks {
@@ -87,7 +104,13 @@ impl Kernel {
                 .parse()
                 .map(|world| {
                     let at = UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
-                    sse_record::groundworks::groundworks_at(u.record.events(), at, &world, "gm")
+                    sse_record::groundworks::groundworks_at(
+                        u.record.events(),
+                        at,
+                        &world,
+                        "gm",
+                        hidden,
+                    )
                 })
                 .unwrap_or_default(),
             _ => vec![],
@@ -366,7 +389,8 @@ impl Kernel {
         }: args::ReadDams,
     ) -> Result<Response, Response> {
         let w = self.world_ask(fixture, system, body, at_s)?;
-        let works = |radius_m: f64| self.works_laid_on(&w, radius_m, false);
+        let hidden = self.works_hidden(&w)?;
+        let works = |radius_m: f64| self.works_laid_on(&w, &hidden, radius_m, false);
         let dams = dams::read(dams::Ask {
             from: self.world_from(&w),
             quick: quick.unwrap_or(false),
@@ -404,7 +428,8 @@ impl Kernel {
     ) -> Result<Response, Response> {
         let quick = quick.unwrap_or(false);
         let w = self.world_ask(fixture, system, body, at_s)?;
-        let works = |radius_m: f64| self.works_laid_on(&w, radius_m, true);
+        let hidden = self.works_hidden(&w)?;
+        let works = |radius_m: f64| self.works_laid_on(&w, &hidden, radius_m, true);
         let ask = |from| descent::Ask {
             from,
             options: options.as_ref(),
@@ -440,7 +465,8 @@ impl Kernel {
         }: args::PlanAscent,
     ) -> Result<Response, Response> {
         let w = self.world_ask(fixture, system, body, at_s)?;
-        let works = |radius_m: f64| self.works_laid_on(&w, radius_m, true);
+        let hidden = self.works_hidden(&w)?;
+        let works = |radius_m: f64| self.works_laid_on(&w, &hidden, radius_m, true);
         let ascent = ascent::plan_ascent(ascent::Ask {
             from: self.world_from(&w),
             options: options.as_ref(),

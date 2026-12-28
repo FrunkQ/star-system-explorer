@@ -16,8 +16,10 @@
 //! record, whose floor is its level, that leaves the heights over it alone.
 //!
 //! Ground is seen by whoever stands on it, so every audience is given a
-//! groundwork's shape. What the game master may hold back is that it was
-//! made: with `natural` set, players are told only what
+//! groundwork's shape, but for one `made_for` a thing they do not know of (a
+//! hidden mine's pit): it is left out, and they stand on the ground as it was
+//! ([`groundworks_at`]'s `hidden`). What the game master may also hold back is
+//! that it was made: with `natural` set, players are told only what
 //! [`GroundworkRecord::told_to`] leaves.
 
 use crate::{field, kinds, RecordError, GM_WRITER};
@@ -25,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
 use sse_core::cbor::Value;
 use sse_core::{Address, ContentHash};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Most points one groundwork's line takes.
 pub const MAX_POINTS: usize = 256;
@@ -120,6 +122,18 @@ pub enum Only {
     Fill,
 }
 
+/// What a write says of the thing a groundwork was made for.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub enum MadeFor {
+    /// Nothing: a work changed keeps the one it had, so altering a hidden
+    /// base's pit never tells of it.
+    #[default]
+    Kept,
+    /// It was made for no thing, and is told of like any ground.
+    Nothing,
+    Thing(Address),
+}
+
 /// A groundwork to write.
 #[derive(Clone, PartialEq, Debug)]
 pub struct GroundworkDraft {
@@ -132,6 +146,9 @@ pub struct GroundworkDraft {
     pub made_by: String,
     /// What kind of thing it is, in words: "mine pit", "spoil tip", "dam".
     pub kind: String,
+    /// The thing it was made for, by address (a base, a dam's set, the ship
+    /// that landed): players know of the work when they know of that.
+    pub made_for: MadeFor,
     /// The game master passes it off as a natural feature, under this name
     /// ("" for none).
     pub natural: Option<String>,
@@ -154,6 +171,9 @@ pub struct GroundworkRecord {
     pub made_by: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub kind: String,
+    /// What it was made for. Players are never sent it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made_for: Option<Address>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub natural: Option<String>,
     /// It is known to be somebody's work. False only in what a player is told
@@ -186,6 +206,7 @@ impl GroundworkRecord {
             return self.clone();
         }
         let mut r = GroundworkRecord {
+            made_for: None,
             reason: None,
             source: None,
             writer: String::new(),
@@ -392,7 +413,13 @@ pub fn set_groundwork(
                 m.insert(k.into(), text(v));
             }
         }
+        let made_for = match &d.made_for {
+            MadeFor::Kept => last_made_for(ch, &a),
+            MadeFor::Nothing => None,
+            MadeFor::Thing(x) => Some(x.to_string()),
+        };
         for (k, v) in [
+            ("made_for", &made_for),
             ("natural", &d.natural),
             ("reason", &d.reason),
             ("source", &d.source),
@@ -417,6 +444,25 @@ pub fn set_groundwork(
         publisher: publisher.clone(),
     })?;
     Ok((a, ch.append(e)?))
+}
+
+/// What the last form of the groundwork at `a` was made for.
+fn last_made_for(ch: &Chronicle, a: &Address) -> Option<String> {
+    let mut forms: Vec<&Event> = ch
+        .events()
+        .iter()
+        .filter(|e| e.body.kind == kinds::GROUNDWORK && e.body.subject.first() == Some(a))
+        .collect();
+    forms.sort_by_key(|e| e.order_key());
+    forms
+        .iter()
+        .rev()
+        .find_map(|e| match &e.body.payload.data {
+            Some(Value::Map(m)) if !m.contains_key("withdraw") => {
+                Some(field(m, "made_for").map(str::to_string))
+            }
+            _ => None,
+        })?
 }
 
 /// Read one event's data: the groundwork, or none when it withdraws or does
@@ -464,6 +510,7 @@ fn read(e: &Event, m: &BTreeMap<String, Value>) -> Option<GroundworkRecord> {
         name: said("name").unwrap_or_default(),
         made_by: said("made_by").unwrap_or_default(),
         kind: said("kind").unwrap_or_default(),
+        made_for: said("made_for").and_then(|x| x.parse().ok()),
         natural: said("natural"),
         artificial: true,
         since_s: Some(e.body.occurred_at.s),
@@ -513,16 +560,19 @@ pub fn history<'a>(
 }
 
 /// The groundworks lying on `world` at `at`, in the order they are laid, as
-/// `audience` is told of them.
+/// `audience` is told of them. One made for a thing in `hidden` (what they do
+/// not know of) is left out before the rest are numbered.
 pub fn groundworks_at<'a>(
     events: impl IntoIterator<Item = &'a Event>,
     at: UniverseTime,
     world: &Address,
     audience: &str,
+    hidden: &BTreeSet<Address>,
 ) -> Vec<GroundworkRecord> {
     history(events, at)
         .into_iter()
         .filter(|g| g.until_s.is_none() && g.world == *world)
+        .filter(|g| g.made_for.as_ref().is_none_or(|x| !hidden.contains(x)))
         .enumerate()
         .map(|(i, g)| g.told_to(audience, i + 1))
         .collect()

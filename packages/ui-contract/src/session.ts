@@ -2277,9 +2277,15 @@ export class Session implements ViewSession {
     return { ok: true, paths: got.paths, ...(got.bend_table ? { bend_table: got.bend_table } : {}) };
   }
 
+  /** The audiences of the roles on the Switchboard: each has a row of its own in "Known to". */
+  setRoles(plan: Pick<import("./seats.ts").SeatPlan, "audiences">): void {
+    this.#roles = plan.audiences.filter((a) => a.id !== "everyone").map((a) => ({ audience: a.id, label: a.label }));
+  }
+  #roles: { audience: string; label: string }[] = [];
+
   async knownTo(address: string, field?: string, at_s?: bigint): Promise<{ ok: true; value: import("./known.ts").KnownTo } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master sees who knows what" };
-    const r = await this.#call({ op: "known_to", address, ...(field ? { field } : {}), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
+    const r = await this.#call({ op: "known_to", address, ...(field ? { field } : {}), ...(this.#roles.length ? { roles: this.#roles } : {}), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
     return r.type === "known_to" ? { ok: true, value: (r as unknown as { value: import("./known.ts").KnownTo }).value } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 

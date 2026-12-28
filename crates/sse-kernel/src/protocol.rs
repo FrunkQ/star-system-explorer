@@ -11,6 +11,32 @@ use sse_op_table::OpTable;
 use std::collections::BTreeMap;
 use ts_rs::TS;
 
+/// A role's audience and what it is called on the Switchboard (`known_to`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct RoleAudience {
+    pub audience: String,
+    pub label: String,
+}
+
+/// A text field where null (`Some(None)`) says something different from the
+/// field left out (`None`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct TextOrNull(pub Option<Option<String>>);
+
+impl TextOrNull {
+    pub fn left_out(&self) -> bool {
+        self.0.is_none()
+    }
+}
+
+impl<'de> Deserialize<'de> for TextOrNull {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Option::deserialize(d).map(|x| TextOrNull(Some(x)))
+    }
+}
+
 /// A design something is built to when it is made (`create`): its id, the
 /// address segment it goes under (`ship`, `station`, `site`), and its name.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -1150,7 +1176,9 @@ pub enum Request {
     /// per audience the rung (the data view in force), the landmark
     /// (`gm_only`, `heard_of`, `known`), the thing's one-field exceptions,
     /// cover stories (SV5) and a future-dated change still waiting. With
-    /// `field`, each landmark is that field's. GM only.
+    /// `field`, each landmark is that field's. `roles` are the audiences of
+    /// roles the table has now; each gets a row after the record's own seats.
+    /// GM only.
     #[op(
         trivial,
         reads,
@@ -1163,6 +1191,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         field: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        roles: Option<Vec<RoleAudience>>,
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<i64>,
@@ -4014,7 +4045,10 @@ pub enum Request {
     /// alone. The world's own ground is never changed: works are laid over
     /// it in the order made. `natural` (a name, or "") has players told it is
     /// a natural feature. `kind` says what it is in words ("mine pit",
-    /// "spoil tip"). A shape with `freeboard_m` is a dam: a wall that holds a
+    /// "spoil tip"). `made_for` is the address of the thing it was made for: an
+    /// audience that does not know of that thing is not told of the work, and
+    /// has the ground as it was. Left out, a work changed keeps the one it had;
+    /// null clears it. A shape with `freeboard_m` is a dam: a wall that holds a
     /// lake back (`read_dams`). A shape with `under` is a hollow under the
     /// ground, `high_m` from its floor (`to_m`) to its roof: a passage along
     /// a line, a round chamber at one point, or a shaft (`open` to the sky).
@@ -4047,6 +4081,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         kind: Option<String>,
+        #[serde(default, skip_serializing_if = "TextOrNull::left_out")]
+        #[ts(optional, as = "Option<Option<String>>")]
+        made_for: TextOrNull,
         #[serde(default)]
         #[ts(optional)]
         natural: Option<String>,

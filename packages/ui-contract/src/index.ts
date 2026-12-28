@@ -43,7 +43,7 @@ export { parseV3Palette, symbologyFromV3Palette, coloursFromV3Save, withV3TagCol
 export type { V3TokenMap, V3ImportLine, V3PaletteImport, V3ObjectColour, V3SaveColours } from "./v3-colours.ts";
 export type { SystemScene, SceneSubject, SceneFact, SceneEvent, FactSource, StarThen, ShedShell } from "./scene.ts";
 export { KM_PER_AU, primaryOf, childrenOf, systemOrder, frameFor, isShell } from "./scene.ts";
-export { describeFact, wordsFor, fact, subjectName, parentOf, sentence, checkPlayerScene } from "./player-scene.ts";
+export { describeFact, wordsFor, fact, isName, subjectName, parentOf, sentence, checkPlayerScene } from "./player-scene.ts";
 export type { PlayerScene, PlayerSubject, PlayerFact, Vocab, FieldWords, FactText } from "./player-scene.ts";
 export { packSummary, previewStack, stackPacks, checkPackDoc, sourceLink, percentWords, reportWords, unitWords } from "./packs-edit.ts";
 export type { PackSummary, ValueChange, StackPreview, PackReport } from "./packs-edit.ts";
@@ -365,7 +365,7 @@ export { missionOf, type Mission, type MissionFact, type HeldRead } from "./miss
 export { PARTS_PACK, readPartsFile, readShipsFile, type DesignGroup, type PartsFile } from "./built-in-designs.ts";
 export type { BuiltFrom, LandingBuilt, LandingDeck, LaunchShow } from "./landing.ts";
 export { addressSlug, isAuthored, isWithin, keyOf, kindOf, lastOf, parentAddress, readAddress, rootOf, systemOf } from "./address.ts";
-export { canPlaceWorlds, forAudience, knowsAllPlaced, maySee, playersGet, type Look } from "./players-see.ts";
+export { canPlaceWorlds, forAudience, knowsAllPlaced, maySee, playersGet, type Look, type WorksOf } from "./players-see.ts";
 export { newestOnly } from "./newest.ts";
 export { someNames, speaksOf, tableHides, type Hides } from "./card-secrets.ts";
 export { layShips, missingWords, shipsForCard, type ShipOnCard, type ShipsOnCard } from "./card-ships.ts";

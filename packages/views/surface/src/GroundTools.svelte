@@ -8,6 +8,8 @@
     high = $bindable(),
     deep = $bindable(),
     name = $bindable(),
+    made_for = $bindable(),
+    things,
     points,
     says,
     busy,
@@ -15,7 +17,7 @@
     onkeep,
     onclear,
     onclose,
-  }: { tool: GroundTool | HollowTool; wide: number; high: number; /** How far under the ground, for a hollow; for a widened cave, how long a stretch. */ deep: number; name: string; points: number; says: string; busy: boolean; /** There is something to keep. */ ready: boolean; onkeep: () => void; onclear: () => void; onclose: () => void } = $props();
+  }: { tool: GroundTool | HollowTool; wide: number; high: number; /** How far under the ground, for a hollow; for a widened cave, how long a stretch. */ deep: number; name: string; /** The address of the thing it is for, "" for none. */ made_for: string; /** What stands round here that it may be for. */ things: readonly { id: string; name: string; gm_only?: boolean }[]; points: number; says: string; busy: boolean; /** There is something to keep. */ ready: boolean; onkeep: () => void; onclear: () => void; onclose: () => void } = $props();
   const t = $derived([...GROUND_TOOLS, ...HOLLOW_TOOLS].find((x) => x.id === tool)!);
   // Sliders run by ratio, so a hand's width and a quarry are both easy to reach.
   const WIDE: [number, number] = [2, 2000];
@@ -47,6 +49,7 @@
   {#if points > 0 && !need}
     <div class="row">
       <input type="text" bind:value={name} placeholder="Name it (if you like)" aria-label="Its name" maxlength="80" data-ground-name />
+      {#if things.length}<label title="Players have the ground as it was until they know of what this is for">Made for <select bind:value={made_for} data-ground-for><option value="">nothing here: players see it</option>{#each things as x (x.id)}<option value={x.id}>{x.name}{x.gm_only ? " (players do not know of it)" : ""}</option>{/each}</select></label>{/if}
       <button class="keep" onclick={onkeep} disabled={busy || !ready} data-ground-keep>Keep it</button>
       <button onclick={onclear} data-ground-clear>Start again</button>
     </div>

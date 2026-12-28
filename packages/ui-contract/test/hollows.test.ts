@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { caveNear, caveStretch, hollowMade, hollowSays, hollowShape, HOLLOW_START, isHollowTool, type CaveLine, type HollowMade } from "../src/hollows.ts";
-import type { Groundwork } from "../src/groundworks.ts";
+import { DUG_FOR_M, dugFor, LANDING_MARK, type Groundwork } from "../src/groundworks.ts";
 import { roundPose } from "../src/landing.ts";
 
 const cave = (id: string, y: number, floor_m = 60): CaveLine => ({ id, points: [0, 100, 200].map((x) => ({ x, y, floor_m: floor_m - x / 100, half_m: 5, high_m: 8 })) });
@@ -80,4 +80,20 @@ test("the tools are told apart from those that shape the ground, and players are
   const pose = { x_m: 1, y_m: 2, yaw: 0, pitch: 0, drone: false };
   assert.deepEqual(roundPose({ ...pose, below_m: 40 }), { ...pose, below_m: 40 });
   assert.deepEqual(roundPose(pose), pose);
+});
+
+test("what is dug is taken to be for the cave it goes on from, or for a secret close by, and else for nothing", () => {
+  const R = 1e6;
+  const m = 180 / Math.PI / R;
+  const tunnel = (y: number, from: number, to: number) => ({ line: [[y * m, from * m], [y * m, to * m]] as [number, number][], half_width_m: 5, side_m: 0, change: { to_m: [0, 0] }, only: "dig" as const, under: { high_m: 4 } });
+  const work = (y: number, made_for?: string, kind = "tunnel") => ({ shape: tunnel(y, -100, 100), kind, ...(made_for ? { made_for } : {}) });
+  const at = (id: string, y: number, gm_only = true) => ({ id, lat_deg: y * m, lon_deg: 0, ...(gm_only ? { gm_only } : {}) });
+  const dig = tunnel(0, -50, 50);
+  assert.equal(dugFor(dig, R, [work(8, "mine")], [at("wreck", 10)]), "mine", "their walls meet");
+  assert.equal(dugFor(dig, R, [work(12, "mine")], []), undefined, "two metres of rock between them");
+  const across = { ...dig, line: [[-300 * m, 0], [300 * m, 0]] as [number, number][] };
+  assert.equal(dugFor(across, R, [work(0, "mine")], []), "mine", "it crosses");
+  assert.equal(dugFor(dig, R, [work(0, "ship", LANDING_MARK)], []), undefined, "a landing's mark is wide and is nobody's cave");
+  assert.equal(dugFor(dig, R, [work(0)], [at("far", 150), at("near", -90), at("known", 6, false)]), "near");
+  assert.equal(dugFor(dig, R, [], [at("known", 6, false), at("away", 5 + DUG_FOR_M + 1)]), undefined);
 });

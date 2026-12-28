@@ -33,6 +33,38 @@ secrets design (section 9). `PLACED_IS_KNOWN` in `ui-contract/src/by-hand.ts` is
   tells it nothing, but the name is in the record it holds. Only a sealed seat never receives it.
 - Not changed: worlds and systems placed by hand, and links and lights, which already start GM only.
 
+## Ground worked for a hidden thing (second pull request)
+
+- `set_groundwork` takes `made_for`, the address of the thing the ground was worked for. Left out, a work changed keeps
+  the one it had; null clears it. Players are never sent it. `putBase` (a mine's pit and tip) and `putConstructs`
+  (`works`) set it to the first thing of the set, so the thing is made first and its ground after.
+- `groundworks_on` leaves the work out for an audience that has not been shown that thing, and numbers the rest after,
+  so a list never has a gap. If the thing is gone from the scene altogether its ground stays back too.
+- A player's own kernel lays only the ground that player knows under `plan_descent`, `plan_ascent` and `read_dams`.
+  Heights, walking and what stops a walker are drawn from the same sent list, so there is no second copy of the ground.
+- A landing's `works` and `dams` are read again for each role as it is sent (`players-see.ts`, `share.svelte.ts`):
+  hiding a thing takes its ground back without the Land screen open. A dam passed off as natural now keeps its lake for
+  players: they were sent it under an id their list did not have.
+- Limit: a role told of a dam the table is not told of sees its wall and no lake (dams go out as the table has them).
+- Ground worked by hand with the ground tools (DG1, DG2) says what it is "Made for". Left alone it is taken to be for the
+  work it digs into, else for the nearest thing within 200 m that players do not know of, else for nothing (`dugFor`), and
+  then players see it. Works made before this name no thing and are told of as before.
+- The game master standing in a hollow players are not told of is over it on their screens, never under the ground.
+- A landing's mark (LB1) is made for the ship that landed: the party's own, or the craft overhead its design is flown
+  for (`whoLanded`; of several alike, one the table does not know). Players have it once they know of her. A stock
+  lander, or a design with no ship in the record, leaves a mark for all to see. Whose it was stays in the GM's note.
+- A landing sent and then moved on kept the title and place of the first one, so a wreck hidden since was still named.
+  `landingMoved` says where it is now, and `siteTells` reads the title and the photograph's words as well.
+
+## Places, and roles in "Known to" (second pull request)
+
+- The stock and Traveller data views now tell players of a place on the ground once they know of it: its name, kind and
+  position (`feature.*`, `place.*`, `name.common` are obvious). A place still starts GM only (`PLACED_IS_KNOWN`).
+- `name.common` is what everyone calls a thing now, so a world the game master renames goes by its new name for players
+  too. Before, they kept the old one. `subjectName` reads it first; views leave every name fact out of their lines.
+- "Known to" has a row for each role on the Switchboard with an audience of its own. The screens tell the session the
+  roles (`Session.setRoles`) and `known_to` takes them as `roles`; nothing about them is written to the record.
+
 ## The rest
 
 - The Switchboard says "Sent", and why, when players get little: they do not know what was picked, they know no orbits,

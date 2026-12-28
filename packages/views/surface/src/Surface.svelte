@@ -37,7 +37,7 @@
   import { dateWords, growsKey, growsUnder, worldAtDate, type SceneSubject, type WorldAtDate } from "../../../ui-contract/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
-  import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead } from "./built-here.ts";
+  import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead, type Overhead, whoLanded } from "./built-here.ts";
   import { heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace } from "./held-here.ts";
   import { onTheGround, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
   import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
@@ -56,7 +56,7 @@
   import { commitEdit, deskTries, PLANT_FACTS, PLANT_GROWTHS, PLANT_SHAPES, plantShapesOf } from "../../../ui-contract/src/index.ts";
   import { caveNear as caveAt, HOLLOW_START, HOLLOW_TOOLS, hollowMade, hollowSays, hollowShape, isHollowTool, type CaveLine, type HollowTool } from "../../../ui-contract/src/index.ts";
   import HollowLines from "./HollowLines.svelte";
-  import { LANDING_MARK, scarSays, type GroundShape, type LandingScar, bowed, madeGround, oneWork, spotBeside, commitGroundwork, commitGroundworks, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
+  import { LANDING_MARK, scarSays, type GroundShape, type LandingScar, bowed, dugFor, floodPlaces, toldDams, madeGround, oneWork, spotBeside, commitGroundwork, commitGroundworks, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
   import GroundSpot from "./GroundSpot.svelte";
   import GroundTools from "./GroundTools.svelte";
   import { Takeoff } from "./takeoff.svelte.ts";
@@ -398,7 +398,7 @@
   // lander by hand; the party's own ship comes before either.
   let landerChosen = $state(false);
   let setFound = $state.raw<DesignGroup["things"]>([]);
-  let overhead = $state.raw<{ design?: string; build?: unknown }[]>([]);
+  let overhead = $state.raw<Overhead[]>([]);
   let ogen = 0;
   const readOverhead = newestOnly();
   $effect(() => {
@@ -1805,6 +1805,7 @@
   // written only when it is kept: one deed, one Undo.
   let ownWorks = $state.raw<Groundwork[]>([]);
   let worksForPlayers = $state.raw<Groundwork[]>([]);
+  let worksReadAt = 0;
   const worksText = $derived(watching ? JSON.stringify(show?.works ?? []) : "");
   const works = $derived<Groundwork[]>(watching ? (JSON.parse(worksText) as Groundwork[]) : ownWorks);
   const worksAt = () => secondsNotAfter(ctx?.workspace.time?.view_s ?? 0n);
@@ -1819,6 +1820,7 @@
     if (g !== worksGen) return;
     ownWorks = mine.ok ? mine.works : [];
     worksForPlayers = told.ok ? told.works : [];
+    worksReadAt = at_s;
   }
   /** The hour in view: works are dated, so a look at another time shows the ground of that time. */
   const worksHour = $derived(watching ? 0 : Math.floor(worksAt() / 3600));
@@ -1884,12 +1886,15 @@
       scarWords = says && `${says} This is only shown: a landing on Edit or Play changes the ground for good.`;
       return;
     }
-    // Players may not know this ship, so the mark says a landing made it and only the game master's own note says whose.
+    // The mark goes with the ship: players have it once they know of her. It says a landing made it, and only the game
+    // master's own note says whose.
+    const made_for = await whoLanded(ctx!.session, landerPick === "party" ? partyHere?.ship : undefined, flownPick, overhead);
+    if (g !== scarGen) return;
     const standing: { id: string }[] = [...works];
     const drafts = shapes.map((shape) => {
       const id = nextGroundworkId(standing);
       standing.push({ id });
-      return { world: body, id, shape, kind: LANDING_MARK, reason: `${name} landed here` };
+      return { world: body, id, shape, kind: LANDING_MARK, ...(made_for ? { made_for } : {}), reason: `${name} landed here` };
     });
     scarAs = drafts.map((d) => `${body}/groundwork:${d.id}`);
     const made = await commitGroundworks(ctx!.session, ctx!.workspace, drafts, worksAt());
@@ -1910,6 +1915,8 @@
   /** A dam's own height, so picking the tool offers one worth building. */
   let damHigh = $state(60);
   let toolName = $state("");
+  /** What the work in hand is for, once the game master has said; until then, what it is taken to be for. */
+  let toolFor = $state<string | null>(null);
   /** The points pressed for the tool in hand, in the site's frame, at the height of the ground before this change. */
   let toolPoints = $state.raw<{ x: number; y: number; lat: number; lon: number; z: number }[]>([]);
   /** The dam in hand (the "dam" tool's own shape is the kernel's to find). */
@@ -1926,6 +1933,14 @@
   const caveLines = $derived<CaveLine[]>([...naturalCaves.flatMap((k) => (k.line ? [{ id: k.id, points: k.line }] : [])), ...hollowsKept.map((k) => ({ id: k.id, points: k.points.map((q) => ({ ...q, half_m: k.half_m, high_m: k.high_m })) }))]);
   const hollowDraft = $derived(toolsOut && isHollowTool(tool) && site && world && toolPoints.length ? hollowMade(tool, toolLine ? toolPoints : toolPoints.slice(-1), caveLines, hollowSizes[tool]) : null);
   const draftShape = $derived(!toolsOut ? null : tool === "dam" ? (damDraft && damShape(damDraft)) : isHollowTool(tool) ? (hollowDraft && "points" in hollowDraft ? hollowShape(hollowDraft, placeOf) : null) : toolShape(tool, toolLine ? toolPoints : toolPoints.slice(-1), toolWide, toolHigh));
+  /** What stands round here that work may be for: nearest first, and whatever an earlier work names. */
+  const FOR_MOST = 8;
+  const guessFor = $derived(draftShape && world ? (dugFor(draftShape, world.radius_m, works, foundHere) ?? "") : "");
+  const forThings = $derived.by(() => {
+    const near = foundHere.slice(0, FOR_MOST);
+    const other = guessFor && !near.some((b) => b.id === guessFor) ? [foundHere.find((b) => b.id === guessFor) ?? { id: guessFor, name: "what the work it digs into is for" }] : [];
+    return [...near, ...other];
+  });
   /** What the baked ground lays: every work but the walls of dams, which are drawn as built things. */
   const drawnWorks = $derived<DrawnWork[]>([...works.filter((w) => !isDam(w.shape) && !w.shape.under).map((w) => ({ ...w.shape, ...(!w.artificial || w.natural !== undefined ? { grown: true } : {}) })), ...scarDrawn.filter((_, i) => !scarAs[i] || !works.some((w) => w.groundwork === scarAs[i])), ...(draftShape && tool !== "dam" && !draftShape.under ? [draftShape] : [])]);
   /** Every hollow drawn: the kept ones and the one in hand. */
@@ -2006,11 +2021,12 @@
   /** The storm over the dams: the rain falling here now, or one the game master tries (`how`), which may break the wall. */
   let damStorm = $state.raw<{ how: "weather" | DamWater; rain_mm_day: number; hours: number }>({ how: "weather", rain_mm_day: 60, hours: 10 });
   const damRain = $derived(damStorm.how === "weather" ? Math.round(weatherHere?.now.falling_mm_day ?? 0) : damStorm.rain_mm_day);
-  /** The levelled ground people built on, whose fate in a flood is told. */
-  const floodPlaces = $derived(works.filter((k) => k.name && k.shape.line.length === 1 && "to_m" in k.shape.change && !k.shape.under));
+  const flooded = $derived(floodPlaces(works));
+  /** The dams among what players are told of. */
+  const damsForPlayers = $derived(toldDams(ownWorks, worksForPlayers, ownDams));
   /** Their names, without the set's own name before each where they all have it. */
   const placeNames = $derived.by(() => {
-    const set = floodPlaces.map((k) => k.name!.replace(/ ground$/, "").split(" "));
+    const set = flooded.map((k) => k.name!.replace(/ ground$/, "").split(" "));
     let same = 0;
     while (set.length > 1 && set.every((n) => n.length > same + 1 && n[same] === set[0]![same])) same++;
     return set.map((n) => n.slice(same).join(" "));
@@ -2037,7 +2053,7 @@
       if (!damsAsk || !s?.readDams || !system || !subject) return void (Object.keys(ownDams).length && (ownDams = {}));
       const body = subject.address;
       const how = damStorm.how;
-      const storm = damRain > 0 ? { rain_mm_day: damRain, ...(how === "weather" ? {} : { lasts_s: damStorm.hours * 60 * 60 }), woods: await woodsRound(damWorks[0]!.shape.line[0]!), places: floodPlaces.map((k) => k.shape.line[0]!) } : undefined;
+      const storm = damRain > 0 ? { rain_mm_day: damRain, ...(how === "weather" ? {} : { lasts_s: damStorm.hours * 60 * 60 }), woods: await woodsRound(damWorks[0]!.shape.line[0]!), places: flooded.map((k) => k.shape.line[0]!) } : undefined;
       const read = await Promise.all(damWorks.map(async (k) => ({ k, r: await s.readDams!({ system: system!, body, at_s: worksAt(), wall: k.shape.line, crest_m: "to_m" in k.shape.change ? k.shape.change.to_m[0]! : 0, freeboard_m: k.shape.freeboard_m!, ...(storm ? { storm } : {}) }) })));
       if (g === damsGen) ownDams = Object.fromEntries(read.flatMap(({ k, r }) => (r.ok && r.read.dams[0] ? [[k.id, watered(r.read.dams[0], how)]] : [])));
     });
@@ -2249,6 +2265,12 @@
     const lake = lakes.sort((p, q) => q.level_m - p.level_m).find((l) => l.work >= 0 && l.level_m > now_m);
     return spotSays(works, laid.at(d, was_m), { now_m, was_m, sea: hasSea, ...(lake ? { lake } : {}) });
   });
+  /** Players have a cave where the game master stands in one: a natural one, or a hollow they are told of. */
+  function caveForPlayers(): boolean {
+    if (caveAt(caveLines.slice(0, caveLines.length - hollowsKept.length), walk.x, walk.y, 0)) return true;
+    const told = new Set(worksForPlayers.filter((k) => k.shape.under).map((k) => JSON.stringify(k.shape)));
+    return hollowsKept.some((h, i) => !!caveAt([caveLines[caveLines.length - hollowsKept.length + i]!], walk.x, walk.y, 0) && told.has(JSON.stringify(works.find((k) => k.groundwork === h.id)?.shape)));
+  }
   /** The cave or dug hollow under the spot pressed, which the game master may go down into. */
   const spotCave = $derived(spot && mayShape ? caveAt(caveLines, spot.x, spot.y, 0) : null);
   /** Where the game master stood when they went into a hollow: they come back up there. */
@@ -2297,6 +2319,7 @@
   function openTools() {
     toolsOut = !toolsOut;
     toolPoints = [];
+    toolFor = null;
     spot = null;
     worksRefused = "";
   }
@@ -2319,7 +2342,7 @@
   async function keepWork() {
     if (!draftShape || !subject) return;
     const name = toolName.trim();
-    if (await writeWork(null, { world: subject.address, id: nextGroundworkId(works), shape: draftShape, ...(name ? { name } : {}), ...(tool === "dam" ? { kind: "dam" } : {}), ...(isHollowTool(tool) ? { kind: HOLLOW_TOOLS.find((t) => t.id === tool)!.kind } : {}) })) ((toolPoints = []), (toolName = ""));
+    if (await writeWork(null, { world: subject.address, id: nextGroundworkId(works), shape: draftShape, ...((toolFor ?? guessFor) ? { made_for: toolFor ?? guessFor } : {}), ...(name ? { name } : {}), ...(tool === "dam" ? { kind: "dam" } : {}), ...(isHollowTool(tool) ? { kind: HOLLOW_TOOLS.find((t) => t.id === tool)!.kind } : {}) })) ((toolPoints = []), (toolName = ""), (toolFor = null));
   }
   /** The same change to every part of the work pressed on: a pit's benches go, or are passed off, as one. */
   async function toAllOfIt(change: (k: Groundwork) => GroundworkDraft | null) {
@@ -3040,7 +3063,7 @@
       phase: p,
       flight_s: flightS,
       ...(p === "flying" ? { fly_u: Math.round(flyU * 1000) / 1000, film: { camera: filmPick, pace: pacePick } } : {}),
-      ...(p === "down" ? { pose: roundPose({ x_m: walk.x, y_m: walk.y, yaw: walk.yaw, pitch: walk.pitch, drone, lamps, ...(below > 1 ? { below_m: below } : {}) }) } : {}),
+      ...(p === "down" ? { pose: roundPose({ x_m: walk.x, y_m: walk.y, yaw: walk.yaw, pitch: walk.pitch, drone, lamps, ...(below > 1 && caveForPlayers() ? { below_m: below } : {}) }) } : {}),
       ...(p === "down" && takeoff.standing && !watching ? { launch: takeoff.show()! } : {}),
       ...(p === "down" && touched && !watching ? { rest: [Math.round(touched.rest.at_m[0] * 100) / 100, Math.round(touched.rest.at_m[1] * 100) / 100] as [number, number] } : {}),
       sea: seaHere ? seaRead : null,
@@ -3056,7 +3079,8 @@
       ...(ownModel ? { ship_model: ownModel } : {}),
       ...(builtForPlayers.length ? { built: builtForPlayers } : {}),
       ...(worksForPlayers.length ? { works: worksForPlayers } : {}),
-      ...(Object.keys(ownDams).length ? { dams: ownDams } : {}),
+      works_at_s: worksReadAt,
+      ...(Object.keys(damsForPlayers).length ? { dams: damsForPlayers } : {}),
     };
   }
   function publish(now: number, force = false) {
@@ -3077,7 +3101,7 @@
   // The choosing moments (a site, a lander, landing, taking off) go at once; the pose goes from the frame loop.
   $effect(() => {
     if (watching) return;
-    void [site, landerKey, phase, filmPick, pacePick, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, roughHere, ownModel, standHere, worksForPlayers, ownDams, siteWeather, weatherAll, plantsKey, takeoff.standing, takeoff.flying, takeoff.gone, takeoff.camera, takeoff.pace];
+    void [site, landerKey, phase, filmPick, pacePick, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, roughHere, ownModel, standHere, worksForPlayers, damsForPlayers, siteWeather, weatherAll, plantsKey, takeoff.standing, takeoff.flying, takeoff.gone, takeoff.camera, takeoff.pace];
     untrack(() => publish(pictureNow(), true));
   });
 
@@ -4157,7 +4181,7 @@
         <p class="walk quiet" data-following>Following the game master on the ground{drone ? " (drone)" : ""}.</p>
       {:else}
         <div class="walk" data-walk-pad data-chart-overlay>
-          {#if toolsOut && mayShape}<GroundTools bind:tool bind:wide={() => (isHollowTool(tool) ? hollowSizes[tool].wide_m : toolWide), (v) => (isHollowTool(tool) ? (hollowSizes[tool].wide_m = v) : (toolWide = v))} bind:high={() => (isHollowTool(tool) ? hollowSizes[tool].high_m : tool === "dam" ? damHigh : toolHigh), (v) => (isHollowTool(tool) ? (hollowSizes[tool].high_m = v) : tool === "dam" ? (damHigh = v) : (toolHigh = v))} bind:deep={() => (isHollowTool(tool) ? hollowSizes[tool].deep_m : 0), (v) => isHollowTool(tool) && (hollowSizes[tool].deep_m = v)} bind:name={toolName} points={toolPoints.length} says={worksRefused || draftSays} busy={worksBusy} ready={!!draftShape} onkeep={() => void keepWork()} onclear={() => (toolPoints = [])} onclose={openTools} />{/if}
+          {#if toolsOut && mayShape}<GroundTools bind:tool bind:wide={() => (isHollowTool(tool) ? hollowSizes[tool].wide_m : toolWide), (v) => (isHollowTool(tool) ? (hollowSizes[tool].wide_m = v) : (toolWide = v))} bind:high={() => (isHollowTool(tool) ? hollowSizes[tool].high_m : tool === "dam" ? damHigh : toolHigh), (v) => (isHollowTool(tool) ? (hollowSizes[tool].high_m = v) : tool === "dam" ? (damHigh = v) : (toolHigh = v))} bind:deep={() => (isHollowTool(tool) ? hollowSizes[tool].deep_m : 0), (v) => isHollowTool(tool) && (hollowSizes[tool].deep_m = v)} bind:name={toolName} points={toolPoints.length} says={worksRefused || draftSays} busy={worksBusy} ready={!!draftShape} onkeep={() => void keepWork()} bind:made_for={() => toolFor ?? guessFor, (v) => (toolFor = v)} things={forThings} onclear={() => ((toolPoints = []), (toolFor = null))} onclose={openTools} />{/if}
           {#if below > 1 && mayShape}<button onclick={comeOut} data-out-of-cave>Back up to the ground</button>{/if}
           {#if phase === "down" && restWords && el("landing")}<p class="touchdown" data-touchdown={restNow?.level}>{restWords}</p>{/if}
           {#if phase === "down" && scarWords && el("landing") && (!scarKept || works.some((w) => w.groundwork === scarKept))}<p class="touchdown" data-landing-mark={scarKept ? "kept" : "shown"}>{scarWords}</p>{/if}

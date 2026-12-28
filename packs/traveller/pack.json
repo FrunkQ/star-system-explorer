@@ -9885,6 +9885,9 @@
     "disclosure": {
      "fields": {
       "name": "obvious",
+      "name.common": "obvious",
+      "feature.*": "obvious",
+      "place.*": "obvious",
       "body.kind": "obvious",
       "body.radius": "obvious",
       "body.colour": "obvious",

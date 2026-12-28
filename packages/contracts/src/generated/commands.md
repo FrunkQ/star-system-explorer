@@ -451,7 +451,7 @@ Grant `audience` the data view `view` of `address` and everything under it, or w
 
 ## `known_to`
 
-SV1: what each audience knows of `address` at `at_s` (absent: now): per audience the rung (the data view in force), the landmark (`gm_only`, `heard_of`, `known`), the thing's one-field exceptions, cover stories (SV5) and a future-dated change still waiting. With `field`, each landmark is that field's. GM only.
+SV1: what each audience knows of `address` at `at_s` (absent: now): per audience the rung (the data view in force), the landmark (`gm_only`, `heard_of`, `known`), the thing's one-field exceptions, cover stories (SV5) and a future-dated change still waiting. With `field`, each landmark is that field's. `roles` are the audiences of roles the table has now; each gets a row after the record's own seats. GM only.
 
 - trivial, reads; needs gm; settling
 - Answers: `known_to`
@@ -461,6 +461,7 @@ SV1: what each audience knows of `address` at `at_s` (absent: now): per audience
 |---|---|---|---|
 | `address` | address | required |  |
 | `field` | text | optional |  |
+| `roles` | list of RoleAudience | optional |  |
 | `at_s` | date (universe seconds) | optional |  |
 
 ## `set_known`
@@ -1972,7 +1973,7 @@ Lights: the placed lights standing at `at_s` (absent: latest), on or off, hung u
 
 ## `set_groundwork`
 
-Groundworks: dig out or fill in ground on `world`, one dated record event at `<world>/groundwork:<id>`. `shape` is a line of points `[lat_deg, lon_deg]` (one: a round spot), the half width that gets the whole change, the side it fades over, and either `by_m` (metres added, below 0 taken) or `to_m` (the level the ground is brought to, m on the world's datum: one, or one a point), with `only` to dig or to fill alone. The world's own ground is never changed: works are laid over it in the order made. `natural` (a name, or "") has players told it is a natural feature. `kind` says what it is in words ("mine pit", "spoil tip"). A shape with `freeboard_m` is a dam: a wall that holds a lake back (`read_dams`). A shape with `under` is a hollow under the ground, `high_m` from its floor (`to_m`) to its roof: a passage along a line, a round chamber at one point, or a shaft (`open` to the sky). It leaves the ground over it as it was, and a cave is all the hollows that overlap, natural or cut. A later call for the same id replaces it in its place in the order; `withdraw` takes it away.
+Groundworks: dig out or fill in ground on `world`, one dated record event at `<world>/groundwork:<id>`. `shape` is a line of points `[lat_deg, lon_deg]` (one: a round spot), the half width that gets the whole change, the side it fades over, and either `by_m` (metres added, below 0 taken) or `to_m` (the level the ground is brought to, m on the world's datum: one, or one a point), with `only` to dig or to fill alone. The world's own ground is never changed: works are laid over it in the order made. `natural` (a name, or "") has players told it is a natural feature. `kind` says what it is in words ("mine pit", "spoil tip"). `made_for` is the address of the thing it was made for: an audience that does not know of that thing is not told of the work, and has the ground as it was. Left out, a work changed keeps the one it had; null clears it. A shape with `freeboard_m` is a dam: a wall that holds a lake back (`read_dams`). A shape with `under` is a hollow under the ground, `high_m` from its floor (`to_m`) to its roof: a passage along a line, a round chamber at one point, or a shaft (`open` to the sky). It leaves the ground over it as it was, and a cave is all the hollows that overlap, natural or cut. A later call for the same id replaces it in its place in the order; `withdraw` takes it away.
 
 - trivial, writes (shared); touches system, record; needs gm; settling
 - Answers: `groundwork_set`
@@ -1986,6 +1987,7 @@ Groundworks: dig out or fill in ground on `world`, one dated record event at `<w
 | `name` | text | optional |  |
 | `made_by` | text | optional |  |
 | `kind` | text | optional |  |
+| `made_for` | TextOrNull | optional |  |
 | `natural` | text | optional |  |
 | `writer` | text | optional |  |
 | `reason` | text | optional |  |
