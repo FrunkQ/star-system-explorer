@@ -142,6 +142,8 @@
   let addingStop = $state(false);
   let later = $state<SystemVoyagePlan[]>([]);
   let laterNote = $state<string | null>(null);
+  /** The stops `later` was charted for, so a plan for other stops is never flown. */
+  let laterFor = $state("");
 
   let gen = 0;
   $effect(() => {
@@ -170,7 +172,7 @@
     const want = [...stops];
     const w = where;
     const g = ++laterGen;
-    if (!first?.voyage || !want.length || !w || mode !== "to") return void ((later = []), (laterNote = null));
+    if (!first?.voyage || !want.length || !w || mode !== "to") return void ((later = []), (laterNote = null), (laterFor = ""));
     untrack(() => void chainStops(g, first, want, w));
   });
   async function chainStops(g: number, first: SystemVoyagePlan, want: string[], w: Record<string, unknown>) {
@@ -195,8 +197,15 @@
     }
     later = out;
     laterNote = note;
+    laterFor = want.join();
   }
   const v = $derived(plan?.voyage ?? null);
+  // The chart keeps the last plan drawn while the next is worked out. That one must not be flown when it leaves from
+  // another place, makes for another world, or its later stops are not the ones asked for (28 Dec 2026: a Fly pressed
+  // just after "Put back" flew the plan from where the ship had been).
+  const current = $derived(
+    !!v && v.from === from && (mode !== "to" || v.to === to) && laterFor === stops.join(),
+  );
   // The ship's power books (RK9): on the GM's seat only, beside the honesty marks.
   const places = $derived(plan?.places ?? []);
   const W = 640;
@@ -266,7 +275,7 @@
   // kernel dated at that arrival. Without the party's ship, the console steps on as before.
   let flying = $state(false);
   async function fly() {
-    if (!v || !party || !ctx.workspace.setParty || flying) return;
+    if (!v || !current || !party || !ctx.workspace.setParty || flying) return;
     flying = true;
     changeNote = null;
     const plans = [$state.snapshot(plan) as SystemVoyagePlan, ...($state.snapshot(later) as SystemVoyagePlan[])];
@@ -715,7 +724,7 @@
           </div>
           {#if laterNote}<p class="warn" data-later-note>{laterNote}</p>{/if}
         {/if}
-        <button type="button" class="go" data-next disabled={flying} onclick={nextStop}>{flyingParty ? `Fly ${party?.name} there` : mode === "explore" ? "Next stop: go there" : "Arrive there"}</button>
+        <button type="button" class="go" data-next disabled={flying || !current} onclick={nextStop}>{flyingParty ? `Fly ${party?.name} there` : mode === "explore" ? "Next stop: go there" : "Arrive there"}</button>
         {#if visited.length > 1}<button type="button" class="quiet-btn" data-restart onclick={restart}>Back to the start</button>{/if}
         {#if flyingParty}<p class="muted">Fly commits the plan: {party?.name} leaves at its window and the campaign's clock carries it there, watched or not.</p>{/if}
         <AtWorld {ctx} ask={atAsk} arriving={arriving} name={v ? nameOf(v.to) : undefined} />
