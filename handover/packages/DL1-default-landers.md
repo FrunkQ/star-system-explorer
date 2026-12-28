@@ -32,10 +32,9 @@ Earth: level. Moon: 25 drawing programs before, 28 now, 1% more shader text. Six
 
 ## Checks
 
-All Rust tests, clippy, 2,583 node tests, svelte-check, and the browser tests bug-hunt, surface, run-through, landing-table,
-ground-built, surface-map and the walks "land-on-a-world" and "jungle-drop" (screen and phone), all with `SSE_TRUE=off`.
-`check.sh` stopped at the Rust laws ledger because this branch is behind main (sse-weather laws main has since removed);
-against its own base the ledger is unchanged. Run it whole again after joining main. True on the PC's card is owed.
+On main a2416693 (PR 1397 in): svelte-check, 2,735 node tests, and the browser tests bug-hunt, surface, run-through,
+landing-table and the walks "land-on-a-world" and "jungle-drop" (screen and phone), with `SSE_TRUE=off`. Mars, the Moon and Earth
+were looked at in True on software drawing. Old against new in True on the PC's card: queued.
 
 ## What still asks for the plain landers by id (to clear up later)
 
@@ -43,8 +42,3 @@ against its own base the ledger is unchanged. Run it whole again after joining m
   (whether a site can be landed on), `Surface.svelte` `landerKey` (when no design can be read), `crates/sse-nav/src/scenario.rs`.
 - Tests: `sse-nav` `descent_tests.rs` and `ride_tests.rs`, `sse-kernel` `tests.rs`, and recorded landings in the goldens.
 - The figures themselves: `packs/base-nav/pack.json`. Once those ask for `DEFAULT_LANDERS`, they and the stock shape can go.
-
-## Not done
-
-- `docs/readme/06-ground.jpg` still shows the plain lander on Mars.
-- Mars itself was landed on in the kernel only, not looked at.
