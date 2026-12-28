@@ -12,6 +12,10 @@
 // reaches B the picture is B's own, and with the clock stopped it is the kernel's picture for the date, unrolled.
 // Presentation only, under the flourish and snappy-first rulings: cover, depth, colour and wind are the kernel's.
 //
+// OB1: a deck stands in the air at its own height (the kernel's cloud tops). It is drawn after the air's shell and
+// lays over itself only the air above it, and its light comes through that air alone. Drawn under the whole shell, as
+// it was, a cloud eight kilometres up was dimmed and blued like one on the ground.
+//
 // RC3 (rocky clouds by stirring, Alex 6 Dec "Yes to all"): each key is carried by the kernel's own flow, not only slid
 // along its rows: every place is folded round the kernel's storms (deck-folds.ts, the closed form the kernel carries
 // its day's cloud by), then each deck on by its own row's wind. The sub-cell pattern is read at the same carried
@@ -21,12 +25,14 @@
 import { CustomBlending, DataTexture, FloatType, LinearFilter, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RepeatWrapping, ClampToEdgeWrapping, RGBAFormat, Vector3 } from "three";
 import { MeshStandardNodeMaterial } from "three/webgpu";
 import { Vector4 } from "three";
-import { acos, atan, cos, exp, float, Fn, fwidth, length, max, mix, normalize, positionLocal, property, sin, smoothstep, sqrt, texture as textureNode, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { acos, atan, cos, exp, float, Fn, fwidth, length, max, mix, normalize, output, positionLocal, property, sin, sqrt, texture as textureNode, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { cloudBody, coverAboveTable, coverDetail, coverShare, coverSpread, coverSteepness, type CloudDecks } from "./cloud-cover.ts";
 import { CLOUD_G } from "./weather.ts";
 import { foldPlace, foldTurners, FOLD_TURNERS, type FoldOps } from "./deck-folds.ts";
 import { TSL } from "./ladder-node.ts";
 import type { CloudLight } from "./gpu-shade.ts";
+import { heightInAir, type AirShape } from "./air-luts.ts";
+import type { AirShell } from "./gpu-air-shell.ts";
 
 /** A dark test ground for reading what the decks let through (true-air.ts FILTER_PROBE, the same method). */
 const PROBE = 0.05;
@@ -152,7 +158,8 @@ function laySlots(slots: TurnerSlots, d: CloudDecks | null, age_s: number): void
   }
 }
 
-export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
+/** `air`: the world's own air and its shell, where the decks stand in it (`AirShape.above`); absent, no air is laid over them here. */
+export function makeDeckMaterial(d: CloudDecks, air?: { shape: AirShape; shell: AirShell } | null): DeckMaterial {
   const keys = [keyTextures(d), keyTextures(d)];
   const slots = [turnerSlots(), turnerSlots()];
   const uFreq = uniform(d.freq);
@@ -164,10 +171,13 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
   // Each deck's top above the ground and its relief, metres (0 relief: no heights read).
   const uTop = d.layers.map(() => uniform(0));
   const uRelief = d.layers.map(() => uniform(0));
+  // OB1: where each deck's top stands in the air's shell, radii.
+  const uAir = d.layers.map(() => uniform(0));
   const table = aboveTex();
   const above = (x: N): N => textureNode(table, vec2(x.clamp(0, 1).mul(255 / 256).add(0.5 / 256), 0.5)).x;
   // What the colour hands to the lighting (gpu-shade.ts CloudLight), per pixel.
-  const pHeight: N = property("float", "cloudHeight");
+  const pSlope: N = property("vec2", "cloudSlope");
+  const pAir: N = property("float", "cloudAir");
   const pLift: N = property("float", "cloudLift");
   const pTau: N = property("float", "cloudTau");
   const pRough: N = property("float", "cloudRough");
@@ -184,11 +194,14 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
   };
   const cosOf = (z: N): N => max(sqrt(float(1).sub(z.mul(z)).max(0)), float(0.02));
   // One key's decks, carried from its own date by its flow: over black and over the test ground.
-  const stackOf = (k: KeyTextures, since: N, sl: TurnerSlots): [N, N, N, N, N, N] => {
+  const stackOf = (k: KeyTextures, since: N, sl: TurnerSlots): [N, N, N, N, N, N, N] => {
     let rough2: N = float(0);
     let s0: N = vec3(0, 0, 0);
     let sp: N = vec3(PROBE, PROBE, PROBE);
-    let height: N = float(0);
+    let slope: N = vec2(0, 0);
+    // The height the light seen comes from: each deck's own by the light it sends up past the decks over it.
+    let air_h: N = float(0);
+    let air_w: N = float(0);
     let lift: N = float(0);
     let tau: N = float(0);
     // Round the storms by the low deck's rows (deck-folds.ts), the same place for every deck.
@@ -213,7 +226,13 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
       // pattern's place moves across the pixel; octaves under about two pixels give way to their spread.
       // The larger of the two screen directions' steps, so a pattern squeezed toward the limb fades by its finer way.
       const pxPerCell = (at: N): N => float(1).div(max(max(length(at.dFdx()), length(at.dFdy())), float(1e-6)));
-      const dt = coverDetail({ ...FOLD_TSL, pixels: (at) => pxPerCell(vec3(...at)) }, [q.x, q.y, q.z], pxPerCell(q));
+      const across = (at: [N, N, N]): readonly [[N, N, N], [N, N, N]] => {
+        const v = vec3(...at);
+        const [dx, dy]: N[] = [v.dFdx().toVar(), v.dFdy().toVar()];
+        return [[dx.x, dx.y, dx.z], [dy.x, dy.y, dy.z]];
+      };
+      const dt = coverDetail({ ...FOLD_TSL, pixels: (at) => pxPerCell(vec3(...at)), across }, [q.x, q.y, q.z], pxPerCell(q));
+      const dn: N = vec2(dt.slope[0], dt.slope[1]).toVar();
       const n: N = dt.value.toVar();
       const edge: N = max(fwidth(n), float(1e-4));
       const share: N = coverShare(FOLD_TSL, n, dt.spread, pic.a, edge, above).toVar();
@@ -224,8 +243,14 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
       s0 = add(r, s0);
       sp = add(r, sp);
       // Item 1: the tops rise from the cloud's edge to their full height one spread of the pattern inside it.
-      const dome: N = smoothstep(pic.a, pic.a.add(coverSpread()), n);
-      height = height.add(dome.mul(uRelief[i]!).div(uRadius));
+      // Its slope is the smooth step's own, 6 t (1 - t), times how the pattern and its threshold change over the pixel.
+      const t1: N = n.sub(pic.a).div(coverSpread()).clamp(0, 1);
+      const rise: N = t1.mul(float(1).sub(t1)).mul(6 / coverSpread());
+      slope = slope.add(dn.sub(vec2(pic.a.dFdx(), pic.a.dFdy())).mul(rise).mul(uRelief[i]!).div(uRadius));
+      const rBright: N = max(max(r.x, r.y), r.z);
+      const past: N = float(1).sub(rBright);
+      air_h = air_h.mul(past).mul(past).add(rBright.mul(uAir[i]!));
+      air_w = air_w.mul(past).mul(past).add(rBright);
       lift = max(lift, share.mul(uTop[i]!).div(uRadius));
       // The slope of tops too fine to draw: the relief over the pattern's steepness at full detail, the share of that
       // steepness the pixel lost, where the pixel holds cloud edges (tops are flat deep inside a cloud, as the dome).
@@ -236,16 +261,17 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
       const rIn: N = max(max(inCloud.r, inCloud.g), inCloud.b).clamp(0, 0.98);
       tau = tau.add(share.mul(rIn.mul(2).div(float(1).sub(rIn).mul(1 - CLOUD_G))));
     });
-    return [s0, sp, height, lift, tau, sqrt(rough2)];
+    return [s0, sp, slope, lift, tau, sqrt(rough2), air_h.div(max(air_w, float(1e-6)))];
   };
   // One program, its intermediate places held as variables (deck-folds.ts `hold`), so it stays small with every storm.
   const colour: N = Fn(() => {
-    const [a0, ap, ah, al, at, ar] = stackOf(keys[0]!, uSince[0], slots[0]!);
-    const [b0, bp, bh, bl, bt, br] = stackOf(keys[1]!, uSince[1], slots[1]!);
+    const [a0, ap, ah, al, at, ar, aa] = stackOf(keys[0]!, uSince[0], slots[0]!);
+    const [b0, bp, bh, bl, bt, br, ba] = stackOf(keys[1]!, uSince[1], slots[1]!);
     pRough.assign(mix(ar, br, uShare));
     const s0: N = mix(a0, b0, uShare);
     const sp: N = mix(ap, bp, uShare);
-    pHeight.assign(mix(ah, bh, uShare));
+    pSlope.assign(mix(ah, bh, uShare));
+    pAir.assign(mix(aa, ba, uShare));
     pLift.assign(max(mix(al, bl, uShare), float(SHELL_LIFT)));
     pTau.assign(mix(at, bt, uShare));
     // What each colour lets through to the ground and back; the alpha takes out what every colour loses.
@@ -255,6 +281,13 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
   })();
   const material = new MeshStandardNodeMaterial({ color: 0xffffff, roughness: 1, metalness: 0, transparent: true, depthWrite: false });
   material.colorNode = colour;
+  // The cloud through the air over it, and that air's own light over the share of the pixel the cloud hides; the ground
+  // seen through the rest already wears the whole air, as the shell was drawn before.
+  if (air)
+    material.outputNode = Fn(() => {
+      const { light, through } = air.shell.over(pAir);
+      return vec4(output.rgb.mul(through).add(light.mul(output.a)), output.a);
+    })();
   overGround(material);
   material.blending = CustomBlending;
   material.blendSrc = OneFactor;
@@ -270,6 +303,7 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
     heldDecks = a;
     a.layers.forEach((_, i) => {
       const h = radiusKnown ? a.heights?.[i] : undefined;
+      uAir[i]!.value = air ? heightInAir(air.shape, a.heights?.[i]?.top_m ?? 0) : 0;
       uTop[i]!.value = h ? Math.max(0, h.top_m) : 0;
       uRelief[i]!.value = h ? RELIEF_SHARE * Math.max(0, h.top_m - h.base_m) : 0;
     });
@@ -277,7 +311,7 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
   setHeights(d);
   return {
     material,
-    cloud: { height: pHeight, lift: pLift, tau: pTau, rough: pRough, g: CLOUD_G },
+    cloud: { slope: pSlope, lift: pLift, tau: pTau, rough: pRough, g: CLOUD_G, ...(air ? { star: (mu: N) => air.shell.starAt(pAir, mu) } : {}) },
     set(a, b) {
       setHeights(a);
       load(keys[0]!, a);

@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
+  import { trueRoughAirs } from "./true-store.ts";
   import { trueLook, starsBehind, skyDome, domeFor, longGain, createStage, type Stage, type StageCamera, type StageScene, type SmallFigure, type Vec3 } from "../../../renderer/src/index.ts";
   import { faceUnder, skyStore, type KeptSky, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { fromSystemScene, placedBodies } from "../../system-3d/src/bodies.ts";
@@ -149,7 +150,8 @@
     const s = look.surface;
     if (!c || !s) return null;
     const [e0, e1, z] = axes;
-    const a = look.air;
+    // OB1: the quick first face wears its gas (readRoughWorld) until the full look's air takes its place.
+    const a = look.air ?? (look.surface && look.surface === trueRough.get(key) ? (trueRoughAirs.get(key) ?? null) : null);
     // The camera about the world's own axes, its turn counted from the star's side (true-globe-camera.ts); north up.
     const cam = cameraFrom(sunFrom, axes, lon, lat);
     const dist = reach / (Math.tan(FOV / 2) * FILL);

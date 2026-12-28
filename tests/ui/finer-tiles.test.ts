@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { holdBackground } from "../../packages/ui-contract/src/index.ts";
-import { FINER_BATCH, IDLE_MS, SLOW_MS, TOO_SLOW_MS, WARM_LEVEL, finerSettled, finerTiles, FOCUS_PX, groundDepth, setGroundHost, keepSystem, mayReadAhead, noteInput, onFinerDropped, resetFiner, wantFiner, finerNotWanted } from "../../packages/views/body/src/finer-tiles.ts";
+import { FINER_BATCH, IDLE_MS, SLOW_MS, TOO_SLOW_MS, WARM_LEVEL, finerSettled, finerTiles, FOCUS_PX, groundDepth, setGroundHost, keepSystem, mayReadAhead, noteInput, readingInView, onFinerDropped, resetFiner, wantFiner, finerNotWanted } from "../../packages/views/body/src/finer-tiles.ts";
 import { faceDirection } from "../../packages/renderer/src/texture-ladder.ts";
 import type { SurfaceTile } from "../../packages/ui-contract/src/index.ts";
 
@@ -109,6 +109,15 @@ test("a world off screen has its first face read only when the page is quiet and
   assert.equal(mayReadAhead(), false, "one hold let go twice still leaves the other");
   b();
   assert.equal(mayReadAhead(), true, "every hold let go");
+  // OB1: a world in view having its first face read holds the worlds ahead as well.
+  const one = readingInView();
+  const two = readingInView();
+  assert.equal(mayReadAhead(), false, "a first face in view is being read");
+  one();
+  one();
+  assert.equal(mayReadAhead(), false, "one read ended twice still leaves the other");
+  two();
+  assert.equal(mayReadAhead(), true, "both first faces are in");
 });
 
 test("a world zoomed in on reads one level deeper than its pixels want, except on Light", async () => {
