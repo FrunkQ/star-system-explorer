@@ -3,7 +3,7 @@
 // this file has no static import of the generated wasm glue.
 import type { Request, Response } from "../../contracts/src/index.ts";
 import type { FromWorker, Port, ToWorker } from "./messages.ts";
-import { provideBuiltin, provideWanted, readBuiltin, type BuiltinGlue, type OnDemandGlue } from "./builtin.ts";
+import { provideBuiltin, provideWanted, readBuiltin, readIndex, type BuiltinGlue, type OnDemandGlue } from "./builtin.ts";
 import { keptBudget } from "./budget.ts";
 
 interface KernelLike {
@@ -43,9 +43,13 @@ async function serve(port: Port) {
     if (m.kind === "init") {
       try {
         // BP1: the built-in packs download while the kernel compiles, and are handed over before it makes anything.
-        const files = readBuiltin(m.jsUrl);
+        const index = readIndex(m.jsUrl);
+        const files = readBuiltin(m.jsUrl, index);
         files.catch(() => {}); // reported below, once the kernel says it needs them
-        const glue = await import(m.jsUrl);
+        // A site names its kernel by its hash in that index; a kernel handed over as bytes, or not hashed, is the pair at jsUrl.
+        const named = m.wasmBytes ? undefined : (await index).kernel;
+        const glued = import(named ? new URL(named.glue, m.jsUrl).href : m.jsUrl);
+        glued.catch(() => {}); // reported where it is awaited
         // The build id is the hash of the very bytes compiled: given bytes are hashed as they are; otherwise the wasm is
         // fetched once and the response cloned, one copy to streaming compile, one to the hash.
         let build: Promise<string>;
@@ -54,11 +58,15 @@ async function serve(port: Port) {
           build = buildId(m.wasmBytes);
           source = m.wasmBytes;
         } else {
-          const res = await fetch(new URL("sse_wasm_bg.wasm", m.jsUrl));
+          const res = await fetch(new URL(named?.wasm ?? "sse_wasm_bg.wasm", m.jsUrl));
+          if (!res.ok) throw new Error(`the kernel did not download (${res.status}); reload the page`);
           build = res.clone().arrayBuffer().then(buildId);
           source = res;
         }
+        const glue = await glued;
         const exports = await glue.default({ module_or_path: source });
+        // Wherever it came from (the site, its bucket, a cache), it runs only if it is the very kernel this site names.
+        if (named && (await build) !== named.sha256) throw new Error("the kernel did not arrive as it was built; reload the page");
         memory = exports?.memory;
         if (JSON.parse((glue as BuiltinGlue).builtin_missing()).length) provideBuiltin(glue as BuiltinGlue, (await files).texts);
         // L7: older glue (or a test kernel) may lack the on-demand pair; then nothing is fetched later.

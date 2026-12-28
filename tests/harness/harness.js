@@ -27,7 +27,7 @@ async function main() {
     w.onerror = (e) => (w.terminate(), fail(new Error(e.message || "the hash worker failed")));
     w.postMessage(KERNEL);
   });
-  const kernel = kernelCheck();
+  const kernel = kernelCheck(hashes);
   const golden = await (await fetch("./pkg/golden.json", { cache: "no-store" })).json();
   const done = await hashes;
   const report = JSON.parse(done.report);
@@ -163,7 +163,7 @@ async function enginesCheck(engines) {
   return bad.length === 0;
 }
 
-async function kernelCheck() {
+async function kernelCheck(hashes) {
   const { KernelClient, browserPort, runContract } = await import("./pkg/client/index.js");
   const get = async (p, as = "json") => { const r = await fetch(p, { cache: "no-store" }); return as === "json" ? r.json() : r.text(); };
   const names = await get("./pkg/fixtures/packs.json");
@@ -193,7 +193,9 @@ async function kernelCheck() {
   };
   // One core for the core run and one for the hash worker beside it; the rest, up to three, for the areas.
   const lanes = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 2));
-  const [got] = await Promise.all([runContract(client, requests, packs), ...Array.from({ length: lanes }, lane)]);
+  // Those two cores each take up an area once their own work is done, if any is left.
+  const core = runContract(client, requests, packs);
+  const [got] = await Promise.all([core, core.then(lane), hashes.then(lane, () => {}), ...Array.from({ length: lanes }, lane)]);
   const bad = got.map((l, i) => (l === golden[i] ? -1 : i)).filter((i) => i >= 0);
   for (const b of areaBad) bad.push(...b);
   const ok = bad.length === 0 && got.length === golden.length;
