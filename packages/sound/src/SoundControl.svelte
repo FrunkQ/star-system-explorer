@@ -126,7 +126,7 @@
       <div class="phead"><span class="k">Sound</span><button type="button" class="pclose" aria-label="Close sound" data-panel-close onclick={close}>×</button></div>
       <label class="check"><input type="checkbox" checked={st.on} onchange={(e) => turn(e.currentTarget.checked)} /> Sound on</label>
       {#if silent}<p class="note" role="alert">{silent}</p>{/if}
-      {#each problems as p (p)}<p class="note" role="alert">Recipe refused: {p}</p>{/each}
+      {#each problems as p}<p class="note" role="alert">Recipe refused: {p}</p>{/each}
       <label>Device sound tier
         <select bind:value={st.tier} aria-label="Device sound tier">
           <option value="silent">Silent</option>

@@ -375,7 +375,7 @@
         {onpointermove}
       >
         <div class="line"></div>
-        {#each tk as t (t.at)}
+        {#each tk as t}
           <div class="tick" class:major={t.major} style="left: {pct(t.at)}"></div>
           {#if t.label && !compact && t.at > w.from && t.at < w.to}<div class="tl" style="left: {pct(t.at)}" aria-hidden="true">{t.label}</div>{/if}
         {/each}

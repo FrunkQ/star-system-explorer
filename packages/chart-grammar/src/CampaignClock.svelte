@@ -181,7 +181,7 @@
       <div class="due rest" data-clock-due aria-label="What is due">
         <span class="due-label">Due</span>
         <span class="due-line" title="The next {spanWords(toYr(dueWindowS), cal)}">
-          {#each due as d (d.mark.source + d.mark.at_s)}
+          {#each due as d}
             <button type="button" class="tick" style:left="{d.x * 100}%" data-due-tick={d.mark.kind} aria-label="{d.mark.why}, in {spanWords(toYr(d.ahead_s), cal)}" title="{d.mark.why}, in {spanWords(toYr(d.ahead_s), cal)}" onclick={() => (picked = picked === d ? null : d)}></button>
           {/each}
           {#if picked}

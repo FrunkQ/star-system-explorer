@@ -174,7 +174,7 @@
 
     {#each roll?.groups ?? [] as g (g.key)}
       <h3 class="eyebrow place" data-rollcall-place={g.label}>{g.label}</h3>
-      {#each g.crafts as c (c.name + (c.on ?? ""))}
+      {#each g.crafts as c}
         <div class="craft" class:pencil={c.mark === "estimated"} data-rollcall-craft={c.name}>
           <div class="craft-line">
             <span class="craft-name">{c.name}</span>

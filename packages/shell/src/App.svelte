@@ -3398,7 +3398,7 @@
   {#if !screen}
     <main class="problem">
       <h2>The workspace document is not valid</h2>
-      <ul>{#each badScreens as e (e)}<li>{e}</li>{/each}</ul>
+      <ul>{#each badScreens as e}<li>{e}</li>{/each}</ul>
     </main>
   {:else if failure}
     <main class="problem" role="alert">

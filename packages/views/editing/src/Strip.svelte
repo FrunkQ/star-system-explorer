@@ -241,11 +241,11 @@
   >
     <div class="line"></div>
     {#if domain.zero}<span class="none" style="left: 0">none</span>{/if}
-    {#each placed as d (d.label)}
+    {#each placed as d}
       <span class="dot" class:here={d.from === "here"} style="left: {d.pos * 100}%" title={`${d.label}: ${d.text}`} data-dot={d.label}></span>
       {#if d.named}<span class="dot-label" class:here={d.from === "here"} style="left: {d.pos * 100}%">{d.label}</span>{/if}
     {/each}
-    {#each labelled as { m, wall, p, row } (m.says)}
+    {#each labelled as { m, wall, p, row }}
       <span class="tick" class:wall style="left: {p * 100}%" data-tick={m.says}></span>
       <span class="tick-label" class:wall style="left: {p * 100}%; top: {labelTop + row * 12}px; transform: translateX({p < 0.1 ? 0 : p > 0.9 ? -100 : -50}%)">{m.says}</span>
     {/each}

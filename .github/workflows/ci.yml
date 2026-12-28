@@ -216,6 +216,8 @@ jobs:
       - run: node tests/ui/flight.e2e.mjs --screens ui-screens
       - run: node tests/ui/computer.e2e.mjs --screens ui-screens
       - run: node tests/ui/by-hand.e2e.mjs --screens ui-screens/by-hand
+      # Two worlds of one name: every strip still opens, and again after a reload.
+      - run: node tests/ui/same-names.e2e.mjs
       - run: node tests/ui/ground-built.e2e.mjs --screens ui-screens/ground-built
       # What the table is sent of a thing the game master keeps to themselves, read off the wire.
       - run: node tests/ui/placed-secret.e2e.mjs --screens ui-screens/placed-secret

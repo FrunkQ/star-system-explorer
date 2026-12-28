@@ -133,7 +133,7 @@
     <span class="what">{name}</span>
     <span class="track" role="progressbar" aria-label="Along the route" aria-valuemin="0" aria-valuemax="100" aria-valuenow={frame ? Math.round(frame.along * 100) : 0}>
       {#if plan}
-        {#each plan.events as e (`${e.at_s}:${e.kind}:${e.words}`)}<span class="tick" style:left={tickAt(e.at_s)} title={stopCaption({ events: [e] }, "captions")} data-ride-event={e.kind}></span>{/each}
+        {#each plan.events as e}<span class="tick" style:left={tickAt(e.at_s)} title={stopCaption({ events: [e] }, "captions")} data-ride-event={e.kind}></span>{/each}
         <span class="now" style:left={frame ? `${frame.along * 100}%` : "0%"}></span>
       {/if}
     </span>

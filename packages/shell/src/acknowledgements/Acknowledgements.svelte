@@ -107,7 +107,7 @@
 
     <section id="data" aria-labelledby="data-title">
       <h2 id="data-title">Data and settings</h2>
-      {#each credits.packs as p (p.name)}
+      {#each credits.packs as p}
         <h3>{p.name}</h3>
         <ul>{#each p.credits as c, i (i)}{@const href = c.url ? safeHref(c.url) : null}<li>{@render linked(c.text)}{#if href}{" "}<a {href} target="_blank" rel="noopener noreferrer">{c.url}</a>{/if}</li>{/each}</ul>
         {#if p.notice}<p class="notice">{p.notice}</p>{/if}
@@ -128,7 +128,7 @@
       {#each [false, true] as kernel (kernel)}
         <h3>{kernel ? "In the physics kernel" : "On the page"}</h3>
         <ul class="libs">
-          {#each credits.software.filter((s) => !!s.kernel === kernel) as s (s.name)}
+          {#each credits.software.filter((s) => !!s.kernel === kernel) as s}
             {@const href = s.url ? safeHref(s.url) : null}
             <li>{#if href}<a {href} target="_blank" rel="noopener noreferrer">{s.name}</a>{:else}{s.name}{/if} <span class="muted">{s.licence}</span>{#if s.text}<details><summary>Its licence</summary><pre>{s.text}</pre></details>{/if}</li>
           {/each}

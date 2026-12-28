@@ -736,7 +736,7 @@
       <main class="problem off" data-screens-off><p>The game master has the screens off for now.</p></main>
     {/if}
   {:else if (checked && !checked.ok) || sceneErrors.length}
-    <main class="problem" role="alert"><h2>This screen cannot be shown</h2><ul>{#each [...(checked && !checked.ok ? checked.errors : []), ...sceneErrors] as e (e)}<li>{e}</li>{/each}</ul></main>
+    <main class="problem" role="alert"><h2>This screen cannot be shown</h2><ul>{#each [...(checked && !checked.ok ? checked.errors : []), ...sceneErrors] as e}<li>{e}</li>{/each}</ul></main>
   {:else if !scene || !checked?.ok}
     <main class="problem" aria-busy="true"><p data-join-words>{say(words.waiting)}</p><p class="alpha" data-alpha>An alpha preview of what is coming. To use Star System Explorer for real today, use <a href={V3_URL} target="_blank" rel="noopener">version 3 ›</a></p></main>
   {:else}

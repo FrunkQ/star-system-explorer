@@ -55,7 +55,7 @@
             <HeatKey />
           {:else if recipe.channels.length}
             <ul class="channels">
-              {#each recipe.channels as c (c.label)}<li><span class="sw" style="background:{c.colour}"></span>{c.label}</li>{/each}
+              {#each recipe.channels as c}<li><span class="sw" style="background:{c.colour}"></span>{c.label}</li>{/each}
             </ul>
           {/if}
           <p class="note">{recipe.why}</p>
