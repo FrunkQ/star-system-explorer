@@ -10,6 +10,7 @@
 </script>
 
 <script lang="ts">
+  import { untrack } from "svelte";
   import { sayNumber, sayText, type CraftLimits, type ShipNow, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { hangingHeading, partMiddles, type SpaceModel } from "../../../renderer/src/index.ts";
   import { counting, startCount, stopCount } from "./countdown.svelte.ts";
@@ -34,12 +35,15 @@
 
   /** The ship's build in the state it stands in, measured once a press needs it. */
   const build = async (at_s: number): Promise<SpaceModel | null> => (await models.of(session, system, [ship.construct], at_s)).get(ship.construct) ?? null;
+  // Read once each time it is opened. The craft here come fresh with every tick of the clock, and reading again on each
+  // would never finish on a machine slower than the clock, with the button waiting on it.
+  const asked = $derived(open && !broken && !ship.held ? ship.construct : null);
   $effect(() => {
-    const id = ship.construct;
-    if (!open || broken || ship.held) return;
+    const id = asked;
+    if (!id) return;
     let on = true;
     limits = null;
-    void (async () => {
+    void untrack(async () => {
       const at_s = secondsNow(ws.time!.now_s);
       const m = await build(at_s);
       if (!on) return;
@@ -48,7 +52,7 @@
       if (!on) return;
       if (r.ok) limits = r.limits;
       else note = r.message;
-    })();
+    });
     return () => (on = false);
   });
   const weak = $derived(limits?.joints[0]);
