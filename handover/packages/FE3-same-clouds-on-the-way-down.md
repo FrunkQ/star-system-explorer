@@ -49,3 +49,39 @@ shower's cloud over any site whose cell had rain that day, however little: the a
   the site; the Amazon (7.7 and 9.3), the Congo (12.4) and London (3.3 to 8.9) are fully overcast at the site and raining.
 - Left: looks other than True, and players' screens, have no table. They keep the old deck, whose highest lump is over
   the site, so they rain whenever the kernel has any.
+
+## FE3c: one cloud base, and one answer for the card and the sky (27 Dec 2026)
+
+Found by "Build space centres for every pack": over the Cape on 15 July 1969 the card said clear sky and the landing drew
+a closed grey deck from the ground up. Three causes.
+
+- **No base.** The weather field gave each cloud the bottom of its slice of air (0 m for the lowest). The card already
+  worked out where rising air drops the world's own vapour. That sum is now `RuleBlock::cloud_base_m`, used by the field,
+  the patch and the card alike: about 430 m as Earth's mean, 472 m at the Cape. Any world, any condensable.
+- **No map.** The field was read with no land or sea, so the subtropical sea's low cloud lay over land too. `field`,
+  `patch`, `place`, `report` and `column` now read the world's own land (`sse_surface::kept::BroadMap`): the measured map,
+  or the heights the climate's own land and coasts already come from. A card's site keeps its own height and shore.
+- **Too coarse at a coast.** The orbit picture's texels are 2.8 degrees wide, so the Cape still stood under the sea's
+  cloud. The table round a site now takes the site's own cover and depth there (fudge FE3c-site-cloud).
+
+**W7c changed.** W7c put the marine deck only over upwelling water. With the map in, that left Earth's seas too clear, so
+the deck now lies over all the sea under the sinking air: the rule worlds without a map have always had, kept off the
+land. Upwelling still cools the water. No number is new or changed. The strength, place and width of the deck are the
+pack's and the world's own Hadley edge, sea, rain and condensable; the 0.35 and the 8 and 7 degrees are the old stand-ins.
+
+| Earth, mean of 12 dates | Land | Sea | World |
+|---|---|---|---|
+| MODIS (King et al. 2013, doi:10.1109/TGRS.2012.2227333) | 55% | 72% | 67% |
+| Before | 57% | 62% | 60% |
+| Map, W7c's deck as it was | 55% | 58% | 57% |
+| Map, deck over all the subtropical sea (built) | 55% | 64% | 61% |
+
+The W7c test asked for no deck in mid-ocean. It now asks for one deck over all three seas and 0.25 less cloud on the land
+between, and that the cold water is off the right coast on both spins. New: `a_picture_and_a_card_give_one_cloud_from_one_base`.
+
+- A slope's cloud is called nimbostratus only where the slope makes most of it: a plain's near-level ground renamed it.
+- Cost: a full read of Earth's cloud takes about 0.25 s more (2.7 to 2.9 s first, 1.9 to 2.2 s after).
+- **Open fault:** cloud off Peru (28%) and Namibia (16%) is far too thin for coasts known for their decks. It was so before
+  (26% and 14%). Not tuned here.
+  `west_coast_deck_scoreboard` (sse-weather, ignored, never a gate) prints the old W7c comparison: the west coast leads by
+  0.00 where W7c asked for 0.15. Alex chose this on 28 Dec 2026: relax the test, keep the gap on show.

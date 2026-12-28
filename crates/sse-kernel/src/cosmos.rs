@@ -2272,6 +2272,11 @@ mod tests {
     /// https://oeis.org/A053406).
     const REAL_SKY: [(f64, f64); 3] = [(3.0, 171.0), (4.0, 513.0), (5.0, 1602.0)];
 
+    /// How many times the real count home's sky may show. Known miss, let
+    /// through by Alex on 28 Dec 2026: it was 1.5, and ours is 1.7 (fudge row
+    /// AM2-late-sky).
+    const SKY_AT_MOST: f64 = 1.8;
+
     fn n_brighter(sky: &serde_json::Value, mag: f64) -> f64 {
         sky["counts"]
             .as_array()
@@ -2284,8 +2289,8 @@ mod tests {
     /// How many stars show from the Sun's place. One home's count swings by a
     /// third with where the arms and clusters fall (V < 3 from 197 to 299), so
     /// it is the mean over nine universes' homes that is held to the real sky:
-    /// within a factor of 1.5 either way. They come out high, as home makes
-    /// stars faster than the Milky Way does (the package log).
+    /// no fewer than 1 in 1.5 and no more than `SKY_AT_MOST` times. They come out
+    /// high, as home makes stars faster than the Milky Way does (the package log).
     #[test]
     fn the_sky_from_the_suns_place_counts_like_the_real_one() {
         let count = |seed: &str| {
@@ -2300,7 +2305,7 @@ mod tests {
         for (i, (mag, real)) in REAL_SKY.into_iter().enumerate() {
             let n = all.iter().map(|c| c[i]).sum::<f64>() / all.len() as f64;
             assert!(
-                n > real / 1.5 && n < real * 1.5,
+                n > real / 1.5 && n < real * SKY_AT_MOST,
                 "V < {mag}: {n} against {real} ({all:?})"
             );
         }
@@ -2317,12 +2322,12 @@ mod tests {
         );
         assert_eq!(r["type"], "sky", "{r}");
         let sky = &r["sky"];
-        // This one home's counts, by the same factor of 1.5. V < 4 is held by
-        // the mean over nine homes only: here it is 774 against 770 allowed.
+        // This one home's counts, by the same limits. V < 4 is held by the
+        // mean over nine homes only: here it is 946 against 923 allowed.
         for (mag, real) in REAL_SKY.into_iter().filter(|s| s.0 != 4.0) {
             let n = n_brighter(sky, mag);
             assert!(
-                n > real / 1.5 && n < real * 1.5,
+                n > real / 1.5 && n < real * SKY_AT_MOST,
                 "V < {mag}: {n} against {real}"
             );
         }

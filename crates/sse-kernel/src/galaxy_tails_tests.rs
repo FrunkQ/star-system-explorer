@@ -79,10 +79,10 @@ fn tails_stay_when_a_galaxy_is_opened() {
     // The last two have a small galaxy still circling, once told as all tail.
     for (of, at, is) in [
         ("g3", "30.31.30/halo:1", "tails"),
-        ("g3", "30.32.30/halo:0", "tails"),
+        ("g3", "32.33.32/halo:1", "tails"),
         ("g3", "31.30.30/halo:3", "tails"),
         ("h2", "31.32.14/halo:5", "torn dwarf"),
-        ("h2", "30.33.28/halo:4", "quiet"),
+        ("h2", "32.30.29/halo:2", "quiet"),
     ] {
         send(&mut k, json!({"op":"open_universe","id":of,"seed":of}));
         let at = format!("u:{of}/cell:{at}");
@@ -111,7 +111,7 @@ fn a_tail_tells_its_dwarf() {
     send(&mut k, json!({"op":"open_universe","id":"h2","seed":"h2"}));
     let r = send(
         &mut k,
-        json!({"op":"galaxy_tails","address":"u:h2/cell:31.31.33/halo:1","over_msun":1e8}),
+        json!({"op":"galaxy_tails","address":"u:h2/cell:31.31.30/halo:0","over_msun":1e8}),
     );
     let all = r["tails"]["meetings"].as_array().unwrap().iter();
     let discs = all.flat_map(|m| m["discs"].as_array().unwrap());

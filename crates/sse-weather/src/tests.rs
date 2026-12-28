@@ -124,10 +124,12 @@ fn the_ground_and_the_sky_read_one_climate() {
             &ss,
             &sv.envelope,
             &seed,
-            body.age_gyr,
             body.oceans,
             &opts.extra(Some(rot)),
-            None,
+            &|| {
+                let orbit = sse_surface::detail::orbit_settings(&ss);
+                sse_surface::kept::plates(&orbit.plates, &sv.envelope, &seed, body.age_gyr)
+            },
             None,
         );
         let (c, _) = crate::conditions::from_surface(&ss, &body, &sv.envelope, &x);
@@ -483,11 +485,12 @@ impl crate::formations::Terrain for Continent {
     }
 }
 
-/// W7c: marine decks sit over the cold water off a coast lying to the
-/// spin's east (eastern-boundary upwelling), not off the far shore; on a
-/// backward-spinning world they swap sides.
+/// W7c and FE3: marine decks lie over the sea under the sinking air, near a
+/// coast and far from one, and never over the land between; the water is cold
+/// off a coast lying to the spin's east (eastern-boundary upwelling), not off
+/// the far shore, and on a backward-spinning world the two swap sides.
 #[test]
-fn marine_decks_sit_over_upwelling_coasts_and_flip_with_the_spin() {
+fn marine_decks_lie_over_the_sea_and_cold_water_flips_with_the_spin() {
     let b = block();
     // The deck is a matter of the average cover: the day's pattern (W-synoptic) is
     // switched off here by making every cell's edge infinitely soft.
@@ -501,17 +504,18 @@ fn marine_decks_sit_over_upwelling_coasts_and_flip_with_the_spin() {
         (cell.layers[0].cloud_cover, cell.temp_offset_k)
     };
     let e = fixture("Earth");
-    // Off the west coast of the continent (land to the east): deck, cold.
+    // Off the west coast of the continent (land to the east), off its east
+    // coast, mid-ocean, and inland.
     let (west_deck, west_t) = deck(&e, -2.0);
-    // Off its east coast (land to the west): neither.
     let (east_deck, east_t) = deck(&e, 42.0);
-    // Mid-ocean, far from any coast: neither.
-    let (open_deck, _) = deck(&e, -150.0);
-    assert!(
-        west_deck > east_deck + 0.15 && west_deck > open_deck + 0.15,
-        "{west_deck} {east_deck} {open_deck}"
-    );
+    let (open_deck, open_t) = deck(&e, -150.0);
+    let (land_deck, _) = deck(&e, 20.0);
+    for sea in [west_deck, east_deck, open_deck] {
+        assert!(sea > land_deck + 0.25, "{sea} over the sea, {land_deck}");
+        assert!((sea - open_deck).abs() < 0.02, "{sea} {open_deck}");
+    }
     assert!(west_t < east_t - 1.0, "{west_t} {east_t}");
+    assert!(west_t < open_t - 1.0, "{west_t} {open_t}");
     // The far shore's western boundary current runs warm, poleward of the
     // upwelling.
     let p = b.prepare(&e, Date { day: 200.0 });
@@ -523,12 +527,91 @@ fn marine_decks_sit_over_upwelling_coasts_and_flip_with_the_spin() {
     assert!(at(41.0) > at(-120.0) + 1.0, "{} {}", at(41.0), at(-120.0));
     let mut r = e.clone();
     r.rotation_hours = -r.rotation_hours.abs();
-    let (rw, _) = deck(&r, -2.0);
-    let (re, _) = deck(&r, 42.0);
+    let (_, rw) = deck(&r, -2.0);
+    let (_, re) = deck(&r, 42.0);
     assert!(
-        re > rw + 0.15,
+        re < rw - 1.0,
         "a backward spin moves the upwelling: {rw} {re}"
     );
+}
+
+/// A scoreboard row, never a gate: how much more low cloud lies off a cold
+/// west coast than off an east coast or in mid-ocean. W7c asked for 0.15 more
+/// until FE3c laid the deck over all the subtropical sea; the real decks off
+/// Peru and Namibia are far thicker than ours. Run with
+/// `cargo test -p sse-weather west_coast_deck_scoreboard -- --ignored --nocapture`.
+#[test]
+#[ignore = "a scoreboard row, read by hand"]
+fn west_coast_deck_scoreboard() {
+    let mut b = block();
+    b.formations.synoptic.edge_spread = 1.0e9;
+    let e = fixture("Earth");
+    let date = Date { day: 200.0 };
+    let p = b.prepare(&e, date);
+    let lat = p.circ.hadley_edge_deg - 8.0;
+    let deck = |lon: f64| {
+        b.cell_at(&e, &p, date, &[], Some(&Continent), lat, lon)
+            .layers[0]
+            .cloud_cover
+    };
+    let (west, east, open) = (deck(-2.0), deck(42.0), deck(-150.0));
+    println!(
+        "west coast deck scoreboard: west {west:.3}, east {east:.3}, mid-ocean {open:.3}; \
+         west leads by {:.3} (W7c asked for 0.15)",
+        west - east.max(open)
+    );
+}
+
+/// FE3: the picture from orbit and a place's card give one cloud: the same
+/// share, from the same base, where rising air drops the world's own vapour.
+#[test]
+fn a_picture_and_a_card_give_one_cloud_from_one_base() {
+    let b = block();
+    let date = Date { day: 200.0 };
+    let mut lifted = 0;
+    for world in ["Earth", "Titan", "Fast-spinning Earth"] {
+        let c = fixture(world);
+        let tile = b.field_with(
+            &c,
+            date,
+            TileKey::new(0, 0, 0, 0).unwrap(),
+            12,
+            &[],
+            Some(&Continent),
+        );
+        for cell in &tile.cells {
+            let (p, _) = crate::place::place(
+                &b,
+                &c,
+                date,
+                cell.lat_deg,
+                cell.lon_deg,
+                None,
+                &[],
+                Some(&Continent),
+            );
+            for (l, k) in cell
+                .layers
+                .iter()
+                .filter(|l| l.cloud_cover >= 0.05)
+                .zip(&p.now.clouds)
+            {
+                assert_eq!((l.cloud_cover, l.base_m), (k.cover, k.base_m), "{world}");
+            }
+            let low = &cell.layers[0];
+            if low.cloud_cover >= 0.05 && world == "Earth" {
+                assert!(
+                    low.base_m > 50.0 && low.base_m < low.top_m,
+                    "{} at {} {}",
+                    low.base_m,
+                    cell.lat_deg,
+                    cell.lon_deg
+                );
+                lifted += 1;
+            }
+        }
+    }
+    assert!(lifted > 40, "{lifted} low clouds met");
 }
 
 #[test]

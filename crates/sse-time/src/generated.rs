@@ -105,16 +105,11 @@ pub fn planet_spec(
         360.0 * u(1),
         inclination_scale_deg() * m::sqrt(-2.0 * m::ln(u(0))),
     ]);
-    let mass_me = w.mass_earth
-        + if w.envelope == Envelope::Giant {
-            p.gas
-        } else {
-            0.0
-        };
     PlanetSpec {
         name: p.address.to_string(),
         address: p.address.to_string(),
-        mass_me,
+        // The whole world, its gas counted in (`early_life`).
+        mass_me: w.mass_earth,
         a_au: p.a_au,
         e: p.e.clamp(0.0, 0.9),
         i_deg,
