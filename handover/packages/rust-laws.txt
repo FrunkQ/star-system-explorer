@@ -114,7 +114,7 @@ crates/sse-cosmos/src/feed.rs::drive
 crates/sse-cosmos/src/feed.rs::step
 crates/sse-cosmos/src/feed.rs::strength_at
 crates/sse-cosmos/src/galaxy.rs::eta
-crates/sse-cosmos/src/galaxy.rs::evolve_feeding
+crates/sse-cosmos/src/galaxy.rs::grow
 crates/sse-cosmos/src/galaxy.rs::time_table
 crates/sse-cosmos/src/galaxy.rs::virial
 crates/sse-cosmos/src/galaxy_events.rs::aimed_along

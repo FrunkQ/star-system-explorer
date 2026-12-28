@@ -375,7 +375,82 @@ pub fn evolve_feeding(
     feed: Option<(&crate::feed::ResponseParams, &[crate::feed::Arrival])>,
     turns: Option<&dyn Fn(f64) -> f64>,
 ) -> Galaxy {
-    let table = time_table(c, p.z_start);
+    let life = grow(&time_table(c, p.z_start), c, p, halo, edits, feed, turns);
+    let now_state = life.now;
+    let disc_mass = (now_state.stars - now_state.bulge) + now_state.gas;
+    // The rotation curve now (DM4), and its peak for the bar test.
+    let structure = crate::structure::Structure::new(
+        c,
+        &p.structure,
+        &|z| halo.mass_at(z),
+        &now_state,
+        1.0 / (1.0 + now_state.z),
+    );
+    let rotation = crate::structure::curve_table(&structure);
+    let v_max = rotation.iter().map(|e| e.1).fold(0.0, f64::max);
+    let firm = crate::landing::Laws::held().steadiness(
+        v_max,
+        disc_mass.max(1.0),
+        now_state.disc_kpc.max(1.0e-3),
+    );
+    let barred = firm < p.bar_threshold;
+    let morphology = classify(&now_state, barred);
+    Galaxy {
+        halo: halo.address.clone(),
+        history: life.history,
+        now: now_state,
+        morphology,
+        barred,
+        active_nuclei: life.active_nuclei,
+        inflow: life.inflow,
+        returned: life.returned,
+        hot_gas: life.hot_gas,
+        landed_kpc: life.landed_kpc,
+        ring_unit_kpc: life.ring_unit_kpc,
+        step_gyr: life.dt,
+        t_start_gyr: life.t0,
+        rotation,
+        growth: Some(std::sync::Arc::new(crate::arms::Growth::new(
+            c,
+            &p.structure,
+            halo,
+            life.arm_discs,
+        ))),
+        assembled: life.assembled,
+        ejected_now: life.ejected_now,
+    }
+}
+
+/// A galaxy's life, step by step, before anything is read off how it ended:
+/// its rotation, its shape and its arms.
+pub(crate) struct Life {
+    pub history: Vec<GalaxyState>,
+    pub now: GalaxyState,
+    /// Gas thrown out by winds and not yet back, now (solar masses).
+    pub ejected_now: f64,
+    active_nuclei: Vec<(f64, f64)>,
+    inflow: Vec<f64>,
+    returned: Vec<f64>,
+    hot_gas: Vec<f64>,
+    landed_kpc: Vec<f64>,
+    ring_unit_kpc: f64,
+    /// The first date, and the step between two, as `table` counts them.
+    t0: f64,
+    dt: f64,
+    arm_discs: Vec<(GalaxyState, Option<f64>)>,
+    assembled: Option<crate::feed::Assembled>,
+}
+
+/// Grow one galaxy in its halo, on a `time_table` from `p.z_start`.
+pub(crate) fn grow(
+    table: &[(f64, f64)],
+    c: &Cosmology,
+    p: &GalaxyParams,
+    halo: &Halo,
+    edits: &[Edit],
+    feed: Option<(&crate::feed::ResponseParams, &[crate::feed::Arrival])>,
+    turns: Option<&dyn Fn(f64) -> f64>,
+) -> Life {
     let t0 = table[0].0;
     let now = c.p.now_gyr;
     let dt = p.step_myr / 1000.0;
@@ -445,9 +520,9 @@ pub fn evolve_feeding(
     let mut state = None;
     for k in 0..n {
         let t = t0 + dt * f64::from(k);
-        let a = a_of_t(&table, t);
+        let a = a_of_t(table, t);
         let z = 1.0 / a - 1.0;
-        let a1 = a_of_t(&table, t + dt);
+        let a1 = a_of_t(table, t + dt);
         let mh = halo.mass_at(z);
         let dmh = (halo.mass_at(1.0 / a1 - 1.0) - mh).max(0.0);
         let (r_vir, v_c) = p.virial(c, mh, a);
@@ -686,47 +761,23 @@ pub fn evolve_feeding(
         }
         state = Some(st);
     }
-    let now_state = state.expect("at least one step");
-    let disc_mass = (now_state.stars - now_state.bulge) + now_state.gas;
-    // The rotation curve now (DM4), and its peak for the bar test.
-    let structure = crate::structure::Structure::new(
-        c,
-        &p.structure,
-        &|z| halo.mass_at(z),
-        &now_state,
-        1.0 / (1.0 + now_state.z),
-    );
-    let rotation = crate::structure::curve_table(&structure);
-    let v_max = rotation.iter().map(|e| e.1).fold(0.0, f64::max);
-    let firm = laws.steadiness(v_max, disc_mass.max(1.0), now_state.disc_kpc.max(1.0e-3));
-    let barred = firm < p.bar_threshold;
-    let morphology = classify(&now_state, barred);
-    Galaxy {
-        halo: halo.address.clone(),
+    Life {
         history,
-        now: now_state,
-        morphology,
-        barred,
+        now: state.expect("at least one step"),
+        ejected_now: ejected,
         active_nuclei: agn,
         inflow: inflow_steps,
         returned: returned_steps,
         hot_gas,
         landed_kpc: landed,
         ring_unit_kpc: ring_unit,
-        step_gyr: dt,
-        t_start_gyr: t0,
-        rotation,
-        growth: Some(std::sync::Arc::new(crate::arms::Growth::new(
-            c,
-            &p.structure,
-            halo,
-            arm_discs,
-        ))),
+        t0,
+        dt,
+        arm_discs,
         assembled: feeding.map(|f| crate::feed::Assembled {
             moves: moves.unwrap_or_default(),
             ..f.finish()
         }),
-        ejected_now: ejected,
     }
 }
 

@@ -15,7 +15,8 @@
 //! really had is the full working's. What that costs is measured in `estimate_tests.rs`, and is the
 //! "about" to show beside an estimate.
 
-use crate::galaxy::{evolve, GalaxyParams, GalaxyState};
+use crate::cosmology::Cosmology;
+use crate::galaxy::{grow, time_table, GalaxyParams, GalaxyState};
 use crate::haloes::{Halo, Haloes};
 use crate::supply::Supply;
 use sse_core::math as m;
@@ -65,7 +66,14 @@ pub struct Shares {
 impl Template {
     /// The mean galaxies of a halo of `mass` starved at the grid's `i`th date.
     // plumbing: the full working, run at each spin.
-    fn new(hs: &Haloes, gp: &GalaxyParams, mass: f64, i: usize, row: u32) -> Self {
+    fn new(
+        hs: &Haloes,
+        gp: &GalaxyParams,
+        table: &[(f64, f64)],
+        mass: f64,
+        i: usize,
+        row: u32,
+    ) -> Self {
         let supply = Supply::starved_at(hs.cosmo, hs.web, mass, STARVED_Z[i]);
         let mut pasts = vec![];
         for p in 0..PASTS {
@@ -75,7 +83,7 @@ impl Template {
         }
         Template {
             half_a: 1.0 / (1.0 + pasts[0].z_half),
-            by_spin: spins(hs).map(|spin| Grown::new(hs, gp, &pasts, spin)),
+            by_spin: spins(hs).map(|spin| Grown::new(hs.cosmo, gp, table, &pasts, spin)),
         }
     }
 }
@@ -90,13 +98,19 @@ fn spins(hs: &Haloes) -> [f64; 2] {
 impl Grown {
     /// The mean galaxy of a halo with each of these pasts, turning so fast.
     // plumbing: the full working, run and averaged.
-    fn new(hs: &Haloes, gp: &GalaxyParams, pasts: &[Halo], spin: f64) -> Self {
+    fn new(
+        c: &Cosmology,
+        gp: &GalaxyParams,
+        table: &[(f64, f64)],
+        pasts: &[Halo],
+        spin: f64,
+    ) -> Self {
         let each = 1.0 / pasts.len() as f64;
         let (mut line, mut thrown_out) = (vec![], 0.0);
         for h in pasts {
             let mut h = h.clone();
             h.spin = spin;
-            let g = evolve(hs.cosmo, gp, &h);
+            let g = grow(table, c, gp, &h, &[], None, None);
             thrown_out += g.ejected_now / g.now.halo.max(1.0) * each;
             if line.is_empty() {
                 line = vec![Shares::default(); g.history.len()];
@@ -163,10 +177,12 @@ impl Estimates {
     pub fn new(hs: &Haloes, gp: &GalaxyParams, lo: f64, hi: f64) -> Self {
         let lm0 = m::log10(lo);
         let n = m::ceil((m::log10(hi) - lm0) / STEP) as u32 + 1;
+        // The dates of a galaxy's life, the same for every one.
+        let table = time_table(hs.cosmo, gp.z_start);
         let rows = (0..n)
             .map(|k| {
                 let mass = m::pow(10.0, lm0 + STEP * f64::from(k));
-                let fed = |i: usize| Template::new(hs, gp, mass, i, k);
+                let fed = |i: usize| Template::new(hs, gp, &table, mass, i, k);
                 (0..STARVED_Z.len()).map(fed).collect()
             })
             .collect();
