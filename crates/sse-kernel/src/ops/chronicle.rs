@@ -377,6 +377,7 @@ impl Kernel {
         let mut now = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
         crate::withdraw::drop_withdrawn(&mut now.facts);
         crate::adopt::with_moons(&mut spec, &now.facts);
+        crate::adopt::with_belt(&mut spec, &now.facts);
         let a: Address = spec
             .system
             .parse()
@@ -409,7 +410,7 @@ impl Kernel {
             .map_err(|e| err("look_ahead", e))?;
         let sp = &look.request.system;
         let date = |age: f64| tb::universe_time(sp, age).s;
-        let events = look
+        let events: Vec<FateEvent> = look
             .run
             .events
             .iter()
@@ -424,7 +425,16 @@ impl Kernel {
                 numbers: e.numbers.clone(),
             })
             .collect();
-        let snapshots = look.run.snapshots.clone();
+        // ND2: said of the ages as they are shown, never kept in the branch,
+        // so a chain edited since is the one that colours them.
+        let mut snapshots = look.run.snapshots.clone();
+        let rained = events.iter().find(|e| e.kind == "pollution");
+        crate::star_light::of_ages(
+            &mut snapshots,
+            sp,
+            rained.map(|e| e.at_s),
+            &look.request.settings,
+        );
         // TP11: what those dates do to each world the universe has on record.
         let set = sse_surface::settings();
         let run = u.runs.get(&sp.system);

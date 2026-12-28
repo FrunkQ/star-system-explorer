@@ -514,3 +514,56 @@ fn a_free_craft_is_told_to_point_and_to_turn_and_goes_on_from_how_it_stands() {
     );
     assert!(r["message"].as_str().unwrap().contains("is held by"), "{r}");
 }
+
+/// Let go between the stars, a craft has no part in what its carrier's engines do next: it drifts on at the speed they
+/// had, and the carrier brakes and arrives without it.
+#[test]
+fn one_let_go_between_the_stars_drifts_on_at_the_speed_its_carrier_had() {
+    let mut k = open();
+    let (c, pc) = (sse_core::sheet::C, sse_core::sheet::PC);
+    const D: i64 = 86_400;
+    // 1 g to 0.8 c, a coast of 1,000 days, 1 g down.
+    let (g, beta) = (9.80665, 0.8);
+    let gamma = 1.0 / 0.6;
+    let burn_s = gamma * beta * c / g;
+    let coast_s = (1000 * D) as f64;
+    let d_pc = (2.0 * (gamma - 1.0) * c * c / g + beta * c * coast_s) / pc;
+    let a = T0 + 10 * D;
+    let b = a + (2.0 * burn_s + coast_s).round() as i64;
+    let leg = json!({ "from_s": a, "to_s": b, "mark": "planned",
+        "state": { "kind": "between_stars", "leg": { "from": "u:sol/sys:a", "to": "u:sol/sys:b", "means": "flight",
+            "from_pc": [1.0, 2.0, 3.0], "to_pc": [1.0, 2.0 + d_pc, 3.0], "distance_pc": d_pc, "peak_beta": beta, "coast": true } } });
+    attach(&mut k);
+    done(
+        &mut k,
+        json!({"op":"commit_flight","construct":BIG,"legs":[leg],"at_s":T0+200}),
+        "flight_committed",
+    );
+    let now = |k: &mut Kernel, who: &str, t: i64| {
+        ask(k, json!({"op":"flight_now","construct":who,"at_s":t}))["now"].clone()
+    };
+    let y = |w: &J| w["at_pc"][1].as_f64().unwrap() - 2.0;
+    let mid = (a + b) / 2;
+    let r = done(
+        &mut k,
+        json!({"op":"release_construct","address":DROP,"push_m_s":0.5,"at_s":mid}),
+        "construct_released",
+    );
+    assert_eq!(r["notes"], json!([]), "{r}");
+    let (big, drop) = (now(&mut k, BIG, mid), now(&mut k, DROP, mid));
+    assert_eq!(big["stage"], "between_stars", "{big}");
+    assert_eq!(drop["stage"], "adrift", "{drop}");
+    assert_eq!(drop["at_pc"], big["at_pc"]);
+    // Its speed is the carrier's and the half metre a second it was pushed off with, no more.
+    let dv = scale(sub(v3(&drop["v_km_s"]), v3(&big["v_km_s"])), 1000.0);
+    assert!((dot(dv, dv).sqrt() - 0.5).abs() < 1e-3, "{dv:?}");
+    // The carrier brakes and arrives; the other is long past.
+    let t = b + 1000 * D;
+    let on = beta * c * (t - mid) as f64 / pc;
+    let far = now(&mut k, DROP, t);
+    assert!((y(&far) - 0.5 * d_pc - on).abs() < 1e-6, "{far}");
+}
+
+fn scale(a: [f64; 3], by: f64) -> [f64; 3] {
+    a.map(|x| x * by)
+}

@@ -123,7 +123,7 @@ export function drawStarNow(face: { width: number; data: Uint8ClampedArray }, ha
   const bigN = Number(conv?.network_cells ?? 0);
   const bigDt = conv && light === "visible" ? bigCellContrast(conv) : 0;
   const bigCells = bigDt > 0 && bigN > 0 && granulesShow(cellsAcross(Math.max(4, bigN)), seenPx) ? { granules: churningBigCells(s.address, bigN, cellT, conv!.supergranule_lifetime_s), dt: bigDt * granulesShown(cellsAcross(Math.max(4, bigN)), seenPx) * averaged(conv!.supergranule_lifetime_s) } : null;
-  drawStar(face, { teff_k: teffNow, spots, lon_deg: lonView - turnAt(s, ask.t), lat_deg: lat, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares, granules, granuleContrast: showCells ? granulesShown(conv!.granules_across, seenPx) * averaged(conv!.granule_lifetime_s) : 1, bigCells, finer, lumps, haze: limbLumps(conv, s.radius) / LUMP_SCALE_HEIGHTS }, disc);
+  drawStar(face, { teff_k: teffNow, left: s.left, spots, lon_deg: lonView - turnAt(s, ask.t), lat_deg: lat, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares, granules, granuleContrast: showCells ? granulesShown(conv!.granules_across, seenPx) * averaged(conv!.granule_lifetime_s) : 1, bigCells, finer, lumps, haze: limbLumps(conv, s.radius) / LUMP_SCALE_HEIGHTS }, disc);
   const boost = flareBoost(s, shown) * pulse.light;
   const discDeg = Math.max(1e-4, ask.disc_deg ?? 0.25);
   const reachDeg = ask.reach_deg ?? haloReachDeg(discDeg);
@@ -136,8 +136,8 @@ export function drawStarNow(face: { width: number; data: Uint8ClampedArray }, ha
   if (halo && light === "visible") {
     const profile = profileFor(discDeg, reachDeg);
     const glare = (ask.exposure ?? 1) * HALO_STRENGTH;
-    drawGlow(halo, { teff_k: teffNow, disc_deg: discDeg, exposure: glare, boost: flareGlow(boost), profile, reach_deg: reachDeg });
-    const rgb = (thermalColour(teffNow).match(/[0-9a-f]{2}/gi) ?? ["ff", "ff", "ff"]).map((h) => decode(parseInt(h, 16) / 255)) as [number, number, number];
+    drawGlow(halo, { teff_k: teffNow, left: s.left, disc_deg: discDeg, exposure: glare, boost: flareGlow(boost), profile, reach_deg: reachDeg });
+    const rgb = (thermalColour(teffNow, s.left).match(/[0-9a-f]{2}/gi) ?? ["ff", "ff", "ff"]).map((h) => decode(parseInt(h, 16) / 255)) as [number, number, number];
     addEjections(halo, ejections, reach, rgb, lat);
     limb = addProminences(halo, prominences, s.radius, reach, lat);
     words.push(narrateGlow(profile, glare, reachDeg));

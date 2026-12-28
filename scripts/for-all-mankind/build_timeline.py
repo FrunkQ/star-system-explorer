@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "store-packs" / "for-all-mankind"
 CRAFT = "fan.for-all-mankind-parts"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 SHOW, OURS, REAL = "authored", "estimated", "recorded"
 SRC = {SHOW: "for-all-mankind", OURS: "estimate", REAL: "gcat"}
 
@@ -442,7 +442,7 @@ def schedule():
     gold.fly("2003-10-07", round_mars, SHOW, "caught; the size of the orbit is ours")
     r2.fly("2003-09-20", {**path, "m0_deg": round(360 - 17 * 0.9856 / 3.295 ** 1.5, 3)}, OURS, "out with the rock, turning it").fly("2003-10-07", round_mars, OURS, "alongside the rock")
     r2.fly("2003-10-20", there)
-    kuz = Craft("kuznetsov-station", "Kuznetsov Station", "assembly:kuznetsov-station", "The mining station on Goldilocks, with about eighty people at work by 2012. It was there by 2012; its first day is ours.", owner="Mars alliance")
+    kuz = Craft("kuznetsov-station", "Kuznetsov Station", "assembly:goldilocks", "The mining station on Goldilocks, with about eighty people at work by 2012. It was there by 2012; its first day is ours.", owner="Mars alliance")
     kuz.first = "2005 Mar  1"
     kuz.dock("2005-03-01", gold, OURS, "on the rock")
 
@@ -510,7 +510,7 @@ OWN_SIZES = {
     "msam-popeye": (12.9, 9.8), "sojourner-class": (52.3, 18.8), "mars-94": (58, 31.8), "north-korean-mars-capsule": (9.7, 11), "hyperion-orbiter": (3.5, 10.4), "hermes-lander": (1.9, 2.8), "unity": (89.2, 56.8), "hopper": (14.1, 8.4), "ranger-1": (70, 39.2),
     "ranger-2": (67, 39.2), "uss-bradford": (121, 56.3), "opef-landing-shuttle": (17.1, 13), "kosmos-1": (59.5, 27.6), "outer-moons-probe": (7.8, 5.4), "mir-1983": (15.2, 27), "phoenix": (135.4, 163.6), "international-space-port": (89, 107.2),
     "jamestown": (13.3, 189.4), "zvezda": (13.8, 109), "mine-357-bravo": (12, 73.2), "chinese-lunar-base": (9.3, 94.3), "happy-valley": (32, 277.9), "helios-mars-base": (18, 78.8), "chollima": (9.3, 106.1), "isn-mars-base": (24, 157.2),
-    "korolev-outpost-one": (24, 86.7), "mars-space-elevator": (92, 120), "goldilocks": (1100, 840), "kuznetsov-station": (33, 44), "sojourner-1": (60, 128.4), "saturn-v-apollo": (109.3, 10.1), "saturn-v-cargo": (104.4, 10.1), "saturn-ib-apollo": (64.2, 7.7),
+    "korolev-outpost-one": (24, 86.7), "mars-space-elevator": (92, 120), "goldilocks": (1100, 654), "sojourner-1": (60, 128.4), "saturn-v-apollo": (109.3, 10.1), "saturn-v-cargo": (104.4, 10.1), "saturn-ib-apollo": (64.2, 7.7),
     "n1": (77.9, 14), "soyuz-rocket": (42, 8.3), "proton": (55.9, 7.4), "space-shuttle-stack": (49.5, 35.4), "energia-buran": (61.3, 34.7), "titan-iiie": (52.2, 9.3),
 }
 
@@ -549,7 +549,7 @@ def build():
     calendar = json.loads((ROOT / "store-packs/sol-today/pack.json").read_text(encoding="utf-8"))["provides"]["other"]["calendar"]
     pack = {
         "format": "sse.pack/2", "id": "fan.for-all-mankind", "version": VERSION, "kind": ["universe"],
-        "requires": [{"id": r, "range": "^0.1"} for r in ("sse.base-sol", "sse.spaceflight-parts", "sse.starship-parts", CRAFT)], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
+        "requires": [{"id": r, "range": "^0.1"} for r in ("sse.base-sol", "sse.spaceflight-parts", "sse.starship-parts", CRAFT)], "suggests": [{"id": "sse.space-centres", "range": "^0.1"}], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
         "provides": {"other": {
             "about": {"label": "For All Mankind", "title": "For All Mankind", "fictional": True,
                       "text": "An unofficial fan pack: the space race that never stopped, on the real Solar System. Set the clock anywhere from 1969 to 2012 and find the ships, stations and bases of the show where they were on that day, as they stood on that day. "

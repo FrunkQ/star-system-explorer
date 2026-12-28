@@ -1,0 +1,25 @@
+{
+ "format": "sse.assembly/1",
+ "id": "cc-vib",
+ "name": "Vertical Integration Building",
+ "about": "Where Titan III and Titan IV were stacked, for a rail ride of kilometres to pads 40 and 41.",
+ "sources": {
+  "wiki-vib": "Wikipedia, Vertical Integration Building: https://en.wikipedia.org/wiki/Vertical_Integration_Building"
+ },
+ "elements": [
+  {
+   "key": "hall",
+   "part": "works-assembly",
+   "placements": [
+    {
+     "from": "1964-06-01",
+     "length_m": 73.152,
+     "radius_m": 30.0,
+     "paint": "#C4C7C4"
+    }
+   ],
+   "src": "wiki-vib",
+   "mark": "recorded"
+  }
+ ]
+}

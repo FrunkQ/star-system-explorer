@@ -196,6 +196,7 @@ FAM_PARTS = [
     docking("apollo-probe", "Apollo docking probe", 0.3, 0.42, 1968),
     docking("lm-drogue", "lunar module docking tunnel", 0.7, 0.44, 1968),
     docking("soyuz-probe", "Soyuz docking probe", 0.3, 0.66, 1966),
+    docking("docking-ring", "docking ring", 0.3, 0.7, 1971),
     part("apollo-high-gain", "Apollo high-gain antenna", "dish", "truss", 1.6, 0.8, year=1968, points=[pt("base", "behind", [0, 0, 0], [-1, 0, 0])], why=EST + "; four dishes on an arm"),
     part("apollo-sla", "Apollo lunar module adapter", "shell", "lathe", 8.5, 3.3, profile=[[0, 1], [0.247, 0.8985], [1, 0.594]], year=1966, why="28 ft tall, 6.6 m across at its foot and the service module's 3.9 m at its top (NASA SP-4029)"),
     part("apollo-escape-tower", "Apollo launch escape system", "shell", "lathe", 10.1, 0.66, profile=[[0, 1], [0.3, 0.5], [1, 0.2]], year=1966, points=[pt("base", "behind", [0, 0, 0], [-1, 0, 0])], why="about 10.1 m with its tower; its cover goes down over the command module"),
@@ -246,7 +247,7 @@ FAM_PARTS = [
     part("lk-frame", "LK landing unit", "truss", "truss", 1.1, 1.3, year=1970, look="open",
          points=body_points(1.1, 1.3) + [pt(f"leg{i + 1}", "port", [0.2, round(1.25 * math.cos(a), 3), round(1.25 * math.sin(a), 3)], [-1, 0, 0], lines=[])
                                          for i, a in enumerate(math.radians(d) for d in (45, 135, 225, 315))]),
-    part("docking-module", "Mir docking module", "node", "lathe", 4.7, 1.45, year=1995, crew=True),
+    part("docking-module", "Mir docking module", "node", "lathe", 4.7, 1.45, year=1995, look="port", points=[q for q in body_points(4.7, 1.45, True) if q["id"] in ("front", "behind")]),
     part("lifting-body", "small lifting body", "shell", "lathe", 3.86, 0.6, profile=[[0, 1], [0.7, 0.8], [1, 0.2]], year=1982),
     crew_part("orbiter", "winged orbiter fuselage", 34.0, 2.745, [[0, 0.95], [0.08, 1], [0.8, 1], [0.92, 0.78], [1, 0.3]], 1981, why=ORBITER),
     crew_part("buran-fuselage", "Buran's fuselage", 34.0, 2.745, [[0, 0.95], [0.08, 1], [0.8, 1], [0.92, 0.78], [1, 0.3]], 1988, why=ORBITER),
@@ -424,7 +425,7 @@ def family_designs():
     add("progress-m", "Progress M", progress("Progress M", 10.6), 1989, "Progress M, M1, M-M and MS: arrays on the service module.", structure_t=7.2)
     b = progress("Progress M-SO"); b.parts = [x for x in b.parts if x["key"] not in ("cargo", "dock")]; b.add("cyl-module", "sm", "front", key="module", length_m=4.1, radius_m=1.275)
     add("progress-m-so", "Progress M-SO (module carrier)", b, 2001, "A Progress service module carrying a small station module (Pirs, Prichal) up to the station.", structure_t=7.0)
-    b = B("Shenzhou"); sm = b.add("sm-shenzhou", key="sm"); dm = b.add("cap-shenzhou", sm, "front", key="dm"); om_ = b.add("om-shenzhou", dm, "front", key="om")
+    b = B("Shenzhou"); sm = b.add("sm-shenzhou", key="sm"); dm = b.add("cap-shenzhou", sm, "front", key="dm"); om_ = b.add("om-shenzhou", dm, "front", key="om"); b.add("docking-ring", om_, "front", key="dock", sink_m=0.1)
     b.panels(sm, 2, 2.0, 7.5, sym="arrays")
     add("shenzhou", "Shenzhou", b, 1999, "Service module, re-entry module and orbital module, the service module's two array wings out to the sides.", structure_t=7.8, crew=3)
     b = B("Shenzhou orbital module"); om_ = b.add("om-shenzhou", key="om"); b.panels(om_, 2, 1.0, 4.6, sym="om-arrays")
@@ -433,8 +434,9 @@ def family_designs():
     b = capsule_and_trunk("Dragon 2", "cap-dragon2", 3.7, 2.0, trunk="trunk-dragon2")
     add("dragon-2", "Dragon 2", b, 2019, "Crew and cargo Dragon 2: the capsule on its trunk, the arrays on the trunk's skin.", structure_t=9.5, crew=4)
     b = capsule_and_trunk("Starliner", "cap-starliner", 2.5, 2.28)
+    b.add("docking-ring", "capsule", "front", key="dock", sink_m=0.1)
     add("starliner", "Starliner", b, 2019, "The capsule on its service module, arrays on the service module's base.", structure_t=10.0, crew=4)
-    b = B("Orion"); e = b.add("esm-orion", key="esm"); b.add("cap-orion", e, "front", key="cm"); b.panels(e, 4, 2.0, 7.0, along=0.4, start=45, sym="arrays", flat=True)
+    b = B("Orion"); e = b.add("esm-orion", key="esm"); b.add("docking-ring", b.add("cap-orion", e, "front", key="cm"), "front", key="dock", sink_m=0.1); b.panels(e, 4, 2.0, 7.0, along=0.4, start=45, sym="arrays", flat=True)
     add("orion", "Orion", b, 2014, "Orion's capsule on its European service module, with the four array wings in an X.", structure_t=16.0, crew=4)
     b = B("Cygnus"); s = b.add("cygnus-service", key="svc"); b.add("cygnus-cargo", s, "front", key="pcm"); [b.add("round-array", s, "hull", along=0.5, clock_deg=c, sym="arrays") for c in (90, 270)]
     add("cygnus", "Cygnus", b, 2013, "The pressurised cargo module on its service module and two round arrays.", structure_t=7.5)
@@ -450,13 +452,13 @@ def family_designs():
     b = B("TKS-derived module"); m = b.add("tks-module", key="module"); b.panels(m, 2, 3.0, 7.0, along=0.25, sym="arrays")
     add("tks-module", "TKS-derived module", b, 1987, "The module body Mir's Kvant-2, Kristall, Spektr and Priroda, the ISS's Zarya and Nauka share.", structure_t=19.0)
     b = B("Kvant"); b.add("kvant", key="kvant"); add("kvant", "Kvant", b, 1987, "Mir's astrophysics module, on the core's stern port.", structure_t=11.0)
-    b = B("DOS station"); c = b.add("dos-core", key="core"); b.panels(c, 2, 3.0, 6.5, along=0.7, sym="arrays"); b.panels(c, 1, 3.0, 6.5, along=0.7, start=0, sym="top-array")
+    b = B("DOS station"); c = b.add("dos-core", key="core"); b.add("docking-ring", c, "front", key="dock", sink_m=0.1); b.panels(c, 2, 3.0, 6.5, along=0.7, sym="arrays"); b.panels(c, 1, 3.0, 6.5, along=0.7, start=0, sym="top-array")
     add("dos-station", "DOS station (Salyut 1, 4, 6, 7)", b, 1971, "A Salyut: the stepped DOS body with its arrays.", structure_t=18.9, cls="station")
     b = B("Almaz"); c = b.add("almaz-core", key="core"); b.panels(c, 2, 2.5, 8.0, along=0.3, sym="arrays")
     add("almaz", "Almaz (Salyut 2, 3, 5)", b, 1973, "The military station.", structure_t=18.9, cls="station")
-    b = B("Tiangong lab"); c = b.add("tg-lab", key="lab"); b.panels(c, 2, 3.0, 8.5, along=0.2, sym="arrays")
+    b = B("Tiangong lab"); c = b.add("tg-lab", key="lab"); b.add("docking-ring", c, "front", key="dock", sink_m=0.1); b.panels(c, 2, 3.0, 8.5, along=0.2, sym="arrays")
     add("tiangong-lab", "Tiangong 1 and 2", b, 2011, "China's first labs: a two-step drum with two arrays.", structure_t=8.5, cls="station")
-    b = B("Skylab"); w = b.add("skylab-ows", key="ows"); m = b.add("sf-cyl", w, "front", key="mda", length_m=5.3, radius_m=1.5)
+    b = B("Skylab"); w = b.add("skylab-ows", key="ows"); m = b.add("sf-cyl", w, "front", key="mda", length_m=5.3, radius_m=1.5); b.add("docking-ring", m, "front", key="dock", sink_m=0.1)
     atm = b.add("sf-oct", m, "port", point="top", key="atm", length_m=4.4, radius_m=1.7); b.panels(atm, 4, 3.0, 13.0, start=0, sym="atm-arrays", flat=True)
     b.panels(w, 1, 9.0, 9.0, along=0.5, start=90, sym="ows-wing")
     add("skylab", "Skylab", b, 1973, "A Saturn V third stage made into a workshop, the solar telescope's four arrays in an X beside it, one workshop wing (the other was torn away at launch).", structure_t=77.0, cls="station")
@@ -817,14 +819,16 @@ ENGINE_SOURCES = {
 }
 
 
-def sc_engine(id_, name, L, R, year, thrust=None, isp=None, src=None, thrust_mark="cited", thrust_why=None):
+def sc_engine(id_, name, L, R, year, thrust=None, isp=None, src=None, thrust_mark="cited", thrust_why=None, cooled=True):
+    """`cooled`: whether its own fuel or a lining keeps its bell cool. The app takes that for any engine that burns its fuel, but
+    these name no fuel mix, so it is said here; False where a source says the bell sheds its heat by glowing."""
     figs = {}
     if thrust is not None:
         figs["thrust_n"] = {"v": round(thrust, 1), "unit": "N", "src": src[0], "mark": thrust_mark, "check": "unverified", **({"why": thrust_why} if thrust_why else {})}
     if isp is not None:
         figs["isp_s"] = {"v": isp, "unit": "s", "src": src[-1], "mark": "cited", "check": "unverified"}
         figs["exhaust_km_s"] = {"v": round(isp * G0 / 1000, 4), "unit": "km s-1", "src": src[-1], "mark": "derived", "why": "the specific impulse times the master data sheet's standard gravity"}
-    return {"id": id_, "name": name, "kind": "engine", "alone": False, "figures": figs,
+    return {"id": id_, "name": name, "kind": "engine", "alone": False, "cooled": cooled, "figures": figs,
             "points": [pt("mount", "front", [L, 0, 0], [1, 0, 0], size=R, lines=["propellant", "power"])],
             "shape": {"hint": "lathe", "length_m": L, "radius_m": R, "profile": [[0, 1], [0.7, 0.45], [1, 0.35]], "shape_src": EST},
             "scale": {"law": "volume", "stretch": True, "widen": True, "src": "a drawing size only: no figure follows it"},
@@ -832,16 +836,16 @@ def sc_engine(id_, name, L, R, year, thrust=None, isp=None, src=None, thrust_mar
 
 
 SC_ENGINES = [
-    sc_engine("sc-engine-sps", "Apollo service propulsion engine (AJ10-137)", 2.8, 1.25, 1966, 20500 * LBF, 314, ["sp-4029", "enginehistory-sps"]),
-    sc_engine("sc-engine-lm-descent", "lunar module descent engine", 1.5, 0.75, 1968, 9900 * LBF, None, ["alsj-lm-propulsion"]),
-    sc_engine("sc-engine-lm-ascent", "lunar module ascent engine", 0.8, 0.4, 1968, 3500 * LBF, None, ["alsj-lm-propulsion"]),
+    sc_engine("sc-engine-sps", "Apollo service propulsion engine (AJ10-137)", 2.8, 1.25, 1966, 20500 * LBF, 314, ["sp-4029", "enginehistory-sps"], cooled=False),  # its nozzle extension was cooled by radiation: airandspace.si.edu, A19780061002
+    sc_engine("sc-engine-lm-descent", "lunar module descent engine", 1.5, 0.75, 1968, 9900 * LBF, None, ["alsj-lm-propulsion"], cooled=False),  # a very thin bare columbium extension: enginehistory.org, RPE09.42
+    sc_engine("sc-engine-lm-ascent", "lunar module ascent engine", 0.8, 0.4, 1968, 3500 * LBF, None, ["alsj-lm-propulsion"]),  # lined to its mouth: NASA NTRS 19700026405 or 19700026467
     sc_engine("sc-engine-ktdu-35", "Soyuz main engine (KTDU-35, S5.60)", 0.6, 0.25, 1966, 4090, 278, ["wiki-ktdu-35"]),
     sc_engine("sc-engine-s5-80", "Soyuz and Progress main engine (KTDU-80, S5.80)", 0.6, 0.25, 1986, 2950, 302, ["wiki-ktdu-80"]),
     sc_engine("sc-engine-tdu-1", "Vostok braking engine (TDU-1, S5.4)", 0.7, 0.25, 1960, 15830, 266, ["wiki-s5-4"]),
     sc_engine("sc-engine-draco", "Draco thruster", 0.3, 0.08, 2010, 400, 300, ["wiki-draco"]),
     sc_engine("sc-engine-superdraco", "SuperDraco engine pair", 0.6, 0.2, 2015, 2 * 73000, None, ["wiki-draco"], thrust_mark="derived", thrust_why="two SuperDracos of 73,000 N each in a pod"),
     sc_engine("sc-engine-rd-858", "LK lander main engine (RD-858, Blok E)", 0.8, 0.3, 1970, 2050 * KGF, 315, ["rsw-blok-e"]),
-    sc_engine("sc-engine-r-4d-11", "R-4D-11 thruster", 0.6, 0.15, 2008, 445, 311, ["l3harris-r4d"], thrust_mark="estimated", thrust_why="the middle of the maker's 378 to 511 N"),
+    sc_engine("sc-engine-r-4d-11", "R-4D-11 thruster", 0.6, 0.15, 2008, 445, 311, ["l3harris-r4d"], thrust_mark="estimated", thrust_why="the middle of the maker's 378 to 511 N", cooled=False),  # radiation-cooled: apolloartifacts.com on the R-4D
     sc_engine("sf-engine", "spacecraft main engine (figures not yet cited)", 0.6, 0.25, 1957),
 ]
 

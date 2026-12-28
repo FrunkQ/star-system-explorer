@@ -10,6 +10,7 @@ import { composeFaces, type Composite } from "./texture-ladder.ts";
 import type { GroundStack } from "./ground-stack.ts";
 
 import type { CloudDecks } from "./cloud-cover.ts";
+import { chromaticity, type LightLeft } from "../../ui-contract/src/index.ts";
 
 export interface TrueTexture {
   width: number;
@@ -91,10 +92,10 @@ export function trueSurface(tiles: readonly SurfaceTile[], width = 128, height =
   return { ...equirect(stainPrepared(prepare(globe, "survey", 1), stains), width, height), faces: composeFaces(tiles, stains) };
 }
 
-/** A star's own colour as a CSS colour: its surface temperature's (sky.ts `starRgb`, linear) encoded to sRGB. */
-export function starCss(t_k: number): string {
+/** A star's own colour as a CSS colour: its surface temperature's (sky.ts `starRgb`, linear), less what its own air takes (`left`), encoded to sRGB. */
+export function starCss(t_k: number, left?: LightLeft): string {
   const enc = (v: number) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
-  const [r, g, b] = starRgb(t_k);
+  const [r, g, b] = left ? chromaticity(starRgb(t_k).map((v, i) => v * left[i]!) as LightLeft) : starRgb(t_k);
   return `rgb(${enc(r)}, ${enc(g)}, ${enc(b)})`;
 }
 

@@ -15,7 +15,7 @@
   import { KnownTo, dateWords, defaultCalendar, fromPackCalendar, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { fieldWords, valueWords } from "./words.ts";
   import { Aboard, Picture } from "../../manifest/src/index.ts";
-  import { AttachRow, PartyButton, StateRow } from "../../ship/src/index.ts";
+  import { AttachRow, DestroyRow, PartyButton, StateRow } from "../../ship/src/index.ts";
   import { Power } from "../../flow/src/index.ts";
 
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
@@ -382,7 +382,7 @@
             {/if}
           </dl>
           {#key current.address}<StateRow {session} construct={current} way={stateWay(ws.desk, gm)} now_s={ws.time?.now_s} tick={ws.revision} bind:standing={craftStanding} bind:design={craftDesign} onlook={() => (pictureOpen = true)} />{/key}
-          {#if craftNow}{#key current.address}<AttachRow {session} system={scene.system} ship={craftNow} ships={ctx.ships?.()?.now.ships ?? []} way={stateWay(ws.desk, gm)} />{/key}{/if}
+          {#if craftNow}{#key current.address}<AttachRow {session} system={scene.system} ship={craftNow} ships={ctx.ships?.()?.now.ships ?? []} way={stateWay(ws.desk, gm)} />{/key}{#if ["set", "begin"].includes(stateWay(ws.desk, gm))}{#key current.address}<DestroyRow {ctx} system={scene.system} ship={craftNow} ships={ctx.ships?.()?.now.ships ?? []} />{/key}{/if}{/if}
           {#if depth === "curious" && current.facts.length > shownFacts.length}<p class="small muted">More at Science depth.</p>{/if}
           <nav class="links">
             {#if bodyAt(current.address)}<a href={placeHash({ scale: "world", system: scene.system, world: bodyAt(current.address)! })}>Open the world it is at</a>{/if}

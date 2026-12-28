@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
   import { splitAtNow, type ShipNow, type ShipsAt, type Track, type ShipV3 as V3 } from "../../../ui-contract/src/index.ts";
+  import { shipNames } from "./ship-names.ts";
 
   let {
     now,
@@ -78,6 +79,7 @@
       return p ? [{ s, x: p[0], y: p[1], deg: heading(s), sel: s.construct === selection, own: s.source === "record" }] : [];
     }),
   );
+  const named = $derived(names ? shipNames(placed.filter((p) => p.own || p.sel).map((p) => ({ id: p.s.construct, name: p.s.name || p.s.construct, x: p.x, y: p.y, sel: p.sel }))) : []);
   const gathered = $derived(
     now.gathered.flatMap((g) => {
       const p = g.r_m ? project(g.r_m) : null;
@@ -126,10 +128,10 @@
       <circle class="hit" cx={p.x} cy={p.y} r="9" />
       <path d="M{p.x + 6} {p.y}L{p.x - 4} {p.y - 4}L{p.x - 2} {p.y}L{p.x - 4} {p.y + 4}Z" transform="rotate({p.deg} {p.x} {p.y})" />
       {#if p.sel}<circle class="ring" cx={p.x} cy={p.y} r="10" />{/if}
-      {#if names && (p.own || p.sel)}<text class="sname" x={p.x + 9} y={p.y + 14}>{p.s.name || p.s.construct}</text>{/if}
       <title>{p.s.name || p.s.construct}: {p.s.words}{p.s.ended ? " (its mission is over: drifting)" : ""}</title>
     </g>
   {/each}
+  {#each named as n (n.id)}<text class="sname" data-ship-name={n.id} x={n.x} y={n.y} aria-hidden="true">{n.text}</text>{/each}
 </g>
 
 <style>

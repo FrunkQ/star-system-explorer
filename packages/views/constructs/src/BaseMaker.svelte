@@ -58,6 +58,7 @@
   let styleId = $state("");
   let power = $state("");
   let dome = $state(false);
+  let launch = $state(false);
   let seed = $state(untrack(() => Math.max(1, Number((workspace.time?.view_s ?? 0n) % 997n) || 1)));
   /** In orbit, wrapped round a small asteroid. */
   let rock = $state(false);
@@ -132,8 +133,8 @@
   let gen = 0;
   const kept = $derived(new Map([...packDesigns(session.stack().base).map((d) => d.design), ...(parts?.designs ?? [])].flatMap((d) => ((d.made as { build?: BuildRecipe }).build ? [[d.id, (d.made as unknown as { build: BuildRecipe }).build] as const] : []))));
   const palette = $derived(parts?.palette ?? null);
-  type Asked = { people: number; purpose: string; seed: number; style?: string; row?: BaseOrderRow; power: PowerKind[]; dome?: boolean; rock?: boolean; aloft?: { bar: number; lat: number; fill: string } };
-  const asks = (o: Asked) => ({ name: "", people: o.people, purpose: o.purpose, seed: o.seed, ...(o.style ? { style: o.style } : {}), ...(o.dome ? { dome: true } : {}), ...(o.row?.words ? { words: o.row.words } : {}), ...(o.row?.pads !== undefined ? { pads: o.row.pads } : {}) });
+  type Asked = { people: number; purpose: string; seed: number; style?: string; row?: BaseOrderRow; power: PowerKind[]; dome?: boolean; launch?: boolean; rock?: boolean; aloft?: { bar: number; lat: number; fill: string } };
+  const asks = (o: Asked) => ({ name: "", people: o.people, purpose: o.purpose, seed: o.seed, ...(o.style ? { style: o.style } : {}), ...(o.dome ? { dome: true } : {}), ...(o.launch ? { launch: true } : {}), ...(o.row?.words ? { words: o.row.words } : {}), ...(o.row?.pads !== undefined ? { pads: o.row.pads } : {}) });
   /** A station or colony laid out for this world's sky, or why it could not be. */
   async function inOrbit(o: Asked): Promise<(MadeOrbital & { aloft?: AloftSpot; air?: AloftAir }) | string> {
     const n = Math.max(1, o.people);
@@ -180,7 +181,7 @@
   /** How much wider than what it covers a dome may be, for a crater to fit it (fudge register, BM2-dome). */
   const DOME_WIDER = 3;
   $effect(() => {
-    const o: Asked = { people: Math.max(0, Math.min(200_000, Math.round(Number(people) || 0))), purpose, seed, ...(styleId ? { style: styleId } : {}), ...(order ? { row: order.row } : {}), power: fuelled(power), dome, rock: rock && isOrbit, ...(floats ? { aloft: { bar, lat: Math.max(-89, Math.min(89, Number(lat) || 0)), fill } } : {}) };
+    const o: Asked = { people: Math.max(0, Math.min(200_000, Math.round(Number(people) || 0))), purpose, seed, ...(styleId ? { style: styleId } : {}), ...(order ? { row: order.row } : {}), power: fuelled(power), dome, launch, rock: rock && isOrbit, ...(floats ? { aloft: { bar, lat: Math.max(-89, Math.min(89, Number(lat) || 0)), fill } } : {}) };
     const [orb, sp, sm] = [isOrbit, spot, site];
     void shapes;
     if (!rules || !palette || (!orb && (!sp || !sm))) return;
@@ -327,7 +328,8 @@
         </label>
       {/if}
       {#if !byHand}
-        {#if !isOrbit}<label title="A clear roof over all of it, on the rim of a crater where one near is the right size"><input type="checkbox" bind:checked={dome} data-base-dome /> Clear dome</label>{/if}
+        {#if !isOrbit}<label title="A clear roof over all of it, on the rim of a crater where one near is the right size"><input type="checkbox" bind:checked={dome} data-base-dome /> Clear dome</label>
+        <label title="Somewhere for rockets to leave from, with a tower: a steel ring on legs for a small base, a table over a flame trench for a big one"><input type="checkbox" bind:checked={launch} data-base-launch /> Launch pad</label>{/if}
         <label>Power
           <select bind:value={power} data-base-power>{#each POWER_CHOICES as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select>
         </label>

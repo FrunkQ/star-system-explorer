@@ -1,0 +1,23 @@
+{
+ "construct": "cape-canaveral-lc36a",
+ "name": "Space Launch Complex 36A",
+ "about": "60 launches toward orbit from here by late 2026, most of them Atlas IIA.",
+ "gcat": "cape-canaveral-lc36a",
+ "pieces": [
+  {
+   "from_s": -1188172800,
+   "to_s": 757382400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.471,
+    "lon_deg": -80.5377
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m"
+  }
+ ],
+ "events": []
+}

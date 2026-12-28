@@ -57,6 +57,8 @@ try {
     await form.locator("[data-construct-add]").click();
     await form.waitFor({ state: "hidden", timeout: 60000 });
     for (const [view, drags] of Object.entries(s.views ?? { first: [] })) {
+      // Beside it already, an ask keeps the view as it was turned: leave first, so each view starts from the first look.
+      if (await page.locator(".s3d[data-visiting]").count()) await page.locator(".s3d .bar button", { hasText: "‹" }).first().click();
       // The app gives up a visit whose craft is not built in ten seconds, which a slow machine needs longer than: ask again.
       for (let i = 0; ; i++) {
         await page.locator("[data-go-beside]").first().click({ timeout: 90000 });

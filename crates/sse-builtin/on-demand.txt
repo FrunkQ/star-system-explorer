@@ -3,6 +3,14 @@
 # needs it and the shell fetches it from builtin/files/ (scripts/build-builtin.mjs marks these "on_demand").
 packs/base-sol/ground/earth-L0.srg
 packs/base-sol/ground/earth-L1.srg
+packs/base-sol/ground/earth-canaveral-L2.srg
+packs/base-sol/ground/earth-canaveral-L3.srg
+packs/base-sol/ground/earth-canaveral-L4.srg
+packs/base-sol/ground/earth-canaveral-L5.srg
+packs/base-sol/ground/earth-canaveral-L6.srg
+packs/base-sol/ground/earth-canaveral-L7.srg
+packs/base-sol/ground/earth-canaveral-L8.srg
+packs/base-sol/ground/earth-canaveral-L9.srg
 packs/base-sol/ground/earth-detail-L2.srg
 packs/base-sol/ground/earth-detail-L3.srg
 packs/base-sol/ground/earth-detail-L4.srg
@@ -13,6 +21,14 @@ packs/base-sol/ground/earth-ice-L0.srg
 packs/base-sol/ground/earth-ice-L1.srg
 packs/base-sol/ground/earth-shelf-L0.srg
 packs/base-sol/ground/earth-shelf-L1.srg
+packs/base-sol/ground/earth-starbase-L2.srg
+packs/base-sol/ground/earth-starbase-L3.srg
+packs/base-sol/ground/earth-starbase-L4.srg
+packs/base-sol/ground/earth-starbase-L5.srg
+packs/base-sol/ground/earth-starbase-L6.srg
+packs/base-sol/ground/earth-starbase-L7.srg
+packs/base-sol/ground/earth-starbase-L8.srg
+packs/base-sol/ground/earth-starbase-L9.srg
 packs/base-sol/ground/mars-L0.srg
 packs/base-sol/ground/mars-L1.srg
 packs/base-sol/ground/mercury-L0.srg

@@ -138,7 +138,7 @@ fn sodium_like(cw: f64) -> GasOptics {
             f: 0.961,
             lower_ev: 0.0,
             gamma_rad_s: 6.2e7,
-            broadening: Some(Broadening {
+            broadening: vec![Broadening {
                 perturber: "any".into(),
                 gamma_per_n: Scalar {
                     v: cw,
@@ -146,7 +146,8 @@ fn sodium_like(cw: f64) -> GasOptics {
                 },
                 t_exponent: 0.3,
                 at_k: 5000.0,
-            }),
+                valid_k: None,
+            }],
             valid_k: None,
             src: "test".into(),
             note: String::new(),
@@ -210,6 +211,47 @@ fn a_line_holds_its_strength_and_crowding_widens_it() {
     assert!(crowded.optical_depth[centre] < thin.optical_depth[centre]);
 }
 
+/// A line with a widening row for one gas keeps Unsöld's estimate for the
+/// others, and the row gives the width the paper prints: sodium's D1 at 1,000 K
+/// in 1e20 helium per cm3, half-width 1.012 cm-1 (Allard et al. 2023, table B.1:
+/// 1.012e-20 per helium).
+#[test]
+fn a_widening_row_is_for_its_own_gas() {
+    let mut na = sodium_like(3.81e-15);
+    na.ionisation_j = Some(5.139 * 1.602e-19);
+    let Some(Feature::Line { broadening, .. }) = na.features.as_mut().map(|f| &mut f[0]) else {
+        panic!("a line")
+    };
+    broadening[0].perturber = "he".into();
+    broadening[0].at_k = 1000.0;
+    let mut other = gas("n2", Some(vec![]));
+    other.polarisability_m3 = Some(1.71e-30);
+    let g = [na, gas("he", Some(vec![])), other];
+    let depth = |around: &[(&str, f64)], l: f64| {
+        let mut air = vec![("na", 1e10)];
+        air.extend(around);
+        let p = Passage {
+            address: "t".into(),
+            layers: vec![slab(&air, 1000.0, 1.0)],
+            path_factor: 1.0,
+        };
+        pass(&p, &g, &[l], &[1.0], &sheet()).unwrap()
+    };
+    // Far out a wing is S/pi x half-width / offset squared.
+    let (l0, l, c) = (589.3e-9, 585.0e-9, 299_792_458.0);
+    let s = crate::colour::run("sse.gas.line_strength", &[0.961, 0.0, l0, 1000.0]).unwrap()[0];
+    let off = c / l - c / l0;
+    let he = depth(&[("he", 1e26)], l);
+    let half_width_hz = he.optical_depth[0] * std::f64::consts::PI * off * off / (s * 1e10);
+    let per_cm = half_width_hz / (c * 100.0);
+    assert!((per_cm / 1.012 - 1.0).abs() < 0.03, "{per_cm}");
+    let n2 = depth(&[("n2", 1e26)], l).optical_depth[0];
+    let both = depth(&[("he", 1e26), ("n2", 1e26)], l).optical_depth[0];
+    assert!(n2 > 0.1 * he.optical_depth[0]);
+    let sum = he.optical_depth[0] + n2;
+    assert!((both / sum - 1.0).abs() < 0.01, "{both} against {sum}");
+}
+
 #[test]
 fn colliding_pairs_grow_with_density_squared() {
     let pair = Feature::Pair {
@@ -244,6 +286,31 @@ fn colliding_pairs_grow_with_density_squared() {
         .outside_measured
         .iter()
         .any(|s| s.contains("coldest row")));
+}
+
+#[test]
+fn hydrogen_and_helium_from_the_sheet_take_the_red() {
+    // Abel et al. 2012 by HITRAN: at 5000 K and 1000 nm, 7.896e-47 cm5.
+    let s = sheet();
+    let g = ["h2", "he"].map(|g| GasOptics::from_sheet(&s, g).unwrap());
+    let at = |h2: f64| {
+        let p = Passage {
+            address: "t".into(),
+            layers: vec![slab(&[("h2", h2), ("he", 1e28)], 5000.0, 10.0)],
+            path_factor: 1.0,
+        };
+        let lambda = [500e-9, 650e-9, 1000e-9];
+        pass(&p, &g, &lambda, &[1.0; 3], &s).unwrap().optical_depth
+    };
+    let d = at(1e24);
+    assert!(
+        (d[2] / (7.896e-57 * 1e52 * 10.0) - 1.0).abs() < 1e-3,
+        "{d:?}"
+    );
+    assert!(d[1] > 10.0 * d[0] && d[2] > 40.0 * d[1], "{d:?}");
+    assert_eq!(at(0.0), vec![0.0; 3]);
+    let (alone, paired) = g[0].alone_and_paired();
+    assert!(alone.features.unwrap().is_empty() && paired.features.unwrap().len() == 1);
 }
 
 #[test]
@@ -349,8 +416,15 @@ fn sodium_and_potassium_lines_from_the_sheet() {
 #[test]
 fn sodium_crowded_by_helium_widens_by_van_der_waals() {
     let s = sheet();
-    let na = GasOptics::from_sheet(&s, "na").unwrap();
+    let mut na = GasOptics::from_sheet(&s, "na").unwrap();
     let he = GasOptics::from_sheet(&s, "he").unwrap();
+    // The estimate is for a line with no widening row; the shipped one has.
+    for f in na.features.iter_mut().flatten() {
+        if let Feature::Line { broadening, .. } = f {
+            assert_eq!(broadening[0].perturber, "he");
+            broadening.clear();
+        }
+    }
     assert!((na.ionisation_j.unwrap() / s.constant("e").unwrap() - 5.139076).abs() < 1e-9);
     assert!((he.polarisability_m3.unwrap() - 0.208e-30).abs() < 1e-40);
     // Unsöld's C6 for sodium D2 against helium, by hand.

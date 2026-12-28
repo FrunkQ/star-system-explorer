@@ -1,0 +1,23 @@
+{
+ "construct": "cape-canaveral-lc26a",
+ "name": "Launch Complex 26A",
+ "about": "2 launches toward orbit from here by late 2026, most of them Jupiter C.",
+ "gcat": "cape-canaveral-lc26a",
+ "pieces": [
+  {
+   "from_s": -1336262400,
+   "to_s": -1165795200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.444,
+    "lon_deg": -80.5704
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m"
+  }
+ ],
+ "events": []
+}

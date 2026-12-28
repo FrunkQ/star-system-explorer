@@ -237,6 +237,46 @@ fn a_ship_at_a_secret_world_is_told_by_what_is_known_round_it() {
     assert!(!w.contains("Earth") && !w.contains(&earth), "{w}");
 }
 
+/// DS1: one broken up is told by the second it broke, and that second's words are told as any craft's are.
+#[test]
+fn a_ship_broken_up_at_a_secret_world_is_told_by_what_is_known_round_it() {
+    let (mut k, earth) = table();
+    let t = now() + 50; // Before it docked, which it was still down to do.
+    knows(&mut k, CREW, &earth, "gm_only");
+    done(
+        &mut k,
+        json!({"op":"keep_design","at_s":now(),"design":{"format":"sse.design/1","id":"hauler","name":"Hauler",
+            "made":{"build":{"name":"Hauler","fuels":["hydrogen-oxygen"],"parts":[
+                {"key":"engine","part":"engine-rl10a-3"},
+                {"key":"tank","part":"tank-4m","on":"engine","place":"front"},
+                {"key":"cabin","part":"habitat-4m","on":"tank","place":"front"}]}}}}),
+        "design_kept",
+    );
+    done(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":now(),"edits":[
+            {"address":FERRY,"field":"construct.design","value":{"design":"hauler"}}]}),
+        "authored",
+    );
+    done(
+        &mut k,
+        json!({"op":"destroy_craft","address":FERRY,"cause":"self_destruct","told":true,"system":SOL,"at_s":t,
+            "at_m":{"engine":[-9.0,0.0,0.0],"tank":[-4.0,0.0,0.0],"cabin":[6.0,0.0,0.0]}}),
+        "craft_broken",
+    );
+    let crew = told(&mut k, CREW, t + 200);
+    let f = ship(&crew, FERRY);
+    assert_eq!(f["broken"]["told"], true, "{f}");
+    assert_eq!(f["with"], "star", "{f}");
+    assert_eq!(f["words"], "in orbit around the star", "{f}");
+    let w = crew.to_string();
+    for secret in ["Earth", &earth, LURK, "Lurking"] {
+        assert!(!w.contains(secret), "{secret}: {w}");
+    }
+    let spies = told(&mut k, SPIES, t + 200);
+    assert_eq!(ship(&spies, FERRY)["with"], earth.as_str(), "{spies}");
+}
+
 #[test]
 fn orbits_are_told_only_to_those_who_know_them() {
     let (mut k, earth) = table();

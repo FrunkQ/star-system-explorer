@@ -1,0 +1,42 @@
+{
+ "format": "sse.assembly/1",
+ "id": "wenchang-501",
+ "name": "Assembly building 501",
+ "about": "The tallest assembly building in China, for the heaviest Long March.",
+ "sources": {
+  "cgtn-wenchang": "CGTN, China's tallest vehicle assembly building (2022; 99.4 m): https://news.cgtn.com/news/2022-08-26/This-is-China-s-tallest-vehicle-assembly-building-1cO7vfvIwve/index.html"
+ },
+ "elements": [
+  {
+   "key": "hall",
+   "part": "works-assembly",
+   "placements": [
+    {
+     "from": "2014-06-01",
+     "length_m": 99.4,
+     "radius_m": 31.0,
+     "paint": "#DCDDD8"
+    }
+   ],
+   "src": "cgtn-wenchang",
+   "mark": "estimated"
+  }
+ ],
+ "ways": [
+  {
+   "kind": "road",
+   "half_m": 10.0,
+   "points": [
+    [
+     21.9,
+     -22.0
+    ],
+    [
+     1951.5,
+     -1951.8
+    ]
+   ],
+   "from": "2014-06-01"
+  }
+ ]
+}

@@ -120,6 +120,18 @@ export function axesFrom(bodies: readonly OrbitPlaced[]): Map<string, [[number, 
   return out;
 }
 
+/**
+ * The scene with every body where it is at universe second `at` (`orbits_at`), for a picture of a date that is not the
+ * one in view: a postcard's own. `epoch` is the campaign's calendar start, which the picture's clock counts from. A
+ * kernel that cannot say leaves the scene as it is.
+ */
+export async function placedAt(session: Pick<import("./session.ts").ViewSession, "orbitsAt">, scene: SystemScene, at: bigint, epoch: bigint): Promise<SystemScene> {
+  const r = await session.orbitsAt(scene.system, [at, at - BigInt(MOTION_STEP_S)], orbitBodies(scene, epoch));
+  if (!r.ok) return scene;
+  const b = r.bodies;
+  return withPhases(scene, phasesFrom(b), placesFrom(b), motionsFrom(b), { at_s: Number(at - epoch), periods: periodsFrom(b) }, axesFrom(b));
+}
+
 /** Seconds between the two times the shell asks for, so each body's velocity is its move between them. */
 export const MOTION_STEP_S = 60;
 

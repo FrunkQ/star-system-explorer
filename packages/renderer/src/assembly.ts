@@ -4,7 +4,7 @@
 // Tiangong), read from pack data, never a special per station.
 import type { Livery } from "./belly-lander.ts";
 import { heldFiles, stackPalette, type Part, type PartsPalette, type ShipState } from "../../ui-contract/src/index.ts";
-import type { BuildRecipe, BuiltPart } from "./ship-build.ts";
+import type { BuildRecipe, BuiltPart, BuiltWay } from "./ship-build.ts";
 import type { Rocket } from "./rockets.ts";
 
 /** Where an element sat from a day on: a build part's joining fields. */
@@ -30,6 +30,8 @@ export interface Assembly {
   id: string;
   name: string;
   elements: AssemblyElement[];
+  /** Ways laid on the ground with it (a base's roads, a crawlerway), each from the day it was laid. */
+  ways?: (BuiltWay & { from: string; until?: string })[];
 }
 
 /** A real craft's hull: as new as when it flew, with no hatch or vent it never had. */
@@ -63,7 +65,8 @@ export function assemblyAt(a: Assembly, day: string): { build: BuildRecipe; note
     left = left.filter((b) => !done.has(b.key));
   }
   for (const b of left) notes.push(here.has(b.on ?? "") ? `${b.key} and its carrier ${b.on} hold each other up, so they are left out.` : `${b.key} sits on ${b.on}, which was not there on ${day}, so it is left out.`);
-  return { build: { format: "sse.build/1", name: a.name, parts: out, running_lights: 0, looks: { livery: { ...AS_NEW } } }, notes, present: out.map((b) => b.key) };
+  const ways = (a.ways ?? []).flatMap(({ from, until, ...w }) => (from > day || (until !== undefined && until <= day) ? [] : [w]));
+  return { build: { format: "sse.build/1", name: a.name, parts: out, running_lights: 0, looks: { livery: { ...AS_NEW } }, ...(ways.length ? { ways } : {}) }, notes, present: out.map((b) => b.key) };
 }
 
 /** The days the station changed: each first placement, each move and each leaving, in order, with what happened. */

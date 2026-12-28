@@ -1,0 +1,43 @@
+{
+ "format": "sse.assembly/1",
+ "id": "tanegashima-vab",
+ "name": "Vehicle Assembly Building",
+ "about": "Two rockets can stand in here at once, behind some of the largest sliding doors in the world.",
+ "sources": {
+  "jaxa-tnsc": "JAXA, Tanegashima Space Center layout (size of the assembly building): https://global.jaxa.jp/about/centers/tnsc/files/layout.pdf"
+ },
+ "elements": [
+  {
+   "key": "hall",
+   "part": "works-assembly",
+   "placements": [
+    {
+     "from": "1999-06-01",
+     "length_m": 81.0,
+     "radius_m": 32.0,
+     "paint": "#DCDDD8",
+     "turn_deg": 90
+    }
+   ],
+   "src": "jaxa-tnsc",
+   "mark": "estimated"
+  }
+ ],
+ "ways": [
+  {
+   "kind": "road",
+   "half_m": 6.0,
+   "points": [
+    [
+     19.2,
+     -25.6
+    ],
+    [
+     276.0,
+     -367.9
+    ]
+   ],
+   "from": "1999-06-01"
+  }
+ ]
+}

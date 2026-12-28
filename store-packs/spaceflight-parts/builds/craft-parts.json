@@ -11102,6 +11102,170 @@
    }
   },
   {
+   "id": "docking-ring",
+   "name": "docking ring",
+   "kind": "node",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0.3,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.3,
+    "radius_m": 0.7,
+    "look": "port",
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search; its mass is the craft's"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 1971,
+   "year_src": "first flight",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 0.3,
+     "radius_m": 0.7
+    },
+    "bodies": [
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": 0.7
+       },
+       {
+        "x": 0.2,
+        "r": 0.7,
+        "hard": true
+       },
+       {
+        "x": 0.2,
+        "r": 0.58
+       }
+      ],
+      "ends": [
+       null,
+       "open"
+      ],
+      "material": "truss-metal"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0.05,
+        "r": 0.4
+       },
+       {
+        "x": 0.06,
+        "r": 0.4
+       }
+      ],
+      "ends": [
+       "dark-opening",
+       "dark-opening"
+      ],
+      "material": "paint-aluminium"
+     },
+     {
+      "family": "ring",
+      "at": [
+       0.27,
+       0,
+       0
+      ],
+      "r": 0.6,
+      "tube": [
+       0.03,
+       0.04
+      ],
+      "material": "drive-metal"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0.2,
+        "r": [
+         0.14,
+         0.02
+        ],
+        "square": 0.8
+       },
+       {
+        "x": 0.3,
+        "r": [
+         0.07,
+         0.015
+        ],
+        "square": 0.8
+       }
+      ],
+      "at": [
+       0,
+       0,
+       0.52
+      ],
+      "material": "paint-aluminium",
+      "array": [
+       {
+        "n": 3,
+        "step_deg": 120
+       }
+      ]
+     }
+    ],
+    "why": "photo-iss: the general shape; each craft's own differs"
+   }
+  },
+  {
    "id": "apollo-high-gain",
    "name": "Apollo high-gain antenna",
    "kind": "dish",
@@ -28417,252 +28581,13 @@
       0,
       0
      ]
-    },
-    {
-     "id": "top",
-     "place": "port",
-     "size_m": 0.8,
-     "lines": [
-      "air",
-      "people",
-      "power"
-     ],
-     "at": [
-      2.35,
-      0,
-      1.45
-     ],
-     "facing": [
-      0,
-      0,
-      1
-     ]
-    },
-    {
-     "id": "bottom",
-     "place": "port",
-     "size_m": 0.8,
-     "lines": [
-      "air",
-      "people",
-      "power"
-     ],
-     "at": [
-      2.35,
-      0,
-      -1.45
-     ],
-     "facing": [
-      0,
-      0,
-      -1
-     ]
-    },
-    {
-     "id": "left",
-     "place": "port",
-     "size_m": 0.8,
-     "lines": [
-      "air",
-      "people",
-      "power"
-     ],
-     "at": [
-      2.35,
-      1.45,
-      0
-     ],
-     "facing": [
-      0,
-      1,
-      0
-     ]
-    },
-    {
-     "id": "right",
-     "place": "port",
-     "size_m": 0.8,
-     "lines": [
-      "air",
-      "people",
-      "power"
-     ],
-     "at": [
-      2.35,
-      -1.45,
-      0
-     ],
-     "facing": [
-      0,
-      -1,
-      0
-     ]
-    },
-    {
-     "id": "w1",
-     "place": "port",
-     "size_m": 0.8,
-     "lines": [],
-     "at": [
-      0.7833333333333333,
-      1.45,
-      -0.7975
-     ],
-     "facing": [
-      0,
-      1,
-      0
-     ]
-    },
-    {
-     "id": "w2",
-     "place": "port",
-     "size_m": 0.8,
-     "lines": [],
-     "at": [
-      2.35,
-      1.45,
-      -0.7975
-     ],
-     "facing": [
-      0,
-      1,
-      0
-     ]
-    },
-    {
-     "id": "w3",
-     "place": "port",
-     "size_m": 0.8,
-     "lines": [],
-     "at": [
-      3.916666666666667,
-      1.45,
-      -0.7975
-     ],
-     "facing": [
-      0,
-      1,
-      0
-     ]
-    },
-    {
-     "id": "w4",
-     "place": "port",
-     "size_m": 0.8,
-     "lines": [],
-     "at": [
-      0.7833333333333333,
-      -1.45,
-      -0.7975
-     ],
-     "facing": [
-      0,
-      -1,
-      0
-     ]
-    },
-    {
-     "id": "w5",
-     "place": "port",
-     "size_m": 0.8,
-     "lines": [],
-     "at": [
-      2.35,
-      -1.45,
-      -0.7975
-     ],
-     "facing": [
-      0,
-      -1,
-      0
-     ]
-    },
-    {
-     "id": "w6",
-     "place": "port",
-     "size_m": 0.8,
-     "lines": [],
-     "at": [
-      3.916666666666667,
-      -1.45,
-      -0.7975
-     ],
-     "facing": [
-      0,
-      -1,
-      0
-     ]
-    },
-    {
-     "id": "l1",
-     "place": "port",
-     "size_m": 0.8,
-     "lines": [],
-     "at": [
-      0.705,
-      0.9425,
-      -1.45
-     ],
-     "facing": [
-      0,
-      0,
-      -1
-     ]
-    },
-    {
-     "id": "l2",
-     "place": "port",
-     "size_m": 0.8,
-     "lines": [],
-     "at": [
-      0.705,
-      -0.9425,
-      -1.45
-     ],
-     "facing": [
-      0,
-      0,
-      -1
-     ]
-    },
-    {
-     "id": "l3",
-     "place": "port",
-     "size_m": 0.8,
-     "lines": [],
-     "at": [
-      3.995,
-      0.9425,
-      -1.45
-     ],
-     "facing": [
-      0,
-      0,
-      -1
-     ]
-    },
-    {
-     "id": "l4",
-     "place": "port",
-     "size_m": 0.8,
-     "lines": [],
-     "at": [
-      3.995,
-      -0.9425,
-      -1.45
-     ],
-     "facing": [
-      0,
-      0,
-      -1
-     ]
     }
    ],
    "shape": {
     "hint": "lathe",
     "length_m": 4.7,
     "radius_m": 1.45,
+    "look": "port",
     "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
    },
    "scale": {
@@ -32561,6 +32486,7 @@
    "name": "Apollo service propulsion engine (AJ10-137)",
    "kind": "engine",
    "alone": false,
+   "cooled": false,
    "figures": {
     "thrust_n": {
      "v": 91188.5,
@@ -32745,6 +32671,7 @@
    "name": "lunar module descent engine",
    "kind": "engine",
    "alone": false,
+   "cooled": false,
    "figures": {
     "thrust_n": {
      "v": 44037.4,
@@ -32811,6 +32738,7 @@
    "name": "lunar module ascent engine",
    "kind": "engine",
    "alone": false,
+   "cooled": true,
    "figures": {
     "thrust_n": {
      "v": 15568.8,
@@ -32877,6 +32805,7 @@
    "name": "Soyuz main engine (KTDU-35, S5.60)",
    "kind": "engine",
    "alone": false,
+   "cooled": true,
    "figures": {
     "thrust_n": {
      "v": 4090,
@@ -32957,6 +32886,7 @@
    "name": "Soyuz and Progress main engine (KTDU-80, S5.80)",
    "kind": "engine",
    "alone": false,
+   "cooled": true,
    "figures": {
     "thrust_n": {
      "v": 2950,
@@ -33037,6 +32967,7 @@
    "name": "Vostok braking engine (TDU-1, S5.4)",
    "kind": "engine",
    "alone": false,
+   "cooled": true,
    "figures": {
     "thrust_n": {
      "v": 15830,
@@ -33117,6 +33048,7 @@
    "name": "Draco thruster",
    "kind": "engine",
    "alone": false,
+   "cooled": true,
    "figures": {
     "thrust_n": {
      "v": 400,
@@ -33197,6 +33129,7 @@
    "name": "SuperDraco engine pair",
    "kind": "engine",
    "alone": false,
+   "cooled": true,
    "figures": {
     "thrust_n": {
      "v": 146000,
@@ -33297,6 +33230,7 @@
    "name": "LK lander main engine (RD-858, Blok E)",
    "kind": "engine",
    "alone": false,
+   "cooled": true,
    "figures": {
     "thrust_n": {
      "v": 20103.6,
@@ -33377,6 +33311,7 @@
    "name": "R-4D-11 thruster",
    "kind": "engine",
    "alone": false,
+   "cooled": false,
    "figures": {
     "thrust_n": {
      "v": 445,
@@ -33458,6 +33393,7 @@
    "name": "spacecraft main engine (figures not yet cited)",
    "kind": "engine",
    "alone": false,
+   "cooled": true,
    "figures": {},
    "points": [
     {

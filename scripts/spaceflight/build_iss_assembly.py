@@ -50,7 +50,7 @@ def arm(id,name,L,D,year,src,elbow=False,why=None):
 N="nasa-iss-ref"; R_="roscosmos-iss"; E="esa-iss"; J="jaxa-iss"
 parts=[
  can("iss-zarya","Zarya (FGB)","habitat",12.6,4.1,1998,N,{"down":(0.85,RUS)},size=RUS,sides=None),
- can("iss-pma","pressurized mating adapter","node",1.86,1.9,1998,N,size=RUS,profile=[[0,1],[1,0.8]]),
+ can("iss-pma","pressurized mating adapter","node",1.86,1.9,1998,N,size=RUS,profile=[[0,1],[1,0.8]],look="port"),
  can("iss-unity","Unity (Node 1)","habitat",5.47,4.57,1998,N,{"up":(0.5,CBM),"right":(0.5,CBM),"down":(0.5,CBM),"left":(0.5,CBM)}),
  can("iss-zvezda","Zvezda service module","habitat",13.1,4.15,2000,R_,{"up":(0.93,RUS),"down":(0.93,RUS)},size=RUS,profile=[[0,0.5],[0.1,0.5],[0.13,1],[0.5,1],[0.53,0.7],[0.84,0.7],[0.86,0.62],[1,0.62]],why="13.1 m long, 4.15 m across at its widest; the working compartment's steps estimated from photographs"),
  truss("iss-z1","Z1 truss",4.9,4.2,2000,N),

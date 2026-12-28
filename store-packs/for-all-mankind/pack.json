@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.for-all-mankind",
- "version": "0.1.0",
+ "version": "0.1.1",
  "kind": [
   "universe"
  ],
@@ -20,6 +20,12 @@
   },
   {
    "id": "fan.for-all-mankind-parts",
+   "range": "^0.1"
+  }
+ ],
+ "suggests": [
+  {
+   "id": "sse.space-centres",
    "range": "^0.1"
   }
  ],

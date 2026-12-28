@@ -410,6 +410,12 @@ impl Kernel {
         let (design, nav_ship, state) = {
             let u = self.universe()?;
             let st = u.chronicle.state_at(UniverseTime::seconds(at_s));
+            if st.get(c, sse_trigger::broken::BROKEN).is_some() {
+                return Err(err(
+                    "craft_refused",
+                    format!("{c} is broken up: it flies nowhere now"),
+                ));
+            }
             let design = match st.get(c, "construct.design") {
                 Some(sse_core::cbor::Value::Map(m)) => match m.get("design") {
                     Some(sse_core::cbor::Value::Text(t)) => Some(t.clone()),

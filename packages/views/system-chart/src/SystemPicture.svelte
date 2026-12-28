@@ -310,7 +310,16 @@
             void roughAir(key).then((air) => {
               if (air && g === trueGen && !trueSurfaces.has(key) && !untrack(() => airs.has(addr))) airs = new Map(untrack(() => airs)).set(addr, air);
             });
+          // OB2: then today's clouds over the quick face, before the whole ground, which goes under them when it comes.
+          let early: { tex: TrueTexture; air: TrueAir } | null = null;
           await readTrueWorld(ctx, sys, addr, label(s), {
+            sky: (tex, air) => {
+              const shown = untrack(() => surfaces.get(addr));
+              if (g !== trueGen || (shown && shown !== trueRough.get(key))) return;
+              early = { tex, air };
+              surfaces = new Map(untrack(() => surfaces)).set(addr, tex);
+              airs = new Map(untrack(() => airs)).set(addr, air);
+            },
             quick: !!cr && cr.rate !== 0,
             // The picture clock's date, a whole hour (JB7): a world read while the clock runs, or after it stops away
             // from the campaign's now, is drawn for the date shown.
@@ -322,6 +331,10 @@
             ground: (gr) => {
               // It takes the quick coarse face's place too (readRoughWorld), never a face already better.
               const shown = untrack(() => surfaces.get(addr));
+              if (g === trueGen && early?.air.clouds && shown === early.tex) {
+                airs = new Map(untrack(() => airs)).set(addr, { ...early.air, ground: gr });
+                return;
+              }
               if (g === trueGen && (!shown || shown === trueRough.get(key))) surfaces = new Map(untrack(() => surfaces)).set(addr, gr);
             },
             stirred: (was, still) => {
@@ -591,11 +604,12 @@
       const velocity = was ? below.toward.map((x, i) => (x - was.toward[i]!) / dt) : null;
       const v_m_s = velocity ? Math.hypot(...velocity) * radius_m : 0;
       lastBelow = { toward: below.toward, t: now, body: below.body };
-      stacker.r.aim({ toward: below.toward, m_per_px: below.m_per_px, velocity, v_m_s });
+      const ahead = below.ahead ? { ahead: below.ahead } : {};
+      stacker.r.aim({ toward: below.toward, m_per_px: below.m_per_px, velocity, v_m_s, ...ahead });
       // Come to rest: the same view, standing still, so the cap lifts and the stack finishes to the floor.
       if (stillTimer) clearTimeout(stillTimer);
       const r = stacker.r;
-      stillTimer = setTimeout(() => r.aim({ toward: below.toward, m_per_px: below.m_per_px }), 500);
+      stillTimer = setTimeout(() => r.aim({ toward: below.toward, m_per_px: below.m_per_px, ...ahead }), 500);
     });
   });
   $effect(() => () => (stacker?.r.stop(), stillTimer && clearTimeout(stillTimer)));
@@ -675,7 +689,7 @@
     // A black hole gives off no light of its own: its place is dark, never a glowing ball.
     if (scene.star_then?.phase === BLACK_HOLE) return NO_LIGHT;
     const t = Number(star?.facts.find((f) => f.field === "teff_k")?.value);
-    return Number.isFinite(t) && t > 0 ? starCss(t) : "";
+    return Number.isFinite(t) && t > 0 ? starCss(t, star?.light_left) : "";
   });
   // Reading surfaces is live work, so it is status beside "About this picture" while it runs, not a note (7 Dec 2026).
   const surfaceProgress = $derived(reading && (reading.inView || !chosenRead) ? `Reading surfaces: ${reading.done} of ${reading.of} worlds…` : "");

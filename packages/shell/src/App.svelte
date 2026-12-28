@@ -18,7 +18,7 @@
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, latestProblem, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { SAMPLE_UNIVERSE, mintUniverse, reroot, listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
-  import { clockFromSave, clockSaved, type SessionClock, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
+  import { clockFromSave, clockSaved, type SessionClock, ageYears, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, NEEDS_CHOICE_KEY, askNeeds, choicePlan, unmetNeeds, fileText, checkPackDoc, fetchPlanned, needRowWords, readNeedsChoice, stackWith, type NeedRow, type NeedsChoice, type NeedsSheet, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
@@ -43,7 +43,7 @@
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
-  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
+  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { enterSol, packSystems, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
@@ -58,6 +58,7 @@
   import type { IdeaDraft } from "../../agents/src/orac.ts";
   import { chainTarget, loadStarts, startEntries, startsTarget } from "../../agents/src/orac-chains.ts";
   import { figureEntries, figureLookup, settingTarget } from "../../agents/src/orac-figures.ts";
+  import { jobTarget } from "../../agents/src/orac-job.ts";
   import { atomEntries, atomIssueTarget, blendTarget, flowEntries, lensEntries, lensTarget, loadAtoms, physicsTarget } from "../../agents/src/orac-targets.ts";
   import { programTarget, ruleEntries, sifterEntries, sifterTarget } from "../../agents/src/orac-rules.ts";
   import { blockEntries, boxTarget, tableTarget } from "../../agents/src/orac-blocks.ts";
@@ -416,7 +417,7 @@
   /** An instrument as a record keeps it (its screen document's own id), and the screen for one: a record never keeps the shell's key. */
   const instrumentOf = (screenKey: string): string => SCREENS[screenKey]?.id ?? screenKey;
   const screenOf = (instrument: string): string | undefined => Object.keys(SCREENS).find((k) => SCREENS[k]!.id === instrument);
-  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow(), route: routeNow() });
+  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, ...(ws.time ? { now_s: sincePresent(ws.time.view_s) } : {}), instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow(), route: routeNow() });
   /**
    * The route the view in front shows (travelogues TL2): the ship selected, over its track as the chart draws it; on
    * Voyages, the party's ship while it flies a committed flight. The shutter keeps it on the card by itself.
@@ -437,6 +438,14 @@
     return makeCard(ws.bookmarks ?? [], at, ship ?? (railScale === "world" || railScale === "system" ? (selName ?? scene.title) : scene.title), String(words));
   }
   ws.markHere = markHere;
+  /** This view as a postcard: its date fixed, and the weather drawn on it now (never one left on the view by a card opened before). */
+  function postcardHere(): Card & { at_yr: number } {
+    const b = fixDate(markHere(), ageYears(seenSecond(ws), ws.birth_s ?? PRESENT_S));
+    const { weather: _was, ...look } = b.view ?? DEFAULT_VIEW;
+    const view = ws.weatherOn ? { ...look, weather: ws.weatherOn } : look;
+    return b.view || ws.weatherOn ? { ...b, view } : b;
+  }
+  ws.postcardHere = postcardHere;
   /**
    * The one way to a record of where and how (DR3b, drive API design 4.4): a bookmark, a postcard's bookmark, a place
    * link, a walk's place step. The system first (a bookmark of another system opens it), then the scale and world, the
@@ -480,7 +489,8 @@
     }
     // A landing site (Voyages' "Land here"): the Land screen picks it up once it has read the world.
     if (to.site && world) ((ws.landing_site = { body: world, ...to.site }), (lastLanding = null));
-    if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
+    if (typeof to.at_s === "number" && ws.time) ws.setClock!(lookAt(ws.time, fromPresent(to.at_s)));
+    else if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
     if (to.view) setView({ ...to.view, framed: (ws.view?.framed ?? 0) + 1 });
     // The camera, through the view's camera port (the view takes the aim when it can).
     if (exact) ws.aim = to.pose ?? null;
@@ -758,7 +768,11 @@
       // The system: about the star, aimed at the world where the view draws it (the view slides its centre there).
       if (screen === "system" && world && port) {
         const at = port.where?.(world) ?? null;
-        if (at) return journeyPose(cam, { about, target_m: at, look_at: world, fov_deg: fovOf(port) });
+        // From its star over to it, once the two stand well apart.
+        if (at) {
+          const u = overToWorld(cam.width_m, Math.hypot(...at));
+          return journeyPose(cam, { about, target_m: [at[0] * u, at[1] * u, at[2] * u], ...(u >= 1 ? { look_at: world } : {}), fov_deg: fovOf(port) });
+        }
       }
       return journeyPose(cam, { about, fov_deg: fovOf(port) });
     };
@@ -813,6 +827,17 @@
         // The card exactly: its own record, camera and all, as Go there without a journey. One the journey framed is there.
         if (framesItself(card)) return;
         go(card);
+      },
+      apart() {
+        if (!world || !port?.where) return null;
+        if (screen === "system") return port.where(world);
+        // A view about the world itself: its star's place there, the other way round.
+        if (about !== world) return null;
+        const of = (id: string) => scene.subjects.find((s) => s.address === id);
+        let top = of(world);
+        for (let i = 0; top?.parent && i < 8; i++) top = of(top.parent);
+        const star = top && top.address !== world ? port.where(top.address) : null;
+        return star && [-star[0], -star[1], -star[2]];
       },
       box() {
         // The biggest picture of the screen in front.
@@ -2524,6 +2549,7 @@
     return {
       targets: () => [
         settingTarget(s, ws),
+        jobTarget(s, ws),
         physicsTarget(s, ws),
         chainTarget(s, ws),
         startsTarget(s, ws),
@@ -3083,14 +3109,12 @@
     go,
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
     takePostcard: (then = "wall") => {
-      // makePostcard fixes the new bookmark's date to now, as for any bookmark made a postcard.
-      const b = markHere();
+      const b = postcardHere();
       ws.bookmarks = addCard(ws.bookmarks ?? [], b);
       if (then === "stay") {
         // The camera bar's shutter (CB1): the card is kept with its date fixed and the view stays in front; the bar
         // says it was kept, and why its front cannot be drawn where that is so (the card keeps the view all the same).
         takenNote = postcardBlocker(b);
-        fixItsDate(b);
         return;
       }
       const why = makePostcard(b);

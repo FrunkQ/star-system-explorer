@@ -1,5 +1,5 @@
 // The base postcard set (PC6, SSE4-postcards-design.md section 7): made in the built shell exactly as a GM makes
-// one (a camera on a view, Take photograph, Keep as postcard, Send, Save file), then written beside the base
+// one (a camera on a view, Take a postcard, Send, Save file), then written beside the base
 // presentation pack as one `sse.postcards/1` set. Each card travels as a clip with its origin, so it draws live where it is
 // opened, and carries its stamp so a held screen can show it without drawing.
 // Usage: scripts/build-shell.sh first, then node scripts/build-postcard-set.mjs [--check].
@@ -7,7 +7,10 @@
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { go, more } from "../tests/ui/nav.mjs";
+// The worlds are picked on the flat chart, so it opens in Chart, not True.
+import "../tests/ui/chart-first.mjs";
+import { startAt } from "../tests/ui/harness.mjs";
+import { go, more, view } from "../tests/ui/nav.mjs";
 
 // Beside the base presentation pack, not in it: one set document.
 const FILE = "packs/base-presentation/postcards.json";
@@ -45,9 +48,10 @@ try {
   async function freshPage(sample = true) {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
     const page = await ctx.newPage();
-    await page.goto(base + "#chart");
+    await startAt(page, base);
     await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
     if (!sample) return { ctx, page };
+    await go(page, "system");
     await more(page, "Make a system");
     const dlg = page.getByRole("dialog", { name: "Make a system" });
     await dlg.getByRole("tab", { name: "Import a V3 save" }).click();
@@ -78,7 +82,7 @@ try {
       throw e;
     });
     // In True: a postcard is the world as it looks, not the chart.
-    await page.getByRole("button", { name: "True", exact: true }).first().click();
+    await view(page, "View style", "True");
     await page.waitForSelector("[data-body] [data-tier]:not([data-tier='']):not([data-frames='0'])", { state: "attached", timeout: 60000 });
     const globe = page.locator("[data-body] [data-lon]").first();
     await globe.focus();
@@ -86,13 +90,10 @@ try {
       await page.keyboard.press(k);
       await page.waitForTimeout(150);
     }
-    await page.locator("[data-take-photo]").evaluate((b) => b.click());
-    await page.locator("[data-photo-note]").waitFor({ timeout: 90000 });
-    await page.locator("[data-keep-postcard]").click();
-    await go(page, "postcards");
-    const tiles = page.locator('[data-postcard-row="campaign"] [data-postcard-tile]');
-    await tiles.first().click();
-    await page.locator("[data-postcard-drawn]").waitFor({ state: "attached", timeout: 90000 });
+    // The command the camera's menu gives: the card is kept, and the wall opens on it.
+    const took = await page.evaluate(() => window.sse.drive("take_postcard", {}));
+    if (took.status !== "done") throw new Error(`${place.name}: ${JSON.stringify(took)}`);
+    await page.locator("[data-postcard-drawn]").waitFor({ state: "attached", timeout: 120000 });
     await page.locator("[data-postcard-turn]").click();
     await page.locator("[data-postcard-back]").getByRole("button", { name: "Send" }).click();
     const box = page.locator("[data-postcard-sendbox]");

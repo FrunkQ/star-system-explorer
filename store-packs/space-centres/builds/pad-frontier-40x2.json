@@ -1,0 +1,129 @@
+{
+ "format": "sse.assembly/1",
+ "id": "pad-frontier-40x2",
+ "name": "Launch pad for a rocket of up to 40 m",
+ "about": "One model for every pad of this kind and size.",
+ "sources": {
+  "gcat": "J. McDowell, General Catalog of Artificial Space Objects (GCAT), launch points and launch vehicles, CC-BY 4.0: https://planet4589.org/space/gcat"
+ },
+ "elements": [
+  {
+   "key": "slab",
+   "part": "slab",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "length_m": 0.6,
+     "radius_m": 9,
+     "paint": "#7C7A72"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "ring",
+   "part": "launch-ring",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "length_m": 1.6,
+     "radius_m": 1.5,
+     "paint": "#6E7377"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "tower",
+   "part": "launch-tower",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "ring_m": 3,
+     "clock_deg": 0,
+     "length_m": 30.4,
+     "radius_m": 0.8,
+     "paint": "#6E7377"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "light",
+   "part": "launch-mast",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "ring_m": 7.6896,
+     "clock_deg": 249.444,
+     "length_m": 20,
+     "radius_m": 0.8,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "lamp",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "light",
+     "place": "hull",
+     "along": 0.8,
+     "clock_deg": 69.444,
+     "out_m": -0.6552
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "tank-1",
+   "part": "room-tank",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "ring_m": 7.6415,
+     "clock_deg": 57.9946,
+     "length_m": 5.4496,
+     "radius_m": 1.6028,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "tank-2",
+   "part": "room-tank",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "ring_m": 7.02,
+     "clock_deg": 112.6199,
+     "length_m": 4.5963,
+     "radius_m": 1.3519,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  }
+ ]
+}

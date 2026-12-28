@@ -193,6 +193,13 @@ export function spotBeside(at: GroundSpot, radius_m: number, east_m: number, nor
   return { lat_deg: lat, lon_deg: ((((lon + 180) % 360) + 360) % 360) - 180 };
 }
 
+/** Where each of a set goes when all of it is in orbit: its own height, and so far ahead of `at` along the orbit. Null when any of it stands on the ground. */
+export function orbitSet(things: readonly { height_km?: number; east_m: number }[], at: Extract<ConstructPlace, { around: "world" }>): Extract<ConstructPlace, { around: "world" }>[] | null {
+  if (!things.length || things.some((t) => t.height_km === undefined)) return null;
+  const { ground: _ground, aloft: _aloft, ...world } = at;
+  return things.map((t) => ({ ...world, height_km: t.height_km!, angle_deg: at.angle_deg + (t.east_m / (at.radius_m + t.height_km! * 1000)) * (180 / Math.PI) }));
+}
+
 /** A number from 0 up to 1 kept by its key: the same key gives the same draw on every device (FNV-1a, mixed once more). */
 export function keyedShare(key: string): number {
   let h = 0x811c9dc5;
@@ -310,14 +317,21 @@ export async function putConstructs(
   }
   // The same thing at each spot, numbered, or a set of different things, each with its own name.
   const things: { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace; wrecked?: string; gm_only?: boolean }[] = "set" in ask ? ask.set : ask.at.map((at, i) => ({ from: ask.from, at, name: ask.at.length > 1 ? `${ask.name} ${i + 1}` : ask.name }));
+  // A set keeps the distances it says: where its first finds the berth asked for in use, the whole of it moves along.
+  let along: number | undefined;
   const secret = !(ask.players_know ?? PLACED_IS_KNOWN);
   for (const { from, at, name, wrecked = ask.wrecked, gm_only } of things) {
     let here = at;
     if (ask.one_place && places[0] && here.around === "world" && here.ground && !here.ground.place) here = { ...here, ground: { ...here.ground, place: places[0] } };
-    if (here.around === "world" && !here.ground && !here.aloft && session.shipsAt) {
+    if ("set" in ask && along !== undefined && here.around === "world" && !here.ground && !here.aloft) here = { ...here, angle_deg: here.angle_deg + along };
+    else if (here.around === "world" && !here.ground && !here.aloft && session.shipsAt) {
       const world = here.world;
       const now = await session.shipsAt({ at_s: ask.since_present_s, system: world.split("/").slice(0, 2).join("/") });
-      if (now.ok) here = { ...here, angle_deg: freeBerth(here.angle_deg, here.radius_m + here.height_km * 1000, now.ships.ships.flatMap((s) => (s.near && s.with === world ? [s.near.r_m] : []))) };
+      if (now.ok) {
+        const berth = freeBerth(here.angle_deg, here.radius_m + here.height_km * 1000, now.ships.ships.flatMap((s) => (s.near && s.with === world ? [s.near.r_m] : [])));
+        along = berth - here.angle_deg;
+        here = { ...here, angle_deg: berth };
+      }
     }
     // One marked as the game master's own is told by its own press; the rest of a set at one place, by the first's.
     const known = gm_only ? "gm_only" : !secret ? undefined : ask.one_place && made[0] ? made[0] : "gm_only";

@@ -439,6 +439,12 @@ export interface ViewSession {
   lineCraft(ask: { address: string; let_out_m?: number; rpm?: number; over_s: number; ends?: import("./ships.ts").LineEnds; made?: import("./ships.ts").LineMade; system: string; at_s: number }): Promise<{ ok: true; figures: import("./ships.ts").PairFigures; notes: string[] } | { ok: false; code: string; message: string }>;
   /** AT3: propellant from one craft to another it is held with (kernel `transfer_propellant`), on the game master's word that a hose was run; `*_held_t` is what a tank never set holds. */
   movePropellant(ask: { from: string; to: string; t: number; from_held_t?: number; to_held_t?: number; at_s: number }): Promise<{ ok: true; from_t: number; to_t: number } | { ok: false; code: string; message: string }>;
+  /** DS1: how near a craft's hull is to coming apart; `at_m` is where the middle of each of its parts is (renderer `partMiddles`). GM only. */
+  craftLimits(ask: { address: string; at_m: Record<string, import("./ships.ts").V3>; push_m_s2?: number; at_s: number }): Promise<{ ok: true; limits: import("./ships.ts").CraftLimits } | { ok: false; code: string; message: string }>;
+  /** DS1: the game master destroys a craft at an exact second: its charges go off (`self_destruct`), or its hull gives way (`hull`). Players see it as it was until `told`. GM only. */
+  destroyCraft(ask: { address: string; cause: "self_destruct" | "hull"; at_m: Record<string, import("./ships.ts").V3>; push_m_s2?: number; heading?: Pick<import("./ships.ts").HeadingSaid, "of" | "x" | "y">; told?: boolean; system: string; at_s: number }): Promise<{ ok: true; broken: import("./ships.ts").ShipBroken; notes: string[] } | { ok: false; code: string; message: string }>;
+  /** DS1: tell the players of a break, or (`told` left out) take it back: it never happened. GM only. */
+  amendBreak(ask: { address: string; told?: boolean; at_s: number }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   detachCraft(ask: { address: string; push_m_s?: number; system: string; at_s: number }): Promise<{ ok: true; notes: string[] } | { ok: false; code: string; message: string }>;
   /** TV1: a planned flight-log piece (a voyage leg) solved into the pieces that place the ship at any second, to write with `logFlight`. Writes nothing. */
   solveFlight?(ask: { piece: Json; accel_g?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; pieces: Json[]; notes: string[] } | { ok: false; code: string; message: string }>;
@@ -2019,6 +2025,27 @@ export class Session implements ViewSession {
     if (!w.ok) return w;
     const left = (x: unknown) => Number((x as { t?: number } | undefined)?.t);
     return w.reply.type === "propellant_transferred" ? { ok: true, from_t: left(w.reply.from), to_t: left(w.reply.to) } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async craftLimits(ask: Parameters<ViewSession["craftLimits"]>[0]): ReturnType<ViewSession["craftLimits"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "a hull's real limit is the game master's to know" };
+    const r = await this.#call({ op: "craft_limits", ...ask, at_s: Math.round(ask.at_s) } as Json);
+    if (r.type === "error") return { ok: false, code: String(r.code), message: String(r.message) };
+    return { ok: true, limits: r.limits as unknown as import("./ships.ts").CraftLimits };
+  }
+
+  async destroyCraft(ask: Parameters<ViewSession["destroyCraft"]>[0]): ReturnType<ViewSession["destroyCraft"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master destroys a craft" };
+    const w = await this.#write("destroy_craft", { ...ask, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "craft_broken" ? { ok: true, broken: w.reply.broken as unknown as import("./ships.ts").ShipBroken, notes: (w.reply.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async amendBreak(ask: Parameters<ViewSession["amendBreak"]>[0]): ReturnType<ViewSession["amendBreak"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master takes it back" };
+    const w = await this.#write("amend_break", { ...ask, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "break_amended" ? { ok: true } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
   async detachCraft(ask: Parameters<ViewSession["detachCraft"]>[0]): ReturnType<ViewSession["detachCraft"]> {

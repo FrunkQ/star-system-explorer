@@ -69,6 +69,40 @@ fn alloy_of(r: &sse_reference::Reference, id: &str) -> Option<Alloy> {
     })
 }
 
+/// How each of `fuels` is stored, where the sheet says.
+fn stores_of(r: &sse_reference::Reference, fuels: impl IntoIterator<Item = String>) -> Stores {
+    let mut out: Stores = BTreeMap::new();
+    for f in fuels {
+        if let std::collections::btree_map::Entry::Vacant(e) = out.entry(f) {
+            if let Some(s) = store_of(r, e.key()) {
+                e.insert(s);
+            }
+        }
+    }
+    out
+}
+
+/// A build's totals in a year, with how its fuels are stored (DS1 reads its parts one by one).
+pub(crate) fn totals_of(
+    parts: &ShipParts,
+    reference: &sse_reference::Reference,
+    r: &build::Recipe,
+    year: Option<f64>,
+) -> (Stores, build::Totals) {
+    let fuels = r.fuels.iter().cloned();
+    let stores = stores_of(
+        reference,
+        fuels.chain(r.parts.iter().filter_map(|p| p.fuel.clone())),
+    );
+    let alloys = |id: &str| alloy_of(reference, id);
+    let sheet = build::Sheet {
+        stores: &stores,
+        alloys: &alloys,
+    };
+    let t = build::totals(r, &parts.palette, &sheet, year.unwrap_or(DEFAULT_YEAR));
+    (stores, t)
+}
+
 pub(crate) struct Ask<'a> {
     pub ship: Option<&'a crate::nav::ShipArg>,
     pub build: Option<&'a J>,
@@ -114,14 +148,7 @@ pub(crate) fn answer(
         fuels.extend(r.fuels.iter().cloned());
         fuels.extend(r.parts.iter().filter_map(|p| p.fuel.clone()));
     }
-    let mut stores: Stores = BTreeMap::new();
-    for f in fuels {
-        if let std::collections::btree_map::Entry::Vacant(e) = stores.entry(f) {
-            if let Some(s) = store_of(reference, e.key()) {
-                e.insert(s);
-            }
-        }
-    }
+    let stores = stores_of(reference, fuels);
     let alloys = |id: &str| alloy_of(reference, id);
     let sheet = build::Sheet {
         stores: &stores,

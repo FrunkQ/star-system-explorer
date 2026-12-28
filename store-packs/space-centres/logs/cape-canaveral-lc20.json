@@ -1,0 +1,22 @@
+{
+ "construct": "cape-canaveral-lc20",
+ "name": "Launch Complex 20",
+ "about": "4 launches toward orbit from here by late 2026, most of them Titan IIIA.",
+ "gcat": "cape-canaveral-lc20",
+ "pieces": [
+  {
+   "from_s": -1246579200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.5119,
+    "lon_deg": -80.557
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m"
+  }
+ ],
+ "events": []
+}

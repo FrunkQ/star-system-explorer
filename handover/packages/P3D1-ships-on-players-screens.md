@@ -59,6 +59,14 @@ A steady burn is now written in the log as `two_burns`, which `flight-kept.ts` r
 way also says what each leg leaves in its tanks, from its record (the fuel itself was always the kernel's). `flight.e2e` took a ship up again and
 expected it at Earth: it is now still on the flight it left its drift on, and is skipped to its arrival.
 
+## Joined with the joined run, PR 1427 (28 Dec)
+- `keep_back` came back with it from 1408 and is gone again: `Told` is the one rule.
+- **A ship broken up (DS1) named a secret world to players told of the break.** It was put back to the second it broke after the
+  audience's words were chosen, so it carried the log's own. It is now put back first and told like any other craft; one that was
+  down to dock later no longer answers as docked. Test `a_ship_broken_up_at_a_secret_world_is_told_by_what_is_known_round_it`.
+- `SystemPicture.svelte` takes OB2's early clouds, ground ahead of the camera and the star's `light_left`, so players' screens have them too.
+  Pieces of a broken ship go to players' 3D view by the same drawing code; not yet looked at in True.
+
 ## Joined with "placed things start as the game master's own secret" (PR 1408, 28 Dec)
 
 - `Told` is the one rule for what a player hears of a ship; their `keep_back`, which held the gap until now, is gone and its test passes.

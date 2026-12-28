@@ -34,6 +34,8 @@ cp packages/kernel-client/dist/kernel-client/src/*.js packages/shell/public/kern
 cp packages/kernel-client/wasm/sse_wasm.js packages/kernel-client/wasm/sse_wasm_bg.wasm packages/shell/public/kernel/
 # BP1: the kernel's built-in packs, written fresh from the repo (never a stale copy beside an old kernel).
 node scripts/build-builtin.mjs packages/shell/public/kernel
+# The kernel named by its hash, so browsers keep it and a page never mixes two builds.
+node scripts/hash-kernel.mjs packages/shell/public/kernel
 rm -rf packages/shell/public/packs && mkdir -p packages/shell/public/packs
 cp packs/base-physics/pack.json packages/shell/public/packs/base-physics.json
 cp packs/base-time/pack.json packages/shell/public/packs/base-time.json

@@ -252,3 +252,38 @@ fn a_refusal_is_kept_like_an_answer() {
     });
     assert_eq!(store.counts()["test.refuses"].hits, 2);
 }
+
+thread_local! {
+    static ARRIVED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// A stage that reads a file the shell has still to fetch the first time it is asked.
+struct Waiting;
+impl Stage for Waiting {
+    const ID: &'static str = "test.waiting";
+    const VERSION: u32 = 1;
+    type Ask<'a> = u32;
+    type Out = Out;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |n| {
+        if ARRIVED.with(Cell::get) {
+            Out(vec![*n as f64])
+        } else {
+            partial();
+            Out(vec![])
+        }
+    };
+}
+
+/// An answer made while something was still to come is given but not kept: the next ask gets the whole one. Went red
+/// (the empty answer was held) with `fetch` keeping it.
+#[test]
+fn an_answer_that_lacked_a_file_is_not_kept() {
+    let store = Store::new(Mode::On, 1 << 20);
+    with(&store, ctx(), || {
+        assert_eq!(*get::<Waiting>(&3), Out(vec![]));
+        assert!(!holds::<Waiting>(&3));
+        ARRIVED.with(|a| a.set(true));
+        assert_eq!(*get::<Waiting>(&3), Out(vec![3.0]));
+        assert!(holds::<Waiting>(&3));
+    });
+}

@@ -1,0 +1,22 @@
+{
+ "construct": "tanegashima-n",
+ "name": "Osaki pad",
+ "about": "24 launches toward orbit from here by late 2026, most of them H-1.",
+ "gcat": "tanegashima-n",
+ "pieces": [
+  {
+   "from_s": -783043200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 30.3995,
+    "lon_deg": 130.9703
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

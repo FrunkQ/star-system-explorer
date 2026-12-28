@@ -116,7 +116,8 @@
             // list while it is open would draw the front again); a card that has one keeps it.
             if (!opened.card.bookmark.stamp) toSave[opened.card.id] = uri;
           }}
-          onpack={() => packForSending(ctx, scene, opened.card.bookmark, { packs, kernel, credit: [], asTable: !!ws.shared })}
+          shared={!!ws.shared}
+          onpack={(leave) => packForSending(ctx, scene, opened.card.bookmark, { packs, kernel, credit: [], asTable: !!ws.shared || leave })}
           {...opened.visiting ? {} : { onkeepnew: (v: PostcardView) => keepNew(opened.card, v), ongmonly: (on: boolean) => (ws.bookmarks = withGmOnly(ws.bookmarks ?? [], opened.card.id, on)), ontravel: (t: Approach | null) => (ws.bookmarks = withTravel(ws.bookmarks ?? [], opened.card.id, t)) }}
           others={opened.visiting ? [] : ownCards.filter((x) => x.id !== opened.card.id && x.bookmark.scope === opened.card.bookmark.scope).map((x) => ({ id: x.id, name: x.name }))}
         />

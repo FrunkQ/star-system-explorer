@@ -1,0 +1,22 @@
+{
+ "construct": "wenchang-501",
+ "name": "Assembly building 501",
+ "about": "The tallest assembly building in China, for the heaviest Long March.",
+ "gcat": "wenchang-501",
+ "pieces": [
+  {
+   "from_s": 454896000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 19.632107,
+    "lon_deg": 110.932197
+   },
+   "mark": "estimated",
+   "src": "cgtn-wenchang",
+   "writer": "pack",
+   "why": "99.4 m tall and 2.8 km of rail from the pad, as published; which way it lies and its day are ours"
+  }
+ ],
+ "events": []
+}

@@ -5478,6 +5478,100 @@ pub enum Request {
         over_s: Option<f64>,
         at_s: i64,
     },
+    /// DS1: how near a craft's hull is to coming apart: every joint between two
+    /// parts, what it carries under a push of `push_m_s2` along the ship (absent:
+    /// its own engines at full), what it breaks at, and the pushes the whole is
+    /// built for and breaks at. `at_m` says where the middle of each part is on
+    /// the build as drawn, by its key. The game master's alone: nothing breaks
+    /// by itself, and what a hull can really take is not told to players.
+    #[op(
+        light,
+        reads,
+        needs = "gm",
+        answers = "craft_limits_are",
+        edge = "one pass over the ship's parts a joint"
+    )]
+    CraftLimits {
+        address: String,
+        #[serde(default)]
+        #[ts(type = "{ [key in string]?: [number, number, number] }")]
+        at_m: std::collections::BTreeMap<String, [f64; 3]>,
+        #[serde(default)]
+        #[ts(optional)]
+        push_m_s2: Option<f64>,
+        /// The pressure round it, Pa; absent: none, in space.
+        #[serde(default)]
+        #[ts(optional)]
+        outside_pa: Option<f64>,
+        at_s: i64,
+    },
+    /// DS1: the game master destroys a craft at `at_s`. `cause` is how:
+    /// `hull` (it gives way at its weakest joint, under `push_m_s2` or as if
+    /// pushed just that far), `self_destruct` (charges on its tanks and
+    /// joints). What it holds goes off where fuel and what burns it both
+    /// spill. Craft attached to it are let go first. The break is worked out
+    /// once and written as one fact, the same for everybody; players see the
+    /// craft as they last knew it until `told`. `amend_break` takes it back.
+    #[op(
+        light,
+        writes,
+        door = "shared",
+        needs = "gm",
+        touches = "system flights record",
+        answers = "craft_broken",
+        edge = "one universe event"
+    )]
+    DestroyCraft {
+        address: String,
+        cause: String,
+        #[serde(default)]
+        #[ts(type = "{ [key in string]?: [number, number, number] }")]
+        at_m: std::collections::BTreeMap<String, [f64; 3]>,
+        #[serde(default)]
+        #[ts(optional)]
+        push_m_s2: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        outside_pa: Option<f64>,
+        /// Which way it points, where the record does not say.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ of: \"orbit\" | \"star\" | \"sky\"; x: [number, number, number]; y: [number, number, number] }"
+        )]
+        heading: Option<sse_trigger::stand::Heading>,
+        #[serde(default)]
+        #[ts(optional)]
+        told: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<sse_nav::NavSystem>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        at_s: i64,
+    },
+    /// DS1: tell players of a craft's break (`told`), or keep it from them;
+    /// with no `told`, take the break back, and the craft is whole again.
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        needs = "gm",
+        touches = "system flights record",
+        answers = "break_amended",
+        edge = "one universe event"
+    )]
+    AmendBreak {
+        address: String,
+        #[serde(default)]
+        #[ts(optional)]
+        told: Option<bool>,
+        at_s: i64,
+    },
     /// AT2: a word to the line between `address` and what carries it: `let_out_m`
     /// of line out, or turning together at `rpm`, `over_s` seconds after
     /// `at_s`. The two turn about the centre of mass they share, about the
@@ -8098,6 +8192,30 @@ pub enum Response {
         address: String,
         #[ts(type = "unknown")]
         heading: serde_json::Value,
+        event_id: String,
+        state_hash: String,
+    },
+    /// `craft_limits`: `{push_m_s2, own_push_m_s2, rated_m_s2, breaks_m_s2,
+    /// joints: [{key, on, name, on_name, load_n, strength_n, share, breaks_m_s2}]}`,
+    /// the joint nearest its limit first.
+    CraftLimitsAre {
+        #[ts(type = "unknown")]
+        limits: serde_json::Value,
+    },
+    /// `destroy_craft`: what was left, and what was let go first.
+    CraftBroken {
+        address: String,
+        #[ts(type = "unknown")]
+        broken: serde_json::Value,
+        let_go: Vec<String>,
+        notes: Vec<String>,
+        event_id: String,
+        state_hash: String,
+    },
+    /// `amend_break`: whether it is still broken up.
+    BreakAmended {
+        address: String,
+        broken: bool,
         event_id: String,
         state_hash: String,
     },

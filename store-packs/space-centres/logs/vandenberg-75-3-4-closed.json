@@ -1,0 +1,22 @@
+{
+ "construct": "vandenberg-75-3-4-closed",
+ "name": "Space Launch Complex 1W (closed)",
+ "about": "56 launches toward orbit from here by late 2026, most of them Thor Agena B.",
+ "gcat": "vandenberg-75-3-4-closed",
+ "pieces": [
+  {
+   "from_s": -885168000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 34.7572,
+    "lon_deg": -120.6306
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m; that its concrete was left standing is our guess"
+  }
+ ],
+ "events": []
+}

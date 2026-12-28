@@ -37,6 +37,8 @@ export interface SplitLook {
   hues?: number;
   /** Splits from a root to the smallest. */
   deepest: number;
+  /** How much of the room for near volumes one of its takes (1 where not given): less for points, which cost no pixels. */
+  room?: number;
   /** A volume starts to give way when its longest width over its distance reaches this, and has at `GIVEN` times it. */
   from: number;
 }
@@ -162,6 +164,9 @@ export interface Looking {
   half: number;
 }
 
+/** Volumes held at the very most, however little room each takes, for this much room. */
+export const volumesHeld = (most: number, looks: readonly Pick<SplitLook, "room">[]): number => (looks.some((l) => (l.room ?? 1) < 1) ? 3 * most : most);
+
 /** The wait is tried in steps of a fiftieth. */
 const STEP = 1.02;
 
@@ -187,13 +192,14 @@ export interface SoftVolumes {
 }
 
 /**
- * The volumes near a moving eye, `most` of them at the very most. Where the picture asks for more, every kind waits
+ * The volumes near a moving eye, `most` of them at the very most (each counted by its look's `room`). Where the picture asks for more, every kind waits
  * until it is `ease` times larger before it gives way (never less than `least`, the quality setting): the detail comes
  * a little later everywhere, and nothing is cut off or jumps. Splits are kept while they are in use and a little after,
  * the longest unused let go first past `keep`. What is drawn depends on the eye alone, never on how it got there.
  */
 export function softVolumes(sources: readonly VolumeSource[], opts: { most: number; least?: number; keep?: number }): SoftVolumes {
   const { most, least = 1 } = opts;
+  const held = volumesHeld(most, sources.map((s) => s.look));
   const keep = opts.keep ?? Math.ceil(most / 2);
   const splits = new Map<number, SoftVolume[]>();
   const rooted = sources.map(() => new Map<number, SoftVolume>());
@@ -237,12 +243,14 @@ export function softVolumes(sources: readonly VolumeSource[], opts: { most: numb
       const draw = (ease: number) => {
         out = [];
         drawn = ease;
+        let room = 0;
         const give = (v: SoftVolume, wide: number, share: number, distance: number, source: number): boolean => {
           const look = sources[source]!.look;
           const own = v.depth >= look.deepest ? 1 : keptShare(wide / Math.max(distance, 1e-30) / ease, look);
           // A root is drawn by its own drawer; what it does not keep is here.
           if (v.depth > 0 && own > 0) {
-            if (out.length >= most) return false;
+            room += look.room ?? 1;
+            if (room > most + 1e-6 || out.length >= held) return false;
             out.push({ v, weight: share * own, distance, source });
           }
           if (own >= 1) return true;
