@@ -258,6 +258,7 @@ export const FACTS = {
   "stack.packs": { shape: "list", stability: "internal", describes: "packs in the stack" },
   "star.alpha_fe": { shape: "number", unit: "1", stability: "settled", describes: "[alpha/Fe], dex" },
   "star.authored_over": { shape: "list", stability: "internal", describes: "drawn values the GM wrote over" },
+  "star.before_engines": { shape: "map", stability: "internal", describes: "its mass had no engine drawn on it, and what the engines left, kg, when a look-ahead was kept" },
   "star.birth": { shape: "number", unit: "s", stability: "settling", describes: "universe time of the star's birth" },
   "star.birth_gyr": { shape: "number", unit: "1", stability: "deprecated", replaced_by: "star.birth", describes: "birth in Gyr, as the drawn star kept it" },
   "star.c_o": { shape: "number", unit: "1", stability: "settled", describes: "carbon to oxygen number ratio" },

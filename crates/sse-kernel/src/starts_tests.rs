@@ -18,6 +18,8 @@ fn packs() -> Vec<J> {
         include_str!("../../../packs/base-climate/pack.json"),
         include_str!("../../../packs/base-formation/pack.json"),
         include_str!("../../../packs/base-light/pack.json"),
+        // The star an engine moves is aged by the time pack.
+        include_str!("../../../packs/base-time/pack.json"),
     ]
     .iter()
     .map(|p| serde_json::from_str(p).unwrap())
@@ -110,6 +112,14 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
     // AM1: a galaxy's books of turning.
     let r = ask(&mut k, json!({"op": "galaxy_spin", "address": "home"}));
     assert_eq!(r["type"], "galaxy_spin_read", "{r}");
+    // A mirror and a jet on the formed system's star.
+    for form in ["shkadov-thruster", "caplan-thruster"] {
+        let r = ask(
+            &mut k,
+            json!({"op": "star_engines", "system": sys, "points": 2, "try_form": {"form": form}}),
+        );
+        assert_eq!(r["type"], "star_engines_read", "{r}");
+    }
     let p = k.physics.clone();
     sse_physics::with(&p, p.constants(), || {
         let model = sse_place::scenario::model();
@@ -131,7 +141,7 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
 fn every_kernel_start_point_runs_the_flows_that_declare_it() {
     let packs = packs();
     let want = declared(&packs);
-    // Absolute: the seventeen flows the kernel runs itself, by name.
+    // Absolute: the twenty flows the kernel runs itself, by name.
     let pair = |a: &str, b: &str| (a.to_string(), format!("sse.{b}"));
     assert_eq!(
         want,
@@ -143,6 +153,9 @@ fn every_kernel_start_point_runs_the_flows_that_declare_it() {
             pair("built.worked", "base.built-mirror"),
             pair("built.worked", "base.built-ring"),
             pair("built.worked", "base.built-shade"),
+            pair("built.worked", "base.jet-engine"),
+            pair("built.worked", "base.mirror-engine"),
+            pair("built.worked", "base.star-push"),
             pair("galaxy.drawn", "base.galaxy-turning"),
             pair("light.asked", "base-light.body-emission"),
             pair("makeup.asked", "base.planetesimal-water"),

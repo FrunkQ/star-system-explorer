@@ -959,11 +959,11 @@
         "publishes": [
           {
             "from": "g.g",
-            "kind": "body.surface_gravity"
+            "kind": "built.ground_gravity"
           },
           {
             "from": "esc.v_esc",
-            "kind": "body.escape_velocity"
+            "kind": "built.leave_speed"
           }
         ],
         "starts": [
@@ -972,15 +972,15 @@
         "tests": [
           {
             "expect": {
-              "body.escape_velocity": {
-                "tol": 0.0409,
-                "unit": "m_s",
-                "value": 40.85
-              },
-              "body.surface_gravity": {
+              "built.ground_gravity": {
                 "tol": 0.0000104,
                 "unit": "m_s2",
                 "value": 0.010429
+              },
+              "built.leave_speed": {
+                "tol": 0.0409,
+                "unit": "m_s",
+                "value": 40.85
               }
             },
             "inputs": {
@@ -1656,6 +1656,262 @@
           {
             "from": "in.circular_speed",
             "to": "disc.galaxy.circular_speed"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "star.jet_engine",
+        "id": "sse.base.jet-engine",
+        "inputs": [
+          {
+            "kind": "star.luminosity",
+            "name": "luminosity"
+          },
+          {
+            "kind": "star.mass",
+            "name": "mass"
+          },
+          {
+            "kind": "star.radius",
+            "name": "radius"
+          },
+          {
+            "kind": "engine.wanted_mass_flow",
+            "name": "wanted_mass_flow"
+          },
+          {
+            "kind": "engine.jet_speed",
+            "name": "jet_speed"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.engine.lifted_flow",
+            "id": "lift"
+          },
+          {
+            "atom": "sse.engine.jet_thrust",
+            "id": "thrust"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "lift.mass_flow",
+            "kind": "engine.star_mass_flow"
+          },
+          {
+            "from": "thrust.thrust",
+            "kind": "engine.jet_thrust"
+          }
+        ],
+        "starts": [
+          {
+            "at": "built.worked",
+            "when": {
+              "if": "all",
+              "of": [
+                {
+                  "above": 0,
+                  "field": "star.luminosity",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "star.mass",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "star.radius",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "engine.wanted_mass_flow",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "engine.jet_speed",
+                  "if": "range"
+                }
+              ]
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "engine.jet_thrust": {
+                "tol": 1e+18,
+                "unit": "n",
+                "value": 1.944e+21
+              }
+            },
+            "inputs": {
+              "jet_speed": {
+                "unit": "m_s",
+                "value": 10800000.0
+              },
+              "luminosity": {
+                "unit": "l_sun",
+                "value": 1.0
+              },
+              "mass": {
+                "unit": "m_sun",
+                "value": 1.0
+              },
+              "radius": {
+                "unit": "r_sun",
+                "value": 1.0
+              },
+              "wanted_mass_flow": {
+                "unit": "kg_s",
+                "value": 180000000000000.0
+              }
+            },
+            "name": "The Sun, 1.8e14 kg/s at 3.6 percent of light speed: about 2e21 N (Caplan 2019)"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.wanted_mass_flow",
+            "to": "lift.wanted"
+          },
+          {
+            "from": "in.luminosity",
+            "to": "lift.luminosity"
+          },
+          {
+            "from": "in.mass",
+            "to": "lift.mass"
+          },
+          {
+            "from": "in.radius",
+            "to": "lift.radius"
+          },
+          {
+            "from": "lift.mass_flow",
+            "to": "thrust.mass_flow"
+          },
+          {
+            "from": "in.jet_speed",
+            "to": "thrust.jet_speed"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "star.mirror_engine",
+        "id": "sse.base.mirror-engine",
+        "inputs": [
+          {
+            "kind": "star.luminosity",
+            "name": "luminosity"
+          },
+          {
+            "kind": "engine.mirror_half_angle",
+            "name": "half_angle"
+          },
+          {
+            "kind": "engine.mirror_reflectance",
+            "name": "reflectance"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.engine.mirror_thrust",
+            "id": "thrust"
+          },
+          {
+            "atom": "sse.engine.open_side_light",
+            "id": "light"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "thrust.thrust",
+            "kind": "engine.mirror_thrust"
+          },
+          {
+            "from": "light.brightening",
+            "kind": "engine.open_side_brightening"
+          }
+        ],
+        "starts": [
+          {
+            "at": "built.worked",
+            "when": {
+              "if": "all",
+              "of": [
+                {
+                  "above": 0,
+                  "field": "star.luminosity",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "engine.mirror_half_angle",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "engine.mirror_reflectance",
+                  "if": "range"
+                }
+              ]
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "engine.mirror_thrust": {
+                "tol": 4000000000000000.0,
+                "unit": "n",
+                "value": 6.38e+17
+              }
+            },
+            "inputs": {
+              "half_angle": {
+                "unit": "one",
+                "value": 1.5707963267948966
+              },
+              "luminosity": {
+                "unit": "l_sun",
+                "value": 1.0
+              },
+              "reflectance": {
+                "unit": "one",
+                "value": 1.0
+              }
+            },
+            "name": "The Sun with a mirror over half its sky (Badescu and Cathcart 2006: L/2c)"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.luminosity",
+            "to": "thrust.luminosity"
+          },
+          {
+            "from": "in.half_angle",
+            "to": "thrust.half_angle"
+          },
+          {
+            "from": "in.reflectance",
+            "to": "thrust.reflectance"
+          },
+          {
+            "from": "in.half_angle",
+            "to": "light.half_angle"
+          },
+          {
+            "from": "in.reflectance",
+            "to": "light.reflectance"
           }
         ]
       },
@@ -3076,6 +3332,86 @@
           {
             "from": "rad.radius",
             "to": "teff.radius"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
+        "hook": "star.push",
+        "id": "sse.base.star-push",
+        "inputs": [
+          {
+            "kind": "engine.star_thrust",
+            "name": "thrust"
+          },
+          {
+            "kind": "star.mass",
+            "name": "mass"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.engine.star_push",
+            "id": "push"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "push.push",
+            "kind": "engine.star_push"
+          }
+        ],
+        "starts": [
+          {
+            "at": "built.worked",
+            "when": {
+              "if": "all",
+              "of": [
+                {
+                  "above": 0,
+                  "field": "engine.star_thrust",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "star.mass",
+                  "if": "range"
+                }
+              ]
+            }
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "engine.star_push": {
+                "tol": 2e-12,
+                "unit": "m_s2",
+                "value": 1.006e-9
+              }
+            },
+            "inputs": {
+              "mass": {
+                "unit": "m_sun",
+                "value": 1.0
+              },
+              "thrust": {
+                "unit": "n",
+                "value": 2e+21
+              }
+            },
+            "name": "2e21 N on the Sun gives 1e-9 m/s² (Caplan 2019)"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.thrust",
+            "to": "push.thrust"
+          },
+          {
+            "from": "in.mass",
+            "to": "push.mass"
           }
         ]
       }
@@ -80306,6 +80642,149 @@
             ],
             "shown": "ε = V_max / √(G M_d / R_d); under about 1.1 a bar grows",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 2.5234671261436402e+20,
+                  "R": 2.4685420651930937e+20,
+                  "n": 2.4e-15,
+                  "p": 8.700164605773761e-31,
+                  "q": 5.788367999429185e-30,
+                  "s": -0.05,
+                  "tolerance": 1e-9,
+                  "v": 230000.0,
+                  "z": 6.171355162982734e+17
+                },
+                {
+                  "D": 2.5234671261436402e+20,
+                  "R": 2.7771098233422302e+20,
+                  "n": 2.4e-15,
+                  "p": 6.7718098391629175e-31,
+                  "q": 3.2132690089932806e-30,
+                  "s": -0.05,
+                  "tolerance": 1e-9,
+                  "v": 230000.0,
+                  "z": 1.5428387907456836e+19
+                }
+              ],
+              "explain": {
+                "curious": "Push a star and the galaxy pushes back: it swings round on a new path instead of flying off in a straight line.",
+                "science": "A round pull that gives the circular speed v at the home distance D, rising or falling as distance to the power s, with the disc's own pull laid over it so that a star near the middle bobs at the rate the disc sets. The disc's part stops growing about one thickness up. It is good near the home distance; the pull never runs out, so no star is ever thrown clear of the galaxy by it."
+              },
+              "formula": "S = R * R + z * z\np = v * v * (S / (D * D)) ^ s / S\nq = p + max(n * n - v * v / (D * D), 0) / sqrt(1 + (z / h) ^ 2)",
+              "inputs": {
+                "D": {
+                  "kind": "galaxy.home_radius",
+                  "name": "the star's home distance: the middle of its swing in and out",
+                  "unit": "m"
+                },
+                "R": {
+                  "kind": "galaxy.radius",
+                  "name": "distance from the galaxy's axis",
+                  "unit": "m"
+                },
+                "h": {
+                  "kind": "galaxy.disc_height",
+                  "name": "height over which the disc's pull stops growing",
+                  "unit": "m"
+                },
+                "n": {
+                  "kind": "galaxy.height_rate",
+                  "name": "how fast stars bob through the disc there",
+                  "unit": "s-1"
+                },
+                "s": {
+                  "kind": "galaxy.speed_slope",
+                  "name": "how the circular speed changes with distance",
+                  "unit": "1"
+                },
+                "v": {
+                  "kind": "galaxy.circular_speed",
+                  "name": "speed of a circular orbit at the star's home distance",
+                  "unit": "m/s"
+                },
+                "z": {
+                  "kind": "galaxy.height",
+                  "name": "height above the middle of the disc",
+                  "unit": "m"
+                }
+              },
+              "name": "A galaxy's pull on a star, at any place",
+              "outputs": {
+                "p": {
+                  "kind": "galaxy.pull_rate_inward",
+                  "name": "pull toward the axis for each metre from it",
+                  "unit": "s-2"
+                },
+                "q": {
+                  "kind": "galaxy.pull_rate_down",
+                  "name": "pull toward the disc for each metre above it",
+                  "unit": "s-2"
+                }
+              },
+              "source": {
+                "doi": "10.1515/9781400828722",
+                "text": "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, 2nd edition, Princeton University Press",
+                "where": "section 3.2.3, orbits near a circular one"
+              }
+            },
+            "id": "sse.galaxy.pull",
+            "inputs": [
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "z",
+                "port": "height"
+              },
+              {
+                "letter": "v",
+                "port": "circular_speed"
+              },
+              {
+                "letter": "D",
+                "port": "home_radius"
+              },
+              {
+                "letter": "s",
+                "port": "speed_slope"
+              },
+              {
+                "letter": "n",
+                "port": "height_rate"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "p",
+                "port": "inward"
+              },
+              {
+                "letter": "q",
+                "port": "down"
+              }
+            ],
+            "params": [
+              {
+                "default": 9.257032744474102e+18,
+                "description": "height over which the disc's pull stops growing",
+                "letter": "h",
+                "param": "disc_height",
+                "range": [
+                  1000000000000000.0,
+                  1e+20
+                ]
+              }
+            ],
+            "references": [
+              "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, 2nd edition, Princeton University Press: section 3.2.3, orbits near a circular one. doi:10.1515/9781400828722"
+            ],
+            "shown": "p = v² (S/D²)ˢ / S;  q = p + (ν² - v²/D²) / √(1 + (z/h)²)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.galaxy",
@@ -87128,6 +87607,620 @@
         "format": "sse.formulas/1"
       },
       {
+        "about": "Physics blocks whose maths is a formula: engines that move a star, and what their push does to the worlds round it (stellar engines, track MG). The flows sse.base.mirror-engine, sse.base.jet-engine and sse.base.star-push run them.",
+        "atoms": [
+          {
+            "constants": {
+              "c": "sheet/c"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 6.67128190396304e+17,
+                  "L": 4e+26,
+                  "psi": 1.5707963267948966,
+                  "q": 1.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "F": 6.67128190396304e+17,
+                  "L": 4e+26,
+                  "psi": 3.141592653589793,
+                  "q": 0.5,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A star shines equally in all directions, so its light pushes it nowhere. Hang a huge mirror on one side and the light escapes only on the other, like a very gentle rocket.",
+                "science": "The mirror hangs where the star's pull on it balances the light's push, so the two move together. With a mirror over half the sky the push is L/2c, 6.4e17 N for the Sun. The often quoted 1.28e18 N is L/c, the limit of a mirror that leaves only a pinhole. The push runs along the line from star to mirror and nowhere else. Light the mirror absorbs is taken to be shed evenly and to push nothing."
+              },
+              "formula": "F = q * L * (1 - cos(psi)) / (2 * c)",
+              "inputs": {
+                "L": {
+                  "kind": "star.luminosity",
+                  "name": "the star's light",
+                  "unit": "W"
+                },
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m/s"
+                },
+                "psi": {
+                  "kind": "engine.mirror_half_angle",
+                  "name": "half the angle the mirror spans, seen from the star, in radians",
+                  "unit": "1"
+                },
+                "q": {
+                  "kind": "engine.mirror_reflectance",
+                  "name": "share of the light the mirror sends straight back",
+                  "unit": "1"
+                }
+              },
+              "name": "The push of starlight a mirror turns back",
+              "outputs": {
+                "F": {
+                  "kind": "engine.mirror_thrust",
+                  "name": "push on the star, toward the mirror",
+                  "unit": "N"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.actaastro.2005.09.005",
+                "text": "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy",
+                "where": "the thrust of a class A engine, L (1 - cos psi) / 2c"
+              }
+            },
+            "id": "sse.engine.mirror_thrust",
+            "inputs": [
+              {
+                "letter": "L",
+                "port": "luminosity"
+              },
+              {
+                "letter": "psi",
+                "port": "half_angle"
+              },
+              {
+                "letter": "q",
+                "port": "reflectance"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "thrust"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy. doi:10.1016/j.actaastro.2005.09.005",
+              "Forgan, D. H. 2013, Journal of the British Interplanetary Society 66, 144: on the possibility of detecting class A stellar engines using exoplanet transit curves. https://arxiv.org/abs/1306.1672"
+            ],
+            "shown": "F = q L (1 - cos ψ) / 2c",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "b": 1.3333333333333333,
+                  "psi": 1.0471975511965976,
+                  "q": 1.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "b": 1.5,
+                  "psi": 1.5707963267948966,
+                  "q": 0.5,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "The light a star mirror catches has to leave somewhere. It goes back into the star and out again on the open side, so worlds there grow brighter.",
+                "science": "All the light the mirror returns is taken up by the star and leaves through the open part of the sky, share (1 + cos psi)/2. A mirror over half the sky doubles the light on the open side; worlds behind the mirror get none of the star's own."
+              },
+              "formula": "b = 1 + q * (1 - cos(psi)) / (1 + cos(psi))",
+              "inputs": {
+                "psi": {
+                  "kind": "engine.mirror_half_angle",
+                  "name": "half the angle the mirror spans, seen from the star, in radians",
+                  "unit": "1"
+                },
+                "q": {
+                  "kind": "engine.mirror_reflectance",
+                  "name": "share of the light the mirror sends straight back",
+                  "unit": "1"
+                }
+              },
+              "name": "Extra light on the side a mirror leaves open",
+              "outputs": {
+                "b": {
+                  "kind": "engine.open_side_brightening",
+                  "name": "light reaching a world on the open side, over what it had",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.actaastro.2005.09.005",
+                "text": "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy",
+                "where": "the star takes back the mirror's light and sheds it again"
+              }
+            },
+            "id": "sse.engine.open_side_light",
+            "inputs": [
+              {
+                "letter": "psi",
+                "port": "half_angle"
+              },
+              {
+                "letter": "q",
+                "port": "reflectance"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "b",
+                "port": "brightening"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy. doi:10.1016/j.actaastro.2005.09.005"
+            ],
+            "shown": "b = 1 + q (1 - cos ψ) / (1 + cos ψ)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 4e+26,
+                  "M": 2e+30,
+                  "R": 700000000.0,
+                  "m": 209759825000374.62,
+                  "tolerance": 1e-9,
+                  "top": 209759825000374.62,
+                  "w": 1000000000000000.0
+                },
+                {
+                  "L": 4e+26,
+                  "M": 2e+30,
+                  "R": 700000000.0,
+                  "m": 1000000000000.0,
+                  "tolerance": 1e-9,
+                  "top": 209759825000374.62,
+                  "w": 1000000000000.0
+                }
+              ],
+              "explain": {
+                "curious": "A star holds its gas tightly. Lifting it takes energy, and the only supply big enough is the star itself.",
+                "science": "Each kilogram costs G M / R, 1.9e11 J for the Sun, so all the Sun's light could lift about 2e15 kg/s. The share put to work is a setting."
+              },
+              "formula": "top = e * L * R / (G * M)\nm = min(w, top)",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "L": {
+                  "kind": "star.luminosity",
+                  "name": "the star's light",
+                  "unit": "W"
+                },
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                },
+                "R": {
+                  "kind": "star.radius",
+                  "name": "radius of the star",
+                  "unit": "m"
+                },
+                "e": {
+                  "kind": "engine.lifting_share",
+                  "name": "share of the star's light that goes into lifting gas",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "engine.wanted_mass_flow",
+                  "name": "gas the engine is set to throw",
+                  "unit": "kg/s"
+                }
+              },
+              "name": "How much gas a star's own light can lift off it",
+              "outputs": {
+                "m": {
+                  "kind": "engine.star_mass_flow",
+                  "name": "gas the engine gets, and the star loses",
+                  "unit": "kg/s"
+                },
+                "top": {
+                  "kind": "engine.most_mass_flow",
+                  "name": "most the light could lift",
+                  "unit": "kg/s"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.actaastro.2019.08.027",
+                "text": "Caplan, M. E. 2019, Acta Astronautica 165, 96: stellar engines, design considerations for maximizing acceleration",
+                "where": "mass is lifted from the star with the star's own light; energy to lift m from the surface is G M m / R"
+              }
+            },
+            "id": "sse.engine.lifted_flow",
+            "inputs": [
+              {
+                "letter": "w",
+                "port": "wanted"
+              },
+              {
+                "letter": "L",
+                "port": "luminosity"
+              },
+              {
+                "letter": "M",
+                "port": "mass"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "m",
+                "port": "mass_flow"
+              },
+              {
+                "letter": "top",
+                "port": "most"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.1,
+                "description": "share of the star's light that goes into lifting gas",
+                "letter": "e",
+                "param": "efficiency",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Caplan, M. E. 2019, Acta Astronautica 165, 96: stellar engines, design considerations for maximizing acceleration. doi:10.1016/j.actaastro.2019.08.027",
+              "Matloff, G. L. 2017, Journal of the British Interplanetary Society 70, 458: star lifting, an application for alien megastructures https://ui.adsabs.harvard.edu/abs/2017JBIS...70..458M"
+            ],
+            "shown": "ṁ = min(ṁ wanted, η L R / G M)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 1e+21,
+                  "m": 100000000000000.0,
+                  "tolerance": 1e-9,
+                  "v": 10000000.0
+                }
+              ],
+              "explain": {
+                "curious": "Throw gas one way and you are pushed the other. Throw enough and a star will move.",
+                "science": "Only gas that leaves for good counts. A second jet aimed back at the star keeps the engine from falling in; it moves momentum between the two and adds nothing to the pair. The often quoted 1e12 kg/s cannot give 1e-9 m/s^2 on the Sun, which needs 2e21 N: even at the speed of light that takes 7e12 kg/s. Fusing helium to carbon gives at most 3.6 percent of light speed."
+              },
+              "formula": "F = m * v",
+              "inputs": {
+                "m": {
+                  "kind": "engine.star_mass_flow",
+                  "name": "gas thrown clear of the star each second",
+                  "unit": "kg/s"
+                },
+                "v": {
+                  "kind": "engine.jet_speed",
+                  "name": "speed of the jet far from the star",
+                  "unit": "m/s"
+                }
+              },
+              "name": "The push of a jet",
+              "outputs": {
+                "F": {
+                  "kind": "engine.jet_thrust",
+                  "name": "push on the star, away from the jet",
+                  "unit": "N"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.actaastro.2019.08.027",
+                "text": "Caplan, M. E. 2019, Acta Astronautica 165, 96: stellar engines, design considerations for maximizing acceleration",
+                "where": "the active engine; its size from the abstract, up to 1e-9 m/s^2 for the Sun"
+              }
+            },
+            "id": "sse.engine.jet_thrust",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "mass_flow"
+              },
+              {
+                "letter": "v",
+                "port": "jet_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "thrust"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Caplan, M. E. 2019, Acta Astronautica 165, 96: stellar engines, design considerations for maximizing acceleration. doi:10.1016/j.actaastro.2019.08.027",
+              "Svoronos, A. A. 2020, Acta Astronautica 176, 306: the star tug, an active stellar engine capable of accelerating a star to relativistic velocities. doi:10.1016/j.actaastro.2020.07.005"
+            ],
+            "shown": "F = ṁ v",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 6.38441678209263e+17,
+                  "M": 2e+30,
+                  "a": 3.1922083910463154e-13,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A star is so heavy that even a great push barely stirs it. What makes a star engine work is patience.",
+                "science": "The engine's own mass is left out: a mirror is a hundred-billionth of its star."
+              },
+              "formula": "a = F / M",
+              "inputs": {
+                "F": {
+                  "kind": "engine.star_thrust",
+                  "name": "push on the star",
+                  "unit": "N"
+                },
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                }
+              },
+              "name": "How hard an engine pushes its star",
+              "outputs": {
+                "a": {
+                  "kind": "engine.star_push",
+                  "name": "how fast the star's speed changes",
+                  "unit": "m s-2"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.actaastro.2005.09.005",
+                "text": "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy",
+                "where": "Newton's second law, applied to the star"
+              }
+            },
+            "id": "sse.engine.star_push",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "thrust"
+              },
+              {
+                "letter": "M",
+                "port": "mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "push"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy. doi:10.1016/j.actaastro.2005.09.005"
+            ],
+            "shown": "a = F / M",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 2e+30,
+                  "a": 1e-9,
+                  "d": 91339339826823.78,
+                  "tolerance": 1e-9
+                },
+                {
+                  "M": 2e+30,
+                  "a": 3.2e-13,
+                  "d": 5106024321818297.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Only the star is pushed. Its worlds follow because it pulls them along, and the farthest ones are held most weakly.",
+                "science": "At √(GM/a) the push equals the star's pull. Orbits that start round come loose at 0.3 to 0.5 of that distance, by how they are tilted to the push. A quarter, where the push is a sixteenth of the pull, is inside all of them."
+              },
+              "formula": "d = k * sqrt(G * M / a)",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                },
+                "a": {
+                  "kind": "engine.star_push",
+                  "name": "how hard the star is pushed",
+                  "unit": "m s-2"
+                },
+                "k": {
+                  "kind": "engine.hold_share",
+                  "name": "share of the distance where push and pull are equal",
+                  "unit": "1"
+                }
+              },
+              "name": "How far out a pushed star keeps its worlds",
+              "outputs": {
+                "d": {
+                  "kind": "engine.hold_limit",
+                  "name": "worlds nearer than this go with the star",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1007/s10569-007-9087-4",
+                "text": "Namouni, F. and Guzzo, M. 2007, Celestial Mechanics and Dynamical Astronomy 99, 31: the accelerated Kepler problem",
+                "where": "section 6, the boundary of initially circular orbits; the share is a safe one inside it"
+              }
+            },
+            "id": "sse.engine.hold_limit",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "mass"
+              },
+              {
+                "letter": "a",
+                "port": "push"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "d",
+                "port": "distance"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.25,
+                "description": "share of the distance where push and pull are equal",
+                "letter": "k",
+                "param": "share",
+                "range": [
+                  0.01,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Namouni, F. and Guzzo, M. 2007, Celestial Mechanics and Dynamical Astronomy 99, 31: the accelerated Kepler problem. doi:10.1007/s10569-007-9087-4"
+            ],
+            "shown": "d = k √(G M / a)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 2e+30,
+                  "a": 1e-9,
+                  "d": 4495000000000.0,
+                  "t": 5706655155690.585,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A push that never lets up slowly pulls round orbits into long ones, even where it could never tear a world away.",
+                "science": "Averaged over an orbit, a steady push swings the eccentricity from 0 to the sine of the angle between the push and the orbit's axis, and back. A push along the axis does no harm. Worlds that turn each other's orbits faster than this are partly protected, so it is the soonest it can happen."
+              },
+              "formula": "t = pi * sqrt(G * M / d) / (3 * a)",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "star.mass",
+                  "name": "mass of the star",
+                  "unit": "kg"
+                },
+                "a": {
+                  "kind": "engine.star_push",
+                  "name": "how hard the star is pushed",
+                  "unit": "m s-2"
+                },
+                "d": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "the world's distance from the star",
+                  "unit": "m"
+                }
+              },
+              "name": "How soon a steady push stretches an orbit",
+              "outputs": {
+                "t": {
+                  "kind": "engine.stir_time",
+                  "name": "time for a round orbit to become as stretched as it will",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "doi": "10.1007/s10569-007-9087-4",
+                "text": "Namouni, F. and Guzzo, M. 2007, Celestial Mechanics and Dynamical Astronomy 99, 31: the accelerated Kepler problem",
+                "where": "section 5, the secular resonance: a round orbit's eccentricity swings between 0 and the sine of its tilt to the push"
+              }
+            },
+            "id": "sse.engine.stir_time",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "mass"
+              },
+              {
+                "letter": "d",
+                "port": "distance"
+              },
+              {
+                "letter": "a",
+                "port": "push"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "time"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Namouni, F. and Guzzo, M. 2007, Celestial Mechanics and Dynamical Astronomy 99, 31: the accelerated Kepler problem. doi:10.1007/s10569-007-9087-4"
+            ],
+            "shown": "t = π √(G M / d) / 3a",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "stellar-engine",
+        "format": "sse.formulas/1"
+      },
+      {
         "about": "Megastructures (MG1): what each does to light, heat and weight. The kernel runs them in the flows that start when a built thing is worked out (built.worked); the shapes are crates/sse-nav/src/forms.rs.",
         "atoms": [
           {
@@ -90461,6 +91554,34 @@
         "range": null
       },
       {
+        "description": "pull at the ground of a built world",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.ground_gravity",
+        "range": null
+      },
+      {
+        "description": "speed that leaves a built world for good",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.leave_speed",
+        "range": null
+      },
+      {
         "description": "share of its star's light a shade keeps off a world",
         "dim": [
           0,
@@ -93079,6 +94200,188 @@
         "range": null
       },
       {
+        "description": "how far out a pushed star keeps its worlds",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.hold_limit",
+        "range": null
+      },
+      {
+        "description": "speed of a star engine's jet far from the star",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.jet_speed",
+        "range": null
+      },
+      {
+        "description": "push of a star engine's jet on its star",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.jet_thrust",
+        "range": null
+      },
+      {
+        "description": "half the angle a star mirror spans, seen from its star",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.mirror_half_angle",
+        "range": null
+      },
+      {
+        "description": "share of the light a star mirror sends straight back",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.mirror_reflectance",
+        "range": null
+      },
+      {
+        "description": "push of a star mirror on its star",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.mirror_thrust",
+        "range": null
+      },
+      {
+        "description": "most gas a star's light could lift off it each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.most_mass_flow",
+        "range": null
+      },
+      {
+        "description": "light on the side a star mirror leaves open, over what it was",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.open_side_brightening",
+        "range": null
+      },
+      {
+        "description": "gas a star engine takes from its star each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.star_mass_flow",
+        "range": null
+      },
+      {
+        "description": "how fast an engine changes its star's speed",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.star_push",
+        "range": null
+      },
+      {
+        "description": "push of an engine on its star",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.star_thrust",
+        "range": null
+      },
+      {
+        "description": "how soon a steady push on a star stretches a round orbit",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.stir_time",
+        "range": null
+      },
+      {
+        "description": "gas a star engine is set to throw each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "engine.wanted_mass_flow",
+        "range": null
+      },
+      {
         "description": "mass thrown out by an explosion",
         "dim": [
           0,
@@ -94689,6 +95992,48 @@
         "range": null
       },
       {
+        "description": "height above the middle of a galaxy's disc",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.height",
+        "range": null
+      },
+      {
+        "description": "how fast stars bob through a galaxy's disc",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.height_rate",
+        "range": null
+      },
+      {
+        "description": "the middle of a star's swing in and out in its galaxy",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.home_radius",
+        "range": null
+      },
+      {
         "description": "mass of the host galaxy inside a satellite's distance",
         "dim": [
           0,
@@ -95022,6 +96367,34 @@
           0
         ],
         "id": "galaxy.population_age",
+        "range": null
+      },
+      {
+        "description": "a galaxy's pull toward its disc, for each metre above it",
+        "dim": [
+          0,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.pull_rate_down",
+        "range": null
+      },
+      {
+        "description": "a galaxy's pull toward its axis, for each metre from it",
+        "dim": [
+          0,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.pull_rate_inward",
         "range": null
       },
       {
@@ -112123,6 +113496,36 @@
         "offset": 0.0,
         "scale": 1.0,
         "symbol": "kg m²/s"
+      },
+      {
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "kg_s",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "kg/s"
+      },
+      {
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "n",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "N"
       },
       {
         "dim": [

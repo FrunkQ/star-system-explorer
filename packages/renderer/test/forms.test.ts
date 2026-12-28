@@ -109,7 +109,7 @@ test("a station is a ball where its orbit has got to, and a cap is a piece of a 
   const ball = { shape: "ball", id: "b", radius_m: 8e4, orbit_m: 2e7, turn_s: 400 } as const;
   const [x, y] = ballPlace(ball, draw([ball], { t_s: 100 }));
   assert.ok(Math.abs(x) < 1 && Math.abs(y - 2e7) < 1);
-  const cap = formMeshes(draw([{ shape: "cap", id: "c", radius_m: AU, half_deg: 30 }], { per_m: 1 / AU }))[0]!;
+  const cap = formMeshes(draw([{ shape: "cap", id: "c", radius_m: AU, half_deg: 30, along: [0, 0, 1] }], { per_m: 1 / AU }))[0]!;
   assert.equal(cap.what, "mirror");
   for (let i = 0; i < cap.positions.length; i += 3) {
     assert.ok(Math.abs(Math.hypot(cap.positions[i]!, cap.positions[i + 1]!, cap.positions[i + 2]!) - 1) < 1e-5);
@@ -120,7 +120,7 @@ test("a station is a ball where its orbit has got to, and a cap is a piece of a 
 });
 
 test("an engine shows its jets only while it runs, and stays off a star drawn big", () => {
-  const e = { shape: "engine", id: "e", at_m: 2.8e9, radius_m: 1.7e8, length_m: 7e8, lit: true } as const;
+  const e = { shape: "engine", id: "e", along: [0, 0, 1], at_m: 2.8e9, radius_m: 1.7e8, length_m: 7e8, lit: true } as const;
   const whats = (lit: boolean) => formMeshes(draw([{ ...e, lit }], { per_m: 1 / 7e8 })).map((m) => m.what);
   assert.deepEqual(whats(true), ["ball", "jet", "jet"]);
   assert.deepEqual(whats(false), ["ball"]);
@@ -134,7 +134,7 @@ test("a dock lies on its cable, turns with what it is on, and stands on the axis
   const near = (a: Vec3, b: Vec3) => a.forEach((x, i) => assert.ok(Math.abs(x - b[i]!) < 1e-9, `${a} is not ${b}`));
   near(at({ on: "ground", lon_deg: 90 }, 0, 7), [0, 20, 0]);
   near(at({ on: "round" }, 100, 25), [0, 20, 0]);
-  near(at({ on: "axis", from_north_deg: 0 }, 0, 0), [0, 0, 20]);
+  near(at({ on: "axis", from_deg: 0, along: [0, 1, 0] }, 0, 0), [0, 20, 0]);
   // On a chart of logarithms a dock at the first moon's distance is drawn where that moon is.
   assert.ok(Math.abs(logHeight(1, { r_m: 60, drawn_m: 9 })(60) - 9) < 1e-9);
 });

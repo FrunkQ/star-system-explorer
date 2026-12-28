@@ -261,6 +261,9 @@ mod stand_tests;
 mod star_elements;
 #[cfg(test)]
 mod star_elements_tests;
+mod star_engines;
+#[cfg(test)]
+mod star_engines_tests;
 mod star_weather;
 #[cfg(test)]
 mod star_weather_tests;

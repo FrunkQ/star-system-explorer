@@ -154,6 +154,10 @@ pub struct SystemSpec {
     /// address); none is the kernel's default, "sse4".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seed: Option<String>,
+    /// Engines that push the star (`engines.rs`). The kernel fills them from
+    /// the open universe's facts, as it does the moons.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub engines: Vec<crate::engines::EngineSpec>,
 }
 
 /// BV4: one planet at one step: the one shape the ageing run, the
@@ -277,6 +281,8 @@ pub struct Ageing<'a> {
     pub settings: &'a TimeSettings,
     pub spec: &'a SystemSpec,
     pub star: AgeingStar,
+    /// What the engines on the star do, when it has any.
+    pub course: Option<crate::engines::Course>,
 }
 
 impl TimeSettings {
@@ -318,10 +324,13 @@ type Lost = (String, String, f64, f64);
 
 impl<'a> Ageing<'a> {
     pub fn new(settings: &'a TimeSettings, spec: &'a SystemSpec) -> Result<Self, String> {
+        let star = AgeingStar::new(spec.star_mass, spec.z, settings.star.clone())?;
+        let course = crate::engines::course(&star, spec.birth_s, &spec.engines)?;
         Ok(Ageing {
             settings,
             spec,
-            star: AgeingStar::new(spec.star_mass, spec.z, settings.star.clone())?,
+            star: course.as_ref().map_or(star, |c| c.star.clone()),
+            course,
         })
     }
 
@@ -343,7 +352,7 @@ impl<'a> Ageing<'a> {
     /// cooling in log steps, every phase boundary included.
     fn schedule(&self, t0: f64, t1: f64) -> Vec<f64> {
         let s = self.settings;
-        let l = &self.star.line;
+        let l = &self.star.clock();
         let mut ts = vec![t0];
         let mut push = |t: f64| {
             if t > t0 && t < t1 && ts.last().is_some_and(|x| t > *x) {
@@ -384,6 +393,11 @@ impl<'a> Ageing<'a> {
             push(l.t_end + m::pow(span, f64::from(k) / f64::from(s.white_dwarf_steps)));
         }
         ts.push(t1);
+        if let Some(c) = &self.course {
+            ts.extend(c.dates().filter(|t| *t > t0 && *t < t1));
+            ts.sort_by(f64::total_cmp);
+            ts.dedup();
+        }
         ts
     }
 
@@ -442,8 +456,8 @@ impl<'a> Ageing<'a> {
             run.events.push(self.event(t, kind, subj, why, level, nums));
         };
         let ts = self.schedule(t0, target_myr);
-        let l = self.star.line.clone();
-        let mut phase = self.star.line.phase_at(t0);
+        let l = self.star.clock();
+        let mut phase = self.star.phase_at(t0);
         let mut last_hill: Option<f64> = None;
         let mut colour = self.star_now(t0).colour;
         let mut polluted = false;
@@ -469,10 +483,7 @@ impl<'a> Ageing<'a> {
                 }
             }
             // Giant tides, in fixed substeps at each substep's star.
-            if matches!(
-                self.star.line.phase_at(tb),
-                Phase::Giant | Phase::HertzsprungGap
-            ) {
+            if matches!(self.star.phase_at(tb), Phase::Giant | Phase::HertzsprungGap) {
                 let n = s.tide_substeps.max(1);
                 for k in 0..n {
                     let tm = ta + (tb - ta) * (f64::from(k) + 0.5) / f64::from(n);
@@ -598,7 +609,7 @@ impl<'a> Ageing<'a> {
                     );
                 }
             }
-            let ph = self.star.line.phase_at(tb);
+            let ph = self.star.phase_at(tb);
             if ph != phase {
                 let sn = self.star_now(tb);
                 let (kind, why) = match ph {
@@ -730,7 +741,9 @@ impl<'a> Ageing<'a> {
                 return Ok(None);
             }
         }
-        run.books = crate::worlds::account(self, &mut run)?.page();
+        let mut books = crate::worlds::account(self, &mut run)?;
+        crate::engines::tell(self, &mut run, &mut books)?;
+        run.books = books.page();
         run.events
             .sort_by(|a, b| a.age_myr.total_cmp(&b.age_myr).then(a.kind.cmp(&b.kind)));
         Ok(Some(run))
@@ -750,7 +763,7 @@ impl<'a> Ageing<'a> {
         let s = self.settings;
         let seed = Seed::from_text(self.spec.seed.as_deref().unwrap_or("sse4"));
         let star = &self.spec.star_address;
-        let what = self.star.line.phase_at(t);
+        let what = self.star.phase_at(t);
         let d = pair::draws_on(&seed, star, KICK_STREAM);
         let kick_law = pair::KickLaw::in_force()?;
         let sigma = s.pairs.kick_sigma_kms

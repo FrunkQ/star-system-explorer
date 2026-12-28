@@ -12,10 +12,10 @@ export type FormPart =
   | { shape: "shell"; id: string; radius_m: number; cover: number; made: "plates" | "swarm" | "ground"; turn_s: number }
   /** A ball that goes round its host. */
   | { shape: "ball"; id: string; radius_m: number; orbit_m: number; turn_s: number }
-  /** A piece of a ball round its host's axis. */
-  | { shape: "cap"; id: string; radius_m: number; half_deg: number }
-  /** On its host's axis, on the side it is pushed from. */
-  | { shape: "engine"; id: string; at_m: number; radius_m: number; length_m: number; lit: boolean };
+  /** A piece of a ball round its host; `along` is the way to its middle, in the host's axes. */
+  | { shape: "cap"; id: string; radius_m: number; half_deg: number; along: [number, number, number] }
+  /** Behind its host, which it pushes `along`. */
+  | { shape: "engine"; id: string; along: [number, number, number]; at_m: number; radius_m: number; length_m: number; lit: boolean };
 
 /** When it does what it is for; nothing set means always. The dates are universe seconds, in digits. */
 export interface FormRuns {
@@ -42,8 +42,8 @@ export interface FormDock {
   /** Its door, wide and high. */
   door_m?: [number, number];
   then: "ground" | "falls" | "lower" | "stays" | "higher" | "leaves";
-  /** Where it stands: at a longitude of the ground, going round its host by itself, or on its host's axis. */
-  way: { on: "ground"; lon_deg: number } | { on: "round" } | { on: "axis"; from_north_deg: number };
+  /** Where it stands: at a longitude of the ground, going round its host by itself, or on a line through its host. */
+  way: { on: "ground"; lon_deg: number } | { on: "round" } | { on: "axis"; from_deg: number; along: [number, number, number] };
   /** Once round, seconds; 0 where it does not go round. */
   turn_s: number;
 }

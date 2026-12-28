@@ -32,6 +32,7 @@ pub mod nucleus;
 pub mod origin;
 pub mod pairs;
 pub mod patch;
+pub mod pushed;
 pub mod remains;
 pub mod rings;
 pub mod scenario;
@@ -146,6 +147,8 @@ mod arms_tests;
 mod estimate_tests;
 #[cfg(test)]
 mod pairs_tests;
+#[cfg(test)]
+mod pushed_tests;
 #[cfg(test)]
 mod supply_tests;
 #[cfg(test)]

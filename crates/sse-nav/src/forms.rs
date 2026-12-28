@@ -156,6 +156,9 @@ pub struct Host {
     /// may read.
     pub facts: BTreeMap<String, Fact>,
     pub parent: BTreeMap<String, Fact>,
+    /// At a star: the galaxy's own ways (to its centre, along its turning,
+    /// north) in the axes the system is drawn in.
+    pub galaxy: Option<[[f64; 3]; 3]>,
 }
 
 impl Host {
@@ -371,16 +374,20 @@ pub enum Shape {
         orbit_m: f64,
         turn_s: f64,
     },
-    /// A piece of a ball round its host, about the host's own axis.
+    /// A piece of a ball round its host.
     Cap {
         id: String,
         radius_m: f64,
-        /// From the axis to its edge, degrees.
+        /// From its middle to its edge, degrees.
         half_deg: f64,
+        /// From its host to its middle, in the host's axes.
+        along: [f64; 3],
     },
-    /// On its host's axis, the side it is pushed from.
+    /// Behind its host as it pushes it.
     Engine {
         id: String,
+        /// The way it pushes its host, in the host's axes.
+        along: [f64; 3],
         at_m: f64,
         radius_m: f64,
         length_m: f64,
@@ -429,8 +436,8 @@ pub enum DockWay {
     Ground { lon_deg: f64 },
     /// On a part that goes round its host's equator by itself.
     Round,
-    /// Held at an angle from its host's north, not going round.
-    Axis { from_north_deg: f64 },
+    /// Held at an angle from a line through its host, not going round.
+    Axis { from_deg: f64, along: [f64; 3] },
 }
 
 /// What a structure round a star does to the light of worlds beyond it, and
@@ -712,6 +719,16 @@ impl Work<'_> {
     }
     fn fixed(&self, k: &str, or: f64) -> f64 {
         self.t.fixed.get(k).copied().unwrap_or(or)
+    }
+    /// The way its aim pushes its star, in the axes the system is drawn in;
+    /// north, where how the system lies in its galaxy is not known.
+    // plumbing: a direction told in other axes
+    fn aimed(&self) -> [f64; 3] {
+        let Some(g) = self.h.galaxy else {
+            return [0.0, 0.0, 1.0];
+        };
+        let a = sse_time::engines::aim_way(self.get("aim_deg", 0.0), self.get("aim_up_deg", 0.0));
+        [0, 1, 2].map(|i| g[0][i] * a[0] + g[1][i] * a[1] + g[2][i] * a[2])
     }
 }
 
@@ -1156,7 +1173,7 @@ fn own_pull(out: &mut Built, w: &Work, mass: f64, r: f64) {
         w.h,
         w.at,
         "sse-nav.built-globe",
-        ["body.surface_gravity", "body.escape_velocity"],
+        ["built.ground_gravity", "built.leave_speed"],
         &[("mass", mass), ("radius", r)],
     );
     if let Some(g) = g {
@@ -1223,7 +1240,8 @@ fn ball(out: &mut Built, w: &Work) {
     }
 }
 
-/// A mirror cap over a star. What it does to the star is another chain's.
+/// A mirror cap over a star, on the side the star is pushed to: the light it
+/// sends back leaves by the open side. What it does to the star is another chain's.
 // plumbing: the area of a cap of a ball
 fn cap(out: &mut Built, w: &Work) {
     let h = w.h;
@@ -1237,6 +1255,7 @@ fn cap(out: &mut Built, w: &Work) {
         id: "cap".into(),
         radius_m: r,
         half_deg: half,
+        along: w.aimed(),
     });
     let turned = 1.0 - sse_core::math::cos(half.to_radians());
     let area = 2.0 * sse_core::math::PI * r * r * turned;
@@ -1244,7 +1263,8 @@ fn cap(out: &mut Built, w: &Work) {
     out.figures
         .insert("mass_kg", area * w.fixed("kg_per_m2", 0.01));
     let edge = DockWay::Axis {
-        from_north_deg: half,
+        from_deg: half,
+        along: w.aimed(),
     };
     dock(out, w, ("edge", "Mirror edge"), edge, r, 0.0);
 }
@@ -1257,13 +1277,15 @@ fn engine(out: &mut Built, w: &Work) {
     let size = h.radius_m() * w.fixed("engine_radii", 0.25);
     out.parts.push(Shape::Engine {
         id: "engine".into(),
+        along: w.aimed(),
         at_m,
         radius_m: size,
         length_m: 4.0 * size,
         lit: out.stopped.is_none(),
     });
     let under = DockWay::Axis {
-        from_north_deg: 180.0,
+        from_deg: 180.0,
+        along: w.aimed(),
     };
     dock(out, w, ("engine", "Engine dock"), under, at_m, 0.0);
 }

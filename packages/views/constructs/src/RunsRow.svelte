@@ -8,7 +8,8 @@
   import type { FormRuns, Workspace } from "../../../ui-contract/src/index.ts";
   import ConditionRows from "../../flow-editor/src/ConditionRows.svelte";
 
-  let { workspace, runs, id, onruns }: { workspace: Workspace; runs: FormRuns | undefined; id: string; onruns: (runs: FormRuns | undefined) => void } = $props();
+  /** `pushes`: it moves its star, so with no first date it starts now, not at the beginning. */
+  let { workspace, runs, id, pushes = false, onruns }: { workspace: Workspace; runs: FormRuns | undefined; id: string; pushes?: boolean; onruns: (runs: FormRuns | undefined) => void } = $props();
 
   const calendar = $derived(workspace.pack_calendar ? fromPackCalendar(workspace.pack_calendar, workspace.birth_s ?? null) : workspace.time ? defaultCalendarAt(workspace.time.epoch_s, workspace.birth_s ?? null) : null);
   type Way = "always" | "off" | "dates" | "when";
@@ -36,14 +37,14 @@
 <div class="runs" data-form-runs={way}>
   <label>It runs
     <select value={way} onchange={(e) => turn(e.currentTarget.value as Way)} data-form-runs-way>
-      <option value="always">always</option>
+      <option value="always">{pushes ? "from now on" : "always"}</option>
       {#if calendar}<option value="dates">between two dates</option>{/if}
       <option value="when">while something holds</option>
       <option value="off">not now: switched off</option>
     </select>
   </label>
   {#if way === "dates"}
-    <label>from <input type="text" value={said(runs?.from_s)} placeholder="the beginning" onchange={(e) => date("from_s", e.currentTarget.value)} data-form-from /></label>
+    <label>from <input type="text" value={said(runs?.from_s)} placeholder={pushes ? "now" : "the beginning"} onchange={(e) => date("from_s", e.currentTarget.value)} data-form-from /></label>
     <label>until <input type="text" value={said(runs?.to_s)} placeholder="for good" onchange={(e) => date("to_s", e.currentTarget.value)} data-form-to /></label>
   {:else if way === "when"}
     <ConditionRows when={runs?.when} seen={[]} {id} onwhen={(when, w) => ((why = w), w === null && onruns(when === undefined ? undefined : { when }))} />

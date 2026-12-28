@@ -152,10 +152,12 @@ pub(crate) fn slot_of(state: &State, system: &Address) -> Option<(Address, Strin
 
 /// The slot's star as stored (the pin).
 pub(crate) fn pinned(state: &State, star: &Address) -> Option<StarSystem> {
-    match state.get(star, STAR_DESCRIPTION) {
-        Some(Value::Text(t)) => sse_core::json::from_text(t).ok(),
-        _ => None,
-    }
+    let Some(Value::Text(t)) = state.get(star, STAR_DESCRIPTION) else {
+        return None;
+    };
+    let mut s: StarSystem = sse_core::json::from_text(t).ok()?;
+    crate::star_engines::lay_on(state, std::slice::from_mut(&mut s));
+    Some(s)
 }
 
 /// The drawn star with the system's authored star laid over it: mass,

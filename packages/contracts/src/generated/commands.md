@@ -3175,6 +3175,21 @@ LG1 (the Local galaxy map, parity F1): every star system within `radius_pc` (def
 | `systems` | list of text | optional |  |
 | `limit` | integer | optional |  |
 
+## `star_engines`
+
+What the engines on a system's star do: each engine's push and dates, where the star goes with them and without, over `span_s` (default ten million years, at most two billion) from the campaign's now, the stars it ends up beside either way, how far out its worlds go with it, and what is left of the star. `try_form` reads an engine that is not in the record, or is there with other settings (name its `address`), and writes nothing. Read only.
+
+- medium, reads; needs seat; settling
+- Answers: `star_engines_read`
+- Edge: grows the campaign's galaxy, ages the star once under its engines and steps its path at half a million years a step; both are kept, so a second read is cheap
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | required | The system whose star is pushed. |
+| `span_s` | integer (seconds) | optional | How far ahead to follow the star, seconds. |
+| `points` | integer | optional | Places on each path (default 60, at most 400). |
+| `try_form` | TryEngine | optional | An engine to try without writing it. |
+
 ## `sky_from_here`
 
 Y2 (night sky design 4.3): the stars seen from a place at a time down to a limiting magnitude. The observer is a star system's address (a campaign system sees from the star it was put at), or a galactic position in pc, or (neither) the Sun's radius. Each luminosity class is walked through the count tree inside the distance where its brightest member reaches the limit; each star found gets band magnitudes through its own dust column and is kept when it reaches the limit in `band` (default V). `cone` narrows the sky to a field. Read only.

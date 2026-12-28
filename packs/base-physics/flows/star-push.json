@@ -1,0 +1,80 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.star-push",
+  "version": "0.1.0",
+  "hook": "star.push",
+  "starts": [
+    {
+      "at": "built.worked",
+      "when": {
+        "if": "all",
+        "of": [
+          {
+            "if": "range",
+            "field": "engine.star_thrust",
+            "above": 0
+          },
+          {
+            "if": "range",
+            "field": "star.mass",
+            "above": 0
+          }
+        ]
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "name": "thrust",
+      "kind": "engine.star_thrust"
+    },
+    {
+      "name": "mass",
+      "kind": "star.mass"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "push",
+      "atom": "sse.engine.star_push"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.thrust",
+      "to": "push.thrust"
+    },
+    {
+      "from": "in.mass",
+      "to": "push.mass"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "engine.star_push",
+      "from": "push.push"
+    }
+  ],
+  "tests": [
+    {
+      "name": "2e21 N on the Sun gives 1e-9 m/s² (Caplan 2019)",
+      "inputs": {
+        "thrust": {
+          "value": 2e+21,
+          "unit": "n"
+        },
+        "mass": {
+          "value": 1.0,
+          "unit": "m_sun"
+        }
+      },
+      "expect": {
+        "engine.star_push": {
+          "value": 1.006e-09,
+          "unit": "m_s2",
+          "tol": 2e-12
+        }
+      }
+    }
+  ]
+}

@@ -138,6 +138,7 @@ fn a_measured_star_lights_its_worlds_with_its_measured_light() {
     b.climate = Climate::Fixed {
         t_surface_k: 288.0,
         then: Some(Anchor {
+            was_nearer: None,
             life: Box::new(life),
             z: Z,
             formed_myr: 0.0,
@@ -174,6 +175,7 @@ fn moon() -> Body {
     b.climate = Climate::Fixed {
         t_surface_k: 250.0,
         then: Some(Anchor {
+            was_nearer: None,
             life: Box::new(life),
             z: Z,
             formed_myr: 0.0,

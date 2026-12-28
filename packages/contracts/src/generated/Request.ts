@@ -18,6 +18,7 @@ import type { SkyCone } from "./SkyCone";
 import type { StartFact } from "./StartFact";
 import type { SurfaceTile } from "./SurfaceTile";
 import type { TileRequest } from "./TileRequest";
+import type { TryEngine } from "./TryEngine";
 
 export type Request = { "op": "hello" } | { "op": "load_stack", packs: unknown[], } | { "op": "pack_fingerprint", packs?: unknown[], } | { "op": "plan_push", 
 /**
@@ -525,7 +526,11 @@ try_at?: string,
 /**
  * The one to try: its kind and the figures set.
  */
-try_form?: { type: string, settings?: Record<string, number> }, } | { "op": "warm_to", world: string, 
+try_form?: { type: string, settings?: Record<string, number> }, 
+/**
+ * The structure standing there that the one tried takes the place of.
+ */
+instead_of?: string, } | { "op": "warm_to", world: string, 
 /**
  * The mean surface temperature wanted, K.
  */
@@ -729,7 +734,23 @@ route_audience?: unknown,
 /**
  * The routes' "Known to" rung (as `set_link`'s `tier`).
  */
-route_tier?: string, at_s: bigint, } | { "op": "roll_profile", program: string, body: string, reroll: boolean, apply: boolean, at_s: bigint, } | { "op": "export_sector", scope: string, format: string, sheet?: string, at_s: bigint, } | { "op": "sector_map", scope: string, sheet?: string, at_s: bigint, } | { "op": "home_galaxy", route?: boolean, } | { "op": "set_home", halo?: string, entry?: [number, number, number], } | { "op": "star_slot", system: string, } | { "op": "set_star_slot", system: string, star?: string, } | { "op": "site_history", system: string, from_myr?: number, to_myr?: number, } | { "op": "read_galaxy_events", from_myr: number, to_myr: number, centre_pc?: [number, number, number], radius_pc?: number, limit?: bigint, kinds?: Array<string>, } | { "op": "place_chain", address: string, at_s?: bigint, lat_deg?: number, lon_deg?: number, } | { "op": "halo_cell", cell?: [bigint, bigint, bigint], min_mass_msun?: number, limit?: number, } | { "op": "read_cell_events", cell?: [bigint, bigint, bigint], from_myr: number, to_myr: number, min_mass_msun?: number, galaxies?: number, limit?: bigint, kinds?: Array<string>, } | { "op": "matter_budget", cell?: [bigint, bigint, bigint], } | { "op": "star_cell", cell?: [bigint, bigint, bigint], t_myr?: number, } | { "op": "local_stars", centre?: string, position_pc?: [number, number, number], radius_pc?: number, t_myr?: number, systems?: Array<string>, limit?: number, } | { "op": "sky_from_here", observer?: string, position_pc?: [number, number, number], t_myr?: number, limit_mag?: number, band?: string, bands?: Array<string>, cone?: SkyCone, 
+route_tier?: string, at_s: bigint, } | { "op": "roll_profile", program: string, body: string, reroll: boolean, apply: boolean, at_s: bigint, } | { "op": "export_sector", scope: string, format: string, sheet?: string, at_s: bigint, } | { "op": "sector_map", scope: string, sheet?: string, at_s: bigint, } | { "op": "home_galaxy", route?: boolean, } | { "op": "set_home", halo?: string, entry?: [number, number, number], } | { "op": "star_slot", system: string, } | { "op": "set_star_slot", system: string, star?: string, } | { "op": "site_history", system: string, from_myr?: number, to_myr?: number, } | { "op": "read_galaxy_events", from_myr: number, to_myr: number, centre_pc?: [number, number, number], radius_pc?: number, limit?: bigint, kinds?: Array<string>, } | { "op": "place_chain", address: string, at_s?: bigint, lat_deg?: number, lon_deg?: number, } | { "op": "halo_cell", cell?: [bigint, bigint, bigint], min_mass_msun?: number, limit?: number, } | { "op": "read_cell_events", cell?: [bigint, bigint, bigint], from_myr: number, to_myr: number, min_mass_msun?: number, galaxies?: number, limit?: bigint, kinds?: Array<string>, } | { "op": "matter_budget", cell?: [bigint, bigint, bigint], } | { "op": "star_cell", cell?: [bigint, bigint, bigint], t_myr?: number, } | { "op": "local_stars", centre?: string, position_pc?: [number, number, number], radius_pc?: number, t_myr?: number, systems?: Array<string>, limit?: number, } | { "op": "star_engines", 
+/**
+ * The system whose star is pushed.
+ */
+system: string, 
+/**
+ * How far ahead to follow the star, seconds.
+ */
+span_s?: number, 
+/**
+ * Places on each path (default 60, at most 400).
+ */
+points?: number, 
+/**
+ * An engine to try without writing it.
+ */
+try_form?: TryEngine, } | { "op": "sky_from_here", observer?: string, position_pc?: [number, number, number], t_myr?: number, limit_mag?: number, band?: string, bands?: Array<string>, cone?: SkyCone, 
 /**
  * Most stars listed, brightest first (default 20,000, the phone
  * tier of ruling 12; desktops ask 200,000). A cut list says

@@ -3492,24 +3492,29 @@
             "fixed": {}
           },
           {
-            "id": "shkadov-thruster", "name": "Star sail", "on": "star",
+            "id": "shkadov-thruster", "name": "Shkadov thruster", "on": "star",
             "what": "A mirror cap that hangs over a star on its light. The light leaves lopsided, and the star is pushed the other way (Shkadov 1987).",
             "parts": ["cap"],
             "settings": [
               {"id": "radius_m", "name": "Distance from the star", "unit": "m", "v": 0.5, "times": "warm_orbit", "min": 1000000000.0, "max": 10000000000000.0, "log": true, "what": "Light and gravity thin out together, so the push is the same at any distance; the mirror's size is not."},
-              {"id": "coverage", "name": "How far it reaches round the star", "unit": "deg", "v": 30.0, "min": 1.0, "max": 90.0, "what": "From its middle to its edge, seen from the star. A right angle is half the sky."}
+              {"id": "coverage", "name": "How far it reaches round the star", "unit": "deg", "v": 90.0, "min": 1.0, "max": 175.0, "what": "From its middle to its edge, seen from the star. A right angle is half the sky, and pushes hardest for its size."},
+              {"id": "reflect", "name": "Light it sends back", "unit": "1", "v": 0.9, "min": 0.0, "max": 1.0, "what": "The share of the light falling on it that it reflects."},
+              {"id": "aim_deg", "name": "Which way it pushes the star", "unit": "deg", "v": 0.0, "min": -180.0, "max": 180.0, "what": "0 is forward, the way the galaxy turns. 90 is toward the galaxy's centre, and 180 is back."},
+              {"id": "aim_up_deg", "name": "How far out of the galaxy's disc", "unit": "deg", "v": 0.0, "min": -90.0, "max": 90.0, "what": "90 is the galaxy's north, and -90 its south."}
             ],
             "fixed": {"kg_per_m2": 0.001}
           },
           {
-            "id": "caplan-thruster", "name": "Star tug", "on": "star",
+            "id": "caplan-thruster", "name": "Caplan thruster", "on": "star",
             "what": "Collectors lift gas off a star, and an engine burns it in a jet that pushes the star along (Caplan 2019).",
             "parts": ["swarm", "engine"],
             "settings": [
               {"id": "radius_m", "name": "Distance from the star", "unit": "m", "v": 0.5, "times": "warm_orbit", "min": 1000000000.0, "max": 10000000000000.0, "log": true, "what": "The distance its collectors share."},
               {"id": "cover", "name": "Share of the sky its collectors fill", "unit": "1", "v": 0.1, "min": 0.0, "max": 1.0, "what": "This is the share of starlight that worlds beyond them lose."},
-              {"id": "mass_flow_kg_s", "name": "Gas thrown away each second", "unit": "kg/s", "v": 1000000000000.0, "min": 1000000.0, "max": 1000000000000000.0, "log": true, "what": "It leaves the star for good."},
-              {"id": "jet_speed_m_s", "name": "Speed of the jet", "unit": "m/s", "v": 3000000.0, "min": 30000.0, "max": 15000000.0, "log": true, "what": "A fusion jet goes at about a hundredth of the speed of light."}
+              {"id": "mass_flow_kg_s", "name": "Gas thrown away each second", "unit": "kg/s", "v": 100000000000000.0, "min": 1000000.0, "max": 1000000000000000000.0, "log": true, "what": "It leaves the star for good. A star's light can lift only so much, and no more is thrown."},
+              {"id": "jet_speed_m_s", "name": "Speed of the jet", "unit": "m/s", "v": 3000000.0, "min": 30000.0, "max": 290000000.0, "log": true, "what": "A fusion jet goes at about a hundredth of the speed of light."},
+              {"id": "aim_deg", "name": "Which way it pushes the star", "unit": "deg", "v": 0.0, "min": -180.0, "max": 180.0, "what": "0 is forward, the way the galaxy turns. 90 is toward the galaxy's centre, and 180 is back."},
+              {"id": "aim_up_deg", "name": "How far out of the galaxy's disc", "unit": "deg", "v": 0.0, "min": -90.0, "max": 90.0, "what": "90 is the galaxy's north, and -90 its south."}
             ],
             "fixed": {"kg_per_m2": 1.0, "efficiency": 0.25, "sent_away": 1.0, "engine_at_radii": 4.0, "engine_radii": 0.25}
           },

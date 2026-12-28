@@ -103,7 +103,7 @@ fn from_system(
 ) -> Result<(NavSystem, Option<f64>), Response> {
     let ss = sse_surface::settings();
     let w = worlds_at(ch, seed, system, at_s, run, &ss)?;
-    let docks = crate::forms::docks_in(&w);
+    let docks = crate::forms::docks_in(&w, seed);
     let spec = w.spec.ok_or_else(|| {
         err(
             "no_orbits",
@@ -273,7 +273,7 @@ pub(crate) fn docks_near(
     let ss = sse_surface::settings();
     let run = u.runs.get(&a.to_string());
     let w = worlds_at(&u.chronicle, &u.seed, &a, None, run, &ss)?;
-    let docks = crate::forms::docks_in(&w);
+    let docks = crate::forms::docks_in(&w, &u.seed);
     sys.structures = structures(docks, &w.facts, &a, at_s, &u.seed);
     Ok(())
 }

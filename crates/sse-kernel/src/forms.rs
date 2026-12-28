@@ -31,7 +31,7 @@ fn name_of(a: &Address, r: &Row) -> String {
 }
 
 /// The form a row's design holds, when it is still in service.
-fn form_of(r: &Row) -> Option<Form> {
+pub(crate) fn form_of(r: &Row) -> Option<Form> {
     if r.get("construct.retired") == Some(&Value::Bool(true)) {
         return None;
     }
@@ -234,11 +234,20 @@ pub(crate) fn lights_on(
 }
 
 /// What stands at `a`, read as a host for any kind of form.
-fn host_at(w: &Worlds, a: &Address) -> Option<Host> {
+fn host_at(w: &Worlds, a: &Address, seed: &Seed) -> Option<Host> {
     let r = w.facts.get(a)?;
     let au = sse_core::sheet::AU;
     if sse_core::body::is_star(r) {
-        return Some(known(star_host(a, r), a, &w.facts));
+        // Each row of it is one of the galaxy's ways, in the system's axes.
+        let galaxy = (w.spec.as_ref())
+            .and_then(|s| s.system.parse().ok())
+            .and_then(|s| crate::frame::of(seed, &s).ok())
+            .map(|f| f.to_galactic());
+        let h = Host {
+            galaxy,
+            ..star_host(a, r)
+        };
+        return Some(known(h, a, &w.facts));
     }
     let b = w.bodies.iter().find(|b| &b.address == a)?;
     let around = sse_core::body::host_of(a, Some(r));
@@ -302,6 +311,7 @@ fn no_forms() -> Response {
 /// A system's page of forms: what each is worked out against.
 struct Page<'a> {
     w: &'a Worlds,
+    seed: &'a Seed,
     rules: &'a FormRules,
     limits: &'a StationLimits,
     said: &'a crate::ops::FactWords,
@@ -315,7 +325,7 @@ impl Page<'_> {
     /// is its address, which its own standing effect is taken off by.
     fn worked(&self, thing: &str, label: String, at: &Address, f: &Form) -> Option<J> {
         let t: &FormType = self.rules.types.iter().find(|t| t.id == f.kind)?;
-        let h = host_at(self.w, at)?;
+        let h = host_at(self.w, at, self.seed)?;
         let asked = Asked {
             thing,
             now_s: self.now_s,
@@ -363,7 +373,10 @@ impl Page<'_> {
 
 /// Every structure of a system a ship can hold to: its address, its name,
 /// what it stands by and its docks.
-pub(crate) fn docks_in(w: &Worlds) -> Vec<(Address, String, Address, Vec<forms::Dock>)> {
+pub(crate) fn docks_in(
+    w: &Worlds,
+    seed: &Seed,
+) -> Vec<(Address, String, Address, Vec<forms::Dock>)> {
     let p = sse_physics::read::<ShipParts>();
     let (Some(rules), Some(limits)) = (&p.forms, &p.limits) else {
         return vec![];
@@ -374,8 +387,8 @@ pub(crate) fn docks_in(w: &Worlds) -> Vec<(Address, String, Address, Vec<forms::
         let Some(t) = rules.types.iter().find(|t| t.id == f.kind) else {
             continue;
         };
-        let Some((at, h)) =
-            sse_core::body::host_of(x, Some(r)).and_then(|at| Some((at.clone(), host_at(w, &at)?)))
+        let Some((at, h)) = sse_core::body::host_of(x, Some(r))
+            .and_then(|at| Some((at.clone(), host_at(w, &at, seed)?)))
         else {
             continue;
         };
@@ -413,6 +426,7 @@ impl Kernel {
         }: args::BuiltForms,
     ) -> Result<Response, Response> {
         let w = self.worlds_for_forms(&system, at_s)?;
+        let seed = self.universe()?.seed;
         let p = sse_physics::read::<ShipParts>();
         let (Some(rules), Some(limits)) = (&p.forms, &p.limits) else {
             return Err(no_forms());
@@ -420,6 +434,7 @@ impl Kernel {
         let said = crate::ops::FactWords(self.facts());
         let page = Page {
             w: &w,
+            seed: &seed,
             rules,
             limits,
             said: &said,
@@ -491,6 +506,7 @@ impl Kernel {
             (a, x.to_string())
         };
         let w = self.worlds_for_forms(&system, at_s)?;
+        let seed = self.universe()?.seed;
         let p = sse_physics::read::<ShipParts>();
         let (Some(rules), Some(limits)) = (&p.forms, &p.limits) else {
             return Err(no_forms());
@@ -507,7 +523,7 @@ impl Kernel {
             .iter()
             .find(|b| b.address == a)
             .ok_or_else(unknown)?;
-        let h = host_at(&w, &a).ok_or_else(unknown)?;
+        let h = host_at(&w, &a, &seed).ok_or_else(unknown)?;
         // What else is there stays; the one being resized does not count.
         let mut others = b.built.clone();
         if let Some(i) = &instead_of {

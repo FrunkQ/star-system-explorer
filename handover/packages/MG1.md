@@ -15,7 +15,8 @@ diagram and offers various docki ng points".
 - **"Make it this warm"** (`warm_to`): the mirror or shade that does it, or why none can. It never types a temperature.
 - **Docks** (`crates/sse-nav/src/docks.rs`): each structure's named places. A ship mounted on one goes round with it and, let go, leaves with
   its speed. A dock is timed by the axes the chart draws its world by, so it stays over its longitude at any date. On screen: Hold at, on a
-  ship's card (`DockRow.svelte`); docks in the voyage planner's list; marks on the 3D picture.
+  ship's card (`DockRow.svelte`); docks in the voyage planner's list; marks on the 3D picture. On Edit a
+  ship can be put straight at a structure round the star. The flat chart draws what goes round its star as a double ring.
 - **SSE3 saves** (`crates/sse-import-v3/src/structures.rs`): each hangs from the star or world it was at, at its orbit's distance.
 
 ## Checks
@@ -30,4 +31,4 @@ contract area, `forms.test.ts`, `megastructures.e2e.mjs` (its True part is on th
 - What fits a dock is not worked out. Sheets (mirror, shade) have none. Players' seats are not shown structures yet.
 - SSE3's ring turning time and tether strength have no setting here: they follow from the weight wanted and the materials. The import says so.
 - A world with no climate (no air data at all) is not listed among those a structure changes.
-- Stellar engines push nothing yet: the thread "Build stellar engines that move stars".
+- What a stellar engine does to its star is SX1 (`SX1-stellar-engines.md`), and how a hull looks close up is MY4.

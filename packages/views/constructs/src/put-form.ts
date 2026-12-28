@@ -16,8 +16,8 @@ export async function putForm(session: ViewSession, ws: Ws, at: string, name: st
   return { ok: true, address: c.result.address };
 }
 
-/** Change one that stands: whatever else its record holds stays. */
-export async function changeForm(session: ViewSession, ws: Ws, f: FormHere, form: FormAsk): Promise<Put> {
+/** Change one that stands: whatever else its record holds (how it is dressed) stays. */
+export async function changeForm(session: ViewSession, ws: Ws, f: Pick<FormHere, "address" | "label">, form: FormAsk): Promise<Put> {
   const system = f.address.split("/").slice(0, 2).join("/");
   const r = await session.resolvedSystem(system);
   const design = r.ok ? ((r.result.facts as Record<string, Record<string, Json>>)[f.address]?.["construct.design"] as { form?: Record<string, Json> } | undefined) : undefined;

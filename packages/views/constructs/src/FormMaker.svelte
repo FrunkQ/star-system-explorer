@@ -107,7 +107,7 @@
           </label>
         {/each}
       </div>
-      <RunsRow {workspace} {runs} id="form-{kind}" onruns={(r) => (runs = r)} />
+      <RunsRow {workspace} {runs} id="form-{kind}" pushes={picked.settings.some((s) => s.id === "aim_deg")} onruns={(r) => (runs = r)} />
       {#if worked}
         <FormSays form={worked} {workspace} />
         <FormLook form={worked} address={standing?.address} {dress} ondress={(d) => (dress = d)} />

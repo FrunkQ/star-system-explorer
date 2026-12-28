@@ -365,7 +365,7 @@ fn rows() -> [Row; 12] {
             "sse.built.light_stopped",
             true,
         ),
-        // A cap of 30° at half an AU: 2π r² (1 − cos 30°). Its push is the
+        // A cap of a right angle at half an AU: 2π r². Its push is the
         // stellar engines' chain.
         row(
             "shkadov-thruster",
@@ -867,4 +867,35 @@ fn a_v3_save_brings_its_swarm_and_what_it_does() {
         .iter()
         .filter(|w| (w["takes"].as_f64().unwrap() - 0.4).abs() < 1e-6);
     assert!(dim.count() >= 2, "{f}");
+}
+
+/// A star's mirror hangs where the star is pushed to, and its engine pushes
+/// from behind: toward the galaxy's centre that is ecliptic longitude 266.84,
+/// latitude -5.54, on the Solar System's own chart.
+#[test]
+fn a_star_engine_stands_the_way_it_pushes() {
+    let mut k = open_sol(&[]);
+    let sun = world(&mut k, "Sun");
+    let (lon, lat) = (266.84_f64.to_radians(), -5.54_f64.to_radians());
+    let (c, s) = (m::cos(lat), m::sin(lat));
+    let centre = [c * m::cos(lon), c * m::sin(lon), s];
+    for (kind, part) in [("shkadov-thruster", "cap"), ("caplan-thruster", "engine")] {
+        for (aim, way) in [(90.0, 1.0), (-90.0, -1.0)] {
+            let t = tried(
+                &mut k,
+                &sun,
+                json!({"type": kind, "settings": {"aim_deg": aim}}),
+            );
+            let p = t["parts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|p| p["shape"] == part)
+                .unwrap();
+            assert!(dot(three(&p["along"]), centre) * way > 0.9999, "{p}");
+            let docks = t["docks"].as_array().unwrap();
+            let d = docks.iter().find(|d| d["way"]["on"] == "axis").unwrap();
+            assert_eq!(d["way"]["along"], p["along"]);
+        }
+    }
 }

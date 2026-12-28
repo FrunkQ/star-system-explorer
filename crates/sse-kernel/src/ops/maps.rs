@@ -825,13 +825,42 @@ impl Kernel {
                     centre: centre.as_deref(),
                     position_pc,
                     radius_pc: radius_pc.unwrap_or(15.0),
-                    t_myr: t_myr.unwrap_or(now + elapsed),
+                    when: t_myr.unwrap_or(now + elapsed),
                     systems: &systems,
                     limit: limit.unwrap_or(5_000) as usize,
                 },
             )
         })?;
         Ok(Response::LocalStarsRead { local })
+    }
+
+    pub(crate) fn star_engines(
+        &mut self,
+        args::StarEngines {
+            system,
+            span_s,
+            points,
+            try_form,
+        }: args::StarEngines,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let system: Address = system
+            .parse()
+            .map_err(|e| err("bad_address", format!("{e:?}")))?;
+        let mut state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+        crate::withdraw::drop_withdrawn(&mut state.facts);
+        let ask = crate::star_engines::Ask {
+            system,
+            now_s: clock::campaign_now_s(&u.chronicle),
+            span_s,
+            points: points.unwrap_or(60),
+            try_form,
+        };
+        let read = crate::star_engines::Read::new(&state, ask)?;
+        let engines = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, _| {
+            read.answer(st, &state)
+        })?;
+        Ok(Response::StarEnginesRead { engines })
     }
 
     pub(crate) fn sky_from_here(

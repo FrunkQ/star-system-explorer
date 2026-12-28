@@ -82,6 +82,8 @@ pub const FAMILIES: &[&str] = &[
     "base",
     // A rocket's climb from its pad to orbit (LP1).
     "launch",
+    // Engines that move a star, and what their push does to its worlds.
+    "stellar-engine",
     // What megastructures do to light, heat and weight (MG1).
     "built",
 ];

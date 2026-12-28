@@ -93,12 +93,18 @@ impl Place {
         let (x, angle, turn_s, from_s) = match d.way {
             DockWay::Ground { lon_deg } => (s.x, lon_deg, s.turn_s, s.from_s),
             DockWay::Round => (node(s.z), 0.0, d.turn_s, s.zero_s),
-            DockWay::Axis { from_north_deg } => {
-                let a = from_north_deg.to_radians();
+            DockWay::Axis { from_deg, along } => {
+                let a = from_deg.to_radians();
+                let z = mix(
+                    mix(s.x, along[0], cross(s.z, s.x), along[1]),
+                    1.0,
+                    s.z,
+                    along[2],
+                );
                 return Place {
-                    at_m: mix(s.z, d.at_m * m::cos(a), node(s.z), d.at_m * m::sin(a)),
+                    at_m: mix(z, d.at_m * m::cos(a), node(z), d.at_m * m::sin(a)),
                     turn_s: 0.0,
-                    ..Place::named(d, s.z, s.zero_s)
+                    ..Place::named(d, z, s.zero_s)
                 };
             }
         };

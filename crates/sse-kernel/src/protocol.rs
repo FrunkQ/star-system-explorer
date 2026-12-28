@@ -27,6 +27,24 @@ pub struct BuiltTo {
     pub made: Option<serde_json::Value>,
 }
 
+/// An engine a screen tries out before it is written: a built thing's form.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct TryEngine {
+    /// The engine it stands in for; a new one when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub address: Option<String>,
+    /// `shkadov-thruster` or `caplan-thruster`.
+    pub form: String,
+    #[serde(default)]
+    pub settings: std::collections::BTreeMap<String, f64>,
+    /// `{from_s, to_s, when, off}`, as the form's own `runs`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "unknown")]
+    pub runs: Option<serde_json::Value>,
+}
+
 /// Cost class of an operation in deterministic work units (build plan 2).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "kebab-case")]
@@ -6100,6 +6118,35 @@ pub enum Request {
         #[ts(optional)]
         limit: Option<u32>,
     },
+    /// What the engines on a system's star do: each engine's push and dates,
+    /// where the star goes with them and without, over `span_s` (default
+    /// ten million years, at most two billion) from the campaign's now, the stars it ends up
+    /// beside either way, how far out its worlds go with it, and what is left
+    /// of the star. `try_form` reads an engine that is not in the record, or
+    /// is there with other settings (name its `address`), and writes nothing.
+    /// Read only.
+    #[op(
+        medium,
+        reads,
+        answers = "star_engines_read",
+        edge = "grows the campaign's galaxy, ages the star once under its engines and steps its path at half a million years a step; both are kept, so a second read is cheap"
+    )]
+    StarEngines {
+        /// The system whose star is pushed.
+        system: String,
+        /// How far ahead to follow the star, seconds.
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        span_s: Option<i64>,
+        /// Places on each path (default 60, at most 400).
+        #[serde(default)]
+        #[ts(optional)]
+        points: Option<u32>,
+        /// An engine to try without writing it.
+        #[serde(default)]
+        #[ts(optional)]
+        try_form: Option<TryEngine>,
+    },
     /// Y2 (night sky design 4.3): the stars seen from a place at a time down
     /// to a limiting magnitude. The observer is a star system's address (a
     /// campaign system sees from the star it was put at), or a galactic
@@ -8775,6 +8822,18 @@ pub enum Response {
     LocalStarsRead {
         #[ts(type = "unknown")]
         local: serde_json::Value,
+    },
+    /// `star_engines`: `{system, star?, why?, now_s, span_s,
+    /// engines: [{address, name, form, figures, off, running, push_m_s2,
+    /// thrust_n, mass_flow_kg_s, brightening, runs: [{from_s, to_s, ended}]}],
+    /// faults, follow? {push_m_s2, at_s, holds_au, outside: [address]},
+    /// stirred: [{address, within_s}], lifetime? {years, moved_km,
+    /// speed_m_s}, path: [{at_s, free_pc, pushed_pc, free_here,
+    /// pushed_here, apart_pc, apart, faster_kms}], beside? {free, pushed} (the nearest stars at the end of
+    /// each path), star_then {now, without, with}}`.
+    StarEnginesRead {
+        #[ts(type = "unknown")]
+        engines: serde_json::Value,
     },
     /// `sky_from_here`: `{galaxy, observer {address?, star?, xyz_pc}, t_myr,
     /// frame,

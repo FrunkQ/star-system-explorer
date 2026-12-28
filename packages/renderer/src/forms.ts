@@ -287,6 +287,9 @@ export function ballPlace(p: Extract<FormPart, { shape: "ball" }>, f: Pick<FormD
   return add(mul(x, p.orbit_m * Math.cos(a)), cross(f.axes[2], x), p.orbit_m * Math.sin(a));
 }
 
+/** A way given in a host's own axes, as drawn. */
+const inAxes = (v: readonly [number, number, number], [x, y, z]: FormDraw["axes"]): Vec3 => unit(add(add(mul(x, v[0]), y, v[1]), z, v[2]));
+
 /** Where a dock is now, from its host's middle in the drawing's units (sse-nav docks.rs `Place::of`); `at` is a height as
  * its cable is drawn. One let into a hull (`off_m`) stands off its middle: away from the host, along the way and north. */
 export function dockPlace(d: Pick<FormDock, "at_m" | "way" | "turn_s" | "off_m">, f: Pick<FormDraw, "axes" | "hostward" | "t_s" | "per_m">, at: (r_m: number) => number = (r) => r): Vec3 {
@@ -296,9 +299,11 @@ export function dockPlace(d: Pick<FormDock, "at_m" | "way" | "turn_s" | "off_m">
     const a = (d.way.lon_deg * Math.PI) / 180;
     return mul(f.hostward ? unit(f.hostward) : unit(add(mul(x, Math.cos(a)), y, Math.sin(a))), r);
   }
-  const n = equatorNode(z);
-  const a = d.way.on === "axis" ? (d.way.from_north_deg * Math.PI) / 180 : turned(d.turn_s, f.t_s);
-  if (d.way.on === "axis") return add(mul(z, r * Math.cos(a)), n, r * Math.sin(a));
+  if (d.way.on === "axis") {
+    const [way, a] = [inAxes(d.way.along, f.axes), (d.way.from_deg * Math.PI) / 180];
+    return add(mul(way, r * Math.cos(a)), equatorNode(way), r * Math.sin(a));
+  }
+  const [n, a] = [equatorNode(z), turned(d.turn_s, f.t_s)];
   const out = add(mul(n, Math.cos(a)), cross(z, n), Math.sin(a));
   const [away, along, north] = d.off_m ?? [0, 0, 0];
   return add(add(mul(out, r + away * f.per_m), cross(z, out), along * f.per_m), z, north * f.per_m);
@@ -372,18 +377,19 @@ export function formMeshes(f: FormDraw): FormMesh[] {
       continue;
     }
     if (p.shape === "cap") {
-      out.push(turnedOn(key, "mirror", [0, 0, 0], f.axes[2], arc(p.radius_m * k, (p.half_deg * Math.PI) / 180, 48).reverse(), 144, true));
+      out.push(turnedOn(key, "mirror", [0, 0, 0], inAxes(p.along, f.axes), arc(p.radius_m * k, (p.half_deg * Math.PI) / 180, 48).reverse(), 144, true));
       continue;
     }
     if (p.shape === "engine") {
-      // Its mouth to the star on the axis; when it runs, one jet away from the star and one back at it, which holds it off.
-      const down = mul(f.axes[2], -1);
+      // Its mouth to the star it pushes; when it runs, one jet away from the star and one back at it, which holds it off.
+      const on = inAxes(p.along, f.axes);
+      const down = mul(on, -1);
       const c = mul(down, p.at_m * k);
       const [r, l] = [Math.max(p.radius_m * k, least(c)), Math.max(p.length_m * k, 4 * least(c))];
       out.push(turnedOn(key, "ball", c, down, [[0, 0], [0, r], [l * 0.18, r * 0.55], [l * 0.7, r * 0.55], [l * 0.8, r * 0.35], [l, r * 0.8]], 48));
       if (p.lit) {
         out.push(turnedOn(`${key}-out`, "jet", add(c, down, l), down, Array.from({ length: 13 }, (_, i) => [(l * 9 * i) / 12, r * (0.4 + (1.2 * i) / 12)] as const), 32));
-        out.push(turnedOn(`${key}-back`, "jet", c, f.axes[2], Array.from({ length: 13 }, (_, i) => [((p.at_m * k) * i) / 12, r * 0.16] as const), 24));
+        out.push(turnedOn(`${key}-back`, "jet", c, on, Array.from({ length: 13 }, (_, i) => [((p.at_m * k) * i) / 12, r * 0.16] as const), 24));
       }
       continue;
     }
