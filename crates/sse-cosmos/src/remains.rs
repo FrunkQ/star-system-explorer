@@ -783,6 +783,18 @@ pub struct Cache {
     /// no answer.
     read: RefCell<BTreeMap<[u64; 5], f64>>,
 }
+
+/// Every strand's beads as numbers in fours, as a shader reads them.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Strands {
+    /// Per box: its low corner and a nought, its high corner and a nought, kpc.
+    pub boxes: Vec<f32>,
+    /// Per bead, eight a box (noughts where a strand's last box has fewer):
+    /// its place (kpc) and its density at its centre (M☉/kpc³), then its
+    /// inverse covariance (per kpc²): xx yy zz and a nought, xy xz yz and a
+    /// nought. A place is out of its reach past `FAR` spreads.
+    pub beads: Vec<f32>,
+}
 /// Readings kept (about 60 bytes each) before they are dropped.
 const READ_CAP: usize = 200_000;
 
@@ -1333,6 +1345,32 @@ impl Cache {
         if comps.is_empty() {
             return vec![];
         }
+        self.at_time(comps, op, rp, t, |shapes| {
+            let from = shapes.faintest_read(spare);
+            let mut out: Vec<(usize, f64)> = vec![];
+            for (i, p) in &shapes.pieces {
+                let d = p.density_over(x, from);
+                if d <= 0.0 {
+                    continue;
+                }
+                match out.last_mut() {
+                    Some(l) if l.0 == *i => l.1 += d,
+                    _ => out.push((*i, d)),
+                }
+            }
+            out
+        })
+    }
+
+    /// Read the shapes at time `t`, made if they are not kept.
+    fn at_time<T>(
+        &self,
+        comps: &[Component],
+        op: &OrbitParams,
+        rp: &RemainsParams,
+        t: f64,
+        read: impl FnOnce(&Shapes) -> T,
+    ) -> T {
         let mut at = self.at.borrow_mut();
         let k = match at.iter().position(|s| s.is_at(t)) {
             Some(k) => k,
@@ -1342,19 +1380,66 @@ impl Cache {
                 0
             }
         };
-        let from = at[k].faintest_read(spare);
-        let mut out: Vec<(usize, f64)> = vec![];
-        for (i, p) in &at[k].pieces {
-            let d = p.density_over(x, from);
-            if d <= 0.0 {
-                continue;
+        read(&at[k])
+    }
+
+    /// All the mixed clouds as one at time `t`, for a picture that takes the
+    /// strands apart (`strands`): stars per kpc³ at a distance (kpc) from the
+    /// centre, read off one table where `densities` reads one a component.
+    pub fn mixed(
+        &self,
+        comps: &[Component],
+        op: &OrbitParams,
+        rp: &RemainsParams,
+        t: f64,
+    ) -> impl Fn(f64) -> f64 {
+        let all = self.at_time(comps, op, rp, t, |shapes| {
+            let mut all = Cloud::new();
+            for (_, p) in &shapes.pieces {
+                if let Piece::Mixed(c) = p {
+                    all.stars += c.stars;
+                    all.rho.iter_mut().zip(&c.rho).for_each(|(a, b)| *a += b);
+                }
             }
-            match out.last_mut() {
-                Some(l) if l.0 == *i => l.1 += d,
-                _ => out.push((*i, d)),
+            all
+        });
+        move |r| all.density(r)
+    }
+
+    /// Every strand's beads at time `t`, for a picture to add up itself
+    /// (`Strands`), their places counted from `from` (kpc). `mixed` is the rest.
+    pub fn strands(
+        &self,
+        comps: &[Component],
+        op: &OrbitParams,
+        rp: &RemainsParams,
+        from: [f64; 3],
+        t: f64,
+    ) -> Strands {
+        let near = |at: [f64; 3]| [0, 1, 2].map(|j| (at[j] - from[j]) as f32);
+        self.at_time(comps, op, rp, t, |shapes| {
+            let mut out = Strands::default();
+            for (_, p) in &shapes.pieces {
+                let Piece::Strand { beads, boxes, .. } = p else {
+                    continue;
+                };
+                for (b, held) in boxes.iter().zip(beads.chunks(BOXED)) {
+                    for end in [b.lo, b.hi] {
+                        out.boxes.extend(near(end));
+                        out.boxes.push(0.0);
+                    }
+                    for b in held {
+                        let i = b.inv.map(|x| x as f32);
+                        out.beads.extend(near(b.at));
+                        out.beads.push(b.top as f32);
+                        out.beads.extend([i[0], i[1], i[2], 0.0]);
+                        out.beads.extend([i[3], i[4], i[5], 0.0]);
+                    }
+                    out.beads.resize(out.boxes.len() / 8 * BOXED * 12, 0.0);
+                }
             }
-        }
-        out
+            out
+        })
     }
 
     /// Which shape of component `comp` is densest at `x` at `t`: `stream`,

@@ -807,7 +807,13 @@ part?: number, } | { "op": "sky_glow", position_pc?: [number, number, number], t
  * so a long picture read is asked as eight short ones and laid end
  * to end. The whole-sky figures are the part's.
  */
-part?: number, } | { "op": "plan_voyage", from: string, 
+part?: number, 
+/**
+ * For a picture that adds the strands of torn galaxies up itself:
+ * the map without them, and `strands` with what they would add
+ * (default false: the whole glow).
+ */
+strands_apart?: boolean, } | { "op": "plan_voyage", from: string, 
 /**
  * Between the stars only: the ship drifts here (`{at_pc, v_km_s}`, as `flight_now` gives them) and starts
  * from there instead of `from`, which is then the star the search is centred on. It stops, turns and goes,

@@ -60,7 +60,7 @@ const detailOf = (req: string) => /"(?:detail|level)"\s*:\s*"([A-Za-z_-]+)"/.exe
 type Done = { response: string; ms?: number; mem?: number; lanes?: ArrayBuffer[] };
 
 /** A byte field on the binary lane, as the kernel writes it (crates/sse-kernel/src/lane.rs). */
-const LANE_TYPES = { u8: Uint8Array, u16: Uint16Array, i32: Int32Array, u32: Uint32Array } as const;
+const LANE_TYPES = { u8: Uint8Array, u16: Uint16Array, i32: Int32Array, u32: Uint32Array, f32: Float32Array } as const;
 export type LaneArray = Uint8Array | Uint16Array | Int32Array | Uint32Array;
 
 /**

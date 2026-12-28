@@ -465,6 +465,24 @@ impl GalaxyEnvelope<'_> {
             .collect()
     }
 
+    /// The remains' strands as numbers, their places counted from `from` (kpc,
+    /// galactic), for a picture to add up itself, and the rest of the remains
+    /// (M☉ per pc³ by distance from the centre, kpc). None where nothing was
+    /// torn apart.
+    pub fn strands_apart(
+        &self,
+        from: [f64; 3],
+        age_s: f64,
+    ) -> Option<(crate::remains::Strands, impl Fn(f64) -> f64)> {
+        let a = self.galaxy.assembled.as_ref()?;
+        let (op, rp) = a.shapes_with.as_ref()?;
+        let c = &a.components;
+        let t = age_s / (crate::patch::GYR_S / 1000.0) / 1000.0;
+        let mixed = self.remains.mixed(c, op, rp, t);
+        let strands = self.remains.strands(c, op, rp, from, t);
+        Some((strands, move |r| mixed(r) * 1.0e-9))
+    }
+
     /// Stars of the remains per pc³ (M☉) at a place.
     pub fn remains_pc3(&self, p: Place) -> f64 {
         self.remains_pc3_within(p, 0.0)
