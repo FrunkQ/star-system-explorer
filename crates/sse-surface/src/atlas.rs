@@ -679,7 +679,7 @@ impl Atlas {
     /// L7: whether a generated crater is drawn: smaller than the map holds, and on a real world kept by a keyed draw
     /// against the share its place's measured roughness allows ([`crate::measured::Measured::crater_share`]).
     fn keeps_crater(&self, d_km: f64, dir: [f64; 3], id: &str) -> bool {
-        if !self.fills(d_km) {
+        if !self.fills_at(d_km, dir) {
             return false;
         }
         match &self.measured {
@@ -696,6 +696,28 @@ impl Atlas {
     /// L7: whether a generated feature this size is drawn (on a measured world, only below what the map resolves).
     pub fn fills(&self, size_km: f64) -> bool {
         self.resolved_km().is_none_or(|r| size_km < r)
+    }
+
+    /// L7b: the same for a feature centred at a direction: where it reaches a patch of finer measured ground, only below
+    /// what the patch resolves, as the patch holds the real ones.
+    pub fn fills_at(&self, size_km: f64, d: [f64; 3]) -> bool {
+        self.fills(size_km)
+            && self
+                .resolved_near_km(size_km, d)
+                .is_none_or(|r| size_km < r)
+    }
+
+    /// [`Self::fills_at`] for a feature placed by latitude and longitude, degrees.
+    pub fn fills_near(&self, size_km: f64, lat_deg: f64, lon_deg: f64) -> bool {
+        self.fills_at(size_km, sse_core::sphere::from_lat_lon(lat_deg, lon_deg))
+    }
+
+    /// L7b: the smallest feature the map resolves, km, at a direction or within `reach_km` of it.
+    fn resolved_near_km(&self, reach_km: f64, d: [f64; 3]) -> Option<f64> {
+        let mw = self.measured.as_ref()?;
+        let (level, data_m) = mw.finest_within(d, reach_km * 1000.0 / self.radius_m);
+        let sp = self.measured_spacing_m(mw, level).max(data_m);
+        Some(self.settings.nyquist * sp / 1000.0)
     }
 
     /// L7: the level a measured world reads its map at for `octaves` detail octaves: the coarsest level that
@@ -995,7 +1017,7 @@ impl Atlas {
     pub fn stamp_at(&self, cell: [u32; 4]) -> Option<stamps::Stamp> {
         stamps::Run::new(self)?
             .at_cell(cell)
-            .filter(|x| self.fills(x.size_m / 1000.0))
+            .filter(|x| self.fills_at(x.size_m / 1000.0, x.dir))
     }
 
     /// Every stamped landform (all sizes the table stamps) whose centre lies
@@ -1015,7 +1037,7 @@ impl Atlas {
                 let (region, world) = run.scan_work(ang, min_size_m);
                 let mut found = run.stamps_in(d, ang, min_size_m);
                 // L7: on a real world only what the measured map cannot hold.
-                found.retain(|x| self.fills(x.size_m / 1000.0));
+                found.retain(|x| self.fills_at(x.size_m / 1000.0, x.dir));
                 (found, region, world)
             }
             None => (vec![], 0, 0),
@@ -1039,7 +1061,7 @@ impl Atlas {
         let r = self.radius_m;
         run.stamps_for(key)
             .into_iter()
-            .filter(|s| self.fills(s.size_m / 1000.0))
+            .filter(|s| self.fills_at(s.size_m / 1000.0, s.dir))
             .filter(|s| angle(s.dir, d) * r <= radius_m)
             .collect()
     }
@@ -1816,7 +1838,7 @@ impl Atlas {
                 continue;
             }
             let relief = l.width_km >= min
-                && self.fills(l.width_km.max(l.size_km))
+                && self.fills_at(l.width_km.max(l.size_km), l.dir)
                 && crate::regimes::landform_curvature(&l.kind) > 0.0;
             if relief {
                 out.relief.push(l.clone());
@@ -1961,7 +1983,7 @@ impl Atlas {
         }
         for sh in &f.shields {
             if 2.0 * sh.radius_km >= min
-                && self.fills(2.0 * sh.radius_km)
+                && self.fills_at(2.0 * sh.radius_km, sh.dir)
                 && near(sh.dir, sh.radius_km)
             {
                 tf.tags.push(sh.id.clone());
@@ -1969,7 +1991,7 @@ impl Atlas {
             }
         }
         for p in &f.plains {
-            if self.fills(2.0 * p.max_reach_km()) && near(p.dir, p.max_reach_km()) {
+            if self.fills_at(2.0 * p.max_reach_km(), p.dir) && near(p.dir, p.max_reach_km()) {
                 tf.tags.push(p.id.clone());
                 let mut p = p.clone();
                 p.cause.clear();
@@ -2321,7 +2343,7 @@ impl Atlas {
                 )
             };
             if key.level > mw.top_at(c) {
-                let r = self.resolved_km().unwrap_or(0.0) * 1000.0;
+                let r = self.resolved_near_km(0.0, c).unwrap_or(0.0) * 1000.0;
                 feats
                     .tags
                     .push(format!("fill:generated-below-{}m", m::round(r) as i64));
@@ -2343,7 +2365,7 @@ impl Atlas {
         let relief_blocks = land_reach(&lands.relief);
         // GU3b: the landform table's features this level carries.
         let mut stamps = stamps::for_tile(self, key);
-        stamps.retain(|x| self.fills(x.size_m / 1000.0));
+        stamps.retain(|x| self.fills_at(x.size_m / 1000.0, x.dir));
         let stamp_blocks = stamps::blocks(key, s, &stamps);
         let mut rows: Vec<&str> = stamps.iter().map(|x| x.row.as_str()).collect();
         rows.sort_unstable();

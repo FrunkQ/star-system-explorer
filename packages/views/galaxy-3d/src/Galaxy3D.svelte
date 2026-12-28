@@ -232,7 +232,7 @@
       canvas,
       canvas2d,
       size: () => ({ width: w, height: h }),
-      pixelRatio: () => 1,
+      pixelRatio: "rest",
       backend: untrack(() => tier) === "canvas" ? "canvas2d" : "auto",
       rest: 0,
       // Its cost is the card's, which the work handed to it does not show: the governor learns the card's own time.
@@ -585,7 +585,7 @@
     const played = moving && moment !== null ? movedTo(moment) : null;
     // The meter reads the galaxy, not one as heavy beside it, which is shown at the same exposure and must not burn out.
     const metered_scale = hosts * besideEased(besideHeavy(played ? moving!.of.heavy_cd : heavyRest, hosts, across / (HEAVY_RD * chart.disc_kpc)));
-    const pixel_sr = (FOV / Math.max(1, fr.height)) ** 2;
+    const pixel_sr = (FOV / Math.max(1, fr.css_h)) ** 2;
     // Once the star flown to sets it, no shorter than the stars behind it are given on the system's own screen, which the
     // journey hands over to (`wayExposure`).
     const scale = Math.max(metered_scale, among_pc ? wayExposure(stars!, among_pc, pixel_sr) * Math.min(1, starlight.target / Math.max(1e-30, metered)) ** 2 : 0);

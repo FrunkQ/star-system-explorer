@@ -250,15 +250,17 @@ pub fn register_of(
     );
     // L7: on a real world the features the measured map holds take their IAU names; only generated features
     // smaller than the map resolves keep invented ones. The kernel loads the names before it asks.
-    let reg = match (reg, sv.atlas.measured(), sv.atlas.resolved_km()) {
-        (Ok(mut reg), Some(mw), Some(resolved)) => match crate::measured::names(&mw.world) {
+    let reg = match (reg, sv.atlas.measured()) {
+        (Ok(mut reg), Some(mw)) => match crate::measured::names(&mw.world) {
             Ok(real) => {
-                reg.adopt_real_names(&sv.envelope.address, &real, |f| f.extent_km < resolved);
+                reg.adopt_real_names(&sv.envelope.address, &real, |f| {
+                    sv.atlas.fills_near(f.extent_km, f.lat_deg, f.lon_deg)
+                });
                 Ok(reg)
             }
             Err(n) => Err(n.to_string()),
         },
-        (r, _, _) => r,
+        (r, _) => r,
     };
     // The climate's extremes are places of the register like any feature
     // (named, renamed and pointed at the same way); a real world keeps them,

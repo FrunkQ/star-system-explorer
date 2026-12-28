@@ -1323,7 +1323,7 @@
       canvas,
       canvas2d,
       size: () => ({ width: w, height: h }),
-      pixelRatio: () => 1,
+      pixelRatio: "rest",
       backend: untrack(() => tier) === "canvas" ? "canvas2d" : "auto",
       timing: true,
       clock: () => clock,
@@ -1839,7 +1839,7 @@
           pairLooks.flows.push(...jetBeams(j, f, p.separation_au, level, neg(relOf(st.fed)), WHOLE_BODY_DECADES));
         }
       }
-      const pixel_sr = (cam.fovY / Math.max(1, h * (typeof devicePixelRatio === "number" ? devicePixelRatio : 1))) ** 2;
+      const pixel_sr = (cam.fovY / Math.max(1, h)) ** 2; // A point of the page, whatever it is drawn at.
       const shell = shed && centreId === root && root && trueBand === "visible" && !mag ? shellCloud(shed, relOf(root), Math.max(realScale ? 0 : CENTRE_DRAWN, lay.dist(shed.radius_m)), perNit, pixel_sr) : null;
       // The frame's own bodies, then the rest of the system behind them.
       const items = [...shown.map(trueItem), ...rest.map((r) => trueItem(r.b))];
