@@ -110,7 +110,7 @@
     "radius_km": 2439.4,
     "why": "Mercury's smooth plains: ground inside a named planitia smoother than 0.6 of its roughest ground (the 665 m map smooths less than LOLA, and Caloris's ridged floor reads 0.52). Covers 20% of the surface, against about 27% mapped as smooth plains (Denevi et al. 2013), some of them unnamed; Borealis Planitia reads 0.15, the cratered terrain over 1. Mostly 3.7 to 3.9 Ga (Denevi et al. 2013): 800 Myr after Mercury formed. Fudge row L7-plains."
    },
-   "sums": [-61657764, -251280023]
+   "sums": [-90738438, -365267932]
   },
   "moon": {
    "fill_gain": 0.1,
@@ -127,7 +127,7 @@
     "radius_km": 1737.4,
     "why": "The maria: ground inside a named mare, ocean, lake, bay or marsh (a circle of the Gazetteer's diameter) smoother than 0.3 of the Moon's roughest ground (90th percentile of LOLA's block slopes). Covers 17% of the surface, as the maria do (about 16 to 17%, Head 1976; Nelson et al. 2014); Mare Imbrium reads 0.07 and Tranquillitatis 0.10 of the rough slope, the southern highlands 0.68. Erupted mostly 3.1 to 3.8 Ga (Hiesinger et al. 2011): 1000 Myr after the Moon formed. Fudge row L7-plains."
    },
-   "sums": [-197312820, -795234508]
+   "sums": [-98657160, -397615248]
   },
   "venus": {
    "source": "venus-magellan-4641m",
