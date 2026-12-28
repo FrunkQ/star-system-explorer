@@ -235,6 +235,7 @@ export type { ReplayBody, ReplayCloud, ReplayEvent, ReplayFrame, ReplayModel, Re
 export { chartAu, chartTime, chartXY, formationChart, inheritedRows, massWidth, stageAt, workedAt } from "./formation-chart.ts";
 export type { ChartBelt, ChartEvent, ChartLine, ChartStage, ChartTrack, FormationChart, InheritedRow, TrackSeg } from "./formation-chart.ts";
 export { formationOf } from "./formation-record.ts";
+export { readStarSpan, STAR_KINDS_SHOWN, type StarSpan } from "./star-span.ts";
 export { howWorkedOut, storyFor, worldStory } from "./formation-story.ts";
 export type { MaterialShare, StoryLine, SureRow, WorldStory } from "./formation-story.ts";
 export type { FormationRecordRead, FormationSource } from "./formation-record.ts";

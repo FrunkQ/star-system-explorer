@@ -86,7 +86,7 @@
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES } from "../../skins/player/src/index.ts";
-  import { CampaignClock, Segmented, TimeBar, ToolButton, ViewControls, dateWords, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar, pictureNotes, readDate, setNotesAlways } from "../../chart-grammar/src/index.ts";
+  import { CampaignClock, Segmented, TimeBar, ToolButton, ViewControls, ageClock, ageWords, dateWords, defaultCalendar, defaultCalendarAt, fromPackCalendar, pictureNotes, readDate, setNotesAlways, starsOf } from "../../chart-grammar/src/index.ts";
   import LevelLine from "./nav/LevelLine.svelte";
   import Stage from "./chart/Stage.svelte";
   import { develop, expose, photograph } from "./run/photograph.ts";
@@ -1786,6 +1786,12 @@
   // The Play desk's clock (TM3a): the pack's calendar, as the ruler reads it; a step moves the campaign's now and the time
   // in view together, as stepping on the ruler does while it sits at now.
   const clockCalendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendarAt(ws.time!.epoch_s, ws.birth_s ?? null));
+  /** The other clock on the Play desk: the star's age at the campaign's now (above a system no star is in view). */
+  const clockAge = $derived.by(() => {
+    if (railScale !== "system" && railScale !== "world") return undefined;
+    const a = ageClock(campaignYr, starsOf(scene));
+    return `${a.words}, ${a.since}`;
+  });
   /**
    * Look at a typed date (the `date` command): read in the ruler's calendar, forwards or back, kept inside the place's
    * life so the chart always has something to draw. The campaign's now stays; "Make this now" on the ruler moves it.
@@ -2661,7 +2667,7 @@
   async function whatIf(action: "open" | "keep" | "drop") {
     if (!session) return;
     whatNote = null;
-    if (action === "open") whatNote = await openWhatIf(session, ws, `What if, from ${formatYears(ws.now_yr)}`);
+    if (action === "open") whatNote = await openWhatIf(session, ws, `What if, from ${ageWords(ws.now_yr, starsOf(scene))}`);
     else if (action === "drop") await dropWhatIf(session, ws);
     else {
       const n = ws.branch?.edits.length ?? 0;
@@ -3348,7 +3354,7 @@
       depths={!!ws.frame?.depths}
     />
     <!-- The system's subtitle belongs to the system; above it the line itself says where. -->
-    {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {formatYears(ws.now_yr)}">{scene.subtitle} · {formatYears(ws.now_yr)}</div>{/if}
+    {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {ageWords(ws.now_yr, starsOf(scene))}">{scene.subtitle} · {ageWords(ws.now_yr, starsOf(scene))}</div>{/if}
     <!-- What (2.3): the desk. Explore looks, Build changes, Run is the table. -->
     <Segmented label="Desk" value={desk} options={DESKS} onchange={(d) => void drive("desk", { desk: d })} slide />
     {#if share && desk === "run"}<OnAir {share} onswitchboard={() => void drive("screen", { screen: "switchboard" })} bar />{/if}
@@ -3463,7 +3469,7 @@
         {#key ws.screen}<div class="ruler-view">{#if mountFor("ruler")}<div class="fill" use:view={mountFor("ruler")!}></div>{/if}</div>{/key}
       {:else}
         <!-- The Play desk's clock in the ruler's place (three desks design 7.3): the campaign's now in human time. Above the system nothing moves in human time, so it shows the date only. -->
-        <div class="ruler-view"><CampaignClock campaignNow={ws.time!.now_s} calendar={clockCalendar} moving={railScale === "system" || railScale === "world"} onstep={stepCampaign} onrate={(r) => ws.setRate?.(r)} viewing={ws.time!.view_s} onlook={(s) => void drive("plan_ahead", { seconds: Number(s - ws.time!.now_s) })} /></div>
+        <div class="ruler-view"><CampaignClock age={clockAge} campaignNow={ws.time!.now_s} calendar={clockCalendar} moving={railScale === "system" || railScale === "world"} onstep={stepCampaign} onrate={(r) => ws.setRate?.(r)} viewing={ws.time!.view_s} onlook={(s) => void drive("plan_ahead", { seconds: Number(s - ws.time!.now_s) })} /></div>
       {/if}
       <!-- What if and Look ahead live on the ruler (2.7): both are about time. Light and Sound sit with them, as modifiers of any instrument. On Play only Sound stays, beside the clock; a what-if left open elsewhere still shows, so it can be kept or thrown away. -->
       <div class="ruler-side" aria-label="Time tools" role="group">
@@ -3556,7 +3562,7 @@
 <dialog bind:this={compareDialog} class="help seats-dialog" aria-label="Compare">
   <h2>Control and changed</h2>
   {#if ws.branch}
-    <p class="hint">The main line against <b>{ws.branch.label}</b>, at {formatYears(ws.now_yr)}. Set: changed on the branch. Follows: derived from what was set.</p>
+    <p class="hint">The main line against <b>{ws.branch.label}</b>, at {ageWords(ws.now_yr, starsOf(scene))}. Set: changed on the branch. Follows: derived from what was set.</p>
     {#if differences.length}
       <table class="diff">
         <thead><tr><th scope="col">Body</th><th scope="col">Value</th><th scope="col">Main line</th><th scope="col">What if</th><th scope="col"></th></tr></thead>
@@ -3698,7 +3704,7 @@
 <dialog bind:this={clipDialog} class="help seats-dialog" aria-labelledby="paste-title" data-paste onclose={() => !clipDialog?.open && (pasted = null)}>
   {#if pasted}
     <h2 id="paste-title">Paste {pasted.words}</h2>
-    <p>{pasted.placed.length === 1 ? "It" : `The ${pasted.placed.length} bodies`} would join {scene.title}, orbiting <b>{pasted.hostLabel}</b>{pasted.a_au !== undefined ? ` at ${Number(pasted.a_au.toPrecision(3))} AU, as copied` : ""}, at {formatYears(ws.now_yr)} on the ruler.</p>
+    <p>{pasted.placed.length === 1 ? "It" : `The ${pasted.placed.length} bodies`} would join {scene.title}, orbiting <b>{pasted.hostLabel}</b>{pasted.a_au !== undefined ? ` at ${Number(pasted.a_au.toPrecision(3))} AU, as copied` : ""}, at {ageWords(ws.now_yr, starsOf(scene))}.</p>
     {#if pasted.clip.source.site !== "sse4" || pasted.clip.source.creditChain.length}<p class="hint">From {pasted.clip.source.site}{pasted.clip.source.creditChain.length ? `, made by ${pasted.clip.source.creditChain.join(", then ")}` : ""}.</p>{/if}
     {#if pasted.missing.length}
       <p data-paste-missing>It was made with {pasted.missing.map((m) => (m.have ? `${m.id} ${m.version} (this campaign has ${m.have})` : `${m.id} ${m.version}`)).join(", ")}, not stacked here as made. Values {pasted.missing.length === 1 ? "that pack sets" : "those packs set"} would be stamped IMPOSSIBLE until {pasted.missing.length === 1 ? "it is" : "they are"} stacked.</p>
