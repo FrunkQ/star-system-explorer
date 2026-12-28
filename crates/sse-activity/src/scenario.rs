@@ -1,6 +1,6 @@
 //! The golden scenario (`tests/golden/activity.json`): EV Lacertae's activity
 //! and a month of its flares on one close planet, run natively and in the
-//! browser harness (sse-wasm) so every device is shown to give the same bits.
+//! browser harness (sse-harness-wasm) so every device is shown to give the same bits.
 
 use crate::*;
 

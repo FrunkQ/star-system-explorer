@@ -1,6 +1,6 @@
 //! The golden scenario (`tests/golden/traveller-codes.json`): the Solar
 //! System read as Traveller codes, and one coded world grown into a system,
-//! run natively and in the browser harness (sse-wasm). The Traveller pack is
+//! run natively and in the browser harness (sse-harness-wasm). The Traveller pack is
 //! a game pack, not built in, so the caller hands its text over.
 
 use crate::*;

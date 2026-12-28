@@ -1,8 +1,12 @@
-import init, * as wasm from "./pkg/sse_wasm.js";
+// The hash harness and the engine scenarios: their own wasm, from the same commit as the kernel (crates/sse-harness-wasm).
+import init, * as wasm from "./pkg/sse_harness_wasm.js";
 import { provideBuiltin, readBuiltin } from "./pkg/client/builtin.js";
 import { benchReport, runBench } from "./bench.js";
 
 const { engine_names, engine_run, engine_inputs } = wasm;
+
+// The kernel under test and its built-in files: on the site, the very ones players get (scripts/build-site.sh).
+const KERNEL = new URL("sse_wasm.js", new URL(document.getElementById("check").dataset.kernel, location.href)).href;
 
 // The files the engine scenarios read that are not built in (a game pack, a
 // test fixture), copied beside the page by scripts/build-harness.sh (the bench's; hash-worker.js reads its own).
@@ -21,7 +25,7 @@ async function main() {
     const w = new Worker(new URL("./hash-worker.js", import.meta.url), { type: "module" });
     w.onmessage = (e) => (w.terminate(), e.data.error ? fail(new Error(e.data.error)) : done(e.data));
     w.onerror = (e) => (w.terminate(), fail(new Error(e.message || "the hash worker failed")));
-    w.postMessage(null);
+    w.postMessage(KERNEL);
   });
   const kernel = kernelCheck();
   const golden = await (await fetch("./pkg/golden.json", { cache: "no-store" })).json();
@@ -47,11 +51,11 @@ async function main() {
   benchSection(report.version);
 }
 
-// The page's own kernel, for the bench alone (it times each engine on the page's thread, as the app runs them).
+// The page's own copy of the scenarios, for the bench alone (it times each engine on the page's thread, as the app runs them).
 let pageReady = null;
 const pageKernel = () =>
   (pageReady ??= (async () => {
-    const files = readBuiltin(new URL("./pkg/sse_wasm.js", import.meta.url).href);
+    const files = readBuiltin(KERNEL);
     await init();
     const b = await files;
     provideBuiltin(wasm, b.texts);
@@ -168,7 +172,7 @@ async function kernelCheck() {
   const requests = await get("./pkg/fixtures/requests.json");
   const golden = (await get("./pkg/contract.jsonl", "text")).trimEnd().split("\n");
   const worker = new Worker(new URL("./pkg/client/worker.js", import.meta.url), { type: "module" });
-  const client = new KernelClient(browserPort(worker), { jsUrl: new URL("./pkg/sse_wasm.js", import.meta.url).href });
+  const client = new KernelClient(browserPort(worker), { jsUrl: KERNEL });
   // Contract areas: each on a fresh kernel in its own worker, as natively.
   // They run beside the core run, a few workers at a time (each kernel is
   // independent, so this changes no response, only the wall time).
@@ -180,7 +184,7 @@ async function kernelCheck() {
       const k = next++;
       const a = areas[k];
       const w = new Worker(new URL("./pkg/client/worker.js", import.meta.url), { type: "module" });
-      const c = new KernelClient(browserPort(w), { jsUrl: new URL("./pkg/sse_wasm.js", import.meta.url).href });
+      const c = new KernelClient(browserPort(w), { jsUrl: KERNEL });
       const g = await runContract(c, a.requests, packs);
       g.forEach((l, i) => { if (l !== a.golden[i]) areaBad[k].push(`${a.name}:${i}`); });
       if (g.length !== a.golden.length) areaBad[k].push(`${a.name}:length`);

@@ -15,6 +15,7 @@ pub mod formulas;
 pub mod heat;
 pub mod hurley;
 pub mod inertia;
+mod kind_notes;
 pub mod layers;
 pub mod light;
 pub mod loops;
@@ -30,6 +31,7 @@ pub mod star;
 mod was;
 pub mod water;
 
+pub use kind_notes::kind_note;
 use sse_core::{Dimension, QuantityKind};
 use sse_flow::AtomRegistry;
 use std::collections::BTreeMap;
@@ -86,7 +88,8 @@ pub fn registry() -> AtomRegistry {
 }
 
 /// Descriptions of every quantity kind the atoms' ports use. A port kind
-/// missing here fails `every_port_kind_is_described`.
+/// missing here fails `every_port_kind_is_described`. Shipped code asks
+/// `kind_note`: the browser kernel leaves this table out.
 pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("gravity.gravitational_radius", "GM/c², the length every strong-gravity distance scales with (m)"),
     ("gravity.spin", "a black hole's spin a = Jc/GM², 0 to 1; signed where the direction of an orbit or ray matters"),

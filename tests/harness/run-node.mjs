@@ -3,10 +3,10 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 const here = dirname(fileURLToPath(import.meta.url));
-const wasm = await import(join(here, "pkg/sse_wasm.js"));
+const wasm = await import(join(here, "pkg/sse_harness_wasm.js"));
 const { initSync, harness_run, engines_run } = wasm;
-initSync({ module: readFileSync(join(here, "pkg/sse_wasm_bg.wasm")) });
-// BP1: the kernel compiles in no pack text; hand it the built-in files from the repo.
+initSync({ module: readFileSync(join(here, "pkg/sse_harness_wasm_bg.wasm")) });
+// BP1: no pack text is compiled in; hand over the built-in files from the repo.
 for (const p of JSON.parse(wasm.builtin_missing())) wasm.provide_builtin(p, readFileSync(join(here, "../..", p), "utf8"));
 // L7: and every on-demand file (measured heights), so a read of a real world answers as natively.
 for (const p of readFileSync(join(here, "../..", "crates/sse-builtin/on-demand.txt"), "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")))
