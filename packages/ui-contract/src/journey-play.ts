@@ -448,16 +448,29 @@ export function starAside(cam: Pick<JourneyCamera, "eye_dir" | "up">, apart: Vec
   return [along([1, 0]), along([0, 1])];
 }
 
-/**
- * How far the room's own picture has come in, 0 to 1, where it can only show the world up close (a view framed on it) and
- * all the widths out to the stars are crossed in one fade: not until the star has slid well away, or the world showed in the
- * middle of its star's glare. `alone_m` is how wide the picture is where the fade is over. Null: the fade as it is timed.
- */
-export function worldIn(width_m: number, far_m: number, alone_m: number): number | null {
-  const from = OVER_TO_WORLD[1] * far_m / 2;
-  if (!(far_m > 0) || !(alone_m > 0) || alone_m > from / 2) return null;
-  const k = Math.max(0, Math.min(1, Math.log(from / width_m) / Math.log(from / alone_m)));
+/** Where the room can only show the world up close (a view framed on it), all the widths out to the stars are crossed in one
+ * fade, and by the widths alone the star was gone in a quarter of a second. So the two take turns over the fade instead, as
+ * shares of it: the star slides off, then the world comes in; and how far off, in picture heights from the middle. */
+export const TURNS = { slide: [0.15, 0.7], world: [0.55, 1], off: 1.1 } as const;
+const share = (s: number, [a, b]: readonly [number, number]) => {
+  const k = Math.max(0, Math.min(1, (s - a) / (b - a)));
   return k * k * (3 - 2 * k);
+};
+/**
+ * How far the star has slid off and its world come in, each 0 to 1, `s` of the way through the fade between them. Null where
+ * the room's own picture is still wide enough when it is seen alone (`alone_m` across) to have shown the star and its world,
+ * `far_m` apart, together: it fades in as timed.
+ */
+export function turnsAt(s: number, far_m: number, alone_m: number): { slide: number; world: number } | null {
+  if (!(far_m > 0) || !(alone_m > 0) || alone_m > (OVER_TO_WORLD[1] * far_m) / 4) return null;
+  return { slide: share(s, TURNS.slide), world: share(s, TURNS.world) };
+}
+/** Where the star sits as it slides off, as `starAside` says it: to its own true side, `slide` of the way out. One that ends
+ * up in the picture with its world (behind it, or before it) goes only as far as it will be seen there. */
+export function starSlides(cam: Pick<JourneyCamera, "eye_dir" | "up">, apart: Vec3, alone_m: number, slide: number): [number, number] {
+  const [x, y] = starAside(cam, apart, alone_m);
+  const k = slide * Math.min(1, TURNS.off / Math.max(1e-12, Math.hypot(x, y)));
+  return [x * k, y * k];
 }
 
 /** How long the dip through the page's ground takes each way at a change of the room's screen, seconds. */

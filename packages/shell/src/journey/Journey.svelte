@@ -42,7 +42,7 @@
   import { Segmented } from "../../../chart-grammar/src/index.ts";
   import { savePref } from "../prefs.ts";
   import { SPACE_CSS, type WayFrame, type WayPlace } from "../../../renderer/src/index.ts";
-  import { REDUCED_FADE_S, ROOM_DIP_S, aloneFrom, OVER_TO_WORLD, overToWorld, starAside, worldIn, arrival, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, DEFAULT_GOOD, type RungAim, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, type MarkGoal, markGoalAt, markOf, towardAt, type Turn3, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, rungRank, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { REDUCED_FADE_S, ROOM_DIP_S, aloneFrom, OVER_TO_WORLD, overToWorld, starAside, starSlides, turnsAt, arrival, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, DEFAULT_GOOD, type RungAim, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, type MarkGoal, markGoalAt, markOf, towardAt, type Turn3, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, rungRank, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -323,14 +323,16 @@
     return v.length === 2 && v[0]!.entry === i ? 1 - v[1]!.opacity : c.opacity;
   };
   const own = (i: number) => (i === discAt && starsAt !== galaxyAt && starsAt > 0 && galaxyAt >= 0 ? Math.min(1, one(galaxyAt) + one(starsAt)) : one(i));
+  /** The star and its world taking turns over the last fade, where the room can only show the world up close. */
+  const turns = $derived.by(() => {
+    const seam = roomShows && frame ? plan?.seams.find((x) => x.to_entry === roomFirst) : undefined;
+    return seam ? turnsAt((frame!.t - seam.fade[0]) / (seam.fade[1] - seam.fade[0]), far_m, aloneFrom(plan!, roomFirst)) : null;
+  });
   const layerOpacity = (i: number) => {
     if (webBehind && i === clusterAt - 1) return camOf(clusterAt)?.opacity ?? 0;
     if (webBehind && i === clusterAt) return (1 - (camOf(clusterAt - 1)?.opacity ?? 0)) * (camOf(clusterAt)?.opacity ?? 0);
     if (arrives > 0 && i === galaxyAt) return Math.max(own(i), arrives);
-    if (i === discAt && roomShows && plan) {
-      const k = worldIn(frame!.width_m, far_m, aloneFrom(plan, roomFirst));
-      if (k !== null) return 1 - k;
-    }
+    if (i === discAt && turns) return 1 - turns.world;
     return own(i);
   };
   /** Local stars has no layer of its own beside the galaxy's. */
@@ -344,7 +346,7 @@
   /** The star slides off to its own side as the camera goes over to its world, while its picture still shows. */
   const aside = (c: JourneyCamera): JourneyCamera => {
     const at = roomShows && apart ? roomCam(frame!, roomEntry) : null;
-    const [x, y] = at ? starAside(at, [...apart!], frame!.width_m) : [0, 0];
+    const [x, y] = at ? turns ? starSlides(at, [...apart!], aloneFrom(plan!, roomFirst), turns.slide) : starAside(at, [...apart!], frame!.width_m) : [0, 0];
     return x || y ? { ...c, pan: [(c.pan?.[0] ?? 0) + x, (c.pan?.[1] ?? 0) + y] } : c;
   };
   const galaxyCam = (i: number): JourneyCamera | null => (camOf(i) ? (i === starsAt ? aside(camFor(i)!) : camFor(i)) : camOf(starsAt) ? aside(camFor(starsAt)!) : arrives > 0 ? { ...camOf(clusterAt)!, entry: i, rung: "galaxy" } : camFor(i));
@@ -473,7 +475,7 @@
     const on = markGoalAt(goals, frame.width_m, px);
     if (!on) return null;
     // Between the star and its world the middle of the picture is neither: no name until the camera has gone over.
-    const over = far_m > 0 && roomShows ? overToWorld(frame.width_m, far_m) : 0;
+    const over = far_m > 0 && roomShows ? (turns?.slide ?? overToWorld(frame.width_m, far_m)) : 0;
     // (A view framed on a world of the system it was opened for has no goal of its own: its own names say what it is.)
     const named = goals.length > 1 && goals.at(-2)!.name === goes?.star;
     const there = 1 - Math.min(1, 8 * over * (named ? 1 - over : 1));

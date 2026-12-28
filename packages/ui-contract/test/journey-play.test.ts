@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { journeyAt, journeyPlan, type JourneyPlan } from "../src/journey.ts";
-import { ARRIVES_M, OVER_TO_WORLD, overToWorld, starAside, worldIn, aloneFrom, arrival, endingOn, homeInCube, journeyPose, journeyStep, journeySteps, nearbyAim, readyHold, webEye, widthLine, JOURNEY_STEP_MAX_S, SEAM_HOLD_S } from "../src/journey-play.ts";
+import { ARRIVES_M, OVER_TO_WORLD, overToWorld, starAside, starSlides, turnsAt, TURNS, aloneFrom, arrival, endingOn, homeInCube, journeyPose, journeyStep, journeySteps, nearbyAim, readyHold, webEye, widthLine, JOURNEY_STEP_MAX_S, SEAM_HOLD_S } from "../src/journey-play.ts";
 import { checkPose } from "../src/pose.ts";
 import { projectNearby } from "../src/galaxies-nearby.ts";
 import { constant } from "../src/sheet.ts";
@@ -307,8 +307,18 @@ test("a view framed on the world alone comes in once its star has slid away to i
   assert.ok(Math.abs(x + 2) < 1e-9 && Math.abs(y) < 1e-9, `${x}, ${y}`);
   assert.ok(starAside(cam, [0, 0, far], far / 2)[1] < -1.9, "a world above leaves it below");
   const alone = 1.8e9;
-  for (let w = 300 * far; w > alone; w *= 0.8) if (worldIn(w, far, alone)! > 0) assert.ok(starAside(cam, [far, 0, 0], w)[0] < -1.6, "out of the picture before the world shows");
-  assert.equal(worldIn(alone, far, alone), 1);
-  assert.equal(worldIn(1e12, far, 6e13), null, "a screen that shows star and world together fades in as timed");
-  assert.equal(worldIn(1e12, 0, alone), null);
+  let last = 0;
+  for (let k = 0; k <= 1.0001; k += 0.01) {
+    const at = turnsAt(k, far, alone)!;
+    const [sx, sy] = starSlides(cam, [far, 0, 0], alone, at.slide);
+    assert.ok(sx <= 0 && Math.abs(sy) < 1e-9 && Math.abs(sx) <= TURNS.off + 1e-9, "to its own side");
+    assert.ok(Math.abs(sx) - last < 0.035, "evenly: never a thirtieth of the picture in a hundredth of the fade");
+    last = Math.abs(sx);
+    if (at.world > 0.05) assert.ok(last > 0.89, `out of a 16:9 picture before the world shows: ${last} at ${k}`);
+  }
+  assert.deepEqual(turnsAt(1, far, alone), { slide: 1, world: 1 });
+  // A star straight behind its world stays in the picture with it.
+  assert.ok(Math.hypot(...starSlides(cam, [0, -far, 0], alone, 1)) < 1e-9);
+  assert.equal(turnsAt(0.5, far, 6e13), null, "a screen that shows star and world together fades in as timed");
+  assert.equal(turnsAt(0.5, 0, alone), null);
 });

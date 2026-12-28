@@ -129,3 +129,9 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   the world comes in after that (`worldIn`). The name goes while the middle of the picture is neither.
   A star out of the picture was not metered, so the gas lit up in one picture as it left: the exposure is now held
   (`wayMeter`).
+
+## The star's slide, slower (with the north fix)
+
+- By the widths alone the star left in a quarter of a second, a jerk after slow and even seconds. Where the last screen can
+  only show the world up close, the two now take turns over the fade by time (`TURNS`, `turnsAt`, `starSlides`): the star goes
+  off to its true side in about a second, with a soft start and stop, then the world comes in over 0.8 seconds.
