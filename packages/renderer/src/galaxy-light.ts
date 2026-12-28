@@ -1061,9 +1061,11 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
   if (n === 0) return null;
   const grain: DustGrain = { tile: { bytes: strandTile().bytes, size: STRAND_SIZE, top: STRANDS.top }, round: STRANDS.round, across: STRANDS.across, pitch, finer: STRANDS.finer, layings: STRANDS.layings };
   const cloud: GalaxyDust = { grain, at: new Float32Array(3 * n), sigma: new Float32Array(n), shape: new Float32Array(6 * n), depth: new Float32Array(3 * n), area: new Float64Array(n) };
-  // Binned by place, so the depth in front of a point sums only what is near it.
+  // Binned by place, so the depth in front of a point sums only what is near it. Each cloud is in the grid whose bins
+  // are as wide as its reach, so it is in nine bins at most: far out one reaches a hundred of the finest bins across.
   const bin = 0.5 * rd;
-  const bins = new Map<string, number[]>();
+  const grids = new Map<number, Map<number, number[]>>();
+  const keyOf = (ix: number, iy: number) => ix * 0x400000 + iy;
   clouds.forEach((e, i) => {
     cloud.at.set([e.x, e.y, e.z], 3 * i);
     cloud.shape.set(e.c, 6 * i);
@@ -1074,24 +1076,28 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
     cloud.depth.set([t * ratio[0], t * ratio[1], t * ratio[2]], 3 * i);
     cloud.area[i] = e.area;
     const reach = 3 * Math.sqrt(Math.max(e.c[0], e.c[1]));
-    for (let iy = Math.floor((e.y - reach) / bin); iy <= Math.floor((e.y + reach) / bin); iy++)
-      for (let ix = Math.floor((e.x - reach) / bin); ix <= Math.floor((e.x + reach) / bin); ix++) {
-        const key = `${ix},${iy}`;
+    const wide = bin * 2 ** Math.max(0, Math.ceil(Math.log2(reach / bin)));
+    let bins = grids.get(wide);
+    if (!bins) grids.set(wide, (bins = new Map()));
+    for (let iy = Math.floor((e.y - reach) / wide); iy <= Math.floor((e.y + reach) / wide); iy++)
+      for (let ix = Math.floor((e.x - reach) / wide); ix <= Math.floor((e.x + reach) / wide); ix++) {
+        const key = keyOf(ix, iy);
         const at = bins.get(key);
         at ? at.push(i) : bins.set(key, [i]);
       }
   });
   const through = (x: number, y: number) => {
     let t = 0;
-    for (const i of bins.get(`${Math.floor(x / bin)},${Math.floor(y / bin)}`) ?? []) {
-      const e = clouds[i]!;
-      const [xx, yy, , xy] = e.c;
-      const det = xx * yy - xy * xy;
-      const dx = x - e.x;
-      const dy = y - e.y;
-      const g = (yy * dx * dx - 2 * xy * dx * dy + xx * dy * dy) / det;
-      if (g < 9) t += (e.area / (2 * Math.PI * Math.sqrt(det))) * Math.exp(-0.5 * g);
-    }
+    for (const [wide, bins] of grids)
+      for (const i of bins.get(keyOf(Math.floor(x / wide), Math.floor(y / wide))) ?? []) {
+        const e = clouds[i]!;
+        const [xx, yy, , xy] = e.c;
+        const det = xx * yy - xy * xy;
+        const dx = x - e.x;
+        const dy = y - e.y;
+        const g = (yy * dx * dx - 2 * xy * dx * dy + xx * dy * dy) / det;
+        if (g < 9) t += (e.area / (2 * Math.PI * Math.sqrt(det))) * Math.exp(-0.5 * g);
+      }
     return t;
   };
   return { cloud, ratio, through };

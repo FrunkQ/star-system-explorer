@@ -2,6 +2,14 @@
 //! so the same code is tested natively and in the browser.
 use wasm_bindgen::prelude::*;
 
+#[cfg(any(target_arch = "wasm32", test))]
+mod room;
+
+/// In the browser only: a native program's allocator already takes its memory in big steps.
+#[cfg(target_arch = "wasm32")]
+#[global_allocator]
+static ROOM: room::Room = room::Room::new();
+
 /// Run the cross-device hash harness; returns the report as JSON text.
 #[wasm_bindgen]
 pub fn harness_run() -> String {
