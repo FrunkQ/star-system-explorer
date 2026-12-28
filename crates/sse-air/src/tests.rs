@@ -336,6 +336,26 @@ fn a_sea_holds_each_gas_by_its_own_law() {
     assert!((0.01..0.1).contains(&taken), "{taken}");
 }
 
+/// An air that states its sea's own gas holds what it states: Titan's methane
+/// is counted once, with or without its lakes. One that does not is given the
+/// sea's vapour, never more than weighs as much as the air over it.
+#[test]
+fn a_stated_air_holds_the_vapour_it_states() {
+    let go = |pa: f64, air: &[(&str, f64)], sea| {
+        let air = air.iter().map(|(g, x)| (g.to_string(), *x)).collect();
+        ground_k(82.0, pa, 1.352, &air, sea, None).unwrap()
+    };
+    let (pa, titan) = (1.45e5, [("n2", 0.95), ("ch4", 0.05)]);
+    let lakes = go(pa, &titan, Some("ch4"));
+    assert_eq!(lakes, go(pa, &titan, None));
+    assert!((94.0..112.0).contains(&lakes), "{lakes} K");
+    let given = go(pa, &[("n2", 1.0)], Some("ch4"));
+    assert!(given > go(pa, &[("n2", 1.0)], None), "{given} K");
+    // As much methane as nitrogen, by weight: 28 to 16 by molecules.
+    let most = go(2.0 * pa, &[("n2", 0.3641), ("ch4", 0.6359)], None);
+    assert!(given < most + 0.1, "{given} K, at most {most} K");
+}
+
 /// The same world in finer steps comes to the same end.
 #[test]
 fn finer_steps_say_the_same() {

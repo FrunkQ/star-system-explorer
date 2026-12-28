@@ -716,13 +716,7 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
         {
             row.insert(h.kind.clone(), f(h.value));
         }
-        air_facts(
-            &mut row,
-            run,
-            (p, w),
-            &fits,
-            age_s,
-        );
+        air_facts(&mut row, run, (p, w), &fits, age_s);
         // When it finished forming, after the system's birth.
         row.insert(
             "early.formed".to_string(),

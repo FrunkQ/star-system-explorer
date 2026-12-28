@@ -56,6 +56,8 @@ mod spectral_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod twin_tests;
+#[cfg(test)]
 mod violent_tests;
 
 pub(crate) mod golden {

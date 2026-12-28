@@ -140,7 +140,10 @@ pub fn warm(ground: &Ground, all: &Mix, water_kg: f64, water: Water) -> Result<W
                     let over = laws
                         .vapour
                         .run1(&[full, now.t_k, ground.gravity_m_s2, latent])?;
-                    now.air[k] = now.air[k].max(over * ground.area_m2);
+                    // Vapour that outweighed the air over it would be a sea on
+                    // the boil, and soon none.
+                    let most = all.iter().sum::<f64>();
+                    now.air[k] = now.air[k].max((over * ground.area_m2).min(most));
                 }
             }
             let same = |(a, b): (&f64, &f64)| (a - b).abs() <= SAME_AIR * a.max(*b);
@@ -272,9 +275,10 @@ fn aloft(g: &Gases, ground: &Ground, all: &Mix, t_k: f64, air: &mut Mix) {
 
 /// How warm an air known by its gases' shares of its molecules keeps the
 /// ground, K, `bare_k` warm with no air and under `pressure_pa` of it. Over a
-/// `sea` (the sheet id of its liquid) the vapour is the sea's own; water
-/// among the shares of a world with none is steam overhead, in a light past the runaway limit when
-/// `boils_in` gives one ([`crate::boils_in`]).
+/// `sea` (the sheet id of its liquid) the vapour is the sea's own, but where
+/// the shares name that gas they are what is aloft; water among the shares of
+/// a world with none is steam overhead, in a light past the runaway limit
+/// when `boils_in` gives one ([`crate::boils_in`]).
 pub fn ground_k(
     bare_k: f64,
     pressure_pa: f64,
@@ -309,7 +313,11 @@ pub fn ground_k(
     const DEEP_KG_M2: f64 = 1.0e6;
     let warm = if sea == Some("h2o") {
         warm(&ground, &air, DEEP_KG_M2, Water::FullSea)?
-    } else if let Some(k) = sea.map(crate::place_of).filter(|k| *k != OTHER) {
+    } else if let Some(k) = sea
+        .map(crate::place_of)
+        // An air that names its sea's own gas says how much is aloft already.
+        .filter(|k| *k != OTHER && air[*k] <= 0.0)
+    {
         warm(&ground, &air, 0.0, Water::Of(k))?
     } else {
         let aloft = boils_in.map_or(Water::Aloft, Water::Boiled);

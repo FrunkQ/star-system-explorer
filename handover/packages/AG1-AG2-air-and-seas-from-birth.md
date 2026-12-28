@@ -104,6 +104,71 @@ Cold worlds keep it, as Mol Lous et al. 2022 find for 1 to 10 Earth masses beyon
 fade as the Sun's does; now a star's age is read against how slowly its outer layer churns (`sse.activity.age_as_the_sun`).
 Proxima Centauri comes out 1.6 times its measured value, TRAPPIST-1 0.6 times.
 
+## Twins of our own planets (28 Dec 2026)
+
+A first look at the design's acceptance test (section 12A), `twin_tests.rs`, run by hand. Earth, Venus and Mars are each grown
+fifty times: their mass, distance, the Sun and 4.567 billion years are given, and four causes are spread over their published
+ranges, set before the first run and not touched since. Water 1.5 to 11 oceans in all (Mars 100 to 500 ppm of its mass); carbon 100 to
+530 ppm of the rock; finished at 30 to 127 million years (Mars 2 to 10); heat in the rock within a fifth. Venus's causes are not
+known, so it has Earth's. No life. Measured share of light thrown back; the 0.3 every grown world is given moves Earth and Mars little.
+
+| 50 histories of each | Pressure, bar: least, middle, most | Warmth, K: least, middle, most | Sea, oceans | Measured |
+|---|---|---|---|---|
+| Earth | 82, 310, 735 | 496, 612, 679 | liquid in all 50; 1.1 to 8.9 | 1 bar, 288 K, 1 |
+| Venus | 0, 225, 564 | 226, 828, 1,290 | none in all 50 | 92 bar, 737 K, none |
+| Mars | 0.08, 0.24, 0.74 | 223, 233, 248 | frozen in all 50; 0.03 to 0.17 | 0.006 bar, about 215 K, frozen |
+
+**None of the fifty Earths ends like Earth.** What is right: Earth keeps a liquid sea at every date asked, under the young Sun too;
+Venus always loses its sea; Mars always loses its first thick air and freezes. What is wrong, by gas, middle Earth: 190 bar of
+carbon dioxide aloft, 100 of carbon monoxide, 14 of nitrogen.
+
+Each likely cause was tried by itself on Earth (`TWIN_ASK`):
+
+| Change | Middle pressure | Middle warmth |
+|---|---|---|
+| none | 310 bar | 612 K |
+| carbon monoxide burnt to dioxide by its water | 374 | 625 |
+| one ocean left on top | 282 | 605 |
+| both | 369 | 624 |
+
+So neither is what holds it up. The crust is: it fills at about 100 to 190 bar of carbon dioxide and gives back as much as it
+takes, and nothing carries carbon on down into the mantle, as Earth's sinking plates do. Three steps are missing, in this order:
+
+1. Carbon, and water, carried down into the mantle and breathed out again by volcanoes.
+2. Carbon monoxide burnt by water (AG5). It makes up a third of the middle Earth's air.
+3. Nitrogen: a new world breathes out some 14 bar, when all of the silicate Earth's comes to about 3 to 6. A birth share, not a loss.
+
+Mars's air comes back out of its rock after the first is lost, and nothing then takes it: the same crust.
+
+## Worlds from a pack, by hand or from SSE3
+
+The Solar System and SSE3's fifteen example saves, opened before and after: 715 bodies, 164 with a stated air. **No stated fact
+moves.** Warmth, where the save does not fix it, moves on 113 of 429 worlds, by over 20 K on 34, because it now goes by which
+gases the air is made of. Mars comes out nearer to SSE3's own figure, Titan further (109 K, was 98; its haze is not modelled).
+
+## Faults found by it, both put right
+
+- **A grown system's stars were written at their age in seconds, read as millions of years**: dead white dwarfs. It was in the
+  first commit. The kernel's recorded results failed on it from the start and were put down to the change of air without being read.
+  `a_grown_systems_stars_are_written_at_its_age` goes red on it. The survey above does not read those figures: run again, all 2,178 rows are the same.
+  The checks for companion worlds and a GM's factor were changed while it was in; asked again their old way without it, both
+  still fail, so both changes stand (a companion's world at 1,237 K under its own air; 5.8 per cent past bare on a wet one).
+- **A stated air over a sea of methane had its methane counted twice**: SSE3's Titan came out at 145 K with no sea. An air that
+  names its sea's gas now holds what it states, and a sea adds no more vapour than weighs as much as the air
+  (`a_stated_air_holds_the_vapour_it_states`).
+
+## What a person will see (for the pull request)
+
+- Worlds you generate now have an air and seas of their own, worked out from their birth: what gases they hold, how thick, and how
+  warm. Before, nearly every one was airless (1,975 of 2,199); now about a third are.
+- Many are harsh. Thick, crushing air is common, most of all far from the star. A mild world with air is rare: 1 in 2,178.
+- Small worlds close to their star lose their air. Seas hold gas, freeze or boil away as they should.
+- A generated world does not yet turn out like Earth, even with Earth's size, light and water: the step that buries carbon deep
+  in a planet is still to come.
+- Worlds from packs, SSE3 saves and worlds made by hand keep the air you or the pack gave them, to the digit. If you did not set
+  a temperature, the one shown can move, because it now depends on which gases the air is made of.
+- Systems already added to a saved universe keep what was written then. Growing the same seed again gives the new air.
+
 ## Checks
 
 - **One check replaced, by Alex's choice** (card, 27 Dec 2026 23:14 UTC). `early_tests` asked that a very wet Earth breathe out
