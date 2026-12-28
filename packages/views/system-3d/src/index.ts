@@ -4,3 +4,4 @@ export { bandLines, bandsFromScene, shellDots, fromPlayerScene, fromSmallSample,
 export { readRings, ringAskFor, RING_SAMPLES, sculptorsOf, type RingReader } from "./ring-read.ts";
 export { readSmallSample, SAMPLE_RANKS, type SmallReader, type SmallSample } from "./small-sample.ts";
 export { rangeRingLines, type RangeRingLine } from "./range-rings.ts";
+export { type CraftHere } from "./crafts.ts";

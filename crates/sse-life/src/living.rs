@@ -25,6 +25,8 @@ pub struct LivingParams {
     /// Fire's rise with the air's oxygen (E3's ignition index).
     pub ignition_slope: f64,
     pub ignition_offset: f64,
+    /// The hottest mean ground, K, on which leaves live.
+    pub most_ground_k: f64,
     #[serde(default)]
     pub sources: Vec<String>,
 }

@@ -68,6 +68,25 @@ pub struct OriginAsk {
     pub keep_feh: Option<f64>,
 }
 
+impl OriginAsk {
+    /// When the star was born, on the galaxy's clock.
+    // plumbing: now less its age.
+    fn born(&self) -> f64 {
+        self.now_gyr - self.age_gyr
+    }
+
+    /// Where the star is now.
+    // plumbing: the ask's numbers as a place.
+    fn place(&self, env: &GalaxyEnvelope) -> crate::envelope::Place {
+        crate::envelope::Place {
+            r_kpc: self.r_now_kpc,
+            phi: self.phi_now_deg * m::PI / 180.0,
+            z_pc: 0.0,
+            t_gyr: self.now_gyr.min(env.galaxy.now.t_gyr),
+        }
+    }
+}
+
 /// One plausible past.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Origin {
@@ -131,12 +150,7 @@ fn from_remains(
     t_b: f64,
 ) -> Option<(usize, f64, f64)> {
     let comps = &env.galaxy.assembled.as_ref()?.components;
-    let place = crate::envelope::Place {
-        r_kpc: a.r_now_kpc,
-        phi: a.phi_now_deg * m::PI / 180.0,
-        z_pc: 0.0,
-        t_gyr: a.now_gyr.min(env.galaxy.now.t_gyr),
-    };
+    let place = a.place(env);
     let mut best: Option<(usize, f64, f64)> = None;
     for (i, dens) in env.remains_at(place) {
         let c = &comps[i];
@@ -169,18 +183,42 @@ fn from_remains(
     best
 }
 
+/// Every birthplace on a fixed grid: its radius, the disc there and then, and
+/// how many of its stars drift to where the star is now.
+// plumbing: Gaussian drift times the stars made.
+fn birthplaces<'a>(
+    env: &'a GalaxyEnvelope,
+    p: &OriginParams,
+    a: &'a OriginAsk,
+) -> impl Iterator<Item = (f64, crate::rings::RingState, f64)> + 'a {
+    let sigma = drift_kpc(p, a);
+    let rings = &env.disc.rings;
+    let step = p.step_kpc;
+    let r_in = rings.first().map_or(0.5, |g| g.inner_kpc.max(step));
+    let r_out = rings.last().map_or(20.0, |g| g.outer_kpc);
+    let n = m::floor((r_out - r_in) / step) as usize;
+    (0..=n).map(move |k| {
+        let r = r_in + step * k as f64;
+        let s = env.surface(r, a.born());
+        let d = (r - a.r_now_kpc) / sigma.max(1.0e-6);
+        let w = m::exp(-0.5 * d * d) * s.sfr.max(0.0) * r;
+        (r, s, w)
+    })
+}
+
+/// How far a star of this age has drifted, one spread.
+// plumbing: grows as the root of its age.
+fn drift_kpc(p: &OriginParams, a: &OriginAsk) -> f64 {
+    p.mig_sigma_kpc * m::sqrt((a.age_gyr / p.mig_ref_gyr).max(0.0))
+}
+
 /// The disc's weight on the same terms: stars per pc³ at the place born
 /// within half a Gyr of `t_b` (from the ring at its radius), times the fit.
 fn disc_weight(env: &GalaxyEnvelope, p: &OriginParams, a: &OriginAsk, o: &Origin) -> f64 {
     if o.impossible.is_some() {
         return 0.0;
     }
-    let place = crate::envelope::Place {
-        r_kpc: a.r_now_kpc,
-        phi: a.phi_now_deg * m::PI / 180.0,
-        z_pc: 0.0,
-        t_gyr: a.now_gyr.min(env.galaxy.now.t_gyr),
-    };
+    let place = a.place(env);
     let dens = env.systems_pc3(place) * env.params.mean_star_msun;
     let steps = 200;
     let (t0, t1) = (env.disc.t_start_gyr, place.t_gyr);
@@ -196,9 +234,21 @@ fn disc_weight(env: &GalaxyEnvelope, p: &OriginParams, a: &OriginAsk, o: &Origin
     if all <= 0.0 {
         return 0.0;
     }
+    // The fit over every birthplace, each by the stars that drift here from
+    // it: a place whose gas fits but which sends almost nobody counts for as
+    // little.
     let fit = a.keep_feh.map_or(1.0, |f| {
-        let q = (f - o.feh_gas) / p.feh_sd;
-        m::exp(-0.5 * q * q)
+        let (mut sent, mut fits) = (0.0, 0.0);
+        for (_, s, w) in birthplaces(env, p, a) {
+            let q = (f - s.feh) / p.feh_sd;
+            sent += w;
+            fits += w * m::exp(-0.5 * q * q);
+        }
+        if sent > 0.0 {
+            fits / sent
+        } else {
+            0.0
+        }
     });
     dens * near / all * fit
 }
@@ -228,10 +278,10 @@ fn fmt_feh(x: f64) -> String {
 /// star's place than the disc does, the star is one of the stellar halo's.
 pub fn reconstruct(env: &GalaxyEnvelope, p: &OriginParams, a: &OriginAsk) -> Origin {
     let disc = disc_origin(env, p, a);
-    if a.age_gyr < 0.0 || a.now_gyr - a.age_gyr <= 0.0 {
+    if a.age_gyr < 0.0 || a.born() <= 0.0 {
         return disc;
     }
-    let t_b = a.now_gyr - a.age_gyr;
+    let t_b = a.born();
     let Some((i, feh_gas, w_halo)) = from_remains(env, p, a, t_b) else {
         return disc;
     };
@@ -275,11 +325,8 @@ pub fn reconstruct(env: &GalaxyEnvelope, p: &OriginParams, a: &OriginAsk) -> Ori
 }
 
 fn disc_origin(env: &GalaxyEnvelope, p: &OriginParams, a: &OriginAsk) -> Origin {
-    let t_b = a.now_gyr - a.age_gyr;
-    let sigma = p.mig_sigma_kpc * m::sqrt((a.age_gyr / p.mig_ref_gyr).max(0.0));
-    let rings = &env.disc.rings;
-    let r_in = rings.first().map_or(0.5, |g| g.inner_kpc.max(p.step_kpc));
-    let r_out = rings.last().map_or(20.0, |g| g.outer_kpc);
+    let t_b = a.born();
+    let sigma = drift_kpc(p, a);
     let refs = vec![
         "Sellwood, J. A. and Binney, J. J. 2002, MNRAS 336, 785, radial mixing in galactic discs, https://doi.org/10.1046/j.1365-8711.2002.05806.x".to_string(),
         "Frankel, N. et al. 2018, Measuring Radial Orbit Migration in the Galactic Disk, ApJ 865, 96, https://doi.org/10.3847/1538-4357/aadba5".to_string(),
@@ -327,18 +374,10 @@ fn disc_origin(env: &GalaxyEnvelope, p: &OriginParams, a: &OriginAsk) -> Origin 
         return base(Some(why.clone()), why);
     }
     // The most likely birth radius on a fixed grid.
-    let n = m::floor((r_out - r_in) / p.step_kpc) as usize;
     let mut best: Option<(f64, f64, f64)> = None; // (weight, r, feh_gas)
     let mut any_sfr = false;
-    for k in 0..=n {
-        let r = r_in + p.step_kpc * k as f64;
-        let s = env.surface(r, t_b);
-        let sfr = s.sfr.max(0.0);
-        if sfr > 0.0 {
-            any_sfr = true;
-        }
-        let d = (r - a.r_now_kpc) / sigma.max(1.0e-6);
-        let mut w = m::exp(-0.5 * d * d) * sfr * r;
+    for (r, s, mut w) in birthplaces(env, p, a) {
+        any_sfr |= s.sfr > 0.0;
         if let Some(f) = a.keep_feh {
             let q = (f - s.feh) / p.feh_sd;
             w *= m::exp(-0.5 * q * q);
@@ -361,11 +400,7 @@ fn disc_origin(env: &GalaxyEnvelope, p: &OriginParams, a: &OriginAsk) -> Origin 
             // weights underflow: fall back to the drift and star formation
             // alone, and say so below.
             let mut b: Option<(f64, f64, f64)> = None;
-            for k in 0..=n {
-                let r = r_in + p.step_kpc * k as f64;
-                let s = env.surface(r, t_b);
-                let d = (r - a.r_now_kpc) / sigma.max(1.0e-6);
-                let w = m::exp(-0.5 * d * d) * s.sfr.max(0.0) * r;
+            for (r, s, w) in birthplaces(env, p, a) {
                 if w > 0.0 && b.is_none_or(|x| w > x.0) {
                     b = Some((w, r, s.feh));
                 }

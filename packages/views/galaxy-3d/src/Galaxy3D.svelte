@@ -12,7 +12,7 @@
   import { untrack } from "svelte";
   import { AUTO_DIM_FLOOR, TELESCOPE, besideHeavy, camAxes, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, LONG_CLIP, GALAXY_CLOUDS, galaxyLightWords, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wayClouds, wayExposure, wayGasScale, wayLeast, wayMeter, wayPointers, targetLight, type WayFrame, type WayNamed, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WayStars } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
-  import { adaptedKey, constant, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, pictureFrame, pictureNow, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
+  import { adaptedKey, constant, discEdge, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, pictureFrame, pictureNow, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
   let {
     chart,
@@ -109,7 +109,7 @@
   const isTrue = $derived(look === "true");
   // Mag has no galaxy-wide field drawing yet: True draws Visible and says so.
   const shownBand = $derived<GalaxyBand>(band === "infrared" || band === "ultraviolet" || band === "xray" || band === "radio" ? band : "visible");
-  const outer = $derived((chart.rings.at(-1)?.outer_kpc ?? 10) * 1.15);
+  const outer = $derived((discEdge(chart.rings) ?? 10) * 1.15);
   const scars = $derived(scarsAt(chart.assembly?.marks ?? [], chart.at_gyr, chart.disc_kpc));
 
   // The galaxy's light as emitters, made once per chart, time and band, never per frame (galaxy-light.ts).
@@ -148,7 +148,7 @@
   const DISC_SPOKES = 36;
   let discVersion = 0;
   const disc = $derived.by(() => {
-    const R = chart.rings.at(-1)?.outer_kpc ?? outer;
+    const R = discEdge(chart.rings) ?? outer;
     const at = (r: number, a: number): [number, number, number] => [r * Math.cos(a), r * Math.sin(a), heightAt(scars, r, a)];
     const positions = new Float32Array((1 + DISC_RINGS * DISC_SPOKES) * 3);
     positions.set(at(0, 0), 0);
@@ -305,7 +305,7 @@
     const camera: StageCamera = { forward: f, up: u, fovY: FOV, ...(place && journey ? { near: Math.min(1e-3, toPlace() / 100) } : {}), ...(centre ? { centre } : {}) };
     const sun = sunOn && chart.sun_radius_kpc > 0 ? [{ points: circle(chart.sun_radius_kpc), colour: accent }] : [];
     if (isTrue && cloud) {
-      const rings = [...sun, ...(edgeOn ? [{ points: circle(chart.rings.at(-1)?.outer_kpc ?? outer), colour: faint }] : [])];
+      const rings = [...sun, ...(edgeOn ? [{ points: circle(discEdge(chart.rings) ?? outer), colour: faint }] : [])];
       return { scene: { look: "true", items: [], rings, lightClouds: lights(f, u, fr), finish: finishOf(fr), space: true, ground }, camera };
     }
     if (wire) {
@@ -314,7 +314,7 @@
       return { scene: { look: "lines", items: [], rings: [...sun], wire: { look: wire, line: ink, shapes: [{ key: "galaxy-disc", version: `${heights.version}|${d.version}`, at: rel([0, 0, 0]), positions: d.positions, index: d.index, lines: d.lines, colour: ink }] }, ground }, camera };
     }
     // 3D: the chart's diagram turned, on the theme's ground.
-    const edges = chart.rings.filter((_, i) => i % 4 === 3).map((g) => ({ points: circle(g.outer_kpc), colour: faint }));
+    const edges = chart.rings.filter((g, i) => i % 4 === 3 && g.outer_kpc < outer).map((g) => ({ points: circle(g.outer_kpc), colour: faint }));
     return { scene: { look: "shaded", items: [], rings: [...armLines().map((points) => ({ points, colour: ink })), ...(edgeOn ? edges : []), ...sun], ground }, camera };
   }
 

@@ -70,6 +70,17 @@ async function sendEdit(
 }
 
 async function reverse(session: ViewSession, ws: Workspace, from: "undo" | "redo"): Promise<IntentResult | null> {
+  // One deed may be several entries (a mine is its base, its pit and its tip): they go, and come back, together.
+  for (;;) {
+    const stack = from === "undo" ? ws.undo : ws.redo;
+    const e = stack[stack.length - 1];
+    const r = await reverseOne(session, ws, from);
+    if (r?.status !== "applied") return r;
+    if (!(from === "undo" ? e : ws.redo[ws.redo.length - 1])?.joined) return r;
+  }
+}
+
+async function reverseOne(session: ViewSession, ws: Workspace, from: "undo" | "redo"): Promise<IntentResult | null> {
   // Undo and redo work on the main line; a what-if branch is kept or thrown away whole.
   if (ws.branch) return null;
   const stack = from === "undo" ? ws.undo : ws.redo;
@@ -86,7 +97,7 @@ async function reverse(session: ViewSession, ws: Workspace, from: "undo" | "redo
       : await session.send({ kind: "set_value", address: e.address, field: e.field, value: e.before.value, at_yr: editedAt(ws) });
   if (r.status === "applied") {
     stack.pop();
-    const back: AppliedEdit = { address: e.address, field: e.field, before: e.after, after: e.before, event_id: r.event_id };
+    const back: AppliedEdit = { address: e.address, field: e.field, before: e.after, after: e.before, event_id: r.event_id, ...(e.joined ? { joined: true as const } : {}) };
     ws.noteApplied(back, from);
   }
   return r;

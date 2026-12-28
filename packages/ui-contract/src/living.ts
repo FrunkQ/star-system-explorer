@@ -5,13 +5,21 @@ import type { LaneArray } from "../../kernel-client/src/index.ts";
 
 type Key = { face: number; level: number; x: number; y: number };
 
+/** A date of its star's life as a world's ground feels it (world-then.ts): the light then over now, the shares of the sea and the air left, and the steam's weight. */
+export interface DateUnder {
+  starlight: number;
+  sea_left: number;
+  air_left: number;
+  steam_pa: number;
+}
+
 /** What a `read_living_cover` asks for: the living cover on tiles by key, at most `LIVING_TILES` a read. */
 export interface LivingCoverAsk {
   system: string;
   body: string;
   tiles: readonly Key[];
-  /** Another date of its star's life (world-then.ts `growsUnder`): the star's light then over now, and the share of the sea left. */
-  under?: { starlight: number; sea_left: number };
+  /** Another date of its star's life (world-then.ts `growsUnder`). */
+  under?: DateUnder;
 }
 
 /** The most tiles one read takes (kernel living.rs `MAX_TILES`). */
@@ -141,8 +149,8 @@ export interface LivingRead {
   look?: LivingLook;
   tiles: LivingTile[];
   why: string[];
-  /** Asked for another date: the light and sea it was asked under, and the ground's mean temperature then, K. */
-  then?: { starlight: number; sea_left: number; t_surface_k: number };
+  /** Asked for another date: what it was asked under, the ground's mean temperature then, K, all the air on it, steam with it, bar, and each gas's share of that by the kernel's names, and whether the plants that heat has just killed burn. */
+  then?: DateUnder & { t_surface_k: number; pressure_bar: number; gases: Record<string, number>; burning?: boolean };
 }
 
 const WIDTH = { closure: 1, ground: 1, moist: 1, canopy_dm: 2 } as const;

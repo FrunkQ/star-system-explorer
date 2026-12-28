@@ -21,6 +21,8 @@ const watchers = new Map<string, Set<() => void>>();
 const note = (key: string) => {
   for (const f of watchers.get(key) ?? []) f();
 };
+/** Tell whoever watches `system|world` that its look has changed (a date's look: true-then.ts). */
+export const noteTrue = note;
 /** A Map that tells its watchers when an entry changes, so a second view drawing the same world follows it. */
 class Watched<V> extends Map<string, V> {
   override set(key: string, value: V): this {

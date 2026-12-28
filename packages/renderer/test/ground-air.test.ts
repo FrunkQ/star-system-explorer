@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DataUtils } from "three";
 import { airShapeOf } from "../src/air-luts.ts";
-import { adaptedExposureIn, adaptedExposureView, airFromTables, sunLux, viewLooks, type ViewSample, airyG, cellNear, discRadiance, grainPhase, groundAir, hazeAt, heightAlong, holdDisc, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
+import { adaptedExposureIn, adaptedExposureView, airFromTables, sunLux, viewLooks, type ViewSample, airyG, cellNear, discRadiance, grainPhase, groundAir, hazeAt, heightAlong, holdDisc, faceDim, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
 import { STRUCTURES } from "../src/ground-materials.ts";
 import { albedoOfColour, readAirTiles, readTrueAir } from "../src/true-air.ts";
 import type { WeatherCell } from "../src/weather.ts";
@@ -29,11 +29,19 @@ const sky = (ga: ReturnType<typeof groundAir>, sunDeg: number, d: number[]) => {
 test("a star's disc keeps its light as it swells, and only one that fills the eye holds the exposure down", () => {
   for (const r of [0.08, 0.2, 0.6]) assert.ok(Math.abs(discRadiance(r) * Math.PI * Math.sin(r) ** 2 - 1) < 1e-9, "its light spread over its sky");
   assert.equal(discRadiance(0.0047), discRadiance(0.001), "a small one is held");
+  // A white dwarf two astronomical units off: a tenth of a pixel wide or a fortieth, the light it is drawn with is the same.
+  const drawnLight = (px: number) => discRadiance(3.1e-5, px) * Math.PI * Math.sin(px) ** 2;
+  assert.ok(Math.abs(drawnLight(3.4e-4) / drawnLight(1.36e-3) - 1) < 1e-9, "a point's light does not hang on the size of the picture");
+  assert.ok(drawnLight(1.36e-3) < 1e-3 * discRadiance(0.0047) * Math.PI * 0.0047 ** 2, "and its glare is far less than the Sun's");
+  assert.ok(Math.abs(discRadiance(3.1e-5, 1.36e-3, 4e-4) * Math.PI * Math.sin(1.36e-3) ** 2 - 4e-4) < 1e-12, "never fainter than the brightest star of its night");
   assert.equal(holdDisc(8, discRadiance(0.0047), 0.0047), 8, "the Sun from Earth burns as in any picture");
   const L = discRadiance(0.29) * 0.4;
   assert.ok(Math.abs(holdDisc(2, L, 0.29) * L - 1.5) < 1e-9);
   assert.equal(holdDisc(0.1, L, 0.29), 0.1, "never opened up");
   assert.equal(holdDisc(80, L, 0.29), 20, "never more than two stops, or the ground is lost");
+  assert.ok(Math.abs(12 * faceDim(12, 0.29) - 0.75) < 1e-9, "a face that fills the eye is drawn as from space");
+  assert.equal(faceDim(12, 0.0047), 1, "the Sun from Earth is not");
+  assert.equal(faceDim(0.5, 0.29), 1, "nor is one that already shows");
   const mid = holdDisc(2, L, 0.09);
   assert.ok(mid < 2 && mid > 1.5 / L, "in between, part of the way");
 });

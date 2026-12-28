@@ -1,3 +1,3 @@
 | Where | Instead of the physics | Why | Real physics to replace it | Status |
 |---|---|---|---|---|
-| FILM-shake. `SHAKE_A_G`, `filmShake` in `packages/renderer/src/landing-film.ts` | The view swings a fixed small angle for each g of load beyond the craft's weight, at three fixed rates | How a hull and a seat pass a load on was never worked out | The buffet as a load of its own from the air's density, the speed and the craft's own springs (audio design 21) | stand-in |
+| FILM-shake. `SHAKE_A_G`, `filmShake` in `packages/renderer/src/landing-film.ts` | The view swings a fixed small angle for each g of the kernel's jolt (`sse.flight.rough_ride`), at three fixed rates; the craft's tilt is three sines a direction, sized to the kernel's own root mean square | How a seat and a camera's mount give was never worked out, and the true swing is random | The mount's own spring, and a random swing with the craft's own spectrum | stand-in |

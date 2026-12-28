@@ -63,6 +63,9 @@ export interface Air {
   unknown_share: number;
 }
 
+/** A gas by its formula, from the kernel's name for it; one the light does not know keeps the name. */
+export const formulaOf = (id: string): string => Object.keys(KERNEL_GASES).find((g) => KERNEL_GASES[g] === id) ?? id;
+
 /** The `read_air_optics` request entry for a body's facts: known gases renormalised, the rest set aside. Null when nothing is known. */
 export function airRequest(address: string, f: AirFacts): { air: Json; unknown_gases: string[]; unknown_share: number } | null {
   if (!(f.pressure_pa > 0 && f.temperature_k > 0 && f.gravity_m_s2 > 0)) return null;

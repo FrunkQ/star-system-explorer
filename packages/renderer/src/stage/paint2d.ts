@@ -3,6 +3,7 @@
 // nearest last; lines and dots projected; pictures added as light are left out and the view says so in its own words.
 // A level with a better 2D form (the globe's canvas tier, a galaxy's tilted picture) hands the stage its own painter.
 import type { GpuDraw } from "../gpu.ts";
+import { srgb255 } from "../srgb.ts";
 import { discPx, projectPoint, type StageCamera } from "./project.ts";
 
 const css = (rgb: readonly number[]) => `rgb(${Math.round(rgb[0]!)}, ${Math.round(rgb[1]!)}, ${Math.round(rgb[2]!)})`;
@@ -46,7 +47,7 @@ export function paintScene(g: CanvasRenderingContext2D, scene: Omit<GpuDraw, "fo
     .sort((a, b) => b.p.depth - a.p.depth);
   for (const { it, p } of drawn) {
     const r = Math.max(1, discPx(cam, w, h, it.radius, p.depth));
-    g.fillStyle = it.emit !== undefined ? css([255 * it.emit, 255 * it.emit, 255 * it.emit]) : it.surface ? css(it.surface.texture.mean) : it.colour;
+    g.fillStyle = typeof it.emit === "number" ? css([255 * it.emit, 255 * it.emit, 255 * it.emit]) : it.emit ? css(it.emit.map(srgb255)) : it.surface ? css(it.surface.texture.mean) : it.colour;
     g.beginPath();
     g.arc(p.x, p.y, r, 0, 2 * Math.PI);
     g.fill();
