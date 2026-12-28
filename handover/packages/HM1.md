@@ -38,7 +38,7 @@ Alex asked for the Hail Mary and the Blip-A as the film has them, the centre of 
 - A ship told to change state drew one frame and stopped on a slow GPU: the stage asked whether anything was moving only before it drew (`tick`, `stage.ts`).
 - A postcard taken after a state made the ship longer or set it turning stood as near as the state before, and cut the ship off. The builder now reports its camera again when the framed size changes. Seen by eye on the cards; no automatic test covers it.
 
-**Known.** In the docked turn the line is drawn straight along the Hail Mary, though the pair's centre of mass sits to one side, so a real one would hang about ten degrees over.
+**Known.** In the docked turn the line is drawn straight along the Hail Mary, though the pair's centre of mass sits to one side, so a real one would hang about ten degrees over. Since AT2 the two ships can be joined, let out and turned as two craft, and then they do hang that way; the docked design stays as it was.
 
 ## Third pass, 27 Dec 2026: whole systems, the beetle, and the story as postcards
 
@@ -48,7 +48,7 @@ Alex: no running lights on the Blip-A ("Rocky was blind"); "at least 3 developpe
 - **What is invented has to be possible.** No invented world pulls its star by more than 0.8 m/s, and `orbit_stability` finds each system lasts, with one pair to watch in each, as Mercury is at home (`the_systems_enter_and_last`).
 - **Adrian had 1 % nitrogen; it now has none.** Nitrogen kills Taumoeba, in the book.
 - **Beetle.** 125 kg of fuel and 0.93 of light speed, with a stop, leave 4.7 kg for everything else.
-- Lights: `running_lights: 0` on the Blip-A and on the docked pair, with lamps as parts for the Hail Mary. "Attach and detach ships on screen" has a mark for each part (`unlit`) that will replace this.
+- Lights: `running_lights: 0` on the Blip-A and on the docked pair, with lamps as parts for the Hail Mary. Since AT1 the mark for each part (`unlit`) replaces this.
 
 **Found, and mended in the pass after.** The coordinator asked this track to own them.
 
@@ -56,8 +56,6 @@ Alex: no running lights on the Blip-A ("Rocky was blind"); "at least 3 developpe
 - A ship under ten metres has a blueprint of its own size, lettering and all (`blueprint-room.ts`). Ten metres and over is drawn as before.
 - A pack's set of designs that all have a `height_km` goes into orbit: no spot on the ground is asked for, `east_m` is metres ahead along the orbit, and each keeps its own name (`orbitSet`). The pack has two: the ships met, and the Hail Mary with her four beetles.
 - `scripts/build-postcard-set.mjs` followed screens that had changed. It runs again, and the base set's three cards are remade: their old pictures showed worlds as the app drew them in November.
-- `scripts/citations.py --check` looked for "from memory" and the like through a whole file again for every citation in it. It looks once, in 20 seconds beside a built kernel instead of over ten minutes, with the same results to the letter.
-- The Draft card's checks moved about for a quarter of a second after each tick, so a quick second press missed (it stopped the Firefox run of `shell.e2e.mjs`). Each check now keeps its row and its words, and a confirmed one is no longer said a second time in the list above. The test holds the rows still.
 
 **Found, and left.**
 

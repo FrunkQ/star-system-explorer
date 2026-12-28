@@ -26,8 +26,9 @@ test("the lander a world's air suggests", () => {
 test("a drop ship overhead is suggested to fly the drop", () => {
   const pack = (p: string) => JSON.parse(text(p)).provides.other;
   const flown = pack("packs/base-parts/pack.json").designs.filter((d: { lander?: unknown }) => d.lander);
+  flown.push(...pack("store-packs/starship-parts/pack.json").designs);
   const set = pack("store-packs/another-bug-hunt/pack.json").groups[0].things;
-  assert.equal(landerOverhead(flown, [], set)?.id, "kittiwake", "the colony's own drop ship, not the ship that cannot land");
+  assert.equal(landerOverhead(flown, [], set)?.id, "sse.starship-parts.dunlin", "the colony's own drop ship, not the ship that cannot land");
   assert.equal(landerOverhead(flown, [], set.filter((t: { height_km?: number }) => !t.height_km)), null, "nothing in the set is in orbit");
   // One put in orbit in the campaign: by the design it names, or by its build read back with its keys in another order.
   assert.equal(landerOverhead(flown, [{ design: "not-one-that-lands" }, { design: "kittiwake" }], [])?.id, "kittiwake");

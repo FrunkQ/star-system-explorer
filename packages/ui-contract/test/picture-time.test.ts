@@ -64,3 +64,31 @@ test("listeners hear hold, step and release", async () => {
   t.hold();
   assert.deepEqual(heard, [true, true, false]);
 });
+
+test("a frame the screen still owes when time is held is run by the first step, not later", async () => {
+  const g = globalThis as { requestAnimationFrame?: unknown };
+  const was = g.requestAnimationFrame;
+  const screen: (() => void)[] = [];
+  g.requestAnimationFrame = (fn: () => void) => screen.push(fn);
+  try {
+    let page = 0;
+    const t = makePictureTime(() => page);
+    const seen: number[] = [];
+    const again = (now: number) => {
+      seen.push(now);
+      t.frame(again);
+    };
+    t.frame(again);
+    page = 300;
+    t.hold();
+    await t.step(0);
+    assert.deepEqual(seen, [300]);
+    // The slow page's own frame comes at last: it was already run.
+    for (const fn of screen.splice(0)) fn();
+    assert.deepEqual(seen, [300]);
+    await t.step(250);
+    assert.deepEqual(seen, [300, 550]);
+  } finally {
+    g.requestAnimationFrame = was;
+  }
+});

@@ -55,6 +55,13 @@ flow.
   that set still used the working in force (`library_with` served the library in force when a set had no fills), so
   withdrawing it was refused: sets are now always tried on the library below the campaign's pack.
 
+- **A tick moved the next box (27 Dec 2026).** A confirmed check left the kernel's next answer, so the card moved its row to
+  the foot of the list and added a line to "What you have changed" above it. Every other box jumped about 20 to 120 px a
+  moment after each tick, and a press on its way down missed (`shell.e2e` red in Firefox on PR 1378; the lost press was
+  reproduced in Chromium by aiming at the second box as the first was ticked). Now every check keeps its row, ticked or
+  not (`checkRows`), in an order of its own; a confirmed check is said in its row only, not among the changes above
+  (`changeLines`); and one that then moves elsewhere than was agreed is unticked where it stands.
+
 ## Tests
 
 - `crates/sse-kernel/src/form_tests.rs`: the shipped bare-world warmth opens as a form that checks and changes
@@ -66,6 +73,8 @@ flow.
 - `physics.test.ts` also: "+c" at 0 changes nothing and takes the output's unit; at 10 K it adds 10 K.
 - `tests/ui/shell.e2e.mjs` (U3, CI already runs it): the setting path through the Draft card, then "Change this" on
   Tarn's surface temperature, a factor added, its checks confirmed, adopted as a second set and withdrawn.
+- `shell.e2e.mjs` `confirmMoved`: no box moves while a tick is answered (red on the card before 27 Dec); `physics.test.ts`:
+  each check keeps its row before, during and after the answer, ticked and unticked.
 - `form_tests.rs` also: two sets departing from one check build one fudge row and load; withdrawing a working tries
   the rest on the shipped library. Both seen red with their fix taken out.
 - Golden: area `physics-creator` gains `form_of_block` and a `make number` case (its line now says the Number in

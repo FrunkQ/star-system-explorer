@@ -5,12 +5,12 @@
 -->
 <script lang="ts">
   import { edgeOnPaths, scarsAt, scarWords } from "../../../renderer/src/index.ts";
-  import type { GalaxyChart } from "../../../ui-contract/src/index.ts";
+  import { discEdge, type GalaxyChart } from "../../../ui-contract/src/index.ts";
 
   let { chart, width = 520 }: { chart: GalaxyChart; width?: number } = $props();
   const H = 110;
   const marks = $derived(chart.assembly?.marks ?? []);
-  const outer = $derived(chart.rings.at(-1)?.outer_kpc ?? chart.disc_kpc * 5);
+  const outer = $derived(discEdge(chart.rings) ?? chart.disc_kpc * 5);
   const sc = $derived(scarsAt(marks, chart.at_gyr, chart.disc_kpc));
   const edge = $derived(edgeOnPaths(sc, [width, H], outer));
   const words = $derived(scarWords(sc));

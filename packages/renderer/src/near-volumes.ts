@@ -111,21 +111,28 @@ export function nearVolumes(key: string, kinds: { glow: readonly VolumeKind[]; d
       const det = xx * (yy * zz - yz * yz) - xy * (xy * zz - yz * xz) + xz * (xy * yz - yy * xz);
       const sigma = Math.cbrt(Math.sqrt(Math.max(det, 1e-60)));
       const t = Math.max(0, Math.min(1, (distance / sigma - NEAR.fog_to) / (NEAR.fog_from - NEAR.fog_to)));
-      const thing = t * t * (3 - 2 * t);
+      const d: Vec3 = [v.at[0] - eye[0], v.at[1] - eye[1], v.at[2] - eye[2]];
+      // How far ahead its middle is, in its own widths that way. As that falls to none it is no longer a thing on the
+      // picture either, and what is left of it ahead goes over to the fog: dropped whole as its middle passed the eye, a
+      // cloud over half the picture went out in one frame (27 Dec 2026).
+      const [fx, fy, fz] = forward;
+      const deep = Math.sqrt(Math.max(1e-60, fx * fx * xx + fy * fy * yy + fz * fz * zz + 2 * (fx * fy * xy + fx * fz * xz + fy * fz * yz)));
+      const along = d[0] * fx + d[1] * fy + d[2] * fz;
+      const a = Math.max(0, Math.min(1, along / deep));
+      const thing = t * t * (3 - 2 * t) * a * a * (3 - 2 * a);
       const area = sigma * sigma;
       const room = Math.max(0, Math.min(1, (Math.max(distance, sigma) / half - NEAR.gone) / (NEAR.thins - NEAR.gone)));
       const weight = share * room * room * (3 - 2 * room);
       if (!(weight > 0)) continue;
       if (thing < 1) {
-        // From inside, half the way through is behind: what a line of sight still crosses, falling off from its middle.
-        const f = (0.5 * weight * (1 - thing) * Math.exp((-0.5 * distance * distance) / area)) / area;
+        // What a line of sight straight ahead still crosses: less the farther to the side its middle lies, and only the
+        // share of the way through that is in front (half from its middle; the normal curve's sum, to within a hundredth).
+        const aside = Math.max(0, distance * distance - along * along);
+        const f = (weight * (1 - thing) * Math.exp((-0.5 * aside) / area)) / (1 + Math.exp((-1.702 * along) / deep)) / area;
         for (let k = 0; k < 3; k++) fog[k]! += f * v.amount[k]!;
       }
       if (!(thing > 0) || n >= most) continue;
-      const d: Vec3 = [v.at[0] - eye[0], v.at[1] - eye[1], v.at[2] - eye[2]];
       const wide = widest(v.cov);
-      // Behind the eye altogether: not sent.
-      if (d[0] * forward[0] + d[1] * forward[1] + d[2] * forward[2] < 0) continue;
       s.at.set([v.at[0] - mid[0], v.at[1] - mid[1], v.at[2] - mid[2]], 3 * n);
       s.sigma[n] = sigma;
       s.value.set([v.amount[0] / area, v.amount[1] / area, v.amount[2] / area], 3 * n);

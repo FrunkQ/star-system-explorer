@@ -10,8 +10,9 @@
 -->
 <script module lang="ts">
   import type { ClimateSummary, Landmark, PointOfInterest, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
-  // The climate comes only when asked for (a quick survey, about half a second); kept per system and body.
+  // The climate comes only when asked for (a quick survey, about half a second); kept per system, body and date.
   const climates = new Map<string, ClimateSummary>();
+  const CLIMATES_KEPT = 40;
   // The planet map's places (the survey register's, read with the climate when the map opens); kept per system and body.
   const mapPlaces = new Map<string, { list: Landmark[]; made: PointOfInterest[]; measured: boolean }>();
   /** The largest globe the picture draws, CSS pixels: past this a big screen spends its GPU on pixels the eye does not
@@ -23,9 +24,9 @@
 
 <script lang="ts">
   import { exposureScale, hudOn, meteredAt, SKY_LIFT_SAYS, weatherDay } from "../../../ui-contract/src/index.ts";
-  import { starFluxAt, luxOfStar } from "../../../renderer/src/index.ts";
-  import { addCard, isStamp, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
-  import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
+  import { groundThen, starFluxAt, luxOfStar } from "../../../renderer/src/index.ts";
+  import { addCard, isStamp, fixDate, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
+  import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type ShownWeather, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
   import { PEN_WORDS, penOf, type Pen } from "../../../chart-grammar/src/pencil.ts";
   import { BODY_CONTROLS, bodyControlsFor, GLOBE_LAT, starLightOf } from "./controls.ts";
   import { untrack } from "svelte";
@@ -40,7 +41,7 @@
   import SpaceBehind from "./SpaceBehind.svelte";
   import ClimateWhy from "./ClimateWhy.svelte";
   import PlanetMap from "./PlanetMap.svelte";
-  import { poisFromRecord, type MapOverlay } from "../../../ui-contract/src/index.ts";
+  import { faceUnder, placesThen, poisFromRecord, type MapOverlay } from "../../../ui-contract/src/index.ts";
   import BodyTimeline from "./BodyTimeline.svelte";
   import BodyMag from "./BodyMag.svelte";
   import BodyHeat from "./BodyHeat.svelte";
@@ -48,6 +49,7 @@
   import { airRead, followDecks, isDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import { seasonal, yearOf } from "./ground-season.ts";
   import { onTrue, trueAirs, trueSurfaces } from "./true-store.ts";
+  import { thenLook, wantThen } from "./true-then.ts";
   import { fromSystemScene } from "../../system-3d/src/bodies.ts";
 
   let { ctx, scene, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
@@ -161,10 +163,16 @@
   let climateBusy = $state(false);
   let climateFailed = $state<string | null>(null);
   let climateBtn = $state<HTMLElement | undefined>();
+  // The date a look ahead shows this world at (TP11, world-then.ts), null for today: its climate, ground and look are that date's.
+  const fate = $derived(subject ? scene.worlds_then?.[subject.address] : undefined);
+  const then = $derived(faceUnder(fate));
+  const thenKey = $derived(then?.key ?? "");
+  // The world alone, as words: another date brings another scene, which must not shut what is open on this one.
+  const worldKey = $derived(`${scene.system}|${subject?.address}`);
   $effect(() => {
-    const key = `${scene.system}|${subject?.address}`;
+    const key = worldKey;
     untrack(() => {
-      climate = climates.get(key) ?? null;
+      climate = climates.get(`${key}|${thenKey}`) ?? null;
       climateOpen = false;
       climateBusy = false;
       climateFailed = null;
@@ -259,25 +267,62 @@
     if (overlays) mapOn = overlays;
     if (mapOpen && !overlays) return void (mapOpen = false);
     mapOpen = true;
-    const sub = subject;
-    if ((climate && places) || !sub) return;
-    const key = `${scene.system}|${sub.address}`;
+    if ((climate && places) || !subject) return;
     mapBusy = true;
     mapFailed = null;
-    const r = await ctx.session.surveyClimate(scene.system, sub.address, { places: 60 });
-    // The world's record: hand-made places (NAV5), and whether its ground is measured (L7: no made-up names then).
-    const rs = r.ok ? await ctx.session.resolvedSystem(scene.system) : null;
-    if (ws.selection !== sub.address) return;
+    const failed = await readClimate(true);
+    if (failed === GONE) return;
     mapBusy = false;
-    if (!r.ok) return void (mapFailed = r.message);
-    const facts = (rs?.ok ? rs.result.facts : {}) as Record<string, Record<string, Json>>;
-    const f = facts[sub.address] ?? {};
-    const p = { list: r.places ?? [], made: poisFromRecord(facts, sub.address), measured: f["surface.heights"] !== undefined && f["surface.heights"] !== null };
-    climates.set(key, r.climate);
-    climate = r.climate;
-    mapPlaces.set(key, p);
-    places = p;
+    mapFailed = failed;
   }
+  /** The answer to a read whose world is no longer the chosen one. */
+  const GONE = "gone";
+  /**
+   * The chosen world's climate at the date shown (today's, or a look ahead's: TP11), with the map's places when asked;
+   * why it could not be read, else null. A date that moved on while it was read is read next, the last one asked for.
+   */
+  async function readClimate(withPlaces: boolean): Promise<string | null> {
+    const sub = subject;
+    if (!sub) return GONE;
+    const system = scene.system;
+    for (;;) {
+      const [at, under] = [thenKey, then?.under];
+      const key = `${system}|${sub.address}|${at}`;
+      const needPlaces = withPlaces && !places;
+      const had = climates.get(key);
+      if (had && !needPlaces) {
+        climate = had;
+        return null;
+      }
+      const r = await ctx.session.surveyClimate(system, sub.address, { ...(needPlaces ? { places: 60 } : {}), ...(under ? { under } : {}) });
+      // The world's record: hand-made places (NAV5), and whether its ground is measured (L7: no made-up names then).
+      const rs = r.ok && needPlaces ? await ctx.session.resolvedSystem(system) : null;
+      if (ws.selection !== sub.address || scene.system !== system) return GONE;
+      if (!r.ok) return r.message;
+      climates.set(key, r.climate);
+      for (const old of [...climates.keys()].slice(0, Math.max(0, climates.size - CLIMATES_KEPT))) climates.delete(old);
+      climate = r.climate;
+      if (needPlaces) {
+        const facts = (rs?.ok ? rs.result.facts : {}) as Record<string, Record<string, Json>>;
+        const f = facts[sub.address] ?? {};
+        places = { list: r.places ?? [], made: poisFromRecord(facts, sub.address), measured: f["surface.heights"] !== undefined && f["surface.heights"] !== null };
+        mapPlaces.set(`${system}|${sub.address}`, places);
+      }
+      if (at === thenKey) return null;
+    }
+  }
+  // The date moved: whatever shows the climate reads that date's, the last one staying up until it is in.
+  let following = false;
+  $effect(() => {
+    void thenKey;
+    untrack(() => {
+      if (!subject || !climate) return;
+      if (!(climateOpen || mapOpen || zonesOnGlobe)) return void (climate = climates.get(`${scene.system}|${subject.address}|${thenKey}`) ?? null);
+      if (following) return;
+      following = true;
+      void readClimate(false).finally(() => (following = false));
+    });
+  });
   const globeZones = $derived(zonesOnGlobe ? (climate?.zones ?? null) : null);
   $effect(() => {
     const z = globeZones;
@@ -286,20 +331,13 @@
   async function toggleClimate() {
     if (climateOpen) return void (climateOpen = false);
     climateOpen = true;
-    const sub = subject;
-    if (climate || !sub) return;
-    const key = `${scene.system}|${sub.address}`;
+    if (climate || !subject) return;
     climateBusy = true;
     climateFailed = null;
-    const r = await ctx.session.surveyClimate(scene.system, sub.address);
-    if (ws.selection !== sub.address) return;
+    const failed = await readClimate(false);
+    if (failed === GONE) return;
     climateBusy = false;
-    if (!r.ok) {
-      climateFailed = r.message;
-      return;
-    }
-    climates.set(key, r.climate);
-    climate = r.climate;
+    climateFailed = failed;
   }
 
   // The same six tiles keep the same globe: the world's air arriving after its ground (surface.ts, `{ ...ground, air }`)
@@ -307,8 +345,12 @@
   // count it again, a few seconds of a phone's main thread spent drawing what was already drawn (the render check's
   // badge press on the throttled phone waited past 30 s, 3 Dec 2026).
   let lastGlobe: Globe = [];
+  // At a look ahead's date the sea stands lower in the same basins, or has left them bare (TP11).
+  const sea_left = $derived(then?.under.sea_left ?? 1);
+  const t_then_k = $derived(sea_left < 1 ? fate?.t_surface_k && Math.round(fate.t_surface_k) : undefined);
+  const ground = $derived(got && (sea_left < 1 && !isDecks(got) ? groundThen(got.tiles, sea_left, t_then_k) : got.tiles));
   const globe = $derived.by<Globe>(() => {
-    const next: Globe = got ? [0, 1, 2, 3, 4, 5].map((f) => got!.tiles.find((t) => t.key.face === f && t.key.level === 0)) : [];
+    const next: Globe = ground ? [0, 1, 2, 3, 4, 5].map((f) => ground!.find((t) => t.key.face === f && t.key.level === 0)) : [];
     if (next.length === lastGlobe.length && next.every((t, i) => t === lastGlobe[i])) return lastGlobe;
     return (lastGlobe = next);
   });
@@ -696,15 +738,21 @@
   // rings are drawn in units of (the card's globe takes the same, so the two are one picture).
   const seenBody = $derived(subject ? fromSystemScene(scene, () => null as never).find((b) => b.id === subject!.address) : undefined);
   $effect(() => {
+    const [at, a] = [scene, subject?.address];
+    void thenKey;
+    if (a) untrack(() => wantThen(ctx, at, a));
+  });
+  $effect(() => {
     void trueVersion;
+    const dated = subject ? thenLook(scene, subject.address) : null;
     const r = globeRun;
     const k = trueKey;
     const ringed = seenBody;
     const radius_m = ringed?.radius_m ?? radiusM ?? undefined;
     if (!r) return;
     untrack(() => {
-      const t = trueSurfaces.get(k);
-      const a = trueAirs.get(k);
+      const t = dated ? dated.surface : trueSurfaces.get(k);
+      const a = dated ? dated.air : trueAirs.get(k);
       const stored = t && typeof t !== "string" ? t : null;
       r.setTrueLook(
         stored || ringed?.rings
@@ -1020,7 +1068,7 @@
       <!-- The planet map in the picture's place (Alex 15 Dec: "The whole map being bigger would be nice"); the globe stays built under it. -->
       <div class="planet-map" style:right="{cardRoom + 12}px" data-map-picture>
         <button type="button" class="link back" data-map-close onclick={() => (mapOpen = false)}>Back to the globe</button>
-        <PlanetMap globe={globe} {climate} places={places?.list ?? null} made={places?.made ?? []} measured={places?.measured ?? false} bind:on={mapOn} label={subject.label} storms={storms?.list ?? []} day={storms?.day ?? 0} {giant} mark={spot} onpress={pressPlace} />
+        <PlanetMap globe={globe} {climate} places={places ? (then ? placesThen(places.list, climate.zones) : places.list) : null} made={places?.made ?? []} measured={places?.measured ?? false} bind:on={mapOn} label={subject.label} storms={then ? [] : (storms?.list ?? [])} day={storms?.day ?? 0} {giant} mark={spot} onpress={pressPlace} />
       </div>
     {/if}
   </div>

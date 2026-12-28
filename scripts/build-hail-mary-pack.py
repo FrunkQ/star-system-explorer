@@ -514,7 +514,8 @@ def blip_a():
     parts = []
 
     def put(key, part, on=None, place=None, **k):
-        parts.append({"key": key, "part": part, **({"on": on} if on else {}), **({"place": place} if place else {}), **k})
+        # The Eridians have no sight: their ship carries no lights, alone or docked (Alex, 27 Dec 2026).
+        parts.append({"key": key, "part": part, **({"on": on} if on else {}), **({"place": place} if place else {}), "unlit": True, **k})
 
     put("hub", "habitat-10m", length_m=BA_HUB, radius_m=BA_HUB_R, paint=dark)
     put("drive", f"{NS}.eridian-drive", "hub", "behind")
@@ -535,7 +536,7 @@ def blip_a():
                  "rods lie above and below a lattice core, a crew of twenty-three when it left Erid, and one engineer left when it "
                  "was met. Inside it is hot, dark and thick with ammonia. Its shape and size follow the film, where its rods run to "
                  "about 300 m; the book says 139 m. Everything inside, and its weight, is ours.",
-        "made": {"build": {"format": "sse.build/1", "name": "Blip-A", "fuels": ["astrophage"], "crew": 23, "running_lights": 0, "parts": parts}},
+        "made": {"build": {"format": "sse.build/1", "name": "Blip-A", "fuels": ["astrophage"], "crew": 23, "parts": parts}},
         # In the film it turns to match the Hail Mary: her rate, about a line that lies the same way as hers.
         "states": [
             {"id": "whole", "name": "Under way", "to": [{"state": "turning", "s": 1800}]},
@@ -556,10 +557,7 @@ def docked():
     theirs[0] |= {"on": "body", "place": "hull", "along": 0.2, "clock_deg": 90, "out_m": BA_GANGWAY, "flip": True}
     gangway = {"key": "gangway", "part": "strut-plate", "on": "body", "place": "hull", "along": 0.7, "clock_deg": 90, "length_m": 2.4,
                "radius_m": round(0.2 * (BA_GANGWAY + 0.6) / 8, 3), "paint": "#8F6B34"}
-    # A design has one running lights setting, and the Blip-A carries none. So the pair's is off, and the Hail Mary keeps
-    # lamps of her own as parts: one on the outside of each fuel hull and one by the control room.
-    lamps = [{"key": f"lamp-{i + 1}", "part": "beacon", "on": f"tank-{i + 1}", "place": "hull", "along": 0.5, "clock_deg": 120 * i, "sym": "lamps"} for i in range(3)]
-    lamps.append({"key": "lamp-bow", "part": "beacon", "on": "control", "place": "hull", "along": 0.5, "clock_deg": 0})
+    # The Blip-A's parts are each marked unlit, so docked only the Hail Mary's own lights show.
     states = [s for s in json.loads(json.dumps(hm["states"]))]
     states[0]["name"] = "Docked"
     states[3] |= {"name": "Turning together", "spin": {"rpm": PAIR_RPM, "radius_m": PAIR_R}}
@@ -568,7 +566,7 @@ def docked():
         "about": "Two crews of one, a gangway between, and a great deal of arithmetic on the walls. With the Hail Mary's stack let "
                  "out on its cables, both ships turn together, so the laboratory feels Earth's weight. The Blip-A outweighs her "
                  "twenty times over, so they turn about a point inside its hub.",
-        "made": {"build": {"format": "sse.build/1", "name": "Hail Mary and Blip-A", "fuels": ["astrophage"], "crew": 2, "running_lights": 0, "parts": [*mine, *lamps, gangway, *theirs]}},
+        "made": {"build": {"format": "sse.build/1", "name": "Hail Mary and Blip-A", "fuels": ["astrophage"], "crew": 2, "parts": [*mine, gangway, *theirs]}},
         "states": states, "year": 2030, "fit_out": {"crew": 2},
     }
 

@@ -10,16 +10,18 @@
 //! and mass moving) is the kernel's construct ops; this is only the log.
 
 use crate::{err, record_err, Response};
-use sse_chronicle::{Chronicle, Publisher, UniverseTime};
+use sse_chronicle::{Chronicle, Publisher, State as ChronicleState, UniverseTime};
 use sse_core::time::Instant;
-use sse_core::Address;
+use sse_core::{cbor::Value, Address};
 use sse_nav::flightlog::{
-    elements_from_state, push_direction, Course, Ephemeris, FlightLog, LogEvent, Mark,
-    MountSettings, Piece, State, What,
+    elements_from_state, heading_frame, push_direction, Course, Ephemeris, FlightLog, LogEvent,
+    Mark, MountSettings, Piece, State, What,
 };
 use sse_nav::flightplan::{solve_leg, Lenient};
-use sse_nav::kepler::{add, lambert, norm, sub, V3};
+use sse_nav::kepler::{add, cross, dot, lambert, norm, scale, sub, V3};
+use sse_nav::pair::{End, Made, Pair, Ramp, Stands};
 use sse_record::flights::{self, Entry, FlightDraft, FlightEntry};
+use sse_trigger::stand::{Axes, Berth, Heading, HeldTo, Spin, Stood, Swung};
 use std::collections::BTreeMap;
 
 fn bad(m: impl Into<String>) -> Response {
@@ -347,7 +349,10 @@ fn draft(construct: &Address, entry: Entry, body: String, also: Vec<Address>) ->
 /// carrier's log naming the released construct, and the released
 /// construct's first free piece, seeded from the compound root's state at
 /// that second, changed by the separation push (along the flight for the
-/// front, against it behind, outward for the rest). With no system the
+/// front, against it behind, outward for the rest). When its berth and the
+/// root's heading say how it `stood`, it starts from its own place on the
+/// compound, moving as that place moved, and is pushed the way its port
+/// faces. With no system the
 /// state is copied and the push noted; on a course a system is needed.
 /// Nothing is written when neither has a log. Returns the entry ids and notes.
 #[allow(clippy::too_many_arguments)]
@@ -358,6 +363,8 @@ pub(crate) fn on_release(
     carried: &Address,
     place: &str,
     push_m_s: Option<f64>,
+    stood: Option<&Stood>,
+    carrier_stood: Option<&Stood>,
     at_s: i64,
     eph: Option<&dyn Ephemeris>,
 ) -> Result<(Vec<String>, Vec<String>), Response> {
@@ -380,13 +387,41 @@ pub(crate) fn on_release(
             0.0
         }
     };
-    let seeded = |r: V3, v: V3, mu: f64, around: &str| -> Option<State> {
-        let d = push_direction(place, r, v);
-        let v2 = [v[0] + d[0] * push, v[1] + d[1] * push, v[2] + d[2] * push];
-        elements_from_state(r, v2, mu, at_s).map(|elements| State::Orbit {
-            around: around.to_string(),
-            elements,
+    // Each gets its share of it; with line out there is nothing to push on.
+    let push = if stood.is_some_and(|s| s.push_share == 0.0) {
+        0.0
+    } else {
+        push
+    };
+    let seeded_as = |stood: Option<&Stood>, r: V3, v: V3, mu: f64, around: &str| -> Option<State> {
+        let at_body = eph
+            .and_then(|e| e.body(around, Instant::seconds(at_s)))
+            .map_or([0.0; 3], |(b, _, _)| b);
+        let from = stood.and_then(|s| Some((s, heading_frame(s.of.word(), r, v, at_body)?)));
+        let (r, v, d) = match from {
+            Some((s, (axes, turning))) => {
+                let world = |p: V3| {
+                    [0, 1, 2].map(|i| axes[0][i] * p[0] + axes[1][i] * p[1] + axes[2][i] * p[2])
+                };
+                let off = world(s.at_m);
+                let v = add(v, add(cross(turning, off), world(s.v_m_s)));
+                (add(r, off), v, world(s.out))
+            }
+            None => (r, v, push_direction(place, r, v)),
+        };
+        let share = stood.map_or(1.0, |s| s.push_share);
+        elements_from_state(r, add(v, scale(d, push * share)), mu, at_s).map(|elements| {
+            State::Orbit {
+                around: around.to_string(),
+                elements,
+            }
         })
+    };
+    // Let go from a line, its carrier goes its own way as well.
+    let mut parted = None;
+    let mut seeded = |r: V3, v: V3, mu: f64, around: &str| {
+        parted = carrier_stood.and_then(|s| seeded_as(Some(s), r, v, mu, around));
+        seeded_as(stood, r, v, mu, around)
     };
     let state = match (&piece.state, eph) {
         (State::Orbit { around, elements }, Some(e)) => match e.mu_of(around) {
@@ -449,15 +484,16 @@ pub(crate) fn on_release(
         why: Some(why.clone()),
         writer: Some("gm".into()),
     };
-    let p = Piece {
+    let free = |state: State| Piece {
         from_s: at_s,
         to_s: None,
         state,
         mark: Mark::Authored,
         src: None,
-        why: Some(why),
+        why: Some(why.clone()),
         writer: Some("gm".into()),
     };
+    let p = free(state);
     let a = flights::write(
         record,
         &draft(
@@ -482,7 +518,329 @@ pub(crate) fn on_release(
         &publisher,
     )
     .map_err(record_err)?;
-    Ok((vec![a.hex(), b.hex()], notes))
+    let mut ids = vec![a.hex(), b.hex()];
+    if let Some(s) = parted {
+        let c = flights::write(
+            record,
+            &draft(
+                carrier,
+                Entry::Piece,
+                serde_json::to_string(&free(s)).expect("plain"),
+                vec![carried.clone()],
+            ),
+            at,
+            &publisher,
+        )
+        .map_err(record_err)?;
+        ids.push(c.hex());
+    }
+    Ok((ids, notes))
+}
+
+// ------------------------------------------------------------ AT2: two craft on one line
+
+/// Both craft on a line, as their builds have them.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ends {
+    pub on: End,
+    pub held: End,
+}
+
+/// What a line is told.
+pub(crate) struct LineAsk {
+    pub let_out_m: Option<f64>,
+    pub rpm: Option<f64>,
+    pub over_s: f64,
+    pub ends: Option<Ends>,
+    pub made: Option<Made>,
+    pub at_s: i64,
+}
+
+/// What it then is.
+pub(crate) struct LineTold {
+    pub pair: Pair,
+    /// The heading the carrier takes: held against the stars, once they turn.
+    pub heading: Option<Heading>,
+    pub notes: Vec<String>,
+}
+
+/// The line between a held craft and its carrier, when one was ever let out.
+pub(crate) fn line_of(st: &ChronicleState, held: &Address) -> Option<Pair> {
+    line_read(st.facts.get(held)?.get(sse_trigger::mount::LINE)?)
+}
+pub(crate) fn line_read(v: &Value) -> Option<Pair> {
+    serde_json::from_value(serde_json::to_value(v).ok()?).ok()
+}
+
+/// The line as the fact that holds it. Its dates go in as the whole seconds
+/// they are: a number read back from JSON is a double, which steps 64 s at a
+/// time at a universe's age.
+pub(crate) fn line_fact(p: &Pair) -> Result<Value, String> {
+    let mut v = crate::json_to_value(&serde_json::to_value(p).expect("plain"))?;
+    let date = |v: &mut Value, key: &str, s: i64| {
+        if let Value::Map(m) = v {
+            m.insert(key.into(), Value::Int(s.into()));
+        }
+    };
+    date(&mut v, "from_s", p.from_s);
+    if let Value::Map(m) = &mut v {
+        for (key, r) in [("line", &p.line), ("momentum", &p.momentum)] {
+            if let Some(v) = m.get_mut(key) {
+                date(v, "start_s", r.start_s);
+            }
+        }
+    }
+    Ok(v)
+}
+
+/// The same, once the two are together: one coming in to a carrier that turns
+/// has its line on the record before it is there.
+pub(crate) fn line_now(st: &ChronicleState, held: &Address, t: i64) -> Option<Pair> {
+    let b = sse_trigger::mount::mount_of(st.facts.get(held)?)?.berth;
+    line_of(st, held).filter(|_| b.is_none_or(|b| b.left_s(t) <= 0.0))
+}
+
+/// Two craft as a pair at their berth, not turning. The masses on the record
+/// win over the builds'.
+fn paired(b: &Berth, ends: Ends, made: Made, on: Option<f64>, held: Option<f64>, t: i64) -> Pair {
+    let with = |e: End, kg: Option<f64>| End {
+        mass_kg: kg.unwrap_or(e.mass_kg),
+        ..e
+    };
+    Pair {
+        on: with(ends.on, on),
+        held: with(ends.held, held),
+        at_m: b.at_m,
+        x: b.x,
+        y: b.y,
+        made,
+        line: Ramp::still(0.0, t),
+        momentum: Ramp::still(0.0, t),
+        axis: None,
+        turns: 0.0,
+        from_s: t,
+    }
+}
+
+/// The turn a carrier already makes with another on it: what one more coming in has to match.
+pub(crate) fn turned_with(st: &ChronicleState, on: &Address, t: i64) -> Option<Spin> {
+    sse_trigger::mount::carried_by(st, on)
+        .into_iter()
+        .find_map(|(c, _)| {
+            let p = line_now(st, &c, t)?;
+            let hz = p.hz(t);
+            p.axis.filter(|_| hz > 0.0).map(|axis| Spin { hz, axis })
+        })
+}
+
+/// How two turn once the one is held by the other, when the carrier turns by
+/// itself: from the second it is there. None for a carrier that does not turn
+/// or is itself held; `heading` is then the one it takes at once, if it does.
+pub(crate) fn joins(
+    st: &ChronicleState,
+    held: &Address,
+    on: &Address,
+    berth: Option<&Berth>,
+    given: Option<Heading>,
+    how: Option<(Ends, Made)>,
+    at_s: i64,
+) -> Result<Option<Pair>, String> {
+    let (Some(b), Some((ends, made))) = (berth, how) else {
+        return Ok(None);
+    };
+    if st
+        .facts
+        .get(on)
+        .is_some_and(|r| sse_trigger::mount::mount_of(r).is_some())
+        || turned_with(st, on, at_s).is_some()
+    {
+        return Ok(None);
+    }
+    let there = b.come.map_or(at_s, |c| {
+        sse_trigger::stand::Coming { from_s: at_s, ..c }.there_s()
+    });
+    let Some(s) =
+        sse_trigger::mount::heading_given(st, on, given, at_s).and_then(|h| h.spin(there))
+    else {
+        return Ok(None);
+    };
+    let p = paired(
+        b,
+        ends,
+        made,
+        mass_under(st, on),
+        mass_under(st, held),
+        there,
+    )
+    .joined(there, s.hz, s.axis);
+    p.check()?;
+    Ok(Some(p))
+}
+
+/// How the two stand at `t`, the held one first, for a release.
+pub(crate) fn swung(p: &Pair, t: i64) -> [Swung; 2] {
+    let (on, held) = p.stands(t);
+    let hz = p.hz(t);
+    let turn = p.axis.filter(|_| hz > 0.0).map(|k| (k, hz));
+    let between = sub(held.middle_m, on.middle_m);
+    let whole = p.on.mass_kg + p.held.mass_kg;
+    let docked = p.line_m(t) == 0.0;
+    let put = |s: &Stands, out: V3, other_kg: f64| Swung {
+        at_m: s.middle_m,
+        axes: Axes(s.axes),
+        v_m_s: s.v_m_s,
+        out,
+        turn,
+        push_share: if docked { other_kg / whole } else { 0.0 },
+    };
+    [
+        put(&held, between, p.on.mass_kg),
+        put(&on, scale(between, -1.0), p.held.mass_kg),
+    ]
+}
+
+/// The mass of `c` and all it carries, when every one has a mass on the record.
+fn mass_under(st: &ChronicleState, c: &Address) -> Option<f64> {
+    let mut sum = st
+        .get(c, sse_trigger::split::MASS)
+        .and_then(|v| serde_json::to_value(v).ok()?.as_f64())?;
+    for (k, _) in sse_trigger::mount::carried_by(st, c) {
+        sum += mass_under(st, &k)?;
+    }
+    Some(sum)
+}
+
+/// `held`'s line told something new at a second: how it then is, and the
+/// heading its carrier takes. Two that begin to turn do so about the pole of
+/// their orbit, the way a spin keeps by itself, and are held against the stars.
+pub(crate) fn line_told(
+    record: &Chronicle,
+    root: &Address,
+    st: &ChronicleState,
+    held: &Address,
+    ask: &LineAsk,
+    eph: Option<&dyn Ephemeris>,
+) -> Result<LineTold, String> {
+    let t = ask.at_s;
+    let row = st
+        .facts
+        .get(held)
+        .ok_or_else(|| format!("{held} is not in the universe at that time"))?;
+    let m = sse_trigger::mount::mount_of(row)
+        .ok_or_else(|| format!("{held} is not held by anything; attach it first"))?;
+    let on: Address =
+        m.on.parse()
+            .map_err(|_| format!("{held} is held by {:?}, not an address", m.on))?;
+    let up = st.facts.get(&on);
+    if up.is_some_and(|r| sse_trigger::mount::mount_of(r).is_some()) {
+        return Err(format!(
+            "{on} is held by another craft; a line is let out from one that is free"
+        ));
+    }
+    let left_s = m.berth.map_or(0.0, |b| b.left_s(t));
+    if left_s > 0.0 {
+        return Err(format!(
+            "{held} is still coming in to {on}, {left_s:.0} s to go; let line out once it is there"
+        ));
+    }
+    let mut notes = vec![];
+    let had = line_of(st, held);
+    let mut heading = None;
+    let mut pair = match (had, m.berth) {
+        (Some(p), _) => p,
+        (None, Some(b)) => {
+            let ends = ask.ends.clone().ok_or_else(|| {
+                "ends: how both craft are built is needed when line is first let out".to_string()
+            })?;
+            let made = ask
+                .made
+                .clone()
+                .ok_or_else(|| "made: what the line is made of is needed".to_string())?;
+            let mine = mass_under(st, held);
+            let rest = mass_under(st, &on).zip(mine).map(|(all, k)| all - k);
+            let p = paired(&b, ends, made, rest, mine, t);
+            // A carrier that turned by itself carries the other round with it already.
+            match sse_trigger::mount::heading_now(st, &on, t).filter(|h| h.turn.is_some()) {
+                Some(h) => {
+                    let s = h.spin(t).ok_or("the carrier's turn is no turn")?;
+                    heading = Some(h.still(t));
+                    p.joined(t, s.hz, s.axis)
+                }
+                None => p,
+            }
+        }
+        (None, None) => {
+            return Err(format!(
+                "{held} was attached without its place on {on} being measured; attach it again"
+            ))
+        }
+    };
+    if let Some(made) = &ask.made {
+        pair.made = made.clone();
+    }
+    pair.check()?;
+    if let Some(to) = ask.let_out_m {
+        pair = pair.let_out(t, to, ask.over_s);
+    }
+    if let Some(rpm) = ask.rpm {
+        if !(rpm.is_finite() && rpm >= 0.0) {
+            return Err("rpm must be zero or more".into());
+        }
+        let now = sse_trigger::mount::heading_now(st, &on, t);
+        let mut pole = [0.0, 0.0, 1.0];
+        if let (Some(h), Some(e)) = (now.filter(|_| pair.axis.is_none()), eph) {
+            if let Some((r, v, at_body)) = about(record, root, &on, t, e) {
+                let own = h.axes().ok_or("the carrier's heading is no direction")?;
+                let hold = |of: &str| heading_frame(of, r, v, at_body);
+                if let (Some((f, _)), Some((orbit, _))) = (hold(h.of.word()), hold("orbit")) {
+                    let sky = own.0.map(|a| {
+                        [0, 1, 2].map(|i| f[0][i] * a[0] + f[1][i] * a[1] + f[2][i] * a[2])
+                    });
+                    pole = sky.map(|a| dot(a, orbit[2]));
+                    heading = Some(Heading {
+                        of: HeldTo::Sky,
+                        x: sky[0],
+                        y: sky[1],
+                        turn: None,
+                    });
+                }
+            }
+        }
+        if heading.is_none() && pair.axis.is_none() {
+            notes.push("no orbit to read, so they turn about the carrier's own upright".into());
+        }
+        pair = pair.turn(t, rpm, ask.over_s, pole);
+    }
+    pair.check()?;
+    let end = pair.figures_in_the_end(t);
+    if end.pull_n > end.strength_n {
+        notes.push(format!(
+            "the line would part: it is pulled with {} N and holds {} N",
+            sse_core::math::round(end.pull_n),
+            sse_core::math::round(end.strength_n)
+        ));
+    }
+    Ok(LineTold {
+        pair,
+        heading,
+        notes,
+    })
+}
+
+/// Where `c` is about its world at `t_s` and how it moves, with where that world is from its star.
+fn about(
+    record: &Chronicle,
+    root: &Address,
+    c: &Address,
+    t_s: i64,
+    eph: &dyn Ephemeris,
+) -> Option<(V3, V3, V3)> {
+    let (_, log, _) = root_piece(record, root, c, t_s)?;
+    let (log, _) = log.solved(eph, parking_radii(), None);
+    let at = log.at(t_s, eph);
+    let (rb, vb, _) = eph.body(at.with.as_deref()?, Instant::seconds(t_s))?;
+    Some((sub(at.r_m?, rb), sub(at.v_m_s?, vb), rb))
 }
 
 /// How far apart and how fast two constructs were at `t_s`, by their logs.
@@ -1035,6 +1393,70 @@ fn aloft_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
     Some(a)
 }
 
+/// Where something in orbit is about the world it circles, and how it moves
+/// about it (UR8): what a picture of the two together is placed by, whatever
+/// scale the rest of the system is drawn to.
+fn near_json(
+    at: &sse_nav::flightlog::At,
+    with: Option<&str>,
+    at_s: i64,
+    eph: &dyn Ephemeris,
+) -> Option<serde_json::Value> {
+    let (r, v) = (at.r_m?, at.v_m_s?);
+    let (rb, vb, _) = eph.body(with?, Instant::seconds(at_s))?;
+    Some(serde_json::json!({ "r_m": sub(r, rb), "v_m_s": sub(v, vb) }))
+}
+
+/// Rows of a pair's motion a picture is handed while something changes.
+const LINE_ROWS: usize = 65;
+
+/// Two craft on a line as a picture needs them: what they turn about, how
+/// they hang and how far round they are from now until nothing changes, and
+/// the figures now.
+fn line_json(p: &Pair, at_s: i64) -> serde_json::Value {
+    serde_json::json!({
+        "centre_m": p.centre_m(),
+        "axis": p.axis.unwrap_or([0.0, 0.0, 1.0]),
+        "motion": p.motion(at_s, LINE_ROWS),
+        "figures": p.figures(at_s),
+        "made": p.made,
+        "to": { "line_m": p.line.to, "left_s": p.left_s(at_s) },
+    })
+}
+
+/// How long a burn the log keeps as an instant may take, each side of it, for its engines to be looked at.
+const KICK_LOOK_S: i64 = 3 * 3600;
+
+/// What a picture of a craft under way is made from (TV12): the world it is
+/// still beside, or the star (`near`, by `sse_nav::push::beside`), and
+/// whether its engines burn (`burn`: how hard, as a share of full, and the
+/// way they push it). A burn between two arcs is given as `kick`, for the
+/// caller to time by the ship's own thrust.
+fn flying_json(
+    v: &mut serde_json::Value,
+    log: &FlightLog,
+    at: &sse_nav::flightlog::At,
+    at_s: i64,
+    eph: &dyn Ephemeris,
+) {
+    use sse_nav::push;
+    let Some((i, p)) = log.piece_at(at_s) else {
+        return;
+    };
+    if at.kind == "course" {
+        let w = push::beside(log, i, at.r_m.unwrap_or_default(), at_s, eph);
+        if let Some(mut n) = near_json(at, Some(&w), at_s, eph) {
+            n["with"] = w.into();
+            v["near"] = n;
+        }
+    }
+    if let Some(b) = push::push_at(p, at_s, eph) {
+        v["burn"] = serde_json::json!({ "throttle": 1.0, "along": b.along });
+    } else if let Some(k) = log.kick_near(at_s, KICK_LOOK_S, eph) {
+        v["kick"] = serde_json::json!({ "at_s": k.at_s, "dv_m_s": k.dv_m_s, "along": k.along });
+    }
+}
+
 /// Whether a read says the craft is somewhere in its log's span (not before it, gone or unlogged).
 fn flying(kind: &str) -> bool {
     !matches!(kind, "before" | "gone" | "unlogged")
@@ -1065,6 +1487,10 @@ pub(crate) fn ships_at(
     let logged = flights::logged(u.record.events(), &root);
     // A craft taken back (Undo) is nowhere, whatever its log says.
     let state = (!logged.is_empty()).then(|| u.chronicle.state_at(UniverseTime::seconds(i64::MAX)));
+    // What each holds to and is held by, as of the moment asked.
+    let then = state
+        .is_some()
+        .then(|| u.chronicle.state_at(UniverseTime::seconds(at_s)));
     for c in logged {
         let cs = c.to_string();
         if shown.is_some_and(|s| !s.contains(&cs))
@@ -1076,6 +1502,8 @@ pub(crate) fn ships_at(
         }
         let log = record_solved(u, &c, key, &eph);
         let mut at = log.at(at_s, &eph);
+        // What a held craft is carried round: its compound's root's own answer.
+        let mut round = None;
         if at.r_m.is_none() {
             // Docked or mounted: where its carrier is (CM2).
             let up = log
@@ -1086,6 +1514,7 @@ pub(crate) fn ships_at(
                 let there = l.at(at_s, &eph);
                 at.r_m = there.r_m;
                 at.v_m_s = there.v_m_s;
+                round = Some(there);
             }
         }
         if !flying(&at.kind) {
@@ -1099,6 +1528,56 @@ pub(crate) fn ships_at(
             }
             if let Some(a) = log.piece_at(at_s).and_then(|(_, p)| aloft_json(p, at_s)) {
                 v["aloft"] = a;
+            }
+            if at.kind == "orbit" && !stood {
+                if let Some(n) = near_json(&at, at.with.as_deref(), at_s, &eph) {
+                    v["near"] = n;
+                }
+            }
+            flying_json(&mut v, &log, &at, at_s, &eph);
+            if let Some(there) = round.filter(|t| {
+                t.kind == "orbit" && !t.with.as_deref().is_some_and(|w| eph.stood_in(w))
+            }) {
+                if let Some(mut n) = near_json(&there, there.with.as_deref(), at_s, &eph) {
+                    n["with"] = there.with.clone().into();
+                    v["near"] = n;
+                }
+            }
+            let row = then.as_ref().and_then(|st| st.facts.get(&c));
+            if let Some(m) = row.and_then(sse_trigger::mount::mount_of) {
+                v["held"] = serde_json::json!({ "on": m.on, "port": m.port, "own_port": m.own_port, "berth": m.berth.map(|b| b.made()) });
+                let left_s = m.berth.map_or(0.0, |b| b.left_s(at_s));
+                if let Some((b, way)) = m
+                    .berth
+                    .zip(m.berth.and_then(|b| b.come))
+                    .filter(|_| left_s > 0.0)
+                {
+                    v["held"]["come"] = serde_json::json!({
+                        "motion": b.motion(at_s, LINE_ROWS),
+                        "axis": way.turn.map_or([0.0, 0.0, 1.0], |t| t.axis),
+                        "left_s": left_s,
+                    });
+                    // What the two will turn about once it is there.
+                    if let Some(p) = then.as_ref().and_then(|st| line_of(st, &c)) {
+                        v["held"]["come"]["about_m"] = serde_json::json!(p.centre_m());
+                    }
+                }
+                if let Some(p) = then.as_ref().and_then(|st| line_now(st, &c, at_s)) {
+                    v["held"]["line"] = line_json(&p, at_s);
+                }
+            } else if let Some(h) = then
+                .as_ref()
+                .and_then(|st| sse_trigger::mount::heading_now(st, &c, at_s))
+            {
+                v["heading"] = serde_json::to_value(h).expect("plain");
+                if let Some(t) = &h.turn {
+                    // As it stands at the moment asked, so no date goes with it.
+                    v["heading"]["turn"] = serde_json::json!({ "hz": t.hz, "axis": t.axis });
+                    if t.over_s > 0.0 {
+                        v["heading"]["turn"]["from_hz"] = t.from_hz.into();
+                        v["heading"]["turn"]["over_s"] = t.over_s.into();
+                    }
+                }
             }
             ships.push(v);
         } else {
@@ -1262,7 +1741,7 @@ impl crate::Kernel {
 /// The stage a piece puts a craft in, for the flight computer: parked,
 /// landed, docked or mounted at a place; coasting, burning or falling in
 /// for its capture between places; between the stars; gone.
-fn stage(p: &Piece, t_s: i64) -> &'static str {
+fn stage(p: &Piece, t_s: i64, eph: &dyn Ephemeris) -> &'static str {
     match &p.state {
         State::Orbit { .. } => {
             if stage_of_orbit(p) == Some(true) {
@@ -1277,16 +1756,7 @@ fn stage(p: &Piece, t_s: i64) -> &'static str {
             {
                 "before_capture"
             }
-            Course::Torch { burn_s, .. } => {
-                let into = (t_s - p.from_s) as f64;
-                let left = p.to_s.map_or(f64::INFINITY, |e| (e - t_s) as f64);
-                if into < *burn_s || left < *burn_s {
-                    "burning"
-                } else {
-                    "coasting"
-                }
-            }
-            Course::Spiral { .. } => "burning",
+            _ if sse_nav::push::push_at(p, t_s, eph).is_some() => "burning",
             _ => "coasting",
         },
         State::Landed { .. } => "landed",
@@ -1338,7 +1808,7 @@ pub(crate) fn now(
         }
     }
     let stage: String = match piece {
-        Some((_, p)) => stage(p, at_s).into(),
+        Some((_, p)) => stage(p, at_s, &eph).into(),
         None => at.kind.clone(),
     };
     let mut v = serde_json::to_value(&at).expect("plain");

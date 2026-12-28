@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `arms.rs` (GA1, AM2) | A barred galaxy's arms are its disc's own and no others: the two that a bar drives from its ends are not worked out | With discs of their real size nearly every large galaxy here has a bar, and its own disc often makes four faint arms where a barred galaxy usually shows two strong ones (Smith et al. 2026 find 60 to 70% two-armed). The check asks for two or three arms in two of five | Two arms driven by the bar at its own turning, as strong as the bar's pull (with the bar's length and turning, `GA1-bar-length`) | open; the next piece of the bars |

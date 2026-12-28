@@ -20,7 +20,7 @@ years crates/sse-cosmos/src/epochs.rs 15
 years crates/sse-cosmos/src/event_tree.rs 8
 years crates/sse-cosmos/src/events.rs 171
 years crates/sse-cosmos/src/feed.rs 67
-years crates/sse-cosmos/src/galaxy.rs 52
+years crates/sse-cosmos/src/galaxy.rs 48
 years crates/sse-cosmos/src/galaxy_events.rs 19
 years crates/sse-cosmos/src/glow_mix.rs 3
 years crates/sse-cosmos/src/haloes.rs 4
@@ -28,10 +28,10 @@ years crates/sse-cosmos/src/home.rs 11
 years crates/sse-cosmos/src/infall.rs 50
 years crates/sse-cosmos/src/model.rs 26
 years crates/sse-cosmos/src/nucleus.rs 49
-years crates/sse-cosmos/src/origin.rs 60
+years crates/sse-cosmos/src/origin.rs 53
 years crates/sse-cosmos/src/patch.rs 77
 years crates/sse-cosmos/src/remains.rs 22
-years crates/sse-cosmos/src/rings.rs 29
+years crates/sse-cosmos/src/rings.rs 20
 years crates/sse-cosmos/src/scenario.rs 22
 years crates/sse-cosmos/src/sky.rs 14
 years crates/sse-cosmos/src/slot.rs 18
@@ -145,8 +145,8 @@ years crates/sse-surface/src/wear.rs 50
 years crates/sse-surface/src/weathering.rs 6
 years crates/sse-time/src/aged_pairs.rs 10
 years crates/sse-time/src/binary.rs 5
-years crates/sse-time/src/branch.rs 18
-years crates/sse-time/src/epoch.rs 30
+years crates/sse-time/src/branch.rs 17
+years crates/sse-time/src/epoch.rs 29
 years crates/sse-time/src/flow.rs 31
 years crates/sse-time/src/generated.rs 18
 years crates/sse-time/src/neutron_star.rs 38
