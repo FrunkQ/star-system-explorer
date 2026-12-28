@@ -25,7 +25,9 @@ and hold every row to the contract. Nobody edits a list of ops by hand any more.
    - one cost class: `trivial`, `light`, `medium` or `heavy`;
    - the doc comment is required (a missing one is a compile error): its first paragraph is
      the op's line in `hello` and in `packages/contracts/src/generated/commands.md`. Each
-     field's own `///` comment becomes that argument's description;
+     field's own `///` comment becomes that argument's description. The browser kernel reads both from
+     `packages/contracts/src/generated/op-notes.json`, which the kernel's tests write: commit it with the rest of
+     that folder;
    - `reads` if it changes nothing a later call can see (the stack, the chronicle, the record,
      branches, look-aheads, jobs), else `writes`. An op whose write depends on an argument
      (`apply: true`) is `writes`, with `writes_when = "apply"` naming that field (without it

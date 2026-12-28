@@ -100,7 +100,7 @@ test("through a real kernel worker: ops are named, the kernel's own time and mem
 
 test("PF2: every engine scenario has one bench chunk, and the bench's sums and comparisons hold", async () => {
   const bench = await import("../../../tests/harness/bench.js");
-  const lib = readFileSync(new URL("crates/sse-wasm/src/lib.rs", root), "utf8");
+  const lib = readFileSync(new URL("crates/sse-harness-wasm/src/lib.rs", root), "utf8");
   const names = [...lib.matchAll(/^\s+"([a-z-]+)" => \|/gm)].map((m) => m[1]!);
   assert.ok(names.length >= 38, `found ${names.length} scenarios`);
   const listed = PERF_CHUNKS.chunks.flatMap((c) => c.bench ?? []);
