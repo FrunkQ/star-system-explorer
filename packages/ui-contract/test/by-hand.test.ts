@@ -8,6 +8,7 @@ import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
 import { commitFields, undoEdit } from "../src/edit.ts";
 import { poisFromPlaces } from "../src/points-of-interest.ts";
+import { tableOf } from "../src/known.ts";
 import { bearingTo, drawAt, firstHeightKm, freeBerth, mapPointAt, nearestPlaced, parkPiece, placedFormation, placeWords, pointNear, positionEdits, putConstructs, SCATTER_MOST, scatterSpots, spotBeside, starAloneSave, templatesFor, type ConstructPlace } from "../src/by-hand.ts";
 import { layoutSystems, readCampaignSystems } from "../src/your-systems.ts";
 import { constant } from "../src/sheet.ts";
@@ -109,7 +110,7 @@ test("afloat in a world's air: one log piece at a pressure and a place, and word
 test("through the kernel: a system placed on the map, its star alone placed beside it, a station parked round its star", async () => {
   const k = nodeKernel();
   try {
-    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, [pack("base-physics"), pack("base-time"), pack("near-future")]);
+    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, [pack("base-physics"), pack("base-time"), pack("near-future"), JSON.parse(readFileSync(new URL("../../shell/src/documents/kestrel.player-data.pack.json", import.meta.url), "utf8"))]);
     const ws = plainWorkspace();
     const at = { x: 3, y: -4, z: 0.5 };
     // The typed name seeds the system. About one Sun-like disc in six leaves belts and no planets (4 of 24 names,
@@ -222,6 +223,14 @@ test("through the kernel: a system placed on the map, its star alone placed besi
     assert.deepEqual([...(await stands()).keys()].sort(), ["Halden base", "Halden pad"]);
     await undoEdit(s, ws);
     assert.equal((await stands()).size, 0, "one Undo takes both back");
+    // A thing only the game master knows of: its place and itself are hidden from the table, and nothing else is.
+    const quiet = await putConstructs(s, ws, { name: "Orme", set: [{ from: design("landing-pad"), name: "Orme pad", at: spot }, { from: design("ground-base"), name: "Orme find", at: { ...w, ground: spotBeside({ lat_deg: 4, lon_deg: 20 }, radius_m, 70, 45) }, gm_only: true }], since_present_s: when });
+    assert.ok(quiet.ok, JSON.stringify(quiet));
+    const rung = async (a: string) => {
+      const r = await s.knownTo(a);
+      return r.ok ? tableOf(r.value)?.rung : r.message;
+    };
+    for (const [pad, find] of [quiet.made, quiet.places]) assert.deepEqual([await rung(pad!), await rung(find!)], ["long-range", "gm-only"]);
   } finally {
     await k.close();
   }
@@ -245,4 +254,13 @@ test("a second craft on one orbit is parked beside the first, not in it", () => 
   const apart = (p: number, q: number) => Math.hypot(...at(p).map((x, i) => x - at(q)[i]!));
   assert.ok(apart(30, second) > 2900 && apart(30, second) < 4000, `${apart(30, second)} m`);
   assert.ok(apart(second, third) > 2900 && apart(30, third) > 5000);
+});
+
+test("a thing on the ground carries the parts its packs bring, and leaves out the parts every page has", async () => {
+  const { packPartsOf } = await import("../../views/surface/src/built-here.ts");
+  const p = (id: string, ids: string[], name: string) => ({ id, provides: { other: { palette: { parts: ids.map((x) => ({ id: x, name })) } } } });
+  const session = { stack: () => ({ base: [p("sse.base-parts", ["slab", "truss"], "base"), p("a", ["ring", "spare"], "old"), p("b", ["ring"], "new")] }) } as never;
+  const got = packPartsOf(session, { parts: [{ part: "slab" }, { part: "ring" }, { part: "ring" }] });
+  assert.deepEqual(got.map((x) => [x.id, x.name]), [["ring", "new"]]);
+  assert.deepEqual(packPartsOf(session, null), []);
 });

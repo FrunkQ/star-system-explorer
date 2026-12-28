@@ -1,0 +1,110 @@
+{
+ "about": "Apollo 11's rocket as it flew, every mass and engine figure from its flight evaluation report (NASA MPR-SAT-FE-69-9, https://www.ibiblio.org/apollo/Documents/lvfea-AS506-Apollo11.pdf): tables 20-1, 20-3 and 20-5 for the masses, figure 5-3 for the first stage's thrust and impulse on the pad and high up, sections 6.3 and 7.3 for the upper stages. The climb's tests fly it; the pack's own Saturn V keeps its own figures.",
+ "rocket": {
+  "name": "Saturn V, Apollo 11",
+  "length_m": 110.6,
+  "width_m": 10.06,
+  "payload_kg": 47632,
+  "tapers": [
+   {
+    "from_m": 0,
+    "to_m": 3.9,
+    "length_m": 3.4
+   },
+   {
+    "from_m": 3.9,
+    "to_m": 6.6,
+    "length_m": 8.5
+   },
+   {
+    "from_m": 6.6,
+    "to_m": 10.06,
+    "length_m": 5.6
+   }
+  ],
+  "stages": [
+   {
+    "name": "S-IC",
+    "dry_kg": 164995,
+    "propellant_kg": 2110673,
+    "length_m": 42.1,
+    "width_m": 10.06,
+    "engines": [
+     {
+      "count": 4,
+      "thrust_n": 6860000.0,
+      "isp_s": 264.7,
+      "vacuum_thrust_n": 7880000.0,
+      "vacuum_isp_s": 304.0,
+      "exit_width_m": 3.53
+     },
+     {
+      "count": 1,
+      "thrust_n": 6860000.0,
+      "isp_s": 264.7,
+      "vacuum_thrust_n": 7880000.0,
+      "vacuum_isp_s": 304.0,
+      "exit_width_m": 3.53,
+      "stop_s": 134.9
+     }
+    ]
+   },
+   {
+    "name": "S-II",
+    "dry_kg": 47099,
+    "propellant_kg": 436142,
+    "length_m": 24.8,
+    "width_m": 10.06,
+    "gap_s": 4.0,
+    "engines": [
+     {
+      "count": 4,
+      "vacuum_thrust_n": 1028300.0,
+      "vacuum_isp_s": 423.2,
+      "exit_width_m": 2.01,
+      "ease": {
+       "after_s": 332.0,
+       "share": 0.753,
+       "vacuum_isp_s": 427.0
+      }
+     },
+     {
+      "count": 1,
+      "vacuum_thrust_n": 1028300.0,
+      "vacuum_isp_s": 423.2,
+      "exit_width_m": 2.01,
+      "stop_s": 294.5
+     }
+    ],
+    "sheds": [
+     {
+      "name": "the ring between the stages",
+      "mass_kg": 3982,
+      "after_s": 26.0
+     },
+     {
+      "name": "the escape tower",
+      "mass_kg": 4042,
+      "after_s": 32.0
+     }
+    ]
+   },
+   {
+    "name": "S-IVB",
+    "dry_kg": 14000,
+    "propellant_kg": 104939,
+    "length_m": 18.7,
+    "width_m": 6.6,
+    "gap_s": 6.0,
+    "engines": [
+     {
+      "count": 1,
+      "vacuum_thrust_n": 910000.0,
+      "vacuum_isp_s": 429.8,
+      "exit_width_m": 2.01
+     }
+    ]
+   }
+  ]
+ }
+}

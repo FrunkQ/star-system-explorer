@@ -38,4 +38,4 @@ is on the PC's list). Golden: `areas/compound.jsonl` gains four lines; no other 
 - A berth is measured once. If either craft changes state while joined and its middle moves, the picture moves by as much.
 - One craft's shadow falls on the other only where it is inside the ball its own shadow picture covers.
 - A held craft's push is the settings' own; the card has no field for it.
-- AT2: the let-out line between two craft, a shared spin about the real centre of mass, line tension, and parting while turning.
+- The let-out line, the shared spin and parting while turning are AT2 (`AT2-two-ships-on-one-line.md`).

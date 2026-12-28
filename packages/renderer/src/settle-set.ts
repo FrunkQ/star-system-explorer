@@ -4,10 +4,12 @@
 // such ground near leaves the thing where the set puts it, and says so.
 import { POI_SCAN, sayNumber, spotBeside, type DesignGroup, type GroundSpot, type ViewSession } from "../../ui-contract/src/index.ts";
 import { RIVER_BANK_SLOPE, type River } from "./ground-rivers.ts";
+import { settleDam, type DamWork } from "./settle-dam.ts";
+import { PEAKS_REACH, peaksRound } from "./settle-peaks.ts";
 import { floorFromRefusal, heightAt, patchKeys, readPatch, type Patch } from "./surface-patch.ts";
 
 type Thing = DesignGroup["things"][number];
-export type SetReader = Pick<ViewSession, "groundCharacter" | "surfaceTilesAt">;
+export type SetReader = Pick<ViewSession, "groundCharacter" | "surfaceTilesAt" | "readDams">;
 
 /** Room left between a river's bank and the middle of the thing beside it, m: a station's slab and a way round it. */
 export const BANK_ROOM_M = 60;
@@ -32,23 +34,25 @@ interface Reach {
   b: [number, number];
   /** From the river's middle to where its banks meet the ground, m. */
   half_m: number;
+  /** The ground its banks meet, m. */
+  bank_m: number;
 }
 
-function reachesOf(rivers: readonly River[], at: GroundSpot, radius_m: number): Reach[] {
+export function reachesOf(rivers: readonly River[], at: GroundSpot, radius_m: number): Reach[] {
   const out: Reach[] = [];
   for (const r of rivers) {
     if (r.state !== "flowing") continue;
     for (let i = 0; i + 1 < r.vertices.length; i++) {
       const [p, q] = [r.vertices[i]!, r.vertices[i + 1]!];
       const half = (v: typeof p) => v.channel_width_m / 2 + Math.max(0, v.bank_m - (v.z_m - v.depth_m)) / RIVER_BANK_SLOPE;
-      out.push({ a: metresFrom(at, p, radius_m), b: metresFrom(at, q, radius_m), half_m: Math.max(half(p), half(q)) });
+      out.push({ a: metresFrom(at, p, radius_m), b: metresFrom(at, q, radius_m), half_m: Math.max(half(p), half(q)), bank_m: Math.max(p.bank_m, q.bank_m) });
     }
   }
   return out;
 }
 
 /** The nearest point of a reach to a point, and how far off it is. */
-function nearestOn(r: Reach, x: number, y: number): { x: number; y: number; d: number } {
+export function nearestOn(r: Reach, x: number, y: number): { x: number; y: number; d: number } {
   const [ex, ey] = [r.b[0] - r.a[0], r.b[1] - r.a[1]];
   const l2 = ex * ex + ey * ey;
   const t = l2 > 0 ? Math.min(1, Math.max(0, ((x - r.a[0]) * ex + (y - r.a[1]) * ey) / l2)) : 0;
@@ -202,7 +206,7 @@ export async function craterNear(k: Pick<SetReader, "surfaceTilesAt">, system: s
 /** How far a crater is looked for, in the widest rims looked for. */
 const CRATER_WITHIN = 4;
 
-async function patchRound(k: Pick<SetReader, "surfaceTilesAt">, system: string, body: string, at: GroundSpot, radius_m: number, half_m: number, n = 81): Promise<Patch | null> {
+export async function patchRound(k: Pick<SetReader, "surfaceTilesAt">, system: string, body: string, at: GroundSpot, radius_m: number, half_m: number, n = 81): Promise<Patch | null> {
   let level = FINE_LEVEL;
   // On a small world, or over a wide patch, a coarser level covers it in one ask.
   while (level > 0 && patchKeys(at.lat_deg, at.lon_deg, half_m, level, radius_m).length > TILES_AN_ASK) level--;
@@ -223,7 +227,11 @@ const RIVERS_ONLY = { ...POI_SCAN, min_size_m: POI_SCAN.radius_m };
 export async function nearestRiver(k: Pick<SetReader, "groundCharacter">, system: string, body: string, radius_m: number, at: GroundSpot): Promise<{ at: GroundSpot; off_m: number } | null> {
   const r = await k.groundCharacter({ system, body, tiles: [], site: { lat_deg: at.lat_deg, lon_deg: at.lon_deg, ...RIVERS_ONLY } });
   if (!r.ok) return null;
-  const near = reachesOf((r.ground.rivers ?? []) as River[], at, radius_m)
+  return nearestReach((r.ground.rivers ?? []) as River[], at, radius_m);
+}
+
+function nearestReach(rivers: readonly River[], at: GroundSpot, radius_m: number): { at: GroundSpot; off_m: number } | null {
+  const near = reachesOf(rivers, at, radius_m)
     .map((x) => nearestOn(x, 0, 0))
     .sort((a, b) => a.d - b.d)[0];
   return near ? { at: spotBeside(at, radius_m, near.x, near.y), off_m: near.d } : null;
@@ -236,12 +244,44 @@ export async function roughestNear(k: Pick<SetReader, "surfaceTilesAt">, system:
 }
 
 /** Each thing's spot on the ground (null for one in orbit), and what was moved or could not be, in words. */
-export async function settleSet(k: SetReader, system: string, body: string, radius_m: number, at: GroundSpot, things: readonly Thing[]): Promise<{ spots: (GroundSpot | null)[]; says: string[] }> {
+export async function settleSet(k: SetReader, system: string, body: string, radius_m: number, at: GroundSpot, group: Pick<DesignGroup, "things" | "dam">): Promise<{ spots: (GroundSpot | null)[]; says: string[]; works: DamWork[] }> {
+  const { things } = group;
+  let works: DamWork[] = [];
+  let byDam: Map<Thing, GroundSpot> | null = null;
   const says: string[] = [];
   const km = (m: number) => (m >= 1000 ? `${sayNumber(m / 1000, 2)} km` : `${sayNumber(m, 2)} m`);
   const down = things.filter((t) => !t.height_km);
   let [e, n] = [0, 0];
   let across: [number, number] | null = null;
+  // A dam takes the set to its valley and turns it with the river: what is by nothing there goes with whichever of the
+  // things on the flood plain it is closest to (else with the one at the wall's end), turned as that is.
+  let turned: ((t: Thing) => GroundSpot) | null = null;
+  const end = group.dam ? down.findIndex((t) => t.near === "dam") : -1;
+  if (end >= 0) {
+    const w = down[end]!;
+    const mid = spotBeside(at, radius_m, w.east_m, w.north_m);
+    const r = await k.groundCharacter({ system, body, tiles: [], site: { lat_deg: mid.lat_deg, lon_deg: mid.lon_deg, ...RIVERS_ONLY } });
+    const rivers = r.ok ? ((r.ground.rivers ?? []) as River[]) : [];
+    const near = nearestReach(rivers, mid, radius_m);
+    const d = near ? await settleDam(k, system, body, radius_m, near.at, group, rivers) : { why: "no river runs near" };
+    if ("why" in d) says.push(`${group.dam!.name} could not be built: ${d.why}`);
+    else {
+      works = d.works;
+      byDam = d.spots;
+      const plain = [...d.spots.keys()].filter((t) => t.near === "flood plain");
+      if (plain.length) says.push(`${plain.map((t) => t.name).join(" and ")} on the flood plain below ${group.dam!.name}`);
+      const moved = Math.hypot(...metresFrom(mid, d.spots.get(w)!, radius_m));
+      if (moved > SAME_M) says.push(`moved ${km(moved)} so that ${w.name} is at the end of ${group.dam!.name}`);
+      const off = (t: Thing, q: Thing) => Math.hypot(t.east_m - q.east_m, t.north_m - q.north_m);
+      turned = (t) => {
+        const q = t.near === "hills" ? w : ([...plain].sort((a, b) => off(t, a) - off(t, b))[0] ?? w);
+        const home = d.spots.get(q)!;
+        const f = ((home.faces_deg ?? 0) * Math.PI) / 180;
+        const [x, y] = [t.east_m - q.east_m, t.north_m - q.north_m];
+        return { ...spotBeside(home, radius_m, x * Math.cos(f) + y * Math.sin(f), -x * Math.sin(f) + y * Math.cos(f)), faces_deg: home.faces_deg ?? 0 };
+      };
+    }
+  }
   const bank = down.findIndex((t) => t.near === "river");
   if (bank >= 0) {
     const w = down[bank]!;
@@ -261,17 +301,23 @@ export async function settleSet(k: SetReader, system: string, body: string, radi
       spots.push(null);
       continue;
     }
+    const dammed = byDam?.get(t);
+    if (dammed) {
+      spots.push(dammed);
+      continue;
+    }
     if (t.near === "far bank" && across) {
       spots.push(spotBeside(at, radius_m, across[0], across[1]));
       continue;
     }
-    const spot = spotBeside(at, radius_m, t.east_m + e, t.north_m + n);
-    if (t.near !== "hills") {
-      spots.push(spot);
-      continue;
-    }
-    const rough = await roughestNear(k, system, body, spot, radius_m);
-    spots.push(rough ? spotBeside(spot, radius_m, rough.x, rough.y) : spot);
+    const buried = t.buried !== undefined ? { buried: t.buried } : {};
+    const spot = turned ? turned(t) : spotBeside(at, radius_m, t.east_m + e, t.north_m + n);
+    const rough = t.near === "hills" ? await roughestNear(k, system, body, spot, radius_m) : null;
+    const faces = ((spot.faces_deg ?? 0) + (t.faces_deg ?? 0)) % 360;
+    const stands = rough ? spotBeside(spot, radius_m, rough.x, rough.y) : spot;
+    spots.push({ ...stands, ...(turned || t.faces_deg !== undefined ? { faces_deg: faces } : {}), ...buried });
+    const round = t.peaks ? await patchRound(k, system, body, stands, radius_m, PEAKS_REACH * t.peaks.off_m) : null;
+    if (round) works = [...works, ...peaksRound(round, stands, faces, t.peaks!, radius_m)];
   }
-  return { spots, says };
+  return { spots, says, works };
 }

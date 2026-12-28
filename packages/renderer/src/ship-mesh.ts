@@ -136,8 +136,21 @@ function prismBody(b: Builder, p: Piece, o: NonNullable<Piece["prism"]>, panel: 
     const [d, e] = [at(p.x1, o.head[i]!), at(p.x1, o.head[(i + 1) % n]!)];
     const [m0, m1] = [between(walls[i]!, walls[(i + n - 1) % n]!), between(walls[i]!, walls[(i + 1) % n]!)];
     const wide = Math.hypot(c[1] - a[1], c[2] - a[2]);
+    const k = (i + 1) % n;
     const vert = (q: [number, number, number], m: readonly number[], u: number, v: number) => b.vert(q[0], q[1], q[2], m[0]!, m[1]!, m[2]!, u / panel, v / panel);
-    const v = [vert(a, m0, 0, run), vert(c, m1, 0, run + wide), vert(e, m1, p.x1 - p.x0, run + wide), vert(d, m0, p.x1 - p.x0, run)];
+    // A flat wall is laid out as it lies, or one that tapers has its two halves drawn out differently and a brushed metal
+    // shines on one alone. Walls that are one curve, or facets of a skin that is, run on from each other.
+    const w = walls[i]!;
+    const side = Math.hypot(w[1]!, w[2]!);
+    const round = !!o.skin || side < 1e-6 || m0 !== w || m1 !== w;
+    type Lie = [number, number];
+    const lie = (q: [number, number, number]): Lie => {
+      const [y, z] = [q[1] - a[1], q[2] - a[2]];
+      const out = (y * w[1]! + z * w[2]!) / side;
+      return [(q[0] - a[0]) * side - out * w[0]!, run + (z * w[1]! - y * w[2]!) / side];
+    };
+    const [ua, uc, ue, ud]: [Lie, Lie, Lie, Lie] = round ? [[0, run], [0, run + wide], [p.x1 - p.x0, run + wide], [p.x1 - p.x0, run]] : [lie(a), lie(c), lie(e), lie(d)];
+    const v = [vert(a, o.skin?.foot[i] ?? m0, ...ua), vert(c, o.skin?.foot[k] ?? m1, ...uc), vert(e, o.skin?.head[k] ?? m1, ...ue), vert(d, o.skin?.head[i] ?? m0, ...ud)];
     b.i.push(v[0]!, v[1]!, v[2]!, v[0]!, v[2]!, v[3]!);
     if (p.hollow) {
       const within = (q: [number, number, number]): [number, number, number] => [q[0], p.y + (q[1] - p.y) * INSIDE, p.z + (q[2] - p.z) * INSIDE];
@@ -149,7 +162,8 @@ function prismBody(b: Builder, p: Piece, o: NonNullable<Piece["prism"]>, panel: 
   }
   if (p.hollow) return;
   for (const [x, ring, nx] of [[p.x0, o.foot, -1], [p.x1, o.head, 1]] as const) {
-    if (p.band && !(nx < 0 ? p.band.lid0 : p.band.lid1)) continue;
+    const ends = p.band ?? o.skin;
+    if (ends && !(nx < 0 ? ends.lid0 : ends.lid1)) continue;
     const v = ring.map((q) => b.vert(x, p.y + q[0], p.z + q[1], nx, 0, 0, q[0] / panel, q[1] / panel));
     for (let i = 1; i < n - 1; i++) nx > 0 ? b.i.push(v[0]!, v[i]!, v[i + 1]!) : b.i.push(v[0]!, v[i + 1]!, v[i]!);
   }
@@ -161,6 +175,55 @@ function rockBody(b: Builder, p: Piece, rock: RockShape, segments: number, panel
   const m = rockMesh(rock, ROCK_FINE * segments);
   const [mid, k] = [(p.x0 + p.x1) / 2, (p.x1 - p.x0) / rockLength(rock)];
   for (let i = 0; i < m.positions.length / 3; i++) b.i.push(b.vert(mid + k * m.positions[3 * i]!, p.y + m.positions[3 * i + 1]!, p.z + m.positions[3 * i + 2]!, m.normals[3 * i]!, m.normals[3 * i + 1]!, m.normals[3 * i + 2]!, m.uvs[2 * i]! / panel, m.uvs[2 * i + 1]! / panel));
+}
+
+/** A rod thinner than this is never seen to be round, m. */
+const THIN_M = 0.09;
+/** Rings from the middle of a dish to its rim, and how thick its shell is for each metre of its radius. */
+const BOWL = { rings: 5, thick: 0.02 } as const;
+/** A round body about any line (Piece.aimed): a closed frustum, or a dish with an inside, a back and a rim. */
+function aimedBody(b: Builder, p: Piece, a: NonNullable<Piece["aimed"]>, segments: number, panel: number): void {
+  const d = a.dir;
+  // Two ways across it, so that (d, u, v) turns as (x, y, z) does.
+  const k = Math.hypot(d[0], d[1]);
+  const u: [number, number, number] = k > 1e-6 ? [-d[1] / k, d[0] / k, 0] : [0, 1, 0];
+  const v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
+  const mid = [(p.x0 + p.x1) / 2, p.y, p.z];
+  const turn = (t: number, c: number, s: number) => [0, 1, 2].map((i) => t * d[i]! + c * u[i]! + s * v[i]!) as [number, number, number];
+  /** A surface of revolution: [along, radius, slope of its way out along the line], `out` 1 or -1 for which side is seen. */
+  const lathe = (ring: readonly (readonly [number, number, number])[], out: 1 | -1) => {
+    const base = b.p.length / 3;
+    for (const [t, r, lean] of ring)
+      for (let s = 0; s <= segments; s++) {
+        const w = (2 * Math.PI * s) / segments;
+        const [c, n] = [Math.cos(w), Math.sin(w)];
+        const q = turn(t, r * c, r * n);
+        const l = Math.hypot(1, lean) || 1;
+        const m = Number.isFinite(lean) ? turn((out * lean) / l, (out * c) / l, (out * n) / l) : turn(out * Math.sign(lean), 0, 0);
+        b.vert(q[0] + mid[0]!, q[1] + mid[1]!, q[2] + mid[2]!, m[0], m[1], m[2], t / panel, (w * r) / panel);
+      }
+    for (let i = 0; i + 1 < ring.length; i++)
+      for (let s = 0; s < segments; s++) {
+        const [e, f] = [base + i * (segments + 1) + s, base + (i + 1) * (segments + 1) + s];
+        out > 0 ? b.i.push(e, e + 1, f, f, e + 1, f + 1) : b.i.push(e, f, e + 1, f, f + 1, e + 1);
+      }
+  };
+  if (!a.bowl) {
+    const slope = (a.r0 - a.r1) / Math.max(a.to - a.from, 1e-9);
+    lathe([[a.from, a.r0, slope], [a.to, a.r1, slope]], 1);
+    lathe([[a.from, 0, -Infinity], [a.from, a.r0, -Infinity]], 1);
+    return lathe([[a.to, a.r1, Infinity], [a.to, 0, Infinity]], 1);
+  }
+  const deep = a.to - a.from;
+  const thick = BOWL.thick * a.r1;
+  // A parabola: its slope grows evenly from none at its floor.
+  const shell = Array.from({ length: BOWL.rings + 1 }, (_, i) => {
+    const r = (a.r1 * i) / BOWL.rings;
+    return [a.from + deep * (r / a.r1) ** 2, r, -(a.r1 ** 2) / (2 * deep * Math.max(r, 1e-6))] as const;
+  });
+  lathe(shell, -1);
+  lathe(shell.map(([t, r, lean]) => [t - thick, r, lean] as const), 1);
+  lathe([[a.to - thick, a.r1, 0], [a.to, a.r1, 0]], 1);
 }
 
 /** How far a big round wall drawn in flats may stray from its curve, m, and the most flats that buys. */
@@ -177,6 +240,7 @@ function body(b: Builder, p: Piece, all: number, panel: number): void {
   const segments = p.rock ? round : sidesFor(all < 24 ? Math.min(all, round) : round, Math.max(p.r0, p.r1));
   if (p.rock) return rockBody(b, p, p.rock, segments, panel);
   if (p.prism) return prismBody(b, p, p.prism, panel);
+  if (p.aimed) return aimedBody(b, p, p.aimed, Math.max(p.aimed.r0, p.aimed.r1) < THIN_M ? 5 : all < 24 ? all : sidesFor(p.aimed.bowl ? 40 : 16, Math.max(p.aimed.r0, p.aimed.r1)), panel);
   if (p.axis) return acrossBody(b, p, segments, panel);
   if (p.sides && p.sides >= 3) return flatSides(b, p.sides, p.x0, p.x1, p.r0, p.r1, 1, (t, u, w) => [t, p.y + u, p.z + w], (t, u, w) => [t, u, w], panel);
   const len = p.x1 - p.x0;

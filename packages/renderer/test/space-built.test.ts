@@ -44,7 +44,7 @@ test("a craft is drawn in the state it is in: let out on its cables, turning abo
   const id = (kind: string) => palette.parts.find((p) => p.kind === kind)!.id;
   const build: BuildRecipe = { format: "sse.build/1", name: "Test", parts: [{ key: "tank", part: id("tank") }, { key: "hab", part: id("habitat"), on: "tank", place: "front" }] };
   const skin = { surfaces: {} } as Parameters<typeof spaceModel>[2];
-  const of = (state?: object, about?: object) => spaceModel(build, palette, skin, [], state ? ({ state, about } as Parameters<typeof spaceModel>[4]) : null)!;
+  const of = (state?: object, about?: object) => spaceModel(build, palette, skin, [], state ? ({ state, turns: { about } } as Parameters<typeof spaceModel>[4]) : null)!;
   const built = of();
   const out = of({ id: "out", mounts: { hab: { let_out_m: 50 } } });
   near(out.across_m[0], built.across_m[0] + 50, 1e-3);

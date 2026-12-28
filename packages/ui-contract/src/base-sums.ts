@@ -30,6 +30,26 @@ export interface BaseSumsAsk {
   aloft_bar?: number;
   /** What its envelope is filled with (base-ships `float.fills`); nothing: the first that lifts enough. */
   fill?: string;
+  /** What its dishes are for (base-ships `radio.links`). */
+  links?: string[];
+}
+
+/** One job a base's dishes do (kernel `Link`): how many it takes and how wide, from how far off the other end is and how
+ * much must get through. */
+export interface BaseLink {
+  id: string;
+  /** Who or what is at the other end, in words that end a sentence. */
+  says: string;
+  listens: boolean;
+  distance_m: number;
+  /** Wanted, and carried over that distance: less where it would take more dishes than anyone would build. */
+  bits_s: number;
+  carries_bits_s: number;
+  count: number;
+  at_once: number;
+  dish_m: number;
+  /** How far off what is wanted still gets through. */
+  reach_m: number;
 }
 
 /** The air at a level something floats at (kernel `AirLevel`, crates/sse-weather/src/aloft.rs). */
@@ -122,6 +142,8 @@ export interface BaseSums {
   /** Where it floats: the air there, and what holds it up. */
   aloft?: AloftAir;
   lift?: BaseLift;
+  /** What its dishes do. */
+  links?: BaseLink[];
   /** Each figure's block id. */
   blocks: Record<string, string>;
 }
@@ -158,6 +180,10 @@ export interface BasePurpose {
   works?: { part: string; people_each: number; most: number; apart_m?: number }[];
   /** What the works win (base-ships `stores.wares`). */
   wares?: string[];
+  /** What its dishes are for, where that is not the usual (`radio.usual`). */
+  links?: string[];
+  /** Its other aerials, where they are not the usual (`radio.aerials`). */
+  aerials?: BaseAerial[];
   /** Things that stand by it: a design's id, or "watch" for a lit ring round it. */
   kit?: string[];
   /** Words a look's `suits` may answer to. */
@@ -166,10 +192,20 @@ export interface BasePurpose {
   sites?: string[];
 }
 
+/** Masts, flat panels and domed dishes by a base: one for every so many people, at least `least` (one) and at most `most`. */
+export interface BaseAerial {
+  part: string;
+  people_each: number;
+  least?: number;
+  most: number;
+}
+
 export interface BaseDesignRules {
   people: { id: string; name: string; m3_per_person: number }[];
   rooms: BaseRoomRule[];
   purposes: BasePurpose[];
+  /** What a base has to talk and listen with, where its purpose does not say. */
+  radio?: { usual: string[]; aerials: BaseAerial[] };
   /** What a floating base's envelope can be filled with. */
   float?: { fills: { id: string; name: string }[] };
 }

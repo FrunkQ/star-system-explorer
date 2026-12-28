@@ -20,7 +20,8 @@ mean and finest feature, which the GPU uses to fold far detail to its mean (no s
 
 `sse.material/1` (`material.ts`): base (another material, chain up to 6, loops stopped), colour (linear), metallic,
 roughness, clearcoat, sheen, shimmer (thin-film, with its thickness), brushed (anisotropy), see_through with tint,
-thickness and ior, glow with colour and `glow_is` ("light": only when the part is lit or working; "always"), and up to
+thickness and ior, glow with colour, `glow_is` ("light": only when the part is lit or working; "always") and `rooms_m`
+(the glow is lit rooms this wide, high and deep seen through it: `rooms.ts`), and up to
 four layers {texture, scale, strength, drives colour/relief/rough/metal/glow/cut, tint, relief_m}.
 
 `coating` is the only field that may feed physics (heat sums read it; the renderer never does). Looks never change a
@@ -40,7 +41,7 @@ plates, the size and variety of its plating.
 
 ## Plating (YD12a)
 
-`plating` {panel_m, vary, seam_m, kind plate/blanket} on a material lays it in panels no two quite alike (`plating.ts`): each its
+`plating` {panel_m, vary, seam_m, kind plate/blanket/foil} on a material lays it in panels no two quite alike (`plating.ts`): each its
 own tone, shine and lean, seams and fixings round it, on some a hatch, a vent or a cap, and paint worn to metal at the edges. It
 is worked out per pixel from one hash, on the processor and the GPU alike, and uses no texture. What a pixel cannot show
 fades by its own size, so panels still tell at film distance after their seams are gone. The craft's name seeds it.

@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stackPalette } from "../../ui-contract/src/index.ts";
-import { berthOf, dockPlaces, usualBerth, usualPlace } from "../src/berth.ts";
+import { berthOf, dockPlaces, steadiestWay, usualBerth, usualPlace } from "../src/berth.ts";
 import { drawnShares, hangingHeading, hangs, spaceModel, type SpaceModel } from "../src/space-built.ts";
 import { berthed, headed, headingId, HEADINGS, stood, type Berth, type Triad, type V3 } from "../src/space-stand.ts";
 import type { BuildRecipe } from "../src/ship-build.ts";
@@ -105,4 +105,16 @@ test("ships that touch are drawn at one share, and those apart behind one anothe
   assert.equal(a, b);
   assert.ok(a! * (1 - 0.2) > n);
   assert.ok(c! * 4.9 >= b! * 1.5 - 1e-12, "the far one starts where the near ones end");
+});
+
+test("beside a carrier that turns, one is held the way round that puts its middle on the axle", () => {
+  // One door well ahead of a middle, the other as far behind: only half round do the two middles line up.
+  const door = (m: SpaceModel, along: number, y: 1 | -1) => ({ id: "d", label: "d", at: [m.centre_m[0] + along, m.centre_m[1], m.centre_m[2]] as V3, facing: [0, y, 0] as V3, door_m: 1, place: "outside" as const });
+  const [at, by] = [door(mary, 40, 1), door(blip, -40, -1)];
+  assert.equal(steadiestWay(mary, at, blip, by, [0, 1, 0]), 180);
+  const { at_m } = berthOf(mary, at, blip, by, 180).berth;
+  assert.ok(Math.hypot(at_m[0], at_m[2]) < 1e-6 && at_m[1] > 0, `${at_m} is on the line it turns about`);
+  assert.ok(Math.hypot(...[0, 2].map((i) => berthOf(mary, at, blip, by).berth.at_m[i]!)) > 79, "as it comes it is eighty metres off it");
+  // A berth that faces across the turn has nothing to gain from it.
+  assert.equal(steadiestWay(mary, at, blip, by, [0, 0, 1]), 0);
 });

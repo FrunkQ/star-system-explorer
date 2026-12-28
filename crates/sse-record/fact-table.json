@@ -163,6 +163,7 @@
     {"id": "mount.bay", "shape": "any", "on": ["ship", "construct"], "stability": "internal", "describes": "how it is mounted: bay"},
     {"id": "mount.berth", "shape": "map", "on": ["ship", "station", "drone", "construct"], "stability": "settling", "describes": "where it sits on its carrier (m), which way round, and the way it leaves"},
     {"id": "mount.bond", "shape": "any", "on": ["ship", "construct"], "stability": "internal", "describes": "how it is mounted: bond"},
+    {"id": "mount.line", "shape": "map", "on": ["ship", "station", "drone", "construct"], "stability": "settling", "describes": "the line let out between it and its carrier: both craft as measured, how much is out, the angular momentum of the two, and what the line is made of"},
     {"id": "mount.lines", "shape": "any", "on": ["ship", "construct"], "stability": "internal", "describes": "how it is mounted: lines"},
     {"id": "mount.on", "shape": "any", "on": ["ship", "construct"], "stability": "internal", "describes": "how it is mounted: on"},
     {"id": "mount.own_port", "shape": "any", "on": ["ship", "construct"], "stability": "internal", "describes": "how it is mounted: own_port"},

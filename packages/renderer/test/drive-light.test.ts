@@ -1,7 +1,8 @@
 // The light of engines burning in space (TV12): what shines, how brightly, and what stays dark.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AS_HEAT, bellHeat, burners, burning, burnLight, inInfrared, jetWidths, litMost, luminance, starGrey, towards, type Burner } from "../src/drive-light.ts";
+import { AS_HEAT, bellHeat, burners, burning, burnLight, inInfrared, jetWidths, litMost, luminance, starGrey, starHeat, towards, type Burner } from "../src/drive-light.ts";
+import { heatRgb } from "../../ui-contract/src/index.ts";
 import type { DriveJet, PartsPalette } from "../../ui-contract/src/index.ts";
 import { readFileSync } from "node:fs";
 import { partShapes } from "../src/builder-shapes.ts";
@@ -38,10 +39,19 @@ test("a drive of infrared light shows nothing to the eye and blazes in infrared;
   assert.equal(luminance(towards(eye, b.out, behind)), 0);
   const ir = burnLight(b, 1, inInfrared(5772));
   assert.equal(starGrey(ir.face[0]), 1);
+  assert.deepEqual(starHeat(ir.face[0], 5772).map((v) => Math.round(v * 100)), [100, 100, 100], "white in false colour");
   const at = (deg: number) => towards(ir, b.out, [-Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180), 0])[0];
   assert.ok(at(0) > 1000 * at(10), "the beam is narrow");
   assert.ok(at(90) < 1e-6, "seen from the side there is nothing");
   assert.equal(ir.plume, null);
+});
+
+test("a hot bell is the same colour in infrared beside any star", () => {
+  for (const star of [3000, 5772, 9000]) {
+    const bell = burnLight(engine({ wall_k: 1250 }), 1, inInfrared(star)).bell[1][0];
+    const want = heatRgb(bellHeat(1250, 1, 0.3, 1));
+    starHeat(bell, star).forEach((v, i) => assert.ok(Math.abs(v - want[i]!) < 1e-6));
+  }
 });
 
 test("all of a beam's power arrives as heat", () => {
@@ -108,4 +118,18 @@ test("a flat-sided engine burns in its own nozzle, which is open behind", () => 
   assert.equal(lids, 0);
   assert.equal(inside, at.count / 2);
   assert.ok(Math.abs(corner - 1) < 1e-3, `its glow's corner is the nozzle's own: ${corner}`);
+});
+
+test("an engine with a form of its own burns in the bell that form draws", () => {
+  const size = { length_m: 2, radius_m: 1 };
+  const form = { format: "sse.form/1", size: { length_m: 4, radius_m: 2 }, bodies: [{ family: "hull", at: [0.4, 0.2, 0], stations: [{ x: 0, r: 1.6 }, { x: 1, r: 1 }, { x: 2.4, r: 0.4 }], ends: ["open", "open"] }] };
+  const e = { id: "own", name: "Own bell", kind: "engine", mass_t: 1, shape: { ...size, profile: [[0, 1], [1, 0.4]] }, form };
+  const placed = placeBuild({ format: "sse.build/1", name: "Own", parts: [{ key: "t", part: "tank-2m" }, { key: "e", part: "own", on: "t", place: "behind" }] } as BuildRecipe, { ...palette, parts: [...palette.parts, e] } as unknown as typeof palette).placed;
+  const [b] = burners(placed, [{ key: "e", wall_k: 1200 }]);
+  assert.deepEqual(b!.rings, [[0, 0.8], [0.5, 0.5], [1.2, 0.2]]);
+  assert.deepEqual([b!.r_m, b!.throat_m, b!.bell_m, b!.flat], [0.8, 0.2, 1.2, undefined]);
+  // Its lip is where the form's is drawn: nothing of the part is further astern.
+  const at = partShapes(placed.find((q) => q.key === "e")!, 16)[0]!.geometry.getAttribute("position");
+  const stern = Math.min(...Array.from({ length: at.count }, (_, i) => at.getX(i)));
+  assert.ok(Math.abs(stern - b!.exit[0]) < 1e-3, `${stern} and ${b!.exit[0]}`);
 });

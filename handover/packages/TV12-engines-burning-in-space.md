@@ -33,3 +33,5 @@ on the PC's list). `flying_tests.rs` changed on purpose: a craft clear of every 
 - Two ships with a line out between them must not take a burn's direction: to do with AT2's line.
 - A ship between the stars has no `near` yet.
 - An Astrophage drive's stray light would heat a hull near by past melting. Infrared shows it white and nothing melts.
+
+**An engine with a form of its own (27 Dec).** Joined with the historic craft, Apollo's glow stood inside a bell of another shape, dark from the side, with a hole for a throat. A burner now takes its bell from the part's form (`part-form.ts` `bellIn`), and an engine whose gas is not known shows its hot wall through the throat. The kernel still works the wall's heat out from the part's plain shape.

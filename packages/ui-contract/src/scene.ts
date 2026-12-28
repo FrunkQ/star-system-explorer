@@ -161,6 +161,8 @@ export interface StarThen {
   mass_sun: number;
   radius_sun: number;
   teff_k: number;
+  /** Its light, the Sun's being 1 (the ageing model's own figure, not worked out from the two above). */
+  luminosity_sun: number;
   /** While a look ahead runs, how long the one picture shown of this age stands for, seconds: half the way to the ages
    * either side. Absent on an age rested on, which is that moment itself. */
   stands_s?: number;

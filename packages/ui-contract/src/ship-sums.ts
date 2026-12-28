@@ -179,6 +179,17 @@ export interface ShipSums {
   bands?: ViewBand[];
 }
 
+/** One spin of a state, summed. */
+export interface ShipSpinSums {
+  /** Null where it is set by gravity and nothing says how far out its floor is. */
+  rpm: number | null;
+  axis?: [number, number, number] | null;
+  /** The floor's distance from the axis and the gravity felt there, in standard gravities. */
+  decks: { part: string; name: string; radius_m: number; felt_g: number; how: string }[];
+  why: string;
+  comfort_rpm: number | null;
+  comfortable: boolean | null;
+}
 /** One state of a design, summed (YD19): the build as it stands, its push, and for a spin the felt gravity at each
  * crew room (blocks sse.ship.spin_gravity and sse.ship.spin_lever). */
 export interface ShipStateSums {
@@ -193,18 +204,16 @@ export interface ShipStateSums {
   accel_g: number;
   exhaust_km_s: number;
   thrust_n?: number;
-  spin?: {
-    rpm: number;
-    axis?: [number, number, number] | null;
+  spin?: ShipSpinSums & {
     /** Two sides on one cable: how far the near side (the part it is clipped to) and the far side are from the centre
      * of mass they turn about, m. */
     about?: { mount: string; near_m: number; far_m: number } | null;
-    decks: { part: string; name: string; radius_m: number; felt_g: number; how: string }[];
-    why: string;
-    comfort_rpm: number | null;
-    comfortable: boolean | null;
     blocks: string[];
   };
+  /** The sections that turn by themselves, those with nothing left aboard passed over. `rpm` is against the ship they are on. */
+  sections?: (ShipSpinSums & { parts: string[]; turns_with_it: number; wet_t: number })[];
+  /** How much of the sections' turning is left over between them: 0 where they cancel, 1 where all turn one way; null where it is not known. */
+  turning_left?: number | null;
   /** Changes out of it; a one-way change releases a mount for good. */
   to: { state: string; s: number; one_way: boolean }[];
 }

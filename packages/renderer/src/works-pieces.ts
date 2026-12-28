@@ -9,9 +9,10 @@ import { sharesOf, type MassRoom } from "./room-masses.ts";
 import type { Piece } from "./ship-design.ts";
 
 type P2 = [number, number];
+type V3 = [number, number, number];
 
 /** The parts this file draws, by their shape's `roof`. */
-export const WORKS = ["ball", "silo", "columns", "compressors", "flare", "rack", "wellhead", "crusher", "furnace", "tower", "terrace", "dome", "rock", "hoop", "lift"] as const;
+export const WORKS = ["ball", "silo", "columns", "compressors", "flare", "rack", "wellhead", "crusher", "furnace", "tower", "terrace", "dome", "rock", "hoop", "lift", "aerial-dish", "aerial-mast", "aerial-panels", "aerial-radome"] as const;
 export const isWorks = (roof: string | undefined): boolean => (WORKS as readonly string[]).includes(roof ?? "");
 
 /** Metres from one floor of a tower to the next, at the least, and the most bands of windows drawn up one. */
@@ -54,6 +55,10 @@ export function domePanes(s: { radius_m: number; length_m: number }): [number, n
 const HOOP = { round: 36, legs: 9 } as const;
 /** How many lifts stand in a pit, and how far up each its cage is. */
 const LIFT = { towers: 3, cages: [0.12, 0.62, 0.34] } as const;
+
+/** A steerable dish, as shares of its radius: how far under its top its middle rides, how deep its bowl is and how many ribs hold it;
+ * how far up it looks; and the least radius, m, that has a hut of its own (fudge register, BM7-aerials). */
+const AERIAL = { over: 1, deep: 0.34, up_deg: 52, ribs: 12, hut_m: 2.5 } as const;
 
 export function worksPieces(r: MassRoom): Piece[] {
   const s = r.shape;
@@ -104,6 +109,151 @@ export function worksPieces(r: MassRoom): Piece[] {
     for (const x of floors) box(y0 - thick, y1 + thick, z0 - thick, z1 + thick, x - 0.12, x, "trim");
   };
 
+  /** A round thing about any line: from `a` to `b`, each [height, across, along], turned as finely as the part is. */
+  const [ct, st] = [Math.cos((r.turn_deg * Math.PI) / 180), Math.sin((r.turn_deg * Math.PI) / 180)];
+  const swing = ([x, y, z]: V3): V3 => [x, y * ct + z * st, -y * st + z * ct];
+  const rod = (from: V3, to: V3, r0: number, r1 = r0, tone?: RoomTone, bowl = false) => {
+    const [a, b] = [swing(from), swing(to)];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1;
+    const dir = [0, 1, 2].map((i) => (b[i]! - a[i]!) / l) as V3;
+    const mid = [0, 1, 2].map((i) => (a[i]! + b[i]!) / 2) as V3;
+    const big = Math.max(r0, r1);
+    const up = (Math.abs(dir[0]) * l) / 2 + big * Math.sqrt(Math.max(0, 1 - dir[0] ** 2));
+    const side = (Math.hypot(dir[1], dir[2]) * l) / 2 + big;
+    out.push({ ...r.own, shape: "body", x0: r.foot + mid[0] - up, x1: r.foot + mid[0] + up, r0: side, r1: side, y: r.y + mid[1], z: r.z + mid[2], aimed: { dir, from: -l / 2, to: l / 2, r0, r1, ...(bowl ? { bowl } : {}) }, ...r.toned(tone) });
+  };
+
+  if (s.roof === "aerial-dish") {
+    // A dish that turns to follow what it talks to: a pedestal, a head that turns on it, arms either side of the bowl's
+    // back with a counterweight behind, and the small horn it looks at held out on legs. A real antenna's proportions.
+    const [hub, lean] = [T - AERIAL.over * w, (AERIAL.up_deg * Math.PI) / 180];
+    const face: V3 = [Math.sin(lean), 0, Math.cos(lean)];
+    const over: V3 = [Math.cos(lean), 0, -Math.sin(lean)];
+    /** So far out along where it looks, so far up its face, so far to the side. */
+    const at = (a: number, u: number, side: number): V3 => [hub + a * face[0] + u * over[0], side, a * face[2] + u * over[2]];
+    const post = Math.max(0.12, 0.2 * w);
+    can(0, 0, 0, 0.12 * w, 0.42 * w, 0.42 * w, "trim", 8);
+    can(0, 0, 0.12 * w, hub - 0.34 * w, 1.15 * post, 0.85 * post);
+    can(0, 0, hub - 0.36 * w, hub - 0.26 * w, 1.25 * post, 1.25 * post, "trim");
+    for (const y of [-1, 1]) {
+      rod([hub - 0.3 * w, y * 0.16 * w, 0], [hub + 0.06 * w, y * 0.16 * w, 0], 0.05 * w, 0.05 * w, "trim");
+      rod(at(0, 0, y * 0.16 * w), at(-0.42 * w, 0, y * 0.12 * w), 0.045 * w, 0.045 * w, "trim");
+    }
+    rod(at(-0.5 * w, 0, 0), at(-0.32 * w, 0, 0), 0.15 * w, 0.15 * w, "trim");
+    rod(at(0, 0, -0.2 * w), at(0, 0, 0.2 * w), 0.05 * w, 0.05 * w, "trim");
+    // The bowl, on a frame of ribs out from its hub.
+    const [back, deep] = [0.16 * w, AERIAL.deep * w];
+    rod(at(-0.06 * w, 0, 0), at(back, 0, 0), 0.24 * w, 0.2 * w, "trim");
+    for (let i = 0; i < AERIAL.ribs; i++) {
+      const a = (2 * Math.PI * i) / AERIAL.ribs;
+      rod(at(0.02 * w, 0.2 * w * Math.cos(a), 0.2 * w * Math.sin(a)), at(back + 0.5 * deep, 0.8 * w * Math.cos(a), 0.8 * w * Math.sin(a)), 0.014 * w, 0.014 * w, "trim");
+    }
+    rod(at(back, 0, 0), at(back + deep, 0, 0), 0, w, "light", true);
+    // Where the bowl brings it all together.
+    const focus = back + w ** 2 / (4 * deep);
+    for (let i = 0; i < 4; i++) {
+      const a = (Math.PI * (i + 0.5)) / 2;
+      const k = 0.62;
+      rod(at(back + deep * k * k, k * w * Math.cos(a), k * w * Math.sin(a)), at(focus - 0.02 * w, 0.05 * w * Math.cos(a), 0.05 * w * Math.sin(a)), 0.012 * w, 0.012 * w, "trim");
+    }
+    rod(at(focus - 0.08 * w, 0, 0), at(focus + 0.08 * w, 0, 0), 0.05 * w, 0.085 * w, "trim");
+    rod(at(back, 0, 0), at(back + 0.2 * w, 0, 0), 0.07 * w, 0.03 * w);
+    // The hut its receiver is in, and a door to it; a small one's is in the building it is wired to.
+    if (w < AERIAL.hut_m) return out;
+    box(0.5 * w, 0.5 * w + 2.4, -1.6, 1.6, 0, 2.5);
+    box(0.5 * w + 2.4, 0.5 * w + 2.46, -0.5, 0.5, 0, 2.05, "dark");
+    box(0.5 * w - 0.1, 0.5 * w + 2.5, -1.7, 1.7, 2.5, 2.65, "trim");
+    return out;
+  }
+  if (s.roof === "aerial-mast") {
+    // A lattice mast: whips on its head, drums that talk to the next hill, and flat panels that talk to anyone about.
+    const legs = [0, 1, 2].map((i) => [Math.cos((2 * Math.PI * i) / 3), Math.sin((2 * Math.PI * i) / 3)] as P2);
+    const top = 0.8 * T;
+    const wide = (x: number) => 0.62 * w * (1 - 0.72 * (x / top));
+    const leg = (i: number, x: number): V3 => [x, wide(x) * legs[i % 3]![0], wide(x) * legs[i % 3]![1]];
+    for (const [y, z] of legs) can(0.62 * w * y, 0.62 * w * z, 0, 0.3, 0.32, 0.32, "trim", 8);
+    const bays = Math.max(4, Math.round(top / 2.4));
+    for (let i = 0; i < 3; i++) {
+      rod(leg(i, 0), leg(i, top), 0.07, 0.05, "trim");
+      for (let k = 0; k < bays; k++) {
+        const [lo, hi] = [(k * top) / bays, ((k + 1) * top) / bays];
+        rod(k % 2 ? leg(i + 1, lo) : leg(i, lo), k % 2 ? leg(i, hi) : leg(i + 1, hi), 0.028, 0.028, "trim");
+        rod(leg(i, hi), leg(i + 1, hi), 0.028, 0.028, "trim");
+      }
+    }
+    can(0, 0, top - 0.1, top + 0.05, 0.75, 0.75, "trim", 12);
+    for (const [y, z, tall] of [[0, 0, 1], [0.55, 0.1, 0.62], [-0.35, 0.45, 0.74], [-0.2, -0.55, 0.5]] as const) can(y, z, top, top + tall * (T - top), 0.045, 0.018, "light", 6);
+    // Drums and panels, each looking its own way.
+    for (const [share, turn, big] of [[0.86, 40, 0.75], [0.74, 200, 0.95], [0.6, 310, 0.6], [0.66, 110, 0.5]] as const) {
+      const a = (turn * Math.PI) / 180;
+      const [c, n, off] = [Math.cos(a), Math.sin(a), wide(share * top) * 0.7];
+      rod([share * top, off * c, off * n], [share * top, (off + 0.35) * c, (off + 0.35) * n], 0.06, 0.06, "trim");
+      rod([share * top, (off + 0.35) * c, (off + 0.35) * n], [share * top, (off + 0.35 + 0.8 * big) * c, (off + 0.35 + 0.8 * big) * n], big, big, "light");
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = (2 * Math.PI * (i + 0.5)) / 3;
+      const off = wide(0.95 * top) + 0.45;
+      for (const side of [-0.32, 0.32]) rod([0.88 * top, off * Math.cos(a) - side * Math.sin(a), off * Math.sin(a) + side * Math.cos(a)], [0.88 * top + 2.1, off * Math.cos(a) - side * Math.sin(a), off * Math.sin(a) + side * Math.cos(a)], 0.14, 0.14, "light");
+    }
+    box(0.75 * w, 0.75 * w + 1.1, -0.8, 0.8, 0, 1.7);
+    box(0.75 * w - 0.05, 0.75 * w + 1.15, -0.85, 0.85, 1.7, 1.8, "trim");
+    return out;
+  }
+  if (s.roof === "aerial-panels") {
+    // A phased array: a flat face of many small aerials that looks about without turning, leant back on its frame.
+    const back = 0.42 * T;
+    const [y0, y1, foot] = [-0.6 * w, -0.6 * w + 0.5, 0.9];
+    for (const z of [-0.8, -0.27, 0.27, 0.8]) {
+      box(y1 - 0.1, y1 + 0.1, z * h - 0.1, z * h + 0.1, 0, foot + 0.4, "trim");
+      box(0.8 * w - 0.1, 0.8 * w + 0.1, z * h - 0.1, z * h + 0.1, 0, 0.78 * T, "trim", [y1 + 0.74 * back - 0.8 * w, 0]);
+      box(y1, 0.8 * w, z * h - 0.08, z * h + 0.08, 0, 0.16, "trim");
+    }
+    box(y0, y1, -h, h, foot, T, "trim", [back, 0]);
+    const [cols, rows] = [6, 4];
+    const [dz, dx] = [(2 * h) / cols, (T - foot) / rows];
+    for (let i = 0; i < rows; i++) {
+      const [lo, hi] = [foot + i * dx + 0.09, foot + (i + 1) * dx - 0.09];
+      const lean = (x: number) => (back * (x - foot)) / (T - foot);
+      for (let k = 0; k < cols; k++) box(y0 - 0.12 + lean(lo), y0 + 0.02 + lean(lo), -h + k * dz + 0.09, -h + (k + 1) * dz - 0.09, lo, hi, "light", [lean(hi) - lean(lo), 0]);
+    }
+    return out;
+  }
+  if (s.roof === "aerial-radome") {
+    // A ball that keeps the weather, and prying eyes, off the dish inside: which way it looks is nobody's business.
+    const base = Math.max(1.2, 0.35 * w);
+    const [R, sit] = [w, 0.72];
+    const mid = base + sit * R;
+    can(0, 0, 0, base, 0.78 * R, 0.76 * R);
+    can(0, 0, base - 0.25, base + 0.05, 0.84 * R, 0.84 * R, "trim");
+    box(0.7 * R, 0.8 * R + 0.1, -0.55, 0.55, 0, Math.min(2.1, base - 0.3), "dark");
+    const rings = 12;
+    const from = Math.asin(-sit);
+    const lat = (i: number) => from + ((Math.PI / 2 - from) * i) / rings;
+    for (let i = 0; i < rings; i++) {
+      const [a, b] = [lat(i), lat(i + 1)];
+      const slope = (x: number) => Math.max(-50, Math.min(50, Math.tan(x)));
+      can(0, 0, mid + R * Math.sin(a), mid + R * Math.sin(b), Math.max(0.02, R * Math.cos(a)), Math.max(0.02, R * Math.cos(b)), "light", 24, [slope(a), slope(b)]);
+    }
+    // The seams between its panels: triangles all the way up.
+    const node = (i: number, k: number): V3 => {
+      const [a, t] = [from + ((Math.PI / 2 - from) * k) / 5, (2 * Math.PI * (i + (k % 2) / 2)) / 10];
+      return [mid + 1.004 * R * Math.sin(a), 1.004 * R * Math.cos(a) * Math.cos(t), 1.004 * R * Math.cos(a) * Math.sin(t)];
+    };
+    const seam = Math.max(0.025, 0.007 * R);
+    for (let k = 0; k < 5; k++)
+      for (let i = 0; i < 10; i++) {
+        arc(node(i, k), node(k % 2 ? i + 1 : i, k + 1));
+        if (k < 4) (arc(node(i, k), node(k % 2 ? i : i - 1, k + 1)), arc(node(i, k + 1), node(i + 1, k + 1)));
+      }
+    function arc(p: V3, q: V3): void {
+      // Two lengths to a seam, bent at the middle to keep to the ball.
+      const m = p.map((x, i) => (x + q[i]!) / 2 - (i ? 0 : mid)) as V3;
+      const l = Math.hypot(...m) || 1;
+      const bent: V3 = [mid + (1.004 * R * m[0]) / l, (1.004 * R * m[1]) / l, (1.004 * R * m[2]) / l];
+      (rod(p, bent, seam, seam, "trim"), rod(bent, q, seam, seam, "trim"));
+    }
+    return out;
+  }
   if (s.roof === "ball") {
     // High pressure asks for a ball: the same wall holds most, evenly. On legs, with a stair and its valves on top.
     const mid = T - w;

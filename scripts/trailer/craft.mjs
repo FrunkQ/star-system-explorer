@@ -1,6 +1,7 @@
 // Craft from the packs, each alone in sunlight, as True draws them beside a world: stills to judge a hull by, and how long
 // a frame takes (the middling one of two seconds'). No app and no kernel, so a change to the look is seen in seconds.
 //   node scripts/trailer/craft.mjs --out DIR --shots SHOTS.json [--only NAME] [--size 1920x1080] [--gpu] [--root OTHER_CHECKOUT]
+// A design is a pack's own id, "rocket:falcon-9-ft5" or "assembly:iss:2011-05-30" (as it stood that day).
 // SHOTS.json: { "name": { "design": "dunlin", "yaw": 45, "pitch": 15, "dist": -1.8, "sun": [0.4, 0.7, 0.5], "wear": 0.3,
 //   "frames": 12, "to": { "yaw": 60, "dist": 12 } } }. `dist` is metres, or the craft's own radii below 0; with `frames` the
 // camera goes evenly from the shot to `to` and writes name/01.png onwards.
@@ -23,12 +24,14 @@ const packs = {
   parts: json("packs/base-parts/pack.json"),
   ships: json("packs/base-ships/pack.json"),
   stack: [json("packs/base-parts/pack.json"), ...readdirSync(join(root, "store-packs")).filter((p) => existsSync(join(root, "store-packs", p, "pack.json"))).map((p) => json(`store-packs/${p}/pack.json`)).filter((p) => p.provides?.other?.designs || p.provides?.other?.palette)],
-  held: ["craft-parts.json", "parts.json"].flatMap((f) => json(`${FLOWN}/${f}`).parts),
+  held: ["craft-parts.json", "parts.json", "rockets.json", "studies.json"].flatMap((f) => json(`${FLOWN}/${f}`).parts ?? []),
+  rockets: json(`${FLOWN}/rockets.json`).rockets,
+  assemblies: ["iss.json", "mir.json", "tiangong.json"].map((f) => json(`${FLOWN}/${f}`)),
 };
 const dir = mkdtempSync(join(tmpdir(), "craft-"));
 await build({ root: join(root, "scripts/trailer/craft"), base: "./", logLevel: "error", build: { outDir: dir, emptyOutDir: true, chunkSizeWarningLimit: 8000 } });
 const server = await serve(dir);
-const browser = await chromium.launch(gpu ? { channel: "chrome", headless: false, args: ["--force_high_performance_gpu", "--enable-unsafe-webgpu", "--disable-frame-rate-limit", "--disable-gpu-vsync"] } : {});
+const browser = await chromium.launch(gpu ? { channel: "chrome", headless: false, args: ["--force_high_performance_gpu", "--use-webgpu-power-preference=default-high-performance", "--enable-unsafe-webgpu", "--disable-frame-rate-limit", "--disable-gpu-vsync"] } : {});
 try {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on("pageerror", (e) => console.log(`page: ${e.message}`));

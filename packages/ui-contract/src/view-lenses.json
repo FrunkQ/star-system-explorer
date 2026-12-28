@@ -166,6 +166,7 @@
    "name": "Thermal infrared",
    "mode": "single",
    "decades": 6,
+   "ramp": "heat",
    "layers": [
     {
      "source": {
@@ -175,7 +176,7 @@
      "label": "Mid infrared, 5 to 25 µm"
     }
    ],
-   "legend": "Brightness in the mid infrared, where worlds glow by their own heat. Faint to bright along a red ramp across six decades. Mapped.",
+   "legend": "How hot each thing looks in the mid infrared, where worlds glow by their own heat. Blue is cold, green about room temperature, yellow, orange and red hot, white as hot as a star. A colour is the same temperature everywhere. False colour: mapped.",
    "why": "A world at a few hundred kelvin gives off most of its light near 10 µm (Wien's law), so here planets shine by their own warmth, not by reflected starlight."
   },
   {

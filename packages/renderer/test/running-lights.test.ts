@@ -51,6 +51,22 @@ test("the slider runs from none to many", () => {
   assert.ok(counts[3]! > 60 && counts[3]! < 200, `${counts[3]}`);
 });
 
+// Its people have no eyes (Alex, 27 Dec 2026), so the ship carries no light at all; docked, only the Hail Mary's own show.
+test("the Blip-A is dark, alone and docked", () => {
+  const hm = pack("store-packs/hail-mary");
+  const palette: PartsPalette = { ...PALETTE, parts: [...PALETTE.parts, ...hm.provides.other.palette.parts] };
+  const ship = (id: string) => {
+    const { build } = packDesigns([base, hm]).find((d) => d.id === `fan.hail-mary.${id}`)!;
+    const { placed } = placeBuild(build, palette);
+    return { build, lamps: runningLights(placed, lightsSetting(build, placed)) };
+  };
+  assert.ok(ship("hail-mary").lamps.length > 4);
+  assert.equal(ship("blip-a").lamps.length, 0);
+  const { build, lamps } = ship("docked-pair");
+  assert.ok(lamps.length > 4, "the Hail Mary's own still show");
+  assert.ok(lamps.every((l) => !build.parts.find((p) => p.key === l.key)?.unlit));
+});
+
 test("real craft and buildings are given no lights we made up, and a build's own setting wins", () => {
   const apollo = packDesigns([flown]).find((d) => (d.year ?? 0) < 1973 && d.build.parts.length > 2)!;
   assert.equal(apollo.build.running_lights, 0);

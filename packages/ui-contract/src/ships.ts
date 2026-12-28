@@ -7,6 +7,55 @@ import type { Json } from "./json.ts";
 
 export type V3 = [number, number, number];
 
+/** One of two craft on a line as it hangs, from the point they turn about, before the turn is put on. */
+export interface HungNow {
+  middle_m: V3;
+  x: V3;
+  y: V3;
+  door_m: V3;
+}
+/** The figures of two craft on a line (AT2, sse-nav `pair` Figures). */
+export interface PairFigures {
+  line_m: number;
+  /** Between their centres of mass. */
+  apart_m: number;
+  rpm: number;
+  /** Each one's middle of weight from the line they turn about, what is felt in its room farthest out (there, with no rooms told), and its speed if it were let go. */
+  on_m: number;
+  held_m: number;
+  on_m_s2: number;
+  held_m_s2: number;
+  on_m_s: number;
+  held_m_s: number;
+  pull_n: number;
+  strength_n: number;
+}
+/** The line between a held craft and its carrier: how they hang and turn from the date shown on, and the figures then. */
+export interface PairLine {
+  centre_m: V3;
+  axis: V3;
+  motion: { after_s: number; on: HungNow; held: HungNow; line_m: number; turns: number; hz: number }[];
+  figures: PairFigures;
+  made: LineMade;
+  /** What it was last told, and how long that has left to run. */
+  to: { line_m: number; left_s: number };
+}
+
+/** A heading as it is told: a turn counts from a second of the campaign, and may take a time to come to its rate (AT3). */
+export interface HeadingSaid {
+  of: "orbit" | "star" | "sky";
+  x: V3;
+  y: V3;
+  turn?: { hz: number; axis: V3; from_s: number; from_hz?: number; over_s?: number };
+}
+/** How two joined craft are built, for the sums of their turn (renderer pair.ts `lineEnd`), and what the line between them is made of. */
+export type LineEnds = Record<"on" | "held", { mass_kg: number; mass_at_m: V3; door_m: V3; gyration_m: number; rooms_m?: V3[] }>;
+export interface LineMade {
+  name: string;
+  strength_j_kg: number;
+  kg_m: number;
+}
+
 /** One ship placed in the system, as `ships_at` gives it. */
 export interface ShipNow {
   construct: string;
@@ -22,12 +71,12 @@ export interface ShipNow {
    * round with its carrier, and `with` names that world, since its own "with" is the carrier. Under way (TV12) `with` is the
    * world whose pull it is still in, or "star". */
   near?: { r_m: V3; v_m_s: V3; with?: string };
-  /** Held by another craft (AT1): which, and where on it, when that was measured (renderer space-stand.ts Berth). */
-  held?: { on: string; port?: string | null; berth: { at_m: V3; x: V3; y: V3; out: V3 } | null };
+  /** Held by another craft (AT1): which, and where on it, when that was measured (renderer space-stand.ts Berth); `come` while it is still on its way in (AT3). */
+  held?: { on: string; port?: string | null; own_port?: string | null; berth: { at_m: V3; x: V3; y: V3; out: V3 } | null; line?: PairLine; come?: { motion: { after_s: number; at_m: V3; x: V3; y: V3; turns: number; hz: number }[]; axis: V3; left_s: number; about_m?: V3 } };
   /** Its engines burn at this moment (TV12): how hard, as a share of full, and the way they push it, in the star's frame. */
   burn?: { throttle: number; along: V3 };
   /** The way it is told to point (AT1; renderer space-stand.ts Heading). None: it hangs as its shape settles. */
-  heading?: { of: "orbit" | "star" | "sky"; x: V3; y: V3 };
+  heading?: { of: "orbit" | "star" | "sky"; x: V3; y: V3; turn?: { hz: number; axis: V3; from_hz?: number; over_s?: number } };
   /** Round a moon this system's flight figures do not hold: drawn at its planet. */
   stood_in?: boolean;
   /** Past its end of mission (a `stop` of type `end_of_mission` in its log): drifting, drawn greyed. */
@@ -36,7 +85,7 @@ export interface ShipNow {
   ended_guess?: string;
   mark?: string | null;
   /** On a world's ground (the campaign's own ships): where, the place it stands at, and what wrecked it, if it lies there a wreck. */
-  ground?: { lat_deg: number; lon_deg: number; place?: string; wrecked?: string };
+  ground?: { lat_deg: number; lon_deg: number; place?: string; wrecked?: string; faces_deg?: number; buried?: number };
   /** Afloat in a world's air (BM4): over what, and at what level, the wind having carried it there by this date. */
   aloft?: { lat_deg: number; lon_deg: number; p_bar: number; z_m: number; implausible?: string };
   words: string;

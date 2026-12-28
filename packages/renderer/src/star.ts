@@ -321,6 +321,8 @@ export interface StarDraw {
    * Drawn in visible light over the granules; left out, none.
    */
   bigCells?: { granules: Granules; dt: number } | null;
+  /** The finer stirring inside the granules (star-churn.ts `finerCells`), each size at its share of their contrast. */
+  finer?: { granules: Granules; share: number }[] | null;
   /**
    * How far the cells lift and drop the limb, in stellar radii per standard deviation of the pattern (star-churn.ts
    * `limbLumps`, from the pressure scale height). Seen only where it reaches a pixel: on giants. Left out, a round limb.
@@ -396,7 +398,9 @@ export function drawStar(out: { width: number; data: Uint8ClampedArray }, s: Sta
   // Granules change each channel by d(ln B)/d(ln T) = x / (1 - e^-x), x = hc / (lambda k T): linear in dT, so the
   // disc's mean light is the plain disc's.
   const gran = s.light === "visible" ? (s.granules ?? null) : null;
-  const contrast = Math.max(0, Math.min(1, s.granuleContrast ?? 1));
+  const finer = gran ? (s.finer ?? []) : [];
+  // The measured contrast is of all the sizes a picture shows, so finer ones share it with the granules.
+  const contrast = Math.max(0, Math.min(1, s.granuleContrast ?? 1)) / Math.sqrt(finer.reduce((sum, f) => sum + f.share * f.share, 1));
   const big = s.light === "visible" && s.bigCells && s.bigCells.dt > 0 ? s.bigCells : null;
   const lump = gran ? Math.min(LUMP_MAX, Math.max(0, s.lumps ?? 0)) : 0;
   const lumpy = lump * R >= 0.25;
@@ -492,6 +496,7 @@ export function drawStar(out: { width: number; data: Uint8ClampedArray }, s: Sta
         if (gran || big) {
           const [sx, sy, sz] = toStar(x, y, mu, s.lat_deg, s.lon_deg);
           let dT = gran ? contrast * granuleDeltaT(gran, s.teff_k, sx, sy, sz) : 0;
+          for (const f of finer) dT += contrast * f.share * granuleDeltaT(f.granules, s.teff_k, sx, sy, sz);
           if (big) dT += ((granulePattern(big.granules, sx, sy, sz) - big.granules.mean) / big.granules.rms) * big.dt * s.teff_k;
           f0 = Math.max(0, 1 + slope[0]! * dT);
           f1 = Math.max(0, 1 + slope[1]! * dT);

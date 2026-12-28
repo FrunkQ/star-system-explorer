@@ -3,7 +3,8 @@
 import { AdditiveBlending, NormalBlending, BackSide, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, Matrix4, Mesh, PlaneGeometry, PointLight, Quaternion, Vector2, Vector3, type PerspectiveCamera } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { acos, attribute, dot, exp, float, Fn, frontFacing, length, Loop, max, min, normalize, positionLocal, positionWorld, select, uniform, uv, vec3, vec4 } from "three/tsl";
-import { bellHeat, burnLight, BY_EYE, inInfrared, luminance, JET_AT, jetWidths, PLUME_SPREAD, starGrey, towards, type JetInAir, type BurnLamp, type BurnLight, type Burner } from "./drive-light.ts";
+import { bellHeat, burnLight, BY_EYE, inInfrared, luminance, JET_AT, jetWidths, PLUME_SPREAD, starGrey, starHeat, towards, type JetInAir, type BurnLamp, type BurnLight, type Burner } from "./drive-light.ts";
+import { heatColour, heatLooks, heatRef } from "./heat-ramp-gpu.ts";
 import { hgPhase, type Rgb } from "./lights.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 
@@ -27,7 +28,7 @@ const DOT_PX = 3;
 /** What the picture's light can hold (half floats stop at 65,504). */
 const MOST = 6e4;
 
-/** Light adds to what is behind it; a mapped grey stands in its place. */
+/** Light adds to what is behind it; a mapped colour stands in its place. */
 const glowing = (colorNode: Node, side: typeof BackSide | typeof DoubleSide = DoubleSide, mapped = false) => {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: mapped ? NormalBlending : AdditiveBlending, side });
   m.colorNode = colorNode as never;
@@ -60,6 +61,8 @@ interface Fire {
   held: { value: number };
   dot: Mesh;
   dotRgb: { value: Vector3 };
+  /** In false colour: how many times its star's its middle is, coloured once its edge has softened it. */
+  dotShare: { value: number };
   light: BurnLight;
 }
 
@@ -88,12 +91,12 @@ export interface DriveLight {
   dispose(): void;
 }
 
-function fire(b: Burner, mapped: boolean): Fire {
+function fire(b: Burner, mapped: boolean, coloured_k: number | null): Fire {
   const group = new Group();
   const [R, rt, L] = [b.r_m, b.throat_m, b.bell_m];
   // Both faces of the wall, a hair off the hull's own so neither flickers through the other.
   const wall = (k: number) =>
-    b.flat ? b.flat.rings.map(([ahead, r]) => new Vector2(r * k, -ahead)) : Array.from({ length: RINGS + 1 }, (_, i) => new Vector2((rt + (R - rt) * (1 - i / RINGS) ** 1.6) * k, -(i / RINGS) * L));
+    b.rings ? b.rings.map(([ahead, r]) => new Vector2(r * k, -ahead)) : Array.from({ length: RINGS + 1 }, (_, i) => new Vector2((rt + (R - rt) * (1 - i / RINGS) ** 1.6) * k, -(i / RINGS) * L));
   const sides = b.flat?.sides ?? SIDES;
   // How far a flat side's middle is from the axis, as a share of its corners' distance.
   const within = b.flat ? Math.cos(Math.PI / sides) : 1;
@@ -151,20 +154,22 @@ function fire(b: Burner, mapped: boolean): Fire {
   plume.scale.setScalar(R);
 
   const dotRgb = uniform(new Vector3());
+  const dotShare = uniform(0);
   const round = uv().sub(0.5).length().mul(2);
-  const spot = new Mesh(new PlaneGeometry(1, 1), glowing(vec4(dotRgb.mul(max(float(1).sub(round.mul(round)), 0)), 1)));
+  const soft = max(float(1).sub(round.mul(round)), 0);
+  const spot = new Mesh(new PlaneGeometry(1, 1), coloured_k === null ? glowing(vec4(dotRgb.mul(soft), 1)) : glowing(vec4(heatColour(heatLooks(dotShare.mul(soft), float(heatRef(coloured_k)))), float(1).sub(round).mul(DOT_PX / 2).clamp(0, 1)), DoubleSide, true));
   group.add(bell, throatMesh, faceMesh, plume, spot);
   for (const m of group.children) (m.frustumCulled = false), (m.renderOrder = 1040);
-  return { b, group, bell, bellGain, throat, face, faceMesh, throatMesh, plume, glow, fade, meets, thrown, eye, widths, held: gripped, dot: spot, dotRgb, light: burnLight(b, 0) };
+  return { b, group, bell, bellGain, throat, face, faceMesh, throatMesh, plume, glow, fade, meets, thrown, eye, widths, held: gripped, dot: spot, dotRgb, dotShare, light: burnLight(b, 0) };
 }
 
-/** `star_k`: in True's infrared, on its star's grey; none, as the eye sees it. */
-export function driveLight(burners: readonly Burner[], star_k: number | null = null): DriveLight {
+/** `star_k`: in True's infrared, by its star's brightness, in false colour or `grey`; none, as the eye sees it. */
+export function driveLight(burners: readonly Burner[], star_k: number | null = null, grey = false): DriveLight {
   const by = star_k === null ? BY_EYE : inInfrared(star_k);
   const mapped = star_k !== null;
-  const shown = (c: Readonly<Rgb>, k: number): V3 => (mapped ? [starGrey(c[0]), starGrey(c[1]), starGrey(c[2])] : held(c, k));
+  const shown = (c: Readonly<Rgb>, k: number): V3 => (star_k === null ? held(c, k) : grey ? [starGrey(c[0]), starGrey(c[1]), starGrey(c[2])] : starHeat(c[0], star_k));
   const group = new Group();
-  const fires = burners.map((b) => fire(b, mapped));
+  const fires = burners.map((b) => fire(b, mapped, grey ? null : star_k));
   for (const f of fires) group.add(f.group);
   group.visible = false;
   let at = 0;
@@ -212,7 +217,7 @@ export function driveLight(burners: readonly Burner[], star_k: number | null = n
         const cd = towards(l, [0, 0, 1], v);
         f.dot.visible = far && luminance(cd) > 0;
         f.bell.visible = !far && !!b.jet.wall_k;
-        f.throatMesh.visible = !far && !!b.jet.throat;
+        f.throatMesh.visible = !far && !!(b.jet.throat || b.jet.wall_k);
         f.faceMesh.visible = !far && !!b.jet.beam;
         f.plume.visible = !far && !!l.plume;
         f.bellGain.value = mapped ? 1 : unit;
@@ -246,6 +251,7 @@ export function driveLight(burners: readonly Burner[], star_k: number | null = n
           f.dot.position.set(...(v.map((x) => x * b.r_m * 0.5) as V3));
           const solid = (Math.PI / 8) * rad * rad;
           const thin = 1 / (o.away_m * o.away_m * solid);
+          if (mapped) f.dotShare.value = cd[0] * thin;
           f.dotRgb.value.set(...shown([cd[0] * thin, cd[1] * thin, cd[2] * thin], unit));
         }
       }

@@ -4,7 +4,7 @@
 use crate::assembly::{tree, Level};
 use crate::cosmology::Cosmology;
 use crate::haloes::Haloes;
-use crate::home::{choose, disc_kpc_of, halo_at};
+use crate::home::{choose, halo_at};
 use crate::scenario::{base_cosmology_pack, CosmologyPack};
 use crate::web::{sym3_eigenvalues, Cache, Web, WebParams};
 use sse_core::{Address, Seed};
@@ -99,7 +99,9 @@ fn the_milky_way_has_its_own_past() {
     for seed in SEEDS {
         with_haloes(seed, |hs, cp, c| {
             let h = choose(hs, &cp.galaxy, &cp.home, c.age_gyr()).unwrap().halo;
-            let disc = disc_kpc_of(hs, &cp.galaxy, &h);
+            let (op, rp) = (Default::default(), Default::default());
+            let fed = crate::feed::evolve_fed(c, hs, &cp.galaxy, &op, &rp, &h, &[]);
+            let disc = fed.unwrap().galaxy.now.disc_kpc;
             assert!((2.1..=3.1).contains(&disc), "{disc}");
             assert!((h.z_half - 1.5).abs() < 0.1, "{}", h.z_half);
             println!("a quarter by z = {:.2}", h.supply.z_when(0.25));

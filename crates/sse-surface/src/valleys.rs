@@ -71,6 +71,9 @@ struct Reach {
     /// Its mean flow, m³/s, and how deep the valley is at each end, m.
     flow_m3_s: f64,
     deep_m: [f64; 2],
+    /// The land that drains to it, m², and the reach it runs on into.
+    drains_m2: f64,
+    next: Option<u32>,
 }
 
 /// A step of a river's valley, on the ground.
@@ -80,6 +83,8 @@ pub struct Step {
     /// The river's level there, m from the datum, and its mean flow, m³/s.
     pub floor_m: f64,
     pub flow_m3_s: f64,
+    /// The land that drains to it, m².
+    pub drains_m2: f64,
     /// How far it falls for each metre along.
     pub fall: f64,
     /// About how long a wall across it is, m (from the valley's own numbers).
@@ -278,6 +283,8 @@ impl Valleys {
                 floor_m: [0.0; STEPS + 1],
                 flow_m3_s: net.flow_m3_s(c),
                 deep_m: [deep, deep_far],
+                drains_m2: worn.area_m2[c],
+                next: None,
             });
             cells.push((c, rc));
         }
@@ -314,11 +321,20 @@ impl Valleys {
                 floor_m: [0.0; STEPS + 1],
                 flow_m3_s: 0.0,
                 deep_m: [0.0; 2],
+                drains_m2: worn.area_m2[up],
+                next: None,
             });
             cells.push((up, c));
         }
         if reaches.is_empty() {
             return None;
+        }
+        let mut first: Vec<Option<u32>> = vec![None; nc];
+        for (k, &(c, _)) in cells.iter().enumerate() {
+            first[c].get_or_insert(k as u32);
+        }
+        for (r, &(_, rc)) in reaches.iter_mut().zip(&cells) {
+            r.next = first[rc];
         }
         let mut v = Valleys {
             reaches,
@@ -499,6 +515,40 @@ impl Valleys {
         }
     }
 
+    /// Every eighth of a river's stretches, the deepest valley first: where a
+    /// wall higher than its valley may still find the hills round it higher
+    /// (`across_m` is 0, not known from the valley alone).
+    // plumbing: walks each reach at even steps.
+    pub fn river_steps(&self) -> Vec<Step> {
+        let mut out: Vec<(f64, Step)> = vec![];
+        for r in self.reaches.iter().filter(|r| r.flow_m3_s > 0.0) {
+            let len = m::sqrt(dot(r.along, r.along)) * self.radius_m;
+            for i in (1..STEPS).step_by(2) {
+                let t = i as f64 / STEPS as f64;
+                out.push((lerp(r.deep_m[0], r.deep_m[1], t), self.step(r, i, len, 0.0)));
+            }
+        }
+        out.sort_by(|a, b| b.0.total_cmp(&a.0));
+        out.into_iter().map(|x| x.1).collect()
+    }
+
+    // plumbing: reads a reach's own numbers at one of its steps.
+    fn step(&self, r: &Reach, i: usize, len_m: f64, across_m: f64) -> Step {
+        let t = i as f64 / STEPS as f64;
+        Step {
+            at: self.on_ground(unit([
+                r.from[0] + t * r.along[0],
+                r.from[1] + t * r.along[1],
+                r.from[2] + t * r.along[2],
+            ])),
+            floor_m: r.floor_at(t),
+            flow_m3_s: r.flow_m3_s,
+            drains_m2: r.drains_m2,
+            fall: (r.floor_m[i] - r.floor_m[i + 1]) * STEPS as f64 / len_m.max(1.0),
+            across_m,
+        }
+    }
+
     /// Where the valleys are deep enough for a wall `height_m` high, the
     /// shortest walls first: one place at most for each stretch of river
     /// between two of its cells.
@@ -519,18 +569,7 @@ impl Valleys {
                 let past = -deep / flank * m::ln(1.0 - height_m / deep);
                 let across_m = 2.0 * (lerp(a.half_m, b.half_m, t) + past);
                 if best.is_none_or(|b| across_m < b.across_m) {
-                    let k = ((t * STEPS as f64) as usize).min(STEPS - 1);
-                    best = Some(Step {
-                        at: self.on_ground(unit([
-                            r.from[0] + t * r.along[0],
-                            r.from[1] + t * r.along[1],
-                            r.from[2] + t * r.along[2],
-                        ])),
-                        floor_m: r.floor_at(t),
-                        flow_m3_s: r.flow_m3_s,
-                        fall: (r.floor_m[k] - r.floor_m[k + 1]) * STEPS as f64 / len.max(1.0),
-                        across_m,
-                    });
+                    best = Some(self.step(r, i, len, across_m));
                 }
             }
             out.extend(best);
@@ -539,22 +578,59 @@ impl Valleys {
         out
     }
 
-    /// The mean flow of the river whose floor `d` (in plate cell `cell`)
-    /// lies on or beside, m³/s; none where no valley reaches.
-    pub(super) fn flow_at(&self, d: [f64; 3], cell: usize) -> Option<f64> {
+    /// The river whose floor `d` (in plate cell `cell`) lies on or beside,
+    /// followed down for `run_m` in steps of `step_m`: the place itself
+    /// first. Empty where no valley reaches; short where the river ends.
+    // plumbing: walks the reaches one into the next.
+    pub(super) fn course(&self, d: [f64; 3], cell: usize, run_m: f64, step_m: f64) -> Vec<Step> {
+        let mut out = vec![];
+        let Some((mut k, mut t)) = self.beside(d, cell) else {
+            return out;
+        };
+        let mut gone = 0.0;
+        while gone <= run_m {
+            let r = &self.reaches[k as usize];
+            let len = (m::sqrt(dot(r.along, r.along)) * self.radius_m).max(1.0);
+            if t > 1.0 {
+                let Some(n) = r.next else { break };
+                // What is left of the step, on the next reach's own length.
+                let left = (t - 1.0) * len;
+                let on = &self.reaches[n as usize];
+                t = left / (m::sqrt(dot(on.along, on.along)) * self.radius_m).max(1.0);
+                k = n;
+                continue;
+            }
+            let i = ((t * STEPS as f64) as usize).min(STEPS - 1);
+            let at = self.on_ground(unit([
+                r.from[0] + t * r.along[0],
+                r.from[1] + t * r.along[1],
+                r.from[2] + t * r.along[2],
+            ]));
+            out.push(Step {
+                at,
+                floor_m: r.floor_at(t),
+                ..self.step(r, i, len, 0.0)
+            });
+            gone += step_m;
+            t += step_m / len;
+        }
+        out
+    }
+
+    /// The river `d` lies on or beside, the biggest there: its reach, and how
+    /// far along it.
+    fn beside(&self, d: [f64; 3], cell: usize) -> Option<(u32, f64)> {
         let q = self.straight(d);
         self.near(cell)
             .iter()
-            .map(|&k| &self.reaches[k as usize])
-            .filter(|r| r.flow_m3_s > 0.0)
-            .map(|r| {
+            .filter_map(|&k| {
+                let r = &self.reaches[k as usize];
                 let (t, x) = self.to_reach(r, q);
                 let half = lerp(r.ends[0].half_m, r.ends[1].half_m, t);
-                (x, half, r.flow_m3_s)
+                (r.flow_m3_s > 0.0 && x < half + 0.1 * self.span_m).then_some((k, t, r.flow_m3_s))
             })
-            .filter(|(x, half, _)| *x < half + 0.1 * self.span_m)
             .max_by(|a, b| a.2.total_cmp(&b.2))
-            .map(|x| x.2)
+            .map(|x| (x.0, x.1))
     }
 
     /// The deepest valley a child level can show that its parent, whose

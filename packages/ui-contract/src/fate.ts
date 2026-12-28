@@ -2,6 +2,8 @@
 // shows, as the ageing model's SystemSpec; the kernel ages it on a branch of
 // its own; each snapshot comes back as a scene the chart can draw. The main
 // line does not move until the GM keeps the branch.
+import type { FateClimate } from "../../contracts/src/generated/FateClimate.ts";
+import type { FateWorld } from "../../contracts/src/generated/FateWorld.ts";
 import type { WorldFate } from "./world-then.ts";
 import { lastOf } from "./address.ts";
 import { primaryOf, type SceneFact, type SceneEvent, type SceneSubject, type ShedShell, type StarThen, type SystemScene } from "./scene.ts";
@@ -73,6 +75,8 @@ export interface FateSnapshot {
   at_s: number | bigint;
   star: FateStar;
   planets: FatePlanet[];
+  /** What each world with a sea or an air of its own still holds of them (GD2); absent before there were accounts. */
+  worlds?: FateWorld[];
 }
 export interface LookedAhead {
   type: "looked_ahead";
@@ -86,6 +90,8 @@ export interface LookedAhead {
   horizon_myr: number;
   events: FateEvent[];
   snapshots: FateSnapshot[];
+  /** Every world of the system at each snapshot: its light, warmth and air (TP11); absent when the universe holds no record of them. */
+  climates?: FateClimate[];
   work_units: number;
   /** What the dying star threw off, at each snapshot that still shows it (session.ts asks the kernel's `read_nebulae`), by the snapshot's place in `snapshots`. */
   shed?: Record<number, ShedShell>;
@@ -173,7 +179,7 @@ function onItsWay(r: LookedAhead, p: FatePlanet, phase_deg: number, snap: FateSn
 }
 
 /** The star at a snapshot, unrounded, as a scene holds it. */
-const starThen = (address: string, s: FateSnapshot): StarThen => ({ address, age_myr: s.age_myr, phase: s.star.phase, mass_sun: s.star.mass, radius_sun: s.star.radius_rsun, teff_k: s.star.teff });
+const starThen = (address: string, s: FateSnapshot): StarThen => ({ address, age_myr: s.age_myr, phase: s.star.phase, mass_sun: s.star.mass, radius_sun: s.star.radius_rsun, teff_k: s.star.teff, luminosity_sun: s.star.luminosity });
 /** While a look ahead runs, one picture stands for every age from half way back to the age before to half way on to the
  * next: that long, in seconds. */
 export function standsFor(r: Pick<LookedAhead, "snapshots">, at: number): number {
@@ -292,6 +298,12 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot, 
   const orbits = scene.subjects.filter((s) => s.orbit && (!s.parent || s.parent === star?.address)).map((s) => s.orbit!.a_au);
   const drawn_to_au = Math.max(0, ...orbits);
   const belts = beltsMoved(r, at);
+  const then = worldsThen(r, snap);
+  /** A world's figures with its warmth at the date in place of today's (the kernel's, TP11). */
+  const warmed = (address: string, facts: readonly SceneFact[]): SceneFact[] => {
+    const k = then[address]?.t_surface_k;
+    return facts.map((f) => (f.field === "surface_k" && k ? { ...f, value: k, display: say(k, "temperature").text, editable: false, source: "derived" as const } : f));
+  };
   const subjects = scene.subjects
     .map((s) => {
       if (s === star) {
@@ -314,7 +326,7 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot, 
         return { ...s, band_au: [Math.max(s.band_au[0] * belts.share, belts.cleared_au), out] as [number, number], stamps: [...s.stamps, "look-ahead", ...(beyond ? ["plausible-future"] : [])] };
       }
       const p = byAddress.get(s.address);
-      if (!p || !s.orbit) return s;
+      if (!p || !s.orbit) return then[s.address]?.t_surface_k ? { ...s, facts: warmed(s.address, s.facts) } : s;
       // Swallowed by the star: gone from the chart. Set loose by its death: seen on its way out, then gone.
       if (p.engulfed) return null;
       if (p.unbound) {
@@ -323,7 +335,7 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot, 
         const { period_s: _p, at_s: _a, ...still } = orbitThen(s.orbit, way.a_au, massShare);
         return { ...s, subtitle: `Set loose, leaving at ${sig(way.speed_kms)} km/s`, orbit: { ...still, phase_deg: way.phase_deg }, leaving: { speed_kms: way.speed_kms }, facts: s.facts.filter((f) => f.field !== "a_au" && f.field !== "eccentricity"), stamps: [...s.stamps, "look-ahead", ...(beyond ? ["plausible-future"] : [])] };
       }
-      const facts = s.facts.map((f) => (f.field === "a_au" ? { ...f, value: sig(p.a_au), display: `${sig(p.a_au)} AU`, editable: false, source: "derived" as const } : f.field === "eccentricity" ? { ...f, value: sig(p.e, 2), display: String(sig(p.e, 2)), editable: false, source: "derived" as const } : { ...f, editable: false }));
+      const facts = warmed(s.address, s.facts).map((f) => (f.field === "a_au" ? { ...f, value: sig(p.a_au), display: `${sig(p.a_au)} AU`, editable: false, source: "derived" as const } : f.field === "eccentricity" ? { ...f, value: sig(p.e, 2), display: String(sig(p.e, 2)), editable: false, source: "derived" as const } : { ...f, editable: false }));
       return { ...s, orbit: orbitThen(s.orbit, p.a_au, massShare), facts, stamps: [...s.stamps, "look-ahead", ...(beyond ? ["plausible-future"] : [])] };
     })
     .filter((s): s is NonNullable<typeof s> => s !== null);
@@ -340,16 +352,30 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot, 
     surveyed_to_au: Math.ceil(far),
     subjects: live,
     events: [...scene.events.filter((e) => e.tone !== "future"), ...fateEvents(r, scene)],
-    ...(star ? { star_then: { ...starThen(star.address, snap), ...(running ? { stands_s: standsFor(r, at) } : {}) }, star_ages: starAgesOf(r, star.address), worlds_then: worldsThen(r, snap) } : {}),
+    ...(star ? { star_then: { ...starThen(star.address, snap), ...(running ? { stands_s: standsFor(r, at) } : {}) }, star_ages: starAgesOf(r, star.address), worlds_then: then } : {}),
     ...(drawn_to_au > 0 ? { drawn_au: [Math.min(...orbits), drawn_to_au] as [number, number] } : {}),
     ...(r.shed?.[at] ? { shed: r.shed[at] } : {}),
   };
 }
 
-/** What has become of each world by a snapshot's date: its seas gone, or itself. */
+/** The dated events of a world's sea and air, by the field that keeps their date. */
+const WORLD_DATES = { oceans_lost: "seas_lost_myr", seas_dry: "seas_dry_myr", steam_lost: "steam_lost_myr", air_lost: "air_lost_myr" } as const;
+/** The kinds of event that happen to a world and not to the star: said with its name. */
+export const happensTo = (kind: string): boolean => kind === "engulfed" || kind in WORLD_DATES;
+
+/** What has become of each world by a snapshot's date: its light and warmth, its sea, its steam and its air, or itself. */
 function worldsThen(r: LookedAhead, snap: FateSnapshot): Record<string, WorldFate> {
   const out: Record<string, WorldFate> = {};
-  for (const e of r.events) if (e.kind === "oceans_lost" && e.age_myr <= snap.age_myr) for (const a of e.subjects) out[a] = { seas_lost_myr: e.age_myr };
+  const at = r.snapshots.indexOf(snap);
+  for (const c of r.climates ?? []) {
+    const starlight = c.starlight[at];
+    if (starlight !== undefined) out[c.address] = { starlight, t_surface_k: c.t_surface_k[at]!, pressure_bar: c.pressure_bar[at]! };
+  }
+  for (const w of snap.worlds ?? []) out[w.address] = { ...out[w.address], sea_left: w.sea_left, air_left: w.air_left, steam_pa: w.steam_pa };
+  for (const e of r.events) {
+    const field = WORLD_DATES[e.kind as keyof typeof WORLD_DATES];
+    if (field && e.age_myr <= snap.age_myr) for (const a of e.subjects) out[a] = { ...out[a], [field]: e.age_myr };
+  }
   for (const p of snap.planets) if (p.engulfed || p.unbound) out[p.address] = { ...out[p.address], gone: p.engulfed ? "swallowed" : "loosed" };
   return out;
 }
@@ -372,13 +398,16 @@ export function fateEvents(r: LookedAhead, scene?: SystemScene): SceneEvent[] {
       return;
     }
     const words = KIND_WORDS[e.kind] ?? e.kind;
-    out.push({ id: `ahead-${e.kind === "engulfed" ? "engulfed-" : ""}${i}`, at_yr: e.age_myr * 1e6, label: who.length && (e.kind === "engulfed" || e.kind === "oceans_lost") ? `${words}: ${who.join(", ")}` : words, tone: "future" });
+    out.push({ id: `ahead-${e.kind === "engulfed" ? "engulfed-" : ""}${i}`, at_yr: e.age_myr * 1e6, label: who.length && happensTo(e.kind) ? `${words}: ${who.join(", ")}` : words, tone: "future" });
   });
   return out;
 }
 
 export const KIND_WORDS: Record<string, string> = {
-  oceans_lost: "Oceans lost",
+  oceans_lost: "Oceans begin to boil",
+  seas_dry: "Oceans gone",
+  steam_lost: "Steam lost to space",
+  air_lost: "Air lost",
   leaves_main_sequence: "Leaves the main sequence",
   red_giant: "Red giant",
   engulfed: "Engulfed",

@@ -136,7 +136,7 @@ generated until the Local universe pack is loaded.
 
 | Twelve universes | Fixed Milky Way | Measured |
 |---|---|---|
-| Disc's scale length, kpc | 2.57 (set by the row's spin) | 2.6 +- 0.5 |
+| Disc's scale length, kpc | 2.57 (set by the row's spin; since AM2 2.60 to 2.73, not set) | 2.6 +- 0.5 |
 | Stars, M☉ | 3.0e10 to 3.5e10 | about 5 to 6e10 |
 | Star formation, M☉ a year | 2.6 to 2.8 | 1.65 +- 0.19 |
 | Stars at V < 3 from the Sun's place | 203 to 273, middle 243 | 171 |
@@ -239,7 +239,7 @@ Both checks were held at one home, whose count swings by a third with where its 
 wrong way round, and is now 0.89 against 0.82. The line of sight through the centre still crosses about 190 mag of V, too
 much: the home has too much gas, the same fault as its bright stars. AM2 and the rings fix.
 
-## AM2, measured before it is built
+## AM2, measured before it was built
 `am2_report`, 20 galaxies each. Measured discs: log j = 0.55 (log M* - 11) + 3.34, scatter 0.17 dex (Posti et al. 2018).
 
 | Middle | 1e11 | 2e11 | 1e12 | 3e12 M☉ |
@@ -256,5 +256,107 @@ much: the home has too much gas, the same fault as its bright stars. AM2 and the
   the innermost gas first, with the turning spread through the hot gas as Pezzulli, Fraternali and Binney 2017 take it
   (doi:10.1093/mnras/stx029), from Bullock et al. 2001's profile.
 
+**Second look: it is mostly stars against gas.** Beside stars, cold gas and both together in 157 measured discs (Mancera Piña et
+al. 2021, table 2, doi:10.1051/0004-6361/202039340), the middle galaxy's turning per mass over the measured one:
+
+| | 1e11 | 2e11 | 1e12 | 3e12 M☉ |
+|---|---|---|---|---|
+| Stars | 3.4 | 2.2 | 1.10 | 1.9 |
+| Cold gas | 1.24 | 0.54 | 0.80 | 4.8 |
+| Both together | 2.2 | 1.43 | 0.88 | 1.57 |
+
+- At 2e11 and 1e12 what the disc holds in all is right to about the measured scatter (a factor of 1.4). It is shared out wrongly:
+  the books give new stars an even share of the gas's turning, while real stars form in the dense, inner, slowly turning gas.
+- So the gas and stars apart (AM4) come WITH disc sizes (AM2), not after them. The place stars form is the rings' own law already.
+- Left over after that: the smallest (2.2) and the biggest, where the inside-first cooling above is the lead.
+
+**Third look: let gas land where its turning puts it** (`am2_rings`). Each step's gas lands as an exponential disc whose scale is
+its own turning over twice the circular speed (Mo, Mao and White 1998), makes stars where it is dense (the rings' own law), and gas
+blown out keeps the turning of the ring it left until it falls back. Nothing new is set, and the 0.6 and the rings' inside-out
+clock are not used. Over measured, middle of 20:
+
+| | 1e11 | 2e11 | 1e12 | 3e12 M☉ |
+|---|---|---|---|---|
+| Stars | 2.0 | 1.30 | 1.21 | 1.58 |
+| Cold gas | 1.47 | 0.90 | 0.71 | 1.82 |
+| Gas over stars, by mass | 2.4 | 1.24 | 0.44 | 0.34 |
+
+- Discs grow inside out by themselves, because what falls in later turns more. So this also replaces the rings' clock that thins
+  the middle of every disc.
+- **Blown gas matters most in small galaxies**: without its own turning their stars come out at 2.6 and 1.9.
+- Still outside the scatter: the smallest and the biggest. Not tuned away.
+- How it goes in: a galaxy grows and its books are kept as now; then the disc is settled from the books (sizes through time,
+  curve, bar and arms follow); then the rings take the same landings.
+
+## AM2 and AM4, built: discs as wide as their gas turns, gas and stars apart
+`landing.rs`, with `turning.rs`, `galaxy.rs`, `rings.rs`, `infall.rs`. A disc's size was a rule on the halo's drawn spin times 0.6.
+Now nothing is set: gas lands where its own turning holds it, makes stars where it is dense, and the disc is as wide as its
+stars' turning says.
+
+- **Growth and books take turns.** A galaxy grows once on its halo's spin, its books are kept, and it grows again with its gas
+  turning as the books say. Gas that cools at a slant settles into the disc and the part of its turning across it cancels;
+  without that, big galaxies' discs held 1.6 times the turning their books had.
+- **Gas** lies in 28 bins of turning. Stars form in each by the rings' law, so they take the slow gas of the middle and the
+  fast gas stays outside. No depletion time is set any more.
+- **Winds** leave more easily further out, by the speed needed to escape. What falls back lands where it left.
+- **A disc too heavy to be steady** loses its slowest stars to the bulge until it is (0.9, Lacey et al. 2016). Between that and
+  1.1 it has a bar.
+- **Companions fall in as simulated ones do** (Jiang et al. 2015, table 2), not on orbits drawn from flat ranges. Light ones
+  bring their gas and turning too.
+- **The past stays put.** A disc's width and thickness are read at the date asked for, so an edit moves nothing before it.
+- **Seven blocks**: `infall_headlong_share`, `infall_speed_share`, `landed_share`, `stars_from_gas`, `wind_ease`,
+  `disc_own_speed`, `disc_steadiness` (all `sse.galaxy.`).
+- **Held arms law and rings fix** joined in from the node store thread, as asked.
+
+`am2_report`, middle of 20, turning per mass over measured (Mancera Piña et al. 2021, table 2; scatter a factor of 1.4 to 1.5):
+
+| | 1e11 | 2e11 | 1e12 | 3e12 M☉ |
+|---|---|---|---|---|
+| Stars and gas together | 2.7 | 1.6 | 0.94 | 1.16 |
+| Cold gas | 1.34 | 0.83 | 0.61 | 1.54 |
+| Disc stars, by the books (Posti et al. 2018) | 1.58 | 0.99 | 0.60 | 0.84 |
+| Disc stars, by the disc's size | 1.26 | 0.79 | 0.68 | 0.85 |
+
+**The fixed Milky Way** in six universes: disc 2.60 to 2.73 kpc (2.6 +- 0.5 measured), bulge 0.15 to 0.18 of the stars, 2.8 to
+3.0e10 M☉ of stars, 2.5 to 2.65 M☉ a year. Its row's spin is now the usual one, 0.035; 0.028 had been picked to give the disc.
+
+**Old against new**, 54 galaxies of one universe drawn both ways (middle values; half is the radius that holds half the stars):
+
+| Halo, M☉ | How many | Disc scale, kpc | Half, kpc | Bulge share | Gas, M☉ |
+|---|---|---|---|---|---|
+| 3e10 to 1e11 | 18 | 0.87 to 0.90 | 1.46 to 1.11 | 0.01 to 0.02 | 3.7e8 to 4.1e8 |
+| 1e11 to 3e11 | 13 | 1.64 to 1.57 | 3.0 to 1.9 | 0.00 to 0.02 | 3.0e9 to 3.3e9 |
+| 3e11 to 1e12 | 12 | 2.41 to 1.57 | 4.6 to 1.5 | 0.00 to 0.25 | 5.7e9 to 5.7e9 |
+| 1e12 to 3e12 | 9 | 4.17 to 2.11 | 8.2 to 2.0 | 0.01 to 0.25 | 2.7e9 to 7.1e9 |
+
+Pictures: project files `sse4/handover-screens/AM2-screens/`.
+
+**Honest faults.**
+- Discs of galaxies like ours, on drawn pasts, turn 0.6 of what is measured: a factor of 1.7, just outside the scatter. Not tuned.
+- The smallest galaxies hold too much turning in all, because they keep too much gas.
+- The Milky Way still has too few stars, forming too fast.
+- Nearly every large disc has a bar, and the bar's own two arms are not worked out (fudge row `GA1-bar-arms`).
+- A merging companion hands over all its gas at one date. Next package.
+- A bar does not sweep the gas out of its galaxy's middle, so the Milky Way's centre lies behind two to three times too much
+  dust, and its dark lane shows in infrared light too (fudge row `GB1-bars-sweep-no-gas`).
+
+**Tried and dropped.** Turning on the loose matter too (the Milky Way's disc came out 2.7 to 4.5 kpc). Winds that pass through
+the hot gas on their way back. A factor of 5/3 on the hot gas. No inward drift.
+
+**Found on the way, fixed.**
+- An edit to a galaxy moved supernovae before it: heights, box and arms read today's disc.
+- Supernovae over a whole galaxy came out twice too many on a coarse lattice, and a hole was left inside the first ring. They
+  are now summed ring by ring (3.356 a century against 3.365 from the rings).
+- The far label of a torn companion was up to 30% off: light companions brought no gas and no turning. Now within a tenth.
+- A star's birthplace was weighed at one radius, not over all those its drift reaches.
+- A small galaxy heavy enough for a bar was called irregular by its mass alone. Now an irregular is one whose disc is too
+  light to hold a pattern.
+- The table a played picture reads a star stream's fading from had even steps, and missed one that faded fast by 4%. It now
+  puts more rows where a straight line between two would miss.
+- The rings now reach the thinnest gas, up to sixty scale lengths out. Pictures framed on the last ring were twice too wide, and
+  a galaxy's light was laid as finely there as in its middle: up to 1.6 million parts and a minute's work. Pictures now go out
+  to the edge of the stars, and parts widen past four scale lengths: under a second.
+- `sse.galaxy.splash` was looked up once a session, so an edit to it never reached a galaxy.
+
 ## Found on the way, owed
-- The infall orbits' flat ranges: Jiang's spreads go in with AM2, or sooner.
+- Nothing left from AM2 but the faults above.

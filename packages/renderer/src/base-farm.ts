@@ -107,3 +107,23 @@ export function tankFarm(on: string, hold_m: number, tanks: readonly Held[], pla
   const out = [...deck.parts, ...held.parts];
   return berths < 2 ? [...out, { key: "dock", part: "docking-port", on: held.nose, place: "front" }] : [...out, ...arms(held.nose, berths, tanks).parts];
 }
+
+/** A station's dishes, in pairs back to back along a boom from `from` metres up it toward its root: each its own way to
+ * look, clear of the next. What is left of the boom comes back with them. */
+export function boomDishes(links: BaseSums["links"], on: string, boom_m: number, from: number): BuiltPart[] {
+  let at = from;
+  return dishesOf(links).map(({ id, r }, i, all) => {
+    const second = i % 2 === 1 && all[i - 1]!.r === r;
+    if (!second) at -= dishRoom(r);
+    return { key: id, part: "dish", on, place: "hull", along: Math.max(0.02, (at + dishRoom(r) / 2) / boom_m), clock_deg: second ? 225 : 45, radius_m: r };
+  });
+}
+/** How much of a boom they take. */
+export function boomDishesRoom(links: BaseSums["links"]): number {
+  const all = dishesOf(links);
+  return all.reduce((t, { r }, i) => t + (i % 2 === 1 && all[i - 1]!.r === r ? 0 : dishRoom(r)), 0);
+}
+const dishRoom = (r: number) => 2.15 * r + 0.5;
+/** Every dish of every job, the widest first. */
+export const dishesOf = (links: BaseSums["links"]): { id: string; r: number }[] =>
+  (links ?? []).flatMap((l) => Array.from({ length: l.count }, (_, i) => ({ id: `dish-${l.id}-${i + 1}`, r: Math.round(50 * l.dish_m) / 100 }))).sort((a, b) => b.r - a.r);

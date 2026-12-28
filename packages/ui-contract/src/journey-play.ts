@@ -7,9 +7,10 @@
 import { say, sayNumber } from "./figures.ts";
 import { constant } from "./sheet.ts";
 import { RUNGS, RUNG_INFO, RUNG_WORDS, rungRank, type LadderRung } from "./approach.ts";
-import { type JourneyCamera, type JourneyFrame, type JourneyPlan } from "./journey.ts";
+import { widthAt, type JourneyCamera, type JourneyFrame, type JourneyPlan } from "./journey.ts";
 import type { NearbyTurn } from "./galaxies-nearby.ts";
 import { readyLine, warmPlan, type BuildTimes, type WarmHost, type WarmItem } from "./settle.ts";
+import { headOf, lookOfHead, rollFor, upOfRoll } from "./free-camera.ts";
 import { KEEP_ALL, type Pose, type Vec3 } from "./pose.ts";
 
 const MPC = 1e6 * constant("pc");
@@ -320,6 +321,34 @@ export function journeyPose(cam: Pick<JourneyCamera, "width_m" | "eye_dir" | "up
 }
 
 /**
+ * A journey's pose on the last screen, drawn over to the view it ends on: its lens and where it looks come in evenly from
+ * where that screen is seen on its own (`from_m` across: over another level the two would show one star in two places) to
+ * the end, so the last picture is the card's own and nothing jumps when the
+ * journey hands over (a view framing a world with its star can look past the world, not at it).
+ */
+export function endingOn(p: Pose, card: Pose, width_m: number, from_m: number): Pose {
+  if (p.about !== card.about) return p;
+  const half = (deg: number) => Math.tan((deg * Math.PI) / 360);
+  const end_m = 2 * card.eye_m * half(card.fov_deg);
+  const whole = Math.log(from_m / end_m);
+  const k = whole > 1e-6 ? Math.max(0, Math.min(1, Math.log(from_m / width_m) / whole)) : width_m > end_m * (1 + 1e-6) ? 0 : 1;
+  const u = k * k * (3 - 2 * k);
+  const fov_deg = p.fov_deg + u * (card.fov_deg - p.fov_deg);
+  const out: Pose = { ...p, fov_deg, eye_m: width_m / 2 / half(fov_deg) };
+  // A swing off to the side (`look` already said) has its own line of sight.
+  if (!card.look || p.look) return out;
+  if (!("dir" in card.look)) return { ...out, look: card.look };
+  const back: Vec3 = [-p.eye_dir[0], -p.eye_dir[1], -p.eye_dir[2]];
+  const a = headOf(back);
+  const b = headOf(card.look.dir);
+  const short = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
+  const dir = lookOfHead({ yaw: a.yaw + u * short(b.yaw - a.yaw), pitch: a.pitch + u * (b.pitch - a.pitch) });
+  // The picture's lean stays as it is while the head turns, and comes to the card's own.
+  const lean = rollFor(back, p.up);
+  return { ...out, look: { dir }, up: upOfRoll(dir, lean + u * short(rollFor(card.look.dir, card.up) - lean)) };
+}
+
+/**
  * The galaxies nearby's camera for a journey: the reach that shows the picture's width across the drawing (it is
  * drawn flat, `size` across with `pad` kept clear), and the turn whose line of sight is the journey's. The inverse of
  * `projectNearby`'s turn: tipped `tilt` from straight above our disc, turned `yaw` about its axis; the page's up is
@@ -373,8 +402,9 @@ export interface JourneyRoom {
   /** Open the screen that draws this rung, aimed where the journey first wants it; resolves once it is drawn properly
    * (ok false with why when it cannot be). */
   prepare(r: LadderRung, cam: JourneyCamera): Promise<{ ok: boolean; note?: string }>;
-  /** Put the journey's camera on the screen in front (every frame it changes). */
-  set(cam: JourneyCamera): void;
+  /** Put the journey's camera on the screen in front (every frame it changes). `alone_m`: how wide the picture is once
+   * nothing of the level above is left over this one (`aloneFrom`); until then the two must look the same way. */
+  set(cam: JourneyCamera, alone_m: number): void;
   /** The journey is over: the card's own view, exactly. */
   finish(): void;
   /** The widest picture the screen drawing this rung can show, metres across, once it is prepared (GZB1: the journey
@@ -388,6 +418,12 @@ export interface JourneyRoom {
 
 /** How long the dip through the page's ground takes each way at a change of the room's screen, seconds. */
 export const ROOM_DIP_S = 0.25;
+
+/** How wide the picture is, metres, where the level above has wholly faded from over this entry (the start's, if none does). */
+export function aloneFrom(plan: JourneyPlan, entry: number): number {
+  const seam = plan.seams.find((s) => s.to_entry === entry);
+  return widthAt(plan, seam ? seam.fade[1] : 0);
+}
 
 /**
  * Which of the views a journey frame names the room should be carried by: the room draws one picture, so in a seam

@@ -567,6 +567,126 @@
           "why": "an upright wall's drag; about the push of a 50 m/s gust in air of 1.2 kg/m3",
           "src": "authored"
         },
+        "radio": {
+          "about": "BM7: who a base talks to and what it listens for. Each link is a job: the dish and link blocks (sse.ship.dish_gain, sse.ship.link_rate) say how wide a dish it takes from how far off the other end is and how much must get through. A purpose lists its links and its aerials; one that lists none has the usual ones.",
+          "aperture_efficiency": 0.55,
+          "bit_energy_ratio": 2.0,
+          "usual": [
+            "orbit",
+            "system"
+          ],
+          "aerials": [
+            {
+              "part": "aerial-mast",
+              "people_each": 60,
+              "most": 3
+            },
+            {
+              "part": "aerial-panels",
+              "people_each": 40,
+              "most": 3
+            }
+          ],
+          "links": [
+            {
+              "id": "orbit",
+              "says": "ships and satellites overhead",
+              "wavelength_m": 0.036,
+              "distance_m": 40000000.0,
+              "send_w": 10,
+              "far_gain": 100,
+              "noise_k": 150,
+              "bits_s": 1000000.0,
+              "bits_s_person": 4000000.0,
+              "at_once": 1,
+              "least_dish_m": 1.6,
+              "most_dish_m": 9,
+              "most": 6,
+              "why": "X band, 8.4 GHz, to a craft's half-metre dish as far up as Earth's stationary orbit; a few calls and pictures at a time for everyone"
+            },
+            {
+              "id": "system",
+              "says": "the rest of its system",
+              "wavelength_m": 0.0094,
+              "star_distances": 2,
+              "send_w": 100,
+              "far_gain": 70000000.0,
+              "noise_k": 60,
+              "bits_s": 1000000.0,
+              "bits_s_person": 2000000.0,
+              "at_once": 1,
+              "least_dish_m": 3,
+              "most_dish_m": 18,
+              "most": 6,
+              "why": "Ka band, 32 GHz, to a 34 m dish on the far side of the star; a film's worth of data a person at once"
+            },
+            {
+              "id": "instruments",
+              "says": "home, sending all that its instruments see",
+              "wavelength_m": 0.0094,
+              "star_distances": 2,
+              "send_w": 200,
+              "far_gain": 70000000.0,
+              "noise_k": 60,
+              "bits_s": 1000000000.0,
+              "bits_s_person": 1000000.0,
+              "at_once": 1,
+              "least_dish_m": 5,
+              "most_dish_m": 18,
+              "most": 4,
+              "why": "Ka band again, for a survey's worth of pictures as they are taken"
+            },
+            {
+              "id": "probes",
+              "says": "faint old probes at the edge of its system",
+              "listens": true,
+              "wavelength_m": 0.036,
+              "distance_m": 4500000000000.0,
+              "send_w": 20,
+              "far_gain": 40000.0,
+              "noise_k": 20,
+              "bits_s": 1000,
+              "at_once": 3,
+              "least_dish_m": 6,
+              "most_dish_m": 12,
+              "most": 9,
+              "why": "three probes at once, each with a 20 W transmitter and a dish of about 3 m, thirty times as far off as Earth is from the Sun; a cooled receiver"
+            },
+            {
+              "id": "overhead",
+              "says": "small radios aboard anything that passes",
+              "listens": true,
+              "wavelength_m": 0.2,
+              "distance_m": 100000000.0,
+              "send_w": 0.1,
+              "far_gain": 1,
+              "noise_k": 60,
+              "bits_s": 10000,
+              "at_once": 8,
+              "least_dish_m": 4,
+              "most_dish_m": 14,
+              "most": 8,
+              "why": "L band, 1.5 GHz: a hand radio's stray tenth of a watt, clear enough to follow the words, eight ships at once"
+            },
+            {
+              "id": "traffic",
+              "says": "ships' own radio anywhere across its system",
+              "listens": true,
+              "wavelength_m": 0.036,
+              "star_distances": 2,
+              "send_w": 20,
+              "far_gain": 1,
+              "noise_k": 20,
+              "bits_s": 10,
+              "at_once": 1,
+              "least_dish_m": 9,
+              "most_dish_m": 12,
+              "most": 24,
+              "why": "a 20 W radio that points nowhere, on the far side of the star: enough to know it is there, how it moves and whose it is, not to hear what it says"
+            }
+          ],
+          "src": "authored"
+        },
         "rooms": [
           {
             "id": "command",
@@ -779,6 +899,29 @@
             "rooms": {
               "lab": 12
             },
+            "links": [
+              "orbit",
+              "system",
+              "instruments",
+              "probes"
+            ],
+            "aerials": [
+              {
+                "part": "aerial-mast",
+                "people_each": 15,
+                "most": 4
+              },
+              {
+                "part": "aerial-panels",
+                "people_each": 20,
+                "most": 4
+              },
+              {
+                "part": "aerial-radome",
+                "people_each": 15,
+                "most": 3
+              }
+            ],
             "sites": [
               "volcano",
               "patera",
@@ -1050,6 +1193,57 @@
               "mensa",
               "rupes",
               "scopulus"
+            ]
+          },
+          {
+            "id": "surveillance",
+            "name": "Listening post",
+            "ships_fuelled": 0.1,
+            "about": "A few people and a field of dishes that hears everything for a long way round",
+            "rooms": {
+              "comms": 8,
+              "command": 30
+            },
+            "links": [
+              "orbit",
+              "system",
+              "overhead",
+              "traffic"
+            ],
+            "aerials": [
+              {
+                "part": "aerial-mast",
+                "people_each": 2,
+                "least": 4,
+                "most": 10
+              },
+              {
+                "part": "aerial-panels",
+                "people_each": 3,
+                "least": 3,
+                "most": 8
+              },
+              {
+                "part": "aerial-radome",
+                "people_each": 4,
+                "least": 3,
+                "most": 6
+              }
+            ],
+            "kit": [
+              "watch"
+            ],
+            "sites": [
+              "peak",
+              "mountain",
+              "mons",
+              "ridge",
+              "dorsum",
+              "mensa",
+              "tholus",
+              "rupes",
+              "scopulus",
+              "planum"
             ]
           },
           {
@@ -2337,6 +2531,61 @@
               "hi": 0.53
             }
           ]
+        },
+        {
+          "id": "crumple",
+          "name": "Crumpled film",
+          "why": "thin film crumpled over what it wraps: flat facets a hand or two across, creased where they meet",
+          "steps": [
+            { "op": "noise", "size_m": 0.45, "octaves": 2, "seed": 41 },
+            { "op": "bend", "by": 0, "amount_m": 0.5 },
+            { "op": "stripes", "period_m": 0.38, "out": "ramp" },
+            { "op": "repeat", "angle_deg": 64 },
+            { "op": "stripes", "period_m": 0.29, "out": "ramp" },
+            { "op": "repeat", "angle_deg": 49 },
+            { "op": "noise", "size_m": 0.3, "octaves": 1, "seed": 43 },
+            { "op": "bend", "by": 6, "amount_m": 0.3 },
+            { "op": "stripes", "period_m": 0.21, "out": "ramp" },
+            { "op": "mix", "a": 2, "b": 4, "amount": 0.45 },
+            { "op": "mix", "a": 9, "b": 8, "amount": 0.3 }
+          ]
+        },
+        {
+          "id": "stringers",
+          "name": "Stringers",
+          "why": "ribs along a rocket's skin, 18 cm apart, for relief and the shade between them",
+          "steps": [
+            { "op": "repeat", "angle_deg": 90 },
+            { "op": "stripes", "period_m": 0.18, "width": 0.55, "soft": 0.12 }
+          ]
+        },
+        {
+          "id": "ring-welds",
+          "name": "Ring welds",
+          "why": "a tank's welds: one round it every 2.6 m",
+          "steps": [{"op": "stripes", "period_m": 2.6, "width": 0.985, "soft": 0.004}]
+        },
+        {
+          "id": "film-strips",
+          "name": "Film strips",
+          "why": "bright film laid on in strips along the surface, each a little its own",
+          "steps": [
+            {
+              "op": "bricks",
+              "w_m": 1.1,
+              "h_m": 0.1,
+              "stagger": 0.5,
+              "mortar_m": 0.003,
+              "out": "shade",
+              "seed": 53
+            }
+          ]
+        },
+        {
+          "id": "slack-sheet",
+          "name": "Slack sheet",
+          "why": "thin sheet that has gone a little wavy between its fastenings",
+          "steps": [{"op": "noise", "size_m": 0.5, "octaves": 2, "gain": 0.35, "seed": 59}]
         }
       ],
       "built_materials": [
@@ -2386,7 +2635,7 @@
             300,
             600
           ],
-          "plating": { "panel_m": 0.9, "vary": 0.7, "kind": "blanket" },
+          "plating": { "panel_m": 0.9, "vary": 0.7, "kind": "foil" },
           "layers": [
             {
               "texture": "ridged-foil",
@@ -2410,7 +2659,7 @@
           ],
           "metallic": 1,
           "roughness": 0.3,
-          "plating": { "panel_m": 0.9, "vary": 0.7, "kind": "blanket" },
+          "plating": { "panel_m": 0.9, "vary": 0.7, "kind": "foil" },
           "layers": [
             {
               "texture": "ridged-foil",
@@ -2622,7 +2871,7 @@
         {
           "id": "window-lit",
           "name": "Lit windows",
-          "why": "dark glass with warm light behind it; goes dark with the craft's power",
+          "why": "dark glass with lit rooms behind it; goes dark with the craft's power",
           "colour": [
             0.05,
             0.06,
@@ -2635,7 +2884,12 @@
             0.85,
             0.56
           ],
-          "glow_is": "light"
+          "glow_is": "light",
+          "rooms_m": [
+            1.8,
+            1.8,
+            1.4
+          ]
         },
         {
           "id": "dark-opening",
@@ -2870,6 +3124,246 @@
               ]
             }
           ]
+        },
+        {
+          "id": "paint-smooth",
+          "name": "Smooth paint",
+          "why": "paint on one smooth piece: no panels",
+          "colour": [0.78, 0.78, 0.75],
+          "roughness": 0.5
+        },
+        {
+          "id": "paint-tank",
+          "name": "Painted tank",
+          "why": "white paint on a rocket's welded tanks",
+          "base": "paint-smooth",
+          "layers": [{"texture": "ring-welds", "strength": 0.18, "drives": ["colour", "relief"], "relief_m": 0.004}]
+        },
+        {
+          "id": "skin-ribbed",
+          "name": "Ribbed skin",
+          "why": "painted skin with ribs along it, where a rocket has no tank to stiffen it",
+          "base": "paint-smooth",
+          "layers": [{"texture": "stringers", "strength": 0.35, "drives": ["colour", "relief"], "relief_m": 0.03}]
+        },
+        {
+          "id": "radiator-white",
+          "name": "White radiator",
+          "why": "white paint over a radiator's tubes, which run round it",
+          "base": "paint-smooth",
+          "colour": [0.84, 0.84, 0.82],
+          "roughness": 0.45,
+          "layers": [
+            {
+              "texture": "corrugation",
+              "scale": 1.2,
+              "strength": 0.16,
+              "drives": ["colour", "relief"],
+              "relief_m": 0.008
+            }
+          ]
+        },
+        {
+          "id": "paint-aluminium",
+          "name": "Aluminium paint",
+          "why": "silver paint: metal flakes in a clear binder, so it is lit as paint is and shines a little as metal does",
+          "colour": [0.68, 0.68, 0.7],
+          "metallic": 0.45,
+          "roughness": 0.4,
+          "layers": [
+            {
+              "texture": "slack-sheet",
+              "strength": 0.3,
+              "drives": [
+                "rough",
+                "relief"
+              ],
+              "relief_m": 0.006
+            },
+            {
+              "texture": "film-strips",
+              "scale": 7,
+              "strength": 0.12,
+              "drives": [
+                "colour"
+              ]
+            },
+            {
+              "texture": "rivets",
+              "tint": [0.42, 0.42, 0.43],
+              "strength": 0.35,
+              "drives": [
+                "colour"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "steel-bare",
+          "name": "Bare stainless steel",
+          "why": "cold-rolled stainless sheet, unpainted: rings of it welded one on another, a little slack between the welds. Part metal, since its dull rolled face scatters sunlight as well as mirrors it",
+          "colour": [0.66, 0.65, 0.63],
+          "metallic": 0.72,
+          "roughness": 0.34,
+          "layers": [
+            {
+              "texture": "ring-welds",
+              "scale": 0.7,
+              "strength": 0.4,
+              "drives": ["colour", "rough", "relief"],
+              "relief_m": 0.006
+            },
+            {
+              "texture": "slack-sheet",
+              "strength": 0.3,
+              "drives": ["relief", "rough"],
+              "relief_m": 0.005
+            }
+          ]
+        },
+        {
+          "id": "film-silver",
+          "name": "Aluminised film",
+          "why": "bright aluminised plastic film laid on in strips, as on a capsule bound for the Moon",
+          "colour": [
+            0.86,
+            0.86,
+            0.88
+          ],
+          "metallic": 0.78,
+          "roughness": 0.27,
+          "layers": [
+            {
+              "texture": "film-strips",
+              "strength": 0.24,
+              "drives": [
+                "colour",
+                "rough"
+              ]
+            },
+            {
+              "texture": "slack-sheet",
+              "scale": 0.45,
+              "strength": 0.5,
+              "drives": [
+                "relief"
+              ],
+              "relief_m": 0.02
+            },
+            {
+              "texture": "crumple",
+              "scale": 0.5,
+              "strength": 0.12,
+              "drives": [
+                "relief"
+              ],
+              "relief_m": 0.02
+            }
+          ]
+        },
+        {
+          "id": "film-gold",
+          "name": "Crumpled gold film",
+          "why": "aluminised amber film with its plastic side out, thin: gold",
+          "colour": [0.86, 0.56, 0.16],
+          "metallic": 0.95,
+          "roughness": 0.22,
+          "layers": [{"texture": "crumple", "strength": 1, "drives": ["relief"], "relief_m": 0.05}]
+        },
+        {
+          "id": "film-amber",
+          "name": "Crumpled amber film",
+          "why": "the same film in more layers: deep orange",
+          "base": "film-gold",
+          "colour": [0.66, 0.23, 0.045],
+          "roughness": 0.25
+        },
+        {
+          "id": "film-black",
+          "name": "Crumpled black film",
+          "why": "black-painted metal film, which sheds heat",
+          "colour": [0.05, 0.05, 0.055],
+          "metallic": 0.2,
+          "roughness": 0.48,
+          "layers": [{"texture": "crumple", "scale": 2.2, "strength": 1, "drives": ["relief"], "relief_m": 0.045}]
+        },
+        {
+          "id": "panel-black",
+          "name": "Thin black panels",
+          "why": "sheet a fraction of a millimetre thick, painted black, on a light frame",
+          "colour": [0.045, 0.045, 0.05],
+          "metallic": 0.2,
+          "roughness": 0.45,
+          "layers": [{"texture": "slack-sheet", "strength": 1, "drives": ["relief"], "relief_m": 0.035}]
+        },
+        {
+          "id": "panel-nickel",
+          "name": "Thin nickel panels",
+          "why": "bare nickel alloy sheet, baked to the colour of straw",
+          "colour": [0.5, 0.46, 0.37],
+          "metallic": 0.65,
+          "roughness": 0.42,
+          "layers": [{"texture": "slack-sheet", "strength": 1, "drives": ["relief"], "relief_m": 0.035}]
+        },
+        {
+          "id": "felt-white",
+          "name": "White felt blankets",
+          "why": "quilted white cloth and white tiles, close-laid, as on a winged craft's upper sides",
+          "colour": [0.76, 0.76, 0.73],
+          "roughness": 0.85,
+          "plating": {"panel_m": 0.8, "vary": 0.15, "seam_m": 0.01, "kind": "blanket"}
+        },
+        {
+          "id": "film-creased",
+          "name": "Creased bright film",
+          "why": "aluminised film that has creased all over in the sun, so it scatters light as well as mirroring it",
+          "colour": [0.8, 0.8, 0.8],
+          "metallic": 0.55,
+          "roughness": 0.34,
+          "layers": [{"texture": "crumple", "scale": 0.8, "strength": 0.5, "drives": ["relief"], "relief_m": 0.03}, {"texture": "film-strips", "scale": 3, "strength": 0.12, "drives": ["colour"]}]
+        },
+        {
+          "id": "foam-orange",
+          "name": "Sprayed foam",
+          "why": "insulating foam sprayed on a cold tank, gone orange in the sun",
+          "colour": [0.5, 0.17, 0.05],
+          "roughness": 0.95,
+          "layers": [{"texture": "slack-sheet", "scale": 0.7, "strength": 0.2, "drives": ["colour", "relief"], "relief_m": 0.02}]
+        },
+        {
+          "id": "shingles-black",
+          "name": "Black shingles",
+          "why": "thin ribbed shingles of nickel alloy, blackened, as on the first capsules",
+          "colour": [0.03, 0.031, 0.034],
+          "metallic": 0.45,
+          "roughness": 0.45,
+          "layers": [{"texture": "corrugation", "scale": 0.35, "strength": 0.3, "drives": ["colour", "relief"], "relief_m": 0.006}]
+        },
+        {
+          "id": "blanket-dark",
+          "name": "Dark quilted blanket",
+          "why": "layers of film under dark cloth, sewn in strips and a little slack",
+          "colour": [0.075, 0.078, 0.066],
+          "roughness": 0.82,
+          "layers": [{"texture": "film-strips", "scale": 1.6, "strength": 0.4, "drives": ["colour", "relief"], "relief_m": 0.006}, {"texture": "slack-sheet", "strength": 0.6, "drives": ["relief"], "relief_m": 0.03}]
+        },
+        {
+          "id": "shield-plates",
+          "name": "Bright shield plates",
+          "why": "thin bare aluminium held off a module's wall to break up what hits it",
+          "colour": [0.72, 0.72, 0.73],
+          "metallic": 0.75,
+          "roughness": 0.38,
+          "plating": {"panel_m": 0.9, "vary": 0.35, "seam_m": 0.02}
+        },
+        {
+          "id": "engine-batting",
+          "name": "Engine batting",
+          "why": "foil quilting over an engine's works",
+          "base": "film-silver",
+          "colour": [0.66, 0.65, 0.62],
+          "roughness": 0.38,
+          "layers": [{"texture": "crumple", "strength": 0.8, "drives": ["relief"], "relief_m": 0.05}]
         }
       ]
     }

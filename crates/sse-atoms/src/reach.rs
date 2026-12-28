@@ -67,7 +67,10 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.surface.crater_lee", Reach::Follows(&[])),
     ("sse.surface.crater_rays", Reach::Follows(&[])),
     ("sse.surface.crater_sand_trap", Reach::Follows(&[])),
+    ("sse.surface.dam_break", Reach::Follows(&[])),
     ("sse.surface.dam_lake", Reach::Follows(&[])),
+    ("sse.surface.dam_overflow", Reach::Follows(&[])),
+    ("sse.surface.flood_speed", Reach::Follows(&[])),
     ("sse.surface.lava_lake_radius", Reach::Follows(&[])),
     ("sse.surface.plume_deposit", Reach::Follows(&[])),
     ("sse.surface.plume_flight", Reach::Follows(&[])),
@@ -309,11 +312,30 @@ pub const DECLARED: &[(&str, Reach)] = &[
     // Staging (CM5 part 2): a closed form.
     ("sse.ship.stage_dv", Reach::Follows(&[])),
     ("sse.ship.blended_exhaust", Reach::Follows(&[])),
+    // A world's sea and air under a dying star (GD2): closed forms, the
+    // escape reading G.
+    ("sse.atmosphere.energy_limited_loss", Reach::Follows(&["G"])),
+    ("sse.atmosphere.light_driven_loss", Reach::Follows(&[])),
+    ("sse.atmosphere.wind_stripped", Reach::Follows(&[])),
     // Flight (TV7): closed forms.
     ("sse.flight.braking_distance", Reach::Follows(&[])),
     ("sse.flight.braking_in_air", Reach::Follows(&[])),
     ("sse.flight.burn_time", Reach::Follows(&[])),
+    ("sse.flight.air_spring", Reach::Follows(&[])),
+    ("sse.flight.shaking_followed", Reach::Follows(&[])),
+    ("sse.flight.hull_load", Reach::Follows(&[])),
+    ("sse.flight.rough_ride", Reach::Follows(&[])),
     ("sse.flight.slowed_by_air", Reach::Follows(&[])),
+    // The climb to orbit (track LP): closed forms, run step by step.
+    ("sse.launch.thrust_in_air", Reach::Follows(&["atm"])),
+    ("sse.launch.sound_speed", Reach::Follows(&["R_gas"])),
+    ("sse.launch.air_push", Reach::Follows(&[])),
+    ("sse.launch.nose_shape", Reach::Follows(&[])),
+    ("sse.launch.rocket_drag", Reach::Follows(&[])),
+    ("sse.launch.climb_rates", Reach::Follows(&[])),
+    ("sse.launch.steer_to_orbit", Reach::Follows(&[])),
+    ("sse.launch.orbit_reached", Reach::Follows(&[])),
+    ("sse.launch.jet_width", Reach::Follows(&[])),
 ];
 
 /// The cosmos chain's stages (DM1, galaxy histories design section 3.3).

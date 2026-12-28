@@ -13,8 +13,8 @@ import { materialMaker, type LibMaterial } from "./materials/gpu-material.ts";
 import type { Material as LookMaterial } from "./materials/material.ts";
 import type { ShipLayout } from "./ship-design.ts";
 import type { PlacedPart } from "./ship-build.ts";
-import type { ShipFrame, ShipPose } from "./ship-states.ts";
-import { dressFor, finishOf, type Coat, type Dress } from "./dress.ts";
+import { swept, type ShipFrame, type ShipPose } from "./ship-states.ts";
+import { dressFor, finishOf, type Coat, type Dress, wornBy } from "./dress.ts";
 import { hotSide, scorchOn } from "./livery-marks.ts";
 import { lampGlares } from "./lamp-glare.ts";
 import { partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
@@ -431,8 +431,9 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       b.copy(g.boundingBox!);
       const at = pose?.moved.get(p.key);
       if (at) b.applyMatrix4(at);
-      lo.min(b.min);
-      hi.max(b.max);
+      const all = pose ? swept(b, pose, p.key) : b;
+      lo.min(all.min);
+      hi.max(all.max);
     }
     if (!Number.isFinite(lo.x)) lo.set(-5, -3, -3), hi.set(5, 3, 3);
     return { lo, hi };
@@ -463,9 +464,8 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
     const f = standing;
     const m = new Matrix4();
     for (const d of drawn) {
-      const at = f?.pose.moved.get(d.key);
       d.o.matrixAutoUpdate = false;
-      if (f) d.o.matrix.copy(at ? m.multiplyMatrices(f.turn, at) : f.turn);
+      if (f) f.at(d.key, d.o.matrix);
       else d.o.matrix.identity();
       d.o.matrixWorldNeedsUpdate = true;
       d.o.visible = !d.hidden && !f?.pose.gone.has(d.key);
@@ -592,7 +592,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
         }
         for (const q of s.placed)
           for (const p of partShapes(q, o.segments, { cut: s.cut === true }))
-            addMesh(q.key, p.geometry, finishMaterial(p.finish, s.paints?.[q.key]), worn?.coat(p.geometry, p.finish, s.paints?.[q.key]) ?? null, q === host && (p.finish === "hull" || p.finish === "tanks") ? letter : null);
+            addMesh(q.key, p.geometry, wornBy(maker, skin, p, s.paints?.[q.key]), (p.material ? null : worn?.coat(p.geometry, p.finish, s.paints?.[q.key])) ?? null, q === host && !p.material && (p.finish === "hull" || p.finish === "tanks") ? letter : null);
       } else {
         const keys = [...new Set(s.layout.pieces.map((p) => p.member ?? ""))];
         for (const key of keys) {
@@ -674,8 +674,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       lamps.place(cam, (key) => {
         if (!standing) return still;
         if (standing.pose.gone.has(key)) return null;
-        const moved = standing.pose.moved.get(key);
-        return moved ? m.multiplyMatrices(standing.turn, moved) : standing.turn;
+        return standing.at(key, m);
       });
       renderer.clear();
       renderer.render(bg, bgCam);

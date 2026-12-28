@@ -239,7 +239,7 @@ impl Kernel {
             (Some(_), _, _) => Some(frame::sol()),
             (None, Some(s), Some(u)) => {
                 let a: Address = s.parse().map_err(|e| err("bad_address", format!("{e}")))?;
-                Some(frame::drawn(&u.seed, &a)?)
+                Some(frame::of(&u.seed, &a)?)
             }
             _ => None,
         };
@@ -861,12 +861,22 @@ impl Kernel {
         // `resolved_system` and the Window give, so every view turns the stars alike.
         let system_frame = match (points, observer.as_deref()) {
             (Some(true), Some(a)) => match a.parse::<Address>() {
-                Ok(addr) => frame::drawn(&u.seed, &addr)?.json(),
+                Ok(addr) => frame::of(&u.seed, &addr)?.json(),
                 Err(_) => serde_json::Value::Null,
             },
             _ => serde_json::Value::Null,
         };
-        let pins = cosmos::star_pins(&u.chronicle.state_at(UniverseTime::seconds(i64::MAX)))?;
+        let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+        let pins = cosmos::star_pins(&state)?;
+        // A campaign system sees the sky from the star it was put at.
+        let seat = observer
+            .as_deref()
+            .and_then(|a| a.parse::<Address>().ok())
+            .and_then(|a| match local_stars::slot_star(&state, &a) {
+                Some((_, star)) => Some(sky::Seat::Star(Box::new(star))),
+                None if frame::is_sol(&a) => Some(sky::Seat::Sun),
+                None => None,
+            });
         let elapsed = clock::elapsed_myr(&u.chronicle);
         let sky = cosmos::with_world(&u.seed, &u.root, &u.home(), None, |st, world, now| {
             sky::sky_from_here(
@@ -876,6 +886,7 @@ impl Kernel {
                 &cosmos::sky_params()?,
                 sky::Ask {
                     observer: observer.as_deref(),
+                    seat,
                     position_pc,
                     t_myr: t_myr.unwrap_or(now + elapsed),
                     limit_mag: limit_mag.unwrap_or(6.5),

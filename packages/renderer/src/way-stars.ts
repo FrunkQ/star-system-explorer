@@ -7,12 +7,13 @@
 // the brightest, a near one the faint ones close by) and from the system itself (the very stars System True then has
 // behind it), and `local_stars`' for every star within a few parsecs, however faint. The same star found twice is one
 // star, by its address. Presentation only: never read by physics, never in the state hash.
-import { constant, mergeParts, SKY_BLUE, SKY_EYE, SKY_PARTS, shareOfSun, skyStore, readLocalStars, tempFromBV, type KeptSky, type LocalStar, type SkyRaw, type ViewSession } from "../../ui-contract/src/index.ts";
+import { constant, mergeParts, SKY_BLUE, SKY_EYE, SKY_PARTS, shareOfSun, skyStore, skyToGalaxy, turnBy, turnThen, readLocalStars, tempFromBV, type KeptSky, type LocalStar, type SkyRaw, type ViewSession } from "../../ui-contract/src/index.ts";
 import type { LightCloud } from "./gpu-light-cloud.ts";
 import type { Vec3 } from "./frames.ts";
 import { luxOfStar, starLuxAtTop } from "./lights.ts";
 import { glareLadder, glareTotal } from "./finish-glare.ts";
 import { LONG_CLIP, LONG_STARS, starTint } from "./stars-behind.ts";
+import { DOME_LONG_WHITE } from "./sky-dome.ts";
 
 /** How far from the system the eye stands for each read on the way, pc: nearest first, each about four times the one before, so a star
  * that comes into sight on the way is on the list by the time the camera is where it can be seen. */
@@ -91,48 +92,45 @@ export function wayStars(key: string, target_pc: Vec3, seen: readonly SeenFromPl
     const V = s.mag[SKY_EYE];
     const B = s.mag[SKY_BLUE];
     if (!V) continue;
+    const turn = skyToGalaxy(s.xyz_pc);
     const [ox, oy, oz] = [s.xyz_pc[0] - target_pc[0], s.xyz_pc[1] - target_pc[1], s.xyz_pc[2] - target_pc[2]];
     for (let i = 0; i < s.address.length; i++) {
       const d = s.distance_pc[i]!;
-      add(s.address[i]!, ox + s.dir[3 * i]! * d, oy + s.dir[3 * i + 1]! * d, oz + s.dir[3 * i + 2]! * d, sun1 * shareOfSun(V[i]!, s.sun_mag_v) * d * d, tempFromBV(B ? B[i]! - V[i]! : 0.65));
+      const [x, y, z] = turnBy(turn, [s.dir[3 * i]!, s.dir[3 * i + 1]!, s.dir[3 * i + 2]!]);
+      add(s.address[i]!, ox + x * d, oy + y * d, oz + z * d, sun1 * shareOfSun(V[i]!, s.sun_mag_v) * d * d, tempFromBV(B ? B[i]! - V[i]! : 0.65));
     }
   }
-  const r = Math.hypot(target_pc[0], target_pc[1]) || 1;
-  const [cx, cy] = [-target_pc[0] / r, -target_pc[1] / r];
-  for (const s of near) {
-    const [x, y, z] = s.xyz_pc;
-    add(s.address, x * cx - y * cy, x * cy + y * cx, z, luxAtPc(s), s.teff_k);
-  }
+  const here = skyToGalaxy(target_pc);
+  for (const s of near) add(s.address, ...turnBy(here, s.xyz_pc), luxAtPc(s), s.teff_k);
   return { key, n: address.length, target_lux, address, at_pc: Float32Array.from(at), lux_1pc: Float32Array.from(lux) };
 }
 
-export type WayReader = Pick<ViewSession, "universe" | "skyFromHere" | "skyAt" | "localStars" | "starSlot">;
+export type WayReader = Pick<ViewSession, "universe" | "skyFromHere" | "skyAt" | "localStars">;
 
-/** Where a system is in its galaxy, and which way its own axes lie there: at its own star, for one grown in the galaxy; at
- * the drawn star it stands for (its star slot, GZ13); or, for a system with neither, at the Sun's place, where its sky is
+/** Where a system is in its galaxy, and which way its own axes lie there: at its own star or the one it
+ * was put at (its star slot, GZ13); or, for a system with neither, at the Sun's place, where its sky is
  * seen from everywhere else. */
 export interface WayPlace {
   pc: Vec3;
   from: KeptSky["from"];
   /** The star of the galaxy's own that it is, which is not drawn again as a neighbour. */
   star?: string;
-  /** The system's axes to the galaxy's; null: none known, so it is laid square on them, as its sky is. */
-  to_galactic: NonNullable<KeptSky["frame"]>["to_galactic"] | null;
+  /** The system's axes to the galaxy's own, those `pc` is along. One with no frame known is laid square on its sky's. */
+  to_galaxy: NonNullable<KeptSky["frame"]>["to_galactic"];
 }
+const lies = (pc: Vec3, frame: { to_galactic?: WayPlace["to_galaxy"] } | null | undefined): WayPlace["to_galaxy"] => (frame?.to_galactic ? turnThen(skyToGalaxy(pc), frame.to_galactic) : skyToGalaxy(pc));
 export async function wayPlace(s: WayReader, system: string): Promise<WayPlace | null> {
   const kept = skyStore.peek(s, system);
-  if (kept?.xyz_pc && kept.from === "system") return { pc: kept.xyz_pc, from: "system", star: system, to_galactic: kept.frame?.to_galactic ?? null };
+  if (kept?.xyz_pc && kept.from === "system") return { pc: kept.xyz_pc, from: "system", ...(kept.star ? { star: kept.star } : {}), to_galaxy: lies(kept.xyz_pc, kept.frame) };
   // The same read as the store's, asked for no stars and in its turn: the store's own waits behind every picture.
   const read = async (observer?: string) => {
     const got = await s.skyFromHere({ limit_mag: NO_STARS, band: SKY_EYE, bands: [SKY_EYE], galaxies: false, points: true, ...(observer ? { observer } : {}) });
     const raw = got.ok ? (got.sky as unknown as SkyRaw) : null;
-    return raw?.observer?.xyz_pc ? { pc: raw.observer.xyz_pc, to_galactic: raw.system_frame?.to_galactic ?? null } : null;
+    const at = raw?.observer;
+    return at?.xyz_pc ? { pc: at.xyz_pc, ...(at.star ? { star: at.star } : {}), to_galaxy: lies(at.xyz_pc, raw!.system_frame) } : null;
   };
   const own = await read(system);
-  if (own) return { ...own, from: "system", star: system };
-  // Laid square on the galaxy, as its sky is: the kernel gives a slotted system's sky no frame yet (sky-store.ts).
-  const slot = await s.starSlot(system);
-  if (slot.ok && slot.slot.star && slot.slot.xyz_pc) return { pc: slot.slot.xyz_pc, from: "system", star: slot.slot.star, to_galactic: null };
+  if (own) return { ...own, from: "system" };
   const sun = await read();
   return sun ? { ...sun, from: "sun" } : null;
 }
@@ -268,6 +266,12 @@ export function wayMeter(w: WayStars, eye_pc: Vec3, view: { forward: Vec3; up: V
   for (let i = 0; i < w.n; i++) stars += Math.min(most, lux(w.at_pc[3 * i]! - eye_pc[0], w.at_pc[3 * i + 1]! - eye_pc[1], w.at_pc[3 * i + 2]! - eye_pc[2], w.lux_1pc, 3 * i));
   return { stars: stars / omega, target: lux(-eye_pc[0], -eye_pc[1], -eye_pc[2], w.target_lux, 0) / omega };
 }
+/**
+ * The least scale the galaxy's gas and smooth starlight are drawn at among the stars, where the meter reads them at
+ * `gas_cd`: they stay a faint wash as bright, near enough, as the band behind the system's own screen
+ * (`DOME_LONG_WHITE`, which is its brightest hundredth: the middling part of the frame is put at a fifth of that).
+ */
+export const wayGasScale = (gas_cd: number): number => (gas_cd > 0 ? DOME_LONG_WHITE / 5 / gas_cd : 0);
 /** The most one star passed adds to the meter, against the galaxy's own reading. */
 const PASSER_MOST = 0.02;
 

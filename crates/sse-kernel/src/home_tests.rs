@@ -223,7 +223,7 @@ fn a_wide_thin_galaxy_s_home_is_outside_its_bulge() {
     pack["id"] = "test.wide".into();
     let ours = &mut pack["provides"]["other"]["cosmology"]["haloes"]["fixed"][0];
     assert_eq!(ours["key"], "milky-way");
-    ours["spin"] = 0.1.into();
+    ours["spin"] = 0.3.into();
     let load = serde_json::json!({"op": "load_stack", "packs": [pack]});
     let r = ask(&mut k, &load.to_string());
     assert_eq!(r["type"], "stack_loaded", "{r}");

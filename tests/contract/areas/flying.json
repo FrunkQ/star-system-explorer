@@ -503,5 +503,20 @@
   "depart_s": 63116064000,
   "at_s": 63115200000,
   "fixture": "sol"
+ },
+ {
+  "op": "plan_descent",
+  "fixture": "Earth",
+  "quick": true,
+  "lander": "capsule",
+  "lat_deg": 5.0,
+  "lon_deg": 100.0,
+  "rough": [
+   {
+    "from_m": 0.0,
+    "to_m": 15000.0,
+    "turbulence": 0.8
+   }
+  ]
  }
 ]

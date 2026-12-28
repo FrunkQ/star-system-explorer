@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { buildOfPlan, isSized, loadsOf, makeBase, planOfBuild, powerWords, shipsFuelled, storeWords, groundReach, restyled, shellOf, withPiece, withPower, type BasePlan, type BuildRecipe, type MadeBase, type SetPiece } from "../../../renderer/src/index.ts";
+  import { buildOfPlan, isSized, linkWords, linksOf, loadsOf, makeBase, planOfBuild, powerWords, shipsFuelled, storeWords, groundReach, restyled, shellOf, withPiece, withPower, type BasePlan, type BuildRecipe, type MadeBase, type SetPiece } from "../../../renderer/src/index.ts";
   import { designIdOf, designOfSet, findSite, firstHeightKm, keptSet, kindOfDesign, packDesigns, readBaseSpot, readPartsFile, say, sayNumber, worldRadiusM, type BaseDesignRules, type BaseSpot, type BaseSums, type PartsFile, type RoomStyle, type ShipDesign, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { BasePicture, FloorPlan, fuelled, POWER_CHOICES, movedApart, putBase, standsApart } from "../../constructs/src/index.ts";
 
@@ -118,7 +118,7 @@
     if (!now || !pal || !at) return;
     const g = ++gen;
     const { shell_m2 } = shellOf(now.plan, pal);
-    const a = await session.baseSums({ population: crowd(), ...at.ask, power: fuelled(power), shell_m2, loads: loadsOf(now.plan, now.pieces), ships_fuelled: shipsFuelled(rules?.purposes.find((p) => p.id === purpose), now.pieces.filter((p) => p.design === "landing-pad").length), wares: rules?.purposes.find((p) => p.id === purpose)?.wares ?? [] });
+    const a = await session.baseSums({ population: crowd(), ...at.ask, power: fuelled(power), shell_m2, loads: loadsOf(now.plan, now.pieces), ships_fuelled: shipsFuelled(rules?.purposes.find((p) => p.id === purpose), now.pieces.filter((p) => p.design === "landing-pad").length), wares: rules?.purposes.find((p) => p.id === purpose)?.wares ?? [], links: rules ? linksOf(rules, rules.purposes.find((p) => p.id === purpose)) : [] });
     if (g !== gen || made !== now) return;
     if (!a.ok) return void (note = a.message);
     sums = a.sums;
@@ -298,7 +298,7 @@
             {#if sums.cover_m}<dt>Soil over it</dt><dd>{sayNumber(sums.cover_m)} m{sums.dug_in ? ", and dug in" : ""}</dd>{/if}
             {#each sums.stores as x (x.id)}<dt>{x.id.charAt(0).toUpperCase() + x.id.slice(1)} kept</dt><dd>{say(x.mass_kg, "mass").text}{x.days !== undefined ? `, ${sayNumber(x.days)} days` : ""}</dd>{/each}
           </dl>
-          <p class="muted" data-yard-why>{[...powerWords(sums), ...storeWords(sums)].join(" ")}</p>
+          <p class="muted" data-yard-why>{[...powerWords(sums), ...storeWords(sums), ...linkWords(sums)].join(" ")}</p>
         {/if}
         {#if made.pieces.length > 1}
           <span class="lbl">Standing by it</span>

@@ -12,6 +12,7 @@ Owner thread: "Build a procedural base maker" (opened 25 Dec 2026).
 | BM3 mine pits and spoil tips dug with the dig records (DG1), made ground marked on the map | done; a True look owed | `packages/BM3-mines.md` |
 | BM5 a mined-out asteroid: the small bodies' own lump, a stepped pit cut in one end, lifts on trusses down it | done; a True look on the PC owed | `packages/BM5-mined-out-asteroid.md` |
 | BM6 walls with joints and grime, truly round tanks, doors, ladders, rails and stairs at a person's size | done; a True look on the PC owed | `packages/BM6-walls-and-human-size.md` |
+| BM7 dishes sized by the link sums, masts, flat arrays and radomes on every kind of base; the Listening post purpose | in review; a True look on the PC owed | `packages/BM7-dishes-and-aerials.md` |
 
 ## Queued
 

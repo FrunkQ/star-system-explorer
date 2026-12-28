@@ -305,6 +305,26 @@ impl ClimateModel {
             .any(|li| li.lasts.get(j).copied().unwrap_or(false))
     }
 
+    /// The same world's climate under other conditions (TP11: another date
+    /// of its star's life), whose main gas is `gas`. A climate is worked out
+    /// from its conditions alone (KR2); a date only labels it, and none is
+    /// given here.
+    pub fn under(
+        &self,
+        cs: &sse_climate::ClimateSettings,
+        c: &sse_climate::Conditions,
+        gas: &str,
+    ) -> Self {
+        let mut out = self.clone();
+        out.world.climate = (*sse_climate::climate::orbit_kept(cs, c, 0.0)).clone();
+        if self.world.climate.conditions.liquid.is_some() && c.liquid.is_none() {
+            (out.liquid, out.water) = (None, false);
+        }
+        out.pressure_bar = c.pressure_bar;
+        out.why = climate_says(&out.world, gas);
+        out
+    }
+
     /// Mean temperature at latitude (radians) and height above the datum (m).
     pub fn t_at(&self, lat: f64, h_m: f64) -> f64 {
         self.world.t_at(lat, h_m)
@@ -422,7 +442,8 @@ impl ClimateModel {
     }
 }
 
-fn climate(w: &WorldClimate, inp: &CoverInputs, any_liquid: Option<String>) -> ClimateModel {
+/// What a climate is and why, in its own numbers.
+fn climate_says(w: &WorldClimate, gas: &str) -> Vec<String> {
     let k = &w.climate;
     let n = k.lat_deg.len();
     let c = &k.circulation;
@@ -446,18 +467,22 @@ fn climate(w: &WorldClimate, inp: &CoverInputs, any_liquid: Option<String>) -> C
         ),
         format!(
             "air cools {:.2} K per km with height ({})",
-            w.lapse_k_km, inp.air.gas
+            w.lapse_k_km, gas
         ),
     ];
     for a in &w.assumed {
         why.push(format!("assumed: {a}"));
     }
+    why
+}
+
+fn climate(w: &WorldClimate, inp: &CoverInputs, any_liquid: Option<String>) -> ClimateModel {
     ClimateModel {
         world: w.clone(),
         liquid: any_liquid,
         water: inp.water,
         pressure_bar: inp.air.pressure_bar,
-        why,
+        why: climate_says(w, &inp.air.gas),
         air_land_mean: vec![],
     }
 }

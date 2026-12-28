@@ -406,6 +406,10 @@ pub struct BuiltPart {
     pub ends: Option<[f64; 2]>,
     #[serde(default)]
     pub on: Option<String>,
+    /// Where on its carrier: `front` (when missing) and `behind` are in line
+    /// with it, the rest are on its sides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
     #[serde(default)]
     pub mass_in: Option<String>,
     #[serde(default)]

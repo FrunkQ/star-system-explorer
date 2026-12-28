@@ -580,7 +580,7 @@
 </script>
 
 <div class="chart" bind:this={chartEl} bind:clientWidth={w} bind:clientHeight={h} {...marks}>
-  {#if flightFigs}<FlightHud figures={flightFigs} name={flightShip?.name ?? ""} words={flightShip?.words} why={hudTick("why")} />{/if}
+  {#if flightFigs}<FlightHud figures={flightFigs} name={flightShip?.name ?? ""} doing={flightShip?.words} why={hudTick("why")} />{/if}
   <SystemPicture {ctx} {scene} {shipsHere} pencilled={pencilOn ? pencilled : undefined} zones={on("zones")} {onport} {course} pressFrames={framesOnPress} {cover} tracks={tracksOn} names={namesOn} orbits={orbitsOn} cameraTools={!asPlayers(L)} bind:marks />
   {#if dims !== "3d"}
   <ChartGround>

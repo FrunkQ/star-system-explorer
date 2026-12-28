@@ -252,6 +252,9 @@ pub struct Solid {
     /// "dark" glass and openings, "trim" frames and legs: presentation only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tone: Option<String>,
+    /// Lit as one rounded skin, not as flat walls: presentation only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub smooth: bool,
     pub stations: Vec<Station>,
 }
 
