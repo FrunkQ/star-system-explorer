@@ -124,6 +124,22 @@ pub struct GrownBody {
     pub resonance: Option<(usize, u32, u32)>,
 }
 
+/// Radius of a body's rock, metal and water, Earth radii, without its air
+/// (`sse.interior.rocky_radius`), from its solids in budget units.
+pub(crate) fn solid_radius_earth(solid: &[u64; 6]) -> f64 {
+    let all = solid.iter().sum::<u64>();
+    let water = GROUPS
+        .iter()
+        .position(|g| *g == Group::Water)
+        .expect("water");
+    let cmf = solid[0] as f64 / (solid[0] + solid[1]).max(1) as f64;
+    crate::early::rocky_radius(
+        (all as f64 * MASS_UNIT * MSUN_IN_EARTH).max(1e-6),
+        cmf,
+        solid[water] as f64 / all.max(1) as f64,
+    )
+}
+
 impl GrownBody {
     pub fn solid_earth(&self) -> f64 {
         self.solid.iter().sum::<u64>() as f64 * MASS_UNIT * MSUN_IN_EARTH
@@ -443,7 +459,7 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
             let bi = band_index(disc, rr);
             // Vapour in this band condenses once the disc here has cooled enough.
             for (g, ok) in allowed.iter().enumerate() {
-                if *ok && bands[bi].vapour[g] > 0 {
+                if *ok && GROUPS[g].returns_from_vapour() && bands[bi].vapour[g] > 0 {
                     let v = bands[bi].vapour[g];
                     bands[bi].vapour[g] = 0;
                     bands[bi].solid[g] += v;
@@ -524,19 +540,40 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
                 break;
             }
             let [eff, stokes] = laws.pebble_capture.get(&[e.body.solid_earth(), host, h]);
+            // What of each group lands: soot breaks into gas in the world's own
+            // hot air and mixes back out to the disc. Water ice is lost the same
+            // way and is not counted yet (a known gap in the fudge register).
+            let floor = laws.air_floor.one(&[
+                e.body.solid_earth(),
+                host,
+                solid_radius_earth(&e.body.solid) * crate::early::R_EARTH_M,
+                rr,
+                h,
+                temp,
+            ]);
+            let soot_kept = laws.pebble_survival.one(&[floor, temp]);
+            let lands = GROUPS.map(|g| if g == Group::Carbon { soot_kept } else { 1.0 });
             for (bi, c) in stream.iter_mut() {
                 let taken: [u64; 6] = std::array::from_fn(|g| m::floor(c[g] as f64 * eff) as u64);
                 if taken.iter().sum::<u64>() == 0 {
                     continue;
                 }
+                let landed: [u64; 6] = std::array::from_fn(|g| {
+                    if lands[g] < 1.0 {
+                        m::floor(taken[g] as f64 * lands[g]) as u64
+                    } else {
+                        taken[g]
+                    }
+                });
                 for g in 0..6 {
                     c[g] -= taken[g];
+                    budget.solid_sublimated[g] += taken[g] - landed[g];
                 }
-                add(&mut e.body.solid, &taken);
+                add(&mut e.body.solid, &landed);
                 e.body.ledger.entries.push(GrowthEntry::Claim(Claim {
                     t_myr: t,
                     band: bands[*bi].key.clone(),
-                    solid: taken,
+                    solid: landed,
                     gas: 0,
                 }));
             }
