@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-VS2-on-its-line | `star_burns.rs` `carry_on`, `ON_LINE_RAD` | A drift within 0.01 radian (about half a degree) of the line to a star is flown along that line, the little speed across it paid for in fuel at the start but not in time; a drift further off the line stops first, then turns and goes | Between the stars the usual case is a ship whose own flight was broken off, so it points at its star or it does not; the angle also covers how far the star itself has moved since it set out | One burn at an angle to the drift, near light's speed, solved for both directions together | approximation |

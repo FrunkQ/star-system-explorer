@@ -35,8 +35,9 @@ test("the standard list is whole, and each template points at a ship the planner
     assert.ok(s, t.id);
     assert.equal(s.pack, "sse.traveller");
     assert.equal(s.ship.accel_g, t.facts["traveller.thrust_g"], t.id);
-    const jump = (s.ship as { jump?: { rating_pc: number } }).jump;
-    assert.equal(jump?.rating_pc ?? 0, t.facts["traveller.jump"], t.id);
+    const drive = (s.ship as { ftl?: { rule: string; rating: number } }).ftl;
+    if (drive) assert.equal(drive.rule, "traveller.jump", t.id);
+    assert.equal(drive?.rating ?? 0, t.facts["traveller.jump"], t.id);
   }
   // The roles the role programs play (voyages design): every one has a ship.
   for (const role of ["explorer", "courier", "miner", "trader", "patrol", "pirate"]) assert.ok(starships.some((t) => t.tags.includes(role)), role);
@@ -52,7 +53,7 @@ test("the designer draws every standard ship from its parts, in every style", as
     const t = TEMPLATES.find((x) => x.facts["construct.nav_ship"] === id)!;
     const hull = t.facts["traveller.hull_dt"] as number;
     const jump = t.facts["traveller.jump"] as number;
-    const s = ship as DesignShip & { jump?: { tank_t: number } };
+    const s = ship as DesignShip & { ftl?: { tank_t: number } };
     const n = needsFrom(await k.needs(s));
     // The hold is the ship's cargo in displacement tons, exactly.
     near(n.cargo_m3, (t.facts["traveller.cargo_dt"] as number) * DTON_M3, `${id} hold`);

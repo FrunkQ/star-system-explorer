@@ -404,7 +404,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
         "body.surface_magnetic_field",
         "equatorial dipole magnetic field at the body's surface",
     ),
-    ("body.magnetic_moment", "magnetic dipole moment of the body"),
     ("body.age", "time since the body formed"),
     (
         "inheritance.k40_rel",
@@ -531,10 +530,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ocean.solvent_mole_fraction", "the solvent's share of all the particles in a liquid, each ion of a salt counted"),
     ("material.melting_point", "temperature at which a pure substance's solid melts"),
     ("material.molar_heat_of_fusion", "heat to melt one mole of a substance at its melting point"),
-    (
-        "layer.thickness",
-        "thickness of a layer, or depth within it",
-    ),
     ("layer.top_temperature", "temperature at the top of a layer"),
     (
         "layer.base_temperature",
@@ -1179,7 +1174,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("feed.thick_luminosity", "light of a thick disc and its wind (W)"),
     ("light.neighbour_luminosity", "a neighbour's light heading toward a surface (W)"),
     ("light.neighbour_distance", "distance from a surface to a bright neighbour (m)"),
-    ("light.incidence_cosine", "cosine of the angle light strikes a surface at, from straight down"),
     ("outflow.shock_light", "light a jet's shocks give off"),
     ("fog.heat_power", "heat a craft must shed at one temperature"),
     ("fog.radiator_temperature", "temperature a craft's waste heat leaves at"),
@@ -1371,6 +1365,16 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("flight.ballistic_coefficient", "a craft's mass over its drag area"),
     ("flight.speed_left", "speed a craft has left after the air below it"),
     ("flight.steady_fall", "speed at which drag holds a falling craft steady"),
+    // Steady burns from a drift (VS2).
+    ("flight.miss", "how far off a ship would be if it only drifted"),
+    ("flight.speed_change", "change of speed a course asks for, along one direction"),
+    ("flight.flight_time", "time a flight takes"),
+    ("flight.push", "steady push of a drive along one direction"),
+    ("flight.speed_along", "speed of a craft along one direction"),
+    ("flight.time_since", "time since a push started"),
+    ("flight.way", "distance a craft moves along one direction"),
+    ("flight.proper_speed", "way covered per second of the craft's own clock, in light speeds"),
+    ("flight.ship_time", "time aboard a craft"),
     // The climb from a pad to orbit (track LP).
     ("launch.air_pressure", "pressure of the air around the nozzle"),
     ("launch.air_heat_capacity", "heat to warm a kilogram of the air by one kelvin at steady pressure"),

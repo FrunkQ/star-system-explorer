@@ -16,6 +16,7 @@
 pub mod ascent;
 pub mod base;
 pub mod build;
+pub mod burns;
 pub mod canfly;
 pub mod computer;
 pub mod courses;
@@ -41,6 +42,7 @@ pub mod refuel;
 pub mod scenario;
 pub mod skins;
 pub mod sky;
+pub mod star_burns;
 pub mod states;
 pub mod station;
 pub mod sums;
@@ -270,9 +272,10 @@ pub struct Ship {
     /// Most stellar flux the ship can shed, W/m².
     #[serde(default = "flux")]
     pub flux_limit_w_m2: f64,
-    /// A jump drive (a pack's FTL rule), if the ship has one.
+    /// The ship's own faster-than-light drive, if it has one: which of the
+    /// universe's rules it runs on, and its own numbers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub jump: Option<voyage::JumpDrive>,
+    pub ftl: Option<ftl::FtlDrive>,
     /// Fuels the engines burn ("hydrogen", "hydrogen-oxygen", "antimatter");
     /// a stop must give all of them (V8 part 3c).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -968,6 +971,8 @@ fn order(mut c: Vec<Course>, p: Prefer) -> Vec<Course> {
 #[cfg(test)]
 mod ascent_tests;
 #[cfg(test)]
+mod burns_tests;
+#[cfg(test)]
 mod descent_tests;
 #[cfg(test)]
 mod entry_tests;
@@ -987,6 +992,8 @@ mod power_tests;
 mod ride_tests;
 #[cfg(test)]
 mod spiral_tests;
+#[cfg(test)]
+mod star_burns_tests;
 #[cfg(test)]
 mod tests;
 

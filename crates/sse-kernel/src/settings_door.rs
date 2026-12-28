@@ -63,6 +63,7 @@ pub(crate) const READS: &[Read] = &[
     read::<sse_surface::landforms::LandformTable>(&["landforms"], false),
     read::<sse_surface::measured::GroundTable>(&["real_ground"], false),
     read::<sse_nav::NavSettings>(&["nav"], false),
+    read::<sse_nav::ftl::FtlRules>(&["ftl_rules"], false),
     read::<sse_time::epoch::TimeSettings>(&["time"], false),
     read::<sse_cosmos::scenario::CosmologyPack>(&["cosmology"], true),
     read::<sse_cosmos::tails::TailParams>(&["galaxy_tails"], false),

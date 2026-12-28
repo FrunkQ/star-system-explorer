@@ -3,6 +3,7 @@
 
 use crate::hazards::{assess, belt_reach_radii, Sample};
 use crate::kepler::{self, add, norm, scale, sub, V3};
+use crate::G0;
 use crate::{Burn, Course, Endpoint, NavBody, NavSettings, NavSystem, Refused, RouteRequest};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -410,7 +411,12 @@ pub(crate) fn candidates(
 
     // Torch flights.
     let a = req.ship.accel_m_s2();
-    if req.ship.sustained && a > 0.0 {
+    let from_drift = matches!(req.from, Endpoint::State { .. });
+    if from_drift && req.ship.sustained && a > 0.0 {
+        let (flown, not) = burns_from_drift(&c, t0, tb)?;
+        out.extend(flown);
+        refused.extend(not);
+    } else if req.ship.sustained && a > 0.0 {
         let (ra, va, _) = end_state(sys, &req.from, t0, t0);
         let ends = end_burn(s, fb, 0.0) + end_burn(s, tb, 0.0);
         let mut last_dv = -1.0;
@@ -585,6 +591,125 @@ pub(crate) fn candidates(
         let (f, r) = flybys(&c, t0, window, fb, tb);
         out.extend(f);
         refused.extend(r);
+    }
+    Ok((out, refused))
+}
+
+/// Steady burns from a drift (VS2): the craft keeps the speed it has when
+/// they start, so the first burn bends that onto the line and the second
+/// matches the world. One course for each share of the fuel tried, as for a
+/// torch flight from a world.
+fn burns_from_drift(
+    c: &Ctx,
+    t0: f64,
+    tb: Option<&NavBody>,
+) -> Result<(Vec<Course>, Vec<Refused>), String> {
+    let (s, sys, req) = (c.s, c.sys, c.req);
+    let a = req.ship.accel_m_s2();
+    let usable = req.ship.usable_dv_m_s();
+    let (ra, va, _) = end_state(sys, &req.from, t0, t0);
+    // Entering the parking orbit once it moves with the world.
+    let enter = end_burn(s, tb, 0.0);
+    let task = |t: f64| {
+        let (rb, vb, _) = end_state(sys, c.to, t0, t0 + t);
+        crate::burns::Task {
+            miss: sub(sub(rb, ra), scale(va, t)),
+            speed_change: sub(vb, va),
+        }
+    };
+    let (mut out, mut refused) = (vec![], vec![]);
+    let mut last_dv = -1.0;
+    for &frac in &s.torch_fractions {
+        let budget = usable * frac - enter;
+        let Some(b) = crate::burns::soonest(task, a, budget)? else {
+            refused.push(Refused {
+                kind: format!("torch-{:.0}", frac * 100.0),
+                why: format!(
+                    "turning its drift and matching the world's speed take more than {:.0}% of the fuel",
+                    frac * 100.0
+                ),
+            });
+            continue;
+        };
+        let [dv1, dv2] = b.dv_m_s();
+        let dv = dv1 + dv2 + enter;
+        if (dv - last_dv).abs() < 1e-6 * dv.max(1.0) {
+            continue;
+        }
+        last_dv = dv;
+        let (tt, coast) = (b.span_s, b.span_s - 2.0 * b.burn_s);
+        let coasts = coast > 1.0;
+        let cruise = crate::burns::cruise_m_s(&b, va);
+        let n = s.samples;
+        let samples = (0..n)
+            .map(|k| {
+                let tau = tt * k as f64 / (n - 1) as f64;
+                let (way, v) = b.at(va, tau)?;
+                Ok(Sample {
+                    t: t0 + tau,
+                    tau,
+                    r: add(ra, way),
+                    v,
+                })
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        // Pushing against its own motion first: it stops what it was doing before it goes anywhere.
+        let turns = kepler::dot(b.first, va) < 0.0;
+        let mut burns = vec![Burn {
+            at_s: 0.0,
+            dv_m_s: dv1,
+            duration_s: b.burn_s,
+            what: if turns {
+                "burn against the drift and away"
+            } else {
+                "burn onto the new course"
+            }
+            .into(),
+        }];
+        if coasts {
+            burns.push(Burn {
+                at_s: b.burn_s,
+                dv_m_s: 0.0,
+                duration_s: coast,
+                what: format!("coast at {:.0} km/s", cruise / 1000.0),
+            });
+        }
+        burns.push(Burn {
+            at_s: tt - b.burn_s,
+            dv_m_s: dv2 + enter,
+            duration_s: b.burn_s,
+            what: "turn over and brake".into(),
+        });
+        let label = if coasts {
+            format!("Torch: cruise at {:.0} km/s", cruise / 1000.0)
+        } else {
+            "Torch: burn all the way, turn over at midpoint".into()
+        };
+        let why = vec![
+            format!(
+                "it already moves at {:.2} km/s: two burns of {:.1} days each at up to {:.2} g bend that onto the line and match the world's speed",
+                norm(va) / 1000.0,
+                b.burn_s / DAY,
+                b.hardest() / G0
+            ),
+            format!(
+                "plus {:.2} km/s to enter the parking orbit",
+                enter / 1000.0
+            ),
+        ];
+        out.push(c.course(
+            &format!("torch-{:.0}", frac * 100.0),
+            "torch",
+            &label,
+            t0,
+            t0 + tt,
+            dv,
+            b.hardest() / G0,
+            burns,
+            samples,
+            why,
+            true,
+        ));
     }
     Ok((out, refused))
 }

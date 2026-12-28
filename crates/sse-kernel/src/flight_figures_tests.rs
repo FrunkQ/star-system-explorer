@@ -177,23 +177,22 @@ fn a_torch_flight_is_felt_while_it_burns() {
     let f = figures(&mut k, go + 3600, Some(ship.clone()));
     let g = fig(&f, "g_now")["value"].as_f64().unwrap();
     assert!(g > 0.05, "{g}: {f}");
-    assert_eq!(
-        fig(&f, "g_peak")["value"].as_f64().unwrap(),
-        g,
-        "a torch pushes evenly"
-    );
     // Braking at that push.
     let acc = fig(&f, "braking")["why"]["inputs"][1]["value"]
         .as_f64()
         .unwrap();
     assert!((acc / 9.80665 - g).abs() < 1e-12, "{f}");
+    let peak = fig(&f, "g_peak")["value"].as_f64().unwrap();
     assert_eq!(fig(&f, "next_burn")["under_way"], true, "{f}");
-    // The braking burn ahead is the same size as the burn out.
+    // The braking burn is still ahead.
     let ahead = fig(&f, "dv_needed")["value"].as_f64().unwrap();
     assert!(ahead > 0.0);
-    // Near arrival, inside the braking burn, the same push.
+    // Near arrival, inside the braking burn: a push of its own, since it leaves one world's speed and meets another's.
+    // The peak was the harder of the two.
     let late = figures(&mut k, b - 3600, Some(ship));
-    assert_eq!(fig(&late, "g_now")["value"].as_f64().unwrap(), g, "{late}");
+    let brake = fig(&late, "g_now")["value"].as_f64().unwrap();
+    assert!((brake / g - 1.0).abs() < 0.2, "{brake} {g}: {late}");
+    assert!((peak - g.max(brake)).abs() < 1e-12, "{peak} {g} {brake}");
     assert_eq!(fig(&late, "next_burn")["kind"], "capture");
 }
 

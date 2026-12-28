@@ -76,7 +76,7 @@ impl Default for RefuelRules {
 /// The fuels a ship needs at a stop: its engines' and its jump drive's.
 pub fn needs(ship: &Ship) -> Vec<String> {
     let mut out: Vec<String> = ship.fuels.clone();
-    if let Some(j) = &ship.jump {
+    if let Some(j) = &ship.ftl {
         if !out.contains(&j.fuel) {
             out.push(j.fuel.clone());
         }

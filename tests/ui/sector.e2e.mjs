@@ -86,7 +86,7 @@ try {
   assert.equal(await voy.locator("[data-ship] option[data-pack='sse.traveller']").count(), 18);
   await page.waitForFunction(() => Number(document.querySelector(".voy")?.getAttribute("data-legs") ?? 0) > 0, null, { timeout: 60000 });
   await voy.locator("[data-ship]").selectOption("traveller.courier");
-  await page.waitForFunction(() => document.querySelector(".voy [data-leg=jump]") && /Jump-2, a pack rule/.test(document.querySelector(".voy .head")?.textContent ?? ""), null, { timeout: 60000 });
+  await page.waitForFunction(() => document.querySelector(".voy [data-leg=jump]") && /Traveller jump-2 \(fictional\)/.test(document.querySelector(".voy .head")?.textContent ?? ""), null, { timeout: 60000 });
 
   assert.deepEqual(errors, []);
   console.log(`PASS chromium: Traveller pack added, four worlds and two routes imported, ${rolledNote.split(':')[0]}, HUD on ${JSON.stringify(on)}, off ${JSON.stringify(off)}; sector grid on the stars (${drawn} shapes), taken off again; the pack's courier flies a voyage`);
