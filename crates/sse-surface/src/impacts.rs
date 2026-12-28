@@ -521,6 +521,17 @@ pub struct CraterField {
     /// another length is ignored and every plain asked in full.
     plains_cut: Vec<f64>,
     laws: CraterLaws,
+    /// The parts of a count of 1 km craters up to now that no start date changes, worked out once.
+    to_now: ToNow,
+}
+
+/// Craters of one size since any date, up to the survey's own: what is the same for every date.
+#[derive(Clone, Debug, Default)]
+struct ToNow {
+    here: f64,
+    burst: f64,
+    moon: f64,
+    spikes: Vec<f64>,
 }
 
 fn one_vent() -> u32 {
@@ -602,6 +613,59 @@ impl CraterLaws {
     }
 }
 
+/// Where a rising `f` passes `goal` between 0 (below it) and `span` (`most`, above it): the last of 50 halvings' lower
+/// end, bit for bit, for about half the asking. Chandrupatla's search (a curve through three points where it is
+/// safe, else a halving) first closes in on the crossing; the halvings are then played again, and only those near it
+/// ask `f`. Nearer than `near` to a place already asked, rounding could order two answers wrongly, so those are asked.
+// plumbing: a root search.
+pub(crate) fn halved_to(span: f64, most: f64, goal: f64, near: f64, f: impl Fn(f64) -> f64) -> f64 {
+    // The newest place asked, and the nearest one on the other side of the crossing.
+    let (mut x1, mut f1, mut x2, mut f2) = (span, most - goal, 0.0, f(0.0) - goal);
+    let mut t = 0.5;
+    for _ in 0..40 {
+        if (x2 - x1).abs() <= 2.0 * near {
+            break;
+        }
+        let x = x1 + t * (x2 - x1);
+        let y = f(x) - goal;
+        let (x3, f3);
+        if (y > 0.0) == (f1 > 0.0) {
+            (x3, f3) = (x1, f1);
+        } else {
+            (x3, f3) = (x2, f2);
+            (x2, f2) = (x1, f1);
+        }
+        (x1, f1) = (x, y);
+        let least = near / (x2 - x1).abs();
+        let (at, up) = ((x1 - x2) / (x3 - x2), (f1 - f2) / (f3 - f2));
+        t = if up * up < at && (1.0 - up) * (1.0 - up) < 1.0 - at {
+            f1 / (f2 - f1) * f3 / (f2 - f3)
+                + (x3 - x1) / (x2 - x1) * f1 / (f3 - f1) * f2 / (f3 - f2)
+        } else {
+            0.5
+        };
+        t = t.max(least).min(1.0 - least);
+    }
+    let (a, b) = (x1.min(x2), x1.max(x2));
+    let (mut lo, mut hi) = (0.0, span);
+    for _ in 0..50 {
+        let mid = 0.5 * (lo + hi);
+        let above = if mid >= b + near {
+            true
+        } else if mid <= a - near {
+            false
+        } else {
+            f(mid) > goal
+        };
+        if above {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    lo
+}
+
 impl CraterField {
     fn regime_at(&self, t: f64) -> &str {
         self.spans
@@ -624,9 +688,18 @@ impl CraterField {
         let mut unstirred = self.creep.clone();
         unstirred.dry_m2_s = 0.0;
         let steady = crate::creep::diffusivity(&unstirred, wet_share, self.pressure_bar * 1.0e5);
+        let to_now = &self.to_now;
         let now = self.making_now;
         move |t| {
-            let since = self.n_prod(1.0, t, self.epoch);
+            // `n_prod(1.0, t, self.epoch)`, bit for bit, asking only what `t` changes.
+            let bg = self.flux * (to_now.moon - self.laws.moon_count(t)) * to_now.here;
+            let sp: f64 = self
+                .spikes
+                .iter()
+                .zip(&to_now.spikes)
+                .map(|(x, end)| end - x.0.ask(&[t]))
+                .sum();
+            let since = bg + sp * to_now.burst;
             let age_s = (self.epoch - t) * crate::creep::MYR_S;
             self.laws
                 .creep_done([self.creep.dry_m2_s, steady, since, now, age_s])
@@ -699,17 +772,11 @@ impl CraterField {
         let ghost_m2 = self.laws.fading_time(&self.s, dm, 1.0);
         let mut span = age_myr.max(0.0).min(self.epoch - self.t_from);
         let crept = self.crept_m2(wet_share);
-        if crept(self.epoch - span) > ghost_m2 {
-            let (mut lo, mut hi) = (0.0, span);
-            for _ in 0..50 {
-                let mid = 0.5 * (lo + hi);
-                if crept(self.epoch - mid) > ghost_m2 {
-                    hi = mid;
-                } else {
-                    lo = mid;
-                }
-            }
-            span = lo;
+        let most = crept(self.epoch - span);
+        if most > ghost_m2 {
+            span = halved_to(span, most, ghost_m2, 1e-10 * self.epoch, |x| {
+                crept(self.epoch - x)
+            });
         }
         let n = self.n_prod(d, self.epoch - span, self.epoch).max(0.0);
         let c = self.laws.saturation(&self.s, n, d);
@@ -1225,8 +1292,19 @@ pub fn impacts(
         plains: vec![],
         plains_cut: vec![],
         laws: CraterLaws::take(is),
+        to_now: Default::default(),
     };
     field.making_now = field.made_now_km2_s(1.0);
+    field.to_now = ToNow {
+        here: field.laws.size_law(field.gscale),
+        burst: field.laws.size_law(1.0),
+        moon: field.laws.moon_count(field.epoch),
+        spikes: field
+            .spikes
+            .iter()
+            .map(|x| x.0.ask(&[field.epoch]))
+            .collect(),
+    };
     field.span_renewals = (0..field.spans.len())
         .map(|i| field.renewals_in(i, f64::NEG_INFINITY))
         .collect();
