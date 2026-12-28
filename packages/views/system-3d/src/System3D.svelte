@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { carriedOn, firstLook, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
+  import { carriedOn, firstLook, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, groundAhead, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ShedShell, SkyLight, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, heatRgb, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
@@ -472,8 +472,11 @@
     // Fly, Stand over; 10 Dec 2026, an Earthrise stood 110 km over the Moon drew no ground). groundUnder says null
     // beyond its reach.
     const g = (closeUp || visitAt || (isTrue && lookingAround && centreR > 0)) && centreBody && !centreStar ? groundUnder(centreBody.id, cam.eye, [0, 0, 0], centreR, centreBody.radius_m, cam.fovY, cam.height, ownAxes(centreBody)) : null;
+    // OB2: where the ground under the camera is out of the picture (a world's edge behind a ship), the ground in it.
+    const ahead = g && centreBody?.radius_m ? groundAhead(cam, [0, 0, 0], centreR, centreBody.radius_m, ownAxes(centreBody)) : undefined;
+    if (g && ahead) g.ahead = ahead;
     const now = performance.now();
-    const k = g ? `${g.body}|${g.toward.join(",")}|${g.m_per_px}` : "";
+    const k = g ? `${g.body}|${g.toward.join(",")}|${g.m_per_px}|${ahead?.map((a) => a.toward.map((x) => Math.round(x * 1e5)).join(",")).join(";") ?? ""}` : "";
     if (k === groundSent || (g && groundSent && now - groundAt < 200)) return;
     groundAt = now;
     groundSent = k;
@@ -664,6 +667,8 @@
   async function visit(id: string) {
     const c = crafts.find((x) => x.id === id);
     if (!c || !isTrue || !byId(c.with)) return;
+    // OB2: asked again while already beside it, a view turned by hand stays as it was turned.
+    if (visited?.id === id && handMoved) return;
     flying += 1;
     const run = ++framings;
     tweening = false;

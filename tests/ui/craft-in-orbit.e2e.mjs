@@ -78,6 +78,19 @@ try {
   await form.locator("[data-construct-add]").click();
   await form.waitFor({ state: "hidden", timeout: 30000 }).catch(async () => assert.fail(await form.innerText()));
   await visit("Long Haul", "2-ship");
+  // OB2: turned by hand, then asked for again: the view stays as it was turned.
+  const yaw = () => view.getAttribute("data-yaw");
+  const first = await yaw();
+  const pic = await view.locator("canvas").first().boundingBox();
+  await gm.mouse.move(pic.x + pic.width / 2, pic.y + pic.height / 2);
+  await gm.mouse.down();
+  await gm.mouse.move(pic.x + pic.width / 2 - 90, pic.y + pic.height / 2, { steps: 5 });
+  await gm.mouse.up();
+  await gm.waitForFunction((was) => document.querySelector(".s3d")?.getAttribute("data-yaw") !== was, first);
+  const turned = await yaw();
+  await gm.locator("[data-go-beside]").click({ timeout: 60000 });
+  await gm.waitForTimeout(1500);
+  assert.equal(await yaw(), turned, "asked for again, a turned view stays turned");
 
   // Two docked ships, set turning on their tether: the picture is of that state, and it moves only while the clock runs.
   await more(gm, "Campaign…");

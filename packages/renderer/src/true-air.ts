@@ -1165,6 +1165,21 @@ export function airOverDecks(above: AirShape["above"], front: number, tiles: rea
   return above && !hangs ? { ...above, share: above.share.map((x) => x / Math.max(front, 1e-12)) } : undefined;
 }
 
+/** A world's gas as it is drawn round it, given its weather's tiles (null: they were not read): with its haze, counted from its clouds up. */
+async function gasOver(k: FaceReader, system: string, body: string, tiles: readonly WeatherTile[] | null): Promise<{ shell: AirShape | null; haze: ReturnType<typeof hazeOf> }> {
+  const read = await readAirAt(k, system, body);
+  const front = typeof read !== "string" && tiles ? gasInFront(tiles, read.pressure_bar, read.air) : 1;
+  const thinned = (x: [number, number, number]) => x.map((v) => v * front) as [number, number, number];
+  const gas = typeof read === "string" ? read : front < 1 ? { ...read.shape, beta: thinned(read.shape.beta), ...(read.shape.absorb ? { absorb: thinned(read.shape.absorb) } : {}), ...(read.shape.absorb_bands ? { absorb_bands: read.shape.absorb_bands.map((b) => b.map((x) => x * front)) as [number[], number[], number[]] } : {}) } : read.shape;
+  // Its haze in the air's shell too (PQ4), so the limb is the haze's colour, not clean air's blue.
+  const haze = typeof gas !== "string" && tiles ? hazeOf(tiles) : undefined;
+  const { above, ...seen_gas } = typeof gas !== "string" ? gas : ({} as Partial<AirShape>);
+  const over = tiles ? airOverDecks(above, front, tiles) : undefined;
+  const lifted = over ? { above: over } : {};
+  const shell = typeof gas !== "string" ? ({ ...seen_gas, ...lifted, ...(haze ? { haze } : {}) } as AirShape) : null;
+  return { shell, haze };
+}
+
 /**
  * `quick`: a giant settling makes its folds only, not the traced still (the clock is running, and a fresh face is read
  * again in a moment).
@@ -1173,8 +1188,23 @@ export function airOverDecks(above: AirShape["above"], front: number, tiles: rea
  * giant in its own colours at once rather than its grey deck tiles while the rest is worked out (9 Dec 2026: the
  * trailer's grey-banded Jupiter and grey Neptune were that wait). The same face the whole read builds on, not a
  * second one.
+ * `rough`: a world's quick coarse ground, if one is shown: today's clouds are read first and `sky` is given them over
+ * it, so they do not wait for the whole ground (OB2). The same tiles then go over the whole ground.
  */
-export async function readTrueFace(k: FaceReader, system: string, body: string, opts: { storms?: boolean; detail?: boolean; detail_px?: number; stir?: boolean; quick?: boolean; at_s?: number; first?: (look: AirLook) => void; ground?: (ground: TrueTexture) => void } = {}): Promise<AirLook | string> {
+export async function readTrueFace(k: FaceReader, system: string, body: string, opts: { storms?: boolean; detail?: boolean; detail_px?: number; stir?: boolean; quick?: boolean; at_s?: number; first?: (look: AirLook) => void; ground?: (ground: TrueTexture) => void; rough?: TrueTexture; sky?: (look: AirLook) => void } = {}): Promise<AirLook | string> {
+  // `at_s`: a date asked for (JB7: the picture clock's while it runs), else the campaign's now.
+  const when = async () => {
+    const now = opts.at_s !== undefined ? null : await k.campaignNow();
+    const at_s = opts.at_s ?? (now?.ok ? Number(now.at_s) : undefined);
+    return at_s !== undefined ? { at_s, day: at_s / constant("day") } : {};
+  };
+  const early = opts.rough && opts.sky ? await readAirTiles(k, system, body, { ...(await when()), n: AIR_N_GROUND }) : null;
+  if (early?.ok) {
+    const { shell } = await gasOver(k, system, body, early.tiles);
+    const l = withAir(opts.rough!, early.tiles, sheetColours(await readSheetSubstances(k), await readCloudRows(k)), null, `${system}|${body}`);
+    opts.sky!(shell ? { ...l, air: shell } : l);
+    await breathe();
+  }
   const s = await k.surfaceTiles(system, body);
   // A giant's tiles are its cloud deck's relief, not a ground: its face is its decks alone (trueGiant).
   const giantDeck = s.ok && s.kind === "cloud-deck";
@@ -1189,20 +1219,10 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   // the quick picture first; Alex 9 Dec: the side globe showed a world seconds before the main view did).
   if (ground) opts.ground?.(ground);
   const groundWhy = s.ok ? String((s.refused[0] as { why?: string } | undefined)?.why ?? "no surface tiles") : s.message;
-  // `at_s`: a date asked for (JB7: the picture clock's while it runs), else the campaign's now.
-  const now = opts.at_s !== undefined ? null : await k.campaignNow();
-  const at_s = opts.at_s ?? (now?.ok ? Number(now.at_s) : undefined);
-  const air = await readAirTiles(k, system, body, { ...(at_s !== undefined ? { at_s, day: at_s / constant("day") } : {}), colour: giantDeck, n: ground ? AIR_N_GROUND : giantDeck ? GIANT_AIR_N : AIR_N });
-  const read = ground ? await readAirAt(k, system, body) : null;
-  const front = read && typeof read !== "string" && air.ok ? gasInFront(air.tiles, read.pressure_bar, read.air) : 1;
-  const thinned = (x: [number, number, number]) => x.map((v) => v * front) as [number, number, number];
-  const gas = !read || typeof read === "string" ? read : front < 1 ? { ...read.shape, beta: thinned(read.shape.beta), ...(read.shape.absorb ? { absorb: thinned(read.shape.absorb) } : {}), ...(read.shape.absorb_bands ? { absorb_bands: read.shape.absorb_bands.map((b) => b.map((x) => x * front)) as [number[], number[], number[]] } : {}) } : read.shape;
-  // Its haze in the air's shell too (PQ4), so the limb is the haze's colour, not clean air's blue.
-  const haze = gas && typeof gas !== "string" && air.ok ? hazeOf(air.tiles) : undefined;
-  const { above, ...seen_gas } = gas && typeof gas !== "string" ? gas : ({} as Partial<AirShape>);
-  const over = air.ok ? airOverDecks(above, front, air.tiles) : undefined;
-  const lifted = over ? { above: over } : {};
-  const shell = gas && typeof gas !== "string" ? ({ ...seen_gas, ...lifted, ...(haze ? { haze } : {}) } as AirShape) : null;
+  const date: { at_s?: number } = await when();
+  const at_s = date.at_s;
+  const air = ground && early?.ok ? early : await readAirTiles(k, system, body, { ...date, colour: giantDeck, n: ground ? AIR_N_GROUND : giantDeck ? GIANT_AIR_N : AIR_N });
+  const { shell, haze } = ground ? await gasOver(k, system, body, air.ok ? air.tiles : null) : { shell: null, haze: undefined };
   const hazeSaid = haze ? [`Its haze is drawn in its air's rim and tints the light on its ground; it is spread up like the gas, as the weather gives no haze height yet.`] : [];
   const lagSaid = s.ok && !giantDeck ? lagWords(s.tiles) : [];
   const withGas = <T extends AirLook>(l: T): T => {
