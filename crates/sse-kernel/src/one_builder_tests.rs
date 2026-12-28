@@ -102,6 +102,34 @@ fn a_grown_world_is_built_from_its_facts() {
     });
 }
 
+/// A grown system's stars are written as its own history has them today: a
+/// lone star's light and heat are its life line's at the system's age.
+#[test]
+fn a_grown_systems_stars_are_written_at_its_age() {
+    in_call(|| {
+        let mut alone = 0;
+        for run in runs(6) {
+            let facts = crate::adopt::run_facts(&run);
+            let fits = sse_formation::hurley::Fits::new(run.history.inheritance.z);
+            let age_myr = sse_time::generated::spec_from_run(&run).age_myr;
+            for star in &run.history.stars {
+                let row = &facts[&star.address];
+                let heat = |k: &str| crate::adopt::as_f64(&row[k]).unwrap();
+                let mass = heat("body.mass") / sse_core::sheet::M_SUN;
+                assert!(mass <= star.mass * 1.001, "{}: {mass}", star.address);
+                if run.history.stars.len() > 1 {
+                    continue;
+                }
+                alone += 1;
+                let now = star.life.state_at(&fits, age_myr);
+                let t = heat("star.effective_temperature");
+                assert!((t / now.teff - 1.0).abs() < 1e-9, "{t} {}", now.teff);
+            }
+        }
+        assert!(alone > 0, "no lone star among them");
+    });
+}
+
 /// Each world's sea today by the one sum of air and seas, in Earth's oceans.
 fn seas_today(
     run: &sse_formation::pipeline::SystemRun,

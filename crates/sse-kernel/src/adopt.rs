@@ -561,8 +561,8 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
     let mut out: Facts = BTreeMap::new();
     let sys = h.manifest.system.clone();
     let mut row = BTreeMap::new();
-    let now_s = spec.age_myr * 1.0e6 * JULIAN_YEAR;
-    row.insert("system.age".to_string(), f(now_s));
+    let age_s = spec.age_myr * 1.0e6 * JULIAN_YEAR;
+    row.insert("system.age".to_string(), f(age_s));
     row.insert(
         BIRTH_FIELD.to_string(),
         Value::Int(i128::from(spec.birth_s)),
@@ -598,7 +598,7 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
         Err(_) => None,
     };
     for (k, star) in h.stars.iter().enumerate() {
-        let s = star.life.state_at(&fits, now_s);
+        let s = star.life.state_at(&fits, spec.age_myr);
         let together = aged
             .as_ref()
             .and_then(|a| a.stars.get(&star.address.to_string()));
@@ -721,7 +721,7 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
             run,
             (p, w),
             &fits,
-            spec.age_myr * 1.0e6 * JULIAN_YEAR,
+            age_s,
         );
         // When it finished forming, after the system's birth.
         row.insert(
