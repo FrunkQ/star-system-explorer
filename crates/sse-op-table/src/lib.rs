@@ -620,7 +620,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 let dates = &a.dates;
                 quote! {
                     ArgDef {
-                        name: #name, ty: #ty, api: #api, optional: #opt, doc: #doc,
+                        name: #name, ty: compiled_note(#ty), api: #api, optional: #opt, doc: compiled_note(#doc),
                         date: #date, dates: &[#(#dates),*],
                     }
                 }
@@ -648,7 +648,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 door: #door,
                 writes_when: #writes_when,
                 touches: &[#(#touches),*],
-                doc: #doc,
+                doc: compiled_note(#doc),
                 stability: #stability,
                 dates: &[#(#op_dates),*],
                 args: &[#(#args),*],
@@ -696,46 +696,6 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             }
         }
     }
-    // Which argument a request that would not parse got wrong: each field
-    // is tried alone as its own type, in declaration order.
-    let arg_arms = rows.iter().filter_map(|r| {
-        let fs = r.fields.as_ref()?;
-        let op = &r.op;
-        let checks = fs.iter().zip(&r.field_info).map(|((f, t), (opt, _, a))| {
-            let code = &a.code;
-            let key = f.to_string();
-            let missing = if *opt {
-                quote! {}
-            } else {
-                quote! {
-                    None => return Some(ArgError {
-                        op: #op,
-                        arg: #key,
-                        code: "bad_request",
-                        message: format!("missing field `{}`", #key),
-                    }),
-                }
-            };
-            quote! {
-                match v.get(#key) {
-                    Some(x) => {
-                        if let Err(e) = serde_json::from_value::<#t>(x.clone()) {
-                            return Some(ArgError {
-                                op: #op,
-                                arg: #key,
-                                code: #code,
-                                message: format!("{}: {e}", #key),
-                            });
-                        }
-                    }
-                    #missing
-                    #[allow(unreachable_patterns)]
-                    _ => {}
-                }
-            }
-        });
-        Some(quote! { #op => { #(#checks)* None } })
-    });
     // The fields that say who is asking (`audience`, `writer`, `by`, `seat`), for the kernel door to set from the
     // caller (`Request::caller_fields`): each as `Who::Text`, `Who::MaybeText` or `Who::Json` by its type.
     let mut who_arms = Vec::new();
@@ -767,8 +727,9 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
         });
     }
     // KS1: one way to read a request. A request is read once as a JSON value, its op picked by name and each
-    // argument read alone as its own type, the same reads the argument check above makes, so the kernel carries
-    // one copy of each argument's reading code instead of a second one through serde's tagged-enum buffer.
+    // argument read alone as its own type (`read_arg`, one copy per type), so the kernel carries one copy of each
+    // argument's reading code instead of a second one through serde's tagged-enum buffer. The first argument that
+    // will not read is the one a refusal names (`arg_error`). A renamed argument is refused in serde's own words.
     let op_names: Vec<&String> = rows.iter().map(|r| &r.op).collect();
     let parse_arms = rows.iter().map(|r| {
         let v = &r.variant;
@@ -776,21 +737,29 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
         match &r.fields {
             None => quote! { #op => Ok(#name::#v) },
             Some(fs) => {
-                let sets = fs.iter().zip(&r.field_info).zip(&r.keys).map(|(((f, t), (opt, _, _)), key)| {
-                    let missing = if type_text(t).starts_with("Option<") {
-                        quote! { None }
-                    } else if *opt {
-                        quote! { ::core::default::Default::default() }
-                    } else {
-                        quote! { return Err(<serde_json::Error as serde::de::Error>::missing_field(#key)) }
-                    };
-                    quote! {
-                        #f: match obj.remove(#key) {
-                            Some(x) => serde_json::from_value::<#t>(x)?,
-                            None => #missing,
+                let sets = fs.iter().zip(&r.field_info).zip(&r.keys).map(
+                    |(((f, t), (opt, _, a)), key)| {
+                        let code = &a.code;
+                        let at = if f == key.as_str() {
+                            quote! { Some((#op, #code)) }
+                        } else {
+                            quote! { None }
+                        };
+                        let missing = if type_text(t).starts_with("Option<") {
+                            quote! { None }
+                        } else if *opt {
+                            quote! { ::core::default::Default::default() }
+                        } else {
+                            quote! { return Err(BadRequest::missing(#op, #key)) }
+                        };
+                        quote! {
+                            #f: match read_arg::<#t>(obj, #key, #at)? {
+                                Some(x) => x,
+                                None => #missing,
+                            }
                         }
-                    }
-                });
+                    },
+                );
                 quote! { #op => Ok(#name::#v { #(#sets),* }) }
             }
         }
@@ -825,12 +794,8 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             /// got wrong, with serde's reason prefixed by the argument's name
             /// (`"rule: missing field `family`"`). None when the op is unknown
             /// or every argument parses alone (the fault is elsewhere).
-            pub fn arg_error(v: &serde_json::Value) -> Option<ArgError> {
-                let op = v.get("op")?.as_str()?;
-                match op {
-                    #(#arg_arms,)*
-                    _ => None,
-                }
+            pub fn arg_error(v: serde_json::Value) -> Option<ArgError> {
+                Self::read(v).err()?.arg
             }
 
             /// The fields that say who is asking, for the kernel door to set
@@ -855,6 +820,11 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
 
             /// Read a request from a JSON value: the op by its `op` field, then each argument alone (KS1).
             pub fn from_json_value(v: serde_json::Value) -> Result<Self, serde_json::Error> {
+                Self::read(v).map_err(|e| e.error)
+            }
+
+            /// `from_json_value`, keeping which argument would not read.
+            fn read(v: serde_json::Value) -> Result<Self, BadRequest> {
                 use serde::de::Error as _;
                 let mut v = v;
                 let Some(obj) = v.as_object_mut() else {
@@ -862,16 +832,19 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                         "invalid type: {}, expected internally tagged enum {}",
                         serde::de::Unexpected::Other("not a map"),
                         stringify!(#name)
-                    )));
+                    ))
+                    .into());
                 };
                 let op = match obj.remove("op") {
                     Some(serde_json::Value::String(s)) => s,
-                    Some(_) => return Err(serde_json::Error::custom("invalid type for `op`, expected a string")),
-                    None => return Err(serde_json::Error::missing_field("op")),
+                    Some(_) => {
+                        return Err(serde_json::Error::custom("invalid type for `op`, expected a string").into())
+                    }
+                    None => return Err(serde_json::Error::missing_field("op").into()),
                 };
                 match op.as_str() {
                     #(#parse_arms,)*
-                    other => Err(serde_json::Error::unknown_variant(other, Self::OP_NAMES)),
+                    other => Err(serde_json::Error::unknown_variant(other, Self::OP_NAMES).into()),
                 }
             }
         }
