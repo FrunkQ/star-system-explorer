@@ -1,7 +1,8 @@
 // MG1: megastructures put by hand and drawn, against the built shell (scripts/build-shell.sh first).
 // Usage: node tests/ui/megastructures.e2e.mjs [--screens <dir>]. On Edit the system a game master builds an elevator at
 // the Earth, asks for a warmer Mars and builds the mirror the kernel sizes, and puts a ringworld round the Sun; each is
-// then in the 3D picture, and the panel says what warmed Mars.
+// then in the 3D picture, and the panel says what warmed Mars. A battle station at the Earth has its hull rolled again and
+// ports opened, which the kernel then lists as docks; in True, framing it goes to its hull.
 import "./chart-first.mjs";
 import { TRUE } from "./true.mjs";
 import assert from "node:assert/strict";
@@ -42,6 +43,23 @@ try {
   await edit.locator("[data-form-put]").click();
   await edit.locator("[data-edit-note]").getByText("Quito Line").waitFor({ timeout: 30000 });
 
+  // A battle station: a style, another roll, and two of its ports named, each a dock of the kernel's with a door's size.
+  await edit.locator("[data-strip-construct]").click();
+  await edit.locator("[data-construct-where]").selectOption({ label: "At Earth" });
+  await edit.locator("[data-construct-mega]").click();
+  await edit.locator('[data-form-kind="battle-station"]').click();
+  await edit.locator("[data-form-look] summary").click();
+  await edit.locator("[data-form-roll]").click();
+  await edit.locator("[data-form-open-port]").click();
+  await edit.locator("[data-form-open-port]").click();
+  assert.equal(await edit.locator("[data-form-port]").count(), 2);
+  await edit.locator('[data-form-dock^="port:"]').nth(1).waitFor({ state: "attached", timeout: 30000 });
+  assert.match(await edit.locator("[data-form-docks]").textContent(), /Bay 2.*takes a ship up to \d/);
+  await shot(gm, "1b-station-maker");
+  await edit.locator("[data-form-name]").fill("Bastion");
+  await edit.locator("[data-form-put]").click();
+  await edit.locator("[data-edit-note]").getByText("Bastion").waitFor({ timeout: 30000 });
+
   // A warmer Mars: the kernel sizes the mirror.
   await edit.locator(`[data-strip-body="${body("mars")}"]`).click();
   await edit.locator("[data-warm-text]").fill("0 °C");
@@ -79,6 +97,19 @@ try {
     await seen("Quito Line", body("earth"), "3-elevator");
     await seen("Mars mirror", body("mars"), "4-mirror");
     await seen("The Long Shore", null, "5-ringworld");
+    if (style !== "true") continue;
+    // Its hull: gone to by Frame, and nearer by the wheel.
+    await seen("Bastion", body("earth"), "6-station");
+    const station = await gm.locator(".s3d [data-form]", { hasText: "Bastion" }).getAttribute("data-form");
+    await drive(gm, "select", { address: station });
+    await drive(gm, "frame", { address: station });
+    await gm.locator(`[data-visiting="${station}"]`).waitFor({ timeout: 30000 });
+    await settled(gm, "proper", { timeout: 90000 }).catch((e) => console.log(e.message));
+    await shot(gm, "7-hull");
+    await gm.locator(".s3d canvas").first().hover();
+    for (let i = 0; i < 14; i++) await gm.mouse.wheel(0, -240);
+    await settled(gm, "proper", { timeout: 90000 }).catch((e) => console.log(e.message));
+    await shot(gm, "8-hull-near");
   }
   assert.deepEqual(errors, []);
   console.log("megastructures: put, worked out and drawn");

@@ -45,7 +45,7 @@ export interface Drawn {
   block_count: number;
   /** Which carved places are drawn. */
   cut: boolean[];
-  /** Blocks were left out: over the count, or not worked out yet. */
+  /** Blocks in view are not worked out yet: another frame brings them. Over the count they are left out for good, which is not this. */
   short: boolean;
 }
 
@@ -271,7 +271,7 @@ export class HullTiles {
       for (let i = 0; i < c.count; i++) {
         const k = i * ROW;
         if (2 * Math.max(r[k + 9]!, r[k + 10]!) < least) continue;
-        if (blocks >= lim.blocks) return void (short = true);
+        if (blocks >= lim.blocks) return;
         if ((blocks + 1) * BLOCK_FLOATS > this.#blocks.length) this.#blocks = grown(this.#blocks);
         const f = this.#blocks;
         let n = blocks++ * BLOCK_FLOATS;
@@ -295,7 +295,7 @@ export class HullTiles {
         f[n++] = plot.sheet.side;
       }
       for (const kid of c.kids) {
-        if (blocks >= lim.blocks) return void (short = true);
+        if (blocks >= lim.blocks) return;
         const away = seen(kid.at, kid.reach);
         if (away < 0 || (Math.max(kid.piece.w, kid.piece.h) * eye.px_per_rad) / away < lim.block_px) continue;
         if (!kid.chunk) {

@@ -5,6 +5,7 @@ import { checkDress, farLook, readHullTables, sharesOf, wear } from "../src/hull
 import { hullPoint, PORT, ROOF, STREET } from "../src/hull-rule.ts";
 import { NUM_H } from "../src/hull-ops.ts";
 import { along, dot, hullOf, meets, plus, standAt, usualFeatures, type HullShape, type V3 } from "../src/hull-sheets.ts";
+import { hullsOf, nextPort, type FormDress, type OpenPort } from "../src/form-hull.ts";
 import { HULL_LIMITS, HullTiles, onPlot, type HullEye } from "../src/hull-tiles.ts";
 
 const pack = JSON.parse(readFileSync(new URL("../../../packs/base-ships/pack.json", import.meta.url), "utf8"));
@@ -184,5 +185,37 @@ test("a hull of any size is a few hundred tiles, whole or near", () => {
   const { tiles } = made(BALL);
   const near = tiles.draw({ ...eyeAt([60.22e3 * Math.cos(0.3), 0, 60.22e3 * Math.sin(0.3)]), forward: [-0.6, 0.8, 0] }, free);
   assert.ok(near.tile_count < 1500 && near.block_count > 500 && near.block_count <= free.blocks, `${near.tile_count} tiles, ${near.block_count} blocks`);
+  assert.equal(tiles.draw({ ...eyeAt([60.22e3 * Math.cos(0.3), 0, 60.22e3 * Math.sin(0.3)]), forward: [-0.6, 0.8, 0] }, { ...free, blocks: 200 }).short, false, "a full count is not work still to come");
   assert.ok(near.tiles.subarray(0, near.tile_count * 40).every(Number.isFinite) && near.blocks.subarray(0, near.block_count * 28).every(Number.isFinite));
+});
+
+test("a dress's docks are ports of its hull, each once, near its skin, and the dress they are kept in reads", () => {
+  const d: FormDress = { tables: tables!, dress: { seed: 5 } };
+  const open: OpenPort[] = [];
+  for (let i = 0; i < 12; i++) open.push(nextPort(80_000, d, open)!);
+  assert.equal(new Set(open.map((o) => o.id)).size, 12);
+  assert.equal(new Set(open.map((o) => o.name)).size, 12);
+  for (const o of open) {
+    const r = Math.hypot(...o.off_m);
+    assert.ok(r > 75_000 && r < 83_000, `${o.id} stands at ${r} m`);
+    assert.ok(o.door_m[0] > 5 && o.door_m[1] > 5, `${o.door_m}`);
+  }
+  assert.deepEqual(checkDress({ ...d.dress, docks: open }), []);
+  assert.ok(checkDress({ docks: [{ id: "a" }] }).length);
+});
+
+test("a form's ball, band and lived-on shell are hulls when near, dots when far, and plain in other bands", () => {
+  const at = (rel: V3, parts: unknown[], more = {}) =>
+    hullsOf({ id: "s", parts, rel, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], per_m: 1e-6, t_s: 0, pixel: 1e-3, colour: [1, 1, 1], star: [0, 1, 0], star_at: [0, 1, 0], nights: 0, glow: [0, 0, 0], at_star: false, host_radius_m: 6.4e6, hull: { tables, dress: {} }, ...more } as unknown as Parameters<typeof hullsOf>[0]);
+  const ball = { id: "b", shape: "ball", radius_m: 8e4, orbit_m: 4e8, turn_s: 0 };
+  const near = at([-400.5, 0, 0], [ball]);
+  assert.deepEqual(near.instead, ["b"]);
+  const h = near.hulls[0]!;
+  // Its x is away from the world it goes round, and its three ways are square and right-handed.
+  const [x, y, z] = h.axes;
+  assert.ok(Math.hypot(x[0] - 1, x[1], x[2]) < 1e-9);
+  assert.ok(Math.abs(x[1] * y[2] - x[2] * y[1] - z[0]) < 1e-9 && Math.abs(x[0] * y[1] - x[1] * y[0] - z[2]) < 1e-9);
+  assert.equal(at([-4000, 0, 0], [ball]).hulls.length, 0);
+  assert.equal(at([-400.5, 0, 0], [ball], { emit: 0.02 }).hulls.length, 0);
+  assert.equal(at([-400.5, 0, 0], [{ id: "c", shape: "cable", radius_m: 1 }]).hulls.length, 0);
 });

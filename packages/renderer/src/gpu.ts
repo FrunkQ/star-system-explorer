@@ -229,6 +229,8 @@ export interface GpuStars {
 }
 
 import { createForms, type FormsLayer, type GpuForm } from "./gpu-forms.ts";
+import { hullsOf } from "./form-hull.ts";
+import { createHulls, type GpuHull, type HullDrawer } from "./gpu-hull.ts";
 import { createSpaceBuilt, type GpuBuilt, type SpaceBuilt } from "./gpu-space-built.ts";
 import { LONG_CLIP } from "./stars-behind.ts";
 export { LONG_CLIP };
@@ -571,6 +573,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   let spaceBuilt: SpaceBuilt | null = null;
   // Megastructures' whole shapes (MG1), made with the first of them; and a lamp for each mirror's light.
   let forms: FormsLayer | null = null;
+  /** Megastructures' hulls, and whether every block in view is worked out. */
+  let hulls: HullDrawer | null = null;
   const mirrorLamps: DirectionalLight[] = [];
   const lamps = { point: new PointLight(0xffffff, STAR_LIGHT, 0, 0), sun: new DirectionalLight(0xffffff, STAR_LIGHT), ambient: new AmbientLight(0xffffff, 0) };
   const faces = new Map<string, { tex: DataTexture; mat: SpriteMaterial | SpriteNodeMaterial; version: number; width: number; round: boolean; roll: { value: number } }>();
@@ -1214,8 +1218,26 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       if (jx !== 0 || jy !== 0) cam.setViewOffset(o.width, o.height, -jx, jy, o.width, o.height);
       else cam.clearViewOffset();
       cam.updateProjectionMatrix();
-      if (o.forms?.length && !o.wire && !o.ortho) (forms ??= createForms()).add(scene, o.forms);
-      else if (forms) (forms.dispose(), (forms = null));
+      let short = false;
+      if (o.forms?.length && !o.wire && !o.ortho) {
+        const near: GpuHull[] = [];
+        const plain = o.forms.map((f) => {
+          const h = hullsOf(f);
+          near.push(...h.hulls);
+          return h.instead.length ? { ...f, instead: h.instead } : f;
+        });
+        (forms ??= createForms()).add(scene, plain);
+        const tables = o.forms.find((f) => f.hull)?.hull?.tables;
+        if (near.length && tables) {
+          camera.updateMatrixWorld();
+          (hulls ??= createHulls(tables, backend)).set(near, o.height / 2 / Math.tan(o.fovY / 2), camera);
+          scene.add(hulls.group);
+          short = hulls.counts.short;
+        } else if (hulls) (hulls.dispose(), (hulls = null));
+      } else {
+        if (forms) (forms.dispose(), (forms = null));
+        if (hulls) (hulls.dispose(), (hulls = null));
+      }
       let crafts = false;
       if (o.builts && !o.wire && !o.ortho) {
         camera.updateMatrixWorld();
@@ -1258,6 +1280,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           came = "part";
         }
       } else renderer.render(scene, cam);
+      // More of a hull's blocks are still to be worked out: ask for another frame.
+      if (short && came === "drawn") came = "part";
       if (came !== "held") pictured = true;
       resolveTiming();
       // Lines, dots and Vector's spots are built each frame: let their geometry go (the shapes the module keeps stay).
@@ -1270,6 +1294,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       plains.forEach((m) => m.dispose());
       spaceBuilt?.dispose();
       forms?.dispose();
+      hulls?.dispose();
       sphere.dispose();
       wireGlobe.dispose();
       wireShapes.forEach((e) => (e.geo.dispose(), e.edges.dispose()));

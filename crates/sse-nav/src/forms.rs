@@ -248,9 +248,45 @@ pub struct Form {
     /// read stops the structure and not the page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runs: Option<Value>,
+    /// How its hull looks (MY1, renderer hull-dress.ts), kept as written: no
+    /// sum reads it but for the ports it has opened ([`Opened`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dress: Option<Value>,
 }
 
+/// A port of a hull's own that ships use (MY4). A hull has more ports than
+/// could be listed; the dress keeps the ones in use, each under its key.
+#[derive(Clone, PartialEq, Debug, Deserialize)]
+pub struct Opened {
+    pub id: String,
+    pub name: String,
+    /// From the hull's middle, m: away from its host, along its way, north.
+    pub off_m: [f64; 3],
+    /// Its door, wide and high, m.
+    #[serde(default)]
+    pub door_m: Option<[f64; 2]>,
+}
+
+/// The most ports a hull may have in use.
+pub const MAX_OPENED: usize = 64;
+
 impl Form {
+    /// The ports its dress has opened that can be read, each once.
+    pub fn opened(&self) -> Vec<Opened> {
+        let docks = self.dress.as_ref().and_then(|d| d.get("docks"));
+        let mut out: Vec<Opened> = vec![];
+        for d in docks.and_then(Value::as_array).into_iter().flatten() {
+            let Ok(o) = serde_json::from_value::<Opened>(d.clone()) else {
+                continue;
+            };
+            let fresh = o.id != "port" && out.iter().all(|x| x.id != o.id);
+            if fresh && out.len() < MAX_OPENED && o.off_m.iter().all(|x| x.is_finite()) {
+                out.push(o);
+            }
+        }
+        out
+    }
+
     /// Why it is not running, in words; none when it is.
     pub fn stopped(&self, h: &Host, at: &Asked) -> Option<String> {
         let runs = self.runs.as_ref().filter(|v| !v.is_null())?;
@@ -376,6 +412,13 @@ pub struct Dock {
     /// round, s (0: it does not).
     pub way: DockWay,
     pub turn_s: f64,
+    /// On a hull that goes round: how far from its middle, m, away from its
+    /// host, along its way and north.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub off_m: Option<[f64; 3]>,
+    /// Its door, wide and high, m: what fits. A dock with none is in the open.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub door_m: Option<[f64; 2]>,
 }
 
 /// Which way a dock is from its host's middle.
@@ -633,6 +676,7 @@ pub fn build(t: &FormType, form: &Form, h: &Host, limits: &StationLimits, at: &A
         h,
         limits,
         at,
+        f: form,
     };
     for p in &t.parts {
         match p {
@@ -659,6 +703,7 @@ struct Work<'a> {
     h: &'a Host,
     limits: &'a StationLimits,
     at: &'a Asked<'a>,
+    f: &'a Form,
 }
 
 impl Work<'_> {
@@ -721,6 +766,8 @@ fn dock(out: &mut Built, w: &Work, (id, name): (&str, &str), way: DockWay, r: f6
         then,
         way,
         turn_s: turn,
+        off_m: None,
+        door_m: None,
     });
 }
 
@@ -1098,6 +1145,8 @@ fn globe(out: &mut Built, w: &Work) {
         then: "ground",
         way: DockWay::Round,
         turn_s: 0.0,
+        off_m: None,
+        door_m: None,
     });
 }
 
@@ -1142,7 +1191,28 @@ fn ball(out: &mut Built, w: &Work) {
     let room = 4.0 / 3.0 * sse_core::math::PI * r * r * r;
     out.figures.insert("density_kg_m3", mass / room);
     own_pull(out, w, mass, r);
+    // Its harbour mouth is at its north; the ports opened stand where they are
+    // cut. All of it turns as one, a face to its host.
     dock(out, w, ("port", "Main port"), DockWay::Round, d, turn);
+    let from = out.docks.len().saturating_sub(1);
+    if let Some(main) = out.docks.get_mut(from) {
+        main.off_m = Some([0.0, 0.0, r]);
+        let main = main.clone();
+        for o in w.f.opened() {
+            // Nothing is let into the hull deeper than it is, or held far off it.
+            let reach =
+                sse_core::math::hypot(sse_core::math::hypot(o.off_m[0], o.off_m[1]), o.off_m[2]);
+            if (0.5 * r..1.5 * r).contains(&reach) {
+                out.docks.push(Dock {
+                    id: o.id,
+                    name: o.name,
+                    off_m: Some(o.off_m),
+                    door_m: o.door_m,
+                    ..main.clone()
+                });
+            }
+        }
+    }
     if let Some(hold) = hold_m(h).filter(|x| d > *x) {
         out.problems.push(format!(
             "It stands {} thousand km out, past the {} thousand km {} keeps hold of.",
@@ -1323,6 +1393,7 @@ pub fn sized_for(t: &FormType, form: &Form, h: &Host, share: f64) -> Result<Form
         kind: t.id.clone(),
         settings: form.settings.clone(),
         runs: form.runs.clone(),
+        dress: form.dress.clone(),
     };
     let most = t.fixed.get("most_share_each").copied().unwrap_or(0.5);
     let (each, n) = if t.parts.contains(&PartKind::Mirror) {
@@ -1371,6 +1442,24 @@ fn three(x: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_dress_opens_the_ports_it_names_and_no_other() {
+        let d = |docks: serde_json::Value| {
+            super::Form {
+                dress: Some(serde_json::json!({"seed": 4, "docks": docks})),
+                ..Default::default()
+            }
+            .opened()
+        };
+        let one = |id: &str| serde_json::json!({"id": id, "name": "Bay 7", "off_m": [8e4, 0, 1]});
+        assert_eq!(d(serde_json::json!([one("port:3:1:2:ab"), one("port:3:1:2:ab"), one("port"), {"id": "x"}])).len(), 1);
+        assert_eq!(
+            d((0..90).map(|i| one(&format!("p{i}"))).collect()).len(),
+            super::MAX_OPENED
+        );
+        assert!(super::Form::default().opened().is_empty());
+    }
+
     #[test]
     fn the_shipped_forms_read() {
         let p: serde_json::Value =

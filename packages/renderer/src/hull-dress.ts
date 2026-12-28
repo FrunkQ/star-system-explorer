@@ -1,6 +1,6 @@
 // How a megastructure is dressed (MY0; design SSE4-megastructure-shipyard-design.md 4 and 6): `form.dress` on its record, all
 // of it optional, and the pack's table of districts and styles (base-ships `hull_districts` and `hull_styles`). Looks only: the kernel carries the
-// dress and never reads it. One quiet colour to a hull; districts differ in tone, shine and relief, never in hue (Alex, 27
+// dress and reads none of it but `docks`, the ports in use (sse-nav forms.rs `Opened`). One quiet colour to a hull; districts differ in tone, shine and relief, never in hue (Alex, 27
 // Dec 2026: "less like a football design"), and the great dish is a bowl sunk in it ("the antenna sunk").
 import type { Livery } from "./belly-lander.ts";
 import type { DistrictRule } from "./hull-rule.ts";
@@ -38,9 +38,12 @@ export interface HullDress {
   features?: HullFeature[];
   /** Kept as they came for the packages that read them (MY5, MY7). */
   pinned?: unknown[];
+  /** The hull's ports that are in use or have a name: a hull has too many to list (form-hull.ts `OpenPort`). */
+  docks?: { id: string; name: string; off_m: [number, number, number]; door_m?: [number, number] }[];
   inside?: unknown;
 }
 export const MAX_FEATURES = 64;
+export const MAX_DOCKS = 64;
 /** Carved features drawn at once: each is looked at by every pixel of the hull. */
 export const MAX_CARVED = 8;
 
@@ -51,12 +54,16 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 export function checkDress(d: unknown): string[] {
   if (!isObj(d)) return ["dress must be an object"];
   const why: string[] = [];
-  const known = ["format", "style", "seed", "busy", "worn", "lit", "ports", "livery", "features", "pinned", "inside"];
+  const known = ["format", "style", "seed", "busy", "worn", "lit", "ports", "livery", "features", "pinned", "docks", "inside"];
   for (const f of Object.keys(d)) if (!known.includes(f)) why.push(`dress: unknown field "${f}"`);
   if (d.format !== undefined && d.format !== DRESS_FORMAT) why.push(`dress: format must be "${DRESS_FORMAT}"`);
   if (d.style !== undefined && typeof d.style !== "string") why.push("dress: style must be a style's id");
   if (d.seed !== undefined && (!Number.isInteger(d.seed) || (d.seed as number) < 0 || (d.seed as number) > 0xffffffff)) why.push("dress: seed must be a whole number from 0 to 4294967295");
   for (const f of ["busy", "worn", "lit", "ports"]) if (d[f] !== undefined && (!isNum(d[f]) || (d[f] as number) < 0 || (d[f] as number) > 1)) why.push(`dress: ${f} must be from 0 to 1`);
+  if (d.docks !== undefined) {
+    if (!Array.isArray(d.docks) || d.docks.length > MAX_DOCKS) why.push(`dress: docks must be a list of at most ${MAX_DOCKS}`);
+    else if (!d.docks.every((o: unknown) => isObj(o) && typeof o.id === "string" && typeof o.name === "string" && Array.isArray(o.off_m) && o.off_m.length === 3 && o.off_m.every(isNum) && (o.door_m === undefined || (Array.isArray(o.door_m) && o.door_m.length === 2 && o.door_m.every(isNum))))) why.push("dress: each dock needs an id, a name and off_m, three numbers; door_m is two");
+  }
   if (d.features === undefined) return why;
   if (!Array.isArray(d.features) || d.features.length > MAX_FEATURES) return [...why, `dress: features must be a list of at most ${MAX_FEATURES}`];
   if (d.features.length > MAX_CARVED) why.push(`dress: at most ${MAX_CARVED} features are carved`);

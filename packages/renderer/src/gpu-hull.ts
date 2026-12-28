@@ -80,6 +80,7 @@ interface Set {
   colour: N;
   lamp: N;
   glow: N;
+  heat: N;
   worn: N;
   windows: number;
 }
@@ -408,7 +409,7 @@ function skin(u: Set, heightAt: N, s: Spot): N {
   const bounce = dull.mul(u.colour).mul(clamp(up, 0, 1)).mul(vis.oneMinus().mul(0.12).add(s.wall.mul(0.22)));
   const star = dull.add(spec).mul(facing).mul(vis).mul(u.star);
   const below = dot(n, u.down).mul(0.5).add(0.5);
-  return star.add(bounce.mul(u.star).mul(open)).add(dull.add(f0.mul(metal)).mul(u.world).mul(below)).mul(open).add(shine).mul(STAR_LIGHT / Math.PI);
+  return star.add(bounce.mul(u.star).mul(open)).add(dull.add(f0.mul(metal)).mul(u.world).mul(below)).mul(open).add(shine).mul(STAR_LIGHT / Math.PI).add(u.heat);
 }
 
 const flat = (v: N): N => varying(v).setInterpolation("flat");
@@ -556,6 +557,8 @@ export interface GpuHull {
   sun: V3;
   /** It is built round its star, which lights it from its middle. */
   round_star?: boolean;
+  /** Light its skin gives off of its own warmth. */
+  heat?: V3;
   down: V3;
 }
 export interface HullDrawer {
@@ -600,6 +603,7 @@ export function createHulls(tables: HullTables, backend: "webgpu" | "webgl2"): H
       colour: uniform(new Color(...w.style.colour)),
       lamp: uniform(new Color(...w.style.lamp)),
       glow: uniform(GLOW),
+      heat: uniform(new Vector3()),
       worn: uniform(w.worn),
       windows: backend === "webgpu" ? 1 : 0,
     };
@@ -702,6 +706,7 @@ export function createHulls(tables: HullTables, backend: "webgpu" | "webgl2"): H
         u.mid.value.set(-at[0], -at[1], -at[2], t.round_star ? 1 : 0);
         u.down.value.set(...into(t.down)).normalize();
         u.star.value = t.light.star;
+        u.heat.value.set(...(t.heat ?? [0, 0, 0]));
         u.world.value.setRGB(...t.light.world);
         u.pixel.value = 1 / px_per_rad;
         basis.makeBasis(new Vector3(...t.axes[0]), new Vector3(...t.axes[1]), new Vector3(...t.axes[2])).scale(look.setScalar(t.per_m));

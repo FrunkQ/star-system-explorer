@@ -16,14 +16,14 @@ export async function putForm(session: ViewSession, ws: Ws, at: string, name: st
   return { ok: true, address: c.result.address };
 }
 
-/** Change one that stands: whatever else its record holds (how it is dressed) stays. */
+/** Change one that stands: whatever else its record holds stays. */
 export async function changeForm(session: ViewSession, ws: Ws, f: FormHere, form: FormAsk): Promise<Put> {
   const system = f.address.split("/").slice(0, 2).join("/");
   const r = await session.resolvedSystem(system);
   const design = r.ok ? ((r.result.facts as Record<string, Record<string, Json>>)[f.address]?.["construct.design"] as { form?: Record<string, Json> } | undefined) : undefined;
   if (!design?.form) return { ok: false, message: r.ok ? `${f.label} has no form to change` : r.message };
   const before = plainJson(design) as Json;
-  const { runs: _, ...kept } = design.form;
+  const { runs: _, dress: __, ...kept } = design.form;
   const value = plainJson({ ...design, form: { ...kept, ...form } }) as Json;
   const w = await session.send({ kind: "set_value", address: f.address, field: "construct.design", value, at_yr: editedAt(ws) });
   if (w.status !== "applied") return { ok: false, message: w.status === "refused" ? w.reason : w.status === "error" ? w.message : "it waits for the game master's screen" };
@@ -109,6 +109,9 @@ export function sayReach(b: BuiltForm): { address: string; name: string; words: 
   });
 }
 
+/** How big a port's door is, which is what fits in it. */
+export const sayDoor = (door_m: readonly [number, number] | undefined): string => (door_m ? `takes a ship up to ${sayNumber(door_m[0], 2)} m wide and ${sayNumber(door_m[1], 2)} m high` : "");
+
 const THEN: Record<FormDock["then"], (d: FormDock, up: (r: number) => string) => string> = {
   ground: () => "on the ground",
   falls: () => "let go, a ship falls to the ground",
@@ -122,5 +125,5 @@ export function sayDock(d: FormDock, ground_m: number): { name: string; words: s
   const up = (r: number) => `${say(Math.max(0, r - ground_m), "length").text} up`;
   const g = Math.abs(d.felt_m_s2) / constant("g0");
   const weight = g < 0.0005 ? "weightless" : `${sayNumber(g, 2)} g${d.felt_m_s2 < 0 ? " outward" : ""}`;
-  return { name: d.name, words: [d.then === "ground" ? "" : up(d.at_m), d.along_m_s > 0 ? say(d.along_m_s, "speed").text : "", weight, THEN[d.then](d, up)].filter(Boolean).join(", ") };
+  return { name: d.name, words: [d.then === "ground" ? "" : up(d.at_m), d.along_m_s > 0 ? say(d.along_m_s, "speed").text : "", weight, sayDoor(d.door_m), THEN[d.then](d, up)].filter(Boolean).join(", ") };
 }

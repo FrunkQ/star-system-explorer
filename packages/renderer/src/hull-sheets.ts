@@ -19,12 +19,12 @@ export const unit = (a: Readonly<V3>): V3 => {
 
 /**
  * A worked-out shape, metres, its axis along z. `bare`: foil, mirror or collector, which carries plates and seams and nothing
- * that stands on it. A swarm is many small things and a tether a line, so neither is a hull.
+ * that stands on it. A band with no `floor` leaves its inner face to be drawn as ground. A swarm is many small things and a tether a line, so neither is a hull.
  */
 export type HullShape =
   | { type: "ball"; radius_m: number }
   | { type: "cylinder"; radius_m: number; length_m: number }
-  | { type: "band"; radius_m: number; width_m: number; wall_m: number; thick_m: number }
+  | { type: "band"; radius_m: number; width_m: number; wall_m: number; thick_m: number; floor?: boolean }
   | { type: "torus"; ring_m: number; tube_m: number }
   | { type: "disc"; radius_m: number; hole_m?: number; thick_m: number; bare?: boolean }
   // A ball's skin alone, all of it or a part: between two heights (degrees up from its middle) and so much of the way round.
@@ -228,7 +228,7 @@ export function hullOf(shape: HullShape, w: Worn, features: readonly HullFeature
     line("outside", main, out, -h, out, h, 1, { horizon_m: out });
     line("rim", main, out, h, top, h, 1);
     line("rim", main, top, -h, out, -h, 1);
-    line("inside", main, R, -h + t, R, h - t, -1);
+    if (shape.floor !== false) line("inside", main, R, -h + t, R, h - t, -1);
     line("inside", main, R, h - t, top, h - t, -1);
     line("inside", main, top, -h + t, R, -h + t, -1);
     line("rim", main, top, h, top, h - t, 1);

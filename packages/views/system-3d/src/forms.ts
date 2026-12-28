@@ -1,11 +1,13 @@
 // MG1: the system's megastructures in the 3D picture: which are in this frame, and at what scale. Their shapes are the
 // kernel's (`built_forms`), drawn by renderer forms.ts.
-import { byItsStar, drawnGlow, formAnchor, formLight, hotGlow, nightsOf, onLogScale, shellRadius, standsAt, type FormDraw, type GpuForm, type Vec3, type WireShape, formMeshes } from "../../../renderer/src/index.ts";
+import { byItsStar, dressOf, drawnGlow, formAnchor, formLight, formMiddle, hasHull, hotGlow, nightsOf, onLogScale, shellRadius, standsAt, type FormDraw, type FormMiddle, type GpuForm, type HullTables, type Vec3, type WireShape, formMeshes } from "../../../renderer/src/index.ts";
 import type { FormHere } from "../../../ui-contract/src/index.ts";
 
-export { formAnchor };
-export type { FormHere };
+export { formAnchor, formMiddle, hasHull };
+export type { FormHere, FormMiddle, GpuForm };
 
+/** As near a hull as the camera comes going round it, in its own radii; Fly goes nearer. */
+export const HULL_NEAR = 1.004;
 export const NO_FORMS: readonly FormHere[] = [];
 
 /** What the picture knows of a form's host. */
@@ -36,6 +38,8 @@ export interface FormPlace {
   pixel: number;
   colour: string;
   selected: boolean;
+  /** What the packs in force dress a hull in; absent, it is drawn plain. */
+  tables?: HullTables | null;
 }
 
 /** One ready to draw. */
@@ -61,6 +65,9 @@ export function formDrawn(f: FormHere, p: FormPlace): GpuForm | null {
     colour: p.colour,
     selected: p.selected,
     glow: glowOf(f, host),
+    at_star: host.is_star,
+    host_radius_m: host.radius_m,
+    ...(p.tables ? { hull: dressOf(f.address, f.kept.dress, p.tables) } : {}),
     nights: host.is_star ? nightsOf(f.parts, p.t_s, host.radius_m) : null,
   };
 }
