@@ -104,3 +104,7 @@ Traveller pack's own hash, as its data views say more now (0.1.1).
 - `view-controls.e2e` stays red at its galaxy part, as on main; its system part passes.
 - Small worlds of a belt are drawn on the GM's screen only.
 - A ship carried by a craft that is itself on a course has no `near`, so it is not drawn beside anything (as on the GM's screen).
+
+- **The Physics screen on a phone.** The base light blocks brought longer names into the flow editor's picker, which is
+  as wide as its longest name, and the page went 4 to 11 px sideways (`shell.e2e`, red on CI at d7a2ea98d). On a phone
+  the picker now takes only the room left on its line, whatever the names.

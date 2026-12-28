@@ -770,6 +770,16 @@
     .head {
       padding: 10px 12px;
     }
+    /* The picker takes the room left on its line. Left to itself it is as wide as the longest block's name, and a new
+       block with a long one pushed the whole page sideways. */
+    .title {
+      width: 100%;
+    }
+    .title select {
+      flex: 1 1 0;
+      width: 0;
+      min-width: 0;
+    }
     .canvas {
       padding: 0;
     }
