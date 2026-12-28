@@ -265,18 +265,7 @@ fn push_capped<T>(v: &mut Vec<T>, x: T, cap: usize) {
 
 /// Heat flow (radiogenic plus tidal) at a date, from the envelope's spans.
 fn heat_at(env: &SurfaceEnvelope, t_gyr: f64) -> f64 {
-    for s in &env.timeline {
-        if t_gyr >= s.from_gyr && t_gyr <= s.to_gyr {
-            let w = if s.to_gyr > s.from_gyr {
-                (t_gyr - s.from_gyr) / (s.to_gyr - s.from_gyr)
-            } else {
-                0.0
-            };
-            let [then, later] = s.heat_flow_w_m2;
-            return laws::run("sse.heat.flow_between", &[then, later, w]);
-        }
-    }
-    0.0
+    env.heat_flow_at(t_gyr).unwrap_or(0.0)
 }
 
 fn mobile_at(env: &SurfaceEnvelope, t_gyr: f64) -> bool {

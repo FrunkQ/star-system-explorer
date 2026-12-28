@@ -1747,6 +1747,26 @@ impl Kernel {
         ),
         Response,
     > {
+        self.body_conditions_in(system, body, at_s)
+            .map(|(c, epoch_myr, b, moons, _)| (c, epoch_myr, b, moons))
+    }
+
+    /// As `body_conditions`, with the system's worlds they were read from.
+    fn body_conditions_in(
+        &mut self,
+        system: &str,
+        body: &str,
+        at_s: Option<i64>,
+    ) -> Result<
+        (
+            serde_json::Value,
+            f64,
+            sse_surface::Body,
+            Vec<sse_climate::forcing::MoonPull>,
+            adopt::Worlds,
+        ),
+        Response,
+    > {
         let a: Address = system
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
@@ -1810,6 +1830,7 @@ impl Kernel {
             epoch_myr,
             b,
             moons,
+            w,
         ))
     }
 

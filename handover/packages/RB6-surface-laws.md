@@ -43,14 +43,15 @@ Accepted by the coordinator on 26 Dec 2026 as a batch of their own, because each
 
 | Was | Is | What moves |
 |---|---|---|
-| Craters and landforms read heat flow between two dates in a straight line; plates read it in the logarithm | `sse.heat.flow_between` for all three | Craters' and landforms' dates, and lava plains: the Moon 11.3% to 9.7%, Mercury 7.0% to 5.9%, Mars 24.4% to 19.5% |
+| Craters, landforms and life's reading of a world (`sse-kernel/src/life.rs`) read heat flow between two dates in a straight line; plates read it in the logarithm | `sse.heat.flow_between` for all | Craters' and landforms' dates, and lava plains: the Moon 11.3% to 9.7%, Mercury 7.0% to 5.9%, Mars 24.4% to 19.5% |
 | `survey.rs::day_hours` worked a locked world's year out in AU and years, with 8,766 hours | `starlight::orbit_days` | Its day counts its own mass: the Moon's is 655 hours, was 659 |
 | The quick sketch counted a giant's bands by `sse.weather.sketch_bands` | `sse.climate.giant_jet_count`; `sketch_bands` is retired | Jupiter's sketch has 13 bands in each half, as its cloud deck does, not 6 |
 | `plumes.rs` worked a plume's height out itself | `sse.surface.plume_flight` | Last digits |
 
 The logarithm lies nearer the heat worked out date by date than the line did in every span, and is still a little high. The
 Moon's real plains cover about 17%, so the better law leaves them further off: `plains_per_gyr` (0.15) is a rule of thumb and
-was not tuned to hide that.
+was not tuned to hide that. **Open miss**, logged in the fudge register (`docs/fudges/0140-surfaces-a-fudge-register/0120.md`):
+the unproven part is that rate, and melt worked out from the mantle's own heat is what should replace it.
 
 Also found: caves drew their number of passages with a copy of the Poisson draw that never went over 50 on average; they
 now use the shared one, which has no such limit. Below a mean of 30 the two are the same.
@@ -88,8 +89,8 @@ of `contract.jsonl` moves (178, a world's volcanoes and craters through time) fr
 
 ## What is left
 
-No surface law stays in Rust. Found on the way and not touched: `sse-kernel/src/life.rs` reads heat between two dates in a
-straight line too, a third copy of the first law above.
+No surface law stays in Rust. The heat an ice shell makes in itself (`life.rs::shell_heat_at`) is still read in a straight line
+between its history's steps: tides make it, not radioactivity, so it does not die away by the law above.
 
 ## What starts it
 

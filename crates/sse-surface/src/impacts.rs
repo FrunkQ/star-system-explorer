@@ -1418,6 +1418,24 @@ fn volcanism(field: &mut CraterField, f: &mut Features, env: &SurfaceEnvelope) {
 }
 
 impl SurfaceEnvelope {
+    /// The heat coming up through the ground at an age, W/m², by the one law
+    /// for heat between two dates (`sse.heat.flow_between`); None where no
+    /// span of its history holds the age.
+    pub fn heat_flow_at(&self, age_gyr: f64) -> Option<f64> {
+        let held = |s: &&crate::RegimeSpan| age_gyr >= s.from_gyr && age_gyr <= s.to_gyr;
+        let s = self.timeline.iter().find(held)?;
+        let way = if s.to_gyr > s.from_gyr {
+            (age_gyr - s.from_gyr) / (s.to_gyr - s.from_gyr)
+        } else {
+            0.0
+        };
+        let [then, later] = s.heat_flow_w_m2;
+        Some(crate::laws::run(
+            "sse.heat.flow_between",
+            &[then, later, way],
+        ))
+    }
+
     fn regime_label_of(&self, regime: &str) -> String {
         regime.replace('-', " ")
     }

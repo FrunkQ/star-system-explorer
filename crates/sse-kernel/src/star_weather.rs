@@ -70,24 +70,19 @@ fn inside(b: &sse_surface::Body, to: &Value) -> bool {
 }
 
 impl Kernel {
-    /// What lies round a world, and the radiation on its open ground.
+    /// What lies round a world, from its system's worlds as they were read for
+    /// it, and the radiation on its open ground.
     pub(crate) fn space_round(
         &self,
         system: &str,
         b: &sse_surface::Body,
         c: &Conditions,
+        worlds: crate::adopt::Worlds,
     ) -> Option<Space> {
         let u = self.universe.as_ref()?;
         let a = system.parse().ok()?;
-        let run = u.runs.get(system);
         let sheet = &self.observe.reference;
         let me = b.address.to_string();
-        let ss = sse_surface::settings();
-        let worlds = crate::adopt::worlds_at(&u.chronicle, &u.seed, &a, None, run, &ss).ok()?;
-        let fields = match crate::fields::read_system(&u.chronicle, &u.seed, &a, None, run, sheet) {
-            Ok(crate::protocol::Response::FieldRead { bodies }) => bodies,
-            _ => vec![],
-        };
         // The orbit says which planet: an imported moon's address does not.
         let round = worlds
             .facts
@@ -95,10 +90,14 @@ impl Kernel {
             .and_then(|r| r.get("orbit.host"))
             .and_then(crate::adopt::as_text)
             .map(str::to_string);
+        let around = round.or_else(|| b.address.parent().map(|p| p.to_string()));
+        // Its own field and its planet's are all that bear on it.
+        let near = |x: &str| x == me || around.as_deref() == Some(x);
+        let fields = crate::fields::read_worlds(&worlds, &u.seed, &a, sheet, &near);
         let mut out = Space {
-            around: round.or_else(|| b.address.parent().map(|p| p.to_string())),
+            around,
             worlds,
-            fields,
+            fields: fields.unwrap_or_default(),
             belts_of: None,
             dose_sv_s: None,
         };
@@ -109,8 +108,7 @@ impl Kernel {
             .and_then(|f| f["name"].as_str())
             .map(str::to_string);
         if out.belts_of.is_none() {
-            let (ch, seed) = (&u.chronicle, &u.seed);
-            out.dose_sv_s = crate::fields::ground_dose_sv_s(ch, seed, &a, run, sheet, &me, c);
+            out.dose_sv_s = crate::fields::dose_among(&out.fields, sheet, &me, c);
         }
         Some(out)
     }

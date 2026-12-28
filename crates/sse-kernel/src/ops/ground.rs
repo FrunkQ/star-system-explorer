@@ -132,12 +132,12 @@ impl Kernel {
         let conditions = match (conditions, system, body) {
             (Some(c), _, _) => Some(c),
             (None, Some(system), Some(body)) => {
-                let (c, e, b, moons) = self.body_conditions(&system, &body, at_s)?;
+                let (c, e, b, moons, worlds) = self.body_conditions_in(&system, &body, at_s)?;
                 epoch_myr = e;
                 if want == "place" {
                     space = serde_json::from_value(c.clone())
                         .ok()
-                        .and_then(|c| self.space_round(&system, &b, &c))
+                        .and_then(|c| self.space_round(&system, &b, &c, worlds))
                         .map(|s| (system, b.clone(), s));
                 }
                 raisers = Some((b, moons));
