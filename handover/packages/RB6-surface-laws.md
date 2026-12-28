@@ -85,7 +85,8 @@ Enceladus) reads 0: those fixtures have no star distance, so they keep one face 
 gave such ground a swing all the same. `star_weather_tests.rs::the_ground_swings_by_the_same_day` holds the app's own Moon.
 
 Saved answers: `areas/ground.jsonl`, `landforms.jsonl` and `living.jsonl` move, one block's `reach/` file is new, and one line
-of `contract.jsonl` moves (178, a world's volcanoes and craters through time) from the heat law above.
+of `contract.jsonl` moves (178, the test Mars through time) from the heat law above: its 200 impacts are the same, its lava
+floods go from 113 to 82 and its eruptions from 9 to 5. `areas/world-stack.jsonl` moves in the ninth digit (life's heat).
 
 ## What is left
 

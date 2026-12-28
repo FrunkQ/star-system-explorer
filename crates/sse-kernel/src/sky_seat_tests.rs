@@ -120,3 +120,46 @@ fn the_solar_system_sees_the_sun_s_sky_at_its_measured_tilt() {
     let none = send(&mut k, ask(json!("u:seat/sys:nowhere")));
     assert_eq!(none["type"], "error", "{none}");
 }
+
+#[test]
+fn the_sun_moves_toward_cygnus_and_real_stars_lie_where_they_are_published() {
+    use crate::{frame, sky};
+    // Where they stand from the ecliptic (J2000, longitude and latitude) and
+    // their published galactic l and b (SIMBAD, ICRS).
+    let sol = frame::sol();
+    for (name, lon, lat, l, b) in [
+        ("Sirius", 104.082, -39.605, 227.23, -8.89),
+        ("Vega", 285.316, 61.733, 67.45, 19.24),
+        ("Deneb", 335.329, 59.906, 84.28, 2.00),
+        ("Large Magellanic Cloud", 312.509, -85.352, 280.47, -32.89),
+    ] {
+        let got = sol.galactic_of(lon, lat);
+        assert!(
+            (got.0 - l).abs() < 0.02 && (got.1 - b).abs() < 0.02,
+            "{name} at {got:?}, not l {l} b {b}"
+        );
+    }
+    // A star at the Sun's distance goes round the galaxy toward l 90, in
+    // Cygnus, as the Sun does: its own two places say so, a tenth of a
+    // million years apart.
+    let mut k = open();
+    let near = send(
+        &mut k,
+        json!({"op": "local_stars", "radius_pc": 12, "t_myr": 13787}),
+    );
+    let star = near["local"]["stars"][0]["address"].clone();
+    let mut at = |t: f64| {
+        let r = send(
+            &mut k,
+            json!({"op": "sky_from_here", "observer": star, "t_myr": t, "limit_mag": -5, "band": "V", "galaxies": false}),
+        );
+        v3(&r["sky"]["observer"]["xyz_pc"])
+    };
+    let (p, q) = (at(13787.0), at(13787.1));
+    let v = [0, 1, 2].map(|i| q[i] - p[i]);
+    let speed = m::sqrt(v.iter().map(|x| x * x).sum::<f64>());
+    // Parsecs in a tenth of a million years: 150 to 270 km/s.
+    assert!((15.0..28.0).contains(&speed), "{speed}");
+    let (l, b) = sky::lb(&sky::axes(p), v.map(|x| x / speed));
+    assert!((l - 90.0).abs() < 20.0 && b.abs() < 15.0, "l {l} b {b}");
+}

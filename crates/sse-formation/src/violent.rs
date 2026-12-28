@@ -258,10 +258,7 @@ impl World {
             return 11.2;
         }
         let s = self.solid_earth().max(1e-6);
-        let rm = (self.solid[0] + self.solid[1]).max(1) as f64;
-        let cmf = self.solid[0] as f64 / rm;
-        let wf = self.solid[W] as f64 / self.solid.iter().sum::<u64>().max(1) as f64;
-        let core = crate::early::rocky_radius(s, cmf, wf);
+        let core = crate::growth::solid_radius_earth(&self.solid);
         let fenv = self.gas_earth() / self.mass_earth().max(1e-9);
         if fenv > 1e-3 {
             core + crate::early::envelope_thickness(s.clamp(1.0, 20.0), fenv.min(0.2), 1.0, 0.1)

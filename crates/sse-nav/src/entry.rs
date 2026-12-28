@@ -817,6 +817,9 @@ fn lander(s: &EntrySettings, ship: &Ship, h: &Hull, tol: f64) -> Lander {
         touchdown_m_s: touchdown(s, ship),
         lift_to_drag: ship.aero.as_ref().map_or(0.0, |a| a.l_over_d),
         bank_deg: 0.0,
+        steered: false,
+        flip: None,
+        sets_down_on: None,
         belly_down: false,
         jettison_kg: 0.0,
     }

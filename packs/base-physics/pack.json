@@ -54003,6 +54003,343 @@
             ],
             "shown": "M_seed = 0.01 M⊕ √(r/au), thrice at the ice line",
             "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "GMe": "sheet/GM_earth",
+              "GMs": "sheet/GM_sun",
+              "au": "sheet/au"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1.0,
+                  "R": 1900000.0,
+                  "T": 332.36371491639505,
+                  "Td": 150.0,
+                  "a": 1.0,
+                  "h": 0.03,
+                  "m": 0.02
+                },
+                {
+                  "M": 1.0,
+                  "R": 3900000.0,
+                  "T": 1204.3726770652213,
+                  "Td": 150.0,
+                  "a": 1.0,
+                  "h": 0.03,
+                  "m": 0.2
+                },
+                {
+                  "M": 1.0,
+                  "R": 300000.0,
+                  "T": 75.0,
+                  "Td": 75.0,
+                  "a": 5.0,
+                  "h": 0.04,
+                  "m": 0.0001
+                }
+              ],
+              "explain": {
+                "curious": "A world no heavier than Mars wears gas hot enough to melt lead before it is finished.",
+                "science": "Gas pulled down towards a young world is squeezed and warms. Falling pebbles keep it stirred, so the heat follows one simple curve from the edge of the world's reach down to the ground: the heavier the world, the hotter its floor."
+              },
+              "formula": "q = m / (GMs / GMe) / M\nb = q * (a * au / R) / (h * h)\nT = Td * (1 + g * max(b - 1, 0))",
+              "inputs": {
+                "GMe": {
+                  "kind": "constant.GM_earth",
+                  "name": "Earth's mass times G",
+                  "unit": "m3 s-2"
+                },
+                "GMs": {
+                  "kind": "constant.GM_sun",
+                  "name": "the Sun's mass times G",
+                  "unit": "m3 s-2"
+                },
+                "M": {
+                  "kind": "star.mass_msun",
+                  "name": "the mass of the star, in Suns",
+                  "unit": "1"
+                },
+                "R": {
+                  "kind": "body.radius",
+                  "name": "how far its ground is from its middle",
+                  "unit": "m"
+                },
+                "Td": {
+                  "kind": "disc.midplane_temperature",
+                  "name": "how warm the disc is there",
+                  "unit": "K"
+                },
+                "a": {
+                  "kind": "orbit.separation_au",
+                  "name": "how far from the star it is, in astronomical units",
+                  "unit": "1"
+                },
+                "au": {
+                  "kind": "constant.au",
+                  "name": "astronomical unit",
+                  "unit": "m"
+                },
+                "g": {
+                  "kind": "model.gas_gradient",
+                  "name": "how fast rising gas cools as it thins, for hydrogen molecules",
+                  "unit": "1"
+                },
+                "h": {
+                  "kind": "disc.thickness",
+                  "name": "half the thickness of the disc there, over its distance out",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "body.mass_earths",
+                  "name": "how heavy it is so far, in Earths",
+                  "unit": "1"
+                }
+              },
+              "name": "How hot the gas gets under a growing world's own pull",
+              "outputs": {
+                "T": {
+                  "kind": "growth.floor_temperature",
+                  "name": "how hot the gas is where it meets the ground",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1088/0004-637X/786/1/21",
+                "text": "Piso, A.-M. A. and Youdin, A. N. 2014, ApJ 786, 21: on the minimum core mass for giant planet formation at wide separations",
+                "where": "equation 21b, stirred by falling pebbles out to the Bondi radius"
+              }
+            },
+            "id": "sse.growth.air_floor_temperature",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "mass"
+              },
+              {
+                "letter": "M",
+                "port": "host_mass"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "a",
+                "port": "distance"
+              },
+              {
+                "letter": "h",
+                "port": "thickness"
+              },
+              {
+                "letter": "Td",
+                "port": "disc_temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.2857142857142857,
+                "description": "how fast rising gas cools as it thins, for hydrogen molecules (gamma 7/5)",
+                "letter": "g",
+                "param": "gas_gradient",
+                "range": [
+                  0.0,
+                  0.5
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "host_mass",
+                "says": "host mass"
+              },
+              {
+                "port": "radius",
+                "says": "radius"
+              },
+              {
+                "port": "thickness",
+                "says": "thickness"
+              }
+            ],
+            "references": [
+              "Piso, A.-M. A. and Youdin, A. N. 2014, ApJ 786, 21: on the minimum core mass for giant planet formation at wide separations. doi:10.1088/0004-637X/786/1/21",
+              "Johansen, A. et al. 2021, Science Advances 7, eabc0444: a pebble accretion model for the formation of the terrestrial planets. doi:10.1126/sciadv.abc0444"
+            ],
+            "shown": "T = T_disc (1 + ∇ (R_B/R − 1)), R_B/R = (m/M)(a/R)/h²",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 200.0,
+                  "Td": 150.0,
+                  "k": 1.0
+                },
+                {
+                  "T": 375.0,
+                  "Td": 150.0,
+                  "k": 0.55
+                },
+                {
+                  "T": 800.0,
+                  "Td": 150.0,
+                  "k": 0.09999999999999998
+                },
+                {
+                  "T": 1500.0,
+                  "Td": 150.0,
+                  "k": 0.0
+                },
+                {
+                  "T": 1500.0,
+                  "Td": 90.0,
+                  "k": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "Earth is made of far less carbon than the dust it grew from: most of it burnt off in the sky of the half-built planet.",
+                "science": "Pebbles fall through a growing world's hot gas. Tars break into light gases such as methane, bare carbon burns at higher heat, and the gases mix back out to the disc before they reach the ground. Soot does not come back as frost. The block covers soot only: water ice is lost the same way, and is not counted here yet."
+              },
+              "formula": "x = clamp((T - lo) / (hi - lo), 0, 1)\ny = if T >= hb then 0 else 1 - s * x\nk = if Td < Tc then 1 else y",
+              "inputs": {
+                "T": {
+                  "kind": "growth.floor_temperature",
+                  "name": "how hot the gas is where it meets the ground",
+                  "unit": "K"
+                },
+                "Tc": {
+                  "kind": "disc.midplane_temperature",
+                  "name": "a disc colder than this leaves a still layer in the world's gas that keeps the vapour in, in kelvin",
+                  "unit": "K"
+                },
+                "Td": {
+                  "kind": "disc.midplane_temperature",
+                  "name": "how warm the disc is there",
+                  "unit": "K"
+                },
+                "hb": {
+                  "kind": "disc.midplane_temperature",
+                  "name": "where bare carbon dust burns, in kelvin",
+                  "unit": "K"
+                },
+                "hi": {
+                  "kind": "disc.midplane_temperature",
+                  "name": "where the last of them has broken up, in kelvin",
+                  "unit": "K"
+                },
+                "lo": {
+                  "kind": "disc.midplane_temperature",
+                  "name": "where tars and other organics start to break into gas, in kelvin",
+                  "unit": "K"
+                },
+                "s": {
+                  "kind": "model.tar_share",
+                  "name": "the share of the soot's carbon that is in tars",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of a pebble's soot reaches the ground",
+              "outputs": {
+                "k": {
+                  "kind": "growth.soot_kept",
+                  "name": "the share of the soot that reaches the ground",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1126/sciadv.abc0444",
+                "text": "Johansen, A. et al. 2021, Science Advances 7, eabc0444: a pebble accretion model for the formation of the terrestrial planets",
+                "where": "supplementary text, carbon delivery by pebble accretion; Gail and Trieloff 2017 for the temperatures; Bizzarro, Johansen and Dorn 2025, figure 8, for the cold discs"
+              }
+            },
+            "id": "sse.growth.pebble_survival",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "floor_temperature"
+              },
+              {
+                "letter": "Td",
+                "port": "disc_temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "soot"
+              }
+            ],
+            "params": [
+              {
+                "default": 325.0,
+                "description": "where tars and other organics start to break into gas, in kelvin",
+                "letter": "lo",
+                "param": "tar_breaks_from",
+                "range": [
+                  100.0,
+                  1000.0
+                ]
+              },
+              {
+                "default": 425.0,
+                "description": "where the last of them has broken up, in kelvin",
+                "letter": "hi",
+                "param": "tar_gone_by",
+                "range": [
+                  101.0,
+                  1500.0
+                ]
+              },
+              {
+                "default": 0.9,
+                "description": "the share of the soot's carbon that is in tars; the rest is bare carbon dust",
+                "letter": "s",
+                "param": "tar_share",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "default": 1100.0,
+                "description": "where bare carbon dust burns, in kelvin",
+                "letter": "hb",
+                "param": "soot_burns_at",
+                "range": [
+                  200.0,
+                  3000.0
+                ]
+              },
+              {
+                "default": 120.0,
+                "description": "a disc colder than this leaves a still layer in the world's gas that keeps the vapour in, in kelvin",
+                "letter": "Tc",
+                "param": "sheltered_below",
+                "range": [
+                  0.0,
+                  1000.0
+                ]
+              }
+            ],
+            "references": [
+              "Johansen, A. et al. 2021, Science Advances 7, eabc0444: a pebble accretion model for the formation of the terrestrial planets. doi:10.1126/sciadv.abc0444",
+              "Gail, H.-P. and Trieloff, M. 2017, A&A 606, A16: spatial distribution of carbon dust in the early solar nebula. doi:10.1051/0004-6361/201730480",
+              "Bizzarro, M., Johansen, A. and Dorn, C. 2025, Nature Reviews Chemistry: the cosmochemistry of planetary systems. doi:10.1038/s41570-025-00711-9"
+            ],
+            "shown": "kept = 1 − 0.9 (T−325)/100, none past 1,100 K; all of it in a disc below 120 K",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.growth",
@@ -84873,6 +85210,174 @@
               {
                 "finite": true,
                 "min": 0,
+                "port": "closing_speed",
+                "says": "the speed must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 1,
+                "port": "centre_distance",
+                "says": "the distance from the centre must be a metre or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "gravity_here",
+                "says": "the gravity must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "drag_slowing",
+                "says": "the drag over mass must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0.001,
+                "port": "levelling_time",
+                "says": "the levelling time must be a thousandth of a second or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 10.0,
+                  "L": 2.7644569966422146,
+                  "T": 8.0,
+                  "g": 3.7,
+                  "r": 3420000.0,
+                  "tolerance": 1e-12,
+                  "v": 5000.0,
+                  "y": -0.05
+                },
+                {
+                  "D": 2.0,
+                  "L": 5.173419782837214,
+                  "T": 8.0,
+                  "g": 9.6,
+                  "r": 6440000.0,
+                  "tolerance": 1e-12,
+                  "v": 7400.0,
+                  "y": -0.01
+                },
+                {
+                  "D": 4.0,
+                  "L": 7.835021059175713,
+                  "T": 8.0,
+                  "g": 3.71,
+                  "r": 3400000.0,
+                  "tolerance": 1e-12,
+                  "v": 200.0,
+                  "y": -1.2
+                },
+                {
+                  "D": 0.0,
+                  "L": 0.0,
+                  "T": 8.0,
+                  "g": 3.71,
+                  "r": 3400000.0,
+                  "tolerance": 1e-12,
+                  "v": 200.0,
+                  "y": -1.2
+                }
+              ],
+              "explain": {
+                "curious": "A ship coming in belly first can lean on the air. If it is dropping too fast it rolls to push itself up, and if it would skip back out to space it rolls over and pulls itself down.",
+                "science": "The path bends at v dγ/dt = lift − (g − v²/r) cos γ, with lift and drag taken for each kilogram. Asking for dγ/dt = −γ/T, a path that levels itself over the time T, gives the lift. The first part is the weight that the curve of the path does not carry; faster than a circular orbit it turns negative and the lift points down. It is what the steering asks for: the craft gives it only as far as its own lift goes. The time T is a choice of the guidance, not a law of nature. No drag gives 0, as there is no air to lean on."
+              },
+              "formula": "L = if D <= 0 then 0 else ((g - v * v / r) * cos(y) - v * y / T) / D",
+              "inputs": {
+                "D": {
+                  "kind": "launch.drag_slowing",
+                  "name": "drag over the craft's mass",
+                  "unit": "m s-2"
+                },
+                "T": {
+                  "kind": "flight.levelling_time",
+                  "name": "time the steering takes to level the path",
+                  "unit": "s"
+                },
+                "g": {
+                  "kind": "flight.gravity_here",
+                  "name": "pull of gravity where it is",
+                  "unit": "m s-2"
+                },
+                "r": {
+                  "kind": "launch.centre_distance",
+                  "name": "distance from the world's centre",
+                  "unit": "m"
+                },
+                "v": {
+                  "kind": "flight.closing_speed",
+                  "name": "speed now",
+                  "unit": "m s-1"
+                },
+                "y": {
+                  "kind": "launch.air_path",
+                  "name": "how far its way through the air points above level, radians",
+                  "unit": "1"
+                }
+              },
+              "name": "Lift that levels a craft's path",
+              "outputs": {
+                "L": {
+                  "kind": "flight.lift_share",
+                  "name": "upward lift wanted, as a share of the drag",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Harpold and Graves 1978, Shuttle entry guidance, AAS Paper 78-147",
+                "url": "https://ntrs.nasa.gov/citations/19790037248",
+                "where": "the equations of motion with lift steered by rolling, solved for the lift"
+              }
+            },
+            "id": "sse.flight.level_lift",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "closing_speed"
+              },
+              {
+                "letter": "y",
+                "port": "air_path"
+              },
+              {
+                "letter": "r",
+                "port": "centre_distance"
+              },
+              {
+                "letter": "g",
+                "port": "gravity_here"
+              },
+              {
+                "letter": "D",
+                "port": "drag_slowing"
+              },
+              {
+                "letter": "T",
+                "port": "levelling_time"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "L",
+                "port": "lift_share"
+              }
+            ],
+            "references": [
+              "Vinh, N. X., Busemann, A. and Culp, R. D. 1980, Hypersonic and Planetary Entry Flight Mechanics, University of Michigan Press (how the path of a craft with lift bends over a round world).",
+              "Harpold, J. C. and Graves, C. A. 1978, Shuttle entry guidance, AAS Paper 78-147 (the lift is steered by rolling the craft). https://ntrs.nasa.gov/citations/19790037248"
+            ],
+            "shown": "L = ((g − v²/r) cos γ − v γ / T) / D",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
                 "port": "distance",
                 "says": "the distance must be zero or more, got {}"
               },
@@ -86038,7 +86543,7 @@
         "format": "sse.formulas/1"
       },
       {
-        "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it and what arms a passing galaxy raises (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), what its turning is and does (AM1), and where its gas lands, makes stars and blows away, how companions fall in, and when a disc is steady (AM2). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+        "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it and what arms a passing galaxy raises (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), what its turning is and does (AM1), and how its gas cools, lands, makes stars and blows away, how companions fall in, and when a disc is steady (AM2). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
         "atoms": [
           {
             "cost": "trivial",
@@ -89527,6 +90032,410 @@
               "Freeman, K. C. 1970, ApJ 160, 811: on the disks of spiral and S0 galaxies; the speed round an exponential disc of its own pull. doi:10.1086/150474"
             ],
             "shown": "share turning less than j = 1 − (1 + 2j/J) e^(−2j/J)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "J": 9e+25,
+                  "j": 3.6000000000000006e+25,
+                  "k": 0.4,
+                  "tolerance": 1e-9
+                },
+                {
+                  "J": 2e+25,
+                  "j": 8.000000000000001e+24,
+                  "k": 0.4,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Hot gas round a galaxy is held up by its heat. As it cools it sinks, dragging on the hot gas it passes and swinging round to line up with the disc. By the time it lands it has handed on more than half of its turning, so the disc is smaller than the gas around it would suggest.",
+                "science": "An average over galaxies like the Milky Way in the EAGLE simulations. Illustris finds much the same loss, 0.37 dex. Part of the loss is gas that came in at a slant swinging round into the disc's plane. The hot gas keeps what is lost."
+              },
+              "formula": "j = k * J",
+              "inputs": {
+                "J": {
+                  "kind": "galaxy.mean_turning_per_mass",
+                  "name": "how much each kilogram of the hot gas turns about the middle",
+                  "unit": "m2 s-1"
+                },
+                "k": {
+                  "kind": "model.turning_kept_cooling",
+                  "name": "share of its turning the gas keeps as it cools",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of its turning hot gas keeps as it cools onto a disc",
+              "outputs": {
+                "j": {
+                  "kind": "galaxy.turning_per_mass",
+                  "name": "how much each kilogram turns once it is in the disc",
+                  "unit": "m2 s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1093/mnras/stx243",
+                "text": "Stevens et al. 2017, MNRAS 467, 2066",
+                "where": "section 4.1: the net loss while cooling, 55 to 64% from one date to another"
+              }
+            },
+            "id": "sse.galaxy.cooled_turning",
+            "inputs": [
+              {
+                "letter": "J",
+                "port": "galaxy.mean_turning_per_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "j",
+                "port": "galaxy.turning_per_mass"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.4,
+                "description": "share of its turning that hot gas keeps as it cools onto a disc (Stevens et al. 2017: it loses about 60%, much the same at every date they looked at)",
+                "letter": "k",
+                "param": "turning_kept_cooling",
+                "range": [
+                  0.2,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Stevens, A. R. H. et al. 2017, MNRAS 467, 2066: how to get cool in the heat, comparing analytic models of hot, cold and cooling gas in haloes and galaxies with EAGLE; gas that cools starts out turning as the hot gas does and loses about 60% of it on the way. doi:10.1093/mnras/stx243",
+              "DeFelippis, D., Genel, S., Bryan, G. L. and Fall, S. M. 2017, ApJ 841, 16: the impact of galactic winds on the angular momentum of disk galaxies in the Illustris simulation; gas loses about 0.4 dex between the halo and the galaxy and gains about 0.2 dex in the wind fountain. doi:10.3847/1538-4357/aa6dfc"
+            ],
+            "shown": "j = 0.4 j_hot",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "J": 4.736842105263158e+25,
+                  "a": 0.24,
+                  "j": 3.6e+25,
+                  "tolerance": 1e-9
+                },
+                {
+                  "J": 1.3157894736842106e+25,
+                  "a": 0.24,
+                  "j": 1e+25,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "The hot gas round a galaxy is partly held up by its own heat, so it goes round more slowly than the disc beneath. When some of it cools and drops, it comes down among gas and stars that are overtaking it.",
+                "science": "Pezzulli and Fraternali 2016 define α = 1 − V_acc/V_disc for a flat rotation curve. It is measured for the Milky Way alone, with a wide error; the same value is taken for every disc at every date."
+              },
+              "formula": "J = j / (1 - a)",
+              "inputs": {
+                "a": {
+                  "kind": "model.hot_gas_lag",
+                  "name": "how far the hot gas falls behind the disc, as a share of the disc's speed",
+                  "unit": "1"
+                },
+                "j": {
+                  "kind": "galaxy.turning_per_mass",
+                  "name": "how much each kilogram of the landing gas turns",
+                  "unit": "m2 s-1"
+                }
+              },
+              "name": "Where in a disc its new gas comes down",
+              "outputs": {
+                "J": {
+                  "kind": "galaxy.disc_turning_per_mass",
+                  "name": "how much each kilogram of the disc turns where that gas lands",
+                  "unit": "m2 s-1"
+                }
+              },
+              "source": {
+                "doi": "10.3847/0004-637X/822/1/21",
+                "text": "Hodges-Kluck, Miller and Bregman 2016, ApJ 822, 21",
+                "where": "section 4: the best-fit speed of the hot halo, with the Sun's circle at 240 km/s"
+              }
+            },
+            "id": "sse.galaxy.lands_among",
+            "inputs": [
+              {
+                "letter": "j",
+                "port": "galaxy.turning_per_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "J",
+                "port": "galaxy.disc_turning_per_mass"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.24,
+                "description": "how far the hot gas falls behind the disc under it, as a share of the disc's speed (Hodges-Kluck et al. 2016: 183 ± 41 km/s against 240, so 0.24 ± 0.17)",
+                "letter": "a",
+                "param": "hot_gas_lag",
+                "range": [
+                  0.0,
+                  0.5
+                ]
+              }
+            ],
+            "references": [
+              "Hodges-Kluck, E. J., Miller, M. J. and Bregman, J. N. 2016, ApJ 822, 21: the rotation of the hot gas around the Milky Way; it goes round at 183 ± 41 km/s where the disc goes at 240. doi:10.3847/0004-637X/822/1/21",
+              "Pezzulli, G. and Fraternali, F. 2016, MNRAS 455, 2308: accretion, radial flows and abundance gradients in spiral galaxies; gas that lands turning slower than the disc drives gas inwards. doi:10.1093/mnras/stv2397"
+            ],
+            "shown": "J = j / (1 − α), α = 1 − V_hot / V_disc = 0.24",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 3.03473804200846e-14,
+                  "J": 5e+25,
+                  "R": 2.4685420651930937e+20,
+                  "S": 4788.452461724309,
+                  "j": 3.8e+25,
+                  "tolerance": 1e-9,
+                  "u": 375.472213125423
+                },
+                {
+                  "A": 7.586845105021149e-14,
+                  "J": 2e+25,
+                  "R": 9.257032744474101e+19,
+                  "S": 14365.357385172925,
+                  "j": 1.52e+25,
+                  "tolerance": 1e-9,
+                  "u": 117.33506660169469
+                }
+              ],
+              "explain": {
+                "curious": "New gas joins a disc turning too slowly for the place it lands. Once it mixes in, the whole lot turns a little too slowly to stay, so it slides towards the middle until it fits again. It takes the metals it has gathered with it.",
+                "science": "Angular momentum per mass R V is kept: gas of surface density Σ taking in Σ̇ that turns α less than it does must move in at u = α R Σ̇/Σ. It is about 1 km/s in a disc like the Milky Way's. The potential is taken as steady."
+              },
+              "formula": "u = (1 - j / J) * A * R / S",
+              "inputs": {
+                "A": {
+                  "kind": "galaxy.landing_rate",
+                  "name": "gas landing on each square metre each second",
+                  "unit": "kg m-2 s-1"
+                },
+                "J": {
+                  "kind": "galaxy.disc_turning_per_mass",
+                  "name": "how much each kilogram of the disc turns where it lands",
+                  "unit": "m2 s-1"
+                },
+                "R": {
+                  "kind": "galaxy.radius",
+                  "name": "distance from the galaxy's centre",
+                  "unit": "m"
+                },
+                "S": {
+                  "kind": "galaxy.gas_surface_density",
+                  "name": "gas already on each square metre",
+                  "unit": "kg m-2"
+                },
+                "j": {
+                  "kind": "galaxy.turning_per_mass",
+                  "name": "how much each kilogram of the landing gas turns",
+                  "unit": "m2 s-1"
+                }
+              },
+              "name": "How fast slow new gas drags a disc's gas inwards",
+              "outputs": {
+                "u": {
+                  "kind": "galaxy.inward_speed",
+                  "name": "speed at which the disc's gas moves in",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1093/mnras/stv2397",
+                "text": "Pezzulli and Fraternali 2016, MNRAS 455, 2308",
+                "where": "section 3.1, equations 11 and 20 to 22, for a flat rotation curve"
+              }
+            },
+            "id": "sse.galaxy.inward_flow",
+            "inputs": [
+              {
+                "letter": "j",
+                "port": "galaxy.turning_per_mass"
+              },
+              {
+                "letter": "J",
+                "port": "galaxy.disc_turning_per_mass"
+              },
+              {
+                "letter": "A",
+                "port": "galaxy.landing_rate"
+              },
+              {
+                "letter": "S",
+                "port": "galaxy.gas_surface_density"
+              },
+              {
+                "letter": "R",
+                "port": "galaxy.radius"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "u",
+                "port": "galaxy.inward_speed"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Pezzulli, G. and Fraternali, F. 2016, MNRAS 455, 2308: accretion, radial flows and abundance gradients in spiral galaxies; gas that lands turning slower than the disc drives gas inwards. doi:10.1093/mnras/stv2397"
+            ],
+            "shown": "u = α R Σ̇ / Σ, α = 1 − j / J",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1.98840987e+40,
+                  "M1": 5.96522961e+40,
+                  "M2": 1.193045922e+42,
+                  "e": 3.0,
+                  "tolerance": 1e-9,
+                  "z1": 3.0,
+                  "z2": 1.5
+                },
+                {
+                  "M": 1.98840987e+41,
+                  "M1": 5.96522961e+40,
+                  "M2": 1.193045922e+42,
+                  "e": 2.2705888712761197,
+                  "tolerance": 1e-9,
+                  "z1": 3.0,
+                  "z2": 1.5
+                },
+                {
+                  "M": 1.98840987e+42,
+                  "M1": 5.96522961e+40,
+                  "M2": 1.193045922e+42,
+                  "e": 1.5,
+                  "tolerance": 1e-9,
+                  "z1": 3.0,
+                  "z2": 1.5
+                }
+              ],
+              "explain": {
+                "curious": "Winds carry metals out of a galaxy into the great cloud of hot gas round it, where they thin out. They thin out less near the galaxy, and it is that nearer, richer gas that falls back in.",
+                "science": "A straight line in the logarithms between the two values the paper gives in words; below the small mass, where the paper finds it dropping again, it is held. It is an average over galaxies in the IllustrisTNG simulation."
+              },
+              "formula": "e = max(z2, min(z1, z1 * (M / M1) ^ (ln(z2 / z1) / ln(M2 / M1))))",
+              "inputs": {
+                "M": {
+                  "kind": "galaxy.halo_mass",
+                  "name": "mass of the galaxy's halo, dark matter and all",
+                  "unit": "kg"
+                },
+                "M1": {
+                  "kind": "model.enrichment_small_mass",
+                  "name": "that small halo's mass",
+                  "unit": "kg"
+                },
+                "M2": {
+                  "kind": "model.enrichment_big_mass",
+                  "name": "that big halo's mass",
+                  "unit": "kg"
+                },
+                "z1": {
+                  "kind": "model.enrichment_small",
+                  "name": "metals over the halo gas's, for a small halo",
+                  "unit": "1"
+                },
+                "z2": {
+                  "kind": "model.enrichment_big",
+                  "name": "metals over the halo gas's, for a big halo",
+                  "unit": "1"
+                }
+              },
+              "name": "How much richer the gas a galaxy takes in is than its halo",
+              "outputs": {
+                "e": {
+                  "kind": "galaxy.inflow_enrichment",
+                  "name": "metals in each kilogram flowing in, over those in each kilogram of the halo's gas",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.3847/1538-4357/ae41bc",
+                "text": "Oren et al. 2026, ApJ 999, 259",
+                "where": "section 7.2 and figure 15, right panel"
+              }
+            },
+            "id": "sse.galaxy.inflow_enrichment",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "galaxy.halo_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "e",
+                "port": "galaxy.inflow_enrichment"
+              }
+            ],
+            "params": [
+              {
+                "default": 3.0,
+                "description": "metals of gas flowing into a small halo's galaxy over the halo gas's (Oren et al. 2026: a peak of 3)",
+                "letter": "z1",
+                "param": "enrichment_small",
+                "range": [
+                  1.0,
+                  4.0
+                ]
+              },
+              {
+                "default": 5.96522961e+40,
+                "description": "the halo mass where it peaks, kg (3e10 solar masses)",
+                "letter": "M1",
+                "param": "enrichment_small_mass",
+                "range": [
+                  1.98840987e+40,
+                  1.98840987e+41
+                ]
+              },
+              {
+                "default": 1.5,
+                "description": "the same for a big halo (Oren et al. 2026: about 1.5 at every date)",
+                "letter": "z2",
+                "param": "enrichment_big",
+                "range": [
+                  1.0,
+                  2.0
+                ]
+              },
+              {
+                "default": 1.193045922e+42,
+                "description": "the halo mass from which it stays so, kg (6e11 solar masses)",
+                "letter": "M2",
+                "param": "enrichment_big_mass",
+                "range": [
+                  5.96522961e+41,
+                  1.98840987e+42
+                ]
+              }
+            ],
+            "references": [
+              "Oren, Y. et al. 2026, ApJ 999, 259: the cosmic baryon cycle in IllustrisTNG, flows of mass, energy, and metals; gas flowing into a galaxy holds 1.5 to 3 times the metals of the halo's gas as a whole. doi:10.3847/1538-4357/ae41bc"
+            ],
+            "shown": "ζ = 3 at 3 × 10¹⁰ M☉ falling to 1.5 at 6 × 10¹¹ M☉ and above",
             "version": "1.0.0"
           },
           {
@@ -103101,6 +104010,20 @@
         "range": null
       },
       {
+        "description": "pull of gravity where a craft is",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.gravity_here",
+        "range": null
+      },
+      {
         "description": "speed of the gusts in rough air",
         "dim": [
           1,
@@ -103182,6 +104105,34 @@
           0
         ],
         "id": "flight.jolt",
+        "range": null
+      },
+      {
+        "description": "time a craft's steering takes to level its path",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.levelling_time",
+        "range": null
+      },
+      {
+        "description": "a craft's upward lift over its drag",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.lift_share",
         "range": null
       },
       {
@@ -103969,6 +104920,20 @@
         "range": null
       },
       {
+        "description": "angular momentum per mass of a disc's own gas and stars at a place in it",
+        "dim": [
+          2,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.disc_turning_per_mass",
+        "range": null
+      },
+      {
         "description": "optical depth of a galaxy disc's dust at one wavelength, straight through",
         "dim": [
           0,
@@ -104092,6 +105057,20 @@
           0
         ],
         "id": "galaxy.halo_edge",
+        "range": null
+      },
+      {
+        "description": "mass of a galaxy's halo, dark matter and all",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.halo_mass",
         "range": null
       },
       {
@@ -104249,6 +105228,34 @@
         "range": null
       },
       {
+        "description": "metals in gas flowing into a galaxy over those in its halo's gas",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.inflow_enrichment",
+        "range": null
+      },
+      {
+        "description": "speed at which a galaxy disc's gas moves towards the middle",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.inward_speed",
+        "range": null
+      },
+      {
         "description": "share of a satellite galaxy still bound after a sudden pull",
         "dim": [
           0,
@@ -104274,6 +105281,20 @@
           0
         ],
         "id": "galaxy.jolt_over_binding",
+        "range": null
+      },
+      {
+        "description": "gas landing on each square metre of a galaxy's disc each second",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.landing_rate",
         "range": null
       },
       {
@@ -105999,6 +107020,20 @@
         "range": null
       },
       {
+        "description": "how hot the gas is where it meets a growing world",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "growth.floor_temperature",
+        "range": null
+      },
+      {
         "description": "how many times thinner the gas is in the gap",
         "dim": [
           0,
@@ -106108,6 +107143,20 @@
           0
         ],
         "id": "growth.seed_spacing",
+        "range": null
+      },
+      {
+        "description": "the share of the soot in falling pebbles that reaches the ground",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "growth.soot_kept",
         "range": null
       },
       {

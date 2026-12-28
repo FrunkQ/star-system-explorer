@@ -296,6 +296,9 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.secular.tilt_amplitude", Reach::Follows(&[])),
     ("sse.secular.tilt_of_amplitude", Reach::Follows(&[])),
     ("sse.secular.mode_weight", Reach::Follows(&[])),
+    // Carbon lost in a growing world's hot air
+    ("sse.growth.air_floor_temperature", Reach::Follows(&[])),
+    ("sse.growth.pebble_survival", Reach::Follows(&[])),
     // RB2b: the climate's cold laws, held in force where the climate runs.
     ("sse.air.knudsen", Reach::Follows(&[])),
     ("sse.air.lennard_jones_viscosity", Reach::Follows(&[])),
@@ -418,6 +421,7 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.flight.hull_load", Reach::Follows(&[])),
     ("sse.flight.rough_ride", Reach::Follows(&[])),
     ("sse.flight.slowed_by_air", Reach::Follows(&[])),
+    ("sse.flight.level_lift", Reach::Follows(&[])),
     // The climb to orbit (track LP): closed forms, run step by step.
     ("sse.launch.thrust_in_air", Reach::Follows(&["atm"])),
     ("sse.launch.sound_speed", Reach::Follows(&["R_gas"])),

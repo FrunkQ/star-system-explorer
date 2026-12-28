@@ -116,7 +116,7 @@ years crates/sse-small/src/dust.rs 1
 years crates/sse-small/src/member.rs 21
 years crates/sse-small/src/settings.rs 2
 years crates/sse-surface/src/atlas.rs 48
-years crates/sse-surface/src/climate.rs 12
+years crates/sse-surface/src/climate.rs 10
 years crates/sse-surface/src/climate_map.rs 10
 years crates/sse-surface/src/core.rs 21
 years crates/sse-surface/src/cover.rs 45

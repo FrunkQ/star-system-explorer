@@ -1383,39 +1383,6 @@ fn ship_json(
     v
 }
 
-/// A ship as an audience hears of it: what it is docked at, or the place it
-/// stands at, is not named when they have not been shown that (`shown`, the
-/// addresses they know; none for the game master).
-fn keep_back(mut v: serde_json::Value, shown: Option<&[String]>) -> serde_json::Value {
-    let Some(shown) = shown else { return v };
-    let secret = |x: &serde_json::Value| {
-        x.as_str()
-            .is_some_and(|a| a.starts_with("u:") && !shown.iter().any(|s| s == a))
-    };
-    if v["near"].get("with").is_some_and(secret) {
-        v["near"].as_object_mut().expect("a map").remove("with");
-    }
-    if v["held"].get("on").is_some_and(secret) {
-        v.as_object_mut().expect("a map").remove("held");
-    }
-    if v.get("with").is_some_and(secret) {
-        // Held by something they do not know of, it is a craft on its own, round what carries them both.
-        if matches!(v["kind"].as_str(), Some("docked" | "mounted")) {
-            v["kind"] = "orbit".into();
-        }
-        v["with"] = v["near"]["with"].clone();
-        // The log's own words name it too.
-        v["words"] = v["kind"].clone();
-    }
-    if let Some(g) = v.get_mut("ground").and_then(|g| g.as_object_mut()) {
-        let known = |x: &serde_json::Value| shown.iter().any(|s| x == s.as_str());
-        if !g.get("place").is_none_or(known) {
-            g.remove("place");
-        }
-    }
-    v
-}
-
 /// Where on the ground a landed craft stands (CP1): its latitude and
 /// longitude, the made place it is at, and what wrecked it, when it is one.
 fn ground_json(p: &Piece) -> Option<serde_json::Value> {
@@ -1501,6 +1468,149 @@ fn line_json(p: &Pair, at_s: i64) -> serde_json::Value {
         "made": p.made,
         "to": { "line_m": p.line.to, "left_s": p.left_s(at_s) },
     })
+}
+
+/// What one audience has been shown, asked of its own scene of the system
+/// (`addresses`), so a ship is told in terms of what they know. Something
+/// they have not been shown is never named, and nothing says that it was
+/// left out: a known ship at a secret station is told as a ship on that
+/// orbit, and one at a secret world by the nearest thing they do know.
+struct Told<'a> {
+    addresses: &'a [String],
+    nav: &'a sse_nav::NavSystem,
+    eph: &'a Lenient<'a>,
+}
+
+impl Told<'_> {
+    /// Whether a log's word for a thing (an address, or a body's name) is of something not shown.
+    fn hidden(&self, w: &str) -> bool {
+        let shown = |a: &str| self.addresses.iter().any(|x| x == a);
+        if w.starts_with("u:") {
+            // By its own address, never by what it goes round: a station of a
+            // world they know, whose address is under that world's, may be secret.
+            let last = w.rsplit('/').next().unwrap_or(w);
+            return !(shown(w) || last.starts_with("star:") || last.starts_with("sys:"));
+        }
+        if w == "star" {
+            return false;
+        }
+        match self.nav.body(w) {
+            Some(b) => b.address.starts_with("u:") && !shown(&b.address),
+            None => match self.eph.resolve(w) {
+                // A moon drawn at its planet, called by its name alone: whether they know it can't be asked.
+                Some((_, true)) => true,
+                Some((n, _)) if n != "star" => self
+                    .nav
+                    .body(&n)
+                    .is_some_and(|b| b.address.starts_with("u:") && !shown(&b.address)),
+                _ => false,
+            },
+        }
+    }
+
+    /// The nearest thing they know that `w` goes round: a hidden moon's planet, a hidden world's star.
+    fn host(&self, w: &str) -> String {
+        let mut a = w;
+        while let Some((up, _)) = a.rsplit_once('/') {
+            a = up;
+            if a.contains("/body:") && !self.hidden(a) {
+                return a.to_string();
+            }
+        }
+        "star".into()
+    }
+
+    /// Whether any part of a piece names something not shown (its words may name what its `with` does not).
+    fn piece_names_hidden(&self, p: &Piece) -> bool {
+        fn any(v: &serde_json::Value, f: &dyn Fn(&str) -> bool) -> bool {
+            match v {
+                serde_json::Value::String(s) => f(s),
+                serde_json::Value::Array(x) => x.iter().any(|x| any(x, f)),
+                serde_json::Value::Object(m) => m.values().any(|x| any(x, f)),
+                _ => false,
+            }
+        }
+        let v = serde_json::to_value(&p.state).expect("plain");
+        any(&v, &|s| {
+            (s.starts_with("u:") || self.nav.body(s).is_some()) && self.hidden(s)
+        })
+    }
+
+    /// Where a craft is, in the audience's terms. `round` is what its
+    /// compound's root answers when it is held, with that root's piece.
+    fn at(
+        &self,
+        at: &mut sse_nav::flightlog::At,
+        p: Option<&Piece>,
+        round: Option<(&sse_nav::flightlog::At, Option<&Piece>)>,
+    ) {
+        let mut p = p;
+        if matches!(at.kind.as_str(), "docked" | "mounted")
+            && at.with.as_deref().is_none_or(|w| self.hidden(w))
+        {
+            let Some((there, q)) = round else {
+                at.kind = "unlogged".into();
+                return;
+            };
+            *at = there.clone();
+            p = q;
+        }
+        let secret = at.with.as_deref().filter(|w| self.hidden(w));
+        let plain = match (at.kind.as_str(), secret) {
+            ("orbit" | "landed" | "aloft", Some(w)) => {
+                let host = self.host(w);
+                let words = match host.as_str() {
+                    "star" => "in orbit around the star".into(),
+                    h => format!("in orbit around {}", self.eph.name_of(h)),
+                };
+                at.kind = "orbit".into();
+                at.with = Some(host);
+                Some(words)
+            }
+            ("course", w) if w.is_some() || p.is_some_and(|p| self.piece_names_hidden(p)) => {
+                if w.is_some() {
+                    at.with = None;
+                }
+                Some("on its way".to_string())
+            }
+            ("adrift", _) if p.is_some_and(|p| self.piece_names_hidden(p)) => {
+                Some("adrift between the stars".into())
+            }
+            _ => None,
+        };
+        if let Some(w) = plain {
+            at.words = w;
+        }
+    }
+
+    /// The same for what a picture is made from: the world it is drawn beside.
+    fn picture(&self, v: &mut serde_json::Value, at: &sse_nav::flightlog::At, at_s: i64) {
+        let with = v
+            .get("near")
+            .map(|n| n["with"].as_str().or(at.with.as_deref()).unwrap_or("star"));
+        if let Some(host) = with.filter(|w| self.hidden(w)).map(|w| self.host(w)) {
+            match near_json(at, Some(&host), at_s, self.eph) {
+                Some(mut n) => {
+                    // Said as it is for any craft: one in orbit has the world in its own `with`.
+                    if at.kind != "orbit" {
+                        n["with"] = host.into();
+                    }
+                    v["near"] = n;
+                }
+                None => {
+                    v.as_object_mut().expect("a map").remove("near");
+                }
+            }
+        }
+        if let Some(g) = v.get_mut("ground").and_then(|g| g.as_object_mut()) {
+            if g.get("place")
+                .and_then(|x| x.as_str())
+                .is_some_and(|x| self.hidden(x))
+            {
+                g.remove("place");
+            }
+        }
+    }
 }
 
 /// How long a burn the log keeps as an instant may take, each side of it, for its engines to be looked at.
@@ -1628,6 +1738,12 @@ pub(crate) fn ships_at(
     Vec<String>,
 ) {
     let eph = Lenient { inner: nav };
+    // A fixture is a published system with no campaign behind it: its worlds are no one's secret.
+    let told = shown.filter(|_| system.is_some()).map(|addresses| Told {
+        addresses,
+        nav,
+        eph: &eph,
+    });
     let mut ships = vec![];
     let mut elsewhere = vec![];
     let mut notes = vec![];
@@ -1651,24 +1767,9 @@ pub(crate) fn ships_at(
         }
         let log = record_solved(u, &c, key, &eph);
         let mut at = log.at(at_s, &eph);
-        // What a held craft is carried round: its compound's root's own answer.
-        let mut round = None;
-        if at.r_m.is_none() {
-            // Docked or mounted: where its carrier is (CM2).
-            let up = log
-                .piece_at(at_s)
-                .and_then(|(_, p)| carrier_of(&root, &c, &p.state));
-            if let Some((_, l, _)) = up.and_then(|up| root_piece(&u.record, &root, &up, at_s)) {
-                let (l, _) = l.solved(&eph, parking_radii(), None);
-                let there = l.at(at_s, &eph);
-                at.r_m = there.r_m;
-                at.v_m_s = there.v_m_s;
-                round = Some(there);
-            }
-        }
-        if !flying(&at.kind) {
-            continue;
-        }
+        // One broken up goes where it was going the second it broke, whatever was planned for it; it is told
+        // from here on as any craft is, so that second's words name nothing this audience has not been shown.
+        let mut stands_s = at_s;
         let broken = then
             .as_ref()
             .and_then(|st| st.facts.get(&c))
@@ -1683,7 +1784,7 @@ pub(crate) fn ships_at(
                 };
                 let before = log.at(from_s, &eph);
                 let (b, r, v) = broken_json(row, &before, at_s, &eph, shown.is_some())?;
-                // It goes where it was going, whatever was planned for it.
+                stands_s = from_s;
                 at = sse_nav::flightlog::At {
                     r_m: Some(r),
                     v_m_s: Some(v),
@@ -1691,34 +1792,94 @@ pub(crate) fn ships_at(
                 };
                 Some(b)
             });
+        // What a held craft is carried round: its compound's root's own answer.
+        let mut round = None;
+        if at.r_m.is_none() {
+            // Docked or mounted: where its carrier is (CM2).
+            let up = log
+                .piece_at(at_s)
+                .and_then(|(_, p)| carrier_of(&root, &c, &p.state));
+            if let Some((_, l, _)) = up.and_then(|up| root_piece(&u.record, &root, &up, at_s)) {
+                let (l, _) = l.solved(&eph, parking_radii(), None);
+                let there = l.at(at_s, &eph);
+                at.r_m = there.r_m;
+                at.v_m_s = there.v_m_s;
+                round = Some((there, l));
+            }
+        }
+        // At a moon these figures do not hold it is only known to be somewhere by the planet.
+        let vague = at.with.as_deref().is_some_and(|w| eph.stood_in(w));
+        // From here on, a craft is told as this audience knows it.
+        let mut piece = log.piece_at(stands_s).map(|(_, p)| p);
+        let mut alone = false;
+        if let Some(t) = &told {
+            let held = matches!(at.kind.as_str(), "docked" | "mounted");
+            t.at(
+                &mut at,
+                piece,
+                round
+                    .as_ref()
+                    .map(|(a, l)| (a, l.piece_at(at_s).map(|(_, p)| p))),
+            );
+            alone = held && !matches!(at.kind.as_str(), "docked" | "mounted");
+            if let Some((_, l)) = round.as_ref().filter(|_| alone) {
+                piece = l.piece_at(at_s).map(|(_, p)| p);
+            }
+        }
+        if !flying(&at.kind) {
+            continue;
+        }
         let stood = at.with.as_deref().is_some_and(|w| eph.stood_in(w));
         if at.r_m.is_some() {
             let mut v = ship_json(&cs, &log.name, "record", &at, stood);
             if let Some(b) = broken {
                 v["broken"] = b;
             }
-            if let Some(g) = log.piece_at(at_s).and_then(|(_, p)| ground_json(p)) {
+            // Where on the ground or in the air it is belongs to the world it says it is at.
+            if let Some(g) = piece.filter(|_| at.kind == "landed").and_then(ground_json) {
                 v["ground"] = g;
             }
-            if let Some(a) = log.piece_at(at_s).and_then(|(_, p)| aloft_json(p, at_s)) {
+            if let Some(a) = piece
+                .filter(|_| at.kind == "aloft")
+                .and_then(|p| aloft_json(p, at_s))
+            {
                 v["aloft"] = a;
             }
-            if at.kind == "orbit" && !stood {
+            if at.kind == "orbit" && !vague {
                 if let Some(n) = near_json(&at, at.with.as_deref(), at_s, &eph) {
                     v["near"] = n;
                 }
             }
-            flying_json(&mut v, &log, &at, at_s, &eph);
-            if let Some(there) = round.filter(|t| {
-                t.kind == "orbit" && !t.with.as_deref().is_some_and(|w| eph.stood_in(w))
+            match round.as_ref().filter(|_| alone) {
+                // Its own engines are still: what carries it is what burns, and that is not spoken of.
+                Some((_, l)) => {
+                    flying_json(&mut v, l, &at, at_s, &eph);
+                    let o = v.as_object_mut().expect("a map");
+                    o.remove("burn");
+                    o.remove("kick");
+                }
+                None => flying_json(&mut v, &log, &at, at_s, &eph),
+            }
+            if let Some((there, _)) = round.filter(|(t, _)| {
+                !alone && t.kind == "orbit" && !t.with.as_deref().is_some_and(|w| eph.stood_in(w))
             }) {
                 if let Some(mut n) = near_json(&there, there.with.as_deref(), at_s, &eph) {
                     n["with"] = there.with.clone().into();
                     v["near"] = n;
                 }
             }
-            let row = then.as_ref().and_then(|st| st.facts.get(&c));
-            if let Some(m) = row.and_then(sse_trigger::mount::mount_of) {
+            if let Some(t) = &told {
+                t.picture(&mut v, &at, at_s);
+            }
+            // Held to something they do not know of, it is told as a craft on its own: no word of
+            // a berth, a line or a turn.
+            let then = then.as_ref().filter(|_| !alone);
+            let row = then.and_then(|st| st.facts.get(&c));
+            let mount = row.and_then(sse_trigger::mount::mount_of);
+            let kept_back = mount
+                .as_ref()
+                .is_some_and(|m| told.as_ref().is_some_and(|t| t.hidden(&m.on)));
+            if let Some(m) = mount.filter(|_| !kept_back) {
                 v["held"] = serde_json::json!({ "on": m.on, "port": m.port, "own_port": m.own_port, "berth": m.berth.map(|b| b.made()) });
                 let left_s = m.berth.map_or(0.0, |b| b.left_s(at_s));
                 if let Some((b, way)) = m
@@ -1732,15 +1893,15 @@ pub(crate) fn ships_at(
                         "left_s": left_s,
                     });
                     // What the two will turn about once it is there.
-                    if let Some(p) = then.as_ref().and_then(|st| line_of(st, &c)) {
+                    if let Some(p) = then.and_then(|st| line_of(st, &c)) {
                         v["held"]["come"]["about_m"] = serde_json::json!(p.centre_m());
                     }
                 }
-                if let Some(p) = then.as_ref().and_then(|st| line_now(st, &c, at_s)) {
+                if let Some(p) = then.and_then(|st| line_now(st, &c, at_s)) {
                     v["held"]["line"] = line_json(&p, at_s);
                 }
             } else if let Some(h) = then
-                .as_ref()
+                .filter(|_| !kept_back)
                 .and_then(|st| sse_trigger::mount::heading_now(st, &c, at_s))
             {
                 v["heading"] = serde_json::to_value(h).expect("plain");
@@ -1753,10 +1914,9 @@ pub(crate) fn ships_at(
                     }
                 }
             }
-            ships.push(keep_back(v, shown));
+            ships.push(v);
         } else {
-            let v = ship_json(&cs, &log.name, "record", &at, false);
-            elsewhere.push(keep_back(v, shown));
+            elsewhere.push(ship_json(&cs, &log.name, "record", &at, false));
         }
     }
     // Held logs: those travelling are listed; those at a world are gathered there as counts.
@@ -1810,6 +1970,21 @@ pub(crate) fn ships_at(
                 _ => None,
             }
             .filter(|w| eph.resolve(w).is_some_and(|(n, _)| n != "star"));
+            // Published history at a world this audience has not been shown is not told, nor counted.
+            let kept_back = |w: &str| {
+                told.as_ref().is_some_and(|t| {
+                    eph.resolve(w)
+                        .and_then(|(n, _)| nav.body(&n))
+                        .is_some_and(|b| t.hidden(&b.address))
+                })
+            };
+            if [world.as_deref(), at.with.as_deref()]
+                .into_iter()
+                .flatten()
+                .any(kept_back)
+            {
+                continue;
+            }
             match world {
                 Some(w) => {
                     let g = gathered.entry(w).or_default();

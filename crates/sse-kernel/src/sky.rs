@@ -139,17 +139,10 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-/// The observer's sky axes: x toward the galaxy's centre in the plane, z
-/// toward the galaxy's north (+z), y completing a right-handed set.
+/// The observer's sky axes (`sse_sky::glow::sky_axes`): x toward the galaxy's
+/// centre in the plane, y the way the disc turns, z the galaxy's north.
 pub(crate) fn axes(obs: [f64; 3]) -> [[f64; 3]; 3] {
-    let ex = unit([-obs[0], -obs[1], 0.0]);
-    let ez = [0.0, 0.0, 1.0];
-    let ey = [
-        ez[1] * ex[2] - ez[2] * ex[1],
-        ez[2] * ex[0] - ez[0] * ex[2],
-        ez[0] * ex[1] - ez[1] * ex[0],
-    ];
-    [ex, ey, ez]
+    sse_sky::glow::sky_axes(obs)
 }
 
 /// A galactocentric direction in the observer's sky axes: what every `dir`
@@ -515,7 +508,7 @@ pub(crate) fn sky_from_here(
         "galaxy_walk": galaxy_walk,
         "truncated": truncated,
         "kept_to_mag": kept_to_mag,
-        "conventions": "l is measured from the direction of the galaxy's centre, b from its plane toward +z; dir is the same direction as a unit vector (x toward l 0, b 0; z the north galactic pole); magnitudes are Vega unless m_ab; counts are cumulative (stars brighter than mag); positions are where each star was when its light left",
+        "conventions": "l is measured from the direction of the galaxy's centre, b from its plane toward its north, the side it turns clockwise seen from; dir is the same direction as a unit vector (x toward l 0, b 0; z the north galactic pole); magnitudes are Vega unless m_ab; counts are cumulative (stars brighter than mag); positions are where each star was when its light left",
     });
     if let Some((n, w)) = nebulae {
         out["nebulae"] = serde_json::Value::Array(n);

@@ -184,7 +184,7 @@ fn a_gaia_sausage_like_meal_gives_a_thick_disc_and_two_families() {
     let z_at = |g: &crate::galaxy::Galaxy, t: f64| crate::feed::state_at(g, t).z_gas;
     let before = z_at(&meal, t - 0.05);
     let after = z_at(&meal, t + 0.05);
-    assert!(after < 0.85 * before, "{before} {after}");
+    assert!(after < 0.81 * before, "{before} {after}");
     assert!(z_at(&quiet, t + 0.05) > z_at(&quiet, t - 0.05));
     assert!(z_at(&meal, t + 0.5) > before);
     let kinds: Vec<&str> = am.marks.iter().map(|m| m.kind.as_str()).collect();

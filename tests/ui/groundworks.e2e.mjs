@@ -155,22 +155,30 @@ try {
     await gm.locator("[data-ground-tools-close]").click();
     await shot(gm, "dm1-dam");
 
-    // Come down on the wall: the walk stands on its walkway, well over the valley's own ground.
+    // Stand on the wall: the walk is on its walkway, well over the valley's own ground. The link stands the eye at the
+    // site itself (`over=0`), so where the walk is does not hang on which craft is flown or how large it is.
+    const standAt = async ([la, lo]) => {
+      await gm.evaluate(([y, x]) => (location.hash = `${location.hash.split("?")[0]}?site=${y.toFixed(5)},${x.toFixed(5)}&time=midday&over=0`), [la, lo]);
+      await gm.waitForTimeout(1000);
+      await gm.waitForSelector(`${S}[data-phase='down']`, { timeout: 30000 });
+      await gm.locator("[data-drone]").uncheck();
+      await settled(gm);
+      const page = await gm.locator("body").innerText();
+      assert.ok(/Scouting: no landing was flown/.test(page) && !/Lands safely/.test(page), "an address with `over` typed on the ground stands there, and lands no craft");
+    };
     const wall = (await gm.evaluate(() => window.__works())).groundworks.find((g) => g.shape.freeboard_m !== undefined);
     assert.ok(wall, "the wall is kept as a dam");
     const line = wall.shape.line;
-    // The walk starts 12 m west of the site, facing east across the wall, and the way along its top is 8 m wide. A link
-    // carries a place to about 10 m, so of the spots along the wall's middle, where it is highest, the one is taken whose link stands the walk
-    // nearest 1.5 m short of the wall's own line.
+    // The way along its top is 8 m wide and a link carries a place to about 10 m, so of the spots along the wall's middle,
+    // where it is highest, the one is taken whose link stands nearest the wall's own line.
     const east = 1 / (111195 * Math.cos((line[0][0] * Math.PI) / 180));
     const spots = line.slice(6, 10).flatMap((p, i) => Array.from({ length: 10 }, (_, k) => [0, 1].map((c) => p[c] + (k / 10) * (line[i + 7][c] - p[c]))));
-    const sites = spots.map(([la, lo]) => {
-      const at = [+la.toFixed(4), +(lo + 10.5 * east).toFixed(4)];
-      return { at, off: Math.hypot((at[0] - la) * 111195, (at[1] - lo) / east - 10.5) };
+    const sites = (shift_m) => spots.map(([la, lo]) => {
+      const at = [+la.toFixed(4), +(lo + shift_m * east).toFixed(4)];
+      return { at, off: Math.hypot((at[0] - la) * 111195, (at[1] - lo) / east - shift_m) };
     });
-    await landAt(sites.reduce((best, x) => (x.off < best.off ? x : best)).at);
-    await gm.locator("[data-drone]").uncheck();
-    await settled(gm);
+    const nearest = (shift_m) => sites(shift_m).reduce((best, x) => (x.off < best.off ? x : best)).at;
+    await standAt(nearest(0));
     // The height is told from the site's own ground, which moves a few metres when the fine ground arrives.
     const height = (text) => Number(/(\d+) m above the site/.exec(text)?.[1]);
     let stands = "";
@@ -183,11 +191,12 @@ try {
     const over = height(stands);
     assert.ok(over >= 30 && over <= 62, `the walk stands on the walkway: ${stands.slice(0, 200)}`);
 
-    // The lander itself comes down on the wall, which is flat and wide enough for it, so it stays where it was aimed. (Beside the
-    // wall it looks for fit ground, and the walk that starts by it may stand anywhere near.) The walk is then 12 m short of
-    // the wall, on the lake: straight ahead is the wall's face, 3 m of it over the water, and a press there says a dam.
-    await landAt(line[line.length >> 1]);
-    await gm.locator("[data-drone]").uncheck();
+    // Then 12 m west of the wall, on the lake, turned to face it: straight ahead is the wall's face, 3 m of it over the
+    // water, and a press there says a dam.
+    await standAt(nearest(-12));
+    const heading = async () => Number(/(\d+)°/.exec(await gm.locator(S).innerText())?.[1]);
+    for (let i = 0; i < 60 && Math.abs((await heading()) - 90) > 12; i++) await gm.getByRole("button", { name: "Turn right" }).click({ delay: 60 });
+    assert.ok(Math.abs((await heading()) - 90) <= 12, `the walk has turned to the wall: ${await heading()}°`);
     await settled(gm);
     await press(0.4, 0.5);
     await gm.waitForFunction(() => /^Artificial: a dam/.test(document.querySelector("[data-spot-title]")?.textContent ?? ""), null, { timeout: 10000 }).catch(async () => assert.fail(`a press on the wall says: ${await gm.locator("[data-ground-spot]").innerText()}`));

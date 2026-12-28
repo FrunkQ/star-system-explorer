@@ -537,49 +537,50 @@ pub fn with_land(
 /// W7c part 2a: `x` with the world's land and coasts by latitude, read off
 /// the Orbit-level (S16 guide) plate run's heights before wear, with sea
 /// level for `oceans` Earth oceans. Every detail level, the survey and the
-/// weather op read the same strips, so they keep one climate. `orbit_run`
-/// may hand over an Orbit-level history already run (no second run). A dry
-/// world, or one without a surface, gets `x` back unchanged.
-#[allow(clippy::too_many_arguments)]
+/// weather op read the same strips, so they keep one climate. `run` hands
+/// over the Orbit-level plate run (the store's, or one already in hand); it
+/// carries its own date, and is asked for only when needed. A dry world, or
+/// one without a surface, gets `x` back unchanged.
 pub fn land_extra(
     s: &SurfaceSettings,
     env: &SurfaceEnvelope,
     seed: &sse_core::draw::Seed,
-    epoch_gyr: f64,
     oceans: f64,
     x: &Extra,
-    orbit_run: Option<&crate::plates::PlateHistory>,
+    run: &dyn Fn() -> std::sync::Arc<crate::plates::PlateHistory>,
     measured: Option<&crate::measured::Measured>,
 ) -> Extra {
     if oceans <= 0.0 || env.kind == "cloud-deck" {
         return x.clone();
     }
-    let os = crate::detail::orbit_settings(s);
-    let own;
-    let h = match orbit_run {
-        Some(h) => h,
-        None => {
-            // The Orbit atlas's own plate run, from the store (stage
-            // `surface.plates`): never run a second time for the weather.
-            own = crate::kept::plates(&os.plates, env, seed, epoch_gyr);
-            &*own
+    let h = run();
+    let (grid, elev) = match measured {
+        // L7: a real world's land and sea by latitude are its measured map's (its datum is sea level).
+        Some(mw) => {
+            let grid = crate::plates::grid_for(&h);
+            let elev = grid.dirs.iter().map(|&d| mw.height(d, 1)).collect();
+            (grid, elev)
         }
+        None => broad_heights(s, env, seed, oceans, &h),
     };
-    // L7: a real world's land and sea by latitude are its measured map's (its datum is sea level).
-    if let Some(mw) = measured {
-        let grid = crate::plates::grid_for(h);
-        let elev: Vec<f64> = grid.dirs.iter().map(|&d| mw.height(d, 1)).collect();
-        return with_land(x, &grid, &elev, s.climate.bands as usize, deep_sea_m(s));
+    with_land(x, &grid, &elev, s.climate.bands as usize, deep_sea_m(s))
+}
+
+/// A grown world's heights before wear on the grid of its Orbit-level plate run `h`, above the sea that `oceans`
+/// Earth oceans fill (above its datum where it has none), m: what its climate's land and coasts, and the weather over
+/// it, are read from.
+pub fn broad_heights(
+    s: &SurfaceSettings,
+    env: &SurfaceEnvelope,
+    seed: &sse_core::draw::Seed,
+    oceans: f64,
+    h: &crate::plates::PlateHistory,
+) -> (crate::plates::Grid, Vec<f64>) {
+    let mut elev = crate::wear::base_heights(&crate::detail::orbit_settings(s), env, seed, h);
+    if let Some(sl) = crate::plates::sea_level(&elev, env.reference_radius_m, oceans) {
+        elev.iter_mut().for_each(|z| *z -= sl);
     }
-    let raw = crate::wear::base_heights(&os, env, seed, h);
-    match crate::plates::sea_level(&raw, env.reference_radius_m, oceans) {
-        Some(sl) => {
-            let elev: Vec<f64> = raw.iter().map(|z| z - sl).collect();
-            let grid = crate::plates::grid_for(h);
-            with_land(x, &grid, &elev, s.climate.bands as usize, deep_sea_m(s))
-        }
-        None => x.clone(),
-    }
+    (crate::plates::grid_for(h), elev)
 }
 
 /// EW1: the shelf break the climate's ocean block names (deep water below

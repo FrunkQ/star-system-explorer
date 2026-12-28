@@ -311,22 +311,28 @@ fn chain(
     // The plate run, kept on its own (stage `surface.plates`): the weather's
     // land and coasts read the same run without the rest of the chain.
     let h = crate::kept::plates(&s.plates, &e, seed, epoch_gyr);
-    let h: &crate::plates::PlateHistory = &h;
     let water = WaterHistory::steady(body.oceans, body.pressure_bar, epoch_gyr);
     // The one climate (W7a): wear's rain and cover's temperature read it.
     // W7c part 2a: land and coasts by latitude from the Orbit-level height
     // map, so each band's land and sea are the map's own at every level.
-    let orbit_level = crate::detail::orbit_settings(s).plates == s.plates;
+    let orbit = crate::detail::orbit_settings(s).plates;
+    let orbit_run = || {
+        if orbit == s.plates {
+            h.clone()
+        } else {
+            crate::kept::plates(&orbit, &e, seed, epoch_gyr)
+        }
+    };
     let x = crate::climate::land_extra(
         s,
         &e,
         seed,
-        epoch_gyr,
         water.oceans,
         &opts.extra(opts.rotation_hours),
-        orbit_level.then_some(h),
+        &orbit_run,
         measured.as_deref(),
     );
+    let h: &crate::plates::PlateHistory = &h;
     let climate = wet_climate(
         s,
         body,

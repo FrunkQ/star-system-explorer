@@ -75,6 +75,11 @@ export class RestClock {
     this.#budget = o.budget_ms ?? REST_BUDGET_MS;
   }
 
+  /** The device's real time for one refining frame, as last learned, ms (0: none yet). */
+  get frame_ms(): number {
+    return this.#learned;
+  }
+
   /** Frames averaged so far. */
   get frames(): number {
     return this.#k;

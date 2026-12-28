@@ -4242,7 +4242,9 @@ pub enum Request {
     /// metres, longitude in degrees, period. Reads the universe's facts, or
     /// `bodies` (`[{address, facts}]`) when given. A body with no dated phase
     /// takes a keyed draw (`phase_source: resolved`); one missing anything
-    /// else comes back unplaced with `missing` named, never guessed.
+    /// else comes back unplaced with `missing` named, never guessed. With
+    /// `audience` (absent: the GM), only the bodies whose orbits its scene of
+    /// the system shows at the first time, and nothing said of the rest.
     #[op(
         light,
         reads,
@@ -4255,6 +4257,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
         bodies: Option<Vec<serde_json::Value>>,
+        #[serde(default)]
+        #[ts(optional)]
+        audience: Option<String>,
     },
     /// RK9: a ship's power books (the four-bus ledger, `sse-nav` power):
     /// what its sources make at `flux_w_m2` (default 1361, the Earth's) and
