@@ -49,6 +49,7 @@ python3 -I scripts/build-mothership-ships.py --check
 python3 -I scripts/build-longburn-fleet.py --check
 # The For All Mankind fan packs: the rockets on their pads, the craft, then the timeline.
 node scripts/for-all-mankind/stacks.mjs --check
+node scripts/for-all-mankind/rock.mjs --check
 python3 -I scripts/for-all-mankind/build_craft.py --check
 python3 -I scripts/for-all-mankind/build_timeline.py --check
 # The History of spaceflight pack's Missions set has a card for every log worth riding (TL6; made in the shell).

@@ -122,6 +122,53 @@ fn the_timeline_flies() {
     }
 }
 
+/// The same answer, whether a whole number was written with its point (Rust) or without (JavaScript).
+fn same(a: &J, b: &J) -> bool {
+    match (a, b) {
+        (J::Number(a), J::Number(b)) => a.as_f64() == b.as_f64(),
+        (J::Array(a), J::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same(a, b))
+        }
+        (J::Object(a), J::Object(b)) => {
+            a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| same(v, w)))
+        }
+        _ => a == b,
+    }
+}
+
+/// Goldilocks is the app's own generated asteroid, and the mine on it is what the kernel's sums give its people: the
+/// answers `scripts/for-all-mankind/ask-rock.mjs` wrote down are still the kernel's.
+#[test]
+fn goldilocks_is_what_the_kernel_says() {
+    let held = read("scripts/for-all-mankind/rock-asked.json");
+    let packs: Vec<J> = held["packs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| read(&format!("packs/{}/pack.json", p.as_str().unwrap())))
+        .collect();
+    let mut k = crate::Kernel::new();
+    send(&mut k, json!({"op":"load_stack","packs":packs}));
+    send(&mut k, held["universe"].clone());
+    let body = send(&mut k, held["asks"]["shape"].clone())["body"].clone();
+    assert_eq!(body["round"], false, "{body}");
+    for (key, was) in held["shape"].as_object().unwrap() {
+        let now = body["figure"].get(key).unwrap_or(&body[key]);
+        assert!(
+            same(now, was),
+            "the lump's {key} is {now}, was {was}: run ask-rock.mjs, then rock.mjs"
+        );
+    }
+    for ask in ["base", "station"] {
+        let now = send(&mut k, held["asks"][ask].clone())["sums"].clone();
+        assert!(
+            same(&now, &held[ask]),
+            "{ask} is {now}, was {}: run ask-rock.mjs, then rock.mjs",
+            held[ask]
+        );
+    }
+}
+
 /// Every log is drawn as a model that a pack this one requires really has.
 #[test]
 fn every_craft_has_its_model() {
