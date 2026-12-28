@@ -273,6 +273,8 @@ export interface ViewContext {
   adopted?(systems: readonly { system: string; title: string }[], note: string, state_hash: string): void;
   /** CT1: run a flow fresh for the world on the bench (the `run_flow` screen command). It changes nothing. */
   runFlow?(flow: string): void;
+  /** Go to the Edit desk, staying on the screen in front (the `desk` command), where what a view shows can be changed. */
+  toEdit?(): void;
   /** CT2: put a chain of the campaign's own, or a new start for one, in the draft (the `start_chain` command). */
   startChain?(a: import("./own-chains.ts").ChainAsk): void;
   /** CT4: work a world out from the start again (the `redo_world` command). */

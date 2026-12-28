@@ -4,8 +4,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DEFAULT_LANDERS } from "../../ui-contract/src/index.ts";
+import { Box3, type BufferAttribute, type Mesh } from "three";
+import { vec4 } from "three/tsl";
+import { createLander, type LanderShip } from "../src/surface-lander.ts";
 import { stencil } from "../src/livery.ts";
-import { Library, readLooks, bellyShip, craftLight, craftUp, flipUp, flipTurn, filmView, onCraft, shipFooting, touchdown, touchdownWords, type BellyShip, type PosedShip } from "../src/index.ts";
+import { Library, readLooks, bellyShip, facePlaces, placeBuild, type FaceWear, craftLight, craftUp, flipUp, flipTurn, filmView, onCraft, shipFooting, touchdown, touchdownWords, type BellyShip, type PosedShip } from "../src/index.ts";
 
 const pack = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8"));
 const design = pack.provides.other.designs.find((d: { id: string }) => d.id === "kittiwake");
@@ -116,4 +119,24 @@ test("the open lander stands on four feet, its engines clear of the ground and i
   const f = shipFooting({ surfaces: {}, bounds: [[0, 0, 0], [1, 1, 1]] } as never, open);
   const slope = touchdown(f, 5.35, 0, [0, 0], (x) => 0.35 * x, { tilt_share: 0.4, reach_heights: 8 });
   assert.match(touchdownWords(slope), /on its feet/);
+});
+
+test("a face on it is on each side of its nose, and on its belly while that glows (SF1)", () => {
+  const faces = JSON.parse(readFileSync(new URL("../../../store-packs/ships-with-faces/pack.json", import.meta.url), "utf8")).provides.other.faces;
+  const looks = JSON.parse(readFileSync(new URL("../../../packs/base-ships/pack.json", import.meta.url), "utf8")).provides.other;
+  const wear = faces.wears.kittiwake as FaceWear;
+  const places = facePlaces(placeBuild(design.made.build, pack.provides.other.palette).placed, wear)!;
+  const l = createLander({ lit: (a: never) => vec4(a, 1), glow: (r: never) => vec4(r, 1), ink: vec4(0, 0, 0, 1), wire: { ink: vec4(0, 0, 0, 1), flat: vec4(1, 1, 1, 1), lit: vec4(1, 1, 1, 1) } } as unknown as Parameters<typeof createLander>[0]);
+  const flight = { up: [0, 0, 1] as [number, number, number], legs_out: false, chute_m: 0, face: [1, 0.3, 0.1] as [number, number, number], sheath: [0, 0, 0] as [number, number, number], flame: [0, 0, 0] as [number, number, number], t_s: 1 };
+  const at = { at_m: [0, 0] as [number, number], ground_m: 0, heading_deg: 0, height_m: 1, lights: false, face: { wear, places }, ship: { mesh: { surfaces: {}, bounds: [[0, 0, 0], [1, 1, 1]] }, belly: ship, library: new Library(readLooks(looks)), livery: {}, albedo: {} } as unknown as LanderShip };
+  l.set({ ...at, flight });
+  l.place([0, 0, 0], "true");
+  const sheets = l.group.children.filter((o) => (o as Mesh).geometry?.getAttribute("face")) as Mesh[];
+  assert.equal(sheets.length, 3);
+  const heights = sheets.map((m) => new Box3().setFromBufferAttribute(m.geometry.getAttribute("position") as BufferAttribute));
+  assert.deepEqual(sheets.map((m) => m.visible), [false, false, true]);
+  assert.ok(heights[0]!.min.x > 1 && heights[1]!.min.x > 1 && heights[0]!.max.y < heights[1]!.min.y && heights[2]!.min.z < heights[0]!.min.z, "one each side of its nose, one under it");
+  l.set({ ...at, flight: { ...flight, face: [0, 0, 0] } });
+  assert.deepEqual(sheets.map((m) => m.visible), [true, true, false]);
+  l.dispose();
 });

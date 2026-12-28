@@ -165,6 +165,7 @@
         "axes",
         "atlas",
         "ship_styles",
+        "faces",
         "station_skin",
         "built_materials",
         "built_textures",
@@ -442,6 +443,14 @@
           ]
         }
       ]
+    },
+    {
+      "key": "faces",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Faces for craft (SF1): expressions, which feeling shows which, and which designs wear one. Looks only."
     },
     {
       "key": "facts",

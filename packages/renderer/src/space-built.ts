@@ -7,6 +7,7 @@
 import { Box3, Vector3 } from "three";
 import type { DriveJet, PartSkin, PartsPalette, ShipState } from "../../ui-contract/src/index.ts";
 import type { Livery } from "./belly-lander.ts";
+import type { FaceWear } from "./faces/face-patch.ts";
 import type { Looks } from "./materials/library.ts";
 import { lightsSetting, partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
 import { buildPieces, placeBuild, type BuildRecipe, type PlacedPart } from "./ship-build.ts";
@@ -21,6 +22,8 @@ export interface SpaceModel {
   /** The craft's name as its build gives it: whose panels it wears. */
   name: string;
   livery?: Livery;
+  /** The face it wears; none: it has none. */
+  face?: FaceWear | undefined;
   /** The build's own words and its state's: the same of both is drawn from the same geometry. */
   key: string;
   placed: readonly PlacedPart[];
@@ -66,6 +69,7 @@ export function spaceModel(recipe: BuildRecipe, palette: PartsPalette, skin: Ski
   return {
     name: recipe.name,
     ...(recipe.looks?.livery ? { livery: recipe.looks.livery } : {}),
+    ...(recipe.looks?.face ? { face: recipe.looks.face } : {}),
     key: JSON.stringify([recipe.name, recipe.parts, recipe.looks ?? null, stand?.state ?? null, stand?.turns ?? null]),
     placed,
     paints: Object.fromEntries(recipe.parts.flatMap((p) => (p.paint ? [[p.key, p.paint]] : []))),

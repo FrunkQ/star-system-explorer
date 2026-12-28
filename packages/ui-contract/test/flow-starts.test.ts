@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { Session, type DeriveRef } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
 import { deriveScene, type DerivationDoc } from "../src/derivation.ts";
-import { ASKED, PAGE_BUILT, PICTURE_DRAWN, lastRan, runFlowNow, startsWhen } from "../src/flow-starts.ts";
+import { ASKED, CRAFT_DRAWN, PAGE_BUILT, PICTURE_DRAWN, lastRan, runFlowNow, startsWhen } from "../src/flow-starts.ts";
 import { readTrueShape, type ShapeReader } from "../../renderer/src/true-shape.ts";
 import type { SystemScene } from "../src/scene.ts";
 import type { Workspace } from "../src/view.ts";
@@ -46,6 +46,8 @@ test("the screen's two start points run exactly the flows that declare them", as
     const picture = ["sse.base.body-shape", "sse.base.body-tidal-shape"];
     assert.deepEqual(declared(PAGE_BUILT), page);
     assert.deepEqual(declared(PICTURE_DRAWN), picture);
+    // Nothing here has a face; a pack's flow that starts there is run by craft-mood.test.ts.
+    assert.deepEqual(declared(CRAFT_DRAWN), []);
     assert.deepEqual([...ran].sort(), [...page.map((f) => `${PAGE_BUILT} ${f}`), ...picture.map((f) => `${PICTURE_DRAWN} ${f}`)].sort());
   } finally {
     await k.close();
