@@ -311,5 +311,9 @@ export { HEADINGS, headingId, stood, type Berth, type Heading, type Standing, ty
 export { lineEnd, pairNow, type HeldLine, type LineEnd } from "./pair.ts";
 export { carriedOn, drawnShares, firstLook, hangingHeading, hangs, spaceLight, spaceModel, turning, type SpaceLight, type SpaceModel, drawnShare } from "./space-built.ts";
 export type { GpuBuilt } from "./gpu-space-built.ts";
+// A megastructure's hull (MY0 to MY2): its dress, its surfaces, and how it looks as a speck. Its drawing is gpu-hull.ts.
+export { checkDress, farLook, readHullTables, wear, type HullDress, type HullFeature, type HullTables, type Worn } from "./hull-dress.ts";
+export { hullOf, usualFeatures, type Hull, type HullShape } from "./hull-sheets.ts";
+export { HullTiles, type HullPort } from "./hull-tiles.ts";
 export { linear255 } from "./srgb.ts";
 export { nameInk, nameLines, type NameInk } from "./name-paint.ts";

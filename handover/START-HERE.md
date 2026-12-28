@@ -322,6 +322,7 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/spaceflight.md` | RS: the real spaceflight pack |
 | `status/spaceflight-history.md` | SH (history): Roll call and In memory |
 | `status/megastructures.md` | MG: megastructures, cities, terraforming gear (design) |
+| `status/megastructure-shipyard.md` | MY: a megastructure's hull, ports and lights up close |
 
 ### Play, packs and helpers
 

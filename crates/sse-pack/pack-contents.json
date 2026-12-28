@@ -167,6 +167,8 @@
         "station_skin",
         "built_materials",
         "built_textures",
+        "hull_districts",
+        "hull_styles",
         "holding_cards",
         "postcard_sets"
       ]
@@ -523,6 +525,22 @@
       "read_by": "screens",
       "floor": null,
       "about": "Holding cards."
+    },
+    {
+      "key": "hull_districts",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "What the parts of a megastructure's hull are built like: how often its pieces are raised into blocks, how tall, how lit, how many ports. Looks only."
+    },
+    {
+      "key": "hull_styles",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "A megastructure's styles: one hull colour, its lamps, how much of each district, and the great carved things it usually has. Looks only."
     },
     {
       "key": "in_memory",
