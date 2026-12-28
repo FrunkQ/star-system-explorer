@@ -40,7 +40,7 @@
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead } from "./built-here.ts";
-  import { heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace } from "./held-here.ts";
+  import { BESIDE_M, besideSpot, heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace } from "./held-here.ts";
   import { onTheGround, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
   import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
@@ -501,13 +501,10 @@
     site = { lat: l.lat_deg, lon: l.lon_deg, label: l.name ?? l.original_name };
     cardOpen = true;
   };
-  /** Beside something a pack has standing here: far enough off that nobody lands on its roof, near enough to walk. */
-  const BESIDE_M = 220;
-  const pickHeld = (p: PointOfInterest, off_m = BESIDE_M) => {
+  /** Beside something that stands here (held-here.ts `besideSpot`), looking at it. */
+  const pickHeld = (p: PointOfInterest & Pick<HeldPlace, "beside_deg">, off_m = BESIDE_M) => {
     if (watching || !world) return;
-    // Towards the equator, so that beside a pole it stays on the map.
-    const off = ((off_m / world.radius_m) * 180) / Math.PI;
-    site = { lat: p.lat_deg + (p.lat_deg > 0 ? -off : off), lon: p.lon_deg, label: `Beside ${p.name}`, see: { lat: p.lat_deg, lon: p.lon_deg } };
+    site = { ...besideSpot(p, world.radius_m, off_m), label: `Beside ${p.name}`, see: { lat: p.lat_deg, lon: p.lon_deg } };
     cardOpen = true;
   };
   // ── Somewhere to go: "Find a place" lists the kinds of land this world has and goes to a good one (land-kinds.ts) ──
