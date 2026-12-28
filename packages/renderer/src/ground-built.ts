@@ -1,10 +1,12 @@
 // Built things standing on a world's ground (GC1 to GC3): a base, a landing pad, a parked ship, a wreck. Each is a
 // Shipyard design drawn from its parts (ship-build.ts), in its own paint, so a thing on the ground is the thing the
-// Shipyard shows. A design stands on its stern: its x is up. Four ways to stand, read from what it is made of:
+// Shipyard shows. A design stands on its stern: its x is up. Five ways to stand, read from what it is made of:
 //   a design with a slab (a part of kind `deck`) is founded: level, its slab at the highest ground under it, its
 //     foundation carried down to the lowest;
 //   a design with no slab rests on the ground as a landed craft does (lander-rest.ts), tilted with it;
 //   a winged craft lies level on its belly;
+//   a design on wheels (parts whose look is `wheel`, lower than the rest of it) stands on them, nose forward, leaning
+//     with the ground under each;
 //   a wreck lies along the ground on its side, sunk a little, turned and rolled by a draw keyed to its address.
 // Its own light parts are lamps in the one light system. Pure numbers in this file but for `createBuilt`, which the
 // surface's GPU path (gpu-surface.ts `setBuilt`) draws with the lander's own paint hooks.
@@ -87,6 +89,8 @@ export interface BuiltModel {
   doors: [number, number][];
   /** A winged craft by itself (not on its launcher): it stands on its belly, as one rolls to a stop. */
   winged?: boolean;
+  /** It stands on these: each wheel's middle in the design's frame (x to the nose, y to the left, z up), and its radius. */
+  wheels?: { at: V3; r_m: number }[];
   /** The deck a craft may land on, when a part of it is one and nothing stands on that part but its marking. */
   deck?: BuiltDeck;
   lamps: BuiltLamp[];
@@ -130,7 +134,18 @@ export function hueOf(l: { colour_nm?: number }): V3 {
   return l.colour_nm === undefined ? [1, 1, 1] : lineRgb(l.colour_nm * 1e-9);
 }
 
-function lampsOf(placed: readonly PlacedPart[], floorOf: ((key: string) => number) | null): BuiltLamp[] {
+/** A vehicle's lamps look ahead and a little down, onto the ground some way in front of it (fudge register, GV1-wheels). */
+const HEADLAMP_DOWN = (6 * Math.PI) / 180;
+
+/** The wheels a build stands on: three or more, with nothing of it lower than they reach (a rover carried on a lander is not what that stands on). */
+export function wheelsOf(placed: readonly PlacedPart[], low_m: number): NonNullable<BuiltModel["wheels"]> | null {
+  const all = placed.filter((q) => q.part.shape.look === "wheel").map((q) => ({ at: [...frameOf(q).c] as V3, r_m: q.part.shape.radius_m }));
+  if (all.length < 3) return null;
+  const sole = Math.min(...all.map((w) => w.at[2] - w.r_m));
+  return sole <= low_m + 0.1 * Math.min(...all.map((w) => w.r_m)) ? all : null;
+}
+
+function lampsOf(placed: readonly PlacedPart[], floorOf: ((key: string) => number) | null, ahead = false): BuiltLamp[] {
   const out: BuiltLamp[] = [];
   for (const q of placed) {
     const l = q.part.light;
@@ -138,7 +153,7 @@ function lampsOf(placed: readonly PlacedPart[], floorOf: ((key: string) => numbe
     const { c } = frameOf(q);
     const a = (q.roll_deg * Math.PI) / 180;
     const k = Math.cos(FLOOD_DOWN);
-    out.push({ at: [c[0], c[1], c[2]], aim: [-Math.sin(FLOOD_DOWN), k * Math.sin(a), k * Math.cos(a)], flux_lm: l.flux_lm, beam_deg: l.beam_deg, ...(l.colour_k !== undefined ? { colour_k: l.colour_k } : {}), ...(l.flash_s ? { flash_s: Math.max(FLASH_MIN_S, l.flash_s) } : {}), ...(floorOf ? { on: floorOf(q.key) } : {}) });
+    out.push({ at: [c[0], c[1], c[2]], aim: ahead ? [Math.cos(HEADLAMP_DOWN), 0, -Math.sin(HEADLAMP_DOWN)] : [-Math.sin(FLOOD_DOWN), k * Math.sin(a), k * Math.cos(a)], flux_lm: l.flux_lm, beam_deg: l.beam_deg, ...(l.colour_k !== undefined ? { colour_k: l.colour_k } : {}), ...(l.flash_s ? { flash_s: Math.max(FLASH_MIN_S, l.flash_s) } : {}), ...(floorOf ? { on: floorOf(q.key) } : {}) });
   }
   return out;
 }
@@ -248,6 +263,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   }
   const slab = placed.filter((q) => q.part.kind === "deck").sort((a, b) => a.x0 - b.x0 || b.part.shape.radius_m - a.part.shape.radius_m)[0];
   const deck = deckOf(placed);
+  const wheels = slab || rooms.length ? null : wheelsOf(placed, mesh.bounds[0][2]);
   // A leg is a room's post, or a row of panels', that starts at the ground.
   const footed = new Set([...rooms.filter((r) => !r.upper), ...tables].map((r) => r.key));
   const posts = slab ? [] : pieces.filter((p) => p.part !== undefined && footed.has(p.part) && p.tone === "trim" && !p.prism && p.x1 - p.x0 > 0.5 && p.x0 <= mesh.bounds[0][0] + 1e-3).map((p) => ({ at: [p.y, p.z] as [number, number], on: floorOf(p.part) }));
@@ -277,8 +293,9 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     ...(deck ? { deck } : {}),
     // One riding a launcher's side, or with boosters on its own, still points up.
     ...(placed.some((q) => q.part.kind === "wing") && !placed.some((q) => q.part.kind === "stage" && q.built.place === "hull") ? { winged: true } : {}),
+    ...(wheels ? { wheels } : {}),
     doors: rooms.map(doorOf).filter((d) => d !== null),
-    lamps: [...lampsOf(placed, plan ? floorOf : null), ...runningLights(placed, lightsSetting(recipe, placed)).map(({ key: _on, ...l }): BuiltLamp => ({ ...l, aim: [1, 0, 0] }))],
+    lamps: [...lampsOf(placed, plan ? floorOf : null, !!wheels), ...runningLights(placed, lightsSetting(recipe, placed)).map(({ key: _on, ...l }): BuiltLamp => ({ ...l, aim: [1, 0, 0] }))],
     ...(panes.length
       ? {
           glass: {
@@ -375,7 +392,7 @@ export function onTheGround(t: Pick<BuiltThing, "at_m" | "faces_deg">, [y, z]: r
 export function footprint(t: BuiltThing): number {
   const [lo, hi] = t.model.bounds;
   if (t.model.legs) return t.model.legs.radius_m + 2;
-  if ((t.wrecked || t.model.winged) && !t.model.slab) return Math.max((hi[0] - lo[0]) / 2, Math.abs(lo[1]), hi[1]);
+  if ((t.wrecked || t.model.winged || t.model.wheels) && !t.model.slab) return Math.max((hi[0] - lo[0]) / 2, Math.abs(lo[1]), hi[1]);
   return t.model.slab ? t.model.slab.radius_m * 1.1 : Math.max(-lo[1], hi[1], -lo[2], hi[2]);
 }
 
@@ -431,6 +448,22 @@ function overDisc(ground: Ground, at: readonly [number, number], r: number): { h
 /** How far a wrecked building's slab has tipped, radians, least and most: authored for the picture (fudge register, "Built things on the ground"). */
 const SUBSIDED = [0.05, 0.16] as const;
 
+/** A vehicle on its wheels: settled as a craft is on its feet, its own frame laid along the ground. */
+function onWheels(t: BuiltThing, wheels: NonNullable<BuiltModel["wheels"]>, ground: Ground): BuiltStand {
+  const n = wheels.length;
+  const mid = [0, 1].map((k) => wheels.reduce((a, w) => a + w.at[k]!, 0) / n) as [number, number];
+  const sole = Math.min(...wheels.map((w) => w.at[2] - w.r_m));
+  // Feet as the rest reads them: to the right and ahead of the middle, in order round.
+  const feet = wheels.map((w): [number, number] => [-(w.at[1] - mid[1]), w.at[0] - mid[0]]).sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
+  const h = lies(t);
+  const rest = settle({ feet, com: Math.max(0, (t.model.mesh.hull_bounds[0][2] + t.model.mesh.hull_bounds[1][2]) / 2 - sole), stroke: 0 }, 1, (h * 180) / Math.PI, t.at_m, ground);
+  const z = norm([-rest.slope[0], -rest.slope[1], 1]);
+  const x = norm([Math.sin(h), Math.cos(h), rest.slope[0] * Math.sin(h) + rest.slope[1] * Math.cos(h)]);
+  const y = cross(z, x);
+  const origin = [0, 1].map((k) => t.at_m[k]! - x[k]! * mid[0] - y[k]! * mid[1] - z[k]! * sole);
+  return { origin: [origin[0]!, origin[1]!, rest.base_m - x[2] * mid[0] - y[2] * mid[1] - z[2] * sole], axes: [x, y, z], foundation_m: 0 };
+}
+
 /** How a built thing stands on the drawn ground (see the head of this file). */
 export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
   const [lo, hi] = t.model.bounds;
@@ -462,6 +495,7 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
     const half = lo[0] + len / 2;
     return { origin: [mid[0] - x[0] * half, mid[1] - x[1] * half, mid[2] - x[2] * half], axes: [x, y, z], foundation_m: 0 };
   }
+  if (t.model.wheels) return onWheels(t, t.model.wheels, ground);
   if (t.model.winged) {
     // Its own way of facing, as a wreck has; level on the highest ground under it, belly down.
     const h = 2 * Math.PI * keyedShare(`${t.id}/heading`);

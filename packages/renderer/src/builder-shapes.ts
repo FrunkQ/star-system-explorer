@@ -429,8 +429,8 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
     add(ribs, "dark");
     return out;
   }
-  if (s.look === "outline") {
-    // Drawn as its outline says, whatever kind of part it is (a round tank, a drive that is a ball).
+  if (s.look === "outline" || s.look === "wheel") {
+    // Drawn as its outline says, whatever kind of part it is (a round tank, a drive that is a ball, a wheel, which is no leg).
     const prof = s.profile && s.profile.length > 1 ? s.profile : ([[0, 1], [1, 1]] as [number, number][]);
     add(lathe([V2(0, -L / 2), ...prof.map(([a, r]) => V2(r * R, -L / 2 + a * L)), V2(0, L / 2)], seg), q.part.kind === "tank" ? "tanks" : "hull");
     return out;

@@ -1,7 +1,7 @@
 {
   "format": "sse.pack/2",
   "id": "sse.sol-today",
-  "version": "0.8.2",
+  "version": "0.8.4",
   "kind": [
     "universe"
   ],
@@ -12,7 +12,7 @@
     },
     {
       "id": "sse.spaceflight-parts",
-      "range": "^0.1"
+      "range": "^0.1.4"
     }
   ],
   "kernel_range": "^0.1",

@@ -93,9 +93,9 @@ export interface PartShape {
    * rack of rods lying along the ship, or an open lattice; an outline is drawn just as its profile says, whatever kind the part is).
    * `marking` is a landing pad's ring, target, number and scorch on the face it is clipped to; `room` is a prefabricated room of
    * square cells on legs, which joins the rooms beside it (renderer room-pieces.ts); `table` is a row of panels on
-   * a frame, tilted across its width.
+   * a frame, tilted across its width; what has three or more a `wheel` stands on them on the ground, and rolls.
    * A picture hint only: no figure reads it. */
-  look?: "capsule" | "port" | "open" | "flat" | "fluted" | "petals" | "outline" | "rods" | "lattice" | "marking" | "room" | "table";
+  look?: "capsule" | "port" | "open" | "flat" | "fluted" | "petals" | "outline" | "rods" | "lattice" | "marking" | "room" | "table" | "wheel";
   /** Room: how wide a cell is, how many of its ends (across its span) are half round, and what its walls carry: windows
    * (missing), nothing (`blind`), or a way in at the wall its span starts from, a person's (`door`) or a vehicle's (`gate`). */
   cell_m?: number;

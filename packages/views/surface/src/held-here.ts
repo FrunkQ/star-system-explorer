@@ -16,6 +16,7 @@ interface Stay {
   from_s: number;
   to_s: number;
   wrecked?: string;
+  faces_deg?: number;
 }
 
 const isObj = (v: unknown): v is Record<string, Json> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -42,7 +43,7 @@ function staysOf(pack: unknown): Stay[] {
       for (const p of isObj(log) && Array.isArray(log.pieces) ? log.pieces : []) {
         const s = isObj(p) && isObj(p.state) ? p.state : null;
         if (!isObj(p) || s?.kind !== "landed" || typeof s.body !== "string" || !num(s.lat_deg) || !num(s.lon_deg) || !num(p.from_s)) continue;
-        out.push({ body: s.body, id: String(row.construct), name: String(row.name ?? row.construct), gcat: row.gcat, lat_deg: s.lat_deg, lon_deg: s.lon_deg, from_s: p.from_s, to_s: num(p.to_s) ? p.to_s : Infinity, ...(typeof s.wrecked === "string" ? { wrecked: s.wrecked } : {}) });
+        out.push({ body: s.body, id: String(row.construct), name: String(row.name ?? row.construct), gcat: row.gcat, lat_deg: s.lat_deg, lon_deg: s.lon_deg, from_s: p.from_s, to_s: num(p.to_s) ? p.to_s : Infinity, ...(typeof s.wrecked === "string" ? { wrecked: s.wrecked } : {}), ...(num(s.faces_deg) ? { faces_deg: s.faces_deg } : {}) });
       }
     }
   }
@@ -103,6 +104,6 @@ export async function heldRound(packs: readonly unknown[], a: { body: string; ra
     const m = craftModel(packs, s.gcat, day);
     if (!m) return [];
     const model = { build: m.build, parts: partsFor(m.build) };
-    return [{ id: s.id, name: s.name, lat_deg: s.lat_deg, lon_deg: s.lon_deg, ...(s.wrecked !== undefined ? { wrecked: s.wrecked } : {}), model: JSON.parse(JSON.stringify(model)) }];
+    return [{ id: s.id, name: s.name, lat_deg: s.lat_deg, lon_deg: s.lon_deg, ...(s.wrecked !== undefined ? { wrecked: s.wrecked } : {}), ...(s.faces_deg !== undefined ? { faces_deg: s.faces_deg } : {}), model: JSON.parse(JSON.stringify(model)) }];
   });
 }
