@@ -1657,6 +1657,17 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("planet.insolation_earths", "starlight on a world, against Earth's today"),
     // RB6: formation's laws moved out of Rust (collisions, leftovers, early life, classic Accrete).
     ("belt.size_slope", "how steeply numbers climb toward small sizes"),
+    // RB6b: secular orbit change
+    ("secular.angle", "an angle, in radians"),
+    ("secular.lost", "one when no orbit is left, zero otherwise"),
+    ("secular.near_ratio", "the inner orbit over the outer one"),
+    ("secular.rate", "how fast an orbit slowly turns, in radians a year"),
+    ("secular.weight", "how much a world counts in the sum of angular momentum"),
+    ("secular.x", "an orbit's stretch as Poincare's x, 0 for a circle"),
+    ("secular.x_squared", "an orbit's stretch, counted so that angular momentum adds up: the square of Poincare's x, 0 for a circle and 2 for a fall to the star"),
+    ("secular.y", "an orbit's tilt as Poincare's y, 0 for a flat one"),
+    ("secular.y_squared", "an orbit's tilt, counted so that angular momentum adds up: the square of Poincare's y"),
+    ("secular.years", "a time, in years"),
     ("weather.torn", "1 when a band's shear tears an eddy apart, 0 when it holds a steady shape"),
     ("weather.deck_pressure", "pressure inside a cloud deck (Pa)"),
     ("weather.deck_thickness", "a cloud deck's thickness (m)"),
@@ -1679,7 +1690,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("weather.deck_scale_heights", "a cloud deck's thickness in pressure scale heights"),
     ("weather.overturn_rate", "how fast air rising and sinking through a cloud deck replaces it (s⁻¹)"),
     // P1: giants' cloud decks from their gas mix (formulas/weather.json).
-    ("atmosphere.skin_temperature", "temperature of the thin air above a giant's clouds, where it stops cooling with height (K)"),
+    ("atmosphere.skin_temperature", "temperature of the thin air above the weather, where it stops cooling with height (K)"),
     ("atmosphere.kappa", "the air's gas constant over its heat capacity, R / c_p: how fast rising air cools"),
     ("model.sedimentation_efficiency", "how fast a cloud's particles fall against how fast the air mixes them (f_sed)"),
     ("weather.eddy_diffusivity", "how fast rising heat mixes the air up and down (m²/s)"),

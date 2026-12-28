@@ -71,9 +71,7 @@ impl<'a> Sky<'a> {
             }
             let cs = &block.settings.climate;
             // Where the dry adiabat meets the skin temperature the air stops cooling.
-            let out_w_m2 = crate::eddies::heat_out_w_m2(c);
-            let floor = sse_physics::run("sse.weather.skin_temperature", &[out_w_m2])
-                .map_or(f64::NAN, |t| t[0]);
+            let floor = crate::circulation::tropopause_k(c);
             let (mut ln_p, mut t) = (m::ln(c.pressure_bar), c.t_surface_k);
             let end = m::ln(TOP_BAR);
             ground.push((ln_p, t));

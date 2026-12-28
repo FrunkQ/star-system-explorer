@@ -47,6 +47,7 @@ cp packs/base-names/pack.json packages/shell/public/packs/base-names.json
 cp packs/base-atlas/pack.json packages/shell/public/packs/base-atlas.json
 # The liquid-water zone's fits, offered to star_zones while no pack on the stack gives them (system edit, WH8).
 cp packs/base-climate/pack.json packages/shell/public/packs/base-climate.json
+cp packs/base-formation/pack.json packages/shell/public/packs/base-formation.json
 cp packs/sse3-classic/pack.json packages/shell/public/packs/sse3-classic.json
 cp packs/base-ships/pack.json packages/shell/public/packs/base-ships.json
 cp packs/base-parts/pack.json packages/shell/public/packs/base-parts.json

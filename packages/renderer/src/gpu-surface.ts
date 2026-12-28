@@ -15,7 +15,8 @@ import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, Cub
 import { startFinish, type Finish } from "./finish.ts";
 import { CubeRenderTarget, LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
-import { flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
+import { coarserGrid, flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
+import { wireStride } from "../../ui-contract/src/index.ts";
 import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
 import type { AuroraSky } from "./aurora.ts";
 import type { SkyDome } from "./sky-dome.ts";
@@ -87,6 +88,8 @@ export interface SurfaceMesh {
   layer: number;
   /** A sheet of open ground that carries on past the baked ground (the near, middle or far ring): it gives way to the baked ground where that lies, and shows the same grain finer than its cells. The value is its cell, m. */
   sheet?: number;
+  /** Its points a side where it is a square grid (groundMesh), so Wireframe can draw fewer cells of it. */
+  grid?: number;
   /** The looks this mesh is drawn in (absent: all). The baked ground replaces the near ground in True (GU2). */
   looks?: SurfaceFrame["look"][];
 }
@@ -96,6 +99,8 @@ export interface SurfaceFrame {
   /** Wireframe's look (WF1, wire-look.ts): Lines when left out. The ground's grid is drawn row by row (no diagonals);
    * Flat fills under it in the ground's colour, Flat lit shades each face by the real sun, Vector adds its light. */
   wire?: WireLook;
+  /** How many of the ground's cells Wireframe draws, a step of WIRE_DETAILS (the usual one when absent). */
+  wire_detail?: number;
   /** The eye in the site's frame, metres. */
   eye: [number, number, number];
   forward: [number, number, number];
@@ -846,11 +851,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const along = across.mul(max(abs(dot(p, n)).div(far), float(1e-3)));
     return pow(min(float(WIRE_COVERS).div(float(1).div(across).add(float(1).div(along))), float(1)), float(1.5));
   };
-  const flatShade = Fn(() => {
+  // The ground's faces look up; a thing standing on it has walls and undersides, so its faces look at the eye.
+  const shadeOf = (stands: boolean) => Fn(() => {
     const nw = normalize(cross(dFdx(positionWorld), dFdy(positionWorld)));
-    const up = select(nw.z.lessThan(0), nw.negate(), nw);
-    return float(FLAT_LIT_AMBIENT).add(float(1 - FLAT_LIT_AMBIENT).mul(max(dot(up, uSun), float(0))));
+    const out = select((stands ? dot(nw, positionWorld).negate() : nw.z).lessThan(0), nw.negate(), nw);
+    return float(FLAT_LIT_AMBIENT).add(float(1 - FLAT_LIT_AMBIENT).mul(max(dot(out, uSun), float(0))));
   });
+  const flatShade = shadeOf(false);
   // One set of materials per layer: a finer ring is pulled toward the eye where it overlaps a coarser one.
   const layers = new Map<number, { true: MeshBasicNodeMaterial; chart: MeshBasicNodeMaterial; wire: MeshBasicNodeMaterial; line: LineBasicNodeMaterial; lineAdd: LineBasicNodeMaterial; fill: MeshBasicNodeMaterial; fillLit: MeshBasicNodeMaterial }>();
   const matsFor = (layer: number) => {
@@ -932,6 +939,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     ink: vec4(vec3(uInk), 1),
     // A drawing's own shade: the less a face looks up, the more ink in it.
     paper: vec4(mix(vec3(uPaper), vec3(uInk), float(1).sub(clamp(normalize(normalWorld).z, 0, 1)).mul(0.22)), 1),
+    wire: { ink: vec4(vec3(uWireInk), 1), flat: vec4(vec3(uWireGround), 1), lit: vec4(vec3(uWireFill).mul(shadeOf(true)()), 1) },
     // Clear panes (Schlick's fit to Fresnel's law for glass of index 1.5, both faces): the sky along the mirrored look, and
     // the sun where the pane throws it at the eye, spread as a pane that is not quite flat spreads it.
     glass: Fn(() => {
@@ -977,11 +985,14 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const meshes = new Map<string, Mesh>();
   // Each mesh's grid lines for Wireframe: the same vertices (so the tide moves them too), their own index.
   const edges = new Map<string, LineSegments>();
+  /** Grids with fewer cells for Wireframe, made when first drawn so: how many cells go into one, its rows and its faces. */
+  const coarse = new Map<string, { s: number; rows: LineSegments; faces: Mesh }>();
   let order: SurfaceMesh[] = [];
   const drop = (key: string) => {
-    for (const m of [meshes.get(key), edges.get(key)]) if (m) (site.remove(m), m.geometry.dispose());
+    for (const m of [meshes.get(key), edges.get(key), coarse.get(key)?.rows, coarse.get(key)?.faces]) if (m) (site.remove(m), m.geometry.dispose());
     meshes.delete(key);
     edges.delete(key);
+    coarse.delete(key);
   };
   const dropAll = () => [...meshes.keys()].forEach(drop);
   const addMeshes = (list: readonly SurfaceMesh[]) => {
@@ -1040,6 +1051,27 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       edges.set(s.key, ls);
       site.add(ls);
     }
+  };
+  /** Mesh `s` with `step` by `step` of its cells drawn as one, sharing its points. */
+  const coarserOf = (s: SurfaceMesh, step: number) => {
+    const had = coarse.get(s.key);
+    if (had?.s === step) return had;
+    if (had) for (const o of [had.rows, had.faces]) (site.remove(o), o.geometry.dispose());
+    const g = meshes.get(s.key)!.geometry;
+    const cut = coarserGrid(s.indices, s.grid!, step);
+    const part = (index: Uint32Array) => {
+      const to = new BufferGeometry();
+      for (const name of ["position", "normal", "wet"]) to.setAttribute(name, g.getAttribute(name));
+      to.setIndex(new BufferAttribute(index, 1));
+      to.boundingSphere = g.boundingSphere;
+      return to;
+    };
+    const lines = part(cut.rows);
+    lines.setAttribute("cell", new BufferAttribute(cellsOf(s.positions, cut.rows), 1));
+    const made = { s: step, rows: new LineSegments(lines, matsFor(s.layer).line), faces: new Mesh(part(cut.faces), matsFor(s.layer).fill) };
+    for (const o of [made.rows, made.faces]) ((o.frustumCulled = false), (o.renderOrder = s.layer), site.add(o));
+    coarse.set(s.key, made);
+    return made;
   };
   const bg = new Color();
   const ink = new Color();
@@ -1378,13 +1410,23 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
           e.position.copy(m.position);
           e.material = wl === "vector" ? ms.lineAdd : ms.line;
           e.visible = wl !== null && (!s.looks || s.looks.includes(f.look));
+          const step = e.visible && s.grid ? wireStride(s.grid - 1, f.wire_detail) : 1;
+          const few = step > 1 ? coarserOf(s, step) : coarse.get(s.key);
+          if (few) {
+            for (const [to, from] of [[few.rows, e], [few.faces, m]] as const) {
+              to.position.copy(from.position);
+              to.material = from.material;
+              to.visible = step > 1 && from.visible;
+              if (step > 1) from.visible = false;
+            }
+          }
         }
-
       }
-      lander.place(asked.eye, f.look, f.lamp_time_s ?? null, !!f.window);
-      builtHere.place(asked.eye, f.look, f.lamp_time_s ?? null);
+      const wire = { look: f.wire ?? "lines", ...(f.wire_detail !== undefined ? { detail: f.wire_detail } : {}) } as const;
+      lander.place(asked.eye, f.look, f.lamp_time_s ?? null, !!f.window, wire);
+      builtHere.place(asked.eye, f.look, f.lamp_time_s ?? null, wire);
       if (ground && groundMap) {
-        groundLast = ground.place(groundMap, { look: f.look, ...(f.wire ? { wire: f.wire } : {}), eye: asked.eye, sun: asked.sun, sun_radius: f.sun_radius, radius_m: f.radius_m });
+        groundLast = ground.place(groundMap, { look: f.look, ...(f.wire ? { wire: f.wire } : {}), ...(f.wire_detail !== undefined ? { wire_detail: f.wire_detail } : {}), eye: asked.eye, sun: asked.sun, sun_radius: f.sun_radius, radius_m: f.radius_m });
         ground.group.visible = f.look !== "3d";
         // Where the baked ground lies now, for the sheets that give way to it.
         const L0 = groundMap.levels[0]!;

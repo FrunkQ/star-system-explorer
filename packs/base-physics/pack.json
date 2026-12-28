@@ -5871,40 +5871,36 @@
             "version": "1.0.0"
           },
           {
+            "constants": {
+              "Y": "sheet/yr_julian"
+            },
             "cost": "trivial",
             "equation": {
               "examples": [
                 {
-                  "L": 0.7,
-                  "M": 1.0,
-                  "R": 0.9,
-                  "t": 49.84126984126984
+                  "T": 990800000000000.0,
+                  "t": 62.79311481227977
                 }
               ],
               "explain": {
                 "curious": "Before hydrogen burns, a star shines by shrinking.",
-                "science": "The Kelvin-Helmholtz time, with the light and size it has when hydrogen catches."
+                "science": "Twice the Kelvin-Helmholtz settling time (sse.star.thermal_timescale takes half the binding energy), with the light and size it has when hydrogen catches."
               },
-              "formula": "t = k * M * M / (R * L)",
+              "formula": "t = k * T / (Y * 10 ^ 6)",
               "inputs": {
-                "L": {
-                  "kind": "star.luminosity_suns",
-                  "name": "its light then, in Suns",
-                  "unit": "1"
+                "T": {
+                  "kind": "star.thermal_timescale",
+                  "name": "the star’s settling time (sse.star.thermal_timescale, with no core) at the size and light it has when it lights up",
+                  "unit": "s"
                 },
-                "M": {
-                  "kind": "star.mass_msun",
-                  "name": "the star’s mass, in solar masses",
-                  "unit": "1"
-                },
-                "R": {
-                  "kind": "star.radius_suns",
-                  "name": "its radius when it lights up, in Suns",
-                  "unit": "1"
+                "Y": {
+                  "kind": "constant.yr_julian",
+                  "name": "one year",
+                  "unit": "s"
                 },
                 "k": {
-                  "kind": "model.time_at_sun",
-                  "name": "the time for a star like the Sun, millions of years: G M²/(R L)",
+                  "kind": "model.settling_times",
+                  "name": "how many settling times it takes",
                   "unit": "1"
                 }
               },
@@ -5919,22 +5915,14 @@
               "source": {
                 "text": "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, MNRAS 329, 897: evolution of binary stars; a star's thermal timescale is the time its light takes to carry off its gravitational binding energy (Kelvin and Helmholtz)",
                 "url": "https://arxiv.org/abs/astro-ph/0201220",
-                "where": "G M² / (R L) in solar units"
+                "where": "τ_KH with the whole star as its envelope, eq. 61"
               }
             },
             "id": "sse.star.contraction_time",
             "inputs": [
               {
-                "letter": "M",
-                "port": "mass"
-              },
-              {
-                "letter": "R",
-                "port": "radius"
-              },
-              {
-                "letter": "L",
-                "port": "luminosity"
+                "letter": "T",
+                "port": "settling_time"
               }
             ],
             "outputs": [
@@ -5945,31 +5933,27 @@
             ],
             "params": [
               {
-                "default": 31.4,
-                "description": "the time for a star like the Sun, millions of years: G M²/(R L)",
+                "default": 2.0,
+                "description": "how many settling times it takes: 2, so that its whole binding energy G M²/R has been shone away",
                 "letter": "k",
-                "param": "time_at_sun",
+                "param": "settling_times",
                 "range": [
-                  1,
-                  1000
+                  0.1,
+                  10
                 ]
               }
             ],
             "positive": [
               {
-                "port": "radius",
-                "says": "radius"
-              },
-              {
-                "port": "luminosity",
-                "says": "luminosity"
+                "port": "settling_time",
+                "says": "settling time"
               }
             ],
             "references": [
               "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, MNRAS 329, 897: evolution of binary stars; a star's thermal timescale is the time its light takes to carry off its gravitational binding energy (Kelvin and Helmholtz). https://arxiv.org/abs/astro-ph/0201220"
             ],
-            "shown": "t = 31.4 Myr M² / (R L)",
-            "version": "1.0.0"
+            "shown": "t = 2 τ_KH",
+            "version": "2.0.0"
           },
           {
             "cost": "trivial",
@@ -51103,6 +51087,568 @@
         "format": "sse.formulas/1"
       },
       {
+        "about": "RB6b: how planets slowly change each other's orbits: the stretch and tilt counted so angular momentum adds up, and how strongly one turns another.",
+        "atoms": [
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "e": 0.0,
+                  "x": 0.0
+                },
+                {
+                  "e": 0.2,
+                  "x": 0.20101792401041638
+                },
+                {
+                  "e": 0.6,
+                  "x": 0.6324555320336759
+                }
+              ],
+              "explain": {
+                "curious": "A stretched orbit has less angular momentum than a round one of the same size, and planets can only trade that shortfall, never lose it.",
+                "science": "Poincaré's canonical variable: half its square, times the orbit's circular angular momentum, is what the stretch takes away. Counted this way a planet can never be pushed past a fall into its star."
+              },
+              "formula": "c = clamp(e, 0, 1)\nx = sqrt(2 * c * c / (1 + sqrt(1 - c * c)))",
+              "inputs": {
+                "e": {
+                  "kind": "orbit.eccentricity_plain",
+                  "name": "how stretched the orbit is, 0 for a circle",
+                  "unit": "1"
+                }
+              },
+              "name": "An orbit's stretch, counted fairly",
+              "outputs": {
+                "x": {
+                  "kind": "secular.x",
+                  "name": "the stretch as Poincare's x",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1051/0004-6361/201630022",
+                "text": "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72",
+                "where": "Poincare's variables and the angular momentum deficit, section 2"
+              }
+            },
+            "id": "sse.secular.stretch_amplitude",
+            "inputs": [
+              {
+                "letter": "e",
+                "port": "eccentricity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "amplitude"
+              }
+            ],
+            "references": [
+              "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72. doi:10.1051/0004-6361/201630022"
+            ],
+            "shown": "x² = 2(1 − √(1−e²))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "X": 0.0,
+                  "e": 0.0
+                },
+                {
+                  "X": 0.5,
+                  "e": 0.6614378277661477
+                },
+                {
+                  "X": 2.0,
+                  "e": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "At the top of the scale the orbit is a straight line, and the planet falls into its star.",
+                "science": "The inverse of Poincaré's variable. Past two there is no orbit left: all the angular momentum is gone."
+              },
+              "formula": "e = if X >= 2 then 1 else sqrt(X * (1 - 1 / 4 * X))",
+              "inputs": {
+                "X": {
+                  "kind": "secular.x_squared",
+                  "name": "the square of Poincare's x",
+                  "unit": "1"
+                }
+              },
+              "name": "How stretched an orbit is, from its share of the shortfall",
+              "outputs": {
+                "e": {
+                  "kind": "orbit.eccentricity_plain",
+                  "name": "how stretched the orbit is, 0 for a circle",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1051/0004-6361/201630022",
+                "text": "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72",
+                "where": "Poincare's variables and the angular momentum deficit, section 2"
+              }
+            },
+            "id": "sse.secular.stretch_of_amplitude",
+            "inputs": [
+              {
+                "letter": "X",
+                "port": "amplitude_squared"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "e",
+                "port": "eccentricity"
+              }
+            ],
+            "references": [
+              "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72. doi:10.1051/0004-6361/201630022"
+            ],
+            "shown": "e² = x²(1 − x²/4)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "I": 0.0,
+                  "e": 0.0,
+                  "y": 0.0
+                },
+                {
+                  "I": 0.5,
+                  "e": 0.2,
+                  "y": 0.48978383720766167
+                }
+              ],
+              "explain": {
+                "curious": "Tilting an orbit costs the system angular momentum just as stretching it does.",
+                "science": "Poincaré's canonical variable for the tilt: with the one for the stretch, it splits a planet's angular momentum shortfall in two."
+              },
+              "formula": "c = clamp(e, 0, 1)\ny = 2 * sin(1 / 2 * I) * sqrt(sqrt(1 - c * c))",
+              "inputs": {
+                "I": {
+                  "kind": "secular.angle",
+                  "name": "the tilt of the orbit, in radians",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "orbit.eccentricity_plain",
+                  "name": "how stretched the orbit is, 0 for a circle",
+                  "unit": "1"
+                }
+              },
+              "name": "An orbit's tilt, counted fairly",
+              "outputs": {
+                "y": {
+                  "kind": "secular.y",
+                  "name": "the tilt as Poincare's y",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1051/0004-6361/201630022",
+                "text": "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72",
+                "where": "Poincare's variables and the angular momentum deficit, section 2"
+              }
+            },
+            "id": "sse.secular.tilt_amplitude",
+            "inputs": [
+              {
+                "letter": "I",
+                "port": "tilt"
+              },
+              {
+                "letter": "e",
+                "port": "eccentricity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "y",
+                "port": "amplitude"
+              }
+            ],
+            "references": [
+              "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72. doi:10.1051/0004-6361/201630022"
+            ],
+            "shown": "y² = 2√(1−e²)(1 − cos I)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "I": 0.0,
+                  "X": 0.0,
+                  "Y": 0.0,
+                  "l": 0.0
+                },
+                {
+                  "I": 0.5696213190729302,
+                  "X": 0.1,
+                  "Y": 0.3,
+                  "l": 0.0
+                },
+                {
+                  "I": 3.141592653589793,
+                  "X": 1.0,
+                  "Y": 3.0,
+                  "l": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "An orbit tilted right over runs backwards.",
+                "science": "The inverse of Poincaré's variable for the tilt, at the stretch the orbit has. Where the two together would take more angular momentum than there is, no orbit is left."
+              },
+              "formula": "s = 1 - 1 / 2 * X\nq = if s > 0 then Y / (4 * s) else 2\nl = if q > 1 then 1 else 0\nI = if q > 1 then pi else 2 * asin(sqrt(q))",
+              "inputs": {
+                "X": {
+                  "kind": "secular.x_squared",
+                  "name": "the square of Poincare's x",
+                  "unit": "1"
+                },
+                "Y": {
+                  "kind": "secular.y_squared",
+                  "name": "the square of Poincare's y",
+                  "unit": "1"
+                }
+              },
+              "name": "How tilted an orbit is, from its share of the shortfall",
+              "outputs": {
+                "I": {
+                  "kind": "secular.angle",
+                  "name": "the tilt of the orbit, in radians",
+                  "unit": "1"
+                },
+                "l": {
+                  "kind": "secular.lost",
+                  "name": "one when no orbit is left, zero otherwise",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1051/0004-6361/201630022",
+                "text": "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72",
+                "where": "Poincare's variables and the angular momentum deficit, section 2"
+              }
+            },
+            "id": "sse.secular.tilt_of_amplitude",
+            "inputs": [
+              {
+                "letter": "Y",
+                "port": "tilt_squared"
+              },
+              {
+                "letter": "X",
+                "port": "stretch_squared"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "I",
+                "port": "tilt"
+              },
+              {
+                "letter": "l",
+                "port": "lost"
+              }
+            ],
+            "references": [
+              "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72. doi:10.1051/0004-6361/201630022"
+            ],
+            "shown": "I = 2 asin(y / (2(1−e²)^¼))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 5.0,
+                  "m": 0.001,
+                  "w": 0.047287080450158794
+                }
+              ],
+              "explain": {
+                "curious": "Jupiter hardly notices what makes Mercury's orbit swing wildly.",
+                "science": "The square root of the angular momentum of the circular orbit, but for a factor all the planets share. Weighed this way, what one planet does to another is what the other does back."
+              },
+              "formula": "w = sqrt(m * sqrt(a))",
+              "inputs": {
+                "a": {
+                  "kind": "orbit.separation_au",
+                  "name": "how far out it is, in astronomical units",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "star.mass_msun",
+                  "name": "the planet's mass, in solar masses",
+                  "unit": "1"
+                }
+              },
+              "name": "How much a planet counts when orbits trade stretch",
+              "outputs": {
+                "w": {
+                  "kind": "secular.weight",
+                  "name": "its weight in the sum",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9781139174817",
+                "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press",
+                "where": "sections 7.2 to 7.4, the scaling that makes the equations symmetric"
+              }
+            },
+            "id": "sse.secular.mode_weight",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "mass"
+              },
+              {
+                "letter": "a",
+                "port": "distance"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "weight"
+              }
+            ],
+            "positive": [
+              {
+                "port": "mass",
+                "says": "mass"
+              },
+              {
+                "port": "distance",
+                "says": "distance"
+              }
+            ],
+            "references": [
+              "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
+            ],
+            "shown": "w = √(m√a)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1.0,
+                  "a": 5.0,
+                  "b": 10.0,
+                  "f": 0.000010531957433681092,
+                  "k": 0.0003,
+                  "m": 0.001,
+                  "s": 0.00033702263787779494,
+                  "x": 0.5
+                },
+                {
+                  "M": 1.0,
+                  "a": 10.0,
+                  "b": 5.0,
+                  "f": 0.000024832746031911962,
+                  "k": 0.001,
+                  "m": 0.0003,
+                  "s": 0.00039732393651059145,
+                  "x": 0.5
+                }
+              ],
+              "explain": {
+                "curious": "The planets have been slowly turning each other's orbits since they formed; Earth's ice ages follow the beat.",
+                "science": "Averaged over many turns each planet is a ring of mass. The rate is a quarter of the orbit's own, times the other planet's mass over the star's and the ratio of the two orbits, once for a planet inside and twice for one outside."
+              },
+              "formula": "n = sqrt(4 * pi * pi * (M + m) / (a * a * a))\nx = if a < b then a / b else b / a\ny = if a < b then x else 1\nf = n * (1 / 4) * k / (M + m) * x * y\ns = 2 * (4 * pi * pi * k) / (a * (n * a * a))",
+              "inputs": {
+                "M": {
+                  "kind": "star.mass_msun",
+                  "name": "the mass of the star, in solar masses",
+                  "unit": "1"
+                },
+                "a": {
+                  "kind": "orbit.separation_au",
+                  "name": "how far out it is, in astronomical units",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "orbit.separation_au",
+                  "name": "how far out the other is, in astronomical units",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "star.mass_msun",
+                  "name": "the other planet's mass, in solar masses",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "star.mass_msun",
+                  "name": "the turned planet's mass, in solar masses",
+                  "unit": "1"
+                }
+              },
+              "name": "How strongly one planet slowly turns another's orbit",
+              "outputs": {
+                "f": {
+                  "kind": "secular.rate",
+                  "name": "the pull, in radians a year, before the shape of the two orbits (the Laplace coefficient) is counted",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "secular.rate",
+                  "name": "the same for the other planet spread into a ring, in radians a year",
+                  "unit": "1"
+                },
+                "x": {
+                  "kind": "secular.near_ratio",
+                  "name": "the inner orbit over the outer one",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9781139174817",
+                "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press",
+                "where": "section 7.2, eqs. 7.9 and 7.10"
+              }
+            },
+            "id": "sse.secular.pull_on_neighbour",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "host_mass"
+              },
+              {
+                "letter": "m",
+                "port": "mass"
+              },
+              {
+                "letter": "a",
+                "port": "distance"
+              },
+              {
+                "letter": "k",
+                "port": "other_mass"
+              },
+              {
+                "letter": "b",
+                "port": "other_distance"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "near_ratio"
+              },
+              {
+                "letter": "f",
+                "port": "pull"
+              },
+              {
+                "letter": "s",
+                "port": "ring_scale"
+              }
+            ],
+            "positive": [
+              {
+                "port": "host_mass",
+                "says": "host mass"
+              },
+              {
+                "port": "distance",
+                "says": "distance"
+              },
+              {
+                "port": "other_distance",
+                "says": "other distance"
+              }
+            ],
+            "references": [
+              "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
+            ],
+            "shown": "A = ¼ n (m′/(M+m)) α ᾱ",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "g": 0.00001,
+                  "h": 0.00003,
+                  "t": 157079.63267948967
+                }
+              ],
+              "explain": {
+                "curious": "Some orbits look safe for millions of years, until two slow swings happen to line up.",
+                "science": "Two turning swings drift apart and together at the difference of their rates; from any start they are in line within half that beat."
+              },
+              "formula": "t = pi / abs(g - h)",
+              "inputs": {
+                "g": {
+                  "kind": "secular.rate",
+                  "name": "how fast one swing turns, in radians a year",
+                  "unit": "1"
+                },
+                "h": {
+                  "kind": "secular.rate",
+                  "name": "how fast the other does",
+                  "unit": "1"
+                }
+              },
+              "name": "How long two slow swings take to add up",
+              "outputs": {
+                "t": {
+                  "kind": "secular.years",
+                  "name": "the longest wait until they line up, in years",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9781139174817",
+                "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press",
+                "where": "section 7.4, a sum of modes"
+              }
+            },
+            "id": "sse.secular.line_up_time",
+            "inputs": [
+              {
+                "letter": "g",
+                "port": "rate"
+              },
+              {
+                "letter": "h",
+                "port": "other_rate"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "time"
+              }
+            ],
+            "references": [
+              "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
+            ],
+            "shown": "t = π/|g₁ − g₂|",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "sse.secular",
+        "format": "sse.formulas/1"
+      },
+      {
         "about": "How much of a world's starlight is taken by what passes in front of it (SH1): a body's disc covering the world's, and a ring's slant path.",
         "atoms": [
           {
@@ -58612,7 +59158,7 @@
                 }
               ],
               "explain": {
-                "curious": "Climb a giant's air and it cools until the air gets too thin to hold heat in; above that it stops cooling. That coldest point sets which gases can freeze into clouds at all: Saturn's is too warm for methane snow, Uranus's is not.",
+                "curious": "Climb a world's air and it cools until the air gets too thin to hold heat in; above that it stops cooling. That coldest point sets which gases can freeze into clouds at all: Saturn's is too warm for methane snow, Uranus's is not.",
                 "science": "A thin top layer of a grey atmosphere, heated from below by the outgoing radiation, settles at the skin temperature T_eff / 2^¼, with σ T_eff⁴ the heat sent out. The dry adiabat below cools until it meets it; above, the air is taken as isothermal."
               },
               "formula": "T = (F / (2 * sigma)) ^ (1/4)",
@@ -58628,11 +59174,11 @@
                   "unit": "W m-2 K-4"
                 }
               },
-              "name": "How cold the top of a giant's air gets",
+              "name": "How cold the top of the air gets",
               "outputs": {
                 "T": {
                   "kind": "atmosphere.skin_temperature",
-                  "name": "temperature of the thin air above the clouds",
+                  "name": "temperature of the thin air above the weather",
                   "unit": "K"
                 }
               },
@@ -61501,60 +62047,6 @@
               "Nastrom, G. D. and Gage, K. S. 1985, Journal of the Atmospheric Sciences 42, 950: a climatology of atmospheric wavenumber spectra observed by commercial aircraft. doi:10.1175/1520-0469(1985)042<0950:ACOAWS>2.0.CO;2"
             ],
             "shown": "A = 2^((1−p)/2)",
-            "version": "1.0.0"
-          },
-          {
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "T": 214.4285858896972,
-                  "Te": 255.0
-                }
-              ],
-              "explain": {
-                "curious": "Airliners cruise at the edge of this layer, at more than fifty below.",
-                "science": "Thin air above the weather soaks up heat from below and gives it off both up and down, so it settles at the temperature seen from space over the fourth root of two."
-              },
-              "formula": "T = Te * (1 / 2) ^ (1 / 4)",
-              "inputs": {
-                "Te": {
-                  "kind": "atmosphere.temperature",
-                  "name": "the temperature the world shines at, seen from space",
-                  "unit": "K"
-                }
-              },
-              "name": "How cold the top of the weather is",
-              "outputs": {
-                "T": {
-                  "kind": "atmosphere.temperature",
-                  "name": "the temperature above the weather",
-                  "unit": "K"
-                }
-              },
-              "source": {
-                "doi": "10.1017/CBO9780511780783",
-                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
-                "where": "the skin temperature of a grey atmosphere"
-              }
-            },
-            "id": "sse.weather.tropopause_temperature",
-            "inputs": [
-              {
-                "letter": "Te",
-                "port": "effective_temperature"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "T",
-                "port": "temperature"
-              }
-            ],
-            "references": [
-              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
-            ],
-            "shown": "T = T_eff / 2^¼",
             "version": "1.0.0"
           },
           {
@@ -86479,7 +86971,7 @@
         "range": null
       },
       {
-        "description": "temperature of the thin air above a giant's clouds, where it stops cooling with height (K)",
+        "description": "temperature of the thin air above the weather, where it stops cooling with height (K)",
         "dim": [
           0,
           0,
@@ -102572,6 +103064,146 @@
           0
         ],
         "id": "satellite.bulk_density",
+        "range": null
+      },
+      {
+        "description": "an angle, in radians",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.angle",
+        "range": null
+      },
+      {
+        "description": "one when no orbit is left, zero otherwise",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.lost",
+        "range": null
+      },
+      {
+        "description": "the inner orbit over the outer one",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.near_ratio",
+        "range": null
+      },
+      {
+        "description": "how fast an orbit slowly turns, in radians a year",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.rate",
+        "range": null
+      },
+      {
+        "description": "how much a world counts in the sum of angular momentum",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.weight",
+        "range": null
+      },
+      {
+        "description": "an orbit's stretch as Poincare's x, 0 for a circle",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.x",
+        "range": null
+      },
+      {
+        "description": "an orbit's stretch, counted so that angular momentum adds up: the square of Poincare's x, 0 for a circle and 2 for a fall to the star",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.x_squared",
+        "range": null
+      },
+      {
+        "description": "an orbit's tilt as Poincare's y, 0 for a flat one",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.y",
+        "range": null
+      },
+      {
+        "description": "an orbit's tilt, counted so that angular momentum adds up: the square of Poincare's y",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.y_squared",
+        "range": null
+      },
+      {
+        "description": "a time, in years",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "secular.years",
         "range": null
       },
       {

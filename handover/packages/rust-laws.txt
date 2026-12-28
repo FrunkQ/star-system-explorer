@@ -208,28 +208,7 @@ crates/sse-formation/src/growth.rs::grow
 crates/sse-formation/src/leftovers.rs::leftovers
 crates/sse-formation/src/lifeline.rs::new
 crates/sse-formation/src/pins.rs::solve
-crates/sse-formation/src/secular.rs::advance owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::build owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::canonical owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::evolve owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::grid_table owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::jacobi owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::laplace owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::lerp owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::pair_reach owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::reach owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::ring_on_ecc owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::ring_on_tilt owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::ring_potential owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::ring_terms owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::self_table owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::shares owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::tilt_reach owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::x_of_e owed RB6 2026-12-15
-crates/sse-formation/src/violent.rs::hill
-crates/sse-formation/src/violent.rs::stir
 crates/sse-formation/src/violent.rs::upheave
-crates/sse-formation/src/violent.rs::v_esc_earth
 crates/sse-formation/src/violent.rs::v_kep
 crates/sse-formation/src/violent.rs::v_kep_1au
 crates/sse-gravity/src/bend.rs::b_crit
@@ -432,7 +411,6 @@ crates/sse-nav/src/voyage.rs::parking_m
 crates/sse-nebula/src/lib.rs::planetary_fade_radius_m
 crates/sse-nebula/src/lib.rs::remnant_fades_after
 crates/sse-nebula/src/lib.rs::unit_vector
-crates/sse-nebula/src/lib.rs::white_dwarf_radius_m
 crates/sse-nebula/src/sky.rs::gather_lines
 crates/sse-nebula/src/sky.rs::region_seen
 crates/sse-nebula/src/sky.rs::seen
@@ -788,6 +766,7 @@ crates/sse-formation/src/history.rs plumbing 1 grew 2026-12-27: a straight line 
 crates/sse-formation/src/leftovers.rs plumbing 4 grew 2026-12-27: adding up the size law's weights (the weight is a block), and one object's draws
 crates/sse-formation/src/lifeline.rs plumbing 1 grew 2026-12-27: a bisection on the luminosity block
 crates/sse-formation/src/pins.rs plumbing 1 grew 2026-12-27: how near a world is to a pin, no law of nature
+crates/sse-formation/src/secular.rs plumbing 4 grew 2026-12-27: RB6b, reading a table, a kept table and its grid, solving a matrix, and a size and a direction as two parts
 crates/sse-formation/src/spectral.rs plumbing 3 grew 2026-12-27: reading the class table, and an even grid of samples
 crates/sse-formation/src/violent.rs plumbing 8 grew 2026-12-27: the books of an impact and a near miss (momentum and energy kept), even draws turned into angles, a solver for a pair of orbits
 crates/sse-kernel/src/cosmos.rs plumbing 7 grew 2026-12-27: clock to whole seconds; the laws are blocks
@@ -796,6 +775,7 @@ crates/sse-kernel/src/features.rs plumbing 3
 crates/sse-kernel/src/galaxy_light.rs plumbing 10
 crates/sse-kernel/src/galaxy_spin.rs plumbing 1 grew 2026-12-27: reads the kept books and runs their flow; the laws are blocks
 crates/sse-kernel/src/living.rs plumbing 1
+crates/sse-kernel/src/orbits.rs plumbing 1 grew 2026-12-27: the direction of a place on an ellipse, read off its two axes (geometry)
 crates/sse-kernel/src/survey.rs plumbing 1
 crates/sse-nav/src/ascent.rs plumbing 5 grew 2026-12-27: how fast a place on a turning ball goes and the way through its air (geometry), a round face's width, reading between table rows, and the search over trial climbs; every law of the climb is a block (sse.launch.*)
 crates/sse-nav/src/build.rs plumbing 1

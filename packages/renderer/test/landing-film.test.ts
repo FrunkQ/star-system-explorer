@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { DescentPlan, DescentSample } from "../../ui-contract/src/index.ts";
-import { craftLight, craftUp, cutAt, cutFilm, descentTrack, eyeLevel, FILM_CAMERAS, filmClock, filmPlace, filmShake, filmStart, rideAt, rockNow, rocked, filmTime, filmView, flownAt, gatesAhead, LANDING_FILM, playOn, playRate, telemetryAt, toTouchdown, type FilmPlace } from "../src/index.ts";
+import { craftLight, craftUp, cutAt, cutFilm, descentTrack, eyeLevel, FILM_CAMERAS, filmClock, filmPlace, filmShake, filmStart, rideAt, rockNow, rocked, filmTime, filmView, flownAt, gatesAhead, LANDING_FILM, playOn, playRate, shotShare, telemetryAt, toTouchdown, type FilmPlace } from "../src/index.ts";
 
 const R = 6.371e6;
 /** An invented descent: 2,000 km of glide from 120 km, heating that peaks a third of the way down, then a parachute. */
@@ -77,6 +77,26 @@ test("every camera sees the craft or, aboard, the ground ahead, from above the g
       assert.ok(seen > Math.cos((v.fov_deg * Math.PI) / 360), `${camera} at ${t} s has the craft in the picture`);
     }
   }
+});
+
+test("a camera held all the way down never jumps where the film would cut", () => {
+  const { cuts, clock } = film(100);
+  const looks = (choice: string, u: number) => {
+    const t = filmTime(clock, u);
+    // The same place each time, so only the camera's own drift is seen.
+    const place: FilmPlace = { at: [0, 0, 5e4], height_m: 10, heading: [1, 0, 0], radius_m: R, stand: [0, 0, 2], ground: () => 0 };
+    return filmView("outside", place, shotShare(choice, cutAt(cuts, t), u)).forward;
+  };
+  const most = (choice: string) => {
+    let far = 0;
+    for (let i = 1; i <= 1000; i++) {
+      const [a, b] = [looks(choice, (i - 1) / 1000), looks(choice, i / 1000)];
+      far = Math.max(far, Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
+    }
+    return (far * 180) / Math.PI;
+  };
+  assert.ok(most("outside") < 0.1, `held: ${most("outside")} degrees in one step`);
+  assert.ok(most("film") > 10, "the film's own shots start afresh at each cut");
 });
 
 test("the craft falls base first and stands up as it slows; a jolt shakes the view", () => {

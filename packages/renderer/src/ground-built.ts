@@ -8,6 +8,7 @@
 //   a wreck lies along the ground on its side, sunk a little, turned and rolled by a draw keyed to its address.
 // Its own light parts are lamps in the one light system. Pure numbers in this file but for `createBuilt`, which the
 // surface's GPU path (gpu-surface.ts `setBuilt`) draws with the lander's own paint hooks.
+import { createWireShapes, wireAskKey, type WireAsk } from "./gpu-wire-shapes.ts";
 import { lineRgb } from "./line-colour.ts";
 import { lightsSetting, runningLights } from "./running-lights.ts";
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, SphereGeometry, Vector3, LineSegments } from "three";
@@ -659,7 +660,8 @@ export interface BuiltOnGround {
    * `library` gives the wall panels over their paint (absent: plain). `soil` is the bare ground's own reflectance there, for what is heaped up from it; absent: a plain brown. */
   set(things: readonly { thing: BuiltThing; stand: BuiltStand }[], lamp: { lit: boolean; rgb: readonly number[]; r_m: (flux_lm: number) => number }, soil?: V3 | null, library?: Library | null): void;
   /** `t_s` is the lamps' clock, for those that flash; null: steady. */
-  place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null): void;
+  /** `wire`: which Wireframe look, in that style. */
+  place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null, wire?: WireAsk): void;
   dispose(): void;
 }
 
@@ -740,8 +742,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   const ink = new MeshBasicNodeMaterial();
   ink.colorNode = paint.ink;
   const { paper, inkLine } = chartMaterials(paint);
-  const inkWire = new MeshBasicNodeMaterial({ wireframe: true });
-  inkWire.colorNode = paint.ink;
+  const wires = createWireShapes(paint.wire);
   const ball = new SphereGeometry(1, 8, 6);
   // One geometry per design, however many of it stand here.
   const footGeom = (f: { positions: number[]; normals: number[]; indices: number[] }) => {
@@ -883,7 +884,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       const used = new Set(things.map((t) => t.thing.model));
       for (const [m, g] of geoms) if (!used.has(m)) ([g.body, g.foot, ...g.formed].forEach((b) => b && (disposeWireEdges(b), b.dispose())), geoms.delete(m));
     },
-    place(eye, l, t_s = null) {
+    place(eye, l, t_s = null, wire = { look: "lines" }) {
       for (const b of beats.values()) b.on.value = flashAt(b.l.flash_s, t_s, b.l.lit);
       for (const { root, origin } of at) root.position.set(origin[0] - eye[0], origin[1] - eye[1], origin[2] - eye[2]);
       // A floodlight's face is bright only to an eye in its beam: from behind or beside, what shows is the light its glass
@@ -892,19 +893,23 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
         const d: V3 = [eye[0] - b.at[0], eye[1] - b.at[1], eye[2] - b.at[2]];
         b.mesh.scale.setScalar(b.r_m * Math.sqrt(faceShare(b.l, b.aim, norm(d))));
       }
-      if (l !== look) {
-        look = l;
+      const now = l === "wireframe" ? `${l}|${wireAskKey(wire)}` : l;
+      if (now !== look) {
+        look = now;
         for (const g of glazed) g.visible = l === "true";
         for (const p of parts) {
-          p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : p.mesh.geometry === ball ? ink : paper;
-          if (p.mesh.geometry !== ball) outline(p, inkLine, l === "3d");
+          const round = p.mesh.geometry === ball;
+          if (!round) outline(p, inkLine, l === "3d");
+          if (l === "wireframe") wires.show(p.mesh, wire);
+          else wires.leave(p.mesh, l === "true" ? p.lit : round ? ink : paper);
         }
       }
     },
     dispose() {
       for (const g of geoms.values()) for (const x of [g.body, g.foot, ...g.formed]) if (x) (disposeWireEdges(x), x.dispose());
-      for (const m of [...formedMats.values(), whole, burnt, footing, pane, lampMat, ink, paper, inkLine, inkWire, ...[...beats.values()].map((b) => b.mat)]) m.dispose();
+      for (const m of [...formedMats.values(), whole, burnt, footing, pane, lampMat, ink, paper, inkLine, ...[...beats.values()].map((b) => b.mat)]) m.dispose();
       ball.dispose();
+      wires.dispose();
     },
   };
 }

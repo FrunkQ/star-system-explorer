@@ -1599,11 +1599,13 @@ pub(crate) fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::A
 
 /// The blocks the kernel adds to the library: the logic set (J2:
 /// `logic.*`, `world.*`, `chance.*`) and the code blocks of crates above
-/// the physics (CB2: the climate's stages, `sse.climate.*`; RB6w: the
-/// weather's, `sse.weather.*`).
+/// the physics (CB2: the climate's stages, `sse.climate.*`; RB6c:
+/// formation's, `sse.formation.*` and `sse.secular.*`; RB6w: the weather's,
+/// `sse.weather.*`).
 pub(crate) fn kernel_blocks(r: &mut sse_flow::AtomRegistry) {
     sse_logic::register(r);
     sse_climate::stages::register(r);
+    sse_formation::stages::register(r);
     sse_weather::stages::register(r);
 }
 
@@ -3154,7 +3156,7 @@ impl Kernel {
         check_fact(facts, &edit.field, &v)?;
         let set = BTreeMap::from([(a, BTreeMap::from([(edit.field.clone(), v)]))]);
         let t = UniverseTime::seconds(edit.occurred_at_s);
-        author::seal(EventBody {
+        let mut body = EventBody {
             evidence: author::evidence(edit.impossible),
             ..author_event(
                 kinds::AUTHORED_SET,
@@ -3163,7 +3165,9 @@ impl Kernel {
                 set,
                 Publisher::new("gm", "edit", "1"),
             )
-        })
+        };
+        motion::hand_over(&u.chronicle, &mut body, edit.occurred_at_s);
+        author::seal(body)
     }
 
     /// `withdraw` and `restore`: the authored `withdrawn` mark on one
@@ -3297,13 +3301,15 @@ impl Kernel {
         hosts_ok(&latest.facts, &set).map_err(|m| err("bad_host", m))?;
         let t = UniverseTime::seconds(at_s);
         let subject: Vec<Address> = set.keys().cloned().collect();
-        let ev = author::seal(author_event(
+        let mut body = author_event(
             kinds::AUTHORED_SET,
             t,
             u.chronicle.next_stamp(),
             set,
             Publisher::new("gm", "withdraw", "1"),
-        ))?;
+        );
+        motion::hand_over(&u.chronicle, &mut body, at_s);
+        let ev = author::seal(body)?;
         let id = u
             .chronicle
             .append(ev)
@@ -3333,6 +3339,11 @@ impl Kernel {
                         "missing_input",
                         if sse_climate::stages::is_world_kind(&fi.kind) {
                             format!("{} reads a world's climate: say which world", flow.doc.id)
+                        } else if fi.kind == sse_formation::stages::MANIFEST_KIND {
+                            format!(
+                                "{} reads how a star system was made: say which system",
+                                flow.doc.id
+                            )
                         } else {
                             format!("input {} ({}) can't be given here", fi.name, fi.kind)
                         },
@@ -3389,12 +3400,18 @@ impl Kernel {
             return Ok(WorldGiven::new());
         };
         // A flow that is not in force yet (a draft of one) reads a climate.
-        let (mut climate, mut numbers) = (false, std::collections::BTreeSet::new());
+        let (mut climate, mut formed) = (false, false);
+        let mut numbers = std::collections::BTreeSet::new();
         for (flow, given) in asked {
             match self.stack.as_ref().and_then(|(_, fs)| fs.get(flow)) {
-                None => climate = true,
+                None => (climate, formed) = (true, w.system.is_some()),
                 Some(f) => {
-                    climate |= f.doc.inputs.iter().any(|i| !i.is_number());
+                    let mut records = f.doc.inputs.iter().filter(|i| !i.is_number());
+                    let made = |i: &sse_flow::flow::FlowInputDoc| {
+                        i.kind == sse_formation::stages::MANIFEST_KIND
+                    };
+                    formed |= records.clone().any(made);
+                    climate |= records.any(|i| !made(i));
                     numbers.extend(
                         f.doc
                             .inputs
@@ -3412,7 +3429,31 @@ impl Kernel {
         if climate {
             out.extend(self.climate_given(w, at_s)?);
         }
+        if let (true, Some(system)) = (formed, &w.system) {
+            out.extend(self.formation_given(system)?);
+        }
         Ok(out)
+    }
+
+    /// RB6c: what a generated star system was formed from, for a flow that
+    /// asks. An authored system was not formed, so it gives nothing.
+    fn formation_given(&mut self, system: &str) -> Result<WorldGiven, Response> {
+        let a: Address = system
+            .parse()
+            .map_err(|e| err("bad_address", format!("{e}")))?;
+        let u = self
+            .universe
+            .as_mut()
+            .ok_or_else(|| err("no_universe", "open a universe first"))?;
+        u.ensure_run(system, &a)?;
+        let Some(run) = u.runs.get(system) else {
+            return Ok(WorldGiven::new());
+        };
+        let m = sse_flow::Val::held(run.history.manifest.clone());
+        Ok(BTreeMap::from([(
+            sse_formation::stages::MANIFEST_KIND.to_string(),
+            m,
+        )]))
     }
 
     fn climate_given(&mut self, w: &FlowWorld, at_s: Option<i64>) -> Result<WorldGiven, Response> {

@@ -90,10 +90,10 @@ pub fn made_share(s: &WeatherSettings, c: &Conditions, name: &str) -> f64 {
         .fold(0.0, f64::max)
 }
 
-/// The temperature above the weather, K (`sse.weather.tropopause_temperature`).
+/// The temperature above the weather, K (`sse.weather.skin_temperature`, the one block for it on every world).
 pub fn tropopause_k(c: &Conditions) -> f64 {
-    sse_physics::run("sse.weather.tropopause_temperature", &[c.t_eff_k()])
-        .map_or(f64::NAN, |v| v[0])
+    let out_w_m2 = crate::eddies::heat_out_w_m2(c);
+    sse_physics::run("sse.weather.skin_temperature", &[out_w_m2]).map_or(f64::NAN, |v| v[0])
 }
 
 // plumbing: walks up step by step; the vapour's pressure is a block (`sse.weather.vapour_pressure_aloft`), the lapse and the vapour curve are the climate's laws.

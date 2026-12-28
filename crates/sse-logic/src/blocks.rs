@@ -593,7 +593,7 @@ pub fn to_cbor(v: &Val) -> Option<C> {
         Val::Flag(b) => C::Bool(*b),
         Val::Choice(t) | Val::Ref(t) | Val::Text(t) => C::Text(t.clone()),
         Val::List(l) => C::Array(l.iter().map(to_cbor).collect::<Option<_>>()?),
-        Val::Record(_) => return None,
+        Val::Record(_) | Val::Held(_) => return None,
     })
 }
 
