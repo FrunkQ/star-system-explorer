@@ -302,7 +302,7 @@ pub(crate) fn lay_on(state: &State, stars: &mut [StarSystem]) {
             s.drawn = Some(Arc::new(
                 rows.iter()
                     .map(|(t, mass, older)| DrawnAt {
-                        at_s: birth + t * MYR_S,
+                        at_s: m::round(birth + t * MYR_S) as i64,
                         mass_msun: mass * k,
                         older_s: older * MYR_S,
                     })

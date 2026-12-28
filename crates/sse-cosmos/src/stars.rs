@@ -312,7 +312,7 @@ pub struct StarSystem {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct DrawnAt {
     /// Seconds on the galaxy's own line.
-    pub at_s: f64,
+    pub at_s: i64,
     pub mass_msun: f64,
     /// Its age on the line of a star of that mass, less its age from birth, seconds.
     pub older_s: f64,
@@ -323,14 +323,16 @@ impl StarSystem {
     /// older than its age from birth a star of that mass is read; None where
     /// nothing has drawn on it by then.
     // plumbing: a straight line between two kept rows.
-    fn drawn_to(&self, at: f64) -> Option<(f64, f64)> {
+    fn drawn_to(&self, at: i64) -> Option<(f64, f64)> {
         let r = self.drawn.as_ref().filter(|r| r.len() > 1)?;
         if at <= r[0].at_s {
             return None;
         }
         let i = r.partition_point(|x| x.at_s <= at).clamp(1, r.len() - 1);
         let (a, b) = (r[i - 1], r[i]);
-        let u = ((at - a.at_s) / (b.at_s - a.at_s)).min(1.0);
+        let into = at.saturating_sub(a.at_s) as f64;
+        let long = b.at_s.saturating_sub(a.at_s).max(1) as f64;
+        let u = (into / long).min(1.0);
         Some((
             a.mass_msun + (b.mass_msun - a.mass_msun) * u,
             a.older_s + (b.older_s - a.older_s) * u,
@@ -1238,7 +1240,7 @@ impl<'a> Stars<'a> {
     pub fn at(&self, s: &StarSystem, t_myr: f64) -> SystemAt {
         let t = t_myr;
         let age = t / 1000.0 - s.birth_gyr;
-        let (mass, age) = match s.drawn_to(t * crate::pushed::MYR_S) {
+        let (mass, age) = match s.drawn_to(m::round(t * crate::pushed::MYR_S) as i64) {
             Some((mass, older)) => (mass, age + older / crate::pushed::MYR_S / 1000.0),
             None => (s.mass_msun, age),
         };
