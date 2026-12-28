@@ -127,4 +127,5 @@ Alex: "and yeah... an x-years later...". The cards at Tau Ceti were dated 26 yea
 - **A set that tells a story** says so (`story: true`, any pack's), and the wall and the opened card then say how long after the one before each card is. It is read from the cards' dates (`laterThan`, `postcard-sets.ts`), never written by hand; less than an hour is not said.
 - **The light**: the ships' cards at Tau Ceti stand round one point of Adrian's year, so the pictures are framed as they were. The number of days there is ours.
 - **The beetle's card** moved to the start, where it is taken: over Earth, before she leaves.
+- **Taken again on the new air** (28 Dec): every card, on the build that ages worlds' air and seas. Adrian is still green with dark red streaks, in a new pattern; Erid, both systems and the three flown cards look as they did, and her flights take as long. A card names the pack's version, so all sixteen now say 0.2.4.
 - What a star's age means on the time bar is another thread's ("Label star age on the time bar").
