@@ -198,6 +198,24 @@ fn web_variance_matches_the_spectrum_at_three_scales() {
     assert!(c1 > c2 && c2 > c3 && c1 > 0.8 && c3.abs() < 0.3);
 }
 
+/// What a cache remembers changes no value: places read one after another,
+/// near and far, in and across cells, and with two depths of web, read as each
+/// does with nothing remembered.
+#[test]
+fn a_remembered_cell_reads_the_same() {
+    let (_, w) = web(4);
+    let mut cache = Cache::default();
+    for p in &points(40) {
+        for step in [0.0, 0.3, -0.3, 6.0, 0.0] {
+            let x = [p[0] + step, p[1] - step, p[2] + 0.5 * step];
+            let fresh = w.tidal(&mut Cache::default(), x, 3);
+            assert_eq!(w.tidal(&mut cache, x, 3), fresh);
+            let fresh = w.tide_smoothed(&mut Cache::default(), x, 9.0);
+            assert_eq!(w.tide_smoothed(&mut cache, x, 9.0), fresh);
+        }
+    }
+}
+
 #[test]
 fn t_web_fractions_match_a_gaussian_field() {
     // Doroshkevich 1970: for a Gaussian field and threshold 0, voids and knots

@@ -209,7 +209,13 @@ fn kernel_variance_1d() -> f64 {
 #[derive(Default)]
 pub struct Cache {
     values: BTreeMap<(u32, i64, i64, i64), f64>,
+    /// The 64 values round the last place read, by octave: a tide reads
+    /// nineteen places a fraction of a cell apart.
+    last: Vec<Option<Block>>,
 }
+
+/// The corner of a place's lattice cell, and the values round it.
+type Block = ([i64; 3], [f64; 64]);
 
 impl Web {
     pub fn new(
@@ -308,20 +314,25 @@ impl Web {
             base[d] = f as i64;
             w[d] = cr_weights(u - f);
         }
-        let mut v = 0.0;
-        for a in 0..4 {
-            for b in 0..4 {
-                for c in 0..4 {
-                    let l = self.lattice(
-                        cache,
-                        j,
-                        base[0] + a as i64 - 1,
-                        base[1] + b as i64 - 1,
-                        base[2] + c as i64 - 1,
-                    );
-                    v += w[0][a] * w[1][b] * w[2][c] * l;
+        let k = j as usize;
+        if cache.last.len() <= k {
+            cache.last.resize(k + 1, None);
+        }
+        let near = match cache.last[k] {
+            Some((at, near)) if at == base => near,
+            _ => {
+                let mut near = [0.0; 64];
+                for (i, l) in near.iter_mut().enumerate() {
+                    let [a, b, c] = [i >> 4, i >> 2 & 3, i & 3].map(|q| q as i64 - 1);
+                    *l = self.lattice(cache, j, base[0] + a, base[1] + b, base[2] + c);
                 }
+                cache.last[k] = Some((base, near));
+                near
             }
+        };
+        let mut v = 0.0;
+        for (i, l) in near.iter().enumerate() {
+            v += w[0][i >> 4] * w[1][i >> 2 & 3] * w[2][i & 3] * l;
         }
         v
     }
