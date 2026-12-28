@@ -74,12 +74,13 @@ export class CraftModels {
     // A craft never put in a state is in its design's first; the point a spin turns about is the kernel's sum.
     const states = withFloors(JSON.parse(JSON.stringify(named?.design.states ?? [])) as ShipState[], placeBuild(plain, palette).placed);
     const now = states.find((s) => s.id === state) ?? states[0];
-    // Its engines' light is the kernel's too, from what each throws out.
-    const burns = plain.parts.some((p) => palette.parts.find((q) => q.id === p.part)?.kind === "engine");
-    const sums = now?.spin || now?.sections?.length || burns ? await session.shipSums({ build: plain, ...(states.length ? { states } : {}) }).catch(() => null) : null;
+    // Its engines' light is the kernel's too, from what each throws out, and so is what keeps its tanks cold and its cabins warm.
+    const warm = plain.parts.some((p) => ["engine", "habitat", "radiator", "store", "tank"].includes(palette.parts.find((q) => q.id === p.part)?.kind ?? ""));
+    const sums = now?.spin || now?.sections?.length || warm ? await session.shipSums({ build: plain, ...(states.length ? { states } : {}) }).catch(() => null) : null;
     const model = spaceModel(named ? asDesigned(plain, named.design) : plain, palette, w.skin, [w.looks], now ? { state: now, turns: turnsSummed(sums?.ok ? sums.sums.states : [])[now.id] } : null);
     const jets = sums?.ok ? sums.sums.jets : undefined;
-    const m = model && jets?.length ? { ...model, jets } : model;
+    const skins = sums?.ok ? sums.sums.skins : undefined;
+    const m = model ? { ...model, ...(jets?.length ? { jets } : {}), ...(skins?.length ? { skins } : {}) } : model;
     if (m) this.#from.set(m, plain);
     return m;
   }

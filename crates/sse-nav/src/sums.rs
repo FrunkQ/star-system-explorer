@@ -210,6 +210,8 @@ pub struct DesignRules {
     pub cargo: CargoRule,
     pub radiator: RadiatorRule,
     #[serde(default)]
+    pub tanks: crate::skins::TankRule,
+    #[serde(default)]
     pub drive_heat: Vec<DriveHeat>,
 }
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
