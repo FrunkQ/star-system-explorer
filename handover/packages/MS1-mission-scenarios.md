@@ -16,5 +16,5 @@ A pack carries a plan as `provides.other.scenarios` (`sse.scenario/1`): words, t
 
 ## Owed
 
-- The players' ledger went from 20 stills to 21 for this screen, on Alex's yes (28 Dec 2026, card cmsg_01GfHXPYo5jriztTyorb19BHHkVprWGEysBNs113YdPyDy). Draw it live for players once its figures can be changed.
+- The screen is never sent to players (Alex, 28 Dec 2026, cmsg_01GfHXPYo5jriztTyorb19BH6jnHdDW3fb63FjMhxhnL1J: "These screens are for someone in explore or creat mode to play with and they can always run a mission through a playe screen"), so the ledger's GM tools go from 12 to 13 and its stills stay at 20.
 - Dark theme not looked at on this screen.

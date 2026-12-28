@@ -1,8 +1,8 @@
 {
  "about": "GM screens players cannot draw live yet (still), tools never sent (gm), and stills that show the GM's own view whatever See as says (own_view), tests/ui/players-reach.test.ts. Goes down, never up.",
- "still": 21,
- "gm": 12,
- "own_view": 21,
+ "still": 20,
+ "gm": 13,
+ "own_view": 20,
  "files": {
   "still": [
    "packages/shell/src/documents/black-hole.gm.json",
@@ -21,7 +21,6 @@
    "packages/shell/src/documents/scale-galaxy.gm.json",
    "packages/shell/src/documents/scale-systems.gm.json",
    "packages/shell/src/documents/scale-web.gm.json",
-   "packages/shell/src/documents/scenarios.gm.json",
    "packages/shell/src/documents/sector.gm.json",
    "packages/shell/src/documents/stories.gm.json",
    "packages/shell/src/documents/voyages.gm.json",
@@ -33,6 +32,7 @@
    "packages/shell/src/documents/packs.gm.json",
    "packages/shell/src/documents/physics.gm.json",
    "packages/shell/src/documents/reference.gm.json",
+   "packages/shell/src/documents/scenarios.gm.json",
    "packages/shell/src/documents/screens.gm.json",
    "packages/shell/src/documents/ship-builder.gm.json",
    "packages/shell/src/documents/small-designer.gm.json",
@@ -58,7 +58,6 @@
    "packages/shell/src/documents/scale-galaxy.gm.json",
    "packages/shell/src/documents/scale-systems.gm.json",
    "packages/shell/src/documents/scale-web.gm.json",
-   "packages/shell/src/documents/scenarios.gm.json",
    "packages/shell/src/documents/sector.gm.json",
    "packages/shell/src/documents/stories.gm.json",
    "packages/shell/src/documents/voyages.gm.json",

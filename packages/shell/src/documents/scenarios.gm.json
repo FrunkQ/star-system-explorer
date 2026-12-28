@@ -7,7 +7,7 @@
   "vocab": "physics",
   "id": "sse.workspace.gm.scenarios",
   "label": "Mission scenarios",
-  "players": {"seat": "still"},
+  "players": {"seat": "gm", "why": "Mission scenarios is for planning; run the mission and players see it on their own screens.", "instead": "sse.workspace.gm"},
   "items": [
     {
       "view": "sse.view.scenarios",
