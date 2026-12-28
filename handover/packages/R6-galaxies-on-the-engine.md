@@ -427,7 +427,8 @@ stars per pc² both times, so it is not more stars but younger ones:
 | Thin disc's height, pc | 300 | 272 |
 
 Gas now lands further out and later, so the outer disc makes its stars late. It is the fault behind the two iron checks (too few
-stars early, too many now) and goes with it.
+stars early, too many now) and goes with it. Alex let it through on 28 Dec 2026 as a logged miss: no more than 1.8 times the real
+count, back to 1.5 with the next galaxy package (fudge row `AM2-late-sky`).
 
 **Examples picked again**, as galaxies are redrawn: in `galaxy_tails_tests.rs` one with tails, one quiet with a small galaxy still
 circling, and one with a dwarf whole in its tail. The property each holds is unchanged.
