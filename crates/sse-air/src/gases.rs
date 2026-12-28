@@ -79,11 +79,11 @@ fn dissolves(id: &str, water_full: &[f64], critical_k: f64) -> Result<Option<Dis
         return Err(bad());
     };
     let hot = row["form"] == "hot";
-    let law = sse_physics::law(if hot {
-        "sse.ocean.gas_in_hot_water"
+    let law = if hot {
+        sse_physics::law("sse.ocean.gas_in_hot_water")?
     } else {
-        "sse.ocean.gas_in_cool_water"
-    })?;
+        sse_physics::law("sse.ocean.gas_in_cool_water")?
+    };
     let mut henry = vec![];
     for k in COLD_K..=WARM_K {
         let t = (k as f64).clamp(from, to);
