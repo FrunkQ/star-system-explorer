@@ -14,10 +14,10 @@ use sse_chronicle::{Chronicle, Publisher, State as ChronicleState, UniverseTime}
 use sse_core::time::Instant;
 use sse_core::{cbor::Value, Address};
 use sse_nav::flightlog::{
-    elements_from_state, heading_frame, push_direction, Course, Ephemeris, FlightLog, LogEvent,
-    Mark, MountSettings, Piece, State, What,
+    adrift_at, elements_from_state, heading_frame, push_direction, Course, Ephemeris, FlightLog,
+    LogEvent, Mark, MountSettings, Piece, State, What,
 };
-use sse_nav::flightplan::{called_off, solve_leg, CalledOff, Lenient};
+use sse_nav::flightplan::{called_off, solve_leg, star_place, CalledOff, Lenient};
 use sse_nav::kepler::{add, cross, dot, lambert, norm, scale, sub, V3};
 use sse_nav::pair::{End, Made, Pair, Ramp, Stands};
 use sse_record::flights::{self, Entry, FlightDraft, FlightEntry};
@@ -345,6 +345,31 @@ fn draft(construct: &Address, entry: Entry, body: String, also: Vec<Address>) ->
     }
 }
 
+/// Where a craft between the stars is at `t_s`, parsecs, how fast it goes, km/s, and the systems it was flying between.
+/// None faster than light, and on a leg that gives no places.
+fn between_stars(p: &Piece, t_s: i64) -> Option<(V3, V3, Option<String>, Option<String>)> {
+    match &p.state {
+        State::Adrift {
+            at_pc,
+            v_km_s,
+            epoch_s,
+            from,
+            to,
+        } => Some((
+            adrift_at(at_pc, v_km_s, *epoch_s, t_s),
+            *v_km_s,
+            from.clone(),
+            to.clone(),
+        )),
+        State::BetweenStars { leg } if called_off(leg, p, t_s).is_none() => {
+            let (at, v) = star_place(leg, p, t_s)?;
+            let name = |k: &str| leg[k].as_str().map(str::to_string);
+            Some((at, v, name("from"), name("to")))
+        }
+        _ => None,
+    }
+}
+
 /// Write a release into the flight logs (design 6.2): a `split` event on the
 /// carrier's log naming the released construct, and the released
 /// construct's first free piece, seeded from the compound root's state at
@@ -393,10 +418,8 @@ pub(crate) fn on_release(
     } else {
         push
     };
-    let seeded_as = |stood: Option<&Stood>, r: V3, v: V3, mu: f64, around: &str| -> Option<State> {
-        let at_body = eph
-            .and_then(|e| e.body(around, Instant::seconds(at_s)))
-            .map_or([0.0; 3], |(b, _, _)| b);
+    // Where it is let go and how fast, with its share of the push, about the world at `at_body`.
+    let let_go = |stood: Option<&Stood>, r: V3, v: V3, at_body: V3| -> (V3, V3) {
         let from = stood.and_then(|s| Some((s, heading_frame(s.of.word(), r, v, at_body)?)));
         let (r, v, d) = match from {
             Some((s, (axes, turning))) => {
@@ -410,11 +433,16 @@ pub(crate) fn on_release(
             None => (r, v, push_direction(place, r, v)),
         };
         let share = stood.map_or(1.0, |s| s.push_share);
-        elements_from_state(r, add(v, scale(d, push * share)), mu, at_s).map(|elements| {
-            State::Orbit {
-                around: around.to_string(),
-                elements,
-            }
+        (r, add(v, scale(d, push * share)))
+    };
+    let seeded_as = |stood: Option<&Stood>, r: V3, v: V3, mu: f64, around: &str| -> Option<State> {
+        let at_body = eph
+            .and_then(|e| e.body(around, Instant::seconds(at_s)))
+            .map_or([0.0; 3], |(b, _, _)| b);
+        let (r, v) = let_go(stood, r, v, at_body);
+        elements_from_state(r, v, mu, at_s).map(|elements| State::Orbit {
+            around: around.to_string(),
+            elements,
         })
     };
     // Let go from a line, its carrier goes its own way as well.
@@ -449,13 +477,31 @@ pub(crate) fn on_release(
                 _ => None,
             }
         }
-        (
-            s @ (State::Landed { .. }
-            | State::Aloft { .. }
-            | State::BetweenStars { .. }
-            | State::Adrift { .. }),
-            _,
-        ) => Some(s.clone()),
+        // Between the stars the engines are its carrier's: let go, it drifts on from there as fast as they were going.
+        (s @ (State::BetweenStars { .. } | State::Adrift { .. }), _) => {
+            Some(match between_stars(&piece, at_s) {
+                Some((at_pc, v_km_s, from, to)) => {
+                    // The metres it stood off its carrier are far below what a place in parsecs can say.
+                    let r = scale(at_pc, sse_core::sheet::PC);
+                    let (_, v) = let_go(stood, r, scale(v_km_s, 1000.0), [0.0; 3]);
+                    State::Adrift {
+                        at_pc,
+                        v_km_s: scale(v, 1e-3),
+                        epoch_s: at_s,
+                        from,
+                        to,
+                    }
+                }
+                // Faster than light, or on a leg that gives no places.
+                None => {
+                    notes.push(format!(
+                        "{carrier} has no place between the stars that {carried} could drift on from at that second, so {carried} goes along on its leg"
+                    ));
+                    s.clone()
+                }
+            })
+        }
+        (s @ (State::Landed { .. } | State::Aloft { .. }), _) => Some(s.clone()),
         _ => None,
     };
     let Some(state) = state else {

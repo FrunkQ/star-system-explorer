@@ -1038,7 +1038,7 @@ pub(crate) fn star_progress(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Opt
 /// in the galaxy frame of the star map (parsecs, km/s): the share flown laid
 /// along the straight line between the leg's ends (`from_pc`, `to_pc`). None
 /// for a jump, and for a leg that does not say where its ends are.
-pub(crate) fn star_place(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option<(V3, V3)> {
+pub fn star_place(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option<(V3, V3)> {
     if let Some(l) = leaves_of(leg) {
         return from_drift(leg, &l, p, t_s).map(|x| (x.2, x.3));
     }

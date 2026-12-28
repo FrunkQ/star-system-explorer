@@ -64,3 +64,13 @@ The record rounded a line's dates too: a number that reaches a fact by way of JS
 Getting the Grand Zoom ready from the cosmic web, on a cloud machine with no graphics card: 234 s before, 183 s after,
 about 80 s of it kernel sums. Before AM2 the same galaxy sum was already 19 s, so there is more to win in the galaxies'
 own history. PR 1423 speeds up the web's share.
+
+## Let go between the stars (28 Dec 2026, with VS1 in)
+
+`release_construct` on a carrier between the stars used to copy its whole leg, so the craft let go braked and arrived with
+it. It now drifts on: an `Adrift` piece from the carrier's place, at the speed it had then and its own push
+(`between_stars`, `on_release` in `flights.rs`). From there it can be given burns of its own (YD16). The carrier's flight is
+not touched. Faster than light, or on a leg with no places, it goes along as before, and a note says so.
+
+Not seen on screen yet. The few metres between two craft are lost in a place told in parsecs, so a close view of them
+parting there needs the picture to keep that offset itself.
