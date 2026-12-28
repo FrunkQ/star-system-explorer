@@ -16,5 +16,5 @@ A pack carries a plan as `provides.other.scenarios` (`sse.scenario/1`): words, t
 
 ## Owed
 
-- The players' ledger (`tests/ui/players-reach.test.ts`) allows 20 screens sent as stills; this is the 21st. Raise it by one, or draw the screen live for players: Alex's choice.
+- The players' ledger went from 20 stills to 21 for this screen, on Alex's yes (28 Dec 2026, card cmsg_01GfHXPYo5jriztTyorb19BHHkVprWGEysBNs113YdPyDy). Draw it live for players once its figures can be changed.
 - Dark theme not looked at on this screen.
