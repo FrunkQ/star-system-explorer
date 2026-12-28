@@ -20,7 +20,7 @@ const DAY = 86400;
 test("a ship taken up by the party keeps the flight its log has it on", async () => {
   const k = nodeKernel();
   try {
-    const packs: PackDoc[] = ["packs/base-physics/pack.json", "packs/base-nav/pack.json"].map(json);
+    const packs: PackDoc[] = ["packs/base-physics/pack.json", "packs/base-nav/pack.json", "packs/base-manifest/pack.json"].map(json);
     const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "kestrel reach campaign" }, packs, k.scratch);
     const a = await s.adopt({ import_v3: readFileSync(new URL("tests/fixtures/v3/synthetic-sol.json", root), "utf8") });
     assert.ok(a.ok);
@@ -36,10 +36,10 @@ test("a ship taken up by the party keeps the flight its log has it on", async ()
     const t0 = 0;
     // No log: it is at the place its address says.
     assert.deepEqual(await whereShipIs(s, SHIP, SYS, t0), { at: EARTH });
-    const leg = (from: string, to: string, from_s: number, days: number) => ({ from_s, to_s: from_s + days * DAY, mark: "planned", state: { kind: "course", course: { kind: "planned", course: { from, to, course: "torch", wait_days: 2, home_days: days, means: "course" } } } }) as Json;
+    const leg = (from: string, to: string, from_s: number, days: number) => ({ from_s, to_s: from_s + days * DAY, mark: "planned", state: { kind: "course", course: { kind: "planned", course: { from, to, course: "torch", wait_days: 2, home_days: days, means: "course" } } }, tanks: { "fuel.propellant": from === EARTH ? 40000 : 30000 } }) as Json;
     const flown = await flyParty(s, { party: { ship: SHIP, name: "Kite", nav: { accel_g: 1 } }, legs: [leg(EARTH, MARS, t0, 12), leg(MARS, EARTH, t0 + 12 * DAY, 12)], where: { system: SYS }, at_s: t0, stops: [MARS, EARTH] });
     assert.ok(flown.ok, JSON.stringify(flown));
-    const as = ({ legs, ...f }: NonNullable<ReturnType<typeof flightInLog>>) => ({ ...f, legs: legs.map(({ from, to, from_s, leave_s, to_s, course }) => ({ from, to, from_s, leave_s, to_s, course })) });
+    const as = ({ legs, ...f }: NonNullable<ReturnType<typeof flightInLog>>) => ({ ...f, legs: legs.map(({ from, to, from_s, leave_s, to_s, course, tanks }) => ({ from, to, from_s, leave_s, to_s, course, tanks })) });
     const at = async (days: number) => {
       const w = await whereShipIs(s, SHIP, SYS, t0 + days * DAY);
       if (w.flight) assert.deepEqual(as(w.flight), as(flown.flight), `the flight as it was committed, ${days} days on`);

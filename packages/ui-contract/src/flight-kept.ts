@@ -3,8 +3,14 @@
 // log `commit_flight` wrote (its pieces and stops carry the flight's id), so nothing is solved or written here.
 import type { Json } from "./json.ts";
 import type { Flight, FlightLeg } from "./flight.ts";
+import type { RecordRead } from "./constructs.ts";
+import { FUEL_FIELDS } from "./manifest.ts";
+import { fromPresent } from "./present.ts";
 
 type Row = { from_s?: number; to_s?: number | null; at_s?: number; src?: string; type?: string; place_id?: string; state?: { kind?: string; course?: { kind?: string }; leg?: { means?: string } } };
+
+/** A steady burn is planned as a torch and written, once solved, as the two burns it is. */
+const plannedAs = (kind?: string) => (kind === "two_burns" ? "torch" : kind);
 
 /** The flight a log has the ship on at `now_s`, or waiting for next; null once the last one has arrived. */
 export function flightInLog(log: Json, ship: string, now_s: number): Flight | null {
@@ -22,7 +28,7 @@ export function flightInLog(log: Json, ship: string, now_s: number): Flight | nu
       const to_s = Number(e.at_s);
       const first = moving.find((p) => Number(p.from_s) >= start && Number(p.from_s) < to_s);
       if (!first || !e.place_id) break;
-      legs.push({ from, to: e.place_id, from_s: start, leave_s: Number(first.from_s), to_s, course: first.state?.course?.kind ?? first.state?.leg?.means ?? "" });
+      legs.push({ from, to: e.place_id, from_s: start, leave_s: Number(first.from_s), to_s, course: plannedAs(first.state?.course?.kind) ?? first.state?.leg?.means ?? "" });
       from = e.place_id;
       start = to_s;
     }
@@ -38,6 +44,21 @@ export function flightInLog(log: Json, ship: string, now_s: number): Flight | nu
 export interface WhereDoor {
   flightNow?(ask: { construct: string; at_s: number; system?: string }): Promise<{ ok: true; now: Json } | { ok: false }>;
   flightLog?(ask: { construct: string; system?: string }): Promise<{ ok: true; log: Json } | { ok: false }>;
+  record?(address: string, at_s?: number | bigint): Promise<{ ok: true; record: RecordRead } | { ok: false }>;
+}
+
+/** The flight with what each leg leaves in the tanks, as the ship's record holds it for that arrival. */
+async function withTanks(door: WhereDoor, f: Flight): Promise<Flight> {
+  if (!door.record) return f;
+  const fuels = Object.values(FUEL_FIELDS) as string[];
+  const legs = await Promise.all(
+    f.legs.map(async (l) => {
+      const r = await door.record!(f.ship, fromPresent(l.to_s));
+      const left = r.ok ? r.record.kept.flatMap((k) => (fuels.includes(k.kind) && typeof k.value === "number" ? [[k.kind, k.value] as const] : [])) : [];
+      return left.length ? { ...l, tanks: Object.fromEntries(left) } : l;
+    }),
+  );
+  return { ...f, legs };
 }
 
 const parentOf = (a: string) => a.slice(0, a.lastIndexOf("/"));
@@ -55,7 +76,8 @@ export async function whereShipIs(door: WhereDoor, ship: string, system: string,
   if (!r.ok) return home;
   const now = r.now as { stage?: string; at?: string | null };
   const kept = await door.flightLog({ construct: ship, system });
-  const flight = kept.ok ? flightInLog(kept.log, ship, now_s) : null;
+  const live = kept.ok ? flightInLog(kept.log, ship, now_s) : null;
+  const flight = live && (await withTanks(door, live));
   // Round the star with no flight ahead: put there by hand it is at the system, left there by a flight it drifts.
   const flown = kept.ok && ((kept.log as { pieces?: Row[] }).pieces ?? []).some((p) => p.src?.startsWith("flight:"));
   if (UNDER_WAY.has(now.stage ?? "") || (now.stage === "coasting" && (flight || flown || home.at !== system))) return { at: "", ...(flight ? { flight } : {}) };

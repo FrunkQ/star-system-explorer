@@ -180,17 +180,17 @@ try {
   await drive(gm, "desk", { desk: "build" });
 
   // And a flight flown to the end: Skip to arrival is a jump of the campaign's clock; fuel comes off at the arrival.
+  // Put down and taken up again, the ship is still on the flight it left its drift on (P3D1).
   await go(gm, "constructs");
   await row.click();
   await desk.locator("[data-party-ship]").click(); // no longer the party's ship
-  await desk.locator("[data-party-ship]").click(); // the party's ship again, at Earth
+  await desk.locator('[data-party-ship][aria-pressed="false"]').click(); // the party's ship again
+  await desk.locator('[data-party-ship][aria-pressed="true"]').waitFor();
   await go(gm, "voyages");
   await orbitsInALine(gm);
   await gm.waitForFunction(() => (document.querySelector(".insys [data-ship]")?.value ?? "") === "party", null, { timeout: 15000 });
-  await ins.locator(`[data-place='${mars}']`).dispatchEvent("click");
-  await gm.waitForFunction((m) => document.querySelector(".insys")?.getAttribute("data-voyage")?.endsWith(`>${m}`), mars, { timeout: 60000 });
-  await ins.locator("[data-next]").click();
   await ins.locator("[data-flight]").waitFor({ timeout: 30000 });
+  assert.match(await ins.locator("[data-flight-words]").innerText(), /for Mars|to Mars/);
   await ins.locator("[data-skip]").click();
   await ins.locator("[data-land-here]").waitFor({ timeout: 30000 });
   assert.match(await ins.locator("[data-arrived]").innerText(), /Beowulf is at Mars/);

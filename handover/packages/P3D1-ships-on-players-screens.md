@@ -55,6 +55,9 @@ What the players were given to see could not be started at the table. Mended, jo
 
 Joined again after 1400 (voyages) and 1409 (a world's air at once): the flight dates fix is main's now, and the quick air is read in
 `SystemPicture.svelte`. `traveller-codes.json` moved in one line again: the Traveller pack changed on both sides, so its hash is a new one.
+A steady burn is now written in the log as `two_burns`, which `flight-kept.ts` reads back as the torch it was planned as; and a ship taken up on its
+way also says what each leg leaves in its tanks, from its record (the fuel itself was always the kernel's). `flight.e2e` took a ship up again and
+expected it at Earth: it is now still on the flight it left its drift on, and is skipped to its arrival.
 
 ## Joined with "placed things start as the game master's own secret" (PR 1408, 28 Dec)
 
