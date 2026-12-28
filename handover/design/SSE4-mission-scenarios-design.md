@@ -42,16 +42,18 @@ The rule, tried on the pack's own logs at `9aa592246`:
 
 | Total | Rule | Result there |
 |---|---|---|
-| Launches from Earth | `launch` events, taking those of one stack as one: booster and ship both log theirs at the same second | 677 events are 341 launches from Earth (334 in the plan and 7 test or trial flights) and 2 from Mars |
+| Launches from Earth | the pack's launch rows (`catalogue.json`), one each. Not `launch` events: a ship and its booster both log one, and so does a ship leaving Mars | 341 (334 in the plan and 7 test or trial flights); there are 677 events |
 | Fuel poured into ships | `stop` `refuel` with `from_construct_id` a store in orbit | 32,443 t |
 | Fuel taken to stores | `stop` `load` of propellant on a store | 36,400 t |
 | Landed | `stop` `unload` of cargo on the world | 6,480 t |
 | Made there | `stop` `refuel` from a base | 796.5 and 674.9 t |
 
-Three gaps:
-- **Boil-off is not in the logs.** Taken up less poured out is 3,957 t, but only 1,575 t of that boiled; the rest is still in the stores. It waits for tanks that lose fuel over time, which the Starship thread already lists as owed. Until then the screen gives it as an estimate.
-- **Fuel burned from the ground is not logged** as burns. Counting every rocket as full (1.89 million t) is an upper figure and is called that.
-- **Which step a flight belongs to** is only in the names of its logs. `flown_by` must say.
+Every transfer is logged on both sides, so only one side is counted.
+
+Three gaps, the first two agreed with the Starship thread, which adds them after its pack's turn:
+- **Boil-off is not in the logs.** Taken up less poured out is 3,957 t, but only 1,575 t of that boiled; the rest is still in the stores. The pack will log it as a `stop` of type `vent` on each store, marked estimated, until tanks lose fuel over time as physics.
+- **What a flight is for** is only in the craft's name. Launch rows gain `purpose`, `step` and `construct`; stops carry the step in `journey_id`, a field they already have. The record's `flown_by` names those steps.
+- **Fuel burned climbing from Earth is not logged.** Counting every rocket as full (1.89 million t) is an upper figure and is called that.
 
 ## 5. Working out a changed scenario
 
