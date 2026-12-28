@@ -95,6 +95,30 @@ test("a waiter that has died is passed over, and a holder that has died is taken
   }
 });
 
+test("a waiter whose own ticket another program holds open keeps waiting, and keeps its place", async () => {
+  const b = bench();
+  try {
+    // Windows' refusal, for everything done to a ticket of this process between its 1st and 9th second.
+    writeFileSync(join(b.dir, "held.mjs"), `import fs from "node:fs"; import { syncBuiltinESMExports } from "node:module";
+const t0 = Date.now(); const mine = "/turns/" + process.pid + ".json";
+for (const k of ["renameSync", "utimesSync", "readFileSync"]) { const real = fs[k]; fs[k] = (...a) => { const s = (Date.now() - t0) / 1000;
+  if (s > 1 && s < 9 && a.some((x) => String(x).replaceAll("\\\\", "/").endsWith(mine))) { fs.appendFileSync(${JSON.stringify(join(b.dir, "refused.txt"))}, k + "\\n"); throw Object.assign(new Error("EPERM"), { code: "EPERM" }); }
+  return real(...a); }; } syncBuiltinESMExports();`);
+    const first = b.job("holds", 11000);
+    await b.until(() => b.starts().length === 1, "the first job starts");
+    const held = b.run(["--import", join(b.dir, "held.mjs"), WITH, "held", process.execPath, "-e", `require("fs").appendFileSync(${JSON.stringify(join(b.dir, "log.txt"))}, "+held\\n-held\\n")`]);
+    await b.until(() => b.waiting() === 1, "the second waits");
+    const next = b.job("next", 100);
+    assert.deepEqual(await Promise.all([first.ended, held.ended, next.ended]), [0, 0, 0]);
+    const refused = readFileSync(join(b.dir, "refused.txt"), "utf8");
+    assert.ok(refused.includes("renameSync") && refused.includes("readFileSync"), "the ticket was refused");
+    assert.deepEqual(b.starts(), ["holds", "held", "next"]);
+    assert.equal(b.waiting(), 0);
+  } finally {
+    b.done();
+  }
+});
+
 test("jobs with the old lock and the new never hold the PC at once", async () => {
   const b = bench();
   try {
