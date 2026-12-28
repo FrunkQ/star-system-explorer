@@ -32,7 +32,7 @@ Goldens: one line of `areas/ship-sums.jsonl` gains `short_burns` (a lander with 
 - Seen red: with the old record and no pull check, the Hail Mary, Beetle, Rocinante and gentle-push tests fail.
 
 ## Left
-- Historic craft mostly do not say how many they carry, so uncrewed ones still show a crew's 3 g. The spaceflight build script can read it from the flight records (nobody ever aboard: 288 craft), but that must wait: joints are sized for a craft's own engines and air, not for the ride up on its launcher, so Dragon would come out at 0.4 g and Progress at 0.6. The same gap means those craft break up far too easily (DS1). Joints need a launch load first.
+- Historic craft mostly do not say how many they carry, so uncrewed ones still show a crew's 3 g. The spaceflight build script can read it from the flight records (nobody ever aboard: 288 craft), but that must wait: joints are sized for a craft's own engines and air, not for the ride up on its launcher, so Dragon would come out at 0.4 g and Progress at 0.6. The same gap means those craft break up far too easily (DS1). Joints need a launch load first (done in VS5, and the 288 marked).
 - With a reserve kept, the Hail Mary's tanks do not let her burn all the way; the book's trip is shorter aboard. That is the pack's fuel load, not this rule.
 
 The survey first read the spaceflight and Mars craft without the part files their packs hold, so it saw them with no engines. Read whole, the list above did not change.

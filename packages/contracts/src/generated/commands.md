@@ -2810,7 +2810,7 @@ AT3: which way a free craft points, and how it turns. With `heading` it points s
 
 ## `craft_limits`
 
-DS1: how near a craft's hull is to coming apart: every joint between two parts, what it carries under a push of `push_m_s2` along the ship (absent: its own engines at full), what it breaks at, and the pushes the whole is built for and breaks at. `at_m` says where the middle of each part is on the build as drawn, by its key. The game master's alone: nothing breaks by itself, and what a hull can really take is not told to players.
+DS1: how near a craft's hull is to coming apart: every joint between two parts, what it carries under a push of `push_m_s2` from outside along the ship (absent: its own engines at full), what it breaks at, and the pushes the whole is built for and breaks at. `at_m` says where the middle of each part is on the build as drawn, by its key. The game master's alone: nothing breaks by itself, and what a hull can really take is not told to players.
 
 - light, reads; needs gm; settling
 - Answers: `craft_limits_are`

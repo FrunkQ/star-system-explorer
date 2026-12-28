@@ -1440,9 +1440,25 @@ fn survey_of_built_ships() {
                     n["radiator_m2"],
                     t["radiator_m2"],
                     rec["fuels"],
+                    s["limit_says"],
                     r["message"]
                 ])
             );
         }
     }
+}
+
+/// VS5: with nobody aboard, a craft with no joint to give way is built at the
+/// least for the ride up, 6 g (base-ships `breakup.ride_up_g`), not a crew's 3.
+#[test]
+fn a_craft_in_one_piece_is_built_for_the_ride_up() {
+    let mut k = kernel();
+    let one = json!({"name": "probe", "crew": 0, "parts": [{"key": "fore", "part": "habitat-4m"}]});
+    let r = record_of(&mut k, &one);
+    assert_eq!(r["record"]["g_limit"], 6.0, "{r}");
+    let says = r["limit_says"].as_str().unwrap();
+    assert!(
+        says.contains("The ride up on a launcher sets this"),
+        "{says}"
+    );
 }

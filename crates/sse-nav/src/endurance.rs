@@ -11,7 +11,7 @@
 //! **A ship with nobody aboard** has no crew to spare, so its limit is what
 //! its joints are built for (`breakup::Ship::limits`), standing still.
 
-use crate::breakup;
+use crate::breakup::{self, BuiltFor};
 use crate::build::{Palette, Recipe, Totals};
 use crate::sums::{ship_sums, DesignRules, Stores, SumsIn};
 use crate::G0;
@@ -81,27 +81,34 @@ pub struct FrameLimit {
     pub g: f64,
     /// The same with the tanks full.
     pub full_g: f64,
-    /// Her joints are only taken to be built for her own engines: no figure of
-    /// how strong the metal is sets this.
-    pub by_engines: bool,
+    /// What the first of her joints to give way is built for. Her engines and
+    /// the ride up are loads her makers are taken to have built for: no figure
+    /// of how strong the metal is sets this.
+    pub by: BuiltFor,
 }
 
 impl FrameLimit {
     /// In words, for the ship's sums.
     pub fn says(&self) -> String {
-        let by = if self.by_engines {
-            "Her engines set this, not her metal: the mounts are taken to be built for the push of the engines on them."
-        } else {
-            "Her joints set this, taken to be built for her own engines and the air inside her."
+        let by = match self.by {
+            BuiltFor::Engines => {
+                "Her engines set this, not her metal: her joints are taken to be built for their push."
+            }
+            BuiltFor::RideUp => {
+                "The ride up on a launcher sets this: her joints are taken to be built for it."
+            }
+            BuiltFor::Inside => {
+                "The pressure inside her sets this: her joints are taken to be built to hold it."
+            }
         };
         format!(
-            "Nobody aboard, so her limit is {:.1} g with dry tanks and {:.1} g with full ones. {by} The ride up on a launcher is not counted.",
+            "Nobody aboard, so her limit is {:.1} g with dry tanks and {:.1} g with full ones, pushed straight along her. {by} Bending and shaking are left out.",
             self.g, self.full_g
         )
     }
 }
 
-/// What a build's frame is made for; none where she is one piece.
+/// What a build's frame is made for; none where nothing of her is known.
 pub fn frame_limit(
     r: &Recipe,
     t: &Totals,
@@ -115,12 +122,25 @@ pub fn frame_limit(
         outside_pa: 0.0,
     };
     let rules = rules.breakup.as_ref()?;
-    let full = frame.limits(rules, None).rated_m_s2?;
-    let dry = frame.rated_dry_m_s2(rules)?;
-    (dry.is_finite() && dry > 0.0).then(|| FrameLimit {
-        g: dry / G0,
-        full_g: full / G0,
-        by_engines: frame.engines_set_it(dry),
+    // Built at the least for the ride up and for her own engines, light as she
+    // gets: all there is to go by where no joint carries anything.
+    let least = |full: f64| {
+        let own = frame.push_of_own(full) / G0;
+        if own > rules.ride_up_g {
+            (own, BuiltFor::Engines)
+        } else {
+            (rules.ride_up_g, BuiltFor::RideUp)
+        }
+    };
+    let (g, by) = match frame.rated_dry(rules) {
+        Some((dry, by)) if dry / G0 > least(0.0).0 => (dry / G0, by),
+        _ => least(0.0),
+    };
+    let full_g = frame.limits(rules, None).rated_m_s2.unwrap_or(0.0) / G0;
+    (!frame.bodies.is_empty()).then(|| FrameLimit {
+        g,
+        full_g: full_g.max(least(1.0).0),
+        by,
     })
 }
 

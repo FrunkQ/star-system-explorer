@@ -130,10 +130,10 @@ export const besideable = (now: ShipsAt | null | undefined, id: string): boolean
 export interface CraftLimits {
   push_m_s2: number;
   own_push_m_s2: number;
-  /** The push it is built for, and the one it breaks at; null: nothing to come apart. */
+  /** The push from outside it is built for, and the one it breaks at; null: nothing to come apart. */
   rated_m_s2: number | null;
   breaks_m_s2: number | null;
-  /** The joint nearest its limit first. */
+  /** The joint nearest its limit first, under the push asked about (none asked: its own engines at full). */
   joints: { key: string; on: string; name: string; on_name: string; load_n: number; strength_n: number; share: number; breaks_m_s2: number | null }[];
 }
 

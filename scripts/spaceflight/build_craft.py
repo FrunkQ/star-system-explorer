@@ -937,6 +937,24 @@ def fit_engines(designs):
 # Main
 # ---------------------------------------------------------------------------------------------------------------
 
+# Craft people drove or rode that McDowell's list of flights has no legs for: the lunar roving vehicles.
+RIDDEN = re.compile(r"^LRV-")
+
+
+def say_nobody_aboard(designs, index):
+    """`crew: 0` on every craft that has flown and that nobody has ever flown in, so its push limit is its joints' and
+    not a crew's (VS4). Read from the records: the catalogue says which craft each design draws, crews.json (McDowell's
+    list) who was aboard which. A design with no catalogued flight, or one people have been aboard, is left as it is."""
+    read = lambda name: json.load(open(os.path.join(HIST_PACK, name), encoding="utf-8"))
+    gcat = {log["construct"]: log["gcat"] for log in read("logs/index.json")["logs"]}
+    ridden = {index.get(gcat.get(leg["on"])) for leg in read("crews.json")["aboard"]}
+    flown = set(index.values())
+    for d in designs:
+        build, key = d["made"]["build"], f"design:{d['id']}"
+        if build.get("crew") is None and key in flown and key not in ridden and not RIDDEN.match(d["name"]):
+            build["crew"] = 0
+
+
 def main():
     cat = json.load(open(os.path.join(HIST_PACK, "catalogue.json"), encoding="utf-8"))
     stations = json.load(open(os.path.join(HIST_PACK, "stations.json"), encoding="utf-8"))
@@ -994,6 +1012,7 @@ def main():
         if v.startswith("design:"):
             assert v[7:] in fam_ids or any(p["design"]["id"] == v[7:] for p in probes.values()), v
     designs = families + [p["design"] for p in probes.values()]
+    say_nobody_aboard(designs, index)
     # Probe designs that share a recipe were folded together above; the pack's cap is the Yard's (500).
     assert len(designs) <= 500, len(designs)
 

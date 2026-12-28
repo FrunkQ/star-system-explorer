@@ -304,10 +304,11 @@ fn an_uncrewed_ships_limit_covers_her_engines_when_light() {
     let light = of("accel_g") * of("wet_t") / of("dry_t");
     assert!(light > 2.0 * of("accel_g"), "{rec}");
     assert!((of("g_limit") / light - 1.0).abs() < 1e-6, "{light} {rec}");
-    // And her sums say what that figure is worth: her engine mount is taken to be built for its engine.
+    // And her sums say what that figure is worth: her joints are taken to be built for her
+    // engine, and those ahead of her tank carry the same full or dry.
     let says = r["sums"]["limit_says"].as_str().unwrap();
     assert!(
-        says.contains("13992.0 g with dry tanks and 500.3 g with full"),
+        says.contains("13992.0 g with dry tanks and 13992.0 g with full"),
         "{says}"
     );
     assert!(
