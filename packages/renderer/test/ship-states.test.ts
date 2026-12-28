@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Box3, Vector3 } from "three";
+import { Box3, Matrix4, Vector3 } from "three";
 import { carriedBy, hangingOff, sectionId, ShipStand, shipPose, swept, withFloors } from "../src/ship-states.ts";
 import { frameOf, placeBuild, type BuildRecipe } from "../src/ship-build.ts";
 import type { PartsPalette, ShipState } from "../../ui-contract/src/index.ts";
@@ -43,6 +43,32 @@ test("a state with nothing changed leaves every part where it is built", () => {
   assert.equal(p.moved.size, 0);
   assert.equal(p.gone.size + p.cables.length, 0);
   assert.equal(p.spin, null);
+});
+
+test("side by side, the two ships' middles lie on the line they turn about, and the tube runs along it", () => {
+  const hm = JSON.parse(readFileSync(new URL("../../../store-packs/hail-mary/pack.json", import.meta.url), "utf8")).provides.other;
+  const all = { ...palette, parts: [...palette.parts, ...hm.palette.parts] } as PartsPalette;
+  const d = hm.designs.find((x: { id: string }) => x.id === "fan.hail-mary.side-by-side");
+  const { placed } = placeBuild(d.made.build, all);
+  const at = (state: string, keys: string[]) => {
+    const pose = shipPose(placed, null, d.states.find((s: { id: string }) => s.id === state), 1);
+    const c = keys.map((k) => new Vector3(...frameOf(placed.find((q) => q.key === k)!).c).applyMatrix4(pose.moved.get(k) ?? new Matrix4()));
+    return { pose, c: c.reduce((a, b) => a.add(b), new Vector3()).divideScalar(keys.length) };
+  };
+  const hers = at("joined", ["tank-1", "tank-2", "tank-3"]).c;
+  const its = at("joined", ["blip-hub"]).c;
+  // The axle is y: apart along it, and together across it.
+  assert.ok(its.y - hers.y > 60 && Math.hypot(its.x - hers.x, its.z - hers.z) < 0.5, `${hers.toArray()} ${its.toArray()}`);
+  const crew = at("joined", ["side-1"]).c;
+  const tube = at("joined", ["tube"]);
+  assert.ok(Math.hypot(tube.c.x - crew.x, tube.c.z - crew.z) < 0.1);
+  assert.ok(crew.x - hers.x > 70, "her crew is out on the line");
+  // Door to door: its landing's door is where the tube ends, facing her.
+  const door = placed.find((q) => q.key === "blip-landing-lock")!;
+  const face = frameOf(door);
+  assert.ok(new Vector3(...face.c).addScaledVector(new Vector3(face.m[0], face.m[1], face.m[2]), 0.6).distanceTo(tube.c.clone().add(new Vector3(0, 22.5, 0))) < 0.2);
+  assert.ok(face.m[1] < -0.999);
+  assert.ok(!tube.pose.gone.has("tube") && at("turning", ["tube"]).pose.gone.has("tube"));
 });
 
 test("a part let out takes what is clipped to it, along its mount, and hangs on cables", () => {

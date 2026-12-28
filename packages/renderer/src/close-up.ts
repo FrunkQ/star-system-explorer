@@ -3,7 +3,8 @@
 // world: how close it may come, how a zoom step moves near the ground (by height, not by distance from the centre),
 // where it looks (from the centre at altitude, tipping toward the horizon as it comes down), and the ground under
 // it for the detail ladder's deep tiles (VP3 part 4 reads `GroundView`).
-import type { Vec3 } from "./frames.ts";
+import { basis, type Vec3 } from "./frames.ts";
+import type { GroundAsk } from "./texture-ladder.ts";
 
 /** The lowest the camera comes, metres over the ground (a high aircraft's height): a few km in every world. */
 export const CLOSE_FLOOR_M = 3000;
@@ -80,6 +81,8 @@ export interface GroundView {
   m_per_px: number;
   /** The camera's height over the ground, metres. */
   height_m: number;
+  /** OB2: the ground in the picture when the point under the camera is not (`groundAhead`); absent when it is. */
+  ahead?: GroundAsk[];
 }
 
 /**
@@ -96,6 +99,47 @@ export function groundUnder(body: string, eye: Vec3, centre: Vec3, r: number, ra
   const height_m = ((d - r) / r) * radius_m;
   const t = norm(v);
   return { body, toward: axes ? intoAxes(t, axes) : t, m_per_px: (height_m * 2 * Math.tan(fovY / 2)) / Math.max(1, height_px), height_m };
+}
+
+/** The grid of places on the screen the ground ahead is looked for at. */
+export const AHEAD_GRID = [12, 8] as const;
+
+/**
+ * OB2: the ground a picture shows when the point under the camera is outside it (a world's edge behind a ship, a
+ * horizon): where rays through a grid of places on the screen meet the ground, each with the metres a pixel spans there
+ * (the mean of across and along the view, which a slant stretches). Undefined when the point under the camera is in the
+ * picture, where ground finest straight below is ground finest in view; empty when no ray meets the ground.
+ */
+export function groundAhead(cam: { eye: Vec3; look: Vec3; fovY: number; width: number; height: number; roll?: number; centre?: readonly [number, number] }, centre: Vec3, r: number, radius_m: number, axes?: Axes): GroundAsk[] | undefined {
+  const { f, r: right, u } = basis(cam.eye, cam.look, cam.roll ?? 0);
+  const o: Vec3 = [cam.eye[0] - centre[0], cam.eye[1] - centre[1], cam.eye[2] - centre[2]];
+  const px = (2 * Math.tan(cam.fovY / 2)) / Math.max(1, cam.height);
+  const [mx, my] = [cam.width * (cam.centre?.[0] ?? 0.5), cam.height * (cam.centre?.[1] ?? 0.5)];
+  // Straight down on the screen, if it is on it.
+  const down = -dot(o, f);
+  if (down > 0) {
+    const x = mx - dot(o, right) / down / px;
+    const y = my + dot(o, u) / down / px;
+    if (x >= 0 && x <= cam.width && y >= 0 && y <= cam.height) return undefined;
+  }
+  const oo = dot(o, o);
+  const out: GroundAsk[] = [];
+  const [nx, ny] = AHEAD_GRID;
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) {
+      const a = (((i + 0.5) / nx) * cam.width - mx) * px;
+      const b = (my - ((j + 0.5) / ny) * cam.height) * px;
+      const d = norm([f[0] + right[0] * a + u[0] * b, f[1] + right[1] * a + u[1] * b, f[2] + right[2] * a + u[2] * b]);
+      const k = dot(o, d);
+      const q = k * k - oo + r * r;
+      if (!(q > 0) || k >= 0) continue;
+      const t = -k - Math.sqrt(q);
+      if (!(t > 0)) continue;
+      const at = norm([o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t]);
+      const across = ((t * px) / r) * radius_m;
+      out.push({ toward: axes ? intoAxes(at, axes) : at, m_per_px: across / Math.sqrt(Math.max(1e-3, -dot(at, d))) });
+    }
+  return out;
 }
 
 /** A globe's own axes in the drawing (x toward longitude 0, y, z its north pole), as the drawing turns it. */

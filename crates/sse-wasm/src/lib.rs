@@ -4,6 +4,14 @@
 //! players never download them.
 use wasm_bindgen::prelude::*;
 
+#[cfg(any(target_arch = "wasm32", test))]
+mod room;
+
+/// In the browser only: a native program's allocator already takes its memory in big steps.
+#[cfg(target_arch = "wasm32")]
+#[global_allocator]
+static ROOM: room::Room = room::Room::new();
+
 /// The built-in files this kernel still needs, as a JSON array of repository
 /// paths (BP1). The browser kernel compiles none in: hand each over with
 /// `provide_builtin` before making a `Kernel` or running anything else.

@@ -1,0 +1,43 @@
+{
+ "format": "sse.assembly/1",
+ "id": "baikonur-112",
+ "name": "Assembly hall 112",
+ "about": "Where the N1 Moon rocket was built, lying down, and later Energia. Part of its roof fell in 2002.",
+ "sources": {
+  "rsw-112": "A. Zak, RussianSpaceWeb, Site 112: https://russianspaceweb.com/baikonur_energia_112.html"
+ },
+ "elements": [
+  {
+   "key": "hall",
+   "part": "works-hall",
+   "placements": [
+    {
+     "from": "1966-06-01",
+     "length_m": 48.0,
+     "radius_m": 115.0,
+     "paint": "#C4C7C4",
+     "turn_deg": 90
+    }
+   ],
+   "src": "rsw-112",
+   "mark": "estimated"
+  }
+ ],
+ "ways": [
+  {
+   "kind": "road",
+   "half_m": 9.0,
+   "points": [
+    [
+     9.5,
+     114.6
+    ],
+    [
+     296.8,
+     3560.2
+    ]
+   ],
+   "from": "1966-06-01"
+  }
+ ]
+}

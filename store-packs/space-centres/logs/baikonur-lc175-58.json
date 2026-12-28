@@ -1,0 +1,22 @@
+{
+ "construct": "baikonur-lc175-58",
+ "name": "Pad 175/58",
+ "about": "4 launches toward orbit from here by late 2026, most of them Strela.",
+ "gcat": "baikonur-lc175-58",
+ "pieces": [
+  {
+   "from_s": -174096000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 46.051,
+    "lon_deg": 62.987
+   },
+   "mark": "estimated",
+   "src": "wiki-baikonur",
+   "writer": "pack",
+   "why": "placed to about 60 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

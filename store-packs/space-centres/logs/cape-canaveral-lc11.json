@@ -1,0 +1,23 @@
+{
+ "construct": "cape-canaveral-lc11",
+ "name": "Launch Complex 11",
+ "about": "1 launch toward orbit from here by late 2026, most of them Atlas B.",
+ "gcat": "cape-canaveral-lc11",
+ "pieces": [
+  {
+   "from_s": -1308182400,
+   "to_s": -1128211200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.4751,
+    "lon_deg": -80.5397
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m"
+  }
+ ],
+ "events": []
+}

@@ -10,6 +10,7 @@
   says and nothing else: no stack, no picture.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { cutRadius, formatKm, viewOptions, DEFAULT_VIEW, kindPhrase, regionCounts, type Json, type LadderLine, type WorldStackRead, type SystemScene, type ViewContext, type WorldShell, type WorldStack } from "../../../ui-contract/src/index.ts";
   import { Card } from "../../../chart-grammar/src/index.ts";
   import { CUTAWAY_CONTROLS } from "./controls.ts";
@@ -28,7 +29,8 @@
     void ws.revision;
     const g = ++gen;
     if (!sub) return void ((read = null), (why = ""));
-    if (read?.body !== sub.address) read = null;
+    // Looked at without listening: this effect writes `read`, so listening would ask the kernel again after every answer.
+    if (untrack(() => read?.body) !== sub.address) read = null;
     loading = true;
     (async () => {
       const r = await ctx.session.readWorldStack({ body: sub.address });

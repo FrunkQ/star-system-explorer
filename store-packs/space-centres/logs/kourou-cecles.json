@@ -1,0 +1,22 @@
+{
+ "construct": "kourou-cecles",
+ "name": "ELA-1",
+ "about": "54 launches toward orbit from here by late 2026, most of them Vega.",
+ "gcat": "kourou-cecles",
+ "pieces": [
+  {
+   "from_s": -904348800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 5.2358,
+    "lon_deg": -52.7747
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 110 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

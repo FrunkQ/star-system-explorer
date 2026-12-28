@@ -1,0 +1,1885 @@
+{
+ "about": "One row per building, each from the day it was finished.",
+ "logs": [
+  {
+   "construct": "cape-canaveral-lc5",
+   "path": "cape-canaveral-lc5.json",
+   "name": "Launch Complex 5",
+   "gcat": "cape-canaveral-lc5",
+   "from_s": -1371254400,
+   "to_s": -1213315200,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc18a",
+   "path": "cape-canaveral-lc18a.json",
+   "name": "Launch Complex 18A",
+   "gcat": "cape-canaveral-lc18a",
+   "from_s": -1358985600,
+   "to_s": -1090713600,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-2",
+   "path": "baikonur-2.json",
+   "name": "Assembly hall, site 2",
+   "gcat": "baikonur-2",
+   "from_s": -1356912000,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc17b",
+   "path": "cape-canaveral-lc17b.json",
+   "name": "Space Launch Complex 17B",
+   "gcat": "cape-canaveral-lc17b",
+   "from_s": -1354838400,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc1",
+   "path": "baikonur-lc1.json",
+   "name": "Gagarin's Start (pad 1)",
+   "gcat": "baikonur-lc1",
+   "from_s": -1348876800,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc14",
+   "path": "cape-canaveral-lc14.json",
+   "name": "Launch Complex 14",
+   "gcat": "cape-canaveral-lc14",
+   "from_s": -1343001600,
+   "to_s": -1045785600,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc26a",
+   "path": "cape-canaveral-lc26a.json",
+   "name": "Launch Complex 26A",
+   "gcat": "cape-canaveral-lc26a",
+   "from_s": -1336262400,
+   "to_s": -1165795200,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc17a",
+   "path": "cape-canaveral-lc17a.json",
+   "name": "Space Launch Complex 17A",
+   "gcat": "cape-canaveral-lc17a",
+   "from_s": -1336089600,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc26b",
+   "path": "cape-canaveral-lc26b.json",
+   "name": "Launch Complex 26B",
+   "gcat": "cape-canaveral-lc26b",
+   "from_s": -1331424000,
+   "to_s": -1218326400,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc12",
+   "path": "cape-canaveral-lc12.json",
+   "name": "Launch Complex 12",
+   "gcat": "cape-canaveral-lc12",
+   "from_s": -1324598400,
+   "to_s": -1014768000,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc18b",
+   "path": "cape-canaveral-lc18b.json",
+   "name": "Launch Complex 18B",
+   "gcat": "cape-canaveral-lc18b",
+   "from_s": -1312070400,
+   "to_s": -1190419200,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc11",
+   "path": "cape-canaveral-lc11.json",
+   "name": "Launch Complex 11",
+   "gcat": "cape-canaveral-lc11",
+   "from_s": -1308182400,
+   "to_s": -1128211200,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc13",
+   "path": "cape-canaveral-lc13.json",
+   "name": "Launch Complex 13",
+   "gcat": "cape-canaveral-lc13",
+   "from_s": -1306972800,
+   "to_s": -685929600,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-75-1-1",
+   "path": "vandenberg-75-1-1.json",
+   "name": "Space Launch Complex 2E",
+   "gcat": "vandenberg-75-1-1",
+   "from_s": -1295222400,
+   "to_s": -877478400,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-75-3-4",
+   "path": "vandenberg-75-3-4.json",
+   "name": "Space Launch Complex 1W",
+   "gcat": "vandenberg-75-3-4",
+   "from_s": -1292112000,
+   "to_s": -885168000,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-75-3-5",
+   "path": "vandenberg-75-3-5.json",
+   "name": "Space Launch Complex 1E",
+   "gcat": "vandenberg-75-3-5",
+   "from_s": -1278720000,
+   "to_s": -987292800,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc19",
+   "path": "cape-canaveral-lc19.json",
+   "name": "Launch Complex 19",
+   "gcat": "cape-canaveral-lc19",
+   "from_s": -1274400000,
+   "to_s": -1045785600,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-75-1-2",
+   "path": "vandenberg-75-1-2.json",
+   "name": "Space Launch Complex 2W",
+   "gcat": "vandenberg-75-1-2",
+   "from_s": -1271462400,
+   "to_s": null,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc16",
+   "path": "cape-canaveral-lc16.json",
+   "name": "Launch Complex 16",
+   "gcat": "cape-canaveral-lc16",
+   "from_s": -1264032000,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "kapustin-yar-mayak-2",
+   "path": "kapustin-yar-mayak-2.json",
+   "name": "Mayak-2 pad",
+   "gcat": "kapustin-yar-mayak-2",
+   "from_s": -1263254400,
+   "to_s": -1110412800,
+   "site": "Kapustin Yar",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-abresb3",
+   "path": "vandenberg-abresb3.json",
+   "name": "Vandenberg pad ABRESB3",
+   "gcat": "vandenberg-abresb3",
+   "from_s": -1252627200,
+   "to_s": -1016928000,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "wallops-island-la3",
+   "path": "wallops-island-la3.json",
+   "name": "Launch Area 3",
+   "gcat": "wallops-island-la3",
+   "from_s": -1248912000,
+   "to_s": null,
+   "site": "Wallops Island",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc20",
+   "path": "cape-canaveral-lc20.json",
+   "name": "Launch Complex 20",
+   "gcat": "cape-canaveral-lc20",
+   "from_s": -1246579200,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-lc1-1",
+   "path": "vandenberg-lc1-1.json",
+   "name": "Space Launch Complex 3W",
+   "gcat": "vandenberg-lc1-1",
+   "from_s": -1237766400,
+   "to_s": -150681600,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc26b-closed",
+   "path": "cape-canaveral-lc26b-closed.json",
+   "name": "Launch Complex 26B (closed)",
+   "gcat": "cape-canaveral-lc26b-closed",
+   "from_s": -1218326400,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-lc1-2",
+   "path": "vandenberg-lc1-2.json",
+   "name": "Space Launch Complex 3E",
+   "gcat": "vandenberg-lc1-2",
+   "from_s": -1214092800,
+   "to_s": null,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc5-closed",
+   "path": "cape-canaveral-lc5-closed.json",
+   "name": "Launch Complex 5 (closed)",
+   "gcat": "cape-canaveral-lc5-closed",
+   "from_s": -1213315200,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc34",
+   "path": "cape-canaveral-lc34.json",
+   "name": "Launch Complex 34",
+   "gcat": "cape-canaveral-lc34",
+   "from_s": -1204848000,
+   "to_s": -985305600,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc18b-closed",
+   "path": "cape-canaveral-lc18b-closed.json",
+   "name": "Launch Complex 18B (closed)",
+   "gcat": "cape-canaveral-lc18b-closed",
+   "from_s": -1190419200,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-lc-d",
+   "path": "vandenberg-lc-d.json",
+   "name": "Space Launch Complex 5",
+   "gcat": "vandenberg-lc-d",
+   "from_s": -1189209600,
+   "to_s": -178243200,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc36a",
+   "path": "cape-canaveral-lc36a.json",
+   "name": "Space Launch Complex 36A",
+   "gcat": "cape-canaveral-lc36a",
+   "from_s": -1188172800,
+   "to_s": 757382400,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-576e",
+   "path": "vandenberg-576e.json",
+   "name": "Vandenberg pad 576E",
+   "gcat": "vandenberg-576e",
+   "from_s": -1180828800,
+   "to_s": null,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc26a-closed",
+   "path": "cape-canaveral-lc26a-closed.json",
+   "name": "Launch Complex 26A (closed)",
+   "gcat": "cape-canaveral-lc26a-closed",
+   "from_s": -1165795200,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc31",
+   "path": "baikonur-lc31.json",
+   "name": "Pad 31",
+   "gcat": "baikonur-lc31",
+   "from_s": -1157155200,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-lc2-3",
+   "path": "vandenberg-lc2-3.json",
+   "name": "Space Launch Complex 4W",
+   "gcat": "vandenberg-lc2-3",
+   "from_s": -1151020800,
+   "to_s": null,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc37b",
+   "path": "cape-canaveral-lc37b.json",
+   "name": "Space Launch Complex 37B",
+   "gcat": "cape-canaveral-lc37b",
+   "from_s": -1133654400,
+   "to_s": 803001600,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc41-15",
+   "path": "baikonur-lc41-15.json",
+   "name": "Pad 41/15",
+   "gcat": "baikonur-lc41-15",
+   "from_s": -1132012800,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc11-closed",
+   "path": "cape-canaveral-lc11-closed.json",
+   "name": "Launch Complex 11 (closed)",
+   "gcat": "cape-canaveral-lc11-closed",
+   "from_s": -1128211200,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "cc-vib",
+   "path": "cc-vib.json",
+   "name": "Vertical Integration Building",
+   "gcat": "cc-vib",
+   "from_s": -1122940800,
+   "to_s": 205027200,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "wallops-island-la3a",
+   "path": "wallops-island-la3a.json",
+   "name": "Launch Area 3A",
+   "gcat": "wallops-island-la3a",
+   "from_s": -1121731200,
+   "to_s": null,
+   "site": "Wallops Island",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-palc2-4",
+   "path": "vandenberg-palc2-4.json",
+   "name": "Space Launch Complex 4E",
+   "gcat": "vandenberg-palc2-4",
+   "from_s": -1120348800,
+   "to_s": null,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "kapustin-yar-mayak-2-closed",
+   "path": "kapustin-yar-mayak-2-closed.json",
+   "name": "Mayak-2 pad (closed)",
+   "gcat": "kapustin-yar-mayak-2-closed",
+   "from_s": -1110412800,
+   "to_s": null,
+   "site": "Kapustin Yar",
+   "beside_m": 220
+  },
+  {
+   "construct": "kapustin-yar-lc86-1",
+   "path": "kapustin-yar-lc86-1.json",
+   "name": "Pad 86/1",
+   "gcat": "kapustin-yar-lc86-1",
+   "from_s": -1107129600,
+   "to_s": -1010966400,
+   "site": "Kapustin Yar",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc81-23",
+   "path": "baikonur-lc81-23.json",
+   "name": "Pad 81/23",
+   "gcat": "baikonur-lc81-23",
+   "from_s": -1103328000,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-4300b6",
+   "path": "vandenberg-4300b6.json",
+   "name": "Space Launch Complex 10W",
+   "gcat": "vandenberg-4300b6",
+   "from_s": -1102896000,
+   "to_s": -614217600,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "hammaguir-brigitte",
+   "path": "hammaguir-brigitte.json",
+   "name": "Hammaguir pad Brigitte",
+   "gcat": "hammaguir-brigitte",
+   "from_s": -1091836800,
+   "to_s": null,
+   "site": "Hammaguir",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc18a-closed",
+   "path": "cape-canaveral-lc18a-closed.json",
+   "name": "Launch Complex 18A (closed)",
+   "gcat": "cape-canaveral-lc18a-closed",
+   "from_s": -1090713600,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc40",
+   "path": "cape-canaveral-lc40.json",
+   "name": "Space Launch Complex 40",
+   "gcat": "cape-canaveral-lc40",
+   "from_s": -1089936000,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-abresa2",
+   "path": "vandenberg-abresa2.json",
+   "name": "Vandenberg pad ABRESA2",
+   "gcat": "vandenberg-abresa2",
+   "from_s": -1085788800,
+   "to_s": -896313600,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc36b",
+   "path": "cape-canaveral-lc36b.json",
+   "name": "Space Launch Complex 36B",
+   "gcat": "cape-canaveral-lc36b",
+   "from_s": -1085270400,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "ksc-lcc",
+   "path": "ksc-lcc.json",
+   "name": "Launch Control Center",
+   "gcat": "ksc-lcc",
+   "from_s": -1083456000,
+   "to_s": null,
+   "site": "Kennedy Space Center",
+   "beside_m": 220
+  },
+  {
+   "construct": "plesetsk-lc41-1",
+   "path": "plesetsk-lc41-1.json",
+   "name": "Pad 41/1",
+   "gcat": "plesetsk-lc41-1",
+   "from_s": -1082246400,
+   "to_s": null,
+   "site": "Plesetsk",
+   "beside_m": 220
+  },
+  {
+   "construct": "ksc-pad-a",
+   "path": "ksc-pad-a.json",
+   "name": "Launch Pad 39A",
+   "gcat": "ksc-pad-a",
+   "from_s": -1080864000,
+   "to_s": null,
+   "site": "Kennedy Space Center",
+   "beside_m": 230
+  },
+  {
+   "construct": "ksc-pad-a-lh2",
+   "path": "ksc-pad-a-lh2.json",
+   "name": "39A liquid hydrogen",
+   "gcat": "ksc-pad-a-lh2",
+   "from_s": -1080864000,
+   "to_s": null,
+   "site": "Kennedy Space Center",
+   "beside_m": 220
+  },
+  {
+   "construct": "ksc-pad-a-lox",
+   "path": "ksc-pad-a-lox.json",
+   "name": "39A liquid oxygen",
+   "gcat": "ksc-pad-a-lox",
+   "from_s": -1080864000,
+   "to_s": null,
+   "site": "Kennedy Space Center",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc41",
+   "path": "cape-canaveral-lc41.json",
+   "name": "Space Launch Complex 41",
+   "gcat": "cape-canaveral-lc41",
+   "from_s": -1073865600,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "ksc-vab",
+   "path": "ksc-vab.json",
+   "name": "Vehicle Assembly Building",
+   "gcat": "ksc-vab",
+   "from_s": -1072915200,
+   "to_s": null,
+   "site": "Kennedy Space Center",
+   "beside_m": 320
+  },
+  {
+   "construct": "baikonur-lc162-36",
+   "path": "baikonur-lc162-36.json",
+   "name": "Pad 162/36",
+   "gcat": "baikonur-lc162-36",
+   "from_s": -1066348800,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "uchinoura-l",
+   "path": "uchinoura-l.json",
+   "name": "Lambda pad",
+   "gcat": "uchinoura-l",
+   "from_s": -1065571200,
+   "to_s": null,
+   "site": "Uchinoura",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-112",
+   "path": "baikonur-112.json",
+   "name": "Assembly hall 112",
+   "gcat": "baikonur-112",
+   "from_s": -1059868800,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "plesetsk-lc133-3",
+   "path": "plesetsk-lc133-3.json",
+   "name": "Pad 133/3",
+   "gcat": "plesetsk-lc133-3",
+   "from_s": -1050796800,
+   "to_s": null,
+   "site": "Plesetsk",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc161-35",
+   "path": "baikonur-lc161-35.json",
+   "name": "Pad 161/35",
+   "gcat": "baikonur-lc161-35",
+   "from_s": -1050278400,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc14-closed",
+   "path": "cape-canaveral-lc14-closed.json",
+   "name": "Launch Complex 14 (closed)",
+   "gcat": "cape-canaveral-lc14-closed",
+   "from_s": -1045785600,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc19-closed",
+   "path": "cape-canaveral-lc19-closed.json",
+   "name": "Launch Complex 19 (closed)",
+   "gcat": "cape-canaveral-lc19-closed",
+   "from_s": -1045785600,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "plesetsk-lc132-2",
+   "path": "plesetsk-lc132-2.json",
+   "name": "Pad 132/2",
+   "gcat": "plesetsk-lc132-2",
+   "from_s": -1045612800,
+   "to_s": null,
+   "site": "Plesetsk",
+   "beside_m": 220
+  },
+  {
+   "construct": "ksc-pad-b",
+   "path": "ksc-pad-b.json",
+   "name": "Launch Pad 39B",
+   "gcat": "ksc-pad-b",
+   "from_s": -1033603200,
+   "to_s": null,
+   "site": "Kennedy Space Center",
+   "beside_m": 230
+  },
+  {
+   "construct": "ksc-pad-b-lh2",
+   "path": "ksc-pad-b-lh2.json",
+   "name": "39B liquid hydrogen",
+   "gcat": "ksc-pad-b-lh2",
+   "from_s": -1033603200,
+   "to_s": null,
+   "site": "Kennedy Space Center",
+   "beside_m": 220
+  },
+  {
+   "construct": "ksc-pad-b-lox",
+   "path": "ksc-pad-b-lox.json",
+   "name": "39B liquid oxygen",
+   "gcat": "ksc-pad-b-lox",
+   "from_s": -1033603200,
+   "to_s": null,
+   "site": "Kennedy Space Center",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc90-19",
+   "path": "baikonur-lc90-19.json",
+   "name": "Pad 90/19",
+   "gcat": "baikonur-lc90-19",
+   "from_s": -1031356800,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc81-24",
+   "path": "baikonur-lc81-24.json",
+   "name": "Pad 81/24",
+   "gcat": "baikonur-lc81-24",
+   "from_s": -1029110400,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "woomera-la8",
+   "path": "woomera-la8.json",
+   "name": "Launch Area 8",
+   "gcat": "woomera-la8",
+   "from_s": -1028505600,
+   "to_s": null,
+   "site": "Woomera",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-abresb3-closed",
+   "path": "vandenberg-abresb3-closed.json",
+   "name": "Vandenberg pad ABRESB3 (closed)",
+   "gcat": "vandenberg-abresb3-closed",
+   "from_s": -1016928000,
+   "to_s": null,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc90-20",
+   "path": "baikonur-lc90-20.json",
+   "name": "Pad 90/20",
+   "gcat": "baikonur-lc90-20",
+   "from_s": -1015804800,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc12-closed",
+   "path": "cape-canaveral-lc12-closed.json",
+   "name": "Launch Complex 12 (closed)",
+   "gcat": "cape-canaveral-lc12-closed",
+   "from_s": -1014768000,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "kapustin-yar-lc86-1-closed",
+   "path": "kapustin-yar-lc86-1-closed.json",
+   "name": "Pad 86/1 (closed)",
+   "gcat": "kapustin-yar-lc86-1-closed",
+   "from_s": -1010966400,
+   "to_s": null,
+   "site": "Kapustin Yar",
+   "beside_m": 220
+  },
+  {
+   "construct": "kapustin-yar-lc86-4",
+   "path": "kapustin-yar-lc86-4.json",
+   "name": "Pad 86/4",
+   "gcat": "kapustin-yar-lc86-4",
+   "from_s": -1010361600,
+   "to_s": -842659200,
+   "site": "Kapustin Yar",
+   "beside_m": 220
+  },
+  {
+   "construct": "woomera-la6a",
+   "path": "woomera-la6a.json",
+   "name": "Launch Area 6A",
+   "gcat": "woomera-la6a",
+   "from_s": -996883200,
+   "to_s": null,
+   "site": "Woomera",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc110r",
+   "path": "baikonur-lc110r.json",
+   "name": "Pad 110 right",
+   "gcat": "baikonur-lc110r",
+   "from_s": -989625600,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 240
+  },
+  {
+   "construct": "vandenberg-75-3-5-closed",
+   "path": "vandenberg-75-3-5-closed.json",
+   "name": "Space Launch Complex 1E (closed)",
+   "gcat": "vandenberg-75-3-5-closed",
+   "from_s": -987292800,
+   "to_s": null,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc34-closed",
+   "path": "cape-canaveral-lc34-closed.json",
+   "name": "Launch Complex 34 (closed)",
+   "gcat": "cape-canaveral-lc34-closed",
+   "from_s": -985305600,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc191-66",
+   "path": "baikonur-lc191-66.json",
+   "name": "Pad 191/66",
+   "gcat": "baikonur-lc191-66",
+   "from_s": -971827200,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "plesetsk-lc132-1",
+   "path": "plesetsk-lc132-1.json",
+   "name": "Pad 132/1",
+   "gcat": "plesetsk-lc132-1",
+   "from_s": -968716800,
+   "to_s": null,
+   "site": "Plesetsk",
+   "beside_m": 220
+  },
+  {
+   "construct": "plesetsk-lc43-4",
+   "path": "plesetsk-lc43-4.json",
+   "name": "Pad 43/4",
+   "gcat": "plesetsk-lc43-4",
+   "from_s": -965001600,
+   "to_s": null,
+   "site": "Plesetsk",
+   "beside_m": 220
+  },
+  {
+   "construct": "kourou-diamant",
+   "path": "kourou-diamant.json",
+   "name": "Diamant pad",
+   "gcat": "kourou-diamant",
+   "from_s": -956620800,
+   "to_s": null,
+   "site": "Kourou",
+   "beside_m": 220
+  },
+  {
+   "construct": "jiuquan-la2a",
+   "path": "jiuquan-la2a.json",
+   "name": "Launch Area 2A",
+   "gcat": "jiuquan-la2a",
+   "from_s": -952732800,
+   "to_s": null,
+   "site": "Jiuquan",
+   "beside_m": 220
+  },
+  {
+   "construct": "woomera-la5b",
+   "path": "woomera-la5b.json",
+   "name": "Launch Area 5B",
+   "gcat": "woomera-la5b",
+   "from_s": -941414400,
+   "to_s": null,
+   "site": "Woomera",
+   "beside_m": 220
+  },
+  {
+   "construct": "uchinoura-m",
+   "path": "uchinoura-m.json",
+   "name": "Mu pad",
+   "gcat": "uchinoura-m",
+   "from_s": -939427200,
+   "to_s": null,
+   "site": "Uchinoura",
+   "beside_m": 220
+  },
+  {
+   "construct": "plesetsk-lc43-3",
+   "path": "plesetsk-lc43-3.json",
+   "name": "Pad 43/3",
+   "gcat": "plesetsk-lc43-3",
+   "from_s": -926812800,
+   "to_s": null,
+   "site": "Plesetsk",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc110l",
+   "path": "baikonur-lc110l.json",
+   "name": "Pad 110 left",
+   "gcat": "baikonur-lc110l",
+   "from_s": -915753600,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 240
+  },
+  {
+   "construct": "kourou-cecles",
+   "path": "kourou-cecles.json",
+   "name": "ELA-1",
+   "gcat": "kourou-cecles",
+   "from_s": -904348800,
+   "to_s": null,
+   "site": "Kourou",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-abresa2-closed",
+   "path": "vandenberg-abresa2-closed.json",
+   "name": "Vandenberg pad ABRESA2 (closed)",
+   "gcat": "vandenberg-abresa2-closed",
+   "from_s": -896313600,
+   "to_s": null,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-bmrsa1",
+   "path": "vandenberg-bmrsa1.json",
+   "name": "Vandenberg pad BMRSA1",
+   "gcat": "vandenberg-bmrsa1",
+   "from_s": -894153600,
+   "to_s": -798854400,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-75-3-4-closed",
+   "path": "vandenberg-75-3-4-closed.json",
+   "name": "Space Launch Complex 1W (closed)",
+   "gcat": "vandenberg-75-3-4-closed",
+   "from_s": -885168000,
+   "to_s": null,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-75-1-1-closed",
+   "path": "vandenberg-75-1-1-closed.json",
+   "name": "Space Launch Complex 2E (closed)",
+   "gcat": "vandenberg-75-1-1-closed",
+   "from_s": -877478400,
+   "to_s": null,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "kapustin-yar-lc107-1",
+   "path": "kapustin-yar-lc107-1.json",
+   "name": "Pad 107/1",
+   "gcat": "kapustin-yar-lc107-1",
+   "from_s": -865641600,
+   "to_s": null,
+   "site": "Kapustin Yar",
+   "beside_m": 220
+  },
+  {
+   "construct": "jiuquan-la2b",
+   "path": "jiuquan-la2b.json",
+   "name": "Launch Area 2B",
+   "gcat": "jiuquan-la2b",
+   "from_s": -845337600,
+   "to_s": null,
+   "site": "Jiuquan",
+   "beside_m": 220
+  },
+  {
+   "construct": "kapustin-yar-lc86-4-closed",
+   "path": "kapustin-yar-lc86-4-closed.json",
+   "name": "Pad 86/4 (closed)",
+   "gcat": "kapustin-yar-lc86-4-closed",
+   "from_s": -842659200,
+   "to_s": null,
+   "site": "Kapustin Yar",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-bmrsa1-closed",
+   "path": "vandenberg-bmrsa1-closed.json",
+   "name": "Vandenberg pad BMRSA1 (closed)",
+   "gcat": "vandenberg-bmrsa1-closed",
+   "from_s": -798854400,
+   "to_s": null,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "kapustin-yar-lc107-2",
+   "path": "kapustin-yar-lc107-2.json",
+   "name": "Pad 107/2",
+   "gcat": "kapustin-yar-lc107-2",
+   "from_s": -795398400,
+   "to_s": null,
+   "site": "Kapustin Yar",
+   "beside_m": 220
+  },
+  {
+   "construct": "tanegashima-n",
+   "path": "tanegashima-n.json",
+   "name": "Osaki pad",
+   "gcat": "tanegashima-n",
+   "from_s": -783043200,
+   "to_s": null,
+   "site": "Tanegashima",
+   "beside_m": 220
+  },
+  {
+   "construct": "plesetsk-lc32-2",
+   "path": "plesetsk-lc32-2.json",
+   "name": "Pad 32/2",
+   "gcat": "plesetsk-lc32-2",
+   "from_s": -726537600,
+   "to_s": null,
+   "site": "Plesetsk",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc200-40",
+   "path": "baikonur-lc200-40.json",
+   "name": "Pad 200/40",
+   "gcat": "baikonur-lc200-40",
+   "from_s": -724032000,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "ksc-opf",
+   "path": "ksc-opf.json",
+   "name": "Orbiter Processing Facility",
+   "gcat": "ksc-opf",
+   "from_s": -712713600,
+   "to_s": null,
+   "site": "Kennedy Space Center",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc13-closed",
+   "path": "cape-canaveral-lc13-closed.json",
+   "name": "Launch Complex 13 (closed)",
+   "gcat": "cape-canaveral-lc13-closed",
+   "from_s": -685929600,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "sriharikota-slv",
+   "path": "sriharikota-slv.json",
+   "name": "SLV pad",
+   "gcat": "sriharikota-slv",
+   "from_s": -659404800,
+   "to_s": null,
+   "site": "Sriharikota",
+   "beside_m": 220
+  },
+  {
+   "construct": "plesetsk-lc32-1",
+   "path": "plesetsk-lc32-1.json",
+   "name": "Pad 32/1",
+   "gcat": "plesetsk-lc32-1",
+   "from_s": -645062400,
+   "to_s": null,
+   "site": "Plesetsk",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc200-39",
+   "path": "baikonur-lc200-39.json",
+   "name": "Pad 200/39",
+   "gcat": "baikonur-lc200-39",
+   "from_s": -642643200,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-4300b6-closed",
+   "path": "vandenberg-4300b6-closed.json",
+   "name": "Space Launch Complex 10W (closed)",
+   "gcat": "vandenberg-4300b6-closed",
+   "from_s": -614217600,
+   "to_s": null,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "plesetsk-lc16-2",
+   "path": "plesetsk-lc16-2.json",
+   "name": "Pad 16/2",
+   "gcat": "plesetsk-lc16-2",
+   "from_s": -611107200,
+   "to_s": null,
+   "site": "Plesetsk",
+   "beside_m": 220
+  },
+  {
+   "construct": "xichang-lc3",
+   "path": "xichang-lc3.json",
+   "name": "Launch Complex 3",
+   "gcat": "xichang-lc3",
+   "from_s": -518313600,
+   "to_s": null,
+   "site": "Xichang",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-254",
+   "path": "baikonur-254.json",
+   "name": "Buran hall 254",
+   "gcat": "baikonur-254",
+   "from_s": -491788800,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc45-1",
+   "path": "baikonur-lc45-1.json",
+   "name": "Pad 45/1",
+   "gcat": "baikonur-lc45-1",
+   "from_s": -480297600,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "kourou-ela2",
+   "path": "kourou-ela2.json",
+   "name": "ELA-2",
+   "gcat": "kourou-ela2",
+   "from_s": -450144000,
+   "to_s": null,
+   "site": "Kourou",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc250",
+   "path": "baikonur-lc250.json",
+   "name": "Pad 250",
+   "gcat": "baikonur-lc250",
+   "from_s": -414460800,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-slc46",
+   "path": "cape-canaveral-slc46.json",
+   "name": "Space Launch Complex 46",
+   "gcat": "cape-canaveral-slc46",
+   "from_s": -409017600,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "ksc-opf-3",
+   "path": "ksc-opf-3.json",
+   "name": "Orbiter Processing Facility, bay 3",
+   "gcat": "ksc-opf-3",
+   "from_s": -397180800,
+   "to_s": null,
+   "site": "Kennedy Space Center",
+   "beside_m": 220
+  },
+  {
+   "construct": "taiyuan-lc7",
+   "path": "taiyuan-lc7.json",
+   "name": "Launch Complex 7",
+   "gcat": "taiyuan-lc7",
+   "from_s": -372988800,
+   "to_s": null,
+   "site": "Taiyuan",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc45-2",
+   "path": "baikonur-lc45-2.json",
+   "name": "Pad 45/2",
+   "gcat": "baikonur-lc45-2",
+   "from_s": -319161600,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "xichang-lc2",
+   "path": "xichang-lc2.json",
+   "name": "Launch Complex 2",
+   "gcat": "xichang-lc2",
+   "from_s": -314409600,
+   "to_s": null,
+   "site": "Xichang",
+   "beside_m": 220
+  },
+  {
+   "construct": "sriharikota-flp",
+   "path": "sriharikota-flp.json",
+   "name": "First Launch Pad",
+   "gcat": "sriharikota-flp",
+   "from_s": -214012800,
+   "to_s": null,
+   "site": "Sriharikota",
+   "beside_m": 220
+  },
+  {
+   "construct": "tanegashima-y",
+   "path": "tanegashima-y.json",
+   "name": "Yoshinobu pad 1",
+   "gcat": "tanegashima-y",
+   "from_s": -202262400,
+   "to_s": null,
+   "site": "Tanegashima",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-lc-d-closed",
+   "path": "vandenberg-lc-d-closed.json",
+   "name": "Space Launch Complex 5 (closed)",
+   "gcat": "vandenberg-lc-d-closed",
+   "from_s": -178243200,
+   "to_s": null,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc175-58",
+   "path": "baikonur-lc175-58.json",
+   "name": "Pad 175/58",
+   "gcat": "baikonur-lc175-58",
+   "from_s": -174096000,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-slc6",
+   "path": "vandenberg-slc6.json",
+   "name": "Space Launch Complex 6",
+   "gcat": "vandenberg-slc6",
+   "from_s": -154051200,
+   "to_s": null,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-lc1-1-closed",
+   "path": "vandenberg-lc1-1-closed.json",
+   "name": "Space Launch Complex 3W (closed)",
+   "gcat": "vandenberg-lc1-1-closed",
+   "from_s": -150681600,
+   "to_s": null,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "wallops-island-la0a",
+   "path": "wallops-island-la0a.json",
+   "name": "Launch Area 0A",
+   "gcat": "wallops-island-la0a",
+   "from_s": -148089600,
+   "to_s": null,
+   "site": "Wallops Island",
+   "beside_m": 220
+  },
+  {
+   "construct": "kourou-baf",
+   "path": "kourou-baf.json",
+   "name": "Final Assembly Building",
+   "gcat": "kourou-baf",
+   "from_s": -144720000,
+   "to_s": null,
+   "site": "Kourou",
+   "beside_m": 220
+  },
+  {
+   "construct": "kourou-ela3",
+   "path": "kourou-ela3.json",
+   "name": "ELA-3",
+   "gcat": "kourou-ela3",
+   "from_s": -128649600,
+   "to_s": null,
+   "site": "Kourou",
+   "beside_m": 220
+  },
+  {
+   "construct": "svobodny-lc5",
+   "path": "svobodny-lc5.json",
+   "name": "Pad 5",
+   "gcat": "svobodny-lc5",
+   "from_s": -105062400,
+   "to_s": null,
+   "site": "Svobodny",
+   "beside_m": 220
+  },
+  {
+   "construct": "alcantara-vls",
+   "path": "alcantara-vls.json",
+   "name": "Alcantara pad VLS",
+   "gcat": "alcantara-vls",
+   "from_s": -68256000,
+   "to_s": null,
+   "site": "Alcantara",
+   "beside_m": 220
+  },
+  {
+   "construct": "jiuquan-vab",
+   "path": "jiuquan-vab.json",
+   "name": "Vertical assembly building",
+   "gcat": "jiuquan-vab",
+   "from_s": -50025600,
+   "to_s": null,
+   "site": "Jiuquan",
+   "beside_m": 220
+  },
+  {
+   "construct": "baikonur-lc109-95",
+   "path": "baikonur-lc109-95.json",
+   "name": "Pad 109/95",
+   "gcat": "baikonur-lc109-95",
+   "from_s": -37843200,
+   "to_s": null,
+   "site": "Baikonur",
+   "beside_m": 220
+  },
+  {
+   "construct": "jiuquan-lc921",
+   "path": "jiuquan-lc921.json",
+   "name": "Launch Complex 921",
+   "gcat": "jiuquan-lc921",
+   "from_s": -19526400,
+   "to_s": null,
+   "site": "Jiuquan",
+   "beside_m": 220
+  },
+  {
+   "construct": "tanegashima-vab",
+   "path": "tanegashima-vab.json",
+   "name": "Vehicle Assembly Building",
+   "gcat": "tanegashima-vab",
+   "from_s": -18489600,
+   "to_s": null,
+   "site": "Tanegashima",
+   "beside_m": 220
+  },
+  {
+   "construct": "vandenberg-slc8",
+   "path": "vandenberg-slc8.json",
+   "name": "Space Launch Complex 8",
+   "gcat": "vandenberg-slc8",
+   "from_s": -13564800,
+   "to_s": null,
+   "site": "Vandenberg",
+   "beside_m": 220
+  },
+  {
+   "construct": "kodiak-lp1",
+   "path": "kodiak-lp1.json",
+   "name": "Launch Pad 1",
+   "gcat": "kodiak-lp1",
+   "from_s": 39312000,
+   "to_s": null,
+   "site": "Kodiak",
+   "beside_m": 220
+  },
+  {
+   "construct": "cc-vif-41",
+   "path": "cc-vif-41.json",
+   "name": "Vertical Integration Facility",
+   "gcat": "cc-vif-41",
+   "from_s": 39398400,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "jiuquan-lc603",
+   "path": "jiuquan-lc603.json",
+   "name": "Launch Complex 603",
+   "gcat": "jiuquan-lc603",
+   "from_s": 105321600,
+   "to_s": null,
+   "site": "Jiuquan",
+   "beside_m": 220
+  },
+  {
+   "construct": "sriharikota-slp",
+   "path": "sriharikota-slp.json",
+   "name": "Second Launch Pad",
+   "gcat": "sriharikota-slp",
+   "from_s": 152755200,
+   "to_s": null,
+   "site": "Sriharikota",
+   "beside_m": 220
+  },
+  {
+   "construct": "kwajalein-om",
+   "path": "kwajalein-om.json",
+   "name": "Omelek Island pad",
+   "gcat": "kwajalein-om",
+   "from_s": 180662400,
+   "to_s": null,
+   "site": "Kwajalein",
+   "beside_m": 220
+  },
+  {
+   "construct": "yasny-sh370-11",
+   "path": "yasny-sh370-11.json",
+   "name": "Pad 370/11",
+   "gcat": "yasny-sh370-11",
+   "from_s": 190166400,
+   "to_s": null,
+   "site": "Yasny",
+   "beside_m": 220
+  },
+  {
+   "construct": "wallops-island-pad-0b",
+   "path": "wallops-island-pad-0b.json",
+   "name": "Pad 0B",
+   "gcat": "wallops-island-pad-0b",
+   "from_s": 203731200,
+   "to_s": null,
+   "site": "Wallops Island",
+   "beside_m": 220
+  },
+  {
+   "construct": "semnan-saf",
+   "path": "semnan-saf.json",
+   "name": "Semnan pad SAF",
+   "gcat": "semnan-saf",
+   "from_s": 256348800,
+   "to_s": null,
+   "site": "Semnan",
+   "beside_m": 220
+  },
+  {
+   "construct": "yasny-sh370-13",
+   "path": "yasny-sh370-13.json",
+   "name": "Pad 370/13",
+   "gcat": "yasny-sh370-13",
+   "from_s": 260323200,
+   "to_s": null,
+   "site": "Yasny",
+   "beside_m": 220
+  },
+  {
+   "construct": "taiyuan-lc9",
+   "path": "taiyuan-lc9.json",
+   "name": "Launch Complex 9",
+   "gcat": "taiyuan-lc9",
+   "from_s": 262396800,
+   "to_s": null,
+   "site": "Taiyuan",
+   "beside_m": 220
+  },
+  {
+   "construct": "naro-lc1",
+   "path": "naro-lc1.json",
+   "name": "Launch Complex 1",
+   "gcat": "naro-lc1",
+   "from_s": 288662400,
+   "to_s": null,
+   "site": "Naro",
+   "beside_m": 220
+  },
+  {
+   "construct": "tanegashima-y2",
+   "path": "tanegashima-y2.json",
+   "name": "Yoshinobu pad 2",
+   "gcat": "tanegashima-y2",
+   "from_s": 290044800,
+   "to_s": null,
+   "site": "Tanegashima",
+   "beside_m": 220
+  },
+  {
+   "construct": "kourou-els",
+   "path": "kourou-els.json",
+   "name": "Soyuz pad (ELS)",
+   "gcat": "kourou-els",
+   "from_s": 356659200,
+   "to_s": null,
+   "site": "Kourou",
+   "beside_m": 220
+  },
+  {
+   "construct": "sohae-lc1",
+   "path": "sohae-lc1.json",
+   "name": "Launch Complex 1",
+   "gcat": "sohae-lc1",
+   "from_s": 371692800,
+   "to_s": null,
+   "site": "Sohae",
+   "beside_m": 220
+  },
+  {
+   "construct": "jiuquan-lc43-95",
+   "path": "jiuquan-lc43-95.json",
+   "name": "Launch Complex 43/95",
+   "gcat": "jiuquan-lc43-95",
+   "from_s": 417571200,
+   "to_s": null,
+   "site": "Jiuquan",
+   "beside_m": 220
+  },
+  {
+   "construct": "wenchang-501",
+   "path": "wenchang-501.json",
+   "name": "Assembly building 501",
+   "gcat": "wenchang-501",
+   "from_s": 454896000,
+   "to_s": null,
+   "site": "Wenchang",
+   "beside_m": 220
+  },
+  {
+   "construct": "plesetsk-lc35-1",
+   "path": "plesetsk-lc35-1.json",
+   "name": "Pad 35",
+   "gcat": "plesetsk-lc35-1",
+   "from_s": 456796800,
+   "to_s": null,
+   "site": "Plesetsk",
+   "beside_m": 220
+  },
+  {
+   "construct": "taiyuan-lc16",
+   "path": "taiyuan-lc16.json",
+   "name": "Launch Complex 16",
+   "gcat": "taiyuan-lc16",
+   "from_s": 480124800,
+   "to_s": null,
+   "site": "Taiyuan",
+   "beside_m": 220
+  },
+  {
+   "construct": "kauai-kp",
+   "path": "kauai-kp.json",
+   "name": "Kauai pad KP",
+   "gcat": "kauai-kp",
+   "from_s": 484099200,
+   "to_s": null,
+   "site": "Kauai",
+   "beside_m": 220
+  },
+  {
+   "construct": "ksc-pad-a-hangar",
+   "path": "ksc-pad-a-hangar.json",
+   "name": "39A hangar",
+   "gcat": "ksc-pad-a-hangar",
+   "from_s": 494380800,
+   "to_s": null,
+   "site": "Kennedy Space Center",
+   "beside_m": 220
+  },
+  {
+   "construct": "vostochny-pu1s",
+   "path": "vostochny-pu1s.json",
+   "name": "Pad 1S",
+   "gcat": "vostochny-pu1s",
+   "from_s": 499305600,
+   "to_s": null,
+   "site": "Vostochny",
+   "beside_m": 220
+  },
+  {
+   "construct": "wenchang-lc201",
+   "path": "wenchang-lc201.json",
+   "name": "Launch Complex 201",
+   "gcat": "wenchang-lc201",
+   "from_s": 504316800,
+   "to_s": null,
+   "site": "Wenchang",
+   "beside_m": 220
+  },
+  {
+   "construct": "wenchang-lc101",
+   "path": "wenchang-lc101.json",
+   "name": "Launch Complex 101",
+   "gcat": "wenchang-lc101",
+   "from_s": 515635200,
+   "to_s": null,
+   "site": "Wenchang",
+   "beside_m": 220
+  },
+  {
+   "construct": "mahia-lc1a",
+   "path": "mahia-lc1a.json",
+   "name": "Launch Complex 1A",
+   "gcat": "mahia-lc1a",
+   "from_s": 533174400,
+   "to_s": null,
+   "site": "Mahia",
+   "beside_m": 220
+  },
+  {
+   "construct": "semnan-iksc",
+   "path": "semnan-iksc.json",
+   "name": "Semnan pad IKSC",
+   "gcat": "semnan-iksc",
+   "from_s": 585014400,
+   "to_s": null,
+   "site": "Semnan",
+   "beside_m": 220
+  },
+  {
+   "construct": "shahrud-lp1",
+   "path": "shahrud-lp1.json",
+   "name": "Launch Pad 1",
+   "gcat": "shahrud-lp1",
+   "from_s": 625017600,
+   "to_s": null,
+   "site": "Shahrud",
+   "beside_m": 220
+  },
+  {
+   "construct": "xichang-lc4",
+   "path": "xichang-lc4.json",
+   "name": "Launch Complex 4",
+   "gcat": "xichang-lc4",
+   "from_s": 628214400,
+   "to_s": null,
+   "site": "Xichang",
+   "beside_m": 220
+  },
+  {
+   "construct": "kodiak-lp3b",
+   "path": "kodiak-lp3b.json",
+   "name": "Launch Pad 3B",
+   "gcat": "kodiak-lp3b",
+   "from_s": 637372800,
+   "to_s": null,
+   "site": "Kodiak",
+   "beside_m": 220
+  },
+  {
+   "construct": "naro-lc2",
+   "path": "naro-lc2.json",
+   "name": "Launch Complex 2",
+   "gcat": "naro-lc2",
+   "from_s": 672278400,
+   "to_s": null,
+   "site": "Naro",
+   "beside_m": 220
+  },
+  {
+   "construct": "mahia-lc1b",
+   "path": "mahia-lc1b.json",
+   "name": "Launch Complex 1B",
+   "gcat": "mahia-lc1b",
+   "from_s": 683510400,
+   "to_s": null,
+   "site": "Mahia",
+   "beside_m": 220
+  },
+  {
+   "construct": "taiyuan-lc9a",
+   "path": "taiyuan-lc9a.json",
+   "name": "Launch Complex 9A",
+   "gcat": "taiyuan-lc9a",
+   "from_s": 686016000,
+   "to_s": null,
+   "site": "Taiyuan",
+   "beside_m": 220
+  },
+  {
+   "construct": "jiuquan-lc130",
+   "path": "jiuquan-lc130.json",
+   "name": "Launch Complex 130",
+   "gcat": "jiuquan-lc130",
+   "from_s": 696384000,
+   "to_s": null,
+   "site": "Jiuquan",
+   "beside_m": 220
+  },
+  {
+   "construct": "ksc-pad-b-lh2-new",
+   "path": "ksc-pad-b-lh2-new.json",
+   "name": "39B liquid hydrogen, second ball",
+   "gcat": "ksc-pad-b-lh2-new",
+   "from_s": 707356800,
+   "to_s": null,
+   "site": "Kennedy Space Center",
+   "beside_m": 220
+  },
+  {
+   "construct": "jiuquan-lc43-96",
+   "path": "jiuquan-lc43-96.json",
+   "name": "Launch Complex 43/96",
+   "gcat": "jiuquan-lc43-96",
+   "from_s": 708480000,
+   "to_s": null,
+   "site": "Jiuquan",
+   "beside_m": 220
+  },
+  {
+   "construct": "kodiak-lp3c",
+   "path": "kodiak-lp3c.json",
+   "name": "Launch Pad 3C",
+   "gcat": "kodiak-lp3c",
+   "from_s": 710812800,
+   "to_s": null,
+   "site": "Kodiak",
+   "beside_m": 220
+  },
+  {
+   "construct": "jiuquan-lc120",
+   "path": "jiuquan-lc120.json",
+   "name": "Launch Complex 120",
+   "gcat": "jiuquan-lc120",
+   "from_s": 717897600,
+   "to_s": null,
+   "site": "Jiuquan",
+   "beside_m": 220
+  },
+  {
+   "construct": "sohae-lc2",
+   "path": "sohae-lc2.json",
+   "name": "Launch Complex 2",
+   "gcat": "sohae-lc2",
+   "from_s": 722908800,
+   "to_s": null,
+   "site": "Sohae",
+   "beside_m": 220
+  },
+  {
+   "construct": "kii-lc1",
+   "path": "kii-lc1.json",
+   "name": "Launch Complex 1",
+   "gcat": "kii-lc1",
+   "from_s": 747792000,
+   "to_s": null,
+   "site": "Kii",
+   "beside_m": 220
+  },
+  {
+   "construct": "vostochny-pl1a",
+   "path": "vostochny-pl1a.json",
+   "name": "Pad 1A",
+   "gcat": "vostochny-pl1a",
+   "from_s": 750297600,
+   "to_s": null,
+   "site": "Vostochny",
+   "beside_m": 220
+  },
+  {
+   "construct": "starbase-olp1",
+   "path": "starbase-olp1.json",
+   "name": "Orbital Launch Pad 1",
+   "gcat": "starbase-olp1",
+   "from_s": 755136000,
+   "to_s": null,
+   "site": "Starbase",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc36",
+   "path": "cape-canaveral-lc36.json",
+   "name": "Launch Complex 36",
+   "gcat": "cape-canaveral-lc36",
+   "from_s": 757382400,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "cape-canaveral-lc36a-closed",
+   "path": "cape-canaveral-lc36a-closed.json",
+   "name": "Space Launch Complex 36A (closed)",
+   "gcat": "cape-canaveral-lc36a-closed",
+   "from_s": 757382400,
+   "to_s": null,
+   "site": "Cape Canaveral",
+   "beside_m": 220
+  },
+  {
+   "construct": "kourou-ela4",
+   "path": "kourou-ela4.json",
+   "name": "ELA-4",
+   "gcat": "kourou-ela4",
+   "from_s": 757987200,
+   "to_s": null,
+   "site": "Kourou",
+   "beside_m": 220
+  },
+  {
+   "construct": "wenchang-lc2",
+   "path": "wenchang-lc2.json",
+   "name": "Launch Complex 2",
+   "gcat": "wenchang-lc2",
+   "from_s": 770428800,
+   "to_s": null,
+   "site": "Wenchang",
+   "beside_m": 220
+  },
+  {
+   "construct": "wenchang-lc1",
+   "path": "wenchang-lc1.json",
+   "name": "Launch Complex 1",
+   "gcat": "wenchang-lc1",
+   "from_s": 779155200,
+   "to_s": null,
+   "site": "Wenchang",
+   "beside_m": 220
+  },
+  {
+   "construct": "andoya-isar",
+   "path": "andoya-isar.json",
+   "name": "Andoya pad ISAR",
+   "gcat": "andoya-isar",
+   "from_s": 780796800,
+   "to_s": null,
+   "site": "Andoya",
+   "beside_m": 220
+  },
+  {
+   "construct": "jiuquan-lc43-96b",
+   "path": "jiuquan-lc43-96b.json",
+   "name": "Launch Complex 43/96B",
+   "gcat": "jiuquan-lc43-96b",
+   "from_s": 802224000,
+   "to_s": null,
+   "site": "Jiuquan",
+   "beside_m": 220
+  },
+  {
+   "construct": "alcantara-han",
+   "path": "alcantara-han.json",
+   "name": "Alcantara pad HAN",
+   "gcat": "alcantara-han",
+   "from_s": 803952000,
+   "to_s": null,
+   "site": "Alcantara",
+   "beside_m": 220
+  },
+  {
+   "construct": "jiuquan-lc-cz12a",
+   "path": "jiuquan-lc-cz12a.json",
+   "name": "Launch Complex CZ12A",
+   "gcat": "jiuquan-lc-cz12a",
+   "from_s": 803952000,
+   "to_s": null,
+   "site": "Jiuquan",
+   "beside_m": 220
+  },
+  {
+   "construct": "jiuquan-lc140",
+   "path": "jiuquan-lc140.json",
+   "name": "Launch Complex 140",
+   "gcat": "jiuquan-lc140",
+   "from_s": 812332800,
+   "to_s": null,
+   "site": "Jiuquan",
+   "beside_m": 220
+  },
+  {
+   "construct": "jiuquan-lc120b",
+   "path": "jiuquan-lc120b.json",
+   "name": "Launch Complex 120B",
+   "gcat": "jiuquan-lc120b",
+   "from_s": 812678400,
+   "to_s": null,
+   "site": "Jiuquan",
+   "beside_m": 220
+  },
+  {
+   "construct": "starbase-olp2",
+   "path": "starbase-olp2.json",
+   "name": "Orbital Launch Pad 2",
+   "gcat": "starbase-olp2",
+   "from_s": 816912000,
+   "to_s": null,
+   "site": "Starbase",
+   "beside_m": 220
+  },
+  {
+   "construct": "jiuquan-lc-p1",
+   "path": "jiuquan-lc-p1.json",
+   "name": "Launch Complex P1",
+   "gcat": "jiuquan-lc-p1",
+   "from_s": 825724800,
+   "to_s": null,
+   "site": "Jiuquan",
+   "beside_m": 220
+  }
+ ]
+}

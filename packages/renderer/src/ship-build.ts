@@ -66,7 +66,7 @@ export interface BuiltPart {
   /** Its mass is already inside this placed part's own figure (a launcher's engines: a stage's dry mass counts them),
    * so the sum says so and does not count it twice. */
   mass_in?: string;
-  /** No running light is put on it, wherever the slider stands: its makers have no use for light. A picture value. */
+  /** No running light is put on it, wherever the slider stands, and it has no lit windows: its makers have no use for light. A picture value. */
   unlit?: boolean;
   /** What a tank holds (a base-nav fuel id); missing is the ship's first fuel. */
   fuel?: string;
@@ -125,6 +125,8 @@ export interface BuildRecipe {
 export interface BuiltWay {
   kind: "path" | "track" | "road";
   points: [number, number][];
+  /** Half its width, m, where it is not its kind's own (ground-tracks.ts): a crawlerway's lane, a runway. */
+  half_m?: number;
 }
 
 /** A part placed: its resized palette part, where its stern sits on the axis, and its centre line off the axis. */

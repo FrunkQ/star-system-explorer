@@ -1,0 +1,131 @@
+{
+ "format": "sse.assembly/1",
+ "id": "ksc-vab",
+ "name": "Vehicle Assembly Building",
+ "about": "Where every Saturn V and every Shuttle was stood up: four high bays round one aisle, with doors 139 m tall. The crawlerway to both pads begins at its door.",
+ "sources": {
+  "nasa-vab": "NASA, Vehicle Assembly Building fact sheet: https://www.nasa.gov/wp-content/uploads/2018/06/vabfactsheet_mar2019.pdf"
+ },
+ "elements": [
+  {
+   "key": "high-bays",
+   "part": "works-assembly",
+   "placements": [
+    {
+     "from": "1966-01-01",
+     "length_m": 160.02,
+     "radius_m": 78.943,
+     "paint": "#DCDDD8"
+    }
+   ],
+   "src": "nasa-vab",
+   "mark": "recorded"
+  },
+  {
+   "key": "low-bays",
+   "part": "works-hall",
+   "placements": [
+    {
+     "from": "1966-01-01",
+     "length_m": 64.00800000000001,
+     "radius_m": 41.758,
+     "paint": "#C4C7C4",
+     "turn_deg": 90,
+     "on": "high-bays",
+     "place": "hull",
+     "along": 0.2,
+     "clock_deg": 180.0,
+     "out_m": -11.5824
+    }
+   ],
+   "src": "nasa-vab",
+   "mark": "recorded"
+  }
+ ],
+ "ways": [
+  {
+   "kind": "road",
+   "half_m": 6.1,
+   "points": [
+    [
+     105.5,
+     -12.5
+    ],
+    [
+     3374.5,
+     1428.1
+    ],
+    [
+     4597.4,
+     1951.0
+    ],
+    [
+     4597.4,
+     2094.0
+    ]
+   ],
+   "from": "1966-01-01"
+  },
+  {
+   "kind": "road",
+   "half_m": 6.1,
+   "points": [
+    [
+     94.5,
+     12.5
+    ],
+    [
+     3363.6,
+     1453.2
+    ],
+    [
+     4570.0,
+     1969.1
+    ],
+    [
+     4570.0,
+     2094.0
+    ]
+   ],
+   "from": "1966-01-01"
+  },
+  {
+   "kind": "road",
+   "half_m": 6.1,
+   "points": [
+    [
+     3382.6,
+     1442.6
+    ],
+    [
+     2997.2,
+     4061.4
+    ],
+    [
+     2997.2,
+     4194.4
+    ]
+   ],
+   "from": "1967-04-01"
+  },
+  {
+   "kind": "road",
+   "half_m": 6.1,
+   "points": [
+    [
+     3355.5,
+     1438.6
+    ],
+    [
+     2969.8,
+     4059.4
+    ],
+    [
+     2969.8,
+     4194.4
+    ]
+   ],
+   "from": "1967-04-01"
+  }
+ ]
+}

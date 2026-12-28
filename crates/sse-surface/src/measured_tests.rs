@@ -51,19 +51,14 @@ fn every_shipped_world_decodes_to_the_packed_totals() {
                 "{id} shelf level {l} decodes to other shares than were packed"
             );
         }
-        // L7b: detail levels hold only their area's tiles, each decoded exactly as packed.
-        assert_eq!(
-            e.detail_sums.len(),
-            e.detail_files.len(),
-            "{id}: one detail total per level"
-        );
-        for (i, want) in e.detail_sums.iter().enumerate() {
-            let l = (e.files.len() + i) as u8;
-            let lv = mw.level(l).expect("detail level held");
+        // L7b: a patch's levels hold only their area's tiles, each decoded exactly as packed.
+        for (i, p) in e.patches.iter().enumerate() {
+            let held = mw.patch_levels(i).expect("patch held");
             assert_eq!(
-                lv.sum(),
-                *want,
-                "{id} detail level {l} decodes to other heights than were packed"
+                held.iter().map(|l| l.sum()).collect::<Vec<_>>(),
+                p.sums,
+                "{id}, {}: decodes to other heights than were packed",
+                p.name
             );
         }
     }
@@ -138,7 +133,7 @@ fn earths_ice_sheets_stand_on_its_bedrock() {
 
 /// L7b: Earth's detail patch holds Everest. Its summit (8,849 m) stands above 8,500 m at the patch's 305 m level,
 /// where the globe's 19.5 km level reads it near 6 km; outside the area the patch is not read (the globe's top is
-/// the finest level), and the weight falls from 1 inside 35 km to 0 past 60 km. Went red without the detail files
+/// the finest level), and the weight falls from 1 inside 35 km to 0 past 60 km. Went red without the patch's files
 /// (no level past the globe's).
 #[test]
 fn earths_detail_patch_holds_everest() {
@@ -161,6 +156,41 @@ fn earths_detail_patch_holds_everest() {
     }
     let ring = earth.detail_weight(dir(27.988 + 0.42, 86.925)); // about 47 km north
     assert!(ring > 0.0 && ring < 1.0, "the blend ring reads {ring}");
+}
+
+/// L7b, LS1: a world carries more than one patch. Florida's coast round Cape Canaveral is read at 76 m, where the globe's
+/// 19.5 km level has one slope from land to sea: Launch Pad 39A and the assembly building stand on dry land a few metres
+/// up, the ocean off the pad and the lagoon behind it lie below the sea. Everest's patch is untouched by it.
+#[test]
+fn a_world_holds_more_than_one_patch() {
+    let earth = load("earth").unwrap();
+    let read = |la: f64, lo: f64| {
+        let d = dir(la, lo);
+        assert_eq!(earth.top_at(d), 9);
+        assert_eq!(earth.detail_weight(d), 1.0);
+        let h = earth.height(d, 9);
+        eprintln!("{la} {lo}: {h:.1} m (globe {:.1} m)", earth.height(d, 5));
+        h
+    };
+    let pad = read(28.6083, -80.6041);
+    let hall = read(28.5861, -80.6509);
+    assert!((0.5..20.0).contains(&pad), "39A reads {pad} m");
+    assert!(
+        (0.5..20.0).contains(&hall),
+        "the assembly building reads {hall} m"
+    );
+    let ocean = read(28.6083, -80.57);
+    assert!(ocean < -1.0, "the ocean off 39A reads {ocean} m");
+    let lagoon = read(28.50, -80.62);
+    assert!(lagoon < 0.0, "the Banana River reads {lagoon} m");
+    // So does Texas's, round Starbase: both pads on dry land, and the Gulf a few hundred metres east of them.
+    for (la, lo) in [(25.9961, -97.1544), (25.9971, -97.1581)] {
+        let pad = read(la, lo);
+        assert!((0.5..20.0).contains(&pad), "Starbase's pad reads {pad} m");
+    }
+    let gulf = read(25.9961, -97.13);
+    assert!(gulf < -1.0, "the Gulf off Starbase reads {gulf} m");
+    assert_eq!(earth.top_at(dir(27.988, 86.925)), 7);
 }
 
 #[test]

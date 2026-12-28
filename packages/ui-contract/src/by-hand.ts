@@ -193,6 +193,13 @@ export function spotBeside(at: GroundSpot, radius_m: number, east_m: number, nor
   return { lat_deg: lat, lon_deg: ((((lon + 180) % 360) + 360) % 360) - 180 };
 }
 
+/** Where each of a set goes when all of it is in orbit: its own height, and so far ahead of `at` along the orbit. Null when any of it stands on the ground. */
+export function orbitSet(things: readonly { height_km?: number; east_m: number }[], at: Extract<ConstructPlace, { around: "world" }>): Extract<ConstructPlace, { around: "world" }>[] | null {
+  if (!things.length || things.some((t) => t.height_km === undefined)) return null;
+  const { ground: _ground, aloft: _aloft, ...world } = at;
+  return things.map((t) => ({ ...world, height_km: t.height_km!, angle_deg: at.angle_deg + (t.east_m / (at.radius_m + t.height_km! * 1000)) * (180 / Math.PI) }));
+}
+
 /** A number from 0 up to 1 kept by its key: the same key gives the same draw on every device (FNV-1a, mixed once more). */
 export function keyedShare(key: string): number {
   let h = 0x811c9dc5;
@@ -259,14 +266,25 @@ export function freeBerth(angle_deg: number, a_m: number, there: readonly (reado
 }
 
 /**
+ * Whether players know of a thing from the moment the game master puts it somewhere, when nothing else is said. False:
+ * only the game master knows of it, until its eye is pressed (Alex, 27 Dec 2026). True: it is as known as its place, as
+ * it was before. The makers' "Players know of it" box starts here and says otherwise for one thing.
+ */
+export const PLACED_IS_KNOWN: boolean = false;
+
+/**
  * Put constructs somewhere as one change (CP1): each is made, placed by one flight-log piece and named. On the ground a
  * construct always stands at a place. Where the spot names one it joins it, else a place is made in the same step,
  * named after the construct, and it outlives the construct. One entry on the undo stack takes the lot back.
+ *
+ * Without `players_know`, each is known to the game master alone from its first event, so no player's screen is ever sent
+ * it in between. A place goes with the construct it was made for, and the rest of a set at one place with its first, so
+ * one press on that one's eye shows them all.
  */
 export async function putConstructs(
   session: ViewSession,
   ws: Pick<Workspace, "noteApplied" | "branch"> & Parameters<typeof editedAt>[0],
-  ask: ({ from: MadeFrom; name: string; at: ConstructPlace[] } | { name: string; set: { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace; wrecked?: string; gm_only?: boolean }[] }) & { since_present_s: number; wrecked?: string; taken?: ReadonlySet<string>; /** The set stands at one place: the first thing's marks it, the rest join it. */ one_place?: boolean; /** Ground dug, filled or walled for it, in the order given: taken back by the same Undo. */ works?: Omit<GroundworkDraft, "id" | "at_s">[] },
+  ask: ({ from: MadeFrom; name: string; at: ConstructPlace[] } | { name: string; set: { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace; wrecked?: string; gm_only?: boolean }[] }) & { since_present_s: number; wrecked?: string; taken?: ReadonlySet<string>; /** The set stands at one place: the first thing's marks it, the rest join it. */ one_place?: boolean; /** Left out: `PLACED_IS_KNOWN`. */ players_know?: boolean; /** Ground dug, filled or walled for it, in the order given: taken back by the same Undo. */ works?: Omit<GroundworkDraft, "id" | "at_s">[] },
 ): Promise<{ ok: true; made: string[]; places: string[] } | { ok: false; message: string; made: string[] }> {
   if (ws.branch) return { ok: false, message: "a what-if takes value edits only: keep it or throw it away first", made: [] };
   if (!session.createFrom) return { ok: false, message: "ships and stations are made on the game master's machine", made: [] };
@@ -299,35 +317,25 @@ export async function putConstructs(
   }
   // The same thing at each spot, numbered, or a set of different things, each with its own name.
   const things: { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace; wrecked?: string; gm_only?: boolean }[] = "set" in ask ? ask.set : ask.at.map((at, i) => ({ from: ask.from, at, name: ask.at.length > 1 ? `${ask.name} ${i + 1}` : ask.name }));
+  // A set keeps the distances it says: where its first finds the berth asked for in use, the whole of it moves along.
+  let along: number | undefined;
+  const secret = !(ask.players_know ?? PLACED_IS_KNOWN);
   for (const { from, at, name, wrecked = ask.wrecked, gm_only } of things) {
     let here = at;
-    // Kept from the players from the moment it is there: they see nothing where it is until the game master shows it.
-    const hide = async (address: string) => {
-      const h = gm_only ? await session.send({ kind: "set_known", address, audience: "everyone", landmark: "gm_only", scope: "this", at_yr: editedAt(ws) }) : null;
-      return !h || h.status === "applied" ? null : h.status === "refused" ? h.reason : h.status === "error" ? h.message : "what players know waits for the game master's screen";
-    };
     if (ask.one_place && places[0] && here.around === "world" && here.ground && !here.ground.place) here = { ...here, ground: { ...here.ground, place: places[0] } };
-    if (at.around === "world" && here.around === "world" && at.ground && !here.ground?.place) {
-      const key = placeKey(name, taken);
-      taken.add(key);
-      const place = `${at.world}/feature:@${key}`;
-      const kind = wrecked !== undefined ? "wreck" : "site";
-      const p = await session.send({ kind: "write", op: "make_thing", ask: { address: place, level: "place", facts: { "feature.kind": kind, "place.lat": (at.ground.lat_deg * Math.PI) / 180, "place.lon": (at.ground.lon_deg * Math.PI) / 180 } } });
-      if (p.status !== "applied") return stop(p.status === "refused" ? p.reason : p.status === "error" ? p.message : "the place waits for the game master's screen");
-      places.push(place);
-      const seen = await hide(place);
-      if (seen) return stop(seen);
-      // A made place has no date (it is there at every time the map is read), so its name is not dated either.
-      const named = await session.send({ kind: "rename", address: place, layer: "common", text: name, at_yr: 0 });
-      if (named.status !== "applied") return stop(named.status === "refused" ? named.reason : named.status === "error" ? named.message : "the place's name waits for the game master's screen");
-      here = { ...at, ground: { ...at.ground, place } };
-    }
-    if (here.around === "world" && !here.ground && !here.aloft && session.shipsAt) {
+    if ("set" in ask && along !== undefined && here.around === "world" && !here.ground && !here.aloft) here = { ...here, angle_deg: here.angle_deg + along };
+    else if (here.around === "world" && !here.ground && !here.aloft && session.shipsAt) {
       const world = here.world;
       const now = await session.shipsAt({ at_s: ask.since_present_s, system: world.split("/").slice(0, 2).join("/") });
-      if (now.ok) here = { ...here, angle_deg: freeBerth(here.angle_deg, here.radius_m + here.height_km * 1000, now.ships.ships.flatMap((s) => (s.near && s.with === world ? [s.near.r_m] : []))) };
+      if (now.ok) {
+        const berth = freeBerth(here.angle_deg, here.radius_m + here.height_km * 1000, now.ships.ships.flatMap((s) => (s.near && s.with === world ? [s.near.r_m] : [])));
+        along = berth - here.angle_deg;
+        here = { ...here, angle_deg: berth };
+      }
     }
-    const c = "adopt" in from ? ((await session.adoptDressing?.(from.adopt, name, made_at_s)) ?? { ok: false as const, message: "ports and bases are made on the game master's machine" }) : await session.createFrom({ ...from, under: constructUnder(here), name, at_s: made_at_s });
+    // One marked as the game master's own is told by its own press; the rest of a set at one place, by the first's.
+    const known = gm_only ? "gm_only" : !secret ? undefined : ask.one_place && made[0] ? made[0] : "gm_only";
+    const c = "adopt" in from ? ((await session.adoptDressing?.(from.adopt, name, made_at_s, known)) ?? { ok: false as const, message: "ports and bases are made on the game master's machine" }) : await session.createFrom({ ...from, under: constructUnder(here), name, ...(known ? { known } : {}), at_s: made_at_s });
     if (!c.ok) return stop(c.message);
     if ("adopt" in from) {
       const d = await session.send({ kind: "set_value", address: c.result.address, field: "construct.design", value: from.made, at_yr: editedAt(ws) });
@@ -335,8 +343,19 @@ export async function putConstructs(
     }
     made.push(c.result.address);
     event_id = c.result.event_id;
-    const seen = await hide(c.result.address);
-    if (seen) return stop(seen);
+    if (at.around === "world" && here.around === "world" && at.ground && !here.ground?.place) {
+      const key = placeKey(name, taken);
+      taken.add(key);
+      const place = `${at.world}/feature:@${key}`;
+      const kind = wrecked !== undefined ? "wreck" : "site";
+      const p = await session.send({ kind: "write", op: "make_thing", ask: { address: place, level: "place", facts: { "feature.kind": kind, "place.lat": (at.ground.lat_deg * Math.PI) / 180, "place.lon": (at.ground.lon_deg * Math.PI) / 180 }, ...(known ? { known: c.result.address } : {}) } });
+      if (p.status !== "applied") return stop(p.status === "refused" ? p.reason : p.status === "error" ? p.message : "the place waits for the game master's screen");
+      places.push(place);
+      // A made place has no date (it is there at every time the map is read), so its name is not dated either.
+      const named = await session.send({ kind: "rename", address: place, layer: "common", text: name, at_yr: 0 });
+      if (named.status !== "applied") return stop(named.status === "refused" ? named.reason : named.status === "error" ? named.message : "the place's name waits for the game master's screen");
+      here = { ...at, ground: { ...at.ground, place } };
+    }
     const logged = await session.logFlight({ construct: c.result.address, at_s: ask.since_present_s, piece: parkPiece(here, ask.since_present_s, wrecked) });
     if (!logged.ok) return stop(logged.message);
     // Its log carries its name, so the chart and its card say it rather than its address.

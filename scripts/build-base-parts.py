@@ -746,6 +746,15 @@ def generic_parts():
     out[-1]["kind"] = "bay"
     out[-1]["figures"]["volume_m3"]["why"] = "the cap of a ball it closes in"
     out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
+    # A space centre's own buildings (LS1; Alex, 27 Dec 2026: "actually model the space centres for all the packs"): where a
+    # rocket is stood up, where one lies, and where it is launched from. They come in any size; each stands with its doors or
+    # its windows to the side (the first two) or along its span (the shed).
+    for wid, name, across, along, height, kind, fills in (("assembly", "rocket assembly hall", 22, 19, 80.0, "bay", 1), ("hangar", "hangar", 13, 17, 26.0, "bay", 0.93),
+                                                          ("hall", "works hall, flat roof", 8, 13, 24.0, "bay", 0.98), ("control", "launch control centre", 15, 32, 24.0, "habitat", 0.8)):
+        room(f"works-{wid}", name, across, along, opening="blind", roof=wid, height=height, fills=fills)
+        out[-1]["kind"] = kind
+        out[-1]["figures"]["volume_m3"]["why"] = "the block of space it stands in, less what its roof and steps leave out"
+        out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
     # A works wrapped round a small asteroid (Alex, 26 Dec 2026: "can you try wrapping a base on a small asteroid?"): the rock
     # itself, and the belts that hold everything on it.
     room("works-rock", "small asteroid", 20, 48, round_ends=2, opening="blind", roof="rock", height=172.8)
@@ -779,6 +788,21 @@ def generic_parts():
     out[-3]["kind"], out[-3]["figures"] = "truss", {}
     out[-2]["figures"] = {"area_m2": fig(round(7.5 * 3 * ROOM_CELL, 6), "m2", "geometry", "derived", why="the face that looks out")}
     out[-1]["figures"]["volume_m3"]["why"] = "the block of space it fills"
+    # What a rocket leaves from (LP2; Alex, 27 Dec 2026: "maybe even add a launch padmso we can see a takeoff vodeo"):
+    # renderer launch-pieces.ts draws them, launch-pad.ts sets them out for a rocket. Each stretches to the rocket's size.
+    for lid, name, w, d, h, kind in (("mound", "raised pad with a flame trench", 99.0, 119.0, 14.6, "truss"), ("mount", "launch mount over a flame hole", 41.0, 49.0, 14.3, "truss"),
+                                     ("clamp", "hold-down clamp", 2.4, 4.0, 3.7, "truss"), ("tower", "launch tower, open frame", 12.2, 12.2, 116.0, "truss"),
+                                     ("clad", "launch tower, walled", 12.2, 12.2, 80.0, "truss"), ("crane", "hammerhead crane", 6.0, 24.0, 9.0, "truss"),
+                                     ("arm", "launch tower arm", 10.0, 10.0, 2.6, "truss"), ("mast", "lightning mast", 6.0, 6.0, 60.0, "truss"),
+                                     ("ramp", "crawler ramp", 40.0, 292.0, 14.6, "truss"), ("ring", "launch ring on legs", 8.0, 8.0, 5.0, "truss"),
+                                     ("carriage", "catch tower carriage", 14.0, 14.0, 7.8, "truss"), ("catcher", "catching arm", 2.408, 28.0, 7.0, "truss")):
+        room(f"launch-{lid}", name, 1, 1, opening="blind", roof=f"launch-{lid}", height=h)
+        out[-1]["kind"] = kind
+        out[-1]["shape"] |= {"radius_m": w / 2, "span_m": d}
+        out[-1]["figures"] = {}
+        out[-1]["points"] = axial(4.0, ["power"], h) + hull_ports(2.0, ["power"], h, w / 2, 4)
+        out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "src": "geometry"}
+        out[-1]["to_read"] = ["its mass, from the load it carries and what it is made of"]
     # Not rooms anyone built: what a hideout grows round (Alex, 26 Dec 2026: "pirate/scavenger base").
     room("room-hulk", "wrecked ship to live in, 3 by 8 cells", 3, 8, opening="blind", roof="hulk")
     room("room-scrap", "scrap yard, 4 by 4 cells", 4, 4, opening="blind", roof="scrap")
@@ -1176,7 +1200,7 @@ GROUPS = [
 def ground_designs():
     return [{"format": "sse.design/1", "id": d["id"], "name": d["name"], "class": "site", "about": d["about"],
              "made": {"build": {"format": "sse.build/1", "name": d["name"], **({"crew": d["crew"]} if "crew" in d else {}), "parts": d["parts"]}}}
-            for d in GROUND_DESIGNS]
+            for d in GROUND_DESIGNS + json.loads((ROOT / "scripts/launch-pads.json").read_text())]
 
 
 def lander_designs():

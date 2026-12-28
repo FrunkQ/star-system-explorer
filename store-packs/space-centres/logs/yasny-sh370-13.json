@@ -1,0 +1,22 @@
+{
+ "construct": "yasny-sh370-13",
+ "name": "Pad 370/13",
+ "about": "8 launches toward orbit from here by late 2026, most of them Dnepr.",
+ "gcat": "yasny-sh370-13",
+ "pieces": [
+  {
+   "from_s": 260323200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 50.9729,
+    "lon_deg": 59.5503
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

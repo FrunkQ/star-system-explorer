@@ -1,0 +1,22 @@
+{
+ "construct": "cape-canaveral-lc13-closed",
+ "name": "Launch Complex 13 (closed)",
+ "about": "15 launches toward orbit from here by late 2026, most of them Atlas SLV-3A Agena D.",
+ "gcat": "cape-canaveral-lc13-closed",
+ "pieces": [
+  {
+   "from_s": -685929600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.4859,
+    "lon_deg": -80.5446
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m; that its concrete was left standing is our guess"
+  }
+ ],
+ "events": []
+}

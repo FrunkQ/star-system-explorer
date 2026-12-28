@@ -77,6 +77,8 @@ export interface ShipNow {
   burn?: { throttle: number; along: V3 };
   /** The way it is told to point (AT1; renderer space-stand.ts Heading). None: it hangs as its shape settles. */
   heading?: { of: "orbit" | "star" | "sky"; x: V3; y: V3; turn?: { hz: number; axis: V3; from_hz?: number; over_s?: number } };
+  /** Broken up (DS1). */
+  broken?: ShipBroken;
   /** Round a moon this system's flight figures do not hold: drawn at its planet. */
   stood_in?: boolean;
   /** Past its end of mission (a `stop` of type `end_of_mission` in its log): drifting, drawn greyed. */
@@ -90,6 +92,34 @@ export interface ShipNow {
   aloft?: { lat_deg: number; lon_deg: number; p_bar: number; z_m: number; implausible?: string };
   words: string;
   progress?: number;
+}
+
+/** A craft broken up (DS1), as `ships_at` has it at the date shown: the kernel's `breakup`, with where each piece has got to. */
+export interface ShipBroken {
+  /** How: `hull` it gave way, `self_destruct` charges; the list is open. */
+  cause: string;
+  at_s: number;
+  after_s: number;
+  /** Players have been told; until then it is on their screens as they last knew it. */
+  told: boolean;
+  energy_j: number;
+  /** The build's x, y and z in the system's frame, as it stood that second. */
+  axes: [V3, V3, V3];
+  steps: { what: "joint" | "burst"; key: string; after_s: number; at_m: V3; energy_j: number }[];
+  /** `at_m` where its middle was in the ship; `r_m` and `goes_m_s` where it is and how it moves from the ship's own place now; `turns` how far round `axis` (the build's frame). */
+  pieces: { keys: string[]; kg: number; at_m: V3; axis: V3; hz: number; turns: number; r_m: V3; goes_m_s: V3 }[];
+  cloud: { at_m: V3; debris_kg: number; vapour_kg: number; ice_kg: number; reacted?: { mix: string; kg: number; energy_j: number }; middle_m_s: number; fast_m_s: number; over_10cm: number; over_1cm: number };
+}
+
+/** How near a craft's hull is to coming apart (`craft_limits`, the game master's alone). */
+export interface CraftLimits {
+  push_m_s2: number;
+  own_push_m_s2: number;
+  /** The push it is built for, and the one it breaks at; null: nothing to come apart. */
+  rated_m_s2: number | null;
+  breaks_m_s2: number | null;
+  /** The joint nearest its limit first. */
+  joints: { key: string; on: string; name: string; on_name: string; load_n: number; strength_n: number; share: number; breaks_m_s2: number | null }[];
 }
 
 /** Craft at one world (a pack's, round a planet or moon, on its ground or docked there), counted. */

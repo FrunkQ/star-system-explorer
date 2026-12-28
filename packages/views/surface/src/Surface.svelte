@@ -38,8 +38,8 @@
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead } from "./built-here.ts";
-  import { heldPlaces, heldRound, packParts } from "./held-here.ts";
-  import { onTheGround, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, covers, flashAt, standBuilt, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
+  import { heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace } from "./held-here.ts";
+  import { onTheGround, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
   import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
@@ -51,14 +51,14 @@
   import ListenPanel from "../../../sound/src/ListenPanel.svelte";
   import { landerHull } from "../../../sound/src/lander-hull.ts";
   import { fallingName, groundUnder, latLonWords, placeWeatherForPlayers, placeWeatherOf, readPlaceWeather, weatherWords, type PlaceWeather, type SoundAir } from "../../../ui-contract/src/index.ts";
-  import { hudOn } from "../../../ui-contract/src/index.ts";
+  import { hudOn, lightLeftOf, type LightLeft } from "../../../ui-contract/src/index.ts";
   import { findLand, LAND_GROUPS, readLand, landShare, type Land, type LandKind } from "../../../ui-contract/src/index.ts";
   import { commitEdit, deskTries, PLANT_FACTS, PLANT_GROWTHS, PLANT_SHAPES, plantShapesOf } from "../../../ui-contract/src/index.ts";
   import { bowed, madeGround, oneWork, spotBeside, commitGroundwork, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
   import GroundSpot from "./GroundSpot.svelte";
   import GroundTools from "./GroundTools.svelte";
   import { topsOf, type NamedTop, damModel, damStand, tilesNear, GroundWorks, lakeAt, lakeMesh, floodMesh, type FloodHere, type LakeHere, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
-  import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromRecord, type PointOfInterest } from "../../../ui-contract/src/index.ts";
+  import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromRecord, poiWords, PLACED_IS_KNOWN, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, params, follow, onport }: { ctx?: ViewContext; scene?: SystemScene; params: Record<string, Json>; follow?: PlayerContext; onport?: (p: ViewPort | null) => void } = $props();
 
@@ -123,7 +123,7 @@
   const then = $derived<WorldAtDate | null>(watching ? (show?.then ?? null) : worldNow && scene && subject ? worldAtDate(scene, subject.address, worldNow.orbiter ?? subject.address, worldNow.star, worldNow) : null);
   const then_k = $derived(then?.t_surface_k || (thenAir?.t_k ?? null));
   /** The world as it is drawn: under its star and in the air of the date shown. Its ground and day are today's. */
-  const world = $derived<World | null>(worldNow && then ? { ...worldNow, star_k: then.star_k, sun_radius: then.sun_radius, host_lsun: then.host_lsun, orbit_m: then.orbit_m, ...(thenAir ? { t_k: thenAir.t_k, pressure_bar: thenAir.pressure_bar, air: thenAir.air } : {}) } : worldNow);
+  const world = $derived<World | null>(worldNow && then ? { ...worldNow, star_k: then.star_k, star_left: then.star_left, sun_radius: then.sun_radius, host_lsun: then.host_lsun, orbit_m: then.orbit_m, ...(thenAir ? { t_k: thenAir.t_k, pressure_bar: thenAir.pressure_bar, air: thenAir.air } : {}) } : worldNow);
   /** No sea is left by the date shown: no water anywhere, no rain, nothing growing. */
   const dry = $derived(!!then && then.sea_left <= 0);
   /** What grows by the date shown is asked by this ("" today). */
@@ -133,6 +133,21 @@
   let measured = $state(false);
   /** The world's hand-made places (NAV5), from its system read. */
   let places = $state<PointOfInterest[]>([]);
+  /** Those of them where all that stands is kept from the table: open squares on the landing map. */
+  let secretPlaces = $state<ReadonlySet<string>>(new Set());
+  $effect(() => {
+    void ctx?.workspace.revision;
+    const s = ctx?.session;
+    if (!choosing || watching || !s?.shipsAt || !places.length) return;
+    const ask = { at_s: sincePresent(ctx!.workspace.time?.view_s ?? PRESENT_S), system };
+    void Promise.all([s.shipsAt(ask), s.shipsAt({ ...ask, audience: "everyone" })]).then(([all, told]) => {
+      if (!all.ok || !told.ok) return;
+      const heard = new Set(told.ships.ships.map((x) => x.construct));
+      const at = all.ships.ships.flatMap((x) => (x.ground?.place ? [{ place: x.ground.place, heard: heard.has(x.construct) }] : []));
+      const open = new Set(at.filter((x) => x.heard).map((x) => x.place));
+      secretPlaces = new Set(at.filter((x) => !open.has(x.place)).map((x) => x.place));
+    });
+  });
   /** The day in view, as the weather counts days: the same day the world was drawn for from orbit (FE3). */
   const campaignDay = (): number => weatherDay(seenSecond(ctx!.workspace));
   /** A world with no ground: the view goes down into its air instead of landing. */
@@ -223,6 +238,7 @@
       let dist = Number(f["orbit.semi_major_axis"] ?? 0);
       let star = "";
       let star_k = 0;
+      let star_left: LightLeft | undefined;
       let star_r = 0;
       let star_m = 0;
       let star_l = 0;
@@ -233,6 +249,7 @@
         if (typeof h["star.effective_temperature"] === "number") {
           star = host;
           star_k = h["star.effective_temperature"] as number;
+          star_left = lightLeftOf(h);
           star_r = Number(h["body.radius"] ?? 0);
           star_m = Number(h["body.mass"] ?? 0);
           // Its light: the kernel's luminosity, else Stefan and Boltzmann's from its size and temperature.
@@ -271,6 +288,7 @@
         ...(surf?.gravity_m_s2 ? { gravity_m_s2: surf.gravity_m_s2 } : {}),
         air,
         star_k: star_k || constant("T_sun"),
+        ...(star_left ? { star_left } : {}),
         sun_radius: star_r > 0 && dist > 0 ? star_r / dist : 0.0047,
         tilt_deg: tiltDeg,
         ...(spin ? { spin_s: tiltDeg > 90 ? -Math.abs(spin) : spin } : {}),
@@ -456,6 +474,12 @@
     site = { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100, label: "" };
     cardOpen = true;
   }
+  /** A place on the world's record (a wreck, a base, one marked by hand), picked on the landing map. */
+  const pickPlace = (l: PointOfInterest) => {
+    if (watching) return;
+    site = { lat: l.lat_deg, lon: l.lon_deg, label: l.name ?? "" };
+    cardOpen = true;
+  };
   const pickLandmark = (l: Landmark) => {
     if (watching) return;
     site = { lat: l.lat_deg, lon: l.lon_deg, label: l.name ?? l.original_name };
@@ -1254,7 +1278,7 @@
     });
   });
   /** The same, all over this world, for its map. None until the world is read: a pick needs its size, and one made sooner did nothing. */
-  const heldPlacesHere = $derived.by(() => {
+  const heldPlacesHere = $derived.by<HeldPlace[]>(() => {
     if (watching || !ctx || !subject || !world) return [];
     void ctx.workspace.revision;
     return heldPlaces(ctx.session.stack().base, subject.address, (shownDay + 0.5) * DAY_S);
@@ -1398,7 +1422,7 @@
     if (key === standsKey) return;
     standsKey = key;
     const half = near.half_m * 0.98;
-    stands = things.filter((t) => Math.abs(t.at_m[0]) < half && Math.abs(t.at_m[1]) < half).map((thing) => ({ thing, stand: standBuilt(thing, (x, y) => bareGroundAt(x, y).z) }));
+    stands = standThings(things.filter((t) => Math.abs(t.at_m[0]) < half && Math.abs(t.at_m[1]) < half), (x, y) => bareGroundAt(x, y).z);
     const walls = damsHere.map((d): (typeof stands)[number] => ({
       thing: { id: d.id, name: "dam", at_m: d.line[0]!, model: damModel(d.id, d.line, d.dam.crest_m, d.half_m, d.side, (x, y) => bareGroundAt(x, y).z, wallGone(d)), wrecked: false },
       stand: damStand(d.line, d.dam.crest_m, world!.radius_m),
@@ -2137,7 +2161,7 @@
     if (!world?.host_lsun || !world.orbit_m) return 0;
     // The starlight at the top of the air through the renderer's one copy of the light door's sum (hot-glow.ts).
     const flux = daylightFlux({ t_k: world.star_k, r_m: world.sun_radius, d_m: 1 });
-    const c = linear(thermalColour(world.star_k));
+    const c = linear(thermalColour(world.star_k, world.star_left));
     return starLuxAtTop(flux, world.star_k) / (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] || 1);
   }
   /** The lamps on what is built here come on when the sun is near the horizon, as the lander's may. */
@@ -3112,7 +3136,7 @@
     if (!world) return null;
     const g = hotGlow(t_k, { t_k: world.star_k, r_m: world.sun_radius, d_m: 1 });
     if (!g) return null;
-    const c = linear(thermalColour(world.star_k));
+    const c = linear(thermalColour(world.star_k, world.star_left));
     const white = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / Math.PI;
     return [g.rgb[0] * white, g.rgb[1] * white, g.rgb[2] * white];
   }
@@ -3286,7 +3310,7 @@
       width: f.width,
       height: f.height,
       sun,
-      sunRgb: linear(thermalColour(world.star_k)),
+      sunRgb: linear(thermalColour(world.star_k, world.star_left)),
       tau: air ? air.zenith_depth : [0, 0, 0],
       ...(airNow ? { air: airNow } : {}),
       scale_height_m: air?.scale_height_m ?? 8000,
@@ -3482,7 +3506,7 @@
     if (!subject || !mayMark || !ctx) return "Only the game master marks places.";
     const body = subject.address;
     const address = `${body}/feature:@${placeKey(name, new Set(places.map((p) => p.id.replace(/^@/, ""))))}`;
-    const made = await ctx.session.send({ kind: "write", op: "make_thing", ask: { address, level: "place", facts: { "feature.kind": kind, "place.lat": (at.lat * Math.PI) / 180, "place.lon": (at.lon * Math.PI) / 180 } } });
+    const made = await ctx.session.send({ kind: "write", op: "make_thing", ask: { address, level: "place", facts: { "feature.kind": kind, "place.lat": (at.lat * Math.PI) / 180, "place.lon": (at.lon * Math.PI) / 180 }, ...(PLACED_IS_KNOWN ? {} : { known: "gm_only" }) } });
     if (made.status !== "applied") return made.status === "refused" ? made.reason : made.status === "error" ? made.message : "The place waits for the game master's screen.";
     const why = await nameThing(address, name, "Marked");
     if (!why) await rereadRecord(body);
@@ -3637,9 +3661,11 @@
     </div>
     {#if heldPlacesHere.length}
       <label class="lander">Here on this day
-        <select value="" onchange={(e) => { const p = heldPlacesHere.find((x) => x.id === e.currentTarget.value); if (p) pickHeld(p); e.currentTarget.value = ""; }} data-held-here>
+        <select value="" onchange={(e) => { const p = heldPlacesHere.find((x) => x.id === e.currentTarget.value); if (p) pickHeld(p, p.beside_m); e.currentTarget.value = ""; }} data-held-here>
           <option value="" disabled>{heldPlacesHere.length} from the packs…</option>
-          {#each heldPlacesHere as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+          {#each heldList(heldPlacesHere) as g (g.site)}
+            {#if g.site}<optgroup label={g.site}>{#each g.places as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</optgroup>{:else}{#each g.places as p (p.id)}<option value={p.id}>{p.name}</option>{/each}{/if}
+          {/each}
         </select>
       </label>
     {/if}
@@ -3751,6 +3777,12 @@
           {@const p = toMap(l.lat_deg, l.lon_deg)}
           <button class="pin" class:remarkable={l.remarkable.length > 0} style:left="{p.x}%" style:top="{p.y}%" title="{l.name ?? l.original_name}: {l.kind}" onclick={(e) => (e.stopPropagation(), pickLandmark(l))} data-landmark={l.id}></button>
         {/each}
+        {#each places as l (l.id)}
+          {@const p = toMap(l.lat_deg, l.lon_deg)}
+          {@const secret = secretPlaces.has(`${subject.address}/feature:${l.id}`)}
+          {@const says = `${poiWords(l)}${secret ? ", only you know of it" : ""}`}
+          <button class="pin placed" class:secret style:left="{p.x}%" style:top="{p.y}%" title={says} aria-label={says} onclick={(e) => (e.stopPropagation(), pickPlace(l))} data-placed={l.id}></button>
+        {/each}
         {#each madeHere as g (g.id)}
           {@const p = toMap(g.lat_deg, g.lon_deg)}
           <button class="pin made" style:left="{p.x}%" style:top="{p.y}%" title="{g.name}: {g.kind}" aria-label="{g.name}: {g.kind}" onclick={(e) => (e.stopPropagation(), pickHeld(g, g.size_m / 2 + 25))} data-made-ground={g.id}></button>
@@ -3817,7 +3849,7 @@
         <!-- The map on the ground opens in the picture's place, beside the card (as the World level's planet map does). -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="map-layer" onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
-          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} places={[...places, ...heldPlacesHere, ...madeHere]} {mayMark} onMark={markPlace} rockHere={() => rockBeside()?.d ?? null} onNameRock={nameRock} onKeep={mayMark ? keepScan : undefined} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
+          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} places={[...places, ...heldPins(heldPlacesHere), ...madeHere]} {mayMark} onMark={markPlace} rockHere={() => rockBeside()?.d ?? null} onNameRock={nameRock} onKeep={mayMark ? keepScan : undefined} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
         </div>
       {/if}
       {#if phase === "flying" && plan}
@@ -3830,7 +3862,7 @@
           </div>
         {/if}
         {#if !watching}
-          <div class="walk film" data-film-bar>
+          <div class="walk film" data-film-bar data-chart-overlay>
             <div class="views" role="group" aria-label="Seen from">
               {#each FILM_CHOICES as c (c.id)}<button aria-pressed={filmPick === c.id} class:on-air={filmPick === "film" && c.id === (shotOn.screen ? "screen" : shotOn.camera)} title={c.says} onclick={() => (filmPick = c.id)} data-film-view={c.id}>{c.label}</button>{/each}
             </div>
@@ -3843,7 +3875,7 @@
       {:else if watching}
         <p class="walk quiet" data-following>Following the game master on the ground{drone ? " (drone)" : ""}.</p>
       {:else}
-        <div class="walk" data-walk-pad>
+        <div class="walk" data-walk-pad data-chart-overlay>
           {#if toolsOut && mayShape}<GroundTools bind:tool bind:wide={toolWide} bind:high={() => (tool === "dam" ? damHigh : toolHigh), (v) => (tool === "dam" ? (damHigh = v) : (toolHigh = v))} bind:name={toolName} points={toolPoints.length} says={worksRefused || draftSays} busy={worksBusy} ready={!!draftShape} onkeep={() => void keepWork()} onclear={() => (toolPoints = [])} onclose={openTools} />{/if}
           {#if phase === "down" && restWords && el("landing")}<p class="touchdown" data-touchdown={restNow?.level}>{restWords}</p>{/if}
           <button onpointerdown={() => press("ArrowLeft", true)} onpointerup={() => press("ArrowLeft", false)} onpointerleave={() => press("ArrowLeft", false)} aria-label="Turn left">◀</button>
@@ -4029,6 +4061,15 @@
     background: var(--sse-ink);
     padding: 0;
     cursor: pointer;
+  }
+  /* Placed, not found: a square, as a made place is on the ground's own map. */
+  .pin.placed {
+    border-radius: 0;
+    background: var(--sse-accent);
+  }
+  .pin.placed.secret {
+    background: var(--sse-ground);
+    border-color: var(--sse-accent);
   }
   .pin.made {
     border-radius: 0;

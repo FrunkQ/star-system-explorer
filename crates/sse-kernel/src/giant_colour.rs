@@ -142,8 +142,8 @@ pub(crate) fn prepare(
             Err(e) => note(said, format!("{g}: read as clear ({e})")),
         }
     }
-    let absorb_m2 = if amounts.is_empty() {
-        vec![0.0; wl.len()]
+    let (absorb_m2, pairs_m5) = if amounts.is_empty() {
+        (vec![0.0; wl.len()], vec![])
     } else {
         let unit = sse_light::gas::Passage {
             address: c.address.to_string(),
@@ -154,11 +154,17 @@ pub(crate) fn prepare(
             }],
             path_factor: 1.0,
         };
-        let p = sse_light::gas::pass(&unit, &gas_optics, &wl, &light, sheet)?;
-        for s in p.not_looked_up.iter().chain(&p.outside_measured) {
+        let (alone, paired): (Vec<_>, Vec<_>) =
+            gas_optics.iter().map(|g| g.alone_and_paired()).unzip();
+        let alone = sse_light::gas::pass(&unit, &alone, &wl, &light, sheet)?;
+        let pairs = sse_light::gas::pass(&unit, &paired, &wl, &light, sheet)?;
+        let notes = alone.not_looked_up.iter().chain(&alone.outside_measured);
+        for s in notes.chain(&pairs.outside_measured) {
             note(said, s.clone());
         }
-        p.optical_depth
+        let any = pairs.optical_depth.iter().any(|d| *d > 0.0);
+        let pairs = if any { pairs.optical_depth } else { vec![] };
+        (alone.optical_depth, pairs)
     };
     // L4: a gas that condenses is held to its vapour curve above its deck, so the gas above counts only what it
     // can hold there (methane over an ice giant's methane cloud), not its deep share.
@@ -196,6 +202,7 @@ pub(crate) fn prepare(
         wavelengths_m: wl.clone(),
         rayleigh_m2,
         absorb_m2,
+        pairs_m5,
         held,
     };
     let shape = AirShape {

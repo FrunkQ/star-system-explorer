@@ -1,0 +1,361 @@
+{
+ "format": "sse.assembly/1",
+ "id": "pad-modern-60x17",
+ "name": "Launch pad for a rocket of up to 60 m",
+ "about": "One model for every pad of this kind and size.",
+ "sources": {
+  "gcat": "J. McDowell, General Catalog of Artificial Space Objects (GCAT), launch points and launch vehicles, CC-BY 4.0: https://planet4589.org/space/gcat"
+ },
+ "elements": [
+  {
+   "key": "slab",
+   "part": "slab",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "length_m": 0.6,
+     "radius_m": 128.52,
+     "paint": "#7C7A72"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "mound",
+   "part": "launch-mound",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "length_m": 12.75,
+     "radius_m": 61.2,
+     "paint": "#A09C92"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "mount",
+   "part": "launch-mount",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "mound",
+     "place": "front",
+     "ring_m": 9.7522,
+     "clock_deg": 0,
+     "length_m": 13.6,
+     "radius_m": 25.5,
+     "paint": "#3E4245"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "clamp-1",
+   "part": "launch-clamp",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "mount",
+     "place": "front",
+     "ring_m": 0.7878,
+     "clock_deg": 0,
+     "length_m": 5.6667,
+     "radius_m": 2.04,
+     "paint": "#6E7377",
+     "turn_deg": 0
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "clamp-2",
+   "part": "launch-clamp",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "mount",
+     "place": "front",
+     "ring_m": 14.3596,
+     "clock_deg": 132.7767,
+     "length_m": 5.6667,
+     "radius_m": 2.04,
+     "paint": "#6E7377",
+     "turn_deg": 90
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "clamp-3",
+   "part": "launch-clamp",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "mount",
+     "place": "front",
+     "ring_m": 20.2922,
+     "clock_deg": 180,
+     "length_m": 5.6667,
+     "radius_m": 2.04,
+     "paint": "#6E7377",
+     "turn_deg": 180
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "clamp-4",
+   "part": "launch-clamp",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "mount",
+     "place": "front",
+     "ring_m": 14.3596,
+     "clock_deg": 227.2233,
+     "length_m": 5.6667,
+     "radius_m": 2.04,
+     "paint": "#6E7377",
+     "turn_deg": 270
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "tower",
+   "part": "launch-clad",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "mound",
+     "place": "front",
+     "ring_m": 46.8478,
+     "clock_deg": 0,
+     "length_m": 50.8,
+     "radius_m": 6.12,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "arm-1",
+   "part": "launch-arm",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "tower",
+     "place": "hull",
+     "along": 0.4728,
+     "clock_deg": 180,
+     "length_m": 1.6,
+     "radius_m": 16.1139,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "arm-2",
+   "part": "launch-arm",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "tower",
+     "place": "hull",
+     "along": 0.9487,
+     "clock_deg": 180,
+     "length_m": 1.6,
+     "radius_m": 16.1139,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "mast-1",
+   "part": "launch-mast",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "ring_m": 114.2458,
+     "clock_deg": 225,
+     "length_m": 107.35,
+     "radius_m": 1.2,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "lamp-1",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "mast-1",
+     "place": "hull",
+     "along": 0.42,
+     "clock_deg": 45,
+     "out_m": -0.516
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "mast-2",
+   "part": "launch-mast",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "ring_m": 114.2458,
+     "clock_deg": 135,
+     "length_m": 107.35,
+     "radius_m": 1.2,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "lamp-2",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "mast-2",
+     "place": "hull",
+     "along": 0.42,
+     "clock_deg": 315,
+     "out_m": -0.516
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "mast-3",
+   "part": "launch-mast",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "ring_m": 114.2458,
+     "clock_deg": 45,
+     "length_m": 107.35,
+     "radius_m": 1.2,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "lamp-3",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "mast-3",
+     "place": "hull",
+     "along": 0.42,
+     "clock_deg": 225,
+     "out_m": -0.516
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "mast-4",
+   "part": "launch-mast",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "ring_m": 114.2458,
+     "clock_deg": 315,
+     "length_m": 107.35,
+     "radius_m": 1.2,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "lamp-4",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "mast-4",
+     "place": "hull",
+     "along": 0.42,
+     "clock_deg": 135,
+     "out_m": -0.516
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "tank-1",
+   "part": "room-ball",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "ring_m": 111.5252,
+     "clock_deg": 289.29,
+     "length_m": 24.1653,
+     "radius_m": 10.7401,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "tank-2",
+   "part": "room-tank",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "ring_m": 111.5252,
+     "clock_deg": 70.71,
+     "length_m": 20.1597,
+     "radius_m": 6.7199,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  }
+ ]
+}

@@ -4,17 +4,9 @@
 // (`sse.changes/1`, checked by `try_changes` as a load would check it), adopted at once with one Undo. A change that
 // moves one of the physics' own checks is not adopted from here: it opens as the draft on the Physics screen, where the
 // GM confirms each check or not.
-import { adoptSet, campaignShell, setDraft, withdrawSet, type ChangeItem, type ChangeSet, type FigureGroup, type FigureRow, type ViewSession, type Workspace } from "../../ui-contract/src/index.ts";
+import { type ChangeItem, type FigureGroup, type FigureRow, type ViewSession, type Workspace } from "../../ui-contract/src/index.ts";
 import type { Entry, LiveLookup, OracTarget } from "./orac.ts";
-
-export interface FigureChange {
-  set: ChangeSet;
-  /** Each figure in words, before and after (the kernel's). */
-  lines: string[];
-  warns: string[];
-  /** Checks of the physics it moves, in the kernel's words. */
-  moves: string[];
-}
+import { setActions, trySet, type TriedSet } from "./orac-sets.ts";
 
 const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const say = (v: number) => String(Number(v.toPrecision(6)));
@@ -79,8 +71,8 @@ export function figureEntries(session: ViewSession): Entry[] {
   ];
 }
 
-export function settingTarget(session: ViewSession, ws: Workspace): OracTarget<FigureChange> {
-  const adopted = () => ws.changes?.adopted ?? [];
+export function settingTarget(session: ViewSession, ws: Workspace): OracTarget<TriedSet> {
+  const actions = setActions(session, ws, "Changed, and saved with the campaign. What it reaches is worked out again as you look at it.");
   return {
     kind: "setting",
     what: "A change to one or more figures: how often, how strong, how long, how large. This is what most requests need. Any figure in the catalogue (figure:<id>), in the packs' settings or in a physics block. It holds for every world, not one: for one world, say so and leave it. SSE warns the GM first where a change redraws what players have seen, and one Undo takes it back.",
@@ -89,7 +81,7 @@ export function settingTarget(session: ViewSession, ws: Workspace): OracTarget<F
       "Use times for more or less (twice as often is times 2), to for a number the GM gave. Keep inside the usual span unless the GM asks for more, and say so when you go outside it. Only the figures the request is about; both ends of a span together. Never change a number that only sets how finely a sum is worked (steps, cells, samples, iterations): it slows SSE and changes nothing a GM would see.",
     ].join("\n"),
     async check(doc, made) {
-      if (!session.figures || !session.tryChanges) return { problems: ["this table cannot change settings"] };
+      if (!session.figures) return { problems: ["this table cannot change settings"] };
       const d = doc as { changes?: unknown };
       if (!Array.isArray(d.changes) || !d.changes.length) return { problems: ["changes must list at least one figure"] };
       const asks = (d.changes as { figure?: unknown; to?: unknown; times?: unknown }[]).map((c) => ({ ...c, id: String(c?.figure ?? "").replace(/^figure:/, "") }));
@@ -110,34 +102,10 @@ export function settingTarget(session: ViewSession, ws: Workspace): OracTarget<F
         }
       }
       if (problems.length) return { problems };
-      const set: ChangeSet = { format: "sse.changes/1", said: made.title?.trim() || (items.length > 1 ? `Changed ${items.length} settings` : `Changed ${read.result.rows[0]!.name}`), by: "orac", items };
-      const r = await session.tryChanges({ adopted: adopted() as never, draft: set as never, campaign: campaignShell(session) as never });
-      if (!r.ok) return { problems: [r.message] };
-      const mine = r.result.sets.at(-1)!;
-      const bad = [...mine.problems, ...r.result.problems].map((p) => p.says);
-      return bad.length ? { problems: bad } : { problems: [], value: { set, lines: mine.lines, warns: mine.warns ?? [], moves: mine.checks.map((c) => c.says) } };
+      return trySet(session, ws, made.title?.trim() || (items.length > 1 ? `Changed ${items.length} settings` : `Changed ${read.result.rows[0]!.name}`), items);
     },
-    warns: (v) => [...v.warns, ...(v.moves.length ? [`It moves ${v.moves.length} of the physics' own ${v.moves.length === 1 ? "check" : "checks"}, so Accept opens it as the draft on the Physics screen for you to confirm: ${v.moves.join("; ")}`] : [])],
     summary: (v) => v.lines.join(" "),
-    async accept(v) {
-      if (v.moves.length) {
-        if (ws.changes?.draft?.items.length) return "There is a draft open on the Physics screen: adopt or discard it first.";
-        setDraft(ws, v.set.items, v.set.said);
-        return null;
-      }
-      const r = await adoptSet(session, ws, v.set);
-      return r.status === "applied" ? null : r.status === "refused" ? r.reason : r.status === "error" ? r.message : "Waiting for approval.";
-    },
-    done: (v) => (v.moves.length ? "Opened as the draft on the Physics screen: confirm its checks there to adopt it." : "Changed, and saved with the campaign. What it reaches is worked out again as you look at it."),
-    undo(v) {
-      if (v.moves.length) return null;
-      return async () => {
-        const key = JSON.stringify(v.set);
-        const at = adopted().map((s) => JSON.stringify(s)).lastIndexOf(key);
-        if (at < 0) return "It is already taken back.";
-        const r = await withdrawSet(session, ws, at);
-        return r.status === "applied" ? null : r.status === "refused" ? r.reason : r.status === "error" ? r.message : "Waiting for approval.";
-      };
-    },
+    ...actions,
+    done: (v) => actions.done!(v),
   };
 }

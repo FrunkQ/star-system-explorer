@@ -36,6 +36,8 @@ mod body_view_reads_tests;
 #[cfg(test)]
 mod body_view_tests;
 #[cfg(test)]
+mod break_tests;
+#[cfg(test)]
 mod budget_tests;
 mod budgets;
 mod caller;
@@ -258,9 +260,14 @@ mod stand_tests;
 mod star_elements;
 #[cfg(test)]
 mod star_elements_tests;
+mod star_light;
+#[cfg(test)]
+mod star_light_tests;
 mod star_weather;
 #[cfg(test)]
 mod star_weather_tests;
+#[cfg(test)]
+mod start_hidden_tests;
 #[cfg(test)]
 mod starters_tests;
 #[cfg(test)]
@@ -1601,12 +1608,13 @@ pub(crate) fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::A
 /// `logic.*`, `world.*`, `chance.*`) and the code blocks of crates above
 /// the physics (CB2: the climate's stages, `sse.climate.*`; RB6c:
 /// formation's, `sse.formation.*` and `sse.secular.*`; RB6w: the weather's,
-/// `sse.weather.*`).
+/// `sse.weather.*`; ND2: light on a wire, `sse_light::blocks`).
 pub(crate) fn kernel_blocks(r: &mut sse_flow::AtomRegistry) {
     sse_logic::register(r);
     sse_climate::stages::register(r);
     sse_formation::stages::register(r);
     sse_weather::stages::register(r);
+    sse_light::blocks::register(r);
 }
 
 /// The system a NAV op reads: a NAV `fixture`, an inline `nav` system, or a
@@ -3349,6 +3357,12 @@ impl Kernel {
                         },
                     )
                 })?;
+                if fi.kind == sse_light::blocks::MAKEUP_KIND
+                    && !matches!(v, sse_flow::Val::Record(_))
+                {
+                    let m = format!("{} is not known for this world", fi.kind);
+                    return Err(err("missing_input", m));
+                }
                 typed.insert(fi.name.clone(), v.clone());
                 continue;
             }
@@ -3406,12 +3420,17 @@ impl Kernel {
             match self.stack.as_ref().and_then(|(_, fs)| fs.get(flow)) {
                 None => (climate, formed) = (true, w.system.is_some()),
                 Some(f) => {
-                    let mut records = f.doc.inputs.iter().filter(|i| !i.is_number());
-                    let made = |i: &sse_flow::flow::FlowInputDoc| {
-                        i.kind == sse_formation::stages::MANIFEST_KIND
-                    };
-                    formed |= records.clone().any(made);
-                    climate |= records.any(|i| !made(i));
+                    // Each record says who gives it. ND1: what an air is
+                    // made of is the world's own fact, like its numbers.
+                    for i in f.doc.inputs.iter().filter(|i| !i.is_number()) {
+                        match i.kind.as_str() {
+                            sse_light::blocks::MAKEUP_KIND => {
+                                numbers.insert(i.kind.clone());
+                            }
+                            sse_formation::stages::MANIFEST_KIND => formed = true,
+                            _ => climate = true,
+                        }
+                    }
                     numbers.extend(
                         f.doc
                             .inputs

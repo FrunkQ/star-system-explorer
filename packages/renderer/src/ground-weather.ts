@@ -254,7 +254,8 @@ export function deckSeen(ga: GroundAir, w: GroundWeather | null, sun_z: number, 
   const air = airUnderDeck(ga, deck, eye_z);
   return (d) => {
     const dz = d[2]!;
-    if (dz < 0) return { hides: hides(risen, dz), L: top / WHITE_GIVEN };
+    // From above it, only as high as the deck's own horizon: over that is clear sky.
+    if (dz < 0) return { hides: eye_z <= deck.top_m || shellPath(eye_z, dz, deck.base_m, deck.top_m, ga.radius_m).len > 0 ? hides(risen, dz) : 0, L: top / WHITE_GIVEN };
     // Three times as bright overhead as at the horizon (Moon and Spencer 1942).
     const i = Math.round(Math.sqrt(Math.min(1, dz)) * (UNDER_N - 1)) * 3 + 1;
     const seen = (air.base[1] * air.through[i]! * 9 * (2 * dz + 1)) / (21 * Math.PI) + air.glow[i]!;

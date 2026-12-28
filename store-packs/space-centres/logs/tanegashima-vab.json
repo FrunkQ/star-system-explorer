@@ -1,0 +1,22 @@
+{
+ "construct": "tanegashima-vab",
+ "name": "Vehicle Assembly Building",
+ "about": "Two rockets can stand in here at once, behind some of the largest sliding doors in the world.",
+ "gcat": "tanegashima-vab",
+ "pieces": [
+  {
+   "from_s": -18489600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 30.404497,
+    "lon_deg": 130.972272
+   },
+   "mark": "estimated",
+   "src": "jaxa-tnsc",
+   "writer": "pack",
+   "why": "81 m tall and 64 m wide, as published; its place and day are ours"
+  }
+ ],
+ "events": []
+}

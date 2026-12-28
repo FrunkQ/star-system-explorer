@@ -41,7 +41,7 @@ try {
   await page.locator('[data-catalogue-ship="pack:fan.hail-mary.hail-mary"]').click();
   const canvas = page.locator("[data-builder-screen] canvas[data-ship-model]");
   const stands = (id) => page.waitForFunction((x) => document.querySelector("[data-builder-screen] canvas[data-ship-model]")?.dataset.standing === x, id, { timeout: 30000 });
-  await page.waitForFunction(() => Number(document.querySelector("[data-builder-screen] canvas[data-ship-model]")?.dataset.parts) === 44, null, { timeout: 30000 });
+  await page.waitForFunction(() => Number(document.querySelector("[data-builder-screen] canvas[data-ship-model]")?.dataset.parts) === 45, null, { timeout: 30000 });
   await stands("whole");
   if ((await b.locator("[data-view=wire]").getAttribute("aria-pressed")) !== "true") await b.locator("[data-view=wire]").click();
   assert.deepEqual(await b.locator(".states [data-state]").allInnerTexts(), ["Together, under way", "Slid out on its cables", "Swung across them", "Turning for weight"]);

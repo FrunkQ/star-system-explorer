@@ -66,8 +66,26 @@ impl Many {
     /// The answer at each place, into `out`; `letter(k, column)` fills
     /// letter `k` for the places from `at` on. None where any place fails.
     pub fn run(&self, out: &mut [f64], letter: impl Fn(usize, usize, &mut [f64])) -> Option<()> {
+        // A short formula clears only a few columns (each place is written
+        // before it is read, so the size changes no answer).
+        const FEW: usize = 6;
+        if self.letters <= FEW && self.lines.len() <= FEW {
+            let (mut x, mut memo) = ([[0.0; BATCH]; FEW], [[0.0; BATCH]; FEW]);
+            return self.run_in(out, letter, &mut x, &mut memo);
+        }
         let mut x = [[0.0; BATCH]; COLUMNS];
         let mut memo = [[0.0; BATCH]; COLUMNS];
+        self.run_in(out, letter, &mut x, &mut memo)
+    }
+
+    /// [`Many::run`] with room for the letters and the lines.
+    fn run_in(
+        &self,
+        out: &mut [f64],
+        letter: impl Fn(usize, usize, &mut [f64]),
+        x: &mut [Column],
+        memo: &mut [Column],
+    ) -> Option<()> {
         let mut answer = [0.0; BATCH];
         for (turn, out) in out.chunks_mut(BATCH).enumerate() {
             let n = out.len();
@@ -76,9 +94,9 @@ impl Many {
             }
             let mut c = Ctx {
                 n,
-                x: &x,
+                x,
                 lines: &self.lines,
-                memo: &mut memo,
+                memo,
                 done: 0,
             };
             line(self.output, &mut c, &mut answer)?;

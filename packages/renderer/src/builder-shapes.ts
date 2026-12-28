@@ -677,7 +677,9 @@ export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}
   const formed = form !== null;
   const flat = formed ? form.flat === true : !q.part.shape.solids && (q.part.kind === "solar" || q.part.kind === "radiator" || q.part.kind === "dish" || q.part.kind === "wing" || (q.part.kind === "shell" && q.part.shape.hint === "panel"));
   // A many-sided body (an octagonal probe bus) is drawn with that many sides round.
-  const pieces = local(q, (!formed && q.part.shape.hint !== "truss" && q.part.shape.sides) || seg, o.cut === true);
+  const drawn = local(q, (!formed && q.part.shape.hint !== "truss" && q.part.shape.sides) || seg, o.cut === true);
+  // Makers with no use for light cut no windows; a part drawn as solids, or in its own form, keeps the piece, dark.
+  const pieces = !q.built.unlit ? drawn : formed || q.part.shape.solids ? drawn.map((p) => (p.finish === "window" ? { ...p, finish: "dark" as const } : p)) : drawn.filter((p) => p.finish !== "window" || (p.geometry.dispose(), false));
   // A turned part (at a port, flipped, on a turned carrier): its own axes, as columns, set on the shape about its centre.
   const m = q.m && !q.m.every((v, i) => v === [1, 0, 0, 0, 1, 0, 0, 0, 1][i]) ? q.m : null;
   const turn = m ? new Matrix4().set(m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, 0, 0, 0, 1) : null;

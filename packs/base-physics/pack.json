@@ -29672,6 +29672,99 @@
             ],
             "shown": "f = (15/π⁴) ∫ₓ^∞ u³/(eᵘ − 1) du, x = hc/(λ k T)",
             "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "c": "constants/c",
+              "h": "sheet/h",
+              "k_B": "constants/k_B"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 5000.0,
+                  "lambda": 7.513163796203116e-7,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Heat leaks out of a star mostly at one stretch of wavelengths. How foggy the gas is there decides how deep we see.",
+                "science": "The peak, by frequency, of the Rosseland weight. Taking an opacity that varies as a power of wavelength at this one place stands in for the full mean."
+              },
+              "formula": "lambda = h * c / (x * k_B * T)",
+              "inputs": {
+                "T": {
+                  "kind": "star.effective_temperature",
+                  "name": "temperature",
+                  "unit": "K"
+                },
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m/s"
+                },
+                "h": {
+                  "kind": "constant.h",
+                  "name": "Planck constant",
+                  "unit": "J s"
+                },
+                "k_B": {
+                  "kind": "constant.k_B",
+                  "name": "Boltzmann constant",
+                  "unit": "J/K"
+                },
+                "x": {
+                  "kind": "model.rosseland_peak",
+                  "name": "where the weight is greatest, in photon energies over kT",
+                  "unit": "1"
+                }
+              },
+              "name": "The wavelength that carries most heat out",
+              "outputs": {
+                "lambda": {
+                  "kind": "light.wavelength",
+                  "name": "wavelength",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1002/9783527618170",
+                "text": "Rybicki and Lightman 1979, Radiative Processes in Astrophysics",
+                "where": "eq. 1.110"
+              }
+            },
+            "id": "sse.light.heat_wavelength",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              }
+            ],
+            "models": {
+              "x": {
+                "grade": "fitted",
+                "source": "the maximum of x^4 e^x/(e^x - 1)^2, the Rosseland mean's weight by frequency, worked out here",
+                "value": 3.830016
+              }
+            },
+            "outputs": [
+              {
+                "letter": "lambda",
+                "port": "wavelength"
+              }
+            ],
+            "positive": [
+              {
+                "port": "temperature",
+                "says": "temperature"
+              }
+            ],
+            "references": [
+              "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, section 1.8: the Rosseland mean weighs each frequency by dB/dT. https://doi.org/10.1002/9783527618170"
+            ],
+            "shown": "λ = h c / (3.83 k_B T)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.light",
@@ -35238,6 +35331,517 @@
               "Barklem, P. S., Piskunov, N. and O'Mara, B. J. 2000, A list of data for the broadening of metallic lines by neutral hydrogen collisions, Astron. Astrophys. Suppl. 142, 467: Unsöld's widths are often about two times too small; measured or computed widths take precedence. doi:10.1051/aas:2000167"
             ],
             "shown": "C6 = (e²/4πε₀) α_p a₀² (5/2) Ry² / h · [1/(I − E_u)² − 1/(I − E_l)²],  γ6/N = 17 v^(3/5) C6^(2/5)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "h": "sheet/h",
+              "k_B": "constants/k_B",
+              "m_e": "sheet/m_e"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 8.233707487550184e-19,
+                  "T": 5000.0,
+                  "f": 0.982581369375916,
+                  "ne": 1e+20,
+                  "tolerance": 1e-6,
+                  "w": 0.5
+                }
+              ],
+              "explain": {
+                "curious": "Heat knocks electrons off atoms. Sodium and calcium let go easily, helium hardly ever, so a pinch of metal gives a cool helium star nearly all its free electrons.",
+                "science": "Saha's equation for one step of ionisation in an ideal gas, with the ground terms' weights in place of the full partition functions. Crowding above about 0.1 g/cm3 eases ionisation a little, which it leaves out."
+              },
+              "formula": "L = h / sqrt(2 * pi * m_e * k_B * T)\nr = 2 * w * exp(-E / (k_B * T)) / (ne * L^3)\nf = r / (1 + r)",
+              "inputs": {
+                "E": {
+                  "kind": "gas.ionisation_energy",
+                  "name": "energy to free the outermost electron",
+                  "unit": "J"
+                },
+                "T": {
+                  "kind": "star.effective_temperature",
+                  "name": "temperature",
+                  "unit": "K"
+                },
+                "h": {
+                  "kind": "constant.h",
+                  "name": "Planck constant",
+                  "unit": "J s"
+                },
+                "k_B": {
+                  "kind": "constant.k_B",
+                  "name": "Boltzmann constant",
+                  "unit": "J/K"
+                },
+                "m_e": {
+                  "kind": "constant.m_e",
+                  "name": "electron mass",
+                  "unit": "kg"
+                },
+                "ne": {
+                  "kind": "gas.electron_density",
+                  "name": "free electrons in each cubic metre",
+                  "unit": "m-3"
+                },
+                "w": {
+                  "kind": "gas.ion_weight_ratio",
+                  "name": "statistical weight of the ion over the atom's",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of an element has lost an electron",
+              "outputs": {
+                "f": {
+                  "kind": "gas.ionised_share",
+                  "name": "share of its atoms that are ions",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1098/rspa.1921.0029",
+                "text": "Saha 1921, Proc. R. Soc. Lond. A 99, 135",
+                "where": "the ionisation equation"
+              }
+            },
+            "id": "sse.gas.ionised_share",
+            "inputs": [
+              {
+                "letter": "E",
+                "port": "ionisation_energy"
+              },
+              {
+                "letter": "w",
+                "port": "weight_ratio"
+              },
+              {
+                "letter": "ne",
+                "port": "electron_density"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "f",
+                "port": "share"
+              }
+            ],
+            "positive": [
+              {
+                "port": "electron_density",
+                "says": "density of free electrons"
+              },
+              {
+                "port": "temperature",
+                "says": "temperature"
+              }
+            ],
+            "references": [
+              "Saha, M. N. 1921, On a physical theory of stellar spectra, Proc. R. Soc. Lond. A 99, 135. https://doi.org/10.1098/rspa.1921.0029",
+              "Blouin, S., Dufour, P. and Allard, N. F. 2018, A new generation of cool white dwarf atmosphere models. I, ApJ 863, 184: in cool helium the free electrons come from the traces of metal, the plain Saha equation holds below about 0.1 g/cm3 and moves the density by a few per cent at 1 g/cm3. https://doi.org/10.3847/1538-4357/aad4a9"
+            ],
+            "shown": "f/(1−f) = 2w e^(−E/k_B T) / (n_e λ³),  λ = h/√(2π m_e k_B T)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "h": "sheet/h",
+              "k_B": "constants/k_B"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 7.174558182288437e-19,
+                  "K": 5.73954833816879e+25,
+                  "Qm": 50.7619,
+                  "Qp": 4.0,
+                  "T": 5000.0,
+                  "mu": 8.367664e-28,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Heat shakes molecules apart and crowding brings the pieces back together. This is the density at which the two are even: hotter gas needs far more crowding before it pairs up.",
+                "science": "The law of mass action for AB to A + B from the partition functions, as a number density. Ideal gas: very dense gas, where neighbours press on the molecule, shifts it."
+              },
+              "formula": "L = h / sqrt(2 * pi * mu * k_B * T)\nK = Qp / Qm * exp(-D / (k_B * T)) / L^3",
+              "inputs": {
+                "D": {
+                  "kind": "gas.dissociation_energy",
+                  "name": "energy to break the molecule in two",
+                  "unit": "J"
+                },
+                "Qm": {
+                  "kind": "gas.molecule_partition",
+                  "name": "open states of the molecule: how many ways it can turn, shake and spin at this heat",
+                  "unit": "1"
+                },
+                "Qp": {
+                  "kind": "gas.parts_weight",
+                  "name": "open states of the two parts, multiplied together",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "star.effective_temperature",
+                  "name": "temperature",
+                  "unit": "K"
+                },
+                "h": {
+                  "kind": "constant.h",
+                  "name": "Planck constant",
+                  "unit": "J s"
+                },
+                "k_B": {
+                  "kind": "constant.k_B",
+                  "name": "Boltzmann constant",
+                  "unit": "J/K"
+                },
+                "mu": {
+                  "kind": "gas.reduced_mass",
+                  "name": "reduced mass of its two parts (half an atom's, where they are alike)",
+                  "unit": "kg"
+                }
+              },
+              "name": "How readily a molecule breaks in two at this heat",
+              "outputs": {
+                "K": {
+                  "kind": "gas.dissociation_constant",
+                  "name": "density at which breaking and joining balance",
+                  "unit": "m-3"
+                }
+              },
+              "source": {
+                "doi": "10.1051/0004-6361/201526961",
+                "text": "Barklem and Collet 2016, A&A 588, A96",
+                "where": "the equilibrium constant of a diatomic molecule"
+              }
+            },
+            "id": "sse.gas.dissociation_constant",
+            "inputs": [
+              {
+                "letter": "D",
+                "port": "dissociation_energy"
+              },
+              {
+                "letter": "mu",
+                "port": "reduced_mass"
+              },
+              {
+                "letter": "Qp",
+                "port": "parts_weight"
+              },
+              {
+                "letter": "Qm",
+                "port": "molecule_partition"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "K",
+                "port": "constant"
+              }
+            ],
+            "positive": [
+              {
+                "port": "reduced_mass",
+                "says": "reduced mass of the two parts"
+              },
+              {
+                "port": "molecule_partition",
+                "says": "open states of the molecule"
+              },
+              {
+                "port": "temperature",
+                "says": "temperature"
+              }
+            ],
+            "references": [
+              "Barklem, P. S. and Collet, R. 2016, Partition functions and equilibrium constants for diatomic molecules and atoms of astrophysical interest, A&A 588, A96. https://doi.org/10.1051/0004-6361/201526961"
+            ],
+            "shown": "K = n_A n_B / n_AB = (2π μ k_B T / h²)^(3/2) (Q_A Q_B / Q_AB) e^(−D/k_B T)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "K": 1e+26,
+                  "a": 0.6180339887498949,
+                  "n": 1e+26,
+                  "p": 0.7236067977499789,
+                  "tolerance": 1e-9,
+                  "x": 1.0,
+                  "y": 0.38196601125010515
+                },
+                {
+                  "K": 1e+24,
+                  "a": 0.00005000083335648222,
+                  "n": 1e+28,
+                  "p": 0.9999749997916626,
+                  "tolerance": 1e-6,
+                  "x": 0.0001,
+                  "y": 0.000025000833363427065
+                }
+              ],
+              "explain": {
+                "curious": "Every pair uses up two atoms and leaves one particle, so a gas that pairs up has fewer, heavier particles. A pinch of hydrogen in helium pairs far less than pure hydrogen does.",
+                "science": "Mass action at fixed pressure: with m pairs for each atom there was, K m (1 - m) = n (x - 2m)², solved for m. Other atoms are bystanders."
+              },
+              "formula": "b = 4 * n * x + K\nq = b * b - 4 * (4 * n + K) * n * x * x\nm = if b > 0 then 2 * n * x * x / (b + sqrt(max(q, 0))) else 0\np = 1 - m\ny = m / p\na = max(x - 2 * m, 0) / p",
+              "inputs": {
+                "K": {
+                  "kind": "gas.dissociation_constant",
+                  "name": "density at which breaking and joining balance",
+                  "unit": "m-3"
+                },
+                "n": {
+                  "kind": "gas.partner_density",
+                  "name": "particles in each cubic metre",
+                  "unit": "m-3"
+                },
+                "x": {
+                  "kind": "gas.atom_share",
+                  "name": "share of all the gas's atoms that can pair up with their own kind",
+                  "unit": "1"
+                }
+              },
+              "name": "How many of a gas's atoms have paired up",
+              "outputs": {
+                "a": {
+                  "kind": "gas.free_atom_share",
+                  "name": "share of the particles that are still single atoms of that kind",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "gas.particles_left",
+                  "name": "particles left for each atom there was",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "gas.molecule_share",
+                  "name": "share of the particles that are pairs",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1051/0004-6361/201526961",
+                "text": "Barklem and Collet 2016, A&A 588, A96",
+                "where": "the equilibrium constant, solved for one kind of atom pairing with itself"
+              }
+            },
+            "id": "sse.gas.paired_atoms",
+            "inputs": [
+              {
+                "letter": "x",
+                "port": "atom_share"
+              },
+              {
+                "letter": "n",
+                "port": "particle_density"
+              },
+              {
+                "letter": "K",
+                "port": "dissociation_constant"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "y",
+                "port": "molecules"
+              },
+              {
+                "letter": "a",
+                "port": "atoms"
+              },
+              {
+                "letter": "p",
+                "port": "particles_left"
+              }
+            ],
+            "references": [
+              "Barklem, P. S. and Collet, R. 2016, Partition functions and equilibrium constants for diatomic molecules and atoms of astrophysical interest, A&A 588, A96. https://doi.org/10.1051/0004-6361/201526961"
+            ],
+            "shown": "n_A² / n_AA = K, with x of all the atoms being A and n particles in each cubic metre",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Pe": 1.0,
+                  "T": 5040.0,
+                  "lambda": 7.594e-7,
+                  "s": 1.043658790563511e-30,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Helium is clear, but a loose electron passing a helium atom can swallow light. The more loose electrons, the foggier the star's skin.",
+                "science": "Free-free absorption of the negative helium ion, stimulated emission counted, for each neutral helium atom and in proportion to the electron pressure. A fit to a published table: outside 0.5 to 3 micrometres or 1400 to 10080 K it is stretched."
+              },
+              "formula": "x = ln(lambda / um)\ny = ln(Tr / T)\ns = a * k0 * Pe * exp(b * x + c * y + d * x^2 + e * x * y)",
+              "inputs": {
+                "Pe": {
+                  "kind": "gas.electron_pressure",
+                  "name": "pressure of the free electrons",
+                  "unit": "Pa"
+                },
+                "T": {
+                  "kind": "star.effective_temperature",
+                  "name": "temperature",
+                  "unit": "K"
+                },
+                "Tr": {
+                  "kind": "model.reference_temperature",
+                  "name": "temperature theta is counted from",
+                  "unit": "K"
+                },
+                "a": {
+                  "kind": "model.fit_scale",
+                  "name": "strength at one micrometre and 5040 K",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "model.fit_wavelength_power",
+                  "name": "power of the wavelength",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "model.fit_coolness_power",
+                  "name": "power of 5040 K over T",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "model.fit_wavelength_curve",
+                  "name": "bend with wavelength",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "model.fit_cross_term",
+                  "name": "how the two act together",
+                  "unit": "1"
+                },
+                "k0": {
+                  "kind": "model.cross_section_per_pressure",
+                  "name": "the table's own unit",
+                  "unit": "m2/Pa"
+                },
+                "lambda": {
+                  "kind": "light.wavelength",
+                  "name": "wavelength",
+                  "unit": "m"
+                },
+                "um": {
+                  "kind": "model.reference_wavelength",
+                  "name": "one micrometre",
+                  "unit": "m"
+                }
+              },
+              "name": "Light held back by electrons brushing past helium",
+              "outputs": {
+                "s": {
+                  "kind": "gas.absorption_cross_section",
+                  "name": "cross-section for each helium atom",
+                  "unit": "m2"
+                }
+              },
+              "source": {
+                "doi": "10.1093/mnras/269.4.871",
+                "text": "John 1994, MNRAS 269, 871",
+                "where": "table 1"
+              }
+            },
+            "id": "sse.gas.helium_minus_cross_section",
+            "inputs": [
+              {
+                "letter": "lambda",
+                "port": "wavelength"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "Pe",
+                "port": "electron_pressure"
+              }
+            ],
+            "models": {
+              "Tr": {
+                "grade": "assumed",
+                "source": "theta is 5040 K over the temperature, by definition",
+                "value": 5040.0
+              },
+              "a": {
+                "grade": "fitted",
+                "source": "least squares fit, made here, to John 1994's table from 0.506 to 3.04 micrometres and 1400 to 10080 K: within 7.5 per cent everywhere and 2 per cent on average",
+                "value": 0.1749
+              },
+              "b": {
+                "grade": "fitted",
+                "source": "least squares fit, made here, to John 1994's table from 0.506 to 3.04 micrometres and 1400 to 10080 K: within 7.5 per cent everywhere and 2 per cent on average",
+                "value": 1.8994
+              },
+              "c": {
+                "grade": "fitted",
+                "source": "least squares fit, made here, to John 1994's table from 0.506 to 3.04 micrometres and 1400 to 10080 K: within 7.5 per cent everywhere and 2 per cent on average",
+                "value": 0.54921
+              },
+              "d": {
+                "grade": "fitted",
+                "source": "least squares fit, made here, to John 1994's table from 0.506 to 3.04 micrometres and 1400 to 10080 K: within 7.5 per cent everywhere and 2 per cent on average",
+                "value": 0.0852
+              },
+              "e": {
+                "grade": "fitted",
+                "source": "least squares fit, made here, to John 1994's table from 0.506 to 3.04 micrometres and 1400 to 10080 K: within 7.5 per cent everywhere and 2 per cent on average",
+                "value": -0.11888
+              },
+              "k0": {
+                "grade": "assumed",
+                "source": "1e-26 cm4/dyn, the unit of John 1994's table",
+                "value": 1e-29
+              },
+              "um": {
+                "grade": "assumed",
+                "source": "unit the table gives wavelengths in",
+                "value": 1e-6
+              }
+            },
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "sigma"
+              }
+            ],
+            "positive": [
+              {
+                "port": "wavelength",
+                "says": "wavelength"
+              },
+              {
+                "port": "temperature",
+                "says": "temperature"
+              }
+            ],
+            "references": [
+              "John, T. L. 1994, Absorption coefficients of the negative helium ion, MNRAS 269, 871: table of k(lambda, theta) from 0.5 to 15 micrometres and 1400 to 10080 K. https://doi.org/10.1093/mnras/269.4.871",
+              "Hollands, M. A., Gaensicke, B. T., Tremblay, P.-E. and Koester, D. 2026, Any colour you like: the diverse chromaticities of white dwarfs, RASTI 5, rzag069: the light of cool helium atmospheres is held back mostly by this absorption. https://doi.org/10.1093/rasti/rzag069"
+            ],
+            "shown": "σ = a P_e λ^b θ^c e^(d ln²λ + e lnλ lnθ),  θ = 5040 K/T, λ in μm",
             "version": "1.0.0"
           }
         ],
@@ -58188,6 +58792,1237 @@
             ],
             "shown": "F = S μ",
             "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "mass_beyond",
+                "says": "mass the joint carries beyond it must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "acceleration",
+                "says": "push along the ship must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "turning_pull",
+                "says": "pull from turning must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "outside_pressure",
+                "says": "pressure of what is outside the hull (none in space) must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "joint_radius",
+                "says": "radius of the joint must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 600000.0,
+                  "M": 20000.0,
+                  "P": 0.0,
+                  "T": 0.0,
+                  "a": 30.0,
+                  "r": 2.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "F": 319159.2653589793,
+                  "M": 1000.0,
+                  "P": 100000.0,
+                  "T": 4000.0,
+                  "a": 3.0,
+                  "r": 1.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Every joint has to push along whatever is in front of it. The harder the ship is pushed, the faster it turns or the deeper it dives, the more each joint carries.",
+                "science": "The force that gives the mass beyond the joint the ship's own acceleration, with the pull of its turning at right angles to it, and the squeeze of the pressure outside on the joint's cross-section. Bending of parts hung off to one side is left out."
+              },
+              "formula": "F = sqrt((M * a)^2 + T * T) + P * pi * r * r",
+              "inputs": {
+                "M": {
+                  "kind": "ship.body_mass",
+                  "name": "mass the joint carries beyond it",
+                  "unit": "kg"
+                },
+                "P": {
+                  "kind": "ship.outside_pressure",
+                  "name": "pressure of what is outside the hull (none in space)",
+                  "unit": "Pa"
+                },
+                "T": {
+                  "kind": "ship.line_force",
+                  "name": "pull from turning",
+                  "unit": "N"
+                },
+                "a": {
+                  "kind": "ship.push_felt",
+                  "name": "push along the ship",
+                  "unit": "m s-2"
+                },
+                "r": {
+                  "kind": "ship.joint_radius",
+                  "name": "radius of the joint",
+                  "unit": "m"
+                }
+              },
+              "name": "What a joint between two parts of a ship has to carry",
+              "outputs": {
+                "F": {
+                  "kind": "ship.joint_force",
+                  "name": "force through the joint",
+                  "unit": "N"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapters 5, 6 and 14"
+              }
+            },
+            "id": "sse.ship.joint_load",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "mass_beyond"
+              },
+              {
+                "letter": "a",
+                "port": "acceleration"
+              },
+              {
+                "letter": "T",
+                "port": "turning_pull"
+              },
+              {
+                "letter": "P",
+                "port": "outside_pressure"
+              },
+              {
+                "letter": "r",
+                "port": "joint_radius"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "joint_load"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapters 5 and 6: F = m a, and the pull that holds a turning body. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "F = √((M a)² + T²) + P π r²",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "inside_pressure",
+                "says": "pressure its hull is built to hold must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "joint_radius",
+                "says": "radius of the joint must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "design_load",
+                "says": "largest load it was built to meet must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.0,
+                  "F": 3518583.772020568,
+                  "k": 1.4,
+                  "p": 100000.0,
+                  "r": 2.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "D": 5000000.0,
+                  "F": 7000000.0,
+                  "k": 1.4,
+                  "p": 100000.0,
+                  "r": 1.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A hull that can hold its own air in is already strong. If the ship's engines ask for more than that, its builders made the joint stronger to suit, and then added a margin nobody on board is told about.",
+                "science": "A thin cylinder made thick enough for the stress round it has twice the strength it needs along it, so it carries 2 pi r^2 p end to end. Where the design load is larger the joint is built to that. The breaking load is the larger of the two times the ultimate factor."
+              },
+              "formula": "F = k * max(2 * pi * r * r * p, D)",
+              "inputs": {
+                "D": {
+                  "kind": "ship.joint_force",
+                  "name": "largest load it was built to meet",
+                  "unit": "N"
+                },
+                "k": {
+                  "kind": "station.safety",
+                  "name": "how far past what it is built for it breaks",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "ship.tank_pressure",
+                  "name": "pressure its hull is built to hold",
+                  "unit": "Pa"
+                },
+                "r": {
+                  "kind": "ship.joint_radius",
+                  "name": "radius of the joint",
+                  "unit": "m"
+                }
+              },
+              "name": "The most a joint between two parts can carry",
+              "outputs": {
+                "F": {
+                  "kind": "ship.joint_force",
+                  "name": "force at which the joint breaks",
+                  "unit": "N"
+                }
+              },
+              "source": {
+                "text": "NASA-STD-5001B, with the thin-wall stresses of Roark's Formulas",
+                "url": "https://standards.nasa.gov/standard/nasa/nasa-std-5001",
+                "where": "the ultimate design factor for metal; chapter 13 of Roark"
+              }
+            },
+            "id": "sse.ship.joint_strength",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "inside_pressure"
+              },
+              {
+                "letter": "r",
+                "port": "joint_radius"
+              },
+              {
+                "letter": "D",
+                "port": "design_load"
+              },
+              {
+                "letter": "k",
+                "port": "breaking_factor"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "joint_strength"
+              }
+            ],
+            "positive": [
+              {
+                "port": "breaking_factor",
+                "says": "how far past what it is built for it breaks"
+              }
+            ],
+            "references": [
+              "Young, W. C. and Budynas, R. G. 2002, Roark's Formulas for Stress and Strain, 7th edn, McGraw-Hill, chapter 13 (thin-walled shells under internal pressure: the stress along a long cylinder is half the stress round it). https://openlibrary.org/isbn/007072542X",
+              "NASA-STD-5001B, Structural Design and Test Factors of Safety for Spaceflight Hardware: a structure is built to carry its largest expected load times a stated factor, 1.4 at the point of breaking for metal. https://standards.nasa.gov/standard/nasa/nasa-std-5001"
+            ],
+            "shown": "F = k max(2 π r² p, D)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "inside_pressure",
+                "says": "pressure in the tank must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "volume",
+                "says": "room inside the tank must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "reactant_mass",
+                "says": "propellant in the tank must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "reaction_energy",
+                "says": "energy its propellant can give must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "reacted_share",
+                "says": "share of it that finds something to react with must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 68947500.0,
+                  "V": 100.0,
+                  "g": 1.4,
+                  "m": 0.0,
+                  "p": 275790.0,
+                  "q": 0.0,
+                  "tolerance": 1e-9,
+                  "y": 0.0
+                },
+                {
+                  "E": 100000000.0,
+                  "V": 1.0,
+                  "g": 1.4,
+                  "m": 1000.0,
+                  "p": 0.0,
+                  "q": 10000000.0,
+                  "tolerance": 1e-9,
+                  "y": 0.01
+                }
+              ],
+              "explain": {
+                "curious": "A tank is a squeezed spring. Tear it and the gas inside throws the pieces apart. If the fuel meets what burns it, that adds far more, but in empty space most of it is gone before it can.",
+                "science": "The energy of the pressurised gas over the vacuum outside, and the share of the propellant's reaction energy that is released before the two reactants fly apart."
+              },
+              "formula": "E = if g <= 1 then 0 else p * V / (g - 1) + y * q * m",
+              "inputs": {
+                "V": {
+                  "kind": "ship.stowed_volume",
+                  "name": "room inside the tank",
+                  "unit": "m3"
+                },
+                "g": {
+                  "kind": "ship.gas_index",
+                  "name": "ratio of the heats of the gas in it",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "ship.stowed_mass",
+                  "name": "propellant in the tank",
+                  "unit": "kg"
+                },
+                "p": {
+                  "kind": "ship.tank_pressure",
+                  "name": "pressure in the tank",
+                  "unit": "Pa"
+                },
+                "q": {
+                  "kind": "ship.reaction_energy",
+                  "name": "energy its propellant can give",
+                  "unit": "J kg-1"
+                },
+                "y": {
+                  "kind": "ship.reacted_share",
+                  "name": "share of it that finds something to react with",
+                  "unit": "1"
+                }
+              },
+              "name": "The energy a tank gives up when it is torn open",
+              "outputs": {
+                "E": {
+                  "kind": "ship.burst_energy",
+                  "name": "energy let go",
+                  "unit": "J"
+                }
+              },
+              "source": {
+                "text": "Brode 1959, Blast wave from a spherical charge",
+                "url": "https://doi.org/10.1063/1.1705911",
+                "where": "the energy of a burst vessel"
+              }
+            },
+            "id": "sse.ship.burst_energy",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "inside_pressure"
+              },
+              {
+                "letter": "V",
+                "port": "volume"
+              },
+              {
+                "letter": "g",
+                "port": "gas_index"
+              },
+              {
+                "letter": "m",
+                "port": "reactant_mass"
+              },
+              {
+                "letter": "q",
+                "port": "reaction_energy"
+              },
+              {
+                "letter": "y",
+                "port": "reacted_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "E",
+                "port": "burst_energy"
+              }
+            ],
+            "positive": [
+              {
+                "port": "gas_index",
+                "says": "ratio of the heats of the gas in it"
+              }
+            ],
+            "references": [
+              "Brode, H. L. 1959, Blast wave from a spherical charge, Physics of Fluids 2, 217 (a burst vessel gives up p V / (gamma - 1), less what it had against the pressure outside). doi:10.1063/1.1705911"
+            ],
+            "shown": "E = p V / (γ − 1) + y q m",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "blast_energy",
+                "says": "energy let go must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "moving_share",
+                "says": "share of it that ends up moving things must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "gas_mass",
+                "says": "mass of the gas and mist the blast drives must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "distance",
+                "says": "how far off the blast is must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 1000000000.0,
+                  "G": 0.0,
+                  "d": 1.0,
+                  "f": 0.4,
+                  "m": 10000.0,
+                  "r": 2.0,
+                  "tolerance": 1e-9,
+                  "v": 141.4213562373095
+                },
+                {
+                  "E": 1000000000.0,
+                  "G": 60000.0,
+                  "d": 20.0,
+                  "f": 0.4,
+                  "m": 10000.0,
+                  "r": 2.0,
+                  "tolerance": 1e-9,
+                  "v": 14.106912317171966
+                }
+              ],
+              "explain": {
+                "curious": "A blast goes out every way at once. Each piece catches only what heads its way, so near and light pieces are flung hard and far and heavy ones drift.",
+                "science": "The blast's moving energy spreads over a sphere of area 4 pi d^2; a piece of cross-section pi r^2 catches that share of it, and shares it with the gas behind it, which counts as a third of its mass, Gurney's sum for a slab of gas. No piece catches more than a quarter, its share when the blast is at its own surface, and none can outrun the gas that drives it."
+              },
+              "formula": "s = r / max(d, r)\nw = s * s / 4\nv = sqrt(2 * f * E * w / (m + G * w / 3))",
+              "inputs": {
+                "E": {
+                  "kind": "ship.burst_energy",
+                  "name": "energy let go",
+                  "unit": "J"
+                },
+                "G": {
+                  "kind": "ship.body_mass",
+                  "name": "mass of the gas and mist the blast drives",
+                  "unit": "kg"
+                },
+                "d": {
+                  "kind": "ship.cable_length",
+                  "name": "how far off the blast is",
+                  "unit": "m"
+                },
+                "f": {
+                  "kind": "ship.moving_share",
+                  "name": "share of it that ends up moving things",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "ship.body_mass",
+                  "name": "mass of the piece",
+                  "unit": "kg"
+                },
+                "r": {
+                  "kind": "ship.joint_radius",
+                  "name": "how wide the piece is, as a radius",
+                  "unit": "m"
+                }
+              },
+              "name": "How fast a blast throws a piece",
+              "outputs": {
+                "v": {
+                  "kind": "ship.piece_speed",
+                  "name": "speed it is given",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 7 (kinetic energy)"
+              }
+            },
+            "id": "sse.ship.blast_speed",
+            "inputs": [
+              {
+                "letter": "E",
+                "port": "blast_energy"
+              },
+              {
+                "letter": "f",
+                "port": "moving_share"
+              },
+              {
+                "letter": "G",
+                "port": "gas_mass"
+              },
+              {
+                "letter": "m",
+                "port": "piece_mass"
+              },
+              {
+                "letter": "r",
+                "port": "piece_radius"
+              },
+              {
+                "letter": "d",
+                "port": "distance"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "speed"
+              }
+            ],
+            "positive": [
+              {
+                "port": "piece_mass",
+                "says": "mass of the piece"
+              },
+              {
+                "port": "piece_radius",
+                "says": "how wide the piece is, as a radius"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 7: kinetic energy, and the area of a sphere. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+              "Gurney, R. W. 1943, The initial velocities of fragments from bombs, shells and grenades, Ballistic Research Laboratories Report 405 (the pieces share the energy with the gas that drives them; for a flat slab of gas thinning evenly from the piece it counts as a third of its mass). https://apps.dtic.mil/sti/html/tr/ADA289704/index.html"
+            ],
+            "shown": "v = √(2 f E w / (m + G w / 3)), w = r² / (4 max(d, r)²)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "speed",
+                "says": "speed it was given must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "offset",
+                "says": "how far off its middle it was pushed must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "break_energy",
+                "says": "energy a kilogram that breaks it up must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "b": 40000.0,
+                  "g": 2.0,
+                  "n": 0.3978873577297384,
+                  "o": 1.0,
+                  "tolerance": 1e-9,
+                  "v": 10.0
+                },
+                {
+                  "b": 40000.0,
+                  "g": 1.0,
+                  "n": 45.015815807855304,
+                  "o": 1.0,
+                  "tolerance": 1e-9,
+                  "v": 1000.0
+                }
+              ],
+              "explain": {
+                "curious": "Push a thing off its middle and it spins as well as moves. Past a certain rate it would fly to bits, so nothing left whole turns faster.",
+                "science": "An impulse m v at a distance o from the centre of mass gives angular momentum m v o; over the moment of inertia m g^2 that is the turn. A piece turning so fast that its energy of turning, (2 pi n g)^2 / 2 a kilogram, passes what breaks a craft up would not be one piece."
+              },
+              "formula": "n = min(v * o / (g * g), sqrt(2 * b) / g) / (2 * pi)",
+              "inputs": {
+                "b": {
+                  "kind": "ship.reaction_energy",
+                  "name": "energy a kilogram that breaks it up",
+                  "unit": "J kg-1"
+                },
+                "g": {
+                  "kind": "ship.gyration_radius",
+                  "name": "its radius of gyration",
+                  "unit": "m"
+                },
+                "o": {
+                  "kind": "ship.cable_length",
+                  "name": "how far off its middle it was pushed",
+                  "unit": "m"
+                },
+                "v": {
+                  "kind": "ship.piece_speed",
+                  "name": "speed it was given",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How fast a flung piece tumbles",
+              "outputs": {
+                "n": {
+                  "kind": "station.spin_rate",
+                  "name": "turns a second",
+                  "unit": "Hz"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 11 (angular momentum); the limit is ours"
+              }
+            },
+            "id": "sse.ship.piece_tumble",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "speed"
+              },
+              {
+                "letter": "o",
+                "port": "offset"
+              },
+              {
+                "letter": "g",
+                "port": "gyration"
+              },
+              {
+                "letter": "b",
+                "port": "break_energy"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "n",
+                "port": "tumble_rate"
+              }
+            ],
+            "positive": [
+              {
+                "port": "gyration",
+                "says": "its radius of gyration"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 11: angular momentum of an off-centre push, and the energy of a turning body. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "n = min(v o / g², √(2 b) / g) / 2π",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "blast_energy",
+                "says": "energy let go must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "small_share",
+                "says": "share that a full break-up makes small must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 40000000.0,
+                  "M": 1000.0,
+                  "b": 12000000.0,
+                  "c": 40000.0,
+                  "s": 0.15,
+                  "tolerance": 1e-9,
+                  "w": 0.15283333333333332
+                },
+                {
+                  "E": 20000000000.0,
+                  "M": 1000.0,
+                  "b": 12000000.0,
+                  "c": 40000.0,
+                  "s": 0.15,
+                  "tolerance": 1e-9,
+                  "w": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "A gentle blast leaves big pieces and a little grit. A violent one leaves mostly grit. Enough energy leaves nothing solid at all.",
+                "science": "Rises straight to the small-debris share of a full break-up at the energy that defines one, then on to the whole hull at the energy that boils it. The break-up model gives the first point; the shape between the points is a stand-in."
+              },
+              "formula": "x = E / M\nw = s * min(1, x / c) + (1 - s) * min(1, x / b)",
+              "inputs": {
+                "E": {
+                  "kind": "ship.burst_energy",
+                  "name": "energy let go",
+                  "unit": "J"
+                },
+                "M": {
+                  "kind": "ship.body_mass",
+                  "name": "mass the blast is shared among",
+                  "unit": "kg"
+                },
+                "b": {
+                  "kind": "ship.reaction_energy",
+                  "name": "energy a kilogram that leaves nothing solid",
+                  "unit": "J kg-1"
+                },
+                "c": {
+                  "kind": "ship.reaction_energy",
+                  "name": "energy a kilogram that breaks a craft up fully",
+                  "unit": "J kg-1"
+                },
+                "s": {
+                  "kind": "ship.shattered_share",
+                  "name": "share that a full break-up makes small",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of a ship is shattered to small pieces",
+              "outputs": {
+                "w": {
+                  "kind": "ship.shattered_share",
+                  "name": "share of it in small pieces",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Johnson et al. 2001, NASA's new breakup model of EVOLVE 4.0, as restated in arXiv:2407.18197",
+                "url": "https://arxiv.org/abs/2407.18197",
+                "where": "40 kJ a kilogram as the line between damage and a full break-up; the straight lines between are ours"
+              }
+            },
+            "id": "sse.ship.shattered_share",
+            "inputs": [
+              {
+                "letter": "E",
+                "port": "blast_energy"
+              },
+              {
+                "letter": "M",
+                "port": "ship_mass"
+              },
+              {
+                "letter": "s",
+                "port": "small_share"
+              },
+              {
+                "letter": "c",
+                "port": "break_energy"
+              },
+              {
+                "letter": "b",
+                "port": "boil_energy"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "shattered_share"
+              }
+            ],
+            "positive": [
+              {
+                "port": "ship_mass",
+                "says": "mass the blast is shared among"
+              },
+              {
+                "port": "break_energy",
+                "says": "energy a kilogram that breaks a craft up fully"
+              },
+              {
+                "port": "boil_energy",
+                "says": "energy a kilogram that leaves nothing solid"
+              }
+            ],
+            "references": [
+              "Johnson, N. L. et al. 2001, NASA's new breakup model of EVOLVE 4.0, Advances in Space Research 28, 1377; not read itself: its equations are taken as restated in arXiv:2407.18197, equations 21 and 26 to 29. https://arxiv.org/abs/2407.18197"
+            ],
+            "shown": "w = s min(1, E/(M c)) + (1 − s) min(1, E/(M b))",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "blast_scale",
+                "says": "size of the break-up: 1 for a craft of 600 to 1000 kg must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 1.0,
+                  "N": 6.0,
+                  "S": 1.0,
+                  "tolerance": 1e-9,
+                  "u": 1.0
+                },
+                {
+                  "L": 0.1,
+                  "N": 238.86430233209842,
+                  "S": 1.0,
+                  "tolerance": 1e-9,
+                  "u": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "For every large piece there are dozens of small ones and thousands of tiny ones.",
+                "science": "A power law fitted to tracked explosions in orbit, with the size in metres."
+              },
+              "formula": "N = 6 * S * (L / u) ^ (0 - 8 / 5)",
+              "inputs": {
+                "L": {
+                  "kind": "ship.piece_size",
+                  "name": "size of the smallest piece counted",
+                  "unit": "m"
+                },
+                "S": {
+                  "kind": "ship.blast_scale",
+                  "name": "size of the break-up: 1 for a craft of 600 to 1000 kg",
+                  "unit": "1"
+                },
+                "u": {
+                  "kind": "ship.piece_size",
+                  "name": "size the count is stated at",
+                  "unit": "m"
+                }
+              },
+              "name": "How many pieces larger than a size an explosion leaves",
+              "outputs": {
+                "N": {
+                  "kind": "ship.piece_count",
+                  "name": "pieces that size or larger",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Johnson et al. 2001, NASA's new breakup model of EVOLVE 4.0, as restated in arXiv:2407.18197",
+                "url": "https://arxiv.org/abs/2407.18197",
+                "where": "equation 21"
+              }
+            },
+            "id": "sse.ship.debris_count",
+            "inputs": [
+              {
+                "letter": "L",
+                "port": "piece_size"
+              },
+              {
+                "letter": "S",
+                "port": "blast_scale"
+              },
+              {
+                "letter": "u",
+                "port": "unit_size"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "N",
+                "port": "pieces"
+              }
+            ],
+            "positive": [
+              {
+                "port": "piece_size",
+                "says": "size of the smallest piece counted"
+              },
+              {
+                "port": "unit_size",
+                "says": "size the count is stated at"
+              }
+            ],
+            "references": [
+              "Johnson, N. L. et al. 2001, NASA's new breakup model of EVOLVE 4.0, Advances in Space Research 28, 1377; not read itself: its equations are taken as restated in arXiv:2407.18197, equations 21 and 26 to 29. https://arxiv.org/abs/2407.18197"
+            ],
+            "shown": "N = 6 S L^−1.6",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "unit_speed",
+                "says": "middle speed there must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "spread",
+                "says": "spread of the speeds, in powers of ten must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "k": 0.4,
+                  "s": 70.79457843841381,
+                  "tolerance": 1e-9,
+                  "u": 1.0,
+                  "v": 70.79457843841381,
+                  "w": 177.82794100389233,
+                  "x": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "Light flakes are flung faster than lumps. Most leave at the speed of a fast car or train, a few at the speed of a jet.",
+                "science": "The logarithm of the speed is spread about 0.2 chi + 1.85 with a standard deviation of 0.4, chi being the logarithm of area over mass in square metres a kilogram. 10^1.85 is 70.8 m/s, so the middle speed is that times the fifth root of area over mass."
+              },
+              "formula": "v = s * (x / u) ^ (1 / 5)\nw = v * 10 ^ k",
+              "inputs": {
+                "k": {
+                  "kind": "ship.speed_spread",
+                  "name": "spread of the speeds, in powers of ten",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "ship.piece_speed",
+                  "name": "middle speed there",
+                  "unit": "m s-1"
+                },
+                "u": {
+                  "kind": "ship.area_to_mass",
+                  "name": "area over mass the speed is stated at",
+                  "unit": "m2 kg-1"
+                },
+                "x": {
+                  "kind": "ship.area_to_mass",
+                  "name": "area of the debris over its mass",
+                  "unit": "m2 kg-1"
+                }
+              },
+              "name": "How fast small debris leaves an explosion",
+              "outputs": {
+                "v": {
+                  "kind": "ship.piece_speed",
+                  "name": "speed half of it is faster than",
+                  "unit": "m s-1"
+                },
+                "w": {
+                  "kind": "ship.piece_speed",
+                  "name": "speed one piece in six is faster than",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Johnson et al. 2001, NASA's new breakup model of EVOLVE 4.0, as restated in arXiv:2407.18197",
+                "url": "https://arxiv.org/abs/2407.18197",
+                "where": "the change of speed for explosions"
+              }
+            },
+            "id": "sse.ship.debris_speed",
+            "inputs": [
+              {
+                "letter": "x",
+                "port": "area_to_mass"
+              },
+              {
+                "letter": "u",
+                "port": "unit_area_to_mass"
+              },
+              {
+                "letter": "s",
+                "port": "unit_speed"
+              },
+              {
+                "letter": "k",
+                "port": "spread"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "middle_speed"
+              },
+              {
+                "letter": "w",
+                "port": "fast_speed"
+              }
+            ],
+            "positive": [
+              {
+                "port": "area_to_mass",
+                "says": "area of the debris over its mass"
+              },
+              {
+                "port": "unit_area_to_mass",
+                "says": "area over mass the speed is stated at"
+              }
+            ],
+            "references": [
+              "Johnson, N. L. et al. 2001, NASA's new breakup model of EVOLVE 4.0, Advances in Space Research 28, 1377; not read itself: its equations are taken as restated in arXiv:2407.18197, equations 21 and 26 to 29. https://arxiv.org/abs/2407.18197"
+            ],
+            "shown": "log₁₀ v = 0.2 log₁₀(A/m) + 1.85, spread 0.4",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "joint_radius",
+                "says": "radius of the joint must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "c": 1500.0,
+                  "r": 2.0,
+                  "t": 0.0041887902047863905,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A crack runs round a hull in a few thousandths of a second. The next joint finds out it is carrying too much just after.",
+                "science": "A crack started at one place runs both ways and meets itself on the far side, half the way round."
+              },
+              "formula": "t = pi * r / c",
+              "inputs": {
+                "c": {
+                  "kind": "ship.piece_speed",
+                  "name": "speed a crack runs in its metal",
+                  "unit": "m s-1"
+                },
+                "r": {
+                  "kind": "ship.joint_radius",
+                  "name": "radius of the joint",
+                  "unit": "m"
+                }
+              },
+              "name": "How long a joint takes to tear",
+              "outputs": {
+                "t": {
+                  "kind": "ship.tear_time",
+                  "name": "time to tear all the way round",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 2; the crack runs both ways round the joint"
+              }
+            },
+            "id": "sse.ship.tear_time",
+            "inputs": [
+              {
+                "letter": "r",
+                "port": "joint_radius"
+              },
+              {
+                "letter": "c",
+                "port": "crack_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "tear_time"
+              }
+            ],
+            "positive": [
+              {
+                "port": "crack_speed",
+                "says": "speed a crack runs in its metal"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 2: distance over speed. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "t = π r / c",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "heat_capacity",
+                "says": "heat to warm a kilogram of it by a kelvin must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "above_freezing",
+                "says": "how far above freezing it was kept must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "melting_heat",
+                "says": "heat to melt a kilogram must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 35.8,
+                  "F": 13900.0,
+                  "L": 213000.0,
+                  "c": 1700.0,
+                  "i": 0.7054319804383248,
+                  "tolerance": 1e-9,
+                  "x": 0.2945680195616752
+                }
+              ],
+              "explain": {
+                "curious": "With no air pressing on it a liquid boils at once, however cold it is. Boiling takes heat, and the only heat to be had is its own, so the rest of it freezes. A burst tank makes steam and snow together.",
+                "science": "Boiling away dm takes L dm from the liquid left, which cools by c dT, so the share left at the freezing point is exp(-c dT / L). There each kilogram boiled freezes L / F of what is left. Drops too large to lose their heat stay liquid for a while, which is left out."
+              },
+              "formula": "k = exp(0 - c * D / L)\ni = k * L / (L + F)\nx = 1 - i",
+              "inputs": {
+                "D": {
+                  "kind": "ship.above_freezing",
+                  "name": "how far above freezing it was kept",
+                  "unit": "K"
+                },
+                "F": {
+                  "kind": "ship.reaction_energy",
+                  "name": "heat to melt a kilogram",
+                  "unit": "J kg-1"
+                },
+                "L": {
+                  "kind": "ship.reaction_energy",
+                  "name": "heat to boil a kilogram",
+                  "unit": "J kg-1"
+                },
+                "c": {
+                  "kind": "ship.liquid_heat_capacity",
+                  "name": "heat to warm a kilogram of it by a kelvin",
+                  "unit": "J kg-1 K-1"
+                }
+              },
+              "name": "What a liquid does when it is spilled into a vacuum",
+              "outputs": {
+                "i": {
+                  "kind": "ship.spill_share",
+                  "name": "share that freezes",
+                  "unit": "1"
+                },
+                "x": {
+                  "kind": "ship.spill_share",
+                  "name": "share that boils away",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 18 (heats of transformation)"
+              }
+            },
+            "id": "sse.ship.flash_freeze",
+            "inputs": [
+              {
+                "letter": "c",
+                "port": "heat_capacity"
+              },
+              {
+                "letter": "D",
+                "port": "above_freezing"
+              },
+              {
+                "letter": "L",
+                "port": "boiling_heat"
+              },
+              {
+                "letter": "F",
+                "port": "melting_heat"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "vapour_share"
+              },
+              {
+                "letter": "i",
+                "port": "ice_share"
+              }
+            ],
+            "positive": [
+              {
+                "port": "boiling_heat",
+                "says": "heat to boil a kilogram"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 18: heats of transformation and specific heat. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "ice = e^(−c ΔT / L) L / (L + F), vapour = the rest",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.ship",
@@ -68712,6 +70547,105 @@
               "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543. https://doi.org/10.1046/j.1365-8711.2000.03426.x"
             ],
             "shown": "L = 0.02 M^(2/3) / t²",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "sT": "sheet/sigma_T"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "kappa": 4.614090561722841e-7,
+                  "m": 6.646e-27,
+                  "sa": 1e-33,
+                  "sr": 2e-33,
+                  "tolerance": 1e-6,
+                  "x": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Three things stop light in a helium star's skin: electrons brushing past atoms, the atoms themselves, and loose electrons.",
+                "science": "Absorption, Rayleigh scattering and Thomson scattering added for each particle and divided by its mass."
+              },
+              "formula": "kappa = (sa + sr + x * sT) / m",
+              "inputs": {
+                "m": {
+                  "kind": "atmosphere.particle_mass",
+                  "name": "mass of one particle",
+                  "unit": "kg"
+                },
+                "sT": {
+                  "kind": "constant.sigma_T",
+                  "name": "what one free electron scatters",
+                  "unit": "m2"
+                },
+                "sa": {
+                  "kind": "gas.absorption_cross_section",
+                  "name": "what one particle absorbs",
+                  "unit": "m2"
+                },
+                "sr": {
+                  "kind": "gas.rayleigh_cross_section",
+                  "name": "what one particle scatters",
+                  "unit": "m2"
+                },
+                "x": {
+                  "kind": "gas.electrons_per_atom",
+                  "name": "free electrons for each particle",
+                  "unit": "1"
+                }
+              },
+              "name": "How foggy a gas is for its weight",
+              "outputs": {
+                "kappa": {
+                  "kind": "atmosphere.mean_opacity",
+                  "name": "opacity",
+                  "unit": "m2/kg"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9781316036570",
+                "text": "Gray 2005, The Observation and Analysis of Stellar Photospheres",
+                "where": "chapter 8, the continuous absorption coefficient"
+              }
+            },
+            "id": "sse.remnant.scattering_opacity",
+            "inputs": [
+              {
+                "letter": "sa",
+                "port": "absorbs"
+              },
+              {
+                "letter": "sr",
+                "port": "scatters"
+              },
+              {
+                "letter": "x",
+                "port": "electrons_per_atom"
+              },
+              {
+                "letter": "m",
+                "port": "particle_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "kappa",
+                "port": "opacity"
+              }
+            ],
+            "positive": [
+              {
+                "port": "particle_mass",
+                "says": "mass of a particle"
+              }
+            ],
+            "references": [
+              "Gray, D. F. 2005, The Observation and Analysis of Stellar Photospheres, 3rd edn, Cambridge University Press: the sources of continuous opacity add. https://doi.org/10.1017/CBO9781316036570"
+            ],
+            "shown": "κ = (σ_a + σ_s + x_e σ_T) / m",
             "version": "1.0.0"
           }
         ],
@@ -94502,6 +96436,20 @@
         "range": null
       },
       {
+        "description": "share of a gas's atoms that are of one kind",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.atom_share",
+        "range": null
+      },
+      {
         "description": "how the band strength follows temperature (0: not at all)",
         "dim": [
           0,
@@ -94572,6 +96520,34 @@
         "range": null
       },
       {
+        "description": "density at which a molecule's breaking and joining balance",
+        "dim": [
+          -3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.dissociation_constant",
+        "range": null
+      },
+      {
+        "description": "energy to break a molecule in two",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.dissociation_energy",
+        "range": null
+      },
+      {
         "description": "spread of the line in frequency from the atoms' thermal motion (one standard deviation)",
         "dim": [
           0,
@@ -94583,6 +96559,62 @@
           0
         ],
         "id": "gas.doppler_width",
+        "range": null
+      },
+      {
+        "description": "free electrons in each cubic metre of a gas",
+        "dim": [
+          -3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.electron_density",
+        "range": null
+      },
+      {
+        "description": "pressure of a gas's free electrons",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.electron_pressure",
+        "range": null
+      },
+      {
+        "description": "free electrons for each particle of a gas",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.electrons_per_atom",
+        "range": null
+      },
+      {
+        "description": "share of a gas's particles that are single atoms of one kind",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.free_atom_share",
         "range": null
       },
       {
@@ -94614,6 +96646,20 @@
         "range": null
       },
       {
+        "description": "statistical weight of an ion over its atom's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.ion_weight_ratio",
+        "range": null
+      },
+      {
         "description": "energy to tear the outer electron off an absorbing atom",
         "dim": [
           2,
@@ -94625,6 +96671,20 @@
           0
         ],
         "id": "gas.ionisation_energy",
+        "range": null
+      },
+      {
+        "description": "share of an element's atoms that are ions",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.ionised_share",
         "range": null
       },
       {
@@ -94726,6 +96786,34 @@
         "range": null
       },
       {
+        "description": "open states of a molecule at a temperature (its partition function)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.molecule_partition",
+        "range": null
+      },
+      {
+        "description": "share of a gas's particles that are one molecule",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.molecule_share",
+        "range": null
+      },
+      {
         "description": "natural damping rate of the line (from the levels' lifetimes)",
         "dim": [
           0,
@@ -94796,6 +96884,20 @@
         "range": null
       },
       {
+        "description": "particles left for each atom there was, once some have paired",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.particles_left",
+        "range": null
+      },
+      {
         "description": "number of partner particles per cubic metre",
         "dim": [
           -3,
@@ -94807,6 +96909,20 @@
           0
         ],
         "id": "gas.partner_density",
+        "range": null
+      },
+      {
+        "description": "open states of a molecule's two parts, multiplied together",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.parts_weight",
         "range": null
       },
       {
@@ -94891,6 +97007,20 @@
           0
         ],
         "id": "gas.rayleigh_cross_section",
+        "range": null
+      },
+      {
+        "description": "reduced mass of a molecule's two parts",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.reduced_mass",
         "range": null
       },
       {
@@ -104438,6 +106568,20 @@
         "range": null
       },
       {
+        "description": "how far above its freezing point a liquid is kept",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "ship.above_freezing",
+        "range": null
+      },
+      {
         "description": "share of a dish's area that works",
         "dim": [
           0,
@@ -104452,6 +106596,20 @@
         "range": null
       },
       {
+        "description": "area of a piece of debris over its mass",
+        "dim": [
+          2,
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.area_to_mass",
+        "range": null
+      },
+      {
         "description": "energy per bit over noise density a link's coding needs, as a ratio",
         "dim": [
           0,
@@ -104463,6 +106621,20 @@
           0
         ],
         "id": "ship.bit_energy_ratio",
+        "range": null
+      },
+      {
+        "description": "how large a break-up is, against one tonne-sized craft",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.blast_scale",
         "range": null
       },
       {
@@ -104505,6 +106677,20 @@
           0
         ],
         "id": "ship.burnout_mass",
+        "range": null
+      },
+      {
+        "description": "energy a break-up lets go",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.burst_energy",
         "range": null
       },
       {
@@ -104662,6 +106848,20 @@
         "range": null
       },
       {
+        "description": "ratio of the heats of the gas in a tank",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.gas_index",
+        "range": null
+      },
+      {
         "description": "radius of gyration of a body about its own centre of mass",
         "dim": [
           1,
@@ -104701,6 +106901,34 @@
           0
         ],
         "id": "ship.jet_power",
+        "range": null
+      },
+      {
+        "description": "force through a joint, or the most it can carry",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.joint_force",
+        "range": null
+      },
+      {
+        "description": "radius of a joint between two parts, or of a piece",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.joint_radius",
         "range": null
       },
       {
@@ -104760,6 +106988,20 @@
         "range": null
       },
       {
+        "description": "heat to warm a kilogram of a liquid by a kelvin",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "ship.liquid_heat_capacity",
+        "range": null
+      },
+      {
         "description": "mass at lighting over mass at burnout",
         "dim": [
           0,
@@ -104771,6 +107013,20 @@
           0
         ],
         "id": "ship.mass_ratio",
+        "range": null
+      },
+      {
+        "description": "share of a blast that ends up moving things",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.moving_share",
         "range": null
       },
       {
@@ -104816,6 +107072,20 @@
         "range": null
       },
       {
+        "description": "pressure of what is outside a hull: none in space, an air's, or a sea's at a depth",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.outside_pressure",
+        "range": null
+      },
+      {
         "description": "how densely a load packs: a liquid's density or cargo's stowage",
         "dim": [
           -3,
@@ -104844,6 +107114,48 @@
         "range": null
       },
       {
+        "description": "number of pieces a break-up leaves",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.piece_count",
+        "range": null
+      },
+      {
+        "description": "size of a piece of debris",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.piece_size",
+        "range": null
+      },
+      {
+        "description": "speed of a piece of a broken ship, or of a crack in it",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.piece_speed",
+        "range": null
+      },
+      {
         "description": "mass a drive spends each second",
         "dim": [
           0,
@@ -104855,6 +107167,20 @@
           0
         ],
         "id": "ship.propellant_flow",
+        "range": null
+      },
+      {
+        "description": "push along a ship that its parts are carried by",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.push_felt",
         "range": null
       },
       {
@@ -104900,6 +107226,34 @@
         "range": null
       },
       {
+        "description": "share of a propellant that reacts as its tank bursts",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.reacted_share",
+        "range": null
+      },
+      {
+        "description": "energy a kilogram of something gives, or takes",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.reaction_energy",
+        "range": null
+      },
+      {
         "description": "gain of the receiving dish, as a ratio",
         "dim": [
           0,
@@ -104911,6 +107265,20 @@
           0
         ],
         "id": "ship.receive_gain",
+        "range": null
+      },
+      {
+        "description": "share of a hull broken into small pieces",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.shattered_share",
         "range": null
       },
       {
@@ -104953,6 +107321,34 @@
           0
         ],
         "id": "ship.shield_mass",
+        "range": null
+      },
+      {
+        "description": "spread of debris speeds in powers of ten",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.speed_spread",
+        "range": null
+      },
+      {
+        "description": "share of a spilled liquid that boils or freezes",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.spill_share",
         "range": null
       },
       {
@@ -105037,6 +107433,20 @@
           0
         ],
         "id": "ship.tank_pressure",
+        "range": null
+      },
+      {
+        "description": "time a joint takes to tear",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.tear_time",
         "range": null
       },
       {

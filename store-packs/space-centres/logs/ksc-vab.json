@@ -1,0 +1,22 @@
+{
+ "construct": "ksc-vab",
+ "name": "Vehicle Assembly Building",
+ "about": "Where every Saturn V and every Shuttle was stood up: four high bays round one aisle, with doors 139 m tall. The crawlerway to both pads begins at its door.",
+ "gcat": "ksc-vab",
+ "pieces": [
+  {
+   "from_s": -1072915200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.586389,
+    "lon_deg": -80.651389
+   },
+   "mark": "recorded",
+   "src": "nasa-vab",
+   "writer": "pack",
+   "why": "finished in 1966; the day is ours"
+  }
+ ],
+ "events": []
+}

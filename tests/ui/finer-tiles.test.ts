@@ -285,3 +285,56 @@ test("a world that shrinks on screen stops reading the deep ground it wanted whi
   assert.equal(asked.filter((l) => l === 2).length, 0, "no level-2 tile read once it is drawn small");
   assert.equal(mayReadAhead(), true, "nothing on screen left waiting");
 });
+
+test("OB2: beside a ship the stack is laid over the ground in the picture; a turn drops what is not read yet; tipping down keeps a picture on until the next is laid", async () => {
+  resetFiner();
+  const { nearStack } = await import("../../packages/views/body/src/finer-tiles.ts");
+  const { groundAhead } = await import("../../packages/renderer/src/close-up.ts");
+  const { wantedAt, aheadShare } = await import("../../packages/renderer/src/ground-stack.ts");
+  const R = 6.371e6;
+  const S = 256;
+  const d = 1 + 4e5 / R;
+  const look = (tip_deg: number, turn: number) => {
+    const t = (tip_deg * Math.PI) / 180;
+    return groundAhead({ eye: [0, 0, d], look: [Math.sin(t) * Math.cos(turn), Math.sin(t) * Math.sin(turn), d - Math.cos(t)], fovY: 0.8, width: 1920, height: 1080 }, [0, 0, 0], 1, R);
+  };
+  const asked: { face: number; level: number; x: number; y: number }[] = [];
+  let turnAt = Infinity;
+  let turn = () => {};
+  const session = {
+    async surfaceTilesAt(_s: string, b: string, keys: readonly { face: number; level: number; x: number; y: number }[]) {
+      asked.push(...keys);
+      if (asked.length >= turnAt) ((turnAt = Infinity), turn());
+      const n = 8;
+      const flat = () => new Array(n * n).fill(0);
+      const tiles = keys.map((key) => ({ address: b, key: { ...key }, samples: n, spacing_m: 1, hash: `h${key.face}${key.level}${key.x}${key.y}`, elevation_dm: flat(), cover: flat(), material: flat(), albedo: new Array(n * n).fill(300) }) as unknown as SurfaceTile);
+      return { ok: true as const, tiles, refused: [] };
+    },
+  };
+  const reports: { stack: { levels: ({ n: number; level: number } | null)[] }; laid: number[] }[] = [];
+  const r = nearStack(session, "s", "ahead", R, S, { n: 16, got: (x) => reports.push(x as never) });
+  const view = (ahead: ReturnType<typeof look>) => ({ toward: [0, 0, 1], m_per_px: 330, ...(ahead ? { ahead } : {}) });
+  const first = look(60, 0)!;
+  const other = look(60, Math.PI)!;
+  // Turned right round while the first level's tiles are coming.
+  turnAt = 1;
+  turn = () => r.aim(view(other));
+  r.aim(view(first));
+  await r.settled();
+  const last = reports.at(-1)!;
+  assert.ok(last.laid.length >= 3, `laid ${last.laid}`);
+  const want = wantedAt(other, R, S, 30);
+  assert.ok(aheadShare(last.stack.levels[0]! as never, other, want) > 0.6, "level 3 over the ground in the new picture");
+  assert.ok(aheadShare(last.stack.levels[0]! as never, first, wantedAt(first, R, S, 30)) < 0.3, "and not over the old");
+  const { faceDirection } = await import("../../packages/renderer/src/texture-ladder.ts");
+  const behind = asked.filter((k) => { const n = 1 << k.level; return k.level >= 5 && faceDirection(k.face, -1 + (2 * (k.x + 0.5)) / n, -1 + (2 * (k.y + 0.5)) / n)[0] > 0.02; });
+  assert.deepEqual(behind, [], "no fine tile read for the view that was left");
+  // Down to the ground below: never a report with nothing on in between.
+  const before = reports.length;
+  r.aim(view(undefined));
+  await r.settled();
+  assert.ok(reports.length > before);
+  for (const x of reports.slice(before)) assert.ok(x.stack.levels.some((p) => p), "a picture stays on");
+  assert.equal(reports.at(-1)!.stack.levels.find((p) => p)!.n, 16, "the pictures of the ground below are the usual size");
+  r.stop();
+});

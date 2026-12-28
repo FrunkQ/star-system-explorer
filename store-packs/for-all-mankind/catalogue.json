@@ -2051,8 +2051,8 @@
    "owner": "nobody",
    "state": "US",
    "length_m": 1100,
-   "diameter_m": 840,
-   "span_m": 840
+   "diameter_m": 654,
+   "span_m": 654
   },
   {
    "jcat": "FAM-ranger-2",
@@ -2070,9 +2070,9 @@
    "launched": "2005 Mar  1",
    "owner": "Mars alliance",
    "state": "US",
-   "length_m": 33,
-   "diameter_m": 44,
-   "span_m": 44
+   "length_m": 1100,
+   "diameter_m": 654,
+   "span_m": 654
   },
   {
    "jcat": "FAM-titan-probe",

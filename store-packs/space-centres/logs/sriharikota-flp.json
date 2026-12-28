@@ -1,0 +1,22 @@
+{
+ "construct": "sriharikota-flp",
+ "name": "First Launch Pad",
+ "about": "56 launches toward orbit from here by late 2026, most of them PSLV.",
+ "gcat": "sriharikota-flp",
+ "pieces": [
+  {
+   "from_s": -214012800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 13.7333,
+    "lon_deg": 80.2348
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

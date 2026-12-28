@@ -159,13 +159,15 @@ export const GALAXY_SHAPES = {
  * three hundred parsecs long to ten.
  */
 export const GALAXY_CLOUDS: { gas: SplitLook; knot: SplitLook; veil: SplitLook; cluster: SplitLook; dust: SplitLook; most: number } = {
-  gas: { children: 7, apart: 0.75, clumpy: 1, hues: 0.55, deepest: 5, from: 0.1 },
+  gas: { children: 7, apart: 0.75, clumpy: 1, hues: 0.55, deepest: 5, from: 0.2 },
   /** The nebulae: small and bright, so they show what they are made of sooner. */
-  knot: { children: 7, apart: 0.7, clumpy: 1, hues: 0.55, deepest: 4, from: 0.012 },
+  knot: { children: 7, apart: 0.7, clumpy: 1, hues: 0.55, deepest: 3, from: 0.012 },
   /** Clusters still in the cloud that made them light its dust: blue nebulae. Sooner than the gas: whole, each is a pale ball. */
-  veil: { children: 7, apart: 0.7, clumpy: 1, hues: 0.2, deepest: 4, from: 0.004 },
-  /** Young clusters come apart into stars: hardly any of the spread is the children's own size. */
-  cluster: { children: 7, apart: 0.975, clumpy: 1.3, hues: 0.1, deepest: 3, from: 0.0015 },
+  veil: { children: 7, apart: 0.7, clumpy: 1, hues: 0.2, deepest: 2, from: 0.004 },
+  /** Young clusters come apart into stars at one go, while they are still about a pixel wide: a star is a point at any
+   * distance, and all of a cluster's light in one round bell burns out to a hard white ball, however little of it is left
+   * whole. As unequal as young stars are, so a few carry most of the light. Points cost next to no pixels, so they take little room. */
+  cluster: { children: 16, apart: 0.9998, clumpy: 1.5, hues: 0.2, deepest: 1, from: 0.0003, room: 0.15 },
   dust: { children: 7, apart: 0.75, clumpy: 1, deepest: 5, from: 0.1 },
   /** At most this many near clouds of each kind at once, whatever is flown through. */
   most: 1200,
@@ -1061,9 +1063,11 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
   if (n === 0) return null;
   const grain: DustGrain = { tile: { bytes: strandTile().bytes, size: STRAND_SIZE, top: STRANDS.top }, round: STRANDS.round, across: STRANDS.across, pitch, finer: STRANDS.finer, layings: STRANDS.layings };
   const cloud: GalaxyDust = { grain, at: new Float32Array(3 * n), sigma: new Float32Array(n), shape: new Float32Array(6 * n), depth: new Float32Array(3 * n), area: new Float64Array(n) };
-  // Binned by place, so the depth in front of a point sums only what is near it.
+  // Binned by place, so the depth in front of a point sums only what is near it. Each cloud is in the grid whose bins
+  // are as wide as its reach, so it is in nine bins at most: far out one reaches a hundred of the finest bins across.
   const bin = 0.5 * rd;
-  const bins = new Map<string, number[]>();
+  const grids = new Map<number, Map<number, number[]>>();
+  const keyOf = (ix: number, iy: number) => ix * 0x400000 + iy;
   clouds.forEach((e, i) => {
     cloud.at.set([e.x, e.y, e.z], 3 * i);
     cloud.shape.set(e.c, 6 * i);
@@ -1074,24 +1078,28 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
     cloud.depth.set([t * ratio[0], t * ratio[1], t * ratio[2]], 3 * i);
     cloud.area[i] = e.area;
     const reach = 3 * Math.sqrt(Math.max(e.c[0], e.c[1]));
-    for (let iy = Math.floor((e.y - reach) / bin); iy <= Math.floor((e.y + reach) / bin); iy++)
-      for (let ix = Math.floor((e.x - reach) / bin); ix <= Math.floor((e.x + reach) / bin); ix++) {
-        const key = `${ix},${iy}`;
+    const wide = bin * 2 ** Math.max(0, Math.ceil(Math.log2(reach / bin)));
+    let bins = grids.get(wide);
+    if (!bins) grids.set(wide, (bins = new Map()));
+    for (let iy = Math.floor((e.y - reach) / wide); iy <= Math.floor((e.y + reach) / wide); iy++)
+      for (let ix = Math.floor((e.x - reach) / wide); ix <= Math.floor((e.x + reach) / wide); ix++) {
+        const key = keyOf(ix, iy);
         const at = bins.get(key);
         at ? at.push(i) : bins.set(key, [i]);
       }
   });
   const through = (x: number, y: number) => {
     let t = 0;
-    for (const i of bins.get(`${Math.floor(x / bin)},${Math.floor(y / bin)}`) ?? []) {
-      const e = clouds[i]!;
-      const [xx, yy, , xy] = e.c;
-      const det = xx * yy - xy * xy;
-      const dx = x - e.x;
-      const dy = y - e.y;
-      const g = (yy * dx * dx - 2 * xy * dx * dy + xx * dy * dy) / det;
-      if (g < 9) t += (e.area / (2 * Math.PI * Math.sqrt(det))) * Math.exp(-0.5 * g);
-    }
+    for (const [wide, bins] of grids)
+      for (const i of bins.get(keyOf(Math.floor(x / wide), Math.floor(y / wide))) ?? []) {
+        const e = clouds[i]!;
+        const [xx, yy, , xy] = e.c;
+        const det = xx * yy - xy * xy;
+        const dx = x - e.x;
+        const dy = y - e.y;
+        const g = (yy * dx * dx - 2 * xy * dx * dy + xx * dy * dy) / det;
+        if (g < 9) t += (e.area / (2 * Math.PI * Math.sqrt(det))) * Math.exp(-0.5 * g);
+      }
     return t;
   };
   return { cloud, ratio, through };

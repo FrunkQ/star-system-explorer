@@ -1,0 +1,22 @@
+{
+ "construct": "kourou-baf",
+ "name": "Final Assembly Building",
+ "about": "Where Ariane 5 got its cargo, 90 m tall inside a sea of forest.",
+ "gcat": "kourou-baf",
+ "pieces": [
+  {
+   "from_s": -144720000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 5.219693,
+    "lon_deg": -52.750819
+   },
+   "mark": "estimated",
+   "src": "esa-baf",
+   "writer": "pack",
+   "why": "90 m tall and 2.8 km from the pad, as published; which way it lies is ours"
+  }
+ ],
+ "events": []
+}

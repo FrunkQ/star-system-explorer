@@ -157,6 +157,9 @@ export type { BandRecipe, Honesty, LightDescription, LitBody } from "./light.ts"
 export * from "./heat-ramp.ts";
 export { indexOf, nodeAt, channelOf, sampleTable, texelOf, rgbaOf } from "./table.ts";
 export type { Table, TableAxis, TableChannel, TableSampling, Spacing } from "./table.ts";
+// What a star's own air leaves of its light, as a colour.
+export { chromaticity, lightLeftOf } from "./light.ts";
+export type { LightLeft } from "./light.ts";
 export { importedSystems, sceneFromImport, reportSummary, leftOutLines, sceneFromFormation, worldWords, noWorldsWhy, companionWorlds, sceneFromResolved, listedTitle, cloudShape, cloudSubjects, v3BeltShape, R_EARTH_M, R_SUN_M } from "./make.ts";
 export type { V3Imported, ImportReport, ImportDifference, ImportLeftOut, ImportedSystem, FormationRan, FormationRequest, FormationWorld, Adopted, SystemResolved, ListedSystem, LeftoverCloud } from "./make.ts";
 export { specFromScene, sceneAt, happensTo, standsFor, snapshotAt, snapshotAge, lightDisagrees, beltsMoved, deathOf, shedAsks, shedShell, LEAVING_SEEN_TO, fateEvents, subjectNames, fmtAge, fmtAgeAmong, starWords, BLACK_HOLE, KIND_WORDS, PHASE_WORDS, Z_SUN } from "./fate.ts";
@@ -247,7 +250,7 @@ export type { FormsHere, MoonRecipe, WorldKind } from "./add-here.ts";
 export { STRETCH_WORDS, zoneTicks, stretchAt, linesAround, stripRows, auWords, DIST_RANGE, distAt, distPos } from "./system-strip.ts";
 export type { StarZones, Stretch, StripTick, StripBody, StripRow } from "./system-strip.ts";
 // Add by hand, first cut (parity P5a): a system at a point on the Your systems map, a construct under the pointer on the chart.
-export { mapPointAt, drawAt, pointNear, bearingTo, nearestPlaced, POSITION_FIELD, POSITION_UNIT_FIELD, positionEdits, placedFormation, starAloneSave, GROUND_KINDS, templatesFor, firstHeightKm, worldRadiusM, constructUnder, parkPiece, placeWords, spotBeside, scatterSpots, keyedShare, SCATTER_MOST, kindOfDesign, putConstructs } from "./by-hand.ts";
+export { mapPointAt, drawAt, pointNear, bearingTo, nearestPlaced, POSITION_FIELD, POSITION_UNIT_FIELD, positionEdits, placedFormation, starAloneSave, GROUND_KINDS, templatesFor, firstHeightKm, worldRadiusM, constructUnder, parkPiece, placeWords, spotBeside, orbitSet, scatterSpots, keyedShare, SCATTER_MOST, kindOfDesign, PLACED_IS_KNOWN, putConstructs } from "./by-hand.ts";
 export type { MapLayoutFrame, StarStart, AloftSpot, ConstructPlace, GroundSpot, MadeFrom, AdoptedFrom, DressingCandidate } from "./by-hand.ts";
 // Find in Look up: an element, constant or unit by name, symbol or id.
 export { findInSheet } from "./reference-find.ts";
@@ -340,7 +343,7 @@ export { CONTENTS, bundlePack, heldFiles, namedFiles, safePackPath, type Bundled
 export { clips, eraOf, flownBy, PART_FORMAT, PART_USES, paletteByEra, paletteByUse, partWarnings, stackPalette, shapeArea, shapeVolume, stretchPart, nozzleOf } from "./parts.ts";
 export type { ConnectionPoint, Era, FigureMark, BrokerRules, Fitting, KindMass, StructureRule, Line as PartLine, PartsPalette, PartSolid, Part, PartFigure, PartKind, PartScale, PartShape, PointPlace, PortSize, RoomMass, RoomStyle, RoomTone, ShapeRule } from "./parts.ts";
 export { headingDeg, logsAlive, shipsFrom, splitAtNow, trackCovers, tracksWanted } from "./ships.ts";
-export type { DrawnRun, HeadingSaid, LineEnds, LineMade, ShipNow, ShipsAt, ShipsGathered, Track, TrackMark, TrackPoint, TrackRun, V3 as ShipV3 } from "./ships.ts";
+export type { DrawnRun, HeadingSaid, LineEnds, LineMade, CraftLimits, ShipBroken, ShipNow, ShipsAt, ShipsGathered, Track, TrackMark, TrackPoint, TrackRun, V3 as ShipV3 } from "./ships.ts";
 export * from "./framing.ts";
 export * from "./frame.ts";
 export * from "./seat-frame.ts";
@@ -360,4 +363,7 @@ export { missionOf, type Mission, type MissionFact, type HeldRead } from "./miss
 export { PARTS_PACK, readPartsFile, readShipsFile, type DesignGroup, type PartsFile } from "./built-in-designs.ts";
 export type { BuiltFrom, LandingBuilt, LandingDeck } from "./landing.ts";
 export { addressSlug, isAuthored, isWithin, keyOf, kindOf, lastOf, parentAddress, readAddress, rootOf, systemOf } from "./address.ts";
+export { canPlaceWorlds, forAudience, knowsAllPlaced, maySee, playersGet, type Look } from "./players-see.ts";
 export { newestOnly } from "./newest.ts";
+export { someNames, speaksOf, tableHides, type Hides } from "./card-secrets.ts";
+export { layShips, missingWords, shipsForCard, type ShipOnCard, type ShipsOnCard } from "./card-ships.ts";

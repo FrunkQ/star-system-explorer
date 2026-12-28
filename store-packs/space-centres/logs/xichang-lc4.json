@@ -1,0 +1,22 @@
+{
+ "construct": "xichang-lc4",
+ "name": "Launch Complex 4",
+ "about": "8 launches toward orbit from here by late 2026, most of them Kuaizhou-1A.",
+ "gcat": "xichang-lc4",
+ "pieces": [
+  {
+   "from_s": 628214400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.2428,
+    "lon_deg": 102.033
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

@@ -1,0 +1,22 @@
+{
+ "construct": "ksc-pad-b-lh2-new",
+ "name": "39B liquid hydrogen, second ball",
+ "about": "The largest hydrogen ball ever made, for the Moon rocket of the 2020s: 1,250,000 US gallons.",
+ "gcat": "ksc-pad-b-lh2-new",
+ "pieces": [
+  {
+   "from_s": 707356800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.628931,
+    "lon_deg": -80.616427
+   },
+   "mark": "estimated",
+   "src": "lh2-sphere",
+   "writer": "pack",
+   "why": "170 m to the south-east of the first, as published; the day is ours"
+  }
+ ],
+ "events": []
+}

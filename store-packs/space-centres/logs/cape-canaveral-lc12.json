@@ -1,0 +1,23 @@
+{
+ "construct": "cape-canaveral-lc12",
+ "name": "Launch Complex 12",
+ "about": "12 launches toward orbit from here by late 2026, most of them Atlas Agena B.",
+ "gcat": "cape-canaveral-lc12",
+ "pieces": [
+  {
+   "from_s": -1324598400,
+   "to_s": -1014768000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.4802,
+    "lon_deg": -80.5421
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m"
+  }
+ ],
+ "events": []
+}

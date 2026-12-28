@@ -433,6 +433,12 @@ export interface ViewSession {
   lineCraft(ask: { address: string; let_out_m?: number; rpm?: number; over_s: number; ends?: import("./ships.ts").LineEnds; made?: import("./ships.ts").LineMade; system: string; at_s: number }): Promise<{ ok: true; figures: import("./ships.ts").PairFigures; notes: string[] } | { ok: false; code: string; message: string }>;
   /** AT3: propellant from one craft to another it is held with (kernel `transfer_propellant`), on the game master's word that a hose was run; `*_held_t` is what a tank never set holds. */
   movePropellant(ask: { from: string; to: string; t: number; from_held_t?: number; to_held_t?: number; at_s: number }): Promise<{ ok: true; from_t: number; to_t: number } | { ok: false; code: string; message: string }>;
+  /** DS1: how near a craft's hull is to coming apart; `at_m` is where the middle of each of its parts is (renderer `partMiddles`). GM only. */
+  craftLimits(ask: { address: string; at_m: Record<string, import("./ships.ts").V3>; push_m_s2?: number; at_s: number }): Promise<{ ok: true; limits: import("./ships.ts").CraftLimits } | { ok: false; code: string; message: string }>;
+  /** DS1: the game master destroys a craft at an exact second: its charges go off (`self_destruct`), or its hull gives way (`hull`). Players see it as it was until `told`. GM only. */
+  destroyCraft(ask: { address: string; cause: "self_destruct" | "hull"; at_m: Record<string, import("./ships.ts").V3>; push_m_s2?: number; heading?: Pick<import("./ships.ts").HeadingSaid, "of" | "x" | "y">; told?: boolean; system: string; at_s: number }): Promise<{ ok: true; broken: import("./ships.ts").ShipBroken; notes: string[] } | { ok: false; code: string; message: string }>;
+  /** DS1: tell the players of a break, or (`told` left out) take it back: it never happened. GM only. */
+  amendBreak(ask: { address: string; told?: boolean; at_s: number }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   detachCraft(ask: { address: string; push_m_s?: number; system: string; at_s: number }): Promise<{ ok: true; notes: string[] } | { ok: false; code: string; message: string }>;
   /** TV1: a planned flight-log piece (a voyage leg) solved into the pieces that place the ship at any second, to write with `logFlight`. Writes nothing. */
   solveFlight?(ask: { piece: Json; accel_g?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; pieces: Json[]; notes: string[] } | { ok: false; code: string; message: string }>;
@@ -567,11 +573,11 @@ export interface ViewSession {
   /** The stacked packs' templates for ships, stations, sites and the like (kernel `templates`, J7). Read only. */
   templates?(): Promise<{ ok: true; templates: import("./constructs.ts").ConstructTemplate[] } | { ok: false; code: string; message: string }>;
   /** Make an object from a template under `under` (kernel `create`): its facts and tags as one universe event, its kept values in the record. GM only. */
-  createFrom?(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }>;
+  createFrom?(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; known?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }>;
   /** What a world's packs would put there (kernel `dressing`: a Traveller world's port and bases by its codes), not yet adopted or held off. GM only. */
   dressing?(scope: string): Promise<{ ok: true; candidates: import("./by-hand.ts").DressingCandidate[] } | { ok: false; code: string; message: string }>;
   /** Make one of them real, as an object of the campaign's own (kernel `adopt_dressing`). GM only. */
-  adoptDressing?(candidate: string, name?: string, at_s?: number | bigint): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }>;
+  adoptDressing?(candidate: string, name?: string, at_s?: number | bigint, known?: string): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }>;
   /** Take an object made from a template out of play (kernel `retire`); nothing is deleted. GM only. */
   retire?(address: string, reason?: string, at_s?: number | bigint): Promise<{ ok: true; event_id: string } | { ok: false; code: string; message: string }>;
   /** The record at `address` (kernel `record`): its notes, kept values with their history, and actors. GM only: seats get disclosures. */
@@ -1995,6 +2001,27 @@ export class Session implements ViewSession {
     return w.reply.type === "propellant_transferred" ? { ok: true, from_t: left(w.reply.from), to_t: left(w.reply.to) } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
+  async craftLimits(ask: Parameters<ViewSession["craftLimits"]>[0]): ReturnType<ViewSession["craftLimits"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "a hull's real limit is the game master's to know" };
+    const r = await this.#call({ op: "craft_limits", ...ask, at_s: Math.round(ask.at_s) } as Json);
+    if (r.type === "error") return { ok: false, code: String(r.code), message: String(r.message) };
+    return { ok: true, limits: r.limits as unknown as import("./ships.ts").CraftLimits };
+  }
+
+  async destroyCraft(ask: Parameters<ViewSession["destroyCraft"]>[0]): ReturnType<ViewSession["destroyCraft"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master destroys a craft" };
+    const w = await this.#write("destroy_craft", { ...ask, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "craft_broken" ? { ok: true, broken: w.reply.broken as unknown as import("./ships.ts").ShipBroken, notes: (w.reply.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async amendBreak(ask: Parameters<ViewSession["amendBreak"]>[0]): ReturnType<ViewSession["amendBreak"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master takes it back" };
+    const w = await this.#write("amend_break", { ...ask, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "break_amended" ? { ok: true } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
   async detachCraft(ask: Parameters<ViewSession["detachCraft"]>[0]): ReturnType<ViewSession["detachCraft"]> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "craft are let go on the game master's machine" };
     const w = await this.#write("release_construct", { ...ask, at_s: Math.round(ask.at_s) });
@@ -2504,9 +2531,9 @@ export class Session implements ViewSession {
     return w.ok ? (w.reply as Raw) : { type: "error", code: w.code, message: w.message };
   }
 
-  async createFrom(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
+  async createFrom(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; known?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "ships and stations are made on the game master's machine" };
-    const w = await this.#write("create", { ...("design" in ask ? { design: ask.design } : { template: ask.template }), under: ask.under, ...(ask.key ? { key: ask.key } : {}), ...(ask.name ? { name: ask.name } : {}), at_s: typeof ask.at_s === "bigint" ? secondsNotAfter(ask.at_s) : (ask.at_s ?? 0) });
+    const w = await this.#write("create", { ...("design" in ask ? { design: ask.design } : { template: ask.template }), under: ask.under, ...(ask.key ? { key: ask.key } : {}), ...(ask.name ? { name: ask.name } : {}), ...(ask.known ? { known: ask.known } : {}), at_s: typeof ask.at_s === "bigint" ? secondsNotAfter(ask.at_s) : (ask.at_s ?? 0) });
     return !w.ok ? w : w.reply.type === "created" ? { ok: true, result: w.reply as unknown as import("./constructs.ts").Created } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
@@ -2516,9 +2543,9 @@ export class Session implements ViewSession {
     return r.type === "dressed" ? { ok: true, candidates: (r as unknown as { candidates: import("./by-hand.ts").DressingCandidate[] }).candidates } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async adoptDressing(candidate: string, name?: string, at_s?: number | bigint): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
+  async adoptDressing(candidate: string, name?: string, at_s?: number | bigint, known?: string): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "ports and bases are made on the game master's machine" };
-    const w = await this.#write("adopt_dressing", { candidate, ...(name ? { name } : {}), at_s: typeof at_s === "bigint" ? secondsNotAfter(at_s) : (at_s ?? 0) });
+    const w = await this.#write("adopt_dressing", { candidate, ...(name ? { name } : {}), ...(known ? { known } : {}), at_s: typeof at_s === "bigint" ? secondsNotAfter(at_s) : (at_s ?? 0) });
     return !w.ok ? w : w.reply.type === "created" ? { ok: true, result: w.reply as unknown as import("./constructs.ts").Created } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
