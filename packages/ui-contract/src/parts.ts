@@ -390,7 +390,18 @@ export interface WheelKit {
   why?: string;
 }
 
+/** Legs for a ship that stands on its tail (OS1): which part, how many to choose from, the room under the engine, how
+ * far out the edge between two pads is for each metre of height, and the weight one leg holds. */
+export interface LegRule {
+  part: string;
+  counts: number[];
+  clear_m: number;
+  spread: number;
+  each_n: number;
+}
+
 export interface PartsPalette {
+  legs?: LegRule;
   /** Ready-made crew wheels. */
   wheels?: WheelKit[];
   /** The ways rooms are built (BM1). */

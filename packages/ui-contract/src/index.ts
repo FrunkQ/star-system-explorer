@@ -349,7 +349,7 @@ export { GRAMMAR_PARTS, partOfScale } from "./grammar.ts";
 export type { GrammarPart } from "./grammar.ts";
 export { CONTENTS, bundlePack, heldFiles, namedFiles, safePackPath, type Bundled } from "./pack-bundle.ts";
 export { clips, eraOf, flownBy, PART_FORMAT, PART_USES, paletteByEra, paletteByUse, partWarnings, stackPalette, shapeArea, shapeVolume, stretchPart, nozzleOf } from "./parts.ts";
-export type { ConnectionPoint, Era, FigureMark, BrokerRules, Fitting, KindMass, StructureRule, Line as PartLine, PartsPalette, WheelKit, PartSolid, Part, PartFigure, PartKind, PartScale, PartShape, PointPlace, PortSize, RoomMass, RoomStyle, RoomTone, ShapeRule } from "./parts.ts";
+export type { ConnectionPoint, Era, FigureMark, BrokerRules, Fitting, KindMass, StructureRule, Line as PartLine, PartsPalette, LegRule, WheelKit, PartSolid, Part, PartFigure, PartKind, PartScale, PartShape, PointPlace, PortSize, RoomMass, RoomStyle, RoomTone, ShapeRule } from "./parts.ts";
 export { headingDeg, logsAlive, shipsFrom, splitAtNow, trackCovers, tracksWanted } from "./ships.ts";
 export type { DrawnRun, HeadingSaid, LineEnds, LineMade, CraftLimits, ShipBroken, ShipNow, ShipsAt, ShipsGathered, Track, TrackMark, TrackPoint, TrackRun, V3 as ShipV3 } from "./ships.ts";
 export * from "./framing.ts";

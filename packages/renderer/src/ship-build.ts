@@ -226,6 +226,10 @@ export function leanOf(q: PlacedPart): { stern: [number, number]; nose: [number,
 /** Whether a part is held at its middle by its own hinge (a swing joint), so both its ends stay free to clip to. */
 const heldAtMiddle = (p: Part) => p.motion?.kind === "hinge" && !!p.motion.at && p.motion.at[0] > 0 && p.motion.at[0] < p.shape.length_m && p.points.some((x) => x.place === "front") && p.points.some((x) => x.place === "behind");
 
+/** How far up from its stern a part on a hull is held: at its point `hang` when it has one (a leg that reaches down below
+ * what carries it), or at its middle. */
+const heldAt = (p: Part) => p.points.find((x) => x.id === "hang")?.at[0] ?? p.shape.length_m / 2;
+
 const rad = (d: number) => (d * Math.PI) / 180;
 
 // Axes as columns: m·v, m·n, and the few fixed turns a joint makes.
@@ -331,7 +335,7 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette, tried = 0): { 
           // Clock 0 is up (+z) and 90 is towards +y.
           const y = carrier.y + surface * Math.sin(rad(clock));
           const z = carrier.z + surface * Math.cos(rad(clock));
-          at = { key: b.key, part: p, x0: xc - L / 2, y, z, roll_deg: clock + (b.turn_deg ?? 0), built: b };
+          at = { key: b.key, part: p, x0: xc - heldAt(p), y, z, roll_deg: clock + (b.turn_deg ?? 0), built: b };
         }
       }
     } else {
@@ -360,7 +364,7 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette, tried = 0): { 
           const clock = b.clock_deg ?? 0;
           const along = Math.min(1, Math.max(0, b.along ?? 0.5));
           const surface = cs.radius_m + (b.out_m ?? 0) + (flat ? 0 : R);
-          c = off([-Lc / 2 + along * Lc, surface * Math.sin(rad(clock)), surface * Math.cos(rad(clock))]);
+          c = off([-Lc / 2 + along * Lc + L / 2 - heldAt(p), surface * Math.sin(rad(clock)), surface * Math.cos(rad(clock))]);
           roll = clock + (b.turn_deg ?? 0);
         } else {
           // Named ports first: a part with none takes the first port neither named nor already taken.

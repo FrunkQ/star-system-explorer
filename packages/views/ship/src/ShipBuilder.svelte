@@ -11,7 +11,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
-  import { PAINT_SWATCHES, SIMPLE_LIGHTS, lightsSetting, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, turnsSummed, withFloors, sectionAxis, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily, hullIs, addCrewWheel, crewWheelOf, setCrewWheel, spinCrewWheel, wheelLimits, wheelSection, WHEEL_ACROSS_M, WHEEL_PODS, movingHits, type CrewWheel, type MovingHit, type WheelAt, type WheelSettings } from "../../../renderer/src/index.ts";
+  import { PAINT_SWATCHES, SIMPLE_LIGHTS, lightsSetting, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, turnsSummed, withFloors, sectionAxis, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily, hullIs, addCrewWheel, crewWheelOf, setCrewWheel, spinCrewWheel, wheelLimits, wheelSection, WHEEL_ACROSS_M, WHEEL_PODS, movingHits, type CrewWheel, type MovingHit, type WheelAt, type WheelSettings, PARTS_YEAR, brokerDoors } from "../../../renderer/src/index.ts";
   import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, readPartsFile, type PartsFile, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent, statesFor, spinSection, stateName, type ShipState, type ShipSpin, type WheelKit } from "../../../ui-contract/src/index.ts";
   import { CALM, FACE_IRIS, FACE_STYLES, FACE_STYLE_WORDS, FacePlay, poseOf, type FacePose, type FaceWear, type PoseData } from "../../../renderer/src/index.ts";
   import { facesHere } from "../../../ui-contract/src/index.ts";
@@ -238,8 +238,8 @@
   });
 
   // --- what is being worked on ---
-  let year = $state(2026);
-  const NOW = 2026;
+  let year = $state(PARTS_YEAR);
+  const NOW = PARTS_YEAR;
   let selected = $state<string | null>(null);
   let placing = $state<string | null>(null);
   let sym = $state(1);
@@ -669,28 +669,14 @@
     try {
       fuelRecipes ??= await readFuelRecipes(ctx.session);
       const drives = brokerDrives(palette, fuelRecipes);
-      // Every figure is the kernel's ship_sums of the drawn recipe in the job's year.
-      const sumsOf = async (r: BuildRecipe, more: Omit<import("../../../ui-contract/src/index.ts").ShipSumsAsk, "build" | "year"> = {}) => {
-        const a = await ctx.session.shipSums({ build: r, year: j.year, ...more });
-        if (!a.ok) throw new Error(a.message);
-        return a.sums;
-      };
+      const doors = brokerDoors(ctx.session, { year: j.year, nav, placeName });
       const named = { ...j, name: herName(j) };
-      const got = await drawUp(named, palette, palette.broker, drives, {
-        async route(from, to, s, prefer) {
-          const r = await ctx.session.planRoute({ nav, ship: s, from, to, prefer, window_days: 365 });
-          if (!r.ok) return { ok: false, why: r.message };
-          const c = r.plan.candidates[r.plan.recommended ?? 0];
-          if (!c) return { ok: false, why: r.plan.refused[0]?.why ?? `The planner found no course from ${placeName(from)} to ${placeName(to)}.` };
-          const reserve = (r.plan.ship as { reserve?: number }).reserve;
-          if (typeof reserve !== "number") return { ok: false, why: "The planner did not say how much push it keeps back." };
-          return { ok: true, course: { from, to, dv_m_s: c.dv_m_s, days: c.days, label: c.label }, reserve };
-        },
-        sums: (r, legs, refuel, reserve, engine_n) => sumsOf(r, { legs: [...legs], refuel, reserve, engine_n }),
-      });
+      const got = await drawUp(named, palette, palette.broker, drives, doors);
       brokerSaid = got;
       if (!got.ok) return;
-      const record = (await sumsOf(got.recipe)).record as unknown as DesignShip;
+      const summed = await ctx.session.shipSums({ build: got.recipe, year: j.year });
+      if (!summed.ok) throw new Error(summed.message);
+      const record = summed.sums.record as unknown as DesignShip;
       push();
       notes = [];
       selected = null;
@@ -802,7 +788,7 @@
       ondrawn: (f) => {
         if (scene && f.backend !== "canvas2d") stage?.dispatchEvent(new CustomEvent("sse-frame", { bubbles: true, detail: { canvas, backend: f.backend } }));
       },
-      animate: () => standMoves || (!!faceNow && !calm()),
+      animate: () => (standMoves || (!!faceNow && !calm())) && !covered(),
       drawLayer: (f) => {
         if (!scene) return false;
         standNow();
@@ -810,7 +796,7 @@
         // Its lamps: a frame is drawn again when the next one changes, and none in between.
         const wait = scene.beat(calm() ? null : pictureNow() / 1000);
         clearTimeout(beat);
-        if (Number.isFinite(wait)) beat = setTimeout(() => world?.invalidate(), Math.max(20, wait * 1000 + 5));
+        if (Number.isFinite(wait) && !covered()) beat = setTimeout(() => world?.invalidate(), Math.max(20, wait * 1000 + 5));
         scene.draw({ yaw_deg: cam.yaw, pitch_deg: cam.pitch, zoom: cam.zoom, pan: cam.pan }, f.width, f.height);
         // A state that makes the ship longer or sets it turning is stood further off at the same zoom: the camera is told
         // again, or a postcard taken now would stand as near as the last state's did.
@@ -824,7 +810,11 @@
     });
     world = s;
     untrack(() => onport)?.(s.port);
+    // `close` does not bubble, so it is heard on its way down.
+    const uncovered = () => s.invalidate();
+    document.addEventListener("close", uncovered, true);
     return () => {
+      document.removeEventListener("close", uncovered, true);
       untrack(() => onport)?.(null);
       clearTimeout(beat);
       s.dispose();
@@ -903,6 +893,9 @@
   });
   let beat: ReturnType<typeof setTimeout> | undefined;
   let standMoves = false;
+  /** A dialog over the yard (Orac's, Help): the ship rests behind it, so the frames of a turning wheel or a
+   * blinking lamp do not hold up the work in front. Its clock runs on, so it is where it should be when the dialog closes. */
+  const covered = () => [...document.querySelectorAll("dialog:modal")].some((d) => !d.contains(stage ?? null));
   let standFrame: ShipFrame | null = null;
   let standFresh = true;
   /** The framed radius the camera was last reported at. */

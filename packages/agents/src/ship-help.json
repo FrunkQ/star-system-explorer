@@ -1,0 +1,64 @@
+{
+  "about": "The one help page on building ships (OS1). Help's \"Build a ship\" page shows it and Tars answers from it: each section is one of his passages, so a section stands on its own and stays under 1,500 characters. Change the words here and both change.",
+  "place": "Workshop, Ship builder",
+  "sections": [
+    {
+      "id": "ask-orac",
+      "title": "Ask Orac to design a ship",
+      "text": "Say what you want in plain words and Orac designs the whole ship. The tanks and engines are sized by the physics, not guessed, and you can change any part afterwards. Orac needs a model linked under Agents, Link models. This is new: no real model has designed a ship with it yet, so look the first ones over.",
+      "steps": [
+        "In the Ship builder, press Ask Orac.",
+        "Write what she is for, such as \"a crew ship for six people to Mars and back, with a spinning wheel\". Who is aboard, where she goes, whether she refuels there and what she carries all help. For a lander, name the world: her legs are sized for it.",
+        "Press Draft. SSE checks the draft, and Orac mends what fails. If the ship cannot be made as you asked, he says why and what would change that.",
+        "Read the figures and any warnings, then press Accept. The ship opens in the Ship builder as one of your designs, and Undo takes her back out.",
+        "To change a ship you have, open the design first, then press Ask Orac and say what should be different."
+      ]
+    },
+    {
+      "id": "broker",
+      "title": "Have a ship drawn up for a job",
+      "text": "Build it for me works with no AI at all. It fills in a sentence and draws a ship from it, with tanks and engines sized from the physics. If the job cannot be done it says why, and offers ways out.",
+      "steps": [
+        "Open the Workshop from More, then the Ship builder.",
+        "Press Build it for me.",
+        "Say what she carries, how many crew, where from and where to, and pick fast or cheap.",
+        "Press Draw her up. Every part can then be changed by hand."
+      ]
+    },
+    {
+      "id": "by-hand",
+      "title": "Build a ship part by part",
+      "text": "Start from Example ships, or pick a blank build there. Parts clip together at glowing points, and the masses, push and delta-v follow as you go. Nothing is refused: the notes say what will not work.",
+      "steps": [
+        "Pick a part from the list on the left, then press a glowing point on the ship. Or drag it straight there.",
+        "For copies round the hull, set Clip on to ×2, ×3, ×4 or ×6 first.",
+        "Press a part of the ship to select it. Length and Across resize it, Round and Along move it, and Remove takes it off with everything clipped to it.",
+        "Set the crew, fittings and shielding on the Fit out tab, and colours on Paint and name.",
+        "Press What can it do? for a verdict on landing and taking off.",
+        "Press Keep as a design. The ship then travels with your campaign, and you can put one round a star or a world from the Edit desk."
+      ]
+    },
+    {
+      "id": "crew-wheel",
+      "title": "Add a spinning crew wheel or ring",
+      "text": "A crew wheel turns so that the people in it feel weight, while the rest of the ship stays still. A wider wheel can turn more slowly for the same weight, which is easier to live in. Two wheels turning opposite ways cancel out, so the ship does not twist.",
+      "steps": [
+        "Under Parts, in the Ready-made group at the top, press spinning crew wheel. Then press a glowing point on the ship. It goes on already turning, at Mars's weight.",
+        "On the Selected tab, set Floor out, Crew rooms, Room length and Room across. At their longest, the rooms meet in a closed ring.",
+        "Tick Two wheels, turning opposite ways for a pair.",
+        "Set Weight at the floor or Turns a minute, or press Moon, Mars or Earth. Hold it still stops the wheel.",
+        "If it turns too fast for comfort, or would hit something, a line says so and what would help. Nothing is refused."
+      ]
+    },
+    {
+      "id": "states",
+      "title": "Fold, dock and drop: a ship's states",
+      "text": "A state is a shape the ship can take: panels folded for a burn, a lander let go, a wheel turning or held still. Add them on the States tab and press one to see the ship change. The figures are worked out for each state."
+    },
+    {
+      "id": "short",
+      "title": "When a ship falls short",
+      "text": "Delta-v is how much a ship can change her speed on a full load of fuel. If there is not enough for the trip, longer tanks help a little, a faster exhaust helps most, and less mass always helps. Refuelling at the far end can halve the ship. If the delta-v is missing altogether, a part has no known mass: the notes button at the foot of the screen names it."
+    }
+  ]
+}

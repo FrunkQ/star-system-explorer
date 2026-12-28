@@ -7217,6 +7217,213 @@
       }
      },
      {
+      "id": "splayed-leg",
+      "name": "splayed landing leg",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "reach_m": {
+        "v": 2.6,
+        "unit": "m",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "how far out its foot stands from where it is held, at its own size"
+       },
+       "mass_kg": {
+        "v": 55.168,
+        "unit": "kg",
+        "src": "nasa-tnd6850",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "a quarter of the Apollo 11 lunar module's landing gear, 486.5 lb for four legs"
+       }
+      },
+      "points": [
+       {
+        "id": "hang",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [],
+        "at": [
+         3.88,
+         0,
+         -1.3
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 4.0,
+       "radius_m": 1.3
+      },
+      "form": {
+       "format": "sse.form/1",
+       "size": {
+        "length_m": 4.0,
+        "radius_m": 1.3
+       },
+       "bodies": [
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            3.88,
+            0,
+            -1.4
+           ],
+           [
+            1.8,
+            0,
+            0.26
+           ],
+           0.14
+          ],
+          [
+           [
+            1.8,
+            0,
+            0.26
+           ],
+           [
+            0.2,
+            0,
+            1.3
+           ],
+           0.105
+          ]
+         ],
+         "rod_m": 0.14,
+         "material": "foil-gold",
+         "colour": "#b98a3a"
+        },
+        {
+         "family": "lattice",
+         "rods": [
+          [
+           [
+            3.792,
+            0.26,
+            -1.94
+           ],
+           [
+            1.8,
+            0,
+            0.26
+           ],
+           0.084
+          ],
+          [
+           [
+            3.792,
+            -0.26,
+            -1.94
+           ],
+           [
+            1.8,
+            0,
+            0.26
+           ],
+           0.084
+          ],
+          [
+           [
+            3.8,
+            0.624,
+            -1.42
+           ],
+           [
+            1.8,
+            0,
+            0.26
+           ],
+           0.056
+          ],
+          [
+           [
+            3.8,
+            -0.624,
+            -1.42
+           ],
+           [
+            1.8,
+            0,
+            0.26
+           ],
+           0.056
+          ]
+         ],
+         "rod_m": 0.07,
+         "material": "truss-metal"
+        },
+        {
+         "family": "hull",
+         "stations": [
+          {
+           "x": 0,
+           "r": 0.49
+          },
+          {
+           "x": 0.048,
+           "r": 0.68
+          },
+          {
+           "x": 0.12,
+           "r": 0.68
+          },
+          {
+           "x": 0.2,
+           "r": 0.204
+          },
+          {
+           "x": 0.3,
+           "r": 0.14
+          }
+         ],
+         "at": [
+          0,
+          0,
+          1.3
+         ],
+         "material": "paint-aluminium"
+        }
+       ],
+       "why": "ours; the show's own design is not copied"
+      },
+      "scale": {
+       "law": "area",
+       "stretch": true,
+       "widen": true,
+       "with_area": [],
+       "src": "geometry"
+      },
+      "to_read": [
+       "strut size from the landed weight at the world's gravity"
+      ],
+      "motion": {
+       "kind": "hinge",
+       "axis": [
+        0,
+        0,
+        1
+       ],
+       "at": [
+        4.0,
+        0,
+        0
+       ],
+       "poses": {
+        "down": 0,
+        "stowed": -180
+       }
+      }
+     },
+     {
       "id": "pad-tile",
       "name": "landing pad tile",
       "kind": "deck",
@@ -26494,6 +26701,18 @@
       "why": "Mars's weight 25 m out takes 3.7 turns a minute, inside the four that base-tech says people get used to"
      }
     ],
+    "legs": {
+     "part": "splayed-leg",
+     "counts": [
+      4,
+      6,
+      8
+     ],
+     "clear_m": 0.5,
+     "spread": 0.4275,
+     "each_n": 2977,
+     "why": "spread: the lunar module's footpads 167.57 in from its axis (NASA TN D-6850), so its edge between two pads is 0.43 of its 7.04 m height out; each_n: a quarter of Apollo 11's 7,327 kg at touchdown in the Moon's gravity (both from memory, unverified); clear_m: ours, the room under the engine"
+    },
     "jets": {
      "about": "What each mix's exhaust is made of, for the light an engine gives in space (TV12): its mean particle mass (u), heat capacity ratio, burning temperature, how brightly its clear gas glows, and the grains in it. One with no burning temperature is heated, by as much as its speed says. An engine burning a mix no row names shows its hot bell alone.",
      "exhausts": [
