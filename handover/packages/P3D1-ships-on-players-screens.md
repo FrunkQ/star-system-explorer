@@ -59,6 +59,14 @@ A steady burn is now written in the log as `two_burns`, which `flight-kept.ts` r
 way also says what each leg leaves in its tanks, from its record (the fuel itself was always the kernel's). `flight.e2e` took a ship up again and
 expected it at Earth: it is now still on the flight it left its drift on, and is skipped to its arrival.
 
+## The joined pull request (28 Dec): surface blocks, Starship to Mars, default landers, ship faces, then this
+- Ships with faces wear them on players' screens too: how a craft feels is worked out in `SystemPicture.svelte` from the ship as that seat was
+  told of it.
+- **A player's screen read its whole system again at every message from the game master**, each step of a walk included, and set them in a queue:
+  their ground answered to a change after 14 to 20 s, and after 55 to 65 s once each reading also fetched ships, orbits and faces
+  (`landing-table.e2e` found it). Now one reading runs at a time, and only when an event, the place, the data view or a boxed place has changed
+  (`readScene` in `Players.svelte`): 3 s. Seen in headless Chromium, True off.
+
 ## Joined with the joined run, PR 1427 (28 Dec)
 - `keep_back` came back with it from 1408 and is gone again: `Told` is the one rule.
 - **A ship broken up (DS1) named a secret world to players told of the break.** It was put back to the second it broke after the

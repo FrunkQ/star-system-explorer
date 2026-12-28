@@ -116,9 +116,33 @@
   const scopeNow = () => (shown && "scope" in shown && shown.scope ? shown.scope : facts.scope);
   let sceneHash = $state("");
   let sceneErrors = $state<string[]>([]);
-  async function refresh() {
+  // One reading at a time: whatever comes while it runs is read once, after it.
+  let reading: Promise<void> | null = null;
+  let readAgain = false;
+  function refresh(): Promise<void> {
+    readAgain = true;
+    return (reading ??= (async () => {
+      try {
+        while (readAgain) {
+          readAgain = false;
+          await readScene();
+        }
+      } finally {
+        reading = null;
+      }
+    })());
+  }
+  // What the scene here was read from: the campaign's events so far, and what was asked of them. The game master's
+  // machine also sends word of things no scene holds (each step of a walk the table watches, the clock): the whole
+  // system is not read again for those, or a screen's kernel falls minutes behind them.
+  let readFrom: string | null = null;
+  let viewsTold: readonly string[] = [];
+  async function readScene() {
     const view = lens ?? screenDoc?.data_view;
     if (shown && "off" in shown) return;
+    const from = "seq" in link ? JSON.stringify([link.seq, scopeNow(), audience, view ?? null, viewsTold, placesShown()]) : null;
+    if (from !== null && from === readFrom) return;
+    readFrom = null;
     const r = await session!.scene(scopeNow(), { audience, ...(view ? { data_view: view } : {}) });
     if (!r.ok) return void (sceneErrors = [r.message]);
     const bad = checkPlayerScene(r.scene);
@@ -126,11 +150,13 @@
     scene = r.scene;
     sceneHash = r.hash;
     await refreshPlaces(view);
+    readFrom = from;
   }
   // Boxes that hold a place (PB13 part 2): each place drawn for this screen's audience, as the main scene is.
   let places = $state.raw<Record<string, PlayerScene>>({});
+  const placesShown = () => [...new Set((checked?.ok ? checked.screen.mounts : []).flatMap((m) => (m.place ? [m.place.scope] : [])))];
   async function refreshPlaces(view: string | undefined) {
-    const scopes = [...new Set((checked?.ok ? checked.screen.mounts : []).flatMap((m) => (m.place ? [m.place.scope] : [])))];
+    const scopes = placesShown();
     if (!scopes.length) return void (Object.keys(places).length && (places = {}));
     const next: Record<string, PlayerScene> = {};
     for (const sc of scopes) {
@@ -340,6 +366,8 @@
       let layoutKey = "";
       replica.onSession = (s) => {
         session = s;
+        readFrom = null;
+        viewsTold = replica.dataViews;
         sessionReady = true;
         cardSession = session;
         shown = shownFor(replica);
@@ -358,6 +386,7 @@
         return `${asked ?? ""}|${kitWay}|${sentPart(shown) ?? ""}|${asked?.startsWith("mine.") ? JSON.stringify(replica.layouts.find((d) => (d as unknown as ScreenDoc).id === asked) ?? null) : ""}`;
       };
       replica.onUpdate = () => {
+        viewsTold = replica.dataViews;
         const mine = replica.seats().find((x) => x.id === seatId);
         if (!new URLSearchParams(location.search).get("screen")) seatScreen = mine ? (mine.screens?.[0] ?? null) : seatScreen;
         if (mine && mine.kit !== seatKit) seatKit = mine.kit;

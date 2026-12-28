@@ -775,6 +775,8 @@ export class PlayerReplica {
   readonly #off: () => void;
   readonly #own: OwnRequest[] = [];
   #seats: Seat[] = [];
+  /** The data views the game master's machine grants, as last told. */
+  dataViews: readonly string[] = [];
   #shown: Shown | undefined;
   #party: Json | undefined;
   #screens: Record<string, Shown> = {};
@@ -959,6 +961,7 @@ export class PlayerReplica {
       this.#clockWords = m.clock_words ?? "";
       if (m.clock) this.#clockTold = { ...m.clock };
       this.#session[GRANT_VIEWS](m.data_views);
+      this.dataViews = [...m.data_views];
       if (m.seats) this.#seats = structuredClone(m.seats);
       if (m.shown) this.#shown = structuredClone(m.shown);
       if (m.party !== undefined) this.#party = m.party === null ? undefined : structuredClone(m.party);
@@ -997,6 +1000,7 @@ export class PlayerReplica {
       }
     }
     s[GRANT_VIEWS](man.data_views);
+    this.dataViews = [...man.data_views];
     const hash = man.log.length ? man.log[man.log.length - 1]!.state_hash : await s.stateHash();
     if (hash !== man.state_hash) return this.#set({ state: "reload", reason: "This screen's kernel opened the universe differently from the game master's. Reload to match." });
     this.#session = s;
