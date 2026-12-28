@@ -8,20 +8,30 @@ fn in_call<T>(f: impl FnOnce() -> T) -> T {
 }
 
 /// The spread of grown worlds, printed for the package log: run by hand with
-/// `--ignored --nocapture`.
+/// `--ignored --nocapture`. `SURVEY_ICES=0.1` leaves each world a tenth of the
+/// water and ices it grew with, all else the same, to ask what they do.
 #[test]
 #[ignore = "a survey for the package log, not a check"]
 fn the_spread_of_grown_worlds() {
     in_call(|| {
         let s = sse_surface::scenario::settings();
-        println!("ROW\tstar\ta_au\tmass\tradius\toceans\tbar\tt_k\tsea\tage\tdeep\tmix");
+        let ices = std::env::var("SURVEY_ICES").map_or(1.0, |x| x.parse::<f64>().unwrap());
+        println!("ROW\tstar\ta_au\tmass\tradius\toceans\tbar\tt_k\tsea\tage\tdeep\tmix\tlight");
         for h in sse_formation::scenario::solar_patch().into_iter().flatten() {
-            let run = sse_formation::pipeline::run(h, sse_formation::pipeline::Block::Modern);
+            let mut run = sse_formation::pipeline::run(h, sse_formation::pipeline::Block::Modern);
+            if ices != 1.0 {
+                for p in &mut run.protoplanets {
+                    // Water, carbon dioxide and carbon monoxide ice.
+                    p.by_group[3..].iter_mut().for_each(|x| *x *= ices);
+                    p.mass = p.by_group.iter().sum();
+                }
+                run.worlds = sse_formation::pipeline::early_worlds(&run.history, &run.protoplanets);
+            }
             for b in crate::adopt::run_bodies(&run, &s) {
                 let env = sse_surface::envelope(&s, &b);
                 let (c, _) = sse_surface::climate::conditions(&s, &b, &env, &Default::default());
                 println!(
-                    "ROW\t{:.2}\t{:.3}\t{:.3}\t{:.2}\t{:.2}\t{:.4e}\t{:.0}\t{}\t{:.2}\t{}\t{:?}",
+                    "ROW\t{:.2}\t{:.3}\t{:.3}\t{:.2}\t{:.2}\t{:.4e}\t{:.0}\t{}\t{:.2}\t{}\t{:?}\t{:.3}",
                     run.history.stars[run.host_index(&b.address)].mass,
                     b.orbit.as_ref().map_or(0.0, |o| o.a_au),
                     b.mass_earth,
@@ -32,7 +42,8 @@ fn the_spread_of_grown_worlds() {
                     c.liquid.as_deref().unwrap_or("-"),
                     b.age_gyr,
                     b.deep_envelope,
-                    b.air
+                    b.air,
+                    c.flux_w_m2 / sse_core::sheet::S_SUN
                 );
             }
         }
