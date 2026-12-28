@@ -1,0 +1,1 @@
+{"key": "blaauw1960", "citation": "Blaauw et al. 1960", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-sky/src/glow.rs"], "claims": ["/// Blaauw et al. 1960). Every disc here turns anticlockwise about its own"], "tier": 3}

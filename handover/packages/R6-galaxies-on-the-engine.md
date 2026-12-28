@@ -431,7 +431,9 @@ stars early, too many now) and goes with it. Alex let it through on 28 Dec 2026 
 count, back to 1.5 with the next galaxy package (fudge row `AM2-late-sky`).
 
 **Examples picked again**, as galaxies are redrawn: in `galaxy_tails_tests.rs` one with tails, one quiet with a small galaxy still
-circling, and one with a dwarf whole in its tail. The property each holds is unchanged.
+circling, and one with a dwarf whole in its tail. The property each holds is unchanged. In `flying_tests.rs` the ship
+adrift flies between home and its nearest star past a parsec, not the first one listed: that is now 20 pc off, past the voyage
+finder's 6 pc a flight.
 
 ## Found on the way, owed
 - Nothing left from AM2 but the faults above.
