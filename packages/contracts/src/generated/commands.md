@@ -1618,6 +1618,30 @@ S5's descent scene: survey a world as `survey_surface` does (a `fixture`, or a `
 | `lon_deg` | number (degrees) | required |  |
 | `entry` | EntryState | optional |  |
 | `deck` | Deck | optional | GC2: a built deck at the site, judged in place of the bare ground. |
+| `rough` | list of RoughAir | optional | The rough air on the way down (the weather column's bands, metres above the site): the answer then has `ride`, how far the craft rocks and how hard it is jolted at each telemetry line. |
+
+## `plan_ascent`
+
+LP1's climb, the landing's mirror: survey a world as `plan_descent` does, stand `rocket` on a pad at `lat_deg`, `lon_deg` and fly it to orbit through the world's own air. `rocket` is its stages in the order they burn (`{stages, payload_kg, length_m, width_m, tapers}`), or `{ship}`: a ship id or nav ship, flown as one stage on its own numbers. The answer says whether it leaves the pad, whether it reaches orbit and with what left, and holds the climb moment by moment and each dropped stage's way down.
+
+- heavy, reads; needs seat; settling
+- Answers: `ascent_planned`
+- Edge: a survey as survey_surface (cached for the same world), one site read, and about 230 trial climbs at 0.25 s steps (about a second native)
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | optional |  |
+| `body` | text | optional |  |
+| `fixture` | text | optional |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `options` | SurveyOptions | optional |  |
+| `quick` | true or false | optional |  |
+| `rocket` | any JSON | required |  |
+| `lat_deg` | number (degrees) | required |  |
+| `lon_deg` | number (degrees) | required |  |
+| `heading_deg` | number (degrees) | optional | The way it heads, degrees east of north (default 90, east). |
+| `orbit_m` | number (metres) | optional | The orbit's height above the world's mean radius, m (default the lowest clear of the air). |
+| `pad_height_m` | number (metres) | optional | Height of the pad's table above the ground, m. |
 
 ## `survey_surface`
 
@@ -2197,7 +2221,7 @@ SS2: the one set of station sums. Ask once with the record's figures for what a 
 
 ## `settings_in_force`
 
-SD5: settings blocks by key as the packs in force have them (a pack's `provides.other.<key>`): the topmost loaded pack's, else the built-in one, so a campaign's pack reaches the screens. A key no pack carries is left out of the answer.
+SD5: settings blocks by key as the packs in force have them (a pack's `provides.other.<key>`): the topmost loaded pack's, else the built-in one, so a campaign's pack reaches the screens. A key no pack carries is left out of the answer. With `every` each key answers with a list instead, the built-in block and then each pack's, bottom first, for what packs add to rather than replace (a tech ladder's advances).
 
 - trivial, reads; needs seat; settling
 - Answers: `settings_are`
@@ -2206,6 +2230,7 @@ SD5: settings blocks by key as the packs in force have them (a pack's `provides.
 | argument | type | | what |
 |---|---|---|---|
 | `keys` | list of text | required |  |
+| `every` | true or false | optional |  |
 
 ## `base_sums`
 
@@ -2235,6 +2260,7 @@ BM1: what a base on the ground needs of its people and its spot: the wall that h
 | `wares` | list of text | optional | Which of the rules' `stores.wares` its people work at, by id: what a gas field, a refinery or a mine keeps till a ship takes it. |
 | `aloft_bar` | number | optional | It floats in the world's air (BM4) at this pressure, bar; 0 asks for the level as warm as its people keep it. The air there stands in for the ground's, and the answer's `aloft` says what it is. |
 | `fill` | text | optional | What its envelope is filled with, one of the rules' `float.fills`; left out, the first that lifts enough. |
+| `links` | list of text | optional | What its dishes are for (BM7), ids of the rules' `radio.links`: who it talks to and what it listens for. The answer's `links` say how many dishes each takes and how wide; one whose distance is a share of the world's own from its star needs the `world`. |
 
 ## `log_flight`
 
@@ -2699,6 +2725,10 @@ CM1: capture. `address` is mounted on `on` at `at_s`, at one of the five places 
 | `bond` | Bond | optional |  |
 | `lines` | list of text | optional |  |
 | `push_m_s` | number (m/s) | optional |  |
+| `berth` | Berth | optional | Where it sits on the carrier, measured from the two builds: its middle from the carrier's middle (`at_m`) and its axes `x`, `y` in the carrier's frame, and the way `out`. It is drawn there, and leaves from there. With `come` it is not there at once (AT3): it comes in over `over_s` from where it stood, in the carrier's frame as that stood then, lines up `clear_m` before the port and goes straight in, and takes up the carrier's own `turn` on the way. |
+| `heading` | Heading | optional | The heading the compound's root takes if it holds none, or if this one turns and its own does not. |
+| `ends` | Ends | optional | AT3: how both are built and what a line between them would be made of (as `line_construct` takes them). With these, one held by a carrier that turns joins its turn: from the second it is there the two go round the mass they share, with the turning they brought. |
+| `made` | Made | optional |  |
 | `authored` | true or false | optional | CM2: write it `authored` when the flight logs have the two craft further apart than a capture allows (it is then made, with a note). |
 | `fixture` | text | optional | CM2: the system the flight logs are read in (a NAV `fixture`, an inline `nav` system or an adopted universe `system`), to check the capture's reach; without one it is not checked. |
 | `nav` | NavSystem | optional |  |
@@ -2723,9 +2753,48 @@ CM1: release. `address` leaves what carries it at `at_s` (`from`, when named, mu
 | `system` | address | optional |  |
 | `at_s` | date (universe seconds) | required |  |
 
+## `point_construct`
+
+AT3: which way a free craft points, and how it turns. With `heading` it points so, and does not turn unless `rpm` says; without it the craft goes on from how it stands. `rpm` has it turning that fast `over_s` seconds after `at_s`, about the line it turns about already, or `axis` in its own frame, or else what is its orbit's pole as it stands; `from_rpm` is what it turns at now where the record does not say (a state of its design that turns).
+
+- trivial, writes (shared); touches system, flights, record; needs gm; settling
+- Answers: `construct_pointed`
+- Edge: one universe event
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required |  |
+| `heading` | Heading | optional |  |
+| `rpm` | number | optional |  |
+| `from_rpm` | number | optional |  |
+| `axis` | list of number | optional |  |
+| `over_s` | number (seconds) | optional |  |
+| `at_s` | date (universe seconds) | required |  |
+
+## `line_construct`
+
+AT2: a word to the line between `address` and what carries it: `let_out_m` of line out, or turning together at `rpm`, `over_s` seconds after `at_s`. The two turn about the centre of mass they share, about the pole of their orbit, and line let out while they turn slows them (`sse.ship.pair_inertia` and its neighbours). `ends` gives both craft as their builds have them, and is needed the first time; masses kept on the record win over it. `made` is the line itself.
+
+- trivial, writes (shared); touches system, flights, record; needs gm; settling
+- Answers: `line_worked`
+- Edge: one universe event
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required |  |
+| `let_out_m` | number (metres) | optional |  |
+| `rpm` | number | optional |  |
+| `over_s` | number (seconds) | optional |  |
+| `ends` | Ends | optional |  |
+| `made` | Made | optional |  |
+| `fixture` | text | optional |  |
+| `nav` | NavSystem | optional |  |
+| `system` | address | optional |  |
+| `at_s` | date (universe seconds) | required |  |
+
 ## `transfer_propellant`
 
-CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`, across mounts that carry a `propellant` line (the two in one compound at that second). Moves the kept `fuel.propellant` (or `fuel.jump` with `tank: "jump"`) on both and, where both have one, their `construct.mass`. Both tanks must have a kept level: a level never set reads "full", which the kernel cannot put a number on.
+CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`, across mounts that carry a `propellant` line (the two in one compound at that second). Moves the kept `fuel.propellant` (or `fuel.jump` with `tank: "jump"`) on both and, where both have one, their `construct.mass`. Each tank needs a kept level, or `from_held_t`/`to_held_t`: a level never set reads "full", which the kernel cannot put a number on by itself.
 
 - trivial, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `propellant_transferred`
@@ -2739,6 +2808,9 @@ CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`, across mounts 
 | `tank` | text | optional |  |
 | `writer` | text | optional |  |
 | `reason` | text | optional |  |
+| `from_held_t` | number (tonnes) | optional | What `from` holds, in tonnes, where its record keeps no level yet (a tank never set is full, and only its build says how much that is). |
+| `to_held_t` | number (tonnes) | optional | The same for `to`. |
+| `authored` | true or false | optional | The game master's word that a hose was run (AT3): the two must be held together, but a mount on the way need not name the line. |
 | `at_s` | date (universe seconds) | required |  |
 
 ## `staging_dv`

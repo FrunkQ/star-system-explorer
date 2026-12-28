@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { POWER_COLUMNS, sayNumber, constant, nowhereWords, powerColumn, powerFlowRows, powerRank, powerReadings, shipRecordOf, wattsText, type Json, type NavShip, type PowerBooks, type RadiatorRule, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { readShipsFile, POWER_COLUMNS, sayNumber, constant, nowhereWords, powerColumn, powerFlowRows, powerRank, powerReadings, shipRecordOf, wattsText, type Json, type NavShip, type PowerBooks, type RadiatorRule, type ViewContext } from "../../../ui-contract/src/index.ts";
   import Flow from "./Flow.svelte";
 
   let { ctx, nav }: { ctx: ViewContext; nav: string | NavShip | null } = $props();
@@ -17,12 +17,8 @@
 
   // Radiator panels as the base-ships pack has them (served beside the page, scripts/build-shell.sh).
   let rule = $state<RadiatorRule | null>(null);
-  const SHIPS_PACK = "packs/base-ships.json";
   $effect(() => {
-    void fetch(new URL(SHIPS_PACK, document.baseURI))
-      .then((r) => r.json())
-      .then((p: { provides: { other: { ship_design: { radiator: RadiatorRule } } } }) => (rule = p.provides.other.ship_design.radiator))
-      .catch(() => (rule = null));
+    void readShipsFile().then((o) => (rule = (o?.ship_design as { radiator: RadiatorRule } | undefined)?.radiator ?? null));
   });
 
   type Load = { name: string; electric_w: number; off?: boolean };

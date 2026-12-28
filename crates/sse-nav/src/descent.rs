@@ -148,6 +148,8 @@ pub struct DescentPack {
     /// Default flight-path angle at the top of the air, degrees (a deorbit
     /// burn from a low orbit gives about −1 to −3).
     pub entry_fpa_deg: f64,
+    /// How rough air rocks a craft.
+    pub ride: RideSettings,
     pub landers: std::collections::BTreeMap<String, Lander>,
 }
 
@@ -316,6 +318,116 @@ pub struct Descent {
     pub telemetry: Vec<Telemetry>,
 }
 
+/// How a craft answers rough air (`nav.descent.ride`; fudge register, FL-ride).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct RideSettings {
+    /// Speed of the gusts where the weather's turbulence is 1, m/s.
+    pub gust_full_m_s: f64,
+    /// Size of the swirls, m.
+    pub eddy_m: f64,
+    /// The air's turning push back to the line of flight, per radian.
+    pub righting_slope: f64,
+    /// The sideways push of a gust, per radian.
+    pub lift_slope: f64,
+    /// The wake's own shaking, as a share of the air's push.
+    pub wake_shake: f64,
+    /// How long the wake keeps its pattern, in craft lengths.
+    pub wake_length: f64,
+    /// How quickly its own steering turns it back, rad/s.
+    pub steering_rad_s: f64,
+    /// How quickly a swing dies away: 1 is with no swing back.
+    pub damping: f64,
+}
+
+/// Rough air between two heights above the site, as the weather's column gives it.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct RoughAir {
+    pub from_m: f64,
+    pub to_m: f64,
+    /// 0 still, 1 the worst.
+    pub turbulence: f64,
+}
+
+/// What rough air and its own wake do to the craft at one telemetry line, root mean square.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct RideSample {
+    pub gust_m_s: f64,
+    pub rock_deg: f64,
+    pub swing_s: f64,
+    pub jolt_g: f64,
+    /// Share of the craft's limits it bears, 1 at its rating: what its hull creaks with.
+    pub load: f64,
+    /// What a usual jolt adds to `load`, either way.
+    pub load_jolt: f64,
+}
+
+const W_M2_PER_W_CM2: f64 = 1.0e4;
+
+/// How the craft rides at each telemetry line, through `rough` air (none: its own wake alone). It keeps its entry mass,
+/// and the air pushes on its own face, not on its parachute's.
+// plumbing: the width of a round face, the band the craft is in, and units; every law it uses is a block
+pub fn ride(
+    r: &RideSettings,
+    w: &World,
+    v: &Lander,
+    telemetry: &[Telemetry],
+    rough: &[RoughAir],
+) -> Vec<RideSample> {
+    use crate::sums::{air_spring, hull_load, rough_ride, shaking_followed};
+    let length = 2.0 * m::sqrt(v.area_m2 / m::PI);
+    telemetry
+        .iter()
+        .map(|t| {
+            let worst = rough
+                .iter()
+                .filter(|a| (a.from_m..=a.to_m).contains(&t.altitude_m))
+                .fold(0.0, |k: f64, a| k.max(a.turbulence.clamp(0.0, 1.0)));
+            let gust = worst * r.gust_full_m_s;
+            let (rho, _) = (w.air)(w.ground_m + t.altitude_m);
+            let speed = t.speed_m_s;
+            let [rate, share, swing] = air_spring([
+                speed,
+                rho,
+                v.area_m2,
+                length,
+                v.mass_kg,
+                r.righting_slope,
+                r.steering_rad_s,
+            ]);
+            let follows =
+                |over_m: f64| -> f64 { shaking_followed([speed, over_m, rate, r.damping]) };
+            let [rock, jolt] = rough_ride([
+                speed,
+                rho,
+                v.area_m2,
+                v.mass_kg,
+                gust,
+                r.lift_slope,
+                r.wake_shake,
+                r.righting_slope,
+                share,
+                follows(r.eddy_m),
+                follows(r.wake_length * length),
+            ]);
+            let [load, load_jolt] = hull_load([
+                t.decel_g.abs() * G0,
+                jolt,
+                v.g_limit * G0,
+                t.heat_w_cm2 * W_M2_PER_W_CM2,
+                v.heat_limit_w_cm2 * W_M2_PER_W_CM2,
+            ]);
+            RideSample {
+                gust_m_s: gust,
+                rock_deg: rock * 180.0 / m::PI,
+                swing_s: swing,
+                jolt_g: jolt / G0,
+                load,
+                load_jolt,
+            }
+        })
+        .collect()
+}
+
 /// Fly the descent: an entry through the air, the engines lit once the air
 /// has done most of the braking.
 pub fn descend(s: &DescentSettings, w: &World, v: &Lander, entry: &EntryState) -> Descent {
@@ -374,6 +486,65 @@ pub fn plan_down(s: &DescentSettings, w: &World, v: &Lander, entry: &EntryState)
         ),
     );
     powered
+}
+
+/// The way down when nobody has said how it comes in, and the entry it was
+/// flown from. `entry` is the usual one: a few degrees below the horizon at
+/// the speed of a circular orbit. On a small world whose thin air reaches far
+/// up, that path's low point is still high above the ground, in air too thin
+/// to brake anything, so the craft goes round and round. It then leaves its
+/// orbit with a bigger burn, as a crew would: the same speed, steep enough
+/// that the path's low point is the ground. A craft with neither air nor
+/// engines to stop it stays up, as before.
+pub fn plan_from_orbit(
+    s: &DescentSettings,
+    w: &World,
+    v: &Lander,
+    entry: EntryState,
+) -> (EntryState, Descent) {
+    from_orbit(w, v, entry, |e| plan_down(s, w, v, e))
+}
+
+/// [`plan_from_orbit`]'s way in, for a descent flown by `flown`: the usual
+/// entry, or the steeper one where that never comes down.
+// plumbing: the angle whose sine is a share (an ellipse's shape); where the path's low point lies is a block
+pub(crate) fn from_orbit(
+    w: &World,
+    v: &Lander,
+    entry: EntryState,
+    flown: impl Fn(&EntryState) -> Descent,
+) -> (EntryState, Descent) {
+    let first = flown(&entry);
+    let airless = (w.air)(w.ground_m).0 <= 0.0;
+    if first.outcome.result != "still-descending" || (airless && v.engine.is_none()) {
+        return (entry, first);
+    }
+    // At circular speed the distance is the orbit's own half length, and the sine of the path's angle its
+    // eccentricity: the one that puts the low point on the ground, read off the low points of two orbits, one
+    // round and one not (the block's low point falls evenly with the eccentricity).
+    let a = w.radius_m + entry.altitude_m;
+    let low = |e: f64| {
+        let [q, _far] = crate::sums::run("sse.orbit.apsides", &[a, e]);
+        q
+    };
+    let (round, half) = (low(0.0), low(0.5));
+    let e = (0.5 * (round - (w.radius_m + w.ground_m)) / (round - half)).clamp(0.0, 1.0);
+    let steep = EntryState {
+        flight_path_deg: -m::atan2(e, m::sqrt(1.0 - e * e)).to_degrees(),
+        ..entry.clone()
+    };
+    let mut down = flown(&steep);
+    if down.outcome.result == "still-descending" {
+        return (entry, first);
+    }
+    down.outcome.why.insert(
+        0,
+        format!(
+            "it comes in {:.1}° below the horizon: at {:.1}° it would pass over the ground and stay in orbit, as the air up there is too thin to slow it",
+            -steep.flight_path_deg, -entry.flight_path_deg
+        ),
+    );
+    (steep, down)
 }
 
 /// How far a craft goes while it brakes from `speed`, m: a steady push `a`

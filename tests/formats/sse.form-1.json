@@ -1,0 +1,23 @@
+{
+  "about": "Shared format cases for sse.form/1 (HC10, the Yard design 10.2): a part's own shape as data, bounded, never a mesh file. One file, read by the renderer's tests (packages/renderer/test/part-form.test.ts) and any later reader. `base` is a good form; each case applies `set` (top-level keys replaced; null removes) and expects ok, or a reason containing `error`.",
+  "base": {"format": "sse.form/1", "size": {"length_m": 2, "radius_m": 1}, "bodies": [{"family": "hull", "stations": [{"x": 0, "r": 1}, {"x": 2, "r": [0.8, 0.6], "square": 0.5}]}], "details": [{"kind": "band", "on": 0, "from": 0, "to": 0.5, "colour": "#101010"}]},
+  "cases": [
+    {"name": "the base form reads", "set": {}, "ok": true},
+    {"name": "a form with no details reads", "set": {"details": null}, "ok": true},
+    {"name": "a form lying flat, as a wing does", "set": {"flat": true}, "ok": true},
+    {"name": "no bodies is refused", "set": {"bodies": []}, "error": "bodies"},
+    {"name": "nine bodies are refused", "set": {"bodies": [{"family": "hull", "stations": [{"x": 0, "r": 1}, {"x": 2, "r": [0.8, 0.6], "square": 0.5}]}, {"family": "hull", "stations": [{"x": 0, "r": 1}, {"x": 2, "r": [0.8, 0.6], "square": 0.5}]}, {"family": "hull", "stations": [{"x": 0, "r": 1}, {"x": 2, "r": [0.8, 0.6], "square": 0.5}]}, {"family": "hull", "stations": [{"x": 0, "r": 1}, {"x": 2, "r": [0.8, 0.6], "square": 0.5}]}, {"family": "hull", "stations": [{"x": 0, "r": 1}, {"x": 2, "r": [0.8, 0.6], "square": 0.5}]}, {"family": "hull", "stations": [{"x": 0, "r": 1}, {"x": 2, "r": [0.8, 0.6], "square": 0.5}]}, {"family": "hull", "stations": [{"x": 0, "r": 1}, {"x": 2, "r": [0.8, 0.6], "square": 0.5}]}, {"family": "hull", "stations": [{"x": 0, "r": 1}, {"x": 2, "r": [0.8, 0.6], "square": 0.5}]}, {"family": "hull", "stations": [{"x": 0, "r": 1}, {"x": 2, "r": [0.8, 0.6], "square": 0.5}]}]}, "error": "bodies"},
+    {"name": "an unknown field is refused", "set": {"mesh": "x.glb"}, "error": "unknown field"},
+    {"name": "a body's unknown field is refused", "set": {"bodies": [{"family": "hull", "stations": [{"x": 0, "r": 1}, {"x": 2, "r": [0.8, 0.6], "square": 0.5}], "url": "x"}]}, "error": "unknown field"},
+    {"name": "a family that is not one of the five is refused", "set": {"bodies": [{"family": "mesh"}]}, "error": "family"},
+    {"name": "one station is not a hull", "set": {"bodies": [{"family": "hull", "stations": [{"x": 0, "r": 1}]}]}, "error": "stations"},
+    {"name": "a size of nothing is refused", "set": {"size": {"length_m": 0, "radius_m": 1}}, "error": "size must give"},
+    {"name": "a detail on a body that is not there is refused", "set": {"details": [{"kind": "band", "on": 3, "from": 0, "to": 1}]}, "error": "on"},
+    {"name": "a band that ends before it starts is refused", "set": {"details": [{"kind": "band", "on": 0, "from": 1, "to": 0.5}]}, "error": "from must be less than to"},
+    {"name": "a colour that is not one is refused", "set": {"details": [{"kind": "band", "on": 0, "from": 0, "to": 1, "colour": "red"}]}, "error": "colour"},
+    {"name": "nine details are refused", "set": {"details": [{"kind": "band", "on": 0, "from": 0, "to": 0.5, "colour": "#101010"}, {"kind": "band", "on": 0, "from": 0, "to": 0.5, "colour": "#101010"}, {"kind": "band", "on": 0, "from": 0, "to": 0.5, "colour": "#101010"}, {"kind": "band", "on": 0, "from": 0, "to": 0.5, "colour": "#101010"}, {"kind": "band", "on": 0, "from": 0, "to": 0.5, "colour": "#101010"}, {"kind": "band", "on": 0, "from": 0, "to": 0.5, "colour": "#101010"}, {"kind": "band", "on": 0, "from": 0, "to": 0.5, "colour": "#101010"}, {"kind": "band", "on": 0, "from": 0, "to": 0.5, "colour": "#101010"}, {"kind": "band", "on": 0, "from": 0, "to": 0.5, "colour": "#101010"}]}, "error": "details"},
+    {"name": "a body repeated round the ship, seen in a mirror", "set": {"bodies": [{"family": "hull", "stations": [{"x": 0, "r": 1}, {"x": 2, "r": [0.8, 0.6], "square": 0.5}], "mirror": "y", "array": [{"n": 4, "step_deg": 90}]}]}, "ok": true},
+    {"name": "too many copies are refused", "set": {"bodies": [{"family": "hull", "stations": [{"x": 0, "r": 1}, {"x": 2, "r": [0.8, 0.6], "square": 0.5}], "array": [{"n": 20, "step_deg": 18}, {"n": 20, "step": [1, 0, 0]}]}]}, "error": "cop"},
+    {"name": "a panel, a lattice, a ring and a dish read", "set": {"details": null, "bodies": [{"family": "panel", "outline": [[0, 0], [1, 0], [1, 1]], "thick_m": 0.02}, {"family": "lattice", "rods": [[[0, 0, 0], [1, 0, 0]]], "rod_m": 0.02}, {"family": "ring", "r": 1, "tube": [0.1, 0.1]}, {"family": "dish", "r": 1, "depth": 0.3}]}, "ok": true}
+  ]
+}

@@ -398,6 +398,7 @@ impl Kernel {
             lon_deg,
             entry,
             deck,
+            rough,
         }: args::PlanDescent,
     ) -> Result<Response, Response> {
         let quick = quick.unwrap_or(false);
@@ -413,9 +414,44 @@ impl Kernel {
             entry: entry.as_ref(),
             deck: deck.as_ref(),
             works: &works,
+            rough: rough.as_deref(),
         };
         let descent = descent::plan_descent(ask(self.world_from(&w)))?;
         Ok(Response::DescentPlanned { descent })
+    }
+
+    pub(crate) fn plan_ascent(
+        &mut self,
+        args::PlanAscent {
+            system,
+            body,
+            fixture,
+            at_s,
+            options,
+            quick,
+            rocket,
+            lat_deg,
+            lon_deg,
+            heading_deg,
+            orbit_m,
+            pad_height_m,
+        }: args::PlanAscent,
+    ) -> Result<Response, Response> {
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let works = |radius_m: f64| self.works_laid_on(&w, radius_m, true);
+        let ascent = ascent::plan_ascent(ascent::Ask {
+            from: self.world_from(&w),
+            options: options.as_ref(),
+            quick: quick.unwrap_or(false),
+            rocket: &rocket,
+            lat_deg,
+            lon_deg,
+            heading_deg: heading_deg.unwrap_or(90.0),
+            orbit_m,
+            pad_height_m: pad_height_m.unwrap_or(0.0),
+            works: &works,
+        })?;
+        Ok(Response::AscentPlanned { ascent })
     }
 
     pub(crate) fn life_view(

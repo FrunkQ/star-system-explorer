@@ -24,6 +24,8 @@ pub const REACTOR_STANDOFF: &str = "sse.base.reactor_standoff";
 pub const RESERVE: &str = "sse.base.reserve";
 pub const FLOAT: &str = "sse.base.float";
 pub const GAS_DENSITY: &str = "sse.air.ideal_gas_density";
+pub const DISH_GAIN: &str = "sse.ship.dish_gain";
+pub const LINK_RATE: &str = "sse.ship.link_rate";
 
 /// base-ships `base_design`: the numbers the sums read (rooms, purposes and
 /// words stay in the pack, for the maker).
@@ -48,6 +50,74 @@ pub struct BaseRules {
     /// What holds one up in a world's air (BM4).
     #[serde(default)]
     pub float: Option<FloatRule>,
+    /// Who it talks to and what it listens for (BM7).
+    #[serde(default)]
+    pub radio: Option<RadioRule>,
+}
+
+/// A base's dishes (BM7; Alex, 27 Dec 2026: "antennas, dishes, comms panels.
+/// We need them in most bases. Science sites more. Surveillance/spy sites
+/// LOADS"): each link is a job, and the dish block says how wide a dish it
+/// takes.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct RadioRule {
+    /// Share of a dish that works.
+    pub aperture_efficiency: f64,
+    /// Energy per bit over the noise that can still be read.
+    pub bit_energy_ratio: f64,
+    pub links: Vec<LinkRule>,
+}
+
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct LinkRule {
+    pub id: String,
+    /// Who or what is at the other end, in words that end a sentence.
+    pub says: String,
+    /// It listens to what others send, and sends nothing itself.
+    #[serde(default)]
+    pub listens: bool,
+    pub wavelength_m: f64,
+    /// How far off the other end is: metres, or times the world's own
+    /// distance from its star.
+    #[serde(default)]
+    pub distance_m: Option<f64>,
+    #[serde(default)]
+    pub star_distances: Option<f64>,
+    /// Power sent, by it or (listening) by what it hears.
+    pub send_w: f64,
+    /// How much the other end's own antenna concentrates.
+    pub far_gain: f64,
+    pub noise_k: f64,
+    /// What must get through, bits a second, and so much more a person.
+    pub bits_s: f64,
+    #[serde(default)]
+    pub bits_s_person: f64,
+    /// How many ways it looks at once, each with dishes of its own.
+    pub at_once: u32,
+    /// A dish is no narrower and no wider than this; a wider one is shared
+    /// out between several that work as one, and no more than `most` in all.
+    pub least_dish_m: f64,
+    pub most_dish_m: f64,
+    pub most: u32,
+}
+
+/// One job its dishes do.
+#[derive(Clone, PartialEq, Debug, Serialize)]
+pub struct Link {
+    pub id: String,
+    pub says: String,
+    pub listens: bool,
+    pub distance_m: f64,
+    /// What it wants to get through, and what its dishes do carry over that
+    /// distance: less where it would take more than anyone would build.
+    pub bits_s: f64,
+    pub carries_bits_s: f64,
+    /// Dishes in all, how many ways they look at once, and how wide each is.
+    pub count: u32,
+    pub at_once: u32,
+    pub dish_m: f64,
+    /// How far off what it wants still gets through.
+    pub reach_m: f64,
 }
 
 /// What holds a base up where there is no ground to stand on, or none worth
@@ -331,6 +401,10 @@ pub struct BaseAsk {
     /// It floats, in air like this.
     #[serde(default)]
     pub afloat: Option<Afloat>,
+    /// What its dishes are for (the rules' `radio.links`).
+    pub links: Vec<String>,
+    /// How far its world is from its star.
+    pub star_distance_m: Option<f64>,
 }
 
 /// One thing kept in store.
@@ -422,6 +496,8 @@ pub struct BaseSums {
     /// What holds it up, where it floats.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lift: Option<Lift>,
+    /// What its dishes do; a job whose distance is not known is left out.
+    pub links: Vec<Link>,
     pub blocks: BTreeMap<&'static str, &'static str>,
 }
 
@@ -652,6 +728,10 @@ pub fn base_sums(
         stores,
         pit_m3: (holes.0 > 0.0).then_some(holes.0),
         spoil_m3: (holes.1 > 0.0).then_some(holes.1),
+        links: rules
+            .radio
+            .as_ref()
+            .map_or(vec![], |r| links(r, a, population)),
         blocks: blocks(lift.is_some()),
         lift,
     }
@@ -862,6 +942,83 @@ fn won(r: &StoreRules, a: &BaseAsk, population: f64) -> Vec<Stored> {
         .collect()
 }
 
+/// The dishes each of its jobs takes.
+fn links(r: &RadioRule, a: &BaseAsk, population: f64) -> Vec<Link> {
+    let gain = |d: f64, wave: f64| -> f64 {
+        let [g] = run(DISH_GAIN, &[d, wave, r.aperture_efficiency]);
+        g
+    };
+    r.links
+        .iter()
+        .filter(|l| a.links.contains(&l.id))
+        .filter_map(|l| {
+            let far = match (l.distance_m, l.star_distances, a.star_distance_m) {
+                (Some(d), _, _) => d,
+                (None, Some(n), Some(d)) => n * d,
+                _ => return None,
+            };
+            let rate = |g: f64, d: f64| -> f64 {
+                let [bits] = run(
+                    LINK_RATE,
+                    &[
+                        l.send_w,
+                        g,
+                        l.far_gain,
+                        l.wavelength_m,
+                        d,
+                        l.noise_k,
+                        r.bit_energy_ratio,
+                    ],
+                );
+                bits
+            };
+            let bits_s = l.bits_s + l.bits_s_person * population;
+            let at_once = l.at_once.max(1);
+            let most_each = (l.most / at_once).max(1);
+            // The widest dish, as many as it takes: signals from several
+            // pointed the same way add as if they were one wide dish.
+            let widest = gain(l.most_dish_m, l.wavelength_m);
+            let each = (bits_s / rate(widest, far)).ceil();
+            if !each.is_finite() {
+                return None;
+            }
+            let each = each.clamp(1.0, f64::from(most_each));
+            // The narrowest that will do, by halving, so that whatever the
+            // blocks in force say is what is built.
+            let does = |d: f64| rate(each * gain(d, l.wavelength_m), far) >= bits_s;
+            let (mut lo, mut hi) = (l.least_dish_m, l.most_dish_m);
+            if does(lo) {
+                hi = lo;
+            } else if does(hi) {
+                for _ in 0..40 {
+                    let mid = 0.5 * (lo + hi);
+                    if does(mid) {
+                        hi = mid;
+                    } else {
+                        lo = mid;
+                    }
+                }
+            }
+            let whole = each * gain(hi, l.wavelength_m);
+            let carries_bits_s = rate(whole, far);
+            // A signal thins as the square of the way it has come.
+            let reach_m = far * sse_core::math::sqrt(carries_bits_s / bits_s);
+            Some(Link {
+                id: l.id.clone(),
+                says: l.says.clone(),
+                listens: l.listens,
+                distance_m: far,
+                bits_s,
+                carries_bits_s,
+                count: each as u32 * at_once,
+                at_once,
+                dish_m: hi,
+                reach_m,
+            })
+        })
+        .collect()
+}
+
 /// Each figure's block id; the lift's only where the base is held up by it.
 pub fn blocks(aloft: bool) -> BTreeMap<&'static str, &'static str> {
     let mut all = BTreeMap::from([
@@ -876,6 +1033,8 @@ pub fn blocks(aloft: bool) -> BTreeMap<&'static str, &'static str> {
         ("radiator_m2", sums::RADIATOR_AREA),
         ("wind_pa", WIND_PUSH),
         ("stores", RESERVE),
+        ("links", LINK_RATE),
+        ("dish_m", DISH_GAIN),
     ]);
     if aloft {
         all.insert("lift", FLOAT);

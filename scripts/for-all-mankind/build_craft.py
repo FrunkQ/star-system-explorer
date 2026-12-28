@@ -11,14 +11,18 @@ Usage: python3 -I scripts/for-all-mankind/build_craft.py [--check]
 """
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from forms_fam import LOOKS, OWN as OWN_FORMS, form_for, tidy  # noqa: E402
+
 ROOT = HERE.parent.parent
 OUT = ROOT / "store-packs" / "for-all-mankind-parts"
 NS = "fan.for-all-mankind-parts"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 WHITE, GREY, DARK, STEEL = "#D3D0C6", "#8A8E8D", "#4A4E53", "#686D72"
 BLACK, FOIL, RED, BLUE, OCHRE, SOVIET, HELIOS = "#26282B", "foil-gold", "#A8352A", "#33506E", "#B8792E", "#7E8A72", "#C8602C"
@@ -26,6 +30,47 @@ CREW = ["air", "people", "power"]
 OWN = {"base-dome", "nuclear-engine-k32", "plasma-engine", "methane-engine", "ion-engine-block", "photon-sail", "wheel-hub", "asteroid-rock", "elevator-anchor", "swept-wing"}
 FEED = ["propellant", "power"]
 H2 = "hydrogen"
+
+
+# --- what each craft's parts wear ----------------------------------------------------------------------------------------
+
+BASE = {}
+DRESSED = {}
+
+
+def base_parts():
+    """Every part a craft here may use, by its id: SSE4's own, the starship parts and this pack's (the spaceflight history parts have their looks already)."""
+    if not BASE:
+        for pack in ("packs/base-parts", "store-packs/starship-parts"):
+            BASE.update({p["id"]: p for p in json.loads((ROOT / pack / "pack.json").read_text(encoding="utf-8"))["provides"]["other"]["palette"]["parts"]})
+        BASE.update({p["id"]: p for p in parts()})
+    return BASE
+
+
+def dress(b):
+    """Give a craft's parts their own looks: a part with a form of its own (forms_fam.py) is the same part under a new id, its figures unchanged."""
+    for i, (day, row) in enumerate(b.rows):
+        base = base_parts().get(row["part"])
+        if not base:
+            continue
+        key, shape = row["key"], base["shape"]
+        L, R = row.get("length_m", shape["length_m"]), row.get("radius_m", shape["radius_m"])
+        look = next((k for k in (row.get("sym"), key, re.sub(r"-\d+$", "", key), re.sub(r"(-\d+)+$", "", key)) if k and k in LOOKS.get(b.slug, {})), key)
+        form = form_for(b.slug, look, base["id"], L, R, shape.get("span_m", 0) * R / shape["radius_m"])
+        if not form:
+            continue
+        same = json.dumps([base["id"], form], sort_keys=True)
+        if same not in DRESSED:
+            short = base["id"].split(".")[-1]
+            pid = f"{NS}.{b.slug}-{re.sub(r'(-[0-9]+)+$', '', look)}" if look in LOOKS.get(b.slug, {}) else f"{NS}.{short}"
+            taken, n, one = {p["id"] for p in DRESSED.values()} | set(BASE), 1, pid
+            while one in taken:
+                n += 1
+                one = f"{pid}-{n}"
+            name = f"{b.name.split(' (')[0].split(',')[0]}: {look.replace('-', ' ')}" if look in LOOKS.get(b.slug, {}) else f"{base['name']}, {L:g} m"
+            DRESSED[same] = {**base, "id": one, "name": name, "form": form}
+        b.rows[i] = (day, {k: v for k, v in {**row, "part": DRESSED[same]["id"]}.items() if k != "paint"})
+    return b
 
 
 # --- the supplementary components -----------------------------------------------------------------------------------
@@ -164,12 +209,15 @@ class Build:
         assert all(r.get("on") is None or r["on"] in keys for r in here), self.slug
         return here
 
-    def design(self, slug=None, name=None, about=None, day=None, year=None, crew=None):
+    def design(self, slug=None, name=None, about=None, day=None, year=None, crew=None, turns=None):
+        """`turns`: (turns a minute, metres from the axis to the wheel's floor) for one that turns as a whole for weight. It stands turning: a design's first state is the one it is in."""
         crew = self.crew if crew is None else crew
         name = name or self.name
         return {"format": "sse.design/1", "id": f"{NS}.{slug or self.slug}", "name": name, "class": self.cls, "about": about or self.about,
                 "made": {"build": {"format": "sse.build/1", "name": name, **({"fuels": self.fuels} if self.fuels else {}), **({"crew": crew} if crew else {}),
                                    **({"cargo_t": self.cargo_t} if self.cargo_t else {}), "parts": self.built(day)}},
+                **({"states": [{"id": "turning", "name": "Turning for weight", "spin": {"rpm": turns[0], "radius_m": turns[1]}, "to": [{"state": "still", "s": 1800}]},
+                               {"id": "still", "name": "Held still", "to": [{"state": "turning", "s": 1800}]}]} if turns else {}),
                 "year": year or self.year, **({"fit_out": {"crew": crew}} if crew else {})}
 
     def assembly(self):
@@ -822,7 +870,19 @@ def kuznetsov():
 # --- the pack -------------------------------------------------------------------------------------------------------
 
 def dump(doc):
-    return json.dumps(doc, indent=1, ensure_ascii=False) + "\n"
+    """Indented, but each part's form on a line of its own: they are long lists of numbers."""
+    forms = []
+
+    def hide(v):
+        if isinstance(v, dict):
+            if "form" in v and isinstance(v["form"], dict):
+                forms.append(json.dumps(v["form"], ensure_ascii=False, separators=(",", ":")))
+                v = {**v, "form": f"@form{len(forms) - 1}@"}
+            return {k: hide(x) for k, x in v.items()}
+        return [hide(x) for x in v] if isinstance(v, list) else v
+
+    text = json.dumps(hide(doc), indent=1, ensure_ascii=False) + "\n"
+    return re.sub(r'"@form(\d+)@"', lambda m: forms[int(m[1])], text)
 
 
 def launchers():
@@ -853,12 +913,17 @@ def build():
     ship_2 = ranger("ranger-2", "Ranger-2", "The second Ranger, with ion engines, which went out for Goldilocks in October 2003. The show has it turn a rock a kilometre long; ours is an honest ion ship, and could not.", True)
     single = [lsam(), sea_dragon(), pathfinder(), third_shuttle(), polaris_plane(), venera_7(), moonlab(), telescope(), msam(), sojourner_later(), mars_94(), korean_lander(), hyperion(), hermes(), unity(), hopper(), ship_1, ship_2, bradford(), landing_shuttle(), kosmos_1(), outer_probe(), soviet_mir()]
     grew = [phoenix(), space_port(), base_jamestown(), base_zvezda(), mine_bravo(), china_base(), happy_valley(), helios_1995(), chollima(), isn_base(), korolev(), elevator(), goldilocks(), kuznetsov(), sojourner()]
+    for s in single + [g for g in grew if g.cls != "site"]:
+        dress(s)
     designs = [s.design() for s in single]
     hotel, port, james, zvezda, bravo, china, happy, helios, *others, first_ship = grew
-    hotel_as = ("The hotel as it opened in 1992: one wheel, 137 m across, turning about three and a half times a minute for the weight of Mars or more, and solar panels 80 m long either side.")
+    hotel_as = ("The hotel as it opened in 1992: one wheel, 137 m across, turning about three and a half times a minute for nearly the weight of home, and solar panels 80 m long either side.")
+    # The floor is a little out from the middle of the wheel's tube. The hotel gives 0.92 of home's weight (the show: Earth's); the
+    # others give Mars's 0.38, which is ours: the show gives no figure we have found.
+    home, mars, port_mars = (3.5, 67.0), (2.25, 67.0), (2.68, 46.7)
     designs += [
-        hotel.design("polaris-hotel", "Polaris hotel", hotel_as, "1992-07-17", 1992, 40), hotel.design("phoenix-1994", "Phoenix, 1994", day="1994-10-15", year=1994), hotel.design("phoenix-2012", "Phoenix station, 2012", year=2012, crew=200),
-        port.design(), james.design("jamestown-1973", "Jamestown, 1973", day="1973-10-12", year=1973, crew=3), james.design("jamestown-1983", "Jamestown, 1983", day="1983-09-01", year=1983, crew=30), james.design("jamestown-1994", "Jamestown, 1994"),
+        hotel.design("polaris-hotel", "Polaris hotel", hotel_as, "1992-07-17", 1992, 40, turns=home), hotel.design("phoenix-1994", "Phoenix, 1994", day="1994-10-15", year=1994, turns=mars), hotel.design("phoenix-2012", "Phoenix station, 2012", year=2012, crew=200, turns=mars),
+        port.design(turns=port_mars), james.design("jamestown-1973", "Jamestown, 1973", day="1973-10-12", year=1973, crew=3), james.design("jamestown-1983", "Jamestown, 1983", day="1983-09-01", year=1983, crew=30), james.design("jamestown-1994", "Jamestown, 1994"),
         zvezda.design("zvezda-1974", "Zvezda, 1974", day="1974-08-15", year=1974, crew=3), zvezda.design("zvezda-1983", "Zvezda, 1983", day="1983-09-01"), bravo.design(), china.design(),
         happy.design("happy-valley-1995", "Happy Valley, 1995", day="1995-02-18", year=1995, crew=10), happy.design("happy-valley-2003", "Happy Valley, 2003", day="2003-10-07", year=2003, crew=300), happy.design("happy-valley-2012", "Happy Valley, 2012"),
         helios.design(), *(s.design() for s in others),
@@ -884,7 +949,7 @@ def build():
                         "Real craft and rocket stages: the Spaceflight history parts pack, from GCAT, Jonathan C. McDowell, CC BY 4.0."],
             "files": {"builds": "builds/"},
             "builds": {"assemblies": sorted(files)},
-            "palette": {"parts": parts()},
+            "palette": {"parts": [{**p, **({"form": tidy(OWN_FORMS[p["id"][len(NS) + 1:]]())} if p["id"][len(NS) + 1:] in OWN_FORMS else {})} for p in parts()] + list(DRESSED.values())},
             "designs": designs,
             "groups": groups(),
         }},

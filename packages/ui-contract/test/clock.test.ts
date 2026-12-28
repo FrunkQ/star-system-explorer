@@ -1,7 +1,7 @@
 // The session clock, sse.clock/2 (TP3): whole seconds everywhere, years only read from it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AHEAD_RATES, CLOCK_SCHEMA, ageYears, atAge, clockElapsed, clockFromSave, clockPace, clockRate, clockSaved, clockStarting, clockYears, fromYears, lookAhead, lookAt, makeNow, reopenAt, stepBy } from "../src/clock.ts";
+import { AHEAD_RATES, CLOCK_SCHEMA, ageYears, atAge, clockElapsed, clockFromSave, clockPace, clockRate, clockSaved, clockStarting, clockYears, fromYears, lookAhead, lookAt, makeNow, makeNowAt, reopenAt, stepBy } from "../src/clock.ts";
 import { PRESENT_S, fromPresent, sincePresent } from "../src/present.ts";
 import { YEAR_S } from "../src/intent.ts";
 
@@ -25,6 +25,20 @@ test("planning ahead winds at a day, a month or a year a second, and never looks
   assert.equal(lookAhead(c, -2, 1000), now, "no way back");
   assert.equal(lookAhead({ now_s: now, view_s: now - DAY }, 1, 0), now, "a time looked at before now starts from now");
   assert.equal(lookAhead({ now_s: now, view_s: now + DAY }, 1, 500), now + DAY + DAY / 2n, "it goes on from where it was let go");
+});
+
+test("making the date looked at the campaign's now takes that very second, though it is handed over in years", () => {
+  let out = 0;
+  for (let i = 0n; i < 200n; i++) {
+    const looked = lookAt(clockStarting(PRESENT_S), PRESENT_S + 480n + i);
+    const birth = PRESENT_S - AGE;
+    const yr = ageYears(looked.view_s, birth);
+    if (atAge(birth, yr) !== looked.view_s) out++;
+    assert.equal(makeNowAt(looked, birth, yr).now_s, looked.view_s);
+  }
+  assert.ok(out > 0, "the years alone would have been a second or more out");
+  const c = clockStarting(PRESENT_S);
+  assert.equal(makeNowAt(c, PRESENT_S - AGE, 5e9).now_s, atAge(PRESENT_S - AGE, 5e9), "any other age is worked out");
 });
 
 test("one-second steps stay distinct at the universe's present", () => {

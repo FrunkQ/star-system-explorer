@@ -36510,6 +36510,823 @@
         "format": "sse.formulas/1"
       },
       {
+        "about": "The light of a ship's engines in a vacuum (TV12): how hot the chamber, the bell and the exhaust are, how thick the exhaust is with glowing grains and how far they glow, and what a drive of light lets stray.",
+        "atoms": [
+          {
+            "constants": {
+              "k": "constants/k_B"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 2443.2171464406633,
+                  "gam": 1.3,
+                  "mp": 3.34764676512e-27,
+                  "tolerance": 1e-6,
+                  "v": 8093.0
+                }
+              ],
+              "explain": {
+                "curious": "A nuclear rocket burns nothing: it heats a light gas and lets it rush out. How fast it leaves tells how hot it was.",
+                "science": "Energy balance of a nozzle: η c_p T_c = v²/2, c_p = γ k / ((γ − 1) m)."
+              },
+              "formula": "T = (gam - 1) * mp * v * v / (2 * gam * k * eta)",
+              "inputs": {
+                "eta": {
+                  "kind": "jet.nozzle_share",
+                  "name": "share of the heat the nozzle turns to speed",
+                  "unit": "1"
+                },
+                "gam": {
+                  "kind": "jet.heat_ratio",
+                  "name": "heat capacity ratio of the exhaust gas",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "constant.k_B",
+                  "name": "Boltzmann constant",
+                  "unit": "J K-1"
+                },
+                "mp": {
+                  "kind": "fog.particle_mass",
+                  "name": "mass of one exhaust particle",
+                  "unit": "kg"
+                },
+                "v": {
+                  "kind": "fog.exhaust_speed",
+                  "name": "speed the exhaust leaves at",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How hot a heater must make its gas to throw it this fast",
+              "outputs": {
+                "T": {
+                  "kind": "jet.chamber_temperature",
+                  "name": "temperature of the gas in the chamber",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "text": "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651",
+                "where": "chapter 3 (ideal nozzle)"
+              }
+            },
+            "id": "sse.jet.heated_chamber",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "exhaust_speed"
+              },
+              {
+                "letter": "mp",
+                "port": "particle_mass"
+              },
+              {
+                "letter": "gam",
+                "port": "heat_ratio"
+              }
+            ],
+            "models": {
+              "eta": {
+                "grade": "assumed",
+                "source": "the share of the chamber's heat a wide nozzle in a vacuum turns to speed; NERVA's 2,360 K and 8.1 km/s give 0.78 with hydrogen at a heat capacity ratio of 1.3",
+                "value": 0.75
+              }
+            },
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "chamber_temperature"
+              }
+            ],
+            "positive": [
+              {
+                "port": "exhaust_speed",
+                "says": "speed the exhaust leaves at"
+              },
+              {
+                "port": "particle_mass",
+                "says": "mass of one exhaust particle"
+              },
+              {
+                "port": "heat_ratio",
+                "says": "heat capacity ratio of the exhaust gas"
+              }
+            ],
+            "references": [
+              "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley, chapter 3: an ideal nozzle turns the chamber's heat into exhaust speed, v² = 2 c_p (T_c − T_e) with c_p = γ k / ((γ − 1) m). https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651"
+            ],
+            "shown": "T_c = (γ − 1) m v² / (2 γ k η)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "k": "constants/k_B"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 961.2793052186762,
+                  "Tc": 3600.0,
+                  "gam": 1.2,
+                  "mp": 3.8192398610000005e-26,
+                  "tolerance": 1e-6,
+                  "v": 3383.3
+                }
+              ],
+              "explain": {
+                "curious": "The faster an exhaust leaves, the more of its heat has been spent on speed, so a good vacuum engine's exhaust comes out nearly dark.",
+                "science": "Energy balance of a nozzle: c_p (T_c − T_e) = v²/2."
+              },
+              "formula": "T = max(Tc - (gam - 1) * mp * v * v / (2 * gam * k), least * Tc)",
+              "inputs": {
+                "Tc": {
+                  "kind": "jet.chamber_temperature",
+                  "name": "temperature of the gas in the chamber",
+                  "unit": "K"
+                },
+                "gam": {
+                  "kind": "jet.heat_ratio",
+                  "name": "heat capacity ratio of the exhaust gas",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "constant.k_B",
+                  "name": "Boltzmann constant",
+                  "unit": "J K-1"
+                },
+                "least": {
+                  "kind": "jet.least_share",
+                  "name": "the coldest the gas leaves at, as a share of the chamber's temperature",
+                  "unit": "1"
+                },
+                "mp": {
+                  "kind": "fog.particle_mass",
+                  "name": "mass of one exhaust particle",
+                  "unit": "kg"
+                },
+                "v": {
+                  "kind": "fog.exhaust_speed",
+                  "name": "speed the exhaust leaves at",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How hot the exhaust still is as it leaves the bell",
+              "outputs": {
+                "T": {
+                  "kind": "jet.exit_temperature",
+                  "name": "temperature of the exhaust at the bell's lip",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "text": "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651",
+                "where": "chapter 3 (ideal nozzle)"
+              }
+            },
+            "id": "sse.jet.exit_temperature",
+            "inputs": [
+              {
+                "letter": "Tc",
+                "port": "chamber_temperature"
+              },
+              {
+                "letter": "v",
+                "port": "exhaust_speed"
+              },
+              {
+                "letter": "mp",
+                "port": "particle_mass"
+              },
+              {
+                "letter": "gam",
+                "port": "heat_ratio"
+              }
+            ],
+            "models": {
+              "least": {
+                "grade": "assumed",
+                "source": "no real bell cools its gas past about a tenth of the chamber's heat: it would have to be hundreds of times wider than its throat",
+                "value": 0.1
+              }
+            },
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "exit_temperature"
+              }
+            ],
+            "positive": [
+              {
+                "port": "chamber_temperature",
+                "says": "temperature of the gas in the chamber"
+              },
+              {
+                "port": "exhaust_speed",
+                "says": "speed the exhaust leaves at"
+              },
+              {
+                "port": "particle_mass",
+                "says": "mass of one exhaust particle"
+              },
+              {
+                "port": "heat_ratio",
+                "says": "heat capacity ratio of the exhaust gas"
+              }
+            ],
+            "references": [
+              "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley, chapter 3: an ideal nozzle turns the chamber's heat into exhaust speed, v² = 2 c_p (T_c − T_e) with c_p = γ k / ((γ − 1) m). https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651"
+            ],
+            "shown": "T_e = T_c − (γ − 1) m v² / (2 γ k)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "thrust",
+                "says": "the engine's thrust must be zero or more, got {}"
+              }
+            ],
+            "constants": {
+              "sigma": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 15.0,
+                  "F": 801000.0,
+                  "T": 1224.6178585806942,
+                  "tolerance": 1e-6,
+                  "v": 3383.3
+                }
+              ],
+              "explain": {
+                "curious": "Behind a big vacuum engine the bell itself glows. It has no other way to lose the heat the exhaust gives it.",
+                "science": "The share St of the jet power F v / 2 absorbed by the wall equals ε σ T⁴ A."
+              },
+              "formula": "T = min(limit, (St * F * v / (2 * eps * sigma * A)) ^ (1 / 4))",
+              "inputs": {
+                "A": {
+                  "kind": "jet.bell_area",
+                  "name": "area the bell sheds heat from",
+                  "unit": "m2"
+                },
+                "F": {
+                  "kind": "jet.thrust",
+                  "name": "the engine's thrust",
+                  "unit": "N"
+                },
+                "St": {
+                  "kind": "jet.heat_share",
+                  "name": "share of the jet's power the wall takes in",
+                  "unit": "1"
+                },
+                "eps": {
+                  "kind": "jet.wall_emissivity",
+                  "name": "how well the wall glows (1 is a perfect black body)",
+                  "unit": "1"
+                },
+                "limit": {
+                  "kind": "jet.wall_limit",
+                  "name": "the hottest a bell can be run",
+                  "unit": "K"
+                },
+                "sigma": {
+                  "kind": "constant.sigma_SB",
+                  "name": "Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                },
+                "v": {
+                  "kind": "fog.exhaust_speed",
+                  "name": "speed the exhaust leaves at",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How hot a bell gets that cools only by glowing",
+              "outputs": {
+                "T": {
+                  "kind": "jet.wall_temperature",
+                  "name": "temperature of the bell's wall",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1002/9783527618170",
+                "text": "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics",
+                "where": "the Stefan-Boltzmann law"
+              }
+            },
+            "id": "sse.jet.wall_temperature",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "thrust"
+              },
+              {
+                "letter": "v",
+                "port": "exhaust_speed"
+              },
+              {
+                "letter": "A",
+                "port": "bell_area"
+              }
+            ],
+            "models": {
+              "St": {
+                "grade": "assumed",
+                "source": "the share of the jet's power that reaches the bell past its cooled throat, about a thousandth: a stand-in set so that a kerosene vacuum engine's bell runs near 1,200 K, a dull red",
+                "value": 0.0012
+              },
+              "eps": {
+                "grade": "assumed",
+                "source": "a coated refractory wall's emissivity",
+                "value": 0.85
+              },
+              "limit": {
+                "grade": "assumed",
+                "source": "the hottest tungsten or rhenium is run at before it loses its strength; an engine that would be hotter must be cooled some other way down to this",
+                "value": 2700.0
+              }
+            },
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "wall_temperature"
+              }
+            ],
+            "positive": [
+              {
+                "port": "exhaust_speed",
+                "says": "speed the exhaust leaves at"
+              },
+              {
+                "port": "bell_area",
+                "says": "area the bell sheds heat from"
+              }
+            ],
+            "references": [
+              "Stefan-Boltzmann law: a surface of emissivity ε at temperature T sheds ε σ T⁴ per square metre (Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley). doi:10.1002/9783527618170",
+              "Back, L. H., Massier, P. F. and Gier, H. L. 1964, Convective heat transfer in a convergent-divergent nozzle, International Journal of Heat and Mass Transfer 7(5), 549-568: the heat reaching a bell is most at the throat and falls quickly past it. doi:10.1016/0017-9310(64)90052-3"
+            ],
+            "shown": "T = (St F v / (2 ε σ A))^¼",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "grain_share",
+                "says": "share of the exhaust's mass that is grains must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "grain_blocking",
+                "says": "light a grain stops, as a share of its own outline must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "thrust",
+                "says": "the engine's thrust must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 801000.0,
+                  "Q": 1.2,
+                  "R": 1.46,
+                  "a": 9.2e-8,
+                  "f": 0.0017,
+                  "r": 0.49,
+                  "rho": 1900.0,
+                  "s": 0.8922719889194384,
+                  "t": 0.2670722518879562,
+                  "tolerance": 1e-6,
+                  "v": 3383.3
+                }
+              ],
+              "explain": {
+                "curious": "Clear gas gives off little light. Soot and molten metal in it give off a great deal, which is why some exhausts blaze and others can hardly be seen.",
+                "science": "Column of grains across a uniform jet of mass flow F/v: τ = Q π a² n 2R, n = f (F/v) / (π R² v) / (4/3 π a³ ρ)."
+              },
+              "formula": "t = 3 * Q * f * F / (2 * pi * rho * a * v * v * R)\ns = 1 - exp(0 - t * slower * R / r)",
+              "inputs": {
+                "F": {
+                  "kind": "jet.thrust",
+                  "name": "the engine's thrust",
+                  "unit": "N"
+                },
+                "Q": {
+                  "kind": "jet.grain_blocking",
+                  "name": "light a grain stops, as a share of its own outline",
+                  "unit": "1"
+                },
+                "R": {
+                  "kind": "jet.exit_radius",
+                  "name": "radius of the bell's lip",
+                  "unit": "m"
+                },
+                "a": {
+                  "kind": "jet.grain_radius",
+                  "name": "radius of a grain",
+                  "unit": "m"
+                },
+                "f": {
+                  "kind": "jet.grain_share",
+                  "name": "share of the exhaust's mass that is grains",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "jet.throat_radius",
+                  "name": "radius of the throat",
+                  "unit": "m"
+                },
+                "rho": {
+                  "kind": "jet.grain_density",
+                  "name": "density of a grain",
+                  "unit": "kg m-3"
+                },
+                "slower": {
+                  "kind": "jet.speed_ratio",
+                  "name": "speed at the lip over speed at the throat",
+                  "unit": "1"
+                },
+                "v": {
+                  "kind": "fog.exhaust_speed",
+                  "name": "speed the exhaust leaves at",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How thick with grains an exhaust is, across the lip and in the throat",
+              "outputs": {
+                "s": {
+                  "kind": "jet.throat_share",
+                  "name": "light of the throat as a share of a black body's",
+                  "unit": "1"
+                },
+                "t": {
+                  "kind": "jet.exit_depth",
+                  "name": "optical depth looking across the lip",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651",
+                "where": "exhaust plumes, with mass flow F / v spread over the lip"
+              }
+            },
+            "id": "sse.jet.grain_depth",
+            "inputs": [
+              {
+                "letter": "f",
+                "port": "grain_share"
+              },
+              {
+                "letter": "a",
+                "port": "grain_radius"
+              },
+              {
+                "letter": "rho",
+                "port": "grain_density"
+              },
+              {
+                "letter": "Q",
+                "port": "grain_blocking"
+              },
+              {
+                "letter": "F",
+                "port": "thrust"
+              },
+              {
+                "letter": "v",
+                "port": "exhaust_speed"
+              },
+              {
+                "letter": "R",
+                "port": "exit_radius"
+              },
+              {
+                "letter": "r",
+                "port": "throat_radius"
+              }
+            ],
+            "models": {
+              "slower": {
+                "grade": "assumed",
+                "source": "how much slower the gas goes at the throat than at the lip, for a gas with a heat capacity ratio near 1.2 and a wide bell",
+                "value": 2.8
+              }
+            },
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "exit_depth"
+              },
+              {
+                "letter": "s",
+                "port": "throat_share"
+              }
+            ],
+            "positive": [
+              {
+                "port": "grain_radius",
+                "says": "radius of a grain"
+              },
+              {
+                "port": "grain_density",
+                "says": "density of a grain"
+              },
+              {
+                "port": "exhaust_speed",
+                "says": "speed the exhaust leaves at"
+              },
+              {
+                "port": "exit_radius",
+                "says": "radius of the bell's lip"
+              },
+              {
+                "port": "throat_radius",
+                "says": "radius of the throat"
+              }
+            ],
+            "references": [
+              "Plastinin, Y. et al. 2004, Atlas-III booster plume radiation (ESA SP-557, 39): soot at the nozzle exit about 0.17% of the exhaust's mass, grains about 92 nm in radius. https://ui.adsabs.harvard.edu/abs/2004ESASP.557E..39P/abstract",
+              "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley, chapter 3: an ideal nozzle turns the chamber's heat into exhaust speed, v² = 2 c_p (T_c − T_e) with c_p = γ k / ((γ − 1) m). https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651"
+            ],
+            "shown": "τ = 3 Q f F / (2 π ρ a v² R), s = 1 − exp(−τ (v / v_t) R / r)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "grain_heat",
+                "says": "heat to warm a kilogram of grains by a degree must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "grain_freezing",
+                "says": "heat a kilogram of grains gives up as it freezes must be zero or more, got {}"
+              }
+            ],
+            "constants": {
+              "sigma": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 1070000.0,
+                  "T": 2327.0,
+                  "a": 4.5e-6,
+                  "cg": 1800.0,
+                  "e": 0.3,
+                  "rho": 3000.0,
+                  "tolerance": 1e-6,
+                  "v": 2621.0,
+                  "x": 34.59237874546234
+                }
+              ],
+              "explain": {
+                "curious": "A grain thrown into space cools only by glowing, so the fire behind a rocket is as long as the time its grains take to go dark.",
+                "science": "m c_g dT/dt = −4 π a² ε σ T⁴; in Wien's tail the seen light falls by e when T falls by T² λ k / (h c). Freezing holds T until the latent heat is gone."
+              },
+              "formula": "x = v * rho * a * (H + cg * T * T * lam / c2) / (3 * e * sigma * T * T * T * T)",
+              "inputs": {
+                "H": {
+                  "kind": "jet.grain_freezing",
+                  "name": "heat a kilogram of grains gives up as it freezes",
+                  "unit": "J kg-1"
+                },
+                "T": {
+                  "kind": "jet.grain_temperature",
+                  "name": "temperature the grains leave at",
+                  "unit": "K"
+                },
+                "a": {
+                  "kind": "jet.grain_radius",
+                  "name": "radius of a grain",
+                  "unit": "m"
+                },
+                "c2": {
+                  "kind": "jet.radiation_constant",
+                  "name": "second radiation constant",
+                  "unit": "m K"
+                },
+                "cg": {
+                  "kind": "jet.grain_heat",
+                  "name": "heat to warm a kilogram of grains by a degree",
+                  "unit": "J kg-1 K-1"
+                },
+                "e": {
+                  "kind": "jet.grain_emissivity",
+                  "name": "how well a grain glows (1 is a perfect black body)",
+                  "unit": "1"
+                },
+                "lam": {
+                  "kind": "jet.seen_wavelength",
+                  "name": "wavelength the glow is watched at",
+                  "unit": "m"
+                },
+                "rho": {
+                  "kind": "jet.grain_density",
+                  "name": "density of a grain",
+                  "unit": "kg m-3"
+                },
+                "sigma": {
+                  "kind": "constant.sigma_SB",
+                  "name": "Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                },
+                "v": {
+                  "kind": "fog.exhaust_speed",
+                  "name": "speed the exhaust leaves at",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How far grains fly before their glow has faded",
+              "outputs": {
+                "x": {
+                  "kind": "jet.fade_length",
+                  "name": "distance flown before the glow is down to about a third",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1002/9783527618170",
+                "text": "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics",
+                "where": "the Stefan-Boltzmann law and Wien's tail of the Planck function"
+              }
+            },
+            "id": "sse.jet.grain_fade",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "exhaust_speed"
+              },
+              {
+                "letter": "a",
+                "port": "grain_radius"
+              },
+              {
+                "letter": "rho",
+                "port": "grain_density"
+              },
+              {
+                "letter": "cg",
+                "port": "grain_heat"
+              },
+              {
+                "letter": "H",
+                "port": "grain_freezing"
+              },
+              {
+                "letter": "e",
+                "port": "grain_emissivity"
+              },
+              {
+                "letter": "T",
+                "port": "grain_temperature"
+              }
+            ],
+            "models": {
+              "c2": {
+                "grade": "derived",
+                "source": "the second radiation constant, h c / k, from the exact SI values",
+                "value": 0.01438776877
+              },
+              "lam": {
+                "grade": "assumed",
+                "source": "the middle of the light the eye sees of a dull-hot body",
+                "value": 5.8e-7
+              }
+            },
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "fade_length"
+              }
+            ],
+            "positive": [
+              {
+                "port": "exhaust_speed",
+                "says": "speed the exhaust leaves at"
+              },
+              {
+                "port": "grain_radius",
+                "says": "radius of a grain"
+              },
+              {
+                "port": "grain_density",
+                "says": "density of a grain"
+              },
+              {
+                "port": "grain_emissivity",
+                "says": "how well a grain glows (1 is a perfect black body)"
+              },
+              {
+                "port": "grain_temperature",
+                "says": "temperature the grains leave at"
+              }
+            ],
+            "references": [
+              "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley: the Stefan-Boltzmann law and the Planck function. doi:10.1002/9783527618170"
+            ],
+            "shown": "x = v ρ a (H + c_g T² λ k / (h c)) / (3 ε σ T⁴)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "s": 0.0000233887877598069,
+                  "tolerance": 1e-6,
+                  "w": 0.000025984
+                }
+              ],
+              "explain": {
+                "curious": "A beam of light in empty space cannot be seen from the side. What gives the drive away is the little its mirror throws wide.",
+                "science": "Total integrated scatter of a smooth mirror of rms roughness σ at normal incidence."
+              },
+              "formula": "s = min(1, (4 * pi * rough / w) ^ 2)",
+              "inputs": {
+                "rough": {
+                  "kind": "jet.mirror_roughness",
+                  "name": "how rough the mirror is",
+                  "unit": "m"
+                },
+                "w": {
+                  "kind": "range.wavelength",
+                  "name": "wavelength of the drive's light",
+                  "unit": "m"
+                }
+              },
+              "name": "How much of a light drive's beam its own mirror scatters aside",
+              "outputs": {
+                "s": {
+                  "kind": "jet.stray_share",
+                  "name": "share of the light sent aside, out of the beam",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1364/JOSA.51.000123",
+                "text": "Bennett, H. E. and Porteus, J. O. 1961, Relation between surface roughness and specular reflectance at normal incidence, Journal of the Optical Society of America 51(2), 123",
+                "where": "the total light scattered by a slightly rough mirror"
+              }
+            },
+            "id": "sse.jet.mirror_stray",
+            "inputs": [
+              {
+                "letter": "w",
+                "port": "wavelength"
+              }
+            ],
+            "models": {
+              "rough": {
+                "grade": "assumed",
+                "source": "a well-kept large mirror's roughness, 10 nm: telescope mirrors are a few nanometres when new",
+                "value": 1e-8
+              }
+            },
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "stray_share"
+              }
+            ],
+            "positive": [
+              {
+                "port": "wavelength",
+                "says": "wavelength of the drive's light"
+              }
+            ],
+            "references": [
+              "Bennett, H. E. and Porteus, J. O. 1961, Relation between surface roughness and specular reflectance at normal incidence, Journal of the Optical Society of America 51(2), 123. doi:10.1364/JOSA.51.000123"
+            ],
+            "shown": "s = (4 π σ / λ)²",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "sse.jet",
+        "format": "sse.formulas/1"
+      },
+      {
         "about": "How aurorae shine (MF9 part 2b): the power that comes down from the star's wind or the planet's spin, how deep the electrons reach, and which lines get out before collisions put them out.",
         "atoms": [
           {
@@ -56767,6 +57584,610 @@
             ],
             "shown": "r = L M / (m + M)",
             "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "mass_near",
+                "says": "mass must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "mass_far",
+                "says": "mass must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "separation",
+                "says": "separation must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "gyration_near",
+                "says": "radius of gyration must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "gyration_far",
+                "says": "radius of gyration must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 450.0,
+                  "I": 9734000000.0,
+                  "K": 5.0,
+                  "M": 80000.0,
+                  "k": 10.0,
+                  "m": 120000.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Two ships on a long line are hard to turn and hard to stop: twice the distance apart is four times the effort.",
+                "science": "The parallel-axis theorem about the shared centre of mass: the two point terms add to the reduced mass times D squared, and each body keeps its own inertia m k squared."
+              },
+              "formula": "I = (if m + M <= 0 then 0 else m * M / (m + M) * D^2) + m * k^2 + M * K^2",
+              "inputs": {
+                "D": {
+                  "kind": "ship.cable_length",
+                  "name": "distance between the two centres of mass",
+                  "unit": "m"
+                },
+                "K": {
+                  "kind": "ship.gyration_radius",
+                  "name": "the other body's radius of gyration about its own centre",
+                  "unit": "m"
+                },
+                "M": {
+                  "kind": "ship.body_mass",
+                  "name": "the other body's mass",
+                  "unit": "kg"
+                },
+                "k": {
+                  "kind": "ship.gyration_radius",
+                  "name": "this body's radius of gyration about its own centre",
+                  "unit": "m"
+                },
+                "m": {
+                  "kind": "ship.body_mass",
+                  "name": "this body's mass",
+                  "unit": "kg"
+                }
+              },
+              "name": "How hard two joined bodies are to turn about their shared centre",
+              "outputs": {
+                "I": {
+                  "kind": "ship.turn_inertia",
+                  "name": "moment of inertia of the pair about its centre of mass",
+                  "unit": "kg m2"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 10 (rotational inertia and the parallel-axis theorem)"
+              }
+            },
+            "id": "sse.ship.pair_inertia",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "mass_near"
+              },
+              {
+                "letter": "M",
+                "port": "mass_far"
+              },
+              {
+                "letter": "D",
+                "port": "separation"
+              },
+              {
+                "letter": "k",
+                "port": "gyration_near"
+              },
+              {
+                "letter": "K",
+                "port": "gyration_far"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "I",
+                "port": "inertia"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 10: rotational inertia and the parallel-axis theorem. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "I = m M D² / (m + M) + m k² + M K²",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "spin_rate",
+                "says": "spin rate must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "inertia",
+                "says": "moment of inertia must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 1884955592.1538758,
+                  "I": 10000000000.0,
+                  "n": 0.03,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "What the thrusters have to put in to set ships turning, and take out again to stop them.",
+                "science": "L = I omega about a fixed axis, with omega = 2 pi n. Only an outside torque changes it: here, the ships' own thrusters."
+              },
+              "formula": "H = 2 * pi * n * I",
+              "inputs": {
+                "I": {
+                  "kind": "ship.turn_inertia",
+                  "name": "moment of inertia about the axis",
+                  "unit": "kg m2"
+                },
+                "n": {
+                  "kind": "station.spin_rate",
+                  "name": "turns a second",
+                  "unit": "Hz"
+                }
+              },
+              "name": "The angular momentum of a turning body",
+              "outputs": {
+                "H": {
+                  "kind": "ship.turn_momentum",
+                  "name": "angular momentum",
+                  "unit": "kg m2 s-1"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 11 (angular momentum of a rigid body, L = I omega)"
+              }
+            },
+            "id": "sse.ship.turn_momentum",
+            "inputs": [
+              {
+                "letter": "n",
+                "port": "spin_rate"
+              },
+              {
+                "letter": "I",
+                "port": "inertia"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "H",
+                "port": "momentum"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 11: angular momentum of a rigid body, L = I omega. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "H = 2π n I",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "mass_on",
+                "says": "a mass must be above zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "mass_held",
+                "says": "a mass must be above zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "apart",
+                "says": "the distance between them must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 59690260.418206066,
+                  "d": 40.0,
+                  "g": 5.0,
+                  "k": 15.0,
+                  "m": 300000.0,
+                  "n": 0.05,
+                  "q": 100000.0,
+                  "tolerance": 1e-9,
+                  "v": 12.566370614359172,
+                  "w": 0.05
+                }
+              ],
+              "explain": {
+                "curious": "Two ships that touch while turning keep all the turning they brought. If the second has matched the first, going round with it, nothing jerks and they carry on at the same rate. If it has not, the pair ends up slower.",
+                "science": "Each ship's own spin adds to the way they pass each other, which counts as the reduced mass at their distance. Divided by the pair's moment of inertia it gives the rate they turn at once joined."
+              },
+              "formula": "H = 2 * pi * (n * m * k^2 + w * q * g^2) + (if m + q <= 0 then 0 else m * q / (m + q)) * d * v",
+              "inputs": {
+                "d": {
+                  "kind": "ship.cable_length",
+                  "name": "distance between their centres of mass",
+                  "unit": "m"
+                },
+                "g": {
+                  "kind": "ship.gyration_radius",
+                  "name": "the second ship's radius of gyration about the axis",
+                  "unit": "m"
+                },
+                "k": {
+                  "kind": "ship.gyration_radius",
+                  "name": "the first ship's radius of gyration about the axis",
+                  "unit": "m"
+                },
+                "m": {
+                  "kind": "ship.body_mass",
+                  "name": "mass of the first ship",
+                  "unit": "kg"
+                },
+                "n": {
+                  "kind": "station.spin_rate",
+                  "name": "the first ship's turns a second",
+                  "unit": "Hz"
+                },
+                "q": {
+                  "kind": "ship.body_mass",
+                  "name": "mass of the second ship",
+                  "unit": "kg"
+                },
+                "v": {
+                  "kind": "ship.passing_speed",
+                  "name": "how fast the second goes sideways past the first, the way of the turn",
+                  "unit": "m s-1"
+                },
+                "w": {
+                  "kind": "station.spin_rate",
+                  "name": "the second ship's turns a second, the same way round",
+                  "unit": "Hz"
+                }
+              },
+              "name": "The angular momentum two ships bring to the moment they join",
+              "outputs": {
+                "H": {
+                  "kind": "ship.turn_momentum",
+                  "name": "angular momentum of the two about their shared centre of mass",
+                  "unit": "kg m2 s-1"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 11 (angular momentum of a system of particles)"
+              }
+            },
+            "id": "sse.ship.join_momentum",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "mass_on"
+              },
+              {
+                "letter": "k",
+                "port": "gyration_on"
+              },
+              {
+                "letter": "n",
+                "port": "spin_on"
+              },
+              {
+                "letter": "q",
+                "port": "mass_held"
+              },
+              {
+                "letter": "g",
+                "port": "gyration_held"
+              },
+              {
+                "letter": "w",
+                "port": "spin_held"
+              },
+              {
+                "letter": "d",
+                "port": "apart"
+              },
+              {
+                "letter": "v",
+                "port": "sideways_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "H",
+                "port": "momentum"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 11: angular momentum of a system of particles, and its conservation. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "H = 2π (n m k² + w q g²) + (m q / (m + q)) d v",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "momentum",
+                "says": "angular momentum must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "inertia",
+                "says": "moment of inertia must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 1884955592.1538758,
+                  "I": 40000000000.0,
+                  "n": 0.0075,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A skater with arms out turns slower. So do two ships: let out more line while they turn, and the turn slows by itself.",
+                "science": "With no outside torque I omega stays the same, so the rate falls as the moment of inertia grows, close to one over the distance squared for a long line."
+              },
+              "formula": "n = if I <= 0 then 0 else H / (2 * pi * I)",
+              "inputs": {
+                "H": {
+                  "kind": "ship.turn_momentum",
+                  "name": "angular momentum",
+                  "unit": "kg m2 s-1"
+                },
+                "I": {
+                  "kind": "ship.turn_inertia",
+                  "name": "moment of inertia about the axis",
+                  "unit": "kg m2"
+                }
+              },
+              "name": "How fast a body turns with the angular momentum it has",
+              "outputs": {
+                "n": {
+                  "kind": "station.spin_rate",
+                  "name": "turns a second",
+                  "unit": "Hz"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 11 (conservation of angular momentum)"
+              }
+            },
+            "id": "sse.ship.turn_rate",
+            "inputs": [
+              {
+                "letter": "H",
+                "port": "momentum"
+              },
+              {
+                "letter": "I",
+                "port": "inertia"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "n",
+                "port": "spin_rate"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 11: conservation of angular momentum. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "n = H / (2π I)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "mass_near",
+                "says": "mass must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "spin_rate",
+                "says": "spin rate must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "spin_radius",
+                "says": "radius must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 767460.4382287085,
+                  "m": 120000.0,
+                  "n": 0.03,
+                  "r": 180.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "The line has to pull each ship round, or it would fly off straight. Both ends feel the same pull, since the heavier ship swings the smaller circle.",
+                "science": "The centripetal force m omega^2 r. About a shared centre of mass m r = M R, so the tension is the same worked from either end. The line's own mass is left out."
+              },
+              "formula": "T = m * (2 * pi * n)^2 * r",
+              "inputs": {
+                "m": {
+                  "kind": "ship.body_mass",
+                  "name": "mass on the end of the line",
+                  "unit": "kg"
+                },
+                "n": {
+                  "kind": "station.spin_rate",
+                  "name": "turns a second",
+                  "unit": "Hz"
+                },
+                "r": {
+                  "kind": "station.spin_radius",
+                  "name": "its centre of mass's distance from the point it turns about",
+                  "unit": "m"
+                }
+              },
+              "name": "The pull in a line that holds a turning body",
+              "outputs": {
+                "T": {
+                  "kind": "ship.line_force",
+                  "name": "tension in the line",
+                  "unit": "N"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 6 (uniform circular motion, F = m v^2 / R)"
+              }
+            },
+            "id": "sse.ship.line_pull",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "mass_near"
+              },
+              {
+                "letter": "n",
+                "port": "spin_rate"
+              },
+              {
+                "letter": "r",
+                "port": "spin_radius"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "pull"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 6: uniform circular motion, F = m v^2 / R. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "T = m (2π n)² r",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "strength_for_weight",
+                "says": "strength for weight must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "line_density",
+                "says": "mass per metre must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 20830000.0,
+                  "S": 2083000.0,
+                  "tolerance": 1e-9,
+                  "u": 10.0
+                }
+              ],
+              "explain": {
+                "curious": "A stronger thread or a thicker one holds more: this is both at once, for a line of a given weight a metre.",
+                "science": "The breaking force is ultimate strength times cross-section; strength over density times density times cross-section is specific strength times mass per metre."
+              },
+              "formula": "F = S * u",
+              "inputs": {
+                "S": {
+                  "kind": "station.strength_need",
+                  "name": "the line's strength over its density",
+                  "unit": "J kg-1"
+                },
+                "u": {
+                  "kind": "ship.line_density",
+                  "name": "mass of a metre of the line",
+                  "unit": "kg m-1"
+                }
+              },
+              "name": "The most a line can hold",
+              "outputs": {
+                "F": {
+                  "kind": "ship.line_force",
+                  "name": "the pull at which the line parts",
+                  "unit": "N"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 12 (stress, strain and ultimate strength)"
+              }
+            },
+            "id": "sse.ship.line_strength",
+            "inputs": [
+              {
+                "letter": "S",
+                "port": "strength_for_weight"
+              },
+              {
+                "letter": "u",
+                "port": "line_density"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "strength"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 12: stress, strain and ultimate strength. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "F = S μ",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.ship",
@@ -72406,6 +73827,751 @@
             ],
             "shown": "s = v exp(−column / 2B), column = z (R − r) / ln(R / r), w = √(2 B g / R)",
             "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "closing_speed",
+                "says": "speed through the air must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_density_here",
+                "says": "density of the air here must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "face_area",
+                "says": "area the craft turns to the wind must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "righting_slope",
+                "says": "how hard the air swings it back must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "steering",
+                "says": "how quickly its own steering turns it back must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 19.5,
+                  "S": 300.0,
+                  "T": 1.9887791284936802,
+                  "h": 0.8998125390543636,
+                  "k": 0.2,
+                  "m": 111000.0,
+                  "o": 3.1593178031481703,
+                  "r": 0.6,
+                  "tolerance": 1e-12,
+                  "v": 300.0,
+                  "w": 1.0
+                },
+                {
+                  "L": 19.5,
+                  "S": 300.0,
+                  "T": 3.5807572282900346,
+                  "h": 0.675219446320054,
+                  "k": 0.2,
+                  "m": 111000.0,
+                  "o": 1.7547085453151698,
+                  "r": 0.0005,
+                  "tolerance": 1e-12,
+                  "v": 5000.0,
+                  "w": 1.0
+                },
+                {
+                  "L": 19.5,
+                  "S": 300.0,
+                  "T": 0.0,
+                  "h": 0.0,
+                  "k": 0.2,
+                  "m": 111000.0,
+                  "o": 0.0,
+                  "r": 0.0,
+                  "tolerance": 1e-12,
+                  "v": 300.0,
+                  "w": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "A craft in moving air is like a weathervane. Tip it, and the wind swings it back, past straight and back again. Thicker air and more speed make it swing faster; a heavy, long craft swings slowly.",
+                "science": "The turning push for a tilt θ is q S L k θ, with q = ρ v²/2. A uniform bar has inertia m L²/12, so the air alone swings it at ω² = 12 q S k / (m L). The craft's own steering adds w². The part the air does, A/ω², is how far a steady tilt of the wind turns it. The slope k is the craft's own and is given, not worked out from its shape."
+              },
+              "formula": "A = 6 * r * v * v * S * k / (m * L)\nW = w * w + A\no = sqrt(W)\nh = if W <= 0 then 0 else A / W\nT = if W <= 0 then 0 else 2 * pi / o",
+              "inputs": {
+                "L": {
+                  "kind": "flight.craft_length",
+                  "name": "how long the craft is",
+                  "unit": "m"
+                },
+                "S": {
+                  "kind": "flight.face_area",
+                  "name": "area the craft turns to the wind",
+                  "unit": "m2"
+                },
+                "k": {
+                  "kind": "flight.righting_slope",
+                  "name": "how hard the air swings it back, for each radian",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "ship.start_mass",
+                  "name": "mass of the craft",
+                  "unit": "kg"
+                },
+                "r": {
+                  "kind": "air.density",
+                  "name": "density of the air here",
+                  "unit": "kg m-3"
+                },
+                "v": {
+                  "kind": "flight.closing_speed",
+                  "name": "speed through the air",
+                  "unit": "m s-1"
+                },
+                "w": {
+                  "kind": "flight.steering_rate",
+                  "name": "how quickly its own steering turns it back",
+                  "unit": "s-1"
+                }
+              },
+              "name": "How the air swings a craft straight",
+              "outputs": {
+                "T": {
+                  "kind": "flight.swing_time",
+                  "name": "time of one swing there and back",
+                  "unit": "s"
+                },
+                "h": {
+                  "kind": "flight.air_share",
+                  "name": "share of its swing that is the air's doing",
+                  "unit": "1"
+                },
+                "o": {
+                  "kind": "flight.swing_rate",
+                  "name": "how quickly it swings",
+                  "unit": "s-1"
+                }
+              },
+              "source": {
+                "doi": "10.2514/3.57498",
+                "text": "Etkin 1981, Journal of Aircraft 18, 327",
+                "where": "rigid-body turning motion, for a uniform bar"
+              }
+            },
+            "id": "sse.flight.air_spring",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "closing_speed"
+              },
+              {
+                "letter": "r",
+                "port": "air_density_here"
+              },
+              {
+                "letter": "S",
+                "port": "face_area"
+              },
+              {
+                "letter": "L",
+                "port": "craft_length"
+              },
+              {
+                "letter": "m",
+                "port": "start_mass"
+              },
+              {
+                "letter": "k",
+                "port": "righting_slope"
+              },
+              {
+                "letter": "w",
+                "port": "steering"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "o",
+                "port": "swing_rate"
+              },
+              {
+                "letter": "h",
+                "port": "air_share"
+              },
+              {
+                "letter": "T",
+                "port": "swing_time"
+              }
+            ],
+            "positive": [
+              {
+                "port": "craft_length",
+                "says": "how long the craft is"
+              },
+              {
+                "port": "start_mass",
+                "says": "mass of the craft"
+              }
+            ],
+            "references": [
+              "Etkin, B. 1981, Turbulent wind and its effect on flight, Journal of Aircraft 18, 327: a craft as a rigid body on the air's spring, shaken by gusts. doi:10.2514/3.57498"
+            ],
+            "shown": "ω² = w² + 6 ρ v² S k / (m L)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "closing_speed",
+                "says": "speed through the air must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "swing_rate",
+                "says": "how quickly it swings must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 533.0,
+                  "F": 1.069435116388898,
+                  "o": 3.0,
+                  "tolerance": 1e-12,
+                  "v": 300.0,
+                  "z": 0.3
+                },
+                {
+                  "E": 20.0,
+                  "F": 0.11546637662333772,
+                  "o": 2.0,
+                  "tolerance": 1e-12,
+                  "v": 5000.0,
+                  "z": 0.3
+                },
+                {
+                  "E": 533.0,
+                  "F": 1.0,
+                  "o": 1.0,
+                  "tolerance": 1e-12,
+                  "v": 0.0,
+                  "z": 0.3
+                },
+                {
+                  "E": 533.0,
+                  "F": 0.0,
+                  "o": 0.0,
+                  "tolerance": 1e-12,
+                  "v": 10.0,
+                  "z": 0.3
+                }
+              ],
+              "explain": {
+                "curious": "Shake something slowly and it moves along with you. Shake it very fast and it hardly moves at all. A craft racing through small swirls of air shudders but keeps its line; a slow one is rolled by every swirl. In between, a craft that swings at the swirls' own pace moves more than they do.",
+                "science": "The shaking's likeness to itself dies away as exp(−t v/E), the time to cross one swirl. Put through a spring of rate ω and damping z, the root mean square of the answer over that of the shaking is F, from integrating the response over all frequencies. F goes to 1 for slow changes and falls as √(v/E) for fast ones with little damping."
+              },
+              "formula": "b = v / E\ns = o * o\nd = 2 * z * o\nF = if s <= 0 then 0 else sqrt(s * (1 + b / d) / (s + d * b + b * b))",
+              "inputs": {
+                "E": {
+                  "kind": "flight.eddy_size",
+                  "name": "length over which the shaking changes",
+                  "unit": "m"
+                },
+                "o": {
+                  "kind": "flight.swing_rate",
+                  "name": "how quickly it swings",
+                  "unit": "s-1"
+                },
+                "v": {
+                  "kind": "flight.closing_speed",
+                  "name": "speed through the air",
+                  "unit": "m s-1"
+                },
+                "z": {
+                  "kind": "flight.damping_share",
+                  "name": "how quickly a swing dies away: 1 is with no swing back",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of a shaking a craft follows",
+              "outputs": {
+                "F": {
+                  "kind": "flight.shaking_followed",
+                  "name": "share of the shaking it follows",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.2514/3.57498",
+                "text": "Etkin 1981, Journal of Aircraft 18, 327",
+                "where": "response of a rigid craft to turbulence; the closed form is worked out here"
+              }
+            },
+            "id": "sse.flight.shaking_followed",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "closing_speed"
+              },
+              {
+                "letter": "E",
+                "port": "eddy"
+              },
+              {
+                "letter": "o",
+                "port": "swing_rate"
+              },
+              {
+                "letter": "z",
+                "port": "damping"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "shaking_followed"
+              }
+            ],
+            "positive": [
+              {
+                "port": "eddy",
+                "says": "length over which the shaking changes"
+              },
+              {
+                "port": "damping",
+                "says": "how quickly a swing dies away"
+              }
+            ],
+            "references": [
+              "Dryden, H. L. 1943, A review of the statistical theory of turbulence, Quarterly of Applied Mathematics 1, 7: gusts whose likeness to themselves dies away with distance. doi:10.1090/qam/8209",
+              "Etkin, B. 1981, Turbulent wind and its effect on flight, Journal of Aircraft 18, 327: a craft as a rigid body on the air's spring, shaken by gusts. doi:10.2514/3.57498"
+            ],
+            "shown": "F² = ω²(1 + b/2zω) / (ω² + 2zωb + b²), b = v/E",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "closing_speed",
+                "says": "speed through the air must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_density_here",
+                "says": "density of the air here must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "face_area",
+                "says": "area the craft turns to the wind must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "gust",
+                "says": "speed of the gusts across its path must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "lift_slope",
+                "says": "sideways push of a gust must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "wake_shake",
+                "says": "share of the air's push that its own wake shakes it with must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_share",
+                "says": "share of its swing that is the air's doing must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "gusts_followed",
+                "says": "share of the gusts it follows must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "wake_followed",
+                "says": "share of its wake's shaking it follows must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 0.9,
+                  "J": 2.4459928559403172,
+                  "R": 0.024949199714014762,
+                  "S": 300.0,
+                  "W": 0.4,
+                  "a": 1.5,
+                  "c": 0.01,
+                  "g": 6.4,
+                  "h": 0.9,
+                  "k": 0.2,
+                  "m": 111000.0,
+                  "r": 0.6,
+                  "tolerance": 1e-12,
+                  "v": 300.0
+                },
+                {
+                  "B": 0.9,
+                  "J": 0.7297297297297297,
+                  "R": 0.018000000000000002,
+                  "S": 300.0,
+                  "W": 0.4,
+                  "a": 1.5,
+                  "c": 0.01,
+                  "g": 0.0,
+                  "h": 0.9,
+                  "k": 0.2,
+                  "m": 111000.0,
+                  "r": 0.6,
+                  "tolerance": 1e-12,
+                  "v": 300.0
+                },
+                {
+                  "B": 0.9,
+                  "J": 0.0,
+                  "R": 0.0,
+                  "S": 300.0,
+                  "W": 0.4,
+                  "a": 1.5,
+                  "c": 0.01,
+                  "g": 6.4,
+                  "h": 0.0,
+                  "k": 0.2,
+                  "m": 111000.0,
+                  "r": 0.0,
+                  "tolerance": 1e-12,
+                  "v": 300.0
+                }
+              ],
+              "explain": {
+                "curious": "A gust from the side changes where the wind seems to come from, so the craft swings to face it and is shoved across. The air it leaves churned up behind it shakes it as well. A heavy craft is jolted less than a light one of the same size.",
+                "science": "A gust g across the path tilts the wind by g over the whole speed; the craft turns by the share h that the air decides, times the part B of the gusts it can follow. Its wake pushes unevenly by a share c of q S, which tilts it by c/k. The two have nothing to do with each other, so they add as squares. The jolt is the same two pushes on its mass, felt whole. Both are root mean squares: about one moment in three goes further. The slopes and the wake's share stand for a blunt craft."
+              },
+              "formula": "s = v * v + g * g\nt = if s <= 0 then 0 else g / sqrt(s)\nx = t * B\ny = c / k * W\nR = h * sqrt(x * x + y * y)\nj = a * t\nJ = r * v * v / 2 * S / m * sqrt(j * j + c * c)",
+              "inputs": {
+                "B": {
+                  "kind": "flight.shaking_followed",
+                  "name": "share of the gusts it follows",
+                  "unit": "1"
+                },
+                "S": {
+                  "kind": "flight.face_area",
+                  "name": "area the craft turns to the wind",
+                  "unit": "m2"
+                },
+                "W": {
+                  "kind": "flight.shaking_followed",
+                  "name": "share of its wake's shaking it follows",
+                  "unit": "1"
+                },
+                "a": {
+                  "kind": "flight.lift_slope",
+                  "name": "sideways push of a gust, for each radian",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "flight.wake_shake",
+                  "name": "share of the air's push that its own wake shakes it with",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "flight.gust",
+                  "name": "speed of the gusts across its path",
+                  "unit": "m s-1"
+                },
+                "h": {
+                  "kind": "flight.air_share",
+                  "name": "share of its swing that is the air's doing",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "flight.righting_slope",
+                  "name": "how hard the air swings it back, for each radian",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "ship.start_mass",
+                  "name": "mass of the craft",
+                  "unit": "kg"
+                },
+                "r": {
+                  "kind": "air.density",
+                  "name": "density of the air here",
+                  "unit": "kg m-3"
+                },
+                "v": {
+                  "kind": "flight.closing_speed",
+                  "name": "speed through the air",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How rough air rocks and jolts a craft",
+              "outputs": {
+                "J": {
+                  "kind": "flight.jolt",
+                  "name": "how hard it is usually jolted",
+                  "unit": "m s-2"
+                },
+                "R": {
+                  "kind": "flight.rock",
+                  "name": "how far it usually rocks either way, in radians",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.2514/3.57498",
+                "text": "Etkin 1981, Journal of Aircraft 18, 327",
+                "where": "gusts as a change in the direction of the wind it meets"
+              }
+            },
+            "id": "sse.flight.rough_ride",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "closing_speed"
+              },
+              {
+                "letter": "r",
+                "port": "air_density_here"
+              },
+              {
+                "letter": "S",
+                "port": "face_area"
+              },
+              {
+                "letter": "m",
+                "port": "start_mass"
+              },
+              {
+                "letter": "g",
+                "port": "gust"
+              },
+              {
+                "letter": "a",
+                "port": "lift_slope"
+              },
+              {
+                "letter": "c",
+                "port": "wake_shake"
+              },
+              {
+                "letter": "k",
+                "port": "righting_slope"
+              },
+              {
+                "letter": "h",
+                "port": "air_share"
+              },
+              {
+                "letter": "B",
+                "port": "gusts_followed"
+              },
+              {
+                "letter": "W",
+                "port": "wake_followed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "R",
+                "port": "rock"
+              },
+              {
+                "letter": "J",
+                "port": "jolt"
+              }
+            ],
+            "positive": [
+              {
+                "port": "start_mass",
+                "says": "mass of the craft"
+              },
+              {
+                "port": "righting_slope",
+                "says": "how hard the air swings it back"
+              }
+            ],
+            "references": [
+              "Etkin, B. 1981, Turbulent wind and its effect on flight, Journal of Aircraft 18, 327: a craft as a rigid body on the air's spring, shaken by gusts. doi:10.2514/3.57498"
+            ],
+            "shown": "R = h √((B g/√(v²+g²))² + (W c/k)²), J = (ρ v² S / 2m) √((a g/√(v²+g²))² + c²)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "acceleration",
+                "says": "steady push on the craft must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "jolt",
+                "says": "how hard it is usually jolted must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "heating",
+                "says": "heat reaching its skin must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 30.0,
+                  "H": 100000.0,
+                  "J": 2.0,
+                  "Q": 1000000.0,
+                  "U": 0.5,
+                  "X": 60.0,
+                  "Y": 0.03333333333333333,
+                  "tolerance": 1e-12
+                },
+                {
+                  "A": 1.0,
+                  "H": 500000.0,
+                  "J": 0.0,
+                  "Q": 1000000.0,
+                  "U": 0.5,
+                  "X": 60.0,
+                  "Y": 0.0,
+                  "tolerance": 1e-12
+                }
+              ],
+              "explain": {
+                "curious": "Any push on a ship, from engines, air or a hard turn, squeezes its frame. This says how much of what it can take is being used. As that climbs and falls, the joints rub and the metal creaks.",
+                "science": "The steady push over the hardest push the craft is built for, or the heat on its skin over the most that is built for, whichever is nearer its limit. The jolt is the unsteady part of the push over the same limit. It does not ask what makes the push, so it serves an engine burn or a turn as well as a landing. Past 1 the craft is beyond its rating."
+              },
+              "formula": "p = A / X\nh = H / Q\nU = if p > h then p else h\nY = J / X",
+              "inputs": {
+                "A": {
+                  "kind": "flight.acceleration",
+                  "name": "steady push on the craft",
+                  "unit": "m s-2"
+                },
+                "H": {
+                  "kind": "flight.heating",
+                  "name": "heat reaching its skin",
+                  "unit": "W m-2"
+                },
+                "J": {
+                  "kind": "flight.jolt",
+                  "name": "how hard it is usually jolted",
+                  "unit": "m s-2"
+                },
+                "Q": {
+                  "kind": "flight.heating_limit",
+                  "name": "most heat its skin is built to bear",
+                  "unit": "W m-2"
+                },
+                "X": {
+                  "kind": "flight.acceleration_limit",
+                  "name": "hardest push it is built to bear",
+                  "unit": "m s-2"
+                }
+              },
+              "name": "How near a hull is to its limits",
+              "outputs": {
+                "U": {
+                  "kind": "flight.hull_load",
+                  "name": "share of what it can bear that it bears now",
+                  "unit": "1"
+                },
+                "Y": {
+                  "kind": "flight.hull_load",
+                  "name": "what a usual jolt adds to that, either way",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "NASA-STD-5001B, Structural Design and Test Factors of Safety for Spaceflight Hardware",
+                "url": "https://standards.nasa.gov/standard/nasa/nasa-std-5001",
+                "where": "the idea of a rating; the share itself is a definition"
+              }
+            },
+            "id": "sse.flight.hull_load",
+            "inputs": [
+              {
+                "letter": "A",
+                "port": "acceleration"
+              },
+              {
+                "letter": "J",
+                "port": "jolt"
+              },
+              {
+                "letter": "X",
+                "port": "acceleration_limit"
+              },
+              {
+                "letter": "H",
+                "port": "heating"
+              },
+              {
+                "letter": "Q",
+                "port": "heating_limit"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "U",
+                "port": "hull_load"
+              },
+              {
+                "letter": "Y",
+                "port": "hull_jolt"
+              }
+            ],
+            "positive": [
+              {
+                "port": "acceleration_limit",
+                "says": "hardest push it is built to bear"
+              },
+              {
+                "port": "heating_limit",
+                "says": "most heat its skin is built to bear"
+              }
+            ],
+            "references": [
+              "NASA-STD-5001B, Structural Design and Test Factors of Safety for Spaceflight Hardware: a structure is judged against the most it is designed to carry. https://standards.nasa.gov/standard/nasa/nasa-std-5001"
+            ],
+            "shown": "U = max(a/a_max, H/H_max), Y = j/a_max",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.flight",
@@ -82582,6 +84748,1385 @@
         ],
         "family": "sse.base",
         "format": "sse.formulas/1"
+      },
+      {
+        "about": "Physics blocks whose maths is a formula: a rocket's climb from its pad to orbit (track LP). The rocket's figures come from its own design and the air and gravity from the world it stands on; crates/sse-nav/src/ascent.rs runs the blocks step by step.",
+        "atoms": [
+          {
+            "constants": {
+              "p0": "sheet/atm"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 6733076.733283987,
+                  "S": 6720000.0,
+                  "V": 7720000.0,
+                  "p": 100000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "F": 7473269.183320996,
+                  "S": 6720000.0,
+                  "V": 7720000.0,
+                  "p": 25000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "F": 0.0,
+                  "S": 490000.0,
+                  "V": 1030000.0,
+                  "p": 9200000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "F": 1030000.0,
+                  "S": 1030000.0,
+                  "V": 1030000.0,
+                  "p": 0.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Air presses back on the mouth of a rocket's nozzle. As the rocket climbs that push fades, so the same engine gets stronger. On a world with very thick air it may not push at all.",
+                "science": "The momentum of the jet and the pressure at its exit are the engine's own; only −p A_exit depends on the air. The ground thrust is the one quoted at one atmosphere. The two quoted thrusts give A_exit, so the thrust is a straight line in p. A nozzle in air far thicker than it was made for pulls away from its walls and does a little better than this; that is left out, and the thrust stops at zero."
+              },
+              "formula": "F = max(0, V - (V - S) * p / p0)",
+              "inputs": {
+                "S": {
+                  "kind": "ship.thrust",
+                  "name": "thrust on the test stand",
+                  "unit": "N"
+                },
+                "V": {
+                  "kind": "ship.thrust",
+                  "name": "thrust with no air",
+                  "unit": "N"
+                },
+                "p": {
+                  "kind": "launch.air_pressure",
+                  "name": "pressure of the air around the nozzle",
+                  "unit": "Pa"
+                },
+                "p0": {
+                  "kind": "constant.atm",
+                  "name": "one standard atmosphere, the air engines are tested in",
+                  "unit": "Pa"
+                }
+              },
+              "name": "How hard a rocket engine pushes in the air around it",
+              "outputs": {
+                "F": {
+                  "kind": "ship.thrust",
+                  "name": "thrust in this air",
+                  "unit": "N"
+                }
+              },
+              "source": {
+                "text": "Sutton and Biblarz 2017, Rocket Propulsion Elements",
+                "url": "https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651",
+                "where": "section 2.2, thrust"
+              }
+            },
+            "id": "sse.launch.thrust_in_air",
+            "inputs": [
+              {
+                "letter": "V",
+                "port": "vacuum_thrust"
+              },
+              {
+                "letter": "S",
+                "port": "ground_thrust"
+              },
+              {
+                "letter": "p",
+                "port": "air_pressure"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "thrust"
+              }
+            ],
+            "references": [
+              "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edition, Wiley, chapters 2 to 4: thrust with the outside air's pressure on the nozzle, and the flight of a rocket. https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651"
+            ],
+            "shown": "F = F_vac − (F_vac − F_ground) p/p₀",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 0.029,
+                  "T": 290.0,
+                  "a": 341.4150705681229,
+                  "c": 1000.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "M": 0.0434,
+                  "T": 210.0,
+                  "a": 233.26883936216564,
+                  "c": 735.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "M": 0.0278,
+                  "T": 94.0,
+                  "a": 198.49723353032883,
+                  "c": 1044.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Sound goes faster in warm light air and slower in cold heavy air. A rocket passing that speed makes a bang.",
+                "science": "An ideal gas with steady heat capacities, for the Mach number of a climb. What each gas's molecules hold back at each pitch is the sound blocks' work, not needed here."
+              },
+              "formula": "s = R / M\na = if c <= s then 0 else sqrt(c / (c - s) * s * T)",
+              "inputs": {
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "mean molar mass of the air",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "the gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "T": {
+                  "kind": "atmosphere.temperature",
+                  "name": "temperature of the air",
+                  "unit": "K"
+                },
+                "c": {
+                  "kind": "launch.air_heat_capacity",
+                  "name": "heat to warm a kilogram of the air by one kelvin at steady pressure",
+                  "unit": "J kg-1 K-1"
+                }
+              },
+              "name": "How fast sound goes in the air a rocket climbs through",
+              "outputs": {
+                "a": {
+                  "kind": "sound.speed",
+                  "name": "speed of sound there",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Anderson 2016, Introduction to Flight",
+                "url": "https://www.mheducation.com/highered/product/introduction-flight-anderson.html",
+                "where": "chapter 4"
+              }
+            },
+            "id": "sse.launch.sound_speed",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "M",
+                "port": "molar_mass"
+              },
+              {
+                "letter": "c",
+                "port": "heat_capacity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "sound_speed"
+              }
+            ],
+            "references": [
+              "Anderson, J. D. 2016, Introduction to Flight, 8th edition, McGraw-Hill, chapters 4 and 8: dynamic pressure, Mach number, and motion over a round world. https://www.mheducation.com/highered/product/introduction-flight-anderson.html"
+            ],
+            "shown": "a = √(γ R T/M), γ = c_p/(c_p − R/M)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 18895680.0,
+                  "M": 1.8305084745762712,
+                  "a": 295.0,
+                  "q": 34992.0,
+                  "rho": 0.24,
+                  "tolerance": 1e-6,
+                  "v": 540.0
+                },
+                {
+                  "H": 600000.0,
+                  "M": 0.29411764705882354,
+                  "a": 340.0,
+                  "q": 6000.0,
+                  "rho": 1.2,
+                  "tolerance": 1e-6,
+                  "v": 100.0
+                },
+                {
+                  "H": 0.0,
+                  "M": 0.0,
+                  "a": 0.0,
+                  "q": 0.0,
+                  "rho": 0.0,
+                  "tolerance": 1e-6,
+                  "v": 1700.0
+                }
+              ],
+              "explain": {
+                "curious": "The push of the air grows with speed but fades as the air thins. A climbing rocket feels it most a minute or so after it leaves, and then it is through the worst.",
+                "science": "The dynamic pressure, the Mach number, and the flow of kinetic energy on a face. High up, where molecules strike one at a time, all of that energy reaches the skin; it is the usual test for when a nose cone can be dropped (about 1135 W/m²)."
+              },
+              "formula": "q = rho * v * v / 2\nM = if a <= 0 then 0 else v / a\nH = q * v",
+              "inputs": {
+                "a": {
+                  "kind": "sound.speed",
+                  "name": "speed of sound there",
+                  "unit": "m s-1"
+                },
+                "rho": {
+                  "kind": "air.density",
+                  "name": "density of the air",
+                  "unit": "kg m-3"
+                },
+                "v": {
+                  "kind": "launch.air_speed",
+                  "name": "speed through the air",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How hard the air pushes on something flying through it",
+              "outputs": {
+                "H": {
+                  "kind": "launch.free_heating",
+                  "name": "energy the air brings to each square metre met head on",
+                  "unit": "W m-2"
+                },
+                "M": {
+                  "kind": "launch.mach",
+                  "name": "speed over the speed of sound",
+                  "unit": "1"
+                },
+                "q": {
+                  "kind": "launch.dynamic_pressure",
+                  "name": "push of the air on each square metre met head on",
+                  "unit": "Pa"
+                }
+              },
+              "source": {
+                "text": "Anderson 2016, Introduction to Flight",
+                "url": "https://www.mheducation.com/highered/product/introduction-flight-anderson.html",
+                "where": "chapter 4"
+              }
+            },
+            "id": "sse.launch.air_push",
+            "inputs": [
+              {
+                "letter": "rho",
+                "port": "air_density"
+              },
+              {
+                "letter": "v",
+                "port": "air_speed"
+              },
+              {
+                "letter": "a",
+                "port": "sound_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "q",
+                "port": "dynamic_pressure"
+              },
+              {
+                "letter": "M",
+                "port": "mach"
+              },
+              {
+                "letter": "H",
+                "port": "free_heating"
+              }
+            ],
+            "references": [
+              "Anderson, J. D. 2016, Introduction to Flight, 8th edition, McGraw-Hill, chapters 4 and 8: dynamic pressure, Mach number, and motion over a round world. https://www.mheducation.com/highered/product/introduction-flight-anderson.html"
+            ],
+            "shown": "q = ½ ρ v², M = v/a, H = ½ ρ v³",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "N": 0.04988916982524373,
+                  "a": 0.0,
+                  "b": 3.9,
+                  "d": 10.06,
+                  "i": 0.5,
+                  "j": 1.69,
+                  "l": 3.4,
+                  "tolerance": 1e-6
+                },
+                {
+                  "N": 0.07429833725647257,
+                  "a": 6.6,
+                  "b": 10.06,
+                  "d": 10.06,
+                  "i": 0.5,
+                  "j": 1.69,
+                  "l": 5.6,
+                  "tolerance": 1e-6
+                },
+                {
+                  "N": 0.0674058465543368,
+                  "a": 0.0,
+                  "b": 3.7,
+                  "d": 3.7,
+                  "i": 0.5,
+                  "j": 1.69,
+                  "l": 9.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "A rocket meets the air with every place it grows wider, not only its tip. A gentle taper slips through. A blunt one shoves.",
+                "science": "The nose term of a first drag estimate reads the half-angle of the nose. A rocket made of stages widens in several places, so the term is taken for each taper at its own half-angle and shared by the face it adds. The tapers are taken as strangers to each other: one in the wake of another truly feels a little less."
+              },
+              "formula": "N = exp(j * ln(atan2(i * (b - a), l))) * (b * b - a * a) / (d * d)",
+              "inputs": {
+                "a": {
+                  "kind": "launch.body_width",
+                  "name": "width where the taper begins, 0 at a point",
+                  "unit": "m"
+                },
+                "b": {
+                  "kind": "launch.body_width",
+                  "name": "width where the taper ends",
+                  "unit": "m"
+                },
+                "d": {
+                  "kind": "launch.body_width",
+                  "name": "greatest width of the rocket",
+                  "unit": "m"
+                },
+                "i": {
+                  "kind": "model.nose_half",
+                  "name": "half a width",
+                  "unit": "1"
+                },
+                "j": {
+                  "kind": "model.nose_power",
+                  "name": "how fast a sharper taper cuts the wave",
+                  "unit": "1"
+                },
+                "l": {
+                  "kind": "launch.body_length",
+                  "name": "length of the taper",
+                  "unit": "m"
+                }
+              },
+              "name": "How much of a shock wave a rocket's taper makes",
+              "outputs": {
+                "N": {
+                  "kind": "launch.nose_shape",
+                  "name": "this taper's share of the nose wave",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.2514/4.869082",
+                "text": "Fleeman 2012, Missile Design and System Engineering",
+                "where": "chapter 2, body drag"
+              }
+            },
+            "id": "sse.launch.nose_shape",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "narrow_width"
+              },
+              {
+                "letter": "b",
+                "port": "wide_width"
+              },
+              {
+                "letter": "l",
+                "port": "taper_length"
+              },
+              {
+                "letter": "d",
+                "port": "body_width"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "N",
+                "port": "nose_shape"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.5,
+                "description": "half a width",
+                "letter": "i",
+                "param": "nose_half",
+                "range": [
+                  0.1,
+                  1.0
+                ]
+              },
+              {
+                "default": 1.69,
+                "description": "how fast a sharper taper cuts the wave",
+                "letter": "j",
+                "param": "nose_power",
+                "range": [
+                  1.0,
+                  2.5
+                ]
+              }
+            ],
+            "references": [
+              "Fleeman, E. L. 2012, Missile Design and System Engineering, AIAA Education Series, chapter 2: first estimates of a body's drag at no angle to the air, as the sum of nose wave, skin friction and base. doi:10.2514/4.869082"
+            ],
+            "shown": "N = atan(½ (b − a)/l)^1.69 (b² − a²)/d²",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 0.09915782922742702,
+                  "M": 0.5,
+                  "b": 0.25,
+                  "c": 0.12,
+                  "d": 10.1,
+                  "e": 0.13,
+                  "f": 0.7,
+                  "g": 1.59,
+                  "h": 1.83,
+                  "k": 0.0906,
+                  "l": 110.6,
+                  "n": 0.13,
+                  "q": 10000.0,
+                  "r": 0.8,
+                  "s": 1.2,
+                  "tolerance": 1e-6,
+                  "z": 1.0
+                },
+                {
+                  "C": 0.3120308776566759,
+                  "M": 1.0,
+                  "b": 0.25,
+                  "c": 0.12,
+                  "d": 10.1,
+                  "e": 0.13,
+                  "f": 0.7,
+                  "g": 1.59,
+                  "h": 1.83,
+                  "k": 0.0906,
+                  "l": 110.6,
+                  "n": 0.13,
+                  "q": 25000.0,
+                  "r": 0.8,
+                  "s": 1.2,
+                  "tolerance": 1e-6,
+                  "z": 1.0
+                },
+                {
+                  "C": 0.3585283701845498,
+                  "M": 2.0,
+                  "b": 0.25,
+                  "c": 0.12,
+                  "d": 10.1,
+                  "e": 0.13,
+                  "f": 0.7,
+                  "g": 1.59,
+                  "h": 1.83,
+                  "k": 0.0906,
+                  "l": 110.6,
+                  "n": 0.13,
+                  "q": 35000.0,
+                  "r": 0.8,
+                  "s": 1.2,
+                  "tolerance": 1e-6,
+                  "z": 1.0
+                },
+                {
+                  "C": 0.12,
+                  "M": 0.0,
+                  "b": 0.25,
+                  "c": 0.12,
+                  "d": 3.0,
+                  "e": 0.13,
+                  "f": 0.0,
+                  "g": 1.59,
+                  "h": 1.83,
+                  "k": 0.0906,
+                  "l": 30.0,
+                  "n": 0.1,
+                  "q": 0.0,
+                  "r": 0.8,
+                  "s": 1.2,
+                  "tolerance": 1e-6,
+                  "z": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "A long thin rocket slips through the air. Its skin rubs, its blunt tail pulls, and past the speed of sound its nose pushes a shock wave ahead of it. Burning engines fill the tail and take most of that pull away.",
+                "science": "First-estimate sums for a round body with no angle to the air. The friction term is dimensional; its constant here takes SI units. The nose term holds above the speed of sound, so it is brought in smoothly between the two Mach numbers given: that blend is ours. Fins, fairings and pipes on the outside are not counted, so a real rocket drags somewhat more."
+              },
+              "formula": "F = if q <= 0 or M <= 0 then 0 else k * l / d * exp(ln(M * z / (q * l)) / 5)\nB = (if M > 1 then b / M else c + e * M * M) * (1 - f)\nx = clamp((M - r) / (s - r), 0, 1)\nX = max(M, s)\nW = x * x * (3 - 2 * x) * (g + h / (X * X)) * n\nC = F + B + W",
+              "inputs": {
+                "M": {
+                  "kind": "launch.mach",
+                  "name": "speed over the speed of sound",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "model.base_fast",
+                  "name": "base drag above the speed of sound",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "model.base_slow",
+                  "name": "base drag at low speed",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "launch.body_width",
+                  "name": "width of the rocket",
+                  "unit": "m"
+                },
+                "e": {
+                  "kind": "model.base_rise",
+                  "name": "rise of the base drag",
+                  "unit": "1"
+                },
+                "f": {
+                  "kind": "launch.base_filled",
+                  "name": "share of the base that burning engines fill",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "model.wave_strong",
+                  "name": "nose wave at high Mach number",
+                  "unit": "1"
+                },
+                "h": {
+                  "kind": "model.wave_near",
+                  "name": "extra nose wave near the speed of sound",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "model.friction",
+                  "name": "skin friction",
+                  "unit": "1"
+                },
+                "l": {
+                  "kind": "launch.body_length",
+                  "name": "length of the rocket",
+                  "unit": "m"
+                },
+                "n": {
+                  "kind": "launch.nose_shape",
+                  "name": "its tapers' shares of the nose wave, added",
+                  "unit": "1"
+                },
+                "q": {
+                  "kind": "launch.dynamic_pressure",
+                  "name": "push of the air on each square metre",
+                  "unit": "Pa"
+                },
+                "r": {
+                  "kind": "model.wave_begins",
+                  "name": "Mach number the wave begins at",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "model.wave_full",
+                  "name": "Mach number the wave is whole at",
+                  "unit": "1"
+                },
+                "z": {
+                  "kind": "model.friction_scale",
+                  "name": "push times length the friction is quoted at",
+                  "unit": "N m-1"
+                }
+              },
+              "name": "How much the air drags on a rocket's body",
+              "outputs": {
+                "C": {
+                  "kind": "launch.drag_coefficient",
+                  "name": "drag over the air's push on the body's face",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.2514/4.869082",
+                "text": "Fleeman 2012, Missile Design and System Engineering",
+                "where": "chapter 2, body drag"
+              }
+            },
+            "id": "sse.launch.rocket_drag",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "mach"
+              },
+              {
+                "letter": "q",
+                "port": "dynamic_pressure"
+              },
+              {
+                "letter": "l",
+                "port": "body_length"
+              },
+              {
+                "letter": "d",
+                "port": "body_width"
+              },
+              {
+                "letter": "n",
+                "port": "nose_shape"
+              },
+              {
+                "letter": "f",
+                "port": "base_filled"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "C",
+                "port": "drag_coefficient"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.0906,
+                "description": "skin friction of a rough, fully stirred skin (0.053 with q in lb/ft² and length in ft)",
+                "letter": "k",
+                "param": "friction",
+                "range": [
+                  0.0,
+                  0.5
+                ]
+              },
+              {
+                "default": 1.0,
+                "description": "push times length the friction is quoted at, N/m",
+                "letter": "z",
+                "param": "friction_scale",
+                "range": [
+                  0.001,
+                  1000.0
+                ]
+              },
+              {
+                "default": 0.25,
+                "description": "base drag above the speed of sound, times the Mach number",
+                "letter": "b",
+                "param": "base_fast",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.12,
+                "description": "base drag at low speed",
+                "letter": "c",
+                "param": "base_slow",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.13,
+                "description": "rise of the base drag towards the speed of sound",
+                "letter": "e",
+                "param": "base_rise",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "default": 1.59,
+                "description": "nose wave drag at high Mach number",
+                "letter": "g",
+                "param": "wave_strong",
+                "range": [
+                  0.0,
+                  5.0
+                ]
+              },
+              {
+                "default": 1.83,
+                "description": "extra nose wave drag near the speed of sound",
+                "letter": "h",
+                "param": "wave_near",
+                "range": [
+                  0.0,
+                  5.0
+                ]
+              },
+              {
+                "default": 0.8,
+                "description": "Mach number the nose wave begins at",
+                "letter": "r",
+                "param": "wave_begins",
+                "range": [
+                  0.5,
+                  1.0
+                ]
+              },
+              {
+                "default": 1.2,
+                "description": "Mach number the nose wave is whole at",
+                "letter": "s",
+                "param": "wave_full",
+                "range": [
+                  1.0,
+                  2.0
+                ]
+              }
+            ],
+            "references": [
+              "Fleeman, E. L. 2012, Missile Design and System Engineering, AIAA Education Series, chapter 2: first estimates of a body's drag at no angle to the air, as the sum of nose wave, skin friction and base. doi:10.2514/4.869082"
+            ],
+            "shown": "C_D = friction (l/d)(M/(q l))^0.2 + base (1 − f) + (1.59 + 1.83/M²) N",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.1,
+                  "R": 6400000.0,
+                  "a": 12.0,
+                  "g": 9.82,
+                  "h": 500.0,
+                  "s": 408.96804937114285,
+                  "t": 1.5,
+                  "tolerance": 1e-6,
+                  "u": 409.0,
+                  "w": 60.0,
+                  "x": 0.8429328617692712,
+                  "y": 1.55,
+                  "z": 2.0776312724440005
+                },
+                {
+                  "D": 0.0,
+                  "R": 6400000.0,
+                  "a": 20.0,
+                  "g": 9.82,
+                  "h": 110000.0,
+                  "s": 3932.411674347158,
+                  "t": 0.3,
+                  "tolerance": 1e-6,
+                  "u": 4000.0,
+                  "w": 500.0,
+                  "x": 18.799510120453746,
+                  "y": 0.2,
+                  "z": -1.1227836129087767
+                },
+                {
+                  "D": 0.0,
+                  "R": 1700000.0,
+                  "a": 4.0,
+                  "g": 1.62,
+                  "h": 100.0,
+                  "s": 4.9997058996529615,
+                  "t": 1.2,
+                  "tolerance": 1e-6,
+                  "u": 5.0,
+                  "w": 20.0,
+                  "x": 1.4493721978372869,
+                  "y": 1.0,
+                  "z": 2.108361620306261
+                }
+              ],
+              "explain": {
+                "curious": "A rocket has to fight gravity and gather speed at the same time. The faster it goes sideways, the more the world curves away beneath it, until it needs no push at all to stay up. That is an orbit.",
+                "science": "Newton's law in the plane of the climb, in axes that turn with the point below, seen from the stars. The world is a ball; its spin enters through the speed at the pad and through the speed of the air."
+              },
+              "formula": "r = R + h\nx = a * cos(t) - D * cos(y) - u * w / r\nz = a * sin(t) - D * sin(y) - g * (R / r) * (R / r) + u * u / r\ns = u * R / r",
+              "inputs": {
+                "D": {
+                  "kind": "launch.drag_slowing",
+                  "name": "drag over the rocket's mass",
+                  "unit": "m s-2"
+                },
+                "R": {
+                  "kind": "launch.world_radius",
+                  "name": "the world's radius",
+                  "unit": "m"
+                },
+                "a": {
+                  "kind": "launch.push",
+                  "name": "thrust over the rocket's mass",
+                  "unit": "m s-2"
+                },
+                "g": {
+                  "kind": "launch.gravity",
+                  "name": "pull of gravity at the reference radius",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "flight.height",
+                  "name": "height above the reference radius",
+                  "unit": "m"
+                },
+                "t": {
+                  "kind": "launch.pitch",
+                  "name": "how far the thrust points above level, radians",
+                  "unit": "1"
+                },
+                "u": {
+                  "kind": "launch.along_speed",
+                  "name": "level speed, as seen from the stars",
+                  "unit": "m s-1"
+                },
+                "w": {
+                  "kind": "launch.climb_speed",
+                  "name": "speed upward",
+                  "unit": "m s-1"
+                },
+                "y": {
+                  "kind": "launch.air_path",
+                  "name": "how far its way through the air points above level, radians",
+                  "unit": "1"
+                }
+              },
+              "name": "How a climbing rocket's speed changes",
+              "outputs": {
+                "s": {
+                  "kind": "launch.ground_speed",
+                  "name": "how fast the point below moves over an unspinning world",
+                  "unit": "m s-1"
+                },
+                "x": {
+                  "kind": "launch.along_change",
+                  "name": "change of the level speed each second",
+                  "unit": "m s-2"
+                },
+                "z": {
+                  "kind": "launch.climb_change",
+                  "name": "change of the climb each second",
+                  "unit": "m s-2"
+                }
+              },
+              "source": {
+                "doi": "10.1016/C2011-0-69685-1",
+                "text": "Curtis 2014, Orbital Mechanics for Engineering Students",
+                "where": "chapters 2 and 11"
+              }
+            },
+            "id": "sse.launch.climb_rates",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "push"
+              },
+              {
+                "letter": "t",
+                "port": "pitch"
+              },
+              {
+                "letter": "D",
+                "port": "drag_slowing"
+              },
+              {
+                "letter": "y",
+                "port": "air_path"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "R",
+                "port": "world_radius"
+              },
+              {
+                "letter": "h",
+                "port": "height"
+              },
+              {
+                "letter": "u",
+                "port": "along_speed"
+              },
+              {
+                "letter": "w",
+                "port": "climb_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "along_change"
+              },
+              {
+                "letter": "z",
+                "port": "climb_change"
+              },
+              {
+                "letter": "s",
+                "port": "ground_speed"
+              }
+            ],
+            "references": [
+              "Curtis, H. D. 2014, Orbital Mechanics for Engineering Students, 3rd edition, Butterworth-Heinemann, chapters 2 and 11: the orbit from one place and speed, and the equations of a gravity turn. doi:10.1016/C2011-0-69685-1",
+              "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edition, Wiley, chapters 2 to 4: thrust with the outside air's pressure on the nozzle, and the flight of a rocket. https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651"
+            ],
+            "shown": "du/dt = a cos θ − D cos γ − u w/r, dw/dt = a sin θ − D sin γ − g (R/r)² + u²/r",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 120000.0,
+                  "R": 6400000.0,
+                  "T": 400.0,
+                  "a": 12.0,
+                  "g": 9.82,
+                  "h": 70000.0,
+                  "s": 0.33182685592840416,
+                  "tolerance": 1e-6,
+                  "u": 2700.0,
+                  "w": 900.0
+                },
+                {
+                  "H": 1000.0,
+                  "R": 6400000.0,
+                  "T": 60.0,
+                  "a": 7.0,
+                  "g": 9.82,
+                  "h": 190000.0,
+                  "s": 0.11863560799618357,
+                  "tolerance": 1e-6,
+                  "u": 7600.0,
+                  "w": 20.0
+                },
+                {
+                  "H": 1000000.0,
+                  "R": 1700000.0,
+                  "T": 100.0,
+                  "a": 5.0,
+                  "g": 1.62,
+                  "h": 100.0,
+                  "s": 1.0,
+                  "tolerance": 1e-6,
+                  "u": 0.0,
+                  "w": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Once it is above the thick air a rocket steers itself. Again and again it asks: with the time I have left, how much must I push upward to be at the right height, no longer climbing, just as I reach orbital speed?",
+                "science": "The upward acceleration is taken as a straight line in time, the simplest one that ends at the wanted height with no climb left. Its value now is 6 ΔH/T² − 4 w/T. Gravity less the curve of the path is added, and the thrust carries the sum. Asked anew at every step, so its errors do not build up."
+              },
+              "formula": "r = R + h\nA = 6 * H / (T * T) - 4 * w / T\ns = clamp((A + g * (R / r) * (R / r) - u * u / r) / a, -1, 1)",
+              "inputs": {
+                "H": {
+                  "kind": "launch.height_to_go",
+                  "name": "height still to climb",
+                  "unit": "m"
+                },
+                "R": {
+                  "kind": "launch.world_radius",
+                  "name": "the world's radius",
+                  "unit": "m"
+                },
+                "T": {
+                  "kind": "launch.time_to_go",
+                  "name": "time left until the engines stop",
+                  "unit": "s"
+                },
+                "a": {
+                  "kind": "launch.push",
+                  "name": "thrust over the rocket's mass",
+                  "unit": "m s-2"
+                },
+                "g": {
+                  "kind": "launch.gravity",
+                  "name": "pull of gravity at the reference radius",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "flight.height",
+                  "name": "height above the reference radius",
+                  "unit": "m"
+                },
+                "u": {
+                  "kind": "launch.along_speed",
+                  "name": "level speed, as seen from the stars",
+                  "unit": "m s-1"
+                },
+                "w": {
+                  "kind": "launch.climb_speed",
+                  "name": "speed upward",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "Where a rocket must point to arrive at its orbit",
+              "outputs": {
+                "s": {
+                  "kind": "launch.pitch_sine",
+                  "name": "sine of how far the thrust points above level",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.2514/4.861543",
+                "text": "Battin 1999, Mathematics and Methods of Astrodynamics",
+                "where": "chapter 11"
+              }
+            },
+            "id": "sse.launch.steer_to_orbit",
+            "inputs": [
+              {
+                "letter": "H",
+                "port": "height_to_go"
+              },
+              {
+                "letter": "w",
+                "port": "climb_speed"
+              },
+              {
+                "letter": "T",
+                "port": "time_to_go"
+              },
+              {
+                "letter": "a",
+                "port": "push"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "R",
+                "port": "world_radius"
+              },
+              {
+                "letter": "h",
+                "port": "height"
+              },
+              {
+                "letter": "u",
+                "port": "along_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "pitch_sine"
+              }
+            ],
+            "references": [
+              "Battin, R. H. 1999, An Introduction to the Mathematics and Methods of Astrodynamics, revised edition, AIAA Education Series, chapter 11: guidance to a wanted place and speed in the time left. doi:10.2514/4.861543",
+              "Curtis, H. D. 2014, Orbital Mechanics for Engineering Students, 3rd edition, Butterworth-Heinemann, chapters 2 and 11: the orbit from one place and speed, and the equations of a gravity turn. doi:10.1016/C2011-0-69685-1"
+            ],
+            "shown": "sin θ = (6 ΔH/T² − 4 w/T + g (R/r)² − u²/r) / a",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "G": 400000000000000.0,
+                  "c": 7807.4980177497,
+                  "p": 6513427.330393885,
+                  "q": 6562057.957320547,
+                  "r": 6562000.0,
+                  "tolerance": 1e-6,
+                  "u": 7793.0,
+                  "w": 2.0
+                },
+                {
+                  "G": 400000000000000.0,
+                  "c": 7882.328121428036,
+                  "p": 376275.1931800653,
+                  "q": 6486037.834843866,
+                  "r": 6438000.0,
+                  "tolerance": 1e-6,
+                  "u": 2620.0,
+                  "w": 905.0
+                },
+                {
+                  "G": 4900000000000.0,
+                  "c": 1672.1738124588817,
+                  "p": 1752399.9999999998,
+                  "q": 0.0,
+                  "r": 1752400.0,
+                  "tolerance": 1e-6,
+                  "u": 2600.0,
+                  "w": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Stop the engines and gravity decides the rest. Too slow and the path runs into the ground. Fast enough and it closes on itself, clear of the air: an orbit.",
+                "science": "The two constants of an unpowered path are its energy E and its spin L; they give the shape. A lowest point below the ground or in the air is no orbit."
+              },
+              "formula": "E = (u * u + w * w) / 2 - G / r\nL = r * u\nm = L * L / G\ne = sqrt(max(0, 1 + 2 * E * m / G))\np = m / (1 + e)\nq = if e < 1 then m / (1 - e) else 0\nc = sqrt(G / r)",
+              "inputs": {
+                "G": {
+                  "kind": "launch.gravity_strength",
+                  "name": "the world's mass times the constant of gravity",
+                  "unit": "m3 s-2"
+                },
+                "r": {
+                  "kind": "launch.centre_distance",
+                  "name": "distance from the world's centre",
+                  "unit": "m"
+                },
+                "u": {
+                  "kind": "launch.along_speed",
+                  "name": "level speed, as seen from the stars",
+                  "unit": "m s-1"
+                },
+                "w": {
+                  "kind": "launch.climb_speed",
+                  "name": "speed upward",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "The orbit a craft is in, from where it is and how fast it goes",
+              "outputs": {
+                "c": {
+                  "kind": "launch.circular_speed",
+                  "name": "speed that keeps a circle at this distance",
+                  "unit": "m s-1"
+                },
+                "p": {
+                  "kind": "launch.lowest",
+                  "name": "nearest it comes to the world's centre",
+                  "unit": "m"
+                },
+                "q": {
+                  "kind": "launch.highest",
+                  "name": "farthest it goes from the world's centre; 0 when it never comes back",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1016/C2011-0-69685-1",
+                "text": "Curtis 2014, Orbital Mechanics for Engineering Students",
+                "where": "chapters 2 and 11"
+              }
+            },
+            "id": "sse.launch.orbit_reached",
+            "inputs": [
+              {
+                "letter": "r",
+                "port": "centre_distance"
+              },
+              {
+                "letter": "u",
+                "port": "along_speed"
+              },
+              {
+                "letter": "w",
+                "port": "climb_speed"
+              },
+              {
+                "letter": "G",
+                "port": "gravity_strength"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "p",
+                "port": "lowest"
+              },
+              {
+                "letter": "q",
+                "port": "highest"
+              },
+              {
+                "letter": "c",
+                "port": "circular_speed"
+              }
+            ],
+            "references": [
+              "Curtis, H. D. 2014, Orbital Mechanics for Engineering Students, 3rd edition, Butterworth-Heinemann, chapters 2 and 11: the orbit from one place and speed, and the equations of a gravity turn. doi:10.1016/C2011-0-69685-1"
+            ],
+            "shown": "e = √(1 + 2 E L²/μ²), r_low = L²/(μ (1 + e)), r_high = L²/(μ (1 − e))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 3.53,
+                  "F": 7720000.0,
+                  "M": 3.5,
+                  "P": 50243.32307818323,
+                  "T": -0.16494565976573772,
+                  "W": 2.720008699205838,
+                  "p": 100000.0,
+                  "tolerance": 1e-6,
+                  "y": 1.2
+                },
+                {
+                  "D": 3.53,
+                  "F": 7720000.0,
+                  "M": 3.5,
+                  "P": 50243.32307818323,
+                  "T": 0.45541364748015645,
+                  "W": 8.713122950260038,
+                  "p": 5000.0,
+                  "tolerance": 1e-6,
+                  "y": 1.2
+                },
+                {
+                  "D": 3.53,
+                  "F": 7720000.0,
+                  "M": 3.5,
+                  "P": 50243.32307818323,
+                  "T": 1.236626617558053,
+                  "W": 109.03699097106102,
+                  "p": 10.0,
+                  "tolerance": 1e-6,
+                  "y": 1.2
+                },
+                {
+                  "D": 2.0,
+                  "F": 1030000.0,
+                  "M": 4.2,
+                  "P": 14558.061115471224,
+                  "T": 1.1137060974927153,
+                  "W": 93.0792229405892,
+                  "p": 1.0,
+                  "tolerance": 1e-6,
+                  "y": 1.22
+                }
+              ],
+              "explain": {
+                "curious": "Near the ground the air holds a rocket's flame in a tight column. High up nothing holds it, and the flame opens into a huge pale fan, wider than the rocket is long.",
+                "science": "The gas at the mouth has a pressure set by the thrust. It widens until it meets the air's, without loss, which gives the fully expanded Mach number and width; the edge first turns by the Prandtl-Meyer angle between the two. The gas is taken as ideal with one γ, and its chemistry as frozen. With no air at all there is no end width; the reader keeps p above zero."
+              },
+              "formula": "P = F / (pi * D * D / 4 * (1 + y * M * M))\nX = 1 + (y - 1) / 2 * M * M\nS = X * exp((y - 1) / y * ln(P / p))\nJ = sqrt(max(1, 2 / (y - 1) * (S - 1)))\nY = 1 + (y - 1) / 2 * J * J\nW = D * exp((y + 1) / (4 * (y - 1)) * ln(Y / X)) * sqrt(M / J)\nK = sqrt((y + 1) / (y - 1))\nU = sqrt(J * J - 1)\nV = sqrt(max(0, M * M - 1))\nT = K * atan2(U, K) - atan2(U, 1) - K * atan2(V, K) + atan2(V, 1)",
+              "inputs": {
+                "D": {
+                  "kind": "launch.exit_width",
+                  "name": "width of the nozzle's mouth",
+                  "unit": "m"
+                },
+                "F": {
+                  "kind": "ship.thrust",
+                  "name": "thrust with no air",
+                  "unit": "N"
+                },
+                "M": {
+                  "kind": "launch.exit_mach",
+                  "name": "Mach number of the gas at the nozzle's mouth",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "launch.air_pressure",
+                  "name": "pressure of the air around the nozzle",
+                  "unit": "Pa"
+                },
+                "y": {
+                  "kind": "launch.exhaust_gamma",
+                  "name": "ratio of the exhaust's heat capacities",
+                  "unit": "1"
+                }
+              },
+              "name": "How wide a rocket's jet opens in thin air",
+              "outputs": {
+                "P": {
+                  "kind": "launch.exit_pressure",
+                  "name": "pressure of the gas at the nozzle's mouth",
+                  "unit": "Pa"
+                },
+                "T": {
+                  "kind": "launch.jet_turn",
+                  "name": "angle the jet's edge turns outward by at the mouth, radians; below zero it is squeezed in",
+                  "unit": "1"
+                },
+                "W": {
+                  "kind": "launch.jet_width",
+                  "name": "width of the jet once it has opened out",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1146/annurev.fl.27.010195.000313",
+                "text": "Tam 1995, Annual Review of Fluid Mechanics 27, 17",
+                "where": "the fully expanded jet"
+              }
+            },
+            "id": "sse.launch.jet_width",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "vacuum_thrust"
+              },
+              {
+                "letter": "D",
+                "port": "exit_width"
+              },
+              {
+                "letter": "M",
+                "port": "exit_mach"
+              },
+              {
+                "letter": "y",
+                "port": "exhaust_gamma"
+              },
+              {
+                "letter": "p",
+                "port": "air_pressure"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "P",
+                "port": "exit_pressure"
+              },
+              {
+                "letter": "W",
+                "port": "jet_width"
+              },
+              {
+                "letter": "T",
+                "port": "jet_turn"
+              }
+            ],
+            "references": [
+              "Tam, C. K. W. 1995, Annual Review of Fluid Mechanics 27, 17: supersonic jet noise; the diameter and Mach number of a jet once it has fully widened. doi:10.1146/annurev.fl.27.010195.000313",
+              "Ames Research Staff 1953, Equations, Tables, and Charts for Compressible Flow, NACA Report 1135: the Prandtl-Meyer turning angle. https://ntrs.nasa.gov/citations/19930091059",
+              "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edition, Wiley, chapters 2 to 4: thrust with the outside air's pressure on the nozzle, and the flight of a rocket. https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651"
+            ],
+            "shown": "D_j/D = [(1 + ½(γ−1) M_j²)/(1 + ½(γ−1) M²)]^((γ+1)/4(γ−1)) √(M/M_j)",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "launch",
+        "format": "sse.formulas/1"
       }
     ],
     "quantity_kinds": [
@@ -88046,6 +91591,34 @@
         "range": null
       },
       {
+        "description": "hardest push a craft is built to bear",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.acceleration_limit",
+        "range": null
+      },
+      {
+        "description": "share of a craft's swing that is the air's doing",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.air_share",
+        "range": null
+      },
+      {
         "description": "a craft's mass over its drag area",
         "dim": [
           -2,
@@ -88102,6 +91675,34 @@
         "range": null
       },
       {
+        "description": "length of a craft from end to end",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.craft_length",
+        "range": null
+      },
+      {
+        "description": "how quickly a craft's swing dies away, 1 with no swing back",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.damping_share",
+        "range": null
+      },
+      {
         "description": "slowing the air gives a craft as it starts to brake",
         "dim": [
           1,
@@ -88116,6 +91717,76 @@
         "range": null
       },
       {
+        "description": "size of the swirls that make up rough air",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.eddy_size",
+        "range": null
+      },
+      {
+        "description": "area a craft turns to the air it meets",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.face_area",
+        "range": null
+      },
+      {
+        "description": "speed of the gusts in rough air",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.gust",
+        "range": null
+      },
+      {
+        "description": "heat reaching a craft's skin",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.heating",
+        "range": null
+      },
+      {
+        "description": "most heat a craft's skin is built to bear",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.heating_limit",
+        "range": null
+      },
+      {
         "description": "height of a craft above the ground",
         "dim": [
           1,
@@ -88127,6 +91798,90 @@
           0
         ],
         "id": "flight.height",
+        "range": null
+      },
+      {
+        "description": "share of what a craft can bear that it bears now",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.hull_load",
+        "range": null
+      },
+      {
+        "description": "how hard rough air usually jolts a craft",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.jolt",
+        "range": null
+      },
+      {
+        "description": "sideways push on a tilted craft, for each radian",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.lift_slope",
+        "range": null
+      },
+      {
+        "description": "how hard the air swings a tilted craft back, for each radian",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.righting_slope",
+        "range": null
+      },
+      {
+        "description": "how far rough air usually rocks a craft",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.rock",
+        "range": null
+      },
+      {
+        "description": "share of a shaking that a craft follows",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.shaking_followed",
         "range": null
       },
       {
@@ -88155,6 +91910,62 @@
           0
         ],
         "id": "flight.steady_fall",
+        "range": null
+      },
+      {
+        "description": "how quickly a craft's own steering turns it back",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.steering_rate",
+        "range": null
+      },
+      {
+        "description": "how quickly a craft swings back and forth",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.swing_rate",
+        "range": null
+      },
+      {
+        "description": "time of one swing of a craft there and back",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.swing_time",
+        "range": null
+      },
+      {
+        "description": "share of the air's push that a craft's own wake shakes it with",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.wake_shake",
         "range": null
       },
       {
@@ -91773,6 +95584,790 @@
           0
         ],
         "id": "ionosphere.pedersen_conductance",
+        "range": null
+      },
+      {
+        "description": "area the bell sheds heat from",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.bell_area",
+        "range": null
+      },
+      {
+        "description": "temperature of the gas in the chamber",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "jet.chamber_temperature",
+        "range": null
+      },
+      {
+        "description": "optical depth looking across the lip",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.exit_depth",
+        "range": null
+      },
+      {
+        "description": "radius of the bell's lip",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.exit_radius",
+        "range": null
+      },
+      {
+        "description": "temperature of the exhaust at the bell's lip",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "jet.exit_temperature",
+        "range": null
+      },
+      {
+        "description": "distance flown before the glow is down to about a third",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.fade_length",
+        "range": null
+      },
+      {
+        "description": "light a grain stops, as a share of its own outline",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.grain_blocking",
+        "range": null
+      },
+      {
+        "description": "density of a grain",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.grain_density",
+        "range": null
+      },
+      {
+        "description": "how well a grain glows (1 is a perfect black body)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.grain_emissivity",
+        "range": null
+      },
+      {
+        "description": "heat a kilogram of grains gives up as it freezes",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.grain_freezing",
+        "range": null
+      },
+      {
+        "description": "heat to warm a kilogram of grains by a degree",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "jet.grain_heat",
+        "range": null
+      },
+      {
+        "description": "radius of a grain",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.grain_radius",
+        "range": null
+      },
+      {
+        "description": "share of the exhaust's mass that is grains",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.grain_share",
+        "range": null
+      },
+      {
+        "description": "temperature the grains leave at",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "jet.grain_temperature",
+        "range": null
+      },
+      {
+        "description": "heat capacity ratio of the exhaust gas",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.heat_ratio",
+        "range": null
+      },
+      {
+        "description": "share of the light sent aside, out of the beam",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.stray_share",
+        "range": null
+      },
+      {
+        "description": "radius of the throat",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.throat_radius",
+        "range": null
+      },
+      {
+        "description": "light of the throat as a share of a black body's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.throat_share",
+        "range": null
+      },
+      {
+        "description": "the engine's thrust",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.thrust",
+        "range": null
+      },
+      {
+        "description": "temperature of the bell's wall",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "jet.wall_temperature",
+        "range": null
+      },
+      {
+        "description": "heat to warm a kilogram of the air by one kelvin at steady pressure",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "launch.air_heat_capacity",
+        "range": null
+      },
+      {
+        "description": "how far its way through the air points above level, radians",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.air_path",
+        "range": null
+      },
+      {
+        "description": "pressure of the air around the nozzle",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.air_pressure",
+        "range": null
+      },
+      {
+        "description": "speed through the air",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.air_speed",
+        "range": null
+      },
+      {
+        "description": "change of the level speed each second",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.along_change",
+        "range": null
+      },
+      {
+        "description": "level speed, as seen from the stars",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.along_speed",
+        "range": null
+      },
+      {
+        "description": "share of the base that burning engines fill",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.base_filled",
+        "range": null
+      },
+      {
+        "description": "length of the rocket",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.body_length",
+        "range": null
+      },
+      {
+        "description": "width of the rocket",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.body_width",
+        "range": null
+      },
+      {
+        "description": "distance from the world's centre",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.centre_distance",
+        "range": null
+      },
+      {
+        "description": "speed that keeps a circle at this distance",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.circular_speed",
+        "range": null
+      },
+      {
+        "description": "change of the climb each second",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.climb_change",
+        "range": null
+      },
+      {
+        "description": "speed upward",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.climb_speed",
+        "range": null
+      },
+      {
+        "description": "drag over the air's push on the body's face",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.drag_coefficient",
+        "range": null
+      },
+      {
+        "description": "drag over the rocket's mass",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.drag_slowing",
+        "range": null
+      },
+      {
+        "description": "push of the air on each square metre met head on",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.dynamic_pressure",
+        "range": null
+      },
+      {
+        "description": "ratio of the exhaust's heat capacities",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.exhaust_gamma",
+        "range": null
+      },
+      {
+        "description": "Mach number of the gas at the nozzle's mouth",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.exit_mach",
+        "range": null
+      },
+      {
+        "description": "pressure of the gas at the nozzle's mouth",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.exit_pressure",
+        "range": null
+      },
+      {
+        "description": "width of the nozzle's mouth",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.exit_width",
+        "range": null
+      },
+      {
+        "description": "energy the air brings to each square metre met head on",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.free_heating",
+        "range": null
+      },
+      {
+        "description": "pull of gravity at the reference radius",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.gravity",
+        "range": null
+      },
+      {
+        "description": "the world's mass times the constant of gravity",
+        "dim": [
+          3,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.gravity_strength",
+        "range": null
+      },
+      {
+        "description": "how fast the point below moves over an unspinning world",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.ground_speed",
+        "range": null
+      },
+      {
+        "description": "height still to climb",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.height_to_go",
+        "range": null
+      },
+      {
+        "description": "farthest it goes from the world's centre",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.highest",
+        "range": null
+      },
+      {
+        "description": "angle the jet's edge turns outward by at the mouth, radians",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.jet_turn",
+        "range": null
+      },
+      {
+        "description": "width of the jet once it has opened out",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.jet_width",
+        "range": null
+      },
+      {
+        "description": "nearest it comes to the world's centre",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.lowest",
+        "range": null
+      },
+      {
+        "description": "speed over the speed of sound",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.mach",
+        "range": null
+      },
+      {
+        "description": "how much of a shock wave a rocket's tapers make",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.nose_shape",
+        "range": null
+      },
+      {
+        "description": "how far the thrust points above level, radians",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.pitch",
+        "range": null
+      },
+      {
+        "description": "sine of how far the thrust points above level",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.pitch_sine",
+        "range": null
+      },
+      {
+        "description": "thrust over the rocket's mass",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.push",
+        "range": null
+      },
+      {
+        "description": "time left until the engines stop",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.time_to_go",
+        "range": null
+      },
+      {
+        "description": "the world's radius",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "launch.world_radius",
         "range": null
       },
       {
@@ -99130,6 +103725,20 @@
         "range": null
       },
       {
+        "description": "radius of gyration of a body about its own centre of mass",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.gyration_radius",
+        "range": null
+      },
+      {
         "description": "net habitable room each person needs",
         "dim": [
           3,
@@ -99155,6 +103764,34 @@
           0
         ],
         "id": "ship.jet_power",
+        "range": null
+      },
+      {
+        "description": "mass of a metre of line",
+        "dim": [
+          -1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.line_density",
+        "range": null
+      },
+      {
+        "description": "pull in a line, or the most it can hold",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.line_force",
         "range": null
       },
       {
@@ -99253,6 +103890,20 @@
           0
         ],
         "id": "ship.packed_density",
+        "range": null
+      },
+      {
+        "description": "how fast one ship goes sideways past another as they join",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.passing_speed",
         "range": null
       },
       {
@@ -99491,6 +104142,34 @@
           0
         ],
         "id": "ship.transmit_power",
+        "range": null
+      },
+      {
+        "description": "moment of inertia about the axis a ship or a pair turns about",
+        "dim": [
+          2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.turn_inertia",
+        "range": null
+      },
+      {
+        "description": "angular momentum of a turning ship or pair",
+        "dim": [
+          2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.turn_momentum",
         "range": null
       },
       {

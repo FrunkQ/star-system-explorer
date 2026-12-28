@@ -230,6 +230,16 @@ export function keepAt(d_m: number): number {
   return d_m <= 300 ? 1 : d_m <= 700 ? 0.5 : 0.4;
 }
 
+/**
+ * Does this tree's crown hold the eye? `foot_m` is its foot and `clear` how much of its height is bare stem. A camera
+ * that flies among the tops would see one leaf and nothing else, so the crown it is in is left out; a walker under
+ * the crowns is in none of them.
+ */
+export function crownHoldsEye(p: Pick<Plant, "x" | "y" | "w" | "h">, foot_m: number, clear: number, eye: readonly [number, number, number]): boolean {
+  const up = eye[2] - foot_m;
+  return up > p.h * clear - PART_M && up < p.h + PART_M && Math.hypot(p.x - eye[0], p.y - eye[1]) < p.w / 2 + PART_M;
+}
+
 /** Plants on the drawn ground round the eye. */
 export class PlantField {
   readonly life: PlantLife;

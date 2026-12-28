@@ -24,6 +24,12 @@ the walk "Drop into the jungle" (`jungle-drop.walk.json`). Its pieces are ordina
   (`stopping_distance`), go straight down when nearly still, and feed the braking profile forward by how fast the craft
   really falls. The two laws are blocks: `sse.flight.slowed_by_air` (Allen and Eggers 1958; the report's own pages
   were not reachable from here to check a section number) and `sse.flight.braking_in_air`. Generator epoch raised: `2026-12-25-drop-ship-descent.md`.
+- On a small world whose thin air reaches far up (Triton, Pluto) the usual entry, 2° below the horizon at orbital speed,
+  passes over the ground and stays in orbit: every craft went round until its time ran out, and a strong engine never lit,
+  as its stopping distance is short. Lift had nothing to do with it. When that happens it now comes in just steep enough
+  for the path's low point to be the ground (`plan_from_orbit`), and says so. Airless worlds too, for craft with engines.
+  Only descents that ended "still descending" change, so no golden file moves. An entry given by the asker is flown as given.
+  The ship card's "Entry and landing" check (`entry.rs`) comes in the same way.
 
 ## Found by looking and mended
 

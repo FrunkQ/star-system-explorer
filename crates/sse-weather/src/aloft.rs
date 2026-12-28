@@ -134,6 +134,26 @@ impl<'a> Sky<'a> {
         m::sqrt(lo * hi)
     }
 
+    /// The pressure `z_m` above the ground (or above the 1 bar level where there is none), bar.
+    // plumbing: halves the span of pressure until the height, added up from the scale height, is the one asked for.
+    pub fn bar_at(&self, z_m: f64) -> f64 {
+        let deep = if self.giant.is_some() {
+            COLUMN_BOTTOM_BAR
+        } else {
+            self.c.pressure_bar
+        };
+        let (mut hi, mut lo) = (TOP_BAR, deep);
+        for _ in 0..40 {
+            let mid = m::sqrt(lo * hi);
+            if self.height_m(mid) < z_m {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        m::sqrt(lo * hi)
+    }
+
     // plumbing: adds up the scale height, a block, step by step in pressure.
     fn height_m(&self, p_bar: f64) -> f64 {
         let from = if self.giant.is_some() {

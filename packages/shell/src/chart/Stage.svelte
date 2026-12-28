@@ -393,6 +393,11 @@
     font-size: 13px;
     color: var(--sse-ink-muted);
   }
+  /* A page of lists and cards starts at its top: there a notice lies at the foot, over nothing being read. */
+  .stage:not(.framed):not([data-viewbar]) .undo-note {
+    top: auto;
+    bottom: 16px;
+  }
   .type-add {
     margin-left: 6px;
     padding: 0 4px;
