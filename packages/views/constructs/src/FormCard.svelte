@@ -38,10 +38,24 @@
   .fc {
     display: grid;
     gap: 10px;
+    padding: 12px 18px 16px;
   }
   .row {
     display: flex;
     gap: 8px;
+  }
+  .row button {
+    font: inherit;
+    font-size: 13px;
+    color: inherit;
+    background: none;
+    border: 1px solid var(--sse-rule);
+    border-radius: 999px;
+    padding: 5px 12px;
+    cursor: pointer;
+  }
+  .row button:hover {
+    border-color: var(--sse-accent);
   }
   p {
     margin: 0;
