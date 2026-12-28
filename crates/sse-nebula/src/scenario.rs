@@ -1,6 +1,6 @@
 //! The golden scenario (`tests/golden/nebulae.json`): a planetary nebula and
 //! two supernova remnants from pinned inputs, run natively and in the browser
-//! harness (sse-wasm) so every device is shown to give the same bits.
+//! harness (sse-harness-wasm) so every device is shown to give the same bits.
 
 use crate::*;
 
