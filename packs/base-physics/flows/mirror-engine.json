@@ -16,11 +16,6 @@
           },
           {
             "if": "range",
-            "field": "star.mass",
-            "above": 0
-          },
-          {
-            "if": "range",
             "field": "engine.mirror_half_angle",
             "above": 0
           },
@@ -39,10 +34,6 @@
       "kind": "star.luminosity"
     },
     {
-      "name": "mass",
-      "kind": "star.mass"
-    },
-    {
       "name": "half_angle",
       "kind": "engine.mirror_half_angle"
     },
@@ -55,10 +46,6 @@
     {
       "id": "thrust",
       "atom": "sse.engine.mirror_thrust"
-    },
-    {
-      "id": "push",
-      "atom": "sse.engine.star_push"
     },
     {
       "id": "light",
@@ -79,14 +66,6 @@
       "to": "thrust.reflectance"
     },
     {
-      "from": "thrust.thrust",
-      "to": "push.thrust"
-    },
-    {
-      "from": "in.mass",
-      "to": "push.mass"
-    },
-    {
       "from": "in.half_angle",
       "to": "light.half_angle"
     },
@@ -97,12 +76,8 @@
   ],
   "publishes": [
     {
-      "kind": "engine.star_thrust",
+      "kind": "engine.mirror_thrust",
       "from": "thrust.thrust"
-    },
-    {
-      "kind": "engine.star_push",
-      "from": "push.push"
     },
     {
       "kind": "engine.open_side_brightening",
@@ -111,15 +86,11 @@
   ],
   "tests": [
     {
-      "name": "The Sun with a mirror over half its sky (Caplan 2019: passive engines give about 1e-12 m/s²; L/2c gives a third of that)",
+      "name": "The Sun with a mirror over half its sky (Badescu and Cathcart 2006: L/2c)",
       "inputs": {
         "luminosity": {
           "value": 1.0,
           "unit": "l_sun"
-        },
-        "mass": {
-          "value": 1.0,
-          "unit": "m_sun"
         },
         "half_angle": {
           "value": 1.5707963267948966,
@@ -131,10 +102,10 @@
         }
       },
       "expect": {
-        "engine.star_push": {
-          "value": 3.21e-13,
-          "unit": "m_s2",
-          "tol": 2e-15
+        "engine.mirror_thrust": {
+          "value": 6.38e+17,
+          "unit": "n",
+          "tol": 4000000000000000.0
         }
       }
     }

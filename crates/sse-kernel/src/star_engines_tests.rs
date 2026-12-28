@@ -113,7 +113,7 @@ fn a_mirror_moves_its_star_on_every_map_until_it_is_switched_off() {
     assert!(v(&first["free_here"]).iter().all(|x| x.abs() < 1e-9));
     let ends = apart(v(&last["free_here"]), v(&last["pushed_here"]));
     assert!((ends - far).abs() < 1e-6, "{ends}");
-    // Next to nothing in a life: a kilometre or so.
+    // Next to nothing in a life: a thousand kilometres or so.
     assert!(num(&r["lifetime"]["moved_km"]) < 2_000.0, "{r}");
     assert_eq!(r["follow"]["outside"], json!([]));
     assert_eq!(r["beside"]["pushed"].as_array().unwrap().len(), 5);

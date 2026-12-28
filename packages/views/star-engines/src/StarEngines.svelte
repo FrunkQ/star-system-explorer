@@ -126,7 +126,7 @@
   }
   /** A steady push said as what it does to the star's speed. */
   const gain = (e: StarEngine) => (e.push_m_s2 ? `${say(e.push_m_s2 * 1e6 * YR, "speed").text} faster after a million years` : "no push");
-  const far = (pc: number) => say(pc * PC, "length", { what: "neighbourhood" }).text;
+  const far = (pc: number) => say(pc * PC, "length", { class: "neighbourhood" }).text;
   const end = $derived(read?.path.at(-1) ?? null);
   const drawn = $derived(read ? apartDrawing(read.path) : null);
   const near = $derived(read?.beside ? neighboursChange(read.beside) : null);
@@ -232,9 +232,9 @@
       </table>
     {/if}
     {#if read.follow?.outside.length}
-      <p class="problem" data-engine-outruns>This push is too strong for its outermost worlds to follow. The star holds what is within {say(read.follow.holds_au * constant("au"), "length", { class: "planet", what: "orbit" }).text}; {read.follow.outside.map(name).join(", ")} would be left behind or shaken. They are drawn as if they had followed.</p>
+      <p class="problem" data-engine-outruns>{read.follow.at_s > read.now_s + YR ? `In ${time((read.follow.at_s - read.now_s) / YR)} this push is` : "This push is"} too strong for its outermost worlds to follow. The star holds what is within {say(read.follow.holds_au * constant("au"), "length", { class: "planet", what: "orbit" }).text}; {read.follow.outside.map(name).join(", ")} would be left behind or shaken. They are drawn as if they had followed.</p>
     {:else if read.follow}
-      <p class="hint">Its worlds go with it: at this push the star holds everything within {say(read.follow.holds_au * constant("au"), "length", { class: "planet", what: "orbit" }).text}.</p>
+      <p class="hint">Its worlds go with it: {read.follow.at_s > read.now_s + YR ? `at its hardest, ${time((read.follow.at_s - read.now_s) / YR)} from now,` : "at this push"} the star still holds everything within {say(read.follow.holds_au * constant("au"), "length", { class: "planet", what: "orbit" }).text}.</p>
     {/if}
     {#if read.stirred.length}
       <p class="problem" data-engine-stirs>A push this long and steady can stretch orbits into long ovals unless it runs along their axis: {read.stirred.map((s) => `${name(s.address)} within ${myr(s.within_myr)}`).join(", ")}. That is not worked out here.</p>

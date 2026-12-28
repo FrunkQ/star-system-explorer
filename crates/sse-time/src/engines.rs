@@ -44,14 +44,17 @@ const LEAST_MSUN: f64 = 0.08;
 const MOST_STEPS: usize = 4_000;
 
 pub const PUSH: &str = "engine.star_push";
-const THRUST: &str = "engine.star_thrust";
+const MIRROR_THRUST: &str = "engine.mirror_thrust";
+const JET_THRUST: &str = "engine.jet_thrust";
 const MASS_FLOW: &str = "engine.star_mass_flow";
 const BRIGHTENING: &str = "engine.open_side_brightening";
 
-/// The kinds of engine: a form's type, and what only its flow publishes.
+/// The kinds of engine: a form's type, the thrust its flow publishes, and the
+/// name the flow is held under. What a thrust does to the star is one flow for
+/// them all (`star-push`).
 const KINDS: [(&str, &str, &str); 2] = [
-    ("shkadov-thruster", BRIGHTENING, "engine.mirror"),
-    ("caplan-thruster", MASS_FLOW, "engine.jet"),
+    ("shkadov-thruster", MIRROR_THRUST, "engine.mirror"),
+    ("caplan-thruster", JET_THRUST, "engine.jet"),
 ];
 
 /// Whether a form of this type pushes its star.
@@ -260,6 +263,9 @@ fn facts(s: &AgedState, age_myr: f64) -> Vec<(&'static str, f64)> {
 struct Held<'a> {
     spec: &'a EngineSpec,
     flow: std::sync::Arc<Started>,
+    /// The kind of thrust it publishes.
+    thrust: &'static str,
+    push: std::sync::Arc<Started>,
     from: f64,
     to: f64,
 }
@@ -300,10 +306,17 @@ impl Held<'_> {
             inputs.insert(k.into(), v);
         }
         let run = self.flow.run(&inputs, &given, &e.address)?;
-        Ok(run.published(PUSH).map(|push| Row {
+        let Some(thrust) = run.published(self.thrust) else {
+            return Ok(None);
+        };
+        let felt = BTreeMap::from([("thrust".into(), thrust), ("mass".into(), s.mass * M_SUN)]);
+        let mut given = given;
+        given.push(("engine.star_thrust", thrust));
+        let pushed = self.push.run(&felt, &given, &e.address)?;
+        Ok(pushed.published(PUSH).map(|push| Row {
             age_myr: t,
             push,
-            thrust: run.published(THRUST).unwrap_or(0.0),
+            thrust,
             mass_flow: run.published(MASS_FLOW).unwrap_or(0.0),
             brightening: run.published(BRIGHTENING).unwrap_or(1.0),
         }))
@@ -328,6 +341,8 @@ pub fn course(
             Held {
                 spec: e,
                 flow: base(k.2, BUILT_WORKED, k.1),
+                thrust: k.1,
+                push: base("engine.push", BUILT_WORKED, PUSH),
                 from: e.runs.from_s.map_or(0.0, age).max(star.line.t_zams),
                 to: e.runs.to_s.map_or(f64::INFINITY, age),
             },

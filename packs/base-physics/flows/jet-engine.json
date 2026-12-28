@@ -68,10 +68,6 @@
     {
       "id": "thrust",
       "atom": "sse.engine.jet_thrust"
-    },
-    {
-      "id": "push",
-      "atom": "sse.engine.star_push"
     }
   ],
   "wires": [
@@ -98,14 +94,6 @@
     {
       "from": "in.jet_speed",
       "to": "thrust.jet_speed"
-    },
-    {
-      "from": "thrust.thrust",
-      "to": "push.thrust"
-    },
-    {
-      "from": "in.mass",
-      "to": "push.mass"
     }
   ],
   "publishes": [
@@ -114,17 +102,13 @@
       "from": "lift.mass_flow"
     },
     {
-      "kind": "engine.star_thrust",
+      "kind": "engine.jet_thrust",
       "from": "thrust.thrust"
-    },
-    {
-      "kind": "engine.star_push",
-      "from": "push.push"
     }
   ],
   "tests": [
     {
-      "name": "The Sun, 1.8e14 kg/s at 3.6 percent of light speed (Caplan 2019: up to 1e-9 m/s²)",
+      "name": "The Sun, 1.8e14 kg/s at 3.6 percent of light speed: about 2e21 N (Caplan 2019)",
       "inputs": {
         "luminosity": {
           "value": 1.0,
@@ -148,10 +132,10 @@
         }
       },
       "expect": {
-        "engine.star_push": {
-          "value": 1e-09,
-          "unit": "m_s2",
-          "tol": 5e-11
+        "engine.jet_thrust": {
+          "value": 1.944e+21,
+          "unit": "n",
+          "tol": 1e+18
         }
       }
     }

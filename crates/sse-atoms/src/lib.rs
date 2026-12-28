@@ -1347,6 +1347,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     // Engines that move a star.
     ("engine.mirror_half_angle", "half the angle a star mirror spans, seen from its star"),
     ("engine.mirror_reflectance", "share of the light a star mirror sends straight back"),
+    ("engine.mirror_thrust", "push of a star mirror on its star"),
+    ("engine.jet_thrust", "push of a star engine's jet on its star"),
     ("engine.star_thrust", "push of an engine on its star"),
     ("engine.star_push", "how fast an engine changes its star's speed"),
     ("engine.open_side_brightening", "light on the side a star mirror leaves open, over what it was"),
@@ -2004,7 +2006,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
 ];
 
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in
-/// cubic metres for the tank wall flow (CM14c part 3), and angular momentum for a galaxy's turning (AM1).
+/// cubic metres for the tank wall flow (CM14c part 3), angular momentum for a galaxy's turning (AM1), and the gas and thrust of an engine on a star (SX1).
 pub fn units() -> Vec<sse_core::quantity::Unit> {
     let unit = |id: &str, symbol: &str, dim| sse_core::quantity::Unit {
         id: id.into(),
@@ -2016,6 +2018,8 @@ pub fn units() -> Vec<sse_core::quantity::Unit> {
     vec![
         unit("m3", "m³", [3, 0, 0, 0, 0, 0, 0]),
         unit("kg_m2_s", "kg m²/s", [2, 1, -1, 0, 0, 0, 0]),
+        unit("kg_s", "kg/s", [0, 1, -1, 0, 0, 0, 0]),
+        unit("n", "N", [1, 1, -2, 0, 0, 0, 0]),
     ]
 }
 

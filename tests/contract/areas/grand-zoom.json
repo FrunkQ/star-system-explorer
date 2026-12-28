@@ -12,6 +12,8 @@
  {"op": "star_slot", "system": "u:gz13/sys:@3"},
  {"op": "site_history", "system": "u:gz13/sys:@sn-sol", "from_myr": 13600.0, "to_myr": 13700.0},
  {"op": "local_stars", "centre": "u:gz13/sys:@sn-sol", "radius_pc": 4.0, "limit": 12},
+ {"op": "star_engines", "system": "u:gz13/sys:@sn-sol", "span_myr": 10.0, "points": 3, "try_form": {"form": "shkadov-thruster", "settings": {"coverage": 90}}},
+ {"op": "star_engines", "system": "u:gz13/sys:@sn-sol", "span_myr": 10.0, "points": 3, "try_form": {"form": "caplan-thruster", "settings": {"mass_flow_kg_s": 1e13}}},
  {"op": "set_star_slot", "system": "u:gz13/sys:@sn-sol"},
  {"op": "set_star_slot", "system": "u:gz13/sys:@sn-sol", "star": "u:gz13/halo:milky-way-like/cell:0_0_0/sys:f0k0"},
  {"op": "star_slot", "system": "u:gz13/sys:@9"}

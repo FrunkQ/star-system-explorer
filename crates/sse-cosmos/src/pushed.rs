@@ -54,6 +54,7 @@ impl Push {
             None => 0.0,
         }
     }
+    // plumbing: a direction to length one.
     fn unit(&self) -> [f64; 3] {
         let n = m::sqrt(dot(self.aim, self.aim));
         if n > 0.0 {

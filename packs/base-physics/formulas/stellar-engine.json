@@ -1,7 +1,7 @@
 {
   "format": "sse.formulas/1",
   "family": "stellar-engine",
-  "about": "Physics blocks whose maths is a formula: engines that move a star, and what their push does to the worlds round it (stellar engines, track MG). The flows sse.base.mirror-engine and sse.base.jet-engine run them.",
+  "about": "Physics blocks whose maths is a formula: engines that move a star, and what their push does to the worlds round it (stellar engines, track MG). The flows sse.base.mirror-engine, sse.base.jet-engine and sse.base.star-push run them.",
   "atoms": [
     {
       "id": "sse.engine.mirror_thrust",
@@ -60,7 +60,7 @@
         },
         "outputs": {
           "F": {
-            "kind": "engine.star_thrust",
+            "kind": "engine.mirror_thrust",
             "unit": "N",
             "name": "push on the star, toward the mirror"
           }
@@ -340,7 +340,7 @@
         },
         "outputs": {
           "F": {
-            "kind": "engine.star_thrust",
+            "kind": "engine.jet_thrust",
             "unit": "N",
             "name": "push on the star, away from the jet"
           }
