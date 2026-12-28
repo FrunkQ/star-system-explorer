@@ -26,7 +26,7 @@ get an exothermic BANG!"; "and charged target them"; "self destruct can be instn
 
 ## Goldens and packs
 
-New area `tests/contract/areas/breaking.json`. The core `contract.jsonl` did not move. New reach files, one a block. The kernel is 23.33 MiB.
+New area `tests/contract/areas/breaking.json`. The core `contract.jsonl` did not move. New reach files, one a block. The time manifest line moved for the ten new blocks (epoch entry `2026-12-28`). The kernel is 21.97 MiB, on PR 1412.
 
 ## Not done, and known
 
