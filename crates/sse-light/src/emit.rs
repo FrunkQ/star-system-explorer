@@ -128,9 +128,10 @@ impl Model {
     /// From a pack stack that holds the atoms' kinds (base-physics), a light
     /// table and an emission flow (base-light, or a pack replacing it). The
     /// stack in force's own flow for that start point wins (CT1), so an
-    /// edit to it reaches every body's light.
+    /// edit to it reaches every body's light. Resolved as the kernel loads a
+    /// stack: the sheet the light pack requires is met by the floor's.
     pub fn from_packs(packs: &[sse_pack::PackManifest]) -> Result<Self, String> {
-        let stack = sse_pack::resolve(packs, "0.1.0").map_err(|e| format!("{e:?}"))?;
+        let stack = sse_physics::resolve_on_floor(packs, "0.1.0").map_err(|e| format!("{e:?}"))?;
         Ok(Model {
             emission: starts::started(starts::LIGHT_ASKED, "body.effective_temperature", &stack)?,
             table: LightTable::from_packs(packs)?,
@@ -138,14 +139,11 @@ impl Model {
     }
 
     /// The base packs, with the blocks in force; kept with the physics in
-    /// force (ER2), so an edit to a block's settings reaches it. The light
-    /// pack stands on the reference sheet (its `requires`), so that is here.
+    /// force (ER2), so an edit to a block's settings reaches it.
     pub fn base() -> std::sync::Arc<Model> {
         sse_physics::memo("sse-light.emit.base", || {
             let packs = [
                 sse_pack::PackManifest::from_json(base_physics()).expect("base-physics parses"),
-                sse_pack::PackManifest::from_json(sse_reference::base_pack())
-                    .expect("base-reference parses"),
                 sse_pack::PackManifest::from_json(table::base_light_json())
                     .expect("base-light parses"),
             ];
