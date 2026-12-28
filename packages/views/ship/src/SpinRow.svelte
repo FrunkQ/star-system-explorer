@@ -3,7 +3,7 @@
   by its turns a minute, whichever was typed last, and the other is the kernel's answer. It suggests, never refuses.
 -->
 <script lang="ts">
-  import { GRAVITIES, roundTo, sayNumber, turns, type ShipSpin, type ShipSpinSums } from "../../../ui-contract/src/index.ts";
+  import { comfortWords, GRAVITIES, roundTo, sayNumber, turns, type ShipSpin, type ShipSpinSums } from "../../../ui-contract/src/index.ts";
 
   let { id, spin, said, onfocus, onset }: {
     id: string;
@@ -44,7 +44,7 @@
 {#if turns(spin) && said}
   {#each floors.slice(0, 4) as f (f.radius_m)}<p class="note" data-felt={f.felt_g}>{[...f.names].join(", ").replace(/^./, (c) => c.toUpperCase())}{f.n > 1 ? ` ×${f.n}` : ""}: {sayNumber(f.felt_g, 2)} g, {sayNumber(f.radius_m, 3)} m from the centre</p>{/each}
   {#if said.why}<p class="note">Felt weight: {said.why}.</p>{/if}
-  {#if said.comfortable === false}<p class="note warn" data-too-fast>Faster than most people get used to ({sayNumber(said.comfort_rpm ?? 0, 2)} turns a minute). A floor further out needs fewer.</p>{/if}
+  {#if comfortWords(said)}<p class="note warn" data-too-fast>{comfortWords(said)}</p>{/if}
 {/if}
 
 <style>

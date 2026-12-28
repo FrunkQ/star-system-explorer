@@ -6,6 +6,8 @@
 import { FUEL_FIELDS, KG_PER_T } from "./manifest.ts";
 import { readPartsFile, type DesignGroup } from "./built-in-designs.ts";
 import { deskDoc, type Desk } from "./desk.ts";
+import { sayNumber } from "./figures.ts";
+import type { ShipSpinSums } from "./ship-sums.ts";
 
 export const SHIP_DESIGN_FORMAT = "sse.design/1";
 
@@ -204,6 +206,18 @@ export function letsGo(a: ShipState | undefined, b: ShipState | undefined): stri
 export function spinSection(s: ShipState, parts: readonly string[]): ShipState {
   const others = (s.sections ?? []).map((x) => ({ ...x, parts: x.parts.filter((k) => !parts.includes(k)) })).filter((x) => x.parts.length);
   return { ...s, sections: [...others, { parts: [...parts], spin: { felt_g: GRAVITIES[1]!.g } }] };
+}
+
+/** What to say of a spin that is too quick for comfort, so too small for the weight wanted: how far out the floor would
+ * have to be for that weight at the quickest turn people get used to (it goes with the square of the rate), or what
+ * this floor gives at it. Null where it is comfortable, or not known. */
+export function comfortWords(said: Pick<ShipSpinSums, "rpm" | "comfort_rpm" | "comfortable" | "decks"> | null | undefined): string | null {
+  if (!said || said.comfortable !== false || !said.comfort_rpm) return null;
+  const far = said.decks.reduce<ShipSpinSums["decks"][number] | null>((a, d) => (a && a.radius_m >= d.radius_m ? a : d), null);
+  const over = said.rpm === null ? NaN : (Math.abs(said.rpm) / said.comfort_rpm) ** 2;
+  const most = `${sayNumber(said.comfort_rpm, 2)} turns a minute`;
+  if (!far || !(over > 1)) return `Faster than most people get used to (${most}). A floor further out needs fewer.`;
+  return `Faster than most people get used to (${most}). It would be comfortable with its floor ${sayNumber(far.radius_m * over, 2)} m out, or at ${sayNumber(far.felt_g / over, 2)} g.`;
 }
 
 /** A new state's id from its name, unlike any already used. */

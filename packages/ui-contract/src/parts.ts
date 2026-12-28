@@ -291,13 +291,15 @@ export interface Era {
 export function stackPalette(base: PartsPalette, stack: readonly unknown[]): PartsPalette {
   const parts = new Map(base.parts.map((p) => [p.id, p]));
   const eras = new Map((base.eras ?? []).map((e) => [e.id, e]));
+  const wheels = new Map((base.wheels ?? []).map((w) => [w.id, w]));
   for (const pack of stack) {
-    const pal = (pack as { provides?: { other?: { palette?: { parts?: unknown; eras?: unknown } } } }).provides?.other?.palette;
+    const pal = (pack as { provides?: { other?: { palette?: { parts?: unknown; eras?: unknown; wheels?: unknown } } } }).provides?.other?.palette;
     if (!pal) continue;
     for (const x of Array.isArray(pal.parts) ? pal.parts : []) if (x && typeof (x as Part).id === "string") parts.set((x as Part).id, x as Part);
     for (const x of Array.isArray(pal.eras) ? pal.eras : []) if (x && typeof (x as Era).id === "string") eras.set((x as Era).id, x as Era);
+    for (const x of Array.isArray(pal.wheels) ? pal.wheels : []) if (x && typeof (x as WheelKit).id === "string") wheels.set((x as WheelKit).id, x as WheelKit);
   }
-  return { ...base, parts: [...parts.values()], ...(eras.size ? { eras: [...eras.values()] } : {}) };
+  return { ...base, parts: [...parts.values()], ...(wheels.size ? { wheels: [...wheels.values()] } : {}), ...(eras.size ? { eras: [...eras.values()] } : {}) };
 }
 
 /** A way rooms are built (BM1): its walls' outline, windows, corners and colours. A style decides how a room looks and
@@ -370,7 +372,27 @@ export interface RoomMass {
 }
 export type RoomTone = "dark" | "trim" | "glass" | "light" | "soil";
 
+/** A ready-made crew wheel (CW1): the parts it is made of and the settings it starts with. */
+export interface WheelKit {
+  id: string;
+  name: string;
+  about: string;
+  hub: string;
+  spoke: string;
+  pod: string;
+  /** What joins the two hubs of a pair. */
+  link: string;
+  pods: number;
+  /** From the axis to the floor, metres. */
+  floor_m: number;
+  pod_m: number;
+  felt_g: number;
+  why?: string;
+}
+
 export interface PartsPalette {
+  /** Ready-made crew wheels. */
+  wheels?: WheelKit[];
   /** The ways rooms are built (BM1). */
   room_styles?: RoomStyle[];
   /** Eras of spaceflight, in order. */

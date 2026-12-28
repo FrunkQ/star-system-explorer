@@ -477,6 +477,17 @@ def generic_parts():
                 "points": axial(0.8, ["air", "people", "power"], 2.5) + hull_ports(0.8, ["air", "people", "power"], 2.5, 1.0, 4),
                 "shape": {"hint": "lathe", "length_m": 2.5, "radius_m": 1.0},
                 "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "authored"}})
+    # A crew wheel's own pieces (CW1): a drum its spokes stand out from, twelve ports round it so that two, three, four,
+    # six or twelve share it evenly, and a spoke with a port at its far end. The rooms at their ends are any habitat.
+    crew = ["air", "people", "power"]
+    out.append({"id": "wheel-hub", "name": "wheel hub, twelve ports", "kind": "node", "alone": False,
+                "figures": {"volume_m3": fig(round(PI * 2.5 * 2.5 * 4.0, 6), "m3", "geometry", "derived", why="length times radius squared")},
+                "points": axial(1.27, crew, 4.0) + hull_ports(1.27, crew, 4.0, 2.5, 12),
+                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.5}, "scale": vol()})
+    out.append({"id": "wheel-spoke", "name": "wheel spoke, a ladder way", "kind": "node", "alone": False,
+                "figures": {"volume_m3": fig(round(PI * 0.9 * 0.9 * 14.0, 6), "m3", "geometry", "derived", why="length times radius squared")},
+                "points": [axial(1.27, crew, 14.0)[1], {"id": "tip", "place": "port", "size_m": 1.27, "lines": crew, "at": [14.0, 0, 0], "facing": [1, 0, 0]}],
+                "shape": {"hint": "lathe", "length_m": 14.0, "radius_m": 0.9}, "scale": vol()})
     out.append({"id": "truss", "name": "truss or spine", "kind": "truss", "alone": False, "figures": {},
                 "points": axial(1.27, ["power", "propellant"], 10.0) + hull_ports(1.27, ["power", "propellant"], 10.0, 0.5, 4),
                 "shape": {"hint": "truss", "length_m": 10.0, "radius_m": 0.5},
@@ -1468,6 +1479,15 @@ def sensor_parts(kinds):
     return out
 
 
+# Ready-made crew wheels (CW1): the parts one is made of and what it starts as. The app lays it out
+# (packages/renderer/src/crew-wheel.ts) and the kernel works out its rate and mass; every figure here is a starting
+# value the person changes.
+WHEELS = [{"id": "crew-wheel", "name": "spinning crew wheel", "about": "a hub, spokes and crew rooms, turning for weight",
+           "hub": "wheel-hub", "spoke": "wheel-spoke", "pod": "habitat-4m", "link": "docking-port",
+           "pods": 4, "floor_m": 25.0, "pod_m": 8.0, "felt_g": 0.379,
+           "why": "Mars's weight 25 m out takes 3.7 turns a minute, inside the four that base-tech says people get used to"}]
+
+
 def build():
     kinds = sensor_kinds()
     parts = real_parts() + generic_parts() + armour_parts() + open_lander_parts() + tech_parts() + sensor_parts(kinds)
@@ -1500,7 +1520,7 @@ def build():
         "provides": {
             "other": {
                 "about": "The parts palette (compound ships, CM13): every part in the one part format (packages/ui-contract/src/parts.ts). Real stages, engines, power sources, arrays, dishes and a bay with the figures they flew with and the year they first flew; generic primitives with geometry only. Physics names only (ruling 14A.5). Built by scripts/build-base-parts.py; do not edit by hand.",
-                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "room_styles": ROOM_STYLES, "weapon_target": WEAPON_TARGET, "jets": JETS, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
+                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "room_styles": ROOM_STYLES, "weapon_target": WEAPON_TARGET, "wheels": WHEELS, "jets": JETS, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
                 "sensors": {"about": "Sensor kinds (SN1): one sse-sense instrument each; a part names its kind. A setting's pack adds its own (suites of several instruments, a range band) to the same list.", "kinds": kinds},
                 "sources": SOURCES,
                 "examples": EXAMPLES,

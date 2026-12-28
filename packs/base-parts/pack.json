@@ -4323,6 +4323,388 @@
       }
      },
      {
+      "id": "wheel-hub",
+      "name": "wheel hub, twelve ports",
+      "kind": "node",
+      "alone": false,
+      "figures": {
+       "volume_m3": {
+        "v": 78.539816,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "length times radius squared"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         2.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         1.25,
+         2.165063509
+        ],
+        "facing": [
+         0,
+         0.5,
+         0.866025403784
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         2.165063509,
+         1.25
+        ],
+        "facing": [
+         0,
+         0.866025403784,
+         0.5
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         2.5,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port5",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         2.165063509,
+         -1.25
+        ],
+        "facing": [
+         0,
+         0.866025403784,
+         -0.5
+        ]
+       },
+       {
+        "id": "port6",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         1.25,
+         -2.165063509
+        ],
+        "facing": [
+         0,
+         0.5,
+         -0.866025403784
+        ]
+       },
+       {
+        "id": "port7",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         -2.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port8",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -1.25,
+         -2.165063509
+        ],
+        "facing": [
+         0,
+         -0.5,
+         -0.866025403784
+        ]
+       },
+       {
+        "id": "port9",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -2.165063509,
+         -1.25
+        ],
+        "facing": [
+         0,
+         -0.866025403784,
+         -0.5
+        ]
+       },
+       {
+        "id": "port10",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -2.5,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       },
+       {
+        "id": "port11",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -2.165063509,
+         1.25
+        ],
+        "facing": [
+         0,
+         -0.866025403784,
+         0.5
+        ]
+       },
+       {
+        "id": "port12",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -1.25,
+         2.165063509
+        ],
+        "facing": [
+         0,
+         -0.5,
+         0.866025403784
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 4.0,
+       "radius_m": 2.5
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "geometry"
+      }
+     },
+     {
+      "id": "wheel-spoke",
+      "name": "wheel spoke, a ladder way",
+      "kind": "node",
+      "alone": false,
+      "figures": {
+       "volume_m3": {
+        "v": 35.625661,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "length times radius squared"
+       }
+      },
+      "points": [
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "tip",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         14.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 14.0,
+       "radius_m": 0.9
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "geometry"
+      }
+     },
+     {
       "id": "truss",
       "name": "truss or spine",
       "kind": "truss",
@@ -26096,6 +26478,22 @@
      "src": "authored",
      "why": "a ship the size of this one, pushing as hard, under 3 mm of aluminium (the sheet gives pure aluminium every heat it takes to burn through; the tank wall alloy has only its strength and density)"
     },
+    "wheels": [
+     {
+      "id": "crew-wheel",
+      "name": "spinning crew wheel",
+      "about": "a hub, spokes and crew rooms, turning for weight",
+      "hub": "wheel-hub",
+      "spoke": "wheel-spoke",
+      "pod": "habitat-4m",
+      "link": "docking-port",
+      "pods": 4,
+      "floor_m": 25.0,
+      "pod_m": 8.0,
+      "felt_g": 0.379,
+      "why": "Mars's weight 25 m out takes 3.7 turns a minute, inside the four that base-tech says people get used to"
+     }
+    ],
     "jets": {
      "about": "What each mix's exhaust is made of, for the light an engine gives in space (TV12): its mean particle mass (u), heat capacity ratio, burning temperature, how brightly its clear gas glows, and the grains in it. One with no burning temperature is heated, by as much as its speed says. An engine burning a mix no row names shows its hot bell alone.",
      "exhausts": [
