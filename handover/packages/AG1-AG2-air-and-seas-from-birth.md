@@ -301,6 +301,8 @@ One pull request carries the three. Saved answers were recorded once with everyt
 - **A second one, found by the full run:** with helium absent, hydrogen in visible colours no longer said that it takes light only beside a
   gas that is not there, because its infrared pairs were counted. Only rows that reach the colours asked for are weighed now.
 - **The full round on the joined work:** every crate passes; the engine 801 and that one, which passes since.
+- **Figures typed into the laws** (air's heat capacity, water's molar mass, today's sunlight, air's molar mass) come from the sheet now. Air's
+  heat capacity goes from 1005 to the sheet's 1004, so the made worlds were recorded once more: the same lines, moved by thousandths or less.
 - **The craters' new law** is the block `sse.crater.creep_done`, as the surface's other crater laws are.
 
 ## Left out, on purpose

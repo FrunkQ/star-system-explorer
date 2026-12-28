@@ -93,7 +93,6 @@ const G: f64 = sse_core::sheet::G;
 const AU_M: f64 = sse_core::sheet::AU;
 const L_SUN_W: f64 = sse_core::sheet::L_SUN;
 const MYR_S: f64 = 1e6 * sse_core::sheet::YR_JULIAN;
-const GYR_S: f64 = 1e9 * sse_core::sheet::YR_JULIAN;
 /// Earth's ocean mass, kg.
 pub const EARTH_OCEAN_KG: f64 = sse_core::sheet::M_OCEAN_EARTH;
 
@@ -577,7 +576,9 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
         };
         let from = p.formed_myr.max(1.0) * MYR_S;
         let kept = Sum::new(&world, &star, CARE)
-            .and_then(|sum| Ok(sum.envelope_share(&sum.grown(from, RADIUS_AGE_GYR * GYR_S)?)))
+            .and_then(|sum| {
+                Ok(sum.envelope_share(&sum.grown(from, RADIUS_AGE_GYR * 1000.0 * MYR_S)?))
+            })
             .unwrap_or_else(|e| panic!("{e}"));
         if kept > sse_core::body::DEEP_ENVELOPE_SHARE {
             (Envelope::Kept, kept)
