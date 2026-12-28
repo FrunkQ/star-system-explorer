@@ -38,15 +38,26 @@ parachute, uneasy, overjoyed.
 `tests/golden/areas/physics-creator.jsonl`, two lines: both print the whole list of start points, now one longer. `contract.jsonl` and
 `packs/base-physics` are untouched.
 
-## Meets other work
+## Joined with the ship work (28 Dec 2026)
 
-- "Make Apollo and historic craft look real" reads parts kept in a pack's own files through a new `everyPart` (assembly.ts). A face in
-  space must read a ship's parts through it too, or a Saturn V has nowhere to wear one there.
-- "Show ship engines burning in space" (`burn`): with it, the weight felt under thrust can be read in space. Until then it reads 0, and
-  its tanks read full, in space.
+Main took PR 1397 as one squashed commit, so this branch was replayed against a4248540, where it began. A ship's parts are read through
+`everyPart`, so a craft built from a pack's own parts has somewhere to wear a face. A face is not drawn in infrared, which sees warmth and
+not paint.
+
+## Filming it
+
+`scripts/trailer/faces.mjs`. On Alex's PC (RTX 4070) at 1ae7d797: every expression reads, and the landed happy face is clear now that a
+shut eye is a painted lid. Three traps, all mended there:
+
+- A visible Chrome window most likely flashed between two sizes at every picture on a scaled screen, so films run hidden.
+- While shaders a moment needs are being built the app keeps its last picture up, so each moment is drawn until `sse.settled` says it is
+  whole.
+- The Moment slider's own steps are coarser than a picture of a slow shot, so the film sets it to take any value.
 
 ## Known limits
 
+- In space a craft feels no push: `ships_at` says how hard its engines burn as a share of full, not the acceleration. Its tanks read full
+  there too, since the campaign keeps no count.
 - A belly lander's nose face is hard to see from the film's Outside camera once its belly has cooled.
+- Under its parachute a capsule's face stands to one side from the Outside camera.
 - A face shows in True (and in the Shipyard), not in Chart or Wireframe.
-- Not yet seen on the PC's own graphics card.
