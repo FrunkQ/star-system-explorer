@@ -41,7 +41,7 @@ export interface StarAt {
   dies_s: number;
 }
 export interface PathPoint {
-  t_myr: number;
+  at_s: number;
   free_here: V3;
   pushed_here: V3;
   apart_pc: number;
@@ -59,11 +59,11 @@ export interface StarEnginesRead {
   star_address: string | null;
   why: string | null;
   now_s: number;
-  span_myr: number;
+  span_s: number;
   engines: StarEngine[];
   faults: string[];
   follow: { push_m_s2: number; at_s: number; holds_au: number; outside: string[] } | null;
-  stirred: { address: string; within_myr: number }[];
+  stirred: { address: string; within_s: number }[];
   lifetime: { years: number; moved_km: number; speed_m_s: number } | null;
   path: PathPoint[];
   beside: { free: Beside[]; pushed: Beside[] } | null;
@@ -79,7 +79,7 @@ export function readStarEngines(j: Json): StarEnginesRead | null {
     star_address: o.star_address ?? null,
     why: o.why ?? null,
     now_s: Number(o.now_s ?? 0),
-    span_myr: Number(o.span_myr ?? 0),
+    span_s: Number(o.span_s ?? 0),
     engines: o.engines,
     faults: o.faults ?? [],
     follow: o.follow ?? null,
@@ -165,9 +165,9 @@ export function pathsOnMap(r: StarEnginesRead, centre: MapPoint, unit: string | 
  * drawn is only what the engine did. `across` is along the galaxy's turning, `up` toward its centre, both from -1 to 1
  * of `reach_pc`.
  */
-export function apartDrawing(path: readonly PathPoint[]): { reach_pc: number; points: { across: number; up: number; t_myr: number }[] } {
+export function apartDrawing(path: readonly PathPoint[]): { reach_pc: number; points: { across: number; up: number; at_s: number }[] } {
   const reach = Math.max(0, ...path.map((p) => Math.hypot(p.apart[0], p.apart[1])));
-  return { reach_pc: reach, points: path.map((p) => ({ across: reach ? p.apart[1] / reach : 0, up: reach ? p.apart[0] / reach : 0, t_myr: p.t_myr })) };
+  return { reach_pc: reach, points: path.map((p) => ({ across: reach ? p.apart[1] / reach : 0, up: reach ? p.apart[0] / reach : 0, at_s: p.at_s })) };
 }
 
 /** The stars near the end of one path and not the other, and those near both. */

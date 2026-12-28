@@ -57,7 +57,7 @@
     const mine = ++turn;
     if (!session.starEngines) return;
     busy = true;
-    const r = await session.starEngines({ system, span_myr: span, ...(form ? { try_form: { ...(address ? { address } : {}), form: form.type, settings: form.settings, runs: form.runs } as unknown as Json } : {}) });
+    const r = await session.starEngines({ system, span_s: Math.round(span * 1e6 * YR), ...(form ? { try_form: { ...(address ? { address } : {}), form: form.type, settings: form.settings, runs: form.runs } as unknown as Json } : {}) });
     if (mine !== turn) return;
     busy = false;
     problem = r.ok ? null : r.message;
@@ -115,6 +115,7 @@
 
   const time = (yr: number) => say(Math.abs(yr) * YR, "time").text;
   const myr = (n: number) => time(n * 1e6);
+  const ahead = (s: number) => time(s / YR);
   function doing(e: StarEngine): string {
     if (e.off) return "switched off";
     const now = read?.now_s ?? 0;
@@ -211,7 +212,7 @@
           <text x="54" y="-2" text-anchor="end">forward</text><text x="2" y="-51">to the centre</text>
         </svg>
         <figcaption>
-          After {myr(read.span_myr)} the star is <b>{far(end.apart_pc)}</b> from where it would have been (the open ring), moving {say(end.faster_kms * 1000, "speed").text} differently. Seen from the galaxy's north, the old path held still.
+          After {ahead(read.span_s)} the star is <b>{far(end.apart_pc)}</b> from where it would have been (the open ring), moving {say(end.faster_kms * 1000, "speed").text} differently. Seen from the galaxy's north, the old path held still.
         </figcaption>
       </figure>
     {/if}
@@ -226,7 +227,7 @@
     {/if}
     {#if near && both.length}
       <table data-engine-neighbours={near.met.length}>
-        <caption>{near.met.length ? `Its five nearest stars after ${myr(read.span_myr)}: ${near.met.length} would not have been there` : `Its five nearest stars after ${myr(read.span_myr)} are the same ones`}</caption>
+        <caption>{near.met.length ? `Its five nearest stars after ${ahead(read.span_s)}: ${near.met.length} would not have been there` : `Its five nearest stars after ${ahead(read.span_s)} are the same ones`}</caption>
         <thead><tr><th>Star</th><th>Left alone</th><th>With the engine</th></tr></thead>
         <tbody>{#each both as b (b.a)}<tr><th>{name(b.a)}</th><td>{b.free === null ? "farther" : far(b.free)}</td><td>{b.pushed === null ? "farther" : far(b.pushed)}</td></tr>{/each}</tbody>
       </table>
@@ -237,7 +238,7 @@
       <p class="hint">Its worlds go with it: {read.follow.at_s > read.now_s + YR ? `at its hardest, ${time((read.follow.at_s - read.now_s) / YR)} from now,` : "at this push"} the star still holds everything within {say(read.follow.holds_au * constant("au"), "length", { class: "planet", what: "orbit" }).text}.</p>
     {/if}
     {#if read.stirred.length}
-      <p class="problem" data-engine-stirs>A push this long and steady can stretch orbits into long ovals unless it runs along their axis: {read.stirred.map((s) => `${name(s.address)} within ${myr(s.within_myr)}`).join(", ")}. That is not worked out here.</p>
+      <p class="problem" data-engine-stirs>A push this long and steady can stretch orbits into long ovals unless it runs along their axis: {read.stirred.map((s) => `${name(s.address)} within ${ahead(s.within_s)}`).join(", ")}. That is not worked out here.</p>
     {/if}
   {/if}
 </section>

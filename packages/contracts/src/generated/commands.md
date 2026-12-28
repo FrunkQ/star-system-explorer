@@ -3145,7 +3145,7 @@ LG1 (the Local galaxy map, parity F1): every star system within `radius_pc` (def
 
 ## `star_engines`
 
-What the engines on a system's star do: each engine's push and dates, where the star goes with them and without, over `span_myr` (default 10, at most 2,000) from the campaign's now, the stars it ends up beside either way, how far out its worlds go with it, and what is left of the star. `try_form` reads an engine that is not in the record, or is there with other settings (name its `address`), and writes nothing. Read only.
+What the engines on a system's star do: each engine's push and dates, where the star goes with them and without, over `span_s` (default ten million years, at most two billion) from the campaign's now, the stars it ends up beside either way, how far out its worlds go with it, and what is left of the star. `try_form` reads an engine that is not in the record, or is there with other settings (name its `address`), and writes nothing. Read only.
 
 - medium, reads; needs seat; settling
 - Answers: `star_engines_read`
@@ -3154,7 +3154,7 @@ What the engines on a system's star do: each engine's push and dates, where the 
 | argument | type | | what |
 |---|---|---|---|
 | `system` | address | required | The system whose star is pushed. |
-| `span_myr` | number (million years) | optional | How far ahead to follow the star, Myr. |
+| `span_s` | integer (seconds) | optional | How far ahead to follow the star, seconds. |
 | `points` | integer | optional | Places on each path (default 60, at most 400). |
 | `try_form` | TryEngine | optional | An engine to try without writing it. |
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { apartDrawing, engineOf, neighboursChange, newEngine, pathsOnMap, readStarEngines, withEngine, type PathPoint } from "../src/star-engines.ts";
 
-const point = (t_myr: number, apart: [number, number, number]): PathPoint => ({ t_myr, free_here: [t_myr, 0, 0], pushed_here: [t_myr + apart[0], apart[1], apart[2]], apart, apart_pc: Math.hypot(...apart), faster_kms: 0 });
+const point = (at_s: number, apart: [number, number, number]): PathPoint => ({ at_s, free_here: [at_s, 0, 0], pushed_here: [at_s + apart[0], apart[1], apart[2]], apart, apart_pc: Math.hypot(...apart), faster_kms: 0 });
 
 test("an engine written into a design leaves the rest of the design alone", () => {
   const design = { look: "gold", form: { type: "shkadov-thruster", settings: { coverage: 60, panels: 8 }, tilt: 3 } };
@@ -26,8 +26,8 @@ test("both paths go round the centre system in the map's own unit", () => {
 test("the drawing of what the engine did fills its reach, and a push of nothing stays at the middle", () => {
   const d = apartDrawing([point(0, [0, 0, 0]), point(1, [3, 4, 9])]);
   assert.equal(d.reach_pc, 5);
-  assert.deepEqual(d.points[1], { across: 0.8, up: 0.6, t_myr: 1 });
-  assert.deepEqual(apartDrawing([point(0, [0, 0, 0])]).points[0], { across: 0, up: 0, t_myr: 0 });
+  assert.deepEqual(d.points[1], { across: 0.8, up: 0.6, at_s: 1 });
+  assert.deepEqual(apartDrawing([point(0, [0, 0, 0])]).points[0], { across: 0, up: 0, at_s: 0 });
 });
 
 test("neighbours are told apart by address", () => {

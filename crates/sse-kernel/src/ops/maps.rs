@@ -825,7 +825,7 @@ impl Kernel {
                     centre: centre.as_deref(),
                     position_pc,
                     radius_pc: radius_pc.unwrap_or(15.0),
-                    t_myr: t_myr.unwrap_or(now + elapsed),
+                    when: t_myr.unwrap_or(now + elapsed),
                     systems: &systems,
                     limit: limit.unwrap_or(5_000) as usize,
                 },
@@ -838,7 +838,7 @@ impl Kernel {
         &mut self,
         args::StarEngines {
             system,
-            span_myr,
+            span_s,
             points,
             try_form,
         }: args::StarEngines,
@@ -852,13 +852,13 @@ impl Kernel {
         let ask = crate::star_engines::Ask {
             system,
             now_s: clock::campaign_now_s(&u.chronicle),
-            span_myr: span_myr.unwrap_or(10.0),
+            span_s,
             points: points.unwrap_or(60),
             try_form,
         };
         let read = crate::star_engines::Read::new(&state, ask)?;
-        let engines = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
-            read.answer(st, &state, now)
+        let engines = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, _| {
+            read.answer(st, &state)
         })?;
         Ok(Response::StarEnginesRead { engines })
     }

@@ -17,6 +17,7 @@
 //! date ([`draw_at`], in `adopt::worlds_with`) and a look-ahead
 //! ([`with_engines`]).
 
+use crate::adopt::M_SUN_KG;
 use crate::clock::{as_f64, MYR_S};
 use crate::protocol::TryEngine;
 use crate::{err, Response};
@@ -25,7 +26,7 @@ use sse_chronicle::State;
 use sse_core::body::{Facts, Row};
 use sse_core::cbor::Value;
 use sse_core::math as m;
-use sse_core::sheet::{AU, M_SUN};
+use sse_core::sheet::AU;
 use sse_core::Address;
 use sse_cosmos::pushed::{Push, Pushed};
 use sse_cosmos::stars::{DrawnAt, Orbit, StarSystem, Stars};
@@ -143,7 +144,7 @@ pub(crate) fn with_engines(spec: &mut SystemSpec, facts: &Facts) {
     }
     if let Some(row) = facts.get(&star).filter(|r| r.contains_key(BEFORE)) {
         if let Some(own) = own_mass_kg(row) {
-            spec.star_mass = own / M_SUN;
+            spec.star_mass = own / M_SUN_KG;
         }
     }
 }
@@ -239,15 +240,15 @@ pub(crate) fn path_of(orbit: &Orbit, pushes: &[Push]) -> Result<Option<Arc<Pushe
     }
 }
 
-/// A star's birth on the galaxy's own line, Myr, where its path is read.
-fn birth_myr(birth_s: i64) -> Result<f64, Response> {
-    Ok(crate::clock::galaxy_myr(
-        crate::cosmos::galaxy_now_myr()?,
+/// A star's birth on the galaxy's own line, seconds, where its path is read.
+fn born_on_line(birth_s: i64) -> Result<f64, Response> {
+    Ok(crate::clock::galaxy_s(
+        crate::cosmos::galaxy_now_s()?,
         birth_s,
     ))
 }
 
-/// A course's pushes on the star's path, the star born at `birth` ([`birth_myr`]).
+/// A course's pushes on the star's path, the star born at `birth` ([`born_on_line`]).
 fn pushes_of(c: &Course, engines: &[EngineSpec], birth: f64) -> Vec<Push> {
     c.spans
         .iter()
@@ -266,8 +267,7 @@ pub(crate) fn spec_of(state: &State, system: &Address) -> Option<(SystemSpec, i6
         .map(|(a, r)| (a.clone(), r.clone()))
         .collect();
     let sp = crate::adopt::spec_from_facts(&facts, system)?;
-    let shift = crate::clock::age_shift_myr(state, system);
-    let birth = sse_core::time::Instant::at_age_myr(sp.birth_s, -shift).s;
+    let birth = crate::clock::shifted_birth_s(state, system, sp.birth_s);
     Some((sp, birth))
 }
 
@@ -288,7 +288,7 @@ pub(crate) fn lay_on(state: &State, stars: &mut [StarSystem]) {
             continue;
         };
         let kept = course_of(&sp, birth_s);
-        let (Ok(Kept(Some(c))), Ok(birth)) = (&*kept, birth_myr(birth_s)) else {
+        let (Ok(Kept(Some(c))), Ok(birth)) = (&*kept, born_on_line(birth_s)) else {
             continue;
         };
         if let Ok(p) = path_of(&s.orbit, &pushes_of(c, &sp.engines, birth)) {
@@ -302,9 +302,9 @@ pub(crate) fn lay_on(state: &State, stars: &mut [StarSystem]) {
             s.drawn = Some(Arc::new(
                 rows.iter()
                     .map(|(t, mass, older)| DrawnAt {
-                        t_myr: birth + t,
+                        at_s: birth + t * MYR_S,
                         mass_msun: mass * k,
-                        older_gyr: older / 1000.0,
+                        older_s: older * MYR_S,
                     })
                     .collect(),
             ));
@@ -321,8 +321,8 @@ pub(crate) struct Draw {
     pub line: LifeLine,
 }
 
-/// The draw on a system's star at its age `age_myr`; none before one starts.
-pub(crate) fn draw_at(sp: &SystemSpec, birth_s: i64, age_myr: f64) -> Option<Draw> {
+/// The draw on a system's star at an age (seconds); none before one starts.
+pub(crate) fn draw_at(sp: &SystemSpec, birth_s: i64, age_s: f64) -> Option<Draw> {
     if sp.engines.is_empty() {
         return None;
     }
@@ -330,21 +330,25 @@ pub(crate) fn draw_at(sp: &SystemSpec, birth_s: i64, age_myr: f64) -> Option<Dra
     let Ok(Kept(Some(c))) = &*kept else {
         return None;
     };
-    if c.star.drawn_from()? >= age_myr {
+    let age = age_s / MYR_S;
+    if c.star.drawn_from()? >= age {
         return None;
     }
     Some(Draw {
         star: sp.star_address.parse().ok()?,
         own: c.star.undrawn().line.clone(),
-        line: c.star.as_drawn_line(age_myr)?,
+        line: c.star.as_drawn_line(age)?,
     })
 }
 
 impl Draw {
-    /// The share of its mass the star has left at an age, over what it had.
+    /// The share of its mass the star has left at an age, over what it had. The age is in
+    /// seconds; none is before any draw.
     // plumbing: two masses of one kept course, one over the other.
-    fn left_at(&self, age_myr: Option<f64>) -> f64 {
-        let Some(t) = age_myr else { return 1.0 };
+    fn left_at(&self, age_s: Option<f64>) -> f64 {
+        let Some(t) = age_s.map(|s| s / MYR_S) else {
+            return 1.0;
+        };
         let fits = sse_formation::hurley::Fits::new(self.own.z);
         self.line.state_at(&fits, t).mass / self.own.initial_mass
     }
@@ -361,7 +365,7 @@ impl Draw {
             if *a == self.star {
                 row.insert(
                     "body.mass".into(),
-                    Value::Float(self.line.mass_now() * M_SUN),
+                    Value::Float(self.line.mass_now() * M_SUN_KG),
                 );
             } else if matches!(row.get("orbit.host"), Some(Value::Text(h)) if *h == star) {
                 if let Some(d) = row.get("orbit.semi_major_axis").and_then(as_f64) {
@@ -409,7 +413,7 @@ impl Draw {
 pub(crate) struct Ask {
     pub system: Address,
     pub now_s: i64,
-    pub span_myr: f64,
+    pub span_s: Option<i64>,
     pub points: u32,
     pub try_form: Option<TryEngine>,
 }
@@ -417,24 +421,29 @@ pub(crate) struct Ask {
 /// One read of a star's engines: its spec with them, and what they do.
 pub(crate) struct Read {
     ask: Ask,
+    /// How far ahead to follow the star, seconds.
+    span_s: i64,
     spec: SystemSpec,
     birth_s: i64,
     course: Arc<Result<Kept, String>>,
 }
 
-const MOST_MYR: f64 = 2_000.0;
+/// How far ahead a star is followed unless asked, and at most, seconds.
+const SPAN_S: i64 = 10_000_000 * sse_core::time::YEAR_S;
+const MOST_S: i64 = 200 * SPAN_S;
 /// Stars named at the end of each path, and how far out they are looked for.
 const BESIDE: usize = 5;
 const BESIDE_PC: f64 = 6.0;
 /// A human life, years, for saying how small the push is.
-const LIFE_YR: f64 = 80.0;
+const LIFE_YEARS: f64 = 80.0;
 
 impl Read {
     pub fn new(state: &State, ask: Ask) -> Result<Read, Response> {
-        if !(ask.span_myr > 0.0 && ask.span_myr <= MOST_MYR) {
+        let span_s = ask.span_s.unwrap_or(SPAN_S);
+        if !(1..=MOST_S).contains(&span_s) {
             return Err(err(
                 "bad_request",
-                format!("span_myr must be more than 0 and at most {MOST_MYR}"),
+                format!("span_s must be more than 0 and at most {MOST_S}"),
             ));
         }
         let facts: Facts = rows_of(&state.facts, &ask.system)
@@ -481,26 +490,27 @@ impl Read {
                 .and_then(|a: Address| facts.get(&a))
                 .and_then(own_mass_kg)
             {
-                spec.star_mass = kg / M_SUN;
+                spec.star_mass = kg / M_SUN_KG;
             }
         }
-        let shift = crate::clock::age_shift_myr(state, &ask.system);
-        let birth_s = sse_core::time::Instant::at_age_myr(spec.birth_s, -shift).s;
+        let birth_s = crate::clock::shifted_birth_s(state, &ask.system, spec.birth_s);
         let course = course_of(&spec, birth_s);
         Ok(Read {
             ask,
+            span_s,
             spec,
             birth_s,
             course,
         })
     }
 
-    /// The star's age at a universe second, and the second of an age.
+    /// The star's age at a universe second, and the second of an age, both
+    /// in seconds.
     fn age(&self, at_s: i64) -> f64 {
-        at_s.saturating_sub(self.birth_s) as f64 / MYR_S
+        at_s.saturating_sub(self.birth_s) as f64
     }
-    fn second(&self, age_myr: f64) -> i64 {
-        sse_core::time::Instant::at_age_myr(self.birth_s, age_myr).s
+    fn second(&self, age_s: f64) -> i64 {
+        self.birth_s.saturating_add(m::round(age_s) as i64)
     }
 
     fn engine(&self, i: usize, e: &EngineSpec, c: &Course) -> serde_json::Value {
@@ -509,7 +519,7 @@ impl Read {
         // What it gives now, or as it starts where it has not yet.
         let on = spans.iter().find_map(|s| s.row_at(now));
         let row = on.or_else(|| {
-            let next = spans.iter().find(|s| s.rows[0].age_myr > now);
+            let next = spans.iter().find(|s| s.rows[0].age_s > now);
             next.map(|s| s.rows[0])
         });
         serde_json::json!({
@@ -524,8 +534,8 @@ impl Read {
             "mass_flow_kg_s": row.map(|r| r.mass_flow),
             "brightening": row.map(|r| r.brightening),
             "runs": spans.iter().map(|s| serde_json::json!({
-                "from_s": self.second(s.rows[0].age_myr),
-                "to_s": self.second(s.rows[s.rows.len() - 1].age_myr),
+                "from_s": self.second(s.rows[0].age_s),
+                "to_s": self.second(s.rows[s.rows.len() - 1].age_s),
                 "ended": s.ended,
             })).collect::<Vec<_>>(),
         })
@@ -537,20 +547,16 @@ impl Read {
         let Some(f) = follow_course(c, &self.spec.engines)? else {
             return Ok(serde_json::json!({"follow": null, "stirred": []}));
         };
-        let mass = c.star.mass_at(f.age_myr);
+        let mass = c.star.mass_at(f.age_s / MYR_S);
         let left = c.star.undrawn().line.initial_mass / mass;
         let span = c
             .spans
             .iter()
-            .map(|s| {
-                s.rows[s.rows.len() - 1]
-                    .age_myr
-                    .min(now + self.ask.span_myr)
-            })
+            .map(|s| s.rows[s.rows.len() - 1].age_s.min(now + self.span_s as f64))
             .fold(f64::NEG_INFINITY, f64::max)
             - c.spans
                 .iter()
-                .map(|s| s.rows[0].age_myr)
+                .map(|s| s.rows[0].age_s)
                 .fold(f64::INFINITY, f64::min);
         let mut outside = vec![];
         let mut stirred = vec![];
@@ -562,13 +568,13 @@ impl Read {
             }
             let t = stirs_in(mass, a, f.push)?;
             if t < span {
-                stirred.push(serde_json::json!({"address": p.address, "within_myr": t}));
+                stirred.push(serde_json::json!({"address": p.address, "within_s": t}));
             }
         }
         Ok(serde_json::json!({
             "follow": {
                 "push_m_s2": f.push,
-                "at_s": self.second(f.age_myr),
+                "at_s": self.second(f.age_s),
                 "holds_au": f.holds_au,
                 "outside": outside,
             },
@@ -593,7 +599,7 @@ impl Read {
                 centre: None,
                 position_pc: Some(at.0),
                 radius_pc: BESIDE_PC,
-                t_myr: at.1,
+                when: at.1,
                 systems: &[],
                 limit: BESIDE + 1,
             },
@@ -618,26 +624,23 @@ impl Read {
     }
 
     // plumbing: runs the kept course and path and says them in a screen's units.
-    pub fn answer(
-        &self,
-        st: &Stars,
-        state: &State,
-        galaxy_now: f64,
-    ) -> Result<serde_json::Value, Response> {
+    pub fn answer(&self, st: &Stars, state: &State) -> Result<serde_json::Value, Response> {
         let bad = |e: String| err("engine_failed", e);
         let kept = match &*self.course {
             Ok(k) => k,
             Err(e) => return Err(bad(e.clone())),
         };
         let now_age = self.age(self.ask.now_s);
-        let t0 = crate::clock::galaxy_myr(galaxy_now, self.ask.now_s);
+        // The galaxy's own line, which star paths are read on in Myr.
+        let line_now = crate::cosmos::galaxy_now_s()?;
+        let on_line = |at_s: i64| crate::clock::galaxy_s(line_now, at_s) / MYR_S;
+        let t0 = on_line(self.ask.now_s);
         let mut out = serde_json::json!({
             "system": self.ask.system.to_string(),
             "star": null,
             "star_address": self.spec.star_address,
             "now_s": self.ask.now_s,
-            "now_myr": t0,
-            "span_myr": self.ask.span_myr,
+            "span_s": self.span_s,
             "engines": [],
             "faults": [],
             "follow": null,
@@ -669,15 +672,15 @@ impl Read {
         {
             out[k] = v.clone();
         }
-        let end = now_age + self.ask.span_myr;
-        let seen = |s: &AgeingStar, t: f64| {
-            let x = s.state_at(t);
+        let end = now_age + self.span_s as f64;
+        let seen = |s: &AgeingStar, age: f64| {
+            let x = s.state_at(age / MYR_S);
             serde_json::json!({
                 "mass_msun": x.mass,
                 "luminosity_lsun": x.star.luminosity,
                 "teff_k": x.star.teff,
                 "phase": x.star.phase.label(),
-                "dies_s": self.second(s.clock().t_end),
+                "dies_s": self.second(s.clock().t_end * MYR_S),
             })
         };
         out["star_then"] = serde_json::json!({
@@ -693,8 +696,11 @@ impl Read {
             return Err(err("bad_record", format!("{star}: not pinned")));
         };
         // The engines asked about, not only the record's.
-        pin.orbit.pushed =
-            path_of(&pin.orbit, &pushes_of(c, engines, birth_myr(self.birth_s)?)).map_err(bad)?;
+        pin.orbit.pushed = path_of(
+            &pin.orbit,
+            &pushes_of(c, engines, born_on_line(self.birth_s)?),
+        )
+        .map_err(bad)?;
         out["star"] = star.to_string().into();
         let o = &pin.orbit;
         let far = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -717,7 +723,9 @@ impl Read {
         };
         out["path"] = (0..n)
             .map(|k| {
-                let t = t0 + self.ask.span_myr * f64::from(k) / f64::from(n - 1);
+                let ahead = self.span_s as f64 * f64::from(k) / f64::from(n - 1);
+                let at_s = self.ask.now_s.saturating_add(m::round(ahead) as i64);
+                let t = on_line(at_s);
                 let (free, pushed) = (o.free_xyz(t), o.xyz(t));
                 let apart = far(pushed, free);
                 // Toward the centre, along the turning, north.
@@ -729,7 +737,7 @@ impl Read {
                     apart[2],
                 ];
                 serde_json::json!({
-                    "t_myr": t,
+                    "at_s": at_s,
                     "free_pc": free,
                     "pushed_pc": pushed,
                     "free_here": here(free, t),
@@ -743,7 +751,7 @@ impl Read {
             .collect();
         // One human life from now, or from the first start still to come: a
         // steady push, so half its square and its product with the time.
-        let begins = c.spans.iter().map(|s| s.rows[0].age_myr);
+        let begins = c.spans.iter().map(|s| s.rows[0].age_s);
         let from = if c.spans.iter().any(|s| s.row_at(now_age).is_some()) {
             Some(now_age)
         } else {
@@ -751,14 +759,14 @@ impl Read {
         };
         if let Some(from) = from {
             let push = c.push_at(engines, from);
-            let s = LIFE_YR * sse_core::sheet::YR_JULIAN;
+            let s = LIFE_YEARS * sse_core::sheet::YR_JULIAN;
             out["lifetime"] = serde_json::json!({
-                "years": LIFE_YR,
+                "years": LIFE_YEARS,
                 "moved_km": 0.5 * push * s * s / 1000.0,
                 "speed_m_s": push * s,
             });
         }
-        let t1 = t0 + self.ask.span_myr;
+        let t1 = on_line(self.ask.now_s.saturating_add(self.span_s));
         let pins = crate::cosmos::star_pins(state)?;
         out["beside"] = serde_json::json!({
             "free": self.beside(st, state, &pins, &star, (o.free_xyz(t1), t1))?,

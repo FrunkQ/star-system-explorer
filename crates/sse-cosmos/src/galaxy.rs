@@ -240,14 +240,20 @@ pub fn time_table(c: &Cosmology, z_start: f64) -> Vec<(f64, f64)> {
     out
 }
 
+/// A galaxy's steps from its first date `t0` to the present: how long each is
+/// (Gyr), and how many whole ones fit.
+// plumbing: whole steps from the first date to the present.
+fn whole_steps(c: &Cosmology, p: &GalaxyParams, t0: f64) -> (f64, f64) {
+    let dt = p.step_myr / 1000.0;
+    (dt, m::floor((c.p.now_gyr - t0) / dt))
+}
+
 /// The date a galaxy's own line ends on, Gyr: the end of its last whole step
 /// before the present, so up to one step short of it. `Galaxy::now` is here,
 /// and star paths are dated from it.
-// plumbing: whole steps from the first date to the present.
-pub fn grown_to_gyr(c: &Cosmology, p: &GalaxyParams) -> f64 {
+pub fn grown_to(c: &Cosmology, p: &GalaxyParams) -> f64 {
     let t0 = c.time_of_scale(1.0 / (1.0 + p.z_start));
-    let dt = p.step_myr / 1000.0;
-    let n = m::floor((c.p.now_gyr - t0) / dt);
+    let (dt, n) = whole_steps(c, p, t0);
     t0 + dt * (n - 1.0) + dt
 }
 
@@ -385,9 +391,8 @@ pub fn evolve_feeding(
 ) -> Galaxy {
     let table = time_table(c, p.z_start);
     let t0 = table[0].0;
-    let now = c.p.now_gyr;
-    let dt = p.step_myr / 1000.0;
-    let n = m::floor((now - t0) / dt) as u32;
+    let (dt, n) = whole_steps(c, p, t0);
+    let n = n as u32;
     let fb = c.p.omega_b / c.p.omega_m;
     let (mut gas, mut stars, mut bulge, mut metals, mut bh) =
         (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64, p.seed_black_hole);

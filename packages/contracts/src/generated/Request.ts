@@ -716,9 +716,9 @@ route_tier?: string, at_s: bigint, } | { "op": "roll_profile", program: string, 
  */
 system: string, 
 /**
- * How far ahead to follow the star, Myr.
+ * How far ahead to follow the star, seconds.
  */
-span_myr?: number, 
+span_s?: number, 
 /**
  * Places on each path (default 60, at most 400).
  */

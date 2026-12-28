@@ -17,7 +17,7 @@
 use crate::stars::Orbit;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
-use sse_core::sheet::{PC, YR_JULIAN};
+use sse_core::sheet::PC;
 use std::sync::{Arc, Mutex};
 
 /// A step of the path, Myr: a hundredth of the shortest swing of a star near
@@ -25,7 +25,7 @@ use std::sync::{Arc, Mutex};
 const STEP_MYR: f64 = 0.5;
 /// Steps kept at most (50 Gyr): past it a star keeps its last difference.
 const MOST_STEPS: usize = 100_000;
-const MYR_S: f64 = 1e6 * YR_JULIAN;
+pub(crate) const MYR_S: f64 = 1e6 * sse_core::sheet::YR_JULIAN;
 /// m/s² in pc/Myr².
 const ACC: f64 = MYR_S * MYR_S / PC;
 
@@ -36,7 +36,7 @@ pub struct Push {
     /// Toward the galaxy's centre, along its turning, and north. A unit
     /// vector is made of it; all zero pushes nowhere.
     pub aim: [f64; 3],
-    /// (date, Myr of universe time; push, m/s²), in date order.
+    /// (date, seconds on the galaxy's own line; push, m/s²), in date order.
     pub rows: Vec<(f64, f64)>,
 }
 
@@ -77,6 +77,7 @@ struct Row {
 /// A star's pushes and the path they give it, kept as it is worked out.
 #[derive(Debug)]
 pub struct Pushed {
+    /// Their dates in Myr, as the orbit counts.
     pushes: Vec<Push>,
     aims: Vec<[f64; 3]>,
     pull: Pull,
@@ -180,7 +181,10 @@ impl Pushed {
         let pushes: Vec<Push> = pushes
             .iter()
             .filter(|p| p.rows.len() > 1 && p.rows.iter().any(|r| r.1 != 0.0) && p.aim != [0.0; 3])
-            .cloned()
+            .map(|p| Push {
+                aim: p.aim,
+                rows: p.rows.iter().map(|r| (r.0 / MYR_S, r.1)).collect(),
+            })
             .collect();
         let mut edges: Vec<f64> = pushes
             .iter()
@@ -206,11 +210,6 @@ impl Pushed {
 
     pub fn pushes(&self) -> &[Push] {
         &self.pushes
-    }
-
-    /// The first date the path differs from the undisturbed one, Myr.
-    pub fn from_myr(&self) -> f64 {
-        self.edges[0]
     }
 
     /// What changes the difference's speed at a date: the pull there less
@@ -290,7 +289,7 @@ impl Pushed {
     pub(crate) fn place(&self, o: &Orbit, t: f64) -> [f64; 3] {
         add(o.free_xyz(t), self.off(o, t).0, 1.0)
     }
-    pub(crate) fn speed(&self, o: &Orbit, t: f64) -> [f64; 3] {
+    pub(crate) fn moving(&self, o: &Orbit, t: f64) -> [f64; 3] {
         add(o.free_velocity(t), self.off(o, t).1, 1.0)
     }
 }

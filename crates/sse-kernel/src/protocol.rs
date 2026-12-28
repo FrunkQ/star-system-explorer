@@ -6061,8 +6061,8 @@ pub enum Request {
         limit: Option<u32>,
     },
     /// What the engines on a system's star do: each engine's push and dates,
-    /// where the star goes with them and without, over `span_myr` (default
-    /// 10, at most 2,000) from the campaign's now, the stars it ends up
+    /// where the star goes with them and without, over `span_s` (default
+    /// ten million years, at most two billion) from the campaign's now, the stars it ends up
     /// beside either way, how far out its worlds go with it, and what is left
     /// of the star. `try_form` reads an engine that is not in the record, or
     /// is there with other settings (name its `address`), and writes nothing.
@@ -6076,10 +6076,10 @@ pub enum Request {
     StarEngines {
         /// The system whose star is pushed.
         system: String,
-        /// How far ahead to follow the star, Myr.
+        /// How far ahead to follow the star, seconds.
         #[serde(default)]
-        #[ts(optional)]
-        span_myr: Option<f64>,
+        #[ts(optional, type = "number")]
+        span_s: Option<i64>,
         /// Places on each path (default 60, at most 400).
         #[serde(default)]
         #[ts(optional)]
@@ -8736,12 +8736,12 @@ pub enum Response {
         #[ts(type = "unknown")]
         local: serde_json::Value,
     },
-    /// `star_engines`: `{system, star?, why?, now_s, now_myr, span_myr,
+    /// `star_engines`: `{system, star?, why?, now_s, span_s,
     /// engines: [{address, name, form, figures, off, running, push_m_s2,
     /// thrust_n, mass_flow_kg_s, brightening, runs: [{from_s, to_s, ended}]}],
     /// faults, follow? {push_m_s2, at_s, holds_au, outside: [address]},
-    /// stirred: [{address, within_myr}], lifetime? {years, moved_km,
-    /// speed_m_s}, path: [{t_myr, free_pc, pushed_pc, free_here,
+    /// stirred: [{address, within_s}], lifetime? {years, moved_km,
+    /// speed_m_s}, path: [{at_s, free_pc, pushed_pc, free_here,
     /// pushed_here, apart_pc, apart, faster_kms}], beside? {free, pushed} (the nearest stars at the end of
     /// each path), star_then {now, without, with}}`.
     StarEnginesRead {

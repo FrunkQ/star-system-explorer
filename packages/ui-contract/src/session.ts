@@ -417,7 +417,7 @@ export interface ViewSession {
   /** The galaxy's stars within a reach of a system, each with its velocity against it (kernel `local_stars`, LG1). Read only; GM only. */
   localStars?(ask: { centre?: string; radius_pc?: number; t_myr?: number; systems?: string[]; limit?: number }): Promise<{ ok: true; local: Json } | { ok: false; code: string; message: string }>;
   /** What the engines on a system's star do, with one tried and not written if asked (kernel `star_engines`). Read only; GM only. */
-  starEngines?(ask: { system: string; span_myr?: number; points?: number; try_form?: Json }): Promise<{ ok: true; read: import("./star-engines.ts").StarEnginesRead } | { ok: false; code: string; message: string }>;
+  starEngines?(ask: { system: string; span_s?: number; points?: number; try_form?: Json }): Promise<{ ok: true; read: import("./star-engines.ts").StarEnginesRead } | { ok: false; code: string; message: string }>;
   /** One map layer's holdings under a place (kernel command `holdings` with `inside`, OV3): one answer per place held there. */
   holdingsIn?(ask: { bounds: string; layer: string; audience?: string }): Promise<{ ok: true; holdings: import("./overlay.ts").Holding[] } | { ok: false; code: string; message: string }>;
   /** Candidate courses (V8, kernel `plan_route`, T3): from an inline system any seat may ask about; an adopted `system` is GM only. Writes nothing. */
@@ -2727,7 +2727,7 @@ export class Session implements ViewSession {
     return r.type === "local_stars_read" ? { ok: true, local: (r as unknown as { local: Json }).local } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async starEngines(ask: { system: string; span_myr?: number; points?: number; try_form?: Json }): Promise<{ ok: true; read: import("./star-engines.ts").StarEnginesRead } | { ok: false; code: string; message: string }> {
+  async starEngines(ask: { system: string; span_s?: number; points?: number; try_form?: Json }): Promise<{ ok: true; read: import("./star-engines.ts").StarEnginesRead } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "a star's engines are worked out on the game master's machine" };
     const r = await this.#call({ op: "star_engines", ...ask } as unknown as Json);
     const read = r.type === "star_engines_read" ? readStarEngines((r as unknown as { engines: Json }).engines) : null;

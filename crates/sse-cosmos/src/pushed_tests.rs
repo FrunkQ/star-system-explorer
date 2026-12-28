@@ -40,7 +40,7 @@ fn wide() -> Orbit {
 fn steady(aim: [f64; 3], a: f64, from: f64, to: f64) -> Push {
     Push {
         aim,
-        rows: vec![(from, a), (to, a)],
+        rows: vec![(from * MYR, a), (to * MYR, a)],
     }
 }
 

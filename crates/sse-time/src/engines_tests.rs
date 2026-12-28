@@ -53,7 +53,7 @@ fn a_mirror_pushes_as_its_paper_says_and_takes_nothing() {
     assert!(c.star.drawn.is_none() && c.taken.is_empty());
     let last = c.spans[0].rows.last().unwrap();
     assert_eq!(c.spans[0].ended, "the star died");
-    assert!((last.age_myr - sun().line.t_end).abs() < 1e-6);
+    assert!((last.age_s / MYR - sun().line.t_end).abs() < 1e-6);
     let most = c.spans[0].rows.iter().fold(0.0_f64, |a, r| a.max(r.push));
     assert!(most > 300.0 * r.push, "{most}: a giant's light pushes hard");
 }
@@ -71,7 +71,7 @@ fn a_jet_takes_its_gas_from_the_star_and_the_star_lives_longer() {
     let r = s.rows[0];
     assert!((r.push / 2.515e-10 - 1.0).abs() < 0.01, "{r:?}");
     assert_eq!(s.ended, "its time was up");
-    assert!((s.rows.last().unwrap().age_myr - 4_667.0).abs() < 1e-6);
+    assert!((s.rows.last().unwrap().age_s / MYR - 4_667.0).abs() < 1e-6);
     // A hundred million years at 5e13 kg/s: 1.58e29 kg, 0.079 of a Sun.
     let want = 5e13 * 100.0 * MYR / M_SUN;
     let left = c.star.mass_at(4_667.0);
@@ -105,7 +105,7 @@ fn a_greedy_jet_is_held_to_what_the_star_can_lift_and_leaves_a_star() {
     // A tenth of the light over G M / R: about 2e14 kg/s at the most.
     assert!(s.rows.iter().all(|r| r.mass_flow < 3e14), "{:?}", s.rows[0]);
     // It starves itself: a small star gives little light to lift with.
-    let end = s.rows.last().unwrap().age_myr;
+    let end = s.rows.last().unwrap().age_s / MYR;
     let left = c.star.mass_at(end);
     assert!((0.08..0.5).contains(&left), "{left}");
     let (a, z) = (s.rows[0].mass_flow, s.rows.last().unwrap().mass_flow);
@@ -126,7 +126,7 @@ fn a_condition_a_date_and_off_all_stop_an_engine() {
         margin: 0.0,
     });
     let c = one(&e);
-    let first = c.spans[0].rows[0].age_myr;
+    let first = c.spans[0].rows[0].age_s / MYR;
     let l = sun().state_at(first).star.luminosity;
     assert!((l - 1.2).abs() < 1e-3, "{first}: {l}");
     e.runs.off = true;
@@ -135,8 +135,8 @@ fn a_condition_a_date_and_off_all_stop_an_engine() {
     e.runs.from_s = at(5_000.0);
     e.runs.to_s = at(5_010.0);
     let s = &one(&e).spans[0];
-    assert!((s.rows[0].age_myr - 5_000.0).abs() < 1e-6);
-    assert!((s.rows.last().unwrap().age_myr - 5_010.0).abs() < 1e-6);
+    assert!((s.rows[0].age_s / MYR - 5_000.0).abs() < 1e-6);
+    assert!((s.rows.last().unwrap().age_s / MYR - 5_010.0).abs() < 1e-6);
     // A form that is no engine does nothing.
     assert!(course(&sun(), 0, &[engine("soletta", &[])])
         .unwrap()
@@ -189,7 +189,7 @@ fn the_worlds_the_books_and_the_story_follow() {
     let f = follow(&a).unwrap().unwrap();
     assert!(f.holds_au > 500.0 && f.holds_au < 1_500.0, "{f:?}");
     // Neptune's round orbit: a few hundred thousand years at 1e-9 m/s².
-    let n = stirs_in(1.0, 30.07, 1e-9).unwrap();
+    let n = stirs_in(1.0, 30.07, 1e-9).unwrap() / MYR;
     assert!((n - 0.18).abs() < 0.01, "{n}");
 }
 

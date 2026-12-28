@@ -43,7 +43,7 @@ fn now(k: &mut Kernel) -> i64 {
 }
 
 fn engines(k: &mut Kernel, more: Value) -> Value {
-    let mut ask = json!({"op": "star_engines", "system": SYS, "span_myr": 5.0, "points": 6});
+    let mut ask = json!({"op": "star_engines", "system": SYS, "span_s": 5_000_000 * sse_core::time::YEAR_S, "points": 6});
     for (a, b) in more.as_object().unwrap() {
         ask[a] = b.clone();
     }
@@ -67,7 +67,7 @@ fn placed(k: &mut Kernel) -> [f64; 3] {
         .state_at(sse_chronicle::UniverseTime::seconds(i64::MAX));
     let p = k.physics.clone();
     sse_physics::with(&p, p.constants(), || {
-        let t = crate::cosmos::galaxy_now_myr().unwrap() + 5.0;
+        let t = crate::cosmos::galaxy_now_s().unwrap() / crate::clock::MYR_S + 5.0;
         let pin = crate::slot::pinned(&st, &star).unwrap();
         let all = crate::cosmos::star_pins(&st).unwrap();
         let same = all.iter().find(|s| s.address == star).unwrap();
@@ -91,9 +91,7 @@ fn a_mirror_moves_its_star_on_every_map_until_it_is_switched_off() {
     let form = |runs: Value| json!({"type": "shkadov-thruster", "settings": {"reflect": 1.0}, "runs": runs});
     build(&mut k, form(json!({"from_s": start})));
     let r = engines(&mut k, json!({}));
-    // The path is dated on the galaxy's own line, with no galaxy grown to ask.
-    let line = crate::cosmos::galaxy_now_myr().unwrap();
-    assert_eq!(num(&r["now_myr"]), line);
+    assert_eq!(r["path"][0]["at_s"], r["now_s"]);
     let e = &r["engines"][0];
     assert_eq!((&e["running"], &e["off"]), (&json!(true), &json!(false)));
     // L / 2c over the Sun's mass, by hand: 3.2e-13 m/s2. In five million
@@ -167,9 +165,10 @@ fn a_jet_draws_its_star_down_at_every_date_and_a_kept_look_ahead_takes_it_once()
         let (sun, earth) = (row("star:@sun"), row("body:@earth"));
         // Its light, by its size and its heat.
         let hot = of(&sun, "star.effective_temperature");
+        let root = of(&sun, "body.radius") * hot * hot;
         [
             of(&sun, "body.mass"),
-            of(&sun, "body.radius").powi(2) * hot.powi(4),
+            root * root,
             of(&earth, "orbit.semi_major_axis"),
         ]
     };
@@ -229,7 +228,7 @@ fn an_engine_that_cannot_be_read_is_refused_by_name() {
     assert_eq!(r["code"], "bad_engine", "{r}");
     let r = send(
         &mut k,
-        json!({"op": "star_engines", "system": SYS, "span_myr": 1e9}),
+        json!({"op": "star_engines", "system": SYS, "span_s": 1_000_000_000 * sse_core::time::YEAR_S * 4}),
     );
     assert_eq!(r["code"], "bad_request", "{r}");
 }

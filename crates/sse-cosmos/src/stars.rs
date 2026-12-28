@@ -196,8 +196,8 @@ impl Orbit {
     }
     /// The undisturbed orbit's galactocentric (R pc, phi rad, z pc) at
     /// universe time t (Myr).
-    fn free_at(&self, t_myr: f64) -> (f64, f64, f64) {
-        let dt = t_myr - self.t0_myr;
+    fn free_at(&self, t: f64) -> (f64, f64, f64) {
+        let dt = t - self.t0_myr;
         let pr = self.kappa * dt + self.phase_r;
         let r = self.r_guide_pc + self.amp_r_pc * m::cos(pr);
         let phi = self.phi0 + self.omega * dt
@@ -205,32 +205,32 @@ impl Orbit {
         let z = self.amp_z_pc * m::cos(self.nu * dt + self.phase_z);
         (r, phi, z)
     }
-    /// Where the star is, pushes and all (pc).
-    pub fn xyz(&self, t_myr: f64) -> [f64; 3] {
+    /// Where the star is at universe time t (Myr), pushes and all (pc).
+    pub fn xyz(&self, t: f64) -> [f64; 3] {
         match &self.pushed {
-            None => self.free_xyz(t_myr),
-            Some(p) => p.place(self, t_myr),
+            None => self.free_xyz(t),
+            Some(p) => p.place(self, t),
         }
     }
-    /// How it moves, pushes and all (pc per Myr).
-    pub fn velocity(&self, t_myr: f64) -> [f64; 3] {
+    /// How it moves at universe time t (Myr), pushes and all (pc per Myr).
+    pub fn velocity(&self, t: f64) -> [f64; 3] {
         match &self.pushed {
-            None => self.free_velocity(t_myr),
-            Some(p) => p.speed(self, t_myr),
+            None => self.free_velocity(t),
+            Some(p) => p.moving(self, t),
         }
     }
-    /// Where the star would be with nothing pushing it (pc).
-    pub fn free_xyz(&self, t_myr: f64) -> [f64; 3] {
-        let (r, phi, z) = self.free_at(t_myr);
+    /// Where the star would be at universe time t (Myr) with nothing pushing it (pc).
+    pub fn free_xyz(&self, t: f64) -> [f64; 3] {
+        let (r, phi, z) = self.free_at(t);
         [r * m::cos(phi), r * m::sin(phi), z]
     }
     /// Galactocentric Cartesian velocity (pc per Myr) at universe time t
     /// (Myr), undisturbed: the time derivative of `free_xyz`, in closed form, so a star's
     /// motion is its own orbit's and never a difference of two reads.
-    pub fn free_velocity(&self, t_myr: f64) -> [f64; 3] {
-        let dt = t_myr - self.t0_myr;
+    pub fn free_velocity(&self, t: f64) -> [f64; 3] {
+        let dt = t - self.t0_myr;
         let pr = self.kappa * dt + self.phase_r;
-        let (r, phi, _) = self.free_at(t_myr);
+        let (r, phi, _) = self.free_at(t);
         let dr = -self.amp_r_pc * self.kappa * m::sin(pr);
         let dphi = self.omega - 2.0 * self.omega * self.amp_r_pc / self.r_guide_pc * m::cos(pr);
         let dz = -self.amp_z_pc * self.nu * m::sin(self.nu * dt + self.phase_z);
@@ -311,33 +311,30 @@ pub struct StarSystem {
 /// A star something draws gas from, at one date.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct DrawnAt {
-    /// Universe time, Myr.
-    pub t_myr: f64,
+    /// Seconds on the galaxy's own line.
+    pub at_s: f64,
     pub mass_msun: f64,
-    /// Its age on the line of a star of that mass, less its age from birth, Gyr.
-    pub older_gyr: f64,
+    /// Its age on the line of a star of that mass, less its age from birth, seconds.
+    pub older_s: f64,
 }
 
 impl StarSystem {
-    /// Its mass at a date, and the age a star of that mass is read at.
+    /// Its mass at a date (seconds on the galaxy's own line), and how much
+    /// older than its age from birth a star of that mass is read; None where
+    /// nothing has drawn on it by then.
     // plumbing: a straight line between two kept rows.
-    pub fn mass_and_age(&self, t_myr: f64) -> (f64, f64) {
-        let age = t_myr / 1000.0 - self.birth_gyr;
-        let Some(r) = self.drawn.as_ref().filter(|r| r.len() > 1) else {
-            return (self.mass_msun, age);
-        };
-        if t_myr <= r[0].t_myr {
-            return (self.mass_msun, age);
+    fn drawn_to(&self, at: f64) -> Option<(f64, f64)> {
+        let r = self.drawn.as_ref().filter(|r| r.len() > 1)?;
+        if at <= r[0].at_s {
+            return None;
         }
-        let i = r
-            .partition_point(|x| x.t_myr <= t_myr)
-            .clamp(1, r.len() - 1);
+        let i = r.partition_point(|x| x.at_s <= at).clamp(1, r.len() - 1);
         let (a, b) = (r[i - 1], r[i]);
-        let u = ((t_myr - a.t_myr) / (b.t_myr - a.t_myr)).min(1.0);
-        (
+        let u = ((at - a.at_s) / (b.at_s - a.at_s)).min(1.0);
+        Some((
             a.mass_msun + (b.mass_msun - a.mass_msun) * u,
-            age + a.older_gyr + (b.older_gyr - a.older_gyr) * u,
-        )
+            a.older_s + (b.older_s - a.older_s) * u,
+        ))
     }
 }
 
@@ -1239,9 +1236,14 @@ impl<'a> Stars<'a> {
 
     /// A system at any time: closed form, so the same in any order.
     pub fn at(&self, s: &StarSystem, t_myr: f64) -> SystemAt {
-        let (mass, age) = s.mass_and_age(t_myr);
+        let t = t_myr;
+        let age = t / 1000.0 - s.birth_gyr;
+        let (mass, age) = match s.drawn_to(t * crate::pushed::MYR_S) {
+            Some((mass, older)) => (mass, age + older / crate::pushed::MYR_S / 1000.0),
+            None => (s.mass_msun, age),
+        };
         SystemAt {
-            xyz_pc: s.orbit.xyz(t_myr),
+            xyz_pc: s.orbit.xyz(t),
             state: self.params.state_at_feh(mass, age, s.feh),
         }
     }

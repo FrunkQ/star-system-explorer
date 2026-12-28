@@ -36,7 +36,7 @@ years crates/sse-cosmos/src/scenario.rs 22
 years crates/sse-cosmos/src/sky.rs 14
 years crates/sse-cosmos/src/slot.rs 18
 years crates/sse-cosmos/src/star_tree.rs 10
-years crates/sse-cosmos/src/stars.rs 14
+years crates/sse-cosmos/src/stars.rs 7
 years crates/sse-cosmos/src/web_light.rs 2
 years crates/sse-field/src/lib.rs 22
 years crates/sse-formation/src/accrete.rs 3
@@ -54,7 +54,7 @@ years crates/sse-formation/src/scenario.rs 8
 years crates/sse-formation/src/spectral.rs 2
 years crates/sse-formation/src/violent.rs 72
 years crates/sse-import-v3/src/reconstruct.rs 5
-years crates/sse-kernel/src/adopt.rs 97
+years crates/sse-kernel/src/adopt.rs 91
 years crates/sse-kernel/src/clock.rs 8
 years crates/sse-kernel/src/composition.rs 3
 years crates/sse-kernel/src/cosmos.rs 3
@@ -68,11 +68,11 @@ years crates/sse-kernel/src/ice_ages.rs 8
 years crates/sse-kernel/src/lab_giant.rs 8
 years crates/sse-kernel/src/levels.rs 2
 years crates/sse-kernel/src/life.rs 33
-years crates/sse-kernel/src/local_stars.rs 6
+years crates/sse-kernel/src/local_stars.rs 4
 years crates/sse-kernel/src/ops/chronicle.rs 30
 years crates/sse-kernel/src/ops/flight.rs 1
 years crates/sse-kernel/src/ops/ground.rs 3
-years crates/sse-kernel/src/ops/maps.rs 31
+years crates/sse-kernel/src/ops/maps.rs 30
 years crates/sse-kernel/src/ops/stars.rs 12
 years crates/sse-kernel/src/ops/systems.rs 10
 years crates/sse-kernel/src/place_chain.rs 8

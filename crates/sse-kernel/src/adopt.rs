@@ -2026,7 +2026,8 @@ fn worlds_with(
     // A star its engines have drawn on by the date is lighter there, and its
     // worlds' orbits wider, before anything reads either.
     let draw = spec.as_ref().and_then(|sp| {
-        crate::star_engines::draw_at(sp, born_s(sp), sp.age_myr + shift_gyr * 1000.0)
+        let age = sp.age_myr + shift_gyr * 1000.0;
+        crate::star_engines::draw_at(sp, born_s(sp), age * crate::clock::MYR_S)
     });
     if let (Some(d), Some(sp)) = (&draw, &mut spec) {
         let wrote = ageing_wrote(ch, system, "orbit.semi_major_axis", born_s(sp), at_s);
@@ -2190,7 +2191,7 @@ fn star_dates(
     out
 }
 
-/// The age, Myr, each body's `field` was last written for by a kept
+/// The age, seconds, each body's `field` was last written for by a kept
 /// look-ahead as of `at_s`; none where something else wrote it since.
 fn ageing_wrote(
     ch: &Chronicle,
@@ -2216,7 +2217,7 @@ fn ageing_wrote(
             }
             if aged {
                 let age_s = e.body.activated_at.s.saturating_sub(birth_s);
-                out.insert(a.clone(), age_s as f64 / crate::clock::MYR_S);
+                out.insert(a.clone(), age_s as f64);
             } else {
                 out.remove(a);
             }
@@ -2297,34 +2298,35 @@ fn carry_star(
 /// value the ageing model wrote for another date (`dates`) is carried from
 /// that date.
 /// Each world's mean temperature is its climate at that date
-/// (`sse_surface::t_surface_at`), which answers to the same light.
+/// (`sse_surface::t_surface_at`), which answers to the same light. `then` is
+/// the star's age its facts were measured at, Myr, and `shift` how much older
+/// it is read, Gyr.
 fn aged_at(
     facts: &mut Facts,
     bodies: &[sse_surface::Body],
     sp: &SystemSpec,
-    then_myr: f64,
+    (then, shift): (f64, f64),
     dates: &BTreeMap<String, f64>,
-    shift_gyr: f64,
     s: &sse_surface::SurfaceSettings,
     draw: Option<&crate::star_engines::Draw>,
 ) {
-    let now_myr = (then_myr + shift_gyr * 1000.0).max(0.0);
+    let now = (then + shift * 1000.0).max(0.0);
     carry_star(
         facts,
         sp,
         |k| {
             Some(match dates.get(k) {
                 Some(s) => (s / crate::clock::MYR_S, true),
-                None => (then_myr, false),
+                None => (then, false),
             })
         },
-        (now_myr, true),
+        (now, true),
         draw,
     );
     for b in bodies {
         if let Some(row) = facts.get_mut(&b.address) {
             if row.contains_key("planet.surface_temperature") {
-                let t = sse_surface::t_surface_at(s, b, (b.age_gyr + shift_gyr).max(0.0));
+                let t = sse_surface::t_surface_at(s, b, (b.age_gyr + shift).max(0.0));
                 if t.is_finite() && t > 0.0 {
                     row.insert("planet.surface_temperature".to_string(), f(t));
                 }
@@ -3076,9 +3078,8 @@ impl Worlds {
                     &mut self.facts,
                     &self.bodies,
                     sp,
-                    then,
+                    (then, self.shift_gyr),
                     &self.star_dates,
-                    self.shift_gyr,
                     s,
                     self.draw.as_ref(),
                 );

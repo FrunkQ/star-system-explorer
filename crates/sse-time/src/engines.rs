@@ -15,22 +15,23 @@
 //! Nothing here knows which engine is which beyond the row of [`KINDS`] that
 //! names the flow.
 
-use crate::epoch::{Ageing, AgeingRun};
+use crate::epoch::{Ageing, AgeingRun, Snapshot};
 use crate::star::{AgedState, AgeingStar, DrawnRow};
 use crate::worlds::GAS;
 use serde::{Deserialize, Serialize};
 use sse_core::cbor::Value;
 use sse_core::math as m;
 use sse_core::predicate::{Predicate, Subject};
-use sse_core::sheet::{AU, L_SUN, M_SUN, R_SUN};
+use sse_core::sheet::AU;
 use sse_core::Address;
 use sse_formation::lifeline::Phase;
 use sse_physics::starts::{base, Started, BUILT_WORKED};
 use sse_resolve::{Account, Amounts, Books, Counter, Transfer};
 use std::collections::BTreeMap;
 
-/// Seconds in the million years a life line is read in.
-const MYR_S: f64 = 1e6 * sse_core::time::YEAR_S as f64;
+/// A star's life line is read in million years; everything told of an engine
+/// is in seconds.
+const MYR_S: f64 = 1e6 * sse_core::sheet::YR_JULIAN;
 /// The longest step, Myr, and the most of its mass a star loses in one.
 const STEP_MYR: f64 = 100.0;
 const STEP_SHARE: f64 = 0.005;
@@ -136,8 +137,8 @@ impl EngineSpec {
 /// An engine at one date.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize)]
 pub struct Row {
-    /// The star's age, Myr.
-    pub age_myr: f64,
+    /// The star's age, seconds.
+    pub age_s: f64,
     /// m/s².
     pub push: f64,
     /// N.
@@ -164,49 +165,50 @@ pub struct Course {
     pub spans: Vec<Span>,
     /// The star with what was drawn from it gone.
     pub star: AgeingStar,
-    /// (age, solar masses taken so far).
+    /// (age in seconds, solar masses taken so far).
     pub taken: Vec<(f64, f64)>,
     /// Engines whose flow cannot be worked out, and why.
     pub faults: Vec<String>,
 }
 
 impl Course {
-    /// The dates a run should step on: each start and stop, and the mass in
-    /// steps of a fiftieth.
+    /// The ages a run should step on, on the star's line: each start and
+    /// stop, and the mass in steps of a fiftieth.
     pub fn dates(&self) -> impl Iterator<Item = f64> + '_ {
         let mut last = f64::NAN;
         let ends = self
             .spans
             .iter()
-            .flat_map(|s| [s.rows[0].age_myr, s.rows[s.rows.len() - 1].age_myr]);
-        ends.chain(self.taken.iter().filter_map(move |(t, _)| {
-            let mass = self.star.mass_at(*t);
+            .flat_map(|s| [s.rows[0].age_s, s.rows[s.rows.len() - 1].age_s]);
+        let taken = self.taken.iter().filter_map(move |(at, _)| {
+            let mass = self.star.mass_at(at / MYR_S);
             let far = last.is_nan() || (mass / last - 1.0).abs() > 0.02;
             if far {
                 last = mass;
             }
-            far.then_some(*t)
-        }))
+            far.then_some(*at)
+        });
+        ends.chain(taken).map(|at| at / MYR_S)
     }
 
-    /// The hardest push and the age it comes at.
+    /// The age the hardest push comes at, seconds, and the push.
     pub fn hardest(&self, engines: &[EngineSpec]) -> Option<(f64, f64)> {
         let ages: Vec<f64> = self
             .spans
             .iter()
-            .flat_map(|s| s.rows.iter().map(|r| r.age_myr))
+            .flat_map(|s| s.rows.iter().map(|r| r.age_s))
             .collect();
         ages.into_iter()
-            .map(|t| (t, self.push_at(engines, t)))
+            .map(|at| (at, self.push_at(engines, at)))
             .max_by(|x, y| x.1.total_cmp(&y.1).then(y.0.total_cmp(&x.0)))
     }
 
-    /// The push at an age, m/s², all engines together along their own ways.
+    /// The push at an age (seconds), m/s², all engines together along their own ways.
     // plumbing: adds the engines' pushes as arrows.
-    pub fn push_at(&self, engines: &[EngineSpec], t: f64) -> f64 {
+    pub fn push_at(&self, engines: &[EngineSpec], at: f64) -> f64 {
         let mut a = [0.0; 3];
         for s in &self.spans {
-            let k = s.push_at(t);
+            let k = s.push_at(at);
             let aim = engines[s.engine].aim();
             for i in 0..3 {
                 a[i] += k * aim[i];
@@ -217,46 +219,51 @@ impl Course {
 }
 
 impl Span {
-    /// What the engine gives at an age: the row before it; none while it is
+    /// What the engine gives at an age (seconds): the row before it; none while it is
     /// not running.
-    pub fn row_at(&self, t: f64) -> Option<Row> {
+    pub fn row_at(&self, at: f64) -> Option<Row> {
         let r = &self.rows;
-        if t < r[0].age_myr || t >= r[r.len() - 1].age_myr {
+        if at < r[0].age_s || at >= r[r.len() - 1].age_s {
             return None;
         }
-        Some(r[r.partition_point(|x| x.age_myr <= t) - 1])
+        Some(r[r.partition_point(|x| x.age_s <= at) - 1])
     }
-    fn push_at(&self, t: f64) -> f64 {
+    fn push_at(&self, at: f64) -> f64 {
         let r = &self.rows;
-        if t < r[0].age_myr || t > r[r.len() - 1].age_myr {
+        if at < r[0].age_s || at > r[r.len() - 1].age_s {
             return 0.0;
         }
-        let i = r.partition_point(|x| x.age_myr <= t).clamp(1, r.len() - 1);
+        let i = r.partition_point(|x| x.age_s <= at).clamp(1, r.len() - 1);
         let (a, b) = (r[i - 1], r[i]);
-        a.push + (b.push - a.push) * (t - a.age_myr) / (b.age_myr - a.age_myr)
+        a.push + (b.push - a.push) * (at - a.age_s) / (b.age_s - a.age_s)
     }
-    /// Its push for the star's path, `birth_myr` the star's birth on the
-    /// universe's own clock.
-    pub fn as_push(&self, engine: &EngineSpec, birth_myr: f64) -> sse_cosmos::pushed::Push {
+    /// Its push for the star's path, `birth` the star's birth on the
+    /// galaxy's own line, seconds.
+    pub fn as_push(&self, engine: &EngineSpec, birth: f64) -> sse_cosmos::pushed::Push {
         sse_cosmos::pushed::Push {
             aim: engine.aim(),
             rows: self
                 .rows
                 .iter()
-                .map(|r| (birth_myr + r.age_myr, r.push))
+                .map(|r| (birth + r.age_s, r.push))
                 .collect(),
         }
     }
 }
 
-/// The star as an engine's flow and condition read it, SI.
-fn facts(s: &AgedState, age_myr: f64) -> Vec<(&'static str, f64)> {
+/// A figure of the Sun's, from the sheet in force.
+fn sun(row: &str) -> f64 {
+    sse_physics::constant_or_shipped(row).unwrap_or(f64::NAN)
+}
+
+/// The star as an engine's flow and condition read it at a line age `t`, SI.
+fn facts(s: &AgedState, t: f64) -> Vec<(&'static str, f64)> {
     vec![
-        ("star.luminosity", s.star.luminosity * L_SUN),
-        ("star.mass", s.mass * M_SUN),
-        ("star.radius", s.star.radius * R_SUN),
+        ("star.luminosity", s.star.luminosity * sun("L_sun")),
+        ("star.mass", s.mass * sun("M_sun")),
+        ("star.radius", s.star.radius * sun("R_sun")),
         ("star.effective_temperature", s.star.teff),
-        ("star.age", age_myr * MYR_S),
+        ("star.age", t * MYR_S),
     ]
 }
 
@@ -309,12 +316,15 @@ impl Held<'_> {
         let Some(thrust) = run.published(self.thrust) else {
             return Ok(None);
         };
-        let felt = BTreeMap::from([("thrust".into(), thrust), ("mass".into(), s.mass * M_SUN)]);
+        let felt = BTreeMap::from([
+            ("thrust".into(), thrust),
+            ("mass".into(), s.mass * sun("M_sun")),
+        ]);
         let mut given = given;
         given.push(("engine.star_thrust", thrust));
         let pushed = self.push.run(&felt, &given, &e.address)?;
         Ok(pushed.published(PUSH).map(|push| Row {
-            age_myr: t,
+            age_s: t * MYR_S,
             push,
             thrust,
             mass_flow: run.published(MASS_FLOW).unwrap_or(0.0),
@@ -357,7 +367,9 @@ pub fn course(
         taken: vec![],
         faults: vec![],
     };
-    // The star on its line now, and its age there.
+    let m_sun = sun("M_sun");
+    // The star on its line now, and its age there (`te`); `t` is its age from
+    // birth. Both are in the line's million years.
     let mut s = star.clone();
     let mut t = held.iter().map(|h| h.1.from).fold(f64::INFINITY, f64::min);
     let mut te = t;
@@ -407,7 +419,7 @@ pub fn course(
             };
             let on = why.is_empty() && row.is_some();
             if let (Some(sp), Some(r)) = (&mut open[i], row) {
-                if r.age_myr > sp.rows[sp.rows.len() - 1].age_myr {
+                if r.age_s > sp.rows[sp.rows.len() - 1].age_s {
                     sp.rows.push(r);
                 }
             }
@@ -421,8 +433,8 @@ pub fn course(
             } else if let Some(mut sp) = open[i].take() {
                 if dead {
                     let mut r = sp.rows[sp.rows.len() - 1];
-                    r.age_myr = t;
-                    if t > sp.rows[sp.rows.len() - 1].age_myr {
+                    r.age_s = t * MYR_S;
+                    if r.age_s > sp.rows[sp.rows.len() - 1].age_s {
                         sp.rows.push(r);
                     }
                 }
@@ -437,7 +449,7 @@ pub fn course(
             }
         }
         // Solar masses in a million years.
-        let rate = flow * MYR_S / M_SUN;
+        let rate = flow * MYR_S / m_sun;
         if rate > 0.0 || !drawn.is_empty() {
             drawn.push(DrawnRow {
                 t,
@@ -446,7 +458,7 @@ pub fn course(
                 shift: te - t,
                 star: state.star.clone(),
             });
-            out.taken.push((t, gone));
+            out.taken.push((t * MYR_S, gone));
         }
         // A draw that just ended leaves the star as it is here.
         if rate > 0.0 {
@@ -540,8 +552,8 @@ pub fn course(
     }
     out.spans.sort_by(|a, b| {
         a.rows[0]
-            .age_myr
-            .total_cmp(&b.rows[0].age_myr)
+            .age_s
+            .total_cmp(&b.rows[0].age_s)
             .then(a.engine.cmp(&b.engine))
     });
     Ok(Some(out))
@@ -550,9 +562,9 @@ pub fn course(
 /// What the hardest push means for the worlds round the star.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Follow {
-    /// The push, m/s², and the star's age when it comes, Myr.
+    /// The push, m/s², and the star's age when it comes, seconds.
     pub push: f64,
-    pub age_myr: f64,
+    pub age_s: f64,
     /// Worlds nearer than this go with the star, au.
     pub holds_au: f64,
 }
@@ -567,25 +579,24 @@ pub fn follow(ageing: &Ageing) -> Result<Option<Follow>, String> {
 
 /// The same of a course on its own.
 pub fn follow_course(c: &Course, engines: &[EngineSpec]) -> Result<Option<Follow>, String> {
-    let Some((age_myr, push)) = c.hardest(engines).filter(|x| x.1 > 0.0) else {
+    let Some((age_s, push)) = c.hardest(engines).filter(|x| x.1 > 0.0) else {
         return Ok(None);
     };
-    let mass = c.star.mass_at(age_myr) * M_SUN;
+    let mass = c.star.mass_at(age_s / MYR_S) * sun("M_sun");
     let d = sse_physics::run("sse.engine.hold_limit", &[mass, push])?[0];
     Ok(Some(Follow {
         push,
-        age_myr,
+        age_s,
         holds_au: d / AU,
     }))
 }
 
-/// How soon the push could stretch a round orbit `a_au` out, Myr.
+/// How soon the push could stretch a round orbit `a_au` out, seconds.
 pub fn stirs_in(mass_msun: f64, a_au: f64, push: f64) -> Result<f64, String> {
-    let t = sse_physics::run(
+    Ok(sse_physics::run(
         "sse.engine.stir_time",
-        &[mass_msun * M_SUN, a_au * AU, push],
-    )?[0];
-    Ok(t / MYR_S)
+        &[mass_msun * sun("M_sun"), a_au * AU, push],
+    )?[0])
 }
 
 const STAR: &str = "star";
@@ -600,19 +611,25 @@ pub(crate) fn tell(ageing: &Ageing, out: &mut AgeingRun, books: &mut Books) -> R
         return Ok(());
     };
     let spec = ageing.spec;
-    let (t0, t1) = (
-        spec.age_myr,
-        out.snapshots.last().map_or(spec.age_myr, |s| s.age_myr),
-    );
+    // Ages in seconds. A snapshot's date is whole years, so one year's slack
+    // keeps what happens at the run's own first and last dates.
+    let age = |s: &Snapshot| s.at_s.saturating_sub(spec.birth_s) as f64;
+    let (Some(t0), Some(t1)) = (
+        out.snapshots.first().map(age),
+        out.snapshots.last().map(age),
+    ) else {
+        return Ok(());
+    };
+    let year = MYR_S / 1e6;
     let star = &spec.star_address;
-    let seen = |t: f64| t >= t0 && t <= t1;
+    let seen = |at: f64| at >= t0 - year && at <= t1 + year;
     for s in &c.spans {
         let e = &spec.engines[s.engine];
         let (a, z) = (s.rows[0], s.rows[s.rows.len() - 1]);
         let who = vec![e.address.clone(), star.clone()];
-        if seen(a.age_myr) {
+        if seen(a.age_s) {
             out.events.push(ageing.event(
-                a.age_myr,
+                a.age_s / MYR_S,
                 "engine_starts",
                 who.clone(),
                 format!(
@@ -630,10 +647,10 @@ pub(crate) fn tell(ageing: &Ageing, out: &mut AgeingRun, books: &mut Books) -> R
                 ],
             ));
         }
-        if seen(z.age_myr) && !s.ended.is_empty() {
-            let mass = ageing.star.mass_at(z.age_myr);
+        if seen(z.age_s) && !s.ended.is_empty() {
+            let mass = ageing.star.mass_at(z.age_s / MYR_S);
             out.events.push(ageing.event(
-                z.age_myr,
+                z.age_s / MYR_S,
                 "engine_stops",
                 who,
                 format!("{} stops: {}", e.name, s.ended),
@@ -642,17 +659,20 @@ pub(crate) fn tell(ageing: &Ageing, out: &mut AgeingRun, books: &mut Books) -> R
             ));
         }
     }
-    if let Some(f) = follow(ageing)?.filter(|f| seen(f.age_myr)) {
-        let now = |a: f64| out.snapshots.iter().rev().find(|s| s.age_myr <= a);
-        let planets = now(f.age_myr)
-            .map(|s| s.planets.clone())
-            .unwrap_or_default();
+    if let Some(f) = follow(ageing)?.filter(|f| seen(f.age_s)) {
+        let when = f.age_s / MYR_S;
+        let last = out
+            .snapshots
+            .iter()
+            .rev()
+            .find(|s| age(s) <= f.age_s + year);
+        let planets = last.map(|s| s.planets.clone()).unwrap_or_default();
         let here = planets.iter().filter(|p| !p.engulfed && !p.unbound);
         if let Some(p) = here.max_by(|a, b| a.a_au.total_cmp(&b.a_au)) {
-            let mass = ageing.star.mass_at(f.age_myr);
+            let mass = ageing.star.mass_at(when);
             let who = vec![p.address.clone(), star.clone()];
             if p.a_au > f.holds_au {
-                out.events.push(ageing.event(f.age_myr, "engine_outruns_worlds", who, format!(
+                out.events.push(ageing.event(when, "engine_outruns_worlds", who, format!(
                     "the push is too strong for {} to keep all its worlds: past {:.0} au they begin to come loose, and {} is at {:.0} au. Orbits shown out there cannot be trusted after this",
                     spec.name, f.holds_au, p.name, p.a_au
                 ), "sketch", &[("holds_au", f.holds_au), ("orbit_au", p.a_au), ("push_m_s2", f.push)]));
@@ -661,13 +681,13 @@ pub(crate) fn tell(ageing: &Ageing, out: &mut AgeingRun, books: &mut Books) -> R
                 let span: f64 = c
                     .spans
                     .iter()
-                    .map(|s| s.rows[s.rows.len() - 1].age_myr.min(t1) - s.rows[0].age_myr.max(t0))
+                    .map(|s| s.rows[s.rows.len() - 1].age_s.min(t1) - s.rows[0].age_s.max(t0))
                     .fold(0.0, f64::max);
                 if soon < span {
-                    out.events.push(ageing.event(f.age_myr, "engine_stirs_orbits", who, format!(
+                    out.events.push(ageing.event(when, "engine_stirs_orbits", who, format!(
                         "every world out to {:.0} au goes with {}, but a push this strong and this long can stretch {}'s orbit within {:.2} million years, unless it runs along the orbit's axis. The orbits shown leave that out",
-                        f.holds_au, spec.name, p.name, soon
-                    ), "sketch", &[("holds_au", f.holds_au), ("stirs_in_myr", soon), ("push_m_s2", f.push)]));
+                        f.holds_au, spec.name, p.name, soon / MYR_S
+                    ), "sketch", &[("holds_au", f.holds_au), ("stirs_in_s", soon), ("push_m_s2", f.push)]));
                 }
             }
         }
@@ -688,10 +708,11 @@ pub(crate) fn tell(ageing: &Ageing, out: &mut AgeingRun, books: &mut Books) -> R
     let from = Account::new(&at(star)?, STAR);
     let to = Account::new(&at(&spec.system)?, GAS);
     let mut count = Counter::new(UNIT_KG);
-    let all = m::round(ageing.star.mass_at(t0) * M_SUN / UNIT_KG) as i64;
+    let m_sun = sun("M_sun");
+    let all = m::round(ageing.star.mass_at(t0 / MYR_S) * m_sun / UNIT_KG) as i64;
     books.open(from.clone(), Amounts::from([(STAR_GAS.to_string(), all)]))?;
     for w in out.snapshots.windows(2) {
-        let n = count.count((gone(w[1].age_myr) - gone(w[0].age_myr)) * M_SUN);
+        let n = count.count((gone(age(&w[1])) - gone(age(&w[0]))) * m_sun);
         if n > 0 {
             books.post(Transfer {
                 at_s: w[1].at_s,
