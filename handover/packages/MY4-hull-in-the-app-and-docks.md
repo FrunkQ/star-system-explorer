@@ -29,6 +29,10 @@
 - `tests/ui/megastructures.e2e.mjs`: opens ports on a station and reads them back as docks, then goes to its hull in True.
 - Pictures: project files `sse4/handover-screens/MY4-screens/`. All on software WebGL2.
 
+- Golden `areas/megastructures.jsonl` moved on purpose, one answer by one field: a station's main port now says it is at the
+  hull's north (`off_m`), where its harbour mouth is cut, instead of at the station's middle. No other area moved. The core
+  golden was not touched.
+
 ## Left
 
 - Its time on a real card, and True on WebGPU.
