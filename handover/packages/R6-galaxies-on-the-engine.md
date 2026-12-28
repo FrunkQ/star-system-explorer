@@ -358,5 +358,79 @@ the hot gas on their way back. A factor of 5/3 on the hot gas. No inward drift.
   to the edge of the stars, and parts widen past four scale lengths: under a second.
 - `sse.galaxy.splash` was looked up once a session, so an edit to it never reached a galaxy.
 
+## AM2b: hot gas between the winds and the disc (own core move, epoch raised)
+Medium and big discs were 0.6 to 0.85 of their measured turning. Two causes, both the same mistake: gas skipped the hot halo.
+
+- **Wind gas joins the hot gas first.** It fell back where it left, with the slow turning it had in the middle. Now it goes out,
+  mixes, and cools again with the hot gas's turning (Grand 2019, Brook 2012 and Christensen 2016 find the same in simulations).
+- **Cooling gas keeps 0.4 of its turning** (`cooled_turning`, Stevens et al. 2017, DeFelippis et al. 2017). The rest stays hot.
+- **Landing gas lags the disc by 0.24** (`lands_among`, Hodges-Kluck et al. 2016) and so drags the disc's gas inwards
+  (`inward_flow`, Pezzulli and Fraternali 2016). This replaces a drift of 1 km/s set by hand.
+- **Winds' metals mix into all the hot gas.** What flows in is richer than that mean, 3 times in small halos and 1.5 in big ones
+  (`inflow_enrichment`, Oren et al. 2026). Without it small galaxies came out three times too poor in metals.
+
+`am2_report`, middle of 20, over measured, before and after:
+
+| | 1e11 | 2e11 | 1e12 | 3e12 M☉ |
+|---|---|---|---|---|
+| Disc stars, by the disc's size | 1.26 to 1.28 | 0.79 to 0.99 | 0.68 to 0.81 | 0.85 to 0.99 |
+| Disc stars, by the books | 1.58 to 1.29 | 0.99 to 0.95 | 0.60 to 0.68 | 0.84 to 0.73 |
+| Stars and gas together | 2.7 to 2.0 | 1.6 to 1.4 | 0.94 to 0.82 | 1.16 to 0.87 |
+
+The fixed Milky Way: disc 2.36 kpc, 2.99e10 M☉ of stars, 5.6e9 of gas, 2.6 M☉ a year. Metals thin outwards by 0.031 to 0.036 dex
+a kpc on ten galaxies.
+
+**Known misses, let through by Alex on 27 Dec 2026** (fudge row `AM2-late-iron`): iron at the Sun's birth is 0.23 dex short (check
+0.20 to 0.25), and the first band for complex life comes 4.5 billion years ago, not 5. He also let oxygen against iron near the
+Sun rise by up to 0.02 early on (ours 0.015): wind gas from older inner stars seeds the place before its own stars form.
+
+**Why the iron is short.** Too few stars, not late ones: 41% are made by 8 billion years ago, whatever is tried. Wind gas comes back
+on a time of 60 billion years here; Henriques et al. 2013 have 18, and Henriques et al. 2015 have 30.
+
+| Return time | Milky Way stars | Iron at the Sun's birth | Stars a year | Small galaxies' stars |
+|---|---|---|---|---|
+| 60 (kept) | 2.99e10 | -0.22 | 2.6 | inside the checks |
+| 30 | 4.08e10 | -0.11 | not kept | 2.7 times too many at 10^11.5 |
+| 18 | 4.91e10 | -0.02 | 3.1 | 2.7 times too many at 1e11 |
+
+So the return time cannot be put right alone. The published law parts wind gas in two, one that only warms and one that leaves;
+ours sends it all out. That law is the next package, and both checks go back with it.
+
+**Of the eight checks PR 1404 loosened, four are back at their old limits** (star making within 2.6 times of the measured history,
+dwarfs' quick estimate 0.15 dex, more than half of armed galaxies with two or three arms, tail dwarfs under a tenth of any two
+galaxies) and two are nearly so (the Milky Way's bulge 0.26, was 0.30, first 0.20; the Gaia-Sausage metal drop 0.81, was 0.85,
+first 0.80). The two about dust stay as they are.
+
+**The tails' sample** was picked again by its own written rule (the six longest tails): `t11` is now `t130`, `t34` is `t47`.
+
+**What moved in the recorded answers** (every line read; the parent is the sky's north fix and the cloud fix, 28 Dec 2026). All of it
+follows from one cause: gas joins the disc further out and later, so the home galaxy, its stars and its neighbours are redrawn.
+- Galaxies themselves: `contract.jsonl` 206 and 211 (charts), 279 (the matter budget: cold gas 17% down, stars 2% up), `areas/scene.jsonl`
+  3, 4, 7, 12, 15, 16, 17, 20, `galaxy.json`, `nucleus.json`, `galaxy-events.json`, `areas/transients.jsonl`.
+- Homes: a new system is given the nearest fitting drawn star, now 6.9 to 7.1 kpc out, not 6.7 to 6.9 (`contract.jsonl` 154, 155, 158, 181,
+  291 to 294, 352; `areas/` engine, grand-zoom, place-chain, small-bodies, world-stack). Two that had no fitting star near by now do.
+- What is seen from there: `contract.jsonl` 301 (stars in one cell), 302, 303, 305 (sky and its glow), `stars.json`.
+- Only the state hash or the pack's own hash: `contract.jsonl` 183 to 193, 321 to 330, 366, and most of `areas/engine.jsonl`.
+- `envelope.json`: the band where complex life can live opens at 10 billion years, not 8 (the check Alex let through, above).
+- No weather, world or craft answer moved.
+
+**The home sky holds more bright stars.** Over nine homes V < 3 counts 292, V < 4 882, V < 5 2,673, against the real 171, 513 and
+1,602: 1.7 times, where the check allows 1.5 and it was about 1.35 before. The home place is picked by the Sun's own 33 M☉ of
+stars per pc² both times, so it is not more stars but younger ones:
+
+| At the home's place (`g3`) | Before | After |
+|---|---|---|
+| Distance out, kpc | 6.6 | 7.0 |
+| Stars, gas, M☉ per pc² | 32.5, 5.5 | 33.0, 6.9 |
+| Stars made now, M☉ per pc² per Gyr | 3.0 | 4.1 |
+| The same 10 Gyr ago | 8.3 | 5.4 |
+| Thin disc's height, pc | 300 | 272 |
+
+Gas now lands further out and later, so the outer disc makes its stars late. It is the fault behind the two iron checks (too few
+stars early, too many now) and goes with it.
+
+**Examples picked again**, as galaxies are redrawn: in `galaxy_tails_tests.rs` one with tails, one quiet with a small galaxy still
+circling, and one with a dwarf whole in its tail. The property each holds is unchanged.
+
 ## Found on the way, owed
 - Nothing left from AM2 but the faults above.
