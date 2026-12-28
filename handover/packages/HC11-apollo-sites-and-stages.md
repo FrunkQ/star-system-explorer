@@ -57,6 +57,12 @@ else from the 28 Dec 2026 GCAT.
 
 The ground they stand on is measured now too: `L7-real-ground.md`, parts 5 and 6.
 
+**On its own feet** (`gearFeet` in `ground-built.ts`, 28 Dec). A built craft stood on four points at its body's half-width, 2 m out, so on rolling
+ground its real pads, 4.55 m out, went under: two of four at Apollo 11 and 12. DL1's `tailFeet` stands a craft on its plain legs where
+each is a part. Legs drawn to a form now stand where the form's pads are: the lunar module's gear is one part, and the For All Mankind landers'
+drawn feet reach twice as far as their plain legs (6.45 m against 3.02 for the LSAM). Three pads on the ground, none in it (test in
+`ground-built.test.ts`). The LK's gear still has neither, so it stands on its body's width. Seen in the app at all six sites.
+
 ## Checks
 
 `crates/sse-nav/tests/sol_today_logs.rs` (places within 5 m, stage for stage, models), `tests/ui/held-here.test.ts` (what "Here on this day"

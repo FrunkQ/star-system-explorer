@@ -273,7 +273,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   // What sits on the ground is founded as legs are: level over the highest ground under any corner of it.
   const sat = skirts.filter((k) => !k.legs);
   const feet = [...legs, ...sat.flatMap((k) => k.o)];
-  const own = feet.length || slab ? null : tailFeet(placed, mesh.bounds[0][0]);
+  const own = feet.length || slab ? null : (gearFeet(forms, mesh.bounds[0][0]) ?? tailFeet(placed, mesh.bounds[0][0]));
   return {
     positions: new Float32Array(pos),
     normals: new Float32Array(nor),
@@ -335,6 +335,37 @@ function formedOf(parts: readonly PlacedPart[], paint: ReadonlyMap<string, V3 | 
     }
   return [...by].map(([m, v]) => ({ material: m || null, positions: new Float32Array(v.positions), normals: new Float32Array(v.normals), colours: new Float32Array(v.colours), uvs: new Float32Array(v.uvs) }));
 }
+
+/**
+ * Where landing legs drawn to a form of their own meet the ground, (y, z) in the build: what the form draws at the height
+ * the craft stands on, one point to each bunch as seen round its middle, so gear that is one part (the lunar module's) has
+ * its feet too, and a leg whose form reaches further than its plain shape stands where it is drawn. What hangs under
+ * that (a contact probe) goes into the soil. Null when it has fewer than three; plain legs are `tailFeet`'s.
+ */
+function gearFeet(forms: readonly PlacedPart[], stern: number): [number, number][] | null {
+  const points = forms.filter((q) => q.part.kind === "legs").flatMap((q) => partShapes(q, 24)).flatMap((s) => {
+    const p = s.geometry.attributes.position!;
+    const out = Array.from({ length: p.count }, (_, i): V3 => [p.getX(i), p.getY(i), p.getZ(i)]);
+    s.geometry.dispose();
+    return out;
+  });
+  const low = points.filter((p) => Math.abs(p[0] - stern) < PAD_BAND_M);
+  const far = Math.max(0, ...low.map((p) => Math.hypot(p[1], p[2])));
+  const round = low.filter((p) => Math.hypot(p[1], p[2]) > far / 2).map((p) => ({ a: Math.atan2(p[2], p[1]), y: p[1], z: p[2] })).sort((p, q) => p.a - q.a);
+  if (!round.length) return null;
+  // Cut the circle at every gap wider than a pad.
+  const bunches: (typeof round)[] = [[]];
+  round.forEach((p, i) => {
+    if (i && p.a - round[i - 1]!.a > PAD_GAP) bunches.push([]);
+    bunches.at(-1)!.push(p);
+  });
+  if (bunches.length > 1 && round[0]!.a + 2 * Math.PI - round.at(-1)!.a <= PAD_GAP) bunches[0]!.push(...bunches.pop()!);
+  const mid = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
+  return bunches.length < 3 ? null : bunches.map((b) => [mid(b.map((p) => p.y)), mid(b.map((p) => p.z))]);
+}
+/** How near the height it stands on a leg's point counts as its foot, metres, and the angle between two feet's edges at the least. */
+const PAD_BAND_M = 0.25;
+const PAD_GAP = 0.3;
 
 /** A built thing at a spot on the site's ground. */
 export interface BuiltThing {
