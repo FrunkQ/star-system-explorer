@@ -38,7 +38,7 @@
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead } from "./built-here.ts";
-  import { heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace } from "./held-here.ts";
+  import { heldAcross, heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace } from "./held-here.ts";
   import { onTheGround, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
   import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
@@ -507,6 +507,14 @@
     const off = ((off_m / world.radius_m) * 180) / Math.PI;
     site = { lat: p.lat_deg + (p.lat_deg > 0 ? -off : off), lon: p.lon_deg, label: `Beside ${p.name}`, see: { lat: p.lat_deg, lon: p.lon_deg } };
     cardOpen = true;
+  };
+  /** The same for something from a pack's logs, by its own size: a moon lander is a speck from where a base looks well. */
+  const visitHeld = async (p: HeldPlace) => {
+    if (p.beside_m) return pickHeld(p, p.beside_m);
+    const was = site;
+    const palette = (await readPartsFile())?.palette;
+    const across = heldAcross(ctx?.session.stack().base ?? [], p.id, (shownDay + 0.5) * DAY_S, palette);
+    if (site === was) pickHeld(p, across === null ? BESIDE_M : Math.min(BESIDE_M, 20 + 2 * across));
   };
   // ── Somewhere to go: "Find a place" lists the kinds of land this world has and goes to a good one (land-kinds.ts) ──
   let looking = $state(false);
@@ -3704,7 +3712,7 @@
     </div>
     {#if heldPlacesHere.length}
       <label class="lander">Here on this day
-        <select value="" onchange={(e) => { const p = heldPlacesHere.find((x) => x.id === e.currentTarget.value); if (p) pickHeld(p, p.beside_m); e.currentTarget.value = ""; }} data-held-here>
+        <select value="" onchange={(e) => { const p = heldPlacesHere.find((x) => x.id === e.currentTarget.value); if (p) void visitHeld(p); e.currentTarget.value = ""; }} data-held-here>
           <option value="" disabled>{heldPlacesHere.length} from the packs…</option>
           {#each heldList(heldPlacesHere) as g (g.site)}
             {#if g.site}<optgroup label={g.site}>{#each g.places as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</optgroup>{:else}{#each g.places as p (p.id)}<option value={p.id}>{p.name}</option>{/each}{/if}

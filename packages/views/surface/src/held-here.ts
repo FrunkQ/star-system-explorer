@@ -1,8 +1,8 @@
 // What a pack's flight logs have standing on a world on the date in view: a lander, a base, a rocket on its pad. The
 // pack gives each a place and the days it stood there (`files.logs`), and a model (`files.craft_designs`), a base as it
 // stood on that day (renderer assembly.ts `craftModel`). Pure reads of the packs in the stack; nothing goes in the record.
-import { heldFiles, readPartsFile, type Json, type LandingBuilt, type Part, type PointOfInterest } from "../../../ui-contract/src/index.ts";
-import { craftModel, everyPart, type BuildRecipe } from "../../../renderer/src/index.ts";
+import { heldFiles, readPartsFile, type Json, type LandingBuilt, type Part, type PartsPalette, type PointOfInterest } from "../../../ui-contract/src/index.ts";
+import { buildSize, craftModel, everyPart, placeBuild, type BuildRecipe } from "../../../renderer/src/index.ts";
 
 /** One stay on the ground, from a log. */
 interface Stay {
@@ -115,6 +115,16 @@ export async function packParts(packs: readonly unknown[]): Promise<((build: Bui
   const own = new Set(base.parts.map((p) => p.id));
   const all = new Map<string, Part>(everyPart(base, packs).parts.map((p) => [p.id, p]));
   return (build) => [...new Set(build.parts.map((p) => p.part))].flatMap((id) => (own.has(id) || !all.has(id) ? [] : [all.get(id)!]));
+}
+
+/** How far across a place from `heldPlaces` is on its day, metres, so that a visitor is put near enough to see it. Null
+ * where it has no model. */
+export function heldAcross(packs: readonly unknown[], id: string, t_s: number, base: PartsPalette | undefined): number | null {
+  const s = packs.flatMap(staysOf).find((x) => `held:${x.id}` === id && x.from_s <= t_s && t_s < x.to_s);
+  const m = s && craftModel(packs, s.gcat, dayAt(t_s));
+  if (!m || !base) return null;
+  const { length_m, across_m } = buildSize(placeBuild(m.build, everyPart(base, packs)).placed);
+  return Math.max(length_m, across_m);
 }
 
 /** What stands within reach of a site at a time, nearest first, each with its model as it was that day. */

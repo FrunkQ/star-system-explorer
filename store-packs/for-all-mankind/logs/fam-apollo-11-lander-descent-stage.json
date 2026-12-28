@@ -1,0 +1,21 @@
+{
+ "construct": "fam-apollo-11-lander-descent-stage",
+ "name": "Apollo 11 Eagle, descent stage",
+ "about": "The descent stage of Apollo 11 Eagle, left standing where it landed.",
+ "gcat": "FAM-apollo-11-lander-descent-stage",
+ "pieces": [
+  {
+   "from_s": -960880200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": 0.674,
+    "lon_deg": 23.473
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  }
+ ],
+ "events": []
+}

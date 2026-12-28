@@ -1,11 +1,11 @@
 {
-"about": "One row per flight log in this folder (written by scripts/spaceflight/build_crews.py).",
+"about": "One row per flight log in this folder (written by scripts/spaceflight/log_index.py).",
 "logs": [
 {
 "construct": "apollo-11-eagle-descent-stage",
 "path": "apollo-11-eagle-descent-stage.json",
 "name": "Eagle's descent stage",
-"gcat": null,
+"gcat": "D00271",
 "from_s": -960833120,
 "to_s": null
 },
@@ -13,7 +13,7 @@
 "construct": "apollo-11-eagle",
 "path": "apollo-11-eagle.json",
 "name": "Apollo 11 Eagle (LM-5)",
-"gcat": null,
+"gcat": "D00274",
 "from_s": -960920121,
 "to_s": null
 },
@@ -230,6 +230,14 @@
 "path": "departed/antares-1971-u01.json",
 "name": "Antares",
 "gcat": "D01060",
+"from_s": -912013838,
+"to_s": null
+},
+{
+"construct": "antares-descent-stage",
+"path": "departed/antares-descent-stage.json",
+"name": "Antares's descent stage",
+"gcat": "D00356",
 "from_s": -912013838,
 "to_s": null
 },
@@ -462,6 +470,14 @@
 "path": "departed/challenger-1972-u03.json",
 "name": "Challenger",
 "gcat": "D01071",
+"from_s": -853506281,
+"to_s": null
+},
+{
+"construct": "challenger-descent-stage",
+"path": "departed/challenger-descent-stage.json",
+"name": "Challenger's descent stage",
+"gcat": "D00465",
 "from_s": -853506281,
 "to_s": null
 },
@@ -1010,6 +1026,14 @@
 "to_s": null
 },
 {
+"construct": "falcon-descent-stage",
+"path": "departed/falcon-descent-stage.json",
+"name": "Falcon's descent stage",
+"gcat": "D00388",
+"from_s": -896726876,
+"to_s": null
+},
+{
 "construct": "falcon",
 "path": "departed/falcon.json",
 "name": "Falcon",
@@ -1374,7 +1398,15 @@
 "path": "departed/intrepid-1969-u02.json",
 "name": "Intrepid",
 "gcat": "D01055",
-"from_s": -950292051,
+"from_s": -950304803,
+"to_s": null
+},
+{
+"construct": "intrepid-descent-stage",
+"path": "departed/intrepid-descent-stage.json",
+"name": "Intrepid's descent stage",
+"gcat": "D00300",
+"from_s": -950304803,
 "to_s": null
 },
 {
@@ -2446,6 +2478,14 @@
 "path": "departed/orion-1972-u02.json",
 "name": "Orion",
 "gcat": "D01068",
+"from_s": -873801210,
+"to_s": null
+},
+{
+"construct": "orion-descent-stage",
+"path": "departed/orion-descent-stage.json",
+"name": "Orion's descent stage",
+"gcat": "D00450",
 "from_s": -873801210,
 "to_s": null
 },

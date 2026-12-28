@@ -24,6 +24,15 @@ def rd(path):
             rows.append(dict(zip(head, [x.strip() for x in line.rstrip("\n").split("\t")])))
     return rows
 
+def left_behind(path_of):
+    """What a payload lifted off from (GCAT status LO, "left orbit from a surface") that GCAT does not list as a
+    payload itself: {its id: the payload that left it}."""
+    rows = [r for cat in ("deepcat", "hcocat", "lprcat") for r in rd(path_of(cat + ".tsv"))]
+    payloads = {r["JCAT"] for r in rows if r["Type"].startswith("P")}
+    return {r["Parent"]: r["JCAT"] for r in rows
+            if r["Status"] == "LO" and r["Type"].startswith("P") and re.fullmatch(r"D\d+", r["Parent"])
+            and r["Parent"] not in payloads}
+
 def num(s):
     s = (s or "").strip()
     if s in ("", "-", "?"):
@@ -57,13 +66,15 @@ launches.sort(key=lambda r: r[0])
 
 # Everything that left Earth orbit: payloads (Type P) in the deep-space, heliocentric and lunar and
 # planetary registers. GCAT keeps one row per orbit phase; the phase count is kept here as a pointer
-# for RS8, and the first row gives the launch facts.
+# for RS8, and the first row gives the launch facts. GCAT files a lander's lower stage as a component, so what a
+# payload lifted off from another world and left standing there is kept too, with what left it in `left_by`.
 craft, phases = {}, {}
+LEFT = left_behind(P)
 for cat in ("deepcat", "hcocat", "lprcat"):
     for x in rd(P(cat + ".tsv")):
-        if not x["Type"].startswith("P"):
-            continue
         j = x["JCAT"]
+        if not x["Type"].startswith("P") and j not in LEFT:
+            continue
         phases.setdefault(j, set()).add((cat, x["ODate"], x["Primary"], x["Dest"]))
         if j in craft:
             continue
@@ -73,6 +84,7 @@ for cat in ("deepcat", "hcocat", "lprcat"):
             "mass_kg": num(x["Mass"]), "dry_mass_kg": num(x["DryMass"]),
             "length_m": num(x["Length"]), "diameter_m": num(x["Diameter"]), "span_m": num(x["Span"]),
             "shape": x["Shape"] if x["Shape"] not in ("", "-") else None,
+            "left_by": LEFT.get(j),
         }
 for j, c in craft.items():
     ph = sorted(phases[j], key=lambda p: (p[1], p[0]))

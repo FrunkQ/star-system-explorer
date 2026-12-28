@@ -473,6 +473,14 @@ def family_designs():
         b.add("sf-leg", f, "port", point=p_, length_m=1.8, radius_m=0.06, sym="legs")
     b.add("lk-cabin", f, "front", key="cabin")
     add("lk", "LK lunar cabin", b, 1970, "The Soviet lunar lander, tested in Earth orbit: the cabin on its landing frame, standing on four legs.", structure_t=5.5, crew=1)
+    # The legs stay on the Moon as the pad the cabin climbs away from (NSSDCA 1970-103A). It weighed 3.8 t as it left
+    # (https://www.russianspaceweb.com/lk.html); the frame is what remains of the whole.
+    b = B("LK as it lifts off"); b.add("lk-cabin", key="cabin")
+    add("lk-ascent", "LK lunar cabin, lifted off", b, 1970, "The Soviet lunar lander once it has left its legs on the Moon.", structure_t=3.8, crew=1)
+    b = B("LK landing frame"); f = b.add("lk-frame", key="frame")
+    for p_ in ["leg1", "leg2", "leg3", "leg4"]:
+        b.add("sf-leg", f, "port", point=p_, length_m=1.8, radius_m=0.06, sym="legs")
+    add("lk-landing-frame", "LK landing frame", b, 1970, "The four-legged frame the Soviet lunar lander stood on and left behind.", structure_t=1.7)
     b = B("Lifting body"); c = b.add("lifting-body", key="body"); b.panels(c, 2, 1.4, 0.8, along=0.2, sym="wings", part_id="sf-plate")
     b.add("sf-plate", c, "hull", along=0.12, clock_deg=0, length_m=0.8, radius_m=0.05 * 0.5)
     add("bor-4", "BOR-4", b, 1982, "A small lifting body flown to test the Buran's tiles.", structure_t=1.45)
@@ -535,16 +543,18 @@ DEPARTED_NAMED = [
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Departed craft picked by catalogue number, where the name alone misleads (checked first): GCAT keeps the LMs'
-# ascent stages left in lunar orbit (shape EO) and their descent stages left on the surface (DK) as separate rows, and
+# Departed craft picked by catalogue number, where the name alone misleads (checked first). GCAT gives a lunar module
+# three rows: the whole lander until it lifts off (its launch number), the ascent stage from then on (a number ending
+# U01 to U03), and the descent stage, which stays standing on the Moon (`left_by` in the catalogue). Snoopy is the
+# ascent stage: its descent stage was let go in lunar orbit and the rest left for the Sun.
 # Apollo 8's and 10's rows are the command module alone (a cone).
 DEPARTED_JCAT = {
     "D00148": "zond",  # Kosmos-146, a Zond (7K-L1) test
     "D00217": "apollo-cm", "D00253": "apollo-cm",  # Apollo 8, Charlie Brown (Apollo 10's CM)
     "D00222": "apollo-lm",  # LTA-B, a lunar module test article on Apollo 6
     "D00326": "apollo-lm",  # Aquarius, the whole LM (Apollo 13's lifeboat)
-    **{j: "apollo-lm-ascent" for j in ("D00244", "D00274", "D00293", "D00348", "D00385", "D00442", "D00464")},
-    **{j: "apollo-lm-descent" for j in ("D01052", "D01055", "D01060", "D01063", "D01068", "D01071")},
+    **{j: "apollo-lm" for j in ("D00274", "D00293", "D00348", "D00385", "D00442", "D00464")},
+    **{j: "apollo-lm-ascent" for j in ("D00244", "D01052", "D01055", "D01060", "D01063", "D01068", "D01071")},
 }
 # Crewed rows picked by catalogue number: Voskhod 2 and its uncrewed test carried the airlock.
 CREWED_JCAT = {"S01274": "voskhod-2", "S01093": "voskhod-2"}
@@ -875,7 +885,7 @@ ENGINE_FIT = {
     "kvant": None, "dos-station": [("sf-engine", "stern", 2, 0.6, None, None)], "almaz": [("sf-engine", "stern", 2, 0.6, None, None)],
     "tiangong-lab": [("sf-engine", "stern", 2, 0.6, None, None)], "skylab": None, "bigelow": None,
     "haven-demo": [("sf-engine", "stern", 1, 0, 0.2, 0.08)], "mengzhou-test": [("sf-engine", "stern", 1, 0, None, None)],
-    "saturn-v-apollo": [], "lk": [("sc-engine-rd-858", "stern", 1, 0, None, None)], "bor-4": None, "apollo-cm": None,
+    "saturn-v-apollo": [], "lk": [("sc-engine-rd-858", "stern", 1, 0, None, None)], "lk-ascent": [("sc-engine-rd-858", "stern", 1, 0, None, None)], "lk-landing-frame": None, "bor-4": None, "apollo-cm": None,
     "space-shuttle-orbiter": [], "buran-orbiter": [("sf-engine", "stern", 2, 1.0, 0.8, 0.3)], "ov4": None,
 }
 NO_ENGINE = {
@@ -887,6 +897,7 @@ NO_ENGINE = {
     "kvant": " Kvant had no main engine: a tug brought it to Mir and was cast off.",
     "skylab": " Skylab had no main engine; it was steered by gyroscopes and cold-gas thrusters.",
     "bigelow": " Genesis had no main engine.",
+    "lk-landing-frame": " It had no main engine: the cabin took it along.",
     "bor-4": " A test glider with no main engine.",
     "ov4": " It had no main engine.",
     "apollo-cm": " The command module had no main engine (the service module's carried it), only small thrusters to steer its re-entry.",
@@ -935,7 +946,7 @@ def main():
     probes = {}  # recipe hash -> design
     for row in cat["departed"]:
         name = row["name"]
-        to = DEPARTED_JCAT.get(row["jcat"]) or next((d for pat, d in DEPARTED_NAMED if re.search(pat, name)), None)
+        to = DEPARTED_JCAT.get(row["jcat"]) or ("apollo-lm-descent" if row.get("left_by") else None) or next((d for pat, d in DEPARTED_NAMED if re.search(pat, name)), None)
         if to:
             index[row["jcat"]] = f"design:{to}"
             continue
