@@ -624,7 +624,7 @@ impl Read {
         state: &State,
         galaxy_now: f64,
     ) -> Result<serde_json::Value, Response> {
-        let bad = |e: String| err("engine", e);
+        let bad = |e: String| err("engine_failed", e);
         let kept = match &*self.course {
             Ok(k) => k,
             Err(e) => return Err(bad(e.clone())),

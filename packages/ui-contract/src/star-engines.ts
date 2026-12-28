@@ -104,7 +104,7 @@ export interface EngineDial {
   step: number;
 }
 const TURN: EngineDial[] = [
-  { id: "aim_deg", words: "Push", unit: "°", about: "0 is forward, the way the galaxy turns; 90 is toward the galaxy's centre; 180 is back", each: 1, min: -180, max: 180, step: 5 },
+  { id: "aim_deg", words: "Push direction", unit: "°", about: "0 is forward, the way the galaxy turns; 90 is toward the galaxy's centre; 180 is back", each: 1, min: -180, max: 180, step: 5 },
   { id: "aim_up_deg", words: "Up out of the disc", unit: "°", about: "90 is the galaxy's north, -90 its south", each: 1, min: -90, max: 90, step: 5 },
 ];
 /** The two engines SSE3 had, by their form's type. */

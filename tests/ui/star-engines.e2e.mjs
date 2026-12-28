@@ -64,9 +64,14 @@ try {
   assert.match(await panel.locator("[data-star-engine]").innerText(), /Caplan thruster: running/);
   const jet = await apart();
   assert.ok((await panel.locator("[data-engine-neighbours] tbody tr").count()) >= 5);
+  await panel.locator("[data-engine-switch]").waitFor({ timeout: 60000 });
   await shot("2-jet-built", panel);
   await ys.locator("[data-map-whole-paths]").check();
-  await shot("3-paths-on-the-map", ys);
+  const [m, p] = [await ys.locator("figure.map").boundingBox(), await panel.boundingBox()];
+  assert.ok(m && p && m.width > 400 && m.y < p.y + 80 && p.y < m.y + m.height, "the map stays in sight beside the engine");
+  await ys.locator("figure.map").evaluate((e) => e.scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(400);
+  await shot("3-paths-on-the-map", page);
 
   // Off, and on again.
   await panel.locator("[data-engine-switch]").click();
@@ -81,6 +86,16 @@ try {
   await page.waitForFunction((d) => Number(document.querySelector("[data-engine-paths]")?.getAttribute("data-engine-paths")) < d / 2, jet, { timeout: 60000 });
   await panel.locator("[data-engine-keep]").click();
   await page.waitForFunction(() => /starts .* from now/.test(document.querySelector("[data-star-engine]")?.textContent ?? ""), null, { timeout: 60000 });
+
+  // The same engine in the system's Look ahead, and its start among what happens.
+  await page.evaluate((h) => (location.hash = h), await ys.locator("svg a.sys", { hasText: "Anchor" }).getAttribute("href"));
+  await page.getByRole("button", { name: "Look ahead…" }).click();
+  const ahead = page.getByRole("group", { name: "Look ahead" });
+  await ahead.locator("[data-ahead-engines]").click();
+  await ahead.locator("[data-star-engine]").waitFor({ timeout: 60000 });
+  await ahead.getByRole("button", { name: "Look ahead", exact: true }).click();
+  await ahead.locator('[data-kind="engine_starts"]').waitFor({ timeout: 60000 });
+  await shot("4-look-ahead", ahead);
 
   assert.deepEqual(errors, []);
   console.log(`star engines: mirror ${mirror} pc, jet ${jet} pc after ten million years`);

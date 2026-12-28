@@ -494,10 +494,6 @@
     </div>
   {/if}
 
-  {#if enginesOpen && centre}
-    {#key centre.system}<StarEngines session={ctx.session} workspace={ctx.workspace} system={centre.system} canEdit={canPlace} name={(a) => (a.startsWith(`${centre.system}/`) ? (centre.subjects.find((s) => s.address === a)?.label ?? systemShort(a)) : systemShort(a))} onread={(r) => (engineRead = r)} />{/key}
-  {/if}
-
   <div class="split">
     {#if listView && placed.length}
       <table class="list" data-system-list>
@@ -542,6 +538,12 @@
           {#if areaOverlays.length}<Overlays overlays={areaOverlays} {at} {scale} {lift} />{/if}
         {/snippet}
       </LocalMap>
+    {/if}
+
+    {#if enginesOpen && centre}
+      <div class="engines">
+        {#key centre.system}<StarEngines session={ctx.session} workspace={ctx.workspace} system={centre.system} canEdit={canPlace} name={(a) => (a.startsWith(`${centre.system}/`) ? (centre.subjects.find((s) => s.address === a)?.label ?? systemShort(a)) : systemShort(a))} onread={(r) => (engineRead = r)} />{/key}
+      </div>
     {/if}
 
     <aside class="unplaced">
@@ -658,6 +660,12 @@
     flex-wrap: wrap;
     gap: 16px;
     align-items: flex-start;
+  }
+  /* Beside the map, so both paths are in sight while the engine is set; under it on a narrow screen. */
+  .engines {
+    flex: 1 1 340px;
+    max-width: 460px;
+    min-width: 0;
   }
   .hint {
     color: var(--sse-ink-muted);

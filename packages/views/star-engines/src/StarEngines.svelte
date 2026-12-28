@@ -136,7 +136,7 @@
     const at = (l: Beside[], a: string) => l.find((x) => x.address === a)?.distance_pc ?? null;
     return [...new Set([...b.free, ...b.pushed].map((x) => x.address))].map((a) => ({ a, free: at(b.free, a), pushed: at(b.pushed, a) }));
   });
-  const starSays = (s: StarAt) => `${say(s.mass_msun * constant("M_sun"), "mass", { class: "star" }).text}, ${sayNumber(s.luminosity_lsun, 3)} times the Sun's light`;
+  const starSays = (s: StarAt) => `${sayNumber(s.mass_msun, 3)} times the Sun's mass, ${sayNumber(s.luminosity_lsun, 3)} times its light`;
   const lives = (s: StarAt) => time((s.dies_s - (read?.now_s ?? 0)) / YR);
   const changed = $derived(!!read?.star_then && Math.abs(read.star_then.with.mass_msun / read.star_then.without.mass_msun - 1) > 1e-6);
 </script>
