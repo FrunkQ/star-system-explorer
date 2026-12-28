@@ -1,0 +1,1379 @@
+{
+ "format": "sse.formulas/1",
+ "family": "launch",
+ "about": "Physics blocks whose maths is a formula: a rocket's climb from its pad to orbit (track LP). The rocket's figures come from its own design and the air and gravity from the world it stands on; crates/sse-nav/src/ascent.rs runs the blocks step by step.",
+ "atoms": [
+  {
+   "id": "sse.launch.thrust_in_air",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "vacuum_thrust",
+     "letter": "V"
+    },
+    {
+     "port": "ground_thrust",
+     "letter": "S"
+    },
+    {
+     "port": "air_pressure",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "thrust",
+     "letter": "F"
+    }
+   ],
+   "references": [
+    "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edition, Wiley, chapters 2 to 4: thrust with the outside air's pressure on the nozzle, and the flight of a rocket. https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651"
+   ],
+   "shown": "F = F_vac − (F_vac − F_ground) p/p₀",
+   "equation": {
+    "name": "How hard a rocket engine pushes in the air around it",
+    "formula": "F = max(0, V - (V - S) * p / p0)",
+    "inputs": {
+     "V": {
+      "kind": "ship.thrust",
+      "unit": "N",
+      "name": "thrust with no air"
+     },
+     "S": {
+      "kind": "ship.thrust",
+      "unit": "N",
+      "name": "thrust on the test stand"
+     },
+     "p": {
+      "kind": "launch.air_pressure",
+      "unit": "Pa",
+      "name": "pressure of the air around the nozzle"
+     },
+     "p0": {
+      "kind": "constant.atm",
+      "unit": "Pa",
+      "name": "one standard atmosphere, the air engines are tested in"
+     }
+    },
+    "outputs": {
+     "F": {
+      "kind": "ship.thrust",
+      "unit": "N",
+      "name": "thrust in this air"
+     }
+    },
+    "source": {
+     "text": "Sutton and Biblarz 2017, Rocket Propulsion Elements",
+     "url": "https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651",
+     "where": "section 2.2, thrust"
+    },
+    "explain": {
+     "curious": "Air presses back on the mouth of a rocket's nozzle. As the rocket climbs that push fades, so the same engine gets stronger. On a world with very thick air it may not push at all.",
+     "science": "The momentum of the jet and the pressure at its exit are the engine's own; only −p A_exit depends on the air. The ground thrust is the one quoted at one atmosphere. The two quoted thrusts give A_exit, so the thrust is a straight line in p. A nozzle in air far thicker than it was made for pulls away from its walls and does a little better than this; that is left out, and the thrust stops at zero."
+    },
+    "examples": [
+     {
+      "V": 7720000.0,
+      "S": 6720000.0,
+      "p": 100000.0,
+      "F": 6733076.733283987,
+      "tolerance": 1e-06
+     },
+     {
+      "V": 7720000.0,
+      "S": 6720000.0,
+      "p": 25000.0,
+      "F": 7473269.183320996,
+      "tolerance": 1e-06
+     },
+     {
+      "V": 1030000.0,
+      "S": 490000.0,
+      "p": 9200000.0,
+      "F": 0.0,
+      "tolerance": 1e-06
+     },
+     {
+      "V": 1030000.0,
+      "S": 1030000.0,
+      "p": 0.0,
+      "F": 1030000.0,
+      "tolerance": 1e-06
+     }
+    ]
+   },
+   "constants": {
+    "p0": "sheet/atm"
+   }
+  },
+  {
+   "id": "sse.launch.sound_speed",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    },
+    {
+     "port": "heat_capacity",
+     "letter": "c"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "sound_speed",
+     "letter": "a"
+    }
+   ],
+   "references": [
+    "Anderson, J. D. 2016, Introduction to Flight, 8th edition, McGraw-Hill, chapters 4 and 8: dynamic pressure, Mach number, and motion over a round world. https://www.mheducation.com/highered/product/introduction-flight-anderson.html"
+   ],
+   "shown": "a = √(γ R T/M), γ = c_p/(c_p − R/M)",
+   "equation": {
+    "name": "How fast sound goes in the air a rocket climbs through",
+    "formula": "s = R / M\na = if c <= s then 0 else sqrt(c / (c - s) * s * T)",
+    "inputs": {
+     "T": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "temperature of the air"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "mean molar mass of the air"
+     },
+     "c": {
+      "kind": "launch.air_heat_capacity",
+      "unit": "J kg-1 K-1",
+      "name": "heat to warm a kilogram of the air by one kelvin at steady pressure"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "the gas constant"
+     }
+    },
+    "outputs": {
+     "a": {
+      "kind": "sound.speed",
+      "unit": "m s-1",
+      "name": "speed of sound there"
+     }
+    },
+    "source": {
+     "text": "Anderson 2016, Introduction to Flight",
+     "url": "https://www.mheducation.com/highered/product/introduction-flight-anderson.html",
+     "where": "chapter 4"
+    },
+    "explain": {
+     "curious": "Sound goes faster in warm light air and slower in cold heavy air. A rocket passing that speed makes a bang.",
+     "science": "An ideal gas with steady heat capacities, for the Mach number of a climb. What each gas's molecules hold back at each pitch is the sound blocks' work, not needed here."
+    },
+    "examples": [
+     {
+      "T": 290.0,
+      "M": 0.029,
+      "c": 1000.0,
+      "a": 341.4150705681229,
+      "tolerance": 1e-06
+     },
+     {
+      "T": 210.0,
+      "M": 0.0434,
+      "c": 735.0,
+      "a": 233.26883936216564,
+      "tolerance": 1e-06
+     },
+     {
+      "T": 94.0,
+      "M": 0.0278,
+      "c": 1044.0,
+      "a": 198.49723353032883,
+      "tolerance": 1e-06
+     }
+    ]
+   },
+   "constants": {
+    "R": "sheet/R_gas"
+   }
+  },
+  {
+   "id": "sse.launch.air_push",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "air_density",
+     "letter": "rho"
+    },
+    {
+     "port": "air_speed",
+     "letter": "v"
+    },
+    {
+     "port": "sound_speed",
+     "letter": "a"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "dynamic_pressure",
+     "letter": "q"
+    },
+    {
+     "port": "mach",
+     "letter": "M"
+    },
+    {
+     "port": "free_heating",
+     "letter": "H"
+    }
+   ],
+   "references": [
+    "Anderson, J. D. 2016, Introduction to Flight, 8th edition, McGraw-Hill, chapters 4 and 8: dynamic pressure, Mach number, and motion over a round world. https://www.mheducation.com/highered/product/introduction-flight-anderson.html"
+   ],
+   "shown": "q = ½ ρ v², M = v/a, H = ½ ρ v³",
+   "equation": {
+    "name": "How hard the air pushes on something flying through it",
+    "formula": "q = rho * v * v / 2\nM = if a <= 0 then 0 else v / a\nH = q * v",
+    "inputs": {
+     "rho": {
+      "kind": "air.density",
+      "unit": "kg m-3",
+      "name": "density of the air"
+     },
+     "v": {
+      "kind": "launch.air_speed",
+      "unit": "m s-1",
+      "name": "speed through the air"
+     },
+     "a": {
+      "kind": "sound.speed",
+      "unit": "m s-1",
+      "name": "speed of sound there"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "launch.dynamic_pressure",
+      "unit": "Pa",
+      "name": "push of the air on each square metre met head on"
+     },
+     "M": {
+      "kind": "launch.mach",
+      "unit": "1",
+      "name": "speed over the speed of sound"
+     },
+     "H": {
+      "kind": "launch.free_heating",
+      "unit": "W m-2",
+      "name": "energy the air brings to each square metre met head on"
+     }
+    },
+    "source": {
+     "text": "Anderson 2016, Introduction to Flight",
+     "url": "https://www.mheducation.com/highered/product/introduction-flight-anderson.html",
+     "where": "chapter 4"
+    },
+    "explain": {
+     "curious": "The push of the air grows with speed but fades as the air thins. A climbing rocket feels it most a minute or so after it leaves, and then it is through the worst.",
+     "science": "The dynamic pressure, the Mach number, and the flow of kinetic energy on a face. High up, where molecules strike one at a time, all of that energy reaches the skin; it is the usual test for when a nose cone can be dropped (about 1135 W/m²)."
+    },
+    "examples": [
+     {
+      "rho": 0.24,
+      "v": 540.0,
+      "a": 295.0,
+      "q": 34992.0,
+      "M": 1.8305084745762712,
+      "H": 18895680.0,
+      "tolerance": 1e-06
+     },
+     {
+      "rho": 1.2,
+      "v": 100.0,
+      "a": 340.0,
+      "q": 6000.0,
+      "M": 0.29411764705882354,
+      "H": 600000.0,
+      "tolerance": 1e-06
+     },
+     {
+      "rho": 0.0,
+      "v": 1700.0,
+      "a": 0.0,
+      "q": 0.0,
+      "M": 0.0,
+      "H": 0.0,
+      "tolerance": 1e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.launch.nose_shape",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "narrow_width",
+     "letter": "a"
+    },
+    {
+     "port": "wide_width",
+     "letter": "b"
+    },
+    {
+     "port": "taper_length",
+     "letter": "l"
+    },
+    {
+     "port": "body_width",
+     "letter": "d"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "nose_shape",
+     "letter": "N"
+    }
+   ],
+   "params": [
+    {
+     "param": "nose_half",
+     "letter": "i",
+     "default": 0.5,
+     "range": [
+      0.1,
+      1.0
+     ],
+     "description": "half a width"
+    },
+    {
+     "param": "nose_power",
+     "letter": "j",
+     "default": 1.69,
+     "range": [
+      1.0,
+      2.5
+     ],
+     "description": "how fast a sharper taper cuts the wave"
+    }
+   ],
+   "references": [
+    "Fleeman, E. L. 2012, Missile Design and System Engineering, AIAA Education Series, chapter 2: first estimates of a body's drag at no angle to the air, as the sum of nose wave, skin friction and base. doi:10.2514/4.869082"
+   ],
+   "shown": "N = atan(½ (b − a)/l)^1.69 (b² − a²)/d²",
+   "equation": {
+    "name": "How much of a shock wave a rocket's taper makes",
+    "formula": "N = exp(j * ln(atan2(i * (b - a), l))) * (b * b - a * a) / (d * d)",
+    "inputs": {
+     "a": {
+      "kind": "launch.body_width",
+      "unit": "m",
+      "name": "width where the taper begins, 0 at a point"
+     },
+     "b": {
+      "kind": "launch.body_width",
+      "unit": "m",
+      "name": "width where the taper ends"
+     },
+     "l": {
+      "kind": "launch.body_length",
+      "unit": "m",
+      "name": "length of the taper"
+     },
+     "d": {
+      "kind": "launch.body_width",
+      "unit": "m",
+      "name": "greatest width of the rocket"
+     },
+     "i": {
+      "kind": "model.nose_half",
+      "unit": "1",
+      "name": "half a width"
+     },
+     "j": {
+      "kind": "model.nose_power",
+      "unit": "1",
+      "name": "how fast a sharper taper cuts the wave"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "launch.nose_shape",
+      "unit": "1",
+      "name": "this taper's share of the nose wave"
+     }
+    },
+    "source": {
+     "text": "Fleeman 2012, Missile Design and System Engineering",
+     "doi": "10.2514/4.869082",
+     "where": "chapter 2, body drag"
+    },
+    "explain": {
+     "curious": "A rocket meets the air with every place it grows wider, not only its tip. A gentle taper slips through. A blunt one shoves.",
+     "science": "The nose term of a first drag estimate reads the half-angle of the nose. A rocket made of stages widens in several places, so the term is taken for each taper at its own half-angle and shared by the face it adds. The tapers are taken as strangers to each other: one in the wake of another truly feels a little less."
+    },
+    "examples": [
+     {
+      "a": 0.0,
+      "b": 3.9,
+      "l": 3.4,
+      "d": 10.06,
+      "i": 0.5,
+      "j": 1.69,
+      "N": 0.04988916982524373,
+      "tolerance": 1e-06
+     },
+     {
+      "a": 6.6,
+      "b": 10.06,
+      "l": 5.6,
+      "d": 10.06,
+      "i": 0.5,
+      "j": 1.69,
+      "N": 0.07429833725647257,
+      "tolerance": 1e-06
+     },
+     {
+      "a": 0.0,
+      "b": 3.7,
+      "l": 9.0,
+      "d": 3.7,
+      "i": 0.5,
+      "j": 1.69,
+      "N": 0.0674058465543368,
+      "tolerance": 1e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.launch.rocket_drag",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mach",
+     "letter": "M"
+    },
+    {
+     "port": "dynamic_pressure",
+     "letter": "q"
+    },
+    {
+     "port": "body_length",
+     "letter": "l"
+    },
+    {
+     "port": "body_width",
+     "letter": "d"
+    },
+    {
+     "port": "nose_shape",
+     "letter": "n"
+    },
+    {
+     "port": "base_filled",
+     "letter": "f"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "drag_coefficient",
+     "letter": "C"
+    }
+   ],
+   "params": [
+    {
+     "param": "friction",
+     "letter": "k",
+     "default": 0.0906,
+     "range": [
+      0.0,
+      0.5
+     ],
+     "description": "skin friction of a rough, fully stirred skin (0.053 with q in lb/ft² and length in ft)"
+    },
+    {
+     "param": "friction_scale",
+     "letter": "z",
+     "default": 1.0,
+     "range": [
+      0.001,
+      1000.0
+     ],
+     "description": "push times length the friction is quoted at, N/m"
+    },
+    {
+     "param": "base_fast",
+     "letter": "b",
+     "default": 0.25,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "base drag above the speed of sound, times the Mach number"
+    },
+    {
+     "param": "base_slow",
+     "letter": "c",
+     "default": 0.12,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "base drag at low speed"
+    },
+    {
+     "param": "base_rise",
+     "letter": "e",
+     "default": 0.13,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "rise of the base drag towards the speed of sound"
+    },
+    {
+     "param": "wave_strong",
+     "letter": "g",
+     "default": 1.59,
+     "range": [
+      0.0,
+      5.0
+     ],
+     "description": "nose wave drag at high Mach number"
+    },
+    {
+     "param": "wave_near",
+     "letter": "h",
+     "default": 1.83,
+     "range": [
+      0.0,
+      5.0
+     ],
+     "description": "extra nose wave drag near the speed of sound"
+    },
+    {
+     "param": "wave_begins",
+     "letter": "r",
+     "default": 0.8,
+     "range": [
+      0.5,
+      1.0
+     ],
+     "description": "Mach number the nose wave begins at"
+    },
+    {
+     "param": "wave_full",
+     "letter": "s",
+     "default": 1.2,
+     "range": [
+      1.0,
+      2.0
+     ],
+     "description": "Mach number the nose wave is whole at"
+    }
+   ],
+   "references": [
+    "Fleeman, E. L. 2012, Missile Design and System Engineering, AIAA Education Series, chapter 2: first estimates of a body's drag at no angle to the air, as the sum of nose wave, skin friction and base. doi:10.2514/4.869082"
+   ],
+   "shown": "C_D = friction (l/d)(M/(q l))^0.2 + base (1 − f) + (1.59 + 1.83/M²) N",
+   "equation": {
+    "name": "How much the air drags on a rocket's body",
+    "formula": "F = if q <= 0 or M <= 0 then 0 else k * l / d * exp(ln(M * z / (q * l)) / 5)\nB = (if M > 1 then b / M else c + e * M * M) * (1 - f)\nx = clamp((M - r) / (s - r), 0, 1)\nX = max(M, s)\nW = x * x * (3 - 2 * x) * (g + h / (X * X)) * n\nC = F + B + W",
+    "inputs": {
+     "M": {
+      "kind": "launch.mach",
+      "unit": "1",
+      "name": "speed over the speed of sound"
+     },
+     "q": {
+      "kind": "launch.dynamic_pressure",
+      "unit": "Pa",
+      "name": "push of the air on each square metre"
+     },
+     "l": {
+      "kind": "launch.body_length",
+      "unit": "m",
+      "name": "length of the rocket"
+     },
+     "d": {
+      "kind": "launch.body_width",
+      "unit": "m",
+      "name": "width of the rocket"
+     },
+     "n": {
+      "kind": "launch.nose_shape",
+      "unit": "1",
+      "name": "its tapers' shares of the nose wave, added"
+     },
+     "f": {
+      "kind": "launch.base_filled",
+      "unit": "1",
+      "name": "share of the base that burning engines fill"
+     },
+     "k": {
+      "kind": "model.friction",
+      "unit": "1",
+      "name": "skin friction"
+     },
+     "z": {
+      "kind": "model.friction_scale",
+      "unit": "N m-1",
+      "name": "push times length the friction is quoted at"
+     },
+     "b": {
+      "kind": "model.base_fast",
+      "unit": "1",
+      "name": "base drag above the speed of sound"
+     },
+     "c": {
+      "kind": "model.base_slow",
+      "unit": "1",
+      "name": "base drag at low speed"
+     },
+     "e": {
+      "kind": "model.base_rise",
+      "unit": "1",
+      "name": "rise of the base drag"
+     },
+     "g": {
+      "kind": "model.wave_strong",
+      "unit": "1",
+      "name": "nose wave at high Mach number"
+     },
+     "h": {
+      "kind": "model.wave_near",
+      "unit": "1",
+      "name": "extra nose wave near the speed of sound"
+     },
+     "r": {
+      "kind": "model.wave_begins",
+      "unit": "1",
+      "name": "Mach number the wave begins at"
+     },
+     "s": {
+      "kind": "model.wave_full",
+      "unit": "1",
+      "name": "Mach number the wave is whole at"
+     }
+    },
+    "outputs": {
+     "C": {
+      "kind": "launch.drag_coefficient",
+      "unit": "1",
+      "name": "drag over the air's push on the body's face"
+     }
+    },
+    "source": {
+     "text": "Fleeman 2012, Missile Design and System Engineering",
+     "doi": "10.2514/4.869082",
+     "where": "chapter 2, body drag"
+    },
+    "explain": {
+     "curious": "A long thin rocket slips through the air. Its skin rubs, its blunt tail pulls, and past the speed of sound its nose pushes a shock wave ahead of it. Burning engines fill the tail and take most of that pull away.",
+     "science": "First-estimate sums for a round body with no angle to the air. The friction term is dimensional; its constant here takes SI units. The nose term holds above the speed of sound, so it is brought in smoothly between the two Mach numbers given: that blend is ours. Fins, fairings and pipes on the outside are not counted, so a real rocket drags somewhat more."
+    },
+    "examples": [
+     {
+      "M": 0.5,
+      "q": 10000.0,
+      "l": 110.6,
+      "d": 10.1,
+      "n": 0.13,
+      "f": 0.7,
+      "k": 0.0906,
+      "z": 1.0,
+      "b": 0.25,
+      "c": 0.12,
+      "e": 0.13,
+      "g": 1.59,
+      "h": 1.83,
+      "r": 0.8,
+      "s": 1.2,
+      "C": 0.09915782922742702,
+      "tolerance": 1e-06
+     },
+     {
+      "M": 1.0,
+      "q": 25000.0,
+      "l": 110.6,
+      "d": 10.1,
+      "n": 0.13,
+      "f": 0.7,
+      "k": 0.0906,
+      "z": 1.0,
+      "b": 0.25,
+      "c": 0.12,
+      "e": 0.13,
+      "g": 1.59,
+      "h": 1.83,
+      "r": 0.8,
+      "s": 1.2,
+      "C": 0.3120308776566759,
+      "tolerance": 1e-06
+     },
+     {
+      "M": 2.0,
+      "q": 35000.0,
+      "l": 110.6,
+      "d": 10.1,
+      "n": 0.13,
+      "f": 0.7,
+      "k": 0.0906,
+      "z": 1.0,
+      "b": 0.25,
+      "c": 0.12,
+      "e": 0.13,
+      "g": 1.59,
+      "h": 1.83,
+      "r": 0.8,
+      "s": 1.2,
+      "C": 0.3585283701845498,
+      "tolerance": 1e-06
+     },
+     {
+      "M": 0.0,
+      "q": 0.0,
+      "l": 30.0,
+      "d": 3.0,
+      "n": 0.1,
+      "f": 0.0,
+      "k": 0.0906,
+      "z": 1.0,
+      "b": 0.25,
+      "c": 0.12,
+      "e": 0.13,
+      "g": 1.59,
+      "h": 1.83,
+      "r": 0.8,
+      "s": 1.2,
+      "C": 0.12,
+      "tolerance": 1e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.launch.climb_rates",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "push",
+     "letter": "a"
+    },
+    {
+     "port": "pitch",
+     "letter": "t"
+    },
+    {
+     "port": "drag_slowing",
+     "letter": "D"
+    },
+    {
+     "port": "air_path",
+     "letter": "y"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "world_radius",
+     "letter": "R"
+    },
+    {
+     "port": "height",
+     "letter": "h"
+    },
+    {
+     "port": "along_speed",
+     "letter": "u"
+    },
+    {
+     "port": "climb_speed",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "along_change",
+     "letter": "x"
+    },
+    {
+     "port": "climb_change",
+     "letter": "z"
+    },
+    {
+     "port": "ground_speed",
+     "letter": "s"
+    }
+   ],
+   "references": [
+    "Curtis, H. D. 2014, Orbital Mechanics for Engineering Students, 3rd edition, Butterworth-Heinemann, chapters 2 and 11: the orbit from one place and speed, and the equations of a gravity turn. doi:10.1016/C2011-0-69685-1",
+    "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edition, Wiley, chapters 2 to 4: thrust with the outside air's pressure on the nozzle, and the flight of a rocket. https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651"
+   ],
+   "shown": "du/dt = a cos θ − D cos γ − u w/r, dw/dt = a sin θ − D sin γ − g (R/r)² + u²/r",
+   "equation": {
+    "name": "How a climbing rocket's speed changes",
+    "formula": "r = R + h\nx = a * cos(t) - D * cos(y) - u * w / r\nz = a * sin(t) - D * sin(y) - g * (R / r) * (R / r) + u * u / r\ns = u * R / r",
+    "inputs": {
+     "a": {
+      "kind": "launch.push",
+      "unit": "m s-2",
+      "name": "thrust over the rocket's mass"
+     },
+     "t": {
+      "kind": "launch.pitch",
+      "unit": "1",
+      "name": "how far the thrust points above level, radians"
+     },
+     "D": {
+      "kind": "launch.drag_slowing",
+      "unit": "m s-2",
+      "name": "drag over the rocket's mass"
+     },
+     "y": {
+      "kind": "launch.air_path",
+      "unit": "1",
+      "name": "how far its way through the air points above level, radians"
+     },
+     "g": {
+      "kind": "launch.gravity",
+      "unit": "m s-2",
+      "name": "pull of gravity at the reference radius"
+     },
+     "R": {
+      "kind": "launch.world_radius",
+      "unit": "m",
+      "name": "the world's radius"
+     },
+     "h": {
+      "kind": "flight.height",
+      "unit": "m",
+      "name": "height above the reference radius"
+     },
+     "u": {
+      "kind": "launch.along_speed",
+      "unit": "m s-1",
+      "name": "level speed, as seen from the stars"
+     },
+     "w": {
+      "kind": "launch.climb_speed",
+      "unit": "m s-1",
+      "name": "speed upward"
+     }
+    },
+    "outputs": {
+     "x": {
+      "kind": "launch.along_change",
+      "unit": "m s-2",
+      "name": "change of the level speed each second"
+     },
+     "z": {
+      "kind": "launch.climb_change",
+      "unit": "m s-2",
+      "name": "change of the climb each second"
+     },
+     "s": {
+      "kind": "launch.ground_speed",
+      "unit": "m s-1",
+      "name": "how fast the point below moves over an unspinning world"
+     }
+    },
+    "source": {
+     "text": "Curtis 2014, Orbital Mechanics for Engineering Students",
+     "doi": "10.1016/C2011-0-69685-1",
+     "where": "chapters 2 and 11"
+    },
+    "explain": {
+     "curious": "A rocket has to fight gravity and gather speed at the same time. The faster it goes sideways, the more the world curves away beneath it, until it needs no push at all to stay up. That is an orbit.",
+     "science": "Newton's law in the plane of the climb, in axes that turn with the point below, seen from the stars. The world is a ball; its spin enters through the speed at the pad and through the speed of the air."
+    },
+    "examples": [
+     {
+      "a": 12.0,
+      "t": 1.5,
+      "D": 0.1,
+      "y": 1.55,
+      "g": 9.82,
+      "R": 6400000.0,
+      "h": 500.0,
+      "u": 409.0,
+      "w": 60.0,
+      "x": 0.8429328617692712,
+      "z": 2.0776312724440005,
+      "s": 408.96804937114285,
+      "tolerance": 1e-06
+     },
+     {
+      "a": 20.0,
+      "t": 0.3,
+      "D": 0.0,
+      "y": 0.2,
+      "g": 9.82,
+      "R": 6400000.0,
+      "h": 110000.0,
+      "u": 4000.0,
+      "w": 500.0,
+      "x": 18.799510120453746,
+      "z": -1.1227836129087767,
+      "s": 3932.411674347158,
+      "tolerance": 1e-06
+     },
+     {
+      "a": 4.0,
+      "t": 1.2,
+      "D": 0.0,
+      "y": 1.0,
+      "g": 1.62,
+      "R": 1700000.0,
+      "h": 100.0,
+      "u": 5.0,
+      "w": 20.0,
+      "x": 1.4493721978372869,
+      "z": 2.108361620306261,
+      "s": 4.9997058996529615,
+      "tolerance": 1e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.launch.steer_to_orbit",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "height_to_go",
+     "letter": "H"
+    },
+    {
+     "port": "climb_speed",
+     "letter": "w"
+    },
+    {
+     "port": "time_to_go",
+     "letter": "T"
+    },
+    {
+     "port": "push",
+     "letter": "a"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "world_radius",
+     "letter": "R"
+    },
+    {
+     "port": "height",
+     "letter": "h"
+    },
+    {
+     "port": "along_speed",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "pitch_sine",
+     "letter": "s"
+    }
+   ],
+   "references": [
+    "Battin, R. H. 1999, An Introduction to the Mathematics and Methods of Astrodynamics, revised edition, AIAA Education Series, chapter 11: guidance to a wanted place and speed in the time left. doi:10.2514/4.861543",
+    "Curtis, H. D. 2014, Orbital Mechanics for Engineering Students, 3rd edition, Butterworth-Heinemann, chapters 2 and 11: the orbit from one place and speed, and the equations of a gravity turn. doi:10.1016/C2011-0-69685-1"
+   ],
+   "shown": "sin θ = (6 ΔH/T² − 4 w/T + g (R/r)² − u²/r) / a",
+   "equation": {
+    "name": "Where a rocket must point to arrive at its orbit",
+    "formula": "r = R + h\nA = 6 * H / (T * T) - 4 * w / T\ns = clamp((A + g * (R / r) * (R / r) - u * u / r) / a, -1, 1)",
+    "inputs": {
+     "H": {
+      "kind": "launch.height_to_go",
+      "unit": "m",
+      "name": "height still to climb"
+     },
+     "w": {
+      "kind": "launch.climb_speed",
+      "unit": "m s-1",
+      "name": "speed upward"
+     },
+     "T": {
+      "kind": "launch.time_to_go",
+      "unit": "s",
+      "name": "time left until the engines stop"
+     },
+     "a": {
+      "kind": "launch.push",
+      "unit": "m s-2",
+      "name": "thrust over the rocket's mass"
+     },
+     "g": {
+      "kind": "launch.gravity",
+      "unit": "m s-2",
+      "name": "pull of gravity at the reference radius"
+     },
+     "R": {
+      "kind": "launch.world_radius",
+      "unit": "m",
+      "name": "the world's radius"
+     },
+     "h": {
+      "kind": "flight.height",
+      "unit": "m",
+      "name": "height above the reference radius"
+     },
+     "u": {
+      "kind": "launch.along_speed",
+      "unit": "m s-1",
+      "name": "level speed, as seen from the stars"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "launch.pitch_sine",
+      "unit": "1",
+      "name": "sine of how far the thrust points above level"
+     }
+    },
+    "source": {
+     "text": "Battin 1999, Mathematics and Methods of Astrodynamics",
+     "doi": "10.2514/4.861543",
+     "where": "chapter 11"
+    },
+    "explain": {
+     "curious": "Once it is above the thick air a rocket steers itself. Again and again it asks: with the time I have left, how much must I push upward to be at the right height, no longer climbing, just as I reach orbital speed?",
+     "science": "The upward acceleration is taken as a straight line in time, the simplest one that ends at the wanted height with no climb left. Its value now is 6 ΔH/T² − 4 w/T. Gravity less the curve of the path is added, and the thrust carries the sum. Asked anew at every step, so its errors do not build up."
+    },
+    "examples": [
+     {
+      "H": 120000.0,
+      "w": 900.0,
+      "T": 400.0,
+      "a": 12.0,
+      "g": 9.82,
+      "R": 6400000.0,
+      "h": 70000.0,
+      "u": 2700.0,
+      "s": 0.33182685592840416,
+      "tolerance": 1e-06
+     },
+     {
+      "H": 1000.0,
+      "w": 20.0,
+      "T": 60.0,
+      "a": 7.0,
+      "g": 9.82,
+      "R": 6400000.0,
+      "h": 190000.0,
+      "u": 7600.0,
+      "s": 0.11863560799618357,
+      "tolerance": 1e-06
+     },
+     {
+      "H": 1000000.0,
+      "w": 0.0,
+      "T": 100.0,
+      "a": 5.0,
+      "g": 1.62,
+      "R": 1700000.0,
+      "h": 100.0,
+      "u": 0.0,
+      "s": 1.0,
+      "tolerance": 1e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.launch.orbit_reached",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "centre_distance",
+     "letter": "r"
+    },
+    {
+     "port": "along_speed",
+     "letter": "u"
+    },
+    {
+     "port": "climb_speed",
+     "letter": "w"
+    },
+    {
+     "port": "gravity_strength",
+     "letter": "G"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "lowest",
+     "letter": "p"
+    },
+    {
+     "port": "highest",
+     "letter": "q"
+    },
+    {
+     "port": "circular_speed",
+     "letter": "c"
+    }
+   ],
+   "references": [
+    "Curtis, H. D. 2014, Orbital Mechanics for Engineering Students, 3rd edition, Butterworth-Heinemann, chapters 2 and 11: the orbit from one place and speed, and the equations of a gravity turn. doi:10.1016/C2011-0-69685-1"
+   ],
+   "shown": "e = √(1 + 2 E L²/μ²), r_low = L²/(μ (1 + e)), r_high = L²/(μ (1 − e))",
+   "equation": {
+    "name": "The orbit a craft is in, from where it is and how fast it goes",
+    "formula": "E = (u * u + w * w) / 2 - G / r\nL = r * u\nm = L * L / G\ne = sqrt(max(0, 1 + 2 * E * m / G))\np = m / (1 + e)\nq = if e < 1 then m / (1 - e) else 0\nc = sqrt(G / r)",
+    "inputs": {
+     "r": {
+      "kind": "launch.centre_distance",
+      "unit": "m",
+      "name": "distance from the world's centre"
+     },
+     "u": {
+      "kind": "launch.along_speed",
+      "unit": "m s-1",
+      "name": "level speed, as seen from the stars"
+     },
+     "w": {
+      "kind": "launch.climb_speed",
+      "unit": "m s-1",
+      "name": "speed upward"
+     },
+     "G": {
+      "kind": "launch.gravity_strength",
+      "unit": "m3 s-2",
+      "name": "the world's mass times the constant of gravity"
+     }
+    },
+    "outputs": {
+     "p": {
+      "kind": "launch.lowest",
+      "unit": "m",
+      "name": "nearest it comes to the world's centre"
+     },
+     "q": {
+      "kind": "launch.highest",
+      "unit": "m",
+      "name": "farthest it goes from the world's centre; 0 when it never comes back"
+     },
+     "c": {
+      "kind": "launch.circular_speed",
+      "unit": "m s-1",
+      "name": "speed that keeps a circle at this distance"
+     }
+    },
+    "source": {
+     "text": "Curtis 2014, Orbital Mechanics for Engineering Students",
+     "doi": "10.1016/C2011-0-69685-1",
+     "where": "chapters 2 and 11"
+    },
+    "explain": {
+     "curious": "Stop the engines and gravity decides the rest. Too slow and the path runs into the ground. Fast enough and it closes on itself, clear of the air: an orbit.",
+     "science": "The two constants of an unpowered path are its energy E and its spin L; they give the shape. A lowest point below the ground or in the air is no orbit."
+    },
+    "examples": [
+     {
+      "r": 6562000.0,
+      "u": 7793.0,
+      "w": 2.0,
+      "G": 400000000000000.0,
+      "p": 6513427.330393885,
+      "q": 6562057.957320547,
+      "c": 7807.4980177497,
+      "tolerance": 1e-06
+     },
+     {
+      "r": 6438000.0,
+      "u": 2620.0,
+      "w": 905.0,
+      "G": 400000000000000.0,
+      "p": 376275.1931800653,
+      "q": 6486037.834843866,
+      "c": 7882.328121428036,
+      "tolerance": 1e-06
+     },
+     {
+      "r": 1752400.0,
+      "u": 2600.0,
+      "w": 0.0,
+      "G": 4900000000000.0,
+      "p": 1752399.9999999998,
+      "q": 0.0,
+      "c": 1672.1738124588817,
+      "tolerance": 1e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.launch.jet_width",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "vacuum_thrust",
+     "letter": "F"
+    },
+    {
+     "port": "exit_width",
+     "letter": "D"
+    },
+    {
+     "port": "exit_mach",
+     "letter": "M"
+    },
+    {
+     "port": "exhaust_gamma",
+     "letter": "y"
+    },
+    {
+     "port": "air_pressure",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "exit_pressure",
+     "letter": "P"
+    },
+    {
+     "port": "jet_width",
+     "letter": "W"
+    },
+    {
+     "port": "jet_turn",
+     "letter": "T"
+    }
+   ],
+   "references": [
+    "Tam, C. K. W. 1995, Annual Review of Fluid Mechanics 27, 17: supersonic jet noise; the diameter and Mach number of a jet once it has fully widened. doi:10.1146/annurev.fl.27.010195.000313",
+    "Ames Research Staff 1953, Equations, Tables, and Charts for Compressible Flow, NACA Report 1135: the Prandtl-Meyer turning angle. https://ntrs.nasa.gov/citations/19930091059",
+    "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edition, Wiley, chapters 2 to 4: thrust with the outside air's pressure on the nozzle, and the flight of a rocket. https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651"
+   ],
+   "shown": "D_j/D = [(1 + ½(γ−1) M_j²)/(1 + ½(γ−1) M²)]^((γ+1)/4(γ−1)) √(M/M_j)",
+   "equation": {
+    "name": "How wide a rocket's jet opens in thin air",
+    "formula": "P = F / (pi * D * D / 4 * (1 + y * M * M))\nX = 1 + (y - 1) / 2 * M * M\nS = X * exp((y - 1) / y * ln(P / p))\nJ = sqrt(max(1, 2 / (y - 1) * (S - 1)))\nY = 1 + (y - 1) / 2 * J * J\nW = D * exp((y + 1) / (4 * (y - 1)) * ln(Y / X)) * sqrt(M / J)\nK = sqrt((y + 1) / (y - 1))\nU = sqrt(J * J - 1)\nV = sqrt(max(0, M * M - 1))\nT = K * atan2(U, K) - atan2(U, 1) - K * atan2(V, K) + atan2(V, 1)",
+    "inputs": {
+     "F": {
+      "kind": "ship.thrust",
+      "unit": "N",
+      "name": "thrust with no air"
+     },
+     "D": {
+      "kind": "launch.exit_width",
+      "unit": "m",
+      "name": "width of the nozzle's mouth"
+     },
+     "M": {
+      "kind": "launch.exit_mach",
+      "unit": "1",
+      "name": "Mach number of the gas at the nozzle's mouth"
+     },
+     "y": {
+      "kind": "launch.exhaust_gamma",
+      "unit": "1",
+      "name": "ratio of the exhaust's heat capacities"
+     },
+     "p": {
+      "kind": "launch.air_pressure",
+      "unit": "Pa",
+      "name": "pressure of the air around the nozzle"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "launch.exit_pressure",
+      "unit": "Pa",
+      "name": "pressure of the gas at the nozzle's mouth"
+     },
+     "W": {
+      "kind": "launch.jet_width",
+      "unit": "m",
+      "name": "width of the jet once it has opened out"
+     },
+     "T": {
+      "kind": "launch.jet_turn",
+      "unit": "1",
+      "name": "angle the jet's edge turns outward by at the mouth, radians; below zero it is squeezed in"
+     }
+    },
+    "source": {
+     "text": "Tam 1995, Annual Review of Fluid Mechanics 27, 17",
+     "doi": "10.1146/annurev.fl.27.010195.000313",
+     "where": "the fully expanded jet"
+    },
+    "explain": {
+     "curious": "Near the ground the air holds a rocket's flame in a tight column. High up nothing holds it, and the flame opens into a huge pale fan, wider than the rocket is long.",
+     "science": "The gas at the mouth has a pressure set by the thrust. It widens until it meets the air's, without loss, which gives the fully expanded Mach number and width; the edge first turns by the Prandtl-Meyer angle between the two. The gas is taken as ideal with one γ, and its chemistry as frozen. With no air at all there is no end width; the reader keeps p above zero."
+    },
+    "examples": [
+     {
+      "F": 7720000.0,
+      "D": 3.53,
+      "M": 3.5,
+      "y": 1.2,
+      "p": 100000.0,
+      "P": 50243.32307818323,
+      "W": 2.720008699205838,
+      "T": -0.16494565976573772,
+      "tolerance": 1e-06
+     },
+     {
+      "F": 7720000.0,
+      "D": 3.53,
+      "M": 3.5,
+      "y": 1.2,
+      "p": 5000.0,
+      "P": 50243.32307818323,
+      "W": 8.713122950260038,
+      "T": 0.45541364748015645,
+      "tolerance": 1e-06
+     },
+     {
+      "F": 7720000.0,
+      "D": 3.53,
+      "M": 3.5,
+      "y": 1.2,
+      "p": 10.0,
+      "P": 50243.32307818323,
+      "W": 109.03699097106102,
+      "T": 1.236626617558053,
+      "tolerance": 1e-06
+     },
+     {
+      "F": 1030000.0,
+      "D": 2.0,
+      "M": 4.2,
+      "y": 1.22,
+      "p": 1.0,
+      "P": 14558.061115471224,
+      "W": 93.0792229405892,
+      "T": 1.1137060974927153,
+      "tolerance": 1e-06
+     }
+    ]
+   }
+  }
+ ]
+}

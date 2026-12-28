@@ -12,9 +12,10 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { checkPack, listingOf, packFile } from "../packages/ui-contract/src/pack-check.ts";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 const [cmd, ...rest] = process.argv.slice(2);
 
 function readFolder(folder) {
@@ -43,9 +44,10 @@ function readFolder(folder) {
 /** The `sse` tool: SSE_BIN, else a built one, else build it. */
 function sse() {
   if (process.env.SSE_BIN) return process.env.SSE_BIN;
-  for (const p of ["target/release/sse", "target/debug/sse"]) if (existsSync(join(root, p))) return join(root, p);
+  const exe = process.platform === "win32" ? "sse.exe" : "sse";
+  for (const p of [`target/release/${exe}`, `target/debug/${exe}`]) if (existsSync(join(root, p))) return join(root, p);
   execFileSync("cargo", ["build", "-q", "-p", "sse-cli"], { cwd: root, stdio: "inherit" });
-  return join(root, "target/debug/sse");
+  return join(root, "target/debug", exe);
 }
 
 /** The shipped base packs a store pack loads over, bottom first (the shell's own stack). */

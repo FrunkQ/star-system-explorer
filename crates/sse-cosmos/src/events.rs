@@ -1014,15 +1014,12 @@ pub fn run_manifest(
     let mut ch = sse_chronicle::Chronicle::new();
     let mut out = vec![];
     let mut galaxies = vec![];
-    let mut clock = None;
     // The site is one place, set by the galaxy as it was before the edits: an
     // edit changes the disc, and with it where a Sun-like place would be.
     let mut sun_kpc = None;
     for edits in [&[][..], &man.edits[..]] {
         let g = galaxy::evolve_with(&c, &cp.galaxy, &halo, edits);
-        let clock_total = *clock.get_or_insert_with(|| crate::rings::inflow_clock(&g, &cp.rings));
-        let d =
-            crate::rings::evolve_clocked(&g, &cp.galaxy, &cp.rings, seed, &addr, Some(clock_total));
+        let d = crate::rings::evolve(&g, &cp.galaxy, &cp.rings, seed, &addr);
         let env = GalaxyEnvelope {
             galaxy: &g,
             disc: &d,

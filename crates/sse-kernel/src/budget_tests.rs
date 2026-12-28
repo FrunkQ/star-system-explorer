@@ -450,3 +450,61 @@ fn boosters_burn_beside_the_core_and_drop_when_empty() {
     );
     assert!(r3["message"].as_str().unwrap().contains("thrust_n"), "{r3}");
 }
+
+#[test]
+fn a_hose_the_game_master_runs_crosses_any_mount_and_starts_from_what_is_said_to_be_held() {
+    let mut k = depot();
+    // The ship is on the tanker's nose by a mount that carries nothing.
+    let ask = |t: f64, more: Value| {
+        let mut r = json!({"op":"transfer_propellant","from":DEPOT,"to":SHIP,"t":t,"at_s":300});
+        for (key, v) in more.as_object().unwrap() {
+            r[key] = v.clone();
+        }
+        r
+    };
+    let r = send(&mut k, ask(40.0, json!({})));
+    assert_eq!(r["type"], "error", "{r}");
+    let r = send(&mut k, ask(40.0, json!({"authored":true})));
+    assert_eq!(r["type"], "propellant_transferred", "{r}");
+    assert_eq!(kept(&mut k, DEPOT, 300), 160.0);
+    assert_eq!(kept(&mut k, SHIP, 300), 41.0);
+    assert_eq!(mass(&mut k, DEPOT, 300), 360000.0);
+    assert_eq!(mass(&mut k, SHIP, 300), 52000.0);
+    // One whose tank was never set, and whose weight is its build's: what is said to be in it is where it starts.
+    const NEW: &str = "u:cm3/sys:0/ship:new";
+    let r = send(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":310,"edits":[
+            {"address":NEW,"field":"port.nose.place","value":"front"}]}),
+    );
+    assert_eq!(r["type"], "authored", "{r}");
+    let r = send(
+        &mut k,
+        json!({"op":"mount_construct","address":NEW,"on":DEPOT,"place":"behind","at_s":320}),
+    );
+    assert_eq!(r["type"], "construct_mounted", "{r}");
+    let from_new = |more: Value| {
+        let mut r = json!({"op":"transfer_propellant","from":NEW,"to":DEPOT,"t":30.0,"at_s":330,"authored":true});
+        for (key, v) in more.as_object().unwrap() {
+            r[key] = v.clone();
+        }
+        r
+    };
+    let r = send(&mut k, from_new(json!({})));
+    assert_eq!(r["type"], "error", "{r}");
+    let r = send(&mut k, from_new(json!({"from_held_t":120.0})));
+    assert_eq!(r["type"], "propellant_transferred", "{r}");
+    assert_eq!(kept(&mut k, NEW, 330), 90.0);
+    assert_eq!(kept(&mut k, DEPOT, 330), 190.0);
+    assert_eq!(mass(&mut k, DEPOT, 330), 390000.0);
+    // Let go, no word reaches across.
+    let r = send(
+        &mut k,
+        json!({"op":"release_construct","address":NEW,"at_s":340}),
+    );
+    assert_eq!(r["type"], "construct_released", "{r}");
+    let mut late = from_new(json!({}));
+    late["at_s"] = json!(350);
+    let r = send(&mut k, late);
+    assert_eq!(r["code"], "transfer_refused", "{r}");
+}

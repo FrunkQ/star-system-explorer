@@ -10,7 +10,7 @@ import { gmSeat, tableSeat } from "../src/seat.ts";
 import { deriveScene, type DerivationDoc } from "../src/derivation.ts";
 import { diffFlow, editFlow, flowColumns, providerOf, publishedText, type PackDoc } from "../src/physics.ts";
 import { benchRef, declineRequest } from "../src/physics-edit.ts";
-import { addTerm, adoptDraft, campaignPackId, campaignShell, changeNumber, confirmDeparture, draftForm, draftParam, draftParamValue, openRequest, previewRequest, tryDraft, undoLastSet } from "../src/changes.ts";
+import { addTerm, adoptDraft, campaignPackId, campaignShell, changeLines, changeNumber, checkKey, checkRows, confirmDeparture, draftForm, draftParam, draftParamValue, openRequest, previewRequest, tryDraft, undoLastSet } from "../src/changes.ts";
 import type { SystemScene } from "../src/scene.ts";
 import { nodeKernel } from "./node-kernel.ts";
 import { plainWorkspace } from "./workspace.ts";
@@ -83,6 +83,23 @@ test("open a real flow, change a setting, confirm the checks it moves, adopt, un
     for (const c of set.checks) confirmDeparture(ws, c, "Tidally locked worlds keep the heat on the day side");
     const t2 = await tryDraft(s, ws, bench.ref);
     assert.ok(t2.ok && t2.result.sets.at(-1)!.applies, t2.ok ? JSON.stringify(t2.result.sets.at(-1)) : t2.message);
+    // The confirmed checks leave the answer; the card keeps each in its row, before that answer and after it.
+    const items = ws.changes!.draft!.items;
+    const known = new Map(set.checks.map((c) => [checkKey(c), c] as const));
+    const first = items.filter((x) => !("departs" in x));
+    const open = checkRows(set.checks, first, first, known, true);
+    const ticked = checkRows(set.checks, items, first, known, false);
+    const answered = checkRows(t2.result.sets.at(-1)!.checks, items, items, known, true);
+    const unticked = checkRows([], first, items, known, false);
+    assert.equal(open.length, set.checks.length);
+    for (const rows of [ticked, answered, unticked]) assert.deepEqual(rows.map((r) => r.key), open.map((r) => r.key), "every check keeps its row");
+    assert.deepEqual([open, ticked, answered, unticked].map((rows) => rows.filter((r) => r.on).length), [0, open.length, open.length, 0]);
+    assert.deepEqual(answered.map((r) => [r.check.expected, r.check.now, r.check.tol]), open.map((r) => [r.check.expected, r.check.now, r.check.tol]), "with the same words");
+    assert.ok(checkRows(set.checks, items, items, known, true).every((r) => !r.on), "one that moved elsewhere than was agreed is to confirm again");
+    // The list of changes above the checks does not grow with a tick, and its lines keep their own items.
+    const own = changeLines(t2.result.sets.at(-1)!.lines, items);
+    assert.deepEqual(own, changeLines(set.lines, first));
+    assert.deepEqual(own.map((l) => l.item), first);
 
     // Adopt: one intent, chronicled as one stack.adopt event; the campaign's own pack publishes the flow; values badged.
     const r = await adoptDraft(s, ws, "Keep the heat on the day side");

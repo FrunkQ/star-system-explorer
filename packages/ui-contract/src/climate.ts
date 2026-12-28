@@ -53,8 +53,9 @@ export interface ClimateBelt {
 
 const EDGES = [90, 60, 30, 0, -30, -60, -90];
 
-/** "earth-like" reads "Earth-like"; the kernel's regime key in words. */
+/** The kernel's regime key in words. It names how the air goes round, so "earth-like" says so: a world whose seas have boiled away can still have it at 300 °C. */
 export function regimeWords(regime: string): string {
+  if (regime === "earth-like") return "Earth-like winds";
   const w = regime.replace(/-/g, " ").replace(/\bearth\b/i, "Earth").replace(/ like\b/, "-like");
   return w.charAt(0).toUpperCase() + w.slice(1);
 }

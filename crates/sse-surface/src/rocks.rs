@@ -20,6 +20,8 @@ const CELL_LO: f64 = 1.0 / 6.0;
 const CELL_HI: f64 = 1.0 / 3.0;
 /// "ROCK".
 const SALT: u32 = 0x524f_434b;
+/// "EDGE", the salt of the sample a cell reads.
+const EDGE_SALT: u32 = 0x4544_4745;
 /// Finest class below the tiles' own samples.
 const MAX_CLASS: u32 = 24;
 
@@ -190,13 +192,18 @@ impl RockCell {
         if face >= 6 || i >= n || j >= n {
             return None;
         }
-        // The nearest sample to the cell's middle (a cell of class c is
-        // counted from the samples' own middles).
+        // The sample near the cell's middle (a cell of class c is counted from
+        // the samples' own middles), each cell looking up to half a sample
+        // aside: over many cells the ground turns evenly from one sample to
+        // the next, so a field of rocks thins out instead of ending on a line.
         let half = (1i64 << class) / 2;
         let last = (1i64 << base) - 1;
+        let h = fold(EDGE_SALT, &[face, class, i as u32, j as u32]);
+        let aside = |h: u32| (h as i64 & ((1i64 << class) - 1)) - half;
+        let (di, dj) = (aside(h), aside(mix(h ^ 1)));
         let (si, sj) = (
-            ((i + half) >> class).min(last),
-            ((j + half) >> class).min(last),
+            ((i + half + di) >> class).clamp(0, last),
+            ((j + half + dj) >> class).clamp(0, last),
         );
         let s = samples as i64;
         let tile = TileKey::new(face as u8, floor_level, (si / s) as u32, (sj / s) as u32)?;

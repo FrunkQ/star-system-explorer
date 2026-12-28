@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `ground-relief.ts` `reliefPicture`, `STEEPEST`, `gpu-relief.ts` (NG1, "Grain finer than the mesh") | The ground between its mesh and the pixel is one tiling picture of rough ground read at about a texel a pixel, two doublings of its width faded into each other; its slope is the kernel's roughness carried down by its Hurst exponent, held to 0.45; the bumps tilt the light and are not heights | roughness holds as a law to every width, but no fact says where each bump lies, and geometry a pixel across would cost more than the frame | the kernel's own finer ground (process, grain size, bedforms) where it is worked out | Picture choice |

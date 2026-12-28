@@ -3543,3 +3543,41 @@ fn a_base_reads_its_worlds_open_ground() {
     assert_eq!(from(&earth, "air"), ("outside".into(), 2));
     assert_eq!(from(&earth, "water"), ("outside".into(), 2));
 }
+
+/// BM7: ships' own radio across a system is as far off as the world's star
+/// says, so a listening post at Jupiter needs more dishes than one at Mars,
+/// and past what anyone would build it says how far it does hear.
+#[test]
+fn a_listening_post_farther_out_needs_more_dishes() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let facts = r["facts"].as_object().unwrap().clone();
+    let mut hears = |name: &str| {
+        let at = facts.iter().find(|(_, f)| f["name"] == name).unwrap().0;
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"base_sums","population":16,"world":at,"links":["traffic","system"]}),
+        );
+        r["sums"]["links"][1].clone()
+    };
+    let n = |l: &serde_json::Value, k: &str| l[k].as_f64().unwrap_or_else(|| panic!("{k}: {l}"));
+    let mars = hears("Mars");
+    assert_eq!(mars["id"], "traffic", "{mars}");
+    // Twice 1.52 au.
+    assert!(
+        (n(&mars, "distance_m") / 4.56e11 - 1.0).abs() < 0.02,
+        "{mars}"
+    );
+    assert!(n(&mars, "carries_bits_s") >= n(&mars, "bits_s"));
+    // A moon is as far from the star as its planet is.
+    let europa = hears("Europa");
+    assert!(
+        (n(&europa, "distance_m") / 1.556e12 - 1.0).abs() < 0.03,
+        "{europa}"
+    );
+    assert!(n(&europa, "count") > n(&mars, "count"), "{europa} {mars}");
+    assert!(n(&europa, "reach_m") < n(&europa, "distance_m"));
+}

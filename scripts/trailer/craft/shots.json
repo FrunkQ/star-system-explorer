@@ -1,0 +1,6 @@
+{
+"dunlin":{"design":"dunlin","yaw":43,"pitch":17,"dist":-1.75,"sun":[0.35,0.75,0.55]},
+"meta":{"design":"metamorphosis","yaw":46,"pitch":14,"dist":-1.6,"sun":[0.35,0.75,0.55]},
+"hail":{"design":"hail-mary","yaw":46,"pitch":14,"dist":-1.6,"sun":[0.35,0.75,0.55]},
+"pass":{"design":"hail-mary","yaw":30,"pitch":16,"dist":70,"sun":[0.35,0.75,0.55],"frames":12,"to":{"yaw":95,"pitch":12,"dist":14}}
+}

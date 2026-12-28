@@ -4,9 +4,10 @@
 // in the air round it, the tanks it fills, and arms at the foot where ships come in below it all. How big the envelope is,
 // what fills it and what the air is like there are the kernel's (`base_sums` with `aloft_bar`); this only hangs things on it.
 // The same seed gives the same station. Pure numbers.
+import { SIMPLE_LIGHTS } from "./running-lights.ts";
 import { constant, sayNumber, type BaseDesignRules, type BaseSums, type PartsPalette } from "../../ui-contract/src/index.ts";
-import { arms, plantDeck, plantOf, racks, tanksOf } from "./base-farm.ts";
-import { programme, storeWords } from "./base-maker.ts";
+import { arms, dishesOf, plantDeck, plantOf, racks, tanksOf } from "./base-farm.ts";
+import { linkWords, programme, storeWords } from "./base-maker.ts";
 import type { MadeOrbital, OrbitOrder } from "./base-orbit.ts";
 import type { BuildRecipe, BuiltPart } from "./ship-build.ts";
 
@@ -14,8 +15,9 @@ import type { BuildRecipe, BuiltPart } from "./ship-build.ts";
  * it rides above what hangs from it, how wide the frame its lines run from is, and how many lines; the most rooms on one
  * deck, and how far a deck's floor is over the one below, with room for pitched roofs, or for the stalks and
  * shards of a base that was grown; how steep the roof over them all is; and how big it is drawn where the
- * kernel says nothing so filled could float. */
-const FLOAT = { clear: 0.16, yoke: 0.24, lines: 10, deck_most: 6, storey_m: 9.5, stalks_m: 15, pitch: 0.28, sinks_m: 60 } as const;
+ * kernel says nothing so filled could float; and the most dishes round its top, how wide one may be and how far out they
+ * stand. */
+const FLOAT = { clear: 0.16, yoke: 0.24, lines: 10, deck_most: 6, storey_m: 9.5, stalks_m: 15, pitch: 0.28, sinks_m: 60, dishes: 8, dish: 0.12, ring: 0.36 } as const;
 /** What its rooms do without: ships come to its arms, its reactor rides overhead, and its tanks and plant have places of
  * their own. */
 const ELSEWHERE = new Set(["airlock", "bay", "garage", "power", "plant", "stores"]);
@@ -89,12 +91,19 @@ export function makeFloating(o: OrbitOrder, rules: BaseDesignRules, palette: Par
   for (let k = 0; k < FLOAT.lines; k++) out.push({ key: `line-${k + 1}`, part: "truss", length_m: rise, radius_m: near(Math.max(0.15, 0.003 * R)), on: nose, place: "front", ring_m: near(at), clock_deg: (360 * k) / FLOAT.lines });
   // Its reactor rides on top, with the whole envelope between it and anyone.
   out.push({ key: "reactor", part: "tech-fission-reactor", on: "envelope", place: "front" }, { key: "beacon", part: "beacon", on: "reactor", place: "front" });
+  // Its dishes stand in a ring round that, where nothing is over them but sky; the biggest where there are more than fit.
+  const bowl = parts.get("aerial-dish");
+  const top = dishesOf(s.links).slice(0, FLOAT.dishes);
+  if (bowl) top.forEach(({ id, r }, i) => {
+    const wide = near(Math.min(r, FLOAT.dish * R));
+    out.push({ key: id, part: bowl.id, radius_m: wide, length_m: near((wide * bowl.shape.length_m) / bowl.shape.radius_m), on: "envelope", place: "front", ring_m: near(FLOAT.ring * R), clock_deg: near((360 * i) / top.length), turn_deg: near((360 * i) / top.length), sink_m: near(R - Math.sqrt(R * R - (FLOAT.ring * R + wide / 2) ** 2)) });
+  });
 
   const count = new Map<string, number>();
   for (const j of jobs) count.set(j.id, (count.get(j.id) ?? 0) + 1);
-  const why = [...aloftWords(s), `It runs on ${s.reactor === "fusion" ? "a fusion reactor" : "a reactor"} on top of the envelope, as far from anyone as it can be.`, ...storeWords(s, "racks")];
+  const why = [...aloftWords(s), `It runs on ${s.reactor === "fusion" ? "a fusion reactor" : "a reactor"} on top of the envelope, as far from anyone as it can be.`, ...storeWords(s, "racks"), ...linkWords(s)];
   if (berths > 1) why.push(`${sayNumber(berths)} ships can hang at its arms at once.`);
-  return { name: o.name, recipe: { format: "sse.build/1", name: o.name, crew: people, parts: out }, station: null, style, rooms: rules.rooms.map((r) => ({ id: r.id, name: r.name, count: count.get(r.id) ?? 0 })).filter((r) => r.count), why };
+  return { name: o.name, recipe: { format: "sse.build/1", name: o.name, crew: people, parts: out, running_lights: SIMPLE_LIGHTS }, station: null, style, rooms: rules.rooms.map((r) => ({ id: r.id, name: r.name, count: count.get(r.id) ?? 0 })).filter((r) => r.count), why };
 }
 
 /** What the air is like where it floats, what holds it up in it, and what that takes. */

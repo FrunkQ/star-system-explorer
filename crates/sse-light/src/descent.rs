@@ -73,6 +73,10 @@ pub struct Lighting {
     pub mu0: f64,
     /// Temperature of the air going on below the bottom layer, K.
     pub deep_t_k: f64,
+    /// The share of light the ground under the bottom layer sends back, as a
+    /// matt surface at `deep_t_k`; none: the air goes on below.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground: Option<f64>,
 }
 
 /// The light at every level, top (level 0) to bottom (level = layers),
@@ -215,8 +219,12 @@ pub fn solve(layers: &[Layer], light: &Lighting) -> Result<Fluxes, String> {
         }
         // Under the bottom: the air going on below, as deep as sight, with
         // the bottom layer's make-up and the deep temperature.
-        let (rd, ed) = match last {
-            Some(l) => {
+        let (rd, ed) = match (light.ground, last) {
+            (Some(r), _) => {
+                let b = crate::planck(lambda, light.deep_t_k);
+                (r, 2.0 * run("sse.light.layer_glow", &[r, 0.0, b])?[0])
+            }
+            (None, Some(l)) => {
                 let (om, g) = match &l.particles {
                     Some(p) if p.cover > 0.0 => {
                         let (_, om, g) = merged(l.gas_tau[w], l.gas_omega[w], p, w);
@@ -229,7 +237,7 @@ pub fn solve(layers: &[Layer], light: &Lighting) -> Result<Fluxes, String> {
                 // A floor glows only upward: both halves of the layer's glow.
                 (r, 2.0 * run("sse.light.layer_glow", &[r, t, b])?[0])
             }
-            None => (0.0, 0.0),
+            (None, None) => (0.0, 0.0),
         };
         // Going up: B, the reflectance of everything below a level seen from
         // above; U0, the light up at it if nothing above reflected.

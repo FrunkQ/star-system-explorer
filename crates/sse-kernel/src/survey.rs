@@ -42,6 +42,8 @@ pub(crate) struct Request<'a> {
     /// Whether the feature register is read (GA2: the climate and heat
     /// panels read none).
     pub register: bool,
+    /// Another date of its star's life for its climate; none for as it is.
+    pub date: Option<crate::world_date::WorldDate>,
     /// The master data sheet, for what the deposits hold (MP8).
     pub reference: &'a sse_reference::Reference,
 }
@@ -425,16 +427,24 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
     }
     if let Some(l) = ly {
         // The one climate, summarised (the full climate comes from the
-        // `weather` op's `climate` want): its key, cells and why.
-        let k = &l.climate.world.climate;
-        // W9: what each band receives at the datum, and its area label.
+        // `weather` op's `climate` want): its key, cells and why; or that of
+        // the date asked for, on the same ground (TP11).
         let cs = &sse_surface::settings().climate;
+        let then = r.date.map(|d| d.climate(l, cs));
+        let climate = then.as_ref().unwrap_or(&l.climate);
+        let sea_left = r.date.is_none_or(|d| d.sea_left > 0.0);
+        let zones = match &then {
+            Some(c) => sse_surface::survey::climate_map_under(&sv, &c.world, sea_left),
+            None => sv.climate_map.clone(),
+        };
+        let k = &climate.world.climate;
+        // W9: what each band receives at the datum, and its area label.
         let ss = &cs.saltation;
         let places: Vec<serde_json::Value> = k
             .lat_deg
             .iter()
             .map(|&lat| {
-                let w = l.climate.world.water_at(cs, lat, 0.0);
+                let w = climate.world.water_at(cs, lat, 0.0);
                 let sa = sse_climate::saltation::at(ss, k, lat, sse_climate::saltation::grain_for(ss, w.t_k));
                 let (area, because) = sse_climate::water::area(cs, &w);
                 let ia = l
@@ -442,7 +452,7 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
                     .world
                     .ice_ages
                     .as_ref()
-                    .map(|m| m.at(cs, k, l.climate.world.lapse_k_km, lat, 0.0));
+                    .map(|m| m.at(cs, k, climate.world.lapse_k_km, lat, 0.0));
                 serde_json::json!({
                     "lat_deg": lat,
                     "area": area,
@@ -469,16 +479,16 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
                 "lat_deg": k.lat_deg,
                 "t_k": k.t_k,
                 "precip_m_yr": k.precip_m_yr,
-                "lapse_k_km": l.climate.world.lapse_k_km,
-                "liquid": l.climate.liquid,
-                "water": l.climate.water,
-                "pressure_bar": l.climate.pressure_bar,
+                "lapse_k_km": climate.world.lapse_k_km,
+                "liquid": climate.liquid,
+                "water": climate.water,
+                "pressure_bar": climate.pressure_bar,
                 // HV2: what arrives, is reflected and absorbed, and leaves as infrared, W/m².
                 "sunlight": k.sunlight(),
-                "assumed": l.climate.world.assumed,
-                "why": l.climate.why,
+                "assumed": climate.world.assumed,
+                "why": climate.why,
                 "places": places,
-                "ice_ages": l.climate.world.ice_ages.as_ref().map(|m| {
+                "ice_ages": climate.world.ice_ages.as_ref().map(|m| {
                     let (lo, hi) = m.obliquity_range();
                     serde_json::json!({
                         "source": m.source,
@@ -488,11 +498,11 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
                     })
                 }),
                 // OC1: the gyres' warm and cold current lines (empty without gyres).
-                "currents": l.currents,
+                "currents": if sea_left { &l.currents[..] } else { &[] },
                 // Climate zones on the wear's cube grid (one character a cell, `.`
                 // under the sea) and the climate's extremes, the same places the
                 // register lists as `climate@<role>`.
-                "zones": sv.climate_map.as_ref().map(|cm| zones_json(cs, cm)),
+                "zones": zones.as_ref().map(|cm| zones_json(cs, cm)),
                 // Tides and wind waves, from the formula blocks.
                 "sea": crate::sea::summary(r.reference, cs, &body, k, &moons),
                 // W8: the main gas's ice moving between ground and air.

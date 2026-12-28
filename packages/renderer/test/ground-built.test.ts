@@ -3,7 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildOfPlan, builtModel, builtPoint, faceShare, footprint, lampPoint, levellest, lifted, standBuilt, type BuildRecipe, type Patch, type BuiltModel, type BuiltThing } from "../src/index.ts";
+import { buildOfPlan, builtModel, builtPoint, covers, faceShare, footprint, lampPoint, levellest, lifted, standBuilt, type BuildRecipe, type Patch, type BuiltModel, type BuiltThing } from "../src/index.ts";
+import { roomOutline } from "../src/room-pieces.ts";
+import { sidesFor } from "../src/ship-mesh.ts";
 import { liftOf, RAMP_MOST } from "../src/ground-levels.ts";
 
 const pack = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8"));
@@ -56,6 +58,24 @@ test("a wreck lies the same way every time, another lies another way, and a buil
     assert.ok(Math.abs(det - 1) < 1e-9, "a turn, never a mirror");
   }
   assert.ok(footprint(thing(m)) > 5);
+});
+
+test("woods come up to the sides of a long wreck, and none stands in it", () => {
+  const fan = JSON.parse(readFileSync(new URL("../../../store-packs/another-bug-hunt/pack.json", import.meta.url), "utf8")).provides.other;
+  const build = fan.designs.find((d: { id: string }) => d.id.endsWith(".hill-ship")).made.build;
+  const ship = builtModel(build, { ...palette, parts: [...palette.parts, ...fan.palette.parts] })!;
+  for (const more of [{ faces_deg: 300, buried: 0.33 }, {}]) {
+    const t = thing(ship, { wrecked: true, ...more });
+    const discs = covers(t);
+    const stand = standBuilt(t, () => 0);
+    for (const b of Object.values(ship.mesh.surfaces))
+      for (let i = 0; b && i < b.positions.length; i += 3) {
+        const p = builtPoint(stand, [...b.positions.subarray(i, i + 3)]);
+        assert.ok(discs.some((d) => Math.hypot(p[0] - d.x, p[1] - d.y) < 1.2 * d.r), `a point of it at ${p} is in the open`);
+      }
+    assert.ok(discs.every((d) => d.r < footprint(t) / 2), "never a clearing as wide as it is long");
+  }
+  assert.deepEqual(covers(thing(model("ground-base"))).length, 1);
 });
 
 test("a winged craft by itself lies on its belly, and on its launcher it points up", () => {
@@ -173,4 +193,22 @@ test("rooms that touch are one level chunk; a passage from chunk to chunk slopes
   const hump = standBuilt(t, (x) => 3 * Math.exp(-(((x - 10.8) / 3) ** 2)));
   assert.ok(hump.origin[2] > 2);
   assert.ok(standBuilt(t, () => 5).levels!.every((x) => x === 0));
+});
+
+test("a wall of plates knows where each point of it is in metres, and one of a single stuff has no joints", () => {
+  const tank = (style: string) => builtModel({ format: "sse.build/1", name: "T", parts: [{ key: "a", part: "room-tank", radius_m: 8, length_m: 20, style }] } as BuildRecipe, palette)!;
+  const spread = (m: BuiltModel) => {
+    assert.equal(m.uvs.length / 2, m.positions.length / 3, "one place on the wall for each corner");
+    let [lo, hi] = [Infinity, -Infinity];
+    for (let i = 1; i < m.uvs.length; i += 2) [lo, hi] = [Math.min(lo, m.uvs[i]!), Math.max(hi, m.uvs[i]!)];
+    return hi - lo;
+  };
+  const round = 2 * Math.PI * 8;
+  assert.ok(spread(tank("drum")) > 0.9 * round && spread(tank("drum")) < 1.3 * round, `${spread(tank("drum"))} m round a tank ${round} m round`);
+  assert.equal(new Set(tank("inflatable").uvs).size, 1, "fabric has none anywhere");
+  assert.ok(palette.room_styles.filter((s: { seams?: boolean }) => s.seams === false).length > 5);
+  // Round to the eye: from its foot no flat strays more than a few centimetres from the curve.
+  assert.ok(8 * (1 - Math.cos(Math.PI / (roomOutline({ hint: "body", length_m: 20, radius_m: 8, round_ends: 2, roof: "tank" } as never).length))) < 0.03);
+  assert.equal(sidesFor(8, 50), 8, "a coarse drawing stays coarse");
+  assert.ok(sidesFor(28, 50) > 60 && sidesFor(28, 1) === 28);
 });

@@ -63,6 +63,28 @@ test("going into a cloud its light turns to fog and out again without a jump", (
   assert.ok(fogged, "inside, part of it is fog");
 });
 
+test("a cloud passed to one side thins away and does not go out as its middle goes behind", () => {
+  const one = { ...kind([[0, 2.4, 0]]), look: { ...LOOK, deepest: 1 } };
+  const near = nearVolumes("n", { glow: [one], dark: [] }, 100);
+  // The clouds' own weights, the fog left out (its light is the cloud's that is let go, and grows as they thin).
+  const things = (x: number) => {
+    // So wide a view that nothing is left out for being off its edge.
+    const c = near.cloud([x, 0, 0], { ...VIEW, half: 3 });
+    let sum = 0;
+    for (let i = 0; c && i < c.live!.count; i++) if (c.phase![4 * i + 3]! >= 0) sum += c.weight![i]! * c.rgb[3 * i]! * c.sigma[i]! ** 2;
+    return sum;
+  };
+  const start = things(-2);
+  assert.ok(start > 0.5, `there to begin with: ${start}`);
+  let last = start;
+  for (let x = -1.99; x < 2.5; x += 0.01) {
+    const now = things(x);
+    assert.ok(Math.abs(now - last) < 0.03 * start, `${last} to ${now} at ${x}`);
+    last = now;
+  }
+  assert.equal(last, 0, "and behind the eye it is not drawn");
+});
+
 test("memory is bounded by the budget, not by how many clouds there are", () => {
   const places = Array.from({ length: 4000 }, (_, i): Vec3 => [(i % 20) * 2, (Math.floor(i / 20) % 20) * 2 - 20, Math.floor(i / 400) * 2 - 10]);
   const near = nearVolumes("n", { glow: [kind(places)], dark: [kind(places)] }, 300);

@@ -25,6 +25,25 @@ own PC: a base in Germany, where forest closes the sky, on bare green ground. Li
    the HUD): it is the one that takes things away. The ground's
    note says why the picture is drawn as it is.
 
+## Second part: Auto climbs back (27 Dec, after PR 1385)
+
+Runs of the merged code on the PC with its processor busy: Full kept its trees; Auto fell to Light on both cards by 13.4 and
+19.9 s and stayed there, at 5 ms a frame. Two causes, plus one from the first runs:
+
+- **The step back up was reckoned at two speeds.** The drawn level's cost used the device's measured speed and the richer
+  level's did not, so on a quick card the richer one read about three times too dear. Both now use it (`#estimate`).
+- **Heat was judged from the first frame.** A step now counts towards it only once the view has kept its budget for a minute
+  in all (`WARM_MS`). The three heat tests warm the device first.
+- **The frames after a freeze were judged.** Live on the PC with the two fixes above, Auto climbed back but see-sawed: each
+  change of tier froze the page 3 to 4.6 s (the ground and plants are built again), the next second of frames ran at about
+  20 ms, and Auto dropped again, four and five times in 150 s. On a device measured quick, the four seconds after a gap of
+  250 ms or a change of tier are now left out (`TAIL_MS`), up to 30 s of them in a row, after which it is judged slow
+  after all. A climb that does not last 15 s is lost: after one to Ultra, or two to
+  a tier with plants, Auto stays put. Live on the PC after this, 150 s each: neither card fell to Light or was called hot,
+  both kept their trees; the RTX 4070 settled at Ultra, the AMD 890M at Full (Ultra costs it 23 ms). Time frozen, nearly all
+  while the ground loads, fell from 47 and 45 s to 25 and 27 s.
+- **A step was taken on a quick frame**, with only the average still high. It is now taken only on a slow one.
+
 ## Checks
 
 - `true-run.test.ts`: Full and Ultra keep their tier and plants at 900 ms a frame; Auto lowered says what is gone, for

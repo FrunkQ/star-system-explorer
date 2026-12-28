@@ -11,6 +11,7 @@ use crate::err;
 use crate::life::{whole, WorldLived};
 use crate::protocol::{Response, SurfaceTile};
 use crate::survey::{surveyed, From, Kept};
+use crate::world_date::WorldDate;
 use sse_climate::Conditions;
 use sse_core::math as m;
 use sse_core::Seed;
@@ -38,63 +39,32 @@ pub(crate) struct Ask<'a> {
     pub points: &'a [[f64; 2]],
     pub suppose: bool,
     /// Another date of its star's life; none for the world as it is.
-    pub date: Option<DateAsk>,
+    pub date: Option<WorldDate>,
 }
 
-/// The world at another date of its star's life, as far as its plants feel
-/// it. Both numbers come from outside (the look ahead's star, orbit and
-/// events), so nothing about the world's own past or future is kept here.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub(crate) struct DateAsk {
-    /// The star's light on the world then over now.
-    pub starlight: f64,
-    /// The share of its sea still there.
-    pub sea_left: f64,
-}
-
-impl DateAsk {
-    pub fn new(starlight: Option<f64>, sea_left: Option<f64>) -> Result<Option<Self>, Response> {
-        if starlight.is_none() && sea_left.is_none() {
-            return Ok(None);
-        }
-        let d = DateAsk {
-            starlight: starlight.unwrap_or(1.0),
-            sea_left: sea_left.unwrap_or(1.0),
-        };
-        if !(d.starlight >= 0.0 && d.starlight.is_finite() && (0.0..=1.0).contains(&d.sea_left)) {
-            return Err(err(
-                "bad_request",
-                "starlight: 0 or more times today's; sea_left: 0 to 1",
-            ));
-        }
-        Ok(Some(d))
-    }
-
-    /// The conditions at that date: the light scaled, the ground's mean
-    /// temperature moved as its bare temperature moves (the climate's own
-    /// rule for a star that ages, with the air's greenhouse as it is now),
-    /// and no liquid once the sea is gone.
-    fn conditions(&self, now: &Conditions) -> Conditions {
-        let mut c = now.clone();
-        c.flux_w_m2 *= self.starlight;
-        let bare = |flux| sse_physics::warmth::bare_k(flux, now.albedo);
-        let was = bare(now.flux_w_m2);
-        if was > 0.0 {
-            c.t_surface_k *= bare(c.flux_w_m2) / was;
-        }
+/// What a date does to whatever grows there.
+impl WorldDate {
+    /// Why nothing grows then, if the date alone settles it.
+    fn bars(&self, then: &Conditions, most_ground_k: f64) -> Option<&'static str> {
         if self.sea_left <= 0.0 {
-            c.liquid = None;
-            c.ocean_fraction = 0.0;
+            return Some("the sea is gone by this date, so no rain falls and nothing grows");
         }
-        c
+        (then.t_surface_k > most_ground_k)
+            .then_some("the ground is hotter by this date than any leaf can live, so nothing grows")
     }
 
-    fn said(&self, then: &Conditions) -> serde_json::Value {
-        serde_json::json!({
-            "starlight": self.starlight,
-            "sea_left": self.sea_left,
-            "t_surface_k": then.t_surface_k,
-        })
+    /// Whether the plants the heat has just killed are burning: they are dead of heat and not yet of drought, and the air, with
+    /// the steam in it, still holds the oxygen a fire spreads in. Which fires
+    /// and for how long is not worked out: they are over long before the next date.
+    /// Whether the air carries a fire is a block (`sse.life.fire_spread`).
+    fn burning(&self, now: &Conditions, then: &Conditions, p: &LivingParams) -> bool {
+        let pa = then.pressure_bar * 1.0e5;
+        let o2 = now.gases.get("o2").copied().unwrap_or(0.0);
+        self.sea_left > 0.0
+            && then.t_surface_k > p.most_ground_k
+            && pa > 0.0
+            && sse_physics::run("sse.life.fire_spread", &[o2 * pa / (pa + self.steam_pa)])
+                .is_ok_and(|s| s[0] > 0.0)
     }
 }
 
@@ -499,8 +469,17 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
     })?;
     let cs = &sv.settings.climate;
     let cl = &layers.climate.world.climate;
-    // No sea left: no rain falls, so nothing grows and there is nothing to work out.
-    if let Some(d) = a.date.filter(|d| d.sea_left <= 0.0) {
+    let packs = crate::life::life_packs();
+    // Dry or too hot: nothing grows and there is nothing to work out.
+    let living = LivingParams::from_packs(&packs).map_err(failed)?;
+    let barred = a.date.and_then(|d| {
+        let then = d.conditions(&cl.conditions);
+        d.bars(&then, living.most_ground_k)
+            .map(|why| (d, then, why))
+    });
+    if let Some((d, then, why)) = barred {
+        let mut said = d.said(&then);
+        said["burning"] = d.burning(&cl.conditions, &then, &living).into();
         return Ok(serde_json::json!({
             "body": body.address.to_string(),
             "label": body.label,
@@ -511,8 +490,8 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
             "supposed": !land_life,
             "tiles": [],
             "points": [],
-            "why": ["the sea is gone by this date, so no rain falls and nothing grows"],
-            "then": d.said(&d.conditions(&cl.conditions)),
+            "why": [why],
+            "then": said,
         }));
     }
     let light = match life {
@@ -529,7 +508,6 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
             )
         }
     };
-    let packs = crate::life::life_packs();
     let world = LivingWorld::new(
         sse_life::cover::CoverParams::from_packs(&packs).map_err(failed)?,
         LivingParams::from_packs(&packs).map_err(failed)?,
@@ -551,10 +529,7 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
     // At another date of its star's life: the same plants, under that date's climate.
     let then = a.date.map(|d| {
         let c = d.conditions(&cl.conditions);
-        let mut model = layers.climate.clone();
-        // A climate is worked out from its conditions alone (KR2); its date only labels it, and none is given here.
-        model.world.climate = (*sse_climate::climate::orbit_kept(cs, &c, 0.0)).clone();
-        (d.said(&c), model)
+        (d.said(&c), d.climate(layers, cs))
     });
     let climate = then.as_ref().map_or(&layers.climate, |(_, m)| m);
     let world = if then.is_some() {

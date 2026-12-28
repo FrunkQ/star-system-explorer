@@ -9,13 +9,12 @@
  "elements": [
   {
    "key": "foot",
-   "part": "hull-section-six",
+   "part": "fan.for-all-mankind-parts.kuznetsov-station-foot",
    "placements": [
     {
      "from": "2005-06-01",
      "length_m": 3.0,
-     "radius_m": 12.0,
-     "paint": "#686D72"
+     "radius_m": 12.0
     }
    ],
    "src": "show",
@@ -24,15 +23,14 @@
   },
   {
    "key": "works",
-   "part": "habitat-10m",
+   "part": "fan.for-all-mankind-parts.kuznetsov-station-works",
    "placements": [
     {
      "from": "2005-06-01",
      "on": "foot",
      "place": "front",
      "length_m": 14.0,
-     "radius_m": 8.0,
-     "paint": "#8A8E8D"
+     "radius_m": 8.0
     }
    ],
    "src": "show",
@@ -41,7 +39,7 @@
   },
   {
    "key": "beds-1",
-   "part": "habitat-10m",
+   "part": "fan.for-all-mankind-parts.kuznetsov-station-beds",
    "placements": [
     {
      "from": "2005-06-01",
@@ -51,8 +49,7 @@
      "radius_m": 4.0,
      "clock_deg": 60.0,
      "sym": "beds",
-     "ring_m": 12.5,
-     "paint": "#D3D0C6"
+     "ring_m": 12.5
     }
    ],
    "src": "show",
@@ -61,7 +58,7 @@
   },
   {
    "key": "beds-2",
-   "part": "habitat-10m",
+   "part": "fan.for-all-mankind-parts.kuznetsov-station-beds",
    "placements": [
     {
      "from": "2005-06-01",
@@ -71,8 +68,7 @@
      "radius_m": 4.0,
      "clock_deg": 180.0,
      "sym": "beds",
-     "ring_m": 12.5,
-     "paint": "#D3D0C6"
+     "ring_m": 12.5
     }
    ],
    "src": "show",
@@ -81,7 +77,7 @@
   },
   {
    "key": "beds-3",
-   "part": "habitat-10m",
+   "part": "fan.for-all-mankind-parts.kuznetsov-station-beds",
    "placements": [
     {
      "from": "2005-06-01",
@@ -91,8 +87,7 @@
      "radius_m": 4.0,
      "clock_deg": 300.0,
      "sym": "beds",
-     "ring_m": 12.5,
-     "paint": "#D3D0C6"
+     "ring_m": 12.5
     }
    ],
    "src": "show",
@@ -101,7 +96,7 @@
   },
   {
    "key": "ore-1",
-   "part": "cargo-hold-round",
+   "part": "fan.for-all-mankind-parts.kuznetsov-station-ore",
    "placements": [
     {
      "from": "2005-06-01",
@@ -111,8 +106,7 @@
      "radius_m": 4.5,
      "clock_deg": 0.0,
      "sym": "ore",
-     "ring_m": 13.5,
-     "paint": "#C8602C"
+     "ring_m": 13.5
     }
    ],
    "src": "show",
@@ -121,7 +115,7 @@
   },
   {
    "key": "ore-2",
-   "part": "cargo-hold-round",
+   "part": "fan.for-all-mankind-parts.kuznetsov-station-ore",
    "placements": [
     {
      "from": "2005-06-01",
@@ -131,8 +125,7 @@
      "radius_m": 4.5,
      "clock_deg": 120.0,
      "sym": "ore",
-     "ring_m": 13.5,
-     "paint": "#C8602C"
+     "ring_m": 13.5
     }
    ],
    "src": "show",
@@ -141,7 +134,7 @@
   },
   {
    "key": "ore-3",
-   "part": "cargo-hold-round",
+   "part": "fan.for-all-mankind-parts.kuznetsov-station-ore",
    "placements": [
     {
      "from": "2005-06-01",
@@ -151,8 +144,7 @@
      "radius_m": 4.5,
      "clock_deg": 240.0,
      "sym": "ore",
-     "ring_m": 13.5,
-     "paint": "#C8602C"
+     "ring_m": 13.5
     }
    ],
    "src": "show",
@@ -161,15 +153,14 @@
   },
   {
    "key": "neck",
-   "part": "tunnel",
+   "part": "fan.for-all-mankind-parts.tunnel-5",
    "placements": [
     {
      "from": "2009-06-01",
      "on": "works",
      "place": "front",
      "length_m": 8.0,
-     "radius_m": 2.0,
-     "paint": "#8A8E8D"
+     "radius_m": 2.0
     }
    ],
    "src": "show",
@@ -178,15 +169,14 @@
   },
   {
    "key": "berth",
-   "part": "fan.for-all-mankind-parts.wheel-hub",
+   "part": "fan.for-all-mankind-parts.kuznetsov-station-berth",
    "placements": [
     {
      "from": "2009-06-01",
      "on": "neck",
      "place": "front",
      "length_m": 8.0,
-     "radius_m": 5.0,
-     "paint": "#D3D0C6"
+     "radius_m": 5.0
     }
    ],
    "src": "show",
@@ -195,7 +185,7 @@
   },
   {
    "key": "cooler-1",
-   "part": "radiator-panel",
+   "part": "fan.for-all-mankind-parts.radiator-panel-8",
    "placements": [
     {
      "from": "2009-06-01",
@@ -205,8 +195,7 @@
      "radius_m": 0.1,
      "clock_deg": 90.0,
      "sym": "cooler",
-     "along": 0.5,
-     "paint": "#D3D0C6"
+     "along": 0.5
     }
    ],
    "src": "show",
@@ -215,7 +204,7 @@
   },
   {
    "key": "cooler-2",
-   "part": "radiator-panel",
+   "part": "fan.for-all-mankind-parts.radiator-panel-8",
    "placements": [
     {
      "from": "2009-06-01",
@@ -225,8 +214,7 @@
      "radius_m": 0.1,
      "clock_deg": 270.0,
      "sym": "cooler",
-     "along": 0.5,
-     "paint": "#D3D0C6"
+     "along": 0.5
     }
    ],
    "src": "show",

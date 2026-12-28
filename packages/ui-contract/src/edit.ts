@@ -9,7 +9,7 @@ import type { IntentResult, ViewSession } from "./session.ts";
 import type { Intent } from "./intent.ts";
 import { secondsNotAfter } from "./intent.ts";
 import { deskTries } from "./desk.ts";
-import { GROUNDWORK, groundworkBack } from "./groundworks.ts";
+import { GROUNDWORK, groundworkBack, groundworkIntent, type GroundworkDraft } from "./groundworks.ts";
 
 /** When an edit takes hold, years: the time in view. One place says so, so an edit and its undo always agree. */
 export const editedAt = (ws: Pick<Workspace, "now_yr">): number => ws.now_yr;
@@ -70,6 +70,17 @@ async function sendEdit(
 }
 
 async function reverse(session: ViewSession, ws: Workspace, from: "undo" | "redo"): Promise<IntentResult | null> {
+  // One deed may be several entries (a mine is its base, its pit and its tip): they go, and come back, together.
+  for (;;) {
+    const stack = from === "undo" ? ws.undo : ws.redo;
+    const e = stack[stack.length - 1];
+    const r = await reverseOne(session, ws, from);
+    if (r?.status !== "applied") return r;
+    if (!(from === "undo" ? e : ws.redo[ws.redo.length - 1])?.joined) return r;
+  }
+}
+
+async function reverseOne(session: ViewSession, ws: Workspace, from: "undo" | "redo"): Promise<IntentResult | null> {
   // Undo and redo work on the main line; a what-if branch is kept or thrown away whole.
   if (ws.branch) return null;
   const stack = from === "undo" ? ws.undo : ws.redo;
@@ -82,11 +93,11 @@ async function reverse(session: ViewSession, ws: Workspace, from: "undo" | "redo
       : e.field === FIELDS
       ? await session.send({ kind: "set_values", edits: Object.entries(e.before.value as Record<string, Json>).map(([k, value]) => ({ ...splitKey(k, e.address), value })), at_yr: editedAt(ws) })
       : e.field === PRESENCE
-      ? await sendAll(session, (e.before.value as string[] | null) ? (e.before.value as string[]).map((a) => ({ kind: "restore" as const, address: a, at_yr: editedAt(ws) })) : (e.after.value as string[]).map((a) => ({ kind: "withdraw" as const, address: a, at_yr: editedAt(ws) })))
+      ? await sendAll(session, ((e.before.value ?? e.after.value) as unknown as Present[]).map((a) => presence(ws, a, e.before.value !== null)))
       : await session.send({ kind: "set_value", address: e.address, field: e.field, value: e.before.value, at_yr: editedAt(ws) });
   if (r.status === "applied") {
     stack.pop();
-    const back: AppliedEdit = { address: e.address, field: e.field, before: e.after, after: e.before, event_id: r.event_id };
+    const back: AppliedEdit = { address: e.address, field: e.field, before: e.after, after: e.before, event_id: r.event_id, ...(e.joined ? { joined: true as const } : {}) };
     ws.noteApplied(back, from);
   }
   return r;
@@ -98,6 +109,13 @@ async function reverse(session: ViewSession, ws: Workspace, from: "undo" | "redo
  * address is the first of them.
  */
 export const PRESENCE = "presence";
+
+/** What a presence entry holds: an address, or the ground worked with it, which has no body to bring back. */
+export type Present = string | GroundworkDraft;
+const presence = (ws: Workspace, a: Present, here: boolean): Intent => {
+  if (typeof a === "string") return { kind: here ? "restore" : "withdraw", address: a, at_yr: editedAt(ws) };
+  return groundworkIntent(`${a.world}/groundwork:${a.id}`, here ? a : null, Math.max(secondsNotAfter(ws.time?.view_s ?? 0n), a.at_s ?? 0));
+};
 
 /**
  * The undo stack's field for several fields set as one change (the Air box's mix, the sheet, the system sheet):

@@ -229,6 +229,15 @@ pub enum State {
         /// piece's own start is when. Absent: it stands as it was landed.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         wrecked: Option<String>,
+        /// Which way it is turned there, degrees clockwise from north (FL1):
+        /// what its design calls north, or a wreck's nose, points that way.
+        /// Absent: north, and a wreck as it fell.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        faces_deg: Option<f64>,
+        /// How much of what lies there a wreck is in the ground, 0 to 1 of
+        /// its height. Absent: a little.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        buried: Option<f64>,
     },
     /// Held up in a world's air at a level (BM4, render design 21.11): a
     /// balloon, an aerostat, a floating station. It keeps to its pressure
@@ -840,6 +849,37 @@ pub fn push_direction(place: &str, r: V3, v: V3) -> V3 {
         "front" => unit(v),
         "behind" => scale(unit(v), -1.0),
         _ => unit(r),
+    }
+}
+
+/// The frame a heading is held in, at one moment: its three axes and how fast
+/// it turns (rad/s, a vector along its pole). `r` and `v` are about the body
+/// `at_body` from the star. `orbit`: out from the body, along the flight, the
+/// orbit's pole. `star`: to the star, then square to it with the third axis
+/// as near the system's pole as that allows. Anything else: the system's own
+/// axes, still against the stars. The slow turn of `star` is left out (once
+/// round a year). None when `r` and `v` make no plane.
+pub fn heading_frame(of: &str, r: V3, v: V3, at_body: V3) -> Option<([V3; 3], V3)> {
+    let unit = |x: V3| {
+        let n = norm(x);
+        (n > 0.0).then(|| scale(x, 1.0 / n))
+    };
+    match of {
+        "orbit" => {
+            let (x, h) = (unit(r)?, cross(r, v));
+            let z = unit(h)?;
+            Some(([x, cross(z, x), z], scale(h, 1.0 / dot(r, r))))
+        }
+        "star" => {
+            let x = unit(sub(scale(at_body, -1.0), r))?;
+            let pole = [0.0, 0.0, 1.0];
+            let y = unit(cross(pole, x)).unwrap_or([0.0, 1.0, 0.0]);
+            Some(([x, y, cross(x, y)], [0.0; 3]))
+        }
+        _ => Some((
+            [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            [0.0; 3],
+        )),
     }
 }
 

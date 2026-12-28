@@ -2,7 +2,8 @@
 // players, and one change as one Undo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bowed, commitGroundwork, damSays, damShape, GROUNDWORK, groundworkBack, lakeSide, nextGroundworkId, rockSays, spotSays, toolShape, type Dam, type Groundwork } from "../src/groundworks.ts";
+import { bowed, commitGroundwork, damSays, damShape, floodSays, GROUNDWORK, groundworkBack, lakeSide, madeGround, oneWork, nextGroundworkId, rockSays, spotSays, toolShape, type Dam, type Groundwork } from "../src/groundworks.ts";
+import { redoEdit, undoEdit } from "../src/edit.ts";
 import type { AppliedEdit, Workspace } from "../src/view.ts";
 import type { ViewSession } from "../src/session.ts";
 
@@ -81,6 +82,32 @@ test("keeping a work is one Undo, and its Undo takes it away, never dated before
   assert.equal("natural" in (groundworkBack(undo[1]!, 0).ask as object), false);
 });
 
+test("a pit's benches are one work: one mark on the map, said once, and undone with the deed they belong to", async () => {
+  const bench = (id: string, wide: number, more: Partial<Groundwork> = {}) => work(id, { name: "Deep Cut mine pit", kind: "mine pit", shape: toolShape("dig", [p(1, 2, 30)], wide, 15)!, ...more });
+  const pit = [bench("ground-1", 200), bench("ground-2", 150)];
+  const other = work("ground-3", { kind: "mine pit", name: "Old pit", shape: toolShape("dig", [p(1.1, 2, 30)], 40, 5)! });
+  assert.ok(oneWork(pit[0]!, pit[1]!) && !oneWork(pit[0]!, other) && !oneWork(work("a"), work("b")));
+  const marks = madeGround([...pit, other, work("ground-4"), bench("ground-5", 30, { artificial: false })]);
+  assert.deepEqual(marks.map((m) => [m.name, m.kind, m.lat_deg]), [["Deep Cut mine pit", "mine pit, artificial", 1], ["Old pit", "mine pit, artificial", 1.1]]);
+  const says = spotSays(pit, [{ work: 0, by_m: -15 }, { work: 1, by_m: -15 }], { now_m: 0, was_m: 30 });
+  assert.equal(says.lines.filter((l) => /Deep Cut/.test(l)).length, 1);
+
+  const sent: string[] = [];
+  const session = { send: async (i: { kind: string; op?: string; ask?: { id: string; withdraw?: boolean } }) => (sent.push(i.ask ? `${i.ask.id} ${i.ask.withdraw ? "gone" : "made"}` : i.kind), { status: "applied", event_id: `e${sent.length}` }) } as unknown as ViewSession;
+  const ws = { undo: [] as AppliedEdit[], redo: [] as AppliedEdit[], noteApplied: (e: AppliedEdit, as = "edit") => void (as === "undo" ? ws.redo : ws.undo).push(e) };
+  ws.noteApplied({ address: "w/body:1/site:@1", field: "presence", before: { value: null, display: "" }, after: { value: ["w/body:1/site:@1"], display: "" }, event_id: "e" });
+  for (const g of pit) await commitGroundwork(session, ws, null, { world: g.world, id: g.id, shape: g.shape }, 5000, true);
+  await commitGroundwork(session, ws, null, { world: other.world, id: other.id, shape: other.shape }, 5000);
+  sent.length = 0;
+  await undoEdit(session, ws as unknown as Workspace);
+  assert.deepEqual(sent, ["ground-3 gone"], "a work of its own goes alone");
+  await undoEdit(session, ws as unknown as Workspace);
+  assert.deepEqual(sent.slice(1), ["ground-2 gone", "ground-1 gone", "withdraw"]);
+  await redoEdit(session, ws as unknown as Workspace);
+  assert.deepEqual(sent.slice(4), ["restore", "ground-1 made", "ground-2 made"]);
+  assert.equal(ws.redo.length, 1);
+});
+
 /** A straight wall 200 m long running north on the equator of a world 6000 km in radius, its lake to the east. */
 const R = 6e6;
 const north = 200 / R / (Math.PI / 180);
@@ -121,4 +148,36 @@ test("a dam is kept as a wall filled up to its top, and says what it holds", () 
 test("what a work is for is said to the game master", () => {
   const w = work("a", { kind: "spoil tip", name: "Tip 2" });
   assert.ok(spotSays([w], [{ work: 0, by_m: 9 }], { now_m: 39, was_m: 30 }).lines.some((l) => l.startsWith("Tip 2 (spoil tip)")));
+});
+
+test("a flood says when the lake tops the wall, how much goes over, and what it does to each place", () => {
+  const dam: Dam = {
+    wall: [[0, 0], [0, 0.01]], length_m: 400, crest_m: 160, foot_m: 100, foot: [0, 0.005],
+    flood: {
+      land_m2: 1e9, over_m3_s: 2439, over_deep_m: 2.27, over_after_s: 4 * 60 * 60, break_m3_s: 78000,
+      spill: { cuts: [], places: [{ level_m: 90, deep_m: 2.5, after_s: 12 * 60 }, { level_m: 90, deep_m: 0, after_s: 14 * 60 }, null] },
+      breaks: { cuts: [], places: [{ level_m: 110, deep_m: 22, after_s: 2 * 60 }, null, null] },
+    },
+  };
+  assert.deepEqual(floodSays(dam, "spill", ["Greta Base", "landing zone", "radio tower"]), [
+    "The lake tops the wall 4 hours after the rain starts. 2,400 m³ a second goes over it, 2.3 m deep.",
+    "Greta Base: 2.5 m under water, 12 minutes later.",
+    "Dry: landing zone.",
+  ]);
+  assert.deepEqual(floodSays(dam, "break", ["Greta Base"]), ["The wall gives way: 78,000 m³ a second at once.", "Greta Base: 22 m under water, 2 minutes later."]);
+  assert.deepEqual(floodSays({ ...dam, flood: { ...dam.flood!, spill: undefined } }, "spill", []), ["The lake holds this rain: none goes over the wall."]);
+  assert.deepEqual(floodSays({ ...dam, flood: undefined }, "spill", []), []);
+});
+
+test("a press on the lake a dam holds says the lake, not the bed under it", () => {
+  const s = { line: [[0, 0], [0, 0.01]] as [number, number][], half_width_m: 4, edge_m: 1, crest_m: 160, freeboard_m: 3 };
+  const at = { now_m: 118, was_m: 118, sea: true, lake: { work: 0, level_m: 157 } };
+  const gm = spotSays([work("ground-1", { shape: s, name: "Heron Dam" })], [], at);
+  assert.equal(gm.title, "Artificial: a lake, 39 m deep here");
+  assert.deepEqual(gm.lines, ["Held back by Heron Dam.", "Its surface is 157 m above sea level."]);
+  assert.equal(gm.work, 0, "the dam's own controls are reached from its lake");
+  const told = spotSays([work("ground-1", { shape: s, artificial: false })], [], at);
+  assert.equal(told.title, "A lake, 39 m deep here");
+  assert.equal(told.work, undefined);
+  assert.equal(spotSays([work("ground-1", { shape: s })], [], { ...at, lake: { work: 0, level_m: 110 } }).title, "Natural ground", "dry ground above the lake is ground");
 });

@@ -3,6 +3,7 @@
 // ground they hide. One function for the globe, the side globe, the maps, the way down and Land, so a wood seen from
 // orbit is the wood walked into. How much stands where is the kernel's; nothing here decides that anything grows.
 import { LIVING_TILES, type LivingCoverAsk, type LivingLook, type LivingRead, type LivingTile, type PlantKind, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { CHAR } from "./ground-then.ts";
 
 type RGB = readonly [number, number, number];
 
@@ -100,6 +101,11 @@ export interface LivingReader {
 /** The living cover on `tiles` (`under`: at another date of its star's life), in as many reads as it takes; null where nothing lives on the land, or it cannot be read. */
 export async function readLiving(k: LivingReader, system: string, body: string, tiles: readonly { key: LivingTile["key"] }[], under?: LivingCoverAsk["under"] | null): Promise<LivingRead | null> {
   if (!k.livingCover || !tiles.length) return null;
+  if (under) {
+    // Plants the heat of that date has just killed still stand, burnt: today's, in the colour of char.
+    const r = await k.livingCover({ system, body, tiles: [], under });
+    if (r.ok && r.living.then?.burning) return burnt(await readLiving(k, system, body, tiles));
+  }
   let all = null as LivingRead | null;
   for (let i = 0; i < tiles.length; i += LIVING_TILES) {
     const r = await k.livingCover({ system, body, tiles: tiles.slice(i, i + LIVING_TILES).map((t) => t.key), ...(under ? { under } : {}) });
@@ -108,6 +114,12 @@ export async function readLiving(k: LivingReader, system: string, body: string, 
     all = had ? { ...had, tiles: [...had.tiles, ...r.living.tiles] } : r.living;
   }
   return all;
+}
+
+/** A read of the same plants burnt where they stand. */
+function burnt(r: LivingRead | null): LivingRead | null {
+  if (!r?.look) return r;
+  return { ...r, look: { ...r.look, colours: r.look.colours.map((c) => ({ ...c, word: "burnt", rgb: CHAR })) } };
 }
 
 /** Tiles for the ground up close: grown, each keeping its cover, with the look its plants are drawn by (null: nothing lives on this land). */

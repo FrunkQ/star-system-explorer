@@ -45,7 +45,7 @@
     },
     {
       "id": "scrub",
-      "caption": "Drag the slider through the Sun's life. The star and the orbits follow; the worlds' temperatures do not follow in a look-ahead yet.",
+      "caption": "Drag the slider through the Sun's life. The star, the orbits and the worlds' temperatures follow.",
       "target": {
         "css": ".ahead input[type=\"range\"]"
       },
