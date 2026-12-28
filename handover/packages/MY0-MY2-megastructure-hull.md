@@ -39,5 +39,4 @@ sunk ... less like a football design!"; 28 Dec 00:04 "lights?"; 00:12 all the ot
 ## Left
 
 - Its time on a real card, and True on WebGPU: queued for the PC. Drawn so far only by the WebGL2 path on software.
-- Joining `gpu.ts` and the records, once "Bring SSE3's megastructures into SSE4" pushes its branch.
-- Ports as docking places (MY4), Shipyard tab (MY5).
+- Joined to the app in MY4 (`MY4-hull-in-the-app-and-docks.md`).

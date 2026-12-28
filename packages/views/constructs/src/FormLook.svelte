@@ -3,6 +3,7 @@
   Roll again, all of it `form.dress`. Looks change nothing the kernel works out; a port opened here is a dock a ship can hold to.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { readShipsFile, type BuiltForm } from "../../../ui-contract/src/index.ts";
   import { checkDress, dressOf, hasHull, MAX_DOCKS, nextPort, readHullTables, type HullDress, type HullTables } from "../../../renderer/src/index.ts";
   import { sayDoor } from "./put-form.ts";
@@ -35,6 +36,13 @@
     const { docks: _, ...rest } = on;
     ondress({ ...rest, ...d });
   };
+  // So do another size's.
+  let sized: number | null = null;
+  $effect(() => {
+    const r = ball?.radius_m ?? null;
+    if (sized !== null && r !== null && Math.abs(r / sized - 1) > 1e-9 && untrack(() => on?.docks?.length)) untrack(() => anew({}));
+    sized = r ?? sized;
+  });
   let none = $state(false);
   function open() {
     if (!tables || !on || ball?.shape !== "ball") return;
