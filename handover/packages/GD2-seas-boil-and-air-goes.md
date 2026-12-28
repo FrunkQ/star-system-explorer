@@ -72,6 +72,11 @@ the same picture as from space (`starFaceTexels`, `round`; `star-face-edge.test.
 **Filming a sea that leaves.** Ixora's sea starts to fall at 4,615.7227 million years and is off a beach 14,000 years later,
 just before step 1. `--between "0-1*150^0.0002,1-2*100"` gives that slide about 70 pictures; `^0.5` gave it none.
 
+**The dwarf takes a colour, 28 Dec (for the film only).** `ground-ages.mjs --falls <Gyr>` gives the film's own Varrow a belt of
+0.05 Earth masses, stirred at that age of the star, and puts the gas step into the surface colour flow, both as the page reads
+its packs: nothing of it ships. Seed "lantern", stirred at 14.2 billion years: the dwarf and the whole shore go from orange to
+blue-green, are grey-green a billion years on, and orange again by 19.6. Looked at in the cloud's software True.
+
 **What the next package needs.** One kernel answer to "this world at this date" (Alex, 21:26: "yes to all", question 5): the
 accounts' sea, air, gases and warmth, which today only `read_living_cover` gives, read by the card, the globe, the climate
 and the ground alike.
