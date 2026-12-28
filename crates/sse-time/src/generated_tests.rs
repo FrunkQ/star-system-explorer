@@ -133,6 +133,32 @@ fn secular_change_keeps_worlds_in_range() {
     assert!(i_top < 90.0, "tilt {i_top}");
 }
 
+/// The ageing engine weighs a world as formation hands it on: a giant's gas
+/// is counted once.
+#[test]
+fn a_world_ages_at_the_mass_it_formed_with() {
+    let mut giants = 0;
+    for n in 0..100 {
+        let run = sunlike(n);
+        for (p, w) in run.protoplanets.iter().zip(&run.worlds) {
+            let told = w
+                .facts
+                .iter()
+                .find(|f| f.kind == "body.mass")
+                .unwrap()
+                .value;
+            let aged = planet_spec(&run, p, w).mass_me * sse_formation::early::M_EARTH_KG;
+            assert!(
+                (aged / told - 1.0).abs() < 1.0e-9,
+                "sunlike {n}, {}: ages at {aged:e} kg, formed with {told:e} kg",
+                p.address
+            );
+            giants += (w.envelope == sse_formation::early::Envelope::Giant) as usize;
+        }
+    }
+    assert!(giants >= 10, "only {giants} giants");
+}
+
 #[test]
 fn secular_change_never_makes_orbits_cross() {
     // A hundred generated Sun-like systems as formation hands them on. Secular

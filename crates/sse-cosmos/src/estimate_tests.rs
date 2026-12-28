@@ -66,11 +66,8 @@ fn an_estimate_is_near_the_full_working() {
                 }
                 let (a, b) = (quantile(&stars, 0.7), quantile(&sfr, 0.7));
                 println!("{:.1e} at {past}: stars {a:.3}, making {b:.3}", bin[0].mass);
-                // The smallest galaxies made most of their stars in a few early
-                // meetings, and an estimate cannot know which each one had.
-                let least = if bin[0].mass < 1.0e11 { 0.25 } else { 0.15 };
                 assert!(
-                    a < least && b < 0.2,
+                    a < 0.15 && b < 0.2,
                     "{:.1e} at {past}: {a} {b}",
                     bin[0].mass
                 );

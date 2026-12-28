@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `growth.rs`, block `sse.growth.pebble_survival` (RB6e) | **KNOWN GAP: only soot is lost.** Water ice falling through the same hot air should boil off from about 0.02 Earth masses (Johansen et al. 2021). Here all of it still lands | Built and tried on 27 Dec 2026. With the 120 K switch below, boiling the ice too takes too many giants from hotter stars and fails the 10,000-system test. With a published law of how fast the air cools (Kuwahara and Lambrechts 2026) nothing is lost, not even soot. The package log has both | What decides when a growing world's air gives its vapour back, checked against giants and Earth's carbon together | gap |

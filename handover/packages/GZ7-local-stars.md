@@ -135,3 +135,13 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
 - By the widths alone the star left in a quarter of a second, a jerk after slow and even seconds. Where the last screen can
   only show the world up close, the two now take turns over the fade by time (`TURNS`, `turnsAt`, `starSlides`): the star goes
   off to its true side in about a second, with a soft start and stop, then the world comes in over 0.8 seconds.
+
+## The galaxy's north (core lane)
+
+- `sky::axes` called the disc's +z north, but our disc turns anticlockwise about its +z and the real galaxy turns clockwise
+  seen from its north. A star at the Sun's distance therefore moved toward l 273 and not l 90. North is now -z, a half turn
+  about the line to the centre and not a mirror. The disc's spin, the orbits and the addresses stay.
+- The three copies of these axes are now two: the kernel's `sky::axes` calls `sse_sky::glow::sky_axes`, and
+  `ui-contract/src/sky-axes.ts` is the twin for the screens.
+- Checked against real places (`sky_seat_tests.rs`): Sirius, Vega, Deneb and the Large Magellanic Cloud from their ecliptic
+  places through the Solar System's measured frame, and the Sun's own motion toward Cygnus.
