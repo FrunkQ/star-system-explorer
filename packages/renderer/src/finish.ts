@@ -13,9 +13,9 @@
 // pictures are the tier knob (Light 3 rungs at quarter size, High 6 at half); a render scale below 1 draws the scene
 // smaller and enlarges it by Catmull-Rom (enlarge.ts) rather than the screen's bilinear; and at rest the finish keeps
 // the running mean of the jittered half-float scene (`accumulate`), so glare and exposure act on the averaged picture.
-import { AgXToneMapping, HalfFloatType, LinearMipmapLinearFilter, NeutralToneMapping, NoBlending, NoToneMapping, RenderTarget, LinearSRGBColorSpace, SRGBColorSpace, UnsignedByteType, Vector2, type Camera, type Object3D, type Scene } from "three";
+import { AgXToneMapping, DataTexture, HalfFloatType, LinearMipmapLinearFilter, NeutralToneMapping, NoBlending, NoToneMapping, RenderTarget, RGBAFormat, LinearSRGBColorSpace, SRGBColorSpace, UnsignedByteType, Vector2, type Camera, type Object3D, type Scene } from "three";
 import { MeshBasicNodeMaterial, QuadMesh, RenderPipeline, type WebGPURenderer } from "three/webgpu";
-import { clamp, float, fract, log, max, min, mix, pow, renderOutput, screenCoordinate, screenUV, select, sin, sqrt, texture, uniform, vec3, vec4, dot, vec2 } from "three/tsl";
+import { clamp, float, fract, log, max, min, mix, pow, renderOutput, screenCoordinate, screenUV, select, sin, smoothstep, sqrt, texture, uniform, vec3, vec4, dot, vec2 } from "three/tsl";
 import { GlareBlurNode } from "./glare-blur.ts";
 import { glareLadder, glareTotal, KERNEL, rungScale } from "./finish-glare.ts";
 import { enlargeNode } from "./enlarge.ts";
@@ -42,6 +42,8 @@ export interface FinishFrame {
   pixel_deg: number;
   /** The eye's glare; false for a view that draws its own (or none). */
   glare?: boolean;
+  /** How soft the camera that took it draws, the sigma of a point as a share of the picture's height (true-look.ts `infraredSoft`). Absent: as sharp as it is drawn. */
+  soft?: number;
   /** Most rungs in the glare ladder (the tier's knob; default all six). Fewer rungs: the last takes the rest of the reach. */
   rungs?: number;
   /** The largest size of a glare rung's picture against the view (the tier's knob: a quarter on Light, half on High; default 1). */
@@ -82,6 +84,8 @@ const SPREAD = 0.5;
  * parts are within two stops of each other looks like fog. */
 const GREY = 0.18;
 const PRINT = 1.35;
+/** How much more a hot point counts than what is round it in a soft picture: over a twentieth of its spot, it shows at about half. */
+const HOT_COUNTS = 20;
 export function startFinish(renderer: WebGPURenderer): Finish {
   const pipe = new RenderPipeline(renderer);
   pipe.outputColorTransform = false;
@@ -128,10 +132,26 @@ export function startFinish(renderer: WebGPURenderer): Finish {
     const blur = new GlareBlurNode(spread, reach, KERNEL, { resolutionScale: 1 / 64 });
     return { weight, reach, blur };
   });
+  // A soft camera's picture stands in for the sharp one. With none it reads one empty point, so it costs next to nothing.
+  const none = new DataTexture(new Uint16Array(4), 1, 1, RGBAFormat, HalfFloatType);
+  none.needsUpdate = true;
+  const softFrom = texture(none);
+  const uSoft = uniform(0);
+  const uSoftReach = uniform(1);
+  // By a key's colours a point's heat is not in how bright it is, so spread out it would fade to nothing. A hot one counts
+  // for more and fills its spot, as it does a thermal camera's. Yellow and hotter have most in red (ui-contract heat-ramp.ts).
+  const uMapped = uniform(0);
+  const softened = new GlareBlurNode(softFrom, uSoftReach, KERNEL, {}, (c) => {
+    const most = max(c.r, max(c.g, c.b));
+    // Its own dim rim counts for little, or it would grey the spot.
+    const hot = smoothstep(0.8, 1, c.r.div(most.max(1e-6))).mul(min(most, 1).pow(2)).mul(uMapped);
+    const counts = hot.mul(HOT_COUNTS - 1).add(1);
+    return vec4(min(c.rgb, vec3(TOP / HOT_COUNTS)).mul(counts), counts);
+  });
   const read = (p: Parameters<typeof src.sample>[0]) => min(src.sample(p), vec4(TOP));
   // The sharp picture: enlarged by Catmull-Rom when drawn small (both read; the switch picks).
   const plain = read(screenUV);
-  const sharp = mix(plain, enlargeNode(read, uSrcSize, screenUV), uEnlarge);
+  const sharp = mix(mix(plain, enlargeNode(read, uSrcSize, screenUV), uEnlarge), vec4(softened.rgb.div(softened.a), plain.a), uSoft);
   // The sharp picture keeps what the eye does not scatter; each rung adds its share, blurred to its width.
   let light = sharp.rgb.mul(uSharp);
   for (const k of slots) light = light.add(min(k.blur.rgb, vec3(TOP)).mul(k.weight));
@@ -141,7 +161,6 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   const harder = level.mul(pow(level.div(GREY), PRINT - 1));
   const over = harder.div(max(uStretch, float(1e-6)));
   const printed = exposed.mul(select(uStretch.greaterThan(0), log(over.add(sqrt(over.mul(over).add(1)))).mul(uStretch).div(level), float(1)));
-  const uMapped = uniform(0);
   const shown = select(uMapped.greaterThan(0.5), renderOutput(vec4(clamp(light, 0, 1), 1), NoToneMapping, SRGBColorSpace), renderOutput(vec4(printed, 1), toneChoice() === "neutral" ? NeutralToneMapping : AgXToneMapping, SRGBColorSpace));
   // Interleaved gradient noise (Jimenez 2014), under half a step of 8-bit output either way.
   const n = fract(sin(dot(screenCoordinate.xy, vec2(12.9898, 78.233))).mul(43758.5453));
@@ -256,6 +275,12 @@ export function startFinish(renderer: WebGPURenderer): Finish {
         accAt = 1 - accAt;
         src.value = into.texture;
       } else src.value = sceneRT.texture;
+      const soft_px = (f.soft ?? 0) * h;
+      uSoft.value = soft_px > 0 ? 1 : 0;
+      softFrom.value = soft_px > 0 ? src.value : none;
+      const drawn = rungScale(Math.max(soft_px, 0.1));
+      uSoftReach.value = drawn.step;
+      softened.resolutionScale = drawn.scale;
       if (f.glare !== false) {
         renderer.setRenderTarget(spreadRT);
         spreadQuad.render(renderer);
@@ -271,6 +296,8 @@ export function startFinish(renderer: WebGPURenderer): Finish {
     dispose() {
       trial?.dispose();
       for (const k of slots) k.blur.dispose();
+      softened.dispose();
+      none.dispose();
       pipe.dispose();
       sceneRT.dispose();
       for (const a of acc) a.dispose();

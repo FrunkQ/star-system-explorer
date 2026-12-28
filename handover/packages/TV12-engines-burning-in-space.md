@@ -43,3 +43,9 @@ a base keeps its people, a radiator as hot as the heat it sheds. No new physics 
 drawn as red light and a world's own heat as blue, and only the red is held to the coat's colour. A tank in full sunlight shows a warm skin, since its
 foam keeps the cold in: the blue shows on its shaded sides. Tests: `parts_keep_their_own_heat_or_cold`, `space-heat.test.ts`. Pictures: project files
 `sse4/handover-screens/TV12-screens/part-heat/`. Fudge rows F-TV12-hull-heat and F-TV12-kept-within. `tests/golden/areas/ship-sums.jsonl` gains `skins`.
+
+**Infrared drawn soft (28 Dec).** Alex: "make it slightly fuzzy like real ir - hides some of the simple geomeryty not helped with textures". How
+fuzzy is a real camera's: light at 10 µm spreads at an f/8 lens, and 240 lines of detectors are smoothed over (`infraredSoft`, about 2 pixels'
+sigma in a picture 900 high). One more blur in the shared finish (`soft`), over worlds and ships alike; with no `soft` it reads one empty point.
+It is a share of the picture's height, so a 4K film is as soft as a small window. Fudge row F-TV12-infrared-soft.
+A hot point counts for twenty of what is round it (`HOT_COUNTS`), so a distant engine blooms where a plain blur put it out.

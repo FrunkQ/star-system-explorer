@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BufferAttribute, BufferGeometry } from "three";
 import { soaksOf, wallHeat, wearHeat } from "../src/gpu-space-heat.ts";
+import { infraredSoft } from "../src/true-look.ts";
 
 const SUN = 1361;
 const within = (x: number, lo: number, hi: number) => assert.ok(x > lo && x < hi, `${x} is not in ${lo} to ${hi}`);
@@ -43,4 +44,10 @@ test("each piece carries its part's own heat, and one with none carries nothing"
   within(vane.attributes.sheds!.getY(0), 2.8e5, 2.9e5);
   wearHeat(hull, 0.5);
   assert.deepEqual([hull.attributes.wall!.getY(2), hull.attributes.wall!.getZ(2), hull.attributes.sheds!.getX(2)], [0, 0, 0]);
+});
+
+test("an infrared camera draws a point about two pixels soft in a picture 900 high, and more than its lens alone", () => {
+  within(infraredSoft() * 900, 1.5, 2.5);
+  // The lens alone at f/8: an Airy disc 82 µm wide at half its height, on a picture 24 mm high.
+  assert.ok(infraredSoft() > 82e-6 / 2.355 / 0.024);
 });
