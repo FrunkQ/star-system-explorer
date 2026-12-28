@@ -1,6 +1,6 @@
 # SSE4: mission scenarios, how many flights it takes (track MS)
 
-Status: **proposed 28 Dec 2026**, not yet accepted. Thread "Plan colony missions to Mars and Moon". Nothing is built. It rides into the repo with the first build PR (MS1). Checked against main at `23e9c1ae` and the Starship to Mars pack at `9aa592246`.
+Status: **proposed 28 Dec 2026**, not yet accepted. Thread "Plan colony missions to Mars and Moon". MS1 is built on its branch (28 Dec); MS2 to MS4 are not started. Checked against main at `23e9c1ae` and the Starship to Mars pack at `9aa592246`.
 
 Alex, 28 Dec 2026 10:47 UTC (cmsg_01GfHXPYo5jriztTyorb19BHN7h3EkyTwsT98zWZwHLnuv): "how many rocket flights to get a manned colony on Mars - all the fuel runs, robots assembling base first before humans... a "likley scenario" that can be summarised on teh first screen - one of a bunch of scenarios - same to moon, etc. Overview screen shows the number of vessesls, etc and fuel used and the mission plan to accomplish with tmimngs (baring in mind Mars ordbit) ... we can let spaceX fiddlew witrh teh figures but this may be a quick way to test scanrios before real analysis".
 
@@ -29,10 +29,12 @@ It opens from the pack's own offer on the front page (`introduction.opens`) and 
 | Field | Holds |
 |---|---|
 | `id`, `name`, `to` | what it is called and the world it goes to |
-| `steps[]` | words; craft ids and how many of each; earliest date; road (easier or quicker); people; tanker craft, stores, pads, days to fill |
-| `figures[]` | the inputs a person may change, each with value, unit, range, mark and source |
-| `home` | what comes back, and where its fuel is made |
-| `flown_by` | the logs that fly it, where the pack has them |
+| `answer`, `about` | the plan as a sentence, with `{launches}` and `{people}` filled in by the count; what it is |
+| `from`, `to`, `base` | the worlds, and the base's construct id |
+| `steps[]`, `home[]` | words, and the `id` its flights carry (a launch row's `step`, a stop's `journey_id`) |
+| `figures[]` (MS2, not in the record yet) | the inputs a person may change, each with value, unit, range, mark and source |
+
+A record is refused if its answer types a number of launches instead of asking for it. Ids sit in the pack's own namespace (`fan.…`), as the store checks. The campaign holds the Solar System under its own address, so the screen finds the two worlds by name.
 
 Craft weights, tanks, loads and engines come from the craft pack. The record never repeats them.
 
@@ -50,9 +52,7 @@ The rule, tried on the pack's own logs at `9aa592246`:
 
 Every transfer is logged on both sides, so only one side is counted.
 
-Three gaps, the first two agreed with the Starship thread, which adds them after its pack's turn:
-- **Boil-off is not in the logs.** Taken up less poured out is 3,957 t, but only 1,575 t of that boiled; the rest is still in the stores. The pack will log it as a `stop` of type `vent` on each store, marked estimated, until tanks lose fuel over time as physics.
-- **What a flight is for** is only in the craft's name. Launch rows gain `purpose`, `step` and `construct`; stops carry the step in `journey_id`, a field they already have. The record's `flown_by` names those steps.
+The Starship pack's rows and logs now say what each launch is for and which step it serves, and log boil-off as `vent` stops (1,575 t in all). One gap is left:
 - **Fuel burned climbing from Earth is not logged.** Counting every rocket as full (1.89 million t) is an upper figure and is called that.
 
 ## 5. Working out a changed scenario
@@ -78,7 +78,7 @@ New physics arrives only as blocks in a flow, so the tanker and fuel sums are ne
 
 | Package | What | Waits for |
 |---|---|---|
-| MS1 | the record, the count over logs (one kernel op), and the screen reading the Starship pack; nothing can be changed yet | the Starship pack on main |
+| MS1 | the record, the count over logs (`ui-contract/src/scenario.ts`, a look-up over records as Roll call is, so no kernel op), and the screen reading the Starship pack; nothing can be changed yet | the Starship pack on main |
 | MS2 | the blocks of section 5 and changing the figures; the pack's own numbers must come back out unchanged | MS1, a block lane turn |
 | MS3 | the Moon scenario, with sourced pushes and flown logs | MS2 |
 | MS4 | "Fly it": a changed plan put on the map; make your own, by hand or with Orac | MS2 |

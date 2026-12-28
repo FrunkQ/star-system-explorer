@@ -24,9 +24,9 @@ export interface OrbitPlaced {
   /**
    * `motion`: "measured" inside the model's span, "plausible" outside it (a plain orbit fitted at its edge), absent once
    * an orbit set by hand has taken over. `past_closest_rad`: how far past its closest point a body with a model is, as
-   * its facts do not hold its orbit's angles.
+   * its facts do not hold its orbit's angles. `r_m` is from its host, `sys_m` from the whole system's barycentre.
    */
-  at?: { at_s: number; r_m: [number, number, number]; phase_deg: number; motion?: "measured" | "plausible"; past_closest_rad?: number; axes?: [[number, number, number], [number, number, number]] }[];
+  at?: { at_s: number; r_m: [number, number, number]; sys_m?: [number, number, number]; phase_deg: number; motion?: "measured" | "plausible"; past_closest_rad?: number; axes?: [[number, number, number], [number, number, number]] }[];
 }
 
 const factValue = (s: SceneSubject, field: string): number | undefined => {

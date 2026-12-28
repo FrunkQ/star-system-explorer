@@ -122,6 +122,7 @@
         "tag_rules",
         "systems",
         "crews",
+        "scenarios",
         "memorials",
         "in_memory",
         "catalogues",
@@ -862,6 +863,14 @@
       "read_by": "both",
       "floor": null,
       "about": "Game rolls."
+    },
+    {
+      "key": "scenarios",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Mission scenarios (sse.scenario/1): a plan by its steps, each named by the step its pack's flights carry; the screen counts the totals from those flights."
     },
     {
       "key": "schemes",

@@ -301,6 +301,7 @@ export { gearing, roundFigures, resonanceCatches, nearestCatch } from "./drag.ts
 export type { Catch } from "./drag.ts";
 // Roll call (track SH): who was in flight on a day, aboard what and where, from flight logs and stays.
 export * from "./rollcall.ts";
+export * from "./scenario.ts";
 // In memory (track SH6): the names of those who died, from a pack's in-memory.json.
 export * from "./inmemory.ts";
 export * from "./namescarried.ts";

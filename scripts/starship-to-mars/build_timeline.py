@@ -563,18 +563,19 @@ def build():
                       "note": "Written by scripts/starship-to-mars/build_timeline.py. Recorded was flown, planned was announced, estimated is our own guess."},
             "introduction": {
                 "what": f"From the third Starship's first flight in May 2026 to a crew home from Mars in September 2033: {len(launches)} launches, {f['2028']['ships'] + f['2031']['ships'] + f['2033']['ships'] + f['2033-crew']['ships']} ships to Mars and one base.",
-                "how": ["Roll call says who is in space on any day, and aboard what. Press a craft to go to it.",
+                # At most six lines, or the front page leaves the whole offer out (pack-intro.ts).
+                "how": ["Mission scenarios adds the plan up: launches, tankers, fuel and dates, step by step.",
+                        "Roll call says who is in space on any day, and aboard what. Press a craft to go to it.",
                         f"One ship with 100 t for Mars needs about {outbound('ship', 3.61)[0]:.0f} t of propellant in orbit: six tanker flights, not a full tank of 1,600 t.",
-                        f"December 2028: five ships leave for Mars after {f['2028']['tanker_flights']} tanker flights. They land in July 2029, 220 days later.",
-                        f"January 2031: twenty ships leave after {f['2031']['tanker_flights']} tanker flights from twelve pads in Louisiana, and the first people land in August.",
                         f"January 2033: the first ship comes home on {f['home']['ship_t']:.0f} t of propellant made from Mars's air and ice.",
                         f"April 2033: nineteen of the announced bigger Starship carry 200 t each on {f['2033']['tanker_flights']} tanker flights. That it flies by then is our guess.",
-                        f"The Mars-only ship is our own idea: it would go home on {f['home']['mars_ship_t']:.0f} t, but could never land on Earth.",
                         "Only what is marked recorded has happened. SpaceX's own dates have slipped before, and these are later than some it has given."],
-                "opens": {"screen": "rollcall"}},
+                "opens": {"screen": "scenarios"}},
             "notice": {"text": NOTICE}, "credits": CREDITS,
             "dates": {"count_from": "present", "about": "Every date in this pack is whole seconds from J2000.0 (2000 January 1, 12:00); the universe's present is J2000.0."},
             "crews": "crews.json", "calendar": calendar,
+            # The plan as scenarios for the first screen (track MS): words and step ids only; the app counts the flights.
+            "scenarios": json.loads((Path(__file__).resolve().parent / "scenarios.json").read_text(encoding="utf-8")),
             "files": {"catalogue": "catalogue.json", "logs": "logs/", "crews": "crews.json", "craft_designs": "craft-designs.json"},
         }},
     }

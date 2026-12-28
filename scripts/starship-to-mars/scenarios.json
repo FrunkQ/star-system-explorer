@@ -1,0 +1,75 @@
+[
+ {
+  "schema": "sse.scenario/1",
+  "id": "fan.first-people-on-mars",
+  "name": "First people on Mars",
+  "answer": "{launches} launches to put the first {people} people on Mars",
+  "about": "Machines go one window ahead and work alone until people come. Most launches only carry fuel.",
+  "from": "u:sol/sys:sun/body:earth",
+  "to": "u:sol/sys:sun/body:mars",
+  "steps": [
+   {
+    "id": "machines-2028",
+    "name": "Robots build the base",
+    "about": "Nobody aboard. Machines set up power and dig for ice. SpaceX has spoken of five ships in its first window."
+   },
+   {
+    "id": "people-2031",
+    "name": "The first people arrive",
+    "about": "About twenty ships, as SpaceX has spoken of for its second window, and one of them carries people."
+   }
+  ],
+  "home": [
+   {
+    "id": "home-2033",
+    "name": "The first crew comes home",
+    "about": "Eight go home and four stay on. The ship's fuel is made from Mars's air and ice."
+   }
+  ],
+  "base": "stm-arcadia-base"
+ },
+ {
+  "schema": "sse.scenario/1",
+  "id": "fan.growing-mars-base",
+  "name": "A growing Mars base",
+  "answer": "{launches} launches to take {people} people to a growing base on Mars",
+  "about": "The same start, then a third window: people on the quick road, cargo on the slow one with the bigger Starship.",
+  "from": "u:sol/sys:sun/body:earth",
+  "to": "u:sol/sys:sun/body:mars",
+  "steps": [
+   {
+    "id": "machines-2028",
+    "name": "Robots build the base",
+    "about": "Nobody aboard. Machines set up power and dig for ice. SpaceX has spoken of five ships in its first window."
+   },
+   {
+    "id": "people-2031",
+    "name": "The first people arrive",
+    "about": "About twenty ships, as SpaceX has spoken of for its second window, and one of them carries people."
+   },
+   {
+    "id": "crew-2033",
+    "name": "More people, on the quick road",
+    "about": "Two crew ships take the shorter crossing."
+   },
+   {
+    "id": "cargo-2033",
+    "name": "Cargo on the slow road",
+    "about": "The announced bigger Starship, and one ship of our own design that never lands on Earth."
+   }
+  ],
+  "home": [
+   {
+    "id": "home-2033",
+    "name": "The first crew comes home",
+    "about": "Eight go home and four stay on. The ship's fuel is made from Mars's air and ice."
+   },
+   {
+    "id": "home-2035",
+    "name": "The Mars-only ship goes home",
+    "about": "Our own design: it needs less fuel, but stops in Earth orbit because it could never land."
+   }
+  ],
+  "base": "stm-arcadia-base"
+ }
+]
