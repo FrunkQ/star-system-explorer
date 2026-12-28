@@ -289,11 +289,47 @@ impl Cosmology {
     }
 
     /// Scale factor at cosmic time t (Gyr): fixed 80-step bisection in log a.
+    ///
+    /// Time only runs forward, so which half to keep is known without the
+    /// integral wherever the middle lies outside two places already seen to
+    /// be before and after `t`. The closed form, corrected by what it misses,
+    /// finds two such places close together; each step kept is the plain
+    /// bisection's own, and so is the answer, to the last bit.
     pub fn scale_of_time(&self, t_gyr: f64) -> f64 {
+        let t = t_gyr;
+        let time = |x: f64| self.time_of_scale(m::pow(10.0, x));
+        let closed = |t: f64| {
+            let a = scale_of_time_closed(t, self.p.h0, self.p.omega_m, self.omega_l);
+            m::log10(a)
+        };
+        let aim = closed(t);
+        let mut x = aim;
+        for _ in 0..12 {
+            let miss = aim - closed(time(x));
+            x += miss;
+            if miss.abs() < 1.0e-12 {
+                break;
+            }
+        }
+        // Far wider than the integral's rounding (parts in 10^14 of t), far
+        // narrower than the bisection's first forty steps.
+        let (before, after) = (x - 1.0e-11, x + 1.0e-11);
         let (mut lo, mut hi) = (-12.0_f64, 3.0_f64);
+        // Not so (a date out of range, no dark energy): every step is worked.
+        let sure = before > lo && after < hi && time(before) < t && time(after) >= t;
         for _ in 0..80 {
             let mid = 0.5 * (lo + hi);
-            if self.time_of_scale(m::pow(10.0, mid)) < t_gyr {
+            if sure && (mid == lo || mid == hi) {
+                break;
+            }
+            let early = if sure && mid <= before {
+                true
+            } else if sure && mid >= after {
+                false
+            } else {
+                time(mid) < t
+            };
+            if early {
                 lo = mid;
             } else {
                 hi = mid;

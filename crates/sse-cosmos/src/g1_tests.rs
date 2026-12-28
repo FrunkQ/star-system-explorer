@@ -44,6 +44,35 @@ fn expansion_and_time() {
     assert!((r / m::pow(2.0, 1.5) - 1.0).abs() < 0.02);
 }
 
+/// A date's scale factor is the plain 80-step bisection's, bit for bit, from
+/// the first instants to the far future, in and out of range.
+#[test]
+fn the_scale_of_a_date_is_the_plain_bisections() {
+    let open = Params {
+        w0: -0.8,
+        wa: 0.3,
+        ..Params::default()
+    };
+    for c in [planck(), Cosmology::new(open)] {
+        let plain = |t: f64| {
+            let (mut lo, mut hi) = (-12.0_f64, 3.0_f64);
+            for _ in 0..80 {
+                let mid = 0.5 * (lo + hi);
+                if c.time_of_scale(m::pow(10.0, mid)) < t {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            m::pow(10.0, 0.5 * (lo + hi))
+        };
+        let dates = (0..400).map(|k| m::pow(10.0, -9.0 + 0.03 * f64::from(k)));
+        for t in dates.chain([-1.0, 0.0, 1.0e-30, 13.787, c.age_gyr(), 1.0e6]) {
+            assert_eq!(c.scale_of_time(t).to_bits(), plain(t).to_bits(), "{t} Gyr");
+        }
+    }
+}
+
 #[test]
 fn growth_factor() {
     let c = planck();
