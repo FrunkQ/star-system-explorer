@@ -525,7 +525,11 @@ try_at?: string,
 /**
  * The one to try: its kind and the figures set.
  */
-try_form?: { type: string, settings?: Record<string, number> }, } | { "op": "warm_to", world: string, 
+try_form?: { type: string, settings?: Record<string, number> }, 
+/**
+ * The structure standing there that the one tried takes the place of.
+ */
+instead_of?: string, } | { "op": "warm_to", world: string, 
 /**
  * The mean surface temperature wanted, K.
  */
