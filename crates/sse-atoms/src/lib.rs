@@ -1634,8 +1634,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("surface.wave_depth", "how deep the season's warmth sinks, in metres"),
     ("surface.year_seconds", "how long the year is, in seconds"),
     // RB6 surface: stains, cores, plumes, air and ground temperatures, seas.
-    ("weather.band_count", "how many bands there are"),
-    ("weather.spin_hours", "how long a day lasts, in hours"),
     // RB6 surface: rivers.
     ("river.bed_grain", "how big the typical stone on a river's bed is"),
     ("river.braid_coefficient", "the steepness at which a river of one cubic metre a second splits into many"),

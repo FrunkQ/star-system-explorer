@@ -74465,137 +74465,6 @@
             ],
             "shown": "u = ± U cos φ",
             "version": "1.0.0"
-          },
-          {
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "P": 9.9,
-                  "n": 6.030226891555273
-                }
-              ],
-              "explain": {
-                "curious": "Jupiter spins in ten hours and wears over a dozen stripes. A slow giant would have only a few broad ones.",
-                "science": "A square root in the spin rate, held within limits. It is for the first quick picture only."
-              },
-              "formula": "n = clamp(k * sqrt(P0 / max(P, z)), lo, hi)",
-              "inputs": {
-                "P": {
-                  "kind": "weather.spin_hours",
-                  "name": "how long a day lasts, in hours",
-                  "unit": "1"
-                },
-                "P0": {
-                  "kind": "weather.spin_hours",
-                  "name": "the reference day, hours, about Jupiter's",
-                  "unit": "1"
-                },
-                "hi": {
-                  "kind": "model.most",
-                  "name": "the most",
-                  "unit": "1"
-                },
-                "k": {
-                  "kind": "model.usual",
-                  "name": "bands at the reference day",
-                  "unit": "1"
-                },
-                "lo": {
-                  "kind": "model.fewest",
-                  "name": "the fewest",
-                  "unit": "1"
-                },
-                "z": {
-                  "kind": "weather.spin_hours",
-                  "name": "the shortest day asked about, hours",
-                  "unit": "1"
-                }
-              },
-              "name": "How many bands to sketch on a spinning giant",
-              "outputs": {
-                "n": {
-                  "kind": "weather.band_count",
-                  "name": "how many bands to draw on each side",
-                  "unit": "1"
-                }
-              },
-              "source": {
-                "text": "Vasavada, A. R. and Showman, A. P. 2005, Reports on Progress in Physics 68, 1935: Jovian atmospheric dynamics, an update after Galileo and Cassini",
-                "url": "https://ui.adsabs.harvard.edu/abs/2005RPPh...68.1935V",
-                "where": "faster spin makes more and narrower jets; only the quick sketch uses this, the weather counts jets by sse.climate.giant_jet_count"
-              }
-            },
-            "id": "sse.weather.sketch_bands",
-            "inputs": [
-              {
-                "letter": "P",
-                "port": "spin"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "n",
-                "port": "bands"
-              }
-            ],
-            "params": [
-              {
-                "default": 6,
-                "description": "bands at the reference day; a stand-in",
-                "letter": "k",
-                "param": "usual",
-                "range": [
-                  1,
-                  50
-                ]
-              },
-              {
-                "default": 10,
-                "description": "the reference day, hours, about Jupiter's",
-                "letter": "P0",
-                "param": "reference_day",
-                "range": [
-                  1,
-                  100
-                ]
-              },
-              {
-                "default": 1,
-                "description": "the shortest day asked about, hours",
-                "letter": "z",
-                "param": "shortest_day",
-                "range": [
-                  0.01,
-                  100
-                ]
-              },
-              {
-                "default": 1,
-                "description": "the fewest",
-                "letter": "lo",
-                "param": "fewest",
-                "range": [
-                  1,
-                  10
-                ]
-              },
-              {
-                "default": 20,
-                "description": "the most",
-                "letter": "hi",
-                "param": "most",
-                "range": [
-                  1,
-                  100
-                ]
-              }
-            ],
-            "references": [
-              "Vasavada, A. R. and Showman, A. P. 2005, Reports on Progress in Physics 68, 1935: Jovian atmospheric dynamics, an update after Galileo and Cassini. https://ui.adsabs.harvard.edu/abs/2005RPPh...68.1935V"
-            ],
-            "shown": "n = 6√(10 h/P)",
-            "version": "1.0.0"
           }
         ],
         "family": "sse.weather",
@@ -121661,20 +121530,6 @@
         "range": null
       },
       {
-        "description": "how many bands there are",
-        "dim": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "weather.band_count",
-        "range": null
-      },
-      {
         "description": "a band's own vorticity where an eddy sits, signed as the eddy's turning (s⁻¹)",
         "dim": [
           0,
@@ -122414,20 +122269,6 @@
           0
         ],
         "id": "weather.source_ratio",
-        "range": null
-      },
-      {
-        "description": "how long a day lasts, in hours",
-        "dim": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "weather.spin_hours",
         "range": null
       },
       {

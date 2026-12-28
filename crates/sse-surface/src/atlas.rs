@@ -1061,6 +1061,9 @@ impl Atlas {
         self.stamp_cache = Default::default();
         self.feature_cache = Default::default();
         self.ground_cache = Default::default();
+        if let Some(deck) = &rs.clouds {
+            self.model = self.model.with_jets(deck.jets);
+        }
         self.regime_layer = Some(Box::new(rs));
         self
     }

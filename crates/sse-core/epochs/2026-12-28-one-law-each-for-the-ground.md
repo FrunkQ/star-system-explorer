@@ -7,5 +7,7 @@
 - A world that keeps one face to what it orbits has a day as long as its orbit, worked out from both masses, where the ground
   left the world's own mass out (`starlight::orbit_days`). The Moon's is 655 hours, not 659.
 - A plume over an icy world rises by the same flight block as any vent's (`sse.surface.plume_flight`); last digits only.
+- The quick sketch of a giant counts its bands as its cloud deck does (`sse.climate.giant_jet_count`): Jupiter's sketch
+  has 13 in each half, not 6. `sse.weather.sketch_bands` is retired.
 
 Log: `handover/packages/RB6-surface-laws.md`.

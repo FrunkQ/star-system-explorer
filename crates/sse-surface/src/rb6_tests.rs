@@ -5,7 +5,7 @@
 use crate::laws;
 use sse_core::constants::Constants;
 
-const RB6: [&str; 66] = [
+const RB6: [&str; 65] = [
     "sse.cave.field_length",
     "sse.cave.field_tubes",
     "sse.cave.roof_wear",
@@ -71,7 +71,6 @@ const RB6: [&str; 66] = [
     "sse.volcano.recent",
     "sse.volcano.shield_size",
     "sse.weather.giant_jet_wind",
-    "sse.weather.sketch_bands",
 ];
 
 fn physics(edit: Option<&str>) -> std::sync::Arc<sse_physics::Physics> {

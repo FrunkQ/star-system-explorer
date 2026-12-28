@@ -766,7 +766,6 @@ sse.weather.pressure_level_height | formula | yes | scale_height atmosphere.scal
 sse.weather.rain_drop_width | formula | yes | largest_width weather.drop_width [m], rain_rate weather.rain_rate [m s^-1] | drop_width weather.drop_width [m]
 sse.weather.rain_veil | formula | yes | rain_rate weather.rain_rate [m s^-1], drop_width weather.drop_width [m], fall_speed weather.fall_speed [m s^-1] | extinction weather.extinction [m^-1], drop_count weather.drop_count [m^-3]
 sse.weather.share_left | formula | yes | age weather.count [1], life weather.count [1] | share weather.share [1]
-sse.weather.sketch_bands | formula | yes | spin weather.spin_hours [1] | bands weather.band_count [1]
 sse.weather.skin_temperature | formula | yes | heat_out weather.heat_out [kg s^-3] | skin_temperature atmosphere.skin_temperature [K]
 sse.weather.smog_dome | formula | yes | reference_depth particle.optical_depth [1], millions weather.millions [1], technology weather.share [1], inversion_boost weather.source_ratio [1], sinking weather.share [1], valley_boost weather.source_ratio [1], reference_reach weather.plume_height_km [1] | depth particle.optical_depth [1], reach weather.plume_height_km [1]
 sse.weather.source_cloud_depth | formula | yes | reference_depth particle.optical_depth [1], strength weather.source_ratio [1], most particle.optical_depth [1], time_since weather.time_days [1], linger weather.time_days [1] | depth particle.optical_depth [1]

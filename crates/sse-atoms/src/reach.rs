@@ -129,7 +129,6 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.surface.vapour_rate", Reach::Follows(&[])),
     ("sse.surface.vent_gas_speed", Reach::Follows(&[])),
     // RB6 surface: stains, cores, plumes, air and ground temperatures, seas.
-    ("sse.weather.sketch_bands", Reach::Follows(&[])),
     // RB6 surface: rivers.
     ("sse.surface.bankfull_channel", Reach::Follows(&[])),
     ("sse.surface.bed_drag", Reach::Follows(&[])),
