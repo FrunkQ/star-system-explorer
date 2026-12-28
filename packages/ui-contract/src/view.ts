@@ -271,6 +271,9 @@ export interface ViewContext {
   describe?(address: string): void;
   /** A view adopted systems into the campaign (e.g. "Grow a system here"): the shell puts them on its list so they open like any other. */
   adopted?(systems: readonly { system: string; title: string }[], note: string, state_hash: string): void;
+  /** MS2: try a figure of the scenario in front, or put it back (the `scenario_set` and `scenario_reset` commands). */
+  setScenario?(figure: string, value: number): void;
+  resetScenario?(figure?: string): void;
   /** CT1: run a flow fresh for the world on the bench (the `run_flow` screen command). It changes nothing. */
   runFlow?(flow: string): void;
   /** CT2: put a chain of the campaign's own, or a new start for one, in the draft (the `start_chain` command). */

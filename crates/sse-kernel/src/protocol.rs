@@ -4284,6 +4284,26 @@ pub enum Request {
         #[ts(optional, type = "unknown")]
         radiator: Option<serde_json::Value>,
     },
+    /// MS2: a fleet filled in orbit. For each of `fleets` (ships alike): what
+    /// one must take on before it leaves, worked back from its landing. With
+    /// `stores`, the tanker flights that keep the tanks in orbit from ever
+    /// running dry, what boils away, and more stores when these would run
+    /// over. Days count from the plan's own first day. Nothing is recorded.
+    #[op(
+        light,
+        reads,
+        answers = "fleet_planned",
+        edge = "one small run of blocks per tanker flight"
+    )]
+    FleetPlan {
+        /// The ships, by kind: weights in tonnes, pushes and exhaust in km/s.
+        #[ts(type = "unknown[]")]
+        fleets: Vec<sse_nav::fleet::Fleet>,
+        /// The tanks in orbit and their tankers; absent, ships are filled where they stand.
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        stores: Option<sse_nav::fleet::Stores>,
+    },
     /// SS1: the one set of ship sums. Give `ship` (a stock id or a record)
     /// or `build` (a builder recipe, `sse.build/1`, summed from the parts
     /// palette in force; `year` picks the truss alloy, default 2026). The
@@ -8299,6 +8319,13 @@ pub enum Response {
     ShipPowerIs {
         #[ts(type = "unknown")]
         power: serde_json::Value,
+    },
+    /// `fleet_plan`: `{ships: [{need_t, push_t, fix_t, landing_t, too_much}],
+    /// poured_t, landed_t, ship_launches, tankers, stores, taken_up_t,
+    /// boiled_t, fullest_t, why?}`.
+    FleetPlanned {
+        #[ts(type = "unknown")]
+        plan: serde_json::Value,
     },
     /// `ship_sums`: `{record, needs, totals?, legs?, blocks}`.
     ShipSumsAre {

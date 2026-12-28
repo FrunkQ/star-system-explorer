@@ -251,3 +251,64 @@ fn the_books_balance() {
     assert!(landed > 4000.0 && lifted > 5.0 * landed);
     assert!(boiled > 0.02 * lifted && boiled < 0.1 * lifted);
 }
+
+/// Each step's figures, worked out again (`fleet_plan`), give the flights the pack has: the same launches, tankers and
+/// stores, and the same fuel to a tonne or two.
+#[test]
+fn the_figures_give_the_flights_back() {
+    let rows = read(&format!("{TIMELINE}/catalogue.json"))["launches"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let scenarios =
+        read(&format!("{TIMELINE}/pack.json"))["provides"]["other"]["scenarios"].clone();
+    let logs = logs();
+    let mut k = crate::Kernel::new();
+    let (mut steps, mut launches) = (0, 0);
+    // The second scenario holds every step of the first.
+    let s = &scenarios[1];
+    let all = s["steps"].as_array().unwrap().iter();
+    for step in all.chain(s["home"].as_array().unwrap()) {
+        let (id, plan) = (&step["id"], &step["plan"]);
+        let fleets: Vec<&J> = plan["fleets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| &f["ship"])
+            .collect();
+        let r = send(
+            &mut k,
+            json!({"op":"fleet_plan","fleets":fleets,"stores":plan["stores"]}),
+        );
+        let p = &r["plan"];
+        let n = |what: &str| {
+            rows.iter()
+                .filter(|r| r[9] == *id && (what.is_empty() || r[8] == what))
+                .count() as u64
+        };
+        let poured: f64 = logs
+            .iter()
+            .filter(|l| !l["construct"].as_str().unwrap().starts_with("stm-depot"))
+            .flat_map(|l| events(l, "stop"))
+            .filter(|e| {
+                e["type"] == "refuel"
+                    && e["journey_id"] == *id
+                    && e["from_construct_id"].is_string()
+            })
+            .map(|e| e["fuel_kg"].as_f64().unwrap() / 1000.0)
+            .sum();
+        assert_eq!(p["tankers"], n("tanker"), "{id}: {p}");
+        assert_eq!(p["stores"], n("store"), "{id}: {p}");
+        assert!(
+            (p["poured_t"].as_f64().unwrap() - poured).abs() < 2.0,
+            "{id}: {p} against {poured}"
+        );
+        if plan["stores"].is_object() {
+            let went = p["ship_launches"].as_u64().unwrap();
+            assert_eq!(went + n("tanker") + n("store"), n(""), "{id}: {p}");
+            launches += n("");
+        }
+        steps += 1;
+    }
+    assert_eq!((steps, launches), (6, 334));
+}

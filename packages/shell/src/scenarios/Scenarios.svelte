@@ -1,7 +1,8 @@
 <!--
   Mission scenarios (MS1, design SSE4-mission-scenarios-design.md section 2): pick a plan, read the answer as a sentence
   and six figures, see its flights drawn against the distance between the worlds, then each step. Every number is
-  counted from the pack's own flights (ui-contract scenario.ts); the record gives only words. Read only.
+  counted from the pack's own flights (ui-contract scenario.ts). Changing a figure (MS2, Figures.svelte) has the kernel
+  work each step out again (`fleet_plan`); the pack stays as it is, and one press puts everything back.
 -->
 <script lang="ts" module>
   // Which plan was open, kept while the page is, so leaving the screen and coming back does not lose it.
@@ -9,8 +10,10 @@
 </script>
 
 <script lang="ts">
-  import { countScenario, keyOf, dateOf, formatDate, lookAtSecond, fromPresent, packScenarios, sayNumber, seenSecond, sincePresent, type StepCount, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { MARK_WORDS, askScenario, canChange, changedScenario, countPlanned, countScenario, isFlown, keyOf, planWarnings, scenarioSummary, dateOf, formatDate, lookAtSecond, fromPresent, packScenarios, sayNumber, seenSecond, sincePresent, type Scenario, type ScenarioCount, type StepCount, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import Figures from "./Figures.svelte";
   import Plan from "./Plan.svelte";
+  import { trying } from "./trying.svelte.ts";
 
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene } = $props();
   const ws = $derived(ctx.workspace);
@@ -18,37 +21,75 @@
   // Read again only when the stack changes: a pack's flights do not move with the campaign's edits.
   const hash = $derived((void ws.revision, ctx.session.stack().hash));
   const read = $derived((void hash, packScenarios(ctx.session.stack().base)));
-  const plans = $derived(read.found.flatMap((p) => p.scenarios.map((sc) => ({ key: `${p.pack}/${sc.id}`, sc, label: p.label, books: p.books, count: countScenario(p.books, sc) }))));
+  const plans = $derived(read.found.flatMap((p) => p.scenarios.map((sc) => ({ key: `${p.pack}/${sc.id}`, sc, label: p.label, books: p.books, flown: isFlown(p.books, sc) ? countScenario(p.books, sc) : null }))));
   let chosen = $state(last);
   const plan = $derived(plans.find((p) => p.key === chosen) ?? plans[0]);
   const pick = (key: string) => (chosen = last = key);
+
+  // The plan in front, for the commands that change its figures.
+  $effect(() => {
+    trying.front(plan?.key ?? "", plan?.sc ?? null);
+    return () => trying.front("", null);
+  });
+  const changes = $derived(plan ? (trying.all[plan.key] ?? {}) : {});
+  let failed = $state("");
+  const changed = $derived(Object.keys(changes).length > 0);
+
+  // Each step asked once for each set of figures it is given, while this physics is in force.
+  const kept = new Map<string, ReturnType<typeof ctx.session.fleetPlan>>();
+  const once: Pick<typeof ctx.session, "fleetPlan"> = {
+    fleetPlan: (ask) => {
+      const key = JSON.stringify(ask);
+      const p = kept.get(key) ?? ctx.session.fleetPlan(ask);
+      kept.set(key, p);
+      return p;
+    },
+  };
+  $effect(() => {
+    void hash;
+    return () => kept.clear();
+  });
+  const work = (sc: Scenario) => askScenario(once, sc);
+  // A plan whose flights are not in its pack is worked out from its own figures.
+  let sums = $state.raw<Record<string, ScenarioCount>>({});
+  $effect(() => {
+    let live = true;
+    for (const p of plans)
+      if (!p.flown)
+        work(p.sc).then(
+          (a) => live && (sums = { ...sums, [p.key]: countPlanned(p.sc, a) }),
+          (e: Error) => live && (failed = e.message),
+        );
+    return () => (live = false);
+  });
+  const own = $derived(plan ? (plan.flown ?? sums[plan.key]) : undefined);
+  let worked = $state.raw<{ key: string; sc: Scenario; count: ScenarioCount; warnings: string[] } | null>(null);
+  $effect(() => {
+    const [p, c] = [plan, changes];
+    failed = "";
+    if (!p || !Object.keys(c).length) return void (worked = null);
+    let live = true;
+    const sc = changedScenario(p.sc, c);
+    work(sc).then(
+      (a) => live && (worked = { key: p.key, sc, count: countPlanned(sc, a), warnings: planWarnings(sc, a, tonnes) }),
+      (e: Error) => live && (failed = e.message),
+    );
+    return () => (live = false);
+  });
+  const tried = $derived(changed && worked?.key === plan?.key ? worked : null);
 
   const n = (x: number) => sayNumber(Math.round(x), 9);
   const tonnes = (x: number) => `${n(x)} t`;
   const many = (x: number, one: string, more: string) => `${n(x)} ${x === 1 ? one : more}`;
   const day = (s: number) => (plan ? formatDate(plan.books.calendar, s) : "");
-  const month = (s: number) => {
-    const d = plan && dateOf(plan.books.calendar, s);
-    return d ? `${d.month ?? ""} ${d.year}`.trim() : "";
-  };
   const days = (s: number) => (plan ? Math.round(s / plan.books.calendar.day_s) : 0);
   const names = $derived(new Map(scene.subjects.map((s) => [s.address, s.label])));
-  const nameOf = (a: string) => names.get(a) ?? keyOf(a).replace(/^./, (c) => c.toUpperCase());
-  const MARKS: Record<string, string> = { recorded: "flown", planned: "announced", estimated: "our guess" };
+  const nameOf = (a: string) => {
+    const name = names.get(a) ?? keyOf(a).replace(/^./, (c) => c.toUpperCase());
+    return name === "Moon" ? "the Moon" : name;
+  };
 
-  const answer = $derived(plan ? plan.sc.answer.replace("{launches}", n(plan.count.all.launches)).replace("{people}", n(plan.count.all.people.length)) : "");
-  const figures = $derived.by(() => {
-    if (!plan) return [];
-    const a = plan.count.all;
-    return [
-      { k: "ships", label: `Ships that go to ${nameOf(plan.sc.to)}`, text: n(a.ships) },
-      { k: "tankers", label: "Tanker flights", text: n(a.tankers) },
-      { k: "stores", label: "Fuel stores in orbit", text: n(a.stores) },
-      { k: "poured", label: "Fuel poured in orbit", text: tonnes(a.poured_t) },
-      { k: "landed", label: "Cargo landed", text: tonnes(a.landed_t) },
-      { k: "people", label: "First people land", text: plan.count.first_people_s === null ? "nobody goes" : month(plan.count.first_people_s) },
-    ];
-  });
+  const short = $derived(plan && own ? scenarioSummary(plan.sc, tried?.count ?? own, plan.books.calendar, nameOf) : null);
 
   // The least and the most of a step's crossings, said once when they agree.
   const span = (c: StepCount) => {
@@ -68,28 +109,40 @@
     <p class="muted" data-scenarios-none>{read.problems[0] ?? "No pack in this campaign carries a plan to count. Add one that does, such as Starship to Mars, from Campaign."}</p>
   {:else}
     {@const sc = plan.sc}
-    {@const c = plan.count}
     {#if plans.length > 1}
       <div class="pick" role="group" aria-label="Scenarios">
         {#each plans as p (p.key)}
+          {@const c = p.flown ?? sums[p.key]}
           <button type="button" aria-pressed={p === plan} onclick={() => pick(p.key)} data-scenario-pick={p.sc.id}>
-            <b>{p.sc.name}</b><span>{many(p.count.all.launches, "launch", "launches")}</span>
+            <b>{p.sc.name}</b><span>{c ? many(c.all.launches, "launch", "launches") : "working it out…"}</span>
           </button>
         {/each}
       </div>
     {/if}
+    {#if failed}<p class="warn" data-scenario-failed>These figures could not be worked out: {failed}</p>{/if}
+    {#if own && short}
+    {@const c = tried?.count ?? own}
     <div class="top">
       <div>
-        <h2 data-scenario-answer>{answer}</h2>
+        <h2 data-scenario-answer aria-live="polite">{short.answer}</h2>
         <p class="lede">{sc.about}</p>
-        {#if c.marks.length === 1}<p class="tags"><span class="tag" data-scenario-mark>The flights are {MARKS[c.marks[0]!] ?? c.marks[0]}</span></p>{/if}
+        {#if tried}
+          <p class="tags" data-scenario-changed>Your figures: {many(tried.count.all.launches, "launch", "launches")} where the pack has {n(own.all.launches)}. <button type="button" class="link" onclick={() => ctx.resetScenario?.()} data-scenario-reset>Put it all back</button></p>
+        {:else if c.marks.length === 1}<p class="tags"><span class="tag" data-scenario-mark>The flights are {MARK_WORDS[c.marks[0]!] ?? c.marks[0]}{plan.flown ? "" : ", and not on the map yet"}</span></p>{/if}
       </div>
       <dl>
-        {#each figures as f (f.k)}<div data-scenario-figure={f.k}><dt>{f.label}</dt><dd>{f.text}</dd></div>{/each}
+        {#each short.figures as f (f.k)}<div data-scenario-figure={f.k}><dt>{f.label}</dt><dd>{f.text}</dd></div>{/each}
       </dl>
     </div>
 
     <Plan {ctx} {scene} {sc} count={c} calendar={plan.books.calendar} {nameOf} at_s={at} ongo={go} />
+
+    {#if tried?.warnings.length}
+      <ul class="warn" data-scenario-warnings>
+        {#each tried.warnings as w (w)}<li>{w}</li>{/each}
+      </ul>
+    {/if}
+    {#if canChange(sc)}<Figures {ctx} {sc} {changes} {work} />{/if}
 
     <div class="head">
       <h3>Step by step</h3>
@@ -101,7 +154,7 @@
         {@const first = s.crossings[0]}
         <li data-scenario-step={s.id}>
           <div>
-            <h4>{words.name}{#if c.marks.length > 1 && first}<span class="tag">{MARKS[first.mark] ?? first.mark}</span>{/if}</h4>
+            <h4>{words.name}{#if c.marks.length > 1 && first}<span class="tag">{MARK_WORDS[first.mark] ?? first.mark}</span>{/if}</h4>
             <p>{words.about}</p>
             {#if first}
               <p>Leaves <button type="button" class="link" onclick={() => go(first.leave_s)}>{day(first.leave_s)}</button>, lands <button type="button" class="link" onclick={() => go(first.arrive_s)}>{day(first.arrive_s)}</button>. {span(s)} on the way.</p>
@@ -137,7 +190,8 @@
         </li>
       {/each}
     </ol>
-    <p class="foot">Counted from the flights in {plan.label}. Launches are from {nameOf(sc.from)}; the way home is not in them.</p>
+    <p class="foot">{tried ? `Worked out again from your figures. The flights in ${plan.label} are as they were.` : plan.flown ? `Counted from the flights in ${plan.label}.` : `Worked out from the figures in ${plan.label}; no ship on the map flies this plan yet.`} Launches are from {nameOf(sc.from)}; the way home is not in them.</p>
+    {/if}
   {/if}
 </section>
 
@@ -329,6 +383,17 @@
   .small dd {
     font: 500 14px var(--sse-font-mono);
     white-space: nowrap;
+  }
+  .warn {
+    margin: 16px 0 0;
+    padding: 8px 0 8px 14px;
+    border-left: 3px solid var(--sse-accent);
+    list-style: none;
+  }
+  .warn li {
+    display: block;
+    padding: 2px 0;
+    border: 0;
   }
   .link {
     padding: 0;

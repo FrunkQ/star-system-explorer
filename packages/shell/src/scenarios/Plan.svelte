@@ -64,7 +64,10 @@
     return p.m + ((q.m - p.m) * (t - p.t)) / (q.t - p.t);
   };
   const line = $derived(far.map((p, i) => `${i ? "L" : "M"}${x(p.t)} ${y(p.m)}`).join(""));
-  const closest = $derived(far.filter((p, i) => i > 0 && i < far.length - 1 && p.m < far[i - 1]!.m && p.m <= far[i + 1]!.m));
+  const dips = $derived(far.filter((p, i) => i > 0 && i < far.length - 1 && p.m < far[i - 1]!.m && p.m <= far[i + 1]!.m));
+  const bare = (name: string) => name.replace(/^the /, "");
+  // A moon comes close every month: said only where there is room to say it, as worlds that pass once in years.
+  const closest = $derived(dips.length * 130 < width ? dips : []);
 
   const n = (v: number) => sayNumber(Math.round(v), 9);
   const month = (t: number) => {
@@ -80,7 +83,7 @@
     count.steps.flatMap((s) => {
       if (!s.crossings.length) return [];
       const t = Math.min(...s.crossings.map((c) => c.arrive_s));
-      const what = s.people.length ? `${n(s.people.length)} people` : `${n(s.landed_t)} t`;
+      const what = s.people.length ? `${n(s.people.length)} people` : s.landed_t ? `${n(s.landed_t)} t` : "nobody aboard";
       const right = x(t) > width - (small ? 84 : 170);
       return [{ id: s.id, t, x: x(t), y: y(farAt(t)), people: s.people.length > 0, right, text: small ? what : `${month(t)}: ${what}` }];
     }),
@@ -99,6 +102,8 @@
       }
       out.push({ id: s.id, a, b, row: with_.length, n: s.tankers, text: head ? "" : `${n(s.tankers)}${small ? "" : " tanker flights"}` });
     }
+    // Where the next bar or the edge is too near for the words, the number alone.
+    for (const o of out) if (o.text && Math.min(width, ...out.filter((q) => q.a > o.b).map((q) => x(q.a))) - x(o.b) < 128) o.text = n(o.n);
     return out;
   });
   // Who is at the base: machines alone from the first landing, then how many people, until the picture ends.
@@ -136,10 +141,10 @@
     <line class="ground" x1={L} x2={width - 8} y1={GROUND} y2={GROUND} />
     {#if small}
       <text x={L} y={GROUND - 6}>{nameOf(sc.from)}</text>
-      {#if far[0]}<text x={L} y={y(far[0].m) - 10}>{nameOf(sc.to)}</text>{/if}
+      {#if far[0]}<text x={L} y={y(far[0].m) - 10}>{bare(nameOf(sc.to))}</text>{/if}
     {:else}
       <text x="0" y={GROUND + 5}>{nameOf(sc.from)}</text>
-      {#if far[0]}<text x="0" y={y(far[0].m) + 5}>{nameOf(sc.to)}</text>{/if}
+      {#if far[0]}<text x="0" y={y(far[0].m) + 5}>{bare(nameOf(sc.to))}</text>{/if}
       <text x="0" y={TANKERS + 5}>Tankers fly</text>
       {#if lane.length}<text x="0" y={BASE + 5}>At the base</text>{/if}
     {/if}

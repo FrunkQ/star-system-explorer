@@ -2174,6 +2174,19 @@ RK9: a ship's power books (the four-bus ledger, `sse-nav` power): what its sourc
 | `at_s` | date (universe seconds) | optional |  |
 | `radiator` | any JSON | optional | The radiator panels (base-ships `ship_design.radiator`: `{emissivity, two_sided}`). Given, the answer's `radiators` sizes each temperature's panels through `sse.ship.radiator_area`. |
 
+## `fleet_plan`
+
+MS2: a fleet filled in orbit. For each of `fleets` (ships alike): what one must take on before it leaves, worked back from its landing. With `stores`, the tanker flights that keep the tanks in orbit from ever running dry, what boils away, and more stores when these would run over. Days count from the plan's own first day. Nothing is recorded.
+
+- light, reads; needs seat; settling
+- Answers: `fleet_planned`
+- Edge: one small run of blocks per tanker flight
+
+| argument | type | | what |
+|---|---|---|---|
+| `fleets` | list of Fleet | required | The ships, by kind: weights in tonnes, pushes and exhaust in km/s. |
+| `stores` | Stores | optional | The tanks in orbit and their tankers; absent, ships are filled where they stand. |
+
 ## `ship_sums`
 
 SS1: the one set of ship sums. Give `ship` (a stock id or a record) or `build` (a builder recipe, `sse.build/1`, summed from the parts palette in force; `year` picks the truss alloy, default 2026). The answer is the ship `record` every flight reads, its `needs` (drive at full tanks, tanks, crew and cargo room, waste heat, radiators, shield over `shell_m2` or the build's crew rooms), a build's `totals`, and with `legs` the propellant for them (`refuel`, `reserve`: default the ship's). Every figure is its block's.

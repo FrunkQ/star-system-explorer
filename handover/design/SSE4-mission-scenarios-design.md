@@ -1,6 +1,6 @@
 # SSE4: mission scenarios, how many flights it takes (track MS)
 
-Status: **proposed 28 Dec 2026**, not yet accepted. Thread "Plan colony missions to Mars and Moon". MS1 is built on its branch (28 Dec); MS2 to MS4 are not started. Checked against main at `23e9c1ae` and the Starship to Mars pack at `9aa592246`.
+Status: **proposed 28 Dec 2026**, not yet accepted. Thread "Plan colony missions to Mars and Moon". MS1 to MS3 are built on their branch (28 Dec); MS4 is not started. Checked against main at `23e9c1ae` and the Starship to Mars pack at `9aa592246`.
 
 Alex, 28 Dec 2026 10:47 UTC (cmsg_01GfHXPYo5jriztTyorb19BHN7h3EkyTwsT98zWZwHLnuv): "how many rocket flights to get a manned colony on Mars - all the fuel runs, robots assembling base first before humans... a "likley scenario" that can be summarised on teh first screen - one of a bunch of scenarios - same to moon, etc. Overview screen shows the number of vessesls, etc and fuel used and the mission plan to accomplish with tmimngs (baring in mind Mars ordbit) ... we can let spaceX fiddlew witrh teh figures but this may be a quick way to test scanrios before real analysis".
 
@@ -32,7 +32,8 @@ It opens from the pack's own offer on the front page (`introduction.opens`) and 
 | `answer`, `about` | the plan as a sentence, with `{launches}` and `{people}` filled in by the count; what it is |
 | `from`, `to`, `base` | the worlds, and the base's construct id |
 | `steps[]`, `home[]` | words, and the `id` its flights carry (a launch row's `step`, a stop's `journey_id`) |
-| `figures[]` (MS2, not in the record yet) | the inputs a person may change, each with value, unit, range, mark and source |
+| `plan` on a step | the figures it is worked out from: the day it starts, each kind of ship (weights, exhaust, pushes, landing, climb, what it tows, when it leaves and lands) and the stores (tank, a tanker's load, share boiled away in a day, dates) |
+| `figures[]` | the inputs a person may change, each with name, unit, range, mark, where it is from, and `moves`: the places in the plans it sets. Its value is read from the first of them, never typed twice; the others keep their ratio to it |
 
 A record is refused if its answer types a number of launches instead of asking for it. Ids sit in the pack's own namespace (`fan.…`), as the store checks. The campaign holds the Solar System under its own address, so the screen finds the two worlds by name.
 
@@ -57,6 +58,8 @@ The Starship pack's rows and logs now say what each launch is for and which step
 
 ## 5. Working out a changed scenario
 
+Built in MS2: the kernel op `fleet_plan` (`crates/sse-nav/src/fleet.rs`) books the flights and runs blocks for every sum (`sse.ship.mass_ratio`, `sse.ship.stage_dv`, `sse.ship.boiled_away`). It answers with ships, tankers and stores by date, not with logs; writing those logs is MS4. The pack's script writes each step's `plan`, and a kernel test holds the op to the pack's own flights: 193 and 334 launches, each tanker and store, fuel within 2 t. A plan nobody has changed is still counted from its logs. A plan with no logs, such as the Moon's, is worked out. The table is the list as first proposed.
+
 | Need | Have | To build |
 |---|---|---|
 | Windows and roads | NAV's Lambert courses | an arrival that brakes in the air: NAV counts a braking burn at Mars, so its best date is not Starship's |
@@ -71,7 +74,7 @@ New physics arrives only as blocks in a flow, so the tanker and fuel sums are ne
 
 - Mars windows other than the pack's come from average orbits (within 0.02 km/s of the pack's pushes on its four windows), not from NAV.
 - Landing fuel is scaled by weight from the pack's landings, not flown again.
-- The Moon plan is our sketch. Pushes: 3.13 km/s out, 0.90 into Moon orbit, 2.00 down, 1.90 back up, 0.90 home. They are round figures and need sources before they ship. The lander's 106.6 t is the craft pack's guess.
+- The Moon plan was our sketch; MS3 replaces it with sourced pushes and 79 launches. The mock-up had: Pushes: 3.13 km/s out, 0.90 into Moon orbit, 2.00 down, 1.90 back up, 0.90 home. They are round figures and need sources before they ship. The lander's 106.6 t is the craft pack's guess.
 - The all-V4 plan is a sketch too: the same tonnes in fewer, bigger ships.
 
 ## 7. Packages
@@ -80,7 +83,7 @@ New physics arrives only as blocks in a flow, so the tanker and fuel sums are ne
 |---|---|---|
 | MS1 | the record, the count over logs (`ui-contract/src/scenario.ts`, a look-up over records as Roll call is, so no kernel op), and the screen reading the Starship pack; nothing can be changed yet | the Starship pack on main |
 | MS2 | the blocks of section 5 and changing the figures; the pack's own numbers must come back out unchanged | MS1, a block lane turn |
-| MS3 | the Moon scenario, with sourced pushes and flown logs | MS2 |
+| MS3 | the Moon scenario, with sourced pushes (built; its flown logs go with MS4) | MS2 |
 | MS4 | "Fly it": a changed plan put on the map; make your own, by hand or with Orac | MS2 |
 
 Checks: MS1's count gives 334, 32,443 and 6,480 on the pack; MS2 gives 193 and 334 from the record alone. Each check is first seen to fail with its rule removed.

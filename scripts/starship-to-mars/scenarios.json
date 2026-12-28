@@ -26,7 +26,203 @@
     "about": "Eight go home and four stay on. The ship's fuel is made from Mars's air and ice."
    }
   ],
-  "base": "stm-arcadia-base"
+  "base": "stm-arcadia-base",
+  "figures": [
+   {
+    "id": "cargo",
+    "name": "Cargo on each ship",
+    "unit": "t",
+    "least": 10,
+    "most": 200,
+    "by": 5,
+    "mark": "planned",
+    "why": "SpaceX gives the third Starship 100 t to the ground.",
+    "moves": [
+     "machines-2028.fleets.0.ship.load_t",
+     "people-2031.fleets.0.ship.load_t"
+    ]
+   },
+   {
+    "id": "tanker",
+    "name": "Fuel one tanker brings",
+    "unit": "t",
+    "least": 25,
+    "most": 250,
+    "by": 5,
+    "mark": "planned",
+    "why": "SpaceX's 100 t to orbit, carried as fuel.",
+    "moves": [
+     "machines-2028.stores.tanker_load_t",
+     "people-2031.stores.tanker_load_t"
+    ]
+   },
+   {
+    "id": "boil",
+    "name": "Boiled away in a day",
+    "unit": "%",
+    "least": 0.01,
+    "most": 3,
+    "by": 0.01,
+    "mark": "estimated",
+    "why": "NASA and ULA give under 0.1% of the tank for a simple wrapped store. Bare steel would lose about 2%.",
+    "moves": [
+     "machines-2028.stores.boils_pct_day",
+     "people-2031.stores.boils_pct_day"
+    ]
+   },
+   {
+    "id": "landing",
+    "name": "Fuel to land with 100 t",
+    "unit": "t",
+    "least": 20,
+    "most": 150,
+    "by": 1,
+    "mark": "worked",
+    "why": "As the app flies the landing. A lighter ship takes less, in step with its weight.",
+    "moves": [
+     "machines-2028.fleets.0.ship.landing.fuel_t",
+     "people-2031.fleets.0.ship.landing.fuel_t",
+     "people-2031.fleets.1.ship.landing.fuel_t"
+    ]
+   },
+   {
+    "id": "empty",
+    "name": "A ship's empty weight",
+    "unit": "t",
+    "least": 80,
+    "most": 200,
+    "by": 0.1,
+    "mark": "estimated",
+    "why": "From Jonathan McDowell's catalogue, with 5.6 t of our legs. SpaceX has not published it.",
+    "moves": [
+     "machines-2028.fleets.0.ship.dry_t",
+     "people-2031.fleets.0.ship.dry_t",
+     "people-2031.fleets.1.ship.dry_t",
+     "home-2033.fleets.0.ship.dry_t"
+    ]
+   },
+   {
+    "id": "exhaust",
+    "name": "Speed of the engines' exhaust",
+    "unit": "km/s",
+    "least": 3.2,
+    "most": 3.8,
+    "by": 0.01,
+    "mark": "estimated",
+    "why": "All six engines together, from unofficial figures. SpaceX has not published it.",
+    "moves": [
+     "machines-2028.fleets.0.ship.exhaust_km_s",
+     "people-2031.fleets.0.ship.exhaust_km_s",
+     "people-2031.fleets.1.ship.exhaust_km_s",
+     "home-2033.fleets.0.ship.exhaust_km_s"
+    ]
+   },
+   {
+    "id": "ships-2028",
+    "name": "Ships that go",
+    "unit": "",
+    "least": 1,
+    "most": 40,
+    "by": 1,
+    "mark": "planned",
+    "why": "SpaceX has spoken of five in its first window.",
+    "moves": [
+     "machines-2028.fleets.0.ship.count"
+    ]
+   },
+   {
+    "id": "stores-2028",
+    "name": "Fuel stores, at least",
+    "unit": "",
+    "least": 1,
+    "most": 20,
+    "by": 1,
+    "mark": "estimated",
+    "why": "More are added when these would run over.",
+    "moves": [
+     "machines-2028.stores.count"
+    ]
+   },
+   {
+    "id": "push-2028",
+    "name": "Push to leave for Mars",
+    "unit": "km/s",
+    "least": 3.4,
+    "most": 5,
+    "by": 0.01,
+    "mark": "worked",
+    "why": "From the crossing the app works out for these dates.",
+    "moves": [
+     "machines-2028.fleets.0.ship.push_km_s"
+    ]
+   },
+   {
+    "id": "ships-2031",
+    "name": "Cargo ships",
+    "unit": "",
+    "least": 1,
+    "most": 100,
+    "by": 1,
+    "mark": "planned",
+    "why": "SpaceX has spoken of about twenty ships in its second window; one of ours carries people.",
+    "moves": [
+     "people-2031.fleets.0.ship.count"
+    ]
+   },
+   {
+    "id": "crews-2031",
+    "name": "Ships with people",
+    "unit": "",
+    "least": 1,
+    "most": 20,
+    "by": 1,
+    "mark": "estimated",
+    "why": "One, to start with.",
+    "moves": [
+     "people-2031.fleets.1.ship.count"
+    ]
+   },
+   {
+    "id": "people-2031",
+    "name": "People on each",
+    "unit": "",
+    "least": 1,
+    "most": 100,
+    "by": 1,
+    "mark": "estimated",
+    "why": "Twelve in the first crew.",
+    "moves": [
+     "people-2031.fleets.1.people"
+    ]
+   },
+   {
+    "id": "stores-2031",
+    "name": "Fuel stores, at least",
+    "unit": "",
+    "least": 1,
+    "most": 40,
+    "by": 1,
+    "mark": "estimated",
+    "why": "More are added when these would run over.",
+    "moves": [
+     "people-2031.stores.count"
+    ]
+   },
+   {
+    "id": "push-2031",
+    "name": "Push to leave for Mars",
+    "unit": "km/s",
+    "least": 3.4,
+    "most": 5,
+    "by": 0.01,
+    "mark": "worked",
+    "why": "From the crossing the app works out for these dates.",
+    "moves": [
+     "people-2031.fleets.0.ship.push_km_s",
+     "people-2031.fleets.1.ship.push_km_s"
+    ]
+   }
+  ]
  },
  {
   "schema": "sse.scenario/1",
@@ -70,6 +266,516 @@
     "about": "Our own design: it needs less fuel, but stops in Earth orbit because it could never land."
    }
   ],
-  "base": "stm-arcadia-base"
+  "base": "stm-arcadia-base",
+  "figures": [
+   {
+    "id": "cargo",
+    "name": "Cargo on each ship",
+    "unit": "t",
+    "least": 10,
+    "most": 200,
+    "by": 5,
+    "mark": "planned",
+    "why": "SpaceX gives the third Starship 100 t to the ground.",
+    "moves": [
+     "machines-2028.fleets.0.ship.load_t",
+     "people-2031.fleets.0.ship.load_t"
+    ]
+   },
+   {
+    "id": "tanker",
+    "name": "Fuel one tanker brings",
+    "unit": "t",
+    "least": 25,
+    "most": 250,
+    "by": 5,
+    "mark": "planned",
+    "why": "SpaceX's 100 t to orbit, carried as fuel. The bigger tankers keep to twice as much.",
+    "moves": [
+     "machines-2028.stores.tanker_load_t",
+     "people-2031.stores.tanker_load_t",
+     "crew-2033.stores.tanker_load_t",
+     "cargo-2033.stores.tanker_load_t"
+    ]
+   },
+   {
+    "id": "boil",
+    "name": "Boiled away in a day",
+    "unit": "%",
+    "least": 0.01,
+    "most": 3,
+    "by": 0.01,
+    "mark": "estimated",
+    "why": "NASA and ULA give under 0.1% of the tank for a simple wrapped store. Bare steel would lose about 2%.",
+    "moves": [
+     "machines-2028.stores.boils_pct_day",
+     "people-2031.stores.boils_pct_day",
+     "crew-2033.stores.boils_pct_day",
+     "cargo-2033.stores.boils_pct_day"
+    ]
+   },
+   {
+    "id": "landing",
+    "name": "Fuel to land with 100 t",
+    "unit": "t",
+    "least": 20,
+    "most": 150,
+    "by": 1,
+    "mark": "worked",
+    "why": "As the app flies the landing. A lighter ship takes less, in step with its weight.",
+    "moves": [
+     "machines-2028.fleets.0.ship.landing.fuel_t",
+     "people-2031.fleets.0.ship.landing.fuel_t",
+     "people-2031.fleets.1.ship.landing.fuel_t",
+     "crew-2033.fleets.0.ship.landing.fuel_t",
+     "cargo-2033.fleets.0.ship.landing.fuel_t",
+     "cargo-2033.fleets.1.ship.landing.fuel_t"
+    ]
+   },
+   {
+    "id": "empty",
+    "name": "A ship's empty weight",
+    "unit": "t",
+    "least": 80,
+    "most": 200,
+    "by": 0.1,
+    "mark": "estimated",
+    "why": "From Jonathan McDowell's catalogue, with 5.6 t of our legs. SpaceX has not published it.",
+    "moves": [
+     "machines-2028.fleets.0.ship.dry_t",
+     "people-2031.fleets.0.ship.dry_t",
+     "people-2031.fleets.1.ship.dry_t",
+     "crew-2033.fleets.0.ship.dry_t",
+     "home-2033.fleets.0.ship.dry_t"
+    ]
+   },
+   {
+    "id": "exhaust",
+    "name": "Speed of the engines' exhaust",
+    "unit": "km/s",
+    "least": 3.2,
+    "most": 3.8,
+    "by": 0.01,
+    "mark": "estimated",
+    "why": "All six engines together, from unofficial figures. SpaceX has not published it.",
+    "moves": [
+     "machines-2028.fleets.0.ship.exhaust_km_s",
+     "people-2031.fleets.0.ship.exhaust_km_s",
+     "people-2031.fleets.1.ship.exhaust_km_s",
+     "crew-2033.fleets.0.ship.exhaust_km_s",
+     "cargo-2033.fleets.0.ship.exhaust_km_s",
+     "cargo-2033.fleets.1.ship.exhaust_km_s",
+     "home-2033.fleets.0.ship.exhaust_km_s",
+     "home-2035.fleets.0.ship.exhaust_km_s"
+    ]
+   },
+   {
+    "id": "ships-2028",
+    "name": "Ships that go",
+    "unit": "",
+    "least": 1,
+    "most": 40,
+    "by": 1,
+    "mark": "planned",
+    "why": "SpaceX has spoken of five in its first window.",
+    "moves": [
+     "machines-2028.fleets.0.ship.count"
+    ]
+   },
+   {
+    "id": "stores-2028",
+    "name": "Fuel stores, at least",
+    "unit": "",
+    "least": 1,
+    "most": 20,
+    "by": 1,
+    "mark": "estimated",
+    "why": "More are added when these would run over.",
+    "moves": [
+     "machines-2028.stores.count"
+    ]
+   },
+   {
+    "id": "push-2028",
+    "name": "Push to leave for Mars",
+    "unit": "km/s",
+    "least": 3.4,
+    "most": 5,
+    "by": 0.01,
+    "mark": "worked",
+    "why": "From the crossing the app works out for these dates.",
+    "moves": [
+     "machines-2028.fleets.0.ship.push_km_s"
+    ]
+   },
+   {
+    "id": "ships-2031",
+    "name": "Cargo ships",
+    "unit": "",
+    "least": 1,
+    "most": 100,
+    "by": 1,
+    "mark": "planned",
+    "why": "SpaceX has spoken of about twenty ships in its second window; one of ours carries people.",
+    "moves": [
+     "people-2031.fleets.0.ship.count"
+    ]
+   },
+   {
+    "id": "crews-2031",
+    "name": "Ships with people",
+    "unit": "",
+    "least": 1,
+    "most": 20,
+    "by": 1,
+    "mark": "estimated",
+    "why": "One, to start with.",
+    "moves": [
+     "people-2031.fleets.1.ship.count"
+    ]
+   },
+   {
+    "id": "people-2031",
+    "name": "People on each",
+    "unit": "",
+    "least": 1,
+    "most": 100,
+    "by": 1,
+    "mark": "estimated",
+    "why": "Twelve in the first crew.",
+    "moves": [
+     "people-2031.fleets.1.people"
+    ]
+   },
+   {
+    "id": "stores-2031",
+    "name": "Fuel stores, at least",
+    "unit": "",
+    "least": 1,
+    "most": 40,
+    "by": 1,
+    "mark": "estimated",
+    "why": "More are added when these would run over.",
+    "moves": [
+     "people-2031.stores.count"
+    ]
+   },
+   {
+    "id": "push-2031",
+    "name": "Push to leave for Mars",
+    "unit": "km/s",
+    "least": 3.4,
+    "most": 5,
+    "by": 0.01,
+    "mark": "worked",
+    "why": "From the crossing the app works out for these dates.",
+    "moves": [
+     "people-2031.fleets.0.ship.push_km_s",
+     "people-2031.fleets.1.ship.push_km_s"
+    ]
+   },
+   {
+    "id": "crews-2033",
+    "name": "Ships with people",
+    "unit": "",
+    "least": 1,
+    "most": 40,
+    "by": 1,
+    "mark": "estimated",
+    "why": "Two, on the quick road of 178 days.",
+    "moves": [
+     "crew-2033.fleets.0.ship.count"
+    ]
+   },
+   {
+    "id": "people-2033",
+    "name": "People on each",
+    "unit": "",
+    "least": 1,
+    "most": 100,
+    "by": 1,
+    "mark": "estimated",
+    "why": "Twenty-four on each.",
+    "moves": [
+     "crew-2033.fleets.0.people"
+    ]
+   },
+   {
+    "id": "push-crew-2033",
+    "name": "Push to leave for Mars",
+    "unit": "km/s",
+    "least": 3.4,
+    "most": 5,
+    "by": 0.01,
+    "mark": "worked",
+    "why": "From the crossing the app works out for these dates.",
+    "moves": [
+     "crew-2033.fleets.0.ship.push_km_s"
+    ]
+   },
+   {
+    "id": "ships-2033",
+    "name": "Bigger cargo ships",
+    "unit": "",
+    "least": 1,
+    "most": 150,
+    "by": 1,
+    "mark": "estimated",
+    "why": "SpaceX has spoken of about a hundred ships in its third window; this plan sends nineteen of these.",
+    "moves": [
+     "cargo-2033.fleets.0.ship.count"
+    ]
+   },
+   {
+    "id": "cargo-v4",
+    "name": "Cargo on each bigger ship",
+    "unit": "t",
+    "least": 20,
+    "most": 300,
+    "by": 5,
+    "mark": "planned",
+    "why": "SpaceX gives the fourth Starship 200 t.",
+    "moves": [
+     "cargo-2033.fleets.0.ship.load_t"
+    ]
+   },
+   {
+    "id": "stores-2033",
+    "name": "Fuel stores, at least",
+    "unit": "",
+    "least": 1,
+    "most": 60,
+    "by": 1,
+    "mark": "estimated",
+    "why": "More are added when these would run over.",
+    "moves": [
+     "cargo-2033.stores.count"
+    ]
+   },
+   {
+    "id": "push-2033",
+    "name": "Push to leave for Mars",
+    "unit": "km/s",
+    "least": 3.4,
+    "most": 5,
+    "by": 0.01,
+    "mark": "worked",
+    "why": "From the crossing the app works out for these dates.",
+    "moves": [
+     "cargo-2033.fleets.0.ship.push_km_s",
+     "cargo-2033.fleets.1.ship.push_km_s"
+    ]
+   }
+  ]
+ },
+ {
+  "schema": "sse.scenario/1",
+  "id": "fan.first-base-on-the-moon",
+  "name": "A first base on the Moon",
+  "answer": "{launches} launches to land {people} people on the Moon and start a base",
+  "about": "NASA's plan of October 2026, then our guess at what follows it. The lander is filled in Earth orbit, picks up the crew's Orion there, and pushes it to the Moon.",
+  "from": "u:sol/sys:sun/body:earth",
+  "to": "u:sol/sys:sun/body:earth/body:moon",
+  "steps": [
+   {
+    "id": "moon-trial",
+    "name": "A trial landing",
+    "about": "Nobody aboard. NASA asks for one before it trusts the lander with people. The day is ours."
+   },
+   {
+    "id": "moon-first",
+    "name": "The first two people land",
+    "about": "NASA aims for 2028. Two go down for several days, climb back to Orion on fuel the lander brought, and Orion takes them home. The lander stays in Moon orbit."
+   },
+   {
+    "id": "moon-machines",
+    "name": "Machines build the base",
+    "about": "Three landers with nobody aboard, one way: power, rooms and diggers. How many, and when, is ours."
+   },
+   {
+    "id": "moon-stay",
+    "name": "People come to stay a while",
+    "about": "Four people and 20 t of stores. Later crews can wait for a lander that is filled again in Moon orbit, which this plan does not count."
+   }
+  ],
+  "figures": [
+   {
+    "id": "cargo",
+    "name": "Cargo on each machine lander",
+    "unit": "t",
+    "least": 10,
+    "most": 200,
+    "by": 5,
+    "mark": "planned",
+    "why": "SpaceX has spoken of 100 t to the Moon's ground.",
+    "moves": [
+     "moon-machines.fleets.0.ship.load_t"
+    ]
+   },
+   {
+    "id": "tanker",
+    "name": "Fuel one tanker brings",
+    "unit": "t",
+    "least": 25,
+    "most": 250,
+    "by": 5,
+    "mark": "planned",
+    "why": "SpaceX's 100 t to orbit, carried as fuel.",
+    "moves": [
+     "moon-trial.stores.tanker_load_t",
+     "moon-first.stores.tanker_load_t",
+     "moon-machines.stores.tanker_load_t",
+     "moon-stay.stores.tanker_load_t"
+    ]
+   },
+   {
+    "id": "boil",
+    "name": "Boiled away in a day",
+    "unit": "%",
+    "least": 0.01,
+    "most": 3,
+    "by": 0.01,
+    "mark": "estimated",
+    "why": "NASA and ULA give under 0.1% of the tank for a simple wrapped store. Bare steel would lose about 2%.",
+    "moves": [
+     "moon-trial.stores.boils_pct_day",
+     "moon-first.stores.boils_pct_day",
+     "moon-machines.stores.boils_pct_day",
+     "moon-stay.stores.boils_pct_day"
+    ]
+   },
+   {
+    "id": "empty",
+    "name": "The lander's empty weight",
+    "unit": "t",
+    "least": 60,
+    "most": 200,
+    "by": 0.1,
+    "mark": "estimated",
+    "why": "Our guess: a Starship with no heat tiles or flaps, and long legs. Nobody has published it.",
+    "moves": [
+     "moon-trial.fleets.0.ship.dry_t",
+     "moon-first.fleets.0.ship.dry_t",
+     "moon-machines.fleets.0.ship.dry_t",
+     "moon-stay.fleets.0.ship.dry_t"
+    ]
+   },
+   {
+    "id": "exhaust",
+    "name": "Speed of the engines' exhaust",
+    "unit": "km/s",
+    "least": 3.2,
+    "most": 3.8,
+    "by": 0.01,
+    "mark": "estimated",
+    "why": "All six engines together, from unofficial figures. SpaceX has not published it.",
+    "moves": [
+     "moon-trial.fleets.0.ship.exhaust_km_s",
+     "moon-first.fleets.0.ship.exhaust_km_s",
+     "moon-machines.fleets.0.ship.exhaust_km_s",
+     "moon-stay.fleets.0.ship.exhaust_km_s"
+    ]
+   },
+   {
+    "id": "push",
+    "name": "Push from Earth orbit to Moon orbit",
+    "unit": "km/s",
+    "least": 3.6,
+    "most": 4.6,
+    "by": 0.01,
+    "mark": "worked",
+    "why": "3.11 km/s to leave Earth orbit, and about 0.9 to stop in low Moon orbit (Whitley and Martinez 2016, NASA).",
+    "moves": [
+     "moon-trial.fleets.0.ship.push_km_s",
+     "moon-first.fleets.0.ship.push_km_s",
+     "moon-machines.fleets.0.ship.push_km_s",
+     "moon-stay.fleets.0.ship.push_km_s"
+    ]
+   },
+   {
+    "id": "down",
+    "name": "Push to land, and to climb again",
+    "unit": "km/s",
+    "least": 1.7,
+    "most": 2.6,
+    "by": 0.01,
+    "mark": "estimated",
+    "why": "About 2 km/s each way, a round figure from the same study. There is no air to help.",
+    "moves": [
+     "moon-trial.fleets.0.ship.landing.push_km_s",
+     "moon-first.fleets.0.ship.landing.push_km_s",
+     "moon-machines.fleets.0.ship.landing.push_km_s",
+     "moon-stay.fleets.0.ship.landing.push_km_s",
+     "moon-first.fleets.0.ship.climb.push_km_s",
+     "moon-stay.fleets.0.ship.climb.push_km_s"
+    ]
+   },
+   {
+    "id": "orion",
+    "name": "Weight of the crew's Orion",
+    "unit": "t",
+    "least": 10,
+    "most": 60,
+    "by": 0.5,
+    "mark": "planned",
+    "why": "Its published weight, less the escape tower it drops on the way up.",
+    "moves": [
+     "moon-first.fleets.0.ship.tows_t",
+     "moon-stay.fleets.0.ship.tows_t"
+    ]
+   },
+   {
+    "id": "landers",
+    "name": "Machine landers",
+    "unit": "",
+    "least": 1,
+    "most": 40,
+    "by": 1,
+    "mark": "estimated",
+    "why": "Three, as a start.",
+    "moves": [
+     "moon-machines.fleets.0.ship.count"
+    ]
+   },
+   {
+    "id": "stores",
+    "name": "Fuel stores, at least",
+    "unit": "",
+    "least": 1,
+    "most": 20,
+    "by": 1,
+    "mark": "estimated",
+    "why": "More are added when these would run over.",
+    "moves": [
+     "moon-machines.stores.count"
+    ]
+   },
+   {
+    "id": "people",
+    "name": "People in the lander",
+    "unit": "",
+    "least": 1,
+    "most": 20,
+    "by": 1,
+    "mark": "estimated",
+    "why": "Orion carries four.",
+    "moves": [
+     "moon-stay.fleets.0.people"
+    ]
+   },
+   {
+    "id": "load",
+    "name": "Cargo that comes with them",
+    "unit": "t",
+    "least": 1,
+    "most": 100,
+    "by": 1,
+    "mark": "estimated",
+    "why": "Stores for a stay.",
+    "moves": [
+     "moon-stay.fleets.0.ship.load_t"
+    ]
+   }
+  ]
  }
 ]

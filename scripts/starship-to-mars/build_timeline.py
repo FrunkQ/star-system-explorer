@@ -135,6 +135,8 @@ def orbit(body, low_km, i=0.0, node=0.0, m0=0.0):
 
 
 ALL, LAUNCHES = [], []
+# Each step's plan as figures the app can work out again (`fleet_plan`), written from the same numbers the logs are.
+PLANS = {}
 # The step of the plan being written: every launch and stop made while it is set belongs to it (`journey_id` on a stop).
 STEP = {"now": None}
 
@@ -402,8 +404,36 @@ def window(tag, camp, fleet, names):
         camp.ships.append((at(lv), fly, need))
         made.append(s)
     n = camp.run()
+    PLANS[STEP["now"]] = step_plan(camp, fleet)
     FACTS[tag] = {"ships": len(fleet), "tanker_flights": n, "boiled_t": round(camp.lost), "propellant_t": round(sum(needs)), "days": round((camp.end - camp.start) / DAY), "tanker_load_t": camp.load, "depots": len(camp.depots), "tankers": len(camp.tankers), "pads": len(camp.pads)}
     return made
+
+
+KINDS = {"ship": "Cargo ships", "crew": "Crew ships", "mars-ship": "Mars-only ships (our design)", "v4": "Bigger cargo ships (fourth Starship)"}
+
+
+def step_plan(camp, fleet):
+    """A window as figures: its ships by kind, its depots and its tankers, in days from its first depot's launch."""
+    starts = min(d.pieces[0]["from_s"] for d in camp.depots)
+    day = lambda t: round((at(t) - starts) / DAY, 4)  # noqa: E731
+    fleets = []
+    for kind in dict.fromkeys(f[0] for f in fleet):
+        mine = [f for f in fleet if f[0] == kind]
+        dry, load, isp = built(kind)
+        gap = lambda k: round((at(mine[1][k]) - at(mine[0][k])) / DAY, 4) if len(mine) > 1 else 1  # noqa: E731
+        fleets.append({"name": KINDS[kind], "people": mine[0][5], "lands_day": day(mine[0][2]), "lands_every_days": gap(2),
+                       "ship": {"count": len(mine), "dry_t": dry, "load_t": load, "exhaust_km_s": round(isp * G0, 6), "push_km_s": mine[0][3], "fix_km_s": FIX_KM_S, "tank_t": V4_TANKFUL if kind == "v4" else TANKFUL,
+                                "landing": {"fuel_t": LAND[kind], "load_t": load, "spare": round(SPARE - 1, 6)}, "leaves_day": day(mine[0][1]), "every_days": gap(1)}})
+    return {"starts_s": starts, "up_days_before": WAIT[0] + 1, "fleets": fleets,
+            "stores": {"count": len(camp.depots), "holds_t": camp.tank, "tanker_load_t": camp.load, "boils_pct_day": BOIL * 100, "from_day": day(camp.start), "to_day": day(camp.end),
+                       "after_launch_days": round(7 * HOUR / DAY, 6), "fill_days_before": WAIT[0], "first_fill_days_before": WAIT[1]}}
+
+
+def home_plan(kind, name, people, go, back):
+    """A trip home as figures: one ship filled at the base, with nothing in orbit to fill it."""
+    dry, _, isp = built(kind)
+    return {"starts_s": at(go), "up_days_before": 0, "fleets": [{"name": name, "people": people, "lands_day": round((at(back) - at(go)) / DAY, 4), "lands_every_days": 1,
+            "ship": {"count": 1, "dry_t": dry, "load_t": HOME_CARGO, "exhaust_km_s": round(isp * G0, 6), "push_km_s": HOME_KM_S, "kept_t": HOME_KEEP, "tank_t": TANKFUL}}]}
 
 
 def schedule():
@@ -441,6 +471,7 @@ def schedule():
     crew.burn(go, HOME_KM_S, need - HOME_KEEP, "raptor-3-sea and raptor-3-vacuum", "off the ground and straight on for Earth")
     crew.climb(go, OURS, "one stage all the way: Mars pulls about a third as hard as Earth").fly(go + 9 * MINUTE, orbit(MARS, 200, 40.0), OURS, "once round Mars, to line up").go(go + 2 * HOUR, EARTH, at("2033-09-02 15:00") - 40 * MINUTE)
     crew.land("2033-09-02 15:00", EARTH, LOUISIANA[0], OURS, "meets the air at about 11.8 km/s, half as fast again as from orbit", 25 * MINUTE)
+    PLANS["home-2033"] = home_plan("ship", "The first crew ship", 8, go, "2033-09-02 15:00")
     crew.stop("2033-09-02 15:00", "arrive", "eight people and 20 t of Mars", duration_s=at("2033-09-02 15:00") - go)
 
     # Spring 2033. People go the quick way, which needs a steep orbit; cargo takes the slow one from an easy orbit.
@@ -473,6 +504,7 @@ def schedule():
     ours.event("2035-11-21 15:00", "entry", OURS, "one dip through the top of the air to slow into orbit, not to land")
     ours.fly("2035-11-21 15:10", orbit(EARTH, 300, 29.7), OURS, "in orbit, to be filled and go again")
     ours.stop("2035-11-21 16:00", "arrive", "20 t of Mars, to be taken down by another ship", duration_s=at("2035-11-21 15:10") - go)
+    PLANS["home-2035"] = home_plan("mars-ship", "The Mars-only ship", 0, go, "2035-11-21 15:10")
     FACTS["home"] = {"ship_t": home("ship"), "mars_ship_t": home("mars-ship"), "out_ship_t": outbound("ship", 3.56)[0], "out_v4_t": outbound("v4", 3.56)[0], "out_mars_ship_t": outbound("mars-ship", 3.56)[0]}
     windows = [FACTS[k] for k in ("2028", "2031", "2033-crew", "2033")]
     FACTS["depot"] = {"lagged_boiled_t": sum(w["boiled_t"] for w in windows), "tanker_flights": sum(w["tanker_flights"] for w in windows),
@@ -509,6 +541,48 @@ def crews(by_name):
     return people, aboard
 
 
+# The Moon. Its flights are not in the timeline: the app works them out from these figures (track MS, MS3).
+MOON_DRY = 106.6  # the craft pack's Moon lander with nothing aboard, our guess
+ORION_T = 26.5  # Orion as launched, less its escape tower
+MOON_KM = 384400.0
+# From a depot's orbit onto an ellipse that reaches the Moon; then into and out of low Moon orbit, and between that and
+# the ground, each way, as round figures: Whitley and Martinez 2016, https://ntrs.nasa.gov/citations/20150019648 .
+MOON_OUT = math.sqrt(MU[EARTH]) * (math.sqrt(2 / (RADIUS_KM[EARTH] + 300) - 2 / (RADIUS_KM[EARTH] + 300 + MOON_KM)) - math.sqrt(1 / (RADIUS_KM[EARTH] + 300)))
+MOON_STOP, MOON_DOWN = 0.9, 2.0
+
+
+def moon_plan(start, leaves, landers, load, people=0, orion=False, stores=1, every=14):
+    """One step to the Moon: landers filled in low Earth orbit. With people it pushes their Orion along, and brings the
+    fuel to climb back up to it."""
+    day = round((at(leaves) - at(start)) / DAY, 4)
+    ship = {"count": landers, "dry_t": MOON_DRY, "load_t": load, "exhaust_km_s": round(SHIP_S * G0, 6), "push_km_s": round(MOON_OUT + MOON_STOP, 2), "fix_km_s": FIX_KM_S, "tank_t": TANKFUL,
+            "landing": {"push_km_s": MOON_DOWN, "spare": round(SPARE - 1, 6)}, "leaves_day": day, "every_days": every,
+            **({"climb": {"push_km_s": MOON_DOWN, "load_t": 5.0}, "tows_t": ORION_T} if orion else {})}
+    fleets = [{"name": "Moon landers with people" if people else "Moon landers", "people": people, "lands_day": day + 6, "lands_every_days": every, "ship": ship}]
+    if orion:
+        fleets.append({"name": "Orion, on NASA's own rocket", "people": 0, "stays_up": True, "lands_day": day + 6, "lands_every_days": every, "ship": {"count": landers, "dry_t": ORION_T, "load_t": 0, "exhaust_km_s": 3.1, "push_km_s": 0, "tank_t": 9, "leaves_day": day, "every_days": every}})
+    return {"starts_s": at(start), "up_days_before": WAIT[0] + 1, "fleets": fleets,
+            "stores": {"count": stores, "holds_t": TANKFUL, "tanker_load_t": TANKER_LOAD, "boils_pct_day": BOIL * 100, "from_day": 10, "to_day": day - 4, "after_launch_days": round(7 * HOUR / DAY, 6),
+                       "fill_days_before": WAIT[0], "first_fill_days_before": WAIT[1]}}
+
+
+def moon():
+    PLANS["moon-trial"] = moon_plan("2028-03-01", "2028-06-10", 1, 0)
+    PLANS["moon-first"] = moon_plan("2028-08-15", "2028-12-02", 1, 5, 2, True)
+    PLANS["moon-machines"] = moon_plan("2029-02-01", "2029-06-15", 3, 100.0, stores=2)
+    PLANS["moon-stay"] = moon_plan("2029-12-01", "2030-04-10", 1, 20, 4, True)
+
+
+def scenarios():
+    """The plan as scenarios for the first screen (track MS): the words, each step with its figures. The app counts the
+    flights, and works the plan out again when somebody changes a figure."""
+    out = json.loads((Path(__file__).resolve().parent / "scenarios.json").read_text(encoding="utf-8"))
+    for sc in out:
+        for step in sc["steps"] + sc.get("home", []):
+            step["plan"] = PLANS[step["id"]]
+    return out
+
+
 # --- the pack ---------------------------------------------------------------------------------------------------------
 
 SIZES = {"mars-cargo-v4": (61.0, 17.3), "tanker-v4": (61.0, 17.3), "depot-v4": (61.0, 9.0), "booster-v4": (81.0, 9.0), "stack-v4": (142.0, 17.3), "mars-cargo": (52.1, 17.3), "mars-crew": (52.1, 17.3), "ship": (52.1, 17.3), "ship-crew": (52.1, 17.3), "tanker": (52.1, 17.3), "depot": (52.1, 9.0), "mars-ship": (52.1, 12.0), "booster": (72.3, 9.0), "stack": (124.4, 17.3), "arcadia-base": (12.0, 90.0)}
@@ -532,8 +606,10 @@ def dump(doc):
 def build():
     ALL.clear()
     LAUNCHES.clear()
+    PLANS.clear()
     STEP["now"] = None
     schedule()
+    moon()
     assert len({c.id for c in ALL}) == len(ALL)
     rows, drawn, index, files = [], {}, [], {}
     for c in sorted(ALL, key=lambda c: (c.pieces[0]["from_s"], c.id)):
@@ -574,8 +650,7 @@ def build():
             "notice": {"text": NOTICE}, "credits": CREDITS,
             "dates": {"count_from": "present", "about": "Every date in this pack is whole seconds from J2000.0 (2000 January 1, 12:00); the universe's present is J2000.0."},
             "crews": "crews.json", "calendar": calendar,
-            # The plan as scenarios for the first screen (track MS): words and step ids only; the app counts the flights.
-            "scenarios": json.loads((Path(__file__).resolve().parent / "scenarios.json").read_text(encoding="utf-8")),
+            "scenarios": scenarios(),
             "files": {"catalogue": "catalogue.json", "logs": "logs/", "crews": "crews.json", "craft_designs": "craft-designs.json"},
         }},
     }

@@ -41,6 +41,10 @@ SpaceX's published plan for Mars, flown as a dated schedule on the real Solar Sy
 
 Each launch in `catalogue.json` says what it was for (`purpose`: tanker, store, cargo, crew or test), its step of the plan (`step`) and the craft it sent up (`construct`). Every `stop` in a log carries the same step in `journey_id`, with `home-2033` and `home-2035` for the two trips back. What boils away in a depot is a `vent` stop just before each ship draws on it. Count launches from the catalogue, because a ship and its booster each log one, and count only one side of each transfer.
 
+## Trying other figures
+
+Mission scenarios (in the app's list for the Solar System) opens on these plans. Each step carries the figures it was worked out from: weights, exhaust, pushes, what a tanker brings, what boils away. Move one and the app works the launches out again; the pack is not changed. The Moon plan's pushes are round figures from Whitley and Martinez 2016 (https://ntrs.nasa.gov/citations/20150019648), and its first landings follow NASA's page of October 2026 (https://www.nasa.gov/missions/artemis/nasa-partners-accelerate-lander-development-for-2028-moon-missions/). What follows them is our guess.
+
 ## Where it differs from what SpaceX has said
 
 - **Legs.** A SpaceX spokesman has said the very first ships may land with none, on the skirt. We give every one legs.
@@ -53,7 +57,7 @@ Each launch in `catalogue.json` says what it was for (`purpose`: tanker, store, 
 
 ## Not here
 
-- The Moon. Artemis comes before Mars in SpaceX's own order; this pack tells only the Mars story. The Moon lander is in the craft pack.
+- Flights to the Moon on the map. "A first base on the Moon" is a plan on the Mission scenarios screen: the app works its launches out, and nothing flies it yet. The Moon lander is in the craft pack.
 - Real people. The crews are seats, not names.
 - Money. Every flight keeps its days, tonnes, propellant and where that came from (`stop` and `burn` events in each log), so that a later economics engine can read them.
 - Pressing a button to move propellant between two docked ships. The schedule books each transfer at one instant; the app is gaining the button separately.

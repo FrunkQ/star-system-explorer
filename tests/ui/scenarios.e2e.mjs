@@ -1,6 +1,6 @@
-// Mission scenarios (MS1) in a real browser, against the built shell: the Starship to Mars pack added over the Solar
+// Mission scenarios (MS1, MS2) in a real browser, against the built shell: the Starship to Mars pack added over the Solar
 // System offers itself on the front page, its offer opens the screen, and the totals, the distance curve and the dates
-// are there; on a phone nothing runs off the side. Usage: node tests/ui/scenarios.e2e.mjs [--screens <dir>]
+// are there; a figure moved works the plan out again; on a phone nothing runs off the side. Usage: node tests/ui/scenarios.e2e.mjs [--screens <dir>]
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -43,6 +43,33 @@ try {
   assert.deepEqual([await figure("ships"), await figure("tankers"), await figure("poured"), await figure("people")], ["25", "158", "14,220 t", "August 2031"]);
   await shot(page, "1-first-people");
 
+  // A figure moved works the flights out again, says what the pack had, and goes back to it.
+  const slider = page.locator('[data-figure="tanker"] input');
+  await page.locator('[data-figure="tanker"] [data-figure-moves]').waitFor({ timeout: 30000 });
+  await slider.fill("200");
+  await page.locator("[data-scenario-changed]").waitFor({ timeout: 30000 });
+  assert.match(await page.locator("[data-scenario-changed]").innerText(), /where the pack has 193/);
+  assert.equal(await figure("tankers"), "86", "14,220 t needs 71 at least; the rest is what boils away and what is left in each store");
+  assert.equal(await figure("ships"), "25");
+  await page.evaluate(() => globalThis.sse.drive("scenario_set", { figure: "cargo", value: 150 }));
+  await page.locator("[data-scenario-warnings]").waitFor({ timeout: 30000 });
+  await page.locator('[data-figure="cargo"] [data-figure-moves]').waitFor({ timeout: 30000 });
+  await shot(page, "4-changed");
+  await page.locator("[data-scenario-figures]").scrollIntoViewIfNeeded();
+  await shot(page, "5-figures");
+  await page.locator("[data-scenario-reset]").click();
+  await page.locator("[data-scenario-changed]").waitFor({ state: "detached" });
+  assert.equal(await answer.innerText(), "193 launches to put the first 12 people on Mars");
+  const refused = await page.evaluate(() => globalThis.sse.drive("scenario_set", { figure: "nothing", value: 1 }));
+  assert.match(JSON.stringify(refused), /no figure called nothing/);
+
+  // The Moon plan has no flights in the pack: it is worked out from its figures, and says so.
+  await page.locator('[data-scenario-pick="fan.first-base-on-the-moon"]').click();
+  await page.locator("[data-scenario-plan]:not([data-distances='0'])").waitFor({ timeout: 30000 });
+  assert.match(await answer.innerText(), /^\d+ launches to land 6 people on the Moon and start a base$/);
+  assert.match(await page.locator(".scenarios .foot").innerText(), /no ship on the map flies this plan yet/);
+  await shot(page, "7-moon");
+
   // The other plan, and a press on a date moves the date in view.
   await page.locator('[data-scenario-pick="fan.growing-mars-base"]').click();
   assert.match(await answer.innerText(), /^334 launches/);
@@ -57,6 +84,8 @@ try {
   await go(page, "scenarios");
   assert.match(await answer.innerText(), /^334 launches/);
 
+  await page.evaluate(() => globalThis.sse.drive("theme"));
+  await shot(page, "6-dark");
   await page.setViewportSize({ width: 390, height: 844 });
   await shot(page, "3-phone");
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing runs off a phone's side");

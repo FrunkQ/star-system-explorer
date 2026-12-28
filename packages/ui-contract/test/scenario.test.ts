@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { bundlePack } from "../src/pack-bundle.ts";
 import { GREGORIAN, formatDate } from "../src/calendar.ts";
-import { apart, checkScenario, countScenario, packScenarios, worldHere, type Scenario } from "../src/scenario.ts";
+import { apart, canChange, changedScenario, checkScenario, countPlanned, countScenario, fitFigure, packFigure, packScenarios, planWarnings, scenarioSummary, worldHere, type Scenario } from "../src/scenario.ts";
 import type { OrbitPlaced } from "../src/orbits.ts";
 
 const HOME = "u:k/sys:1/body:3";
@@ -92,4 +92,48 @@ test("the Starship to Mars plans come out at the totals its own script works out
   const totals = (c: typeof first) => [c!.all.launches, c!.all.tankers, c!.all.stores, c!.all.ships, c!.all.people.length, ...[c!.all.poured_t, c!.all.boiled_t, c!.all.landed_t].map(Math.round)];
   assert.deepEqual(totals(first), [193, 158, 10, 25, 12, 14220, 746, 2460]);
   assert.deepEqual(totals(growing), [334, 266, 21, 47, 60, 32443, 1575, 6480]);
+});
+
+const starshipScenarios = (): Scenario[] => JSON.parse(readFileSync(new URL("../../../store-packs/starship-to-mars/pack.json", import.meta.url), "utf8")).provides.other.scenarios;
+
+test("a changed figure moves every number it names, in step, and never the pack's own", () => {
+  const [sc] = starshipScenarios();
+  const was = JSON.stringify(sc);
+  assert.ok(canChange(sc!));
+  const f = sc!.figures!.find((x) => x.id === "landing")!;
+  assert.equal(packFigure(sc!, f), 55);
+  const out = changedScenario(sc!, { landing: 110, "ships-2028": 8 });
+  assert.equal(out.steps[0]!.plan!.fleets[0]!.ship.landing!.fuel_t, 110);
+  assert.equal(out.steps[1]!.plan!.fleets[1]!.ship.landing!.fuel_t, 76, "the crew ship's 38 t doubles with it");
+  assert.equal(out.steps[0]!.plan!.fleets[0]!.ship.count, 8);
+  assert.equal(JSON.stringify(sc), was);
+  const boil = sc!.figures!.find((x) => x.id === "boil")!;
+  assert.deepEqual([fitFigure(boil, 0.1234), fitFigure(boil, -1), fitFigure(boil, 99)], [0.12, 0.01, 3]);
+});
+
+test("a figure that names no number of the plan, or has no known mark, is refused", () => {
+  const [sc] = starshipScenarios();
+  const wrong = (over: object) => checkScenario({ ...sc, figures: [{ ...sc!.figures![0], ...over }] });
+  assert.deepEqual(checkScenario(sc), []);
+  assert.match(wrong({ moves: ["machines-2028.fleets.0.ship.nothing"] }).join(), /no number above zero/);
+  assert.match(wrong({ moves: ["machines-2028.fleets.0.constructor.length"] }).join(), /no number above zero/);
+  assert.match(wrong({ mark: "sure" }).join(), /mark is one of/);
+  assert.match(wrong({ least: 5, most: 5 }).join(), /least first/);
+});
+
+test("a plan worked out is counted as its flights are, people home and all", () => {
+  const [sc] = starshipScenarios();
+  const answer = (n: number, tankers: number, stores: number, poured_t: number, landed_t: number, fleets: number) =>
+    ({ ships: Array.from({ length: fleets }, () => ({ need_t: 1700, push_t: 0, fix_t: 0, landing_t: 0, too_much: true })), poured_t, landed_t, ship_launches: n, tankers, stores, taken_up_t: 0, boiled_t: 0, fullest_t: 0 });
+  const answers = [answer(5, 33, 3, 2860, 500, 1), answer(20, 125, 7, 11360, 1960, 2), answer(1, 0, 0, 796.5, 20, 1)];
+  const c = countPlanned(sc!, answers);
+  assert.deepEqual([c.all.launches, c.all.ships, c.all.people.length, c.all.landed_t], [193, 25, 12, 2460]);
+  assert.deepEqual(c.at_base.map((p) => p.people), [12, 4]);
+  assert.deepEqual([c.home[0]!.made_t, c.home[0]!.launches], [796.5, 0]);
+  // The same days as the pack's own flights, which the script wrote from the same schedule.
+  const files = (f: string) => JSON.parse(readFileSync(new URL(`../../../store-packs/starship-to-mars/logs/${f}.json`, import.meta.url), "utf8"));
+  const left = files("stm-2028-ship-5").events.find((e: { type?: string }) => e.type === "depart").at_s;
+  assert.ok(Math.abs(c.steps[0]!.crossings[4]!.leave_s - left) < 60, "to the minute");
+  assert.equal(planWarnings(sc!, answers, (t) => `${t} t`).length, 4, "every fleet's tanks are too small here");
+  assert.equal(scenarioSummary(sc!, c, GREGORIAN, () => "Mars").answer, "193 launches to put the first 12 people on Mars");
 });

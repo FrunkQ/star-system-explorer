@@ -167,6 +167,9 @@ export interface ScreenSeat {
   publishSend(release: boolean): Promise<Ran>;
   publishRelease(): Promise<Ran>;
   publishClose(): void;
+  /** Set one figure of the plan open on Mission scenarios, or put it (or all of them) back; why not, in words. */
+  scenarioSet(figure: string, value: number): Ran;
+  scenarioReset(figure?: string): Ran;
 }
 
 /** An argument's type. A list of words is a choice of one of them. */
@@ -452,6 +455,14 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   },
   { id: "publish_release", words: "Release what was sent privately: every file public in one act, or none.", args: [], why: (s) => (s.publishing ? null : "Open Publish to Explorers first"), run: (s) => s.publishRelease() },
   { id: "publish_close", words: "Close the Publish sheet.", args: [], run: (s) => s.publishClose() },
+  // Mission scenarios (MS2): trying a figure changes nothing in the pack or the campaign.
+  {
+    id: "scenario_set",
+    words: "Try another figure in the plan open on Mission scenarios, and work the flights out again.",
+    args: [text("figure", "The figure's id, as the pack's scenario names it (cargo, tanker, ships-2028)."), { name: "value", kind: "number", words: "Its new value, in the figure's own unit; kept inside its limits." }],
+    run: (s, a) => s.scenarioSet(str(a, "figure"), a.value as number),
+  },
+  { id: "scenario_reset", words: "Put a figure of the plan open on Mission scenarios back to the pack's own, or all of them.", args: [text("figure", "The figure's id; left out: every one.", { optional: true })], run: (s, a) => s.scenarioReset(opt(a, "figure")) },
   // Changes.
   {
     id: "undo",

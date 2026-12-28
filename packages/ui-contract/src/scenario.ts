@@ -9,12 +9,15 @@
 //   log one, and so does a ship leaving Mars;
 // - every transfer is logged on both sides, so one side is read: fuel poured is the ship's `refuel` from a store, fuel
 //   taken up is the store's `load`, cargo landed is the ship's `unload` after it arrives.
+import { constant } from "./sheet.ts";
 import type { Json } from "./json.ts";
 import { keyOf, kindOf } from "./address.ts";
 import { heldFiles } from "./pack-bundle.ts";
-import { parseDate, type Calendar } from "./calendar.ts";
+import { dateOf, parseDate, type Calendar } from "./calendar.ts";
+import { sayNumber } from "./figures.ts";
 import { sourceFromCrews, type RollStay } from "./rollcall.ts";
 import type { OrbitPlaced } from "./orbits.ts";
+import type { ViewSession } from "./session.ts";
 
 export const SCENARIO_SCHEMA = "sse.scenario/1";
 /** What a launch row's `purpose` says of the two kinds of flight that do not go anywhere else. */
@@ -27,7 +30,64 @@ export interface ScenarioStep {
   name: string;
   /** What happens, in a sentence or two. */
   about: string;
+  /** The step as figures the kernel works out again when one is changed (`fleet_plan`, MS2). */
+  plan?: StepPlan;
 }
+
+/** Ships alike in a step: words, when they land, and what the kernel reads (`sse_nav::fleet::Fleet`). */
+export interface PlannedFleet {
+  name: string;
+  /** People aboard each. */
+  people: number;
+  /** When the first lands, and how long after it each other one does, in days from the step's first. */
+  lands_day: number;
+  lands_every_days: number;
+  /** It goes only as far as orbit round the other world: launched, but no landing of its own. */
+  stays_up?: boolean;
+  ship: { count: number; dry_t: number; load_t: number; exhaust_km_s: number; push_km_s: number; fix_km_s?: number; tank_t: number; landing?: { push_km_s?: number; fuel_t?: number; load_t?: number; spare?: number }; kept_t?: number; climb?: { push_km_s: number; load_t: number }; tows_t?: number; leaves_day?: number; every_days?: number };
+}
+
+/** The tanks in orbit and their tankers (`sse_nav::fleet::Stores`). */
+export interface PlannedStores {
+  count: number;
+  holds_t: number;
+  tanker_load_t: number;
+  boils_pct_day: number;
+  from_day: number;
+  to_day: number;
+  after_launch_days?: number;
+  fill_days_before: number;
+  first_fill_days_before: number;
+}
+
+export interface StepPlan {
+  /** The step's first day (its first store's launch), in the pack's seconds; every other time counts from it. */
+  starts_s: number;
+  /** How long before it leaves for the other world a ship is launched. */
+  up_days_before: number;
+  fleets: PlannedFleet[];
+  stores?: PlannedStores;
+}
+
+/** A figure a person may change: words, limits, and which numbers of the steps it moves. */
+export interface ScenarioFigure {
+  id: string;
+  name: string;
+  unit: string;
+  /** The least and the most it can be set to, and how far one nudge moves it. */
+  least: number;
+  most: number;
+  by: number;
+  /** Where the pack's own value comes from: a key of `MARK_WORDS`. */
+  mark: string;
+  why: string;
+  /** Paths from a step's id (`machines-2028.fleets.0.ship.load_t`). The figure is the first one's value; the others
+   * keep their ratio to it. */
+  moves: string[];
+}
+
+/** Where a number comes from, in words: a log's marks, and what the app works out itself. */
+export const MARK_WORDS: Readonly<Record<string, string>> = { recorded: "flown", planned: "announced", estimated: "our guess", worked: "worked out" };
 
 export interface Scenario {
   schema: typeof SCENARIO_SCHEMA;
@@ -44,6 +104,8 @@ export interface Scenario {
   home?: ScenarioStep[];
   /** The base it builds, by construct id: who is there, and what is made there. */
   base?: string;
+  /** What a person may change (MS2); each step a figure moves has a `plan`. */
+  figures?: ScenarioFigure[];
 }
 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
@@ -66,7 +128,120 @@ export function checkScenario(x: unknown): string[] {
   if (Array.isArray(x.steps) && !x.steps.length) out.push("a scenario has at least one step");
   if (x.home !== undefined) steps("home", x.home);
   if (x.base !== undefined && !words(x.base)) out.push("base is a construct's id");
+  if (x.figures !== undefined && !Array.isArray(x.figures)) out.push("figures is a list");
+  else if (!out.length)
+    (x.figures as unknown[] | undefined)?.forEach((f, i) => {
+      if (!isObj(f) || !["id", "name", "mark", "why"].every((k) => words(f[k])) || typeof f.unit !== "string") return void out.push(`figure ${i + 1}: id, name, unit, mark and why are words`);
+      if (!(typeof f.mark === "string" && f.mark in MARK_WORDS)) out.push(`figure ${f.id}: mark is one of ${Object.keys(MARK_WORDS).join(", ")}`);
+      if (![f.least, f.most, f.by].every((v) => typeof v === "number" && Number.isFinite(v)) || (f.least as number) >= (f.most as number) || (f.by as number) <= 0) out.push(`figure ${f.id}: least, most and by are numbers, least first`);
+      if (!Array.isArray(f.moves) || !f.moves.length) return void out.push(`figure ${f.id}: moves names at least one number`);
+      for (const m of f.moves) if (!(Number(numberAt(x as unknown as Scenario, String(m))?.get()) > 0)) out.push(`figure ${f.id}: ${String(m)} is no number above zero in a step's plan`);
+    });
   return out;
+}
+
+/** The number a figure's path names, to read or to write; undefined when there is none there. */
+function numberAt(sc: Scenario, path: string): { get(): unknown; set(v: number): void } | undefined {
+  const [id, ...keys] = path.split(".");
+  let at: unknown = [...sc.steps, ...(sc.home ?? [])].find((s) => s.id === id)?.plan;
+  const last = keys.pop();
+  for (const k of keys) at = at && typeof at === "object" && Object.hasOwn(at, k) ? (at as Record<string, unknown>)[k] : undefined;
+  if (!last || !at || typeof at !== "object" || !Object.hasOwn(at, last)) return undefined;
+  const o = at as Record<string, unknown>;
+  return { get: () => o[last], set: (v) => void (o[last] = v) };
+}
+
+/** What a figure is in the pack's own plan. */
+export const packFigure = (sc: Scenario, f: ScenarioFigure): number => Number(numberAt(sc, f.moves[0]!)?.get());
+
+/** A value a figure may take: inside its limits, on one of its steps. */
+export function fitFigure(f: ScenarioFigure, v: number): number {
+  const on = f.least + Math.round((Math.min(f.most, Math.max(f.least, v)) - f.least) / f.by) * f.by;
+  return Number(Math.min(f.most, on).toFixed(6));
+}
+
+/** The plan with some figures changed; the pack's own is not touched. */
+export function changedScenario(sc: Scenario, changes: Readonly<Record<string, number>>): Scenario {
+  const out = structuredClone(sc);
+  for (const f of sc.figures ?? []) {
+    const v = changes[f.id];
+    if (v === undefined) continue;
+    const by = v / packFigure(sc, f);
+    f.moves.forEach((m, i) => {
+      const was = Number(numberAt(sc, m)?.get());
+      const now = i === 0 ? v : was * by;
+      numberAt(out, m)?.set(m.endsWith(".count") || m.endsWith(".people") ? Math.round(now) : now);
+    });
+  }
+  return out;
+}
+
+/** What the kernel answers for one step (`fleet_plan`). */
+export interface FleetPlan {
+  ships: { need_t: number; push_t: number; fix_t: number; landing_t: number; climb_t: number; too_much: boolean }[];
+  poured_t: number;
+  landed_t: number;
+  ship_launches: number;
+  tankers: number;
+  stores: number;
+  taken_up_t: number;
+  boiled_t: number;
+  fullest_t: number;
+  why?: string;
+}
+
+/** What to ask of a step: its ships and its stores, without the words. */
+export const fleetAsk = (p: StepPlan) => ({ fleets: p.fleets.map((f) => f.ship), ...(p.stores ? { stores: p.stores } : {}) });
+
+const PLAN_DAY_S = constant("day");
+
+/** A step's flights as worked out, in the shape the count from the logs has. */
+export function plannedStep(step: ScenarioStep, a: FleetPlan, home = false): StepCount {
+  const p = step.plan!;
+  const day = (d: number) => p.starts_s + d * PLAN_DAY_S;
+  const crossings = p.fleets.flatMap((f, k) =>
+    Array.from({ length: f.stays_up ? 0 : f.ship.count }, (_, i) => ({
+      construct: `${step.id}-${k + 1}-${i + 1}`, name: f.name,
+      leave_s: day((f.ship.leaves_day ?? 0) + i * (f.ship.every_days ?? 1)), arrive_s: day(f.lands_day + i * f.lands_every_days),
+      people: Array.from({ length: f.people }, (_, j) => `${step.id}-${k + 1}-${i + 1}-${j + 1}`), mark: "worked",
+    })),
+  ).sort((x, y) => x.leave_s - y.leave_s || x.arrive_s - y.arrive_s);
+  const up = home || !crossings.length ? null : crossings[crossings.length - 1]!.leave_s - p.up_days_before * PLAN_DAY_S;
+  return {
+    id: step.id, launches: home ? 0 : a.ship_launches + a.tankers + a.stores, tankers: a.tankers, stores: a.stores, ships: home ? 0 : a.ship_launches,
+    first_launch_s: up === null ? null : p.stores ? p.starts_s : crossings[0]!.leave_s - p.up_days_before * PLAN_DAY_S, last_launch_s: up,
+    crossings, people: crossings.flatMap((c) => c.people),
+    poured_t: home ? 0 : a.poured_t, taken_up_t: a.taken_up_t, boiled_t: a.boiled_t, landed_t: home ? 0 : a.landed_t, made_t: home ? a.poured_t : 0,
+  };
+}
+
+/** Whether every step can be worked out, so its figures can be changed. */
+export const canChange = (sc: Scenario): boolean => !!sc.figures?.length && [...sc.steps, ...(sc.home ?? [])].every((s) => s.plan);
+
+/** A changed scenario's totals, from the kernel's answer for each step (steps first, then the ways home). */
+export function countPlanned(sc: Scenario, answers: readonly FleetPlan[]): ScenarioCount {
+  const steps = sc.steps.map((s, i) => plannedStep(s, answers[i]!));
+  const home = (sc.home ?? []).map((s, i) => plannedStep(s, answers[sc.steps.length + i]!, true));
+  // Who is at the base: everyone who has landed less everyone who has left, and never fewer than nobody.
+  const moves = [...steps.flatMap((s) => s.crossings.map((c) => ({ t: c.arrive_s, n: c.people.length }))), ...home.flatMap((s) => s.crossings.map((c) => ({ t: c.leave_s, n: -c.people.length })))].filter((m) => m.n).sort((a, b) => a.t - b.t);
+  let there = 0;
+  const at_base = moves.map((m) => ({ from_s: m.t, people: (there = Math.max(0, there + m.n)) }));
+  return total(sc, steps, home, at_base);
+}
+
+/** What does not hold together in a worked-out plan, in words. It warns and never refuses. */
+export function planWarnings(sc: Scenario, answers: readonly FleetPlan[], say: (tonnes: number) => string): string[] {
+  return [...sc.steps, ...(sc.home ?? [])].flatMap((s, i) => {
+    const a = answers[i]!;
+    const out = a.why ? [`${s.name}: ${a.why}`] : [];
+    s.plan!.fleets.forEach((f, k) => {
+      const n = a.ships[k]!;
+      if (f.ship.count && n.too_much) out.push(`${s.name}: ${f.name.toLowerCase()} need ${say(n.need_t)} each, and their tanks hold ${say(f.ship.tank_t)}.`);
+      const flown = f.ship.landing?.load_t;
+      if (flown !== undefined && f.ship.load_t > flown) out.push(`${s.name}: a landing with ${say(f.ship.load_t)} aboard has not been flown here. Its fuel is the ${say(flown)} landing's, scaled up by weight, and the engines may be too weak for it.`);
+    });
+    return out;
+  });
 }
 
 interface Stop {
@@ -214,29 +389,68 @@ export interface ScenarioCount {
 
 const TONNES = ["poured_t", "taken_up_t", "boiled_t", "landed_t", "made_t"] as const;
 
-/** A scenario's totals, counted from the pack's flights. */
-export function countScenario(books: FlightBooks, sc: Scenario): ScenarioCount {
-  const steps = sc.steps.map((s) => countStep(books, s.id));
-  const home = (sc.home ?? []).map((s) => countStep(books, s.id));
+/** The steps added up. */
+function total(sc: Scenario, steps: StepCount[], home: StepCount[], at_base: ScenarioCount["at_base"]): ScenarioCount {
   const sum = (k: (typeof TONNES)[number] | "launches" | "tankers" | "stores" | "ships") => steps.reduce((a, s) => a + s[k], 0);
   const crossings = steps.flatMap((s) => s.crossings);
-  const people = [...new Set(steps.flatMap((s) => s.people))];
   const least = (xs: number[]) => (xs.length ? Math.min(...xs) : null);
   const most = (xs: number[]) => (xs.length ? Math.max(...xs) : null);
-  const mine = new Set(people);
-  const stays = books.stays.filter((p) => p.on === sc.base && mine.has(p.person));
-  const times = [...new Set(stays.flatMap((p) => (p.to_s === null ? [p.from_s] : [p.from_s, p.to_s])))].sort((a, b) => a - b);
   return {
     steps, home,
     all: {
-      id: sc.id, launches: sum("launches"), tankers: sum("tankers"), stores: sum("stores"), ships: sum("ships"), crossings, people,
+      id: sc.id, launches: sum("launches"), tankers: sum("tankers"), stores: sum("stores"), ships: sum("ships"), crossings, people: [...new Set(steps.flatMap((s) => s.people))],
       first_launch_s: least(steps.flatMap((s) => s.first_launch_s ?? [])), last_launch_s: most(steps.flatMap((s) => s.last_launch_s ?? [])),
       poured_t: sum("poured_t"), taken_up_t: sum("taken_up_t"), boiled_t: sum("boiled_t"), landed_t: sum("landed_t"), made_t: sum("made_t"),
     },
     first_landing_s: least(crossings.map((c) => c.arrive_s)),
     first_people_s: least(crossings.filter((c) => c.people.length).map((c) => c.arrive_s)),
-    at_base: times.map((t) => ({ from_s: t, people: new Set(stays.filter((p) => p.from_s <= t && (p.to_s === null || p.to_s > t)).map((p) => p.person)).size })),
+    at_base,
     marks: [...new Set([...crossings, ...home.flatMap((s) => s.crossings)].map((c) => c.mark))].sort(),
+  };
+}
+
+/** A scenario's totals, counted from the pack's flights. */
+export function countScenario(books: FlightBooks, sc: Scenario): ScenarioCount {
+  const steps = sc.steps.map((s) => countStep(books, s.id));
+  const home = (sc.home ?? []).map((s) => countStep(books, s.id));
+  const mine = new Set(steps.flatMap((s) => s.people));
+  const stays = books.stays.filter((p) => p.on === sc.base && mine.has(p.person));
+  const times = [...new Set(stays.flatMap((p) => (p.to_s === null ? [p.from_s] : [p.from_s, p.to_s])))].sort((a, b) => a - b);
+  return total(sc, steps, home, times.map((t) => ({ from_s: t, people: new Set(stays.filter((p) => p.from_s <= t && (p.to_s === null || p.to_s > t)).map((p) => p.person)).size })));
+}
+
+/** Whether the pack holds this scenario's flights; without them it is counted from its figures. */
+export const isFlown = (books: FlightBooks, sc: Scenario): boolean => sc.steps.some((s) => books.launches.some((l) => l.step === s.id));
+
+/** The kernel's answer for each step and way home, in order. */
+export const askScenario = (session: Pick<ViewSession, "fleetPlan">, sc: Scenario): Promise<FleetPlan[]> =>
+  Promise.all(
+    [...sc.steps, ...(sc.home ?? [])].map(async (s) => {
+      const r = await session.fleetPlan(fleetAsk(s.plan!));
+      if (!r.ok) throw new Error(r.message);
+      return r.plan;
+    }),
+  );
+
+/** A scenario's totals: counted from the pack's flights when it holds them, else worked out from its figures. */
+export const scenarioCount = async (session: Pick<ViewSession, "fleetPlan">, books: FlightBooks, sc: Scenario): Promise<ScenarioCount> => (isFlown(books, sc) ? countScenario(books, sc) : countPlanned(sc, await askScenario(session, sc)));
+
+/** A scenario in short: its answer as a sentence and six figures. A pack's page and the Mission scenarios screen both
+ * read this, so they cannot disagree. */
+export function scenarioSummary(sc: Scenario, c: ScenarioCount, calendar: Calendar, nameOf: (world: string) => string): { answer: string; figures: { k: string; label: string; text: string }[] } {
+  const n = (x: number) => sayNumber(Math.round(x), 9);
+  const landed = c.first_people_s === null ? null : dateOf(calendar, c.first_people_s);
+  const a = c.all;
+  return {
+    answer: sc.answer.replace("{launches}", n(a.launches)).replace("{people}", n(a.people.length)),
+    figures: [
+      { k: "ships", label: `Ships that go to ${nameOf(sc.to)}`, text: n(a.ships) },
+      { k: "tankers", label: "Tanker flights", text: n(a.tankers) },
+      { k: "stores", label: "Fuel stores in orbit", text: n(a.stores) },
+      { k: "poured", label: "Fuel poured in orbit", text: `${n(a.poured_t)} t` },
+      { k: "landed", label: "Cargo landed", text: `${n(a.landed_t)} t` },
+      { k: "people", label: "First people land", text: landed ? `${landed.month ?? ""} ${landed.year}`.trim() : "nobody goes" },
+    ],
   };
 }
 
@@ -265,7 +479,11 @@ export function packScenarios(packs: readonly unknown[]): { found: PackScenarios
     }) as Scenario[];
     const books = flightBooks(p);
     if ("why" in books) problems.push(`${label}: ${books.why}`);
-    else if (good.length) found.push({ pack: id, label, books, scenarios: good });
+    else {
+      // One with neither flights nor figures has nothing to count.
+      const told = good.filter((sc) => isFlown(books, sc) || canChange(sc) || (problems.push(`${label}: ${sc.name} has no flights in the pack and no figures to work them out from`), false));
+      if (told.length) found.push({ pack: id, label, books, scenarios: told });
+    }
   }
   return { found, problems };
 }
