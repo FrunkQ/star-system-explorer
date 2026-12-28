@@ -209,13 +209,15 @@ impl Kernel {
         let latest = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
         hosts_ok(&latest.facts, &set).map_err(|m| err("bad_host", m))?;
         let t = UniverseTime::seconds(at_s);
-        let ev = author::seal(author_event(
+        let mut body = author_event(
             kinds::AUTHORED_SET,
             t,
             u.chronicle.next_stamp(),
             set,
             Publisher::new("gm", "rehost", "1"),
-        ))?;
+        );
+        motion::hand_over(&u.chronicle, &mut body, at_s);
+        let ev = author::seal(body)?;
         let id = u
             .chronicle
             .append(ev)

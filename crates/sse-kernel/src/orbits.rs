@@ -58,6 +58,11 @@ pub struct At {
     /// span, `plausible` outside it (a plain orbit fitted at the span's edge).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub motion: Option<String>,
+    /// For a body with a motion model: how far round its orbit it is past its
+    /// closest point, radians. Its facts do not hold the orbit's angles (the
+    /// model does), so a screen cannot work this out from them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub past_closest_rad: Option<f64>,
     /// For a body with a spin model (RW17 part 3, `spin.model`): its own axes
     /// at this time in the frame of `r_m`, x toward longitude 0 on its
     /// equator and z its north pole. A screen turns the drawn world by them.
@@ -187,6 +192,9 @@ struct Measured {
     anchor: i64,
     /// mu for the hand-over orbit.
     mu: f64,
+    /// When an orbit set by hand takes over (`orbit.by_hand`): the
+    /// model holds before it, the body's own elements from it on.
+    until: Option<i64>,
     /// Hand-overs fitted at the span's start and end, worked out only when a
     /// time outside the span is asked for.
     before: std::cell::OnceCell<Option<Plain>>,
@@ -194,11 +202,17 @@ struct Measured {
 }
 
 impl Measured {
-    fn new(series: &'static sse_time::series::Series, anchor: i64, mu: f64) -> Measured {
+    fn new(
+        series: &'static sse_time::series::Series,
+        anchor: i64,
+        mu: f64,
+        until: Option<i64>,
+    ) -> Measured {
         Measured {
             series,
             anchor,
             mu,
+            until,
             before: std::cell::OnceCell::new(),
             after: std::cell::OnceCell::new(),
         }
@@ -208,16 +222,38 @@ impl Measured {
         elements_from_state(r, v, self.mu)
             .map(|el| Plain::from_elements(el, crate::motion::at_s(jd, self.anchor), self.mu))
     }
-    /// `measured` inside the span, `plausible` outside it.
-    fn label(&self, t: i64) -> &'static str {
-        if self.series.covers(crate::motion::jd(t, self.anchor)) {
+    /// Whether the model still places it at `t` (no orbit set by hand has
+    /// taken over).
+    fn holds(&self, t: i64) -> bool {
+        self.until.is_none_or(|u| t < u)
+    }
+    /// The orbit it is on at `t` by the model: a, e, inclination, node,
+    /// argument of periapsis and mean anomaly.
+    fn elements_at(&self, t: i64) -> Option<[f64; 6]> {
+        let dt = 60;
+        let (r0, r1) = (self.model_at(t - dt)?.0, self.model_at(t + dt)?.0);
+        let v = scale(sub(r1, r0), 1.0 / (2 * dt) as f64);
+        elements_from_state(self.model_at(t)?.0, v, self.mu)
+    }
+    /// `measured` inside the span, `plausible` outside it, none once an
+    /// orbit set by hand has taken over.
+    fn label(&self, t: i64) -> Option<&'static str> {
+        if !self.holds(t) {
+            return None;
+        }
+        Some(if self.series.covers(crate::motion::jd(t, self.anchor)) {
             "measured"
         } else {
             "plausible"
-        }
+        })
     }
-    /// Where it is from its host's centre at `t`, and whether that is measured.
+    /// Where it is from its host's centre at `t`, and whether that is
+    /// measured. None from the date an orbit set by hand takes over.
     fn at(&self, t: i64) -> Option<([f64; 3], &'static str)> {
+        self.holds(t).then(|| self.model_at(t)).flatten()
+    }
+    /// Where the model puts it, whatever was set by hand.
+    fn model_at(&self, t: i64) -> Option<([f64; 3], &'static str)> {
         let jd = crate::motion::jd(t, self.anchor);
         if self.series.covers(jd) {
             return Some((self.series.position_m(jd), "measured"));
@@ -369,7 +405,7 @@ impl Orbit {
         let measured = self
             .measured
             .as_ref()
-            .is_some_and(|ms| ms.label(t) == "measured");
+            .is_some_and(|ms| ms.label(t) == Some("measured"));
         if let Some((id, anchor)) = &s.model {
             if !s.locked || measured {
                 if let Some(x) = crate::motion::axes(id, t, *anchor) {
@@ -404,6 +440,26 @@ impl Orbit {
         let on = cross(pole, b);
         let x = add(scale(b, m::cos(w)), scale(on, m::sin(w)));
         Some(([x, pole], "day"))
+    }
+
+    /// How far past its closest point it is at `t`, radians, for a body
+    /// with a motion model: by the model while that places it, then by the
+    /// orbit set by hand.
+    // plumbing: the direction of a place on an ellipse, read off its two axes (geometry)
+    fn past_closest(&self, n: f64, t: i64) -> Option<f64> {
+        let ms = self.measured.as_ref()?;
+        let (e, mean) = if ms.holds(t) {
+            let el = ms.elements_at(t)?;
+            (el[1], el[5])
+        } else {
+            (
+                self.e,
+                self.m0 + UniverseTime::seconds(t).angle_since(self.epoch, n),
+            )
+        };
+        let flat = [[1.0, 0.0], [0.0, 1.0], [0.0; 2]];
+        let [along, across, _] = perifocal(1.0, e, mean, &flat);
+        Some(wrap(m::atan2(across, along)))
     }
 
     /// The relative vector at `t` for mean motion `n`.
@@ -657,7 +713,7 @@ pub fn perihelion_seasons(facts: &Facts, system: &Address, t: i64) -> BTreeMap<A
     let mu_of = |o: &Orbit| G * (host_mass.get(&o.host).copied().unwrap_or(0.0) + o.mass);
     // The orbit's pole and perihelion direction, for the body making a year.
     let frame = |o: &Orbit| -> Option<([f64; 3], [f64; 3])> {
-        let (rot, e) = match &o.measured {
+        let (rot, e) = match o.measured.as_ref().filter(|ms| ms.holds(t)) {
             Some(ms) => {
                 let jd = ms.series.clamp(crate::motion::jd(t, ms.anchor));
                 let (r, v) = ms.series.state_m(jd, 0.5);
@@ -762,7 +818,12 @@ pub fn orbits_at(
                     phase_deg: ph,
                     sys_m: me,
                     centre_m: sub(cen[a], hp),
-                    motion: o.measured.as_ref().map(|ms| ms.label(t).to_string()),
+                    motion: o
+                        .measured
+                        .as_ref()
+                        .and_then(|ms| ms.label(t))
+                        .map(str::to_string),
+                    past_closest_rad: o.past_closest(*n, t),
                     axes: turned.map(|(x, _)| x),
                     spin: turned.map(|(_, w)| w.to_string()),
                 }
@@ -774,7 +835,10 @@ pub fn orbits_at(
             parent: Some(o.host.to_string()),
             period_s: Some(m::TAU / n),
             phase_source: Some(
-                if o.measured.is_some() {
+                if o.measured
+                    .as_ref()
+                    .is_some_and(|ms| times.iter().any(|t| ms.holds(*t)))
+                {
                     "measured"
                 } else {
                     o.source
@@ -865,13 +929,15 @@ fn motion_of(
             crate::motion::ANCHOR_FIELD
         ));
     };
+    let until = crate::motion::by_hand_since(row);
+    let ends = crate::motion::at_s(series.to_jd, anchor);
     let note = MotionNote {
         model: id,
         from_s: Some(crate::motion::at_s(series.from_jd, anchor)),
-        to_s: Some(crate::motion::at_s(series.to_jd, anchor)),
+        to_s: Some(until.map_or(ends, |u| u.min(ends))),
         unused: None,
     };
-    Some((Some(Measured::new(series, anchor, mu)), note))
+    Some((Some(Measured::new(series, anchor, mu, until)), note))
 }
 
 /// The date of a body's dated phase: `orbit.epoch` (universe seconds,
@@ -937,8 +1003,27 @@ fn read_orbits(facts: &Facts, system: &Address, seed: Option<&Seed>) -> Read {
         if !(0.0..1.0).contains(&e) {
             missing.push("orbit.eccentricity below 1".into());
         }
+        let mass = row.get("body.mass").and_then(num).unwrap_or(0.0);
+        let measured = match motion_of(facts, a, row, G * (mh.unwrap_or(0.0) + mass)) {
+            Some((ms, note)) => {
+                notes.insert(a.clone(), note);
+                ms
+            }
+            None => None,
+        };
+        // An orbit set by hand on a measured body: what was not set by hand
+        // is as the model had it on the day the hand took over.
+        let taken = measured
+            .as_ref()
+            .and_then(|ms| Some((ms.until?, ms.elements_at(ms.until?)?)));
+        let mut from_model = None;
         let (m0, source) = match row.get("orbit.mean_anomaly_at_epoch").and_then(num) {
             Some(x) => (Some(x), "derived"),
+            None if taken.is_some() => {
+                let (u, el) = taken.expect("just seen");
+                from_model = Some(UniverseTime::seconds(u));
+                (Some(el[5]), "derived")
+            }
             None => match seed {
                 Some(s) => {
                     let d = Draws::new(
@@ -969,15 +1054,7 @@ fn read_orbits(facts: &Facts, system: &Address, seed: Option<&Seed>) -> Read {
             });
             continue;
         };
-        let mass = row.get("body.mass").and_then(num).unwrap_or(0.0);
-        let measured = match motion_of(facts, a, row, G * (mh + mass)) {
-            Some((ms, note)) => {
-                notes.insert(a.clone(), note);
-                ms
-            }
-            None => None,
-        };
-        let epoch = match epoch_of(row) {
+        let epoch = match from_model.map_or_else(|| epoch_of(row), Ok) {
             Ok(t) => t,
             Err(e) => {
                 out.push(Placed {
@@ -993,12 +1070,14 @@ fn read_orbits(facts: &Facts, system: &Address, seed: Option<&Seed>) -> Read {
                 continue;
             }
         };
-        let inc = row.get("orbit.inclination").and_then(num).unwrap_or(0.0);
-        let node = row.get("orbit.ascending_node").and_then(num).unwrap_or(0.0);
-        let peri = row
-            .get("orbit.argument_of_periapsis")
-            .and_then(num)
-            .unwrap_or(0.0);
+        let angle = |field: &str, i: usize| {
+            row.get(field)
+                .and_then(num)
+                .unwrap_or_else(|| taken.map_or(0.0, |(_, el)| el[i]))
+        };
+        let inc = angle("orbit.inclination", 2);
+        let node = angle("orbit.ascending_node", 3);
+        let peri = angle("orbit.argument_of_periapsis", 4);
         host_mass.insert(h.clone(), mh);
         orbits.insert(
             a.clone(),

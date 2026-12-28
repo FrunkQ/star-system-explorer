@@ -365,6 +365,12 @@ fn one_ephemeris(
         else {
             continue;
         };
+        let until_s = p
+            .address
+            .parse::<Address>()
+            .ok()
+            .and_then(|a| facts.get(&a))
+            .and_then(crate::motion::by_hand_since);
         // A body on a motion model is placed by that model at every date,
         // as the chart places it (its elements below stay for sizes: Hill
         // radius, parking orbits).
@@ -377,8 +383,19 @@ fn one_ephemeris(
                 .map(|anchor_s| sse_nav::NavMotion {
                     model: note.model.clone(),
                     anchor_s,
+                    until_s,
                 });
         }
+        // An orbit set by hand that takes over after the reference time: its
+        // elements are read on that day and run back, since they are only
+        // used from then on (the model places the world until then).
+        let ahead = until_s.filter(|u| *u > t0).and_then(|u| {
+            let at = [u, u + STATE_STEP_S, u + 2 * STATE_STEP_S];
+            let own = crate::orbits::orbits_at(facts, system, &at, seed);
+            let q = own.into_iter().find(|q| q.address == b.address)?;
+            (q.at.len() == 3).then_some((q, (u + STATE_STEP_S - t0) as f64))
+        });
+        let (p, since_s) = ahead.as_ref().map_or((p, 0.0), |(q, s)| (q, *s));
         let (before, now, after) = (&p.at[0], &p.at[1], &p.at[2]);
         let v = [0, 1, 2].map(|k| (after.r_m[k] - before.r_m[k]) / (2 * STATE_STEP_S) as f64);
         let Some([a, e, inc, node, peri, mean]) =
@@ -388,6 +405,15 @@ fn one_ephemeris(
         };
         let deg = 180.0 / m::PI;
         let wrap = |x: f64| x.rem_euclid(360.0);
+        let mean = if since_s > 0.0 {
+            let mass_kg = (star_mu + b.mu()) / sse_core::quantity::consts::G;
+            let Ok(period) = sse_physics::run("sse.orbit.period", &[a, mass_kg]) else {
+                continue;
+            };
+            mean - m::TAU * since_s / period[0]
+        } else {
+            mean
+        };
         b.a_au = a / sse_core::quantity::consts::AU;
         b.e = e.min(0.9);
         b.i_deg = inc * deg;

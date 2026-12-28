@@ -4,9 +4,11 @@
 // what each small pixel truly holds; the small drawing must agree with it pixel by pixel, not only on average. Before
 // the fix the small drawing sampled octaves finer than its pixels and thresholded them: salt and pepper. Run from
 // main.ts after the folds check; the bounds are in tests/ui/deck-folds.e2e.mjs.
-import { AmbientLight, DirectionalLight, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, RenderTarget, Scene, SphereGeometry } from "three";
+import { AmbientLight, DirectionalLight, FloatType, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, RenderTarget, Scene, SphereGeometry } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { makeDeckMaterial } from "../../../packages/renderer/src/gpu-cloud-decks.ts";
+import { makeAirShell } from "../../../packages/renderer/src/gpu-air-shell.ts";
+import { airLuts, type AirShape } from "../../../packages/renderer/src/air-luts.ts";
 import { makeShade } from "../../../packages/renderer/src/gpu-shade.ts";
 import { coverFrequency, coverThreshold, type CloudDecks } from "../../../packages/renderer/src/cloud-cover.ts";
 
@@ -272,4 +274,106 @@ export async function farCheck(r: WebGPURenderer, webgl: boolean, show: boolean)
   }
   mat.dispose();
   return out;
+}
+
+export interface AirOut {
+  /** What a full deck keeps of its own light seen straight down through the air over it, colour by colour, with its top at the ground and at 8 km. */
+  ground: number[];
+  high: number[];
+  /** The same worked out: e^(-τ × the share of the air above the top). */
+  groundWant: number[];
+  highWant: number[];
+}
+
+/**
+ * OB1: a cloud is seen through the air above its own top, not the whole air. A full deck under an even light, the star
+ * behind the world (so the air adds no light of its own), looked straight down on from 400 km: the middle pixel over
+ * the same deck with no air is what the air above the top lets through.
+ */
+export async function airCheck(r: WebGPURenderer): Promise<AirOut> {
+  const W = 8;
+  const H = 4;
+  const S = 32;
+  const RADIUS_M = 6.371e6;
+  const HEIGHT_M = 8500;
+  const tau = [0.05, 0.12, 0.4];
+  const step_m = 500;
+  const above = { step_m, share: Array.from({ length: 170 }, (_, i) => Math.exp((-i * step_m) / HEIGHT_M)) };
+  const shape: AirShape = { beta: tau.map((t) => t / (HEIGHT_M / RADIUS_M)) as [number, number, number], scale_height: HEIGHT_M / RADIUS_M, above };
+  const pic = new Uint8Array(W * H * 4);
+  for (let o = 0; o < pic.length; o += 4) pic.set([230, 230, 230, 0], o);
+  const draw = async (top_m: number | null): Promise<number[]> => {
+    const decks: CloudDecks = { width: W, height: H, layers: [pic], freq: coverFrequency(Math.sqrt((4 * Math.PI) / EARTH_CELLS)), offsets: [[61, 73, 89]], zonal: new Float32Array(H * 4), heights: [{ base_m: 0, top_m: top_m ?? 0 }] };
+    const shell = makeAirShell(shape, airLuts(shape));
+    const mat = makeDeckMaterial(decks, top_m === null ? null : { shape, shell });
+    mat.set(decks, null);
+    mat.time({ since_a_s: 0, since_b_s: 0, b_share: 0, radius_m: RADIUS_M });
+    const far = 1 + 400e3 / RADIUS_M;
+    const centre: [number, number, number] = [0, 0, -far];
+    shell.set(centre, 1, [0, 0, -1], 1);
+    const scene = new Scene();
+    scene.add(new AmbientLight(0xffffff, 3));
+    const deck = new Mesh(new SphereGeometry(1, 512, 256), mat.material);
+    deck.position.set(...centre);
+    scene.add(deck);
+    const cam = new PerspectiveCamera(4, 1, 1e-3, 10);
+    const rt = new RenderTarget(S, S, { type: FloatType });
+    r.setRenderTarget(rt);
+    await r.renderAsync(scene, cam);
+    const raw = (await r.readRenderTargetPixelsAsync(rt, S / 2, S / 2, 1, 1)) as Float32Array;
+    r.setRenderTarget(null);
+    rt.dispose();
+    mat.dispose();
+    shell.dispose();
+    return [raw[0]!, raw[1]!, raw[2]!];
+  };
+  const bare = await draw(null);
+  const over = async (m: number) => (await draw(m)).map((x, i) => x / bare[i]!);
+  const want = (m: number) => tau.map((t) => Math.exp(-t * Math.exp(-m / HEIGHT_M)));
+  return { ground: await over(0), high: await over(8000), groundWant: want(0), highWant: want(8000) };
+}
+
+/**
+ * OB1: the light on the tops changes smoothly from pixel to pixel, not in blocks of two by two (the dotted clouds seen
+ * at dusk, whose slopes were taken from each block's own differences). Steps between neighbours inside a block against
+ * steps across two blocks, over cloud lit from the side and seen close: the same on a smooth slope, near 0 in blocks.
+ */
+export async function blockCheck(r: WebGPURenderer): Promise<{ inside: number; across: number }> {
+  const W = 360;
+  const H = 180;
+  const S = 256;
+  const a = Math.round(coverThreshold(0.8) * 255);
+  const pic = new Uint8Array(W * H * 4);
+  for (let o = 0; o < pic.length; o += 4) pic.set([200, 200, 200, a], o);
+  const decks: CloudDecks = { width: W, height: H, layers: [pic], freq: coverFrequency(Math.sqrt((4 * Math.PI) / EARTH_CELLS)), offsets: [[61, 73, 89]], zonal: new Float32Array(H * 4), heights: [{ base_m: 2000, top_m: 12000 }] };
+  const mat = makeDeckMaterial(decks);
+  mat.set(decks, null);
+  mat.time({ since_a_s: 0, since_b_s: 0, b_share: 0, radius_m: 6.371e6 });
+  const shade = makeShade();
+  shade.set({ rel: [0, 0, 0], radius: 1, toStar: [0.94, 0, 0.342] });
+  shade.wear(mat.material, undefined, mat.cloud);
+  const scene = new Scene();
+  const sun = new DirectionalLight(0xffffff, 3);
+  sun.position.set(0.94, 0, 0.342);
+  scene.add(sun, new Mesh(new SphereGeometry(1, 256, 128), mat.material));
+  const cam = new OrthographicCamera(-0.2, 0.2, 0.2, -0.2, 0.1, 10);
+  cam.position.set(0, 0, 3);
+  cam.lookAt(0, 0, 0);
+  const rt = new RenderTarget(S, S, { type: FloatType });
+  r.setRenderTarget(rt);
+  await r.renderAsync(scene, cam);
+  const raw = (await r.readRenderTargetPixelsAsync(rt, 0, 0, S, S)) as Float32Array;
+  r.setRenderTarget(null);
+  rt.dispose();
+  mat.dispose();
+  let inside = 0;
+  let across = 0;
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x + 1 < S; x++) {
+      const d = Math.abs(raw[(y * S + x + 1) * 4]! - raw[(y * S + x) * 4]!);
+      if (x % 2) across += d;
+      else inside += d;
+    }
+  const n = (S * S) / 2;
+  return { inside: inside / n, across: across / n };
 }

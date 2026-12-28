@@ -353,3 +353,14 @@ test("a giant's face keeps most of its bands' contrast: read at GIANT_AIR_N cell
   assert.ok(fine > 0.7, `at ${GIANT_AIR_N} a face edge the bands keep ${fine.toFixed(2)} of their contrast`);
   assert.ok(coarse < fine - 0.15, `at ${AIR_N} they kept ${coarse.toFixed(2)}, at ${GIANT_AIR_N} ${fine.toFixed(2)}`);
 });
+
+test("OB1: decks stand in the air above them, counted from them up on Venus, and stay under it where a haze hangs over them", async () => {
+  const { airOverDecks } = await import("../src/true-air.ts");
+  const above = { step_m: 1000, share: [1, 0.5, 0.25, 0.1] };
+  const clear = tiles(() => [layer("water", 0.5, 5)]);
+  assert.deepEqual(airOverDecks(above, 1, clear), above);
+  assert.deepEqual(airOverDecks(above, 0.25, clear)!.share, [4, 2, 1, 0.4], "the deck at a quarter of the air has all the counted air over it");
+  const hung = tiles(() => [layer("water", 0.5, 5)], () => chromophore(2).map((x) => ({ ...x, at_bar: 0.01 })));
+  assert.equal(airOverDecks(above, 1, hung), undefined);
+  assert.equal(airOverDecks(undefined, 1, clear), undefined, "no air read");
+});
