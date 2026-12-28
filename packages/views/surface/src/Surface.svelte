@@ -40,7 +40,7 @@
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead, type Overhead, whoLanded } from "./built-here.ts";
-  import { BESIDE_M, besideSpot, heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace, heldAcross } from "./held-here.ts";
+  import { BESIDE_M, besideSpot, stepNearer, heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace, heldAcross } from "./held-here.ts";
   import { onTheGround, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
   import { between, Drive, driveEye, drovePiece, standOf, toldDrive, tracksFor, type DrivePose } from "./driving.ts";
   import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
@@ -1787,7 +1787,8 @@
     const east = (((site.see.lon - site.lon + 540) % 360) - 180) * m * Math.cos((site.lat * Math.PI) / 180);
     const north = (site.see.lat - site.lat) * m;
     const yaw = Math.atan2(north - at[1]!, east - at[0]!);
-    const [x, y] = [at[0]! + back * Math.cos(yaw), at[1]! + back * Math.sin(yaw)];
+    const step = stepNearer(back, Math.hypot(east - at[0]!, north - at[1]!));
+    const [x, y] = [at[0]! + step * Math.cos(yaw), at[1]! + step * Math.sin(yaw)];
     const rise = groundAt(east, north).z - groundAt(x, y).z - eyeM;
     const pitch = Number.isFinite(rise) ? Math.atan2(rise, Math.max(1, Math.hypot(east - x, north - y))) : 0;
     return { x, y, yaw, pitch: Math.max(-0.6, Math.min(0.6, pitch + 0.02)) };

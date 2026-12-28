@@ -42,7 +42,8 @@ from the whole lander's figures (NASA NSSDCA 1970-103A; russianspaceweb.com/lk.h
 ## Seen from near enough
 
 "Here on this day" set a visitor down 220 m from anything, a distance chosen for bases, from which a lunar module is a speck. `visitHeld` in
-`Surface.svelte` now goes by the thing's own size: 20 m plus twice its width, and never more than 220 m.
+`Surface.svelte` now goes by the thing's own size: 20 m plus twice its width, and never more than 220 m. One then steps from the craft
+towards it, at most half the way (`stepNearer`), so that beside a small thing one does not start beyond it, looking away.
 
 ## Rebuilding
 

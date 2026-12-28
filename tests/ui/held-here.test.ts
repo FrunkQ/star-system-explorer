@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { bundlePack, type Json, type PartsPalette } from "../../packages/ui-contract/src/index.ts";
 import { craftModel } from "../../packages/renderer/src/index.ts";
-import { heldAcross, heldPlaces } from "../../packages/views/surface/src/held-here.ts";
+import { BESIDE_M, heldAcross, heldPlaces, stepNearer } from "../../packages/views/surface/src/held-here.ts";
 
 const at = (p: string) => new URL(`../../store-packs/${p}`, import.meta.url);
 const json = (p: string) => JSON.parse(readFileSync(at(p), "utf8")) as Json;
@@ -49,6 +49,11 @@ test("each is drawn as what it is: the lander has both stages, what is left has 
   assert.ok(parts("D00385").includes("lm-ascent") && parts("D00385").includes("lm-descent"));
   assert.ok(!parts("D00388").includes("lm-ascent") && parts("D00388").includes("lm-descent"));
   assert.ok(parts("D01063").includes("lm-ascent") && !parts("D01063").includes("lm-descent"));
+});
+
+test("one steps from the craft towards what one came to see, never past it", () => {
+  assert.equal(stepNearer(66, BESIDE_M), 66);
+  assert.equal(stepNearer(66, 38), 19);
 });
 
 test("a lander's own size is known, so a visitor is set down near enough to see it", () => {

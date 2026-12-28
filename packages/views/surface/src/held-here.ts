@@ -44,6 +44,9 @@ export function besideSpot(p: Pick<HeldPlace, "lat_deg" | "lon_deg" | "beside_de
   return { lat: p.lat_deg + off * Math.cos(a), lon: p.lon_deg + (off * Math.sin(a)) / Math.max(1e-6, Math.cos((p.lat_deg * Math.PI) / 180)) };
 }
 
+/** How far from the craft one steps towards what one came to see, `off_m` away: clear of the craft (`back_m`), but never past the thing. */
+export const stepNearer = (back_m: number, off_m: number): number => Math.min(back_m, off_m / 2);
+
 const isObj = (v: unknown): v is Record<string, Json> => !!v && typeof v === "object" && !Array.isArray(v);
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
