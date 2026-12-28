@@ -1276,20 +1276,12 @@
   },
   {
    "id": "sse.star.contraction_time",
-   "version": "1.0.0",
+   "version": "2.0.0",
    "cost": "trivial",
    "inputs": [
     {
-     "port": "mass",
-     "letter": "M"
-    },
-    {
-     "port": "radius",
-     "letter": "R"
-    },
-    {
-     "port": "luminosity",
-     "letter": "L"
+     "port": "settling_time",
+     "letter": "T"
     }
    ],
    "outputs": [
@@ -1298,55 +1290,49 @@
      "letter": "t"
     }
    ],
+   "constants": {
+    "Y": "sheet/yr_julian"
+   },
    "params": [
     {
-     "param": "time_at_sun",
+     "param": "settling_times",
      "letter": "k",
-     "default": 31.4,
+     "default": 2.0,
      "range": [
-      1,
-      1000
+      0.1,
+      10
      ],
-     "description": "the time for a star like the Sun, millions of years: G M²/(R L)"
+     "description": "how many settling times it takes: 2, so that its whole binding energy G M²/R has been shone away"
     }
    ],
    "positive": [
     {
-     "port": "radius",
-     "says": "radius"
-    },
-    {
-     "port": "luminosity",
-     "says": "luminosity"
+     "port": "settling_time",
+     "says": "settling time"
     }
    ],
    "references": [
     "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, MNRAS 329, 897: evolution of binary stars; a star's thermal timescale is the time its light takes to carry off its gravitational binding energy (Kelvin and Helmholtz). https://arxiv.org/abs/astro-ph/0201220"
    ],
-   "shown": "t = 31.4 Myr M² / (R L)",
+   "shown": "t = 2 τ_KH",
    "equation": {
     "name": "How long a star takes to shrink and light up",
-    "formula": "t = k * M * M / (R * L)",
+    "formula": "t = k * T / (Y * 10 ^ 6)",
     "inputs": {
-     "M": {
-      "kind": "star.mass_msun",
-      "unit": "1",
-      "name": "the star’s mass, in solar masses"
+     "T": {
+      "kind": "star.thermal_timescale",
+      "unit": "s",
+      "name": "the star’s settling time (sse.star.thermal_timescale, with no core) at the size and light it has when it lights up"
      },
-     "R": {
-      "kind": "star.radius_suns",
-      "unit": "1",
-      "name": "its radius when it lights up, in Suns"
-     },
-     "L": {
-      "kind": "star.luminosity_suns",
-      "unit": "1",
-      "name": "its light then, in Suns"
+     "Y": {
+      "kind": "constant.yr_julian",
+      "unit": "s",
+      "name": "one year"
      },
      "k": {
-      "kind": "model.time_at_sun",
+      "kind": "model.settling_times",
       "unit": "1",
-      "name": "the time for a star like the Sun, millions of years: G M²/(R L)"
+      "name": "how many settling times it takes"
      }
     },
     "outputs": {
@@ -1359,18 +1345,16 @@
     "source": {
      "text": "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, MNRAS 329, 897: evolution of binary stars; a star's thermal timescale is the time its light takes to carry off its gravitational binding energy (Kelvin and Helmholtz)",
      "url": "https://arxiv.org/abs/astro-ph/0201220",
-     "where": "G M² / (R L) in solar units"
+     "where": "τ_KH with the whole star as its envelope, eq. 61"
     },
     "explain": {
      "curious": "Before hydrogen burns, a star shines by shrinking.",
-     "science": "The Kelvin-Helmholtz time, with the light and size it has when hydrogen catches."
+     "science": "Twice the Kelvin-Helmholtz settling time (sse.star.thermal_timescale takes half the binding energy), with the light and size it has when hydrogen catches."
     },
     "examples": [
      {
-      "M": 1.0,
-      "R": 0.9,
-      "L": 0.7,
-      "t": 49.84126984126984
+      "T": 990800000000000.0,
+      "t": 62.79311481227977
      }
     ]
    }

@@ -679,7 +679,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const landShade = farLand.clear(positionLocal.xy, positionLocal.z, uSunR);
   // For what stands on the ground: placed about the eye, in the site's frame unless the view is levelled far along a flight.
   const uLevelled = uniform(0);
-  const landVis = varying(max(farLand.clear(positionWorld.xy.add(uEyeXY.xy), positionWorld.z.add(uEyeZ), uSunR), uLevelled)) as Node<"float">;
+  const landVis = max(farLand.clear(positionWorld.xy.add(uEyeXY.xy), positionWorld.z.add(uEyeZ), uSunR), uLevelled) as Node<"float">;
 
   // The ground, true look: albedo lit by the sun through the air and by the sky, seen through the air.
   const trueNode = Fn(() => {
@@ -699,7 +699,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const n = normalize(nMesh.sub(vec3(rough.slope.x, rough.slope.y, 0).mul(lies).mul(onIt)));
     const mantled = groundCover(uGrainH.y, rough.rank, float(0.2), px.foot);
     const alb = attribute("albedo", "vec3").mul(max(vec3(1, 1, 1).add(coverTint(uGrain.xyz, uGrainH.y, mantled).add(rough.rank.sub(0.5).mul(2 * MID_VARY)).mul(onIt)), vec3(0.05)));
-    const sunLight = sunLightOn(n, positionWorld).mul(mix(float(1), varying(landShade), onIt));
+    const sunLight = sunLightOn(n, positionWorld).mul(mix(float(1), landShade, onIt));
     const skyLight = skyLightOn(n, positionWorld).mul(mix(float(1), rough.open, onIt));
     const lampLight = lamps.lightOn(n, positionWorld);
     // Rock in true 3D (ground-solids.ts): no sun under a roof; in an open cut the sun reaches a point only if its ray
@@ -1102,7 +1102,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     },
     groundStats() {
       if (!groundMap || !groundLast || groundLast.finest < 0) return null;
-      return { levels: groundLast.drawn, finest_m: groundMap.spacing(groundLast.finest), triangles: groundLast.triangles, baked: groundLast.baked, rocks: groundLast.rocks, plants: groundLast.plants, busy: groundLast.busy || viewJob !== null };
+      return { levels: groundLast.drawn, finest_m: groundMap.spacing(groundLast.finest), triangles: groundLast.triangles, baked: groundLast.baked, rocks: groundLast.rocks, plants: groundLast.plants, busy: groundLast.busy || viewJob !== null || farLand.busy() };
     },
     draw(asked) {
       // The eye's own height and level, wherever along the flight it is.

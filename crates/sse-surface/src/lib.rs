@@ -890,8 +890,17 @@ impl Ctx<'_> {
                 let heat = crate::giant_field::own_heat_w_m2(self.b, t_gyr) > 0.0
                     || crate::giant_field::own_heat_w_m2(self.b, self.b.age_gyr) > 0.0;
                 let glow = |t| crate::giant_field::glow_k(self.b, albedo, t, true);
+                // Under the light it was measured in, the value itself:
+                // `t * x / x` can miss it by the last digit.
+                let scaled = |then: f64, now: f64| {
+                    if then == now {
+                        *t_surface_k
+                    } else {
+                        t_surface_k * then / now
+                    }
+                };
                 match (heat, glow(t_gyr), glow(self.b.age_gyr)) {
-                    (true, Some(then), Some(now)) => t_surface_k * then / now,
+                    (true, Some(then), Some(now)) => scaled(then, now),
                     // The bare temperature then over now, from the block in
                     // force (BE6), so an edited working moves the ratio too.
                     _ if l_now > 0.0 => {
@@ -904,7 +913,7 @@ impl Ctx<'_> {
                         };
                         let now = bare(l_now);
                         if now > 0.0 {
-                            t_surface_k * bare(l) / now
+                            scaled(bare(l), now)
                         } else {
                             *t_surface_k
                         }
