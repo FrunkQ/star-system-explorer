@@ -6,7 +6,7 @@
 //
 // Everything is drawn at its true size and place. A cable a metre wide could not be seen from anywhere the whole of it
 // can, so it is widened to `MIN_PX` on screen and no further; the views say so in their notes.
-import type { FormPart } from "../../ui-contract/src/index.ts";
+import type { FormDock, FormPart } from "../../ui-contract/src/index.ts";
 import type { Vec3 } from "./frames.ts";
 
 export type { FormPart };
@@ -45,15 +45,23 @@ export interface FormMesh {
   lines: Vec3[][];
 }
 
+/** The first thing that goes round a world: how far out it is, and how far it is drawn, in metres of the ball. */
+export type FirstRound = { r_m: number; drawn_m: number };
+
+/** A distance from a world's middle as such a chart draws it. */
+export function logHeight(radius_m: number, first?: FirstRound | null): (r_m: number) => number {
+  const rate = first && first.r_m > radius_m && first.drawn_m > radius_m ? (first.drawn_m - radius_m) / Math.log(first.r_m / radius_m) : radius_m;
+  return (r) => (r > radius_m ? radius_m + rate * Math.log(r / radius_m) : r);
+}
+
 /**
  * A structure's heights where the chart draws distances as a logarithm: from the ground, drawn at its world's own size,
  * out to the first thing that goes round it (`first`: how far that is, and how far it is drawn, in metres of the ball),
  * so a cable that ends short of the Moon is drawn ending short of the Moon. With nothing going round it, a height of
  * e radii is drawn one radius up. Widths stay as they are, and a ring keeps its true shape.
  */
-export function onLogScale(parts: readonly FormPart[], radius_m: number, first?: { r_m: number; drawn_m: number } | null): FormPart[] {
-  const rate = first && first.r_m > radius_m && first.drawn_m > radius_m ? (first.drawn_m - radius_m) / Math.log(first.r_m / radius_m) : radius_m;
-  const at = (r: number) => (r > radius_m ? radius_m + rate * Math.log(r / radius_m) : r);
+export function onLogScale(parts: readonly FormPart[], radius_m: number, first?: FirstRound | null): FormPart[] {
+  const at = logHeight(radius_m, first);
   return parts.map((p) => {
     if (p.shape === "cable") return { ...p, to_m: at(p.to_m), balance_m: at(p.balance_m), from_m: at(p.from_m) };
     if (p.shape === "ball") return { ...p, orbit_m: at(p.orbit_m) };
@@ -279,6 +287,20 @@ export function ballPlace(p: Extract<FormPart, { shape: "ball" }>, f: Pick<FormD
   return add(mul(x, p.orbit_m * Math.cos(a)), cross(f.axes[2], x), p.orbit_m * Math.sin(a));
 }
 
+/** Where a dock is now, from its host's middle in the drawing's units (sse-nav docks.rs `Place::of`); `at` is a height as
+ * its cable is drawn. */
+export function dockPlace(d: Pick<FormDock, "at_m" | "way" | "turn_s">, f: Pick<FormDraw, "axes" | "hostward" | "t_s" | "per_m">, at: (r_m: number) => number = (r) => r): Vec3 {
+  const [x, y, z] = f.axes;
+  const r = at(d.at_m) * f.per_m;
+  if (d.way.on === "ground") {
+    const a = (d.way.lon_deg * Math.PI) / 180;
+    return mul(f.hostward ? unit(f.hostward) : unit(add(mul(x, Math.cos(a)), y, Math.sin(a))), r);
+  }
+  const n = equatorNode(z);
+  const a = d.way.on === "axis" ? (d.way.from_north_deg * Math.PI) / 180 : turned(d.turn_s, f.t_s);
+  return d.way.on === "axis" ? add(mul(z, r * Math.cos(a)), n, r * Math.sin(a)) : add(mul(n, r * Math.cos(a)), cross(z, n), r * Math.sin(a));
+}
+
 /** A structure's surfaces. `eye` turns a cable's ribbon to face whoever looks. */
 export function formMeshes(f: FormDraw): FormMesh[] {
   const out: FormMesh[] = [];
@@ -411,4 +433,10 @@ export function formAnchor(f: FormDraw): Vec3 | null {
 export function shellRadius(parts: readonly FormPart[]): number | null {
   const s = parts.find((p) => p.shape === "shell");
   return s ? standsAt(s) : null;
+}
+
+/** How far out the part of one that goes right round its host is, metres; none where it does not. */
+export function ringAt(parts: readonly FormPart[]): number | null {
+  const p = parts.find((x) => x.shape === "band" || x.shape === "shell" || x.shape === "ball" || x.shape === "cap");
+  return p ? standsAt(p) : null;
 }

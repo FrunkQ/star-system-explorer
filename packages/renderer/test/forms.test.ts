@@ -1,7 +1,7 @@
 // MG1: a megastructure's surfaces are where the kernel says its parts are.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ballPlace, byItsStar, cableSwell, formLight, formMeshes, nightsOf, onLogScale, sheetPlace, standsAt, SWARM, type FormDraw, type FormPart } from "../src/forms.ts";
+import { ballPlace, byItsStar, cableSwell, dockPlace, formLight, formMeshes, logHeight, nightsOf, onLogScale, sheetPlace, standsAt, SWARM, type FormDraw, type FormPart } from "../src/forms.ts";
 
 const EARTH = 6.371e6;
 const cable = { shape: "cable", id: "cable", lon_deg: 90, from_m: EARTH, to_m: 9.2e7, balance_m: 4.2164e7, width_m: 1, taper: 100 } as const;
@@ -126,4 +126,15 @@ test("an engine shows its jets only while it runs, and stays off a star drawn bi
   assert.deepEqual(whats(false), ["ball"]);
   assert.equal(standsAt(byItsStar([e], 5)[0]!), 1.4e10);
   assert.equal(byItsStar([shell], 5)[0], shell);
+});
+
+test("a dock lies on its cable, turns with what it is on, and stands on the axis it is given", () => {
+  const axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as [Vec3, Vec3, Vec3];
+  const at = (way: Parameters<typeof dockPlace>[0]["way"], turn_s: number, t_s: number) => dockPlace({ at_m: 2, way, turn_s }, { axes, t_s, per_m: 10 });
+  const near = (a: Vec3, b: Vec3) => a.forEach((x, i) => assert.ok(Math.abs(x - b[i]!) < 1e-9, `${a} is not ${b}`));
+  near(at({ on: "ground", lon_deg: 90 }, 0, 7), [0, 20, 0]);
+  near(at({ on: "round" }, 100, 25), [0, 20, 0]);
+  near(at({ on: "axis", from_north_deg: 0 }, 0, 0), [0, 0, 20]);
+  // On a chart of logarithms a dock at the first moon's distance is drawn where that moon is.
+  assert.ok(Math.abs(logHeight(1, { r_m: 60, drawn_m: 9 })(60) - 9) < 1e-9);
 });

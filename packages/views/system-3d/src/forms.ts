@@ -1,6 +1,6 @@
 // MG1: the system's megastructures in the 3D picture: which are in this frame, and at what scale. Their shapes are the
 // kernel's (`built_forms`), drawn by renderer forms.ts.
-import { byItsStar, drawnGlow, formAnchor, formLight, hotGlow, nightsOf, onLogScale, shellRadius, standsAt, type FormDraw, type GpuForm, type Vec3, type WireShape, formMeshes } from "../../../renderer/src/index.ts";
+import { byItsStar, dockPlace, drawnGlow, formAnchor, formLight, hotGlow, logHeight, nightsOf, onLogScale, formRingAt, shellRadius, standsAt, type FormDraw, type GpuForm, type Vec3, type WireShape, formMeshes } from "../../../renderer/src/index.ts";
 import type { FormHere } from "../../../ui-contract/src/index.ts";
 
 export { formAnchor };
@@ -36,6 +36,26 @@ export interface FormPlace {
   pixel: number;
   colour: string;
   selected: boolean;
+}
+
+/** Is a place, from the eye, on the far side of a ball? */
+function behind(q: Vec3, ball: Vec3, r: number): boolean {
+  const d = Math.hypot(...q);
+  const along = (q[0] * ball[0] + q[1] * ball[1] + q[2] * ball[2]) / d;
+  const off2 = ball[0] ** 2 + ball[1] ** 2 + ball[2] ** 2 - along ** 2;
+  return along > 0 && off2 < (r * 0.98) ** 2 && d > along;
+}
+
+/** Its docks, from the eye: at the heights its cable is drawn at, so each lies on it. */
+export function docksDrawn(f: FormHere, g: GpuForm, p: FormPlace): { id: string; name: string; at: Vec3 }[] {
+  // A ring round a world keeps its true shape on every chart, so its docks do too.
+  const cable = !p.host.is_star && !p.real && !(p.centre && !p.first) && (f.docks ?? []).some((d) => d.way.on === "ground");
+  const at = cable ? logHeight(p.host.radius_m, p.first && { r_m: p.first.r_m, drawn_m: p.first.drawn / g.per_m }) : undefined;
+  return (f.docks ?? []).flatMap((d) => {
+    const q = dockPlace(d, g, at);
+    const eye: Vec3 = [q[0] + g.rel[0], q[1] + g.rel[1], q[2] + g.rel[2]];
+    return behind(eye, g.rel, p.host.radius) ? [] : [{ id: d.id, name: d.name, at: eye }];
+  });
 }
 
 /** One ready to draw. */
@@ -87,3 +107,8 @@ export function formLines(f: GpuForm): Vec3[][] {
 /** What they all do to the light that reaches a world: those at it, and those round its star. */
 export const lightAfter = (forms: readonly FormHere[], world: string, star: Vec3) =>
   formLight(forms.flatMap((f) => (f.worlds ?? []).filter((w) => w.address === world).map((w) => ({ parts: f.host === world ? f.parts : [], takes: w.takes, adds: w.adds }))), star);
+
+/** How far out one stands from its host's middle, metres, where it goes right round it; none for a cable or a sheet. */
+export function formReach(f: FormHere): number | null {
+  return formRingAt(f.parts);
+}

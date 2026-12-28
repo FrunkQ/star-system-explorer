@@ -12,9 +12,10 @@
 </script>
 
 <script lang="ts">
+  import DockRow from "./DockRow.svelte";
   import LineRow from "./LineRow.svelte";
   import PumpRow from "./PumpRow.svelte";
-  import { sayNumber, sayText, type ShipNow, type StateWay, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { sayNumber, sayText, type FormHere, type ShipNow, type StateWay, type ViewSession } from "../../../ui-contract/src/index.ts";
   import { berthOf, dockPlaces, hangingHeading, headingId, HEADINGS, spotsAlong, steadiestWay, usualPlace, WAYS_ROUND, type DockPlace, type SpaceModel } from "../../../renderer/src/index.ts";
   import { comes, endsOf, secondsNow, spinHeading, turnsAlone, usualLine } from "./join.ts";
 
@@ -37,9 +38,20 @@
 
   const writes = $derived(way === "set" || way === "begin");
   const world = (s: ShipNow) => s.near?.with ?? s.with;
+  /** The structures here with docks to hold to (MG1); only the game master's seat is told of them. */
+  let forms = $state.raw<readonly FormHere[]>([]);
+  $effect(() => {
+    const [s, on] = [system, ship.held?.on];
+    if (session.seat.authority !== "gm" || (on && ships.some((x) => x.construct === on))) return void (forms = []);
+    let live = true;
+    void session.builtForms(s).then((r) => live && (forms = r.ok ? r.forms.filter((f) => f.docks?.length) : []));
+    return () => (live = false);
+  });
+  const starDocks = $derived(ship.with === "star" && ship.kind === "orbit" && forms.length > 0);
+  const dock = $derived(forms.find((f) => f.address === ship.held?.on));
   const named = (id: string) => {
     const s = ships.find((x) => x.construct === id);
-    return s?.name || id.slice(id.lastIndexOf(":") + 1);
+    return s?.name || forms.find((f) => f.address === id)?.label || id.slice(id.lastIndexOf(":") + 1);
   };
   const carries = $derived(ships.filter((s) => s.held?.on === ship.construct));
   /** Is `s` held by this one, however far down? */
@@ -181,13 +193,13 @@
     });
 </script>
 
-{#if ship.near || ship.held}
+{#if ship.near || ship.held || starDocks}
   <section class="attach" aria-label="What it is attached to" data-craft-held={ship.held?.on ?? ""}>
     {#if ship.held}
       {@const on = ship.held.on}
       {@const left = ship.held.come?.left_s ?? 0}
-      <p><span class="lbl">{left > 0 ? "Coming in to" : "Attached to"}</span> <b>{named(on)}</b>{#if left > 0}<span class="muted" data-coming={left}>{sayText(left, "time")} to go</span>{/if}{#if writes} <button type="button" disabled={busy} onclick={() => detach(ship.construct)} data-detach={ship.construct}>{left > 0 ? "Call it off" : "Detach"}</button>{/if}</p>
-      {#if !(left > 0)}<LineRow {session} {system} held={ship} on={ships.find((s) => s.construct === on)} {builds} recipeOf={(m) => models.recipeOf(m)} {writes} />{/if}
+      <p><span class="lbl">{left > 0 ? "Coming in to" : "Attached to"}</span> <b>{named(on)}</b>{#if dock}<span data-held-dock={ship.held.port}>{dock.docks?.find((d) => d.id === ship.held?.port)?.name}</span>{/if}{#if left > 0}<span class="muted" data-coming={left}>{sayText(left, "time")} to go</span>{/if}{#if writes} <button type="button" disabled={busy} onclick={() => detach(ship.construct)} data-detach={ship.construct}>{left > 0 ? "Call it off" : "Detach"}</button>{/if}</p>
+      {#if !(left > 0) && !dock}<LineRow {session} {system} held={ship} on={ships.find((s) => s.construct === on)} {builds} recipeOf={(m) => models.recipeOf(m)} {writes} />{/if}
       {@const carrier = ships.find((s) => s.construct === on)}
       {#if writes && carrier && !(left > 0)}<PumpRow {session} {system} held={ship} on={carrier} />{/if}
     {:else}
@@ -224,6 +236,10 @@
           {#if fit && fit.gap_m > 0.3}<p class="muted" data-attach-gap>Their hulls touch before the doors meet, so it is held {sayText(fit.gap_m, "length", { class: "ship" })} off.</p>{/if}
         {:else if unbuilt}<p class="muted">{unbuilt} has no build to measure. Give it a design first.</p>{/if}
       {/if}
+      {#if writes && ship.kind !== "course"}<DockRow {forms} world={world(ship)} puts={way === "set"} {busy} onhold={(on, port) => write(async (now) => {
+        const r = await session.attachCraft({ address: ship.construct, on, place: "outside", port, system, at_s: secondsNow(now) });
+        return r.ok ? null : r.message;
+      })} />{/if}
     {/if}
     {#each carries as c (c.construct)}
       <p><span class="lbl">Holds</span> <b>{c.name || c.construct}</b>{#if (c.held?.come?.left_s ?? 0) > 0}<span class="muted">coming in, {sayText(c.held!.come!.left_s, "time")} to go</span>{/if}{#if writes} <button type="button" disabled={busy} onclick={() => detach(c.construct)} data-detach={c.construct}>Detach</button>{/if}</p>
