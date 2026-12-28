@@ -5,11 +5,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # The kernel is rebuilt when it is missing or older than anything it is built from: the Rust sources, the Cargo files,
-# the built-in file list, the tables kept beside them (sse-pack's pack-contents.json), and the packs a crate compiles in. A shell built on an old kernel failed in ways that looked
-# like real faults (7 Dec 2026: the Traveller pack refused with "missing field `pack`"). CI builds the wasm first, so
-# there it is always newer and nothing is rebuilt twice.
+# the built-in file list, the tables kept beside them (.json: pack-contents.json), and the packs a crate compiles in. A shell built on an old kernel failed in ways that looked
+# like real faults (7 Dec 2026: the Traveller pack refused with "missing field `pack`"). CI's test jobs are handed the
+# kernel their run built from the same commit, and say so with --prebuilt: nothing is compared or rebuilt.
 wasm=packages/kernel-client/wasm/sse_wasm_bg.wasm
-if [ ! -f "$wasm" ]; then
+if [ "${1:-}" = --prebuilt ]; then
+  [ -f "$wasm" ] || { echo "::error::--prebuilt, but $wasm is missing"; exit 1; }
+elif [ ! -f "$wasm" ]; then
   scripts/build-wasm.sh
 else
   newer=$(

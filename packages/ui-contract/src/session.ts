@@ -573,11 +573,11 @@ export interface ViewSession {
   /** The stacked packs' templates for ships, stations, sites and the like (kernel `templates`, J7). Read only. */
   templates?(): Promise<{ ok: true; templates: import("./constructs.ts").ConstructTemplate[] } | { ok: false; code: string; message: string }>;
   /** Make an object from a template under `under` (kernel `create`): its facts and tags as one universe event, its kept values in the record. GM only. */
-  createFrom?(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }>;
+  createFrom?(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; known?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }>;
   /** What a world's packs would put there (kernel `dressing`: a Traveller world's port and bases by its codes), not yet adopted or held off. GM only. */
   dressing?(scope: string): Promise<{ ok: true; candidates: import("./by-hand.ts").DressingCandidate[] } | { ok: false; code: string; message: string }>;
   /** Make one of them real, as an object of the campaign's own (kernel `adopt_dressing`). GM only. */
-  adoptDressing?(candidate: string, name?: string, at_s?: number | bigint): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }>;
+  adoptDressing?(candidate: string, name?: string, at_s?: number | bigint, known?: string): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }>;
   /** Take an object made from a template out of play (kernel `retire`); nothing is deleted. GM only. */
   retire?(address: string, reason?: string, at_s?: number | bigint): Promise<{ ok: true; event_id: string } | { ok: false; code: string; message: string }>;
   /** The record at `address` (kernel `record`): its notes, kept values with their history, and actors. GM only: seats get disclosures. */
@@ -2530,9 +2530,9 @@ export class Session implements ViewSession {
     return w.ok ? (w.reply as Raw) : { type: "error", code: w.code, message: w.message };
   }
 
-  async createFrom(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
+  async createFrom(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; known?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "ships and stations are made on the game master's machine" };
-    const w = await this.#write("create", { ...("design" in ask ? { design: ask.design } : { template: ask.template }), under: ask.under, ...(ask.key ? { key: ask.key } : {}), ...(ask.name ? { name: ask.name } : {}), at_s: typeof ask.at_s === "bigint" ? secondsNotAfter(ask.at_s) : (ask.at_s ?? 0) });
+    const w = await this.#write("create", { ...("design" in ask ? { design: ask.design } : { template: ask.template }), under: ask.under, ...(ask.key ? { key: ask.key } : {}), ...(ask.name ? { name: ask.name } : {}), ...(ask.known ? { known: ask.known } : {}), at_s: typeof ask.at_s === "bigint" ? secondsNotAfter(ask.at_s) : (ask.at_s ?? 0) });
     return !w.ok ? w : w.reply.type === "created" ? { ok: true, result: w.reply as unknown as import("./constructs.ts").Created } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
@@ -2542,9 +2542,9 @@ export class Session implements ViewSession {
     return r.type === "dressed" ? { ok: true, candidates: (r as unknown as { candidates: import("./by-hand.ts").DressingCandidate[] }).candidates } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async adoptDressing(candidate: string, name?: string, at_s?: number | bigint): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
+  async adoptDressing(candidate: string, name?: string, at_s?: number | bigint, known?: string): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "ports and bases are made on the game master's machine" };
-    const w = await this.#write("adopt_dressing", { candidate, ...(name ? { name } : {}), at_s: typeof at_s === "bigint" ? secondsNotAfter(at_s) : (at_s ?? 0) });
+    const w = await this.#write("adopt_dressing", { candidate, ...(name ? { name } : {}), ...(known ? { known } : {}), at_s: typeof at_s === "bigint" ? secondsNotAfter(at_s) : (at_s ?? 0) });
     return !w.ok ? w : w.reply.type === "created" ? { ok: true, result: w.reply as unknown as import("./constructs.ts").Created } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 

@@ -53,14 +53,10 @@ What the players were given to see could not be started at the table. Mended, jo
   known carrier says nothing of a hidden ship turning with it (`two_on_a_line_are_told_only_to_those_who_know_both`).
 - The face of a look ahead's date and the infrared colours, new in `SystemChart.svelte` on main, are in `SystemPicture.svelte` now, by `reads(address)`.
 
-## Joining with "placed things start as the game master's own secret" (PR 1408)
+## Joined with "placed things start as the game master's own secret" (PR 1408, 28 Dec)
 
-Tried 27 Dec against its 2b7d5bc6; the kernel's tests of both pass together (17). What the real join needs:
-- `flights.rs`: keep `Told`, drop `keep_back` (it does part of what `Told` does; its own ships test passes on `Told` alone).
-- `PartyButton.svelte`: take over their `tellOfParty` from `Constructs.svelte` (a hidden ship made the party's becomes "heard of").
-- `Constructs.svelte`: this branch's imports plus `WhoKnows` and `PLACED_IS_KNOWN`.
-- `players-ships.test.ts` and `players-ships.e2e.mjs` put ships down: they now start hidden, so each shows the ones it wants known.
-- The other conflicts are the base maker's and the ground's, from the branches under this one.
+- `Told` is the one rule for what a player hears of a ship; their `keep_back`, which held the gap until now, is gone and its test passes.
+- A hidden ship made the party's becomes "heard of" from its own card too (`PartyButton.svelte`, moved from `Constructs.svelte`).
 
 ## Checks
 

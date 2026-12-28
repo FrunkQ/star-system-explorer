@@ -95,8 +95,8 @@
     const h = hosts.find((s) => s.address === constructWhere);
     return h ? { around: "world", world: h.address, label: h.label, radius_m: worldRadiusM(h), height_km: firstHeightKm(worldRadiusM(h)), angle_deg: 0 } : { around: "star", system: scene.system ?? "", a_au: addAu, angle_deg: 0 };
   });
-  function constructAdded(address: string, words: string) {
-    note = `Put ${words}. Ships and stations lists it; fly it from Voyage.`;
+  function constructAdded(address: string, words: string, secret = false) {
+    note = `Put ${words}.${secret ? " Only you know of it." : ""} Ships and stations lists it; fly it from Voyage.`;
     ws.select(address);
   }
   function open(p: Page, address: string | null = null) {

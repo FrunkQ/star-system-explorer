@@ -182,6 +182,7 @@ mod nav_ephemeris_tests;
 mod nine_homes;
 #[cfg(test)]
 mod one_builder_tests;
+mod op_read;
 #[cfg(test)]
 mod op_table_tests;
 mod ops;
@@ -262,6 +263,8 @@ mod star_elements_tests;
 mod star_weather;
 #[cfg(test)]
 mod star_weather_tests;
+#[cfg(test)]
+mod start_hidden_tests;
 #[cfg(test)]
 mod starters_tests;
 #[cfg(test)]
@@ -1255,7 +1258,7 @@ fn natural_kg(
 fn parse_error(req: &str, e: serde_json::Error) -> Response {
     let named = serde_json::from_str::<serde_json::Value>(req)
         .ok()
-        .and_then(|v| Request::arg_error(&v));
+        .and_then(Request::arg_error);
     match named {
         Some(a) => match err(a.code, a.message) {
             Response::Error {

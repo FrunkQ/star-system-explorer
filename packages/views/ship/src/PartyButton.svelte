@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { flightClock, navFor, partyFlying, whereShipIs, type NavShip, type PlayerSubject, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+  import { flightClock, knownAt, navFor, partyFlying, tableOf, whereShipIs, type NavShip, type PlayerSubject, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -42,6 +42,11 @@
     return () => (on = false);
   });
   const isParty = $derived(ws.party?.ship === craft.address);
+  /** Players travel in the party's ship, so they know there is one; what it holds stays the game master's to tell. */
+  async function tellOfParty(address: string) {
+    const k = await session.knownTo(address);
+    if (k.ok && tableOf(k.value)?.landmark === "gm_only") await session.send({ kind: "set_known", address, audience: "everyone", landmark: "heard_of", scope: "this", ...knownAt(ws) });
+  }
   async function press() {
     if (!nav || !ws.setParty) return;
     if (isParty) {
@@ -52,6 +57,7 @@
     const { at, flight } = read?.now_s === now_s ? read.where : await whereShipIs(session, craft.address, system, now_s);
     const party = { ship: craft.address, name, nav, at };
     ws.setParty(flight && now_s !== null ? { ...partyFlying(party, flight, now_s), at } : party);
+    void tellOfParty(craft.address);
     onsaid?.(`${name} is the party's ship: Voyages starts where it is, and Land lands it.`);
   }
 </script>
