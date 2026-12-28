@@ -138,11 +138,14 @@ impl Model {
     }
 
     /// The base packs, with the blocks in force; kept with the physics in
-    /// force (ER2), so an edit to a block's settings reaches it.
+    /// force (ER2), so an edit to a block's settings reaches it. The light
+    /// pack stands on the reference sheet (its `requires`), so that is here.
     pub fn base() -> std::sync::Arc<Model> {
         sse_physics::memo("sse-light.emit.base", || {
             let packs = [
                 sse_pack::PackManifest::from_json(base_physics()).expect("base-physics parses"),
+                sse_pack::PackManifest::from_json(sse_reference::base_pack())
+                    .expect("base-reference parses"),
                 sse_pack::PackManifest::from_json(table::base_light_json())
                     .expect("base-light parses"),
             ];
