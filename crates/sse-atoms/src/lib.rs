@@ -15,6 +15,7 @@ pub mod formulas;
 pub mod heat;
 pub mod hurley;
 pub mod inertia;
+mod kind_notes;
 pub mod layers;
 pub mod light;
 pub mod loops;
@@ -30,6 +31,7 @@ pub mod star;
 mod was;
 pub mod water;
 
+pub use kind_notes::kind_note;
 use sse_core::{Dimension, QuantityKind};
 use sse_flow::AtomRegistry;
 use std::collections::BTreeMap;
@@ -86,7 +88,8 @@ pub fn registry() -> AtomRegistry {
 }
 
 /// Descriptions of every quantity kind the atoms' ports use. A port kind
-/// missing here fails `every_port_kind_is_described`.
+/// missing here fails `every_port_kind_is_described`. Shipped code asks
+/// `kind_note`: the browser kernel leaves this table out.
 pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("gravity.gravitational_radius", "GM/c², the length every strong-gravity distance scales with (m)"),
     ("gravity.spin", "a black hole's spin a = Jc/GM², 0 to 1; signed where the direction of an orbit or ray matters"),
@@ -401,7 +404,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
         "body.surface_magnetic_field",
         "equatorial dipole magnetic field at the body's surface",
     ),
-    ("body.magnetic_moment", "magnetic dipole moment of the body"),
     ("body.age", "time since the body formed"),
     (
         "inheritance.k40_rel",
@@ -528,10 +530,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ocean.solvent_mole_fraction", "the solvent's share of all the particles in a liquid, each ion of a salt counted"),
     ("material.melting_point", "temperature at which a pure substance's solid melts"),
     ("material.molar_heat_of_fusion", "heat to melt one mole of a substance at its melting point"),
-    (
-        "layer.thickness",
-        "thickness of a layer, or depth within it",
-    ),
     ("layer.top_temperature", "temperature at the top of a layer"),
     (
         "layer.base_temperature",
@@ -1176,7 +1174,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("feed.thick_luminosity", "light of a thick disc and its wind (W)"),
     ("light.neighbour_luminosity", "a neighbour's light heading toward a surface (W)"),
     ("light.neighbour_distance", "distance from a surface to a bright neighbour (m)"),
-    ("light.incidence_cosine", "cosine of the angle light strikes a surface at, from straight down"),
     ("outflow.shock_light", "light a jet's shocks give off"),
     ("fog.heat_power", "heat a craft must shed at one temperature"),
     ("fog.radiator_temperature", "temperature a craft's waste heat leaves at"),

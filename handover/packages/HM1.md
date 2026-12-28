@@ -77,6 +77,14 @@ Alex, 13:23: "you can show ships in situ now". A postcard taken beside a craft (
 - **Names at one world** (`ship-names.ts`): craft close together stack their names in up to four lines, the chosen one first, and the rest are counted.
 - A card with its own world travels as a file or as copied words, not as a link: the standing rule for such cards.
 
-Checked: `card-ships.test.ts`, `ship-names.test.ts`, and `ship-postcard.e2e.mjs` in True (on the PC's list).
+**What only the game master knows** (28 Dec, with the table secrets work). A card is opened by anyone, and a placed craft starts known only to the game master, so a card is held against `known_to` before it goes (`card-secrets.ts`).
+
+- While players are connected a card goes as they know the place. Otherwise Send names what only the game master knows and has a box to leave it out.
+- Left out means: the craft or world, its name, address, design and log; any fact or log piece on a known craft that names it; any fact kept back from players; and the kept picture, since it may show it.
+- A card that is of a hidden thing, or whose name speaks of it, is refused until the thing is shown. A lookup that fails counts as hidden.
+- Save picture saves what is on the screen, so it says first what players do not know of and saves on the second press.
+- Not covered: a hidden thing drawn in a picture the game master has already sent, or words they write on the back.
+
+Checked: `card-secrets.test.ts`, `card-ships.test.ts`, `ship-names.test.ts`, and `ship-postcard.e2e.mjs` in True (on the PC's list).
 
 **How the two turn** (Alex, 27 Dec, 16:23, with two clips: "is how the hail mary and blip a rotate - beside one another"). Side by side on one line, like two wheels on an axle: each turns about its own middle at the same rate, and the tube runs from the Hail Mary's crew section straight across, along the direction of the axle, to the Blip-A's rods. It is the better physics too: the middles both lie on the line they turn about, so neither ship pulls on the other and the tube carries no load. One design, `side-by-side`, holds both beats: `turning` with the tube let go, `joined` with it back. The docked pair keeps only its docked look, and the set "The two ships, let go" is gone: two ships strung out along an orbit do not share an axle. The clips are the film's, so nothing from them is kept in the repo.

@@ -5,6 +5,7 @@
 //! Wire form is JSON text at the worker boundary (ADR 0003). Requests carry
 //! `"op"`, responses carry `"type"`.
 
+use crate::op_read::{arg_description, compiled_note, description, read_arg, BadRequest};
 use serde::{Deserialize, Serialize};
 use sse_op_table::OpTable;
 use std::collections::BTreeMap;
@@ -144,7 +145,8 @@ pub struct OpDef {
     /// `branches`, `jobs`, `session`. Empty for a read.
     pub touches: &'static [&'static str],
     /// What the op does, for the GM and for callers: its variant's `///`
-    /// comment.
+    /// comment. Read it through `op_read::description`: the browser kernel
+    /// leaves the text out of the table (`compiled_note`).
     pub doc: &'static str,
     /// Whether outside callers may rely on its name and shape: `settled`,
     /// `settling` (may still change) or `internal` (the app's own).
@@ -179,7 +181,7 @@ pub struct ArgDef {
     pub api: &'static str,
     /// A request may leave it out (`Option`, or `#[serde(default)]`).
     pub optional: bool,
-    /// Its `///` comment, if any.
+    /// Its `///` comment, if any (`op_read::arg_description` reads it).
     pub doc: &'static str,
     /// `universe` (whole seconds from the origin) or `from_parent` (seconds
     /// from its parent's date) when it is a date.
@@ -322,7 +324,7 @@ impl From<&OpDef> for OpInfo {
             reads: d.reads,
             needs: d.needs.into(),
             answers: d.answers.iter().map(|a| (*a).into()).collect(),
-            doc: d.doc.into(),
+            doc: description(d).into(),
             door: d.door.map(Into::into),
             writes_when: d.writes_when.map(Into::into),
             stability: d.stability.into(),
@@ -336,7 +338,7 @@ impl From<&OpDef> for OpInfo {
                     name: a.name.into(),
                     ty: a.api.into(),
                     optional: a.optional,
-                    doc: a.doc.into(),
+                    doc: arg_description(d, a).into(),
                     date: a.date.map(Into::into),
                     dates: a.dates.iter().map(|x| (*x).into()).collect(),
                 })
@@ -5184,6 +5186,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         name: Option<String>,
+        /// Who knows of it from its first moment: `gm_only`, and no player
+        /// does until they are shown it; or the address of a thing already
+        /// there, and it is as known as that. Left out, as what it is under.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        known: Option<String>,
         at_s: i64,
     },
     /// Take an object made from a template out of play (`retired`). Nothing is deleted.
@@ -6378,6 +6386,12 @@ pub enum Request {
         level: String,
         #[ts(type = "Record<string, unknown>")]
         facts: serde_json::Value,
+        /// Who knows of it from its first moment: `gm_only`, and no player
+        /// does until they are shown it; or the address of a thing already
+        /// there, and it is as known as that. Left out, as what it is under.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        known: Option<String>,
     },
     /// The campaign's own tag declarations (TG1), in the shape of a pack's
     /// `provides.other.tags`: tags the GM typed freely join it on first use.
@@ -6473,6 +6487,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         name: Option<String>,
+        /// Who knows of it from its first moment: `gm_only`, and no player
+        /// does until they are shown it; or the address of a thing already
+        /// there, and it is as known as that. Left out, as what it is under.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        known: Option<String>,
         at_s: i64,
     },
     /// Hold a dressing candidate off for its world (`held` false lets it

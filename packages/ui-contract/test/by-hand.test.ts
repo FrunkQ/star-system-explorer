@@ -11,6 +11,7 @@ import { poisFromPlaces } from "../src/points-of-interest.ts";
 import { tableOf } from "../src/known.ts";
 import { bearingTo, drawAt, firstHeightKm, freeBerth, mapPointAt, nearestPlaced, parkPiece, placedFormation, placeWords, pointNear, positionEdits, putConstructs, SCATTER_MOST, scatterSpots, orbitSet, spotBeside, starAloneSave, templatesFor, type ConstructPlace } from "../src/by-hand.ts";
 import { layoutSystems, readCampaignSystems } from "../src/your-systems.ts";
+import { knownAt } from "../src/known.ts";
 import { constant } from "../src/sheet.ts";
 import type { ConstructTemplate } from "../src/constructs.ts";
 import { plainWorkspace } from "./workspace.ts";
@@ -224,13 +225,30 @@ test("through the kernel: a system placed on the map, its star alone placed besi
     await undoEdit(s, ws);
     assert.equal((await stands()).size, 0, "one Undo takes both back");
     // A thing only the game master knows of: its place and itself are hidden from the table, and nothing else is.
-    const quiet = await putConstructs(s, ws, { name: "Orme", set: [{ from: design("landing-pad"), name: "Orme pad", at: spot }, { from: design("ground-base"), name: "Orme find", at: { ...w, ground: spotBeside({ lat_deg: 4, lon_deg: 20 }, radius_m, 70, 45) }, gm_only: true }], since_present_s: when });
+    const quiet = await putConstructs(s, ws, { name: "Orme", set: [{ from: design("landing-pad"), name: "Orme pad", at: spot }, { from: design("ground-base"), name: "Orme find", at: { ...w, ground: spotBeside({ lat_deg: 4, lon_deg: 20 }, radius_m, 70, 45) }, gm_only: true }], since_present_s: when, players_know: true });
     assert.ok(quiet.ok, JSON.stringify(quiet));
     const rung = async (a: string) => {
       const r = await s.knownTo(a);
       return r.ok ? tableOf(r.value)?.rung : r.message;
     };
     for (const [pad, find] of [quiet.made, quiet.places]) assert.deepEqual([await rung(pad!), await rung(find!)], ["long-range", "gm-only"]);
+    // Put down as only the game master's: nothing a player is told names it, its place or what stands by it, and one
+    // press on the first shows them all.
+    const world_known = await s.send({ kind: "set_known", address: world.address, audience: "everyone", landmark: "known", scope: "this", ...knownAt(ws) });
+    assert.equal(world_known.status, "applied", JSON.stringify(world_known));
+    const den = await putConstructs(s, ws, { name: "Den", set: [{ from: design("ground-base"), name: "Den", at: spot }, { from: design("landing-pad"), name: "Den pad", at: { ...w, ground: spotBeside({ lat_deg: 4, lon_deg: 20 }, radius_m, 70, 45) } }], since_present_s: when, one_place: true, players_know: false });
+    assert.ok(den.ok, JSON.stringify(den));
+    const told = async () => {
+      const [scene, ships] = await Promise.all([s.scene(sys, { audience: "everyone" }), s.shipsAt!({ at_s: when, audience: "everyone", system: sys })]);
+      assert.ok(scene.ok && ships.ok);
+      const text = JSON.stringify([scene.scene.subjects, ships.ships]);
+      return [...den.made, ...den.places].filter((a) => text.includes(`"${a}"`)).length;
+    };
+    assert.equal(await told(), 0, "no player hears of it");
+    const shown = await s.send({ kind: "set_known", address: den.made[0]!, audience: "everyone", landmark: "known", scope: "this", ...knownAt(ws) });
+    assert.equal(shown.status, "applied", JSON.stringify(shown));
+    // The stock data views tell players nothing of a place as such, so what is told is what stands there.
+    assert.equal(await told(), 2, "one press shows the base and its pad");
   } finally {
     await k.close();
   }

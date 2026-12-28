@@ -317,7 +317,12 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
                 .cloned()
                 .collect(),
             by: n.by.clone(),
-            links: n.subjects.iter().filter(|s| *s != a).cloned().collect(),
+            links: n
+                .subjects
+                .iter()
+                .filter(|s| *s != a && !kept_back(inp, s, audience))
+                .cloned()
+                .collect(),
         })
         .collect();
     // Nothing shown: the audience does not learn the subject exists.
@@ -329,6 +334,20 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
         notes,
         undisclosed,
     })
+}
+
+/// Is `a` kept GM only from `audience`: a note about two things never names
+/// the one its reader has not been shown.
+fn kept_back(inp: &SceneInput, a: &Address, audience: &str) -> bool {
+    if audience == GM {
+        return false;
+    }
+    let id = effective_view_tagged(inp.state, inp.tags, a, audience, inp.campaign);
+    id == GM_ONLY_VIEW
+        || inp
+            .views
+            .get(&id)
+            .is_some_and(|v| is_gm_only(v, inp.campaign))
 }
 
 fn is_gm_only(v: &DataView, c: &Campaign) -> bool {
@@ -346,8 +365,8 @@ pub fn build_scene(inp: &SceneInput, audience: &str, scope: &Address) -> Result<
 }
 
 /// As `build_scene`, but with `lens` set every subject is shown through that
-/// one data view, whatever the grants say (the GM looking through a player
-/// lens, or a preview of what a view would show).
+/// one data view (the GM looking through a player lens, or a preview of what a
+/// view would show), but a thing kept GM only from a player audience stays out.
 pub fn build_scene_through(
     inp: &SceneInput,
     audience: &str,
@@ -370,16 +389,20 @@ pub fn build_scene_through(
     let mut addrs: BTreeSet<&Address> = inp.state.facts.keys().collect();
     addrs.extend(inp.notes.iter().flat_map(|n| n.subjects.iter()));
     for a in addrs.into_iter().filter(|a| scope.contains(a)) {
-        let v = if let Some(f) = forced {
-            f
-        } else if audience == GM {
-            &gm
+        let v = if audience == GM {
+            forced.unwrap_or(&gm)
         } else {
             let id = effective_view_tagged(inp.state, inp.tags, a, audience, inp.campaign);
-            match inp.views.get(&id) {
+            let own = match inp.views.get(&id) {
                 Some(v) => v,
                 None if id == GM_ONLY_VIEW => &hidden,
                 None => return Err(format!("{a}: data view {id:?} is not defined")),
+            };
+            // A lens changes how a thing an audience knows is shown, never
+            // whether it is known: what the GM keeps back stays back.
+            match forced {
+                Some(f) if !is_gm_only(own, inp.campaign) => f,
+                _ => own,
             }
         };
         subjects.extend(subject(inp, a, v, audience));

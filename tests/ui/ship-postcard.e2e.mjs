@@ -85,6 +85,17 @@ try {
   const sent = await gm.evaluate(() => navigator.clipboard.readText());
   console.log(`ship postcard e2e: ${sent.length} letters to send, stamp and all`);
 
+  // What a game master places is theirs alone until they show it. They are told the card gives it away, and a card that
+  // is of such a ship does not go once they ask to leave out what players do not know of.
+  assert.match(await box.locator("[data-postcard-only-you]").innerText(), /Only you know of .*Hail Mary.*it goes with this card/);
+  await box.locator("[data-postcard-leave]").check();
+  await box.locator("[data-postcard-refused]").waitFor({ timeout: 60000 }).catch(async () => assert.fail(await box.innerText()));
+  assert.match(await box.locator("[data-postcard-refused]").innerText(), /^Players do not know of /);
+  assert.equal(await box.locator("[data-postcard-copy]").isDisabled(), true, "nothing to copy while it would give the ship away");
+  await shot(gm, "3b-left-out");
+  await box.locator("[data-postcard-leave]").uncheck();
+  await box.locator("[data-postcard-whatgoes]").waitFor({ timeout: 60000 });
+
   // Opened where the pack is: the ships are there. Where it is not: the card says what they need.
   for (const pack of [true, false]) {
     const guest = await open(browser, server.base);

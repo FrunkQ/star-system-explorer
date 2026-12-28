@@ -3,16 +3,16 @@
 //! reveal is one undo; counts never include hidden things; news dated later
 //! waits on the campaign clock.
 
-fn send(k: &mut crate::Kernel, v: serde_json::Value) -> serde_json::Value {
+pub(crate) fn send(k: &mut crate::Kernel, v: serde_json::Value) -> serde_json::Value {
     serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
 }
 
-const SYS: &str = "u:kestrel/sys:0";
-const TARN: &str = "u:kestrel/sys:0/body:3";
+pub(crate) const SYS: &str = "u:kestrel/sys:0";
+pub(crate) const TARN: &str = "u:kestrel/sys:0/body:3";
 const BASE: &str = "u:kestrel/sys:0/body:3/body:0";
 const T: &str = "everyone";
 
-fn kernel() -> crate::Kernel {
+pub(crate) fn kernel() -> crate::Kernel {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let packs = crate::contract::load_packs(&root.join("tests/fixtures/packs"));
     let mut k = crate::Kernel::new();
@@ -38,7 +38,7 @@ fn kernel() -> crate::Kernel {
     k
 }
 
-fn set(k: &mut crate::Kernel, v: serde_json::Value) -> serde_json::Value {
+pub(crate) fn set(k: &mut crate::Kernel, v: serde_json::Value) -> serde_json::Value {
     let mut q = serde_json::json!({"op": "set_known", "audience": T, "at_s": 0});
     for (key, x) in v.as_object().unwrap() {
         q[key] = x.clone();

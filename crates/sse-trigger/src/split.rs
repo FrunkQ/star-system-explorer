@@ -221,6 +221,10 @@ pub fn split(
     new.insert(fields::NAME.into(), Value::Text(name));
     new.insert(FROM.into(), Value::Text(a.to_string()));
     new.insert(format!("{}construct", crate::TAG_FIELD), Value::Bool(true));
+    // What comes off a thing somebody has said who knows of is as known as it was, until told of by itself.
+    if row.keys().any(|k| k.starts_with("observe.")) {
+        new.insert(sse_observe::KNOWN_WITH.into(), Value::Text(a.to_string()));
+    }
     if had.is_some() || mass > 0.0 {
         new.insert(MASS.into(), Value::Float(mass));
     }

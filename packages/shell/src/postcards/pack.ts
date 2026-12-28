@@ -5,7 +5,7 @@
 // A route card (travelogues TL7, design section 4) takes its route with it: the campaign's own flight as a clip of its
 // one log beside the world clip, a flight held from a pack as that pack named as needed; a route that is neither cannot
 // go, and Send says why.
-import { clipThroughSeat, copyClip, goesInOrigin, routeForSending, shipsForCard, type FlightClip, type PackDoc, type PostcardOrigin, envelope, primaryOf, subtree, within, type Card, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { clipThroughSeat, copyClip, goesInOrigin, knownAt, speaksOf, tableHides, type PlayerScene, routeForSending, shipsForCard, type FlightClip, type PackDoc, type PostcardOrigin, envelope, primaryOf, subtree, within, type Card, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { folderRead, packFolder } from "../rollcall/feed.ts";
 
 /** The History of spaceflight pack opened from a `?spaceflight=` folder (not on the stack), by name and version. */
@@ -24,7 +24,22 @@ export function logPackOf(stack: readonly PackDoc[]): { id: string; version: str
   return null;
 }
 
-export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Card & { at_yr: number }, opts: { packs: readonly { id: string; version: string }[]; kernel: string; credit: readonly string[]; asTable: boolean }): Promise<Postcard | string> {
+/** A card ready to go, with what it says of things players do not know. */
+export interface Packed {
+  card: Postcard;
+  /** In it, and known to the game master alone: said before it is saved or sent. */
+  only_you: string[];
+  /** Left out of it, since players do not know of them. */
+  left: string[];
+}
+
+const calledIn = (s: PlayerScene, address: string): string => {
+  const f = s.subjects.find((x) => x.address === address)?.facts.find((x) => x.field === "name.common" || x.field === "name");
+  return typeof f?.value === "string" ? f.value : "something only you know of";
+};
+
+/** `asTable`: as players know the place (always so while the campaign is shared), or as the game master does. */
+export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Card & { at_yr: number }, opts: { packs: readonly { id: string; version: string }[]; kernel: string; credit: readonly string[]; asTable: boolean }): Promise<Packed | string> {
   if (b.scope !== scene.system) return "Open this postcard's system to send it.";
   const primary = primaryOf(scene);
   if (!primary) return "There is no star here to send with it.";
@@ -51,17 +66,25 @@ export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Ca
   const ancestors = new Set<string>();
   for (let s = scene.subjects.find((x) => x.address === about); s; s = s.parent ? scene.subjects.find((x) => x.address === s!.parent) : undefined) ancestors.add(s.address);
   ancestors.add(primary.address);
-  let seen: { bodies: Set<string>; facts: Map<string, Set<string>> } | null = null;
-  if (opts.asTable) {
-    const r = await ctx.session.scene(scene.system, { audience: "everyone" });
-    if (!r.ok) return `What the table knows could not be read: ${r.message}`;
-    const facts = new Map(r.scene.subjects.map((s) => [s.address, new Set(s.facts.filter((f) => f.value !== undefined).map((f) => f.field))]));
-    seen = { bodies: new Set(facts.keys()), facts };
+  const r = await ctx.session.scene(scene.system, { audience: "everyone" });
+  if (!r.ok) return `What the table knows could not be read: ${r.message}`;
+  const known = new Map(r.scene.subjects.map((s) => [s.address, new Set(s.facts.filter((f) => f.value !== undefined).map((f) => f.field))]));
+  const seen = opts.asTable ? { bodies: new Set(known.keys()), facts: known } : null;
+  const hides = tableHides(ctx.session, BigInt(knownAt(ctx.workspace).at_s));
+  const inFrame = (a: string) => ancestors.has(a) || within(a, about) || scene.subjects.find((x) => x.address === a)?.parent === about;
+  // What in the picture players do not know of: worlds, and, for a card taken on the ground, whatever stands there.
+  const secret = scene.subjects.filter((x) => inFrame(x.address) && !known.has(x.address)).map((x) => x.label);
+  if (b.site) {
+    const ground = b.world ?? b.selected ?? b.scope;
+    const [mine, theirs] = await Promise.all([ctx.session.scene(ground, { audience: "gm" }), ctx.session.scene(ground, { audience: "everyone" })]);
+    if (!mine.ok || !theirs.ok) return "What the table knows of this ground could not be read.";
+    const told = new Set(theirs.scene.subjects.map((x) => x.address));
+    for (const x of mine.scene.subjects) if (!told.has(x.address) && !scene.subjects.some((y) => y.address === x.address)) secret.push(calledIn(mine.scene, x.address));
   }
   const clip = clipThroughSeat(copied.clip, {
     body: (n) => {
       const a = addrOf.get(n.id) ?? "";
-      return (ancestors.has(a) || within(a, about) || scene.subjects.find((x) => x.address === a)?.parent === about) && (!seen || seen.bodies.has(a));
+      return inFrame(a) && (!seen || seen.bodies.has(a));
     },
     fact: (n, field) => !seen || field === "name" || !!seen.facts.get(addrOf.get(n.id) ?? "")?.has(field),
   });
@@ -86,16 +109,35 @@ export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Ca
       for (const [field, value] of Object.entries(rs.result.facts[a] ?? {})) {
         const e = ev[field]?.evidence ?? "";
         if (!(e.startsWith("authored") || e === "catalogued") || !goesInOrigin(field) || value === undefined) continue;
+        if (seen && (await hides(a, field))) continue;
         facts.push({ address: a, field, value, ...(e === "authored-impossible" ? { impossible: true } : {}) });
       }
     }
   }
   // The craft beside the worlds that go, at the card's own second (a card from before cards kept one goes without).
   const worlds = new Map(Object.entries(nodes).map(([n, a]) => [a, `@${n}`]));
-  const beside = b.at_s === undefined ? null : await shipsForCard(ctx.session, { system: scene.system, at_s: b.at_s, worlds, first: asked, ...(seen ? { sees: (c) => seen!.bodies.has(c) } : {}) });
+  const beside = b.at_s === undefined ? null : await shipsForCard(ctx.session, { system: scene.system, at_s: b.at_s, worlds, first: asked, ...(seen ? { hides } : {}) });
   if (typeof beside === "string") return beside;
+  if (seen) {
+    // A card that is of a thing they do not know, or whose own words name one, is not sent short of its subject.
+    const left = [...secret, ...(beside?.left ?? [])];
+    for (const a of [b.pose?.about, b.selected, b.route?.ship]) {
+      if (!a || !(await hides(a))) continue;
+      const name = there?.ok ? there.ships.ships.find((x) => x.construct === a)?.name : undefined;
+      return `Players do not know of ${name || scene.subjects.find((x) => x.address === a)?.label || "what this card shows"}, and this card is of it. Press its eye to show it to them first.`;
+    }
+    const told = speaksOf([b.name], left);
+    if (told) return `Players do not know of ${told}, and this card's name speaks of it. Rename the card, or press the eye to show it to them first.`;
+  } else {
+    for (const [a, id] of beside?.names ?? []) if (await hides(a)) secret.push(beside!.ships!.list.find((s) => s.id === id)?.name ?? "a ship");
+    if (b.route && !beside?.names.has(b.route.ship) && (await hides(b.route.ship))) secret.push(flight?.name ?? "the flight it follows");
+  }
+  const left = seen ? [...secret, ...(beside?.left ?? [])] : [];
+  // The kept picture was taken as the game master sees it, so it stays behind when anything in it does.
+  const { stamp, ...bare } = b;
   const stands = beside?.names.get(asked) ?? node;
   const origin: PostcardOrigin = { universe: { id: ctx.session.universe.id, seed: ctx.session.universe.seed }, system: scene.system, nodes, facts };
   const packs = logPack && !clip.packs.some((p) => p.id === logPack.id) ? [...clip.packs, logPack] : clip.packs;
-  return envelope(b, { how: "clip", clip, packs, made_with: opts.kernel, ...(flight ? { flight } : {}), ...(stands ? { about: stands } : {}), ...(beside?.ships ? { ships: beside.ships } : {}), ...(typeof age === "number" && age > 0 ? { age_s: age } : {}), ...(facts.length ? { origin } : {}) }, { name: b.name, credit: opts.credit });
+  const card = envelope(left.length || !stamp ? bare : { ...bare, stamp }, { how: "clip", clip, packs, made_with: opts.kernel, ...(flight ? { flight } : {}), ...(stands ? { about: stands } : {}), ...(beside?.ships ? { ships: beside.ships } : {}), ...(typeof age === "number" && age > 0 ? { age_s: age } : {}), ...(facts.length ? { origin } : {}) }, { name: b.name, credit: opts.credit });
+  return { card, only_you: seen ? [] : [...new Set(secret)], left: [...new Set(left)] };
 }
