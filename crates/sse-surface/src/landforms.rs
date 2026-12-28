@@ -509,7 +509,7 @@ pub struct Placement {
 /// Tag folded into every landform key ("LF").
 const TAG: u32 = 0x4c46;
 
-fn to_dir(lat_deg: f64, lon_deg: f64) -> [f64; 3] {
+pub(crate) fn to_dir(lat_deg: f64, lon_deg: f64) -> [f64; 3] {
     let (la, lo) = (lat_deg.to_radians(), lon_deg.to_radians());
     [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)]
 }
@@ -918,7 +918,12 @@ pub fn placed_at(world: &GroundWorld, t: &LandformTable, cell: [u32; 4]) -> Opti
         .ok()?
         .landforms
         .into_iter()
-        .find(|p| p.cell == cell && world.atlas.fills(p.size_m / 1000.0))
+        .find(|p| {
+            p.cell == cell
+                && world
+                    .atlas
+                    .fills_near(p.size_m / 1000.0, p.lat_deg, p.lon_deg)
+        })
         .map(|mut p| {
             p.facing_rad -= east_turn([lat, lon], [p.lat_deg, p.lon_deg]);
             p

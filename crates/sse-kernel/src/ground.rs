@@ -395,8 +395,10 @@ fn site_of(a: &SiteAsk<'_>) -> Result<SiteFields, (String, String)> {
         // L7: on a real world only what the measured map cannot hold.
         placed
             .landforms
-            .retain(|p| sv.atlas.fills(p.size_m / 1000.0));
-        placed.stamped.retain(|p| sv.atlas.fills(p.size_m / 1000.0));
+            .retain(|p| sv.atlas.fills_near(p.size_m / 1000.0, p.lat_deg, p.lon_deg));
+        placed
+            .stamped
+            .retain(|p| sv.atlas.fills_near(p.size_m / 1000.0, p.lat_deg, p.lon_deg));
         o["landforms"] = serde_json::to_value(&placed).expect("plain data");
         for (k, p) in placed.landforms.iter().enumerate() {
             o["landforms"]["landforms"][k]["label"] = json(names.placed(p));

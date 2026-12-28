@@ -154,3 +154,15 @@ What was tuned while the heights were doubled, looked for and **not changed**:
 - The lava plains' and the crater share's thresholds are shares of the world's own roughest ground, so doubling cancels out: unchanged.
 - No relief, shading or landing setting names the Moon's or Mercury's heights. Pictures and films of both made before this show relief twice as
   tall.
+
+## Part 6 (28 Dec): measured ground at the six Apollo sites (L7e)
+- **Patches.** Levels 2 to 7 (83 m) from USGS's merged LOLA and Kaguya map (SLDEM2015, 59 m; Barker et al. 2016, public domain): 20 km round
+  Tranquility, the Ocean of Storms, Fra Mauro and Descartes, 30 km round Hadley and Taurus-Littrow for their mountains. 36 files, 3.4 MB, each site's
+  read only when ground there is asked for; nothing in the kernel file. `build-real-detail.py` now also takes one simple cylindrical map, by
+  path or address, and reads only the part it needs.
+- **Nothing invented on top of a patch.** Generated features were sized against the globe's 21 km (78 km on Earth) even inside a patch, so made-up
+  craters sat on real ground. `Atlas::fills_at` asks what the map resolves where the feature reaches; Everest and the launch coasts gain too. The
+  crater share and lava plains read the globe's own slopes inside a patch, as the figures they are compared with do.
+- **Result** (`apollo_landed_on_ground_as_level_as_it_was`): 1 to 5 degrees at each lander, within 2.5 of the source map. Red without the
+  patches.
+- Falcon really leaned about 11 degrees, one foot on a small crater's rim: smaller than any of these maps show, so it stands nearly level.
