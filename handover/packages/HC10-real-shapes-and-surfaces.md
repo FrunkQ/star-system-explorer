@@ -116,8 +116,15 @@ sourced length. Parts whose drawn cabin and stated volume disagree are listed by
 Frost on cold tanks at the pad (with the launch pad thread), leg splay on the LK, the remaining launchers' stages, probe bodies
 beyond Voyager and Hubble. The For All Mankind bases' rooms.
 
-Which engine bells glow, once PR 1403 is in (an engine part then takes `cooled`; with no fuel mix it is taken as uncooled, so it
-glows). Of the eleven `sc-engine` parts, check each against its source and set `cooled: true` where the bell is cooled or lined, by
-`sc_engine` in `build_craft.py`. Then look at Apollo with its engine burning, with both branches in.
+Crew Dragon has no door yet: its nose is drawn shut, and the ring is under it. The Shuttle's docking port stood in its hold, which is
+drawn shut too. Almaz, and the other ends and sides of the stations, still go by "Nose" and "Stern".
 
-Docking ports on the stations (Skylab, Salyut, Mir, the ISS, Tiangong), the Shuttle, Shenzhou and the newer capsules.
+## After the join (28 Dec 2026)
+
+- A `docking-ring` part on Starliner, Orion, Shenzhou, Skylab, Salyut and Tiangong 1; the ISS's mating adapters and Mir's docking module
+  are doors where they stand.
+- `sc-engine` parts say `cooled`. Glowing: Apollo's main engine (its extension "was cooled by radiation", Smithsonian A19780061002), the
+  lunar module's descent engine (a very thin bare columbium extension, enginehistory.org), the R-4D (radiation-cooled, apolloartifacts.com).
+  Dark: the ascent engine (lined to its mouth, NASA NTRS) and SuperDraco (fuel round its chamber, SpaceX). No source was found for the
+  two Soyuz engines, Vostok's, the LK's or Draco: they take the app's own rule, that an engine which burns its fuel keeps its bell cool.
+- `craft.mjs` drew no turning section (it gave no running time): the Bradford's crew pods were missing from its stills, never from the app.

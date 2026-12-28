@@ -1383,7 +1383,14 @@
          "place": "front"
         },
         {
-         "key": "p4",
+         "key": "dock",
+         "part": "docking-ring",
+         "on": "om",
+         "place": "front",
+         "sink_m": 0.1
+        },
+        {
+         "key": "p5",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -1394,7 +1401,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p5",
+         "key": "p6",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -1673,6 +1680,13 @@
          "place": "front"
         },
         {
+         "key": "dock",
+         "part": "docking-ring",
+         "on": "capsule",
+         "place": "front",
+         "sink_m": 0.1
+        },
+        {
          "key": "engine-1",
          "part": "sf-engine",
          "on": "trunk",
@@ -1748,7 +1762,14 @@
          "place": "front"
         },
         {
-         "key": "p3",
+         "key": "dock",
+         "part": "docking-ring",
+         "on": "cm",
+         "place": "front",
+         "sink_m": 0.1
+        },
+        {
+         "key": "p4",
          "part": "sf-panel-flat",
          "on": "esm",
          "place": "hull",
@@ -1759,7 +1780,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p4",
+         "key": "p5",
          "part": "sf-panel-flat",
          "on": "esm",
          "place": "hull",
@@ -1770,7 +1791,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p5",
+         "key": "p6",
          "part": "sf-panel-flat",
          "on": "esm",
          "place": "hull",
@@ -1781,7 +1802,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p6",
+         "key": "p7",
          "part": "sf-panel-flat",
          "on": "esm",
          "place": "hull",
@@ -2334,7 +2355,14 @@
          "part": "dos-core"
         },
         {
-         "key": "p2",
+         "key": "dock",
+         "part": "docking-ring",
+         "on": "core",
+         "place": "front",
+         "sink_m": 0.1
+        },
+        {
+         "key": "p3",
          "part": "sf-panel",
          "on": "core",
          "place": "hull",
@@ -2345,7 +2373,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p3",
+         "key": "p4",
          "part": "sf-panel",
          "on": "core",
          "place": "hull",
@@ -2356,7 +2384,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p4",
+         "key": "p5",
          "part": "sf-panel",
          "on": "core",
          "place": "hull",
@@ -2466,7 +2494,14 @@
          "part": "tg-lab"
         },
         {
-         "key": "p2",
+         "key": "dock",
+         "part": "docking-ring",
+         "on": "lab",
+         "place": "front",
+         "sink_m": 0.1
+        },
+        {
+         "key": "p3",
          "part": "sf-panel",
          "on": "lab",
          "place": "hull",
@@ -2477,7 +2512,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p3",
+         "key": "p4",
          "part": "sf-panel",
          "on": "lab",
          "place": "hull",
@@ -2535,6 +2570,13 @@
          "radius_m": 1.5
         },
         {
+         "key": "dock",
+         "part": "docking-ring",
+         "on": "mda",
+         "place": "front",
+         "sink_m": 0.1
+        },
+        {
          "key": "atm",
          "part": "sf-oct",
          "on": "mda",
@@ -2544,7 +2586,7 @@
          "radius_m": 1.7
         },
         {
-         "key": "p4",
+         "key": "p5",
          "part": "sf-panel-flat",
          "on": "atm",
          "place": "hull",
@@ -2555,7 +2597,7 @@
          "sym": "atm-arrays"
         },
         {
-         "key": "p5",
+         "key": "p6",
          "part": "sf-panel-flat",
          "on": "atm",
          "place": "hull",
@@ -2566,7 +2608,7 @@
          "sym": "atm-arrays"
         },
         {
-         "key": "p6",
+         "key": "p7",
          "part": "sf-panel-flat",
          "on": "atm",
          "place": "hull",
@@ -2577,7 +2619,7 @@
          "sym": "atm-arrays"
         },
         {
-         "key": "p7",
+         "key": "p8",
          "part": "sf-panel-flat",
          "on": "atm",
          "place": "hull",
@@ -2588,7 +2630,7 @@
          "sym": "atm-arrays"
         },
         {
-         "key": "p8",
+         "key": "p9",
          "part": "sf-panel",
          "on": "ows",
          "place": "hull",

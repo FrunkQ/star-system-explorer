@@ -108,7 +108,7 @@ w.__open = async (width, height, packs) => {
     const far = 1e5;
     if (s.world) stand.at(down.map((v, i) => v * far + [-eye.x, -eye.y, -eye.z][i]!) as V3, far * Math.sin(s.world.half_deg * RAD), s.sun);
     stand.mesh.visible = !!s.world;
-    built.set([{ id: s.design, model: m, rel: [-eye.x, -eye.y, -eye.z], per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], light: { star: 1, world: [0.11, 0.12, 0.145] }, lux: 1e5, sun: s.sun, down, t_s: null }], camera.near, height / (s.fov * RAD), camera, s.world ? { rel: down.map((v, i) => v * far + [-eye.x, -eye.y, -eye.z][i]!) as V3, radius: far * Math.sin(s.world.half_deg * RAD) } : null);
+    built.set([{ id: s.design, model: m, rel: [-eye.x, -eye.y, -eye.z], per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], light: { star: 1, world: [0.11, 0.12, 0.145] }, lux: 1e5, sun: s.sun, down, t_s: null, turned_s: 0 }], camera.near, height / (s.fov * RAD), camera, s.world ? { rel: down.map((v, i) => v * far + [-eye.x, -eye.y, -eye.z][i]!) as V3, radius: far * Math.sin(s.world.half_deg * RAD) } : null);
     for (let i = 0; i < 4; i++) await d.renderer.renderAsync(scene, camera);
     await done();
     // Each frame is waited for, and the middling one taken: a card still waking up, or a queue, tells nothing of the shader.
