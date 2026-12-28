@@ -491,6 +491,13 @@ impl Atom for FormulaAtom {
         &self.decl
     }
     fn eval(&self, inputs: &[f64], params: &[f64]) -> Result<Vec<f64>, AtomError> {
+        use crate::compiled::MAX_SLOTS;
+        // A block of ordinary size makes no list but its answer.
+        if self.from.len() <= MAX_SLOTS && self.out.len() <= MAX_SLOTS {
+            let mut out = vec![0.0; self.out.len()];
+            self.eval_into(inputs, params, &mut out)?;
+            return Ok(out);
+        }
         self.check_inputs(inputs)?;
         let x: Vec<f64> = self
             .from
