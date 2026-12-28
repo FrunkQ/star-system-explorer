@@ -111,10 +111,7 @@ export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; 
   const sun = o.sun ?? toward(r_m);
   const light = o.sun ? spaceLight(r_m, o.radius_m, sun, o.star_rad, o.albedo) : { star: 1, world: [0, 0, 0] as V3 };
   // In infrared its world warms it by its own heat besides what it throws back.
-  if (o.heat && o.sun && o.heat.full_w_m2 > 0) {
-    const own = (o.heat.world_w_m2 / o.heat.full_w_m2) * (o.radius_m / Math.hypot(...r_m)) ** 2;
-    light.world = light.world.map((x) => x + own) as V3;
-  }
+  const world = o.heat && o.sun && o.heat.full_w_m2 > 0 ? (o.heat.world_w_m2 / o.heat.full_w_m2) * (o.radius_m / Math.hypot(...r_m)) ** 2 : 0;
   const broken = c.broken ? brokenDrawn(c.model, c.broken, c.after_s ?? 0, o.calm) : undefined;
   return {
     id: c.id,
@@ -124,7 +121,7 @@ export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; 
     per_m: o.per_m,
     axes: c.axes ?? axesFree(c, o.turned_s),
     light,
-    ...(o.heat ? { heat: { star_k: o.heat.star_k, full_w_m2: o.heat.full_w_m2, ...(o.heat.grey ? { grey: true } : {}) } } : {}),
+    ...(o.heat ? { heat: { star_k: o.heat.star_k, full_w_m2: o.heat.full_w_m2, world, ...(o.heat.grey ? { grey: true } : {}) } } : {}),
     lux: o.lux,
     sun,
     down: toward(r_m),

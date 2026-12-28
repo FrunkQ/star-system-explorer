@@ -59,6 +59,11 @@
           "why": "how a ship breaks up (DS1): metal breaks at 1.4 times what it is built for; a crack runs at about a third of the speed of sound in metal; where fuel and what burns it both spill, 0.05 of what could react does so before it is gone in a vacuum, and 0.15 where charges were set to mix them; a quarter of the blast's heat reaches the rest of the spill, and a liquid the sheet has no figures for boils away by 0.3; four tenths of a blast ends up moving things; a self-destruct's charges are one part in a thousand of the hull's mass at 4.184 MJ a kilogram, on the tanks first; 40 kJ a kilogram breaks a craft up fully and leaves about 0.15 of it in small pieces, 12 MJ a kilogram leaves nothing solid; debris speeds and counts are the NASA breakup model's for explosions, scaled up by mass. The shares are for play and are in the fudge register (F-DS1-shares)",
           "src": "authored"
         },
+        "tanks": {
+          "u_w_m2_k": 0.8,
+          "why": "sprayed-on foam an inch thick, as the Saturn V and the Shuttle kept hydrogen in: about 0.02 W/m/K over 0.025 m; blankets of foil, for months in space, let through far less",
+          "src": "authored"
+        },
         "drive_heat": [
           {
             "fuels": [
