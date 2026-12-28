@@ -176,3 +176,38 @@ where the fill counts; at level 3 the same sea was clear. `kept_ashore` now hold
 sea on any measured world with one. Mountains, deep sea and dry worlds are untouched. Coasts away from a detail patch are
 smoother than before. Tests: `generated_relief_makes_no_islands_in_a_shallow_sea` (red without it),
 `relief_is_held_to_its_side_of_the_sea_without_a_step`. Pictures: project files `sse4/handover-screens/L7-shore-screens/`.
+
+## Part 7 (28 Dec): craters of the ground's own age, worn by the impacts that fell (L7f)
+Part 5 left the Moon's and Mercury's small ground to be fitted again. Nothing was fitted: two laws were wrong and one crater population
+was counted twice. Compared with LOLA (118 m), MESSENGER (665 m) and MOLA (463 m) in 79 random and chosen places, as roughness about a
+plane in windows of 0.7 to 340 km.
+- **Old craters were nearly fresh.** Impacts stir loose ground downhill, and the kernel wore every crater at today's rate for all its
+  life. Four billion years ago the rate was hundreds of times higher. `crept_m2` counts the impacts since the crater formed instead
+  (fudge L7-stirring). **This law is every world's, not only the measured ones.**
+- **Craters did not know the ground's age.** One share thinned all sizes alike. A crater is now kept if it is younger than its ground, so
+  young plains lack big craters and keep small ones (fudge L7-craters).
+- **Big craters on smooth plains.** One two or more map samples across (11 km on the Moon) would show in the map, so the map's smoothness
+  now rules it out.
+
+Generated over real roughness (geometric mean), before and after:
+
+| Ground | Window | Before | After |
+|---|---|---|---|
+| Moon, roughest highlands | 1.3 km / 5 km / 21 km | 2.1 / 1.8 / 1.3 | 1.2 / 1.0 / 1.1 |
+| Moon, other highlands | 1.3 km / 5 km / 21 km | 1.2 / 1.5 / 1.4 | 0.7 / 0.75 / 1.0 |
+| Moon, maria | 1.3 km / 5 km / 21 km | 0.2 / 0.6 / 1.4 | 0.2 / 0.5 / 1.2 |
+| Mercury, middling ground | 7.5 km / 30 km / 120 km | 3.8 / 2.2 / 1.3 | 1.5 / 1.6 / 1.2 |
+| Mercury, roughest (3 places) | 7.5 km / 30 km / 120 km | 9.6 / 3.6 / 2.1 | 3.2 / 2.6 / 1.9 |
+| Mars, plains | 5 km / 21 km / 83 km | 0.9 / 2.4 / 2.5 | 0.4 / 0.65 / 0.9 |
+| Mars, roughest (3 places) | 5 km / 21 km / 83 km | 8.4 / 4.7 / 1.4 | 3.0 / 2.9 / 1.1 |
+
+- **Left.** The maria are still too smooth below about 5 km: 0.2 to 0.4 m where LOLA has 1 to 2 m over 1.3 km (some of that is LOLA's own
+  noise). It is not small craters: a steeper size law (3.54) changed nothing. The fill follows the map's slope, which says little about a
+  mare's ridges and flows. Mars's highlands are still about 3 times too rough in the smallest windows. Mercury's
+  figures below some tens of kilometres are no test: shaded, its 665 m map shows almost no small craters, so it is blurred there.
+- **Seen, not touched.** Shaded, the highlands' fill is a maze of square corners: `ridge` folds value noise into crests on steep ground, as
+  water carves them, and the Moon has none. It was there before; fewer craters leave it plainer.
+- Pictures (before, after, real): project files `sse4/handover-screens/L7f-screens/`.
+- **Tests** (`crater_ground_tests.rs`): `old_highlands_are_as_rough_as_the_real_moon` (red at 1.67 with creep at today's rate),
+  `a_mare_holds_no_crater_older_than_its_lava` (red with one share for every size),
+  `no_crater_the_map_would_show_stands_on_a_mare` (red when the lava's date alone chooses).

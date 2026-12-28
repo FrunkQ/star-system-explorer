@@ -624,10 +624,9 @@ fn sample(lv: &Level, d: [f64; 3]) -> f64 {
 }
 
 impl Measured {
-    /// L7: the share of the generated craters too small for the map that a place keeps, 0 to 1: as rough as the
-    /// measured ground is here against the world's roughest ground. Young smooth plains (Utopia, the maria) keep few,
-    /// old rough highlands all; the map's own roughness stands in for the surface age the real world's map does not
-    /// carry (fudge L7-craters). Read on the globe's own map inside a patch too: the world's roughest ground is measured there,
+    /// L7: how rough the measured ground is here against the world's roughest ground, 0 to 1: it stands in for the
+    /// surface age the real world's map does not carry, and so for which generated craters too small for the map a place
+    /// keeps (`Atlas::keeps_crater`, fudge L7-craters). Read on the globe's own map inside a patch too: the world's roughest ground is measured there,
     /// and a slope between closer samples is another figure.
     pub fn crater_share(&self, d: [f64; 3]) -> f64 {
         if self.rough_slope <= 0.0 {
