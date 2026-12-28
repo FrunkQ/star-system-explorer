@@ -1,0 +1,30 @@
+{
+  "schema": "sse.screen/1",
+  "id": "sse.workspace.gm.about-pack",
+  "label": "About this pack",
+  "audience": "gm",
+  "layout": "chart-room",
+  "theme": "chart-room",
+  "symbology": "sse.symbology.diagrammatic",
+  "vocab": "physics",
+  "players": {"seat": "gm", "why": "A pack's pages are for whoever is exploring or editing with it, not for players.", "instead": "sse.workspace.gm"},
+  "items": [
+    {
+      "view": "sse.view.pack-pages",
+      "area": "chart"
+    },
+    {
+      "view": "sse.view.time-ruler",
+      "area": "ruler"
+    }
+  ],
+  "rail": [
+    {
+      "scale": "workshop",
+      "group": "workshop",
+      "label": "About this pack",
+      "order": 3,
+      "hint": "What each added pack is, and how it is used"
+    }
+  ]
+}

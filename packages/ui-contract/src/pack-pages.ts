@@ -20,8 +20,8 @@ export type PageWords = string | readonly WordPart[];
 /** What a page may open: one of the app's own screens, or the Explore or Edit desk. Never a link, a dialog or a door. */
 export type PageOpens = { screen: string } | { desk: "explore" | "build" };
 /** Where a typed figure comes from. A counted figure needs none: the app counts it. */
-export type FigureMark = "recorded" | "announced" | "our guess";
-export type PageFigure = { count: string } | { value: string; of: string; mark: FigureMark };
+export type PageFigureMark = "recorded" | "announced" | "our guess";
+export type PageFigure = { count: string } | { value: string; of: string; mark: PageFigureMark };
 export type PageStep = PageWords | { words: PageWords; opens?: PageOpens };
 
 export type PageBlock =
@@ -48,7 +48,7 @@ export interface PackPage {
 
 /** The most a pack's pages may hold. */
 export const PAGE_LIMITS = { pages: 8, blocks: 40, words: 600, steps: 8, figures: 6, moments: 12, columns: 6, rows: 24, links: 6, bytes: 64 * 1024 } as const;
-export const FIGURE_MARKS: readonly FigureMark[] = ["recorded", "announced", "our guess"];
+export const FIGURE_MARKS: readonly PageFigureMark[] = ["recorded", "announced", "our guess"];
 
 /** Every block the app has, with the keys it may carry. A key that is not here is a fault, so nothing rides along. */
 export const BLOCK_KEYS: Readonly<Record<PageBlock["block"], readonly string[]>> = {
@@ -96,7 +96,7 @@ type Loose = Record<string, unknown>;
 const isObject = (x: unknown): x is Loose => !!x && typeof x === "object" && !Array.isArray(x);
 
 /** A page's words as plain text, for a card, a label or a length. */
-export function pageText(w: unknown): string {
+export function pagePlain(w: unknown): string {
   if (typeof w === "string") return w;
   if (!Array.isArray(w)) return "";
   return w.map((p) => (typeof p === "string" ? p : isObject(p) ? String(p.b ?? p.mut ?? "") : "")).join("");
@@ -104,7 +104,7 @@ export function pageText(w: unknown): string {
 
 function isWords(w: unknown): boolean {
   if (typeof w === "string") return !!w.trim();
-  return Array.isArray(w) && w.length > 0 && w.every((p) => typeof p === "string" || (isObject(p) && Object.keys(p).length === 1 && (typeof p.b === "string" || typeof p.mut === "string"))) && !!pageText(w).trim();
+  return Array.isArray(w) && w.length > 0 && w.every((p) => typeof p === "string" || (isObject(p) && Object.keys(p).length === 1 && (typeof p.b === "string" || typeof p.mut === "string"))) && !!pagePlain(w).trim();
 }
 
 /** The host of a plain https address with no name or password in it, or null. */
@@ -142,7 +142,7 @@ export function blockFaults(b: unknown, holds: PackHolds): string[] {
   const f: string[] = [];
   for (const k of Object.keys(b)) if (k !== "block" && !BLOCK_KEYS[kind].includes(k)) f.push(`${kind} has no ${k}`);
   const long = (w: unknown) => {
-    if (pageText(w).length > PAGE_LIMITS.words) f.push(`at most ${PAGE_LIMITS.words} characters a paragraph`);
+    if (pagePlain(w).length > PAGE_LIMITS.words) f.push(`at most ${PAGE_LIMITS.words} characters a paragraph`);
   };
   const needWords = (w: unknown, what = "needs words") => (isWords(w) ? long(w) : void f.push(what));
 
@@ -180,7 +180,7 @@ export function blockFaults(b: unknown, holds: PackHolds): string[] {
           if (isObject(g) && g.count !== undefined) {
             if (Object.keys(g).length !== 1 || typeof g.count !== "string" || !holds.counts.has(g.count)) f.push(`figure ${i + 1}: the app cannot count ${String(g.count)} in this pack`);
           } else if (!isObject(g) || typeof g.value !== "string" || !g.value.trim() || typeof g.of !== "string" || !g.of.trim()) f.push(`figure ${i + 1} is a count, or a value and what it is of`);
-          else if (!FIGURE_MARKS.includes(g.mark as FigureMark)) f.push(`figure ${i + 1}: a typed figure says where it comes from (mark: ${FIGURE_MARKS.join(", ")})`);
+          else if (!FIGURE_MARKS.includes(g.mark as PageFigureMark)) f.push(`figure ${i + 1}: a typed figure says where it comes from (mark: ${FIGURE_MARKS.join(", ")})`);
           else if (g.value.length > 24 || g.of.length > 60) f.push(`figure ${i + 1}: a figure is short (24 characters, and 60 for what it is of)`);
         });
       }
