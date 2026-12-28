@@ -39,6 +39,7 @@ node scripts/hash-kernel.mjs packages/shell/public/kernel
 rm -rf packages/shell/public/packs && mkdir -p packages/shell/public/packs
 cp packs/base-physics/pack.json packages/shell/public/packs/base-physics.json
 cp packs/base-time/pack.json packages/shell/public/packs/base-time.json
+cp packs/base-light/pack.json packages/shell/public/packs/base-light.json
 cp packs/base-sol/pack.json packages/shell/public/packs/base-sol.json
 # Measured double stars for the start sheet (Alpha Centauri, Kepler-16), in base-sol's sheet shape (BC1).
 cp packs/base-starters/pack.json packages/shell/public/packs/base-starters.json
