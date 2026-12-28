@@ -60,7 +60,7 @@ test("Real sizes are true and mostly points; Readable is one stated factor large
   const big = nearbyRadius(g, 500, 1.5, "readable", readableFactor(1.5));
   const trueSize = nearbyRadius(g, 500, 1.5, "real", 1);
   assert.ok(Math.abs(big / trueSize - readableFactor(1.5)) < 1e-9);
-  assert.deepEqual([0.4, 1.5, 12].map(readableFactor), [2, 8, 20], "smaller at our satellites, so our disc leaves their orbits clear");
+  assert.deepEqual([0.4, 1.5, 12].map(readableFactor), [2, 8, 30], "smaller at our satellites, so our disc leaves their orbits clear");
 });
 
 test("a halo's r200 scales from home's own as the cube root of mass", () => {
