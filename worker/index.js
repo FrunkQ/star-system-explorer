@@ -40,6 +40,12 @@
 // answer is the site's own 404, as before.
 //
 //   GET /kernel/wasm/<sha256>.wasm   the kernel; <sha256>.js, its glue
+//
+// The page's own code has the same net (28 Dec 2026). Every build names its code by content, and a page fetches much of
+// it only when a view needs it, so a page left open across a deploy asks for names the new site no longer has. Those come
+// from the same bucket, under assets/ (scripts/keep-kernel.mjs), so an open page works on until its reader reloads it.
+//
+//   GET /assets/<name>-<hash>.js or .css
 
 export const RELAY_PATH = "/signal/v1/";
 const ROOM = /^\/signal\/v1\/([a-z0-9]{4,40})$/;
@@ -168,12 +174,39 @@ async function hashedAsset(request, env) {
   return miss;
 }
 
+// Vite's names: <name>-<8 characters of hash>.<ext>. Fonts are left out: they do not change, and a page has a fallback.
+const ASSET = /^\/assets\/([A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8}\.(?:js|css))$/;
+
+/** A page's own file: the site's, or an earlier build's from the bucket. The site's 404 carries the site's headers
+ * (dist/_headers), and the kept file takes them, so a worker started from one runs under the same security policy. */
+async function pageAsset(request, name, env, ctx, cache) {
+  const site = await hashedAsset(request, env);
+  if (site.status !== 404 || !env.KERNELS || request.method !== "GET") return site;
+  const key = new Request(new URL(request.url).origin + `/assets/${name}`);
+  const hit = await cache?.match(key);
+  if (hit) return hit;
+  const object = await env.KERNELS.get(`assets/${name}`);
+  if (!object) return site;
+  const headers = new Headers({
+    "content-type": name.endsWith(".js") ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8",
+    "cache-control": "public, max-age=31536000, immutable",
+    "x-content-type-options": "nosniff",
+    etag: object.httpEtag,
+  });
+  for (const h of ["content-security-policy", "referrer-policy"]) if (site.headers.has(h)) headers.set(h, site.headers.get(h));
+  const out = new Response(object.body, { headers });
+  if (cache) ctx?.waitUntil(cache.put(key, out.clone()));
+  return out;
+}
+
 export default {
   async fetch(request, env, ctx, deps) {
     const url = new URL(request.url);
     const cache = deps ? deps.cache : typeof caches !== "undefined" ? caches.default : undefined;
     const kernel = KERNEL.exec(url.pathname);
     if (kernel) return (await keptKernel(request, kernel[1], env, ctx, cache)) ?? hashedAsset(request, env);
+    const asset = ASSET.exec(url.pathname);
+    if (asset) return pageAsset(request, asset[1], env, ctx, cache);
     if (url.pathname.startsWith("/kernel/builtin/files/")) return hashedAsset(request, env);
     if (url.pathname.startsWith("/tmap/")) {
       return tmap(request, deps ?? { fetch: (u, o) => fetch(u, o), cache });

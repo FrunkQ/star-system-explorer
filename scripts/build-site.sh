@@ -50,6 +50,6 @@ cat dist/build.json
 if ! grep -q '"channel": "release"' dist/build.json; then
   printf '/*\n  X-Robots-Tag: noindex\n' >> dist/_headers
 fi
-# The kernel bucket: a copy kept under its hash before the deploy names it.
+# The kernel bucket: the kernel and the page's code kept under their hashes before the deploy names them.
 node scripts/keep-kernel.mjs dist
 echo "site ready in dist/"
