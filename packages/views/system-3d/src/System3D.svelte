@@ -1852,7 +1852,7 @@
           // Beside a craft it stays off as well where the star has not been read, as on a player's screen (no sprite is
           // drawn then), in the bands where it would be: its engines and lamps look there as on the game master's.
           finish: {
-            glare: halo === null && !(visited && !star && !mag && !["xray", "infrared", "whole"].includes(trueBand)),
+            glare: halo === null && !(visited && !star && !mag && trueBand === "visible"),
             ...(keyed ? { mapped: true } : exposure !== 1 ? { exposure } : {}),
           },
           ...(sky && trueBand === "visible" && !mag ? { stars: starsDrawn(sky, skyLight === "lifted" ? longGain(sky.share, cam.fovY / h) : 1) } : {}),
