@@ -22,21 +22,21 @@
 
 use crate::climate::world_climate;
 use crate::impacts::{impacts, ImpactHistory, ImpactInputs};
+use crate::laws;
 use crate::plates::{cells_heights, grid_for, history_recorded, sea_level, Cell, Grid};
 use crate::survey::SurveyOptions;
 use crate::wear::{base_heights, WaterHistory};
 use crate::{envelope, Body, Climate, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::Seed;
-use sse_core::math as m;
+use sse_core::sphere;
+use sse_physics::Law;
 
 /// A frame's plates, crust kinds, raw heights and cells.
 type FrameState<'a> = (Vec<u16>, Vec<bool>, Vec<f64>, Option<&'a [Cell]>);
 
 pub const FRAMES_VERSION: &str = "surface-frames-v1";
 
-/// Yield stress of ice in a perfectly plastic sheet, Pa (Nye 1951).
-const ICE_YIELD_PA: f64 = 1.0e5;
 const RHO_ICE: f64 = sse_core::sheet::density_solid::H2O;
 /// Frames for a world whose plates never moved.
 const STILL_FRAMES: u32 = 12;
@@ -116,12 +116,12 @@ fn f32s(v: impl Iterator<Item = f64>) -> Vec<f32> {
 /// How recently a cell erupted, 0 to 1 each, decaying over `span` Myr:
 /// (plume and flood eruptions, arc volcanism over a trench, new ocean crust
 /// at a ridge).
-fn vent_of(c: &Cell, t: f64, span: f64) -> (f64, f64, f64) {
+fn vent_of(fresh: &Law, c: &Cell, t: f64, span: f64) -> (f64, f64, f64) {
     let k = |date: f64| {
         if date > t + 1e-9 {
             0.0
         } else {
-            m::exp(-(t - date) / span)
+            laws::ask(fresh, &[t - date, span])
         }
     };
     let mut v: f64 = 0.0;
@@ -134,10 +134,6 @@ fn vent_of(c: &Cell, t: f64, span: f64) -> (f64, f64, f64) {
     let arc = c.arc_myr.map(k).unwrap_or(0.0);
     let ridge = if c.continental { 0.0 } else { k(c.born_myr) };
     (v, arc, ridge)
-}
-
-fn angle(a: [f64; 3], b: [f64; 3]) -> f64 {
-    m::acos((a[0] * b[0] + a[1] * b[1] + a[2] * b[2]).clamp(-1.0, 1.0))
 }
 
 /// Ice sheet thickness over glaciated cells (Nye's plastic profile), m.
@@ -160,6 +156,7 @@ fn ice_sheet(grid: &Grid, glaciated: &[bool], cell_m: f64, g: f64) -> Vec<f64> {
             }
         }
     }
+    let thick = laws::held("sse.ice.sheet_thickness");
     (0..n)
         .map(|i| {
             if !glaciated[i] {
@@ -172,7 +169,7 @@ fn ice_sheet(grid: &Grid, glaciated: &[bool], cell_m: f64, g: f64) -> Vec<f64> {
             } else {
                 dist[i] as f64 - 0.5
             };
-            m::sqrt(2.0 * ICE_YIELD_PA * steps * cell_m / (RHO_ICE * g.max(1e-3)))
+            laws::ask(&thick, &[steps, cell_m, RHO_ICE, g])
         })
         .collect()
 }
@@ -204,7 +201,7 @@ pub fn surface_frames(
     let nc = grid.len();
     let r = e.reference_radius_m;
     let g = e.gravity_m_s2;
-    let cell_m = m::sqrt(4.0 * m::PI * r * r / nc as f64);
+    let cell_m = sphere::cell_side(r, nc);
     let epoch_myr = h.epoch_myr;
     let mut why = vec![];
     let mut pending = vec![
@@ -266,6 +263,7 @@ pub fn surface_frames(
     };
     let (feat, _) = impacts(&s, &e, seed, &ii, epoch_gyr)?;
     let x = opts.extra(opts.rotation_hours);
+    let fresh = laws::held("sse.volcano.recent");
     let mut frames = vec![];
     // The last frame's climate, heights and date, for the ice ages.
     let mut last: Option<(crate::climate::WorldClimate, Vec<f64>, Body)> = None;
@@ -298,7 +296,8 @@ pub fn surface_frames(
         // erupting at the date.
         let (mut vent, arc, ridge): (Vec<f64>, Vec<f64>, Vec<f64>) = match cells {
             Some(cs) => {
-                let v: Vec<(f64, f64, f64)> = cs.iter().map(|c| vent_of(c, t, span)).collect();
+                let v: Vec<(f64, f64, f64)> =
+                    cs.iter().map(|c| vent_of(&fresh, c, t, span)).collect();
                 (
                     v.iter().map(|x| x.0).collect(),
                     v.iter().map(|x| x.1).collect(),
@@ -310,7 +309,7 @@ pub fn surface_frames(
         let mut lit = |dir: [f64; 3], radius_km: f64, v: f64| {
             let a = radius_km * 1000.0 / r;
             for (i, d) in grid.dirs.iter().enumerate() {
-                if angle(*d, dir) <= a {
+                if sphere::angle(*d, dir) <= a {
                     vent[i] = vent[i].max(v);
                 }
             }
@@ -322,7 +321,11 @@ pub fn surface_frames(
         }
         for p in &feat.plains {
             if p.formed_myr <= t && t - p.formed_myr <= span {
-                lit(p.dir, p.radius_km, m::exp(-(t - p.formed_myr) / span));
+                lit(
+                    p.dir,
+                    p.radius_km,
+                    laws::ask(&fresh, &[t - p.formed_myr, span]),
+                );
             }
         }
         // The climate at the date: the host's light then (the world's age
@@ -351,7 +354,7 @@ pub fn surface_frames(
         let mut runoff = Vec::with_capacity(nc);
         let mut glaciated = Vec::with_capacity(nc);
         for (i, d) in grid.dirs.iter().enumerate() {
-            let lat = m::asin(d[2].clamp(-1.0, 1.0)).to_degrees();
+            let lat = sphere::latitude(*d).to_degrees();
             let land = sl.is_none() || elev[i] > 0.0;
             let w = wc.water_at(&s.climate, lat, elev[i].max(0.0));
             temp.push(w.t_k);
@@ -444,7 +447,7 @@ pub fn surface_frames(
                 continue;
             }
             land += 1;
-            let lat = m::asin(d[2].clamp(-1.0, 1.0)).to_degrees();
+            let lat = sphere::latitude(*d).to_degrees();
             for t_yr in model.onsets_yr(
                 &s.climate,
                 &wc.climate,

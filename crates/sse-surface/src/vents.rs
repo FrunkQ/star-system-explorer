@@ -40,8 +40,8 @@ use crate::atlas::{direction, face_of};
 use crate::place_hash::{fold, unit};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
-use sse_core::math as m;
 use sse_core::Address;
+use sse_core::{math as m, sphere};
 
 pub const VENTS_VERSION: &str = "surface-vents-v1";
 
@@ -340,7 +340,7 @@ fn vent_at(s: &VentSettings, i: &VentInputs, b: u32, key: [u32; 3], hi: f64) -> 
         0.0,
     );
     let dir = place(s, b, key);
-    let (lat_deg, lon_deg) = lat_lon(dir);
+    let (lat_deg, lon_deg) = sphere::lat_lon(dir);
     Vent {
         id: id_of(key),
         key,
@@ -360,13 +360,6 @@ fn vent_at(s: &VentSettings, i: &VentInputs, b: u32, key: [u32; 3], hi: f64) -> 
         age_yr: draw(b, key, 7) * life_yr,
         kept: false,
     }
-}
-
-fn lat_lon(d: [f64; 3]) -> (f64, f64) {
-    (
-        m::asin(d[2].clamp(-1.0, 1.0)).to_degrees(),
-        m::atan2(d[1], d[0]).to_degrees(),
-    )
 }
 
 /// The grid cell a direction falls in.
@@ -410,9 +403,7 @@ pub fn vents(
             if budget_w - sum < lo || out.vents.len() >= s.max_vents as usize {
                 break;
             }
-            let v = [d.normal(3 * t), d.normal(3 * t + 1), d.normal(3 * t + 2)];
-            let l = m::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).max(1e-300);
-            let key = cell_of(s, [v[0] / l, v[1] / l, v[2] / l]);
+            let key = cell_of(s, d.direction(3 * t));
             if !seen.insert(key) {
                 continue;
             }
@@ -427,7 +418,7 @@ pub fn vents(
     }
     for k in kept {
         let dir = place(s, body, k.key);
-        let (lat_deg, lon_deg) = lat_lon(dir);
+        let (lat_deg, lon_deg) = sphere::lat_lon(dir);
         let at = out.vents.iter().position(|v| v.key == k.key);
         let ran = at.map_or((0.0, 0.0), |p| (out.vents[p].life_yr, out.vents[p].age_yr));
         let v = Vent {

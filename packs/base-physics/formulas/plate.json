@@ -1,0 +1,426 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.plate",
+ "about": "Plates of crust: how fast they move and how the sea floor sinks.",
+ "atoms": [
+  {
+   "id": "sse.plate.speed",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "usual_speed",
+     "letter": "U"
+    },
+    {
+     "port": "draw",
+     "letter": "d"
+    },
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    },
+    {
+     "port": "reference_heat_flow",
+     "letter": "q0"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "speed",
+     "letter": "u"
+    }
+   ],
+   "params": [
+    {
+     "param": "to_metres",
+     "letter": "k",
+     "default": 10000.0,
+     "range": [
+      10000.0,
+      10000.0
+     ],
+     "description": "metres in a million years for one centimetre a year"
+    },
+    {
+     "param": "slowest",
+     "letter": "b",
+     "default": 0.3,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the slowest plate against the usual"
+    },
+    {
+     "param": "spread",
+     "letter": "c",
+     "default": 1.4,
+     "range": [
+      0,
+      5
+     ],
+     "description": "how much plates differ"
+    },
+    {
+     "param": "least_drive",
+     "letter": "lo",
+     "default": 0.2,
+     "range": [
+      0.01,
+      1
+     ],
+     "description": "the least the heat may slow them to"
+    },
+    {
+     "param": "most_drive",
+     "letter": "hi",
+     "default": 5,
+     "range": [
+      1,
+      50
+     ],
+     "description": "the most the heat may speed them up"
+    }
+   ],
+   "positive": [
+    {
+     "port": "reference_heat_flow",
+     "says": "the reference heat flow"
+    }
+   ],
+   "references": [
+    "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi:10.1017/CBO9780511843877"
+   ],
+   "shown": "u = U (0.3 + 1.4d) q/q₀",
+   "equation": {
+    "name": "How fast a plate moves for the heat driving it",
+    "formula": "u = U * k * (b + c * d) * clamp(q / q0, lo, hi)",
+    "inputs": {
+     "U": {
+      "kind": "plate.speed_cm_yr",
+      "unit": "1",
+      "name": "how fast plates move at the reference heat flow, in centimetres a year"
+     },
+     "d": {
+      "kind": "chance.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     },
+     "q": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up through the ground"
+     },
+     "q0": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat flow at that usual speed"
+     },
+     "k": {
+      "kind": "model.to_metres",
+      "unit": "1",
+      "name": "metres in a million years for one centimetre a year"
+     },
+     "b": {
+      "kind": "model.slowest",
+      "unit": "1",
+      "name": "the slowest plate against the usual"
+     },
+     "c": {
+      "kind": "model.spread",
+      "unit": "1",
+      "name": "how much plates differ"
+     },
+     "lo": {
+      "kind": "model.least_drive",
+      "unit": "1",
+      "name": "the least the heat may slow them to"
+     },
+     "hi": {
+      "kind": "model.most_drive",
+      "unit": "1",
+      "name": "the most the heat may speed them up"
+     }
+    },
+    "outputs": {
+     "u": {
+      "kind": "plate.speed_m_myr",
+      "unit": "1",
+      "name": "how fast the plate moves, in metres in a million years"
+     }
+    },
+    "source": {
+     "text": "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press",
+     "doi": "10.1017/CBO9780511843877",
+     "where": "chapter 6: convection drives the plates, faster where more heat must get out; the straight proportion and the spread are stand-ins"
+    },
+    "explain": {
+     "curious": "Your fingernails grow about as fast as a continent drifts. On a younger, hotter Earth the plates may have hurried.",
+     "science": "Speeds are spread evenly about the usual one and scaled by the heat flow, within limits."
+    },
+    "examples": [
+     {
+      "U": 4.0,
+      "d": 0.5,
+      "q": 0.087,
+      "q0": 0.087,
+      "u": 40000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.plate.reorganisation_rate",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    },
+    {
+     "port": "reference_heat_flow",
+     "letter": "q0"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "pace",
+     "letter": "h"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_drive",
+     "letter": "lo",
+     "default": 0.2,
+     "range": [
+      0.01,
+      1
+     ],
+     "description": "the least heat flow over the reference that counts"
+    },
+    {
+     "param": "most_drive",
+     "letter": "hi",
+     "default": 5,
+     "range": [
+      1,
+      50
+     ],
+     "description": "the most heat flow over the reference that counts"
+    }
+   ],
+   "positive": [
+    {
+     "port": "reference_heat_flow",
+     "says": "the reference heat flow"
+    }
+   ],
+   "references": [
+    "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi:10.1017/CBO9780511843877"
+   ],
+   "shown": "h = √(q/q₀)",
+   "equation": {
+    "name": "How often plates change direction on a hotter world",
+    "formula": "h = sqrt(clamp(q / q0, lo, hi))",
+    "inputs": {
+     "q": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up through the ground"
+     },
+     "q0": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat flow at the usual pace"
+     },
+     "lo": {
+      "kind": "model.least_drive",
+      "unit": "1",
+      "name": "the least heat flow over the reference that counts"
+     },
+     "hi": {
+      "kind": "model.most_drive",
+      "unit": "1",
+      "name": "the most heat flow over the reference that counts"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "plate.vigour",
+      "unit": "1",
+      "name": "how many times more often plates change course"
+     }
+    },
+    "source": {
+     "text": "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press",
+     "doi": "10.1017/CBO9780511843877",
+     "where": "chapter 6: convection is livelier on a hotter world; the square root is a stand-in"
+    },
+    "explain": {
+     "curious": "Hawaii's island chain has a sharp bend in it, made when the Pacific plate changed course nearly fifty million years ago.",
+     "science": "The rate of course changes and splits goes as the square root of heat flow over the reference."
+    },
+    "examples": [
+     {
+      "q": 0.174,
+      "q0": 0.087,
+      "h": 1.4142135623730951
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.plate.sea_floor_depth",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "depth",
+     "letter": "d"
+    }
+   ],
+   "params": [
+    {
+     "param": "ridge_depth",
+     "letter": "a",
+     "default": 2600,
+     "range": [
+      0,
+      10000
+     ],
+     "description": "depth of a new ridge, m"
+    },
+    {
+     "param": "early_sinking",
+     "letter": "b",
+     "default": 365,
+     "range": [
+      0,
+      2000
+     ],
+     "description": "metres it sinks for each square root of a million years"
+    },
+    {
+     "param": "oldest_depth",
+     "letter": "m",
+     "default": 5651,
+     "range": [
+      0,
+      20000
+     ],
+     "description": "depth of the oldest sea floor, m"
+    },
+    {
+     "param": "late_sinking",
+     "letter": "c",
+     "default": 2473,
+     "range": [
+      0,
+      10000
+     ],
+     "description": "how far it still has to sink, m"
+    },
+    {
+     "param": "late_rate",
+     "letter": "k",
+     "default": 0.0278,
+     "range": [
+      0.001,
+      1
+     ],
+     "description": "how fast it settles, per million years"
+    },
+    {
+     "param": "change_age",
+     "letter": "tc",
+     "default": 20,
+     "range": [
+      1,
+      200
+     ],
+     "description": "age at which the second law takes over, million years"
+    }
+   ],
+   "references": [
+    "Stein, C. A. and Stein, S. 1992, Nature 359, 123: a model for the global variation in oceanic depth and heat flow with lithospheric age. doi:10.1038/359123a0"
+   ],
+   "shown": "d = 2600 + 365√t; then 5651 − 2473e^(−0.0278t)",
+   "equation": {
+    "name": "How deep the sea floor sinks as it ages",
+    "formula": "d = if t < tc then a + b * sqrt(t) else m - c * exp(-k * t)",
+    "inputs": {
+     "t": {
+      "kind": "surface.time_myr",
+      "unit": "1",
+      "name": "how old the sea floor is, in millions of years"
+     },
+     "a": {
+      "kind": "plate.sea_floor_depth",
+      "unit": "m",
+      "name": "depth of a new ridge, m"
+     },
+     "b": {
+      "kind": "model.sinking_rate",
+      "unit": "m",
+      "name": "metres it sinks for each square root of a million years"
+     },
+     "m": {
+      "kind": "plate.sea_floor_depth",
+      "unit": "m",
+      "name": "depth of the oldest sea floor, m"
+     },
+     "c": {
+      "kind": "plate.sea_floor_depth",
+      "unit": "m",
+      "name": "how far it still has to sink, m"
+     },
+     "k": {
+      "kind": "model.late_rate",
+      "unit": "1",
+      "name": "how fast it settles, per million years"
+     },
+     "tc": {
+      "kind": "surface.time_myr",
+      "unit": "1",
+      "name": "age at which the second law takes over, million years"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "plate.sea_floor_depth",
+      "unit": "m",
+      "name": "how deep it lies below the sea on Earth"
+     }
+    },
+    "source": {
+     "text": "Stein, C. A. and Stein, S. 1992, Nature 359, 123: a model for the global variation in oceanic depth and heat flow with lithospheric age",
+     "doi": "10.1038/359123a0",
+     "where": "the GDH1 model, fitted to the depth and heat flow of Earth's sea floor"
+    },
+    "explain": {
+     "curious": "New sea floor is hot and floats high, which is why a mountain range runs down the middle of the Atlantic. As it cools it shrinks and sinks.",
+     "science": "Half-space cooling (the square root of age) at first, then a plate that settles to a steady depth."
+    },
+    "examples": [
+     {
+      "t": 9.0,
+      "d": 3695.0
+     },
+     {
+      "t": 100.0,
+      "d": 5497.578771255793
+     }
+    ]
+   }
+  }
+ ]
+}

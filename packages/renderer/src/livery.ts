@@ -3,7 +3,7 @@
 import { ClampToEdgeWrapping, DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RedFormat, type Texture } from "three";
 import { attribute, clamp, float, fract, fwidth, mix, smoothstep, texture, vec2, vec3 } from "three/tsl";
 import type { Cover, Livery } from "./belly-lander.ts";
-import { hullState, materialColour, type HullIs } from "./materials/gpu-material.ts";
+import { hullState, materialColour, materialLook, type HullIs, type SurfaceLook } from "./materials/gpu-material.ts";
 import { USUAL_WEAR } from "./materials/plating.ts";
 import { hexToLinear, type Library } from "./materials/library.ts";
 
@@ -120,12 +120,19 @@ export function hullIs(name: string, l?: Livery): HullIs {
   return { name, wear: l?.wear ?? (l?.soot_m ? FLOWN_WEAR : USUAL_WEAR), ...(l?.fittings === false ? { fittings: false } : {}) };
 }
 
+/** What a livery's plate is made of when it is unpainted metal, which is lit as metal and not as paint; null: it is paint. */
+export function bareMetal(library: Library | undefined, l: Livery | undefined): string | null {
+  return l?.plate && library?.material(l.plate) && library.resolve(l.plate).metallic >= 0.3 ? l.plate : null;
+}
+
 export interface LiveryPaint {
   /** The same in two halves, for a drawing whose material lays its own plating and layers between them: the paint, and what lies over all. */
   under(cover: Cover, letter?: (c: N) => N): N;
   over(cover: Cover, c: N): N;
   /** The albedo of one cover, from the geometry's `tint`, `coord`, `place` and `facing`. `over`: more paint on it (a ship's name), under the wear. */
   albedo(cover: Cover, over?: (c: N) => N): N;
+  /** The same for bare metal, with how it shines and which way it faces; null: this cover is paint, and `albedo` says it all. */
+  metal(cover: Cover): (SurfaceLook & { colour: N }) | null;
   /** The share of the tiles' heat glow at a point: the gaps between them are the cooler. */
   hot(on?: N): N;
   /** Bare tiles at a point `on` a face, metres, over a colour of the caller's. */
@@ -196,6 +203,12 @@ export function liveryPaint(library: Library | undefined, l: Livery, foot_m: num
       const c = under(cover, letter);
       const id = cover === "plate" || cover === "tiles" ? has(cover === "plate" ? l.plate : l.tiles) : null;
       return over(cover, id && library ? materialColour(library, id, c, coord, hull) : c);
+    },
+    metal(cover) {
+      const m = cover === "plate" ? bareMetal(library, l) : null;
+      if (!m || !library) return null;
+      const s = materialLook(library, m, under(cover), coord, hull);
+      return { ...s, colour: over(cover, s.colour) };
     },
     hot(on = coord) {
       const id = has(l.tiles);

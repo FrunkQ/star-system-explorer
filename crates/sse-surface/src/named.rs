@@ -18,7 +18,7 @@ use crate::plates::Grid;
 use crate::SurfaceEnvelope;
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
-use sse_core::math as m;
+use sse_core::{math as m, sphere};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const NAMED_VERSION: &str = "surface-named-v1";
@@ -121,22 +121,6 @@ pub struct Register {
     pub level: u8,
     pub features: Vec<NamedFeature>,
     pub renames: Vec<Rename>,
-}
-
-fn lat_lon(v: [f64; 3]) -> (f64, f64) {
-    (
-        m::asin(v[2].clamp(-1.0, 1.0)).to_degrees(),
-        m::atan2(v[1], v[0]).to_degrees(),
-    )
-}
-
-fn from_lat_lon(lat_deg: f64, lon_deg: f64) -> [f64; 3] {
-    let (la, lo) = (lat_deg.to_radians(), lon_deg.to_radians());
-    [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)]
-}
-
-fn angle(a: [f64; 3], b: [f64; 3]) -> f64 {
-    m::acos((a[0] * b[0] + a[1] * b[1] + a[2] * b[2]).clamp(-1.0, 1.0))
 }
 
 fn key_of(id: &str) -> String {
@@ -452,6 +436,7 @@ impl Globe {
     }
 
     /// Mean direction of cells (normalised).
+    // plumbing: the middle of a group of cells.
     fn centre(&self, cells: &[usize]) -> [f64; 3] {
         let mut v = [0.0; 3];
         for &c in cells {
@@ -474,6 +459,7 @@ fn water_body(cov: u8, h: f64, sea_ice: bool) -> bool {
 
 /// Build a world's feature register. Renames and GM names are applied in the
 /// order given; a rename of an unknown feature is refused.
+// plumbing: finds and names features by counting map cells.
 pub fn register(
     fs: &FeatureSettings,
     env: &SurfaceEnvelope,
@@ -508,7 +494,7 @@ pub fn register(
                     height_m: Option<f64>,
                     formed_myr: Option<f64>,
                     cause: String| {
-        let (la, lo) = lat_lon(dir);
+        let (la, lo) = sphere::lat_lon(dir);
         let name = namer.name(&id, kind);
         out.push(NamedFeature {
             address: address(&id),
@@ -565,7 +551,7 @@ pub fn register(
                 gl.id(kind, bed),
                 kind,
                 gl.centre(&comp),
-                2.0 * m::sqrt(area / m::PI),
+                sphere::disc_width(area),
                 Some(area),
                 Some(deep),
                 None,
@@ -601,7 +587,7 @@ pub fn register(
                     gl.id(kind, gl.highest(&comp)),
                     kind,
                     gl.centre(&comp),
-                    2.0 * m::sqrt(area / m::PI),
+                    sphere::disc_width(area),
                     Some(area),
                     None,
                     None,
@@ -635,7 +621,7 @@ pub fn register(
                     gl.id("range", top),
                     "range",
                     gl.centre(&comp),
-                    2.0 * m::sqrt(area / m::PI),
+                    sphere::disc_width(area),
                     Some(area),
                     Some(gl.height_m[top]),
                     None,
@@ -672,7 +658,7 @@ pub fn register(
                     gl.id("ice-cap", gl.highest(&comp)),
                     "ice-cap",
                     gl.centre(&comp),
-                    2.0 * m::sqrt(area / m::PI),
+                    sphere::disc_width(area),
                     Some(area),
                     None,
                     None,
@@ -953,7 +939,7 @@ impl Register {
             if self.get(&id).is_some() {
                 continue;
             }
-            let (la, lo) = lat_lon(x.dir);
+            let (la, lo) = sphere::lat_lon(x.dir);
             self.features.push(NamedFeature {
                 address: body
                     .child_key("feature", &key_of(&id))
@@ -1073,13 +1059,14 @@ impl Register {
 
     /// The nearest feature of a kind to a place.
     pub fn nearest(&self, kind: &str, lat_deg: f64, lon_deg: f64) -> Option<&NamedFeature> {
-        let v = from_lat_lon(lat_deg, lon_deg);
+        let v = sphere::from_lat_lon(lat_deg, lon_deg);
         self.features
             .iter()
             .filter(|f| f.kind == kind)
             .min_by(|a, b| {
-                angle(from_lat_lon(a.lat_deg, a.lon_deg), v)
-                    .total_cmp(&angle(from_lat_lon(b.lat_deg, b.lon_deg), v))
+                sphere::angle(sphere::from_lat_lon(a.lat_deg, a.lon_deg), v).total_cmp(
+                    &sphere::angle(sphere::from_lat_lon(b.lat_deg, b.lon_deg), v),
+                )
             })
     }
 }

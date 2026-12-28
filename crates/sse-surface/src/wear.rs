@@ -28,7 +28,7 @@ use crate::sketch::SketchModel;
 use crate::{SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::Seed;
-use sse_core::math as m;
+use sse_core::{math as m, sphere};
 use std::collections::BTreeSet;
 
 pub const WEAR_VERSION: &str = "surface-wear-v1";
@@ -241,13 +241,6 @@ fn route(g: &Grid, nb: &[[usize; 4]], h: &[f64], sea: Option<f64>, eps: f64) -> 
 const RHO_ROCK: f64 = sse_core::sheet::mixture_density::CRUST_ROCK;
 const RHO_SEDIMENT: f64 = sse_core::sheet::mixture_density::SEDIMENT;
 const RHO_MANTLE: f64 = sse_core::sheet::mixture_density::MANTLE_ROCK;
-const YOUNG_PA: f64 = 7.0e10;
-const POISSON: f64 = 0.25;
-/// The base of the elastic lithosphere sits near the 450 °C isotherm
-/// (McNutt 1984, JGR 89, 11180; Watts 2001, Isostasy and Flexure of the
-/// Lithosphere), at conductivity about 3 W/m/K.
-const T_ELASTIC_K: f64 = 723.15;
-const K_ROCK: f64 = 3.0;
 
 /// How fully the lithosphere answers a load the size of the wearing grid's
 /// features (two cells), 0 to 1: Airy isostasy filtered by flexure,
@@ -261,16 +254,9 @@ pub fn compensation(env: &SurfaceEnvelope, cells: usize) -> f64 {
         .last()
         .map(|x| x.heat_flow_w_m2[1])
         .unwrap_or(0.0);
-    if q <= 0.0 {
-        return 0.0;
-    }
-    let te = (K_ROCK * (T_ELASTIC_K - env.t_surface_now_k).max(0.0) / q).max(1.0);
-    let d = YOUNG_PA * te * te * te / (12.0 * (1.0 - POISSON * POISSON));
-    let r = env.reference_radius_m.max(1.0);
-    let cell = m::sqrt(4.0 * m::PI * r * r / cells.max(1) as f64);
-    let k = 2.0 * m::PI / (2.0 * cell);
-    let g = env.gravity_m_s2.max(1e-3);
-    1.0 / (1.0 + d * k * k * k * k / (RHO_MANTLE * g))
+    let cell = sphere::cell_side(env.reference_radius_m.max(1.0), cells);
+    let x = [q, env.t_surface_now_k, cell, RHO_MANTLE, env.gravity_m_s2];
+    crate::laws::run("sse.landform.flexure_support", &x)
 }
 
 /// What rivers bring to the sea builds a shelf: each mouth's load fills the
@@ -529,18 +515,19 @@ pub fn wear(
     let dist = |a: usize, b: usize| {
         let (p, q) = (g.dirs[a], g.dirs[b]);
         let d = [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
-        (m::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * r).max(1.0)
+        (m::sqrt(sphere::dot(d, d)) * r).max(1.0)
     };
-    let lat: Vec<f64> = g
+    let lat_deg: Vec<f64> = g
         .dirs
         .iter()
-        .map(|d| m::asin(d[2].clamp(-1.0, 1.0)))
+        .map(|d| sphere::latitude(*d) * 180.0 / m::PI)
         .collect();
-    let lat_deg: Vec<f64> = lat.iter().map(|x| x * 180.0 / m::PI).collect();
     // W9: the one climate's water at each cell's latitude and height.
     let supply = |c: usize, above_m: f64| climate.water_at(&s.climate, lat_deg[c], above_m);
     let mut cell_water: Vec<sse_climate::water::WaterSupply> = vec![Default::default(); nc];
     let comp = compensation(env, g.len());
+    let cutting = crate::laws::held("sse.landform.river_cutting");
+    let mut cut_by = vec![0.0; nc];
     let mut h = heights0.to_vec();
     let mut eroded_total = 0.0;
     let mut deposited = vec![0.0; nc];
@@ -615,17 +602,28 @@ pub fn wear(
                 };
                 glaciated[c] = ice_share[c] >= 0.5;
             }
-            // Implicit stream power, outlets first.
+            // How hard the water and ice cut each cell this epoch, then the
+            // cut itself: implicit, outlets first.
+            let down: Vec<f64> = (0..nc).map(|c| dist(c, net.receiver[c])).collect();
+            let x: [&[f64]; 7] = [
+                &[w.k_stream],
+                &[w.glacial_factor],
+                &ice_share,
+                &q,
+                &[w.m],
+                &[dt],
+                &down,
+            ];
+            if cutting.run_many(&x, &mut cut_by).is_err() {
+                cut_by.fill(0.0);
+            }
             let old = h.clone();
             for &c in &net.order {
                 let rc = net.receiver[c];
                 if rc == c || sl.is_some_and(|x| h[c] < x) {
                     continue;
                 }
-                // Glaciers cut harder for the share of the time they cover it.
-                let kf = w.k_stream * (1.0 + (w.glacial_factor - 1.0) * ice_share[c]);
-                // Q / (1 m/yr) is the drainage area a metre of rain a year would fill.
-                let f = kf * m::pow(q[c], w.m) * dt / dist(c, rc);
+                let f = cut_by[c];
                 let new = (h[c] + f * h[rc]) / (1.0 + f);
                 if new < h[c] {
                     h[c] = new;

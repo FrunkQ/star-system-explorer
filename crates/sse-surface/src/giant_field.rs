@@ -134,6 +134,7 @@ fn profile() -> Option<(Vec<(f64, f64)>, f64)> {
 }
 
 /// σ at pressure `p`: log-log between the profile's rows, held at the ends.
+// plumbing: reads a table between its rows, in logarithms.
 fn sigma_at(rows: &[(f64, f64)], p: f64) -> f64 {
     if p <= rows[0].0 {
         // Above the profile's top the fluid is molecular: σ falls on with
