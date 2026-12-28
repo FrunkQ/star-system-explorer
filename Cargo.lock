@@ -514,6 +514,7 @@ dependencies = [
 name = "sse-air"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
  "sse-climate",
  "sse-core",
  "sse-physics",

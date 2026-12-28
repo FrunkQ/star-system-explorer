@@ -36,11 +36,16 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 | `sse.atmosphere.rock_uptake` | Maher and Chamberlain 2014 | the law Graham and Pierrehumbert start from | unverified | through Graham and Pierrehumbert only |
 | `sse.atmosphere.land_runoff` | Priestley and Taylor 1972 | evaporation factor 1.26 | unverified | known value; paper not opened |
 | `sse.atmosphere.carbonate_return` | Foley and Smye 2018, arXiv 1712.03614 | eq. 20, breakdown at 835.5 K; section 2.3 | verified | read in full text; the tenth of the heat carried by lava is ours, a stand-in |
-| `sse.climate.gas_infrared_depth` | Pierrehumbert and Gaidos 2011, arXiv 1105.0021 | hydrogen's pair absorption grows as column times pressure | verified | read in full text; the strength is ours |
+| `optical.absorption` of kind `pair` on the data sheet (`scripts/pair_rows.py`) | Karman et al. 2019, HITRAN collision-induced absorption | the coefficients of eight pairs | verified | read from HITRAN's own files, 27 Dec 2026; title, volume and page checked on OpenAlex |
+| `crates/sse-air/src/tests.rs` | McKay, Pollack and Courtin 1991, doi 10.1126/science.11538492 | Titan's gases warm it by 21 K, its haze cools it by 9 | verified for the figures | from the abstract; not used to set anything |
+| `sse.climate.clear_level`, `sse.climate.held_heat_depth`, `sse.gas.black_body_glow` | Pierrehumbert 2010, Principles of Planetary Climate | radiating levels, skin temperature, slant path 1.66, grey air, Planck's law | unverified | textbook relations; book not opened |
 | `sse.climate.wet_air_ceiling` | Goldblatt et al. 2013; Wordsworth and Pierrehumbert 2013, arXiv 1306.3266 | a mostly steam sky sheds 282 W/m² however hot; thick CO2 does not boil a sea by itself | second verified, first unverified | the second read in full text |
 | `sse.climate.churning_ceiling` | Robinson and Catling 2014, arXiv 1312.6859 | thick airs churn from near 0.1 bar | verified | title, DOI and the 0.1 bar from the abstract |
 | `sse.interior.redox_after_gas` | Kress and Carmichael 1991 | exponent 0.196 of ferric over ferrous on oxygen fugacity | unverified | a later paper gives the refit as 0.20; the equation itself not seen |
 | `sse.atmosphere.hydrogen_wind` | Hunten, Pepin and Walker 1987 | heavier gas dragged along by hydrogen's wind | unverified | known law; paper not opened |
+| `sse.atmosphere.sea_holds_carbon` | Carroll, Slupsky and Mather 1991 | Henry's constant of carbon dioxide in water against temperature | unverified | the fit gives the known 0.034 mol/kg at 1 bar and 298 K; paper not opened |
+| `sse.atmosphere.sea_holds_carbon` | Duan and Sun 2003 | the levelling off under pressure, 4.5% of molecules | unverified | from memory of their table, within about a quarter; paper not opened |
+| `sse.atmosphere.sea_holds_carbon` | Kite and Ford 2018, arXiv 1801.00748 | a deep sea sets how much carbon dioxide stays aloft | unverified | named for the idea; no figure taken |
 | `sse.atmosphere.birth_nitrogen` | Lodders 2021; Mumma and Charnley 2011 | nitrogen over carbon in CI chondrites; ammonia in comets' ice | unverified | known values; papers not opened |
 
 ## B. Box B: budget (`crates/sse-life/src/budget.rs`, `packs/base-life` `life_budget`)

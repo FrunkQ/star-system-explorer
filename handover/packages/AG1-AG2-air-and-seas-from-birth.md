@@ -18,6 +18,16 @@ carries it on. Each asks for it through `Sky`: a star's light, its hard light, i
 - **Rock** (AG4, its own commit): rain on bare land takes carbon dioxide (`land_runoff`, `rock_uptake`), buried crust gives it
   back by the world's own heat (`carbonate_return`). A dry, frozen or drowned world takes none.
 
+- **Seas dissolve carbon dioxide** (`sea_holds_carbon`, its own commit): Henry's law by Carroll et al. 1991, levelling off at
+  4.5 molecules in a hundred. Before it, a drowned world held all of its carbon dioxide overhead.
+
+- **Gases that hold heat only as they collide** (`crates/sse-air/src/pairs.rs`). Nitrogen, hydrogen and methane in pairs, from
+  HITRAN's tables, now rows on the data sheet (`scripts/pair_rows.py`, `AG1-data/pairs.csv`). Ten bands, each shedding heat from
+  the level where the air above it clears (`clear_level`); nothing is fitted. A haze-free Titan comes out at 104 K where McKay
+  et al. 1991 give 103. The bands are checked against the whole curves summed colour by colour (`AG1-data/pairs-summed.py`).
+  Before it, methane's strength had been set on Titan and nitrogen did nothing; the typed strength for hydrogen is gone.
+- **A sea of any liquid gives its own vapour**, by the law a sea of water does (`vapour_column` takes the liquid's latent heat).
+
 ## Copies that are gone
 
 `xuv_fluence` in `early.rs` with `sse.atmosphere.envelope_loss`; `escape_flux` in `atmos.rs`; the oxygen block's own 2.5e13 and
@@ -35,11 +45,34 @@ is what it gives, not a number in it.
 
 ## Spread of worlds
 
-SPREAD
+Not a result yet. Crushing air (over 100 bar) still leads, and formation's law for ice is about to change; this table is
+repeated on that before any golden is recorded. Every world of the same survey, airless and deep included:
+
+| Air today | Before | Carbon, rock | Carbon, ices, dissolving seas |
+|---|---|---|---|
+| all worlds | 2,199 | 2,178 | 2,185 |
+| airless | 1,975 | 685 | 675 |
+| thin | 0 | 173 | 184 |
+| moderate | 0 | 261 | 283 |
+| thick | 0 | 112 | 124 |
+| crushing, over 100 bar | 0 | 719 | 702 |
+| deep | 224 | 228 | 217 |
+| liquid sea | 0 | 760 | 668 |
+| 0 to 100 °C with air | not counted | 33 | 81 |
+
+The middle and last columns differ in formation's ices as well as in the dissolving seas. With the ices the same, the seas took
+the middle crushing world from 3,447 to 862 bar and those over 1,000 bar from 537 to 316. 661 of the 702 lie over more than
+30 oceans: what is left overhead is mostly hydrogen and nitrogen from worlds that formed very icy.
 
 ## Checks
 
-CHECKS
+- **One check replaced, by Alex's choice** (card, 27 Dec 2026 23:14 UTC). `early_tests` asked that a very wet Earth breathe out
+  more carbon monoxide than dioxide. That held only while the rock never rusted. The new
+  `breath_and_mantle_agree_and_water_rusts_the_mantle` asks that the gas and the melt agree and that more water rusts the
+  mantle more: 0.01, 1, 2 and 4.3 oceans end at IW+0.19, +0.88, +1.18 and +1.56, with carbon monoxide's share 0.78, 0.61, 0.53
+  and 0.42.
+- **Speed**: 2.2 ms a world in release, 9.7 ms at worst, before seas dissolved anything. To be measured again.
+- **Full kernel run before the last edits**: 713 pass, 9 fail. See the status file for the ones still open.
 
 ## Left out, on purpose
 

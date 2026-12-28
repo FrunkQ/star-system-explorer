@@ -13001,7 +13001,175 @@
        "unit": "1",
        "src": "fudge-register",
        "check": "authored"
-      }
+      },
+      "absorption": [
+       {
+        "id": "co2.pairs-with-h2",
+        "kind": "pair",
+        "partner": "h2",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m5",
+         "v": [
+          [
+           0.0,
+           1.53e-56,
+           1.06e-54,
+           1.28e-53,
+           1.15e-53,
+           9.08e-54,
+           9.17e-54,
+           2.91e-54,
+           6.36e-54,
+           6.96e-54
+          ],
+          [
+           0.0,
+           2.68e-56,
+           1.08e-54,
+           1.22e-53,
+           1.11e-53,
+           8.46e-54,
+           8.53e-54,
+           2.75e-54,
+           5.97e-54,
+           6.5e-54
+          ],
+          [
+           0.0,
+           1.62e-55,
+           1.43e-54,
+           6.27e-54,
+           7.91e-54,
+           2.76e-54,
+           2.48e-54,
+           1.26e-54,
+           2.32e-54,
+           2.14e-54
+          ],
+          [
+           0.0,
+           4.35e-55,
+           2.56e-54,
+           4.4e-54,
+           5.74e-54,
+           1.69e-54,
+           1.17e-54,
+           8.15e-55,
+           1.44e-54,
+           1.16e-54
+          ]
+         ]
+        },
+        "at_k": [
+         50.0,
+         110.0,
+         220.0,
+         400.0
+        ],
+        "valid_k": [
+         50.0,
+         400.0
+        ],
+        "src": "hitran-cia",
+        "check": "verified",
+        "note": "ten bands of HITRAN's collision-induced absorption (scripts/pair_rows.py)"
+       },
+       {
+        "id": "co2.pairs-with-ch4",
+        "kind": "pair",
+        "partner": "ch4",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m5",
+         "v": [
+          [
+           0.0,
+           0.0,
+           0.0,
+           1.5e-54,
+           2.49e-54,
+           3.25e-54,
+           5.74e-54,
+           1.22e-53,
+           1.82e-53,
+           2.42e-53
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           1.39e-54,
+           2.33e-54,
+           3.08e-54,
+           5.42e-54,
+           1.14e-53,
+           1.69e-53,
+           2.25e-53
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           3.78e-55,
+           8.73e-55,
+           1.53e-54,
+           2.47e-54,
+           3.75e-54,
+           4.41e-54,
+           6.96e-54
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           2.09e-55,
+           7.96e-55,
+           1.32e-54,
+           1.82e-54,
+           2e-54,
+           2.43e-54,
+           4.16e-54
+          ]
+         ]
+        },
+        "at_k": [
+         50.0,
+         110.0,
+         220.0,
+         400.0
+        ],
+        "valid_k": [
+         50.0,
+         400.0
+        ],
+        "src": "hitran-cia",
+        "check": "verified",
+        "note": "ten bands of HITRAN's collision-induced absorption (scripts/pair_rows.py)"
+       }
+      ]
      },
      "chemical": {
       "states": {
@@ -13561,6 +13729,89 @@
         ],
         "src": "karkoschka1994",
         "note": "The methane bands that colour Uranus and Neptune and darken the giants in the red, measured from the giants' own spectra at their temperatures (125 to 128 K). Sampled every 5 nm from a 1 nm table, so narrow band edges are smoothed; near-zero values are the table's floor."
+       },
+       {
+        "id": "ch4.pairs-with-ch4",
+        "kind": "pair",
+        "partner": "ch4",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m5",
+         "v": [
+          [
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           1.13e-56,
+           4.02e-55,
+           4.6e-54,
+           1.78e-53,
+           1.36e-53
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           3.84e-57,
+           7.06e-56,
+           5.35e-55,
+           2.12e-54,
+           3.17e-54,
+           1.41e-54
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           4.92e-57,
+           6.61e-56,
+           3.2e-55,
+           8.84e-55,
+           1.43e-54,
+           1.18e-54,
+           3.9e-55
+          ],
+          [
+           0.0,
+           0.0,
+           4.3e-57,
+           1.1e-55,
+           4.67e-55,
+           9.55e-55,
+           1.33e-54,
+           1.26e-54,
+           7.47e-55,
+           1.96e-55
+          ]
+         ]
+        },
+        "at_k": [
+         50.0,
+         110.0,
+         220.0,
+         400.0
+        ],
+        "valid_k": [
+         50.0,
+         400.0
+        ],
+        "src": "hitran-cia",
+        "check": "verified",
+        "note": "ten bands of HITRAN's collision-induced absorption (scripts/pair_rows.py)"
        }
       ],
       "n_solid": {
@@ -14129,6 +14380,257 @@
        "at_place": "nitrogen ice, visible",
        "note": "real index of nitrogen ice in the visible, held constant through the near infrared in the SSHADE optical constants"
       },
+      "absorption": [
+       {
+        "id": "n2.pairs-with-n2",
+        "kind": "pair",
+        "partner": "n2",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m5",
+         "v": [
+          [
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           1.47e-58,
+           1.97e-57,
+           1.71e-56,
+           1.63e-55,
+           1.68e-54
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           2.88e-58,
+           3.67e-57,
+           2.14e-56,
+           1.72e-55,
+           1.11e-54
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           2.43e-58,
+           3.37e-57,
+           1.24e-56,
+           4.04e-56,
+           2.98e-55,
+           5.79e-55
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           1.33e-58,
+           5.34e-57,
+           1.33e-56,
+           2.95e-56,
+           1.06e-55,
+           4.26e-55,
+           2.87e-55
+          ]
+         ]
+        },
+        "at_k": [
+         50.0,
+         110.0,
+         220.0,
+         400.0
+        ],
+        "valid_k": [
+         50.0,
+         400.0
+        ],
+        "src": "hitran-cia",
+        "check": "verified",
+        "note": "ten bands of HITRAN's collision-induced absorption (scripts/pair_rows.py)"
+       },
+       {
+        "id": "n2.pairs-with-ch4",
+        "kind": "pair",
+        "partner": "ch4",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m5",
+         "v": [
+          [
+           0.0,
+           0.0,
+           1.14e-57,
+           1.75e-56,
+           5.78e-56,
+           1.85e-55,
+           6.26e-55,
+           1.95e-54,
+           3.57e-54,
+           6.31e-54
+          ],
+          [
+           0.0,
+           0.0,
+           1.66e-58,
+           9.72e-57,
+           4.21e-56,
+           1.57e-55,
+           5.21e-55,
+           1.31e-54,
+           1.99e-54,
+           3.24e-54
+          ],
+          [
+           0.0,
+           0.0,
+           1.42e-58,
+           2.91e-56,
+           1.2e-55,
+           3.27e-55,
+           6.89e-55,
+           9.88e-55,
+           1.39e-54,
+           1.37e-54
+          ],
+          [
+           0.0,
+           0.0,
+           4.6e-58,
+           1.31e-55,
+           3.46e-55,
+           6.04e-55,
+           7.96e-55,
+           9.09e-55,
+           1.26e-54,
+           6.53e-55
+          ]
+         ]
+        },
+        "at_k": [
+         50.0,
+         110.0,
+         220.0,
+         400.0
+        ],
+        "valid_k": [
+         50.0,
+         400.0
+        ],
+        "src": "hitran-cia",
+        "check": "verified",
+        "note": "ten bands of HITRAN's collision-induced absorption (scripts/pair_rows.py)"
+       },
+       {
+        "id": "n2.pairs-with-h2",
+        "kind": "pair",
+        "partner": "h2",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m5",
+         "v": [
+          [
+           0.0,
+           0.0,
+           2.75e-56,
+           9.38e-55,
+           7.96e-55,
+           2.05e-54,
+           4.74e-54,
+           1.52e-55,
+           3.25e-55,
+           7.93e-55
+          ],
+          [
+           0.0,
+           2.23e-57,
+           1.42e-55,
+           1.49e-54,
+           2.05e-54,
+           8.02e-55,
+           1.79e-54,
+           2.33e-55,
+           3.41e-55,
+           4.71e-55
+          ],
+          [
+           0.0,
+           4.61e-56,
+           4.04e-55,
+           1.43e-54,
+           2.25e-54,
+           6.2e-55,
+           7.78e-55,
+           2.97e-55,
+           3.6e-55,
+           2.66e-55
+          ],
+          [
+           4.82e-58,
+           1.7e-55,
+           7.74e-55,
+           1.23e-54,
+           1.57e-54,
+           5.46e-55,
+           4.43e-55,
+           3.2e-55,
+           3.11e-55,
+           1.44e-55
+          ]
+         ]
+        },
+        "at_k": [
+         50.0,
+         110.0,
+         220.0,
+         400.0
+        ],
+        "valid_k": [
+         50.0,
+         400.0
+        ],
+        "src": "hitran-cia",
+        "check": "verified",
+        "note": "ten bands of HITRAN's collision-induced absorption (scripts/pair_rows.py)"
+       }
+      ],
       "polarisability": {
        "v": 1.71e-30,
        "unit": "m3",
@@ -14588,6 +15090,174 @@
        "src": "fudge-register",
        "check": "authored"
       },
+      "absorption": [
+       {
+        "id": "h2.pairs-with-h2",
+        "kind": "pair",
+        "partner": "h2",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m5",
+         "v": [
+          [
+           7.38e-58,
+           6.49e-57,
+           4.32e-56,
+           2.94e-55,
+           2.76e-55,
+           6.52e-55,
+           7.54e-55,
+           1.84e-56,
+           8.55e-57,
+           1.14e-56
+          ],
+          [
+           1.8e-57,
+           1.8e-56,
+           1.12e-55,
+           5.55e-55,
+           5.52e-55,
+           3.22e-55,
+           3.7e-55,
+           5.64e-56,
+           2.92e-56,
+           2.45e-56
+          ],
+          [
+           3.2e-57,
+           5.19e-56,
+           2.35e-55,
+           6.08e-55,
+           6.45e-55,
+           2.72e-55,
+           2e-55,
+           7.06e-56,
+           3.87e-56,
+           2.04e-56
+          ],
+          [
+           8.01e-57,
+           1.4e-55,
+           4.17e-55,
+           5.67e-55,
+           5.18e-55,
+           2.49e-55,
+           1.41e-55,
+           6.99e-56,
+           3.77e-56,
+           1.41e-56
+          ]
+         ]
+        },
+        "at_k": [
+         50.0,
+         110.0,
+         220.0,
+         400.0
+        ],
+        "valid_k": [
+         50.0,
+         400.0
+        ],
+        "src": "hitran-cia",
+        "check": "verified",
+        "note": "ten bands of HITRAN's collision-induced absorption (scripts/pair_rows.py)"
+       },
+       {
+        "id": "h2.pairs-with-ch4",
+        "kind": "pair",
+        "partner": "ch4",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m5",
+         "v": [
+          [
+           0.0,
+           0.0,
+           9.08e-56,
+           1.95e-54,
+           1.89e-54,
+           4.41e-54,
+           1.09e-53,
+           7.35e-55,
+           9.5e-55,
+           5.62e-55
+          ],
+          [
+           0.0,
+           9.21e-57,
+           3.09e-55,
+           2.84e-54,
+           4.1e-54,
+           1.63e-54,
+           3.68e-54,
+           6.66e-55,
+           5.02e-55,
+           2.9e-55
+          ],
+          [
+           0.0,
+           9.18e-56,
+           7.71e-55,
+           2.65e-54,
+           4.32e-54,
+           1.24e-54,
+           1.61e-54,
+           5.56e-55,
+           3.27e-55,
+           1.68e-55
+          ],
+          [
+           1.78e-57,
+           3.35e-55,
+           1.5e-54,
+           2.39e-54,
+           3.1e-54,
+           1.15e-54,
+           8.74e-55,
+           4.29e-55,
+           2.34e-55,
+           1e-55
+          ]
+         ]
+        },
+        "at_k": [
+         50.0,
+         110.0,
+         220.0,
+         400.0
+        ],
+        "valid_k": [
+         50.0,
+         400.0
+        ],
+        "src": "hitran-cia",
+        "check": "verified",
+        "note": "ten bands of HITRAN's collision-induced absorption (scripts/pair_rows.py)"
+       }
+      ],
       "polarisability": {
        "v": 7.870000000000001e-31,
        "unit": "m3",
@@ -24734,6 +25404,13 @@
      "text": "Hirth, G. and Kohlstedt, D. 2003, in Inside the Subduction Factory, AGU Geophysical Monograph 138, 83: rheology of the upper mantle and the mantle wedge (creep laws, water weakening)",
      "status": "unverified",
      "doi": "10.1029/138GM06"
+    },
+    {
+     "id": "hitran-cia",
+     "text": "Karman, T. et al. 2019, Update of the HITRAN collision-induced absorption section, Icarus 328, 160: N2-N2 (2021 file), N2-CH4, N2-H2, CO2-H2, CO2-CH4 (2024), H2-CH4 (2011) and H2-H2 (2018, equilibrium hydrogen), CH4-CH4 (2011), read 27 Dec 2026",
+     "status": "verified",
+     "doi": "10.1016/j.icarus.2019.02.034",
+     "url": "https://hitran.org/cia/"
     },
     {
      "id": "huber2009-water",

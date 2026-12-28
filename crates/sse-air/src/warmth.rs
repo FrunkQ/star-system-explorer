@@ -1,7 +1,8 @@
 //! How warm a world's own gases keep its ground (AG1), and what of them stays
 //! in the air at that warmth.
 
-use crate::gases::{gases, Gases, Mix, CH4, CO2, H2, N};
+use crate::gases::{gases, Gases, Mix, CH4, CO2, H2, N, OTHER};
+use crate::pairs::Pairs;
 use sse_physics::{warmth, Law};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -12,6 +13,9 @@ struct Laws {
     ceiling: Law,
     churns: Law,
     drinks: Law,
+    pairs: Pairs,
+    /// Avogadro's number and the gas constant.
+    per_mole: [f64; 2],
 }
 
 fn laws() -> Result<Arc<Laws>, String> {
@@ -22,6 +26,8 @@ fn laws() -> Result<Arc<Laws>, String> {
             ceiling: sse_physics::law("sse.climate.wet_air_ceiling")?,
             churns: sse_physics::law("sse.climate.churning_ceiling")?,
             drinks: sse_physics::law("sse.atmosphere.sea_holds_carbon")?,
+            pairs: Pairs::read_sheet()?,
+            per_mole: ["N_A", "R_gas"].map(|c| sse_physics::constant_or_shipped(c).unwrap_or(0.0)),
         }))
     });
     (*kept).clone()
@@ -65,6 +71,9 @@ pub enum Water {
     /// The same, when it holds its gas already: what is given is what is
     /// aloft.
     FullSea,
+    /// None: the sea is of the liquid of this gas (its place in
+    /// [`crate::GASES`]), and gives its own vapour.
+    Of(usize),
     /// All aloft, too little to run away: it warms as any gas does.
     Aloft,
     /// All aloft in more light than a wet sky can shed, W/m2, which sets how
@@ -77,7 +86,7 @@ pub enum Water {
 /// so far says how much is thawed and how much vapour the sea gives, and that
 /// air says how warm the ground is. It climbs to the first warmth that holds.
 pub fn warm(ground: &Ground, all: &Mix, water_kg: f64, water: Water) -> Result<Warm, String> {
-    let steam = !matches!(water, Water::Sea | Water::FullSea);
+    let steam = matches!(water, Water::Aloft | Water::Boiled(_));
     let (g, laws) = (gases()?, laws()?);
     let mut now = Warm {
         t_k: ground.bare_k,
@@ -101,6 +110,16 @@ pub fn warm(ground: &Ground, all: &Mix, water_kg: f64, water: Water) -> Result<W
             ])?;
             now.air[CO2] = now.air[CO2].min(stays * g.molar_kg[CO2]);
         }
+        if let (Water::Of(k), true) = (water, ground.bare_k > 0.0) {
+            // Warmer than its liquid can be, there is no sea to give any.
+            let full = g.full_pa(k, now.t_k);
+            if let (Some(latent), true) = (g.latent(k), full.is_finite()) {
+                let over = laws
+                    .vapour
+                    .run1(&[full, now.t_k, ground.gravity_m_s2, latent])?;
+                now.air[k] = now.air[k].max(over * ground.area_m2);
+            }
+        }
         let dry: f64 = now.air.iter().sum::<f64>() / ground.area_m2;
         // The most vapour a sea lifts into this air, by weight.
         let most = if sea > 0.0 && !steam {
@@ -115,7 +134,7 @@ pub fn warm(ground: &Ground, all: &Mix, water_kg: f64, water: Water) -> Result<W
             // the ceiling alone says what hangs over it.
             let full = g.water_full_pa(now.t_k).min(most);
             laws.vapour
-                .run1(&[full, now.t_k, ground.gravity_m_s2])?
+                .run1(&[full, now.t_k, ground.gravity_m_s2, g.water_latent])?
                 .min(sea)
         } else {
             0.0
@@ -131,16 +150,24 @@ pub fn warm(ground: &Ground, all: &Mix, water_kg: f64, water: Water) -> Result<W
                 now.vapour_kg_m2
             },
             column(CH4),
-            column(H2),
             now.pressure_pa,
             if sea > now.vapour_kg_m2 { 0.0 } else { 1.0 },
+            now.t_k,
         ])?;
+        let between = 0.5 * (ground.bare_k + now.t_k);
+        let heat = g.molar_heat(&now.air, now.vapour_kg_m2 * ground.area_m2, between);
+        let depth = depth
+            + laws.pairs.grey(
+                &g,
+                &now.air,
+                ground.area_m2,
+                [now.t_k, ground.bare_k, now.pressure_pa, heat],
+                laws.per_mole,
+            )?;
         let mut next = warmth::grey_k(ground.bare_k, depth);
         if depth > DEEP {
             // An air this deep churns, and no churning air is steeper than
             // its own adiabat.
-            let between = 0.5 * (ground.bare_k + now.t_k);
-            let heat = g.molar_heat(&now.air, now.vapour_kg_m2 * ground.area_m2, between);
             next = next.min(laws.churns.run1(&[ground.bare_k, now.pressure_pa, heat])?);
         }
         if sea > 0.0 && !steam {
@@ -191,15 +218,15 @@ fn aloft(g: &Gases, ground: &Ground, all: &Mix, t_k: f64, air: &mut Mix) {
 
 /// How warm an air known by its gases' shares of its molecules keeps the
 /// ground, K, `bare_k` warm with no air and under `pressure_pa` of it. Over a
-/// sea (`wet`) the vapour is the sea's own; water among the shares of a world
-/// with none is steam overhead, in a light past the runaway limit when
+/// `sea` (the sheet id of its liquid) the vapour is the sea's own; water
+/// among the shares of a world with none is steam overhead, in a light past the runaway limit when
 /// `boils_in` gives one ([`crate::boils_in`]).
 pub fn ground_k(
     bare_k: f64,
     pressure_pa: f64,
     gravity_m_s2: f64,
     shares: &BTreeMap<String, f64>,
-    wet: bool,
+    sea: Option<&str>,
     boils_in: Option<f64>,
 ) -> Result<f64, String> {
     let g = gases()?;
@@ -226,8 +253,10 @@ pub fn ground_k(
     let air = air.map(|x| x * column);
     // A sea deeper than any air holds as vapour.
     const DEEP_KG_M2: f64 = 1.0e6;
-    let warm = if wet {
+    let warm = if sea == Some("h2o") {
         warm(&ground, &air, DEEP_KG_M2, Water::FullSea)?
+    } else if let Some(k) = sea.map(crate::place_of).filter(|k| *k != OTHER) {
+        warm(&ground, &air, 0.0, Water::Of(k))?
     } else {
         let aloft = boils_in.map_or(Water::Aloft, Water::Boiled);
         warm(&ground, &air, steam * column, aloft)?

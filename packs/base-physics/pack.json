@@ -9791,40 +9791,51 @@
                 "min": 0,
                 "port": "methane",
                 "says": "a column is negative"
-              },
-              {
-                "min": 0,
-                "port": "hydrogen",
-                "says": "a column is negative"
               }
             ],
             "cost": "trivial",
             "equation": {
               "examples": [
                 {
+                  "T": 250.0,
+                  "Tm": 1879.0,
+                  "Tq": 288.0,
                   "dry": 0.0,
                   "kc": 0.101,
                   "kd": 1.38e-6,
-                  "kh": 0.00011,
                   "km": 0.089,
                   "kw": 0.299,
                   "n": 0.246,
                   "p": 101325.0,
                   "p0": 100000.0,
-                  "tau": 0.8520668049481295,
+                  "tau": 0.8418877133264717,
                   "u0": 1.0,
                   "uc": 6.5,
-                  "uh": 0.0,
                   "um": 0.0108,
                   "uw": 25.0
                 }
               ],
               "explain": {
                 "curious": "A little carbon dioxide warms a lot, and a lot more warms only a little more: its favourite colours of heat are already caught.",
-                "science": "Each gas's bands saturate, so its depth grows as a small power of its column times the pressure. Pairs of molecules fill the gaps between, as column times pressure. Under a sea the wet air above holds the gaps open."
+                "science": "Each gas's bands saturate, so its depth grows as a small power of its column times the pressure. Methane's band is far too blue to matter in the cold, so its share goes by how much of the ground's heat glows there. Thick dry carbon dioxide fills the gaps between, as column times pressure. Under a sea the wet air above holds the gaps open."
               },
-              "formula": "b = max(p, 0) / p0 / u0\ntau = kc * (uc * b) ^ n + kw * (uw * b) ^ n + km * (um * b) ^ n + kh * uh * b + kd * uc * b * dry",
+              "formula": "b = max(p, 0) / p0 / u0\nglow = (Tq / T) ^ 4 * expm1(Tm / Tq) / expm1(Tm / T)\ntau = kc * (uc * b) ^ n + kw * (uw * b) ^ n + km * glow * (um * b) ^ n + kd * uc * b * dry",
               "inputs": {
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "ground temperature",
+                  "unit": "K"
+                },
+                "Tm": {
+                  "kind": "model.band_temperature",
+                  "name": "where methane's band lies, as the photon's energy over Boltzmann's constant",
+                  "unit": "K"
+                },
+                "Tq": {
+                  "kind": "model.band_temperature",
+                  "name": "ground temperature methane's strength is quoted at",
+                  "unit": "K"
+                },
                 "dry": {
                   "kind": "climate.dry_ground",
                   "name": "1 where no sea lies on the ground, 0 where one does",
@@ -9838,11 +9849,6 @@
                 "kd": {
                   "kind": "model.infrared_strength",
                   "name": "how strongly thick dry carbon dioxide closes the last gaps",
-                  "unit": "1"
-                },
-                "kh": {
-                  "kind": "model.infrared_strength",
-                  "name": "how strongly thick hydrogen does, by collisions",
                   "unit": "1"
                 },
                 "km": {
@@ -9880,11 +9886,6 @@
                   "name": "carbon dioxide over each square metre",
                   "unit": "kg m-2"
                 },
-                "uh": {
-                  "kind": "atmosphere.column_mass",
-                  "name": "hydrogen over each square metre",
-                  "unit": "kg m-2"
-                },
                 "um": {
                   "kind": "atmosphere.column_mass",
                   "name": "methane over each square metre",
@@ -9907,7 +9908,7 @@
               "source": {
                 "doi": "10.1088/0004-637X/765/2/131",
                 "text": "Kopparapu, R. K. et al. 2013, ApJ 765, 131 and Kasting, J. F. and Ackerman, T. P. 1986, Science 234, 1383",
-                "where": "section 3.3: 273 K under 8 bar of carbon dioxide at 0.325 of Earth's light; Kasting and Ackerman's 85 to 110 °C under 10 to 20 bar; the strengths are fitted here to those, Earth, Mars, Venus and Titan"
+                "where": "section 3.3: 273 K under 8 bar of carbon dioxide at 0.325 of Earth's light; Kasting and Ackerman's 85 to 110 °C under 10 to 20 bar; the strengths are fitted here to those, Earth, Mars and Venus"
               }
             },
             "id": "sse.climate.gas_infrared_depth",
@@ -9925,16 +9926,16 @@
                 "port": "methane"
               },
               {
-                "letter": "uh",
-                "port": "hydrogen"
-              },
-              {
                 "letter": "p",
                 "port": "surface_pressure"
               },
               {
                 "letter": "dry",
                 "port": "dry"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
               }
             ],
             "outputs": [
@@ -9975,13 +9976,23 @@
                 ]
               },
               {
-                "default": 0.00011,
-                "description": "how strongly thick hydrogen does, by collisions",
-                "letter": "kh",
-                "param": "hydrogen_pairs",
+                "default": 1879.0,
+                "description": "where methane's band lies, as the photon's energy over Boltzmann's constant",
+                "letter": "Tm",
+                "param": "methane_band",
                 "range": [
-                  0,
-                  1
+                  500,
+                  5000
+                ]
+              },
+              {
+                "default": 288.0,
+                "description": "ground temperature methane's strength is quoted at",
+                "letter": "Tq",
+                "param": "quoted_temperature",
+                "range": [
+                  100,
+                  1000
                 ]
               },
               {
@@ -10027,10 +10038,186 @@
             ],
             "references": [
               "Kopparapu, R. K. et al. 2013, ApJ 765, 131: section 3.3: the maximum greenhouse. doi:10.1088/0004-637X/765/2/131",
-              "Kasting, J. F. and Ackerman, T. P. 1986, Climatic consequences of very high carbon dioxide levels in the Earth's early atmosphere, Science 234, 1383: 85 to 110 °C under 10 to 20 bar, and a sea that lasts under 100. doi:10.1126/science.11539665",
-              "Pierrehumbert, R. and Gaidos, E. 2011, Hydrogen greenhouse planets beyond the habitable zone, ApJL 734, L13: 280 K under 10 bar of hydrogen at 40 W/m². https://arxiv.org/abs/1105.0021"
+              "Kasting, J. F. and Ackerman, T. P. 1986, Climatic consequences of very high carbon dioxide levels in the Earth's early atmosphere, Science 234, 1383: 85 to 110 °C under 10 to 20 bar, and a sea that lasts under 100. doi:10.1126/science.11539665"
             ],
             "shown": "τ = Σ k (u p)^n + collisions",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "min": 0,
+                "port": "optical_depth",
+                "says": "the depth is negative"
+              }
+            ],
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 1.66,
+                  "T": 100.0,
+                  "Tb": 85.0,
+                  "Tl": 77.45337151113932,
+                  "cp": 29.1,
+                  "tau": 3.0
+                }
+              ],
+              "explain": {
+                "curious": "Look at a foggy world from space and you see the top of the fog, not the ground. The top is colder, so it glows less.",
+                "science": "In a colour where the air is opaque, heat leaves from about one optical depth down. The air there is as cold as churning makes it, or as cold as the still air above."
+              },
+              "formula": "Tl = max(T * (1 + D * tau) ^ (-R / (2 * cp)), Tb / 2 ^ (1 / 4))",
+              "inputs": {
+                "D": {
+                  "kind": "model.slant_path",
+                  "name": "how much longer the average path up is than straight up",
+                  "unit": "1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "the gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "ground temperature",
+                  "unit": "K"
+                },
+                "Tb": {
+                  "kind": "planet.equilibrium_temperature",
+                  "name": "ground temperature with no air",
+                  "unit": "K"
+                },
+                "cp": {
+                  "kind": "atmosphere.molar_heat_capacity",
+                  "name": "heat to warm a mole of the air by one kelvin",
+                  "unit": "J mol-1 K-1"
+                },
+                "tau": {
+                  "kind": "atmosphere.infrared_optical_depth",
+                  "name": "how opaque the whole air is in one band of colours",
+                  "unit": "1"
+                }
+              },
+              "name": "Where in an air its heat gets away",
+              "outputs": {
+                "Tl": {
+                  "kind": "atmosphere.temperature",
+                  "name": "temperature where that band gets out to space",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511780783",
+                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+                "where": "chapter 4: radiating levels, the skin temperature and the slant path of 1.66; pair absorption deepens as the square of the pressure, hence the half"
+              }
+            },
+            "id": "sse.climate.clear_level",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "Tb",
+                "port": "teq"
+              },
+              {
+                "letter": "tau",
+                "port": "optical_depth"
+              },
+              {
+                "letter": "cp",
+                "port": "heat_capacity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "Tl",
+                "port": "level_temperature"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.66,
+                "description": "how much longer the average path up is than straight up",
+                "letter": "D",
+                "param": "slant",
+                "range": [
+                  1,
+                  2
+                ]
+              }
+            ],
+            "references": [
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: chapter 4. doi:10.1017/CBO9780511780783"
+            ],
+            "shown": "T_level = T (1 + D τ)^(−R / 2c_p), no colder than the still air above",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "s": 0.5,
+                  "tau": 1.3333333333333333
+                }
+              ],
+              "explain": {
+                "curious": "Two very different skies can keep a world equally warm. This says how grey a plain sky would have to be to match.",
+                "science": "The grey law run backwards: the depth at which an even absorber lets out the same share of the ground's glow."
+              },
+              "formula": "tau = 4 / 3 * (1 / s - 1)",
+              "inputs": {
+                "s": {
+                  "kind": "climate.shed_share",
+                  "name": "heat that gets out to space, over what the ground glows",
+                  "unit": "1"
+                }
+              },
+              "name": "How grey an air is that lets this much heat out",
+              "outputs": {
+                "tau": {
+                  "kind": "atmosphere.infrared_optical_depth",
+                  "name": "the even greyness that would hold in as much",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511780783",
+                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+                "where": "chapter 4: the grey air, T⁴ = T_bare⁴ (1 + ¾ τ), turned about"
+              }
+            },
+            "id": "sse.climate.held_heat_depth",
+            "inputs": [
+              {
+                "letter": "s",
+                "port": "shed_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "tau",
+                "port": "optical_depth"
+              }
+            ],
+            "positive": [
+              {
+                "port": "shed_share",
+                "says": "share of the heat"
+              }
+            ],
+            "references": [
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: chapter 4. doi:10.1017/CBO9780511780783"
+            ],
+            "shown": "τ = 4/3 (1 / s − 1)",
             "version": "1.0.0"
           },
           {
@@ -10056,7 +10243,7 @@
               "inputs": {
                 "L": {
                   "kind": "weather.latent_heat",
-                  "name": "heat that turns a kilogram to vapour",
+                  "name": "heat that turns a kilogram of the sea to vapour",
                   "unit": "J kg-1"
                 },
                 "T": {
@@ -10117,6 +10304,10 @@
               {
                 "letter": "g",
                 "port": "gravity"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
               }
             ],
             "outputs": [
@@ -10144,16 +10335,6 @@
                 "range": [
                   100,
                   20000
-                ]
-              },
-              {
-                "default": 2500000.0,
-                "description": "heat that turns a kilogram to vapour",
-                "letter": "L",
-                "param": "latent_heat",
-                "range": [
-                  10000.0,
-                  10000000.0
                 ]
               },
               {
@@ -37286,6 +37467,90 @@
               "Barklem, P. S., Piskunov, N. and O'Mara, B. J. 2000, A list of data for the broadening of metallic lines by neutral hydrogen collisions, Astron. Astrophys. Suppl. 142, 467: Unsöld's widths are often about two times too small; measured or computed widths take precedence. doi:10.1051/aas:2000167"
             ],
             "shown": "C6 = (e²/4πε₀) α_p a₀² (5/2) Ry² / h · [1/(I − E_u)² − 1/(I − E_l)²],  γ6/N = 17 v^(3/5) C6^(2/5)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "c": "constants/c",
+              "h": "sheet/h",
+              "k": "constants/k_B"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 100.0,
+                  "b": 4.088286650933479,
+                  "l": 0.00005
+                }
+              ],
+              "explain": {
+                "curious": "A cold world glows in colours far redder than any eye sees.",
+                "science": "Planck's law per step in the logarithm of wavelength. Added up from long wavelengths and divided by the whole, it is the share of a glow redder than a colour."
+              },
+              "formula": "x = h * c / (l * k * T)\nb = x ^ 4 / expm1(x)",
+              "inputs": {
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "temperature of what glows",
+                  "unit": "K"
+                },
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m s-1"
+                },
+                "h": {
+                  "kind": "constant.h",
+                  "name": "Planck's constant",
+                  "unit": "J s"
+                },
+                "k": {
+                  "kind": "constant.k_B",
+                  "name": "Boltzmann's constant",
+                  "unit": "J K-1"
+                },
+                "l": {
+                  "kind": "gas.wavelength",
+                  "name": "a wavelength",
+                  "unit": "m"
+                }
+              },
+              "name": "In what colours a warm thing glows",
+              "outputs": {
+                "b": {
+                  "kind": "gas.glow",
+                  "name": "how much heat it gives off about there, for each step of a like share in wavelength, unscaled",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511780783",
+                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+                "where": "chapter 3: Planck's law"
+              }
+            },
+            "id": "sse.gas.black_body_glow",
+            "inputs": [
+              {
+                "letter": "l",
+                "port": "wavelength"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "b",
+                "port": "glow"
+              }
+            ],
+            "references": [
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: chapter 3: Planck's law. doi:10.1017/CBO9780511780783"
+            ],
+            "shown": "b = x⁴ / (eˣ − 1), x = h c / (λ k T)",
             "version": "1.0.0"
           }
         ],
@@ -87388,6 +87653,20 @@
         "range": null
       },
       {
+        "description": "heat that gets out to space, over what the ground glows",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.shed_share",
+        "range": null
+      },
+      {
         "description": "the skin's heat capacity, in J m-2 K-1",
         "dim": [
           0,
@@ -91462,6 +91741,20 @@
         "range": null
       },
       {
+        "description": "how much heat a warm thing gives off about a wavelength, unscaled",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.glow",
+        "range": null
+      },
+      {
         "description": "number density of hydrogen nuclei in the surrounding gas",
         "dim": [
           -3,
@@ -91809,6 +92102,20 @@
           0
         ],
         "id": "gas.temperature",
+        "range": null
+      },
+      {
+        "description": "a wavelength of light a gas may take",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.wavelength",
         "range": null
       },
       {

@@ -750,6 +750,7 @@ crates/sse-time/src/star.rs::core_for
 crates/sse-time/src/star.rs::star_with
 crates/sse-trigger/src/lib.rs::watched
 crates/sse-air/src/gases.rs plumbing 3 grew 2026-12-27: a gas's pressure curve laid out by the kelvin from the data sheet, and read forwards and backwards
+crates/sse-air/src/pairs.rs plumbing 2 grew 2026-12-28: reads the sheet's pair rows and lays them out by the kelvin; reads between two kept values of a glow's shares
 crates/sse-air/src/rock.rs plumbing 1 grew 2026-12-27: halves the span where the blocks for what rock takes and gives back agree
 crates/sse-atoms/src/hurley/mod.rs plumbing 1
 crates/sse-climate/src/airless.rs plumbing 2 grew 2026-12-27: the star's height over a place (spherical trigonometry), and the stepping of heat down through bare ground until a day repeats; its glow, inertia, yearly store and still balance are blocks

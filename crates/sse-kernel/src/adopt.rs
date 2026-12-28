@@ -822,10 +822,15 @@ fn air_facts(
         "atmosphere.h2_envelope_fraction".to_string(),
         f(now.envelope_share),
     );
-    row.insert("body.radius".to_string(), f(now.radius_m));
     if now.envelope_share > sse_core::body::DEEP_ENVELOPE_SHARE {
+        // Seen from outside it is as big as its gas.
+        row.insert("body.radius".to_string(), f(now.radius_m));
         return;
     }
+    row.insert(
+        "body.radius".to_string(),
+        f(w.solid_radius * sse_formation::early::R_EARTH_M),
+    );
     row.insert(
         "atmosphere.surface_pressure".to_string(),
         f(now.pressure_pa),

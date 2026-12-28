@@ -1210,6 +1210,90 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.gas.black_body_glow",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wavelength",
+     "letter": "l"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "glow",
+     "letter": "b"
+    }
+   ],
+   "constants": {
+    "h": "sheet/h",
+    "c": "constants/c",
+    "k": "constants/k_B"
+   },
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: chapter 3: Planck's law. doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "b = x⁴ / (eˣ − 1), x = h c / (λ k T)",
+   "equation": {
+    "name": "In what colours a warm thing glows",
+    "formula": "x = h * c / (l * k * T)\nb = x ^ 4 / expm1(x)",
+    "inputs": {
+     "l": {
+      "kind": "gas.wavelength",
+      "unit": "m",
+      "name": "a wavelength"
+     },
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "temperature of what glows"
+     },
+     "h": {
+      "kind": "constant.h",
+      "unit": "J s",
+      "name": "Planck's constant"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m s-1",
+      "name": "speed of light"
+     },
+     "k": {
+      "kind": "constant.k_B",
+      "unit": "J K-1",
+      "name": "Boltzmann's constant"
+     }
+    },
+    "outputs": {
+     "b": {
+      "kind": "gas.glow",
+      "unit": "1",
+      "name": "how much heat it gives off about there, for each step of a like share in wavelength, unscaled"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "chapter 3: Planck's law"
+    },
+    "explain": {
+     "curious": "A cold world glows in colours far redder than any eye sees.",
+     "science": "Planck's law per step in the logarithm of wavelength. Added up from long wavelengths and divided by the whole, it is the share of a glow redder than a colour."
+    },
+    "examples": [
+     {
+      "l": 5e-05,
+      "T": 100.0,
+      "b": 4.088286650933479
+     }
+    ]
+   }
   }
  ]
 }

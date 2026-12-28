@@ -37,6 +37,9 @@ pub struct Gases {
     pub hydrogen_in_water: f64,
     /// The heat that turns a kilogram of water to steam, J.
     pub water_latent: f64,
+    /// The heat that turns a kilogram of each gas's liquid to gas, J; none
+    /// where the sheet gives none.
+    latent: [Option<f64>; N],
     /// Where water melts, K.
     pub water_melts_k: f64,
     /// ln of the pressure each gas's own frost or liquid holds over it, Pa, at
@@ -124,6 +127,10 @@ impl Gases {
             hydrogen_in_water: molar_kg[H2] / water_kg_mol,
             water_kg_mol,
             water_latent: number(&["phases", "latent_vaporisation"])?,
+            latent: GASES.map(|id| {
+                let row = sse_physics::row("substances", id)?;
+                sse_physics::row_number(&row, &["phases", "latent_vaporisation"])
+            }),
             water_melts_k: number(&["phases", "triple_point_k"])?,
             molar_kg,
             full: std::array::from_fn(|k| curve(&sheet, GASES[k])),
@@ -140,6 +147,10 @@ impl Gases {
     /// Whether the sheet lets a gas freeze out at all.
     pub fn freezes(&self, gas: usize) -> bool {
         self.full[gas].is_some()
+    }
+    /// The heat that turns a kilogram of a gas's liquid to gas, J.
+    pub fn latent(&self, gas: usize) -> Option<f64> {
+        self.latent[gas]
     }
     /// The pressure water vapour is full at, Pa.
     pub fn water_full_pa(&self, t_k: f64) -> f64 {

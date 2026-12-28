@@ -51,6 +51,7 @@ import io_rows  # noqa: E402
 import dust_rows  # noqa: E402
 import shrink_rows  # noqa: E402
 import gas_heat_rows  # noqa: E402
+import pair_rows  # noqa: E402
 import mix_rows  # noqa: E402
 import solution_rows  # noqa: E402
 
@@ -1084,6 +1085,11 @@ for _k, _v in gas_heat_rows.SOURCES.items():
     assert _k not in SOURCES, _k
     SOURCES[_k] = _v
 gas_heat_rows.apply(SUBSTANCES, val)
+# AG1: heat taken by gas molecules in pairs (scripts/pair_rows.py).
+for _k, _v in pair_rows.SOURCES.items():
+    assert _k not in SOURCES, _k
+    SOURCES[_k] = _v
+pair_rows.apply(SUBSTANCES)
 # Lines ions give off: nebular forbidden lines and comet ion tails (scripts/emission_rows.py).
 for _k, _v in emission_rows.SOURCES.items():
     assert _k not in SOURCES, _k

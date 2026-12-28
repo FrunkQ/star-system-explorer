@@ -46,7 +46,7 @@ fn gases_keep_the_ground_as_warm_as_they_do() {
     let warm = |light: f64, albedo: f64, bar: f64, g: f64, air: &[(&str, f64)], wet: bool| {
         let bare = sse_physics::warmth::bare_k(light, albedo);
         let air = air.iter().map(|(k, x)| (k.to_string(), *x)).collect();
-        ground_k(bare, bar * 1.0e5, g, &air, wet, None).unwrap()
+        ground_k(bare, bar * 1.0e5, g, &air, wet.then_some("h2o"), None).unwrap()
     };
     let near = |got: f64, want: f64, by: f64, what: &str| {
         assert!((got - want).abs() <= by, "{what}: {got:.1} K, not {want} K");
@@ -90,6 +90,38 @@ fn gases_keep_the_ground_as_warm_as_they_do() {
         15.0,
         "Venus",
     );
+}
+
+/// Molecules in pairs, from HITRAN's tables with nothing set to fit. Titan
+/// with no haze: McKay et al. 1991 find its gases warm it by 21 K over the
+/// 82 K it would have. The rest are HITRAN's whole curves summed colour by
+/// colour through the air (`handover/packages/AG1-data/`), which the ten
+/// bands stand in for.
+#[test]
+fn pairs_of_molecules_hold_heat_in() {
+    let go = |bare: f64, pa: f64, g: f64, air: &[(&str, f64)], sea: Option<&str>| {
+        let air = air.iter().map(|(k, x)| (k.to_string(), *x)).collect();
+        ground_k(bare, pa, g, &air, sea, None).unwrap()
+    };
+    let titan = [("n2", 0.984), ("ch4", 0.015), ("h2", 0.001)];
+    let t = go(82.0, 1.467e5, 1.352, &titan, None);
+    assert!((t - 103.0).abs() < 3.0, "Titan with no haze: {t} K");
+    for (bare, pa, g, air, summed) in [
+        (85.0, 3e5, 9.8, vec![("n2", 1.0)], 94.8),
+        (150.0, 3e6, 9.8, vec![("n2", 1.0)], 165.0),
+        (160.0, 1e6, 9.8, vec![("n2", 0.9), ("h2", 0.1)], 244.4),
+        (163.0, 1e6, 17.0, vec![("h2", 1.0)], 358.4),
+    ] {
+        let t = go(bare, pa, g, &air, None);
+        assert!((t / summed - 1.0).abs() < 0.08, "{air:?}: {t} K, {summed}");
+    }
+    // A sea of methane gives its own vapour, by the law a sea of water does.
+    let air = [("n2", 0.78), ("o2", 0.21)];
+    let (dry, wet) = (
+        go(85.0, 1e5, 9.8, &air, None),
+        go(85.0, 1e5, 9.8, &air, Some("ch4")),
+    );
+    assert!(wet > dry + 2.0 && wet < 111.0, "{dry} K dry, {wet} K wet");
 }
 
 /// Hydrogen leaves first, a heavy air stays, and nothing is made from nothing.
@@ -235,11 +267,10 @@ fn finer_steps_say_the_same() {
         sum.grown(1.0e-2 * GYR, 0.3 * GYR).unwrap()
     };
     let (a, b) = (left(0.05), left(0.01));
-    for k in 0..N {
+    for (k, id) in GASES.iter().enumerate() {
         assert!(
             (a.air[k] - b.air[k]).abs() <= 0.03 * born.air[k],
-            "{} {a:?} {b:?}",
-            GASES[k]
+            "{id} {a:?} {b:?}"
         );
     }
 }

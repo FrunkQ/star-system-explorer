@@ -42,6 +42,7 @@ fn a_grown_world_is_built_from_its_facts() {
         for run in runs(6) {
             let bodies = crate::adopt::run_bodies(&run, &s);
             let now_myr = run.history.inheritance.age_gyr * 1000.0;
+            let seas = seas_today(&run);
             for (w, p) in run.worlds.iter().zip(&run.protoplanets) {
                 let Some(b) = bodies.iter().find(|b| b.address == w.address) else {
                     continue;
@@ -53,7 +54,13 @@ fn a_grown_world_is_built_from_its_facts() {
                 assert!(!b.water_from_density, "{}", b.label);
                 assert_eq!(b.mantle_water_kg, Some(w.mantle_water_kg), "{}", b.label);
                 assert_eq!(b.giant_impact_share, Some(w.giant_impact_share));
-                assert!(near(b.oceans, w.surface_water_oceans), "{}", b.label);
+                // AG2: the sea it has today, never more than it was born with.
+                assert!(near(b.oceans, seas[&w.address]), "{}", b.label);
+                assert!(
+                    b.oceans <= w.surface_water_oceans * (1.0 + 1e-9),
+                    "{}",
+                    b.label
+                );
                 assert!(near(b.radius_earth, w.solid_radius), "{}", b.label);
                 assert!(
                     near(b.age_gyr, ((now_myr - p.formed_myr) / 1000.0).max(0.0)),
@@ -93,6 +100,35 @@ fn a_grown_world_is_built_from_its_facts() {
         assert!(n > 10, "{n} worlds");
         assert!(spun > 0, "no settled spins among {n} worlds");
     });
+}
+
+/// Each world's sea today by the one sum of air and seas, in Earth's oceans.
+fn seas_today(
+    run: &sse_formation::pipeline::SystemRun,
+) -> std::collections::BTreeMap<sse_core::Address, f64> {
+    let born = &run.history.inheritance;
+    let fits = sse_formation::hurley::Fits::new(born.z);
+    let age_s =
+        sse_time::generated::spec_from_run(run).age_myr * 1.0e6 * sse_core::sheet::YR_JULIAN;
+    let sea = |p, w: &sse_formation::early::WorldStart| {
+        let star = &run.history.stars[run.host_index(&w.address)];
+        sse_formation::early::air_now(
+            p,
+            w,
+            (&fits, &star.life),
+            [born.k40_rel, born.r_process_rel],
+            sse_surface::scenario::settings().albedo_default,
+            age_s,
+        )
+        .unwrap()
+        .map_or(w.surface_water_oceans, |now| {
+            now.held.sea / sse_formation::early::EARTH_OCEAN_KG
+        })
+    };
+    let worlds = run.protoplanets.iter().zip(&run.worlds);
+    worlds
+        .map(|(p, w)| (w.address.clone(), sea(p, w)))
+        .collect()
 }
 
 /// The envelopes of grown worlds (moved here from the surface crate, which

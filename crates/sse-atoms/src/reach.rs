@@ -320,6 +320,9 @@ pub const DECLARED: &[(&str, Reach)] = &[
     // Air that ages (AG1, AG2): closed forms.
     ("sse.atmosphere.hydrogen_wind", Reach::Follows(&[])),
     ("sse.climate.gas_infrared_depth", Reach::Follows(&[])),
+    ("sse.climate.clear_level", Reach::Follows(&["R_gas"])),
+    ("sse.climate.held_heat_depth", Reach::Follows(&[])),
+    ("sse.gas.black_body_glow", Reach::Follows(&["h", "c", "k_B"])),
     ("sse.atmosphere.captured_gas", Reach::Follows(&[])),
     ("sse.climate.wet_air_ceiling", Reach::Follows(&[])),
     ("sse.climate.vapour_column", Reach::Follows(&[])),
