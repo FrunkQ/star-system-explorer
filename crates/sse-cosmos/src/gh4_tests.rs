@@ -242,7 +242,7 @@ fn remains_close_their_budget() {
     );
 }
 
-/// Design 7.6's checks over twelve Milky-Way-mass hosts: the stellar halo's
+/// Design 7.6's checks over two dozen Milky-Way-mass hosts: the stellar halo's
 /// mass and metals rise with the biggest thing it swallowed (Harmsen et al.
 /// 2017, doi:10.1093/mnras/stw2992; D'Souza and Bell 2018,
 /// doi:10.1093/mnras/stx3081), one or two progenitors supply most of it
@@ -252,7 +252,8 @@ fn remains_close_their_budget() {
 /// ten thousand to a few in a hundred belong to it.
 #[test]
 fn the_stellar_halo_is_made_of_what_was_swallowed() {
-    let hs = hosts(12);
+    // Three in four of these asked; of 48, 40 are.
+    let hs = hosts(24);
     let (mut mass, mut metals, mut biggest, mut top2, mut share) =
         (vec![], vec![], vec![], vec![], vec![]);
     let mut steeper = 0;
@@ -320,10 +321,10 @@ fn the_stellar_halo_is_made_of_what_was_swallowed() {
     let rho_share = spearman(&share, &mass);
     assert!(rho_mass > 0.6, "halo mass against the biggest: {rho_mass}");
     assert!(rho_z > 0.3, "halo metals against the biggest: {rho_z}");
-    assert!(t2[6] > 0.6, "one or two supply most: {top2:?}");
+    assert!(t2[12] > 0.6, "one or two supply most: {top2:?}");
     assert!(
-        steeper >= 9,
-        "thinner beyond the biggest one's reach in {steeper} of 12"
+        steeper >= 18,
+        "thinner beyond the biggest one's reach in {steeper} of 24"
     );
     assert!(
         rho_share > 0.6,

@@ -1059,6 +1059,35 @@ pub struct Thread<'a> {
 const OFFSETS: usize = 33;
 const AGES: usize = 40;
 
+/// The most a straight line between two rows of `then` may miss the stars by,
+/// as a share of the most the strand ever held, and how often a gap is halved.
+const MISS: f64 = 0.005;
+const HALVINGS: usize = 6;
+
+/// `rows` with one more put in the middle of every gap a straight line reads
+/// wrongly: a strand can fade in a small part of its life.
+// plumbing: a table made as fine as its curve asks.
+fn finer(mut rows: Vec<[f64; 4]>, row: &dyn Fn(f64) -> [f64; 4]) -> Vec<[f64; 4]> {
+    let most = rows.iter().fold(0.0, |a: f64, r| a.max(r[1]));
+    for _ in 0..HALVINGS {
+        let mut out: Vec<[f64; 4]> = vec![];
+        for r in &rows {
+            if let Some(a) = out.last().filter(|a| r[0] - a[0] > 1.0) {
+                let mid = row(0.5 * (a[0] + r[0]));
+                if (mid[1] - 0.5 * (a[1] + r[1])).abs() > MISS * most {
+                    out.push(mid);
+                }
+            }
+            out.push(*r);
+        }
+        if out.len() == rows.len() {
+            break;
+        }
+        rows = out;
+    }
+    rows
+}
+
 /// Every strand that ever holds more than `over` solar masses, up to `until`
 /// on the galaxy's clock.
 // plumbing: tabulates the laws `strand` lays beads by.
@@ -1103,6 +1132,7 @@ pub fn threads<'a>(
             if then.iter().all(|r| r[1] <= over) {
                 continue;
             }
+            let then = finer(then, &row);
             let q1 = b.reach();
             let below = |q: f64| laws.below(q, b.torn);
             let (low, whole) = (below(-q1), (below(q1) - below(-q1)).max(1.0e-300));

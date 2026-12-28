@@ -9,7 +9,7 @@
 // This file holds the sum only: how long each longer exposure is. It is one number for all the dwarfs and one for all
 // the streams, so among themselves a bright dwarf still looks brighter than a faint one.
 
-import { DISC, discLights, DWARF_LIGHTS, dwarfLights, FLAT } from "./strewn.ts";
+import { DWARF_LIGHTS, dwarfLights, FLAT } from "./strewn.ts";
 
 /** The faint things' emitters (one of galaxy-light.ts `apart`): widths in the cloud's units and whole outputs. */
 export interface FaintLight {
@@ -98,30 +98,6 @@ export function longerFor(kind: keyof typeof PUT_AT, faint_cd: number, scale: nu
 
 /** The mean brightness, cd/m², of a galaxy's inner half (`half` in units of `unit_m` metres). */
 export const middleLight = (lum: number, half: number, unit_m: number): number => lum / (8 * Math.PI * Math.PI * (half * unit_m) ** 2);
-
-let far0 = 0;
-const discFar = () => (far0 ||= discLights(0).reduce((a, l) => a + l.share * (l.at[0] ** 2 + l.at[1] ** 2 + l.at[2] ** 2), 0));
-
-/** The brightest of the companions drawn as discs (strewn.ts `discLights`, one after another), as `middleLight`. */
-export function heavyLight(w: { at: Float32Array; lum: Float64Array }, unit_m: number): number {
-  let most = 0;
-  for (let from = 0; from + DISC.lights <= w.lum.length; from += DISC.lights) {
-    let [all, x, y, z] = [0, 0, 0, 0];
-    for (let i = from; i < from + DISC.lights; i++) {
-      const l = w.lum[i]!;
-      all += l;
-      x += l * w.at[3 * i]!;
-      y += l * w.at[3 * i + 1]!;
-      z += l * w.at[3 * i + 2]!;
-    }
-    if (!(all > 0)) continue;
-    let far = 0;
-    for (let i = from; i < from + DISC.lights; i++) far += (w.lum[i]! / all) * ((w.at[3 * i]! - x / all) ** 2 + (w.at[3 * i + 1]! - y / all) ** 2 + (w.at[3 * i + 2]! - z / all) ** 2);
-    // Its half-light radius is 1 in `discLights`, so its lights' mean square distance there says it here.
-    most = Math.max(most, middleLight(all, Math.sqrt(far / discFar()), unit_m));
-  }
-  return most;
-}
 
 /**
  * How much shorter the galaxy's own exposure is for a companion as heavy as itself, shown with it: one that would burn

@@ -8,6 +8,10 @@
  "kernel_range": "^0.1",
  "licence": "Apache-2.0",
  "provides": {
+  "quantity_kinds": [
+   {"id": "weather.eastward_wind", "dim": [1, 0, -1, 0, 0, 0, 0], "range": null, "description": "how fast the wind blows towards the east; a negative wind blows west"},
+   {"id": "weather.warmer_than_usual", "dim": [0, 0, 0, 0, 1, 0, 0], "range": null, "description": "how much warmer the air near the ground is than its season's usual; negative is colder"}
+  ],
   "other": {
    "figures": [
     {"id": "weather_formations/tropical.per_year_earth", "name": "How often tropical storms form, on a world like Earth", "unit": "per year", "usual": [8, 800]},
@@ -473,11 +477,11 @@
      },
      {
       "text": "Warren, S. G. et al. 1988, Global distribution of total cloud cover and cloud type amounts over the ocean, NCAR/TN-317+STR",
-      "doi": "10.5065/D6QC01D1"
+      "doi": "10.2172/5415329"
      },
      {
       "text": "Norris, J. R. 1998, Low cloud type over the ocean from surface observations. Part I, J. Climate 11, 369",
-      "doi": "10.1175/1520-0442(1998)011<0369:LCTAFO>2.0.CO;2"
+      "doi": "10.1175/1520-0442(1998)011<0369:LCTOTO>2.0.CO;2"
      },
      {
       "text": "Sommeria, G. and Deardorff, J. W. 1977, Subgrid-scale condensation in models of nonprecipitating clouds, J. Atmos. Sci. 34, 344",

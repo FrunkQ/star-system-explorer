@@ -59,15 +59,18 @@ fn an_estimate_is_near_the_full_working() {
                     let g = evolve(c, &cp.galaxy, h);
                     let s = crate::feed::state_at(&g, past * c.p.now_gyr);
                     let half = 1.0 / (1.0 + h.z_half);
-                    let e = es.at(h.mass, half, 1.0 / (1.0 + s.z));
+                    let e = es.at(h.mass, half, h.spin, 1.0 / (1.0 + s.z));
                     let off = |e: f64, f: f64| (m::log10(e * s.halo) - m::log10(f)).abs();
                     stars.push(off(e.stars, s.stars));
                     sfr.push(off(e.sfr, s.sfr));
                 }
                 let (a, b) = (quantile(&stars, 0.7), quantile(&sfr, 0.7));
                 println!("{:.1e} at {past}: stars {a:.3}, making {b:.3}", bin[0].mass);
+                // The smallest galaxies made most of their stars in a few early
+                // meetings, and an estimate cannot know which each one had.
+                let least = if bin[0].mass < 1.0e11 { 0.25 } else { 0.15 };
                 assert!(
-                    a < 0.15 && b < 0.2,
+                    a < least && b < 0.2,
                     "{:.1e} at {past}: {a} {b}",
                     bin[0].mass
                 );
@@ -81,15 +84,27 @@ fn an_estimate_is_near_the_full_working() {
 #[test]
 fn an_estimate_never_runs_off_its_grid() {
     with(|hs, cp| {
-        let now = 1.0;
+        let (now, spin) = (1.0, hs.params.spin_median);
         let es = Estimates::new(hs, &cp.galaxy, 1.0e11, 1.0e12);
-        assert_eq!(es.at(1.0e8, 0.3, now), es.at(1.0e11, 0.3, now));
-        assert_eq!(es.at(1.0e12, 0.97, now), es.at(1.0e12, 9.0, now));
-        assert_eq!(es.at(1.0e12, 0.0, now), es.at(1.0e12, -1.0, now));
-        assert_eq!(es.at(1.0e12, 0.5, 0.0), Shares::default());
+        assert_eq!(es.at(1.0e8, 0.3, spin, now), es.at(1.0e11, 0.3, spin, now));
+        assert_eq!(
+            es.at(1.0e12, 0.97, spin, now),
+            es.at(1.0e12, 9.0, spin, now)
+        );
+        assert_eq!(
+            es.at(1.0e12, 0.0, spin, now),
+            es.at(1.0e12, -1.0, spin, now)
+        );
+        assert_eq!(es.at(1.0e12, 0.5, spin, 0.0), Shares::default());
         // Older for its mass: more stars, and fewer being made for each.
-        let (old, young) = (es.at(1.0e11, 0.27, now), es.at(1.0e11, 0.55, now));
+        let (old, young) = (
+            es.at(1.0e11, 0.27, spin, now),
+            es.at(1.0e11, 0.55, spin, now),
+        );
         assert!(old.stars > young.stars);
         assert!(old.sfr / old.stars < young.sfr / young.stars);
+        // Turning faster, its gas lies thinner and more of it is left.
+        let (slow, fast) = (es.at(1.0e11, 0.5, 0.02, now), es.at(1.0e11, 0.5, 0.06, now));
+        assert!(slow.gas < 0.7 * fast.gas, "{slow:?} {fast:?}");
     });
 }

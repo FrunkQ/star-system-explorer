@@ -2302,7 +2302,7 @@
       0.3,
       1.0
      ],
-     "description": "share of the core-mantle boundary's pressure where metal last met molten rock (Rubie et al. 2015: 0.70 to 0.73)"
+     "description": "share of the core-mantle boundary's pressure where metal last met molten rock (Rubie et al. 2015: 0.6 to 0.7 on average, 0.72 in the best fit)"
     },
     {
      "param": "giant_impact_share_min",
@@ -2344,7 +2344,7 @@
     }
    ],
    "references": [
-    "Rubie, D. C. et al. 2015, Icarus 248, 89: accretion and differentiation of the terrestrial planets (metal-silicate equilibration at 70 to 73 per cent of the core-mantle boundary's pressure). doi:10.1016/j.icarus.2014.10.015",
+    "Rubie, D. C. et al. 2015, Icarus 248, 89: accretion and differentiation of the terrestrial planets (metal-silicate equilibration at 60 to 70 per cent of the core-mantle boundary's pressure on average, 72 in the best fit). doi:10.1016/j.icarus.2014.10.015",
     "Zhou, Y., Driscoll, P. E., Zhang, M., Reinhardt, C. and Meier, T. 2024, JGR Planets 129, e2023JE008163: a scaling relation for core heating by giant impacts (the canonical Moon-forming impact leaves the core about 500 K hotter than the mantle). doi:10.1029/2023JE008163",
     "Kong, Z. et al. 2026, Astronomy and Astrophysics: coupling dynamical accretion and chemical differentiation for Earth and Mars (impacts bringing 10 per cent or more of the mass melt a global magma ocean). doi:10.1051/0004-6361/202659434"
    ],

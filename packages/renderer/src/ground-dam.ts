@@ -7,7 +7,7 @@ import { groundColours, curveDrop } from "./surface-patch.ts";
 import { keyedShare, type DamLake, type LiquidOptics } from "../../ui-contract/src/index.ts";
 import type { BuiltLamp, BuiltModel, BuiltStand } from "./ground-built.ts";
 import { SMOOTH_AT } from "./ground-built.ts";
-import type { RiverMesh } from "./ground-rivers.ts";
+import { riverFroth, type RiverMesh } from "./ground-rivers.ts";
 
 type V3 = [number, number, number];
 type P2 = readonly [number, number];
@@ -80,8 +80,9 @@ export type WallGround = (x: number, y: number) => number;
 /**
  * A dam's wall: `line` in the site's frame (m east, north), its top at `crest_m`, `half_m` half the way along its top,
  * `lake` the side its lake lies on (+1: left of the line). Its own frame is up, east, north from its first point's top.
+ * `gone` says where along it the wall has given way.
  */
-export function damModel(id: string, line: readonly P2[], crest_m: number, half_m: number, lake: 1 | -1, ground: WallGround): BuiltModel {
+export function damModel(id: string, line: readonly P2[], crest_m: number, half_m: number, lake: 1 | -1, ground: WallGround, gone: (x: number, y: number) => boolean = () => false): BuiltModel {
   const pos: number[] = [];
   const nor: number[] = [];
   const col: number[] = [];
@@ -112,6 +113,9 @@ export function damModel(id: string, line: readonly P2[], crest_m: number, half_
       if (!Number.isFinite(g) || crest_m - d <= g || d > 5000) return d + DAM.under_m;
     }
   };
+  const lost = st.map((q) => gone(q.p[0], q.p[1]));
+  /** Whether the piece of wall after station `i` still stands. */
+  const stands = (i: number) => !lost[i] && !lost[i + 1];
   const faces = [
     { side: 1 as const, lean: DAM.lean },
     { side: -1 as const, lean: 0 },
@@ -121,6 +125,7 @@ export function damModel(id: string, line: readonly P2[], crest_m: number, half_
   for (const { side, lean } of faces) {
     const deep = st.map((q) => down(q, side, lean));
     for (let i = 0; i + 1 < st.length; i++) {
+      if (!stands(i)) continue;
       const [a, b] = [st[i]!, st[i + 1]!];
       const most = Math.max(deep[i]!, deep[i + 1]!);
       for (let lift = 0; lift * DAM.lift_m < most; lift++) {
@@ -133,6 +138,7 @@ export function damModel(id: string, line: readonly P2[], crest_m: number, half_
   // The way along the top between two parapets.
   const [w, t, h] = [half_m, DAM.parapet_thick_m, DAM.parapet_m];
   for (let i = 0; i + 1 < st.length; i++) {
+    if (!stands(i)) continue;
     const [a, b] = [st[i]!, st[i + 1]!];
     const strip = (o0: number, h0: number, o1: number, h1: number, tone: V3) => facing(lake !== 1, at(a, o0, h0), at(b, o0, h0), at(b, o1, h1), at(a, o1, h1), tone);
     strip(-w + t, 0, w - t, 0, DAM.way);
@@ -144,6 +150,13 @@ export function damModel(id: string, line: readonly P2[], crest_m: number, half_
       else (strip(outer, 0, outer, h, tone), strip(inner, h, inner, 0, tone));
     }
   }
+  // The broken ends either side of a gap.
+  for (let i = 1; i + 1 < st.length; i++) {
+    if (stands(i - 1) === stands(i)) continue;
+    const q = st[i]!;
+    const [a, b] = [down(q, 1, DAM.lean), down(q, -1, 0)];
+    facing(stands(i) !== (lake === 1), at(q, -half_m, 0), at(q, half_m, 0), at(q, half_m + DAM.lean * a, -a), at(q, -half_m, -b), DAM.way);
+  }
   // The openings a full lake runs out by, dark, a hand's breadth proud of the downstream face at the middle.
   const length = st[st.length - 1]!.s - ends[0] - ends[1];
   const mid = ends[0] + length / 2;
@@ -154,7 +167,7 @@ export function damModel(id: string, line: readonly P2[], crest_m: number, half_
     const f = (s - a.s) / (b.s - a.s);
     return { p: [a.p[0] + f * (b.p[0] - a.p[0]), a.p[1] + f * (b.p[1] - a.p[1])] as P2, t: a.t, s };
   };
-  if (length > 3 * DAM.bays * bw)
+  if (length > 3 * DAM.bays * bw && !lost.includes(true))
     for (let k = 0; k < DAM.bays; k++) {
       const c = mid + (k - (DAM.bays - 1) / 2) * bw * 1.6;
       const [a, b] = [near(c - bw / 2), near(c + bw / 2)];
@@ -166,6 +179,7 @@ export function damModel(id: string, line: readonly P2[], crest_m: number, half_
   const posts = Math.max(1, Math.round(length / DAM.lamp_every_m));
   for (let k = 0; k <= posts; k++) {
     const q = near(ends[0] + (length * k) / posts);
+    if (gone(q.p[0], q.p[1])) continue;
     const foot = -w + t / 2;
     const c = at(q, foot, DAM.lamp_m);
     for (const [dx, dy] of [[0.08, 0], [0, 0.08]] as const) {
@@ -281,6 +295,119 @@ export function lakeMesh(key: string, h: LakeHere, radius_m: number, ground: Wal
     floor: new Float32Array(n).fill(0.1),
     flow: new Float32Array(3 * n),
     froth: new Float32Array(n),
+    indices: Uint32Array.from(idx!),
+    layer: 2,
+  };
+}
+
+/** A flood where it crosses the valley, in the site's frame: its edges, its level, how fast it runs. */
+export interface FloodCutHere {
+  left: P2;
+  right: P2;
+  level_m: number;
+  speed_m_s: number;
+}
+/** What leaves a dam: over the top of the wall that stands, or through where it stood. */
+export interface FloodHere {
+  cuts: readonly FloodCutHere[];
+  wall: readonly P2[];
+  half_m: number;
+  side: 1 | -1;
+  crest_m: number;
+  /** The water's level at the wall, m, and whether the wall is gone. */
+  from_m: number;
+  broken: boolean;
+}
+/** Points across the flood, how far its sheet runs on under the ground at each side (a share of its width), and how
+ * steep and how long the water's way down from a broken wall is drawn (its fall over this many times its height). */
+const FLOOD = { across: 13, past: 0.08, step_m: 40, slope: 3, off_m: 0.25 } as const;
+
+/**
+ * A flood to draw: a sheet down the valley between its cuts' edges, a little past them so that the drawn ground makes
+ * its shore, and the water coming down from the wall. The froth is the rivers' own rule (by how fast against how deep);
+ * water falling down the wall's face is white. Null: no flood.
+ */
+export function floodMesh(key: string, f: FloodHere, radius_m: number, gravity_m_s2: number, ground: WallGround, optics?: LiquidOptics): RiverMesh | null {
+  if (f.cuts.length < 2) return null;
+  const [pos, alb, chart, kz, depth, flow, froth, idx]: number[][] = [[], [], [], [], [], [], [], []];
+  const put = (p: P2, z: number, way: P2, speed: number, white?: number): number => {
+    const bed = ground(p[0], p[1]);
+    const deep = Math.max(0.1, Number.isFinite(bed) ? z - bed : 1);
+    const c = groundColours({ z, cover: 1, material: 3, albedo: 0.1, depth: deep, ...(optics ? { liquid: optics } : {}) });
+    pos!.push(p[0], p[1], z - curveDrop(Math.hypot(p[0], p[1]), radius_m));
+    alb!.push(...c.albedo);
+    chart!.push(...c.chart);
+    kz!.push(z);
+    depth!.push(deep);
+    flow!.push(way[0], way[1], speed);
+    froth!.push(white ?? riverFroth(speed, deep, gravity_m_s2));
+    return kz!.length - 1;
+  };
+  /** Rows of points laid one after another down the flood, each from its left to its right, wound to face the sky. */
+  const lay = (rows: number[][]) => {
+    for (let r = 0; r + 1 < rows.length; r++)
+      for (let k = 0; k + 1 < rows[r]!.length; k++) {
+        const [a, b, c, d] = [rows[r]![k]!, rows[r]![k + 1]!, rows[r + 1]![k]!, rows[r + 1]![k + 1]!];
+        idx!.push(a, b, c, b, d, c);
+      }
+  };
+  const mix = (a: P2, b: P2, t: number): P2 => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+  const unit = (x: number, y: number): P2 => {
+    const l = Math.hypot(x, y) || 1;
+    return [x / l, y / l];
+  };
+  // Down the valley, with rows between the cuts so that the sheet turns with it.
+  const rows: number[][] = [];
+  for (let i = 0; i + 1 < f.cuts.length; i++) {
+    const [a, b] = [f.cuts[i]!, f.cuts[i + 1]!];
+    const [ma, mb] = [mix(a.left, a.right, 0.5), mix(b.left, b.right, 0.5)];
+    const way = unit(mb[0] - ma[0], mb[1] - ma[1]);
+    const n = Math.max(1, Math.round(Math.hypot(mb[0] - ma[0], mb[1] - ma[1]) / FLOOD.step_m));
+    for (let k = 0; k < n + (i + 2 === f.cuts.length ? 1 : 0); k++) {
+      const t = k / n;
+      const [l, r] = [mix(a.left, b.left, t), mix(a.right, b.right, t)];
+      const [z, v] = [a.level_m + t * (b.level_m - a.level_m), a.speed_m_s + t * (b.speed_m_s - a.speed_m_s)];
+      rows.push(Array.from({ length: FLOOD.across }, (_, j) => put(mix(l, r, -FLOOD.past + (j / (FLOOD.across - 1)) * (1 + 2 * FLOOD.past)), z, way, v)));
+    }
+  }
+  lay(rows);
+  // At the wall: over its top and down its face, or down through the gap, to the flood's own level below it.
+  const foot = f.cuts[0]!.level_m;
+  const st = walk(f.wall, DAM.block_m / 2, [0.1, 0.1]);
+  // Left to right looking down the valley: against the line where the lake lies to its left, along it otherwise.
+  if (f.side === 1) st.reverse();
+  const out = (q: (typeof st)[number]): P2 => [f.side * q.t[1], -f.side * q.t[0]];
+  const steps = Array.from({ length: 12 }, (_, k) => k / 11);
+  const fall = [
+    { off: -f.half_m - (f.broken ? 20 : 0), z: f.from_m, white: 0 },
+    { off: f.broken ? -f.half_m : 0, z: f.from_m, white: f.broken ? 0.3 : 0.15 },
+    // Water over an edge stands at two thirds of its depth there (critical flow).
+    ...(f.broken ? [] : [{ off: f.half_m, z: f.crest_m + (2 / 3) * (f.from_m - f.crest_m), white: 0.4 }]),
+    ...steps.map((t) => {
+      const down = t * (f.from_m - foot);
+      return f.broken ? { off: FLOOD.slope * down, z: f.from_m - down, white: 0.4 + 0.6 * t } : { off: f.half_m + DAM.lean * down + FLOOD.off_m, z: f.crest_m - t * (f.crest_m - foot), white: 0.9 };
+    }),
+  ];
+  lay(
+    fall.map(({ off, z, white }) =>
+      st.map((q) => {
+        const o = out(q);
+        return put([q.p[0] + o[0] * off, q.p[1] + o[1] * off], z, o, Math.sqrt(2 * gravity_m_s2 * Math.max(0, f.from_m - z)), white);
+      }),
+    ),
+  );
+  const n = kz!.length;
+  return {
+    key,
+    positions: Float32Array.from(pos!),
+    albedo: Float32Array.from(alb!),
+    chart: Float32Array.from(chart!),
+    kernel_z: Float32Array.from(kz!),
+    wet: new Float32Array(n).fill(1),
+    depth: Float32Array.from(depth!),
+    floor: new Float32Array(n).fill(0.1),
+    flow: Float32Array.from(flow!),
+    froth: Float32Array.from(froth!),
     indices: Uint32Array.from(idx!),
     layer: 2,
   };

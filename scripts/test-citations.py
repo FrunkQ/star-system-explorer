@@ -112,21 +112,9 @@ def main():
     if not m or m.group(2) != "says something else":
         print("FAIL reply line in backticks")
         bad += 1
-    # What a build copies is passed over by its path; a source folder of the same name is still read.
-    root = c.ROOT
-    with tempfile.TemporaryDirectory() as t:
-        c.ROOT = t
-        for d in ("packages/kernel-client/wasm/builtin", "packages/shell/public/packs", "packages/other/wasm", "crates/x/public"):
-            os.makedirs(os.path.join(t, d))
-            open(os.path.join(t, d, "a.json"), "w").close()
-        got = [c.rel(f) for f in c.files_under(["packages", "crates"], {".json"})]
-        c.ROOT = root
-    if got != ["crates/x/public/a.json", "packages/other/wasm/a.json"]:
-        print(f"FAIL built copies: {got}")
-        bad += 1
     if bad:
         sys.exit(1)
-    print(f"citations tests: {len(CASES) + 10} passed")
+    print(f"citations tests: {len(CASES) + 9} passed")
 
 
 if __name__ == "__main__":

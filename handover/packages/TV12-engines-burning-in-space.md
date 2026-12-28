@@ -1,0 +1,37 @@
+# TV12: engines burning in space
+
+Thread "Show ship engines burning in space", 27 Dec 2026. Built on PR 1397 (AT1). Any ship's engines burn in True, by eye and in infrared.
+
+Alex, 27 Dec: "the shot os the beetles leaving the speeding hail mary with their engines firing will be a cool shot before a turn and burn to
+leave the scene and closeout".
+
+## Built
+
+- **Which engines burn, and when** (`crates/sse-nav/src/push.rs`, `flights.rs` `flying_json`). `ships_at` gives a craft under way `near` (beside a
+  world while inside its hold, else the star) and `burn` (how hard, and the way it is pushed). Steady thrust is read from the course; a short
+  burn is timed by the ship's own thrust. A new kind of course answers in `push_at`. Nothing is kept: it follows from the log and the date.
+- **What each engine shines with**: six blocks, `sse.jet.*`, and a table of exhausts in the parts pack (`palette.jets`, from
+  `scripts/base_parts_jets.py`), run by `crates/sse-nav/src/jets.rs` and answered as `ship_sums` `jets`. A drive of light is a part with a
+  `beam_um` figure. What is not known gives nothing, so nothing is drawn.
+- **The drawing** (`drive-light.ts` numbers, `gpu-drive-light.ts` picture, two calls in `gpu-space-built.ts`): bell, throat, face, a plume only
+  where grains or lines shine, a point once small, and light on its own hull and its neighbours. A beam is seen only from inside it.
+- **A flat-sided engine** (the Kittiwake's pod) is measured at its own nozzle (`nozzleOf`, and `bell` in `jets.rs`), which is drawn hollow, so
+  its glow lies inside it. The first look on the PC found a ring of light round a closed plate.
+- **Air**: `JetInAir` holds a jet to widths given in metres, for the takeoff film's thread. None given is a vacuum.
+- **Infrared** (`gpu-space-heat.ts`): hulls glow by the heat they take in, on the worlds' own grey scale.
+- While it burns a craft's nose points where it is pushed, whatever heading it was told; worked out as it is drawn, never written.
+
+## Checks
+
+`push.rs`, `jets_tests.rs`, `flying_burn_tests.rs`, `packages/renderer/test/drive-light.test.ts`, and `engines-burning.e2e.mjs` (all True, so
+on the PC's list). `flying_tests.rs` changed on purpose: a craft clear of every world is now beside its star, where it had no place.
+
+## Not done, and known
+
+- Stand-ins: the fudge rows `F-TV12-*`.
+- A torch leaves from rest against the star, not with its world's speed (F-TV2-torch-ends), so its world slides past it as it goes.
+- Two ships with a line out between them must not take a burn's direction: to do with AT2's line.
+- A ship between the stars has no `near` yet.
+- An Astrophage drive's stray light would heat a hull near by past melting. Infrared shows it white and nothing melts.
+
+**An engine with a form of its own (27 Dec).** Joined with the historic craft, Apollo's glow stood inside a bell of another shape, dark from the side, with a hole for a throat. A burner now takes its bell from the part's form (`part-form.ts` `bellIn`), and an engine whose gas is not known shows its hot wall through the throat. The kernel still works the wall's heat out from the part's plain shape.

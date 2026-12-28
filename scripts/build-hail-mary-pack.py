@@ -21,8 +21,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "hail-mary" / "pack.json"
+CARDS = OUT.parent / "postcards.json"  # made by scripts/build-hail-mary-postcards.mjs
 NS = "fan.hail-mary"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 G = 6.6743e-11
 G0 = 9.80665
@@ -109,12 +110,15 @@ ERID_A = (G * A_KG * (ERID_P / (2 * math.pi)) ** 2) ** (1 / 3)
 SOURCES = [
     {"id": "weir2021", "status": "unread",
      "text": "Andy Weir, Project Hail Mary (Ballantine Books, 2021). Every name here is the novel's. Its figures were "
-             "read on 25 Dec 2026 in published summaries and readers' notes, not in the book."},
+             "read on 25 and 27 Dec 2026 in published summaries and the readers' wiki (projecthailmary.fandom.com), not in the book."},
     {"id": "pack-choice", "status": "authored",
      "text": "This pack's own pick, where the book gives no figure or its figures cannot all hold; the note says why."},
-    {"id": "feng2017", "status": "unread", "doi": "10.3847/1538-3881/aa83b4",
-     "text": "Feng, F. et al. 2017, AJ 154, 135: the claimed planet Tau Ceti e (least mass 3.93 Earths, 0.538 au). Later "
-             "work has not confirmed it."},
+    {"id": "feng2017", "status": "read", "doi": "10.3847/1538-3881/aa83b4",
+     "text": "Feng, F. et al. 2017, AJ 154, 135: the claimed planets Tau Ceti g, h, e and f (table 5: least masses, "
+             "years, distances and eccentricities). Later work has not confirmed them."},
+    {"id": "macgregor2016", "status": "unread", "doi": "10.3847/0004-637X/828/2/113",
+     "text": "MacGregor, M. A. et al. 2016, ApJ 828, 113: ALMA's picture of Tau Ceti's belt of debris, from about 6 to 52 au. "
+             "Its inner edge is known only to within several au."},
     {"id": "teixeira2009", "status": "unread", "doi": "10.1051/0004-6361:200810746",
      "text": "Teixeira, T. C. et al. 2009, A&A 494, 237: solar-like oscillations in Tau Ceti (mass, radius)."},
     {"id": "ma2018", "status": "unread", "doi": "10.1093/mnras/sty1933",
@@ -128,14 +132,64 @@ SOURCES = [
 ]
 
 
+def rock(pid, name, host, mass_e, au, ecc, src, why, more):
+    """A rocky world with no measured size: the size an Earth-like rock has at that mass (radius as mass to 1/3.7)."""
+    mass = real(float(f"{mass_e * EARTH_KG:.4g}"), "kg", src, f"{mass_e} Earth masses, the least the claim allows") if src else \
+        ours(float(f"{mass_e * EARTH_KG:.4g}"), "kg", why)
+    where = (lambda v, u, n: real(v, u, src, n)) if src else ours
+    return {"id": pid, "name": name, "kind": "planet", "host": host, "values": {
+        "body.mass": mass,
+        "body.radius": ours(round(EARTH_M * mass_e ** (1 / 3.7), -3), "m", "never measured: what rock like Earth's comes to at this mass"),
+        "orbit.semi_major_axis": where(au * AU, "m", f"{au} au" if src else why),
+        "orbit.eccentricity": where(ecc, "1", "poorly known" if src else "nearly round"),
+    } | more}
+
+
+def ice_giant(pid, name, host, mass_e, au, moons, why):
+    """An invented ice giant built like Neptune, with moons in the share of its mass that Uranus's have (about a ten-thousandth)."""
+    kg = mass_e * EARTH_KG
+    m = 24.622e6 * (mass_e / 17.15) ** 0.5
+    rows = [{"id": pid, "name": name, "kind": "planet", "host": host, "values": {
+        "body.mass": ours(float(f"{kg:.4g}"), "kg", why),
+        "body.radius": ours(round(m, -4), "m", "Neptune's, scaled to this mass"),
+        "orbit.semi_major_axis": ours(au * AU, "m", why),
+        "orbit.eccentricity": ours(0.005, "1", "nearly round, as a system must be if its small worlds are to last"),
+        "body.rotation_period": ours(16.5 * 3600.0, "s", "between Neptune's day and Uranus's"),
+        "body.obliquity": ours(24.0, "deg", "our pick"),
+    }}]
+    for i, (share, radii) in enumerate(moons):
+        mk = kg * share
+        rows.append({"id": f"{pid}-{i + 1}", "name": f"{name} {'I' * (i + 1)}", "kind": "moon", "host": pid, "values": {
+            "body.mass": ours(float(f"{mk:.4g}"), "kg", "a moon that formed with the planet"),
+            "body.radius": ours(round((3 * mk / (4 * math.pi * 1600)) ** (1 / 3), -3), "m", "half ice, half rock: 1,600 kg in a cubic metre"),
+            "orbit.semi_major_axis": ours(float(f"{m * radii:.4g}"), "m", f"{radii} times the planet's radius"),
+            "orbit.eccentricity": ours(0.002, "1", "tides have rounded it"),
+        }})
+    return rows
+
+
 def tau_ceti():
     return {
         "title": "Tau Ceti",
         "about": "Tau Ceti as in Project Hail Mary: the one nearby star that Astrophage visits and does not dim, and "
                  "Adrian, the world where something eats it. The star is real and measured. Adrian stands where a planet "
-                 "was once claimed (Tau Ceti e).",
+                 "was once claimed (Tau Ceti e), with the three other claimed worlds, the belt of debris that ALMA has "
+                 "pictured, and one ice giant of ours at the belt's inner edge.",
         "bodies": [
             star("tau-ceti", "Tau Ceti", None, 0.783, 0.793, 5344, 0.488, "teixeira2009", age(5.8)),
+            rock("tau-ceti-g", "Tau Ceti g", "tau-ceti", 1.75, 0.133, 0.06, "feng2017", "", {
+                "body.rotation_period": ours(20.00 * DAY, "s", "one face always to the star, as tides leave a world this close"),
+                "body.obliquity": ours(0.0, "deg", "tides stand it upright"),
+                "atmosphere.surface_pressure": ours(0.0, "Pa", "bare rock: it takes some 28 times Earth's sunlight"),
+            }),
+            rock("tau-ceti-h", "Tau Ceti h", "tau-ceti", 1.83, 0.243, 0.23, "feng2017", "", {
+                "body.rotation_period": ours(49.41 / 1.5 * DAY, "s", "three turns in two years, like Mercury: its path is too stretched for one face to stay sunward"),
+                "body.obliquity": ours(0.0, "deg", "tides stand it upright"),
+                "atmosphere.surface_pressure": ours(6.0e6, "Pa", "a hot thick air like Venus's; Venus takes a quarter of this light"),
+            } | air({
+                "co2": ours(0.97, "1", "like Venus's"),
+                "n2": ours(0.03, "1", "like Venus's"),
+            }, "mostly carbon dioxide")),
             {"id": "adrian", "name": "Adrian", "kind": "planet", "host": "tau-ceti", "values": {
                 "body.mass": real(float(f"{ADRIAN_KG:.4g}"), "kg", "feng2017", "3.93 Earth masses, the least the claim allows"),
                 "body.radius": ours(round(ADRIAN_M, -3), "m", "the size that gives the book's 1.4 g at this mass"),
@@ -149,29 +203,50 @@ def tau_ceti():
                 "co2": book(0.91, "1", "by volume"),
                 "ch4": book(0.07, "1", "by volume"),
                 "ar": book(0.01, "1", "by volume"),
-                "n2": ours(0.01, "1", "what the book's three leave over"),
+                "co": ours(0.01, "1", "what the book's three leave over. Not nitrogen: it kills Taumoeba, and the book says Adrian has none"),
                 "taumoeba": ours(SHARE["taumoeba"], "1", "as much as the green layer's depth needs"),
                 "astrophage": ours(SHARE["astrophage"], "1", "as much as the red patches' depth needs"),
             }, "91 % carbon dioxide")},
+            rock("tau-ceti-f", "Tau Ceti f", "tau-ceti", 3.93, 1.334, 0.16, "feng2017", "", {
+                "body.rotation_period": ours(31 * 3600.0, "s", "no source gives its day"),
+                "body.obliquity": ours(19.0, "deg", "no source gives its tilt"),
+                "atmosphere.surface_pressure": ours(1.5e5, "Pa", "thin for its weight: most of its carbon dioxide lies frozen"),
+            } | air({
+                "n2": ours(0.96, "1", "our pick"),
+                "co2": ours(0.03, "1", "our pick"),
+                "ar": ours(0.01, "1", "our pick"),
+            }, "mostly nitrogen")),
+            *ice_giant("shepherd", "Shepherd", "tau-ceti", 17.0, SHEPHERD_AU, [(2.0e-5, 9.0), (4.5e-5, 15.0), (3.0e-5, 26.0)],
+                       "ours: nothing has been found here. It would sweep the belt's inner edge clean where ALMA sees it, and it pulls "
+                       "on the star too gently to have been seen"),
         ],
-        "regions": [],
-        "sources": [s for s in SOURCES if s["id"] in ("weir2021", "pack-choice", "feng2017", "teixeira2009", "mamajek2008")],
+        "regions": [{"id": "debris-disc", "name": "Debris disc", "host": "tau-ceti", "inner_m": 6.2 * AU, "outer_m": 52.0 * AU,
+                     "src": "macgregor2016", "grade": "measured",
+                     "note": "6.2 to 52 au; the inner edge could be anywhere from 1.6 to 16 au. Some ten times the Kuiper belt's dust"}],
+        "sources": [s for s in SOURCES if s["id"] in ("weir2021", "pack-choice", "feng2017", "teixeira2009", "mamajek2008", "macgregor2016")],
     }
+
+
+# Ours: a body of 17 Earths here clears everything out to about 6.1 au (1.3 mu^(2/7) of its distance).
+SHEPHERD_AU = 5.6
+THREE_M = 1.7374e6  # the Moon's
+THREE_KG = 0.2 * G0 * THREE_M**2 / G
 
 
 def eridani():
     return {
         "title": "40 Eridani",
         "about": "40 Eridani as in Project Hail Mary: the real triple star, and Erid, home of Rocky's people, where a planet "
-                 "was once claimed. A heavy world under thick hot ammonia, dark at the ground.",
+                 "was once claimed. A heavy world under thick hot ammonia, dark at the ground. Threeworld, where this star's Astrophage goes "
+                 "to breed, is the book's; the second and fourth planets are ours.",
         "bodies": [
             star("40-eridani-a", "40 Eridani A", None, 0.78, 0.812, 5072, 0.457, "ma2018", age(5.6)),
             {"id": "erid", "name": "Erid", "kind": "planet", "host": "40-eridani-a", "values": {
                 "body.mass": real(float(f"{ERID_KG:.4g}"), "kg", "ma2018", "8.47 Earth masses"),
                 "body.radius": ours(round(ERID_M, -3), "m", "the size that gives the book's gravity, a little over twice Earth's, at this mass"),
                 "orbit.semi_major_axis": ours(float(f"{ERID_A:.5g}"), "m", "from the claimed 42.3-day year and the star's mass"),
-                "orbit.eccentricity": ours(0.04, "1", "nearly round"),
-                "body.rotation_period": book(5.1 * 3600.0, "s", "a day of 5.1 hours"),
+                "orbit.eccentricity": book(0.04, "1", "nearly round"),
+                "body.rotation_period": book(18397.44, "s", "a day of 5.11 hours"),
                 "body.obliquity": ours(5.0, "deg", "no source gives its tilt"),
                 "planet.surface_temperature": book(483.0, "K", "210 °C, what Rocky's side of the tunnel is kept at"),
                 "atmosphere.surface_pressure": book(29 * 101325.0, "Pa", "29 atmospheres; some tellings say 28"),
@@ -180,6 +255,31 @@ def eridani():
                 "n2": ours(0.14, "1", "the rest, mostly nitrogen"),
                 "h2o": ours(0.01, "1", "a little water vapour"),
             }, "mostly ammonia")},
+            rock("planet-two", "Planet Two", "40-eridani-a", 3.2, 0.46, 0.01, None,
+                 "ours: the book has a second planet and says nothing of it. Too light and too far out to have been seen", {
+                "body.rotation_period": ours(90 * 3600.0, "s", "our pick"),
+                "body.obliquity": ours(8.0, "deg", "our pick"),
+                "atmosphere.surface_pressure": ours(4.0e5, "Pa", "our pick"),
+            } | air({
+                "n2": ours(0.97, "1", "our pick. No carbon dioxide to speak of, or the Astrophage would breed here, nearer the star"),
+                "ar": ours(0.03, "1", "our pick"),
+            }, "mostly nitrogen")),
+            {"id": "threeworld", "name": "Threeworld", "kind": "planet", "host": "40-eridani-a", "values": {
+                "body.mass": ours(float(f"{THREE_KG:.4g}"), "kg", "what gives the book's 0.2 g at the Moon's size"),
+                "body.radius": book(THREE_M, "m", "about the size of the Moon"),
+                "orbit.semi_major_axis": ours(0.8 * AU, "m", "the third planet, says the book, with no distance that we found"),
+                "orbit.eccentricity": ours(0.01, "1", "nearly round"),
+                "body.rotation_period": ours(22 * 3600.0, "s", "no source gives its day"),
+                "body.obliquity": ours(15.0, "deg", "no source gives its tilt"),
+                "atmosphere.surface_pressure": ours(2.0e4, "Pa", "no source gives it; it must pass 0.02 atmospheres, where Astrophage breeds"),
+            } | air({
+                "co2": book(0.84, "1", "by volume"),
+                "n2": book(0.08, "1", "by volume; what the Taumoeba had to be bred to stand"),
+                "so2": book(0.04, "1", "by volume"),
+                "ar": ours(0.04, "1", "what the book's three leave over"),
+            }, "84 % carbon dioxide")},
+            *ice_giant("planet-four", "Planet Four", "40-eridani-a", 14.0, 3.9, [(3.5e-5, 12.0), (5.0e-5, 21.0)],
+                       "ours: nothing has been found here, and it pulls on the star too gently to have been seen"),
             star("40-eridani-b", "40 Eridani B", "40-eridani-a", 0.573, 0.0131, 17200, 0.0135, "bond2017", {
                 "orbit.semi_major_axis": real(400 * AU, "m", "ma2018", "about 400 au, as seen on the sky"),
                 "orbit.eccentricity": ours(0.0, "1", "not measured; its circuit takes thousands of years"),
@@ -245,14 +345,15 @@ WHERE = {
 }
 
 
-def spin_drive(pid, name, length, radius, thrust, mass_t, credit, profile):
+def spin_drive(pid, name, length, radius, thrust, mass_t, credit, profile, push="1.5 g"):
     return {
         "id": f"{NS}.{pid}", "name": name, "kind": "engine",
         "figures": {
-            "thrust_n": fig(thrust, "N", "holds the book's 1.5 g with every tank full; scales with the drive's size"),
+            "thrust_n": fig(thrust, "N", f"holds the book's {push} with every tank full; scales with the drive's size"),
             "exhaust_km_s": fig(C / 1000.0, "km s-1", "its exhaust is light"),
             "fuel_j_per_kg": fig(C * C, "J kg-1", "all of the fuel's mass"),
             "mass_t": fig(mass_t, "t", "what the ship's empty weight leaves for it"),
+            "beam_um": fig(25.984, "um", "the one wavelength Astrophage gives off, in the book"),
         },
         "points": [{"id": "mount", "place": "front", "size_m": 3.0, "lines": ["propellant", "power"], "at": [length, 0, 0], "facing": [1, 0, 0]}],
         "shape": {"hint": "lathe", "length_m": length, "radius_m": radius, "profile": profile, "shape_src": "our own shape"},
@@ -291,6 +392,7 @@ HM_THRUST = (HM_DRY_T + HM_FUEL_T) * 1000 * 1.5 * G0
 # at the Hail Mary's scale. Every inside figure is ours.
 BA_ROD, BA_HUB, BA_HUB_R, BA_TALL, BA_DRIVE = 300.0, 45.0, 6.0, 40.0, 7.0
 BA_GANGWAY = 9.0  # clear space between the two ships when docked
+HM_RPM = 3.45  # one g in her laboratory, 75 m out
 PAIR_RPM, PAIR_R = 2.95, 103.0
 BA_DRY_T = 3250.0
 BA_FUEL_T = BA_DRY_T * (BA_RATIO - 1)
@@ -299,9 +401,18 @@ BA_TANK_M = BA_FUEL_T / 6 / FUEL_T_M3 / (math.pi * BA_TANK_R**2)
 BA_DRIVE_T = 400.0
 BA_THRUST = (BA_DRY_T + BA_FUEL_T) * 1000 * 1.5 * G0
 
+# A beetle: up to 0.93 of light speed and back to rest on its 125 kg leaves this much for everything that is not fuel.
+BE_FUEL_KG, BE_C = 125.0, 0.93
+BE_DRY_KG = BE_FUEL_KG / ((1 + BE_C) / (1 - BE_C) - 1)
+BE_R = 0.08
+BE_TANK_M = BE_FUEL_KG / 1000 / FUEL_T_M3 / (math.pi * BE_R**2)
+BE_THRUST = (BE_FUEL_KG + BE_DRY_KG) * 500 * G0
+BE_DRIVE_KG = 0.6
+
 PARTS = [
     spin_drive("spin-drives", "spin drives (1,009 of them)", 2.4, 2.3, HM_THRUST, HM_DRIVES_T, CREDIT, [[0, 0.98], [0.35, 1], [0.8, 0.9], [1, 0.7]]),
     spin_drive("eridian-drive", "Eridian drive", BA_DRIVE, 9.0, BA_THRUST, BA_DRIVE_T, CREDIT, [[0, 1], [0.7, 0.86], [1, 0.6]]),
+    spin_drive("beetle-drive", "beetle's spin drives", 0.14, 0.11, BE_THRUST, BE_DRIVE_KG / 1000, CREDIT, [[0, 1], [0.85, 0.75], [1, 0.72]], "500 g"),
 ]
 
 
@@ -376,7 +487,7 @@ def hail_mary():
             {"id": "across", "name": "Swung across them", "mounts": apart, "poses": across,
              "to": [{"state": "turning", "s": 1800}, {"state": "let-out", "s": 600}]},
             {"id": "turning", "name": "Turning for weight", "mounts": apart, "poses": across,
-             "spin": {"rpm": 3.45, "radius_m": 75}, "to": [{"state": "across", "s": 1800}]},
+             "spin": {"rpm": HM_RPM, "radius_m": 75}, "to": [{"state": "across", "s": 1800}]},
         ],
         "year": 2030, "fit_out": {"crew": 3},
     }
@@ -384,7 +495,7 @@ def hail_mary():
 
 def blip_a():
     """A hub with a stack of fuel above and below it inside fans of lattice plates, and fans of rod racks standing off it.
-    All from the Shipyard's own parts but the drive."""
+    All from the Shipyard's own parts but the drive. No running lights: its people have no eyes (Alex, 27 Dec 2026)."""
     gold, brass, dark, black = "#B98A3C", "#8F6B34", "#33271A", "#1B1612"
     parts = []
 
@@ -412,6 +523,12 @@ def blip_a():
                  "was met. Inside it is hot, dark and thick with ammonia. Its shape and size follow the film, where its rods run to "
                  "about 300 m; the book says 139 m. Everything inside, and its weight, is ours.",
         "made": {"build": {"format": "sse.build/1", "name": "Blip-A", "fuels": ["astrophage"], "crew": 23, "parts": parts}},
+        # In the film it turns to match the Hail Mary: her rate, about a line that lies the same way as hers.
+        "states": [
+            {"id": "whole", "name": "Under way", "to": [{"state": "turning", "s": 1800}]},
+            {"id": "turning", "name": "Turning to match the Hail Mary", "spin": {"rpm": HM_RPM, "axis": [0, 0, 1], "radius_m": BA_HUB / 2},
+             "to": [{"state": "whole", "s": 1800}]},
+        ],
         "year": 2030, "fit_out": {"crew": 23},
     }
 
@@ -426,6 +543,7 @@ def docked():
     theirs[0] |= {"on": "body", "place": "hull", "along": 0.2, "clock_deg": 90, "out_m": BA_GANGWAY, "flip": True}
     gangway = {"key": "gangway", "part": "strut-plate", "on": "body", "place": "hull", "along": 0.7, "clock_deg": 90, "length_m": 2.4,
                "radius_m": round(0.2 * (BA_GANGWAY + 0.6) / 8, 3), "paint": "#8F6B34"}
+    # The Blip-A's parts are each marked unlit, so docked only the Hail Mary's own lights show.
     states = [s for s in json.loads(json.dumps(hm["states"]))]
     states[0]["name"] = "Docked"
     states[3] |= {"name": "Turning together", "spin": {"rpm": PAIR_RPM, "radius_m": PAIR_R}}
@@ -439,9 +557,29 @@ def docked():
     }
 
 
+def beetle():
+    """One of the four little ships that carry the answer home: a blunt square-shouldered drive, a body that is nearly all
+    fuel, and a pointed head with the computer and the radio. One design, flown four times (Alex, 27 Dec 2026)."""
+    parts = [
+        {"key": "fuel", "part": "tank-2m", "length_m": round(BE_TANK_M, 4), "radius_m": BE_R, "fuel": "astrophage", "paint": "paint-white"},
+        {"key": "drive", "part": f"{NS}.beetle-drive", "on": "fuel", "place": "behind", "length_m": 0.14, "radius_m": 0.11},
+        {"key": "band", "part": "hull-section", "on": "fuel", "place": "front", "length_m": 0.04, "radius_m": 0.085, "paint": "foil-gold"},
+        {"key": "head", "part": "hull-section", "on": "band", "place": "front", "length_m": 0.2, "radius_m": 0.08, "ends": [1, 0.12], "paint": "#151619"},
+    ]
+    return {
+        "format": "sse.design/1", "id": f"{NS}.beetle", "name": "Beetle", "class": "ship",
+        "about": "John, Paul, George and Ringo: four of these ride on the Hail Mary, and their one job is to go home with what "
+                 f"she learns. Half a metre long and nearly all fuel. The book gives it {BE_FUEL_KG:.0f} kg of Astrophage, 500 g and "
+                 f"{BE_C} of light speed; to reach that speed and stop again, all the rest of it can weigh only {BE_DRY_KG:.1f} kg.",
+        "made": {"build": {"format": "sse.build/1", "name": "Beetle", "fuels": ["astrophage"], "crew": 0, "running_lights": 0, "parts": parts}},
+        "year": 2030, "fit_out": {"crew": 0},
+    }
+
+
 def build():
     return {
         "format": "sse.pack/2", "id": "fan.hail-mary", "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1",
+        "requires": [{"id": "sse.base-sol", "range": "^0.1"}],
         "licence": "Unofficial fan pack: facts and figures about Project Hail Mary (the novel by Andy Weir), written in our "
                    "own words with a source beside each, for free use at the table. No text, art, plans, stills or logos are "
                    "copied. Not affiliated with or endorsed by any rights holder. Our own data: CC BY 4.0.",
@@ -454,11 +592,12 @@ def build():
             },
             "other": {
                 "about": {
-                    "label": "Project Hail Mary: Adrian, Erid and two ships (unofficial fan pack)",
-                    "title": "Project Hail Mary: Adrian, Erid and two ships (unofficial fan pack)",
-                    "text": "Tau Ceti with Adrian, green with Taumoeba and streaked dark red with Astrophage; 40 Eridani with "
-                            "Erid, dark under hot ammonia; the Hail Mary and the Blip-A as ships you can open in the Shipyard; "
-                            "and Astrophage as a fuel, with the sums done right. The Solar System is SSE4's own.",
+                    "label": "Project Hail Mary: Tau Ceti, 40 Eridani and their ships (unofficial fan pack)",
+                    "title": "Project Hail Mary: Tau Ceti, 40 Eridani and their ships (unofficial fan pack)",
+                    "text": "Tau Ceti with Adrian, green with Taumoeba and streaked dark red with Astrophage, among its other claimed "
+                            "worlds and its belt of debris; 40 Eridani with Erid, dark under hot ammonia, and Threeworld; the Hail "
+                            "Mary, the Blip-A and the beetles as ships you can open in the Shipyard; Astrophage as a fuel, with the "
+                            "sums done right; and postcards of the story in order. The Solar System is SSE4's own.",
                     "fictional": True,
                     "note": "Free fan content. Not built into SSE4, not featured, never sold. Built by scripts/build-hail-mary-pack.py.",
                 },
@@ -471,10 +610,24 @@ def build():
                     "(CC BY 4.0), as shown on meWho Rob's Project Hail Mary page (mewho.com/pphm). No part of the model is copied.",
                     "Star System Explorer 3's example map (Local Neighbourhood, Science Fiction): Adrian's green and red, and its 8 bar of air.",
                 ],
+                "introduction": {
+                    "headline": "Project Hail Mary: the science, running (unofficial fan pack)",
+                    "what": "Two real stars with the book's worlds round them, both ships and the four beetles, and postcards of the "
+                            "story in order. Earth's own system is the Solar System you already have.",
+                    "how": [
+                        "Open the postcards: Hail Mary, in order. Each one can be opened, turned and changed.",
+                        "Make a system, From your packs: Tau Ceti has Adrian, 40 Eridani has Erid and Threeworld.",
+                        "In the Shipyard, Example ships has the Hail Mary, the Blip-A, the two docked, and a beetle. Press a ship's states to see her split and turn.",
+                        "On the Edit desk, right-click a world and Put a ship or station here: any of them goes into orbit. Put four beetles up and name them John, Paul, George and Ringo.",
+                        "Still to come, when SSE4 can do it truly: the flights between the stars, the meeting, the sampling and the parting, and Astrophage itself as building blocks.",
+                    ],
+                    "opens": {"screen": "postcards"},
+                },
                 "systems": {"tau_ceti": tau_ceti(), "40_eridani": eridani()},
                 "weather_blooms": BLOOMS,
                 "palette": {"parts": PARTS},
-                "designs": [hail_mary(), blip_a(), docked()],
+                "designs": [hail_mary(), blip_a(), docked(), beetle()],
+                "postcard_sets": [json.loads(CARDS.read_text(encoding="utf-8"))] if CARDS.exists() else [],
             },
         },
     }

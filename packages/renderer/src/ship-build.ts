@@ -276,7 +276,7 @@ function backX(p: Part, m: Axes, roll_deg: number): number {
 /** Lay a recipe out: the root on the axis, each part where its place puts it on its carrier, the stern moved to 0. Parts
  * whose carrier is missing, or that come before it, are left out and named. A part on a turned carrier, at a port or
  * flipped is laid out by its frame (centre and axes); every other part keeps the line parallel to x it always had. */
-export function placeBuild(r: BuildRecipe, palette: PartsPalette): { placed: PlacedPart[]; notes: string[] } {
+export function placeBuild(r: BuildRecipe, palette: PartsPalette, tried = 0): { placed: PlacedPart[]; notes: string[] } {
   const notes: string[] = [];
   const placed: PlacedPart[] = [];
   const byKey = new Map<string, PlacedPart>();
@@ -397,7 +397,10 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette): { placed: Pla
     placed.push(at);
     byKey.set(b.key, at);
   }
-  const min = Math.min(0, ...placed.map((q) => q.x0));
+  // The stern is at 0. The last `tried` parts of the recipe are only being tried, so they never move it: the build and
+  // its connection points hold still under the hand.
+  const held = new Set(r.parts.slice(0, r.parts.length - tried).map((b) => b.key));
+  const min = Math.min(0, ...placed.filter((q) => held.has(q.key)).map((q) => q.x0));
   for (const q of placed) {
     q.x0 -= min;
     if (q.c) q.c = [q.c[0] - min, q.c[1], q.c[2]];
@@ -564,7 +567,7 @@ export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
       continue;
     }
     if (s.solids) {
-      out.push(...solidPieces({ key: q.key, shape: s, x0: q.x0, y: q.y, z: q.z }, system, label));
+      out.push(...solidPieces({ key: q.key, shape: s, x0: q.x0, y: q.y, z: q.z, engine: q.part.kind === "engine" }, system, label));
       continue;
     }
     if (isRoom(s)) {
@@ -581,6 +584,10 @@ export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
     }
     if (s.look === "open") {
       out.push(...openFrame(q.x0, q.x0 + s.length_m, s.radius_m, q.y, q.z, system, label, q.key));
+      continue;
+    }
+    if (s.hint === "dish" && q.built.place === "hull") {
+      out.push(...outwardDish(q, system, label));
       continue;
     }
     const prof = profileOf(s);
@@ -604,6 +611,40 @@ export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
     }
   }
   return out;
+}
+
+/** A dish on a hull or a boom: its bowl faces straight out along its clock on a short stalk, with the horn it looks at held
+ * out before it. The plans, which draw along the build's axes alone, take the nearest of them (`axis`). */
+function outwardDish(q: PlacedPart, system: SystemKind, label: string): Piece[] {
+  const R = q.part.shape.radius_m;
+  const [y, z] = [Math.sin(rad(q.roll_deg)), Math.cos(rad(q.roll_deg))];
+  const mid = q.x0 + q.part.shape.length_m / 2;
+  const deep = Math.max(0.6 * q.part.shape.length_m, 0.25 * R);
+  const foot = 0.3 * deep;
+  const focus = foot + (R * R) / (4 * deep);
+  const axis = Math.abs(y) >= Math.abs(z) ? ("y" as const) : ("z" as const);
+  const way = axis === "y" ? Math.sign(y) : Math.sign(z);
+  const at = (a: number, x: number, side: number): [number, number, number] => [x, a * y + side * z, a * z - side * y];
+  const rod = (p: readonly [number, number, number], t: readonly [number, number, number], r0: number, r1: number, more: Partial<Piece> = {}, bowl = false): Piece => {
+    const l = Math.hypot(t[0] - p[0], t[1] - p[1], t[2] - p[2]);
+    const dir = p.map((v, i) => (t[i]! - v) / l) as [number, number, number];
+    const c = p.map((v, i) => (v + t[i]!) / 2);
+    const big = Math.max(r0, r1);
+    const own = axis === "y" ? q.y : q.z;
+    const [from, to] = axis === "y" ? [own + p[1], own + t[1]] : [own + p[2], own + t[2]];
+    const half = (Math.abs(dir[0]) * l) / 2 + big;
+    return { system, shape: "body", x0: mid + c[0]! - half, x1: mid + c[0]! + half, r0: way > 0 ? r0 : r1, r1: way > 0 ? r1 : r0, y: q.y + c[1]!, z: q.z + c[2]!, axis, a0: Math.min(from, to), a1: Math.max(from, to) + 1e-6, aimed: { dir, from: -l / 2, to: l / 2, r0, r1, ...(bowl ? { bowl } : {}) }, label, part: q.key, member: q.key, ...more };
+  };
+  const thin = { tone: "trim" as const };
+  return [
+    rod(at(-foot, 0, 0), at(foot, 0, 0), 0.07 * R, 0.07 * R, thin),
+    rod(at(foot, 0, 0), at(foot + deep, 0, 0), 0, R, {}, true),
+    ...[0, 1, 2].map((i) => {
+      const a = (2 * Math.PI * i) / 3;
+      return rod(at(foot + 0.36 * deep, 0.6 * R * Math.cos(a), 0.6 * R * Math.sin(a)), at(focus, 0.03 * R * Math.cos(a), 0.03 * R * Math.sin(a)), 0.012 * R, 0.012 * R, thin);
+    }),
+    rod(at(focus - 0.06 * R, 0, 0), at(focus + 0.06 * R, 0, 0), 0.04 * R, 0.07 * R, thin),
+  ];
 }
 
 /** The nearest of the build's axes to a direction: which (0 x, 1 y, 2 z) and which way. */
@@ -828,8 +869,8 @@ export function buildLayout(r: BuildRecipe, palette: PartsPalette, sums: ShipSum
 }
 
 /** The build's drawing alone, before (or without) its sums: a ghost tried at a point, a picture while the kernel answers. */
-export function buildShape(r: BuildRecipe, palette: PartsPalette): { pieces: Piece[]; placed: PlacedPart[]; notes: string[]; length_m: number; across_m: number } {
-  const { placed, notes } = placeBuild(r, palette);
+export function buildShape(r: BuildRecipe, palette: PartsPalette, tried = 0): { pieces: Piece[]; placed: PlacedPart[]; notes: string[]; length_m: number; across_m: number } {
+  const { placed, notes } = placeBuild(r, palette, tried);
   return { pieces: buildPieces(placed), placed, notes, ...buildSize(placed) };
 }
 

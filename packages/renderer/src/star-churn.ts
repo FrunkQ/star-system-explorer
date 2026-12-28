@@ -4,7 +4,7 @@
 // each on its own clock, so the surface boils smoothly instead of the whole pattern jumping at once; and into a limb
 // lifted and dropped by the cells under it, which on a giant (a few dozen cells across, each a twentieth of the star)
 // makes the edge visibly lumpy, while on the Sun (a scale height of 150 km on a radius of 700,000) it stays round.
-import { finishGranules, granuleCount, type Convection, type Granules } from "./star.ts";
+import { finishGranules, granuleCount, granulesShow, granulesShown, type Convection, type Granules } from "./star.ts";
 
 export const CHURN_REFERENCES = [
   { text: "Nordlund, A., Stein, R. F. and Asplund, M. (2009). Solar Surface Convection. Living Reviews in Solar Physics 6, 2 (granules about ten pressure scale heights wide, living a few turnover times; new cells rise, old ones fragment and fade).", doi: "10.12942/lrsp-2009-2" },
@@ -80,6 +80,23 @@ export function churningGranules(address: string, across: number, t_s: number, l
  */
 export function churningBigCells(address: string, network_cells: number, t_s: number, life_s: number): Granules {
   return churn(keyOf(address) ^ 0x6a09e667, Math.max(BIG_CELLS_LEAST, network_cells), t_s, life_s, BIG_CELLS_LEAST, 0);
+}
+
+/** How soft the finer cells are drawn (star.ts `softness`): lanes that read as threads, neither cracks nor fog. Stand-in, by eye. */
+const FINER_SOFT = 0.6;
+
+/**
+ * The stirring inside the granules, for a picture close and slow enough to show it: cells of a half, a quarter and so on
+ * of a granule's width, down to a scale height, the depth the star's light leaves from (what is smaller is blurred by it)
+ * or to what the picture can show. As in any stirred fluid the difference in temperature across a size falls as its cube
+ * root (Obukhov 1949, Corrsin 1951) and its life as the square of that (Kolmogorov 1941). Drawn as smaller granules,
+ * which is a stand-in for the threads and whirls of real ones (fudge register, GD2-star-finer).
+ */
+export function finerCells(address: string, across: number, size_over_depth: number, disc_px: number, t_s: number, life_s: number): { granules: Granules; share: number }[] {
+  const out: { granules: Granules; share: number }[] = [];
+  for (let n = 1; 2 ** n <= size_over_depth && granulesShow(across * 2 ** n, disc_px); n++)
+    out.push({ granules: churn(keyOf(`${address}|finer${n}`), Math.max(12, granuleCount(across * 2 ** n)), t_s, life_s * 2 ** ((-2 * n) / 3), 12, FINER_SOFT), share: 2 ** (-n / 3) * granulesShown(across * 2 ** n, disc_px) });
+  return out;
 }
 
 /** The fewest large cells drawn on a star: a sphere is not tiled by fewer. Stand-in (fudge register, "Large cells on giants"). */

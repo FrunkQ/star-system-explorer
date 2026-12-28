@@ -1,14 +1,23 @@
 // What stands on the ground round a landing site (GC1): the campaign's landed constructs near it, each with what its
 // model is rebuilt from, so the game master's screen and every seat draw the same things. Reads only.
-import { buildOf, designById, designOf, designRefOf, DESIGN_FIELD, factOf, navShipOf, shipRecordOf, type BuiltFrom, type Json, type LandingBuilt, type NavShip, type PlayerSubject, type ShipChoice, type ViewSession } from "../../../ui-contract/src/index.ts";
-import { lookOf, type BuildRecipe } from "../../../renderer/src/index.ts";
-import { packParts } from "./held-here.ts";
+import { buildOf, designById, designOf, designRefOf, DESIGN_FIELD, factOf, navShipOf, shipRecordOf, stackPalette, tableOf, type BuiltFrom, type LandingBuilt, type Json, type NavShip, type Part, type PlayerSubject, type ShipChoice, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { heldBuilds, lookOf } from "../../../renderer/src/index.ts";
 
 /** How far off things are drawn, and the most of them: nearest first. */
 export const BUILT_REACH_M = 12000;
 export const BUILT_MOST = 40;
 
 const plain = <T>(v: unknown): T => JSON.parse(JSON.stringify(v)) as T;
+
+/** The parts a build uses that the campaign's packs bring, by the packs' own order; the parts every page has are left out. */
+export function packPartsOf(session: Pick<ViewSession, "stack">, build: unknown): Part[] {
+  const used = new Set(((build as { parts?: { part?: string }[] } | null)?.parts ?? []).map((p) => p.part));
+  if (!used.size) return [];
+  const packs = session.stack().base.filter((p) => (p as { id?: string }).id !== "sse.base-parts");
+  // A pack may keep its parts in files of its own; a part laid over another keeps the later one.
+  const all = [...heldBuilds(packs).parts, ...stackPalette({ parts: [] } as unknown as Parameters<typeof stackPalette>[0], packs).parts] as Part[];
+  return [...new Map(all.filter((p) => used.has(p.id)).map((p) => [p.id, p])).values()];
+}
 
 /**
  * What a construct's model is rebuilt from: the build kept with it, else the build of the design it names, else its nav
@@ -22,15 +31,17 @@ export async function builtFrom(session: ViewSession, subject: PlayerSubject | u
   const named = !own && ref ? await designById(session as Parameters<typeof designById>[0], ref) : null;
   const made = named?.design.made as { build?: unknown; stated?: unknown } | undefined;
   const build = own ?? (made?.build as Record<string, unknown> | undefined) ?? null;
-  if (nav === null) return build ? plain<BuiltFrom>({ build }) : null;
+  const brought = packPartsOf(session, build);
+  const parts = brought.length ? { parts: brought } : {};
+  if (nav === null) return build ? plain<BuiltFrom>({ build, ...parts }) : null;
   const r = await shipRecordOf(session, nav);
-  if (!r.ok) return build ? plain<BuiltFrom>({ build }) : null;
+  if (!r.ok) return build ? plain<BuiltFrom>({ build, ...parts }) : null;
   // A design from a pack brings its own paint and states; one that gives no paint is somebody's known craft, so no
   // stripe or number is made up for it (livery.ts `standardLivery`).
   const paint = named ? { look: { bands: [], number: null, ...lookOf(named.design) }, ...(named.design.states ? { states: named.design.states } : {}) } : {};
   const recipe = subject ? designOf(fact) : null;
   const sums = build ? null : await session.shipSums({ ship: r.ship }).catch(() => null);
-  return plain<BuiltFrom>({ ship: r.ship, needs: sums?.ok ? sums.sums.needs : null, style: recipe?.style ?? "", seed: recipe?.seed ?? 1, ...(recipe?.overrides ? { overrides: recipe.overrides } : {}), ...(build ? { build } : {}), ...paint });
+  return plain<BuiltFrom>({ ship: r.ship, needs: sums?.ok ? sums.sums.needs : null, style: recipe?.style ?? "", seed: recipe?.seed ?? 1, ...(recipe?.overrides ? { overrides: recipe.overrides } : {}), ...(build ? { build } : {}), ...parts, ...paint });
 }
 
 /** The craft in orbit of a world, in the kernel's order, each by the design it names or the build kept with it; `skip` is the party's ship. */
@@ -92,15 +103,13 @@ export async function builtRound(
     .sort((x, y) => x.d - y.d)
     .slice(0, BUILT_MOST);
   const subjects = scene?.ok ? scene.scene.subjects : [];
-  // What a pack's own design uses that the app's parts pack has not got goes with it.
-  const partsFor = near.length ? await packParts(session.stack().base) : null;
   const out = await Promise.all(
     near.map(async ({ s, g }): Promise<LandingBuilt | null> => {
       const c = subjects.find((x) => x.address === s.construct);
       const model = await builtFrom(session, c, c ? navShipOf(factOf(c, "construct.nav_ship"), a.choices) : null);
-      const own = model?.build ? (partsFor?.(model.build as unknown as BuildRecipe) ?? []) : [];
-      if (model && own.length) model.parts = plain<Json[]>(own);
-      return model ? { id: s.construct, name: s.name, lat_deg: g.lat_deg, lon_deg: g.lon_deg, ...(g.wrecked !== undefined ? { wrecked: g.wrecked } : {}), model } : null;
+      const known = session.knownTo ? await session.knownTo(s.construct) : null;
+      const hidden = !!known?.ok && tableOf(known.value)?.landmark === "gm_only";
+      return model ? { id: s.construct, name: s.name, lat_deg: g.lat_deg, lon_deg: g.lon_deg, ...(g.wrecked !== undefined ? { wrecked: g.wrecked } : {}), ...(g.faces_deg !== undefined ? { faces_deg: g.faces_deg } : {}), ...(g.buried !== undefined ? { buried: g.buried } : {}), ...(hidden ? { gm_only: true } : {}), model } : null;
     }),
   );
   return out.filter((x) => x !== null) as LandingBuilt[];

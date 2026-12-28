@@ -69,6 +69,8 @@ export interface Material {
   glow_colour?: Rgb;
   /** A glow that is a light (a window, a sign) goes dark when the craft's power is off; "always" never does. */
   glow_is?: "light" | "always";
+  /** Its glow is lit rooms seen through it, each this wide, high and deep, m (rooms.ts); null: a base's are taken off. */
+  rooms_m?: [number, number, number] | null;
   /** Physics: a coating row's id (sunlight absorbed, heat shed). Never read by the renderer. */
   coating?: string;
   /** Laid in panels, each a little its own (plating.ts); null: a base's plating is taken off. Under its layers. */
@@ -99,6 +101,7 @@ export interface Resolved {
   glow: number;
   glow_colour: Rgb;
   glow_is: "light" | "always";
+  rooms_m: [number, number, number] | null;
   coating: string | null;
   plating: Plating | null;
   layers: ResolvedLayer[];
@@ -132,6 +135,7 @@ export const DEFAULTS: Omit<Resolved, "id" | "name"> = {
   glow: 0,
   glow_colour: [1, 1, 1],
   glow_is: "light",
+  rooms_m: null,
   coating: null,
   plating: null,
   layers: [],
@@ -191,7 +195,7 @@ export function checkMaterial(m: unknown): string[] {
   if (!m || typeof m !== "object" || Array.isArray(m)) return ["a material must be an object"];
   const t = m as Record<string, unknown>;
   const why: string[] = [];
-  const known = new Set(["format", "id", "name", "base", "coating", "plating", "layers", "why", "shimmer_nm", "glow_is", ...COLOURS, ...Object.keys(RANGES)]);
+  const known = new Set(["format", "id", "name", "base", "coating", "plating", "layers", "why", "shimmer_nm", "glow_is", "rooms_m", ...COLOURS, ...Object.keys(RANGES)]);
   for (const k of Object.keys(t)) if (!known.has(k)) why.push(`unknown field "${k}"`);
   if (t.format !== undefined && t.format !== MATERIAL_FORMAT) why.push(`format must be "${MATERIAL_FORMAT}"`);
   if (typeof t.id !== "string" || !validId(t.id)) why.push("id must be a-z, 0-9, '-' and '.', starting with a letter or digit, at most 64 characters");
@@ -207,6 +211,7 @@ export function checkMaterial(m: unknown): string[] {
     if (!Array.isArray(v) || v.length !== 2 || !v.every((x) => isNum(x) && x >= 50 && x <= 2000) || v[0] > v[1]) why.push("shimmer_nm must be two thicknesses from 50 to 2000 nm, thinner first");
   }
   if (t.glow_is !== undefined && t.glow_is !== "light" && t.glow_is !== "always") why.push('glow_is must be "light" or "always"');
+  if (t.rooms_m !== undefined && t.rooms_m !== null && (!Array.isArray(t.rooms_m) || t.rooms_m.length !== 3 || !t.rooms_m.every((x) => isNum(x) && x >= 0.1 && x <= 100))) why.push("rooms_m must be three sizes from 0.1 to 100 m: wide, high, deep");
   if (t.plating !== undefined && t.plating !== null) why.push(...checkPlating(t.plating));
   if (t.layers !== undefined) {
     if (!Array.isArray(t.layers) || t.layers.length > MAX_LAYERS) why.push(`layers must be a list of at most ${MAX_LAYERS}`);

@@ -20,7 +20,7 @@ const LUMENS_A_METRE = 1.5e8;
 const CORE_M = 0.06;
 /** How long the eye takes over a flash, seconds: the flashes before this long ago are done with. */
 const LOOK_BACK_S = 2;
-/** The channel's gas is hotter than any star's face, near 28,000 K (Orville 1968, doi:10.1175/1520-0469(1968)025<0839:AHSTSO>2.0.CO;2 (unverified)). */
+/** The channel's gas is hotter than any star's face, near 28,000 K (Orville 1968, doi:10.1175/1520-0469(1968)025<0839:AHSTRS>2.0.CO;2). */
 export const CHANNEL_K = 28000;
 
 export interface FlashFrame {

@@ -26,6 +26,7 @@ and the old file is deleted.
 
 import argparse
 import datetime
+import functools
 import hashlib
 import json
 import os
@@ -49,9 +50,9 @@ CODE_ROOTS = ["packs", "store-packs", "crates", "packages", "worker"]
 NOTE_ROOTS = ["handover/design"]
 GOLDEN = "tests/golden"
 EARLIER = ["docs/citations.md", "docs/citations"]
-SKIP_DIRS = {"node_modules", "target", "dist", ".git", "generated", "screens"}
-# What a build copies out of the packs, by path: its sources are read where they are kept.
-BUILT = {"packages/kernel-client/wasm", "packages/shell/public"}
+SKIP_DIRS = {"node_modules", "target", "dist", ".git", "generated", "screens", "wasm", "builtin"}
+# Written by the shell's build, from this very list and the packs.
+BUILT = {"packages/shell/public/acknowledgements.json", "packages/shell/public/packs"}
 CODE_EXT = {".rs", ".ts", ".js", ".mjs", ".svelte", ".json", ".py"}
 
 # --- recognising a citation -------------------------------------------------------
@@ -207,10 +208,13 @@ def files_under(roots, exts):
             out.append(top)
             continue
         for d, dirs, fs in os.walk(top):
-            dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS and rel(os.path.join(d, x)) not in BUILT)
+            if rel(d) in BUILT:
+                dirs[:] = []
+                continue
+            dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS)
             for f in sorted(fs):
                 # A citation check's own report lists the evidence it read, not claims SSE4 rests on.
-                if f.endswith("-citation-check.md"):
+                if f.endswith("-citation-check.md") or rel(os.path.join(d, f)) in BUILT:
                     continue
                 if os.path.splitext(f)[1] in exts:
                     out.append(os.path.join(d, f))
@@ -333,6 +337,12 @@ def merge_dois(papers):
     return papers
 
 
+@functools.lru_cache(maxsize=4)
+def marks_in(text):
+    """The doubt marks in a text. Kept, because a long text is asked once for every paper it cites."""
+    return tuple(dict.fromkeys(m.lower() for m in MARK_RE.findall(text)))
+
+
 def add(papers, key, written, year, where, text, s, e, dois, arx):
     p = papers.setdefault(
         key,
@@ -351,8 +361,7 @@ def add(papers, key, written, year, where, text, s, e, dois, arx):
     c = snippet(text, s, e)
     if c not in p["claims"]:
         p["claims"].append(c)
-    for m in MARK_RE.findall(text):
-        m = m.lower()
+    for m in marks_in(text):
         if m not in p["marks"]:
             p["marks"].append(m)
 
@@ -727,7 +736,7 @@ def batches(out_dir, size, count, start):
 LINE_RE = re.compile(r"^[\W_]*([a-z][a-z0-9]*|doi:\S+?)[*`:.\s]*\|\s*([a-z ]+?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|?\s*`?$", re.I)
 
 
-def score(path, date):
+def score(path, date, via="Consensus"):
     rows = load_master()
     by_id = {r["key"]: r for r in rows}
     done, odd = [], []
@@ -743,7 +752,7 @@ def score(path, date):
                 continue
             r = by_id[rid]
             r["status"] = status
-            r["checked"] = f"{date} Consensus"
+            r["checked"] = f"{date} {via}"
             r["found"] = found.strip()
             r["note"] = (figure.strip() + ("; " if figure.strip() and note.strip() else "") + note.strip())[:600]
             done.append((rid, status))
@@ -769,6 +778,7 @@ def main():
     ap.add_argument("--warn", action="store_true", help="with --check: report missing papers but do not fail")
     ap.add_argument("--score", metavar="FILE")
     ap.add_argument("--date", default=datetime.date.today().isoformat())
+    ap.add_argument("--via", default="Consensus", help="with --score: how the batch was checked, kept beside the date")
     ap.add_argument("--extra", action="append", default=[], help="another folder of design notes to read")
     a = ap.parse_args()
     if a.update or a.add:
@@ -776,7 +786,7 @@ def main():
         live = [r for r in rows if not r.get("gone")]
         print(f"{len(live)} papers on the list ({sum(1 for r in live if r['status'] == 'unchecked')} unchecked)")
     if a.score:
-        score(a.score, a.date)
+        score(a.score, a.date, a.via)
     if a.batches:
         batches(a.batches, a.size, a.count, a.start)
     if a.check:

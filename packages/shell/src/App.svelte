@@ -43,7 +43,7 @@
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
-  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
+  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { enterSol, packSystems, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
@@ -610,6 +610,10 @@
   let journeyOpen = $state(typeof location !== "undefined" && splitApproach(location.hash).approach?.from === "web");
   /** Where a journey opened now goes: the place in the link (or in front), its rung, and its system. */
   type JourneyGoes = { /** The world it goes to, else the system. */ world?: string | null; to: LadderRung; system: string; handover: boolean; card?: Card; approach?: Approach; room?: JourneyRoom; end?: { eye_dir: Pose["eye_dir"]; up: Pose["up"] } };
+  const journeyEndOf = (j: JourneyGoes) => {
+    const end = j.end ?? cardEnd(j.card?.pose);
+    return end && { ...end, in_system: j.card?.instrument === SYSTEM_SCREEN_ID };
+  };
   function journeyFor(hash: string, system: string): JourneyGoes {
     const pl = parsePlaceHash(splitApproach(hash).hash);
     const sys = pl?.system || system;
@@ -732,10 +736,17 @@
     let port: ViewPort | null = null;
     let screen = "";
     let about = "";
+    // On the card's own screen: how wide it is once seen on its own, and the lens it opened with (it goes over to the card's
+    // from there on).
+    let alone_m = 0;
+    let lens = 45;
     const trueView = { ...(ws.view ?? DEFAULT_VIEW), style: "true" as const, seen: "free" as const, scale: "real" as const, hud: false };
     const fovOf = (p: ViewPort | null) => p?.pose()?.fov_deg ?? 45;
     const poseFor = (cam: JourneyCamera) => {
-      if (screen === "card") return journeyPose(cam, { about, fov_deg: fovOf(port) });
+      if (screen === "card") {
+        const p = journeyPose(cam, { about, fov_deg: lens });
+        return card.pose && !framesItself(card) ? endingOn(p, card.pose, cam.width_m, alone_m || cam.width_m) : p;
+      }
       // The system: about the star, aimed at the world where the view draws it (the view slides its centre there).
       if (screen === "system" && world && port) {
         const at = port.where?.(world) ?? null;
@@ -781,11 +792,13 @@
           about = world ?? "";
         }
         if (!port) return { ok: false, note: "the view did not open" };
+        lens = fovOf(port);
         port.set(poseFor(cam));
         await port.settled("proper");
         return { ok: true };
       },
-      set(cam) {
+      set(cam, alone) {
+        alone_m = alone;
         if (port && about) port.set(poseFor(cam));
       },
       finish() {
@@ -1097,7 +1110,7 @@
     appVersion: APP_VERSION,
     // The listing's pictures: the campaign's postcards (the one camera; drawn by the postcard's own still), its photos
     // and art, and the maker's added pictures kept as its art. What it holds and its system, for the store's card.
-    postcards: () => (ws.bookmarks ?? []).filter((b) => isPostcard(b)).map((b) => ({ id: b.id, name: b.name, ...(b.view?.style ? { style: b.view.style } : {}), ...(b.stamp ? { stamp: b.stamp } : {}) })),
+    postcards: () => (ws.bookmarks ?? []).filter((b) => isPostcard(b) && !b.gm_only).map((b) => ({ id: b.id, name: b.name, ...(b.view?.style ? { style: b.view.style } : {}), ...(b.stamp ? { stamp: b.stamp } : {}) })),
     drawPostcard: async (id) => {
       const b = (ws.bookmarks ?? []).find((x) => x.id === id);
       if (!b || !session || !isPostcard(b)) return "That postcard is not in this campaign any more";
@@ -1112,7 +1125,7 @@
     },
     holds: async () => {
       const d = session ? await session.designs() : null;
-      const marks = ws.bookmarks ?? [];
+      const marks = (ws.bookmarks ?? []).filter((b) => !b.gm_only);
       return campaignHolds(scene.subjects, { designs: d?.ok ? d.designs.length : 0, postcards: marks.length });
     },
     sketch: () => campaignSketch(scene.subjects),
@@ -2004,7 +2017,7 @@
     // then hashchange, and the address bar written between them from the last landing sent Land back to it.
     const asked = ws.landing_site;
     if (asked && asked.body === ws.selection) {
-      const { body: _b, arrive: _a, ...site } = asked;
+      const { body: _b, arrive: _a, next: _n, ...site } = asked;
       return JSON.stringify(site);
     }
     if (!lastLanding) return "";
@@ -3254,7 +3267,7 @@
 
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
-{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={j.end ?? (j.card ? cardEnd(j.card.pose) : undefined)} goes={journeyDest} named={() => namedBeside(j.system)} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
+{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={journeyEndOf(j)} goes={journeyDest} named={() => namedBeside(j.system)} changes={ws.revision} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
 {#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}

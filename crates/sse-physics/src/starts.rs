@@ -172,6 +172,7 @@ const fn stage(id: &'static str, words: &'static str) -> Stage {
 
 pub const FORMATION: &str = "sse.engine.formation";
 pub const GALAXY: &str = "sse.engine.galaxy";
+pub const WEATHER: &str = "sse.engine.weather";
 
 /// Every engine that declares itself, in id order. An engine adds its row
 /// here and its test in its own crate.
@@ -217,6 +218,31 @@ pub const ENGINES: &[Engine] = &[
             ),
             stage("books", "Where all the matter and turning went"),
             stage("sse.base.galaxy-turning", "How fast its halo turns"),
+        ],
+    },
+    Engine {
+        id: WEATHER,
+        words: "A world's weather on a day",
+        starts: &[PICTURE_DRAWN],
+        stages: &[
+            stage(
+                "sse.base.world-climate",
+                "The climate and winds the weather sits in",
+            ),
+            stage("sse.weather.storms", "Every storm alive that day"),
+            stage(
+                "sse.weather.sky",
+                "Cloud, wind, rain and dust over each place",
+            ),
+            stage("sse.weather.giant_wind", "A giant's winds by latitude"),
+            stage(
+                "sse.weather.giant_carry",
+                "Where a giant's cloud was carried from",
+            ),
+            stage(
+                "sse.weather.giant_mixing",
+                "How a giant's old cloud is blended away",
+            ),
         ],
     },
 ];

@@ -176,8 +176,9 @@ impl CosmologyPack {
             );
             o.insert("present_s".into(), present_s.into());
         }
-        let pack: Self =
+        let mut pack: Self =
             serde_json::from_value(json).map_err(|e| format!("cosmology settings: {e}"))?;
+        pack.galaxy.gas_law = pack.rings.clone();
         for x in &pack.haloes.fixed {
             x.check()
                 .map_err(|e| format!("cosmology settings: fixed halo {}: {e}", x.key))?;

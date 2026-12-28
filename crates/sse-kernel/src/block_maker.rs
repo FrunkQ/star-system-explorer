@@ -1198,11 +1198,12 @@ pub fn plain(m: &str) -> String {
 pub(crate) const CODE_BLOCK_NOTE: &str = "This is a code block: hard Rust code, kept that way for performance, so its working cannot be edited here. What it does, what it takes and what it gives are shown below. Its working changes only through a pull request or a fork.";
 
 /// What a quantity kind is, in words: the physics blocks' own table, then
-/// the climate records'.
+/// the climate's and the weather's records'.
 pub(crate) fn kind_says(kind: &str) -> Option<&'static str> {
     sse_atoms::KIND_DESCRIPTIONS
         .iter()
         .chain(sse_climate::stages::PORT_SAYS)
+        .chain(sse_weather::stages::PORT_SAYS)
         .find(|(id, says)| *id == kind && !says.is_empty())
         .map(|(_, says)| *says)
 }

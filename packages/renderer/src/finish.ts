@@ -13,7 +13,7 @@
 // pictures are the tier knob (Light 3 rungs at quarter size, High 6 at half); a render scale below 1 draws the scene
 // smaller and enlarges it by Catmull-Rom (enlarge.ts) rather than the screen's bilinear; and at rest the finish keeps
 // the running mean of the jittered half-float scene (`accumulate`), so glare and exposure act on the averaged picture.
-import { AgXToneMapping, HalfFloatType, LinearMipmapLinearFilter, NeutralToneMapping, NoBlending, RenderTarget, LinearSRGBColorSpace, SRGBColorSpace, UnsignedByteType, Vector2, type Camera, type Object3D, type Scene } from "three";
+import { AgXToneMapping, HalfFloatType, LinearMipmapLinearFilter, NeutralToneMapping, NoBlending, NoToneMapping, RenderTarget, LinearSRGBColorSpace, SRGBColorSpace, UnsignedByteType, Vector2, type Camera, type Object3D, type Scene } from "three";
 import { MeshBasicNodeMaterial, QuadMesh, RenderPipeline, type WebGPURenderer } from "three/webgpu";
 import { clamp, float, fract, log, max, min, mix, pow, renderOutput, screenCoordinate, screenUV, select, sin, sqrt, texture, uniform, vec3, vec4, dot, vec2 } from "three/tsl";
 import { GlareBlurNode } from "./glare-blur.ts";
@@ -36,6 +36,8 @@ export interface FinishFrame {
    * their detail. 0 or absent: none.
    */
   stretch?: number;
+  /** The scene's colours stand for something by a key (infrared's false colour): shown as they are, with no exposure and no tone map to shift them. */
+  mapped?: boolean;
   /** The angle one pixel spans, degrees (the view's vertical field over its height): sets the glare's size. */
   pixel_deg: number;
   /** The eye's glare; false for a view that draws its own (or none). */
@@ -139,7 +141,8 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   const harder = level.mul(pow(level.div(GREY), PRINT - 1));
   const over = harder.div(max(uStretch, float(1e-6)));
   const printed = exposed.mul(select(uStretch.greaterThan(0), log(over.add(sqrt(over.mul(over).add(1)))).mul(uStretch).div(level), float(1)));
-  const shown = renderOutput(vec4(printed, 1), toneChoice() === "neutral" ? NeutralToneMapping : AgXToneMapping, SRGBColorSpace);
+  const uMapped = uniform(0);
+  const shown = select(uMapped.greaterThan(0.5), renderOutput(vec4(clamp(light, 0, 1), 1), NoToneMapping, SRGBColorSpace), renderOutput(vec4(printed, 1), toneChoice() === "neutral" ? NeutralToneMapping : AgXToneMapping, SRGBColorSpace));
   // Interleaved gradient noise (Jimenez 2014), under half a step of 8-bit output either way.
   const n = fract(sin(dot(screenCoordinate.xy, vec2(12.9898, 78.233))).mul(43758.5453));
   const uClear = uniform(0);
@@ -261,6 +264,7 @@ export function startFinish(renderer: WebGPURenderer): Finish {
       uExposure.value = f.exposure;
       uStretch.value = Math.max(0, f.stretch ?? 0);
       uClear.value = f.clear ? 1 : 0;
+      uMapped.value = f.mapped ? 1 : 0;
       pipe.render();
       return true;
     },

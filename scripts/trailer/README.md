@@ -75,6 +75,19 @@ which GPU drew; `sheet.html` and `sheet.png` lay it all out. `--poi` adds points
 drone, standing south and looking north; `poi/poi.json` records world, place, feature id, kind and name. Pictures go
 to project files `sse4/handover-screens/L1-screens/`, never the repo.
 
+`landing-film.mjs` films the drop on Samsa VI (the Another Bug Hunt pack) picture by picture on held picture time: the
+landing film with its own cuts, then the same landing again from each camera held all the way down, then the hottest
+moment with the flight stopped. It lands at dusk in the cyclone, slides the start to a moment when flashes fall (the
+kernel's own, never added), and saves `data-film-now` for every picture.
+
+```
+scripts/build-shell.sh
+node scripts/trailer/landing-film.mjs --out /tmp/look --width 960 --height 540 --every 100 --takes film,outside   # a quick look, 6 minutes on a software GPU
+node scripts/trailer/landing-film.mjs --gpu --channel chrome --out <project files>/sse4/trailer-library/landing-1 --width 3840 --height 2160
+```
+
+`--ship sse.starship-parts.dunlin` flies another ship than the scene's own; the log lists the ships on offer.
+
 ## One craft, close
 
 `craft.mjs` draws craft from the packs alone in sunlight, as True does beside a world, with no app and no kernel: stills and

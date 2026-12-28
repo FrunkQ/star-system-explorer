@@ -35,6 +35,8 @@ export interface SeenLamp {
   x: number;
   y: number;
   through: number;
+  /** How tall the picture is where the lamp hangs, m. */
+  tall_m: number;
   lamp: BuiltModel["lamps"][number];
 }
 
@@ -44,15 +46,16 @@ export function drawGlares(g: CanvasRenderingContext2D, lamps: readonly SeenLamp
   let left = Infinity;
   g.save();
   g.globalCompositeOperation = "lighter";
-  for (const { x, y, through, lamp: l } of lamps) {
+  for (const { x, y, through, tall_m, lamp: l } of lamps) {
     const b = beatAt(l, t_s);
     left = Math.min(left, b.left_s);
     if (!b.on) continue;
     const id = `${l.colour_nm ?? ""}|${l.colour_k ?? ""}`;
     let pic = glares.get(id);
     if (!pic) glares.set(id, (pic = glarePicture(lampRgb(l.colour_k, l.colour_nm))));
-    const size = h * glareOf(l.flux_lm);
-    g.globalAlpha = through;
+    const { share, light } = glareOf(l.flux_lm, tall_m);
+    const size = h * share;
+    g.globalAlpha = through * light;
     g.drawImage(pic, x - size / 2, y - size / 2, size, size);
   }
   g.restore();
@@ -142,7 +145,7 @@ export function drawHung(fh: FromHere, p_bar: number, mu0: number, view: InsideV
       if (x < 0 || y < 0 || x >= w || y >= h) continue;
       // It is fixed on the skin, so only what is clearly nearer hides it.
       if (depth[Math.floor(y) * w + Math.floor(x)]! > 1.01 / far) continue;
-      lamps.push({ x, y, through: Math.exp((-far * (takes[0]! + takes[1]! + takes[2]!)) / 3), lamp });
+      lamps.push({ x, y, through: Math.exp((-far * (takes[0]! + takes[1]! + takes[2]!)) / 3), tall_m: (far * h) / f, lamp });
     }
   return { pixels: took, lamps };
 }

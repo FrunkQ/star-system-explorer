@@ -3,6 +3,8 @@
 // first or into the Workshop as needed; `level(page, l)` goes to a level by its cell; `levelList(page)` opens the list of
 // the level in view; `more(page, name)` presses an entry of the More menu.
 
+import { decodeExact, encodeRequest } from "../../packages/ui-contract/src/json.ts";
+
 /** The level a scale's screen id names on the level line. */
 const SCALE_LEVEL = { web: "filament", cluster: "nearby", galaxy: "galaxy" };
 
@@ -350,8 +352,9 @@ export async function drawn(page, limitMs, busy = BUSY_WORDS) {
 
 /** One kernel request, asked inside the page's own kernel worker (as the shell's session asks it), so a script reads
  * exactly the world the page draws. `workers` is the page's workers as seen by `page.on("worker")`; the newest kernel
- * worker answers (a landing link is a page load, which starts a new one). */
-export async function kernelAsk(workers, req) {
+ * worker answers (a landing link is a page load, which starts a new one). A date may be sent as a bigint; `exact` gives
+ * the answer's dates back as bigints, since a plain number is up to half a minute out at the universe's present. */
+export async function kernelAsk(workers, req, { exact = false } = {}) {
   const w = [...workers].reverse().find((x) => /kernel/.test(x.url())) ?? workers.at(-1);
   if (!w) throw new Error("no kernel worker on the page");
   const text = await w.evaluate(async (r) => {
@@ -360,12 +363,12 @@ export async function kernelAsk(workers, req) {
     const got = new Promise((res) => {
       globalThis.postMessage = (m, ...rest) => (m && m.id === id ? res(m.response) : was.call(globalThis, m, ...rest));
     });
-    globalThis.dispatchEvent(new MessageEvent("message", { data: { kind: "call", id, request: JSON.stringify(r) } }));
+    globalThis.dispatchEvent(new MessageEvent("message", { data: { kind: "call", id, request: r } }));
     try {
       return await Promise.race([got, new Promise((res) => setTimeout(() => res('{"type":"error","message":"no answer in 3 minutes"}'), 180000))]);
     } finally {
       globalThis.postMessage = was;
     }
-  }, req);
-  return JSON.parse(text);
+  }, encodeRequest(req));
+  return exact ? decodeExact(text) : JSON.parse(text);
 }

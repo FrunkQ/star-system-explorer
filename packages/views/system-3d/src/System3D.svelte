@@ -20,14 +20,15 @@
   import { carriedOn, firstLook, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ShedShell, SkyLight, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
-  import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
+  import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, heatRgb, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { meteredAt, splitAtNow, type CameraMetered, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, shotForSet, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
   import { edgeMarks, eyeAtPlace, horizonOf, overPlace, readAngle, FLY_KEEP_OUT, flySpeed, rollFor, rollWords, HEAD_PITCH_MAX, ORBIT_PITCH_MAX, ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS, clampMm, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, zoomSlider, zoomWords, drawn, cameraNumbers, readFigure, sayNumber, sayText } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
+  import HeatKey from "../../../chart-grammar/src/HeatKey.svelte";
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { rangeRingLines } from "./range-rings.ts";
-  import { CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere } from "./crafts.ts";
+  import { besideOf, CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere, flownOn } from "./crafts.ts";
   import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D } from "./bodies.ts";
 
   let {
@@ -71,6 +72,7 @@
     long = false,
     skyLight = "eye",
     exposure = 1,
+    heatColours = true,
     onmetered,
     onground,
     groundDown = false,
@@ -83,7 +85,7 @@
     ships = null,
     tracks = true,
     course = null,
-    crafts: craftsRead = NO_CRAFTS,
+    crafts: craftsGiven = NO_CRAFTS,
     craftsAt_s,
     onship,
     pressFrames = true,
@@ -175,6 +177,8 @@
     skyLight?: SkyLight;
     /** True: the camera's brightness over the view's own exposure (ui-contract camera.ts `exposureScale`), in the shared finish. */
     exposure?: number;
+    /** True's infrared in false colour by temperature; false: in grey, for a composite to lay in one colour. */
+    heatColours?: boolean;
     /** True: the camera's meter (camera.ts): auto's shutter time for a grey card face-on in the star's light at the
      * selected world (or the first lit one), for the camera's dials; null where nothing is lit. */
     onmetered?: (read: CameraMetered | null) => void;
@@ -226,6 +230,11 @@
     cameraTools?: boolean;
   } = $props();
   const trueBand = $derived(band === "xray" || band === "infrared" ? band : glow && band !== "visible" && band !== "mag" ? "whole" : "visible");
+  /** By the heat of things: hulls and worlds alike. */
+  const hot = $derived(trueBand === "infrared");
+  /** Its colours are a key's: temperature. */
+  const keyed = $derived(hot && heatColours && band !== "mag");
+  const craftsShow = $derived(hot || trueBand === "visible");
   const overlay = $derived(hud);
   // Mag (V10e): the picture gives way to the fields, in 3D and True alike: each world's lines and the wind's bubble.
   const mag = $derived(band === "mag");
@@ -274,7 +283,7 @@
   function followClock(now: number, clock_s: number | null) {
     if (clock_s === null) return;
     const runs = !!clock && clock.rate > 0;
-    const per_s = visited?.model?.pose?.spin ? SPIN_PICTURES_PER_S : PICTURES_PER_S;
+    const per_s = visited?.model?.pose?.spin || visited?.model?.pose?.sections.length || visited?.tie || visited?.heading?.turn ? SPIN_PICTURES_PER_S : PICTURES_PER_S;
     // A gap (the page was away) is not caught up on.
     if (runs && now - pictureAt >= 1000 / per_s - 1 && !reducedMotion()) turned_s += Math.min(0.5, Math.max(0, now - pictureAt) / 1000);
     if (!runs || now - pictureAt >= 1000 / per_s - 1) ((pictureAt = now), pictureT !== clock_s && (pictureT = clock_s));
@@ -361,11 +370,23 @@
   const centreR = $derived(!centreBody ? 0 : realScale ? (lay ? lay.dist(centreBody.radius_m ?? 0) : 0) : 0.55);
   /** The drawing's units in a metre, round the world at the centre. */
   const perM = $derived(centreBody?.radius_m && centreR > 0 ? centreR / centreBody.radius_m : 0);
-  const crafts = $derived(craftsRead.length ? standing(craftsAt_s === undefined || !(clock && clock.rate > 0) || !craftsRead.length ? craftsRead : craftsRead.map((c) => ({ ...c, near: carriedOn(c.near.r_m, c.near.v_m_s, pictureT - craftsAt_s) })), turned_s) : craftsRead);
+  // One clear of every world is placed by its star (TV12), which the log knows only as that.
+  // A flight's log names its worlds by their names or their addresses, and what it is clear of them all beside is the star.
+  const worldOf = (w: string) => (w === "star" ? root : bodies.some((b) => b.id === w) ? w : bodies.find((b) => b.name === w)?.id) || w;
+  const craftsRead = $derived(craftsGiven.some((c) => worldOf(c.with) !== c.with) ? craftsGiven.map((c) => ({ ...c, with: worldOf(c.with) })) : craftsGiven);
+  const crafts = $derived(craftsRead.length ? standing(craftsAt_s === undefined || !(clock && clock.rate > 0) || !craftsRead.length ? craftsRead : craftsRead.map((c) => ({ ...c, near: (c.course ? flownOn : carriedOn)(c.near.r_m, c.near.v_m_s, pictureT - craftsAt_s), after_s: pictureT - craftsAt_s })), turned_s, clock?.rate ?? 0) : craftsRead);
   // The craft visited, once its build is here, and where it is.
   const visited = $derived(visiting && isTrue && perM > 0 ? (crafts.find((c) => c.id === visiting && c.with === centreId && c.model) ?? null) : null);
-  const visitAt = $derived<Vec3 | null>(visited ? [visited.near.r_m[0] * perM, visited.near.r_m[1] * perM, visited.near.r_m[2] * perM] : null);
-  const visitR = $derived(visited ? visited.model!.radius_m * perM : 0);
+  const beside = $derived(visited ? besideOf(visited, crafts) : null);
+  const visitAt = $derived<Vec3 | null>(beside ? [beside.at_m[0] * perM, beside.at_m[1] * perM, beside.at_m[2] * perM] : null);
+  const visitR = $derived(beside ? beside.reach_m * perM : 0);
+  // Two on a line that is let out (AT2): the camera draws back with them, so both stay as they were in the frame.
+  let framed: { id: string; r: number } | null = null;
+  $effect(() => {
+    const now = visited && visitR > 0 ? { id: visited.id, r: visitR } : null;
+    if (now && framed?.id === now.id && Math.abs(now.r / framed.r - 1) > 1e-6) dist = untrack(() => dist) * (now.r / framed.r);
+    framed = now;
+  });
   const pivot = $derived<Vec3>(visitAt ? [visitAt[0] + pan[0], visitAt[1] + pan[1], visitAt[2]] : [pan[0], pan[1], 0]);
   const FOV_NARROW = fovOfMm(ZOOM_MM_MAX);
   const FOV_WIDE = fovOfMm(ZOOM_MM_MIN);
@@ -1432,7 +1453,7 @@
       : trueBand === "xray"
         ? "X-rays, in mapped colour: the star's corona on a log scale, brighter over its spots and flares. Worlds give off almost none, so they are dark."
         : trueBand === "infrared"
-          ? `Thermal infrared (10 µm), in mapped grey on a log scale ${THERMAL_DECADES} decades deep from the star: each body glows by its own temperature, the same over its whole disc (the Light panel's near-infrared recipes paint the flat chart).`
+          ? `Thermal infrared (10 µm), ${heatColours ? "in false colour by temperature, blue cold to white as hot as a star, the same colours in every system; the camera's exposure does not change them" : `in mapped grey on a log scale ${THERMAL_DECADES} decades deep from the star`}: each body glows by its own temperature, the same over its whole disc; a ship by what its star, its world and any engine near by warm each side of it to, and a drive of light at its own wavelength (the Light panel's near-infrared recipes paint the flat chart).`
           : trueBand === "whole"
             ? `Each body as one brightness in this band, in mapped grey, from its own light here as the light model gives it (the starlight it reflects and its own glow), spread over its disc, on a log scale ${WHOLE_BODY_DECADES} decades deep from the brightest. A body drawn dark gives off almost none here; nothing is mapped across a disc yet.`
             : band !== "visible" && band !== "mag"
@@ -1730,7 +1751,7 @@
           const isStar = b.parent === null || !!b.star;
           const far = restDrawn.get(b.id);
           // Mag: the worlds dark under their fields, the star a dim grey (its own field is not drawn yet).
-          const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : trueBand === "infrared" ? thermalGrey(b.t_k ?? 0, starK) : trueBand === "whole" ? (glow?.get(b.id) ?? 0) : trueBand === "xray" && !isStar ? 0 : undefined;
+          const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : hot ? (heatColours ? heatRgb(b.t_k ?? 0) : thermalGrey(b.t_k ?? 0, starK)) : trueBand === "whole" ? (glow?.get(b.id) ?? 0) : trueBand === "xray" && !isStar ? 0 : undefined;
           // The rest of the system: a world a few pixels across is a spot of its own colour, lit by the star (its
           // phase), with no picture, air or rings to draw (Alex: "just spots of the right colour"); in another band it
           // gives off what the same body would.
@@ -1818,12 +1839,12 @@
           lightClouds: [...[...pairLooks.hot, ...(trueBand === "visible" && !mag ? cometLooks.map((c) => comaSpot(c.coma.key, rel(c.coma.at), c.coma.radius, c.coma.rgb, c.coma.strength)) : [])].map((g) => spotCloud(g, pixel_sr)), ...(shell ? [shell] : [])],
           ground,
           light: lightFor(),
-          ...(trueBand === "visible" && !mag ? { builts: craftsDrawn() } : {}),
+          ...(craftsShow && !mag ? { builts: craftsDrawn() } : {}),
           // The shared finish (VP1). While the star draws its own glow (SG1's sprite) the eye's glare stays off, so
           // the star is not glared twice; the glow moves onto the finish when the star is drawn at its real brightness.
           finish: {
             glare: halo === null,
-            ...(exposure !== 1 ? { exposure } : {}),
+            ...(keyed ? { mapped: true } : exposure !== 1 ? { exposure } : {}),
           },
           ...(sky && trueBand === "visible" && !mag ? { stars: starsDrawn(sky, skyLight === "lifted" ? longGain(sky.share, cam.fovY / h) : 1) } : {}),
         },
@@ -1864,7 +1885,16 @@
     // Lamps flash at their own rate while the clock runs, however fast it runs, and burn steady while it is stopped
     // (Alex, 26 Dec 2026). The picture's time is read so that they are drawn again as it moves on.
     const t_s = !reducedMotion() && clock && clock.rate > 0 && Number.isFinite(pictureT) ? pictureNow() / 1000 : null;
-    const things = here.flatMap((c) => craftDrawn(c, { eye: cam.eye, per_m: perM, radius_m: b.radius_m!, sun: l, star_rad, albedo, lux: luxAt(b), t_s, turned_s, faces: craftFaces }) ?? []);
+    // Beside its star the light comes from the thing at the centre, as strong as it is out there, and nothing else lights it.
+    const own = b.parent === null;
+    const luxOut = (r: Vec3) => starLuxAtTop(daylightFlux({ t_k: starK, r_m: b.radius_m!, d_m: Math.hypot(...r) }), starK);
+    // In infrared each is as warm as the light it takes in makes it, and its world's own heat is part of that.
+    const heatAt = (r: Vec3) => {
+      if (!hot || !star?.radius_m) return null;
+      const d_m = own ? Math.hypot(...r) : away;
+      return d_m > 0 ? { star_k: starK, full_w_m2: daylightFlux({ t_k: starK, r_m: star.radius_m, d_m }), world_w_m2: constant("sigma_SB") * (b.t_k ?? 0) ** 4, ...(heatColours ? {} : { grey: true }) } : null;
+    };
+    const things = here.flatMap((c) => craftDrawn(c, { heat: heatAt(c.near.r_m), eye: cam.eye, per_m: perM, radius_m: b.radius_m!, sun: own ? null : l, star_rad, albedo, lux: own ? luxOut(c.near.r_m) : luxAt(b), t_s, turned_s, faces: craftFaces }) ?? []);
     return { things, world: { rel: relOf(b.id), radius: centreR } };
   }
 
@@ -2221,8 +2251,10 @@
   data-tier={using}
   data-frame={centreId}
   data-visiting={visited?.id}
+  data-visiting-burn={visited?.burn?.throttle}
   data-visiting-spin={visited?.model?.pose?.spin?.rpm}
-  data-visiting-turn={visited?.model?.pose?.spin ? turned_s : undefined}
+  data-visiting-sections={visited?.model?.pose?.sections.map((x) => sayNumber(x.rpm, 3)).join(" ") || undefined}
+  data-visiting-turn={visited?.model?.pose?.spin || visited?.model?.pose?.sections.length ? turned_s : undefined}
   data-course={courseLocal?.length || undefined}
   data-selection={selection ?? undefined}
   data-look={isTrue && using === "gpu" ? "true" : "plain"}
@@ -2451,6 +2483,7 @@
     <button type="button" aria-label="Zoom in" disabled={atFloor} onclick={() => zoomBy(1 / 1.25)}>+</button>
     <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
   </div>
+  {#if keyed && isTrue && using === "gpu" && hud && !narrow}<div class="heat"><HeatKey /></div>{/if}
   <PictureNotes id="s3d-notes" busy={progress}>
     {#if lay?.unplaced.length}<span>Position not known: {lay.unplaced.map((b) => b.name).join(", ")}.</span>{/if}
     <span>{realScale ? "Real scale: distances and sizes in proportion (a world smaller than a pixel shows as a point)" : "Distances on a log scale, sizes not to scale"}{distanceNote}.{restNote} Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason})` : "…"}.</span>
@@ -2680,6 +2713,18 @@
     color: var(--sse-ink);
     font-family: var(--sse-font-body);
     cursor: pointer;
+  }
+  /* Beside "About this picture"; a phone has it in the sensor panel. */
+  .heat {
+    position: absolute;
+    left: 142px;
+    bottom: 12px;
+    width: 220px;
+    max-width: calc(100% - 280px);
+    padding: 6px 8px 0;
+    background: var(--sse-ground-raised);
+    color: var(--sse-ink);
+    pointer-events: none;
   }
   .zoom {
     position: absolute;

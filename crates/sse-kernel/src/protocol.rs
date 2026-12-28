@@ -48,6 +48,38 @@ impl From<sse_flow::CostClass> for Cost {
     }
 }
 
+/// FW1: a storm over a dam (`read_dams`).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct DamStorm {
+    /// How hard it rains on the land above the wall, mm of the world's own
+    /// liquid a day of 86,400 s.
+    pub rain_mm_day: f64,
+    /// How long it rains so, s (default 10 hours).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub lasts_s: Option<f64>,
+    /// How wide the storm is, m: it rains on no more land than it covers.
+    /// All the land that drains to the dam where nobody says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub across_m: Option<f64>,
+    /// How far down the valley the flood is followed, m (default 6 km, at
+    /// most 30).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub run_m: Option<f64>,
+    /// How much of the sky the trees down the valley close, 0 to 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub woods: Option<f64>,
+    /// Places whose own flood is wanted, `[lat_deg, lon_deg]` each.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub places: Option<Vec<[f64; 2]>>,
+}
+
 /// Capability tiers. A device measures its speed once in work units per
 /// second (the client times the `benchmark` job; the kernel never reads a
 /// clock) and gets the highest tier whose minimum it meets.
@@ -1259,7 +1291,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
-        touches = "system record branches",
+        touches = "system clock flights record branches",
         answers = "committed",
         edge = "with accept system_age, the look-ahead again plus set_system_age"
     )]
@@ -3112,9 +3144,10 @@ pub enum Request {
     /// reasons. A world with no land life answers so at once, with no tiles,
     /// before any survey. `suppose` true asks what would grow if life had
     /// reached the land (a what-if, marked as one; a fixture has no history,
-    /// so it answers only so). `starlight` and `sea_left` ask for another
-    /// date of its star's life: the same plants under that light, with the
-    /// world's temperature there (`then`). Read only.
+    /// so it answers only so). `starlight`, `sea_left`, `air_left` and
+    /// `steam_pa` ask for another date of its star's life: the same plants
+    /// under that light and sky, with the world's temperature there (`then`).
+    /// Read only.
     #[op(
         heavy,
         reads,
@@ -3157,6 +3190,15 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         sea_left: Option<f64>,
+        /// The share of its air still there at that date, 0 to 1, steam not
+        /// counted. Left out: all.
+        #[serde(default)]
+        #[ts(optional)]
+        air_left: Option<f64>,
+        /// The weight of the steam overhead at that date, Pa. Left out: none.
+        #[serde(default)]
+        #[ts(optional)]
+        steam_pa: Option<f64>,
     },
     /// GU3's ground character (Site level): survey a world as
     /// `survey_surface` does (a `fixture`, or a `body` of an adopted `system`
@@ -3213,9 +3255,13 @@ pub enum Request {
     /// world's datum): the lake it holds. With `through` (`[lat_deg,
     /// lon_deg]`): the shortest wall `height_m` high through there, and its
     /// lake. With neither: the places on the world whose river valleys hold
-    /// a wall that high best, up to `most` (default 6), each with its lake.
+    /// a wall that high best, up to `most` (default 6), each with its lake;
+    /// `near` (places, `[lat_deg, lon_deg]` each) keeps that to valleys
+    /// within `within_m` (default 30 km) of one of them.
     /// The water stands `freeboard_m` (default 3) under the wall's top, or
-    /// at the lowest gap it can leave by. Read only.
+    /// at the lowest gap it can leave by. With `storm`: what that
+    /// rain sends over the wall and how deep it stands down the valley, and
+    /// the same if the wall gives way (`flood`). Read only.
     #[op(
         heavy,
         reads,
@@ -3256,6 +3302,15 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         most: Option<u32>,
+        #[serde(default)]
+        #[ts(optional)]
+        near: Option<Vec<[f64; 2]>>,
+        #[serde(default)]
+        #[ts(optional)]
+        within_m: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        storm: Option<DamStorm>,
     },
     /// S5's descent scene: survey a world as `survey_surface` does (a
     /// `fixture`, or a `body` of an adopted `system` at `at_s`), judge the
@@ -3303,6 +3358,66 @@ pub enum Request {
             type = "{ name: string; rated_kg: number; radius_m: number; height_m?: number }"
         )]
         deck: Option<sse_nav::descent::Deck>,
+        /// The rough air on the way down (the weather column's bands, metres
+        /// above the site): the answer then has `ride`, how far the craft
+        /// rocks and how hard it is jolted at each telemetry line.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ from_m: number; to_m: number; turbulence: number }[]"
+        )]
+        rough: Option<Vec<sse_nav::descent::RoughAir>>,
+    },
+    /// LP1's climb, the landing's mirror: survey a world as `plan_descent`
+    /// does, stand `rocket` on a pad at `lat_deg`, `lon_deg` and fly it to
+    /// orbit through the world's own air. `rocket` is its stages in the order
+    /// they burn (`{stages, payload_kg, length_m, width_m, tapers}`), or
+    /// `{ship}`: a ship id or nav ship, flown as one stage on its own numbers.
+    /// The answer says whether it leaves the pad, whether it reaches orbit and
+    /// with what left, and holds the climb moment by moment and each dropped
+    /// stage's way down.
+    #[op(
+        heavy,
+        reads,
+        answers = "ascent_planned",
+        edge = "a survey as survey_surface (cached for the same world), one site read, and about 230 trial climbs at 0.25 s steps (about a second native)"
+    )]
+    PlanAscent {
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        body: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        options: Option<sse_surface::survey::SurveyOptions>,
+        #[serde(default)]
+        #[ts(optional)]
+        quick: Option<bool>,
+        #[ts(type = "unknown")]
+        rocket: serde_json::Value,
+        lat_deg: f64,
+        lon_deg: f64,
+        /// The way it heads, degrees east of north (default 90, east).
+        #[serde(default)]
+        #[ts(optional)]
+        heading_deg: Option<f64>,
+        /// The orbit's height above the world's mean radius, m (default the
+        /// lowest clear of the air).
+        #[serde(default)]
+        #[ts(optional)]
+        orbit_m: Option<f64>,
+        /// Height of the pad's table above the ground, m.
+        #[serde(default)]
+        #[ts(optional)]
+        pad_height_m: Option<f64>,
     },
     /// S2 to S7 in order for one world: a surface `fixture` (`Earth`,
     /// `Moon`, ...; no universe needed) or a `body` of an adopted `system`
@@ -3352,6 +3467,21 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         register: Option<bool>,
+        /// The climate (its zones, winds and warmth) as it is at another date
+        /// of its star's life; the four are `read_living_cover`'s. The ground
+        /// is today's, a dried sea's floor bare. Left out: as now.
+        #[serde(default)]
+        #[ts(optional)]
+        starlight: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        sea_left: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        air_left: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        steam_pa: Option<f64>,
     },
     /// The open universe's systems: every `<root>/sys:*` with facts, where it
     /// came from (`v3`, `formation` or `facts`), its name and adopt event.
@@ -4263,14 +4393,21 @@ pub enum Request {
     /// SD5: settings blocks by key as the packs in force have them (a pack's
     /// `provides.other.<key>`): the topmost loaded pack's, else the built-in
     /// one, so a campaign's pack reaches the screens. A key no pack carries is
-    /// left out of the answer.
+    /// left out of the answer. With `every` each key answers with a list
+    /// instead, the built-in block and then each pack's, bottom first, for
+    /// what packs add to rather than replace (a tech ladder's advances).
     #[op(
         trivial,
         reads,
         answers = "settings_are",
         edge = "copies the named blocks out of the loaded packs"
     )]
-    SettingsInForce { keys: Vec<String> },
+    SettingsInForce {
+        keys: Vec<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        every: Option<bool>,
+    },
     /// BM1: what a base on the ground needs of its people and its spot: the
     /// wall that holds its air, soil over the roof against radiation, power
     /// (sun or a reactor, and why), panels, night store, radiators and the
@@ -4356,6 +4493,13 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         fill: Option<String>,
+        /// What its dishes are for (BM7), ids of the rules' `radio.links`: who
+        /// it talks to and what it listens for. The answer's `links` say how
+        /// many dishes each takes and how wide; one whose distance is a share
+        /// of the world's own from its star needs the `world`.
+        #[serde(default)]
+        #[ts(optional, as = "Option<Vec<String>>")]
+        links: Vec<String>,
     },
     /// V8 flight log: write one entry of a construct's log on the record,
     /// written at `at_s` (the campaign clock). Give one of `piece` (sse-nav
@@ -5193,19 +5337,39 @@ pub enum Request {
         /// Where it sits on the carrier, measured from the two builds: its
         /// middle from the carrier's middle (`at_m`) and its axes `x`, `y` in the carrier's
         /// frame, and the way `out`. It is drawn there, and leaves from there.
+        /// With `come` it is not there at once (AT3): it comes in over
+        /// `over_s` from where it stood, in the carrier's frame as that stood
+        /// then, lines up `clear_m` before the port and goes straight in, and
+        /// takes up the carrier's own `turn` on the way.
         #[serde(default)]
         #[ts(
             optional,
-            type = "{ at_m: [number, number, number]; x: [number, number, number]; y: [number, number, number]; out: [number, number, number] }"
+            type = "{ at_m: [number, number, number]; x: [number, number, number]; y: [number, number, number]; out: [number, number, number]; come?: { at_m: [number, number, number]; x: [number, number, number]; y: [number, number, number]; clear_m: number; over_s: number; turn?: { hz: number; axis: [number, number, number] } } }"
         )]
-        berth: Option<sse_trigger::stand::Berth>,
-        /// The heading the compound's root takes if it holds none.
+        berth: Option<Box<sse_trigger::stand::Berth>>,
+        /// The heading the compound's root takes if it holds none, or if this one turns and its own does not.
         #[serde(default)]
         #[ts(
             optional,
-            type = "{ of: \"orbit\" | \"star\" | \"sky\"; x: [number, number, number]; y: [number, number, number] }"
+            type = "{ of: \"orbit\" | \"star\" | \"sky\"; x: [number, number, number]; y: [number, number, number]; turn?: { hz: number; axis: [number, number, number]; from_s: number; from_hz?: number; over_s?: number } }"
         )]
         heading: Option<sse_trigger::stand::Heading>,
+        /// AT3: how both are built and what a line between them would be made
+        /// of (as `line_construct` takes them). With these, one held by a
+        /// carrier that turns joins its turn: from the second it is there the
+        /// two go round the mass they share, with the turning they brought.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "Record<\"on\" | \"held\", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number; rooms_m?: [number, number, number][] }>"
+        )]
+        ends: Option<crate::flights::Ends>,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ name: string; strength_j_kg: number; kg_m: number }"
+        )]
+        made: Option<sse_nav::pair::Made>,
         /// CM2: write it `authored` when the flight logs have the two craft
         /// further apart than a capture allows (it is then made, with a note).
         #[serde(default)]
@@ -5258,12 +5422,99 @@ pub enum Request {
         system: Option<String>,
         at_s: i64,
     },
+    /// AT3: which way a free craft points, and how it turns. With `heading`
+    /// it points so, and does not turn unless `rpm` says; without it the
+    /// craft goes on from how it stands. `rpm` has it turning that fast
+    /// `over_s` seconds after `at_s`, about the line it turns about already,
+    /// or `axis` in its own frame, or else what is its orbit's pole as it
+    /// stands; `from_rpm` is what it turns at now where the record does not
+    /// say (a state of its design that turns).
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "system flights record",
+        answers = "construct_pointed",
+        edge = "one universe event"
+    )]
+    PointConstruct {
+        address: String,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ of: \"orbit\" | \"star\" | \"sky\"; x: [number, number, number]; y: [number, number, number] }"
+        )]
+        heading: Option<sse_trigger::stand::Heading>,
+        #[serde(default)]
+        #[ts(optional)]
+        rpm: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        from_rpm: Option<f64>,
+        #[serde(default)]
+        #[ts(optional, type = "[number, number, number]")]
+        axis: Option<[f64; 3]>,
+        #[serde(default)]
+        #[ts(optional)]
+        over_s: Option<f64>,
+        at_s: i64,
+    },
+    /// AT2: a word to the line between `address` and what carries it: `let_out_m`
+    /// of line out, or turning together at `rpm`, `over_s` seconds after
+    /// `at_s`. The two turn about the centre of mass they share, about the
+    /// pole of their orbit, and line let out while they turn slows them
+    /// (`sse.ship.pair_inertia` and its neighbours). `ends` gives both craft
+    /// as their builds have them, and is needed the first time; masses kept
+    /// on the record win over it. `made` is the line itself.
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "system flights record",
+        answers = "line_worked",
+        edge = "one universe event"
+    )]
+    LineConstruct {
+        address: String,
+        #[serde(default)]
+        #[ts(optional)]
+        let_out_m: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        rpm: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        over_s: Option<f64>,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "Record<\"on\" | \"held\", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number; rooms_m?: [number, number, number][] }>"
+        )]
+        ends: Option<crate::flights::Ends>,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ name: string; strength_j_kg: number; kg_m: number }"
+        )]
+        made: Option<sse_nav::pair::Made>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<sse_nav::NavSystem>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        at_s: i64,
+    },
     /// CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`,
     /// across mounts that carry a `propellant` line (the two in one
     /// compound at that second). Moves the kept `fuel.propellant` (or
     /// `fuel.jump` with `tank: "jump"`) on both and, where both have one,
-    /// their `construct.mass`. Both tanks must have a kept level: a
-    /// level never set reads "full", which the kernel cannot put a number on.
+    /// their `construct.mass`. Each tank needs a kept level, or
+    /// `from_held_t`/`to_held_t`: a level never set reads "full", which the
+    /// kernel cannot put a number on by itself.
     #[op(
         trivial,
         writes,
@@ -5285,6 +5536,20 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         reason: Option<String>,
+        /// What `from` holds, in tonnes, where its record keeps no level yet
+        /// (a tank never set is full, and only its build says how much that is).
+        #[serde(default)]
+        #[ts(optional)]
+        from_held_t: Option<f64>,
+        /// The same for `to`.
+        #[serde(default)]
+        #[ts(optional)]
+        to_held_t: Option<f64>,
+        /// The game master's word that a hose was run (AT3): the two must be
+        /// held together, but a mount on the way need not name the line.
+        #[serde(default)]
+        #[ts(optional)]
+        authored: Option<bool>,
         at_s: i64,
     },
     /// CM5 part 2: the delta-v of a stack that drops each stage as it
@@ -5778,8 +6043,9 @@ pub enum Request {
         limit: Option<u32>,
     },
     /// Y2 (night sky design 4.3): the stars seen from a place at a time down
-    /// to a limiting magnitude. The observer is a star system's address, or
-    /// a galactic position in pc, or (neither) the Sun's radius. Each luminosity
+    /// to a limiting magnitude. The observer is a star system's address (a
+    /// campaign system sees from the star it was put at), or a galactic
+    /// position in pc, or (neither) the Sun's radius. Each luminosity
     /// class is walked through the count tree inside the distance where its
     /// brightest member reaches the limit; each star found gets band
     /// magnitudes through its own dust column and is kept when it reaches
@@ -6983,6 +7249,11 @@ pub enum Response {
         horizon_myr: f64,
         events: Vec<FateEvent>,
         snapshots: Vec<FateSnapshot>,
+        /// TP11: every world of the system at each snapshot, its light, warmth
+        /// and air; absent when the universe holds no record of them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<FateClimate>>", optional)]
+        climates: Vec<FateClimate>,
         work_units: u32,
     },
     /// `import_v3`: `facts` maps address to field to `{value, evidence}`;
@@ -7474,6 +7745,14 @@ pub enum Response {
         #[ts(type = "unknown")]
         descent: serde_json::Value,
     },
+    /// `plan_ascent`: `{body, label, source, at_s?, rocket, mass_kg, site,
+    /// air_at_pad, gravity_m_s2, radius_m, spin_m_s, heading_deg, hazards,
+    /// verdict (orbit, short-of-orbit, stays-on-the-pad), ascent (outcome,
+    /// events, telemetry, dropped)}`.
+    AscentPlanned {
+        #[ts(type = "unknown")]
+        ascent: serde_json::Value,
+    },
     /// `survey_surface`: `{body, label, source (fixture:<name>, formation, v3
     /// or facts), version, epoch_myr, at_s?, stages, envelope, deposit_kinds,
     /// climate?, air?, deposits?, deposits_total?, built?, built_kinds?, applied?, register? (with features_total),
@@ -7771,6 +8050,25 @@ pub enum Response {
         notes: Vec<String>,
         /// CM2: the flight-log entries written (the carrier's split or join event, the carried construct's piece).
         logged: Vec<String>,
+        event_id: String,
+        state_hash: String,
+    },
+    /// `point_construct`: the heading it now holds.
+    ConstructPointed {
+        address: String,
+        #[ts(type = "unknown")]
+        heading: serde_json::Value,
+        event_id: String,
+        state_hash: String,
+    },
+    /// `line_construct`: the pair's figures once the change is made: line out,
+    /// how far apart, turns a minute, what is felt aboard each, and the pull
+    /// on the line beside the most it can hold.
+    LineWorked {
+        address: String,
+        #[ts(type = "unknown")]
+        figures: serde_json::Value,
+        notes: Vec<String>,
         event_id: String,
         state_hash: String,
     },
@@ -8391,7 +8689,8 @@ pub enum Response {
         #[ts(type = "unknown")]
         local: serde_json::Value,
     },
-    /// `sky_from_here`: `{galaxy, observer {address?, xyz_pc}, t_myr, frame,
+    /// `sky_from_here`: `{galaxy, observer {address?, star?, xyz_pc}, t_myr,
+    /// frame,
     /// limit_mag, band, bands, cone?, stars: [{address, pinned, class,
     /// distance_pc, light_time_yr, l_deg, b_deg, dir, a_v, teff_k,
     /// luminosity_lsun, phase, double, components: [{teff_k, radius_m}],
@@ -8651,6 +8950,7 @@ pub struct FateEvent {
 
 /// BV4: a look-ahead's star, planets and steps are the time crate's own
 /// shapes, one type from the ageing run to the screen.
+pub use crate::world_date::FateClimate;
 pub use sse_time::epoch::{PlanetNow as FatePlanet, Snapshot as FateSnapshot, StarNow as FateStar};
 
 /// A pack stack change recorded in the open universe.

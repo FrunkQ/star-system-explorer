@@ -92,7 +92,9 @@ export function packIntros(packs: readonly unknown[], built: ReadonlySet<string>
 }
 
 /** The cards in a pack's postcard sets (`sse.postcards/1` documents), counted. */
+/** How many postcards a pack tells people of: one hidden from the store is left out. */
 function postcardCount(sets: unknown): number {
   if (!Array.isArray(sets)) return 0;
-  return sets.reduce((n: number, x) => n + (x && typeof x === "object" && Array.isArray((x as { cards?: unknown }).cards) ? (x as { cards: unknown[] }).cards.length : 0), 0);
+  const told = (c: unknown) => (c as { bookmark?: { gm_only?: unknown } } | null)?.bookmark?.gm_only !== true;
+  return sets.reduce((n: number, x) => n + (x && typeof x === "object" && Array.isArray((x as { cards?: unknown }).cards) ? (x as { cards: unknown[] }).cards.filter(told).length : 0), 0);
 }

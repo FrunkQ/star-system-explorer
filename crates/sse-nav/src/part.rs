@@ -252,6 +252,9 @@ pub struct Solid {
     /// "dark" glass and openings, "trim" frames and legs: presentation only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tone: Option<String>,
+    /// Lit as one rounded skin, not as flat walls: presentation only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub smooth: bool,
     pub stations: Vec<Station>,
 }
 
@@ -469,6 +472,10 @@ pub struct Part {
     /// How it moves, and its poses (YD19).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub motion: Option<Motion>,
+    /// Whether an engine's own fuel or a lining keeps its bell cool, so that
+    /// it does not glow (TV12). Unsaid, one that burns its fuel is cooled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cooled: Option<bool>,
     /// `fuel`, `electric`, or a named source for a fictional drive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub energy_from: Option<String>,

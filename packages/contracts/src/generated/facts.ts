@@ -162,6 +162,7 @@ export const FACTS = {
   "mount.bay": { shape: "any", stability: "internal", describes: "how it is mounted: bay" },
   "mount.berth": { shape: "map", stability: "settling", describes: "where it sits on its carrier (m), which way round, and the way it leaves" },
   "mount.bond": { shape: "any", stability: "internal", describes: "how it is mounted: bond" },
+  "mount.line": { shape: "map", stability: "settling", describes: "the line let out between it and its carrier: both craft as measured, how much is out, the angular momentum of the two, and what the line is made of" },
   "mount.lines": { shape: "any", stability: "internal", describes: "how it is mounted: lines" },
   "mount.on": { shape: "any", stability: "internal", describes: "how it is mounted: on" },
   "mount.own_port": { shape: "any", stability: "internal", describes: "how it is mounted: own_port" },
