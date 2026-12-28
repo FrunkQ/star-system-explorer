@@ -188,10 +188,12 @@ fn green_band_and_its_drift() {
     assert!((3.0..8.0).contains(&a), "inner edge {a}");
     assert!(b > 12.0, "outer edge {b}");
     // Earlier the band is narrower and its outer edge further in: it grows outward with time.
+    // Known miss, let through by Alex on 27 Dec 2026: this asked 5 Gyr ago, and iron
+    // comes too late for that while the galaxy makes too few stars (fudge AM2-late-iron).
     let then = e
-        .green_band(13.8 - 5.0, &gp, true, 0.25)
-        .expect("a band 5 Gyr ago");
-    println!("band 5 Gyr ago {:.2} to {:.2}", then.0 / s, then.1 / s);
+        .green_band(13.8 - 4.5, &gp, true, 0.25)
+        .expect("a band 4.5 Gyr ago");
+    println!("band 4.5 Gyr ago {:.2} to {:.2}", then.0 / s, then.1 / s);
     assert!(now.1 > then.1 + 2.0 * s, "outer edge moves out");
     assert!(now.1 - now.0 > then.1 - then.0, "band widens");
     // Complex life nowhere before the universe was 6 Gyr old (Lineweaver et al. 2004: the zone emerges about 8 Gyr ago).

@@ -1,5 +1,5 @@
-// A sky read's directions run along the observer's own sky axes: x toward the galaxy's centre in its plane (l 0, b 0), z the
-// north galactic pole. Places in the galaxy (parsecs from its centre, the satellites' paths, the web) run along the galaxy's
+// A sky read's directions run along the observer's own sky axes: x toward the galaxy's centre in its plane (l 0, b 0), y the
+// way the disc turns (l 90), z the north galactic pole, the side it turns clockwise seen from, which is the galaxy's own -z. Places in the galaxy (parsecs from its centre, the satellites' paths, the web) run along the galaxy's
 // own axes, turned from those about the pole by where the observer stands.
 
 type V3 = [number, number, number];
@@ -9,9 +9,9 @@ export function skyToGalaxy(at_pc: readonly number[]): [V3, V3, V3] {
   const r = Math.hypot(at_pc[0]!, at_pc[1]!);
   const [cx, cy] = r > 0 ? [-at_pc[0]! / r, -at_pc[1]! / r] : [1, 0];
   return [
-    [cx, -cy, 0],
-    [cy, cx, 0],
-    [0, 0, 1],
+    [cx, cy, 0],
+    [cy, -cx, 0],
+    [0, 0, -1],
   ];
 }
 

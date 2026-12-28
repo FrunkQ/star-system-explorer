@@ -116,6 +116,9 @@ Status key: verified = source read and it matches; verified-derivation = textboo
 | base-place pack: optical_depth | "rough" fit k 0.836, n 1.13 | grey greenhouse | placeholder (self-declared) | |
 | sse-place/src/lib.rs:240-241 | teq = (L(1-A)/(16 pi sigma a^2))^(1/4); tsurf = teq(1 + 0.75 tau)^(1/4) | | textbook | |
 | history.rs:478-541 | Hurley, Pols & Tout 2000; Tout 1996; Cummings 2018; Duchene & Kraus 2013; Raghavan 2010 | evidence strings only | out of scope (stars agent) | |
+| scoreboard_tests.rs | Dressing & Charbonneau 2015, ApJ 807, 45, doi:10.1088/0004-637x/807/1/45 | 2.5 +- 0.2 planets of 1 to 4 Earth radii within 200 days of an M dwarf; quotes Silburt et al. 2015 for Sun-like stars, 0.46 +- 0.03 at 20 to 200 days | verified | Passages read; Silburt itself not read. Printed beside our counts, gates nothing. |
+| scoreboard_tests.rs | Gillis, Cloutier & Pass 2026, AJ 171, 317, doi:10.3847/1538-3881/ae5810 | 1.10 +- 0.16 planets over 1 Earth radius within 30 days of a mid-to-late M dwarf | unverified | Abstract only. Printed, gates nothing. |
+| scoreboard_tests.rs | Pfalzner & Dincer 2024, ApJ 963, 122, doi:10.3847/1538-4357/ad1bef; Pfalzner et al. 2026, ApJ 1003, 119, doi:10.3847/1538-4357/ae63c8 | median disc lifetimes 7.45 Myr (low-mass stars) and 4.93 Myr (1 to 3 solar masses) | verified | Passages read. Printed, gates nothing. |
 | scenario.rs:106; F6.md:28 | McDonough 2003, Treatise on Geochemistry 2, 547: bulk carbon 730 ppm | Earth carbon | from memory | |
 | pins.rs:69-74 | (none) MATCH_LIMIT 9, CLEAR_HILL 8 | | placeholder (no source) | see fudges |
 | F1.md:34-35 | Garaud & Lin 2007; Oka, Nakamoto & Ida 2011 (water line near 2.8 AU at 1e-8) | test band 1.5 to 4 AU | from memory; incomplete refs | Garaud & Lin 2007, ApJ 654, 606; Oka, Nakamoto & Ida 2011, ApJ 738, 141. |

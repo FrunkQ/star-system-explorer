@@ -1,71 +1,71 @@
 {
   "after": {
-    "black_hole": 46369619.00080293,
-    "bulge_fraction": 0.4934620177123484,
-    "exposure_digest": "af65bb47bbb01b74a7f9e2c65dc24d179293db266cd1e980312fb59e9947184e",
-    "galaxy_digest": "67517d20898c4b83472c7bbc59d9faded7034dc8c0d26639e81ca8713c5eea8c",
-    "harmful": 6,
+    "black_hole": 43207285.16151902,
+    "bulge_fraction": 0.4906871588269204,
+    "exposure_digest": "4a2d69b2f9550ce7a9f640cd23ed7886039662815b031e5587f7ceb8b20e7dc2",
+    "galaxy_digest": "1da686393378ede2f51bda2e992fc75fce969ebc636b04fcf1eada3fe59649bd",
+    "harmful": 2,
     "hits": {
       "active_nucleus": 1,
       "arm_entry": 7,
       "arm_exit": 7,
-      "core_collapse": 215,
-      "encounter": 270,
-      "gamma_ray_burst": 3,
+      "core_collapse": 245,
+      "encounter": 201,
+      "gamma_ray_burst": 1,
       "merger": 1,
-      "type_ia": 19
-    },
-    "morphology": "barred",
-    "sfr": 2.155978156734485,
-    "showers": 84,
-    "stars": 28922576584.811787
-  },
-  "before": {
-    "black_hole": 27946475.97215179,
-    "bulge_fraction": 0.24009397224441165,
-    "exposure_digest": "01bff5497e856f5d6a6f7dc7f6a1ae24e808b8b8e20ba23bce2dde8dc80eef9d",
-    "galaxy_digest": "805d1df7c6363d2c2f287f2f543639732f10d3a7db02c735ccf8f948025cb6a0",
-    "harmful": 6,
-    "hits": {
-      "arm_entry": 11,
-      "arm_exit": 11,
-      "core_collapse": 258,
-      "encounter": 278,
-      "gamma_ray_burst": 3,
       "type_ia": 20
     },
     "morphology": "barred",
-    "sfr": 2.8173067434670322,
-    "showers": 87,
-    "stars": 28855879783.086655
+    "sfr": 2.2795855025142915,
+    "showers": 61,
+    "stars": 29637578225.91938
+  },
+  "before": {
+    "black_hole": 27749313.099887125,
+    "bulge_fraction": 0.24691017714988817,
+    "exposure_digest": "72d89a3ffd78eb79785e0a025a49503b8a402200ae5989bae49fc47a3879e302",
+    "galaxy_digest": "6663fedc6888cb841d799ac2a3a1e4e225db7a6813cfc3289abc8c57544ebade",
+    "harmful": 2,
+    "hits": {
+      "arm_entry": 12,
+      "arm_exit": 12,
+      "core_collapse": 272,
+      "encounter": 206,
+      "gamma_ray_burst": 1,
+      "type_ia": 16
+    },
+    "morphology": "barred",
+    "sfr": 2.8804867358492094,
+    "showers": 63,
+    "stars": 29515372518.759285
   },
   "changes": [
     {
       "curve": "stars",
-      "max_change": 0.13329508235887472
+      "max_change": 0.12174292637388244
     },
     {
       "curve": "bulge_fraction",
-      "max_change": 2.5586778511224644
+      "max_change": 2.2602390089065616
     },
     {
       "curve": "gas",
-      "max_change": 0.2471526659992566
+      "max_change": 0.24507693358823202
     },
     {
       "curve": "sfr",
-      "max_change": 0.3582040382170803
+      "max_change": 0.34395021204682863
     },
     {
       "curve": "z_gas",
-      "max_change": 0.0535749114583162
+      "max_change": 0.04796092145592052
     },
     {
       "curve": "black_hole",
-      "max_change": 1.0694601794257697
+      "max_change": 0.9228635970983781
     }
   ],
-  "chronicle_head": "005edb5755cb7ea56c5768d8c9ccf029cea43ec13c82f43f245795c468350dc5",
+  "chronicle_head": "d9a7234a84278cbc7c08377d33c4d5eb7a8b7cfeb9b257b628e8c3968db3dc95",
   "edit_from_gyr": 9.0,
   "edits": [
     {

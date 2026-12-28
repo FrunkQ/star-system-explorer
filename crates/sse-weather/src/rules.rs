@@ -269,6 +269,54 @@ impl RuleBlock {
         cell
     }
 
+    /// Where a cloud's underside is. The lowest layer starts at the ground, but the cloud in it only where rising air
+    /// has cooled enough to drop its vapour, whatever the vapour is; air already that damp at the ground is fog.
+    pub fn cloud_base_m(
+        &self,
+        c: &Conditions,
+        p: &Prepared,
+        lat: f64,
+        offset_k: f64,
+        l: &Layer,
+    ) -> f64 {
+        if p.cond.as_ref().is_none_or(|x| x.substance != l.condensate) {
+            return l.base_m;
+        }
+        const STEPS: usize = 64;
+        let step = (l.top_m - l.base_m) / STEPS as f64;
+        let wet = |i: usize| {
+            let z = l.base_m + step * i as f64;
+            formations::lifted_saturates(&self.settings, c, p, lat, offset_k, z)
+        };
+        // Rising air only cools, so once its vapour drops it stays so: the first wet step is found by halving.
+        let (mut lo, mut hi) = (0, STEPS);
+        while lo < hi {
+            let mid = (lo + hi) / 2;
+            if wet(mid) {
+                hi = mid;
+            } else {
+                lo = mid + 1;
+            }
+        }
+        if lo == STEPS {
+            l.base_m
+        } else {
+            l.base_m + step * lo as f64
+        }
+    }
+
+    /// A cell as a picture of the world reads it: its clouds from their own bases, as a place's card gives them, and
+    /// not from the bottom of the slice of air they stand in.
+    fn drawn_cell(&self, c: &Conditions, p: &Prepared, mut cell: Cell) -> Cell {
+        for k in 0..cell.layers.len() {
+            if cell.layers[k].cloud_cover > 0.0 {
+                cell.layers[k].base_m =
+                    self.cloud_base_m(c, p, cell.lat_deg, cell.temp_offset_k, &cell.layers[k]);
+            }
+        }
+        cell
+    }
+
     /// The field over a tile, reading the ground when it is known.
     pub fn field_with(
         &self,
@@ -294,7 +342,8 @@ impl RuleBlock {
             .into_iter()
             .map(|d| {
                 let (lat, lon) = lat_lon(d);
-                self.cell_at(c, &p, date, &systems, terrain, lat, lon)
+                let cell = self.cell_at(c, &p, date, &systems, terrain, lat, lon);
+                self.drawn_cell(c, &p, cell)
             })
             .collect();
         FieldTile { key, n, cells }
@@ -415,6 +464,7 @@ impl RuleBlock {
         half_km: f64,
         n: u32,
         pins: &[Pin],
+        terrain: Option<&dyn Terrain>,
     ) -> FieldPatch {
         let p = self.prepare(c, date);
         let dirs: Vec<[f64; 3]> = (0..n)
@@ -439,7 +489,8 @@ impl RuleBlock {
             dirs.into_iter()
                 .map(|d| {
                     let (lat, lon) = lat_lon(d);
-                    self.cell_at(c, &p, date, &systems, None, lat, lon)
+                    let cell = self.cell_at(c, &p, date, &systems, terrain, lat, lon);
+                    self.drawn_cell(c, &p, cell)
                 })
                 .collect()
         };

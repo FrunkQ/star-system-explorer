@@ -172,21 +172,12 @@ pub struct Turning {
 }
 
 impl Turning {
-    /// How much the hot gas turns per mass (kpc km/s) at each date, the way
-    /// the gas in the disc goes round: what cools at a slant settles into the
-    /// disc's plane, and the part of its turning across it cancels out.
+    /// How much gas that cools onto the disc turns per mass (kpc km/s) at
+    /// each date (`landing::Laws::cools`).
     // plumbing: reads the rows.
     pub fn hot_turns(&self) -> Vec<(f64, f64)> {
-        let msun = |r: &Row| r.pools[HOT][0].max(1) as f64 * crate::accounts::UNIT_MSUN;
-        let each = |r: &Row| {
-            let (hot, gas) = (&r.pools[HOT], &r.pools[GAS]);
-            let along: f64 = (1..4).map(|q| hot[q] as f64 * gas[q] as f64).sum();
-            let whole = match turn_of(gas) {
-                0.0 => turn_of(hot),
-                g => (along / g).max(0.0),
-            };
-            whole * UNIT_TURN / msun(r)
-        };
+        let laws = crate::landing::Laws::held();
+        let each = |r: &Row| laws.cools(each_turns(&r.pools[HOT]));
         self.rows.iter().map(|r| (r.t, each(r))).collect()
     }
 }
@@ -195,6 +186,11 @@ impl Turning {
 // plumbing: Pythagoras.
 fn size(v: [f64; 3]) -> f64 {
     m::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+}
+
+/// How much matter turns per mass, kpc km/s.
+fn each_turns(h: &Held) -> f64 {
+    turn_of(h) * UNIT_TURN / (h[0].max(1) as f64 * crate::accounts::UNIT_MSUN)
 }
 
 /// The size of a pool's turning, units.
@@ -367,6 +363,7 @@ fn keep(
     write: bool,
 ) -> Result<(Turning, Option<Books>), String> {
     let laws = Laws::new();
+    let discs = crate::landing::Laws::held();
     let none = Moves::default();
     let moves = fed.galaxy.assembled.as_ref().map_or(&none, |a| &a.moves);
     let gas_share = c.p.omega_b / c.p.omega_m;
@@ -592,7 +589,7 @@ fn keep(
                         ledger.post(t, "loose", WEB, BULGE, [n(6, msun), 0, 0, 0]);
                         continue;
                     }
-                    Way::FallsBack => ("return", OUT, GAS, n(0, msun)),
+                    Way::FallsBack => ("return", OUT, HOT, n(0, msun)),
                     Way::Cools => ("cool", HOT, GAS, n(1, msun)),
                     Way::Forms => ("form", GAS, DISC, n(2, msun)),
                     Way::Blown => ("wind", GAS, OUT, n(3, msun)),
@@ -600,6 +597,18 @@ fn keep(
                     Way::Stirred => ("stir", DISC, BULGE, n(4, msun)),
                     Way::Bursts => ("form", GAS, BULGE, n(5, msun)),
                     Way::Spent => ("shed", GAS, HOT, n(7, msun)),
+                };
+                // What cools keeps only part of its turning; the hot gas it
+                // leaves keeps the rest.
+                let over = if matches!(way, Way::Cools) {
+                    let hot = each_turns(&ledger.held[HOT]);
+                    if hot > 0.0 {
+                        discs.cools(hot) / hot
+                    } else {
+                        1.0
+                    }
+                } else {
+                    over
                 };
                 ledger.hand_turning(t, flow, from, to, n, over);
             }
