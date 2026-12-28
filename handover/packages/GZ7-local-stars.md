@@ -135,3 +135,16 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
 - By the widths alone the star left in a quarter of a second, a jerk after slow and even seconds. Where the last screen can
   only show the world up close, the two now take turns over the fade by time (`TURNS`, `turnsAt`, `starSlides`): the star goes
   off to its true side in about a second, with a soft start and stop, then the world comes in over 0.8 seconds.
+
+## After the graphics card's film of the merged zoom (28 Dec 2026)
+
+- **Blue balls again (13 to 18.5 s).** The clusters flown past never came apart into stars: every kind of near cloud waits
+  together when there is no room, and the wait had gone to 90 times. The room went to clouds that are not clusters. A ring
+  of the disc with too little young light for one cluster keeps it as a smooth patch, up to a kiloparsec wide at the rim, and
+  the patch was still marked "cluster", so hundreds of them asked to come apart, 300 times over. Such a patch is now left
+  unmarked (gas, for a ring's glow), and the wait is about 1.5 (`scatter` in `galaxy-light.ts`, test seen red). It showed only
+  once galaxies had many faint outer rings (AM2, AM4).
+- **The sky's turn stopped dead (27.85 s).** It was even to its last picture. It now starts and stops softly over a quarter
+  of its way (`softEnds`, `aimAt`, test seen red).
+- **The zoom not getting ready in the app's own universe** was seen on the PC only. The same build of main without a graphics
+  card gets ready and goes in the same universe. Open: the PC's comparison with an earlier build.

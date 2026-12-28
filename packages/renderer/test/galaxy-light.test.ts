@@ -88,6 +88,16 @@ test("young clusters are as wide as real ones, and those still in their dust are
   assert.ok(half(veils, 0.5) > 3 * half(clusters, 0.5));
 });
 
+test("light too faint for one cluster or knot is a smooth patch, and does not ask for a cluster's room", () => {
+  // A rim ring a millionth as bright as the disc: less than one cluster's worth.
+  const l = light().light;
+  const rim = { ...rings.at(-1)!, index: rings.length, inner_kpc: 16, outer_kpc: 20, young: part(2e28, [0.6, 0.8, 1]) } as GalaxyLightPart;
+  const c = galaxyLightCloud(chartOf([]), { ...l, children: [...l.children, rim] } as unknown as GalaxyLight);
+  const [knots, veils, clusters] = [1, 2, 3].map((k) => [...c.soft!.glow[k]!.wide]);
+  // The widest real ones are nebulae of tens of parsecs; a patch of the rim is over a kiloparsec wide.
+  for (const [name, wide] of Object.entries({ knots, veils, clusters })) assert.ok(Math.max(...wide!) < 0.3, `${name}: ${Math.max(...wide!)} kpc`);
+});
+
 const DUST = { visible: [0.85, 1, 1.32], infrared: 0.12, ultraviolet: 1.6 } as const;
 const dusty = () => {
   const l = light().light;
