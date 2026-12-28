@@ -43,3 +43,6 @@ touchdown keeps off anything standing there. Once down one looks at it, up or do
 - A jetpack is the cheapest: thrust, mass, fuel and gravity have blocks already.
 - A drone needs a rotor's lift from the air's density; an ornithopter a flapping wing's, which no block gives.
 - All three need a height in the path the record keeps, which is on the ground today.
+
+A new thing is put down 60 m ahead, or nearer where that would be on the craft one came in (`putAhead` in `held-here.ts`): after a landing
+one stands about 66 m off, looking at the lander, and a vehicle put down there met its legs as it drove off.

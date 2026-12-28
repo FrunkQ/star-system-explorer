@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { bundlePack, type Json, type PartsPalette } from "../../packages/ui-contract/src/index.ts";
 import { craftModel } from "../../packages/renderer/src/index.ts";
-import { BESIDE_M, heldAcross, heldPlaces, stepNearer } from "../../packages/views/surface/src/held-here.ts";
+import { BESIDE_M, heldAcross, heldPlaces, putAhead, stepNearer } from "../../packages/views/surface/src/held-here.ts";
 
 const at = (p: string) => new URL(`../../store-packs/${p}`, import.meta.url);
 const json = (p: string) => JSON.parse(readFileSync(at(p), "utf8")) as Json;
@@ -54,6 +54,14 @@ test("each is drawn as what it is: the lander has both stages, what is left has 
 test("one steps from the craft towards what one came to see, never past it", () => {
   assert.equal(stepNearer(66, BESIDE_M), 66);
   assert.equal(stepNearer(66, 38), 19);
+});
+
+test("a thing put down goes ahead of the visitor, but not onto the craft they came in", () => {
+  assert.equal(putAhead({ x: 0, y: 0, yaw: 0 }, null), 60);
+  const from = { x: 66, y: 0, yaw: Math.PI };
+  const at = 66 - putAhead(from, { x: 0, y: 0, reach_m: 5 });
+  assert.ok(at >= 30 && at <= 46, `${at} m from the lander`);
+  assert.equal(putAhead({ ...from, yaw: 0 }, { x: 0, y: 0, reach_m: 5 }), 60, "looking away from it, as far as ever");
 });
 
 test("a lander's own size is known, so a visitor is set down near enough to see it", () => {

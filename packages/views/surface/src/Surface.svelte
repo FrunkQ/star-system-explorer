@@ -40,7 +40,7 @@
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead, type Overhead, whoLanded } from "./built-here.ts";
-  import { BESIDE_M, besideSpot, stepNearer, heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace, heldAcross } from "./held-here.ts";
+  import { BESIDE_M, besideSpot, stepNearer, putAhead, heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace, heldAcross } from "./held-here.ts";
   import { onTheGround, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
   import { between, Drive, driveEye, drovePiece, standOf, toldDrive, tracksFor, type DrivePose } from "./driving.ts";
   import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
@@ -4162,12 +4162,13 @@
   }
   function putHere() {
     if (!subject || !world || !site) return;
-    const d = localToDir(siteFrame(site.lat, site.lon), walk.x + PUT_AHEAD_M * Math.cos(walk.yaw), walk.y + PUT_AHEAD_M * Math.sin(walk.yaw), world.radius_m);
+    const craft = touched?.rest.at_m;
+    const ahead = putAhead(walk, craft ? { x: craft[0], y: craft[1], reach_m: landerReach } : null);
+    const d = localToDir(siteFrame(site.lat, site.lon), walk.x + ahead * Math.cos(walk.yaw), walk.y + ahead * Math.sin(walk.yaw), world.radius_m);
     // To about a decimetre: what a person would read and type.
     const deg = (rad: number) => Math.round((rad * 180e6) / Math.PI) / 1e6;
     ctx?.putOnGround?.({ world: subject.address, lat_deg: deg(Math.asin(Math.max(-1, Math.min(1, d[2])))), lon_deg: deg(Math.atan2(d[1], d[0])) });
   }
-  const PUT_AHEAD_M = 60;
   /** Put something at the spot chosen on the map, before going down to it: a pad there is what the landing comes down on. */
   const putAtSite = () => void (subject && site && ctx?.putOnGround?.({ world: subject.address, lat_deg: site.lat, lon_deg: site.lon }));
   /** Go there on the ground: the one "go to this place" command (the way down's ground arrival), standing at eye height, no descent. */

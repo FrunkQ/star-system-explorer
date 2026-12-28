@@ -44,6 +44,20 @@ export function besideSpot(p: Pick<HeldPlace, "lat_deg" | "lon_deg" | "beside_de
   return { lat: p.lat_deg + off * Math.cos(a), lon: p.lon_deg + (off * Math.sin(a)) / Math.max(1e-6, Math.cos((p.lat_deg * Math.PI) / 180)) };
 }
 
+/** How far ahead of a visitor a new thing is put down, m. */
+export const PUT_AHEAD_M = 60;
+/** Room left between the craft one came in and a thing put down, m: a vehicle's length and space to drive off. */
+const PUT_CLEAR_M = 25;
+/** How far ahead a new thing goes, m: the usual way, or short of the craft one came in where that is what is ahead.
+ * Where nowhere nearer is clear of it either, the usual way. */
+export function putAhead(from: { x: number; y: number; yaw: number }, craft: { x: number; y: number; reach_m: number } | null): number {
+  if (!craft) return PUT_AHEAD_M;
+  for (let d = PUT_AHEAD_M; d >= 20; d -= 5) {
+    if (Math.hypot(from.x + d * Math.cos(from.yaw) - craft.x, from.y + d * Math.sin(from.yaw) - craft.y) >= craft.reach_m + PUT_CLEAR_M) return d;
+  }
+  return PUT_AHEAD_M;
+}
+
 /** How far from the craft one steps towards what one came to see, `off_m` away: clear of the craft (`back_m`), but never past the thing. */
 export const stepNearer = (back_m: number, off_m: number): number => Math.min(back_m, off_m / 2);
 
