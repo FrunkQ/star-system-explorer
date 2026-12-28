@@ -1050,6 +1050,8 @@ pub mod mixture_density {
     pub const IRON: f64 = 7874.0;
     /// graphite (nist-srd126-t1).
     pub const GRAPHITE: f64 = 1700.0;
+    /// alumina (nist-janaf).
+    pub const ALUMINA: f64 = 3990.0;
     /// stainless-304l (kim1975).
     pub const STAINLESS_304L: f64 = 7894.0;
     /// titan-tholin (fudge-register).
@@ -1086,6 +1088,22 @@ pub mod mixture_yield_strength {
 pub mod mixture_thermal_conductivity {
     /// crust-rock (turcotte2014).
     pub const CRUST_ROCK: f64 = 2.5;
+}
+
+/// Heat capacity, J/kg/K, by mixture (the sheet's mixtures).
+pub mod mixture_heat_capacity {
+    /// dry-air (wallace-hobbs2006).
+    pub const DRY_AIR: f64 = 1004.0;
+    /// giant-air (nist-webbook).
+    pub const GIANT_AIR: f64 = 12000.0;
+    /// mantle-rock (turcotte2014).
+    pub const MANTLE_ROCK: f64 = 1200.0;
+    /// venus-air (nist-webbook).
+    pub const VENUS_AIR: f64 = 1100.0;
+    /// mars-air (nist-webbook).
+    pub const MARS_AIR: f64 = 750.0;
+    /// titan-air (nist-webbook).
+    pub const TITAN_AIR: f64 = 1040.0;
 }
 
 /// Each unit's factor to SI, by unit id (the sheet's units table).

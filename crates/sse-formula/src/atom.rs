@@ -153,8 +153,12 @@ enum From {
 /// (`sheet/h2o/conductivity_solid`: ice's fit k = a / T, its a in W/m).
 pub fn sheet_row(row: &str) -> Option<f64> {
     let id = row.strip_prefix("sheet/")?;
-    use sse_core::sheet::{conductivity_solid, ALL};
-    let materials = [("h2o/conductivity_solid", conductivity_solid::H2O[0])];
+    use sse_core::sheet::{conductivity_solid, mixture_heat_capacity, molar_mass, ALL};
+    let materials = [
+        ("h2o/conductivity_solid", conductivity_solid::H2O[0]),
+        ("h2o/molar_mass", molar_mass::H2O),
+        ("dry-air/heat_capacity", mixture_heat_capacity::DRY_AIR),
+    ];
     ALL.iter()
         .chain(&materials)
         .find(|(k, _)| *k == id)

@@ -353,9 +353,11 @@ fn earth_gravity() -> f64 {
 fn earth_upper_air() -> f64 {
     216.65
 }
-/// Dry air, kg/mol (US Standard Atmosphere 1976).
+/// Dry air, kg/mol, from what the sheet says it is made of.
 fn earth_air() -> f64 {
-    0.028_964_4
+    sse_physics::sheet_with("mixtures")
+        .gas_molar_mass_kg_mol("dry-air")
+        .expect("a sheet row")
 }
 
 impl Default for AirParams {

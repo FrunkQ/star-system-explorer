@@ -93,7 +93,7 @@ const G: f64 = sse_core::sheet::G;
 const AU_M: f64 = sse_core::sheet::AU;
 const L_SUN_W: f64 = sse_core::sheet::L_SUN;
 const MYR_S: f64 = 1e6 * sse_core::sheet::YR_JULIAN;
-const GYR_S: f64 = 1e3 * MYR_S;
+const GYR_S: f64 = 1e9 * sse_core::sheet::YR_JULIAN;
 /// Earth's ocean mass, kg.
 pub const EARTH_OCEAN_KG: f64 = sse_core::sheet::M_OCEAN_EARTH;
 
