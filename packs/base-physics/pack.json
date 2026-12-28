@@ -9819,7 +9819,7 @@
                 "curious": "A little carbon dioxide warms a lot, and a lot more warms only a little more: its favourite colours of heat are already caught.",
                 "science": "Each gas's bands saturate, so its depth grows as a small power of its column times the pressure. Methane's band is far too blue to matter in the cold, so its share goes by how much of the ground's heat glows there. Thick dry carbon dioxide fills the gaps between, as column times pressure. Under a sea the wet air above holds the gaps open."
               },
-              "formula": "b = max(p, 0) / p0 / u0\nglow = (Tq / T) ^ 4 * expm1(Tm / Tq) / expm1(Tm / T)\ntau = kc * (uc * b) ^ n + kw * (uw * b) ^ n + km * glow * (um * b) ^ n + kd * uc * b * dry",
+              "formula": "b = max(p, 0) / p0 / u0\nx = min(Tm / T, 32)\ny = Tm / Tq\nglow = (x / y) ^ 4 * expm1(y) / expm1(x)\ntau = kc * (uc * b) ^ n + kw * (uw * b) ^ n + km * glow * (um * b) ^ n + kd * uc * b * dry",
               "inputs": {
                 "T": {
                   "kind": "planet.surface_temperature",
@@ -37488,7 +37488,7 @@
                 "curious": "A cold world glows in colours far redder than any eye sees.",
                 "science": "Planck's law per step in the logarithm of wavelength. Added up from long wavelengths and divided by the whole, it is the share of a glow redder than a colour."
               },
-              "formula": "x = h * c / (l * k * T)\nb = x ^ 4 / expm1(x)",
+              "formula": "x = min(h * c / (l * k * T), 32 * 20)\nb = x ^ 4 / expm1(x)",
               "inputs": {
                 "T": {
                   "kind": "planet.surface_temperature",

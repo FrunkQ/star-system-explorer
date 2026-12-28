@@ -3080,7 +3080,7 @@
    "shown": "τ = Σ k (u p)^n + collisions",
    "equation": {
     "name": "How opaque each gas makes an air to heat",
-    "formula": "b = max(p, 0) / p0 / u0\nglow = (Tq / T) ^ 4 * expm1(Tm / Tq) / expm1(Tm / T)\ntau = kc * (uc * b) ^ n + kw * (uw * b) ^ n + km * glow * (um * b) ^ n + kd * uc * b * dry",
+    "formula": "b = max(p, 0) / p0 / u0\nx = min(Tm / T, 32)\ny = Tm / Tq\nglow = (x / y) ^ 4 * expm1(y) / expm1(x)\ntau = kc * (uc * b) ^ n + kw * (uw * b) ^ n + km * glow * (um * b) ^ n + kd * uc * b * dry",
     "inputs": {
      "uc": {
       "kind": "atmosphere.column_mass",

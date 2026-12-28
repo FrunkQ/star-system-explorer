@@ -1242,7 +1242,7 @@
    "shown": "b = x⁴ / (eˣ − 1), x = h c / (λ k T)",
    "equation": {
     "name": "In what colours a warm thing glows",
-    "formula": "x = h * c / (l * k * T)\nb = x ^ 4 / expm1(x)",
+    "formula": "x = min(h * c / (l * k * T), 32 * 20)\nb = x ^ 4 / expm1(x)",
     "inputs": {
      "l": {
       "kind": "gas.wavelength",

@@ -179,7 +179,13 @@ fn a_gm_factor_on_bare_warmth_reaches_a_grown_system() {
             // starlight warms the world (no air's greenhouse, no own heat of
             // a giant).
             assert!(b > a, "{seed} {name}: {a} K -> {b} K");
-            assert!(*b <= factor * a + 1e-9 * a, "{seed} {name}: {a} K -> {b} K");
+            // Never past the factor, but where a sea gives a warmer air more
+            // vapour, which holds in more heat (AG1).
+            let wet = before["facts"][name]["hydrosphere.water_mass"].as_f64() > Some(0.0);
+            assert!(
+                wet || *b <= factor * a + 1e-9 * a,
+                "{seed} {name}: {a} K -> {b} K"
+            );
             if (b - factor * a).abs() < 1e-9 * a {
                 whole += 1;
             }
