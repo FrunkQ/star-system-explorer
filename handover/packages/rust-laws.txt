@@ -570,6 +570,7 @@ crates/sse-cosmos/src/measured.rs plumbing 3 grew 2026-12-27: stencil weights, l
 crates/sse-cosmos/src/near.rs plumbing 3 grew 2026-12-27: solves the orbit law for its phase and date; pairs haloes off; the laws are blocks
 crates/sse-cosmos/src/origin.rs plumbing 4 grew 2026-12-27: a place and a date from the ask; drift weighed by the stars made; the laws are blocks
 crates/sse-cosmos/src/pairs.rs plumbing 5
+crates/sse-cosmos/src/passing.rs plumbing 1 grew 2026-12-27: VS3, the rotation curve's speed laid along the disc
 crates/sse-cosmos/src/remains.rs plumbing 18 grew 2026-12-27: a strand's table given more rows where a straight line would miss
 crates/sse-cosmos/src/sky.rs plumbing 1 grew 2026-12-27: turns a place back by a speed over a radius times a time; the laws are blocks
 crates/sse-cosmos/src/star_tree.rs plumbing 2
@@ -599,6 +600,7 @@ crates/sse-kernel/src/galaxy_spin.rs plumbing 1 grew 2026-12-27: reads the kept 
 crates/sse-kernel/src/hop.rs plumbing 1 grew 2026-12-28: the flown path held against the height map, a comparison of two heights
 crates/sse-kernel/src/living.rs plumbing 1
 crates/sse-kernel/src/orbits.rs plumbing 1 grew 2026-12-27: the direction of a place on an ellipse, read off its two axes (geometry)
+crates/sse-kernel/src/sightings.rs plumbing 2 grew 2026-12-27: VS3, a star's direction and motion turned from the catalogue's axes to the sky's, and from those to the galaxy's
 crates/sse-kernel/src/survey.rs plumbing 1
 crates/sse-nav/src/ascent.rs plumbing 6 grew 2026-12-28: how fast a place on a turning ball goes, the way through its air and over its ground as a stage is let go (geometry), a round face's width, reading between table rows, and the search over trial climbs; every law of the climb is a block (sse.launch.*)
 crates/sse-nav/src/blast.rs plumbing 1 grew 2026-12-28: rings of ground added up over the last of the way down, and the one round dish that holds what they lost; every law of the blast is a block (sse.blast.*)

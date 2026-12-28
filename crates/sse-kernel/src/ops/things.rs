@@ -38,6 +38,9 @@ impl Kernel {
         for (f, v) in laid.facts.values().flatten() {
             check_fact(&names, f, v)?;
         }
+        for (a, row) in &laid.facts {
+            sightings::read(a, row).map_err(|e| err("bad_place", e))?;
+        }
         // Who holds each value now: the sheet (entered before), or the table.
         let mut held: BTreeMap<(&Address, &str), (Option<&Value>, bool)> = BTreeMap::new();
         let mut events: Vec<&sse_chronicle::Event> = u.chronicle.events().iter().collect();
@@ -117,7 +120,17 @@ impl Kernel {
             let ev = author::seal(body)?;
             let id = u.chronicle.append(ev);
             event_id = Some(id.map_err(|e| err("chronicle", format!("{e}")))?.hex());
+            // A star whose place is measured takes that place among the
+            // stars, in events of its own, so that the sheet entered again
+            // does not take it for a fact it has dropped.
+            let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+            let seen = sightings::of(&state, &root).map_err(|e| err("bad_place", e))?;
+            let chosen = crate::slot::slot_of(&state, &root).is_some_and(|(_, by)| by == "gm");
+            if seen.is_some() && !chosen {
+                self.place_systems(std::slice::from_ref(&root), None, true, None)?;
+            }
         }
+        let u = self.universe()?;
         Ok(Response::SheetEntered {
             system: root.to_string(),
             addresses: laid

@@ -241,6 +241,9 @@ mod ship_sums;
 mod ship_sums_tests;
 #[cfg(test)]
 mod ships_told_tests;
+mod sightings;
+#[cfg(test)]
+mod sightings_tests;
 mod sky;
 mod sky_deaths;
 mod sky_nebulae;
@@ -2493,6 +2496,21 @@ impl Kernel {
                         pins.retain(|p| Some(&p.address) != old.as_ref());
                     }
                     let a = slot::authored(&state, sys);
+                    // A measured star is laid where it was measured to be;
+                    // the drawn star it takes is only the one it stands for.
+                    let stated = match &chosen {
+                        Some(_) => None,
+                        None => sightings::stated(st, &state, sys, now_myr)
+                            .map_err(|e| err("bad_place", e))?,
+                    };
+                    let place = match &stated {
+                        Some(o) => {
+                            let sun = sse_cosmos::slot::suns_place(st, t);
+                            let (at, sun) = (st.to_grid(o.xyz(t), t), st.to_grid(sun, t));
+                            Some([at[0] - sun[0], at[1] - sun[1], at[2] - sun[2]])
+                        }
+                        None => slot::map_pc(&state, &root, sys),
+                    };
                     let found = match &chosen {
                         Some(c) => {
                             let d = st
@@ -2520,18 +2538,16 @@ impl Kernel {
                                 why: vec!["the GM's choice".into()],
                             })
                         }
-                        None => sse_cosmos::slot::find(
-                            st,
-                            t,
-                            slot::map_pc(&state, &root, sys),
-                            &pins,
-                            &a.wanted,
-                            &w.cp.slot,
-                        ),
+                        None => sse_cosmos::slot::find(st, t, place, &pins, &a.wanted, &w.cp.slot),
                     };
                     match found {
                         Ok(f) => {
-                            let (laid, over) = slot::lay_over(&f.star, &a, t / 1000.0);
+                            let (mut laid, mut over) = slot::lay_over(&f.star, &a, t / 1000.0);
+                            let measured = stated.is_some();
+                            if let Some(o) = stated {
+                                laid.orbit = o;
+                                over.push("orbit".into());
+                            }
                             pins.retain(|p| Some(&p.address) != old.as_ref());
                             pins.push(laid.clone());
                             plans.push(Ok(Plan {
@@ -2540,7 +2556,7 @@ impl Kernel {
                                 drawn: f.star,
                                 laid,
                                 over,
-                                by: f.by,
+                                by: if measured { sightings::BY.into() } else { f.by },
                                 fits: f.fits,
                                 why: f.why,
                                 distance_pc: f.distance_pc,

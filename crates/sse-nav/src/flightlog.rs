@@ -522,6 +522,10 @@ pub trait Ephemeris {
     fn name_of(&self, name: &str) -> String {
         name.to_string()
     }
+    /// What to call a whole system in words, by its address.
+    fn system_name(&self, address: &str) -> String {
+        drawn_star_name(address).unwrap_or_else(|| address.to_string())
+    }
 }
 
 /// When a planned leg leaves (TP2): the piece's start plus any wait for a
@@ -573,6 +577,22 @@ impl Ephemeris for NavSystem {
         }
         NavSystem::body(self, name).map_or_else(|| name.to_string(), |b| b.name.clone())
     }
+    fn system_name(&self, address: &str) -> String {
+        self.system_names
+            .get(address)
+            .cloned()
+            .or_else(|| drawn_star_name(address))
+            .unwrap_or_else(|| address.to_string())
+    }
+}
+
+/// A drawn star nobody has named, as the Stars screen calls it: "k76 in 694.0.0", its number and its star cell.
+fn drawn_star_name(address: &str) -> Option<String> {
+    let mut parts = address.rsplit('/');
+    let k = parts.next()?.strip_prefix("sys:f")?.split_once('k')?.1;
+    let cell = parts.next()?.strip_prefix("cell:")?;
+    let number = !k.is_empty() && k.bytes().all(|c| c.is_ascii_digit());
+    (number && cell.split('_').count() == 3).then(|| format!("k{k} in {}", cell.replace('_', ".")))
 }
 
 fn add(a: V3, b: V3) -> V3 {
@@ -822,10 +842,14 @@ impl FlightLog {
                 to,
             } => {
                 let words = match (from, to) {
-                    (Some(f), Some(t)) => {
-                        format!("adrift between the stars, on the way from {f} to {t}")
+                    (Some(f), Some(t)) => format!(
+                        "adrift between the stars, on the way from {} to {}",
+                        eph.system_name(f),
+                        eph.system_name(t)
+                    ),
+                    (Some(f), None) => {
+                        format!("adrift between the stars, out from {}", eph.system_name(f))
                     }
-                    (Some(f), None) => format!("adrift between the stars, out from {f}"),
                     _ => "adrift between the stars".into(),
                 };
                 let mut a = blank("adrift", None, words);

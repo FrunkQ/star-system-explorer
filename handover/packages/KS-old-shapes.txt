@@ -36,7 +36,7 @@ years crates/sse-cosmos/src/scenario.rs 22
 years crates/sse-cosmos/src/sky.rs 14
 years crates/sse-cosmos/src/slot.rs 18
 years crates/sse-cosmos/src/star_tree.rs 10
-years crates/sse-cosmos/src/stars.rs 14
+years crates/sse-cosmos/src/stars.rs 13
 years crates/sse-cosmos/src/web_light.rs 2
 years crates/sse-field/src/lib.rs 22
 years crates/sse-formation/src/accrete.rs 3

@@ -91,7 +91,7 @@ test("ships in orbit, one held by another, kept on a card and opened in another 
     const visit = async (kernel: typeof l, packs: never[]) => {
       const v = await Session.open(kernel.client, gmSeat(), { id: "visit", seed: "v" }, packs);
       assert.equal((await v.send({ kind: "set_values", edits: world(there), at_yr: 0, evidence: "authored" })).status, "applied");
-      const laid = await layShips(v, read, { system: there, worlds: new Map([["@n1", `${there}/body:w`]]), key: "card" });
+      const laid = await layShips(v, read, { system: there, worlds: new Map([["@n1", `${there}/body:w`]]), key: "fan.hail-mary.card-turning-together" });
       assert.ok(typeof laid !== "string", String(laid));
       return { v, laid };
     };

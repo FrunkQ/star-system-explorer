@@ -624,6 +624,9 @@ pub struct NavSystem {
     pub bodies: Vec<NavBody>,
     #[serde(default)]
     pub belts: Vec<Belt>,
+    /// The campaign's own systems by address, with their names: only for the words of a craft between the stars.
+    #[serde(skip)]
+    pub system_names: std::collections::BTreeMap<String, String>,
 }
 fn one() -> f64 {
     1.0

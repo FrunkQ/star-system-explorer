@@ -789,13 +789,22 @@ impl Kernel {
 
     pub(crate) fn star_cell(
         &mut self,
-        args::StarCell { cell, t_myr }: args::StarCell,
+        args::StarCell { cell, t_myr, own }: args::StarCell,
     ) -> Result<Response, Response> {
         let u = self.universe()?;
-        let pins = cosmos::star_pins(&u.chronicle.state_at(UniverseTime::seconds(i64::MAX)))?;
+        let mut state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+        let pins = cosmos::star_pins(&state)?;
         let elapsed = clock::elapsed_myr(&u.chronicle);
         let cell = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
-            cosmos::star_cell(st, cell, t_myr.unwrap_or(now + elapsed), &pins)
+            let t = t_myr.unwrap_or(now + elapsed);
+            let mut out = cosmos::star_cell(st, cell, t, &pins)?;
+            if own == Some(true) {
+                crate::withdraw::drop_withdrawn(&mut state.facts);
+                let stands = sightings::stands(st, &state, &u.root, now, t)
+                    .map_err(|e| err("bad_place", e))?;
+                out["own"] = stands.iter().map(sightings::Stand::json).collect();
+            }
+            Ok(out)
         })?;
         Ok(Response::StarCelled { cell })
     }

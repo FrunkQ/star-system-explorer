@@ -140,7 +140,9 @@ type Lays = Pick<ViewSession, "send" | "logFlight" | "designs" | "stack">;
  * begin again from now. Answers their addresses and, by name, those whose design is not to be had here.
  */
 export async function layShips(session: Lays, ships: ShipsOnCard, o: { system: string; worlds: ReadonlyMap<string, string>; key: string }): Promise<{ at: Map<string, string>; missing: { ship: string; name: string; design: string }[] } | string> {
-  const at = new Map(ships.list.map((s) => [s.id, `${o.system}/ship:@${o.key}-${s.id.slice(6)}`]));
+  // A pack's card is called "fan.hail-mary.card-spinning": an address takes only small letters, digits and "-", 48 at most.
+  const key = o.key.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(-40).replace(/^-+|-+$/g, "") || "card";
+  const at = new Map(ships.list.map((s) => [s.id, `${o.system}/ship:@${key}-${s.id.slice(6)}`]));
   const back = new Map([...o.worlds, ...at]);
   const missing: { ship: string; name: string; design: string }[] = [];
   const edits = ships.list.flatMap((s) => s.facts.map((f) => ({ address: at.get(s.id)!, field: f.field, value: renamed(f.value, back) })));

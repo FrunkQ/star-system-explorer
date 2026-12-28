@@ -2067,6 +2067,25 @@ pub(crate) fn ships_at(
     (ships, elsewhere, gathered, held_elsewhere, notes)
 }
 
+/// The names of the campaign's own systems, for the words of a craft between
+/// them; none are looked up while nothing has flown.
+fn system_names(u: &crate::Universe) -> BTreeMap<String, String> {
+    if flights::logged(u.record.events(), &u.root).is_empty() {
+        return BTreeMap::new();
+    }
+    let mut state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+    crate::withdraw::drop_withdrawn(&mut state.facts);
+    crate::adopt::systems_in(&state, &u.root)
+        .into_keys()
+        .filter_map(|s| {
+            Some((
+                s.to_string(),
+                crate::adopt::name_of(&state.facts, Some(&s))?,
+            ))
+        })
+        .collect()
+}
+
 impl crate::Kernel {
     /// The system a flight read is placed in, with a key for the caches:
     /// a NAV fixture, an inline nav system (never cached) or a universe system.
@@ -2078,7 +2097,8 @@ impl crate::Kernel {
     ) -> Result<(sse_nav::NavSystem, Option<String>), Response> {
         let u = self.universe()?;
         let w = crate::NavAsk::need(Some(&mut *u), fixture, nav, system, None)?;
-        let (s, _) = crate::nav::nav_system(w.source(Some(u), &[], false))?;
+        let (mut s, _) = crate::nav::nav_system(w.source(Some(u), &[], false))?;
+        s.system_names = system_names(u);
         let key = match &w {
             crate::NavAsk::Fixture(f) => Some(format!("fixture:{f}")),
             crate::NavAsk::Inline(_) => None,
@@ -2111,6 +2131,7 @@ impl crate::Kernel {
                     t0_s: 0.0,
                     bodies: vec![],
                     belts: vec![],
+                    system_names: system_names(self.universe()?),
                 },
                 Some("between-stars".into()),
             ));

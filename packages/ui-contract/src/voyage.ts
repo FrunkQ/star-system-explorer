@@ -143,6 +143,16 @@ export interface StarCell {
   t_myr: number;
   cell_pc: number;
   systems: StarCellSystem[];
+  /** The campaign's own systems that have a place among the stars (asked for with `own`): the Solar System, a measured
+   * star, or one given a drawn star's slot. */
+  own?: OwnSystem[];
+}
+
+export interface OwnSystem {
+  system: string;
+  name: string | null;
+  star: string | null;
+  xyz_pc: [number, number, number];
 }
 
 /** A short name for a drawn system ("k3 in 988.0.0"), as the kernel words it. */

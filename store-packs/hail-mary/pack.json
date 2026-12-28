@@ -168,6 +168,48 @@
          "unit": "Gyr",
          "src": "mamajek2008",
          "note": "the star's activity and spin, table 13"
+        },
+        "system.sky.right_ascension": {
+         "v": 26.017,
+         "unit": "deg",
+         "src": "gaia-wikipedia",
+         "check": "unverified",
+         "note": "J2000"
+        },
+        "system.sky.declination": {
+         "v": -15.9375,
+         "unit": "deg",
+         "src": "gaia-wikipedia",
+         "check": "unverified",
+         "note": "J2000"
+        },
+        "system.sky.parallax": {
+         "v": 273.8097,
+         "unit": "mas",
+         "src": "gaia-wikipedia",
+         "check": "unverified",
+         "note": "give or take 0.17; 11.91 light years"
+        },
+        "system.sky.creep_east": {
+         "v": -1721.728,
+         "unit": "mas/yr",
+         "src": "gaia-wikipedia",
+         "check": "unverified",
+         "note": "proper motion in right ascension, the true angle on the sky"
+        },
+        "system.sky.creep_north": {
+         "v": 854.963,
+         "unit": "mas/yr",
+         "src": "gaia-wikipedia",
+         "check": "unverified",
+         "note": "proper motion in declination"
+        },
+        "system.sky.receding": {
+         "v": -16.68,
+         "unit": "km/s",
+         "src": "gaia-wikipedia",
+         "check": "unverified",
+         "note": "speed along the line of sight; less than nothing is toward the Sun"
         }
        }
       },
@@ -702,6 +744,11 @@
        "status": "read",
        "doi": "10.1086/591785",
        "text": "Mamajek, E. E. and Hillenbrand, L. A. 2008, ApJ 687, 1264: ages of nearby stars from their activity and spin; the two ages here are in table 13."
+      },
+      {
+       "id": "gaia-wikipedia",
+       "status": "read",
+       "text": "Gaia as quoted by Wikipedia (its pages on Tau Ceti and 40 Eridani, read 27 Dec 2026): each star's direction, parallax, proper motion and radial velocity."
       }
      ]
     },
@@ -747,6 +794,48 @@
          "unit": "Gyr",
          "src": "mamajek2008",
          "note": "the star's activity and spin, table 13"
+        },
+        "system.sky.right_ascension": {
+         "v": 63.818,
+         "unit": "deg",
+         "src": "gaia-wikipedia",
+         "check": "unverified",
+         "note": "J2000"
+        },
+        "system.sky.declination": {
+         "v": -7.6529,
+         "unit": "deg",
+         "src": "gaia-wikipedia",
+         "check": "unverified",
+         "note": "J2000"
+        },
+        "system.sky.parallax": {
+         "v": 199.608,
+         "unit": "mas",
+         "src": "gaia-wikipedia",
+         "check": "unverified",
+         "note": "give or take 0.12; 16.34 light years"
+        },
+        "system.sky.creep_east": {
+         "v": -2240.085,
+         "unit": "mas/yr",
+         "src": "gaia-wikipedia",
+         "check": "unverified",
+         "note": "proper motion in right ascension, the true angle on the sky"
+        },
+        "system.sky.creep_north": {
+         "v": -3421.809,
+         "unit": "mas/yr",
+         "src": "gaia-wikipedia",
+         "check": "unverified",
+         "note": "proper motion in declination"
+        },
+        "system.sky.receding": {
+         "v": -42.47,
+         "unit": "km/s",
+         "src": "gaia-wikipedia",
+         "check": "unverified",
+         "note": "speed along the line of sight; less than nothing is toward the Sun"
         }
        }
       },
@@ -1255,6 +1344,11 @@
        "status": "read",
        "doi": "10.1086/591785",
        "text": "Mamajek, E. E. and Hillenbrand, L. A. 2008, ApJ 687, 1264: ages of nearby stars from their activity and spin; the two ages here are in table 13."
+      },
+      {
+       "id": "gaia-wikipedia",
+       "status": "read",
+       "text": "Gaia as quoted by Wikipedia (its pages on Tau Ceti and 40 Eridani, read 27 Dec 2026): each star's direction, parallax, proper motion and radial velocity."
       },
       {
        "id": "bond2017",

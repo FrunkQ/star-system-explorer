@@ -73,7 +73,11 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
     return r.ok ? { ...r.ships, ships: r.ships.ships.filter((s) => !only || only.has(s.construct)) } : null;
   };
   let where: { ctx: ViewContext; scene: SystemScene; system: string; about: string; kind: string; label: string; ships: ShipsAt | null; missing?: string | null; birth_s?: bigint };
-  if (drawnInVisit(p, scene)) {
+  // Taken in a system of this name, of something this campaign's has not got (a pack's ship beside a world made here
+  // from the same pack): a card that carries its world is drawn from what it carries.
+  const home = drawnInVisit(p, scene) ? null : { sub: scene.subjects.find((s) => s.address === pose.about), ships: await shipsThere(ctx.session, scene.system) };
+  const here = !!home && (!!home.sub || !!home.ships?.ships.some((s) => s.construct === pose.about));
+  if (!home || (!here && p.world.how === "clip")) {
     const v = await layVisit(p, ctx.session.stack().base);
     if (typeof v === "string") return { ok: false, why: v };
     // The ship it was taken of has no design here: said, never an empty sky.
@@ -83,9 +87,8 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
     if (rs && !rs.ok) return { ok: false, why: `Its world could not be read back: ${rs.message}` };
     where = { ctx: { ...ctx, session: v.session }, scene: rs?.ok ? sceneFromResolved(rs.result) : scene, system: v.system, about: v.about, kind: v.kind, label: v.label, ships: await shipsThere(v.session, v.system, v.ships.at), missing: v.ships.missing, ...(rs?.ok && rs.result.birth_s !== undefined ? { birth_s: BigInt(rs.result.birth_s) } : {}) };
   } else {
-    const sub = scene.subjects.find((s) => s.address === pose.about);
-    const ships = await shipsThere(ctx.session, scene.system);
-    if (!sub && !ships?.ships.some((s) => s.construct === pose.about)) return { ok: false, why: "What it shows is not in this system any more." };
+    const { sub, ships } = home;
+    if (!here) return { ok: false, why: "What it shows is not in this system any more." };
     where = { ctx, scene, system: scene.system, about: pose.about, kind: sub?.kind ?? "ship", label: sub?.label ?? "", ships };
   }
   if (p.bookmark.instrument === SYSTEM_INSTRUMENT) {

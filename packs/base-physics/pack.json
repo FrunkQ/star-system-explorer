@@ -99654,6 +99654,545 @@
         ],
         "family": "blast",
         "format": "sse.formulas/1"
+      },
+      {
+        "about": "Where a star is and how it goes round its galaxy (VS3): its distance and speed from what is measured of it, and its path from one place and one speed.",
+        "atoms": [
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 1e-30,
+                "port": "parallax",
+                "says": "the parallax must be more than zero, got {}"
+              }
+            ],
+            "constants": {
+              "A": "sheet/au"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "d": 3.7399467675e+16,
+                  "p": 4e-6,
+                  "tolerance": 1e-12
+                },
+                {
+                  "d": 1.495978707e+17,
+                  "p": 1e-6,
+                  "tolerance": 1e-12
+                }
+              ],
+              "explain": {
+                "curious": "Hold up a finger and shut one eye, then the other: the finger jumps. A near star does the same as the Earth goes round the Sun, and the smaller the jump, the further off it is.",
+                "science": "The parallax is the angle one astronomical unit fills at the star's distance. It is so small for every star that its tangent is the angle itself."
+              },
+              "formula": "d = A / p",
+              "inputs": {
+                "A": {
+                  "kind": "constant.au",
+                  "name": "astronomical unit",
+                  "unit": "m"
+                },
+                "p": {
+                  "kind": "starpath.parallax",
+                  "name": "how far the star shifts against the far ones for a move of one astronomical unit",
+                  "unit": "1"
+                }
+              },
+              "name": "How far off a star is, from how much it shifts as the Earth goes round",
+              "outputs": {
+                "d": {
+                  "kind": "starpath.star_distance",
+                  "name": "distance of the star",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "IAU 2015 Resolution B2",
+                "url": "https://arxiv.org/abs/1510.06262",
+                "where": "note 4 (the parsec)"
+              }
+            },
+            "id": "sse.starpath.distance_from_parallax",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "parallax"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "d",
+                "port": "distance"
+              }
+            ],
+            "references": [
+              "IAU 2015 Resolution B2, note 4: the parsec is exactly 648000 / pi astronomical units, so a star's distance is one astronomical unit over its parallax in radians. https://arxiv.org/abs/1510.06262"
+            ],
+            "shown": "d = 1 au / p",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "port": "creep",
+                "says": "the creep must be a number, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "distance",
+                "says": "the distance must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "d": 1e+17,
+                  "m": 4e-16,
+                  "tolerance": 1e-12,
+                  "v": 40.0
+                },
+                {
+                  "d": 2e+17,
+                  "m": -2e-16,
+                  "tolerance": 1e-12,
+                  "v": -40.0
+                }
+              ],
+              "explain": {
+                "curious": "Two stars can creep across the sky at the same rate. The one further away has to be going faster to do it.",
+                "science": "An angle per second times a distance is a speed. With the speed along the line of sight, from the shift of its spectrum, it gives the star's whole motion."
+              },
+              "formula": "v = m * d",
+              "inputs": {
+                "d": {
+                  "kind": "starpath.star_distance",
+                  "name": "distance of the star",
+                  "unit": "m"
+                },
+                "m": {
+                  "kind": "starpath.proper_motion",
+                  "name": "how fast the star moves across the sky",
+                  "unit": "s-1"
+                }
+              },
+              "name": "A star's speed across the sky, from how fast it creeps",
+              "outputs": {
+                "v": {
+                  "kind": "starpath.star_speed",
+                  "name": "its speed at right angles to the line of sight",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Binney and Tremaine 2008, Galactic Dynamics",
+                "url": "https://press.princeton.edu/books/paperback/9780691130279/galactic-dynamics",
+                "where": "section 1.1 (proper motion and distance)"
+              }
+            },
+            "id": "sse.starpath.sideways_speed",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "creep"
+              },
+              {
+                "letter": "d",
+                "port": "distance"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "speed"
+              }
+            ],
+            "references": [
+              "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, 2nd edn, Princeton, section 3.2.3 (the epicycle approximation). https://press.princeton.edu/books/paperback/9780691130279/galactic-dynamics"
+            ],
+            "shown": "v = μ d",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 1e-30,
+                "port": "radius",
+                "says": "the radius must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "port": "turning_speed",
+                "says": "the speed must be a number, got {}"
+              },
+              {
+                "finite": true,
+                "min": 1e-30,
+                "port": "turning_rate",
+                "says": "the turning rate must be more than zero, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "R": 2.5e+20,
+                  "g": 2.5e+20,
+                  "tolerance": 1e-12,
+                  "v": 200000.0,
+                  "w": 8e-16
+                },
+                {
+                  "R": 2.5e+20,
+                  "g": 2.3809523809523807e+20,
+                  "tolerance": 1e-12,
+                  "v": 180000.0,
+                  "w": 8e-16
+                }
+              ],
+              "explain": {
+                "curious": "A star slower than its neighbours is at the far end of its swing, about to fall inward. A faster one is on its way out. Its speed tells which circle it belongs to.",
+                "science": "In the epicycle approximation the angular speed at radius R on a path about R_g is Ω (1 − 2 (R − R_g) / R_g). Solving that for R_g gives the circle. The turning rate is the one at the star's own radius, as the drawn stars use."
+              },
+              "formula": "g = 2 * R / (3 - v / (R * w))",
+              "inputs": {
+                "R": {
+                  "kind": "starpath.star_radius",
+                  "name": "the star's distance from the middle of the galaxy now",
+                  "unit": "m"
+                },
+                "v": {
+                  "kind": "starpath.star_speed",
+                  "name": "its speed round the galaxy now",
+                  "unit": "m s-1"
+                },
+                "w": {
+                  "kind": "starpath.turning_rate",
+                  "name": "how fast a round orbit there turns",
+                  "unit": "s-1"
+                }
+              },
+              "name": "The circle a star's path sways about",
+              "outputs": {
+                "g": {
+                  "kind": "starpath.guide_radius",
+                  "name": "radius of the circle its path sways about",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Binney and Tremaine 2008, Galactic Dynamics",
+                "url": "https://press.princeton.edu/books/paperback/9780691130279/galactic-dynamics",
+                "where": "section 3.2.3 (the epicycle approximation)"
+              }
+            },
+            "id": "sse.starpath.guiding_circle",
+            "inputs": [
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "v",
+                "port": "turning_speed"
+              },
+              {
+                "letter": "w",
+                "port": "turning_rate"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "g",
+                "port": "guide_radius"
+              }
+            ],
+            "references": [
+              "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, 2nd edn, Princeton, section 3.2.3 (the epicycle approximation). https://press.princeton.edu/books/paperback/9780691130279/galactic-dynamics"
+            ],
+            "shown": "R_g = 2 R / (3 − v / (R Ω))",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "port": "offset",
+                "says": "the offset must be a number, got {}"
+              },
+              {
+                "finite": true,
+                "port": "speed",
+                "says": "the speed must be a number, got {}"
+              },
+              {
+                "finite": true,
+                "min": 1e-30,
+                "port": "sway_rate",
+                "says": "the rate must be more than zero, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 1.0440306508910551e+19,
+                  "k": 1e-15,
+                  "q": -1.2793395323170296,
+                  "tolerance": 1e-12,
+                  "v": 10000.0,
+                  "x": 3e+18
+                },
+                {
+                  "a": 1.0440306508910551e+19,
+                  "k": 2e-15,
+                  "q": 1.8622531212727638,
+                  "tolerance": 1e-12,
+                  "v": -20000.0,
+                  "x": -3e+18
+                }
+              ],
+              "explain": {
+                "curious": "A star sways in and out, and up and down, as it goes round the galaxy, like a weight on a spring. Where it is and how fast it moves at one moment is enough to know the whole swing.",
+                "science": "For x = a cos φ and v = −a κ sin φ, one place and one speed give both the reach a and the phase φ. The same law serves the swing in and out and the one through the disc, each with its own rate."
+              },
+              "formula": "s = v / k\na = sqrt(x * x + s * s)\nq = atan2(0 - s, x)",
+              "inputs": {
+                "k": {
+                  "kind": "starpath.turning_rate",
+                  "name": "how fast it swings",
+                  "unit": "s-1"
+                },
+                "v": {
+                  "kind": "starpath.star_speed",
+                  "name": "its speed along the swing now",
+                  "unit": "m s-1"
+                },
+                "x": {
+                  "kind": "starpath.sway_offset",
+                  "name": "how far it is now from the middle of its swing",
+                  "unit": "m"
+                }
+              },
+              "name": "How wide a star swings, and where in the swing it is",
+              "outputs": {
+                "a": {
+                  "kind": "starpath.sway_reach",
+                  "name": "how far it gets from the middle",
+                  "unit": "m"
+                },
+                "q": {
+                  "kind": "starpath.sway_phase",
+                  "name": "where in the swing it is: 0 at its furthest out",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Binney and Tremaine 2008, Galactic Dynamics",
+                "url": "https://press.princeton.edu/books/paperback/9780691130279/galactic-dynamics",
+                "where": "section 3.2.3 (the epicycle approximation)"
+              }
+            },
+            "id": "sse.starpath.sway",
+            "inputs": [
+              {
+                "letter": "x",
+                "port": "offset"
+              },
+              {
+                "letter": "v",
+                "port": "speed"
+              },
+              {
+                "letter": "k",
+                "port": "sway_rate"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "reach"
+              },
+              {
+                "letter": "q",
+                "port": "phase"
+              }
+            ],
+            "references": [
+              "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, 2nd edn, Princeton, section 3.2.3 (the epicycle approximation). https://press.princeton.edu/books/paperback/9780691130279/galactic-dynamics"
+            ],
+            "shown": "a = √(x² + (v / κ)²), φ = atan2(−v / κ, x)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "port": "curve_slope",
+                "says": "the slope must be a number, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "turning_rate",
+                "says": "the turning rate must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "b": 0.0,
+                  "k": 1.2727922061357857e-15,
+                  "tolerance": 1e-12,
+                  "w": 9e-16
+                },
+                {
+                  "b": -0.5,
+                  "k": 9e-16,
+                  "tolerance": 1e-12,
+                  "w": 9e-16
+                }
+              ],
+              "explain": {
+                "curious": "A star nudged off its circle does not fly away: it sways in and out, a bit faster than it goes round. That is why its path looks like a slowly turning petal.",
+                "science": "The epicycle frequency from the rotation curve, κ² = 2 Ω² (1 + d ln v / d ln r). A curve falling faster than an orbit round a point could is held just short of where circles stop being steady."
+              },
+              "formula": "k = sqrt(2 * max(1 + b, 1 / 20)) * w",
+              "inputs": {
+                "b": {
+                  "kind": "starpath.curve_slope",
+                  "name": "how steeply the galaxy's turning speed climbs with distance (0 where it is level)",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "starpath.turning_rate",
+                  "name": "how fast a round orbit there turns",
+                  "unit": "s-1"
+                }
+              },
+              "name": "How fast a star sways in and out",
+              "outputs": {
+                "k": {
+                  "kind": "starpath.turning_rate",
+                  "name": "how fast the star sways in and out",
+                  "unit": "s-1"
+                }
+              },
+              "source": {
+                "text": "Binney and Tremaine 2008, Galactic Dynamics",
+                "url": "https://press.princeton.edu/books/paperback/9780691130279/galactic-dynamics",
+                "where": "section 3.2.3 (the epicycle approximation)"
+              }
+            },
+            "id": "sse.starpath.sway_rate",
+            "inputs": [
+              {
+                "letter": "b",
+                "port": "curve_slope"
+              },
+              {
+                "letter": "w",
+                "port": "turning_rate"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "sway_rate"
+              }
+            ],
+            "references": [
+              "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, 2nd edn, Princeton, section 3.2.3 (the epicycle approximation). https://press.princeton.edu/books/paperback/9780691130279/galactic-dynamics"
+            ],
+            "shown": "κ = Ω √(2 (1 + d ln v / d ln r))",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "density",
+                "says": "the density must be zero or more, got {}"
+              }
+            ],
+            "constants": {
+              "G": "sheet/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "k": 2.423018967610287e-15,
+                  "r": 7e-21,
+                  "tolerance": 1e-6
+                },
+                {
+                  "k": 9.158150871841837e-16,
+                  "r": 1e-21,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "A star above the disc is pulled down, sails through and is pulled back up. The more matter in the disc, the quicker it bobs.",
+                "science": "The vertical frequency for small swings through a disc of density ρ at its middle, ν² = 4 π G ρ."
+              },
+              "formula": "k = sqrt(4 * pi * G * r)",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "r": {
+                  "kind": "starpath.disc_density",
+                  "name": "all the matter in each cubic metre at the disc's middle",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How fast a star bobs through the disc",
+              "outputs": {
+                "k": {
+                  "kind": "starpath.turning_rate",
+                  "name": "how fast the star bobs up and down",
+                  "unit": "s-1"
+                }
+              },
+              "source": {
+                "text": "Binney and Tremaine 2008, Galactic Dynamics",
+                "url": "https://press.princeton.edu/books/paperback/9780691130279/galactic-dynamics",
+                "where": "section 3.2.3 (the epicycle approximation)"
+              }
+            },
+            "id": "sse.starpath.bob_rate",
+            "inputs": [
+              {
+                "letter": "r",
+                "port": "density"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "bob_rate"
+              }
+            ],
+            "references": [
+              "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, 2nd edn, Princeton, section 3.2.3 (the epicycle approximation). https://press.princeton.edu/books/paperback/9780691130279/galactic-dynamics"
+            ],
+            "shown": "ν = √(4 π G ρ)",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "sse.starpath",
+        "format": "sse.formulas/1"
       }
     ],
     "quantity_kinds": [
@@ -121637,6 +122176,174 @@
           0
         ],
         "id": "star.xuv_share",
+        "range": null
+      },
+      {
+        "description": "how steeply a galaxy's turning speed climbs with distance",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "starpath.curve_slope",
+        "range": null
+      },
+      {
+        "description": "all the matter in a cubic metre at a disc's middle",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "starpath.disc_density",
+        "range": null
+      },
+      {
+        "description": "radius of the circle a star's path sways about",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "starpath.guide_radius",
+        "range": null
+      },
+      {
+        "description": "how far a star shifts for a move of one astronomical unit, rad",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "starpath.parallax",
+        "range": null
+      },
+      {
+        "description": "how fast a star creeps across the sky, rad/s",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "starpath.proper_motion",
+        "range": null
+      },
+      {
+        "description": "distance of a star",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "starpath.star_distance",
+        "range": null
+      },
+      {
+        "description": "a star's distance from the middle of its galaxy",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "starpath.star_radius",
+        "range": null
+      },
+      {
+        "description": "a star's speed along one direction",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "starpath.star_speed",
+        "range": null
+      },
+      {
+        "description": "how far a star is from the middle of its sway",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "starpath.sway_offset",
+        "range": null
+      },
+      {
+        "description": "where in its sway a star is, rad",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "starpath.sway_phase",
+        "range": null
+      },
+      {
+        "description": "how far a star's sway takes it",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "starpath.sway_reach",
+        "range": null
+      },
+      {
+        "description": "how fast a star goes round, or sways, rad/s",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "starpath.turning_rate",
         "range": null
       },
       {

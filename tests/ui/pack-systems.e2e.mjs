@@ -28,7 +28,7 @@ try {
       const px = c.getImageData(0, 0, im.width, im.height).data;
       return [0, 1, 2].map((k) => px.reduce((s, x, i) => (i % 4 === k ? s + x : s), 0) / (px.length / 4));
     }, png.toString("base64"));
-  await startAt(page, server.base);
+  await startAt(page, server.base, "sol");
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
   await more(page, "Campaign…");
   const od = page.getByRole("dialog", { name: "Campaign" });
@@ -91,6 +91,25 @@ try {
   await page.waitForFunction(() => Number(document.querySelector(".ships")?.getAttribute("data-ships")) >= 2, null, { timeout: 30000 });
   await shot(page, "met-in-orbit");
 
+  // A pack that says where its star is measured to be makes it a place a ship can go: the Solar System and Tau Ceti are
+  // offered by name between the stars, 11.91 light years (3.65 pc) apart, and the ship's clock runs slower than home's.
+  await go(page, "voyages");
+  await page.locator("[data-scale-pick=stars]").click();
+  const voy = page.locator(".voy");
+  await voy.locator("[data-to-own]").waitFor({ timeout: 90000 });
+  const own = await voy.locator("[data-from-own] option").allInnerTexts();
+  assert.ok(own.includes("The Solar System") && own.includes("Tau Ceti"), `offered: ${own}`);
+  await voy.locator("[data-ship]").selectOption("relativistic-probe");
+  await voy.locator("[data-from-own]").selectOption({ label: "The Solar System" });
+  await voy.locator("[data-to-own]").selectOption({ label: "Tau Ceti" });
+  await page.waitForFunction(() => /sys:sol>.*sys:/.test(document.querySelector(".voy")?.getAttribute("data-voyage") ?? ""), null, { timeout: 90000 }).catch(async (e) => {
+    await shot(page, "no-voyage");
+    throw new Error(`no voyage to Tau Ceti: ${(await voy.innerText()).slice(0, 900)} (${e.message})`);
+  });
+  assert.match(await voy.locator("[data-voyage-ledger] h3").innerText(), /Solar System to Tau Ceti/);
+  assert.match(await voy.locator("[data-voyage-ledger] dl").innerText(), /3\.65 pc in 1 leg/);
+  await shot(page, "sol-to-tau-ceti");
+
   // Both ships are in the Shipyard's list, and each opens as its parts.
   await desk(page, "Edit");
   await go(page, "ship-builder");
@@ -114,7 +133,10 @@ try {
   assert.equal(await cards.count(), told);
   assert.equal(await cards.locator("img").count(), told, "each with its picture");
   await cards.filter({ hasText: "Turning together" }).click();
-  await page.locator("[data-postcard-drawn]").first().waitFor({ timeout: 90000 });
+  await page.locator("[data-postcard-drawn]").first().waitFor({ timeout: 90000 }).catch(async (e) => {
+    const said = (await page.locator("body").innerText()).replace(/\s+/g, " ");
+    throw new Error(`the ships' card was not drawn: ${said.slice(said.indexOf("All postcards"), said.indexOf("All postcards") + 400)} (${e.message})`);
+  });
   await shot(page, "postcards");
   assert.deepEqual(errors, [], "no page errors");
   await browser.close();

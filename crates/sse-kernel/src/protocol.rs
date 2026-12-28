@@ -6260,6 +6260,11 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         t_myr: Option<f64>,
+        /// Also the campaign's own systems that have a place among the
+        /// stars, wherever they are: `own: [{system, name, star, xyz_pc}]`.
+        #[serde(default)]
+        #[ts(optional)]
+        own: Option<bool>,
     },
     /// LG1 (the Local galaxy map, parity F1): every star system within
     /// `radius_pc` (default 15, at most 50) of a centre at `t_myr` (default
@@ -8987,7 +8992,8 @@ pub enum Response {
     },
     /// `star_cell`: `{galaxy, cell, frame, frame_start_myr, t_myr, cell_pc, expected, pins,
     /// systems: [{address, pinned, drawn_in {cell, frame, slot}, mass_msun,
-    /// companions, birth_gyr, feh, xyz_pc, state}], model}`.
+    /// companions, birth_gyr, feh, xyz_pc, state}], own?: [{system, name, star,
+    /// xyz_pc}], model}`.
     StarCelled {
         #[ts(type = "unknown")]
         cell: serde_json::Value,

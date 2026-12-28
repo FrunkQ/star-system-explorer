@@ -1881,6 +1881,9 @@ impl Ephemeris for Lenient<'_> {
             _ => name.to_string(),
         }
     }
+    fn system_name(&self, address: &str) -> String {
+        self.inner.system_name(address)
+    }
 }
 
 #[cfg(test)]

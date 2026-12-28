@@ -3214,6 +3214,7 @@ G5 through the kernel (night sky design, Y7a): one 10 pc star cell of the campai
 |---|---|---|---|
 | `cell` | list of integer | optional |  |
 | `t_myr` | number (million years) | optional |  |
+| `own` | true or false | optional | Also the campaign's own systems that have a place among the stars, wherever they are: `own: [{system, name, star, xyz_pc}]`. |
 
 ## `local_stars`
 
