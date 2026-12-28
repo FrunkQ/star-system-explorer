@@ -222,8 +222,8 @@ Uncertain past 500 K, where hot gas's faint lines are missing (fudge row AG1-gas
 ## Worlds from a pack, by hand or from SSE3
 
 The Solar System and SSE3's fifteen example saves, opened before and after: 715 bodies, 164 with a stated air. **No stated fact
-moves.** Warmth, where the save does not fix it, moves on 113 of 429 worlds, by over 20 K on 34, because it now goes by which
-gases the air is made of. Mars comes out nearer to SSE3's own figure, Titan further (109 K, was 98; its haze is not modelled).
+moves.** Warmth, where the save does not fix it, moves on 137 of 429 worlds, by over 20 K on 36, because it now goes by which
+gases the air is made of (list: project files, `sse4/air-that-ages/worlds-that-move-2026-12-28.txt`). Mars comes out nearer to SSE3's own figure, Titan further (109 K, was 98; its haze is not modelled). Erid was 603 K, now 507; Adrian was 483, now 385.
 
 ## Faults found by it, both put right
 
@@ -277,7 +277,7 @@ gases the air is made of. Mars comes out nearer to SSE3's own figure, Titan furt
   main. The two: orbits crossed in one made system of 100, because `planet_spec` counted a giant's gas twice when it ages (older
   than this work, put right by the formation thread); and Pluto, whose trace of carbon monoxide now warms it by 1.2 millionths of
   a degree (2e-12 with that gas taken out), where a check held it as airless to a billionth part.
-- **Kernel size**: 23.39 MiB, 1.61 under the limit.
+- **Kernel size**: 21.86 MiB on 28 Dec 2026 with everything here and main at bbfb34a15 under it, 3.14 under the limit (23.39 before that main was joined).
 - **Colour through a gas** (`sse-light`): hydrogen's pair rows are infrared only, and a light sum in visible colours asked for
   them. Rows outside the asked colours are now skipped, and a gas with none there is noted as not looked up.
 
