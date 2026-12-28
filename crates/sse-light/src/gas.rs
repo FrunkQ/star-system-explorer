@@ -137,6 +137,20 @@ impl Feature {
         }
     }
 
+    /// Whether it says anything of any of these colours: a line's wings go on
+    /// for ever, a table ends.
+    fn reaches(&self, wavelengths_m: &[f64]) -> bool {
+        match self {
+            Feature::Line { .. } => true,
+            Feature::Table { lambda_nm, .. } | Feature::Pair { lambda_nm, .. } => {
+                let (from, to) = (lambda_nm[0], lambda_nm[lambda_nm.len() - 1]);
+                wavelengths_m
+                    .iter()
+                    .any(|l| (from..=to).contains(&(l * 1e9)))
+            }
+        }
+    }
+
     /// Shape checks: units as agreed, wavelengths rising, rows the right length.
     pub fn check(&self) -> Result<(), String> {
         let rising = |l: &[f64]| l.len() >= 2 && l.windows(2).all(|w| w[1] > w[0]) && l[0] > 0.0;
@@ -427,9 +441,13 @@ pub fn pass(
                 );
                 continue;
             }
+            if !features.iter().any(|f| f.reaches(wavelengths_m)) {
+                note(&mut not_looked_up, format!("{}: the data sheet has no absorption rows for this gas in these colours yet, so it is read as clear", a.gas));
+            }
             let column = a.number_density_m3 * layer.path_m;
             let t = layer.t_k;
-            for f in features {
+            // A table with nothing to say of these colours is left alone.
+            for f in features.iter().filter(|f| f.reaches(wavelengths_m)) {
                 if let Some([lo, hi]) = f.valid_k() {
                     if t < lo || t > hi {
                         note(
