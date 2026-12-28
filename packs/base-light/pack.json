@@ -7,6 +7,7 @@
   ],
   "kernel_range": "^0.1",
   "licence": "Apache-2.0",
+  "requires": [{ "id": "sse.base-reference", "range": "^0.1" }],
   "provides": {
     "other": {
       "about": "Light (track O1; nebulae-and-light design sections 1 and 2): the visible slices (the fixed band set every light description is integrated over is the master data sheet's Bands table, RK10; a pack may still give its own `bands` list to override it), the named-line table, and the wavelength grid the spectrum chart samples. Wavelengths in metres. Radio runs to 10 km (30 kHz) so planetary auroral radio, which sits below 40 MHz, is inside the band set. Optical lines are rest wavelengths in standard air, as astronomers quote them; ultraviolet, X-ray, gamma, millimetre and radio lines are in vacuum.",
