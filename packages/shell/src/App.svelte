@@ -12,6 +12,8 @@
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { APP_VERSION, createShare, type Share } from "./share.svelte.ts";
+  import SiteUpdate from "./SiteUpdate.svelte";
+  import { partMissing } from "./site-update.ts";
   import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
@@ -861,7 +863,8 @@
   let pageProblem = $state<string | null>(null);
   const helpOffered = new Set<string>();
   function offerHelp(message: string) {
-    if (!message || quietError(message) || helpOffered.has(message)) return;
+    // Code that did not arrive has its own notice (SiteUpdate.svelte).
+    if (!message || quietError(message) || partMissing(message) || helpOffered.has(message)) return;
     helpOffered.add(message);
     pageProblem = message.slice(0, 300);
   }
@@ -1113,6 +1116,13 @@
       if (!bad) (savedAt = save.saved_at), void pruneKeptPacks();
     }, 600);
   });
+  /** Keep the campaign now, not when things settle (SiteUpdate, before its reload). Null when kept, or when none is open. */
+  async function keepNow(): Promise<string | null> {
+    if (!session) return null;
+    clearTimeout(saveTimer);
+    const save = await currentSave();
+    return save ? keepSave(save) : "it could not be read from the engine";
+  }
   // "Include GM notes" (Alex 8 Dec 2026): chosen per download, off unless ticked; backups never mark it.
   let notesTravel = $state(false);
   async function saveFile(notes = false) {
@@ -3537,6 +3547,7 @@
   {/if}
 </div>
 
+<SiteUpdate keep={keepNow} file={saveFile} />
 {#if pageProblem}
   <div class="page-problem" role="alert" data-page-problem>
     <span>Something went wrong: {pageProblem}</span><ReportThis error={pageProblem} />
