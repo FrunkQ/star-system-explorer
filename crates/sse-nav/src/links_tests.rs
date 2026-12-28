@@ -1,28 +1,27 @@
 //! Links between places (`links.rs`): gates make their own legs, charted
 //! lanes mark the ship's own, one-way links go one way, and a setting that
 //! travels only along links keeps to them.
+use crate::ftl::Drive;
 use crate::links::{counted_words, system_of, Link, Links};
-use crate::voyage::{
-    plan, plan_with_links, Goal, JumpDrive, Minimise, Options, VoyageSettings, VoyageSystem,
-};
+use crate::voyage::{plan, plan_with_links, Goal, Minimise, Options, VoyageSettings, VoyageSystem};
 use crate::Ship;
 
-fn courier() -> (Ship, JumpDrive) {
+fn courier() -> (Ship, Drive) {
     let s: Ship = serde_json::from_value(serde_json::json!({
         "name": "Kestrel Wren", "accel_g": 0.3, "sustained": false,
         "exhaust_km_s": 4.4, "wet_t": 120.0, "dry_t": 100.0
     }))
     .unwrap();
-    let j = JumpDrive {
-        rating_pc: 2.0,
-        fuel_t_per_pc: 10.0,
-        tank_t: 40.0,
-        fuel_t: None,
-        days_per_jump: 7.0,
-        whole_parsecs: true,
-        rule: "test".into(),
-        fuel: "hydrogen".into(),
-        limit_diameters: None,
+    let j = Drive {
+        own: serde_json::from_value(serde_json::json!({
+            "rule": "jump", "rating": 2.0, "fuel_t_per_pc": 10.0, "tank_t": 40.0
+        }))
+        .unwrap(),
+        rule: serde_json::from_value(serde_json::json!({
+            "id": "jump", "name": "Jump", "family": "jump", "whole_parsecs": true,
+            "duration": { "form": "fixed", "days": 7.0 }, "messages": { "by": "ships" }, "fictional": true
+        }))
+        .unwrap(),
     };
     (s, j)
 }

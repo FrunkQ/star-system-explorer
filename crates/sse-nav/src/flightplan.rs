@@ -19,6 +19,7 @@ use crate::flightlog::{
     Course, Ephemeris, FlightLog, LogEvent, Mark, OrbitElements, Piece, State, What,
 };
 use crate::kepler::{add, cross, dot, lambert, norm, scale, sub, V3};
+use crate::star_burns::{carrying_on, leaves_of, stopping, Leaves, Stops};
 use serde::Serialize;
 use sse_core::math as m;
 use sse_core::time::Instant;
@@ -68,6 +69,8 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
         },
         progress: None,
         at_pc: None,
+        v_km_s: None,
+        times_light: None,
     };
     match c {
         Course::Coast {
@@ -89,8 +92,9 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
                 "coasting".to_string()
             } else if to.as_deref() == Some(around.as_str()) {
                 "falling in".to_string()
-            } else if dot(r, v) < 0.0 {
-                // Falling towards a world it is not going to: a slingshot pass (TV16).
+            } else if dot(r, v) < -dot(v, v) {
+                // Falling towards a world it is not going to: a slingshot pass (TV16). Its closest approach is more than
+                // the clock's own second away, so a ship leaving from there (r·v = 0 but for rounding) is not falling.
                 format!("falling past {} for a slingshot", eph.name_of(around))
             } else {
                 format!("climbing out of {}'s pull", eph.name_of(around))
@@ -112,23 +116,24 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
             }
             a
         }
-        Course::Torch {
-            from_m,
-            to_m,
-            accel_m_s2,
-            burn_s,
-            to,
+        Course::TwoBurns {
+            from_m, v_m_s, to, ..
         } => {
-            let (s, v) = torch_profile(norm(sub(*to_m, *from_m)), *accel_m_s2, *burn_s, span, f);
-            let u = unit(sub(*to_m, *from_m));
-            let how = if f * span < *burn_s {
-                "under thrust"
-            } else if f * span > span - burn_s {
-                "braking"
-            } else {
-                "coasting"
+            let t = f * span;
+            let flown = burns_of(c, span).and_then(|b| Some((b.at(*v_m_s, t).ok()?, b.push_at(t))));
+            let Some(((way, v), push)) = flown else {
+                return done(None, None, to, "travelling");
             };
-            done(Some(add(*from_m, scale(u, s))), Some(scale(u, v)), to, how)
+            // The first burn sets it on its way, the second matches the speed of what it meets. Its speed round the
+            // star says neither: leaving against its own world's motion it slows there while it speeds up from it.
+            let how = if push == [0.0; 3] {
+                "coasting"
+            } else if t < 0.5 * span {
+                "under thrust"
+            } else {
+                "braking"
+            };
+            done(Some(add(*from_m, way)), Some(v), to, how)
         }
         Course::Spiral {
             from_m,
@@ -143,36 +148,21 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
     }
 }
 
-/// Distance along and speed on a torch flight at share `f` of `span`.
-fn torch_profile(d: f64, a: f64, burn: f64, span: f64, f: f64) -> (f64, f64) {
-    let t = f * span;
-    if a.is_nan() || a <= 0.0 || span <= 0.0 {
-        return (d * f, 0.0);
-    }
-    let top = a * burn;
-    if t <= burn {
-        (0.5 * a * t * t, a * t)
-    } else if t <= span - burn {
-        (0.5 * a * burn * burn + top * (t - burn), top)
-    } else {
-        let left = span - t;
-        (d - 0.5 * a * left * left, a * left)
-    }
-}
-
-/// A steady burn, coast and steady brake across `d` metres in `span`
-/// seconds at `a` m/s² (accel, burn seconds). When `a` cannot cross in time,
-/// or is not known, the flight is taken as burning to the midpoint and
-/// braking from it at the acceleration that just makes it.
-pub fn torch_shape(d: f64, span: f64, a: Option<f64>) -> (f64, f64) {
-    let least = 4.0 * d / (span * span);
-    match a {
-        Some(a) if a > least => {
-            // d = a b (T − b): the burn b that crosses d in T.
-            let b = 0.5 * (span - m::sqrt(span * span - 4.0 * d / a));
-            (a, b)
-        }
-        _ => (least, 0.5 * span),
+/// A course of two burns as its numbers, over the `span` its piece lasts.
+pub fn burns_of(c: &Course, span: f64) -> Option<crate::burns::TwoBurns> {
+    match c {
+        Course::TwoBurns {
+            burn_s,
+            first_m_s2,
+            second_m_s2,
+            ..
+        } => Some(crate::burns::TwoBurns {
+            span_s: span,
+            burn_s: *burn_s,
+            first: *first_m_s2,
+            second: *second_m_s2,
+        }),
+        _ => None,
     }
 }
 
@@ -267,6 +257,28 @@ fn coast(
     let (start, _) = el.state(mu, 0.0);
     let (end, _) = el.state(mu, tof);
     Some((el, sub(r1, start), sub(r2, end)))
+}
+
+/// Where a craft with no world beside it is and how it moves, m and m/s in
+/// the star's frame: what a leg leaves from when it leaves a drift.
+#[derive(serde::Deserialize)]
+struct Drift {
+    r_m: V3,
+    v_m_s: V3,
+}
+
+/// The plane of a coast from a drift: through the star and both ends, turned
+/// the prograde way (the way the planner's Lambert solver reads it). The
+/// drift's own plane, `r1` by `v1`, where the ends lie in line with the star.
+fn transfer_plane(r1: V3, r2: V3, v1: V3) -> V3 {
+    let n = cross(unit(r1), unit(r2));
+    if norm(n) < 1e-9 {
+        cross(r1, v1)
+    } else if n[2] < 0.0 {
+        scale(n, -1.0)
+    } else {
+        n
+    }
 }
 
 /// One world's end of a leg (TV2, design section 6): the parking orbit the
@@ -427,6 +439,11 @@ fn rv_at(eph: &dyn Ephemeris, name: &str, t: i64) -> V3 {
 /// the kept parking orbit round the world it reaches, open-ended (a later
 /// piece takes over). With no parking rule, or a world whose size is not
 /// known, that end is the world's centre, as before TV2.
+///
+/// A leg may leave from a drift instead of a world: `from` is then where the
+/// craft is and how it moves in the star's frame at the leg's start
+/// (`{r_m, v_m_s}`, the shape `plan_route` takes). It has no parking orbit,
+/// and any wait is spent drifting on round the star.
 pub fn solve_leg(
     leg: &serde_json::Value,
     p: &Piece,
@@ -434,9 +451,13 @@ pub fn solve_leg(
     parking_radii: Option<f64>,
     accel_m_s2: Option<f64>,
 ) -> Result<Vec<Piece>, String> {
-    let from = leg["from"]
-        .as_str()
-        .ok_or("the leg names no place it leaves")?;
+    let drift: Option<Drift> = serde_json::from_value(leg["from"].clone()).ok();
+    let from = match &drift {
+        Some(_) => "where it drifts",
+        None => leg["from"]
+            .as_str()
+            .ok_or("the leg names no place it leaves")?,
+    };
     let to = leg["to"]
         .as_str()
         .ok_or("the leg names no place it goes to")?;
@@ -444,17 +465,34 @@ pub fn solve_leg(
     let kind = leg["course"].as_str().unwrap_or("lambert");
     let depart = crate::flightlog::planned_departure(p, leg);
     let (t0, t1) = (Instant::seconds(depart), Instant::seconds(end));
-    let (r1, v1b, _) = eph
-        .body(from, t0)
-        .ok_or_else(|| format!("{from} is not in this system"))?;
+    let mu = eph.star_mu();
+    // The path a drifting craft waits on, round the star.
+    let mut adrift: Option<OrbitElements> = None;
+    let (r1, v1b) = match &drift {
+        Some(d) if depart > p.from_s => {
+            let el = elements_from_state(d.r_m, d.v_m_s, mu, p.from_s)
+                .ok_or("the drift it starts from gives no path to wait on")?;
+            adrift = Some(el);
+            el.state(mu, (depart - p.from_s) as f64)
+        }
+        Some(d) => (d.r_m, d.v_m_s),
+        None => {
+            let (r, v, _) = eph
+                .body(from, t0)
+                .ok_or_else(|| format!("{from} is not in this system"))?;
+            (r, v)
+        }
+    };
     let (r2, v2b, _) = eph
         .body(to, t1)
         .ok_or_else(|| format!("{to} is not in this system"))?;
-    let mu = eph.star_mu();
     let tof = (end - depart) as f64;
-    let ef = end_of(from, r1, eph, parking_radii);
+    let ef = match drift {
+        Some(_) => None,
+        None => end_of(from, r1, eph, parking_radii),
+    };
     let et = end_of(to, r2, eph, parking_radii);
-    if depart > p.from_s {
+    if depart > p.from_s && drift.is_none() {
         let pr = parking_radii.ok_or("the stack gives no parking rule (base-nav parking_radii)")?;
         if ef.is_none() {
             return Err(format!(
@@ -482,7 +520,41 @@ pub fn solve_leg(
     let mut flights: Vec<Piece> = vec![];
     if tof > 0.0 {
         match kind {
-            "torch" | "spiral" => {
+            // It takes the craft as already going round the star in a circle, which a drift is not.
+            "spiral" if drift.is_some() => {
+                return Err(
+                    "a slow spiral starts from a circle round the star, and a drift is not one"
+                        .into(),
+                );
+            }
+            // Two burns, each bending the speed it has (VS2): from its parking orbit, moving with its world, or
+            // from a drift; to the parking orbit it reaches, moving with that world. The parking orbits' own
+            // speeds are in the planner's price, not in the path (fudge register: F-TV2-torch-ends).
+            "torch" => {
+                let a = match (&ef, &wait_el) {
+                    (Some(e), Some(el)) => on(from, el, e, depart).unwrap_or(r1),
+                    _ => r1,
+                };
+                let b = match (&et, &arrive_el) {
+                    (Some(e), Some(el)) => on(to, el, e, end).unwrap_or(r2),
+                    _ => r2,
+                };
+                let task = crate::burns::Task {
+                    miss: sub(sub(b, a), scale(v1b, tof)),
+                    speed_change: sub(v2b, v1b),
+                };
+                let two = crate::burns::for_date(&task, tof, accel_m_s2)?;
+                let course = Course::TwoBurns {
+                    from_m: a,
+                    v_m_s: v1b,
+                    burn_s: two.burn_s,
+                    first_m_s2: two.first,
+                    second_m_s2: two.second,
+                    to: to_s.clone(),
+                };
+                flights.push(piece(depart, Some(end), State::Course { course }, None));
+            }
+            "spiral" => {
                 // From parking orbit to parking orbit; the flight itself is TV1's closed form.
                 let a = match (&ef, &wait_el) {
                     (Some(e), Some(el)) => on(from, el, e, depart).unwrap_or(r1),
@@ -492,22 +564,11 @@ pub fn solve_leg(
                     (Some(e), Some(el)) => on(to, el, e, end).unwrap_or(r2),
                     _ => r2,
                 };
-                let course = if kind == "torch" {
-                    let (acc, burn) = torch_shape(norm(sub(b, a)), tof, accel_m_s2);
-                    Course::Torch {
-                        from_m: a,
-                        to_m: b,
-                        accel_m_s2: acc,
-                        burn_s: burn,
-                        to: to_s.clone(),
-                    }
-                } else {
-                    Course::Spiral {
-                        from_m: a,
-                        to_m: b,
-                        sweep_deg: spiral_sweep(a, b, mu, tof),
-                        to: to_s.clone(),
-                    }
+                let course = Course::Spiral {
+                    from_m: a,
+                    to_m: b,
+                    sweep_deg: spiral_sweep(a, b, mu, tof),
+                    to: to_s.clone(),
                 };
                 flights.push(piece(depart, Some(end), State::Course { course }, None));
             }
@@ -542,7 +603,11 @@ pub fn solve_leg(
                     }
                 };
                 let (tof1, tof2) = ((t_pass - depart) as f64, (end - t_pass) as f64);
-                let (el1, _, _) = coast(r1, plane(r1, v1b), rv, tof1, mu, depart)
+                let first = match &drift {
+                    Some(_) => transfer_plane(r1, rv, v1b),
+                    None => plane(r1, v1b),
+                };
+                let (el1, _, _) = coast(r1, first, rv, tof1, mu, depart)
                     .ok_or_else(|| format!("no coast from {from} meets {vb} in time"))?;
                 let (el2, _, _) = coast(rv, plane(rv, vv), r2, tof2, mu, t_pass)
                     .ok_or_else(|| format!("no coast from {vb} meets {to} in time"))?;
@@ -718,7 +783,10 @@ pub fn solve_leg(
                 }
             }
             _ => {
-                let normal = cross(r1, v1b);
+                let normal = match &drift {
+                    Some(_) => transfer_plane(r1, r2, v1b),
+                    None => cross(r1, v1b),
+                };
                 let normal = if norm(normal) > 0.0 {
                     normal
                 } else {
@@ -820,7 +888,20 @@ pub fn solve_leg(
         }
     }
     let mut out = vec![];
-    if depart > p.from_s {
+    if let Some(elements) = adrift {
+        out.push(piece(
+            p.from_s,
+            Some(depart),
+            State::Orbit {
+                around: "star".into(),
+                elements,
+            },
+            Some(format!(
+                "drifting on for {} days until the burn",
+                m::round((depart - p.from_s) as f64 / DAY_S)
+            )),
+        ));
+    } else if depart > p.from_s {
         let (e, el) = (ef.as_ref().expect("checked"), wait_el.expect("checked"));
         out.push(piece(
             p.from_s,
@@ -888,7 +969,10 @@ pub fn solve_leg(
             .find(|q| matches!(q.state, State::Course { .. }));
         for (q, t, world, e) in [(first, depart, from, &ef), (last, end, to, &et)] {
             let Some(q) = q else { continue };
-            let (rb, _, _) = eph.body(world, Instant::seconds(t)).ok_or("no world")?;
+            let rb = match (&drift, t == depart) {
+                (Some(_), true) => r1,
+                _ => eph.body(world, Instant::seconds(t)).ok_or("no world")?.0,
+            };
             let want = e.as_ref().map_or(0.0, |e| e.r_park);
             let gap = (norm(sub(place(q, t)?, rb)) - want).abs();
             if gap.is_nan() || gap > ENDS_MEET_M {
@@ -899,18 +983,24 @@ pub fn solve_leg(
     Ok(out)
 }
 
-/// Between the stars: the share of the distance flown at `t_s`, from the
-/// relativistic closed form the voyage planner prices the leg with (steady
+/// Between the stars: the share of the distance flown at `t_s` and the speed
+/// then, m/s against the stars, from the relativistic closed form the voyage planner prices the leg with (steady
 /// proper acceleration to the peak speed, an optional coast, the same
-/// braking). A jump gives none: the pack's rule says it has no place.
-pub(crate) fn star_progress(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option<f64> {
+/// braking). A leg faster than light goes by its rule: steady at a speed,
+/// and none for a jump, which has no place between its ends.
+pub(crate) fn star_progress(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option<(f64, f64)> {
     if leg["means"].as_str() == Some("jump") {
         return None;
     }
-    let span = match p.to_s {
-        Some(e) => (e - p.from_s) as f64,
-        None => leg["home_days"].as_f64()? * DAY_S,
-    };
+    let span = leg_span(leg, p)?;
+    if let Some(l) = leaves_of(leg) {
+        return from_drift(leg, &l, p, t_s).map(|x| (x.0, x.1));
+    }
+    if let Some(f) = ftl_leg(leg) {
+        // Its speed against the stars is the one it carries through; the rest is the rule's.
+        let share = f.share((t_s - p.from_s) as f64, span)?;
+        return Some((share, norm(f.leaves_km_s()) * 1000.0));
+    }
     let beta = leg["peak_beta"].as_f64()?;
     let d = leg["distance_pc"].as_f64()? * PC_M;
     if !(span > 0.0 && beta > 0.0 && beta < 1.0 && d > 0.0) {
@@ -932,15 +1022,217 @@ pub(crate) fn star_progress(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Opt
     }
     let ta = (c / a * sh).min(0.5 * span);
     let x = |t: f64| c * c / a * (m::sqrt(1.0 + (a * t / c) * (a * t / c)) - 1.0);
+    let v = |t: f64| a * t / m::sqrt(1.0 + (a * t / c) * (a * t / c));
     let whole = 2.0 * x(ta) + beta * c * (span - 2.0 * ta);
-    let at = if t <= ta {
-        x(t)
+    let (at, speed) = if t <= ta {
+        (x(t), v(t))
     } else if t <= span - ta {
-        x(ta) + beta * c * (t - ta)
+        (x(ta) + beta * c * (t - ta), beta * c)
     } else {
-        whole - x(span - t)
+        (whole - x(span - t), v(span - t))
     };
-    Some((at / whole).clamp(0.0, 1.0))
+    Some(((at / whole).clamp(0.0, 1.0), speed))
+}
+
+/// Where a leg between the stars puts the craft at `t_s` and how it moves,
+/// in the galaxy frame of the star map (parsecs, km/s): the share flown laid
+/// along the straight line between the leg's ends (`from_pc`, `to_pc`). None
+/// for a jump, and for a leg that does not say where its ends are.
+pub(crate) fn star_place(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option<(V3, V3)> {
+    if let Some(l) = leaves_of(leg) {
+        return from_drift(leg, &l, p, t_s).map(|x| (x.2, x.3));
+    }
+    let (f, speed) = star_progress(leg, p, t_s)?;
+    let end = |k: &str| serde_json::from_value::<V3>(leg.get(k)?.clone()).ok();
+    let (a, b) = (end("from_pc")?, end("to_pc")?);
+    let v = match ftl_leg(leg) {
+        Some(f) => f.leaves_km_s(),
+        None => scale(unit(sub(b, a)), speed / 1000.0),
+    };
+    Some((lerp(a, b, f), v))
+}
+
+/// The rest of a leg that first stopped (VS2): the same leg from where it came to rest, from the second it did.
+fn once_stopped(
+    leg: &serde_json::Value,
+    s: &Stops,
+    p: &Piece,
+) -> Option<(serde_json::Value, Piece)> {
+    let mut rest = leg.clone();
+    let o = rest.as_object_mut()?;
+    o.remove("leaves");
+    o.insert("from_pc".into(), serde_json::to_value(s.at_pc).ok()?);
+    o.insert(
+        "distance_pc".into(),
+        (leg["distance_pc"].as_f64()? - s.distance_pc).into(),
+    );
+    Some((
+        rest,
+        Piece {
+            from_s: p.from_s + m::round(s.home_days * DAY_S) as i64,
+            ..p.clone()
+        },
+    ))
+}
+
+/// A leg that left a drift (VS2): the share of its way flown at `t_s`, its speed then (m/s), and its place and motion
+/// (parsecs, km/s). First the stop, along the drift; then the flight from there; or one flight, carrying on.
+fn from_drift(
+    leg: &serde_json::Value,
+    l: &Leaves,
+    p: &Piece,
+    t_s: i64,
+) -> Option<(f64, f64, V3, V3)> {
+    let end = |k: &str| serde_json::from_value::<V3>(leg.get(k)?.clone()).ok();
+    let (a, b) = (end("from_pc")?, end("to_pc")?);
+    let c = sse_physics::in_force().constants().c;
+    let t = (t_s - p.from_s) as f64;
+    let whole = leg["distance_pc"].as_f64()?;
+    let (way, beta, along) = match &l.stops {
+        None => {
+            let peak = leg["peak_beta"].as_f64()?;
+            let (way, beta) = carrying_on(l, peak, leg_span(leg, p)?, whole * PC_M, t);
+            (way, beta, unit(sub(b, a)))
+        }
+        Some(s) if t < s.home_days * DAY_S => {
+            let (way, beta) = stopping(l, t);
+            (way, beta, unit(l.v_km_s))
+        }
+        Some(s) => {
+            let (rest, q) = once_stopped(leg, s, p)?;
+            let (f, speed) = star_progress(&rest, &q, t_s)?;
+            let (at, v) = star_place(&rest, &q, t_s)?;
+            let flown = s.distance_pc + f * (whole - s.distance_pc);
+            return Some((flown / whole, speed, at, v));
+        }
+    };
+    let speed = beta * c;
+    Some((
+        way / (whole * PC_M),
+        speed,
+        add(a, scale(along, way / PC_M)),
+        scale(along, speed / 1000.0),
+    ))
+}
+
+fn leg_span(leg: &serde_json::Value, p: &Piece) -> Option<f64> {
+    match p.to_s {
+        Some(e) => Some((e - p.from_s) as f64),
+        None => Some(leg["home_days"].as_f64()? * DAY_S),
+    }
+}
+
+/// What a leg between the stars keeps of its faster-than-light rule, if it has one.
+fn ftl_leg(leg: &serde_json::Value) -> Option<crate::ftl::FtlLeg> {
+    serde_json::from_value(leg.get("ftl")?.clone()).ok()
+}
+
+/// The share of a leg's propellant burned by `t_s` (VS2): each change of speed so far against all of them, by the
+/// relativistic rocket at `exhaust_m_s`. None for a leg not flown on the ship's engines, or one with no speeds.
+pub fn propellant_share(
+    leg: &serde_json::Value,
+    p: &Piece,
+    t_s: i64,
+    exhaust_m_s: f64,
+) -> Option<f64> {
+    let end = p.to_s?;
+    let left = |t: i64| -> Option<f64> {
+        let mut mass = 1.0;
+        for w in speeds_so_far(leg, p, t)?.windows(2) {
+            let [f] = crate::sums::run(crate::star_burns::FUEL, &[w[0], w[1], exhaust_m_s]);
+            mass *= 1.0 - f;
+        }
+        Some(mass)
+    };
+    let (whole, now) = (1.0 - left(end)?, 1.0 - left(t_s.clamp(p.from_s, end))?);
+    (whole > 0.0).then(|| (now / whole).clamp(0.0, 1.0))
+}
+
+/// The speeds a leg has turned at by `t_s`, the last one its speed then: each step between them is a burn (proper
+/// speeds, in light speeds).
+fn speeds_so_far(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option<Vec<f64>> {
+    let c = sse_physics::in_force().constants().c;
+    let proper = crate::star_burns::proper;
+    let now = || Some(proper(star_progress(leg, p, t_s)?.1 / c));
+    let t = (t_s - p.from_s) as f64;
+    let peak = || Some(proper(leg["peak_beta"].as_f64()?));
+    let Some(l) = leaves_of(leg) else {
+        if ftl_leg(leg).is_some() || leg["means"].as_str() == Some("jump") {
+            return Some(vec![0.0]);
+        }
+        return Some(if t <= 0.5 * leg_span(leg, p)? {
+            vec![0.0, now()?]
+        } else {
+            vec![0.0, peak()?, now()?]
+        });
+    };
+    let start = proper(norm(l.v_km_s) * 1000.0 / c);
+    Some(match &l.stops {
+        Some(s) if t < s.home_days * DAY_S => vec![start, now()?],
+        Some(s) => {
+            let (rest, q) = once_stopped(leg, s, p)?;
+            let mut out = vec![start];
+            out.extend(speeds_so_far(&rest, &q, t_s)?);
+            out
+        }
+        None if t < leg_span(leg, p)? - c * peak()? / l.accel_m_s2 => vec![start, now()?],
+        None => vec![start, peak()?, now()?],
+    })
+}
+
+/// The share of a faster-than-light leg's own fuel spent by `t_s`: none before it goes in; by the way covered at a
+/// speed; all of it once a jump has begun.
+pub fn ftl_fuel_share(leg: &serde_json::Value, p: &Piece, t_s: i64) -> f64 {
+    match called_off(leg, p, t_s) {
+        None | Some(CalledOff::NotYetIn) => 0.0,
+        Some(CalledOff::DropsOut) => star_progress(leg, p, t_s).map_or(1.0, |x| x.0),
+        Some(CalledOff::RunsOn) => 1.0,
+    }
+}
+
+/// How many times light a leg covers the way at, while it is under way (not while it gets clear at either end).
+pub(crate) fn faster_than_light(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option<f64> {
+    match called_off(leg, p, t_s)? {
+        CalledOff::DropsOut => ftl_leg(leg)?.times_light,
+        _ => None,
+    }
+}
+
+/// What calling a faster-than-light leg off at a date does, by its rule.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CalledOff {
+    /// It has not gone in yet: it stays by the star it was leaving.
+    NotYetIn,
+    /// It comes out where it is.
+    DropsOut,
+    /// It cannot be stopped, or is out already: it ends where the leg ends.
+    RunsOn,
+}
+
+/// None for a leg that is not faster than light. A jump with no rule written on it (an imported one) runs on.
+pub fn called_off(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option<CalledOff> {
+    // Still stopping before it goes faster than light, or past that and read from there.
+    if let Some(s) = leaves_of(leg).and_then(|l| l.stops) {
+        ftl_leg(leg)?;
+        let (rest, q) = once_stopped(leg, &s, p)?;
+        return if t_s < q.from_s {
+            None
+        } else {
+            called_off(&rest, &q, t_s)
+        };
+    }
+    let Some(f) = ftl_leg(leg) else {
+        return (leg["means"].as_str() == Some("jump")).then_some(CalledOff::RunsOn);
+    };
+    let [a, b] = f.clear_days.unwrap_or_default().map(|d| d * DAY_S);
+    let t = (t_s - p.from_s) as f64;
+    Some(if t < a {
+        CalledOff::NotYetIn
+    } else if f.stopping == crate::ftl::Stopping::Never || t >= leg_span(leg, p)? - b {
+        CalledOff::RunsOn
+    } else {
+        CalledOff::DropsOut
+    })
 }
 
 impl FlightLog {
@@ -1448,7 +1740,7 @@ impl FlightLog {
         // Turnover on a torch flight is a mark of its own.
         for p in &self.pieces {
             if let State::Course {
-                course: Course::Torch { burn_s, .. },
+                course: Course::TwoBurns { burn_s, .. },
             } = &p.state
             {
                 if let Some(end) = p.to_s {

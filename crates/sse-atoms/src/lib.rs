@@ -1365,6 +1365,16 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("flight.ballistic_coefficient", "a craft's mass over its drag area"),
     ("flight.speed_left", "speed a craft has left after the air below it"),
     ("flight.steady_fall", "speed at which drag holds a falling craft steady"),
+    // Steady burns from a drift (VS2).
+    ("flight.miss", "how far off a ship would be if it only drifted"),
+    ("flight.speed_change", "change of speed a course asks for, along one direction"),
+    ("flight.flight_time", "time a flight takes"),
+    ("flight.push", "steady push of a drive along one direction"),
+    ("flight.speed_along", "speed of a craft along one direction"),
+    ("flight.time_since", "time since a push started"),
+    ("flight.way", "distance a craft moves along one direction"),
+    ("flight.proper_speed", "way covered per second of the craft's own clock, in light speeds"),
+    ("flight.ship_time", "time aboard a craft"),
     // The climb from a pad to orbit (track LP).
     ("launch.air_pressure", "pressure of the air around the nozzle"),
     ("launch.air_heat_capacity", "heat to warm a kilogram of the air by one kelvin at steady pressure"),

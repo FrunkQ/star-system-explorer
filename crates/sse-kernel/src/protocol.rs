@@ -4884,6 +4884,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         dry_run: Option<bool>,
+        /// The ship as held when the flight began (a NAV ship or template, as `flight_figures` takes): a cancel under
+        /// way keeps what its burns have used, by the rocket law at its exhaust speed, and `tanks` in the reply says
+        /// what is left. Without it the split is even by change of speed, and a tank the record never set is left alone.
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        ship: Option<crate::nav::ShipArg>,
         #[serde(default)]
         #[ts(optional)]
         writer: Option<String>,
@@ -6216,6 +6222,15 @@ pub enum Request {
     )]
     PlanVoyage {
         from: String,
+        /// Between the stars only: the ship drifts here (`{at_pc, v_km_s}`, as `flight_now` gives them) and starts
+        /// from there instead of `from`, which is then the star the search is centred on. It stops, turns and goes,
+        /// or carries on where it already heads for the star; the first leg's `from` is empty and it keeps `leaves`.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ at_pc: [number, number, number]; v_km_s?: [number, number, number] }"
+        )]
+        drift: Option<sse_nav::star_burns::StarDrift>,
         #[serde(default)]
         #[ts(optional)]
         to: Option<String>,

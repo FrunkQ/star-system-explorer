@@ -17,7 +17,7 @@ use sse_nav::flightlog::{
     elements_from_state, heading_frame, push_direction, Course, Ephemeris, FlightLog, LogEvent,
     Mark, MountSettings, Piece, State, What,
 };
-use sse_nav::flightplan::{solve_leg, Lenient};
+use sse_nav::flightplan::{called_off, solve_leg, CalledOff, Lenient};
 use sse_nav::kepler::{add, cross, dot, lambert, norm, scale, sub, V3};
 use sse_nav::pair::{End, Made, Pair, Ramp, Stands};
 use sse_record::flights::{self, Entry, FlightDraft, FlightEntry};
@@ -1915,6 +1915,36 @@ fn plan_ahead(record: &Chronicle, c: &Address, from_s: i64) -> Vec<String> {
         .collect()
 }
 
+/// When a leg under way at `t_s` that cannot be called off ends (`CalledOff::RunsOn`).
+fn runs_on_to(log: &FlightLog, t_s: i64) -> Option<i64> {
+    let (_, p) = log.piece_at(t_s)?;
+    let State::BetweenStars { leg } = &p.state else {
+        return None;
+    };
+    (p.from_s < t_s && called_off(leg, p, t_s) == Some(CalledOff::RunsOn))
+        .then_some(p.to_s)
+        .flatten()
+}
+
+/// As [`plan_ahead`] from the second a leg ends, keeping its own arrival then.
+fn after_arrival(record: &Chronicle, c: &Address, end_s: i64) -> Vec<String> {
+    let mut out = plan_ahead(record, c, end_s);
+    let (_, es) = assemble(record, c, UniverseTime::seconds(i64::MAX));
+    out.extend(
+        es.iter()
+            .filter(|e| {
+                e.entry == Entry::Event
+                    && sse_core::json::from_text::<LogEvent>(&e.body).is_ok_and(|v| {
+                        v.mark == Mark::Planned
+                            && v.at_s == end_s
+                            && matches!(&v.what, sse_nav::flightlog::What::Stop(s) if s.kind == "depart")
+                    })
+            })
+            .map(|e| e.event.clone()),
+    );
+    out
+}
+
 fn withdraw_all(
     record: &mut Chronicle,
     root: &Address,
@@ -2409,6 +2439,97 @@ pub(crate) fn cancel_outcome(
             "safe",
         ),
         State::Gone { .. } => (None, "nothing to cancel: it is gone".into(), "safe"),
+        State::Adrift { .. } => (
+            None,
+            "goes on drifting between the stars until a new course is flown".into(),
+            "high",
+        ),
+        // Faster than light: the universe's rule, kept on the leg, says what calling it off does.
+        State::BetweenStars { leg } if called_off(leg, p, t_s).is_some() => {
+            let name = |k: &str| leg[k].as_str().map(str::to_string);
+            let end = |k: &str| serde_json::from_value::<V3>(leg[k].clone()).ok();
+            let place = match called_off(leg, p, t_s).expect("checked") {
+                CalledOff::RunsOn => {
+                    return (
+                        None,
+                        "cannot be stopped now: it comes out where it was going, and only the plan after that is dropped".into(),
+                        "safe",
+                    );
+                }
+                CalledOff::NotYetIn => end("from_pc").map(|at| {
+                    (
+                        at,
+                        [0.0; 3],
+                        "had not gone faster than light yet: stays by the star it was leaving",
+                        "safe",
+                    )
+                }),
+                CalledOff::DropsOut => {
+                    let at = log.at(t_s, eph);
+                    at.at_pc.map(|pc| {
+                        (
+                            pc,
+                            at.v_km_s.unwrap_or_default(),
+                            "drops out of faster than light where it is, between the stars, as fast as it went in",
+                            "high",
+                        )
+                    })
+                }
+            };
+            let Some((at_pc, v_km_s, does, risk)) = place else {
+                return (
+                    None,
+                    "the plan ahead is dropped; where it comes out is not worked out (its leg gives no places)".into(),
+                    "high",
+                );
+            };
+            let drift = Piece {
+                from_s: t_s,
+                to_s: None,
+                state: State::Adrift {
+                    at_pc,
+                    v_km_s,
+                    epoch_s: t_s,
+                    from: name("from"),
+                    to: name("to"),
+                },
+                mark: p.mark,
+                src: None,
+                why: Some("flight cancelled faster than light".into()),
+                writer: None,
+            };
+            (Some(drift), does.into(), risk)
+        }
+        // Between the stars under its own engines: they stop, and it keeps the place and the speed it had.
+        State::BetweenStars { leg } if log.at(t_s, eph).at_pc.is_some() => {
+            let at = log.at(t_s, eph);
+            let v = at.v_km_s.unwrap_or_default();
+            let c_km_s = sse_physics::in_force().constants().c / 1000.0;
+            let percent = 100.0 * sse_nav::kepler::norm(v) / c_km_s;
+            let name = |k: &str| leg[k].as_str().map(str::to_string);
+            let drift = Piece {
+                from_s: t_s,
+                to_s: None,
+                state: State::Adrift {
+                    at_pc: at.at_pc.expect("checked"),
+                    v_km_s: v,
+                    epoch_s: t_s,
+                    from: name("from"),
+                    to: name("to"),
+                },
+                mark: p.mark,
+                src: None,
+                why: Some("flight cancelled: drifting at the speed it had".into()),
+                writer: None,
+            };
+            (
+                Some(drift),
+                format!(
+                    "engines stop: drifts on between the stars at {percent:.1}% of light speed"
+                ),
+                "high",
+            )
+        }
         _ => {
             // On its way: the engine stops and the craft keeps the path it is on, round the world whose pull it is
             // in (a hyperbola's world) or round the star.
@@ -2497,9 +2618,74 @@ pub(crate) struct Change<'a> {
     pub when_s: i64,
     pub to: Option<serde_json::Value>,
     pub dry_run: bool,
+    /// The ship as held when the flight began, for what a cancel leaves in its tanks.
+    pub ship: Option<sse_nav::Ship>,
     pub reg: &'a sse_record::Registry,
     pub writer: String,
     pub at_s: i64,
+}
+
+/// What is left in each tank of a flight called off at `when_s` (VS2): what it held, less the share of the leg's fuel
+/// its burns have used. Read before the plan is withdrawn, since the leg's own arrival says what all of it would have
+/// used. A tank the record never set is read as full, from `ship`; with no ship given it is left alone.
+fn burned_so_far(
+    record: &Chronicle,
+    c: &Address,
+    ids: &[String],
+    log: &FlightLog,
+    eph: &dyn Ephemeris,
+    ship: Option<&sse_nav::Ship>,
+    when_s: i64,
+) -> Vec<(String, f64)> {
+    let undo = kept_caused_by(record, c, ids);
+    // The leg under way: the first arrival the plan ahead would have made.
+    let Some(arrives) = undo.iter().map(|u| u.0).filter(|t| *t > when_s).min() else {
+        return vec![];
+    };
+    let number = |v: Option<&sse_core::cbor::Value>| match v {
+        Some(sse_core::cbor::Value::Float(x)) => Some(*x),
+        Some(sse_core::cbor::Value::Int(x)) => Some(*x as f64),
+        _ => None,
+    };
+    let now = record.state_at(UniverseTime::seconds(when_s));
+    let then = record.state_at(UniverseTime::seconds(arrives));
+    let mut out = vec![];
+    for kind in undo.iter().filter(|u| u.0 == arrives).flat_map(|u| &u.1) {
+        let full = ship.and_then(|s| match kind.as_str() {
+            "fuel.propellant" => Some(s.propellant() * 1000.0),
+            "fuel.jump" => s
+                .ftl
+                .as_ref()
+                .map(|j| j.fuel_t.unwrap_or(j.tank_t) * 1000.0),
+            _ => None,
+        });
+        let share = match (kind.as_str(), log.piece_at(when_s).map(|x| x.1)) {
+            ("fuel.propellant", _) => crate::flight_figures::propellant_share(
+                log,
+                eph,
+                when_s,
+                ship.map(|s| s.exhaust_km_s * 1000.0),
+            ),
+            ("fuel.jump", Some(p)) => match &p.state {
+                State::BetweenStars { leg } => {
+                    Some(sse_nav::flightplan::ftl_fuel_share(leg, p, when_s))
+                }
+                _ => None,
+            },
+            _ => None,
+        };
+        let (Some(had), Some(left), Some(share)) = (
+            number(now.get(c, kind)).or(full),
+            number(then.get(c, kind)),
+            share,
+        ) else {
+            continue;
+        };
+        if share > 0.0 && left < had {
+            out.push((kind.clone(), had - (had - left) * share));
+        }
+    }
+    out
 }
 
 /// `change_flight` (TV10, design section 10, "The changes a flight offers"):
@@ -2531,9 +2717,34 @@ pub(crate) fn change(
     match w.change {
         "cancel" => {
             let (piece, does, risk) = cancel_outcome(&log, w.when_s, &eph);
-            let old = plan_ahead(&u.record, &c, w.when_s);
+            // A leg that cannot be stopped is flown to its end: only the plan after it goes.
+            let runs_on = runs_on_to(&log, w.when_s);
+            let old = match runs_on {
+                Some(end) => after_arrival(&u.record, &c, end),
+                None => plan_ahead(&u.record, &c, w.when_s),
+            };
             if w.dry_run {
                 return Ok(serde_json::json!({ "change": "cancel", "dry_run": true, "withdrawn": old.len(), "written": [], "does": does, "risk": risk }));
+            }
+            // What its burns have used stays used: kept before the plan goes, so the later levels are put right from it.
+            let tanks = burned_so_far(&u.record, &c, &old, &log, &eph, w.ship.as_ref(), w.when_s);
+            let publisher = Publisher::new(&w.writer, "change_flight", "1");
+            for (kind, left) in &tanks {
+                sse_record::set_kept(
+                    &mut u.record,
+                    w.reg,
+                    &sse_record::KeptSet {
+                        address: c.clone(),
+                        kind: kind.clone(),
+                        value: Some(sse_core::cbor::Value::Float(*left)),
+                        writer: w.writer.clone(),
+                        reason: Some("burned before the flight was cancelled".into()),
+                        causes: vec![],
+                    },
+                    UniverseTime::seconds(w.when_s),
+                    &publisher,
+                )
+                .map_err(record_err)?;
             }
             withdraw_plan(&mut u.record, w.reg, &root, &c, &old, &w.writer, "flight cancelled", w.at_s)?;
             let mut written = vec![];
@@ -2549,7 +2760,14 @@ pub(crate) fn change(
                 )?);
             }
             written.push(put(&mut u.record, &root, &cs, Put::Event(line("cancelled", does.clone())), &w.writer, None, w.at_s)?);
-            Ok(serde_json::json!({ "change": "cancel", "withdrawn": old.len(), "written": written, "does": does, "risk": risk }))
+            let mut out = serde_json::json!({ "change": "cancel", "withdrawn": old.len(), "written": written, "does": does, "risk": risk });
+            if !tanks.is_empty() {
+                out["tanks"] = tanks.into_iter().collect::<BTreeMap<_, _>>().into_iter().map(|(k, v)| (k, serde_json::Value::from(v))).collect::<serde_json::Map<_, _>>().into();
+            }
+            if let Some(end) = runs_on {
+                out["runs_on_to_s"] = end.into();
+            }
+            Ok(out)
         }
         "put_back" => {
             // The flight under way at that second, or the last one begun before it.
