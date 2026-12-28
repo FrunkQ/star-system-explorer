@@ -6,10 +6,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # The kernel is rebuilt when it is missing or older than anything it is built from: the Rust sources, the Cargo files,
 # the built-in file list, and the packs a crate compiles in. A shell built on an old kernel failed in ways that looked
-# like real faults (7 Dec 2026: the Traveller pack refused with "missing field `pack`"). CI builds the wasm first, so
-# there it is always newer and nothing is rebuilt twice.
+# like real faults (7 Dec 2026: the Traveller pack refused with "missing field `pack`"). CI's test jobs are handed the
+# kernel their run built from the same commit, and say so with --prebuilt: nothing is compared or rebuilt.
 wasm=packages/kernel-client/wasm/sse_wasm_bg.wasm
-if [ ! -f "$wasm" ]; then
+if [ "${1:-}" = --prebuilt ]; then
+  [ -f "$wasm" ] || { echo "::error::--prebuilt, but $wasm is missing"; exit 1; }
+elif [ ! -f "$wasm" ]; then
   scripts/build-wasm.sh
 else
   newer=$(
@@ -45,6 +47,7 @@ cp packs/base-names/pack.json packages/shell/public/packs/base-names.json
 cp packs/base-atlas/pack.json packages/shell/public/packs/base-atlas.json
 # The liquid-water zone's fits, offered to star_zones while no pack on the stack gives them (system edit, WH8).
 cp packs/base-climate/pack.json packages/shell/public/packs/base-climate.json
+cp packs/base-formation/pack.json packages/shell/public/packs/base-formation.json
 cp packs/sse3-classic/pack.json packages/shell/public/packs/sse3-classic.json
 cp packs/base-ships/pack.json packages/shell/public/packs/base-ships.json
 cp packs/base-parts/pack.json packages/shell/public/packs/base-parts.json

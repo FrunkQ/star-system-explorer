@@ -68,6 +68,7 @@ export * from "./hud.ts";
 export * from "./camera.ts";
 export * from "./camera-bar.ts";
 export * from "./wire-look.ts";
+export * from "./crt-glass.ts";
 export * from "./flight-hud.ts";
 export * from "./composite.ts";
 export * from "./blend.ts";

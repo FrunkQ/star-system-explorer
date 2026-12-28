@@ -728,7 +728,8 @@ impl Kernel {
                             })
                             .collect()
                     },
-                    kernel_direct: sse_climate::stages::is_kernel_flow(id),
+                    kernel_direct: sse_climate::stages::is_kernel_flow(id)
+                        || id == sse_formation::stages::SYSTEM_FORMATION_FLOW,
                     ran: thing.as_deref().map_or_else(Vec::new, |t| {
                         starts::last_ran(&self.physics, id, t)
                             .into_iter()

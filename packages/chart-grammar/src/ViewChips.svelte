@@ -65,6 +65,8 @@
   // The phone's one button: its chips are up until a press outside, Escape or the button itself.
   let folded = $state(true);
   const pick = (c: ViewChoice) => {
+    // Wireframe's slider is moved until it looks right: the tray stays open under it.
+    if (c.wireDetail !== choice.wireDetail) return onchange(c);
     open = null;
     folded = true;
     onchange(c);

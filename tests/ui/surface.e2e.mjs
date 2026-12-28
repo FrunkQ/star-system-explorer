@@ -247,6 +247,18 @@ try {
     await gm.waitForSelector("[data-surface][data-look='wireframe']");
     await gm.waitForTimeout(500);
     await shot(gm, "sl1-ground-wireframe");
+    // How many cells it draws is a slider beside the looks, there only while Wireframe is; the tray stays open under it,
+    // and the choice is kept.
+    {
+      await gm.locator('[data-frame-chip="View style"]').click();
+      const slider = gm.locator("[data-chip-tray] [data-wire-detail]");
+      assert.equal(await slider.getAttribute("aria-valuetext"), "Some");
+      await slider.fill("0");
+      assert.equal(await slider.getAttribute("aria-valuetext"), "Very few");
+      assert.equal(await gm.evaluate(() => localStorage.getItem("sse4.wire-detail")), "0");
+      await slider.fill("2");
+      await gm.locator('[data-frame-chip="View style"]').click();
+    }
     // WF1 (megastructures design 13): each press on Wireframe while it is shown moves to the next look (Lines, Vector,
     // Flat, Flat lit), round to the first; the button and the ground say which.
     {

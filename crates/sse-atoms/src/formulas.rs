@@ -53,6 +53,7 @@ pub const FAMILIES: &[&str] = &[
     "leftovers",
     "early",
     "accrete",
+    "secular",
     "shade",
     "shape",
     "melt",

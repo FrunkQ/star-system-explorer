@@ -27,7 +27,7 @@ export const FILM_CAMERA_WORDS: Record<FilmCamera, { label: string; says: string
 };
 
 /** The ship's own screen: a green picture, bright on near black. */
-export const SHIP_SCREEN = { ink: "#5CFF8A", ground: "#02140A" };
+export const SHIP_SCREEN = { ink: "#5CFF8A", ground: "#02140A", /** Past the edge of its curved glass. */ rim: "#010302" };
 
 /** What ends a shot. Heights are metres above the site; heat is a share of the flight's peak. */
 export type FilmMark =
@@ -218,6 +218,12 @@ export function cutAt(cuts: readonly FilmCut[], t_s: number): { cut: FilmCut; sh
   const c = cuts.find((x) => t_s < x.to_s) ?? cuts[cuts.length - 1];
   return c ? { cut: c, share: Math.min(1, Math.max(0, (t_s - c.from_s) / Math.max(1e-6, c.to_s - c.from_s))) } : null;
 }
+/**
+ * How far through its shot a camera is, at `u` of the film: the film's own cut's share, or, for a camera held all the way
+ * down, the whole film's. (Given the cut's, a held Outside swung 20 degrees in one picture at every cut the film would
+ * have made: 27 Dec 2026.)
+ */
+export const shotShare = (choice: string, cut: { share: number } | null, u: number): number => (choice === "film" ? (cut?.share ?? 0) : u);
 
 /** Where the craft is at a second of the flight (between samples in a straight line). */
 export function flownAt(track: readonly FlownPoint[], t_s: number): FlownPoint {

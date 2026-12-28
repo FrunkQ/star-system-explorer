@@ -29,6 +29,29 @@ export function readWireLook(v: unknown): WireLook {
   return (WIRE_LOOKS as readonly unknown[]).includes(v) ? (v as WireLook) : DEFAULT_WIRE_LOOK;
 }
 
+/** How many cells across a square of ground Wireframe draws, from few to every one there is (Alex, 27 Dec 2026: "drop the
+ * polys a bit on crt view - maybe a slider option when selcted"). The ship's green screen follows it too. */
+export const WIRE_DETAILS = [
+  { cells: 12, says: "Very few" },
+  { cells: 24, says: "Few" },
+  { cells: 48, says: "Some" },
+  { cells: 96, says: "Many" },
+  { cells: Infinity, says: "Every one" },
+] as const;
+/** The step it opens on. */
+export const DEFAULT_WIRE_DETAIL = 2;
+/** A kept step, read back: anything else is the usual one. */
+export function readWireDetail(v: unknown): number {
+  const n = typeof v === "string" && v !== "" ? Number(v) : v;
+  return typeof n === "number" && Number.isInteger(n) && n >= 0 && n < WIRE_DETAILS.length ? n : DEFAULT_WIRE_DETAIL;
+}
+/** How many of a grid's own cells go into one drawn at a step: the power of two that comes nearest to the cells asked
+ * for, so squares of ground whose cells are twice each other's still line up. */
+export function wireStride(cells: number, detail: number | undefined): number {
+  const want = WIRE_DETAILS[readWireDetail(detail)]!.cells;
+  return want >= cells ? 1 : 2 ** Math.round(Math.log2(cells / want));
+}
+
 /** The Wireframe button's label: "Wireframe" until it is shown, then which look ("Wireframe · Vector"). */
 export function wireframeLabel(shown: boolean, look: WireLook): string {
   return shown ? `Wireframe · ${WIRE_LOOK_WORDS[look]}` : "Wireframe";

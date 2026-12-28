@@ -64,6 +64,11 @@ Read in this order:
   (`scripts/audit-old-shapes.py`, ledger `handover/packages/KS-old-shapes.txt`). Read a body's rows through the one body view,
   `sse_core::body` (`host_of`, `is_star`, `Bodies::star_of`/`year_of`), never a private host or star rule (track BV,
   `handover/status/body-view.md`).
+  The hash harness and the engine golden scenarios are their own wasm (`crates/sse-harness-wasm`), never in the players'
+  kernel; the check page runs the contract on the players' own file. The op table's and the quantity kinds' descriptions
+  are left out of it too: tests write them to `packages/contracts/src/generated/op-notes.json` and `kind-notes.json`, so
+  commit those after adding an op or a kind (SZ1, `handover/packages/SZ1-smaller-kernel.md`). CI builds the kernel once
+  per run, in its `kernel` job, and hands it to the jobs that test it; its size line is in that job's log.
   The start-up built-in files travel as four content-hashed bundles (physics, Sol, reference and atlas, the rest;
   `scripts/build-builtin.mjs`).
 - **Never append a test at the end of a shared test file** (coordinator, 1 Dec): put it next to the tests it belongs
