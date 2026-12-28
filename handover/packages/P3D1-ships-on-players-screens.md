@@ -47,6 +47,12 @@ What the players were given to see could not be started at the table. Mended, jo
 - **The look at another state** (`StateRow.svelte`) was dropped whenever the same facts were read afresh, not only when the craft changed state.
 - **`scripts/build-shell.sh`** did not rebuild the kernel for a changed `.json` that is compiled into it (`pack-contents.json`).
 
+## Joined with main after 1397 (28 Dec)
+
+- A held ship's berth, doors, line and turn (`held.*`, `heading.turn`) are left out with the rest when a player is not shown its carrier, and a
+  known carrier says nothing of a hidden ship turning with it (`two_on_a_line_are_told_only_to_those_who_know_both`).
+- The face of a look ahead's date and the infrared colours, new in `SystemChart.svelte` on main, are in `SystemPicture.svelte` now, by `reads(address)`.
+
 ## Joining with "placed things start as the game master's own secret" (PR 1408)
 
 Tried 27 Dec against its 2b7d5bc6; the kernel's tests of both pass together (17). What the real join needs:

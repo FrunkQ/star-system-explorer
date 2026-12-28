@@ -155,6 +155,42 @@ fn a_ship_docked_at_a_secret_station_is_told_as_a_ship_on_that_orbit() {
     assert_eq!(keys(&b["near"]), keys(&f["near"]));
 }
 
+/// Line let out and the two turning (AT2): the crew is told neither, and those
+/// who know only the station get no word that something turns with it.
+#[test]
+fn two_on_a_line_are_told_only_to_those_who_know_both() {
+    let (mut k, earth) = table();
+    let t = now();
+    done(
+        &mut k,
+        json!({"op":"line_construct","address":FERRY,"system":SOL,"at_s":t+200,"let_out_m":140.0,"rpm":1.0,"over_s":60.0,
+            "ends":{"on":{"mass_kg":1.0,"mass_at_m":[0.0,0.0,0.0],"door_m":[50.0,0.0,0.0],"gyration_m":20.0},
+                    "held":{"mass_kg":1.0,"mass_at_m":[0.0,0.0,0.0],"door_m":[-10.0,0.0,0.0],"gyration_m":6.0}},
+            "made":{"name":"Aramid fibre","strength_j_kg":2.083e6,"kg_m":10.0}}),
+        "line_worked",
+    );
+    const DOCKERS: &str = "dockers";
+    knows(&mut k, DOCKERS, &earth, "known");
+    knows(&mut k, DOCKERS, LURK, "known");
+    knows(&mut k, DOCKERS, FERRY, "gm_only");
+    let lone = told(&mut k, CREW, t + 50);
+    for at in [t + 230, t + 2000] {
+        let spies = told(&mut k, SPIES, at);
+        assert!(ship(&spies, FERRY)["held"]["line"].is_object(), "{spies}");
+        let (crew, dockers) = (told(&mut k, CREW, at), told(&mut k, DOCKERS, at));
+        for (r, c, other) in [(&crew, FERRY, "lurk"), (&dockers, LURK, "ferry")] {
+            assert_eq!(r["ships"].as_array().unwrap().len(), 1, "{r}");
+            let s = ship(r, c);
+            assert!(s["heading"]["turn"].is_null(), "{s}");
+            let w = r.to_string().to_lowercase();
+            for hint in [other, "held\"", "line", "berth", "aramid", "port"] {
+                assert!(!w.contains(hint), "{hint}: {w}");
+            }
+        }
+        assert_eq!(keys(ship(&crew, FERRY)), keys(ship(&lone, FERRY)));
+    }
+}
+
 #[test]
 fn a_secret_station_filed_under_a_world_they_know_is_as_secret() {
     // The screens file what is put at a world under that world's address.
