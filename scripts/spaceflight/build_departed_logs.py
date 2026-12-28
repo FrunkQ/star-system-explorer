@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """RS8: a flight log for every craft that left Earth orbit, from GCAT's phase tables.
 
-Usage: python3 -I scripts/spaceflight/build_departed_logs.py <dir with GCAT .tsv files>
+Usage: python3 -I scripts/spaceflight/build_departed_logs.py <dir with GCAT .tsv files> [--only <GCAT id>,<GCAT id>...]
+
+With --only, just those craft's logs under departed/ are written and every other file is left as it is.
 
 Download deepcat.tsv, hcocat.tsv, lprcat.tsv and landercat.tsv from https://planet4589.org/space/gcat/tsv/
 (the same files import_gcat.py reads). Writes store-packs/sol-today/logs/departed/<construct>.json, one log for
@@ -16,7 +18,8 @@ landed, struck, burnt up, docked). Each phase becomes one piece of the log:
   only when the solved arc's perihelion and aphelion agree with GCAT's within 20%;
 - around the Sun otherwise: an orbit with GCAT's perihelion, aphelion and inclination, turned so that it starts
   where the craft left its last body;
-- on a surface: landed, at landercat's site.
+- on a surface: landed, at landercat's site, or where pictures from orbit put it (SITES);
+- what a craft lifted off from (a lander's lower stage, `left_by` in the catalogue): landed, from that moment on.
 
 GCAT does not give the orientation of an orbit (node, argument of periapsis) or where along it the craft was,
 so every orbit piece is marked estimated and says so; the shape, the inclination, the bodies and the dates are
@@ -30,6 +33,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 PACK = os.path.join(ROOT, "store-packs/sol-today")
 OUT = os.path.join(PACK, "logs/departed")
 SRC_DIR = sys.argv[1]
+ONLY = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv else None
 
 # Dates count in seconds from J2000.0 TT (the pack's "dates" declaration): the kernel and the screens add the
 # system's own J2000 universe second (time design section 4, a pack states its anchor and is not rewritten).
@@ -272,16 +276,38 @@ LANDER = {r["JCAT"]: r for r in table("landercat.tsv")}
 CAT = json.load(open(os.path.join(PACK, "catalogue.json"), encoding="utf-8"))
 
 
+# Where the Apollo hardware stands, measured in Lunar Reconnaissance Orbiter pictures (mean Earth/polar axis, DE 421):
+# Wagner, R. V. and others 2017, Coordinates of anthropogenic features on the Moon, Icarus 283, 92-103, with the same
+# figures in NASA NSSDCA's Apollo landing site table (https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_sites.html).
+# Good to a few metres (the rovers to about 14). GCAT's Falcon stood 270 m off. A lander, what it left and what it
+# carried share a row; a rover is where its crew parked it.
+WAGNER = "where it stands is from Lunar Reconnaissance Orbiter pictures (Wagner and others 2017, Icarus 283, 92)"
+SITES = {
+    **dict.fromkeys(("D00293", "D00300"), (-3.0128, -23.4219)), "D00299": (-3.0098, -23.4249),
+    **dict.fromkeys(("D00348", "D00356"), (-3.64589, -17.47194)), "D00354": (-3.6440, -17.4775),
+    **dict.fromkeys(("D00385", "D00388"), (26.13239, 3.63330)), "D00393": (26.1341, 3.6298),
+    **dict.fromkeys(("D00442", "D00450"), (-8.9734, 15.5011)), "D00456": (-8.9759, 15.4986),
+    **dict.fromkeys(("D00464", "D00465"), (20.1911, 30.7723)), "D00471": (20.1921, 30.7649),
+}
+# The rovers' last parking places, and the lander whose lift-off they were parked to watch.
+PARKED = {"D00394": ((26.13174, 3.63803), "D00385"), "D00455": ((-8.9729, 15.5037), "D00442"),
+          "D00470": ((20.1896, 30.7769), "D00464")}
+
+
 def slug(s):
     return re.sub(r"[^a-z0-9]+", "-", s.lower().replace("'", "")).strip("-")
 
 
 IDS = {}
+NAMES = {d["jcat"]: d["name"] for d in CAT["departed"]}
+LEFT_BY = {d["jcat"]: d["left_by"] for d in CAT["departed"] if d.get("left_by")}  # a descent stage: its lander
 taken = {os.path.splitext(f)[0] for f in os.listdir(os.path.join(PACK, "logs")) if f.endswith(".json")}
 for d in CAT["departed"]:
-    if d["name"] in SHOWCASE:
+    if d["name"] in SHOWCASE or NAMES.get(d.get("left_by")) in SHOWCASE:
         continue
-    cid = slug(d["name"]) or slug(d["piece"])
+    if d.get("left_by"):
+        d["name"] = NAMES[d["left_by"]] + "'s descent stage"
+    cid = slug(NAMES[d["left_by"]] + " descent stage" if d.get("left_by") else d["name"]) or slug(d["piece"])
     if cid in taken:
         cid = cid + "-" + slug(d["piece"])
     while cid in taken:
@@ -294,6 +320,11 @@ SURFACE = {"TX", "DEP", "TO", "TOA", "LO", "LOA"}
 # Carried by another craft through the phase: GCAT's own figures can be stale copies, so the carrier's are used.
 ATTACHED = {"EAO", "DSA", "DSA IN", "AO", "AO IN", "AL", "AL IN", "AR", "AR IN", "AS", "AF", "REL", "UDK"}
 HOW = "GCAT gives the orbit's shape and inclination, not its orientation or where along it the craft was"
+
+
+def lift_off(jcat):
+    """When a craft left the ground it stood on for good: (time, exact?)."""
+    return next((gdate(r["DDate"]) for r in PHASES.get(jcat, []) if r["Status"] == "LO"), None)
 
 
 def coords(dest):
@@ -336,6 +367,10 @@ def build(d):
     rows = [r for r in rows if r["Status"] in SURFACE or not r["_d"] or not any(
         q is not r and q["Primary"] != r["Primary"] and q["_d"] and span(r)[0] < span(q)[0] and span(q)[1] < span(r)[1]
         for q in rows)]
+    if d.get("left_by"):
+        # Part of the lander until the rest of it leaves: its own log begins there.
+        up = lift_off(d["left_by"])
+        rows = [dict(r, _s=up, Status="TX", _d=None) for r in rows if r["Status"] in SURFACE and up][:1]
     if not rows:
         return None
     pieces, events = [], []
@@ -360,6 +395,8 @@ def build(d):
         events.append(e)
 
     def landed_at(world, dest):
+        if d["jcat"] in SITES:
+            return (*SITES[d["jcat"]], True)
         if lander and lander["World"] == world and num(lander["Lat"]) is not None and num(lander["Lon"]) is not None:
             return num(lander["Lat"]), num(lander["Lon"]), True
         c = coords(dest)
@@ -390,7 +427,10 @@ def build(d):
             continue
         nxt = rows[k + 1] if k + 1 < len(rows) else None
         if st in SURFACE:
-            if world in WORLDS:
+            if r["Parent"] in LEFT_BY and nxt and nxt["Status"] in SURFACE:
+                # A rover or an experiment package still folded up on its lander, until its crew set it out.
+                piece(t0, {"kind": "docked", "to": IDS.get(LEFT_BY[r["Parent"]], "gcat:" + LEFT_BY[r["Parent"]])}, sure0, None)
+            elif world in WORLDS:
                 lat, lon, known = landed_at(world, r["Dest"])
                 piece(t0, {"kind": "landed", "body": WORLDS[world][0], "lat_deg": lat, "lon_deg": lon}, sure0,
                       None if known else "GCAT gives no landing site; the sub-point is a stand-in")
@@ -488,6 +528,11 @@ def build(d):
                   "about the Earth-Moon %s point: shown as a circle around the Earth at its distance, the loop left out"
                   % world[-2:])
             last_body = world
+        elif hp is None and k == 0 and r["Parent"] in LEFT_BY and t0 == lift_off(LEFT_BY[r["Parent"]])[0]:
+            # An ascent stage whose first orbit GCAT does not give (Intrepid's): climbing, until its next phase.
+            piece(t0, {"kind": "course", "course": {"kind": "planned", "course": {"what": "up from its descent stage to its orbiter"}}},
+                  sure0, "GCAT gives no orbit for this phase")
+            last_body = world
         elif world in WORLDS and hp is not None:
             addr, R = WORLDS[world]
             rp = (R + hp) * 1e3
@@ -562,6 +607,18 @@ def build(d):
             ended = True
     if not pieces:
         return None
+    if d["jcat"] in PARKED:
+        # Its drives in between are not in the log: it is shown at the place it was left from the start of them.
+        (lat, lon), lander_id = PARKED[d["jcat"]]
+        up = lift_off(lander_id)
+        pieces[-1].update(mark="estimated", why="driven about by its crew in these days; shown where they left it")
+        pieces[-1]["state"].update(lat_deg=lat, lon_deg=lon)
+        piece(up[0], dict(pieces[-1]["state"]), up[1], None)
+        pieces[-1]["why"] = "parked by its crew before they left; " + WAGNER
+    if d["jcat"] in SITES:
+        for p in pieces:
+            if p["state"]["kind"] == "landed":
+                p.setdefault("why", WAGNER)
     for p in pieces:
         c = p["state"].get("course", {})
         if c.get("kind") == "lambert" and p.get("to_s") is not None and p["to_s"] < c["arrive_s"]:
@@ -574,12 +631,15 @@ def build(d):
     about = ("%s (%s, %s), launched %s. Its phases from GCAT: %s. Orbits keep GCAT's shape and inclination; their "
              "orientation and the place along them are estimated." % (
                  d["name"], d["piece"], d.get("owner", "?"), d["launched"], ", ".join(d.get("destinations", [])) or "-"))
+    if d.get("left_by"):
+        about = ("The lower stage of %s, left standing when the upper stage lifted off (%s, launched %s)." % (
+            NAMES[d["left_by"]], d["piece"], d["launched"]))
     return {"construct": cid, "name": d["name"], "about": about, "gcat": d["jcat"], "pieces": pieces, "events": events}
 
 
 os.makedirs(OUT, exist_ok=True)
 for old in os.listdir(OUT):
-    if old.endswith(".json"):
+    if old.endswith(".json") and not ONLY:
         os.remove(os.path.join(OUT, old))
 n, lam, skipped, BUILT = 0, 0, [], {}
 for d in CAT["departed"]:
@@ -619,12 +679,25 @@ for jcat, log in BUILT.items():
         if log["construct"] not in ev["into"]:
             ev["into"].append(log["construct"])
             splits += 1
+# What a craft leaves standing as it lifts off is a split of its log too, at that moment.
+for d in CAT["departed"]:
+    if d.get("left_by") in BUILT and d["jcat"] in BUILT:
+        t, sure = lift_off(d["left_by"])
+        BUILT[d["left_by"]]["events"].append({
+            "at_s": t, "kind": "split", "into": [BUILT[d["jcat"]]["construct"]], "keeps_identity": True, "src": "gcat",
+            "writer": "pack", "mark": "recorded" if sure else "estimated",
+            "why": "the ascent stage leaves the descent stage on the surface"})
+        splits += 1
 for log in BUILT.values():
+    if ONLY and log["gcat"] not in ONLY:
+        continue
     log["events"].sort(key=lambda e: e["at_s"])
     lam += sum(1 for p in log["pieces"] if p["state"]["kind"] == "course" and p["state"]["course"]["kind"] == "lambert")
     with open(os.path.join(OUT, log["construct"] + ".json"), "w", encoding="utf-8") as fh:
         fh.write(json.dumps(log, ensure_ascii=False) + "\n")
     n += 1
+if ONLY:
+    sys.exit(f"wrote {n} of {len(BUILT)} logs")
 print(n, "logs,", lam, "solved courses,", splits, "releases; no phases for", len(skipped), skipped[:20])
 
 

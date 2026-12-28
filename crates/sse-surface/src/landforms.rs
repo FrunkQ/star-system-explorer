@@ -841,7 +841,12 @@ pub fn placed_at(world: &GroundWorld, t: &LandformTable, cell: [u32; 4]) -> Opti
         .ok()?
         .landforms
         .into_iter()
-        .find(|p| p.cell == cell && world.atlas.fills(p.size_m / 1000.0))
+        .find(|p| {
+            p.cell == cell
+                && world
+                    .atlas
+                    .fills_near(p.size_m / 1000.0, p.lat_deg, p.lon_deg)
+        })
         .map(|mut p| {
             p.facing_rad -= east_turn([lat, lon], [p.lat_deg, p.lon_deg]);
             p

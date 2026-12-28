@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """RS3: flight logs for the Sol today pack's showcase missions.
 
-Usage: python3 -I scripts/spaceflight/build_logs.py
+Usage: python3 -I scripts/spaceflight/build_logs.py [--only <construct>,<construct>...]
 
 Writes store-packs/sol-today/logs/<construct>.json, one flight log per construct, in the shape of
 crates/sse-nav/src/flightlog.rs (pieces and events, seconds from J2000.0 on TT/TDB, as the pack's "dates" declares
@@ -14,7 +14,7 @@ down whole (a reused booster). Each piece and event carries a mark and a source 
 docs/citations/spaceflight.md; an estimate says why. Nothing here is typed from memory unless marked so.
 Horizons figures come from scripts/spaceflight/horizons_cassini.json (queried 24 Nov 2026).
 """
-import datetime, json, math, os
+import datetime, json, math, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "store-packs/sol-today/logs")
@@ -230,6 +230,7 @@ eagle.ev(t_dock, "join", why="docks with Columbia", **{"with": "apollo-11"})
 eagle.ev(t_lift, "launch", why="lunar liftoff, 17:54:00.79")
 desc = Log("apollo-11-eagle-descent-stage", "Eagle's descent stage", "Left at Tranquility Base on 21 July 1969, where it stands.", "nssdca-craft")
 desc.piece(t_lift, TRANQ, "recorded")
+eagle.d["gcat"], desc.d["gcat"] = "D00274", "D00271"  # GCAT's ids name the models they are drawn as
 sm = Log("apollo-11-service-module", "Apollo 11 service module", "Cast off before entry; it burnt up.", SP)
 sm.piece(t_cmsm, lambert(EARTH, t_ei), "estimated", "follows the command module's course to entry")
 sm.end(t_ei, "reentered", "estimated", "burnt up on entry; the time is the command module's entry interface")
@@ -578,11 +579,15 @@ for e in voy["events"]:
 LOGS.append(voy)
 keep(vc, vp)
 
+# With --only, just those logs are written and every other file is left as it is.
+ONLY = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv else None
 os.makedirs(OUT, exist_ok=True)
 for old in os.listdir(OUT):
-    if old.endswith(".json"):
+    if old.endswith(".json") and not ONLY:
         os.remove(os.path.join(OUT, old))
 for d in LOGS:
+    if ONLY and d["construct"] not in ONLY:
+        continue
     with open(os.path.join(OUT, d["construct"] + ".json"), "w", encoding="utf-8") as fh:
         fh.write(json.dumps(d, indent=1, ensure_ascii=False) + "\n")
 print(len(LOGS), "logs")
