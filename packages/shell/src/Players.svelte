@@ -13,6 +13,7 @@
   recorded facts, and its Scanned control stands in for the GM's button.
 -->
 <script lang="ts">
+  import SiteUpdate from "./SiteUpdate.svelte";
   import FillScreen from "./FillScreen.svelte";
   import SeatFrame from "./players/SeatFrame.svelte";
   import Journey from "./journey/Journey.svelte";
@@ -634,6 +635,7 @@
   });
 </script>
 
+{#if !clean}<SiteUpdate />{/if}
 <div class="page" class:bare class:clean class:clear={clearGround} style={rootFx} data-embed={embed.mode} data-clean={clean ? "" : undefined}>
   {#if bare}
     {@render stage()}
