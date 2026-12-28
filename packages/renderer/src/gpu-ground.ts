@@ -296,9 +296,10 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     const pick = (x: N, y: N): N => select(a, x, y);
     return vec3(max(pick(m0A, m0B), float(0)), max(pick(mA, mB), float(1e-4)), clamp(pick(sA, sB), float(0), float(1)));
   };
-  const sunReflect = (kind: N, alb: N, nrm: N, p: N): N => {
-    const rp = textureLoad(reflTex, ivec2(kind.mul(3), int(0)));
-    const rq = textureLoad(reflTex, ivec2(kind.mul(3).add(1), int(0)));
+  /** A structure's numbers for it, two rows of the table. */
+  const numbersOf = (kind: N): [N, N] => [textureLoad(reflTex, ivec2(kind.mul(3), int(0))), textureLoad(reflTex, ivec2(kind.mul(3).add(1), int(0)))];
+  const sunReflect = (kind: N, alb: N, nrm: N, p: N): N => sunReflectBy(...numbersOf(kind), alb, nrm, p);
+  const sunReflectBy = (rp: N, rq: N, alb: N, nrm: N, p: N): N => {
     const V = normalize(p.negate());
     const mu0 = max(dot(nrm, uSun), float(0));
     const mu = max(dot(nrm, V), float(1e-3));
@@ -468,19 +469,23 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     return vec2(Ji.x.mul(rx).add(Ji.y.mul(ry)), Ji.z.mul(rx).add(Ji.w.mul(ry)));
   };
   /**
-   * Ground height relative to the eye at a local point, read from level k (nearest node). A level's square follows the
+   * Ground height relative to the eye at a local point, read from level k: the nearest node's, or `between` the four
+   * round it. The march toward the sun needs the second: the nearest lies up to half a cell off, so a gentle rise read
+   * as a steep one, and where the sun grazed the ground single corners went dark, a grid of black dots.
+   *
+   * A level's square follows the
    * eye in whole steps and its spacing is not quite even, so a point `levelFor` puts just inside can lie just past its
    * edge: that one is read a level coarser, and past the coarsest the edge's own ground stands. Read as it lay, the
    * texture's wrap gave the ground of the square's far side: straight dark bars across flat ground under a low sun.
    */
-  const groundAtLevel = (asked: N, qx: N, qy: N): N => {
+  const groundAtLevel = (asked: N, qx: N, qy: N, between = false): N => {
     const at = offsetIn(asked, qx, qy);
     const k = select(max(abs(at.x), abs(at.y)).greaterThan(half - 0.5), int(max(float(asked).sub(1), float(0))), asked).toVar();
-    const d: N = clamp(offsetIn(k, qx, qy), float(-half), float(half));
+    const d: N = clamp(offsetIn(k, qx, qy), float(-half), float(half)).add(between ? half : half + 0.5);
     const t3 = P(k, 3);
-    const tx = wrap(floor(d.x.add(half + 0.5)).add(t3.z));
-    const ty = wrap(floor(d.y.add(half + 0.5)).add(t3.w));
-    return hAt(k, int(tx), int(ty)).add(P(k, 0).z).sub(drop(vec2(qx, qy)));
+    const node = (x: number, y: number): N => hAt(k, int(wrap(floor(d.x).add(t3.z).add(x))), int(wrap(floor(d.y).add(t3.w).add(y))));
+    const h = between ? mix(mix(node(0, 0), node(1, 0), fract(d.x)), mix(node(0, 1), node(1, 1), fract(d.x)), fract(d.y)) : node(0, 0);
+    return h.add(P(k, 0).z).sub(drop(vec2(qx, qy)));
   };
   /** The finest level (≤ k) whose square holds a point at distance r from the eye. */
   const levelFor = (k: N, r: N, s0: N): N => clamp(floor(log2(float(half).mul(s0).div(max(r, 1e-3)))), float(0), k);
@@ -489,6 +494,11 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const vUv = varyingProperty("vec2", "vGroundUv");
   const vDelta = varyingProperty("vec2", "vGroundDelta");
   const vShade = varyingProperty("vec2", "vGroundShade");
+  // The reflectance's numbers of the ground's own mix of structures at each corner, carried across the faces. Where the
+  // structures are too small to see, the pixels use these: each taking its nearest sample's drew hard-edged patches, one
+  // cell to the next, on far crater walls (Moon, sun low, 27 Dec 2026).
+  const vNumbersP = varyingProperty("vec4", "vGroundReflP");
+  const vNumbersQ = varyingProperty("vec4", "vGroundReflQ");
 
   const makeMaterial = (kind: "true" | "wire" | "flat" | "flat-lit"): MeshBasicNodeMaterial => {
     const uK = uniform(0).onObjectUpdate(({ object }) => (object?.userData as { level?: number } | undefined)?.level ?? 0);
@@ -553,6 +563,15 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       vNormal.assign(nrm);
       vUv.assign(luv);
       vDelta.assign(d);
+      const q0 = (texture(rec, luv) as N).depth(int(0)).level(float(0));
+      const q1 = (texture(rec, luv) as N).depth(int(1)).level(float(0));
+      const kinds = [int(floor(q0.x.mul(255).add(0.5))), int(floor(q0.y.mul(255).add(0.5))), int(floor(q1.x.mul(255).add(0.5)))] as const;
+      const face = int(textureLoad(reflTex, ivec2(kinds[0].mul(3).add(2), int(0))).x.add(0.5));
+      const [own, second, over, cliff] = [numbersOf(kinds[0]), numbersOf(kinds[1]), numbersOf(kinds[2]), numbersOf(face)];
+      const steepHere = float(1).sub(smoothstep(float(WALL_NZ - 0.05), float(WALL_NZ + 0.05), nrm.z));
+      const mixed = (r: 0 | 1): N => mix(mix(mix(own[r], second[r], q0.z.mul(0.5)), cliff[r], steepHere), over[r], mix(q0.w, q0.w.mul(0.5), steepHere));
+      vNumbersP.assign(mixed(0));
+      vNumbersQ.assign(mixed(1));
       // Inside the finer level's square: collapse to its middle (triangles there have no area; see the fragment stage).
       const inner = d.x.greaterThan(t4.x.add(1)).and(d.x.lessThan(t4.z.sub(1))).and(d.y.greaterThan(t4.y.add(1))).and(d.y.lessThan(t4.w.sub(1)));
       // The ground's own horizon toward the sun: samples spaced in doubling steps over this level and coarser ones,
@@ -570,7 +589,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
           const qx = xy.x.add(dir.x.mul(dist));
           const qy = xy.y.add(dir.y.mul(dist));
           const kk = int(levelFor(uK, length(vec2(qx, qy)), s0));
-          const zz = groundAtLevel(kk, qx, qy);
+          const zz = groundAtLevel(kk, qx, qy, true);
           best.assign(max(best, zz.sub(z).div(dist)));
         });
       // And the land round the site: a canyon's far wall or a range on the horizon, the same from every level.
@@ -593,10 +612,9 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         sky.assign(float(1).sub(lost.mul(0.25)));
       }
       });
-      const horizon = atan(best);
-      const sunUp = asin(clamp(uSun.z, float(-1), float(1)));
-      const shadow = smoothstep(horizon.sub(uSunR), horizon.add(uSunR), sunUp);
-      vShade.assign(vec2(select(uSun.z.lessThan(-0.1), float(0), shadow), sky));
+      // The horizon itself goes to the pixels, which ask whether the sun clears it: a share of the sun worked out at the
+      // corners gave a shadow's edge a tooth at every triangle.
+      vShade.assign(vec2(atan(best), sky));
       const mid = placeAt(k, vec2(t4.x.add(t4.z).mul(0.5), t4.y.add(t4.w).mul(0.5)));
       return select(inner, vec3(mid, z), vec3(xy, z));
     })();
@@ -757,7 +775,10 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const nrm: N = normalize(mix(nrm0, vec3(0, 0, 1), pool.mul(0.95)));
       // The one reflectance model, with the numbers of the structure on top at this point.
       const kTop = select(cover.greaterThan(0.5), ko, select(fb.greaterThan(fa), kb, ka));
-      const sunPart = light.lit(sunReflect(kTop, alb, nrm, p), nrm, p, vShade.x.mul(min(openSky.add(0.25), float(1))).mul(sunVisOf(light, p, nrm)).mul(mix(texelLit, float(1), max(cover, fb))), float(0));
+      const [topP, topQ] = numbersOf(kTop);
+      const sunUp = asin(clamp(uSun.z, float(-1), float(1)));
+      const clearSun = select(uSun.z.lessThan(-0.1), float(0), smoothstep(vShade.x.sub(uSunR), vShade.x.add(uSunR), sunUp));
+      const sunPart = light.lit(sunReflectBy(mix(vNumbersP, topP, wNear), mix(vNumbersQ, topQ, wNear), alb, nrm, p), nrm, p, clearSun.mul(min(openSky.add(0.25), float(1))).mul(sunVisOf(light, p, nrm)).mul(mix(texelLit, float(1), max(cover, fb))), float(0));
       const skyPart = light.lit(alb, nrm, p, float(0), vShade.y.mul(openSky));
       return vec4(light.seen(sunPart.add(skyPart).add(bounceOf(light, alb, p, nrm).mul(openSky)), p), 1);
     })();
