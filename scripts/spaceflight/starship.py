@@ -41,10 +41,10 @@ STEEL, TILE = {"material": "steel-bare"}, {"material": "ceramic-tiles"}
 def nose(length=BODY_L, tip_from=NOSE_FROM, blunt=0.7):
     """The outline of a ship: straight sides, then a pointed arch closed by a round tip, `blunt` metres in radius."""
     n = length - tip_from
-    k = n + 1.5  # the arch would come to its point a little beyond the round tip
+    k = n + 0.6  # the arch would come to its point a little beyond the round tip
     rho = (R * R + k * k) / (2 * R)
     out = [[0, 1], [tip_from / length, 1]]
-    for left in [n * (1 - i / 9) for i in range(1, 9)] + [0.7, 0.35, 0.12, 0]:
+    for left in [n * (1 - i / 8) for i in range(1, 8)] + [0.7, 0.35, 0.12, 0]:
         x = n - left
         arch = math.sqrt(rho * rho - x * x) + R - rho
         tip = math.sqrt(2 * blunt * left - left * left) if left < blunt else blunt
@@ -89,7 +89,7 @@ def ship_hull():
 def ship_tiles():
     cap = [(x, r) for x, r in skin(0.05) if x > BODY_L - CAP]
     cap = [(BODY_L - CAP, width_at(BODY_L - CAP) + 0.05), *cap]
-    return form(BODY_L, R, [hull(skin(0.045), curved=True, clock=[86, 274], ends=["open", None], **TILE), hull(cap, curved=True, ends=["open", None], **TILE)], None, "the belly half, a little round each side, and the tip of the nose all round")
+    return form(BODY_L, R, [hull(skin(0.045), curved=True, clock=[86, 274], ends=["open", None], **TILE), hull(cap, ends=["open", None], **TILE)], None, "the belly half, a little round each side, and the tip of the nose all round")
 
 
 def ship_flaps():
