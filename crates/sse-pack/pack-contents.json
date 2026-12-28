@@ -75,6 +75,7 @@
         "constructs",
         "stations",
         "station_design",
+        "built_forms",
         "base_design",
         "base_orders",
         "station_shapes",
@@ -268,6 +269,14 @@
       "read_by": "screens",
       "floor": null,
       "about": "Built craft."
+    },
+    {
+      "key": "built_forms",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "both",
+      "floor": "base-ships",
+      "about": "Megastructure kinds: their parts, settings and rules."
     },
     {
       "key": "built_materials",

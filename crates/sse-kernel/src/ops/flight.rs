@@ -445,7 +445,7 @@ impl Kernel {
             system,
         }: args::ShipsAt,
     ) -> Result<Response, Response> {
-        let (s, key) = self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+        let (mut s, key) = self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
         // What the audience's scene of the system shows (players see only constructs they have been shown).
         let shown: Option<Vec<String>> = match (audience.as_deref(), system.as_deref()) {
             (None | Some("gm"), _) => None,
@@ -465,6 +465,7 @@ impl Kernel {
             (Some(_), None) => Some(vec![]),
         };
         let u = self.universe()?;
+        crate::nav::docks_near(&mut s, u, system.as_deref(), at_s)?;
         let (mut ships, elsewhere, gathered, held_elsewhere, notes) = flights::ships_at(
             u,
             &s,

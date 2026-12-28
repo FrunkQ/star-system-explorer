@@ -159,6 +159,10 @@ export interface GpuLight {
   ambient?: number;
   /** Keep the chart's ground behind instead of black space (3D style: shaded, but a chart). */
   ground?: boolean;
+  /** MG1: the share of the star's light left by sunshades (default all of it), and what mirrors send, each from its own
+   * way as a share of the star's (forms.ts `formLight`). */
+  left?: number;
+  mirrors?: { from: Vec3; share: number }[];
 }
 
 export interface GpuRing {
@@ -224,6 +228,7 @@ export interface GpuStars {
   dome_gain?: number;
 }
 
+import { createForms, type FormsLayer, type GpuForm } from "./gpu-forms.ts";
 import { createSpaceBuilt, type GpuBuilt, type SpaceBuilt } from "./gpu-space-built.ts";
 import { LONG_CLIP } from "./stars-behind.ts";
 export { LONG_CLIP };
@@ -256,7 +261,7 @@ export interface WireShape {
   colour: string;
 }
 /** One frame for the world layer: the scene, the camera at the origin and the picture's size in drawing pixels. */
-export type GpuDraw = { items: GpuItem[]; /** UR8 (space-built.ts): stations and ships in the same picture as their world, and the world that may hide them. */ builts?: { things: readonly GpuBuilt[]; world: { rel: Vec3; radius: number } | null }; rings: GpuRing[]; dots?: GpuDots[]; forward: Vec3; up: Vec3; fovY: number; width: number; height: number; ground: string; /** True look: worlds lit by their star against black space. */ light?: GpuLight; /** Black space with no light (a galaxy in True). */ space?: boolean; /** Nothing behind: empty space is clear, so the page shows through (a globe over its card; a photograph). Needs a canvas made with `alpha`. */ clear?: boolean; /** Seen straight on, sizes kept whatever the distance (the size comparison): the view's width and height in display units round the forward axis. */ ortho?: { width: number; height: number; near: number; far: number }; /** True: draw through the shared finish (finish.ts): high range, the eye's glare, exposure, PBR Neutral, dither. */ finish?: { exposure?: number; /** Colours that are a key's (finish.ts). */ mapped?: boolean; /** A long exposure's stretch (finish.ts). */ stretch?: number; glare?: boolean; /** The tier's glare knobs and render scale, and the running mean's frame index at rest (finish.ts FinishFrame). */ rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number }; /** True: segments round each globe (the recipe's `true-bodies` sphere_detail; default 64). */ sphere_detail?: number; /** Sharpen at rest: shift the picture by this much of a pixel (still.ts restJitter), x right and y up. */ jitter?: [number, number]; /** Where the line of sight meets the picture, shares of width and height from the top left (stage/project.ts `centre`); absent, the middle. */ centre?: readonly [number, number]; /** True: the sky's stars behind everything (VP2, stars-behind.ts). */ stars?: GpuStars; /** Perspective near and far planes, display units (default 1e-3 and 1e4): a close-up brings the near plane down under its height. */ near?: number; far?: number; /** Wireframe (WF1, wire-look.ts): everything drawn in the viewer's look instead: worlds as faceted globes, orbits and dots as lines and points. `line` inks what has no colour of its own; `light` is Flat lit's light in the drawing's frame. Lights, textures, stars and the finish are not drawn. */ wire?: WireDraw; /** The one light system (lights.ts): lamps and stars the world stage carries; the ground draws lamps today (gpu-surface.ts), the world layer's city lights wait for LT3. */ lights?: StageLight[]; /** GP5 (pair-look.ts): gas streaming between the stars of a pair, linear colour added as light. */ flows?: { points: Vec3[]; colour: [number, number, number]; /** Its width, display units: drawn as one band facing the eye, its light across it as the depth through a round column (`normal`, its orbit's pole, used only when the eye looks straight along it); 0 draws a line. */ width?: number; normal?: Vec3 }[]; /** GP5: discs fed by a partner, rings of linear colour from the inner edge out, added as light. */ discs?: { rel: Vec3; normal: Vec3; inner: number; outer: number; colours: Float32Array }[]; /** Light clouds (gpu-light-cloud.ts): many soft emitters and point sources added as light in real units, built once per key (the cosmic web's light first). */ lightClouds?: LightCloud[] };
+export type GpuDraw = { items: GpuItem[]; /** UR8 (space-built.ts): stations and ships in the same picture as their world, and the world that may hide them. */ builts?: { things: readonly GpuBuilt[]; world: { rel: Vec3; radius: number } | null }; /** MG1 (gpu-forms.ts): megastructures' whole shapes. */ forms?: readonly GpuForm[]; rings: GpuRing[]; dots?: GpuDots[]; forward: Vec3; up: Vec3; fovY: number; width: number; height: number; ground: string; /** True look: worlds lit by their star against black space. */ light?: GpuLight; /** Black space with no light (a galaxy in True). */ space?: boolean; /** Nothing behind: empty space is clear, so the page shows through (a globe over its card; a photograph). Needs a canvas made with `alpha`. */ clear?: boolean; /** Seen straight on, sizes kept whatever the distance (the size comparison): the view's width and height in display units round the forward axis. */ ortho?: { width: number; height: number; near: number; far: number }; /** True: draw through the shared finish (finish.ts): high range, the eye's glare, exposure, PBR Neutral, dither. */ finish?: { exposure?: number; /** Colours that are a key's (finish.ts). */ mapped?: boolean; /** A long exposure's stretch (finish.ts). */ stretch?: number; glare?: boolean; /** The tier's glare knobs and render scale, and the running mean's frame index at rest (finish.ts FinishFrame). */ rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number }; /** True: segments round each globe (the recipe's `true-bodies` sphere_detail; default 64). */ sphere_detail?: number; /** Sharpen at rest: shift the picture by this much of a pixel (still.ts restJitter), x right and y up. */ jitter?: [number, number]; /** Where the line of sight meets the picture, shares of width and height from the top left (stage/project.ts `centre`); absent, the middle. */ centre?: readonly [number, number]; /** True: the sky's stars behind everything (VP2, stars-behind.ts). */ stars?: GpuStars; /** Perspective near and far planes, display units (default 1e-3 and 1e4): a close-up brings the near plane down under its height. */ near?: number; far?: number; /** Wireframe (WF1, wire-look.ts): everything drawn in the viewer's look instead: worlds as faceted globes, orbits and dots as lines and points. `line` inks what has no colour of its own; `light` is Flat lit's light in the drawing's frame. Lights, textures, stars and the finish are not drawn. */ wire?: WireDraw; /** The one light system (lights.ts): lamps and stars the world stage carries; the ground draws lamps today (gpu-surface.ts), the world layer's city lights wait for LT3. */ lights?: StageLight[]; /** GP5 (pair-look.ts): gas streaming between the stars of a pair, linear colour added as light. */ flows?: { points: Vec3[]; colour: [number, number, number]; /** Its width, display units: drawn as one band facing the eye, its light across it as the depth through a round column (`normal`, its orbit's pole, used only when the eye looks straight along it); 0 draws a line. */ width?: number; normal?: Vec3 }[]; /** GP5: discs fed by a partner, rings of linear colour from the inner edge out, added as light. */ discs?: { rel: Vec3; normal: Vec3; inner: number; outer: number; colours: Float32Array }[]; /** Light clouds (gpu-light-cloud.ts): many soft emitters and point sources added as light in real units, built once per key (the cosmic web's light first). */ lightClouds?: LightCloud[] };
 
 export interface Gpu {
   readonly backend: "webgpu" | "webgl2";
@@ -383,12 +388,12 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     return m;
   };
   // PQ-CL1: the cloud decks as cover (gpu-cloud-decks.ts), one material per world, new decks laid into it.
-  const deckMats = new Map<string, { m: DeckMaterial; n: number }>();
-  const deckMat = (key: string, d: CloudDecks, next: CloudDecks | null, time: DeckTime | undefined, id: string) => {
+  const deckMats = new Map<string, { m: DeckMaterial; n: number; shell: AirShell | null }>();
+  const deckMat = (key: string, d: CloudDecks, next: CloudDecks | null, time: DeckTime | undefined, id: string, air: { shape: AirShape; shell: AirShell } | null) => {
     let e = deckMats.get(key);
-    if (e && (e.n !== d.layers.length || (next && next.layers.length !== d.layers.length))) (e.m.dispose(), deckMats.delete(key), (e = undefined));
+    if (e && (e.shell !== (air?.shell ?? null) || e.n !== d.layers.length || (next && next.layers.length !== d.layers.length))) (e.m.dispose(), deckMats.delete(key), (e = undefined));
     if (!e) {
-      e = { m: makeDeckMaterial(d), n: d.layers.length };
+      e = { m: makeDeckMaterial(d, air), n: d.layers.length, shell: air?.shell ?? null };
       // Render-mining item 1: the tops' own light (relief, lit past the ground's terminator, thin cloud's forward glow).
       shadeOf(id).wear(e.m.material, undefined, e.m.cloud);
       deckMats.set(key, e);
@@ -564,6 +569,9 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   // A star's face: one texture and material per star, its pixels replaced when the moment drawn changes.
   // Stations and ships beside their world (UR8), made with the first of them.
   let spaceBuilt: SpaceBuilt | null = null;
+  // Megastructures' whole shapes (MG1), made with the first of them; and a lamp for each mirror's light.
+  let forms: FormsLayer | null = null;
+  const mirrorLamps: DirectionalLight[] = [];
   const lamps = { point: new PointLight(0xffffff, STAR_LIGHT, 0, 0), sun: new DirectionalLight(0xffffff, STAR_LIGHT), ambient: new AmbientLight(0xffffff, 0) };
   const faces = new Map<string, { tex: DataTexture; mat: SpriteMaterial | SpriteNodeMaterial; version: number; width: number; round: boolean; roll: { value: number } }>();
   // A round limb is cut on the screen, not in the picture: its edge is as sharp and smooth as the screen's pixels at
@@ -859,6 +867,13 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           scene.add(lamps.point);
         } else if (o.light.from) {
           lamps.sun.position.set(o.light.from[0], o.light.from[1], o.light.from[2]);
+          lamps.sun.intensity = STAR_LIGHT * (o.light.left ?? 1);
+          (o.light.mirrors ?? []).forEach((m, i) => {
+            const lamp = (mirrorLamps[i] ??= new DirectionalLight(0xffffff, 0));
+            lamp.position.set(m.from[0], m.from[1], m.from[2]);
+            lamp.intensity = STAR_LIGHT * m.share;
+            scene.add(lamp);
+          });
           scene.add(lamps.sun);
         }
         if (o.light.ambient) {
@@ -943,12 +958,17 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           pp.scale.setScalar(it.radius);
           scene.add(pp);
         }
+        // OB1: the decks stand in the air at their own height, so they are drawn after its shell and lay over themselves
+        // only the air above them; where a haze hangs over them (no `above`), or there is no air, they go under it all.
+        const airOver = o.light && it.air && !it.shines && it.emit === undefined ? it.air : null;
+        if (airOver && !shells.has(airOver.key)) shells.set(airOver.key, makeAirShell(airOver.shape, airOver.luts));
         if (lit && it.clouds?.texture.decks) {
-          const dm = new Mesh(globeFor(disc_px, dist, it.radius), deckMat(`${it.clouds.key}|decks`, it.clouds.texture.decks, it.clouds.next ?? null, it.clouds.time, it.id));
+          const stands = airOver?.shape.above ? { shape: airOver.shape, shell: shells.get(airOver.key)! } : null;
+          const dm = new Mesh(globeFor(disc_px, dist, it.radius), deckMat(`${it.clouds.key}|decks`, it.clouds.texture.decks, it.clouds.next ?? null, it.clouds.time, it.id, stands));
           dm.position.copy(m.position);
           dm.quaternion.copy(m.quaternion);
           dm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
-          dm.renderOrder = 0.25;
+          dm.renderOrder = stands ? 1.25 : 0.25;
           scene.add(dm);
           dress.set(dm, { of: m, what: "clouds" });
         }
@@ -970,9 +990,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           scene.add(cm);
           dress.set(cm, { of: m, what: "clouds" });
         }
-        if (o.light && it.air && !it.shines && it.emit === undefined) {
-          let sh = shells.get(it.air.key);
-          if (!sh) shells.set(it.air.key, (sh = makeAirShell(it.air.shape, it.air.luts)));
+        if (o.light && airOver) {
+          const sh = shells.get(airOver.key)!;
           const toStar: Vec3 = o.light.at ? [o.light.at[0] - it.rel[0], o.light.at[1] - it.rel[1], o.light.at[2] - it.rel[2]] : (o.light.from ?? [0, 0, 1]);
           // The point light's strength (3), as the lit globe gets.
           // The shell wears the globe's turn and stretch (a giant's flattening, a locked moon's stretch): a round shell
@@ -1195,6 +1214,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       if (jx !== 0 || jy !== 0) cam.setViewOffset(o.width, o.height, -jx, jy, o.width, o.height);
       else cam.clearViewOffset();
       cam.updateProjectionMatrix();
+      if (o.forms?.length && !o.wire && !o.ortho) (forms ??= createForms()).add(scene, o.forms);
+      else if (forms) (forms.dispose(), (forms = null));
       let crafts = false;
       if (o.builts && !o.wire && !o.ortho) {
         camera.updateMatrixWorld();
@@ -1248,6 +1269,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     dispose() {
       plains.forEach((m) => m.dispose());
       spaceBuilt?.dispose();
+      forms?.dispose();
       sphere.dispose();
       wireGlobe.dispose();
       wireShapes.forEach((e) => (e.geo.dispose(), e.edges.dispose()));

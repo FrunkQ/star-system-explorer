@@ -3378,7 +3378,153 @@
         {"id": "ceramic", "name": "Pale ceramic", "colour": [0.52, 0.52, 0.5], "lamp": [1, 0.86, 0.62], "shares": {"armour": 0.42, "city": 0.14, "docks": 0.1, "works": 0.12, "stores": 0.16, "radiators": 0.06}, "usual": {"dish": 1, "trench": 2, "mouth": 1}},
         {"id": "armour", "name": "Grey armour", "colour": [0.27, 0.28, 0.29], "lamp": [0.85, 0.93, 1], "shares": {"armour": 0.6, "docks": 0.08, "works": 0.16, "stores": 0.1, "radiators": 0.06}, "usual": {"dish": 1, "trench": 3}},
         {"id": "harbour", "name": "Working harbour", "colour": [0.42, 0.41, 0.38], "lamp": [1, 0.8, 0.5], "shares": {"armour": 0.2, "city": 0.18, "docks": 0.28, "works": 0.18, "stores": 0.12, "radiators": 0.04}, "usual": {"mouth": 1, "trench": 3}}
-      ]
+      ],
+      "built_forms": {
+        "about": "Things too big for the shipyard (MG1, crates/sse-nav/src/forms.rs): each kind is a list of parts (cable, band, panels, shade, mirror, shell, swarm, globe, ball, cap, engine) and the figures that may be set. A setting starts at v, times the host's own scale where times names one: radius (the world's), hold (how far out it keeps hold of what circles it) warm_orbit (where the star's light is the Earth's), one_g (where its own pull is the Earth's) or near (close by, whatever it is). The ends of a slider steer; a typed figure past them stands. Everything else about a structure is worked out from these by the kernel.",
+        "types": [
+          {
+            "id": "space-elevator", "name": "Space elevator", "on": "world",
+            "what": "A cable from the equator up past the height where it hangs still, for cheap lift.",
+            "parts": ["cable"],
+            "settings": [
+              {"id": "longitude_deg", "name": "Longitude of its foot", "unit": "deg", "v": 0.0, "min": -180.0, "max": 180.0, "what": "Where on the equator it touches down."},
+              {"id": "reach", "name": "How far past the still point", "unit": "1", "v": 2.4, "min": 1.05, "max": 6.0, "what": "Its length over the height where it hangs still; the far end is the weight that keeps it taut."},
+              {"id": "width_m", "name": "Width at the ground", "unit": "m", "v": 1.0, "min": 0.05, "max": 100.0, "log": true, "what": "How wide the ribbon is where it meets the ground; it widens on the way up."},
+              {"id": "safety", "name": "Safety factor", "unit": "1", "v": 1.5, "min": 1.0, "max": 4.0, "what": "How many times stronger than it must be."}
+            ],
+            "fixed": {"taper": 100.0}
+          },
+          {
+            "id": "ringworld", "name": "Ringworld", "on": "star",
+            "what": "A spun ring right round a star, with ground, air and seas on its inner face, and panels nearer in that make its nights.",
+            "parts": ["band", "panels"],
+            "settings": [
+              {"id": "radius_m", "name": "Distance from the star", "unit": "m", "v": 1.2, "times": "warm_orbit", "min": 1000000000.0, "max": 1000000000000.0, "log": true, "what": "The ring's radius. Its floor faces the star all day, so it is warmer than a world at the same distance."},
+              {"id": "width_m", "name": "Width", "unit": "m", "v": 1600000000.0, "min": 1000000.0, "max": 10000000000.0, "log": true, "what": "From rim to rim."},
+              {"id": "wall_m", "name": "Rim walls", "unit": "m", "v": 1600000.0, "min": 10000.0, "max": 10000000.0, "log": true, "what": "How high the walls at its edges stand, to hold the air in."},
+              {"id": "gravity_g", "name": "Gravity on its floor", "unit": "g", "v": 1.0, "min": 0.05, "max": 3.0, "what": "Made by its spin."},
+              {"id": "squares", "name": "Shadow panels", "unit": "1", "v": 10.0, "min": 0.0, "max": 60.0, "whole": true, "what": "How many panels pass between the ring and the star. More of them make shorter days; none leaves it always noon."},
+              {"id": "night_share", "name": "Share of the day that is night", "unit": "1", "v": 0.6, "min": 0.0, "max": 0.9, "what": "How wide the panels are."},
+              {"id": "squares_at", "name": "Panels' distance", "unit": "1", "v": 0.4, "min": 0.05, "max": 0.95, "what": "How far out the panels circle, as a share of the ring's own distance."}
+            ],
+            "fixed": {"thick_m": 30.0, "load_over_shell": 0.0, "safety": 1.0}
+          },
+          {
+            "id": "soletta", "name": "Soletta", "on": "world",
+            "what": "Thin mirrors behind a world that send starlight back onto it, to warm it.",
+            "parts": ["mirror"],
+            "settings": [
+              {"id": "radius_m", "name": "Radius of each mirror", "unit": "m", "v": 0.3, "times": "radius", "min": 1000.0, "max": 100000000.0, "log": true, "what": "How wide each mirror looks from the star."},
+              {"id": "count", "name": "Mirrors", "unit": "1", "v": 1.0, "min": 1.0, "max": 60.0, "whole": true, "what": "How many, side by side round the world's shadow."},
+              {"id": "distance_m", "name": "Distance behind the world", "unit": "m", "v": 12.0, "times": "radius", "min": 1000000.0, "max": 10000000000.0, "log": true, "what": "Farther out, the star's image spreads and more of the light goes past."},
+              {"id": "reflects", "name": "Share it reflects", "unit": "1", "v": 0.9, "min": 0.1, "max": 1.0, "what": "Clean aluminium film sends back about nine tenths."}
+            ],
+            "fixed": {"kg_per_m2": 0.01, "most_share_each": 0.8}
+          },
+          {
+            "id": "sunshade", "name": "Sunshade", "on": "world",
+            "what": "A thin sheet held between a world and its star, to cool it.",
+            "parts": ["shade"],
+            "settings": [
+              {"id": "radius_m", "name": "Radius", "unit": "m", "v": 0.3, "times": "radius", "min": 1000.0, "max": 100000000.0, "log": true, "what": "How wide the sheet is."},
+              {"id": "distance_m", "name": "Distance towards the star", "unit": "m", "v": 1.0, "times": "hold", "min": 1000000.0, "max": 10000000000.0, "log": true, "what": "It starts where the pulls balance, so it needs little to stay there."},
+              {"id": "stops", "name": "Share it stops", "unit": "1", "v": 1.0, "min": 0.05, "max": 1.0, "what": "How much of the light falling on it does not get through."}
+            ],
+            "fixed": {"kg_per_m2": 0.01}
+          },
+          {
+            "id": "planetary-torus", "name": "Orbital ring", "on": "world",
+            "what": "A ring right round a world, spun so that people can walk on its inner face.",
+            "parts": ["band"],
+            "settings": [
+              {"id": "radius_m", "name": "Distance from the middle of the world", "unit": "m", "v": 2.0, "times": "radius", "min": 1000000.0, "max": 1000000000.0, "log": true, "what": "The ring's radius."},
+              {"id": "width_m", "name": "Width", "unit": "m", "v": 100000.0, "min": 1000.0, "max": 10000000.0, "log": true, "what": "From rim to rim."},
+              {"id": "wall_m", "name": "Rim walls", "unit": "m", "v": 20000.0, "min": 100.0, "max": 1000000.0, "log": true, "what": "How high the walls at its edges stand."},
+              {"id": "gravity_g", "name": "Weight on its floor", "unit": "g", "v": 1.0, "min": 0.0, "max": 3.0, "what": "Made by its spin, over the world's own pull. At nothing it goes round as a moon would."}
+            ],
+            "fixed": {"thick_m": 30.0, "load_over_shell": 0.0, "safety": 1.0}
+          },
+          {
+            "id": "dyson-sphere", "name": "Dyson sphere", "on": "star",
+            "what": "Plates fixed together round a star, closed as far as they have been built. The worlds beyond it go dark.",
+            "parts": ["shell"],
+            "settings": [
+              {"id": "radius_m", "name": "Distance from the star", "unit": "m", "v": 2.0, "times": "warm_orbit", "min": 1000000000.0, "max": 10000000000000.0, "log": true, "what": "The bigger it is the cooler it runs: at the Earth's distance a closed one is hotter than boiling water."},
+              {"id": "cover", "name": "How much is closed", "unit": "1", "v": 1.0, "min": 0.0, "max": 1.0, "what": "Share of the star's sky it fills."},
+              {"id": "efficiency", "name": "Share turned into power", "unit": "1", "v": 0.25, "min": 0.0, "max": 1.0, "what": "The rest is heat at once."},
+              {"id": "sent_away", "name": "Share of the power sent away", "unit": "1", "v": 0.0, "min": 0.0, "max": 1.0, "what": "Power used here ends as heat here. Only what is beamed out of the system is gone."}
+            ],
+            "fixed": {"kg_per_m2": 1000.0}
+          },
+          {
+            "id": "dyson-swarm", "name": "Dyson swarm", "on": "star",
+            "what": "Collectors without number, each on its own orbit, that together catch a share of a star's light.",
+            "parts": ["swarm"],
+            "settings": [
+              {"id": "radius_m", "name": "Distance from the star", "unit": "m", "v": 1.0, "times": "warm_orbit", "min": 1000000000.0, "max": 10000000000000.0, "log": true, "what": "The distance they share."},
+              {"id": "cover", "name": "Share of the sky they fill", "unit": "1", "v": 0.3, "min": 0.0, "max": 1.0, "what": "This is the share of starlight that worlds beyond them lose."},
+              {"id": "efficiency", "name": "Share turned into power", "unit": "1", "v": 0.25, "min": 0.0, "max": 1.0, "what": "The rest is heat at once."},
+              {"id": "sent_away", "name": "Share of the power sent away", "unit": "1", "v": 0.0, "min": 0.0, "max": 1.0, "what": "Power used here ends as heat here. Only what is beamed out of the system is gone."}
+            ],
+            "fixed": {"kg_per_m2": 1.0}
+          },
+          {
+            "id": "energy-collector", "name": "Energy collector", "on": "star",
+            "what": "A field of collectors close to a star, that beams its power to wherever it is wanted.",
+            "parts": ["swarm"],
+            "settings": [
+              {"id": "radius_m", "name": "Distance from the star", "unit": "m", "v": 0.5, "times": "warm_orbit", "min": 1000000000.0, "max": 10000000000000.0, "log": true, "what": "Closer in the light is stronger and the collectors are hotter."},
+              {"id": "cover", "name": "Share of the sky it fills", "unit": "1", "v": 0.05, "min": 0.0, "max": 1.0, "what": "This is the share of starlight that worlds beyond it lose."},
+              {"id": "efficiency", "name": "Share turned into power", "unit": "1", "v": 0.25, "min": 0.0, "max": 1.0, "what": "The rest is heat at once."},
+              {"id": "sent_away", "name": "Share of the power sent away", "unit": "1", "v": 1.0, "min": 0.0, "max": 1.0, "what": "Power used here ends as heat here. Only what is beamed out of the system is gone."}
+            ],
+            "fixed": {"kg_per_m2": 1.0}
+          },
+          {
+            "id": "battle-station", "name": "Battle station", "on": "any",
+            "what": "An armed hull the size of a small moon, with a pull of its own.",
+            "parts": ["ball"],
+            "settings": [
+              {"id": "radius_m", "name": "Radius", "unit": "m", "v": 80000.0, "min": 500.0, "max": 10000000.0, "log": true, "what": "Half its width."},
+              {"id": "mass_kg", "name": "Mass", "unit": "kg", "v": 1e+18, "min": 1000000000000.0, "max": 1e+24, "log": true, "what": "Its own pull follows from this and its size."},
+              {"id": "distance_m", "name": "Distance from the middle of what it goes round", "unit": "m", "v": 1.0, "times": "near", "min": 1000000.0, "max": 1000000000000.0, "log": true, "what": "It goes round as a moon would."}
+            ],
+            "fixed": {}
+          },
+          {
+            "id": "shkadov-thruster", "name": "Star sail", "on": "star",
+            "what": "A mirror cap that hangs over a star on its light. The light leaves lopsided, and the star is pushed the other way (Shkadov 1987).",
+            "parts": ["cap"],
+            "settings": [
+              {"id": "radius_m", "name": "Distance from the star", "unit": "m", "v": 0.5, "times": "warm_orbit", "min": 1000000000.0, "max": 10000000000000.0, "log": true, "what": "Light and gravity thin out together, so the push is the same at any distance; the mirror's size is not."},
+              {"id": "coverage", "name": "How far it reaches round the star", "unit": "deg", "v": 30.0, "min": 1.0, "max": 90.0, "what": "From its middle to its edge, seen from the star. A right angle is half the sky."}
+            ],
+            "fixed": {"kg_per_m2": 0.001}
+          },
+          {
+            "id": "caplan-thruster", "name": "Star tug", "on": "star",
+            "what": "Collectors lift gas off a star, and an engine burns it in a jet that pushes the star along (Caplan 2019).",
+            "parts": ["swarm", "engine"],
+            "settings": [
+              {"id": "radius_m", "name": "Distance from the star", "unit": "m", "v": 0.5, "times": "warm_orbit", "min": 1000000000.0, "max": 10000000000000.0, "log": true, "what": "The distance its collectors share."},
+              {"id": "cover", "name": "Share of the sky its collectors fill", "unit": "1", "v": 0.1, "min": 0.0, "max": 1.0, "what": "This is the share of starlight that worlds beyond them lose."},
+              {"id": "mass_flow_kg_s", "name": "Gas thrown away each second", "unit": "kg/s", "v": 1000000000000.0, "min": 1000000.0, "max": 1000000000000000.0, "log": true, "what": "It leaves the star for good."},
+              {"id": "jet_speed_m_s", "name": "Speed of the jet", "unit": "m/s", "v": 3000000.0, "min": 30000.0, "max": 15000000.0, "log": true, "what": "A fusion jet goes at about a hundredth of the speed of light."}
+            ],
+            "fixed": {"kg_per_m2": 1.0, "efficiency": 0.25, "sent_away": 1.0, "engine_at_radii": 4.0, "engine_radii": 0.25}
+          },
+          {
+            "id": "birch-planet", "name": "Birch planet", "on": "star",
+            "what": "Ground laid on a shell held up round a star or a black hole, with the pull of what is inside. Round a giant black hole it has more room than a galaxy's worth of worlds (Birch 1991).",
+            "parts": ["globe"],
+            "settings": [
+              {"id": "radius_m", "name": "Radius of its ground", "unit": "m", "v": 1.0, "times": "one_g", "min": 1000000.0, "max": 1e+16, "log": true, "what": "It starts where the pull is the Earth's."},
+              {"id": "load_kg_m2", "name": "Weight of ground, water and air", "unit": "kg/m2", "v": 1000000.0, "min": 100.0, "max": 10000000000.0, "log": true, "what": "What the shell carries on each square metre. It adds to the pull."}
+            ],
+            "fixed": {}
+          }
+        ]
+      }
     }
   }
 }

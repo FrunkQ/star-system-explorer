@@ -209,13 +209,15 @@ impl Kernel {
         let latest = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
         hosts_ok(&latest.facts, &set).map_err(|m| err("bad_host", m))?;
         let t = UniverseTime::seconds(at_s);
-        let ev = author::seal(author_event(
+        let mut body = author_event(
             kinds::AUTHORED_SET,
             t,
             u.chronicle.next_stamp(),
             set,
             Publisher::new("gm", "rehost", "1"),
-        ))?;
+        );
+        motion::hand_over(&u.chronicle, &mut body, at_s);
+        let ev = author::seal(body)?;
         let id = u
             .chronicle
             .append(ev)
@@ -325,7 +327,10 @@ impl Kernel {
         let a = in_universe(&u.root, &address)?;
         let h = in_universe(&u.root, &on)?;
         let at = UniverseTime::seconds(at_s);
-        let eph = ephemeris(u, fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+        let mut eph = ephemeris(u, fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+        if let Some(s) = &mut eph {
+            crate::nav::docks_near(s, u, system.as_deref(), at_s)?;
+        }
         let mut log_notes = vec![];
         flights::check_capture(
             &u.record,
@@ -357,6 +362,13 @@ impl Kernel {
         )
         .and_then(|p| p.map(|p| flights::line_fact(&p)).transpose())
         .map_err(|e| err("mount_refused", e))?;
+        // A structure's docks are its form's.
+        let docks: Vec<String> = eph
+            .iter()
+            .flat_map(|s| &s.structures)
+            .filter(|s| s.address == h.to_string())
+            .flat_map(|s| s.docks.iter().map(|d| d.id.clone()))
+            .collect();
         let d = sse_trigger::mount::mount(
             &mut u.chronicle,
             &u.root,
@@ -372,6 +384,7 @@ impl Kernel {
                 stand_off_m,
                 bond,
                 lines: lines.as_deref().unwrap_or(&[]),
+                docks: &docks,
                 push_m_s,
                 berth,
                 heading,
@@ -523,7 +536,10 @@ impl Kernel {
         }: args::ReleaseConstruct,
     ) -> Result<Response, Response> {
         let u = self.universe()?;
-        let eph = ephemeris(u, fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+        let mut eph = ephemeris(u, fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+        if let Some(s) = &mut eph {
+            crate::nav::docks_near(s, u, system.as_deref(), at_s)?;
+        }
         let a = in_universe(&u.root, &address)?;
         let from = from.map(|f| in_universe(&u.root, &f)).transpose()?;
         let at = UniverseTime::seconds(at_s);
@@ -551,7 +567,7 @@ impl Kernel {
             &root,
             &carrier,
             &a,
-            d.mount.place.word(),
+            (d.mount.place.word(), d.mount.port.as_deref()),
             d.mount.push_m_s,
             d.stood.as_ref(),
             d.carrier_stood.as_ref(),

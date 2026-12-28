@@ -21,10 +21,12 @@ pub mod computer;
 pub mod courses;
 pub mod descent;
 pub mod design;
+pub mod docks;
 pub mod drift;
 pub mod entry;
 pub mod flightlog;
 pub mod flightplan;
+pub mod forms;
 pub mod ftl;
 pub mod hazards;
 pub mod insystem;
@@ -525,6 +527,10 @@ pub struct NavBody {
 pub struct NavMotion {
     pub model: String,
     pub anchor_s: i64,
+    /// When an orbit set by hand takes over (`orbit.by_hand`), universe
+    /// seconds: from then on the body is on its own elements.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until_s: Option<i64>,
 }
 
 /// Belt dose against distance and shielding, as the field model gives it.
@@ -609,6 +615,9 @@ pub struct NavSystem {
     pub bodies: Vec<NavBody>,
     #[serde(default)]
     pub belts: Vec<Belt>,
+    /// Structures a ship can hold to (MG1), with where each dock is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub structures: Vec<docks::Structure>,
 }
 fn one() -> f64 {
     1.0
@@ -680,6 +689,12 @@ impl NavSystem {
     /// or one the built-in table does not hold (it keeps its elements).
     fn measured_at(&self, b: &NavBody, t: sse_core::time::Instant) -> Option<(V3, V3)> {
         let mo = b.motion.as_ref()?;
+        if mo
+            .until_s
+            .is_some_and(|u| t >= sse_core::time::Instant::seconds(u))
+        {
+            return None;
+        }
         let series = sse_time::series::model(&mo.model)?;
         let jd = sse_time::series::jd_since_j2000(
             t.since(sse_core::time::Instant::seconds(mo.anchor_s)),

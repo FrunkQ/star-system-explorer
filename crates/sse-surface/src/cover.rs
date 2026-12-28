@@ -470,6 +470,7 @@ fn climate_says(w: &WorldClimate, gas: &str) -> Vec<String> {
             w.lapse_k_km, gas
         ),
     ];
+    why.extend(k.conditions.built.iter().map(sse_climate::BuiltFlux::why));
     for a in &w.assumed {
         why.push(format!("assumed: {a}"));
     }

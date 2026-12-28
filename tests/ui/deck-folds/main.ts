@@ -9,7 +9,7 @@ import { makeDeckMaterial } from "../../../packages/renderer/src/gpu-cloud-decks
 import { carriedFrom } from "../../../packages/renderer/src/deck-folds.ts";
 import type { CloudDecks } from "../../../packages/renderer/src/cloud-cover.ts";
 import type { FlowTable } from "../../../packages/renderer/src/stirred-carry.ts";
-import { detailCheck, farCheck, lightCheck, type DetailOut, type LightOut } from "./detail.ts";
+import { airCheck, blockCheck, detailCheck, farCheck, lightCheck, type DetailOut, type LightOut } from "./detail.ts";
 
 type Out = { backend?: string; checked?: number; wrong?: number; still?: number; moved?: number; error?: string; show?: string[]; detail?: DetailOut; light?: LightOut; far?: { holes: number; show?: string } };
 const w = window as unknown as { __done?: Out };
@@ -98,6 +98,8 @@ const S = 256;
     Object.assign(out, { checked, wrong, still: stillWrong, moved });
     out.detail = await detailCheck(r, out.backend === "webgl2", location.search.includes("show"));
     out.light = await lightCheck(r, out.backend === "webgl2", location.search.includes("show"));
+    out.air = await airCheck(r);
+    out.blocks = await blockCheck(r);
     out.far = await farCheck(r, out.backend === "webgl2", location.search.includes("show"));
   } catch (e) {
     out.error = String((e as Error).stack ?? e);

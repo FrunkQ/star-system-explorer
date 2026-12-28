@@ -491,6 +491,10 @@ pub trait Ephemeris {
     fn radius_of(&self, _name: &str) -> Option<f64> {
         None
     }
+    /// Where a ship held to a structure is (MG1), when `to` is one it knows.
+    fn dock(&self, _to: &str, _port: Option<&str>, _t_s: i64) -> Option<crate::docks::Held> {
+        None
+    }
     /// The name a body goes by, for words (a log may name it by its address).
     fn name_of(&self, name: &str) -> String {
         name.to_string()
@@ -539,6 +543,9 @@ impl Ephemeris for NavSystem {
     }
     fn radius_of(&self, name: &str) -> Option<f64> {
         NavSystem::body(self, name).map(|b| b.radius_m)
+    }
+    fn dock(&self, to: &str, port: Option<&str>, t_s: i64) -> Option<crate::docks::Held> {
+        crate::docks::held(&self.structures, to, port, t_s)
     }
     fn name_of(&self, name: &str) -> String {
         if self.is_star(name) {
@@ -604,6 +611,18 @@ impl FlightLog {
             at_pc: None,
         };
         let t = Instant::seconds(t_s);
+        // Held to a structure (MG1), which keeps no log: at its dock.
+        if let State::Mounted { to, port, .. } = &p.state {
+            if let Some(d) = eph.dock(to, port.as_deref(), t_s) {
+                if let Some((rb, vb, _)) = eph.body(&d.around, t) {
+                    return At {
+                        r_m: Some(add(rb, d.r_m)),
+                        v_m_s: Some(add(vb, d.v_m_s)),
+                        ..blank("mounted", Some(to.clone()), format!("held at {}", d.name))
+                    };
+                }
+            }
+        }
         match &p.state {
             State::Orbit { around, elements } => match eph.body(around, t) {
                 Some((rb, vb, mu)) => {
