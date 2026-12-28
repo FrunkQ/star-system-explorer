@@ -46,8 +46,35 @@ try {
       const start = await viewing();
       await shot("1-open");
       await ruler.locator("[data-whole-life]").click();
-      await page.waitForFunction(() => /Gyr/.test(document.querySelector(".area-ruler .ruler .now")?.textContent ?? ""));
+      // Two clocks (28 Dec 2026): the date leads on any scale, and the star's age, named as one, says what it counts from.
+      await page.waitForFunction(() => Number(document.querySelector(".area-ruler .ruler")?.getAttribute("data-span")) > 1e9);
+      assert.equal(await readout(), "Year 1, day 1");
+      const age = () => ruler.locator("[data-ruler-age]").innerText();
+      assert.match(await age(), /^Star age 4\.61 Gyr, since .+ formed$/);
+      assert.match(await ruler.locator(".sub").first().innerText(), /in the campaign, counted from the campaign's start/i);
       assert.equal(await ruler.locator("[data-whole-life]").count(), 0, "no Whole life › on the whole life");
+      await shot("1b-whole-life");
+      // Once more out: the universe from the Big Bang to today, with the star's years so far along it.
+      await ruler.locator("[data-ruler-widen]").click();
+      await page.waitForFunction(() => Number(document.querySelector(".area-ruler .ruler")?.getAttribute("data-from")) < -1e9);
+      const [uFrom, uTo] = [Number(await ruler.getAttribute("data-from")), Number(await ruler.getAttribute("data-to"))];
+      assert.ok(uTo - uFrom > 13.7e9, `at least the universe's 13.8 billion years, not ${uTo - uFrom}`);
+      assert.match(await ruler.locator("[data-ruler-universe]").innerText(), /^universe age 13\.8 Gyr, since the Big Bang$/i);
+      await page.waitForTimeout(500);
+      const share = await ruler.locator("[data-lived]").evaluate((el) => el.getBoundingClientRect().width / el.parentElement.getBoundingClientRect().width);
+      const [lFrom, lTo] = [Number(await ruler.getAttribute("data-from")), Number(await ruler.getAttribute("data-to"))];
+      assert.ok(Math.abs(share - 4.61e9 / (lTo - lFrom)) < 0.01, `the star's years are their share of the line, not ${share}`);
+      // Its death, from the kernel's life line, is on the line, with what is left to live before it.
+      await page.locator(vpName === "phone" ? "[data-ruler-span]" : "[data-death]").first().waitFor();
+      assert.match(await ruler.locator(vpName === "phone" ? "[data-ruler-span]" : "[data-death]").first().innerText(), /dies in [\d.,]+ (Gyr|Myr)/);
+      assert.equal(await ruler.locator("[data-left]").count(), 1);
+      await shot("1c-universe");
+      // Nothing before the star's birth can be looked at: a press there goes to its birth. In again is the whole life.
+      await page.getByLabel("System time").click({ position: { x: 5, y: 10 } });
+      assert.ok((await viewing()) >= 0, "never before the star formed");
+      await page.getByRole("button", { name: "Back to now" }).click();
+      await ruler.getByRole("button", { name: "Zoom in" }).click();
+      await page.waitForFunction(() => Number(document.querySelector(".area-ruler .ruler")?.getAttribute("data-from")) >= 0);
 
       // A week on screen: dates and hours.
       await page.getByLabel("Show", { exact: true }).selectOption("week");

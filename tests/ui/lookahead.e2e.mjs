@@ -123,7 +123,7 @@ try {
     await panel.getByRole("button", { name: /^Keep and move now/ }).click();
     await gm.waitForFunction(() => !document.querySelector(".ahead[data-ahead]"));
     await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, h0);
-    assert.match(await gm.locator(".whatif [role=status]").innerText(), /now is 10 Gyr/);
+    assert.match(await gm.locator(".whatif [role=status]").innerText(), /now is star age 10 Gyr/);
     assert.equal(at, 10000);
     await shot(gm, "u4-lookahead-kept");
     assert.deepEqual(errors, []);
