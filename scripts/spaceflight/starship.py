@@ -3,8 +3,9 @@ booster and the two stacked, for build_craft.py. The one Starship V3 every pack 
 
 Published and used as they stand: lengths and width (52.1 m, 72.3 m, 9 m), tankfuls, pushes, three fixed grid fins each
 half as big again as before and set lower, a hot-staging ring that stays on the booster, four docking drogues, catch
-fittings just below the ship's forward flaps and on the booster's fins. Nobody has published where the rest sits: the
-outlines, flap and fin sizes, raceways, drogues and the slot the satellites leave by are estimated, and say so.
+fittings just below the ship's forward flaps and on the booster's fins. Where the flaps, fins, ring, side covers and
+fittings sit, and how the nose narrows, is measured to about half a metre off the side view in SpaceX's table of its
+versions; that picture is not in any pack. Raceways, drogues and the slot the satellites leave by are estimated.
 No SpaceX logo, photograph or drawing is used.
 
 A ship stands on its skirt with its engines inside it, so the hull part is measured from the engines' mounts and its skirt
@@ -15,28 +16,29 @@ import math
 from form_kit import around, band, bell, form, hull, rods
 
 R = 4.5
-SHIP_L, BOOSTER_L, BELL_L, RING_L = 52.1, 72.3, 1.5, 1.9
+SHIP_L, BOOSTER_L, BELL_L, RING_L = 52.1, 72.3, 3.0, 2.7
 BODY_L = SHIP_L - BELL_L
 TANK_L = BOOSTER_L - BELL_L - RING_L
 DRY, TANKFUL, BOOSTER_DRY, BOOSTER_TANKFUL = 120.0, 1600.0, 220.0, 3650.0
 CH4 = "methane-oxygen"
 SPACEX, GCAT, WIKI = "spacex-starship", "gcat", "wikipedia-raptor"
 SOURCES = {
-    SPACEX: "SpaceX, Starship, https://www.spacex.com/vehicles/starship and its update on the third version (figures as collected for the Starship to Mars pack, 27 Dec 2026, not read again here; facts only)",
+    SPACEX: "SpaceX, Starship, https://www.spacex.com/vehicles/starship and its update on the third version (its table of the versions seen 28 Dec 2026, the rest as collected for the Starship to Mars pack; facts only)",
     WIKI: "Wikipedia, SpaceX Raptor, https://en.wikipedia.org/wiki/SpaceX_Raptor (read 27 Dec 2026; facts only)",
 }
 FLEW = {"year": 2026, "year_src": "first flown 22 May 2026"}
 FIXED = {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size"}
-WHY = "9 m across, to the published length; finer places estimated from published descriptions"
+WHY = "9 m across, to the published length; its outline measured off SpaceX's own side view, to about half a metre"
 
-NOSE_FROM = 33.5
-CATCH_X, SLOT_X, FIN_X = 34.6, 31.6, 0.91 * TANK_L
-FIN_REACH, FIN_WIDE, FIN_DEEP = 4.6, 3.9, 0.9
-FIN_L = 1.65
+NOSE_FROM = 35.1
+CATCH_X, SLOT_X, FIN_X = 32.3, 29.4, TANK_L + RING_L - 5.2
+FIN_REACH, FIN_WIDE, FIN_DEEP = 3.9, 3.65, 0.6
+FIN_L = 2.1  # the grids and, below them, the fittings
+CAP = 4.2  # the nose is tiled all round for this far
 STEEL, TILE = {"material": "steel-bare"}, {"material": "ceramic-tiles"}
 
 
-def nose(length=BODY_L, tip_from=NOSE_FROM, blunt=1.1):
+def nose(length=BODY_L, tip_from=NOSE_FROM, blunt=0.7):
     """The outline of a ship: straight sides, then a pointed arch closed by a round tip, `blunt` metres in radius."""
     n = length - tip_from
     k = n + 1.5  # the arch would come to its point a little beyond the round tip
@@ -68,13 +70,13 @@ def skin(out=0.0, foot=-BELL_L):
 
 def ship_hull():
     # Along its back (clock 0): the raceways, the drogues either side of them, the slot under the nose.
-    race = [(0.2, [0.75, 0.05]), (1.4, [0.75, 0.3]), (29.0, [0.75, 0.3]), (30.4, [0.75, 0.04])]
+    race = [(0.2, [0.75, 0.05]), (1.4, [0.75, 0.3]), (27.4, [0.75, 0.3]), (28.8, [0.75, 0.04])]
     side, port = math.radians(33), math.radians(13)
     return form(BODY_L, R, [
         hull(skin(), curved=True, ends=["open", None], **STEEL),
         hull([(0.3, R - 0.05), (0.31, R - 0.05), (1.6, 2.6), (2.2, 0.05)], curved=False, material="drive-metal", ends=["open", None]),
         hull([(x, [w, h], {"square": 0.55}) for x, (w, h) in race], at=[0, R * math.sin(side) * 0.99, R * math.cos(side) * 0.99], roll_deg=33, mirror="y", **STEEL),
-        {"family": "ring", "at": [0.9, -(R + 0.02) * math.sin(port), (R + 0.02) * math.cos(port)], "aim": [0, -math.sin(port), math.cos(port)], "r": 0.42, "tube": [0.1, 0.09], "material": "truss-metal", "array": [{"n": 2, "step": [29.6, 0, 0]}, {"n": 2, "step_deg": 26}]},
+        {"family": "ring", "at": [0.9, -(R + 0.02) * math.sin(port), (R + 0.02) * math.cos(port)], "aim": [0, -math.sin(port), math.cos(port)], "r": 0.42, "tube": [0.1, 0.09], "material": "truss-metal", "array": [{"n": 2, "step": [27.6, 0, 0]}, {"n": 2, "step_deg": 26}]},
         # What the tower's arms hold.
         hull([(-0.3, 0.2), (0.36, 0.2, {"hard": True}), (0.37, 0.27, {"hard": True}), (0.46, 0.27)], at=[CATCH_X, width_at(CATCH_X), 0], aim=[0, 1, 0], mirror="y", material="truss-metal"),
     ], [
@@ -85,7 +87,9 @@ def ship_hull():
 
 
 def ship_tiles():
-    return form(BODY_L, R, [hull(skin(0.045), curved=True, clock=[86, 274], ends=["open", None], **TILE)], None, "the belly half and a little round each side")
+    cap = [(x, r) for x, r in skin(0.05) if x > BODY_L - CAP]
+    cap = [(BODY_L - CAP, width_at(BODY_L - CAP) + 0.05), *cap]
+    return form(BODY_L, R, [hull(skin(0.045), curved=True, clock=[86, 274], ends=["open", None], **TILE), hull(cap, curved=True, ends=["open", None], **TILE)], None, "the belly half, a little round each side, and the tip of the nose all round")
 
 
 def ship_flaps():
@@ -95,15 +99,15 @@ def ship_flaps():
     def hinge(x0, x1, y0, y1, z, r):
         return hull([(x0, [r * 0.6, r * 0.6], {"off": [y0, z]}), (x0 + 0.5, r, {"off": [y0, z]}), (x1 - 0.7, r, {"off": [y1, z]}), (x1, [r * 0.3, r * 0.3], {"off": [y1, z]})], mirror="y", **TILE)
 
-    f0, f1 = 36.2, 42.8
+    f0, f1 = 39.4, 46.0
     y0, y1 = width_at(f0) * 0.94, width_at(f1) * 0.94
     return form(BODY_L, R, [
-        flap([[-BELL_L + 0.2, 4.3], [10.9, 4.3], [10.9, 5.0], [6.3, 8.5], [-BELL_L + 0.2, 8.5]], [0, 0, 0.15], 0),
+        flap([[-BELL_L + 0.1, 4.3], [10.8, 4.3], [10.8, 4.7], [4.4, 8.2], [-BELL_L + 0.1, 8.2]], [0, 0, 0.15], 0),
         hinge(-BELL_L + 0.1, 11.7, 4.42, 4.42, 0.15, 0.46),
         # Set round towards its back, out of the worst of the heat.
-        flap([[f0, y0 - 0.2], [f1, y1 - 0.2], [f1, y1 + 0.5], [f0 + 3.6, y0 + 2.5], [f0, y0 + 2.7]], [0, 0, 0.9], -12),
+        flap([[f0, y0 - 0.2], [f1, y1 - 0.2], [f1, y1 + 0.3], [f0 + 1.6, 7.25], [f0 - 0.4, 7.25]], [0, 0, 0.9], -12),
         hinge(f0 - 0.2, f1 + 0.5, y0 + 0.02, y1 + 0.02, 1.0, 0.33),
-    ], None, "two big flaps at the stern, two small ones by the nose; sizes estimated")
+    ], None, "two big flaps at the stern, two small ones by the nose; measured off SpaceX's side view")
 
 
 def booster_hull():
@@ -112,8 +116,8 @@ def booster_hull():
         hull([(0.02, R - 0.05), (0.3, 0.05)], material="drive-metal", ends=["open", None]),
         # Cable runs up both sides, and the long low covers over its gas bottles.
         hull([(1.0, [0.5, 0.04]), (2.2, [0.5, 0.26]), (TANK_L - 3.4, [0.5, 0.26]), (TANK_L - 2.2, [0.5, 0.04])], at=[0, 0, R - 0.03], array=[around(2)], **STEEL),
-        hull([(0.2, [0.95, 0.05]), (1.8, [0.95, 0.42]), (17.5, [0.95, 0.42]), (20.5, [0.6, 0.04])], at=[0, R * math.sin(math.pi / 4) * 0.985, R * math.cos(math.pi / 4) * 0.985], roll_deg=45, array=[around(4)], **STEEL),
-    ], [band(0, -0.35, 0.05, material="drive-metal"), band(0, TANK_L - 0.4, TANK_L, material="truss-metal")], WHY)
+        *(hull([(1.7, [1.1, 0.05]), (3.0, [1.1, 0.42]), (25.4, [1.1, 0.42]), (27.4, [0.8, 0.04])], at=[0, R * math.sin(a) * 0.985, R * math.cos(a) * 0.985], roll_deg=round(math.degrees(a), 3), mirror="y", **STEEL) for a in (math.radians(62), math.radians(118))),
+    ], [band(0, -0.35, 3.0, material="drive-metal"), band(0, TANK_L - 0.4, TANK_L, material="truss-metal")], WHY)
 
 
 def hot_stage():
@@ -126,26 +130,28 @@ def hot_stage():
         {"family": "ring", "at": [0.12, 0, 0], "r": R - 0.13, "tube": [0.12, 0.13], **STEEL},
         # The steel shield over its forward tank, which takes the ship's fire.
         hull([(0.0, R - 0.3), (0.45, 3.5), (0.85, 2.2), (1.02, 0.9), (1.05, 0.03)], curved=True, material="drive-metal"),
-    ], None, "open struts round a shielded dome; 36 struts, estimated")
+    ], None, "open struts round a shielded dome; its height measured off SpaceX's side view, its 36 struts estimated")
 
 
 def fin_grid():
     """Three grids that stand straight out and do not fold: two across from each other, one between."""
     r0, thin, d, turn = R + 0.45, 0.035, FIN_DEEP / 2, {"n": 3, "step_deg": 90}
     bars, rungs, mid = 7, 8, FIN_L - 0.55
+    held = mid - 1.2
     return form(FIN_L, R, [
         hull([(0, [d, thin], {"square": 1}), (FIN_REACH, [d, thin], {"square": 1})], at=[mid, r0, -FIN_WIDE / 2], aim=[0, 1, 0], material="truss-metal", array=[{"n": bars, "step": [0, 0, FIN_WIDE / (bars - 1)]}, turn]),
         hull([(-FIN_WIDE / 2, [thin, d], {"square": 1}), (FIN_WIDE / 2, [thin, d], {"square": 1})], at=[mid, r0, 0], aim=[0, 0, 1], material="truss-metal", array=[{"n": rungs, "step": [0, FIN_REACH / (rungs - 1), 0]}, turn]),
         # The shaft each turns on, and the fitting the arms hold it by.
         hull([(-0.3, 0.55), (0.55, 0.5)], at=[mid, R, 0], aim=[0, 1, 0], material="drive-metal", array=[turn]),
-        hull([(0, [0.5, 0.3], {"square": 0.8}), (0.7, [0.4, 0.25], {"square": 0.8})], at=[mid - d - 0.15, R - 0.05, 0], aim=[0, 1, 0], material="truss-metal", array=[turn]),
-    ], None, "each half as big again as the last version's, set lower; size and place estimated")
+        hull([(0, [0.5, 0.3], {"square": 0.8}), (0.7, [0.4, 0.25], {"square": 0.8})], at=[held, R - 0.05, 0], aim=[0, 1, 0], material="truss-metal", array=[turn]),
+    ], None, "each half as big again as the last version's, set lower; measured off SpaceX's side view")
 
 
 def raptor(radius):
     # What shows below the mount: the bell, and the bare pipework of an engine that needs no shield.
-    b, d = bell(BELL_L, radius, 0.2, "drive-metal", colour="#5d5a57", skirt=(0.06, "#2c2b2b"), chamber=0.12)
-    return form(BELL_L, radius, [b, hull([(BELL_L - 0.42, 0.3), (BELL_L - 0.1, 0.34), (BELL_L, 0.34)], material="truss-metal", ends=["dark-opening", None])], d, "its mouth to size; its machinery only hinted at")
+    throat = 1.9
+    b, d = bell(throat, radius, 0.16, "drive-metal", colour="#5d5a57", skirt=(0.06, "#2c2b2b"))
+    return form(BELL_L, radius, [b, hull([(throat - 0.05, 0.17), (throat + 0.12, 0.3), (throat + 0.5, 0.42), (BELL_L - 0.2, 0.38), (BELL_L, 0.3)], material="truss-metal", ends=["dark-opening", None])], d, "its mouth to size; its machinery only hinted at")
 
 
 # --- Parts -------------------------------------------------------------------------------------------------------------
@@ -175,7 +181,7 @@ def fitted(pid, name, kind, length, area, about):
 
 def engine(pid, name, radius, figures, why):
     return {"id": pid, "name": name, "kind": "engine", "alone": False, "figures": figures, "points": [pt("mount", "front", [BELL_L, 0, 0], [1, 0, 0], 1.0, ("propellant", "power"))],
-            "shape": {"hint": "lathe", "length_m": BELL_L, "radius_m": radius, "profile": [[0, 1], [0.86, 0.4], [1, 0.4]], "shape_src": why}, "scale": FIXED, "mix": CH4, "energy_from": "fuel", "credit": "authored", **FLEW}
+            "shape": {"hint": "lathe", "length_m": BELL_L, "radius_m": radius, "profile": [[0, 1], [0.62, 0.4], [1, 0.4]], "shape_src": why}, "scale": FIXED, "mix": CH4, "energy_from": "fuel", "credit": "authored", **FLEW}
 
 
 def parts():
@@ -187,11 +193,11 @@ def parts():
             "dry_t": fig(DRY, "t", GCAT, "GCAT's weight for the third ship with its tanks empty; it varies by ship, and SpaceX has not published one"),
             "propellant_t": fig(TANKFUL, "t", SPACEX, "the ship's published tankful")}, (CATCH_X - 0.27, width_at(CATCH_X))), ship_hull),
         (fitted("starship-v3-tiles", "Heat tiles, belly side", "shield", BODY_L, tiled, "the belly half of the hull, as the ship is tiled"), ship_tiles),
-        (fitted("starship-v3-flaps", "Four flaps", "shell", BODY_L, 128.0, "two big flaps at the stern and two small ones by the nose; estimated"), ship_flaps),
+        (fitted("starship-v3-flaps", "Four flaps", "shell", BODY_L, 100.0, "two big flaps at the stern and two small ones by the nose, measured off SpaceX's side view"), ship_flaps),
         (body("super-heavy-v3-hull", "Super Heavy V3 hull and tanks", TANK_L, [[0, 1], [1, 1]], {
             "dry_t": fig(BOOSTER_DRY, "t", GCAT, "GCAT's weight for the third booster, empty"),
-            "propellant_t": fig(BOOSTER_TANKFUL, "t", SPACEX, "the booster's published tankful")}, (FIN_X - FIN_DEEP / 2 - 0.65, R)), booster_hull),
-        (fitted("super-heavy-v3-fins", "Three grid fins", "shell", FIN_L, 3 * FIN_REACH * FIN_WIDE, "three fixed fins, sunk back from the front of the hull to where they stand; size and place estimated"), fin_grid),
+            "propellant_t": fig(BOOSTER_TANKFUL, "t", SPACEX, "the booster's published tankful")}, (FIN_X - 1.55, R)), booster_hull),
+        (fitted("super-heavy-v3-fins", "Three grid fins", "shell", FIN_L, 3 * FIN_REACH * FIN_WIDE, "three fixed fins, sunk back from the front of the hull to where they stand; size and place measured off SpaceX's side view"), fin_grid),
         ({"id": "super-heavy-v3-ring", "name": "Hot-staging ring", "kind": "shell", "alone": False, "figures": {"area_m2": fig(2 * math.pi * R * RING_L, "m2", "geometry", "round the ring", "derived")},
           "points": [pt("front", "front", [RING_L, 0, 0], [1, 0, 0]), pt("behind", "behind", [0, 0, 0], [-1, 0, 0])],
           "shape": {"hint": "lathe", "length_m": RING_L, "radius_m": R, "profile": [[0, 1], [1, 1]], "look": "open", "shape_src": "an open ring that stays on the booster, so the ship can light its engines before it lets go"},
@@ -201,20 +207,39 @@ def parts():
             "exhaust_km_s": speed(350, "with no air round it"), "thrust_sea_n": fig(push, "N", SPACEX, "250 tonnes of push at sea level"), "exhaust_sea_km_s": speed(327, "at sea level")},
             "the bell below its mount; its mouth 1.3 m across, as Wikipedia lists the engine"), lambda: raptor(0.65)),
         (engine("raptor-3-vacuum", "Raptor 3, vacuum", 1.15, {
-            "thrust_n": fig(2.5e6, "N", GCAT, "GCAT's figure for the engine with the wide bell"), "exhaust_km_s": speed(380, "with no air round it")},
+            "thrust_n": fig((1600e3 * 9.80665 - 3 * push * 350 / 327) / 3, "N", SPACEX, "what is left of the ship's published 1,600 tonnes of push once its three other engines are taken off; GCAT lists 255 tonnes", "derived"), "exhaust_km_s": speed(380, "with no air round it")},
             "the bell below its mount; its mouth 2.3 m across is estimated, as no width is published"), lambda: raptor(1.15)),
     ]
     return [{**p, "form": shape()} for p, shape in out]
 
 
-# The same shapes on GCAT's own stages, for the list of rockets flown: measured from the skirt, not the mounts.
-def as_stage(shape, length, down):
-    def moved():
-        f = shape()
-        for b in f["bodies"]:
-            b["at"] = [b.get("at", [0, 0, 0])[0] + down, *b.get("at", [0, 0, 0])[1:]]
-        return {**f, "size": {"length_m": length, "radius_m": R}}
-    return moved
+# The same shapes on GCAT's own stages, for the list of rockets flown (forms.py): the ship from its skirt up, its engines in
+# the open ring below it; the booster without its engines' length, its ring and fins with it.
+def joined(length, *pieces):
+    """One form out of several, each moved forward by its own metres. A form holds eight bodies, so each says which it keeps."""
+    bodies, details = [], []
+    for f, by, kept in pieces:
+        details += [{**d, "on": len(bodies) + kept.index(d["on"])} for d in f.get("details", []) if d["on"] in kept]
+        for i in kept:
+            x, y, z = f["bodies"][i].get("at", [0, 0, 0])
+            bodies.append({**f["bodies"][i], "at": [round(x + by, 4), y, z]})
+    return form(length, R, bodies, details, WHY)
+
+
+def ship_stage():
+    return joined(SHIP_L, (ship_hull(), BELL_L, [0, 2]), (ship_tiles(), BELL_L, [0, 1]), (ship_flaps(), BELL_L, [0, 1, 2, 3]))
+
+
+def booster_stage():
+    return joined(TANK_L + RING_L, (booster_hull(), 0, [0, 2, 3, 4]), (hot_stage(), TANK_L, [0, 1]), (fin_grid(), FIN_X - FIN_L + 0.55, [0, 1]))
+
+
+STAGE_FORMS = {"lv-stage-starship-v3": ship_stage, "lv-stage-super-heavy-v3": booster_stage}
+STAGE_SIZES = {"lv-stage-super-heavy-v3": (TANK_L + RING_L, R, "the published 72.3 m less the engines below it")}
+STAGE_BELLS = {
+    "lv-stage-super-heavy-v3": [{"engine": "lv-engine-raptor-3-sl", "count": n, "ring_m": ring, "radius_m": 0.65, "length_m": BELL_L} for n, ring in ((3, 0.85), (10, 2.35), (20, 3.8))],
+    "lv-stage-starship-v3": [{"engine": "lv-engine-raptor-3-sl", "count": 3, "ring_m": 1.05, "radius_m": 0.65, "length_m": 1.5}, {"engine": "lv-engine-raptor-3-vac", "count": 3, "ring_m": 3.05, "radius_m": 1.15, "length_m": 1.5}],
+}
 
 
 # --- Designs -----------------------------------------------------------------------------------------------------------

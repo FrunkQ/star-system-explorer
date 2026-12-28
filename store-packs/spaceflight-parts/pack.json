@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.spaceflight-parts",
- "version": "0.1.2",
+ "version": "0.1.3",
  "kind": [
   "universe"
  ],
@@ -3614,7 +3614,7 @@
          "part": "super-heavy-v3-fins",
          "on": "booster",
          "place": "front",
-         "sink_m": 7.301,
+         "sink_m": 4.05,
          "mass_in": "booster"
         }
        ]
@@ -3982,7 +3982,7 @@
          "part": "super-heavy-v3-fins",
          "on": "booster",
          "place": "front",
-         "sink_m": 7.301,
+         "sink_m": 4.05,
          "mass_in": "booster"
         },
         {
@@ -3990,7 +3990,7 @@
          "part": "starship-v3-hull",
          "on": "ring",
          "place": "front",
-         "sink_m": -1.5
+         "sink_m": -3.0
         },
         {
          "key": "ship-sea-1",
