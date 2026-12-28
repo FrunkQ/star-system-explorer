@@ -118,4 +118,4 @@ A craft let go of one that stays off the card no longer names that one.
 
 Checked: `card-ships.test.ts`; `pack-systems.e2e.mjs` opens "Turning together" and "The beetles go home" in a campaign that has its own Hail Mary over Adrian, and counts four lit engines.
 
-**Still short:** a ship built in the Shipyard is never said to burn for days (`sse-nav/src/build.rs` writes `sustained: false`), and one without a crew is held to 3 g. So the Voyages screen will not plan this trip for the Hail Mary herself; the card script sets the three figures and says so.
+**Whose figures:** since VS4 the Shipyard's own figures say that these ships burn for days, and what push each is built for, so the card script sets one figure only: nothing is kept in reserve. The three flown cards came out the same when made again with them (28 Dec 2026).

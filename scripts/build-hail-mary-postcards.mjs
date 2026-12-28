@@ -124,11 +124,10 @@ async function fly(page, workers, c, systems, scope, drive) {
   const id = (n) => ships.ships.find((s) => s.name === n)?.construct;
   const beetles = ["John", "Paul", "George", "Ringo"].map(id).filter(Boolean);
   const mary = ships.ships.find((s) => !beetles.includes(s.construct) && s.source === "record").construct;
-  // The Shipyard's own figures for the design. It calls no drive one that burns for days, keeps a tenth back and holds
-  // every ship to 3 g: these burn all the way, spend what they carry, and are built for the push they have.
+  // The Shipyard's own figures for the design, but with nothing kept back: these spend all they carry.
   const figures = async (design) => {
     const { record } = (await ask({ op: "ship_sums", design: `fan.hail-mary.${design}` }, "ship_sums_are")).sums;
-    return { ...record, sustained: true, reserve: 0, g_limit: Math.max(record.g_limit, record.accel_g) };
+    return { ...record, reserve: 0 };
   };
   const plan = async (ship, to, drift) => {
     const r = await ask({ op: "plan_voyage", from: systems[f.from], to: systems[to], home: systems.sol, ship, ...(drift ? { drift: { at_pc: drift.at_pc, v_km_s: drift.v_km_s } } : {}) }, "voyage_planned");
