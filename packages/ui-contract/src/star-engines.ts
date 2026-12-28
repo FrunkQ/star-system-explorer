@@ -106,7 +106,7 @@ export const STAR_ENGINES: readonly { type: string; name: string; about: string;
   {
     type: "shkadov-thruster",
     name: "Shkadov thruster",
-    about: "A mirror held up by the star's own light. It sends light back over the star, so the light that leaves goes one way and pushes the star the other. It can only push along the line from the mirror through the star.",
+    about: "A mirror held up by the star's own light. It sends light back over the star, so the light that leaves goes one way and pushes the star the other. The star goes toward the mirror, never sideways.",
     start: { coverage: 90, reflect: 0.9, aim_deg: 0, aim_up_deg: 0 },
     dials: [
       { id: "coverage", words: "Mirror's half angle", unit: "°", about: "90 covers half the star's sky, and pushes hardest for its size", each: 1, min: 5, max: 175, step: 5 },

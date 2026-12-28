@@ -175,7 +175,7 @@
       </div>
       <p class="hint">
         {kind.dials.find((d) => d.id === "aim_deg")?.about}.
-        {#if draft.form.type === "shkadov-thruster"}Turning the mirror to aim it takes nothing from its push, but it can only push away from itself, never sideways, and never harder than the star's light allows.{/if}
+        {#if draft.form.type === "shkadov-thruster"}Turning the mirror to aim it takes nothing from its push, but the star can only go toward the mirror, never sideways, and never harder than the star's light allows.{/if}
       </p>
       {#key draft.address}<ConditionRows when={draft.form.runs.when} seen={[]} id="star-engine" onwhen={(when, w) => { if (draft) draft.form.runs.when = when; whenWhy = w; }} />{/key}
       {#if whenWhy}<p class="problem">{whenWhy}</p>{/if}
