@@ -536,6 +536,7 @@ fn g6_events_cross_patch_boundaries() {
         omega: s.cp.events.grid_rotation_kms_kpc * 1.022_712 / 1000.0,
         kappa: 0.037,
         nu: 0.07,
+        pushed: None,
     };
     let star = EventSite {
         address: a.address.clone(),

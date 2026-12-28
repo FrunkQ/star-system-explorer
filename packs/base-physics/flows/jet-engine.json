@@ -1,0 +1,159 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.jet-engine",
+  "version": "0.1.0",
+  "hook": "star.jet_engine",
+  "starts": [
+    {
+      "at": "built.worked",
+      "when": {
+        "if": "all",
+        "of": [
+          {
+            "if": "range",
+            "field": "star.luminosity",
+            "above": 0
+          },
+          {
+            "if": "range",
+            "field": "star.mass",
+            "above": 0
+          },
+          {
+            "if": "range",
+            "field": "star.radius",
+            "above": 0
+          },
+          {
+            "if": "range",
+            "field": "engine.wanted_mass_flow",
+            "above": 0
+          },
+          {
+            "if": "range",
+            "field": "engine.jet_speed",
+            "above": 0
+          }
+        ]
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "name": "luminosity",
+      "kind": "star.luminosity"
+    },
+    {
+      "name": "mass",
+      "kind": "star.mass"
+    },
+    {
+      "name": "radius",
+      "kind": "star.radius"
+    },
+    {
+      "name": "wanted_mass_flow",
+      "kind": "engine.wanted_mass_flow"
+    },
+    {
+      "name": "jet_speed",
+      "kind": "engine.jet_speed"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "lift",
+      "atom": "sse.engine.lifted_flow"
+    },
+    {
+      "id": "thrust",
+      "atom": "sse.engine.jet_thrust"
+    },
+    {
+      "id": "push",
+      "atom": "sse.engine.star_push"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.wanted_mass_flow",
+      "to": "lift.wanted"
+    },
+    {
+      "from": "in.luminosity",
+      "to": "lift.luminosity"
+    },
+    {
+      "from": "in.mass",
+      "to": "lift.mass"
+    },
+    {
+      "from": "in.radius",
+      "to": "lift.radius"
+    },
+    {
+      "from": "lift.mass_flow",
+      "to": "thrust.mass_flow"
+    },
+    {
+      "from": "in.jet_speed",
+      "to": "thrust.jet_speed"
+    },
+    {
+      "from": "thrust.thrust",
+      "to": "push.thrust"
+    },
+    {
+      "from": "in.mass",
+      "to": "push.mass"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "engine.star_mass_flow",
+      "from": "lift.mass_flow"
+    },
+    {
+      "kind": "engine.star_thrust",
+      "from": "thrust.thrust"
+    },
+    {
+      "kind": "engine.star_push",
+      "from": "push.push"
+    }
+  ],
+  "tests": [
+    {
+      "name": "The Sun, 1.8e14 kg/s at 3.6 percent of light speed (Caplan 2019: up to 1e-9 m/s²)",
+      "inputs": {
+        "luminosity": {
+          "value": 1.0,
+          "unit": "l_sun"
+        },
+        "mass": {
+          "value": 1.0,
+          "unit": "m_sun"
+        },
+        "radius": {
+          "value": 1.0,
+          "unit": "r_sun"
+        },
+        "wanted_mass_flow": {
+          "value": 180000000000000.0,
+          "unit": "kg_s"
+        },
+        "jet_speed": {
+          "value": 10800000.0,
+          "unit": "m_s"
+        }
+      },
+      "expect": {
+        "engine.star_push": {
+          "value": 1e-09,
+          "unit": "m_s2",
+          "tol": 5e-11
+        }
+      }
+    }
+  ]
+}

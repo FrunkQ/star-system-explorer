@@ -990,6 +990,7 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
         sources: "facts of the open universe".into(),
         worlds: vec![],
         seed: None,
+        engines: vec![],
     })
 }
 

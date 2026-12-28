@@ -181,11 +181,21 @@ pub struct Orbit {
     pub omega: f64,
     pub kappa: f64,
     pub nu: f64,
+    /// What has pushed the star off this orbit, and the path that gave it
+    /// (`crate::pushed`). Worked out from what pushes, never stored.
+    #[serde(skip)]
+    pub pushed: Option<std::sync::Arc<crate::pushed::Pushed>>,
 }
 
 impl Orbit {
-    /// Galactocentric (R pc, phi rad, z pc) at universe time t (Myr).
-    pub fn at(&self, t_myr: f64) -> (f64, f64, f64) {
+    /// This orbit with dated pushes on it, in place of any it had.
+    pub fn with_pushes(mut self, pushes: &[crate::pushed::Push]) -> Result<Self, String> {
+        self.pushed = crate::pushed::Pushed::new(&self, pushes)?;
+        Ok(self)
+    }
+    /// The undisturbed orbit's galactocentric (R pc, phi rad, z pc) at
+    /// universe time t (Myr).
+    fn free_at(&self, t_myr: f64) -> (f64, f64, f64) {
         let dt = t_myr - self.t0_myr;
         let pr = self.kappa * dt + self.phase_r;
         let r = self.r_guide_pc + self.amp_r_pc * m::cos(pr);
@@ -194,17 +204,32 @@ impl Orbit {
         let z = self.amp_z_pc * m::cos(self.nu * dt + self.phase_z);
         (r, phi, z)
     }
+    /// Where the star is, pushes and all (pc).
     pub fn xyz(&self, t_myr: f64) -> [f64; 3] {
-        let (r, phi, z) = self.at(t_myr);
+        match &self.pushed {
+            None => self.free_xyz(t_myr),
+            Some(p) => p.place(self, t_myr),
+        }
+    }
+    /// How it moves, pushes and all (pc per Myr).
+    pub fn velocity(&self, t_myr: f64) -> [f64; 3] {
+        match &self.pushed {
+            None => self.free_velocity(t_myr),
+            Some(p) => p.speed(self, t_myr),
+        }
+    }
+    /// Where the star would be with nothing pushing it (pc).
+    pub fn free_xyz(&self, t_myr: f64) -> [f64; 3] {
+        let (r, phi, z) = self.free_at(t_myr);
         [r * m::cos(phi), r * m::sin(phi), z]
     }
     /// Galactocentric Cartesian velocity (pc per Myr) at universe time t
-    /// (Myr): the time derivative of `xyz`, in closed form, so a star's
+    /// (Myr), undisturbed: the time derivative of `free_xyz`, in closed form, so a star's
     /// motion is its own orbit's and never a difference of two reads.
-    pub fn velocity(&self, t_myr: f64) -> [f64; 3] {
+    pub fn free_velocity(&self, t_myr: f64) -> [f64; 3] {
         let dt = t_myr - self.t0_myr;
         let pr = self.kappa * dt + self.phase_r;
-        let (r, phi, _) = self.at(t_myr);
+        let (r, phi, _) = self.free_at(t_myr);
         let dr = -self.amp_r_pc * self.kappa * m::sin(pr);
         let dphi = self.omega - 2.0 * self.omega * self.amp_r_pc / self.r_guide_pc * m::cos(pr);
         let dz = -self.amp_z_pc * self.nu * m::sin(self.nu * dt + self.phase_z);
@@ -230,6 +255,7 @@ mod orbit_velocity_tests {
             omega: 0.0285,
             kappa: 0.0381,
             nu: 0.072,
+            pushed: None,
         };
         for t in [9_000.0, 11_234.5, 13_800.0] {
             let v = o.velocity(t);
@@ -833,6 +859,7 @@ impl<'a> Stars<'a> {
             omega,
             kappa,
             nu,
+            pushed: None,
         };
         let (op, rp) = a.shapes_with.as_ref().ok_or("no remains here")?;
         let kind = self.env.remains.kind_at(
@@ -1037,6 +1064,7 @@ impl<'a> Stars<'a> {
                 omega,
                 kappa,
                 nu,
+                pushed: None,
             },
             pinned: false,
             born_in: None,
