@@ -4,15 +4,40 @@
 // along its line; a spinning ship turns about its centre of mass at its true rate. Moves only: the parts' shapes stay
 // as they are built, so a change is a handful of matrices a frame. No figure is worked out here: masses, the centre
 // two halves turn about and the felt gravity are the kernel's (`ship_sums` states).
-import { Matrix4, Vector3 } from "three";
-import type { ShipState } from "../../ui-contract/src/index.ts";
-import { frameOf, partToBuild, type PlacedPart } from "./ship-build.ts";
+import { Box3, Matrix4, Vector3 } from "three";
+import { turns as doesTurn, type ShipSection, type ShipSpin, type ShipState, type ShipStateSums } from "../../ui-contract/src/index.ts";
+import { buildPieces, frameOf, partToBuild, type PlacedPart } from "./ship-build.ts";
+import { shipMesh } from "./ship-mesh.ts";
 
 /** What of the kernel's spin row the picture needs: where two halves on one cable turn about. */
 export interface SpinAbout {
   mount: string;
   near_m: number;
   far_m: number;
+}
+
+/** What the kernel's sums of a state say of its turns: a rate set by gravity is its to work out. */
+export interface StateTurns {
+  about?: SpinAbout | null | undefined;
+  rpm?: number | null;
+  /** By the section's name (`sectionId`). */
+  sections?: Readonly<Record<string, number | null>>;
+}
+export type TurnsByState = Readonly<Record<string, StateTurns | undefined>>;
+export const turnsSummed = (rows: readonly Pick<ShipStateSums, "id" | "spin" | "sections">[] | undefined): TurnsByState =>
+  Object.fromEntries((rows ?? []).map((x) => [x.id, { about: x.spin?.about, rpm: x.spin?.rpm ?? null, sections: Object.fromEntries((x.sections ?? []).map((y) => [sectionId(y), y.rpm])) }]));
+
+/** A turn: revolutions a minute about an axis through a point of the build's frame. */
+export interface Turn {
+  rpm: number;
+  axis: [number, number, number];
+  centre: [number, number, number];
+}
+/** Some of the parts turning on the rest. */
+export interface TurningSection extends Turn {
+  id: string;
+  /** The section this one is itself carried round by, by its place in the list. */
+  within: number | null;
 }
 
 /** A cable from the part that lets out to the part let out, in the build's frame. */
@@ -31,14 +56,44 @@ export interface ShipPose {
   /** Parts on their way out (or back): they take no part in framing. */
   leaving: ReadonlySet<string>;
   cables: readonly Cable[];
-  /** Turning: revolutions a minute about an axis through a point of the build's frame. Null: still. */
-  spin: { rpm: number; axis: [number, number, number]; centre: [number, number, number] } | null;
+  /** The whole ship turning. Null: still. */
+  spin: Turn | null;
+  /** Sections turning on it, and which of them each part goes round with (a part not listed stays). */
+  sections: readonly TurningSection[];
+  turnsWith: ReadonlyMap<string, number>;
 }
 
 /** The parts clipped, directly or through others, to `root`, with `root` first. */
 export function hangingOff(placed: readonly PlacedPart[], root: string): string[] {
   const out = [root];
   for (let i = 0; i < out.length; i++) for (const q of placed) if (q.built.on === out[i] && !out.includes(q.key)) out.push(q.key);
+  return out;
+}
+
+/** What a section is known by from one state to the next: its parts. */
+export const sectionId = (s: Pick<ShipSection, "parts">): string => [...s.parts].sort().join(" ");
+
+const inLine = (q: PlacedPart) => ["front", "behind"].includes(q.built.place ?? "front");
+/**
+ * The parts that turn when `root` does, itself first: what is clipped to it, directly or through others. A part in the
+ * ship's own line turns with what is on its sides and not with the hull that goes on from its ends, which runs in
+ * bearings there (the kernel's `states::carried`, the same rule).
+ */
+export function carriedBy(placed: readonly PlacedPart[], root: string): string[] {
+  const q = placed.find((x) => x.key === root);
+  const line = !!q && (q.built.on === undefined || inLine(q));
+  return [root, ...placed.filter((x) => x.built.on === root && !(line && inLine(x))).flatMap((x) => hangingOff(placed, x.key))];
+}
+/** The section each part turns with: of two that carry it, the one it is clipped nearer to. */
+export function turningWith(placed: readonly PlacedPart[], sections: readonly ShipSection[]): Map<string, number> {
+  const near = new Map<string, number>();
+  const out = new Map<string, number>();
+  sections.forEach((s, i) => {
+    for (const root of s.parts) {
+      const all = carriedBy(placed, root);
+      for (const k of all) if (all.length < (near.get(k) ?? Infinity)) near.set(k, all.length), out.set(k, i);
+    }
+  });
   return out;
 }
 
@@ -159,6 +214,82 @@ function centreOf(placed: readonly PlacedPart[], s: ShipState, about: SpinAbout 
   return [c.x, 0, 0];
 }
 
+/** The line a section turns about: that of the part its first is clipped to, or its own where it is clipped to none. */
+function lineOf(by: ReadonlyMap<string, PlacedPart>, s: ShipSection, moved: ReadonlyMap<string, Matrix4>): Pick<Turn, "axis" | "centre"> | null {
+  const root = by.get(s.parts[0] ?? "");
+  if (!root) return null;
+  const on = by.get(root.built.on ?? "") ?? root;
+  const { c, m } = frameOf(on);
+  const own = s.spin.axis;
+  const axis = own ? new Vector3(...own) : new Vector3(m[0], m[1], m[2]);
+  const centre = new Vector3(...c);
+  const to = moved.get(on.key);
+  if (to) centre.applyMatrix4(to), axis.transformDirection(to);
+  return { axis: axis.normalize().toArray() as [number, number, number], centre: centre.toArray() as [number, number, number] };
+}
+
+/** The way a section of these parts turns about when it is told no other, in the build's frame. */
+export const sectionAxis = (placed: readonly PlacedPart[], parts: readonly string[]): [number, number, number] => lineOf(new Map(placed.map((q) => [q.key, q])), { parts: [...parts], spin: {} }, new Map())?.axis ?? [1, 0, 0];
+
+/** A spin's rate: its own, or the kernel's where it is set by gravity (none until its sums are in). */
+const rateOf = (s: ShipSpin | undefined, summed: number | null | undefined): number => (!s ? 0 : s.felt_g !== undefined ? (summed ?? 0) : (s.rpm ?? 0));
+
+/**
+ * How far out a part's floor is from a line, metres. One off the line has its floor on the side away from it, and is
+ * measured straight out through its middle: the far corners of a long room are further from the line than its floor is.
+ * One the line runs through (a drum, a ring) has it all the way round.
+ */
+function floorFrom(placed: readonly PlacedPart[], key: string, line: Pick<Turn, "axis" | "centre">, moved: ReadonlyMap<string, Matrix4>): number {
+  const q = placed.find((x) => x.key === key)!;
+  const [k, c, v] = [new Vector3(...line.axis), new Vector3(...line.centre), new Vector3()];
+  const to = moved.get(key);
+  const across = (p: Vector3) => {
+    if (to) p.applyMatrix4(to);
+    p.sub(c);
+    return p.addScaledVector(k, -p.dot(k));
+  };
+  const off = across(new Vector3(...frameOf(q).c));
+  const out = off.length() > q.part.shape.radius_m ? off.normalize() : null;
+  let far = 0;
+  for (const b of Object.values(shipMesh({ pieces: buildPieces([q]) }, { segments: 24, panel_m: 1 }).surfaces))
+    for (let i = 0; i + 2 < (b?.positions.length ?? 0); i += 3) {
+      across(v.set(b!.positions[i]!, b!.positions[i + 1]!, b!.positions[i + 2]!));
+      far = Math.max(far, out ? v.dot(out) : v.length());
+    }
+  return far;
+}
+
+/**
+ * The states with each turning crew room's floor measured on the build, so the kernel can say what is felt there and
+ * what rate a wanted gravity takes. A radius the design states is left as it is, and so are two halves on one cable,
+ * whose distances are the kernel's own. With no crew room aboard, what turns is measured itself.
+ */
+export function withFloors(states: readonly ShipState[], placed: readonly PlacedPart[]): ShipState[] {
+  const by = new Map(placed.map((q) => [q.key, q]));
+  return states.map((s) => {
+    if (!doesTurn(s.spin) && !s.sections?.length) return s;
+    const { moved } = shipPose(placed, s, s, 1);
+    const lost = letGo(placed, s);
+    const with_ = turningWith(placed, s.sections ?? []);
+    const measured = (spin: ShipSpin, keys: string[], line: Pick<Turn, "axis" | "centre"> | null): ShipSpin => {
+      const { floors_m: _, ...own } = spin;
+      if (own.radius_m !== undefined || !line) return own;
+      const here = keys.filter((k) => !lost.has(k));
+      const rooms = here.filter((k) => by.get(k)!.part.kind === "habitat");
+      const all = (rooms.length ? rooms : here).map((k) => [k, Math.round(floorFrom(placed, k, line, moved) * 1000) / 1000] as const);
+      const floors = rooms.length ? all : [...all].sort((a, b) => b[1] - a[1]).slice(0, 1);
+      return floors.length ? { ...own, floors_m: Object.fromEntries(floors) } : own;
+    };
+    const cable = Object.keys(s.mounts ?? {}).filter((k) => outOf(s, k) > 0).length === 1;
+    const keys = placed.map((q) => q.key);
+    return {
+      ...s,
+      ...(s.spin ? { spin: cable ? s.spin : measured(s.spin, keys.filter((k) => !with_.has(k)), { axis: axisOf(placed, s), centre: centreOf(placed, s, null, moved) }) } : {}),
+      ...(s.sections ? { sections: s.sections.map((x, i) => ({ ...x, spin: measured(x.spin, keys.filter((k) => with_.get(k) === i), lineOf(by, x, moved)) })) } : {}),
+    };
+  });
+}
+
 /** The parts a state has let go, each with everything clipped to it. */
 const letGo = (placed: readonly PlacedPart[], s: ShipState | null): Set<string> => {
   const out = new Set<string>();
@@ -168,9 +299,9 @@ const letGo = (placed: readonly PlacedPart[], s: ShipState | null): Set<string> 
 
 /**
  * Where every part stands `k` of the way (0 to 1) from state `a` to state `b`. A null state is the ship as built.
- * `about` gives the kernel's centre for a state's spin, by state id.
+ * `summed` is what the kernel's sums say of each state's turns, by state id.
  */
-export function shipPose(placed: readonly PlacedPart[], a: ShipState | null, b: ShipState | null, k: number, about: Readonly<Record<string, SpinAbout | null | undefined>> = {}): ShipPose {
+export function shipPose(placed: readonly PlacedPart[], a: ShipState | null, b: ShipState | null, k: number, summed: TurnsByState = {}): ShipPose {
   const e = ease(k);
   const by = new Map(placed.map((q) => [q.key, q]));
   const moved = new Map<string, Matrix4>();
@@ -212,12 +343,56 @@ export function shipPose(placed: readonly PlacedPart[], a: ShipState | null, b: 
     else if (f1 > 0) leaving.add(q.key);
     if (len > 0 && on && f1 === 0) cables.push(...cablesOf(q, on, moved));
   }
-  const turning = (s: ShipState | null) => (s?.spin && s.spin.rpm > 0 ? s : null);
+  const rate = (s: ShipState | null) => rateOf(s?.spin, s ? summed[s.id]?.rpm : null);
   // Winding up or down, the ship turns about the one line: the spinning state's (the later one's, between two).
-  const s = turning(b) ?? turning(a);
-  const rpm = mix(turning(a)?.spin!.rpm ?? 0, turning(b)?.spin!.rpm ?? 0, e);
-  const spin = s && rpm > 0 ? { rpm, axis: axisOf(placed, s), centre: centreOf(placed, s, about[s.id], moved) } : null;
-  return { moved, gone, leaving, cables, spin };
+  const s = rate(b) !== 0 ? b : rate(a) !== 0 ? a : null;
+  const rpm = mix(rate(a), rate(b), e);
+  const spin = s && rpm !== 0 ? { rpm, axis: axisOf(placed, s), centre: centreOf(placed, s, summed[s.id]?.about, moved) } : null;
+  // The sections of both, each winding from its rate in one to its rate in the other.
+  const all = [...(b?.sections ?? []), ...(a === b ? [] : (a?.sections ?? []).filter((x) => !b?.sections?.some((y) => sectionId(x) === sectionId(y))))];
+  const turnsWith = turningWith(placed, all);
+  const sections = all.map((x): TurningSection => {
+    const id = sectionId(x);
+    const line = lineOf(by, x, moved);
+    const on = by.get(x.parts[0]!)?.built.on;
+    return { id, rpm: mix(sectionRate(a, id, summed), sectionRate(b, id, summed), e), axis: line?.axis ?? [1, 0, 0], centre: line?.centre ?? [0, 0, 0], within: (on !== undefined ? turnsWith.get(on) : undefined) ?? null };
+  });
+  return { moved, gone, leaving, cables, spin, sections, turnsWith };
+}
+const sectionRate = (s: ShipState | null, id: string, summed: TurnsByState): number => rateOf(s?.sections?.find((x) => sectionId(x) === id)?.spin, s ? summed[s.id]?.sections?.[id] : null);
+
+/** Where each section of a pose has turned to after `turns` of its own, carried round by the one it is on. */
+export function sectionTurns(pose: ShipPose, turns: (s: TurningSection) => number): Matrix4[] {
+  const out: Matrix4[] = [];
+  const of = (i: number, deep: number): Matrix4 => {
+    const s = pose.sections[i]!;
+    const own = turnOf(s, turns(s));
+    return (out[i] ??= s.within !== null && s.within !== i && deep < pose.sections.length ? of(s.within, deep + 1).clone().multiply(own) : own);
+  };
+  pose.sections.forEach((_, i) => of(i, 0));
+  return out;
+}
+/** The turns a section has made in `t_s` seconds at its steady rate, no faster than a picture can show. */
+export const steadyTurns = (s: Turn, t_s: number): number => (drawnRpm(s.rpm) / 60) * t_s;
+
+/** The room a part takes up as it goes round with its section: a box round the whole sweep. */
+export function swept(box: Box3, pose: ShipPose, key: string): Box3 {
+  let i = pose.turnsWith.get(key) ?? null;
+  for (let n = 0; i !== null && n < pose.sections.length; n++) {
+    const { axis, centre, within } = pose.sections[i]!;
+    const [k, c] = [new Vector3(...axis), new Vector3(...centre)];
+    let [lo, hi, out] = [Infinity, -Infinity, 0];
+    for (let j = 0; j < 8; j++) {
+      const v = new Vector3(j & 1 ? box.max.x : box.min.x, j & 2 ? box.max.y : box.min.y, j & 4 ? box.max.z : box.min.z).sub(c);
+      const along = v.dot(k);
+      [lo, hi, out] = [Math.min(lo, along), Math.max(hi, along), Math.max(out, v.addScaledVector(k, -along).length())];
+    }
+    const wide = new Vector3(...axis.map((x) => out * Math.sqrt(Math.max(0, 1 - x * x))));
+    const [a, b] = [c.clone().addScaledVector(k, lo), c.clone().addScaledVector(k, hi)];
+    box = new Box3().setFromPoints([a.clone().sub(wide), a.add(wide), b.clone().sub(wide), b.add(wide)]);
+    i = within;
+  }
+  return box;
 }
 
 /** Four cables between the faces that were joined. */
@@ -244,7 +419,7 @@ function cablesOf(q: PlacedPart, on: PlacedPart, moved: ReadonlyMap<string, Matr
 }
 
 /** The ship turned by `turns` about its spin's axis and centre, as a matrix (identity when it does not spin). */
-export function turnOf(spin: ShipPose["spin"], turns: number): Matrix4 {
+export function turnOf(spin: Turn | null, turns: number): Matrix4 {
   if (!spin) return new Matrix4();
   const [x, y, z] = spin.centre;
   return new Matrix4()
@@ -255,6 +430,7 @@ export function turnOf(spin: ShipPose["spin"], turns: number): Matrix4 {
 
 /** The fastest a turn is drawn, rpm: beyond it a picture at sixty frames a second would show a false slow turn. */
 export const MAX_DRAWN_RPM = 60;
+const drawnRpm = (rpm: number) => Math.max(-MAX_DRAWN_RPM, Math.min(MAX_DRAWN_RPM, rpm));
 
 /** Turns made by `t_s` seconds into a change that winds `from` rpm to `to` over `over_s`, the rate easing as `ease`. */
 function windTurns(from: number, to: number, over_s: number, k: number): number {
@@ -265,13 +441,32 @@ function windTurns(from: number, to: number, over_s: number, k: number): number 
 /** What the picture draws this frame. */
 export interface ShipFrame {
   pose: ShipPose;
+  /** The whole ship's turn. */
   turn: Matrix4;
+  /** Where a part is this frame, from where it is built: its state's move, its section's turn and the ship's. */
+  at: (key: string, out?: Matrix4) => Matrix4;
   /** The two poses the camera frames between, and how far it is from the first to the second. */
   fit: [ShipPose, ShipPose, number];
   /** Still changing state. */
   changing: boolean;
   /** Another frame is wanted: changing or spinning. */
   moving: boolean;
+}
+
+const placedBy = (pose: ShipPose, turn: Matrix4, chain: readonly Matrix4[]): ShipFrame["at"] => {
+  return (key, out = new Matrix4()) => {
+    out.copy(turn);
+    const c = chain[pose.turnsWith.get(key) ?? -1];
+    if (c) out.multiply(c);
+    const m = pose.moved.get(key);
+    return m ? out.multiply(m) : out;
+  };
+};
+
+/** Turns made since it was last at rest or last changed: those already made then, and now. */
+interface Wound {
+  before: number;
+  now: number;
 }
 
 /**
@@ -281,20 +476,19 @@ export interface ShipFrame {
 export class ShipStand {
   readonly #placed: readonly PlacedPart[];
   readonly #states: ReadonlyMap<string, ShipState>;
-  readonly #about: Readonly<Record<string, SpinAbout | null | undefined>>;
+  readonly #summed: TurnsByState;
   readonly #ends = new Map<string, ShipPose>();
   #from: string | null = null;
   #to: string | null;
   #t0 = 0;
   #over = 0;
-  /** Turns already made when the change (or the steady spin) began, and the last frame's. */
-  #turns0 = 0;
-  #turns = 0;
+  /** The whole ship's turns, under "", and each section's. */
+  readonly #wound = new Map<string, Wound>();
 
-  constructor(placed: readonly PlacedPart[], states: readonly ShipState[], state: string | null, about: Readonly<Record<string, SpinAbout | null | undefined>> = {}) {
+  constructor(placed: readonly PlacedPart[], states: readonly ShipState[], state: string | null, summed: TurnsByState = {}) {
     this.#placed = placed;
     this.#states = new Map(states.map((s) => [s.id, s]));
-    this.#about = about;
+    this.#summed = summed;
     this.#from = this.#to = state;
   }
 
@@ -308,16 +502,35 @@ export class ShipStand {
   #end(id: string | null): ShipPose {
     const k = id ?? "";
     let p = this.#ends.get(k);
-    if (!p) this.#ends.set(k, (p = shipPose(this.#placed, this.#of(id), this.#of(id), 1, this.#about)));
+    if (!p) this.#ends.set(k, (p = shipPose(this.#placed, this.#of(id), this.#of(id), 1, this.#summed)));
     return p;
   }
-  #rpm(id: string | null): number {
-    return Math.min(MAX_DRAWN_RPM, this.#of(id)?.spin?.rpm ?? 0);
+  /** The rate of the whole ship ("") or of a section in a state. */
+  #rpm(id: string | null, which: string): number {
+    const s = this.#of(id);
+    return drawnRpm(which ? sectionRate(s, which, this.#summed) : rateOf(s?.spin, s ? this.#summed[s.id]?.rpm : null));
+  }
+  /** Its turns at `t` ms into the change (`k` of the way), and whether it is still going round. */
+  #turned(which: string, t: number, k: number, changed: boolean): { turns: number; going: boolean } {
+    const w = this.#wound.get(which) ?? { before: 0, now: 0 };
+    this.#wound.set(which, w);
+    const [r0, r1] = [this.#rpm(this.#from, which), this.#rpm(this.#to, which)];
+    let turns = w.before;
+    if (changed) {
+      let wound = windTurns(r0, r1, this.#over / 1000, k);
+      const all = windTurns(r0, r1, this.#over / 1000, 1);
+      // What comes to rest does so the way up it was built: the winding down is stretched to end on a whole turn.
+      if (r1 === 0 && all !== 0) wound *= (Math.sign(all) * Math.max(1, Math.round(Math.abs(w.before + all))) - w.before) / all;
+      turns += wound;
+    }
+    if (k >= 1) turns += ((t - this.#over) / 60000) * r1;
+    w.now = turns;
+    return { turns, going: r1 !== 0 };
   }
 
   /** Change to another state over `over_ms` from `now`. A change under way is finished first. */
   go(to: string | null, now: number, over_ms: number): void {
-    this.#turns0 = this.#turns % 1;
+    for (const w of this.#wound.values()) w.before = w.now % 1;
     this.#from = this.#to;
     this.#to = to;
     this.#t0 = now;
@@ -326,29 +539,26 @@ export class ShipStand {
 
   at(now: number, still = false): ShipFrame {
     const b = this.#end(this.#to);
-    if (still) return { pose: b, turn: new Matrix4(), fit: [b, b, 1], changing: false, moving: false };
+    if (still) return { pose: b, turn: new Matrix4(), at: placedBy(b, new Matrix4(), []), fit: [b, b, 1], changing: false, moving: false };
     const t = Math.max(0, now - this.#t0);
     const k = this.#over > 0 ? Math.min(1, t / this.#over) : 1;
-    const [r0, r1] = [this.#rpm(this.#from), this.#rpm(this.#to)];
     const changed = this.#from !== this.#to && this.#over > 0;
-    let turns = this.#turns0;
-    if (changed) {
-      let wound = windTurns(r0, r1, this.#over / 1000, k);
-      const all = windTurns(r0, r1, this.#over / 1000, 1);
-      // A ship that comes to rest does so the way up it was built: the winding down is stretched to end on a whole turn.
-      if (r1 === 0 && all > 0) wound *= (Math.max(1, Math.round(this.#turns0 + all)) - this.#turns0) / all;
-      turns += wound;
-    }
-    if (k >= 1 && r1 > 0) turns += ((t - this.#over) / 60000) * r1;
-    this.#turns = turns;
-    if (!changed || k >= 1) return { pose: b, turn: turnOf(b.spin, turns), fit: [b, b, 1], changing: false, moving: r1 > 0 };
-    const pose = shipPose(this.#placed, this.#of(this.#from), this.#of(this.#to), k, this.#about);
-    return { pose, turn: turnOf(pose.spin, turns), fit: [this.#end(this.#from), b, ease(k)], changing: true, moving: true };
+    const changing = changed && k < 1;
+    const pose = changing ? shipPose(this.#placed, this.#of(this.#from), this.#of(this.#to), k, this.#summed) : b;
+    const whole = this.#turned("", t, k, changed);
+    let going = whole.going;
+    const turn = turnOf(pose.spin, whole.turns);
+    const chain = sectionTurns(pose, (s) => {
+      const x = this.#turned(s.id, t, k, changed);
+      going ||= x.going;
+      return x.turns;
+    });
+    return { pose, turn, at: placedBy(pose, turn, chain), fit: changing ? [this.#end(this.#from), b, ease(k)] : [b, b, 1], changing, moving: changing || going };
   }
 
   /** Part way through a change that the campaign's clock is timing (`k` from 0 to 1), held there. */
   partWay(from: string | null, to: string | null, k: number): ShipFrame {
-    const pose = shipPose(this.#placed, this.#of(from), this.#of(to), k, this.#about);
-    return { pose, turn: new Matrix4(), fit: [this.#end(from), this.#end(to), ease(k)], changing: k < 1, moving: false };
+    const pose = shipPose(this.#placed, this.#of(from), this.#of(to), k, this.#summed);
+    return { pose, turn: new Matrix4(), at: placedBy(pose, new Matrix4(), []), fit: [this.#end(from), this.#end(to), ease(k)], changing: k < 1, moving: false };
   }
 }

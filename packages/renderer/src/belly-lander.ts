@@ -44,6 +44,11 @@ export interface Livery {
   bands?: { x?: [number, number]; z?: [number, number]; colour: string; stripes?: boolean }[];
   /** Its number, stencilled on both sides (null: none): digits, where its middle is along and up, and how high. */
   number?: { digits: string; at: [number, number]; high_m: number; colour: string } | null;
+  /** How long and hard its hull has worked, 0 (fresh from the yard) to 1 (battered): how far its panels differ, and how
+   * worn their edges are. Absent: livery.ts `hullIs` says. */
+  wear?: number;
+  /** False: no hatches, vents or caps are made up for it (a real craft, known panel by panel). */
+  fittings?: boolean;
 }
 
 /** The craft in both states, and where it stands, burns and is lit from. */

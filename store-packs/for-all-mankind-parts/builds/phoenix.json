@@ -9,13 +9,12 @@
  "elements": [
   {
    "key": "hub",
-   "part": "fan.for-all-mankind-parts.wheel-hub",
+   "part": "fan.for-all-mankind-parts.phoenix-hub",
    "placements": [
     {
      "from": "1990-06-01",
      "length_m": 12.0,
-     "radius_m": 6.0,
-     "paint": "#D3D0C6"
+     "radius_m": 6.0
     }
    ],
    "src": "show",
@@ -24,15 +23,14 @@
   },
   {
    "key": "lounge",
-   "part": "habitat-10m",
+   "part": "fan.for-all-mankind-parts.phoenix-lounge",
    "placements": [
     {
      "from": "1990-06-01",
      "on": "hub",
      "place": "front",
      "length_m": 16.0,
-     "radius_m": 5.0,
-     "paint": "#D3D0C6"
+     "radius_m": 5.0
     }
    ],
    "src": "show",
@@ -41,15 +39,14 @@
   },
   {
    "key": "door",
-   "part": "airlock",
+   "part": "fan.for-all-mankind-parts.airlock-3",
    "placements": [
     {
      "from": "1990-06-01",
      "on": "lounge",
      "place": "front",
      "length_m": 3.0,
-     "radius_m": 1.6,
-     "paint": "#686D72"
+     "radius_m": 1.6
     }
    ],
    "src": "show",
@@ -58,15 +55,14 @@
   },
   {
    "key": "shaft",
-   "part": "tunnel",
+   "part": "fan.for-all-mankind-parts.tunnel",
    "placements": [
     {
      "from": "1990-06-01",
      "on": "hub",
      "place": "behind",
      "length_m": 8.0,
-     "radius_m": 2.2,
-     "paint": "#8A8E8D"
+     "radius_m": 2.2
     }
    ],
    "src": "show",
@@ -75,7 +71,7 @@
   },
   {
    "key": "wheel-spoke-1",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1991-03-01",
@@ -84,8 +80,7 @@
      "length_m": 56.5,
      "radius_m": 1.05,
      "point": "port1",
-     "sym": "wheel-spoke",
-     "paint": "#8A8E8D"
+     "sym": "wheel-spoke"
     }
    ],
    "src": "show",
@@ -94,7 +89,7 @@
   },
   {
    "key": "wheel-1",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel",
    "placements": [
     {
      "from": "1991-03-01",
@@ -104,8 +99,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -114,7 +108,7 @@
   },
   {
    "key": "wheel-spoke-2",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1991-03-01",
@@ -124,8 +118,7 @@
      "radius_m": 1.05,
      "point": "port2",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -134,7 +127,7 @@
   },
   {
    "key": "wheel-2",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel",
    "placements": [
     {
      "from": "1991-03-01",
@@ -144,8 +137,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -154,7 +146,7 @@
   },
   {
    "key": "wheel-spoke-3",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1991-03-01",
@@ -164,8 +156,7 @@
      "radius_m": 1.05,
      "point": "port3",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -174,7 +165,7 @@
   },
   {
    "key": "wheel-3",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel",
    "placements": [
     {
      "from": "1991-03-01",
@@ -184,8 +175,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -194,7 +184,7 @@
   },
   {
    "key": "wheel-spoke-4",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1991-03-01",
@@ -204,8 +194,7 @@
      "radius_m": 1.05,
      "point": "port4",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -214,7 +203,7 @@
   },
   {
    "key": "wheel-4",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel",
    "placements": [
     {
      "from": "1991-03-01",
@@ -224,8 +213,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -234,7 +222,7 @@
   },
   {
    "key": "wheel-spoke-5",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1991-03-01",
@@ -244,8 +232,7 @@
      "radius_m": 1.05,
      "point": "port5",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -254,7 +241,7 @@
   },
   {
    "key": "wheel-5",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel",
    "placements": [
     {
      "from": "1991-03-01",
@@ -264,8 +251,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -274,7 +260,7 @@
   },
   {
    "key": "wheel-spoke-6",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1991-03-01",
@@ -284,8 +270,7 @@
      "radius_m": 1.05,
      "point": "port6",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -294,7 +279,7 @@
   },
   {
    "key": "wheel-6",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel",
    "placements": [
     {
      "from": "1991-03-01",
@@ -304,8 +289,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -314,7 +298,7 @@
   },
   {
    "key": "wheel-spoke-7",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1991-03-01",
@@ -323,8 +307,7 @@
      "length_m": 56.5,
      "radius_m": 1.05,
      "point": "port7",
-     "sym": "wheel-spoke",
-     "paint": "#8A8E8D"
+     "sym": "wheel-spoke"
     }
    ],
    "src": "show",
@@ -333,7 +316,7 @@
   },
   {
    "key": "wheel-7",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel",
    "placements": [
     {
      "from": "1991-03-01",
@@ -343,8 +326,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -353,7 +335,7 @@
   },
   {
    "key": "wheel-spoke-8",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1991-03-01",
@@ -363,8 +345,7 @@
      "radius_m": 1.05,
      "point": "port8",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -373,7 +354,7 @@
   },
   {
    "key": "wheel-8",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel",
    "placements": [
     {
      "from": "1991-03-01",
@@ -383,8 +364,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -393,7 +373,7 @@
   },
   {
    "key": "wheel-spoke-9",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1991-03-01",
@@ -403,8 +383,7 @@
      "radius_m": 1.05,
      "point": "port9",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -413,7 +392,7 @@
   },
   {
    "key": "wheel-9",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel",
    "placements": [
     {
      "from": "1991-03-01",
@@ -423,8 +402,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -433,7 +411,7 @@
   },
   {
    "key": "wheel-spoke-10",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1991-03-01",
@@ -443,8 +421,7 @@
      "radius_m": 1.05,
      "point": "port10",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -453,7 +430,7 @@
   },
   {
    "key": "wheel-10",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel",
    "placements": [
     {
      "from": "1991-03-01",
@@ -463,8 +440,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -473,7 +449,7 @@
   },
   {
    "key": "wheel-spoke-11",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1991-03-01",
@@ -483,8 +459,7 @@
      "radius_m": 1.05,
      "point": "port11",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -493,7 +468,7 @@
   },
   {
    "key": "wheel-11",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel",
    "placements": [
     {
      "from": "1991-03-01",
@@ -503,8 +478,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -513,7 +487,7 @@
   },
   {
    "key": "wheel-spoke-12",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1991-03-01",
@@ -523,8 +497,7 @@
      "radius_m": 1.05,
      "point": "port12",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -533,7 +506,7 @@
   },
   {
    "key": "wheel-12",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel",
    "placements": [
     {
      "from": "1991-03-01",
@@ -543,8 +516,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -569,7 +541,7 @@
   },
   {
    "key": "array-1",
-   "part": "solar-panel",
+   "part": "fan.for-all-mankind-parts.solar-panel-7",
    "placements": [
     {
      "from": "1991-10-01",
@@ -588,7 +560,7 @@
   },
   {
    "key": "array-2",
-   "part": "solar-panel",
+   "part": "fan.for-all-mankind-parts.solar-panel-7",
    "placements": [
     {
      "from": "1991-10-01",
@@ -623,7 +595,7 @@
   },
   {
    "key": "tank-1",
-   "part": "tank-10m",
+   "part": "fan.for-all-mankind-parts.phoenix-tank",
    "placements": [
     {
      "from": "1993-09-01",
@@ -634,8 +606,7 @@
      "clock_deg": 0.0,
      "sym": "tank",
      "along": 0.5,
-     "fuel": "methane-oxygen",
-     "paint": "#C8602C"
+     "fuel": "methane-oxygen"
     }
    ],
    "src": "show",
@@ -644,7 +615,7 @@
   },
   {
    "key": "tank-2",
-   "part": "tank-10m",
+   "part": "fan.for-all-mankind-parts.phoenix-tank",
    "placements": [
     {
      "from": "1993-09-01",
@@ -655,8 +626,7 @@
      "clock_deg": 60.0,
      "sym": "tank",
      "along": 0.5,
-     "fuel": "methane-oxygen",
-     "paint": "#C8602C"
+     "fuel": "methane-oxygen"
     }
    ],
    "src": "show",
@@ -665,7 +635,7 @@
   },
   {
    "key": "tank-3",
-   "part": "tank-10m",
+   "part": "fan.for-all-mankind-parts.phoenix-tank",
    "placements": [
     {
      "from": "1993-09-01",
@@ -676,8 +646,7 @@
      "clock_deg": 120.0,
      "sym": "tank",
      "along": 0.5,
-     "fuel": "methane-oxygen",
-     "paint": "#C8602C"
+     "fuel": "methane-oxygen"
     }
    ],
    "src": "show",
@@ -686,7 +655,7 @@
   },
   {
    "key": "tank-4",
-   "part": "tank-10m",
+   "part": "fan.for-all-mankind-parts.phoenix-tank",
    "placements": [
     {
      "from": "1993-09-01",
@@ -697,8 +666,7 @@
      "clock_deg": 180.0,
      "sym": "tank",
      "along": 0.5,
-     "fuel": "methane-oxygen",
-     "paint": "#C8602C"
+     "fuel": "methane-oxygen"
     }
    ],
    "src": "show",
@@ -707,7 +675,7 @@
   },
   {
    "key": "tank-5",
-   "part": "tank-10m",
+   "part": "fan.for-all-mankind-parts.phoenix-tank",
    "placements": [
     {
      "from": "1993-09-01",
@@ -718,8 +686,7 @@
      "clock_deg": 240.0,
      "sym": "tank",
      "along": 0.5,
-     "fuel": "methane-oxygen",
-     "paint": "#C8602C"
+     "fuel": "methane-oxygen"
     }
    ],
    "src": "show",
@@ -728,7 +695,7 @@
   },
   {
    "key": "tank-6",
-   "part": "tank-10m",
+   "part": "fan.for-all-mankind-parts.phoenix-tank",
    "placements": [
     {
      "from": "1993-09-01",
@@ -739,8 +706,7 @@
      "clock_deg": 300.0,
      "sym": "tank",
      "along": 0.5,
-     "fuel": "methane-oxygen",
-     "paint": "#C8602C"
+     "fuel": "methane-oxygen"
     }
    ],
    "src": "show",
@@ -749,15 +715,14 @@
   },
   {
    "key": "thrust",
-   "part": "hull-section-six",
+   "part": "fan.for-all-mankind-parts.phoenix-thrust",
    "placements": [
     {
      "from": "1993-09-01",
      "on": "tanks",
      "place": "behind",
      "length_m": 3.0,
-     "radius_m": 6.0,
-     "paint": "#4A4E53"
+     "radius_m": 6.0
     }
    ],
    "src": "show",
@@ -834,7 +799,7 @@
   },
   {
    "key": "cooler-1",
-   "part": "radiator-panel",
+   "part": "fan.for-all-mankind-parts.radiator-panel-6",
    "placements": [
     {
      "from": "1993-09-01",
@@ -844,8 +809,7 @@
      "radius_m": 0.09,
      "clock_deg": 0.0,
      "sym": "cooler",
-     "along": 0.5,
-     "paint": "#D3D0C6"
+     "along": 0.5
     }
    ],
    "src": "show",
@@ -854,7 +818,7 @@
   },
   {
    "key": "cooler-2",
-   "part": "radiator-panel",
+   "part": "fan.for-all-mankind-parts.radiator-panel-6",
    "placements": [
     {
      "from": "1993-09-01",
@@ -864,8 +828,7 @@
      "radius_m": 0.09,
      "clock_deg": 180.0,
      "sym": "cooler",
-     "along": 0.5,
-     "paint": "#D3D0C6"
+     "along": 0.5
     }
    ],
    "src": "show",
@@ -874,15 +837,14 @@
   },
   {
    "key": "dock-mast",
-   "part": "tunnel",
+   "part": "fan.for-all-mankind-parts.tunnel-2",
    "placements": [
     {
      "from": "1997-06-01",
      "on": "door",
      "place": "front",
      "length_m": 20.0,
-     "radius_m": 2.4,
-     "paint": "#8A8E8D"
+     "radius_m": 2.4
     }
    ],
    "src": "show",
@@ -891,15 +853,14 @@
   },
   {
    "key": "hub-2",
-   "part": "fan.for-all-mankind-parts.wheel-hub",
+   "part": "fan.for-all-mankind-parts.phoenix-hub-2",
    "placements": [
     {
      "from": "1997-06-01",
      "on": "dock-mast",
      "place": "front",
      "length_m": 12.0,
-     "radius_m": 6.0,
-     "paint": "#D3D0C6"
+     "radius_m": 6.0
     }
    ],
    "src": "show",
@@ -908,7 +869,7 @@
   },
   {
    "key": "wheel-2-spoke-1",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -917,8 +878,7 @@
      "length_m": 56.5,
      "radius_m": 1.05,
      "point": "port1",
-     "sym": "wheel-2-spoke",
-     "paint": "#8A8E8D"
+     "sym": "wheel-2-spoke"
     }
    ],
    "src": "show",
@@ -927,7 +887,7 @@
   },
   {
    "key": "wheel-2-1",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -937,8 +897,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel-2",
-     "paint": "#D3D0C6"
+     "sym": "wheel-2"
     }
    ],
    "src": "show",
@@ -947,7 +906,7 @@
   },
   {
    "key": "wheel-2-spoke-2",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -957,8 +916,7 @@
      "radius_m": 1.05,
      "point": "port2",
      "sym": "wheel-2-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -967,7 +925,7 @@
   },
   {
    "key": "wheel-2-2",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -977,8 +935,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel-2",
-     "paint": "#D3D0C6"
+     "sym": "wheel-2"
     }
    ],
    "src": "show",
@@ -987,7 +944,7 @@
   },
   {
    "key": "wheel-2-spoke-3",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -997,8 +954,7 @@
      "radius_m": 1.05,
      "point": "port3",
      "sym": "wheel-2-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -1007,7 +963,7 @@
   },
   {
    "key": "wheel-2-3",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1017,8 +973,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel-2",
-     "paint": "#D3D0C6"
+     "sym": "wheel-2"
     }
    ],
    "src": "show",
@@ -1027,7 +982,7 @@
   },
   {
    "key": "wheel-2-spoke-4",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1037,8 +992,7 @@
      "radius_m": 1.05,
      "point": "port4",
      "sym": "wheel-2-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -1047,7 +1001,7 @@
   },
   {
    "key": "wheel-2-4",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1057,8 +1011,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel-2",
-     "paint": "#D3D0C6"
+     "sym": "wheel-2"
     }
    ],
    "src": "show",
@@ -1067,7 +1020,7 @@
   },
   {
    "key": "wheel-2-spoke-5",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1077,8 +1030,7 @@
      "radius_m": 1.05,
      "point": "port5",
      "sym": "wheel-2-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -1087,7 +1039,7 @@
   },
   {
    "key": "wheel-2-5",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1097,8 +1049,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel-2",
-     "paint": "#D3D0C6"
+     "sym": "wheel-2"
     }
    ],
    "src": "show",
@@ -1107,7 +1058,7 @@
   },
   {
    "key": "wheel-2-spoke-6",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1117,8 +1068,7 @@
      "radius_m": 1.05,
      "point": "port6",
      "sym": "wheel-2-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -1127,7 +1077,7 @@
   },
   {
    "key": "wheel-2-6",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1137,8 +1087,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel-2",
-     "paint": "#D3D0C6"
+     "sym": "wheel-2"
     }
    ],
    "src": "show",
@@ -1147,7 +1096,7 @@
   },
   {
    "key": "wheel-2-spoke-7",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1156,8 +1105,7 @@
      "length_m": 56.5,
      "radius_m": 1.05,
      "point": "port7",
-     "sym": "wheel-2-spoke",
-     "paint": "#8A8E8D"
+     "sym": "wheel-2-spoke"
     }
    ],
    "src": "show",
@@ -1166,7 +1114,7 @@
   },
   {
    "key": "wheel-2-7",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1176,8 +1124,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel-2",
-     "paint": "#D3D0C6"
+     "sym": "wheel-2"
     }
    ],
    "src": "show",
@@ -1186,7 +1133,7 @@
   },
   {
    "key": "wheel-2-spoke-8",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1196,8 +1143,7 @@
      "radius_m": 1.05,
      "point": "port8",
      "sym": "wheel-2-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -1206,7 +1152,7 @@
   },
   {
    "key": "wheel-2-8",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1216,8 +1162,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel-2",
-     "paint": "#D3D0C6"
+     "sym": "wheel-2"
     }
    ],
    "src": "show",
@@ -1226,7 +1171,7 @@
   },
   {
    "key": "wheel-2-spoke-9",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1236,8 +1181,7 @@
      "radius_m": 1.05,
      "point": "port9",
      "sym": "wheel-2-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -1246,7 +1190,7 @@
   },
   {
    "key": "wheel-2-9",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1256,8 +1200,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel-2",
-     "paint": "#D3D0C6"
+     "sym": "wheel-2"
     }
    ],
    "src": "show",
@@ -1266,7 +1209,7 @@
   },
   {
    "key": "wheel-2-spoke-10",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1276,8 +1219,7 @@
      "radius_m": 1.05,
      "point": "port10",
      "sym": "wheel-2-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -1286,7 +1228,7 @@
   },
   {
    "key": "wheel-2-10",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1296,8 +1238,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel-2",
-     "paint": "#D3D0C6"
+     "sym": "wheel-2"
     }
    ],
    "src": "show",
@@ -1306,7 +1247,7 @@
   },
   {
    "key": "wheel-2-spoke-11",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1316,8 +1257,7 @@
      "radius_m": 1.05,
      "point": "port11",
      "sym": "wheel-2-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -1326,7 +1266,7 @@
   },
   {
    "key": "wheel-2-11",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1336,8 +1276,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel-2",
-     "paint": "#D3D0C6"
+     "sym": "wheel-2"
     }
    ],
    "src": "show",
@@ -1346,7 +1285,7 @@
   },
   {
    "key": "wheel-2-spoke-12",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1356,8 +1295,7 @@
      "radius_m": 1.05,
      "point": "port12",
      "sym": "wheel-2-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -1366,7 +1304,7 @@
   },
   {
    "key": "wheel-2-12",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.phoenix-wheel-2",
    "placements": [
     {
      "from": "1998-06-01",
@@ -1376,8 +1314,7 @@
      "radius_m": 3.0,
      "point": "tip",
      "across": true,
-     "sym": "wheel-2",
-     "paint": "#D3D0C6"
+     "sym": "wheel-2"
     }
    ],
    "src": "show",
@@ -1386,15 +1323,14 @@
   },
   {
    "key": "dock-1",
-   "part": "fan.for-all-mankind-parts.wheel-hub",
+   "part": "fan.for-all-mankind-parts.phoenix-dock",
    "placements": [
     {
      "from": "2002-01-01",
      "on": "hub-2",
      "place": "front",
      "length_m": 9.0,
-     "radius_m": 4.6,
-     "paint": "#C8602C"
+     "radius_m": 4.6
     }
    ],
    "src": "show",
@@ -1403,15 +1339,14 @@
   },
   {
    "key": "dock-2",
-   "part": "fan.for-all-mankind-parts.wheel-hub",
+   "part": "fan.for-all-mankind-parts.phoenix-dock",
    "placements": [
     {
      "from": "2009-01-01",
      "on": "dock-1",
      "place": "front",
      "length_m": 9.0,
-     "radius_m": 4.6,
-     "paint": "#C8602C"
+     "radius_m": 4.6
     }
    ],
    "src": "show",
@@ -1420,15 +1355,14 @@
   },
   {
    "key": "dock-end",
-   "part": "airlock",
+   "part": "fan.for-all-mankind-parts.airlock-3",
    "placements": [
     {
      "from": "2009-01-01",
      "on": "dock-2",
      "place": "front",
      "length_m": 3.0,
-     "radius_m": 1.6,
-     "paint": "#686D72"
+     "radius_m": 1.6
     }
    ],
    "src": "show",

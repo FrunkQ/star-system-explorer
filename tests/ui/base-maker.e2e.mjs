@@ -72,6 +72,13 @@ try {
   await maker.locator("[data-base-purpose]").selectOption("mining");
   await gm.waitForFunction(() => /\bore\b/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
   await shot(gm, "1c-a-mine");
+  // A listening post: a few people and more dishes than anything else there, and it says what each lot is for.
+  await maker.locator("[data-base-purpose]").selectOption("surveillance");
+  await gm.waitForFunction(() => /\d+ dishes, each [^.]* listen for/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
+  assert.match(await maker.locator("[data-base-why]").innerText(), /talks? to ships and satellites overhead/);
+  await shot(gm, "1e-a-listening-post");
+  await maker.locator("[data-base-purpose]").selectOption("mining");
+  await gm.waitForFunction(() => /\bore\b/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
   // The same mine strapped round a small asteroid in orbit, then back on the ground.
   await maker.locator("[data-base-rock]").click();
   await gm.waitForFunction(() => /wrapped round a rock/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
@@ -95,6 +102,17 @@ try {
   await maker.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(await maker.innerText()));
   await gm.waitForSelector(`${surface}[data-built='${pieces}']`, { timeout: 60000 }).catch(async () => (await shot(gm, "failed"), assert.fail(`${pieces} should stand here, not ${await gm.locator(surface).getAttribute("data-built")}; ${errors.join("; ")}`)));
   await shot(gm, "3-standing");
+  // In the Chart what stands there is an outline with its name.
+  const style = async (name) => {
+    await gm.locator('[data-frame-chip="View style"]').click();
+    await gm.locator("[data-chip-tray]").getByRole("group", { name: "View style" }).getByRole("button", { name }).first().click();
+  };
+  const styled = await gm.locator(surface).getAttribute("data-look");
+  await style("Chart");
+  await gm.waitForFunction(() => Number(document.querySelector("[data-built-names]")?.getAttribute("data-built-names")) > 0, undefined, { timeout: 30000 });
+  await gm.waitForTimeout(1500);
+  await shot(gm, "3b-chart");
+  if (styled === "true" || styled === "wireframe") await style(styled === "true" ? "True" : "Wireframe");
 
   // Mars given a class C starport: its codes call for a downport, and one press lays one out and puts it down as theirs.
   const mars = decodeURIComponent(gm.url()).match(/u:[^/]+\/sys:[^/]+\/body:[\w@-]+/)?.[0];
@@ -126,6 +144,31 @@ try {
   await maker.waitFor({ state: "hidden", timeout: 120000 }).catch(async () => assert.fail(await maker.innerText()));
   const left = await kernelAsk(own, { op: "dressing", scope: mars });
   assert.deepEqual(left.candidates.map((c) => c.template).filter((t) => /_base$/.test(t)), [], "all of them stand");
+
+  // A mine digs (BM3): its pit goes down in benches with the tip heaped by it, both on the world's map as made ground, and one
+  // Undo takes the ground and all that stood on it back together.
+  const stood = await gm.locator(surface).getAttribute("data-built");
+  const dug = async () => (await kernelAsk(own, { op: "groundworks_on", world: mars })).groundworks;
+  await gm.locator("[data-put-here]").click();
+  await gm.locator("[data-construct-make]").click();
+  await maker.locator("[data-base-people]").fill("60", { timeout: 30000 });
+  await maker.locator("[data-base-purpose]").selectOption("mining");
+  await gm.waitForFunction(() => /out of a pit/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
+  await maker.locator("[data-base-name]").fill("Deep Cut");
+  await maker.locator("[data-base-put]").click();
+  await maker.waitFor({ state: "hidden", timeout: 120000 }).catch(async () => assert.fail(await maker.innerText()));
+  const works = await dug();
+  const pit = works.filter((g) => g.kind === "mine pit");
+  assert.ok(pit.length > 1 && pit.every((g) => g.name === "Deep Cut mine pit" && g.shape.change.by_m < 0 && String(g.shape.line) === String(pit[0].shape.line)), JSON.stringify(works));
+  assert.equal(works.filter((g) => g.kind === "spoil tip" && g.shape.change.by_m > 0).length, 1);
+  await gm.waitForFunction((n) => document.querySelector("[data-surface]")?.getAttribute("data-built") !== n, stood, { timeout: 60000 });
+  await shot(gm, "5b-a-pit");
+  await gm.locator("[data-map-open]").click();
+  await gm.locator("[data-surface-map] [data-poi-row]", { hasText: "Deep Cut mine pit" }).first().waitFor({ timeout: 60000 });
+  await gm.locator("[data-map-open]").click();
+  await gm.keyboard.press("Control+z");
+  await gm.waitForFunction((n) => document.querySelector("[data-surface]")?.getAttribute("data-built") === n, stood, { timeout: 60000 });
+  assert.deepEqual(await dug(), [], "the ground is as it was");
 
   // Its blocks open again from its card, on the desk that edits.
   await go(gm, "constructs");

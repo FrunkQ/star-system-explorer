@@ -22,7 +22,7 @@ OUT = ROOT / "store-packs" / "another-bug-hunt" / "pack.json"
 # Taken in the app (BH1 log): each card is a view with its picture, so they are kept as they were taken.
 CARDS = OUT.parent / "postcards.json"
 NS = "fan.another-bug-hunt"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 
 G = 6.6743e-11
 EARTH_KG, EARTH_M = 5.9722e24, 6.371e6
@@ -483,7 +483,7 @@ def sites():
                # Alex, 27 Dec 2026: "amopng mountains or hilly peaks to disguide it". The world's own hills are too smooth here, so crags are raised.
                peaks={"high_m": 380, "off_m": 400}),
             at("fan.mothership-ships.metamorphosis", "The Metamorphosis", 0, 0, height_km=400),
-            at("kittiwake", "drop ship", 0, 0, height_km=300),
+            at("sse.starship-parts.dunlin", "drop ship", 0, 0, height_km=300),
         ],
     }]
 
@@ -495,7 +495,7 @@ TITLE = "Another Bug Hunt: Samsa and its sixth world (unofficial fan pack)"
 def build():
     return {
         "format": "sse.pack/2", "id": NS, "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1",
-        "requires": [{"id": "fan.mothership-ships", "range": "^0.1"}],
+        "requires": [{"id": "sse.starship-parts", "range": "^0.1"}, {"id": "fan.mothership-ships", "range": "^0.1"}],
         # A licence the store knows; whose names these are is in the notice.
         "licence": "CC-BY-4.0",
         "provides": {"other": {

@@ -12,6 +12,9 @@ mod adopt_bary_tests;
 mod adopt_v3_record_tests;
 #[cfg(test)]
 mod aged_pairs_tests;
+mod ascent;
+#[cfg(test)]
+mod ascent_tests;
 mod atmos;
 #[cfg(test)]
 mod atmos_tests;
@@ -92,6 +95,8 @@ mod flights_tests;
 #[cfg(test)]
 mod fly_tests;
 #[cfg(test)]
+mod flying_burn_tests;
+#[cfg(test)]
 mod flying_tests;
 #[cfg(test)]
 mod for_all_mankind_tests;
@@ -152,6 +157,8 @@ mod life;
 mod life_tests;
 #[cfg(test)]
 mod light_curve_tests;
+#[cfg(test)]
+mod line_tests;
 mod living;
 #[cfg(test)]
 mod living_tests;
@@ -246,6 +253,8 @@ mod split_tests;
 mod stability;
 #[cfg(test)]
 mod stability_tests;
+#[cfg(test)]
+mod stand_tests;
 mod star_elements;
 #[cfg(test)]
 mod star_elements_tests;
@@ -555,9 +564,21 @@ fn load_observe(ms: &[sse_pack::PackManifest]) -> Result<Observe, Vec<String>> {
             territory::Layers::default()
         }
     };
-    // FT2: the setting's technology, bottom to top.
+    // FT2: the setting's technology, bottom to top. A pack that brings advances and no ladder of its own adds them
+    // to the built-in one, which it need not carry. A setting with its own ladder has that alone; a stack with neither, none.
     let mut found = Vec::new();
-    for p in ms {
+    let own: Vec<_> = ms
+        .iter()
+        .filter_map(|p| p.provides.other.get("tech"))
+        .filter_map(|v| serde_json::to_value(v).ok())
+        .collect();
+    let adds = !own.is_empty() && own.iter().all(|t| t.get("ladder").is_none());
+    let under = if adds {
+        sse_physics::with_floor(ms)
+    } else {
+        ms.to_vec()
+    };
+    for p in &under {
         if let Some(v) = p.provides.other.get("tech") {
             let j = serde_json::to_value(v).map_err(|e| vec![format!("{}: tech: {e}", p.id)])?;
             found.push((p.id.clone(), j));

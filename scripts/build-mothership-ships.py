@@ -74,9 +74,7 @@ class Ship:
     def heavy_plate(self):
         """Armour in plates two and a half times the size, so that they read on a ship of a hundred metres."""
         self.look["plate"] = "heavy-plate"
-        return {"materials": [{"id": "heavy-plate", "name": "Heavy plate", "base": "armour-plate", "why": "the library's armour plate in bigger plates, for a big hull", "layers": [
-            {"texture": "armour-plating", "scale": 2.5, "strength": 0.75, "drives": ["colour", "relief"], "relief_m": 0.02}, {"texture": "panels", "scale": 2.0, "strength": 0.25},
-            {"texture": "grime", "scale": 6.0, "strength": 0.45, "drives": ["colour", "rough"]}, {"texture": "chips", "scale": 2.5, "strength": 0.6, "tint": [0.3, 0.3, 0.29]}]}]}
+        return {"materials": [{"id": "heavy-plate", "name": "Heavy plate", "base": "armour-plate", "why": "the library's armour plate in bigger plates, for a big hull", "plating": {"panel_m": 3.0, "vary": 0.8, "seam_m": 0.05}}]}
 
     def design(self, slug=None, name=None, about=None):
         slug, name = slug or self.slug, name or self.name
