@@ -2627,6 +2627,7 @@ Make an authored object from a template under `under` (`<under>/<kind>:<key>`, t
 | `under` | text | required |  |
 | `key` | text | optional |  |
 | `name` | text | optional |  |
+| `known` | text | optional | Who knows of it from its first moment: `gm_only`, and no player does until they are shown it; or the address of a thing already there, and it is as known as that. Left out, as what it is under. |
 | `at_s` | date (universe seconds) | required |  |
 
 ## `retire`
@@ -3291,6 +3292,7 @@ Make a thing by hand on an authored level (R0b): one engine record, how `authore
 | `address` | address | required |  |
 | `level` | text | required |  |
 | `facts` | any JSON | required |  |
+| `known` | text | optional | Who knows of it from its first moment: `gm_only`, and no player does until they are shown it; or the address of a thing already there, and it is as known as that. Left out, as what it is under. |
 
 ## `campaign_tags`
 
@@ -3365,6 +3367,7 @@ Adopt one dressing candidate: an authored object from its template under the wor
 |---|---|---|---|
 | `candidate` | text | required |  |
 | `name` | text | optional |  |
+| `known` | text | optional | Who knows of it from its first moment: `gm_only`, and no player does until they are shown it; or the address of a thing already there, and it is as known as that. Left out, as what it is under. |
 | `at_s` | date (universe seconds) | required |  |
 
 ## `hold_dressing`

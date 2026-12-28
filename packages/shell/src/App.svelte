@@ -396,6 +396,12 @@
     if (ws.screen !== "switchboard") lastInstrument = ws.screen;
   });
   const instrumentNow = () => (ws.screen === "switchboard" ? lastInstrument : ws.screen);
+  /** Away from the Switchboard, which is on every scale, so nothing else puts it away: back to the view it was opened over. */
+  function leaveSwitchboard() {
+    if (ws.screen !== "switchboard") return;
+    const here = scalesOf(SCREENS[lastInstrument] ?? {}).includes(railScale as PlaceScale);
+    ws.screen = here ? lastInstrument : (firstScreen(railScale) ?? "system");
+  }
   // The camera goes on the bookmark only while the view that keeps it is in front (PC1).
   const cameraNow = () => (ws.camera && ws.screen !== "switchboard" ? ws.camera : instrumentNow() === lastCameraScreen ? lastCamera : null);
   let lastCamera: Whereabouts["pose"] = null;
@@ -2095,7 +2101,9 @@
       // The view naming its place (an id arriving for the same scale) refines this step rather than making a new one.
       const refined = was && was.scale === p.scale && was.system === p.system && !was.id && !!p.id;
       // A new level (Galaxy and Local stars, World and Ground share a place) is a step too (UF1b).
-      if (was && ((samePlace(was, p) && levelOfPlace(was) === levelOfPlace(p)) || refined)) history.replaceState(history.state, "", h);
+      // So is opening the Switchboard, so the browser's Back puts it away.
+      const opened = p.screen === "switchboard" && was?.screen !== "switchboard";
+      if (was && !opened && ((samePlace(was, p) && levelOfPlace(was) === levelOfPlace(p)) || refined)) history.replaceState(history.state, "", h);
       else {
         navAt++;
         navTop = navAt;
@@ -2170,6 +2178,7 @@
     const at = (history.state as { sseNav?: unknown } | null)?.sseNav;
     if (typeof at === "number") navAt = at;
     const p = parsePlaceHash(location.hash);
+    if (session && p?.screen !== "switchboard") leaveSwitchboard();
     // A link with a landing site always goes (a bookmarked landing fired while the Land screen is already open).
     if (p && session && !(place && samePlace(place, p) && (!p.screen || p.screen === ws.screen) && !p.site)) goPlace(p);
   }
@@ -2851,9 +2860,9 @@
       showConstruct(constructPlaceAt(w, a.a_au!, a.angle_deg ?? 0));
     });
   });
-  function constructAdded(address: string, words: string) {
+  function constructAdded(address: string, words: string, secret = false) {
     constructDialog?.close();
-    const note = `Put ${words}. Ships and stations lists it; fly it from Voyage.`;
+    const note = `Put ${words}.${secret ? " Only you know of it." : ""} Ships and stations lists it; fly it from Voyage.`;
     clipNote = note;
     // Read, then gone: it lies on the picture of what was just put there.
     setTimeout(() => clipNote === note && (clipNote = null), 15_000);
@@ -2980,6 +2989,7 @@
       zoomable: !!ws.zoom,
       scale: railScale as SeatState["scale"],
       filled,
+      switchboard: ws.screen === "switchboard",
       canFill,
       clipArmed,
       publishing: publishSheet.open,
@@ -3048,7 +3058,8 @@
       if (!share?.travel()) return "no travelogue on air is waiting for Play";
       share.play();
     },
-    desk: chooseDesk,
+    desk: (d) => (chooseDesk(d), leaveSwitchboard()),
+    leaveSwitchboard,
     depth: (d) => chooseDepth(d ?? DEPTHS[(DEPTHS.findIndex((x) => x.value === depth) + 1) % DEPTHS.length]!.value),
     lens: (id) => {
       if (id !== undefined) return chooseLens(id);
@@ -3783,6 +3794,7 @@
   .app[data-filled] > .area-ruler,
   .app[data-filled] > .status,
   .app[data-filled] :global([data-chart-overlay]),
+  .app[data-filled] :global([data-words-line]),
   .app[data-filled] :global(.area-card) {
     display: none;
   }

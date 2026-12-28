@@ -183,6 +183,7 @@
     {"id": "observe.view", "shape": "text", "stability": "internal", "describes": "default disclosure view"},
     {"id": "observe.view.*", "shape": "text", "stability": "internal", "describes": "disclosure view for one audience"},
     {"id": "observe.view.*.default", "shape": "text", "on": ["u"], "stability": "internal", "describes": "default view of one audience"},
+    {"id": "observe.with", "shape": "text", "stability": "internal", "describes": "the thing whose standing this one shares until it has a grant of its own"},
     {"id": "orbit.argument_of_periapsis", "shape": "number", "unit": "rad", "on": ["body", "star", "craft", "bary"], "stability": "settled", "describes": "argument of periapsis"},
     {"id": "orbit.ascending_node", "shape": "number", "unit": "rad", "on": ["body", "star", "craft", "bary"], "stability": "settled", "describes": "longitude of the ascending node"},
     {"id": "orbit.by_hand", "shape": "map", "on": ["body"], "stability": "settling", "describes": "an orbit set by hand on a body that follows a motion theory: since when (since_s, universe seconds), and the orbit facts the theory came with (was), which put back give the theory back"},

@@ -174,6 +174,7 @@ export const FACTS = {
   "mount.station.stand_off": { shape: "number", unit: "m", stability: "settling", describes: "station-keeping: stand-off distance" },
   "name": { shape: "text", stability: "settled", describes: "the thing's own name, as typed or chosen" },
   "observe.view": { shape: "text", stability: "internal", describes: "default disclosure view" },
+  "observe.with": { shape: "text", stability: "internal", describes: "the thing whose standing this one shares until it has a grant of its own" },
   "orbit.argument_of_periapsis": { shape: "number", unit: "rad", stability: "settled", describes: "argument of periapsis" },
   "orbit.ascending_node": { shape: "number", unit: "rad", stability: "settled", describes: "longitude of the ascending node" },
   "orbit.by_hand": { shape: "map", stability: "settling", describes: "an orbit set by hand on a body that follows a motion theory: since when (since_s, universe seconds), and the orbit facts the theory came with (was), which put back give the theory back" },

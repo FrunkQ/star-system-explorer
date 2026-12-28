@@ -58,7 +58,7 @@
   import GroundSpot from "./GroundSpot.svelte";
   import GroundTools from "./GroundTools.svelte";
   import { topsOf, type NamedTop, damModel, damStand, tilesNear, GroundWorks, lakeAt, lakeMesh, floodMesh, type FloodHere, type LakeHere, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
-  import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromRecord, type PointOfInterest } from "../../../ui-contract/src/index.ts";
+  import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromRecord, poiWords, PLACED_IS_KNOWN, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, params, follow, onport }: { ctx?: ViewContext; scene?: SystemScene; params: Record<string, Json>; follow?: PlayerContext; onport?: (p: ViewPort | null) => void } = $props();
 
@@ -133,6 +133,21 @@
   let measured = $state(false);
   /** The world's hand-made places (NAV5), from its system read. */
   let places = $state<PointOfInterest[]>([]);
+  /** Those of them where all that stands is kept from the table: open squares on the landing map. */
+  let secretPlaces = $state<ReadonlySet<string>>(new Set());
+  $effect(() => {
+    void ctx?.workspace.revision;
+    const s = ctx?.session;
+    if (!choosing || watching || !s?.shipsAt || !places.length) return;
+    const ask = { at_s: sincePresent(ctx!.workspace.time?.view_s ?? PRESENT_S), system };
+    void Promise.all([s.shipsAt(ask), s.shipsAt({ ...ask, audience: "everyone" })]).then(([all, told]) => {
+      if (!all.ok || !told.ok) return;
+      const heard = new Set(told.ships.ships.map((x) => x.construct));
+      const at = all.ships.ships.flatMap((x) => (x.ground?.place ? [{ place: x.ground.place, heard: heard.has(x.construct) }] : []));
+      const open = new Set(at.filter((x) => x.heard).map((x) => x.place));
+      secretPlaces = new Set(at.filter((x) => !open.has(x.place)).map((x) => x.place));
+    });
+  });
   /** The day in view, as the weather counts days: the same day the world was drawn for from orbit (FE3). */
   const campaignDay = (): number => weatherDay(seenSecond(ctx!.workspace));
   /** A world with no ground: the view goes down into its air instead of landing. */
@@ -456,6 +471,12 @@
     site = { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100, label: "" };
     cardOpen = true;
   }
+  /** A place on the world's record (a wreck, a base, one marked by hand), picked on the landing map. */
+  const pickPlace = (l: PointOfInterest) => {
+    if (watching) return;
+    site = { lat: l.lat_deg, lon: l.lon_deg, label: l.name ?? "" };
+    cardOpen = true;
+  };
   const pickLandmark = (l: Landmark) => {
     if (watching) return;
     site = { lat: l.lat_deg, lon: l.lon_deg, label: l.name ?? l.original_name };
@@ -3482,7 +3503,7 @@
     if (!subject || !mayMark || !ctx) return "Only the game master marks places.";
     const body = subject.address;
     const address = `${body}/feature:@${placeKey(name, new Set(places.map((p) => p.id.replace(/^@/, ""))))}`;
-    const made = await ctx.session.send({ kind: "write", op: "make_thing", ask: { address, level: "place", facts: { "feature.kind": kind, "place.lat": (at.lat * Math.PI) / 180, "place.lon": (at.lon * Math.PI) / 180 } } });
+    const made = await ctx.session.send({ kind: "write", op: "make_thing", ask: { address, level: "place", facts: { "feature.kind": kind, "place.lat": (at.lat * Math.PI) / 180, "place.lon": (at.lon * Math.PI) / 180 }, ...(PLACED_IS_KNOWN ? {} : { known: "gm_only" }) } });
     if (made.status !== "applied") return made.status === "refused" ? made.reason : made.status === "error" ? made.message : "The place waits for the game master's screen.";
     const why = await nameThing(address, name, "Marked");
     if (!why) await rereadRecord(body);
@@ -3753,6 +3774,12 @@
           {@const p = toMap(l.lat_deg, l.lon_deg)}
           <button class="pin" class:remarkable={l.remarkable.length > 0} style:left="{p.x}%" style:top="{p.y}%" title="{l.name ?? l.original_name}: {l.kind}" onclick={(e) => (e.stopPropagation(), pickLandmark(l))} data-landmark={l.id}></button>
         {/each}
+        {#each places as l (l.id)}
+          {@const p = toMap(l.lat_deg, l.lon_deg)}
+          {@const secret = secretPlaces.has(`${subject.address}/feature:${l.id}`)}
+          {@const says = `${poiWords(l)}${secret ? ", only you know of it" : ""}`}
+          <button class="pin placed" class:secret style:left="{p.x}%" style:top="{p.y}%" title={says} aria-label={says} onclick={(e) => (e.stopPropagation(), pickPlace(l))} data-placed={l.id}></button>
+        {/each}
         {#each madeHere as g (g.id)}
           {@const p = toMap(g.lat_deg, g.lon_deg)}
           <button class="pin made" style:left="{p.x}%" style:top="{p.y}%" title="{g.name}: {g.kind}" aria-label="{g.name}: {g.kind}" onclick={(e) => (e.stopPropagation(), pickHeld(g, g.size_m / 2 + 25))} data-made-ground={g.id}></button>
@@ -3832,7 +3859,7 @@
           </div>
         {/if}
         {#if !watching}
-          <div class="walk film" data-film-bar>
+          <div class="walk film" data-film-bar data-chart-overlay>
             <div class="views" role="group" aria-label="Seen from">
               {#each FILM_CHOICES as c (c.id)}<button aria-pressed={filmPick === c.id} class:on-air={filmPick === "film" && c.id === (shotOn.screen ? "screen" : shotOn.camera)} title={c.says} onclick={() => (filmPick = c.id)} data-film-view={c.id}>{c.label}</button>{/each}
             </div>
@@ -3845,7 +3872,7 @@
       {:else if watching}
         <p class="walk quiet" data-following>Following the game master on the ground{drone ? " (drone)" : ""}.</p>
       {:else}
-        <div class="walk" data-walk-pad>
+        <div class="walk" data-walk-pad data-chart-overlay>
           {#if toolsOut && mayShape}<GroundTools bind:tool bind:wide={toolWide} bind:high={() => (tool === "dam" ? damHigh : toolHigh), (v) => (tool === "dam" ? (damHigh = v) : (toolHigh = v))} bind:name={toolName} points={toolPoints.length} says={worksRefused || draftSays} busy={worksBusy} ready={!!draftShape} onkeep={() => void keepWork()} onclear={() => (toolPoints = [])} onclose={openTools} />{/if}
           {#if phase === "down" && restWords && el("landing")}<p class="touchdown" data-touchdown={restNow?.level}>{restWords}</p>{/if}
           <button onpointerdown={() => press("ArrowLeft", true)} onpointerup={() => press("ArrowLeft", false)} onpointerleave={() => press("ArrowLeft", false)} aria-label="Turn left">◀</button>
@@ -4031,6 +4058,15 @@
     background: var(--sse-ink);
     padding: 0;
     cursor: pointer;
+  }
+  /* Placed, not found: a square, as a made place is on the ground's own map. */
+  .pin.placed {
+    border-radius: 0;
+    background: var(--sse-accent);
+  }
+  .pin.placed.secret {
+    background: var(--sse-ground);
+    border-color: var(--sse-accent);
   }
   .pin.made {
     border-radius: 0;

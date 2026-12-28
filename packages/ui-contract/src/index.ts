@@ -247,7 +247,7 @@ export type { FormsHere, MoonRecipe, WorldKind } from "./add-here.ts";
 export { STRETCH_WORDS, zoneTicks, stretchAt, linesAround, stripRows, auWords, DIST_RANGE, distAt, distPos } from "./system-strip.ts";
 export type { StarZones, Stretch, StripTick, StripBody, StripRow } from "./system-strip.ts";
 // Add by hand, first cut (parity P5a): a system at a point on the Your systems map, a construct under the pointer on the chart.
-export { mapPointAt, drawAt, pointNear, bearingTo, nearestPlaced, POSITION_FIELD, POSITION_UNIT_FIELD, positionEdits, placedFormation, starAloneSave, GROUND_KINDS, templatesFor, firstHeightKm, worldRadiusM, constructUnder, parkPiece, placeWords, spotBeside, scatterSpots, keyedShare, SCATTER_MOST, kindOfDesign, putConstructs } from "./by-hand.ts";
+export { mapPointAt, drawAt, pointNear, bearingTo, nearestPlaced, POSITION_FIELD, POSITION_UNIT_FIELD, positionEdits, placedFormation, starAloneSave, GROUND_KINDS, templatesFor, firstHeightKm, worldRadiusM, constructUnder, parkPiece, placeWords, spotBeside, scatterSpots, keyedShare, SCATTER_MOST, kindOfDesign, PLACED_IS_KNOWN, putConstructs } from "./by-hand.ts";
 export type { MapLayoutFrame, StarStart, AloftSpot, ConstructPlace, GroundSpot, MadeFrom, AdoptedFrom, DressingCandidate } from "./by-hand.ts";
 // Find in Look up: an element, constant or unit by name, symbol or id.
 export { findInSheet } from "./reference-find.ts";
@@ -360,4 +360,5 @@ export { missionOf, type Mission, type MissionFact, type HeldRead } from "./miss
 export { PARTS_PACK, readPartsFile, readShipsFile, type DesignGroup, type PartsFile } from "./built-in-designs.ts";
 export type { BuiltFrom, LandingBuilt, LandingDeck } from "./landing.ts";
 export { addressSlug, isAuthored, isWithin, keyOf, kindOf, lastOf, parentAddress, readAddress, rootOf, systemOf } from "./address.ts";
+export { canPlaceWorlds, forAudience, knowsAllPlaced, maySee, playersGet, type Look } from "./players-see.ts";
 export { newestOnly } from "./newest.ts";

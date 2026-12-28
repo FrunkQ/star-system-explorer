@@ -25,9 +25,9 @@ pub use scene::{
     SceneSubject,
 };
 pub use view::{
-    effective_view, effective_view_tagged, grant, no_tags, scan_toggle, withheld, Campaign,
-    DataView, Disclosure, Ladder, Override, Precision, TagGrant, TagMode, Target, UnknownStyle,
-    EVERYONE,
+    effective_view, effective_view_tagged, grant, no_tags, players_field, scan_toggle, withheld,
+    Campaign, DataView, Disclosure, Ladder, Override, Precision, TagGrant, TagMode, Target,
+    UnknownStyle, EVERYONE, KNOWN_WITH,
 };
 
 use sse_flow::CostClass;

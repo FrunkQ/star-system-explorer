@@ -33,7 +33,8 @@ export const POSTCARD_MAX = 512_000;
 
 /** The instruments a still can be drawn from (screen document ids). The globe and the system chart draw one today; the rest
  * as the renderer's still tier reaches them (PC2). Voyages, the flight chart, joined with the travelogues (TL2). */
-export const STILL_INSTRUMENTS = [GLOBE_INSTRUMENT, SYSTEM_INSTRUMENT, "sse.workspace.gm.surface", "sse.workspace.gm.galaxy", "sse.workspace.gm.cluster", "sse.workspace.gm.web", "sse.workspace.gm.explore", SHIP_BUILDER_INSTRUMENT, VOYAGES_INSTRUMENT] as const;
+const SURFACE_INSTRUMENT = "sse.workspace.gm.surface";
+export const STILL_INSTRUMENTS = [GLOBE_INSTRUMENT, SYSTEM_INSTRUMENT, SURFACE_INSTRUMENT, "sse.workspace.gm.galaxy", "sse.workspace.gm.cluster", "sse.workspace.gm.web", "sse.workspace.gm.explore", SHIP_BUILDER_INSTRUMENT, VOYAGES_INSTRUMENT] as const;
 
 export interface PackNamed {
   id: string;
@@ -268,15 +269,18 @@ export function checkPostcard(raw: unknown): PostcardRead {
   };
 }
 
+/** What a card was looking from: a camera, or on the ground the site it stood at (the Land screen keeps no camera). */
+const standsSomewhere = (b: Card): boolean => !!b.pose || (b.instrument === SURFACE_INSTRUMENT && !!b.site);
+
 /** Inside a campaign, a bookmark with a camera and a fixed date is a postcard (one store). */
 export function isPostcard(b: Card): boolean {
-  return b.at_yr !== null && !!b.pose && (STILL_INSTRUMENTS as readonly string[]).includes(b.instrument);
+  return b.at_yr !== null && standsSomewhere(b) && (STILL_INSTRUMENTS as readonly string[]).includes(b.instrument);
 }
 
 /** Why a bookmark cannot be a postcard yet, one line; null when it can. */
 export function postcardBlocker(b: Card): string | null {
   if (!(STILL_INSTRUMENTS as readonly string[]).includes(b.instrument)) return "This screen cannot draw a picture, so it cannot be a postcard.";
-  if (!b.pose) return "No camera was kept with this postcard: open it, then Update to where I am.";
+  if (!standsSomewhere(b)) return "No camera was kept with this postcard: open it, then Update to where I am.";
   return null;
 }
 

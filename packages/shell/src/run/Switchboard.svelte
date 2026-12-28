@@ -325,6 +325,9 @@
   <GroundPick card={held} {bookmarks} {label} onpick={(c) => chooseCard(dest, c)} />
 {/snippet}
 
+<!-- A send that shows its screens little or nothing says so beside its name. -->
+{#snippet less(dest: Dest)}{#if st.gets?.[dest]}<span class="less" data-dest-gets={dest}>: {st.gets[dest]}</span>{/if}{/snippet}
+
 {#snippet dialCtl(dest: Dest, stop: Freedom, label: string)}
   <select class="quiet dial" class:watch={stop === "watch"} aria-label="How much of {label} is theirs" data-freedom={dest} value={stop} title={FREEDOM_GIVES[stop]} onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()} onchange={(e) => act((b) => setFreedom(b, dest, (e.currentTarget as HTMLSelectElement).value as Freedom))}>
     {#each FREEDOMS as f (f)}<option value={f} title={FREEDOM_GIVES[f]}>{FREEDOM_WORDS[f]}</option>{/each}
@@ -435,7 +438,7 @@
       {#if card === null && table.seats}<RoleCard {table} seats={table.seats} role={null} onclose={() => (card = undefined)} />{/if}
 
       <div class="everyone" class:layer={board.over.length > 0} data-dest="everyone" data-role="" role="button" tabindex="0" onclick={pressDest} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && pressDest(e)}>
-        <span><b>Everyone</b> · <span data-dest-shows>{board.over.length ? `${words(board.over[board.over.length - 1]!)}, over the set-up` : evText}</span></span>
+        <span><b>Everyone</b> · <span data-dest-shows>{board.over.length ? `${words(board.over[board.over.length - 1]!)}, over the set-up` : evText}{@render less("everyone")}</span></span>
         <span class="acts">
           {#if board.over.length}<button type="button" data-lift onclick={(e) => (e.stopPropagation(), act(lift))} title="Take this off; every screen goes back to what it had">Lift</button>{/if}
           {@render dialCtl("everyone", freedomOf(board, ""), "Everyone")}
@@ -452,7 +455,7 @@
             <span
               >{#if table.seats}<button type="button" class="rname" data-role-open={r.id} aria-expanded={card === r.id} title="The role card: name, what it knows, layout, links and more" onclick={(e) => armed || (e.stopPropagation(), (card = card === r.id ? undefined : r.id))}><b>{r.label}</b></button>{:else}<b>{r.label}</b>{/if}{#if r.sealed}<span class="sub"> · sealed</span>{/if}{#if board.redirects[r.id]}<span class="sub" data-redirected> · to {roles.find((x) => x.id === board.redirects[r.id])?.label ?? board.redirects[r.id]}'s screens</span>{/if}{#if asks(r.id)}<span class="asks" data-role-asks={r.id} title="Requests waiting: open the role card">{asks(r.id)} asking</span>{/if}{#if table.seats && !r.sealed}<button type="button" class="lchip" data-role-layout-chip={r.id} aria-expanded={layoutOf === r.id} title="The layout this role's screens open" onclick={(e) => armed || (e.stopPropagation(), (layoutOf = layoutOf === r.id ? null : r.id))}>{layoutWords(r.id)} ▾</button>{/if}</span
             >
-            <span class="sub" data-dest-shows>{own ? sh.text : sh.held ? sh.text : `with Everyone`}</span>
+            <span class="sub" data-dest-shows>{own ? sh.text : sh.held ? sh.text : `with Everyone`}{#if own}{@render less(`role:${r.id}`)}{/if}</span>
             <span class="acts">
               {#if own && !own.held && own.before !== undefined}<button type="button" class="quiet" data-back={`role:${r.id}`} onclick={(e) => (e.stopPropagation(), act((b) => back(b, `role:${r.id}`)))} title="What it had before this send">Back</button>{/if}
               {#if own && !own.for_hold}<button type="button" class="quiet" data-rejoin={`role:${r.id}`} onclick={(e) => (e.stopPropagation(), act((b) => rejoin(b, `role:${r.id}`)))}>With Everyone</button>{/if}
@@ -469,7 +472,7 @@
             <div class="screen" class:held={ss.held} class:armed={armed?.kind === "screen" && armed.id === id} data-dest={`screen:${id}`} data-role={r.id} data-screen={id} role="button" tabindex="0" onclick={pressDest} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && pressDest(e)}>
               <button type="button" class="grip" aria-label="Move {s.name}: press, then press a role, or another screen to swap" aria-pressed={armed?.kind === "screen" && armed.id === id} onpointerdown={(e) => (e.stopPropagation(), startDrag(e, { kind: "screen", id }))} onclick={(e) => e.stopPropagation()} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), e.stopPropagation(), (armed = armed ? null : { kind: "screen", id }))}>⠿</button>
               <span class="sname"><b>{s.name}</b>{#if s.local}<span class="sub"> · this computer</span>{/if}{#if s.output}<span class="tag" data-output-screen> Output</span>{/if}</span>
-              <span class="sub" data-dest-shows>Showing {ss.text}</span>
+              <span class="sub" data-dest-shows>{st.gets?.[`screen:${id}`] ? "Sent" : "Showing"} {ss.text}{@render less(`screen:${id}`)}</span>
               <span class="acts">
                 {#if mineLine && !mineLine.for_hold}<button type="button" class="quiet" data-rejoin={`screen:${id}`} onclick={(e) => (e.stopPropagation(), act((b) => rejoin(b, `screen:${id}`)))}>Back with {r.label}</button>{/if}
                 {@render dialCtl(`screen:${id}`, freedomOf(board, r.id, id), s.name)}
@@ -510,6 +513,9 @@
 </section>
 
 <style>
+  .less {
+    color: var(--sse-accent);
+  }
   .sb {
     position: relative;
     padding: 16px 24px 32px;

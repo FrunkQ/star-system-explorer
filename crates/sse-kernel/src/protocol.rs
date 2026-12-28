@@ -5192,6 +5192,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         name: Option<String>,
+        /// Who knows of it from its first moment: `gm_only`, and no player
+        /// does until they are shown it; or the address of a thing already
+        /// there, and it is as known as that. Left out, as what it is under.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        known: Option<String>,
         at_s: i64,
     },
     /// Take an object made from a template out of play (`retired`). Nothing is deleted.
@@ -6395,6 +6401,12 @@ pub enum Request {
         level: String,
         #[ts(type = "Record<string, unknown>")]
         facts: serde_json::Value,
+        /// Who knows of it from its first moment: `gm_only`, and no player
+        /// does until they are shown it; or the address of a thing already
+        /// there, and it is as known as that. Left out, as what it is under.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        known: Option<String>,
     },
     /// The campaign's own tag declarations (TG1), in the shape of a pack's
     /// `provides.other.tags`: tags the GM typed freely join it on first use.
@@ -6490,6 +6502,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         name: Option<String>,
+        /// Who knows of it from its first moment: `gm_only`, and no player
+        /// does until they are shown it; or the address of a thing already
+        /// there, and it is as known as that. Left out, as what it is under.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        known: Option<String>,
         at_s: i64,
     },
     /// Hold a dressing candidate off for its world (`held` false lets it
