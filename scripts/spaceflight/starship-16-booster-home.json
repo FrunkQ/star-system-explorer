@@ -1,0 +1,141 @@
+{
+  "about": "Super Heavy Booster 23's way home on Flight 16, as the app works it out: starship_flights.py puts `leg` in its log, and the kernel's test `flight_16s_booster_flies_home_as_its_log_says` asks `ask` again and holds the two together (SSE_WRITE=1 writes it anew). The craft, its engines and the arms are tests/launch/starship-flight-16.json's. `start` is where our own climb lets it go at 140 s, its engines at 90% of their published push so that 420 t is still aboard (sse-nav, `a_booster_can_be_home_on_the_published_times`); it leaves to the south-east, as the ship's orbit of 30.5 degrees does.",
+  "ask": {
+    "lat_deg": 25.83,
+    "lon_deg": -96.5724,
+    "propellant_kg": 420000,
+    "start": {
+      "altitude_m": 52695,
+      "level_m_s": -1521.3,
+      "pitch_deg": 146,
+      "takes_s": 249,
+      "vertical_m_s": 858.6,
+      "wait_s": 5
+    },
+    "to_lat_deg": 25.9971,
+    "to_lon_deg": -97.1581
+  },
+  "leg": {
+    "duration_s": 250,
+    "state": {
+      "body": "u:home/sys:sol/body:earth",
+      "kind": "hop",
+      "lat_deg": 25.83,
+      "lon_deg": -96.5724,
+      "path": [
+        [
+          0.0,
+          0.0,
+          52771.7
+        ],
+        [
+          12.4,
+          -0.297358,
+          63930.0
+        ],
+        [
+          24.5,
+          -0.50166,
+          75529.7
+        ],
+        [
+          36.5,
+          -0.591881,
+          84216.9
+        ],
+        [
+          48.5,
+          -0.570839,
+          90026.6
+        ],
+        [
+          60.94,
+          -0.463131,
+          93429.1
+        ],
+        [
+          72.94,
+          -0.354855,
+          95250.6
+        ],
+        [
+          84.94,
+          -0.246591,
+          95696.9
+        ],
+        [
+          96.94,
+          -0.138324,
+          94768.1
+        ],
+        [
+          108.94,
+          -0.030042,
+          92463.8
+        ],
+        [
+          120.94,
+          0.078269,
+          88783.0
+        ],
+        [
+          132.94,
+          0.186621,
+          83724.2
+        ],
+        [
+          144.94,
+          0.295027,
+          77285.2
+        ],
+        [
+          156.94,
+          0.403501,
+          69463.3
+        ],
+        [
+          168.94,
+          0.512054,
+          60255.2
+        ],
+        [
+          180.94,
+          0.620688,
+          49658.2
+        ],
+        [
+          195.18,
+          0.749553,
+          35293.4
+        ],
+        [
+          208.75,
+          0.869542,
+          20139.4
+        ],
+        [
+          221.62,
+          0.956538,
+          7818.1
+        ],
+        [
+          233.97,
+          0.994807,
+          1386.3
+        ],
+        [
+          244.98,
+          0.999999,
+          85.3
+        ],
+        [
+          248.98,
+          1.0,
+          35.9
+        ]
+      ],
+      "to_lat_deg": 25.9971,
+      "to_lon_deg": -97.1581
+    }
+  }
+}

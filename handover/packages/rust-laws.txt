@@ -596,13 +596,16 @@ crates/sse-kernel/src/dams.rs plumbing 3 grew 2026-12-27: a direction as a latit
 crates/sse-kernel/src/features.rs plumbing 3
 crates/sse-kernel/src/galaxy_light.rs plumbing 10
 crates/sse-kernel/src/galaxy_spin.rs plumbing 1 grew 2026-12-27: reads the kept books and runs their flow; the laws are blocks
+crates/sse-kernel/src/hop.rs plumbing 1 grew 2026-12-28: the flown path held against the height map, a comparison of two heights
 crates/sse-kernel/src/living.rs plumbing 1
 crates/sse-kernel/src/orbits.rs plumbing 1 grew 2026-12-27: the direction of a place on an ellipse, read off its two axes (geometry)
 crates/sse-kernel/src/survey.rs plumbing 1
-crates/sse-nav/src/ascent.rs plumbing 5 grew 2026-12-27: how fast a place on a turning ball goes and the way through its air (geometry), a round face's width, reading between table rows, and the search over trial climbs; every law of the climb is a block (sse.launch.*)
+crates/sse-nav/src/ascent.rs plumbing 6 grew 2026-12-28: how fast a place on a turning ball goes, the way through its air and over its ground as a stage is let go (geometry), a round face's width, reading between table rows, and the search over trial climbs; every law of the climb is a block (sse.launch.*)
+crates/sse-nav/src/blast.rs plumbing 1 grew 2026-12-28: rings of ground added up over the last of the way down, and the one round dish that holds what they lost; every law of the blast is a block (sse.blast.*)
 crates/sse-nav/src/breakup.rs plumbing 1 grew 2026-12-27: DS1, the push at which the load block reaches the strength block's answer, the block turned round
 crates/sse-nav/src/build.rs plumbing 1
 crates/sse-nav/src/descent.rs plumbing 3 grew 2026-12-27: how a craft rides rough air: a round face's width, the band it is in, units; its laws are four sse.flight blocks. The way in from orbit: the angle of an ellipse
+crates/sse-nav/src/hop.rs plumbing 20 grew 2026-12-28: a hop runs the climb's and the landing's blocks one after the other; what is left is the way between two places on a turning ball (geometry), the searches for the aim and the load, the crew's plan for the braking, and reading between a kept path's lines; and for a stage that lands on lots of engines, the heights its stops end at, the search for the last height to light at, and how many of a lot are lit; and the searches for a load and a distance that bring it back too, over two flights one after the other; and a bound on where those searches begin; and the search for a trip that takes a set time
 crates/sse-nav/src/pair.rs plumbing 3 grew 2026-12-27: turning a way about a line, and where two doors and a taut line put two craft (geometry); the momentum, the rate and the pull are blocks
 crates/sse-nav/src/star_burns.rs plumbing 2 grew 2026-12-27: a speed written as a share of light's or as way covered per second aboard, there and back; the burns are blocks
 crates/sse-record/src/groundlay.rs plumbing 4 grew 2026-12-27: geometry of a dug or filled shape: a unit vector, a place as a direction, the cap round a line, the distance to it

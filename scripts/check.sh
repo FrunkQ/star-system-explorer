@@ -19,6 +19,8 @@ python3 scripts/build-base-starters.py --check
 python3 scripts/build-coorbital-blocks.py --check
 # The shade blocks are written by their builder (SH1).
 python3 scripts/build-shade-blocks.py --check
+# The landing blast blocks are written by their builder (LB1).
+python3 scripts/build-blast-blocks.py --check
 # The cosmic web's strand and gas blocks are written by their builder (V9w6).
 python3 scripts/build-web-blocks.py --check
 python3 scripts/build-galaxy-light-blocks.py --check

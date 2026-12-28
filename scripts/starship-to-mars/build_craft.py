@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""The Starship to Mars craft pack (`store-packs/starship-to-mars-craft/`): SpaceX's published third Starship, a tanker
-and a depot, a ship of our own made only for the Mars run, and the base their cargo becomes.
+"""The Starship to Mars craft pack (`store-packs/starship-to-mars-craft/`): SpaceX's third Starship as a crew ship, a tanker
+and a depot, and on legs, a ship of our own made only for the Mars run, and the base their cargo becomes.
+
+The third Starship itself, as it flew, is the Spaceflight history parts pack's (`scripts/spaceflight/starship.py`): this pack
+needs that one, builds on its hull, tiles, flaps, ring, fins and engines, and draws its longer ships with the same shapes.
 
 Unofficial. Every outline is ours, drawn from published lengths and widths; no logo, photograph or drawing of SpaceX's
 is used. A figure's mark says where it comes from: `cited` is published or in GCAT, `authored` is our own guess.
@@ -15,7 +18,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "for-all-mankind"))
+sys.path.append(str(HERE.parent / "spaceflight"))
 import build_craft as made  # noqa: E402
+import starship as v3  # noqa: E402
 
 ROOT = HERE.parent.parent
 OUT = ROOT / "store-packs" / "starship-to-mars-craft"
@@ -23,18 +28,14 @@ NS = "fan.starship-to-mars-craft"
 VERSION = "0.1.0"
 CH4 = "methane-oxygen"
 
-STEEL, DARK, TILE, WHITE, GREY, OCHRE = "#B9BCBE", "#4A4E53", "#1D1E21", "#D9D8D2", "#8A8E8D", "#B8792E"
+DARK, TILE, WHITE, GREY, OCHRE = "#4A4E53", "#1D1E21", "#D9D8D2", "#8A8E8D", "#B8792E"
 BLANKET, PLAIN_WHITE = "blanket-white", "paint-white"  # the app's own materials: quilted insulation, and paint
 SPACEX, GCAT, WIKI, GEAR = "spacex-starship", "gcat", "wikipedia-raptor", "nasa-eagle-1988"
 
-R = 4.5
-SHIP_L, BOOSTER_L, BELL_L = 52.1, 72.3, 1.5
-BODY_L = SHIP_L - BELL_L
-RING_L = 1.9
-TANK_L = BOOSTER_L - BELL_L - RING_L
+R, SHIP_L, BOOSTER_L, BELL_L, RING_L, BODY_L, SHIP_LINE = v3.R, v3.SHIP_L, v3.BOOSTER_L, v3.BELL_L, v3.RING_L, v3.BODY_L, v3.SHIP_LINE
 
 # The published ship, and what we take off or add to make one that never lands on Earth, tonnes.
-DRY, TANKFUL = 120.0, 1600.0
+DRY, TANKFUL = v3.DRY, v3.TANKFUL
 OURS_OFF = {"three sea-level engines": 4.6, "flaps and the points a tower catches it by": 9.0}
 MARS_HULL = round(DRY - sum(OURS_OFF.values()), 1)
 
@@ -66,32 +67,16 @@ V4_VAC_TF = (2700 - 3 * V4_SEA_TF) / 6
 V4_LEGS_T = round(LEGS_N * leg_t(GEAR_SHARE, V4_DRY + V4_CARGO), 1)
 
 made.NS = NS
-made.OWN = {"ship-body", "mars-ship-body", "depot-body", "booster-body", "hot-stage-ring", "heat-tiles", "flaps", "grid-fins", "cargo-door", "windows", "raptor-3-sea", "raptor-3-vacuum", "landing-leg-ship", "landing-leg-v4", "moon-leg", "lift", "filling-point", "ship-body-v4", "depot-body-v4", "lagging-v4", "booster-body-v4", "heat-tiles-v4", "flaps-v4", "cargo-door-v4", "raptor-sea-v4", "raptor-vacuum-v4", "lagging", "moon-ship-body", "landing-thrusters"}
+made.OWN = {"mars-ship-body", "depot-body", "cargo-door", "windows", "landing-leg-ship", "landing-leg-v4", "moon-leg", "lift", "filling-point", "ship-body-v4", "depot-body-v4", "lagging-v4", "booster-body-v4", "heat-tiles-v4", "flaps-v4", "cargo-door-v4", "raptor-sea-v4", "raptor-vacuum-v4", "lagging", "moon-ship-body", "landing-thrusters"}
 
 
 def fig(v, unit, src, why, mark="cited", **k):
     return {"v": round(v, 6), "unit": unit, "src": src, "mark": mark, "why": why, **k}
 
 
-def nose(length, tip_from, blunt=1.1):
-    """The outline of a ship: straight sides, then a pointed arch closed by a round tip, `blunt` metres in radius."""
-    n = length - tip_from
-    k = n + 1.5  # the arch would come to its point a little beyond the round tip
-    rho = (R * R + k * k) / (2 * R)
-    out = [[0, 1], [tip_from / length, 1]]
-    for left in [n * (1 - i / 9) for i in range(1, 9)] + [0.7, 0.35, 0.12, 0]:
-        x = n - left
-        arch = math.sqrt(rho * rho - x * x) + R - rho
-        tip = math.sqrt(2 * blunt * left - left * left) if left < blunt else blunt
-        out.append([round(1 - left / length, 5), round(max(0.02, (min(arch, tip) if left < blunt else arch) / R), 5)])
-    out[-1][0] = 1
-    return out
-
-
-SHIP_LINE = nose(BODY_L, 33.5)
-DEPOT_LINE = nose(BODY_L, 35.5, 2.4)  # blunter
-V4_DEPOT_LINE = nose(V4_BODY_L, V4_BODY_L - BODY_L + 35.5, 2.4)
-V4_LINE = nose(V4_BODY_L, V4_BODY_L - BODY_L + 33.5)
+DEPOT_LINE = v3.nose(BODY_L, 35.5, 2.4, 1.5)  # blunter
+V4_DEPOT_LINE = v3.nose(V4_BODY_L, V4_BODY_L - BODY_L + 35.5, 2.4, 1.5)
+V4_LINE = v3.nose(V4_BODY_L, V4_BODY_L - BODY_L + v3.NOSE_FROM)
 
 
 def width(line, at):
@@ -101,15 +86,16 @@ def width(line, at):
     return line[-1][1]
 
 
-def body(pid, name, length, line, dry, wet, about, more=None, year=2026):
+def body(pid, name, length, line, dry, wet, about, shape, year=2026):
+    """`shape`: its form, from the flown ship's."""
     lines = ["propellant", "power"]
     return {"id": f"{NS}.{pid}", "name": name, "kind": "stage",
-            "figures": {"dry_t": dry, "propellant_t": wet, **(more or {})},
+            "figures": {"dry_t": dry, "propellant_t": wet},
             "points": [{"id": "front", "place": "front", "size_m": 9, "lines": lines, "at": [length, 0, 0], "facing": [1, 0, 0]},
                        {"id": "behind", "place": "behind", "size_m": 9, "lines": lines, "at": [0, 0, 0], "facing": [-1, 0, 0]},
                        {"id": "inside", "place": "bay", "size_m": 9, "lines": lines, "at": [length / 2, 0, 0], "facing": [1, 0, 0]}],
             "shape": {"hint": "lathe", "length_m": length, "radius_m": R, "profile": line, "shape_src": f"ours, to the published length and width: {about}"},
-            "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size"}, "mix": CH4, "year": year, "year_src": "first flown 22 May 2026" if year == 2026 else "announced with no date; the year is our guess"}
+            "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size"}, "mix": CH4, "form": shape, "year": year, "year_src": "first flown 22 May 2026" if year == 2026 else "announced with no date; the year is our guess"}
 
 
 def fitted(pid, name, kind, solids, area, about, length=BODY_L):
@@ -120,72 +106,35 @@ def fitted(pid, name, kind, solids, area, about, length=BODY_L):
             "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "fits the body it lies on"}, "year": 2026, "year_src": "first flown 22 May 2026"}
 
 
-def tiles(pid="heat-tiles", line=SHIP_LINE, length=BODY_L):
-    """Half the ship round, its belly side, a finger's width proud of the steel."""
-    stations = []
-    for a, r in line:
-        r = r * 1.012
-        ring = [[round(r * math.cos(math.radians(180 + 9 * i)), 5), round(r * math.sin(math.radians(180 + 9 * i)), 5)] for i in range(21)]
-        stations.append({"at": a, "corners": ring})
-    area = sum(math.pi * R * (r0 + r1) / 2 * (a1 - a0) * length for (a0, r0), (a1, r1) in zip(line, line[1:]))
-    return fitted(pid, "Heat tiles, belly side", "shield", [{"stations": stations}], area, "the belly half of the hull, as the published ship is tiled", length)
-
-
-def flaps(pid="flaps", length=BODY_L):
-    """Two at the stern and two smaller ones by the nose."""
-    def one(side, rows, z, thick=0.05):
-        out = []
-        for at, root, tip in rows:
-            y0, y1 = sorted((side * root, side * tip))
-            out.append({"at": round(at, 5), "corners": [[round(y0, 4), z - thick], [round(y1, 4), z - thick], [round(y1, 4), z + thick], [round(y0, 4), z + thick]]})
-        return {"stations": out}
-    aft = [(0.01, 0.97, 1.92), (0.14, 0.97, 1.92), (0.235, 0.97, 1.12)]
-    fore = [(0.70, 0.93, 1.62), (0.76, 0.86, 1.55), (0.85, 0.6, 0.78)]
-    area = 2 * R * R * 2 * 0.5 * (0.19 * 0.95 + 0.1 * 0.6) * length / R
-    return fitted(pid, "Four flaps", "shell", [one(s, rows, z) for s in (1, -1) for rows, z in ((aft, -0.05), (fore, 0.12))], area, "two big flaps at the stern and two small ones by the nose", length)
-
-
-def grid_fins(at=0.94, deep_m=0.7, reach_m=4.2, wide_m=3.4, length=TANK_L):
-    """Three open grids standing out round the booster's top, the air going through them end to end."""
-    def bar(turn, r0, r1, t0, t1):
-        c, k = math.cos(math.radians(turn)), math.sin(math.radians(turn))
-        ring = [[round((r * c - t * k) / R, 5), round((r * k + t * c) / R, 5)] for r, t in ((r0, t0), (r1, t0), (r1, t1), (r0, t1))]
-        return {"stations": [{"at": round(at + d * deep_m / 2 / length, 5), "corners": ring} for d in (-1, 1)]}
-    root, half, thin = R * 0.99, wide_m / 2, 0.09
-    out = []
-    for turn in (0, 90, 180):
-        for i in range(5):
-            t = -half + wide_m * i / 4
-            out.append(bar(turn, root, R + reach_m, t - thin, t + thin))
-        for i in range(1, 6):
-            r = R + reach_m * i / 5
-            out.append(bar(turn, r - thin, r + thin, -half, half))
-    return fitted("grid-fins", "Three grid fins", "shell", out, 3 * reach_m * wide_m, "three big fins, as the third version has", length)
+def laid(pid, name, kind, area, about, shape):
+    """The flown ship's tiles or flaps, on a longer hull."""
+    return {**fitted(pid, name, kind, [], area, about, V4_BODY_L), "alone": False, "form": shape,
+            "shape": {"hint": "lathe", "length_m": V4_BODY_L, "radius_m": R, "profile": [[0, 1], [1, 1]], "shape_src": f"ours: {about}"}, "year": 2032, "year_src": "announced with no date; the year is our guess"}
 
 
 def patch(at0, at1, y, tone, z0=0.0, line=SHIP_LINE):
     """A panel on the ship's back."""
     out = []
-    for at in (at0, at1):
+    n = max(1, round((at1 - at0) / 0.018))  # often enough to follow the curve of the nose
+    for at in (round(at0 + (at1 - at0) * i / n, 5) for i in range(n + 1)):
         r = width(line, at) * 1.015
-        out.append({"at": at, "corners": [[-y, z0], [y, z0], [y, round(math.sqrt(max(r * r - y * y, 0.01)), 5)], [0.0, round(r, 5)], [-y, round(math.sqrt(max(r * r - y * y, 0.01)), 5)]]})
+        edge = math.asin(min(y / r, 1))
+        across = [edge * (1 - i / 4) for i in range(9)]
+        out.append({"at": at, "corners": [[-y, z0], [y, z0], *([round(r * math.sin(a), 5), round(r * math.cos(a), 5)] for a in across)]})
     return {"tone": tone, "stations": out}
 
 
-def engine(pid, name, length, radius, sea, vac, isp_sea, isp_vac, thrust_why, sea_why="250 tonnes of push at sea level"):
+def engine(pid, name, radius, sea, vac, isp_sea, isp_vac, thrust_why, sea_why=None):
     g = 9.80665e-3
-    figures = {"thrust_n": fig(vac, "N", GCAT if "GCAT" in thrust_why else SPACEX, thrust_why, "cited" if sea is None and "GCAT" in thrust_why else "derived"),
+    figures = {"thrust_n": fig(vac, "N", SPACEX, thrust_why, "derived"),
                "exhaust_km_s": fig(isp_vac * g, "km s-1", WIKI, f"{isp_vac} s with no air round it; SpaceX has not published the figure for this engine", check="unverified")}
     if sea is not None:
         figures["thrust_sea_n"] = fig(sea, "N", SPACEX, sea_why)
         figures["exhaust_sea_km_s"] = fig(isp_sea * g, "km s-1", WIKI, f"{isp_sea} s at sea level; SpaceX has not published the figure for this engine", check="unverified")
-    return {"id": f"{NS}.{pid}", "name": name, "kind": "engine", "figures": figures,
-            "points": [{"id": "mount", "place": "front", "size_m": 1.0, "lines": ["propellant", "power"], "at": [length, 0, 0], "facing": [1, 0, 0]}],
-            "shape": {"hint": "lathe", "length_m": length, "radius_m": radius, "profile": [[0, 1], [0.86, 0.4], [1, 0.4]], "shape_src": "ours: only the part of the bell that shows below the skirt"},
-            "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size"}, "mix": CH4, "energy_from": "fuel", "year": 2026, "year_src": "first flown 22 May 2026"}
+    return {**v3.engine(f"{NS}.{pid}", name, radius, figures, "the third ship's engine; how wide this one's bell is has not been published"), "form": v3.raptor(radius), "year": 2032, "year_src": "announced with no date; the year is our guess"}
 
 
-LEG_L, LEG_ROOT = 6.2, 3.2  # its height, and how far up the hull it is hinged: its foot stands 1.5 m below the bells
+LEG_L, LEG_ROOT = 9.2, 4.7  # its height, and how far up the hull it is hinged: its foot stands 1.5 m below the skirt
 HULL_IN = -1.0  # a part on a hull is drawn from a radius (1 m here) out from the skin
 
 
@@ -262,44 +211,38 @@ def lagging(pid="lagging", over=DEPOT_LINE, length=BODY_L, first=0.075):
     """White insulation over the whole ship from its tail to its nose, a hand's width deep; the tail is left dark."""
     line = [[0, 0.9], [first, 0.9], [first + 0.001, 1.0], [first + 0.004, 1.018], *[[a, round(min(1.018, q * 1.018 + 0.004), 4)] for a, q in over if a > first + 0.004]]
     area = sum(math.pi * R * (r0 + r1) * (a1 - a0) * length for (a0, r0), (a1, r1) in zip(line[3:], line[4:]))
+    foot, deep = first * length, 0.1
+    wrap = v3.hull([(foot, R), (foot + 0.05, R + deep), *((x, r) for x, r in v3.skin(deep, length, over)[1:-1]), (length + deep, 0.05)], curved=True, ends=["open", None])
     return {"id": f"{NS}.{pid}", "name": "White insulation", "kind": "shell", "figures": {"area_m2": fig(area, "m2", "geometry", "worked out from its outline", "derived")},
             "points": [{"id": "on", "place": "bay", "size_m": 9, "lines": [], "at": [length / 2, 0, 0], "facing": [1, 0, 0]}],
-            "shape": {"hint": "lathe", "length_m": length, "radius_m": R, "profile": line, "shape_src": "ours, after SpaceX's published picture of a depot: smooth and white, with a dark tail"},
+            "shape": {"hint": "lathe", "length_m": length, "radius_m": R, "profile": line, "shape_src": "ours, after SpaceX's published picture of a depot: smooth and white, with a dark tail"}, "form": v3.form(length, R, [wrap], None, "a hand's width over the hull"),
             "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "fits the body it lies on"}, "year": 2028, "year_src": "our guess"}
 
 
 def parts():
-    full = fig(TANKFUL, "t", SPACEX, "the ship's published tankful")
-    dry = fig(DRY, "t", GCAT, "GCAT's weight for the third ship with its tanks empty; it varies by ship, and SpaceX has not published one")
     ours = "; ".join(f"less {t} t: {w}" for w, t in OURS_OFF.items())
-    ring = {"id": f"{NS}.hot-stage-ring", "name": "Hot-staging ring", "kind": "shell", "figures": {"area_m2": fig(2 * math.pi * R * RING_L, "m2", "geometry", "round the ring", "derived")},
-            "points": [{"id": "front", "place": "front", "size_m": 9, "lines": [], "at": [RING_L, 0, 0], "facing": [1, 0, 0]}, {"id": "behind", "place": "behind", "size_m": 9, "lines": [], "at": [0, 0, 0], "facing": [-1, 0, 0]}],
-            "shape": {"hint": "lathe", "length_m": RING_L, "radius_m": R, "profile": [[0, 1], [1, 1]], "look": "open", "shape_src": "ours: an open ring, so the ship can light its engines before it lets go"},
-            "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size"}, "year": 2026, "year_src": "first flown 22 May 2026"}
     return [
-        body("ship-body", "Starship V3 hull and tanks", BODY_L, SHIP_LINE, dry, full, "straight sides and a pointed nose"),
         body("mars-ship-body", "Mars-only ship hull and tanks", BODY_L, SHIP_LINE, fig(MARS_HULL, "t", "ours", f"our guess, from the published ship's {DRY:.0f} t: {ours}; its legs are weighed by themselves", "authored"),
-             fig(TANKFUL, "t", "ours", "our guess: the same tanks as the published ship", "authored"), "the published ship's hull"),
+             fig(TANKFUL, "t", "ours", "our guess: the same tanks as the published ship", "authored"), "the published ship's hull, with nothing for a tower to hold", v3.ship_hull(tower=False, why="the flown ship's hull, without its catch fittings and slot")),
         body("depot-body", "Depot hull and tanks", BODY_L, DEPOT_LINE, fig(100.0, "t", "ours", "our guess: a ship with no tiles, no flaps and no cargo bay, and more insulation", "authored"),
-             fig(TANKFUL, "t", "ours", "our guess: one ship's tankful", "authored"), "a ship's hull with nothing on it for coming home"),
+             fig(TANKFUL, "t", "ours", "our guess: one ship's tankful", "authored"), "a ship's hull with nothing on it for coming home", v3.ship_hull(line=DEPOT_LINE, cover={}, tower=False, runs=False, why="the flown ship's hull with a blunter nose")),
         body("moon-ship-body", "Moon lander hull and tanks", BODY_L, SHIP_LINE, fig(MOON_HULL, "t", "ours", "our guess: the published ship with no tiles, flaps or catch points, and a cabin; SpaceX and NASA have not published its weight", "authored"),
-             fig(TANKFUL, "t", "ours", "our guess: the same tanks as the published ship", "authored"), "the published ship's hull"),
-        body("booster-body", "Super Heavy V3 hull and tanks", TANK_L, [[0, 1], [1, 1]], fig(220.0, "t", GCAT, "GCAT's weight for the third booster, empty"), fig(3650.0, "t", SPACEX, "the booster's published tankful"), "a plain tube"),
-        ring, tiles(), flaps(), grid_fins(), *legs_parts(), landing_thrusters(), lagging(), lift(), filling_point(),
+             fig(TANKFUL, "t", "ours", "our guess: the same tanks as the published ship", "authored"), "the published ship's hull, painted", v3.ship_hull(cover={}, tower=False, why="the flown ship's hull, without its catch fittings and slot")),
+        *legs_parts(), landing_thrusters(), lagging(), lift(), filling_point(),
         body("ship-body-v4", "Starship V4 hull and tanks", V4_BODY_L, V4_LINE, fig(V4_DRY, "t", "ours", "our guess: the third ship's weight grown by its length, and three more engines", "authored"),
-             fig(V4_TANKFUL, "t", SPACEX, "announced, in SpaceX's table of versions"), "the third ship's, made longer", year=2032),
+             fig(V4_TANKFUL, "t", SPACEX, "announced, in SpaceX's table of versions"), "the third ship's, made longer", v3.ship_hull(V4_BODY_L, V4_LINE, why="the flown ship's hull, made longer"), year=2032),
         body("depot-body-v4", "Depot hull and tanks, fourth ship's size", V4_BODY_L, V4_DEPOT_LINE, fig(round(100 * V4_L / SHIP_L), "t", "ours", "our guess: the smaller depot's weight, grown by its length", "authored"),
-             fig(V4_TANKFUL, "t", "ours", "our guess: one ship's tankful", "authored"), "a ship's hull with nothing on it for coming home", year=2032),
+             fig(V4_TANKFUL, "t", "ours", "our guess: one ship's tankful", "authored"), "a ship's hull with nothing on it for coming home", v3.ship_hull(V4_BODY_L, V4_DEPOT_LINE, {}, False, False, "the flown ship's hull, longer, with a blunter nose"), year=2032),
         lagging("lagging-v4", V4_DEPOT_LINE, V4_BODY_L),
         body("booster-body-v4", "Super Heavy V4 hull and tanks", V4_TANK_L, [[0, 1], [1, 1]], fig(V4_BOOSTER_DRY, "t", "ours", "our guess: the third booster's weight grown by its length", "authored"),
-             fig(V4_BOOSTER_FULL, "t", SPACEX, "announced, in SpaceX's table of versions"), "a plain tube", year=2032),
-        tiles("heat-tiles-v4", V4_LINE, V4_BODY_L), flaps("flaps-v4", V4_BODY_L), fitted("cargo-door-v4", "Cargo door", "shell", [patch(0.62, 0.8, 0.42, "trim", line=V4_LINE)], 70.0, "a door on its back, under the nose", V4_BODY_L),
-        engine("raptor-sea-v4", "Raptor for the fourth ship, sea level", BELL_L, 0.65, V4_SEA_TF * 9806.65, V4_SEA_TF * 9806.65 * 350 / 327, 327, 350, "the booster's announced 10,000 t of push shared among 33 engines, raised as there is no air round it", "the booster's announced 10,000 t of push shared among 33 engines; the number of engines is our guess"),
-        engine("raptor-vacuum-v4", "Raptor for the fourth ship, vacuum", BELL_L, 1.15, None, V4_VAC_TF * 9806.65, None, 380, "what is left of the ship's announced 2,700 t of push after its three sea-level engines, shared among six"),
+             fig(V4_BOOSTER_FULL, "t", SPACEX, "announced, in SpaceX's table of versions"), "a plain tube", v3.booster_hull(V4_TANK_L, "the flown booster's hull, made longer"), year=2032),
+        laid("heat-tiles-v4", "Heat tiles, belly side", "shield", v3.belly_m2(V4_BODY_L, V4_LINE), "the belly half of the hull, as the third ship is tiled", v3.ship_tiles(V4_BODY_L, V4_LINE)),
+        laid("flaps-v4", "Four flaps", "shell", 100.0, "the third ship's flaps, in the same places from each end", v3.ship_flaps(V4_BODY_L, V4_LINE)),
+        fitted("cargo-door-v4", "Cargo door", "shell", [patch(0.68, 0.83, 0.42, "trim", line=V4_LINE)], 70.0, "a door on its back, under the nose", V4_BODY_L),
+        engine("raptor-sea-v4", "Raptor for the fourth ship, sea level", 0.65, V4_SEA_TF * 9806.65, V4_SEA_TF * 9806.65 * 350 / 327, 327, 350, "the booster's announced 10,000 t of push shared among 33 engines, raised as there is no air round it", "the booster's announced 10,000 t of push shared among 33 engines; the number of engines is our guess"),
+        engine("raptor-vacuum-v4", "Raptor for the fourth ship, vacuum", 1.15, None, V4_VAC_TF * 9806.65, None, 380, "what is left of the ship's announced 2,700 t of push after its three sea-level engines, shared among six"),
         fitted("cargo-door", "Cargo door", "shell", [patch(0.62, 0.8, 0.42, "trim")], 60.0, "a door on its back, under the nose"),
         fitted("windows", "Cabin windows", "shell", [patch(a, a + 0.018, 0.3, "dark") for a in (0.74, 0.79, 0.84)], 12.0, "three rows under the nose; the published pictures show a big window, and ours are plain"),
-        engine("raptor-3-sea", "Raptor 3, sea level", BELL_L, 0.65, 250e3 * 9.80665, 250e3 * 9.80665 * 350 / 327, 327, 350, "its sea-level push, raised as its exhaust speeds up with no air round it"),
-        engine("raptor-3-vacuum", "Raptor 3, vacuum", BELL_L, 1.15, None, 2.5e6, None, 380, "GCAT's figure for the engine with the wide bell"),
     ]
 
 
@@ -307,30 +250,31 @@ def parts():
 
 class Ship(made.Build):
     def cluster(self, key, part, on, n, ring, start=0.0):
-        self.around(key, part, on, n, start=start, place="behind", ring_m=ring, mass_in=on, paint=DARK)
+        self.around(key, part, on, n, start=start, place="behind", ring_m=ring, mass_in=on)
 
     def over(self, key, part, on, paint):
         self.put(key, part, "bay", on, paint=paint, mass_in=on)
 
 
-def upper(s, key="s1", hull="ship-body", place="front", on=None, sea=3, vac=3, tiles=True, wings=True, cargo=True, cabin=False, legs=None, filling=False, v="", paint=STEEL):
+def upper(s, key="s1", hull="starship-v3-hull", place="front", on=None, sea=3, vac=3, tiles=True, wings=True, cargo=True, cabin=False, legs=None, filling=False, v="", paint=None):
     """One ship: its hull, its engines and what is laid over it."""
-    s.put(key, hull, place, on, paint=paint)
+    s.put(key, hull, place, on, paint=paint, **({"sink_m": -BELL_L} if on else {}))  # its skirt hangs below its hull's own frame, and rests on the ring
     s.last = key
     length = V4_BODY_L if v else BODY_L
     if sea:
         s.cluster(f"{key}-sea", "raptor-sea-v4" if v else "raptor-3-sea", key, sea, 1.05)
     s.cluster(f"{key}-vacuum", "raptor-vacuum-v4" if v else "raptor-3-vacuum", key, vac, 3.2 if vac == 6 else 3.05, 45.0 if vac == 4 else 60.0)
     if tiles:
-        s.over(f"{key}-tiles", f"heat-tiles{v}", key, TILE)
+        s.over(f"{key}-tiles", "heat-tiles-v4" if v else "starship-v3-tiles", key, None)
     if wings:
-        s.over(f"{key}-flaps", f"flaps{v}", key, DARK)
+        s.over(f"{key}-flaps", "flaps-v4" if v else "starship-v3-flaps", key, None)
     if cargo:
         s.over(f"{key}-door", f"cargo-door{v}", key, GREY)
     if cabin:
         s.over(f"{key}-windows", "windows", key, TILE)
     if legs:
-        s.around("leg", legs, key, LEGS_N, start=30, along=round((LEG_ROOT - LEG_L / 2) / length, 4), paint=PLAIN_WHITE if legs == "moon-leg" else DARK)
+        s.around("leg", legs, key, LEGS_N, start=0 if wings else 30,  # clear of the flaps, or of the lift
+                  along=round((LEG_ROOT - LEG_L / 2) / length, 4), paint=PLAIN_WHITE if legs == "moon-leg" else DARK)
     if filling:
         for i, along in enumerate((0.12, 0.34, 0.56)):
             s.put(f"{key}-filling-{i + 1}", "filling-point", "hull", key, along=along, clock_deg=0, sym=f"{key}-filling", mass_in=key, paint=DARK)
@@ -339,12 +283,12 @@ def upper(s, key="s1", hull="ship-body", place="front", on=None, sea=3, vac=3, t
 
 def booster(s, key="s1", v=""):
     raptor = "raptor-sea-v4" if v else "raptor-3-sea"
-    s.put(key, f"booster-body{v}", paint=STEEL)
+    s.put(key, "booster-body-v4" if v else "super-heavy-v3-hull")
     s.cluster(f"{key}-inner", raptor, key, 3, 0.85)
     s.cluster(f"{key}-middle", raptor, key, 10, 2.35)
     s.cluster(f"{key}-outer", raptor, key, 20, 3.8)
-    s.put("ring", "hot-stage-ring", "front", key, paint=DARK, mass_in=key)
-    s.over("fins", "grid-fins", key, DARK)
+    s.put("ring", "super-heavy-v3-ring", "front", key, mass_in=key)
+    s.put("fins", "super-heavy-v3-fins", "front", key, sink_m=v3.FIN_SINK, mass_in=key)
     s.last = "ring"
     return s
 
@@ -357,7 +301,6 @@ def ships():
     v3 = "SpaceX's published third Starship: 52 m of steel, 1,600 t of methane and oxygen, three engines for thick air and three for none."
     v4 = "The fourth Starship, announced and not yet flown: 61 m long, 2,300 t of methane and oxygen, three engines for thick air and six for none. Its lengths, tankful and push are SpaceX's; its empty weight is our guess."
     out = [
-        upper(ship("ship", "Starship V3, cargo", f"{v3} Carries 100 t, comes in belly first, and is caught by its tower.", 0, 100.0)),
         upper(ship("ship-crew", "Starship V3, crew", f"{v3} Fitted out for people. SpaceX says up to 100 in time; the first crews here are our own guess.", 12, 60.0, 2031), cabin=True),
         upper(ship("tanker", "Starship V3 tanker", "The published ship with no cargo bay and no windows: SpaceX has said tankers are much the same ship. It takes up 100 t of spare propellant, passes it on, and comes home to do it again.", 0, 0.0, 2027), cargo=False),
         upper(ship("mars-cargo", "Starship V3 for Mars, cargo, on legs", f"{v3} There is no tower to catch it on Mars, so this one stands on legs; it keeps its heat tiles, which Mars's air calls for. SpaceX has said ships will have legs for the Moon and Mars but has shown none, and that the very first may do without: their shape is our guess.", 0, 100.0, 2028), legs="landing-leg-ship"),
@@ -378,12 +321,8 @@ def ships():
     ours = ship("mars-ship", "Mars-only ship (our design)", f"Our own idea of a ship that never lands on Earth: every engine has the wide bell that suits Mars's thin air, and it has legs, and no flaps or catch points. {MARS_DRY:.0f} t empty, legs and all, against {DRY + LEGS_T:.0f} t for the published ship on the same legs. "
                 "Nobody has published such a ship; it is here to show what leaving Earth's landing out would save. It has four engines where the fourth Starship has nine, because it never has to lift 2,300 t of propellant off a booster: with its tanks filled on Mars to go home, four push over three times its weight there, and it can land on three.", 0, 100.0, 2031)
     out.append(upper(ours, hull="mars-ship-body", sea=0, vac=4, wings=False, legs="landing-leg-ship"))
-    alone = ship("booster", "Super Heavy V3", "The published booster: 33 engines, 3,650 t of propellant, and back at its pad in minutes, caught in the air by its tower.")
-    out.append(booster(alone))
-    for slug, name, about, k in (("stack", "Starship V3 on its booster", "The whole rocket, 124 m tall, as it stands on its pad.", {}),
-                                 ("tanker-stack", "Tanker on its booster", "A tanker ready to go, as it stands on its pad.", {"cargo": False})):
-        s = booster(ship(slug, name, about, 0, 0.0))
-        out.append(upper(s, "s2", place="front", on="ring", **k))
+    s = booster(ship("tanker-stack", "Tanker on its booster", "A tanker ready to go, as it stands on its pad.", 0, 0.0))
+    out.append(upper(s, "s2", place="front", on="ring", cargo=False))
     s = booster(ship("booster-v4", "Super Heavy V4", "The fourth Starship's booster, announced and not yet flown: 81 m, 4,050 t of propellant and 10,000 t of push. That it has 33 engines is our guess.", 0, 0.0, 2032), v="-v4")
     out.append(s)
     s = booster(ship("stack-v4", "Starship V4 on its booster", "The whole fourth Starship, 142 m tall, as it would stand on its pad.", 0, 0.0, 2032), v="-v4")
@@ -393,8 +332,8 @@ def ships():
 
 # How each comes down: what it weighs without propellant, what is left for the landing, and how many engines it lands on.
 PAINTED = {"depot", "depot-v4", "moon-lander"}  # white; every other ship is bare stainless steel, as the published one is
-BARE = {"bands": [], "number": None, "soot_m": 0, "wear": 0, "fittings": False}  # a new hull: no stripe, number, soot, knocks or made-up hatches
-LANDS = {"ship": (DRY + 100.0, 60.0, 3, "sea"), "ship-crew": (DRY + 60.0, 44.0, 3, "sea"), "tanker": (DRY, 30.0, 3, "sea"), "mars-ship": (MARS_DRY + 100.0, 57.0, 3, "vacuum"),
+BARE = v3.NEW
+LANDS = {"ship-crew": (DRY + 60.0, 44.0, 3, "sea"), "tanker": (DRY, 30.0, 3, "sea"), "mars-ship": (MARS_DRY + 100.0, 57.0, 3, "vacuum"),
          "mars-cargo": (DRY + LEGS_T + 100.0, 62.0, 3, "sea"), "mars-crew": (DRY + LEGS_T + 60.0, 46.0, 3, "sea"),
          "moon-lander": (MOON_DRY + 100.0, 330.0, 3, "moon"), "ship-v4": (V4_DRY + V4_CARGO, 100.0, 3, "v4"),
          "tanker-v4": (V4_DRY, 38.0, 3, "v4"), "mars-cargo-v4": (V4_DRY + V4_LEGS_T + V4_CARGO, 105.0, 6, "v4 both")}
@@ -411,7 +350,7 @@ def legs_states():
 def lander(name, empty, left, engines, kind):
     """It falls on its belly, steers by rolling, and turns onto its tail as its engines light. The belly's size is worked
     out from the model; how it meets the air is our own estimate, as nobody has published it."""
-    thrust, isp = (250e3 * 9.80665 * 350 / 327, 350.0) if kind == "sea" else (V4_SEA_TF * 9806.65 * 350 / 327, 350.0) if kind[:2] == "v4" else (2.5e6, 380.0)
+    thrust, isp = (v3.SEA_N * 350 / 327, 350.0) if kind == "sea" else (V4_SEA_TF * 9806.65 * 350 / 327, 350.0) if kind[:2] == "v4" else (v3.VACUUM_N, 380.0)
     long = V4_L / SHIP_L if kind[:2] == "v4" else 1.0
     flaps_m2 = 70.0 if kind in ("sea", "v4", "v4 both") else 0.0
     push = engines * thrust
@@ -463,7 +402,7 @@ NOTICE = ("Unofficial and free, made by fans of the idea. Not affiliated with, o
           "No SpaceX logos, photographs, video or drawings are used: every model here is our own.")
 CREDITS = [
     "Lengths, tankfuls, pushes and loads: SpaceX's own Starship and Mars pages, https://www.spacex.com/vehicles/starship and https://www.spacex.com/humanspaceflight/mars (read 27 Dec 2026; facts only).",
-    "Empty weights and the vacuum engine's push: GCAT, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0.",
+    "Empty weights: GCAT, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0.",
     "Exhaust speeds: as listed by Wikipedia, https://en.wikipedia.org/wiki/SpaceX_Raptor (read 27 Dec 2026); SpaceX has not published them for this engine.",
     "The fourth Starship's lengths, tankfuls, engines, push and load: SpaceX's table of versions, as shown in December 2026 (facts only). The Moon lander's and the depot's shapes are drawn by us after published pictures.",
     "Landing gear at 2% of the landed weight on the Moon and 4% on Earth: Eagle Engineering 1988, Spacecraft Mass Estimation, Relationships, and Engine Data, page 41, https://ntrs.nasa.gov/citations/19880020452 .",
@@ -479,11 +418,11 @@ def build():
                 site.design("arcadia-base-2031", "Arcadia base, 2031", day="2031-08-20", year=2031, crew=12), site.design("arcadia-base-2034", "Arcadia base, 2034", year=2034, crew=52)]
     files = {f"builds/{site.slug}.json": made.dump(own_sources(site.assembly()))}
     pack = {
-        "format": "sse.pack/2", "id": NS, "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1", "requires": [], "licence": "CC-BY-4.0",
+        "format": "sse.pack/2", "id": NS, "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1", "requires": [{"id": "sse.spaceflight-parts", "range": "^0.1"}], "licence": "CC-BY-4.0",
         "provides": {"other": {
             "about": {"label": "Starship to Mars: craft", "title": "Starship to Mars: craft",
-                      "text": "An unofficial pack: the published third Starship and its booster as Shipyard models, with a tanker, an orbital depot, a Mars base that makes its own fuel, and a ship of our own made only for the Mars run, to set beside the real one. "
-                              "Load it alone to look inside and fly them, or with the Starship to Mars timeline to see them do it.",
+                      "text": "An unofficial pack: the third Starship for crews and as a tanker, on legs for Mars and for the Moon, an orbital depot, the announced fourth Starship, a Mars base that makes its own fuel, and a ship of our own made only for the Mars run, to set beside the real one. "
+                              "The third Starship and its booster as they flew are in the Spaceflight history parts pack, which this one needs. Load it by itself to look inside and fly them, or with the Starship to Mars timeline to see them do it.",
                       "fictional": False, "note": "Written by scripts/starship-to-mars/build_craft.py. A figure marked cited is published; authored is our own guess."},
             "notice": {"text": NOTICE}, "credits": CREDITS, "files": {"builds": "builds/"}, "builds": {"assemblies": sorted(files)},
             "palette": {"parts": parts()}, "designs": designs,

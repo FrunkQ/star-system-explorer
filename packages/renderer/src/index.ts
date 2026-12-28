@@ -144,6 +144,12 @@ export type { ShipMesh, SkinSpec, Surface, SurfaceBuffers, SurfaceLook } from ".
 export { brightnessAt, edgeOnPaths, faceOnPaths, heightAt, markStrengthAt, SCAR_SHAPES, scarsAt, scarWords } from "./galaxy-marks.ts";
 export type { DiscScars, Frame as ScarFrame, Ring as ScarRing, Ripple } from "./galaxy-marks.ts";
 // V3 gap item 14, stage 4: abilities (aerobraking, landing, skimming) size a shield, lift, legs, chute and scoop.
+export { stagedRocket, type RocketBody, type RocketJet, type StagedRocket } from "./rocket-stages.ts";
+export { CATCH_STANDS, launchPad, PAD_LOOKS, PAD_WORDS, type CatchArms, type CatchStand, type LaunchPad, type PadAsk, type PadLook } from "./launch-pad.ts";
+export { TAKEOFF_CAMERAS, TAKEOFF_CAMERA_WORDS, TAKEOFF_FILM, ascentAt, cutTakeoff, padMoves, rocketAt, takeoffClock, takeoffView, type TakeoffCamera, type TakeoffCut } from "./takeoff-film.ts";
+export { BIG_FLAME_K, exhaustOf, flameAt, flameBright, type RocketFlame, type Puff } from "./launch-fire.ts";
+export { launchCloud, launchScene, launchStands, type LaunchScene } from "./launch-scene.ts";
+export type { LaunchFrame, PlacedFlame } from "./gpu-launch.ts";
 export { FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, SHEATH_SEEN, FLAMES, FLAME_K, FLAME_SIZE, chuteRadius, craftLight, flameLumens, craftUp, cutAt, shotShare, cutFilm, filmClock, filmPlace, filmShake, rideAt, rockNow, rocked, loadNow, SHAKE_A_G, filmStart, filmTime, filmView, flownAt, gatesAhead, onCraft, playOn, playRate, telemetryAt, toTouchdown, upAt, type Exhaust, type FilmCamera, type FilmCut, type FilmShot, flipUp, flipTurn } from "./landing-film.ts";
 export { fitAbilities, fittedChecks, outlineOf, passGlow } from "./ship-abilities.ts";
 export type { Abilities, AbilityRules, AskShipAtWorld, FitResult, Fitted, ShieldKind } from "./ship-abilities.ts";
@@ -181,6 +187,9 @@ export type { GroundCharacterTile, Landform, PackedGroundTile } from "./ground-l
 export { RIVER_BANK_SLOPE, RIVER_FROTH_MAX, RiverCarves, riverFroth, riverMesh, riverWaterAt } from "./ground-rivers.ts";
 export type { River, RiverMesh, RiverVertex } from "./ground-rivers.ts";
 export { GroundWorks, rockMoved } from "./ground-works.ts";
+export { blastOf, scarShapes } from "./landing-scar.ts";
+export { dustNow, type LandingDust } from "./landing-dust.ts";
+export { nozzlesAft } from "./drive-light.ts";
 export { damModel, damStand, floodMesh, lakeAt, lakeMesh, type FloodHere, type LakeHere } from "./ground-dam.ts";
 export { workedCells, workedMesh } from "./ground-worked.ts";
 export type { DrawnWork } from "./ground-works.ts";
@@ -212,7 +221,7 @@ export { hullIs, standardLivery, type PaintedPlate, type Stance } from "./livery
 export { bellyShip, type BellyShip, type Livery, type PosedShip } from "./belly-lander.ts";
 export { namesSeen, topsOf, type GroundLens, type NamedTop, type NameSeen } from "./built-names.ts";
 export { builtModel, builtPoint, builtWay, covers, deckOf, faceShare, flashAt, footprint, lampPoint, lifted, onTheGround, standBuilt, standThings, type BuiltDeck, type BuiltLamp, type BuiltModel, type BuiltStand, type BuiltThing } from "./ground-built.ts";
-export { settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type LanderFooting, type LanderRest, type Touchdown, type TouchdownLimits, tailFeet } from "./lander-rest.ts";
+export { settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type LanderFooting, type LanderRest, type Touchdown, type TouchdownLimits, stoneRoom, feetAt, tailFeet, tailSole } from "./lander-rest.ts";
 // One light system (track LT): lamps placed, carried or on a ship, their light and their glow in the air.
 export { aimOf, airHere, beamSolidAngle, carriedLamp, lampCandela, glowPeak, lampGlow, lampLux, lampOf, lampPoolLooks, lampReach, lampRgb, lampSceneLight, lampsToDraw, luminousEfficacy, luxOfStar, MAX_GLOWS, MAX_LAMPS, NO_AIR, starLuxAtTop } from "./lights.ts";
 export type { AirHere, LampLight, LightNumbers, StageLight, StarLight } from "./lights.ts";
@@ -247,6 +256,8 @@ export { caveCut, caveOpenings, nearestOpening, openingLine } from "./cave-mouth
 export type { CaveOpening } from "./cave-mouths.ts";
 export { blockedAt, caveSolids, groundMaterialMesh, holesNear, inBlock, inHole, insideSolid, standAt } from "./ground-solids.ts";
 export type { Block as GroundBlock, GroundSolid, Hole as GroundHole, Piece as GroundPiece } from "./ground-solids.ts";
+export { hollowsAmong, hollowVolume, withHollows, type CaveGround, type DugHollow } from "./ground-dug.ts";
+export { caveLooks, type CaveLook } from "./cave-looks.ts";
 export { landformId, landformSolids, standsAsRock } from "./ground-standing.ts";
 export type { LandformSolid, SolidLandform } from "./ground-standing.ts";
 // Surface stains hued from the data sheet's optics (TRUE4).
@@ -267,7 +278,7 @@ export type { SmallFigure, SmallLobe, SmallMesh } from "./small-body.ts";
 export { ADAPT_RANGE, adaptedExposure, NIGHT_SKY_LUX, homeShare, nightSkyAlong, nightSkyOnGround, siteSkyTurn, starsOnGround, starsOverSite } from "./night-sky.ts";
 export type { SiteSkyFrame, SiteSkyStar, SiteStar } from "./night-sky.ts";
 export { readCloudPatch, type CloudPatch } from "./ground-cloud-patch.ts";
-export { wetness, deckExposure, deckSeen, glowOver, groundWeather, siteCloud, lightningAsk, topOverClear } from "./ground-weather.ts";
+export { wetness, deckExposure, deckSeen, glowOver, groundWeather, hullSeen, siteCloud, lightningAsk, topOverClear } from "./ground-weather.ts";
 export { CHANNEL_K } from "./gpu-flash.ts";
 export type { CloudDeck, GroundWeather } from "./ground-weather.ts";
 // Aurorae (VP-AU5): the plan from read_field and the air, and its exposure.

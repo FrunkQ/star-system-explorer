@@ -26,6 +26,22 @@
    "to_s": null
   },
   {
+   "construct": "fam-first-landing-lk-ascent",
+   "path": "fam-first-landing-lk-ascent.json",
+   "name": "First Moon landing (LK), lifted off",
+   "gcat": "FAM-first-landing-lk-ascent",
+   "from_s": -962964000,
+   "to_s": null
+  },
+  {
+   "construct": "fam-first-landing-lk-landing-frame",
+   "path": "fam-first-landing-lk-landing-frame.json",
+   "name": "First Moon landing (LK), landing frame",
+   "gcat": "FAM-first-landing-lk-landing-frame",
+   "from_s": -962964000,
+   "to_s": null
+  },
+  {
    "construct": "fam-rocket-apollo-11-1969-jul-16",
    "path": "fam-rocket-apollo-11-1969-jul-16.json",
    "name": "Saturn V for Apollo 11",
@@ -47,6 +63,22 @@
    "name": "Apollo 11 Eagle",
    "gcat": "FAM-apollo-11-lander",
    "from_s": -961266480,
+   "to_s": null
+  },
+  {
+   "construct": "fam-apollo-11-lander-ascent",
+   "path": "fam-apollo-11-lander-ascent.json",
+   "name": "Apollo 11 Eagle, lifted off",
+   "gcat": "FAM-apollo-11-lander-ascent",
+   "from_s": -960880200,
+   "to_s": null
+  },
+  {
+   "construct": "fam-apollo-11-lander-descent-stage",
+   "path": "fam-apollo-11-lander-descent-stage.json",
+   "name": "Apollo 11 Eagle, descent stage",
+   "gcat": "FAM-apollo-11-lander-descent-stage",
+   "from_s": -960880200,
    "to_s": null
   },
   {
@@ -95,6 +127,38 @@
    "name": "Apollo 12 lander",
    "gcat": "FAM-apollo-12-lander",
    "from_s": -955640280,
+   "to_s": null
+  },
+  {
+   "construct": "fam-luna-16-lk-ascent",
+   "path": "fam-luna-16-lk-ascent.json",
+   "name": "Luna 16 (LK), lifted off",
+   "gcat": "FAM-luna-16-lk-ascent",
+   "from_s": -955497600,
+   "to_s": null
+  },
+  {
+   "construct": "fam-luna-16-lk-landing-frame",
+   "path": "fam-luna-16-lk-landing-frame.json",
+   "name": "Luna 16 (LK), landing frame",
+   "gcat": "FAM-luna-16-lk-landing-frame",
+   "from_s": -955497600,
+   "to_s": null
+  },
+  {
+   "construct": "fam-apollo-12-lander-ascent",
+   "path": "fam-apollo-12-lander-ascent.json",
+   "name": "Apollo 12 lander, lifted off",
+   "gcat": "FAM-apollo-12-lander-ascent",
+   "from_s": -955196760,
+   "to_s": null
+  },
+  {
+   "construct": "fam-apollo-12-lander-descent-stage",
+   "path": "fam-apollo-12-lander-descent-stage.json",
+   "name": "Apollo 12 lander, descent stage",
+   "gcat": "FAM-apollo-12-lander-descent-stage",
+   "from_s": -955196760,
    "to_s": null
   },
   {
@@ -175,6 +239,22 @@
    "name": "Apollo 15 Seahawk",
    "gcat": "FAM-apollo-15-lander",
    "from_s": -890078400,
+   "to_s": null
+  },
+  {
+   "construct": "fam-apollo-15-lander-ascent",
+   "path": "fam-apollo-15-lander-ascent.json",
+   "name": "Apollo 15 Seahawk, lifted off",
+   "gcat": "FAM-apollo-15-lander-ascent",
+   "from_s": -889531200,
+   "to_s": null
+  },
+  {
+   "construct": "fam-apollo-15-lander-descent-stage",
+   "path": "fam-apollo-15-lander-descent-stage.json",
+   "name": "Apollo 15 Seahawk, descent stage",
+   "gcat": "FAM-apollo-15-lander-descent-stage",
+   "from_s": -889531200,
    "to_s": null
   },
   {

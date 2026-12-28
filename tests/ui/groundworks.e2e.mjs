@@ -4,6 +4,7 @@
 // deed; a press in it then says artificial, dug out; the game master passes it off as natural and still reads the truth;
 // Undo takes that back, and taking the work away gives back the ground that was there. DM1: in a valley the kernel finds,
 // a press on the river draws the shortest wall across it and says what lake it holds; kept, a press on it says a dam.
+// LB1: before any of it, a landing on the Moon on Edit marks the ground, and one Undo takes the mark away.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
@@ -53,6 +54,30 @@ try {
     await earth.locator(".hit").click();
     await go(gm, "surface");
     await gm.waitForSelector(`${S} [data-landmark-row]`, { timeout: 30000 });
+
+    // LB1: what a landing does to the ground is kept on Edit, as one deed.
+    const desk = (label) => gm.getByRole("button", { name: label, exact: true }).first().click();
+    const onEarth = await gm.evaluate(() => ((window.__earth = window.__kernel), location.hash));
+    await gm.evaluate((h) => (location.hash = `${h.split("?")[0].replace("earth~", "moon~")}?site=0,0`), onEarth);
+    await gm.waitForSelector(`${S}[data-verdict^='landed']`, { timeout: 30000 });
+    await desk("Edit");
+    await gm.locator("[data-land]").click();
+    await gm.waitForSelector(`${S}[data-phase='flying']`, { timeout: 30000 });
+    await gm.locator("[data-skip]").click();
+    const mark = gm.locator("[data-landing-mark='kept']");
+    await mark.waitFor({ timeout: 45000 });
+    console.log(`  the landing: ${await mark.innerText()}`);
+    assert.match(await mark.innerText(), /^The engines swept the ground/);
+    const marks = async () => (await gm.evaluate(() => window.__works())).groundworks.filter((g) => g.kind === "landing mark").length;
+    assert.ok((await marks()) >= 2, "the swept ground and the feet's dents are in the record");
+    await shot(gm, "lb1-mark");
+    await gm.keyboard.press("Control+z");
+    await mark.waitFor({ state: "detached", timeout: 20000 });
+    assert.equal(await marks(), 0, "one Undo took all of it away");
+    await desk("Explore");
+    await gm.evaluate((h) => ((window.__kernel = window.__earth), (location.hash = h)), onEarth);
+    await gm.waitForSelector(`${S} [data-landmark-row^='peak']`, { timeout: 30000 });
+
     await gm.locator("[data-landmark-row^='peak']").first().click();
     await gm.waitForSelector(`${S}:not([data-verdict=''])`, { timeout: 15000 });
     await gm.locator("[data-land]").click();

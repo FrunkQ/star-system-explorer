@@ -192,9 +192,11 @@ function pointsOver(o: readonly [number, number][], edge: boolean): [number, num
   return [...(edge ? rim : []), ...rim.map((p): [number, number] => [(p[0] + mid[0]) / 2, (p[1] + mid[1]) / 2]), mid];
 }
 
-/** A build as a thing to stand on the ground; null when none of its parts is on the palette. */
-export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: Partial<Record<Surface, readonly number[]>> = {}, segments = 28, o: { /** The look library, for a picture that draws `formed`: without it such parts are plain. */ forms?: Library } = {}): BuiltModel | null {
-  const { placed } = placeBuild(recipe, palette);
+/** A build as a thing to stand on the ground; null when none of its parts is on the palette. `o.only`: these parts of it
+ * alone, where the whole build puts them (a stage that falls away, an arm that swings back). */
+export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: Partial<Record<Surface, readonly number[]>> = {}, segments = 28, o: { /** The look library, for a picture that draws `formed`: without it such parts are plain. */ forms?: Library; only?: ReadonlySet<string> } = {}): BuiltModel | null {
+  const whole = placeBuild(recipe, palette).placed;
+  const placed = o.only ? whole.filter((q) => o.only!.has(q.key)) : whole;
   const forms = o.forms ? placed.filter((q) => formOf(q.part)) : [];
   const formed = new Set(forms.map((q) => q.key));
   // Radiators are stowed on a craft with a drive (as the lander's are); a plant's cooling panels stay out.
@@ -273,7 +275,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   // What sits on the ground is founded as legs are: level over the highest ground under any corner of it.
   const sat = skirts.filter((k) => !k.legs);
   const feet = [...legs, ...sat.flatMap((k) => k.o)];
-  const own = feet.length || slab ? null : tailFeet(placed, mesh.bounds[0][0]);
+  const own = feet.length || slab ? null : (gearFeet(forms, mesh.bounds[0][0]) ?? tailFeet(placed, mesh.bounds[0][0]));
   return {
     positions: new Float32Array(pos),
     normals: new Float32Array(nor),
@@ -335,6 +337,37 @@ function formedOf(parts: readonly PlacedPart[], paint: ReadonlyMap<string, V3 | 
     }
   return [...by].map(([m, v]) => ({ material: m || null, positions: new Float32Array(v.positions), normals: new Float32Array(v.normals), colours: new Float32Array(v.colours), uvs: new Float32Array(v.uvs) }));
 }
+
+/**
+ * Where landing legs drawn to a form of their own meet the ground, (y, z) in the build: what the form draws at the height
+ * the craft stands on, one point to each bunch as seen round its middle, so gear that is one part (the lunar module's) has
+ * its feet too, and a leg whose form reaches further than its plain shape stands where it is drawn. What hangs under
+ * that (a contact probe) goes into the soil. Null when it has fewer than three; plain legs are `tailFeet`'s.
+ */
+function gearFeet(forms: readonly PlacedPart[], stern: number): [number, number][] | null {
+  const points = forms.filter((q) => q.part.kind === "legs").flatMap((q) => partShapes(q, 24)).flatMap((s) => {
+    const p = s.geometry.attributes.position!;
+    const out = Array.from({ length: p.count }, (_, i): V3 => [p.getX(i), p.getY(i), p.getZ(i)]);
+    s.geometry.dispose();
+    return out;
+  });
+  const low = points.filter((p) => Math.abs(p[0] - stern) < PAD_BAND_M);
+  const far = Math.max(0, ...low.map((p) => Math.hypot(p[1], p[2])));
+  const round = low.filter((p) => Math.hypot(p[1], p[2]) > far / 2).map((p) => ({ a: Math.atan2(p[2], p[1]), y: p[1], z: p[2] })).sort((p, q) => p.a - q.a);
+  if (!round.length) return null;
+  // Cut the circle at every gap wider than a pad.
+  const bunches: (typeof round)[] = [[]];
+  round.forEach((p, i) => {
+    if (i && p.a - round[i - 1]!.a > PAD_GAP) bunches.push([]);
+    bunches.at(-1)!.push(p);
+  });
+  if (bunches.length > 1 && round[0]!.a + 2 * Math.PI - round.at(-1)!.a <= PAD_GAP) bunches[0]!.push(...bunches.pop()!);
+  const mid = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
+  return bunches.length < 3 ? null : bunches.map((b) => [mid(b.map((p) => p.y)), mid(b.map((p) => p.z))]);
+}
+/** How near the height it stands on a leg's point counts as its foot, metres, and the angle between two feet's edges at the least. */
+const PAD_BAND_M = 0.25;
+const PAD_GAP = 0.3;
 
 /** A built thing at a spot on the site's ground. */
 export interface BuiltThing {
@@ -693,6 +726,8 @@ export interface BuiltOnGround {
   /** The things to draw and how each stands; `lit` lights their lamps at `lamp_rgb` radiance for a lamp `lamp_r_m` in radius.
    * `library` gives the wall panels over their paint (absent: plain). `soil` is the bare ground's own reflectance there, for what is heaped up from it; absent: a plain brown. */
   set(things: readonly { thing: BuiltThing; stand: BuiltStand }[], lamp: { lit: boolean; rgb: readonly number[]; r_m: (flux_lm: number) => number }, soil?: V3 | null, library?: Library | null): void;
+  /** The same things, standing otherwise: for what moves, frame by frame. In the order they were set. */
+  repose(stands: readonly BuiltStand[]): void;
   /** `t_s` is the lamps' clock, for those that flash; null: steady. */
   /** `wire`: which Wireframe look, in that style. */
   place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null, wire?: WireAsk): void;
@@ -834,7 +869,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   };
   let banks: BufferGeometry[] = [];
   /** Each lamp's glass: where it is and looks in the site's frame, and its size when it faces the eye. */
-  let bulbs: { mesh: Mesh; l: BuiltLamp; at: V3; aim: V3; r_m: number }[] = [];
+  let bulbs: { mesh: Mesh; l: BuiltLamp; at: V3; aim: V3; r_m: number; of: number }[] = [];
   let parts: { mesh: Mesh; lit: MeshBasicNodeMaterial; line?: LineSegments }[] = [];
   let at: { root: Group; origin: V3 }[] = [];
   let look = "";
@@ -845,8 +880,19 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     parts.push({ mesh: m, lit });
     return m;
   };
+  const turnTo = (root: Group, [x, y, z]: BuiltStand["axes"]) => root.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)));
   return {
     group,
+    repose(stands) {
+      stands.forEach((s, i) => {
+        const a = at[i];
+        if (a) turnTo(a.root, s.axes), (a.origin = s.origin);
+      });
+      for (const b of bulbs) {
+        const s = stands[b.of];
+        if (s) (b.at = builtPoint(s, b.l.at)), (b.aim = builtWay(s, b.l.aim));
+      }
+    },
     set(things, lamp, soil, library) {
       if (library && library !== dressedBy) {
         dressedBy = library;
@@ -866,13 +912,13 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       at = [];
       look = "";
       uLamp.value.set(lamp.rgb[0] ?? 0, lamp.rgb[1] ?? 0, lamp.rgb[2] ?? 0);
-      for (const { thing, stand } of things) {
+      for (const [n, { thing, stand }] of things.entries()) {
         const own = stand.levels ? liftedOf(thing.model, stand) : null;
         if (own) banks.push(own.body, ...own.formed, ...(own.foot ? [own.foot] : []));
         const g = own ?? geomOf(thing.model);
         const root = new Group();
         const [x, y, z] = stand.axes;
-        root.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)));
+        turnTo(root, [x, y, z]);
         if (thing.model.indices.length) put(root, g.body, thing.wrecked ? burnt : whole);
         g.formed.forEach((f, i) => put(root, f, formedMat(thing.model.formed![i]!.material, thing.wrecked ? SCORCHED : 1)));
         const clear = thing.model.glass;
@@ -910,7 +956,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
             b.position.set(l.at[0] + up, l.at[1], l.at[2]);
             const r_m = lamp.lit ? lamp.r_m(l.flux_lm) : 0;
             b.scale.setScalar(r_m);
-            bulbs.push({ mesh: b, l, at, aim: builtWay(stand, l.aim), r_m });
+            bulbs.push({ mesh: b, l, at, aim: builtWay(stand, l.aim), r_m, of: n });
           }
         group.add(root);
         at.push({ root, origin: stand.origin });

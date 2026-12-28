@@ -1,0 +1,75 @@
+{
+ "construct": "fam-luna-16-lk-ascent",
+ "name": "Luna 16 (LK), lifted off",
+ "about": "Luna 16 (LK) from its lift-off on: what flew back up.",
+ "gcat": "FAM-luna-16-lk-ascent",
+ "pieces": [
+  {
+   "from_s": -955497600,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "ascent",
+   "to_s": -955497000
+  },
+  {
+   "from_s": -955497000,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth/body:moon",
+    "elements": {
+     "a_m": 1847400.0,
+     "e": 0.0,
+     "i_deg": 1.25,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -955497000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -955476000
+  },
+  {
+   "from_s": -955476000,
+   "state": {
+    "kind": "docked",
+    "to": "fam-luna-16"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -955324800
+  },
+  {
+   "from_s": -955324800,
+   "state": {
+    "kind": "gone",
+    "how": "impacted"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "left in Moon orbit, to fall"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -955476000,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-luna-16"
+  }
+ ]
+}

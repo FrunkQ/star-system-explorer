@@ -12,9 +12,14 @@
 //! withdrawal takes it away, and it lives in the event's `data` only: the
 //! climate and the rivers' courses do not answer to it.
 //!
+//! A groundwork may also be a hollow under the ground ([`Under`]): the same
+//! record, whose floor is its level, that leaves the heights over it alone.
+//!
 //! Ground is seen by whoever stands on it, so every audience is given a
-//! groundwork's shape. What the game master may hold back is that it was
-//! made: with `natural` set, players are told only what
+//! groundwork's shape, but for one `made_for` a thing they do not know of (a
+//! hidden mine's pit): it is left out, and they stand on the ground as it was
+//! ([`groundworks_at`]'s `hidden`). What the game master may also hold back is
+//! that it was made: with `natural` set, players are told only what
 //! [`GroundworkRecord::told_to`] leaves.
 
 use crate::{field, kinds, RecordError, GM_WRITER};
@@ -22,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
 use sse_core::cbor::Value;
 use sse_core::{Address, ContentHash};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Most points one groundwork's line takes.
 pub const MAX_POINTS: usize = 256;
@@ -30,6 +35,8 @@ pub const MAX_POINTS: usize = 256;
 /// these it is a landform and belongs to the world's own ground.
 pub const MAX_WIDE_M: f64 = 100_000.0;
 pub const MAX_CHANGE_M: f64 = 20_000.0;
+/// Highest hollow under the ground, m.
+pub const MAX_HOLLOW_M: f64 = 1000.0;
 
 /// How far below a dam's top its lake is kept where nobody says, m.
 pub const FREEBOARD_M: f64 = 3.0;
@@ -63,6 +70,43 @@ pub struct GroundShape {
     /// (`read_dams`) and is never kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub freeboard_m: Option<f64>,
+    /// LB1: each point is its own round spot, and nothing joins them: the
+    /// dents a lander's feet leave. Only for metres added or taken.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub spots: bool,
+    /// LB1: the ground was swept, not dug over: only the loose stones the jet
+    /// could roll are gone. Absent: fresh ground, with no stone on it yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sweeps: Option<Sweep>,
+    /// It is a hollow cut under the ground, its floor at `to_m`: the ground
+    /// over it stays as it was. Every cave is all the hollows that overlap
+    /// there, natural or cut, so widening one, joining two or adding a
+    /// chamber are each one more hollow.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub under: Option<Under>,
+}
+
+/// Which loose stones a jet rolled away: every one up to `stone_m` wide
+/// within `out_m` of the middle, and beyond that narrower ones, as the jet's
+/// push falls with the square of the distance.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Sweep {
+    pub stone_m: f64,
+    pub out_m: f64,
+    /// The ground's old skin is gone out to here, m, so it shows another tone:
+    /// a film of dust is only microns thick.
+    pub bared_m: f64,
+}
+
+/// A hollow under the ground: a passage along a line, a round chamber at one
+/// point, or a shaft.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Under {
+    /// From its floor to its roof, m.
+    pub high_m: f64,
+    /// It is open to the sky all the way up: a shaft.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub open: bool,
 }
 
 impl GroundShape {
@@ -78,6 +122,18 @@ pub enum Only {
     Fill,
 }
 
+/// What a write says of the thing a groundwork was made for.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub enum MadeFor {
+    /// Nothing: a work changed keeps the one it had, so altering a hidden
+    /// base's pit never tells of it.
+    #[default]
+    Kept,
+    /// It was made for no thing, and is told of like any ground.
+    Nothing,
+    Thing(Address),
+}
+
 /// A groundwork to write.
 #[derive(Clone, PartialEq, Debug)]
 pub struct GroundworkDraft {
@@ -90,6 +146,9 @@ pub struct GroundworkDraft {
     pub made_by: String,
     /// What kind of thing it is, in words: "mine pit", "spoil tip", "dam".
     pub kind: String,
+    /// The thing it was made for, by address (a base, a dam's set, the ship
+    /// that landed): players know of the work when they know of that.
+    pub made_for: MadeFor,
     /// The game master passes it off as a natural feature, under this name
     /// ("" for none).
     pub natural: Option<String>,
@@ -112,6 +171,9 @@ pub struct GroundworkRecord {
     pub made_by: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub kind: String,
+    /// What it was made for. Players are never sent it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made_for: Option<Address>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub natural: Option<String>,
     /// It is known to be somebody's work. False only in what a player is told
@@ -144,6 +206,7 @@ impl GroundworkRecord {
             return self.clone();
         }
         let mut r = GroundworkRecord {
+            made_for: None,
             reason: None,
             source: None,
             writer: String::new(),
@@ -215,6 +278,33 @@ pub fn check(s: &GroundShape) -> Result<(), String> {
                 "a dam is a line of two points or more that fills to one level (only: fill, to_m)"
                     .into(),
             );
+        }
+    }
+    if s.spots && !matches!(s.change, Change::ByM(_)) {
+        return Err("spots goes with by_m: metres added or taken at each point".into());
+    }
+    if let Some(w) = s.sweeps {
+        wide(w.stone_m, "sweeps.stone_m")?;
+        wide(w.out_m, "sweeps.out_m")?;
+        wide(w.bared_m, "sweeps.bared_m")?;
+        if !matches!(s.change, Change::ByM(m) if m < 0.0) {
+            return Err("sweeps goes with by_m below 0: swept ground is carried off".into());
+        }
+    }
+    if let Some(u) = &s.under {
+        if !(u.high_m > 0.0 && u.high_m <= MAX_HOLLOW_M) {
+            return Err(format!(
+                "under.high_m is above 0 and up to {MAX_HOLLOW_M} m"
+            ));
+        }
+        if s.half_width_m <= 0.0 || s.side_m != 0.0 {
+            return Err("a hollow under the ground has a half_width_m and no side_m".into());
+        }
+        if s.only != Some(Only::Dig) || !matches!(s.change, Change::ToM(_)) || s.is_dam() {
+            return Err("a hollow under the ground is dug to its floor (only: dig, to_m)".into());
+        }
+        if u.open && s.line.len() != 1 {
+            return Err("a shaft is one point".into());
         }
     }
     match &s.change {
@@ -299,6 +389,21 @@ pub fn set_groundwork(
         if let Some(f) = d.shape.freeboard_m {
             m.insert("freeboard_m".into(), Value::Float(f));
         }
+        if d.shape.spots {
+            m.insert("spots".into(), Value::Bool(true));
+        }
+        if let Some(w) = d.shape.sweeps {
+            m.insert(
+                "sweeps".into(),
+                floats(&mut [w.stone_m, w.out_m, w.bared_m].into_iter()),
+            );
+        }
+        if let Some(u) = &d.shape.under {
+            m.insert("under_high_m".into(), Value::Float(u.high_m));
+            if u.open {
+                m.insert("under_open".into(), Value::Bool(true));
+            }
+        }
         for (k, v) in [
             ("name", &d.name),
             ("made_by", &d.made_by),
@@ -308,7 +413,13 @@ pub fn set_groundwork(
                 m.insert(k.into(), text(v));
             }
         }
+        let made_for = match &d.made_for {
+            MadeFor::Kept => last_made_for(ch, &a),
+            MadeFor::Nothing => None,
+            MadeFor::Thing(x) => Some(x.to_string()),
+        };
         for (k, v) in [
+            ("made_for", &made_for),
             ("natural", &d.natural),
             ("reason", &d.reason),
             ("source", &d.source),
@@ -335,6 +446,25 @@ pub fn set_groundwork(
     Ok((a, ch.append(e)?))
 }
 
+/// What the last form of the groundwork at `a` was made for.
+fn last_made_for(ch: &Chronicle, a: &Address) -> Option<String> {
+    let mut forms: Vec<&Event> = ch
+        .events()
+        .iter()
+        .filter(|e| e.body.kind == kinds::GROUNDWORK && e.body.subject.first() == Some(a))
+        .collect();
+    forms.sort_by_key(|e| e.order_key());
+    forms
+        .iter()
+        .rev()
+        .find_map(|e| match &e.body.payload.data {
+            Some(Value::Map(m)) if !m.contains_key("withdraw") => {
+                Some(field(m, "made_for").map(str::to_string))
+            }
+            _ => None,
+        })?
+}
+
 /// Read one event's data: the groundwork, or none when it withdraws or does
 /// not read.
 fn read(e: &Event, m: &BTreeMap<String, Value>) -> Option<GroundworkRecord> {
@@ -356,6 +486,19 @@ fn read(e: &Event, m: &BTreeMap<String, Value>) -> Option<GroundworkRecord> {
             _ => None,
         },
         freeboard_m: num(m.get("freeboard_m")),
+        spots: matches!(m.get("spots"), Some(Value::Bool(true))),
+        sweeps: nums(m.get("sweeps")).and_then(|v| match v[..] {
+            [stone_m, out_m, bared_m] => Some(Sweep {
+                stone_m,
+                out_m,
+                bared_m,
+            }),
+            _ => None,
+        }),
+        under: num(m.get("under_high_m")).map(|high_m| Under {
+            high_m,
+            open: matches!(m.get("under_open"), Some(Value::Bool(true))),
+        }),
     };
     check(&shape).ok()?;
     let said = |k: &str| field(m, k).map(str::to_string);
@@ -367,6 +510,7 @@ fn read(e: &Event, m: &BTreeMap<String, Value>) -> Option<GroundworkRecord> {
         name: said("name").unwrap_or_default(),
         made_by: said("made_by").unwrap_or_default(),
         kind: said("kind").unwrap_or_default(),
+        made_for: said("made_for").and_then(|x| x.parse().ok()),
         natural: said("natural"),
         artificial: true,
         since_s: Some(e.body.occurred_at.s),
@@ -416,16 +560,19 @@ pub fn history<'a>(
 }
 
 /// The groundworks lying on `world` at `at`, in the order they are laid, as
-/// `audience` is told of them.
+/// `audience` is told of them. One made for a thing in `hidden` (what they do
+/// not know of) is left out before the rest are numbered.
 pub fn groundworks_at<'a>(
     events: impl IntoIterator<Item = &'a Event>,
     at: UniverseTime,
     world: &Address,
     audience: &str,
+    hidden: &BTreeSet<Address>,
 ) -> Vec<GroundworkRecord> {
     history(events, at)
         .into_iter()
         .filter(|g| g.until_s.is_none() && g.world == *world)
+        .filter(|g| g.made_for.as_ref().is_none_or(|x| !hidden.contains(x)))
         .enumerate()
         .map(|(i, g)| g.told_to(audience, i + 1))
         .collect()

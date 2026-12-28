@@ -161,6 +161,9 @@ try {
   const pit = works.filter((g) => g.kind === "mine pit");
   assert.ok(pit.length > 1 && pit.every((g) => g.name === "Deep Cut mine pit" && g.shape.change.by_m < 0 && String(g.shape.line) === String(pit[0].shape.line)), JSON.stringify(works));
   assert.equal(works.filter((g) => g.kind === "spoil tip" && g.shape.change.by_m > 0).length, 1);
+  // Its ground is told of when the mine is: only the game master knows of either yet.
+  assert.ok(works.every((g) => /^u:/.test(g.made_for) && g.made_for === works[0].made_for), JSON.stringify(works));
+  assert.deepEqual((await kernelAsk(own, { op: "groundworks_on", world: mars, audience: "everyone" })).groundworks, []);
   await gm.waitForFunction((n) => document.querySelector("[data-surface]")?.getAttribute("data-built") !== n, stood, { timeout: 60000 });
   await shot(gm, "5b-a-pit");
   await gm.locator("[data-map-open]").click();

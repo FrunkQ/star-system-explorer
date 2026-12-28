@@ -87,6 +87,15 @@ test("a fit aim is kept, and quiet ground says nothing", () => {
   assert.equal(touchdownWords(t), "");
 });
 
+test("a boulder on the aim sends it to the nearest clear ground, and it says why (LB1)", () => {
+  const stone = (at: readonly [number, number]) => (Math.hypot(at[0], at[1] - 1) < 4 ? 1.6 : 0);
+  const t = touchdown(STOCK_FOOTING, H, 0, [0, 0], () => 0, LIM, stone);
+  assert.ok(t.fit && t.moved_m >= 3 && stone(t.rest.at_m) === 0, JSON.stringify(t.rest.at_m));
+  assert.match(touchdownWords(t), /a boulder 1\.6 m high stood there/);
+  // Boulders everywhere: it still comes down, and never claims the spot was fit.
+  assert.equal(touchdown(STOCK_FOOTING, H, 0, [0, 0], () => 0, LIM, () => 2).fit, false);
+});
+
 test("with nowhere fit within reach it takes the least bad spot and says so", () => {
   const t = touchdown(STOCK_FOOTING, H, 0, [0, 0], (x, y) => deg(25) * x + 0.001 * y, LIM);
   assert.ok(!t.fit);

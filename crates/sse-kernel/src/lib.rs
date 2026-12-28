@@ -24,6 +24,9 @@ mod bake;
 mod bake_tests;
 #[cfg(test)]
 mod bary_tests;
+mod blast;
+#[cfg(test)]
+mod blast_tests;
 pub mod block_maker;
 #[cfg(test)]
 mod block_maker_tests;
@@ -140,6 +143,9 @@ mod gz15c_tests;
 mod home_tests;
 #[cfg(test)]
 mod hooks_tests;
+mod hop;
+#[cfg(test)]
+mod hop_tests;
 mod ice_ages;
 mod inventory;
 #[cfg(test)]

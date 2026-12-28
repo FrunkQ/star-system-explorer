@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addCard, cardsFrom, withTravel } from "../src/bookmark.ts";
 import { journeyHold, stopBefore } from "../src/journey.ts";
-import { RIDE_RUN_S, rideAt, ridePlan, routeEvents, routeHere, routeSpan, runScale, stopCaption, type RideEvent } from "../src/ride.ts";
+import { RIDE_RUN_S, rideAt, ridePlan, routeEvents, routeHere, routeSpan, runScale, stopCaption, undrawnAt, type RideEvent } from "../src/ride.ts";
 import { arriveByOf, ridesRoute, travelFor, travelLine, withAlong } from "../src/travelogue.ts";
 import { STILL_INSTRUMENTS, checkPostcard } from "../src/postcard.ts";
 
@@ -95,6 +95,11 @@ test("the ride stops at each event, events at one second are one stop, and it st
   assert.equal(end.done, true);
   assert.equal(end.at_s, span.to_s);
   assert.deepEqual(stopBefore(plan, plan.stops[2]!.t + 0.5), { t: plan.stops[2]!.t, released: 2 });
+});
+
+test("a stretch the log has only times for is said to be not drawn, up to the second its path begins", () => {
+  assert.deepEqual([0, 499, 500, 900, 999, 1000].map((s) => undrawnAt([[0, 500], [900, 1000]], s)), [true, true, false, true, true, false]);
+  assert.equal(undrawnAt(undefined, 0), false);
 });
 
 test("a run's time grows slowly with its dates, at the pace chosen", () => {

@@ -301,20 +301,22 @@ export async function putConstructs(
   };
   // What was put before a step failed stays, and one Undo still takes it back.
   const stop = (message: string) => (note(), { ok: false as const, message, made });
-  if (ask.works?.length) {
-    const world = ask.works[0]!.world;
+  // The ground worked for it is known to whoever knows of the first thing, so it is dug once that is there to be named.
+  const work = async (made_for: string): Promise<string | null> => {
+    const world = ask.works![0]!.world;
     const at_s = secondsNotAfter(made_at_s);
     const standing = await session.groundworksOn?.({ world, at_s });
-    if (!standing?.ok) return stop(standing?.message ?? "ground is worked on the game master's machine");
+    if (!standing?.ok) return standing?.message ?? "ground is worked on the game master's machine";
     const ids = standing.works.map((g) => ({ id: g.id }));
-    for (const w of ask.works) {
-      const draft = { ...w, id: nextGroundworkId([...ids, ...worked]), at_s };
+    for (const w of ask.works!) {
+      const draft = { made_for, ...w, id: nextGroundworkId([...ids, ...worked]), at_s };
       const r = await session.send(groundworkIntent(`${world}/groundwork:${draft.id}`, draft, at_s));
-      if (r.status !== "applied") return stop(r.status === "refused" ? r.reason : r.status === "error" ? r.message : "the ground waits for the game master's screen");
+      if (r.status !== "applied") return r.status === "refused" ? r.reason : r.status === "error" ? r.message : "the ground waits for the game master's screen";
       worked.push(draft);
       event_id = r.event_id;
     }
-  }
+    return null;
+  };
   // The same thing at each spot, numbered, or a set of different things, each with its own name.
   const things: { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace; wrecked?: string; gm_only?: boolean }[] = "set" in ask ? ask.set : ask.at.map((at, i) => ({ from: ask.from, at, name: ask.at.length > 1 ? `${ask.name} ${i + 1}` : ask.name }));
   // A set keeps the distances it says: where its first finds the berth asked for in use, the whole of it moves along.
@@ -343,6 +345,10 @@ export async function putConstructs(
     }
     made.push(c.result.address);
     event_id = c.result.event_id;
+    if (made.length === 1 && ask.works?.length) {
+      const why = await work(made[0]!);
+      if (why) return stop(why);
+    }
     if (at.around === "world" && here.around === "world" && at.ground && !here.ground?.place) {
       const key = placeKey(name, taken);
       taken.add(key);

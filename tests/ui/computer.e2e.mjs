@@ -126,6 +126,50 @@ try {
   await gm.waitForFunction(() => /^Moved by the GM \(not flown\): Beowulf is at/.test(document.querySelector(".insys [data-change-note]")?.textContent ?? ""), null, { timeout: 15000 });
   await shot(gm, "tv20-moved");
 
+  // HP1: standing there, it can hop to another place on the same ground, and the app says how far and with how much fuel.
+  const hop = ins.locator("[data-hop]");
+  await hop.locator("[data-hop-reach]").waitFor({ timeout: 90000 });
+  assert.match(await hop.locator("[data-hop-reach]").innerText(), /\d/);
+  await hop.locator("[data-hop-to]").selectOption("spot");
+  await hop.locator("[data-hop-lat]").fill("5");
+  await hop.locator("[data-hop-lon]").fill("5");
+  await hop.locator("[data-hop-lon]").press("Tab");
+  await hop.locator("[data-hop-verdict]").waitFor({ timeout: 90000 });
+  // HP3: drawn from the side with its burns, whether it gets back, and what each way takes from the tanks.
+  await hop.locator("[data-hop-back]").waitFor({ timeout: 90000 });
+  assert.ok((await hop.locator("[data-hop-picture='there'] [data-span='burn']").count()) >= 2, "burns to leave and to stop");
+  await hop.locator("[data-hop-picture='back']").waitFor();
+  assert.match(await hop.locator("[data-hop-fuel]").innerText(), /Burned going: .* t/);
+  console.log(`hop: ${await hop.innerText()}`);
+  await shot(gm, "hp1-hop");
+  if (screens) await hop.screenshot({ path: `${screens}/hp1-hop-panel.png` });
+  await hop.locator("[data-hop-fly]").click();
+  await ins.locator("[data-flight]").waitFor({ timeout: 30000 });
+  assert.match(await ins.locator("[data-flight]").innerText(), /Hopping to another place on Mars: lands in \d+ min\./);
+  await shot(gm, "hp1-hopping");
+  await ins.locator("[data-put-back]").click();
+  await hop.locator("[data-hop-reach-back]").waitFor({ timeout: 90000 });
+  assert.match(await hop.locator("[data-hop-reach]").innerText(), /get back/);
+  // Another load for each way, and both trips on the calendar at once.
+  await hop.locator("[data-hop-cargo]").fill("20");
+  await hop.locator("[data-hop-cargo-back]").fill("5");
+  await hop.locator("[data-hop-to]").selectOption("spot");
+  await hop.locator("[data-hop-here]").waitFor({ timeout: 90000 });
+  await hop.locator("[data-hop-lat]").fill("5");
+  await hop.locator("[data-hop-lon]").fill("5");
+  const asked = performance.now();
+  await hop.locator("[data-hop-fly-back]").waitFor({ timeout: 90000 });
+  console.log(`there and back worked out in ${((performance.now() - asked) / 1000).toFixed(1)} s`);
+  if (screens) await hop.screenshot({ path: `${screens}/hp3-panel.png` });
+  await hop.locator("[data-hop-stay]").fill("2");
+  await hop.locator("[data-hop-fly-back]").click();
+  await ins.locator("[data-flight]").waitFor({ timeout: 30000 });
+  console.log(`there and back: ${await ins.locator("[data-flight]").innerText()}`);
+  assert.match(await ins.locator("[data-flight]").innerText(), /Hopping to another place on Mars: lands in \d+ min\./);
+  await shot(gm, "hp3-there-and-back");
+  await ins.locator("[data-put-back]").click();
+  await hop.locator("[data-hop-reach]").waitFor({ timeout: 90000 });
+
   // The same picker chooses the next stop of an itinerary: Mars, then on to Ceres, picked on the map.
   const ceres = await ins.locator('[data-pick-map] .body[aria-label^="Ceres"]').first().getAttribute("data-address");
   await ins.locator(`[data-pick-map] .body[data-address='${earth}']`).dispatchEvent("pointerdown");

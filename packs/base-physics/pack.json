@@ -97924,6 +97924,1736 @@
         ],
         "family": "launch",
         "format": "sse.formulas/1"
+      },
+      {
+        "about": "Physics blocks whose maths is a formula: what a landing or leaving ship does to open ground (LB1). The ship's figures come from its own design, the gravity, air and soil from the world it lands on; crates/sse-nav/src/blast.rs runs the blocks moment by moment.",
+        "atoms": [
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 0.9,
+                  "C": 300.0,
+                  "G": 0.0001,
+                  "K": 1.0,
+                  "Q": 68995.0260428194,
+                  "a": 0.59,
+                  "c": 0.0003,
+                  "f": 1e-6,
+                  "g": 1.6,
+                  "j": 5810.905249047662,
+                  "k": 0.6666666666666666,
+                  "q": 46870.65805511766,
+                  "s": 1500.0,
+                  "tolerance": 1e-6,
+                  "w": 0.0
+                },
+                {
+                  "B": 0.4,
+                  "C": 180.6,
+                  "G": 0.0002,
+                  "K": 1.0,
+                  "Q": 148914.26454241853,
+                  "a": 0.59,
+                  "c": 0.0003,
+                  "f": 1e-6,
+                  "g": 3.7,
+                  "j": 3498.164959926693,
+                  "k": 0.6666666666666666,
+                  "q": 37438.279866460274,
+                  "s": 1400.0,
+                  "tolerance": 1e-6,
+                  "w": 0.4
+                },
+                {
+                  "B": 1.2,
+                  "C": 1.0,
+                  "G": 0.0003,
+                  "K": 1.0,
+                  "Q": 413970.15625691635,
+                  "a": 0.59,
+                  "c": 0.0003,
+                  "f": 1e-6,
+                  "g": 9.0,
+                  "j": 19.36968416349221,
+                  "k": 0.6666666666666666,
+                  "q": 206578.90295353552,
+                  "s": 1600.0,
+                  "tolerance": 1e-6,
+                  "w": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "Press on loose ground and at first it holds. Press harder than its grains can grip and it squeezes out sideways, like stepping on a sandcastle. Fine dust clings together and makes it stronger; clean dune sand hardly holds at all.",
+                "science": "The bearing capacity of a round footing on the surface, with Prandtl and Reissner's factors, and Vesic's shape factors. A foot presses on ground a foot's width down, which has settled and gives way all at once (general shear, as under Surveyor's feet), so all of its strength counts. A jet works on the loosest few centimetres at the top, for which Terzaghi takes two thirds. For the Moon's soil under a foot 25 cm wide this gives about 32 kPa, where Surveyor 3 found 20 to 60. The cohesion is the pull between two grains spread over the grains' own area (Rumpf), taken at the finest dust present, since that is what fills the gaps; where wind keeps the sand sorted, at the sand's own size. A jet of gas also soaks into the ground and carries the weight of the grains on its way out (diffusion-driven flow, Metzger et al. 2009), so against a jet only the grip counts. A crust cemented by salts or ice is stronger than this and is not known from orbit: the blocks that use this then dig too deep."
+              },
+              "formula": "C = c * (w / G + (1 - w) / f)\nt = k * sin(a) / sqrt(1 - sin(a) * sin(a))\ne = sqrt(1 + t * t)\nN = exp(pi * t) * (e + t) * (e + t)\nj = k * C * ((N - 1) / t + N)\nT = K * sin(a) / sqrt(1 - sin(a) * sin(a))\nE = sqrt(1 + T * T)\nM = exp(pi * T) * (E + T) * (E + T)\nq = K * C * ((M - 1) / T + M) + 3 / 5 * s * g * B * (M + 1) * T\nQ = s * g * M",
+              "inputs": {
+                "B": {
+                  "kind": "blast.width",
+                  "name": "width of what presses on the ground",
+                  "unit": "m"
+                },
+                "G": {
+                  "kind": "surface.grain_diameter",
+                  "name": "middle size of the ground's grains",
+                  "unit": "m"
+                },
+                "K": {
+                  "kind": "model.settled_shear",
+                  "name": "share of its strength the settled ground under a foot brings to bear",
+                  "unit": "1"
+                },
+                "a": {
+                  "kind": "blast.repose",
+                  "name": "steepest slope loose ground stands at, radians",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "surface.grain_cohesion",
+                  "name": "the grains' cohesion",
+                  "unit": "N m-1"
+                },
+                "f": {
+                  "kind": "surface.grain_diameter",
+                  "name": "size of the finest dust between the grains",
+                  "unit": "m"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "pull of gravity",
+                  "unit": "m s-2"
+                },
+                "k": {
+                  "kind": "model.local_shear",
+                  "name": "share of its strength the loose top of the ground brings to bear against a jet",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "ground.soil_density",
+                  "name": "density of the loose ground, its gaps included",
+                  "unit": "kg m-3"
+                },
+                "w": {
+                  "kind": "blast.sorted_share",
+                  "name": "how far the wind has carried the fine dust away, 0 to 1",
+                  "unit": "1"
+                }
+              },
+              "name": "How much pressure loose ground bears",
+              "outputs": {
+                "C": {
+                  "kind": "blast.cohesion",
+                  "name": "how hard the ground's grains hold together",
+                  "unit": "Pa"
+                },
+                "Q": {
+                  "kind": "blast.bearing_gain",
+                  "name": "how much more it bears for each metre deeper",
+                  "unit": "Pa m-1"
+                },
+                "j": {
+                  "kind": "blast.bearing",
+                  "name": "most pressure it bears from a jet of gas, which seeps in and lifts the grains' weight",
+                  "unit": "Pa"
+                },
+                "q": {
+                  "kind": "blast.bearing",
+                  "name": "most pressure the ground bears before it gives way",
+                  "unit": "Pa"
+                }
+              },
+              "source": {
+                "doi": "10.1002/9780470172766",
+                "text": "Terzaghi 1943, Theoretical Soil Mechanics; Vesic 1973",
+                "where": "the bearing capacity equation"
+              }
+            },
+            "id": "sse.blast.ground_strength",
+            "inputs": [
+              {
+                "letter": "G",
+                "port": "grain_diameter"
+              },
+              {
+                "letter": "f",
+                "port": "fine_grain"
+              },
+              {
+                "letter": "w",
+                "port": "sorted_share"
+              },
+              {
+                "letter": "c",
+                "port": "grain_cohesion"
+              },
+              {
+                "letter": "a",
+                "port": "repose"
+              },
+              {
+                "letter": "s",
+                "port": "soil_density"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "B",
+                "port": "width"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "C",
+                "port": "cohesion"
+              },
+              {
+                "letter": "q",
+                "port": "bearing"
+              },
+              {
+                "letter": "Q",
+                "port": "deeper"
+              },
+              {
+                "letter": "j",
+                "port": "blown_bearing"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.6666666666666666,
+                "description": "share of its strength the loose top of the ground brings to bear against a jet",
+                "letter": "k",
+                "param": "local_shear",
+                "range": [
+                  0.4,
+                  1.0
+                ]
+              },
+              {
+                "default": 1.0,
+                "description": "share of its strength the settled ground under a foot brings to bear",
+                "letter": "K",
+                "param": "settled_shear",
+                "range": [
+                  0.4,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Terzaghi, K. 1943, Theoretical Soil Mechanics, Wiley: the bearing capacity of ground under a footing, and the weaker local failure of loose soil. doi:10.1002/9780470172766",
+              "Vesic, A. S. 1973, Analysis of ultimate loads of shallow foundations, Journal of the Soil Mechanics and Foundations Division 99, 45. doi:10.1061/JSFEAQ.0001846",
+              "Scott, R. F. and Roberson, F. I. 1968, Soil mechanics surface sampler: lunar surface tests, results, and analyses, Journal of Geophysical Research 73, 4045: the ground under Surveyor's feet and scoop gave way in general shear. doi:10.1029/JB073i012p04045",
+              "Christensen, E. M. et al. 1968, Lunar surface mechanical properties at the landing site of Surveyor 3, Journal of Geophysical Research 73, 4081: 20 to 60 kPa under a foot 20 to 30 cm wide, 2 to 5 cm down. doi:10.1029/JB073i012p04081",
+              "Rumpf, H. 1962, The strength of granules and agglomerates, in Agglomeration, ed. W. A. Knepper, Interscience, 379: the strength of packed grains from the pull between two.",
+              "Kok, J. F., Parteli, E. J. R., Michaels, T. I. and Bou Karam, D. 2012, The physics of wind-blown sand and dust, Reports on Progress in Physics 75, 106901. doi:10.1088/0034-4885/75/10/106901",
+              "Metzger, P. T., Latta, R. C., Schuler, J. M. and Immer, C. D. 2009, Craters Formed in Granular Beds by Impinging Jets of Gas, AIP Conference Proceedings 1145, 767. doi:10.1063/1.3180041"
+            ],
+            "shown": "C = γ (w/D + (1−w)/D_f); q = c N_c s_c + 0.3 ρ g B N_γ; against a jet only c, with ⅔ of c and tan φ",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 1.5,
+                  "F": 12000.0,
+                  "M": 4.7,
+                  "R": 0.0,
+                  "W": 60.0,
+                  "b": 3.552575729887647,
+                  "h": 8.0,
+                  "k": 0.1,
+                  "n": 6.307550000000001,
+                  "p": 302.6527917648942,
+                  "tolerance": 1e-6,
+                  "y": 1.3
+                },
+                {
+                  "D": 0.6,
+                  "F": 3000.0,
+                  "M": 3.5,
+                  "R": 0.0,
+                  "W": 1.1,
+                  "b": 0.570087712549569,
+                  "h": 1.5,
+                  "k": 0.1,
+                  "n": 3.4699999999999998,
+                  "p": 2938.245103234991,
+                  "tolerance": 1e-6,
+                  "y": 1.2
+                },
+                {
+                  "D": 1.3,
+                  "F": 5000000.0,
+                  "M": 3.5,
+                  "R": 2.5,
+                  "W": 1.5,
+                  "b": 2.8727164844446453,
+                  "h": 12.0,
+                  "k": 0.1,
+                  "n": 3.4699999999999998,
+                  "p": 192856.64112922785,
+                  "tolerance": 1e-6,
+                  "y": 1.2
+                }
+              ],
+              "explain": {
+                "curious": "With no air a rocket's jet opens like a fan and presses gently on a wide patch. Air squeezes it into a narrow column that drills at one spot. That is why a lander on Mars can dig a hole where one on the Moon only sweeps the dust.",
+                "science": "In a vacuum the gas keeps the cosine power K = γ(γ−1)M² of a far jet, which with all its push on the ground gives the patch's radius. In air the jet cannot open past the width at which its pressure meets the air's (sse.launch.jet_width), then grows slowly by mixing. The narrower of the two holds. Several engines are spread over one patch as wide as their ring, so separate small pits under well-spaced engines come out as one shallower dish."
+              },
+              "formula": "K = y * (y - 1) * M * M\nA = D * D / 4 + 2 * h * h / (K + 2)\nJ = max(W, D)\nH = J * J / 4 + k * k * h * h\nb = sqrt(min(A, H) + R * R)\np = F / (pi * b * b)\nn = (K + 4) / 2",
+              "inputs": {
+                "D": {
+                  "kind": "launch.exit_width",
+                  "name": "width of one nozzle's mouth",
+                  "unit": "m"
+                },
+                "F": {
+                  "kind": "ship.thrust",
+                  "name": "push of all the engines together",
+                  "unit": "N"
+                },
+                "M": {
+                  "kind": "launch.exit_mach",
+                  "name": "Mach number of the gas at the nozzle's mouth",
+                  "unit": "1"
+                },
+                "R": {
+                  "kind": "blast.engine_ring",
+                  "name": "how far the engines stand from the middle, 0 for one",
+                  "unit": "m"
+                },
+                "W": {
+                  "kind": "launch.jet_width",
+                  "name": "width of one jet once the air has stopped it opening",
+                  "unit": "m"
+                },
+                "h": {
+                  "kind": "blast.nozzle_height",
+                  "name": "height of the nozzles above the ground",
+                  "unit": "m"
+                },
+                "k": {
+                  "kind": "model.jet_spread",
+                  "name": "how much wider a jet held by air grows for each metre it goes",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "launch.exhaust_gamma",
+                  "name": "ratio of the exhaust's heat capacities",
+                  "unit": "1"
+                }
+              },
+              "name": "How wide and how hard a landing ship's jet presses on the ground",
+              "outputs": {
+                "b": {
+                  "kind": "blast.footprint",
+                  "name": "radius of the patch the jet presses on",
+                  "unit": "m"
+                },
+                "n": {
+                  "kind": "blast.falloff",
+                  "name": "how fast the pressure falls outward",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "blast.pressure",
+                  "name": "pressure of the jet at the middle of the patch",
+                  "unit": "Pa"
+                }
+              },
+              "source": {
+                "text": "Roberts, as Ballouz et al. 2026 give it",
+                "url": "https://arxiv.org/abs/2611.16040",
+                "where": "equation 12, how the gas thins with height and angle"
+              }
+            },
+            "id": "sse.blast.jet_on_ground",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "thrust"
+              },
+              {
+                "letter": "D",
+                "port": "exit_width"
+              },
+              {
+                "letter": "W",
+                "port": "jet_width"
+              },
+              {
+                "letter": "R",
+                "port": "engine_ring"
+              },
+              {
+                "letter": "h",
+                "port": "nozzle_height"
+              },
+              {
+                "letter": "M",
+                "port": "exit_mach"
+              },
+              {
+                "letter": "y",
+                "port": "exhaust_gamma"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "b",
+                "port": "footprint"
+              },
+              {
+                "letter": "p",
+                "port": "jet_pressure"
+              },
+              {
+                "letter": "n",
+                "port": "falloff"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.1,
+                "description": "how much wider a jet held by air grows for each metre it goes",
+                "letter": "k",
+                "param": "jet_spread",
+                "range": [
+                  0.05,
+                  0.2
+                ]
+              }
+            ],
+            "references": [
+              "Roberts, L. 1963, The Action of a Hypersonic Jet on a Dust Layer, IAS Paper 63-50: a rocket's gas pressing on the ground in a vacuum and running outward along it.",
+              "Ballouz, R.-L. et al. 2026, Crater Scaling Relationships for Gas Impingement on Planetary Regolith. doi:10.48550/arXiv.2611.16040",
+              "Poreh, M., Tsuei, Y. G. and Cermak, J. E. 1967, Investigation of a Turbulent Radial Wall Jet, Journal of Applied Mechanics 34, 457. doi:10.1115/1.3607705"
+            ],
+            "shown": "b² = min(D²/4 + 2h²/(K+2), max(W, D)²/4 + (kh)²) + R², K = γ(γ−1)M²; p = F/πb²",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 12000.0,
+                  "P": 0.001,
+                  "U": 3000.0,
+                  "a": 0.0,
+                  "b": 1.7,
+                  "d": 0.00013240262013412954,
+                  "k": 1.3,
+                  "n": 6.7,
+                  "p": 1300.0,
+                  "r": 3.0,
+                  "tolerance": 1e-6,
+                  "v": 2100.6720248480924,
+                  "y": 1.3
+                },
+                {
+                  "F": 3000.0,
+                  "P": 700.0,
+                  "U": 2900.0,
+                  "a": 0.016,
+                  "b": 0.7,
+                  "d": 0.014573071119661244,
+                  "k": 1.3,
+                  "n": 3.5,
+                  "p": 3200.0,
+                  "r": 4.0,
+                  "tolerance": 1e-6,
+                  "v": 140.7291281149713,
+                  "y": 1.2
+                },
+                {
+                  "F": 5000000.0,
+                  "P": 100000.0,
+                  "U": 3100.0,
+                  "a": 1.2,
+                  "b": 2.7,
+                  "d": 1.1277830023036044,
+                  "k": 1.3,
+                  "n": 3.5,
+                  "p": 210000.0,
+                  "r": 30.0,
+                  "tolerance": 1e-6,
+                  "v": 88.45379626717032,
+                  "y": 1.2
+                }
+              ],
+              "explain": {
+                "curious": "The jet hits the ground and has nowhere to go but out. With no air it speeds up all the way and is soon faster than a rifle bullet, though thinner than a breath. In air it drags the air along with it and slows down.",
+                "science": "The gas spreads from the middle without loss from the pressure under the jet, which falls outward as Roberts gives it. Through air it is held to a turbulent wall jet's speed, which depends only on the jet's push and falls as one over the distance; the density then passes from the exhaust's to the air's as the two mix. The constant k is set so that a layer a few hundredths of r thick carries the jet's whole push outward; it is of the size measured for wall jets."
+              },
+              "formula": "q = P + p * exp(-(n * ln(1 + r * r / ((n - 1) * b * b))))\nx = exp((y - 1) / y * ln(q / (P + p)))\nV = U * sqrt(max(0, 1 - x))\nE = q * 2 * y / ((y - 1) * U * U * x)\nT = k * k * F\nS = a * r * r * V * V\nj = if S <= T then 1 else sqrt(T / S)\nv = j * V\nd = j * E + (1 - j) * a",
+              "inputs": {
+                "F": {
+                  "kind": "ship.thrust",
+                  "name": "push of all the engines together",
+                  "unit": "N"
+                },
+                "P": {
+                  "kind": "launch.air_pressure",
+                  "name": "pressure of the world's air there",
+                  "unit": "Pa"
+                },
+                "U": {
+                  "kind": "blast.exhaust_speed",
+                  "name": "speed of the exhaust",
+                  "unit": "m s-1"
+                },
+                "a": {
+                  "kind": "air.density",
+                  "name": "density of the world's air there",
+                  "unit": "kg m-3"
+                },
+                "b": {
+                  "kind": "blast.footprint",
+                  "name": "radius of the patch the jet presses on",
+                  "unit": "m"
+                },
+                "k": {
+                  "kind": "model.wall_jet",
+                  "name": "speed of a jet spreading over ground through air, over the square root of its push by the air's density and the distance",
+                  "unit": "1"
+                },
+                "n": {
+                  "kind": "blast.falloff",
+                  "name": "how fast the pressure falls outward",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "blast.pressure",
+                  "name": "pressure of the jet at the middle of the patch",
+                  "unit": "Pa"
+                },
+                "r": {
+                  "kind": "blast.distance",
+                  "name": "distance along the ground from under the engines",
+                  "unit": "m"
+                },
+                "y": {
+                  "kind": "launch.exhaust_gamma",
+                  "name": "ratio of the exhaust's heat capacities",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast the gas runs out along the ground from under a landing ship",
+              "outputs": {
+                "d": {
+                  "kind": "blast.gas_density",
+                  "name": "density of the gas running along the ground",
+                  "unit": "kg m-3"
+                },
+                "v": {
+                  "kind": "blast.gas_speed",
+                  "name": "speed of the gas along the ground",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.ijheatmasstransfer.2016.10.105",
+                "text": "Roberts 1963; Loureiro and Silva Freire 2016",
+                "where": "the wall jet's speed from the push of the jet"
+              }
+            },
+            "id": "sse.blast.gas_outward",
+            "inputs": [
+              {
+                "letter": "r",
+                "port": "distance"
+              },
+              {
+                "letter": "b",
+                "port": "footprint"
+              },
+              {
+                "letter": "p",
+                "port": "jet_pressure"
+              },
+              {
+                "letter": "n",
+                "port": "falloff"
+              },
+              {
+                "letter": "F",
+                "port": "thrust"
+              },
+              {
+                "letter": "U",
+                "port": "exhaust_speed"
+              },
+              {
+                "letter": "y",
+                "port": "exhaust_gamma"
+              },
+              {
+                "letter": "P",
+                "port": "air_pressure"
+              },
+              {
+                "letter": "a",
+                "port": "air_density"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "d",
+                "port": "gas_density"
+              },
+              {
+                "letter": "v",
+                "port": "gas_speed"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.3,
+                "description": "speed of a jet spreading over ground through air, over the square root of its push by the air's density and the distance",
+                "letter": "k",
+                "param": "wall_jet",
+                "range": [
+                  0.9,
+                  1.7
+                ]
+              }
+            ],
+            "references": [
+              "Roberts, L. 1963, The Action of a Hypersonic Jet on a Dust Layer, IAS Paper 63-50: a rocket's gas pressing on the ground in a vacuum and running outward along it.",
+              "Poreh, M., Tsuei, Y. G. and Cermak, J. E. 1967, Investigation of a Turbulent Radial Wall Jet, Journal of Applied Mechanics 34, 457. doi:10.1115/1.3607705",
+              "Loureiro, J. B. R. and Silva Freire, A. P. 2016, Velocity and temperature profiles, wall shear stress and heat transfer coefficient of turbulent impinging jets, International Journal of Heat and Mass Transfer 107, 846. doi:10.1016/j.ijheatmasstransfer.2016.10.105"
+            ],
+            "shown": "p(r) = p (1 + r²/(n−1)b²)^−n; v = U √(1 − x), x = (p(r)/p)^((γ−1)/γ); in air v ≤ k √(F/ρ)/r",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 0.375,
+                  "E": 0.123,
+                  "G": 0.00007,
+                  "H": 0.08,
+                  "J": 37.4,
+                  "c": 3.0,
+                  "d": 0.0002,
+                  "e": 0.0,
+                  "g": 1.6,
+                  "i": 1800.0,
+                  "k": 0.0035,
+                  "l": 0.3306,
+                  "o": 1300.0,
+                  "r": 3.0,
+                  "tolerance": 1e-6,
+                  "v": 2000.0,
+                  "z": 0.07928935698447893
+                },
+                {
+                  "A": 0.375,
+                  "E": 0.123,
+                  "G": 0.00007,
+                  "H": 0.08,
+                  "J": 37.4,
+                  "c": 3.0,
+                  "d": 0.0002,
+                  "e": 0.05,
+                  "g": 1.6,
+                  "i": 1800.0,
+                  "k": 0.0035,
+                  "l": 0.3306,
+                  "o": 1300.0,
+                  "r": 3.0,
+                  "tolerance": 1e-6,
+                  "v": 2000.0,
+                  "z": 0
+                },
+                {
+                  "A": 0.375,
+                  "E": 0.123,
+                  "G": 0.00007,
+                  "H": 0.08,
+                  "J": 37.4,
+                  "c": 3.0,
+                  "d": 1e-6,
+                  "e": 0.0,
+                  "g": 1.6,
+                  "i": 1800.0,
+                  "k": 0.0035,
+                  "l": 0.3306,
+                  "o": 1300.0,
+                  "r": 40.0,
+                  "tolerance": 1e-6,
+                  "v": 2500.0,
+                  "z": 0
+                }
+              ],
+              "explain": {
+                "curious": "On a world with no air the exhaust is so thin that it cannot blow a hole. It sandblasts: grain by grain the top is stripped off, until it reaches ground packed too hard to lift.",
+                "science": "Metzger's law: the soil lost follows the energy the gas brings to the grains, over the work to lift a grain and to free it from its neighbours. The energy is that of a smooth (laminar) layer. The share, the threshold and the packing with depth are his fits to the Apollo landings, the only ones measured; on another airless world the gravity and the grains are its own but those stay the Moon's. Run for an Apollo landing these blocks sweep 3.5 cm at the deepest and 9 t in all, against his 3 to 12 cm and 11 to 26 t."
+              },
+              "formula": "D = c * G\nR = i - (i - o) * exp(-(e / H))\nY = R * g * D + A * exp((R - o) / J)\nX = o * g * D + A\nW = l * d * v * v * v * D / (2 * r)\nz = max(0, k * (W - E * Y / X) / Y)",
+              "inputs": {
+                "A": {
+                  "kind": "model.top_hold",
+                  "name": "energy that holds each cubic metre of loose ground together at the top",
+                  "unit": "Pa"
+                },
+                "E": {
+                  "kind": "model.wear_threshold",
+                  "name": "energy flow that just starts loose ground moving",
+                  "unit": "W m-2"
+                },
+                "G": {
+                  "kind": "surface.grain_diameter",
+                  "name": "middle size of the ground's grains",
+                  "unit": "m"
+                },
+                "H": {
+                  "kind": "model.packing_depth",
+                  "name": "depth over which it packs",
+                  "unit": "m"
+                },
+                "J": {
+                  "kind": "model.hold_density",
+                  "name": "how much denser ground holds e times harder",
+                  "unit": "kg m-3"
+                },
+                "c": {
+                  "kind": "model.coarse_grain",
+                  "name": "size of the grains the gas flows round, over the middle size",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "blast.gas_density",
+                  "name": "density of the gas running along the ground",
+                  "unit": "kg m-3"
+                },
+                "e": {
+                  "kind": "blast.depth",
+                  "name": "how deep it is dug already",
+                  "unit": "m"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "pull of gravity",
+                  "unit": "m s-2"
+                },
+                "i": {
+                  "kind": "model.deep_density",
+                  "name": "density it packs to below",
+                  "unit": "kg m-3"
+                },
+                "k": {
+                  "kind": "model.wear_share",
+                  "name": "share of the energy reaching the grains that lifts them",
+                  "unit": "1"
+                },
+                "l": {
+                  "kind": "model.smooth_layer",
+                  "name": "share of the gas's energy a smooth layer hands to a grain, times the distance over the grain's size",
+                  "unit": "1"
+                },
+                "o": {
+                  "kind": "model.top_density",
+                  "name": "density of the ground at its very top",
+                  "unit": "kg m-3"
+                },
+                "r": {
+                  "kind": "blast.distance",
+                  "name": "distance along the ground from under the engines",
+                  "unit": "m"
+                },
+                "v": {
+                  "kind": "blast.gas_speed",
+                  "name": "speed of the gas along the ground",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How fast a rocket's thin gas wears loose ground away where there is no air",
+              "outputs": {
+                "z": {
+                  "kind": "blast.wear",
+                  "name": "depth of ground lost each second",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Metzger 2024, Erosion rate of lunar soil under a landing rocket",
+                "url": "https://arxiv.org/abs/2403.18583",
+                "where": "part 1, equation 1; part 2, the soil's packing"
+              }
+            },
+            "id": "sse.blast.thin_gas_wear",
+            "inputs": [
+              {
+                "letter": "d",
+                "port": "gas_density"
+              },
+              {
+                "letter": "v",
+                "port": "gas_speed"
+              },
+              {
+                "letter": "r",
+                "port": "distance"
+              },
+              {
+                "letter": "G",
+                "port": "grain_diameter"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "e",
+                "port": "dug"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "z",
+                "port": "wear"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.0035,
+                "description": "share of the energy reaching the grains that lifts them",
+                "letter": "k",
+                "param": "wear_share",
+                "range": [
+                  0.001,
+                  0.01
+                ]
+              },
+              {
+                "default": 0.123,
+                "description": "energy flow that just starts loose ground moving, W m-2",
+                "letter": "E",
+                "param": "wear_threshold",
+                "range": [
+                  0.03,
+                  0.5
+                ]
+              },
+              {
+                "default": 1300.0,
+                "description": "density of the ground at its very top, kg m-3",
+                "letter": "o",
+                "param": "top_density",
+                "range": [
+                  800.0,
+                  2000.0
+                ]
+              },
+              {
+                "default": 1800.0,
+                "description": "density it packs to below, kg m-3",
+                "letter": "i",
+                "param": "deep_density",
+                "range": [
+                  1000.0,
+                  2500.0
+                ]
+              },
+              {
+                "default": 0.08,
+                "description": "depth over which it packs, m",
+                "letter": "H",
+                "param": "packing_depth",
+                "range": [
+                  0.02,
+                  0.5
+                ]
+              },
+              {
+                "default": 0.375,
+                "description": "energy that holds each cubic metre of loose ground together at the top, Pa",
+                "letter": "A",
+                "param": "top_hold",
+                "range": [
+                  0.1,
+                  1.0
+                ]
+              },
+              {
+                "default": 37.4,
+                "description": "how much denser ground holds e times harder, kg m-3",
+                "letter": "J",
+                "param": "hold_density",
+                "range": [
+                  10.0,
+                  100.0
+                ]
+              },
+              {
+                "default": 3.0,
+                "description": "size of the grains the gas flows round, over the middle size",
+                "letter": "c",
+                "param": "coarse_grain",
+                "range": [
+                  1.0,
+                  6.0
+                ]
+              },
+              {
+                "default": 0.3306,
+                "description": "share of the gas's energy a smooth layer hands to a grain, times the distance over the grain's size",
+                "letter": "l",
+                "param": "smooth_layer",
+                "range": [
+                  0.2,
+                  0.5
+                ]
+              }
+            ],
+            "references": [
+              "Metzger, P. T. 2024, Erosion rate of lunar soil under a landing rocket, part 1: identifying the rate-limiting physics. doi:10.48550/arXiv.2403.18583",
+              "Metzger, P. T. 2024, Erosion rate of lunar soil under a landing rocket, part 2: benchmarking and predictions. doi:10.48550/arXiv.2403.18584"
+            ],
+            "shown": "ż = ε (E − E_th)/(ρ g D + α), E = 0.33 ρ v³ D/2r",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "c": 2.78,
+                  "d": 0.02,
+                  "g": 3.7,
+                  "j": 0.3,
+                  "k": 0.055,
+                  "r": 4.0,
+                  "s": 1400.0,
+                  "t": 1.4,
+                  "tolerance": 1e-6,
+                  "v": 120.0,
+                  "z": 0.000017285714285714284
+                },
+                {
+                  "c": 2.78,
+                  "d": 1.2,
+                  "g": 9.0,
+                  "j": 0.3,
+                  "k": 0.055,
+                  "r": 30.0,
+                  "s": 1600.0,
+                  "t": 0.25,
+                  "tolerance": 1e-6,
+                  "v": 60.0,
+                  "z": 0.00029682388194444433
+                },
+                {
+                  "c": 2.78,
+                  "d": 0.02,
+                  "g": 3.7,
+                  "j": 0.3,
+                  "k": 0.055,
+                  "r": 40.0,
+                  "s": 1400.0,
+                  "t": 1.4,
+                  "tolerance": 1e-6,
+                  "v": 10.0,
+                  "z": 0
+                }
+              ],
+              "explain": {
+                "curious": "Where there is air the jet makes a wind of its own, racing out across the ground. It picks up sand and dust just as a gale would, out to where it has slowed to a breeze.",
+                "science": "The sand a wind can carry past a line, over the distance it has had to pick it up in. Close in, where the gas is far faster than any wind, that is more than its drag could set moving, and the drag sets the pace: it can only hand on the push it has. The threshold is the same one the world's own dunes and dust use. For the InSight lander's push in Mars's air it moves dust out to 13 m and takes under 2 mm of ground; the dust round it was seen cleared to between 15 and 21 m, and less than a centimetre gone."
+              },
+              "formula": "u = k * v\nz = if u <= t then 0 else min(c * d / g * (u - t) * (u + t) * (u + t) / (s * r), d * u * u / (s * j * v))",
+              "inputs": {
+                "c": {
+                  "kind": "model.sand_flow",
+                  "name": "how much sand a wind over its threshold carries (Kawamura)",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "blast.gas_density",
+                  "name": "density of the gas running along the ground",
+                  "unit": "kg m-3"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "pull of gravity",
+                  "unit": "m s-2"
+                },
+                "j": {
+                  "kind": "model.grain_speed",
+                  "name": "speed the lifted grains leave with, over the gas's",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "model.wall_drag",
+                  "name": "friction speed at the ground over the speed of the gas above it",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "blast.distance",
+                  "name": "distance along the ground from under the engines",
+                  "unit": "m"
+                },
+                "s": {
+                  "kind": "ground.soil_density",
+                  "name": "density of the loose ground, its gaps included",
+                  "unit": "kg m-3"
+                },
+                "t": {
+                  "kind": "surface.threshold_friction_speed",
+                  "name": "friction speed that starts the grains moving",
+                  "unit": "m s-1"
+                },
+                "v": {
+                  "kind": "blast.gas_speed",
+                  "name": "speed of the gas along the ground",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How fast a jet blows loose ground away where there is air",
+              "outputs": {
+                "z": {
+                  "kind": "blast.wear",
+                  "name": "depth of ground lost each second",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1088/0034-4885/75/10/106901",
+                "text": "Kok et al. 2012, The physics of wind-blown sand and dust",
+                "where": "table 1, Kawamura's flux of sand"
+              }
+            },
+            "id": "sse.blast.wind_wear",
+            "inputs": [
+              {
+                "letter": "d",
+                "port": "gas_density"
+              },
+              {
+                "letter": "v",
+                "port": "gas_speed"
+              },
+              {
+                "letter": "r",
+                "port": "distance"
+              },
+              {
+                "letter": "t",
+                "port": "threshold"
+              },
+              {
+                "letter": "s",
+                "port": "soil_density"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "z",
+                "port": "wear"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.055,
+                "description": "friction speed at the ground over the speed of the gas above it",
+                "letter": "k",
+                "param": "wall_drag",
+                "range": [
+                  0.03,
+                  0.1
+                ]
+              },
+              {
+                "default": 2.78,
+                "description": "how much sand a wind over its threshold carries (Kawamura)",
+                "letter": "c",
+                "param": "sand_flow",
+                "range": [
+                  1.5,
+                  5.0
+                ]
+              },
+              {
+                "default": 0.3,
+                "description": "speed the lifted grains leave with, over the gas's",
+                "letter": "j",
+                "param": "grain_speed",
+                "range": [
+                  0.1,
+                  0.8
+                ]
+              }
+            ],
+            "references": [
+              "Kok, J. F., Parteli, E. J. R., Michaels, T. I. and Bou Karam, D. 2012, The physics of wind-blown sand and dust, Reports on Progress in Physics 75, 106901. doi:10.1088/0034-4885/75/10/106901",
+              "Loureiro, J. B. R. and Silva Freire, A. P. 2016, Velocity and temperature profiles, wall shear stress and heat transfer coefficient of turbulent impinging jets, International Journal of Heat and Mass Transfer 107, 846. doi:10.1016/j.ijheatmasstransfer.2016.10.105"
+            ],
+            "shown": "ż = min(Q/ρ_s r, ρu*²/(ρ_s c v)), Q = 2.78 (ρ/g)(u* − u*_t)(u* + u*_t)², u* = k v",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 300.0,
+                  "D": 0.6,
+                  "F": 3000.0,
+                  "G": 0.0002,
+                  "S": 0.2591666666666667,
+                  "U": 3000.0,
+                  "V": 0.40380458477112946,
+                  "b": 0.35,
+                  "c": 1.0,
+                  "g": 3.7,
+                  "h": 1.0,
+                  "i": 0.28,
+                  "j": 0.15,
+                  "k": 0.77,
+                  "m": 0.55,
+                  "o": 0.0125,
+                  "p": 7800.0,
+                  "q": 5000.0,
+                  "s": 1400.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "C": 300.0,
+                  "D": 0.6,
+                  "F": 3000.0,
+                  "G": 0.0002,
+                  "S": 0.2591666666666667,
+                  "U": 3000.0,
+                  "V": 0,
+                  "b": 1.2,
+                  "c": 1.0,
+                  "g": 3.7,
+                  "h": 1.0,
+                  "i": 0.28,
+                  "j": 0.15,
+                  "k": 0.77,
+                  "m": 0.55,
+                  "o": 0.0125,
+                  "p": 660.0,
+                  "q": 5000.0,
+                  "s": 1400.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "C": 1.5,
+                  "D": 1.0,
+                  "F": 400000.0,
+                  "G": 0.0003,
+                  "S": 0.15,
+                  "U": 3100.0,
+                  "V": 659.5091013737602,
+                  "b": 0.9,
+                  "c": 1.0,
+                  "g": 9.0,
+                  "h": 12.0,
+                  "i": 0.28,
+                  "j": 0.15,
+                  "k": 0.77,
+                  "m": 0.55,
+                  "o": 0.0125,
+                  "p": 160000.0,
+                  "q": 9000.0,
+                  "s": 1600.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "When the jet presses harder than the ground can bear, the ground gives way all at once and is flung out, leaving a steep pit. It takes thick loose soil and a narrow jet.",
+                "science": "Below the ground's bearing strength there is no pit, only wear: that is what parts the Moon's landings from Mars's. Above it, the volume follows the cratering scaling fitted to gas jets on gravel and on a sticky lunar soil stand-in, with the gas's density taken at the ground over the jet's own patch. It does not hold closely where there is air. For Tianwen-1's landing on Mars it gives a pit 0.69 m deep where 0.35 m was measured (Luo et al. 2023), and under InSight, whose twelve small pulsed engines are here spread into one jet, it gives none where pits of 0.1 m were seen. Take a depth in air as right to about a factor of two at best. A slow gas settling to a last depth is not in it."
+              },
+              "formula": "e = F / (pi * b * b * U * U)\nL = exp(ln(e / s) / 3)\nY = L * C / (e * U * U)\nZ = if Y <= 0 then 0 else exp((2 + m) / 2 * ln(Y))\nX = max(0, s / e - 1) * g * G / (U * U) * L + c * Z\nV = if p <= q then 0 else k * F / (U * s) * exp(-(3 * m / (2 + m) * ln(X)))\nS = max(j, i - o * h / D)",
+              "inputs": {
+                "C": {
+                  "kind": "blast.cohesion",
+                  "name": "how hard the ground's grains hold together",
+                  "unit": "Pa"
+                },
+                "D": {
+                  "kind": "launch.exit_width",
+                  "name": "width of one nozzle's mouth",
+                  "unit": "m"
+                },
+                "F": {
+                  "kind": "ship.thrust",
+                  "name": "push of all the engines together",
+                  "unit": "N"
+                },
+                "G": {
+                  "kind": "surface.grain_diameter",
+                  "name": "middle size of the ground's grains",
+                  "unit": "m"
+                },
+                "U": {
+                  "kind": "blast.exhaust_speed",
+                  "name": "speed of the exhaust",
+                  "unit": "m s-1"
+                },
+                "b": {
+                  "kind": "blast.footprint",
+                  "name": "radius of the patch the jet presses on",
+                  "unit": "m"
+                },
+                "c": {
+                  "kind": "model.pit_hold",
+                  "name": "how much the ground's grip holds the pit back",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "pull of gravity",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "blast.nozzle_height",
+                  "name": "height of the nozzles above the ground",
+                  "unit": "m"
+                },
+                "i": {
+                  "kind": "model.pit_steep",
+                  "name": "depth over width of a pit dug with the nozzle on the ground",
+                  "unit": "1"
+                },
+                "j": {
+                  "kind": "model.pit_flat",
+                  "name": "depth over width of a pit dug from ten nozzle widths up",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "model.pit_share",
+                  "name": "how much ground each kilogram of gas throws out",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "model.pit_power",
+                  "name": "between push (1/3) and energy (2/3): what the digging follows",
+                  "unit": "1"
+                },
+                "o": {
+                  "kind": "model.pit_flatter",
+                  "name": "how much flatter for each nozzle width higher",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "blast.pressure",
+                  "name": "pressure of the jet at the middle of the patch",
+                  "unit": "Pa"
+                },
+                "q": {
+                  "kind": "blast.bearing",
+                  "name": "most pressure the ground bears from a jet before it gives way",
+                  "unit": "Pa"
+                },
+                "s": {
+                  "kind": "ground.soil_density",
+                  "name": "density of the loose ground, its gaps included",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How fast a jet digs a pit where it presses harder than the ground can bear",
+              "outputs": {
+                "S": {
+                  "kind": "blast.pit_shape",
+                  "name": "depth of the pit over its width",
+                  "unit": "1"
+                },
+                "V": {
+                  "kind": "blast.pit_rate",
+                  "name": "ground thrown out of the pit each second",
+                  "unit": "m3 s-1"
+                }
+              },
+              "source": {
+                "text": "Ballouz et al. 2026, crater scaling relationships for gas impingement",
+                "url": "https://arxiv.org/abs/2611.16040",
+                "where": "equation 16, tables 2 and 4"
+              }
+            },
+            "id": "sse.blast.pit_growth",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "thrust"
+              },
+              {
+                "letter": "U",
+                "port": "exhaust_speed"
+              },
+              {
+                "letter": "b",
+                "port": "footprint"
+              },
+              {
+                "letter": "p",
+                "port": "jet_pressure"
+              },
+              {
+                "letter": "C",
+                "port": "cohesion"
+              },
+              {
+                "letter": "q",
+                "port": "blown_bearing"
+              },
+              {
+                "letter": "G",
+                "port": "grain_diameter"
+              },
+              {
+                "letter": "s",
+                "port": "soil_density"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "h",
+                "port": "nozzle_height"
+              },
+              {
+                "letter": "D",
+                "port": "exit_width"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "V",
+                "port": "pit_rate"
+              },
+              {
+                "letter": "S",
+                "port": "pit_shape"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.77,
+                "description": "how much ground each kilogram of gas throws out",
+                "letter": "k",
+                "param": "pit_share",
+                "range": [
+                  0.23,
+                  1.31
+                ]
+              },
+              {
+                "default": 0.55,
+                "description": "between push (1/3) and energy (2/3): what the digging follows",
+                "letter": "m",
+                "param": "pit_power",
+                "range": [
+                  0.5,
+                  0.6
+                ]
+              },
+              {
+                "default": 1.0,
+                "description": "how much the ground's grip holds the pit back",
+                "letter": "c",
+                "param": "pit_hold",
+                "range": [
+                  0.45,
+                  1.98
+                ]
+              },
+              {
+                "default": 0.28,
+                "description": "depth over width of a pit dug with the nozzle on the ground",
+                "letter": "i",
+                "param": "pit_steep",
+                "range": [
+                  0.25,
+                  0.31
+                ]
+              },
+              {
+                "default": 0.15,
+                "description": "depth over width of a pit dug from ten nozzle widths up",
+                "letter": "j",
+                "param": "pit_flat",
+                "range": [
+                  0.14,
+                  0.16
+                ]
+              },
+              {
+                "default": 0.0125,
+                "description": "how much flatter for each nozzle width higher",
+                "letter": "o",
+                "param": "pit_flatter",
+                "range": [
+                  0.005,
+                  0.02
+                ]
+              }
+            ],
+            "references": [
+              "Ballouz, R.-L. et al. 2026, Crater Scaling Relationships for Gas Impingement on Planetary Regolith. doi:10.48550/arXiv.2611.16040",
+              "Metzger, P. T., Latta, R. C., Schuler, J. M. and Immer, C. D. 2009, Craters Formed in Granular Beds by Impinging Jets of Gas, AIP Conference Proceedings 1145, 767. doi:10.1063/1.3180041",
+              "Capecelatro, J. 2022, Modeling high-speed gas-particle flows relevant to spacecraft landings, International Journal of Multiphase Flow 150, 104008. doi:10.1016/j.ijmultiphaseflow.2022.104008"
+            ],
+            "shown": "ρV̇/ṁ = K₁ [π₂π₄^−⅓ + K₂(π₄^−⅓ π_Y)^((2+μ)/2)]^(−3μ/(2+μ)) where p > q",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 0.59,
+                  "b": 1.3,
+                  "c": 0.5,
+                  "d": 0.0003,
+                  "g": 1.6,
+                  "k": 1.0,
+                  "s": 2900.0,
+                  "t": 3.0,
+                  "tolerance": 1e-6,
+                  "v": 1900.0,
+                  "w": 0.10295940052130127
+                },
+                {
+                  "a": 0.59,
+                  "b": 0.6,
+                  "c": 0.5,
+                  "d": 0.01,
+                  "g": 3.7,
+                  "k": 1.0,
+                  "s": 2800.0,
+                  "t": 2.0,
+                  "tolerance": 1e-6,
+                  "v": 1500.0,
+                  "w": 1.0849862162350912
+                },
+                {
+                  "a": 0.59,
+                  "b": 3.0,
+                  "c": 0.5,
+                  "d": 1.2,
+                  "g": 9.0,
+                  "k": 1.0,
+                  "s": 2700.0,
+                  "t": 4.0,
+                  "tolerance": 1e-6,
+                  "v": 60.0,
+                  "w": 0.09373534197365298
+                }
+              ],
+              "explain": {
+                "curious": "The blast sweeps gravel and small stones aside like leaves. A big stone has more weight for its face, so past a certain width it only gets its dust blown off and stays where it is.",
+                "science": "A stone goes when the gas's drag beats the friction under it and has time to carry it clear of the patch under the jet. Half its face is taken as buried. Stones shield each other, and a stone set deep in hard ground holds better than this; both make the real swept patch a little smaller."
+              },
+              "formula": "N = g * sin(a) / sqrt(1 - sin(a) * sin(a))\nw = if t <= 0 then 0 else 3 / 4 * c * k * d * v * v / (s * (N + 2 * b / (t * t)))",
+              "inputs": {
+                "a": {
+                  "kind": "blast.repose",
+                  "name": "steepest slope loose ground stands at, radians",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "blast.footprint",
+                  "name": "radius of the patch the jet presses on",
+                  "unit": "m"
+                },
+                "c": {
+                  "kind": "model.stone_shown",
+                  "name": "share of a stone's face that stands clear of the ground",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "blast.gas_density",
+                  "name": "density of the gas running along the ground",
+                  "unit": "kg m-3"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "pull of gravity",
+                  "unit": "m s-2"
+                },
+                "k": {
+                  "kind": "model.stone_drag",
+                  "name": "drag of a stone over the push of the gas on its face",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "material.density",
+                  "name": "density of the stones",
+                  "unit": "kg m-3"
+                },
+                "t": {
+                  "kind": "blast.time",
+                  "name": "how long the jet blows on it",
+                  "unit": "s"
+                },
+                "v": {
+                  "kind": "blast.gas_speed",
+                  "name": "speed of the gas along the ground",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "The widest loose stone a landing ship's jet rolls away",
+              "outputs": {
+                "w": {
+                  "kind": "blast.stone",
+                  "name": "width of the widest loose stone rolled away",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1088/0034-4885/75/10/106901",
+                "text": "Kok et al. 2012, The physics of wind-blown sand and dust",
+                "where": "section 2.1, the forces that start a grain moving"
+              }
+            },
+            "id": "sse.blast.stone_moved",
+            "inputs": [
+              {
+                "letter": "d",
+                "port": "gas_density"
+              },
+              {
+                "letter": "v",
+                "port": "gas_speed"
+              },
+              {
+                "letter": "t",
+                "port": "time"
+              },
+              {
+                "letter": "b",
+                "port": "footprint"
+              },
+              {
+                "letter": "s",
+                "port": "stone_density"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "a",
+                "port": "repose"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "stone"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.0,
+                "description": "drag of a stone over the push of the gas on its face",
+                "letter": "k",
+                "param": "stone_drag",
+                "range": [
+                  0.5,
+                  2.0
+                ]
+              },
+              {
+                "default": 0.5,
+                "description": "share of a stone's face that stands clear of the ground",
+                "letter": "c",
+                "param": "stone_shown",
+                "range": [
+                  0.1,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Kok, J. F., Parteli, E. J. R., Michaels, T. I. and Bou Karam, D. 2012, The physics of wind-blown sand and dust, Reports on Progress in Physics 75, 106901. doi:10.1088/0034-4885/75/10/106901",
+              "Capecelatro, J. 2022, Modeling high-speed gas-particle flows relevant to spacecraft landings, International Journal of Multiphase Flow 150, 104008. doi:10.1016/j.ijmultiphaseflow.2022.104008"
+            ],
+            "shown": "w = ¾ c C_d ρv²/(ρ_r (g tan φ + 2b/t²))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 0.9,
+                  "Q": 23000.0,
+                  "g": 1.6,
+                  "k": 0.1,
+                  "l": 0.3,
+                  "m": 1800.0,
+                  "q": 6000.0,
+                  "tolerance": 1e-6,
+                  "v": 0.8,
+                  "z": 0.14169147200778137
+                },
+                {
+                  "B": 0.4,
+                  "Q": 50000.0,
+                  "g": 3.7,
+                  "k": 0.1,
+                  "l": 0.2,
+                  "m": 3000.0,
+                  "q": 3000.0,
+                  "tolerance": 1e-6,
+                  "v": 1.5,
+                  "z": 3.553320454061468
+                },
+                {
+                  "B": 0.8,
+                  "Q": 140000.0,
+                  "g": 9.0,
+                  "k": 0.1,
+                  "l": 0.3,
+                  "m": 900.0,
+                  "q": 20000.0,
+                  "tolerance": 1e-6,
+                  "v": 0.0,
+                  "z": 0.06445775195221762
+                }
+              ],
+              "explain": {
+                "curious": "A ship's feet press dents into soft ground, deeper for a heavy ship, a small foot or a hard landing. The dents stay when it leaves.",
+                "science": "The ground first gives in proportion, by about a tenth of the foot's width as it reaches what it can bear, and past that the foot goes down until the ship is stopped. What stops it is work: the legs giving under the most the ground presses back with, and the ground pressing harder on the foot the deeper it goes. Together they take up the ship's speed and its weight's fall. The legs and the ground share it, so a ship with short legs sinks further, but never as if its legs were all it had to stop in. Checked against Apollo 12's four feet, 2.5 to 10 cm deep."
+              },
+              "formula": "w = 4 * m * g / (pi * B * B)\ne = 2 * m * v * v / (pi * B * B)\nb = Q * l + q - w\nc = max(0, e + (w - q) * l)\nd = (sqrt(b * b + 2 * Q * c) - b) / Q\nz = k * B * min(1, (w + e / l) / q) + d",
+              "inputs": {
+                "B": {
+                  "kind": "blast.width",
+                  "name": "width of the foot",
+                  "unit": "m"
+                },
+                "Q": {
+                  "kind": "blast.bearing_gain",
+                  "name": "how much more it bears for each metre deeper",
+                  "unit": "Pa m-1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "pull of gravity",
+                  "unit": "m s-2"
+                },
+                "k": {
+                  "kind": "model.settling",
+                  "name": "how far a footing settles, in its own widths, as the ground is about to give way",
+                  "unit": "1"
+                },
+                "l": {
+                  "kind": "blast.leg_give",
+                  "name": "how far the legs give as they take the weight",
+                  "unit": "m"
+                },
+                "m": {
+                  "kind": "blast.mass",
+                  "name": "mass of the ship on this foot",
+                  "unit": "kg"
+                },
+                "q": {
+                  "kind": "blast.bearing",
+                  "name": "most pressure the ground bears before it gives way",
+                  "unit": "Pa"
+                },
+                "v": {
+                  "kind": "blast.touchdown_speed",
+                  "name": "speed down as it touches",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How far a landing ship's foot sinks in",
+              "outputs": {
+                "z": {
+                  "kind": "blast.depth",
+                  "name": "how deep the foot sinks",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1061/JSFEAQ.0001846",
+                "text": "Terzaghi 1943, Theoretical Soil Mechanics; Vesic 1973",
+                "where": "settlement as a footing reaches its bearing capacity"
+              }
+            },
+            "id": "sse.blast.foot_sinks",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "mass_on_foot"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "v",
+                "port": "touchdown_speed"
+              },
+              {
+                "letter": "l",
+                "port": "leg_give"
+              },
+              {
+                "letter": "B",
+                "port": "foot_width"
+              },
+              {
+                "letter": "q",
+                "port": "bearing"
+              },
+              {
+                "letter": "Q",
+                "port": "deeper"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "z",
+                "port": "sunk"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.1,
+                "description": "how far a footing settles, in its own widths, as the ground is about to give way",
+                "letter": "k",
+                "param": "settling",
+                "range": [
+                  0.03,
+                  0.2
+                ]
+              }
+            ],
+            "references": [
+              "Terzaghi, K. 1943, Theoretical Soil Mechanics, Wiley: the bearing capacity of ground under a footing, and the weaker local failure of loose soil. doi:10.1002/9780470172766",
+              "Vesic, A. S. 1973, Analysis of ultimate loads of shallow foundations, Journal of the Soil Mechanics and Foundations Division 99, 45. doi:10.1061/JSFEAQ.0001846",
+              "Scott, R. F., Carrier, W. D., Costes, N. C. and Mitchell, J. K. 1971, Apollo 12 soil mechanics investigation, Geotechnique 21, 1: the lander's feet sank 2.5 to 5 cm, one of them 10 cm. doi:10.1680/geot.1971.21.1.1"
+            ],
+            "shown": "(q + Q z) l + q z + Q z²/2 = ½ m v²/A + (m g/A)(l + z), and k B min(1, P/q) more",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "blast",
+        "format": "sse.formulas/1"
       }
     ],
     "quantity_kinds": [
@@ -99955,6 +101685,342 @@
           0
         ],
         "id": "binary.transfer_rate",
+        "range": null
+      },
+      {
+        "description": "most pressure the ground bears before it gives way",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.bearing",
+        "range": null
+      },
+      {
+        "description": "how much more it bears for each metre deeper",
+        "dim": [
+          -2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.bearing_gain",
+        "range": null
+      },
+      {
+        "description": "how hard the ground's grains hold together",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.cohesion",
+        "range": null
+      },
+      {
+        "description": "depth below the ground as it was",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.depth",
+        "range": null
+      },
+      {
+        "description": "distance along the ground from under the engines",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.distance",
+        "range": null
+      },
+      {
+        "description": "how far the engines stand from the middle, 0 for one",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.engine_ring",
+        "range": null
+      },
+      {
+        "description": "speed of the exhaust",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.exhaust_speed",
+        "range": null
+      },
+      {
+        "description": "how fast the pressure falls outward",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.falloff",
+        "range": null
+      },
+      {
+        "description": "radius of the patch the jet presses on",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.footprint",
+        "range": null
+      },
+      {
+        "description": "density of the gas running along the ground",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.gas_density",
+        "range": null
+      },
+      {
+        "description": "speed of the gas along the ground",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.gas_speed",
+        "range": null
+      },
+      {
+        "description": "how far the legs give as they take the weight",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.leg_give",
+        "range": null
+      },
+      {
+        "description": "mass of the ship on this foot",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.mass",
+        "range": null
+      },
+      {
+        "description": "height of the nozzles above the ground",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.nozzle_height",
+        "range": null
+      },
+      {
+        "description": "ground thrown out of the pit each second",
+        "dim": [
+          3,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.pit_rate",
+        "range": null
+      },
+      {
+        "description": "depth of the pit over its width",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.pit_shape",
+        "range": null
+      },
+      {
+        "description": "pressure of the jet at the middle of the patch",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.pressure",
+        "range": null
+      },
+      {
+        "description": "steepest slope loose ground stands at, radians",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.repose",
+        "range": null
+      },
+      {
+        "description": "how far the wind has carried the fine dust away, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.sorted_share",
+        "range": null
+      },
+      {
+        "description": "width of the widest loose stone rolled away",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.stone",
+        "range": null
+      },
+      {
+        "description": "how long the jet blows on it",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.time",
+        "range": null
+      },
+      {
+        "description": "speed down as it touches",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.touchdown_speed",
+        "range": null
+      },
+      {
+        "description": "depth of ground lost each second",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.wear",
+        "range": null
+      },
+      {
+        "description": "width of what presses on the ground",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "blast.width",
         "range": null
       },
       {
@@ -107193,6 +109259,20 @@
           0
         ],
         "id": "ground.relief_share",
+        "range": null
+      },
+      {
+        "description": "density of the loose ground, its gaps included",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ground.soil_density",
         "range": null
       },
       {

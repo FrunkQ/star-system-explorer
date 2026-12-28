@@ -2,7 +2,7 @@
 // players, and one change as one Undo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bowed, commitGroundwork, damSays, damShape, floodSays, GROUNDWORK, groundworkBack, lakeSide, madeGround, oneWork, nextGroundworkId, rockSays, spotSays, toolShape, type Dam, type Groundwork } from "../src/groundworks.ts";
+import { bowed, commitGroundwork, commitGroundworks, LANDING_MARK, damSays, damShape, floodSays, GROUNDWORK, groundworkBack, lakeSide, madeGround, oneWork, nextGroundworkId, rockSays, spotSays, toolShape, type Dam, type Groundwork } from "../src/groundworks.ts";
 import { redoEdit, undoEdit } from "../src/edit.ts";
 import type { AppliedEdit, Workspace } from "../src/view.ts";
 import type { ViewSession } from "../src/session.ts";
@@ -106,6 +106,21 @@ test("a pit's benches are one work: one mark on the map, said once, and undone w
   await redoEdit(session, ws as unknown as Workspace);
   assert.deepEqual(sent.slice(4), ["restore", "ground-1 made", "ground-2 made"]);
   assert.equal(ws.redo.length, 1);
+});
+
+test("a landing's mark is several works written at once, and one Undo takes them all away; one that was refused is not among them", async () => {
+  const sent: string[] = [];
+  const session = {
+    send: async (i: { ask?: { id: string; withdraw?: boolean } }) => (sent.push(`${i.ask!.id} ${i.ask!.withdraw ? "gone" : "made"}`), i.ask!.id === "ground-1" ? { status: "refused", reason: "no" } : { status: "applied", event_id: `e${sent.length}` }),
+  } as unknown as ViewSession;
+  const ws = { undo: [] as AppliedEdit[], redo: [] as AppliedEdit[], noteApplied: (e: AppliedEdit, as = "edit") => void (as === "undo" ? ws.redo : ws.undo).push(e) };
+  const drafts = ["ground-1", "ground-2", "ground-3"].map((id) => ({ world: "w/body:1", id, shape: toolShape("dig", [p(1, 2, 30)], 40, 5)!, kind: LANDING_MARK }));
+  assert.deepEqual((await commitGroundworks(session, ws, drafts, 5000)).map((d) => d.id), ["ground-2", "ground-3"]);
+  assert.deepEqual(ws.undo.map((e) => !!e.joined), [false, true]);
+  sent.length = 0;
+  await undoEdit(session, ws as unknown as Workspace);
+  assert.deepEqual(sent, ["ground-3 gone", "ground-2 gone"]);
+  assert.equal(ws.undo.length, 0);
 });
 
 /** A straight wall 200 m long running north on the equator of a world 6000 km in radius, its lake to the east. */

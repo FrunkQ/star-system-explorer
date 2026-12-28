@@ -249,6 +249,14 @@ export function glowOver(ga: GroundAir, glow: number, sun_z: number, eye_z: numb
 /** Cloud is white: metered as grey it comes out grey, so it is given the stop a photographer gives snow (fudge register, WX1-deck). */
 const WHITE_GIVEN = 2;
 
+/** A rocket high in the sun, as whoever films it meters it (fudge register, LP3-film): white paint in full daylight, given
+ * the stop white is given, and half the reading once it is over the thick air, where sky and ground say little of it. */
+export function hullSeen(ga: GroundAir, sun_z: number, eye_z: number): { L: number; share: number } | null {
+  const t = Math.min(1, Math.max(0, (eye_z - 2000) / 10000));
+  const share = 0.5 * t * t * (3 - 2 * t);
+  return share > 0 ? { L: (0.8 * lightAt(ga, sun_z, eye_z)[1]) / Math.PI / WHITE_GIVEN, share } : null;
+}
+
 /**
  * The deck as the meter sees it: how much of a look it hides, and its brightness as gpu-weather.ts draws it, in green.
  * From above, its tops. From under it, its underside over the share of light that comes through, since `deckExposure`

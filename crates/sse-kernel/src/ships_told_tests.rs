@@ -237,6 +237,52 @@ fn a_ship_at_a_secret_world_is_told_by_what_is_known_round_it() {
     assert!(!w.contains("Earth") && !w.contains(&earth), "{w}");
 }
 
+/// One hopping between two bases there says nothing of the places, the way over or that it hops at all.
+#[test]
+fn a_ship_hopping_on_a_secret_world_is_told_by_what_is_known_round_it() {
+    let (mut k, earth) = table();
+    let mars = world(&mut k, "Mars");
+    let (hopper, t) = ("u:home/sys:sol/construct:hopper", now());
+    done(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":t,"edits":[
+            {"address":hopper,"field":"name","value":"Hopper"},
+            {"address":hopper,"field":"construct.mass","value":1.1e5}]}),
+        "authored",
+    );
+    done(
+        &mut k,
+        json!({"op":"log_flight","construct":hopper,"at_s":t,"piece":{"from_s":t,"to_s":t+600,"mark":"authored",
+            "state":{"kind":"hop","body":mars,"lat_deg":1.0,"lon_deg":2.0,"to_lat_deg":1.0,"to_lon_deg":5.0,
+                "path":[[0,0,0],[300,0.5,9000],[600,1,0]]}}}),
+        "flight_logged",
+    );
+    for who in [CREW, SPIES] {
+        knows(&mut k, who, hopper, "known");
+    }
+    knows(&mut k, CREW, &mars, "gm_only");
+    knows(&mut k, SPIES, &mars, "known");
+    let spies = told(&mut k, SPIES, t + 300);
+    assert_eq!(ship(&spies, hopper)["kind"], "hop", "{spies}");
+    assert_eq!(ship(&spies, hopper)["hop"]["height_m"], 9000.0, "{spies}");
+    let crew = told(&mut k, CREW, t + 300);
+    let f = ship(&crew, hopper);
+    assert_eq!(f["kind"], "orbit", "{f}");
+    assert_eq!(f["with"], "star", "{f}");
+    let w = crew.to_string();
+    for secret in [
+        "Mars",
+        mars.as_str(),
+        "hop\"",
+        "hopping",
+        "lat_deg",
+        "progress",
+    ] {
+        assert!(!w.contains(secret), "{secret}: {w}");
+    }
+    assert_eq!(ship(&crew, FERRY)["with"], earth.as_str(), "{crew}");
+}
+
 /// What they know is read as of now, as their screen's own scene is, whatever date they look at.
 #[test]
 fn a_look_back_is_told_by_what_is_known_today() {

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildOfPlan, builtModel, builtPoint, covers, faceShare, footprint, lampPoint, levellest, lifted, standBuilt, type BuildRecipe, type Patch, type BuiltModel, type BuiltThing } from "../src/index.ts";
+import { buildOfPlan, builtModel, builtPoint, covers, faceShare, footprint, lampPoint, levellest, lifted, standBuilt, Library, readLooks, type BuildRecipe, type Patch, type BuiltModel, type BuiltThing } from "../src/index.ts";
 import { roomOutline } from "../src/room-pieces.ts";
 import { sidesFor } from "../src/ship-mesh.ts";
 import { liftOf, RAMP_MOST } from "../src/ground-levels.ts";
@@ -90,6 +90,31 @@ test("a winged craft by itself lies on its belly, and on its launcher it points 
   assert.ok(Math.abs(builtPoint(s, [0, 0, down.bounds[0][2]])[2] - 5) < 1e-9, "its lowest point on the ground");
   const up = standBuilt(thing(of("for-all-mankind-parts", "fan.for-all-mankind-parts.space-shuttle-stack")), () => 5);
   assert.ok(up.axes[0][2] > 0.99, "upright on its pad");
+});
+
+test("a craft on landing legs stands on its pads: none in the ground, three of them on it", () => {
+  const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8"));
+  const craft = read("store-packs/spaceflight-parts/pack.json").provides.other;
+  const held = ["parts", "rockets", "craft-parts"].flatMap((f) => read(`store-packs/spaceflight-parts/builds/${f}.json`).parts);
+  const forms = new Library(readLooks(read("packs/base-ships/pack.json").provides.other));
+  const m = builtModel(craft.designs.find((x: { id: string }) => x.id === "apollo-lm").made.build, { ...palette, parts: [...palette.parts, ...held] }, {}, 28, { forms })!;
+  assert.equal(m.feet?.length, 4);
+  // Pad to pad, the lunar module's legs reach 9.4 m to their outer edges (NASA photograph AS11-40-5927).
+  for (const p of m.feet!) assert.ok(Math.abs(Math.hypot(...p) - 4.55) < 0.15, `a pad ${Math.hypot(...p)} m out`);
+  // Legs that are parts of their own stand where their form's pads are, not where the plain leg under it ends.
+  const fam = read("store-packs/for-all-mankind-parts/pack.json").provides.other;
+  const lsam = builtModel(fam.designs.find((x: { id: string }) => x.id.endsWith(".lsam")).made.build, { ...palette, parts: [...palette.parts, ...held, ...(fam.palette ?? fam).parts] }, {}, 28, { forms })!;
+  assert.equal(lsam.feet?.length, 4);
+  for (const p of lsam.feet!) assert.ok(Math.hypot(...p) > 6, `a pad ${Math.hypot(...p)} m out`);
+  // Rolling ground, a quarter metre up and down within the craft's own reach.
+  const ground = (x: number, y: number) => 0.25 * Math.sin(x / 2) * Math.cos(y / 3) + x / 20;
+  const s = standBuilt(thing(m), ground);
+  const over = m.feet!.map((p) => {
+    const at = builtPoint(s, [m.bounds[0][0], ...p]);
+    return at[2] - ground(at[0], at[1]);
+  }).sort((a, b) => a - b);
+  assert.ok(over[0]! > -0.02, `no pad in the ground: ${over}`);
+  assert.ok(over[2]! < 0.02, `three on it: ${over}`);
 });
 
 test("a dome among a base's rooms stands on its own made ground on a slope, clear of the land and not left up with the rest", () => {
