@@ -77,6 +77,7 @@ export * from "./whole-body.ts";
 export * from "./picture-clock.ts";
 export * from "./picture-time.ts";
 export * from "./clock.ts";
+export * from "./player-system.ts";
 export * from "./present.ts";
 export * from "./settle.ts";
 export * from "./sky-store.ts";
@@ -194,6 +195,8 @@ export { flightLines, LOG_RANK, shipLog, writerWords } from "./constructs.ts";
 export type { ConstructTemplate, Created, KeptChange, ShipLogEntry, RecordRead } from "./constructs.ts";
 export { navShipOf, partyLander, voyageStart, tanksWords, systemOfPlace, withPartyChoice, partyShipNow, PARTY_CHOICE } from "./party.ts";
 export type { PartyShip } from "./party.ts";
+export { navFor, sumsAskOf } from "./party-nav.ts";
+export { flightInLog, whereShipIs, type WhereDoor } from "./flight-kept.ts";
 export { campaignSecond, flightClock, flightOf, tanksLeft, voyageLegs, voyageEnd_s, flightNow, nextStopLeg, stageWords, placeAt, flyParty, partyFlying, cancelFlying, type FlightDoor, type ChartedLeg } from "./flight.ts";
 export { spanWords, daySpanWords, whenWords } from "./span.ts";
 export type { Flight, FlightLeg, FlightEnd, FlightNow, Stage } from "./flight.ts";
@@ -357,7 +360,7 @@ export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } f
 // FR1: the fact table (each stored name's SI unit, shape and stability), for words and units on screen.
 export { factRow, FACTS, FACT_FAMILIES } from "../../contracts/src/generated/facts.ts";
 export type { FactRow as FactTableRow, FactName, FactShape as FactTableShape, FactStability } from "../../contracts/src/generated/facts.ts";
-export { SHIP_DESIGN_FORMAT, STATE_FIELD, craftStateOf, changeProgress, stateName, letsGo, stateIdOf, statesFor, designById, stateWay, type StateWay, turns, spinSection, GRAVITIES, type ShipSpin, type ShipSection, type ShipState, type CraftState, designRefOf, aboardOf, packShipDesigns, packDesigns, packGroups, designIdOf, type ShipDesign, type ShipAboard, type KeptDesign, type ShipDesignAbout } from "./ship-design.ts";
+export { SHIP_DESIGN_FORMAT, STATE_FIELD, craftStateOf, changeProgress, stateName, letsGo, stateIdOf, statesFor, designById, stateWay, type StateWay, turns, spinSection, GRAVITIES, type ShipSpin, type ShipSection, type ShipState, type CraftState, designRefOf, aboardOf, packShipDesigns, shipDesignsHere, packDesigns, packGroups, designIdOf, type ShipDesign, type ShipAboard, type KeptDesign, type ShipDesignAbout } from "./ship-design.ts";
 export type { PartSkin, ShipSums, ShipSumsAsk, ShipStateSums, ShipSpinSums, ShipSumsRecord, ShipNeeds, ShipDrive, ShipTankNeed, ShipTotals, ShipLegs, ShipSensor, ShipInstrument, MassFrom, Gap as ShipGap, DriveJet } from "./ship-sums.ts";
 export { SAMPLE_UNIVERSE, universeIdOf, freshSeed, mintUniverse, checkUniverse, reroot, universeOfSave, type UniverseIdentity } from "./universe-id.ts";
 export { missionOf, type Mission, type MissionFact, type HeldRead } from "./mission.ts";

@@ -233,6 +233,8 @@ mod ship_states;
 mod ship_sums;
 #[cfg(test)]
 mod ship_sums_tests;
+#[cfg(test)]
+mod ships_told_tests;
 mod sky;
 mod sky_deaths;
 mod sky_nebulae;

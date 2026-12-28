@@ -1418,6 +1418,13 @@
     const day = b ? daylightOf(b) : null;
     return day ? starLuxAtTop(daylightFlux(day), day.t_k) : 0;
   };
+  // The light a craft at a world is in. A player may not know the star's own size: its light is then taken as the Sun's,
+  // never as none (the frame's words say so).
+  const starR_m = $derived(byId(root)?.radius_m ?? constant("R_sun"));
+  const craftLux = (b: Body3D | undefined, id: string) => {
+    const d_m = Math.hypot(...(ships?.now.ships.find((x) => x.construct === id)?.r_m ?? [0, 0, 0]));
+    return luxAt(b) || (d_m > 0 ? starLuxAtTop(daylightFlux({ t_k: starK, r_m: starR_m, d_m }), starK) : 0);
+  };
   // This view's linear units for one cd/m² of light given off (a dying star's shell): worlds are lit by a star of
   // strength 3 whatever it truly is, so 3 stands for the lux at the world the camera is set for. The auroras' scale too.
   const perNit = $derived.by(() => {
@@ -1859,8 +1866,10 @@
           ...(craftsShow && !mag ? { builts: craftsDrawn() } : {}),
           // The shared finish (VP1). While the star draws its own glow (SG1's sprite) the eye's glare stays off, so
           // the star is not glared twice; the glow moves onto the finish when the star is drawn at its real brightness.
+          // Beside a craft it stays off as well where the star has not been read, as on a player's screen (no sprite is
+          // drawn then), in the bands where it would be: its engines and lamps look there as on the game master's.
           finish: {
-            glare: halo === null,
+            glare: halo === null && !(visited && !star && !mag && trueBand === "visible"),
             ...(hot && !mag ? { soft: infraredSoft() } : {}),
             ...(keyed ? { mapped: true } : exposure !== 1 ? { exposure } : {}),
           },
@@ -1908,11 +1917,11 @@
     const luxOut = (r: Vec3) => starLuxAtTop(daylightFlux({ t_k: starK, r_m: b.radius_m!, d_m: Math.hypot(...r) }), starK);
     // In infrared each is as warm as the light it takes in makes it, and its world's own heat is part of that.
     const heatAt = (r: Vec3) => {
-      if (!hot || !star?.radius_m) return null;
+      if (!hot) return null;
       const d_m = own ? Math.hypot(...r) : away;
-      return d_m > 0 ? { star_k: starK, full_w_m2: daylightFlux({ t_k: starK, r_m: star.radius_m, d_m }), world_w_m2: constant("sigma_SB") * (b.t_k ?? 0) ** 4, ...(heatColours ? {} : { grey: true }) } : null;
+      return d_m > 0 ? { star_k: starK, full_w_m2: daylightFlux({ t_k: starK, r_m: starR_m, d_m }), world_w_m2: constant("sigma_SB") * (b.t_k ?? 0) ** 4, ...(heatColours ? {} : { grey: true }) } : null;
     };
-    const things = here.flatMap((c) => craftDrawn(c, { heat: heatAt(c.near.r_m), eye: cam.eye, per_m: perM, radius_m: b.radius_m!, sun: own ? null : l, star_rad, albedo, lux: own ? luxOut(c.near.r_m) : luxAt(b), t_s, turned_s, calm: reducedMotion(), faces: craftFaces }) ?? []);
+    const things = here.flatMap((c) => craftDrawn(c, { heat: heatAt(c.near.r_m), eye: cam.eye, per_m: perM, radius_m: b.radius_m!, sun: own ? null : l, star_rad, albedo, lux: own ? luxOut(c.near.r_m) : craftLux(b, here[0]!.id), t_s, turned_s, calm: reducedMotion(), faces: craftFaces }) ?? []);
     return { things, world: { rel: relOf(b.id), radius: centreR } };
   }
 

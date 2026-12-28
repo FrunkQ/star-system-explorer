@@ -331,6 +331,12 @@ export interface PlayerContext {
   mark?(subject: import("./player-scene.ts").PlayerSubject): Mark;
   /** The landing the table is watching now (landing.ts `LandingShow`, as the GM sent it), or null. Read it in an effect: it changes. */
   landing?(): import("./landing.ts").LandingShow | null;
+  /**
+   * The system this screen is at, set out for the picture the game master's chart draws (system-chart SystemPicture):
+   * what this seat's own kernel answers for its own audience, at the campaign's date. Null while it is being read.
+   * Absent on a sealed seat, which has no kernel, and where the page offers none: the part draws its plain picture.
+   */
+  picture?(): { ctx: ViewContext; scene: SystemScene; /** The worlds whose faces it may draw. */ faces: ReadonlySet<string>; /** The device is on its lightest settings: the plain 3D picture, not True. */ light: boolean } | null;
   /** This seat's own reads of that landing's world (granted for it alone). Absent on a sealed seat, which has no kernel. */
   ground?: import("./landing.ts").LandingGround;
   /** Which of the part's own controls the screen has on (AT13); absent: every declared control is on. Read with `controlOn`. */

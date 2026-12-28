@@ -33,7 +33,7 @@ export interface Share {
   /** Send one seat a place, or turn its screens off (Looks 4D seat rows); null puts it back with the table. */
   showSeat(id: string, s: Shown | null): void;
   /** The campaign's now for the players' screens, and its date in the campaign's calendar. */
-  setClock(yr: number, words?: string): void;
+  setClock(yr: number, words?: string, told?: import("../../ui-contract/src/index.ts").TableClock): void;
   /** V10: add a seat with its own audience; a fog-of-war audience's starting view is chronicled at once. */
   addSeat(o: Parameters<typeof addSeat>[1]): Promise<string | null>;
   removeSeat(id: string): void;
@@ -277,9 +277,9 @@ export async function createShare(session: Session, opening: { universe: { id: s
         return boardSend(release(b, `role:${id}`), `role:${id}`, place);
       });
     },
-    setClock(yr: number, words?: string) {
+    setClock(yr: number, words?: string, told?: import("../../ui-contract/src/index.ts").TableClock) {
       clock = yr;
-      host.setState({ clock_yr: yr, ...(words !== undefined ? { clock_words: words } : {}) });
+      host.setState({ clock_yr: yr, ...(words !== undefined ? { clock_words: words } : {}), ...(told ? { clock: told } : {}) });
       sealed.forEach((x) => x.host.setClock(yr));
     },
     async addSeat(o) {

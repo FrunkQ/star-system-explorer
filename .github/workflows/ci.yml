@@ -299,6 +299,8 @@ jobs:
       - run: node tests/ui/ship-states.e2e.mjs --screens ui-screens/ship-states
       # Ships attached to one another and let go (AT1), from a ship's card.
       - run: node tests/ui/attach-ships.e2e.mjs --screens ui-screens/attach-ships
+      # The players see those ships in their own 3D view (P3D1), as they know them.
+      - run: node tests/ui/players-ships.e2e.mjs --screens ui-screens/players-ships
       # The game master destroys a ship (DS1): a count stopped, one run out, undone, and a hull giving way.
       - run: node tests/ui/destroy-ship.e2e.mjs --screens ui-screens/destroy-ship
       # The star chooser (PR 615): pick a star for a new system.
