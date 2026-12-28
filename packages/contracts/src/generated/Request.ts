@@ -629,7 +629,13 @@ accel_g?: number, writer?: string, at_s: bigint, fixture?: string, nav?: unknown
 /**
  * Say what the change would do (for cancel: `does` and `risk`) and write nothing.
  */
-dry_run?: boolean, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_figures", construct: string, at_s: bigint, ship?: unknown, light_to?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_now", construct: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "ships_at", at_s: bigint, audience?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "hold_flights", source: string, system?: string, logs: unknown[], public?: boolean, 
+dry_run?: boolean, 
+/**
+ * The ship as held when the flight began (a NAV ship or template, as `flight_figures` takes): a cancel under
+ * way keeps what its burns have used, by the rocket law at its exhaust speed, and `tanks` in the reply says
+ * what is left. Without it the split is even by change of speed, and a tank the record never set is left alone.
+ */
+ship?: unknown, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_figures", construct: string, at_s: bigint, ship?: unknown, light_to?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_now", construct: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "ships_at", at_s: bigint, audience?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "hold_flights", source: string, system?: string, logs: unknown[], public?: boolean, 
 /**
  * What the logs' dates count from: `"origin"` (default, universe
  * seconds) or `"present"` (seconds from the universe's present, as
@@ -795,7 +801,13 @@ part?: number, } | { "op": "sky_glow", position_pc?: [number, number, number], t
  * so a long picture read is asked as eight short ones and laid end
  * to end. The whole-sky figures are the part's.
  */
-part?: number, } | { "op": "plan_voyage", from: string, to?: string, home?: string, ship: unknown, minimise?: string, visited?: Array<string>, known_fuel?: { [key in string]: Array<string> }, sensed_fuel?: { [key in string]: number }, surveyed?: Array<string>, gambles?: boolean, 
+part?: number, } | { "op": "plan_voyage", from: string, 
+/**
+ * Between the stars only: the ship drifts here (`{at_pc, v_km_s}`, as `flight_now` gives them) and starts
+ * from there instead of `from`, which is then the star the search is centred on. It stops, turns and goes,
+ * or carries on where it already heads for the star; the first leg's `from` is empty and it keeps `leaves`.
+ */
+drift?: { at_pc: [number, number, number]; v_km_s?: [number, number, number] }, to?: string, home?: string, ship: unknown, minimise?: string, visited?: Array<string>, known_fuel?: { [key in string]: Array<string> }, sensed_fuel?: { [key in string]: number }, surveyed?: Array<string>, gambles?: boolean, 
 /**
  * In-system voyages (part 3b): give one of a NAV `fixture`, an
  * inline `nav` system or an adopted `system` (read at `at_s`, with

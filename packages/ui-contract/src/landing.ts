@@ -185,6 +185,8 @@ export interface LandingWorld {
   /** The air's optics (renderer `Air`) as the GM's kernel read them; null when the world has none. */
   air: { rayleigh_m: [number, number, number]; scale_height_m: number; density_m3: number; mean_molar_mass: number; zenith_depth: [number, number, number]; unknown_gases: string[]; unknown_share: number } | null;
   star_k: number;
+  /** What the star's own air lets out of its glow, where that is not all of it. */
+  star_left?: import("./light.ts").LightLeft;
   /** The star's angular radius from the world, in radians. */
   sun_radius: number;
   tilt_deg: number;

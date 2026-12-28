@@ -1664,7 +1664,7 @@
   // so the coma is drawn at least three of the nucleus's drawn radii round it (fudge register, COMET-coma).
   const cometLooks = $derived.by(() => {
     if (!isTrue || !lay || centreId !== root) return [];
-    const starRgb = hexLinear(thermalColour(starK));
+    const starRgb = hexLinear(thermalColour(starK, bodies.find((b) => b.parent === null)?.light_left));
     const out: { name: string; act: CometActivity; coma: { key: string; strength: number; rgb: [number, number, number]; radius: number; at: [number, number, number] }; dots: { points: [number, number, number][]; colour: string; glow: number; size: number }[] }[] = [];
     for (const b of lay.placed) {
       const act = b.small?.activity;

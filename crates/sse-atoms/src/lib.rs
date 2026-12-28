@@ -15,6 +15,7 @@ pub mod formulas;
 pub mod heat;
 pub mod hurley;
 pub mod inertia;
+mod kind_notes;
 pub mod layers;
 pub mod light;
 pub mod loops;
@@ -30,6 +31,7 @@ pub mod star;
 mod was;
 pub mod water;
 
+pub use kind_notes::kind_note;
 use sse_core::{Dimension, QuantityKind};
 use sse_flow::AtomRegistry;
 use std::collections::BTreeMap;
@@ -86,7 +88,8 @@ pub fn registry() -> AtomRegistry {
 }
 
 /// Descriptions of every quantity kind the atoms' ports use. A port kind
-/// missing here fails `every_port_kind_is_described`.
+/// missing here fails `every_port_kind_is_described`. Shipped code asks
+/// `kind_note`: the browser kernel leaves this table out.
 pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("gravity.gravitational_radius", "GM/c², the length every strong-gravity distance scales with (m)"),
     ("gravity.spin", "a black hole's spin a = Jc/GM², 0 to 1; signed where the direction of an orbit or ray matters"),
@@ -401,7 +404,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
         "body.surface_magnetic_field",
         "equatorial dipole magnetic field at the body's surface",
     ),
-    ("body.magnetic_moment", "magnetic dipole moment of the body"),
     ("body.age", "time since the body formed"),
     (
         "inheritance.k40_rel",
@@ -528,10 +530,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ocean.solvent_mole_fraction", "the solvent's share of all the particles in a liquid, each ion of a salt counted"),
     ("material.melting_point", "temperature at which a pure substance's solid melts"),
     ("material.molar_heat_of_fusion", "heat to melt one mole of a substance at its melting point"),
-    (
-        "layer.thickness",
-        "thickness of a layer, or depth within it",
-    ),
     ("layer.top_temperature", "temperature at the top of a layer"),
     (
         "layer.base_temperature",
@@ -637,6 +635,20 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("remnant.hydrogen_layer_mass", "mass of the hydrogen a white dwarf keeps on top of its helium"),
     ("remnant.settling_time", "time an element takes to sink out of a white dwarf's outer mixed layer"),
     ("remnant.mixed_mass", "mass of a white dwarf's outer mixed layer (its convection zone, or the layer above where the light leaves)"),
+    ("gas.ion_weight_ratio", "statistical weight of an ion over its atom's"),
+    ("gas.electron_density", "free electrons in each cubic metre of a gas"),
+    ("gas.dissociation_energy", "energy to break a molecule in two"),
+    ("gas.reduced_mass", "reduced mass of a molecule's two parts"),
+    ("gas.parts_weight", "open states of a molecule's two parts, multiplied together"),
+    ("gas.molecule_partition", "open states of a molecule at a temperature (its partition function)"),
+    ("gas.dissociation_constant", "density at which a molecule's breaking and joining balance"),
+    ("gas.atom_share", "share of a gas's atoms that are of one kind"),
+    ("gas.molecule_share", "share of a gas's particles that are one molecule"),
+    ("gas.free_atom_share", "share of a gas's particles that are single atoms of one kind"),
+    ("gas.particles_left", "particles left for each atom there was, once some have paired"),
+    ("gas.electron_pressure", "pressure of a gas's free electrons"),
+    ("gas.electrons_per_atom", "free electrons for each particle of a gas"),
+    ("gas.ionised_share", "share of an element's atoms that are ions"),
     ("atmosphere.mean_opacity", "mean opacity of the gas where a star's light leaves"),
     ("atmosphere.particle_mass", "mean mass of one particle of a gas"),
     ("atmosphere.photosphere_pressure", "pressure where a star's light leaves (optical depth two thirds)"),
@@ -1176,7 +1188,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("feed.thick_luminosity", "light of a thick disc and its wind (W)"),
     ("light.neighbour_luminosity", "a neighbour's light heading toward a surface (W)"),
     ("light.neighbour_distance", "distance from a surface to a bright neighbour (m)"),
-    ("light.incidence_cosine", "cosine of the angle light strikes a surface at, from straight down"),
     ("outflow.shock_light", "light a jet's shocks give off"),
     ("fog.heat_power", "heat a craft must shed at one temperature"),
     ("fog.radiator_temperature", "temperature a craft's waste heat leaves at"),
@@ -1389,6 +1400,16 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("flight.ballistic_coefficient", "a craft's mass over its drag area"),
     ("flight.speed_left", "speed a craft has left after the air below it"),
     ("flight.steady_fall", "speed at which drag holds a falling craft steady"),
+    // Steady burns from a drift (VS2).
+    ("flight.miss", "how far off a ship would be if it only drifted"),
+    ("flight.speed_change", "change of speed a course asks for, along one direction"),
+    ("flight.flight_time", "time a flight takes"),
+    ("flight.push", "steady push of a drive along one direction"),
+    ("flight.speed_along", "speed of a craft along one direction"),
+    ("flight.time_since", "time since a push started"),
+    ("flight.way", "distance a craft moves along one direction"),
+    ("flight.proper_speed", "way covered per second of the craft's own clock, in light speeds"),
+    ("flight.ship_time", "time aboard a craft"),
     // The climb from a pad to orbit (track LP).
     ("launch.air_pressure", "pressure of the air around the nozzle"),
     ("launch.air_heat_capacity", "heat to warm a kilogram of the air by one kelvin at steady pressure"),
@@ -1681,6 +1702,17 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("planet.insolation_earths", "starlight on a world, against Earth's today"),
     // RB6: formation's laws moved out of Rust (collisions, leftovers, early life, classic Accrete).
     ("belt.size_slope", "how steeply numbers climb toward small sizes"),
+    // RB6b: secular orbit change
+    ("secular.angle", "an angle, in radians"),
+    ("secular.lost", "one when no orbit is left, zero otherwise"),
+    ("secular.near_ratio", "the inner orbit over the outer one"),
+    ("secular.rate", "how fast an orbit slowly turns, in radians a year"),
+    ("secular.weight", "how much a world counts in the sum of angular momentum"),
+    ("secular.x", "an orbit's stretch as Poincare's x, 0 for a circle"),
+    ("secular.x_squared", "an orbit's stretch, counted so that angular momentum adds up: the square of Poincare's x, 0 for a circle and 2 for a fall to the star"),
+    ("secular.y", "an orbit's tilt as Poincare's y, 0 for a flat one"),
+    ("secular.y_squared", "an orbit's tilt, counted so that angular momentum adds up: the square of Poincare's y"),
+    ("secular.years", "a time, in years"),
     ("weather.torn", "1 when a band's shear tears an eddy apart, 0 when it holds a steady shape"),
     ("weather.deck_pressure", "pressure inside a cloud deck (Pa)"),
     ("weather.deck_thickness", "a cloud deck's thickness (m)"),
@@ -1703,7 +1735,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("weather.deck_scale_heights", "a cloud deck's thickness in pressure scale heights"),
     ("weather.overturn_rate", "how fast air rising and sinking through a cloud deck replaces it (s⁻¹)"),
     // P1: giants' cloud decks from their gas mix (formulas/weather.json).
-    ("atmosphere.skin_temperature", "temperature of the thin air above a giant's clouds, where it stops cooling with height (K)"),
+    ("atmosphere.skin_temperature", "temperature of the thin air above the weather, where it stops cooling with height (K)"),
     ("atmosphere.kappa", "the air's gas constant over its heat capacity, R / c_p: how fast rising air cools"),
     ("model.sedimentation_efficiency", "how fast a cloud's particles fall against how fast the air mixes them (f_sed)"),
     ("weather.eddy_diffusivity", "how fast rising heat mixes the air up and down (m²/s)"),

@@ -208,28 +208,7 @@ crates/sse-formation/src/growth.rs::grow
 crates/sse-formation/src/leftovers.rs::leftovers
 crates/sse-formation/src/lifeline.rs::new
 crates/sse-formation/src/pins.rs::solve
-crates/sse-formation/src/secular.rs::advance owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::build owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::canonical owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::evolve owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::grid_table owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::jacobi owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::laplace owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::lerp owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::pair_reach owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::reach owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::ring_on_ecc owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::ring_on_tilt owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::ring_potential owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::ring_terms owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::self_table owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::shares owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::tilt_reach owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::x_of_e owed RB6 2026-12-15
-crates/sse-formation/src/violent.rs::hill
-crates/sse-formation/src/violent.rs::stir
 crates/sse-formation/src/violent.rs::upheave
-crates/sse-formation/src/violent.rs::v_esc_earth
 crates/sse-formation/src/violent.rs::v_kep
 crates/sse-formation/src/violent.rs::v_kep_1au
 crates/sse-gravity/src/bend.rs::b_crit
@@ -400,7 +379,6 @@ crates/sse-nav/src/flightplan.rs::pass_pair
 crates/sse-nav/src/flightplan.rs::solve_leg
 crates/sse-nav/src/flightplan.rs::spiral_at
 crates/sse-nav/src/flightplan.rs::spiral_sweep
-crates/sse-nav/src/flightplan.rs::torch_shape
 crates/sse-nav/src/ftl.rs::home_days
 crates/sse-nav/src/ftl.rs::lagrange
 crates/sse-nav/src/ftl.rs::norm
@@ -426,13 +404,12 @@ crates/sse-nav/src/sky.rs::window
 crates/sse-nav/src/voyage.rs::dist
 crates/sse-nav/src/voyage.rs::escape_m_s
 crates/sse-nav/src/voyage.rs::flight
-crates/sse-nav/src/voyage.rs::jump_limit_days
+crates/sse-nav/src/voyage.rs::gravity_radius_m
 crates/sse-nav/src/voyage.rs::odds
 crates/sse-nav/src/voyage.rs::parking_m
 crates/sse-nebula/src/lib.rs::planetary_fade_radius_m
 crates/sse-nebula/src/lib.rs::remnant_fades_after
 crates/sse-nebula/src/lib.rs::unit_vector
-crates/sse-nebula/src/lib.rs::white_dwarf_radius_m
 crates/sse-nebula/src/sky.rs::gather_lines
 crates/sse-nebula/src/sky.rs::region_seen
 crates/sse-nebula/src/sky.rs::seen
@@ -788,6 +765,7 @@ crates/sse-formation/src/history.rs plumbing 1 grew 2026-12-27: a straight line 
 crates/sse-formation/src/leftovers.rs plumbing 4 grew 2026-12-27: adding up the size law's weights (the weight is a block), and one object's draws
 crates/sse-formation/src/lifeline.rs plumbing 1 grew 2026-12-27: a bisection on the luminosity block
 crates/sse-formation/src/pins.rs plumbing 1 grew 2026-12-27: how near a world is to a pin, no law of nature
+crates/sse-formation/src/secular.rs plumbing 4 grew 2026-12-27: RB6b, reading a table, a kept table and its grid, solving a matrix, and a size and a direction as two parts
 crates/sse-formation/src/spectral.rs plumbing 3 grew 2026-12-27: reading the class table, and an even grid of samples
 crates/sse-formation/src/violent.rs plumbing 8 grew 2026-12-27: the books of an impact and a near miss (momentum and energy kept), even draws turned into angles, a solver for a pair of orbits
 crates/sse-kernel/src/cosmos.rs plumbing 7 grew 2026-12-27: clock to whole seconds; the laws are blocks
@@ -802,6 +780,7 @@ crates/sse-nav/src/breakup.rs plumbing 1 grew 2026-12-27: DS1, the push at which
 crates/sse-nav/src/build.rs plumbing 1
 crates/sse-nav/src/descent.rs plumbing 3 grew 2026-12-27: how a craft rides rough air: a round face's width, the band it is in, units; its laws are four sse.flight blocks. The way in from orbit: the angle of an ellipse
 crates/sse-nav/src/pair.rs plumbing 3 grew 2026-12-27: turning a way about a line, and where two doors and a taut line put two craft (geometry); the momentum, the rate and the pull are blocks
+crates/sse-nav/src/star_burns.rs plumbing 2 grew 2026-12-27: a speed written as a share of light's or as way covered per second aboard, there and back; the burns are blocks
 crates/sse-record/src/groundlay.rs plumbing 4 grew 2026-12-27: geometry of a dug or filled shape: a unit vector, a place as a direction, the cap round a line, the distance to it
 crates/sse-sky/src/glow.rs plumbing 1
 crates/sse-surface/src/atlas.rs plumbing 1 grew 2026-12-27: picks the swells a cell can hold and hands the land to the river valleys
@@ -818,6 +797,7 @@ crates/sse-surface/src/streaks.rs plumbing 1
 crates/sse-surface/src/valleys.rs plumbing 8 grew 2026-12-27: walks the channels step by step and turns the cross-section between the numbers block sse.surface.river_valley gives
 crates/sse-surface/src/weathering.rs plumbing 1
 crates/sse-time/src/pair.rs plumbing 4
+crates/sse-time/src/white_dwarf.rs plumbing 3 grew 2026-12-27: finds the pressure where the opacity and the pressure agree by halving a bracket, and reads rows of the sheet for the scattering block and for hydrogen's pairing; every law it runs is a block
 crates/sse-trigger/src/stand.rs plumbing 2 grew 2026-12-27: turning a point about a line, and the turn between two ways (geometry); the rates are blocks
 crates/sse-weather/src/aloft.rs plumbing 5 grew 2026-12-27: UR8, one more: the pressure at a height, by halving the span; the 4 before (PR 1367) step up the air column, read between its steps, halve a span, add up a height; the laws are blocks
 crates/sse-weather/src/barriers.rs plumbing 1 grew 2026-12-27: RB6w, finds where a giant's zonal wind turns with latitude; the wind is its block

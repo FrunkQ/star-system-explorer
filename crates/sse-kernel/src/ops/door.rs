@@ -273,6 +273,8 @@ impl Kernel {
                 // out, held with this physics so every reader of a system
                 // finds them.
                 crate::world_chains::hold(&stack, &flows, &ms, &facts_named);
+                // ND2: the flow a star's colour is worked out by, the same way.
+                crate::star_light::hold(&stack, &flows);
                 // SD1: every block the door reads parses, and no by-id
                 // thing is redefined without `replaces`.
                 let refused = crate::settings_door::refusals(&physics, &ms);
@@ -728,7 +730,8 @@ impl Kernel {
                             })
                             .collect()
                     },
-                    kernel_direct: sse_climate::stages::is_kernel_flow(id),
+                    kernel_direct: sse_climate::stages::is_kernel_flow(id)
+                        || id == sse_formation::stages::SYSTEM_FORMATION_FLOW,
                     ran: thing.as_deref().map_or_else(Vec::new, |t| {
                         starts::last_ran(&self.physics, id, t)
                             .into_iter()

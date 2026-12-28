@@ -245,9 +245,9 @@ SO_TEMPLATES = [
     construct("so_watch_beacon", "site", "Watch beacon", "a League listening post and starlane marker on a cold world",
               facts={"construct.crew_max": 30.0}),
     construct("so_lancer", "ship", "Household lancer", "a Crown warship, fast and proud",
-              facts={"construct.mass": 4.0e7, "construct.length": 320.0, "construct.crew_max": 300.0}, tags=("so.military", "so.fictional_drive")),
+              facts={"construct.mass": 4.0e7, "construct.length": 320.0, "construct.crew_max": 300.0, "construct.nav_ship": "so.lancer"}, tags=("so.military", "so.fictional_drive")),
     construct("so_lane_trader", "ship", "Lane trader", "a League merchantman that runs the starlanes",
-              facts={"construct.mass": 1.5e7, "construct.cargo_capacity": 8000000.0, "construct.crew_max": 40.0}, tags=("so.fictional_drive",)),
+              facts={"construct.mass": 1.5e7, "construct.cargo_capacity": 8000000.0, "construct.crew_max": 40.0, "construct.nav_ship": "so.lane-trader"}, tags=("so.fictional_drive",)),
 ]
 SO_RULES = [
     {"id": "so.label.throne-world.v1", "tag": "so.label.throne-world", "applies_to": ["body"], "when": all_of(ROCK, TEMPERATE, around_a_star())},
@@ -277,6 +277,34 @@ SO_LENSES = [lens("so.politics", "Meridian Reach: who holds what",
                   ["name", "dressing.faction", "dressing.where", "construct.crew_max"])]
 
 
+# The Reach's faster-than-light rule and the ships that run on it (YD16: the
+# universe owns the rule, a ship's drive only its own numbers). The drive's
+# rating is its speed in light speeds. Every figure is this setting's own.
+SO_FTL = [{
+    "id": "so.starlane", "name": "Starlane drive", "family": "formula",
+    "start": [{"kind": "clear_of", "multiple": 20.0, "of": "diameter", "bodies": {"which": "every"}}],
+    "end": [{"kind": "clear_of", "multiple": 20.0, "of": "diameter", "bodies": {"which": "every"}}],
+    "crew": "awake; the clocks aboard and at home agree",
+    "duration": {"form": "formula", "times_light": 1.0, "power": 1.0},
+    "stopping": "drops_out", "exit_speed": "kept", "cost": "hydrogen by the parsec",
+    "messages": {"by": "ships"}, "fictional": True,
+}]
+
+
+def so_ship(name, dry_t, accel_g, times_light, fuel_t_per_pc, tank_t, about):
+    return {"name": name, "accel_g": accel_g, "sustained": True, "exhaust_km_s": 3000.0,
+            "dry_t": dry_t, "wet_t": round(dry_t * 1.05, 3), "fuels": ["deuterium"], "refuel": ["docking", "scoop", "ice processor"],
+            "ftl": {"rule": "so.starlane", "rating": times_light, "fuel_t_per_pc": fuel_t_per_pc, "tank_t": tank_t, "fuel": "hydrogen", "about": about}}
+
+
+SO_SHIPS = {
+    "so.lane-trader": so_ship("Lane trader", 15000.0, 1.0, 100.0, 150.0, 900.0,
+                              "a starlane drive (fictional): 100 times light, 6 parsecs on a tank"),
+    "so.lancer": so_ship("Household lancer", 40000.0, 3.0, 300.0, 600.0, 4800.0,
+                         "a starlane drive (fictional): 300 times light, 8 parsecs on a tank"),
+}
+
+
 def write(rel, doc):
     out = ROOT / rel
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -290,8 +318,14 @@ write("packs/near-future/pack.json", pack(
     "A generic near-future hard science fiction setting: fusion drives and no faster-than-light travel, a treaty government on the "
     "inner worlds, fuel combines at the giants, and independent crews staking claims on the cold rocks.",
     NF, NF_GROUPS, NF_TAGS, NF_TEMPLATES, NF_RULES, NF_DRESSING, NF_LENSES, False))
-write("packs/space-opera/pack.json", pack(
+SPACE_OPERA = pack(
     "sse.space-opera", "The Meridian Reach",
     "An original space opera setting: an old crown, a league of merchant republics and a syndicate in the shadows, joined by starlane "
     "drives that are a setting rule, not physics (marked fictional).",
-    "so", SO_GROUPS, SO_TAGS, SO_TEMPLATES, SO_RULES, SO_DRESSING, SO_LENSES, True))
+    "so", SO_GROUPS, SO_TAGS, SO_TEMPLATES, SO_RULES, SO_DRESSING, SO_LENSES, True)
+SPACE_OPERA["provides"]["other"]["ftl_rules"] = SO_FTL
+SPACE_OPERA["provides"]["other"]["nav_ships"] = {
+    "about": "The Reach's starships for voyages. Their drives run on the starlane rule, which is this setting's, not physics.",
+    "ships": SO_SHIPS,
+}
+write("packs/space-opera/pack.json", SPACE_OPERA)

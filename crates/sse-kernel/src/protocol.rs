@@ -5,6 +5,7 @@
 //! Wire form is JSON text at the worker boundary (ADR 0003). Requests carry
 //! `"op"`, responses carry `"type"`.
 
+use crate::op_read::{arg_description, compiled_note, description, read_arg, BadRequest};
 use serde::{Deserialize, Serialize};
 use sse_op_table::OpTable;
 use std::collections::BTreeMap;
@@ -144,7 +145,8 @@ pub struct OpDef {
     /// `branches`, `jobs`, `session`. Empty for a read.
     pub touches: &'static [&'static str],
     /// What the op does, for the GM and for callers: its variant's `///`
-    /// comment.
+    /// comment. Read it through `op_read::description`: the browser kernel
+    /// leaves the text out of the table (`compiled_note`).
     pub doc: &'static str,
     /// Whether outside callers may rely on its name and shape: `settled`,
     /// `settling` (may still change) or `internal` (the app's own).
@@ -179,7 +181,7 @@ pub struct ArgDef {
     pub api: &'static str,
     /// A request may leave it out (`Option`, or `#[serde(default)]`).
     pub optional: bool,
-    /// Its `///` comment, if any.
+    /// Its `///` comment, if any (`op_read::arg_description` reads it).
     pub doc: &'static str,
     /// `universe` (whole seconds from the origin) or `from_parent` (seconds
     /// from its parent's date) when it is a date.
@@ -322,7 +324,7 @@ impl From<&OpDef> for OpInfo {
             reads: d.reads,
             needs: d.needs.into(),
             answers: d.answers.iter().map(|a| (*a).into()).collect(),
-            doc: d.doc.into(),
+            doc: description(d).into(),
             door: d.door.map(Into::into),
             writes_when: d.writes_when.map(Into::into),
             stability: d.stability.into(),
@@ -336,7 +338,7 @@ impl From<&OpDef> for OpInfo {
                     name: a.name.into(),
                     ty: a.api.into(),
                     optional: a.optional,
-                    doc: a.doc.into(),
+                    doc: arg_description(d, a).into(),
                     date: a.date.map(Into::into),
                     dates: a.dates.iter().map(|x| (*x).into()).collect(),
                 })
@@ -4882,6 +4884,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         dry_run: Option<bool>,
+        /// The ship as held when the flight began (a NAV ship or template, as `flight_figures` takes): a cancel under
+        /// way keeps what its burns have used, by the rocket law at its exhaust speed, and `tanks` in the reply says
+        /// what is left. Without it the split is even by change of speed, and a tank the record never set is left alone.
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        ship: Option<crate::nav::ShipArg>,
         #[serde(default)]
         #[ts(optional)]
         writer: Option<String>,
@@ -6308,6 +6316,15 @@ pub enum Request {
     )]
     PlanVoyage {
         from: String,
+        /// Between the stars only: the ship drifts here (`{at_pc, v_km_s}`, as `flight_now` gives them) and starts
+        /// from there instead of `from`, which is then the star the search is centred on. It stops, turns and goes,
+        /// or carries on where it already heads for the star; the first leg's `from` is empty and it keeps `leaves`.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ at_pc: [number, number, number]; v_km_s?: [number, number, number] }"
+        )]
+        drift: Option<sse_nav::star_burns::StarDrift>,
         #[serde(default)]
         #[ts(optional)]
         to: Option<String>,

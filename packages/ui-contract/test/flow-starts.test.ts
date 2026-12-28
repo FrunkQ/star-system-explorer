@@ -17,7 +17,7 @@ const root = new URL("../../../", import.meta.url);
 const json = (p: string) => JSON.parse(readFileSync(new URL(p, root), "utf8"));
 const scene: SystemScene = json("packages/shell/src/documents/kestrel.scene.json");
 const doc: DerivationDoc = json("packages/shell/src/documents/derivations.base.json");
-const packs = ["base-physics", "base-reference", "base-climate", "base-light"].map((p) => json(`packs/${p}/pack.json`));
+const packs = ["base-physics", "base-reference", "base-climate", "base-formation", "base-light"].map((p) => json(`packs/${p}/pack.json`));
 const TARN = "u:kestrel/sys:1/body:3";
 const BULK = "sse.base.planet-bulk";
 

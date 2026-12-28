@@ -25,14 +25,17 @@ mkdir -p dist/harness
 cp -r packages/shell/dist/. dist/
 cp -r tests/harness/. dist/harness/
 rm -f dist/harness/run-node.mjs dist/harness/run-browsers.mjs dist/harness/bench.mjs
+# The check page tests the site's own kernel, the very file players get, not a second copy of it.
+cmp dist/kernel/sse_wasm_bg.wasm dist/harness/pkg/kernel/sse_wasm_bg.wasm
+rm -rf dist/harness/pkg/kernel
+sed -i.bak 's#data-kernel="./pkg/kernel/"#data-kernel="../kernel/"#' dist/harness/index.html && rm dist/harness/index.html.bak
+grep -q 'data-kernel="../kernel/"' dist/harness/index.html
 # The fudge register and the build rulings as one readable page each, from main's row files (scripts/registers.py).
 node scripts/build-registers.mjs dist
 # BP1: the kernel's built-in files carry their content hash in their names, so they never change: cache them for
 # ever. Their index (builtin/index.json) keeps the host's default, checked on each visit, so pack updates arrive.
 cat > dist/_headers <<'HEADERS'
 /kernel/builtin/files/*
-  Cache-Control: public, max-age=31536000, immutable
-/harness/pkg/builtin/files/*
   Cache-Control: public, max-age=31536000, immutable
 HEADERS
 # The content security policy and two safety headers for every page and worker (scripts/site-csp.mjs, one source

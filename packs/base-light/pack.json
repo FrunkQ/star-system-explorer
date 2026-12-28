@@ -1282,6 +1282,440 @@
             }
           }
         ]
+      },
+      {
+        "format": "sse.flow/1",
+        "id": "sse.base-light.surface-colour",
+        "version": "0.1.0",
+        "hook": "body.surface_light",
+        "inputs": [
+          {
+            "name": "temperature",
+            "kind": "star.effective_temperature"
+          },
+          {
+            "name": "pressure",
+            "kind": "atmosphere.photosphere_pressure"
+          },
+          {
+            "name": "density",
+            "kind": "atmosphere.photosphere_density"
+          },
+          {
+            "name": "gravity",
+            "kind": "body.surface_gravity"
+          },
+          {
+            "name": "makeup",
+            "kind": "atmosphere.makeup",
+            "shape": "record"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "waves",
+            "atom": "sse.eye.wavelengths"
+          },
+          {
+            "id": "h",
+            "atom": "sse.reference.lookup",
+            "config": {
+              "what": "constants/h",
+              "property": ""
+            }
+          },
+          {
+            "id": "c",
+            "atom": "sse.reference.lookup",
+            "config": {
+              "what": "constants/c",
+              "property": ""
+            }
+          },
+          {
+            "id": "k",
+            "atom": "sse.reference.lookup",
+            "config": {
+              "what": "constants/k_B",
+              "property": ""
+            }
+          },
+          {
+            "id": "largest",
+            "atom": "sse.model.number",
+            "config": {
+              "name": "Largest exponent kept",
+              "value": 700,
+              "unit": "1",
+              "grade": "assumed",
+              "kind": "model.number",
+              "range": [
+                100,
+                700
+              ],
+              "source": {
+                "text": "IEEE 754-2019, IEEE Standard for Floating-Point Arithmetic: past this the light is near the smallest number a computer holds, so it is written as none",
+                "where": "a choice of this block",
+                "doi": "10.1109/IEEESTD.2019.8766229"
+              }
+            }
+          },
+          {
+            "id": "glow",
+            "atom": "sse.math.equation",
+            "config": {
+              "name": "Light a warm surface gives at each wavelength",
+              "formula": "x = h * c / (lambda * k * T)\nl2 = lambda * lambda\nB = if x > xmax then 0 else 2 * h * c * c / (l2 * l2 * lambda) / expm1(x)",
+              "inputs": {
+                "lambda": {
+                  "kind": "light.wavelength",
+                  "unit": "m",
+                  "list": true,
+                  "name": "wavelength"
+                },
+                "T": {
+                  "kind": "star.effective_temperature",
+                  "unit": "K",
+                  "name": "surface temperature"
+                },
+                "h": {
+                  "kind": "constant.h",
+                  "unit": "J s",
+                  "name": "Planck constant"
+                },
+                "c": {
+                  "kind": "constant.c",
+                  "unit": "m s-1",
+                  "name": "speed of light"
+                },
+                "k": {
+                  "kind": "constant.k_B",
+                  "unit": "J K-1",
+                  "name": "Boltzmann constant"
+                },
+                "xmax": {
+                  "kind": "model.number",
+                  "unit": "1",
+                  "name": "largest exponent kept"
+                }
+              },
+              "outputs": {
+                "B": {
+                  "kind": "light.spectral_radiance",
+                  "unit": "W m-3"
+                }
+              },
+              "source": {
+                "text": "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley",
+                "doi": "10.1002/9783527618170",
+                "where": "eq. 1.52 (Planck's law, by wavelength)"
+              },
+              "explain": {
+                "curious": "How brightly a hot surface glows at each colour. Hotter is bluer.",
+                "science": "Planck's law for a black body, per unit of wavelength and solid angle. A real star's own light differs from it by what its gas takes away."
+              },
+              "examples": [
+                {
+                  "lambda": [
+                    1,
+                    0.5
+                  ],
+                  "T": 1,
+                  "h": 1,
+                  "c": 1,
+                  "k": 1,
+                  "xmax": 700,
+                  "B": [
+                    1.163953413738653,
+                    10.017129135978601
+                  ],
+                  "tolerance": 1e-09
+                }
+              ]
+            }
+          },
+          {
+            "id": "crowd",
+            "atom": "sse.math.equation",
+            "config": {
+              "name": "How crowded the gas is where the light leaves",
+              "formula": "n = P / (k * T)",
+              "inputs": {
+                "P": {
+                  "kind": "atmosphere.photosphere_pressure",
+                  "unit": "Pa",
+                  "name": "pressure where the light leaves"
+                },
+                "T": {
+                  "kind": "star.effective_temperature",
+                  "unit": "K",
+                  "name": "surface temperature"
+                },
+                "k": {
+                  "kind": "constant.k_B",
+                  "unit": "J K-1",
+                  "name": "Boltzmann constant"
+                }
+              },
+              "outputs": {
+                "n": {
+                  "kind": "gas.partner_density",
+                  "unit": "m-3"
+                }
+              },
+              "source": {
+                "text": "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley",
+                "doi": "10.1002/9783527618170",
+                "where": "the ideal gas law"
+              },
+              "explain": {
+                "curious": "How many particles share each cubic metre of the gas the light comes out of.",
+                "science": "The ideal gas law. Cool helium at white dwarf densities is no longer ideal, and holds fewer."
+              },
+              "examples": [
+                {
+                  "P": 100,
+                  "T": 10,
+                  "k": 2,
+                  "n": 5,
+                  "tolerance": 1e-09
+                }
+              ]
+            }
+          },
+          {
+            "id": "deep",
+            "atom": "sse.math.equation",
+            "config": {
+              "name": "Depth of gas the light crosses on its way out",
+              "formula": "H = P / (d * g)",
+              "inputs": {
+                "P": {
+                  "kind": "atmosphere.photosphere_pressure",
+                  "unit": "Pa",
+                  "name": "pressure where the light leaves"
+                },
+                "d": {
+                  "kind": "atmosphere.photosphere_density",
+                  "unit": "kg m-3",
+                  "name": "density where the light leaves"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "unit": "m s-2",
+                  "name": "surface gravity"
+                }
+              },
+              "outputs": {
+                "H": {
+                  "kind": "gas.path_length",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley",
+                "doi": "10.1002/9783527618170",
+                "where": "hydrostatic balance: the pressure is the weight of the gas above"
+              },
+              "explain": {
+                "curious": "How far up the gas above the glowing surface reaches. On a white dwarf it is no taller than a house or a hill.",
+                "science": "The pressure scale height: the gas above weighs what the pressure says, and at this density it would stand this deep."
+              },
+              "examples": [
+                {
+                  "P": 100,
+                  "d": 2,
+                  "g": 10,
+                  "H": 5,
+                  "tolerance": 1e-09
+                }
+              ]
+            }
+          },
+          {
+            "id": "air",
+            "atom": "sse.gas.layer"
+          },
+          {
+            "id": "seen",
+            "atom": "sse.eye.colour"
+          }
+        ],
+        "wires": [
+          {
+            "from": "waves.wavelengths",
+            "to": "glow.lambda"
+          },
+          {
+            "from": "in.temperature",
+            "to": "glow.T"
+          },
+          {
+            "from": "h.value",
+            "to": "glow.h"
+          },
+          {
+            "from": "c.value",
+            "to": "glow.c"
+          },
+          {
+            "from": "k.value",
+            "to": "glow.k"
+          },
+          {
+            "from": "largest.value",
+            "to": "glow.xmax"
+          },
+          {
+            "from": "in.pressure",
+            "to": "crowd.P"
+          },
+          {
+            "from": "in.temperature",
+            "to": "crowd.T"
+          },
+          {
+            "from": "k.value",
+            "to": "crowd.k"
+          },
+          {
+            "from": "in.pressure",
+            "to": "deep.P"
+          },
+          {
+            "from": "in.density",
+            "to": "deep.d"
+          },
+          {
+            "from": "in.gravity",
+            "to": "deep.g"
+          },
+          {
+            "from": "in.makeup",
+            "to": "air.makeup"
+          },
+          {
+            "from": "in.temperature",
+            "to": "air.temperature"
+          },
+          {
+            "from": "crowd.n",
+            "to": "air.particles"
+          },
+          {
+            "from": "deep.H",
+            "to": "air.depth"
+          },
+          {
+            "from": "glow.B",
+            "to": "seen.light"
+          }
+        ],
+        "publishes": [
+          {
+            "kind": "light.surface_red",
+            "from": "seen.red"
+          },
+          {
+            "kind": "light.surface_green",
+            "from": "seen.green"
+          },
+          {
+            "kind": "light.surface_blue",
+            "from": "seen.blue"
+          },
+          {
+            "kind": "gas.partner_density",
+            "from": "crowd.n"
+          },
+          {
+            "kind": "gas.path_length",
+            "from": "deep.H"
+          }
+        ],
+        "tests": [],
+        "starts": [
+          {
+            "at": "light.asked",
+            "when": {
+              "if": "range",
+              "field": "atmosphere.photosphere_pressure",
+              "above": 0
+            }
+          }
+        ]
+      }
+    ],
+    "quantity_kinds": [
+      {
+        "id": "atmosphere.makeup",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "range": null,
+        "description": "what a gas is made of: the share of its particles that each gas is, by the data sheet's name for it"
+      },
+      {
+        "id": "gas.path_length",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "range": null,
+        "description": "how far through a gas the light goes"
+      },
+      {
+        "id": "light.surface_red",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "range": null,
+        "description": "how much red a surface's light looks to have on a screen, beside its strongest colour as 1"
+      },
+      {
+        "id": "light.surface_green",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "range": null,
+        "description": "how much green a surface's light looks to have on a screen, beside its strongest colour as 1"
+      },
+      {
+        "id": "light.surface_blue",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "range": null,
+        "description": "how much blue a surface's light looks to have on a screen, beside its strongest colour as 1"
       }
     ]
   }

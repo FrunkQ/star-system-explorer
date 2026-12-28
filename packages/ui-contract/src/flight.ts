@@ -10,6 +10,7 @@ import { constant } from "./sheet.ts";
 import { sincePresent } from "./present.ts";
 import { FUEL_FIELDS, KG_PER_T, type FuelTank } from "./manifest.ts";
 import { spanWords } from "./span.ts";
+import { riskWord } from "./flight-computer.ts";
 
 const DAY_S = constant("day");
 
@@ -44,7 +45,7 @@ export interface FlightLeg {
   leave_s: number;
   /** The arrival. */
   to_s: number;
-  /** The course flown (hohmann, lambert, torch, spiral, flyby) or the means between stars (jump, flight). */
+  /** The course flown (hohmann, lambert, torch, spiral, flyby) or the means between stars (jump, ftl, link, flight). */
   course: string;
   /** What the leg leaves in each tank on arrival (kept kind to tonnes), as the kernel kept it. */
   tanks?: Record<string, number>;
@@ -117,14 +118,14 @@ export interface ChartedLeg {
 
 /**
  * The legs of a charted voyage as `commit_flight` takes them, back to back from its departure: a leg between the stars
- * (a jump or a flight) keeps its own numbers; one inside a system is a planned course the kernel solves.
+ * (faster than light, along a link, or a flight) keeps its own numbers; one inside a system is a planned course the kernel solves.
  */
 export function voyageLegs(plan: { depart_s?: number; voyage: { legs: readonly ChartedLeg[] } | null }, depart_s: number, tanks: readonly FuelTank[] = []): Json[] {
   const out: Json[] = [];
   let t = Math.round(plan.depart_s ?? depart_s);
   for (const l of plan.voyage?.legs ?? []) {
     const end = t + Math.max(1, Math.round(l.home_days * DAY_S));
-    const between = l.means === "jump" || l.means === "flight";
+    const between = ["jump", "ftl", "link", "flight"].includes(l.means ?? "");
     const state: Json = between ? { kind: "between_stars", leg: l as unknown as Json } : { kind: "course", course: { kind: "planned", course: l as unknown as Json } };
     out.push({ from_s: t, to_s: end, state, mark: "planned", tanks: tanksLeft(l, tanks) });
     t = end;
@@ -158,7 +159,8 @@ export interface FlightNow {
  */
 export function flightNow(f: Flight, now_s: number): FlightNow {
   const end = f.ended;
-  if (end && end.how === "put_back") return { stage: "stayed", at: f.from, leg: 0, share: 0, next: null };
+  // A flight that left a drift (no place of its own) goes back to drifting.
+  if (end && end.how === "put_back") return { stage: f.from ? "stayed" : "drifting", at: f.from, leg: 0, share: 0, next: null };
   if (end && now_s >= end.at_s) return { stage: end.at ? "stayed" : "drifting", at: end.at, leg: legIndex(f, end.at_s), share: 0, next: null };
   if (now_s >= f.arrive_s) return { stage: "arrived", at: f.legs[f.legs.length - 1]!.to, leg: f.legs.length - 1, share: 1, next: null };
   const i = legIndex(f, now_s);
@@ -190,9 +192,10 @@ export function stageWords(f: Flight, now: FlightNow, now_s: number, name: (a: s
   const via = n && n.place !== stop.to ? `, by way of ${name(n.place)}` : "";
   // At its leaving second the ship is still where it leaves from, but it goes now: say so, with its arrival.
   if ((now.stage === "waiting" || now.stage === "stopped") && n && n.at_s <= now_s)
-    return `Leaving ${name(now.at)} now for ${name(stop.to)}${via}: arrives in ${spanWords(stop.to_s - now_s)}.`;
+    return `${now.at ? `Leaving ${name(now.at)} now` : "Leaving its drift now"} for ${name(stop.to)}${via}: arrives in ${spanWords(stop.to_s - now_s)}.`;
   switch (now.stage) {
     case "waiting":
+      if (!now.at) return `Drifting until its burn: leaves for ${name(stop.to)}${via} in ${spanWords(n!.at_s - now_s)}.`;
       return `Waiting at ${name(now.at)} for the window: leaves for ${name(stop.to)}${via} in ${spanWords(n!.at_s - now_s)}.`;
     case "stopped":
       return `At ${name(now.at)}: leaves for ${name(stop.to)}${via} in ${spanWords(n!.at_s - now_s)}.`;
@@ -244,4 +247,34 @@ export async function flyParty(
 /** The party as it is once a flight is committed: on that flight, where the flight has it now. */
 export function partyFlying<P extends { at: string }>(party: P, f: Flight, now_s: number): P & { flight: Flight; voyage: { from: string; to: string; days: number } } {
   return { ...party, at: flightNow(f, now_s).at, voyage: { from: f.from, to: f.stops[f.stops.length - 1]!, days: (f.arrive_s - f.depart_s) / DAY_S }, flight: f };
+}
+
+/** What `cancelFlying` needs of the session: the kernel's one door for changing a flight. */
+export interface ChangeDoor {
+  changeFlight?(ask: { construct: string; change: "cancel"; when_s: number; ship?: unknown; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }>;
+}
+
+/**
+ * Cancel the flight the party's ship is on (kernel `change_flight`), in a system or between the stars: the party as it
+ * then is and what happened in words. The fuel its burns have used stays used (the kernel needs the ship for that). Cancelled under way it is nowhere (`at` empty): it drifts from there. A leg that
+ * cannot be stopped (a jump, by the universe's rule) is flown to its end, and only the plan after it goes.
+ */
+export async function cancelFlying<P extends { name: string; at: string; nav?: unknown; flight?: Flight }>(
+  door: ChangeDoor,
+  ask: { party: P; where: Record<string, unknown> | null; now_s: number; name: (a: string) => string },
+): Promise<{ ok: true; party: P; words: string } | { ok: false; message: string }> {
+  const { party, now_s } = ask;
+  const f = party.flight;
+  if (!door.changeFlight || !f) return { ok: false, message: "this table cannot change a flight" };
+  const r = await door.changeFlight({ construct: f.ship, change: "cancel", when_s: now_s, at_s: now_s, ...(party.nav && typeof party.nav === "object" ? { ship: party.nav } : {}), ...(ask.where ?? {}) });
+  if (!r.ok) return { ok: false, message: r.message };
+  const { does, risk, runs_on_to_s } = r.result as { does?: string; risk?: string; runs_on_to_s?: number };
+  const at = flightNow(f, now_s).at;
+  const words = `Flight cancelled: ${does ?? (at ? `${party.name} stays at ${ask.name(at)}.` : `${party.name} drifts on.`)}${risk && risk !== "safe" ? ` (${riskWord(risk)})` : ""}`;
+  if (typeof runs_on_to_s === "number") {
+    const legs = f.legs.filter((l) => l.to_s <= runs_on_to_s);
+    const end = legs[legs.length - 1];
+    if (end) return { ok: true, words: `${party.name} ${does}.`, party: { ...party, at, flight: { ...f, legs, stops: [...f.stops.filter((s) => s !== end.to && legs.some((l) => l.to === s)), end.to], arrive_s: end.to_s } } };
+  }
+  return { ok: true, party: { ...party, at, flight: { ...f, ended: { at_s: now_s, how: "cancelled", words, at } } }, words };
 }

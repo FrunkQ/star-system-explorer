@@ -2,7 +2,7 @@
 //! answer for every reader (the picture, the flight computer's stage), read
 //! from the piece in force. A new kind of course answers here.
 //!
-//! A steady push (a torch, a spiral) lasts as long as its piece says. A burn
+//! A steady push (two burns, a spiral) lasts as long as its piece says. A burn
 //! that joins two arcs is an instant in the log (fudge register: "burns at
 //! the ends of a coast are instant kicks"); [`FlightLog::kick_near`] gives it
 //! with its size and way, and whoever knows the ship works out how long it
@@ -41,22 +41,11 @@ pub fn push_at(p: &Piece, t_s: i64, eph: &dyn Ephemeris) -> Option<Push> {
     let into = (t_s - p.from_s) as f64;
     let left = p.to_s.map_or(f64::INFINITY, |e| (e - t_s) as f64);
     match course {
-        Course::Torch {
-            from_m,
-            to_m,
-            burn_s,
-            ..
-        } => {
-            let u = one_long(sub(*to_m, *from_m))?;
-            // Out first; it turns over and brakes at the end.
-            let along = if into < *burn_s && into <= left {
-                u
-            } else if left < *burn_s {
-                scale(u, -1.0)
-            } else {
-                return None;
-            };
-            Some(Push { along })
+        Course::TwoBurns { .. } => {
+            let burns = crate::flightplan::burns_of(course, into + left)?;
+            Some(Push {
+                along: one_long(burns.push_at(into))?,
+            })
         }
         Course::Spiral { from_m, to_m, .. } => {
             // Outward it is pushed the way it flies, though it slows; inward against it.
@@ -85,9 +74,9 @@ pub fn beside(log: &FlightLog, i: usize, r_m: V3, t_s: i64, eph: &dyn Ephemeris)
             State::Course { course } => match course {
                 Course::Coast { around, .. } if around != "star" => Some(around.clone()),
                 Course::Lambert { to, .. } => Some(to.clone()),
-                Course::Coast { to, .. } | Course::Torch { to, .. } | Course::Spiral { to, .. } => {
-                    to.clone()
-                }
+                Course::Coast { to, .. }
+                | Course::TwoBurns { to, .. }
+                | Course::Spiral { to, .. } => to.clone(),
                 Course::Planned { .. } => None,
             },
             _ => None,
@@ -180,18 +169,19 @@ mod tests {
         }
     }
     fn torch(burn_s: f64) -> Piece {
-        let course = Course::Torch {
+        let course = Course::TwoBurns {
             from_m: [1.5e11, 0.0, 0.0],
-            to_m: [1.5e11, 1.0e11, 0.0],
-            accel_m_s2: 1.0,
+            v_m_s: [0.0, 3.0e4, 0.0],
             burn_s,
+            first_m_s2: [0.0, 1.0, 0.0],
+            second_m_s2: [0.0, -1.0, 0.0],
             to: None,
         };
         piece(0, Some(1000), State::Course { course })
     }
 
     #[test]
-    fn a_torch_pushes_out_coasts_and_brakes() {
+    fn two_burns_push_out_coast_and_brake() {
         let p = torch(300.0);
         let way = |t| push_at(&p, t, &Bare).map(|x| m::round(x.along[1]));
         assert_eq!(way(0), Some(1.0));
