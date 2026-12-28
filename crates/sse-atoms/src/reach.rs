@@ -75,6 +75,7 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.crater.gravity_size", Reach::Follows(&[])),
     ("sse.crater.impact_focusing", Reach::Follows(&[])),
     ("sse.crater.lava_floor", Reach::Follows(&[])),
+    ("sse.crater.pit_height", Reach::Follows(&[])),
     ("sse.crater.moon_count", Reach::Follows(&[])),
     ("sse.crater.roof_cut", Reach::Follows(&[])),
     ("sse.crater.saturation", Reach::Follows(&[])),

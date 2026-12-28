@@ -275,6 +275,9 @@ pub struct Atlas {
     fill: crate::measured::FillRule,
     /// How tall the fill is at a wavelength on ground of a steepness, by that rule.
     fill_law: crate::laws::Fixed,
+    /// The worn pits of each octave of the fill where impacts shaped the ground: the share of it they shaped, and how tall
+    /// they are (none on a world with no map).
+    pits: Vec<(f64, crate::laws::Fixed)>,
     /// Each octave of generated detail's width (radians) and height (m).
     octaves: Vec<(f64, f64)>,
     /// GA2: each tile's craters, shields, plains and small craters, kept
@@ -559,6 +562,70 @@ pub(crate) fn value_noise(key: u64, oct: u32, p: [f64; 3]) -> f64 {
     y0 + (y1 - y0) * t[2]
 }
 
+/// L7: ground full of worn pits, seen at one size: soft bowls with low rims, a cell of the lattice apart and a third to
+/// all of a cell in radius, each as deep for its width as the next. Zero mean, unit root mean square.
+// plumbing: scales the pits drawn below to a mean of 0 and a spread of 1, measured once
+pub(crate) fn worn_pits(key: u64, oct: u32, p: [f64; 3]) -> f64 {
+    static NORM: std::sync::OnceLock<(f64, f64)> = std::sync::OnceLock::new();
+    let (mean, rms) = *NORM.get_or_init(|| {
+        let (mut sum, mut squares) = (0.0, 0.0);
+        let n = 8192;
+        for i in 0..n {
+            let x = i as f64 * 0.618_034;
+            let h = pits(0x5eed, 0, [x * 1.37, x * 0.71 + 3.1, x * 2.03 + 7.7]);
+            sum += h;
+            squares += h * h;
+        }
+        let mean = sum / n as f64;
+        (mean, m::sqrt(squares / n as f64 - mean * mean))
+    });
+    (pits(key, oct, p) - mean) / rms
+}
+
+/// The pits themselves, before scaling.
+// plumbing: the drawn form of a worn pit, scattered from the lattice; how tall it stands is sse.crater.pit_height
+fn pits(key: u64, oct: u32, p: [f64; 3]) -> f64 {
+    let f = [m::floor(p[0]), m::floor(p[1]), m::floor(p[2])];
+    // How far the point is from the nearest edge of each of the three cells along one axis, squared: a pit reaches at
+    // most one cell, so farther cells are passed over.
+    let gap = |axis: usize| {
+        let t = p[axis] - f[axis];
+        [t * t, 0.0, (1.0 - t) * (1.0 - t)]
+    };
+    let gaps = [gap(0), gap(1), gap(2)];
+    let cell = |axis: usize, n: usize| f[axis] + n as f64 - 1.0;
+    let world = mix(key ^ mix(oct as u64));
+    let mut h = 0.0;
+    for c in 0..3 {
+        let z = cell(2, c);
+        let layer = mix(world ^ (z as i64 as u64));
+        for b in 0..3 {
+            let near = gaps[2][c] + gaps[1][b];
+            if near >= 1.0 {
+                continue;
+            }
+            let y = cell(1, b);
+            let row = mix(layer ^ (y as i64 as u64));
+            for (a, across) in gaps[0].iter().enumerate() {
+                if near + across >= 1.0 {
+                    continue;
+                }
+                let x = cell(0, a);
+                // One draw a pit: its place in the cell and its size, 16 bits each.
+                let u = mix(row ^ (x as i64 as u64));
+                let part = |n: u32| ((u >> (16 * n)) & 0xffff) as f64 / 65536.0;
+                let r = 0.35 + 0.65 * part(3);
+                let d = [x + part(0) - p[0], y + part(1) - p[1], z + part(2) - p[2]];
+                let q = 1.0 - (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) / (r * r);
+                if q > 0.0 {
+                    h -= r * q * q * (4.0 * q - 3.0);
+                }
+            }
+        }
+    }
+    h
+}
+
 impl Atlas {
     /// The atlas of a world at `epoch_gyr` (Gyr since it formed; clamped to its life).
     pub fn new(
@@ -636,6 +703,7 @@ impl Atlas {
             stamp_cache: Default::default(),
             measured: None,
             fill_law: crate::laws::unseen_height(&fill),
+            pits: vec![],
             fill,
             octaves,
             feature_cache: Default::default(),
@@ -664,6 +732,7 @@ impl Atlas {
             self.fill_law = crate::laws::unseen_height(&self.fill);
         }
         self.measured = m;
+        self.lay_pits();
         // RV1: the map holds the real valleys; the drawn ones go.
         if self.measured.is_some() {
             if let Some(ps) = &mut self.plates {
@@ -701,6 +770,11 @@ impl Atlas {
         if !(wavelength_m > 0.0 && wavelength_m < top) {
             return None;
         }
+        if self.is_pitted_at(wavelength_m) {
+            // Pits keep their shape at every size.
+            let (_, tall) = self.pits_of(wavelength_m)?;
+            return Some((tall.ask(&[mw.crater_share(d)]), 1.0));
+        }
         let slope = mw.slope_at(d) / self.measured_spacing_m(mw, lt);
         let rms = self
             .fill_law
@@ -715,6 +789,35 @@ impl Atlas {
         self.radius_m * (m::PI / 2.0) / (s * (1u64 << level) as f64)
     }
 
+    /// L7: the worn pits `size_m` across that fill in a real world's map: the share of the ground's marks that size that
+    /// impacts made, and how tall the pits stand by the map's roughness here (`sse.crater.pit_height`, fudge L7-fill).
+    /// The roughness dates the ground as it does for [`Self::keeps_crater`], but no ground is taken to be younger than
+    /// the world's lava plains, the last thing to cover it.
+    fn pits_of(&self, size_m: f64) -> Option<(f64, crate::laws::Fixed)> {
+        let (mw, ip) = (self.measured.as_ref()?, self.crater_field()?);
+        let at_km = self.resolved_km()?;
+        let since_lava = mw.lava_date().map_or(0.0, |t| ip.fallen_since(at_km, t));
+        let tall = crate::laws::pit_height(
+            self.fill.pit_relief,
+            size_m,
+            ip.fallen_since(at_km, 0.0),
+            since_lava,
+            ip.fallen_since(size_m / 1000.0, 0.0),
+        );
+        Some((ip.pitted_share(size_m / 1000.0), tall))
+    }
+
+    /// L7: whether impacts alone shaped a real world's ground `wavelength_m` across.
+    pub fn is_pitted_at(&self, wavelength_m: f64) -> bool {
+        self.pits_of(wavelength_m).is_some_and(|x| x.0 >= 1.0)
+    }
+
+    /// L7: [`Self::pits_of`] for every octave of the fill, once the map and the crater history are both known.
+    fn lay_pits(&mut self) {
+        let sizes = self.octaves.iter().map(|x| x.0 * self.radius_m);
+        self.pits = sizes.map_while(|w| self.pits_of(w)).collect();
+    }
+
     /// L7: whether a generated crater is drawn: smaller than the map holds, and on a real world younger than the ground
     /// it is on. Lava plains carry their own date. Elsewhere the map's roughness gives one: relief piles up as the
     /// square root of the craters that made it, so the square of [`crate::measured::Measured::crater_share`] is the
@@ -726,7 +829,8 @@ impl Atlas {
         if !self.fills_at(c.d_km, c.dir) {
             return false;
         }
-        let (Some(mw), Some(ip)) = (&self.measured, &self.impacts) else {
+        let (Some(mw), Some(ip), Some(at_km)) = (&self.measured, &self.impacts, self.resolved_km())
+        else {
             return true;
         };
         let spacing_km = self.measured_spacing_m(mw, mw.top()) / 1000.0;
@@ -736,7 +840,6 @@ impl Atlas {
             }
         }
         let share = mw.crater_share(c.dir);
-        let at_km = self.settings.nyquist * spacing_km.max(mw.data_spacing_m / 1000.0);
         ip.field.newer_share(c, at_km) < share * share
     }
 
@@ -951,6 +1054,7 @@ impl Atlas {
         self.cell_cache = Default::default();
         self.renewal_age_myr = renewal_mean_age_myr(&field);
         self.impacts = Some(Box::new(ImpactLayer { features, field }));
+        self.lay_pits();
         self
     }
 
@@ -1723,7 +1827,8 @@ impl Atlas {
         let lv = self.measured_level_to(mw, lt, octaves);
         let mut h = mw.height(d, lv);
         if lv == lt {
-            // The fill carries on from the measured ground's own steepness: each octave as tall as the map's local
+            // Where impacts shaped the ground, the fill is worn pits, as many as have fallen there. Elsewhere it
+            // carries on from the measured ground's own steepness: each octave as tall as the map's local
             // slope times its wavelength (times the calibrated gain), so the Himalaya's hillsides come out rough and
             // the plains' smooth. The world-wide sketch relief would make every place equally (and far too) smooth.
             // Octaves the map's own samples already carry are not added again; finer ones are as tall as the map's
@@ -1738,14 +1843,25 @@ impl Atlas {
             if k0 < octaves {
                 let slope = mw.slope_at_level(d, lt) / self.measured_spacing_m(mw, lt);
                 let base = self.fill.slope_gain * slope / noise_rms();
+                let carved = self.crater_field().map_or(1.0, |ip| ip.wet_share());
+                let marked = mw.crater_share(d);
                 for k in k0..octaves {
                     let (lambda, _) = self.octave(k);
-                    let amp = self.fill_law.ask(&[base, lambda * self.radius_m]);
                     let f = 1.0 / lambda;
-                    let n = value_noise(self.detail_key, k, [d[0] * f, d[1] * f, d[2] * f]);
+                    let p = [d[0] * f, d[1] * f, d[2] * f];
+                    let pits = self.pits.get(k as usize);
+                    let pitted = pits.map_or(0.0, |x| x.0);
+                    if let Some((_, tall)) = pits.filter(|x| x.0 > 0.0) {
+                        h += pitted * tall.ask(&[marked]) * worn_pits(self.detail_key, k, p);
+                    }
+                    if pitted >= 1.0 {
+                        continue;
+                    }
+                    let amp = (1.0 - pitted) * self.fill_law.ask(&[base, lambda * self.radius_m]);
+                    let n = value_noise(self.detail_key, k, p);
                     // Ridged on steep ground: folding the noise makes sharp crests and rounded hollows, as erosion
-                    // leaves mountains; plains keep the plain noise. `ridge` 0 turns it off.
-                    let r = self.fill.ridge * (slope * 20.0).min(1.0);
+                    // leaves mountains; plains keep the plain noise, and so does ground no water ever cut.
+                    let r = carved * self.fill.ridge * (slope * 20.0).min(1.0);
                     let folded = (noise_rms() * 1.6 - 2.0 * n.abs()) * 1.0;
                     h += amp * (n * (1.0 - r) + folded * r);
                 }

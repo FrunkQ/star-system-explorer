@@ -334,6 +334,7 @@
   "crater.gravity_power": "how strongly gravity counts",
   "crater.impactor_ratio": "a crater's width over the width of what made it, here",
   "crater.making_rate": "craters at least so wide made each second on each square kilometre",
+  "crater.pit_relief": "how tall ground full of worn craters is, over their width",
   "crater.relative_count": "craters at least this wide, over those at least 1 km wide",
   "crater.relief_m": "a height or depth of a crater, in metres",
   "crater.size_slope": "how steeply small craters outnumber large ones: the power their count falls with size",

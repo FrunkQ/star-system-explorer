@@ -1628,6 +1628,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("crater.gravity_factor", "how gravity changes a crater's size, 1 at the reference gravity"),
     ("crater.gravity_power", "how strongly gravity counts"),
     ("crater.impactor_ratio", "a crater's width over the width of what made it, here"),
+    ("crater.pit_relief", "how tall ground full of worn craters is, over their width"),
     ("crater.relative_count", "craters at least this wide, over those at least 1 km wide"),
     ("crater.relief_m", "a height or depth of a crater, in metres"),
     ("crater.size_slope", "how steeply small craters outnumber large ones: the power their count falls with size"),

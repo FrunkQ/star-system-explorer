@@ -212,3 +212,42 @@ Generated over real roughness (geometric mean), before and after:
 - **Tests** (`crater_ground_tests.rs`): `old_highlands_are_as_rough_as_the_real_moon` (red at 1.67 with creep at today's rate),
   `a_mare_holds_no_crater_older_than_its_lava` (red with one share for every size),
   `no_crater_the_map_would_show_stands_on_a_mare` (red when the lava's date alone chooses).
+
+## Part 8 (28 Dec): worn pits where impacts shaped the ground (L7g)
+Finer than its map, every real world was filled in the way water carves land: noise as tall as the map is steep, folded into crests on steep
+ground. On the Moon that drew a maze of square corners on the highlands and left the maria bare. The world's own history now chooses.
+- **Impacts** where no water ever ran, the air lets craters that size through and the crust was never renewed (`pitted_share`): the Moon,
+  Mercury, and Mars as the kernel has it. The fill is worn pits in every octave (`worn_pits`), as tall as the ground is full of craters that
+  size (block `sse.crater.pit_height`). The map's roughness dates the ground, as it already does for the drawn craters, and no ground is younger
+  than the world's lava plains.
+- **Water** where it ran: Earth's fill is unchanged. Venus (thick air, renewed crust) keeps the old noise but is no longer folded.
+- **One number is fitted**: pits stand 0.005 of their width tall on full ground, set to LOLA on the Moon (fudge L7-fill).
+
+Generated over real roughness (geometric mean), before and after:
+
+| Ground | Window | Before | After |
+|---|---|---|---|
+| Moon, maria | 0.7 km / 1.3 km / 2.7 km | 0.20 / 0.25 / 0.34 | 1.15 / 1.05 / 1.03 |
+| Moon, roughest highlands | 0.7 km / 1.3 km / 2.7 km | 1.67 / 1.27 / 0.99 | 1.16 / 0.85 / 0.76 |
+| Moon, other highlands | 0.7 km / 1.3 km / 2.7 km | 1.01 / 0.81 / 0.73 | 0.77 / 0.57 / 0.54 |
+| Mars, smooth ground | 5 km / 10 km / 21 km | 0.43 / 0.56 / 0.65 | 0.65 / 0.63 / 0.64 |
+| Mars, middling ground | 5 km / 10 km / 21 km | 0.91 / 1.31 / 1.58 | 1.28 / 1.42 / 1.49 |
+| Mars, roughest (3 places) | 5 km / 10 km / 21 km | 2.96 / 3.65 / 2.86 | 2.99 / 3.44 / 2.86 |
+
+- **How far to trust it.** The usual miss on the Moon falls from 2.7 and 2.5 times to 1.8 and 1.5 on two halves of its places, but all of them
+  were in view when the number was set. Mars was not used: its miss goes from 2.3 and 1.9 to 2.1 and 1.9, little better. LOLA's own noise is part
+  of the maria's roughness below about 1 km, so the maria may now be slightly too rough there.
+- **The Valles Marineris walls** (five places looked at only afterwards) go from 5.0, 3.2 and 1.5 times real over 5, 10 and 21 km to 2.3, 2.0 and
+  1.2. Being less steep, they hold about half as many small landforms (17 to 9 within 1.5 km at 14 S 59 W; seven places off the walls keep
+  theirs). `small_landforms_are_their_keys_from_any_window` reads there, so its two windows are now 1.5 and 3 km instead of 0.6 and 1.5; it
+  still asks for five landforms and the same keys.
+- **Did one cause explain the rest?** The maria, yes. Mars's roughest highlands, no: without the drawn craters they are 0.9 to 1.3 times real, so
+  the excess is the drawn craters, too fresh or too many. The kernel has no wet era for Mars (`WaterHistory::steady` with today's
+  sea, none), so nothing but dry creep and thin wind wears them. Not touched.
+- **Left.** The Moon's middling highlands are about half as rough as real over 1 to 3 km: real highlands are nearly alike whatever the
+  map's slope, and the square of the map's roughness makes them too young.
+- **Cost.** 77 tiles of the Moon and their bare heights: 24 s before, 30 s after, on the cloud machine.
+- Pictures (before, after, real): project files `sse4/handover-screens/L7g-screens/`.
+- **Tests** (`crater_ground_tests.rs`), each red with the old fill: `maria_are_as_rough_as_the_real_moon` (0.15 times real),
+  `dry_ground_is_not_folded_into_crests` (creases 113, now 3 to 5; smooth random ground is 3), `a_worlds_history_chooses_its_fill`.
+- No saved answer moved: the kernel's examples do not read this ground. The epoch note is there because the Moon, Mercury, Mars and Venus do change.

@@ -155,6 +155,7 @@ sse.crater.gravity_size | formula | yes | gravity body.surface_gravity [m s^-2],
 sse.crater.impact_focusing | formula | yes | gravity body.surface_gravity [m s^-2], radius body.radius [m], approach_speed crater.speed_km_s [1] | focusing crater.focusing [1], escape_speed crater.speed_km_s [1]
 sse.crater.lava_floor | formula | yes | depth crater.relief_m [1], rim crater.relief_m [1] | depth_now crater.relief_m [1]
 sse.crater.moon_count | formula | yes | time crater.time_gyr [1], early_scale crater.early_scale [1], early_rate crater.early_rate [1], steady_rate crater.steady_rate [1], span crater.time_gyr [1] | count crater.count_per_km2 [1]
+sse.crater.pit_height | formula | yes | roughness chance.share [1], pit_relief crater.pit_relief [1], width ground.wavelength [m], fallen crater.fill [1], since_lava crater.fill [1], fallen_this_wide crater.fill [1] | height landform.relief_m [m]
 sse.crater.roof_cut | formula | yes | count crater.count_per_km2 [1], diameter_km crater.diameter_km [1], depth crater.relief_m [1], roof crater.relief_m [1] | cut crater.cut_share [1]
 sse.crater.saturation | formula | yes | made crater.count_per_km2 [1], diameter_km crater.diameter_km [1], full_count crater.full_count [1] | kept crater.count_per_km2 [1], spared chance.share [1], fill crater.fill [1], limit crater.count_per_km2 [1]
 sse.crater.size_law | formula | yes | diameter_km crater.diameter_km [1], small_slope crater.size_slope [1], large_slope crater.size_slope [1], break_at crater.diameter_km [1] | relative_count crater.relative_count [1]
