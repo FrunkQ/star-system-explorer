@@ -16,7 +16,7 @@ use sse_core::math as m;
 use sse_core::quantity::consts::{AU, JULIAN_YEAR, L_SUN, R_EARTH, R_SUN};
 use sse_core::{Address, ContentHash, Seed};
 use sse_formation::pipeline::SystemRun;
-use sse_time::epoch::{PlanetSpec, SystemSpec};
+use sse_time::epoch::{DebrisSpec, PlanetSpec, SystemSpec};
 use sse_time::worlds::WorldSpec;
 use std::collections::BTreeMap;
 
@@ -44,10 +44,10 @@ pub const MAX_TILES: usize = 24;
 pub(crate) type Facts = BTreeMap<Address, BTreeMap<String, Value>>;
 use crate::world_chains::Sets;
 
-fn f(x: f64) -> Value {
+pub(crate) fn f(x: f64) -> Value {
     Value::Float(x)
 }
-fn t(s: &str) -> Value {
+pub(crate) fn t(s: &str) -> Value {
     Value::Text(s.to_string())
 }
 fn deg(x: f64) -> f64 {
@@ -1067,6 +1067,43 @@ fn worlds_in(view: &sse_core::body::Bodies, spec: &SystemSpec) -> Vec<WorldSpec>
     out
 }
 
+/// ND1: a spec's belt from the facts, whoever wrote the spec: the heaviest
+/// belt on record round its star, where the spec has none, and when it was
+/// stirred up, where its record says ([`BELT_DISTURBED`]).
+pub(crate) fn with_belt(spec: &mut SystemSpec, facts: &Facts) {
+    if spec.debris.is_none() {
+        let belts = facts.iter().filter_map(|(a, r)| {
+            let num = |k: &str| r.get(k).and_then(as_f64).filter(|x| *x > 0.0);
+            let host = r.get("orbit.host").and_then(as_text);
+            let round_it = host.is_none_or(|h| h == spec.star_address || h == spec.system);
+            if r.get("body.kind").and_then(as_text) != Some("belt") || !round_it {
+                return None;
+            }
+            Some(DebrisSpec {
+                name: crate::names::typed_common(r).unwrap_or_else(|| "belt".into()),
+                address: a.to_string(),
+                a_in_au: num("body.radius_inner")? / AU,
+                a_out_au: num("body.radius_outer")? / AU,
+                mass_me: num("body.mass")? / M_EARTH_KG,
+                disturbed_s: None,
+            })
+        });
+        spec.debris = belts.max_by(|a, b| a.mass_me.total_cmp(&b.mass_me));
+    }
+    if let Some(d) = &mut spec.debris {
+        let row = d
+            .address
+            .parse::<Address>()
+            .ok()
+            .and_then(|a| facts.get(&a));
+        let said = row.and_then(|r| r.get(BELT_DISTURBED)).and_then(as_f64);
+        d.disturbed_s = said.map(|s| s as i64).or(d.disturbed_s);
+    }
+}
+
+/// The written fact of when a belt was stirred up: a universe second.
+pub(crate) const BELT_DISTURBED: &str = "belt.disturbed";
+
 /// Surface bodies from facts (imported or authored systems): planets and
 /// moons with a mass and a radius, temperatures in equilibrium with the star
 /// (albedo and greenhouse from the surface pack), deep envelopes for worlds
@@ -1987,6 +2024,10 @@ fn worlds_with(
             (source, spec_from_facts(&facts, system))
         }
     };
+    let spec = spec.map(|mut sp| {
+        with_belt(&mut sp, &facts);
+        sp
+    });
     let age_shift = crate::clock::age_shift_myr(&all, system);
     let born_s = |sp: &SystemSpec| sse_core::time::Instant::at_age_myr(sp.birth_s, -age_shift).s;
     let star_dates = spec
@@ -2926,6 +2967,8 @@ fn work_out_facts(
             }
         }
     }
+    // ND1: what each star's light leaves through, and the colour that makes it.
+    crate::star_light::of_stars(facts, spec.as_ref(), seed);
     states(bodies, envelopes, spec.as_ref(), facts);
     // TX3: the system's meteoroid dust, by distance from the star, and
     // what reaches each world. Read after the star is aged to the date.

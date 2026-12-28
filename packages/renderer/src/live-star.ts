@@ -5,7 +5,7 @@
 // Nothing here is invented: spin, spot coverage, cycle phase, X-ray power and the flare list (times, rise, decay,
 // peak power, energy, drawn from the light track's flare-frequency law) all come from `read_activity` (O10). This
 // file only places them on the disc at a time and draws them with star.ts.
-import { BLACK_HOLE, constant, readPlaceWeather, type Json, type PlaceWeatherReads, type StarStorm, type StarThen, type SystemScene } from "../../ui-contract/src/index.ts";
+import { BLACK_HOLE, constant, lightLeftOf, readPlaceWeather, type Json, type LightLeft, type PlaceWeatherReads, type StarStorm, type StarThen, type SystemScene } from "../../ui-contract/src/index.ts";
 import type { Prominence } from "./star-prominences.ts";
 import { spotsFromRegions, type Regions } from "./star-regions.ts";
 import { pulseFrom, type Pulse } from "./star-pulse.ts";
@@ -29,6 +29,8 @@ export interface Flare {
 export interface LiveStar {
   address: string;
   teff: number;
+  /** What its own air lets out of its glow (ui-contract `LightLeft`), where that is not all of it. */
+  left?: LightLeft;
   mass: number;
   radius: number;
   lum: number;
@@ -63,7 +65,7 @@ export function readingStar(address: string, given: GivenStar, age_s?: number): 
   const radius = Number(given.radius_sun) * constant("R_sun");
   if (given.phase === BLACK_HOLE || !(teff > 0 && mass > 0 && radius > 0)) return null;
   const lum = 4 * Math.PI * radius * radius * constant("sigma_SB") * teff ** 4;
-  return { address, teff, mass, radius, lum, age_s: age_s !== undefined && Number(age_s) >= 0 ? Number(age_s) : 4.6e9 * constant("yr_julian"), activity: {}, moment: {}, flares: [], prominences: [], reading: true };
+  return { address, teff, ...leftOf(given.light_left), mass, radius, lum, age_s: age_s !== undefined && Number(age_s) >= 0 ? Number(age_s) : 4.6e9 * constant("yr_julian"), activity: {}, moment: {}, flares: [], prominences: [], reading: true };
 }
 
 /**
@@ -89,7 +91,8 @@ export function carriedStar(before: LiveStar | null, address: string, given: Giv
   if (!bare || !before || before.address !== address || given.at_age_s === undefined || before.age_s !== bare.age_s) return bare;
   const ratio = (a: number, b: number) => Math.max(a / b, b / a);
   if (ratio(before.radius, bare.radius) > CARRY_LIKE.radius || ratio(before.teff, bare.teff) > CARRY_LIKE.teff) return bare;
-  return { ...before, teff: bare.teff, mass: bare.mass, radius: bare.radius, lum: bare.lum, reading: true };
+  const { left: _then, ...worn } = before;
+  return { ...worn, teff: bare.teff, ...leftOf(bare.left), mass: bare.mass, radius: bare.radius, lum: bare.lum, reading: true };
 }
 
 /** How much of the star's time the drawn star keeps prominences for: about six minutes on the True view's star clock. */
@@ -106,6 +109,7 @@ export interface StarReader {
 /** A star's own numbers from its scene facts (teff_k, mass_sun, radius_sun), for a system the kernel did not resolve. */
 export interface GivenStar {
   teff_k?: number;
+  light_left?: LightLeft | undefined;
   mass_sun?: number;
   radius_sun?: number;
   /** The star's age these numbers are for, seconds, when that is not its present (a look ahead): they are then the star itself, and the kernel's present facts never stand in for them. */
@@ -114,19 +118,22 @@ export interface GivenStar {
   phase?: string;
 }
 
-const givenThen = (then: StarThen): GivenStar => ({ teff_k: then.teff_k, mass_sun: then.mass_sun, radius_sun: then.radius_sun, at_age_s: then.age_myr * 1e6 * constant("yr_julian"), phase: then.phase });
+const leftOf = (left: LightLeft | undefined) => (left ? { left } : {});
+
+const givenThen = (then: StarThen): GivenStar => ({ teff_k: then.teff_k, light_left: then.light_left, mass_sun: then.mass_sun, radius_sun: then.radius_sun, at_age_s: then.age_myr * 1e6 * constant("yr_julian"), phase: then.phase });
 
 /** The star at `address` as the scene shows it: in a look ahead the ageing model's star at that date, else its facts. */
 export function starGiven(scene: Pick<SystemScene, "subjects" | "star_then">, address: string): GivenStar {
   const then = scene.star_then;
   if (then?.address === address) return givenThen(then);
-  const facts = scene.subjects.find((s) => s.address === address)?.facts ?? [];
+  const subject = scene.subjects.find((s) => s.address === address);
+  const facts = subject?.facts ?? [];
   const num = (k: string) => Number(facts.find((x) => x.field === k)?.value);
-  return { teff_k: num("teff_k"), mass_sun: num("mass_sun"), radius_sun: num("radius_sun") };
+  return { teff_k: num("teff_k"), light_left: subject?.light_left, mass_sun: num("mass_sun"), radius_sun: num("radius_sun") };
 }
 
 /** What a read star is kept by: the star and the numbers it was read for, so another age or an edit is another read. */
-export const starKey = (system: string, address: string, given: GivenStar): string => [system, address, given.teff_k, given.mass_sun, given.radius_sun, given.at_age_s ?? "present"].join("|");
+export const starKey = (system: string, address: string, given: GivenStar): string => [system, address, given.teff_k, given.light_left ?? "", given.mass_sun, given.radius_sun, given.at_age_s ?? "present"].join("|");
 
 /** What a body that gives off no light is drawn as in True (a black hole): dark. */
 export const NO_LIGHT = "#000000";
@@ -174,7 +181,7 @@ export function targetsFromFacts(facts: Record<string, Record<string, Json> | un
 type Facts = Record<string, Record<string, Json>>;
 
 /** One star as the kernel is asked about it: its own numbers, or why there are none to ask with. */
-function askOf(facts: Facts, system: string, address: string, given: GivenStar, targets?: ActivityTarget[] | "system"): { star: Pick<LiveStar, "address" | "teff" | "mass" | "radius" | "lum" | "age_s">; ask: Json; z: number } | string {
+function askOf(facts: Facts, system: string, address: string, given: GivenStar, targets?: ActivityTarget[] | "system"): { star: Pick<LiveStar, "address" | "teff" | "left" | "mass" | "radius" | "lum" | "age_s">; ask: Json; z: number } | string {
   const ahead = given.at_age_s !== undefined;
   const f = facts[address] ?? {};
   if (ahead && given.phase === BLACK_HOLE) return "At this date it is a black hole, which gives off no light of its own, so its place is dark. The light it bends is not drawn here.";
@@ -192,7 +199,7 @@ function askOf(facts: Facts, system: string, address: string, given: GivenStar, 
   // Its nearest partner star, if it has one: the kernel holds its spin to their orbit by tides when they are close.
   const partner = partnerOf(facts, address);
   const ask = { address, mass_kg: mass, radius_m: radius, luminosity_w: lum, teff_k: teff, age_s: aged_s, ...(aim?.length ? { targets: aim as unknown as Json[] } : {}), ...(partner ? { partner } : {}) };
-  return { star: { address, teff, mass, radius, lum, age_s: ahead ? LOOK_AHEAD_MOMENT_S : aged_s }, ask: ask as unknown as Json, z: Number(f["star.metallicity_z"]) };
+  return { star: { address, teff, ...leftOf(ahead ? given.light_left : (lightLeftOf(f) ?? given.light_left)), mass, radius, lum, age_s: ahead ? LOOK_AHEAD_MOMENT_S : aged_s }, ask: ask as unknown as Json, z: Number(f["star.metallicity_z"]) };
 }
 
 /** Ask the kernel about stars that share a moment (`at`): their activity and whether each pulsates, in the order asked. */
@@ -406,7 +413,7 @@ export function drawLiveStar(out: { width: number; data: Uint8ClampedArray }, s:
   const conv = (s.activity.convection ?? null) as unknown as Convection | null;
   const discPx = out.width * disc;
   const granules = conv && light === "visible" && granulesShow(conv.granules_across, discPx) ? granulesFor(s.address, conv.granules_across, Math.floor(t / Math.max(1, conv.granule_lifetime_s))) : null;
-  drawStar(out, { teff_k: s.teff, spots, lon_deg: -turnAt(s, t), lat_deg, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares: flaresAt(s, spots, t, span).map(({ lat_deg, lon_deg, strength }) => ({ lat_deg, lon_deg, strength })), granules }, disc);
+  drawStar(out, { teff_k: s.teff, left: s.left, spots, lon_deg: -turnAt(s, t), lat_deg, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares: flaresAt(s, spots, t, span).map(({ lat_deg, lon_deg, strength }) => ({ lat_deg, lon_deg, strength })), granules }, disc);
 }
 
 
