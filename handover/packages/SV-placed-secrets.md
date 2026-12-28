@@ -60,6 +60,8 @@ secrets design (section 9). `PLACED_IS_KNOWN` in `ui-contract/src/by-hand.ts` is
 
 - The stock and Traveller data views now tell players of a place on the ground once they know of it: its name, kind and
   position (`feature.*`, `place.*`, `name.common` are obvious). A place still starts GM only (`PLACED_IS_KNOWN`).
+  The Traveller pack's hash in `tests/golden/traveller-codes.json` moves with those three lines (epoch
+  `2026-12-28-traveller-pack-tells-of-places`); no code in it does.
 - `name.common` is what everyone calls a thing now, so a world the game master renames goes by its new name for players
   too. Before, they kept the old one. `subjectName` reads it first; views leave every name fact out of their lines.
 - "Known to" has a row for each role on the Switchboard with an audience of its own. The screens tell the session the
