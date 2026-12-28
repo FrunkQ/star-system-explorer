@@ -130,6 +130,39 @@ fn airless_worlds_land_on_engines() {
     assert!(dv > v_orb && dv < 1.5 * v_orb, "{dv} against {v_orb}");
 }
 
+/// The craft suggested where there is no air (packs/base-parts `designs`): it lands on the Moon with enough left to fly
+/// back to orbit, and on Mercury, whose harder pull the plain Moon lander does not survive.
+#[test]
+fn the_open_lander_lands_on_the_moon_and_can_leave_again() {
+    let pack: serde_json::Value =
+        serde_json::from_str(include_str!("../../../packs/base-parts/pack.json")).unwrap();
+    let designs = pack["provides"]["other"]["designs"].as_array().unwrap();
+    let design = designs.iter().find(|d| d["id"] == "turnstone").unwrap();
+    let ship: crate::descent::Lander = serde_json::from_value(design["lander"].clone()).unwrap();
+    let engine = ship.engine.as_ref().unwrap();
+    let s = settings();
+    let air = |_h: f64| (0.0, 1.0);
+    for (name, radius_km, g, returns) in [
+        ("Moon", 1737.4, 1.62, true),
+        ("Mercury", 2439.7, 3.70, false),
+    ] {
+        let w = world(name, radius_km, g, &air, s.descent.sutton_graves_default);
+        let radius_m = radius_km * 1000.0;
+        let v_orb = m::sqrt(g * radius_m * radius_m / (radius_m + 15_000.0));
+        let e = EntryState {
+            altitude_m: 15_000.0,
+            speed_m_s: v_orb,
+            flight_path_deg: 0.0,
+        };
+        let o = descend(&s.descent.run, &w, &ship, &e).outcome;
+        assert_eq!(o.result, "landed", "{name}: {o:?}");
+        let dry = ship.mass_kg - engine.propellant_kg;
+        let left = engine.isp_s * crate::G0 * m::ln((ship.mass_kg - o.propellant_used_kg) / dry);
+        // A tenth over the orbit's own speed for the climb.
+        assert_eq!(left > 1.1 * v_orb, returns, "{name}: {left} m/s left");
+    }
+}
+
 /// LR1 (landing run-through): a ship with a torch drive and a bare hull (a
 /// Traveller far trader: 1 g, 3000 km/s exhaust, a hull good for 1 W/cm²)
 /// burns up if it enters Mars's air at orbital speed, so plan_down flies it

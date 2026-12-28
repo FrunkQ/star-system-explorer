@@ -1071,6 +1071,84 @@ def armour_parts():
     return out
 
 
+# The open lander's parts: a craft for worlds with no air, so nothing on it is streamlined or armoured. Flat-sided bodies
+# as above, in metres. Shapes, thrusts and masses are ours (fudge register, DL1-turnstone).
+def _slab(x0, x1, y0, y1, z0, z1, L):
+    return [(round(x0 / L, 6), _box(y0, y1, z0, z1)), (round(x1 / L, 6), _box(y0, y1, z0, z1))]
+
+
+def _strut(x0, z0, x1, z1, y, w, L):
+    """A square strut that climbs as it goes forward."""
+    return [(round(x0 / L, 6), _box(y - w, y + w, z0 - w, z0 + w)), (round(x1 / L, 6), _box(y - w, y + w, z1 - w, z1 + w))]
+
+
+def _brace(x, y0, z0, y1, z1, w, L):
+    """A square strut across the craft, from (y0, z0) to (y1, z1)."""
+    n = math.hypot(y1 - y0, z1 - z0)
+    dy, dz = -(z1 - z0) / n * w, (y1 - y0) / n * w
+    c = [(y0 - dy, z0 - dz), (y1 - dy, z1 - dz), (y1 + dy, z1 + dz), (y0 + dy, z0 + dz)]
+    return [(round((x - w) / L, 6), c), (round((x + w) / L, 6), c)]
+
+
+def open_lander_parts():
+    out = []
+
+    def part(pid, name, kind, L, R, solids, figures, points, **more):
+        out.append({"id": pid, "name": name, "kind": kind, "alone": False, "figures": figures, "points": points,
+                    "shape": {"hint": "box", "length_m": L, "radius_m": R, "span_m": 2 * R, "solids": solids, "shape_src": "ours"},
+                    "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size (ours)"}, **more})
+
+    # The frame: a deck on two beams, an outrigger to each foot, struts up round the tanks, and the ladder at the front.
+    L, R = 8.4, 3.2
+    s = lambda rows, tone=None: solid(R, rows, tone)
+    frame = [s(_slab(0.2, 7.0, -1.5, 1.5, -0.08, 0.08, L)), s(_slab(7.0, 8.2, -0.9, 0.9, -0.06, 0.06, L), "trim")]
+    for y in (-1.6, 1.6):
+        frame += [s(_slab(0, 7.2, y - 0.1, y + 0.1, -0.3, 0.2, L), "trim"), s(_strut(1.3, 0.2, 2.5, 2.1, y, 0.05, L), "trim"), s(_strut(3.9, 2.1, 5.1, 0.2, y, 0.05, L), "trim")]
+    for x in (1.3, 5.6):
+        frame += [s(_slab(x - 0.13, x + 0.13, -R, R, -0.14, 0.12, L), "trim"), *[s(_brace(x, side * 3.1, 0.1, side * 1.55, 1.75, 0.06, L) if side > 0 else _brace(x, -1.55, 1.75, -3.1, 0.1, 0.06, L), "trim") for side in (1, -1)]]
+    frame += [s(_slab(8.14, 8.22, y - 0.04, y + 0.04, -2.0, 1.0, L), "trim") for y in (-0.32, 0.32)]
+    frame += [s(_slab(8.15, 8.21, -0.32, 0.32, z - 0.025, z + 0.025, L), "trim") for z in (-1.8, -1.4, -1.0, -0.6)]
+    part("open-frame", "open lander's frame", "truss", L, R, frame, {"mass_t": fig(0.9, "t", "authored", why="ours: a light alloy frame, about a twentieth of the loaded weight")},
+         [{"id": "front", "place": "front", "size_m": 2.0, "lines": ["power", "propellant"], "at": [L, 0, 0], "facing": [1, 0, 0]}])
+    # The cabin: eight-sided, two forward windows over the hatch, one each side, and a docking ring on its roof.
+    L, R = 2.7, 1.5
+    s = lambda rows, tone=None: solid(R, rows, tone)
+    wall = [(-0.95, -1.3), (0.95, -1.3), (1.45, -0.75), (1.45, 0.65), (0.85, 1.25), (-0.85, 1.25), (-1.45, 0.65), (-1.45, -0.75)]
+    face = [(-0.75, -1.2), (0.75, -1.2), (1.05, -0.75), (1.05, 0.25), (0.65, 0.6), (-0.65, 0.6), (-1.05, 0.25), (-1.05, -0.75)]
+    cabin = [s([(0, face), (0.14, wall), (0.74, wall), (1, face)])]
+    # Glass follows the sloping brow, from the roof's edge to the face.
+    pane = lambda a, b: s([(0.765, _box(a, b, 0.93, 1.22)), (0.985, _box(a * 0.88, b * 0.88, 0.36, 0.66))], "dark")
+    cabin += [pane(0.08, 0.72), pane(-0.72, -0.08)]
+    cabin += [s([(0.38, _box(*sorted((q * 1.4, q * 1.475)), -0.1, 0.5)), (0.62, _box(*sorted((q * 1.4, q * 1.475)), -0.1, 0.5))], "dark") for q in (1, -1)]
+    cabin += [s([(0.95, _box(-0.42, 0.42, -1.1, 0.1)), (1.02, _box(-0.42, 0.42, -1.1, 0.1))], "trim")]
+    cabin += [s([(round(x / L, 6), [(y, z) for y, z in _box(-w, w, 1.2, 1.48)]) for x, w in ((0.55, 0.25), (0.75, 0.5), (1.35, 0.5), (1.55, 0.25))], "trim")]
+    part("open-cabin", "open lander's cabin", "habitat", L, R, cabin, {"volume_m3": fig(round(sum(solid_size(b, L, R)[0] for b in cabin), 6), "m3", "geometry", "derived", why="worked out from its outlines"), "mass_t": fig(1.6, "t", "authored", why="ours: a two-deck van's room for four in suits")},
+         axial(2.0, ["air", "people", "power"], L))
+    # The engine: a bell on a short thrust chamber, hung nozzle down under the deck by its hinge.
+    L, R = 1.5, 0.48
+    s = lambda rows, tone=None: solid(R, rows, tone)
+    bell = [s([(0, _ring(0.48, 12)), (0.18, _ring(0.43, 12)), (0.36, _ring(0.33, 12)), (0.5, _ring(0.2, 12)), (0.58, _ring(0.12, 12))], "trim"), s([(0.58, _ring(0.2)), (0.86, _ring(0.24)), (1, _ring(0.14))])]
+    part("open-engine", "hydrogen and oxygen landing engine", "engine", L, R, bell,
+         {"exhaust_km_s": fig(4.41, "km s-1", "authored", why="ours: 450 s, what upper-stage engines burning hydrogen and oxygen reach"), "thrust_n": fig(35000.0, "N", "authored", why="ours: four lift the full lander at a little under one Earth gravity"), "dry_t": fig(0.09, "t", "authored", why="ours: about forty times its own weight in thrust")},
+         [{"id": "mount", "place": "front", "size_m": 0.8, "lines": ["propellant", "power"], "at": [L, 0, 0], "facing": [1, 0, 0]}],
+         mix="hydrogen-oxygen", energy_from="fuel", motion={"kind": "hinge", "axis": [0, 1, 0], "at": [L, 0, 0], "poses": {"astern": 0, "down": -90}})
+    # A foot: a sprung leg under its outrigger, on a round pad.
+    L, R = 1.1, 0.55
+    s = lambda rows, tone=None: solid(R, rows, tone)
+    pad = lambda z0, z1, k: s([(round((0.55 + x * k) / L, 6), _box(-w * k, w * k, z0, z1)) for x, w in ((-0.55, 0.22), (-0.38, 0.4), (-0.22, 0.52), (0.22, 0.52), (0.38, 0.4), (0.55, 0.22))])
+    foot = [pad(-2.2, -2.1, 1.0), pad(-2.1, -1.98, 0.6), s(_slab(0.41, 0.69, -0.14, 0.14, -1.1, 0.3, L)), s(_slab(0.47, 0.63, -0.08, 0.08, -2.0, -1.1, L), "trim")]
+    part("open-foot", "open lander's foot", "legs", L, R, foot, {"reach_m": fig(2.2, "m", "geometry", "derived", why="how far it stands below where it is fixed"), "mass_t": fig(0.08, "t", "authored", why="ours: four of them, about a twentieth of the empty weight")},
+         [{"id": "root", "place": "hull", "size_m": 0.8, "lines": [], "at": [0.55, 0, 0], "facing": [0, 0, 1]}])
+    # Radiators: two white leaves over the tanks, facing the sky.
+    L, R = 4.0, 1.7
+    s = lambda rows, tone=None: solid(R, rows, tone)
+    leaf = lambda q: [(q * 0.12, 0.02), (q * 1.65, 0.34), (q * 1.65, 0.4), (q * 0.12, 0.08)][::1 if q > 0 else -1]
+    roof = [s([(0, leaf(q)), (1, leaf(q))]) for q in (1, -1)] + [s(_slab(0.0, L, -0.12, 0.12, -0.08, 0.12, L), "trim")]
+    roof += [s(_slab(x - 0.05, x + 0.05, -0.05, 0.05, -0.7, 0.0, L), "trim") for x in (0.3, 2.0, 3.7)]
+    part("open-roof", "open lander's cooling roof", "shell", L, R, roof, {"area_m2": fig(12.6, "m2", "geometry", "derived", why="its two leaves' upper sides"), "mass_t": fig(0.15, "t", "authored", why="ours")}, axial(0.8, ["power"], L))
+    return out
+
+
 # Example ships (CM14c part 2), assembled from the palette's parts as the mock-up's are (Alex accepted the mock-up,
 # sse4/handover-screens/CM-builder-mockup/): each is only a build recipe, so it can be pulled apart, resized and
 # repainted. Shapes and arrangements are authored for pictures; every figure is the parts' own, and a part without a
@@ -1155,6 +1233,26 @@ GROUND_DESIGNS = [
 # screen offers it beside the stock ones and draws its own shape. Its figures are the kind of craft it is, authored for
 # play (fudge register, FILM-dropship); how the way down goes is worked out from them, never said here.
 LANDER_DESIGNS = [
+    {"id": "turnstone", "name": "Turnstone open lander", "about": "A lander for worlds with no air: a cabin for four on an open frame, four round tanks of hydrogen and oxygen, and four engines under the deck. It can come down on the Moon and fly back to orbit",
+     "lander": {"name": "Turnstone open lander", "mass_kg": 16000.0, "area_m2": 34.0, "cd": 1.2, "nose_radius_m": 1.5,
+                "engine": {"thrust_n": 140000.0, "isp_s": 450.0, "propellant_kg": 10000.0, "vacuum_thrust_n": 140000.0, "vacuum_isp_s": 450.0},
+                "heat_limit_w_cm2": 1.0, "touchdown_m_s": 3.0, "belly_down": True},
+     "look": {"plate": "blanket-white", "frames": "#6E6F6C"},
+     "crew": 4,
+     "fuels": ["hydrogen", "oxygen"],
+     "parts": [{"key": "frame", "part": "open-frame", "paint": "#8B8C88"},
+               {"key": "cabin", "part": "open-cabin", "on": "frame", "place": "hull", "clock_deg": 0, "along": round(6.35 / 8.4, 6), "out_m": round(1.42 - 3.2 - 1.5, 6), "paint": "#D8D6CC"},
+               *[{"key": f"tank-{k}-{side}", "part": "tank-round", "on": "frame", "place": "hull", "length_m": 2.4, "radius_m": 1.2, "along": round(x / 8.4, 6), "clock_deg": c, "out_m": round(math.hypot(1.25, 1.34) - 3.2 - 1.2, 6), "paint": "#C08A3A"}
+                 for k, x in (("aft", 1.3), ("fore", 3.75)) for side, c in (("right", round(math.degrees(math.atan2(1.25, 1.34)), 6)), ("left", round(360 - math.degrees(math.atan2(1.25, 1.34)), 6)))],
+               {"key": "roof", "part": "open-roof", "on": "frame", "place": "hull", "clock_deg": 0, "along": round(2.55 / 8.4, 6), "out_m": round(2.75 - 3.2 - 1.7, 6), "paint": "#E6E5DF"},
+               *[{"key": f"engine-{k}-{side}", "part": "open-engine", "on": "frame", "place": "hull", "along": round((x - 0.75) / 8.4, 6), "clock_deg": c, "out_m": round(0.75 - 3.2 - 0.48, 6), "paint": "#77787A"}
+                 for k, x in (("aft", 2.3), ("fore", 4.6)) for side, c in (("right", 90), ("left", 270))],
+               *[{"key": f"foot-{k}-{side}", "part": "open-foot", "on": "frame", "place": "hull", "along": round(x / 8.4, 6), "clock_deg": c, "turn_deg": 90 - c, "out_m": round(3.05 - 3.2 - 0.55, 6), "paint": "#C9A24A"}
+                 for k, x in (("aft", 1.3), ("fore", 5.6)) for side, c in (("right", 90), ("left", 270))],
+               {"key": "dish", "part": "dish", "on": "cabin", "place": "hull", "clock_deg": 300, "along": 0.15, "length_m": 0.25, "radius_m": 0.45},
+               {"key": "beacon", "part": "beacon", "on": "cabin", "place": "hull", "clock_deg": 0, "along": 0.12, "out_m": -0.2},
+               *[{"key": f"lamp-{side}", "part": "floodlight", "on": "frame", "place": "hull", "clock_deg": c, "along": 0.93, "out_m": -2.4, "length_m": 0.2, "radius_m": 0.14} for side, c in (("right", 90), ("left", 270))]],
+     "states": [{"id": "landed", "name": "Landing", "poses": {f"engine-{k}-{s}": "down" for k in ("aft", "fore") for s in ("right", "left")}}]},
     {"id": "kittiwake", "name": "Kittiwake drop ship", "about": "An armoured nuclear drop ship. It comes in on its tiled belly, swings four engines down to land, and carries the hydrogen to fly back to orbit",
      "lander": {"name": "Kittiwake drop ship", "mass_kg": 111000.0, "area_m2": 300.0, "cd": 1.3, "nose_radius_m": 4.0,
                 "engine": {"thrust_n": 1571200.0, "isp_s": 890.0, "propellant_kg": 74000.0, "vacuum_thrust_n": 1765200.0, "vacuum_isp_s": 1000.0},
@@ -1372,7 +1470,7 @@ def sensor_parts(kinds):
 
 def build():
     kinds = sensor_kinds()
-    parts = real_parts() + generic_parts() + armour_parts() + tech_parts() + sensor_parts(kinds)
+    parts = real_parts() + generic_parts() + armour_parts() + open_lander_parts() + tech_parts() + sensor_parts(kinds)
     for p in parts:
         if (fold := fold_of(p)) is not None:
             p["motion"] = fold

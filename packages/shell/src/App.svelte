@@ -2199,7 +2199,13 @@
   const navBack = () => navAt > 0 && history.back();
   const navForward = () => navAt < navTop && history.forward();
   // The address bar's Back and Forward, and a pasted link, move through places.
-  function fromHash() {
+  // The browser tells one change twice (popstate, then hashchange), and by the second the address bar may have been
+  // rewritten from the place just gone to, which carries less than the link did: the second telling is let pass.
+  let hashTaken: string | null = null;
+  function fromHash(e: PopStateEvent | HashChangeEvent) {
+    const again = "newURL" in e && new URL(e.newURL).hash === hashTaken;
+    hashTaken = e.type === "popstate" ? location.hash : null;
+    if (again) return;
     const at = (history.state as { sseNav?: unknown } | null)?.sseNav;
     if (typeof at === "number") navAt = at;
     const p = parsePlaceHash(location.hash);

@@ -26,6 +26,8 @@ export interface LanderFooting {
   stroke: number;
   /** Its feet are stiff legs of its own design, not its stern's rim. */
   on_legs?: boolean;
+  /** It stands on feet of its own that do not give (a craft that lies along the ground). */
+  own_feet?: true;
 }
 
 /** The stock lander's legs (surface-lander.ts builds them from these): radius, how far out the pads reach, pad size. */
@@ -72,7 +74,7 @@ export function shipFooting(mesh: ShipMesh, belly?: BellyShip, feet?: readonly (
     const H = hi[2] - lo[2];
     const mid = belly.feet.reduce((a, f) => a + f[0] / belly.feet.length, 0);
     const round = belly.feet.map((f) => [(f[0] - mid) / H, f[1] / H] as const).sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
-    return { feet: round, com: ((belly.hull[0][2] + belly.hull[1][2]) / 2 - lo[2]) / H, stroke: 0 };
+    return { feet: round, com: ((belly.hull[0][2] + belly.hull[1][2]) / 2 - lo[2]) / H, stroke: 0, own_feet: true };
   }
   const [lo, hi] = mesh.bounds;
   const len = hi[0] - lo[0];
@@ -253,8 +255,8 @@ export interface Touchdown {
   /** Every pad on the ground at the rest, and at the aimed spot (always for a rigid base, which rocks on three). */
   down: boolean;
   aimed_down: boolean;
-  /** It has legs that give, or stiff ones (a rigid base stands on its tail). */
-  legs: boolean | "stiff";
+  /** It has legs that give, stiff ones, or feet of its own under a craft that lies along the ground (a rigid base stands on its tail). */
+  legs: boolean | "stiff" | "feet";
   /** caution or danger once down (the kernel's hazard levels: danger over the limit, caution over 75% of it). */
   level: "ok" | "caution" | "danger";
 }
@@ -281,7 +283,7 @@ const badness = (f: LanderFooting, r: LanderRest, h_m: number, lim: TouchdownLim
  */
 export function touchdown(f: LanderFooting, h_m: number, heading_deg: number, aim: readonly [number, number], ground: Ground, lim: TouchdownLimits): Touchdown {
   const aimed = settle(f, h_m, heading_deg, aim, ground);
-  const told = (rest: LanderRest, moved_m: number, fit: boolean): Touchdown => restedAt({ rest, aimed, moved_m, fit, down: true, aimed_down: !hangs(f, aimed, h_m), legs: f.stroke > 0 || (f.on_legs ? "stiff" : false), level: "ok" }, f, rest, h_m, lim);
+  const told = (rest: LanderRest, moved_m: number, fit: boolean): Touchdown => restedAt({ rest, aimed, moved_m, fit, down: true, aimed_down: !hangs(f, aimed, h_m), legs: f.stroke > 0 || (f.own_feet ? "feet" : f.on_legs ? "stiff" : false), level: "ok" }, f, rest, h_m, lim);
   if (fitOf(f, aimed, h_m, lim)) return told(aimed, 0, true);
   const foot = Math.max(...f.feet.map(([x, y]) => Math.hypot(x, y))) * h_m;
   const reachM = lim.reach_heights * h_m;
@@ -320,7 +322,7 @@ export function restedAt(t: Touchdown, f: LanderFooting, rest: LanderRest, h_m: 
 export function touchdownWords(t: Touchdown): string {
   // A tenth of a degree is flat to a person: under it the sums only leave their own rounding.
   const deg = (v: number) => say(((Math.abs(v) < 0.05 ? 0 : v) * Math.PI) / 180, "angle", undefined, { sig: 2 }).text;
-  const feet = !t.legs ? "on its tail" : t.legs === "stiff" ? "on its legs" : t.down ? "every foot down" : "a foot off the ground";
+  const feet = !t.legs ? "on its tail" : t.legs === "feet" ? "on its feet" : t.legs === "stiff" ? "on its legs" : t.down ? "every foot down" : "a foot off the ground";
   if (t.moved_m > 0) {
     const [dx, dy] = [t.rest.at_m[0] - t.aimed.at_m[0], t.rest.at_m[1] - t.aimed.at_m[1]];
     const dir = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(((Math.atan2(dx, dy) * 180) / Math.PI + 360) / 45) % 8];

@@ -22,7 +22,7 @@ import type { ShipMesh, Surface } from "./ship-mesh.ts";
 import { STOCK_LEG } from "./lander-rest.ts";
 import type { BellyShip, Cover, Livery, PosedShip } from "./belly-lander.ts";
 import { bareMetal, liveryPaint, standardLivery, type LiveryPaint } from "./livery.ts";
-import type { Library } from "./materials/library.ts";
+import { hexToLinear, type Library } from "./materials/library.ts";
 
 /** The smallest a ship's own lit lamp draws, its radius over its distance from the eye (a picture choice, fudge MS3-glare). */
 export const LAMP_DOT = 0.0015;
@@ -415,19 +415,26 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       lit.colorNode = cover === "tiles" ? seen.add(paint.glow(uFace.mul(ownPaint!.hot())).mul(vec4(1, 1, 1, 0))) : seen;
       return lit;
     };
-    const lits = { plate: painted("plate"), tiles: painted("tiles"), frames: painted("frames"), glass: painted("glass") };
+    // Bare frames are one flat colour and glass its own: given to the points, one material draws both, a shader fewer to wait for.
+    const plain = painted("glass");
+    const lits = { plate: painted("plate"), tiles: painted("tiles"), frames: plain, glass: plain };
+    const frames = sh.livery?.frames ? hexToLinear(sh.livery.frames) : null;
     const mesh = (s: PosedShip) => {
       const pos = new Float32Array(s.positions.length);
       for (let i = 0; i < pos.length; i += 3) pos.set(own01(s.positions.subarray(i, i + 3) as unknown as number[]), i);
+      const tint = frames ? s.colours.slice() : s.colours;
+      if (frames) for (const i of s.faces.frames) tint.set(frames, 3 * i);
       const g = new BufferGeometry();
       g.setAttribute("position", new BufferAttribute(pos, 3));
       g.setAttribute("normal", new BufferAttribute(s.normals, 3));
       g.setAttribute("facing", new BufferAttribute(s.normals, 3));
-      g.setAttribute("tint", new BufferAttribute(s.colours, 3));
+      g.setAttribute("tint", new BufferAttribute(tint, 3));
       g.setAttribute("coord", new BufferAttribute(s.coords, 2));
       g.setAttribute("place", new BufferAttribute(s.places, 3));
       const hull = new Group();
       for (const cover of ["plate", "tiles", "frames", "glass"] as const) {
+        // A cover it has none of (an open lander's tiles) would still cost the first picture a shader.
+        if (!s.faces[cover].length) continue;
         const part = new BufferGeometry();
         for (const [k, a] of Object.entries(g.attributes)) part.setAttribute(k, a);
         part.setIndex(new BufferAttribute(s.faces[cover], 1));
