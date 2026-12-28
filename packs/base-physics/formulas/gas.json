@@ -896,6 +896,117 @@
    }
   },
   {
+   "id": "sse.gas.line_band_depth",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "strength",
+     "letter": "k"
+    },
+    {
+     "port": "width",
+     "letter": "b"
+    },
+    {
+     "port": "pressure",
+     "letter": "p"
+    },
+    {
+     "port": "column",
+     "letter": "N"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "optical_depth",
+     "letter": "tau"
+    }
+   ],
+   "checks": [
+    {
+     "port": "strength",
+     "min": 0,
+     "finite": true,
+     "says": "strength must be zero or more, got {}"
+    },
+    {
+     "port": "width",
+     "min": 0,
+     "finite": true,
+     "says": "width must be zero or more, got {}"
+    },
+    {
+     "port": "pressure",
+     "min": 0,
+     "finite": true,
+     "says": "pressure must be zero or more, got {}"
+    },
+    {
+     "port": "column",
+     "min": 0,
+     "finite": true,
+     "says": "gas column must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Malkmus, W. 1967, Random Lorentz band model with exponential-tailed S-1 line-intensity distribution function, J. Opt. Soc. Am. 57, 323. doi:10.1364/JOSA.57.000323",
+    "Gordon, I. E. et al. 2026, The HITRAN2024 molecular spectroscopic database, J. Quant. Spectrosc. Radiat. Transf. 353, 109807: the lines its rows on the data sheet are made from. doi:10.1016/j.jqsrt.2026.109807"
+   ],
+   "shown": "τ = w/2 (√(1 + 4 k N / w) − 1),  w = b p",
+   "equation": {
+    "name": "How far a gas's own lines shut a band of colour",
+    "formula": "w = b * p\ntau = if w > 0 then w / 2 * (sqrt(1 + 4 * k * N / w) - 1) else 0 * k * N",
+    "inputs": {
+     "k": {
+      "kind": "gas.band_line_strength",
+      "unit": "m2",
+      "name": "what one molecule takes of the band's light, on the mean"
+     },
+     "b": {
+      "kind": "gas.band_line_width",
+      "unit": "Pa-1",
+      "name": "how much of the band the lines cover, for each pascal"
+     },
+     "p": {
+      "kind": "atmosphere.surface_pressure",
+      "unit": "Pa",
+      "name": "pressure of the air that broadens the lines"
+     },
+     "N": {
+      "kind": "gas.column",
+      "unit": "m-2",
+      "name": "particles in the way, per square metre of the beam"
+     }
+    },
+    "outputs": {
+     "tau": {
+      "kind": "gas.optical_depth",
+      "unit": "1",
+      "name": "optical depth: each unit dims the light to about a third"
+     }
+    },
+    "source": {
+     "text": "Malkmus, W. 1967, J. Opt. Soc. Am. 57, 323",
+     "doi": "10.1364/JOSA.57.000323",
+     "where": "the band of random lines, widened by pressure. The rows are uncertain past 500 K, where the faint lines of hot gas are missing"
+    },
+    "explain": {
+     "curious": "A gas takes heat in thousands of thin colours. Squeeze it and each one spreads, until none are left open between.",
+     "science": "In thin air a band shuts in step with the gas. Once the middle of each line is dark, only its edges still count, so four times the gas shuts it twice as much. Pressure widens the lines and fills the gaps."
+    },
+    "examples": [
+     {
+      "k": 6e-24,
+      "b": 1.6e-06,
+      "p": 50000.0,
+      "N": 1e+25,
+      "tau": 2.1512553479683745
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.gas.transmission",
    "version": "1.0.0",
    "cost": "trivial",

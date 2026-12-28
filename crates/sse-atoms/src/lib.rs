@@ -1146,6 +1146,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("gas.measured_cross_section", "cross-section per molecule as measured at this wavelength"),
     ("gas.measured_temperature", "temperature the band was measured at"),
     ("gas.band_temperature_exponent", "how the band strength follows temperature (0: not at all)"),
+    ("gas.band_line_strength", "what one molecule takes of the light in a wide band of colour, on the mean"),
+    ("gas.band_line_width", "how much of a band of colour a gas's lines cover, for each pascal of air that broadens them"),
     ("gas.column", "particles in the way, per square metre of the beam"),
     ("gas.optical_depth", "optical depth: each unit dims the light to about a third"),
     ("gas.pair_coefficient", "absorption by a colliding pair, per density of each partner"),

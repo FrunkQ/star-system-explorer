@@ -209,6 +209,7 @@ sse.galaxy.wind_ease | formula | yes | galaxy.radius galaxy.radius [m], galaxy.h
 sse.galaxy.xray_binaries | formula | yes | galaxy.star_formation_rate galaxy.star_formation_rate [kg s^-1], galaxy.stellar_mass galaxy.stellar_mass [kg] | galaxy.xray_power galaxy.xray_power [m^2 kg s^-3]
 sse.gas.band_cross_section | formula | yes | measured_cross_section gas.measured_cross_section [m^2], temperature gas.temperature [K], measured_temperature gas.measured_temperature [K], band_temperature_exponent gas.band_temperature_exponent [1] | cross_section gas.absorption_cross_section [m^2]
 sse.gas.black_body_glow | formula | yes | wavelength gas.wavelength [m], temperature planet.surface_temperature [K] | glow gas.glow [1]
+sse.gas.line_band_depth | formula | yes | strength gas.band_line_strength [m^2], width gas.band_line_width [m kg^-1 s^2], pressure atmosphere.surface_pressure [m^-1 kg s^-2], column gas.column [m^-2] | optical_depth gas.optical_depth [1]
 sse.gas.line_cross_section | formula | yes | strength gas.line_strength [m^2 s^-1], shape gas.line_shape [s] | cross_section gas.absorption_cross_section [m^2]
 sse.gas.line_shape | formula | yes | detuning gas.detuning [s^-1], profile_width gas.profile_width [s^-1], damping_share gas.damping_share [1] | shape gas.line_shape [s]
 sse.gas.line_strength | formula | yes | oscillator_strength gas.oscillator_strength [1], lower_level_energy gas.lower_level_energy [m^2 kg s^-2], line_wavelength gas.line_wavelength [m], temperature gas.temperature [K] | strength gas.line_strength [m^2 s^-1]

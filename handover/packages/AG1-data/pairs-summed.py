@@ -1,6 +1,6 @@
 """How warm pairs of molecules keep a world, HITRAN's whole curves summed colour by colour.
 
-The check the ten bands of `crates/sse-air/src/pairs.rs` are held to (its test
+The check the ten bands of `crates/sse-air/src/bands.rs` are held to (its test
 `pairs_of_molecules_hold_heat_in`). An air on its own adiabat under still air at the skin
 temperature, 40 layers, 2 cm-1 steps to 3,000 cm-1, the slant path 1.66; the ground is as
 warm as it must be for the heat that gets out to equal what the bare ground would give off.

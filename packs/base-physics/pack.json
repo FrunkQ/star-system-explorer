@@ -38426,6 +38426,117 @@
               {
                 "finite": true,
                 "min": 0,
+                "port": "strength",
+                "says": "strength must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "width",
+                "says": "width must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "pressure",
+                "says": "pressure must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "column",
+                "says": "gas column must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "N": 1e+25,
+                  "b": 1.6e-6,
+                  "k": 6e-24,
+                  "p": 50000.0,
+                  "tau": 2.1512553479683745
+                }
+              ],
+              "explain": {
+                "curious": "A gas takes heat in thousands of thin colours. Squeeze it and each one spreads, until none are left open between.",
+                "science": "In thin air a band shuts in step with the gas. Once the middle of each line is dark, only its edges still count, so four times the gas shuts it twice as much. Pressure widens the lines and fills the gaps."
+              },
+              "formula": "w = b * p\ntau = if w > 0 then w / 2 * (sqrt(1 + 4 * k * N / w) - 1) else 0 * k * N",
+              "inputs": {
+                "N": {
+                  "kind": "gas.column",
+                  "name": "particles in the way, per square metre of the beam",
+                  "unit": "m-2"
+                },
+                "b": {
+                  "kind": "gas.band_line_width",
+                  "name": "how much of the band the lines cover, for each pascal",
+                  "unit": "Pa-1"
+                },
+                "k": {
+                  "kind": "gas.band_line_strength",
+                  "name": "what one molecule takes of the band's light, on the mean",
+                  "unit": "m2"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "pressure of the air that broadens the lines",
+                  "unit": "Pa"
+                }
+              },
+              "name": "How far a gas's own lines shut a band of colour",
+              "outputs": {
+                "tau": {
+                  "kind": "gas.optical_depth",
+                  "name": "optical depth: each unit dims the light to about a third",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1364/JOSA.57.000323",
+                "text": "Malkmus, W. 1967, J. Opt. Soc. Am. 57, 323",
+                "where": "the band of random lines, widened by pressure. The rows are uncertain past 500 K, where the faint lines of hot gas are missing"
+              }
+            },
+            "id": "sse.gas.line_band_depth",
+            "inputs": [
+              {
+                "letter": "k",
+                "port": "strength"
+              },
+              {
+                "letter": "b",
+                "port": "width"
+              },
+              {
+                "letter": "p",
+                "port": "pressure"
+              },
+              {
+                "letter": "N",
+                "port": "column"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "tau",
+                "port": "optical_depth"
+              }
+            ],
+            "references": [
+              "Malkmus, W. 1967, Random Lorentz band model with exponential-tailed S-1 line-intensity distribution function, J. Opt. Soc. Am. 57, 323. doi:10.1364/JOSA.57.000323",
+              "Gordon, I. E. et al. 2026, The HITRAN2024 molecular spectroscopic database, J. Quant. Spectrosc. Radiat. Transf. 353, 109807: the lines its rows on the data sheet are made from. doi:10.1016/j.jqsrt.2026.109807"
+            ],
+            "shown": "τ = w/2 (√(1 + 4 k N / w) − 1),  w = b p",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
                 "port": "optical_depth",
                 "says": "optical depth must be zero or more, got {}"
               },
@@ -93275,6 +93386,34 @@
           0
         ],
         "id": "gas.absorption_cross_section",
+        "range": null
+      },
+      {
+        "description": "what one molecule takes of the light in a wide band of colour, on the mean",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.band_line_strength",
+        "range": null
+      },
+      {
+        "description": "how much of a band of colour a gas's lines cover, for each pascal of air that broadens them",
+        "dim": [
+          1,
+          -1,
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.band_line_width",
         "range": null
       },
       {

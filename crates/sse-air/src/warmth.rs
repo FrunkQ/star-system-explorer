@@ -1,8 +1,8 @@
 //! How warm a world's own gases keep its ground (AG1), and what of them stays
 //! in the air at that warmth.
 
+use crate::bands::Bands;
 use crate::gases::{gases, Gases, Mix, CH4, CO2, H2, N, OTHER};
-use crate::pairs::Pairs;
 use sse_physics::{warmth, Law};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -13,7 +13,7 @@ struct Laws {
     ceiling: Law,
     churns: Law,
     drinks: Law,
-    pairs: Pairs,
+    bands: Bands,
     /// Avogadro's number and the gas constant.
     per_mole: [f64; 2],
 }
@@ -26,7 +26,7 @@ fn laws() -> Result<Arc<Laws>, String> {
             ceiling: sse_physics::law("sse.climate.wet_air_ceiling")?,
             churns: sse_physics::law("sse.climate.churning_ceiling")?,
             drinks: sse_physics::law("sse.ocean.sea_holds_gas")?,
-            pairs: Pairs::read_sheet()?,
+            bands: Bands::read_sheet()?,
             per_mole: ["N_A", "R_gas"].map(|c| sse_physics::constant_or_shipped(c).unwrap_or(0.0)),
         }))
     });
@@ -188,7 +188,7 @@ pub fn warm(ground: &Ground, all: &Mix, water_kg: f64, water: Water) -> Result<W
         let between = 0.5 * (ground.bare_k + now.t_k);
         let heat = g.molar_heat(&now.air, now.vapour_kg_m2 * ground.area_m2, between);
         let depth = depth
-            + laws.pairs.grey(
+            + laws.bands.grey(
                 &g,
                 &now.air,
                 ground.area_m2,

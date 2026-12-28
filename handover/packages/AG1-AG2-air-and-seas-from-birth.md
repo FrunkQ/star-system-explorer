@@ -162,6 +162,31 @@ in a dry world's building blocks. 50 histories each, at today's age and the plan
   up to 2. Here lava carries a fixed tenth of the heat at every age (`sse.atmosphere.carbonate_return`, `lava_share`), a stand-in
   its own source line owns up to. The cause to put right is a lid that thickens until rock under it no longer melts: package AG3.
 
+**The survey again**, the same 2,178 worlds, before and after the mantle step: crushing air (over 100 bar) 580 to 497, which is
+26.6 to 22.8 per cent; airless 756 to 581; mild (0 to 100 C, under 10 bar) 1 to 24. The mild ones are not to be trusted yet: 18
+of 24 are under 0.3 Earth masses, 23 are nearly pure carbon dioxide, and one has a sea. That is the same late lava as Mars's,
+so fewer should be left once lava follows the melt.
+
+**What Mars could lose, by published rates.** Loss of hot atoms and ions since 4.1 billion years ago: about 0.4 bar
+(Lichtenegger et al. 2021, arXiv 2105.09789), up to 0.8 by MAVEN's rates run back (Jakosky et al. 2018, abstract only). Impacts
+in the late bombardment: 0.15 bar, or 0.4 to 1 with kinder assumptions (Lammer et al. 2015, arXiv 1506.06569); de Niem et al.
+2012 (abstract) find impacts bring more than they take. Neither removes lava's gas that comes out after the bombardment.
+
+**Ammonia, carbon monoxide, sulphur dioxide and hydrogen sulphide hold heat by their own lines** (28 Dec 2026). HITRAN's lines
+became two numbers for each of the ten bands the pairs already use (`scripts/line_rows.py`, `AG1-data/lines.csv`), read by one new
+block, `sse.gas.line_band_depth`. Held to the same lines summed one by one (`AG1-data/lines-summed.py`), ground warmth in K:
+
+| Air (rest oxygen) | Bare | Line by line | Ten bands |
+|---|---|---|---|
+| 10 parts a million of ammonia, 1 bar | 255 | 266.2 | 267.5 |
+| 0.1 per cent of ammonia, 1 bar | 255 | 314.9 | 321.3 |
+| 10 per cent of ammonia, 1 bar | 200 | 319.3 | 338.3 |
+| carbon monoxide, 10 bar | 255 | 255.4 | 256.0 |
+| 100 parts a million of sulphur dioxide, 1 bar | 255 | 268.3 | 267.4 |
+| 1 per cent of hydrogen sulphide, 1 bar | 255 | 269.0 | 264.4 |
+
+Uncertain past 500 K, where hot gas's faint lines are missing (fudge row AG1-gases-with-no-infrared).
+
 **A check on thick air:** Venus with its measured air and reflectivity (0.76) comes out at 734 K; about 735 is measured.
 
 ## Worlds from a pack, by hand or from SSE3

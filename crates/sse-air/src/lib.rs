@@ -21,9 +21,9 @@
 //! a wisp of argon are the same store with other numbers in it. The star is
 //! given as a [`Sky`], since formation and the look ahead each have their own.
 
+mod bands;
 mod gases;
 mod march;
-mod pairs;
 mod rock;
 mod warmth;
 

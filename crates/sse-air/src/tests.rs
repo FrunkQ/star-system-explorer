@@ -148,6 +148,27 @@ fn pairs_of_molecules_hold_heat_in() {
     assert!(wet > dry + 2.0 && wet < 111.0, "{dry} K dry, {wet} K wet");
 }
 
+/// Ammonia, carbon monoxide and the sulphur gases, from HITRAN's lines with
+/// nothing set to fit, against the same lines summed one by one through the
+/// air (`handover/packages/AG1-data/lines-summed.py`).
+#[test]
+fn gases_with_lines_of_their_own_hold_heat_in() {
+    for (gas, share, bare, pa, g, summed) in [
+        ("nh3", 1e-5, 255.0, 1e5, 9.8, 266.2),
+        ("nh3", 1e-3, 255.0, 1e5, 9.8, 314.9),
+        ("nh3", 1e-1, 200.0, 1e5, 9.8, 319.3),
+        ("co", 1.0, 255.0, 1e6, 9.8, 255.4),
+        ("so2", 1e-4, 255.0, 1e5, 9.8, 268.3),
+        ("h2s", 1e-2, 255.0, 1e5, 9.8, 269.0),
+    ] {
+        let air = [(gas, share), ("o2", 1.0 - share)];
+        let air = air.iter().map(|(k, x)| (k.to_string(), *x)).collect();
+        let t = ground_k(bare, pa, g, &air, None, None).unwrap();
+        println!("{gas} {share}: {t:.1} K, line by line {summed}");
+        assert!((t / summed - 1.0).abs() < 0.07, "{gas} {share}: {t} K");
+    }
+}
+
 /// Hydrogen leaves first, a heavy air stays, and nothing is made from nothing.
 #[test]
 fn an_earth_loses_its_first_hydrogen_and_keeps_its_nitrogen() {
