@@ -524,7 +524,6 @@ LOOKS = {
     "phoenix": {**WHEEL, "lounge": lambda L, R, s: form(L, R, [hull([(0, R * 0.7), (1.4, R, {"hard": True}), (L - 2.4, R, {"hard": True}), (L - 0.5, R * 0.62), (L, R * 0.5)], curved=True, **SKIN), rails(1.8, L - 2.8, R, 6)], [ribs(1.5, L - 2.5, 4, 0.06, 0.2), pane(L * 0.32, 90, 2.0, 2.4, n=8, step_deg=45), pane(L * 0.62, 90, 2.0, 2.4, n=8, step_deg=45)], OURS),
                 "thrust": lambda L, R, s: thrust(L, R, GREY), "tank": lambda L, R, s: tank(L, R, SKIN, marks=[paint(L * 0.7, L * 0.78, ORANGE)]), "dock": lambda L, R, s: hub(L, R, SKIN, ORANGE)},
     "international-space-port": {**WHEEL, "hold": lambda L, R, s: hold(L, R, SKIN, "#33506e"), "berth": lambda L, R, s: hub(L, R, PLATES), "wheel": lambda L, R, s: rim(L, R, SKIN, "#33506e")},
-    "kuznetsov-station": {"foot": lambda L, R, s: thrust(L, R, {"material": "paint-aluminium", "colour": "#777b7f"}), "works": lambda L, R, s: hold(L, R, PLATES, None, [round_panes(L * 0.7, 0.6, 12)]), "beds": lambda L, R, s: cabin(L, R, FELT, 3), "ore": lambda L, R, s: hold(L, R, GREY, ORANGE), "berth": lambda L, R, s: hub(L, R, SKIN)},
 }
 
 

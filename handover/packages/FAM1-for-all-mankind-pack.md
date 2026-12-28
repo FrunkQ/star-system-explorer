@@ -15,16 +15,19 @@
 
 - **The wheels turn**: the Polaris hotel (3.5 rpm, 0.92 g), Phoenix (2.25 rpm, 0.38 g) and the space port (2.68 rpm, 0.38 g) stand in a "turning" state (YD19b). Phoenix's and the port's rates are ours. The sums give every crew room the wheel's radius, so the lounge at the hub reads too heavy.
 
+- **Goldilocks is the app's own generated asteroid**, mined out (Alex, 26 December: use ours; "so it looks mined"). `ask-rock.mjs` asks the kernel for the lump (`small_shape`) and for what eighty miners dig, keep and run on (`base_sums`, `station_sums`), and writes `rock-asked.json`; `rock.mjs` lays it out from that. It is one assembly, `goldilocks`, under both names: whole when found in 2003, a first camp in 2005, the end cut flat and a shaft begun by 2007, deeper in 2009 and 2012, when the rock gone is the five years' digging the kernel gives. A kernel test asks again, so a change to the generator or the base laws fails it: run `ask-rock.mjs`, `rock.mjs`, then `build_craft.py`. The days, the shaft's width and where each thing stands are ours.
+
 ## Traps
+
+- A grown craft's later placement replaces the earlier one whole, `rock` and all, so each day's placement states every field.
 
 - A log's burn needs `dv_m_s`, `wrecked` is text, and `craft-designs.json` names an assembly by its bare slug.
 - The course finder always goes round the Sun the forward way. A date that asks for more than half a turn the short way sends the ship through the Sun; the kernel test refuses any course inside 0.6 AU.
 
 ## Owed
 
-- Done 28 Dec 2026 (HC10): USS Bradford's two crew wheels turn opposite ways while its hull stays still (0.38 g, ours). The gun deck moved between the wheels, as their pods, 16 m long and 6 m apart, went through each other when they turned; no part changed. Phoenix, the Polaris hotel and the space port say the weight they give, and the app measures each room's floor.
+- Done 28 Dec 2026 (HC10): USS Bradford's two crew wheels turn opposite ways while its hull stays still (0.38 g, ours). The gun deck moved between the wheels, as their pods, 16 m long and 6 m apart, went through each other when they turned; no part changed. The first wheel's arms are rolled a quarter turn, so both wheels' pods lie along the ship. Phoenix, the Polaris hotel and the space port say the weight they give, and the app measures each room's floor.
 - A grown craft (`sse.assembly/1`) carries no states, so the history pack's own pictures of Phoenix and the port do not turn.
-- Goldilocks is our own hand-made rock. Alex, 26 December: use the app's generated asteroids, mined out, and nothing goes on the store until then. Waits for the digging tools (DG1) and for parts that wear a generated figure (the base maker's thread).
 - True on a real graphics card.
 - A pack's base stands where its log says, on whatever ground the campaign draws there: at Happy Valley the same spot sloped 40, 29 and 2 degrees in three campaigns. It has a foundation, but the ground is not levelled round it as the base maker's is.
 - On the store the parts pack goes up first.

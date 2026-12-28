@@ -59,6 +59,15 @@ try {
   await card.locator("[data-craft-model]").waitFor({ timeout: 60000 });
   await shot(page, "2-phoenix-1994");
 
+  // Goldilocks on its way in, before anyone reached it: the asteroid itself is its model.
+  await dated("1 August 2003");
+  await go(page, "system");
+  const asteroid = page.locator('.area-chart [data-ship="fam-goldilocks"]');
+  await asteroid.waitFor({ timeout: 60000 });
+  await asteroid.dispatchEvent("pointerdown");
+  await page.locator('[data-ship-card="fam-goldilocks"] [data-craft-model] canvas[data-parts="1"]').waitFor({ timeout: 60000 });
+  await shot(page, "5-goldilocks-2003");
+
   // On the ground beside a base, on a day: how many parts of the picture stand there.
   const beside = async (world, base, day, name) => {
     await dated(day);

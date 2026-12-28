@@ -133,7 +133,7 @@
   "FAM-ranger-1": "design:fan.for-all-mankind-parts.ranger-1",
   "FAM-goldilocks": "assembly:goldilocks",
   "FAM-ranger-2": "design:fan.for-all-mankind-parts.ranger-2",
-  "FAM-kuznetsov-station": "assembly:kuznetsov-station",
+  "FAM-kuznetsov-station": "assembly:goldilocks",
   "FAM-titan-probe": "design:fan.for-all-mankind-parts.outer-moons-probe",
   "FAM-jupiter-probe": "design:fan.for-all-mankind-parts.outer-moons-probe",
   "FAM-isn-mars-base": "assembly:isn-mars-base",
