@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "hail-mary" / "pack.json"
 CARDS = OUT.parent / "postcards.json"  # made by scripts/build-hail-mary-postcards.mjs
 NS = "fan.hail-mary"
-VERSION = "0.2.3"
+VERSION = "0.2.4"
 
 G = 6.6743e-11
 G0 = 9.80665

@@ -119,3 +119,12 @@ A craft let go of one that stays off the card no longer names that one.
 Checked: `card-ships.test.ts`; `pack-systems.e2e.mjs` opens "Turning together" and "The beetles go home" in a campaign that has its own Hail Mary over Adrian, and counts four lit engines.
 
 **Whose figures:** since VS4 the Shipyard's own figures say that these ships burn for days, and what push each is built for, so the card script sets one figure only: nothing is kept in reserve. The three flown cards came out the same when made again with them (28 Dec 2026).
+
+## A story says how long has passed (0.2.4, 28 Dec 2026)
+
+Alex: "and yeah... an x-years later...". The cards at Tau Ceti were dated 26 years before she left Earth, each system's cards being taken at the pack's own present. The script now moves the campaign's clock to each card's date first (`ON`), counted from where her own flight legs end, and all but the first three were taken again.
+
+- **A set that tells a story** says so (`story: true`, any pack's), and the wall and the opened card then say how long after the one before each card is. It is read from the cards' dates (`laterThan`, `postcard-sets.ts`), never written by hand; less than an hour is not said.
+- **The light**: the ships' cards at Tau Ceti stand round one point of Adrian's year, so the pictures are framed as they were. The number of days there is ours.
+- **The beetle's card** moved to the start, where it is taken: over Earth, before she leaves.
+- What a star's age means on the time bar is another thread's ("Label star age on the time bar").

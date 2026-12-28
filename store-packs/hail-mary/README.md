@@ -19,7 +19,7 @@ Nothing here is staged. A beat SSE4 cannot do truly has no card until it can; it
 
 | # | Beat | Card | Waits for |
 |---|---|---|---|
-| 1 | The Hail Mary, ready to leave | `leaving` | |
+| 1 | The Hail Mary, ready to leave, and one of her four beetles | `leaving`, `beetle` | |
 | 2 | Earth to Tau Ceti, both clocks running | `under-way` | |
 | 3 | Arrival at Tau Ceti | `tau-ceti` | |
 | 4 | The Blip-A | `blip-a` | |
@@ -30,10 +30,12 @@ Nothing here is staged. A beat SSE4 cannot do truly has no card until it can; it
 | 9 | Adrian | `adrian` | |
 | 10 | The sampler let down on its chain | none | the line let out into air (LN1); the living part, ND9 |
 | 11 | The two part, each for home | `parting` | the Blip-A's own flight home |
-| 12 | The beetles leave the speeding Hail Mary, engines firing; she turns, burns and is gone (Alex, 27 Dec: the close) | `beetle`, the ship alone; `beetles-away`; `turned` | |
+| 12 | The beetles leave the speeding Hail Mary, engines firing; she turns, burns and is gone (Alex, 27 Dec: the close) | `beetles-away`; `turned` | |
 | 13 | 40 Eridani, and Erid | `forty-eridani`, `erid` | |
 
-The two ships' cards stand over Adrian, where the pack has a world to put them round; the book has them meet before they reach it. The card before leaving stands over Earth. The three between the stars are flown: the voyage planner's own legs between the real places of the Sun, Tau Ceti and 40 Eridani, her engines shut off on the way home, the beetles let go there. The weights, thrust and exhaust are the Shipyard's for each design. Three settings are ours, because the Shipyard does not yet give a built ship them: the drives may burn all the way, nothing is kept back, and a ship may take the push it is built for.
+The two ships' cards stand over Adrian, where the pack has a world to put them round; the book has them meet before they reach it. The card before leaving stands over Earth. The three between the stars are flown: the voyage planner's own legs between the real places of the Sun, Tau Ceti and 40 Eridani, her engines shut off on the way home, the beetles let go there. The weights, thrust and exhaust are the Shipyard's for each design. One setting is ours: nothing is kept back in the tanks.
+
+The cards run in the story's order on the universe's one clock, and the wall says how long after the last each one is ("6.6 years later"), read from their dates. She leaves in November 2026 and stops at Tau Ceti when her own leg ends, 13.1 years on; the flight to 40 Eridani ends when its leg does. The days spent at Tau Ceti, 35 to the meeting and one of Adrian's years more to the parting, are ours: the book's were not checked.
 
 ## Where the stars are
 
