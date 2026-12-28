@@ -559,7 +559,7 @@ NOT_MATTER = [
     ("packs/base-light/", r"/lines/[^/]+/strength$", "an absorption line's shape"),
     ("packs/base-cosmos/", r"density_pc3$", "a star density in a galaxy model"),
     ("packs/base-cosmology/", r"/(midplane_density|triple_share)$", "a galaxy model setting"),
-    ("packs/base-nav/", r"/(top_density|parking_radii)$", "a navigation setting"),
+    ("packs/base-nav/", r"/(top_density|orbit_density|parking_radii)$", "a navigation setting"),
     ("packs/base-life/", r"/decay_methane_(oxic|anoxic)$", "a model rate"),
     ("packs/base-climate/", r"/(delta_h|latent_scale_w_m2|frost_emissivity|lowest_frost_k|edge_below_freezing_k|"
      r"super_rotation_critical|latent_share|ddf_ice_mm|reference_density_ratio)$", "a climate model setting"),
@@ -569,6 +569,7 @@ NOT_MATTER = [
      r"strength_u|strength_m_s)$", "a weather model setting"),
     ("packs/base-weather/", r"/impact/density_kg_m3$", "an assumed impactor, a model setting"),
     ("packs/base-ships/", r"/scoop/skim_density_kg_m3$", "the air a scoop skims, a designer setting"),
+    ("packs/base-ships/", r"/breakup/(breaking_factor|boiled_share|boil_j_kg)$", "how a ship breaks up for play (DS1), in the fudge register"),
     ("packs/base-ships/", r"/built_materials/[^/]+/layers/\d+/strength$", "how strongly a texture layer shows in a look (YD9), presentation only"),
 ]
 

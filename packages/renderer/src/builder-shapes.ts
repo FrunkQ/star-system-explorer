@@ -6,17 +6,21 @@
 // coordinates in metres, `metreUVs`), and nothing here works out a figure.
 import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, LatheGeometry, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { formOf, formPieces } from "./part-form.ts";
 import { roomPieces } from "./room-pieces.ts";
 import { solidPieces } from "./solid-pieces.ts";
-import { leanOf, roomAt, type PlacedPart } from "./ship-build.ts";
+import { isEnvelope, leanOf, roomAt, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, type Surface } from "./ship-mesh.ts";
 
 /** Which look a piece of a part takes: a surface of the style's skin, or one of the few the skin has no entry for yet. */
-export type Finish = Surface | "cells" | "window" | "dark";
+export type Finish = Surface | "cells" | "window" | "dark" | "rock";
 
 export interface ShapePiece {
   geometry: BufferGeometry;
   finish: Finish;
+  /** What a form says this piece is made of: a library material, a colour over it. Without one it takes its finish. */
+  material?: string;
+  colour?: string;
 }
 
 const V2 = (r: number, x: number) => new Vector2(Math.max(r, 1e-4), x);
@@ -39,38 +43,200 @@ const merge = (gs: BufferGeometry[]) => {
   return g;
 };
 
+/** How far along its outline each vertex of a turned shape is, and how far round its widest, metres; null: it is not one. */
+function turned(g: BufferGeometry): ((i: number, uv: BufferAttribute) => [number, number]) | null {
+  if (g instanceof LatheGeometry) {
+    const pts = g.parameters.points;
+    const along = [0];
+    for (let j = 1; j < pts.length; j++) along.push(along[j - 1]! + pts[j]!.distanceTo(pts[j - 1]!));
+    const wide = 2 * Math.PI * Math.max(...pts.map((p) => p.x));
+    return (i, uv) => [along[i % pts.length]!, uv.getX(i) * wide];
+  }
+  if (g instanceof SphereGeometry) {
+    const { radius: r, phiLength, thetaLength } = g.parameters;
+    return (i, uv) => [uv.getY(i) * thetaLength * r, uv.getX(i) * phiLength * r];
+  }
+  if (g instanceof TorusGeometry) {
+    const { radius: r, tube } = g.parameters;
+    return (i, uv) => [uv.getY(i) * 2 * Math.PI * tube, uv.getX(i) * 2 * Math.PI * r];
+  }
+  return null;
+}
+
 /**
  * Texture coordinates in metres on a part's own shape (its axis along x, before it is moved into place), so the
- * material library's textures keep their real size on every part whatever it is stretched to (YD9). A round piece
- * (a lathe, a can, a ball, a ring) runs along its axis and round its circumference, from three.js's own fraction
- * round; its flat ends, and every flat piece, take the plane their face lies in.
+ * material library's textures keep their real size on every part whatever it is stretched to (YD9). A turned piece runs
+ * along its outline and round its widest, so plates on a dome or a ball narrow to its pole as real gores do; a can runs
+ * along its axis and round it; the flat ends of both, and every flat piece, take the plane their face lies in.
  */
 export function metreUVs(g: BufferGeometry): BufferGeometry {
   if (g.userData.metres) return g;
   const pos = g.getAttribute("position");
   const nrm = g.getAttribute("normal");
-  const uv = g.getAttribute("uv");
-  const round = !!uv && /^(Lathe|Cylinder|Sphere|Torus)Geometry$/.test(g.type);
+  const uv = g.getAttribute("uv") as BufferAttribute;
+  const run = uv ? turned(g) : null;
+  const can = g instanceof CylinderGeometry ? 2 * Math.PI * Math.max(g.parameters.radiusTop, g.parameters.radiusBottom) : 0;
+  if (!run && !can && nrm) return byFacet(g);
   const out = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const nx = nrm ? Math.abs(nrm.getX(i)) : 0;
-    const ny = nrm ? Math.abs(nrm.getY(i)) : 0;
-    const nz = nrm ? Math.abs(nrm.getZ(i)) : 1;
-    let u: number;
-    let v: number;
-    if (round && nx < 0.9) (u = x), (v = uv.getX(i) * 2 * Math.PI * Math.hypot(y, z));
-    else if (nx >= ny && nx >= nz) (u = y), (v = z);
-    else if (ny >= nz) (u = x), (v = z);
-    else (u = x), (v = y);
-    out[2 * i] = u;
-    out[2 * i + 1] = v;
+    const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+    const [nx, ny, nz] = nrm ? [Math.abs(nrm.getX(i)), Math.abs(nrm.getY(i)), Math.abs(nrm.getZ(i))] : [0, 0, 1];
+    let at: [number, number];
+    if (run) at = run(i, uv);
+    else if (can && nx < 0.9) at = [x, uv.getX(i) * can];
+    else if (nx >= ny && nx >= nz) at = [y, z];
+    else if (ny >= nz) at = [x, z];
+    else at = [x, y];
+    out.set(at, 2 * i);
   }
   g.setAttribute("uv", new BufferAttribute(out, 2));
+  if (g instanceof LatheGeometry) flatEnds(g);
   g.userData.metres = true;
   return g;
+}
+
+/**
+ * Metres for a flat-sided piece, each facet in the one plane it lies nearest. Asked corner by corner, a facet half way between
+ * two planes is torn across both by rounding, and its plating with it (the Rock Hopper's claw). A corner two facets share in
+ * different planes is doubled.
+ */
+function byFacet(g: BufferGeometry): BufferGeometry {
+  const [pos, nrm] = [g.getAttribute("position"), g.getAttribute("normal")];
+  const ids = g.index ? Array.from(g.index.array) : Array.from({ length: pos.count }, (_, i) => i);
+  const plane = new Int8Array(pos.count).fill(-1);
+  const uv = new Array<number>(2 * pos.count).fill(0);
+  const from: number[] = [];
+  const twin = new Map<string, number>();
+  for (let f = 0; f + 2 < ids.length; f += 3) {
+    const n = [0, 0, 0];
+    for (let k = f; k < f + 3; k++) for (const a of [0, 1, 2]) n[a]! += nrm.getComponent(ids[k]!, a);
+    const [nx, ny, nz] = n.map(Math.abs) as [number, number, number];
+    const way = nx >= ny && nx >= nz ? 0 : ny >= nz ? 1 : 2;
+    for (let k = f; k < f + 3; k++) {
+      const i = ids[k]!;
+      let to = i;
+      if (plane[i] === -1) plane[i] = way;
+      else if (plane[i] !== way) {
+        const key = `${i}|${way}`;
+        to = twin.get(key) ?? pos.count + from.length;
+        if (!twin.has(key)) twin.set(key, to), from.push(i);
+        ids[k] = to;
+      }
+      uv[2 * to] = way === 0 ? pos.getY(i) : pos.getX(i);
+      uv[2 * to + 1] = way === 2 ? pos.getY(i) : pos.getZ(i);
+    }
+  }
+  if (from.length) {
+    for (const [name, a] of Object.entries(g.attributes)) {
+      if (name === "uv") continue;
+      const list = Array.from(a.array);
+      for (const i of from) for (let c = 0; c < a.itemSize; c++) list.push(a.getComponent(i, c));
+      g.setAttribute(name, new BufferAttribute(new Float32Array(list), a.itemSize));
+    }
+    g.setIndex(ids);
+  }
+  g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
+  g.userData.metres = true;
+  return g;
+}
+
+/** How wide the rooms behind windows are, m: `rooms_m` of the pack's "window-lit". A pane no wider than so many of them looks into one. */
+const ROOM_M = 1.8;
+const ONE_ROOM = 2.5;
+
+/**
+ * Where each pane looks into its room (rooms.ts): from the middle of one of its own, which grows to the pane if it must; a
+ * long strip looks into a row of them. Laid by the build's metres alone, a cockpit's glass would fall across the corner of four.
+ */
+export function paneUVs(g: BufferGeometry): BufferGeometry {
+  const [pos, nrm] = [g.getAttribute("position"), g.getAttribute("normal")];
+  const n = pos.count;
+  // Corners in one place that face one way are one, and so are the panes they join.
+  const head = Array.from({ length: n }, (_, i) => i);
+  const top = (i: number): number => (head[i] === i ? i : (head[i] = top(head[i]!)));
+  const seen = new Map<string, number>();
+  for (let i = 0; i < n; i++) {
+    const key = [pos, nrm].flatMap((a) => [a.getX(i), a.getY(i), a.getZ(i)].map((v) => Math.round(v * 1e3))).join();
+    if (!seen.has(key)) seen.set(key, i);
+    head[i] = seen.get(key)!;
+  }
+  const at = (k: number) => (g.index ? g.index.getX(k) : k);
+  for (let f = 0; f + 2 < (g.index?.count ?? n); f += 3) for (const k of [1, 2]) head[top(at(f + k))] = top(at(f));
+  const panes = new Map<number, number[]>();
+  for (let i = 0; i < n; i++) panes.set(top(i), [...(panes.get(top(i)) ?? []), i]);
+  const uv = new Float32Array(2 * n);
+  let room = 0;
+  for (const mine of panes.values()) {
+    const way = new Vector3();
+    for (const i of mine) way.add(new Vector3(Math.abs(nrm.getX(i)), Math.abs(nrm.getY(i)), Math.abs(nrm.getZ(i))));
+    const axes = way.x >= way.y && way.x >= way.z ? [1, 2] : way.y >= way.z ? [0, 2] : [0, 1];
+    axes.forEach((axis, c) => {
+      const all = mine.map((i) => pos.getComponent(i, axis));
+      const [lo, hi] = [Math.min(...all), Math.max(...all)];
+      const wide = hi - lo;
+      const k = wide > ROOM_M && (c === 1 || wide <= ONE_ROOM * ROOM_M) ? ROOM_M / wide : 1;
+      const from = (room + 0.5) * ROOM_M - (wide * k > ROOM_M ? ROOM_M / 2 : (wide * k) / 2);
+      mine.forEach((i, m) => (uv[2 * i + c] = from + (all[m]! - lo) * k));
+    });
+    room++;
+  }
+  g.setAttribute("uv", new BufferAttribute(uv, 2));
+  g.userData.metres = true;
+  return g;
+}
+
+/** A ring of a turned piece that rises less than this for its run is its end: plated across, where gores would crowd to a point. */
+const END_SLOPE = 0.35;
+
+/** The way out of a facet, from its corners; null: it has no area. */
+function facing(pos: readonly number[], i: number, j: number, k: number): [number, number, number] | null {
+  const at = (n: number) => new Vector3(pos[3 * n], pos[3 * n + 1], pos[3 * n + 2]);
+  const n = at(j).sub(at(i)).cross(at(k).sub(at(i)));
+  return n.lengthSq() > 1e-16 ? n.normalize().toArray() : null;
+}
+
+function flatEnds(g: LatheGeometry): void {
+  const { points, segments, phiStart, phiLength } = g.parameters;
+  const flat = points.map((p, j) => {
+    const q = points[j + 1];
+    return q !== undefined && Math.abs(q.y - p.y) < END_SLOPE * Math.abs(q.x - p.x);
+  });
+  if (!flat.includes(true)) return;
+  const index = Array.from(g.index!.array);
+  const [pos, nrm, uv] = (["position", "normal", "uv"] as const).map((k) => Array.from(g.getAttribute(k).array)) as [number[], number[], number[]];
+  // The corners an end shares with the side are doubled, one for each way of plating.
+  const own = new Map<number, number>();
+  for (let f = 0; f < index.length; f += 3) {
+    const ring = Math.min(...[0, 1, 2].map((k) => index[f + k]! % points.length));
+    if (!flat[ring]) continue;
+    const level = Math.abs(points[ring + 1]!.y - points[ring]!.y) < 1e-6 ? facing(pos, index[f]!, index[f + 1]!, index[f + 2]!) : null;
+    for (let k = f; k < f + 3; k++) {
+      const i = index[k]!;
+      let to = own.get(i);
+      if (to === undefined) {
+        own.set(i, (to = pos.length / 3));
+        for (const list of [pos, nrm]) list.push(list[3 * i]!, list[3 * i + 1]!, list[3 * i + 2]!);
+        const phi = phiStart + (Math.floor(i / points.length) / segments) * phiLength;
+        const out = points[i % points.length]!.x;
+        uv.push(out * Math.cos(phi), out * Math.sin(phi));
+      }
+      // A truly flat end faces one way all over, not half round its rim's corner. A facet with no area, at the middle, can't say.
+      if (level) for (const a of [0, 1, 2]) nrm[3 * to + a] = level[a]!;
+      index[k] = to;
+    }
+  }
+  g.setIndex(index);
+  for (const [k, list, n] of [["position", pos, 3], ["normal", nrm, 3], ["uv", uv, 2]] as const) g.setAttribute(k, new BufferAttribute(new Float32Array(list), n));
+}
+
+/** Each part's own stretch of the plating: two of one kind on a ship are not panelled alike. */
+function ownPanels(g: BufferGeometry, key: string): void {
+  let h = 2166136261;
+  for (const ch of key) h = Math.imul(h ^ ch.codePointAt(0)!, 16777619) >>> 0;
+  const uv = g.getAttribute("uv") as BufferAttribute | undefined;
+  if (!uv) return;
+  const [u, v] = [(h % 97) * 1.37, ((h >>> 9) % 97) * 1.13];
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + u, uv.getY(i) + v);
 }
 
 /** The part's own shape, centred on its own axis along x, from -L/2 to +L/2 (panels and dishes reach along +y). */
@@ -79,7 +245,10 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
   const L = s.length_m;
   const R = s.radius_m;
   const out: ShapePiece[] = [];
-  const add = (geometry: BufferGeometry, finish: Finish) => out.push({ geometry: metreUVs(geometry), finish });
+  // A part with a form is drawn as it says; cut open, a cabin is still the plain can with its deck.
+  const form = cut && q.part.kind === "habitat" ? null : formOf(q.part);
+  if (form) return formPieces(form, s, seg).map(({ geometry, material, colour }) => ({ geometry, finish: "hull", ...(material ? { material } : {}), ...(colour ? { colour } : {}) }));
+  const add = (geometry: BufferGeometry, finish: Finish) => out.push({ geometry: finish === "window" ? paneUVs(geometry) : metreUVs(geometry), finish });
   const domed = (dome: number, finish: Finish) => {
     const d = Math.min(R * 0.9, L * 0.45, dome);
     const pts: Vector2[] = [];
@@ -111,9 +280,9 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
   };
   if (s.look === "room" || s.solids) {
     // The same pieces the ground draws, this part by itself, about its own middle.
-    const all = s.solids ? solidPieces({ key: q.key, shape: s, x0: -L / 2, y: 0, z: 0 }, "crew", q.part.name) : roomPieces({ ...roomAt(q), x0: -L / 2, y: 0, z: 0 }, [], "crew", q.part.name);
+    const all = s.solids ? solidPieces({ key: q.key, shape: s, x0: -L / 2, y: 0, z: 0, engine: q.part.kind === "engine" }, "crew", q.part.name) : roomPieces({ ...roomAt(q), x0: -L / 2, y: 0, z: 0 }, [], "crew", q.part.name);
     const own: Finish = q.part.kind === "shield" ? "shield" : q.part.kind === "tank" ? "tanks" : "hull";
-    for (const [tone, finish] of [[undefined, own], ["trim", q.part.kind === "engine" ? "drive" : "spine"], ["dark", "window"], ["glass", "window"], ["light", own], ["soil", own]] as const) {
+    for (const [tone, finish] of [[undefined, own], ["trim", q.part.kind === "engine" ? "drive" : "spine"], ["dark", "window"], ["glass", "window"], ["light", own], ["soil", s.roof === "rock" ? "rock" : own]] as const) {
       const m = Object.values(shipMesh({ pieces: all.filter((p) => p.tone === tone) }, { segments: seg, panel_m: 1 }).surfaces)[0];
       if (!m) continue;
       const g = new BufferGeometry();
@@ -122,7 +291,7 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
       g.setAttribute("uv", new BufferAttribute(m.uvs, 2));
       g.setIndex(new BufferAttribute(m.indices, 1));
       g.userData.metres = true;
-      out.push({ geometry: g, finish });
+      out.push({ geometry: finish === "window" ? paneUVs(g) : g, finish });
     }
     return out;
   }
@@ -278,7 +447,7 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
         // The share round of the whole body, so textures run on from one rib to the next.
         const uv = g.getAttribute("uv") as BufferAttribute;
         for (let j = 0; j < uv.count; j++) uv.setX(j, (i + from + share * uv.getX(j)) / n);
-        return g.rotateZ(-Math.PI / 2);
+        return metreUVs(g).rotateZ(-Math.PI / 2);
       }));
     };
     add(staves(0, 0.6, 1), "hull");
@@ -314,11 +483,21 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
       for (let x = -L / 2 + rib; x < L / 2 - rib * 0.5; x += rib) pts.push(V2(R, x - R * 0.06), V2(R * 1.025, x - R * 0.03), V2(R * 1.025, x + R * 0.03), V2(R, x + R * 0.06));
       pts.push(V2(R, L / 2 - Math.min(0.3, L * 0.08)), V2(R * 0.86, L / 2), V2(0, L / 2));
       add(lathe(pts, seg), "hull");
-      const w: BufferGeometry[] = [];
+      const [w, frames]: [BufferGeometry[], BufferGeometry[]] = [[], []];
       const step = Math.max(0.9, R * 0.9);
+      // Each a pane let into a rounded frame, facing straight out of the wall.
+      const [port, tilt] = [Math.min(0.32, R * 0.11), Math.asin(0.25)];
       for (let x = -L / 2 + step; x < L / 2 - step * 0.6; x += step)
-        for (const side of [1, -1]) w.push(new BoxGeometry(R * 0.28, R * 0.16, R * 0.06).translate(x, side * R * 0.97, R * 0.25));
-      if (w.length) add(merge(w), "window");
+        for (const side of [1, -1]) {
+          const out = (g: BufferGeometry, off: number) => g.scale(1.3, 1, 1).translate(0, off, 0).rotateX(side > 0 ? tilt : Math.PI - tilt).translate(x, 0, 0);
+          // It stands clear of the ribs, on a collar.
+          const pane = new CylinderGeometry(port, port, 0.02, 20);
+          const collar = metreUVs(new CylinderGeometry(port * 1.12, port * 1.12, R * 0.06, 20, 1, true));
+          const frame = metreUVs(new TorusGeometry(port * 1.12, port * 0.16, 6, 20).rotateX(Math.PI / 2));
+          w.push(out(pane, R * 1.03));
+          frames.push(out(frame, R * 1.03), out(collar, R));
+        }
+      if (w.length) add(merge(w), "window"), add(merge(frames), "spine");
       break;
     }
     case "pod": {
@@ -477,15 +656,30 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
   return out;
 }
 
+/** A shape turned over, z for -z: its corners, the way they face, and the order its faces go round in. */
+function mirrored(g: BufferGeometry): void {
+  g.scale(1, 1, -1);
+  for (const a of Object.values(g.attributes)) {
+    // Not indexed: three corners to a face, the last two changed over.
+    const v = a.array;
+    const k = a.itemSize;
+    for (let i = 0; i + 2 < a.count; i += 3) for (let j = 0; j < k; j++) [v[(i + 1) * k + j], v[(i + 2) * k + j]] = [v[(i + 2) * k + j]!, v[(i + 1) * k + j]!];
+  }
+}
+
 /** A placed part's shapes in the build's frame (x along the ship from the stern, z up): the part's own shape moved to
  * where it sits, flat parts turned to reach out along their clock, hull parts facing out. `cut` opens bays and habitats on
  * the viewer's side (the mock-up's Cutaway), so what they hold shows. */
 export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}): ShapePiece[] {
   const L = q.part.shape.length_m;
   // A flat-sided part's corners are the build's own (y across, z up), wherever it is clipped: it is not turned to its clock.
-  const flat = !q.part.shape.solids && (q.part.kind === "solar" || q.part.kind === "radiator" || q.part.kind === "dish" || q.part.kind === "wing" || (q.part.kind === "shell" && q.part.shape.hint === "panel"));
+  const form = formOf(q.part);
+  const formed = form !== null;
+  const flat = formed ? form.flat === true : !q.part.shape.solids && (q.part.kind === "solar" || q.part.kind === "radiator" || q.part.kind === "dish" || q.part.kind === "wing" || (q.part.kind === "shell" && q.part.shape.hint === "panel"));
   // A many-sided body (an octagonal probe bus) is drawn with that many sides round.
-  const pieces = local(q, (q.part.shape.hint !== "truss" && q.part.shape.sides) || seg, o.cut === true);
+  const drawn = local(q, (!formed && q.part.shape.hint !== "truss" && q.part.shape.sides) || seg, o.cut === true);
+  // Makers with no use for light cut no windows; a part drawn as solids, or in its own form, keeps the piece, dark.
+  const pieces = !q.built.unlit ? drawn : formed || q.part.shape.solids ? drawn.map((p) => (p.finish === "window" ? { ...p, finish: "dark" as const } : p)) : drawn.filter((p) => p.finish !== "window" || (p.geometry.dispose(), false));
   // A turned part (at a port, flipped, on a turned carrier): its own axes, as columns, set on the shape about its centre.
   const m = q.m && !q.m.every((v, i) => v === [1, 0, 0, 0, 1, 0, 0, 0, 1][i]) ? q.m : null;
   const turn = m ? new Matrix4().set(m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, 0, 0, 0, 1) : null;
@@ -494,7 +688,7 @@ export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}
   const by = leanOf(q);
   const over = by ? new Matrix4().set(1, 0, 0, 0, (by.nose[0] - by.stern[0]) / L, 1, 0, (by.stern[0] + by.nose[0]) / 2, (by.nose[1] - by.stern[1]) / L, 0, 1, (by.stern[1] + by.nose[1]) / 2, 0, 0, 0, 1) : null;
   // Flat sides are lit flat: each face its own light, with an edge between.
-  if (q.part.shape.sides && q.part.shape.hint !== "truss")
+  if (!formed && q.part.shape.sides && q.part.shape.hint !== "truss")
     for (const p of pieces) {
       const g = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
       g.computeVertexNormals();
@@ -502,21 +696,31 @@ export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}
       p.geometry = g;
     }
   for (const p of pieces) {
+    // A wing that lies flat across the ship's axis, its face along it (the four-wing X of ATV and Skylab's telescope).
+    if (q.part.shape.look === "flat") p.geometry.rotateY(Math.PI / 2);
     if (flat) {
+      // One that is not the same above and below keeps its top up on the far side too.
+      if (formed && ((q.roll_deg % 360) + 360) % 360 >= 180) mirrored(p.geometry);
       // Reach out along the clock: +y turned onto (sin c, cos c) in (y, z). On the axis a dish faces forward.
       if (q.part.kind === "dish" && q.built.place !== "hull" && q.built.place !== "port") p.geometry.rotateZ(-Math.PI / 2);
       else p.geometry.rotateX(((90 - q.roll_deg) * Math.PI) / 180);
+    } else if (formed && q.built.place === "hull") {
+      // A shaped part on a hull keeps its own top (+z) facing out wherever it is clocked, so an engine's mouth meets its fairing.
+      p.geometry.rotateX((-q.roll_deg * Math.PI) / 180);
     }
     if (over) p.geometry.applyMatrix4(over);
     if (turn) p.geometry.applyMatrix4(turn);
     p.geometry.translate(c[0], c[1], c[2]);
+    ownPanels(p.geometry, q.key);
   }
   return pieces;
 }
 
 /** The part a ship's name is lettered on: its biggest crew or tank part, one on the axis or the viewer's side first;
- * or the hull round it, when it is inside one. */
+ * or the hull round it, when it is inside one. What floats has it on the envelope that holds it up. */
 export function nameCarrier(placed: readonly PlacedPart[]): PlacedPart | null {
+  const held = placed.find(isEnvelope);
+  if (held) return held;
   let best: PlacedPart | null = null;
   let score = 0;
   for (const q of placed) {

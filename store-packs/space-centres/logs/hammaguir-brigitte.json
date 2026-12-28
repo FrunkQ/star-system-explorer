@@ -1,0 +1,22 @@
+{
+ "construct": "hammaguir-brigitte",
+ "name": "Hammaguir pad Brigitte",
+ "about": "4 launches toward orbit from here by late 2026, most of them Diamant A.",
+ "gcat": "hammaguir-brigitte",
+ "pieces": [
+  {
+   "from_s": -1091836800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 30.7782,
+    "lon_deg": -3.0539
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

@@ -3,7 +3,7 @@
 // laid into a system of its own there, as authored facts, and the physics works the rest out again; its front is then
 // drawn from that system exactly as a campaign's own postcard is drawn from the campaign. Opening one never changes
 // the campaign: the campaign's kernel is never written to.
-import { clipAsSystem, gmSeat, type Json, type Postcard, type Session, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { clipAsSystem, gmSeat, layShips, missingWords, type Json, type Postcard, type Session, type ViewSession } from "../../../ui-contract/src/index.ts";
 import { openBrowserSession } from "../../../ui-contract/src/host-browser.ts";
 
 /** The visiting universe: one for the page, never kept, never shared. */
@@ -14,6 +14,8 @@ export interface Laid {
   session: ViewSession;
   system: string;
   about: string;
+  /** The craft put there with it, and those that cannot be drawn here for want of a design. */
+  ships: { at: ReadonlySet<string>; undrawn: ReadonlySet<string>; missing: string | null };
   kind: string;
   label: string;
 }
@@ -51,10 +53,18 @@ export function layVisit(p: Postcard, packs: readonly unknown[]): Promise<Laid |
   const hit = laid.get(p.id);
   if (hit) return hit;
   const job = (async (): Promise<Laid | string> => {
-    const node = w.about ?? w.clip.nodes.find((n) => n.kind === "planet" || n.kind === "moon")?.id ?? w.clip.root;
+    // A camera beside a ship is about that; the world it circles is the one laid.
+    const ship = w.ships?.list.find((s) => s.id === w.about);
+    const node = (ship ? undefined : w.about) ?? w.clip.nodes.find((n) => n.kind === "planet" || n.kind === "moon")?.id ?? w.clip.root;
     const n = w.clip.nodes.find((x) => x.id === node);
     const name = w.clip.events.find((e) => e.node === node && e.field === "name")?.value;
-    const label = typeof name === "string" ? name : (n?.kind ?? "world");
+    const label = ship?.name ?? (typeof name === "string" ? name : (n?.kind ?? "world"));
+    const withShips = async (at: Omit<Laid, "ships">, addressOf: ReadonlyMap<string, string>): Promise<Laid | string> => {
+      if (!w.ships) return { ...at, ships: { at: new Set(), undrawn: new Set(), missing: null } };
+      const r = await layShips(at.session, w.ships, { system: at.system, worlds: new Map([...addressOf].map(([id, a]) => [`@${id}`, a])), key: p.id });
+      if (typeof r === "string") return r;
+      return { ...at, about: (ship && r.at.get(ship.id)) ?? at.about, ships: { at: new Set(r.at.values()), undrawn: new Set(r.missing.map((m) => m.ship)), missing: missingWords(r.missing) } };
+    };
     const o = w.origin;
     let s: Session;
     try {
@@ -66,7 +76,7 @@ export function layVisit(p: Postcard, packs: readonly unknown[]): Promise<Laid |
     if (o && o.nodes[node]) {
       const why = await send(s, o.facts);
       if (why) return why;
-      return { session: s, system: o.system, about: o.nodes[node]!, kind: n?.kind ?? "planet", label };
+      return withShips({ session: s, system: o.system, about: o.nodes[node]!, kind: n?.kind ?? "planet", label }, new Map(Object.entries(o.nodes)));
     }
     // Without one, the clip is laid into a system of its own and the physics works the rest out again.
     if (!w.age_s) return "It does not say how old its star is, so its worlds cannot be worked out again here.";
@@ -78,7 +88,7 @@ export function layVisit(p: Postcard, packs: readonly unknown[]): Promise<Laid |
     if (why) return why;
     const about = addressOf.get(node);
     if (!about || !n) return "It does not say which world it shows.";
-    return { session: s, system, about, kind: n.kind, label };
+    return withShips({ session: s, system, about, kind: n.kind, label }, addressOf);
   })();
   laid.set(p.id, job);
   job.then((r) => typeof r === "string" && laid.delete(p.id));

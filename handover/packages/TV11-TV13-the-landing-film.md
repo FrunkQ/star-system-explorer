@@ -27,6 +27,24 @@ lines and interference; every Wireframe look must work.
 - Heights along the flight are round the curve, never over the site's level plane: 1,000 km out the two differ by 80 km.
 - Glowing meshes cast no shadow: mark them `userData.glows`.
 
+- A ship from a pack is built from that pack's own parts, which a seat does not have: `packParts` sends them with the
+  ship (`ship_model.parts`). Without them the 17 m Dunlin came down as one plate standing on its tail (27 Dec).
+- A tree whose crown holds the eye is not drawn (`crownHoldsEye`), or a camera that sinks with a craft into a jungle
+  sees one leaf.
+- Cloud goes round its world (`shellPath`): drawn as a level sheet it stood up past the planet's edge as a grey wall.
+- Aboard, the ship's own bow wave and flames are the window's to draw, and the green screen draws none of the ship.
+- A grid's lines fade before they fill in (`WIRE_COVERS`), and the two filled Wireframe looks fill the near ground, or
+  the far ground's sunken edges show through it as solid slabs.
+- The CRT looks come with curved glass (Alex, 27 Dec 2026: "for these crt views we have a filter to distort the screen more - they should be adopted by default when CRT mode is selcted"). The first explorer had the filter ("Barrel Warp"), SSE4 did not: its sum is brought over in `ui-contract/crt-glass.ts` and drawn by the browser over anything (`chart-grammar/crt-glass.svelte.ts`), so words and drawings bend with the picture. On the ship's green screen and the players' Phosphor look (theme filter `glass`); one slider, "Curved glass", one choice a device; off with Screen effects or where more contrast is asked for. The boxes on the page do not move, so presses on Phosphor are sent to what is seen (`tests/ui/nav.mjs` `pressSeen`). A postcard of the green screen is not bent. Seen in Chromium on software drawing only.
+- A camera held all the way down drifts by the whole film, not by the cut the film would be in (`shotShare`).
+- Only True draws what falls. Wireframe and the ship's screen say it (`[RAIN]`, `[METHANE RAIN]`), the Chart shows a sign
+  (Alex, 27 Dec, `data-falling` in `Surface.svelte`). Wireframe draws fewer cells, with a slider beside its looks
+  (`WIRE_DETAILS`): the baked ground on nodes that stay put as the eye moves (`uStep` in `gpu-ground.ts`), the other
+  grids through `coarserGrid`. The craft and what is built show feature edges, filled in the filled looks
+  (`gpu-wire-shapes.ts`); before, every triangle was drawn see-through in the chart's ink, which was most of the clutter.
+- Once down on a pad the eye stands on the pad (`standOnDeck`): a low craft is hidden from the ground below it.
+- Film at Quality Full: Light draws no plants. `scripts/trailer/landing-film.mjs` says the quality of every picture.
+
 ## Not done
 
 - The film plays on watching time. On the campaign's clock it waits for a landing to be a committed flight.

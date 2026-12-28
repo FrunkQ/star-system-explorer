@@ -331,7 +331,8 @@ export interface FuelShip {
   dry_t: number;
   propellant_t?: number;
   fuels?: string[];
-  jump?: { tank_t: number; fuel_t?: number; fuel?: string } | null;
+  /** Its faster-than-light drive's own tank; that fuel is kept as `fuel.jump` whatever the drive. */
+  ftl?: { tank_t?: number; fuel_t?: number; fuel?: string } | null;
 }
 
 const level = (kg: unknown, full: number) => (typeof kg === "number" && Number.isFinite(kg) ? Math.max(0, Math.min(full, kg / KG_PER_T)) : full);
@@ -344,8 +345,8 @@ export function fuelGauges(ship: FuelShip, kept: (field: string) => unknown): Fu
     const now = level(kept(FUEL_FIELDS.propellant), full);
     out.push({ tank: "propellant", fuel: ship.fuels?.join(" and ") || "propellant", full_t: full, now_t: now, share: now / full });
   }
-  const j = ship.jump;
-  if (j && j.tank_t > 0) {
+  const j = ship.ftl;
+  if (j && j.tank_t && j.tank_t > 0) {
     const now = level(kept(FUEL_FIELDS.jump), j.tank_t);
     out.push({ tank: "jump", fuel: j.fuel || "jump fuel", full_t: j.tank_t, now_t: now, share: now / j.tank_t });
   }
@@ -357,7 +358,7 @@ export function fuelNow<S extends FuelShip>(ship: S, kept: (field: string) => un
   const g = fuelGauges(ship, kept);
   const prop = g.find((x) => x.tank === "propellant");
   const jump = g.find((x) => x.tank === "jump");
-  return { ...ship, ...(prop ? { propellant_t: prop.now_t } : {}), ...(jump && ship.jump ? { jump: { ...ship.jump, fuel_t: jump.now_t } } : {}) };
+  return { ...ship, ...(prop ? { propellant_t: prop.now_t } : {}), ...(jump && ship.ftl ? { ftl: { ...ship.ftl, fuel_t: jump.now_t } } : {}) };
 }
 
 /** Tonnes in words, to a sensible precision. */

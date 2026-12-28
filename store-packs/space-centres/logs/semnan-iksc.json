@@ -1,0 +1,22 @@
+{
+ "construct": "semnan-iksc",
+ "name": "Semnan pad IKSC",
+ "about": "6 launches toward orbit from here by late 2026, most of them Simorgh.",
+ "gcat": "semnan-iksc",
+ "pieces": [
+  {
+   "from_s": 585014400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 35.2369,
+    "lon_deg": 53.9522
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

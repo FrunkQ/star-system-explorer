@@ -17,16 +17,20 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
+  import { carriedOn, firstLook, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, infraredSoft, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ShedShell, SkyLight, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
-  import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
+  import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, heatRgb, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { meteredAt, splitAtNow, type CameraMetered, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, shotForSet, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
   import { edgeMarks, eyeAtPlace, horizonOf, overPlace, readAngle, FLY_KEEP_OUT, flySpeed, rollFor, rollWords, HEAD_PITCH_MAX, ORBIT_PITCH_MAX, ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS, clampMm, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, zoomSlider, zoomWords, drawn, cameraNumbers, readFigure, sayNumber, sayText } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
+  import HeatKey from "../../../chart-grammar/src/HeatKey.svelte";
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
+  import { groundAhead } from "../../../renderer/src/close-up.ts";
   import { rangeRingLines } from "./range-rings.ts";
+  import { shipNames } from "../../system-chart/src/ship-names.ts";
+  import { besideOf, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere, flownOn } from "./crafts.ts";
   import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D } from "./bodies.ts";
 
   let {
@@ -54,7 +58,7 @@
     starColour = "",
     trueNote = "",
     progress = "",
-    realScale = false,
+    realScale: scaleAsked = false,
     hud = true,
     star = null,
     starStands = 0,
@@ -70,6 +74,7 @@
     long = false,
     skyLight = "eye",
     exposure = 1,
+    heatColours = true,
     onmetered,
     onground,
     groundDown = false,
@@ -82,6 +87,8 @@
     ships = null,
     tracks = true,
     course = null,
+    crafts: craftsGiven = NO_CRAFTS,
+    craftsAt_s,
     onship,
     pressFrames = true,
     frameAsk = null,
@@ -172,6 +179,8 @@
     skyLight?: SkyLight;
     /** True: the camera's brightness over the view's own exposure (ui-contract camera.ts `exposureScale`), in the shared finish. */
     exposure?: number;
+    /** True's infrared in false colour by temperature; false: in grey, for a composite to lay in one colour. */
+    heatColours?: boolean;
     /** True: the camera's meter (camera.ts): auto's shutter time for a grey card face-on in the star's light at the
      * selected world (or the first lit one), for the camera's dials; null where nothing is lit. */
     onmetered?: (read: CameraMetered | null) => void;
@@ -198,6 +207,10 @@
     /** A course being planned (Voyages' place picker): the kernel's track in the star's frame, metres; drawn in the
      * accent whatever the HUD shows, since choosing where to go is the point of the picture. */
     course?: readonly (readonly [number, number, number])[] | null;
+    /** UR8: the campaign's own craft in orbit and what each is built as, drawn beside its world in True. */
+    crafts?: readonly CraftHere[];
+    /** The moment they were read at, on the picture clock: they are carried on from it while the clock runs. */
+    craftsAt_s?: number;
     /** A ship pressed: follow it. */
     onship?: (construct: string) => void;
     /** FC1: a press on a body frames it and a further press steps the ladder (Explore, Play); false: a press only
@@ -219,6 +232,11 @@
     cameraTools?: boolean;
   } = $props();
   const trueBand = $derived(band === "xray" || band === "infrared" ? band : glow && band !== "visible" && band !== "mag" ? "whole" : "visible");
+  /** By the heat of things: hulls and worlds alike. */
+  const hot = $derived(trueBand === "infrared");
+  /** Its colours are a key's: temperature. */
+  const keyed = $derived(hot && heatColours && band !== "mag");
+  const craftsShow = $derived(hot || trueBand === "visible");
   const overlay = $derived(hud);
   // Mag (V10e): the picture gives way to the fields, in 3D and True alike: each world's lines and the wind's bubble.
   const mag = $derived(band === "mag");
@@ -233,6 +251,10 @@
     return out;
   });
   const isTrue = $derived(trueLook);
+  // UR8: the craft the camera has gone to, in its world's frame: it circles that instead of the world. Everything is
+  // then at its real scale, since the craft stands where it really is.
+  let visiting = $state<string | null>(null);
+  const realScale = $derived(scaleAsked || visiting !== null);
 
   const root = $derived(bodies.find((b) => b.parent === null)?.id ?? bodies[0]?.id ?? "");
   let frame = $state<string | null>(null);
@@ -241,6 +263,11 @@
   // on; stopped, it sits at the time in view and nothing moves. Positions follow every frame (at most thirty a
   // second); the star's face, drawn on the CPU, ten times a second.
   const PICTURES_PER_S = 30;
+  /** Beside a craft that spins, its turn is the thing watched. */
+  const SPIN_PICTURES_PER_S = 60;
+  /** How long the picture has run, seconds: a spinning craft turns at its own rate while the clock runs, whatever the
+   * clock's rate, and holds where it is while the clock is stopped, as its lamps do. */
+  let turned_s = $state(0);
   /**
    * JB7: how far a giant's face is rolled by its jets from its own date (renderer gpu-face-roll.ts); past it the picture
    * waits for the fresh face the chart reads every couple of days of clock, rather than shearing its belts apart.
@@ -258,7 +285,10 @@
   function followClock(now: number, clock_s: number | null) {
     if (clock_s === null) return;
     const runs = !!clock && clock.rate > 0;
-    if (!runs || now - pictureAt >= 1000 / PICTURES_PER_S - 1) ((pictureAt = now), pictureT !== clock_s && (pictureT = clock_s));
+    const per_s = visited?.model?.pose?.spin || visited?.model?.pose?.sections.length || visited?.tie || visited?.heading?.turn ? SPIN_PICTURES_PER_S : PICTURES_PER_S;
+    // A gap (the page was away) is not caught up on.
+    if (runs && now - pictureAt >= 1000 / per_s - 1 && !reducedMotion()) turned_s += Math.min(0.5, Math.max(0, now - pictureAt) / 1000);
+    if (!runs || now - pictureAt >= 1000 / per_s - 1) ((pictureAt = now), pictureT !== clock_s && (pictureT = clock_s));
     if (!runs || now - starAt >= 1000 / STAR_PICTURES_PER_S - 1) ((starAt = now), starClockT !== clock_s && (starClockT = clock_s));
   }
   $effect(() => {
@@ -331,7 +361,7 @@
   let lastScale: boolean | null = null;
   $effect(() => {
     const r = realScale;
-    if (lastScale !== null && r !== lastScale) ((dist = 26), (pan = [0, 0]), (fovDeg = LENS_DEG), (ladder = null), dropHead(), (following = null));
+    if (lastScale !== null && r !== lastScale && !untrack(() => visiting)) ((dist = 26), (pan = [0, 0]), (fovDeg = LENS_DEG), (ladder = null), dropHead(), (following = null));
     lastScale = r;
   });
   // Real scale lets the camera come much closer: the worlds are small. True lets it come down to a grazing orbit over
@@ -340,6 +370,26 @@
   const centreBody = $derived(lay?.centre);
   const centreStar = $derived(!!centreBody && centreBody.parent === null);
   const centreR = $derived(!centreBody ? 0 : realScale ? (lay ? lay.dist(centreBody.radius_m ?? 0) : 0) : 0.55);
+  /** The drawing's units in a metre, round the world at the centre. */
+  const perM = $derived(centreBody?.radius_m && centreR > 0 ? centreR / centreBody.radius_m : 0);
+  // One clear of every world is placed by its star (TV12), which the log knows only as that.
+  // A flight's log names its worlds by their names or their addresses, and what it is clear of them all beside is the star.
+  const worldOf = (w: string) => (w === "star" ? root : bodies.some((b) => b.id === w) ? w : bodies.find((b) => b.name === w)?.id) || w;
+  const craftsRead = $derived(craftsGiven.some((c) => worldOf(c.with) !== c.with) ? craftsGiven.map((c) => ({ ...c, with: worldOf(c.with) })) : craftsGiven);
+  const crafts = $derived(craftsRead.length ? standing(craftsAt_s === undefined || !(clock && clock.rate > 0) || !craftsRead.length ? craftsRead : craftsRead.map((c) => ({ ...c, near: (c.course ? flownOn : carriedOn)(c.near.r_m, c.near.v_m_s, pictureT - craftsAt_s), after_s: pictureT - craftsAt_s })), turned_s, clock?.rate ?? 0) : craftsRead);
+  // The craft visited, once its build is here, and where it is.
+  const visited = $derived(visiting && isTrue && perM > 0 ? (crafts.find((c) => c.id === visiting && c.with === centreId && c.model) ?? null) : null);
+  const beside = $derived(visited ? besideOf(visited, crafts) : null);
+  const visitAt = $derived<Vec3 | null>(beside ? [beside.at_m[0] * perM, beside.at_m[1] * perM, beside.at_m[2] * perM] : null);
+  const visitR = $derived(beside ? beside.reach_m * perM : 0);
+  // Two on a line that is let out (AT2): the camera draws back with them, so both stay as they were in the frame.
+  let framed: { id: string; r: number } | null = null;
+  $effect(() => {
+    const now = visited && visitR > 0 ? { id: visited.id, r: visitR } : null;
+    if (now && framed?.id === now.id && Math.abs(now.r / framed.r - 1) > 1e-6) dist = untrack(() => dist) * (now.r / framed.r);
+    framed = now;
+  });
+  const pivot = $derived<Vec3>(visitAt ? [visitAt[0] + pan[0], visitAt[1] + pan[1], visitAt[2]] : [pan[0], pan[1], 0]);
   const FOV_NARROW = fovOfMm(ZOOM_MM_MAX);
   const FOV_WIDE = fovOfMm(ZOOM_MM_MIN);
   // Look around (FC3, design 4.2): the eye held where it was and the head turned; null while the camera orbits.
@@ -377,9 +427,9 @@
   let roll = $state(0);
   // FC5: Follow (design 4.4): the camera keeps a body framed as the clock runs; null when it follows nothing.
   let following = $state<string | null>(null);
-  const closeUp = $derived(isTrue && centreR > 0 && pan[0] === 0 && pan[1] === 0 && !lookingAround);
-  const MIN = $derived(closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
-  const MAX = 60;
+  const closeUp = $derived(isTrue && centreR > 0 && pan[0] === 0 && pan[1] === 0 && !lookingAround && !visitAt);
+  const MIN = $derived(visitAt ? visitR * VISIT_NEAR : closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
+  const MAX = $derived(visitAt ? visitR * VISIT_FAR : 60);
   let w = $state(0);
   let h = $state(0);
   // The notes fold behind "About this picture" on every width (PictureNotes): unfolded they covered the worlds on a
@@ -389,7 +439,7 @@
   const LENS_DEG = 45;
   let fovDeg = $state(LENS_DEG);
   const FOV = $derived((fovDeg * Math.PI) / 180);
-  const orbitEyeAt = $derived<Vec3>([pan[0] + dist * Math.cos(pitch) * Math.cos(yaw), pan[1] + dist * Math.cos(pitch) * Math.sin(yaw), dist * Math.sin(pitch)]);
+  const orbitEyeAt = $derived<Vec3>([pivot[0] + dist * Math.cos(pitch) * Math.cos(yaw), pivot[1] + dist * Math.cos(pitch) * Math.sin(yaw), pivot[2] + dist * Math.sin(pitch)]);
   const eyeAt = $derived<Vec3>(lookingAround ? heldEye! : orbitEyeAt);
   const headDir = $derived<Vec3 | null>(lookingAround ? lookOfHead(head!) : null);
   // Where the line of sight meets the picture, as shares (renderer stage/project.ts `clearCentre`), and the size of
@@ -404,7 +454,7 @@
     eye: eyeAt,
     // Near the world the view tips toward its horizon; from three radii out it looks at the centre. Looking around,
     // along the head.
-    look: headDir ? [eyeAt[0] + headDir[0] * Math.max(1, dist), eyeAt[1] + headDir[1] * Math.max(1, dist), eyeAt[2] + headDir[2] * Math.max(1, dist)] : closeUp ? grazeLook(eyeAt, [0, 0, 0], centreR, FOV, Math.cos(roll) < 0 ? [0, 0, -1] : [0, 0, 1]) : [pan[0], pan[1], 0],
+    look: headDir ? [eyeAt[0] + headDir[0] * Math.max(1, dist), eyeAt[1] + headDir[1] * Math.max(1, dist), eyeAt[2] + headDir[2] * Math.max(1, dist)] : closeUp ? grazeLook(eyeAt, [0, 0, 0], centreR, FOV, Math.cos(roll) < 0 ? [0, 0, -1] : [0, 0, 1]) : pivot,
     fovY: FOV,
     width: Math.max(1, w),
     height: Math.max(1, h),
@@ -412,7 +462,7 @@
     centre,
   });
   // The near plane comes down under the camera's height, so the ground is never clipped.
-  const nearPlane = $derived(closeUp ? Math.min(1e-3, Math.max(1e-9, (dist - centreR) * 0.2)) : lookingAround && centreR > 0 ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.2)) : 1e-3);
+  const nearPlane = $derived(closeUp ? Math.min(1e-3, Math.max(1e-9, (dist - centreR) * 0.2)) : visitAt ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.05)) : lookingAround && centreR > 0 ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.2)) : 1e-3);
   // The ground under the camera, for the detail ladder's deep tiles (VP3 part 4), at most five times a second.
   let groundAt = 0;
   let groundSent: string | null = null;
@@ -423,9 +473,12 @@
     // Any camera near the world at the centre has ground under it: orbiting close in, and held there too (Look around,
     // Fly, Stand over; 10 Dec 2026, an Earthrise stood 110 km over the Moon drew no ground). groundUnder says null
     // beyond its reach.
-    const g = (closeUp || (isTrue && lookingAround && centreR > 0)) && centreBody && !centreStar ? groundUnder(centreBody.id, cam.eye, [0, 0, 0], centreR, centreBody.radius_m, cam.fovY, cam.height, ownAxes(centreBody)) : null;
+    const g = (closeUp || visitAt || (isTrue && lookingAround && centreR > 0)) && centreBody && !centreStar ? groundUnder(centreBody.id, cam.eye, [0, 0, 0], centreR, centreBody.radius_m, cam.fovY, cam.height, ownAxes(centreBody)) : null;
+    // OB2: where the ground under the camera is out of the picture (a world's edge behind a ship), the ground in it.
+    const ahead = g && centreBody?.radius_m ? groundAhead(cam, [0, 0, 0], centreR, centreBody.radius_m, ownAxes(centreBody)) : undefined;
+    if (g && ahead) g.ahead = ahead;
     const now = performance.now();
-    const k = g ? `${g.body}|${g.toward.join(",")}|${g.m_per_px}` : "";
+    const k = g ? `${g.body}|${g.toward.join(",")}|${g.m_per_px}|${ahead?.map((a) => a.toward.map((x) => Math.round(x * 1e5)).join(",")).join(";") ?? ""}` : "";
     if (k === groundSent || (g && groundSent && now - groundAt < 200)) return;
     groundAt = now;
     groundSent = k;
@@ -445,6 +498,7 @@
     flying += 1; // a fly-in still under way stops here, or it would drag the camera on in the new frame
     framings += 1;
     tweening = false;
+    visiting = null;
     frame = id;
     dist = 26;
     fovDeg = LENS_DEG;
@@ -529,6 +583,7 @@
     const f = factsOf(moving, id);
     if (!f) return;
     const target = step === "parent" ? (f.parent?.id ?? root) : step === "system" ? root : id;
+    if (visiting) endVisit();
     ladder = { id, step };
     handMoved = false;
     dropHead();
@@ -586,7 +641,8 @@
     askSeen = a.n;
     untrack(() => {
       const id = a.id === "@system" ? root : a.id;
-      if (byId(id) && a.move) cameraMove(id, a.move);
+      if (crafts.some((c) => c.id === id)) (onship?.(id), void visit(id));
+      else if (byId(id) && a.move) cameraMove(id, a.move);
       else if (byId(id)) {
         if (a.step) (a.id !== "@system" && onselect(id), void frameAt(id, a.step));
         else press(id, true);
@@ -609,7 +665,43 @@
     framingSent = k;
     onframing(out);
   });
+  // UR8: go to a craft: its world comes to the centre, and the camera stands off it with the world's edge behind.
+  async function visit(id: string) {
+    const c = crafts.find((x) => x.id === id);
+    if (!c || !isTrue || !byId(c.with)) return;
+    // OB2: asked again while already beside it, a view turned by hand stays as it was turned.
+    if (visited?.id === id && handMoved) return;
+    flying += 1;
+    const run = ++framings;
+    tweening = false;
+    ladder = null;
+    dropHead();
+    roll = 0;
+    following = null;
+    visiting = id;
+    frame = c.with === root ? null : c.with;
+    pan = [0, 0];
+    fovDeg = LENS_DEG;
+    // Its build may still be on its way.
+    for (let i = 0; i < 600 && !visited; i++) {
+      await new Promise((r) => setTimeout(r, 16));
+      if (run !== framings || visiting !== id) return;
+    }
+    if (!visited || !centreBody?.radius_m) return void (visiting = null);
+    const at = firstLook(visited.near.r_m, centreBody.radius_m, FOV, lightOf(centreBody));
+    ({ yaw, pitch } = at);
+    dist = (visitR / Math.sin((Math.min(1, clearW / clearH) * FOV) / 2)) * 0.95;
+    handMoved = false;
+  }
+  function endVisit() {
+    visiting = null;
+    dist = 26;
+    pan = [0, 0];
+    fovDeg = LENS_DEG;
+    dropHead();
+  }
   function leave() {
+    if (visiting) return endVisit();
     // Coming back out stops a fly-in still under way: left running, it carried on setting the camera after the frame
     // changed, so a quick "‹ back" (or a slow device) left the view part-way into a close-up of the frame just left.
     flying += 1;
@@ -655,7 +747,7 @@
     if (next < MIN && dist <= MIN * (1 + 1e-9) && goDown()) return;
     const sel = byId(selection);
     if (next < MIN && sel && sel.id !== centreId && hasChildren(bodies, sel.id)) return enter(sel.id);
-    if (next > MAX && centreId !== root) return leave();
+    if (next > MAX && (visiting || centreId !== root)) return leave();
     dist = Math.min(MAX, Math.max(MIN, next));
   }
 
@@ -1186,7 +1278,9 @@
     return r > 0 ? [(d * p[0]) / r, (d * p[1]) / r, (d * p[2]) / r] : [0, 0, 0];
   };
   const shipsLocal = $derived.by(() => {
-    if (!lay || !ships || centreId !== root) return { lines: [], marks: [] };
+    // In a world's own frame: the campaign's craft round it, each where it is on the world's own scale (UR8).
+    if (lay && ships && centreId !== root) return { lines: [], marks: perM > 0 ? crafts.filter((c) => c.with === centreId && c.id !== visited?.id).map((c) => ({ id: c.id, name: c.name, words: c.words, local: [c.near.r_m[0] * perM, c.near.r_m[1] * perM, c.near.r_m[2] * perM] as Vec3, strong: true })) : [] };
+    if (!lay || !ships) return { lines: [], marks: [] };
     const own = new Set(ships.now.ships.filter((x) => x.source === "record").map((x) => x.construct));
     const lines = ships.now.ships.flatMap((x) => {
       const tr = ships!.tracks.get(x.construct);
@@ -1201,6 +1295,15 @@
   const rel = (p: [number, number, number]): Vec3 => [Math.fround(p[0] - cam.eye[0]), Math.fround(p[1] - cam.eye[1]), Math.fround(p[2] - cam.eye[2])];
   const pins = $derived(shown.map((b) => ({ b, p: project(t, cam, b.id) })));
   const shipPins = $derived(lay ? shipsLocal.marks.map((m) => ({ m, p: project(t, cam, lay!.centre.id, m.local) })) : []);
+  /** Where the worlds' own names are written. A ship's is asked for by its foot, a world's by its middle: 4 px between. */
+  const worldNames = $derived(
+    pins.flatMap(({ b, p }) => {
+      const x0 = p ? p.x + Math.max(7, radiusPx(b, p.depth)) + 6 : 0;
+      return p ? [{ x0: p.x - 7, x1: x0 + NAME_CHAR_PX * b.name.length, y: p.y + 4 }] : [];
+    }),
+  );
+  // Craft at one world lie on one spot: their names go in lines under it, as on the chart.
+  const shipNamed = $derived(new Map(!labels ? [] : shipNames(shipPins.flatMap(({ m, p }) => (p && m.strong ? [{ id: m.id, name: m.name, x: p.x, y: p.y, sel: m.id === selection }] : [])), worldNames).map((n) => [n.id, n])));
 
   let canvas: HTMLCanvasElement | undefined = $state();
   let canvas2d: HTMLCanvasElement | undefined = $state();
@@ -1251,7 +1354,8 @@
         place: placeFor,
         // GZ3: where a body is drawn, in metres about the centred world (a journey aims at its world from afar).
         where: (id) => {
-          const at = drawnAt(id);
+          // The rest of the system, drawn round a world framed on its own, is where it truly is.
+          const at = aboutFrame(drawnAt(id) ?? restAt.get(id)?.local ?? null);
           const f = camFrame();
           return at && f ? [at[0] * f.m_per_unit, at[1] * f.m_per_unit, at[2] * f.m_per_unit] : null;
         },
@@ -1366,7 +1470,7 @@
       : trueBand === "xray"
         ? "X-rays, in mapped colour: the star's corona on a log scale, brighter over its spots and flares. Worlds give off almost none, so they are dark."
         : trueBand === "infrared"
-          ? `Thermal infrared (10 µm), in mapped grey on a log scale ${THERMAL_DECADES} decades deep from the star: each body glows by its own temperature, the same over its whole disc (the Light panel's near-infrared recipes paint the flat chart).`
+          ? `Thermal infrared (10 µm), ${heatColours ? "in false colour by temperature, blue cold to white as hot as a star, the same colours in every system; the camera's exposure does not change them" : `in mapped grey on a log scale ${THERMAL_DECADES} decades deep from the star`}: each body glows by its own temperature, the same over its whole disc; a ship by what its star, its world and any engine near by warm each side of it to, and a drive of light at its own wavelength; all of it as soft as a thermal camera draws it (the Light panel's near-infrared recipes paint the flat chart).`
           : trueBand === "whole"
             ? `Each body as one brightness in this band, in mapped grey, from its own light here as the light model gives it (the starlight it reflects and its own glow), spread over its disc, on a log scale ${WHOLE_BODY_DECADES} decades deep from the brightest. A body drawn dark gives off almost none here; nothing is mapped across a disc yet.`
             : band !== "visible" && band !== "mag"
@@ -1577,7 +1681,7 @@
   // so the coma is drawn at least three of the nucleus's drawn radii round it (fudge register, COMET-coma).
   const cometLooks = $derived.by(() => {
     if (!isTrue || !lay || centreId !== root) return [];
-    const starRgb = hexLinear(thermalColour(starK));
+    const starRgb = hexLinear(thermalColour(starK, bodies.find((b) => b.parent === null)?.light_left));
     const out: { name: string; act: CometActivity; coma: { key: string; strength: number; rgb: [number, number, number]; radius: number; at: [number, number, number] }; dots: { points: [number, number, number][]; colour: string; glow: number; size: number }[] }[] = [];
     for (const b of lay.placed) {
       const act = b.small?.activity;
@@ -1664,7 +1768,7 @@
           const isStar = b.parent === null || !!b.star;
           const far = restDrawn.get(b.id);
           // Mag: the worlds dark under their fields, the star a dim grey (its own field is not drawn yet).
-          const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : trueBand === "infrared" ? thermalGrey(b.t_k ?? 0, starK) : trueBand === "whole" ? (glow?.get(b.id) ?? 0) : trueBand === "xray" && !isStar ? 0 : undefined;
+          const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : hot ? (heatColours ? heatRgb(b.t_k ?? 0) : thermalGrey(b.t_k ?? 0, starK)) : trueBand === "whole" ? (glow?.get(b.id) ?? 0) : trueBand === "xray" && !isStar ? 0 : undefined;
           // The rest of the system: a world a few pixels across is a spot of its own colour, lit by the star (its
           // phase), with no picture, air or rings to draw (Alex: "just spots of the right colour"); in another band it
           // gives off what the same body would.
@@ -1752,11 +1856,13 @@
           lightClouds: [...[...pairLooks.hot, ...(trueBand === "visible" && !mag ? cometLooks.map((c) => comaSpot(c.coma.key, rel(c.coma.at), c.coma.radius, c.coma.rgb, c.coma.strength)) : [])].map((g) => spotCloud(g, pixel_sr)), ...(shell ? [shell] : [])],
           ground,
           light: lightFor(),
+          ...(craftsShow && !mag ? { builts: craftsDrawn() } : {}),
           // The shared finish (VP1). While the star draws its own glow (SG1's sprite) the eye's glare stays off, so
           // the star is not glared twice; the glow moves onto the finish when the star is drawn at its real brightness.
           finish: {
             glare: halo === null,
-            ...(exposure !== 1 ? { exposure } : {}),
+            ...(hot && !mag ? { soft: infraredSoft() } : {}),
+            ...(keyed ? { mapped: true } : exposure !== 1 ? { exposure } : {}),
           },
           ...(sky && trueBand === "visible" && !mag ? { stars: starsDrawn(sky, skyLight === "lifted" ? longGain(sky.share, cam.fovY / h) : 1) } : {}),
         },
@@ -1780,6 +1886,33 @@
       },
       camera: { forward: f, up: u, fovY: cam.fovY, centre },
     };
+  }
+
+  /** UR8: the craft round the world at the centre, and that world, which hides those behind it. */
+  function craftsDrawn(): NonNullable<StageScene["builts"]> | undefined {
+    const b = centreBody;
+    const here = b?.radius_m && perM > 0 ? crafts.filter((c) => c.with === b.id && c.model) : [];
+    if (!b || !here.length) return undefined;
+    const m = surfaces.get(b.id)?.mean;
+    const albedo: Vec3 = m ? [linear255(m[0]), linear255(m[1]), linear255(m[2])] : [0.3, 0.3, 0.3];
+    const star = byId(root);
+    const away = Math.hypot(...(ships?.now.ships.find((x) => x.construct === here[0]!.id)?.r_m ?? [0, 0, 0]));
+    const star_rad = star?.radius_m && away > 0 ? Math.atan(star.radius_m / away) : 0;
+    const l = lightOf(b);
+    // Lamps flash at their own rate while the clock runs, however fast it runs, and burn steady while it is stopped
+    // (Alex, 26 Dec 2026). The picture's time is read so that they are drawn again as it moves on.
+    const t_s = !reducedMotion() && clock && clock.rate > 0 && Number.isFinite(pictureT) ? pictureNow() / 1000 : null;
+    // Beside its star the light comes from the thing at the centre, as strong as it is out there, and nothing else lights it.
+    const own = b.parent === null;
+    const luxOut = (r: Vec3) => starLuxAtTop(daylightFlux({ t_k: starK, r_m: b.radius_m!, d_m: Math.hypot(...r) }), starK);
+    // In infrared each is as warm as the light it takes in makes it, and its world's own heat is part of that.
+    const heatAt = (r: Vec3) => {
+      if (!hot || !star?.radius_m) return null;
+      const d_m = own ? Math.hypot(...r) : away;
+      return d_m > 0 ? { star_k: starK, full_w_m2: daylightFlux({ t_k: starK, r_m: star.radius_m, d_m }), world_w_m2: constant("sigma_SB") * (b.t_k ?? 0) ** 4, ...(heatColours ? {} : { grey: true }) } : null;
+    };
+    const things = here.flatMap((c) => craftDrawn(c, { heat: heatAt(c.near.r_m), eye: cam.eye, per_m: perM, radius_m: b.radius_m!, sun: own ? null : l, star_rad, albedo, lux: own ? luxOut(c.near.r_m) : luxAt(b), t_s, turned_s, calm: reducedMotion() }) ?? []);
+    return { things, world: { rel: relOf(b.id), radius: centreR } };
   }
 
   /** One frame for the stage: the clock moved on, the built scene with the controller's settings for this frame. */
@@ -1936,9 +2069,16 @@
     if (o.roll !== undefined) roll = o.roll;
     handMoved = true;
   }
-  /** The frame a pose is said in: metres about the centred world, its drawn radius the scale. */
+  /** Where the camera's frame has its middle, in the drawing's units about the centred world: the craft it stands beside, or the world. */
+  const frameMiddle = (): Vec3 => visitAt ?? [0, 0, 0];
+  const aboutFrame = (at: Vec3 | null): Vec3 | null => {
+    const o = frameMiddle();
+    return at && [at[0] - o[0], at[1] - o[1], at[2] - o[2]];
+  };
+  /** The frame a pose is said in: metres about the centred world, its drawn radius the scale, or about the craft the camera stands beside. */
   function camFrame() {
     const r_m = centreBody?.radius_m;
+    if (visited) return { about: visited.id, m_per_unit: 1 / perM, fovY: FOV, frame: "still" as const };
     return centreBody && r_m && centreR > 0 ? { about: centreBody.id, m_per_unit: r_m / centreR, fovY: FOV, frame: "still" as const } : null;
   }
   function camOfPose(p: Pose, now: OrbitCam): OrbitCam | string {
@@ -1946,12 +2086,22 @@
     // camera's angle, slide and field are taken and its distance is kept where it is.
     const f = camFrame() ?? (centreBody?.id === p.about && centreR > 0 && now.dist > 0 && p.eye_m > 0 ? { about: p.about, m_per_unit: p.eye_m / now.dist, fovY: FOV, frame: "still" as const } : null);
     if (!f) return "this view has no world at its centre to stand the camera by";
-    const c = orbitOfPose(p, f, camLimits(), { slide: true, hold: true, placeOf: drawnAt });
+    const c = orbitOfPose(p, f, camLimits(), { slide: true, hold: true, placeOf: (id) => aboutFrame(drawnAt(id)) });
     if (typeof c === "string") return c;
     return { ...now, ...c, held: c.held ?? null, roll: c.roll ?? 0, fov: p.fov_deg > 0 && p.fov_deg < 170 ? p.fov_deg * RAD : now.fov };
   }
   /** Its world first comes to the centre (the frame it is drawn in), then the camera can go where the pose says. */
   async function placeFor(p: Pose): Promise<string | null> {
+    if (visited?.id === p.about) return null;
+    // A pose about a craft: the camera stands beside it. It may still be on its way from the kernel.
+    if (!byId(p.about)) {
+      for (let i = 0; i < 300 && !crafts.some((c) => c.id === p.about); i++) await new Promise((r) => setTimeout(r, 16));
+      if (crafts.some((c) => c.id === p.about)) {
+        await visit(p.about);
+        aimedAt = p.about;
+        return visited?.id === p.about ? null : `${crafts.find((c) => c.id === p.about)?.name ?? p.about} has no build to draw here`;
+      }
+    } else if (visiting) endVisit();
     if (centreBody?.id === p.about && centreR > 0) return null;
     if (!byId(p.about)) return `${p.about} is not in this system`;
     if (centreBody?.id !== p.about) ((flying += 1), (framings += 1), (tweening = false), (frame = p.about));
@@ -2093,7 +2243,7 @@
   }
   // Wheel, arrows, + and −, and Fly's keys are the controller's; Escape (back up a frame) is the view's.
   function key(e: KeyboardEvent) {
-    if (e.key === "Escape" && centreId !== root) (leave(), e.preventDefault());
+    if (e.key === "Escape" && (visiting || centreId !== root)) (leave(), e.preventDefault());
   }
   /**
    * The arrow keys turn the camera even when nothing has the keyboard (the page just opened, or the last press was on
@@ -2133,6 +2283,11 @@
   onkeydown={key}
   data-tier={using}
   data-frame={centreId}
+  data-visiting={visited?.id}
+  data-visiting-burn={visited?.burn?.throttle}
+  data-visiting-spin={visited?.model?.pose?.spin?.rpm}
+  data-visiting-sections={visited?.model?.pose?.sections.map((x) => sayNumber(x.rpm, 3)).join(" ") || undefined}
+  data-visiting-turn={visited?.model?.pose?.spin || visited?.model?.pose?.sections.length ? turned_s : undefined}
   data-course={courseLocal?.length || undefined}
   data-selection={selection ?? undefined}
   data-look={isTrue && using === "gpu" ? "true" : "plain"}
@@ -2202,12 +2357,14 @@
     {/if}
   {/each}
   {#each shipPins as { m, p } (m.id)}
+    {@const n = shipNamed.get(m.id)}
     {#if p && p.x > -20 && p.x < w + 20 && p.y > -20 && p.y < h + 20}
-      <button type="button" class="ship-pin" class:sel={m.id === selection} class:strong={m.strong} style="left: {p.x}px; top: {p.y}px" aria-pressed={m.id === selection} aria-label="{m.name}, {m.words}" title="{m.name}: {m.words}" data-ship={m.id} onclick={() => onship?.(m.id)}>{#if labels && m.strong}<span class="name">{m.name}</span>{/if}</button>
+      <button type="button" class="ship-pin" class:sel={m.id === selection} class:strong={m.strong} style="left: {p.x}px; top: {p.y}px" aria-pressed={m.id === selection} aria-label="{m.name}, {m.words}" title="{m.name}: {m.words}" data-ship={m.id} onclick={() => (onship?.(m.id), pressFrames && void visit(m.id))}>{#if n && p}<span class="name" style="left: {n.x - p.x + 5}px; top: {n.y - p.y - 6}px">{n.text}</span>{/if}</button>
     {/if}
   {/each}
   <div class="bar">
-    {#if centreId !== root}<button type="button" onclick={leave}>‹ {byId(root)?.name ?? title}</button><span>{hasChildren(bodies, centreId) ? "Moons of" : "Close up of"} <b>{byId(centreId)?.name}</b></span>{/if}
+    {#if visited}<button type="button" onclick={endVisit}>‹ {centreBody?.name}</button><span>Beside <b>{visited.name}</b></span>
+    {:else if centreId !== root}<button type="button" onclick={leave}>‹ {byId(root)?.name ?? title}</button><span>{hasChildren(bodies, centreId) ? "Moons of" : "Close up of"} <b>{byId(centreId)?.name}</b></span>{/if}
     {#if canEnter}<button type="button" onclick={() => enter(canEnter.id)}>Moons of {canEnter.name} ›</button>{/if}
   </div>
   {#if cameraTools}
@@ -2360,6 +2517,7 @@
     <button type="button" aria-label="Zoom in" disabled={atFloor} onclick={() => zoomBy(1 / 1.25)}>+</button>
     <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
   </div>
+  {#if keyed && isTrue && using === "gpu" && hud && !narrow}<div class="heat"><HeatKey /></div>{/if}
   <PictureNotes id="s3d-notes" busy={progress}>
     {#if lay?.unplaced.length}<span>Position not known: {lay.unplaced.map((b) => b.name).join(", ")}.</span>{/if}
     <span>{realScale ? "Real scale: distances and sizes in proportion (a world smaller than a pixel shows as a point)" : "Distances on a log scale, sizes not to scale"}{distanceNote}.{restNote} Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason})` : "…"}.</span>
@@ -2469,8 +2627,6 @@
   }
   .ship-pin .name {
     position: absolute;
-    left: 14px;
-    top: 8px;
     white-space: nowrap;
     font-size: 11px;
     font-family: var(--sse-font-body);
@@ -2551,7 +2707,9 @@
   .pin:focus-visible .name.hover {
     visibility: visible;
   }
-  .true-look .pin .name {
+  .true-look .pin .name,
+  .true-look .ship-pin .name,
+  .true-look .bar > span {
     background: var(--sse-ground);
     padding: 0 4px;
     text-shadow: none;
@@ -2587,6 +2745,18 @@
     color: var(--sse-ink);
     font-family: var(--sse-font-body);
     cursor: pointer;
+  }
+  /* Beside "About this picture"; a phone has it in the sensor panel. */
+  .heat {
+    position: absolute;
+    left: 142px;
+    bottom: 12px;
+    width: 220px;
+    max-width: calc(100% - 280px);
+    padding: 6px 8px 0;
+    background: var(--sse-ground-raised);
+    color: var(--sse-ink);
+    pointer-events: none;
   }
   .zoom {
     position: absolute;

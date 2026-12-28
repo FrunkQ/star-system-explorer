@@ -1,0 +1,22 @@
+{
+ "construct": "cape-canaveral-lc41",
+ "name": "Space Launch Complex 41",
+ "about": "106 launches toward orbit from here by late 2026, most of them Atlas V 401.",
+ "gcat": "cape-canaveral-lc41",
+ "pieces": [
+  {
+   "from_s": -1073865600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.5833,
+    "lon_deg": -80.5831
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m"
+  }
+ ],
+ "events": []
+}

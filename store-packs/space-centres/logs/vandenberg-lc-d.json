@@ -1,0 +1,23 @@
+{
+ "construct": "vandenberg-lc-d",
+ "name": "Space Launch Complex 5",
+ "about": "69 launches toward orbit from here by late 2026, most of them Scout G-1.",
+ "gcat": "vandenberg-lc-d",
+ "pieces": [
+  {
+   "from_s": -1189209600,
+   "to_s": -178243200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 34.6078,
+    "lon_deg": -120.6242
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m"
+  }
+ ],
+ "events": []
+}

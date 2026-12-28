@@ -227,80 +227,93 @@ pub const Z_FITS: (f64, f64) = (
     0.03 * crate::hurley::Z_SUN / crate::hurley::Z_REF,
 );
 
-impl FormationHistory {
-    /// Stages 1 and 2 (F0). Later stages add to the record.
-    pub fn form(manifest: Manifest) -> Result<Self, FormationError> {
-        let seed = Seed::from_text(&manifest.seed);
-        let inh = match &manifest.source {
-            Source::Envelope { envelope } => {
-                envelope.inherit(&seed, &manifest.system, &manifest.inherit_pins)
-            }
-            Source::Birth { birth, now_gyr } => Inheritance::from_birth(birth, *now_gyr),
-        };
-        // The stellar fits cover Z = 1e-4 to 0.03. Outside, the nearest edge is
-        // used and the evidence says so (metal-rich thin-disc and the most
-        // metal-poor halo stars).
-        let fits_z = inh.z.clamp(Z_FITS.0, Z_FITS.1);
-        let fits = Fits::new(fits_z);
-        let stars = form_stars(
-            &fits,
-            &seed,
-            &manifest.system,
-            &manifest.star_pins,
-            inh.system_mass,
-        )
-        .map_err(|e| FormationError(e.0))?;
-        let now = inh.age_gyr * 1000.0;
-        let last_end = stars.iter().map(|s| s.life.t_end).fold(0.0, f64::max);
-        let horizon = (last_end + 1000.0).min(20_000.0).max(now);
+/// Metals as the stellar fits take them: they cover Z = 1e-4 to 0.03.
+/// Outside, the nearest edge is used and the evidence says so (metal-rich
+/// thin-disc and the most metal-poor halo stars).
+fn fits_z(inh: &Inheritance) -> f64 {
+    inh.z.clamp(Z_FITS.0, Z_FITS.1)
+}
 
-        let mut events = vec![];
-        for s in &stars {
-            let a = &s.address;
-            let l = &s.life;
-            if l.is_substellar() {
-                events.push(ev(
-                    0.0,
-                    "brown_dwarf.born",
-                    a,
-                    format!(
-                        "{:.3} solar-mass brown dwarf forms: too light ever to burn hydrogen",
-                        s.mass
-                    ),
-                ));
-                continue;
-            }
+/// Stage 1: what the system is given by the galaxy, or by its patch.
+pub fn inherited(manifest: &Manifest) -> Inheritance {
+    match &manifest.source {
+        Source::Envelope { envelope } => envelope.inherit(
+            &Seed::from_text(&manifest.seed),
+            &manifest.system,
+            &manifest.inherit_pins,
+        ),
+        Source::Birth { birth, now_gyr } => Inheritance::from_birth(birth, *now_gyr),
+    }
+}
+
+/// Stage 2: the stars, their orbits and their lives.
+pub fn stars_of(manifest: &Manifest, inh: &Inheritance) -> Result<Vec<Star>, FormationError> {
+    form_stars(
+        &Fits::new(fits_z(inh)),
+        &Seed::from_text(&manifest.seed),
+        &manifest.system,
+        &manifest.star_pins,
+        inh.system_mass,
+    )
+    .map_err(|e| FormationError(e.0))
+}
+
+/// Stage 3: the discs round them, and the record the later stages add to.
+pub fn with_disc(manifest: Manifest, inh: Inheritance, stars: Vec<Star>) -> FormationHistory {
+    let seed = Seed::from_text(&manifest.seed);
+    let fits_z = fits_z(&inh);
+    let fits = Fits::new(fits_z);
+    let now = inh.age_gyr * 1000.0;
+    let last_end = stars.iter().map(|s| s.life.t_end).fold(0.0, f64::max);
+    let horizon = (last_end + 1000.0).min(20_000.0).max(now);
+
+    let mut events = vec![];
+    for s in &stars {
+        let a = &s.address;
+        let l = &s.life;
+        if l.is_substellar() {
             events.push(ev(
                 0.0,
-                "star.born",
+                "brown_dwarf.born",
                 a,
-                format!("{:.2} solar-mass star forms from the cloud core", s.mass),
+                format!(
+                    "{:.3} solar-mass brown dwarf forms: too light ever to burn hydrogen",
+                    s.mass
+                ),
             ));
+            continue;
+        }
+        events.push(ev(
+            0.0,
+            "star.born",
+            a,
+            format!("{:.2} solar-mass star forms from the cloud core", s.mass),
+        ));
+        events.push(ev(
+            l.t_zams,
+            "star.zams",
+            a,
+            "hydrogen burning begins: the star joins the main sequence".into(),
+        ));
+        events.push(ev(
+            l.t_tms,
+            "star.leaves_main_sequence",
+            a,
+            "core hydrogen runs out".into(),
+        ));
+        let giant = l.t_end > l.t_bgb;
+        if giant {
+            events.push(ev(l.t_bgb, "star.giant", a, "swells into a giant".into()));
+        }
+        if l.t_strip < l.t_end {
             events.push(ev(
-                l.t_zams,
-                "star.zams",
-                a,
-                "hydrogen burning begins: the star joins the main sequence".into(),
-            ));
-            events.push(ev(
-                l.t_tms,
-                "star.leaves_main_sequence",
-                a,
-                "core hydrogen runs out".into(),
-            ));
-            let giant = l.t_end > l.t_bgb;
-            if giant {
-                events.push(ev(l.t_bgb, "star.giant", a, "swells into a giant".into()));
-            }
-            if l.t_strip < l.t_end {
-                events.push(ev(
                     l.t_strip,
                     "star.stripped",
                     a,
                     "grows brighter than any cool supergiant can be and sheds its hydrogen envelope: a hot Wolf-Rayet star".into(),
                 ));
-            }
-            let end = match l.remnant {
+        }
+        let end = match l.remnant {
                 Phase::WhiteDwarf if !giant => format!(
                     "has burnt nearly all its hydrogen and settles, without ever swelling, as a {:.2} solar-mass helium white dwarf",
                     l.remnant_mass
@@ -314,130 +327,130 @@ impl FormationHistory {
                 }
                 _ => "collapses, leaving a black hole".into(),
             };
-            events.push(ev(l.t_end, "star.end", a, end));
+        events.push(ev(l.t_end, "star.end", a, end));
+    }
+    // Close pairs: the first star to fill its Roche lobe at periastron.
+    for (i, s) in stars.iter().enumerate().skip(1) {
+        let o = s.orbit.as_ref().expect("companions orbit");
+        let peri = o.semi_major_axis_au * (1.0 - o.eccentricity) * AU_IN_RSUN;
+        let inner = &stars[i - 1];
+        let mut cands = vec![];
+        if let Some(t) = first_overflow(
+            &fits,
+            &s.life,
+            peri * roche_lobe_fraction(s.mass / o.inner_mass),
+        ) {
+            cands.push((t, s));
         }
-        // Close pairs: the first star to fill its Roche lobe at periastron.
-        for (i, s) in stars.iter().enumerate().skip(1) {
-            let o = s.orbit.as_ref().expect("companions orbit");
-            let peri = o.semi_major_axis_au * (1.0 - o.eccentricity) * AU_IN_RSUN;
-            let inner = &stars[i - 1];
-            let mut cands = vec![];
+        if i == 1 {
             if let Some(t) = first_overflow(
                 &fits,
-                &s.life,
-                peri * roche_lobe_fraction(s.mass / o.inner_mass),
+                &inner.life,
+                peri * roche_lobe_fraction(inner.mass / s.mass),
             ) {
-                cands.push((t, s));
+                cands.push((t, inner));
             }
-            if i == 1 {
-                if let Some(t) = first_overflow(
-                    &fits,
-                    &inner.life,
-                    peri * roche_lobe_fraction(inner.mass / s.mass),
-                ) {
-                    cands.push((t, inner));
-                }
-            }
-            cands.sort_by(|x, y| x.0.total_cmp(&y.0));
-            if let Some((t, donor)) = cands.first() {
-                events.push(ev(
+        }
+        cands.sort_by(|x, y| x.0.total_cmp(&y.0));
+        if let Some((t, donor)) = cands.first() {
+            events.push(ev(
                     *t,
                     "binary.mass_transfer",
                     &donor.address,
                     "fills its Roche lobe and starts pouring gas onto its companion (outcome rules arrive with F7)".into(),
                 ));
-            }
         }
-        events.sort_by(|x, y| {
-            x.t_myr
-                .total_cmp(&y.t_myr)
-                .then(x.subject.to_string().cmp(&y.subject.to_string()))
-        });
+    }
+    events.sort_by(|x, y| {
+        x.t_myr
+            .total_cmp(&y.t_myr)
+            .then(x.subject.to_string().cmp(&y.subject.to_string()))
+    });
 
-        // Stage 3: one disc for a lone star; for several stars, the system's
-        // disc shared down its pairs (BX6, `multiple::discs`), the main one
-        // first.
-        let discs = crate::multiple::discs(&seed, &manifest.system, &stars, &inh);
-        let disc = match discs.first() {
-            Some(d) => d.disc.clone(),
-            None => Disc::new(disc_params(
-                &seed,
-                &manifest.system,
-                stars[0].mass,
-                stars[0].life.l_zams.max(1.0e-4),
-                inh.feh,
-                inh.alpha_fe,
-                inh.c_o,
-                inh.fuv_g0,
-            )),
-        };
-        let cb = disc.params.circumbinary;
-        let water = LINES
-            .iter()
-            .position(|l| l.0 == "water")
-            .expect("water line");
-        let end = disc.slice(disc.t_disperse);
-        events.push(ev(0.0, "disc.forms", &manifest.system, format!(
+    // Stage 3: one disc for a lone star; for several stars, the system's
+    // disc shared down its pairs (BX6, `multiple::discs`), the main one
+    // first.
+    let discs = crate::multiple::discs(&seed, &manifest.system, &stars, &inh);
+    let disc = match discs.first() {
+        Some(d) => d.disc.clone(),
+        None => Disc::new(disc_params(
+            &seed,
+            &manifest.system,
+            stars[0].mass,
+            stars[0].life.l_zams.max(1.0e-4),
+            inh.feh,
+            inh.alpha_fe,
+            inh.c_o,
+            inh.fuv_g0,
+        )),
+    };
+    let cb = disc.params.circumbinary;
+    let water = LINES
+        .iter()
+        .position(|l| l.0 == "water")
+        .expect("water line");
+    let end = disc.slice(disc.t_disperse);
+    events.push(ev(0.0, "disc.forms", &manifest.system, format!(
             "a disc of {:.3} solar masses of gas and dust settles round the {}; water ice freezes out beyond {:.1} AU",
             disc.params.mass0,
             if cb { "pair" } else { "star" },
             disc.slice(0.0).lines[water]
         )));
+    events.push(ev(
+        disc.t_disperse,
+        "disc.clears",
+        &manifest.system,
+        format!(
+            "the gas disc clears after {:.1} Myr; the water ice line had crept in to {:.1} AU",
+            disc.t_disperse, end.lines[water]
+        ),
+    ));
+    // BX6: the other discs of a multiple system, each said where it lies.
+    for d in discs.iter().skip(1) {
+        let p = &d.disc.params;
+        let round = if d.around_pair() {
+            format!("round the pair, outside {:.1} AU", p.inner_edge)
+        } else {
+            format!("round {}", d.host)
+        };
+        let cut = p
+            .truncation
+            .map(|t| format!(", cut off by its companion beyond {t:.1} AU"))
+            .unwrap_or_default();
         events.push(ev(
-            disc.t_disperse,
-            "disc.clears",
-            &manifest.system,
+            0.0,
+            "disc.forms",
+            &d.namespace,
             format!(
-                "the gas disc clears after {:.1} Myr; the water ice line had crept in to {:.1} AU",
-                disc.t_disperse, end.lines[water]
+                "another disc of {:.4} solar masses settles {round}{cut}",
+                p.mass0
             ),
         ));
-        // BX6: the other discs of a multiple system, each said where it lies.
-        for d in discs.iter().skip(1) {
-            let p = &d.disc.params;
-            let round = if d.around_pair() {
-                format!("round the pair, outside {:.1} AU", p.inner_edge)
-            } else {
-                format!("round {}", d.host)
-            };
-            let cut = p
-                .truncation
-                .map(|t| format!(", cut off by its companion beyond {t:.1} AU"))
-                .unwrap_or_default();
-            events.push(ev(
-                0.0,
-                "disc.forms",
-                &d.namespace,
-                format!(
-                    "another disc of {:.4} solar masses settles {round}{cut}",
-                    p.mass0
-                ),
-            ));
-            events.push(ev(
-                d.disc.t_disperse,
-                "disc.clears",
-                &d.namespace,
-                format!("that disc clears after {:.1} Myr", d.disc.t_disperse),
-            ));
-        }
-        events.sort_by(|x, y| {
-            x.t_myr
-                .total_cmp(&y.t_myr)
-                .then(x.subject.to_string().cmp(&y.subject.to_string()))
-        });
+        events.push(ev(
+            d.disc.t_disperse,
+            "disc.clears",
+            &d.namespace,
+            format!("that disc clears after {:.1} Myr", d.disc.t_disperse),
+        ));
+    }
+    events.sort_by(|x, y| {
+        x.t_myr
+            .total_cmp(&y.t_myr)
+            .then(x.subject.to_string().cmp(&y.subject.to_string()))
+    });
 
-        let slices = slice_times(&stars, now, horizon, disc.t_disperse)
-            .into_iter()
-            .map(|t| Slice {
-                t_myr: t,
-                stars: stars.iter().map(|s| s.life.state_at(&fits, t)).collect(),
-                disc: (t < disc.t_disperse).then(|| disc.slice(t)),
-            })
-            .collect();
+    let slices = slice_times(&stars, now, horizon, disc.t_disperse)
+        .into_iter()
+        .map(|t| Slice {
+            t_myr: t,
+            stars: stars.iter().map(|s| s.life.state_at(&fits, t)).collect(),
+            disc: (t < disc.t_disperse).then(|| disc.slice(t)),
+        })
+        .collect();
 
-        let mut evidence = BTreeMap::new();
-        if fits_z != inh.z {
-            evidence.insert(
+    let mut evidence = BTreeMap::new();
+    if fits_z != inh.z {
+        evidence.insert(
                 "stars.metallicity_for_fits".to_string(),
                 How::Calculated {
                     source: format!(
@@ -446,120 +459,126 @@ impl FormationHistory {
                     ),
                 },
             );
-        }
-        let drawn = |d: &sse_resolve::Distribution| How::Drawn {
-            distribution: serde_json::to_string(d).expect("json"),
-            spread: "see distribution".into(),
-        };
-        match &manifest.source {
-            Source::Envelope { envelope: e } => {
-                let p = &manifest.inherit_pins;
-                for (k, d, pin) in [
-                    ("inheritance.feh", &e.feh, p.feh),
-                    ("inheritance.age_gyr", &e.age_gyr, p.age_gyr),
-                    ("inheritance.c_o", &e.c_o, p.c_o),
-                    ("inheritance.mg_si", &e.mg_si, p.mg_si),
-                    ("inheritance.al26_rel", &e.al26_rel, p.al26_rel),
-                    (
-                        "inheritance.cluster_members",
-                        &e.cluster_members,
-                        p.cluster_members,
-                    ),
-                    ("inheritance.fuv_g0", &e.fuv_g0, p.fuv_g0),
-                ] {
-                    evidence.insert(
-                        k.to_string(),
-                        if pin.is_some() {
-                            How::Authored
-                        } else {
-                            drawn(d)
-                        },
-                    );
-                }
-            }
-            Source::Birth { .. } => {
-                for k in [
-                    "feh",
-                    "alpha_fe",
-                    "age_gyr",
-                    "c_o",
-                    "mg_si",
-                    "al26_rel",
-                    "r_process_rel",
-                    "k40_rel",
-                    "cluster_members",
-                    "fuv_g0",
-                    "system_mass",
-                ] {
-                    evidence.insert(
-                        format!("inheritance.{k}"),
-                        How::Inherited {
-                            from: "resolved by the cosmos suite (G0 patch and cohort envelopes)"
-                                .into(),
-                        },
-                    );
-                }
-            }
-        }
-        for (i, s) in stars.iter().enumerate() {
-            let k = format!("stars.{i}");
-            let mass = if i == 0 && manifest.star_pins.primary_mass.is_some() {
-                How::Authored
-            } else if i == 0 {
-                How::Drawn {
-                    distribution: crate::stars::REF_KROUPA.into(),
-                    spread: "0.1 to 100 solar masses".into(),
-                }
-            } else {
-                How::Drawn {
-                    distribution: crate::stars::REF_MD17.into(),
-                    spread: "mass ratio by primary mass and period, down to 0.1 solar masses"
-                        .into(),
-                }
-            };
-            evidence.insert(format!("{k}.mass"), mass);
-            evidence.insert(
-                format!("{k}.main_sequence"),
-                How::Calculated { source: "Hurley, Pols and Tout 2000, MNRAS 315, 543; Tout et al. 1996, MNRAS 281, 257".into() },
-            );
-            evidence.insert(
-                format!("{k}.remnant_mass"),
-                How::Calculated { source: "Cummings et al. 2018, ApJ 866, 21 (white dwarfs); sketch above 8 solar masses".into() },
-            );
-            if s.orbit.is_some() {
+    }
+    let drawn = |d: &sse_resolve::Distribution| How::Drawn {
+        distribution: serde_json::to_string(d).expect("json"),
+        spread: "see distribution".into(),
+    };
+    match &manifest.source {
+        Source::Envelope { envelope: e } => {
+            let p = &manifest.inherit_pins;
+            for (k, d, pin) in [
+                ("inheritance.feh", &e.feh, p.feh),
+                ("inheritance.age_gyr", &e.age_gyr, p.age_gyr),
+                ("inheritance.c_o", &e.c_o, p.c_o),
+                ("inheritance.mg_si", &e.mg_si, p.mg_si),
+                ("inheritance.al26_rel", &e.al26_rel, p.al26_rel),
+                (
+                    "inheritance.cluster_members",
+                    &e.cluster_members,
+                    p.cluster_members,
+                ),
+                ("inheritance.fuv_g0", &e.fuv_g0, p.fuv_g0),
+            ] {
                 evidence.insert(
+                    k.to_string(),
+                    if pin.is_some() {
+                        How::Authored
+                    } else {
+                        drawn(d)
+                    },
+                );
+            }
+        }
+        Source::Birth { .. } => {
+            for k in [
+                "feh",
+                "alpha_fe",
+                "age_gyr",
+                "c_o",
+                "mg_si",
+                "al26_rel",
+                "r_process_rel",
+                "k40_rel",
+                "cluster_members",
+                "fuv_g0",
+                "system_mass",
+            ] {
+                evidence.insert(
+                    format!("inheritance.{k}"),
+                    How::Inherited {
+                        from: "resolved by the cosmos suite (G0 patch and cohort envelopes)".into(),
+                    },
+                );
+            }
+        }
+    }
+    for (i, s) in stars.iter().enumerate() {
+        let k = format!("stars.{i}");
+        let mass = if i == 0 && manifest.star_pins.primary_mass.is_some() {
+            How::Authored
+        } else if i == 0 {
+            How::Drawn {
+                distribution: crate::stars::REF_KROUPA.into(),
+                spread: "0.1 to 100 solar masses".into(),
+            }
+        } else {
+            How::Drawn {
+                distribution: crate::stars::REF_MD17.into(),
+                spread: "mass ratio by primary mass and period, down to 0.1 solar masses".into(),
+            }
+        };
+        evidence.insert(format!("{k}.mass"), mass);
+        evidence.insert(
+            format!("{k}.main_sequence"),
+            How::Calculated {
+                source:
+                    "Hurley, Pols and Tout 2000, MNRAS 315, 543; Tout et al. 1996, MNRAS 281, 257"
+                        .into(),
+            },
+        );
+        evidence.insert(
+            format!("{k}.remnant_mass"),
+            How::Calculated {
+                source:
+                    "Cummings et al. 2018, ApJ 866, 21 (white dwarfs); sketch above 8 solar masses"
+                        .into(),
+            },
+        );
+        if s.orbit.is_some() {
+            evidence.insert(
                     format!("{k}.orbit"),
                     How::Drawn {
                         distribution: crate::stars::REF_MD17.into(),
                         spread: "log P 0.2 to 8 days, shape by primary mass; eccentricity up to the periastron Roche limit".into(),
                     },
                 );
-            }
         }
-        for (k, src) in [
-            ("disc.structure", REF_HARTMANN),
-            ("disc.temperature", REF_MORI),
-            ("disc.lines", REF_OBERG),
-            ("disc.mix", REF_LODDERS),
-            ("disc.lifetime", REF_OWEN),
-        ] {
-            evidence.insert(k.into(), How::Calculated { source: src.into() });
-        }
-        evidence.insert(
-            "disc.mass0".into(),
-            How::Drawn {
-                distribution: "log-normal, median 0.03 of the star, 0.4 dex, capped at 0.15".into(),
-                spread: REF_ANDREWS.into(),
-            },
-        );
-        evidence.insert(
-            "disc.rc0".into(),
-            How::Drawn {
-                distribution: "log-normal, median 30 AU, 0.3 dex, truncated by a companion".into(),
-                spread: REF_ANDREWS.into(),
-            },
-        );
-        let levels = vec![
+    }
+    for (k, src) in [
+        ("disc.structure", REF_HARTMANN),
+        ("disc.temperature", REF_MORI),
+        ("disc.lines", REF_OBERG),
+        ("disc.mix", REF_LODDERS),
+        ("disc.lifetime", REF_OWEN),
+    ] {
+        evidence.insert(k.into(), How::Calculated { source: src.into() });
+    }
+    evidence.insert(
+        "disc.mass0".into(),
+        How::Drawn {
+            distribution: "log-normal, median 0.03 of the star, 0.4 dex, capped at 0.15".into(),
+            spread: REF_ANDREWS.into(),
+        },
+    );
+    evidence.insert(
+        "disc.rc0".into(),
+        How::Drawn {
+            distribution: "log-normal, median 30 AU, 0.3 dex, truncated by a companion".into(),
+            spread: REF_ANDREWS.into(),
+        },
+    );
+    let levels = vec![
             StageLevel {
                 stage: "3 disc and material bands".into(),
                 level: Level::Standard,
@@ -586,23 +605,43 @@ impl FormationHistory {
                 block: "Moe and Di Stefano 2017; Clark et al. 2026 for M dwarfs (stars.pairs in the base-cosmology pack)".into(),
             },
         ];
-        let manifest_hash = manifest.hash().hex();
-        Ok(FormationHistory {
-            format: FORMAT.into(),
-            budgets: Budgets {
-                stellar_mass: stars.iter().map(|s| s.mass).sum(),
-            },
-            manifest,
-            manifest_hash,
-            inheritance: inh,
-            stars,
-            disc,
-            discs,
-            events,
-            slices,
-            evidence,
-            levels,
-        })
+    let manifest_hash = manifest.hash().hex();
+    FormationHistory {
+        format: FORMAT.into(),
+        budgets: Budgets {
+            stellar_mass: stars.iter().map(|s| s.mass).sum(),
+        },
+        manifest,
+        manifest_hash,
+        inheritance: inh,
+        stars,
+        disc,
+        discs,
+        events,
+        slices,
+        evidence,
+        levels,
+    }
+}
+
+impl FormationHistory {
+    /// Stages 1 to 3 in order ([`inherited`], [`stars_of`], [`with_disc`]).
+    /// Later stages add to the record.
+    pub fn form(manifest: Manifest) -> Result<Self, FormationError> {
+        let inh = inherited(&manifest);
+        let stars = stars_of(&manifest, &inh)?;
+        Ok(with_disc(manifest, inh, stars))
+    }
+
+    /// The star a world (or anything under a disc's namespace) circles, as an
+    /// index into `stars`: its disc's host, else the primary.
+    pub fn host_index(&self, address: &Address) -> usize {
+        self.discs
+            .iter()
+            .filter(|d| d.namespace.contains(address))
+            .max_by_key(|d| d.namespace.depth())
+            .and_then(|d| self.stars.iter().position(|s| s.address == d.host))
+            .unwrap_or(0)
     }
 
     pub fn fits(&self) -> Fits {

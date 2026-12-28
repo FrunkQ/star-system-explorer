@@ -61,12 +61,10 @@ test("the Blip-A is dark, alone and docked", () => {
     return { build, lamps: runningLights(placed, lightsSetting(build, placed)) };
   };
   assert.ok(ship("hail-mary").lamps.length > 4);
-  for (const id of ["blip-a", "docked-pair"]) {
-    const { build, lamps } = ship(id);
-    assert.equal(lamps.length, 0, id);
-    const lit = build.parts.filter((p) => /beacon|light/.test(p.part)).map((p) => p.key);
-    assert.deepEqual(lit, id === "blip-a" ? [] : ["lamp-1", "lamp-2", "lamp-3", "lamp-bow"]);
-  }
+  assert.equal(ship("blip-a").lamps.length, 0);
+  const { build, lamps } = ship("docked-pair");
+  assert.ok(lamps.length > 4, "the Hail Mary's own still show");
+  assert.ok(lamps.every((l) => !build.parts.find((p) => p.key === l.key)?.unlit));
 });
 
 test("real craft and buildings are given no lights we made up, and a build's own setting wins", () => {
@@ -76,6 +74,15 @@ test("real craft and buildings are given no lights we made up, and a build's own
   assert.equal(lightsSetting(pad, placeBuild(pad, PALETTE).placed), 0);
   const own: BuildRecipe = { ...pad, running_lights: 0.5 };
   assert.equal(lightsSetting(own, placeBuild(own, PALETTE).placed), 0.5);
+});
+
+test("a ship whose makers cannot see carries none, alone or docked to one that does", () => {
+  const hm = pack("store-packs/hail-mary").provides.other;
+  const palette = { ...PALETTE, parts: [...PALETTE.parts, ...hm.palette.parts] };
+  const lamps = (id: string) => runningLights(placeBuild(hm.designs.find((d: { id: string }) => d.id === `fan.hail-mary.${id}`).made.build, palette).placed, 1);
+  assert.equal(lamps("blip-a").length, 0);
+  const pair = lamps("docked-pair");
+  assert.ok(pair.length > 20 && pair.every((l) => !l.key.startsWith("blip-")), "only the Hail Mary's half is lit");
 });
 
 test("they flash slower than twice a second, and burn steadily where motion is reduced", () => {

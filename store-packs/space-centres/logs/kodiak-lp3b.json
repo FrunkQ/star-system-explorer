@@ -1,0 +1,22 @@
+{
+ "construct": "kodiak-lp3b",
+ "name": "Launch Pad 3B",
+ "about": "5 launches toward orbit from here by late 2026, most of them Astra Rocket 3.3.",
+ "gcat": "kodiak-lp3b",
+ "pieces": [
+  {
+   "from_s": 637372800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 57.4305,
+    "lon_deg": -152.3556
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

@@ -24,6 +24,8 @@
 - The ground pictures were taken by software drawing with the plants forced on (the basic tier draws none), at the place "Find a place" chose in the sample universe, 10.81 N, 122.26 W, at midday with a tropical cyclone's rain falling. Version 0.1.0's ground is gone: the river valleys (RV1) moved it.
 - A ground card keeps the place and the time of day, not where the picture was taken from: "Go there" lands at the site.
 
+- **0.2.1**: the drop ship is the 17 m Dunlin (Alex, 27 Dec 2026), so the landing zone and drop ship cards were taken again with it. The landing zone is dry, before the storm: lander `design:sse.starship-parts.dunlin`, no "before the storm" press. The parts pack on the store already has the Dunlin.
+
 ## The scene round the dam (0.2.0)
 
 - **One press** puts down the wall, its lake's basin, both ends' buildings, the turbine halls below, the base and pad on the flood plain, and the ship in the hills, turned to lie along the river (`settle-dam.ts`, `settle-set.ts`).
@@ -33,6 +35,7 @@
 
 ## Owed
 
+- When what a GM places starts as their own secret (PR 1408), say in the pack how to reveal the colony.
 - Cave tools, then mines (the base maker's thread).
 - True on a real graphics card.
 - Ground cards redrawn live, when the renderer can.

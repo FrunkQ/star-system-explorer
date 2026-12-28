@@ -62,6 +62,8 @@ const DEEP_TAU: f64 = 1.0e6;
 /// a layer is left out.
 const TAU_STEPS: f64 = 50.0;
 const LEAST_TAU: f64 = 1.0e-4;
+const COLUMN: &str = "sse.light.gas_column_between";
+const PAIR: &str = "sse.gas.pair_optical_depth";
 
 /// The air's hydrostatic shape, read by `sse.light.gas_column_between`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -83,6 +85,11 @@ pub struct GasLight {
     /// Absorption per molecule of the mix (each gas's mole fraction times
     /// its cross-section, summed), m², with every gas at its deep share.
     pub absorb_m2: Vec<f64>,
+    /// Absorption by colliding pairs, m⁵: each pair's two mole fractions
+    /// times its coefficient, summed. It grows with the density squared, so
+    /// it can't be a cross-section per molecule. Empty: none.
+    #[serde(default)]
+    pub pairs_m5: Vec<f64>,
     /// Gases held to their vapour curve above their own deck: counted at
     /// their share there, not at the deep share `absorb_m2` assumes.
     #[serde(default)]
@@ -291,6 +298,8 @@ fn add_with(block: &dyn Atom, r: f64, t: f64, rb: f64) -> Result<f64, String> {
 /// reflectance and transmission once per quantised optical depth.
 pub struct Painter {
     air: AirShape,
+    /// Molecules in a cubic metre at height zero.
+    density_m3: f64,
     gas: GasLight,
     materials: Vec<Material>,
     /// The eye's responses times the light, at each wavelength.
@@ -347,6 +356,7 @@ impl Painter {
             || gas.wavelengths_m.len() != wl.len()
             || gas.rayleigh_m2.len() != wl.len()
             || gas.absorb_m2.len() != wl.len()
+            || !(gas.pairs_m5.is_empty() || gas.pairs_m5.len() == wl.len())
         {
             return Err(format!(
                 "the light and the gas are needed at the eye's {} wavelengths",
@@ -382,16 +392,31 @@ impl Painter {
         let xyz_to_rgb = eye.xyz_to_linear_srgb;
         let rgb_in = mul(&xyz_to_rgb, sum);
         // The deep air: clear gas going on below sight, its albedo scattering
-        // over scattering plus absorption.
+        // over scattering plus absorption, its pairs at height zero's density.
+        let whole = run(
+            COLUMN,
+            &[
+                air.p0_pa,
+                0.0,
+                1000.0 * air.scale_height_m,
+                air.scale_height_m,
+                air.molecule_kg,
+                air.gravity_m_s2,
+            ],
+        )?[0];
+        let density_m3 = whole / air.scale_height_m;
         let deep = (0..wl.len())
             .map(|i| {
-                let (s, a) = (gas.rayleigh_m2[i], gas.absorb_m2[i]);
+                let pairs = gas.pairs_m5.get(i).copied().unwrap_or(0.0);
+                let pairs = run(PAIR, &[pairs, density_m3, 1.0])?[0];
+                let (s, a) = (gas.rayleigh_m2[i], gas.absorb_m2[i] + pairs);
                 let om = if s + a > 0.0 { s / (s + a) } else { 1.0 };
                 Ok(run("sse.light.slab_reflectance", &[DEEP_TAU, om, 0.0])?[0])
             })
             .collect::<Result<Vec<_>, String>>()?;
         Ok(Painter {
             air,
+            density_m3,
             gas,
             materials,
             lit_xyz,
@@ -411,7 +436,7 @@ impl Painter {
     }
 
     /// The gas between two heights (z2 = ∞ for the top of the air).
-    fn gap(&mut self, z1: f64, z2: f64) -> Result<Vec<(f64, f64)>, String> {
+    pub(crate) fn gap(&mut self, z1: f64, z2: f64) -> Result<Vec<(f64, f64)>, String> {
         let h = self.air.scale_height_m;
         let key = (
             m::round(z1 / 100.0) as i64,
@@ -434,10 +459,7 @@ impl Painter {
             if hi <= lo {
                 return Ok(0.0);
             }
-            Ok(run(
-                "sse.light.gas_column_between",
-                &[a.p0_pa, lo, hi, h, a.molecule_kg, a.gravity_m_s2],
-            )?[0])
+            Ok(run(COLUMN, &[a.p0_pa, lo, hi, h, a.molecule_kg, a.gravity_m_s2])?[0])
         };
         let col = column(z1, top)?;
         // Held gases: their molecules over the gap at the share they really
@@ -468,6 +490,16 @@ impl Painter {
             }
             for (i, v) in ab.iter_mut().enumerate() {
                 *v = (*v + extra * g.absorb_m2.get(i).copied().unwrap_or(0.0)).max(0.0);
+            }
+        }
+        // Pairs follow the density squared, which falls off in half the scale
+        // height: the same column block with half the height, met at half the
+        // density at height zero.
+        if !self.gas.pairs_m5.is_empty() && top > z1 {
+            let shape = [a.p0_pa, z1, top, 0.5 * h, a.molecule_kg, a.gravity_m_s2];
+            let squared = run(COLUMN, &shape)?[0];
+            for (v, k) in ab.iter_mut().zip(&self.gas.pairs_m5) {
+                *v += run(PAIR, &[*k, 0.5 * self.density_m3, squared])?[0];
             }
         }
         let s = &self.gas.rayleigh_m2;

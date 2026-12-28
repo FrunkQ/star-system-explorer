@@ -301,9 +301,10 @@ export function nearbyRadius(g: Pick<NearGalaxy, "half_light_kpc">, size: number
 
 /**
  * The Readable factor for a reach, a round number so the chip can say it: big enough that a disc in the group shows
- * its shape; at our satellites' reach only 2, so our own disc does not cover the satellites' orbits.
+ * its shape, and the neighbourhood's biggest, half their light within about 2 kpc, their real faces;
+ * at our satellites' reach only 2, so our own disc does not cover the satellites' orbits.
  */
-export const readableFactor = (reach_mpc: number): number => (reach_mpc <= 0.5 ? 2 : reach_mpc <= 2 ? 8 : 20);
+export const readableFactor = (reach_mpc: number): number => (reach_mpc <= 0.5 ? 2 : reach_mpc <= 2 ? 8 : 30);
 
 /** A dark halo's r200 from its mass, scaled from home's own (r200 grows as the cube root of mass at one epoch). */
 export function haloR200(mass_msun: number, home: { r200_mpc: number; mass_msun: number }): number {

@@ -54,3 +54,17 @@ one". 22:40: "can you make the scince work with teh hardware we have?"
 - Rule (`landerOverhead`, ui-contract `landing.ts`): the first craft in orbit of the world whose design has `lander` figures is suggested; else the first such design in orbit in the set a place was found for. The party's own ship comes before it, and a lander picked by hand or carried by a link is never changed. No ship is named in the code.
 - The walk "Drop into the jungle" has nothing in orbit, so it still asks for the Kittiwake by hand.
 - `tests/ui/bug-hunt.e2e.mjs` checks it when the place is found, after the set goes down, and on coming back to the world.
+
+## Rough air rocks the ship (Alex, 27 Dec 2026: "buffetting should shake /rock the vessel")
+
+- Four blocks in `sse.flight`: `air_spring` (how fast the air swings a tilted craft straight), `shaking_followed` (how much of a
+  shaking it follows), `rough_ride` (rock and jolt from gusts and its own wake), `hull_load` (push and heat as a share of its
+  limits). Figures for every craft in base-nav `descent.ride` (fudge F-TV11-ride).
+- `plan_descent` takes `rough` (the weather column's bands) and then answers `ride`, one line for each telemetry line. Without
+  `rough` the answer is as it was, so no existing golden moved. The ground view asks once the descent is flying.
+- The craft pitches and rolls by that much, the window turns with it, and every camera but the ground's rattles with the jolts.
+  Swings keep to watched time, stop with the film, and are off where motion is reduced. `data-film-now` carries the figures.
+- The old view shake grew with steady load, so a smooth hard braking shook the picture. Now only jolts do.
+- The hull creaks with `hull_load`: a craft's own `g_limit`, where every lander was taken as 8 g before. A lander that gives none
+  is taken as 15 g, so the stock ones creak a little less from push alone; heat counts as it did.
+- Engine sound is written up, not built: `handover/design/SSE4-engine-sound.md`.

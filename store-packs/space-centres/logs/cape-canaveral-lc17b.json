@@ -1,0 +1,22 @@
+{
+ "construct": "cape-canaveral-lc17b",
+ "name": "Space Launch Complex 17B",
+ "about": "113 launches toward orbit from here by late 2026, most of them Delta 2914.",
+ "gcat": "cape-canaveral-lc17b",
+ "pieces": [
+  {
+   "from_s": -1354838400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.4458,
+    "lon_deg": -80.5656
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m"
+  }
+ ],
+ "events": []
+}

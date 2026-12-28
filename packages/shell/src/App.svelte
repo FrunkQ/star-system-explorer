@@ -18,7 +18,7 @@
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, latestProblem, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { SAMPLE_UNIVERSE, mintUniverse, reroot, listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
-  import { clockFromSave, clockSaved, type SessionClock, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
+  import { clockFromSave, clockSaved, type SessionClock, ageYears, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, NEEDS_CHOICE_KEY, askNeeds, choicePlan, unmetNeeds, fileText, checkPackDoc, fetchPlanned, needRowWords, readNeedsChoice, stackWith, type NeedRow, type NeedsChoice, type NeedsSheet, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
@@ -43,7 +43,7 @@
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
-  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
+  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { enterSol, packSystems, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
@@ -58,6 +58,7 @@
   import type { IdeaDraft } from "../../agents/src/orac.ts";
   import { chainTarget, loadStarts, startEntries, startsTarget } from "../../agents/src/orac-chains.ts";
   import { figureEntries, figureLookup, settingTarget } from "../../agents/src/orac-figures.ts";
+  import { jobTarget } from "../../agents/src/orac-job.ts";
   import { atomEntries, atomIssueTarget, blendTarget, flowEntries, lensEntries, lensTarget, loadAtoms, physicsTarget } from "../../agents/src/orac-targets.ts";
   import { programTarget, ruleEntries, sifterEntries, sifterTarget } from "../../agents/src/orac-rules.ts";
   import { blockEntries, boxTarget, tableTarget } from "../../agents/src/orac-blocks.ts";
@@ -175,7 +176,7 @@
   }
   syncBlends();
   // Wireframe's look (WF1) is one per device too: every Wireframe everywhere draws the look last chosen.
-  ws.view = withDeviceWire(readViewChoice(loadPref("view"), firstView()), loadPref("wire"));
+  ws.view = withDeviceWire(readViewChoice(loadPref("view"), firstView()), loadPref("wire"), loadPref("wire-detail"));
   function setView(c: ViewChoice) {
     const level = deskLevelOf(railScale);
     const lens = JSON.stringify(deviceLens(c));
@@ -187,6 +188,7 @@
     // Kept for this desk at this level (TM6), and as the latest choice anywhere, which a desk's first visit starts from.
     for (const k of keepForDesk(desk, "view", level)) savePref(k, JSON.stringify(c));
     if (c.wire) savePref("wire", c.wire);
+    if (c.wireDetail !== undefined) savePref("wire-detail", String(c.wireDetail));
   }
   ws.turned = () => {
     if (ws.view?.seen !== "free") setView({ ...ws.view!, seen: "free" });
@@ -395,6 +397,12 @@
     if (ws.screen !== "switchboard") lastInstrument = ws.screen;
   });
   const instrumentNow = () => (ws.screen === "switchboard" ? lastInstrument : ws.screen);
+  /** Away from the Switchboard, which is on every scale, so nothing else puts it away: back to the view it was opened over. */
+  function leaveSwitchboard() {
+    if (ws.screen !== "switchboard") return;
+    const here = scalesOf(SCREENS[lastInstrument] ?? {}).includes(railScale as PlaceScale);
+    ws.screen = here ? lastInstrument : (firstScreen(railScale) ?? "system");
+  }
   // The camera goes on the bookmark only while the view that keeps it is in front (PC1).
   const cameraNow = () => (ws.camera && ws.screen !== "switchboard" ? ws.camera : instrumentNow() === lastCameraScreen ? lastCamera : null);
   let lastCamera: Whereabouts["pose"] = null;
@@ -408,7 +416,7 @@
   /** An instrument as a record keeps it (its screen document's own id), and the screen for one: a record never keeps the shell's key. */
   const instrumentOf = (screenKey: string): string => SCREENS[screenKey]?.id ?? screenKey;
   const screenOf = (instrument: string): string | undefined => Object.keys(SCREENS).find((k) => SCREENS[k]!.id === instrument);
-  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow(), route: routeNow() });
+  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, ...(ws.time ? { now_s: sincePresent(ws.time.view_s) } : {}), instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow(), route: routeNow() });
   /**
    * The route the view in front shows (travelogues TL2): the ship selected, over its track as the chart draws it; on
    * Voyages, the party's ship while it flies a committed flight. The shutter keeps it on the card by itself.
@@ -429,6 +437,14 @@
     return makeCard(ws.bookmarks ?? [], at, ship ?? (railScale === "world" || railScale === "system" ? (selName ?? scene.title) : scene.title), String(words));
   }
   ws.markHere = markHere;
+  /** This view as a postcard: its date fixed, and the weather drawn on it now (never one left on the view by a card opened before). */
+  function postcardHere(): Card & { at_yr: number } {
+    const b = fixDate(markHere(), ageYears(seenSecond(ws), ws.birth_s ?? PRESENT_S));
+    const { weather: _was, ...look } = b.view ?? DEFAULT_VIEW;
+    const view = ws.weatherOn ? { ...look, weather: ws.weatherOn } : look;
+    return b.view || ws.weatherOn ? { ...b, view } : b;
+  }
+  ws.postcardHere = postcardHere;
   /**
    * The one way to a record of where and how (DR3b, drive API design 4.4): a bookmark, a postcard's bookmark, a place
    * link, a walk's place step. The system first (a bookmark of another system opens it), then the scale and world, the
@@ -472,7 +488,8 @@
     }
     // A landing site (Voyages' "Land here"): the Land screen picks it up once it has read the world.
     if (to.site && world) ((ws.landing_site = { body: world, ...to.site }), (lastLanding = null));
-    if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
+    if (typeof to.at_s === "number" && ws.time) ws.setClock!(lookAt(ws.time, fromPresent(to.at_s)));
+    else if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
     if (to.view) setView({ ...to.view, framed: (ws.view?.framed ?? 0) + 1 });
     // The camera, through the view's camera port (the view takes the aim when it can).
     if (exact) ws.aim = to.pose ?? null;
@@ -750,7 +767,11 @@
       // The system: about the star, aimed at the world where the view draws it (the view slides its centre there).
       if (screen === "system" && world && port) {
         const at = port.where?.(world) ?? null;
-        if (at) return journeyPose(cam, { about, target_m: at, look_at: world, fov_deg: fovOf(port) });
+        // From its star over to it, once the two stand well apart.
+        if (at) {
+          const u = overToWorld(cam.width_m, Math.hypot(...at));
+          return journeyPose(cam, { about, target_m: [at[0] * u, at[1] * u, at[2] * u], ...(u >= 1 ? { look_at: world } : {}), fov_deg: fovOf(port) });
+        }
       }
       return journeyPose(cam, { about, fov_deg: fovOf(port) });
     };
@@ -805,6 +826,17 @@
         // The card exactly: its own record, camera and all, as Go there without a journey. One the journey framed is there.
         if (framesItself(card)) return;
         go(card);
+      },
+      apart() {
+        if (!world || !port?.where) return null;
+        if (screen === "system") return port.where(world);
+        // A view about the world itself: its star's place there, the other way round.
+        if (about !== world) return null;
+        const of = (id: string) => scene.subjects.find((s) => s.address === id);
+        let top = of(world);
+        for (let i = 0; top?.parent && i < 8; i++) top = of(top.parent);
+        const star = top && top.address !== world ? port.where(top.address) : null;
+        return star && [-star[0], -star[1], -star[2]];
       },
       box() {
         // The biggest picture of the screen in front.
@@ -1436,7 +1468,7 @@
     untrack(() => {
       if (at === viewAt) return;
       viewAt = at;
-      const v = withDeviceWire(withLevelHud(withDeviceLens(readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView()), keptLens(level)), loadPref, level), loadPref("wire"));
+      const v = withDeviceWire(withLevelHud(withDeviceLens(readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView()), keptLens(level)), loadPref, level), loadPref("wire"), loadPref("wire-detail"));
       // A view that opens on its own scale keeps it; the recalled scale is what comes back when it is left.
       const opens = viewSpec?.opens?.scale;
       if (opens && keptScale !== null) {
@@ -2094,7 +2126,9 @@
       // The view naming its place (an id arriving for the same scale) refines this step rather than making a new one.
       const refined = was && was.scale === p.scale && was.system === p.system && !was.id && !!p.id;
       // A new level (Galaxy and Local stars, World and Ground share a place) is a step too (UF1b).
-      if (was && ((samePlace(was, p) && levelOfPlace(was) === levelOfPlace(p)) || refined)) history.replaceState(history.state, "", h);
+      // So is opening the Switchboard, so the browser's Back puts it away.
+      const opened = p.screen === "switchboard" && was?.screen !== "switchboard";
+      if (was && !opened && ((samePlace(was, p) && levelOfPlace(was) === levelOfPlace(p)) || refined)) history.replaceState(history.state, "", h);
       else {
         navAt++;
         navTop = navAt;
@@ -2169,6 +2203,7 @@
     const at = (history.state as { sseNav?: unknown } | null)?.sseNav;
     if (typeof at === "number") navAt = at;
     const p = parsePlaceHash(location.hash);
+    if (session && p?.screen !== "switchboard") leaveSwitchboard();
     // A link with a landing site always goes (a bookmarked landing fired while the Land screen is already open).
     if (p && session && !(place && samePlace(place, p) && (!p.screen || p.screen === ws.screen) && !p.site)) goPlace(p);
   }
@@ -2541,6 +2576,7 @@
     return {
       targets: () => [
         settingTarget(s, ws),
+        jobTarget(s, ws),
         physicsTarget(s, ws),
         chainTarget(s, ws),
         startsTarget(s, ws),
@@ -2850,9 +2886,9 @@
       showConstruct(constructPlaceAt(w, a.a_au!, a.angle_deg ?? 0));
     });
   });
-  function constructAdded(address: string, words: string) {
+  function constructAdded(address: string, words: string, secret = false) {
     constructDialog?.close();
-    const note = `Put ${words}. Ships and stations lists it; fly it from Voyage.`;
+    const note = `Put ${words}.${secret ? " Only you know of it." : ""} Ships and stations lists it; fly it from Voyage.`;
     clipNote = note;
     // Read, then gone: it lies on the picture of what was just put there.
     setTimeout(() => clipNote === note && (clipNote = null), 15_000);
@@ -2930,12 +2966,22 @@
   const moreKey = (id: string) => keyWords(actionById(id)!.key!);
   /** FC4: a camera action from the object menu, in the system's 3D view: a flat chart turns to 3D first (suggest, never
    * refuse), and the ask waits for the view to be there to take it. */
+  /** See a craft where it is (UR8): beside its world in True, or in the air it floats in. */
+  async function seeCraft(construct: string) {
+    const air = shipsFeed.now?.ships.find((x) => x.construct === construct && x.aloft && x.with);
+    if (!air) return void drive("camera", { address: construct, move: "frame" });
+    ws.airAsk = { id: construct, body: air.with! };
+    ws.select(air.with!);
+    await drive("screen", { screen: "surface" });
+  }
   async function cameraAction(address: string, move: "frame" | "orbit" | "look-at" | "look-from") {
     let opened = false;
     // A world's In space is the same view at the world's scale: the camera moves there without leaving it.
     if ((railScale !== "system" && railScale !== "world") || ws.screen !== "system") ((railScale = "system"), (ws.screen = "system"), (opened = true));
     const v = ws.view ?? DEFAULT_VIEW;
-    if (v.style !== "3d" && v.style !== "true") (setView({ ...v, style: "3d", seen: v.seen === "above" ? "tilted" : v.seen }), (opened = true));
+    // A craft in orbit is drawn beside its world in True alone (UR8).
+    if (v.style !== "true" && shipsFeed.now?.ships.some((x) => x.construct === address && x.near)) (setView({ ...v, style: "true", seen: v.seen === "above" ? "tilted" : v.seen }), (opened = true));
+    else if (v.style !== "3d" && v.style !== "true") (setView({ ...v, style: "3d", seen: v.seen === "above" ? "tilted" : v.seen }), (opened = true));
     if (opened) for (let i = 0; i < 4; i++) await tick();
     ws.select(address);
     ws.frameAsk = { id: address, ...(move === "frame" ? {} : { move }), n: ++frameAsks };
@@ -2969,6 +3015,7 @@
       zoomable: !!ws.zoom,
       scale: railScale as SeatState["scale"],
       filled,
+      switchboard: ws.screen === "switchboard",
       canFill,
       clipArmed,
       publishing: publishSheet.open,
@@ -3037,7 +3084,8 @@
       if (!share?.travel()) return "no travelogue on air is waiting for Play";
       share.play();
     },
-    desk: chooseDesk,
+    desk: (d) => (chooseDesk(d), leaveSwitchboard()),
+    leaveSwitchboard,
     depth: (d) => chooseDepth(d ?? DEPTHS[(DEPTHS.findIndex((x) => x.value === depth) + 1) % DEPTHS.length]!.value),
     lens: (id) => {
       if (id !== undefined) return chooseLens(id);
@@ -3088,14 +3136,12 @@
     go,
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
     takePostcard: (then = "wall") => {
-      // makePostcard fixes the new bookmark's date to now, as for any bookmark made a postcard.
-      const b = markHere();
+      const b = postcardHere();
       ws.bookmarks = addCard(ws.bookmarks ?? [], b);
       if (then === "stay") {
         // The camera bar's shutter (CB1): the card is kept with its date fixed and the view stays in front; the bar
         // says it was kept, and why its front cannot be drawn where that is so (the card keeps the view all the same).
         takenNote = postcardBlocker(b);
-        fixItsDate(b);
         return;
       }
       const why = makePostcard(b);
@@ -3175,7 +3221,7 @@
 
   /** The context every view is mounted with (and a postcard's still is drawn with). */
   function viewContext(params: Record<string, Json> = {}): ViewContext {
-    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
   }
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
     const h = m.module.mount(node, viewContext(m.params), shown);
@@ -3772,6 +3818,7 @@
   .app[data-filled] > .area-ruler,
   .app[data-filled] > .status,
   .app[data-filled] :global([data-chart-overlay]),
+  .app[data-filled] :global([data-words-line]),
   .app[data-filled] :global(.area-card) {
     display: none;
   }

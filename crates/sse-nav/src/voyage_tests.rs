@@ -1,4 +1,5 @@
 use super::*;
+use crate::ftl::Drive;
 
 fn torch() -> Ship {
     serde_json::from_value(serde_json::json!({
@@ -17,22 +18,22 @@ fn photon() -> Ship {
     .unwrap()
 }
 
-fn courier() -> (Ship, JumpDrive) {
+fn courier() -> (Ship, Drive) {
     let s: Ship = serde_json::from_value(serde_json::json!({
         "name": "Kestrel Wren", "accel_g": 0.3, "sustained": false,
         "exhaust_km_s": 4.4, "wet_t": 120.0, "dry_t": 100.0
     }))
     .unwrap();
-    let j = JumpDrive {
-        rating_pc: 2.0,
-        fuel_t_per_pc: 10.0,
-        tank_t: 40.0,
-        fuel_t: None,
-        days_per_jump: 7.0,
-        whole_parsecs: true,
-        rule: "test".into(),
-        fuel: "hydrogen".into(),
-        limit_diameters: None,
+    let j = Drive {
+        own: serde_json::from_value(serde_json::json!({
+            "rule": "jump", "rating": 2.0, "fuel_t_per_pc": 10.0, "tank_t": 40.0
+        }))
+        .unwrap(),
+        rule: serde_json::from_value(serde_json::json!({
+            "id": "jump", "name": "Jump", "family": "jump", "whole_parsecs": true,
+            "duration": { "form": "fixed", "days": 7.0 }, "messages": { "by": "ships" }, "fictional": true
+        }))
+        .unwrap(),
     };
     (s, j)
 }
@@ -295,11 +296,11 @@ fn the_minimised_measure_changes_the_plan() {
     // only if jump fuel is cheaper. Here flight burns 900 t, a jump 10 t.
     let (_, j) = courier();
     let mut s = torch();
-    s.jump = Some(j.clone());
+    s.ftl = Some(j.own.clone());
     let systems = vec![sys("a", 0.0, false), sys("b", 0.9, false)];
     let v = plan(
         &s,
-        s.jump.as_ref(),
+        Some(&j),
         &systems,
         "a",
         &Goal::To("b".into()),
@@ -309,7 +310,7 @@ fn the_minimised_measure_changes_the_plan() {
     assert_eq!(v.legs[0].means, "jump");
     // With no jump fuel, only the flight is left.
     let mut empty = j;
-    empty.fuel_t = Some(0.0);
+    empty.own.fuel_t = Some(0.0);
     let v = plan(
         &s,
         Some(&empty),
@@ -404,11 +405,11 @@ fn a_courier_with_no_scoop_passes_a_giant_by() {
     let (mut s, j) = courier();
     s.refuel = Some(vec!["docking".into()]);
     let mut ship = s.clone();
-    ship.jump = Some(j.clone());
+    ship.ftl = Some(j.own.clone());
     // Home, a giant 2 pc out, then the target 2 pc beyond: Jump-2 with 40 t
     // carries two jumps of 20 t, so the giant is not needed; with 20 t it is.
     let mut j1 = j.clone();
-    j1.tank_t = 20.0;
+    j1.own.tank_t = 20.0;
     let systems = vec![
         sys("home", 0.0, false),
         sys("giant", 2.0, true),
@@ -489,7 +490,11 @@ fn a_jump_limit_adds_the_flight_out_to_it() {
         &opts(Minimise::HomeTime),
     )
     .unwrap();
-    j.limit_diameters = Some(100.0);
+    let limit: Vec<crate::ftl::Place> = serde_json::from_value(serde_json::json!([
+        { "kind": "clear_of", "multiple": 100.0, "of": "diameter", "bodies": { "which": "star" } }
+    ]))
+    .unwrap();
+    (j.rule.start, j.rule.end) = (limit.clone(), limit);
     let limited = plan(&s, Some(&j), &[a, b], "a", &g, &opts(Minimise::HomeTime)).unwrap();
     // 100 diameters of the Sun is about 0.93 au; Earth's distance is 1 au, so
     // from the temperate orbit the limit is already passed.

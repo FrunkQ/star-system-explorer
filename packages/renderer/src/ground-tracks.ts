@@ -44,10 +44,10 @@ export function wornGround(ends: readonly TrackEnd[]): WornStrip[] {
   // The shortest tree (Prim): the nearest thing not yet joined, joined to the one it is nearest.
   const forked = new Set<readonly [number, number]>();
   // What the laid ways already reach is joined.
-  const laid = ends.flatMap((e) => (e.ways ?? []).map((w) => ({ kind: w.kind, points: w.points.map(([x, y]): [number, number] => [x + e.at_m[0], y + e.at_m[1]]) })));
+  const laid = ends.flatMap((e) => (e.ways ?? []).map((w) => ({ kind: w.kind, half_m: w.half_m ?? WAY_HALF_M[w.kind], points: w.points.map(([x, y]): [number, number] => [x + e.at_m[0], y + e.at_m[1]]) })));
   const served = (e: TrackEnd) => (e.ways?.length ?? 0) > 0 || laid.some((w) => w.points.some((p) => Math.hypot(p[0] - e.at_m[0], p[1] - e.at_m[1]) < e.radius_m + ON_WAY_M));
   const joined = new Set<number>(places.flatMap((e, i) => (served(e) ? [i] : [])));
-  for (const w of laid) for (let i = 1; i < w.points.length; i++) out.push({ ax: w.points[i - 1]![0], ay: w.points[i - 1]![1], bx: w.points[i]![0], by: w.points[i]![1], r: WAY_HALF_M[w.kind], ruts: w.kind === "track" });
+  for (const w of laid) for (let i = 1; i < w.points.length; i++) out.push({ ax: w.points[i - 1]![0], ay: w.points[i - 1]![1], bx: w.points[i]![0], by: w.points[i]![1], r: w.half_m, ruts: w.kind === "track" });
   if (!joined.size && places.length) joined.add(0);
   for (;;) {
     let best: [number, number, number] | null = null;
@@ -109,4 +109,20 @@ export function standOnTrack(worn: readonly WornStrip[], at: readonly [number, n
       }
   }
   return null;
+}
+
+/** Kept from the deck's edge and from the craft's side where one stands on the deck beside it, metres. */
+const EDGE_M = 1.5;
+const BESIDE_M = 4;
+
+/**
+ * Where to stand on a deck beside a craft lying along it (nose to +x), from the craft's middle, metres: near the edge,
+ * three quarters on from the nose, on the side `toward` lies. Null where the deck leaves no room: a raised deck's edge
+ * hides a low craft from the ground beside it, and a craft too wide to stand beside is tall enough to be seen from there.
+ */
+export function standOnDeck(deck_m: number, half_wide_m: number, toward: number): [number, number] | null {
+  const r = deck_m - EDGE_M;
+  const y = r * Math.sin(Math.PI / 3);
+  if (!(y - half_wide_m >= BESIDE_M)) return null;
+  return [r * 0.5, toward < 0 ? -y : y];
 }

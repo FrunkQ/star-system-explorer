@@ -48,7 +48,6 @@ crates/sse-nav/src/mix.rs::efficiency sse.mix.efficiency picks the stated figure
 crates/sse-nav/src/places.rs::period sse.tides.period runs sse.orbit.period; the block is the time between tides
 crates/sse-nav/src/power.rs::jet_w sse.outflow.jet runs sse.ship.jet_power; the block is a star's jet
 crates/sse-nav/src/sums.rs::* * every function here runs the ship block of its name
-crates/sse-nebula/src/lib.rs::white_dwarf_radius_m sse.remnant.white_dwarf_radius a second published fit (Nauenberg 1972) of the same thing, 3 percent smaller; which one stays is a choice, reported with RB6a
 crates/sse-physics/src/warmth.rs::optical_depth sse.gas.optical_depth runs sse.climate.infrared_optical_depth
 crates/sse-place/src/model.rs::luminosity_w sse.star.luminosity runs the main sequence flow
 crates/sse-place/src/model.rs::optical_depth sse.gas.optical_depth runs sse.climate.infrared_optical_depth through sse_physics::warmth
@@ -67,3 +66,6 @@ crates/sse-surface/src/survey.rs::day_hours sse.weather.thunder_heard the hours 
 crates/sse-weather/src/eddies.rs::speed sse.convection.speed runs sse.weather.cascade_speed, the wind round an eddy of one size
 crates/sse-weather/src/formations.rs::speed sse.convection.speed the length of a wind's two parts, geometry
 crates/sse-weather/src/eddies.rs::convected_flux sse.dynamo.convected_flux runs sse.weather.plume_count
+crates/sse-weather/src/folds.rs::turn_rate sse.ship.turn_rate a cyclone's angular speed at a radius of its wind profile; the block is one momentum over one moment of inertia
+crates/sse-activity/src/lib.rs::sound_speed sse.launch.sound_speed a star's own ionised gas, five thirds by its kind and weighed in atomic masses; the block reads an air's weight and heat
+crates/sse-time/src/white_dwarf.rs::default sse.launch.rocket_drag a table of sinking times; two of its figures agree by chance

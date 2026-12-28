@@ -1,0 +1,22 @@
+{
+ "construct": "jiuquan-vab",
+ "name": "Vertical assembly building",
+ "about": "Every Chinese crew's rocket is stacked in here and rolls 1.5 km to the pad standing up.",
+ "gcat": "jiuquan-vab",
+ "pieces": [
+  {
+   "from_s": -50025600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 40.97149,
+    "lon_deg": 100.2912
+   },
+   "mark": "estimated",
+   "src": "cgtn-jiuquan",
+   "writer": "pack",
+   "why": "93 m tall and 1.5 km from the pad, as published; which way it lies and its day are ours"
+  }
+ ],
+ "events": []
+}

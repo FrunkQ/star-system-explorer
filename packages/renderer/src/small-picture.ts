@@ -17,8 +17,13 @@ export interface SmallScene {
 
 const SUN = [0.52, -0.42, 0.74] as const;
 
-/** Draw it `w` by `h` pixels, looked at from `turn_deg` round it (0: from the south) and `tilt_deg` above. */
-export function smallPicture(s: SmallScene, w: number, h: number, turn_deg = 28, tilt_deg = 33): Uint8ClampedArray<ArrayBuffer> {
+/** Each pixel is the mean of this many by this many looks at the scene: a mast or a cable thinner than a pixel is drawn
+ * faint and whole, not broken where it falls between pixels. */
+const LOOKS = 2;
+
+/** Draw it `wide` by `high` pixels, looked at from `turn_deg` round it (0: from the south) and `tilt_deg` above. */
+export function smallPicture(s: SmallScene, wide: number, high: number, turn_deg = 28, tilt_deg = 33): Uint8ClampedArray<ArrayBuffer> {
+  const [w, h] = [wide * LOOKS, high * LOOKS];
   const [a, t] = [(turn_deg * Math.PI) / 180, (tilt_deg * Math.PI) / 180];
   // Right, up and towards the eye, in east, north, up.
   const R = [Math.cos(a), Math.sin(a), 0];
@@ -45,7 +50,7 @@ export function smallPicture(s: SmallScene, w: number, h: number, turn_deg = 28,
   const depth = new Float32Array(w * h).fill(-Infinity);
   const back = s.space ? s.sky : s.ground;
   for (let i = 0; i < w * h; i++) px.set(back, 3 * i);
-  const fill = (p: ArrayLike<number>, i0: number, i1: number, i2: number, c: readonly number[], lift = 0) => {
+  const fill = (p: ArrayLike<number>, i0: number, i1: number, i2: number, c0: readonly number[], c1: readonly number[], c2: readonly number[], lift = 0) => {
     const [ax, ay, az] = [(p[i0]! - cx) * k + w / 2, h / 2 - (p[i0 + 1]! - cy) * k, p[i0 + 2]! + lift];
     const [bx, by, bz] = [(p[i1]! - cx) * k + w / 2, h / 2 - (p[i1 + 1]! - cy) * k, p[i1 + 2]! + lift];
     const [dx, dy, dz] = [(p[i2]! - cx) * k + w / 2, h / 2 - (p[i2 + 1]! - cy) * k, p[i2 + 2]! + lift];
@@ -64,39 +69,45 @@ export function smallPicture(s: SmallScene, w: number, h: number, turn_deg = 28,
         const i = y * w + x;
         if (z <= depth[i]!) continue;
         depth[i] = z;
-        px[3 * i] = c[0]!; px[3 * i + 1] = c[1]!; px[3 * i + 2] = c[2]!;
+        for (let j = 0; j < 3; j++) px[3 * i + j] = u * c0[j]! + v * c1[j]! + l * c2[j]!;
       }
   };
   // Roads first, a hair above the ground.
   for (const way of s.ways ?? []) {
     const c = back.map((g) => g * (way.kind === "road" ? 0.45 : way.kind === "track" ? 0.62 : 0.76));
-    const half = Math.max(WAY_HALF_M[way.kind], 0.8 / k);
+    const half = Math.max(way.half_m ?? WAY_HALF_M[way.kind], (0.8 * LOOKS) / k);
     way.points.forEach((q, i) => {
       const o = way.points[i - 1];
       if (!o) return;
       const l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1;
       const [ux, uy] = [((q[0] - o[0]) / l) * half, ((q[1] - o[1]) / l) * half];
       const quad = [[o[0] - ux + uy, o[1] - uy - ux], [q[0] + ux + uy, q[1] + uy - ux], [q[0] + ux - uy, q[1] + uy + ux], [o[0] - ux - uy, o[1] - uy + ux]].flatMap(([e, n]) => [...on([e!, n!, 0.02])]);
-      fill(quad, 0, 3, 6, c);
-      fill(quad, 0, 6, 9, c);
+      fill(quad, 0, 3, 6, c, c, c);
+      fill(quad, 0, 6, 9, c, c, c);
     });
   }
   s.models.forEach((m, n) => {
     const { indices: idx, normals: nor, colours: col } = m.model;
-    for (let i = 0; i < idx.length; i += 3) {
-      const [a0, b0, c0] = [idx[i]! * 3, idx[i + 1]! * 3, idx[i + 2]! * 3];
-      const nm = s.space ? [nor[a0]!, nor[a0 + 1]!, nor[a0 + 2]!] : [nor[a0 + 1]!, nor[a0 + 2]!, nor[a0]!];
+    // Lit at each corner and shaded between, so what is round looks round; what has edges keeps a normal for each side.
+    const litAt = (v: number): number[] => {
+      const nm = s.space ? [nor[v]!, nor[v + 1]!, nor[v + 2]!] : [nor[v + 1]!, nor[v + 2]!, nor[v]!];
       let sun = nm[0]! * SUN[0] + nm[1]! * SUN[1] + nm[2]! * SUN[2];
       // A flat panel is lit on whichever face is seen.
       if (nm[0]! * B[0]! + nm[1]! * B[1]! + nm[2]! * B[2]! < 0) sun = -sun;
       const lit = 0.3 + 0.12 * Math.max(0, nm[2]!) + 1.25 * Math.max(0, sun);
-      fill(flat[n]!, a0, b0, c0, [col[a0]! * lit, col[a0 + 1]! * lit, col[a0 + 2]! * lit], 0.05);
+      return [col[v]! * lit, col[v + 1]! * lit, col[v + 2]! * lit];
+    };
+    for (let i = 0; i < idx.length; i += 3) {
+      const [a0, b0, c0] = [idx[i]! * 3, idx[i + 1]! * 3, idx[i + 2]! * 3];
+      fill(flat[n]!, a0, b0, c0, litAt(a0), litAt(b0), litAt(c0), 0.05);
     }
   });
-  const out = new Uint8ClampedArray(new ArrayBuffer(w * h * 4));
-  for (let i = 0; i < w * h; i++) {
+  const out = new Uint8ClampedArray(new ArrayBuffer(wide * high * 4));
+  for (let i = 0; i < wide * high; i++) {
+    const from = (Math.floor(i / wide) * w + (i % wide)) * LOOKS;
     for (let c = 0; c < 3; c++) {
-      const x = px[3 * i + c]!;
+      let x = 0;
+      for (let v = 0; v < LOOKS; v++) for (let u = 0; u < LOOKS; u++) x += Math.min(1, px[3 * (from + v * w + u) + c]!) / LOOKS ** 2;
       out[4 * i + c] = 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(Math.min(1, x), 1 / 2.4) - 0.055);
     }
     out[4 * i + 3] = 255;

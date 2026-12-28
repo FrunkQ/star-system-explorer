@@ -24,11 +24,13 @@
 //! bit-identically. Nothing here runs on a player device (design 5.4, 8A).
 #![forbid(unsafe_code)]
 
+pub mod broken;
 pub mod budget;
 pub mod intents;
 pub mod mount;
 pub mod programs;
 pub mod split;
+pub mod stand;
 pub mod templates;
 
 use serde::{Deserialize, Serialize};

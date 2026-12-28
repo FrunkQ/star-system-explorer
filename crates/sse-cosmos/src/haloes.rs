@@ -432,7 +432,7 @@ impl Haloes<'_> {
     /// floor too). For searches that only want big haloes (GZ12's home).
     pub fn cell_above_full(&self, idx: [i64; 3], bins: &[(f64, f64)], floor: f64) -> Vec<Halo> {
         let mut haloes = self.cell_from(idx, bins, floor, false).haloes;
-        let fill = Fill::new(&self.params.assembly);
+        let fill = Fill::kept(&self.params.assembly);
         for h in haloes.iter_mut() {
             h.mergers = self.mergers(&fill, h);
         }
@@ -577,7 +577,7 @@ impl Haloes<'_> {
             .map(|h| self.place(&mut cache, h, 1.0).position)
             .collect();
         crate::near::join(c, p.neighbour_mpc, &mut haloes, &at);
-        let fill = Fill::new(&p.assembly);
+        let fill = Fill::kept(&p.assembly);
         for h in &mut haloes {
             h.z_half = half_mass_z(h);
             if full {
@@ -628,7 +628,7 @@ impl Haloes<'_> {
             took: vec![],
         };
         h.z_half = half_mass_z(&h);
-        h.mergers = self.mergers(&Fill::new(&self.params.assembly), &h);
+        h.mergers = self.mergers(&Fill::kept(&self.params.assembly), &h);
         h
     }
 

@@ -1,0 +1,23 @@
+{
+ "construct": "cape-canaveral-lc26b",
+ "name": "Launch Complex 26B",
+ "about": "6 launches toward orbit from here by late 2026, most of them Juno II.",
+ "gcat": "cape-canaveral-lc26b",
+ "pieces": [
+  {
+   "from_s": -1331424000,
+   "to_s": -1218326400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.4428,
+    "lon_deg": -80.5714
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m"
+  }
+ ],
+ "events": []
+}

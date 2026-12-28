@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-TV12-kept-within | `crates/sse-nav/src/skins.rs`, base-ships `ship_design.tanks` | Every tank has an inch of sprayed foam (0.8 W/m²/K) and is as cold all through as its bulkiest reactant is stored; a cabin has a base's insulated wall (0.3 W/m²/K); a radiator runs at the station rule's 300 K, and hotter while a drive that needs it burns | A part does not say what covers it, how full it is, or how hard its radiators work | Insulation, fill and load given on the part, and each radiator's heat shared out from the ship's own power | stand-in |

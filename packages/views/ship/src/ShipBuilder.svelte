@@ -11,8 +11,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
-  import { PAINT_SWATCHES, SIMPLE_LIGHTS, lightsSetting, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
-  import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, readPartsFile, type PartsFile, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent, statesFor, stateName, type ShipState } from "../../../ui-contract/src/index.ts";
+  import { PAINT_SWATCHES, SIMPLE_LIGHTS, lightsSetting, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, turnsSummed, withFloors, sectionAxis, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily, hullIs } from "../../../renderer/src/index.ts";
+  import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, readPartsFile, type PartsFile, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent, statesFor, spinSection, stateName, type ShipState } from "../../../ui-contract/src/index.ts";
   import Words from "../../../chart-grammar/src/Words.svelte";
   import ShipStates from "./ShipStates.svelte";
 
@@ -32,6 +32,7 @@
     states: savedStates = [],
     standing = null,
     still = false,
+    ontrue,
   }: {
     ctx: ViewContext;
     /** The ship to open as parts when nothing is saved: a catalogue ship, or a construct's record. */
@@ -63,6 +64,8 @@
     standing?: { state: string; from?: string; k?: number } | null;
     /** A picture being taken (a postcard): the end of any change, not turning. */
     still?: boolean;
+    /** UR8: this one is in orbit now, and True goes there to see it beside its world. */
+    ontrue?: (() => void) | undefined;
   } = $props();
 
   type Pack = { rules: DesignRules; styles: Record<string, ShipStyle> };
@@ -198,7 +201,11 @@
   let recipe = $state<BuildRecipe>(untrack(() => saved ?? blank(ship?.name ?? "New ship")));
   // YD19: the ship's named states, kept true to the build as parts come and go, and the one the picture stands in.
   let ownStates = $state.raw<ShipState[]>(untrack(() => [...savedStates]));
-  const states = $derived(statesFor(readonly ? savedStates : ownStates, recipe.parts));
+  const states = $derived.by(() => {
+    const own = statesFor(readonly ? savedStates : ownStates, recipe.parts);
+    // Measured on the build alone: the layout waits for the sums, and the sums are asked with these.
+    return palette && own.some((x) => x.spin || x.sections) ? withFloors(own, placeBuild(recipe, palette).placed) : own;
+  });
   let shownState = $state<string | null>(untrack(() => standing?.state ?? savedStates[0]?.id ?? null));
   function openStates(s: readonly ShipState[]) {
     ownStates = [...s];
@@ -534,6 +541,13 @@
     edit(keys, (b) => ({ ...b, paint: m.id }));
     toast(`Made ${m.name} and painted it on. It is kept with this build.`);
   }
+  // One drag of the slider is one step back.
+  let wearing = false;
+  function wearHull(wear: number) {
+    if (!wearing) push();
+    wearing = true;
+    recipe = { ...recipe, looks: { ...recipe.looks, livery: { ...recipe.looks?.livery, wear } } };
+  }
   const hexColour = (h: string): [number, number, number] => {
     const n = parseInt(h.slice(1), 16);
     const lin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
@@ -831,9 +845,8 @@
   const LOOK_MS = 4000;
   const stand = $derived.by(() => {
     if (!states.length || !layout) return null;
-    const about = Object.fromEntries((sums?.states ?? []).map((x) => [x.id, x.spin?.about]));
     const at = untrack(() => shownState);
-    return new ShipStand(layout.placed, states, states.some((x) => x.id === at) ? at : (states[0]?.id ?? null), about);
+    return new ShipStand(layout.placed, states, states.some((x) => x.id === at) ? at : (states[0]?.id ?? null), turnsSummed(sums?.states));
   });
   let beat: ReturnType<typeof setTimeout> | undefined;
   let standMoves = false;
@@ -856,6 +869,17 @@
     standFresh = true;
     untrack(() => world?.invalidate());
   });
+  /** The part picked, turning by itself from here on: in the state shown, or in the first of its own beside the ship as built. */
+  function spinPicked(keys: string[]) {
+    push();
+    if (!ownStates.length) {
+      ownStates = [{ id: "as-built", name: "As built", to: [{ state: "turning", s: 60 }] }, { id: "turning", name: "Turning", to: [{ state: "as-built", s: 60 }] }];
+      showState("turning");
+    }
+    const at = shownState ?? ownStates[0]!.id;
+    ownStates = ownStates.map((s) => (s.id === at ? spinSection(s, keys) : s));
+    tab = "states";
+  }
   function showState(id: string | null) {
     if (id === shownState && stand?.state === id) return;
     shownState = id;
@@ -1090,7 +1114,7 @@
         <div class="seg" role="group" aria-label="View style">
           <button type="button" aria-pressed={viewStyle === "3d" && seen === "edge"} onclick={() => (showStyle("3d"), seeFrom("edge"))} title="The model seen side on" data-view="chart">Chart</button>
           <button type="button" aria-pressed={viewStyle === "3d" && seen !== "edge"} onclick={() => (showStyle("3d"), seen === "edge" && seeFrom("tilted"))} data-view="3d">3D</button>
-          <button type="button" disabled title="True is held: the photoreal look comes with the renderer's True path">True</button>
+          <button type="button" disabled={!ontrue} onclick={() => ontrue?.()} title={ontrue ? "See it where it is, beside its world and lit by its star" : "True shows a craft where it is: put this one in orbit of a world to see it there"} data-view="true">True</button>
           <button type="button" aria-pressed={viewStyle === "wire"} onclick={pressWire} data-view="wire" data-wire={wireLook} title={WIRE_LOOK_SAYS[wireLook]}>{wireframeLabel(viewStyle === "wire", wireLook)}</button>
         </div>
       </div>
@@ -1193,6 +1217,7 @@
               <h3 class="selname">{chosen.part.name}{grp.length > 1 ? ` ×${grp.length}` : ""}</h3>
               <div class="where">{whereWords(chosen.built)}</div>
               <div>{#if fromYear(chosen.part) !== undefined}<span class="pill">{fromYear(chosen.part)}</span>{/if} {#if chosen.part.maker}<span class="pill">{chosen.part.maker}</span>{/if} {#if predicted(chosen.part)}<span class="pill pred">predicted</span>{/if}</div>
+              {#if !readonly && !states.find((s) => s.id === shownState)?.sections?.some((x) => x.parts.includes(chosen.key))}<div><button type="button" class="btn small" title="It turns by itself while the rest of the ship stays still" onclick={() => spinPicked(grp)} data-spin-this>Spin this section</button></div>{/if}
             </div>
             {#if base}
               {@const s = sizeOf(chosen.built, base)}
@@ -1247,7 +1272,7 @@
             {:else}<p class="note">Nothing yet.</p>{/each}
           </div></div>
         {:else if tab === "states"}
-          <ShipStates {states} rows={stateRows} sums={sums?.states ?? []} shown={shownState} {selected} picked={groupOf(selected)} onshow={showState} onselect={(k) => (selected = k)} onchange={(s, fresh) => { if (fresh) push(); ownStates = s; }} />
+          <ShipStates {states} rows={stateRows} sums={sums?.states ?? []} shown={shownState} {selected} picked={groupOf(selected)} axisOf={(keys) => (layout ? sectionAxis(layout.placed, keys) : [1, 0, 0])} onshow={showState} onselect={(k) => (selected = k)} onchange={(s, fresh) => { if (fresh) push(); ownStates = s; }} />
         {:else if tab === "fit"}
           <div class="sect" data-fit-lights>
             <div class="row"><label for="b-lights">Running lights</label><input id="b-lights" type="range" min="0" max="1" step="0.05" value={lightsNow} onpointerdown={push} oninput={(e) => setLights(+e.currentTarget.value)} data-lights /><output>{lightsNow === 0 ? "none" : lightsNow <= SIMPLE_LIGHTS ? "simple" : lightsNow < 0.6 ? "more" : "many"}</output></div>
@@ -1296,6 +1321,11 @@
             </div>
             <button type="button" class="btn small" disabled={!chosen?.built.paint} onclick={() => { const c = chosen?.built.paint; if (c) paint(recipe.parts.filter((b) => { const k = partOf(b.part)?.kind; return k !== "solar" && k !== "radiator" && k !== "engine"; }).map((b) => b.key), c); toast("Painted the hull. Solar wings, radiators and engines keep their own surfaces."); }}>Paint the whole hull</button>
             <p class="note">A colour keeps the surface's plating; a finish is a whole material. Lettering and badges come later; the name is kept with the build.</p>
+          </div>
+          <div class="sect">
+            <label class="lbl" for="b-wear">Hull wear</label>
+            <div class="row wear"><span>New</span><input id="b-wear" type="range" min="0" max="1" step="0.05" value={hullIs(recipe.name, recipe.looks?.livery).wear} oninput={(e) => wearHull(+e.currentTarget.value)} onchange={() => (wearing = false)} data-hull-wear /><span>Battered</span></div>
+            <p class="note">Only how it looks. The ship's name sets its panels, so it always looks the same.</p>
           </div>
           <div class="sect texturizer" data-texturizer>
             <button type="button" class="btn small" aria-expanded={tzOpen} onclick={() => (tzOpen = !tzOpen)} data-texturizer-open>{tzOpen ? "Close the texture maker" : "Make a texture"}</button>
@@ -1575,6 +1605,8 @@
   .tzset select { width: 100%; min-width: 0; }
   .tzset .row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; gap: 8px; align-items: center; }
   .tzset .row input[type="range"] { width: 100%; min-width: 0; }
+  .row.wear { display: flex; gap: 8px; align-items: center; font-size: 12px; }
+  .row.wear input { flex: 1; min-width: 0; }
   .tzset .row.btns { grid-template-columns: auto auto; justify-content: start; }
   .inp.num { width: 6em; }
   .budgets { border-top: 1px solid var(--b-line); padding: 8px 16px; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; align-items: start; }

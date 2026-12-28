@@ -55,3 +55,16 @@ fn a_floor_pack_at_the_wrong_version_or_a_missing_pack_is_refused_in_words() {
         "{e}"
     );
 }
+
+#[test]
+fn the_built_in_data_sheet_is_beneath_every_stack() {
+    let p = pack("acme.light", &[("sse.base-reference", "^0.1")]);
+    let r = resolve_on_floor(&[p], "0.1.0").unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(r.packs.len(), 1, "met, and not listed in the stack");
+    let wrong = pack("acme.light", &[("sse.base-reference", "^9")]);
+    let e = sse_pack::report(&resolve_on_floor(&[wrong], "0.1.0").unwrap_err());
+    assert!(
+        e.contains("requires sse.base-reference ^9, but this build carries 0.1.0"),
+        "{e}"
+    );
+}

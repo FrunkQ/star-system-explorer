@@ -1,0 +1,25 @@
+{
+ "format": "sse.assembly/1",
+ "id": "ksc-pad-a-lox",
+ "name": "39A liquid oxygen",
+ "about": "The ball that keeps 900,000 US gallons of liquid oxygen for pad 39A.",
+ "sources": {
+  "nasa-39a": "NASA Kennedy, Launch Complex 39-A: https://science.ksc.nasa.gov/facilities/lc39a.html"
+ },
+ "elements": [
+  {
+   "key": "ball",
+   "part": "room-ball",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "length_m": 23.051999999999996,
+     "radius_m": 10.2,
+     "paint": "#DCDDD8"
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated"
+  }
+ ]
+}

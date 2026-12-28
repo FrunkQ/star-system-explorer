@@ -3083,6 +3083,105 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.remnant.scattering_opacity",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "absorbs",
+     "letter": "sa"
+    },
+    {
+     "port": "scatters",
+     "letter": "sr"
+    },
+    {
+     "port": "electrons_per_atom",
+     "letter": "x"
+    },
+    {
+     "port": "particle_mass",
+     "letter": "m"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "opacity",
+     "letter": "kappa"
+    }
+   ],
+   "constants": {
+    "sT": "sheet/sigma_T"
+   },
+   "positive": [
+    {
+     "port": "particle_mass",
+     "says": "mass of a particle"
+    }
+   ],
+   "references": [
+    "Gray, D. F. 2005, The Observation and Analysis of Stellar Photospheres, 3rd edn, Cambridge University Press: the sources of continuous opacity add. https://doi.org/10.1017/CBO9781316036570"
+   ],
+   "shown": "κ = (σ_a + σ_s + x_e σ_T) / m",
+   "equation": {
+    "name": "How foggy a gas is for its weight",
+    "formula": "kappa = (sa + sr + x * sT) / m",
+    "inputs": {
+     "sa": {
+      "kind": "gas.absorption_cross_section",
+      "unit": "m2",
+      "name": "what one particle absorbs"
+     },
+     "sr": {
+      "kind": "gas.rayleigh_cross_section",
+      "unit": "m2",
+      "name": "what one particle scatters"
+     },
+     "x": {
+      "kind": "gas.electrons_per_atom",
+      "unit": "1",
+      "name": "free electrons for each particle"
+     },
+     "m": {
+      "kind": "atmosphere.particle_mass",
+      "unit": "kg",
+      "name": "mass of one particle"
+     },
+     "sT": {
+      "kind": "constant.sigma_T",
+      "unit": "m2",
+      "name": "what one free electron scatters"
+     }
+    },
+    "outputs": {
+     "kappa": {
+      "kind": "atmosphere.mean_opacity",
+      "unit": "m2/kg",
+      "name": "opacity"
+     }
+    },
+    "source": {
+     "text": "Gray 2005, The Observation and Analysis of Stellar Photospheres",
+     "doi": "10.1017/CBO9781316036570",
+     "where": "chapter 8, the continuous absorption coefficient"
+    },
+    "explain": {
+     "curious": "Three things stop light in a helium star's skin: electrons brushing past atoms, the atoms themselves, and loose electrons.",
+     "science": "Absorption, Rayleigh scattering and Thomson scattering added for each particle and divided by its mass."
+    },
+    "examples": [
+     {
+      "sa": 1e-33,
+      "sr": 2e-33,
+      "x": 1e-06,
+      "m": 6.646e-27,
+      "kappa": 4.614090561722841e-07,
+      "tolerance": 1e-06
+     }
+    ]
+   }
   }
  ]
 }

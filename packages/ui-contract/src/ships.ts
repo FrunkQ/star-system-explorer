@@ -7,6 +7,55 @@ import type { Json } from "./json.ts";
 
 export type V3 = [number, number, number];
 
+/** One of two craft on a line as it hangs, from the point they turn about, before the turn is put on. */
+export interface HungNow {
+  middle_m: V3;
+  x: V3;
+  y: V3;
+  door_m: V3;
+}
+/** The figures of two craft on a line (AT2, sse-nav `pair` Figures). */
+export interface PairFigures {
+  line_m: number;
+  /** Between their centres of mass. */
+  apart_m: number;
+  rpm: number;
+  /** Each one's middle of weight from the line they turn about, what is felt in its room farthest out (there, with no rooms told), and its speed if it were let go. */
+  on_m: number;
+  held_m: number;
+  on_m_s2: number;
+  held_m_s2: number;
+  on_m_s: number;
+  held_m_s: number;
+  pull_n: number;
+  strength_n: number;
+}
+/** The line between a held craft and its carrier: how they hang and turn from the date shown on, and the figures then. */
+export interface PairLine {
+  centre_m: V3;
+  axis: V3;
+  motion: { after_s: number; on: HungNow; held: HungNow; line_m: number; turns: number; hz: number }[];
+  figures: PairFigures;
+  made: LineMade;
+  /** What it was last told, and how long that has left to run. */
+  to: { line_m: number; left_s: number };
+}
+
+/** A heading as it is told: a turn counts from a second of the campaign, and may take a time to come to its rate (AT3). */
+export interface HeadingSaid {
+  of: "orbit" | "star" | "sky";
+  x: V3;
+  y: V3;
+  turn?: { hz: number; axis: V3; from_s: number; from_hz?: number; over_s?: number };
+}
+/** How two joined craft are built, for the sums of their turn (renderer pair.ts `lineEnd`), and what the line between them is made of. */
+export type LineEnds = Record<"on" | "held", { mass_kg: number; mass_at_m: V3; door_m: V3; gyration_m: number; rooms_m?: V3[] }>;
+export interface LineMade {
+  name: string;
+  strength_j_kg: number;
+  kg_m: number;
+}
+
 /** One ship placed in the system, as `ships_at` gives it. */
 export interface ShipNow {
   construct: string;
@@ -18,6 +67,18 @@ export interface ShipNow {
   r_m: V3;
   v_m_s?: V3;
   with?: string;
+  /** Something of the campaign's own in orbit: where it is about the world it circles, and how it moves about it (UR8). A held one goes
+   * round with its carrier, and `with` names that world, since its own "with" is the carrier. Under way (TV12) `with` is the
+   * world whose pull it is still in, or "star". */
+  near?: { r_m: V3; v_m_s: V3; with?: string };
+  /** Held by another craft (AT1): which, and where on it, when that was measured (renderer space-stand.ts Berth); `come` while it is still on its way in (AT3). */
+  held?: { on: string; port?: string | null; own_port?: string | null; berth: { at_m: V3; x: V3; y: V3; out: V3 } | null; line?: PairLine; come?: { motion: { after_s: number; at_m: V3; x: V3; y: V3; turns: number; hz: number }[]; axis: V3; left_s: number; about_m?: V3 } };
+  /** Its engines burn at this moment (TV12): how hard, as a share of full, and the way they push it, in the star's frame. */
+  burn?: { throttle: number; along: V3 };
+  /** The way it is told to point (AT1; renderer space-stand.ts Heading). None: it hangs as its shape settles. */
+  heading?: { of: "orbit" | "star" | "sky"; x: V3; y: V3; turn?: { hz: number; axis: V3; from_hz?: number; over_s?: number } };
+  /** Broken up (DS1). */
+  broken?: ShipBroken;
   /** Round a moon this system's flight figures do not hold: drawn at its planet. */
   stood_in?: boolean;
   /** Past its end of mission (a `stop` of type `end_of_mission` in its log): drifting, drawn greyed. */
@@ -31,6 +92,34 @@ export interface ShipNow {
   aloft?: { lat_deg: number; lon_deg: number; p_bar: number; z_m: number; implausible?: string };
   words: string;
   progress?: number;
+}
+
+/** A craft broken up (DS1), as `ships_at` has it at the date shown: the kernel's `breakup`, with where each piece has got to. */
+export interface ShipBroken {
+  /** How: `hull` it gave way, `self_destruct` charges; the list is open. */
+  cause: string;
+  at_s: number;
+  after_s: number;
+  /** Players have been told; until then it is on their screens as they last knew it. */
+  told: boolean;
+  energy_j: number;
+  /** The build's x, y and z in the system's frame, as it stood that second. */
+  axes: [V3, V3, V3];
+  steps: { what: "joint" | "burst"; key: string; after_s: number; at_m: V3; energy_j: number }[];
+  /** `at_m` where its middle was in the ship; `r_m` and `goes_m_s` where it is and how it moves from the ship's own place now; `turns` how far round `axis` (the build's frame). */
+  pieces: { keys: string[]; kg: number; at_m: V3; axis: V3; hz: number; turns: number; r_m: V3; goes_m_s: V3 }[];
+  cloud: { at_m: V3; debris_kg: number; vapour_kg: number; ice_kg: number; reacted?: { mix: string; kg: number; energy_j: number }; middle_m_s: number; fast_m_s: number; over_10cm: number; over_1cm: number };
+}
+
+/** How near a craft's hull is to coming apart (`craft_limits`, the game master's alone). */
+export interface CraftLimits {
+  push_m_s2: number;
+  own_push_m_s2: number;
+  /** The push it is built for, and the one it breaks at; null: nothing to come apart. */
+  rated_m_s2: number | null;
+  breaks_m_s2: number | null;
+  /** The joint nearest its limit first. */
+  joints: { key: string; on: string; name: string; on_name: string; load_n: number; strength_n: number; share: number; breaks_m_s2: number | null }[];
 }
 
 /** Craft at one world (a pack's, round a planet or moon, on its ground or docked there), counted. */
@@ -88,9 +177,12 @@ export interface Track {
 export function shipsFrom(r: Json): ShipsAt {
   const o = (r ?? {}) as Record<string, unknown>;
   const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+  const names = new Map(list<ShipNow>(o.ships).map((s) => [s.construct, s.name]));
+  // The kernel's words name a carrier by its address; here it is called what it is called.
+  const said = (s: ShipNow): ShipNow => (s.held && names.get(s.held.on) ? { ...s, words: s.words.replaceAll(s.held.on, names.get(s.held.on)!) } : s);
   return {
     at_s: Number(o.at_s ?? 0),
-    ships: list<ShipNow>(o.ships).filter((s) => Array.isArray(s.r_m) && s.r_m.length === 3 && s.r_m.every((x) => Number.isFinite(x))),
+    ships: list<ShipNow>(o.ships).filter((s) => Array.isArray(s.r_m) && s.r_m.length === 3 && s.r_m.every((x) => Number.isFinite(x))).map(said),
     elsewhere: list(o.elsewhere),
     gathered: list<ShipsGathered>(o.gathered),
     held_elsewhere: Number(o.held_elsewhere ?? 0),

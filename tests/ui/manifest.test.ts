@@ -147,7 +147,7 @@ test("people aboard: the roster's count when there is one, else the template's s
 
 test("fuel gauges read the kept levels, full by default, and plan from them", async () => {
   const { fuelGauges, fuelNow, FUEL_FIELDS } = await import("../../packages/ui-contract/src/index.ts");
-  const courier = { wet_t: 420, dry_t: 400, fuels: ["deuterium"], jump: { tank_t: 19.838, fuel: "hydrogen" } };
+  const courier = { wet_t: 420, dry_t: 400, fuels: ["deuterium"], ftl: { tank_t: 19.838, fuel: "hydrogen" } };
   const none = () => undefined;
   const g = fuelGauges(courier, none);
   assert.deepEqual(g.map((x) => [x.tank, x.fuel, x.full_t, x.share]), [["propellant", "deuterium", 20, 1], ["jump", "hydrogen", 19.838, 1]]);
@@ -158,7 +158,7 @@ test("fuel gauges read the kept levels, full by default, and plan from them", as
   assert.equal(h[1]!.share, 0.5);
   const now = fuelNow(courier, kept);
   assert.equal(now.propellant_t, 20);
-  assert.equal(now.jump!.fuel_t, 9.919);
+  assert.equal(now.ftl!.fuel_t, 9.919);
   assert.deepEqual(fuelGauges({ wet_t: 10, dry_t: 10 }, none), [], "no tanks, no gauge");
 });
 

@@ -28,6 +28,8 @@ export const MINIMISE_WORDS: readonly { id: Minimise; label: string }[] = [
 
 export interface VoyageAsk {
   from: string;
+  /** The ship drifts here between the stars and starts from there; `from` then only centres the search. */
+  drift?: { at_pc: [number, number, number]; v_km_s: [number, number, number] };
   to?: string;
   home?: string;
   ship: string | import("./route.ts").NavShip | Record<string, unknown>;
@@ -48,7 +50,8 @@ export interface VoyageAsk {
 export interface VoyageLeg {
   from: string;
   to: string;
-  means: "jump" | "flight" | "course";
+  /** Between the stars: `jump` and `ftl` (at a speed) by the ship's own drive, `link` along a gate or lane, or a real `flight`. */
+  means: "jump" | "ftl" | "link" | "flight" | "course";
   distance_pc: number;
   /** In-system legs: the NAV course (hohmann, lambert, torch) and the days waited for its window. */
   course?: string;
@@ -70,6 +73,13 @@ export interface VoyageLeg {
   jump_fuel_left_t: number;
   propellant_left_t: number;
   words: string;
+  /** Between the stars: where the leg starts and ends, parsecs in the star map's frame. */
+  from_pc?: [number, number, number];
+  to_pc?: [number, number, number];
+  /** A leg from a drift: how it moved, and where it comes to rest before it turns (absent when it carries on). */
+  leaves?: { v_km_s: [number, number, number]; accel_m_s2: number; stops?: { at_pc: [number, number, number]; home_days: number; ship_days: number; distance_pc: number } };
+  /** What a faster-than-light leg keeps of the universe's rule (kernel `FtlLeg`). */
+  ftl?: { rule: string; stopping: "never" | "drops_out"; times_light?: number; clear_days?: [number, number] };
 }
 
 export interface Voyage {
@@ -104,7 +114,8 @@ export interface VoyagePlan {
   /** The ship's power books, when it has fitted engines (RK9; between the stars sunlight counts as none). */
   power?: import("./power.ts").PowerBooks;
   ship: string;
-  means: { means: "jump" | "flight"; words: string; rule?: string; fictional: boolean }[];
+  /** What the ship can cross by; `inert`: a drive whose rule this universe does not have, with why in `words`. */
+  means: { means: "jump" | "ftl" | "flight"; words: string; rule?: string; fictional: boolean; inert?: boolean }[];
   searched: number;
   cells: number;
   t_myr: number;

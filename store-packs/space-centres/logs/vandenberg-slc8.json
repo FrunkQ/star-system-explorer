@@ -1,0 +1,22 @@
+{
+ "construct": "vandenberg-slc8",
+ "name": "Space Launch Complex 8",
+ "about": "9 launches toward orbit from here by late 2026, most of them Minotaur I.",
+ "gcat": "vandenberg-slc8",
+ "pieces": [
+  {
+   "from_s": -13564800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 34.5764,
+    "lon_deg": -120.6324
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

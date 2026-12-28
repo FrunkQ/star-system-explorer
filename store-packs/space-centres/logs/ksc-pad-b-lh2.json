@@ -1,0 +1,22 @@
+{
+ "construct": "ksc-pad-b-lh2",
+ "name": "39B liquid hydrogen",
+ "about": "The ball that keeps 850,000 US gallons of liquid hydrogen for pad 39B.",
+ "gcat": "ksc-pad-b-lh2",
+ "pieces": [
+  {
+   "from_s": -1033603200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.63001,
+    "lon_deg": -80.617657
+   },
+   "mark": "estimated",
+   "src": "nasa-39a",
+   "writer": "pack",
+   "why": "the corner of the pad and its load are published; how far out it stands is ours"
+  }
+ ],
+ "events": []
+}

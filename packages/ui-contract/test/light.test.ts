@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { SystemScene } from "../src/scene.ts";
 import type { PlayerScene } from "../src/player-scene.ts";
-import { checkLightRecipe, describeLight, litFromPlayers, litFromSystem, paint, planck, teffFromSpectral, thermalColour, type BandRecipe } from "../src/light.ts";
+import { BANDS, bandRadiance, checkLightRecipe, describeLight, litFromPlayers, litFromSystem, paint, planck, teffFromSpectral, thermalColour, type BandRecipe } from "../src/light.ts";
 import { lensRecipe, viewLenses } from "../src/view-lens.ts";
 
 const root = new URL("../../../", import.meta.url);
@@ -88,8 +88,12 @@ test("recipes paint what the physics says", () => {
   assert.equal(eye.get(star), thermalColour(5150));
   assert.equal(eye.get(tarn), thermalColour(5150));
   // Mid infrared: the temperate planet glows within a few decades of the star; in the UV it is far fainter.
-  const val = (id: string, a: string) => rgb(paint(R(id), lights).get(a) ?? "#000000")[0]!;
-  assert.ok(val("mid-ir", tarn) > val("uv", tarn), "worlds glow by their own heat in the thermal infrared");
+  const share = (id: string) => {
+    const b = BANDS.find((x) => x.id === id)!;
+    const [w, o] = [tarn, star].map((n) => bandRadiance(lights.find((l) => l.address === n)!, b.from_m, b.to_m)) as [number, number];
+    return w / o;
+  };
+  assert.ok(share("mid-ir") > share("uv"), "worlds glow by their own heat in the thermal infrared");
   // X-rays: thermal light alone gives the star almost nothing, and nothing pretends otherwise.
   const x = paint(R("xray"), lights);
   assert.equal(x.get(tarn), null);

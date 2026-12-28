@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.spaceflight-parts",
- "version": "0.1.0",
+ "version": "0.1.2",
  "kind": [
   "universe"
  ],
@@ -17,6 +17,7 @@
     "note": "Track HC (handover/status/historic-craft.md). Published on Explorers, not built into SSE4. Built by scripts/spaceflight/build_craft.py, build_rockets.py and build_iss_assembly.py."
    },
    "credits": [
+    "Shapes, colours and markings of the best-known craft checked against NASA photographs, public domain, https://images.nasa.gov/ ; each part says which. NASA does not endorse this pack.",
     "Rocket stages, engines and craft sizes from GCAT: General Catalog of Artificial Space Objects, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0. Rearranged; values unchanged.",
     "Station module sizes and dates from NASA, Roscosmos, ESA, JAXA, CSA and CMSA pages; Mir from NASA's Mir Hardware Heritage (SP-4225).",
     "Sea Dragon from R. C. Truax's 1962 Aerojet study for NASA (NTRS 19630034440)."
@@ -62,22 +63,6 @@
          "part": "cap-vostok",
          "on": "svc",
          "place": "front"
-        },
-        {
-         "key": "p3",
-         "part": "sf-antenna",
-         "on": "sphere",
-         "place": "port",
-         "point": "top",
-         "length_m": 1.2
-        },
-        {
-         "key": "p4",
-         "part": "sf-antenna",
-         "on": "sphere",
-         "place": "port",
-         "point": "left",
-         "length_m": 1.2
         },
         {
          "key": "engine",
@@ -206,16 +191,8 @@
        "name": "Mercury",
        "parts": [
         {
-         "key": "retro",
-         "part": "sf-cyl",
-         "length_m": 0.3,
-         "radius_m": 0.4
-        },
-        {
          "key": "capsule",
-         "part": "cap-mercury",
-         "on": "retro",
-         "place": "front"
+         "part": "cap-mercury"
         }
        ],
        "structure_t": 1.35,
@@ -325,20 +302,19 @@
          "place": "front"
         },
         {
-         "key": "p3",
-         "part": "sf-boom",
-         "on": "sm",
-         "place": "port",
-         "point": "bottom",
-         "length_m": 1.5
+         "key": "dock",
+         "part": "apollo-probe",
+         "on": "cm",
+         "place": "front",
+         "sink_m": 0.64
         },
         {
-         "key": "p4",
-         "part": "sf-dish",
-         "on": "p3",
-         "place": "front",
-         "radius_m": 0.8,
-         "length_m": 0.3
+         "key": "high-gain",
+         "part": "apollo-high-gain",
+         "on": "sm",
+         "place": "behind",
+         "ring_m": 1.75,
+         "clock_deg": 128
         },
         {
          "key": "engine",
@@ -434,46 +410,31 @@
          "part": "lm-descent"
         },
         {
-         "key": "p2",
-         "part": "sf-leg",
+         "key": "gear",
+         "part": "lm-gear",
          "on": "descent",
          "place": "port",
-         "point": "leg1",
-         "length_m": 2.0,
-         "radius_m": 0.08
-        },
-        {
-         "key": "p3",
-         "part": "sf-leg",
-         "on": "descent",
-         "place": "port",
-         "point": "leg2",
-         "length_m": 2.0,
-         "radius_m": 0.08
-        },
-        {
-         "key": "p4",
-         "part": "sf-leg",
-         "on": "descent",
-         "place": "port",
-         "point": "leg3",
-         "length_m": 2.0,
-         "radius_m": 0.08
-        },
-        {
-         "key": "p5",
-         "part": "sf-leg",
-         "on": "descent",
-         "place": "port",
-         "point": "leg4",
-         "length_m": 2.0,
-         "radius_m": 0.08
+         "point": "gear"
         },
         {
          "key": "ascent",
          "part": "lm-ascent",
          "on": "descent",
          "place": "front"
+        },
+        {
+         "key": "aerials",
+         "part": "lm-aerials",
+         "on": "ascent",
+         "place": "port",
+         "point": "roof"
+        },
+        {
+         "key": "dock",
+         "part": "lm-drogue",
+         "on": "ascent",
+         "place": "front",
+         "sink_m": 0.65
         },
         {
          "key": "engine",
@@ -507,6 +468,20 @@
          "part": "lm-ascent"
         },
         {
+         "key": "aerials",
+         "part": "lm-aerials",
+         "on": "ascent",
+         "place": "port",
+         "point": "roof"
+        },
+        {
+         "key": "dock",
+         "part": "lm-drogue",
+         "on": "ascent",
+         "place": "front",
+         "sink_m": 0.65
+        },
+        {
          "key": "engine",
          "part": "sc-engine-lm-ascent",
          "on": "ascent",
@@ -538,40 +513,11 @@
          "part": "lm-descent"
         },
         {
-         "key": "p2",
-         "part": "sf-leg",
+         "key": "gear",
+         "part": "lm-gear",
          "on": "descent",
          "place": "port",
-         "point": "leg1",
-         "length_m": 2.0,
-         "radius_m": 0.08
-        },
-        {
-         "key": "p3",
-         "part": "sf-leg",
-         "on": "descent",
-         "place": "port",
-         "point": "leg2",
-         "length_m": 2.0,
-         "radius_m": 0.08
-        },
-        {
-         "key": "p4",
-         "part": "sf-leg",
-         "on": "descent",
-         "place": "port",
-         "point": "leg3",
-         "length_m": 2.0,
-         "radius_m": 0.08
-        },
-        {
-         "key": "p5",
-         "part": "sf-leg",
-         "on": "descent",
-         "place": "port",
-         "point": "leg4",
-         "length_m": 2.0,
-         "radius_m": 0.08
+         "point": "gear"
         },
         {
          "key": "engine",
@@ -584,6 +530,219 @@
       }
      },
      "year": 1968
+    },
+    {
+     "format": "sse.design/1",
+     "id": "saturn-v-apollo",
+     "name": "Saturn V with Apollo",
+     "class": "ship",
+     "about": "The Moon rocket as it stood on its pad: three stages, each on its interstage, the lunar module's adapter, Apollo and its escape tower, 110 m tall.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Saturn V with Apollo",
+       "parts": [
+        {
+         "key": "s1",
+         "part": "lv-stage-saturn-s-ic"
+        },
+        {
+         "key": "s1-e1",
+         "part": "lv-engine-f-1",
+         "on": "s1",
+         "place": "behind",
+         "radius_m": 1.86,
+         "length_m": 5.6,
+         "ring_m": 4.62,
+         "clock_deg": 0.0,
+         "sym": "s1-engines",
+         "mass_in": "s1"
+        },
+        {
+         "key": "s1-e2",
+         "part": "lv-engine-f-1",
+         "on": "s1",
+         "place": "behind",
+         "radius_m": 1.86,
+         "length_m": 5.6,
+         "ring_m": 4.62,
+         "clock_deg": 90.0,
+         "sym": "s1-engines",
+         "mass_in": "s1"
+        },
+        {
+         "key": "s1-e3",
+         "part": "lv-engine-f-1",
+         "on": "s1",
+         "place": "behind",
+         "radius_m": 1.86,
+         "length_m": 5.6,
+         "ring_m": 4.62,
+         "clock_deg": 180.0,
+         "sym": "s1-engines",
+         "mass_in": "s1"
+        },
+        {
+         "key": "s1-e4",
+         "part": "lv-engine-f-1",
+         "on": "s1",
+         "place": "behind",
+         "radius_m": 1.86,
+         "length_m": 5.6,
+         "ring_m": 4.62,
+         "clock_deg": 270.0,
+         "sym": "s1-engines",
+         "mass_in": "s1"
+        },
+        {
+         "key": "s1-e5",
+         "part": "lv-engine-f-1",
+         "on": "s1",
+         "place": "behind",
+         "radius_m": 1.86,
+         "length_m": 5.6,
+         "sym": "s1-engines",
+         "mass_in": "s1"
+        },
+        {
+         "key": "s2",
+         "part": "lv-stage-s-ii-interstage",
+         "on": "s1",
+         "place": "front",
+         "lets_go": {
+          "after_s": 26,
+          "name": "interstage ring"
+         }
+        },
+        {
+         "key": "s3",
+         "part": "lv-stage-saturn-s-ii",
+         "on": "s2",
+         "place": "front"
+        },
+        {
+         "key": "s3-e1",
+         "part": "lv-engine-j-2",
+         "on": "s3",
+         "place": "behind",
+         "radius_m": 1.02,
+         "length_m": 3.4,
+         "ring_m": 2.67,
+         "clock_deg": 0.0,
+         "sym": "s3-engines",
+         "mass_in": "s3"
+        },
+        {
+         "key": "s3-e2",
+         "part": "lv-engine-j-2",
+         "on": "s3",
+         "place": "behind",
+         "radius_m": 1.02,
+         "length_m": 3.4,
+         "ring_m": 2.67,
+         "clock_deg": 90.0,
+         "sym": "s3-engines",
+         "mass_in": "s3"
+        },
+        {
+         "key": "s3-e3",
+         "part": "lv-engine-j-2",
+         "on": "s3",
+         "place": "behind",
+         "radius_m": 1.02,
+         "length_m": 3.4,
+         "ring_m": 2.67,
+         "clock_deg": 180.0,
+         "sym": "s3-engines",
+         "mass_in": "s3"
+        },
+        {
+         "key": "s3-e4",
+         "part": "lv-engine-j-2",
+         "on": "s3",
+         "place": "behind",
+         "radius_m": 1.02,
+         "length_m": 3.4,
+         "ring_m": 2.67,
+         "clock_deg": 270.0,
+         "sym": "s3-engines",
+         "mass_in": "s3"
+        },
+        {
+         "key": "s3-e5",
+         "part": "lv-engine-j-2",
+         "on": "s3",
+         "place": "behind",
+         "radius_m": 1.02,
+         "length_m": 3.4,
+         "sym": "s3-engines",
+         "mass_in": "s3"
+        },
+        {
+         "key": "s4",
+         "part": "lv-saturn-v-cone",
+         "on": "s3",
+         "place": "front"
+        },
+        {
+         "key": "s5",
+         "part": "lv-stage-saturn-s-ivb",
+         "on": "s4",
+         "place": "front"
+        },
+        {
+         "key": "s5-e1",
+         "part": "lv-engine-j-2",
+         "on": "s5",
+         "place": "behind",
+         "radius_m": 1.02,
+         "length_m": 3.4,
+         "sym": "s5-engines",
+         "mass_in": "s5"
+        },
+        {
+         "key": "adapter",
+         "part": "apollo-sla",
+         "on": "s5",
+         "place": "front"
+        },
+        {
+         "key": "sm",
+         "part": "svc-apollo",
+         "on": "adapter",
+         "place": "front"
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-sps",
+         "on": "sm",
+         "place": "behind"
+        },
+        {
+         "key": "cm",
+         "part": "cap-apollo",
+         "on": "sm",
+         "place": "front"
+        },
+        {
+         "key": "tower",
+         "part": "apollo-escape-tower",
+         "on": "cm",
+         "place": "front",
+         "lets_go": {
+          "after_s": 32,
+          "name": "escape tower"
+         }
+        }
+       ],
+       "crew": 3,
+       "cargo_t": 47.6
+      }
+     },
+     "year": 1967,
+     "fit_out": {
+      "crew": 3
+     }
     },
     {
      "format": "sse.design/1",
@@ -613,7 +772,14 @@
          "place": "front"
         },
         {
-         "key": "p4",
+         "key": "dock",
+         "part": "soyuz-probe",
+         "on": "om",
+         "place": "front",
+         "sink_m": 0.62
+        },
+        {
+         "key": "p5",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -624,7 +790,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p5",
+         "key": "p6",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -678,6 +844,13 @@
          "place": "front"
         },
         {
+         "key": "dock",
+         "part": "soyuz-probe",
+         "on": "om",
+         "place": "front",
+         "sink_m": 0.62
+        },
+        {
          "key": "engine",
          "part": "sc-engine-ktdu-35",
          "on": "sm",
@@ -721,7 +894,14 @@
          "place": "front"
         },
         {
-         "key": "p4",
+         "key": "dock",
+         "part": "soyuz-probe",
+         "on": "om",
+         "place": "front",
+         "sink_m": 0.62
+        },
+        {
+         "key": "p5",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -732,7 +912,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p5",
+         "key": "p6",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -786,7 +966,14 @@
          "place": "front"
         },
         {
-         "key": "p4",
+         "key": "dock",
+         "part": "soyuz-probe",
+         "on": "om",
+         "place": "front",
+         "sink_m": 0.62
+        },
+        {
+         "key": "p5",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -797,7 +984,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p5",
+         "key": "p6",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -851,7 +1038,14 @@
          "place": "front"
         },
         {
-         "key": "p4",
+         "key": "dock",
+         "part": "soyuz-probe",
+         "on": "om",
+         "place": "front",
+         "sink_m": 0.62
+        },
+        {
+         "key": "p5",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -862,7 +1056,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p5",
+         "key": "p6",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -916,7 +1110,14 @@
          "place": "front"
         },
         {
-         "key": "p4",
+         "key": "dock",
+         "part": "soyuz-probe",
+         "on": "om",
+         "place": "front",
+         "sink_m": 0.62
+        },
+        {
+         "key": "p5",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -927,7 +1128,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p5",
+         "key": "p6",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -1039,6 +1240,13 @@
          "place": "front"
         },
         {
+         "key": "dock",
+         "part": "soyuz-probe",
+         "on": "cargo",
+         "place": "front",
+         "sink_m": 0.28
+        },
+        {
          "key": "engine",
          "part": "sc-engine-ktdu-35",
          "on": "sm",
@@ -1072,7 +1280,14 @@
          "place": "front"
         },
         {
-         "key": "p3",
+         "key": "dock",
+         "part": "soyuz-probe",
+         "on": "cargo",
+         "place": "front",
+         "sink_m": 0.28
+        },
+        {
+         "key": "p4",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -1083,7 +1298,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p4",
+         "key": "p5",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -1168,7 +1383,14 @@
          "place": "front"
         },
         {
-         "key": "p4",
+         "key": "dock",
+         "part": "docking-ring",
+         "on": "om",
+         "place": "front",
+         "sink_m": 0.1
+        },
+        {
+         "key": "p5",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -1179,7 +1401,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p5",
+         "key": "p6",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -1378,7 +1600,7 @@
        "parts": [
         {
          "key": "trunk",
-         "part": "trunk",
+         "part": "trunk-dragon2",
          "length_m": 3.7,
          "radius_m": 2.0
         },
@@ -1458,6 +1680,13 @@
          "place": "front"
         },
         {
+         "key": "dock",
+         "part": "docking-ring",
+         "on": "capsule",
+         "place": "front",
+         "sink_m": 0.1
+        },
+        {
          "key": "engine-1",
          "part": "sf-engine",
          "on": "trunk",
@@ -1533,7 +1762,14 @@
          "place": "front"
         },
         {
-         "key": "p3",
+         "key": "dock",
+         "part": "docking-ring",
+         "on": "cm",
+         "place": "front",
+         "sink_m": 0.1
+        },
+        {
+         "key": "p4",
          "part": "sf-panel-flat",
          "on": "esm",
          "place": "hull",
@@ -1544,7 +1780,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p4",
+         "key": "p5",
          "part": "sf-panel-flat",
          "on": "esm",
          "place": "hull",
@@ -1555,7 +1791,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p5",
+         "key": "p6",
          "part": "sf-panel-flat",
          "on": "esm",
          "place": "hull",
@@ -1566,7 +1802,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p6",
+         "key": "p7",
          "part": "sf-panel-flat",
          "on": "esm",
          "place": "hull",
@@ -1599,7 +1835,7 @@
      "id": "cygnus",
      "name": "Cygnus",
      "class": "ship",
-     "about": "The pressurised cargo module on its service module and two round arrays (drawn square).",
+     "about": "The pressurised cargo module on its service module and two round arrays.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -1607,38 +1843,30 @@
        "parts": [
         {
          "key": "svc",
-         "part": "sf-cyl",
-         "length_m": 1.3,
-         "radius_m": 1.5
+         "part": "cygnus-service"
         },
         {
          "key": "pcm",
-         "part": "cyl-module",
+         "part": "cygnus-cargo",
          "on": "svc",
-         "place": "front",
-         "length_m": 6.4,
-         "radius_m": 1.53
+         "place": "front"
         },
         {
          "key": "p3",
-         "part": "sf-panel",
+         "part": "round-array",
          "on": "svc",
          "place": "hull",
          "along": 0.5,
-         "clock_deg": 90.0,
-         "length_m": 2.0,
-         "radius_m": 0.185,
+         "clock_deg": 90,
          "sym": "arrays"
         },
         {
          "key": "p4",
-         "part": "sf-panel",
+         "part": "round-array",
          "on": "svc",
          "place": "hull",
          "along": 0.5,
-         "clock_deg": 270.0,
-         "length_m": 2.0,
-         "radius_m": 0.185,
+         "clock_deg": 270,
          "sym": "arrays"
         },
         {
@@ -1668,9 +1896,7 @@
        "parts": [
         {
          "key": "htv",
-         "part": "cyl-module",
-         "length_m": 9.8,
-         "radius_m": 2.2
+         "part": "htv-body"
         },
         {
          "key": "engine-1",
@@ -1735,9 +1961,7 @@
        "parts": [
         {
          "key": "atv",
-         "part": "cyl-module",
-         "length_m": 10.3,
-         "radius_m": 2.25
+         "part": "atv-body"
         },
         {
          "key": "p2",
@@ -1838,9 +2062,7 @@
        "parts": [
         {
          "key": "tz",
-         "part": "cyl-module",
-         "length_m": 10.6,
-         "radius_m": 1.675
+         "part": "tianzhou-body"
         },
         {
          "key": "p2",
@@ -2133,7 +2355,14 @@
          "part": "dos-core"
         },
         {
-         "key": "p2",
+         "key": "dock",
+         "part": "docking-ring",
+         "on": "core",
+         "place": "front",
+         "sink_m": 0.1
+        },
+        {
+         "key": "p3",
          "part": "sf-panel",
          "on": "core",
          "place": "hull",
@@ -2144,7 +2373,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p3",
+         "key": "p4",
          "part": "sf-panel",
          "on": "core",
          "place": "hull",
@@ -2155,7 +2384,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p4",
+         "key": "p5",
          "part": "sf-panel",
          "on": "core",
          "place": "hull",
@@ -2265,7 +2494,14 @@
          "part": "tg-lab"
         },
         {
-         "key": "p2",
+         "key": "dock",
+         "part": "docking-ring",
+         "on": "lab",
+         "place": "front",
+         "sink_m": 0.1
+        },
+        {
+         "key": "p3",
          "part": "sf-panel",
          "on": "lab",
          "place": "hull",
@@ -2276,7 +2512,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p3",
+         "key": "p4",
          "part": "sf-panel",
          "on": "lab",
          "place": "hull",
@@ -2334,6 +2570,13 @@
          "radius_m": 1.5
         },
         {
+         "key": "dock",
+         "part": "docking-ring",
+         "on": "mda",
+         "place": "front",
+         "sink_m": 0.1
+        },
+        {
          "key": "atm",
          "part": "sf-oct",
          "on": "mda",
@@ -2343,7 +2586,7 @@
          "radius_m": 1.7
         },
         {
-         "key": "p4",
+         "key": "p5",
          "part": "sf-panel-flat",
          "on": "atm",
          "place": "hull",
@@ -2354,7 +2597,7 @@
          "sym": "atm-arrays"
         },
         {
-         "key": "p5",
+         "key": "p6",
          "part": "sf-panel-flat",
          "on": "atm",
          "place": "hull",
@@ -2365,7 +2608,7 @@
          "sym": "atm-arrays"
         },
         {
-         "key": "p6",
+         "key": "p7",
          "part": "sf-panel-flat",
          "on": "atm",
          "place": "hull",
@@ -2376,7 +2619,7 @@
          "sym": "atm-arrays"
         },
         {
-         "key": "p7",
+         "key": "p8",
          "part": "sf-panel-flat",
          "on": "atm",
          "place": "hull",
@@ -2387,7 +2630,7 @@
          "sym": "atm-arrays"
         },
         {
-         "key": "p8",
+         "key": "p9",
          "part": "sf-panel",
          "on": "ows",
          "place": "hull",
@@ -2733,10 +2976,10 @@
          "part": "lv-engine-ssme",
          "on": "ov",
          "place": "behind",
-         "ring_m": 1.3,
+         "ring_m": 1.5,
          "clock_deg": 0,
-         "radius_m": 0.6,
-         "length_m": 1.3,
+         "radius_m": 1.15,
+         "length_m": 3.2,
          "sym": "ssme"
         },
         {
@@ -2744,10 +2987,10 @@
          "part": "lv-engine-ssme",
          "on": "ov",
          "place": "behind",
-         "ring_m": 1.3,
+         "ring_m": 1.5,
          "clock_deg": 120,
-         "radius_m": 0.6,
-         "length_m": 1.3,
+         "radius_m": 1.15,
+         "length_m": 3.2,
          "sym": "ssme"
         },
         {
@@ -2755,11 +2998,33 @@
          "part": "lv-engine-ssme",
          "on": "ov",
          "place": "behind",
-         "ring_m": 1.3,
+         "ring_m": 1.5,
          "clock_deg": 240,
-         "radius_m": 0.6,
-         "length_m": 1.3,
+         "radius_m": 1.15,
+         "length_m": 3.2,
          "sym": "ssme"
+        },
+        {
+         "key": "p8",
+         "part": "lv-engine-aj10-190",
+         "on": "ov",
+         "place": "behind",
+         "ring_m": 2.77,
+         "clock_deg": 39,
+         "radius_m": 0.58,
+         "length_m": 2.7,
+         "sym": "oms"
+        },
+        {
+         "key": "p9",
+         "part": "lv-engine-aj10-190",
+         "on": "ov",
+         "place": "behind",
+         "ring_m": 2.77,
+         "clock_deg": 321,
+         "radius_m": 0.58,
+         "length_m": 2.7,
+         "sym": "oms"
         }
        ],
        "structure_t": 78.0,
@@ -2784,7 +3049,7 @@
        "parts": [
         {
          "key": "ov",
-         "part": "orbiter"
+         "part": "buran-fuselage"
         },
         {
          "key": "p2",
@@ -2839,6 +3104,76 @@
       }
      },
      "year": 1988
+    },
+    {
+     "format": "sse.design/1",
+     "id": "voyager",
+     "name": "Voyager",
+     "class": "probe",
+     "about": "The ten-sided bus behind its dish, cameras on one arm, three nuclear generators on another, the magnetometer's boom trailing (drawn at its first 13 m). It has no main engine: small thrusters turn it and trim its course.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Voyager",
+       "parts": [
+        {
+         "key": "bus",
+         "part": "voyager-bus"
+        },
+        {
+         "key": "dish",
+         "part": "voyager-dish",
+         "on": "bus",
+         "place": "front"
+        }
+       ],
+       "structure_t": 0.722
+      }
+     },
+     "year": 1977
+    },
+    {
+     "format": "sse.design/1",
+     "id": "hubble",
+     "name": "Hubble Space Telescope",
+     "class": "probe",
+     "about": "The telescope as it has flown since 2002: its door open, two stiff array wings, two dishes on masts. It has no main engine: the Shuttle put it up and lifted it again.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Hubble Space Telescope",
+       "parts": [
+        {
+         "key": "body",
+         "part": "hubble-body"
+        },
+        {
+         "key": "p2",
+         "part": "sf-panel",
+         "on": "body",
+         "place": "hull",
+         "along": 0.42,
+         "clock_deg": 90.0,
+         "length_m": 2.6,
+         "radius_m": 0.355,
+         "sym": "arrays"
+        },
+        {
+         "key": "p3",
+         "part": "sf-panel",
+         "on": "body",
+         "place": "hull",
+         "along": 0.42,
+         "clock_deg": 270.0,
+         "length_m": 2.6,
+         "radius_m": 0.355,
+         "sym": "arrays"
+        }
+       ],
+       "structure_t": 11.11
+      }
+     },
+     "year": 1990
     },
     {
      "format": "sse.design/1",
@@ -6325,92 +6660,6 @@
       }
      },
      "year": 1976
-    },
-    {
-     "format": "sse.design/1",
-     "id": "craft-d00574",
-     "name": "Voyager 2",
-     "class": "probe",
-     "about": "Built from the catalogue's shape, \"Cyl + Dish + Ant\", at its length, width and span.",
-     "made": {
-      "build": {
-       "format": "sse.build/1",
-       "name": "Voyager 2",
-       "parts": [
-        {
-         "key": "body",
-         "part": "sf-cyl",
-         "length_m": 3,
-         "radius_m": 1.85
-        },
-        {
-         "key": "p2",
-         "part": "sf-dish",
-         "on": "body",
-         "place": "front",
-         "radius_m": 2.22,
-         "length_m": 0.4625
-        },
-        {
-         "key": "p3",
-         "part": "sf-antenna",
-         "on": "body",
-         "place": "port",
-         "point": "top",
-         "length_m": 6.8
-        }
-       ],
-       "structure_t": 0.716
-      }
-     },
-     "year": 1977
-    },
-    {
-     "format": "sse.design/1",
-     "id": "craft-d00578",
-     "name": "Voyager 1",
-     "class": "probe",
-     "about": "Built from the catalogue's shape, \"Cyl + Dish + 2 Ant\", at its length, width and span.",
-     "made": {
-      "build": {
-       "format": "sse.build/1",
-       "name": "Voyager 1",
-       "parts": [
-        {
-         "key": "body",
-         "part": "sf-cyl",
-         "length_m": 3,
-         "radius_m": 1.85
-        },
-        {
-         "key": "p2",
-         "part": "sf-dish",
-         "on": "body",
-         "place": "front",
-         "radius_m": 2.22,
-         "length_m": 0.4625
-        },
-        {
-         "key": "p3",
-         "part": "sf-antenna",
-         "on": "body",
-         "place": "port",
-         "point": "top",
-         "length_m": 6.8
-        },
-        {
-         "key": "p4",
-         "part": "sf-antenna",
-         "on": "body",
-         "place": "port",
-         "point": "left",
-         "length_m": 6.8
-        }
-       ],
-       "structure_t": 0.716
-      }
-     },
-     "year": 1977
     },
     {
      "format": "sse.design/1",

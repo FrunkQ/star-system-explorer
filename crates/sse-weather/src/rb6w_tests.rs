@@ -4,7 +4,7 @@
 use crate::contract::Date;
 use crate::scenario;
 
-const RB6W: [&str; 36] = [
+const RB6W: [&str; 35] = [
     "sse.weather.adiabat_temperature",
     "sse.weather.adiabat_top",
     "sse.weather.buoyant_plume_height",
@@ -35,7 +35,6 @@ const RB6W: [&str; 36] = [
     "sse.weather.storm_flash_rate",
     "sse.weather.thunder_heard",
     "sse.weather.tropical_storm_rate",
-    "sse.weather.tropopause_temperature",
     "sse.weather.vapour_pressure_aloft",
     "sse.weather.veil_load",
     "sse.weather.veil_response",

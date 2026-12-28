@@ -10,7 +10,7 @@
 <script lang="ts">
   import Segmented from "./Segmented.svelte";
   import CameraBar from "./CameraBar.svelte";
-  import { COMPOSITE, FREE_HINT, VIEW_BAND_WORDS, compositeLegend, lensBand, pickScale, pickSeen, pickStyle, viewOptions, type BandLimits, type CameraMetered, type CameraPart, type ViewScale, type SeenFrom, type ViewChoice, type ViewControlsSpec, type ViewStyle } from "../../ui-contract/src/index.ts";
+  import { COMPOSITE, FREE_HINT, VIEW_BAND_WORDS, compositeLegend, lensBand, pickScale, pickSeen, pickStyle, viewOptions, WIRE_DETAILS, type BandLimits, type CameraMetered, type CameraPart, type ViewScale, type SeenFrom, type ViewChoice, type ViewControlsSpec, type ViewStyle } from "../../ui-contract/src/index.ts";
 
   // `only: "show"`: just how the picture is seen, for a place that keeps the style, the side it is seen from and the
   // scale fixed (a postcard, design 8.5: its lens, HUD and sky change).
@@ -57,6 +57,11 @@
   {#if !only || only === "style"}<div class="field">
     <span class="k" aria-hidden="true">View style</span>
     <Segmented label="View style" value={o.shown.style} options={o.styles} onchange={(s: ViewStyle) => onchange(pickStyle(choice, s, o.shown.style, spec))} />
+    {#if o.shown.wireDetail !== undefined && o.shown.style === "wireframe"}
+      <label class="detail"><span>Detail</span>
+        <input type="range" min="0" max={WIRE_DETAILS.length - 1} step="1" value={o.shown.wireDetail} aria-valuetext={WIRE_DETAILS[o.shown.wireDetail]!.says} data-wire-detail oninput={(e) => onchange({ ...choice, wireDetail: Number(e.currentTarget.value) })} />
+        <span class="says">{WIRE_DETAILS[o.shown.wireDetail]!.says}</span></label>
+    {/if}
   </div>{/if}
   {#if !only || only === "seen"}<div class="field">
     <span class="k" aria-hidden="true">Seen from</span>
@@ -95,6 +100,23 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--sse-ink-muted);
+  }
+  .detail {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    font-size: 12.5px;
+    color: var(--sse-ink-muted);
+  }
+  .detail input {
+    flex: 1 1 8rem;
+    min-width: 0;
+    accent-color: var(--sse-accent);
+  }
+  .detail .says {
+    min-width: 5em;
+    color: var(--sse-ink);
   }
   .field :global(.seg) {
     background: var(--sse-ground-raised);

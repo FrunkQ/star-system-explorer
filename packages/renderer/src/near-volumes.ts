@@ -5,7 +5,7 @@
 // everything and its dust in front of everything. Nothing here knows what level it is drawing.
 import type { Vec3 } from "./frames.ts";
 import type { GivesWay, LightCloud, VolumeDetail } from "./gpu-light-cloud.ts";
-import { softVolumes, volumeDraw, widest, type Cov, type LiveVolume, type Looking, type SplitLook, type VolumeRoots } from "./soft-volumes.ts";
+import { softVolumes, volumeDraw, volumesHeld, widest, type Cov, type LiveVolume, type Looking, type SplitLook, type VolumeRoots } from "./soft-volumes.ts";
 import { volumeTile } from "./volume-tile.ts";
 
 /** One kind of cloud: places, shapes and brightness (or depth) as its light cloud has them. */
@@ -77,7 +77,7 @@ const HELD_EACH = 200;
 export function nearVolumes(key: string, kinds: { glow: readonly VolumeKind[]; dark: readonly VolumeKind[] }, most: number): NearVolumes {
   const side = (all: readonly VolumeKind[]) => {
     if (!all.length) return null;
-    const n = most + 1;
+    const n = volumesHeld(most, all.map((k) => k.look)) + 1;
     const lod = softVolumes(all.map((k) => ({ roots: rootsOf(k), look: k.look })), { most });
     return { kinds: all, lod, gives: givesWay(all), n: 0, at: new Float32Array(3 * n), sigma: new Float32Array(n), value: new Float32Array(3 * n), weight: new Float32Array(n), shape: new Float32Array(6 * n), phase: new Float32Array(4 * n) };
   };
@@ -131,7 +131,7 @@ export function nearVolumes(key: string, kinds: { glow: readonly VolumeKind[]; d
         const f = (weight * (1 - thing) * Math.exp((-0.5 * aside) / area)) / (1 + Math.exp((-1.702 * along) / deep)) / area;
         for (let k = 0; k < 3; k++) fog[k]! += f * v.amount[k]!;
       }
-      if (!(thing > 0) || n >= most) continue;
+      if (!(thing > 0) || n >= s.sigma.length - 1) continue;
       const wide = widest(v.cov);
       s.at.set([v.at[0] - mid[0], v.at[1] - mid[1], v.at[2] - mid[2]], 3 * n);
       s.sigma[n] = sigma;
@@ -200,7 +200,7 @@ export function nearVolumes(key: string, kinds: { glow: readonly VolumeKind[]; d
       const held = sides.reduce((a, s) => a + s.lod.held * Math.max(...s.kinds.map((k) => k.look.children)), 0);
       // As given, as packed to send, and on the card.
       const each = FLOATS * BYTES * 3;
-      return { glow: glow?.n ?? 0, dark: dark?.n ?? 0, held, bytes: sides.length * (most + 1) * each + held * HELD_EACH + detail.tile.bytes.length * 2, bytes_each: each };
+      return { glow: glow?.n ?? 0, dark: dark?.n ?? 0, held, bytes: sides.reduce((a, s) => a + s.sigma.length, 0) * each + held * HELD_EACH + detail.tile.bytes.length * 2, bytes_each: each };
     },
   };
 }

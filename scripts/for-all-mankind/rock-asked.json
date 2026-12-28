@@ -1,0 +1,179 @@
+{
+ "universe": {
+  "op": "open_universe",
+  "id": "fam",
+  "seed": "for all mankind"
+ },
+ "packs": [
+  "base-physics",
+  "base-time",
+  "base-reference",
+  "base-ships"
+ ],
+ "asks": {
+  "shape": {
+   "op": "small_shape",
+   "system": "u:fam/sys:sol",
+   "address": "u:fam/sys:sol/small:2003lc-10",
+   "diameter_km": 0.627,
+   "a_au": 3.295
+  },
+  "base": {
+   "op": "base_sums",
+   "population": 80,
+   "pressure_pa": 0,
+   "insolation_w_m2": 586,
+   "solar_day_s": 36000,
+   "power": [
+    "fission"
+   ],
+   "wares": [
+    "ore"
+   ],
+   "ships_fuelled": 1
+  },
+  "station": {
+   "op": "station_sums",
+   "population": 80,
+   "living": "post",
+   "flux_w_m2": 586
+  }
+ },
+ "shape": {
+  "axes_m": [
+   550.9208530204643,
+   327.1245676146266,
+   256.44930220365046
+  ],
+  "kind": "irregular",
+  "lobes": [],
+  "q": 0.11968246529209725,
+  "relief": 0.0952890220075738,
+  "albedo": 0.25000000000889355,
+  "weathering": 0.9999999997776611
+ },
+ "base": {
+  "allowed_dose_sv_s": 1.5844043907014477e-9,
+  "blocks": {
+   "cover_m": "sse.base.cover_depth",
+   "dish_m": "sse.ship.dish_gain",
+   "heat_w": "sse.base.wall_heat",
+   "links": "sse.ship.link_rate",
+   "panels_m2": "sse.station.solar_area",
+   "radiator_m2": "sse.ship.radiator_area",
+   "standoff_m": "sse.base.reactor_standoff",
+   "store_j": "sse.base.night_store",
+   "stores": "sse.base.reserve",
+   "sunlight_w_m2": "sse.base.day_mean_sunlight",
+   "volume_m3": "sse.ship.crew_volume",
+   "wall_m": "sse.base.pressure_wall",
+   "wind_pa": "sse.base.wind_push"
+  },
+  "braced": false,
+  "dug_in": false,
+  "inside_pa": 101325,
+  "insolation_w_m2": 586,
+  "links": [],
+  "loads_w": 0,
+  "night_s": 18000,
+  "outside_pa": 0,
+  "people": "human",
+  "pit_m3": 2164148.1481481483,
+  "population": 80,
+  "power_w": 800000,
+  "push": "out",
+  "radiator_m2": 3225.518013734661,
+  "reactor": "fission",
+  "reactor_heat_w": 2666666.666666667,
+  "round": true,
+  "source": "reactor",
+  "source_why": "asked",
+  "spoil_m3": 2110044.4444444445,
+  "standoff_m": 162.84671814186703,
+  "stores": [
+   {
+    "count": 4,
+    "days": 180,
+    "each_kg": 3814.1617126114893,
+    "each_m3": 95.35404281528723,
+    "from": "kept",
+    "id": "air",
+    "indoors": false,
+    "mass_kg": 11442.485137834468
+   },
+   {
+    "count": 4,
+    "days": 180,
+    "each_kg": 10720.426666666668,
+    "each_m3": 10.720426666666668,
+    "from": "kept",
+    "id": "water",
+    "indoors": false,
+    "mass_kg": 32161.280000000006
+   },
+   {
+    "count": 4,
+    "days": 180,
+    "each_kg": 2976,
+    "each_m3": 7.44,
+    "from": "kept",
+    "id": "food",
+    "indoors": true,
+    "mass_kg": 8928
+   },
+   {
+    "count": 4,
+    "each_kg": 33333.333333333336,
+    "each_m3": 470.4775346977183,
+    "from": "kept",
+    "id": "fuel",
+    "indoors": false,
+    "mass_kg": 100000
+   },
+   {
+    "count": 12,
+    "days": 10,
+    "each_kg": 666666.6666666666,
+    "each_m3": 333.3333333333333,
+    "from": "won",
+    "id": "ore",
+    "indoors": false,
+    "keep": "silo",
+    "mass_kg": 8000000
+   }
+  ],
+  "sunlight_w_m2": 186.52959330370135,
+  "volume_m3": 4000,
+  "wall_m": 0.005569007633587786
+ },
+ "station": {
+  "berths": 0,
+  "blocks": {
+   "escape_m_s": "sse.planet.escape_velocity",
+   "mass_kg": "sse.ship.load_mass",
+   "radiator_m2": "sse.ship.radiator_area",
+   "solar_m2": "sse.station.solar_area",
+   "spin": "sse.station.spin_rate",
+   "spin_min_radius_m": "sse.station.spin_radius",
+   "strength": "sse.station.hoop_strength",
+   "tower": "sse.station.tower_strength",
+   "volume_m3": "sse.ship.crew_volume"
+  },
+  "docks": [],
+  "gravity_g": 1,
+  "living": "post",
+  "mass_given": false,
+  "mass_kg": 600000,
+  "population": 80,
+  "power_w": 800000,
+  "radiator_k": 300,
+  "radiator_m2": 967.6554041203982,
+  "rule_kg_per_m3": 150,
+  "self_gravity": false,
+  "self_gravity_m_s": 1,
+  "solar_m2": 4550.625711035268,
+  "spin_min_radius_m": 55.891202938094914,
+  "spin_rpm_limit": 4,
+  "volume_m3": 4000
+ }
+}

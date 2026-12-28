@@ -7,8 +7,8 @@
 // level says the worlds in view are read, and "rest" that the finish holds a sharp frame. The picture is the frame the
 // finish calls sharp (its running mean of jittered frames, VP4/VP5), or, where the view never holds still (a living
 // star), a few frames averaged here. Presentation only: a still never touches the kernel's state or the state hash.
-import type { AimResult, Pose, PostcardView, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
-import { DEFAULT_VIEW } from "../../../ui-contract/src/index.ts";
+import type { AimResult, Pose, PostcardView, ShipsAt, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
+import { DEFAULT_VIEW, fromPresent, stoppedAt } from "../../../ui-contract/src/index.ts";
 import { systemChart } from "./index.svelte.ts";
 
 export interface ViewPhoto {
@@ -27,6 +27,12 @@ export interface ViewPhotoOptions {
   pose: Pose;
   /** The view it was made in (band, scale, HUD, sky); style and "Seen from" are set for a photograph. */
   view?: PostcardView;
+  /** The second the picture is of, from the universe's present; the scene's bodies stand where they are then. Without it, the date in view. */
+  at_s?: number;
+  /** The craft there at that second (`ships_at`), drawn beside their worlds. */
+  ships?: ShipsAt;
+  /** When the system's star was born, universe seconds, where it is not the system in front (a visit's). */
+  birth_s?: bigint;
   /** Pixels across and down. */
   width: number;
   height: number;
@@ -52,7 +58,13 @@ export async function photographView(o: ViewPhotoOptions): Promise<ViewPhoto> {
   document.body.append(host);
   const view = { ...DEFAULT_VIEW, ...(o.view ?? {}), style: "true" as const, seen: "free" as const, hud: o.view?.hud === true, exposure: o.pose.exposure.mode };
   const ws = { ...o.ctx.workspace, selection: o.pose.about, view, aim: null, camera: null, select: () => {}, turned: () => {} };
-  const ctx: ViewContext = { ...o.ctx, workspace: ws as ViewContext["workspace"] };
+  const ships = o.ships;
+  if (o.at_s !== undefined && ws.time) {
+    const at = fromPresent(o.at_s);
+    const birth_s = o.birth_s ?? ws.birth_s ?? at;
+    Object.assign(ws, { birth_s, time: { ...ws.time, now_s: at, view_s: at, rate: 0 }, clock: stoppedAt(Number(at - ws.time.epoch_s)) });
+  }
+  const ctx: ViewContext = { ...o.ctx, workspace: ws as ViewContext["workspace"], ...(ships ? { ships: () => ({ now: ships, at_s: ships.at_s, tracks: new Map() }) } : {}) };
   const out = document.createElement("canvas");
   out.width = o.width;
   out.height = o.height;

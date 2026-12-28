@@ -198,6 +198,17 @@ pub(crate) struct Run<'a> {
     /// Per class, whether any row that switches others on can be kept in
     /// it (only those classes' stamps can boost a smaller one).
     switches: Vec<Option<bool>>,
+    /// [`sse_kept::partials`] when it began.
+    partials: u64,
+}
+
+/// Land read while finer ground was still to come is not kept for the next build.
+impl Drop for Run<'_> {
+    fn drop(&mut self) {
+        if sse_kept::partials() != self.partials {
+            *self.cache = StampCache::default();
+        }
+    }
 }
 
 impl<'a> Run<'a> {
@@ -230,6 +241,7 @@ impl<'a> Run<'a> {
             cache,
             most: vec![None; classes as usize],
             switches: vec![None; classes as usize],
+            partials: sse_kept::partials(),
         })
     }
 

@@ -38,6 +38,8 @@ import re
 import sys
 from pathlib import Path
 
+from base_parts_jets import JETS, UNCOOLED
+
 ROOT = Path(__file__).resolve().parent.parent
 SOL = ROOT / "store-packs/sol-today"
 OUT = ROOT / "packs/base-parts/pack.json"
@@ -372,6 +374,7 @@ def real_parts():
             "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "real hardware comes in the size it flew"},
             "maker": e["maker"],
             **mix_of(e),
+            **({"cooled": False} if slug(e["id"]) in {slug(x) for x in UNCOOLED} else {}),
             "energy_from": e["energy_from"],
             "to_read": to_read,
             "credit": GCAT,
@@ -589,10 +592,11 @@ def generic_parts():
                 "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}})
     # What holds a base up in a world's air (BM4): a ball of coated fabric, sized by the kernel's `sse.base.float`. Its
     # inside is no room and no tank, so it is weighed by its skin.
+    skin = [[round((1 - math.cos(i * PI / 40)) / 2, 6), round(math.sin(i * PI / 40), 6)] for i in range(41)]
     out.append({"id": "envelope", "name": "lifting envelope", "kind": "shell", "alone": False,
                 "figures": {"area_m2": fig(round(4 * PI * 2.0 ** 2, 6), "m2", "geometry", "derived", why="the skin of the ball")},
                 "points": axial(4.0, ["air", "power"], 4.0),
-                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, "profile": ball, "look": "outline"},
+                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, "profile": skin, "look": "outline"},
                 "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}})
     tank = next(x for x in out if x["id"] == "tank-4m")
     out.append({"id": "tank-round", "name": "propellant tank, round", "kind": "tank", "alone": False,
@@ -742,6 +746,15 @@ def generic_parts():
     out[-1]["kind"] = "bay"
     out[-1]["figures"]["volume_m3"]["why"] = "the cap of a ball it closes in"
     out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
+    # A space centre's own buildings (LS1; Alex, 27 Dec 2026: "actually model the space centres for all the packs"): where a
+    # rocket is stood up, where one lies, and where it is launched from. They come in any size; each stands with its doors or
+    # its windows to the side (the first two) or along its span (the shed).
+    for wid, name, across, along, height, kind, fills in (("assembly", "rocket assembly hall", 22, 19, 80.0, "bay", 1), ("hangar", "hangar", 13, 17, 26.0, "bay", 0.93),
+                                                          ("hall", "works hall, flat roof", 8, 13, 24.0, "bay", 0.98), ("control", "launch control centre", 15, 32, 24.0, "habitat", 0.8)):
+        room(f"works-{wid}", name, across, along, opening="blind", roof=wid, height=height, fills=fills)
+        out[-1]["kind"] = kind
+        out[-1]["figures"]["volume_m3"]["why"] = "the block of space it stands in, less what its roof and steps leave out"
+        out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
     # A works wrapped round a small asteroid (Alex, 26 Dec 2026: "can you try wrapping a base on a small asteroid?"): the rock
     # itself, and the belts that hold everything on it.
     room("works-rock", "small asteroid", 20, 48, round_ends=2, opening="blind", roof="rock", height=172.8)
@@ -756,6 +769,40 @@ def generic_parts():
     out[-1]["kind"] = "truss"
     out[-1]["figures"] = {}
     out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "src": "geometry"}
+    room("works-lift", "lifts down a pit", 6, 6, round_ends=2, opening="blind", roof="lift", height=30.0)
+    out[-1]["kind"] = "truss"
+    out[-1]["figures"] = {}
+    out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "src": "geometry"}
+    # What a base talks and listens with (BM7; Alex, 27 Dec 2026: "antennas, dishes, comms panels. We need them in most
+    # bases"): a dish that turns on its pedestal, a mast of whips and drums, a flat array and a ball over a dish.
+    room("aerial-dish", "steerable dish on a pedestal", 2, 2, round_ends=2, opening="blind", roof="aerial-dish", height=8.8)
+    out[-1]["shape"] |= {"radius_m": 4.0, "span_m": 8.0}
+    out[-1]["figures"] = {"aperture_m": fig(8.0, "m", "geometry", "derived", why="its diameter"), "area_m2": fig(round(PI * 16.0, 6), "m2", "geometry", "derived", why="the disc of its aperture")}
+    out[-1]["scale"] = {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}
+    room("aerial-mast", "aerial mast, whips and drums", 1, 1, opening="blind", roof="aerial-mast", height=26.0)
+    room("aerial-panels", "flat array on a frame", 1, 3, opening="blind", roof="aerial-panels", height=7.5)
+    room("aerial-radome", "dish under a radome", 3, 3, round_ends=2, opening="blind", roof="aerial-radome", height=11.2)
+    out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
+    for p in out[-4:]:
+        p["kind"] = "bay"
+    out[-3]["kind"], out[-3]["figures"] = "truss", {}
+    out[-2]["figures"] = {"area_m2": fig(round(7.5 * 3 * ROOM_CELL, 6), "m2", "geometry", "derived", why="the face that looks out")}
+    out[-1]["figures"]["volume_m3"]["why"] = "the block of space it fills"
+    # What a rocket leaves from (LP2; Alex, 27 Dec 2026: "maybe even add a launch padmso we can see a takeoff vodeo"):
+    # renderer launch-pieces.ts draws them, launch-pad.ts sets them out for a rocket. Each stretches to the rocket's size.
+    for lid, name, w, d, h, kind in (("mound", "raised pad with a flame trench", 99.0, 119.0, 14.6, "truss"), ("mount", "launch mount over a flame hole", 41.0, 49.0, 14.3, "truss"),
+                                     ("clamp", "hold-down clamp", 2.4, 4.0, 3.7, "truss"), ("tower", "launch tower, open frame", 12.2, 12.2, 116.0, "truss"),
+                                     ("clad", "launch tower, walled", 12.2, 12.2, 80.0, "truss"), ("crane", "hammerhead crane", 6.0, 24.0, 9.0, "truss"),
+                                     ("arm", "launch tower arm", 10.0, 10.0, 2.6, "truss"), ("mast", "lightning mast", 6.0, 6.0, 60.0, "truss"),
+                                     ("ramp", "crawler ramp", 40.0, 292.0, 14.6, "truss"), ("ring", "launch ring on legs", 8.0, 8.0, 5.0, "truss"),
+                                     ("carriage", "catch tower carriage", 14.0, 14.0, 7.8, "truss"), ("catcher", "catching arm", 2.408, 28.0, 7.0, "truss")):
+        room(f"launch-{lid}", name, 1, 1, opening="blind", roof=f"launch-{lid}", height=h)
+        out[-1]["kind"] = kind
+        out[-1]["shape"] |= {"radius_m": w / 2, "span_m": d}
+        out[-1]["figures"] = {}
+        out[-1]["points"] = axial(4.0, ["power"], h) + hull_ports(2.0, ["power"], h, w / 2, 4)
+        out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "src": "geometry"}
+        out[-1]["to_read"] = ["its mass, from the load it carries and what it is made of"]
     # Not rooms anyone built: what a hideout grows round (Alex, 26 Dec 2026: "pirate/scavenger base").
     room("room-hulk", "wrecked ship to live in, 3 by 8 cells", 3, 8, opening="blind", roof="hulk")
     room("room-scrap", "scrap yard, 4 by 4 cells", 4, 4, opening="blind", roof="scrap")
@@ -894,6 +941,10 @@ ROOM_STYLES = [
      "wall": [[0, 0.35, "trim"], [0.1, 0.35], [0.16, 0.0], [0.42, 0.0], [0.42, 0.06, "dark"], [0.62, 0.06], [0.62, 0.0, "light"], [0.67, 0.0], [0.8, 0.12], [0.92, 0.55], [1, 1.15]], "legs": False, "posts": False, "plates": False,
      "corner": {"cut_m": 2.0, "steps": 5}, "tones": {"light": "#D8542E", "dark": "#142029"}, "paints": ["#F0EEE6", "#E3DCC8", "#8FB7BD"], "suits": ["even", "rich", "port", "settled"]},
 ]
+# Walls of one stuff, with no plates to joint: blown, printed, poured or grown.
+for style in ROOM_STYLES:
+    if style["id"] in ("printed", "bunker", "inflatable", "monolith") or (style.get("masses") and style["id"] != "salvage"):
+        style["seams"] = False
 
 
 # A prefabricated room's cell and height, m: what goes on a lorry or in a drop ship's hold, authored for play.
@@ -1149,7 +1200,7 @@ GROUPS = [
 def ground_designs():
     return [{"format": "sse.design/1", "id": d["id"], "name": d["name"], "class": "site", "about": d["about"],
              "made": {"build": {"format": "sse.build/1", "name": d["name"], **({"crew": d["crew"]} if "crew" in d else {}), "parts": d["parts"]}}}
-            for d in GROUND_DESIGNS]
+            for d in GROUND_DESIGNS + json.loads((ROOT / "scripts/launch-pads.json").read_text())]
 
 
 def lander_designs():
@@ -1351,7 +1402,7 @@ def build():
         "provides": {
             "other": {
                 "about": "The parts palette (compound ships, CM13): every part in the one part format (packages/ui-contract/src/parts.ts). Real stages, engines, power sources, arrays, dishes and a bay with the figures they flew with and the year they first flew; generic primitives with geometry only. Physics names only (ruling 14A.5). Built by scripts/build-base-parts.py; do not edit by hand.",
-                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "room_styles": ROOM_STYLES, "weapon_target": WEAPON_TARGET, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
+                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "room_styles": ROOM_STYLES, "weapon_target": WEAPON_TARGET, "jets": JETS, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
                 "sensors": {"about": "Sensor kinds (SN1): one sse-sense instrument each; a part names its kind. A setting's pack adds its own (suites of several instruments, a range band) to the same list.", "kinds": kinds},
                 "sources": SOURCES,
                 "examples": EXAMPLES,

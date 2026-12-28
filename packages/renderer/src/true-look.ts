@@ -3,13 +3,14 @@
 // globe into a small equirectangular picture for a lit sphere. Nothing is invented: a world whose tiles are not read
 // yet, or that has none (a giant, until cloud colours come), is drawn plain and says so.
 import { stainPrepared, type StainHue } from "./stain-look.ts";
-import { naturalDirection, planck, type Globe, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { CAMERA_F, HEAT_AT_M, naturalDirection, planck, type Globe, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { starRgb } from "./sky.ts";
 import { fastFace, lookupFast, prepare, type Prepared } from "./surface.ts";
 import { composeFaces, type Composite } from "./texture-ladder.ts";
 import type { GroundStack } from "./ground-stack.ts";
 
 import type { CloudDecks } from "./cloud-cover.ts";
+import { chromaticity, type LightLeft } from "../../ui-contract/src/index.ts";
 
 export interface TrueTexture {
   width: number;
@@ -91,24 +92,39 @@ export function trueSurface(tiles: readonly SurfaceTile[], width = 128, height =
   return { ...equirect(stainPrepared(prepare(globe, "survey", 1), stains), width, height), faces: composeFaces(tiles, stains) };
 }
 
-/** A star's own colour as a CSS colour: its surface temperature's (sky.ts `starRgb`, linear) encoded to sRGB. */
-export function starCss(t_k: number): string {
+/** A star's own colour as a CSS colour: its surface temperature's (sky.ts `starRgb`, linear), less what its own air takes (`left`), encoded to sRGB. */
+export function starCss(t_k: number, left?: LightLeft): string {
   const enc = (v: number) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
-  const [r, g, b] = starRgb(t_k);
+  const [r, g, b] = left ? chromaticity(starRgb(t_k).map((v, i) => v * left[i]!) as LightLeft) : starRgb(t_k);
   return `rgb(${enc(r)}, ${enc(g)}, ${enc(b)})`;
 }
 
 /** Thermal infrared for True's Infrared band: 10 µm, where a world's own heat outshines the starlight it reflects. */
-export const THERMAL_IR_M = 10e-6;
+export const THERMAL_IR_M = HEAT_AT_M;
 /** Decades of surface brightness the mapped grey spans, below the star's. */
 export const THERMAL_DECADES = 6;
 
 /**
  * A body's surface brightness in thermal infrared as a mapped grey, 0..1: its blackbody radiance at THERMAL_IR_M
- * over the star's, on a log scale THERMAL_DECADES deep (the star is 1). Mapped, not seen: infrared has no colour.
+ * over the star's, on a log scale THERMAL_DECADES deep (the star is 1). Drawn where infrared is one layer of a
+ * composite, which lays it in one colour; alone it is in false colour (ui-contract heat-ramp.ts).
  */
 export function thermalGrey(t_k: number, star_k: number): number {
   if (!(t_k > 0 && star_k > 0)) return 0;
   const r = planck(THERMAL_IR_M, t_k) / planck(THERMAL_IR_M, star_k);
   return Math.max(0, Math.min(1, 1 + Math.log10(Math.max(r, 1e-30)) / THERMAL_DECADES));
+}
+
+/** A full-frame picture's height, metres. */
+const FRAME_H_M = 0.024;
+/** A thermal camera's picture, lines from top to bottom: the common handheld kind's (fudge register, F-TV12-infrared-soft). */
+const THERMAL_LINES = 240;
+/**
+ * How soft a thermal camera draws a point: its sigma as a share of the picture's height. Light so long spreads widely
+ * at the lens (an Airy disc's width at half its height is 1.029 λN, at the camera bar's f/8), and its few large
+ * detectors are smoothed over on the screen (a triangle one line to each side).
+ */
+export function infraredSoft(): number {
+  const lens_m = (1.029 * THERMAL_IR_M * CAMERA_F) / (2 * Math.sqrt(2 * Math.LN2));
+  return Math.hypot(lens_m / FRAME_H_M, 1 / THERMAL_LINES / Math.sqrt(6));
 }

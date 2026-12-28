@@ -1,0 +1,42 @@
+{
+ "format": "sse.assembly/1",
+ "id": "cc-vif-41",
+ "name": "Vertical Integration Facility",
+ "about": "Where Atlas V and then Vulcan are stacked standing up, before the short ride to the pad.",
+ "sources": {
+  "globalsecurity-41": "GlobalSecurity, Complex 41 (the Vertical Integration Facility): https://www.globalsecurity.org/space/facility/ccas-lc-41.htm"
+ },
+ "elements": [
+  {
+   "key": "hall",
+   "part": "works-assembly",
+   "placements": [
+    {
+     "from": "2001-04-01",
+     "length_m": 89.00160000000001,
+     "radius_m": 17.0,
+     "paint": "#DCDDD8"
+    }
+   ],
+   "src": "globalsecurity-41",
+   "mark": "estimated"
+  }
+ ],
+ "ways": [
+  {
+   "kind": "road",
+   "half_m": 5.0,
+   "points": [
+    [
+     0.0,
+     17.0
+    ],
+    [
+     0.0,
+     508.6
+    ]
+   ],
+   "from": "2001-04-01"
+  }
+ ]
+}

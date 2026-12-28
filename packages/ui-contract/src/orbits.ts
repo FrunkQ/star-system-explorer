@@ -21,8 +21,12 @@ export interface OrbitPlaced {
   missing?: string[];
   /** The motion model it follows and its span (universe seconds), or why the one it names is not used. */
   motion?: { model: string; from_s?: number; to_s?: number; unused?: string };
-  /** `motion`: "measured" inside the model's span, "plausible" outside it (a plain orbit fitted at its edge). */
-  at?: { at_s: number; r_m: [number, number, number]; phase_deg: number; motion?: "measured" | "plausible"; axes?: [[number, number, number], [number, number, number]] }[];
+  /**
+   * `motion`: "measured" inside the model's span, "plausible" outside it (a plain orbit fitted at its edge), absent once
+   * an orbit set by hand has taken over. `past_closest_rad`: how far past its closest point a body with a model is, as
+   * its facts do not hold its orbit's angles.
+   */
+  at?: { at_s: number; r_m: [number, number, number]; phase_deg: number; motion?: "measured" | "plausible"; past_closest_rad?: number; axes?: [[number, number, number], [number, number, number]] }[];
 }
 
 const factValue = (s: SceneSubject, field: string): number | undefined => {
@@ -114,6 +118,18 @@ export function axesFrom(bodies: readonly OrbitPlaced[]): Map<string, [[number, 
     if (a && a.length === 2 && a.every((v) => v.length === 3 && v.every((x) => Number.isFinite(x)))) out.set(b.address, [a[0], a[1]]);
   }
   return out;
+}
+
+/**
+ * The scene with every body where it is at universe second `at` (`orbits_at`), for a picture of a date that is not the
+ * one in view: a postcard's own. `epoch` is the campaign's calendar start, which the picture's clock counts from. A
+ * kernel that cannot say leaves the scene as it is.
+ */
+export async function placedAt(session: Pick<import("./session.ts").ViewSession, "orbitsAt">, scene: SystemScene, at: bigint, epoch: bigint): Promise<SystemScene> {
+  const r = await session.orbitsAt(scene.system, [at, at - BigInt(MOTION_STEP_S)], orbitBodies(scene, epoch));
+  if (!r.ok) return scene;
+  const b = r.bodies;
+  return withPhases(scene, phasesFrom(b), placesFrom(b), motionsFrom(b), { at_s: Number(at - epoch), periods: periodsFrom(b) }, axesFrom(b));
 }
 
 /** Seconds between the two times the shell asks for, so each body's velocity is its move between them. */

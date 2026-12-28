@@ -18,6 +18,7 @@
 #![forbid(unsafe_code)]
 
 pub mod air;
+pub mod blocks;
 pub mod bows;
 pub mod colour;
 pub mod column;

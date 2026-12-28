@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AdditiveBlending, BoxGeometry, LineSegments, Mesh, MeshLambertMaterial, Points, SphereGeometry, Sprite } from "three";
-import { wireEdges, wireLines, wireMesh, wireSvg, wireGround, VECTOR_GROUND, WIRE_KEEP } from "../src/wire-look.ts";
+import { cellsOf, coarserGrid, wireEdges, wireQuadEdges, wireLines, wireMesh, wireSvg, wireGround, VECTOR_GROUND, WIRE_KEEP } from "../src/wire-look.ts";
 
 const parts = (g: { children: unknown[] }) => ({
   fills: g.children.filter((c) => c instanceof Mesh) as Mesh[],
@@ -19,6 +19,45 @@ test("a cube's edges are its twelve, never the faces' diagonals, and are built o
   const e = wireEdges(cube);
   assert.equal(e.getAttribute("position").count / 2, 12);
   assert.equal(wireEdges(cube), e, "cached per shape");
+});
+
+test("a grid drawn with fewer cells covers the same ground, keeps a hole's edge where it was, and has no diagonals", () => {
+  const n = 8; // seven cells a side, so the last block of two is one wide
+  const index: number[] = [];
+  for (let j = 0; j < n - 1; j++)
+    for (let i = 0; i < n - 1; i++) {
+      if (i === 2 && j === 2) continue;
+      const a = j * n + i;
+      index.push(a, a + 1, a + n, a + 1, a + n + 1, a + n);
+    }
+  const area = (t: ArrayLike<number>) => {
+    let sum = 0;
+    for (let k = 0; k < t.length; k += 3) {
+      const p = [t[k]!, t[k + 1]!, t[k + 2]!].map((v) => [v % n, Math.floor(v / n)]);
+      const two = (p[1]![0]! - p[0]![0]!) * (p[2]![1]! - p[0]![1]!) - (p[2]![0]! - p[0]![0]!) * (p[1]![1]! - p[0]![1]!);
+      assert.ok(two > 0, "every face looks up");
+      sum += two / 2;
+    }
+    return sum;
+  };
+  const g = coarserGrid(index, n, 2);
+  assert.equal(area(g.faces), 48);
+  // Fifteen whole blocks of two halves, and the three cells left of the one with the hole.
+  assert.equal(g.faces.length / 3, 2 * (15 + 3));
+  for (let k = 0; k < g.rows.length; k += 2) {
+    const [a, b] = [g.rows[k]!, g.rows[k + 1]!];
+    assert.ok(a % n === b % n || Math.floor(a / n) === Math.floor(b / n), "a row or a column");
+  }
+  assert.equal(area(coarserGrid(index, n, 1).faces), 48);
+});
+
+test("a grid knows how far apart its lines lie at each corner, fine where it is fine and coarse where it is coarse", () => {
+  // Three columns, the second four times as wide as the first.
+  const xs = [0, 1, 5];
+  const positions = [0, 1].flatMap((y) => xs.flatMap((x) => [x, y, 0]));
+  const index = [0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4];
+  const c = cellsOf(positions, wireQuadEdges(positions, index));
+  assert.deepEqual([...c].map((v) => Math.round(v * 100) / 100), [1, 2, 2.5, 1, 2, 2.5]);
 });
 
 test("a sphere keeps its rows and columns but drops the quads' diagonals", () => {

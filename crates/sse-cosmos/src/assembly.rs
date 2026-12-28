@@ -171,6 +171,12 @@ impl Shape {
 }
 
 impl Fill {
+    /// The bins for these settings, worked out once (SR3): a view of the
+    /// cosmic web asks at each of thousands of cells.
+    pub fn kept(ap: &AssemblyParams) -> std::sync::Arc<Self> {
+        sse_physics::memo_for("sse.cosmos.assembly.fill", ap, || Fill::new(ap))
+    }
+
     // plumbing: tabulates Giocoli's mass function over the bins.
     pub fn new(ap: &AssemblyParams) -> Self {
         let step = m::ln(10.0) / f64::from(ap.bins_per_decade);
@@ -391,7 +397,7 @@ pub fn tree(
 ) -> Result<Tree, String> {
     let (addr, d) = draws(seed, host)?;
     let m_host = host.mass_at(z_read);
-    let (members, expected) = Fill::new(ap).members(&d, host, level);
+    let (members, expected) = Fill::kept(ap).members(&d, host, level);
     let mut progenitors = vec![];
     let mut push = |address: String, mass: f64, z: f64, ratio: f64, draw_base: u64| {
         progenitors.push(Progenitor {

@@ -89,7 +89,7 @@ fn destination(log: &FlightLog, e: usize) -> Option<String> {
     match &log.pieces[e].state {
         State::Course { course } => match course {
             Course::Lambert { to, .. } => Some(to.clone()),
-            Course::Coast { to, .. } | Course::Torch { to, .. } | Course::Spiral { to, .. } => {
+            Course::Coast { to, .. } | Course::TwoBurns { to, .. } | Course::Spiral { to, .. } => {
                 to.clone()
             }
             Course::Planned { .. } => None,
@@ -109,28 +109,30 @@ fn burns(log: &FlightLog, eph: &dyn Ephemeris, s: usize, e: usize, now: i64) -> 
     let mut out = vec![];
     let mut torch_spans: Vec<(i64, i64)> = vec![];
     for p in &log.pieces[s..=e] {
-        if let State::Course {
-            course: Course::Torch {
-                accel_m_s2, burn_s, ..
-            },
-        } = &p.state
-        {
-            let end = p.to_s.unwrap_or(p.from_s);
+        let end = p.to_s.unwrap_or(p.from_s);
+        // Each steady burn's own push: its two are seldom alike, since it leaves one world's speed and meets another's.
+        let steady = match &p.state {
+            State::Course {
+                course: c @ Course::TwoBurns { burn_s, .. },
+            } => sse_nav::flightplan::burns_of(c, (end - p.from_s) as f64)
+                .map(|b| (*burn_s, [norm(b.first), norm(b.second)])),
+            _ => None,
+        };
+        if let Some((burn_s, [out_m_s2, in_m_s2])) = steady {
             torch_spans.push((p.from_s, end));
-            let dv = accel_m_s2 * burn_s;
             out.push(Burn {
                 start_s: (p.from_s - now) as f64,
-                len_s: Some(*burn_s),
-                dv_m_s: Some(dv),
-                accel_m_s2: Some(*accel_m_s2),
+                len_s: Some(burn_s),
+                dv_m_s: Some(out_m_s2 * burn_s),
+                accel_m_s2: Some(out_m_s2),
                 kind: "burn".into(),
                 words: "the burn out, at steady thrust".into(),
             });
             out.push(Burn {
                 start_s: (end - now) as f64 - burn_s,
-                len_s: Some(*burn_s),
-                dv_m_s: Some(dv),
-                accel_m_s2: Some(*accel_m_s2),
+                len_s: Some(burn_s),
+                dv_m_s: Some(in_m_s2 * burn_s),
+                accel_m_s2: Some(in_m_s2),
                 kind: "capture".into(),
                 words: "the braking burn, engine first".into(),
             });
@@ -178,6 +180,53 @@ fn burns(log: &FlightLog, eph: &dyn Ephemeris, s: usize, e: usize, now: i64) -> 
     }
     out.sort_by(|a, b| a.start_s.total_cmp(&b.start_s));
     out
+}
+
+/// The share of a flight's propellant burned by `t` (VS2), for a flight called off part way: the change of speed its
+/// burns have given against all they were to give, as mass by the rocket law at `exhaust_m_s` (evenly by change of
+/// speed when that is not known). A slow spiral burns evenly in time. None when nothing is under way.
+pub(crate) fn propellant_share(
+    log: &FlightLog,
+    eph: &dyn Ephemeris,
+    t: i64,
+    exhaust_m_s: Option<f64>,
+) -> Option<f64> {
+    let (_, p) = log.piece_at(t)?;
+    if let State::BetweenStars { leg } = &p.state {
+        // Without the exhaust speed, one far above light's makes the rocket law even in the change of speed.
+        let even = 1000.0 * sse_physics::in_force().constants().c;
+        return sse_nav::flightplan::propellant_share(leg, p, t, exhaust_m_s.unwrap_or(even));
+    }
+    let (s, e) = voyage_at(log, t).filter(|(s, _)| log.pieces[*s].from_s <= t)?;
+    if let State::Course {
+        course: Course::Spiral { .. },
+    } = &p.state
+    {
+        let end = p.to_s?;
+        return Some((t - p.from_s) as f64 / (end - p.from_s) as f64);
+    }
+    let (mut done, mut whole) = (0.0, 0.0);
+    for b in burns(log, eph, s, e, t) {
+        let dv = b.dv_m_s.unwrap_or(0.0);
+        whole += dv;
+        done += dv
+            * match b.len_s {
+                Some(l) if l > 0.0 => (-b.start_s / l).clamp(0.0, 1.0),
+                _ => f64::from(u8::from(b.start_s <= 0.0)),
+            };
+    }
+    if whole <= 0.0 {
+        return None;
+    }
+    let Some(ve) = exhaust_m_s.filter(|v| *v > 0.0) else {
+        return Some(done / whole);
+    };
+    let share = |dv: f64| {
+        sse_physics::run("sse.ship.mass_ratio", &[dv, ve])
+            .ok()
+            .map(|v| v[1])
+    };
+    Some((share(done)? / share(whole)?).clamp(0.0, 1.0))
 }
 
 /// The name a burn goes by in the HUD.

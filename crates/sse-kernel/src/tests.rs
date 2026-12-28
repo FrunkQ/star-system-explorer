@@ -1873,6 +1873,48 @@ fn logic_blocks_are_listed() {
     assert!(toy.get("class").is_none() && toy["inputs"][0].get("shape").is_none());
 }
 
+/// Triton's air is a hundred-thousandth of Earth's and reaches far up: the drop ships used to go round it until the time
+/// ran out. They come in steeper and land on their engines, and say why; the airless lander's way down is as it was.
+#[test]
+fn drop_ships_come_down_on_triton() {
+    let mut k = crate::Kernel::new();
+    let designs = |pack: &str| -> Vec<serde_json::Value> {
+        let text = std::fs::read_to_string(root().join(pack)).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+        v["provides"]["other"]["designs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|d| d["lander"]["lift_to_drag"].as_f64().unwrap_or(0.0) > 0.0)
+            .map(|d| d["lander"].clone())
+            .collect()
+    };
+    let ships: Vec<_> = [
+        "packs/base-parts/pack.json",
+        "store-packs/starship-parts/pack.json",
+    ]
+    .iter()
+    .flat_map(|p| designs(p))
+    .collect();
+    assert!(ships.len() >= 2, "{}", ships.len());
+    for lander in ships {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op": "plan_descent", "fixture": "Triton", "quick": true,
+                "lander": lander, "lat_deg": 0.7, "lon_deg": 23.5}),
+        );
+        let (d, name) = (&r["descent"], &lander["name"]);
+        let o = &d["descent"]["outcome"];
+        assert_eq!(o["result"], "landed", "{name}: {o}");
+        assert_eq!(o["method"], "engines-from-orbit", "{name}: {o}");
+        assert!(
+            d["entry"]["flight_path_deg"].as_f64().unwrap() < -2.0,
+            "{name}"
+        );
+        assert!(o["duration_s"].as_f64().unwrap() < 3600.0, "{name}: {o}");
+    }
+}
+
 /// S5 served: descents onto fixture worlds through the survey cache. Mars
 /// shows why real landers go to low ground: the same lander lands in a low
 /// basin and crashes on the uplands.
@@ -4026,10 +4068,11 @@ fn light_through_gas_gives_the_colour_to_the_eye() {
     assert_eq!(r["passages"][0]["colour_in"]["hex"], "#FFF1EB", "{r}");
     let g = &r["passages"][1]["passed"];
     assert_eq!(g["wavelengths_m"].as_array().unwrap().len(), 2, "{g}");
-    // Methane's bands are read from the sheet; hydrogen has no rows yet,
-    // which is said, and it passes the light.
+    // Methane's bands are read from the sheet; hydrogen takes
+    // light only beside helium, which is said, and it passes the light.
     assert_eq!(g["features"][0]["feature"], "ch4.visible-bands", "{g}");
-    assert!(g["not_looked_up"].to_string().contains("h2"), "{g}");
+    assert!(g["none_known"].to_string().contains("h2"), "{g}");
+    assert!(!g["outside_measured"].to_string().contains("h2"), "{g}");
     let out = &r["passages"][1]["colour_out"]["srgb"];
     assert!(out[2].as_u64() > out[0].as_u64(), "{out}");
     let r = send(

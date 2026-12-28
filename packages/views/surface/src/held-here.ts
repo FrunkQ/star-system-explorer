@@ -1,8 +1,8 @@
 // What a pack's flight logs have standing on a world on the date in view: a lander, a base, a rocket on its pad. The
 // pack gives each a place and the days it stood there (`files.logs`), and a model (`files.craft_designs`), a base as it
 // stood on that day (renderer assembly.ts `craftModel`). Pure reads of the packs in the stack; nothing goes in the record.
-import { heldFiles, readPartsFile, stackPalette, type Json, type LandingBuilt, type Part, type PointOfInterest } from "../../../ui-contract/src/index.ts";
-import { craftModel, heldBuilds, type BuildRecipe } from "../../../renderer/src/index.ts";
+import { heldFiles, readPartsFile, type Json, type LandingBuilt, type Part, type PointOfInterest } from "../../../ui-contract/src/index.ts";
+import { craftModel, everyPart, type BuildRecipe } from "../../../renderer/src/index.ts";
 
 /** One stay on the ground, from a log. */
 interface Stay {
@@ -16,6 +16,16 @@ interface Stay {
   from_s: number;
   to_s: number;
   wrecked?: string;
+  /** The place it is one of (`site` on its row): a space centre's pads and halls are one pin on the map. */
+  site?: string;
+  /** How far off to land beside it, m (`beside_m` on its row), when it is too big for the usual distance. */
+  beside_m?: number;
+}
+
+/** What stands on a world, as a place for its map and its list. */
+export interface HeldPlace extends PointOfInterest {
+  site?: string;
+  beside_m?: number;
 }
 
 const isObj = (v: unknown): v is Record<string, Json> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -42,7 +52,7 @@ function staysOf(pack: unknown): Stay[] {
       for (const p of isObj(log) && Array.isArray(log.pieces) ? log.pieces : []) {
         const s = isObj(p) && isObj(p.state) ? p.state : null;
         if (!isObj(p) || s?.kind !== "landed" || typeof s.body !== "string" || !num(s.lat_deg) || !num(s.lon_deg) || !num(p.from_s)) continue;
-        out.push({ body: s.body, id: String(row.construct), name: String(row.name ?? row.construct), gcat: row.gcat, lat_deg: s.lat_deg, lon_deg: s.lon_deg, from_s: p.from_s, to_s: num(p.to_s) ? p.to_s : Infinity, ...(typeof s.wrecked === "string" ? { wrecked: s.wrecked } : {}) });
+        out.push({ body: s.body, id: String(row.construct), name: String(row.name ?? row.construct), gcat: row.gcat, lat_deg: s.lat_deg, lon_deg: s.lon_deg, from_s: p.from_s, to_s: num(p.to_s) ? p.to_s : Infinity, ...(typeof s.wrecked === "string" ? { wrecked: s.wrecked } : {}), ...(typeof row.site === "string" && row.site ? { site: row.site } : {}), ...(num(row.beside_m) && row.beside_m > 0 ? { beside_m: row.beside_m } : {}) });
       }
     }
   }
@@ -59,12 +69,36 @@ const standingOn = (packs: readonly unknown[], body: string, t_s: number): Stay[
 /** The most of them marked on a world's map: the ones that came last. */
 export const MARKED_MOST = 60;
 
-/** What stands on a world at a time (seconds from the present), as places for its map: press one to go to it. */
-export function heldPlaces(packs: readonly unknown[], body: string, t_s: number): PointOfInterest[] {
-  return standingOn(packs, body, t_s)
+/** How near a big thing's middle something counts as standing on it, degrees: 110 m on Earth. */
+const ON_PAD_DEG = 0.001;
+
+/** What stands on a world at a time (seconds from the present), as places to go to: the ones that came last first. */
+export function heldPlaces(packs: readonly unknown[], body: string, t_s: number): HeldPlace[] {
+  const all = standingOn(packs, body, t_s);
+  // What stands on a pad is seen from beyond the pad, not from halfway up its mound.
+  const big = all.filter((s) => s.beside_m);
+  const over = (s: Stay) => s.beside_m ?? big.reduce((m, b) => (Math.hypot(b.lat_deg - s.lat_deg, (b.lon_deg - s.lon_deg) * Math.cos((s.lat_deg * Math.PI) / 180)) < ON_PAD_DEG ? Math.max(m, b.beside_m!) : m), 0);
+  return all
     .sort((a, b) => b.from_s - a.from_s)
-    .slice(0, MARKED_MOST)
-    .map((s) => ({ id: `held:${s.id}`, kind: s.wrecked !== undefined ? "wreck" : "landing", name: s.name, lat_deg: s.lat_deg, lon_deg: s.lon_deg, size_m: 0, notable: true, from: "place" }));
+    .map((s) => ({ id: `held:${s.id}`, kind: s.wrecked !== undefined ? "wreck" : "landing", name: s.name, lat_deg: s.lat_deg, lon_deg: s.lon_deg, size_m: 0, notable: true, from: "place", ...(s.site ? { site: s.site } : {}), ...(over(s) ? { beside_m: over(s) } : {}) }));
+}
+
+/** Those places as pins for the world's map: one for each site, on the biggest thing there and under the site's name. */
+export function heldPins(places: readonly HeldPlace[]): HeldPlace[] {
+  const lead = new Map<string, HeldPlace>();
+  for (const p of places) {
+    const had = p.site ? lead.get(p.site) : undefined;
+    if (p.site && (!had || (p.beside_m ?? 0) > (had.beside_m ?? 0))) lead.set(p.site, p);
+  }
+  return places.filter((p) => !p.site || lead.get(p.site) === p).map((p) => (p.site ? { ...p, name: p.site } : p)).slice(0, MARKED_MOST);
+}
+
+/** Those places as a list to pick from: what stands alone, then each site under its own heading, by name. */
+export function heldList(places: readonly HeldPlace[]): { site: string | null; places: HeldPlace[] }[] {
+  const by = new Map<string, HeldPlace[]>();
+  for (const p of places) by.set(p.site ?? "", [...(by.get(p.site ?? "") ?? []), p]);
+  const sort = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
+  return [...by].sort(([a], [b]) => sort(a, b)).map(([site, all]) => ({ site: site || null, places: site ? all.sort((a, b) => sort(a.name ?? "", b.name ?? "")) : all }));
 }
 
 /** The day a time falls on, as a pack's assemblies name their days (the present is J2000.0, UTC noon). */
@@ -79,7 +113,7 @@ export async function packParts(packs: readonly unknown[]): Promise<((build: Bui
   const base = (await readPartsFile())?.palette;
   if (!base) return null;
   const own = new Set(base.parts.map((p) => p.id));
-  const all = new Map<string, Part>([...heldBuilds(packs).parts, ...stackPalette(base, packs).parts].map((p) => [p.id, p]));
+  const all = new Map<string, Part>(everyPart(base, packs).parts.map((p) => [p.id, p]));
   return (build) => [...new Set(build.parts.map((p) => p.part))].flatMap((id) => (own.has(id) || !all.has(id) ? [] : [all.get(id)!]));
 }
 

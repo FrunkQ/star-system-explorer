@@ -594,7 +594,7 @@
     "desiccated": false,
     "early_insolation": 2.790866276580607,
     "envelope": "kept",
-    "envelope_fraction": 0.028604829840818625,
+    "envelope_fraction": 0.028604829809369632,
     "facts": [
       {
         "kind": "body.mass",
@@ -606,7 +606,7 @@
         "kind": "body.radius",
         "read_by": "base-physics flows, surface (S)",
         "unit": "m",
-        "value": 16873652.14937023
+        "value": 16873652.14480114
       },
       {
         "kind": "orbit.semi_major_axis",
@@ -636,7 +636,7 @@
         "kind": "atmosphere.h2_envelope_fraction",
         "read_by": "climate, surface (S)",
         "unit": "one",
-        "value": 0.028604829840818625
+        "value": 0.028604829809369632
       },
       {
         "kind": "early.magma_ocean_end",
@@ -728,7 +728,7 @@
       0.21924479448395096,
       0.0
     ],
-    "radius": 2.648509205677324,
+    "radius": 2.6485092049601535,
     "redox_iw": 0.17732880451276767,
     "solid_radius": 1.5428966510276563,
     "surface_water_oceans": 0.0,

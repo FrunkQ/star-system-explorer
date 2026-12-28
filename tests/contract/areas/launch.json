@@ -1,0 +1,49 @@
+[
+ {
+  "op": "load_stack",
+  "packs": [
+   "$pack:base-physics"
+  ]
+ },
+ {
+  "op": "plan_ascent",
+  "fixture": "Moon",
+  "quick": true,
+  "lat_deg": 0.7,
+  "lon_deg": 23.5,
+  "rocket": {
+   "name": "Ascent stage",
+   "length_m": 3,
+   "width_m": 4,
+   "stages": [
+    {
+     "name": "Ascent stage",
+     "dry_kg": 2450,
+     "propellant_kg": 2375,
+     "length_m": 3,
+     "width_m": 4,
+     "engines": [
+      {
+       "count": 1,
+       "vacuum_thrust_n": 7000,
+       "vacuum_isp_s": 311,
+       "exit_width_m": 0.8
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "op": "plan_ascent",
+  "fixture": "Moon",
+  "quick": true,
+  "lat_deg": 0.7,
+  "lon_deg": 23.5,
+  "rocket": {
+   "length_m": 3,
+   "width_m": 4,
+   "stages": []
+  }
+ }
+]

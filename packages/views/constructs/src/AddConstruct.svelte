@@ -10,8 +10,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import BaseMaker from "./BaseMaker.svelte";
+  import WhoKnows from "./WhoKnows.svelte";
   import { plainJson } from "./put-base.ts";
-  import { byKind, firstHeightKm, GROUND_KINDS, kindOfDesign, packDesigns, packGroups, placeWords, poisFromPlaces, PRESENT_S, putConstructs, readPartsFile, sayNumber, scatterSpots, SCATTER_MOST, sincePresent, spotBeside, systemOfPlace, templatesFor, type ConstructPlace, type DesignGroup, keptSet, type KeptSet, type ShipDesign, type ConstructTemplate, type GroundSpot, type Json, type MadeFrom, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+  import { byKind, firstHeightKm, GROUND_KINDS, kindOfDesign, orbitSet, packDesigns, packGroups, placeWords, PLACED_IS_KNOWN, poisFromPlaces, PRESENT_S, putConstructs, readPartsFile, sayNumber, scatterSpots, SCATTER_MOST, sincePresent, spotBeside, systemOfPlace, templatesFor, type ConstructPlace, type DesignGroup, keptSet, type KeptSet, type ShipDesign, type ConstructTemplate, type GroundSpot, type Json, type MadeFrom, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
   import { settleSet } from "../../../renderer/src/index.ts";
 
   let {
@@ -28,7 +29,8 @@
     place: ConstructPlace;
     /** The star's name, for the words. */
     star: string;
-    onadded: (address: string, words: string) => void;
+    /** `secret`: only the game master knows of it as yet. */
+    onadded: (address: string, words: string, secret?: boolean) => void;
     oncancel?: () => void;
   } = $props();
 
@@ -89,7 +91,7 @@
   const sets = $derived(world ? groupsKept.filter(({ group: g }) => g.things.every((t) => designs.some((d) => d.id === t.design))) : []);
   const chosen = $derived.by((): { label: string; pack: string; ground: boolean; from: MadeFrom; set?: DesignGroup; stands?: KeptSet } | null => {
     const s = sets.find((x) => `g:${x.group.id}` === choice);
-    if (s) return { label: s.group.name, pack: s.pack, ground: true, from: madeOf(s.group.things[0]!.design), set: s.group };
+    if (s) return { label: s.group.name, pack: s.pack, ground: s.group.things.some((t) => t.height_km === undefined), from: madeOf(s.group.things[0]!.design), set: s.group };
     const t = split.offered.find((x) => `t:${x.id}` === choice);
     if (t) return { label: t.label, pack: t.pack, ground: GROUND_KINDS.includes(t.kind), from: { template: t.id } };
     const d = designs.find((x) => `d:${x.id}` === choice);
@@ -100,7 +102,8 @@
     return { design: { id: d.id, kind: d.kind, label: d.label } };
   }
   /** On the ground: asked for, or a pack's site, which has nowhere else to sit. */
-  const ground = $derived(!!world && (down || !!chosen?.ground));
+  const orbiting = $derived(!!chosen?.set && !chosen.ground);
+  const ground = $derived(!!world && !orbiting && (down || !!chosen?.ground));
   const spot = $derived.by((): GroundSpot => {
     const p = marked.find((x) => x.address === at);
     if (!p || !world) return { lat_deg: Math.max(-90, Math.min(90, Number(lat) || 0)), lon_deg: Number(lon) || 0 };
@@ -108,6 +111,7 @@
   });
   const place = $derived<ConstructPlace>(start.around === "star" ? { ...start, a_au: Number(a_au) || start.a_au } : { ...start, height_km: Math.max(0, Number(height_km) || 0), ground: ground ? spot : undefined });
   let name = $state("");
+  let known = $state(PLACED_IS_KNOWN);
   let busy = $state(false);
   let problem = $state<string | null>(null);
   const au = (a: number) => `${sayNumber(a, 3)} AU`;
@@ -127,8 +131,10 @@
     const system = world ? systemOfPlace(world.world) : null;
     const settled = chosen.set && on && system ? await settleSet(session, system, on.world, on.radius_m, on.ground, chosen.set) : null;
     const moved = !!settled?.spots[0] && (settled.spots[0].lat_deg !== on!.ground.lat_deg || settled.spots[0].lon_deg !== on!.ground.lon_deg);
-    const set =
-      settled && on
+    const high = chosen.set && place.around === "world" ? orbitSet(chosen.set.things, place) : null;
+    const set = high
+      ? chosen.set!.things.map((t, i) => ({ from: madeOf(t.design), name: name.trim() ? `${label} ${t.name}` : t.name, at: high[i]! }))
+      : settled && on
         ? chosen.set!.things.map((t, i) => {
             const spot = settled.spots[i];
             return { from: madeOf(t.design), name: `${label} ${t.name}`, at: i === 0 && !moved ? on : spot ? { ...on, ground: spot } : { ...on, height_km: t.height_km!, ground: undefined }, ...(t.wrecked !== undefined ? { wrecked: t.wrecked } : {}), ...(t.gm_only ? { gm_only: true } : {}) };
@@ -139,16 +145,17 @@
       ...(set ? { set, one_place: !!chosen.stands } : { from: chosen.from, at: spots }),
       ...(settled?.works.length && on ? { works: settled.works.map((w) => ({ ...w, world: on.world, name: `${label} ${w.name}` })) } : {}),
       since_present_s: at_s,
+      players_know: known,
       ...(ground && wrecked ? { wrecked: cause.trim() } : {}),
       taken: new Set(marked.map((p) => p.id.replace(/^@/, ""))),
     });
     busy = false;
-    const words = `${spots.length > 1 ? `${spots.length} of ${label}` : label} ${placeWords(place, star, au)}${settled?.says.length ? `, ${settled.says.join("; ")}` : ""}`;
+    const words = `${spots.length > 1 ? `${spots.length} of ${label}` : label} ${placeWords(high?.[0] ?? place, star, au)}${settled?.says.length ? `, ${settled.says.join("; ")}` : ""}`;
     if (!r.ok) return void (problem = r.made.length ? `${words}: not all of it was put there: ${r.message}. Undo takes back what was.` : r.message);
     // A set taken somewhere better than the spot pressed is landed at where its first thing (its pad) went.
     const first = moved && !chosen.set!.things[0]!.gm_only ? settled!.spots[0]! : null;
     if (first) workspace.landing_site = { body: on!.world, lat_deg: Math.round(first.lat_deg * 1e5) / 1e5, lon_deg: Math.round(first.lon_deg * 1e5) / 1e5, next: `${label} ${chosen.set!.things[0]!.name}` };
-    onadded(r.made[0]!, words);
+    onadded(r.made[0]!, words, !known);
   }
 </script>
 
@@ -159,7 +166,7 @@
     <button type="button" class="how" aria-pressed={making} onclick={() => (making = true)} data-construct-make>{world ? "Lay out a base or station" : "Lay out a station"}</button>
   </div>
   {#if making}
-    <BaseMaker {session} {workspace} {place} {star} taken={marked} {onadded} />
+    <BaseMaker {session} {workspace} {place} {star} taken={marked} bind:known {onadded} />
   {:else if failed}
     <p class="problem" role="alert">{failed}</p>
   {:else if !templates}
@@ -171,9 +178,9 @@
       {#if place.around === "star"}
         <label>Distance <input type="number" step="0.01" min="0.001" bind:value={a_au} data-construct-au /> AU from {star}</label>
       {:else}
-        <label><input type="checkbox" checked={ground} disabled={chosen?.ground} onchange={(e) => (down = e.currentTarget.checked)} data-construct-ground /> On the ground</label>
+        <label><input type="checkbox" checked={ground} disabled={chosen?.ground || orbiting} onchange={(e) => (down = e.currentTarget.checked)} data-construct-ground /> On the ground</label>
       {/if}
-      {#if world && !ground}
+      {#if world && !ground && !orbiting}
         <label>Height <input type="number" step="10" min="0" bind:value={height_km} data-construct-height /> km above {world.label}</label>
       {/if}
       <label>Name <input type="text" bind:value={name} placeholder={chosen?.label ?? "its own name"} data-construct-name /></label>
@@ -242,6 +249,7 @@
     {#if split.needWorld.length}<p class="muted small" data-construct-need-world>{split.needWorld.length} {split.needWorld.length === 1 ? "site goes" : "sites go"} on a world's ground: drop the ghost on a world to put one there.</p>{/if}
     <div class="row">
       <button type="button" class="go" disabled={!chosen || busy} onclick={add} data-construct-add>{busy ? "Adding…" : chosen ? `Add ${chosen.label}` : "Pick one"}</button>
+      <WhoKnows bind:known />
       {#if oncancel}<button type="button" class="quiet" onclick={oncancel}>Cancel</button>{/if}
       <span class="small muted">{chosen ? `From ${chosen.pack}. Change any of its facts after, and fly it from Voyage.` : ""}</span>
     </div>

@@ -540,6 +540,7 @@ impl Kernel {
         args::AdoptDressing {
             candidate,
             name,
+            known,
             at_s,
         }: args::AdoptDressing,
     ) -> Result<Response, Response> {
@@ -553,7 +554,10 @@ impl Kernel {
             .get(&r.place)
             .cloned()
             .expect("checked at load");
-        let t = dressing::adopt_template(&t, &pack, &r, id);
+        let mut t = dressing::adopt_template(&t, &pack, &r, id);
+        if let Some((f, v)) = self.starts_known(known.as_deref())? {
+            t.doc.facts.insert(f, v.into());
+        }
         let reg = self.observe.record.clone();
         let u = self.universe()?;
         let (c, _) = sse_trigger::templates::create(

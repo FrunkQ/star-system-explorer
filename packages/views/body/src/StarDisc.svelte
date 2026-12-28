@@ -98,7 +98,7 @@
       x.putImageData(img, 0, 0);
       return;
     }
-    drawStar(img, { teff_k: g.teff, spots, lon_deg: turn, lat_deg: 7, light: band, corona_h: H, flares: active.map(({ lat_deg, lon_deg, strength, flare }) => {
+    drawStar(img, { teff_k: g.teff, left: g.left, spots, lon_deg: turn, lat_deg: 7, light: band, corona_h: H, flares: active.map(({ lat_deg, lon_deg, strength, flare }) => {
         // The kernel's white-light patch (star-events.ts): its own area and temperature, at its strength now over its peak.
         const wl = flareWhiteLight(flare);
         const k = (strength * Math.max(1, Number(g.moment.xray_w))) / Math.max(1, flare.peak_w);

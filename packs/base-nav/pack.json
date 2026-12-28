@@ -19,6 +19,44 @@
     {"id": "nav/voyage.gamble_min_odds", "name": "The worst odds of finding fuel a route will accept", "unit": "chance", "usual": [0, 1]}
    ],
    "about": "NAV (T3, design handoff 6.8): the astrogation service's settings. Candidate courses (Hohmann, Lambert arcs on a departure and flight-time grid, torch flights), hazard rules, difficulty points and bands, drift settings and stock ship templates. Numbers marked rough in the sources are order-of-magnitude rules for play, not mission planning.",
+   "ftl_rules": [
+    {
+     "id": "ftl.jump",
+     "name": "Jump",
+     "family": "jump",
+     "crew": "awake, shut in for the week",
+     "duration": {"form": "fixed", "days": 7.0},
+     "whole_parsecs": true,
+     "stopping": "never",
+     "cost": "fuel by the whole parsec",
+     "messages": {"by": "ships"},
+     "fictional": true
+    },
+    {
+     "id": "ftl.cruise",
+     "name": "Star drive",
+     "family": "formula",
+     "crew": "awake; the clocks aboard and at home agree",
+     "duration": {"form": "formula", "times_light": 1.0, "power": 1.0},
+     "stopping": "drops_out",
+     "cost": "fuel by the parsec",
+     "messages": {"by": "ships"},
+     "fictional": true
+    },
+    {
+     "id": "ftl.gate",
+     "name": "Gate",
+     "family": "gate",
+     "start": [{"kind": "gate", "linked": true}],
+     "end": [{"kind": "gate", "linked": true}],
+     "crew": "awake; it is over at once",
+     "duration": {"form": "instant"},
+     "stopping": "never",
+     "cost": "nothing the ship carries",
+     "messages": {"by": "ships"},
+     "fictional": true
+    }
+   ],
    "nav": {
     "departures": 24,
     "tof_fractions": [
@@ -160,13 +198,12 @@
       "exhaust_km_s": 8.8,
       "wet_t": 120.0,
       "dry_t": 100.0,
-      "jump": {
-       "rating_pc": 2.0,
+      "ftl": {
+       "rule": "ftl.jump",
+       "rating": 2.0,
        "fuel_t_per_pc": 10.0,
        "tank_t": 40.0,
-       "days_per_jump": 7.0,
-       "whole_parsecs": true,
-       "rule": "a generic jump drive (fictional): one jump of up to 2 parsecs in about a week, fuel of a tenth of the hull per parsec"
+       "about": "a generic jump drive (fictional): one jump of up to 2 parsecs in about a week, fuel of a tenth of the hull per parsec"
       }
      },
      "relativistic-probe": {
@@ -183,6 +220,7 @@
     },
     "voyage": {
      "max_flight_pc": 6.0,
+     "max_ftl_pc": 20.0,
      "max_leg_years": 20000.0,
      "refuel_days": 2.0,
      "labels_per_system": 6,
@@ -224,6 +262,30 @@
      "phase_law": "Russell, H. N. 1916, On the Albedo of the Planets and Their Satellites, ApJ 43, 173 (the Lambert sphere phase law). doi:10.1086/142244",
      "sensors": "rough: naked-eye limit about magnitude 6 and one arcminute; 10x50 binoculars about 9.5; a 0.5 m telescope reaches about 18 in a short exposure (Clark, R. N. 1990, Visual Astronomy of the Deep Sky, Cambridge University Press)"
     },
+    "ascent": {
+     "step_s": 0.1,
+     "trial_step_s": 0.25,
+     "max_s": 3000.0,
+     "telemetry_s": 2.0,
+     "lead_s": 6.4,
+     "build_s": 1.5,
+     "watch_s": 1.6,
+     "clear_lengths": 1.2,
+     "nose_swing_m_s": 2.0,
+     "side_load_pa": 2500.0,
+     "steer_q_pa": 500.0,
+     "shed_heat_w_m2": 1135.0,
+     "gap_s": 4.0,
+     "g_limit": 4.0,
+     "orbit_density": 5e-10,
+     "airless_orbit_m": 15000.0,
+     "tips_deg": [0.05, 60.0],
+     "loft_max": 0.6,
+     "tumble_cd": 0.7,
+     "exit_mach": 3.5,
+     "exhaust_gamma": 1.2,
+     "exit_least": 0.25
+    },
     "descent": {
      "step_s": 0.1,
      "max_steps": 300000,
@@ -241,6 +303,16 @@
      "roughness_limit_m": 5.0,
      "site_radius_m": 2000.0,
      "entry_fpa_deg": -2.0,
+     "ride": {
+      "gust_full_m_s": 6.4,
+      "eddy_m": 533.0,
+      "righting_slope": 0.2,
+      "lift_slope": 1.5,
+      "wake_shake": 0.01,
+      "wake_length": 1.06,
+      "steering_rad_s": 1.0,
+      "damping": 0.3
+     },
      "landers": {
       "capsule": {
        "name": "Crew capsule",

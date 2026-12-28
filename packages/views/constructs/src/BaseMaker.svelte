@@ -7,22 +7,25 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { CANS_MOST, buildOfPlan, craterNear, makeBase, makeFloating, makeOrbital, makeRock, shipsFuelled, groundReach, restyled, stationPackData, type BasePlan, type BuildRecipe, type Bowl, type MadeBase, type MadeOrbital } from "../../../renderer/src/index.ts";
-  import { baseOrders, findSite, packDesigns, placeWords, putConstructs, readBaseSpot, readPartsFile, say, sayNumber, spotBeside, systemOfPlace, type AloftAir, type AloftSpot, type BaseDesignRules, type BaseOrderRow, type BaseSite, type BaseSpot, type ConstructPlace, type DressingCandidate, type GroundSpot, type PartsFile, type PowerKind, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+  import { CANS_MOST, buildOfPlan, craterNear, digReach, makeBase, makeFloating, makeOrbital, makeRock, linksOf, shipsFuelled, groundReach, restyled, stationPackData, type BasePlan, type BuildRecipe, type Bowl, type MadeBase, type MadeOrbital } from "../../../renderer/src/index.ts";
+  import { baseOrders, findSite, packDesigns, placeWords, putConstructs, readBaseSpot, readPartsFile, say, sayNumber, shapeOf, spotBeside, systemOfPlace, type AloftAir, type AloftSpot, type BaseDesignRules, type BaseOrderRow, type BaseSite, type BaseSpot, type ConstructPlace, type DressingCandidate, type GroundSpot, type PartsFile, type PowerKind, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
   import Afloat from "./Afloat.svelte";
   import BasePicture from "./BasePicture.svelte";
   import FloorPlan from "./FloorPlan.svelte";
-  import { plainJson, putAt, putBase } from "./put-base.ts";
+  import WhoKnows from "./WhoKnows.svelte";
+  import { movedApart, plainJson, putAt, putBase, standsApart } from "./put-base.ts";
   import { fuelled, POWER_CHOICES } from "./power-choice.ts";
 
-  let { session, workspace, place: start, star, taken = [], onadded }: {
+  let { session, workspace, place: start, star, taken = [], known = $bindable(), onadded }: {
     session: ViewSession;
     workspace: Workspace;
     place: ConstructPlace;
     star: string;
     /** Where something stands on this world already. */
     taken?: readonly { lat_deg: number; lon_deg: number }[];
-    onadded: (address: string, words: string) => void;
+    /** Whether players know of what is put there. */
+    known: boolean;
+    onadded: (address: string, words: string, secret?: boolean) => void;
   } = $props();
 
   const world = untrack(() => (start.around === "world" ? start : null));
@@ -55,6 +58,7 @@
   let styleId = $state("");
   let power = $state("");
   let dome = $state(false);
+  let launch = $state(false);
   let seed = $state(untrack(() => Math.max(1, Number((workspace.time?.view_s ?? 0n) % 997n) || 1)));
   /** In orbit, wrapped round a small asteroid. */
   let rock = $state(false);
@@ -98,7 +102,7 @@
     if (rules?.purposes.some((p) => p.id === row.purpose)) purpose = row.purpose;
     goTo(!downOnIt(c) ? "orbit" : hasGround ? "ground" : "afloat");
   }
-  const label = $derived(name.trim() || (order ? orderName(order.from) : `${rules?.purposes.find((p) => p.id === purpose)?.name ?? "New"} ${isOrbit ? (floats ? "platform" : rock ? "asteroid" : people > CANS_MOST ? "colony" : "station") : "base"}`));
+  const label = $derived(name.trim() || (order ? orderName(order.from) : floats ? `${world!.label} aerostat ${1 + (seed % 99)}` : `${rules?.purposes.find((p) => p.id === purpose)?.name ?? "New"} ${isOrbit ? (rock ? "asteroid" : people > CANS_MOST ? "colony" : "station") : "base"}`));
 
   // The spot: the one pressed, else a good one by something worth being near.
   let site = $state.raw<BaseSite | null>(null);
@@ -129,26 +133,33 @@
   let gen = 0;
   const kept = $derived(new Map([...packDesigns(session.stack().base).map((d) => d.design), ...(parts?.designs ?? [])].flatMap((d) => ((d.made as { build?: BuildRecipe }).build ? [[d.id, (d.made as unknown as { build: BuildRecipe }).build] as const] : []))));
   const palette = $derived(parts?.palette ?? null);
-  type Asked = { people: number; purpose: string; seed: number; style?: string; row?: BaseOrderRow; power: PowerKind[]; dome?: boolean; rock?: boolean; aloft?: { bar: number; lat: number; fill: string } };
-  const asks = (o: Asked) => ({ name: "", people: o.people, purpose: o.purpose, seed: o.seed, ...(o.style ? { style: o.style } : {}), ...(o.dome ? { dome: true } : {}), ...(o.row?.words ? { words: o.row.words } : {}), ...(o.row?.pads !== undefined ? { pads: o.row.pads } : {}) });
+  type Asked = { people: number; purpose: string; seed: number; style?: string; row?: BaseOrderRow; power: PowerKind[]; dome?: boolean; launch?: boolean; rock?: boolean; aloft?: { bar: number; lat: number; fill: string } };
+  const asks = (o: Asked) => ({ name: "", people: o.people, purpose: o.purpose, seed: o.seed, ...(o.style ? { style: o.style } : {}), ...(o.dome ? { dome: true } : {}), ...(o.launch ? { launch: true } : {}), ...(o.row?.words ? { words: o.row.words } : {}), ...(o.row?.pads !== undefined ? { pads: o.row.pads } : {}) });
   /** A station or colony laid out for this world's sky, or why it could not be. */
   async function inOrbit(o: Asked): Promise<(MadeOrbital & { aloft?: AloftSpot; air?: AloftAir }) | string> {
     const n = Math.max(1, o.people);
     const job = rules!.purposes.find((p) => p.id === o.purpose);
     if (o.aloft && world) {
-      const r = await session.baseSums({ population: n, world: world.world, aloft_bar: o.aloft.bar, latitude_deg: o.aloft.lat, ...(o.aloft.fill ? { fill: o.aloft.fill } : {}), power: o.power, wares: job?.wares ?? [], ships_fuelled: shipsFuelled(job, o.row?.pads ?? job?.pads ?? 1) });
+      const r = await session.baseSums({ population: n, world: world.world, aloft_bar: o.aloft.bar, latitude_deg: o.aloft.lat, ...(o.aloft.fill ? { fill: o.aloft.fill } : {}), power: o.power, wares: job?.wares ?? [], ships_fuelled: shipsFuelled(job, o.row?.pads ?? job?.pads ?? 1), links: linksOf(rules!, job) });
       if (!r.ok) return sentence(`${r.message}.`);
       const a = r.sums.aloft!;
       const over = world.ground?.lon_deg ?? ((world.angle_deg + 540) % 360) - 180;
       return { ...makeFloating(asks(o), rules!, palette!, r.sums), aloft: { p_bar: a.p_bar, z_m: a.z_m, lat_deg: o.aloft.lat, lon_deg: over, drift_deg_day: a.drift_deg_day, ...(r.sums.lift?.implausible ? { implausible: r.sums.lift.implausible } : {}) }, air: a };
     }
     // No air there, a day of an hour and a half round the world, and the world's own sunlight.
-    const fuel = await session.baseSums({ population: n, pressure_pa: 0, latitude_deg: 0, solar_day_s: 5400, power: o.power, ...(world ? { world: world.world } : {}), wares: job?.wares ?? [], ships_fuelled: shipsFuelled(job, o.row?.pads ?? job?.pads ?? 1) });
+    const fuel = await session.baseSums({ population: n, pressure_pa: 0, latitude_deg: 0, solar_day_s: 5400, power: o.power, ...(world ? { world: world.world } : {}), wares: job?.wares ?? [], ships_fuelled: shipsFuelled(job, o.row?.pads ?? job?.pads ?? 1), links: linksOf(rules!, job) });
     if (!fuel.ok) return fuel.message;
     const light = fuel.sums.insolation_w_m2;
     const sums = await session.stationSums({ population: n, living: n > CANS_MOST && !o.rock ? "home" : "post", ...(light !== undefined ? { flux_w_m2: light } : {}) });
     if (!sums.ok) return sums.message;
-    if (o.rock) return makeRock(asks(o), rules!, palette!, sums.sums, fuel.sums);
+    if (o.rock) {
+      // Whose rock: a lump of the small bodies' own kind, another for each layout.
+      const system = world && systemOfPlace(world.world);
+      const seed = `${system}/small:works-${o.seed}`;
+      const lump = system ? await session.smallShape({ system, address: seed, diameter_km: 0.2 }) : null;
+      const figure = lump?.ok ? shapeOf(lump.body) : null;
+      return makeRock(asks(o), rules!, palette!, sums.sums, fuel.sums, figure ? { seed, figure } : null);
+    }
     return makeOrbital({ ...asks(o), ...(o.row?.spun ? { spun: true } : {}) }, rules!, palette!, shapes?.shapes ?? {}, sums.sums, fuel.sums);
   }
   /** A base laid out for a spot on the ground, or why it could not be. */
@@ -170,7 +181,7 @@
   /** How much wider than what it covers a dome may be, for a crater to fit it (fudge register, BM2-dome). */
   const DOME_WIDER = 3;
   $effect(() => {
-    const o: Asked = { people: Math.max(0, Math.min(200_000, Math.round(Number(people) || 0))), purpose, seed, ...(styleId ? { style: styleId } : {}), ...(order ? { row: order.row } : {}), power: fuelled(power), dome, rock: rock && isOrbit, ...(floats ? { aloft: { bar, lat: Math.max(-89, Math.min(89, Number(lat) || 0)), fill } } : {}) };
+    const o: Asked = { people: Math.max(0, Math.min(200_000, Math.round(Number(people) || 0))), purpose, seed, ...(styleId ? { style: styleId } : {}), ...(order ? { row: order.row } : {}), power: fuelled(power), dome, launch, rock: rock && isOrbit, ...(floats ? { aloft: { bar, lat: Math.max(-89, Math.min(89, Number(lat) || 0)), fill } } : {}) };
     const [orb, sp, sm] = [isOrbit, spot, site];
     void shapes;
     if (!rules || !palette || (!orb && (!sp || !sm))) return;
@@ -205,7 +216,7 @@
         const here = await findSite(session, { address: world.world, radius_m: world.radius_m, label: world.label }, rules.purposes.find((p) => p.id === o.purpose)?.sites, seed + i, gone);
         const got = await onGround(o, await readBaseSpot(session, world.world, here.spot.lat_deg, here.spot.lon_deg, workspace.time?.view_s), here.spot);
         gone.push(here.spot);
-        r = typeof got === "string" ? got : await putBase(session, workspace, { label: title, pieces: got.pieces, world, middle: got.crater?.at ?? here.spot, just_there: !!got.crater, palette: palette!, adopt: c.id });
+        r = typeof got === "string" ? got : await putBase(session, workspace, { label: title, pieces: got.pieces, ...(got.digs ? { digs: got.digs } : {}), world, middle: got.crater?.at ?? here.spot, just_there: !!got.crater, palette: palette!, adopt: c.id, players_know: known });
       } else {
         const got = await inOrbit(downOnIt(c) ? { ...o, aloft: { bar: 0, lat: 0, fill: "" } } : o);
         // Each on its own part of the round, so two ports never share a spot.
@@ -224,7 +235,7 @@
   async function putOrbital(o: MadeOrbital, title: string, at: ConstructPlace, adopt?: string) {
     const built = plainJson(o.recipe ? { build: { ...o.recipe, name: title } } : o.station!);
     const from = adopt ? { adopt, made: built } : { design: { id: "base-colony", kind: "station", label: title, made: built } };
-    return putConstructs(session, workspace, { name: title, set: [{ from, name: title, at }], since_present_s: await putAt(session, workspace) });
+    return putConstructs(session, workspace, { name: title, set: [{ from, name: title, at }], since_present_s: await putAt(session, workspace), players_know: known });
   }
 
   // ── By hand ──
@@ -234,7 +245,7 @@
     made = { ...made, plan, pieces: made.pieces.map((p, i) => (i === 0 ? { ...p, recipe: buildOfPlan(plan, palette!) } : p)) };
   }
   function pieceMoved(id: string, east_m: number, north_m: number) {
-    if (made) made = { ...made, pieces: made.pieces.map((p) => (p.id === id ? { ...p, east_m, north_m } : p)) };
+    if (made) made = { ...made, ...movedApart(made, id, east_m, north_m) };
   }
   /** Nothing but a command room: everything after it by hand. */
   function fromNothing() {
@@ -242,7 +253,7 @@
     const root = made.plan.rooms[0];
     if (!root) return;
     byHand = true;
-    made = { ...made, why: [], rooms: [], pieces: made.pieces.slice(0, 1) };
+    made = { ...made, why: [], rooms: [], pieces: made.pieces.slice(0, 1), digs: [] };
     planned({ ...made.plan, rooms: [root], rest: [], ways: [] });
   }
   function look(id: string) {
@@ -255,7 +266,7 @@
     }
     styleId = id;
   }
-  const beyond = $derived(made && palette ? made.pieces.slice(1).map((p) => ({ id: p.id, name: p.name.trim().replace(/^./, (x) => x.toUpperCase()), east_m: p.east_m, north_m: p.north_m, r_m: groundReach(p.recipe, palette!) })) : []);
+  const beyond = $derived(made && palette ? standsApart(made, palette) : []);
   // ── Put it there ──
   let busy = $state(false);
   async function put() {
@@ -266,17 +277,17 @@
     let r: Awaited<ReturnType<typeof putBase>>;
     if (made && world && site) {
       // Where someone stands is not where the base goes: it goes beside them, all of it to the east.
-      const west = Math.max(...made.pieces.map((p) => groundReach(p.recipe, palette!) - p.east_m));
+      const west = Math.max(...made.pieces.map((p) => groundReach(p.recipe, palette!) - p.east_m), ...(made.digs ?? []).map((d) => digReach(d.digs) - d.east_m));
       const middle = made.crater ? made.crater.at : site.by || siteSeed > 1 ? site.spot : spotBeside(site.spot, world.radius_m, west + 15, 0);
       at = { ...world, ground: middle };
-      r = await putBase(session, workspace, { label, pieces: made.pieces, world, middle, palette: palette!, ...(made.crater ? { just_there: true } : middle === site.spot ? {} : { from: { x: -west - 15, y: 0 } }), ...(order ? { adopt: order.from.id } : {}) });
+      r = await putBase(session, workspace, { label, pieces: made.pieces, ...(made.digs ? { digs: made.digs } : {}), world, middle, palette: palette!, players_know: known, ...(made.crater ? { just_there: true } : middle === site.spot ? {} : { from: { x: -west - 15, y: 0 } }), ...(order ? { adopt: order.from.id } : {}) });
     } else if (orbital) {
       at = world ? { ...world, ground: undefined, ...(orbital.aloft ? { aloft: orbital.aloft } : {}) } : start;
       r = await putOrbital(orbital, label, at, order?.from.id);
     } else return void (busy = false);
     busy = false;
     if (!r.ok) return void (problem = r.made.length ? `Not all of it was put there: ${r.message}. Undo takes back what was.` : r.message);
-    onadded(r.made[0]!, `${label} ${made && site?.by ? `${site.words} on ${world!.label}` : placeWords(at, star, (a) => `${sayNumber(a, 3)} AU`)}${r.moved ? `, ${r.moved}` : ""}`);
+    onadded(r.made[0]!, `${label} ${made && site?.by ? `${site.words} on ${world!.label}` : placeWords(at, star, (a) => `${sayNumber(a, 3)} AU`)}${r.moved ? `, ${r.moved}` : ""}`, !known);
   }
   const summary = $derived(made ? made.plan.rooms.length : 0);
 </script>
@@ -317,7 +328,8 @@
         </label>
       {/if}
       {#if !byHand}
-        {#if !isOrbit}<label title="A clear roof over all of it, on the rim of a crater where one near is the right size"><input type="checkbox" bind:checked={dome} data-base-dome /> Clear dome</label>{/if}
+        {#if !isOrbit}<label title="A clear roof over all of it, on the rim of a crater where one near is the right size"><input type="checkbox" bind:checked={dome} data-base-dome /> Clear dome</label>
+        <label title="Somewhere for rockets to leave from, with a tower: a steel ring on legs for a small base, a table over a flame trench for a big one"><input type="checkbox" bind:checked={launch} data-base-launch /> Launch pad</label>{/if}
         <label>Power
           <select bind:value={power} data-base-power>{#each POWER_CHOICES as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select>
         </label>
@@ -363,6 +375,7 @@
         {#if !byHand}<button type="button" class="quiet" onclick={fromNothing} data-base-from-nothing>Start from one block</button>{/if}
       {/if}
       <button type="button" class="go" disabled={busy || looking || (!made && !orbital)} onclick={put} data-base-put>{busy ? "Putting it there…" : `Put ${label} there`}</button>
+      <WhoKnows bind:known />
     </div>
     {#if problem}<p class="problem" role="alert" data-base-problem>{problem}</p>{/if}
   {/if}

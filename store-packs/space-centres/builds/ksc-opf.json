@@ -1,0 +1,66 @@
+{
+ "format": "sse.assembly/1",
+ "id": "ksc-opf",
+ "name": "Orbiter Processing Facility",
+ "about": "Two hangars side by side, where the Shuttles were readied between flights.",
+ "sources": {
+  "nasa-opf": "NASA Kennedy, Orbiter Processing Facility: https://science.ksc.nasa.gov/facilities/opf.html"
+ },
+ "elements": [
+  {
+   "key": "bay-1",
+   "part": "works-hangar",
+   "placements": [
+    {
+     "from": "1977-06-01",
+     "length_m": 28.956000000000003,
+     "radius_m": 22.86,
+     "paint": "#DCDDD8",
+     "turn_deg": 180
+    }
+   ],
+   "src": "nasa-opf",
+   "mark": "recorded"
+  },
+  {
+   "key": "bay-2",
+   "part": "works-hangar",
+   "placements": [
+    {
+     "from": "1977-06-01",
+     "length_m": 28.956000000000003,
+     "radius_m": 22.86,
+     "paint": "#DCDDD8",
+     "turn_deg": 180,
+     "on": "bay-1",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 270.0,
+     "out_m": 29.28
+    }
+   ],
+   "src": "nasa-opf",
+   "mark": "recorded"
+  },
+  {
+   "key": "between",
+   "part": "works-hall",
+   "placements": [
+    {
+     "from": "1977-06-01",
+     "length_m": 14.0,
+     "radius_m": 12.0,
+     "paint": "#C4C7C4",
+     "on": "bay-1",
+     "place": "hull",
+     "along": 0.241746,
+     "clock_deg": 270.0,
+     "out_m": 2.64
+    }
+   ],
+   "src": "nasa-opf",
+   "mark": "estimated",
+   "why": "offices between the bays; its size is ours"
+  }
+ ]
+}

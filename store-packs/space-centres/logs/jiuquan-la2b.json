@@ -1,0 +1,22 @@
+{
+ "construct": "jiuquan-la2b",
+ "name": "Launch Area 2B",
+ "about": "26 launches toward orbit from here by late 2026, most of them Chang Zheng 2C.",
+ "gcat": "jiuquan-la2b",
+ "pieces": [
+  {
+   "from_s": -845337600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 41.3065,
+    "lon_deg": 100.3188
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

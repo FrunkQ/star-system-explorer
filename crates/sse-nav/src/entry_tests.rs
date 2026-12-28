@@ -160,3 +160,43 @@ fn a_world_with_no_air_given_says_its_air_is_unknown_not_airless() {
     let m = at(&capsule_ship(), "Mercury");
     assert!(check(&m, "aerocapture").why[0].contains("no air to brake in"));
 }
+
+/// Triton's thin, tall air: the ship card's entry comes in the way the landing itself does, down to the ground, and says so.
+#[test]
+fn an_entry_on_a_small_world_with_almost_no_air_comes_down() {
+    let s = settings();
+    let sys = sol();
+    let mut b = sys.body("Mars").unwrap().clone();
+    b.radius_m = 1_353_400.0;
+    b.mass_earth = 0.00358;
+    let mut air = b.air.clone().unwrap();
+    air.pressure_pa = 1.4;
+    air.temperature_k = 38.0;
+    air.molar_kg = 0.028;
+    b.air = Some(air);
+    let ship = capsule_ship();
+    let w = at_world(
+        &s.entry,
+        &s.descent,
+        &ship,
+        &b,
+        b.air.as_ref(),
+        1000.0,
+        String::new(),
+    );
+    let c = check(&w, "entry");
+    assert!(
+        c.why.last().unwrap().ends_with("descent result: crash"),
+        "{:?}",
+        c.why
+    );
+    assert!(
+        c.why
+            .iter()
+            .any(|y| y.contains("would pass over the ground")),
+        "{:?}",
+        c.why
+    );
+    assert!(!c.why[0].contains("2.0°"), "{:?}", c.why);
+    assert!(c.figures["duration_s"] < 3600.0, "{:?}", c.figures);
+}

@@ -1,0 +1,42 @@
+{
+ "format": "sse.assembly/1",
+ "id": "baikonur-2",
+ "name": "Assembly hall, site 2",
+ "about": "Where Sputnik's rocket and Gagarin's were put together, a short way by rail from the pad.",
+ "sources": {
+  "wiki-baikonur": "Wikipedia, Baikonur Cosmodrome (coordinates of its pads): https://en.wikipedia.org/wiki/Baikonur_Cosmodrome"
+ },
+ "elements": [
+  {
+   "key": "hall",
+   "part": "works-hall",
+   "placements": [
+    {
+     "from": "1957-01-01",
+     "length_m": 26.0,
+     "radius_m": 30.0,
+     "paint": "#C4C7C4"
+    }
+   ],
+   "src": "wiki-baikonur",
+   "mark": "estimated"
+  }
+ ],
+ "ways": [
+  {
+   "kind": "road",
+   "half_m": 2.5,
+   "points": [
+    [
+     19.0,
+     23.2
+    ],
+    [
+     874.9,
+     1069.1
+    ]
+   ],
+   "from": "1957-01-01"
+  }
+ ]
+}
