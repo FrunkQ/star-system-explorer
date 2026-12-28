@@ -63,8 +63,45 @@ under it:
 
 Crushing air still leads the worlds with any. Its middle world has 555 bar and 167 have over 1,000; hydrogen leads in 352 and
 nitrogen in 274. 620 of the 662 lie over more than 30 oceans: they formed about half ice, and it is their ice that brought the
-gas. Of 245 worlds with air between 0 and 100 °C, only 3 have less than 10 bar. What is not built that would thin them: nitrogen
-and hydrogen dissolving in deep seas, ammonia that stays in the sea, impacts that strip air.
+gas. Of 245 worlds with air between 0 and 100 °C, only 3 have less than 10 bar.
+
+### Why so much crushing air
+
+The same worlds with a part of what they are born with cut to a hundredth (`SURVEY_ICES`, `SURVEY_SOOT`, `SURVEY_GAS`):
+
+| Cut | Over 100 bar, not deep |
+|---|---|
+| nothing | 662 |
+| water and ices to a tenth | 479 |
+| water and ices | 419 |
+| solid carbon | 618 |
+| both | 198, of which hydrogen leads 191 |
+
+So about 70 per cent is what formation leaves a small world: ice and solid carbon together. A hundredth of the ice is still 5 to
+15 oceans on many of them.
+
+### Mild worlds
+
+3 of 2,178 have 0 to 100 °C and under 10 bar; main had none. No cut raises it. They are lost earlier: only 28 are rocky worlds of
+0.3 to 5 Earth masses in 0.3 to 1.8 of Earth's light (13 round M stars, 4 K, 8 G, 3 F or A). 9 of those are airless, 1 is mild.
+
+### Hydrogen
+
+Middle world of each group, bar, before small stars stayed harsh and after:
+
+| Earth masses | Light, Earth 1 | Caught | Made by rusting iron | Today, before | Today, after |
+|---|---|---|---|---|---|
+| 0.3 to 1 | over 1.8 | 34 | 0 | 0 | 0 |
+| 0.3 to 1 | 0.02 to 0.3 | 22 | 42 | 5 | 0 |
+| 0.3 to 1 | under 0.02 | 11 | 33 | 51 | 40 |
+| 1 to 3 | over 1.8 | 2,020 | 0 | 0 | 0 |
+| 1 to 3 | 0.3 to 1.8 | 201 | 0 | 73 | 72 |
+| 1 to 3 | 0.02 to 0.3 | 283 | 69 | 284 | 212 |
+| 1 to 3 | under 0.02 | 340 | 86 | 444 | 422 |
+
+Cold worlds keep it, as Mol Lous et al. 2022 find for 1 to 10 Earth masses beyond about 2 au. Every star's hard light used to
+fade as the Sun's does; now a star's age is read against how slowly its outer layer churns (`sse.activity.age_as_the_sun`).
+Proxima Centauri comes out 1.6 times its measured value, TRAPPIST-1 0.6 times.
 
 ## Checks
 
@@ -86,6 +123,8 @@ and hydrogen dissolving in deep seas, ammonia that stays in the sea, impacts tha
   warmth that holds (`a_sea_that_drinks_its_air_comes_to_one_warmth`: 7 of 576 seas wrong on the old code, none now).
 - **Speed**, one build, 90 worlds: 17.9 ms a world and 94 at worst before, 6.4 and 18.5 after. The list form of a block now
   runs when the block has checks and every input passes them; it used to go one place at a time.
+- **Kernel size**: 23.39 MiB, 1.61 under the limit.
+
 ## Left out, on purpose
 
 - Loss by the fastest molecules alone (Jeans), sulphur and noble gases, carbon monoxide turning to dioxide in wet air (AG5):
@@ -96,4 +135,6 @@ and hydrogen dissolving in deep seas, ammonia that stays in the sea, impacts tha
 - The kernel's "world at this date" is not yet gas by gas; frozen gases are not written as facts.
 - A world under a swollen giant reads 4,000 to 10,000 K under tens of thousands of bar of steam: that is what the steam fit
   gives at the end of its range, for the short while the star is that bright.
+- Impacts that strip air or bring it: nothing yet links a system's leftover bodies to what hits a world.
+- Ammonia in a sea does not yet lower where that sea freezes; stars have no spin history.
 - Stand-ins are in the fudge register: AG1-*, AG2-*, AG4-first-form.

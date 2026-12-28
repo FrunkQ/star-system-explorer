@@ -19,7 +19,7 @@ What it found on `main` (f0100e0b): a grown rocky world has no pressure in the k
 | AG2 loss over age: one march (`crates/sse-air`) for formation, the look ahead and the kernel. Formation's `xuv_fluence` and `sse.atmosphere.envelope_loss`, `atmos.rs` `escape_flux` and the oxygen block's own 2.5e13 are gone (same log). Core golden lane | built 27 Dec 2026 |
 | AG3 volcanoes and decay gases through time | accepted; needs HF4b.2 and HF7.1 on main |
 | AG3b great eruptions as a stream, so short carbon dioxide spikes appear (added on Alex's question, 1 Dec 2026 13:23 UTC) | accepted |
-| AG4 rock's take of carbon dioxide and oxygen, lost seas, runaways | first form built 27 Dec 2026 (rain on land, buried crust gives it back; same log); left: the sea floor, drowned worlds, carbon dioxide in the sea, oxygen, catalogued worlds' rock |
+| AG4 rock's take of carbon dioxide and oxygen, lost seas, runaways | first form built 27 Dec 2026 (rain on land, buried crust gives it back; same log); gas dissolved in seas built 28 Dec 2026; left: the sea floor, drowned worlds, oxygen, catalogued worlds' rock |
 | AG5 sunlight chemistry by lifetime; closes F-ATMOS | accepted |
 | AG6 life's oxygen and methane onto the store | accepted; after L2-feed lands |
 | AG7 dated sources and events, `built.gas` (MG8's air side) | accepted; needs ER3 |
