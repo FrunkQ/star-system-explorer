@@ -78,7 +78,8 @@ impl Sum<'_> {
     pub(crate) fn weathered(&self, t: f64, dt: f64, h: &Held) -> Result<Held, String> {
         let all = h.all_of(CO2) + h.rock + h.mantle;
         let heat = self.sky.ground_heat(t);
-        if all <= 0.0 || heat <= 0.0 {
+        // A world that is all metal has no rock to trade with.
+        if all <= 0.0 || heat <= 0.0 || self.world.mantle_kg <= 0.0 {
             return Ok(*h);
         }
         let (laws, g, light) = (laws()?, gases()?, self.sky.light(t)?);

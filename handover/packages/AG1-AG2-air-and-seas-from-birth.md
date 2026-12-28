@@ -140,6 +140,30 @@ takes, and nothing carries carbon on down into the mantle, as Earth's sinking pl
 
 Mars's air comes back out of its rock after the first is lost, and nothing then takes it: the same crust.
 
+### The same twins with carbon in the mantle (28 Dec 2026)
+
+Six causes were added, each from published work, none set to fit: carbon frozen into the rock at birth; plates that carry it
+down where a world's own heat, sea and mass let plates move, and a still lid where they do not; sea floor that takes up carbon;
+melt that carries only what the rock's oxygen allows; starlight that splits water, which burns carbon monoxide; and less nitrogen
+in a dry world's building blocks. 50 histories each, at today's age and the planet's own reflectivity:
+
+| Twin | Pressure, bar (least, middle, most) | Warmth, K | Sea | Against the real one |
+|---|---|---|---|---|
+| Earth | 1.29, 127, 974 | 290 to 1,170 | liquid in 47 | 19 of 50 at 1.3 to 5 bar and 290 to 350 K with a sea; none before |
+| Venus | 24, 327, 785 | 416 to 1,060 | none | 92 bar and 737 K are inside, near the low end: 4 of 50 at or under 92 |
+| Mars | 0.75, 1.12, 1.89 | 248 to 268 | frozen | about 0.006 bar: far too thick |
+
+- Hot Earths stay hot. Foley's plates slow as the ground warms, and sea floor can only take what new basalt there is, so a thick
+  start is not always drawn down. He finds the same.
+- Venus was given Earth's range of carbon.
+- **Mars erupts for too long.** Its air is stripped to about 0.02 bar by 0.5 billion years, then volcanoes give back about 0.3
+  bar by 1 billion years and 0.8 more since. Published models of Mars (Morschhauser et al. 2011, as quoted by Amerstorfer et al.
+  2019, arXiv 1911.02796) give about 0.75 bar before 4.1 billion years ago, when sunlight strips it, 0.25 bar up to 3.7, and 0.02
+  up to 2. Here lava carries a fixed tenth of the heat at every age (`sse.atmosphere.carbonate_return`, `lava_share`), a stand-in
+  its own source line owns up to. The cause to put right is a lid that thickens until rock under it no longer melts: package AG3.
+
+**A check on thick air:** Venus with its measured air and reflectivity (0.76) comes out at 734 K; about 735 is measured.
+
 ## Worlds from a pack, by hand or from SSE3
 
 The Solar System and SSE3's fifteen example saves, opened before and after: 715 bodies, 164 with a stated air. **No stated fact

@@ -250,7 +250,7 @@ fn wet_rock_swallows_a_sky_and_dry_rock_does_not() {
 #[test]
 fn a_still_lid_buries_no_carbon_and_a_rusted_mantle_gives_up_more() {
     let k = place_of("co2");
-    // A tenth of the heat-loving size: its crust is too stiff to break.
+    // A tenth of Earth's mass: too small for plates.
     let small = |redox: f64| {
         aged(0.0, 1.0, |w| {
             w.radius_m *= 0.5;
@@ -282,6 +282,13 @@ fn a_wet_sky_burns_its_monoxide() {
     };
     assert_eq!(left(1.0), 0.0);
     assert!(left(0.0) > 4.0e19);
+}
+
+/// A world that is all metal has no rock for its sea and air to wear.
+#[test]
+fn a_metal_world_trades_nothing_with_rock() {
+    let (_, h) = aged(1.0, 1.0, |w| w.mantle_kg = 0.0);
+    assert!(h.rock == 0.0 && h.mantle == 0.0 && h.all_of(place_of("co2")) > 0.9 * 5.0e19);
 }
 
 /// Far out, a world's gases lie frozen on it; brought in, they rise again.
