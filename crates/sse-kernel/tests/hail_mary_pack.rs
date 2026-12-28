@@ -289,3 +289,29 @@ fn the_two_side_by_side_turn_for_one_g() {
         assert!((g - felt(&alone[3])).abs() < 0.01, "{g}: {s}");
     }
 }
+
+/// An uncrewed ship's engines push her harder as her tanks empty, and her joints are built for that too, so her limit
+/// is never below it: the Beetle, 27 parts fuel to one of ship, takes 28 times her full push when light (VS4).
+#[test]
+fn an_uncrewed_ships_limit_covers_her_engines_when_light() {
+    let mut k = stacked();
+    let r = ask(
+        &mut k,
+        json!({"op": "ship_sums", "design": "fan.hail-mary.beetle"}),
+    );
+    let rec = &r["sums"]["record"];
+    let of = |f: &str| rec[f].as_f64().unwrap();
+    let light = of("accel_g") * of("wet_t") / of("dry_t");
+    assert!(light > 2.0 * of("accel_g"), "{rec}");
+    assert!((of("g_limit") / light - 1.0).abs() < 1e-6, "{light} {rec}");
+    // And her sums say what that figure is worth: her engine mount is taken to be built for its engine.
+    let says = r["sums"]["limit_says"].as_str().unwrap();
+    assert!(
+        says.contains("13992.0 g with dry tanks and 500.3 g with full"),
+        "{says}"
+    );
+    assert!(
+        says.contains("Her engines set this, not her metal"),
+        "{says}"
+    );
+}

@@ -73,21 +73,55 @@ pub fn short_of_long(
     None
 }
 
-/// The push a build's joints are made for, g; none where it is one piece.
-pub fn frame_g(
+/// The push an uncrewed build is held to, and what sets it.
+#[derive(Clone, PartialEq, Debug)]
+pub struct FrameLimit {
+    /// What her joints are made for with the tanks dry, g: her engines push
+    /// hardest then, and her joints carry least.
+    pub g: f64,
+    /// The same with the tanks full.
+    pub full_g: f64,
+    /// Her joints are only taken to be built for her own engines: no figure of
+    /// how strong the metal is sets this.
+    pub by_engines: bool,
+}
+
+impl FrameLimit {
+    /// In words, for the ship's sums.
+    pub fn says(&self) -> String {
+        let by = if self.by_engines {
+            "Her engines set this, not her metal: the mounts are taken to be built for the push of the engines on them."
+        } else {
+            "Her joints set this, taken to be built for her own engines and the air inside her."
+        };
+        format!(
+            "Nobody aboard, so her limit is {:.1} g with dry tanks and {:.1} g with full ones. {by} The ride up on a launcher is not counted.",
+            self.g, self.full_g
+        )
+    }
+}
+
+/// What a build's frame is made for; none where she is one piece.
+pub fn frame_limit(
     r: &Recipe,
     t: &Totals,
     palette: &Palette,
     rules: &DesignRules,
     stores: &Stores,
-) -> Option<f64> {
+) -> Option<FrameLimit> {
     let frame = breakup::Ship {
         bodies: breakup::bodies(r, palette, stores, t, &Default::default(), None),
         turns: vec![],
         outside_pa: 0.0,
     };
-    let g = frame.limits(rules.breakup.as_ref()?, None).rated_m_s2? / G0;
-    (g.is_finite() && g > 0.0).then_some(g)
+    let rules = rules.breakup.as_ref()?;
+    let full = frame.limits(rules, None).rated_m_s2?;
+    let dry = frame.rated_dry_m_s2(rules)?;
+    (dry.is_finite() && dry > 0.0).then(|| FrameLimit {
+        g: dry / G0,
+        full_g: full / G0,
+        by_engines: frame.engines_set_it(dry),
+    })
 }
 
 #[cfg(test)]

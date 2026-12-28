@@ -1170,8 +1170,8 @@ pub fn record(
     }
     let mut ship: crate::Ship = serde_json::from_value(v).expect("a ship record");
     if r.crew == Some(0) {
-        if let Some(g) = crate::endurance::frame_g(r, t, palette, rules, stores) {
-            ship.g_limit = g;
+        if let Some(f) = crate::endurance::frame_limit(r, t, palette, rules, stores) {
+            ship.g_limit = f.g;
         }
     }
     // Asked last: the push she is flown at is held to the limit above.

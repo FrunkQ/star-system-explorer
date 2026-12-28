@@ -170,6 +170,14 @@ pub(crate) fn answer(
         .as_ref()
         .filter(|_| ship.accel_g > 0.0)
         .and_then(|t| sse_nav::endurance::short_of_long(&ship, t, &parts.rules, &stores));
+    // What holds a build with nobody aboard, where that is not a crew (VS4).
+    let limit_says = match (&totals, &recipe) {
+        (Some(t), Some(r)) if r.crew == Some(0) => {
+            sse_nav::endurance::frame_limit(r, t, &parts.palette, &parts.rules, &stores)
+                .map(|f| f.says())
+        }
+        _ => None,
+    };
     let mut ship = ship;
     if let Some(k) = a.aboard {
         k.onto_ship(&mut ship);
@@ -202,6 +210,9 @@ pub(crate) fn answer(
     });
     if let Some(why) = short_burns {
         out["short_burns"] = why.into();
+    }
+    if let Some(says) = limit_says {
+        out["limit_says"] = says.into();
     }
     if !ship.sensors.is_empty() {
         let (list, bands) = sensors_of(&ship.sensors, &parts.sensor_kinds);

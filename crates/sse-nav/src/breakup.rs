@@ -649,10 +649,17 @@ impl Ship {
             .collect()
     }
 
-    fn joint(&self, key: &str, of: &BTreeSet<&str>, strength_n: f64, push: f64) -> Option<Joint> {
+    fn joint(
+        &self,
+        key: &str,
+        of: &BTreeSet<&str>,
+        strength_n: f64,
+        push: f64,
+        full: f64,
+    ) -> Option<Joint> {
         let b = self.body(key)?;
         let on = self.body(b.on.as_deref()?)?;
-        let c = self.carries(key, of, 1.0)?;
+        let c = self.carries(key, of, full)?;
         let load = |a: f64| {
             let [n] = run(
                 JOINT_LOAD,
@@ -695,13 +702,16 @@ impl Ship {
         let mut joints: Vec<Joint> = self
             .strengths(rules)
             .iter()
-            .filter_map(|(k, f)| self.joint(k, &of, *f, push))
+            .filter_map(|(k, f)| self.joint(k, &of, *f, push, 1.0))
             .collect();
         joints.sort_by(|a, b| b.share.total_cmp(&a.share).then(a.key.cmp(&b.key)));
         let first = |f: f64| {
             joints
                 .iter()
-                .filter_map(|j| self.joint(&j.key, &of, j.strength_n / f, push)?.breaks_m_s2)
+                .filter_map(|j| {
+                    self.joint(&j.key, &of, j.strength_n / f, push, 1.0)?
+                        .breaks_m_s2
+                })
                 .reduce(f64::min)
         };
         Limits {
@@ -711,6 +721,25 @@ impl Ship {
             breaks_m_s2: first(1.0),
             joints,
         }
+    }
+
+    /// The most its makers say it may be pushed with its tanks dry, m/s²: its joints then carry less.
+    pub fn rated_dry_m_s2(&self, rules: &Rules) -> Option<f64> {
+        let of = self.all();
+        self.strengths(rules)
+            .iter()
+            .filter_map(|(k, f)| {
+                self.joint(k, &of, f / rules.breaking_factor, 0.0, 0.0)?
+                    .breaks_m_s2
+            })
+            .reduce(f64::min)
+    }
+
+    /// Are its joints sized by its own engines, not by something stronger, with the tanks dry? The push that says so is
+    /// the rated one.
+    pub fn engines_set_it(&self, rated_dry_m_s2: f64) -> bool {
+        let own = self.own_push(&self.all(), 0.0);
+        own > 0.0 && rated_dry_m_s2 <= own * (1.0 + 1.0e-6)
     }
 
     /// The pieces the ship is in with `parted` joints gone, each its parts' keys.
@@ -795,7 +824,8 @@ impl Ship {
                     0.0
                 };
                 for k in g.iter().filter(|k| !parted.contains(**k)) {
-                    let Some(j) = strength.get(*k).and_then(|f| self.joint(k, &g, *f, a)) else {
+                    let Some(j) = strength.get(*k).and_then(|f| self.joint(k, &g, *f, a, 1.0))
+                    else {
                         continue;
                     };
                     if next.as_ref().is_none_or(|(s, _)| j.share > *s) {

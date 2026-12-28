@@ -1362,7 +1362,26 @@ fn survey_of_built_ships() {
             .filter_map(|e| Some(e.ok()?.path().join("pack.json")))
             .collect();
         all.sort();
-        packs.extend(all.iter().filter_map(|p| read(p)));
+        for path in &all {
+            let Some(mut p) = read(path) else { continue };
+            // As the bundler makes it: each file of parts the pack holds, under its path.
+            let o = &mut p["provides"]["other"];
+            let mut held = serde_json::Map::new();
+            for list in ["parts", "assemblies", "rockets"] {
+                for f in o["builds"][list].as_array().into_iter().flatten() {
+                    let f = f.as_str().unwrap();
+                    let whole = read(&path.with_file_name(f));
+                    held.insert(
+                        f.into(),
+                        whole.unwrap_or_else(|| panic!("{path:?} has no {f}")),
+                    );
+                }
+            }
+            if !held.is_empty() {
+                o["contents"] = J::Object(held);
+            }
+            packs.push(p);
+        }
     }
     let sheet = read(&root.join("packs/base-reference/pack.json")).unwrap();
     let parts: Vec<J> = packs
