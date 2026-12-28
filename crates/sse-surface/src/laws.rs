@@ -68,6 +68,24 @@ pub(crate) fn burst_count(start: f64, total: f64, efold: f64) -> Fixed {
     law("sse.crater.burst_count", &x)
 }
 
+/// A stretch of a world's history: from and to, Myr, its regime, and the
+/// heat flow at its start and its end, W/m².
+pub(crate) type Span = (f64, f64, String, f64, f64);
+
+/// The heat flow at a date, Myr, from a world's spans, by the one law for
+/// heat between two dates (`sse.heat.flow_between`, held as `law`).
+pub(crate) fn heat_at(law: &Law, spans: &[Span], t: f64) -> f64 {
+    let Some((from, to, _, then, later)) = spans.iter().find(|x| t >= x.0 && t <= x.1) else {
+        return 0.0;
+    };
+    let way = if to > from {
+        (t - from) / (to - from)
+    } else {
+        0.0
+    };
+    ask(law, &[*then, *later, way])
+}
+
 /// How tall bumps finer than a real map are, asked by the map's steepness and
 /// their width, m.
 pub(crate) fn unseen_height(f: &crate::measured::FillRule) -> Fixed {
@@ -108,6 +126,8 @@ pub(crate) struct CraterLaws {
     fading_time: Law,
     shape: Law,
     roof: Law,
+    /// Heat flow between two dates.
+    pub(crate) heat: Law,
 }
 
 impl CraterLaws {
@@ -128,6 +148,7 @@ impl CraterLaws {
             fading_time: held("sse.crater.fading_time"),
             shape: held("sse.crater.fresh_shape"),
             roof: held("sse.crater.roof_cut"),
+            heat: held("sse.heat.flow_between"),
         }
     }
 

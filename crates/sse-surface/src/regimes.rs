@@ -202,7 +202,9 @@ fn log_uniform(lo: f64, hi: f64, u: f64) -> f64 {
 }
 
 struct Clock<'a> {
-    spans: Vec<(f64, f64, String, f64, f64)>,
+    spans: Vec<crate::laws::Span>,
+    /// Heat flow between two dates.
+    heat: sse_physics::Law,
     s: &'a SurfaceSettings,
     epoch: f64,
     t_from: f64,
@@ -216,11 +218,7 @@ const CLOCK_STEPS: usize = 1024;
 
 impl Clock<'_> {
     fn heat_at(&self, t: f64) -> f64 {
-        match self.spans.iter().find(|x| t >= x.0 && t <= x.1) {
-            Some(x) if x.1 > x.0 => x.3 + (x.4 - x.3) * (t - x.0) / (x.1 - x.0),
-            Some(x) => x.3,
-            None => 0.0,
-        }
+        crate::laws::heat_at(&self.heat, &self.spans, t)
     }
 
     fn regime_at(&self, t: f64) -> &str {
@@ -440,7 +438,7 @@ pub fn regime_surface(
     );
     let end = env.timeline.last().map(|x| x.to_gyr).unwrap_or(0.0);
     let epoch = epoch_gyr.clamp(0.0, end) * 1000.0;
-    let spans: Vec<(f64, f64, String, f64, f64)> = env
+    let spans: Vec<crate::laws::Span> = env
         .timeline
         .iter()
         .map(|x| {
@@ -466,6 +464,7 @@ pub fn regime_surface(
         .fold(0.0, f64::max);
     let mut clock = Clock {
         spans,
+        heat: crate::laws::held("sse.heat.flow_between"),
         s,
         epoch,
         t_from,
@@ -535,6 +534,7 @@ pub fn regime_surface(
             continue;
         }
         let mut c = Clock {
+            heat: clock.heat.clone(),
             spans: clock.spans.clone(),
             s,
             epoch: *b,

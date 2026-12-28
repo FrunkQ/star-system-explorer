@@ -626,7 +626,7 @@ fn lava_plains_follow_the_ground() {
         );
         // The Moon's maria cover about 17% of it (Head 1976); held to within
         // a factor of two, absolutely. Mercury's smooth plains are about 27%
-        // (Denevi et al. 2013) and the fixture gives about 8%: the eruption
+        // (Denevi et al. 2013) and the fixture gives about 6%: the eruption
         // rate is the pack's rule of thumb (fudge register), not PQ7's.
         if name == "Moon" {
             assert!(

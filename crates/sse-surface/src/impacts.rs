@@ -504,7 +504,7 @@ pub struct CraterField {
     epoch: f64,
     atm_cut_km: f64,
     /// (from, to, regime, heat flow start, end): the timeline in Myr.
-    spans: Vec<(f64, f64, String, f64, f64)>,
+    spans: Vec<crate::laws::Span>,
     /// The renewals expected in each step of each span, whole: every crater
     /// older than a span lives through the same ones.
     span_renewals: Vec<Vec<f64>>,
@@ -610,11 +610,7 @@ impl CraterField {
     }
 
     fn heat_at(&self, t: f64) -> f64 {
-        match self.spans.iter().find(|x| t >= x.0 && t <= x.1) {
-            Some(x) if x.1 > x.0 => x.3 + (x.4 - x.3) * (t - x.0) / (x.1 - x.0),
-            Some(x) => x.3,
-            None => 0.0,
-        }
+        crate::laws::heat_at(&self.laws.heat, &self.spans, t)
     }
 
     /// Craters at least `d_km` across formed between t0 and t1, per km².
@@ -1100,7 +1096,7 @@ pub fn impacts(
     let g = env.gravity_m_s2.max(1e-6);
     let end = env.timeline.last().map(|x| x.to_gyr).unwrap_or(0.0);
     let epoch = epoch_gyr.clamp(0.0, end) * 1000.0;
-    let spans: Vec<(f64, f64, String, f64, f64)> = env
+    let spans: Vec<crate::laws::Span> = env
         .timeline
         .iter()
         .map(|x| {
