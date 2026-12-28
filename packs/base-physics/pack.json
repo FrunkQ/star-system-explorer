@@ -12617,6 +12617,7 @@
                   "q": 0.05,
                   "rho": 3000.0,
                   "t": 3.891542399999999e+16,
+                  "v": 8.441383036196652e-13,
                   "x": 0.1
                 }
               ],
@@ -12678,6 +12679,11 @@
                   "kind": "atmosphere.carbonate_stay",
                   "name": "how long carbon stays locked in the crust",
                   "unit": "s"
+                },
+                "v": {
+                  "kind": "heat.burial_speed",
+                  "name": "how fast erupted lava buries the surface",
+                  "unit": "m s-1"
                 }
               },
               "source": {
@@ -12701,6 +12707,10 @@
               {
                 "letter": "t",
                 "port": "stay"
+              },
+              {
+                "letter": "v",
+                "port": "burial"
               }
             ],
             "params": [
@@ -12796,19 +12806,23 @@
               "examples": [
                 {
                   "c": 0.001,
+                  "d": 0.0,
                   "fc": 0.9,
                   "fm": 0.3,
-                  "m": 6.145360735957328e+19,
+                  "m": 9.874383388144935e+18,
+                  "nb": 0.023,
                   "nc": 0.085,
-                  "nw": 0.0062,
-                  "w": 0.001
+                  "nd": 0.035,
+                  "r": 1.0,
+                  "w": 0.001,
+                  "wc": 0.1
                 }
               ],
               "explain": {
-                "curious": "Most of the air you breathe came in as soot and dirty ice.",
-                "science": "Nitrogen arrives with a world's organics and ices. What came with the organics splits between core, mantle and air as their carbon does."
+                "curious": "Dry little worlds were ovens, and nitrogen was the first thing to boil off.",
+                "science": "Nitrogen arrives with a world's carbon and its coldest ices. Radioactive heat baked the small dry bodies that rocky worlds are made from, and most of their nitrogen left before they ever joined up."
               },
-              "formula": "m = (nc * c * (1 - fc) + nw * w) * Me * (1 - fm)",
+              "formula": "s = if r > 0 then clamp(w / (wc * r), 0, 1) else 1\nn = nb + (nc - nb) * s\nm = (n * c * (1 - fc) + nd * d) * Me * (1 - fm)",
               "inputs": {
                 "Me": {
                   "kind": "constant.M_earth",
@@ -12818,6 +12832,11 @@
                 "c": {
                   "kind": "body.mass_earths",
                   "name": "its solid carbon, in Earths",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "body.mass_earths",
+                  "name": "its frozen carbon dioxide, in Earths",
                   "unit": "1"
                 },
                 "fc": {
@@ -12830,19 +12849,34 @@
                   "name": "nitrogen that freezes into the mantle",
                   "unit": "1"
                 },
-                "nc": {
+                "nb": {
                   "kind": "model.nitrogen_per_carbon",
-                  "name": "nitrogen that comes with each kilogram of carbon",
+                  "name": "nitrogen left with each kilogram in dry ones, which baked",
                   "unit": "1"
                 },
-                "nw": {
-                  "kind": "model.nitrogen_per_water",
-                  "name": "nitrogen, as ammonia, that comes with each kilogram of ice",
+                "nc": {
+                  "kind": "model.nitrogen_per_carbon",
+                  "name": "nitrogen with each kilogram of carbon in bodies that ice kept cool",
+                  "unit": "1"
+                },
+                "nd": {
+                  "kind": "model.nitrogen_per_dioxide",
+                  "name": "nitrogen, as ammonia, with each kilogram of frozen carbon dioxide",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "body.mass_earths",
+                  "name": "its rock and metal, in Earths",
                   "unit": "1"
                 },
                 "w": {
                   "kind": "body.mass_earths",
                   "name": "its frozen water, in Earths",
+                  "unit": "1"
+                },
+                "wc": {
+                  "kind": "model.cool_water_share",
+                  "name": "water, over rock, that keeps a small body cool",
                   "unit": "1"
                 }
               },
@@ -12855,9 +12889,9 @@
                 }
               },
               "source": {
-                "doi": "10.1007/s11214-021-00825-8",
-                "text": "Lodders, K. 2021, Space Sci. Rev. 217, 44",
-                "where": "nitrogen over carbon in CI chondrites; ammonia in comets' ice near 0.8 % (Mumma and Charnley 2011)"
+                "text": "Bergin, E. A. et al. 2015, PNAS 112, 8965",
+                "url": "https://arxiv.org/abs/1507.04756",
+                "where": "table S1: 45 to 56 carbon atoms for each of nitrogen in L and LL chondrites, which baked; CI chondrites, which did not, from Lodders 2021; ammonia near 0.8 % of comets' ice (Mumma and Charnley 2011), which freezes only out where carbon dioxide does"
               }
             },
             "id": "sse.atmosphere.birth_nitrogen",
@@ -12867,8 +12901,16 @@
                 "port": "carbon"
               },
               {
+                "letter": "r",
+                "port": "rock"
+              },
+              {
                 "letter": "w",
                 "port": "water"
+              },
+              {
+                "letter": "d",
+                "port": "dioxide"
               }
             ],
             "outputs": [
@@ -12880,19 +12922,39 @@
             "params": [
               {
                 "default": 0.085,
-                "description": "nitrogen that comes with each kilogram of carbon",
+                "description": "nitrogen with each kilogram of carbon in bodies that ice kept cool",
                 "letter": "nc",
-                "param": "per_carbon",
+                "param": "per_cool_carbon",
                 "range": [
                   0,
                   1
                 ]
               },
               {
-                "default": 0.0062,
-                "description": "nitrogen, as ammonia, that comes with each kilogram of ice",
-                "letter": "nw",
-                "param": "per_water",
+                "default": 0.023,
+                "description": "nitrogen left with each kilogram in dry ones, which baked",
+                "letter": "nb",
+                "param": "per_baked_carbon",
+                "range": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "default": 0.1,
+                "description": "water, over rock, that keeps a small body cool",
+                "letter": "wc",
+                "param": "cool_water",
+                "range": [
+                  0.001,
+                  10
+                ]
+              },
+              {
+                "default": 0.035,
+                "description": "nitrogen, as ammonia, with each kilogram of frozen carbon dioxide",
+                "letter": "nd",
+                "param": "per_dioxide",
                 "range": [
                   0,
                   1
@@ -12920,11 +12982,12 @@
               }
             ],
             "references": [
+              "Bergin, E. A. et al. 2015, Tracing the ingredients for a habitable Earth from interstellar space through planet formation, PNAS 112, 8965: table S1. https://arxiv.org/abs/1507.04756",
               "Lodders, K. 2021, Relative atomic Solar System abundances, mass fractions, and atomic masses of the elements and their isotopes, Space Sci. Rev. 217, 44. doi:10.1007/s11214-021-00825-8",
               "Mumma, M. J. and Charnley, S. B. 2011, The chemical composition of comets, Annu. Rev. Astron. Astrophys. 49, 471. doi:10.1146/annurev-astro-081309-130811"
             ],
-            "shown": "M_N = (0.085 M_C (1 − 0.9) + 0.0062 M_ice)(1 − 0.3)",
-            "version": "1.0.0"
+            "shown": "M_N = (n M_C (1 − f_c) + n_d M_CO₂)(1 − f_m)",
+            "version": "1.1.0"
           },
           {
             "cost": "trivial",
@@ -13012,6 +13075,778 @@
               "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution as a function of mass and metallicity, MNRAS 315, 543. doi:10.1046/j.1365-8711.2000.03426.x"
             ],
             "shown": "Y = 0.24 + 2 Z",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 1.5,
+                  "M": 4e+24,
+                  "N": 47.58586885753892,
+                  "br": 3.523585640990445e-18,
+                  "c": 0.71,
+                  "dn": 1.3139976256850477e-16,
+                  "f": 0.5,
+                  "fd": 0.32,
+                  "g": 9.81,
+                  "h": 500.0,
+                  "mt": 2202241.0256190286,
+                  "ph": 0.1,
+                  "pm": 2270000000.0,
+                  "r": 6371000.0,
+                  "up": 1.3139976256850477e-16,
+                  "v": 1.585e-9
+                }
+              ],
+              "explain": {
+                "curious": "A sinking sea floor takes old air with it.",
+                "science": "Carbon laid down on the sea floor rides it into the mantle. Volcanoes give part of it back at once; the rest waits until its rock rises under a ridge."
+              },
+              "formula": "A = v * L * 2 * pi * r\nks = if c > 0 then A / (4 * pi * r ^ 2 * c) else 0 * A / r ^ 2\nup = f * ks\ndn = (1 - f) * ks\nbr = fd * 2 * A * pm / (g * M)\nN = A * h\nmt = ph * A * pm / g",
+              "inputs": {
+                "L": {
+                  "kind": "melt.ridge_per_circumference",
+                  "name": "spreading ridge length over the world's circumference",
+                  "unit": "1"
+                },
+                "M": {
+                  "kind": "interior.mantle_mass",
+                  "name": "mass of the mantle",
+                  "unit": "kg"
+                },
+                "c": {
+                  "kind": "surface.sea_cover",
+                  "name": "share of the world under the sea",
+                  "unit": "1"
+                },
+                "f": {
+                  "kind": "atmosphere.arc_carbon_share",
+                  "name": "share of the sinking carbon that volcanoes give straight back",
+                  "unit": "1"
+                },
+                "fd": {
+                  "kind": "atmosphere.mantle_gas_share",
+                  "name": "share of the rising rock's gas that gets out",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "gravity at the ground",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "melt.carbonated_depth",
+                  "name": "depth of new sea floor that sea water reaches",
+                  "unit": "m"
+                },
+                "ph": {
+                  "kind": "melt.zone_mean_fraction",
+                  "name": "share of the rising rock that melts",
+                  "unit": "1"
+                },
+                "pm": {
+                  "kind": "model.melting_pressure",
+                  "name": "pressure under the ridges at which the rock starts to melt",
+                  "unit": "Pa"
+                },
+                "r": {
+                  "kind": "body.radius",
+                  "name": "radius of the world",
+                  "unit": "m"
+                },
+                "v": {
+                  "kind": "heat.plate_speed",
+                  "name": "speed of the plates",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How moving plates carry carbon down and breathe it out",
+              "outputs": {
+                "N": {
+                  "kind": "melt.fresh_basalt_rate",
+                  "name": "new basalt that sea water reaches each second",
+                  "unit": "m3 s-1"
+                },
+                "br": {
+                  "kind": "atmosphere.mantle_breath_rate",
+                  "name": "share of the mantle's carbon breathed out each second",
+                  "unit": "s-1"
+                },
+                "dn": {
+                  "kind": "atmosphere.carbon_sinking_rate",
+                  "name": "share of it carried into the mantle each second",
+                  "unit": "s-1"
+                },
+                "mt": {
+                  "kind": "melt.made_mass_rate",
+                  "name": "melt made each second",
+                  "unit": "kg s-1"
+                },
+                "up": {
+                  "kind": "atmosphere.carbon_return_rate",
+                  "name": "share of the crust's carbon given back each second",
+                  "unit": "s-1"
+                }
+              },
+              "source": {
+                "text": "Foley, B. J. 2015, ApJ 812, 36",
+                "url": "https://arxiv.org/abs/1509.00427",
+                "where": "eqs. 5 and 6: the sea floor is swallowed as fast as ridges make it, half its carbon comes back through volcanoes, and rock rising under the ridges gives up a third of its own; table 2, melting from 70 km down on Earth, held here as a pressure"
+              }
+            },
+            "id": "sse.atmosphere.plate_carbon",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "speed"
+              },
+              {
+                "letter": "r",
+                "port": "radius"
+              },
+              {
+                "letter": "c",
+                "port": "sea_cover"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "M",
+                "port": "mantle"
+              },
+              {
+                "letter": "L",
+                "port": "ridges"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "up",
+                "port": "up"
+              },
+              {
+                "letter": "dn",
+                "port": "down"
+              },
+              {
+                "letter": "br",
+                "port": "breath"
+              },
+              {
+                "letter": "N",
+                "port": "fresh"
+              },
+              {
+                "letter": "mt",
+                "port": "melt"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.5,
+                "description": "share of the sinking carbon that volcanoes give straight back",
+                "letter": "f",
+                "param": "arc_share",
+                "range": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "default": 0.32,
+                "description": "share of the rising rock's gas that gets out",
+                "letter": "fd",
+                "param": "gives_up",
+                "range": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "default": 2270000000.0,
+                "description": "pressure under the ridges at which the rock starts to melt",
+                "letter": "pm",
+                "param": "melting_pressure",
+                "range": [
+                  10000000.0,
+                  100000000000.0
+                ]
+              },
+              {
+                "default": 0.1,
+                "description": "share of the rising rock that melts",
+                "letter": "ph",
+                "param": "melted",
+                "range": [
+                  0.001,
+                  1
+                ]
+              },
+              {
+                "default": 500.0,
+                "description": "depth of new sea floor that sea water reaches",
+                "letter": "h",
+                "param": "carbonated",
+                "range": [
+                  1,
+                  10000
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "radius"
+              },
+              {
+                "port": "gravity",
+                "says": "gravity"
+              },
+              {
+                "port": "mantle",
+                "says": "mantle mass"
+              }
+            ],
+            "references": [
+              "Foley, B. J. 2015, The role of plate tectonic-climate coupling and exposed land area in the development of habitable climates on rocky planets, ApJ 812, 36: eqs. 1 to 6 and 25, and table 2. https://arxiv.org/abs/1509.00427",
+              "Tajika, E. and Matsui, T. 1992, Evolution of terrestrial proto-CO2 atmosphere coupled with thermal history of the earth, EPSL 113, 251. doi:10.1016/0012-821X(92)90223-I"
+            ],
+            "shown": "sinking share = v·L / sea floor",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 4e+24,
+                  "N": 0.0,
+                  "br": 3.072267118449931e-18,
+                  "c": 0.0,
+                  "e": 0.1,
+                  "mt": 1228906.8473799725,
+                  "ph": 0.1,
+                  "r": 6052000.0,
+                  "rho": 3000.0,
+                  "v": 8.9e-13
+                }
+              ],
+              "explain": {
+                "curious": "With no plates to carry it down, carbon only ever comes up.",
+                "science": "Melt takes nearly all the carbon out of the rock it leaves. Under a still lid nothing sinks to put it back, so the mantle runs out and the air and crust keep the lot."
+              },
+              "formula": "A = 4 * pi * r ^ 2 * v\nmt = rho * A\nbr = mt / (ph * M)\nN = e * A * c",
+              "inputs": {
+                "M": {
+                  "kind": "interior.mantle_mass",
+                  "name": "mass of the mantle",
+                  "unit": "kg"
+                },
+                "c": {
+                  "kind": "surface.sea_cover",
+                  "name": "share of the world under the sea",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "model.erupted_share",
+                  "name": "share of the melt that reaches the surface",
+                  "unit": "1"
+                },
+                "ph": {
+                  "kind": "melt.zone_mean_fraction",
+                  "name": "share of the rising rock that melts, and brings all its carbon",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "body.radius",
+                  "name": "radius of the world",
+                  "unit": "m"
+                },
+                "rho": {
+                  "kind": "material.density",
+                  "name": "density of the crust",
+                  "unit": "kg m-3"
+                },
+                "v": {
+                  "kind": "heat.burial_speed",
+                  "name": "how fast erupted lava buries the surface",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How a world under one still lid breathes out its carbon",
+              "outputs": {
+                "N": {
+                  "kind": "melt.fresh_basalt_rate",
+                  "name": "new basalt that sea water reaches each second",
+                  "unit": "m3 s-1"
+                },
+                "br": {
+                  "kind": "atmosphere.mantle_breath_rate",
+                  "name": "share of the mantle's carbon breathed out each second",
+                  "unit": "s-1"
+                },
+                "mt": {
+                  "kind": "melt.made_mass_rate",
+                  "name": "melt made each second",
+                  "unit": "kg s-1"
+                }
+              },
+              "source": {
+                "text": "Foley, B. J. and Smye, A. J. 2018, Astrobiology 18, 873",
+                "url": "https://arxiv.org/abs/1712.03614",
+                "where": "eq. 24 where nearly all the carbon goes with the melt; eq. 29: only lava that reaches the surface can be weathered; the melted share is their typical one"
+              }
+            },
+            "id": "sse.atmosphere.lid_carbon",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "burial"
+              },
+              {
+                "letter": "r",
+                "port": "radius"
+              },
+              {
+                "letter": "c",
+                "port": "sea_cover"
+              },
+              {
+                "letter": "M",
+                "port": "mantle"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "br",
+                "port": "breath"
+              },
+              {
+                "letter": "N",
+                "port": "fresh"
+              },
+              {
+                "letter": "mt",
+                "port": "melt"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.1,
+                "description": "share of the rising rock that melts, and brings all its carbon",
+                "letter": "ph",
+                "param": "melted",
+                "range": [
+                  0.001,
+                  1
+                ]
+              },
+              {
+                "default": 0.1,
+                "description": "share of the melt that reaches the surface",
+                "letter": "e",
+                "param": "erupted",
+                "range": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "default": 3000.0,
+                "description": "density of the crust",
+                "letter": "rho",
+                "param": "density",
+                "range": [
+                  500,
+                  10000
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "radius"
+              },
+              {
+                "port": "mantle",
+                "says": "mantle mass"
+              }
+            ],
+            "references": [
+              "Foley, B. J. and Smye, A. J. 2018, Carbon cycling and habitability of Earth-sized stagnant lid planets, Astrobiology 18, 873: eqs. 24 and 29, and table 1. https://arxiv.org/abs/1712.03614"
+            ],
+            "shown": "breath = melt made / (melted share × mantle)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 50000.0,
+                  "N": 47.5,
+                  "N0": 47.5,
+                  "T0": 285.0,
+                  "Ts": 285.0,
+                  "mb": 0.055,
+                  "n": 0.25,
+                  "p": 33.0,
+                  "p0": 33.0,
+                  "rho": 2900.0,
+                  "w": 55455.0,
+                  "w0": 55455.0,
+                  "x": 0.3
+                }
+              ],
+              "explain": {
+                "curious": "New sea floor drinks in old air.",
+                "science": "Sea water carries carbon dioxide into fresh basalt, where it turns to carbonate. Heat and more gas speed it up, until every scrap of fresh rock is used."
+              },
+              "formula": "w = min(w0 * (N / N0) * (max(p, 0) / p0) ^ n * exp(E / R * (1 / T0 - 1 / Ts)), N * rho * x / mb)",
+              "inputs": {
+                "E": {
+                  "kind": "model.weathering_barrier",
+                  "name": "heat that the reaction must find",
+                  "unit": "J mol-1"
+                },
+                "N": {
+                  "kind": "melt.fresh_basalt_rate",
+                  "name": "new basalt that sea water reaches each second",
+                  "unit": "m3 s-1"
+                },
+                "N0": {
+                  "kind": "melt.fresh_basalt_rate",
+                  "name": "new basalt it takes it in with",
+                  "unit": "m3 s-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "the gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "T0": {
+                  "kind": "planet.surface_temperature",
+                  "name": "warmth it was measured at",
+                  "unit": "K"
+                },
+                "Ts": {
+                  "kind": "planet.surface_temperature",
+                  "name": "ground temperature",
+                  "unit": "K"
+                },
+                "mb": {
+                  "kind": "material.molar_mass",
+                  "name": "mass of that part for each mole of carbon it holds",
+                  "unit": "kg mol-1"
+                },
+                "n": {
+                  "kind": "model.acid_exponent",
+                  "name": "how it speeds with carbon dioxide",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "weather.vapour_pressure_pa",
+                  "name": "carbon dioxide's share of the air's weight",
+                  "unit": "Pa"
+                },
+                "p0": {
+                  "kind": "weather.vapour_pressure_pa",
+                  "name": "carbon dioxide it was measured under",
+                  "unit": "Pa"
+                },
+                "rho": {
+                  "kind": "material.density",
+                  "name": "density of basalt",
+                  "unit": "kg m-3"
+                },
+                "w0": {
+                  "kind": "atmosphere.seafloor_uptake",
+                  "name": "carbon dioxide Earth's sea floor takes in today",
+                  "unit": "mol s-1"
+                },
+                "x": {
+                  "kind": "melt.reactive_share",
+                  "name": "share of basalt that can hold carbon",
+                  "unit": "1"
+                }
+              },
+              "name": "How much carbon new sea floor takes in",
+              "outputs": {
+                "w": {
+                  "kind": "atmosphere.seafloor_uptake",
+                  "name": "carbon dioxide the sea floor takes in a second",
+                  "unit": "mol s-1"
+                }
+              },
+              "source": {
+                "text": "Foley, B. J. 2015, ApJ 812, 36",
+                "url": "https://arxiv.org/abs/1509.00427",
+                "where": "eqs. 30 and 31: faster under more carbon dioxide and more warmth, and never more than the new basalt can hold (after Sleep, Zahnle and Neuhoff 2001)"
+              }
+            },
+            "id": "sse.atmosphere.seafloor_uptake",
+            "inputs": [
+              {
+                "letter": "N",
+                "port": "fresh"
+              },
+              {
+                "letter": "p",
+                "port": "carbon_dioxide"
+              },
+              {
+                "letter": "Ts",
+                "port": "temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "uptake"
+              }
+            ],
+            "params": [
+              {
+                "default": 55455.0,
+                "description": "carbon dioxide Earth's sea floor takes in today",
+                "letter": "w0",
+                "param": "measured",
+                "range": [
+                  1,
+                  1000000000.0
+                ]
+              },
+              {
+                "default": 47.5,
+                "description": "new basalt it takes it in with",
+                "letter": "N0",
+                "param": "measured_fresh",
+                "range": [
+                  0.01,
+                  1000000.0
+                ]
+              },
+              {
+                "default": 33.0,
+                "description": "carbon dioxide it was measured under",
+                "letter": "p0",
+                "param": "measured_gas",
+                "range": [
+                  0.01,
+                  1000000.0
+                ]
+              },
+              {
+                "default": 285.0,
+                "description": "warmth it was measured at",
+                "letter": "T0",
+                "param": "measured_warmth",
+                "range": [
+                  200,
+                  600
+                ]
+              },
+              {
+                "default": 0.25,
+                "description": "how it speeds with carbon dioxide",
+                "letter": "n",
+                "param": "acid_exponent",
+                "range": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "default": 50000.0,
+                "description": "heat that the reaction must find",
+                "letter": "E",
+                "param": "barrier",
+                "range": [
+                  0,
+                  200000
+                ]
+              },
+              {
+                "default": 2900.0,
+                "description": "density of basalt",
+                "letter": "rho",
+                "param": "density",
+                "range": [
+                  500,
+                  10000
+                ]
+              },
+              {
+                "default": 0.3,
+                "description": "share of basalt that can hold carbon",
+                "letter": "x",
+                "param": "reactive",
+                "range": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "default": 0.055,
+                "description": "mass of that part for each mole of carbon it holds",
+                "letter": "mb",
+                "param": "molar_mass",
+                "range": [
+                  0.01,
+                  0.3
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "temperature",
+                "says": "temperature"
+              }
+            ],
+            "references": [
+              "Foley, B. J. 2015, The role of plate tectonic-climate coupling and exposed land area in the development of habitable climates on rocky planets, ApJ 812, 36: eqs. 7, 25, 30 and 31. https://arxiv.org/abs/1509.00427",
+              "Sleep, N. H., Zahnle, K. and Neuhoff, P. S. 2001, Initiation of clement surface conditions on the earliest Earth, PNAS 98, 3666. doi:10.1073/pnas.071045698",
+              "Mills, B. et al. 2014, Changing tectonic controls on the long-term carbon cycle from Mesozoic to present, Geochem. Geophys. Geosyst. 15, 4866. doi:10.1002/2014GC005530"
+            ],
+            "shown": "w = min(measured × speed-ups, all the basalt can hold)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "S": 1361.0,
+                  "S0": 1361.0,
+                  "X": 0.00455935,
+                  "f0": 1.0378e-8,
+                  "n": 0.41,
+                  "w": 1.0378e-8,
+                  "x0": 3.35e-6
+                }
+              ],
+              "explain": {
+                "curious": "Sunlight splits water, and the pieces burn a poisonous air clean.",
+                "science": "What is left of a split water molecule turns carbon monoxide into carbon dioxide. A thick sky of it lasts some tens of millions of years over a wet world, and for ever over a dry one."
+              },
+              "formula": "w = if S <= 0 or X <= 0 then 0 * f0 else f0 * (S / S0) * (X / S / x0) ^ n",
+              "inputs": {
+                "S": {
+                  "kind": "planet.insolation",
+                  "name": "starlight where the world is",
+                  "unit": "W m-2"
+                },
+                "S0": {
+                  "kind": "planet.insolation",
+                  "name": "starlight it was measured in",
+                  "unit": "W m-2"
+                },
+                "X": {
+                  "kind": "planet.xuv_flux",
+                  "name": "X-ray and far-ultraviolet light on the world",
+                  "unit": "W m-2"
+                },
+                "f0": {
+                  "kind": "atmosphere.water_split_rate",
+                  "name": "light from 170 to 185 nm that Earth gets from a quiet Sun, over its whole ball",
+                  "unit": "mol m-2 s-1"
+                },
+                "n": {
+                  "kind": "model.ultraviolet_slope",
+                  "name": "how this light grows as a star's hard light does",
+                  "unit": "1"
+                },
+                "x0": {
+                  "kind": "light.share",
+                  "name": "share of the Sun's light that is hard today",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast starlight splits water high in an air",
+              "outputs": {
+                "w": {
+                  "kind": "atmosphere.water_split_rate",
+                  "name": "water split on each square metre each second",
+                  "unit": "mol m-2 s-1"
+                }
+              },
+              "source": {
+                "text": "Zahnle, K. J. et al. 2020, Planet. Sci. J. 1, 11",
+                "url": "https://arxiv.org/abs/2001.00095",
+                "where": "table 2: 2.5e12 photons a second on each square centimetre from 170 to 185 nm, a quarter of it over the whole ball; a young Sun gave 4 times as much of it and 30 times as much of its hardest light, which sets the power 0.41"
+              }
+            },
+            "id": "sse.atmosphere.water_splits",
+            "inputs": [
+              {
+                "letter": "S",
+                "port": "light"
+              },
+              {
+                "letter": "X",
+                "port": "hard_light"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "splits"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.0378e-8,
+                "description": "light from 170 to 185 nm that Earth gets from a quiet Sun, over its whole ball",
+                "letter": "f0",
+                "param": "measured",
+                "range": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "default": 1361.0,
+                "description": "starlight it was measured in",
+                "letter": "S0",
+                "param": "measured_light",
+                "range": [
+                  1,
+                  100000
+                ]
+              },
+              {
+                "default": 3.35e-6,
+                "description": "share of the Sun's light that is hard today",
+                "letter": "x0",
+                "param": "measured_share",
+                "range": [
+                  1e-9,
+                  1
+                ]
+              },
+              {
+                "default": 0.41,
+                "description": "how this light grows as a star's hard light does",
+                "letter": "n",
+                "param": "liveliness",
+                "range": [
+                  0,
+                  1
+                ]
+              }
+            ],
+            "references": [
+              "Zahnle, K. J., Lupu, R., Catling, D. C. and Wogan, N. 2020, Creation and evolution of impact-generated reduced atmospheres of early Earth, Planet. Sci. J. 1, 11: eq. 20, table 2 and section 4.1.2. https://arxiv.org/abs/2001.00095",
+              "Kasting, J. F. 1990, Bolide impacts and the oxidation state of carbon in the Earth's early atmosphere, Orig. Life Evol. Biosph. 20, 199. doi:10.1007/BF01808105"
+            ],
+            "shown": "splits = Sun's today × brighter × livelier",
             "version": "1.0.0"
           }
         ],
@@ -19081,6 +19916,219 @@
             ],
             "shown": "E = H₀ · rel · τ · e^{-t/τ},  τ = 1.034 Myr;  kept = 1 → residual, log-linear from e_dry_start to e_dry",
             "version": "1.0.1"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "m": 1.0,
+                  "mc": 0.3,
+                  "o": 1.0,
+                  "oc": 0.05,
+                  "q": 0.038,
+                  "qc": 0.019,
+                  "y": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "Some worlds have a cracked shell that moves. Most have one that never does.",
+                "science": "Plates need heat to push them and water to weaken the rock. A dry, cool or small world keeps one still lid."
+              },
+              "formula": "y = if q >= qc and o >= oc and m >= mc then 1 else 0",
+              "inputs": {
+                "m": {
+                  "kind": "body.mass_earths",
+                  "name": "the world's mass, in Earths",
+                  "unit": "1"
+                },
+                "mc": {
+                  "kind": "body.mass_earths",
+                  "name": "mass below which the crust is too stiff to break",
+                  "unit": "1"
+                },
+                "o": {
+                  "kind": "surface.ocean_volume",
+                  "name": "how much sea it has, in Earth's oceans",
+                  "unit": "1"
+                },
+                "oc": {
+                  "kind": "surface.ocean_volume",
+                  "name": "sea that weakens a crust enough to break it",
+                  "unit": "1"
+                },
+                "q": {
+                  "kind": "interior.radiogenic_heat_flow",
+                  "name": "heat seeping out through the ground",
+                  "unit": "W m-2"
+                },
+                "qc": {
+                  "kind": "interior.radiogenic_heat_flow",
+                  "name": "heat below which the plates stop",
+                  "unit": "W m-2"
+                }
+              },
+              "name": "Whether a world's crust breaks into moving plates",
+              "outputs": {
+                "y": {
+                  "kind": "heat.plates_move",
+                  "name": "1 where the crust moves as plates, 0 where it is one still lid",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Korenaga, J. 2013, Annu. Rev. Earth Planet. Sci. 41, 117",
+                "url": "https://doi.org/10.1146/annurev-earth-050212-124208",
+                "where": "water weakens the lid so that it can break; the three limits are the ones the surface's own regimes use"
+              }
+            },
+            "id": "sse.heat.plates_move",
+            "inputs": [
+              {
+                "letter": "q",
+                "port": "heat_flow"
+              },
+              {
+                "letter": "o",
+                "port": "oceans"
+              },
+              {
+                "letter": "m",
+                "port": "mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "y",
+                "port": "plates"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.019,
+                "description": "heat below which the plates stop",
+                "letter": "qc",
+                "param": "least_heat",
+                "range": [
+                  0.001,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.05,
+                "description": "sea that weakens a crust enough to break it",
+                "letter": "oc",
+                "param": "least_sea",
+                "range": [
+                  0,
+                  10
+                ]
+              },
+              {
+                "default": 0.3,
+                "description": "mass below which the crust is too stiff to break",
+                "letter": "mc",
+                "param": "least_mass",
+                "range": [
+                  0.001,
+                  10
+                ]
+              }
+            ],
+            "references": [
+              "Korenaga, J. 2013, Initiation and evolution of plate tectonics on Earth: theories and observations, Annu. Rev. Earth Planet. Sci. 41, 117. doi:10.1146/annurev-earth-050212-124208"
+            ],
+            "shown": "plates where heat, sea and mass are enough",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Ts": 285.0,
+                  "a": 2.5537939e-9,
+                  "b": 3.4857e-12,
+                  "v": 1.5603694e-9
+                }
+              ],
+              "explain": {
+                "curious": "A hot sky can bring a world's plates to a stop.",
+                "science": "Heat lets the grains of the rock at the plates' edges grow, and coarse rock is strong rock. The plates slow, and past about 730 K they stop."
+              },
+              "formula": "v = max(a - b * Ts, 0)",
+              "inputs": {
+                "Ts": {
+                  "kind": "planet.surface_temperature",
+                  "name": "ground temperature",
+                  "unit": "K"
+                },
+                "a": {
+                  "kind": "heat.plate_speed",
+                  "name": "speed the straight line reaches at no warmth at all",
+                  "unit": "m s-1"
+                },
+                "b": {
+                  "kind": "heat.plate_slowing",
+                  "name": "how much slower for each degree warmer",
+                  "unit": "m s-1 K-1"
+                }
+              },
+              "name": "How fast plates go under a warm or a cold sky",
+              "outputs": {
+                "v": {
+                  "kind": "heat.plate_speed",
+                  "name": "speed of the plates",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Foley, B. J. 2015, ApJ 812, 36",
+                "url": "https://arxiv.org/abs/1509.00427",
+                "where": "eq. 17: 8.059 - 0.011 T, in cm a year; checked there up to about 600 K"
+              }
+            },
+            "id": "sse.heat.plate_speed_by_warmth",
+            "inputs": [
+              {
+                "letter": "Ts",
+                "port": "temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "speed"
+              }
+            ],
+            "params": [
+              {
+                "default": 2.5537939e-9,
+                "description": "speed the straight line reaches at no warmth at all",
+                "letter": "a",
+                "param": "cold_speed",
+                "range": [
+                  0,
+                  1e-6
+                ]
+              },
+              {
+                "default": 3.4857e-12,
+                "description": "how much slower for each degree warmer",
+                "letter": "b",
+                "param": "slowing",
+                "range": [
+                  0,
+                  1e-9
+                ]
+              }
+            ],
+            "references": [
+              "Foley, B. J. 2015, The role of plate tectonic-climate coupling and exposed land area in the development of habitable climates on rocky planets, ApJ 812, 36: eq. 17. https://arxiv.org/abs/1509.00427",
+              "Foley, B. J. and Bercovici, D. 2014, Scaling laws for convection with temperature-dependent viscosity and grain-damage, Geophys. J. Int. 199, 580. doi:10.1093/gji/ggu275"
+            ],
+            "shown": "v = a − b·T",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.heat",
@@ -55955,6 +57003,289 @@
             ],
             "shown": "f = 1 if P_cmb ≤ P_brg; F if P_cmb > P_ppv(T); F W otherwise;  P_ppv = p0 + s (T − t0)",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 1700.0,
+                  "a": 40.07639,
+                  "ai": 27489.0,
+                  "b": 0.0253932,
+                  "bi": 6.702,
+                  "c": 0.0002934457663549921,
+                  "ci": 0.055,
+                  "d": 0.5,
+                  "e": 5.27096e-6,
+                  "g": 0.0267,
+                  "h": 6.24763,
+                  "j": 282.56,
+                  "l": 0.119242,
+                  "mb": 1.2024,
+                  "p": 20000.0,
+                  "p2": 1000.0
+                }
+              ],
+              "explain": {
+                "curious": "A mantle short of oxygen keeps its carbon as pencil lead.",
+                "science": "In rock with little spare oxygen carbon is graphite, and hardly any of it dissolves when the rock melts. Ten times the oxygen lets ten times the carbon out. It is why Mars's volcanoes gave it so little air."
+              },
+              "formula": "k1 = a - b * T + e * T ^ 2 + g * (p - 1) / T\nk2 = 0 - h - j / T - l * (p - p2) / T\nK = 10 ^ (k1 + k2 + d + bi - ai / T + ci * (p - 1) / T)\nx = K / (1 + K)\nc = mb * x / (1 + (mb - 1) * x)",
+              "inputs": {
+                "T": {
+                  "kind": "interior.mantle_temperature",
+                  "name": "warmth of the rock as it melts",
+                  "unit": "K"
+                },
+                "a": {
+                  "kind": "model.carbon_equilibrium_a",
+                  "name": "carbon to carbon dioxide A",
+                  "unit": "1"
+                },
+                "ai": {
+                  "kind": "model.iw_buffer_a",
+                  "name": "iron-wüstite A",
+                  "unit": "K"
+                },
+                "b": {
+                  "kind": "model.carbon_equilibrium_b",
+                  "name": "carbon to carbon dioxide B",
+                  "unit": "K-1"
+                },
+                "bi": {
+                  "kind": "model.iw_buffer_b",
+                  "name": "iron-wüstite B",
+                  "unit": "1"
+                },
+                "ci": {
+                  "kind": "model.iw_buffer_c",
+                  "name": "iron-wüstite, with pressure",
+                  "unit": "K"
+                },
+                "d": {
+                  "kind": "interior.redox_iw",
+                  "name": "the mantle's oxygen fugacity against iron-wüstite",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "model.carbon_equilibrium_c",
+                  "name": "carbon to carbon dioxide C",
+                  "unit": "K-2"
+                },
+                "g": {
+                  "kind": "model.carbon_equilibrium_p",
+                  "name": "carbon to carbon dioxide, with pressure",
+                  "unit": "K"
+                },
+                "h": {
+                  "kind": "model.carbonate_equilibrium_a",
+                  "name": "carbon dioxide to carbonate A",
+                  "unit": "1"
+                },
+                "j": {
+                  "kind": "model.carbonate_equilibrium_b",
+                  "name": "carbon dioxide to carbonate B",
+                  "unit": "K"
+                },
+                "l": {
+                  "kind": "model.carbonate_equilibrium_p",
+                  "name": "carbon dioxide to carbonate, with pressure",
+                  "unit": "K"
+                },
+                "mb": {
+                  "kind": "model.carbon_dioxide_weight",
+                  "name": "mass of carbon dioxide over that of the melt, for each mole",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "model.melting_pressure_bar",
+                  "name": "pressure it melts at, in bars",
+                  "unit": "1"
+                },
+                "p2": {
+                  "kind": "model.melting_pressure_bar",
+                  "name": "pressure that is counted from, in bars",
+                  "unit": "1"
+                }
+              },
+              "name": "How much carbon molten rock can carry",
+              "outputs": {
+                "c": {
+                  "kind": "melt.carbon_held",
+                  "name": "the most carbon dioxide the melt can carry, share of its mass",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Guimond, C. M. et al. 2021, Phys. Earth Planet. Inter. 320, 106788",
+                "url": "https://arxiv.org/abs/2108.13438",
+                "where": "eqs. 3 to 6, after Holloway et al. 1992: carbon leaves graphite for the melt only as fast as there is oxygen to take it; read where rock melts under a lid, about 1700 K and 2 GPa"
+              }
+            },
+            "id": "sse.melt.carbon_held",
+            "inputs": [
+              {
+                "letter": "d",
+                "port": "redox"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "c",
+                "port": "held"
+              }
+            ],
+            "params": [
+              {
+                "default": 1700.0,
+                "description": "warmth of the rock as it melts",
+                "letter": "T",
+                "param": "temperature",
+                "range": [
+                  1000,
+                  3000
+                ]
+              },
+              {
+                "default": 20000.0,
+                "description": "pressure it melts at, in bars",
+                "letter": "p",
+                "param": "pressure",
+                "range": [
+                  1,
+                  200000
+                ]
+              },
+              {
+                "default": 27489.0,
+                "description": "iron-wüstite A",
+                "letter": "ai",
+                "param": "buffer_a",
+                "range": [
+                  10000,
+                  50000
+                ]
+              },
+              {
+                "default": 6.702,
+                "description": "iron-wüstite B",
+                "letter": "bi",
+                "param": "buffer_b",
+                "range": [
+                  0,
+                  20
+                ]
+              },
+              {
+                "default": 0.055,
+                "description": "iron-wüstite, with pressure",
+                "letter": "ci",
+                "param": "buffer_p",
+                "range": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "default": 40.07639,
+                "description": "carbon to carbon dioxide A",
+                "letter": "a",
+                "param": "first_a",
+                "range": [
+                  0,
+                  100
+                ]
+              },
+              {
+                "default": 0.0253932,
+                "description": "carbon to carbon dioxide B",
+                "letter": "b",
+                "param": "first_b",
+                "range": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "default": 5.27096e-6,
+                "description": "carbon to carbon dioxide C",
+                "letter": "e",
+                "param": "first_c",
+                "range": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "default": 0.0267,
+                "description": "carbon to carbon dioxide, with pressure",
+                "letter": "g",
+                "param": "first_p",
+                "range": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "default": 6.24763,
+                "description": "carbon dioxide to carbonate A",
+                "letter": "h",
+                "param": "second_a",
+                "range": [
+                  0,
+                  100
+                ]
+              },
+              {
+                "default": 282.56,
+                "description": "carbon dioxide to carbonate B",
+                "letter": "j",
+                "param": "second_b",
+                "range": [
+                  0,
+                  10000
+                ]
+              },
+              {
+                "default": 0.119242,
+                "description": "carbon dioxide to carbonate, with pressure",
+                "letter": "l",
+                "param": "second_p",
+                "range": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "default": 1000.0,
+                "description": "pressure that is counted from, in bars",
+                "letter": "p2",
+                "param": "second_from",
+                "range": [
+                  0,
+                  100000
+                ]
+              },
+              {
+                "default": 1.2024,
+                "description": "mass of carbon dioxide over that of the melt, for each mole",
+                "letter": "mb",
+                "param": "weight",
+                "range": [
+                  0.1,
+                  10
+                ]
+              }
+            ],
+            "references": [
+              "Guimond, C. M. et al. 2021, Low volcanic outgassing rates for a stagnant lid Archean Earth with graphite-saturated magmas, Phys. Earth Planet. Inter. 320, 106788: eqs. 3 to 6. https://arxiv.org/abs/2108.13438",
+              "Holloway, J. R., Pan, V. and Gudmundsson, G. 1992, High-pressure fluid-absent melting experiments in the presence of graphite, Eur. J. Mineral. 4, 105. doi:10.1127/ejm/4/1/0105",
+              "Frost, B. R. 1991, Introduction to oxygen fugacity and its petrologic importance, Rev. Mineral. 25, 1. doi:10.1515/9781501508684-004",
+              "Grott, M. et al. 2011, Volcanic outgassing of CO2 and H2O on Mars, EPSL 308, 391. doi:10.1016/j.epsl.2011.06.014"
+            ],
+            "shown": "carbon held ∝ oxygen fugacity",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.melt",
@@ -85059,6 +86390,34 @@
         "range": null
       },
       {
+        "description": "share of a crust's carbon given back to the air each second",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.carbon_return_rate",
+        "range": null
+      },
+      {
+        "description": "share of a crust's carbon carried into the mantle each second",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.carbon_sinking_rate",
+        "range": null
+      },
+      {
         "description": "carbon atoms per helium atom at the surface",
         "dim": [
           0,
@@ -85283,6 +86642,20 @@
         "range": null
       },
       {
+        "description": "share of the mantle's carbon breathed out each second",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.mantle_breath_rate",
+        "range": null
+      },
+      {
         "description": "total mass of the atmosphere",
         "dim": [
           0,
@@ -85493,6 +86866,20 @@
         "range": null
       },
       {
+        "description": "carbon dioxide a world's sea floor takes in each second",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "atmosphere.seafloor_uptake",
+        "range": null
+      },
+      {
         "description": "temperature of the thin air above a giant's clouds, where it stops cooling with height (K)",
         "dim": [
           0,
@@ -85644,6 +87031,20 @@
           0
         ],
         "id": "atmosphere.viscosity",
+        "range": null
+      },
+      {
+        "description": "water split by starlight on each square metre each second",
+        "dim": [
+          -2,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "atmosphere.water_split_rate",
         "range": null
       },
       {
@@ -92913,6 +94314,20 @@
         "range": null
       },
       {
+        "description": "1 where a crust moves as plates, 0 where it is one still lid",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "heat.plates_move",
+        "range": null
+      },
+      {
         "description": "heat the mantle gains beyond what it loses (only a gain melts rock)",
         "dim": [
           2,
@@ -95747,6 +97162,20 @@
         "range": null
       },
       {
+        "description": "the most carbon dioxide molten rock can carry, share of its mass",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.carbon_held",
+        "range": null
+      },
+      {
         "description": "density of the crust",
         "dim": [
           -3,
@@ -95842,6 +97271,20 @@
           0
         ],
         "id": "melt.freezing_pressure",
+        "range": null
+      },
+      {
+        "description": "new basalt that sea water reaches each second",
+        "dim": [
+          3,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.fresh_basalt_rate",
         "range": null
       },
       {
@@ -96038,6 +97481,20 @@
           0
         ],
         "id": "melt.lockup_share",
+        "range": null
+      },
+      {
+        "description": "mass of rock melted each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.made_mass_rate",
         "range": null
       },
       {

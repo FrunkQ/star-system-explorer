@@ -21,6 +21,7 @@ pub type Mix = [f64; N];
 pub(crate) const H2: usize = 0;
 pub(crate) const HE: usize = 1;
 pub(crate) const CH4: usize = 2;
+pub(crate) const CO: usize = 5;
 pub(crate) const CO2: usize = 8;
 pub(crate) const OTHER: usize = N - 1;
 

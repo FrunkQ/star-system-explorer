@@ -1,13 +1,13 @@
 //! What light, wind and hydrogen take from a world's store, step by step.
 
-use crate::gases::{gases, Gases, Mix, GASES, H2, HE, N};
+use crate::gases::{gases, Gases, Mix, CO, CO2, GASES, H2, HE, N};
 use crate::warmth::{warm, Ground, Warm, Water};
 use sse_core::math as m;
 use sse_core::quantity::consts::{AU, G, JULIAN_YEAR};
 use sse_physics::{warmth, Law};
 use std::sync::Arc;
 
-const YEAR: f64 = sse_core::time::YEAR_S as f64;
+pub(crate) const YEAR: f64 = sse_core::time::YEAR_S as f64;
 
 /// A star's light where a world is, W/m2.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -45,8 +45,10 @@ pub struct Held {
     /// What of them has frozen or rained out onto the ground, or is dissolved
     /// in the sea.
     pub frost: Mix,
-    /// Carbon dioxide locked in its rock as carbonate.
+    /// Carbon dioxide locked in its crust as carbonate.
     pub rock: f64,
+    /// Carbon deep in its mantle, as the carbon dioxide it would make.
+    pub mantle: f64,
 }
 
 impl Held {
@@ -62,7 +64,7 @@ impl Held {
         self.air[gas] + self.frost[gas]
     }
     fn nothing(&self) -> bool {
-        self.water() + self.dry() + self.frost.iter().sum::<f64>() + self.rock <= 0.0
+        self.water() + self.dry() + self.frost.iter().sum::<f64>() + self.rock + self.mantle <= 0.0
     }
 }
 
@@ -88,6 +90,10 @@ pub struct World {
     pub gravity_m_s2: f64,
     /// The share of its star's light it throws back.
     pub albedo: f64,
+    /// The mass of its mantle, kg.
+    pub mantle_kg: f64,
+    /// Its oxygen fugacity against iron-wüstite, log10 units.
+    pub redox_iw: f64,
     /// What it starts with: a step moves no more than a share of this.
     pub born: Held,
     /// Work out its warmth from its own gases at every step, and with it what
@@ -118,6 +124,7 @@ struct Laws {
     lifted: Law,
     stripped: Law,
     thickness: Law,
+    splits: Law,
 }
 
 fn laws() -> Result<Arc<Laws>, String> {
@@ -130,6 +137,7 @@ fn laws() -> Result<Arc<Laws>, String> {
             lifted: sse_physics::law("sse.atmosphere.light_driven_loss")?,
             stripped: sse_physics::law("sse.atmosphere.wind_stripped")?,
             thickness: sse_physics::law("sse.early.envelope_thickness")?,
+            splits: sse_physics::law("sse.atmosphere.water_splits")?,
         }))
     });
     (*kept).clone()
@@ -153,7 +161,7 @@ pub struct Sum<'a> {
     gases: Arc<Gases>,
     /// Starlight on Earth today, W/m2: what boiling is measured against.
     earth_light: f64,
-    m_earth: f64,
+    pub(crate) m_earth: f64,
     /// The starlight, over Earth's, its sea boils above.
     runaway: f64,
 }
@@ -333,11 +341,14 @@ impl<'a> Sum<'a> {
         let (most, born) = (self.care.step_share, &self.world.born);
         let lost = |k: usize| mv.shed[k] + mv.stripped[k];
         let heavy = |f: &dyn Fn(usize) -> f64| (0..N).filter(|k| *k != H2).map(f).sum::<f64>();
+        // Against all it can ever hold: its rock's carbon comes up later, and
+        // its carbon monoxide turns to hydrogen where the air is wet.
         let all = |k: usize| born.all_of(k);
+        let made = born.all_of(CO) * (self.gases.molar_kg[H2] / self.gases.molar_kg[CO]);
         mv.boiled.abs() <= most * born.water()
             && mv.leaked + mv.steam_stripped <= most * born.water()
-            && lost(H2) <= most * all(H2)
-            && heavy(&lost) <= most * heavy(&all)
+            && lost(H2) <= most * (all(H2) + made)
+            && heavy(&lost) <= most * (heavy(&all) + born.rock + born.mantle)
     }
 
     /// Take the store on from `t`, `dt` at the most: halved until no store
@@ -368,6 +379,7 @@ impl<'a> Sum<'a> {
             }
         }
         if self.world.settles {
+            held = self.burnt(0.5 * (t + to), to - t, &held)?;
             held = self.weathered(to, to - t, &held)?;
             held = self.settled(to, &held)?.0;
         }
@@ -376,6 +388,33 @@ impl<'a> Sum<'a> {
             moved: mv,
             held,
         })
+    }
+
+    /// Carbon monoxide burnt to dioxide in `dt` seconds by the water that
+    /// starlight splits high up: each molecule takes the oxygen of one of
+    /// water and leaves its hydrogen. None over a dry world.
+    fn burnt(&self, t: f64, dt: f64, h: &Held) -> Result<Held, String> {
+        let g = &self.gases;
+        let (co, water) = (h.all_of(CO) / g.molar_kg[CO], h.water() / g.water_kg_mol);
+        if co <= 0.0 || water <= 0.0 {
+            return Ok(*h);
+        }
+        let light = self.sky.light(t)?;
+        let each = self.laws.splits.run1(&[light.all, light.hard])?;
+        let mol = (each * sphere_m2(self.world.radius_m) * dt)
+            .min(co)
+            .min(water);
+        let mut n = *h;
+        // The sea gives first; its steam is what is left of the water.
+        let wet = mol * g.water_kg_mol;
+        n.sea = (h.sea - wet).max(0.0);
+        n.steam = (h.steam - (wet - h.sea).max(0.0)).max(0.0);
+        let left = 1.0 - mol / co;
+        n.air[CO] *= left;
+        n.frost[CO] *= left;
+        n.air[CO2] += mol * g.molar_kg[CO2];
+        n.air[H2] += mol * g.molar_kg[H2];
+        Ok(n)
     }
 
     /// The store with its water where its warmth puts it and its frosts down,
@@ -404,7 +443,7 @@ impl<'a> Sum<'a> {
             steam,
             air: as_sea.air,
             frost: std::array::from_fn(|k| all[k] - as_sea.air[k]),
-            rock: h.rock,
+            ..*h
         };
         Ok((held, as_sea))
     }

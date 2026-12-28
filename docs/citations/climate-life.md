@@ -36,6 +36,13 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 | `sse.atmosphere.rock_uptake` | Maher and Chamberlain 2014 | the law Graham and Pierrehumbert start from | unverified | through Graham and Pierrehumbert only |
 | `sse.atmosphere.land_runoff` | Priestley and Taylor 1972 | evaporation factor 1.26 | unverified | known value; paper not opened |
 | `sse.atmosphere.carbonate_return` | Foley and Smye 2018, arXiv 1712.03614 | eq. 20, breakdown at 835.5 K; section 2.3 | verified | read in full text; the tenth of the heat carried by lava is ours, a stand-in |
+| `sse.heat.plate_speed_by_warmth` | Foley 2015, arXiv 1509.00427 | eq. 17, plate speed against ground warmth | verified | read in full text; the law under it is Foley and Bercovici 2014, not opened |
+| `sse.heat.plates_move` | Korenaga 2013 | water weakens a lid so that it breaks | unverified | known review, not opened; the three limits are the surface pack's own |
+| `sse.atmosphere.plate_carbon` | Foley 2015, arXiv 1509.00427; Tajika and Matsui 1992 | eqs. 1 to 6 and 25, table 2: half given back at arcs, 0.32 at ridges, melting from 70 km | verified | Foley read in full text; Tajika and Matsui not opened |
+| `sse.atmosphere.lid_carbon` | Foley and Smye 2018, arXiv 1712.03614 | eqs. 24 and 29, table 1: a tenth erupts | verified | read in full text |
+| `sse.atmosphere.seafloor_uptake` | Foley 2015, arXiv 1509.00427; Sleep, Zahnle and Neuhoff 2001; Mills et al. 2014 | eqs. 7, 25, 30 and 31: 1.75e12 mol a year today | verified | Foley read in full text; the other two not opened |
+| `sse.melt.carbon_held` | Guimond et al. 2021, arXiv 2108.13438; Holloway et al. 1992; Grott et al. 2011; Frost 1991 | eqs. 3 to 6 and their constants | verified | Guimond read in full text; the older three not opened |
+| `sse.atmosphere.water_splits` | Zahnle et al. 2020, arXiv 2001.00095; Kasting 1990 | table 2: 2.5e12 photons from 170 to 185 nm, a young Sun's 4 times that | verified | Zahnle read in full text; Kasting not opened |
 | `optical.absorption` of kind `pair` on the data sheet (`scripts/pair_rows.py`) | Karman et al. 2019, HITRAN collision-induced absorption | the coefficients of eight pairs | verified | read from HITRAN's own files, 27 Dec 2026; title, volume and page checked on OpenAlex |
 | `crates/sse-air/src/tests.rs` | McKay, Pollack and Courtin 1991, doi 10.1126/science.11538492 | Titan's gases warm it by 21 K, its haze cools it by 9 | verified for the figures | from the abstract; not used to set anything |
 | `sse.climate.clear_level`, `sse.climate.held_heat_depth`, `sse.gas.black_body_glow` | Pierrehumbert 2010, Principles of Planetary Climate | radiating levels, skin temperature, slant path 1.66, grey air, Planck's law | unverified | textbook relations; book not opened |
@@ -50,7 +57,7 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 | `sse.ocean.gas_in_cool_water` | Sander 2015 | van 't Hoff form; ammonia 59.8 mol/L/atm and 4,200 K, sulphur dioxide 1.32 and 2,900 K | unverified | from memory of the compilation |
 | `sse.ocean.sea_holds_gas` | Duan and Sun 2003 | the levelling off under pressure, 4.5% of molecules | unverified | from memory of their table, within about a quarter; paper not opened |
 | `sse.ocean.sea_holds_gas` | Kite and Ford 2018, arXiv 1801.00748 | a deep sea sets how much carbon dioxide stays aloft | unverified | named for the idea; no figure taken |
-| `sse.atmosphere.birth_nitrogen` | Lodders 2021; Mumma and Charnley 2011 | nitrogen over carbon in CI chondrites; ammonia in comets' ice | unverified | known values; papers not opened |
+| `sse.atmosphere.birth_nitrogen` | Bergin et al. 2015, arXiv 1507.04756; Lodders 2021; Mumma and Charnley 2011 | table S1: C/N 45 to 56 in L and LL chondrites; nitrogen over carbon in CI chondrites; ammonia in comets' ice | verified | Bergin read in full text; the other two not opened |
 
 ## B. Box B: budget (`crates/sse-life/src/budget.rs`, `packs/base-life` `life_budget`)
 

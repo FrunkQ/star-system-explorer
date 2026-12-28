@@ -160,6 +160,8 @@ fn an_earth_loses_its_first_hydrogen_and_keeps_its_nitrogen() {
         radius_m: s::R_EARTH_MEAN,
         gravity_m_s2: s::GM_EARTH / (s::R_EARTH_MEAN * s::R_EARTH_MEAN),
         albedo: 0.3,
+        mantle_kg: 4.0e24,
+        redox_iw: 0.5,
         born,
         settles: true,
     };
@@ -196,42 +198,90 @@ impl Sky for WarmGround {
     }
 }
 
-/// Rain on bare rock takes a thick carbon dioxide sky down; a world with no
-/// sea, or drowned, or frozen keeps its own. None of it is lost.
+/// An Earth of `oceans` seas under a carbon dioxide sky, `light` Suns bright,
+/// 3.5 billion years on: what it started with and what it holds.
+fn aged(oceans: f64, light: f64, change: impl Fn(&mut World)) -> (Held, Held) {
+    let mut world = World {
+        radius_m: s::R_EARTH_MEAN,
+        gravity_m_s2: s::GM_EARTH / (s::R_EARTH_MEAN * s::R_EARTH_MEAN),
+        albedo: 0.3,
+        mantle_kg: 4.0e24,
+        redox_iw: 0.5,
+        born: Held {
+            sea: oceans * s::M_OCEAN_EARTH,
+            air: mix(&[("n2", 4.0e18), ("co2", 5.0e19)]),
+            ..Held::default()
+        },
+        settles: true,
+    };
+    change(&mut world);
+    let sky = WarmGround(Sun { a_m: AU, light });
+    let sum = Sum::new(&world, &sky, CARE).unwrap();
+    let h = sum.grown(GYR, 4.5 * GYR).unwrap();
+    (world.born, sum.settled(4.5 * GYR, &h).unwrap().0)
+}
+
+/// Wet rock takes a thick carbon dioxide sky down, on land or under a sea,
+/// and moving plates bury it in the mantle; a dry world keeps its own. None
+/// of it is lost.
 #[test]
 fn wet_rock_swallows_a_sky_and_dry_rock_does_not() {
+    let k = place_of("co2");
     let after = |oceans: f64, light: f64| {
-        let world = World {
-            radius_m: s::R_EARTH_MEAN,
-            gravity_m_s2: s::GM_EARTH / (s::R_EARTH_MEAN * s::R_EARTH_MEAN),
-            albedo: 0.3,
-            born: Held {
-                sea: oceans * s::M_OCEAN_EARTH,
-                air: mix(&[("n2", 4.0e18), ("co2", 5.0e19)]),
-                ..Held::default()
-            },
-            settles: true,
-        };
-        let sky = WarmGround(Sun { a_m: AU, light });
-        let sum = Sum::new(&world, &sky, CARE).unwrap();
-        let h = sum.grown(GYR, 4.5 * GYR).unwrap();
-        let (h, warm) = sum.settled(4.5 * GYR, &h).unwrap();
-        let k = place_of("co2");
+        let (born, h) = aged(oceans, light, |_| ());
         println!(
-            "{oceans} {light}: {:.3e} aloft, {:.3e} in rock, {:.0} K, land {:?}",
+            "{oceans} {light}: {:.3e} aloft, {:.3e} in crust, {:.3e} in mantle",
             h.all_of(k),
             h.rock,
-            warm.t_k,
-            h.sea
+            h.mantle
         );
-        assert!(h.all_of(k) + h.rock <= world.born.all_of(k) * (1.0 + 1e-9));
-        h.all_of(k) / world.born.all_of(k)
+        assert!(h.all_of(k) + h.rock + h.mantle <= born.all_of(k) * (1.0 + 1e-9));
+        h
     };
-    assert!(after(1.0, 1.0) < 0.01);
-    assert!(after(0.0, 1.0) > 0.9);
-    assert!(after(10.0, 1.0) > 0.9);
-    // In a dimmer light more of it has to stay to keep the rain falling.
-    assert!(after(1.0, 0.7) > 3.0 * after(1.0, 1.0));
+    let share = |h: &Held| h.all_of(k) / 5.0e19;
+    let one = after(1.0, 1.0);
+    assert!(share(&one) < 0.01 && one.mantle > one.rock);
+    assert!(share(&after(0.0, 1.0)) > 0.9);
+    assert!(share(&after(10.0, 1.0)) < 0.1);
+}
+
+/// Without plates nothing goes down, and what the mantle holds only comes up;
+/// one with little oxygen keeps most of it.
+#[test]
+fn a_still_lid_buries_no_carbon_and_a_rusted_mantle_gives_up_more() {
+    let k = place_of("co2");
+    // A tenth of the heat-loving size: its crust is too stiff to break.
+    let small = |redox: f64| {
+        aged(0.0, 1.0, |w| {
+            w.radius_m *= 0.5;
+            w.gravity_m_s2 *= 0.4;
+            w.mantle_kg *= 0.1;
+            w.redox_iw = redox;
+            w.born.mantle = 5.0e19;
+        })
+        .1
+    };
+    let (poor, rich) = (small(-1.0), small(2.0));
+    println!("{:.3e} {:.3e}", poor.mantle, rich.mantle);
+    assert!(poor.mantle > 0.95 * 5.0e19 && poor.mantle <= 5.0e19);
+    assert!(rich.mantle < 0.8 * poor.mantle);
+    assert!(rich.all_of(k) > poor.all_of(k));
+}
+
+/// Water split by starlight burns a carbon monoxide sky to dioxide; over a
+/// dry world it stays.
+#[test]
+fn a_wet_sky_burns_its_monoxide() {
+    let k = place_of("co");
+    let left = |oceans: f64| {
+        aged(oceans, 1.0, |w| {
+            w.born.air = mix(&[("n2", 4.0e18), ("co", 5.0e19)])
+        })
+        .1
+        .all_of(k)
+    };
+    assert_eq!(left(1.0), 0.0);
+    assert!(left(0.0) > 4.0e19);
 }
 
 /// Far out, a world's gases lie frozen on it; brought in, they rise again.
@@ -245,6 +295,8 @@ fn frost_comes_down_in_the_cold() {
         radius_m: s::R_EARTH_MEAN,
         gravity_m_s2: s::GM_EARTH / (s::R_EARTH_MEAN * s::R_EARTH_MEAN),
         albedo: 0.3,
+        mantle_kg: 4.0e24,
+        redox_iw: 0.5,
         born,
         settles: true,
     };
@@ -368,6 +420,8 @@ fn finer_steps_say_the_same() {
         radius_m: s::R_EARTH_MEAN,
         gravity_m_s2: s::GM_EARTH / (s::R_EARTH_MEAN * s::R_EARTH_MEAN),
         albedo: 0.3,
+        mantle_kg: 4.0e24,
+        redox_iw: 0.5,
         born,
         settles: false,
     };

@@ -104,6 +104,8 @@ impl WorldSpec {
             radius_m: self.radius_m,
             gravity_m_s2: self.gravity_m_s2,
             albedo: self.albedo,
+            mantle_kg: 0.0,
+            redox_iw: 0.0,
             born: Held {
                 sea: self.water_kg,
                 air,
@@ -203,7 +205,7 @@ impl Course {
             steam: mix(a.steam, b.steam),
             air: std::array::from_fn(|k| mix(a.air[k], b.air[k])),
             frost: a.frost,
-            rock: 0.0,
+            ..Held::default()
         }
     }
 }

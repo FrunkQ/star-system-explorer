@@ -393,6 +393,12 @@ fn caught(gas: f64, z: f64) -> Mix {
     air
 }
 
+/// A world's rock and metal, Earth masses.
+fn rock_and_metal(p: &Protoplanet) -> f64 {
+    let g = |grp: Group| p.by_group[GROUPS.iter().position(|x| *x == grp).expect("group")];
+    g(Group::Metal) + g(Group::Rock)
+}
+
 /// A world's air and seas as its magma ocean leaves them (AG1): the gas it
 /// caught, what it breathed out by molecules ([`WorldStart::outgas`], which
 /// keeps the hydrogen of its water and all its carbon), and its nitrogen
@@ -407,7 +413,7 @@ pub fn air_at_birth(p: &Protoplanet, w: &WorldStart, z: f64) -> Held {
     let water_mol = w.surface_water_oceans * EARTH_OCEAN_KG / mm::H2O;
     let carbon_mol = w.co2_bar * 1.0e5 * area / gravity / mm::CO2;
     // One gas using up another leaves it a rounding below nothing.
-    let [h2, h2o, co, co2, ch4] = w.outgas.map(|x| x.max(0.0));
+    let [h2, h2o, mut co, mut co2, ch4] = w.outgas.map(|x| x.max(0.0));
     let (hydrogen, carbon) = (h2 + h2o + 2.0 * ch4, co + co2 + ch4);
     let moles = if hydrogen > 0.0 {
         water_mol / hydrogen
@@ -416,6 +422,14 @@ pub fn air_at_birth(p: &Protoplanet, w: &WorldStart, z: f64) -> Held {
     } else {
         0.0
     };
+    if w.desiccated && moles > 0.0 {
+        // The steam it lost as it froze left its oxygen, which burns the
+        // carbon monoxide before anything else.
+        let lost = (g(Group::Water) * M_EARTH_KG - w.mantle_water_kg).max(0.0) / mm::H2O;
+        let burnt = co.min(lost / moles);
+        co -= burnt;
+        co2 += burnt;
+    }
     let gases = sse_air::gases().unwrap_or_else(|e| panic!("{e}"));
     for (id, share) in [("h2", h2), ("co", co), ("co2", co2), ("ch4", ch4)] {
         let k = sse_air::place_of(id);
@@ -423,11 +437,19 @@ pub fn air_at_birth(p: &Protoplanet, w: &WorldStart, z: f64) -> Held {
     }
     air[sse_air::place_of("n2")] += run(
         "sse.atmosphere.birth_nitrogen",
-        &[g(Group::Carbon), g(Group::Water)],
+        &[
+            g(Group::Carbon),
+            rock_and_metal(p),
+            g(Group::Water),
+            g(Group::Co2),
+        ],
     )[0];
+    let left = mantle_retained();
     Held {
         sea: moles * h2o * mm::H2O,
         air,
+        // The share of its carbon that froze into the mantle with it.
+        mantle: carbon_mol * mm::CO2 * left / (1.0 - left),
         ..Held::default()
     }
 }
@@ -472,6 +494,8 @@ pub fn air_now(
         radius_m,
         gravity_m_s2: gravity,
         albedo,
+        mantle_kg: rock_and_metal(p) * M_EARTH_KG * (1.0 - w.core_mass_fraction),
+        redox_iw: w.redox_iw,
         born: air_at_birth(p, w, fits.z),
         settles: true,
     };
@@ -494,7 +518,7 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
     let laws = EarlyLaws::held();
     let g = |grp: Group| p.by_group[GROUPS.iter().position(|x| *x == grp).expect("group")];
     let solids: f64 = p.by_group.iter().sum();
-    let rockmetal = g(Group::Metal) + g(Group::Rock);
+    let rockmetal = rock_and_metal(p);
     let water = g(Group::Water);
     // Core: the metal, less what water oxidises (iron into the mantle as FeO):
     // first order, a water-rich body loses up to half its core (sketch).
@@ -528,6 +552,8 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
             radius_m: ground_m,
             gravity_m_s2: G * solids * M_EARTH_KG / (ground_m * ground_m),
             albedo: YOUNG_ALBEDO,
+            mantle_kg: 0.0,
+            redox_iw: 0.0,
             born: Held {
                 air: caught(p.gas, fits.z),
                 ..Held::default()

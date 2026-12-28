@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| AG1-gases-with-no-infrared. block `sse.climate.gas_infrared_depth` | Ammonia, carbon monoxide, sulphur gases, chlorine, fluorine and phosphorus gases hold in no heat of their own; Titan's haze is not there to cool it. So Titan comes out 109 K against 94, and Erid, 29 atmospheres of ammonia, too cool for the light it gets | There are band tables here only for carbon dioxide, water, methane and the pairs | Ammonia's, carbon monoxide's and the sulphur gases' lines from HITRAN; a haze made from methane by starlight | open gap: do not tune to fit |
