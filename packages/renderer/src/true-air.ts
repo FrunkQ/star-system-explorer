@@ -12,7 +12,7 @@ import type { TrueTexture } from "./true-look.ts";
 import { groundRowsOf, readGroundOptics, withGround } from "./ground-optics.ts";
 import { liquidOf, withLiquid } from "./liquid-optics.ts";
 import { grown, type LivingReader } from "./living-look.ts";
-import { airShapeOf, type AirShape } from "./air-luts.ts";
+import { airShapeOf, TOP_H, type AirShape } from "./air-luts.ts";
 import { airFactsOf, airFromOptics, airRequest, KERNEL_GASES, type Air, type AirFacts } from "./atmosphere.ts";
 import { readGiantDetail } from "./giant-detail.ts";
 import { detailGiantOff, mixedFaceOff, trueSurfaceOff } from "./giant-detail-runner.ts";
@@ -1051,6 +1051,9 @@ async function readAirAt(k: FaceReader, system: string, body: string): Promise<{
   if (!ao.ok || !ao.airs[0]) return ao.ok ? "no optics" : ao.message;
   const air = await withGasAbsorb(k, body, facts, airFromOptics(ao.airs[0] as Parameters<typeof airFromOptics>[0], req));
   const shape = airShapeOf(air, facts.radius_m);
+  // OB1: how much of the air is above each height, for clouds that stand in it.
+  const share = air.above?.length ? air.above : Array.from({ length: Math.ceil((TOP_H * air.scale_height_m) / ABOVE_STEP_M) + 1 }, (_, i) => Math.exp((-i * ABOVE_STEP_M) / air.scale_height_m));
+  shape.above = { step_m: ABOVE_STEP_M, share };
   return { shape, pressure_bar: facts.pressure_pa / sheetUnitFactor("bar"), air };
 }
 
@@ -1143,6 +1146,26 @@ export async function readRoughFace(k: FaceReader, tiles: readonly SurfaceTile[]
 }
 
 /**
+ * OB1: a world's air for its quick first face: its gas alone, read in about a tenth of the time its weather takes, so
+ * the rim and the blue over the ground are there from the first ground and only the clouds and the haze come later.
+ * Null for a world with no air to draw, or none that can be read.
+ */
+export async function readRoughAir(k: FaceReader, system: string, body: string): Promise<AirShape | null> {
+  const r = await readAirAt(k, system, body);
+  return typeof r === "string" ? null : r.shape;
+}
+
+/**
+ * OB1: how the air over a world's cloud decks is counted. Air counted from the clouds up (`front` of the whole, below 1
+ * under Venus's decks) starts at them, so the share of it over a deck is that much larger. None where a haze hangs at a
+ * height of its own (Titan's): it is drawn over the decks, so they are not lifted out from under the air.
+ */
+export function airOverDecks(above: AirShape["above"], front: number, tiles: readonly WeatherTile[]): AirShape["above"] {
+  const hangs = tiles.some((t) => t.cells.some((c) => (c.aerosols ?? []).some((x) => x.at_bar !== undefined && x.optical_depth > 0)));
+  return above && !hangs ? { ...above, share: above.share.map((x) => x / Math.max(front, 1e-12)) } : undefined;
+}
+
+/**
  * `quick`: a giant settling makes its folds only, not the traced still (the clock is running, and a fresh face is read
  * again in a moment).
  * `first`: given a giant's face as soon as its decks are coloured, before its storms and curls are read closer (about
@@ -1176,7 +1199,10 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const gas = !read || typeof read === "string" ? read : front < 1 ? { ...read.shape, beta: thinned(read.shape.beta), ...(read.shape.absorb ? { absorb: thinned(read.shape.absorb) } : {}), ...(read.shape.absorb_bands ? { absorb_bands: read.shape.absorb_bands.map((b) => b.map((x) => x * front)) as [number[], number[], number[]] } : {}) } : read.shape;
   // Its haze in the air's shell too (PQ4), so the limb is the haze's colour, not clean air's blue.
   const haze = gas && typeof gas !== "string" && air.ok ? hazeOf(air.tiles) : undefined;
-  const shell = gas && typeof gas !== "string" ? (haze ? { ...gas, haze } : gas) : null;
+  const { above, ...seen_gas } = gas && typeof gas !== "string" ? gas : ({} as Partial<AirShape>);
+  const over = air.ok ? airOverDecks(above, front, air.tiles) : undefined;
+  const lifted = over ? { above: over } : {};
+  const shell = gas && typeof gas !== "string" ? ({ ...seen_gas, ...lifted, ...(haze ? { haze } : {}) } as AirShape) : null;
   const hazeSaid = haze ? [`Its haze is drawn in its air's rim and tints the light on its ground; it is spread up like the gas, as the weather gives no haze height yet.`] : [];
   const lagSaid = s.ok && !giantDeck ? lagWords(s.tiles) : [];
   const withGas = <T extends AirLook>(l: T): T => {
