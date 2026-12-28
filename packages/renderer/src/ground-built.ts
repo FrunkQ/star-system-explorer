@@ -16,7 +16,7 @@ import { MeshBasicNodeMaterial, type Node, LineBasicNodeMaterial } from "three/w
 import { attribute, distance, float, select, uniform, vec2, vec3 } from "three/tsl";
 import { keyedShare, type PartsPalette } from "../../ui-contract/src/index.ts";
 import { chunkLevels, floorsOf, liftOf, type Floors } from "./ground-levels.ts";
-import { settle, shipFooting } from "./lander-rest.ts";
+import { settle, shipFooting, tailFeet } from "./lander-rest.ts";
 import { domePanes } from "./works-pieces.ts";
 import { doorOf, isRoom, roomSkirt } from "./room-pieces.ts";
 import { buildPieces, frameOf, isEnvelope, placeBuild, roomAt, type BuildRecipe, type BuiltWay, type PlacedPart } from "./ship-build.ts";
@@ -84,6 +84,8 @@ export interface BuiltModel {
   floors?: { plan: Floors; of: Uint16Array; feet: { at: [number, number]; on: number }[]; posts: { at: [number, number]; on: number }[] };
   /** It is only rows of panels: nothing is trodden round it. */
   field?: boolean;
+  /** It is a ship standing on its own legs: where they stand, (y, z). */
+  feet?: [number, number][];
   /** Its ways in, (y, z), a little outside each: where a track worn to it ends. */
   doors: [number, number][];
   /** A winged craft by itself (not on its launcher): it stands on its belly, as one rolls to a stop. */
@@ -271,6 +273,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   // What sits on the ground is founded as legs are: level over the highest ground under any corner of it.
   const sat = skirts.filter((k) => !k.legs);
   const feet = [...legs, ...sat.flatMap((k) => k.o)];
+  const own = feet.length || slab ? null : tailFeet(placed, mesh.bounds[0][0]);
   return {
     positions: new Float32Array(pos),
     normals: new Float32Array(nor),
@@ -282,6 +285,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     ...(forms.length ? { formed: formedOf(forms, paint, o.forms!, albedo.hull ?? HULL) } : {}),
     ...(slab ? { slab: { radius_m: slab.part.shape.radius_m, sides: slab.part.shape.sides ?? 24, top_m: slab.x0 + slab.part.shape.length_m } } : {}),
     ...(feet.length ? { legs: { at: feet, radius_m: Math.max(...feet.map((p) => Math.hypot(...p))) } } : {}),
+    ...(own ? { feet: own } : {}),
     ...(skirts.length ? { skirts } : {}),
     ...(plan ? { floors: { plan, of: Uint16Array.from(of), posts, feet: [...posts, ...skirts.flatMap((k) => pointsOver(k.o, !k.legs).map((at) => ({ at, on: k.on ?? 0 })))] } } : {}),
     ...(tables.length && !rooms.length ? { field: true } : {}),
@@ -515,7 +519,7 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
     const bank = g.hi - g.lo > 0.05 ? bankUnder(rims, lo[0], (y, z) => land(y, z) - g.hi, t.model.doors) : null;
     return { origin: [t.at_m[0], t.at_m[1], g.hi - lo[0]], axes, foundation_m: g.hi - g.lo + 0.3, ...(bank ? { bank } : {}) };
   }
-  const rest = settle(shipFooting(t.model.mesh), len, 0, t.at_m, ground);
+  const rest = settle(shipFooting(t.model.mesh, undefined, t.model.feet), len, 0, t.at_m, ground);
   const x = norm([-rest.slope[0], -rest.slope[1], 1]);
   const z = norm(cross(x, [1, 0, 0]));
   const y = cross(z, x);

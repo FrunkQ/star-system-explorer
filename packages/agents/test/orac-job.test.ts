@@ -12,7 +12,10 @@ import { runOrac } from "../src/orac.ts";
 import type { Ask } from "../src/loop.ts";
 
 const root = new URL("../../../", import.meta.url);
-const packs = ["base-physics", "base-reference", "base-light"].map((p) => JSON.parse(readFileSync(new URL(`packs/${p}/pack.json`, root), "utf8")));
+/** The packs the app itself opens with (documents/stack.json), so a job that passes here can be done on screen. */
+const packs = (JSON.parse(readFileSync(new URL("packages/shell/src/documents/stack.json", root), "utf8")).packs as string[])
+  .filter((p) => p.includes("/base-"))
+  .map((p) => JSON.parse(readFileSync(new URL(p.replace(/\.json$/, "/pack.json"), root), "utf8")));
 const universe = JSON.parse(readFileSync(new URL("packages/shell/src/documents/kestrel.scene.json", root), "utf8")).universe;
 const FLOW = "sse.base-light.surface-colour";
 const fence = (o: unknown) => "```json\n" + JSON.stringify(o) + "\n```";

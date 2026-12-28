@@ -49,7 +49,7 @@ A giant takes its colour from its own gases. A small moon is lumpy and cratered 
 
 ### Then the ground under your feet
 
-![Standing on Mars beside a lander](docs/readme/06-ground.jpg)
+![A drop ship down on the wall of a crater on Mars](docs/readme/06-ground.jpg)
 
 ![Dawn over high mountains on a world with real measured heights](docs/readme/07-everest-dawn.jpg)
 

@@ -17,7 +17,7 @@ use crate::wear::{wear_world, WaterHistory};
 use crate::{envelope, Body, SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::Seed;
-use sse_core::math as m;
+use sse_core::{math as m, sphere};
 
 pub const SURVEY_VERSION: &str = "surface-survey-v1";
 
@@ -370,7 +370,7 @@ fn chain(
     };
     let (feat, field) = impacts(s, &e, seed, &ii, epoch_gyr)?;
     let tubes = {
-        let rain = |v: [f64; 3]| climate.precip_m_yr(m::asin(v[2].clamp(-1.0, 1.0)));
+        let rain = |v: [f64; 3]| climate.precip_m_yr(sphere::latitude(v));
         let wet = if body.oceans > 0.0 {
             (water.wet_from_gyr * 1000.0, water.wet_until_gyr * 1000.0)
         } else {
@@ -391,8 +391,9 @@ fn chain(
                 rain_m_yr: &rain,
                 wet_myr: wet,
                 plumes: plume_volcanoes(h, &w, e.reference_radius_m),
-                shield_slope_deg: m::atan(1.0 / s.impacts.volcanism.shield_aspect.max(1e-3))
-                    .to_degrees(),
+                shield_slope_deg: sphere::slope_deg(
+                    1.0 / s.impacts.volcanism.shield_aspect.max(1e-3),
+                ),
             },
         )
     };
@@ -484,6 +485,7 @@ fn chain(
 /// erupted through in the last 10 Myr that are above the sea now, grouped
 /// by plume (S2). Older plume tracks have drifted off and sunk as
 /// seamounts, whose lava erupted under water (pillows, not tubes).
+// plumbing: gathers the cells one plume erupted through into a disc.
 fn plume_volcanoes(
     h: &crate::plates::PlateHistory,
     w: &crate::wear::Wear,

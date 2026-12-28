@@ -6425,6 +6425,211 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.weather.giant_jet_wind",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "turn",
+     "letter": "s"
+    },
+    {
+     "port": "strength",
+     "letter": "U"
+    },
+    {
+     "port": "latitude",
+     "letter": "a"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "wind",
+     "letter": "u"
+    }
+   ],
+   "references": [
+    "Vasavada, A. R. and Showman, A. P. 2005, Reports on Progress in Physics 68, 1935: Jovian atmospheric dynamics, an update after Galileo and Cassini. https://ui.adsabs.harvard.edu/abs/2005RPPh...68.1935V"
+   ],
+   "shown": "u = ± U cos φ",
+   "equation": {
+    "name": "How fast each of a giant's jet streams blows",
+    "formula": "u = s * U * cos(a)",
+    "inputs": {
+     "s": {
+      "kind": "weather.jet_sign",
+      "unit": "1",
+      "name": "1 for a jet running with the spin, below 0 for one against it, as a share of full strength"
+     },
+     "U": {
+      "kind": "weather.jet_wind",
+      "unit": "m s-1",
+      "name": "the giant's strongest jet"
+     },
+     "a": {
+      "kind": "weather.jet_latitude",
+      "unit": "1",
+      "name": "how far from the equator"
+     }
+    },
+    "outputs": {
+     "u": {
+      "kind": "weather.jet_wind",
+      "unit": "m s-1",
+      "name": "the wind in this jet, eastward"
+     }
+    },
+    "source": {
+     "text": "Vasavada, A. R. and Showman, A. P. 2005, Reports on Progress in Physics 68, 1935: Jovian atmospheric dynamics, an update after Galileo and Cassini",
+     "url": "https://ui.adsabs.harvard.edu/abs/2005RPPh...68.1935V",
+     "where": "alternating jets, strongest at the equator"
+    },
+    "explain": {
+     "curious": "Jupiter's jet streams run east and west by turns, and have barely changed since people first timed them over a century ago.",
+     "science": "Alternating jets weakening as the cosine of latitude; a sketch, with westward jets at half strength."
+    },
+    "examples": [
+     {
+      "s": 1.0,
+      "U": 100.0,
+      "a": 0.5,
+      "u": 87.75825618903727
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.sketch_bands",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "spin",
+     "letter": "P"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "bands",
+     "letter": "n"
+    }
+   ],
+   "params": [
+    {
+     "param": "usual",
+     "letter": "k",
+     "default": 6,
+     "range": [
+      1,
+      50
+     ],
+     "description": "bands at the reference day; a stand-in"
+    },
+    {
+     "param": "reference_day",
+     "letter": "P0",
+     "default": 10,
+     "range": [
+      1,
+      100
+     ],
+     "description": "the reference day, hours, about Jupiter's"
+    },
+    {
+     "param": "shortest_day",
+     "letter": "z",
+     "default": 1,
+     "range": [
+      0.01,
+      100
+     ],
+     "description": "the shortest day asked about, hours"
+    },
+    {
+     "param": "fewest",
+     "letter": "lo",
+     "default": 1,
+     "range": [
+      1,
+      10
+     ],
+     "description": "the fewest"
+    },
+    {
+     "param": "most",
+     "letter": "hi",
+     "default": 20,
+     "range": [
+      1,
+      100
+     ],
+     "description": "the most"
+    }
+   ],
+   "references": [
+    "Vasavada, A. R. and Showman, A. P. 2005, Reports on Progress in Physics 68, 1935: Jovian atmospheric dynamics, an update after Galileo and Cassini. https://ui.adsabs.harvard.edu/abs/2005RPPh...68.1935V"
+   ],
+   "shown": "n = 6√(10 h/P)",
+   "equation": {
+    "name": "How many bands to sketch on a spinning giant",
+    "formula": "n = clamp(k * sqrt(P0 / max(P, z)), lo, hi)",
+    "inputs": {
+     "P": {
+      "kind": "weather.spin_hours",
+      "unit": "1",
+      "name": "how long a day lasts, in hours"
+     },
+     "k": {
+      "kind": "model.usual",
+      "unit": "1",
+      "name": "bands at the reference day"
+     },
+     "P0": {
+      "kind": "weather.spin_hours",
+      "unit": "1",
+      "name": "the reference day, hours, about Jupiter's"
+     },
+     "z": {
+      "kind": "weather.spin_hours",
+      "unit": "1",
+      "name": "the shortest day asked about, hours"
+     },
+     "lo": {
+      "kind": "model.fewest",
+      "unit": "1",
+      "name": "the fewest"
+     },
+     "hi": {
+      "kind": "model.most",
+      "unit": "1",
+      "name": "the most"
+     }
+    },
+    "outputs": {
+     "n": {
+      "kind": "weather.band_count",
+      "unit": "1",
+      "name": "how many bands to draw on each side"
+     }
+    },
+    "source": {
+     "text": "Vasavada, A. R. and Showman, A. P. 2005, Reports on Progress in Physics 68, 1935: Jovian atmospheric dynamics, an update after Galileo and Cassini",
+     "url": "https://ui.adsabs.harvard.edu/abs/2005RPPh...68.1935V",
+     "where": "faster spin makes more and narrower jets; only the quick sketch uses this, the weather counts jets by sse.climate.giant_jet_count"
+    },
+    "explain": {
+     "curious": "Jupiter spins in ten hours and wears over a dozen stripes. A slow giant would have only a few broad ones.",
+     "science": "A square root in the spin rate, held within limits. It is for the first quick picture only."
+    },
+    "examples": [
+     {
+      "P": 9.9,
+      "n": 6.030226891555273
+     }
+    ]
+   }
   }
  ]
 }

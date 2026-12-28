@@ -110,6 +110,11 @@ export function describeFact(vocab: Vocab, f: PlayerFact): FactText {
     if (f.field === "body.kind") return { state: "value", label, text: vocab.kinds?.[v] ?? v.replace(/-/g, " ") };
     return { state: "value", label, text: w.values?.[v] ?? v };
   }
+  // A craft's design and the state it stands in are read by the picture that draws it; a card says their names.
+  if (v && (f.field === "construct.design" || f.field === "construct.state")) {
+    const id = (v as { design?: unknown; state?: unknown })[f.field === "construct.design" ? "design" : "state"];
+    return { state: "value", label, text: typeof id === "string" ? id.split(".").pop()!.replace(/-/g, " ") : "of its own" };
+  }
   return { state: "value", label, text: v === null || v === undefined ? "" : JSON.stringify(v) };
 }
 

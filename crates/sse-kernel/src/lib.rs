@@ -233,6 +233,8 @@ mod ship_states;
 mod ship_sums;
 #[cfg(test)]
 mod ship_sums_tests;
+#[cfg(test)]
+mod ships_told_tests;
 mod sky;
 mod sky_deaths;
 mod sky_nebulae;
@@ -266,6 +268,8 @@ mod star_light_tests;
 mod star_weather;
 #[cfg(test)]
 mod star_weather_tests;
+#[cfg(test)]
+mod starship_to_mars_tests;
 #[cfg(test)]
 mod start_hidden_tests;
 #[cfg(test)]
@@ -1607,12 +1611,14 @@ pub(crate) fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::A
 /// The blocks the kernel adds to the library: the logic set (J2:
 /// `logic.*`, `world.*`, `chance.*`) and the code blocks of crates above
 /// the physics (CB2: the climate's stages, `sse.climate.*`; RB6c:
-/// formation's, `sse.formation.*` and `sse.secular.*`; RB6w: the weather's,
+/// formation's, `sse.formation.*` and `sse.secular.*`; RB6: the
+/// ground's shapes, `sse_surface::profiles`; RB6w: the weather's,
 /// `sse.weather.*`; ND2: light on a wire, `sse_light::blocks`).
 pub(crate) fn kernel_blocks(r: &mut sse_flow::AtomRegistry) {
     sse_logic::register(r);
     sse_climate::stages::register(r);
     sse_formation::stages::register(r);
+    sse_surface::profiles::register(r);
     sse_weather::stages::register(r);
     sse_light::blocks::register(r);
 }

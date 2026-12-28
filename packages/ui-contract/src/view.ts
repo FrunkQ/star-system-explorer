@@ -273,6 +273,8 @@ export interface ViewContext {
   adopted?(systems: readonly { system: string; title: string }[], note: string, state_hash: string): void;
   /** CT1: run a flow fresh for the world on the bench (the `run_flow` screen command). It changes nothing. */
   runFlow?(flow: string): void;
+  /** Go to the Edit desk, staying on the screen in front (the `desk` command), where what a view shows can be changed. */
+  toEdit?(): void;
   /** CT2: put a chain of the campaign's own, or a new start for one, in the draft (the `start_chain` command). */
   startChain?(a: import("./own-chains.ts").ChainAsk): void;
   /** CT4: work a world out from the start again (the `redo_world` command). */
@@ -329,6 +331,12 @@ export interface PlayerContext {
   mark?(subject: import("./player-scene.ts").PlayerSubject): Mark;
   /** The landing the table is watching now (landing.ts `LandingShow`, as the GM sent it), or null. Read it in an effect: it changes. */
   landing?(): import("./landing.ts").LandingShow | null;
+  /**
+   * The system this screen is at, set out for the picture the game master's chart draws (system-chart SystemPicture):
+   * what this seat's own kernel answers for its own audience, at the campaign's date. Null while it is being read.
+   * Absent on a sealed seat, which has no kernel, and where the page offers none: the part draws its plain picture.
+   */
+  picture?(): { ctx: ViewContext; scene: SystemScene; /** The worlds whose faces it may draw. */ faces: ReadonlySet<string>; /** The device is on its lightest settings: the plain 3D picture, not True. */ light: boolean } | null;
   /** This seat's own reads of that landing's world (granted for it alone). Absent on a sealed seat, which has no kernel. */
   ground?: import("./landing.ts").LandingGround;
   /** Which of the part's own controls the screen has on (AT13); absent: every declared control is on. Read with `controlOn`. */

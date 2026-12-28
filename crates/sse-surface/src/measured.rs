@@ -173,6 +173,7 @@ pub fn decode_level(bytes: &[u8], parent: Option<&Level>) -> Result<Level, Strin
 }
 
 /// Root mean square of a tile's residuals (steps of `quantum`) in blocks of [`BLOCK`] samples, inside the border.
+// plumbing: how rough measured heights are, by statistics.
 fn block_slope(hs: &[i32], samples: u32, quantum: i32) -> Vec<f32> {
     // Rounding to whole steps adds q²/12 to the mean square slope (two axes of a central difference); taken off.
     // The block's mean tilt is taken off too: a broad even slope (Mars's northern plains fall gently for thousands of
@@ -442,15 +443,10 @@ impl Measured {
 
     /// The finest level measured anywhere a feature reaches (`reach_rad` round a direction), and its source's spacing in
     /// metres: a feature that touches a patch is set against the patch.
-    // plumbing: which patch a circle on the sphere meets.
     pub fn finest_within(&self, d: [f64; 3], reach_rad: f64) -> (u8, f64) {
         self.patches
             .iter()
-            .filter(|p| {
-                let c = p.centre;
-                let dot = (c[0] * d[0] + c[1] * d[1] + c[2] * d[2]).clamp(-1.0, 1.0);
-                sse_core::math::acos(dot) < p.outer_rad + reach_rad
-            })
+            .filter(|p| sse_core::sphere::angle(p.centre, d) < p.outer_rad + reach_rad)
             .map(|p| (p.last, p.spacing_m))
             .fold((self.top(), self.data_spacing_m), |a, b| {
                 if b.0 > a.0 {
@@ -870,6 +866,8 @@ pub fn table() -> std::sync::Arc<GroundTable> {
 ///
 /// # Errors
 /// `Missing` while a file is not held; `Bad` when the id or a file is wrong.
+// plumbing: reads measured heights and the circles of named plains from
+// files.
 pub fn load(id: &str) -> Result<std::sync::Arc<Measured>, Need> {
     static DONE: std::sync::OnceLock<std::sync::Mutex<BTreeMap<String, std::sync::Arc<Measured>>>> =
         std::sync::OnceLock::new();

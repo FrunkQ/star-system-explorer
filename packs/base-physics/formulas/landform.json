@@ -1,0 +1,1177 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.landform",
+ "about": "What shapes the ground, how common it is and how it stands out.",
+ "atoms": [
+  {
+   "id": "sse.landform.heat_activity",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    },
+    {
+     "port": "reference_heat_flow",
+     "letter": "q0"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "activity",
+     "letter": "a"
+    }
+   ],
+   "params": [
+    {
+     "param": "power",
+     "letter": "n",
+     "default": 3,
+     "range": [
+      1,
+      6
+     ],
+     "description": "how strongly activity follows heat; a stand-in"
+    }
+   ],
+   "positive": [
+    {
+     "port": "reference_heat_flow",
+     "says": "the reference heat flow"
+    }
+   ],
+   "references": [
+    "Head, J. W. and Wilson, L. 1992, Geochimica et Cosmochimica Acta 56, 2155: lunar mare volcanism, melt rising through dykes to the low ground. doi:10.1016/0016-7037(92)90183-J"
+   ],
+   "shown": "a = min((q/q₀)³, 1)",
+   "equation": {
+    "name": "How active the ground is for the heat coming up now",
+    "formula": "a = min(max(q / q0, 0) ^ n, 1)",
+    "inputs": {
+     "q": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up through the ground now"
+     },
+     "q0": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat flow at which the ground is fully active"
+     },
+     "n": {
+      "kind": "model.power",
+      "unit": "1",
+      "name": "how strongly activity follows heat"
+     }
+    },
+    "outputs": {
+     "a": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "how much of its full cover the landform keeps, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Head, J. W. and Wilson, L. 1992, Geochimica et Cosmochimica Acta 56, 2155: lunar mare volcanism, melt rising through dykes to the low ground",
+     "doi": "10.1016/0016-7037(92)90183-J",
+     "where": "melt and warm ice reach the ground only while enough heat comes up; the cube is a stand-in"
+    },
+    "explain": {
+     "curious": "Io's plains are repainted by lava within a human lifetime because so much heat pours out of it. Cool a world a little and its landscape falls asleep.",
+     "science": "Activity follows a power of the heat flow over the reference for that kind of world."
+    },
+    "examples": [
+     {
+      "q": 0.03,
+      "q0": 0.05,
+      "a": 0.21599999999999997
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.landform.cooling_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_flow_then",
+     "letter": "q1"
+    },
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "cooled",
+     "letter": "c"
+    }
+   ],
+   "params": [
+    {
+     "param": "floor",
+     "letter": "z",
+     "default": 1e-12,
+     "range": [
+      1e-20,
+      1e-06
+     ],
+     "description": "the least heat flow, W/m²"
+    }
+   ],
+   "references": [
+    "Watters, T. R. and Nimmo, F. 2010, in Planetary Tectonics (Cambridge University Press), 15: the tectonics of Mercury, whose cliffs record its shrinking as it cooled. https://www.cambridge.org/core/product/identifier/CBO9780511691645A009/type/BOOK_PART"
+   ],
+   "shown": "c = (q₁ − q) / q₁",
+   "equation": {
+    "name": "How far a world has cooled since its crust set",
+    "formula": "c = clamp((q1 - q) / max(q1, z), 0, 1)",
+    "inputs": {
+     "q1": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up when this stage began"
+     },
+     "q": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up now"
+     },
+     "z": {
+      "kind": "model.least_heat_flow",
+      "unit": "W m-2",
+      "name": "the least heat flow, W/m²"
+     }
+    },
+    "outputs": {
+     "c": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "the share of that heat flow lost since"
+     }
+    },
+    "source": {
+     "text": "Watters, T. R. and Nimmo, F. 2010, in Planetary Tectonics (Cambridge University Press), 15: the tectonics of Mercury, whose cliffs record its shrinking as it cooled",
+     "url": "https://www.cambridge.org/core/product/identifier/CBO9780511691645A009/type/BOOK_PART",
+     "where": "a cooling world shrinks and its crust wrinkles; the straight share is a stand-in"
+    },
+    "explain": {
+     "curious": "Mercury has shrunk by kilometres as it cooled, and its crust has buckled into cliffs hundreds of kilometres long.",
+     "science": "The share of the starting heat flow lost stands in for how much the world has contracted."
+    },
+    "examples": [
+     {
+      "q1": 0.06,
+      "q": 0.02,
+      "c": 0.6666666666666666
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.landform.rift_size",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius_km",
+     "letter": "R"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "length_draw",
+     "letter": "u"
+    },
+    {
+     "port": "depth_draw",
+     "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "length_km",
+     "letter": "l"
+    },
+    {
+     "port": "width_km",
+     "letter": "w"
+    },
+    {
+     "port": "depth",
+     "letter": "d"
+    }
+   ],
+   "params": [
+    {
+     "param": "length_share",
+     "letter": "a",
+     "default": 0.6,
+     "range": [
+      0.01,
+      3
+     ],
+     "description": "typical length over the world's radius; a stand-in from Valles Marineris"
+    },
+    {
+     "param": "least_length",
+     "letter": "b",
+     "default": 0.8,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the shortest against the typical"
+    },
+    {
+     "param": "length_spread",
+     "letter": "c",
+     "default": 0.4,
+     "range": [
+      0,
+      2
+     ],
+     "description": "how much the length varies"
+    },
+    {
+     "param": "longest",
+     "letter": "m",
+     "default": 4000,
+     "range": [
+      10,
+      40000
+     ],
+     "description": "the longest, km"
+    },
+    {
+     "param": "width_share",
+     "letter": "k",
+     "default": 0.04,
+     "range": [
+      0.001,
+      1
+     ],
+     "description": "width over length"
+    },
+    {
+     "param": "least_depth",
+     "letter": "d0",
+     "default": 3000,
+     "range": [
+      100,
+      20000
+     ],
+     "description": "the shallowest, m"
+    },
+    {
+     "param": "depth_spread",
+     "letter": "d1",
+     "default": 4000,
+     "range": [
+      0,
+      20000
+     ],
+     "description": "how much the depth varies, m"
+    },
+    {
+     "param": "depth_gravity",
+     "letter": "g0",
+     "default": 3.71,
+     "range": [
+      0.1,
+      30
+     ],
+     "description": "the gravity those depths were measured under, Mars's, m/s²"
+    },
+    {
+     "param": "least_gravity",
+     "letter": "z",
+     "default": 0.1,
+     "range": [
+      1e-06,
+      1
+     ],
+     "description": "the least gravity asked about, m/s²"
+    },
+    {
+     "param": "most_deepening",
+     "letter": "n",
+     "default": 2,
+     "range": [
+      1,
+      10
+     ],
+     "description": "the most weak gravity may deepen it"
+    }
+   ],
+   "references": [
+    "McGovern, P. J. and Solomon, S. C. 1993, Journal of Geophysical Research 98, 23553: growth and support of large volcanoes on Mars. doi:10.1029/93JE03093"
+   ],
+   "shown": "L = 0.6 R (0.8 + 0.4u), at most 4000 km",
+   "equation": {
+    "name": "How long, wide and deep a rift opens beside a great volcano",
+    "formula": "l = min(a * R * (b + c * u), m)\nw = k * l\nd = (d0 + d1 * v) * min(g0 / max(g, z), n)",
+    "inputs": {
+     "R": {
+      "kind": "size.kilometres",
+      "unit": "1",
+      "name": "the world's radius, in kilometres"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the pull at the ground"
+     },
+     "u": {
+      "kind": "chance.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     },
+     "v": {
+      "kind": "chance.draw",
+      "unit": "1",
+      "name": "another number drawn evenly between 0 and 1"
+     },
+     "a": {
+      "kind": "model.length_share",
+      "unit": "1",
+      "name": "typical length over the world's radius"
+     },
+     "b": {
+      "kind": "model.least_length",
+      "unit": "1",
+      "name": "the shortest against the typical"
+     },
+     "c": {
+      "kind": "model.length_spread",
+      "unit": "1",
+      "name": "how much the length varies"
+     },
+     "m": {
+      "kind": "model.longest",
+      "unit": "1",
+      "name": "the longest, km"
+     },
+     "k": {
+      "kind": "model.width_share",
+      "unit": "1",
+      "name": "width over length"
+     },
+     "d0": {
+      "kind": "model.rift_depth",
+      "unit": "m",
+      "name": "the shallowest, m"
+     },
+     "d1": {
+      "kind": "model.rift_depth",
+      "unit": "m",
+      "name": "how much the depth varies, m"
+     },
+     "g0": {
+      "kind": "surface.reference_gravity",
+      "unit": "m s-2",
+      "name": "the gravity those depths were measured under, Mars's, m/s²"
+     },
+     "z": {
+      "kind": "model.least_gravity",
+      "unit": "m s-2",
+      "name": "the least gravity asked about, m/s²"
+     },
+     "n": {
+      "kind": "model.most_deepening",
+      "unit": "1",
+      "name": "the most weak gravity may deepen it"
+     }
+    },
+    "outputs": {
+     "l": {
+      "kind": "landform.length_km",
+      "unit": "1",
+      "name": "how long it is, in kilometres"
+     },
+     "w": {
+      "kind": "landform.length_km",
+      "unit": "1",
+      "name": "how wide it is, in kilometres"
+     },
+     "d": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "how deep it is"
+     }
+    },
+    "source": {
+     "text": "McGovern, P. J. and Solomon, S. C. 1993, Journal of Geophysical Research 98, 23553: growth and support of large volcanoes on Mars",
+     "doi": "10.1029/93JE03093",
+     "where": "large volcanoes bend and crack the plate they stand on; the sizes are read from Valles Marineris"
+    },
+    "explain": {
+     "curious": "Valles Marineris on Mars would stretch across the United States. It opened beside the weight and swelling of the Tharsis volcanoes.",
+     "science": "Sizes drawn about Valles Marineris, scaled by the world's radius and, for depth, by 1/g."
+    },
+    "examples": [
+     {
+      "R": 3390.0,
+      "g": 3.71,
+      "u": 0.5,
+      "v": 0.5,
+      "l": 2034.0,
+      "w": 81.36,
+      "d": 5000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.landform.relief_at_size",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "roughness",
+     "letter": "s"
+    },
+    {
+     "port": "size",
+     "letter": "L"
+    },
+    {
+     "port": "mapped_size",
+     "letter": "L0"
+    },
+    {
+     "port": "hurst",
+     "letter": "H"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "relief",
+     "letter": "R"
+    }
+   ],
+   "positive": [
+    {
+     "port": "mapped_size",
+     "says": "the finest scale mapped"
+    }
+   ],
+   "references": [
+    "Shepard, M. K. et al. 2001, Journal of Geophysical Research 106, 32777: the roughness of natural terrain, a planetary and remote sensing perspective. doi:10.1029/2000JE001429"
+   ],
+   "shown": "R = σ₀ (L/L₀)^H",
+   "equation": {
+    "name": "How rough the land is at a landform's own size",
+    "formula": "R = s * max(L / L0, 1) ^ H",
+    "inputs": {
+     "s": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "how rough the ground is at the finest scale mapped"
+     },
+     "L": {
+      "kind": "landform.size_m",
+      "unit": "m",
+      "name": "how wide the landform is"
+     },
+     "L0": {
+      "kind": "landform.size_m",
+      "unit": "m",
+      "name": "the finest scale mapped"
+     },
+     "H": {
+      "kind": "landform.hurst",
+      "unit": "1",
+      "name": "how roughness grows with scale, 0 to 1"
+     }
+    },
+    "outputs": {
+     "R": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "how much the land round it rises and falls over that width"
+     }
+    },
+    "source": {
+     "text": "Shepard, M. K. et al. 2001, Journal of Geophysical Research 106, 32777: the roughness of natural terrain, a planetary and remote sensing perspective",
+     "doi": "10.1029/2000JE001429",
+     "where": "the Hurst exponent of natural terrain"
+    },
+    "explain": {
+     "curious": "A ten-metre hill stands out on a salt flat and vanishes in the Alps. This is what a hill is measured against.",
+     "science": "Self-affine terrain: roughness grows as a power, the Hurst exponent, of the length it is measured over."
+    },
+    "examples": [
+     {
+      "s": 2.0,
+      "L": 1000.0,
+      "L0": 200.0,
+      "H": 0.7,
+      "R": 6.1703386272000955
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.landform.softening",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "age",
+     "letter": "t"
+    },
+    {
+     "port": "softening_time",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "sharpness",
+     "letter": "S"
+    }
+   ],
+   "params": [
+    {
+     "param": "floor",
+     "letter": "z",
+     "default": 1e-09,
+     "range": [
+      1e-15,
+      0.001
+     ],
+     "description": "the shortest softening time, million years"
+    }
+   ],
+   "references": [
+    "Fassett, C. I. and Thomson, B. J. 2014, JGR Planets 119, 2255: lunar crater degradation as topographic diffusion, about 5.5 m² per Myr. doi:10.1002/2014JE004698"
+   ],
+   "shown": "S = e^(−t/T)",
+   "equation": {
+    "name": "How much sharpness an old landform keeps",
+    "formula": "S = exp(-t / max(T, z))",
+    "inputs": {
+     "t": {
+      "kind": "surface.time_myr",
+      "unit": "1",
+      "name": "how old it is, in millions of years"
+     },
+     "T": {
+      "kind": "surface.time_myr",
+      "unit": "1",
+      "name": "how long it takes to soften by a factor of e, in millions of years"
+     },
+     "z": {
+      "kind": "model.floor",
+      "unit": "1",
+      "name": "the shortest softening time, million years"
+     }
+    },
+    "outputs": {
+     "S": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "the share of its new height it keeps"
+     }
+    },
+    "source": {
+     "text": "Fassett, C. I. and Thomson, B. J. 2014, JGR Planets 119, 2255: lunar crater degradation as topographic diffusion, about 5.5 m² per Myr",
+     "doi": "10.1002/2014JE004698",
+     "where": "topographic diffusion lowers relief with time"
+    },
+    "explain": {
+     "curious": "A fresh lava cone has crisp slopes; after a million years of rain and frost it is a rounded hill.",
+     "science": "Creep lowers relief roughly exponentially at a landform's own scale."
+    },
+    "examples": [
+     {
+      "t": 1.0,
+      "T": 2.0,
+      "S": 0.6065306597126334
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.landform.abundance_factor",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "here",
+     "letter": "v"
+    },
+    {
+     "port": "reference",
+     "letter": "v0"
+    },
+    {
+     "port": "power",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "factor",
+     "letter": "f"
+    }
+   ],
+   "positive": [
+    {
+     "port": "reference",
+     "says": "the reference value"
+    }
+   ],
+   "references": [
+    "Shepard, M. K. et al. 2001, Journal of Geophysical Research 106, 32777: the roughness of natural terrain, a planetary and remote sensing perspective. doi:10.1029/2000JE001429"
+   ],
+   "shown": "f = (v/v₀)^p",
+   "equation": {
+    "name": "How conditions make a landform common or rare",
+    "formula": "f = (v / v0) ^ p",
+    "inputs": {
+     "v": {
+      "kind": "landform.field_value",
+      "unit": "1",
+      "name": "what the ground is like here"
+     },
+     "v0": {
+      "kind": "landform.field_value",
+      "unit": "1",
+      "name": "what it is like where the landform was counted"
+     },
+     "p": {
+      "kind": "landform.abundance_power",
+      "unit": "1",
+      "name": "how strongly it matters: above 0 more makes it commoner, below 0 rarer"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "landform.abundance",
+      "unit": "1",
+      "name": "how many times commoner it is here than where it was counted"
+     }
+    },
+    "source": {
+     "text": "Shepard, M. K. et al. 2001, Journal of Geophysical Research 106, 32777: the roughness of natural terrain, a planetary and remote sensing perspective",
+     "doi": "10.1029/2000JE001429",
+     "where": "a power law of each condition; the powers are set in the landform table with their own sources"
+    },
+    "explain": {
+     "curious": "Dunes need wind and sand, gullies need slopes. The more of what it needs, the more of them you find.",
+     "science": "Each condition multiplies the counted abundance by a power of its ratio to the reference."
+    },
+    "examples": [
+     {
+      "v": 20.0,
+      "v0": 10.0,
+      "p": 1.5,
+      "f": 2.8284271247461903
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.landform.gravity_relief",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "reference_gravity",
+     "letter": "g0"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "factor",
+     "letter": "f"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_gravity",
+     "letter": "z",
+     "default": 0.1,
+     "range": [
+      1e-06,
+      1
+     ],
+     "description": "the least gravity asked about, m/s²"
+    },
+    {
+     "param": "least_factor",
+     "letter": "lo",
+     "default": 0.5,
+     "range": [
+      0.01,
+      1
+     ],
+     "description": "the lowest strong gravity may press it"
+    },
+    {
+     "param": "most_factor",
+     "letter": "hi",
+     "default": 3,
+     "range": [
+      1,
+      50
+     ],
+     "description": "the highest weak gravity may raise it"
+    }
+   ],
+   "references": [
+    "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi:10.1017/CBO9780511843877"
+   ],
+   "shown": "f = g₀/g",
+   "equation": {
+    "name": "How much higher ground can stand in weaker gravity",
+    "formula": "f = clamp(g0 / max(g, z), lo, hi)",
+    "inputs": {
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the pull at the ground"
+     },
+     "g0": {
+      "kind": "surface.reference_gravity",
+      "unit": "m s-2",
+      "name": "the pull where the heights were measured"
+     },
+     "z": {
+      "kind": "model.least_gravity",
+      "unit": "m s-2",
+      "name": "the least gravity asked about, m/s²"
+     },
+     "lo": {
+      "kind": "model.least_factor",
+      "unit": "1",
+      "name": "the lowest strong gravity may press it"
+     },
+     "hi": {
+      "kind": "model.most_factor",
+      "unit": "1",
+      "name": "the highest weak gravity may raise it"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "landform.gravity_factor",
+      "unit": "1",
+      "name": "how many times higher ground stands"
+     }
+    },
+    "source": {
+     "text": "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press",
+     "doi": "10.1017/CBO9780511843877",
+     "where": "rock of a given strength holds up a height that goes as 1/g; the limits are stand-ins"
+    },
+    "explain": {
+     "curious": "Olympus Mons on Mars is over twice as tall as Everest. Weak gravity lets the same rock hold up a far bigger pile.",
+     "science": "The stress under a mountain goes as its height times gravity, so the height its rock can bear goes as 1/g."
+    },
+    "examples": [
+     {
+      "g": 4.9,
+      "g0": 9.8,
+      "f": 2.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.landform.strength_limit",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "piled",
+     "letter": "h"
+    },
+    {
+     "port": "highest",
+     "letter": "m"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "height",
+     "letter": "z"
+    }
+   ],
+   "positive": [
+    {
+     "port": "highest",
+     "says": "the highest the rock holds"
+    }
+   ],
+   "references": [
+    "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi:10.1017/CBO9780511843877"
+   ],
+   "shown": "z = z_max tanh(h/z_max)",
+   "equation": {
+    "name": "How high piled up ground really stands",
+    "formula": "z = m * tanh(h / m)",
+    "inputs": {
+     "h": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "how high it would stand if rock never gave way"
+     },
+     "m": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "the highest this rock can hold up here"
+     }
+    },
+    "outputs": {
+     "z": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "how high it stands"
+     }
+    },
+    "source": {
+     "text": "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press",
+     "doi": "10.1017/CBO9780511843877",
+     "where": "rock flows and slumps under too great a load; the smooth form of the limit is a stand-in"
+    },
+    "explain": {
+     "curious": "Everest cannot grow for ever. Its own weight squeezes the hot rock beneath it out sideways.",
+     "science": "Relief follows the load while small and saturates at the height the rock's strength allows."
+    },
+    "examples": [
+     {
+      "h": 5000.0,
+      "m": 10000.0,
+      "z": 4621.1715726000975
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.landform.flexure_support",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    },
+    {
+     "port": "surface_temperature",
+     "letter": "T"
+    },
+    {
+     "port": "feature_size",
+     "letter": "s"
+    },
+    {
+     "port": "mantle_density",
+     "letter": "rho"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "support",
+     "letter": "C"
+    }
+   ],
+   "params": [
+    {
+     "param": "conductivity",
+     "letter": "k",
+     "default": 3,
+     "range": [
+      0.1,
+      20
+     ],
+     "description": "how well rock conducts heat, W/m/K"
+    },
+    {
+     "param": "elastic_base",
+     "letter": "Tb",
+     "default": 723.15,
+     "range": [
+      300,
+      1500
+     ],
+     "description": "how hot rock is where it stops being stiff, K"
+    },
+    {
+     "param": "thinnest",
+     "letter": "z",
+     "default": 1,
+     "range": [
+      0.001,
+      1000
+     ],
+     "description": "the thinnest stiff lid, m"
+    },
+    {
+     "param": "stiffness",
+     "letter": "E",
+     "default": 70000000000.0,
+     "range": [
+      100000000.0,
+      1000000000000.0
+     ],
+     "description": "Young's modulus of rock, Pa"
+    },
+    {
+     "param": "squash",
+     "letter": "nu",
+     "default": 0.25,
+     "range": [
+      0,
+      0.49
+     ],
+     "description": "Poisson's ratio of rock"
+    },
+    {
+     "param": "least_gravity",
+     "letter": "gz",
+     "default": 0.001,
+     "range": [
+      1e-09,
+      1
+     ],
+     "description": "the least gravity asked about, m/s²"
+    }
+   ],
+   "references": [
+    "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi:10.1017/CBO9780511843877"
+   ],
+   "shown": "C = 1 / (1 + D k⁴/(ρ g)), D = E T³/12(1−ν²)",
+   "equation": {
+    "name": "How fully the crust floats under what is piled on it",
+    "formula": "te = if q <= 0 then z else max(k * max(Tb - T, 0) / q, z)\nD = E * te * te * te / (12 * (1 - nu * nu))\nw = 2 * pi / (2 * s)\nC = if q <= 0 then 0 else 1 / (1 + D * w * w * w * w / (rho * max(g, gz)))",
+    "inputs": {
+     "q": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up through the ground"
+     },
+     "T": {
+      "kind": "climate.surface_temperature",
+      "unit": "K",
+      "name": "how warm the ground is"
+     },
+     "s": {
+      "kind": "landform.size_m",
+      "unit": "m",
+      "name": "half the wavelength of the load"
+     },
+     "rho": {
+      "kind": "material.rock_density",
+      "unit": "kg m-3",
+      "name": "how dense the mantle under the crust is"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the pull at the ground"
+     },
+     "k": {
+      "kind": "model.rock_conductivity",
+      "unit": "W m-1 K-1",
+      "name": "how well rock conducts heat, W/m/K"
+     },
+     "Tb": {
+      "kind": "model.elastic_temperature",
+      "unit": "K",
+      "name": "how hot rock is where it stops being stiff, K"
+     },
+     "z": {
+      "kind": "model.lid_thickness",
+      "unit": "m",
+      "name": "the thinnest stiff lid, m"
+     },
+     "E": {
+      "kind": "model.youngs_modulus",
+      "unit": "Pa",
+      "name": "Young's modulus of rock, Pa"
+     },
+     "nu": {
+      "kind": "model.squash",
+      "unit": "1",
+      "name": "Poisson's ratio of rock"
+     },
+     "gz": {
+      "kind": "model.least_gravity",
+      "unit": "m s-2",
+      "name": "the least gravity asked about, m/s²"
+     }
+    },
+    "outputs": {
+     "C": {
+      "kind": "landform.flexure_support",
+      "unit": "1",
+      "name": "how fully it floats, 0 for a stiff lid to 1 for a loose raft"
+     }
+    },
+    "source": {
+     "text": "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press",
+     "doi": "10.1017/CBO9780511843877",
+     "where": "equation 3.117, periodic loading of a floating elastic plate; the stiff lid ends near 450 °C"
+    },
+    "explain": {
+     "curious": "Scandinavia is still rising, ten thousand years after its ice melted. The crust floats, and slowly bobs back up.",
+     "science": "Airy flotation filtered by the bending of an elastic lid whose thickness comes from the heat flow."
+    },
+    "examples": [
+     {
+      "q": 0.065,
+      "T": 288.0,
+      "s": 200000.0,
+      "rho": 3300.0,
+      "g": 9.8,
+      "C": 0.9133328079109182
+     },
+     {
+      "q": 0.02,
+      "T": 210.0,
+      "s": 200000.0,
+      "rho": 3300.0,
+      "g": 3.71,
+      "C": 0.06617892638795489
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.landform.river_cutting",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "erodibility",
+     "letter": "k"
+    },
+    {
+     "port": "ice_factor",
+     "letter": "G"
+    },
+    {
+     "port": "ice_share",
+     "letter": "i"
+    },
+    {
+     "port": "discharge",
+     "letter": "Q"
+    },
+    {
+     "port": "power",
+     "letter": "m"
+    },
+    {
+     "port": "time",
+     "letter": "t"
+    },
+    {
+     "port": "step_length",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "cut",
+     "letter": "f"
+    }
+   ],
+   "positive": [
+    {
+     "port": "step_length",
+     "says": "the distance downstream"
+    }
+   ],
+   "references": [
+    "Whipple, K. X. and Tucker, G. E. 1999, Journal of Geophysical Research 104, 17661: dynamics of the stream-power river incision model. doi:10.1029/1999JB900120"
+   ],
+   "shown": "f = k (1 + (G−1)i) Q^m Δt / L",
+   "equation": {
+    "name": "How hard a river or glacier cuts its bed",
+    "formula": "f = k * (1 + (G - 1) * i) * Q ^ m * t / L",
+    "inputs": {
+     "k": {
+      "kind": "river.erodibility",
+      "unit": "1",
+      "name": "how easily rivers cut this rock"
+     },
+     "G": {
+      "kind": "river.ice_factor",
+      "unit": "1",
+      "name": "how many times harder ice cuts than water"
+     },
+     "i": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "the share of the time ice covers it"
+     },
+     "Q": {
+      "kind": "river.discharge",
+      "unit": "1",
+      "name": "how much water runs through, in cubic metres a year"
+     },
+     "m": {
+      "kind": "river.discharge_power",
+      "unit": "1",
+      "name": "how strongly cutting follows the water"
+     },
+     "t": {
+      "kind": "surface.time_yr",
+      "unit": "1",
+      "name": "how long it cuts, in years"
+     },
+     "L": {
+      "kind": "river.step_m",
+      "unit": "1",
+      "name": "how far it is to the next cell downstream, in metres"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "river.cut",
+      "unit": "1",
+      "name": "how hard it cuts against the drop downstream; f/(1+f) of the drop is worn away"
+     }
+    },
+    "source": {
+     "text": "Whipple, K. X. and Tucker, G. E. 1999, Journal of Geophysical Research 104, 17661: dynamics of the stream-power river incision model",
+     "doi": "10.1029/1999JB900120",
+     "where": "the stream-power law with slope to the first power, stepped implicitly downstream"
+    },
+    "explain": {
+     "curious": "The Colorado took about six million years to saw the Grand Canyon. The more water and the steeper the bed, the faster it cuts.",
+     "science": "Cutting goes as a power of discharge times slope; in one step the bed falls towards the next cell by f/(1+f) of the drop."
+    },
+    "examples": [
+     {
+      "k": 1e-06,
+      "G": 3.0,
+      "i": 0.2,
+      "Q": 10000000000.0,
+      "m": 0.5,
+      "t": 1000000.0,
+      "L": 100000.0,
+      "f": 1.4
+     }
+    ]
+   }
+  }
+ ]
+}

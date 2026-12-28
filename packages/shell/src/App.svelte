@@ -74,7 +74,7 @@
   import { partsOf } from "../../ui-contract/src/index.ts";
   import { dataViewEntries, dataViewTarget, lookEntries, screenTarget, styleTarget, symbologyTarget } from "../../agents/src/orac-looks.ts";
   import { orbitScene, voicesFromSystem, cardReachable, cardRefusal, cardsFrom, layoutsFrom, makeCard, playbookFrom, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Card, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
-  import { MOTION_STEP_S, anchorOf, axesFrom, motionWord, motionsFrom, orbitBodies, periodsFrom, phasesFrom, placesFrom, skyCalendar, universeSecondOf, withPhases, yearsToSeconds, epochSecond, seenSecond } from "../../ui-contract/src/index.ts";
+  import { anchorOf, skyCalendar, universeSecondOf, yearsToSeconds, epochSecond, seenSecond, tableClock } from "../../ui-contract/src/index.ts";
   import { compareScenes, dropWhatIf, keepWhatIf, openWhatIf } from "../../ui-contract/src/index.ts";
   import { readStarFacts, withStarFacts, type StarFacts } from "../../ui-contract/src/index.ts";
   import { AU_M, placeBodies as placePasted, withdrawBodies, copyClip, missingPacks, placeClip, primaryOf, readClip, clipWords, type Clip } from "../../ui-contract/src/index.ts";
@@ -131,6 +131,7 @@
   import { ROLLCALL_SCREENS } from "./rollcall/screens.rollcall.svelte.ts";
   import { folderRead, heldRoll, packFolder } from "./rollcall/feed.ts";
   import { ShipsFeed } from "./chart/ships-feed.svelte.ts";
+  import { OrbitsFeed } from "./chart/orbits-feed.svelte.ts";
   import Bookmarks from "./run/Bookmarks.svelte";
   import OnAir from "./run/OnAir.svelte";
   import { tablePort } from "./run/table-port.ts";
@@ -1629,32 +1630,7 @@
   // U11 part 2: every body where it is on the day being viewed, from the kernel's orbits_at (two-body Kepler, local
   // to each host). Views draw from the scene, so the phases go onto it and the chart, 3D view and sound move together.
   // A fixture scene sends its own elements, with its drawn phases as their places at the campaign's start.
-  let phases = $state<Map<string, number> | null>(null);
-  // The clock time those phases are for and each body's period, so the pictures run the bodies on between answers (CLK1).
-  let motion = $state<{ at_s: number; periods: Map<string, number> } | null>(null);
-  // And where each is in three dimensions, for shadows and eclipses in True (renderer eclipse.ts).
-  let places = $state<Map<string, [number, number, number]> | null>(null);
-  // And how fast each moves (the same reply, a minute apart): a shadow's caster is read where the light passed it.
-  let motions = $state<Map<string, [number, number, number]> | null>(null);
-  // And which way each world with a spin model faces (RW17 part 3): the drawn Earth turns by its real spin.
-  let spins = $state<Map<string, [[number, number, number], [number, number, number]]> | null>(null);
-  // Where the bodies were placed from (RW17): "as measured" inside a published motion series, "plausible" outside it.
-  let motionSay = $state<ReturnType<typeof motionWord>>(null);
-  // Play asks ten times a second: one call at a time, and only the latest time waits.
-  let orbitsFor = "";
-  let orbitsBusy = false;
-  let orbitsWant: { s: ViewSession; sc: SystemScene; at: bigint; at_s: number; epoch: bigint; key: string } | null = null;
-  function pumpOrbits() {
-    if (orbitsBusy || !orbitsWant) return;
-    const w = orbitsWant;
-    orbitsWant = null;
-    orbitsBusy = true;
-    w.s.orbitsAt(w.sc.system, [w.at, w.at - BigInt(MOTION_STEP_S)], orbitBodies(w.sc, w.epoch)).then((r) => {
-      orbitsBusy = false;
-      if (r.ok && orbitsFor === w.key) ((phases = phasesFrom(r.bodies)), (places = placesFrom(r.bodies)), (motions = motionsFrom(r.bodies)), (motion = { at_s: w.at_s, periods: periodsFrom(r.bodies) }), (spins = axesFrom(r.bodies)), (motionSay = motionWord(r.bodies)));
-      pumpOrbits();
-    });
-  }
+  const orbitsFeed = new OrbitsFeed();
   $effect(() => {
     const s = session;
     const sc = scene;
@@ -1662,10 +1638,7 @@
     const at = seenSecond(ws);
     const epoch = epochSecond(ws);
     if (!s) return;
-    const key = `${sc.system}|${sc.fixture ? "f" : "k"}`;
-    if (key !== orbitsFor) ((orbitsFor = key), (phases = null), (places = null), (motions = null), (motion = null), (spins = null), (motionSay = null));
-    orbitsWant = { s, sc, at, at_s: Number(at - epoch), epoch, key };
-    pumpOrbits();
+    untrack(() => orbitsFeed.want(s, sc, at, epoch));
     shownSecond = at;
   });
   // Ships on the chart (TV5): every ship in the system shown at the date shown, from the kernel's ships_at, and each
@@ -1744,7 +1717,7 @@
     // campaign keeps a calendar of its own.
     s.calendar().then((r) => (ws.pack_calendar = r.ok && r.source === "campaign" ? (r.calendar ?? null) : sky !== null ? skyCalendar(sky) : r.ok ? (r.calendar ?? null) : null));
   });
-  const timed = $derived(withPhases(scene, phases, places, motions, motion, spins));
+  const timed = $derived(orbitsFeed.on(scene));
   // Names on the chart (NM6): a lens may label the chart by another name layer (designation, local); names only.
   let layerLabels = $state.raw<Map<string, string>>(new Map());
   $effect(() => {
@@ -1801,7 +1774,7 @@
   const campaignYr = $derived(ws.campaign_now_yr ?? ws.now_yr);
   // The campaign's clock travels to players (U11): its now, not whatever time the GM is viewing.
   $effect(() => {
-    if (share?.state.link) share.setClock(campaignYr, dateWords(ws.time!.now_s, clockCalendar, true));
+    if (share?.state.link) share.setClock(campaignYr, dateWords(ws.time!.now_s, clockCalendar, true), tableClock(ws.time!));
   });
   // The picture's clock (CLK1) follows the time in view however it was moved (a step, a bookmark, a save opened, a
   // campaign shifted to another system's present); play and the Play desk's clock set its rate.
@@ -2209,7 +2182,13 @@
   const navBack = () => navAt > 0 && history.back();
   const navForward = () => navAt < navTop && history.forward();
   // The address bar's Back and Forward, and a pasted link, move through places.
-  function fromHash() {
+  // The browser tells one change twice (popstate, then hashchange), and by the second the address bar may have been
+  // rewritten from the place just gone to, which carries less than the link did: the second telling is let pass.
+  let hashTaken: string | null = null;
+  function fromHash(e: PopStateEvent | HashChangeEvent) {
+    const again = "newURL" in e && new URL(e.newURL).hash === hashTaken;
+    hashTaken = e.type === "popstate" ? location.hash : null;
+    if (again) return;
     const at = (history.state as { sseNav?: unknown } | null)?.sseNav;
     if (typeof at === "number") navAt = at;
     const p = parsePlaceHash(location.hash);
@@ -3231,7 +3210,7 @@
 
   /** The context every view is mounted with (and a postcard's still is drawn with). */
   function viewContext(params: Record<string, Json> = {}): ViewContext {
-    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), toEdit: () => void drive("desk", { desk: "build" }), startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
   }
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
     const h = m.module.mount(node, viewContext(m.params), shown);
@@ -3495,7 +3474,7 @@
           {/if}
           {#if whatNote}<span class="note" role="status" title={whatNote}>{whatNote}</span>{/if}
         </span>{/if}
-        {#if motionSay}<span class="motion-say" data-motion={motionSay.word} title={motionSay.text}>{motionSay.word === "measured" ? "As measured" : motionSay.word === "plausible" ? "Plausible" : "Partly measured"}</span>{/if}
+        {#if orbitsFeed.say}{@const motionSay = orbitsFeed.say}<span class="motion-say" data-motion={motionSay.word} title={motionSay.text}>{motionSay.word === "measured" ? "As measured" : motionSay.word === "plausible" ? "Plausible" : "Partly measured"}</span>{/if}
         <span class="strip">
           {#if partShows("light", desk) && lightColours}<LightLegend lens={markLens} lights={lit.lights} missing={lit.missing} names={lightNames} />{/if}
           <SoundControl scene={soundScene} deviceTier={status.tier} seed={base.universe.seed} key="sound.gm" />
@@ -3795,7 +3774,8 @@
   }
   .app {
     display: grid;
-    grid-template-rows: 64px minmax(0, 1fr) 96px 28px;
+    /* The time tools may need two lines: the ruler grows for them, so they never cover the status line below. */
+    grid-template-rows: 64px minmax(0, 1fr) minmax(96px, auto) 28px;
     height: 100vh;
     height: 100dvh;
     overflow: hidden;

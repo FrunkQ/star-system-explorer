@@ -49,11 +49,12 @@
 //!   layer ran but nothing falls now.
 
 use crate::atlas::{direction, Atlas, Tile, COVERS, MATERIALS};
+use crate::laws;
 use crate::survey::Survey;
 use crate::SurfaceSettings;
 use serde::{Deserialize, Serialize};
 use sse_climate::Climate;
-use sse_core::math as m;
+use sse_core::{math as m, sphere};
 use std::collections::BTreeMap;
 
 pub const GROUND_VERSION: &str = "surface-ground-v1";
@@ -489,6 +490,8 @@ pub struct GroundWorld<'a> {
     climate: Option<&'a Climate>,
     /// W10's daytime swing per climate band (air worlds).
     daytime: Vec<f64>,
+    /// The laws the small landforms ask in every cell.
+    pub(crate) laws: crate::laws::LandLaws,
 }
 
 impl<'a> GroundWorld<'a> {
@@ -546,6 +549,7 @@ impl<'a> GroundWorld<'a> {
             climate,
             daytime,
             surf,
+            laws: crate::laws::LandLaws::take(),
         })
     }
 
@@ -770,7 +774,7 @@ impl<'a> GroundWorld<'a> {
         } else if !self.airless && dust >= 0.5 {
             g.dust_m
         } else if !self.airless && s.flow > 0 && self.liquid.is_some() {
-            g.gravel_m * (slope / g.gravel_slope_deg.max(1e-6)).clamp(0.1, 10.0)
+            self.laws.gravel(g, slope)
         } else if c.bedform == 1 || c.bedform == 2 {
             b.grain_m
         } else {
@@ -830,12 +834,11 @@ impl<'a> GroundWorld<'a> {
             .climate
             .map(|cl| sse_climate::ebm::seasonal_inertia(cs, &cl.conditions))
             .unwrap_or(cs.heat_capacity.ground_inertia_si);
-        let kappa = inertia * inertia / (rc * rc);
         let year_s = self
             .climate
             .map(|cl| cl.conditions.year_days * sse_core::sheet::DAY)
             .unwrap_or(0.0);
-        m::sqrt(kappa * year_s.max(0.0) / m::PI)
+        laws::run("sse.surface.season_depth", &[inertia, rc, year_s])
     }
 
     /// Every sample of a tile.
@@ -866,12 +869,6 @@ impl<'a> GroundWorld<'a> {
     }
 }
 
-/// The Stefan-Boltzmann constant of the sheet in force (the shipped sheet's
-/// outside a call).
-fn stefan_boltzmann() -> f64 {
-    sse_physics::constant_or_shipped("sigma_SB").expect("the data sheet's sigma_SB")
-}
-
 /// The ground's daily swing with no air: W10's balance with the air's term
 /// taken out (the day's heating against the ground's inertia and its own
 /// thermal radiation), ΔT = (π/2) F / √((I√(ω/2) + 4σT³)² + (I√(ω/2))²).
@@ -888,25 +885,13 @@ fn airless_swing(cs: &sse_climate::ClimateSettings, cl: &Climate, lat_deg: f64) 
     } else {
         0.0
     };
-    let iw = sse_climate::wind::diurnal_inertia(cs, c, t) * m::sqrt(omega) / m::sqrt(2.0);
-    let sigma = stefan_boltzmann();
-    let r = 4.0 * sigma * t * t * t;
+    let inertia = sse_climate::wind::diurnal_inertia(cs, c, t);
     let sun = sse_climate::ebm::surface_sun_fraction(cs, c);
     let absorbed = sun * cl.lerp(&cl.annual.absorbed_w_m2, lat_deg).max(0.0);
-    let z = m::sqrt((iw + r) * (iw + r) + iw * iw);
-    if z <= 0.0 {
-        return f64::NAN;
-    }
-    // The linear balance overshoots on cold ground; noon can be no hotter
-    // than the ground in balance with the noon sun (about π times the day's
-    // mean), where that is above the mean at all.
-    let t_noon = m::pow(m::PI * absorbed / sigma, 0.25);
-    let noon_cap = if t_noon > t {
-        t_noon - t
-    } else {
-        f64::INFINITY
-    };
-    (m::PI / 2.0 * absorbed / z).min(noon_cap)
+    laws::run(
+        "sse.surface.airless_day_swing",
+        &[inertia, omega, t, absorbed],
+    )
 }
 
 /// A tile's centre as latitude and longitude, degrees.
@@ -930,10 +915,7 @@ pub fn tile_centre(t: &Tile) -> (f64, f64) {
         -1.0 + 2.0 * (t.key.x as f64 + 0.5) / n,
         -1.0 + 2.0 * (t.key.y as f64 + 0.5) / n,
     );
-    (
-        m::asin(d[2].clamp(-1.0, 1.0)).to_degrees(),
-        m::atan2(d[1], d[0]).to_degrees(),
-    )
+    sphere::lat_lon(d)
 }
 
 /// Missing value in a 16-bit channel, and in an 8-bit one.
@@ -1282,6 +1264,8 @@ pub fn bed_at(
 /// cube-face edges) blended trilinearly and laid on the ground's plane
 /// (fudge GU3e-layers: stands in for the regional tilt rock columns, S9,
 /// will give).
+// plumbing: a smooth random direction for tilted beds, a stand-in pattern
+// and no law.
 pub fn dip_dir_at(seed: u32, d: [f64; 3], lattice: f64) -> f64 {
     use crate::place_hash::{fold, unit};
     let q = [d[0] * lattice, d[1] * lattice, d[2] * lattice];

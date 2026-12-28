@@ -8,7 +8,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, LatheGe
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { formOf, formPieces } from "./part-form.ts";
 import { roomPieces } from "./room-pieces.ts";
-import { solidPieces } from "./solid-pieces.ts";
+import { solidPieces, standingShape } from "./solid-pieces.ts";
 import { isEnvelope, leanOf, roomAt, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, type Surface } from "./ship-mesh.ts";
 
@@ -280,7 +280,7 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
   };
   if (s.look === "room" || s.solids) {
     // The same pieces the ground draws, this part by itself, about its own middle.
-    const all = s.solids ? solidPieces({ key: q.key, shape: s, x0: -L / 2, y: 0, z: 0, engine: q.part.kind === "engine" }, "crew", q.part.name) : roomPieces({ ...roomAt(q), x0: -L / 2, y: 0, z: 0 }, [], "crew", q.part.name);
+    const all = s.solids ? solidPieces({ key: q.key, shape: standingShape(q), x0: -L / 2, y: 0, z: 0, engine: q.part.kind === "engine" }, "crew", q.part.name) : roomPieces({ ...roomAt(q), x0: -L / 2, y: 0, z: 0 }, [], "crew", q.part.name);
     const own: Finish = q.part.kind === "shield" ? "shield" : q.part.kind === "tank" ? "tanks" : "hull";
     for (const [tone, finish] of [[undefined, own], ["trim", q.part.kind === "engine" ? "drive" : "spine"], ["dark", "window"], ["glass", "window"], ["light", own], ["soil", s.roof === "rock" ? "rock" : own]] as const) {
       const m = Object.values(shipMesh({ pieces: all.filter((p) => p.tone === tone) }, { segments: seg, panel_m: 1 }).surfaces)[0];

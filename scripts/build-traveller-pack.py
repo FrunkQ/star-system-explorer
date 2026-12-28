@@ -825,7 +825,7 @@ OBSERVE = {
             "name": "obvious", "body.kind": "obvious", "body.radius": "obvious", "body.colour": "obvious",
             "star.spectral_type": "obvious",
             "map.*": "obvious", "traveller.listed.*": "obvious", "traveller.zone": "obvious",
-            "orbit.*": "scanned", "body.mass": "scanned", "atmosphere.*": "scanned", "surface.*": "scanned",
+            "orbit.*": "scanned", "construct.design": "scanned", "construct.state": "scanned", "body.mass": "scanned", "atmosphere.*": "scanned", "surface.*": "scanned",
             "planet.*": "scanned", "star.luminosity": "scanned", "story.hazards": "scanned",
             "interior.*": "surveyed", "story.resources": "surveyed", "settlements.*": "surveyed", "society.*": "surveyed",
             "traveller.bases.*": "surveyed",
@@ -1217,7 +1217,7 @@ RECORD = {"kept": [
 pack = {
     "format": "sse.pack/2",
     "id": "sse.traveller",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "kind": ["game-system"],
     "kernel_range": "^0.1",
     # RO1: its templates set ship.discipline, which sse.base-manifest keeps for every pack's ships.
