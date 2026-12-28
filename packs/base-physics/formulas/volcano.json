@@ -1,0 +1,335 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.volcano",
+ "about": "How heat drives volcanoes and how tall they grow.",
+ "atoms": [
+  {
+   "id": "sse.volcano.heat_drive",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    },
+    {
+     "port": "least_heat_flow",
+     "letter": "a"
+    },
+    {
+     "port": "reference_heat_flow",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "drive",
+     "letter": "x"
+    }
+   ],
+   "params": [
+    {
+     "param": "floor",
+     "letter": "z",
+     "default": 1e-09,
+     "range": [
+      1e-15,
+      0.001
+     ],
+     "description": "the least gap between the two, W/m²"
+    }
+   ],
+   "references": [
+    "Head, J. W. and Wilson, L. 1992, Geochimica et Cosmochimica Acta 56, 2155: lunar mare volcanism, melt rising through dykes to the low ground. doi:10.1016/0016-7037(92)90183-J"
+   ],
+   "shown": "x = (q − q_min) / (q_ref − q_min)",
+   "equation": {
+    "name": "How hard a world's heat drives its volcanoes",
+    "formula": "x = max((q - a) / max(b - a, z), 0)",
+    "inputs": {
+     "q": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up through the ground"
+     },
+     "a": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat flow under which no melt reaches the ground"
+     },
+     "b": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat flow at which the rates hold"
+     },
+     "z": {
+      "kind": "model.least_heat_flow",
+      "unit": "W m-2",
+      "name": "the least gap between the two, W/m²"
+     }
+    },
+    "outputs": {
+     "x": {
+      "kind": "volcano.drive",
+      "unit": "1",
+      "name": "the eruption rate over the reference rate"
+     }
+    },
+    "source": {
+     "text": "Head, J. W. and Wilson, L. 1992, Geochimica et Cosmochimica Acta 56, 2155: lunar mare volcanism, melt rising through dykes to the low ground",
+     "doi": "10.1016/0016-7037(92)90183-J",
+     "where": "melt reaches the ground only while enough heat comes up; the straight line is a stand-in"
+    },
+    "explain": {
+     "curious": "As a world cools, its melt sinks deeper until none can climb out. The Moon's volcanoes went quiet over a billion years ago.",
+     "science": "A straight line from nothing at the least heat flow to the full rate at the reference one."
+    },
+    "examples": [
+     {
+      "q": 0.04,
+      "a": 0.02,
+      "b": 0.06,
+      "x": 0.5000000000000001
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.volcano.shield_size",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "active_for",
+     "letter": "t"
+    },
+    {
+     "port": "growth_time",
+     "letter": "T"
+    },
+    {
+     "port": "tallest",
+     "letter": "H"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "reference_gravity",
+     "letter": "g0"
+    },
+    {
+     "port": "width_ratio",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "height",
+     "letter": "h"
+    },
+    {
+     "port": "radius_km",
+     "letter": "r"
+    }
+   ],
+   "params": [
+    {
+     "param": "floor",
+     "letter": "z",
+     "default": 1e-09,
+     "range": [
+      1e-15,
+      0.001
+     ],
+     "description": "the shortest growth time, million years"
+    },
+    {
+     "param": "least_growth",
+     "letter": "m",
+     "default": 0.05,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the least share of its full height a shield is drawn at"
+    },
+    {
+     "param": "metres_a_kilometre",
+     "letter": "k",
+     "default": 1000,
+     "range": [
+      1000,
+      1000
+     ],
+     "description": "metres in a kilometre"
+    }
+   ],
+   "positive": [
+    {
+     "port": "gravity",
+     "says": "the pull"
+    }
+   ],
+   "references": [
+    "McGovern, P. J. and Solomon, S. C. 1993, Journal of Geophysical Research 98, 23553: growth and support of large volcanoes on Mars. doi:10.1029/93JE03093"
+   ],
+   "shown": "h = H (g⊕/g)(1 − e^(−t/τ))",
+   "equation": {
+    "name": "How tall and wide a shield volcano grows",
+    "formula": "G = 1 - exp(-t / max(T, z))\nh = H * (g0 / g) * max(G, m)\nr = w * h / k",
+    "inputs": {
+     "t": {
+      "kind": "surface.time_myr",
+      "unit": "1",
+      "name": "how long it has erupted, in millions of years"
+     },
+     "T": {
+      "kind": "surface.time_myr",
+      "unit": "1",
+      "name": "how long it takes to near its full height, in millions of years"
+     },
+     "H": {
+      "kind": "volcano.height_m",
+      "unit": "1",
+      "name": "the tallest shield at the reference gravity, in metres"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the pull at the ground"
+     },
+     "g0": {
+      "kind": "surface.reference_gravity",
+      "unit": "m s-2",
+      "name": "the gravity that height was measured under"
+     },
+     "w": {
+      "kind": "volcano.width_ratio",
+      "unit": "1",
+      "name": "the shield's radius over its height"
+     },
+     "z": {
+      "kind": "model.floor",
+      "unit": "1",
+      "name": "the shortest growth time, million years"
+     },
+     "m": {
+      "kind": "model.least_growth",
+      "unit": "1",
+      "name": "the least share of its full height a shield is drawn at"
+     },
+     "k": {
+      "kind": "model.metres_a_kilometre",
+      "unit": "1",
+      "name": "metres in a kilometre"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "volcano.height_m",
+      "unit": "1",
+      "name": "how tall it stands, in metres"
+     },
+     "r": {
+      "kind": "size.kilometres",
+      "unit": "1",
+      "name": "how far its foot reaches, in kilometres"
+     }
+    },
+    "source": {
+     "text": "McGovern, P. J. and Solomon, S. C. 1993, Journal of Geophysical Research 98, 23553: growth and support of large volcanoes on Mars",
+     "doi": "10.1029/93JE03093",
+     "where": "large volcanoes are held up by a crust that gravity bends"
+    },
+    "explain": {
+     "curious": "Olympus Mons on Mars is more than twice as tall as Everest. Weaker gravity lets a mountain stand taller, and ground that never drifts away keeps feeding it.",
+     "science": "The rock at the foot carries the weight above it, so the greatest height goes as 1/g; growth slows as the vent climbs."
+    },
+    "examples": [
+     {
+      "t": 1000.0,
+      "T": 300.0,
+      "H": 9000.0,
+      "g": 3.71,
+      "g0": 9.6,
+      "w": 15.0,
+      "h": 22457.619130673153,
+      "r": 336.8642869600973
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.volcano.recent",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "since",
+     "letter": "t"
+    },
+    {
+     "port": "fading_time",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "fresh",
+     "letter": "f"
+    }
+   ],
+   "positive": [
+    {
+     "port": "fading_time",
+     "says": "the fading time"
+    }
+   ],
+   "references": [
+    "Head, J. W. and Wilson, L. 1992, Geochimica et Cosmochimica Acta 56, 2155: lunar mare volcanism, melt rising through dykes to the low ground. doi:10.1016/0016-7037(92)90183-J"
+   ],
+   "shown": "f = e^(−t/T)",
+   "equation": {
+    "name": "How fresh an eruption still looks",
+    "formula": "f = exp(-t / T)",
+    "inputs": {
+     "t": {
+      "kind": "surface.time_myr",
+      "unit": "1",
+      "name": "how long ago it erupted, in millions of years"
+     },
+     "T": {
+      "kind": "surface.time_myr",
+      "unit": "1",
+      "name": "how long it takes to fade by a factor of e, in millions of years"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "how fresh it still looks, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Head, J. W. and Wilson, L. 1992, Geochimica et Cosmochimica Acta 56, 2155: lunar mare volcanism, melt rising through dykes to the low ground",
+     "doi": "10.1016/0016-7037(92)90183-J",
+     "where": "fresh lava dulls and cools with time; the smooth decay is a stand-in for the time-lapse picture"
+    },
+    "explain": {
+     "curious": "Lava glows orange for hours, stays warm for years and stays dark for thousands more.",
+     "science": "An exponential fade since the date of the eruption."
+    },
+    "examples": [
+     {
+      "t": 1.0,
+      "T": 2.0,
+      "f": 0.6065306597126334
+     }
+    ]
+   }
+  }
+ ]
+}

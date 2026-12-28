@@ -34,6 +34,7 @@
 //! Solar-driven nitrogen geysers (Triton) are a different engine and are
 //! not here yet.
 
+use crate::laws;
 use crate::{shell_activity, Body, SurfaceEnvelope, M_EARTH_KG, R_EARTH_M, T_MELT_ICE_K};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
@@ -41,30 +42,12 @@ use sse_core::math as m;
 
 pub const PLUMES_VERSION: &str = "surface-plumes-v1";
 
-/// Polar focusing of a thin shell's tidal heat: polar shell thickness over
-/// the mean, about 1/4 on Enceladus (Čadek et al. 2016, Geophys. Res. Lett.
-/// 43, 5653, doi:10.1002/2016GL068634; Beuthe 2019, Icarus 332, 66,
-/// doi:10.1016/j.icarus.2019.05.035). A model value (fudge register: one
-/// number for every world, where a thin-shell tidal pattern would replace it).
-pub const POLAR_FOCUS: f64 = 4.0;
-/// Grain launch speed over gas speed: grains of 80 to 160 m/s (Hedman et al.
-/// 2009, ApJ 693, 1749, doi:10.1088/0004-637X/693/2/1749) under gas near
-/// 1 km/s; grains condensing in the channel are slower than the gas (Schmidt
-/// et al. 2008, Nature 451, 685, doi:10.1038/nature06491). Model value.
-pub const GRAIN_SPEED_SHARE: f64 = 0.12;
-/// Share of the world's heat spent evaporating at the vents: Enceladus's
-/// plume carries about 200 to 300 kg/s (Hansen et al. 2006, Science 311,
-/// 1422, doi:10.1126/science.1121254) out of some 10 GW (Howett et al. 2011,
-/// JGR 116, E03003, doi:10.1029/2010JE003718). Calibrated (fudge register).
-pub const VENT_HEAT_SHARE: f64 = 0.05;
 /// Under this strength nothing erupts that a picture or a card would show.
 pub const PLUME_FLOOR: f64 = 0.01;
 
-const R_GAS: f64 = sse_core::sheet::R_GAS;
 const M_H2O: f64 = sse_core::sheet::molar_mass::H2O;
 const T_TRIPLE: f64 = sse_core::sheet::triple_point_k::H2O;
 const L_VAP: f64 = sse_core::sheet::latent_vaporisation::H2O;
-const G: f64 = sse_core::sheet::G;
 
 /// A world's vapour plumes now.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -76,7 +59,7 @@ pub struct Plumes {
     /// +1 the north pole, −1 the south.
     pub pole: i8,
     /// The vents lie within this angle of the pole, degrees: the cap that
-    /// holds the focused heat (a 1/POLAR_FOCUS share of the hemisphere).
+    /// holds the focused heat (one over the focusing, as a share of the hemisphere).
     pub cap_deg: f64,
     pub water_layer_m: f64,
     pub shell_mean_m: f64,
@@ -113,24 +96,25 @@ pub fn plumes(b: &Body, env: &SurfaceEnvelope, seed: &Seed) -> Option<Plumes> {
     let ocean = crate::ocean_under_ice(layer, t_s, q);
     // 2. Cracks through the polar shell: only the tidal share is focused.
     let tidal = env.tidal_w_m2.clamp(0.0, q);
-    let q_pole = q - tidal + POLAR_FOCUS * tidal;
+    let polar = laws::held("sse.surface.polar_heat");
+    let q_pole = laws::ask(&polar, &[q, tidal]);
     let crack = shell_activity(t_s, q_pole);
     let strength = ocean * crack;
     if strength < PLUME_FLOOR {
         return None;
     }
     // 3. Speeds.
-    let gamma = 4.0 / 3.0;
-    let gas = m::sqrt(2.0 * gamma / (gamma - 1.0) * R_GAS * T_TRIPLE / M_H2O);
-    let grain = GRAIN_SPEED_SHARE * gas;
-    let esc = m::sqrt(2.0 * G * mass / r);
+    let vent = laws::held("sse.surface.vent_gas_speed");
+    let [gas, grain] = laws::ask_all(&vent, &[T_TRIPLE, M_H2O]);
+    let esc = laws::run("sse.planet.escape_velocity", &[mass, r]);
     // 4. Height.
     let height = |v: f64| (v < esc).then(|| r * v * v / (esc * esc - v * v));
     let grain_height_m = height(grain);
     // 5. Rate.
-    let power = 4.0 * m::PI * r * r * q;
-    let vapour_kg_s = VENT_HEAT_SHARE * strength * power / L_VAP;
-    let cap_deg = m::acos(1.0 - 1.0 / POLAR_FOCUS) * 180.0 / m::PI;
+    let vapour_kg_s = laws::run("sse.surface.vapour_rate", &[r, q, strength, L_VAP]);
+    // The focusing itself: what the pole gets of one watt of tidal heat.
+    let focus = laws::ask(&polar, &[1.0, 1.0]);
+    let cap_deg = m::acos(1.0 - 1.0 / focus) * 180.0 / m::PI;
     let d = Draws::new(
         *seed,
         b.address.clone(),

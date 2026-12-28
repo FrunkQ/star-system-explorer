@@ -65,7 +65,7 @@ sheet crates/sse-surface/src/giant_field.rs 5
 sheet crates/sse-surface/src/ice_ground.rs 2
 sheet crates/sse-surface/src/impacts.rs 2
 sheet crates/sse-surface/src/lib.rs 12
-sheet crates/sse-surface/src/plumes.rs 5
+sheet crates/sse-surface/src/plumes.rs 3
 sheet crates/sse-surface/src/regimes.rs 1
 sheet crates/sse-surface/src/wear.rs 3
 sheet crates/sse-survey/src/lib.rs 3

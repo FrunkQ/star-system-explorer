@@ -163,6 +163,7 @@ const fn stage(id: &'static str, words: &'static str) -> Stage {
 
 pub const FORMATION: &str = "sse.engine.formation";
 pub const GALAXY: &str = "sse.engine.galaxy";
+pub const SURFACE: &str = "sse.engine.surface";
 pub const WEATHER: &str = "sse.engine.weather";
 
 /// Every engine that declares itself, in id order. An engine adds its row
@@ -215,6 +216,25 @@ pub const ENGINES: &[Engine] = &[
             ),
             stage("books", "Where all the matter and turning went"),
             stage("sse.base.galaxy-turning", "How fast its halo turns"),
+        ],
+    },
+    Engine {
+        id: SURFACE,
+        words: "How a world's ground is made",
+        starts: &[PICTURE_DRAWN],
+        stages: &[
+            stage(
+                "envelope",
+                "What it is made of, its heat and its lid over time",
+            ),
+            stage("plates", "Plates, sea floor, continents and plumes"),
+            stage("wear", "Rain, rivers and ice wear the land down"),
+            stage("impacts", "Craters, lava plains and shield volcanoes"),
+            stage(
+                "regime",
+                "The marks of how its crust moves: rifts, ridges, scarps",
+            ),
+            stage("cover", "What lies on top: sea, ice, sand, dust and life"),
         ],
     },
     Engine {

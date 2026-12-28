@@ -916,6 +916,112 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.heat.flow_between",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_flow_then",
+     "letter": "q1"
+    },
+    {
+     "port": "heat_flow_later",
+     "letter": "q2"
+    },
+    {
+     "port": "way_through",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_heat_flow",
+     "letter": "z",
+     "default": 1e-09,
+     "range": [
+      1e-20,
+      0.0001
+     ],
+     "description": "the least heat flow, W/m²"
+    },
+    {
+     "param": "one",
+     "letter": "q0",
+     "default": 1,
+     "range": [
+      1,
+      1
+     ],
+     "description": "one watt a square metre, to take logarithms against"
+    }
+   ],
+   "references": [
+    "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi:10.1017/CBO9780511843877"
+   ],
+   "shown": "q = q₁^(1−w) q₂^w",
+   "equation": {
+    "name": "How much heat flows out between two dates",
+    "formula": "a = max(q1, z)\nb = max(q2, z)\nq = q0 * exp(ln(a / q0) + (ln(b / q0) - ln(a / q0)) * w)",
+    "inputs": {
+     "q1": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up at the start"
+     },
+     "q2": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up at the end"
+     },
+     "w": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "how far through the time between them, 0 to 1"
+     },
+     "z": {
+      "kind": "model.least_heat_flow",
+      "unit": "W m-2",
+      "name": "the least heat flow, W/m²"
+     },
+     "q0": {
+      "kind": "model.least_heat_flow",
+      "unit": "W m-2",
+      "name": "one watt a square metre, to take logarithms against"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up at that date"
+     }
+    },
+    "source": {
+     "text": "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press",
+     "doi": "10.1017/CBO9780511843877",
+     "where": "a world's radioactive heat dies away exponentially, so its heat flow is read evenly in the logarithm between two worked-out dates"
+    },
+    "explain": {
+     "curious": "Rock deep down was about twice as radioactive when life began. A planet's inner fire fades smoothly, never in jumps.",
+     "science": "Heat flow falls roughly exponentially, so values between dates are interpolated in the logarithm."
+    },
+    "examples": [
+     {
+      "q1": 0.12,
+      "q2": 0.06,
+      "w": 0.5,
+      "q": 0.08485281374238571
+     }
+    ]
+   }
   }
  ]
 }

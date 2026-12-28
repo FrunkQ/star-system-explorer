@@ -1,0 +1,1474 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.crater",
+ "about": "How craters form, crowd and wear away.",
+ "atoms": [
+  {
+   "id": "sse.crater.fresh_shape",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "diameter_km",
+     "letter": "D"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "reference_gravity",
+     "letter": "g0"
+    },
+    {
+     "port": "complex_from",
+     "letter": "Dc"
+    },
+    {
+     "port": "peak_ring_from",
+     "letter": "Dp"
+    },
+    {
+     "port": "multi_ring_from",
+     "letter": "Dm"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "depth",
+     "letter": "d"
+    },
+    {
+     "port": "rim",
+     "letter": "h"
+    },
+    {
+     "port": "peak",
+     "letter": "p"
+    },
+    {
+     "port": "form",
+     "letter": "f"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_gravity",
+     "letter": "e",
+     "default": 1e-06,
+     "range": [
+      1e-12,
+      0.001
+     ],
+     "description": "the least gravity asked about, m/s²"
+    },
+    {
+     "param": "bowl_depth",
+     "letter": "b",
+     "default": 196,
+     "range": [
+      50,
+      400
+     ],
+     "description": "a bowl's depth, metres for each kilometre across (Pike 1977)"
+    },
+    {
+     "param": "bowl_rim",
+     "letter": "bh",
+     "default": 36,
+     "range": [
+      5,
+      100
+     ],
+     "description": "a bowl's rim height, metres for each kilometre across (Pike 1977)"
+    },
+    {
+     "param": "complex_depth",
+     "letter": "c",
+     "default": 1044,
+     "range": [
+      100,
+      5000
+     ],
+     "description": "depth of a complex crater 1 km across, metres (Pike 1977)"
+    },
+    {
+     "param": "complex_depth_power",
+     "letter": "n",
+     "default": 0.301,
+     "range": [
+      0.1,
+      1
+     ],
+     "description": "how a complex crater's depth grows with width (Pike 1977)"
+    },
+    {
+     "param": "complex_rim",
+     "letter": "ch",
+     "default": 236,
+     "range": [
+      20,
+      1000
+     ],
+     "description": "rim height of a complex crater 1 km across, metres (Pike 1977)"
+    },
+    {
+     "param": "complex_rim_power",
+     "letter": "nh",
+     "default": 0.399,
+     "range": [
+      0.1,
+      1
+     ],
+     "description": "how a complex crater's rim grows with width (Pike 1977)"
+    },
+    {
+     "param": "peak_share",
+     "letter": "k",
+     "default": 0.4,
+     "range": [
+      0,
+      1
+     ],
+     "description": "a peak's height over the crater's depth; a stand-in"
+    }
+   ],
+   "references": [
+    "Pike, R. J. 1977, in Impact and Explosion Cratering, 489: depth and rim height against diameter, simple and complex lunar craters. https://ui.adsabs.harvard.edu/abs/1977iecp.symp..489P",
+    "Melosh, H. J. 1989, Impact Cratering: A Geologic Process (Oxford): simple-to-complex transition scaling as 1/g; peak-ring and multi-ring basins. https://global.oup.com/academic/product/impact-cratering-9780195042849"
+   ],
+   "shown": "d = 196 D; past the change, d = 1044 s (D/s)^0.301, s = g☾/g",
+   "equation": {
+    "name": "How deep and how tall a new crater is",
+    "formula": "s = g0 / max(g, e)\nd = if D < Dc * s then b * D else c * s * (D / s) ^ n\nh = if D < Dc * s then bh * D else ch * s * (D / s) ^ nh\np = if D < Dc * s then 0 else k * d\nf = if D < Dc * s then 0 else if D >= Dm * s then 3 else if D >= Dp * s then 2 else 1",
+    "inputs": {
+     "D": {
+      "kind": "crater.diameter_km",
+      "unit": "1",
+      "name": "how wide the crater is, in kilometres"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the pull at the ground"
+     },
+     "g0": {
+      "kind": "surface.reference_gravity",
+      "unit": "m s-2",
+      "name": "the gravity the sizes were measured under"
+     },
+     "Dc": {
+      "kind": "crater.diameter_km",
+      "unit": "1",
+      "name": "the width where bowls give way to central peaks, in kilometres at the reference gravity"
+     },
+     "Dp": {
+      "kind": "crater.diameter_km",
+      "unit": "1",
+      "name": "the width where a peak opens into a ring, in kilometres at the reference gravity"
+     },
+     "Dm": {
+      "kind": "crater.diameter_km",
+      "unit": "1",
+      "name": "the width where a basin gains more rings, in kilometres at the reference gravity"
+     },
+     "e": {
+      "kind": "model.least_gravity",
+      "unit": "m s-2",
+      "name": "the least gravity asked about, m/s²"
+     },
+     "b": {
+      "kind": "model.bowl_depth",
+      "unit": "1",
+      "name": "a bowl's depth, metres for each kilometre across"
+     },
+     "bh": {
+      "kind": "model.bowl_rim",
+      "unit": "1",
+      "name": "a bowl's rim height, metres for each kilometre across"
+     },
+     "c": {
+      "kind": "model.complex_depth",
+      "unit": "1",
+      "name": "depth of a complex crater 1 km across, metres"
+     },
+     "n": {
+      "kind": "model.complex_depth_power",
+      "unit": "1",
+      "name": "how a complex crater's depth grows with width"
+     },
+     "ch": {
+      "kind": "model.complex_rim",
+      "unit": "1",
+      "name": "rim height of a complex crater 1 km across, metres"
+     },
+     "nh": {
+      "kind": "model.complex_rim_power",
+      "unit": "1",
+      "name": "how a complex crater's rim grows with width"
+     },
+     "k": {
+      "kind": "model.peak_share",
+      "unit": "1",
+      "name": "a peak's height over the crater's depth"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "crater.relief_m",
+      "unit": "1",
+      "name": "how deep the floor lies below the ground round it, in metres"
+     },
+     "h": {
+      "kind": "crater.relief_m",
+      "unit": "1",
+      "name": "how high the rim stands, in metres"
+     },
+     "p": {
+      "kind": "crater.relief_m",
+      "unit": "1",
+      "name": "how high the peak or ring of peaks stands over the floor, in metres"
+     },
+     "f": {
+      "kind": "crater.form",
+      "unit": "1",
+      "name": "the crater's form: 0 a bowl, 1 a central peak, 2 a ring of peaks, 3 many rings"
+     }
+    },
+    "source": {
+     "text": "Pike, R. J. 1977, in Impact and Explosion Cratering, 489: depth and rim height against diameter, simple and complex lunar craters",
+     "url": "https://ui.adsabs.harvard.edu/abs/1977iecp.symp..489P",
+     "where": "depth and rim height against diameter for simple and complex craters"
+    },
+    "explain": {
+     "curious": "A small crater is a plain bowl. Make it bigger and the floor springs back up into a peak, bigger still and the peak falls into a ring, so the widest craters are surprisingly shallow for their size.",
+     "science": "Pike's lunar fits, with the simple crater's exponents taken as 1, written in D g / g☾ so the change from bowl to peak comes at a width going as 1/g (Melosh 1989)."
+    },
+    "examples": [
+     {
+      "D": 5.0,
+      "g": 1.62,
+      "g0": 1.62,
+      "Dc": 15.0,
+      "Dp": 150.0,
+      "Dm": 600.0,
+      "d": 980.0,
+      "h": 180.0,
+      "p": 0.0,
+      "f": 0.0
+     },
+     {
+      "D": 100.0,
+      "g": 3.71,
+      "g0": 1.62,
+      "Dc": 15.0,
+      "Dp": 150.0,
+      "Dm": 600.0,
+      "d": 2339.694375333513,
+      "h": 900.8174844247651,
+      "p": 935.8777501334052,
+      "f": 2.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.crater.moon_count",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "time",
+     "letter": "t"
+    },
+    {
+     "port": "early_scale",
+     "letter": "a"
+    },
+    {
+     "port": "early_rate",
+     "letter": "b"
+    },
+    {
+     "port": "steady_rate",
+     "letter": "c"
+    },
+    {
+     "port": "span",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "count",
+     "letter": "N"
+    }
+   ],
+   "references": [
+    "Neukum, G., Ivanov, B. A. and Hartmann, W. K. 2001, Space Science Reviews 96, 55: cratering chronology N(1) = 5.44e-14 (e^(6.93 T) − 1) + 8.38e-4 T. doi:10.1023/A:1011989004263"
+   ],
+   "shown": "N(1 km) = a (e^(bT) − 1) + cT, T before now",
+   "equation": {
+    "name": "How many craters the Moon had gathered by a date",
+    "formula": "w = max(r - t, 0)\nN = a * (exp(b * r) - 1) + c * r - (a * (exp(b * w) - 1) + c * w) + c * max(t - r, 0)",
+    "inputs": {
+     "t": {
+      "kind": "crater.time_gyr",
+      "unit": "1",
+      "name": "how long after the world formed, in billions of years"
+     },
+     "a": {
+      "kind": "crater.early_scale",
+      "unit": "1",
+      "name": "the early bombardment's scale, craters over 1 km for each square kilometre"
+     },
+     "b": {
+      "kind": "crater.early_rate",
+      "unit": "1",
+      "name": "how fast the early bombardment fell, per billion years"
+     },
+     "c": {
+      "kind": "crater.steady_rate",
+      "unit": "1",
+      "name": "the steady rain since, craters over 1 km for each square kilometre in a billion years"
+     },
+     "r": {
+      "kind": "crater.time_gyr",
+      "unit": "1",
+      "name": "how long ago the record starts, in billions of years"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "crater.count_per_km2",
+      "unit": "1",
+      "name": "craters over 1 km across made by then, for each square kilometre"
+     }
+    },
+    "source": {
+     "text": "Neukum, G., Ivanov, B. A. and Hartmann, W. K. 2001, Space Science Reviews 96, 55: cratering chronology N(1) = 5.44e-14 (e^(6.93 T) − 1) + 8.38e-4 T",
+     "doi": "10.1023/A:1011989004263",
+     "where": "the lunar cratering chronology, eq. 1 in later quotes"
+    },
+    "explain": {
+     "curious": "The Moon was hit hundreds of times more often in its first billion years than it is today. Rocks brought back by Apollo dated the plains, and counting craters on them turned the Moon into a clock for every other world.",
+     "science": "The count since a date T ago is a fast early decline plus a steady rate. Counted from the world's birth, it is the whole count less what was still to come. Rocks fix it only back to about 4.1 billion years ago; before that it is carried on by the same curve."
+    },
+    "examples": [
+     {
+      "t": 1.0,
+      "a": 5.44e-14,
+      "b": 6.93,
+      "c": 0.000838,
+      "r": 4.5,
+      "N": 1.9003733042116577
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.crater.size_law",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "diameter_km",
+     "letter": "D"
+    },
+    {
+     "port": "small_slope",
+     "letter": "s"
+    },
+    {
+     "port": "large_slope",
+     "letter": "l"
+    },
+    {
+     "port": "break_at",
+     "letter": "Db"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "relative_count",
+     "letter": "N"
+    }
+   ],
+   "references": [
+    "Neukum, G., Ivanov, B. A. and Hartmann, W. K. 2001, Space Science Reviews 96, 55: cratering chronology N(1) = 5.44e-14 (e^(6.93 T) − 1) + 8.38e-4 T. doi:10.1023/A:1011989004263"
+   ],
+   "shown": "N(>D) ∝ D^−3 below 1 km, D^−2 above",
+   "equation": {
+    "name": "How many craters there are of each size",
+    "formula": "N = if D < Db then D ^ (-s) else Db ^ (-s) * (D / Db) ^ (-l)",
+    "inputs": {
+     "D": {
+      "kind": "crater.diameter_km",
+      "unit": "1",
+      "name": "how wide the crater is, in kilometres"
+     },
+     "s": {
+      "kind": "crater.size_slope",
+      "unit": "1",
+      "name": "how steeply the count falls with size among small craters"
+     },
+     "l": {
+      "kind": "crater.size_slope",
+      "unit": "1",
+      "name": "how steeply the count falls with size among large craters"
+     },
+     "Db": {
+      "kind": "crater.diameter_km",
+      "unit": "1",
+      "name": "the width where one gives way to the other, in kilometres"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "crater.relative_count",
+      "unit": "1",
+      "name": "craters at least this wide, over those at least 1 km wide"
+     }
+    },
+    "source": {
+     "text": "Neukum, G., Ivanov, B. A. and Hartmann, W. K. 2001, Space Science Reviews 96, 55: cratering chronology N(1) = 5.44e-14 (e^(6.93 T) − 1) + 8.38e-4 T",
+     "doi": "10.1023/A:1011989004263",
+     "where": "the production function, drawn here as two straight lines"
+    },
+    "explain": {
+     "curious": "For each crater ten kilometres wide there are about a hundred one kilometre wide, because small rocks in space vastly outnumber large ones.",
+     "science": "The production size law as two power laws that meet at the break. The measured lunar curve is an eleven-term fit that wavers about these lines."
+    },
+    "examples": [
+     {
+      "D": 10.0,
+      "s": 3.0,
+      "l": 2.0,
+      "Db": 1.0,
+      "N": 0.01
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.crater.burst_count",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "time",
+     "letter": "t"
+    },
+    {
+     "port": "start",
+     "letter": "t0"
+    },
+    {
+     "port": "total",
+     "letter": "n"
+    },
+    {
+     "port": "fall_time",
+     "letter": "f"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "count",
+     "letter": "N"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_fall_time",
+     "letter": "e",
+     "default": 1e-06,
+     "range": [
+      1e-12,
+      1
+     ],
+     "description": "the shortest fade asked about, million years"
+    }
+   ],
+   "references": [
+    "Neukum, G., Ivanov, B. A. and Hartmann, W. K. 2001, Space Science Reviews 96, 55: cratering chronology N(1) = 5.44e-14 (e^(6.93 T) − 1) + 8.38e-4 T. doi:10.1023/A:1011989004263"
+   ],
+   "shown": "N = N₀ (1 − e^(−(t−t₀)/τ))",
+   "equation": {
+    "name": "How many craters a burst of impacts has made so far",
+    "formula": "N = if t <= t0 then 0 else n * (1 - exp(-(t - t0) / max(f, e)))",
+    "inputs": {
+     "t": {
+      "kind": "surface.time_myr",
+      "unit": "1",
+      "name": "the date asked about, in millions of years"
+     },
+     "t0": {
+      "kind": "surface.time_myr",
+      "unit": "1",
+      "name": "when the burst began, in millions of years"
+     },
+     "n": {
+      "kind": "crater.count_per_km2",
+      "unit": "1",
+      "name": "craters over 1 km the whole burst makes, for each square kilometre"
+     },
+     "f": {
+      "kind": "surface.time_myr",
+      "unit": "1",
+      "name": "how long the burst takes to fade by a factor of e, in millions of years"
+     },
+     "e": {
+      "kind": "model.least_fall_time",
+      "unit": "1",
+      "name": "the shortest fade asked about, million years"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "crater.count_per_km2",
+      "unit": "1",
+      "name": "craters over 1 km it has made by then, for each square kilometre"
+     }
+    },
+    "source": {
+     "text": "Neukum, G., Ivanov, B. A. and Hartmann, W. K. 2001, Space Science Reviews 96, 55: cratering chronology N(1) = 5.44e-14 (e^(6.93 T) − 1) + 8.38e-4 T",
+     "doi": "10.1023/A:1011989004263",
+     "where": "a declining bombardment falls exponentially"
+    },
+    "explain": {
+     "curious": "When giant planets shift, they fling belts of rock and ice inward. The worlds in the way take a battering that fades over tens of millions of years.",
+     "science": "Bodies stirred onto crossing orbits are swept up at a rate proportional to how many are left, so the count made rises as 1 − e^(−t/τ)."
+    },
+    "examples": [
+     {
+      "t": 700.0,
+      "t0": 600.0,
+      "n": 0.01,
+      "f": 50.0,
+      "N": 0.008646647167633872
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.crater.saturation",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "made",
+     "letter": "n"
+    },
+    {
+     "port": "diameter_km",
+     "letter": "D"
+    },
+    {
+     "port": "full_count",
+     "letter": "s1"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "kept",
+     "letter": "N"
+    },
+    {
+     "port": "spared",
+     "letter": "k"
+    },
+    {
+     "port": "fill",
+     "letter": "x"
+    },
+    {
+     "port": "limit",
+     "letter": "L"
+    }
+   ],
+   "positive": [
+    {
+     "port": "diameter_km",
+     "says": "the crater's width"
+    },
+    {
+     "port": "full_count",
+     "says": "the most the ground can hold"
+    }
+   ],
+   "references": [
+    "Gault, D. E. 1970, Radio Science 5, 273, and Hartmann, W. K. 1984, Icarus 60, 56: empirical crater saturation at 1 to 10 percent of geometric saturation (1.54 D^-2); 0.15 D^-2 is taken, the top of that range. doi:10.1016/0019-1035(84)90138-6"
+   ],
+   "shown": "N = N_sat (1 − e^(−n/N_sat)), N_sat = 0.15 D⁻²",
+   "equation": {
+    "name": "How many craters crowded ground can keep",
+    "formula": "L = s1 / (D * D)\nx = n / L\nk = exp(-x)\nN = L * (1 - k)",
+    "inputs": {
+     "n": {
+      "kind": "crater.count_per_km2",
+      "unit": "1",
+      "name": "craters at least this wide ever made, for each square kilometre"
+     },
+     "D": {
+      "kind": "crater.diameter_km",
+      "unit": "1",
+      "name": "how wide the crater is, in kilometres"
+     },
+     "s1": {
+      "kind": "crater.full_count",
+      "unit": "1",
+      "name": "the most craters at least 1 km wide a square kilometre can hold"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "crater.count_per_km2",
+      "unit": "1",
+      "name": "craters still to be seen, for each square kilometre"
+     },
+     "k": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "the chance that ground this wide has had no crater since"
+     },
+     "x": {
+      "kind": "crater.fill",
+      "unit": "1",
+      "name": "craters made over the most the ground can hold"
+     },
+     "L": {
+      "kind": "crater.count_per_km2",
+      "unit": "1",
+      "name": "the most craters at least this wide the ground can hold, for each square kilometre"
+     }
+    },
+    "source": {
+     "text": "Gault, D. E. 1970, Radio Science 5, 273, and Hartmann, W. K. 1984, Icarus 60, 56: empirical crater saturation at 1 to 10 percent of geometric saturation (1.54 D^-2); 0.15 D^-2 is taken, the top of that range",
+     "doi": "10.1016/0019-1035(84)90138-6",
+     "where": "crater saturation"
+    },
+    "explain": {
+     "curious": "Ancient ground gets so crowded that each new crater wipes out an old one. From then on the count stops rising and stops telling the time.",
+     "science": "Craters land at random and each erases what it covers, so the share of ground never yet hit falls as e^(−x). The most a surface holds goes as D⁻², a fixed share of the ground at every size."
+    },
+    "examples": [
+     {
+      "n": 0.001,
+      "D": 10.0,
+      "s1": 0.15,
+      "N": 0.000729874321451112,
+      "k": 0.513417119032592,
+      "x": 0.6666666666666666,
+      "L": 0.0015
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.crater.fading",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "creep_done",
+     "letter": "k"
+    },
+    {
+     "port": "diameter_m",
+     "letter": "d"
+    },
+    {
+     "port": "shape",
+     "letter": "c"
+    },
+    {
+     "port": "ghost_below",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "fresh",
+     "letter": "F"
+    },
+    {
+     "port": "relief",
+     "letter": "R"
+    }
+   ],
+   "positive": [
+    {
+     "port": "diameter_m",
+     "says": "the crater's width"
+    },
+    {
+     "port": "shape",
+     "says": "the fade shape"
+    }
+   ],
+   "references": [
+    "Fassett, C. I. and Thomson, B. J. 2014, JGR Planets 119, 2255: lunar crater degradation as topographic diffusion, about 5.5 m² per Myr. doi:10.1002/2014JE004698"
+   ],
+   "shown": "F = e^(−Kt / cD²)",
+   "equation": {
+    "name": "How much of a crater's relief is left",
+    "formula": "F = exp(-k / (c * d * d))\nR = if F < g then 0 else F",
+    "inputs": {
+     "k": {
+      "kind": "crater.creep_m2",
+      "unit": "1",
+      "name": "how far soil has crept over its life, square metres"
+     },
+     "d": {
+      "kind": "crater.diameter_m",
+      "unit": "1",
+      "name": "how wide the crater is, in metres"
+     },
+     "c": {
+      "kind": "crater.fade_shape",
+      "unit": "1",
+      "name": "how wide a crater must be to last, a plain number"
+     },
+     "g": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "the share of relief under which only the buried structure is left"
+     }
+    },
+    "outputs": {
+     "F": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "the share of its new relief left"
+     },
+     "R": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "the share still showing, none for a ghost"
+     }
+    },
+    "source": {
+     "text": "Fassett, C. I. and Thomson, B. J. 2014, JGR Planets 119, 2255: lunar crater degradation as topographic diffusion, about 5.5 m² per Myr",
+     "doi": "10.1002/2014JE004698",
+     "where": "topographic diffusion of a crater's profile"
+    },
+    "explain": {
+     "curious": "On the Moon a footprint-sized dent is gone in a few million years, but a crater ten kilometres wide outlasts the Moon's seas. Wide things wear away far more slowly than small ones.",
+     "science": "Creep spreads relief like heat, so a shape of width D fades over a time going as D²/K."
+    },
+    "examples": [
+     {
+      "k": 25000.0,
+      "d": 1000.0,
+      "c": 0.02,
+      "g": 0.05,
+      "F": 0.2865047968601901,
+      "R": 0.2865047968601901
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.crater.fading_time",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "diameter_m",
+     "letter": "d"
+    },
+    {
+     "port": "creep_rate",
+     "letter": "k"
+    },
+    {
+     "port": "shape",
+     "letter": "c"
+    },
+    {
+     "port": "ghost_below",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "lifetime",
+     "letter": "t"
+    }
+   ],
+   "params": [
+    {
+     "param": "floor",
+     "letter": "z",
+     "default": 1e-09,
+     "range": [
+      1e-15,
+      0.001
+     ],
+     "description": "the least share of relief asked about"
+    }
+   ],
+   "positive": [
+    {
+     "port": "creep_rate",
+     "says": "the creep rate"
+    }
+   ],
+   "references": [
+    "Fassett, C. I. and Thomson, B. J. 2014, JGR Planets 119, 2255: lunar crater degradation as topographic diffusion, about 5.5 m² per Myr. doi:10.1002/2014JE004698"
+   ],
+   "shown": "t = c D² ln(1/f_ghost) / K",
+   "equation": {
+    "name": "How long a crater lasts before it is a ghost",
+    "formula": "t = c * d * d * ln(1 / max(g, z)) / k",
+    "inputs": {
+     "d": {
+      "kind": "crater.diameter_m",
+      "unit": "1",
+      "name": "how wide the crater is, in metres"
+     },
+     "k": {
+      "kind": "crater.creep_rate_m2_myr",
+      "unit": "1",
+      "name": "how fast soil creeps, square metres in a million years"
+     },
+     "c": {
+      "kind": "crater.fade_shape",
+      "unit": "1",
+      "name": "how wide a crater must be to last, a plain number"
+     },
+     "g": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "the share of relief under which only the buried structure is left"
+     },
+     "z": {
+      "kind": "model.floor",
+      "unit": "1",
+      "name": "the least share of relief asked about"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "surface.time_myr",
+      "unit": "1",
+      "name": "how long it lasts, in millions of years"
+     }
+    },
+    "source": {
+     "text": "Fassett, C. I. and Thomson, B. J. 2014, JGR Planets 119, 2255: lunar crater degradation as topographic diffusion, about 5.5 m² per Myr",
+     "doi": "10.1002/2014JE004698",
+     "where": "topographic diffusion of a crater's profile"
+    },
+    "explain": {
+     "curious": "On airless ground a crater a hundred metres across is gone in a few hundred million years. With rain it lasts a thousand times less.",
+     "science": "The fading law turned round: the time for the relief left to fall to the ghost share."
+    },
+    "examples": [
+     {
+      "d": 100.0,
+      "k": 5.5,
+      "c": 0.02,
+      "g": 0.05,
+      "t": 108.93571903832694
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.crater.impact_focusing",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "approach_speed",
+     "letter": "v0"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "focusing",
+     "letter": "F"
+    },
+    {
+     "port": "escape_speed",
+     "letter": "v"
+    }
+   ],
+   "params": [
+    {
+     "param": "metres_a_kilometre",
+     "letter": "k",
+     "default": 1000,
+     "range": [
+      1000,
+      1000
+     ],
+     "description": "metres a second in a kilometre a second"
+    }
+   ],
+   "positive": [
+    {
+     "port": "approach_speed",
+     "says": "the approach speed"
+    }
+   ],
+   "references": [
+    "Safronov, V. S. 1969, Evolution of the Protoplanetary Cloud (NASA TT F-677, 1972): a world's pull widens the target it makes by 1 + (escape speed / approach speed)^2, as given by Rafikov, R. R. https://arxiv.org/abs/astro-ph/0310392"
+   ],
+   "shown": "F = 1 + (v_esc/v_∞)²",
+   "equation": {
+    "name": "How much a world's pull draws impactors in",
+    "formula": "v = sqrt(2 * g * R) / k\nF = 1 + v / v0 * (v / v0)",
+    "inputs": {
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the pull at the ground"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "the world's radius"
+     },
+     "v0": {
+      "kind": "crater.speed_km_s",
+      "unit": "1",
+      "name": "how fast impactors come in from far away, kilometres a second"
+     },
+     "k": {
+      "kind": "model.speed_unit",
+      "unit": "m s-1",
+      "name": "metres a second in a kilometre a second"
+     }
+    },
+    "outputs": {
+     "F": {
+      "kind": "crater.focusing",
+      "unit": "1",
+      "name": "impacts over those a world with no pull would take"
+     },
+     "v": {
+      "kind": "crater.speed_km_s",
+      "unit": "1",
+      "name": "the speed that would carry something away from the ground, kilometres a second"
+     }
+    },
+    "source": {
+     "text": "Safronov, V. S. 1969, Evolution of the Protoplanetary Cloud (NASA TT F-677, 1972): a world's pull widens the target it makes by 1 + (escape speed / approach speed)^2, as given by Rafikov, R. R",
+     "url": "https://arxiv.org/abs/astro-ph/0310392",
+     "where": "gravitational focusing"
+    },
+    "explain": {
+     "curious": "A heavy world is a bigger target than it looks. Its gravity bends passing rocks onto a collision course.",
+     "science": "Energy and angular momentum widen the capture radius by 1 + (v_esc / v_∞)²."
+    },
+    "examples": [
+     {
+      "g": 9.6,
+      "R": 6000000.0,
+      "v0": 15.0,
+      "F": 1.512,
+      "v": 10.73312629199899
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.crater.gravity_size",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "reference_gravity",
+     "letter": "g0"
+    },
+    {
+     "port": "power",
+     "letter": "m"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "factor",
+     "letter": "s"
+    }
+   ],
+   "positive": [
+    {
+     "port": "gravity",
+     "says": "the pull"
+    }
+   ],
+   "references": [
+    "Holsapple, K. A. 1993, Annual Review of Earth and Planetary Sciences 21, 333: gravity-regime crater scaling, D proportional to g^-0.22 for rock. doi:10.1146/annurev.ea.21.050193.002001"
+   ],
+   "shown": "D ∝ g^−0.216",
+   "equation": {
+    "name": "How gravity shrinks a crater",
+    "formula": "s = (g / g0) ^ m",
+    "inputs": {
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the pull at the ground"
+     },
+     "g0": {
+      "kind": "surface.reference_gravity",
+      "unit": "m s-2",
+      "name": "the gravity the sizes were measured under"
+     },
+     "m": {
+      "kind": "crater.gravity_power",
+      "unit": "1",
+      "name": "how strongly gravity counts"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "crater.gravity_factor",
+      "unit": "1",
+      "name": "what a crater here must be multiplied by to match one at the reference gravity"
+     }
+    },
+    "source": {
+     "text": "Holsapple, K. A. 1993, Annual Review of Earth and Planetary Sciences 21, 333: gravity-regime crater scaling, D proportional to g^-0.22 for rock",
+     "doi": "10.1146/annurev.ea.21.050193.002001",
+     "where": "gravity-regime scaling"
+    },
+    "explain": {
+     "curious": "The same rock digs a wider hole on the Moon than on Earth, because there is less weight to lift out of the way.",
+     "science": "In the gravity regime the crater's width goes as g^(−μ/(2+μ)), about g^−0.22 for rock."
+    },
+    "examples": [
+     {
+      "g": 9.6,
+      "g0": 1.62,
+      "m": 0.216,
+      "s": 1.468639968490223
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.crater.burst_total",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "large_slope",
+     "letter": "l"
+    },
+    {
+     "port": "size_ratio",
+     "letter": "q"
+    },
+    {
+     "port": "density",
+     "letter": "rho"
+    },
+    {
+     "port": "largest_km",
+     "letter": "dm"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "count",
+     "letter": "n"
+    }
+   ],
+   "params": [
+    {
+     "param": "steepest",
+     "letter": "bt",
+     "default": 2.999,
+     "range": [
+      2,
+      2.9999
+     ],
+     "description": "the steepest slope taken; at 3 the mass would sit in the smallest"
+    },
+    {
+     "param": "metres_a_kilometre",
+     "letter": "k",
+     "default": 1000,
+     "range": [
+      1000,
+      1000
+     ],
+     "description": "metres in a kilometre"
+    },
+    {
+     "param": "floor",
+     "letter": "z",
+     "default": 1e-09,
+     "range": [
+      1e-15,
+      0.001
+     ],
+     "description": "the least span of sizes"
+    }
+   ],
+   "positive": [
+    {
+     "port": "size_ratio",
+     "says": "crater over impactor width"
+    },
+    {
+     "port": "largest_km",
+     "says": "the largest impactor"
+    }
+   ],
+   "references": [
+    "Holsapple, K. A. 1993, Annual Review of Earth and Planetary Sciences 21, 333: gravity-regime crater scaling, D proportional to g^-0.22 for rock. doi:10.1146/annurev.ea.21.050193.002001"
+   ],
+   "shown": "n = M (3−b) / (b m₁ ((d_max/d₁)^(3−b) − 1))",
+   "equation": {
+    "name": "How many craters a mass of impactors makes",
+    "formula": "b = min(l, bt)\nd1 = 1 / q\nm1 = rho * pi / (6) * (d1 * k) ^ 3\ns = (dm / d1) ^ (3 - b) - 1\nn = M * (3 - b) / (b * m1 * max(s, z))",
+    "inputs": {
+     "M": {
+      "kind": "body.impactor_mass",
+      "unit": "kg",
+      "name": "the mass that falls on the world"
+     },
+     "l": {
+      "kind": "crater.size_slope",
+      "unit": "1",
+      "name": "how steeply the count falls with size among large impactors"
+     },
+     "q": {
+      "kind": "crater.impactor_ratio",
+      "unit": "1",
+      "name": "a crater's width over the width of what made it, here"
+     },
+     "rho": {
+      "kind": "body.impactor_density",
+      "unit": "kg m-3",
+      "name": "how dense the impactors are"
+     },
+     "dm": {
+      "kind": "size.kilometres",
+      "unit": "1",
+      "name": "the largest impactor, in kilometres"
+     },
+     "bt": {
+      "kind": "model.steepest",
+      "unit": "1",
+      "name": "the steepest slope taken"
+     },
+     "k": {
+      "kind": "model.length_unit",
+      "unit": "m",
+      "name": "metres in a kilometre"
+     },
+     "z": {
+      "kind": "model.floor",
+      "unit": "1",
+      "name": "the least span of sizes"
+     }
+    },
+    "outputs": {
+     "n": {
+      "kind": "chance.expected_count",
+      "unit": "1",
+      "name": "craters over 1 km the whole mass makes"
+     }
+    },
+    "source": {
+     "text": "Holsapple, K. A. 1993, Annual Review of Earth and Planetary Sciences 21, 333: gravity-regime crater scaling, D proportional to g^-0.22 for rock",
+     "doi": "10.1146/annurev.ea.21.050193.002001",
+     "where": "crater size against impactor size"
+    },
+    "explain": {
+     "curious": "Spread one Moon's worth of rubble over the usual mix of sizes and nearly all its mass is in the few largest pieces, while nearly all its craters come from the small ones.",
+     "science": "Impactors between the one that digs a 1 km crater and the largest follow N ∝ d^(−b); the total mass fixes how many there are."
+    },
+    "examples": [
+     {
+      "M": 5.97e+21,
+      "l": 2.0,
+      "q": 12.0,
+      "rho": 2700.0,
+      "dm": 300.0,
+      "n": 1013780283.2434238
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.crater.air_shield",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "pressure",
+     "letter": "p"
+    },
+    {
+     "port": "at_one_bar",
+     "letter": "c"
+    },
+    {
+     "port": "power",
+     "letter": "n"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "smallest_km",
+     "letter": "D"
+    }
+   ],
+   "references": [
+    "Melosh, H. J. 1989, Impact Cratering: A Geologic Process (Oxford), ch. 11: thick air breaks up and slows small impactors. https://global.oup.com/academic/product/impact-cratering-9780195042849"
+   ],
+   "shown": "D = 0.1 km × P^0.75",
+   "equation": {
+    "name": "The smallest crater the air lets through",
+    "formula": "D = if p > 0 then c * p ^ n else 0",
+    "inputs": {
+     "p": {
+      "kind": "atmosphere.pressure_bar",
+      "unit": "1",
+      "name": "the air pressure at the ground, in bars"
+     },
+     "c": {
+      "kind": "crater.diameter_km",
+      "unit": "1",
+      "name": "the smallest crater under one bar, in kilometres"
+     },
+     "n": {
+      "kind": "crater.air_power",
+      "unit": "1",
+      "name": "how strongly thicker air counts"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "crater.diameter_km",
+      "unit": "1",
+      "name": "the smallest crater that forms, in kilometres"
+     }
+    },
+    "source": {
+     "text": "Melosh, H. J. 1989, Impact Cratering: A Geologic Process (Oxford), ch. 11: thick air breaks up and slows small impactors",
+     "url": "https://global.oup.com/academic/product/impact-cratering-9780195042849",
+     "where": "atmospheric break-up; the numbers are fitted to Earth and Venus"
+    },
+    "explain": {
+     "curious": "Venus has no craters under about three kilometres: its air crushes anything smaller before it lands.",
+     "science": "A fit through Earth's and Venus's smallest craters, not a model of break-up."
+    },
+    "examples": [
+     {
+      "p": 92.0,
+      "c": 0.1,
+      "n": 0.75,
+      "D": 2.970577385441323
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.crater.lava_floor",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "depth",
+     "letter": "d"
+    },
+    {
+     "port": "rim",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "depth_now",
+     "letter": "F"
+    }
+   ],
+   "params": [
+    {
+     "param": "left_share",
+     "letter": "s",
+     "default": 0.33,
+     "range": [
+      0,
+      1
+     ],
+     "description": "share of the drop from rim to floor left after the flood; a stand-in"
+    }
+   ],
+   "references": [
+    "Head, J. W. and Wilson, L. 1992, Geochimica et Cosmochimica Acta 56, 2155: lunar mare volcanism, melt rising through dykes to the low ground. doi:10.1016/0016-7037(92)90183-J"
+   ],
+   "shown": "d′ = 0.33 (d + h) − h",
+   "equation": {
+    "name": "How deep a crater is once lava has filled it",
+    "formula": "F = max(s * (d + h) - h, 0)",
+    "inputs": {
+     "d": {
+      "kind": "crater.relief_m",
+      "unit": "1",
+      "name": "how deep the floor lay below the ground round it, in metres"
+     },
+     "h": {
+      "kind": "crater.relief_m",
+      "unit": "1",
+      "name": "how high the rim stands, in metres"
+     },
+     "s": {
+      "kind": "model.left_share",
+      "unit": "1",
+      "name": "share of the drop from rim to floor left after the flood"
+     }
+    },
+    "outputs": {
+     "F": {
+      "kind": "crater.relief_m",
+      "unit": "1",
+      "name": "how deep the floor lies now, in metres"
+     }
+    },
+    "source": {
+     "text": "Head, J. W. and Wilson, L. 1992, Geochimica et Cosmochimica Acta 56, 2155: lunar mare volcanism, melt rising through dykes to the low ground",
+     "doi": "10.1016/0016-7037(92)90183-J",
+     "where": "mare lavas pond in basins"
+    },
+    "explain": {
+     "curious": "The Moon's dark seas are giant craters filled almost to the brim with lava.",
+     "science": "The flood fills all but a set share of the drop from rim to floor."
+    },
+    "examples": [
+     {
+      "d": 4000.0,
+      "h": 1000.0,
+      "F": 650.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.crater.roof_cut",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "count",
+     "letter": "n"
+    },
+    {
+     "port": "diameter_km",
+     "letter": "D"
+    },
+    {
+     "port": "depth",
+     "letter": "d"
+    },
+    {
+     "port": "roof",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "cut",
+     "letter": "A"
+    }
+   ],
+   "params": [
+    {
+     "param": "floor",
+     "letter": "z",
+     "default": 1e-09,
+     "range": [
+      1e-15,
+      0.001
+     ],
+     "description": "the least depth asked about, m"
+    }
+   ],
+   "references": [
+    "Pike, R. J. 1977, in Impact and Explosion Cratering, 489: depth and rim height against diameter, simple and complex lunar craters. https://ui.adsabs.harvard.edu/abs/1977iecp.symp..489P"
+   ],
+   "shown": "A = n (πD²/4) (1 − r/d)",
+   "equation": {
+    "name": "How much ground craters cut deeper than a roof",
+    "formula": "s = max(1 - r / max(d, z), 0)\nA = n * (1 / 4) * pi * D * D * s",
+    "inputs": {
+     "n": {
+      "kind": "crater.count_per_km2",
+      "unit": "1",
+      "name": "craters of this width, for each square kilometre"
+     },
+     "D": {
+      "kind": "crater.diameter_km",
+      "unit": "1",
+      "name": "how wide the crater is, in kilometres"
+     },
+     "d": {
+      "kind": "crater.relief_m",
+      "unit": "1",
+      "name": "how deep they are, in metres"
+     },
+     "r": {
+      "kind": "crater.relief_m",
+      "unit": "1",
+      "name": "how thick the roof is, in metres"
+     },
+     "z": {
+      "kind": "model.floor",
+      "unit": "1",
+      "name": "the least depth asked about, m"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "crater.cut_share",
+      "unit": "1",
+      "name": "the ground cut through, over the ground there is"
+     }
+    },
+    "source": {
+     "text": "Pike, R. J. 1977, in Impact and Explosion Cratering, 489: depth and rim height against diameter, simple and complex lunar craters",
+     "url": "https://ui.adsabs.harvard.edu/abs/1977iecp.symp..489P",
+     "where": "a fresh bowl taken as a paraboloid"
+    },
+    "explain": {
+     "curious": "A cave survives until something digs through its roof. Skylights on the Moon and Mars are places where something did.",
+     "science": "A paraboloid bowl of depth d lies deeper than r over 1 − r/d of its area."
+    },
+    "examples": [
+     {
+      "n": 0.01,
+      "D": 1.0,
+      "d": 196.0,
+      "r": 20.0,
+      "A": 0.007052554936630148
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -25,12 +25,13 @@
 //! cell's plate is kept every few steps so the time ruler can show the drift.
 
 use crate::atlas::{direction, face_tangents};
+use crate::laws;
 use crate::sketch::dot;
 use crate::{SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
-use sse_core::math as m;
 use sse_core::Address;
+use sse_core::{math as m, sphere};
 use std::collections::BTreeMap;
 
 pub const PLATES_VERSION: &str = "surface-plates-v2";
@@ -170,6 +171,7 @@ pub struct Grid {
 }
 
 impl Grid {
+    // plumbing: a grid of equal cells on the sphere, no law of nature.
     pub fn new(n: u32) -> Self {
         let mut dirs = Vec::with_capacity((6 * n * n) as usize);
         for f in 0..6u8 {
@@ -237,11 +239,6 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-fn norm(a: [f64; 3]) -> [f64; 3] {
-    let l = m::sqrt(dot(a, a)).max(1e-300);
-    [a[0] / l, a[1] / l, a[2] / l]
-}
-
 /// Rodrigues rotation of `v` about unit `k` by an angle with cosine `c`, sine `s`.
 fn rotate(v: [f64; 3], k: [f64; 3], c: f64, s: f64) -> [f64; 3] {
     let kv = cross(k, v);
@@ -254,7 +251,7 @@ fn rotate(v: [f64; 3], k: [f64; 3], c: f64, s: f64) -> [f64; 3] {
 }
 
 fn unit(d: &Draws, i: u64) -> [f64; 3] {
-    norm([d.normal(3 * i), d.normal(3 * i + 1), d.normal(3 * i + 2)])
+    sphere::unit([d.normal(3 * i), d.normal(3 * i + 1), d.normal(3 * i + 2)])
 }
 
 fn push_capped<T>(v: &mut Vec<T>, x: T, cap: usize) {
@@ -275,9 +272,8 @@ fn heat_at(env: &SurfaceEnvelope, t_gyr: f64) -> f64 {
             } else {
                 0.0
             };
-            // Heat falls roughly exponentially: interpolate in log.
-            let (a, b) = (s.heat_flow_w_m2[0].max(1e-9), s.heat_flow_w_m2[1].max(1e-9));
-            return m::exp(m::ln(a) + (m::ln(b) - m::ln(a)) * w);
+            let [then, later] = s.heat_flow_w_m2;
+            return laws::run("sse.heat.flow_between", &[then, later, w]);
         }
     }
     0.0
@@ -311,11 +307,10 @@ impl Run<'_> {
     }
 
     fn rate_for(&mut self, q: f64) -> f64 {
-        // Plate speed in metres per Myr (1 cm/yr is 1e4 m/Myr), scaled by
-        // heat flow; the caller divides by the radius for radians per Myr.
+        // Metres per Myr; the caller divides by the radius for radians.
         let i = self.next();
-        let spread = 0.3 + 1.4 * self.d.unit(i);
-        self.p.speed_cm_yr * 1.0e4 * spread * (q / self.p.q_ref_w_m2).clamp(0.2, 5.0)
+        let x = [self.p.speed_cm_yr, self.d.unit(i), q, self.p.q_ref_w_m2];
+        laws::run("sse.plate.speed", &x)
     }
 
     fn new_plate(&mut self, q: f64, radius_m: f64) -> Plate {
@@ -564,6 +559,8 @@ fn run_history(
 
 /// Every cell of `grid` at the start: its plate from the weighted Voronoi
 /// seeds, continent where the nuclei field is highest.
+// plumbing: where the first continents lie is a random pattern (bumps
+// about drawn centres), not a law.
 fn initial_cells(
     grid: &Grid,
     p: &PlateSettings,
@@ -629,6 +626,8 @@ fn initial_cells(
 /// kind; near a coarse boundary or coast the fine cell keeps what its own
 /// steps made, so belts and coasts get their fine shape but move by at most
 /// one coarse cell. Floods the coarse run stamped are stamped here too.
+// plumbing: matches a fine map to the coarse one it refines, by distance
+// between cells.
 fn pin(fine: &mut Run, coarse: &Run, t: f64) {
     let newborn: Vec<u16> = coarse
         .plates
@@ -710,6 +709,8 @@ fn step_once(run: &mut Run, plumes: &[[f64; 3]], t: f64, dt: f64, q: f64, r: f64
 /// One step of motion: every cell asks each plate where its material came
 /// from; ridges, trenches, arcs and collisions follow; plumes stamp the
 /// cells above them. Draws nothing, so a guided fine run can take it alone.
+// plumbing: turns each plate about its pole and finds whose crust lands
+// where; the speeds come from the plate blocks.
 fn drift(
     run: &Run,
     plumes: &[[f64; 3]],
@@ -928,7 +929,7 @@ fn events(
     if run.d.unit(60_000 + i) < p.lip_per_gyr * dt / 1000.0 && !plumes.is_empty() {
         let j = run.next();
         let k = run.d.below(j, plumes.len() as u64) as usize;
-        let cosr = m::cos(p.lip_radius_rad);
+        let cosr = sphere::cap_cos(p.lip_radius_rad);
         let mut n = 0;
         for (c, cell) in next.iter_mut().enumerate() {
             if dot(run.grid.dirs[c], plumes[k]) >= cosr {
@@ -1033,7 +1034,7 @@ fn events(
         }
     }
     // Reorganisations, faster on a hotter world.
-    let hot = m::sqrt((q / p.q_ref_w_m2).clamp(0.2, 5.0));
+    let hot = laws::run("sse.plate.reorganisation_rate", &[q, p.q_ref_w_m2]);
     for k in 0..run.plates.len() {
         let i = run.next();
         if run.d.unit(70_000 + i) < dt * hot / p.reorg_myr {
@@ -1073,8 +1074,8 @@ fn events(
                     cen = [cen[0] + v[0], cen[1] + v[1], cen[2] + v[2]];
                 }
             }
-            let cen = norm(cen);
-            let nrm = norm(cross(cen, cut));
+            let cen = sphere::unit(cen);
+            let nrm = sphere::unit(cross(cen, cut));
             let newp = run.new_plate(q, r);
             let nid = newp.id;
             for (c, cell) in run.cells.iter_mut().enumerate() {
@@ -1095,6 +1096,8 @@ fn events(
     }
 }
 
+// plumbing: finds plate edges and which way they move, by vectors on the
+// sphere.
 fn boundaries(run: &Run, r: f64) -> Vec<[Option<Boundary>; 3]> {
     let nc = run.grid.len();
     let motion = if run.moved.is_empty() {
@@ -1125,7 +1128,7 @@ fn boundaries(run: &Run, r: f64) -> Vec<[Option<Boundary>; 3]> {
                 let (va, vb) = (vel(a, x), vel(b, run.grid.dirs[nb]));
                 [va[0] - vb[0], va[1] - vb[1], va[2] - vb[2]]
             };
-            let nv = norm([
+            let nv = sphere::unit([
                 run.grid.dirs[nb][0] - x[0],
                 run.grid.dirs[nb][1] - x[1],
                 run.grid.dirs[nb][2] - x[2],
@@ -1190,8 +1193,18 @@ pub fn cell_heights(s: &SurfaceSettings, h: &PlateHistory, gravity: f64) -> Vec<
 
 /// Heights of `cells` at `now` Myr (before wear), metres from the raw datum.
 pub fn cells_heights(p: &PlateSettings, cells: &[Cell], now: f64, gravity: f64) -> Vec<f64> {
-    let g = (sse_core::sheet::G0 / gravity.max(0.1)).clamp(0.5, 3.0);
+    let g = laws::run(
+        "sse.landform.gravity_relief",
+        &[gravity, sse_core::sheet::G0],
+    );
     let cap = p.max_relief_m * g;
+    let (depth, left, limit) = (
+        laws::held("sse.plate.sea_floor_depth"),
+        laws::held("sse.landform.softening"),
+        laws::held("sse.landform.strength_limit"),
+    );
+    // The share of its first height a belt, arc, trench or volcano keeps.
+    let left = |since: f64, tau: f64| laws::ask(&left, &[(now - since).max(0.0), tau]);
     cells
         .iter()
         .map(|c| {
@@ -1202,36 +1215,25 @@ pub fn cells_heights(p: &PlateSettings, cells: &[Cell], now: f64, gravity: f64) 
                 )
             } else {
                 let age = (now - c.born_myr).max(0.0);
-                (-gdh1_depth(age), 0.0)
+                (-laws::ask(&depth, &[age]), 0.0)
             };
             let mut mtn = thick;
             for (t, st) in &c.orogeny {
-                mtn +=
-                    p.orogeny_height_m * g * st * m::exp(-(now - t).max(0.0) / p.erosion_tau_myr);
+                mtn += p.orogeny_height_m * g * st * left(*t, p.erosion_tau_myr);
             }
             if let Some(t) = c.arc_myr {
-                mtn += p.arc_height_m * g * m::exp(-(now - t).max(0.0) / p.arc_tau_myr);
+                mtn += p.arc_height_m * g * left(t, p.arc_tau_myr);
             }
             for (t, _) in &c.volcanic {
-                mtn += p.plume_height_m * g * m::exp(-(now - t).max(0.0) / p.plume_tau_myr) / 3.0;
+                mtn += p.plume_height_m * g * left(*t, p.plume_tau_myr) / 3.0;
             }
-            // Soft cap: relief saturates at the strength of rock under this gravity.
-            z += cap * m::tanh(mtn / cap);
+            z += laws::ask(&limit, &[mtn, cap]);
             if let Some(t) = c.trench_myr {
-                z -= p.trench_depth_m * m::exp(-(now - t).max(0.0) / p.trench_tau_myr);
+                z -= p.trench_depth_m * left(t, p.trench_tau_myr);
             }
             z
         })
         .collect()
-}
-
-/// Sea-floor depth from crust age, metres (Stein and Stein 1992, GDH1).
-pub fn gdh1_depth(age_myr: f64) -> f64 {
-    if age_myr < 20.0 {
-        2600.0 + 365.0 * m::sqrt(age_myr)
-    } else {
-        5651.0 - 2473.0 * m::exp(-0.0278 * age_myr)
-    }
 }
 
 /// Sea level that holds `oceans` Earth oceans over the cells, metres.
