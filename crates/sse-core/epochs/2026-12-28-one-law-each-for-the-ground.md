@@ -4,5 +4,8 @@
   (`sse.heat.flow_between`), where they took a straight line. It lies nearer the heat worked out date by date, and is lower
   in between, so less lava is laid: plains cover 9.7% of the Moon where they covered 11.3%, 5.9% of Mercury (7.0%) and
   19.5% of Mars (24.4%). Landforms' dates move.
+- A world that keeps one face to what it orbits has a day as long as its orbit, worked out from both masses, where the ground
+  left the world's own mass out (`starlight::orbit_days`). The Moon's is 655 hours, not 659.
+- A plume over an icy world rises by the same flight block as any vent's (`sse.surface.plume_flight`); last digits only.
 
 Log: `handover/packages/RB6-surface-laws.md`.
