@@ -1,6 +1,6 @@
 # SSE4: mission scenarios, how many flights it takes (track MS)
 
-Status: **proposed 28 Dec 2026**, not yet accepted. Thread "Plan colony missions to Mars and Moon". MS1 to MS3 are built on their branch (28 Dec); MS4 is not started. Checked against main at `23e9c1ae` and the Starship to Mars pack at `9aa592246`.
+Status: **proposed 28 Dec 2026**, not yet accepted. Thread "Plan colony missions to Mars and Moon". MS1 to MS4 are built on their branch (28 Dec); making your own (MS5) is not started. Checked against main at `23e9c1ae` and the Starship to Mars pack at `9aa592246`.
 
 Alex, 28 Dec 2026 10:47 UTC (cmsg_01GfHXPYo5jriztTyorb19BHN7h3EkyTwsT98zWZwHLnuv): "how many rocket flights to get a manned colony on Mars - all the fuel runs, robots assembling base first before humans... a "likley scenario" that can be summarised on teh first screen - one of a bunch of scenarios - same to moon, etc. Overview screen shows the number of vessesls, etc and fuel used and the mission plan to accomplish with tmimngs (baring in mind Mars ordbit) ... we can let spaceX fiddlew witrh teh figures but this may be a quick way to test scanrios before real analysis".
 
@@ -58,7 +58,7 @@ The Starship pack's rows and logs now say what each launch is for and which step
 
 ## 5. Working out a changed scenario
 
-Built in MS2: the kernel op `fleet_plan` (`crates/sse-nav/src/fleet.rs`) books the flights and runs blocks for every sum (`sse.ship.mass_ratio`, `sse.ship.stage_dv`, `sse.ship.boiled_away`). It answers with ships, tankers and stores by date, not with logs; writing those logs is MS4. The pack's script writes each step's `plan`, and a kernel test holds the op to the pack's own flights: 193 and 334 launches, each tanker and store, fuel within 2 t. A plan nobody has changed is still counted from its logs. A plan with no logs, such as the Moon's, is worked out. The table is the list as first proposed.
+Built in MS2: the kernel op `fleet_plan` (`crates/sse-nav/src/fleet.rs`) books the flights and runs blocks for every sum (`sse.ship.mass_ratio`, `sse.ship.stage_dv`, `sse.ship.boiled_away`). It answers with ships, tankers and stores by date, not with logs; the screens write those logs when the plan is flown (MS4). The pack's script writes each step's `plan`, and a kernel test holds the op to the pack's own flights: 193 and 334 launches, each tanker and store, fuel within 2 t. A plan nobody has changed is still counted from its logs. A plan with no logs, such as the Moon's, is worked out. The table is the list as first proposed.
 
 | Need | Have | To build |
 |---|---|---|
@@ -83,8 +83,9 @@ New physics arrives only as blocks in a flow, so the tanker and fuel sums are ne
 |---|---|---|
 | MS1 | the record, the count over logs (`ui-contract/src/scenario.ts`, a look-up over records as Roll call is, so no kernel op), and the screen reading the Starship pack; nothing can be changed yet | the Starship pack on main |
 | MS2 | the blocks of section 5 and changing the figures; the pack's own numbers must come back out unchanged | MS1, a block lane turn |
-| MS3 | the Moon scenario, with sourced pushes (built; its flown logs go with MS4) | MS2 |
-| MS4 | "Fly it": a changed plan put on the map; make your own, by hand or with Orac | MS2 |
+| MS3 | the Moon scenario, with sourced pushes (built) | MS2 |
+| MS4 | "Fly it": a plan put on the map, as a small pack of the campaign's own (built) | MS2 |
+| MS5 | make your own, by hand or with Orac; change the window or the road | MS4 |
 
 Checks: MS1's count gives 334, 32,443 and 6,480 on the pack; MS2 gives 193 and 334 from the record alone. Each check is first seen to fail with its rule removed.
 

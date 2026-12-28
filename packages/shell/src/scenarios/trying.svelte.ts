@@ -1,6 +1,6 @@
 // The figures being tried on Mission scenarios (MS2), kept while the page is and never in the pack or the campaign.
 // The commands `scenario_set` and `scenario_reset` change them; the screen says which plan is in front and reads them.
-import { packFigure, fitFigure, type Ran, type Scenario } from "../../../ui-contract/src/index.ts";
+import { askScenario, changedScenario, flownId, flyScenario, packFigure, fitFigure, stackPacks, type PackDoc, type Ran, type Scenario, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 
 class Trying {
   /** The plan in front, by pack and scenario id. */
@@ -9,9 +9,43 @@ class Trying {
   all = $state<Record<string, Record<string, number>>>({});
   #plan: Scenario | null = null;
 
-  front(key: string, plan: Scenario | null) {
+  #pack = "";
+
+  front(key: string, plan: Scenario | null, pack = "") {
     this.key = key;
     this.#plan = plan;
+    this.#pack = pack;
+  }
+
+  /** Put the plan in front on the map as it stands: its flights go in the campaign as a small pack, over any it had. */
+  async fly(session: ViewSession, ws: Workspace): Promise<Ran> {
+    const plan = this.#plan;
+    const st = session.stack();
+    const source = (st.base as PackDoc[]).find((p) => p.id === this.#pack);
+    if (!plan || !source) return "Open Mission scenarios on a plan first";
+    const changes = $state.snapshot(this.changes);
+    const sc = changedScenario(plan, changes);
+    try {
+      const doc = flyScenario(source, sc, await askScenario(session, sc, true), changes);
+      if ("why" in doc) return String(doc.why);
+      return this.#stack(session, ws, [...(st.added as PackDoc[]).filter((p) => p.id !== doc.id), doc]);
+    } catch (e) {
+      return (e as Error).message;
+    }
+  }
+
+  /** Take the plan in front off the map; the pack's own flights come back. */
+  async unfly(session: ViewSession, ws: Workspace): Promise<Ran> {
+    if (!this.#plan) return "Open Mission scenarios on a plan first";
+    const id = flownId(this.#pack, this.#plan.id);
+    const added = session.stack().added as PackDoc[];
+    if (!added.some((p) => p.id === id)) return "This plan is not on the map";
+    return this.#stack(session, ws, added.filter((p) => p.id !== id));
+  }
+
+  async #stack(session: ViewSession, ws: Workspace, packs: PackDoc[]): Promise<Ran> {
+    const r = await stackPacks(session, ws, packs);
+    return r.status === "applied" ? undefined : "reason" in r ? r.reason : "message" in r ? r.message : "It could not be changed";
   }
 
   get changes(): Record<string, number> {

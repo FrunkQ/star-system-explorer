@@ -20,5 +20,5 @@ On the Mission scenarios screen each figure is a slider with its mark, where it 
 ## Owed
 
 - Landing fuel for another load is scaled by weight from the 100 t landing, and the screen says so. It is not flown again.
-- Changing the window or the road (MS4 with NAV, which counts a braking burn at Mars).
+- Changing the window or the road (MS5 with NAV, which counts a braking burn at Mars).
 - The Moon lander's weight is the craft pack's guess.

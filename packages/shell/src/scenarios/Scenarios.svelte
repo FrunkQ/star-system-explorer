@@ -10,7 +10,7 @@
 </script>
 
 <script lang="ts">
-  import { MARK_WORDS, askScenario, canChange, changedScenario, countPlanned, countScenario, isFlown, keyOf, planWarnings, scenarioSummary, dateOf, formatDate, lookAtSecond, fromPresent, packScenarios, sayNumber, seenSecond, sincePresent, type Scenario, type ScenarioCount, type StepCount, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { MARK_WORDS, askScenario, canChange, canFly, constant, changedScenario, countPlanned, countScenario, isFlown, keyOf, planWarnings, scenarioSummary, fliesOf, formatDate, lookAtSecond, fromPresent, packScenarios, sayNumber, seenSecond, sincePresent, type Scenario, type ScenarioCount, type StepCount, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import Figures from "./Figures.svelte";
   import Plan from "./Plan.svelte";
   import { trying } from "./trying.svelte.ts";
@@ -21,18 +21,33 @@
   // Read again only when the stack changes: a pack's flights do not move with the campaign's edits.
   const hash = $derived((void ws.revision, ctx.session.stack().hash));
   const read = $derived((void hash, packScenarios(ctx.session.stack().base)));
-  const plans = $derived(read.found.flatMap((p) => p.scenarios.map((sc) => ({ key: `${p.pack}/${sc.id}`, sc, label: p.label, books: p.books, flown: isFlown(p.books, sc) ? countScenario(p.books, sc) : null }))));
+  const plans = $derived(read.found.flatMap((p) => p.scenarios.map((sc) => ({ key: `${p.pack}/${sc.id}`, pack: p.pack, sc, label: p.label, books: p.books, flown: isFlown(p.books, sc) ? countScenario(p.books, sc) : null }))));
   let chosen = $state(last);
   const plan = $derived(plans.find((p) => p.key === chosen) ?? plans[0]);
   const pick = (key: string) => (chosen = last = key);
 
   // The plan in front, for the commands that change its figures.
   $effect(() => {
-    trying.front(plan?.key ?? "", plan?.sc ?? null);
+    trying.front(plan?.key ?? "", plan?.sc ?? null, plan?.pack);
     return () => trying.front("", null);
   });
   const changes = $derived(plan ? (trying.all[plan.key] ?? {}) : {});
   let failed = $state("");
+
+  // The plan as it flies on the map, when it does (MS4): the figures it was flown with come back with a saved campaign.
+  const flies = $derived((void hash, ctx.session.stack().base.map(fliesOf).find((f) => f && f.pack === plan?.pack && f.scenario === plan.sc.id) ?? null));
+  $effect(() => {
+    if (flies && plan && trying.all[plan.key] === undefined) trying.all[plan.key] = { ...flies.figures };
+  });
+  const same = (a: Record<string, number>, b: Record<string, number>) => Object.keys({ ...a, ...b }).every((k) => a[k] === b[k]);
+  const flown = $derived(!!flies && same(flies.figures, changes));
+  let busy = $state<"on" | "off" | null>(null);
+  let notFlown = $state("");
+  async function fly(on: boolean) {
+    busy = on ? "on" : "off";
+    notFlown = (await ctx.flyScenario?.(on)) ?? "";
+    busy = null;
+  }
   const changed = $derived(Object.keys(changes).length > 0);
 
   // Each step asked once for each set of figures it is given, while this physics is in force.
@@ -99,6 +114,11 @@
   };
   const at = $derived(sincePresent(seenSecond(ws)));
   const go = (s: number) => lookAtSecond(ws, fromPresent(s));
+  /** The map at the day the first ship leaves: the place first, since going to one starts from its own now. */
+  function seeLeave(leave_s: number | undefined) {
+    ctx.goPlace?.({ system: scene.system, scale: "system", screen: "system" });
+    if (leave_s !== undefined) go(leave_s + constant("day"));
+  }
   // One square a launch, in the order they matter: tankers, stores, ships.
   const squares = (c: StepCount) => [["tanker", c.tankers], ["store", c.stores], ["ship", c.ships]] as const;
 </script>
@@ -128,7 +148,22 @@
         <p class="lede">{sc.about}</p>
         {#if tried}
           <p class="tags" data-scenario-changed>Your figures: {many(tried.count.all.launches, "launch", "launches")} where the pack has {n(own.all.launches)}. <button type="button" class="link" onclick={() => ctx.resetScenario?.()} data-scenario-reset>Put it all back</button></p>
-        {:else if c.marks.length === 1}<p class="tags"><span class="tag" data-scenario-mark>The flights are {MARK_WORDS[c.marks[0]!] ?? c.marks[0]}{plan.flown ? "" : ", and not on the map yet"}</span></p>{/if}
+        {/if}
+        {#if !tried && c.marks.length === 1}<p class="tags"><span class="tag" data-scenario-mark>The flights are {MARK_WORDS[c.marks[0]!] ?? c.marks[0]}{plan.flown || flown ? "" : ", and not on the map yet"}</span></p>{/if}
+        {#if ctx.flyScenario && canFly(sc)}
+          {@const wants = !flown && (changed || !plan.flown)}
+          {#if wants || flies || busy}
+            <p class="fly" data-scenario-flown={flown ? "yes" : flies ? "other" : "no"} aria-live="polite">
+              {#if busy}{busy === "on" ? "Working the flights out and putting them on the map…" : "Taking them off the map…"}
+              {:else}
+                {#if wants}<button type="button" class="do" onclick={() => fly(true)} data-scenario-fly>{flies ? "Fly these instead" : "Fly it on the map"}</button>{/if}
+                {#if flown}<span>These ships are on the map{plan.flown ? `, in place of ${plan.label}'s own` : ""}.</span> <button type="button" class="link" onclick={() => seeLeave(c.all.crossings[0]?.leave_s)} data-scenario-see>See them leave</button>{:else if flies}<span>The map still has the figures you flew before.</span>{/if}
+                {#if flies}<button type="button" class="link" onclick={() => fly(false)} data-scenario-unfly>Take them off</button>{/if}
+              {/if}
+            </p>
+          {/if}
+          {#if notFlown}<p class="warn" data-scenario-not-flown>{notFlown}</p>{/if}
+        {/if}
       </div>
       <dl>
         {#each short.figures as f (f.k)}<div data-scenario-figure={f.k}><dt>{f.label}</dt><dd>{f.text}</dd></div>{/each}
@@ -190,7 +225,7 @@
         </li>
       {/each}
     </ol>
-    <p class="foot">{tried ? `Worked out again from your figures. The flights in ${plan.label} are as they were.` : plan.flown ? `Counted from the flights in ${plan.label}.` : `Worked out from the figures in ${plan.label}; no ship on the map flies this plan yet.`} Launches are from {nameOf(sc.from)}; the way home is not in them.</p>
+    <p class="foot">{tried ? `Worked out again from your figures. The flights in ${plan.label} are as they were.` : plan.flown ? `Counted from the flights in ${plan.label}.` : `Worked out from the figures in ${plan.label}${flown ? "" : "; no ship on the map flies this plan yet"}.`} Launches are from {nameOf(sc.from)}; the way home is not in them.</p>
     {/if}
   {/if}
 </section>
@@ -247,6 +282,24 @@
   }
   .tags {
     margin-top: 10px;
+  }
+  .fly {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-top: 14px;
+  }
+  .do {
+    padding: 9px 16px;
+    border: var(--sse-line) solid var(--sse-ink);
+    background: var(--sse-ink);
+    color: var(--sse-paper);
+    font: inherit;
+    cursor: pointer;
+  }
+  .do:hover {
+    background: var(--sse-accent-ink);
   }
   .tag {
     display: inline-block;

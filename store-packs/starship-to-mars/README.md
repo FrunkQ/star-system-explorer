@@ -57,7 +57,7 @@ Mission scenarios (in the app's list for the Solar System) opens on these plans.
 
 ## Not here
 
-- Flights to the Moon on the map. "A first base on the Moon" is a plan on the Mission scenarios screen: the app works its launches out, and nothing flies it yet. The Moon lander is in the craft pack.
+- Flights to the Moon until you fly them. "A first base on the Moon" is a plan on the Mission scenarios screen: press "Fly it on the map" there and its ships go. Any plan whose figures you have changed can be flown the same way.
 - Real people. The crews are seats, not names.
 - Money. Every flight keeps its days, tonnes, propellant and where that came from (`stop` and `burn` events in each log), so that a later economics engine can read them.
 - Pressing a button to move propellant between two docked ships. The schedule books each transfer at one instant; the app is gaining the button separately.

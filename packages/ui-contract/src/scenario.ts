@@ -44,6 +44,8 @@ export interface PlannedFleet {
   lands_every_days: number;
   /** It goes only as far as orbit round the other world: launched, but no landing of its own. */
   stays_up?: boolean;
+  /** The design it is drawn as (`design:<id>`). */
+  craft?: string;
   ship: { count: number; dry_t: number; load_t: number; exhaust_km_s: number; push_km_s: number; fix_km_s?: number; tank_t: number; landing?: { push_km_s?: number; fuel_t?: number; load_t?: number; spare?: number }; kept_t?: number; climb?: { push_km_s: number; load_t: number }; tows_t?: number; leaves_day?: number; every_days?: number };
 }
 
@@ -67,6 +69,39 @@ export interface StepPlan {
   up_days_before: number;
   fleets: PlannedFleet[];
   stores?: PlannedStores;
+  /** Where its ships go, so the plan can be flown on the map (MS4). */
+  flying?: StepFlying;
+}
+
+/** An orbit's shape and tilt, as a flight log's `elements` has them, without the time. */
+export interface PlannedOrbit {
+  a_m: number;
+  e: number;
+  i_deg: number;
+  node_deg: number;
+  peri_deg: number;
+  m0_deg: number;
+}
+
+/** Where a step's ships start, wait and land. */
+export interface StepFlying {
+  vehicle?: string;
+  /** The orbit they are launched to and leave from, round the world they start at. */
+  orbit: PlannedOrbit;
+  pads: { name: string; lat_deg: number; lon_deg: number }[];
+  /** Landing places, in rows of seven from the `first` one. */
+  lands: { lat_deg: number; lon_deg: number; row_deg: number; along_deg: number; first: number };
+  /** The designs a tanker and a store are drawn as. */
+  tanker?: string;
+  store?: string;
+  /** The orbit they stop in at the far world for a day first, where no air slows them. */
+  circles?: PlannedOrbit;
+  /** How long a ship that climbs again stays down. */
+  stays_days?: number;
+  /** It ends in the `circles` orbit and never lands. */
+  ends_up?: boolean;
+  /** A trip home: the step and fleet its ships went out in. */
+  came?: { step: string; fleet: number };
 }
 
 /** A figure a person may change: words, limits, and which numbers of the steps it moves. */
@@ -188,10 +223,12 @@ export interface FleetPlan {
   boiled_t: number;
   fullest_t: number;
   why?: string;
+  /** Every tanker flight, every ship's filling, and what each store lost, when asked for. */
+  days?: { tankers: { day: number; store: number }[]; filled: { fleet: number; ship: number; store: number; day: number }[]; boiled_t: number[] };
 }
 
 /** What to ask of a step: its ships and its stores, without the words. */
-export const fleetAsk = (p: StepPlan) => ({ fleets: p.fleets.map((f) => f.ship), ...(p.stores ? { stores: p.stores } : {}) });
+export const fleetAsk = (p: StepPlan, days = false) => ({ fleets: p.fleets.map((f) => f.ship), ...(p.stores ? { stores: p.stores } : {}), ...(days ? { days } : {}) });
 
 const PLAN_DAY_S = constant("day");
 
@@ -423,10 +460,10 @@ export function countScenario(books: FlightBooks, sc: Scenario): ScenarioCount {
 export const isFlown = (books: FlightBooks, sc: Scenario): boolean => sc.steps.some((s) => books.launches.some((l) => l.step === s.id));
 
 /** The kernel's answer for each step and way home, in order. */
-export const askScenario = (session: Pick<ViewSession, "fleetPlan">, sc: Scenario): Promise<FleetPlan[]> =>
+export const askScenario = (session: Pick<ViewSession, "fleetPlan">, sc: Scenario, days = false): Promise<FleetPlan[]> =>
   Promise.all(
     [...sc.steps, ...(sc.home ?? [])].map(async (s) => {
-      const r = await session.fleetPlan(fleetAsk(s.plan!));
+      const r = await session.fleetPlan(fleetAsk(s.plan!, days));
       if (!r.ok) throw new Error(r.message);
       return r.plan;
     }),

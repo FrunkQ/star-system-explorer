@@ -4303,6 +4303,11 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         stores: Option<sse_nav::fleet::Stores>,
+        /// MS4: also answer `days`: every tanker flight and every ship's
+        /// filling with its store and day, and what each store lost.
+        #[serde(default)]
+        #[ts(optional)]
+        days: Option<bool>,
     },
     /// SS1: the one set of ship sums. Give `ship` (a stock id or a record)
     /// or `build` (a builder recipe, `sse.build/1`, summed from the parts
@@ -8322,7 +8327,8 @@ pub enum Response {
     },
     /// `fleet_plan`: `{ships: [{need_t, push_t, fix_t, landing_t, too_much}],
     /// poured_t, landed_t, ship_launches, tankers, stores, taken_up_t,
-    /// boiled_t, fullest_t, why?}`.
+    /// boiled_t, fullest_t, why?, days?: {tankers: [{day, store}],
+    /// filled: [{fleet, ship, store, day}], boiled_t: []}}`.
     FleetPlanned {
         #[ts(type = "unknown")]
         plan: serde_json::Value,

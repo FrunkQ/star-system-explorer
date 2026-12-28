@@ -123,6 +123,7 @@
         "systems",
         "crews",
         "scenarios",
+        "flies",
         "memorials",
         "in_memory",
         "catalogues",
@@ -467,6 +468,14 @@
       "read_by": "screens",
       "floor": null,
       "about": "Files a pack carries."
+    },
+    {
+      "key": "flies",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "A mission scenario flown from a changed plan (MS4): the pack and scenario it comes from, its figures, and which of that pack's own flights it stands in for."
     },
     {
       "key": "ftl_rules",

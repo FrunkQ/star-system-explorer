@@ -1,6 +1,6 @@
-// Mission scenarios (MS1, MS2) in a real browser, against the built shell: the Starship to Mars pack added over the Solar
+// Mission scenarios (MS1, MS2, MS4) in a real browser, against the built shell: the Starship to Mars pack added over the Solar
 // System offers itself on the front page, its offer opens the screen, and the totals, the distance curve and the dates
-// are there; a figure moved works the plan out again; on a phone nothing runs off the side. Usage: node tests/ui/scenarios.e2e.mjs [--screens <dir>]
+// are there; a figure moved works the plan out again, and flown, its ships are on the map (MS4); on a phone nothing runs off the side. Usage: node tests/ui/scenarios.e2e.mjs [--screens <dir>]
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -57,6 +57,22 @@ try {
   await shot(page, "4-changed");
   await page.locator("[data-scenario-figures]").scrollIntoViewIfNeeded();
   await shot(page, "5-figures");
+
+  // Flown, its ships are on the map in place of the pack's own; it is one pack of the campaign's, and one press takes it off.
+  const flown = (as) => page.locator(`[data-scenario-flown="${as}"]`).waitFor({ timeout: 90000 });
+  const tankers = await figure("tankers");
+  await page.locator("[data-scenario-fly]").click();
+  await flown("yes");
+  assert.equal(await figure("tankers"), tankers, "the plan on the page is still the changed one");
+  await shot(page, "8-flown");
+  await page.locator("[data-scenario-see]").click();
+  await answer.waitFor({ state: "detached", timeout: 15000 });
+  await page.waitForTimeout(6000);
+  assert.match(await page.locator("body").innerText(), /9 December 2028/, "the day after the first ship leaves");
+  await shot(page, "9-on-the-map");
+  await page.locator("[data-ship*='fly-first-people-on-mars-machines-2028-ship']").first().waitFor({ state: "attached", timeout: 30000 });
+  await go(page, "scenarios");
+  await flown("yes");
   await page.locator("[data-scenario-reset]").click();
   await page.locator("[data-scenario-changed]").waitFor({ state: "detached" });
   assert.equal(await answer.innerText(), "193 launches to put the first 12 people on Mars");
@@ -69,11 +85,23 @@ try {
   assert.match(await answer.innerText(), /^\d+ launches to land 6 people on the Moon and start a base$/);
   assert.match(await page.locator(".scenarios .foot").innerText(), /no ship on the map flies this plan yet/);
   await shot(page, "7-moon");
+  await page.locator("[data-scenario-fly]").click();
+  await flown("yes");
+  assert.doesNotMatch(await page.locator(".scenarios .foot").innerText(), /no ship on the map/);
+  await page.locator("[data-scenario-see]").click();
+  await answer.waitFor({ state: "detached", timeout: 15000 });
+  await page.waitForTimeout(6000);
+  await shot(page, "10-moon-on-the-map");
+  await go(page, "scenarios");
+  assert.deepEqual(await page.evaluate(() => globalThis.sse.drive("scenario_unfly")), { status: "done" });
+  await flown("no");
 
   // The other plan, and a press on a date moves the date in view.
   await page.locator('[data-scenario-pick="fan.growing-mars-base"]').click();
   assert.match(await answer.innerText(), /^334 launches/);
   await page.locator("[data-scenario-plan]:not([data-distances='0'])").waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: "Back to now" }).click();
+  await page.locator("[data-scenario-seen]").waitFor({ state: "detached", timeout: 15000 });
   assert.equal(await page.locator("[data-scenario-seen]").count(), 0, "today is before the plan");
   await page.locator('[data-scenario-step="people-2031"] .link').first().click();
   await page.locator("[data-scenario-seen]").waitFor({ state: "attached", timeout: 15000 });

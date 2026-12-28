@@ -1,7 +1,7 @@
 // What a pack's flight logs have standing on a world on the date in view: a lander, a base, a rocket on its pad. The
 // pack gives each a place and the days it stood there (`files.logs`), and a model (`files.craft_designs`), a base as it
 // stood on that day (renderer assembly.ts `craftModel`). Pure reads of the packs in the stack; nothing goes in the record.
-import { heldFiles, readPartsFile, type Json, type LandingBuilt, type Part, type PointOfInterest } from "../../../ui-contract/src/index.ts";
+import { heldFiles, readPartsFile, withFlown, type Json, type LandingBuilt, type Part, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 import { craftModel, everyPart, type BuildRecipe } from "../../../renderer/src/index.ts";
 
 /** One stay on the ground, from a log. */
@@ -64,7 +64,7 @@ function staysOf(pack: unknown): Stay[] {
  * finds Mars wherever it is held, as the kernel's flights do (sse-nav `Lenient`). */
 const worldKey = (address: string): string => address.slice(address.lastIndexOf("body:"));
 
-const standingOn = (packs: readonly unknown[], body: string, t_s: number): Stay[] => packs.flatMap(staysOf).filter((s) => worldKey(s.body) === worldKey(body) && s.from_s <= t_s && t_s < s.to_s);
+const standingOn = (packs: readonly unknown[], body: string, t_s: number): Stay[] => withFlown(packs).flatMap(staysOf).filter((s) => worldKey(s.body) === worldKey(body) && s.from_s <= t_s && t_s < s.to_s);
 
 /** The most of them marked on a world's map: the ones that came last. */
 export const MARKED_MOST = 60;

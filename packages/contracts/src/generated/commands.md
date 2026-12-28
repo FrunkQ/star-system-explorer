@@ -2186,6 +2186,7 @@ MS2: a fleet filled in orbit. For each of `fleets` (ships alike): what one must 
 |---|---|---|---|
 | `fleets` | list of Fleet | required | The ships, by kind: weights in tonnes, pushes and exhaust in km/s. |
 | `stores` | Stores | optional | The tanks in orbit and their tankers; absent, ships are filled where they stand. |
+| `days` | true or false | optional | MS4: also answer `days`: every tanker flight and every ship's filling with its store and day, and what each store lost. |
 
 ## `ship_sums`
 

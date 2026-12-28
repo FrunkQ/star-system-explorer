@@ -274,6 +274,8 @@ export interface ViewContext {
   /** MS2: try a figure of the scenario in front, or put it back (the `scenario_set` and `scenario_reset` commands). */
   setScenario?(figure: string, value: number): void;
   resetScenario?(figure?: string): void;
+  /** MS4: put the scenario in front on the map, or take it off (the `scenario_fly` and `scenario_unfly` commands); why not, in words. */
+  flyScenario?(on: boolean): Promise<string | void>;
   /** CT1: run a flow fresh for the world on the bench (the `run_flow` screen command). It changes nothing. */
   runFlow?(flow: string): void;
   /** CT2: put a chain of the campaign's own, or a new start for one, in the draft (the `start_chain` command). */

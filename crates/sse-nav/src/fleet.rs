@@ -113,6 +113,32 @@ pub struct ShipNeed {
     pub too_much: bool,
 }
 
+/// One tanker flight: the day it is launched and the store it fills.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct TankerFlight {
+    pub day: f64,
+    pub store: usize,
+}
+
+/// One ship filled: which (its fleet, and its place in it), at which store
+/// and on what day.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct Filling {
+    pub fleet: usize,
+    pub ship: usize,
+    pub store: usize,
+    pub day: f64,
+}
+
+/// When everything in the plan happens, for whoever flies it.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Days {
+    pub tankers: Vec<TankerFlight>,
+    pub filled: Vec<Filling>,
+    /// What boiled away in each store.
+    pub boiled_t: Vec<f64>,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct FleetPlan {
     /// One row for each fleet asked, in its order.
@@ -129,6 +155,17 @@ pub struct FleetPlan {
     /// Why the stores cannot be kept filled, when they cannot.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    /// The flights by day.
+    #[serde(skip)]
+    pub days: Days,
+}
+
+/// A ship due to leave: when, what it must take on, and which it is.
+struct Leaving {
+    day: f64,
+    need_t: f64,
+    fleet: usize,
+    ship: usize,
 }
 
 fn fair(name: &str, x: f64, least: f64) -> Result<(), String> {
@@ -256,27 +293,34 @@ fn book(s: &Stores, mut turns: Vec<(f64, f64)>) -> Book {
 }
 
 struct Filled {
-    tankers: usize,
-    boiled: f64,
     most: f64,
+    days: Days,
 }
 
 /// The fewest tanker flights that keep `k` stores from running dry. `drains`:
-/// when each ship leaves and what it takes.
-fn fill(s: &Stores, k: usize, ships: &[(f64, f64)]) -> Result<Filled, String> {
+/// when each ship is filled and what it takes.
+fn fill(s: &Stores, k: usize, ships: &[Leaving]) -> Result<Filled, String> {
+    let mut filled = Vec::new();
     let drains: Vec<Vec<(f64, f64)>> = (0..k)
         .map(|i| {
             let mine: Vec<_> = ships.iter().skip(i).step_by(k).collect();
             let many = mine.len() > 2;
             mine.iter()
                 .enumerate()
-                .map(|(j, (day, need))| {
+                .map(|(j, l)| {
                     let before = if many && j == 0 {
                         s.first_fill_days_before
                     } else {
                         s.fill_days_before
                     };
-                    (day - before, *need)
+                    let day = l.day - before;
+                    filled.push(Filling {
+                        fleet: l.fleet,
+                        ship: l.ship,
+                        store: i,
+                        day,
+                    });
+                    (day, l.need_t)
                 })
                 .collect()
         })
@@ -303,9 +347,16 @@ fn fill(s: &Stores, k: usize, ships: &[(f64, f64)]) -> Result<Filled, String> {
             .iter()
             .map(|d| d.iter().map(|(t, x)| (*t, -x)).collect())
             .collect();
-        for (j, (_, i)) in turns.iter().enumerate() {
-            let there = s.from_day + j as f64 * every + s.after_launch_days;
-            at[*i].push((there, s.tanker_load_t));
+        let tankers: Vec<TankerFlight> = turns
+            .iter()
+            .enumerate()
+            .map(|(j, (_, i))| TankerFlight {
+                day: s.from_day + j as f64 * every,
+                store: *i,
+            })
+            .collect();
+        for t in &tankers {
+            at[t.store].push((t.day + s.after_launch_days, s.tanker_load_t));
         }
         let books: Vec<Book> = at.into_iter().map(|t| book(s, t)).collect();
         if books.iter().any(|b| !b.least.is_finite()) {
@@ -313,9 +364,12 @@ fn fill(s: &Stores, k: usize, ships: &[(f64, f64)]) -> Result<Filled, String> {
         }
         if books.iter().all(|b| b.least >= 0.0) {
             return Ok(Filled {
-                tankers: turns.len(),
-                boiled: books.iter().map(|b| b.boiled).sum(),
                 most: books.iter().map(|b| b.most).fold(0.0, f64::max),
+                days: Days {
+                    tankers,
+                    filled,
+                    boiled_t: books.iter().map(|b| b.boiled).collect(),
+                },
             });
         }
         for (n, b) in loads.iter_mut().zip(&books) {
@@ -330,20 +384,25 @@ pub fn plan(fleets: &[Fleet], stores: Option<&Stores>) -> Result<FleetPlan, Stri
     let ships: Vec<ShipNeed> = fleets.iter().map(ship_need).collect::<Result<_, _>>()?;
     let mut leaving = Vec::new();
     let mut landed_t = 0.0;
-    for (f, s) in fleets.iter().zip(&ships) {
+    for (fleet, (f, s)) in fleets.iter().zip(&ships).enumerate() {
         fair("leaves_day", f.leaves_day, 0.0)?;
         fair("every_days", f.every_days, 0.0)?;
         let n = whole("count", f.count)?;
         landed_t += n as f64 * f.load_t;
-        leaving.extend((0..n).map(|i| (f.leaves_day + i as f64 * f.every_days, s.need_t)));
+        leaving.extend((0..n).map(|ship| Leaving {
+            day: f.leaves_day + ship as f64 * f.every_days,
+            need_t: s.need_t,
+            fleet,
+            ship,
+        }));
     }
     if leaving.len() > MOST {
         return Err(format!("a plan sends at most {MOST} ships"));
     }
-    leaving.sort_by(|a, b| a.0.total_cmp(&b.0));
+    leaving.sort_by(|a, b| a.day.total_cmp(&b.day));
     let mut out = FleetPlan {
         ships,
-        poured_t: leaving.iter().map(|x| x.1).sum(),
+        poured_t: leaving.iter().map(|x| x.need_t).sum(),
         landed_t,
         ship_launches: leaving.len(),
         tankers: 0,
@@ -352,9 +411,10 @@ pub fn plan(fleets: &[Fleet], stores: Option<&Stores>) -> Result<FleetPlan, Stri
         boiled_t: 0.0,
         fullest_t: 0.0,
         why: None,
+        days: Days::default(),
     };
     // A ship that takes nothing on asks nothing of the stores.
-    leaving.retain(|x| x.1 > 0.0);
+    leaving.retain(|x| x.need_t > 0.0);
     let Some(s) = stores.filter(|_| !leaving.is_empty()) else {
         return Ok(out);
     };
@@ -386,10 +446,10 @@ pub fn plan(fleets: &[Fleet], stores: Option<&Stores>) -> Result<FleetPlan, Stri
     loop {
         match fill(s, k, &leaving) {
             Ok(f) if f.most <= s.holds_t || k == most => {
-                out.tankers = f.tankers;
+                out.tankers = f.days.tankers.len();
                 out.stores = k.max(asked);
-                out.taken_up_t = f.tankers as f64 * s.tanker_load_t;
-                out.boiled_t = f.boiled;
+                out.taken_up_t = out.tankers as f64 * s.tanker_load_t;
+                out.boiled_t = f.days.boiled_t.iter().sum();
                 out.fullest_t = f.most;
                 if f.most > s.holds_t {
                     out.why = Some(format!(
@@ -397,6 +457,7 @@ pub fn plan(fleets: &[Fleet], stores: Option<&Stores>) -> Result<FleetPlan, Stri
                         s.holds_t
                     ));
                 }
+                out.days = f.days;
                 return Ok(out);
             }
             Ok(_) => k += 1,

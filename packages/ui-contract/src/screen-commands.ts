@@ -170,6 +170,9 @@ export interface ScreenSeat {
   /** Set one figure of the plan open on Mission scenarios, or put it (or all of them) back; why not, in words. */
   scenarioSet(figure: string, value: number): Ran;
   scenarioReset(figure?: string): Ran;
+  /** Put the ships of the plan open on Mission scenarios on the map, or take them off again (MS4). */
+  scenarioFly(): Ran | Promise<Ran>;
+  scenarioUnfly(): Ran | Promise<Ran>;
 }
 
 /** An argument's type. A list of words is a choice of one of them. */
@@ -462,6 +465,8 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     args: [text("figure", "The figure's id, as the pack's scenario names it (cargo, tanker, ships-2028)."), { name: "value", kind: "number", words: "Its new value, in the figure's own unit; kept inside its limits." }],
     run: (s, a) => s.scenarioSet(str(a, "figure"), a.value as number),
   },
+  { id: "scenario_fly", words: "Put the ships of the plan open on Mission scenarios on the map, with the figures as they stand, in place of its pack's own flights: a small pack added to the campaign.", args: [], run: (s) => s.scenarioFly() },
+  { id: "scenario_unfly", words: "Take the ships of the plan open on Mission scenarios off the map again; its pack's own flights come back.", args: [], run: (s) => s.scenarioUnfly() },
   { id: "scenario_reset", words: "Put a figure of the plan open on Mission scenarios back to the pack's own, or all of them.", args: [text("figure", "The figure's id; left out: every one.", { optional: true })], run: (s, a) => s.scenarioReset(opt(a, "figure")) },
   // Changes.
   {

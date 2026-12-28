@@ -162,6 +162,8 @@ export class ShipsFeed {
   /** Read the history pack's logs flying around the date and hold them, a round at a time. */
   #holdFrom(s: ViewSession, system: string, held: { key: string; read: PackRead } | null, at_s: number): void {
     if (!s.holdFlights) return;
+    // A read takes a moment, and the date may have moved on by the time it lands: what is needed next is for the date then.
+    const dateNow = () => (this.#asked?.system === system ? this.#asked.at_s : at_s);
     const key = held ? `${held.key}|${system}` : null;
     if (key !== this.#heldKey) {
       this.#heldKey = key;
@@ -186,7 +188,7 @@ export class ShipsFeed {
           return;
         }
         this.#rows = rows as IndexRow[];
-        this.#holdFrom(s, system, held, at_s);
+        this.#holdFrom(s, system, held, dateNow());
       });
       return;
     }
@@ -209,12 +211,13 @@ export class ShipsFeed {
       if (r.ok) this.#held = r.held;
       // Draw what arrived, and fetch the next round if the date still needs more. The ship followed stays followed:
       // dropping it let its track go whenever a later round of logs landed after it was chosen.
-      const w = this.#want ?? (this.now && this.#asked?.system === system ? this.#asked : null);
+      // Asked again also while the first answer is still on its way: that one was asked before these logs were held.
+      const w = this.#want ?? (this.#system === system && this.#asked?.system === system ? this.#asked : null);
       if (w) {
         this.#want = w;
         this.#pump();
       }
-      this.#holdFrom(s, system, held, at_s);
+      this.#holdFrom(s, system, held, dateNow());
     });
   }
 }

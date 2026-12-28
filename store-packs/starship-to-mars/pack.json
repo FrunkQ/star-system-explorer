@@ -148,6 +148,7 @@
         "fleets": [
          {
           "name": "Cargo ships",
+          "craft": "design:fan.starship-to-mars-craft.mars-cargo",
           "people": 0,
           "lands_day": 339.9583,
           "lands_every_days": 1.0,
@@ -169,6 +170,53 @@
           }
          }
         ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 28.6,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase, Texas, pad 1",
+           "lat_deg": 25.9961,
+           "lon_deg": -97.1544
+          },
+          {
+           "name": "Starbase, Texas, pad 2",
+           "lat_deg": 25.9971,
+           "lon_deg": -97.1581
+          },
+          {
+           "name": "Kennedy Space Center, pad 39A",
+           "lat_deg": 28.6084,
+           "lon_deg": -80.6012
+          },
+          {
+           "name": "Cape Canaveral, pad 37A",
+           "lat_deg": 28.5342,
+           "lon_deg": -80.567
+          },
+          {
+           "name": "Cape Canaveral, pad 37B",
+           "lat_deg": 28.5314,
+           "lon_deg": -80.565
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": 39.218,
+          "lon_deg": -162.548,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 0
+         }
+        },
         "stores": {
          "count": 3,
          "holds_t": 1600.0,
@@ -192,6 +240,7 @@
         "fleets": [
          {
           "name": "Cargo ships",
+          "craft": "design:fan.starship-to-mars-craft.mars-cargo",
           "people": 0,
           "lands_day": 303.4583,
           "lands_every_days": 0.4583,
@@ -214,6 +263,7 @@
          },
          {
           "name": "Crew ships",
+          "craft": "design:fan.starship-to-mars-craft.mars-crew",
           "people": 12,
           "lands_day": 312.1667,
           "lands_every_days": 1,
@@ -235,6 +285,88 @@
           }
          }
         ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 37.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase Louisiana, pad 1",
+           "lat_deg": 29.6167,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 2",
+           "lat_deg": 29.6167,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 3",
+           "lat_deg": 29.6287,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 4",
+           "lat_deg": 29.6287,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 5",
+           "lat_deg": 29.6407,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 6",
+           "lat_deg": 29.6407,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 7",
+           "lat_deg": 29.6527,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 8",
+           "lat_deg": 29.6527,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 9",
+           "lat_deg": 29.6647,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 10",
+           "lat_deg": 29.6647,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 11",
+           "lat_deg": 29.6767,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 12",
+           "lat_deg": 29.6767,
+           "lon_deg": -92.4501
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": 39.218,
+          "lon_deg": -162.548,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 5
+         }
+        },
         "stores": {
          "count": 7,
          "holds_t": 1600.0,
@@ -257,9 +389,38 @@
        "plan": {
         "starts_s": 1043701200,
         "up_days_before": 0,
+        "flying": {
+         "came": {
+          "step": "people-2031",
+          "fleet": 1
+         },
+         "orbit": {
+          "a_m": 3596200.0,
+          "e": 0.0005,
+          "i_deg": 40.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Arcadia base",
+           "lat_deg": 39.2,
+           "lon_deg": -162.5
+          }
+         ],
+         "lands": {
+          "lat_deg": 29.6167,
+          "lon_deg": -92.4561,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 0
+         }
+        },
         "fleets": [
          {
           "name": "The first crew ship",
+          "craft": "design:fan.starship-to-mars-craft.mars-cargo",
           "people": 8,
           "lands_day": 218.25,
           "lands_every_days": 1,
@@ -494,6 +655,7 @@
         "fleets": [
          {
           "name": "Cargo ships",
+          "craft": "design:fan.starship-to-mars-craft.mars-cargo",
           "people": 0,
           "lands_day": 339.9583,
           "lands_every_days": 1.0,
@@ -515,6 +677,53 @@
           }
          }
         ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 28.6,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase, Texas, pad 1",
+           "lat_deg": 25.9961,
+           "lon_deg": -97.1544
+          },
+          {
+           "name": "Starbase, Texas, pad 2",
+           "lat_deg": 25.9971,
+           "lon_deg": -97.1581
+          },
+          {
+           "name": "Kennedy Space Center, pad 39A",
+           "lat_deg": 28.6084,
+           "lon_deg": -80.6012
+          },
+          {
+           "name": "Cape Canaveral, pad 37A",
+           "lat_deg": 28.5342,
+           "lon_deg": -80.567
+          },
+          {
+           "name": "Cape Canaveral, pad 37B",
+           "lat_deg": 28.5314,
+           "lon_deg": -80.565
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": 39.218,
+          "lon_deg": -162.548,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 0
+         }
+        },
         "stores": {
          "count": 3,
          "holds_t": 1600.0,
@@ -538,6 +747,7 @@
         "fleets": [
          {
           "name": "Cargo ships",
+          "craft": "design:fan.starship-to-mars-craft.mars-cargo",
           "people": 0,
           "lands_day": 303.4583,
           "lands_every_days": 0.4583,
@@ -560,6 +770,7 @@
          },
          {
           "name": "Crew ships",
+          "craft": "design:fan.starship-to-mars-craft.mars-crew",
           "people": 12,
           "lands_day": 312.1667,
           "lands_every_days": 1,
@@ -581,6 +792,88 @@
           }
          }
         ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 37.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase Louisiana, pad 1",
+           "lat_deg": 29.6167,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 2",
+           "lat_deg": 29.6167,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 3",
+           "lat_deg": 29.6287,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 4",
+           "lat_deg": 29.6287,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 5",
+           "lat_deg": 29.6407,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 6",
+           "lat_deg": 29.6407,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 7",
+           "lat_deg": 29.6527,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 8",
+           "lat_deg": 29.6527,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 9",
+           "lat_deg": 29.6647,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 10",
+           "lat_deg": 29.6647,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 11",
+           "lat_deg": 29.6767,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 12",
+           "lat_deg": 29.6767,
+           "lon_deg": -92.4501
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": 39.218,
+          "lon_deg": -162.548,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 5
+         }
+        },
         "stores": {
          "count": 7,
          "holds_t": 1600.0,
@@ -604,6 +897,7 @@
         "fleets": [
          {
           "name": "Crew ships",
+          "craft": "design:fan.starship-to-mars-craft.mars-crew",
           "people": 24,
           "lands_day": 262.125,
           "lands_every_days": 1.0,
@@ -625,6 +919,53 @@
           }
          }
         ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 55.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase, Texas, pad 1 (2033)",
+           "lat_deg": 25.9961,
+           "lon_deg": -97.1544
+          },
+          {
+           "name": "Starbase, Texas, pad 2 (2033)",
+           "lat_deg": 25.9971,
+           "lon_deg": -97.1581
+          },
+          {
+           "name": "Kennedy Space Center, pad 39A (2033)",
+           "lat_deg": 28.6084,
+           "lon_deg": -80.6012
+          },
+          {
+           "name": "Cape Canaveral, pad 37A (2033)",
+           "lat_deg": 28.5342,
+           "lon_deg": -80.567
+          },
+          {
+           "name": "Cape Canaveral, pad 37B (2033)",
+           "lat_deg": 28.5314,
+           "lon_deg": -80.565
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": 39.218,
+          "lon_deg": -162.548,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 25
+         }
+        },
         "stores": {
          "count": 1,
          "holds_t": 1600.0,
@@ -648,6 +989,7 @@
         "fleets": [
          {
           "name": "Bigger cargo ships (fourth Starship)",
+          "craft": "design:fan.starship-to-mars-craft.mars-cargo-v4",
           "people": 0,
           "lands_day": 380.4583,
           "lands_every_days": 0.4583,
@@ -670,6 +1012,7 @@
          },
          {
           "name": "Mars-only ships (our design)",
+          "craft": "design:fan.starship-to-mars-craft.mars-ship",
           "people": 0,
           "lands_day": 389.1667,
           "lands_every_days": 1,
@@ -691,6 +1034,88 @@
           }
          }
         ],
+        "flying": {
+         "vehicle": "Starship V4",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 29.7,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase Louisiana, pad 1 (V4)",
+           "lat_deg": 29.6167,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 2 (V4)",
+           "lat_deg": 29.6167,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 3 (V4)",
+           "lat_deg": 29.6287,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 4 (V4)",
+           "lat_deg": 29.6287,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 5 (V4)",
+           "lat_deg": 29.6407,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 6 (V4)",
+           "lat_deg": 29.6407,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 7 (V4)",
+           "lat_deg": 29.6527,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 8 (V4)",
+           "lat_deg": 29.6527,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 9 (V4)",
+           "lat_deg": 29.6647,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 10 (V4)",
+           "lat_deg": 29.6647,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 11 (V4)",
+           "lat_deg": 29.6767,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 12 (V4)",
+           "lat_deg": 29.6767,
+           "lon_deg": -92.4501
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker-v4",
+         "store": "design:fan.starship-to-mars-craft.depot-v4",
+         "lands": {
+          "lat_deg": 39.218,
+          "lon_deg": -162.548,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 27
+         }
+        },
         "stores": {
          "count": 10,
          "holds_t": 2300.0,
@@ -713,9 +1138,38 @@
        "plan": {
         "starts_s": 1043701200,
         "up_days_before": 0,
+        "flying": {
+         "came": {
+          "step": "people-2031",
+          "fleet": 1
+         },
+         "orbit": {
+          "a_m": 3596200.0,
+          "e": 0.0005,
+          "i_deg": 40.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Arcadia base",
+           "lat_deg": 39.2,
+           "lon_deg": -162.5
+          }
+         ],
+         "lands": {
+          "lat_deg": 29.6167,
+          "lon_deg": -92.4561,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 0
+         }
+        },
         "fleets": [
          {
           "name": "The first crew ship",
+          "craft": "design:fan.starship-to-mars-craft.mars-cargo",
           "people": 8,
           "lands_day": 218.25,
           "lands_every_days": 1,
@@ -739,9 +1193,47 @@
        "plan": {
         "starts_s": 1115413200,
         "up_days_before": 0,
+        "flying": {
+         "came": {
+          "step": "cargo-2033",
+          "fleet": 1
+         },
+         "orbit": {
+          "a_m": 3596200.0,
+          "e": 0.0005,
+          "i_deg": 40.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Arcadia base",
+           "lat_deg": 39.2,
+           "lon_deg": -162.5
+          }
+         ],
+         "lands": {
+          "lat_deg": 29.6167,
+          "lon_deg": -92.4561,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 0
+         },
+         "ends_up": true,
+         "circles": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 28.6,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         }
+        },
         "fleets": [
          {
           "name": "The Mars-only ship",
+          "craft": "design:fan.starship-to-mars-craft.mars-ship",
           "people": 0,
           "lands_day": 198.2569,
           "lands_every_days": 1,
@@ -1080,6 +1572,7 @@
         "fleets": [
          {
           "name": "Moon landers",
+          "craft": "design:fan.starship-to-mars-craft.moon-lander",
           "people": 0,
           "lands_day": 107.0,
           "lands_every_days": 14,
@@ -1100,6 +1593,62 @@
           }
          }
         ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 28.6,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase, Texas, pad 1",
+           "lat_deg": 25.9961,
+           "lon_deg": -97.1544
+          },
+          {
+           "name": "Starbase, Texas, pad 2",
+           "lat_deg": 25.9971,
+           "lon_deg": -97.1581
+          },
+          {
+           "name": "Kennedy Space Center, pad 39A",
+           "lat_deg": 28.6084,
+           "lon_deg": -80.6012
+          },
+          {
+           "name": "Cape Canaveral, pad 37A",
+           "lat_deg": 28.5342,
+           "lon_deg": -80.567
+          },
+          {
+           "name": "Cape Canaveral, pad 37B",
+           "lat_deg": 28.5314,
+           "lon_deg": -80.565
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": -84.6,
+          "lon_deg": 31.0,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 0
+         },
+         "circles": {
+          "a_m": 1837400.0,
+          "e": 0.0005,
+          "i_deg": 88.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "stays_days": 7
+        },
         "stores": {
          "count": 1,
          "holds_t": 1600.0,
@@ -1123,6 +1672,7 @@
         "fleets": [
          {
           "name": "Moon landers with people",
+          "craft": "design:fan.starship-to-mars-craft.moon-lander",
           "people": 2,
           "lands_day": 115.0,
           "lands_every_days": 14,
@@ -1165,6 +1715,62 @@
           }
          }
         ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 28.6,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase, Texas, pad 1",
+           "lat_deg": 25.9961,
+           "lon_deg": -97.1544
+          },
+          {
+           "name": "Starbase, Texas, pad 2",
+           "lat_deg": 25.9971,
+           "lon_deg": -97.1581
+          },
+          {
+           "name": "Kennedy Space Center, pad 39A",
+           "lat_deg": 28.6084,
+           "lon_deg": -80.6012
+          },
+          {
+           "name": "Cape Canaveral, pad 37A",
+           "lat_deg": 28.5342,
+           "lon_deg": -80.567
+          },
+          {
+           "name": "Cape Canaveral, pad 37B",
+           "lat_deg": 28.5314,
+           "lon_deg": -80.565
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": -84.6,
+          "lon_deg": 31.0,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 1
+         },
+         "circles": {
+          "a_m": 1837400.0,
+          "e": 0.0005,
+          "i_deg": 88.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "stays_days": 7
+        },
         "stores": {
          "count": 1,
          "holds_t": 1600.0,
@@ -1188,6 +1794,7 @@
         "fleets": [
          {
           "name": "Moon landers",
+          "craft": "design:fan.starship-to-mars-craft.moon-lander",
           "people": 0,
           "lands_day": 140.0,
           "lands_every_days": 14,
@@ -1208,6 +1815,62 @@
           }
          }
         ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 28.6,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase, Texas, pad 1",
+           "lat_deg": 25.9961,
+           "lon_deg": -97.1544
+          },
+          {
+           "name": "Starbase, Texas, pad 2",
+           "lat_deg": 25.9971,
+           "lon_deg": -97.1581
+          },
+          {
+           "name": "Kennedy Space Center, pad 39A",
+           "lat_deg": 28.6084,
+           "lon_deg": -80.6012
+          },
+          {
+           "name": "Cape Canaveral, pad 37A",
+           "lat_deg": 28.5342,
+           "lon_deg": -80.567
+          },
+          {
+           "name": "Cape Canaveral, pad 37B",
+           "lat_deg": 28.5314,
+           "lon_deg": -80.565
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": -84.6,
+          "lon_deg": 31.0,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 2
+         },
+         "circles": {
+          "a_m": 1837400.0,
+          "e": 0.0005,
+          "i_deg": 88.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "stays_days": 7
+        },
         "stores": {
          "count": 2,
          "holds_t": 1600.0,
@@ -1231,6 +1894,7 @@
         "fleets": [
          {
           "name": "Moon landers with people",
+          "craft": "design:fan.starship-to-mars-craft.moon-lander",
           "people": 4,
           "lands_day": 136.0,
           "lands_every_days": 14,
@@ -1273,6 +1937,62 @@
           }
          }
         ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 28.6,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase, Texas, pad 1",
+           "lat_deg": 25.9961,
+           "lon_deg": -97.1544
+          },
+          {
+           "name": "Starbase, Texas, pad 2",
+           "lat_deg": 25.9971,
+           "lon_deg": -97.1581
+          },
+          {
+           "name": "Kennedy Space Center, pad 39A",
+           "lat_deg": 28.6084,
+           "lon_deg": -80.6012
+          },
+          {
+           "name": "Cape Canaveral, pad 37A",
+           "lat_deg": 28.5342,
+           "lon_deg": -80.567
+          },
+          {
+           "name": "Cape Canaveral, pad 37B",
+           "lat_deg": 28.5314,
+           "lon_deg": -80.565
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": -84.6,
+          "lon_deg": 31.0,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 5
+         },
+         "circles": {
+          "a_m": 1837400.0,
+          "e": 0.0005,
+          "i_deg": 88.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "stays_days": 7
+        },
         "stores": {
          "count": 1,
          "holds_t": 1600.0,

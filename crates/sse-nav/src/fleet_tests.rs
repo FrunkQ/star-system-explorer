@@ -139,3 +139,39 @@ fn a_ship_that_takes_nothing_on_does_not_queue() {
     assert_eq!((a.tankers, a.stores), (b.tankers, b.stores));
     assert_eq!(b.ship_launches, 9);
 }
+
+/// The flights by day are the same flights as the totals, each store fed
+/// before it is drawn on, and never over what it holds.
+#[test]
+fn the_flights_by_day_are_the_totals_told_apart() {
+    let p = plan(&[ships(5.0), ships(2.0)], Some(&stores(4.0))).unwrap();
+    let d = &p.days;
+    assert_eq!(d.tankers.len(), p.tankers);
+    assert_eq!((d.filled.len(), d.boiled_t.len()), (7, p.stores));
+    assert!((d.boiled_t.iter().sum::<f64>() - p.boiled_t).abs() < 1e-6);
+    assert!(d.tankers.windows(2).all(|w| w[0].day <= w[1].day));
+    let mut each: Vec<_> = d.filled.iter().map(|f| (f.fleet, f.ship)).collect();
+    each.sort_unstable();
+    each.dedup();
+    assert_eq!(each.len(), 7, "each ship is filled once");
+    for f in &d.filled {
+        let up = d
+            .tankers
+            .iter()
+            .filter(|t| t.store == f.store && t.day < f.day)
+            .count() as f64
+            * 100.0;
+        let out: f64 = d
+            .filled
+            .iter()
+            .filter(|x| x.store == f.store && x.day <= f.day)
+            .map(|x| p.ships[x.fleet].need_t)
+            .sum();
+        assert!(
+            up >= out,
+            "store {} on day {}: {up} < {out}",
+            f.store,
+            f.day
+        );
+    }
+}
