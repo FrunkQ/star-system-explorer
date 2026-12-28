@@ -31,7 +31,12 @@ fn the_spread_of_grown_worlds() {
                     p.mass = p.by_group.iter().sum();
                     p.gas *= gas;
                 }
-                run.worlds = sse_formation::pipeline::early_worlds(&run.history, &run.protoplanets);
+                let fits = sse_formation::hurley::Fits::new(run.history.inheritance.z);
+                let life = |p: &sse_formation::early::Protoplanet| {
+                    let star = &run.history.stars[run.host_index(&p.address)];
+                    sse_formation::early::early_life(p, &fits, &star.life)
+                };
+                run.worlds = run.protoplanets.iter().map(life).collect();
             }
             for b in crate::adopt::run_bodies(&run, &s) {
                 let env = sse_surface::envelope(&s, &b);
