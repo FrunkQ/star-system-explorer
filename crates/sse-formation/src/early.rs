@@ -365,7 +365,7 @@ impl Sky for Host<'_> {
         let all = sse_physics::warmth::starlight_w_m2(&[(star.luminosity * L_SUN_W, self.a_m)]);
         let r = star.radius * sun("R_sun");
         let gravity = G * star.mass * sun("M_sun") / (r * r);
-        let hard = all * sse_air::hard_share(t, star.teff, gravity)?;
+        let hard = all * sse_air::hard_share(t, self.life.initial_mass, star.teff, gravity)?;
         Ok(Light { all, hard })
     }
     fn distance_m(&self, _: f64) -> f64 {

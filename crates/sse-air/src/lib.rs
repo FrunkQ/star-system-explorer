@@ -39,19 +39,33 @@ pub use warmth::{ground_k, steam_ground_k, warm, Ground, Warm, Water};
 const HARD_LIGHT_M: f64 = 1.2e-7;
 
 /// Hard light a star of temperature `teff_k` and surface gravity
-/// `gravity_m_s2` sends, as a share of all its light, `age_s` after its
-/// birth: its crown's, or its own glow where that is more.
-pub fn hard_share(age_s: f64, teff_k: f64, gravity_m_s2: f64) -> Result<f64, String> {
+/// `gravity_m_s2`, born with `born_msun` of the Sun's mass, sends, as a share
+/// of all its light, `age_s` after its birth: its crown's, or its own glow
+/// where that is more. A crown fades as its star's spin slows, slower on a
+/// smaller star, whose outer layer churns more slowly.
+pub fn hard_share(
+    age_s: f64,
+    born_msun: f64,
+    teff_k: f64,
+    gravity_m_s2: f64,
+) -> Result<f64, String> {
     if !(teff_k > 0.0 && gravity_m_s2 > 0.0) {
         return Ok(0.0);
     }
     let own = sse_physics::run("sse.light.share_below", &[HARD_LIGHT_M, teff_k])?[0];
     // The crown's law starts a million years in.
     let youngest = 1.0e6 * sse_core::quantity::consts::JULIAN_YEAR;
-    let share = sse_physics::run(
-        "sse.activity.xuv_share",
-        &[age_s.max(youngest), gravity_m_s2, own],
-    )?;
+    let m_sun = sse_physics::constant_or_shipped("M_sun").ok_or("no sheet row M_sun")?;
+    // The churning time was measured from 0.09 to 1.36 Suns.
+    let churns = |msun: f64| {
+        let kg = msun.clamp(0.0901, 1.3599) * m_sun;
+        sse_physics::run("sse.activity.convective_turnover_time", &[kg]).map(|v| v[0])
+    };
+    let sunlike = sse_physics::run(
+        "sse.activity.age_as_the_sun",
+        &[age_s.max(youngest), churns(born_msun)?, churns(1.0)?],
+    )?[0];
+    let share = sse_physics::run("sse.activity.xuv_share", &[sunlike, gravity_m_s2, own])?;
     Ok(share[0])
 }
 

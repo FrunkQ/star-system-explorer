@@ -14,6 +14,7 @@ sse.accrete.lane_mass | formula | yes | distance orbit.separation_au [1], eccent
 sse.accrete.run_length | formula | yes | host_mass star.mass_msun [1] | time growth.step_years [1]
 sse.accrete.seed_eccentricity | formula | yes | draw impact.draw [1] | eccentricity orbit.eccentricity_plain [1]
 sse.accrete.swept_mass | formula | yes | distance orbit.separation_au [1], eccentricity orbit.eccentricity_plain [1], reach accrete.reach [1], density accrete.dust_density [1], spread accrete.speed_spread [1] | mass accrete.mass [1]
+sse.activity.age_as_the_sun | formula | yes | age star.age [s], tau star.convective_turnover_time [s], sun_tau star.convective_turnover_time [s] | sunlike_age star.age [s]
 sse.activity.butterfly_latitude | formula | yes | progress star.cycle_progress [1] | latitude star.active_latitude [1]
 sse.activity.closed_corona_radius | formula | yes | field star.surface_field [kg s^-2 A^-1] | extent star.closed_corona_extent [1]
 sse.activity.convective_turnover_time | formula | yes | mass star.mass [kg] | tau star.convective_turnover_time [s]

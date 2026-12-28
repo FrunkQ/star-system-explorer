@@ -23,7 +23,7 @@ impl Sky for Sun {
         let all = self.light * s::S_SUN * (AU / self.a_m) * (AU / self.a_m);
         Ok(Light {
             all,
-            hard: all * hard_share(t, 5772.0, 274.0)?,
+            hard: all * hard_share(t, 1.0, 5772.0, 274.0)?,
         })
     }
     fn distance_m(&self, _: f64) -> f64 {
@@ -38,6 +38,30 @@ const CARE: Care = Care {
     step_share: 0.05,
     nothing_kg: 5.0e11,
 };
+
+/// Small stars stay harsh for longer: two that have been measured, and the Sun,
+/// whose own fading does not change.
+#[test]
+fn a_small_star_keeps_its_hard_light_for_longer() {
+    let share =
+        |gyr: f64, msun: f64, teff: f64, g: f64| hard_share(gyr * GYR, msun, teff, g).unwrap();
+    // Ribas et al. 2005: 29.7 erg/cm2/s at 1 au a billion years in.
+    let sun = share(1.0, 1.0, 5772.0, 274.0);
+    assert!((sun / 2.173e-5 - 1.0).abs() < 1e-6, "{sun}");
+    // Proxima Centauri at 4.85 Gyr (Ribas et al. 2016): 307 erg/cm2/s on a world
+    // in 0.65 of Earth's light. TRAPPIST-1 at 7.6 Gyr (Wheatley et al. 2017):
+    // 6 to 9 parts in 10,000.
+    for (gyr, msun, teff, g, seen) in [
+        (4.85, 0.12, 3040.0, 1500.0, 3.4e-4),
+        (7.6, 0.09, 2566.0, 1700.0, 7.5e-4),
+    ] {
+        let got = share(gyr, msun, teff, g);
+        assert!(
+            (0.5..2.0).contains(&(got / seen)),
+            "{msun}: {got}, seen {seen}"
+        );
+    }
+}
 
 /// The warmth of an air by its gases against worlds that have been measured
 /// and worlds others have worked out line by line.

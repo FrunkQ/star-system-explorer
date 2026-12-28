@@ -44,6 +44,9 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 | `sse.interior.redox_after_gas` | Kress and Carmichael 1991 | exponent 0.196 of ferric over ferrous on oxygen fugacity | unverified | a later paper gives the refit as 0.20; the equation itself not seen |
 | `sse.atmosphere.hydrogen_wind` | Hunten, Pepin and Walker 1987 | heavier gas dragged along by hydrogen's wind | unverified | known law; paper not opened |
 | `sse.ocean.gas_in_hot_water` | Fernández-Prini, Alvarez and Harvey 2003 | eq. 1 and table 2: Henry's constants of nine gases in water, cold to near its critical point | unverified | the terms read through the open `iapws` library, 28 Dec 2026; within 8% of Sander 2015 at 298 K; paper not opened |
+| `sse.activity.age_as_the_sun` | Skumanich 1972 | spin slows as the square root of age, so liveliness goes by age over churning time squared | unverified | from memory; paper not opened |
+| `sse.activity.age_as_the_sun`, its check | Wheatley et al. 2017, arXiv 1605.01564 | TRAPPIST-1: hard light 6 to 9 parts in 10,000 of all its light | verified | abstract read, 28 Dec 2026 |
+| `sse.activity.age_as_the_sun`, its check | Ribas et al. 2016, arXiv 1608.06813 | Proxima Centauri's hard light at its planet | verified | table 2 read, 28 Dec 2026 |
 | `sse.ocean.gas_in_cool_water` | Sander 2015 | van 't Hoff form; ammonia 59.8 mol/L/atm and 4,200 K, sulphur dioxide 1.32 and 2,900 K | unverified | from memory of the compilation |
 | `sse.ocean.sea_holds_gas` | Duan and Sun 2003 | the levelling off under pressure, 4.5% of molecules | unverified | from memory of their table, within about a quarter; paper not opened |
 | `sse.ocean.sea_holds_gas` | Kite and Ford 2018, arXiv 1801.00748 | a deep sea sets how much carbon dioxide stays aloft | unverified | named for the idea; no figure taken |

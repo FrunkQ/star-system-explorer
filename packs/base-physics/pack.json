@@ -15259,6 +15259,91 @@
             ],
             "shown": "f = max(min(f_max, f₁ t^−1.23) (g/g☉)^1.4, the surface's own share)",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 6238005760000000.0,
+                  "t": 1e+17,
+                  "tau": 5000000.0,
+                  "ts": 1248800.0
+                }
+              ],
+              "explain": {
+                "curious": "A small red star stays young at heart: at five billion years Proxima Centauri is as lively as the Sun was at seventy million.",
+                "science": "A cool star's X-rays go by its spin period over the time its outer layer takes to churn. Spin slows as the square root of age, so two stars are equally lively when age over churning time squared is the same."
+              },
+              "formula": "a = t * (ts / tau) ^ 2",
+              "inputs": {
+                "t": {
+                  "kind": "star.age",
+                  "name": "age of the star",
+                  "unit": "s"
+                },
+                "tau": {
+                  "kind": "star.convective_turnover_time",
+                  "name": "time for its outer layer to turn over",
+                  "unit": "s"
+                },
+                "ts": {
+                  "kind": "star.convective_turnover_time",
+                  "name": "the same for the Sun",
+                  "unit": "s"
+                }
+              },
+              "name": "How old the Sun was when it was as lively as this star",
+              "outputs": {
+                "a": {
+                  "kind": "star.age",
+                  "name": "the Sun's age at the same liveliness",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "doi": "10.1086/151310",
+                "text": "Skumanich, A. 1972, ApJ 171, 565",
+                "where": "spin falls as the square root of age; Wright et al. 2011 for liveliness going by spin period over turnover time"
+              }
+            },
+            "id": "sse.activity.age_as_the_sun",
+            "inputs": [
+              {
+                "letter": "t",
+                "port": "age"
+              },
+              {
+                "letter": "tau",
+                "port": "tau"
+              },
+              {
+                "letter": "ts",
+                "port": "sun_tau"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "sunlike_age"
+              }
+            ],
+            "positive": [
+              {
+                "port": "tau",
+                "says": "turnover time"
+              },
+              {
+                "port": "sun_tau",
+                "says": "the Sun's turnover time"
+              }
+            ],
+            "references": [
+              "Skumanich, A. 1972, Time scales for Ca II emission decay, rotational braking, and lithium depletion, ApJ 171, 565: a star's spin slows as the square root of its age. doi:10.1086/151310",
+              "Wright, N. J., Drake, J. J., Mamajek, E. E. and Henry, G. W. 2011, The stellar-activity-rotation relationship and the evolution of stellar dynamos, ApJ 743, 48: log τ = 1.16 − 1.49 log(M/M☉) − 0.54 log²(M/M☉) days (0.09 to 1.36 M☉); saturated log(L_X/L_bol) = −3.13 below Ro = 0.13; slope β = −2.70 above it (unbiased sample); Sun log(L_X/L_bol) = −6.24. https://arxiv.org/abs/1109.4634"
+            ],
+            "shown": "t☉ = t (τ☉ / τ)²",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.activity",

@@ -143,7 +143,8 @@ impl Sky for Aged<'_> {
             warmth::starlight_w_m2(&[(star.luminosity * warmth::l_sun_w(), self.distance_m(t))]);
         let r = star.radius * sse_core::quantity::consts::R_SUN;
         let gravity = G * aged.mass * self.m_sun / (r * r);
-        let hard = all * sse_air::hard_share(t, star.teff, gravity)?;
+        let hard =
+            all * sse_air::hard_share(t, self.ageing.star.line.initial_mass, star.teff, gravity)?;
         Ok(Light { all, hard })
     }
     fn distance_m(&self, t: f64) -> f64 {
