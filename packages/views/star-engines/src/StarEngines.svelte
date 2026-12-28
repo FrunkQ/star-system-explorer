@@ -167,7 +167,7 @@
       <div class="dials">
         {#each kind.dials as d (d.id)}
           <label title={d.about}>{d.words} ({d.unit})
-            <input type="number" min={d.min} max={d.max} step="any" value={Number(((draft.form.settings[d.id] ?? 0) / d.each).toPrecision(9))} oninput={(e) => { const v = e.currentTarget.valueAsNumber; if (draft && Number.isFinite(v)) draft.form.settings[d.id] = Math.min(d.max, Math.max(d.min, v)) * d.each; }} data-engine-dial={d.id} />
+            <input type="number" min={d.min} max={d.max} step="any" value={Math.round(((draft.form.settings[d.id] ?? 0) / d.each) * 1e6) / 1e6} oninput={(e) => { const v = e.currentTarget.valueAsNumber; if (draft && Number.isFinite(v)) draft.form.settings[d.id] = Math.min(d.max, Math.max(d.min, v)) * d.each; }} data-engine-dial={d.id} />
           </label>
         {/each}
         <label>Starts (years from now)<input type="number" step="any" bind:value={draft.from_yr} data-engine-from /></label>
