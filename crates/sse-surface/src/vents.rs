@@ -143,7 +143,10 @@ pub fn inputs(
     VentInputs {
         radius_m: env.reference_radius_m,
         gravity_m_s2: env.gravity_m_s2,
-        erupted_w_m2: env.core.as_ref().map_or(0.0, |h| erupted_at(h, epoch_gyr)),
+        erupted_w_m2: env
+            .core
+            .as_ref()
+            .map_or(0.0, |h| read_at(h, epoch_gyr, |x| x.heat_erupted)),
         sulphurous: !b.deep_envelope && b.water_fraction < 0.5 && b.oceans <= 0.0,
         t_surface_k: c.t_surface_k,
         pressure_pa: c.pressure_bar.max(0.0) * 1.0e5,
@@ -151,20 +154,33 @@ pub fn inputs(
     }
 }
 
-/// The heat lost through erupted lava at `t_gyr`, W/m², read between the
-/// core history's steps.
-pub fn erupted_at(h: &crate::core::CoreHistory, t_gyr: f64) -> f64 {
+/// A figure of the core history at `t_gyr`, read between its steps.
+pub fn read_at(
+    h: &crate::core::CoreHistory,
+    t_gyr: f64,
+    of: impl Fn(&crate::core::CoreStep) -> f64,
+) -> f64 {
     let st = &h.steps;
     match st.iter().position(|x| x.t_gyr >= t_gyr) {
-        None => st.last().map_or(0.0, |x| x.heat_erupted),
-        Some(0) => st[0].heat_erupted,
+        None => st.last().map_or(0.0, of),
+        Some(0) => of(&st[0]),
         Some(k) => {
             let (a, b) = (&st[k - 1], &st[k]);
             let f = ((t_gyr - a.t_gyr) / (b.t_gyr - a.t_gyr).max(1e-12)).clamp(0.0, 1.0);
-            a.heat_erupted + f * (b.heat_erupted - a.heat_erupted)
+            of(a) + f * (of(b) - of(a))
         }
     }
     .max(0.0)
+}
+
+/// How fast melt builds up a world's crust when it is `age_s` seconds old,
+/// and how fast the lava that gets out alone does, m/s.
+pub fn melt_m_s(h: &crate::core::CoreHistory, age_s: f64) -> [f64; 2] {
+    let at = |of: fn(&crate::core::CoreStep) -> f64| {
+        // The history counts metres in a million years.
+        read_at(h, age_s / crate::GYR_S, of) / (crate::GYR_S / 1000.0)
+    };
+    [at(|x| x.melt_made), at(|x| x.melt_erupted)]
 }
 
 /// One vent: its key, place and what it does.

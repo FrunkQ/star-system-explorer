@@ -24,11 +24,15 @@ pub trait Sky {
     fn distance_m(&self, t: f64) -> f64;
     /// The mass it blows off between two times, kg.
     fn wind_kg(&self, from: f64, to: f64) -> f64;
-    /// Heat coming up through the world's own ground, W/m2: what buries its
-    /// crust. None where it is not known, and then its rock neither takes
-    /// nor gives.
+    /// Heat coming up through the world's own ground, W/m2. None where it is
+    /// not known, and then its rock neither takes nor gives.
     fn ground_heat(&self, _t: f64) -> f64 {
         0.0
+    }
+    /// How fast its melting builds up the crust, and how fast the lava that
+    /// gets out alone does, m/s: what the heat engine makes of its insides.
+    fn melt(&self, _t: f64) -> [f64; 2] {
+        [0.0; 2]
     }
 }
 

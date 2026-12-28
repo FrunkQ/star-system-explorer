@@ -2077,16 +2077,16 @@
     {
      "port": "temperature",
      "letter": "Ts"
-    }
-   ],
-   "outputs": [
-    {
-     "port": "stay",
-     "letter": "t"
     },
     {
      "port": "burial",
      "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "up",
+     "letter": "up"
     }
    ],
    "params": [
@@ -2111,54 +2111,14 @@
      "description": "temperature at which carbonate rock gives its gas back"
     },
     {
-     "param": "density",
-     "letter": "rho",
-     "default": 3000.0,
+     "param": "fastest",
+     "letter": "m",
+     "default": 3.17e-08,
      "range": [
-      500,
-      10000
+      1e-12,
+      1.0
      ],
-     "description": "density of the crust"
-    },
-    {
-     "param": "melt_heat",
-     "letter": "Lm",
-     "default": 400000.0,
-     "range": [
-      10000.0,
-      10000000.0
-     ],
-     "description": "heat that melts a kilogram of rock"
-    },
-    {
-     "param": "heat_capacity",
-     "letter": "cr",
-     "default": 1200.0,
-     "range": [
-      100,
-      5000
-     ],
-     "description": "rock's heat capacity"
-    },
-    {
-     "param": "lava_temperature",
-     "letter": "Tm",
-     "default": 1600.0,
-     "range": [
-      500,
-      3000
-     ],
-     "description": "temperature of the lava"
-    },
-    {
-     "param": "lava_share",
-     "letter": "x",
-     "default": 0.1,
-     "range": [
-      0.0001,
-      1
-     ],
-     "description": "share of the heat that lava carries out"
+     "description": "share baked out each second once the ground itself is that hot"
     }
    ],
    "positive": [
@@ -2170,10 +2130,10 @@
    "references": [
     "Foley, B. J. and Smye, A. J. 2018, Carbon cycling and habitability of Earth-sized stagnant lid planets, Astrobiology 18, 873: eq. 20 and section 2.3. https://arxiv.org/abs/1712.03614"
    ],
-   "shown": "t = (depth where carbonate breaks down) / (burial speed)",
+   "shown": "share given back = (burial speed) / (depth where carbonate breaks down)",
    "equation": {
-    "name": "How long a crust keeps its carbon",
-    "formula": "d = kc * max(Td - Ts, 0) / q\nv = x * q / (rho * (Lm + cr * max(Tm - Ts, 0)))\nt = d / v",
+    "name": "How fast buried rock gives its carbon back",
+    "formula": "d = kc * max(Td - Ts, 0) / q\nup = if d > 0 then min(v / d, m) else m",
     "inputs": {
      "q": {
       "kind": "interior.radiogenic_heat_flow",
@@ -2195,69 +2155,53 @@
       "unit": "K",
       "name": "temperature at which carbonate rock gives its gas back"
      },
-     "rho": {
-      "kind": "material.density",
-      "unit": "kg m-3",
-      "name": "density of the crust"
+     "v": {
+      "kind": "heat.melt_speed",
+      "unit": "m s-1",
+      "name": "how fast new lava and melt bury the crust"
      },
-     "Lm": {
-      "kind": "model.melt_heat",
-      "unit": "J kg-1",
-      "name": "heat that melts a kilogram of rock"
-     },
-     "cr": {
-      "kind": "layer.specific_heat",
-      "unit": "J kg-1 K-1",
-      "name": "rock's heat capacity"
-     },
-     "Tm": {
-      "kind": "model.reference_temperature",
-      "unit": "K",
-      "name": "temperature of the lava"
-     },
-     "x": {
-      "kind": "model.lava_heat_share",
-      "unit": "1",
-      "name": "share of the heat that lava carries out"
+     "m": {
+      "kind": "atmosphere.carbon_return_rate",
+      "unit": "s-1",
+      "name": "share baked out each second once the ground itself is that hot"
      }
     },
     "outputs": {
-     "t": {
-      "kind": "atmosphere.carbonate_stay",
-      "unit": "s",
-      "name": "how long carbon stays locked in the crust"
-     },
-     "v": {
-      "kind": "heat.burial_speed",
-      "unit": "m s-1",
-      "name": "how fast erupted lava buries the surface"
+     "up": {
+      "kind": "atmosphere.carbon_return_rate",
+      "unit": "s-1",
+      "name": "share of the crust's carbon given back each second"
      }
     },
     "source": {
      "text": "Foley, B. J. and Smye, A. J. 2018, Astrobiology 18, 873",
      "url": "https://arxiv.org/abs/1712.03614",
-     "where": "eq. 20: carbonate breaks down past 835.5 K; section 2.3: buried crust gives its carbon back; the share of heat lava carries is a stand-in until volcanoes are followed through time"
+     "where": "eq. 20: carbonate breaks down past 835.5 K; section 2.3: buried crust gives its carbon back. The burial comes from the world's own melting through time"
     },
     "explain": {
      "curious": "Rock that swallowed air can be buried, baked, and breathe it out again.",
-     "science": "New lava buries old crust. Once buried deep enough to bake, carbonate gives its carbon dioxide back. A hot young world turns its crust over fast; a cold old one hardly at all."
+     "science": "New melt buries old crust. Once buried deep enough to bake, carbonate gives its carbon dioxide back. A hot young world turns its crust over fast; a cold old one hardly at all."
     },
     "examples": [
      {
       "q": 0.05,
       "Ts": 288.0,
+      "v": 8e-13,
       "kc": 3.0,
       "Td": 835.5,
-      "rho": 3000.0,
-      "Lm": 400000.0,
-      "cr": 1200.0,
-      "Tm": 1600.0,
-      "x": 0.1,
-      "t": 3.891542399999999e+16,
-      "v": 8.441383036196652e-13
+      "m": 3.17e-08,
+      "up": 2.4353120243531203e-17
      }
     ]
-   }
+   },
+   "checks": [
+    {
+     "port": "burial",
+     "min": 0,
+     "finite": true,
+     "says": "burial must be zero or more, got {}"
+    }
+   ]
   },
   {
    "id": "sse.atmosphere.birth_nitrogen",
@@ -2790,6 +2734,10 @@
      "letter": "v"
     },
     {
+     "port": "lava",
+     "letter": "w"
+    },
+    {
      "port": "radius",
      "letter": "r"
     },
@@ -2828,16 +2776,6 @@
      "description": "share of the rising rock that melts, and brings all its carbon"
     },
     {
-     "param": "erupted",
-     "letter": "e",
-     "default": 0.1,
-     "range": [
-      0,
-      1
-     ],
-     "description": "share of the melt that reaches the surface"
-    },
-    {
      "param": "density",
      "letter": "rho",
      "default": 3000.0,
@@ -2864,12 +2802,17 @@
    "shown": "breath = melt made / (melted share × mantle)",
    "equation": {
     "name": "How a world under one still lid breathes out its carbon",
-    "formula": "A = 4 * pi * r ^ 2 * v\nmt = rho * A\nbr = mt / (ph * M)\nN = e * A * c",
+    "formula": "G = 4 * pi * r ^ 2\nmt = rho * G * v\nbr = mt / (ph * M)\nN = G * w * c",
     "inputs": {
      "v": {
+      "kind": "heat.melt_speed",
+      "unit": "m s-1",
+      "name": "how fast new lava and melt bury the crust"
+     },
+     "w": {
       "kind": "heat.burial_speed",
       "unit": "m s-1",
-      "name": "how fast erupted lava buries the surface"
+      "name": "how fast lava alone builds up on the ground"
      },
      "r": {
       "kind": "body.radius",
@@ -2890,11 +2833,6 @@
       "kind": "melt.zone_mean_fraction",
       "unit": "1",
       "name": "share of the rising rock that melts, and brings all its carbon"
-     },
-     "e": {
-      "kind": "model.erupted_share",
-      "unit": "1",
-      "name": "share of the melt that reaches the surface"
      },
      "rho": {
       "kind": "material.density",
@@ -2931,14 +2869,14 @@
     "examples": [
      {
       "v": 8.9e-13,
+      "w": 1.8e-13,
       "r": 6052000.0,
-      "c": 0.0,
+      "c": 0.2,
       "M": 4e+24,
       "ph": 0.1,
-      "e": 0.1,
       "rho": 3000.0,
       "br": 3.072267118449931e-18,
-      "N": 0.0,
+      "N": 16.569530526471535,
       "mt": 1228906.8473799725
      }
     ]

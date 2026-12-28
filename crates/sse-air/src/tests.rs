@@ -217,6 +217,10 @@ impl Sky for WarmGround {
     fn ground_heat(&self, _: f64) -> f64 {
         0.05
     }
+    /// 25 m of melt in a million years, a fifth of it lava.
+    fn melt(&self, _: f64) -> [f64; 2] {
+        [8.0e-13, 1.6e-13]
+    }
 }
 
 /// An Earth of `oceans` seas under a carbon dioxide sky, `light` Suns bright,

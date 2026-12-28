@@ -2,12 +2,12 @@
 //! causes are given (mass, place, makeup, when it finished, the heat in its
 //! rock), each spread over its published range, set before the first run;
 //! air, pressure and warmth are what comes out.
-use crate::early::*;
-use crate::hurley::Fits;
-use crate::lifeline::LifeLine;
-use crate::scenario::world;
 use sse_air::{place_of, GASES};
 use sse_core::math as m;
+use sse_formation::early::*;
+use sse_formation::hurley::{Fits, Z_SUN};
+use sse_formation::lifeline::LifeLine;
+use sse_formation::scenario::world;
 
 /// Histories of each world.
 const HISTORIES: u64 = 50;
@@ -96,8 +96,9 @@ fn asked(w: &mut WorldStart) {
 #[test]
 #[ignore = "a survey for the package log, not a check"]
 fn twins_of_our_own_planets() {
-    let fits = Fits::new(crate::hurley::Z_SUN);
+    let fits = Fits::new(Z_SUN);
     let life = LifeLine::new(&fits, 1.0).unwrap();
+    let settings = crate::scenario::settings();
     let catches = std::env::var("TWIN_GAS").is_ok();
     println!("ROW\tworld\talbedo\tn\toceans_in\tcarbon_ppm\tformed\theat\tgas\tgyr\tbar\tt_k\tsea\trock_co2_bar\tdrained\tgases");
     let only = std::env::var("TWIN_ONLY").unwrap_or_default();
@@ -105,6 +106,11 @@ fn twins_of_our_own_planets() {
         .into_iter()
         .filter(|t| only.is_empty() || t.name == only)
     {
+        let planet = crate::scenario::fixtures()
+            .into_iter()
+            .find(|f| f.body.label == twin.name)
+            .expect("the planet itself")
+            .body;
         for n in 1..=HISTORIES {
             let u = [2, 3, 5, 7, 11].map(|base| spread(n, base));
             let gas = if catches {
@@ -123,11 +129,36 @@ fn twins_of_our_own_planets() {
             let warm = 0.8 + 0.4 * u[3];
             let mut w = early_life(&p, &fits, &life);
             asked(&mut w);
+            // The heat engine's history of this one, with no air over it yet.
+            let mut b = planet.clone();
+            b.mass_earth = twin.mass;
+            b.radius_earth = w.solid_radius;
+            b.core_mass_fraction = w.core_mass_fraction;
+            b.water_fraction = w.water_fraction;
+            b.oceans = w.surface_water_oceans;
+            b.mantle_water_kg = Some(w.mantle_water_kg);
+            b.giant_impact_share = Some(w.giant_impact_share);
+            b.magma_end_myr = w.magma_ocean_end_myr;
+            (b.k40_rel, b.r_process_rel) = (warm, warm);
+            (b.pressure_bar, b.air) = (0.0, Default::default());
+            let light = sse_physics::warmth::starlight_w_m2(&[(
+                sse_core::sheet::L_SUN,
+                twin.a_au * sse_core::sheet::AU,
+            )]);
+            b.climate = crate::Climate::Fixed {
+                t_surface_k: sse_physics::warmth::bare_k(light, twin.albedo),
+                then: None,
+            };
+            let insides = crate::envelope(&settings, &b).core.expect("an iron core");
+            let inside = Inside {
+                warm_metals: [warm; 2],
+                melt: &|age_s| crate::vents::melt_m_s(&insides, age_s),
+            };
             for albedo in [0.3, twin.albedo] {
                 for gyr in [0.0, 0.2, 0.5, 1.0, 2.0, 3.0, 4.567] {
                     let at = (gyr * NOW_S / 4.567)
                         .max((p.formed_myr + 1.0) * 1.0e6 * sse_core::sheet::YR_JULIAN);
-                    let now = air_now(&p, &w, (&fits, &life), [warm; 2], albedo, at)
+                    let now = air_now(&p, &w, (&fits, &life), &inside, albedo, at)
                         .unwrap()
                         .unwrap();
                     let r = w.solid_radius * R_EARTH_M;

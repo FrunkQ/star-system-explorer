@@ -354,9 +354,18 @@ pub struct Host<'a> {
     pub fits: &'a Fits,
     pub life: &'a LifeLine,
     pub a_m: f64,
-    /// The world itself, when its rock is to trade with its air, and how rich
-    /// it is in potassium-40 and uranium and thorium, 1 as the Sun.
-    pub rock: Option<(&'a WorldStart, [f64; 2])>,
+    /// The world itself, when its rock is to trade with its air.
+    pub rock: Option<(&'a WorldStart, &'a Inside<'a>)>,
+}
+
+/// What goes on inside a world while its air ages.
+pub struct Inside<'a> {
+    /// How rich it is in potassium-40 and in uranium and thorium, 1 as the Sun.
+    pub warm_metals: [f64; 2],
+    /// How fast its melting builds up the crust, and how fast lava alone does,
+    /// m/s, by its age in seconds: the heat engine's own history of the world
+    /// (`sse_surface::vents::melt_m_s`).
+    pub melt: &'a dyn Fn(f64) -> [f64; 2],
 }
 
 impl Sky for Host<'_> {
@@ -378,8 +387,14 @@ impl Sky for Host<'_> {
     /// From the uranium, thorium and potassium in its rock.
     fn ground_heat(&self, t: f64) -> f64 {
         self.rock
-            .and_then(|(w, [k40, r])| crate::pipeline::world_heat(w, t / (1000.0 * MYR_S), k40, r))
+            .and_then(|(w, inside)| {
+                let [k40, r] = inside.warm_metals;
+                crate::pipeline::world_heat(w, t / (1000.0 * MYR_S), k40, r)
+            })
             .map_or(0.0, |h| h.heat_flow_w_m2)
+    }
+    fn melt(&self, t: f64) -> [f64; 2] {
+        self.rock.map_or([0.0; 2], |(_, inside)| (inside.melt)(t))
     }
 }
 
@@ -475,7 +490,7 @@ pub fn air_now(
     p: &Protoplanet,
     w: &WorldStart,
     (fits, life): (&Fits, &LifeLine),
-    warm_metals: [f64; 2],
+    inside: &Inside,
     albedo: f64,
     now: f64,
 ) -> Result<Option<AirNow>, String> {
@@ -486,7 +501,7 @@ pub fn air_now(
         fits,
         life,
         a_m: p.a_au * AU_M,
-        rock: Some((w, warm_metals)),
+        rock: Some((w, inside)),
     };
     let radius_m = w.solid_radius * R_EARTH_M;
     let gravity = G * p.by_group.iter().sum::<f64>() * M_EARTH_KG / (radius_m * radius_m);

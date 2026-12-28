@@ -159,13 +159,27 @@ in a dry world's building blocks. 50 histories each, at today's age and the plan
 - **Mars erupts for too long.** Its air is stripped to about 0.02 bar by 0.5 billion years, then volcanoes give back about 0.3
   bar by 1 billion years and 0.8 more since. Published models of Mars (Morschhauser et al. 2011, as quoted by Amerstorfer et al.
   2019, arXiv 1911.02796) give about 0.75 bar before 4.1 billion years ago, when sunlight strips it, 0.25 bar up to 3.7, and 0.02
-  up to 2. Here lava carries a fixed tenth of the heat at every age (`sse.atmosphere.carbonate_return`, `lava_share`), a stand-in
-  its own source line owns up to. The cause to put right is a lid that thickens until rock under it no longer melts: package AG3.
+  up to 2. Lava carried a fixed tenth of the heat at every age then.
+
+### The twins again with lava from the heat engine (28 Dec 2026)
+
+The fixed tenth is gone. The kernel asks the heat engine (`sse_surface::envelope`) for each grown world's history of melting, and
+the air ages with that (`sse_formation::early::Inside`); no second history, and nothing corrected for. Today's twins, 50 each:
+
+| Twin | Pressure, bar (least, middle, most) | Warmth, K | Sea |
+|---|---|---|---|
+| Earth | 1.29, 124, 1,030 | 290 to 1,180 | liquid in 48; 20 of 50 at 1 to 10 bar and under 373 K with a sea |
+| Venus | 86, 387, 834 | 701 to 1,070 | none; 1 of 50 at or under 92 bar |
+| Mars | 1.32, 2.32, 3.36 | 255 to 274 | thawed in 26 |
+
+Mars is thicker than before, not thinner. The heat engine's Mars has the right shape, melting hard early and dying away, but far too
+much of it: 738 km of melt in all and a crust 240 km thick, against about 50 km measured, with 40 per cent of the melt after the
+first billion years. `handover/status/heat-flow.md` lists that Mars as open already (mantle near 2,000 K, crust 250 km). It is
+that engine's fault to put right, so it stands here as it comes out.
 
 **The survey again**, the same 2,178 worlds, before and after the mantle step: crushing air (over 100 bar) 580 to 497, which is
 26.6 to 22.8 per cent; airless 756 to 581; mild (0 to 100 C, under 10 bar) 1 to 24. The mild ones are not to be trusted yet: 18
-of 24 are under 0.3 Earth masses, 23 are nearly pure carbon dioxide, and one has a sea. That is the same late lava as Mars's,
-so fewer should be left once lava follows the melt.
+of 24 are under 0.3 Earth masses, 23 are nearly pure carbon dioxide, and one has a sea. That is the same late lava as Mars's.
 
 **What Mars could lose, by published rates.** Loss of hot atoms and ions since 4.1 billion years ago: about 0.4 bar
 (Lichtenegger et al. 2021, arXiv 2105.09789), up to 0.8 by MAVEN's rates run back (Jakosky et al. 2018, abstract only). Impacts

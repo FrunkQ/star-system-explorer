@@ -130,32 +130,18 @@ fn a_grown_systems_stars_are_written_at_its_age() {
     });
 }
 
-/// Each world's sea today by the one sum of air and seas, in Earth's oceans.
+/// Each world's sea today as its facts say, in Earth's oceans.
 fn seas_today(
     run: &sse_formation::pipeline::SystemRun,
 ) -> std::collections::BTreeMap<sse_core::Address, f64> {
-    let born = &run.history.inheritance;
-    let fits = sse_formation::hurley::Fits::new(born.z);
-    let age_s =
-        sse_time::generated::spec_from_run(run).age_myr * 1.0e6 * sse_core::sheet::YR_JULIAN;
-    let sea = |p, w: &sse_formation::early::WorldStart| {
-        let star = &run.history.stars[run.host_index(&w.address)];
-        sse_formation::early::air_now(
-            p,
-            w,
-            (&fits, &star.life),
-            [born.k40_rel, born.r_process_rel],
-            sse_surface::scenario::settings().albedo_default,
-            age_s,
-        )
-        .unwrap()
-        .map_or(w.surface_water_oceans, |now| {
-            now.held.sea / sse_formation::early::EARTH_OCEAN_KG
-        })
+    let facts = crate::adopt::run_facts(run);
+    let sea = |w: &sse_formation::early::WorldStart| {
+        let kg = facts.get(&w.address)?.get("hydrosphere.water_mass")?;
+        Some(crate::adopt::as_f64(kg)? / sse_formation::early::EARTH_OCEAN_KG)
     };
-    let worlds = run.protoplanets.iter().zip(&run.worlds);
+    let worlds = run.worlds.iter();
     worlds
-        .map(|(p, w)| (w.address.clone(), sea(p, w)))
+        .filter_map(|w| Some((w.address.clone(), sea(w)?)))
         .collect()
 }
 

@@ -716,7 +716,6 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
         {
             row.insert(h.kind.clone(), f(h.value));
         }
-        air_facts(&mut row, run, (p, w), &fits, age_s);
         // When it finished forming, after the system's birth.
         row.insert(
             "early.formed".to_string(),
@@ -758,6 +757,17 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
         }
         out.insert(p.address.clone(), row);
     }
+    // AG2: then each world's air, which its own melting feeds as it ages.
+    let settings = sse_physics::try_read::<sse_surface::SurfaceSettings>();
+    let insides = match &settings {
+        Ok(s) => bare_insides(run, &out, &spec, s),
+        Err(_) => BTreeMap::new(),
+    };
+    for (w, p) in run.worlds.iter().zip(&run.protoplanets) {
+        if let Some(row) = out.get_mut(&p.address) {
+            air_facts(row, run, (p, w), &fits, age_s, insides.get(&p.address));
+        }
+    }
     out
 }
 
@@ -776,6 +786,37 @@ fn air_of(row: &BTreeMap<String, Value>, kg: f64) -> BTreeMap<String, f64> {
     sse_air::by_mass(&shares, kg).unwrap_or_else(|_| BTreeMap::from([("other".to_string(), kg)]))
 }
 
+/// The heat engine's history of each grown world's insides, by address, its
+/// ground as warm as its star alone keeps it: its air is what the melting is
+/// asked for. None for a giant, or a world with no iron core to speak of.
+fn bare_insides(
+    run: &SystemRun,
+    facts: &Facts,
+    spec: &SystemSpec,
+    s: &sse_surface::SurfaceSettings,
+) -> BTreeMap<Address, sse_surface::core::CoreHistory> {
+    let mut bare = facts.clone();
+    let rocky =
+        |w: &&sse_formation::early::WorldStart| w.envelope != sse_formation::early::Envelope::Giant;
+    for w in run.worlds.iter().filter(rocky) {
+        if let Some(row) = bare.get_mut(&w.address) {
+            let sea = w.surface_water_oceans * sse_formation::early::EARTH_OCEAN_KG;
+            row.insert("hydrosphere.water_mass".to_string(), f(sea));
+            row.insert("atmosphere.surface_pressure".to_string(), f(0.0));
+        }
+    }
+    let bodies = bodies_from_facts(&bare, &Facts::new(), &bare, spec, s);
+    let grown = |b: &&sse_surface::Body| {
+        let w = run.worlds.iter().find(|w| w.address == b.address);
+        w.as_ref().is_some_and(rocky)
+    };
+    bodies
+        .iter()
+        .filter(grown)
+        .filter_map(|b| Some((b.address.clone(), sse_surface::envelope(s, b).core?)))
+        .collect()
+}
+
 /// AG2: a grown world's air and seas today, marched from its birth under its
 /// star ([`sse_formation::early::air_now`]), in the fields a catalogued
 /// world's are read from. A world whose gas hides any ground keeps only its
@@ -789,14 +830,18 @@ fn air_facts(
     ),
     fits: &sse_formation::hurley::Fits,
     age_s: f64,
+    insides: Option<&sse_surface::core::CoreHistory>,
 ) {
     let stars = &run.history.stars;
     let host = run.host_index(&p.address);
     let albedo = default_albedo();
     let born = &run.history.inheritance;
-    let metals = [born.k40_rel, born.r_process_rel];
+    let inside = sse_formation::early::Inside {
+        warm_metals: [born.k40_rel, born.r_process_rel],
+        melt: &|age_s| insides.map_or([0.0; 2], |c| sse_surface::vents::melt_m_s(c, age_s)),
+    };
     let now = stars.get(host).and_then(|s| {
-        sse_formation::early::air_now(p, w, (fits, &s.life), metals, albedo, age_s)
+        sse_formation::early::air_now(p, w, (fits, &s.life), &inside, albedo, age_s)
             .unwrap_or_else(|e| panic!("{e}"))
     });
     let water = |row: &mut BTreeMap<String, Value>, kg: f64| {

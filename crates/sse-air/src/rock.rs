@@ -4,7 +4,7 @@
 //! back; under a still lid buried crust bakes and gives back all of it.
 
 use crate::gases::{gases, Gases, CO2};
-use crate::march::{sphere_m2, Held, Light, Sum, YEAR};
+use crate::march::{sphere_m2, Held, Light, Sum};
 use crate::warmth::Warm;
 use sse_core::math as m;
 use sse_physics::Law;
@@ -89,6 +89,7 @@ impl Sum<'_> {
             return Ok(*h);
         }
         let mass = self.world.mass_kg() / self.m_earth;
+        let [melt, lava] = self.sky.melt(t);
         let moves = laws.plates.run1(&[heat, oceans, mass])? > 0.0;
         let carries = laws.held.run1(&[self.world.redox_iw])?;
         // What the crust and the mantle hold at the end of the step, if this
@@ -98,7 +99,7 @@ impl Sum<'_> {
             n.air[CO2] = aloft;
             n.frost[CO2] = 0.0;
             let (held, warm) = self.settled(t, &n)?;
-            let turns = self.turns(&laws, moves, heat, cover, &warm)?;
+            let turns = self.turns(&laws, moves, [heat, melt, lava], cover, &warm)?;
             let taken = self.taken(&laws, &g, &light, [cover, turns.fresh], &held, &warm)?;
             // A mantle with little oxygen to spare keeps its carbon as
             // graphite: its melt takes no more than it can carry.
@@ -167,7 +168,7 @@ impl Sum<'_> {
         &self,
         laws: &Laws,
         moves: bool,
-        heat: f64,
+        [heat, melt, lava]: [f64; 3],
         cover: f64,
         warm: &Warm,
     ) -> Result<Turns, String> {
@@ -195,16 +196,13 @@ impl Sum<'_> {
                 melt,
             });
         }
-        let mut out = [0.0; 2];
-        laws.stay.run_into(&[heat, warm.t_k], &mut out)?;
-        let [stay, burial] = out;
+        let up = laws.stay.run1(&[heat, warm.t_k, melt])?;
         let mut out = [0.0; 3];
         laws.lid
-            .run_into(&[burial, w.radius_m, cover, w.mantle_kg], &mut out)?;
+            .run_into(&[melt, lava, w.radius_m, cover, w.mantle_kg], &mut out)?;
         let [breath, fresh, melt] = out;
         Ok(Turns {
-            // Ground hotter than carbonate can stand holds none at all.
-            up: 1.0 / stay.max(YEAR),
+            up,
             down: 0.0,
             breath,
             fresh,

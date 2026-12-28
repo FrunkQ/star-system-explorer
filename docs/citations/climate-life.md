@@ -35,7 +35,7 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 | `sse.atmosphere.rock_uptake`, `sse.atmosphere.land_runoff` | Graham and Pierrehumbert 2020, arXiv 2004.14058 | eq. 40 and table 1 | verified | read in full text |
 | `sse.atmosphere.rock_uptake` | Maher and Chamberlain 2014 | the law Graham and Pierrehumbert start from | unverified | through Graham and Pierrehumbert only |
 | `sse.atmosphere.land_runoff` | Priestley and Taylor 1972 | evaporation factor 1.26 | unverified | known value; paper not opened |
-| `sse.atmosphere.carbonate_return` | Foley and Smye 2018, arXiv 1712.03614 | eq. 20, breakdown at 835.5 K; section 2.3 | verified | read in full text; the tenth of the heat carried by lava is ours, a stand-in |
+| `sse.atmosphere.carbonate_return` | Foley and Smye 2018, arXiv 1712.03614 | eq. 20, breakdown at 835.5 K; section 2.3 | verified | read in full text; the speed of burial comes from the heat engine |
 | `sse.heat.plate_speed_by_warmth` | Foley 2015, arXiv 1509.00427 | eq. 17, plate speed against ground warmth | verified | read in full text; the law under it is Foley and Bercovici 2014, not opened |
 | `sse.heat.plates_move` | Korenaga 2013 | water weakens a lid so that it breaks | unverified | known review, not opened; the three limits are the surface pack's own |
 | `sse.atmosphere.plate_carbon` | Foley 2015, arXiv 1509.00427; Tajika and Matsui 1992 | eqs. 1 to 6 and 25, table 2: half given back at arcs, 0.32 at ridges, melting from 70 km | verified | Foley read in full text; Tajika and Matsui not opened |
