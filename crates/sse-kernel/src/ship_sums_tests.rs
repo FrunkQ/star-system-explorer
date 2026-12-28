@@ -1263,3 +1263,62 @@ fn a_bases_dishes_answer_to_what_they_must_reach() {
     assert!(dishes(12.0, &["system", "traffic"]).is_empty());
     assert!(dishes(12.0, &[]).is_empty());
 }
+
+#[test]
+fn parts_keep_their_own_heat_or_cold() {
+    let mut k = kernel();
+    let mut skins = |id: &str| -> std::collections::BTreeMap<String, J> {
+        let r = ask(&mut k, json!({"op": "ship_sums", "build": example(id)}));
+        let list = r["sums"]["skins"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{r}"));
+        list.iter()
+            .map(|s| (s["key"].as_str().unwrap().to_string(), s.clone()))
+            .collect()
+    };
+    let of_kind = |id: &str, kind: &str| -> Vec<String> {
+        let parts = sse_physics::read::<sse_nav::build::ShipParts>();
+        example(id)["parts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|p| parts.palette.parts[p["part"].as_str().unwrap()].kind == kind)
+            .map(|p| p["key"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let ship = skins("long-hauler");
+    let at = |s: &J, f: &str| s[f].as_f64().unwrap_or_else(|| panic!("{f}: {s}"));
+    for t in of_kind("long-hauler", "tank") {
+        assert!(
+            (13.0..25.0).contains(&at(&ship[&t], "within_k")),
+            "liquid hydrogen: {}",
+            ship[&t]
+        );
+        assert!(at(&ship[&t], "u_w_m2_k") > 0.0);
+    }
+    for c in of_kind("long-hauler", "habitat") {
+        assert!(
+            (285.0..305.0).contains(&at(&ship[&c], "within_k")),
+            "{}",
+            ship[&c]
+        );
+    }
+    let sheds = of_kind("long-hauler", "radiator");
+    assert!(!sheds.is_empty());
+    for x in sheds {
+        assert_eq!(at(&ship[&x], "sheds_k"), 300.0);
+        assert!(ship[&x].get("within_k").is_none());
+    }
+    // A mix is as cold as what fills most of its tank: in hydrogen and oxygen, the hydrogen.
+    let kestrel = skins("kestrel");
+    let t = &of_kind("kestrel", "tank")[0];
+    assert!(
+        (13.0..25.0).contains(&at(&kestrel[t], "within_k")),
+        "{}",
+        kestrel[t]
+    );
+    // Its truss and engine keep nothing of their own.
+    assert!(of_kind("kestrel", "engine")
+        .iter()
+        .all(|e| !kestrel.contains_key(e)));
+}

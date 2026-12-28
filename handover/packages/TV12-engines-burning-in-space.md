@@ -35,3 +35,11 @@ on the PC's list). `flying_tests.rs` changed on purpose: a craft clear of every 
 - An Astrophage drive's stray light would heat a hull near by past melting. Infrared shows it white and nothing melts.
 
 **An engine with a form of its own (27 Dec).** Joined with the historic craft, Apollo's glow stood inside a bell of another shape, dark from the side, with a hole for a throat. A burner now takes its bell from the part's form (`part-form.ts` `bellIn`), and an engine whose gas is not known shows its hot wall through the throat. The kernel still works the wall's heat out from the part's plain shape.
+
+**Each part's own heat (28 Dec, TV12a).** Alex, 27 Dec: "blues and greens for lower colours - eg tanks cold against engine". `ship_sums` now answers
+`skins` (`crates/sse-nav/src/skins.rs`): a tank is as cold as what it holds is stored (the sheet's `phases.density_liquid` `at_k`), a cabin as warm as
+a base keeps its people, a radiator as hot as the heat it sheds. No new physics block: it reads data and rules. The picture then settles each pixel,
+`σT⁴ + uT = light taken in + u·T within + heat shed` (`wallHeat`, and the same sum in the shader). A pale coat takes in less sunlight, so starlight is
+drawn as red light and a world's own heat as blue, and only the red is held to the coat's colour. A tank in full sunlight shows a warm skin, since its
+foam keeps the cold in: the blue shows on its shaded sides. Tests: `parts_keep_their_own_heat_or_cold`, `space-heat.test.ts`. Pictures: project files
+`sse4/handover-screens/TV12-screens/part-heat/`. Fudge rows F-TV12-hull-heat and F-TV12-kept-within. `tests/golden/areas/ship-sums.jsonl` gains `skins`.
