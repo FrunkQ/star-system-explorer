@@ -124,10 +124,12 @@ fn the_ground_and_the_sky_read_one_climate() {
             &ss,
             &sv.envelope,
             &seed,
-            body.age_gyr,
             body.oceans,
             &opts.extra(Some(rot)),
-            None,
+            &|| {
+                let orbit = sse_surface::detail::orbit_settings(&ss);
+                sse_surface::kept::plates(&orbit.plates, &sv.envelope, &seed, body.age_gyr)
+            },
             None,
         );
         let (c, _) = crate::conditions::from_surface(&ss, &body, &sv.envelope, &x);

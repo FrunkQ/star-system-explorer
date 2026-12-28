@@ -294,6 +294,12 @@ impl<'a> LandAsk<'a> {
             measured,
         }
     }
+
+    /// The Orbit atlas's own plate run, from the store: never run a second time for the weather.
+    fn plates(&self) -> std::sync::Arc<PlateHistory> {
+        let orbit = crate::detail::orbit_settings(self.settings);
+        plates(&orbit.plates, self.envelope, self.seed, self.epoch_gyr)
+    }
 }
 
 /// A world's land and coasts by latitude (stage `climate.land`).
@@ -309,10 +315,9 @@ impl Stage for Land {
             a.settings,
             a.envelope,
             a.seed,
-            a.epoch_gyr,
             a.oceans,
             &Default::default(),
-            None,
+            &|| a.plates(),
             measured_of(a.measured).ok().flatten().as_deref(),
         )
     };
@@ -395,14 +400,8 @@ impl Stage for GrownLand {
     type Ask<'a> = LandAsk<'a>;
     type Out = GrownMap;
     const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |a| {
-        let (grid, elevation_m) = crate::climate::broad_heights(
-            a.settings,
-            a.envelope,
-            a.seed,
-            a.epoch_gyr,
-            a.oceans,
-            None,
-        );
+        let (grid, elevation_m) =
+            crate::climate::broad_heights(a.settings, a.envelope, a.seed, a.oceans, &a.plates());
         GrownMap {
             grid,
             elevation_m,
