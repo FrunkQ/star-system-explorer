@@ -19,7 +19,7 @@ PAD_2 = (25.9971, -97.1581)  # GCAT lp.tsv, OLP2, within about 20 m
 # Starbase's production site, to about 200 m; each stage that came home has a spot of its own on it.
 WORKS = {"ship 40": (25.9869, -97.1882), "ship 42": (25.9876, -97.1872), "ship 43": (25.9883, -97.1862), "booster 23": (25.9890, -97.1852)}
 FLOWN, PLAN = "gcat", "wikipedia-starship-flights"
-PLANNED = "the time SpaceX published before the launch; the measured one is not published"
+PLANNED = "The time is the one SpaceX published before the launch; the measured one is not public"
 
 
 def day(s):
@@ -88,7 +88,7 @@ def flights(kit):
         s = Log(f"starship-flight-{n}", f"Starship Flight {n} (Ship {ship})", about, FLOWN)
         s.d["gcat"] = jcat[0]
         s.piece(t0, planned("ascent"), "recorded", "the ascent itself is not drawn")
-        s.ev(t0, "launch", why="from Pad 2 at Starbase, Texas")
+        s.ev(t0, "launch", why="from Pad 2 at Starbase, Texas. The climb from here is not drawn")
         b = Log(f"super-heavy-{booster}", f"Super Heavy Booster {booster}", f"The first stage of Starship Flight {n}: 33 engines, back in the air over the Gulf within minutes.", FLOWN)
         b.d["gcat"] = jcat[1]
         b.piece(t0, {"kind": "docked", "to": s.d["construct"]}, "recorded", "under its ship until they part")
@@ -119,8 +119,8 @@ def flights(kit):
         s.piece(t1, arc, "recorded", f"{low / 1000:.0f} by {high / 1000:.0f} km at {inc} degrees (GCAT): just short of an orbit, so that it comes down by itself. Which way round it lies is worked out from the pad and the clock")
         t3 = utc(deploy)
         load(n, s, *cargo, t3, dict(arc, elements=dict(arc["elements"])), "leaves on the ship's own path", utc(burnt))
-        s.piece(t2, planned("entry"), "estimated", "belly first; " + PLANNED, PLAN)
-        s.ev(t2, "entry", "estimated", PLANNED, PLAN)
+        s.piece(t2, planned("entry"), "estimated", "belly first; the fall is not drawn. " + PLANNED, PLAN)
+        s.ev(t2, "entry", "estimated", "meets the air belly first. The fall from here is not drawn. " + PLANNED, PLAN)
         s.piece(utc(down), pad(sea), "recorded", tail)
         s.ev(utc(down), "landing", why="stood on its engines over the Indian Ocean and came down where it was meant to")
         b.end(utc(lost[0]), "impacted", "recorded", lost[1], FLOWN)
@@ -151,8 +151,8 @@ def flights(kit):
         shift, on = path.turned(a2, t4 - t2)
         s.piece(t4, path.orbit(EARTH, t4, 50e3, (low + high) / 2, u2 + on, math.pi, shift), "estimated", f"on its way down: about {dv:.0f} m/s off leaves its low point near 50 km. {PLANNED}", PLAN)
         s.ev(t4, "burn", "estimated", "one engine for about 10 seconds; its size is ours, from the 92 m/s of the burn before, half as long on a ship 40 t lighter", PLAN, dv_m_s=dv, engine="raptor-3")
-        s.piece(t5, planned("entry"), "estimated", "belly first, then upright on its engines for the last seconds; " + PLANNED, PLAN)
-        s.ev(t5, "entry", "estimated", PLANNED, PLAN)
+        s.piece(t5, planned("entry"), "estimated", "belly first, then upright on its engines for the last seconds; the fall is not drawn. " + PLANNED, PLAN)
+        s.ev(t5, "entry", "estimated", "meets the air belly first. The fall from here is not drawn. " + PLANNED, PLAN)
         return t0, s, b, utc(down)
 
     hop(12, "2026-05-22 22:30:20", "2026-05-20 22:30:00", 19, 39, ("A11856", "R86357"), "2026-05-22 22:32:42", "2026-05-22 22:39:37", -15e3, 194e3, 26.5,
@@ -190,7 +190,7 @@ def flights(kit):
     s.piece(utc("2026-12-23 06:09:00"), pad(WORKS["ship 43"]), "estimated", "back at the production site by nine minutes past midnight in Texas; the spot is to about 200 m")
     t = utc("2026-12-21 21:20:26")
     b.d["about"] = "The first stage of Starship Flight 16, and the first of its version to be caught. One of its engines did not light for the landing and another took over."
-    b.piece(t, pad(), "estimated", "held by the arms of Pad 2's tower, about six and a half minutes after launch; " + PLANNED, PLAN)
-    b.ev(t, "landing", "estimated", "caught by the tower's arms, back where it left; " + PLANNED, PLAN)
+    b.piece(t, pad(), "estimated", "held by the arms of Pad 2's tower, about six and a half minutes after launch. " + PLANNED, PLAN)
+    b.ev(t, "landing", "estimated", "caught by the tower's arms, back where it left. " + PLANNED, PLAN)
     b.piece(utc("2026-12-22 09:43:00"), pad(WORKS["booster 23"]), "estimated", "taken off the pad overnight and rolled back to the production site, ten hours before its ship came in; the times are trackers' and the spot is to about 200 m", PLAN)
     return done[16], [log for n in (12, 13, 14, 15) for log in done[n]]

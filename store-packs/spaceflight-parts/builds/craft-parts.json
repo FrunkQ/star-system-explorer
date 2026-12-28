@@ -30,7 +30,7 @@
   "photo-falcon-9": "NASA photograph KSC-20260927-PH-SPX01_0007, a Falcon 9 and its Dragon on the pad, https://images.nasa.gov (public domain)",
   "photo-voyager": "NASA/JPL photographs PIA21477 and PIA21734, Voyager's proof test model, https://images.nasa.gov/details/PIA21477 (public domain)",
   "photo-iss": "NASA photographs S134-E-010593, -010658 and -010665, the station from Endeavour, https://images.nasa.gov/details/s134e010593 (public domain)",
-  "spacex-starship": "SpaceX, Starship, https://www.spacex.com/vehicles/starship and its update on the third version (read 27 Dec 2026; facts only)",
+  "spacex-starship": "SpaceX, Starship, https://www.spacex.com/vehicles/starship and its update on the third version (figures as collected for the Starship to Mars pack, 27 Dec 2026, not read again here; facts only)",
   "wikipedia-raptor": "Wikipedia, SpaceX Raptor, https://en.wikipedia.org/wiki/SpaceX_Raptor (read 27 Dec 2026; facts only)"
  },
  "parts": [
@@ -33593,34 +33593,34 @@
      ]
     },
     {
-     "id": "catch-left",
+     "id": "catch-1",
      "place": "port",
      "size_m": 0.4,
      "lines": [],
      "at": [
-      34.6,
-      4.474,
-      0
-     ],
-     "facing": [
-      0,
-      1,
-      0
-     ]
-    },
-    {
-     "id": "catch-right",
-     "place": "port",
-     "size_m": 0.4,
-     "lines": [],
-     "at": [
-      34.6,
+      34.33,
       -4.474,
       0
      ],
      "facing": [
       0,
       -1,
+      0
+     ]
+    },
+    {
+     "id": "catch-2",
+     "place": "port",
+     "size_m": 0.4,
+     "lines": [],
+     "at": [
+      34.33,
+      4.474,
+      0
+     ],
+     "facing": [
+      0,
+      1,
       0
      ]
     }
@@ -34411,34 +34411,34 @@
      ]
     },
     {
-     "id": "catch-left",
+     "id": "catch-1",
      "place": "port",
      "size_m": 0.4,
      "lines": [],
      "at": [
-      61.799,
-      5.15,
-      0
-     ],
-     "facing": [
-      0,
-      1,
-      0
-     ]
-    },
-    {
-     "id": "catch-right",
-     "place": "port",
-     "size_m": 0.4,
-     "lines": [],
-     "at": [
-      61.799,
-      -5.15,
+      61.599,
+      -4.5,
       0
      ],
      "facing": [
       0,
       -1,
+      0
+     ]
+    },
+    {
+     "id": "catch-2",
+     "place": "port",
+     "size_m": 0.4,
+     "lines": [],
+     "at": [
+      61.599,
+      4.5,
+      0
+     ],
+     "facing": [
+      0,
+      1,
       0
      ]
     }

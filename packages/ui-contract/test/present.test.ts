@@ -64,12 +64,13 @@ test("an adrift piece's epoch is a date, both ways; where it is (parsecs) is not
 
 test("a reply's dates come back from the present, exactly; offsets are untouched", () => {
   const at = PRESENT_S + 848_966_472n;
-  const text = `{"type":"flight_is","at_s":${at},"piece":{"from_s":${at + 1n}},"course":{"depart_s":${Number(at)},"burns":[{"at_s":2977.6}]}}`;
+  const text = `{"type":"flight_is","at_s":${at},"piece":{"from_s":${at + 1n}},"course":{"depart_s":${Number(at)},"burns":[{"at_s":2977.6}]},"gaps":[[${at},${at + 488n}]]}`;
   const r = flightReplyIn(decodeExact(text)) as Record<string, any>;
   assert.equal(r.at_s, 848_966_472, "to the second");
   assert.equal(r.piece.from_s, 848_966_473);
   assert.ok(Math.abs(r.course.depart_s - 848_966_472) <= 64, "a kernel double, to its grain");
   assert.equal(r.course.burns[0].at_s, 2977.6);
+  assert.deepEqual(r.gaps, [[848_966_472, 848_966_960]], "bare dates in a list too");
   // Round trip: what came in goes out as the same second.
   assert.equal(fromPresent(sincePresent(at)), at);
 });

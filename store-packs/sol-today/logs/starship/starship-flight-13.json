@@ -51,7 +51,7 @@
    "mark": "estimated",
    "src": "wikipedia-starship-flights",
    "writer": "pack",
-   "why": "belly first; the time SpaceX published before the launch; the measured one is not published",
+   "why": "belly first; the fall is not drawn. The time is the one SpaceX published before the launch; the measured one is not public",
    "to_s": 838209449
   },
   {
@@ -89,7 +89,7 @@
    "mark": "recorded",
    "src": "gcat",
    "writer": "pack",
-   "why": "from Pad 2 at Starbase, Texas"
+   "why": "from Pad 2 at Starbase, Texas. The climb from here is not drawn"
   },
   {
    "at_s": 838205670,
@@ -121,7 +121,7 @@
    "mark": "estimated",
    "src": "wikipedia-starship-flights",
    "writer": "pack",
-   "why": "the time SpaceX published before the launch; the measured one is not published"
+   "why": "meets the air belly first. The fall from here is not drawn. The time is the one SpaceX published before the launch; the measured one is not public"
   },
   {
    "at_s": 838209449,

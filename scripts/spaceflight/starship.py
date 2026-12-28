@@ -22,7 +22,7 @@ DRY, TANKFUL, BOOSTER_DRY, BOOSTER_TANKFUL = 120.0, 1600.0, 220.0, 3650.0
 CH4 = "methane-oxygen"
 SPACEX, GCAT, WIKI = "spacex-starship", "gcat", "wikipedia-raptor"
 SOURCES = {
-    SPACEX: "SpaceX, Starship, https://www.spacex.com/vehicles/starship and its update on the third version (read 27 Dec 2026; facts only)",
+    SPACEX: "SpaceX, Starship, https://www.spacex.com/vehicles/starship and its update on the third version (figures as collected for the Starship to Mars pack, 27 Dec 2026, not read again here; facts only)",
     WIKI: "Wikipedia, SpaceX Raptor, https://en.wikipedia.org/wiki/SpaceX_Raptor (read 27 Dec 2026; facts only)",
 }
 FLEW = {"year": 2026, "year_src": "first flown 22 May 2026"}
@@ -158,10 +158,11 @@ def pt(id_, place, at, facing, size=9, lines=()):
 
 
 def body(pid, name, length, line, figures, caught):
+    """`caught`: how far up and how far out the tower's arms take its weight, on the skin under what rests on their rails."""
     lines = ("propellant", "power")
     return {"id": pid, "name": name, "kind": "stage", "alone": True, "figures": figures,
             "points": [pt("front", "front", [length, 0, 0], [1, 0, 0], lines=lines), pt("behind", "behind", [0, 0, 0], [-1, 0, 0], lines=lines), pt("inside", "bay", [length / 2, 0, 0], [1, 0, 0], lines=lines),
-                       *(pt(f"catch-{side}", "port", [round(caught[0], 3), s * round(caught[1], 3), 0], [0, s, 0], 0.4) for side, s in (("left", 1), ("right", -1)))],
+                       *(pt(f"catch-{n}", "port", [round(caught[0], 3), s * round(caught[1], 3), 0], [0, s, 0], 0.4) for n, s in ((1, -1), (2, 1)))],
             "shape": {"hint": "lathe", "length_m": length, "radius_m": R, "profile": line, "shape_src": WHY}, "scale": FIXED, "mix": CH4, "credit": "authored", **FLEW}
 
 
@@ -184,12 +185,12 @@ def parts():
     out = [
         (body("starship-v3-hull", "Starship V3 hull and tanks", BODY_L, SHIP_LINE, {
             "dry_t": fig(DRY, "t", GCAT, "GCAT's weight for the third ship with its tanks empty; it varies by ship, and SpaceX has not published one"),
-            "propellant_t": fig(TANKFUL, "t", SPACEX, "the ship's published tankful")}, (CATCH_X, width_at(CATCH_X))), ship_hull),
+            "propellant_t": fig(TANKFUL, "t", SPACEX, "the ship's published tankful")}, (CATCH_X - 0.27, width_at(CATCH_X))), ship_hull),
         (fitted("starship-v3-tiles", "Heat tiles, belly side", "shield", BODY_L, tiled, "the belly half of the hull, as the ship is tiled"), ship_tiles),
         (fitted("starship-v3-flaps", "Four flaps", "shell", BODY_L, 128.0, "two big flaps at the stern and two small ones by the nose; estimated"), ship_flaps),
         (body("super-heavy-v3-hull", "Super Heavy V3 hull and tanks", TANK_L, [[0, 1], [1, 1]], {
             "dry_t": fig(BOOSTER_DRY, "t", GCAT, "GCAT's weight for the third booster, empty"),
-            "propellant_t": fig(BOOSTER_TANKFUL, "t", SPACEX, "the booster's published tankful")}, (FIN_X - FIN_DEEP / 2 - 0.45, R + 0.65)), booster_hull),
+            "propellant_t": fig(BOOSTER_TANKFUL, "t", SPACEX, "the booster's published tankful")}, (FIN_X - FIN_DEEP / 2 - 0.65, R)), booster_hull),
         (fitted("super-heavy-v3-fins", "Three grid fins", "shell", FIN_L, 3 * FIN_REACH * FIN_WIDE, "three fixed fins, sunk back from the front of the hull to where they stand; size and place estimated"), fin_grid),
         ({"id": "super-heavy-v3-ring", "name": "Hot-staging ring", "kind": "shell", "alone": False, "figures": {"area_m2": fig(2 * math.pi * R * RING_L, "m2", "geometry", "round the ring", "derived")},
           "points": [pt("front", "front", [RING_L, 0, 0], [1, 0, 0]), pt("behind", "behind", [0, 0, 0], [-1, 0, 0])],

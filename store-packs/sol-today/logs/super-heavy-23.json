@@ -41,7 +41,7 @@
    "mark": "estimated",
    "src": "wikipedia-starship-flights",
    "writer": "pack",
-   "why": "held by the arms of Pad 2's tower, about six and a half minutes after launch; the time SpaceX published before the launch; the measured one is not published",
+   "why": "held by the arms of Pad 2's tower, about six and a half minutes after launch. The time is the one SpaceX published before the launch; the measured one is not public",
    "to_s": 851204649
   },
   {
@@ -65,7 +65,7 @@
    "mark": "estimated",
    "src": "wikipedia-starship-flights",
    "writer": "pack",
-   "why": "caught by the tower's arms, back where it left; the time SpaceX published before the launch; the measured one is not published"
+   "why": "caught by the tower's arms, back where it left. The time is the one SpaceX published before the launch; the measured one is not public"
   }
  ],
  "gcat": "R87133"

@@ -1072,6 +1072,9 @@ pub struct Track {
     /// Points at even steps of time, so speed reads from their spacing.
     pub ticks: Vec<TrackPoint>,
     pub tick_s: i64,
+    /// Stretches, from and to, where the craft is under way and the log has only words for it: nothing is drawn there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gaps: Vec<[i64; 2]>,
     pub notes: Vec<String>,
 }
 
@@ -1482,6 +1485,20 @@ impl FlightLog {
             }
             t += step;
         }
+        let gaps = self
+            .pieces
+            .iter()
+            .filter(|p| {
+                matches!(
+                    &p.state,
+                    State::Course {
+                        course: Course::Planned { .. }
+                    }
+                )
+            })
+            .map(|p| [p.from_s.max(from_s), p.to_s.unwrap_or(to_s).min(to_s)])
+            .filter(|[a, b]| a < b && place(a + (b - a) / 2).is_none())
+            .collect();
         if runs.iter().any(|r| !r.recorded) {
             notes.push("dashed joins are stretches the log has words for but no path".into());
         }
@@ -1494,6 +1511,7 @@ impl FlightLog {
             marks,
             ticks,
             tick_s: step,
+            gaps,
             notes,
         }
     }

@@ -1,6 +1,7 @@
 //! Starship's version 3 flights in the History of spaceflight pack, as written by
 //! `scripts/spaceflight/starship_flights.py`: Flight 16's two stages both come back to the pad they
 //! left, one after the other, and its orbit lies where the flown one did.
+use sse_core::math as m;
 use sse_nav::flightlog::{Ephemeris, FlightLog, Mark, State, What};
 use sse_nav::kepler::{norm, sub};
 use sse_nav::scenario::sol;
@@ -94,16 +95,28 @@ fn flight_16_comes_home_over_hawaii() {
     // The last second in orbit, turned from the ecliptic to the ground below.
     let t = t0 + 79_800;
     let r = from_earth(t);
-    let (se, ce) = 23.439_291_1_f64.to_radians().sin_cos();
+    let tilt = 23.439_291_1_f64.to_radians();
+    let (se, ce) = (m::sin(tilt), m::cos(tilt));
     let (y, z) = (r[1] * ce - r[2] * se, r[1] * se + r[2] * ce);
-    let lat = (z / norm(r)).asin().to_degrees();
+    let lat = m::atan2(z, (r[0] * r[0] + y * y).sqrt()).to_degrees();
     let days = (t - FIX_J2000) as f64 / 86_400.0;
     let turn = 280.147 + 360.985_623_5 * days;
-    let lon = (y.atan2(r[0]).to_degrees() - turn + 180.0).rem_euclid(360.0) - 180.0;
+    let lon = (m::atan2(y, r[0]).to_degrees() - turn + 180.0).rem_euclid(360.0) - 180.0;
     let high = norm(r) / 1e3 - 6_378.0;
     assert!(
         (15.0..25.0).contains(&lat) && (-172.0..-155.0).contains(&lon),
         "{lat} N {lon} E"
     );
     assert!((60.0..160.0).contains(&high), "{high} km up");
+}
+
+/// Nothing is drawn of the climb or of the fall through the air, and the track says which seconds those are.
+#[test]
+fn the_track_says_where_flight_16_is_not_drawn() {
+    let sys = sol();
+    let mut l = log("starship-flight-16");
+    l.moved_by(FIX_J2000).unwrap();
+    let t0 = LAUNCH + FIX_J2000;
+    let track = l.track(&sys, t0, t0 + 81_079, t0, 32);
+    assert_eq!(track.gaps, [[t0, t0 + 488], [t0 + 79_801, t0 + 81_079]]);
 }

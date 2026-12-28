@@ -204,7 +204,7 @@
    "mark": "estimated",
    "src": "wikipedia-starship-flights",
    "writer": "pack",
-   "why": "on its way down: about 64 m/s off leaves its low point near 50 km. the time SpaceX published before the launch; the measured one is not published",
+   "why": "on its way down: about 64 m/s off leaves its low point near 50 km. The time is the one SpaceX published before the launch; the measured one is not public",
    "to_s": 851239507
   },
   {
@@ -219,7 +219,7 @@
    "mark": "estimated",
    "src": "wikipedia-starship-flights",
    "writer": "pack",
-   "why": "belly first, then upright on its engines for the last seconds; the time SpaceX published before the launch; the measured one is not published",
+   "why": "belly first, then upright on its engines for the last seconds; the fall is not drawn. The time is the one SpaceX published before the launch; the measured one is not public",
    "to_s": 851240785
   },
   {
@@ -257,7 +257,7 @@
    "mark": "recorded",
    "src": "gcat",
    "writer": "pack",
-   "why": "from Pad 2 at Starbase, Texas"
+   "why": "from Pad 2 at Starbase, Texas. The climb from here is not drawn"
   },
   {
    "at_s": 851159846,
@@ -269,7 +269,7 @@
     "super-heavy-23"
    ],
    "keeps_identity": true,
-   "why": "the time SpaceX published before the launch; the measured one is not published"
+   "why": "The time is the one SpaceX published before the launch; the measured one is not public"
   },
   {
    "at_s": 851161262,
@@ -291,7 +291,7 @@
     "starlink-group-31-3"
    ],
    "keeps_identity": true,
-   "why": "the first of them leaves its slot; the rest follow over the next half hour or so. the time SpaceX published before the launch; the measured one is not published"
+   "why": "the first of them leaves its slot; the rest follow over the next half hour or so. The time is the one SpaceX published before the launch; the measured one is not public"
   },
   {
    "at_s": 851237433,
@@ -309,7 +309,7 @@
    "mark": "estimated",
    "src": "wikipedia-starship-flights",
    "writer": "pack",
-   "why": "the time SpaceX published before the launch; the measured one is not published"
+   "why": "meets the air belly first. The fall from here is not drawn. The time is the one SpaceX published before the launch; the measured one is not public"
   },
   {
    "at_s": 851240785,
