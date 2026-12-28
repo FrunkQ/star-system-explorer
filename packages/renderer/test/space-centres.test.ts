@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { heldList, heldPins, heldPlaces, MARKED_MOST } from "../../views/surface/src/held-here.ts";
+import { besideSpot, heldList, heldPins, heldPlaces, MARKED_MOST } from "../../views/surface/src/held-here.ts";
 import { bundlePack, type PartsPalette } from "../../ui-contract/src/index.ts";
 import { craftModel, heldBuilds } from "../src/assembly.ts";
 import { builtModel, standThings, type BuiltModel, type BuiltThing } from "../src/ground-built.ts";
@@ -97,4 +97,51 @@ test("a rocket a pack stands at a pad stands on the pad's table, whatever tower 
     const bare = builtModel({ ...craftModel([PACK], "ksc-pad-a", day)!.build, parts: craftModel([PACK], "ksc-pad-a", day)!.build.parts.filter((p) => !/^(arm|clamp)/.test(p.key)) }, PALETTE)!;
     for (let i = 0; i < bare.positions.length; i += 3) assert.ok(bare.positions[i]! < high + 0.6 || Math.hypot(bare.positions[i + 1]!, bare.positions[i + 2]!) > 5, day);
   }
+});
+
+/** How far a point of the ground is from a triangle laid flat on it, m; 0 under it. */
+function under(t: readonly number[], x: number, y: number): number {
+  const turn = (i: number, j: number) => (t[j]! - t[i]!) * (y - t[i + 1]!) - (t[j + 1]! - t[i + 1]!) * (x - t[i]!);
+  const s = [turn(0, 2), turn(2, 4), turn(4, 0)];
+  if (s.every((v) => v > 0) || s.every((v) => v < 0)) return 0;
+  const side = (i: number, j: number) => {
+    const [dx, dy] = [t[j]! - t[i]!, t[j + 1]! - t[i + 1]!];
+    const l = dx * dx + dy * dy;
+    const k = l ? Math.max(0, Math.min(1, ((x - t[i]!) * dx + (y - t[i + 1]!) * dy) / l)) : 0;
+    return Math.hypot(x - t[i]! - k * dx, y - t[i + 1]! - k * dy);
+  };
+  return Math.min(side(0, 2), side(2, 4), side(4, 0));
+}
+
+test("landing beside one of Kennedy's pads is on open ground, and so is where you first stand", () => {
+  const R = 6_371_000;
+  const k = (Math.PI / 180) * R;
+  for (const day of ["1969-07-15", "1985-07-01", "2026-12-01"]) {
+    for (const [id, name] of [["ksc-pad-a", "Launch Pad 39A"], ["ksc-pad-b", "Launch Pad 39B"]] as const) {
+      const p = standing(day).find((q) => q.name === name)!;
+      const to = besideSpot(p, R, p.beside_m);
+      const [e, n] = [(to.lon - p.lon_deg) * k * Math.cos((p.lat_deg * Math.PI) / 180), (to.lat - p.lat_deg) * k];
+      assert.ok(Math.abs(Math.hypot(e, n) - p.beside_m!) < 1, `${name}: ${e}, ${n}`);
+      const m = builtModel(craftModel([PACK], id, day)!.build, PALETTE)!;
+      const [at, lo] = [m.positions, m.bounds[0][0]];
+      let room = Infinity;
+      for (let i = 0; i + 8 < at.length; i += 9) {
+        if (Math.max(at[i]!, at[i + 3]!, at[i + 6]!) - lo < 1) continue;
+        const t = [at[i + 1]!, at[i + 2]!, at[i + 4]!, at[i + 5]!, at[i + 7]!, at[i + 8]!];
+        // The longest craft one lands in is 37 m, and one first stands up to 70 m nearer than it (Surface.svelte `toGround`).
+        for (let near = 0; near <= 70; near += 10) room = Math.min(room, under(t, e * (1 - near / p.beside_m!), n * (1 - near / p.beside_m!)));
+      }
+      assert.ok(room > 30, `${name} in ${day}: ${room.toFixed(0)} m of room`);
+    }
+  }
+});
+
+test("a place is landed beside on the side its pack says, else towards the equator", () => {
+  const off = (220 / 6_371_000) * (180 / Math.PI);
+  const near = (a: { lat: number; lon: number }, lat: number, lon: number) => assert.ok(Math.hypot(a.lat - lat, a.lon - lon) < 1e-9, JSON.stringify(a));
+  near(besideSpot({ lat_deg: 10, lon_deg: 5 }, 6_371_000), 10 - off, 5);
+  near(besideSpot({ lat_deg: -89.99, lon_deg: 5 }, 6_371_000), -89.99 + off, 5);
+  near(besideSpot({ lat_deg: 60, lon_deg: 5, beside_deg: 270 }, 6_371_000), 60, 5 - off * 2);
+  const pad = standing("1969-07-15").find((p) => p.name === "Launch Pad 39A")!;
+  assert.equal(pad.beside_deg, 225);
 });

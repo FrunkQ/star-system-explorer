@@ -359,7 +359,7 @@
    "from_s": -1133654400,
    "to_s": 803001600,
    "site": "Cape Canaveral",
-   "beside_m": 220
+   "beside_m": 230
   },
   {
    "construct": "baikonur-lc41-15",
@@ -389,7 +389,7 @@
    "from_s": -1122940800,
    "to_s": 205027200,
    "site": "Cape Canaveral",
-   "beside_m": 220
+   "beside_m": 230
   },
   {
    "construct": "wallops-island-la3a",
@@ -529,7 +529,8 @@
    "from_s": -1080864000,
    "to_s": null,
    "site": "Kennedy Space Center",
-   "beside_m": 230
+   "beside_m": 370,
+   "beside_deg": 225
   },
   {
    "construct": "ksc-pad-a-lh2",
@@ -569,7 +570,7 @@
    "from_s": -1072915200,
    "to_s": null,
    "site": "Kennedy Space Center",
-   "beside_m": 320
+   "beside_m": 430
   },
   {
    "construct": "baikonur-lc162-36",
@@ -599,7 +600,7 @@
    "from_s": -1059868800,
    "to_s": null,
    "site": "Baikonur",
-   "beside_m": 220
+   "beside_m": 270
   },
   {
    "construct": "plesetsk-lc133-3",
@@ -659,7 +660,8 @@
    "from_s": -1033603200,
    "to_s": null,
    "site": "Kennedy Space Center",
-   "beside_m": 230
+   "beside_m": 370,
+   "beside_deg": 225
   },
   {
    "construct": "ksc-pad-b-lh2",
@@ -779,7 +781,7 @@
    "from_s": -989625600,
    "to_s": null,
    "site": "Baikonur",
-   "beside_m": 240
+   "beside_m": 270
   },
   {
    "construct": "vandenberg-75-3-5-closed",
@@ -889,7 +891,7 @@
    "from_s": -915753600,
    "to_s": null,
    "site": "Baikonur",
-   "beside_m": 240
+   "beside_m": 270
   },
   {
    "construct": "kourou-cecles",
@@ -1139,7 +1141,7 @@
    "from_s": -414460800,
    "to_s": null,
    "site": "Baikonur",
-   "beside_m": 220
+   "beside_m": 230
   },
   {
    "construct": "cape-canaveral-slc46",
@@ -1239,7 +1241,7 @@
    "from_s": -154051200,
    "to_s": null,
    "site": "Vandenberg",
-   "beside_m": 220
+   "beside_m": 230
   },
   {
    "construct": "vandenberg-lc1-1-closed",
@@ -1269,7 +1271,7 @@
    "from_s": -144720000,
    "to_s": null,
    "site": "Kourou",
-   "beside_m": 220
+   "beside_m": 260
   },
   {
    "construct": "kourou-ela3",
@@ -1309,7 +1311,7 @@
    "from_s": -50025600,
    "to_s": null,
    "site": "Jiuquan",
-   "beside_m": 220
+   "beside_m": 270
   },
   {
    "construct": "baikonur-lc109-95",
@@ -1339,7 +1341,7 @@
    "from_s": -18489600,
    "to_s": null,
    "site": "Tanegashima",
-   "beside_m": 220
+   "beside_m": 250
   },
   {
    "construct": "vandenberg-slc8",
@@ -1369,7 +1371,7 @@
    "from_s": 39398400,
    "to_s": null,
    "site": "Cape Canaveral",
-   "beside_m": 220
+   "beside_m": 250
   },
   {
    "construct": "jiuquan-lc603",
@@ -1509,7 +1511,7 @@
    "from_s": 454896000,
    "to_s": null,
    "site": "Wenchang",
-   "beside_m": 220
+   "beside_m": 280
   },
   {
    "construct": "plesetsk-lc35-1",
@@ -1749,7 +1751,7 @@
    "from_s": 755136000,
    "to_s": null,
    "site": "Starbase",
-   "beside_m": 220
+   "beside_m": 340
   },
   {
    "construct": "cape-canaveral-lc36",
@@ -1759,7 +1761,7 @@
    "from_s": 757382400,
    "to_s": null,
    "site": "Cape Canaveral",
-   "beside_m": 220
+   "beside_m": 270
   },
   {
    "construct": "cape-canaveral-lc36a-closed",
@@ -1869,7 +1871,7 @@
    "from_s": 816912000,
    "to_s": null,
    "site": "Starbase",
-   "beside_m": 220
+   "beside_m": 340
   },
   {
    "construct": "jiuquan-lc-p1",

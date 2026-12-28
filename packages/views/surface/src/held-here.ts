@@ -21,12 +21,27 @@ interface Stay {
   site?: string;
   /** How far off to land beside it, m (`beside_m` on its row), when it is too big for the usual distance. */
   beside_m?: number;
+  /** Which side of it is open ground to land on, degrees clockwise from north (`beside_deg` on its row). */
+  beside_deg?: number;
 }
 
 /** What stands on a world, as a place for its map and its list. */
 export interface HeldPlace extends PointOfInterest {
   site?: string;
   beside_m?: number;
+  beside_deg?: number;
+}
+
+/** How far off something to land where its pack does not say, m: far enough that nobody lands on its roof, near enough to walk. */
+export const BESIDE_M = 220;
+
+/** Where to land beside a place: on the side its pack says is open, else towards the equator, so that beside a pole it
+ * stays on the map. */
+export function besideSpot(p: Pick<HeldPlace, "lat_deg" | "lon_deg" | "beside_deg">, radius_m: number, off_m = BESIDE_M): { lat: number; lon: number } {
+  const off = ((off_m / radius_m) * 180) / Math.PI;
+  if (p.beside_deg === undefined) return { lat: p.lat_deg + (p.lat_deg > 0 ? -off : off), lon: p.lon_deg };
+  const a = (p.beside_deg * Math.PI) / 180;
+  return { lat: p.lat_deg + off * Math.cos(a), lon: p.lon_deg + (off * Math.sin(a)) / Math.max(1e-6, Math.cos((p.lat_deg * Math.PI) / 180)) };
 }
 
 const isObj = (v: unknown): v is Record<string, Json> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -53,7 +68,7 @@ function staysOf(pack: unknown): Stay[] {
       for (const p of isObj(log) && Array.isArray(log.pieces) ? log.pieces : []) {
         const s = isObj(p) && isObj(p.state) ? p.state : null;
         if (!isObj(p) || s?.kind !== "landed" || typeof s.body !== "string" || !num(s.lat_deg) || !num(s.lon_deg) || !num(p.from_s)) continue;
-        out.push({ body: s.body, id: String(row.construct), name: String(row.name ?? row.construct), gcat: row.gcat, lat_deg: s.lat_deg, lon_deg: s.lon_deg, from_s: p.from_s, to_s: num(p.to_s) ? p.to_s : Infinity, ...(typeof s.wrecked === "string" ? { wrecked: s.wrecked } : {}), ...(typeof row.site === "string" && row.site ? { site: row.site } : {}), ...(num(row.beside_m) && row.beside_m > 0 ? { beside_m: row.beside_m } : {}), ...(num(s.faces_deg) ? { faces_deg: s.faces_deg } : {}) });
+        out.push({ body: s.body, id: String(row.construct), name: String(row.name ?? row.construct), gcat: row.gcat, lat_deg: s.lat_deg, lon_deg: s.lon_deg, from_s: p.from_s, to_s: num(p.to_s) ? p.to_s : Infinity, ...(typeof s.wrecked === "string" ? { wrecked: s.wrecked } : {}), ...(typeof row.site === "string" && row.site ? { site: row.site } : {}), ...(num(row.beside_m) && row.beside_m > 0 ? { beside_m: row.beside_m } : {}), ...(num(s.faces_deg) ? { faces_deg: s.faces_deg } : {}), ...(num(row.beside_deg) ? { beside_deg: row.beside_deg } : {}) });
       }
     }
   }
@@ -78,10 +93,12 @@ export function heldPlaces(packs: readonly unknown[], body: string, t_s: number)
   const all = standingOn(packs, body, t_s);
   // What stands on a pad is seen from beyond the pad, not from halfway up its mound.
   const big = all.filter((s) => s.beside_m);
-  const over = (s: Stay) => s.beside_m ?? big.reduce((m, b) => (Math.hypot(b.lat_deg - s.lat_deg, (b.lon_deg - s.lon_deg) * Math.cos((s.lat_deg * Math.PI) / 180)) < ON_PAD_DEG ? Math.max(m, b.beside_m!) : m), 0);
+  const near = (s: Stay, b: Stay) => Math.hypot(b.lat_deg - s.lat_deg, (b.lon_deg - s.lon_deg) * Math.cos((s.lat_deg * Math.PI) / 180)) < ON_PAD_DEG;
+  const over = (s: Stay): Stay | undefined => (s.beside_m ? s : big.filter((b) => near(s, b)).sort((a, b) => b.beside_m! - a.beside_m!)[0]);
+  const off = (b: Stay | undefined) => (b ? { beside_m: b.beside_m!, ...(b.beside_deg !== undefined ? { beside_deg: b.beside_deg } : {}) } : {});
   return all
     .sort((a, b) => b.from_s - a.from_s)
-    .map((s) => ({ id: `held:${s.id}`, kind: s.wrecked !== undefined ? "wreck" : "landing", name: s.name, lat_deg: s.lat_deg, lon_deg: s.lon_deg, size_m: 0, notable: true, from: "place", ...(s.site ? { site: s.site } : {}), ...(over(s) ? { beside_m: over(s) } : {}) }));
+    .map((s) => ({ id: `held:${s.id}`, kind: s.wrecked !== undefined ? "wreck" : "landing", name: s.name, lat_deg: s.lat_deg, lon_deg: s.lon_deg, size_m: 0, notable: true, from: "place", ...(s.site ? { site: s.site } : {}), ...off(over(s)) }));
 }
 
 /** Those places as pins for the world's map: one for each site, on the biggest thing there and under the site's name. */
