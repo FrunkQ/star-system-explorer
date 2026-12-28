@@ -94,7 +94,7 @@ function mod289<S>(o: Ops<S>, x: S): S {
   return o.sub(x, o.mul(o.floor(o.mul(x, o.k(1 / PERIOD))), o.k(PERIOD)));
 }
 /** (34x² + 10x) mod 289: exact in float32 for 0 ≤ x < 289 (the largest product is under 2.9 million). */
-function permute<S>(o: Ops<S>, x: S): S {
+export function permute<S>(o: Ops<S>, x: S): S {
   return mod289(o, o.mul(o.add(o.mul(x, o.k(34)), o.k(10)), x));
 }
 /** A lattice point's hash, 0..288. */
@@ -105,6 +105,14 @@ function hash3<S>(o: Ops<S>, i: S, j: S, k: S): S {
 /** A 2D lattice point's hash with a seed, 0 to just under 1 (the material library's textures, materials/texture-recipe.ts). */
 export function hash2<S>(o: Ops<S>, i: S, j: S, seed: number): S {
   return o.mul(hash3(o, i, j, o.k(((seed % PERIOD) + PERIOD) % PERIOD)), o.k(1 / PERIOD));
+}
+
+/** `hash2` at the four corners of a lattice square, (i, j), (i+1, j), (i, j+1), (i+1, j+1), sharing the steps they have in common. */
+export function hash2Square<S>(o: Ops<S>, i: S, j: S, seed: number): [S, S, S, S] {
+  const [mi, mj] = [mod289(o, i), o.add(mod289(o, j), o.k(permute(NUM, ((seed % PERIOD) + PERIOD) % PERIOD)))];
+  const at = (row: S, a: number) => o.mul(permute(o, o.add(row, a ? o.add(mi, o.k(a)) : mi)), o.k(1 / PERIOD));
+  const [near, far] = [permute(o, mj), permute(o, o.add(mj, o.k(1)))];
+  return [at(near, 0), at(near, 1), at(far, 0), at(far, 1)];
 }
 
 /**

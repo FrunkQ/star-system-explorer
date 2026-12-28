@@ -120,7 +120,6 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.weather.storm_flash_rate", Reach::Follows(&[])),
     ("sse.weather.thunder_heard", Reach::Follows(&[])),
     ("sse.weather.tropical_storm_rate", Reach::Follows(&[])),
-    ("sse.weather.tropopause_temperature", Reach::Follows(&[])),
     ("sse.weather.vapour_pressure_aloft", Reach::Follows(&[])),
     ("sse.weather.veil_load", Reach::Follows(&[])),
     ("sse.weather.veil_response", Reach::Follows(&[])),
@@ -211,6 +210,14 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.leftovers.great_rings", Reach::Follows(&[])),
     // RB6: formation's laws moved out of Rust (collisions, leftovers, early life, classic Accrete).
     ("sse.accrete.cloud_size", Reach::Follows(&[])),
+    // RB6b: secular orbit change
+    ("sse.secular.line_up_time", Reach::Follows(&[])),
+    ("sse.secular.pull_on_neighbour", Reach::Follows(&[])),
+    ("sse.secular.stretch_amplitude", Reach::Follows(&[])),
+    ("sse.secular.stretch_of_amplitude", Reach::Follows(&[])),
+    ("sse.secular.tilt_amplitude", Reach::Follows(&[])),
+    ("sse.secular.tilt_of_amplitude", Reach::Follows(&[])),
+    ("sse.secular.mode_weight", Reach::Follows(&[])),
     // RB2b: the climate's cold laws, held in force where the climate runs.
     ("sse.air.knudsen", Reach::Follows(&[])),
     ("sse.air.lennard_jones_viscosity", Reach::Follows(&[])),
@@ -321,7 +328,28 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.flight.braking_distance", Reach::Follows(&[])),
     ("sse.flight.braking_in_air", Reach::Follows(&[])),
     ("sse.flight.burn_time", Reach::Follows(&[])),
+    ("sse.flight.burn_and_brake", Reach::Follows(&[])),
+    ("sse.flight.two_burns", Reach::Follows(&[])),
+    ("sse.flight.under_push", Reach::Follows(&[])),
+    ("sse.flight.near_light_push", Reach::Follows(&[])),
+    ("sse.flight.turnover_speed", Reach::Follows(&[])),
+    ("sse.flight.fuelled_turnover", Reach::Follows(&[])),
+    ("sse.flight.push_fuel", Reach::Follows(&[])),
+    ("sse.flight.air_spring", Reach::Follows(&[])),
+    ("sse.flight.shaking_followed", Reach::Follows(&[])),
+    ("sse.flight.hull_load", Reach::Follows(&[])),
+    ("sse.flight.rough_ride", Reach::Follows(&[])),
     ("sse.flight.slowed_by_air", Reach::Follows(&[])),
+    // The climb to orbit (track LP): closed forms, run step by step.
+    ("sse.launch.thrust_in_air", Reach::Follows(&["atm"])),
+    ("sse.launch.sound_speed", Reach::Follows(&["R_gas"])),
+    ("sse.launch.air_push", Reach::Follows(&[])),
+    ("sse.launch.nose_shape", Reach::Follows(&[])),
+    ("sse.launch.rocket_drag", Reach::Follows(&[])),
+    ("sse.launch.climb_rates", Reach::Follows(&[])),
+    ("sse.launch.steer_to_orbit", Reach::Follows(&[])),
+    ("sse.launch.orbit_reached", Reach::Follows(&[])),
+    ("sse.launch.jet_width", Reach::Follows(&[])),
 ];
 
 /// The cosmos chain's stages (DM1, galaxy histories design section 3.3).

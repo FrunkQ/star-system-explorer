@@ -43,6 +43,11 @@ pub const WASTE_HEAT: &str = "sse.ship.waste_heat";
 pub const RADIATOR_AREA: &str = "sse.ship.radiator_area";
 /// A radiation shield's mass.
 pub const SHIELD_MASS: &str = "sse.ship.shield_mass";
+/// How a craft rides through rough air, and how near its hull is to its limits.
+pub const AIR_SPRING: &str = "sse.flight.air_spring";
+pub const SHAKING_FOLLOWED: &str = "sse.flight.shaking_followed";
+pub const HULL_LOAD: &str = "sse.flight.hull_load";
+pub const ROUGH_RIDE: &str = "sse.flight.rough_ride";
 /// How long a burn lasts at steady thrust.
 pub const BURN_TIME: &str = "sse.flight.burn_time";
 
@@ -148,6 +153,23 @@ const A_TANK: &str = "tank";
 pub fn shield_mass(areal_kg_m2: f64, area_m2: f64) -> f64 {
     let [x] = run(SHIELD_MASS, &[areal_kg_m2, area_m2]);
     x
+}
+/// (rate of swing, the air's share of it, time of one swing) from speed, density, face, length, mass, slope and steering.
+pub fn air_spring(x: [f64; 7]) -> [f64; 3] {
+    run(AIR_SPRING, &x)
+}
+/// Share of a shaking followed, from speed, the length it changes over, rate of swing and damping.
+pub fn shaking_followed(x: [f64; 4]) -> f64 {
+    let [f] = run(SHAKING_FOLLOWED, &x);
+    f
+}
+/// (rock, jolt) in rough air: inputs in the block's order.
+pub fn rough_ride(x: [f64; 11]) -> [f64; 2] {
+    run(ROUGH_RIDE, &x)
+}
+/// (share of its limits a hull bears, what a jolt adds) from push, jolt, their limit, heat and its limit.
+pub fn hull_load(x: [f64; 5]) -> [f64; 2] {
+    run(HULL_LOAD, &x)
 }
 pub fn burn_time(dv: f64, v: f64, m0: f64, thrust: f64) -> f64 {
     let [x] = run(BURN_TIME, &[dv, v, m0, thrust]);
@@ -381,7 +403,7 @@ pub fn ship_sums(s: &Ship, i: &SumsIn) -> Needs {
             }
         }
     }
-    if let Some(j) = s.jump.as_ref().map(|j| j.tank_t).filter(|t| *t > 0.0) {
+    if let Some(j) = s.ftl.as_ref().map(|j| j.tank_t).filter(|t| *t > 0.0) {
         match i.stores.get("hydrogen").filter(|p| !p.is_empty()) {
             Some(parts) => {
                 for p in parts {

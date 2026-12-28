@@ -94,7 +94,7 @@ pub fn storms_golden() -> serde_json::Value {
     serde_json::json!({ "systems": sys, "tile": digest(&tile), "report": r.lines })
 }
 
-// ---- Goldens run natively and in the browser harness (sse-wasm) ----------
+// ---- Goldens run natively and in the browser harness (sse-harness-wasm) ----------
 
 /// Golden: each fixture's layout numbers, polar regimes, systems on two
 /// dates and one field tile, by digest.

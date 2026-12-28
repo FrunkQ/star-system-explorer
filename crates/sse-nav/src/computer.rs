@@ -389,6 +389,10 @@ impl Ctx<'_> {
                         speed_m_s: vc + vrel,
                     });
                     notes.push("passes without the turnover; the target's own motion over the shorter flight is not solved again, and the passing speed is at most the figure given".into());
+                } else {
+                    notes.push(
+                        "from a drift it brakes to the world's speed: flown as a hold".into(),
+                    );
                 }
             }
             Aim::FlyPast => {

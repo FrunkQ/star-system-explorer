@@ -253,6 +253,13 @@ export function smallBodyMesh(f: SmallFigure, seed: string, segments = 160): Sma
   return m;
 }
 
+/** The lump's radius along any unit direction (+x its long axis, +z its spin), in mean radii: figure, lumps and craters. */
+export function lumpRadius(f: SmallFigure, seed: string): (d: Vec3) => number {
+  const [R, s] = [meanRadius(f), seedOf(seed)];
+  const craters = cratersOf(s);
+  return (d) => surfaceRadius(f, d, R, s, craters);
+}
+
 /**
  * The body's grey from its albedo, as a CSS colour: a body of albedo 0.5 or more is drawn white, darker in proportion
  * (a diffuse surface's brightness goes as its albedo), with weathering's reddening as a slight warm tint
@@ -273,14 +280,11 @@ export function smallBodyColour(f: SmallFigure): string {
  * so it is the same lump as in system True.
  */
 export function smallBodyShape(f: SmallFigure, seed: string): { key: string; at: (d: Vec3) => number; mean: (d: Vec3) => number } {
-  const R = meanRadius(f);
-  const s = seedOf(seed);
   const m = smallBodyMesh(f, seed);
   let max = 0;
   for (let k = 0; k < m.positions.length; k += 3) max = Math.max(max, Math.hypot(m.positions[k]!, m.positions[k + 1]!, m.positions[k + 2]!));
   const top = max || 1;
-  const craters = cratersOf(s);
-  const mean = (d: Vec3) => surfaceRadius(f, d, R, s, craters);
+  const mean = lumpRadius(f, seed);
   // `at` fits the unit globe; `mean` is the same lump in its mean radius (Land lays the ground on it).
   return { key: m.key, at: (d) => mean(d) / top, mean };
 }

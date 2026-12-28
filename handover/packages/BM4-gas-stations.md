@@ -29,7 +29,6 @@ a sloped roof", "would prob me made of modular units", "and we need the differen
 
 ## Owed
 
-- "Go down" is only for worlds with no ground so far, so a base afloat at Venus is placed and listed but not seen from its air.
 - The wind on worlds with ground reads calm at the equator, so one there hardly drifts.
 - A design made earlier can be put on the ground or in orbit, not yet afloat: only the maker does that.
 - A look in True on the PC.

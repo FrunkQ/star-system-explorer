@@ -92,13 +92,13 @@ test("a builder part carries texture coordinates in metres, so a stretched part 
     const uv = g.getAttribute("uv");
     const pos = g.getAttribute("position");
     const nor = g.getAttribute("normal");
-    // Along a round part's side, u is the distance along it in metres (from wherever the part was later moved to).
+    // Along a round part's straight side, u is the distance along it in metres (from wherever its own plating starts).
     let dlo = Infinity;
     let dhi = -Infinity;
     let lo = Infinity;
     let hi = -Infinity;
     for (let i = 0; i < uv.count; i++) {
-      if (Math.abs(nor.getX(i)) >= 0.9) continue;
+      if (Math.abs(nor.getX(i)) >= 0.01) continue;
       dlo = Math.min(dlo, uv.getX(i) - pos.getX(i));
       dhi = Math.max(dhi, uv.getX(i) - pos.getX(i));
       lo = Math.min(lo, uv.getX(i));
@@ -114,19 +114,23 @@ test("a builder part carries texture coordinates in metres, so a stretched part 
   assert.ok(b.along > a.along + 0.8 * tank.shape.length_m, `along ${a.along} then ${b.along}`);
 });
 
-test("a skin surface is its library material with the style's colour, panels at its size and grime by its wear", () => {
+test("a skin surface is its library material with the style's colour, panels at its size and shaded by its patchiness", () => {
   const skin = SHIPS.ship_styles.spine.skin;
   const m = skinMaterial(LIB, "skin.hull", skin.surfaces.hull, skin);
   const r = LIB.resolve(m);
   assert.deepEqual(r.colour, skin.surfaces.hull.albedo);
   assert.equal(r.sheen, LIB.resolve(skin.surfaces.hull.material).sheen, "keeps the blanket's sheen");
-  const panels = r.layers.find((l) => l.texture === "panels")!;
-  assert.equal(panels.scale, skin.panel_m);
-  assert.ok(r.layers.some((l) => l.texture === "grime"));
-  // A colour paint keeps the surface's textures and finish; a library finish replaces the surface.
+  assert.equal(r.plating!.kind, "blanket");
+  assert.ok(r.plating!.panel_m > skin.panel_m / 2 && r.plating!.panel_m < skin.panel_m, "plates cut round the skin's size");
+  assert.equal(r.layers.length, 0, "no grime: a hull is less than perfect, not dirty");
+  // A colour paint covers cloth, so it is painted plate at the surface's own panel size; a library finish replaces the surface.
   const red = LIB.resolve(paintedMaterial(LIB, m, "#C8402A"));
-  assert.deepEqual(red.layers, r.layers);
-  assert.equal(red.sheen, r.sheen);
+  assert.equal(red.plating!.kind, "plate");
+  assert.equal(red.plating!.panel_m, r.plating!.panel_m);
+  assert.equal(red.sheen, 0);
+  // Paint on painted metal keeps its finish.
+  const plate = { id: "x", base: "armour-plate" };
+  assert.equal(LIB.resolve(paintedMaterial(LIB, plate, "#C8402A")).roughness, LIB.resolve(plate).roughness);
   assert.ok(red.colour[0] > red.colour[1] * 3);
   assert.equal(LIB.resolve(paintedMaterial(LIB, m, "foil-gold")).id, "foil-gold");
   assert.equal(paintedMaterial(LIB, m, "no-such-finish"), m);

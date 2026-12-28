@@ -62,6 +62,29 @@ export interface DescentSample {
   thrust: number;
 }
 
+/** Rough air between two heights above the site, 0 still to 1 the worst: the weather column's bands. */
+export interface RoughAir {
+  from_m: number;
+  to_m: number;
+  turbulence: number;
+}
+
+/** How the craft rides at one telemetry line: how far it usually rocks either way, how long a swing takes, how hard it is jolted (root mean squares). */
+export interface RideSample {
+  gust_m_s: number;
+  rock_deg: number;
+  swing_s: number;
+  jolt_g: number;
+  /** Share of the craft's own limits it bears, 1 at its rating, and what a usual jolt adds to it either way: its hull creaks with these. */
+  load: number;
+  load_jolt: number;
+}
+
+/** The weather column's bands (`want: "column"`, km above the ground) as the rough air a descent is asked with; still bands left out. */
+export function roughAir(levels: readonly { from_km: number; to_km: number; turbulence: number }[]): RoughAir[] {
+  return levels.filter((l) => l.turbulence > 0).map((l) => ({ from_m: Math.min(l.from_km, l.to_km) * 1000, to_m: Math.max(l.from_km, l.to_km) * 1000, turbulence: l.turbulence }));
+}
+
 export interface DescentEvent {
   t_s: number;
   kind: string;
@@ -86,6 +109,8 @@ export interface DescentPlan {
     events: DescentEvent[];
     telemetry: DescentSample[];
   };
+  /** Only when asked with `rough`: one line for each of the telemetry's. */
+  ride?: RideSample[];
   at_s?: number;
 }
 
@@ -273,6 +298,8 @@ export interface LandingShow {
    * GU1: the dust and haze in the air over the site today (renderer ground-air.ts `hazeAt`, from the GM's weather
    * read): depth, albedo per colour, grey asymmetry and the grains' two-lobe phase. Absent: clear air.
    */
+  /** The rough air over the site today: every seat's craft rocks as far. Absent: its own wake alone shakes it. */
+  rough?: RoughAir[];
   haze?: { tau: number; albedo: [number, number, number]; g: number; phase?: { fd: [number, number, number]; gd: [number, number, number]; gb: number } } | null;
   /**
    * WX0: the weather at the site today, as the party there feels it: what it is like and whether it is safe outside;
@@ -297,10 +324,11 @@ export interface LandingShow {
   /**
    * The party's ship's own model on the ground (LR6b), when it is the lander: its numbers, the kernel's `ship_sums`
    * needs of it (SS1, asked by the GM, since a seat does not read the data sheet) and the design kept with the
-   * construct (`construct.design`: its base-ships style, remix seed and overrides, or its build). A seat draws the
+   * construct (`construct.design`: its base-ships style, remix seed and overrides, or its build), with the
+   * parts that build uses from a pack. A seat draws the
    * same ship from these.
    */
-  ship_model?: { ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json; states?: Json; look?: Json };
+  ship_model?: { ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json; states?: Json; look?: Json; parts?: Json };
 }
 
 const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);

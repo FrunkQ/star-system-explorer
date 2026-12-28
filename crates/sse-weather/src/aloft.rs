@@ -71,9 +71,7 @@ impl<'a> Sky<'a> {
             }
             let cs = &block.settings.climate;
             // Where the dry adiabat meets the skin temperature the air stops cooling.
-            let out_w_m2 = crate::eddies::heat_out_w_m2(c);
-            let floor = sse_physics::run("sse.weather.skin_temperature", &[out_w_m2])
-                .map_or(f64::NAN, |t| t[0]);
+            let floor = crate::circulation::tropopause_k(c);
             let (mut ln_p, mut t) = (m::ln(c.pressure_bar), c.t_surface_k);
             let end = m::ln(TOP_BAR);
             ground.push((ln_p, t));
@@ -128,6 +126,26 @@ impl<'a> Sky<'a> {
         for _ in 0..40 {
             let mid = m::sqrt(lo * hi);
             if self.t_at(mid) > want_k {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        m::sqrt(lo * hi)
+    }
+
+    /// The pressure `z_m` above the ground (or above the 1 bar level where there is none), bar.
+    // plumbing: halves the span of pressure until the height, added up from the scale height, is the one asked for.
+    pub fn bar_at(&self, z_m: f64) -> f64 {
+        let deep = if self.giant.is_some() {
+            COLUMN_BOTTOM_BAR
+        } else {
+            self.c.pressure_bar
+        };
+        let (mut hi, mut lo) = (TOP_BAR, deep);
+        for _ in 0..40 {
+            let mid = m::sqrt(lo * hi);
+            if self.height_m(mid) < z_m {
                 lo = mid;
             } else {
                 hi = mid;

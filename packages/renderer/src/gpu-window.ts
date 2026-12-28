@@ -70,14 +70,16 @@ export function createWindow(ink: N, ground: N): WindowGpu {
     const cell: N = floor(g);
     const h: N = hash2(cell.add(seed));
     const beat: N = fract(uT.mul(h.x.mul(0.25).add(0.12)).add(h.y));
-    const inCell: N = fract(g).sub(0.5).sub(h.sub(0.5).mul(0.5));
+    // Its place in the cell and its size, kept so that the whole drop lies inside: a cell draws no drop but its own.
+    const long: N = mix(float(1.5), float(4), uBlown);
+    const r: N = float(0.045).add(h.x.mul(0.06)).mul(float(1).sub(beat.mul(0.5)));
+    const room: N = select(blown, vec2(float(0.48).sub(r), float(0.48).sub(r.mul(long))), vec2(float(0.48).sub(r.mul(long)), float(0.48).sub(r.mul(long))));
+    const inCell: N = fract(g).sub(0.5).sub(h.sub(0.5).mul(2).mul(room));
     const aside: N = vec2(out.y.negate(), out.x);
     const at: N = select(blown, aside.mul(inCell.x).add(out.mul(inCell.y)), inCell);
     const alongRun = dot(at, out);
     const across = at.sub(out.mul(alongRun));
     // A drop pulled out behind the way it runs.
-    const long: N = mix(float(1.5), float(4), uBlown);
-    const r: N = float(0.09).add(h.x.mul(0.13)).mul(float(1).sub(beat.mul(0.5)));
     const d: N = length(across.add(out.mul(alongRun.div(long)))).div(r);
     const here = float(1).sub(smoothstep(float(0.75), float(1), d)).mul(smoothstep(float(0), float(0.06), beat)).mul(float(1).sub(smoothstep(float(0.8), float(1), beat)));
     const kept = smoothstep(h.x.mul(0.9), h.x.mul(0.9).add(0.1), uWet);
@@ -90,11 +92,12 @@ export function createWindow(ink: N, ground: N): WindowGpu {
     const e = edgeOf(p);
     const glass = float(1).sub(smoothstep(float(-0.0015), float(0.0015), e));
     // The drops: each a small lens, the world upside down in it, so dark ground above and bright sky below.
-    const a = drops(p, 0.06, 3);
-    const b = drops(p, 0.028, 17);
+    const a = drops(p, 0.05, 3);
+    const b = drops(p, 0.024, 17);
     const c = a.x.greaterThan(b.x).select(a, b) as N;
     const inDrop = mix(float(0.85), float(0.16), smoothstep(float(-0.9), float(0.7), c.y));
-    const dropA = c.x.mul(0.8);
+    // A drop drawn out by the wind is a thin film, and hides less than one that stands.
+    const dropA = c.x.mul(mix(float(0.7), float(0.4), uBlown));
     const dropC = uDay.div(Math.PI).mul(inDrop).add(uGlow.mul(0.35));
     // The fire: streaming out from ahead, thickest at the edge of the glass.
     const r = length(p);

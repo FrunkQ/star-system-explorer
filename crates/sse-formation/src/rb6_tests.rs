@@ -2,7 +2,7 @@
 //! systems it makes.
 
 use crate::laws::{
-    AccreteLaws, DiscLaws, EarlyLaws, GrowthLaws, LeftoverLaws, StarLaws, UpheavalLaws,
+    AccreteLaws, DiscLaws, EarlyLaws, GrowthLaws, LeftoverLaws, SecularLaws, StarLaws, UpheavalLaws,
 };
 
 fn physics(edit: Option<&str>) -> std::sync::Arc<sse_physics::Physics> {
@@ -48,6 +48,7 @@ fn every_stage_holds_its_blocks() {
         LeftoverLaws::held();
         EarlyLaws::held();
         AccreteLaws::held();
+        SecularLaws::held();
     });
 }
 

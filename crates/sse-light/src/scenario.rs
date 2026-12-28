@@ -95,7 +95,7 @@ pub fn fixtures() -> Vec<PathsAsk> {
     ]
 }
 
-// ---- Goldens: run natively and in the browser harness (sse-wasm) ----------
+// ---- Goldens: run natively and in the browser harness (sse-harness-wasm) ----------
 
 const M_SUN_GOLDEN: f64 = sse_core::sheet::M_SUN;
 const JULIAN_YEAR: f64 = sse_core::quantity::consts::JULIAN_YEAR;

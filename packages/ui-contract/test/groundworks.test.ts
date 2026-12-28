@@ -2,7 +2,8 @@
 // players, and one change as one Undo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bowed, commitGroundwork, damSays, damShape, floodSays, GROUNDWORK, groundworkBack, lakeSide, nextGroundworkId, rockSays, spotSays, toolShape, type Dam, type Groundwork } from "../src/groundworks.ts";
+import { bowed, commitGroundwork, damSays, damShape, floodSays, GROUNDWORK, groundworkBack, lakeSide, madeGround, oneWork, nextGroundworkId, rockSays, spotSays, toolShape, type Dam, type Groundwork } from "../src/groundworks.ts";
+import { redoEdit, undoEdit } from "../src/edit.ts";
 import type { AppliedEdit, Workspace } from "../src/view.ts";
 import type { ViewSession } from "../src/session.ts";
 
@@ -79,6 +80,32 @@ test("keeping a work is one Undo, and its Undo takes it away, never dated before
   await commitGroundwork(session, ws, work("ground-1"), { ...now, natural: "" }, 6000);
   assert.equal(sent[1]!.natural, "");
   assert.equal("natural" in (groundworkBack(undo[1]!, 0).ask as object), false);
+});
+
+test("a pit's benches are one work: one mark on the map, said once, and undone with the deed they belong to", async () => {
+  const bench = (id: string, wide: number, more: Partial<Groundwork> = {}) => work(id, { name: "Deep Cut mine pit", kind: "mine pit", shape: toolShape("dig", [p(1, 2, 30)], wide, 15)!, ...more });
+  const pit = [bench("ground-1", 200), bench("ground-2", 150)];
+  const other = work("ground-3", { kind: "mine pit", name: "Old pit", shape: toolShape("dig", [p(1.1, 2, 30)], 40, 5)! });
+  assert.ok(oneWork(pit[0]!, pit[1]!) && !oneWork(pit[0]!, other) && !oneWork(work("a"), work("b")));
+  const marks = madeGround([...pit, other, work("ground-4"), bench("ground-5", 30, { artificial: false })]);
+  assert.deepEqual(marks.map((m) => [m.name, m.kind, m.lat_deg]), [["Deep Cut mine pit", "mine pit, artificial", 1], ["Old pit", "mine pit, artificial", 1.1]]);
+  const says = spotSays(pit, [{ work: 0, by_m: -15 }, { work: 1, by_m: -15 }], { now_m: 0, was_m: 30 });
+  assert.equal(says.lines.filter((l) => /Deep Cut/.test(l)).length, 1);
+
+  const sent: string[] = [];
+  const session = { send: async (i: { kind: string; op?: string; ask?: { id: string; withdraw?: boolean } }) => (sent.push(i.ask ? `${i.ask.id} ${i.ask.withdraw ? "gone" : "made"}` : i.kind), { status: "applied", event_id: `e${sent.length}` }) } as unknown as ViewSession;
+  const ws = { undo: [] as AppliedEdit[], redo: [] as AppliedEdit[], noteApplied: (e: AppliedEdit, as = "edit") => void (as === "undo" ? ws.redo : ws.undo).push(e) };
+  ws.noteApplied({ address: "w/body:1/site:@1", field: "presence", before: { value: null, display: "" }, after: { value: ["w/body:1/site:@1"], display: "" }, event_id: "e" });
+  for (const g of pit) await commitGroundwork(session, ws, null, { world: g.world, id: g.id, shape: g.shape }, 5000, true);
+  await commitGroundwork(session, ws, null, { world: other.world, id: other.id, shape: other.shape }, 5000);
+  sent.length = 0;
+  await undoEdit(session, ws as unknown as Workspace);
+  assert.deepEqual(sent, ["ground-3 gone"], "a work of its own goes alone");
+  await undoEdit(session, ws as unknown as Workspace);
+  assert.deepEqual(sent.slice(1), ["ground-2 gone", "ground-1 gone", "withdraw"]);
+  await redoEdit(session, ws as unknown as Workspace);
+  assert.deepEqual(sent.slice(4), ["restore", "ground-1 made", "ground-2 made"]);
+  assert.equal(ws.redo.length, 1);
 });
 
 /** A straight wall 200 m long running north on the equator of a world 6000 km in radius, its lake to the east. */

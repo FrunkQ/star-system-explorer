@@ -1073,6 +1073,17 @@ NAV_SETTING = {
 }
 
 
+# The setting's rule, which every ship here runs on (YD16: the universe owns the rule, a drive only its numbers).
+FTL_RULE = {
+    "id": "traveller.jump", "name": "Traveller jump", "family": "jump",
+    "start": [{"kind": "clear_of", "multiple": NAV_SETTING["limit_diameters"], "of": "diameter", "bodies": {"which": "every"}}],
+    "end": [{"kind": "clear_of", "multiple": NAV_SETTING["limit_diameters"], "of": "diameter", "bodies": {"which": "every"}}],
+    "crew": "awake, about a week in jump space", "duration": {"form": "fixed", "days": NAV_SETTING["days_per_jump"]},
+    "whole_parsecs": True, "stopping": "never", "cost": "a tenth of the hull in hydrogen per parsec",
+    "messages": {"by": "ships"}, "fictional": True,
+}
+
+
 def nav_ship(id_, label, hull, jump, thrust, cargo, crew, berths):
     dry = hull * NAV_SETTING["built_t_per_dt"]
     s = {"name": label.split(" (")[0], "accel_g": float(thrust), "sustained": True,
@@ -1082,10 +1093,9 @@ def nav_ship(id_, label, hull, jump, thrust, cargo, crew, berths):
          "crew": crew + berths, "cargo_t": round(cargo * DTON_M3 * STOWAGE_KG_M3 / 1000.0, 6)}
     if jump:
         per_pc = round(NAV_SETTING["jump_share_per_pc"] * hull * DTON_M3 * H2_LIQUID_KG_M3 / 1000.0, 6)
-        s["jump"] = {"rating_pc": float(jump), "fuel_t_per_pc": per_pc, "tank_t": round(per_pc * jump, 6),
-                     "days_per_jump": NAV_SETTING["days_per_jump"], "whole_parsecs": True, "fuel": "hydrogen",
-                     "limit_diameters": NAV_SETTING["limit_diameters"],
-                     "rule": f"Traveller jump-{jump} (fictional): up to {jump} parsec{'s' if jump > 1 else ''} in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"}
+        s["ftl"] = {"rule": FTL_RULE["id"], "rating": float(jump), "fuel_t_per_pc": per_pc, "tank_t": round(per_pc * jump, 6),
+                    "fuel": "hydrogen",
+                    "about": f"Traveller jump-{jump} (fictional): up to {jump} parsec{'s' if jump > 1 else ''} in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"}
     return s
 
 
@@ -1246,6 +1256,7 @@ pack = {
         "triggers": TRIGGERS,
         "templates": {"templates": TEMPLATES},
         # The standard ships as the voyage planner and ship designer read them (sse-nav Ship).
+        "ftl_rules": [FTL_RULE],
         "nav_ships": {"about": "The standard ships for voyages and the ship designer. Hull mass per ton, the torch and the jump rule are this setting's; see nav_setting.",
                       "nav_setting": NAV_SETTING, "ships": NAV_SHIPS},
         "dressing": DRESSING,

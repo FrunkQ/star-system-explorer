@@ -4,13 +4,59 @@
 use crate::secular::{Planet, Secular};
 use sse_core::math as m;
 
+/// The secular self terms of a ring of unit G m (au^3/yr^2) at radius `ak`
+/// on a world at radius `aj`, to fourth order: the orbit-averaged disturbing
+/// function R = c2 e^2 + c4 e^4 for an eccentric coplanar orbit and
+/// R = d2 s^2 + d4 s^4 for a circular orbit tilted by I (s = sin I).
+///
+/// The ring's potential Phi(r) = -(1/2 pi) integral of (r^2 + ak^2 -
+/// 2 r ak cos psi)^(-1/2) d psi and its first four r-derivatives come from
+/// one trapezoid sum (1024 points, as `laplace`). The eccentric average uses
+/// the mean-anomaly moments <(r - a)^n> = a^n (e^2/2, e^2/2, 3e^4/8, 3e^4/8)
+/// for n = 1..4; the tilted average expands Phi(R, z) about the plane with
+/// Laplace's equation (Phi_zz = -(Phi'' + Phi'/R)) and <sin^2 u> = 1/2,
+/// <sin^4 u> = 3/8. Derived in this module; `ring_terms_match_laplace_lagrange`
+/// checks c2 and d2 against the classical first-order coefficient.
+fn ring_terms(aj: f64, ak: f64) -> (f64, f64, f64, f64) {
+    let n = 1024;
+    let mut d = [0.0_f64; 5];
+    for k in 0..n {
+        let psi = 2.0 * m::PI * k as f64 / n as f64;
+        let cp = m::cos(psi);
+        let dd = aj * aj + ak * ak - 2.0 * aj * ak * cp;
+        let u = aj - ak * cp;
+        let inv = 1.0 / dd;
+        let r1 = 1.0 / m::sqrt(dd);
+        let r3 = r1 * inv;
+        let r5 = r3 * inv;
+        let r7 = r5 * inv;
+        let r9 = r7 * inv;
+        let u2 = u * u;
+        d[0] += r1;
+        d[1] += -u * r3;
+        d[2] += -r3 + 3.0 * u2 * r5;
+        d[3] += 9.0 * u * r5 - 15.0 * u2 * u * r7;
+        d[4] += 9.0 * r5 - 90.0 * u2 * r7 + 105.0 * u2 * u2 * r9;
+    }
+    // Phi^(n)(aj) = -(1/2 pi) * (2 pi / n) * sum = -sum / n.
+    let p: Vec<f64> = d.iter().map(|x| -x / n as f64).collect();
+    let a = aj;
+    let (a2, a3, a4) = (a * a, a * a * a, a * a * a * a);
+    // R = -<Phi>.
+    let c2 = -(a * p[1] / 2.0 + a2 * p[2] / 4.0);
+    let c4 = -(a3 * p[3] / 16.0 + a4 * p[4] / 64.0);
+    let d2 = -c2;
+    let d4 = -(-a * p[1] / 8.0 + a2 * p[2] / 8.0 + a3 * p[3] / 8.0 + a4 * p[4] / 64.0);
+    (c2, c4, d2, d4)
+}
+
 #[test]
 fn ring_terms_match_laplace_lagrange() {
     // The fourth-order self terms' first-order parts are the classical
     // Laplace-Lagrange own rates: R = (G m' / a') (1/8) alpha b1 (e^2 - I^2)
     // for an inner world, (G m' / a) (1/8) alpha b1 (e^2 - I^2) for an outer.
     for (aj, ak) in [(1.0, 2.0), (5.2, 9.55), (10.0, 4.0), (0.39, 0.72)] {
-        let (c2, _c4, d2, _d4) = crate::secular::ring_terms(aj, ak);
+        let (c2, _c4, d2, _d4) = ring_terms(aj, ak);
         let (al, a_out) = if aj < ak {
             (aj / ak, ak)
         } else {
@@ -64,7 +110,7 @@ fn ring_terms_fourth_order_against_direct_averages() {
         -s / n as f64
     };
     for (aj, ak) in [(1.0, 2.0), (10.0, 4.85), (0.39, 0.72)] {
-        let (c2, c4, d2, d4) = crate::secular::ring_terms(aj, ak);
+        let (c2, c4, d2, d4) = ring_terms(aj, ak);
         let h = 0.02;
         let fe = |e| ecc(aj, ak, e);
         let ft = |s| tilt(aj, ak, s);
@@ -150,7 +196,7 @@ fn all_order_averages_start_as_the_fourth_order_terms() {
     // tilt with d2, d4 and y^2 = 4 sin^2(I/2)).
     use crate::secular::{ring_on_ecc, ring_on_tilt};
     for (aj, ak) in [(1.0, 2.0), (10.0, 4.85), (0.39, 0.72), (0.233, 0.342)] {
-        let (c2, c4, d2, d4) = crate::secular::ring_terms(aj, ak);
+        let (c2, c4, d2, d4) = ring_terms(aj, ak);
         // ring_terms is per au with the world at aj; the averages at radius 1.
         let (c2, c4, d2, d4) = (c2 * aj, c4 * aj, d2 * aj, d4 * aj);
         let rho = ak / aj;
