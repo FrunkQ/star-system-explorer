@@ -148,6 +148,8 @@ try {
       await note.evaluate((e, to) => e.dispatchEvent(new CustomEvent("sse-film-clock", { detail: to })), k * clock);
       const whole = await page.locator("[data-surface][data-land-whole=whole], [data-then-gone]").first().waitFor({ state: "attached", timeout: 120000 }).then(() => true, () => false);
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      // The stars come in after the ground, faint ones last: the first picture waits for them all, or they would seem to come out in the film.
+      if (k === 0 && v.look === "true") await page.waitForSelector("[data-surface][data-true-sky=whole]", { state: "attached", timeout: 600000 });
       if (whole && Number(v.sharp) > 0) await page.waitForFunction(sharpened, Number(v.sharp), { timeout: 120000, polling: "raf" });
       writeFileSync(join(v.out, `step-${String(i).padStart(3, "0")}${wanted.filter((n) => n === i).length > 1 ? `-${String(k - wanted.indexOf(i)).padStart(3, "0")}` : ""}.jpg`), await page.screenshot({ type: "jpeg", quality: 92, timeout: 180000 }));
       const marks = await note.evaluate((e) => ({ age_myr: Number(e.dataset.then), sea_left: Number(e.dataset.thenSea), ground_k: Number(e.dataset.thenK) }));

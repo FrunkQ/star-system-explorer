@@ -77,6 +77,11 @@ just before step 1. `--between "0-1*150^0.0002,1-2*100"` gives that slide about 
 its packs: nothing of it ships. Seed "lantern", stirred at 14.2 billion years: the dwarf and the whole shore go from orange to
 blue-green, are grey-green a billion years on, and orange again by 19.6. Looked at in the cloud's software True.
 
+**A film from the ground waits for its stars, 28 Dec.** The stars are read after the ground, bright ones first, so the first
+pictures of a film had few and the rest seemed to come out later. The ground view now says when its whole sky is in
+(`data-true-sky`, as the system view does) and `ground-ages.mjs` waits for it before its first picture. Seen here: 142 to 152
+lit sky pixels on both sides of the dwarf's change of colour, where the first picture had had 65 against 138.
+
 **What the next package needs.** One kernel answer to "this world at this date" (Alex, 21:26: "yes to all", question 5): the
 accounts' sea, air, gases and warmth, which today only `read_living_cover` gives, read by the card, the globe, the climate
 and the ground alike.
