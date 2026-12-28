@@ -187,6 +187,7 @@ export const PHOSPHOR: ThemeDoc = {
     { kind: "scanlines", strength: 0.35, spacing: 3 },
     { kind: "vignette", strength: 0.55 },
     { kind: "flicker", strength: 0.12 },
+    { kind: "glass" },
   ],
   tokens: {
     ground: "#050A06",

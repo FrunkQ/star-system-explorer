@@ -49,6 +49,8 @@ export { radius, distanceAt, fitScale, polar, scaleRings } from "./scale.ts";
 export type { RadialScale } from "./scale.ts";
 export { STAMP_LABELS, HONESTY, stampLabel } from "./stamps.ts";
 export { default as FilterChain } from "./FilterChain.svelte";
+export { default as GlassSlider } from "./GlassSlider.svelte";
+export { crtGlass, curvedGlass } from "./crt-glass.svelte.ts";
 export { default as Legend } from "./Legend.svelte";
 export { markExtent, markPattern } from "./extent.ts";
 export { default as Settings } from "./Settings.svelte";

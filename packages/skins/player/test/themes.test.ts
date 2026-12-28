@@ -56,10 +56,10 @@ test("a one-colour theme draws with one hue", () => {
 test("filter chains become overlays; motion and effects follow the viewer", () => {
   const phosphor = PLAYER_THEMES.find((t) => t.id === "phosphor")!;
   const all = filterLayers(phosphor.filters);
-  assert.deepEqual(all.map((l) => l.kind), ["glow", "scanlines", "vignette", "flicker"]);
+  assert.deepEqual(all.map((l) => l.kind), ["glow", "scanlines", "vignette", "flicker", "glass"]);
   assert.match(all[0]!.root, /drop-shadow/);
   assert.ok(all.find((l) => l.kind === "flicker")!.moves);
-  assert.deepEqual(filterLayers(phosphor.filters, { reducedMotion: true }).map((l) => l.kind), ["glow", "scanlines", "vignette"]);
+  assert.deepEqual(filterLayers(phosphor.filters, { reducedMotion: true }).map((l) => l.kind), ["glow", "scanlines", "vignette", "glass"]);
   assert.deepEqual(filterLayers(phosphor.filters, { off: true }), []);
   assert.throws(() => filterLayers([{ kind: "tint", colour: "red", strength: 1 }]), /RRGGBB/);
   assert.equal(filterLayers([{ kind: "grain", strength: 9 }])[0]!.overlay.includes("opacity: 0.5"), true, "strength is clamped to 1");
