@@ -42,12 +42,13 @@ On main 05fde056, the same tools and flags for both.
   core, the browser engine's own compiler takes its turns with the kernel, and its first call pays. `weather` and
   `read_neutron_star` are level too. **Time a kernel warm, or with more than one core, before calling a change slower.**
 - Building `sse-observe` and `sse-reference` for speed again adds 0.16 MiB and gains nothing measurable, so they stay.
+- Joined with the ship work (PR 1397, 28 Dec) the kernel is 21.47 MiB, with every worker answer as its goldens have it.
 
 ## For the next person
 
 - After adding an op, an argument's comment or a quantity kind, run the crate's tests and commit the two notes files.
 - The kernel's size line ("kernel is X MiB") is in the `kernel` job's log now, not `wasm`'s.
-- A quantity kind described twice in `KIND_DESCRIPTIONS` is told by its first row; three are
-  (`body.magnetic_moment`, `layer.thickness`, `light.incidence_cosine`), while the pack's own table takes the last.
+- A quantity kind is described once. Three had two rows (`body.magnetic_moment`, `layer.thickness`,
+  `light.incidence_cosine`): the packs already carried the later one, so that one stays, and the test now fails on a second.
 - Next, in the review's order: the kernel named by its hash with R2 behind it; `wasm-split` tried in browsers; then the one
   small sort and the JSON reads built for size, after the open kernel pull requests are in.

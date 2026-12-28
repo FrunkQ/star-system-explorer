@@ -404,7 +404,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
         "body.surface_magnetic_field",
         "equatorial dipole magnetic field at the body's surface",
     ),
-    ("body.magnetic_moment", "magnetic dipole moment of the body"),
     ("body.age", "time since the body formed"),
     (
         "inheritance.k40_rel",
@@ -531,10 +530,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ocean.solvent_mole_fraction", "the solvent's share of all the particles in a liquid, each ion of a salt counted"),
     ("material.melting_point", "temperature at which a pure substance's solid melts"),
     ("material.molar_heat_of_fusion", "heat to melt one mole of a substance at its melting point"),
-    (
-        "layer.thickness",
-        "thickness of a layer, or depth within it",
-    ),
     ("layer.top_temperature", "temperature at the top of a layer"),
     (
         "layer.base_temperature",
@@ -1179,7 +1174,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("feed.thick_luminosity", "light of a thick disc and its wind (W)"),
     ("light.neighbour_luminosity", "a neighbour's light heading toward a surface (W)"),
     ("light.neighbour_distance", "distance from a surface to a bright neighbour (m)"),
-    ("light.incidence_cosine", "cosine of the angle light strikes a surface at, from straight down"),
     ("outflow.shock_light", "light a jet's shocks give off"),
     ("fog.heat_power", "heat a craft must shed at one temperature"),
     ("fog.radiator_temperature", "temperature a craft's waste heat leaves at"),
