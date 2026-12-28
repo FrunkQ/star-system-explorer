@@ -29,7 +29,7 @@
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { rangeRingLines } from "./range-rings.ts";
   import { besideOf, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere, flownOn } from "./crafts.ts";
-  import { formAnchor, formDrawn, formLines, formMiddle, formShapes, hasHull, HULL_NEAR, lightAfter, NO_FORMS, type FormHere, type FormMiddle, type GpuForm } from "./forms.ts";
+  import { docksDrawn, formAnchor, formDrawn, formLines, formMiddle, formShapes, hasHull, HULL_NEAR, lightAfter, NO_FORMS, type FormHere, type FormMiddle, type FormPlace } from "./forms.ts";
   import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D } from "./bodies.ts";
 
   let {
@@ -392,9 +392,10 @@
   const visitedForm = $derived.by<({ f: FormHere } & FormMiddle) | null>(() => {
     if (!visiting || visited || !isTrue || !lay || !centreBody) return null;
     const f = forms.find((x) => x.address === visiting && x.host === centreId);
-    const g = f && formShown(f, centreBody, null);
-    const place = g && formMiddle(g);
-    return f && place ? { f, ...place } : null;
+    const place = f && formPlace(f, centreBody, null);
+    const g = place && formDrawn(f, place);
+    const middle = g && formMiddle(g);
+    return f && middle ? { f, ...middle } : null;
   });
   const visitAt = $derived<Vec3 | null>(beside ? [beside.at_m[0] * perM, beside.at_m[1] * perM, beside.at_m[2] * perM] : visitedForm?.at ?? null);
   const visitR = $derived(beside ? beside.reach_m * perM : (visitedForm?.r ?? 0));
@@ -1763,7 +1764,7 @@
   // Megastructures round the worlds of this frame (MG1). Their ink is the chart's; the one selected takes the accent.
   const pixelOf = $derived((2 * Math.tan(cam.fovY / 2)) / Math.max(1, h));
   /** One as this frame draws it; `eye` null says only where it stands, which the camera itself goes by. */
-  function formShown(f: FormHere, b: Body3D, eye: { rel: Vec3; light: Vec3; pixel: number } | null): GpuForm | null {
+  function formPlace(f: FormHere, b: Body3D, eye: { rel: Vec3; light: Vec3; pixel: number } | null): FormPlace | null {
     if (!lay || !b.radius_m) return null;
     const l = eye?.light ?? [0, 0, 1];
     const d = Math.hypot(...l) || 1;
@@ -1777,14 +1778,19 @@
       ...(b.t_k ? { star_k: b.t_k } : {}),
       ...(b.parent ? { hostward: towardHost(b.id, b.parent) } : {}),
     };
-    return formDrawn(f, { host, dist: lay.dist, real: realScale, centre: b.id === centreId, first: b.id === centreId && lay.placed[0] ? { r_m: lay.placed[0].a_m!, drawn: lay.dist(lay.placed[0].a_m!) } : null, t_s: since_s + (Number.isFinite(pictureT) ? pictureT : 0), pixel: eye?.pixel ?? 0, colour: token(f.address === selection ? "--sse-accent" : "--sse-ink"), selected: f.address === selection, tables: hullTables });
+    return { host, dist: lay.dist, real: realScale, centre: b.id === centreId, first: b.id === centreId && lay.placed[0] ? { r_m: lay.placed[0].a_m!, drawn: lay.dist(lay.placed[0].a_m!) } : null, t_s: since_s + (Number.isFinite(pictureT) ? pictureT : 0), pixel: eye?.pixel ?? 0, colour: token(f.address === selection ? "--sse-accent" : "--sse-ink"), selected: f.address === selection, tables: hullTables };
   }
   const formsDrawn = $derived.by(() => {
     if (!lay || !forms.length || h === 0) return [];
     return forms.flatMap((f) => {
       const b = shown.find((x) => x.id === f.host);
-      const g = b && formShown(f, b, { rel: relOf(b.id), light: lightOf(b), pixel: pixelOf });
-      return g ? [{ f, g }] : [];
+      if (!b) return [];
+      const eye = { rel: relOf(b.id), light: lightOf(b), pixel: pixelOf };
+      const place = formPlace(f, b, eye);
+      const g = place && formDrawn(f, place);
+      if (!g) return [];
+      // Its docks are marked at its own world, and wherever it is the one chosen.
+      return [{ f, g, docks: f.address === selection || f.host === centreId ? docksDrawn(f, g, place) : [] }];
     });
   });
   // Each has its name where it can be read, and is pressed there.
@@ -1797,6 +1803,30 @@
     const named = f.address === selection || f.host === centreId || lay!.centre.id === f.host || shown.find((b) => b.id === f.host)?.parent === null;
     return p ? [{ f, p, named, up: !!q && p.y < q.y }] : [];
   }) : []);
+  // Where a ship can hold to one. Names that would lie over one another wait for a pointer: the first keeps its place.
+  const dockPins = $derived.by(() => {
+    if (!lay || mag) return [];
+    // Boxes on the screen that names already fill: the structures' own, and the worlds'.
+    type Box = { x: number; y: number; w: number };
+    const wide = (words: string) => words.length * 6.5;
+    const kept: Box[] = [
+      ...formPins.filter((x) => x.named).map((x) => ({ x: x.p.x + 14, y: x.p.y + (x.up ? -8 : 12), w: wide(x.f.label) })),
+      ...pins.flatMap(({ b, p }) => (p ? [{ x: p.x + 8, y: p.y, w: wide(b.name) * 1.5 }] : [])),
+    ];
+    return formsDrawn.flatMap(({ f, g, docks }) => {
+      const mid = project(t, cam, lay!.centre.id, [g.rel[0] + cam.eye[0], g.rel[1] + cam.eye[1], g.rel[2] + cam.eye[2]]);
+      return docks.flatMap((d) => {
+        const p = project(t, cam, lay!.centre.id, [d.at[0] + cam.eye[0], d.at[1] + cam.eye[1], d.at[2] + cam.eye[2]]);
+        if (!p || p.x < 0 || p.x > w || p.y < 0 || p.y > h) return [];
+        // Off to the side of the cable it is on: under one that lies across the screen, beside one that stands.
+        const under = !!mid && Math.abs(p.x - mid.x) > Math.abs(p.y - mid.y);
+        const box: Box = under ? { x: p.x - wide(d.name) / 2, y: p.y + 14, w: wide(d.name) } : { x: p.x + 8, y: p.y, w: wide(d.name) };
+        const named = !kept.some((k) => k.x < box.x + box.w && box.x < k.x + k.w && Math.abs(k.y - box.y) < 14);
+        if (named) kept.push(box);
+        return [{ key: `${f.address}#${d.id}`, form: f, d, p, named, under }];
+      });
+    });
+  });
 
   // The scene, built whenever anything it reads changes (Svelte follows every value read here), then drawn by the
   // stage: on the next frame, and again each frame while the clock runs. The stage adds the controller's settings and
@@ -2436,6 +2466,9 @@
       <button type="button" class="ship-pin" class:sel={m.id === selection} class:strong={m.strong} style="left: {p.x}px; top: {p.y}px" aria-pressed={m.id === selection} aria-label="{m.name}, {m.words}" title="{m.name}: {m.words}" data-ship={m.id} onclick={() => (onship?.(m.id), pressFrames && void visit(m.id))}>{#if labels && m.strong}<span class="name">{m.name}</span>{/if}</button>
     {/if}
   {/each}
+  {#each dockPins as { key, form, d, p, named, under } (key)}
+    <button type="button" class="dock-pin" class:under style="left: {p.x}px; top: {p.y}px" aria-label="{form.label}: {d.name}" title="{form.label}: {d.name}" data-dock-pin={d.id} onclick={() => onselect(form.address)}><i></i>{#if named}<span>{d.name}</span>{/if}</button>
+  {/each}
   {#each formPins as { f, p, named, up } (f.address)}
     {#if p.x > -20 && p.x < w + 20 && p.y > -20 && p.y < h + 20}
       <button type="button" class="ship-pin form-pin" class:up class:sel={f.address === selection} style="left: {p.x}px; top: {p.y}px" aria-pressed={f.address === selection} aria-label="{f.label}, {f.name}" title="{f.label}: {f.name}" data-form={f.address} onclick={() => (onselect(f.address), pressFrames && hasHull(f) && void visitForm(f.address))}>{#if labels && named}<span class="name">{f.label}</span>{/if}</button>
@@ -2718,6 +2751,33 @@
   .form-pin.up .name {
     top: -12px;
   }
+  .dock-pin {
+    position: absolute;
+    transform: translate(-7px, -50%);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px;
+    border: 0;
+    background: transparent;
+    font: 11px var(--sse-font-body);
+    color: var(--sse-ink-muted);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .dock-pin.under span {
+    position: absolute;
+    left: 7px;
+    top: 14px;
+    transform: translateX(-50%);
+  }
+  .dock-pin i {
+    width: 6px;
+    height: 6px;
+    border: 1.5px solid var(--sse-accent);
+    border-radius: 50%;
+    background: var(--sse-ground);
+  }
   .pin {
     position: absolute;
     transform: translate(-50%, -50%);
@@ -2794,6 +2854,7 @@
   }
   .true-look .pin .name,
   .true-look .ship-pin .name,
+  .true-look .dock-pin span,
   .true-look .bar > span {
     background: var(--sse-ground);
     padding: 0 4px;

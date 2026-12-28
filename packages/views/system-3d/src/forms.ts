@@ -1,10 +1,10 @@
 // MG1: the system's megastructures in the 3D picture: which are in this frame, and at what scale. Their shapes are the
 // kernel's (`built_forms`), drawn by renderer forms.ts.
-import { byItsStar, dressOf, drawnGlow, formAnchor, formLight, formMiddle, hasHull, hotGlow, nightsOf, onLogScale, shellRadius, standsAt, type FormDraw, type FormMiddle, type GpuForm, type HullTables, type Vec3, type WireShape, formMeshes } from "../../../renderer/src/index.ts";
+import { byItsStar, dockPlace, dressOf, drawnGlow, formAnchor, formLight, formMiddle, hasHull, hotGlow, logHeight, nightsOf, onLogScale, formRingAt, shellRadius, standsAt, type FormDraw, type FormMiddle, type GpuForm, type HullTables, type Vec3, type WireShape, formMeshes } from "../../../renderer/src/index.ts";
 import type { FormHere } from "../../../ui-contract/src/index.ts";
 
 export { formAnchor, formMiddle, hasHull };
-export type { FormHere, FormMiddle, GpuForm };
+export type { FormHere, FormMiddle };
 
 /** As near a hull as the camera comes going round it, in its own radii; Fly goes nearer. */
 export const HULL_NEAR = 1.004;
@@ -40,6 +40,34 @@ export interface FormPlace {
   selected: boolean;
   /** What the packs in force dress a hull in; absent, it is drawn plain. */
   tables?: HullTables | null;
+}
+
+/** Is a place, from the eye, on the far side of a ball? */
+function behind(q: Vec3, ball: Vec3, r: number): boolean {
+  const d = Math.hypot(...q);
+  const along = (q[0] * ball[0] + q[1] * ball[1] + q[2] * ball[2]) / d;
+  const off2 = ball[0] ** 2 + ball[1] ** 2 + ball[2] ** 2 - along ** 2;
+  return along > 0 && off2 < (r * 0.98) ** 2 && d > along;
+}
+
+/** Its docks, from the eye: at the heights its cable is drawn at, so each lies on it. */
+export function docksDrawn(f: FormHere, g: GpuForm, p: FormPlace): { id: string; name: string; at: Vec3 }[] {
+  // A ring round a world keeps its true shape on every chart, so its docks do too.
+  const log = !p.host.is_star && !p.real && !(p.centre && !p.first) && (f.docks ?? []).some((d) => d.way.on === "ground" || d.off_m);
+  const at = log ? logHeight(p.host.radius_m, p.first && { r_m: p.first.r_m, drawn_m: p.first.drawn / g.per_m }) : undefined;
+  return (f.docks ?? []).flatMap((d) => {
+    if (d.off_m) {
+      // A hull's ports: once they stand apart on the screen, and not through the hull.
+      const m = dockPlace({ ...d, off_m: [0, 0, 0] }, g, at);
+      const hull: Vec3 = [m[0] + g.rel[0], m[1] + g.rel[1], m[2] + g.rel[2]];
+      const r = Math.hypot(...d.off_m) * g.per_m;
+      const o = dockPlace(d, g, at);
+      if (r < 40 * g.pixel * Math.hypot(...hull) || behind([o[0] + g.rel[0], o[1] + g.rel[1], o[2] + g.rel[2]], hull, r)) return [];
+    }
+    const q = dockPlace(d, g, at);
+    const eye: Vec3 = [q[0] + g.rel[0], q[1] + g.rel[1], q[2] + g.rel[2]];
+    return behind(eye, g.rel, p.host.radius) ? [] : [{ id: d.id, name: d.name, at: eye }];
+  });
 }
 
 /** One ready to draw. */
@@ -94,3 +122,8 @@ export function formLines(f: GpuForm): Vec3[][] {
 /** What they all do to the light that reaches a world: those at it, and those round its star. */
 export const lightAfter = (forms: readonly FormHere[], world: string, star: Vec3) =>
   formLight(forms.flatMap((f) => (f.worlds ?? []).filter((w) => w.address === world).map((w) => ({ parts: f.host === world ? f.parts : [], takes: w.takes, adds: w.adds }))), star);
+
+/** How far out one stands from its host's middle, metres, where it goes right round it; none for a cable or a sheet. */
+export function formReach(f: FormHere): number | null {
+  return formRingAt(f.parts);
+}

@@ -1,0 +1,33 @@
+# MG1: SSE3's megastructures, with physics chains and docks
+
+Thread "Bring SSE3's megastructures into SSE4", 28 Dec 2026. Alex, 28 Dec: "we need allthe other megastructures before its a PR. they occupy a
+space where they can chnage physics - so need linked into physics chains somehow - triggered and editable"; "space elevator has been built in
+diagram and offers various docki ng points".
+
+## Built
+
+- **Twelve kinds** (`packs/base-ships/pack.json` `built_forms`): SSE3's eleven and a sunshade. SSE3's `death-star` is `battle-station` here.
+- **The record** is a construct whose `construct.design` is `{form: {type, settings, runs?, dress?}}`. Only what was set is kept; every shape,
+  figure and effect is worked out when asked (`crates/sse-nav/src/forms.rs`), so nothing derived goes stale. `dress` is left for hull generation.
+- **Effects are flows of blocks** (`packs/base-physics/flows/built-*.json`, `formulas/built.json`): what a cable must hold, a floor's weight and
+  light, light stopped and sent, a shell's heat, and what a ship let go does. The climate reads them through the one light door.
+- **Started and stopped** by dates or by a condition (`runs`), as a chain's own start is.
+- **"Make it this warm"** (`warm_to`): the mirror or shade that does it, or why none can. It never types a temperature.
+- **Docks** (`crates/sse-nav/src/docks.rs`): each structure's named places. A ship mounted on one goes round with it and, let go, leaves with
+  its speed. A dock is timed by the axes the chart draws its world by, so it stays over its longitude at any date. On screen: Hold at, on a
+  ship's card (`DockRow.svelte`); docks in the voyage planner's list; marks on the 3D picture.
+- **SSE3 saves** (`crates/sse-import-v3/src/structures.rs`): each hangs from the star or world it was at, at its orbit's distance.
+
+## Checks
+
+`forms_tests.rs` (figures from outside the code, a row per kind: a setting, a block edit and a start each move it), the `megastructures`
+contract area, `forms.test.ts`, `megastructures.e2e.mjs` (its True part is on the PC's list). Epoch note `2026-12-28-megastructures.md`.
+
+## Not done, and known
+
+- Fudge rows `MG1-*`: several stars, the light of distant systems, a mirror's beam in True, a station's pull, and the plain grounds.
+- A voyage to a dock ends in an orbit at its height; the ship is then held from its card, as with any station.
+- What fits a dock is not worked out. Sheets (mirror, shade) have none. Players' seats are not shown structures yet.
+- SSE3's ring turning time and tether strength have no setting here: they follow from the weight wanted and the materials. The import says so.
+- A world with no climate (no air data at all) is not listed among those a structure changes.
+- Stellar engines push nothing yet: the thread "Build stellar engines that move stars".

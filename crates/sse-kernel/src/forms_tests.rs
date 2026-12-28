@@ -841,3 +841,30 @@ fn a_ship_holds_to_a_port_its_stations_dress_has_opened() {
     assert_eq!(f["docks"][1]["id"], port, "{f}");
     assert_eq!(f["docks"][1]["door_m"], json!([180.0, 60.0]), "{f}");
 }
+
+#[test]
+fn a_v3_save_brings_its_swarm_and_what_it_does() {
+    let mut save: J = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/v3/synthetic-sol.json"
+    ))
+    .unwrap();
+    let nodes = save["systems"][0]["system"]["nodes"]
+        .as_array_mut()
+        .unwrap();
+    let star = nodes.iter().find(|n| n["roleHint"] == "star").unwrap()["id"].clone();
+    nodes.push(json!({"id":"swarm","name":"The Hive","kind":"construct","roleHint":"construct","megaType":"dyson-swarm",
+        "parentId":star,"megaParams":{"densityFrac":0.4},"orbit":{"hostId":star,"t0":0,"elements":
+        {"a_AU":0.8,"e":0,"i_deg":0,"Omega_deg":0,"omega_deg":0,"M0_rad":0}}}));
+    let mut k = open_sol(&[]);
+    let r = send(&mut k, json!({"op":"adopt","import_v3":save.to_string()}));
+    assert_eq!(r["type"], "adopted", "{r}");
+    let r = send(&mut k, json!({"op":"built_forms","system":r["systems"][0]}));
+    let f = &r["forms"][0];
+    assert_eq!(f["label"], "The Hive", "{r}");
+    // Every world beyond it loses that share of its light.
+    let far = f["worlds"].as_array().unwrap();
+    let dim = far
+        .iter()
+        .filter(|w| (w["takes"].as_f64().unwrap() - 0.4).abs() < 1e-6);
+    assert!(dim.count() >= 2, "{f}");
+}

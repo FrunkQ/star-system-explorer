@@ -26,7 +26,7 @@
   import PairPage from "./PairPage.svelte";
   import { pairPage, scenePair } from "./pair-page.ts";
   import { CraftModels } from "./crafts-here.ts";
-  import type { FormHere } from "../../system-3d/src/forms.ts";
+  import { formReach, type FormHere } from "../../system-3d/src/forms.ts";
   import { readHullTables, type HullTables, type SpaceModel } from "../../../renderer/src/index.ts";
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
   import { readCloudDecks, type CloudDecks, type KernelRing, type PairFlowRead, jetLights } from "../../../renderer/src/index.ts";
@@ -601,6 +601,11 @@
   $effect(() => {
     if (anyForms && looksTrue && !untrack(() => hullTables)) void readShipsFile().then((o) => (hullTables = readHullTables(o ?? undefined).tables));
   });
+  /** Those right round what the chart is centred on, as circles on the 2D chart: each at how far out it stands, au. */
+  const formRings = $derived(forms.filter((f) => f.host === centre?.address).flatMap((f) => {
+    const far = formReach(f);
+    return far === null ? [] : [{ f, au: far / 1000 / KM_PER_AU }];
+  }));
   let craftsBuilt = $state.raw<ReadonlyMap<string, SpaceModel | null>>(new Map());
   const craftsPlaced = $derived(looksTrue && ctx.session.seat.authority === "gm" ? CraftModels.placed(shipsHere?.now ?? null) : []);
   // Their places move with the clock; what they are built as is read again only when others are there, the campaign
@@ -1662,6 +1667,16 @@
         {#if hudLayerOn(SYSTEM_CHART_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, shownView.hud, "range") && rangeSets.length}
           {#each rangeSets as r (r.holder + r.label)}<RangeRings rings={r.rings} centre_m={r.centre_m} project={rangeProject} label={r.label} />{/each}
         {/if}
+        <!-- Megastructures round what is in the middle (MG1), over the orbits and under the ships. -->
+        {#each formRings as { f, au } (f.address)}
+          {@const at = r(au)}
+          <g class="built" class:sel={f.address === ctx.workspace.selection} role="button" tabindex="0" aria-label="{f.label}, {f.name}" data-chart-form={f.address} onclick={() => ctx.workspace.select(f.address)} onkeydown={(e) => e.key === "Enter" && ctx.workspace.select(f.address)}>
+            <circle class="reach" {cx} {cy} r={at} />
+            <circle class="wall" {cx} {cy} r={at - 1.5} />
+            <circle class="wall" {cx} {cy} r={at + 1.5} />
+            <text x={cx - at * Math.SQRT1_2 - 6} y={cy + at * Math.SQRT1_2 + 12} text-anchor="end">{f.label}</text>
+          </g>
+        {/each}
         <!-- Ships and their tracks (TV5): in the star's frame only; a planet's frame is too small a place to show them. -->
         {#if coursePath}<path class="course" data-course d={coursePath} />{/if}
         {#if shipsHere}
@@ -1980,6 +1995,32 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
+  }
+  .built {
+    cursor: pointer;
+    outline: none;
+  }
+  .built .wall {
+    fill: none;
+    stroke: var(--sse-ink);
+    stroke-width: 1;
+  }
+  .built .reach {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 12;
+    pointer-events: stroke;
+  }
+  .built text {
+    font: 11px var(--sse-font-body);
+    fill: var(--sse-ink);
+    paint-order: stroke;
+    stroke: var(--sse-ground);
+    stroke-width: 3px;
+  }
+  .built.sel .wall,
+  .built:focus-visible .wall {
+    stroke: var(--sse-accent);
   }
   .shell-in {
     fill: var(--sse-ink-muted);

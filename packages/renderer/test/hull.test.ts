@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { checkDress, farLook, readHullTables, sharesOf, wear } from "../src/hull-dress.ts";
+import { ballPlace, dockPlace } from "../src/forms.ts";
 import { hullPoint, PORT, ROOF, STREET } from "../src/hull-rule.ts";
 import { NUM_H } from "../src/hull-ops.ts";
 import { along, dot, hullOf, meets, plus, standAt, usualFeatures, type HullShape, type V3 } from "../src/hull-sheets.ts";
@@ -218,4 +219,15 @@ test("a form's ball, band and lived-on shell are hulls when near, dots when far,
   assert.equal(at([-4000, 0, 0], [ball]).hulls.length, 0);
   assert.equal(at([-400.5, 0, 0], [ball], { emit: 0.02 }).hulls.length, 0);
   assert.equal(at([-400.5, 0, 0], [{ id: "c", shape: "cable", radius_m: 1 }]).hulls.length, 0);
+});
+
+test("a port's dock is drawn where the hull has it", () => {
+  const axes: [V3, V3, V3] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const f = { id: "s", axes, t_s: 5e4, per_m: 1e-6, rel: [0, 0, 0] as V3 };
+  const ball = { id: "b", shape: "ball" as const, radius_m: 8e4, orbit_m: 4e8, turn_s: 2.4e6 };
+  const at = (off_m: V3) => dockPlace({ at_m: 4e8, way: { on: "round" }, turn_s: 2.4e6, off_m }, f);
+  const mid = ballPlace(ball, f).map((x) => x * 1e-6) as V3;
+  const out = mid.map((x) => x / Math.hypot(...mid)) as V3;
+  const p = at([8e4, 0, 3e4]);
+  assert.ok(Math.hypot(...p.map((x, i) => x - (mid[i]! + out[i]! * 0.08 + (i === 2 ? 0.03 : 0)))) < 1e-9);
 });

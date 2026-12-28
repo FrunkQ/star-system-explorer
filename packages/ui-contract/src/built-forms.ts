@@ -42,6 +42,10 @@ export interface FormDock {
   /** Its door, wide and high. */
   door_m?: [number, number];
   then: "ground" | "falls" | "lower" | "stays" | "higher" | "leaves";
+  /** Where it stands: at a longitude of the ground, going round its host by itself, or on its host's axis. */
+  way: { on: "ground"; lon_deg: number } | { on: "round" } | { on: "axis"; from_north_deg: number };
+  /** Once round, seconds; 0 where it does not go round. */
+  turn_s: number;
 }
 
 /** What one does to the light on one world, and how warm the world is without it and with it. */
