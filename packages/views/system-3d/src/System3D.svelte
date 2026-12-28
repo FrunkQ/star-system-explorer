@@ -27,6 +27,7 @@
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
   import HeatKey from "../../../chart-grammar/src/HeatKey.svelte";
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
+  import { groundAhead } from "../../../renderer/src/close-up.ts";
   import { rangeRingLines } from "./range-rings.ts";
   import { besideOf, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere, flownOn } from "./crafts.ts";
   import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D } from "./bodies.ts";
@@ -472,8 +473,11 @@
     // Fly, Stand over; 10 Dec 2026, an Earthrise stood 110 km over the Moon drew no ground). groundUnder says null
     // beyond its reach.
     const g = (closeUp || visitAt || (isTrue && lookingAround && centreR > 0)) && centreBody && !centreStar ? groundUnder(centreBody.id, cam.eye, [0, 0, 0], centreR, centreBody.radius_m, cam.fovY, cam.height, ownAxes(centreBody)) : null;
+    // OB2: where the ground under the camera is out of the picture (a world's edge behind a ship), the ground in it.
+    const ahead = g && centreBody?.radius_m ? groundAhead(cam, [0, 0, 0], centreR, centreBody.radius_m, ownAxes(centreBody)) : undefined;
+    if (g && ahead) g.ahead = ahead;
     const now = performance.now();
-    const k = g ? `${g.body}|${g.toward.join(",")}|${g.m_per_px}` : "";
+    const k = g ? `${g.body}|${g.toward.join(",")}|${g.m_per_px}|${ahead?.map((a) => a.toward.map((x) => Math.round(x * 1e5)).join(",")).join(";") ?? ""}` : "";
     if (k === groundSent || (g && groundSent && now - groundAt < 200)) return;
     groundAt = now;
     groundSent = k;
@@ -664,6 +668,8 @@
   async function visit(id: string) {
     const c = crafts.find((x) => x.id === id);
     if (!c || !isTrue || !byId(c.with)) return;
+    // OB2: asked again while already beside it, a view turned by hand stays as it was turned.
+    if (visited?.id === id && handMoved) return;
     flying += 1;
     const run = ++framings;
     tweening = false;

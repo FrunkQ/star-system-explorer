@@ -104,6 +104,8 @@ export interface TrueReadHooks {
   year_s?: number;
   /** The world's ground alone, as soon as it is laid, before its clouds and air: a view may show it meanwhile. */
   ground?: (ground: TrueTexture) => void;
+  /** Today's clouds over the world's quick coarse face, as soon as they are read (OB2): the face and its air. */
+  sky?: (tex: TrueTexture, air: TrueAir) => void;
 }
 
 /**
@@ -214,7 +216,15 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
     };
     // The ground alone goes to the asker only while this is still the world's read wanted.
     const ground = hooks.ground ? (g: TrueTexture) => void (wanted.get(key) === picture && hooks.ground!(withFiner(g, finerTiles(key)))) : undefined;
-    const f = await readTrueFace(reader, system, address, { first, ...(quick ? { quick: true } : {}), ...(hooks.at_s !== undefined ? { at_s: hooks.at_s } : {}), ...(ground ? { ground } : {}) });
+    // OB2: the clouds are read before the whole ground where the quick coarse face is what is shown, and go on over it.
+    const rough = trueSurfaces.has(key) ? undefined : trueRough.get(key);
+    const sky = (l: { tex: TrueTexture; ground?: TrueTexture; clouds?: TrueTexture; air?: AirShape }) => {
+      if (trueSurfaces.has(key) || wanted.get(key) !== picture) return;
+      const a: TrueAir = { ...(l.ground ? { ground: l.ground } : {}), ...(l.clouds ? { clouds: l.clouds } : {}), ...(l.air ? { air: l.air } : {}) };
+      trueRoughAirs.set(key, a);
+      hooks.sky?.(l.tex, a);
+    };
+    const f = await readTrueFace(reader, system, address, { first, ...(rough ? { rough, sky } : {}), ...(quick ? { quick: true } : {}), ...(hooks.at_s !== undefined ? { at_s: hooks.at_s } : {}), ...(ground ? { ground } : {}) });
     if (typeof f !== "string") trueSaid.set(key, f.said);
     const gen = (readGen.get(key) ?? 0) + 1;
     readGen.set(key, gen);

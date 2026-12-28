@@ -173,3 +173,11 @@ test("HZ2: Venus's sky from the ground is her air's colour and not her clouds'; 
   for (const c of [0, 1, 2]) assert.ok(Math.abs(e.ground[c]! / cloudLetsThrough(20) - 1) < 0.03, `${e.ground}`);
   assert.ok(e.through[up + 2]! > 0.95);
 });
+
+test("OB2: a deck seen from high above hides nothing between its own horizon and the eye's level", () => {
+  const w = groundWeather(place({ cloud_cover: 1, clouds: [{ kind: "nimbus", of: "water", cover: 1, base_m: 600, top_m: 9000, optical_depth: 40 }] }), 0)!;
+  // From 66 km the top of the deck ends 7.6 degrees down.
+  const seen = deckSeen(groundAir(null, 6.371e6), w, 0.5, 66e3, 0)!;
+  assert.equal(seen([0.998, 0, -0.06]).hides, 0);
+  assert.ok(seen([0.98, 0, -0.2]).hides > 0.99);
+});
