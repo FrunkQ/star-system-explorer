@@ -134,6 +134,8 @@ mod ground;
 #[cfg(test)]
 mod ground_constructs_tests;
 #[cfg(test)]
+mod grown_air_tests;
+#[cfg(test)]
 mod gz15_tests;
 #[cfg(test)]
 mod gz15b_tests;
@@ -1761,12 +1763,13 @@ impl Kernel {
         Response,
     > {
         self.body_weather(system, body, at_s, false)
-            .map(|(c, epoch_myr, b, moons, _)| (c, epoch_myr, b, moons))
+            .map(|(c, epoch_myr, b, moons, _, _)| (c, epoch_myr, b, moons))
     }
 
     /// [`Self::body_conditions`], with the land and sea its weather stands
     /// over where `map` asks for them: the heights the climate's own land and
-    /// coasts are read from. None where there is no ground or no air.
+    /// coasts are read from (None where there is no ground or no air), and the
+    /// system's worlds they were read from.
     #[allow(clippy::type_complexity)]
     fn body_weather(
         &mut self,
@@ -1781,6 +1784,7 @@ impl Kernel {
             sse_surface::Body,
             Vec<sse_climate::forcing::MoonPull>,
             Option<sse_surface::kept::BroadMap>,
+            adopt::Worlds,
         ),
         Response,
     > {
@@ -1851,6 +1855,7 @@ impl Kernel {
             b,
             moons,
             map,
+            w,
         ))
     }
 

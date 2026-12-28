@@ -293,3 +293,24 @@ fn prediction_is_the_nine_three_three_one_rule() {
     assert_eq!(p[w + 1], 12);
     assert_eq!(p[w + 2], 20);
 }
+
+/// The hold itself: small relief is untouched, tall relief stops short of the sea's level, and nothing jumps.
+#[test]
+fn relief_is_held_to_its_side_of_the_sea_without_a_step() {
+    use crate::atlas::kept_ashore;
+    assert_eq!(kept_ashore(-30.0, -20.0, 19.0), -20.0);
+    assert_eq!(kept_ashore(6_000.0, 6_900.0, 19.0), 6_900.0);
+    for relief in [-500.0, -40.0, 40.0, 500.0] {
+        assert!(kept_ashore(-30.0, -30.0 + relief, 19.0) < 0.0);
+        assert!(kept_ashore(30.0, 30.0 + relief, 19.0) > 0.0);
+        // On the shore line the map cannot tell: up to half its step either way.
+        assert!(kept_ashore(0.0, relief, 19.0).abs() < 9.5);
+        let mut last = kept_ashore(-60.0, -60.0 + relief, 19.0);
+        for k in 1..=1200 {
+            let map = -60.0 + k as f64 * 0.1;
+            let h = kept_ashore(map, map + relief, 19.0);
+            assert!((h - last).abs() < 0.35, "{map}: {last} to {h}");
+            last = h;
+        }
+    }
+}

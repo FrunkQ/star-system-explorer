@@ -17,7 +17,7 @@
 use crate::climate::{self, Climate};
 use crate::{Circulation, Conditions};
 use sse_core::Dimension;
-use sse_flow::code::{maybe, number, port, read, read_maybe, rec, recs, stage, Stage};
+use sse_flow::code::{maybe, number, param, port, read, read_maybe, rec, recs, stage, Stage};
 use sse_flow::{AtomRegistry, Param, Shape, Val};
 
 /// The flow that wires the stages in the kernel's order, and then reads
@@ -62,6 +62,11 @@ const MJ93: (&str, Option<&str>) = (
 const CH55: (&str, Option<&str>) = (
     "Charnock, H. 1955, Quarterly Journal of the Royal Meteorological Society 81, 639: wind stress on a water surface.",
     Some("10.1002/qj.49708135027"),
+);
+
+const WI17: (&str, Option<&str>) = (
+    "Williams, J.-P., Paige, D. A., Greenhagen, B. T. and Sefton-Nash, E. 2017, Icarus 283, 300: the global surface temperatures of the Moon as measured by the Diviner Lunar Radiometer Experiment.",
+    Some("10.1016/j.icarus.2016.08.012"),
 );
 
 /// Rain or drying (kg/m² each second) as a depth of the world's own liquid,
@@ -220,6 +225,52 @@ pub fn stages() -> Vec<Stage> {
         description: "degrees north of the equator (south is negative)".into(),
     }];
     all.push(place);
+    let mut day = stage(
+        "sse.climate.airless_day",
+        "crates/sse-climate/src/airless.rs::ground_day",
+        vec![cond()],
+        vec![
+            rec("day", "climate.ground_day"),
+            number("hottest", "climate.ground_hottest_temperature", k),
+            number("coldest", "climate.ground_coldest_temperature", k),
+            number("mean", "climate.ground_mean_temperature", k),
+        ],
+        &[WI17],
+        "Follows bare ground through one day on a world with no air: how hot it bakes at noon and how cold it gets before dawn.",
+        "Heat conducted down through the ground on a stretched grid, stepped implicitly until one day repeats the last. The surface takes the sun at its height for the hour, latitude and time of year, less what it reflects, adds the world's own heat, and glows as the fourth power of its temperature; the ground holds heat by the thermal inertia of its dust, and what a year has stored is handed back. Checked against Diviner's Moon (Williams et al. 2017).",
+        |v, p| {
+            let cs = &crate::settings();
+            let c: Conditions = read(v, 0, "conditions")?;
+            let d = crate::airless::ground_day(cs, &c, p[0], p[1], p[2])?;
+            Ok(vec![
+                Val::from_serde(&d)?,
+                Val::Number(d.hottest_k()),
+                Val::Number(d.coldest_k()),
+                Val::Number(d.mean_k()),
+            ])
+        },
+    );
+    day.decl.params = vec![
+        param(
+            "latitude",
+            0.0,
+            (-90.0, 90.0),
+            "degrees north of the equator (south is negative)",
+        ),
+        param(
+            "longitude",
+            0.0,
+            (-180.0, 180.0),
+            "degrees east of the point under the star; it matters only on a world that keeps one face to its star",
+        ),
+        param(
+            "time_of_year",
+            0.0,
+            (0.0, 1.0),
+            "how far through the year, 0 to 1, from the start of the northern spring",
+        ),
+    ];
+    all.push(day);
     all
 }
 
@@ -278,6 +329,10 @@ pub const PORT_SAYS: &[(&str, &str)] = &[
     ("climate.latitude_rain", "rain and snow at one latitude, as a depth of the world's own liquid in a given time"),
     ("climate.latitude_evaporation", "what dries off at one latitude, as a depth of the world's own liquid in a given time"),
     ("climate.latitude_cloud", "the share of the sky under cloud at one latitude, 0 to 1"),
+    ("climate.ground_day", "bare ground through one day, 48 entries from local midnight: its temperature (K) and the sunlight on it (W/m²)"),
+    ("climate.ground_hottest_temperature", "the ground's temperature at the hottest hour of the day"),
+    ("climate.ground_coldest_temperature", "the ground's temperature at the coldest hour of the day"),
+    ("climate.ground_mean_temperature", "the ground's temperature averaged over the day and night"),
     ("climate.latitude_wind_speed", "the mean wind speed ten metres above the ground at one latitude"),
 ];
 

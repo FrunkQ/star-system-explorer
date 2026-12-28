@@ -547,7 +547,7 @@ impl crate::Kernel {
     ) -> Result<Response, Response> {
         let (mut open, c) = match &world {
             Some(w) => {
-                let (o, c) = self.open_ground(w)?;
+                let (o, c) = self.open_ground(w, latitude_deg.unwrap_or(0.0))?;
                 (o, Some(c))
             }
             None => (OpenGround::default(), None),
@@ -711,6 +711,7 @@ impl crate::Kernel {
     fn open_ground(
         &mut self,
         world: &str,
+        latitude_deg: f64,
     ) -> Result<(OpenGround, sse_climate::Conditions), Response> {
         let system = world
             .parse()
@@ -736,9 +737,19 @@ impl crate::Kernel {
         );
         let day_s = c.solar_day_hours() * 3600.0;
         let airless = c.pressure_bar <= 0.0;
+        // Bare ground's own mean through its days and its year; nobody has
+        // said where a base stands on a world that keeps one face to its star.
+        let temperature_k = if day_s.is_finite() && crate::star_weather::bare(&c) {
+            let cs = sse_climate::settings();
+            sse_climate::airless::ground_year(&cs, &c, latitude_deg, 0.0)
+                .map_err(|e| err("no_ground_day", e))?
+                .mean_k
+        } else {
+            c.t_surface_k
+        };
         let open = OpenGround {
             pressure_pa: Some(c.pressure_bar * 1e5),
-            temperature_k: Some(c.t_surface_k),
+            temperature_k: Some(temperature_k),
             dose_sv_s,
             insolation_w_m2: Some(c.flux_w_m2),
             solar_day_s: day_s.is_finite().then_some(day_s),

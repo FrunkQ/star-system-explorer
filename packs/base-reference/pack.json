@@ -13031,7 +13031,177 @@
        "unit": "1",
        "src": "fudge-register",
        "check": "authored"
-      }
+      },
+      "absorption": [
+       {
+        "id": "co2.pairs-with-h2",
+        "kind": "pair",
+        "partner": "h2",
+        "averaged": "bands",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m5",
+         "v": [
+          [
+           0.0,
+           1.53e-56,
+           1.06e-54,
+           1.28e-53,
+           1.15e-53,
+           9.08e-54,
+           9.17e-54,
+           2.91e-54,
+           6.36e-54,
+           6.96e-54
+          ],
+          [
+           0.0,
+           2.68e-56,
+           1.08e-54,
+           1.22e-53,
+           1.11e-53,
+           8.46e-54,
+           8.53e-54,
+           2.75e-54,
+           5.97e-54,
+           6.5e-54
+          ],
+          [
+           0.0,
+           1.62e-55,
+           1.43e-54,
+           6.27e-54,
+           7.91e-54,
+           2.76e-54,
+           2.48e-54,
+           1.26e-54,
+           2.32e-54,
+           2.14e-54
+          ],
+          [
+           0.0,
+           4.35e-55,
+           2.56e-54,
+           4.4e-54,
+           5.74e-54,
+           1.69e-54,
+           1.17e-54,
+           8.15e-55,
+           1.44e-54,
+           1.16e-54
+          ]
+         ]
+        },
+        "at_k": [
+         50.0,
+         110.0,
+         220.0,
+         400.0
+        ],
+        "valid_k": [
+         50.0,
+         400.0
+        ],
+        "src": "hitran-cia",
+        "check": "verified",
+        "note": "ten bands of HITRAN's collision-induced absorption (scripts/pair_rows.py)"
+       },
+       {
+        "id": "co2.pairs-with-ch4",
+        "kind": "pair",
+        "partner": "ch4",
+        "averaged": "bands",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m5",
+         "v": [
+          [
+           0.0,
+           0.0,
+           0.0,
+           1.5e-54,
+           2.49e-54,
+           3.25e-54,
+           5.74e-54,
+           1.22e-53,
+           1.82e-53,
+           2.42e-53
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           1.39e-54,
+           2.33e-54,
+           3.08e-54,
+           5.42e-54,
+           1.14e-53,
+           1.69e-53,
+           2.25e-53
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           3.78e-55,
+           8.73e-55,
+           1.53e-54,
+           2.47e-54,
+           3.75e-54,
+           4.41e-54,
+           6.96e-54
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           2.09e-55,
+           7.96e-55,
+           1.32e-54,
+           1.82e-54,
+           2e-54,
+           2.43e-54,
+           4.16e-54
+          ]
+         ]
+        },
+        "at_k": [
+         50.0,
+         110.0,
+         220.0,
+         400.0
+        ],
+        "valid_k": [
+         50.0,
+         400.0
+        ],
+        "src": "hitran-cia",
+        "check": "verified",
+        "note": "ten bands of HITRAN's collision-induced absorption (scripts/pair_rows.py)"
+       }
+      ]
      },
      "chemical": {
       "states": {
@@ -13062,6 +13232,24 @@
          "src": "dick2019",
          "at_k": 298.15
         }
+       }
+      },
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -8.55445,
+        4.01195,
+        9.52345
+       ],
+       "valid_k": [
+        274.19,
+        642.66
+       ],
+       "src": "fernandez2003",
+       "most_share": 0.045,
+       "most_share_src": "duan2003",
+       "evidence": {
+        "grade": "measured"
        }
       }
      },
@@ -13591,6 +13779,90 @@
         ],
         "src": "karkoschka1994",
         "note": "The methane bands that colour Uranus and Neptune and darken the giants in the red, measured from the giants' own spectra at their temperatures (125 to 128 K). Sampled every 5 nm from a 1 nm table, so narrow band edges are smoothed; near-zero values are the table's floor."
+       },
+       {
+        "id": "ch4.pairs-with-ch4",
+        "kind": "pair",
+        "partner": "ch4",
+        "averaged": "bands",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m5",
+         "v": [
+          [
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           1.13e-56,
+           4.02e-55,
+           4.6e-54,
+           1.78e-53,
+           1.36e-53
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           3.84e-57,
+           7.06e-56,
+           5.35e-55,
+           2.12e-54,
+           3.17e-54,
+           1.41e-54
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           4.92e-57,
+           6.61e-56,
+           3.2e-55,
+           8.84e-55,
+           1.43e-54,
+           1.18e-54,
+           3.9e-55
+          ],
+          [
+           0.0,
+           0.0,
+           4.3e-57,
+           1.1e-55,
+           4.67e-55,
+           9.55e-55,
+           1.33e-54,
+           1.26e-54,
+           7.47e-55,
+           1.96e-55
+          ]
+         ]
+        },
+        "at_k": [
+         50.0,
+         110.0,
+         220.0,
+         400.0
+        ],
+        "valid_k": [
+         50.0,
+         400.0
+        ],
+        "src": "hitran-cia",
+        "check": "verified",
+        "note": "ten bands of HITRAN's collision-induced absorption (scripts/pair_rows.py)"
        }
       ],
       "n_solid": {
@@ -13637,6 +13909,22 @@
          "src": "dick2019",
          "at_k": 298.15
         }
+       }
+      },
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -10.44708,
+        4.66491,
+        12.12986
+       ],
+       "valid_k": [
+        275.46,
+        633.11
+       ],
+       "src": "fernandez2003",
+       "evidence": {
+        "grade": "measured"
        }
       }
      },
@@ -13904,7 +14192,170 @@
        "unit": "1",
        "src": "fudge-register",
        "check": "authored"
-      }
+      },
+      "absorption": [
+       {
+        "id": "nh3.lines",
+        "kind": "lines",
+        "averaged": "bands",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m2",
+         "v": [
+          [
+           1.67e-25,
+           9.45e-25,
+           4.1e-24,
+           9.77e-28,
+           1.62e-29,
+           1.29e-31,
+           1.77e-31,
+           4.16e-27,
+           3.71e-24,
+           2.34e-23
+          ],
+          [
+           2.27e-25,
+           1.47e-24,
+           5.95e-24,
+           8.64e-26,
+           1.18e-26,
+           1.38e-27,
+           2.22e-27,
+           4.41e-25,
+           9.88e-24,
+           1.28e-23
+          ],
+          [
+           2.01e-25,
+           1.56e-24,
+           5.93e-24,
+           3.12e-25,
+           6.45e-26,
+           1.75e-26,
+           3.31e-26,
+           1.5e-24,
+           1.18e-23,
+           8.16e-24
+          ],
+          [
+           1.67e-25,
+           1.58e-24,
+           5.57e-24,
+           7.29e-25,
+           2.06e-25,
+           1.02e-25,
+           2.11e-25,
+           3.31e-24,
+           1.18e-23,
+           4.93e-24
+          ],
+          [
+           1.18e-25,
+           1.51e-24,
+           4.65e-24,
+           1.52e-24,
+           6.38e-25,
+           5.41e-25,
+           1.18e-24,
+           6.13e-24,
+           9.09e-24,
+           2.13e-24
+          ]
+         ]
+        },
+        "width": {
+         "unit": "Pa^-1",
+         "v": [
+          [
+           2.85e-08,
+           1.15e-08,
+           2.94e-07,
+           1.78e-07,
+           9.43e-07,
+           6.75e-07,
+           2.14e-06,
+           2.24e-07,
+           1.48e-06,
+           6.89e-07
+          ],
+          [
+           1.69e-08,
+           5.74e-08,
+           1.15e-06,
+           1.52e-06,
+           2.02e-06,
+           3e-06,
+           3.5e-06,
+           1.44e-06,
+           2.93e-06,
+           3.61e-07
+          ],
+          [
+           1.72e-08,
+           1.86e-07,
+           1.38e-06,
+           2.75e-06,
+           2.45e-06,
+           4.71e-06,
+           4.56e-06,
+           2.78e-06,
+           2.82e-06,
+           3.62e-07
+          ],
+          [
+           2.25e-08,
+           5.17e-07,
+           1.6e-06,
+           4.08e-06,
+           2.67e-06,
+           5.67e-06,
+           5.32e-06,
+           4.33e-06,
+           2.78e-06,
+           4.72e-07
+          ],
+          [
+           3.11e-08,
+           1.62e-06,
+           1.87e-06,
+           6.07e-06,
+           2.62e-06,
+           5.52e-06,
+           6.05e-06,
+           5.91e-06,
+           2.88e-06,
+           7.97e-07
+          ]
+         ]
+        },
+        "at_k": [
+         110.0,
+         220.0,
+         300.0,
+         400.0,
+         600.0
+        ],
+        "valid_k": [
+         110.0,
+         500.0
+        ],
+        "src": "hitran-2024",
+        "check": "verified",
+        "note": "two numbers for each of ten bands, from HITRAN's lines (scripts/line_rows.py); uncertain past 500 K, where hot lines are missing"
+       }
+      ]
      },
      "chemical": {
       "states": {
@@ -13916,6 +14367,20 @@
          "check": "unverified",
          "at_k": 298.15
         }
+       }
+      },
+      "henry_in_water": {
+       "form": "cool",
+       "pa": 93800.0,
+       "at_k": 298.15,
+       "warmth_k": 4200.0,
+       "valid_k": [
+        273.15,
+        373.15
+       ],
+       "src": "sander2015",
+       "evidence": {
+        "grade": "measured"
        }
       }
      },
@@ -14218,6 +14683,260 @@
        "at_place": "nitrogen ice, visible",
        "note": "real index of nitrogen ice in the visible, held constant through the near infrared in the SSHADE optical constants"
       },
+      "absorption": [
+       {
+        "id": "n2.pairs-with-n2",
+        "kind": "pair",
+        "partner": "n2",
+        "averaged": "bands",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m5",
+         "v": [
+          [
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           1.47e-58,
+           1.97e-57,
+           1.71e-56,
+           1.63e-55,
+           1.68e-54
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           2.88e-58,
+           3.67e-57,
+           2.14e-56,
+           1.72e-55,
+           1.11e-54
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           2.43e-58,
+           3.37e-57,
+           1.24e-56,
+           4.04e-56,
+           2.98e-55,
+           5.79e-55
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           1.33e-58,
+           5.34e-57,
+           1.33e-56,
+           2.95e-56,
+           1.06e-55,
+           4.26e-55,
+           2.87e-55
+          ]
+         ]
+        },
+        "at_k": [
+         50.0,
+         110.0,
+         220.0,
+         400.0
+        ],
+        "valid_k": [
+         50.0,
+         400.0
+        ],
+        "src": "hitran-cia",
+        "check": "verified",
+        "note": "ten bands of HITRAN's collision-induced absorption (scripts/pair_rows.py)"
+       },
+       {
+        "id": "n2.pairs-with-ch4",
+        "kind": "pair",
+        "partner": "ch4",
+        "averaged": "bands",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m5",
+         "v": [
+          [
+           0.0,
+           0.0,
+           1.14e-57,
+           1.75e-56,
+           5.78e-56,
+           1.85e-55,
+           6.26e-55,
+           1.95e-54,
+           3.57e-54,
+           6.31e-54
+          ],
+          [
+           0.0,
+           0.0,
+           1.66e-58,
+           9.72e-57,
+           4.21e-56,
+           1.57e-55,
+           5.21e-55,
+           1.31e-54,
+           1.99e-54,
+           3.24e-54
+          ],
+          [
+           0.0,
+           0.0,
+           1.42e-58,
+           2.91e-56,
+           1.2e-55,
+           3.27e-55,
+           6.89e-55,
+           9.88e-55,
+           1.39e-54,
+           1.37e-54
+          ],
+          [
+           0.0,
+           0.0,
+           4.6e-58,
+           1.31e-55,
+           3.46e-55,
+           6.04e-55,
+           7.96e-55,
+           9.09e-55,
+           1.26e-54,
+           6.53e-55
+          ]
+         ]
+        },
+        "at_k": [
+         50.0,
+         110.0,
+         220.0,
+         400.0
+        ],
+        "valid_k": [
+         50.0,
+         400.0
+        ],
+        "src": "hitran-cia",
+        "check": "verified",
+        "note": "ten bands of HITRAN's collision-induced absorption (scripts/pair_rows.py)"
+       },
+       {
+        "id": "n2.pairs-with-h2",
+        "kind": "pair",
+        "partner": "h2",
+        "averaged": "bands",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m5",
+         "v": [
+          [
+           0.0,
+           0.0,
+           2.75e-56,
+           9.38e-55,
+           7.96e-55,
+           2.05e-54,
+           4.74e-54,
+           1.52e-55,
+           3.25e-55,
+           7.93e-55
+          ],
+          [
+           0.0,
+           2.23e-57,
+           1.42e-55,
+           1.49e-54,
+           2.05e-54,
+           8.02e-55,
+           1.79e-54,
+           2.33e-55,
+           3.41e-55,
+           4.71e-55
+          ],
+          [
+           0.0,
+           4.61e-56,
+           4.04e-55,
+           1.43e-54,
+           2.25e-54,
+           6.2e-55,
+           7.78e-55,
+           2.97e-55,
+           3.6e-55,
+           2.66e-55
+          ],
+          [
+           4.82e-58,
+           1.7e-55,
+           7.74e-55,
+           1.23e-54,
+           1.57e-54,
+           5.46e-55,
+           4.43e-55,
+           3.2e-55,
+           3.11e-55,
+           1.44e-55
+          ]
+         ]
+        },
+        "at_k": [
+         50.0,
+         110.0,
+         220.0,
+         400.0
+        ],
+        "valid_k": [
+         50.0,
+         400.0
+        ],
+        "src": "hitran-cia",
+        "check": "verified",
+        "note": "ten bands of HITRAN's collision-induced absorption (scripts/pair_rows.py)"
+       }
+      ],
       "polarisability": {
        "v": 1.71e-30,
        "unit": "m3",
@@ -14240,6 +14959,22 @@
          "src": "convention",
          "at_k": 298.15
         }
+       }
+      },
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -9.67578,
+        4.72162,
+        11.70585
+       ],
+       "valid_k": [
+        278.12,
+        636.46
+       ],
+       "src": "fernandez2003",
+       "evidence": {
+        "grade": "measured"
        }
       }
      },
@@ -14406,6 +15141,22 @@
          "src": "dick2019",
          "at_k": 298.15
         }
+       }
+      },
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -9.44833,
+        4.43822,
+        11.42005
+       ],
+       "valid_k": [
+        274.15,
+        616.52
+       ],
+       "src": "fernandez2003",
+       "evidence": {
+        "grade": "measured"
        }
       }
      },
@@ -14692,6 +15443,24 @@
        "unit": "m3",
        "src": "nist-cccbdb",
        "note": "1.664 cubic angstroms, static, experimental"
+      }
+     },
+     "chemical": {
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -8.40954,
+        4.29587,
+        10.52779
+       ],
+       "valid_k": [
+        273.19,
+        568.36
+       ],
+       "src": "fernandez2003",
+       "evidence": {
+        "grade": "measured"
+       }
       }
      }
     },
@@ -15722,6 +16491,174 @@
         ],
         "src": "abel2012",
         "note": "Hydrogen molecules take light while helium atoms bump into them, red light far more than blue. It grows with both densities, so it counts in the crowded air of cool stars and hardly at all in thin air. Between two temperatures below about 1500 K the straight line used can be well off where the light taken is least; from 2000 K it is within about 6% on average. Hydrogen with hydrogen is not here: HITRAN's table of it stops at 1000 nm, redder than the eye sees."
+       },
+       {
+        "id": "h2.pairs-with-h2",
+        "kind": "pair",
+        "partner": "h2",
+        "averaged": "bands",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m5",
+         "v": [
+          [
+           7.38e-58,
+           6.49e-57,
+           4.32e-56,
+           2.94e-55,
+           2.76e-55,
+           6.52e-55,
+           7.54e-55,
+           1.84e-56,
+           8.55e-57,
+           1.14e-56
+          ],
+          [
+           1.8e-57,
+           1.8e-56,
+           1.12e-55,
+           5.55e-55,
+           5.52e-55,
+           3.22e-55,
+           3.7e-55,
+           5.64e-56,
+           2.92e-56,
+           2.45e-56
+          ],
+          [
+           3.2e-57,
+           5.19e-56,
+           2.35e-55,
+           6.08e-55,
+           6.45e-55,
+           2.72e-55,
+           2e-55,
+           7.06e-56,
+           3.87e-56,
+           2.04e-56
+          ],
+          [
+           8.01e-57,
+           1.4e-55,
+           4.17e-55,
+           5.67e-55,
+           5.18e-55,
+           2.49e-55,
+           1.41e-55,
+           6.99e-56,
+           3.77e-56,
+           1.41e-56
+          ]
+         ]
+        },
+        "at_k": [
+         50.0,
+         110.0,
+         220.0,
+         400.0
+        ],
+        "valid_k": [
+         50.0,
+         400.0
+        ],
+        "src": "hitran-cia",
+        "check": "verified",
+        "note": "ten bands of HITRAN's collision-induced absorption (scripts/pair_rows.py)"
+       },
+       {
+        "id": "h2.pairs-with-ch4",
+        "kind": "pair",
+        "partner": "ch4",
+        "averaged": "bands",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m5",
+         "v": [
+          [
+           0.0,
+           0.0,
+           9.08e-56,
+           1.95e-54,
+           1.89e-54,
+           4.41e-54,
+           1.09e-53,
+           7.35e-55,
+           9.5e-55,
+           5.62e-55
+          ],
+          [
+           0.0,
+           9.21e-57,
+           3.09e-55,
+           2.84e-54,
+           4.1e-54,
+           1.63e-54,
+           3.68e-54,
+           6.66e-55,
+           5.02e-55,
+           2.9e-55
+          ],
+          [
+           0.0,
+           9.18e-56,
+           7.71e-55,
+           2.65e-54,
+           4.32e-54,
+           1.24e-54,
+           1.61e-54,
+           5.56e-55,
+           3.27e-55,
+           1.68e-55
+          ],
+          [
+           1.78e-57,
+           3.35e-55,
+           1.5e-54,
+           2.39e-54,
+           3.1e-54,
+           1.15e-54,
+           8.74e-55,
+           4.29e-55,
+           2.34e-55,
+           1e-55
+          ]
+         ]
+        },
+        "at_k": [
+         50.0,
+         110.0,
+         220.0,
+         400.0
+        ],
+        "valid_k": [
+         50.0,
+         400.0
+        ],
+        "src": "hitran-cia",
+        "check": "verified",
+        "note": "ten bands of HITRAN's collision-induced absorption (scripts/pair_rows.py)"
        }
       ],
       "polarisability": {
@@ -15823,6 +16760,22 @@
          "barklem2016"
         ],
         "note": "hydrogen's levels summed here from its constants, spins of the nuclei divided out; within 0.5% of Barklem and Collet's printed values at 100, 5000 and 10000 K"
+       }
+      },
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -4.73284,
+        6.08954,
+        6.06066
+       ],
+       "valid_k": [
+        273.15,
+        636.09
+       ],
+       "src": "fernandez2003",
+       "evidence": {
+        "grade": "measured"
        }
       }
      },
@@ -16070,6 +17023,24 @@
        "unit": "Pa",
        "src": "ortizvega2023-helium",
        "check": "unverified"
+      }
+     },
+     "chemical": {
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -3.52839,
+        7.12983,
+        4.4777
+       ],
+       "valid_k": [
+        273.21,
+        553.18
+       ],
+       "src": "fernandez2003",
+       "evidence": {
+        "grade": "measured"
+       }
       }
      }
     },
@@ -16407,7 +17378,170 @@
        "src": "vandaele2009",
        "check": "unverified",
        "note": "absorbs below about 320 nm, its tail fading by 400 nm (a faint yellowing in very thick columns is left out)"
-      }
+      },
+      "absorption": [
+       {
+        "id": "so2.lines",
+        "kind": "lines",
+        "averaged": "bands",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m2",
+         "v": [
+          [
+           1.48e-27,
+           2.94e-24,
+           2.19e-29,
+           1.38e-28,
+           4.2e-24,
+           4.4e-25,
+           2.27e-31,
+           7.84e-32,
+           1.48e-28,
+           1.06e-24
+          ],
+          [
+           8.79e-27,
+           5e-24,
+           8.05e-28,
+           4.79e-27,
+           3.16e-24,
+           9.49e-25,
+           9.16e-30,
+           2.74e-29,
+           3.32e-27,
+           1.69e-24
+          ],
+          [
+           1.89e-26,
+           5.31e-24,
+           3.93e-27,
+           1.36e-26,
+           2.85e-24,
+           1.18e-24,
+           3.05e-29,
+           1.51e-28,
+           1.89e-26,
+           2.1e-24
+          ],
+          [
+           3.06e-26,
+           5.28e-24,
+           1.18e-26,
+           2.8e-26,
+           2.58e-24,
+           1.36e-24,
+           7.76e-29,
+           4.78e-28,
+           6.57e-26,
+           2.44e-24
+          ],
+          [
+           4.27e-26,
+           4.77e-24,
+           3.1e-26,
+           5.02e-26,
+           2.08e-24,
+           1.41e-24,
+           1.92e-28,
+           1.32e-27,
+           2.05e-25,
+           2.57e-24
+          ]
+         ]
+        },
+        "width": {
+         "unit": "Pa^-1",
+         "v": [
+          [
+           7.56e-09,
+           4.41e-08,
+           1.4e-08,
+           1.32e-08,
+           4.74e-07,
+           2.07e-08,
+           1.95e-07,
+           4.8e-07,
+           1.23e-06,
+           6.53e-07
+          ],
+          [
+           1.53e-08,
+           4.28e-08,
+           6.55e-08,
+           2.96e-08,
+           5.16e-06,
+           1.46e-07,
+           2.32e-06,
+           1.02e-06,
+           2.08e-06,
+           2.03e-05
+          ],
+          [
+           2.69e-08,
+           5.31e-08,
+           8.46e-08,
+           6.37e-08,
+           1.41e-05,
+           4.02e-07,
+           4.73e-06,
+           1.93e-06,
+           1.24e-06,
+           6.72e-05
+          ],
+          [
+           3.66e-08,
+           5.01e-08,
+           1.03e-07,
+           1.14e-07,
+           2.9e-05,
+           9.85e-07,
+           9.41e-06,
+           3.01e-06,
+           1.14e-06,
+           0.000147
+          ],
+          [
+           3.66e-08,
+           4.67e-08,
+           1.5e-07,
+           1.86e-07,
+           8.43e-05,
+           2.78e-06,
+           1.39e-05,
+           5.08e-06,
+           1.19e-06,
+           0.000224
+          ]
+         ]
+        },
+        "at_k": [
+         110.0,
+         220.0,
+         300.0,
+         400.0,
+         600.0
+        ],
+        "valid_k": [
+         110.0,
+         500.0
+        ],
+        "src": "hitran-2024",
+        "check": "verified",
+        "note": "two numbers for each of ten bands, from HITRAN's lines (scripts/line_rows.py); uncertain past 500 K, where hot lines are missing"
+       }
+      ]
      },
      "thermal": {
       "cp_ideal_gas": {
@@ -16461,6 +17595,22 @@
        "src": "nist-janaf-gases",
        "check": "unverified",
        "note": "ideal gas at 1 bar, JANAF table O-034; interpolate linearly in T, hold the end rows"
+      }
+     },
+     "chemical": {
+      "henry_in_water": {
+       "form": "cool",
+       "pa": 4250000.0,
+       "at_k": 298.15,
+       "warmth_k": 2900.0,
+       "valid_k": [
+        273.15,
+        373.15
+       ],
+       "src": "sander2015",
+       "evidence": {
+        "grade": "measured"
+       }
       }
      }
     },
@@ -16562,7 +17712,170 @@
        "unit": "1",
        "src": "fudge-register",
        "check": "authored"
-      }
+      },
+      "absorption": [
+       {
+        "id": "co.lines",
+        "kind": "lines",
+        "averaged": "bands",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m2",
+         "v": [
+          [
+           9.4e-26,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           8.78e-27
+          ],
+          [
+           6.34e-25,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           1.54e-29,
+           1.35e-26
+          ],
+          [
+           8.93e-25,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           1.17e-28,
+           1.68e-26
+          ],
+          [
+           1.04e-24,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           4.54e-28,
+           1.95e-26
+          ],
+          [
+           1.12e-24,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           3.1e-31,
+           1.68e-27,
+           2.05e-26
+          ]
+         ]
+        },
+        "width": {
+         "unit": "Pa^-1",
+         "v": [
+          [
+           1.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           2.74e-08
+          ],
+          [
+           6.55e-11,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           8.08e-10,
+           2.83e-07
+          ],
+          [
+           2.58e-10,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           1.55e-09,
+           3.86e-07
+          ],
+          [
+           4.45e-10,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           4.79e-09,
+           3.92e-07
+          ],
+          [
+           7.91e-10,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           0.0,
+           1.26e-09,
+           2.37e-08,
+           2.95e-07
+          ]
+         ]
+        },
+        "at_k": [
+         110.0,
+         220.0,
+         300.0,
+         400.0,
+         600.0
+        ],
+        "valid_k": [
+         110.0,
+         500.0
+        ],
+        "src": "hitran-2024",
+        "check": "verified",
+        "note": "two numbers for each of ten bands, from HITRAN's lines (scripts/line_rows.py); uncertain past 500 K, where hot lines are missing"
+       }
+      ]
      },
      "chemical": {
       "states": {
@@ -16579,6 +17892,22 @@
          "src": "dick2019",
          "at_k": 298.15
         }
+       }
+      },
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -10.52862,
+        5.13259,
+        12.01421
+       ],
+       "valid_k": [
+        278.15,
+        588.67
+       ],
+       "src": "fernandez2003",
+       "evidence": {
+        "grade": "measured"
        }
       }
      },
@@ -16736,7 +18065,170 @@
        "src": "wu1998",
        "check": "unverified",
        "note": "absorbs below about 260 nm only"
-      }
+      },
+      "absorption": [
+       {
+        "id": "h2s.lines",
+        "kind": "lines",
+        "averaged": "bands",
+        "lambda_nm": [
+         4545.45,
+         8000.0,
+         11428.6,
+         14814.8,
+         18181.8,
+         22222.2,
+         28571.4,
+         40000.0,
+         66666.7,
+         200000.0
+        ],
+        "k": {
+         "unit": "m2",
+         "v": [
+          [
+           8.49e-30,
+           1.32e-26,
+           2.98e-30,
+           0.0,
+           0.0,
+           7.63e-31,
+           2.65e-28,
+           1.84e-26,
+           8.9e-25,
+           5.89e-24
+          ],
+          [
+           2.76e-28,
+           1.52e-26,
+           1.07e-28,
+           2.01e-32,
+           4.16e-30,
+           3.65e-28,
+           9.32e-27,
+           1.36e-25,
+           1.97e-24,
+           5.04e-24
+          ],
+          [
+           6.46e-28,
+           1.5e-26,
+           3.14e-28,
+           5.63e-31,
+           7.03e-29,
+           2.27e-27,
+           2.83e-26,
+           2.91e-25,
+           2.58e-24,
+           4.04e-24
+          ],
+          [
+           1.13e-27,
+           1.49e-26,
+           6.76e-28,
+           6.55e-30,
+           4.96e-28,
+           8.35e-27,
+           6.71e-26,
+           5.44e-25,
+           3.03e-24,
+           3.01e-24
+          ],
+          [
+           2e-27,
+           1.57e-26,
+           1.44e-27,
+           7.26e-29,
+           3.06e-27,
+           2.96e-26,
+           1.85e-25,
+           1.09e-24,
+           3.18e-24,
+           1.78e-24
+          ]
+         ]
+        },
+        "width": {
+         "unit": "Pa^-1",
+         "v": [
+          [
+           1.0,
+           4.49e-08,
+           1.38e-09,
+           0.0,
+           0.0,
+           1.62e-07,
+           1.99e-07,
+           5.32e-07,
+           1.26e-06,
+           4.5e-06
+          ],
+          [
+           4.75e-11,
+           4.31e-08,
+           1.52e-08,
+           2.02e-07,
+           1.64e-07,
+           2.78e-07,
+           6.15e-07,
+           1.42e-06,
+           2.59e-06,
+           2.95e-06
+          ],
+          [
+           1.51e-09,
+           7.59e-08,
+           4.04e-08,
+           9.3e-08,
+           1.39e-07,
+           3.76e-07,
+           7.91e-07,
+           1.67e-06,
+           3.11e-06,
+           2.39e-06
+          ],
+          [
+           5.39e-09,
+           1.39e-07,
+           8.04e-08,
+           6.31e-08,
+           1.47e-07,
+           3.96e-07,
+           9.37e-07,
+           1.83e-06,
+           3.39e-06,
+           2.24e-06
+          ],
+          [
+           1.43e-08,
+           3.73e-07,
+           2.35e-07,
+           5.31e-08,
+           1.21e-07,
+           3.52e-07,
+           7.63e-07,
+           2.05e-06,
+           3.4e-06,
+           1.8e-06
+          ]
+         ]
+        },
+        "at_k": [
+         110.0,
+         220.0,
+         300.0,
+         400.0,
+         600.0
+        ],
+        "valid_k": [
+         110.0,
+         500.0
+        ],
+        "src": "hitran-2024",
+        "check": "verified",
+        "note": "two numbers for each of ten bands, from HITRAN's lines (scripts/line_rows.py); uncertain past 500 K, where hot lines are missing"
+       }
+      ]
      },
      "chemical": {
       "states": {
@@ -16753,6 +18245,22 @@
          "src": "dick2019",
          "at_k": 298.15
         }
+       }
+      },
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -4.51499,
+        5.23538,
+        4.42126
+       ],
+       "valid_k": [
+        273.15,
+        533.09
+       ],
+       "src": "fernandez2003",
+       "evidence": {
+        "grade": "measured"
        }
       }
      }
@@ -26134,6 +27642,12 @@
      "doi": "10.3389/feart.2019.00180"
     },
     {
+     "id": "duan2003",
+     "text": "Duan, Z. and Sun, R. 2003, An improved model calculating CO2 solubility in pure water and aqueous NaCl solutions from 273 to 533 K and from 0 to 2000 bar, Chem. Geol. 193, 257",
+     "status": "unverified",
+     "doi": "10.1016/S0009-2541(02)00263-2"
+    },
+    {
      "id": "dupont-kevlar2017",
      "text": "DuPont 2017, Kevlar aramid fiber technical guide, Table II-1: typical properties of Kevlar 29 and 49 yarns (Kevlar 49 straight-test yarn 3,000 MPa, resin-impregnated strand 3,600 MPa, density 1.44 g/cm3; typical values, not specifications)",
      "status": "verified",
@@ -26175,6 +27689,12 @@
      "status": "verified",
      "doi": "10.1002/2014JE004698",
      "url": "https://ui.adsabs.harvard.edu/abs/2014JGRE..119.2255F"
+    },
+    {
+     "id": "fernandez2003",
+     "text": "Fernández-Prini, R., Alvarez, J. L. and Harvey, A. H. 2003, Henry's constants and vapor-liquid distribution constants for gaseous solutes in H2O and D2O at high temperatures, J. Phys. Chem. Ref. Data 32, 903",
+     "status": "unverified",
+     "doi": "10.1063/1.1564818"
     },
     {
      "id": "fiberline-zylon",
@@ -26295,6 +27815,20 @@
      "text": "Hirth, G. and Kohlstedt, D. 2003, in Inside the Subduction Factory, AGU Geophysical Monograph 138, 83: rheology of the upper mantle and the mantle wedge (creep laws, water weakening)",
      "status": "unverified",
      "doi": "10.1029/138GM06"
+    },
+    {
+     "id": "hitran-2024",
+     "text": "Gordon, I. E. et al. 2026, The HITRAN2024 molecular spectroscopic database, JQSRT 353, 109807: lines of the commonest NH3, CO, SO2 and H2S up to 2,700 cm-1, read 28 Dec 2026",
+     "status": "verified",
+     "doi": "10.1016/j.jqsrt.2026.109807",
+     "url": "https://hitran.org/lbl/"
+    },
+    {
+     "id": "hitran-cia",
+     "text": "Karman, T. et al. 2019, Update of the HITRAN collision-induced absorption section, Icarus 328, 160: N2-N2 (2021 file), N2-CH4, N2-H2, CO2-H2, CO2-CH4 (2024), H2-CH4 (2011) and H2-H2 (2018, equilibrium hydrogen), CH4-CH4 (2011), read 27 Dec 2026",
+     "status": "verified",
+     "doi": "10.1016/j.icarus.2019.02.034",
+     "url": "https://hitran.org/cia/"
     },
     {
      "id": "huber1979",
@@ -27065,6 +28599,12 @@
      "text": "Salzmann, C. G. 2019, J. Chem. Phys. 150, 060901: advances in the experimental exploration of water's phase diagram (ices XVI and XVII, amorphous ices, hydrogen order)",
      "status": "verified",
      "doi": "10.1063/1.5085163"
+    },
+    {
+     "id": "sander2015",
+     "text": "Sander, R. 2015, Compilation of Henry's law constants (version 4.0) for water as solvent, Atmos. Chem. Phys. 15, 4399",
+     "status": "unverified",
+     "doi": "10.5194/acp-15-4399-2015"
     },
     {
      "id": "sanzrequena2019",
