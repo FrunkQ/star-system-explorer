@@ -36,6 +36,8 @@ import { createWindow, type WindowFrame } from "./gpu-window.ts";
 import { createAirTables, tableUv, type AirTable } from "./air-tables.ts";
 import { castShadows, createSunShadow } from "./gpu-shadow.ts";
 import { GROUND_MARCH, type GroundClipmap } from "./ground-clipmap.ts";
+import type { Library } from "./materials/library.ts";
+import { createLaunch, type LaunchFrame, type LaunchOnGround } from "./gpu-launch.ts";
 import { frothToDraw, MAX_TRAINS, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
 import { Discard, Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalize, normalWorld, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4, acos, atan, clamp, sign, texture, varying, cubeTexture } from "three/tsl";
 import { createLampNodes } from "./gpu-lights.ts";
@@ -299,6 +301,9 @@ export interface SurfaceGpu {
   setLander(l: LanderPose | null): void;
   /** What else is built here (GC1, ground-built.ts): bases, pads, parked ships and wrecks, each as it stands on the drawn ground. */
   setBuilt: BuiltOnGround["set"];
+  /** A rocket and its pad (LP3), each piece a thing of its own; null: none. Posed and burning by `launchFrame`. */
+  setLaunch(things: Parameters<LaunchOnGround["set"]>[0] | null, lamp?: Parameters<LaunchOnGround["set"]>[1], soil?: [number, number, number] | null, library?: Library | null): void;
+  launchFrame(f: LaunchFrame | null): void;
   /** The lander's lamps in the site's frame (metres), so the page can light the ground from them (lights.ts). */
   landerLamps(): [number, number, number][];
   /** The lander's base, where its flame comes out (surface-lander.ts). */
@@ -954,6 +959,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       return vec4(weather.through(sky.add(glint), look, length(positionWorld)).mul(uExp), back);
     })(),
   };
+  // Light goes far into a cloud and out again: its lit side turns slowly to its dark one, and a flame behind it shows.
+  hullPaint.cloud = (alb, n, hides) => {
+    const p = positionWorld;
+    const round = max(dot(n, uSun).mul(0.55).add(0.45), 0.06);
+    const lit = alb.mul(sunLightOn(uSun).mul(round).add(skyLightOn(normalize(n.add(vec3(0, 0, 0.7))))).add(bounce(p, n)).add(lamps.lightOn(n, p)).add(lamps.lightOn(n.negate(), p).mul(0.45))).div(Math.PI);
+    return vec4(weather.through(lit, normalize(p), length(p)).mul(uExp), hides);
+  };
   const lander = createLander(hullPaint);
   site.add(lander.group);
   castShadows(lander.group);
@@ -961,6 +973,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const builtHere = createBuilt(hullPaint);
   site.add(builtHere.group);
   let builtN = 0;
+  // A rocket on its pad or leaving it (LP3), made when one is first asked for.
+  let launch: LaunchOnGround | null = null;
+  let launchKey = "";
   const pane = createWindow(uWireInk, uWireGround);
   scene.add(pane.mesh);
 
@@ -1107,6 +1122,22 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       builtHere.set(things, lamp, soil, library);
       castShadows(builtHere.group);
       builtN++;
+    },
+    setLaunch(things, lamp, soil, library) {
+      if (!things) {
+        if (launch) site.remove(launch.group), launch.dispose(), (launch = null);
+        launchKey = "";
+        return;
+      }
+      if (!launch) site.add((launch = createLaunch(hullPaint)).group);
+      launch.set(things, lamp!, soil, library);
+      castShadows(launch.group);
+      builtN++;
+    },
+    launchFrame(f) {
+      launch?.frame(f);
+      // Shadows follow what has moved a hand's breadth.
+      launchKey = f ? f.stands.map((s) => `${s.origin.map((v) => Math.round(v * 10))},${s.axes[0].map((v) => Math.round(v * 500))},${s.axes[1].map((v) => Math.round(v * 500))}`).join("|") : "";
     },
     landerBase() {
       return lander.base();
@@ -1425,6 +1456,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const wire = { look: f.wire ?? "lines", ...(f.wire_detail !== undefined ? { detail: f.wire_detail } : {}) } as const;
       lander.place(asked.eye, f.look, f.lamp_time_s ?? null, !!f.window, wire);
       builtHere.place(asked.eye, f.look, f.lamp_time_s ?? null, wire);
+      launch?.place(asked.eye, f.look, f.lamp_time_s ?? null, wire);
       if (ground && groundMap) {
         groundLast = ground.place(groundMap, { look: f.look, ...(f.wire ? { wire: f.wire } : {}), ...(f.wire_detail !== undefined ? { wire_detail: f.wire_detail } : {}), eye: asked.eye, sun: asked.sun, sun_radius: f.sun_radius, radius_m: f.radius_m });
         ground.group.visible = f.look !== "3d";
@@ -1446,7 +1478,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       if (isTrue) {
         castShadows(lander.group);
         const under = groundMap && ground ? groundMap.heightAt(f.eye[0], f.eye[1]) : Number.NaN;
-        shadow.update(renderer, scene, f.eye, f.sun, f.sun_radius, `${groundLast?.rocks ?? 0}|${groundLast?.rocks_version ?? 0}|${groundLast?.standing ?? 0}|${groundLast?.plants.version ?? 0}|${landerKey}|${builtN}`, Number.isFinite(under) ? under : undefined);
+        shadow.update(renderer, scene, f.eye, f.sun, f.sun_radius, `${groundLast?.rocks ?? 0}|${groundLast?.rocks_version ?? 0}|${groundLast?.standing ?? 0}|${groundLast?.plants.version ?? 0}|${landerKey}|${builtN}|${launchKey}`, Number.isFinite(under) ? under : undefined);
       }
       // True through the shared finish (VP1): half-float light, the eye's glare (the sun's disc and glint bloom by
       // the CIE curve), PBR Neutral and dither; the exposure is already in the materials (`uExp`).
@@ -1471,6 +1503,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       dropAll();
       lander.dispose();
       builtHere.dispose();
+      launch?.dispose();
       pane.dispose();
       shadow.dispose();
       dome.geometry.dispose();

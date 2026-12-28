@@ -316,3 +316,73 @@ fn ground_figures_give_the_thrust_with_no_air() {
     let wide = lit(&s.ascent, &e).vacuum_n / 6.86e6;
     assert!(wide > 1.2 && wide < 1.4, "{wide}");
 }
+
+/// A stage's own flight starts from how the climb was moving as it let go.
+#[test]
+fn a_dropped_stage_says_how_it_was_moving_and_what_it_weighed() {
+    let s = settings();
+    let v = apollo_11();
+    let a = ascend(&s.ascent, &cape(), &v, Some(189_000.0)).unwrap();
+    let first = &a.dropped[0];
+    let g = &first.let_go;
+    near("empty", g.mass_kg, v.stages[0].dry_kg, 1.0);
+    near("nothing kept", g.propellant_kg, 0.0, 1e-9);
+    // The climb's own lines before and after it hold the same moment.
+    let k = a.telemetry.iter().position(|x| x.t >= first.t).unwrap();
+    let (b, c) = (&a.telemetry[k - 1], &a.telemetry[k]);
+    let f = (first.t - b.t) / (c.t - b.t);
+    let mix = |x: f64, y: f64| x + f * (y - x);
+    near(
+        "height",
+        g.altitude_m,
+        mix(b.altitude_m, c.altitude_m),
+        200.0,
+    );
+    near(
+        "way",
+        g.downrange_km,
+        mix(b.downrange_km, c.downrange_km),
+        0.5,
+    );
+    near(
+        "up",
+        g.vertical_m_s,
+        mix(b.vertical_m_s, c.vertical_m_s),
+        20.0,
+    );
+    let speed = m::hypot(g.level_m_s, g.vertical_m_s);
+    near("speed", speed, b.speed_m_s.max(c.speed_m_s), 40.0);
+    // The track begins there too.
+    near("track", first.track[0][1], g.altitude_m, 1e-6);
+}
+
+/// A stage that means to fly home stops with that much aboard, and the rest of
+/// the rocket pays for it.
+#[test]
+fn a_stage_keeps_propellant_back_and_the_load_pays_for_it() {
+    let s = settings();
+    let fly = |v: &Rocket| ascend(&s.ascent, &cape(), v, Some(189_000.0)).unwrap();
+    let plain = fly(&apollo_11());
+    let mut v = apollo_11();
+    v.stages[0].keep_kg = 150_000.0;
+    let kept = fly(&v);
+    let g = &kept.dropped[0].let_go;
+    near("kept", g.propellant_kg, 150_000.0, 1.0);
+    near("falls", g.mass_kg, v.stages[0].dry_kg + 150_000.0, 1.0);
+    // It stops sooner and slower.
+    assert!(kept.dropped[0].t < plain.dropped[0].t - 5.0);
+    assert!(g.level_m_s < plain.dropped[0].let_go.level_m_s - 100.0);
+    let (a, b) = (&plain.outcome, &kept.outcome);
+    assert!(b.propellant_left_kg < a.propellant_left_kg - 5000.0 || b.result != "orbit");
+    // Everything aboard at the start is burned, left or let go.
+    let all: f64 = v.stages.iter().map(|x| x.propellant_kg).sum();
+    near(
+        "all",
+        b.propellant_used_kg + b.propellant_left_kg + g.propellant_kg,
+        all,
+        1.0,
+    );
+    // More than it has is refused.
+    v.stages[0].keep_kg = 1.0e9;
+    assert!(v.check().is_err());
+}
