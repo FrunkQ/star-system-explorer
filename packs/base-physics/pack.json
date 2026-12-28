@@ -959,11 +959,11 @@
         "publishes": [
           {
             "from": "g.g",
-            "kind": "body.surface_gravity"
+            "kind": "built.ground_gravity"
           },
           {
             "from": "esc.v_esc",
-            "kind": "body.escape_velocity"
+            "kind": "built.leave_speed"
           }
         ],
         "starts": [
@@ -972,15 +972,15 @@
         "tests": [
           {
             "expect": {
-              "body.escape_velocity": {
-                "tol": 0.0409,
-                "unit": "m_s",
-                "value": 40.85
-              },
-              "body.surface_gravity": {
+              "built.ground_gravity": {
                 "tol": 0.0000104,
                 "unit": "m_s2",
                 "value": 0.010429
+              },
+              "built.leave_speed": {
+                "tol": 0.0409,
+                "unit": "m_s",
+                "value": 40.85
               }
             },
             "inputs": {
@@ -91059,6 +91059,34 @@
           0
         ],
         "id": "built.glow_inside",
+        "range": null
+      },
+      {
+        "description": "pull at the ground of a built world",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.ground_gravity",
+        "range": null
+      },
+      {
+        "description": "speed that leaves a built world for good",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "built.leave_speed",
         "range": null
       },
       {

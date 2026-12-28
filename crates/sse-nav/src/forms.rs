@@ -1107,7 +1107,7 @@ fn own_pull(out: &mut Built, w: &Work, mass: f64, r: f64) {
         w.h,
         w.at,
         "sse-nav.built-globe",
-        ["body.surface_gravity", "body.escape_velocity"],
+        ["built.ground_gravity", "built.leave_speed"],
         &[("mass", mass), ("radius", r)],
     );
     if let Some(g) = g {

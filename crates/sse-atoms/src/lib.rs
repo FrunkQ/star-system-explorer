@@ -2054,18 +2054,41 @@ pub fn units() -> Vec<sse_core::quantity::Unit> {
     ]
 }
 
-/// Quantity kinds for the base-physics pack, from the atoms' port kinds.
+/// Kinds no port has: what a flow publishes a shared block's answer as, where
+/// another flow already publishes the port's own kind.
+const PUBLISHED_AS: [(&str, Dimension, &str); 2] = [
+    (
+        "built.ground_gravity",
+        Dimension::ACCELERATION,
+        "pull at the ground of a built world",
+    ),
+    (
+        "built.leave_speed",
+        Dimension::VELOCITY,
+        "speed that leaves a built world for good",
+    ),
+];
+
+/// Quantity kinds for the base-physics pack, from the atoms' port kinds and
+/// [`PUBLISHED_AS`].
 pub fn kinds() -> BTreeMap<String, QuantityKind> {
     let desc: BTreeMap<&str, &str> = KIND_DESCRIPTIONS.iter().copied().collect();
-    let mut out: BTreeMap<String, QuantityKind> = BTreeMap::new();
+    let kind = |id: &str, dim, description: &str| QuantityKind {
+        id: id.to_string(),
+        dim,
+        range: range_of(id, dim),
+        description: description.to_string(),
+    };
+    let mut out: BTreeMap<String, QuantityKind> = PUBLISHED_AS
+        .iter()
+        .map(|(id, dim, words)| (id.to_string(), kind(id, *dim, words)))
+        .collect();
     let reg = registry();
     for d in reg.decls() {
         for p in d.inputs.iter().chain(d.outputs.iter()) {
-            out.entry(p.kind.clone()).or_insert_with(|| QuantityKind {
-                id: p.kind.clone(),
-                dim: p.dim,
-                range: range_of(&p.kind, p.dim),
-                description: desc.get(p.kind.as_str()).unwrap_or(&"").to_string(),
+            out.entry(p.kind.clone()).or_insert_with(|| {
+                let words = desc.get(p.kind.as_str()).unwrap_or(&"");
+                kind(&p.kind, p.dim, words)
             });
         }
     }

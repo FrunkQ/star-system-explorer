@@ -485,8 +485,8 @@ impl Read {
                     format!("{}: not a form that pushes a star", t.form),
                 ));
             }
-            let mut runs = runs_of(t.runs.as_ref())
-                .map_err(|e| err("bad_engine", format!("runs: {e}")))?;
+            let mut runs =
+                runs_of(t.runs.as_ref()).map_err(|e| err("bad_engine", format!("runs: {e}")))?;
             runs.from_s = Some(runs.from_s.unwrap_or(ask.now_s));
             let (name, mut settings) = kind(&t.form);
             settings.extend(t.settings.clone());

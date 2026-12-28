@@ -44,6 +44,14 @@ The galaxy's own line ends on its last whole ten-million-year step, up to one st
 universe date on a star's path must go through `cosmos::galaxy_now_s` (or the `now` `with_stars` gives), never
 `now_gyr`: the first cut started every engine 2 million years late.
 
+## One record with MG1
+An engine is one of the megastructures' forms (`sse_nav::forms`), read here through the kernel's `form_of` and its `Runs`.
+The ships pack gives its name, settings and starting figures, so the shape and the push read the same ones (a test
+compares the panel's). It is built and changed through `put-form.ts`. An engine round a companion star is left out: how a
+pair pull each other along is not worked out.
+
 ## Left
+A form with no first date is said to have always run, while an engine starts at the present. The mirror's cap is drawn
+over the star's pole, not where it is aimed.
 Fudge rows SX1. The mirror's shade on the worlds it crosses belongs to the megastructures' light work;
 `open_side_brightening` is worked here for it.

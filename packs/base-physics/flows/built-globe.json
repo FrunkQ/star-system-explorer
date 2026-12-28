@@ -46,11 +46,11 @@
   ],
   "publishes": [
     {
-      "kind": "body.surface_gravity",
+      "kind": "built.ground_gravity",
       "from": "g.g"
     },
     {
-      "kind": "body.escape_velocity",
+      "kind": "built.leave_speed",
       "from": "esc.v_esc"
     }
   ],
@@ -68,12 +68,12 @@
         }
       },
       "expect": {
-        "body.surface_gravity": {
+        "built.ground_gravity": {
           "value": 0.010429,
           "unit": "m_s2",
           "tol": 1.04e-05
         },
-        "body.escape_velocity": {
+        "built.leave_speed": {
           "value": 40.85,
           "unit": "m_s",
           "tol": 0.0409
