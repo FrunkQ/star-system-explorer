@@ -47,8 +47,8 @@ fn a_ships_need_is_worked_back_from_its_landing() {
     let n = ship_need(&ships(1.0)).unwrap();
     assert!((n.landing_t - 55.0).abs() < 1e-6, "{}", n.landing_t);
     let there = 125.6 + 100.0 + 55.0 * 1.1;
-    let fix = there * ((0.05f64 / 3.57).exp() - 1.0);
-    let push = (there + fix) * ((3.61f64 / 3.57).exp() - 1.0);
+    let fix = there * (sse_core::math::exp(0.05 / 3.57) - 1.0);
+    let push = (there + fix) * (sse_core::math::exp(3.61 / 3.57) - 1.0);
     assert!((n.fix_t - fix).abs() < 1e-3 && (n.push_t - push).abs() < 1e-3);
     assert!((n.need_t - 571.7).abs() < 1.0, "{}", n.need_t);
     // Half the load lands on less fuel, in step with the weight that lands.
@@ -102,7 +102,7 @@ fn nobody_goes_and_nothing_flies() {
 /// pushed out with it that never lands.
 #[test]
 fn a_lander_brings_the_fuel_it_climbs_on_and_leaves_what_it_tows() {
-    let e = |v: f64| (v / 3.57f64).exp() - 1.0;
+    let e = |v: f64| sse_core::math::exp(v / 3.57) - 1.0;
     let mut f = ships(1.0);
     f.dry_t = 106.6;
     f.load_t = 20.0;

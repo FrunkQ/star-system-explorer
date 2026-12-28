@@ -157,7 +157,7 @@ export const packFigure = (sc: Scenario, f: ScenarioFigure): number => Number(nu
 /** A value a figure may take: inside its limits, on one of its steps. */
 export function fitFigure(f: ScenarioFigure, v: number): number {
   const on = f.least + Math.round((Math.min(f.most, Math.max(f.least, v)) - f.least) / f.by) * f.by;
-  return Number(Math.min(f.most, on).toFixed(6));
+  return Math.round(Math.min(f.most, on) * 1e6) / 1e6;
 }
 
 /** The plan with some figures changed; the pack's own is not touched. */
