@@ -497,3 +497,21 @@ fn sodium_crowded_by_helium_widens_by_van_der_waals() {
         thin.stand_ins
     );
 }
+
+/// Every substance's absorption rows on the sheet can be read, and a gas
+/// whose lines are known only over wide bands of heat (AG1) is one whose
+/// colours are not looked up, not one that is clear.
+#[test]
+fn every_gas_on_the_sheet_reads() {
+    let s = sheet();
+    let mut read = 0;
+    for id in [
+        "h2", "he", "n2", "o2", "co2", "ch4", "h2o", "nh3", "co", "so2", "h2s",
+    ] {
+        let g = GasOptics::from_sheet(&s, id).unwrap_or_else(|e| panic!("{e}"));
+        read += usize::from(g.features.is_some());
+    }
+    assert!(read >= 4, "{read} gases with rows");
+    let ammonia = GasOptics::from_sheet(&s, "nh3").unwrap();
+    assert!(ammonia.features.is_none());
+}

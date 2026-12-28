@@ -271,12 +271,20 @@ impl GasOptics {
         let features = match row.get("optical").and_then(|o| o.get("absorption")) {
             None => None,
             Some(v) => {
-                let f: Vec<Feature> = serde_json::from_value(v.clone())
+                // Lines known only as what they shut of each wide band of
+                // heat (`sse_air`) have no one cross-section to a colour.
+                let told = v.as_array().ok_or("absorption rows are not a list")?;
+                let by_colour = |r: &&serde_json::Value| r["kind"] != "lines";
+                let f: Vec<Feature> = told
+                    .iter()
+                    .filter(by_colour)
+                    .map(|r| serde_json::from_value(r.clone()))
+                    .collect::<Result<_, _>>()
                     .map_err(|e| format!("gas {gas}: absorption rows: {e}"))?;
                 for x in &f {
                     x.check().map_err(|e| format!("gas {gas}: {e}"))?;
                 }
-                Some(f)
+                (told.is_empty() || !f.is_empty()).then_some(f)
             }
         };
         let fig = |k: &str| {
