@@ -484,6 +484,20 @@ fn smooth(t: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// The height `filled` that generated relief gives ground measured at `map` m, held to the side of the sea the map puts
+/// it on. The relief is as tall as the map's slope varies round about, so by a shelf's edge it stood taller than the
+/// shelf is deep and broke the surface as islands no map has. It reaches at most as far as the sea's level, and past it
+/// only where the map cannot tell the side itself: within half the `step` its heights are rounded to. Relief up to half
+/// that far is untouched, taller is pressed in smoothly (fudge L7-shore).
+pub(crate) fn kept_ashore(map: f64, filled: f64, step: f64) -> f64 {
+    let far = map.abs().max(0.5 * step);
+    let relief = filled - map;
+    if relief.abs() <= 0.5 * far {
+        return filled;
+    }
+    map + relief.signum() * (far - far * far / (4.0 * relief.abs()))
+}
+
 /// L7: the root mean square of [`value_noise`], measured once on a fixed lattice of points, so a fill octave can
 /// be given a root mean square in metres.
 // plumbing: how big the noise function is on average, measured once
@@ -1700,6 +1714,9 @@ impl Atlas {
                     let r = self.fill.ridge * (slope * 20.0).min(1.0);
                     let folded = (noise_rms() * 1.6 - 2.0 * n.abs()) * 1.0;
                     h += amp * (n * (1.0 - r) + folded * r);
+                }
+                if self.plates.as_ref().is_some_and(|ps| ps.oceans) {
+                    h = kept_ashore(mw.height(d, lv), h, mw.step_at(d, lt));
                 }
             }
         }

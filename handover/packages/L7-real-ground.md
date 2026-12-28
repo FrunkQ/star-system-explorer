@@ -166,3 +166,13 @@ What was tuned while the heights were doubled, looked for and **not changed**:
 - **Result** (`apollo_landed_on_ground_as_level_as_it_was`): 1 to 5 degrees at each lander, within 2.5 of the source map. Red without the
   patches.
 - Falcon really leaned about 11 degrees, one foot on a small crater's rim: smaller than any of these maps show, so it stands nearly level.
+
+## No false islands (28 Dec 2026, fudge L7-shore)
+Seen from Kennedy, thin bright strips stood in the haze above the sea. They were taken for far land under too little air;
+land and sea get the same air, and its tables match the exact march to three figures. The strips were land that is not
+there. The fill's height follows how much the map's slope varies over 8 x 8 samples (156 km on Earth), so the Florida
+shelf, 20 to 40 m deep beside a steep edge, got relief taller than it is deep. The far ground is read at level 5 (1.2 km),
+where the fill counts; at level 3 the same sea was clear. `kept_ashore` now holds the fill to the map's own side of the
+sea on any measured world with one. Mountains, deep sea and dry worlds are untouched. Coasts away from a detail patch are
+smoother than before. Tests: `generated_relief_makes_no_islands_in_a_shallow_sea` (red without it),
+`relief_is_held_to_its_side_of_the_sea_without_a_step`. Pictures: project files `sse4/handover-screens/L7-shore-screens/`.

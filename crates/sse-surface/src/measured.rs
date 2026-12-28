@@ -457,6 +457,11 @@ impl Measured {
             })
     }
 
+    /// The step heights are rounded to at a direction at a level, metres.
+    pub fn step_at(&self, d: [f64; 3], level: u8) -> f64 {
+        self.level_at(d, level).quantum as f64
+    }
+
     /// Samples along a tile's side, on every level.
     pub fn samples(&self) -> u32 {
         self.levels[0].samples
