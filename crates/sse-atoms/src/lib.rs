@@ -2039,8 +2039,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("surface.ground_conduction_number", "the ground's conduction over a day, I √(ω/2), in W m-2 K-1"),
     ("surface.roughness_length", "the ground's roughness length (m)"),
     ("air.collisional", "how much the air behaves as a fluid, 0 to 1"),
-    ("surface.ocean_volume", "how much sea it has, in Earth's oceans"),
-    ("surface.sea_cover", "how much of the world the sea covers, 0 to 1"),
     ("surface.land_runoff", "how fast rain runs off bare land"),
     ("atmosphere.rock_uptake", "carbon dioxide a square metre of wet land takes from the air"),
     ("heat.plates_move", "1 where a crust moves as plates, 0 where it is one still lid"),
