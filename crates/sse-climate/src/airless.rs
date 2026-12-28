@@ -11,6 +11,11 @@
 //! (`sse.climate.seasonal_skin_capacity`) and the balance of ground that
 //! never turns (`sse.climate.equilibrium_temperature`). This file only steps
 //! heat down through the ground until one day repeats the last.
+//!
+//! It is one law with many readers, shown in the chain as the code block
+//! `sse.climate.airless_day` (`stages.rs`): the weather card's ground, what
+//! a base's walls lose, whether it is safe outside, and the daily swing that
+//! breaks rock ([`swings_kept`]).
 
 use crate::conditions::Conditions;
 use crate::{ebm, wind, ClimateSettings};
@@ -32,7 +37,7 @@ const SETTLE: usize = 25;
 const REPEATS_K: f64 = 0.02;
 
 /// A day of bare ground, from local midnight ([`HOURS`] entries).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GroundDay {
     /// The ground's own temperature, K.
     pub ground_k: Vec<f64>,
@@ -45,9 +50,101 @@ impl GroundDay {
         self.ground_k.iter().fold(0.0, |a, x| a.max(*x))
     }
 
-    fn mean_k(&self) -> f64 {
+    pub fn coldest_k(&self) -> f64 {
+        self.ground_k.iter().fold(f64::INFINITY, |a, x| a.min(*x))
+    }
+
+    /// How far the hottest hour stands above the day's mean, K; none where
+    /// the sun never moves.
+    // plumbing: a difference of two readings.
+    pub fn swing_k(&self) -> f64 {
+        if self.hottest_k() > self.coldest_k() {
+            self.hottest_k() - self.mean_k()
+        } else {
+            0.0
+        }
+    }
+
+    // plumbing: an average over the hours.
+    pub fn mean_k(&self) -> f64 {
         self.ground_k.iter().sum::<f64>() / self.ground_k.len() as f64
     }
+}
+
+/// Bare ground over the whole year at one place.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+pub struct GroundYear {
+    /// Its mean over every hour of the year, K.
+    pub mean_k: f64,
+    /// How far a day's hottest hour stands above that day's mean, over the
+    /// year, K (the amplitude `wind::Daytime` gives where there is air).
+    pub swing_k: f64,
+}
+
+/// The ground over the year at a place, from the days of its four quarters.
+// plumbing: an average over four days.
+pub fn ground_year(
+    cs: &ClimateSettings,
+    c: &Conditions,
+    lat_deg: f64,
+    lon_deg: f64,
+) -> Result<GroundYear, String> {
+    let mut y = GroundYear {
+        mean_k: 0.0,
+        swing_k: 0.0,
+    };
+    for q in 0..4 {
+        let d = one_day(cs, c, lat_deg, lon_deg, 0.25 * q as f64, None)?;
+        y.mean_k += 0.25 * d.mean_k();
+        y.swing_k += 0.25 * d.swing_k();
+    }
+    Ok(y)
+}
+
+/// Degrees between the latitudes [`Swings`] is worked out at.
+const SWING_STEP: usize = 15;
+
+/// A bare world's daily swing from the equator to the pole, each
+/// [`SWING_STEP`] degrees, K (stage `climate.airless_swings`). The two
+/// halves of a world differ only by when its orbit runs closest, which a
+/// year's mean all but hides, so one half stands for both.
+pub struct AirlessSwings;
+
+/// The daily swing by latitude, K.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct Swings(Vec<f64>);
+
+sse_kept::weigh_by_serde!(Swings);
+
+impl Swings {
+    /// The swing at a latitude, in a straight line between the two beside it.
+    // plumbing: reading a table.
+    pub fn at(&self, lat_deg: f64) -> f64 {
+        let v = &self.0;
+        let x = lat_deg.abs().min(90.0) / SWING_STEP as f64;
+        let i = (x as usize).min(v.len() - 2);
+        v[i] + (v[i + 1] - v[i]) * (x - i as f64)
+    }
+}
+
+impl sse_kept::Stage for AirlessSwings {
+    const ID: &'static str = "climate.airless_swings";
+    const VERSION: u32 = 1;
+    type Ask<'a> = (&'a ClimateSettings, &'a Conditions);
+    type Out = Result<Swings, String>;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |(cs, c)| {
+        (0..=90)
+            .step_by(SWING_STEP)
+            .map(|lat| Ok(ground_year(cs, c, lat as f64, 0.0)?.swing_k))
+            .collect::<Result<_, String>>()
+            .map(Swings)
+    };
+}
+
+/// A bare world's daily swing by latitude, from the kernel's store where it
+/// was worked out before.
+pub fn swings_kept(cs: &ClimateSettings, c: &Conditions) -> std::sync::Arc<Result<Swings, String>> {
+    sse_kept::get::<AirlessSwings>(&(cs, c))
 }
 
 /// Sunlight on level ground at `share` of the day since midnight, W/m². A
@@ -76,11 +173,7 @@ pub fn ground_day(
 ) -> Result<GroundDay, String> {
     // The year's mean, which the ground below the day's reach holds on to,
     // from its four quarters.
-    let mut year = 0.0;
-    for q in 0..4 {
-        let d = one_day(cs, c, lat_deg, lon_deg, 0.25 * q as f64, None)?;
-        year += 0.25 * d.mean_k();
-    }
+    let year = ground_year(cs, c, lat_deg, lon_deg)?.mean_k;
     one_day(cs, c, lat_deg, lon_deg, year_phase, Some(year))
 }
 

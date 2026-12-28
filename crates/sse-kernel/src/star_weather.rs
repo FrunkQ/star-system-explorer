@@ -21,15 +21,14 @@ pub(crate) fn bare(c: &Conditions) -> bool {
     c.solid_surface && c.pressure_bar < sse_surface::ground::settings().air_min_bar
 }
 
-/// The bare ground through its day at a place and time of year.
+/// The bare ground's day at a place, and how it changes through the year.
 pub(crate) fn ground(
     cs: &ClimateSettings,
     c: &Conditions,
     lat: f64,
     lon: f64,
-    year_phase: f64,
+    day: sse_climate::airless::GroundDay,
 ) -> Result<Value, String> {
-    let day = sse_climate::airless::ground_day(cs, c, lat, lon, year_phase)?;
     let (least, most) = sse_climate::airless::hottest_through_year(cs, c, lat, lon)?;
     Ok(json!({
         // Evenly through the local day, midnight first.
@@ -39,68 +38,118 @@ pub(crate) fn ground(
     }))
 }
 
+/// What lies round a world: its system's worlds and fields, and the
+/// radiation those let down to its open ground.
+pub(crate) struct Space {
+    worlds: crate::adopt::Worlds,
+    fields: Vec<Value>,
+    /// The world its orbit runs round, where that is not a star.
+    around: Option<String>,
+    /// The planet whose radiation belts it moves in. The dose leaves those
+    /// out (fudge BM1-moon-dose), so none is given.
+    belts_of: Option<String>,
+    /// Radiation on open ground, Sv/s.
+    pub(crate) dose_sv_s: Option<f64>,
+}
+
+impl Space {
+    /// The field of the world itself, or of the planet it goes round where
+    /// it has none of its own.
+    fn own_or_host(&self, me: &str) -> (Option<&Value>, Option<&Value>) {
+        let of = |a: &str| self.fields.iter().find(|f| f["address"] == a);
+        let own = of(me);
+        let host = self.around.as_deref().filter(|_| own.is_none());
+        (own, host.and_then(of))
+    }
+}
+
+/// Whether an orbit runs inside a distance a field read gives.
+fn inside(b: &sse_surface::Body, to: &Value) -> bool {
+    let orbit_m = b.orbit.as_ref().map(|o| o.a_au * sse_core::sheet::AU);
+    orbit_m.zip(to.as_f64()).is_some_and(|(r, far)| r < far)
+}
+
 impl Kernel {
+    /// What lies round a world, and the radiation on its open ground.
+    pub(crate) fn space_round(
+        &self,
+        system: &str,
+        b: &sse_surface::Body,
+        c: &Conditions,
+    ) -> Option<Space> {
+        let u = self.universe.as_ref()?;
+        let a = system.parse().ok()?;
+        let run = u.runs.get(system);
+        let sheet = &self.observe.reference;
+        let me = b.address.to_string();
+        let ss = sse_surface::settings();
+        let worlds = crate::adopt::worlds_at(&u.chronicle, &u.seed, &a, None, run, &ss).ok()?;
+        let fields = match crate::fields::read_system(&u.chronicle, &u.seed, &a, None, run, sheet) {
+            Ok(crate::protocol::Response::FieldRead { bodies }) => bodies,
+            _ => vec![],
+        };
+        // The orbit says which planet: an imported moon's address does not.
+        let round = worlds
+            .facts
+            .get(&b.address)
+            .and_then(|r| r.get("orbit.host"))
+            .and_then(crate::adopt::as_text)
+            .map(str::to_string);
+        let mut out = Space {
+            around: round.or_else(|| b.address.parent().map(|p| p.to_string())),
+            worlds,
+            fields,
+            belts_of: None,
+            dose_sv_s: None,
+        };
+        out.belts_of = out
+            .own_or_host(&me)
+            .1
+            .filter(|f| inside(b, &f["glance"]["belts_m"][1]))
+            .and_then(|f| f["name"].as_str())
+            .map(str::to_string);
+        if out.belts_of.is_none() {
+            let (ch, seed) = (&u.chronicle, &u.seed);
+            out.dose_sv_s = crate::fields::ground_dose_sv_s(ch, seed, &a, run, sheet, &me, c);
+        }
+        Some(out)
+    }
+
     /// What reaches a bare world's ground from space, laid into `out`.
     pub(crate) fn star_weather_into(
         &self,
         system: &str,
         b: &sse_surface::Body,
-        c: &Conditions,
+        space: &Space,
         out: &mut Value,
     ) {
         let (Some(u), Ok(a)) = (self.universe.as_ref(), system.parse()) else {
             return;
         };
         let run = u.runs.get(system);
-        let sheet = &self.observe.reference;
         let me = b.address.to_string();
-        let ss = sse_surface::settings();
-        let Ok(w) = crate::adopt::worlds_at(&u.chronicle, &u.seed, &a, None, run, &ss) else {
-            return;
-        };
-        let fields = match crate::fields::read_system(&u.chronicle, &u.seed, &a, None, run, sheet) {
-            Ok(crate::protocol::Response::FieldRead { bodies }) => bodies,
-            _ => vec![],
-        };
+        let au = sse_core::sheet::AU;
+        let w = &space.worlds;
         // Whose magnetic field it sits in: its own, or its planet's where its
         // orbit runs inside that bubble.
-        // The orbit says which planet: an imported moon's address does not.
-        let round = w
-            .facts
-            .get(&b.address)
-            .and_then(|r| r.get("orbit.host"))
-            .and_then(crate::adopt::as_text)
-            .map(str::to_string);
-        let around = round.or_else(|| b.address.parent().map(|p| p.to_string()));
-        let au = sse_core::sheet::AU;
-        let orbit_m = b.orbit.as_ref().map(|o| o.a_au * au);
-        let own = fields.iter().find(|f| f["address"] == me);
-        let host = fields
-            .iter()
-            .find(|f| own.is_none() && around.as_deref() == f["address"].as_str());
-        let inside = |to: &Value| orbit_m.zip(to.as_f64()).is_some_and(|(r, far)| r < far);
-        let kept_off_by = if own.is_some_and(|f| f["glance"]["shielded"] == true) {
+        let (own, host) = space.own_or_host(&me);
+        let shielded = |f: &&Value| f["glance"]["shielded"] == true;
+        let kept_off_by = if own.is_some_and(|f| shielded(&f)) {
             Some("its own")
         } else {
-            host.filter(|f| f["glance"]["shielded"] == true && inside(&f["glance"]["bubble_m"]))
+            host.filter(shielded)
+                .filter(|f| inside(b, &f["glance"]["bubble_m"]))
                 .and_then(|f| f["name"].as_str())
         };
-        // A moon in its planet's belts: the dose below leaves those out
-        // (fudge BM1-moon-dose), so none is given.
-        let belts = host
-            .filter(|f| inside(&f["glance"]["belts_m"][1]))
-            .and_then(|f| f["name"].as_str());
-        if let Some(name) = belts {
-            out["belts_of"] = name.into();
-        } else if let Some(d) =
-            crate::fields::ground_dose_sv_s(&u.chronicle, &u.seed, &a, run, sheet, &me, c)
-        {
+        if let Some(name) = &space.belts_of {
+            out["belts_of"] = name.as_str().into();
+        } else if let Some(d) = space.dose_sv_s {
             out["dose_sv_s"] = d.into();
         }
         let planet = w
             .bodies
             .iter()
-            .find(|x| around.as_deref() == Some(x.address.to_string().as_str()));
+            .find(|x| space.around.as_deref() == Some(x.address.to_string().as_str()));
         let far = crate::adopt::star_distance_au(&w.bodies, b)
             .or_else(|| crate::adopt::star_distance_au(&w.bodies, planet?));
         if let Some(wind) = far.and_then(|r| crate::fields::wind_at(r * au)) {

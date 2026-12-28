@@ -1684,7 +1684,6 @@
   "surface.storm_rain": "how fast a storm's rain falls",
   "surface.stretch": "distance the air crosses",
   "surface.sun_swing": "the swing of the sunlight reaching the ground (W m-2)",
-  "surface.temperature_swing": "how much warmer the ground gets by day",
   "surface.ten_metre_share": "the reference height's share of the near-ground wind",
   "surface.thermal_inertia": "the ground's thermal inertia, in J m-2 K-1 s-1/2",
   "surface.thin_threshold_ratio": "the fall of the threshold against Shao and Lu's",

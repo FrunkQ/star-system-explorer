@@ -5,6 +5,10 @@
 //! The thresholds are the pack's; none is typed here. A class is ruled out
 //! only by an axis that was measured: one nothing publishes is named as not
 //! counted, never taken as safe or unsafe in silence.
+//!
+//! On a world with no air the temperature is the bare ground's at each hour
+//! of its day ([`through_the_day`]): noon on Mercury can rule out a suit that
+//! midnight allows.
 
 use serde_json::{json, Value};
 use sse_core::cbor::Value as Fact;
@@ -21,6 +25,8 @@ pub(crate) struct Spot<'a> {
     pub gravity_m_s2: f64,
     pub solid_surface: bool,
     pub gases: &'a BTreeMap<String, f64>,
+    /// Radiation on open ground, Sv/s; None where nothing works it out.
+    pub dose_sv_s: Option<f64>,
 }
 
 impl Spot<'_> {
@@ -36,8 +42,10 @@ impl Spot<'_> {
             // Nothing to stand on: gas all the way down.
             ("makeup.gas", if self.solid_surface { 0.0 } else { 1.0 }),
         ];
+        let dose = self.dose_sv_s.map(|d| ("surface.radiation_dose_rate", d));
         Subject::new(
             row.into_iter()
+                .chain(dose)
                 .map(|(k, v)| (k.to_string(), Fact::Float(v)))
                 .collect(),
         )
@@ -120,6 +128,49 @@ pub(crate) fn verdict(atlas: &Atlas, spot: &Spot) -> Option<Value> {
     }))
 }
 
+/// The verdict on bare ground hour by hour, `ground_k` evenly through the
+/// day from local midnight. The answer is the hardest hour's, which holds
+/// for the whole day; where hours differ, `by_hour` lists each different
+/// verdict once and `hour` says which one each hour has.
+pub(crate) fn through_the_day(atlas: &Atlas, spot: &Spot, ground_k: &[f64]) -> Option<Value> {
+    let mut all: Vec<Value> = vec![];
+    let mut hour: Vec<usize> = vec![];
+    for t in ground_k {
+        let v = verdict(
+            atlas,
+            &Spot {
+                temperature_k: *t,
+                ..*spot
+            },
+        )?;
+        let i = all.iter().position(|x| says(x) == says(&v));
+        hour.push(i.unwrap_or(all.len()));
+        if i.is_none() {
+            all.push(v);
+        }
+    }
+    let mut out = all
+        .iter()
+        .max_by_key(|v| v["steps_from_easiest"].as_u64())?
+        .clone();
+    if all.len() > 1 {
+        out["by_hour"] = json!(all);
+        out["hour"] = json!(hour);
+    }
+    Some(out)
+}
+
+/// What a verdict tells a person: its class, and what rules out the next
+/// one, too low or too high; the figures behind it move every hour.
+fn says(v: &Value) -> (Option<&str>, Vec<(Option<&str>, bool)>) {
+    let why = v["why"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    let one = |w: &Value| w["value"].as_f64() < w["needs"].as_f64();
+    (
+        v["class"].as_str(),
+        why.iter().map(|w| (w["axis"].as_str(), one(w))).collect(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -135,9 +186,53 @@ mod tests {
                 gravity_m_s2: g,
                 solid_surface: true,
                 gases: &gases,
+                dose_sv_s: None,
             },
         )
         .expect("the base atlas has the scheme")
+    }
+
+    /// Sieverts a second from thousandths of one a year.
+    fn msv_yr(d: f64) -> f64 {
+        d * 1.0e-3 / 3.15576e7
+    }
+
+    /// A bare world's ground at the Moon's weight, in open space.
+    fn bare(ground_k: &[f64], dose_msv_yr: f64) -> Value {
+        let gases = BTreeMap::new();
+        let spot = Spot {
+            temperature_k: 0.0,
+            pressure_bar: 0.0,
+            gravity_m_s2: 3.7,
+            solid_surface: true,
+            gases: &gases,
+            dose_sv_s: Some(msv_yr(dose_msv_yr)),
+        };
+        let atlas = sse_sift::scenario::base_atlas();
+        through_the_day(&atlas, &spot, ground_k).expect("the base atlas has the scheme")
+    }
+
+    #[test]
+    fn a_hot_noon_rules_out_the_suit_that_midnight_allows() {
+        let v = bare(&[100.0, 350.0, 700.0, 350.0], 300.0);
+        assert_eq!(v["class"], "habitable/sealed-habitat", "{v}");
+        assert_eq!(v["hour"], json!([0, 1, 2, 1]));
+        assert_eq!(v["by_hour"][0]["class"], "habitable/pressure-suit");
+        assert_eq!(axes(&v["by_hour"][2]), ["tsurf"]);
+        // Every hour alike: the one answer is enough.
+        let v = bare(&[100.0, 120.0], 300.0);
+        assert!(v.get("by_hour").is_none(), "{v}");
+    }
+
+    #[test]
+    fn radiation_counts_where_it_is_known() {
+        let v = bare(&[250.0], 300.0);
+        assert_eq!(v["class"], "habitable/pressure-suit", "{v}");
+        assert_eq!(v["not_counted"], json!([]));
+        // Past what a suit can be lived in.
+        let v = bare(&[250.0], 5000.0);
+        assert_eq!(v["class"], "habitable/sealed-habitat", "{v}");
+        assert_eq!(axes(&v), ["dose"]);
     }
 
     fn axes(v: &Value) -> Vec<&str> {
@@ -195,6 +290,7 @@ mod tests {
                 gravity_m_s2: 24.8,
                 solid_surface: false,
                 gases: &BTreeMap::new(),
+                dose_sv_s: None,
             },
         )
         .unwrap();

@@ -5,7 +5,7 @@
 use crate::laws;
 use sse_core::constants::Constants;
 
-const RB6: [&str; 65] = [
+const RB6: [&str; 64] = [
     "sse.cave.field_length",
     "sse.cave.field_tubes",
     "sse.cave.roof_wear",
@@ -54,7 +54,6 @@ const RB6: [&str; 65] = [
     "sse.plate.speed",
     "sse.surface.air_column",
     "sse.surface.air_memory",
-    "sse.surface.airless_day_swing",
     "sse.surface.haze_yield",
     "sse.surface.outweighs",
     "sse.surface.polar_heat",

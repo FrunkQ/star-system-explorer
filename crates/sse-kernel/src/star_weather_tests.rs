@@ -40,6 +40,15 @@ fn the_moon_has_a_hot_noon_no_storm_and_what_space_sends_it() {
     let dose = a["dose_sv_s"].as_f64().unwrap() * 86_400.0 * 1000.0;
     assert!((0.6..2.5).contains(&dose), "{dose} mSv a day");
     assert!((2.0e5..8.0e5).contains(&a["wind"]["speed_m_s"].as_f64().unwrap()));
+    // A suit at every hour, too cold without it by night and too hot by day, and the radiation is counted.
+    let o = &d["outside"];
+    assert_eq!(o["class"], "habitable/pressure-suit", "{o}");
+    assert_eq!(o["not_counted"], json!([]));
+    let each = o["by_hour"].as_array().unwrap();
+    assert!(
+        each.len() > 1 && each.iter().all(|v| v["class"] == o["class"]),
+        "{o}"
+    );
     // Outside Earth's bubble for most of its month.
     assert!(a["wind"].get("kept_off_by").is_none(), "{a}");
     assert!(a["dust"]["kg_m2_s"].as_f64().unwrap() > 0.0);
@@ -57,8 +66,17 @@ fn the_pressure_decides_and_never_the_name() {
     }
     let mercury = place(&mut k, "Mercury", 5.0, 0.0);
     assert!(mercury["airless"]["ground_k"][24].as_f64().unwrap() > 500.0);
+    // Its noon is past what a suit takes; its night is not.
+    let o = &mercury["outside"];
+    let at = |h: usize| &o["by_hour"][o["hour"][h].as_u64().unwrap() as usize]["class"];
+    assert_eq!(o["class"], "habitable/sealed-habitat", "{o}");
+    assert_eq!(at(24), "habitable/sealed-habitat", "{o}");
+    assert_eq!(at(0), "habitable/pressure-suit", "{o}");
     // Europa rides inside Jupiter's belts, whose dose nothing here counts, so none is claimed.
-    let europa = &place(&mut k, "Europa", 5.0, 0.0)["airless"];
+    let europa = place(&mut k, "Europa", 5.0, 0.0);
+    let dose = json!(["surface radiation dose"]);
+    assert_eq!(europa["outside"]["not_counted"], dose);
+    let europa = &europa["airless"];
     assert_eq!(europa["belts_of"], "Jupiter");
     assert!(europa.get("dose_sv_s").is_none());
     assert_eq!(europa["wind"]["kept_off_by"], "Jupiter");

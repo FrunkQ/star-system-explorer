@@ -1630,7 +1630,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("surface.ocean_volume", "how much sea it has, in Earth's oceans"),
     ("surface.plume_strength", "how strongly it erupts, 0 to 1"),
     ("surface.sea_cover", "how much of the world the sea covers, 0 to 1"),
-    ("surface.temperature_swing", "how much warmer the ground gets by day"),
     ("surface.wave_depth", "how deep the season's warmth sinks, in metres"),
     ("surface.year_seconds", "how long the year is, in seconds"),
     // RB6 surface: stains, cores, plumes, air and ground temperatures, seas.

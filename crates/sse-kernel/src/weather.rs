@@ -42,6 +42,8 @@ pub(crate) struct Ask {
     /// whether it is under the sea.
     pub ground: Option<sse_weather::place::Ground>,
     pub atlas: std::sync::Arc<sse_sift::Atlas>,
+    /// `place`: radiation on the world's open ground, Sv/s, where known.
+    pub dose_sv_s: Option<f64>,
 }
 
 /// Adds each cell's colour from above to a field or patch read, and what
@@ -309,28 +311,29 @@ pub(crate) fn weather(a: Ask) -> Out {
                     out["sea"] = sea;
                 }
             }
-            if let Some(v) = crate::outside::verdict(
-                &a.atlas,
-                &crate::outside::Spot {
-                    temperature_k: p.now.temperature_k,
-                    pressure_bar: p.now.pressure_bar,
-                    gravity_m_s2: c.gravity_m_s2,
-                    solid_surface: c.solid_surface,
-                    gases: &c.gases,
-                },
-            ) {
+            let spot = crate::outside::Spot {
+                temperature_k: p.now.temperature_k,
+                pressure_bar: p.now.pressure_bar,
+                gravity_m_s2: c.gravity_m_s2,
+                solid_surface: c.solid_surface,
+                gases: &c.gases,
+                dose_sv_s: a.dose_sv_s,
+            };
+            let outside = if crate::star_weather::bare(&c) {
+                // No air, no weather: the bare ground's day instead.
+                let year = sse_weather::rules::year_phase(&c, date);
+                let cs = &block.settings.climate;
+                let day = sse_climate::airless::ground_day(cs, &c, a.lat, a.lon, year)
+                    .map_err(|e| err("no_ground_day", e))?;
+                let v = crate::outside::through_the_day(&a.atlas, &spot, &day.ground_k);
+                out["airless"] = crate::star_weather::ground(cs, &c, a.lat, a.lon, day)
+                    .map_err(|e| err("no_ground_day", e))?;
+                v
+            } else {
+                crate::outside::verdict(&a.atlas, &spot)
+            };
+            if let Some(v) = outside {
                 out["outside"] = v;
-            }
-            // No air, no weather: the bare ground's day instead.
-            if crate::star_weather::bare(&c) {
-                out["airless"] = crate::star_weather::ground(
-                    &block.settings.climate,
-                    &c,
-                    a.lat,
-                    a.lon,
-                    sse_weather::rules::year_phase(&c, date),
-                )
-                .map_err(|e| err("no_ground_day", e))?;
             }
             out
         }

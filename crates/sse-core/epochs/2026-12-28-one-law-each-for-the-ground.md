@@ -9,5 +9,9 @@
 - A plume over an icy world rises by the same flight block as any vent's (`sse.surface.plume_flight`); last digits only.
 - The quick sketch of a giant counts its bands as its cloud deck does (`sse.climate.giant_jet_count`): Jupiter's sketch
   has 13 in each half, not 6. `sse.weather.sketch_bands` is retired.
+- With no air, the ground is followed through its day hour by hour everywhere (`sse.climate.airless_day`). Its daily swing
+  is that day's own, no longer an estimate held to 0.6 of the mean (`sse.surface.airless_day_swing` is retired); a base's
+  walls lose heat to the ground's mean, about 227 K near the Moon's equator and not 270 K; "Outside" judges each hour.
+- "Outside" counts the radiation on the ground.
 
 Log: `handover/packages/RB6-surface-laws.md`.

@@ -115,7 +115,6 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.orbit.mean_motion", Reach::Follows(&["G"])),
     ("sse.surface.air_column", Reach::Follows(&[])),
     ("sse.surface.air_memory", Reach::Follows(&[])),
-    ("sse.surface.airless_day_swing", Reach::Follows(&["sigma_SB"])),
     ("sse.surface.haze_yield", Reach::Follows(&[])),
     ("sse.surface.outweighs", Reach::Follows(&[])),
     ("sse.surface.polar_heat", Reach::Follows(&[])),
