@@ -1547,6 +1547,8 @@ mod core_tests;
 #[cfg(test)]
 mod cover_tests;
 #[cfg(test)]
+mod crater_ground_tests;
+#[cfg(test)]
 mod detail_tests;
 #[cfg(test)]
 mod frames_tests;

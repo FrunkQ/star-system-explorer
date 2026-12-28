@@ -33829,6 +33829,108 @@
             "equation": {
               "examples": [
                 {
+                  "k": 78758.94988066827,
+                  "kd": 1.7428448297715923e-13,
+                  "kr": 0.0,
+                  "n": 0.012,
+                  "r": 2.6554617588156258e-20,
+                  "t": 1.262304e+17
+                },
+                {
+                  "k": 613.1152,
+                  "kd": 1.7428448297715923e-13,
+                  "kr": 2e-14,
+                  "n": 0.0,
+                  "r": 0.0,
+                  "t": 3155760000000000.0
+                }
+              ],
+              "explain": {
+                "curious": "Four billion years ago the Moon was hit hundreds of times more often than now. All that pounding stirred its soil downhill, so its oldest craters are far more worn than their age alone would say.",
+                "science": "Dry regolith creeps because small impacts stir it, so that part of K t counts the impacts since, over today's rate. Water and wind go by the years."
+              },
+              "formula": "s = if r > 0 then n / r else t\nk = kd * s + kr * t",
+              "inputs": {
+                "kd": {
+                  "kind": "material.creep_diffusivity",
+                  "name": "creep of ground stirred by impacts, at today's rate of them",
+                  "unit": "m2 s-1"
+                },
+                "kr": {
+                  "kind": "surface.creep_diffusivity",
+                  "name": "creep under water and wind, which impacts have no part in",
+                  "unit": "m2 s-1"
+                },
+                "n": {
+                  "kind": "crater.count_per_km2",
+                  "name": "craters over 1 km made since, for each square kilometre",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "crater.making_rate",
+                  "name": "craters over 1 km made each second now, for each square kilometre",
+                  "unit": "s-1"
+                },
+                "t": {
+                  "kind": "surface.exposure_age",
+                  "name": "how long it has been",
+                  "unit": "s"
+                }
+              },
+              "name": "How far soil has crept over a crater's life",
+              "outputs": {
+                "k": {
+                  "kind": "surface.creep_done",
+                  "name": "how far soil has crept over its life, square metres",
+                  "unit": "m2"
+                }
+              },
+              "source": {
+                "doi": "10.1002/2014JE004698",
+                "text": "Fassett, C. I. and Thomson, B. J. 2014, JGR Planets 119, 2255: lunar crater degradation as topographic diffusion, about 5.5 m² per Myr",
+                "where": "the rate today; that it follows the count of impacts is the fudge register's (L7-stirring)"
+              }
+            },
+            "id": "sse.crater.creep_done",
+            "inputs": [
+              {
+                "letter": "kd",
+                "port": "stirred_creep"
+              },
+              {
+                "letter": "kr",
+                "port": "steady_creep"
+              },
+              {
+                "letter": "n",
+                "port": "made_since"
+              },
+              {
+                "letter": "r",
+                "port": "made_now"
+              },
+              {
+                "letter": "t",
+                "port": "age"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "creep_done"
+              }
+            ],
+            "references": [
+              "Fassett, C. I. and Thomson, B. J. 2014, JGR Planets 119, 2255: lunar crater degradation as topographic diffusion, about 5.5 m² per Myr. doi:10.1002/2014JE004698"
+            ],
+            "shown": "K t = K_stir n / ṅ + K_steady t",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
                   "F": 1.512,
                   "R": 6000000.0,
                   "g": 9.6,
@@ -105848,6 +105950,20 @@
         "range": null
       },
       {
+        "description": "craters at least so wide made each second on each square kilometre",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crater.making_rate",
+        "range": null
+      },
+      {
         "description": "craters at least this wide, over those at least 1 km wide",
         "dim": [
           0,
@@ -124019,6 +124135,20 @@
           0
         ],
         "id": "surface.creep_diffusivity",
+        "range": null
+      },
+      {
+        "description": "how far loose ground has crept: its creep diffusivity added up over time",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.creep_done",
         "range": null
       },
       {

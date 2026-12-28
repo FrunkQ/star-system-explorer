@@ -690,21 +690,29 @@ impl Atlas {
         self.radius_m * (m::PI / 2.0) / (s * (1u64 << level) as f64)
     }
 
-    /// L7: whether a generated crater is drawn: smaller than the map holds, and on a real world kept by a keyed draw
-    /// against the share its place's measured roughness allows ([`crate::measured::Measured::crater_share`]).
-    fn keeps_crater(&self, d_km: f64, dir: [f64; 3], id: &str) -> bool {
-        if !self.fills_at(d_km, dir) {
+    /// L7: whether a generated crater is drawn: smaller than the map holds, and on a real world younger than the ground
+    /// it is on. Lava plains carry their own date. Elsewhere the map's roughness gives one: relief piles up as the
+    /// square root of the craters that made it, so the square of [`crate::measured::Measured::crater_share`] is the
+    /// share of the oldest ground's craters found here at the map's scale, and the crater must be among that many
+    /// newest. Smaller sizes then fill up sooner, as they do on real ground: young plains lack big craters, not small
+    /// ones. A crater two map samples across would show in the map, so the map's roughness answers for it even on dated
+    /// lava (fudge L7-craters).
+    pub(crate) fn keeps_crater(&self, c: &crate::impacts::Crater) -> bool {
+        if !self.fills_at(c.d_km, c.dir) {
             return false;
         }
-        match &self.measured {
-            None => true,
-            Some(mw) => {
-                crate::place_hash::unit(crate::place_hash::fold(
-                    crate::place_hash::fnv1a32(id),
-                    &[0x4c37],
-                )) < mw.crater_share(dir)
+        let (Some(mw), Some(ip)) = (&self.measured, &self.impacts) else {
+            return true;
+        };
+        let spacing_km = self.measured_spacing_m(mw, mw.top()) / 1000.0;
+        if c.d_km < 2.0 * spacing_km {
+            if let Some(laid) = mw.lava_plains_at(c.dir) {
+                return ip.field.age_s(c) < ip.field.since_s(laid);
             }
         }
+        let share = mw.crater_share(c.dir);
+        let at_km = self.settings.nyquist * spacing_km.max(mw.data_spacing_m / 1000.0);
+        ip.field.newer_share(c, at_km) < share * share
     }
 
     /// L7: whether a generated feature this size is drawn (on a measured world, only below what the map resolves).
@@ -1916,7 +1924,7 @@ impl Atlas {
             let min = self.min_feature_km(level);
             for c in &ly.craters {
                 if c.d_km >= min
-                    && self.keeps_crater(c.d_km, c.dir, &c.id)
+                    && self.keeps_crater(c)
                     && angle(c.dir, centre) <= half + 1.1 * c.d_km / rk
                 {
                     tf.tags.push(c.id.clone());
@@ -1968,11 +1976,7 @@ impl Atlas {
         let min = self.min_feature_km(level);
         let near = |d: [f64; 3], reach_km: f64| angle(d, centre) <= half + reach_km / rk;
         for c in &f.craters {
-            if !c.ghost
-                && c.d_km >= min
-                && self.keeps_crater(c.d_km, c.dir, &c.id)
-                && near(c.dir, 1.1 * c.d_km)
-            {
+            if !c.ghost && c.d_km >= min && self.keeps_crater(c) && near(c.dir, 1.1 * c.d_km) {
                 tf.tags.push(c.id.clone());
                 tf.craters.push(c.clone());
             }
@@ -2063,10 +2067,7 @@ impl Atlas {
             }
             for (face, i, j) in all {
                 for c in ip.field.cell_craters(f.listed_d_km, k, face, i, j) {
-                    if c.d_km >= min
-                        && self.keeps_crater(c.d_km, c.dir, &c.id)
-                        && near(c.dir, 1.1 * c.d_km)
-                    {
+                    if c.d_km >= min && self.keeps_crater(&c) && near(c.dir, 1.1 * c.d_km) {
                         tf.craters.push(c);
                     }
                 }

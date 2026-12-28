@@ -124,6 +124,7 @@ pub(crate) struct CraterLaws {
     none: Law,
     fading: Law,
     fading_time: Law,
+    creep_done: Law,
     shape: Law,
     roof: Law,
     /// Heat flow between two dates.
@@ -146,6 +147,7 @@ impl CraterLaws {
             none: held("sse.chance.none_happen"),
             fading: held("sse.crater.fading"),
             fading_time: held("sse.crater.fading_time"),
+            creep_done: held("sse.crater.creep_done"),
             shape: held("sse.crater.fresh_shape"),
             roof: held("sse.crater.roof_cut"),
             heat: held("sse.heat.flow_between"),
@@ -212,6 +214,12 @@ impl CraterLaws {
     pub(crate) fn fading_time(&self, s: &ImpactSettings, d_m: f64, k: f64) -> f64 {
         let x = [d_m, k, s.degrade_coeff, s.ghost_fraction];
         ask(&self.fading_time, &x)
+    }
+
+    /// How far soil has crept, m²: (stirred creep today, steady creep, craters
+    /// made since, craters made each second now, seconds since).
+    pub(crate) fn creep_done(&self, x: [f64; 5]) -> f64 {
+        ask(&self.creep_done, &x)
     }
 
     /// A new crater's (form, depth, rim, peak), metres.
