@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { journeyAt, journeyPlan, type JourneyPlan } from "../src/journey.ts";
-import { ARRIVES_M, OVER_TO_WORLD, overToWorld, starAside, starSlides, turnsAt, TURNS, aloneFrom, arrival, endingOn, homeInCube, journeyPose, journeyStep, journeySteps, nearbyAim, readyHold, webEye, widthLine, JOURNEY_STEP_MAX_S, SEAM_HOLD_S } from "../src/journey-play.ts";
+import { ARRIVES_M, OVER_TO_WORLD, overToWorld, starAside, starSlides, worldAside, turnsAt, TURNS, aloneFrom, arrival, endingOn, homeInCube, journeyPose, journeyStep, journeySteps, nearbyAim, readyHold, webEye, widthLine, JOURNEY_STEP_MAX_S, SEAM_HOLD_S } from "../src/journey-play.ts";
 import { checkPose } from "../src/pose.ts";
 import { projectNearby } from "../src/galaxies-nearby.ts";
 import { constant } from "../src/sheet.ts";
@@ -321,4 +321,13 @@ test("a view framed on the world alone comes in once its star has slid away to i
   assert.ok(Math.hypot(...starSlides(cam, [0, -far, 0], alone, 1)) < 1e-9);
   assert.equal(turnsAt(0.5, far, 6e13), null, "a screen that shows star and world together fades in as timed");
   assert.equal(turnsAt(0.5, 0, alone), null);
+});
+
+test("a world is marked where it is: beside its star, and in the middle once the camera has gone over", () => {
+  const cam = { eye_dir: [0, -1, 0] as Vec3, up: [0, 0, 1] as Vec3 };
+  const far = 1.5e11;
+  const wide = worldAside(cam, [far, 0, 0], 100 * far);
+  assert.ok(Math.abs(wide[0] - 0.01) < 1e-9 && Math.abs(wide[1]) < 1e-9, `${wide}`);
+  for (const w of [5, 3, 2]) assert.ok(Math.abs(worldAside(cam, [far, 0, 0], w * far)[0] - starAside(cam, [far, 0, 0], w * far)[0] - 1 / w) < 1e-9, "as far from its star as it is");
+  assert.deepEqual(worldAside(cam, [far, 0, 0], far), [0, 0]);
 });

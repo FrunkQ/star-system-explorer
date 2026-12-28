@@ -448,6 +448,17 @@ export function starAside(cam: Pick<JourneyCamera, "eye_dir" | "up">, apart: Vec
   return [along([1, 0]), along([0, 1])];
 }
 
+/** Where the world itself sits in that picture: in the middle once the camera has gone over to it. */
+export function worldAside(cam: Pick<JourneyCamera, "eye_dir" | "up">, apart: Vec3, width_m: number): [number, number] {
+  const u = overToWorld(width_m, Math.hypot(...apart));
+  if (u >= 1) return [0, 0];
+  const along = (pan: [number, number]) => {
+    const a = panShift({ ...cam, pan }, 1);
+    return (-(a[0] * apart[0] + a[1] * apart[1] + a[2] * apart[2]) * (1 - u)) / width_m;
+  };
+  return [along([1, 0]), along([0, 1])];
+}
+
 /** Where the room can only show the world up close (a view framed on it), all the widths out to the stars are crossed in one
  * fade, and by the widths alone the star was gone in a quarter of a second. So the two take turns over the fade instead, as
  * shares of it: the star slides off, then the world comes in; and how far off, in picture heights from the middle. */

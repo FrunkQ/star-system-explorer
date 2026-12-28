@@ -42,7 +42,7 @@
   import { Segmented } from "../../../chart-grammar/src/index.ts";
   import { savePref } from "../prefs.ts";
   import { SPACE_CSS, type WayFrame, type WayPlace } from "../../../renderer/src/index.ts";
-  import { REDUCED_FADE_S, ROOM_DIP_S, aloneFrom, OVER_TO_WORLD, overToWorld, starAside, starSlides, turnsAt, arrival, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, DEFAULT_GOOD, type RungAim, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, type MarkGoal, markGoalAt, markOf, towardAt, type Turn3, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, rungRank, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { REDUCED_FADE_S, ROOM_DIP_S, aloneFrom, OVER_TO_WORLD, overToWorld, starAside, starSlides, worldAside, turnsAt, arrival, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, DEFAULT_GOOD, type RungAim, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, type MarkGoal, markGoalAt, markOf, towardAt, type Turn3, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, rungRank, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -400,7 +400,8 @@
     const worldly = !handover && plan.path.some((e) => rungRank(e.rung) > rungRank("system"));
     return [
       ...(galaxyAt >= 0 && leaves ? [{ name: galaxy, within: "", size_m: GALAXY_M, until_m: leaves }] : []),
-      ...(goes!.star && worldly ? [{ name: goes!.star, within: galaxy, size_m: 0, until_m: far_m > 0 ? far_m * Math.sqrt(OVER_TO_WORLD[0] * OVER_TO_WORLD[1]) : Math.max(systemStop_m, RUNG_INFO.system.stop_m) }] : []),
+      // (One that starts inside the system names only where it is going.)
+      ...(goes!.star && worldly && discAt >= 0 ? [{ name: goes!.star, within: galaxy, size_m: 0, until_m: far_m > 0 ? far_m * Math.sqrt(OVER_TO_WORLD[0] * OVER_TO_WORLD[1]) : Math.max(systemStop_m, RUNG_INFO.system.stop_m) }] : []),
       last,
     ];
   });
@@ -470,17 +471,19 @@
     const v = frame.views;
     // On the flight along the strands the galaxy is ahead, not in the middle: where it is, or the edge it lies beyond.
     const go = v.length === 1 ? webGoalAt(turned(v[0]!)!, WEB_CUBE_FOV) : null;
-    const at = go?.at ?? frame.at;
-    const x = midX + at[0] * px;
     const on = markGoalAt(goals, frame.width_m, px);
     if (!on) return null;
-    // Between the star and its world the middle of the picture is neither: no name until the camera has gone over.
+    // A world gone to is marked where it is, beside its star until the camera has gone over.
+    const worldly = goes?.within !== undefined && on.goal === goals.at(-1);
+    const seen = worldly && apart && !turns ? roomCam(frame, roomEntry) : null;
+    const [wx, wy] = seen ? worldAside(seen, [...apart!], frame.width_m) : [0, 0];
+    const at = go?.at ?? [frame.at[0] + wx, frame.at[1] + wy];
+    const x = midX + at[0] * px;
+    // The star's name goes as the camera leaves it.
     const over = far_m > 0 && roomShows ? (turns?.slide ?? overToWorld(frame.width_m, far_m)) : 0;
-    // (A view framed on a world of the system it was opened for has no goal of its own: its own names say what it is.)
-    const named = goals.length > 1 && goals.at(-2)!.name === goes?.star;
-    const there = 1 - Math.min(1, 8 * over * (named ? 1 - over : 1));
+    const there = worldly ? (turns?.world ?? 1) : 1 - Math.min(1, 8 * over);
     // The circle has gone once the star's glare filled it, and does not come back on the system's own screen.
-    const filled = way && roomShows && !(named && on.goal === goals.at(-1)) ? 0 : glare;
+    const filled = way && roomShows && !worldly ? 0 : glare;
     return { x, y: midY - at[1] * px, name: on.goal.name, within: go && go.to_go_mpc > 1 ? `${say(go.to_go_mpc * 1e6 * constant("pc"), "length", { class: "galaxy" }, { depth: "curious", sig: 2 }).text} to go` : on.goal.within, ring: on.ring * filled * there, label: on.label * there, flip: x > box * 0.62 };
   });
 
