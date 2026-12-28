@@ -52,6 +52,7 @@ python3 -I scripts/build-another-bug-hunt-pack.py --check
 python3 -I scripts/build-starship-parts.py --check
 python3 -I scripts/build-mothership-ships.py --check
 python3 -I scripts/build-longburn-fleet.py --check
+python3 -I scripts/build-corona-carriers.py --check
 # The For All Mankind fan packs: the rockets on their pads, the craft, then the timeline.
 node scripts/for-all-mankind/stacks.mjs --check
 node scripts/for-all-mankind/rock.mjs --check

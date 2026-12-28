@@ -609,9 +609,61 @@ def carrier():
     return [p, wheel, gun, tubes, lamp]
 
 
+def square(w, h, c=0.0, cy=0.0, cz=0.0, deg=0.0):
+    """A four-sided outline with its corners cut, w and h from its own middle to its sides, turned about the part's axis."""
+    a = math.radians(deg)
+    pts = [(w, c - h), (w, h - c), (w - c, h), (c - w, h), (-w, h - c), (-w, c - h), (c - w, -h), (w - c, -h)] if c else [(w, -h), (w, h), (-w, h), (-w, -h)]
+    return [[(cy + y) * math.cos(a) - (cz + z) * math.sin(a), (cy + y) * math.sin(a) + (cz + z) * math.cos(a)] for y, z in pts]
+
+
+def metres(length, radius):
+    """`solid`, with its stations and corners given in metres."""
+    return lambda *stations, tone=None: solid(*[(round(x / length, 6), [[round(y / radius, 6), round(z / radius, 6)] for y, z in c]) for x, c in stations], tone=tone)
+
+
+def star_drive_fittings():
+    """What a ship needs to keep antimatter for months and to push hard on fused deuterium: for any setting that has either."""
+    m = metres(9.0, 3.2)
+    trap = [m((0.6, square(1.7, 1.7, 0.7)), (2.0, square(2.2, 2.2, 0.9)), (7.0, square(2.2, 2.2, 0.9)), (8.4, square(1.7, 1.7, 0.7)))]
+    trap += [m((x, square(2.95, 2.95, 1.1)), (x + 0.55, square(2.95, 2.95, 1.1)), tone="trim") for x in (1.6, 3.0, 4.2, 5.4, 6.8)]
+    trap += [m((0, square(0.22, 0.22, 0, y, z)), (9.0, square(0.22, 0.22, 0, y, z)), tone="trim") for y in (-2.6, 2.6) for z in (-2.6, 2.6)]
+    flask = shaped("antimatter-flask", "Antimatter flask", "store", 9.0, 3.2, trap, "ours: a cold trap in a cage of magnets", lines=FEED,
+                   mass=(40.0, "ours: the trap, its magnets and a battery to outlast a bad day"),
+                   holds={"of": "antimatter", "kg": 15.4, "keep": {"power_w": 5e6, "all_at_once": True, "why": "the field that holds it must never drop. If it does, all of it goes at once: about 330 megatons a flask"}},
+                   where={"light": "none", "heat": "its magnets', to the ship", "momentum": "none", "energy": "antihydrogen, with as much ordinary hydrogen kept apart from it"})
+    flask["scale"] = {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size (ours)"}
+    # A fusion ring laid out in a line, as a stack of square coil plates, each turned a little on the last as a stellarator's are.
+    m = metres(60.0, 24.0)
+    coils = [m((16, square(10, 10, 3)), (58, square(10, 10, 3))), m((57, square(18, 18, 3)), (60, square(18, 18, 3))), m((13, square(17, 17, 3)), (17, square(17, 17, 3)), tone="trim")]
+    coils += [m((17.5 + 4.5 * i, square(15, 15, 2.4, deg=11.25 * i)), (20.2 + 4.5 * i, square(15, 15, 2.4, deg=11.25 * i)), tone=None if i % 2 else "trim") for i in range(9)]
+    for y in (-9.2, 9.2):
+        for z in (-9.2, 9.2):
+            coils += [m((0, square(8.4, 8.4, 0.8, y, z)), (5, square(7.6, 7.6, 0.8, y, z)), (13, square(4.2, 4.2, 0.6, y, z))), m((-0.3, square(6.9, 6.9, 0.7, y, z)), (1, square(6.9, 6.9, 0.7, y, z)), tone="trim")]
+    thrust, exhaust, tonnes = 1.0e9, 5000.0, 9000.0
+    engine = shaped("stellarator-engine", "Square stellarator engine (fiction)", "engine", 60.0, 24.0, coils, "ours: a stack of turned coil plates over four square nozzles", lines=FEED,
+                    mass=(tonnes, "ours"), grows=("thrust_n", "mass_t"),
+                    more={"thrust_n": fig(thrust, "N", "ours: picked so that one moves a loaded ship of 100,000 t at about one g"),
+                          "exhaust_km_s": fig(exhaust, "km s-1", "ours: enough to fall to a star and climb out again on one tankful"),
+                          "plant_w_per_kg": fig(thrust * exhaust * 1e3 / 2 / (tonnes * 1e3), "W kg-1", "its jet power over its weight: far past anything real, and the fiction in it"),
+                          "fuel_j_per_kg": fig(1.32e13, "J kg-1", "15 per cent deuterium burnt, the rest water thrown")},
+                    mix="deuterium", carries=["water"], energy_from="fuel",
+                    rules=[{"kind": "keep_away", "v": 50, "why": "neutrons and X-rays from the burn", "src": "pack choice"}],
+                    where={"light": "four square plumes, pale violet", "heat": "nearly all leaves in the exhaust; that it can is the fiction", "momentum": "pushes on its own exhaust", "energy": "deuterium fused, heating water"})
+    long, half = 165.0, 15.0
+    m = metres(long, long)
+    slab = [m((4, square(half, 0.35)), (long, square(half, 0.35))), m((-5, square(5, 2.6)), (12, square(3, 1.5)), (long - 6, square(1.2, 0.8)), tone="trim")]
+    slab += [m((x, square(half + 0.4, 0.9)), (x + 1.2, square(half + 0.4, 0.9)), tone="trim") for x in (4, 24, 44, 64, 84, 104, 124, 144, long - 1.2)]
+    slab += [m((4, square(0.5, 1.0, 0, y)), (long, square(0.5, 1.0, 0, y)), tone="trim") for y in (-half, half)]
+    heat = shaped("heat-slab", "Heat slab, on a hinge", "radiator", long, long, slab, "ours: a ribbed plate that folds along the ship", more={"area_m2": geo(long * 2 * half, "m2", "one face, length times width")}, end_points=False,
+                  motion={"kind": "hinge", "axis": [0, 1, 0], "at": [0, 0, 0], "poses": {"open": 0, "folded": -86}})
+    heat["points"] = [{"id": "behind", "place": "behind", "size_m": 6.0, "lines": ["power"], "at": [0, 0, 0], "facing": [-1, 0, 0]}]
+    heat["scale"] = {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size (ours)"}
+    return [flask, engine, heat]
+
+
 def build():
     parts = [*drives(), radiator("radiator-vane", "Radiator vane", 0.4, "ours: a blade that narrows to its tip"), radiator("radiator-sail", "Radiator sail", 0.08, "ours: a kite; carry its tip forward or aft to shape it"),
-             *power(), fuel_flask(), entry_shield(), *jump(), *rooms(), *cargo(), *weapons(), *fittings(), *hauling(), *housings(), gun_house(True), gun_house(False), *fronts(), carried_dropship(), *light_drop_ship(), *carrier()]
+             *power(), fuel_flask(), entry_shield(), *jump(), *rooms(), *cargo(), *weapons(), *fittings(), *hauling(), *housings(), gun_house(True), gun_house(False), *fronts(), carried_dropship(), *light_drop_ship(), *carrier(), *star_drive_fittings()]
     return {
         "format": "sse.pack/2", "id": "sse.starship-parts", "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
         "provides": {"other": {
