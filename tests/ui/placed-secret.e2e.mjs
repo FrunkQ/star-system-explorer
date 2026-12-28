@@ -153,9 +153,10 @@ try {
   await gm.locator("[data-shape-ground]").click();
   await gm.locator("[data-ground-tool='chamber']").click();
   const picture = await gm.locator("[data-ground]").boundingBox();
-  for (const [x, y] of [[0.6, 0.6], [0.8, 0.62], [0.2, 0.7]]) {
+  // The wreck stands on a slope, so what is seen across it may be ground too far off to dig: press nearer until one takes.
+  for (const [x, y] of [0.6, 0.64, 0.68, 0.72, 0.76, 0.8].flatMap((y) => [[0.85, y], [0.92, y]])) {
     await gm.mouse.click(picture.x + x * picture.width, picture.y + y * picture.height);
-    if (await gm.locator("[data-ground-for]").waitFor({ timeout: 5000 }).then(() => true, () => false)) break;
+    if (await gm.locator("[data-ground-for]").waitFor({ timeout: 2000 }).then(() => true, () => false)) break;
   }
   assert.equal(await gm.locator("[data-ground-for]").inputValue(), "", "beside a thing players know, a hole is for all to see unless it is said whose it is");
   await gm.locator("[data-ground-for]").selectOption(String(it));

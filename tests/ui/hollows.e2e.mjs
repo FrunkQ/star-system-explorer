@@ -90,7 +90,7 @@ try {
     await gm.locator("[data-natural-caves]").waitFor({ state: "attached", timeout: 30000 });
     // A place over the tube, in the picture and clear of the bars: between its two walls as drawn.
     const box = await gm.locator("[data-ground]").boundingBox();
-    const over = await gm.evaluate(([w, h]) => {
+    const overTube = () => gm.evaluate(([w, h]) => {
       const runs = document.querySelector("[data-natural-caves]").getAttribute("d").split("M").filter(Boolean).map((r) => r.split("L").map((p) => p.split(" ").map(Number)));
       // The tools stand over the foot of the picture, from a fifth of the way across; the rail over its left edge.
       const inView = ([x, y]) => (x > 0.08 * w && x < 0.24 * w && y > 0.62 * h && y < 0.95 * h) || (x > 0.25 * w && x < 0.95 * w && y > 0.58 * h && y < 0.64 * h);
@@ -101,6 +101,13 @@ try {
       }
       return spots;
     }, [box.width, box.height]);
+    // Which way it runs is the Moon's own: turn round until it is clear of the tools.
+    let over = await overTube();
+    for (let turns = 0; !over.length && turns < 24; turns++) {
+      await gm.getByRole("button", { name: "Turn left" }).click({ delay: 250 });
+      await settled(gm);
+      over = await overTube();
+    }
     await shot(gm, "dg2-lines");
     assert.ok(over.length, "the tube's lines cross the ground in view");
     const press = ([x, y]) => gm.mouse.click(box.x + x, box.y + y);
