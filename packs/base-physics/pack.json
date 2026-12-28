@@ -13013,222 +13013,6 @@
             ],
             "shown": "Y = 0.24 + 2 Z",
             "version": "1.0.0"
-          },
-          {
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "T": 300.0,
-                  "Th": 433.0,
-                  "Tl": 273.15,
-                  "X": 0.045,
-                  "a": 2.4222801465862567e+20,
-                  "c0": -6.8346,
-                  "c1": 12817.0,
-                  "c2": -3766800.0,
-                  "c3": 299700000.0,
-                  "k": 1e-14,
-                  "n": 1e+21,
-                  "pu": 1000000.0,
-                  "w": 7e+22
-                }
-              ],
-              "explain": {
-                "curious": "A deep sea is a fizzy drink. It can hide thousands of times the carbon dioxide in our air.",
-                "science": "At low pressure the sea holds carbon dioxide in step with its pressure (Henry's law), less when warm. Past its own liquefying the gas presses no harder on the water, and the sea levels off at a few molecules in a hundred."
-              },
-              "formula": "t = clamp(T, Tl, Th)\nH = pu * exp(c0 + c1 / t + c2 / t ^ 2 + c3 / t ^ 3)\nb = k / X\nB = H + w * k - b * n\nr = sqrt(B * B + 4 * b * n * H)\na = if n <= 0 then 0 else if B >= 0 then 2 * n * H / (B + r) else (r - B) / (2 * b)",
-              "inputs": {
-                "T": {
-                  "kind": "planet.surface_temperature",
-                  "name": "ground temperature",
-                  "unit": "K"
-                },
-                "Th": {
-                  "kind": "model.reference_temperature",
-                  "name": "warmest the fit is read",
-                  "unit": "K"
-                },
-                "Tl": {
-                  "kind": "model.reference_temperature",
-                  "name": "coldest the fit is read",
-                  "unit": "K"
-                },
-                "X": {
-                  "kind": "model.most_dissolved_share",
-                  "name": "the most of the sea's molecules that carbon dioxide can be, however hard it is pressed",
-                  "unit": "1"
-                },
-                "c0": {
-                  "kind": "model.henry_fit",
-                  "name": "Carroll's fit, first term",
-                  "unit": "1"
-                },
-                "c1": {
-                  "kind": "model.henry_fit_1",
-                  "name": "second term",
-                  "unit": "K"
-                },
-                "c2": {
-                  "kind": "model.henry_fit_2",
-                  "name": "third term",
-                  "unit": "K2"
-                },
-                "c3": {
-                  "kind": "model.henry_fit_3",
-                  "name": "fourth term",
-                  "unit": "K3"
-                },
-                "k": {
-                  "kind": "atmosphere.pressure_per_mole",
-                  "name": "the pressure a mole of it aloft adds",
-                  "unit": "Pa mol-1"
-                },
-                "n": {
-                  "kind": "atmosphere.gas_amount",
-                  "name": "all the carbon dioxide over the sea and in it",
-                  "unit": "mol"
-                },
-                "pu": {
-                  "kind": "model.reference_pressure",
-                  "name": "the pressure the fit is quoted in",
-                  "unit": "Pa"
-                },
-                "w": {
-                  "kind": "hydrosphere.water_amount",
-                  "name": "the sea's water",
-                  "unit": "mol"
-                }
-              },
-              "name": "How much carbon dioxide a sea drinks",
-              "outputs": {
-                "a": {
-                  "kind": "atmosphere.gas_amount",
-                  "name": "what stays in the air",
-                  "unit": "mol"
-                }
-              },
-              "source": {
-                "doi": "10.1063/1.555900",
-                "text": "Carroll, J. J., Slupsky, J. D. and Mather, A. E. 1991, J. Phys. Chem. Ref. Data 20, 1201",
-                "where": "Henry's constant of carbon dioxide in water from 273 to 433 K"
-              }
-            },
-            "id": "sse.atmosphere.sea_holds_carbon",
-            "inputs": [
-              {
-                "letter": "T",
-                "port": "temperature"
-              },
-              {
-                "letter": "n",
-                "port": "carbon_dioxide"
-              },
-              {
-                "letter": "w",
-                "port": "water"
-              },
-              {
-                "letter": "k",
-                "port": "weight_per_mole"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "a",
-                "port": "aloft"
-              }
-            ],
-            "params": [
-              {
-                "default": -6.8346,
-                "description": "Carroll's fit, first term",
-                "letter": "c0",
-                "param": "h0",
-                "range": [
-                  -20,
-                  20
-                ]
-              },
-              {
-                "default": 12817.0,
-                "description": "second term",
-                "letter": "c1",
-                "param": "h1",
-                "range": [
-                  0,
-                  100000.0
-                ]
-              },
-              {
-                "default": -3766800.0,
-                "description": "third term",
-                "letter": "c2",
-                "param": "h2",
-                "range": [
-                  -100000000.0,
-                  0
-                ]
-              },
-              {
-                "default": 299700000.0,
-                "description": "fourth term",
-                "letter": "c3",
-                "param": "h3",
-                "range": [
-                  0,
-                  10000000000.0
-                ]
-              },
-              {
-                "default": 1000000.0,
-                "description": "the pressure the fit is quoted in",
-                "letter": "pu",
-                "param": "fit_unit",
-                "range": [
-                  1,
-                  1000000000.0
-                ]
-              },
-              {
-                "default": 0.045,
-                "description": "the most of the sea's molecules that carbon dioxide can be, however hard it is pressed",
-                "letter": "X",
-                "param": "most_share",
-                "range": [
-                  0.001,
-                  1
-                ]
-              },
-              {
-                "default": 273.15,
-                "description": "coldest the fit is read",
-                "letter": "Tl",
-                "param": "coldest",
-                "range": [
-                  200,
-                  300
-                ]
-              },
-              {
-                "default": 433.0,
-                "description": "warmest the fit is read",
-                "letter": "Th",
-                "param": "warmest",
-                "range": [
-                  300,
-                  700
-                ]
-              }
-            ],
-            "references": [
-              "Carroll, J. J., Slupsky, J. D. and Mather, A. E. 1991, The solubility of carbon dioxide in water at low pressure, J. Phys. Chem. Ref. Data 20, 1201. doi:10.1063/1.555900",
-              "Duan, Z. and Sun, R. 2003, An improved model calculating CO2 solubility in pure water and aqueous NaCl solutions from 273 to 533 K and from 0 to 2000 bar, Chem. Geol. 193, 257: the levelling off under pressure. doi:10.1016/S0009-2541(02)00263-2",
-              "Kite, E. S. and Ford, E. B. 2018, Habitability of exoplanet waterworlds, ApJ 864, 75: a deep sea sets how much carbon dioxide stays aloft. https://arxiv.org/abs/1801.00748"
-            ],
-            "shown": "n = a + w / (H(T) / (k a) + 1 / X)",
-            "version": "1.0.0"
           }
         ],
         "family": "sse.atmosphere",
@@ -21410,6 +21194,357 @@
               "Fairall, C. W. et al. 1996, Journal of Geophysical Research 101, 3747: bulk parameterization of air-sea fluxes; sensible and latent heat as rho C_H U (c_p dT + L dq). doi:10.1029/95JC03205"
             ],
             "shown": "λ = ρ C_H U (c_p + L dq/dT) + B",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": -9.67578,
+                  "B": 4.72162,
+                  "C": 11.70585,
+                  "H": 8772641741.792948,
+                  "T": 300.0,
+                  "Tc": 647.096,
+                  "p": 3537.0,
+                  "x": 0.355,
+                  "y": 0.41
+                }
+              ],
+              "explain": {
+                "curious": "Warm fizzy drinks go flat. Heat the water far enough, though, and it starts to take gas back up.",
+                "science": "Henry's constant rises as water warms, peaks near 370 K, and falls again towards water's critical point, where the liquid and its vapour become one."
+              },
+              "formula": "r = T / Tc\nt = max(1 - r, 0)\nH = p * exp(A / r + B * t ^ x / r + C * r ^ (-y) * exp(t))",
+              "inputs": {
+                "A": {
+                  "kind": "hydrosphere.henry_fit",
+                  "name": "the gas's fit, first term",
+                  "unit": "1"
+                },
+                "B": {
+                  "kind": "hydrosphere.henry_fit_1",
+                  "name": "second term",
+                  "unit": "1"
+                },
+                "C": {
+                  "kind": "hydrosphere.henry_fit_2",
+                  "name": "third term",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "the water's temperature",
+                  "unit": "K"
+                },
+                "Tc": {
+                  "kind": "material.critical_temperature",
+                  "name": "where water stops having a surface",
+                  "unit": "K"
+                },
+                "p": {
+                  "kind": "material.vapour_pressure",
+                  "name": "pressure of the water's own vapour",
+                  "unit": "Pa"
+                },
+                "x": {
+                  "kind": "model.henry_exponent",
+                  "name": "how the second term fades towards the critical point",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "model.henry_exponent",
+                  "name": "how the third term grows in the cold",
+                  "unit": "1"
+                }
+              },
+              "name": "How hard a gas is to dissolve, cold water to hot",
+              "outputs": {
+                "H": {
+                  "kind": "hydrosphere.henry_constant",
+                  "name": "the gas's pressure over the share of the water's molecules it makes up",
+                  "unit": "Pa"
+                }
+              },
+              "source": {
+                "doi": "10.1063/1.1564818",
+                "text": "Fernández-Prini, R., Alvarez, J. L. and Harvey, A. H. 2003, J. Phys. Chem. Ref. Data 32, 903",
+                "where": "eq. 1, the form the international water association keeps as guideline G7-04"
+              }
+            },
+            "id": "sse.ocean.gas_in_hot_water",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "p",
+                "port": "vapour_pressure"
+              },
+              {
+                "letter": "Tc",
+                "port": "critical_temperature"
+              },
+              {
+                "letter": "A",
+                "port": "henry_fit"
+              },
+              {
+                "letter": "B",
+                "port": "henry_fit_1"
+              },
+              {
+                "letter": "C",
+                "port": "henry_fit_2"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "H",
+                "port": "henry_constant"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.355,
+                "description": "how the second term fades towards the critical point",
+                "letter": "x",
+                "param": "near_power",
+                "range": [
+                  0.1,
+                  1
+                ]
+              },
+              {
+                "default": 0.41,
+                "description": "how the third term grows in the cold",
+                "letter": "y",
+                "param": "cold_power",
+                "range": [
+                  0.1,
+                  1
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "temperature",
+                "says": "temperature"
+              },
+              {
+                "port": "critical_temperature",
+                "says": "critical temperature"
+              }
+            ],
+            "references": [
+              "Fernández-Prini, R., Alvarez, J. L. and Harvey, A. H. 2003, Henry's constants and vapor-liquid distribution constants for gaseous solutes in H2O and D2O at high temperatures, J. Phys. Chem. Ref. Data 32, 903. doi:10.1063/1.1564818"
+            ],
+            "shown": "ln(H / p) = A / Tᵣ + B (1 − Tᵣ)^0.355 / Tᵣ + C Tᵣ^−0.41 exp(1 − Tᵣ)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 248575.32473676014,
+                  "T": 320.0,
+                  "T0": 298.15,
+                  "c": 4200.0,
+                  "h": 95000.0
+                }
+              ],
+              "explain": {
+                "curious": "Household ammonia is gas in water: a litre of cold water takes up hundreds of litres of it.",
+                "science": "A gas that gives out heat as it dissolves is driven back out by warmth (van 't Hoff's law)."
+              },
+              "formula": "H = h * exp(c * (1 / T0 - 1 / T))",
+              "inputs": {
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "the water's temperature",
+                  "unit": "K"
+                },
+                "T0": {
+                  "kind": "hydrosphere.henry_reference_temperature",
+                  "name": "the temperature that was measured at",
+                  "unit": "K"
+                },
+                "c": {
+                  "kind": "hydrosphere.dissolving_warmth",
+                  "name": "heat set free as it dissolves, over the gas constant",
+                  "unit": "K"
+                },
+                "h": {
+                  "kind": "hydrosphere.henry_constant",
+                  "name": "the same at the reference temperature",
+                  "unit": "Pa"
+                }
+              },
+              "name": "How hard a gas is to dissolve, near room temperature",
+              "outputs": {
+                "H": {
+                  "kind": "hydrosphere.henry_constant",
+                  "name": "the gas's pressure over the share of the water's molecules it makes up",
+                  "unit": "Pa"
+                }
+              },
+              "source": {
+                "doi": "10.5194/acp-15-4399-2015",
+                "text": "Sander, R. 2015, Atmos. Chem. Phys. 15, 4399",
+                "where": "section 2.5, the van 't Hoff form of the temperature dependence"
+              }
+            },
+            "id": "sse.ocean.gas_in_cool_water",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "h",
+                "port": "henry_reference"
+              },
+              {
+                "letter": "T0",
+                "port": "reference_temperature"
+              },
+              {
+                "letter": "c",
+                "port": "dissolving_warmth"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "H",
+                "port": "henry_constant"
+              }
+            ],
+            "positive": [
+              {
+                "port": "temperature",
+                "says": "temperature"
+              },
+              {
+                "port": "reference_temperature",
+                "says": "reference temperature"
+              }
+            ],
+            "references": [
+              "Sander, R. 2015, Compilation of Henry's law constants (version 4.0) for water as solvent, Atmos. Chem. Phys. 15, 4399. doi:10.5194/acp-15-4399-2015"
+            ],
+            "shown": "H = H₀ exp(c (1/T₀ − 1/T))",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "min": 0,
+                "port": "gas",
+                "says": "the gas is negative"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 170000000.0,
+                  "X": 0.045,
+                  "a": 2.4229594363558825e+20,
+                  "k": 1e-14,
+                  "n": 1e+21,
+                  "w": 7e+22
+                }
+              ],
+              "explain": {
+                "curious": "A deep sea is a fizzy drink. It can hide thousands of times the carbon dioxide in our air, and nearly all the ammonia a world has.",
+                "science": "The sea holds a gas in step with its pressure (Henry's law). Past its own liquefying a gas presses no harder on the water, and the sea levels off."
+              },
+              "formula": "b = k / X\nB = H + w * k - b * n\nr = sqrt(B * B + 4 * b * n * H)\na = if n <= 0 then 0 else if B >= 0 then 2 * n * H / (B + r) else (r - B) / (2 * b)",
+              "inputs": {
+                "H": {
+                  "kind": "hydrosphere.henry_constant",
+                  "name": "the gas's pressure over the share of the water's molecules it makes up",
+                  "unit": "Pa"
+                },
+                "X": {
+                  "kind": "hydrosphere.most_dissolved_share",
+                  "name": "the most of the sea's molecules it can be, however hard it is pressed",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "atmosphere.pressure_per_mole",
+                  "name": "the pressure a mole of it aloft adds",
+                  "unit": "Pa mol-1"
+                },
+                "n": {
+                  "kind": "atmosphere.gas_amount",
+                  "name": "all of the gas, over the sea and in it",
+                  "unit": "mol"
+                },
+                "w": {
+                  "kind": "hydrosphere.water_amount",
+                  "name": "the sea's water",
+                  "unit": "mol"
+                }
+              },
+              "name": "How much gas a sea drinks",
+              "outputs": {
+                "a": {
+                  "kind": "atmosphere.gas_amount",
+                  "name": "what stays in the air",
+                  "unit": "mol"
+                }
+              },
+              "source": {
+                "doi": "10.1063/1.1564818",
+                "text": "Fernández-Prini, R., Alvarez, J. L. and Harvey, A. H. 2003, J. Phys. Chem. Ref. Data 32, 903",
+                "where": "eq. 1, the form the international water association keeps as guideline G7-04"
+              }
+            },
+            "id": "sse.ocean.sea_holds_gas",
+            "inputs": [
+              {
+                "letter": "n",
+                "port": "gas"
+              },
+              {
+                "letter": "w",
+                "port": "water"
+              },
+              {
+                "letter": "k",
+                "port": "weight_per_mole"
+              },
+              {
+                "letter": "H",
+                "port": "henry_constant"
+              },
+              {
+                "letter": "X",
+                "port": "most_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "aloft"
+              }
+            ],
+            "positive": [
+              {
+                "port": "most_share",
+                "says": "most dissolved share"
+              }
+            ],
+            "references": [
+              "Fernández-Prini, R., Alvarez, J. L. and Harvey, A. H. 2003, Henry's constants and vapor-liquid distribution constants for gaseous solutes in H2O and D2O at high temperatures, J. Phys. Chem. Ref. Data 32, 903. doi:10.1063/1.1564818",
+              "Duan, Z. and Sun, R. 2003, An improved model calculating CO2 solubility in pure water and aqueous NaCl solutions from 273 to 533 K and from 0 to 2000 bar, Chem. Geol. 193, 257: the levelling off under pressure. doi:10.1016/S0009-2541(02)00263-2",
+              "Kite, E. S. and Ford, E. B. 2018, Habitability of exoplanet waterworlds, ApJ 864, 75: a deep sea sets how much carbon dioxide stays aloft. https://arxiv.org/abs/1801.00748"
+            ],
+            "shown": "n = a + w / (H / (k a) + 1 / X)",
             "version": "1.0.0"
           }
         ],
@@ -92735,6 +92870,104 @@
         "range": null
       },
       {
+        "description": "heat a gas sets free as it dissolves, over the gas constant",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "hydrosphere.dissolving_warmth",
+        "range": null
+      },
+      {
+        "description": "a gas's pressure over the share of a water's molecules it makes up",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "hydrosphere.henry_constant",
+        "range": null
+      },
+      {
+        "description": "first term of the fit to how a gas dissolves in water",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "hydrosphere.henry_fit",
+        "range": null
+      },
+      {
+        "description": "its second term",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "hydrosphere.henry_fit_1",
+        "range": null
+      },
+      {
+        "description": "its third term",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "hydrosphere.henry_fit_2",
+        "range": null
+      },
+      {
+        "description": "temperature a gas's dissolving was measured at",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "hydrosphere.henry_reference_temperature",
+        "range": null
+      },
+      {
+        "description": "the most of a water's molecules a gas can be, however hard it is pressed",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "hydrosphere.most_dissolved_share",
+        "range": null
+      },
+      {
         "description": "how much water a sea holds, by molecules",
         "dim": [
           0,
@@ -95174,6 +95407,20 @@
           0
         ],
         "id": "material.creep_diffusivity",
+        "range": null
+      },
+      {
+        "description": "temperature above which a substance has no liquid",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "material.critical_temperature",
         "range": null
       },
       {

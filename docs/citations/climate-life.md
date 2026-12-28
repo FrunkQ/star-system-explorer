@@ -43,9 +43,10 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 | `sse.climate.churning_ceiling` | Robinson and Catling 2014, arXiv 1312.6859 | thick airs churn from near 0.1 bar | verified | title, DOI and the 0.1 bar from the abstract |
 | `sse.interior.redox_after_gas` | Kress and Carmichael 1991 | exponent 0.196 of ferric over ferrous on oxygen fugacity | unverified | a later paper gives the refit as 0.20; the equation itself not seen |
 | `sse.atmosphere.hydrogen_wind` | Hunten, Pepin and Walker 1987 | heavier gas dragged along by hydrogen's wind | unverified | known law; paper not opened |
-| `sse.atmosphere.sea_holds_carbon` | Carroll, Slupsky and Mather 1991 | Henry's constant of carbon dioxide in water against temperature | unverified | the fit gives the known 0.034 mol/kg at 1 bar and 298 K; paper not opened |
-| `sse.atmosphere.sea_holds_carbon` | Duan and Sun 2003 | the levelling off under pressure, 4.5% of molecules | unverified | from memory of their table, within about a quarter; paper not opened |
-| `sse.atmosphere.sea_holds_carbon` | Kite and Ford 2018, arXiv 1801.00748 | a deep sea sets how much carbon dioxide stays aloft | unverified | named for the idea; no figure taken |
+| `sse.ocean.gas_in_hot_water` | Fernández-Prini, Alvarez and Harvey 2003 | eq. 1 and table 2: Henry's constants of nine gases in water, cold to near its critical point | unverified | the terms read through the open `iapws` library, 28 Dec 2026; within 8% of Sander 2015 at 298 K; paper not opened |
+| `sse.ocean.gas_in_cool_water` | Sander 2015 | van 't Hoff form; ammonia 59.8 mol/L/atm and 4,200 K, sulphur dioxide 1.32 and 2,900 K | unverified | from memory of the compilation |
+| `sse.ocean.sea_holds_gas` | Duan and Sun 2003 | the levelling off under pressure, 4.5% of molecules | unverified | from memory of their table, within about a quarter; paper not opened |
+| `sse.ocean.sea_holds_gas` | Kite and Ford 2018, arXiv 1801.00748 | a deep sea sets how much carbon dioxide stays aloft | unverified | named for the idea; no figure taken |
 | `sse.atmosphere.birth_nitrogen` | Lodders 2021; Mumma and Charnley 2011 | nitrogen over carbon in CI chondrites; ammonia in comets' ice | unverified | known values; papers not opened |
 
 ## B. Box B: budget (`crates/sse-life/src/budget.rs`, `packs/base-life` `life_budget`)

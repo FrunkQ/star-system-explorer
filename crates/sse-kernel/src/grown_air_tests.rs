@@ -9,21 +9,27 @@ fn in_call<T>(f: impl FnOnce() -> T) -> T {
 
 /// The spread of grown worlds, printed for the package log: run by hand with
 /// `--ignored --nocapture`. `SURVEY_ICES=0.1` leaves each world a tenth of the
-/// water and ices it grew with, all else the same, to ask what they do.
+/// water and ices it grew with, `SURVEY_SOOT` does the same to its solid
+/// carbon and `SURVEY_GAS` to what it caught of the disc's gas, all else the
+/// same, to ask what each does.
 #[test]
 #[ignore = "a survey for the package log, not a check"]
 fn the_spread_of_grown_worlds() {
     in_call(|| {
         let s = sse_surface::scenario::settings();
-        let ices = std::env::var("SURVEY_ICES").map_or(1.0, |x| x.parse::<f64>().unwrap());
+        let cut = |name: &str| std::env::var(name).map_or(1.0, |x| x.parse::<f64>().unwrap());
+        let cuts @ [ices, soot, gas] = ["SURVEY_ICES", "SURVEY_SOOT", "SURVEY_GAS"].map(cut);
         println!("ROW\tstar\ta_au\tmass\tradius\toceans\tbar\tt_k\tsea\tage\tdeep\tmix\tlight");
         for h in sse_formation::scenario::solar_patch().into_iter().flatten() {
             let mut run = sse_formation::pipeline::run(h, sse_formation::pipeline::Block::Modern);
-            if ices != 1.0 {
+            if cuts != [1.0; 3] {
                 for p in &mut run.protoplanets {
-                    // Water, carbon dioxide and carbon monoxide ice.
+                    // Iron and rock, solid carbon, then the ices: water,
+                    // carbon dioxide and carbon monoxide.
+                    p.by_group[2] *= soot;
                     p.by_group[3..].iter_mut().for_each(|x| *x *= ices);
                     p.mass = p.by_group.iter().sum();
+                    p.gas *= gas;
                 }
                 run.worlds = sse_formation::pipeline::early_worlds(&run.history, &run.protoplanets);
             }

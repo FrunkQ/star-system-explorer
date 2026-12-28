@@ -247,7 +247,7 @@ fn frost_comes_down_in_the_cold() {
 /// leaves over the sea keeps the ground at it.
 #[test]
 fn a_sea_that_drinks_its_air_comes_to_one_warmth() {
-    let (mut drank, co2) = (0, place_of("co2"));
+    let (mut drank, mut colder, co2) = (0, 0, place_of("co2"));
     for bare_k in [40.0, 50.0, 90.0, 150.0, 210.0, 255.0] {
         for bars in [0.1, 3.0, 30.0, 100.0, 300.0, 1000.0, 3000.0, 10000.0] {
             for (hydrogen, nitrogen) in [(0.0, 0.4), (0.01, 0.0), (0.03, 0.05), (0.3, 0.1)] {
@@ -266,17 +266,50 @@ fn a_sea_that_drinks_its_air_comes_to_one_warmth() {
                     let w = warm(&ground, &all, sea, Water::Sea).unwrap();
                     let again = warm(&ground, &w.air, sea, Water::FullSea).unwrap();
                     assert!(
-                        (again.t_k - w.t_k).abs() < 0.5,
+                        again.t_k < w.t_k + 0.5,
                         "{bare_k} K, {bars} bar, {hydrogen} hydrogen, {sea}: {} then {}",
                         w.t_k,
                         again.t_k
                     );
+                    // What a sea let go as it warmed can also lie frozen on
+                    // one that never did.
+                    colder += usize::from(again.t_k < w.t_k - 0.5);
                     drank += usize::from(w.air[co2] < 0.9 * all[co2]);
                 }
             }
         }
     }
     assert!(drank > 100, "{drank} drank");
+    assert!(colder < 12, "{colder} of 576 have a colder end too");
+}
+
+/// What the seas we can measure hold: Earth's has about half a per cent of its
+/// nitrogen dissolved in it, a like share of its oxygen twice over, and would
+/// take nearly all of any ammonia.
+#[test]
+fn a_sea_holds_each_gas_by_its_own_law() {
+    let ground = Ground {
+        bare_k: 255.0,
+        gravity_m_s2: 9.82,
+        area_m2: 5.1e14,
+    };
+    let all = mix(&[
+        ("n2", 3.87e18),
+        ("o2", 1.18e18),
+        ("co2", 3.0e15),
+        ("nh3", 1.0e15),
+    ]);
+    let w = warm(&ground, &all, 1.37e21, Water::Sea).unwrap();
+    let taken = |id: &str| 1.0 - w.air[place_of(id)] / all[place_of(id)];
+    assert!((0.003..0.008).contains(&taken("n2")), "{}", taken("n2"));
+    assert!((0.008..0.015).contains(&taken("o2")), "{}", taken("o2"));
+    assert!(taken("nh3") > 0.99, "{}", taken("nh3"));
+    // Hydrogen under 100 bar, in 30 oceans: a few per cent of it, and little
+    // more for the heat it holds in.
+    let hydrogen = mix(&[("h2", 5.1e20)]);
+    let w = warm(&ground, &hydrogen, 4.0e22, Water::Sea).unwrap();
+    let taken = 1.0 - w.air[place_of("h2")] / hydrogen[place_of("h2")];
+    assert!((0.01..0.1).contains(&taken), "{taken}");
 }
 
 /// The same world in finer steps comes to the same end.

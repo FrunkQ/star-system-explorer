@@ -18,9 +18,11 @@ carries it on. Each asks for it through `Sky`: a star's light, its hard light, i
 - **Rock** (AG4, its own commit): rain on bare land takes carbon dioxide (`land_runoff`, `rock_uptake`), buried crust gives it
   back by the world's own heat (`carbonate_return`). A dry, frozen or drowned world takes none.
 
-- **Seas dissolve carbon dioxide** (`sea_holds_carbon`, its own commit): Henry's law by Carroll et al. 1991, levelling off at
-  4.5 molecules in a hundred. Before it, a drowned world held all of its carbon dioxide overhead.
-
+- **Seas dissolve gas**, each by its own constant: `sse.ocean.gas_in_hot_water` (Fernández-Prini et al. 2003: hydrogen, helium,
+  nitrogen, oxygen, argon, methane, both carbon oxides, hydrogen sulphide) or `gas_in_cool_water` (Sander 2015: ammonia, sulphur
+  dioxide), rows `chemical.henry_in_water`, then one law for what stays aloft, `sea_holds_gas`. It took the place of
+  `sea_holds_carbon`. Checks: Earth's sea holds half a per cent of its nitrogen; ammonia all but goes into it; hydrogen under
+  100 bar over 30 oceans loses 6 per cent. So hydrogen and nitrogen are not what a deep sea hides; carbon dioxide and ammonia are.
 - **Gases that hold heat only as they collide** (`crates/sse-air/src/pairs.rs`). Nitrogen, hydrogen and methane in pairs, from
   HITRAN's tables, now rows on the data sheet (`scripts/pair_rows.py`, `AG1-data/pairs.csv`). Ten bands, each shedding heat from
   the level where the air above it clears (`clear_level`); nothing is fitted. A haze-free Titan comes out at 104 K where McKay
@@ -45,24 +47,24 @@ is what it gives, not a number in it.
 
 ## Spread of worlds
 
-Not a result yet. Crushing air (over 100 bar) still leads, and formation's law for ice is about to change; this table is
-repeated on that before any golden is recorded. Every world of the same survey, airless and deep included:
+Every world of the same survey (`grown_air_tests`, run by hand), airless and deep included, with formation's settled soot change
+under it:
 
-| Air today | Before | Carbon, rock | Carbon, ices, dissolving seas |
-|---|---|---|---|
-| all worlds | 2,199 | 2,178 | 2,185 |
-| airless | 1,975 | 685 | 675 |
-| thin | 0 | 173 | 184 |
-| moderate | 0 | 261 | 283 |
-| thick | 0 | 112 | 124 |
-| crushing, over 100 bar | 0 | 719 | 702 |
-| deep | 224 | 228 | 217 |
-| liquid sea | 0 | 760 | 668 |
-| 0 to 100 °C with air | not counted | 33 | 81 |
+| Air today | Before | Now |
+|---|---|---|
+| all worlds | 2,199 | 2,178 |
+| airless | 1,975 | 694 |
+| thin, under 6 mbar | 0 | 170 |
+| moderate, to 10 bar | 0 | 208 |
+| thick, to 100 bar | 0 | 215 |
+| crushing, over 100 bar | 0 | 662 |
+| deep | 224 | 229 |
+| liquid sea | 0 | 719 |
 
-The middle and last columns differ in formation's ices as well as in the dissolving seas. With the ices the same, the seas took
-the middle crushing world from 3,447 to 862 bar and those over 1,000 bar from 537 to 316. 661 of the 702 lie over more than
-30 oceans: what is left overhead is mostly hydrogen and nitrogen from worlds that formed very icy.
+Crushing air still leads the worlds with any. Its middle world has 555 bar and 167 have over 1,000; hydrogen leads in 352 and
+nitrogen in 274. 620 of the 662 lie over more than 30 oceans: they formed about half ice, and it is their ice that brought the
+gas. Of 245 worlds with air between 0 and 100 °C, only 3 have less than 10 bar. What is not built that would thin them: nitrogen
+and hydrogen dissolving in deep seas, ammonia that stays in the sea, impacts that strip air.
 
 ## Checks
 
@@ -71,9 +73,19 @@ the middle crushing world from 3,447 to 862 bar and those over 1,000 bar from 53
   `breath_and_mantle_agree_and_water_rusts_the_mantle` asks that the gas and the melt agree and that more water rusts the
   mantle more: 0.01, 1, 2 and 4.3 oceans end at IW+0.19, +0.88, +1.18 and +1.56, with carbon monoxide's share 0.78, 0.61, 0.53
   and 0.42.
-- **Speed**: 2.2 ms a world in release, 9.7 ms at worst, before seas dissolved anything. To be measured again.
-- **Full kernel run before the last edits**: 713 pass, 9 fail. See the status file for the ones still open.
-
+- **Four checks updated, by Alex's choice** (card, 28 Dec 2026 00:09 UTC, "Update all four as listed"):
+  - A companion's worlds are lit by their own star: now asked of a world's warmth with no air, same limits (it read 126 K before,
+    471 K under its new air, limit 248).
+  - Two ways of ageing a star agree on its world: now asked of its warmth with no air, same 5 K (3.5 K apart before, 5.2 now, of
+    which starlight is 3.1 and vapour the rest).
+  - A GM's 5 per cent on bare warmth: no world past it, now but for one with a sea, whose vapour adds to it (7.3 per cent on one).
+  - A water and ammonia sea: at 2 AU, was 2.5; same limits. The old greenhouse went by weight alone and held it at 191 K; its
+    nitrogen and oxygen hold it at 163.
+- **A warmth that always settles.** A sea drinks more gas when cold, so more warmth can mean less air. The rounds could swing
+  between two warmths up to 20 K apart and stop on either. They now close in on the one between, and never step over the first
+  warmth that holds (`a_sea_that_drinks_its_air_comes_to_one_warmth`: 7 of 576 seas wrong on the old code, none now).
+- **Speed**, one build, 90 worlds: 17.9 ms a world and 94 at worst before, 6.4 and 18.5 after. The list form of a block now
+  runs when the block has checks and every input passes them; it used to go one place at a time.
 ## Left out, on purpose
 
 - Loss by the fastest molecules alone (Jeans), sulphur and noble gases, carbon monoxide turning to dioxide in wet air (AG5):

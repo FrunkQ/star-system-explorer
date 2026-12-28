@@ -48,6 +48,58 @@ pub struct Gases {
     water_full: Vec<f64>,
     heat: [GasCp; N],
     water_heat: GasCp,
+    /// How hard each gas is to dissolve in water; none where the sheet does
+    /// not say, which is a gas no sea takes up.
+    dissolves: [Option<Dissolves>; N],
+}
+
+struct Dissolves {
+    /// ln of Henry's constant, Pa, at each kelvin of the curves above.
+    henry: Vec<f64>,
+    /// The most of the water's molecules the gas can be.
+    most_share: f64,
+}
+
+/// Henry's constant for a gas in water, laid out as [`curve`] is: by the fit
+/// the sheet's row names, no colder nor warmer than it was measured.
+// plumbing: lays a law out by the kelvin
+fn dissolves(id: &str, water_full: &[f64], critical_k: f64) -> Result<Option<Dissolves>, String> {
+    let Some(row) = sse_physics::row("substances", id)
+        .and_then(|r| r.get("chemical")?.get("henry_in_water").cloned())
+    else {
+        return Ok(None);
+    };
+    let bad = || format!("{id}: its henry_in_water row is not whole");
+    let list = |name: &str| -> Option<Vec<f64>> {
+        row[name].as_array()?.iter().map(|x| x.as_f64()).collect()
+    };
+    let number = |name: &str| row[name].as_f64().ok_or_else(bad);
+    let [from, to] = list("valid_k").ok_or_else(bad)?[..] else {
+        return Err(bad());
+    };
+    let hot = row["form"] == "hot";
+    let law = sse_physics::law(if hot {
+        "sse.ocean.gas_in_hot_water"
+    } else {
+        "sse.ocean.gas_in_cool_water"
+    })?;
+    let mut henry = vec![];
+    for t in COLD_K..=WARM_K {
+        let t = (t as f64).clamp(from, to);
+        let h = if hot {
+            let [a, b, c] = list("terms").ok_or_else(bad)?[..] else {
+                return Err(bad());
+            };
+            law.run1(&[t, read(water_full, t), critical_k, a, b, c])?
+        } else {
+            law.run1(&[t, number("pa")?, number("at_k")?, number("warmth_k")?])?
+        };
+        henry.push(m::ln(h));
+    }
+    Ok(Some(Dissolves {
+        henry,
+        most_share: row["most_share"].as_f64().unwrap_or(1.0),
+    }))
 }
 
 /// The pressure a substance's vapour is full at, ln Pa, at each kelvin. Below
@@ -121,7 +173,21 @@ impl Gases {
         let water_kg_mol = molar("h2o")?;
         let heats = sse_climate::air_heat::gas_heat_of(&sheet)?;
         let heat = |id: &str| heats.get(id).cloned().unwrap_or(GasCp::rigid(2));
+        let water_full = curve(&sheet, "h2o").ok_or("no vapour curve for water on the sheet")?;
+        // Where its liquid and what lies past its critical point meet.
+        let past = |b: &&serde_json::Value| {
+            b["between"][0] == "h2o.liquid" && b["between"][1] == "h2o.supercritical"
+        };
+        let critical_k = water["phases"]["boundaries"]
+            .as_array()
+            .and_then(|b| b.iter().find(past)?["fit"]["t_k"].as_f64())
+            .ok_or("no critical point for water on the sheet")?;
+        let mut in_water: [Option<Dissolves>; N] = std::array::from_fn(|_| None);
+        for (x, id) in in_water.iter_mut().zip(GASES).take(OTHER) {
+            *x = dissolves(id, &water_full, critical_k)?;
+        }
         Ok(Gases {
+            dissolves: in_water,
             heat: GASES.map(heat),
             water_heat: heat("h2o"),
             hydrogen_in_water: molar_kg[H2] / water_kg_mol,
@@ -134,7 +200,7 @@ impl Gases {
             water_melts_k: number(&["phases", "triple_point_k"])?,
             molar_kg,
             full: std::array::from_fn(|k| curve(&sheet, GASES[k])),
-            water_full: curve(&sheet, "h2o").ok_or("no vapour curve for water on the sheet")?,
+            water_full,
         })
     }
 
@@ -151,6 +217,13 @@ impl Gases {
     /// The heat that turns a kilogram of a gas's liquid to gas, J.
     pub fn latent(&self, gas: usize) -> Option<f64> {
         self.latent[gas]
+    }
+    /// Henry's constant of a gas in water at `t_k`, Pa, and the most of the
+    /// water's molecules it can be.
+    pub fn in_water(&self, gas: usize, t_k: f64) -> Option<(f64, f64)> {
+        let d = self.dissolves[gas].as_ref()?;
+        let last = (WARM_K - 1) as f64;
+        Some((read(&d.henry, t_k.min(last)), d.most_share))
     }
     /// The pressure water vapour is full at, Pa.
     pub fn water_full_pa(&self, t_k: f64) -> f64 {

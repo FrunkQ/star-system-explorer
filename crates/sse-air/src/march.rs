@@ -361,6 +361,12 @@ impl<'a> Sum<'a> {
             air: std::array::from_fn(|k| some(h.air[k] - mv.shed[k] - mv.stripped[k])),
             ..*h
         };
+        for k in 0..N {
+            // Nor is what a sea still holds of a gas that is gone.
+            if held.air[k] <= 0.0 {
+                held.frost[k] = some(held.frost[k]);
+            }
+        }
         if self.world.settles {
             held = self.weathered(to, to - t, &held)?;
             held = self.settled(to, &held)?.0;

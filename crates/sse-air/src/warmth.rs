@@ -25,7 +25,7 @@ fn laws() -> Result<Arc<Laws>, String> {
             vapour: sse_physics::law("sse.climate.vapour_column")?,
             ceiling: sse_physics::law("sse.climate.wet_air_ceiling")?,
             churns: sse_physics::law("sse.climate.churning_ceiling")?,
-            drinks: sse_physics::law("sse.atmosphere.sea_holds_carbon")?,
+            drinks: sse_physics::law("sse.ocean.sea_holds_gas")?,
             pairs: Pairs::read_sheet()?,
             per_mole: ["N_A", "R_gas"].map(|c| sse_physics::constant_or_shipped(c).unwrap_or(0.0)),
         }))
@@ -102,7 +102,7 @@ pub fn warm(ground: &Ground, all: &Mix, water_kg: f64, water: Water) -> Result<W
     let sea = water_kg / ground.area_m2;
     // The warmest it is known to end above, and the coldest it is known to end
     // below, each with how far the air there would move it.
-    let (mut under, mut over): (Option<(f64, f64)>, Option<(f64, f64)>) = (None, None);
+    let (mut under, mut over) = (None::<(f64, f64)>, None::<(f64, f64)>);
     let mut share = 0.0;
     for round in 0..ROUNDS {
         // What stays aloft goes by what a mole of the air weighs, and that by
@@ -111,15 +111,27 @@ pub fn warm(ground: &Ground, all: &Mix, water_kg: f64, water: Water) -> Result<W
             let was = now.air;
             let mean = was.iter().sum::<f64>() / g.moles(&was).max(f64::MIN_POSITIVE);
             aloft(&g, ground, all, now.t_k, &mut now.air);
-            if water == Water::Sea && water_kg > 0.0 && all[CO2] > 0.0 {
+            if water == Water::Sea && water_kg > 0.0 {
                 // What a mole of it weighs on the ground goes by the air it is in.
-                let stays = laws.drinks.run1(&[
-                    now.t_k,
-                    all[CO2] / g.molar_kg[CO2],
-                    water_kg / g.water_kg_mol,
-                    mean.max(g.molar_kg[H2]) * ground.gravity_m_s2 / ground.area_m2,
-                ])?;
-                now.air[CO2] = now.air[CO2].min(stays * g.molar_kg[CO2]);
+                let sea_mol = water_kg / g.water_kg_mol;
+                let weighs = mean.max(g.molar_kg[H2]) * ground.gravity_m_s2 / ground.area_m2;
+                let (mut to, mut lists): (Vec<usize>, [Vec<f64>; 3]) = Default::default();
+                for k in (0..N).filter(|k| all[*k] > 0.0) {
+                    if let Some((henry, most)) = g.in_water(k, now.t_k) {
+                        to.push(k);
+                        for (l, x) in lists.iter_mut().zip([all[k] / g.molar_kg[k], henry, most]) {
+                            l.push(x);
+                        }
+                    }
+                }
+                let ([gas, henry, most], mut stays) = (&lists, vec![0.0; to.len()]);
+                if !to.is_empty() {
+                    laws.drinks
+                        .run_many(&[gas, &[sea_mol], &[weighs], henry, most], &mut stays)?;
+                }
+                for (k, x) in to.into_iter().zip(stays) {
+                    now.air[k] = now.air[k].min(x * g.molar_kg[k]);
+                }
             }
             if let (Water::Of(k), true) = (water, ground.bare_k > 0.0) {
                 // Warmer than its liquid can be, there is no sea to give any.

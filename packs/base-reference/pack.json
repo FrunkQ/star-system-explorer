@@ -13201,6 +13201,24 @@
          "at_k": 298.15
         }
        }
+      },
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -8.55445,
+        4.01195,
+        9.52345
+       ],
+       "valid_k": [
+        274.19,
+        642.66
+       ],
+       "src": "fernandez2003",
+       "most_share": 0.045,
+       "most_share_src": "duan2003",
+       "evidence": {
+        "grade": "measured"
+       }
       }
      },
      "cosmochemical": {
@@ -13859,6 +13877,22 @@
          "at_k": 298.15
         }
        }
+      },
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -10.44708,
+        4.66491,
+        12.12986
+       ],
+       "valid_k": [
+        275.46,
+        633.11
+       ],
+       "src": "fernandez2003",
+       "evidence": {
+        "grade": "measured"
+       }
       }
      },
      "thermal": {
@@ -14107,6 +14141,20 @@
          "check": "unverified",
          "at_k": 298.15
         }
+       }
+      },
+      "henry_in_water": {
+       "form": "cool",
+       "pa": 93800.0,
+       "at_k": 298.15,
+       "warmth_k": 4200.0,
+       "valid_k": [
+        273.15,
+        373.15
+       ],
+       "src": "sander2015",
+       "evidence": {
+        "grade": "measured"
        }
       }
      },
@@ -14654,6 +14702,22 @@
          "at_k": 298.15
         }
        }
+      },
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -9.67578,
+        4.72162,
+        11.70585
+       ],
+       "valid_k": [
+        278.12,
+        636.46
+       ],
+       "src": "fernandez2003",
+       "evidence": {
+        "grade": "measured"
+       }
       }
      },
      "thermal": {
@@ -14789,6 +14853,22 @@
          "src": "dick2019",
          "at_k": 298.15
         }
+       }
+      },
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -9.44833,
+        4.43822,
+        11.42005
+       ],
+       "valid_k": [
+        274.15,
+        616.52
+       ],
+       "src": "fernandez2003",
+       "evidence": {
+        "grade": "measured"
        }
       }
      },
@@ -15046,6 +15126,24 @@
        "src": "nist-cccbdb",
        "note": "1.664 cubic angstroms, static, experimental"
       }
+     },
+     "chemical": {
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -8.40954,
+        4.29587,
+        10.52779
+       ],
+       "valid_k": [
+        273.19,
+        568.36
+       ],
+       "src": "fernandez2003",
+       "evidence": {
+        "grade": "measured"
+       }
+      }
      }
     },
     {
@@ -15295,6 +15393,22 @@
          "at_k": 298.15
         }
        }
+      },
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -4.73284,
+        6.08954,
+        6.06066
+       ],
+       "valid_k": [
+        273.15,
+        636.09
+       ],
+       "src": "fernandez2003",
+       "evidence": {
+        "grade": "measured"
+       }
       }
      },
      "thermal": {
@@ -15511,6 +15625,24 @@
        "unit": "Pa",
        "src": "ortizvega2023-helium",
        "check": "unverified"
+      }
+     },
+     "chemical": {
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -3.52839,
+        7.12983,
+        4.4777
+       ],
+       "valid_k": [
+        273.21,
+        553.18
+       ],
+       "src": "fernandez2003",
+       "evidence": {
+        "grade": "measured"
+       }
       }
      }
     },
@@ -15839,6 +15971,22 @@
        "check": "unverified",
        "note": "ideal gas at 1 bar, JANAF table O-034; interpolate linearly in T, hold the end rows"
       }
+     },
+     "chemical": {
+      "henry_in_water": {
+       "form": "cool",
+       "pa": 4250000.0,
+       "at_k": 298.15,
+       "warmth_k": 2900.0,
+       "valid_k": [
+        273.15,
+        373.15
+       ],
+       "src": "sander2015",
+       "evidence": {
+        "grade": "measured"
+       }
+      }
      }
     },
     {
@@ -15956,6 +16104,22 @@
          "src": "dick2019",
          "at_k": 298.15
         }
+       }
+      },
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -10.52862,
+        5.13259,
+        12.01421
+       ],
+       "valid_k": [
+        278.15,
+        588.67
+       ],
+       "src": "fernandez2003",
+       "evidence": {
+        "grade": "measured"
        }
       }
      },
@@ -16130,6 +16294,22 @@
          "src": "dick2019",
          "at_k": 298.15
         }
+       }
+      },
+      "henry_in_water": {
+       "form": "hot",
+       "terms": [
+        -4.51499,
+        5.23538,
+        4.42126
+       ],
+       "valid_k": [
+        273.15,
+        533.09
+       ],
+       "src": "fernandez2003",
+       "evidence": {
+        "grade": "measured"
        }
       }
      }
@@ -25243,6 +25423,12 @@
      "doi": "10.3389/feart.2019.00180"
     },
     {
+     "id": "duan2003",
+     "text": "Duan, Z. and Sun, R. 2003, An improved model calculating CO2 solubility in pure water and aqueous NaCl solutions from 273 to 533 K and from 0 to 2000 bar, Chem. Geol. 193, 257",
+     "status": "unverified",
+     "doi": "10.1016/S0009-2541(02)00263-2"
+    },
+    {
      "id": "dupont-kevlar2017",
      "text": "DuPont 2017, Kevlar aramid fiber technical guide, Table II-1: typical properties of Kevlar 29 and 49 yarns (Kevlar 49 straight-test yarn 3,000 MPa, resin-impregnated strand 3,600 MPa, density 1.44 g/cm3; typical values, not specifications)",
      "status": "verified",
@@ -25284,6 +25470,12 @@
      "status": "verified",
      "doi": "10.1002/2014JE004698",
      "url": "https://ui.adsabs.harvard.edu/abs/2014JGRE..119.2255F"
+    },
+    {
+     "id": "fernandez2003",
+     "text": "Fernández-Prini, R., Alvarez, J. L. and Harvey, A. H. 2003, Henry's constants and vapor-liquid distribution constants for gaseous solutes in H2O and D2O at high temperatures, J. Phys. Chem. Ref. Data 32, 903",
+     "status": "unverified",
+     "doi": "10.1063/1.1564818"
     },
     {
      "id": "fiberline-zylon",
@@ -26175,6 +26367,12 @@
      "text": "Salzmann, C. G. 2019, J. Chem. Phys. 150, 060901: advances in the experimental exploration of water's phase diagram (ices XVI and XVII, amorphous ices, hydrogen order)",
      "status": "verified",
      "doi": "10.1063/1.5085163"
+    },
+    {
+     "id": "sander2015",
+     "text": "Sander, R. 2015, Compilation of Henry's law constants (version 4.0) for water as solvent, Atmos. Chem. Phys. 15, 4399",
+     "status": "unverified",
+     "doi": "10.5194/acp-15-4399-2015"
     },
     {
      "id": "sanzrequena2019",
