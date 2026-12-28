@@ -1400,6 +1400,9 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("flight.ballistic_coefficient", "a craft's mass over its drag area"),
     ("flight.speed_left", "speed a craft has left after the air below it"),
     ("flight.steady_fall", "speed at which drag holds a falling craft steady"),
+    ("flight.gravity_here", "pull of gravity where a craft is"),
+    ("flight.levelling_time", "time a craft's steering takes to level its path"),
+    ("flight.lift_share", "a craft's upward lift over its drag"),
     // Steady burns from a drift (VS2).
     ("flight.miss", "how far off a ship would be if it only drifted"),
     ("flight.speed_change", "change of speed a course asks for, along one direction"),

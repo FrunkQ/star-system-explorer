@@ -4,6 +4,21 @@
 // same pieces. Pure numbers.
 import { nozzleOf, type PartShape, type PartSolid } from "../../ui-contract/src/index.ts";
 import type { Piece, SystemKind } from "./ship-design.ts";
+import type { PlacedPart } from "./ship-build.ts";
+
+/**
+ * A part's flat-sided shape as it stands in the build. Its corners are the build's own (y across, z up) wherever it is
+ * clipped, except a leg's on a hull: one leg serves all round, so its own +y faces out at its clock, the way its hinge
+ * is read (ship-states.ts).
+ */
+export function standingShape(q: PlacedPart): PartShape {
+  const s = q.part.shape;
+  if (!s.solids || q.part.kind !== "legs" || q.built.place !== "hull") return s;
+  const c = (q.roll_deg * Math.PI) / 180;
+  const [sin, cos] = [Math.sin(c), Math.cos(c)];
+  const turn = ([y, z]: readonly [number, number]): [number, number] => [y * sin - z * cos, y * cos + z * sin];
+  return { ...s, solids: s.solids.map((b) => ({ ...b, stations: b.stations.map((st) => ({ ...st, corners: st.corners.map(turn) })) })) };
+}
 
 /** Where the part's stern sits and its own line, and what to call its pieces. */
 export interface SolidAt {

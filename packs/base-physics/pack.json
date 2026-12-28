@@ -85119,6 +85119,174 @@
               {
                 "finite": true,
                 "min": 0,
+                "port": "closing_speed",
+                "says": "the speed must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 1,
+                "port": "centre_distance",
+                "says": "the distance from the centre must be a metre or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "gravity_here",
+                "says": "the gravity must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "drag_slowing",
+                "says": "the drag over mass must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0.001,
+                "port": "levelling_time",
+                "says": "the levelling time must be a thousandth of a second or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 10.0,
+                  "L": 2.7644569966422146,
+                  "T": 8.0,
+                  "g": 3.7,
+                  "r": 3420000.0,
+                  "tolerance": 1e-12,
+                  "v": 5000.0,
+                  "y": -0.05
+                },
+                {
+                  "D": 2.0,
+                  "L": 5.173419782837214,
+                  "T": 8.0,
+                  "g": 9.6,
+                  "r": 6440000.0,
+                  "tolerance": 1e-12,
+                  "v": 7400.0,
+                  "y": -0.01
+                },
+                {
+                  "D": 4.0,
+                  "L": 7.835021059175713,
+                  "T": 8.0,
+                  "g": 3.71,
+                  "r": 3400000.0,
+                  "tolerance": 1e-12,
+                  "v": 200.0,
+                  "y": -1.2
+                },
+                {
+                  "D": 0.0,
+                  "L": 0.0,
+                  "T": 8.0,
+                  "g": 3.71,
+                  "r": 3400000.0,
+                  "tolerance": 1e-12,
+                  "v": 200.0,
+                  "y": -1.2
+                }
+              ],
+              "explain": {
+                "curious": "A ship coming in belly first can lean on the air. If it is dropping too fast it rolls to push itself up, and if it would skip back out to space it rolls over and pulls itself down.",
+                "science": "The path bends at v dγ/dt = lift − (g − v²/r) cos γ, with lift and drag taken for each kilogram. Asking for dγ/dt = −γ/T, a path that levels itself over the time T, gives the lift. The first part is the weight that the curve of the path does not carry; faster than a circular orbit it turns negative and the lift points down. It is what the steering asks for: the craft gives it only as far as its own lift goes. The time T is a choice of the guidance, not a law of nature. No drag gives 0, as there is no air to lean on."
+              },
+              "formula": "L = if D <= 0 then 0 else ((g - v * v / r) * cos(y) - v * y / T) / D",
+              "inputs": {
+                "D": {
+                  "kind": "launch.drag_slowing",
+                  "name": "drag over the craft's mass",
+                  "unit": "m s-2"
+                },
+                "T": {
+                  "kind": "flight.levelling_time",
+                  "name": "time the steering takes to level the path",
+                  "unit": "s"
+                },
+                "g": {
+                  "kind": "flight.gravity_here",
+                  "name": "pull of gravity where it is",
+                  "unit": "m s-2"
+                },
+                "r": {
+                  "kind": "launch.centre_distance",
+                  "name": "distance from the world's centre",
+                  "unit": "m"
+                },
+                "v": {
+                  "kind": "flight.closing_speed",
+                  "name": "speed now",
+                  "unit": "m s-1"
+                },
+                "y": {
+                  "kind": "launch.air_path",
+                  "name": "how far its way through the air points above level, radians",
+                  "unit": "1"
+                }
+              },
+              "name": "Lift that levels a craft's path",
+              "outputs": {
+                "L": {
+                  "kind": "flight.lift_share",
+                  "name": "upward lift wanted, as a share of the drag",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Harpold and Graves 1978, Shuttle entry guidance, AAS Paper 78-147",
+                "url": "https://ntrs.nasa.gov/citations/19790037248",
+                "where": "the equations of motion with lift steered by rolling, solved for the lift"
+              }
+            },
+            "id": "sse.flight.level_lift",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "closing_speed"
+              },
+              {
+                "letter": "y",
+                "port": "air_path"
+              },
+              {
+                "letter": "r",
+                "port": "centre_distance"
+              },
+              {
+                "letter": "g",
+                "port": "gravity_here"
+              },
+              {
+                "letter": "D",
+                "port": "drag_slowing"
+              },
+              {
+                "letter": "T",
+                "port": "levelling_time"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "L",
+                "port": "lift_share"
+              }
+            ],
+            "references": [
+              "Vinh, N. X., Busemann, A. and Culp, R. D. 1980, Hypersonic and Planetary Entry Flight Mechanics, University of Michigan Press (how the path of a craft with lift bends over a round world).",
+              "Harpold, J. C. and Graves, C. A. 1978, Shuttle entry guidance, AAS Paper 78-147 (the lift is steered by rolling the craft). https://ntrs.nasa.gov/citations/19790037248"
+            ],
+            "shown": "L = ((g − v²/r) cos γ − v γ / T) / D",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
                 "port": "distance",
                 "says": "the distance must be zero or more, got {}"
               },
@@ -103347,6 +103515,20 @@
         "range": null
       },
       {
+        "description": "pull of gravity where a craft is",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.gravity_here",
+        "range": null
+      },
+      {
         "description": "speed of the gusts in rough air",
         "dim": [
           1,
@@ -103428,6 +103610,34 @@
           0
         ],
         "id": "flight.jolt",
+        "range": null
+      },
+      {
+        "description": "time a craft's steering takes to level its path",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.levelling_time",
+        "range": null
+      },
+      {
+        "description": "a craft's upward lift over its drag",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.lift_share",
         "range": null
       },
       {

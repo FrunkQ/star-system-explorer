@@ -420,6 +420,7 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.flight.hull_load", Reach::Follows(&[])),
     ("sse.flight.rough_ride", Reach::Follows(&[])),
     ("sse.flight.slowed_by_air", Reach::Follows(&[])),
+    ("sse.flight.level_lift", Reach::Follows(&[])),
     // The climb to orbit (track LP): closed forms, run step by step.
     ("sse.launch.thrust_in_air", Reach::Follows(&["atm"])),
     ("sse.launch.sound_speed", Reach::Follows(&["R_gas"])),
