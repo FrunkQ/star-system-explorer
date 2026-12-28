@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
+import { checkIntroduction } from "../../packages/ui-contract/src/pack-intro.ts";
 import { checkPack, listingOf, packFile } from "../../packages/ui-contract/src/pack-check.ts";
 
 const root = new URL("../../", import.meta.url).pathname;
@@ -45,6 +46,15 @@ test("every store pack folder makes a file the store would list", () => {
     assert.ok(l.shelves.length && l.label.lines.length, `${n} says what it touches`);
     assert.ok(l.bytes > 0);
   }
+});
+
+test("every store pack's introduction is one the front page shows: a bad one is left out without a word", () => {
+  const intros = folders.flatMap((n) => {
+    const i = JSON.parse(readFileSync(join(root, "store-packs", n, "pack.json"), "utf8")).provides?.other?.introduction;
+    return i === undefined ? [] : [{ n, i }];
+  });
+  assert.ok(intros.length >= 2, "some packs introduce themselves");
+  assert.deepEqual(intros.flatMap(({ n, i }) => checkIntroduction(i).map((w) => `${n}: ${w}`)), []);
 });
 
 test("a folder with a missing file fails, and says which", () => {

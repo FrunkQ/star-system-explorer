@@ -7,7 +7,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { bundlePack } from "../src/pack-bundle.ts";
 import { GREGORIAN, formatDate } from "../src/calendar.ts";
-import { checkIntroduction } from "../src/pack-intro.ts";
 import { apart, checkScenario, countScenario, packScenarios, worldHere, type Scenario } from "../src/scenario.ts";
 import type { OrbitPlaced } from "../src/orbits.ts";
 
@@ -93,5 +92,4 @@ test("the Starship to Mars plans come out at the totals its own script works out
   const totals = (c: typeof first) => [c!.all.launches, c!.all.tankers, c!.all.stores, c!.all.ships, c!.all.people.length, ...[c!.all.poured_t, c!.all.boiled_t, c!.all.landed_t].map(Math.round)];
   assert.deepEqual(totals(first), [193, 158, 10, 25, 12, 14220, 746, 2460]);
   assert.deepEqual(totals(growing), [334, 266, 21, 47, 60, 32443, 1575, 6480]);
-  assert.deepEqual(checkIntroduction((pack as { provides: { other: { introduction: unknown } } }).provides.other.introduction), [], "its front page offer is shown");
 });
