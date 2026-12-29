@@ -82,9 +82,22 @@ test("the automatic touchdown leaves a too-steep aim for the nearest fit ground,
 });
 
 test("a fit aim is kept, and quiet ground says nothing", () => {
+  // Flat ground, but something three heights across stands on the aim: the nearest spot clear of it, and it says why.
+  const beside = touchdown(STOCK_FOOTING, H, 0, [0, 0], () => 0, LIM, undefined, (x, y) => Math.hypot(x, y) > 3 * H);
+  assert.ok(beside.fit && beside.moved_m >= 3 * H && beside.moved_m < 4 * H, `${beside.moved_m} m`);
+  assert.match(touchdownWords(beside), /as something stands there/);
   const t = touchdown(STOCK_FOOTING, H, 0, [0, 0], (x) => deg(3) * x, LIM);
   assert.equal(t.moved_m, 0);
   assert.equal(touchdownWords(t), "");
+});
+
+test("a boulder on the aim sends it to the nearest clear ground, and it says why (LB1)", () => {
+  const stone = (at: readonly [number, number]) => (Math.hypot(at[0], at[1] - 1) < 4 ? 1.6 : 0);
+  const t = touchdown(STOCK_FOOTING, H, 0, [0, 0], () => 0, LIM, stone);
+  assert.ok(t.fit && t.moved_m >= 3 && stone(t.rest.at_m) === 0, JSON.stringify(t.rest.at_m));
+  assert.match(touchdownWords(t), /a boulder 1\.6 m high stood there/);
+  // Boulders everywhere: it still comes down, and never claims the spot was fit.
+  assert.equal(touchdown(STOCK_FOOTING, H, 0, [0, 0], () => 0, LIM, () => 2).fit, false);
 });
 
 test("with nowhere fit within reach it takes the least bad spot and says so", () => {

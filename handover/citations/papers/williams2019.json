@@ -1,0 +1,1 @@
+{"key": "williams2019", "citation": "Williams et al. 2019", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-nav/src/blast_tests.rs"], "claims": ["// Williams et al. 2019: a halo out to 15 to 21 m."], "tier": 3}

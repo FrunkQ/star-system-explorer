@@ -4,9 +4,9 @@
   derived values are read-only and open the kernel's explanation.
 -->
 <script lang="ts">
-  import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
-  import { Card, CardField, KnownTo, Stamp, opensFrom } from "../../../chart-grammar/src/index.ts";
+  import { Card, CardField, KnownTo, Stamp, ageWords, opensFrom, starsOf } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
   import Explain from "./Explain.svelte";
   import NameCard from "./NameCard.svelte";
@@ -31,6 +31,8 @@
   // A ship chosen on the chart (TV5): what the kernel's `ships_at` says of it at the date shown, in words. Nothing
   // here works out where it is; the figures are the kernel's, said by the units engine.
   const shipNow = $derived(subject ? null : (ctx.ships?.()?.now.ships.find((x) => x.construct === ws.selection) ?? null));
+  /** One chosen that is between the stars, with no place in this system. */
+  const farShip = $derived(subject || shipNow ? null : (ctx.ships?.()?.now.elsewhere.find((x) => x.construct === ws.selection && x.near) ?? null));
   /** UR8: see it where it is, beside the world it circles. */
   const beside = $derived((shipNow?.near || shipNow?.aloft) && ctx.goBeside ? () => ctx.goBeside!(shipNow!.construct) : undefined);
   const shipFacts = $derived.by(() => {
@@ -211,7 +213,7 @@
     const r = await commitEdit(ctx.session, ws, { address: subject.address, field: e.field, value: e.value, display: p.display, before: { value: e.before, display: shownOf(f) } });
     switch (r.status) {
       case "applied":
-        note = `Inked at ${sayNumber(ws.now_yr / 1e9, 0, { decimals: 2 })} Gyr as event ${r.event_id.slice(0, 8)}`;
+        note = `Inked at ${ageWords(ws.now_yr, starsOf(scene))} as event ${r.event_id.slice(0, 8)}`;
         return null;
       case "pending":
         return "Sent to the GM to approve.";
@@ -321,6 +323,13 @@
       {/if}
       {#if params.prose && depth !== "curious" && rule.density === "full" && subject.prose && !through}<p class="prose">{subject.prose}</p>{/if}
       {#if note}<p class="note" aria-live="polite">{note}</p>{/if}
+    </Card>
+  {:else if farShip}
+    <Card title={farShip.name || farShip.construct}>
+      <div data-ship-card={farShip.construct}>
+        <p class="prose">{farShip.words[0]?.toUpperCase()}{farShip.words.slice(1)}.</p>
+        {#if ctx.goBeside}<p><button type="button" class="names-open" onclick={() => ctx.goBeside!(farShip.construct)} data-go-beside>See it out there ›</button></p>{/if}
+      </div>
     </Card>
   {:else if shipNow}
     <Card title={shipNow.name || shipNow.construct}>

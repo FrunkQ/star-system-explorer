@@ -822,7 +822,8 @@ TRIGGERS = {"rules": [
 OBSERVE = {
     "disclosure": {
         "fields": {
-            "name": "obvious", "body.kind": "obvious", "body.radius": "obvious", "body.colour": "obvious",
+            "name": "obvious", "name.common": "obvious", "feature.*": "obvious", "place.*": "obvious",
+            "body.kind": "obvious", "body.radius": "obvious", "body.colour": "obvious",
             "star.spectral_type": "obvious",
             "map.*": "obvious", "traveller.listed.*": "obvious", "traveller.zone": "obvious",
             "orbit.*": "scanned", "construct.design": "scanned", "construct.state": "scanned", "body.mass": "scanned", "atmosphere.*": "scanned", "surface.*": "scanned",

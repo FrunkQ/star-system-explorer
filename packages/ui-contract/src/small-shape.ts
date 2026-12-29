@@ -29,7 +29,7 @@ export interface ShapeReader {
 }
 
 /** Kinds that are never a lump: light, a place, a region, or something built. */
-const NOT_BODIES = new Set(["star", "belt", "zone", "ring", "station", "ship", "construct", "megaconstruct", "region", "system", "galaxy", "cluster"]);
+const NOT_BODIES = new Set(["star", "belt", "zone", "ring", "station", "ship", "vehicle", "construct", "megaconstruct", "region", "system", "galaxy", "cluster"]);
 
 const num = (s: SceneSubject, field: string): number | null => {
   const f = s.facts.find((x) => x.field === field);

@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-OS1-leg-rule | `packs/base-parts` `palette.legs`, read by `renderer/landing-legs.ts` | A ship on legs copies the Apollo lunar module: its spread for its height, and one leg for each 2,977 N it stood on each of its own (4, 6 or 8 legs; past eight, the ship is told how far over she is). 0.5 m of room under the engine is chosen | No strut sizing or touchdown sums yet; a flown lander's proportions are better than invented ones | Strut and pad sized from the landed weight, touchdown speed and slope at the world's gravity, with F-CM14e-leg-mass | stand-in, from memory in part, unverified |

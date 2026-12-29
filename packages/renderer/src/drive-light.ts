@@ -20,9 +20,13 @@ import { Matrix4, Vector3 } from "three";
 
 type V3 = [number, number, number];
 
-/** An engine that burns: its jet, and its bell in the build's frame. */
-export interface Burner {
+/** An engine that burns: its jet, and its bell. */
+export interface Burner extends Nozzle {
   jet: DriveJet;
+}
+
+/** An engine's bell in the build's frame. */
+export interface Nozzle {
   /** The middle of its exit, metres. */
   exit: V3;
   /** The way its exhaust goes. */
@@ -50,6 +54,11 @@ export function bellOf(profile?: readonly (readonly [number, number])[] | null):
  */
 export function burners(placed: readonly PlacedPart[], jets: readonly DriveJet[], pose: ShipPose | null = null): Burner[] {
   const by = new Map(jets.map((j) => [j.key, j]));
+  return nozzlesAft(placed, pose, (key) => by.has(key)).map(({ key, ...n }) => ({ jet: by.get(key)!, ...n }));
+}
+
+/** The nozzles that push the build forward with nothing of the ship in their way, of the engines `asked` for. */
+export function nozzlesAft(placed: readonly PlacedPart[], pose: ShipPose | null = null, asked: (key: string) => boolean = () => true): (Nozzle & { key: string })[] {
   const at = new Vector3();
   const stands = placed.map((q) => {
     const { c, m } = frameOf(q);
@@ -61,8 +70,7 @@ export function burners(placed: readonly PlacedPart[], jets: readonly DriveJet[]
     return { q, middle, x, y, z };
   });
   return stands.flatMap(({ q, middle, x, y, z }) => {
-    const jet = q.part.kind === "engine" ? by.get(q.key) : undefined;
-    if (!jet || x.x < 0.7) return [];
+    if (q.part.kind !== "engine" || !asked(q.key) || x.x < 0.7) return [];
     const [R, L] = [q.part.shape.radius_m, q.part.shape.length_m];
     const exit = middle.clone().addScaledVector(x, -L / 2);
     const blocked = stands.some((o) => {
@@ -73,7 +81,7 @@ export function burners(placed: readonly PlacedPart[], jets: readonly DriveJet[]
       return along > 0 && off < R * 0.5;
     });
     if (blocked) return [];
-    const stand = { jet, exit: exit.toArray() as V3, out: x.clone().negate().toArray() as V3 };
+    const stand = { key: q.key, exit: exit.toArray() as V3, out: x.clone().negate().toArray() as V3 };
     const nozzle = nozzleOf(q.part.shape.solids)?.stations;
     if (nozzle) {
       const rings = nozzle.map((s): [number, number] => [s.at * L, Math.max(...s.corners.map((c) => Math.hypot(...c))) * R]);

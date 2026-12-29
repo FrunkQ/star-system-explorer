@@ -21,10 +21,15 @@ fn pit() -> GroundworkDraft {
             change: Change::ByM(-12.0),
             only: None,
             freeboard_m: None,
+            spots: false,
+            sweeps: None,
+            under: None,
+            ruts_m: None,
         },
         name: "The old quarry".into(),
         made_by: "the colony".into(),
         kind: "mine pit".into(),
+        made_for: MadeFor::Kept,
         natural: None,
         writer: "gm".into(),
         reason: Some("the party will fall in".into()),
@@ -36,7 +41,7 @@ fn set(ch: &mut Chronicle, d: &GroundworkDraft, y: i64) -> Result<(), RecordErro
     set_groundwork(ch, d, t(y), &Publisher::new("gm", "record", "1")).map(|_| ())
 }
 fn at(ch: &Chronicle, y: i64, who: &str) -> Vec<GroundworkRecord> {
-    groundworks_at(ch.events(), t(y), &world(), who)
+    groundworks_at(ch.events(), t(y), &world(), who, &BTreeSet::new())
 }
 
 #[test]
@@ -122,4 +127,112 @@ fn numbers_out_of_reach_are_refused_with_the_reason() {
     assert!(try_with(&|s| s.change = Change::ByM(0.0)).contains("by_m"));
     assert!(try_with(&|s| s.change = Change::ToM(vec![1.0, 2.0])).contains("to_m"));
     assert!(try_with(&|s| s.only = Some(Only::Dig)).contains("only"));
+}
+
+#[test]
+fn a_hollow_under_the_ground_is_kept_and_checked() {
+    let mut ch = Chronicle::new();
+    let mut d = pit();
+    d.shape = GroundShape {
+        line: vec![[18.65, -133.8], [18.66, -133.8]],
+        half_width_m: 3.0,
+        side_m: 0.0,
+        change: Change::ToM(vec![100.0, 96.0]),
+        only: Some(Only::Dig),
+        freeboard_m: None,
+        spots: false,
+        sweeps: None,
+        under: Some(Under {
+            high_m: 4.0,
+            open: false,
+        }),
+        ruts_m: None,
+    };
+    set(&mut ch, &d, 10).unwrap();
+    assert_eq!(at(&ch, 11, "gm")[0].shape, d.shape);
+    let bad = |f: &dyn Fn(&mut GroundShape)| {
+        let mut s = d.shape.clone();
+        f(&mut s);
+        assert!(check(&s).is_err(), "{s:?}");
+    };
+    bad(&|s| s.under.as_mut().unwrap().high_m = 0.0);
+    bad(&|s| s.under.as_mut().unwrap().open = true);
+    bad(&|s| s.only = None);
+    bad(&|s| s.side_m = 5.0);
+    bad(&|s| s.change = Change::ByM(-4.0));
+    // A shaft is one point, open all the way up.
+    let mut shaft = d.shape.clone();
+    shaft.line.truncate(1);
+    shaft.change = Change::ToM(vec![96.0]);
+    shaft.under.as_mut().unwrap().open = true;
+    assert_eq!(check(&shaft), Ok(()));
+}
+
+#[test]
+fn what_a_work_was_made_for_is_the_game_masters_alone_and_stays_until_it_is_cleared() {
+    let mine: Address = "u:demo/sys:sol/body:mars/construct:@mine".parse().unwrap();
+    let hidden = BTreeSet::from([mine.clone()]);
+    let mut ch = Chronicle::new();
+    let mut dug = pit();
+    dug.made_for = MadeFor::Thing(mine.clone());
+    set(&mut ch, &dug, 10).unwrap();
+    let mut hollow = pit();
+    hollow.id = "hollow".into();
+    hollow.natural = Some("The Hollow".into());
+    set(&mut ch, &hollow, 11).unwrap();
+    // Changed with nothing said of what it is for: it keeps it.
+    let mut deeper = pit();
+    deeper.shape.change = Change::ByM(-30.0);
+    set(&mut ch, &deeper, 20).unwrap();
+    assert_eq!(at(&ch, 21, "gm")[0].made_for, Some(mine));
+    assert_eq!(at(&ch, 21, "everyone")[0].made_for, None);
+
+    let told = |ch: &Chronicle, y| groundworks_at(ch.events(), t(y), &world(), "everyone", &hidden);
+    let left = told(&ch, 21);
+    assert_eq!(left.len(), 1, "the hidden mine's pit is not among them");
+    assert_eq!(
+        left[0].id, "1",
+        "nor does a number tell that one was left out"
+    );
+
+    // Taken away and put back, it is still the mine's.
+    let gone = GroundworkDraft {
+        withdraw: true,
+        ..pit()
+    };
+    set(&mut ch, &gone, 30).unwrap();
+    set(&mut ch, &pit(), 40).unwrap();
+    assert_eq!(told(&ch, 41).len(), 1);
+
+    let mut open = pit();
+    open.made_for = MadeFor::Nothing;
+    set(&mut ch, &open, 50).unwrap();
+    assert_eq!(told(&ch, 51).len(), 2);
+}
+
+#[test]
+fn tracks_are_a_line_with_a_gap_between_its_ruts() {
+    let mut d = pit();
+    d.shape = GroundShape {
+        line: vec![[1.0, 2.0], [1.001, 2.0]],
+        half_width_m: 0.1,
+        side_m: 0.05,
+        change: Change::ByM(-0.02),
+        ruts_m: Some(1.83),
+        ..d.shape
+    };
+    let mut ch = Chronicle::new();
+    set(&mut ch, &d, 1).unwrap();
+    assert_eq!(at(&ch, 2, "gm")[0].shape, d.shape, "read back as written");
+    let bad = |f: &dyn Fn(&mut GroundShape)| {
+        let mut s = d.shape.clone();
+        f(&mut s);
+        check(&s).unwrap_err()
+    };
+    bad(&|s| s.line.truncate(1));
+    bad(&|s| s.spots = true);
+    bad(&|s| s.change = Change::ByM(0.02));
+    bad(&|s| s.change = Change::ToM(vec![3.0]));
+    bad(&|s| s.ruts_m = Some(0.1));
+    bad(&|s| s.ruts_m = Some(f64::NAN));
 }

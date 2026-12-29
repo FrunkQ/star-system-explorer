@@ -184,7 +184,7 @@ export function subjectKinds(s: Pick<SceneSubject, "kind">): string[] {
   if (k === "moon") return ["Moons"];
   if (k === "belt" || k === "ring" || k === "disc" || k === "cloud") return ["Belts and rings"];
   if (k === "zone") return ["Zones"];
-  if (k === "station" || k === "ship" || k === "construct" || k === "base" || k === "outpost") return ["Ships and stations"];
+  if (k === "station" || k === "ship" || k === "vehicle" || k === "construct" || k === "base" || k === "outpost") return ["Ships and stations"];
   return ["Other"];
 }
 export const SUBJECT_KIND_ORDER = ["Stars", "Planets", "Moons", "Belts and rings", "Ships and stations", "Zones", "Other"] as const;

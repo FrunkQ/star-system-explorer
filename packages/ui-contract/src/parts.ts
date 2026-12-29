@@ -93,9 +93,9 @@ export interface PartShape {
    * rack of rods lying along the ship, or an open lattice; an outline is drawn just as its profile says, whatever kind the part is).
    * `marking` is a landing pad's ring, target, number and scorch on the face it is clipped to; `room` is a prefabricated room of
    * square cells on legs, which joins the rooms beside it (renderer room-pieces.ts); `table` is a row of panels on
-   * a frame, tilted across its width.
+   * a frame, tilted across its width; what has three or more a `wheel` stands on them on the ground, and rolls.
    * A picture hint only: no figure reads it. */
-  look?: "capsule" | "port" | "open" | "flat" | "fluted" | "petals" | "outline" | "rods" | "lattice" | "marking" | "room" | "table";
+  look?: "capsule" | "port" | "open" | "flat" | "fluted" | "petals" | "outline" | "rods" | "lattice" | "marking" | "room" | "table" | "wheel";
   /** Room: how wide a cell is, how many of its ends (across its span) are half round, and what its walls carry: windows
    * (missing), nothing (`blind`), or a way in at the wall its span starts from, a person's (`door`) or a vehicle's (`gate`). */
   cell_m?: number;
@@ -291,13 +291,15 @@ export interface Era {
 export function stackPalette(base: PartsPalette, stack: readonly unknown[]): PartsPalette {
   const parts = new Map(base.parts.map((p) => [p.id, p]));
   const eras = new Map((base.eras ?? []).map((e) => [e.id, e]));
+  const wheels = new Map((base.wheels ?? []).map((w) => [w.id, w]));
   for (const pack of stack) {
-    const pal = (pack as { provides?: { other?: { palette?: { parts?: unknown; eras?: unknown } } } }).provides?.other?.palette;
+    const pal = (pack as { provides?: { other?: { palette?: { parts?: unknown; eras?: unknown; wheels?: unknown } } } }).provides?.other?.palette;
     if (!pal) continue;
     for (const x of Array.isArray(pal.parts) ? pal.parts : []) if (x && typeof (x as Part).id === "string") parts.set((x as Part).id, x as Part);
     for (const x of Array.isArray(pal.eras) ? pal.eras : []) if (x && typeof (x as Era).id === "string") eras.set((x as Era).id, x as Era);
+    for (const x of Array.isArray(pal.wheels) ? pal.wheels : []) if (x && typeof (x as WheelKit).id === "string") wheels.set((x as WheelKit).id, x as WheelKit);
   }
-  return { ...base, parts: [...parts.values()], ...(eras.size ? { eras: [...eras.values()] } : {}) };
+  return { ...base, parts: [...parts.values()], ...(wheels.size ? { wheels: [...wheels.values()] } : {}), ...(eras.size ? { eras: [...eras.values()] } : {}) };
 }
 
 /** A way rooms are built (BM1): its walls' outline, windows, corners and colours. A style decides how a room looks and
@@ -370,7 +372,38 @@ export interface RoomMass {
 }
 export type RoomTone = "dark" | "trim" | "glass" | "light" | "soil";
 
+/** A ready-made crew wheel (CW1): the parts it is made of and the settings it starts with. */
+export interface WheelKit {
+  id: string;
+  name: string;
+  about: string;
+  hub: string;
+  spoke: string;
+  pod: string;
+  /** What joins the two hubs of a pair. */
+  link: string;
+  pods: number;
+  /** From the axis to the floor, metres. */
+  floor_m: number;
+  pod_m: number;
+  felt_g: number;
+  why?: string;
+}
+
+/** Legs for a ship that stands on its tail (OS1): which part, how many to choose from, the room under the engine, how
+ * far out the edge between two pads is for each metre of height, and the weight one leg holds. */
+export interface LegRule {
+  part: string;
+  counts: number[];
+  clear_m: number;
+  spread: number;
+  each_n: number;
+}
+
 export interface PartsPalette {
+  legs?: LegRule;
+  /** Ready-made crew wheels. */
+  wheels?: WheelKit[];
   /** The ways rooms are built (BM1). */
   room_styles?: RoomStyle[];
   /** Eras of spaceflight, in order. */

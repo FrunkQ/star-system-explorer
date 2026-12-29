@@ -102,31 +102,31 @@
         "kind": "early.outgas_h2",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.4027254263554483
+        "value": 0.12811175315348225
       },
       {
         "kind": "early.outgas_h2o",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.5219021635480812
+        "value": 0.7965997393182096
       },
       {
         "kind": "early.outgas_co",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.058168354143693896
+        "value": 0.03180904606321881
       },
       {
         "kind": "early.outgas_co2",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.016640473198841835
+        "value": 0.04347309281732405
       },
       {
         "kind": "early.outgas_ch4",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.0005635827539350128
+        "value": 6.368647765168651e-6
       }
     ],
     "giant_impact_share": 0.0,
@@ -134,11 +134,11 @@
     "mantle_water_kg": 3.5178190286406425e+20,
     "mass_earth": 1.0,
     "outgas": [
-      0.4027254263554483,
-      0.5219021635480812,
-      0.058168354143693896,
-      0.016640473198841835,
-      0.0005635827539350128
+      0.12811175315348225,
+      0.7965997393182096,
+      0.03180904606321881,
+      0.04347309281732405,
+      6.368647765168651e-6
     ],
     "radius": 0.999249993396825,
     "redox_iw": 0.18508269698165325,
@@ -396,31 +396,31 @@
         "kind": "early.outgas_h2",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.40464474732727745
+        "value": 0.12682455506547868
       },
       {
         "kind": "early.outgas_h2o",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.521679265623469
+        "value": 0.7995008362518993
       },
       {
         "kind": "early.outgas_co",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.05740058795515718
+        "value": 0.030883916433486532
       },
       {
         "kind": "early.outgas_co2",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.016265942489063753
+        "value": 0.04279059006713856
       },
       {
         "kind": "early.outgas_ch4",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 9.45660503261722e-6
+        "value": 1.0218199693265676e-7
       }
     ],
     "giant_impact_share": 0.0,
@@ -428,11 +428,11 @@
     "mantle_water_kg": 2.3402705874386956e+19,
     "mass_earth": 0.107,
     "outgas": [
-      0.40464474732727745,
-      0.521679265623469,
-      0.05740058795515718,
-      0.016265942489063753,
-      9.45660503261722e-6
+      0.12682455506547868,
+      0.7995008362518993,
+      0.030883916433486532,
+      0.04279059006713856,
+      1.0218199693265676e-7
     ],
     "radius": 0.5461921390090947,
     "redox_iw": 0.18508269698165325,
@@ -594,7 +594,7 @@
     "desiccated": false,
     "early_insolation": 2.790866276580607,
     "envelope": "kept",
-    "envelope_fraction": 0.028604829809369632,
+    "envelope_fraction": 0.02833519478716167,
     "facts": [
       {
         "kind": "body.mass",
@@ -606,7 +606,7 @@
         "kind": "body.radius",
         "read_by": "base-physics flows, surface (S)",
         "unit": "m",
-        "value": 16873652.14480114
+        "value": 16834401.964898203
       },
       {
         "kind": "orbit.semi_major_axis",
@@ -636,7 +636,7 @@
         "kind": "atmosphere.h2_envelope_fraction",
         "read_by": "climate, surface (S)",
         "unit": "one",
-        "value": 0.028604829809369632
+        "value": 0.02833519478716167
       },
       {
         "kind": "early.magma_ocean_end",
@@ -728,7 +728,7 @@
       0.21924479448395096,
       0.0
     ],
-    "radius": 2.6485092049601535,
+    "radius": 2.6423484484222572,
     "redox_iw": 0.17732880451276767,
     "solid_radius": 1.5428966510276563,
     "surface_water_oceans": 0.0,
@@ -837,31 +837,31 @@
         "kind": "early.outgas_h2",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.1399135651094761
+        "value": 0.0042187607699386166
       },
       {
         "kind": "early.outgas_h2o",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.8600082365598518
+        "value": 0.9957030461032876
       },
       {
         "kind": "early.outgas_co",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.0
+        "value": 1.47814756057423e-6
       },
       {
         "kind": "early.outgas_co2",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.000044921672832828175
+        "value": 0.00007671425219419182
       },
       {
         "kind": "early.outgas_ch4",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.00003327665783904688
+        "value": 7.270189623245931e-10
       }
     ],
     "giant_impact_share": 0.0,
@@ -869,11 +869,11 @@
     "mantle_water_kg": 1.1463729971648713e+23,
     "mass_earth": 2.0,
     "outgas": [
-      0.1399135651094761,
-      0.8600082365598518,
-      0.0,
-      0.000044921672832828175,
-      0.00003327665783904688
+      0.0042187607699386166,
+      0.9957030461032876,
+      1.47814756057423e-6,
+      0.00007671425219419182,
+      7.270189623245931e-10
     ],
     "radius": 1.5593106061686304,
     "redox_iw": 1.5411324386942153,

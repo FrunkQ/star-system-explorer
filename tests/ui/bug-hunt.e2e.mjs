@@ -4,7 +4,7 @@
 // Usage: node tests/ui/bug-hunt.e2e.mjs [--screens DIR]
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { go, more } from "./nav.mjs";
+import { desk, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
 
 const { screens } = cli();
@@ -87,6 +87,16 @@ try {
   await page.locator(`${surface} [data-site-map]`).waitFor({ timeout: 60000 });
   await page.locator(`${surface} [data-site-map]`).click();
   await flies("design:sse.starship-parts.dunlin");
+  // As the pack says: all of it is known to the game master alone, and the eye beside a name shows that one to the players.
+  await go(page, "constructs");
+  await desk(page, "Edit");
+  const eye = (name) => page.locator("li:has([data-construct])").filter({ hasText: name }).locator("[data-known]").first();
+  await eye(/the ship in the hills/).waitFor({ timeout: 60000 });
+  for (const name of [/Heron Station/, /radio tower/, /the ship in the hills/]) assert.equal(await eye(name).getAttribute("data-known"), "gm_only", `${name} starts hidden`);
+  await eye(/Heron Station/).locator("[data-known-eye]").click();
+  await page.waitForFunction(() => [...document.querySelectorAll("li:has([data-construct])")].some((l) => /Heron Station/.test(l.textContent ?? "") && l.querySelector("[data-known]")?.getAttribute("data-known") === "known"), undefined, { timeout: 30000 });
+  assert.equal(await eye(/the ship in the hills/).getAttribute("data-known"), "gm_only", "the ship in the hills stays hidden");
+  await shot(page, "5-shown-to-players");
   // The pack's postcards are on the wall, each with its picture, and the ship's is drawn live where it is opened.
   await go(page, "postcards");
   const cards = page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-tile]');

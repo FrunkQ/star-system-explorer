@@ -12,6 +12,7 @@ use crate::hurley::Fits;
 use crate::laws::EarlyLaws;
 use crate::lifeline::LifeLine;
 use serde::{Deserialize, Serialize};
+use sse_air::{Care, Held, Light, Mix, Sky, Sum, World, N};
 use sse_core::math as m;
 use sse_core::sheet::{atomic_weight as aw, molar_mass as mm};
 use sse_core::Address;
@@ -24,6 +25,12 @@ fn run(id: &str, inputs: &[f64]) -> Vec<f64> {
 /// its core's share of the rock and metal and the carbon free to smelt FeO
 /// back to metal (the `sse.interior.redox_iw` block).
 pub fn mantle_redox_iw(core_mass_fraction: f64, free_carbon: f64) -> f64 {
+    mantle(core_mass_fraction, free_carbon)[0]
+}
+
+/// [`mantle_redox_iw`], the same at core formation, and the iron oxide left
+/// in the mantle, mol for each kg of rock and metal.
+fn mantle(core_mass_fraction: f64, free_carbon: f64) -> Vec<f64> {
     run(
         "sse.interior.redox_iw",
         &[
@@ -33,8 +40,52 @@ pub fn mantle_redox_iw(core_mass_fraction: f64, free_carbon: f64) -> f64 {
             mm::FEO,
             aw::C / 1000.0,
         ],
-    )[0]
+    )
 }
+
+/// What a magma ocean breathes out. The melt sets how much of its water becomes hydrogen, and every hydrogen made
+/// rusts the melt, so the two are found together. `redox` is the melt's
+/// before any. `[water, carbon]` are mol
+/// on the whole world, `iron` the mantle's, mol/kg of its `rock_kg`.
+// plumbing: halves the span where two blocks must agree
+fn breathed_out(
+    redox: f64,
+    iron: f64,
+    rock_kg: f64,
+    [water, carbon]: [f64; 2],
+    gas_pa: f64,
+) -> [f64; 5] {
+    let mix = |d: f64| -> [f64; 5] {
+        run("sse.atmosphere.outgassed_mix", &[d, water, carbon, gas_pa])
+            .try_into()
+            .expect("five gases")
+    };
+    // Where the melt ends if it breathes out what it would at `d`.
+    let ends = |d: f64| {
+        let [h2, h2o, .., ch4] = mix(d);
+        let all = h2 + h2o + 2.0 * ch4;
+        let made = if all > 0.0 && rock_kg > 0.0 {
+            water * (1.0 - h2o / all) / rock_kg
+        } else {
+            0.0
+        };
+        run("sse.interior.redox_after_gas", &[redox, iron, made])[0]
+    };
+    let (mut low, mut high) = (redox, ends(redox).max(redox));
+    for _ in 0..REDOX_HALVINGS {
+        let mid = 0.5 * (low + high);
+        if ends(mid) > mid {
+            low = mid;
+        } else {
+            high = mid;
+        }
+    }
+    mix(0.5 * (low + high))
+}
+
+/// Halvings of the span between a melt's first and last oxygen fugacity:
+/// 1e-6 of a few log units.
+const REDOX_HALVINGS: usize = 22;
 
 pub const M_EARTH_KG: f64 = sse_core::sheet::M_EARTH;
 pub const R_EARTH_M: f64 = sse_core::sheet::R_EARTH_MEAN;
@@ -49,7 +100,6 @@ pub const REF_ZENG16: &str = "Zeng, L., Sasselov, D. D. and Jacobsen, S. B. 2016
 pub const REF_LF14: &str =
     "Lopez, E. D. and Fortney, J. J. 2014, ApJ 792, 1, eq. 3: radius of a hydrogen envelope";
 pub const REF_OW17: &str = "Owen, J. E. and Wu, Y. 2017, ApJ 847, 29: energy-limited photoevaporation carves the radius valley";
-pub const REF_JACKSON: &str = "Jackson, A. P., Davis, T. A. and Wheatley, P. J. 2012, MNRAS 422, 2024: X-ray to bolometric saturated at 10^-3.1 (late K) to 10^-4.3 (early F) for 10^7.6 to 10^8.3 yr; SSE4 uses 10^-3.5 and 100 Myr for every star, as XUV, falling as t^-1.5 after. arXiv:1111.0031";
 pub const REF_HAMANO: &str = "Hamano, K., Abe, Y. and Genda, H. 2013, Nature 497, 607: magma oceans solidify in a few Myr beyond the runaway limit, about 100 Myr inside it, losing their water";
 pub const REF_KOPPARAPU: &str = "Kopparapu, R. K. et al. 2014, ApJL 787, L29 (arXiv:1404.5292), table 1: runaway greenhouse for a Sun-like star at 0.99, 1.107 and 1.188 times Earth's insolation for 0.1, 1 and 5 Earth masses (corrects the 2013 value of about 1.06, ApJ 765, 131)";
 pub const REF_ELKINS: &str = "Elkins-Tanton, L. T. 2008, EPSL 271, 181: magma ocean outgassing; most water and CO2 go to the early atmosphere, a fraction stays in the mantle";
@@ -264,30 +314,6 @@ pub fn envelope_thickness(core_earth: f64, fenv: f64, flux: f64, age_gyr: f64) -
         .one(&[core_earth, fenv, flux, age_gyr])
 }
 
-/// XUV energy (J/m^2) received at `a_au` over the first `t_myr` Myr: saturated at
-/// 10^-3.5 of the bolometric for 100 Myr, then falling as t^-1.5 (Jackson 2012).
-fn xuv_fluence(fits: &Fits, host: &LifeLine, a_au: f64, t0: f64, t_myr: f64) -> f64 {
-    let a = a_au * AU_M;
-    let mut e = 0.0;
-    // Fixed 200-step midpoint sum in log time from t0 to t_myr.
-    let (lo, hi) = (m::ln(t0.max(1.0)), m::ln(t_myr));
-    let n = 200;
-    for k in 0..n {
-        let x0 = lo + (hi - lo) * k as f64 / n as f64;
-        let x1 = lo + (hi - lo) * (k + 1) as f64 / n as f64;
-        let t = m::exp(0.5 * (x0 + x1));
-        let dt = (m::exp(x1) - m::exp(x0)) * MYR_S;
-        let sat = m::pow(10.0, -3.5);
-        let frac = if t < 100.0 {
-            sat
-        } else {
-            sat * m::pow(t / 100.0, -1.5)
-        };
-        e += frac * host_l(fits, host, t) * L_SUN_W / (4.0 * m::PI * a * a) * dt;
-    }
-    e
-}
-
 /// Gas above this fraction of the total makes a giant (the envelope is the planet).
 pub const GIANT_GAS_FRACTION: f64 = 0.5;
 
@@ -302,12 +328,211 @@ pub fn mantle_retained() -> f64 {
     sse_physics::setting("sse.early.carbon_dioxide", "kept_share").expect("the carbon block")
 }
 
+/// The age a grown world's radius is given at, Gyr.
+const RADIUS_AGE_GYR: f64 = 5.0;
+
+/// The share of light a world too young to have a surface of its own throws
+/// back: it only sets how cold the thin air is that hydrogen climbs through.
+const YOUNG_ALBEDO: f64 = 0.3;
+
+/// How finely a world's first air is followed: a twentieth of a store a step
+/// (half of it moves what is left by under 3%), and nothing under a billion
+/// tonnes counted.
+pub const CARE: Care = Care {
+    step_share: 0.05,
+    nothing_kg: 5.0e11,
+};
+
+/// A figure of the Sun's, off the data sheet in force.
+fn sun(id: &str) -> f64 {
+    sse_physics::constant_or_shipped(id).unwrap_or_else(|| panic!("no sheet row {id}"))
+}
+
+/// A world's star along its life line, `a_m` away.
+pub struct Host<'a> {
+    pub fits: &'a Fits,
+    pub life: &'a LifeLine,
+    pub a_m: f64,
+    /// The world itself, when its rock is to trade with its air.
+    pub rock: Option<(&'a WorldStart, &'a Inside<'a>)>,
+}
+
+/// What goes on inside a world while its air ages.
+pub struct Inside<'a> {
+    /// How rich it is in potassium-40 and in uranium and thorium, 1 as the Sun.
+    pub warm_metals: [f64; 2],
+    /// How fast its melting builds up the crust, and how fast lava alone does,
+    /// m/s, by its age in seconds: the heat engine's own history of the world
+    /// (`sse_surface::vents::melt_m_s`).
+    pub melt: &'a dyn Fn(f64) -> [f64; 2],
+}
+
+impl Sky for Host<'_> {
+    fn light(&self, t: f64) -> Result<Light, String> {
+        let star = self.life.state_at(self.fits, t / MYR_S);
+        let all = sse_physics::warmth::starlight_w_m2(&[(star.luminosity * L_SUN_W, self.a_m)]);
+        let r = star.radius * sun("R_sun");
+        let gravity = G * star.mass * sun("M_sun") / (r * r);
+        let hard = all * sse_air::hard_share(t, self.life.initial_mass, star.teff, gravity)?;
+        Ok(Light { all, hard })
+    }
+    fn distance_m(&self, _: f64) -> f64 {
+        self.a_m
+    }
+    fn wind_kg(&self, from: f64, to: f64) -> f64 {
+        let mass = |t: f64| self.life.state_at(self.fits, t / MYR_S).mass;
+        (mass(from) - mass(to)).max(0.0) * sun("M_sun")
+    }
+    /// From the uranium, thorium and potassium in its rock.
+    fn ground_heat(&self, t: f64) -> f64 {
+        self.rock
+            .and_then(|(w, inside)| {
+                let [k40, r] = inside.warm_metals;
+                crate::pipeline::world_heat(w, t / (1000.0 * MYR_S), k40, r)
+            })
+            .map_or(0.0, |h| h.heat_flow_w_m2)
+    }
+    fn melt(&self, t: f64) -> [f64; 2] {
+        self.rock.map_or([0.0; 2], |(_, inside)| (inside.melt)(t))
+    }
+}
+
+/// `gas` Earth masses caught from a disc of metal share `z`, kg by gas
+/// (`sse.atmosphere.captured_gas`).
+fn caught(gas: f64, z: f64) -> Mix {
+    let helium = run("sse.atmosphere.captured_gas", &[z])[0];
+    let mut air = [0.0; N];
+    air[sse_air::place_of("h2")] = gas * M_EARTH_KG * (1.0 - helium);
+    air[sse_air::place_of("he")] = gas * M_EARTH_KG * helium;
+    air
+}
+
+/// A world's rock and metal, Earth masses.
+fn rock_and_metal(p: &Protoplanet) -> f64 {
+    let g = |grp: Group| p.by_group[GROUPS.iter().position(|x| *x == grp).expect("group")];
+    g(Group::Metal) + g(Group::Rock)
+}
+
+/// A world's air and seas as its magma ocean leaves them (AG1): the gas it
+/// caught, what it breathed out by molecules ([`WorldStart::outgas`], which
+/// keeps the hydrogen of its water and all its carbon), and its nitrogen
+/// (`sse.atmosphere.birth_nitrogen`).
+pub fn air_at_birth(p: &Protoplanet, w: &WorldStart, z: f64) -> Held {
+    let g = |grp: Group| p.by_group[GROUPS.iter().position(|x| *x == grp).expect("group")];
+    let mut air = caught(p.gas, z);
+    let r = w.solid_radius * R_EARTH_M;
+    let solids: f64 = p.by_group.iter().sum();
+    let area = 4.0 * m::PI * r * r;
+    let gravity = G * solids * M_EARTH_KG / (r * r);
+    let water_mol = w.surface_water_oceans * EARTH_OCEAN_KG / mm::H2O;
+    let carbon_mol = w.co2_bar * 1.0e5 * area / gravity / mm::CO2;
+    // One gas using up another leaves it a rounding below nothing.
+    let [h2, h2o, mut co, mut co2, ch4] = w.outgas.map(|x| x.max(0.0));
+    let (hydrogen, carbon) = (h2 + h2o + 2.0 * ch4, co + co2 + ch4);
+    let moles = if hydrogen > 0.0 {
+        water_mol / hydrogen
+    } else if carbon > 0.0 {
+        carbon_mol / carbon
+    } else {
+        0.0
+    };
+    if w.desiccated && moles > 0.0 {
+        // The steam it lost as it froze left its oxygen, which burns the
+        // carbon monoxide before anything else.
+        let lost = (g(Group::Water) * M_EARTH_KG - w.mantle_water_kg).max(0.0) / mm::H2O;
+        let burnt = co.min(lost / moles);
+        co -= burnt;
+        co2 += burnt;
+    }
+    let gases = sse_air::gases().unwrap_or_else(|e| panic!("{e}"));
+    for (id, share) in [("h2", h2), ("co", co), ("co2", co2), ("ch4", ch4)] {
+        let k = sse_air::place_of(id);
+        air[k] += moles * share * gases.molar_kg[k];
+    }
+    air[sse_air::place_of("n2")] += run(
+        "sse.atmosphere.birth_nitrogen",
+        &[
+            g(Group::Carbon),
+            rock_and_metal(p),
+            g(Group::Water),
+            g(Group::Co2),
+        ],
+    )[0];
+    let left = mantle_retained();
+    Held {
+        sea: moles * h2o * mm::H2O,
+        air,
+        // The share of its carbon that froze into the mantle with it.
+        mantle: carbon_mol * mm::CO2 * left / (1.0 - left),
+        ..Held::default()
+    }
+}
+
+/// What a grown world holds of its air and seas today.
+#[derive(Clone, Debug)]
+pub struct AirNow {
+    pub held: Held,
+    /// How warm that keeps its ground, K.
+    pub t_k: f64,
+    /// The weight of its air, steam too, but not the vapour over a sea, Pa.
+    pub pressure_pa: f64,
+    /// Hydrogen and helium's share of all its mass.
+    pub envelope_share: f64,
+    /// Its radius with them, m.
+    pub radius_m: f64,
+}
+
+/// AG2: a world's air and seas marched from its birth to `now` seconds of its
+/// star, warmed by its own gases all the way. None for a giant, whose gas is
+/// the planet.
+pub fn air_now(
+    p: &Protoplanet,
+    w: &WorldStart,
+    (fits, life): (&Fits, &LifeLine),
+    inside: &Inside,
+    albedo: f64,
+    now: f64,
+) -> Result<Option<AirNow>, String> {
+    if w.envelope == Envelope::Giant {
+        return Ok(None);
+    }
+    let star = Host {
+        fits,
+        life,
+        a_m: p.a_au * AU_M,
+        rock: Some((w, inside)),
+    };
+    let radius_m = w.solid_radius * R_EARTH_M;
+    let gravity = G * p.by_group.iter().sum::<f64>() * M_EARTH_KG / (radius_m * radius_m);
+    let world = World {
+        radius_m,
+        gravity_m_s2: gravity,
+        albedo,
+        mantle_kg: rock_and_metal(p) * M_EARTH_KG * (1.0 - w.core_mass_fraction),
+        redox_iw: w.redox_iw,
+        born: air_at_birth(p, w, fits.z),
+        settles: true,
+    };
+    let sum = Sum::new(&world, &star, CARE)?;
+    let held = sum.grown(p.formed_myr.max(1.0) * MYR_S, now)?;
+    let (held, warm) = sum.settled(now, &held)?;
+    let light = star.light(now)?.all;
+    let area = 4.0 * m::PI * world.radius_m * world.radius_m;
+    Ok(Some(AirNow {
+        t_k: warm.t_k,
+        pressure_pa: (held.dry() + held.steam) * gravity / area,
+        envelope_share: sum.envelope_share(&held),
+        radius_m: sum.radius_m(now, light, &held)?,
+        held,
+    }))
+}
+
 /// Stage 8 for one world around `host` (its life line and fits).
 pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
     let laws = EarlyLaws::held();
     let g = |grp: Group| p.by_group[GROUPS.iter().position(|x| *x == grp).expect("group")];
     let solids: f64 = p.by_group.iter().sum();
-    let rockmetal = g(Group::Metal) + g(Group::Rock);
+    let rockmetal = rock_and_metal(p);
     let water = g(Group::Water);
     // Core: the metal, less what water oxidises (iron into the mantle as FeO):
     // first order, a water-rich body loses up to half its core (sketch).
@@ -328,28 +553,41 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
     } else if p.gas / total > GIANT_GAS_FRACTION {
         (Envelope::Giant, p.gas / total)
     } else {
-        // Energy-limited loss over 1 Gyr: the envelope goes if the absorbed XUV
-        // energy can lift it out of the potential well.
-        let fenv = p.gas / total;
-        let r = (solid_radius + envelope_thickness(solids, fenv, flux, 0.1)) * R_EARTH_M;
-        let fluence = xuv_fluence(fits, host, p.a_au, p.formed_myr, 1000.0);
-        // BE6g: the block `sse.atmosphere.envelope_loss` (Owen and Wu 2017).
-        let kept = sse_physics::run(
-            "sse.atmosphere.envelope_loss",
-            &[fluence, r, solids * M_EARTH_KG, p.gas * M_EARTH_KG],
-        )
-        .ok()
-        .and_then(|o| o.first().copied())
-        .unwrap_or(1.0);
-        if kept <= 0.0 {
-            (Envelope::Stripped, 0.0)
+        // What its star's hard light leaves of it (AG2, the one sum of air
+        // that ages), read at the age its radius is given for.
+        let star = Host {
+            fits,
+            life: host,
+            a_m: p.a_au * AU_M,
+            rock: None,
+        };
+        let ground_m = solid_radius * R_EARTH_M;
+        let world = World {
+            radius_m: ground_m,
+            gravity_m_s2: G * solids * M_EARTH_KG / (ground_m * ground_m),
+            albedo: YOUNG_ALBEDO,
+            mantle_kg: 0.0,
+            redox_iw: 0.0,
+            born: Held {
+                air: caught(p.gas, fits.z),
+                ..Held::default()
+            },
+            settles: false,
+        };
+        let from = p.formed_myr.max(1.0) * MYR_S;
+        let kept = Sum::new(&world, &star, CARE)
+            .and_then(|sum| {
+                Ok(sum.envelope_share(&sum.grown(from, RADIUS_AGE_GYR * 1000.0 * MYR_S)?))
+            })
+            .unwrap_or_else(|e| panic!("{e}"));
+        if kept > sse_core::body::DEEP_ENVELOPE_SHARE {
+            (Envelope::Kept, kept)
         } else {
-            // Partial loss: what the energy could lift, a first-order share.
-            (Envelope::Kept, fenv * kept)
+            (Envelope::Stripped, kept)
         }
     };
     let radius = match envelope {
-        Envelope::Kept => solid_radius + envelope_thickness(solids, fenv, flux, 5.0),
+        Envelope::Kept => solid_radius + envelope_thickness(solids, fenv, flux, RADIUS_AGE_GYR),
         Envelope::Giant => {
             // Giants: about a Jupiter radius over a wide mass range (sketch until F3's giant block).
             11.2
@@ -397,19 +635,24 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
     } else {
         0.0
     };
-    let redox_iw = mantle_redox_iw(cmf, free_carbon);
+    let rock = mantle(cmf, free_carbon);
     let gas_pa = (surface_water_kg + co2_kg) * grav / (4.0 * m::PI * r_m * r_m);
-    let outgas: [f64; 5] = run(
-        "sse.atmosphere.outgassed_mix",
-        &[
+    let (water_mol, carbon_mol) = (surface_water_kg / mm::H2O, co2_kg / mm::CO2);
+    let redox_iw = rock[0];
+    let outgas = if molten > 0.0 {
+        breathed_out(
             redox_iw,
-            surface_water_kg / mm::H2O,
-            co2_kg / mm::CO2,
+            rock[2],
+            rockmetal * M_EARTH_KG,
+            [water_mol, carbon_mol],
             gas_pa,
-        ],
-    )
-    .try_into()
-    .expect("five gases");
+        )
+    } else {
+        // Too small for a magma ocean: its ices never met molten rock, so
+        // its water and carbon come out as they came in.
+        let all = (water_mol + carbon_mol).max(f64::MIN_POSITIVE);
+        [0.0, water_mol / all, 0.0, carbon_mol / all, 0.0]
+    };
 
     let h = |kind: &str, value: f64| {
         let (_, unit, read_by) = HAND_OFF_KINDS

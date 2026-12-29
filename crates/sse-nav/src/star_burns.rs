@@ -64,7 +64,7 @@ pub struct Stops {
 }
 
 /// (proper speed, way in metres, seconds aboard) after `t` seconds at home under `push` from proper speed `u`.
-fn pushed(push: f64, u: f64, t: f64) -> [f64; 3] {
+pub(crate) fn pushed(push: f64, u: f64, t: f64) -> [f64; 3] {
     crate::sums::run(PUSH, &[push, u, t])
 }
 
@@ -74,7 +74,7 @@ pub(crate) fn proper(beta: f64) -> f64 {
     beta / m::sqrt(1.0 - beta * beta)
 }
 // plumbing: the way back, a change of units
-fn share_of_light(u: f64) -> f64 {
+pub(crate) fn share_of_light(u: f64) -> f64 {
     u / m::sqrt(1.0 + u * u)
 }
 
@@ -234,12 +234,20 @@ pub(crate) fn stopping(l: &Leaves, t: f64) -> (f64, f64) {
     (way, share_of_light(u.max(0.0)))
 }
 
+/// How long the first burn of a flight that carries on lasts and how long its last one, seconds at home, with its
+/// cruise at `peak` of light's speed.
+pub(crate) fn turns(l: &Leaves, peak: f64) -> [f64; 2] {
+    let (a, c) = (l.accel_m_s2, light());
+    let (u0, up) = (proper(norm(l.v_km_s) * 1000.0 / c), proper(peak));
+    [c * (up - u0) / a, c * up / a]
+}
+
 /// (way flown in metres, share of light's speed) `t` seconds into a flight that carries on, of `span` seconds and
 /// `way_m` metres in all, with its cruise at `peak` of light's speed.
 pub(crate) fn carrying_on(l: &Leaves, peak: f64, span: f64, way_m: f64, t: f64) -> (f64, f64) {
     let (a, c) = (l.accel_m_s2, light());
-    let (u0, up) = (proper(norm(l.v_km_s) * 1000.0 / c), proper(peak));
-    let (t1, t3) = (c * (up - u0) / a, c * up / a);
+    let u0 = proper(norm(l.v_km_s) * 1000.0 / c);
+    let [t1, t3] = turns(l, peak);
     if t < t1 {
         let [u, way, _] = pushed(a, u0, t);
         (way, share_of_light(u))

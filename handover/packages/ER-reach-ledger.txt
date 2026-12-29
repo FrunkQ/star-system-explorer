@@ -2,7 +2,6 @@
 # still <op>: reads physics and does not follow a nudged stack (a side door).
 # quiet <op>: reads no physics, so it should not move (say why after a #).
 # untested <op>: no area contract case runs it yet.
-still atmosphere_advice
 quiet branch # opens a story branch of the record
 quiet calendar # a calendar is campaign or pack data, no physics
 quiet check_block # drafts and checks a box: reads the blocks, kinds and units in force, never a physics number
@@ -98,7 +97,6 @@ untested name_sample
 untested orbits_at
 untested pack_reports
 untested phase_at
-untested plan_voyage
 untested programs
 untested programs_step
 untested read_air_optics

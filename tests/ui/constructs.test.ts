@@ -43,6 +43,8 @@ test("a scene's constructs: by kind or tag, retired ones gone", () => {
   };
   const got = constructsIn(scene, ["ship", "station", "site"]);
   assert.deepEqual(got.map((s) => s.address), ["u:k/sys:1/body:3/station:1", "u:k/sys:1/faction:1", "u:k/sys:1/ship:2"]);
+  // Something placed from a design or a pack's group is listed with no templates at all.
+  assert.deepEqual(constructsIn(scene, []).map((s) => s.address), got.map((s) => s.address));
   assert.equal(kindOf("u:k/sys:1/body:3/station:1"), "station");
   assert.equal(templateOf(got[0]!, templates)?.id, "highport_a");
   assert.equal(templateOf(got[2]!, templates)?.id, "courier");
@@ -57,11 +59,12 @@ test("fact words: plain labels, units from the suffix", () => {
   assert.equal(valueWords(true), "yes");
 });
 
-test("Ships and stations is on the rail only while a pack gives templates, and the rails stay in bounds", () => {
+test("Ships and stations is on the rail with or without a game pack, since a design or a set of buildings is placed without one, and the rails stay in bounds", () => {
   const docs = ["workspace", "physics", "packs", "reference", "screens", "dataviews", "symbols", "body", "compare", "life", "styles", "window", "stories", "cutaway", "explore", "voyages", "scale-galaxy", "scale-cluster", "scale-web", "sector", "codes", "constructs", "rollcall"];
   const screens = Object.fromEntries(docs.map((d) => [d, json(`packages/shell/src/documents/${d}.gm.json`)]));
   const at = (scale: "system" | "world", packs: unknown[]) => railOf(screens, scale, (n) => stackProvides(packs, n)).flatMap((g) => g.lines.map((l) => l.screen));
-  assert.ok(!at("system", []).includes("constructs"));
+  assert.ok(at("system", []).includes("constructs"));
+  assert.ok(at("world", []).includes("constructs"));
   assert.ok(at("system", [traveller]).includes("constructs"));
   assert.ok(at("world", [traveller]).includes("constructs"));
   for (const s of ["system", "world"] as const) assert.ok(at(s, [traveller]).length <= RAIL_MAX, `${s}: ${at(s, [traveller]).join(", ")}`);

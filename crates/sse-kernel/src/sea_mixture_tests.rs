@@ -39,12 +39,14 @@ fn climate(save: &str) -> Value {
 }
 
 /// Before this change a V3 water-ammonia world came in as plain water and
-/// froze: at 191 K neither sea was liquid. Now the ammonia is carried and its
-/// measured liquidus keeps the sea liquid; plain water at 191 K still freezes.
+/// froze: at 183 K neither sea was liquid. Now the ammonia is carried and its
+/// measured liquidus keeps the sea liquid; plain water at 183 K still freezes.
+/// (2 AU since AG1: at 2.5 the old greenhouse, by the weight of an air whatever
+/// it was made of, held it at 191 K; nitrogen and oxygen hold it at 163.)
 #[test]
 fn a_v3_water_ammonia_world_keeps_its_sea_liquid() {
-    let water = climate(&far_earth(2.5, "water"));
-    let mixed = climate(&far_earth(2.5, "water-ammonia"));
+    let water = climate(&far_earth(2.0, "water"));
+    let mixed = climate(&far_earth(2.0, "water-ammonia"));
     let t = mixed["t_surface_k"].as_f64().unwrap();
     assert!((176.2..200.0).contains(&t), "{mixed}");
     assert_eq!(water["liquid"], Value::Null, "{water}");
@@ -54,8 +56,8 @@ fn a_v3_water_ammonia_world_keeps_its_sea_liquid() {
 
 /// The same physics over another row: a V3 methane sea far out is liquid
 /// methane, from methane's own melting and boiling lines, with no code of
-/// its own. (9 AU since BE6b: its 1 bar of air warms it by its own optical
-/// depth, about 11 K here, not the old flat 30 K, so 13 AU froze it.)
+/// its own. (9 AU since BE6b; since AG1 its air's nitrogen and the sea's own
+/// vapour keep it at 95 K, 10 K over bare ground.)
 #[test]
 fn a_v3_methane_sea_is_liquid_between_its_own_lines() {
     let c = climate(&far_earth(9.0, "methane"));

@@ -15,7 +15,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "blakes-7" / "pack.json"
 NS = "fan.blakes-7"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
+# How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
+# intro and a how to use). Checked by tests/ui/store-packs.test.ts.
+INTRODUCTION = {
+    "what": "The Liberator, built from the Shipyard's own parts. An unofficial fan pack.",
+    "how": [
+        "In the Shipyard, Example ships has the Liberator. Open her to look inside, turn her and change her.",
+        "On the Edit desk, right-click a world and Put a ship or station here: she goes into orbit.",
+        "Her weights and pushes come from her parts and are ours, not the programme's."
+    ]
+}
 CREDIT = "Blake's 7 (BBC, 1978 to 1981); figures ours"
 
 GREY, PALE, WHITE, DARK, DRIVE_GREEN = "#A9ACAF", "#C6C8C9", "#ECEFF4", "#2A2C30", "drive-green"
@@ -113,6 +123,7 @@ def build():
         "licence": "Unofficial fan pack about the television programme Blake's 7, in our own words, for free use at the table. No "
                    "text, music, stills or logos are copied. Not affiliated with or endorsed by any rights holder. Our own data: CC BY 4.0.",
         "provides": {"other": {
+            "introduction": INTRODUCTION,
             "about": {
                 "label": "Blake's 7: the Liberator (unofficial fan pack)",
                 "title": "Blake's 7: the Liberator (unofficial fan pack)",

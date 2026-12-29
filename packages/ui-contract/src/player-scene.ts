@@ -122,10 +122,18 @@ export function fact(s: PlayerSubject, field: string): PlayerFact | undefined {
   return s.facts.find((f) => f.field === field);
 }
 
+/** The facts that say what a thing is called: what everyone calls it now, what it was made as, and what the ground gave it. */
+const NAME_FIELDS: readonly string[] = ["name.common", "name", "feature.name"];
+/** Is this fact the thing's name, which a view says as its heading and not as a line? */
+export const isName = (field: string): boolean => NAME_FIELDS.includes(field);
+
 /** The subject's name as the audience knows it. */
 export function subjectName(s: PlayerSubject): string {
-  const n = fact(s, "name");
-  return typeof n?.value === "string" ? n.value : "Unnamed object";
+  for (const field of NAME_FIELDS) {
+    const v = fact(s, field)?.value;
+    if (typeof v === "string" && v) return v;
+  }
+  return "Unnamed object";
 }
 
 /** Parent address (a moon's planet), or null at the top of the scope. */

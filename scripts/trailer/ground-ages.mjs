@@ -8,11 +8,12 @@
 //   [--clock 0.016667 (the waves, the cloud and the flames move on by this many seconds from each picture to the next; held still when left out)]
 //   [--sharp 8 (each picture is the mean of at least so many, each shifted by part of a pixel, which smooths its edges; 0 takes it at once)]
 //   [--lives 0.02 (the star's surface boils on by this share of a cell's life from each picture to the next; held still when left out)] [--list (print the steps and stop)]
+//   [--falls 14.2 (a belt of rock starts to fall on the dead star when it is this old, Gyr, and its light passes the gas over it: the dwarf takes a colour)]
 //   [--at lat,lon,heading (stand here; found by "Stand on a shore" when left out, and printed)] [--time dawn|midday|dusk]
 //   [--pitch 4] [--eye 1.7 (how high the eye stands, m: from some way up the whole basin shows)] [--look true|as-is] [--width 1280] [--height 800] [--gpu]
 // Writes step-<n>.jpg (step-<n>-<k>.jpg for the pictures of a repeated step) and steps.json (each step's words, age and what is left there). A picture is taken once the page
 // marks it whole for that date ([data-then="<age>"][data-land-whole=whole]).
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { mintUniverse } from "../../packages/ui-contract/src/universe-id.ts";
@@ -22,7 +23,7 @@ const { values: v } = parseArgs({
   options: {
     out: { type: "string" }, starter: { type: "string", default: "varrow" }, world: { type: "string", default: "ixora" }, gyr: { type: "string", default: "45" },
     steps: { type: "string" }, list: { type: "boolean", default: false }, at: { type: "string" }, time: { type: "string", default: "dusk" }, pitch: { type: "string", default: "4" }, eye: { type: "string", default: "1.7" },
-    look: { type: "string", default: "true" }, width: { type: "string", default: "1280" }, height: { type: "string", default: "800" }, gpu: { type: "boolean", default: false }, sharp: { type: "string", default: "8" }, lives: { type: "string", default: "0" },
+    look: { type: "string", default: "true" }, width: { type: "string", default: "1280" }, height: { type: "string", default: "800" }, gpu: { type: "boolean", default: false }, sharp: { type: "string", default: "8" }, falls: { type: "string" }, lives: { type: "string", default: "0" },
     seed: { type: "string" }, quality: { type: "string", default: "full" }, between: { type: "string" }, clock: { type: "string", default: "0" },
   },
 });
@@ -32,6 +33,41 @@ const viewport = { width: Number(v.width), height: Number(v.height) };
 const t0 = Date.now();
 const say = (...x) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s`, ...x);
 
+/**
+ * The end shot's coloured white dwarf: this film's own Varrow has a belt of rock, stirred up when the star is `gyr` old,
+ * and the star's light passes the gas over it (the step Orac adds; as shipped no star's light does). Put into the packs as
+ * the page reads them, so nothing of it is in the app.
+ */
+async function feedTheDwarf(page, gyr) {
+  const YEAR = 31557600, AU = 149597870700, SRC = "authored";
+  const { present_s } = JSON.parse(readFileSync(new URL("../../packs/base-cosmology/pack.json", import.meta.url), "utf8")).provides.other.cosmology.params;
+  const reading = (file, change) => page.route(`**/packs/${file}`, async (route) => {
+    const answer = await route.fetch();
+    const doc = await answer.json();
+    change(doc);
+    await route.fulfill({ response: answer, json: doc });
+  });
+  await reading("base-starters.json", (doc) => {
+    const { bodies } = doc.provides.other.systems[v.starter];
+    const age_gyr = bodies[0].values["system.age_gyr"].v;
+    const say = (x, unit) => ({ v: x, unit, src: SRC });
+    bodies.push({
+      id: "scree", name: "Scree", kind: "belt", host: bodies[0].id,
+      values: {
+        "body.mass": say(2.99e23, "kg"), "body.radius_inner": say(2.6 * AU, "m"), "body.radius_outer": say(3.4 * AU, "m"),
+        "belt.disturbed": say(Math.round(present_s + (gyr - age_gyr) * 1e9 * YEAR), "s"),
+      },
+    });
+  });
+  await reading("base-light.json", (doc) => {
+    const flow = doc.provides.flows.find((f) => f.id === "sse.base-light.surface-colour");
+    flow.nodes.push({ id: "gas", atom: "sse.gas.light_through" });
+    flow.wires = flow.wires.filter((w) => w.to !== "seen.light").concat(
+      [["waves.wavelengths", "gas.wavelengths"], ["glow.B", "gas.light"], ["air.layer", "gas.layer"], ["gas.light", "seen.light"]].map(([from, to]) => ({ from, to })),
+    );
+  });
+}
+
 const server = await serve();
 const browser = await chromium.launch(v.gpu ? { channel: "chrome", args: ["--force_high_performance_gpu"] } : {});
 try {
@@ -39,6 +75,7 @@ try {
   page.on("pageerror", (e) => say("page error", e.message));
   await page.addInitScript((q) => localStorage.setItem("sse4.render.quality", q), v.quality);
   if (v.seed) await page.addInitScript((u) => localStorage.setItem("sse4.campaign.next-universe", u), JSON.stringify(mintUniverse(v.seed)));
+  if (v.falls) await feedTheDwarf(page, Number(v.falls));
   await startAt(page, server.base);
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
   await drive(page, "starter", { id: v.starter });
@@ -111,6 +148,8 @@ try {
       await note.evaluate((e, to) => e.dispatchEvent(new CustomEvent("sse-film-clock", { detail: to })), k * clock);
       const whole = await page.locator("[data-surface][data-land-whole=whole], [data-then-gone]").first().waitFor({ state: "attached", timeout: 120000 }).then(() => true, () => false);
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      // The stars come in after the ground, faint ones last: the first picture waits for them all, or they would seem to come out in the film.
+      if (k === 0 && v.look === "true") await page.waitForSelector("[data-surface][data-true-sky=whole]", { state: "attached", timeout: 600000 });
       if (whole && Number(v.sharp) > 0) await page.waitForFunction(sharpened, Number(v.sharp), { timeout: 120000, polling: "raf" });
       writeFileSync(join(v.out, `step-${String(i).padStart(3, "0")}${wanted.filter((n) => n === i).length > 1 ? `-${String(k - wanted.indexOf(i)).padStart(3, "0")}` : ""}.jpg`), await page.screenshot({ type: "jpeg", quality: 92, timeout: 180000 }));
       const marks = await note.evaluate((e) => ({ age_myr: Number(e.dataset.then), sea_left: Number(e.dataset.thenSea), ground_k: Number(e.dataset.thenK) }));

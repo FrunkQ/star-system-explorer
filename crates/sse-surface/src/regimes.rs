@@ -202,7 +202,9 @@ fn log_uniform(lo: f64, hi: f64, u: f64) -> f64 {
 }
 
 struct Clock<'a> {
-    spans: Vec<(f64, f64, String, f64, f64)>,
+    spans: Vec<crate::laws::Span>,
+    /// Heat flow between two dates.
+    heat: sse_physics::Law,
     s: &'a SurfaceSettings,
     epoch: f64,
     t_from: f64,
@@ -216,11 +218,7 @@ const CLOCK_STEPS: usize = 1024;
 
 impl Clock<'_> {
     fn heat_at(&self, t: f64) -> f64 {
-        match self.spans.iter().find(|x| t >= x.0 && t <= x.1) {
-            Some(x) if x.1 > x.0 => x.3 + (x.4 - x.3) * (t - x.0) / (x.1 - x.0),
-            Some(x) => x.3,
-            None => 0.0,
-        }
+        crate::laws::heat_at(&self.heat, &self.spans, t)
     }
 
     fn regime_at(&self, t: f64) -> &str {
@@ -440,7 +438,7 @@ pub fn regime_surface(
     );
     let end = env.timeline.last().map(|x| x.to_gyr).unwrap_or(0.0);
     let epoch = epoch_gyr.clamp(0.0, end) * 1000.0;
-    let spans: Vec<(f64, f64, String, f64, f64)> = env
+    let spans: Vec<crate::laws::Span> = env
         .timeline
         .iter()
         .map(|x| {
@@ -466,6 +464,7 @@ pub fn regime_surface(
         .fold(0.0, f64::max);
     let mut clock = Clock {
         spans,
+        heat: crate::laws::held("sse.heat.flow_between"),
         s,
         epoch,
         t_from,
@@ -535,6 +534,7 @@ pub fn regime_surface(
             continue;
         }
         let mut c = Clock {
+            heat: clock.heat.clone(),
             spans: clock.spans.clone(),
             s,
             epoch: *b,
@@ -645,6 +645,27 @@ pub fn regime_surface(
     out
 }
 
+/// A giant's day, hours (the pack's usual one where it is not known), and how
+/// many jets that gives each half: the one jet count (sse-climate, W7a), asked
+/// by the cloud deck and by the quick sketch.
+pub(crate) fn giant_jets(
+    s: &SurfaceSettings,
+    radius_m: f64,
+    rotation_hours: Option<f64>,
+    ice: bool,
+) -> (f64, u32) {
+    let c = &s.regime_features.clouds;
+    let rot = rotation_hours
+        .unwrap_or(s.regime_features.rotation_hours_default)
+        .max(0.1);
+    let eddy = if ice { c.eddy_ice_m_s } else { c.eddy_gas_m_s };
+    let spin = m::TAU / (rot * 3600.0);
+    (
+        rot,
+        sse_climate::circulation::giant_jets(radius_m, spin, eddy),
+    )
+}
+
 fn cloud_deck(
     s: &SurfaceSettings,
     env: &SurfaceEnvelope,
@@ -653,17 +674,11 @@ fn cloud_deck(
     _epoch: f64,
 ) -> CloudDeck {
     let c = &s.regime_features.clouds;
-    let rot = inputs
-        .rotation_hours
-        .unwrap_or(s.regime_features.rotation_hours_default)
-        .max(0.1);
-    let omega = m::TAU / (rot * 3600.0);
     let a = env.reference_radius_m;
     let ice = inputs.mass_earth > 0.0 && inputs.mass_earth < c.ice_giant_mass_earth;
     let u = if ice { c.wind_ice_m_s } else { c.wind_gas_m_s };
-    let eddy = if ice { c.eddy_ice_m_s } else { c.eddy_gas_m_s };
     // The one jet count and band layout (sse-climate, W7a).
-    let jets = sse_climate::circulation::giant_jets(a, omega, eddy);
+    let (rot, jets) = giant_jets(s, a, inputs.rotation_hours, ice);
     let nb = 2 * jets;
     let edges = sse_climate::circulation::giant_band_edges(jets);
     let winds: Vec<Jet> = (0..nb)

@@ -102,9 +102,9 @@ const seen = (share: number) => (share <= 0 ? 0 : Math.max(0.001, Math.round(sha
 
 /**
  * The sea to the fineness somebody on its shore could see: a thousandth of an ocean is metres of depth, which left a
- * beach in one jump; a hundred-thousandth is a few centimetres.
+ * beach in one jump; a millionth is a few millimetres, so a film of its going moves on with every picture.
  */
-const seenAshore = (share: number) => (share <= 0 ? 0 : Math.max(1e-5, Math.round(share * 1e5) / 1e5));
+const seenAshore = (share: number) => (share <= 0 ? 0 : Math.max(1e-6, Math.round(share * 1e6) / 1e6));
 
 /** And its steam, to two figures. */
 const seenPa = (pa: number) => {

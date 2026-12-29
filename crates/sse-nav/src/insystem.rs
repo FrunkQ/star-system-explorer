@@ -176,7 +176,7 @@ impl InSystem<'_> {
                 + end_burn(self.nav, fb, 0.0)
                 + end_burn(self.nav, tb, 0.0);
             let spare = usable - ends;
-            if spare > 0.0 {
+            if spare > 0.0 && crate::courses::too_gentle(mu, a, r1, r2).is_none() {
                 // Turnover at the midpoint, or a coast at the best speed the
                 // spare Δv allows: t = 2v/a + (gap − v²/a)/v.
                 let v = m::sqrt(gap * a).min(0.5 * spare);

@@ -7,7 +7,7 @@ import { keyedShare, spotBeside, type GroundSpot } from "./by-hand.ts";
 import { PRESENT_S } from "./present.ts";
 import { constant, sheetUnitFactor } from "./sheet.ts";
 import { poiOrder, poiWords, poisFromLandmarks, type PointOfInterest } from "./points-of-interest.ts";
-import { readPlaceWeather } from "./place-weather.ts";
+import { bareGroundK, readPlaceWeather } from "./place-weather.ts";
 import { systemOfPlace } from "./party.ts";
 import type { ViewSession } from "./session.ts";
 
@@ -45,22 +45,24 @@ export function baseOrders(packs: readonly { id: string }[]): Map<string, BaseOr
 const DAY_S = constant("day");
 
 /** The spot as the kernel reads it: the world's own open ground is read by `base_sums` from `world`, and the weather there,
- * where there is weather, says the air, the warmth and the wind at the spot itself. */
+ * where there is weather, says the air, the warmth and the wind at the spot itself. With no air there is only the ground's own
+ * heat, which the kernel means over the year itself. */
 export async function readBaseSpot(session: ViewSession, world: string, lat_deg: number, lon_deg: number, at_s?: bigint): Promise<BaseSpot> {
   const system = systemOfPlace(world);
   const day = Number((at_s ?? PRESENT_S) - PRESENT_S) / DAY_S;
   const weather = system ? await readPlaceWeather(session, { system, body: world, lat: lat_deg, lon: lon_deg, day, ground: null }).catch(() => null) : null;
   const w = weather?.ok ? weather.weather : null;
+  const bare_k = bareGroundK(w);
   return {
     ask: {
       world,
       latitude_deg: lat_deg,
-      ...(w ? { pressure_pa: w.now.pressure_bar * sheetUnitFactor("bar"), temperature_k: w.now.temperature_k, gust_m_s: w.now.wind_m_s * (1 + w.now.gustiness) } : {}),
+      ...(w ? { pressure_pa: w.now.pressure_bar * sheetUnitFactor("bar"), ...(bare_k === null ? { temperature_k: w.now.temperature_k } : {}), gust_m_s: w.now.wind_m_s * (1 + w.now.gustiness) } : {}),
     },
     // Only the easiest class or two: no mask, no suit.
     walkable: !!w?.outside && w.outside.steps_from_easiest <= 1,
     wet: (w?.year ?? []).some((m) => m.falling_mm_day > 1) || (w?.now.falling_mm_day ?? 0) > 1,
-    ...(w ? { temperature_k: w.now.temperature_k } : {}),
+    ...(w ? { temperature_k: bare_k ?? w.now.temperature_k } : {}),
     ...(w?.outside?.name ? { outside: w.outside.name } : {}),
   };
 }

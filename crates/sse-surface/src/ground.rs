@@ -43,7 +43,8 @@
 //! - **Grain**: what laid the top down: dust, wind-sorted sand, river
 //!   gravel, else the material's own.
 //! - **Swing**: the ground's daily skin swing, W10's daytime balance
-//!   (`wind::daytime_for`), the same balance with no air on an airless world.
+//!   (`wind::daytime_for`); on an airless world the bare ground's own day
+//!   (`sse_climate::airless`).
 //! - **Rills**: channels finer than the river layer, a drainage density
 //!   from rain, slope and how erodible the top is; relict where the flow
 //!   layer ran but nothing falls now.
@@ -490,6 +491,8 @@ pub struct GroundWorld<'a> {
     climate: Option<&'a Climate>,
     /// W10's daytime swing per climate band (air worlds).
     daytime: Vec<f64>,
+    /// The bare ground's daily swing by latitude (airless worlds).
+    bare: Option<std::sync::Arc<Result<sse_climate::airless::Swings, String>>>,
     /// The laws the small landforms ask in every cell.
     pub(crate) laws: crate::laws::LandLaws,
 }
@@ -527,7 +530,12 @@ impl<'a> GroundWorld<'a> {
         let floor_m = atlas.spacing_m(floor_level);
         let pressure_bar = layers.climate.pressure_bar.max(0.0);
         let climate = Some(&layers.climate.world.climate);
+        let airless = pressure_bar < gs.air_min_bar;
+        let bare = climate
+            .filter(|_| airless)
+            .map(|cl| sse_climate::airless::swings_kept(&surf.climate, &cl.conditions));
         let daytime = climate
+            .filter(|_| !airless)
             .map(|cl| {
                 sse_climate::wind::daytime_for(&surf.climate, cl, &cl.t_k, &cl.annual.absorbed_w_m2)
                     .iter()
@@ -541,13 +549,14 @@ impl<'a> GroundWorld<'a> {
             gs,
             gravity,
             pressure_bar,
-            airless: pressure_bar < gs.air_min_bar,
+            airless,
             liquid: layers.climate.liquid.clone(),
             max_relief_m: layers.max_relief_m,
             floor_m,
             floor_level,
             climate,
             daytime,
+            bare,
             surf,
             laws: crate::laws::LandLaws::take(),
         })
@@ -600,10 +609,13 @@ impl<'a> GroundWorld<'a> {
             if self.daytime.len() == cl.lat_deg.len() {
                 b.swing_k = cl.lerp(&self.daytime, lat_deg);
             }
+            b.swing_k = b.swing_k.min(self.gs.swing_max_share * b.t_k);
         } else {
-            b.swing_k = airless_swing(cs, cl, lat_deg);
+            // Bare ground is followed through its day hour by hour, so
+            // nothing needs to hold its swing down.
+            let bare = self.bare.as_deref().and_then(|r| r.as_ref().ok());
+            b.swing_k = bare.map_or(0.0, |s| s.at(lat_deg));
         }
-        b.swing_k = b.swing_k.min(self.gs.swing_max_share * b.t_k);
         b
     }
 
@@ -867,31 +879,6 @@ impl<'a> GroundWorld<'a> {
             .hex();
         out
     }
-}
-
-/// The ground's daily swing with no air: W10's balance with the air's term
-/// taken out (the day's heating against the ground's inertia and its own
-/// thermal radiation), ΔT = (π/2) F / √((I√(ω/2) + 4σT³)² + (I√(ω/2))²).
-fn airless_swing(cs: &sse_climate::ClimateSettings, cl: &Climate, lat_deg: f64) -> f64 {
-    let c = &cl.conditions;
-    let t = cl.t_at(lat_deg).max(1.0);
-    let day_s = if c.star_locked {
-        f64::INFINITY
-    } else {
-        c.solar_day_hours() * 3600.0
-    };
-    let omega = if day_s.is_finite() && day_s > 0.0 {
-        2.0 * m::PI / day_s
-    } else {
-        0.0
-    };
-    let inertia = sse_climate::wind::diurnal_inertia(cs, c, t);
-    let sun = sse_climate::ebm::surface_sun_fraction(cs, c);
-    let absorbed = sun * cl.lerp(&cl.annual.absorbed_w_m2, lat_deg).max(0.0);
-    laws::run(
-        "sse.surface.airless_day_swing",
-        &[inertia, omega, t, absorbed],
-    )
 }
 
 /// A tile's centre as latitude and longitude, degrees.

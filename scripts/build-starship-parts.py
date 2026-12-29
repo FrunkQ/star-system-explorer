@@ -14,7 +14,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "starship-parts" / "pack.json"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
+# How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
+# intro and a how to use). Checked by tests/ui/store-packs.test.ts.
+INTRODUCTION = {
+    "what": "Parts for working ships of the fusion age, for anybody's setting: drives, radiators, reactors, crew decks, holds, hangars, weapons and landing craft.",
+    "how": [
+        "In the Shipyard, its parts sit beside the app's own. Build a ship and watch the sums: weight, push, heat and reach.",
+        "The fusion drive is honest: 100 t of it pushes with about 5 kN, so long ships manage milligees, for weeks.",
+        "Example ships has the Dunlin light drop ship, ready to open and change.",
+        "The jump drive and the gravity deck are for settings that have them. Each says that it is fiction.",
+        "Several ship packs are built from these parts and bring this pack with them."
+    ]
+}
 YEAR = 2300
 
 SOURCES = {
@@ -545,12 +557,129 @@ def dunlin():
             "made": {"build": {**d["made"]["build"], "name": name, "crew": 2, "cargo_t": 2.0, "parts": parts}}}
 
 
+def carrier():
+    """An armoured carrier for a dozen people: a hull on eight wheels, and what bolts to its roof. In metres: x from its tail
+    to its bow, y to its left, z from the seam of its two halves."""
+    L, R = 8.0, 1.45
+    at = lambda *st, tone=None: solid(*[(round(x / L, 4), [[round(y / R, 5), round(z / R, 5)] for y, z in c]) for x, c in st], tone=tone)
+    box = lambda w, lo, hi, k=1.0: [(-w, lo), (w, lo), (w * k, hi), (-w * k, hi)]
+    side = lambda w, top, in_=0.8: [(-0.86 * w, 0.12), (0.86 * w, 0.12), (w, 0.12 + 0.3 * (top - 0.12)), (in_ * w, top), (-in_ * w, top), (-w, 0.12 + 0.3 * (top - 0.12))]
+    y_box = lambda y0, y1, lo, hi: [(y0, lo), (y1, lo), (y1, hi), (y0, hi)]
+    hull = [
+        at((0.12, box(0.93, -0.45, 0.14)), (0.5, box(0.93, -0.62, 0.14)), (7.0, box(0.93, -0.62, 0.14)), (7.95, box(0.93, 0.0, 0.14))),
+        at((0.0, side(1.36, 0.98)), (0.25, side(1.45, 1.12)), (5.5, side(1.45, 1.15)), (7.35, side(1.3, 0.62)), (7.95, side(1.16, 0.46))),
+        # The command post, raised over the back half, and its hatches.
+        at((0.7, box(0.98, 1.1, 1.36, 0.84)), (1.0, box(0.98, 1.1, 1.52, 0.8)), (3.5, box(0.98, 1.1, 1.52, 0.8)), (4.1, box(0.9, 1.1, 1.18, 0.8))),
+        at((1.3, box(0.36, 1.5, 1.57)), (2.0, box(0.36, 1.5, 1.57)), tone="trim"), at((4.45, box(0.36, 1.12, 1.2)), (5.15, box(0.36, 1.12, 1.2)), tone="trim"),
+        # Thick glass: a slit on each side of the bow plate, and three down each flank of the command post.
+        *[at((5.75, y_box(y0, y1, 1.02, 1.095)), (6.35, y_box(y0, y1, 0.82, 0.925)), tone="dark") for y0, y1 in ((0.12, 0.92), (-0.92, -0.12))],
+        *[at((x, y_box(*sorted((s * 0.8, s * 0.94)), 1.26, 1.4)), (x + 0.42, y_box(*sorted((s * 0.8, s * 0.94)), 1.26, 1.4)), tone="dark") for x in (1.2, 2.0, 2.8) for s in (1, -1)],
+        # The ramp at the back, the guards over the wheels, a tow bar and the bumper.
+        at((-0.05, box(0.8, 0.16, 0.92, 0.9)), (0.02, box(0.8, 0.16, 0.92, 0.9)), tone="trim"),
+        *[at((0.25, y_box(*sorted((s * 1.2, s * 1.47)), 0.1, 0.17)), (7.3, y_box(*sorted((s * 1.2, s * 1.42)), 0.1, 0.17)), tone="trim") for s in (1, -1)],
+        at((-0.18, box(0.12, -0.32, -0.2)), (0.2, box(0.12, -0.32, -0.2)), tone="trim"), at((7.8, box(1.12, 0.02, 0.2)), (8.0, box(1.1, 0.04, 0.18)), tone="trim"),
+    ]
+    w = "ours: about what an armoured eight-wheeler of this size weighs today, less its wheels"
+    p = shaped("carrier-hull", "Armoured carrier hull", "habitat", L, R, hull, "ours: a sloped hull that seals against bad air or none, a ramp behind and a command post on top", lines=CREW, mass=(20.0, w),
+               more={"volume_m3": geo(25.0, "m3", "the room inside its outline, less a fifth for walls and works"), "load_t": fig(1.4, "t", "ours: twelve people and what they carry"),
+                     "turn_radius_m": fig(9.0, "m", "ours: about what an eight-wheeler of today needs, its front two axles steering"), "store_j": fig(8.0e9, "J", "ours: about a tonne of hydrogen and oxygen through good fuel cells")}, grows=("mass_t", "volume_m3"))
+    p["points"] += [{"id": f"w{i + 1 + (4 if s < 0 else 0)}", "place": "port", "size_m": 0.8, "lines": ["power"], "at": [x, s * 0.99, -0.55], "facing": [0, s, 0]} for s in (1, -1) for i, x in enumerate((1.0, 2.5, 4.95, 6.4))]
+    p["points"] += [{"id": "roof", "place": "port", "size_m": 1.0, "lines": ["power"], "at": [2.75, 0, 1.52], "facing": [0, 0, 1]}, {"id": "roof-2", "place": "port", "size_m": 1.0, "lines": ["power"], "at": [0.42, 0, 1.12], "facing": [0, 0, 1]}]
+    p["alone"] = True
+    size = {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size (ours)"}
+    tyre = [[0.0, 0.62], [0.02, 0.86], [0.14, 0.97], [0.3, 1.0], [0.7, 1.0], [0.86, 0.97], [0.98, 0.86], [1.0, 0.62], [1.0, 0.0]]
+    wheel = {"id": "carrier-wheel", "name": "Armoured carrier wheel, with its own motor", "kind": "legs", "figures": {"mass_t": fig(0.35, "t", "ours: a solid tyre, its rim, a motor and an arm"), "drive_w": fig(5.0e4, "W", "ours: 400 kW over eight wheels, about what an eight-wheeler of today has"),
+                         "geared_m_s": fig(27.8, "m s-1", "ours: 100 km/h, about what an eight-wheeler of today reaches on a road"), "efficiency": fig(0.85, "1", "ours: an electric motor and its gears")},
+             "points": [{"id": "hub", "place": "behind", "size_m": 0.8, "lines": ["power"], "at": [0, 0, 0], "facing": [-1, 0, 0]}],
+             "shape": {"hint": "lathe", "length_m": 0.42, "radius_m": 0.62, "profile": tyre, "look": "wheel", "shape_src": "ours"}, "scale": size, "year": YEAR, "year_src": p["year_src"]}
+    st = lambda *q: [{"x": x, "r": r, **({"hard": True} if len(k) else {})} for x, r, *k in q]
+    wheel["form"] = {"format": "sse.form/1", "size": {"length_m": 0.42, "radius_m": 0.62}, "why": "ours: a solid tyre with deep lugs on a bolted rim", "bodies": [
+        {"family": "hull", "stations": st((0.0, 0.4), (0.02, 0.53), (0.08, 0.585), (0.21, 0.6), (0.34, 0.585), (0.4, 0.53), (0.42, 0.4)), "curved": True, "ends": ["open", "open"], "material": "paint-smooth", "colour": "#26272a"},
+        {"family": "hull", "stations": st((0.0, 0.41), (0.29, 0.41)), "material": "paint-smooth", "colour": "#565b4b"},
+        {"family": "hull", "stations": st((0.28, 0.2), (0.38, 0.17, 1), (0.4, 0.13)), "material": "paint-smooth", "colour": "#565b4b"},
+        {"family": "ring", "r": 0.395, "tube": [0.03, 0.08], "at": [0.37, 0, 0], "aim": [1, 0, 0], "material": "paint-smooth", "colour": "#6b705d"},
+        {"family": "hull", "stations": st((0, 0.018), (0.03, 0.018)), "sides": 6, "at": [0.315, 0, 0.27], "material": "paint-smooth", "colour": "#8f9296", "array": [{"n": 10, "step_deg": 36}]},
+        *[{"family": "hull", "outline": [[-1, 1], [1, 1], [1, -1], [-1, -1]], "stations": st((0, [0.032, 0.018]), (0.185, [0.032, 0.012])), "at": [0.21, 0, 0.602], "aim": aim, "material": "paint-smooth", "colour": "#2d2e31", "array": [{"n": 20, "step_deg": 18, "through": [0, 0, 0]}]} for aim in ([0.86, 0.5, -0.2], [-0.86, 0.5, -0.2])],
+    ]}
+    # Bolted on: the machine gun on its ring, and the mortar with the smoke tubes.
+    turn = lambda st, tone=None: solid(*st, tone=tone)
+    gun = shaped("roof-gun", "Machine gun on a roof ring", "weapon", 0.5, 0.4, [
+        turn([(0.0, circle(12, 1.0)), (0.2, circle(12, 0.95))], "trim"), turn([(0.2, y_box(-0.35, 0.35, -0.6, 0.45)), (0.8, y_box(-0.25, 0.25, -0.45, 0.35))]),
+        turn([(0.5, y_box(-0.07, 0.07, 0.3, 2.6)), (0.62, y_box(-0.07, 0.07, 0.3, 2.6))], "trim"), turn([(0.35, y_box(0.35, 0.75, -0.35, 0.25)), (0.75, y_box(0.35, 0.75, -0.35, 0.25))], "trim")],
+        "ours: a rifle-calibre machine gun worked from inside", mass=(0.08, "ours: a 12 kg gun, its ring, motors and a thousand rounds"), end_points=False,
+        more={"round_kg": fig(0.0095, "kg", "ours: a rifle round of today"), "muzzle_m_s": fig(850.0, "m s-1", "ours: a rifle round of today"), "face_m2": fig(4.6e-5, "m2", "ours: 7.6 mm across")},
+        weapon={"kind": "projectile", "mass_kg": 0.0095, "muzzle_m_s": 850.0, "face_m2": 4.6e-5})
+    tubes = shaped("roof-mortar", "Light mortar and smoke tubes", "decoration", 0.6, 0.45, [
+        turn([(0.0, circle(8, 0.7)), (0.18, circle(8, 0.6))], "trim"), turn([(0.15, circle(8, 0.24, cz=-0.3)), (1.0, circle(8, 0.24, cz=0.2))]),
+        *[turn([(0.12, circle(6, 0.12, cy=y, cz=-0.75)), (0.55, circle(6, 0.12, cy=y, cz=-1.05))], "trim") for y in (-0.75, -0.45, -0.15, 0.15, 0.45, 0.75)]],
+        "ours: one tube to lob with, six to hide behind", mass=(0.12, "ours"), end_points=False)
+    for q in (gun, tubes):
+        q["points"] = [{"id": "base", "place": "behind", "size_m": 1.0, "lines": ["power"], "at": [0, 0, 0], "facing": [-1, 0, 0]}]
+        q["scale"] = size
+    lamp = shaped("headlamp", "Headlamp", "light", 0.12, 0.13, [turn([(0.0, circle(8, 0.8)), (0.6, circle(8, 1.0)), (1.0, circle(8, 0.96))], "trim")], "ours", mass=(0.003, "ours"), light={"flux_lm": 6000, "beam_deg": 24, "colour_k": 5000, "efficacy_lm_w": 120})
+    lamp["scale"] = size
+    return [p, wheel, gun, tubes, lamp]
+
+
+def square(w, h, c=0.0, cy=0.0, cz=0.0, deg=0.0):
+    """A four-sided outline with its corners cut, w and h from its own middle to its sides, turned about the part's axis."""
+    a = math.radians(deg)
+    pts = [(w, c - h), (w, h - c), (w - c, h), (c - w, h), (-w, h - c), (-w, c - h), (c - w, -h), (w - c, -h)] if c else [(w, -h), (w, h), (-w, h), (-w, -h)]
+    return [[(cy + y) * math.cos(a) - (cz + z) * math.sin(a), (cy + y) * math.sin(a) + (cz + z) * math.cos(a)] for y, z in pts]
+
+
+def metres(length, radius):
+    """`solid`, with its stations and corners given in metres."""
+    return lambda *stations, tone=None: solid(*[(round(x / length, 6), [[round(y / radius, 6), round(z / radius, 6)] for y, z in c]) for x, c in stations], tone=tone)
+
+
+def star_drive_fittings():
+    """What a ship needs to keep antimatter for months and to push hard on fused deuterium: for any setting that has either."""
+    m = metres(9.0, 3.2)
+    trap = [m((0.6, square(1.7, 1.7, 0.7)), (2.0, square(2.2, 2.2, 0.9)), (7.0, square(2.2, 2.2, 0.9)), (8.4, square(1.7, 1.7, 0.7)))]
+    trap += [m((x, square(2.95, 2.95, 1.1)), (x + 0.55, square(2.95, 2.95, 1.1)), tone="trim") for x in (1.6, 3.0, 4.2, 5.4, 6.8)]
+    trap += [m((0, square(0.22, 0.22, 0, y, z)), (9.0, square(0.22, 0.22, 0, y, z)), tone="trim") for y in (-2.6, 2.6) for z in (-2.6, 2.6)]
+    flask = shaped("antimatter-flask", "Antimatter flask", "store", 9.0, 3.2, trap, "ours: a cold trap in a cage of magnets", lines=FEED,
+                   mass=(40.0, "ours: the trap, its magnets and a battery to outlast a bad day"),
+                   holds={"of": "antimatter", "kg": 15.4, "keep": {"power_w": 5e6, "all_at_once": True, "why": "the field that holds it must never drop. If it does, all of it goes at once: about 330 megatons a flask"}},
+                   where={"light": "none", "heat": "its magnets', to the ship", "momentum": "none", "energy": "antihydrogen, with as much ordinary hydrogen kept apart from it"})
+    flask["scale"] = {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size (ours)"}
+    # A fusion ring laid out in a line, as a stack of square coil plates, each turned a little on the last as a stellarator's are.
+    m = metres(60.0, 24.0)
+    coils = [m((16, square(10, 10, 3)), (58, square(10, 10, 3))), m((57, square(18, 18, 3)), (60, square(18, 18, 3))), m((13, square(17, 17, 3)), (17, square(17, 17, 3)), tone="trim")]
+    coils += [m((17.5 + 4.5 * i, square(15, 15, 2.4, deg=11.25 * i)), (20.2 + 4.5 * i, square(15, 15, 2.4, deg=11.25 * i)), tone=None if i % 2 else "trim") for i in range(9)]
+    for y in (-9.2, 9.2):
+        for z in (-9.2, 9.2):
+            coils += [m((0, square(8.4, 8.4, 0.8, y, z)), (5, square(7.6, 7.6, 0.8, y, z)), (13, square(4.2, 4.2, 0.6, y, z))), m((-0.3, square(6.9, 6.9, 0.7, y, z)), (1, square(6.9, 6.9, 0.7, y, z)), tone="trim")]
+    thrust, exhaust, tonnes = 1.0e9, 5000.0, 9000.0
+    engine = shaped("stellarator-engine", "Square stellarator engine (fiction)", "engine", 60.0, 24.0, coils, "ours: a stack of turned coil plates over four square nozzles", lines=FEED,
+                    mass=(tonnes, "ours"), grows=("thrust_n", "mass_t"),
+                    more={"thrust_n": fig(thrust, "N", "ours: picked so that one moves a loaded ship of 100,000 t at about one g"),
+                          "exhaust_km_s": fig(exhaust, "km s-1", "ours: enough to fall to a star and climb out again on one tankful"),
+                          "plant_w_per_kg": fig(thrust * exhaust * 1e3 / 2 / (tonnes * 1e3), "W kg-1", "its jet power over its weight: far past anything real, and the fiction in it"),
+                          "fuel_j_per_kg": fig(1.32e13, "J kg-1", "15 per cent deuterium burnt, the rest water thrown")},
+                    mix="deuterium", carries=["water"], energy_from="fuel",
+                    rules=[{"kind": "keep_away", "v": 50, "why": "neutrons and X-rays from the burn", "src": "pack choice"}],
+                    where={"light": "four square plumes, pale violet", "heat": "nearly all leaves in the exhaust; that it can is the fiction", "momentum": "pushes on its own exhaust", "energy": "deuterium fused, heating water"})
+    long, half = 165.0, 15.0
+    m = metres(long, long)
+    slab = [m((4, square(half, 0.35)), (long, square(half, 0.35))), m((-5, square(5, 2.6)), (12, square(3, 1.5)), (long - 6, square(1.2, 0.8)), tone="trim")]
+    slab += [m((x, square(half + 0.4, 0.9)), (x + 1.2, square(half + 0.4, 0.9)), tone="trim") for x in (4, 24, 44, 64, 84, 104, 124, 144, long - 1.2)]
+    slab += [m((4, square(0.5, 1.0, 0, y)), (long, square(0.5, 1.0, 0, y)), tone="trim") for y in (-half, half)]
+    heat = shaped("heat-slab", "Heat slab, on a hinge", "radiator", long, long, slab, "ours: a ribbed plate that folds along the ship", more={"area_m2": geo(long * 2 * half, "m2", "one face, length times width")}, end_points=False,
+                  motion={"kind": "hinge", "axis": [0, 1, 0], "at": [0, 0, 0], "poses": {"open": 0, "folded": -86}})
+    heat["points"] = [{"id": "behind", "place": "behind", "size_m": 6.0, "lines": ["power"], "at": [0, 0, 0], "facing": [-1, 0, 0]}]
+    heat["scale"] = {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size (ours)"}
+    return [flask, engine, heat]
+
+
 def build():
     parts = [*drives(), radiator("radiator-vane", "Radiator vane", 0.4, "ours: a blade that narrows to its tip"), radiator("radiator-sail", "Radiator sail", 0.08, "ours: a kite; carry its tip forward or aft to shape it"),
-             *power(), fuel_flask(), entry_shield(), *jump(), *rooms(), *cargo(), *weapons(), *fittings(), *hauling(), *housings(), gun_house(True), gun_house(False), *fronts(), carried_dropship(), *light_drop_ship()]
+             *power(), fuel_flask(), entry_shield(), *jump(), *rooms(), *cargo(), *weapons(), *fittings(), *hauling(), *housings(), gun_house(True), gun_house(False), *fronts(), carried_dropship(), *light_drop_ship(), *carrier(), *star_drive_fittings()]
     return {
         "format": "sse.pack/2", "id": "sse.starship-parts", "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
         "provides": {"other": {
+            "introduction": INTRODUCTION,
             "about": {
                 "label": "Starship parts", "title": "Starship parts",
                 "text": "Parts for working ships of the fusion age: drives, radiators, reactors, crew and sleeper sections, holds, hangars, weapons and landing craft. A jump drive and a gravity deck are here for settings that have them, and say that they are fiction.",

@@ -26,6 +26,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "store-packs", "paper-spacecraft", "pack.json")
 
 
+# How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
+# intro and a how to use). Checked by tests/ui/store-packs.test.ts.
+INTRODUCTION = {
+    "what": "Engines and ships that were designed in detail and never built, each from its own study: Discovery II, NASA's nuclear Mars ship, the ships to Callisto, Longshot, Orion and more.",
+    "how": [
+        "Right-click a world and press Voyage to here. Its ships are among those you can send, each flown on its study's own engine.",
+        "Each engine says where every figure comes from, and which were worked out by us.",
+        "Each ship says what its study claimed, so you can set the claim beside what the app works out.",
+        "Its drives join the list of technology, all marked not yet built.",
+        "Still to come: three tours (why torch ships are hard, how big radiators are, why nothing hides) and the Starshot sail."
+    ]
+}
+
 def isp_km_s(isp_s):
     """Exhaust speed from specific impulse in seconds (lbf s / lbm is the same number)."""
     return round(isp_s * G0 / 1000.0, 3)
@@ -432,11 +445,12 @@ def build():
     pack = {
         "format": "sse.pack/2",
         "id": "sse.paper-spacecraft",
-        "version": "0.1.1",
+        "version": "0.1.2",
         "kind": ["universe"],
         "kernel_range": "^0.1",
         "licence": "Apache-2.0",
         "provides": {"other": {
+            "introduction": INTRODUCTION,
             "about": {
                 "label": "Paper spacecraft",
                 "text": "Engines and ships that were designed in detail and never built, each from its own study: Discovery II, NASA's DRA 5.0 nuclear thermal Mars ship, NASA's HOPE ships to Callisto, Project Longshot, the Orion nuclear pulse ship, the fission fragment rocket, gaseous core engines and the Starshot sail. They fly on SSE4's own physics, marked not yet built.",

@@ -1,0 +1,40 @@
+{
+ "construct": "starship-flight-13-satellites",
+ "name": "Flight 13's Starlinks (20)",
+ "about": "Twenty Starlink V3 satellites, tried out for half an hour on a path that brought them back into the air.",
+ "pieces": [
+  {
+   "from_s": 838206564,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6479637.0,
+     "e": 0.014429820682856153,
+     "i_deg": 33.450087,
+     "node_deg": 126.174969,
+     "peri_deg": 328.132244,
+     "m0_deg": 97.99003,
+     "epoch_s": 838206014
+    }
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "leaves on the ship's own path",
+   "to_s": 838208349
+  },
+  {
+   "from_s": 838208349,
+   "state": {
+    "kind": "gone",
+    "how": "reentered"
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "burnt up with nothing to bring it down whole, as planned; the time is GCAT's, to the minute"
+  }
+ ],
+ "events": []
+}
