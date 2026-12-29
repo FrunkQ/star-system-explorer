@@ -309,6 +309,51 @@ export function wetCover(cover: number, depth: number): boolean {
   return cover !== 0 && !(cover === COVER_ICE && !(depth > 0));
 }
 
+/** A cover that is a sea's or a lake's liquid. */
+export const isSea = (cover: number): boolean => cover === COVER_WATER || cover === COVER_HYDROCARBON;
+
+const ANY_ROCK = -1;
+/**
+ * What this world's own open ground of a rock sends back, thousandths (of any rock where none of it is open; null where
+ * no ground is open at all): the mean over the tiles' places with nothing lying on them.
+ */
+export function openGround(tiles: readonly SurfaceTile[]): (material: number) => number | null {
+  const open = new Map<number, [number, number]>();
+  const add = (m: number, a: number) => {
+    const [sum, n] = open.get(m) ?? [0, 0];
+    open.set(m, [sum + a, n + 1]);
+  };
+  for (const t of tiles)
+    for (let k = 0; k < t.cover.length; k++)
+      if (t.cover[k] === 0 && !(t.snow?.[k]! > 0)) (add(t.material[k]!, t.albedo[k]!), add(ANY_ROCK, t.albedo[k]!));
+  return (m) => {
+    const o = open.get(m) ?? open.get(ANY_ROCK);
+    return o ? Math.round(o[0] / o[1]) : null;
+  };
+}
+
+/**
+ * Whether a liquid is drawn over a point where the drawn ground stands at `z`, and the kernel's sample that says what is
+ * seen there. The liquid runs level across every cell with a wet corner (`wetOnly`), so its edge is where the ground
+ * rises through it, not where the nearest sample turns wet: samples are tens of metres apart.
+ */
+export function seenAt(p: Patch, x: number, y: number, z: number): { point: GroundPoint; wet: boolean } {
+  const i = Math.min(p.n - 2, Math.max(0, Math.floor((x + p.half_m) / p.step_m)));
+  const j = Math.min(p.n - 2, Math.max(0, Math.floor((y + p.half_m) / p.step_m)));
+  let wet = false;
+  const best: [GroundPoint | null, GroundPoint | null] = [null, null];
+  const far = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
+  for (let c = 0; c < 4; c++) {
+    const [cx, cy] = [-p.half_m + (i + (c & 1)) * p.step_m, -p.half_m + (j + (c >> 1)) * p.step_m];
+    const g = patchPoint(p, cx, cy);
+    const w = wetCover(g.cover, g.depth) ? 1 : 0;
+    if (w && g.z > z) wet = true;
+    const d = (cx - x) ** 2 + (cy - y) ** 2;
+    if (d < far[w]!) ((far[w] = d), (best[w] = g));
+  }
+  return { point: best[wet ? 1 : 0] ?? best[wet ? 0 : 1]!, wet };
+}
+
 /** One point of ground for a mesh: height above the datum, and what lies there. */
 export interface GroundPoint {
   z: number;
