@@ -27,11 +27,26 @@ try {
     const browser = await chromium.launch({ args });
     const page = await browser.newPage();
     if (process.env.SSE_DEBUG) page.on("console", (m) => console.log(`  [${label}] ${m.text().slice(0, 600)}`));
+    await page.addInitScript(() => {
+      window.__longest = 0;
+      const note = (t) => (window.__longest = Math.max(window.__longest, t.length));
+      const gl = WebGL2RenderingContext.prototype.shaderSource;
+      WebGL2RenderingContext.prototype.shaderSource = function (s, t) {
+        note(t);
+        return gl.call(this, s, t);
+      };
+      if (!globalThis.GPUDevice) return;
+      const make = GPUDevice.prototype.createShaderModule;
+      GPUDevice.prototype.createShaderModule = function (d) {
+        note(d.code);
+        return make.call(this, d);
+      };
+    });
     await page.goto(`http://localhost:${port}/index.html${q}`);
     let out;
     try {
       await page.waitForFunction(() => window.__done, null, { timeout: 300000 });
-      out = await page.evaluate(() => window.__done);
+      out = await page.evaluate(() => ({ ...window.__done, longest: window.__longest }));
     } catch (e) {
       out = { error: `the page crashed: ${String(e).split("\n")[0]}` };
     }
@@ -48,6 +63,11 @@ try {
       (out.light?.show ?? []).forEach((u, i) => writeFileSync(join(screens, `cloud-light-${label}-${["terminator", "terminator-close", "crescent"][i]}.png`), Buffer.from(u.split(",")[1], "base64")));
       (out.detail?.show ?? []).forEach((u, i) => writeFileSync(join(screens, `cloud-detail-${label}-${i ? "eight-times-averaged" : "disc-size"}.png`), Buffer.from(u.split(",")[1], "base64")));
     }
+    // The clouds are drawn by one program of a size Direct3D can build in seconds: 330,000 characters here (722,000 with
+    // three decks) took it over a minute, and a still globe waits for it before it sharpens (29 Dec 2026).
+    const sok = out.longest > 0 && out.longest <= 150000;
+    console.log(`${sok ? "ok" : "FAIL"} ${label} longest program: ${out.longest} characters`);
+    if (!sok) failed = true;
     const d = out.detail;
     // Clouds never finer than a pixel (detail.ts): absolute bounds. With every octave point-sampled (before the fix)
     // the disc-size drawing was a grey veil with salt in it: rms 0.136, correlation with the truth well under these.
@@ -78,6 +98,52 @@ try {
     if (!fok) failed = true;
     const ok = out.still === 0 && out.wrong <= 0.01 * out.checked && out.moved >= 0.1 * out.checked;
     console.log(`${ok ? "ok" : "FAIL"} ${label}: ${out.checked} pixels, still picture ${out.still} wrong, carried half a day ${out.wrong} wrong, ${out.moved} moved into another band`);
+    if (!ok) failed = true;
+  }
+  // A globe sharpens with its clouds' program still in the building, and takes them in when it is built (rest.ts).
+  {
+    const browser = await chromium.launch();
+    const page = await browser.newPage();
+    if (process.env.SSE_DEBUG) page.on("console", (m) => console.log(`  [rest] ${m.text().slice(0, 600)}`));
+    await page.addInitScript(() => {
+      if (globalThis.navigator) Object.defineProperty(navigator, "gpu", { value: undefined });
+      const P = WebGL2RenderingContext.prototype;
+      const [par, src, att] = [P.getParameter, P.shaderSource, P.attachShader];
+      const long = new WeakSet();
+      const ours = new WeakSet();
+      let open = false;
+      window.__held = 0;
+      window.__let = () => (open = true);
+      P.getParameter = function (k) {
+        return k === 0x9246 ? "NVIDIA GeForce RTX 4070" : par.call(this, k);
+      };
+      P.shaderSource = function (s, t) {
+        if (t.length > 50000) long.add(s);
+        return src.call(this, s, t);
+      };
+      P.attachShader = function (p, s) {
+        if (long.has(s)) ours.add(p);
+        return att.call(this, p, s);
+      };
+      // Where the browser has no such extension, every other program is said to be ready when asked.
+      const ext = P.getExtension;
+      P.getExtension = function (n) {
+        return ext.call(this, n) ?? (n === "KHR_parallel_shader_compile" ? { COMPLETION_STATUS_KHR: 0x91b1 } : null);
+      };
+      const ask = P.getProgramParameter;
+      P.getProgramParameter = function (p, k) {
+        if (k !== 0x91b1) return ask.call(this, p, k);
+        if (open || !ours.has(p)) return true;
+        window.__held++;
+        return false;
+      };
+    });
+    await page.goto(`http://localhost:${port}/index.html?rest`);
+    await page.waitForFunction(() => window.__rest, null, { timeout: 150000 });
+    const r = await page.evaluate(() => window.__rest);
+    await browser.close().catch(() => {});
+    const ok = !r.error && !r.settledEarly && r.with[0] > r.without[0] + 40;
+    console.log(`${ok ? "ok" : "FAIL"} a globe sharpens before its clouds are built: ${r.error ?? `red ${r.without[0]} without them, ${r.with[0]} with them, ${r.settledEarly ? "called sharp too early" : "sharp only with them"}`}`);
     if (!ok) failed = true;
   }
 } finally {

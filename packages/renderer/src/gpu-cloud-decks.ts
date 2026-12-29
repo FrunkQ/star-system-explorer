@@ -25,11 +25,11 @@
 import { CustomBlending, DataTexture, FloatType, LinearFilter, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RepeatWrapping, ClampToEdgeWrapping, RGBAFormat, Vector3 } from "three";
 import { MeshStandardNodeMaterial } from "three/webgpu";
 import { Vector4 } from "three";
-import { acos, atan, cos, exp, float, Fn, fwidth, length, max, mix, normalize, output, positionLocal, property, sin, sqrt, texture as textureNode, uniform, vec2, vec3, vec4 } from "three/tsl";
-import { cloudBody, coverAboveTable, coverDetail, coverShare, coverSpread, coverSteepness, type CloudDecks } from "./cloud-cover.ts";
+import { acos, atan, cos, exp, float, Fn, fwidth, int, length, Loop, max, mix, normalize, output, positionLocal, property, sin, sqrt, texture as textureNode, uniform, uniformArray, vec2, vec3, vec4 } from "three/tsl";
+import { cloudBody, COVER_GROUPS, COVER_OCTAVES, coverAboveTable, coverDetail, coverShare, coverSpread, coverSteepness, type CloudDecks, type CoverOps } from "./cloud-cover.ts";
 import { CLOUD_G } from "./weather.ts";
-import { foldPlace, foldTurners, FOLD_TURNERS, type FoldOps } from "./deck-folds.ts";
-import { TSL } from "./ladder-node.ts";
+import { foldPlace, foldTurners, FOLD_TURNERS, type FoldOps, type TurnersOf } from "./deck-folds.ts";
+import { simplexRead, TSL } from "./ladder-node.ts";
 import type { CloudLight } from "./gpu-shade.ts";
 import { heightInAir, type AirShape } from "./air-luts.ts";
 import type { AirShell } from "./gpu-air-shell.ts";
@@ -138,25 +138,65 @@ function load(k: KeyTextures, d: CloudDecks): void {
 // TSL nodes for the fold (deck-folds.ts `foldPlace`): the noise's arithmetic and the three more it needs.
 const FOLD_TSL: FoldOps<N> = { ...TSL, div: (a, b) => a.div(b), exp: (a) => exp(a), acos: (a) => acos(a), hold: (a) => a.toVar() };
 
-/** One key's storms as uniforms: per slot its centre and radius (xyz, w) and its turn factor and moment (x, y). */
+/**
+ * One key's storms as uniforms: each one's centre and radius (xyz, w) and its turn factor and moment (x, y), and how many
+ * there are. The program loops over them, so it holds one storm's sum and a pixel works out only the storms there are.
+ */
 interface TurnerSlots {
-  cr: N[];
-  ks: N[];
+  cr: N;
+  ks: N;
+  count: N;
 }
 const turnerSlots = (): TurnerSlots => ({
-  cr: Array.from({ length: FOLD_TURNERS }, () => uniform(new Vector4(0, 0, 1, 1))),
-  ks: Array.from({ length: FOLD_TURNERS }, () => uniform(new Vector4(0, 0, 0, 0))),
+  cr: uniformArray(Array.from({ length: FOLD_TURNERS }, () => new Vector4(0, 0, 1, 1)), "vec4"),
+  ks: uniformArray(Array.from({ length: FOLD_TURNERS }, () => new Vector4(0, 0, 0, 0)), "vec4"),
+  count: uniform(0, "int"),
 });
 
-/** Lay a key's storms for carrying it by `age_s` into its slots (empty slots turn nothing). */
+/** Lay a key's storms for carrying it by `age_s` into its slots. */
 function laySlots(slots: TurnerSlots, d: CloudDecks | null, age_s: number): void {
   const ts = d?.flow ? foldTurners(d.flow, age_s) : [];
-  for (let i = 0; i < FOLD_TURNERS; i++) {
-    const t = ts[i];
-    (slots.cr[i]!.value as Vector4).set(t ? t.c[0] : 0, t ? t.c[1] : 0, t ? t.c[2] : 1, t ? t.r_m : 1);
-    (slots.ks[i]!.value as Vector4).set(t ? t.k : 0, t ? t.s : 0, 0, 0);
-  }
+  slots.count.value = ts.length;
+  ts.forEach((t, i) => {
+    (slots.cr.array[i] as Vector4).set(t.c[0], t.c[1], t.c[2], t.r_m);
+    (slots.ks.array[i] as Vector4).set(t.k, t.s, 0, 0);
+  });
 }
+
+/** The storms of `sl` as a loop of the shader's. */
+const turnersOf = (sl: TurnerSlots): TurnersOf<N> => (start, body) => {
+  const q: N = vec3(...start).toVar();
+  Loop({ start: int(0), end: sl.count, type: "int", condition: "<" }, ({ i }: { i: N }) => {
+    const [cr, ks]: N[] = [sl.cr.element(i).toVar(), sl.ks.element(i).toVar()];
+    q.assign(vec3(...body([q.x, q.y, q.z], { c: [cr.x, cr.y, cr.z], r_m: cr.w, k: ks.x, s: ks.y })));
+  });
+  return [q.x, q.y, q.z];
+};
+
+/** A picture with one size only, read as such: read the usual way it takes a screen derivative, which a loop must not. */
+const still = (t: DataTexture, at: N): N => textureNode(t, at).level(float(0));
+
+/** Where the octaves end, a uniform: Direct3D's builder writes out a short loop whose end it knows. */
+const uOctaves = uniform(COVER_GROUPS + COVER_OCTAVES, "int");
+
+/** The cover pattern's operations on the GPU: the noise from its table, the small octaves in a loop. */
+const COVER_TSL: CoverOps<N> = {
+  ...FOLD_TSL,
+  noise: (p) => {
+    const n: N = simplexRead(vec3(...p)).toVar();
+    return { value: n.w, grad: [n.x, n.y, n.z] };
+  },
+  octaves: (from, _to, sums, body) => {
+    const held = sums.map((x) => x.toVar());
+    // Each octave of a cell and smaller is half the size and half the weight of the last (cloud-cover.ts).
+    const f: N = float(1).toVar();
+    Loop({ start: int(from), end: uOctaves, type: "int", condition: "<" }, ({ i }: { i: N }) => {
+      body(float(i), f, float(1).div(f), held).forEach((x, k) => held[k].assign(x));
+      f.mulAssign(2);
+    });
+    return held;
+  },
+};
 
 /** `air`: the world's own air and its shell, where the decks stand in it (`AirShape.above`); absent, no air is laid over them here. */
 export function makeDeckMaterial(d: CloudDecks, air?: { shape: AirShape; shell: AirShell } | null): DeckMaterial {
@@ -174,7 +214,7 @@ export function makeDeckMaterial(d: CloudDecks, air?: { shape: AirShape; shell: 
   // OB1: where each deck's top stands in the air's shell, radii.
   const uAir = d.layers.map(() => uniform(0));
   const table = aboveTex();
-  const above = (x: N): N => textureNode(table, vec2(x.clamp(0, 1).mul(255 / 256).add(0.5 / 256), 0.5)).x;
+  const above = (x: N): N => still(table, vec2(x.clamp(0, 1).mul(255 / 256).add(0.5 / 256), 0.5)).x;
   // What the colour hands to the lighting (gpu-shade.ts CloudLight), per pixel.
   const pSlope: N = property("vec2", "cloudSlope");
   const pAir: N = property("float", "cloudAir");
@@ -190,7 +230,7 @@ export function makeDeckMaterial(d: CloudDecks, air?: { shape: AirShape; shell: 
     const row: N = float(1).sub(acos(z.clamp(-1, 1)).div(Math.PI));
     const rf: N = row.mul(uRows).sub(0.5).clamp(0, uRows.sub(1));
     const r0: N = rf.floor();
-    return mix(textureNode(k.zonal, vec2(0.5, r0.add(0.5).div(uRows))), textureNode(k.zonal, vec2(0.5, r0.add(1.5).min(uRows.sub(0.5)).div(uRows))), rf.sub(r0));
+    return mix(still(k.zonal, vec2(0.5, r0.add(0.5).div(uRows))), still(k.zonal, vec2(0.5, r0.add(1.5).min(uRows.sub(0.5)).div(uRows))), rf.sub(r0));
   };
   const cosOf = (z: N): N => max(sqrt(float(1).sub(z.mul(z)).max(0)), float(0.02));
   // One key's decks, carried from its own date by its flow: over black and over the test ground.
@@ -205,11 +245,10 @@ export function makeDeckMaterial(d: CloudDecks, air?: { shape: AirShape; shell: 
     let lift: N = float(0);
     let tau: N = float(0);
     // Round the storms by the low deck's rows (deck-folds.ts), the same place for every deck.
-    const turners = sl.cr.map((cr, i) => ({ c: [cr.x, cr.y, cr.z] as [N, N, N], r_m: cr.w, k: sl.ks[i]!.x, s: sl.ks[i]!.y }));
     const rate = (z: N): N => rowsAt(k, z).x.div(uRadius.mul(cosOf(z)));
-    const f = foldPlace(FOLD_TSL, [dir.x, dir.y, dir.z], since, turners, rate, uRadius);
+    const f = foldPlace(FOLD_TSL, [dir.x, dir.y, dir.z], since, turnersOf(sl), rate, uRadius);
     const fz: N = f[2];
-    const u: N = rowsAt(k, fz);
+    const u: N = rowsAt(k, fz).toVar();
     k.layers.forEach((t, i) => {
       // Each deck on along its row by how much faster its wind is than the low deck's.
       const th: N = channel(u, i).sub(u.x).div(uRadius.mul(cosOf(fz))).mul(since);
@@ -220,7 +259,7 @@ export function makeDeckMaterial(d: CloudDecks, air?: { shape: AirShape; shell: 
       // The pictures' longitude: pixel column u looks along (-cos 2πu, -sin 2πu) (true-look.ts `equirect`).
       const col: N = atan(y.negate(), x.negate()).div(2 * Math.PI).fract();
       const row: N = float(1).sub(acos(fz.clamp(-1, 1)).div(Math.PI));
-      const pic: N = textureNode(t, vec2(col, row));
+      const pic: N = still(t, vec2(col, row)).toVar();
       const q = vec3(x, y, fz).mul(uFreq).add(uOff[i]!).toVar();
       // Render-mining item 2: the pattern no finer than a pixel. Pixels across one lattice cell, from how far the
       // pattern's place moves across the pixel; octaves under about two pixels give way to their spread.
@@ -231,7 +270,7 @@ export function makeDeckMaterial(d: CloudDecks, air?: { shape: AirShape; shell: 
         const [dx, dy]: N[] = [v.dFdx().toVar(), v.dFdy().toVar()];
         return [[dx.x, dx.y, dx.z], [dy.x, dy.y, dy.z]];
       };
-      const dt = coverDetail({ ...FOLD_TSL, pixels: (at) => pxPerCell(vec3(...at)), across }, [q.x, q.y, q.z], pxPerCell(q));
+      const dt = coverDetail({ ...COVER_TSL, pixels: (at) => pxPerCell(vec3(...at)), across }, [q.x, q.y, q.z], pxPerCell(q).toVar());
       const dn: N = vec2(dt.slope[0], dt.slope[1]).toVar();
       const n: N = dt.value.toVar();
       const edge: N = max(fwidth(n), float(1e-4));

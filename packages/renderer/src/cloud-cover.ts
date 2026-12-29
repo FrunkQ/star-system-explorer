@@ -59,6 +59,21 @@ const GROUP_WARP = 0.15;
 const WEIGHT_SUM = WEIGHTS.reduce((a, b) => a + b, 0);
 const WEIGHT_SQ = Math.sqrt(WEIGHTS.reduce((a, b) => a + b * b, 0));
 
+/** What `coverDetail` sums with. Beyond the plain operations, what the GPU has and the processor does without. */
+export interface CoverOps<S> extends Ops<S> {
+  hold?(a: S): S;
+  pixels?(at: V3<S>): S;
+  across?(at: V3<S>): readonly [V3<S>, V3<S>];
+  /** The noise by another road to the same numbers (the GPU's table, ladder-node.ts `simplexRead`). */
+  noise?(p: V3<S>): { value: S; grad: V3<S> };
+  /**
+   * The octaves of a cell and smaller, taken one after another over the running sums. The GPU gives a loop, so its
+   * program holds one octave for all of them; `body` therefore takes no screen derivative (Direct3D writes a loop with one
+   * out in full), and gets its octave as numbers of the loop: which it is, waves a cell, and weight.
+   */
+  octaves?(from: number, to: number, sums: S[], body: (k: S, f: S, a: S, sums: S[]) => S[]): S[];
+}
+
 /**
  * The cover pattern drawn no finer than a pixel (render-mining item 2; ladder rung 7, "Earth's cloud a fine speckle").
  * `px_per_cell` is how many screen pixels one lattice cell of the first octave spans (null: every octave, as the
@@ -76,43 +91,47 @@ const WEIGHT_SQ = Math.sqrt(WEIGHTS.reduce((a, b) => a + b * b, 0));
  * GPU's derivative of the pattern itself is one number for each block of 2 by 2 pixels, a difference between
  * neighbours: cloud tops lit by it were stepped, and blocky once the picture was enlarged.
  */
-export function coverDetail<S>(o: Ops<S> & { hold?(a: S): S; pixels?(at: V3<S>): S; across?(at: V3<S>): readonly [V3<S>, V3<S>] }, q: V3<S>, px_per_cell: S | null): { value: S; spread: S; steepLost: S; slope: [S, S] } {
-  let sum = o.k(0);
-  let lost = o.k(0);
-  let lostSteep = o.k(0);
+export function coverDetail<S>(o: CoverOps<S>, q: V3<S>, px_per_cell: S | null): { value: S; spread: S; steepLost: S; slope: [S, S] } {
   const zero = o.k(0);
+  const hold = (x: S) => (o.hold ? o.hold(x) : x);
   // Where the smaller octaves are read: moved by the groups' slope as each group is laid.
   let at = q;
   let px = px_per_cell;
   let over = o.across?.(at);
-  const slope: [S, S] = [zero, zero];
-  for (let k = 0; k < WEIGHTS.length; k++) {
-    const f = FREQS[k]!;
+  const noise = (p: V3<S>) => (o.noise ? o.noise(p) : simplex(o, p, zero));
+  let grad: V3<S> = [zero, zero, zero];
+  // The sum, the spread and steepness lost to the pixel, and the slope each way across it.
+  const lay = (k: S, f: S, a: S, [sum, lost, lostSteep, sx, sy]: S[]): S[] => {
     // Each octave moved along a diagonal so the octaves' lattices do not line up at the origin.
-    const p: V3<S> = [o.add(o.mul(at[0], o.k(f)), o.k(17.3 * k)), o.add(o.mul(at[1], o.k(f)), o.k(31.7 * k)), o.add(o.mul(at[2], o.k(f)), o.k(47.1 * k))];
-    const a = WEIGHTS[k]!;
+    const n = noise([o.add(o.mul(at[0], f), o.mul(k, o.k(17.3))), o.add(o.mul(at[1], f), o.mul(k, o.k(31.7))), o.add(o.mul(at[2], f), o.mul(k, o.k(47.1)))]);
+    grad = n.grad;
     // Pixels across one feature of this octave.
-    const keep = px === null ? o.k(1) : octaveKeep(o, o.mul(px, o.k(1 / f)), CELL_MIN_PX, RUNG_FADE);
-    const n = simplex(o, p, zero);
-    sum = o.add(sum, o.mul(n.value, o.mul(keep, o.k(a))));
-    if (over)
-      for (const i of [0, 1] as const) {
-        const d = o.add(o.add(o.mul(n.grad[0], over[i][0]), o.mul(n.grad[1], over[i][1])), o.mul(n.grad[2], over[i][2]));
-        slope[i] = o.add(slope[i], o.mul(d, o.mul(keep, o.k((a * f * 0.5) / WEIGHT_SUM))));
-      }
-    if (f < 1) {
-      // Sideways to the slope (its components taken in turn), so the warp swirls rather than only squeezes.
-      const w = o.k(GROUP_WARP);
-      const hold = (x: S) => (o.hold ? o.hold(x) : x);
-      at = ([o.add(at[0], o.mul(w, o.sub(n.grad[1], n.grad[2]))), o.add(at[1], o.mul(w, o.sub(n.grad[2], n.grad[0]))), o.add(at[2], o.mul(w, o.sub(n.grad[0], n.grad[1])))] as V3<S>).map(hold) as V3<S>;
-      if (px !== null && o.pixels) px = o.pixels(at);
-      over = o.across?.(at);
-    }
+    const keep = px === null ? o.k(1) : hold(octaveKeep(o, o.div(px, f), CELL_MIN_PX, RUNG_FADE));
+    const along = (d: V3<S>) => o.mul(o.add(o.add(o.mul(n.grad[0], d[0]), o.mul(n.grad[1], d[1])), o.mul(n.grad[2], d[2])), o.mul(keep, o.mul(o.mul(a, f), o.k(0.5 / WEIGHT_SUM))));
     // The faded octave keeps keep² of its variance; the rest, 1 − keep², is what the pixel lost.
-    lost = o.add(lost, o.mul(o.sub(o.k(1), o.mul(keep, keep)), o.k(a * a)));
-    // Its steepness goes as weight times frequency (a·f, the same for every octave of a cell and smaller).
-    lostSteep = o.add(lostSteep, o.mul(o.sub(o.k(1), o.mul(keep, keep)), o.k(a * a * f * f)));
+    const gone = o.mul(o.sub(o.k(1), o.mul(keep, keep)), o.mul(a, a));
+    return [
+      o.add(sum!, o.mul(n.value, o.mul(keep, a))),
+      o.add(lost!, gone),
+      // Its steepness goes as weight times frequency (a·f, the same for every octave of a cell and smaller).
+      o.add(lostSteep!, o.mul(gone, o.mul(f, f))),
+      over ? o.add(sx!, along(over[0])) : sx!,
+      over ? o.add(sy!, along(over[1])) : sy!,
+    ];
+  };
+  let sums: S[] = [zero, zero, zero, zero, zero];
+  for (let k = 0; k < COVER_GROUPS; k++) {
+    sums = lay(o.k(k), o.k(FREQS[k]!), o.k(WEIGHTS[k]!), sums).map(hold);
+    // Sideways to the slope (its components taken in turn), so the warp swirls rather than only squeezes.
+    const w = o.k(GROUP_WARP);
+    at = ([o.add(at[0], o.mul(w, o.sub(grad[1], grad[2]))), o.add(at[1], o.mul(w, o.sub(grad[2], grad[0]))), o.add(at[2], o.mul(w, o.sub(grad[0], grad[1])))] as V3<S>).map(hold) as V3<S>;
+    if (px !== null && o.pixels) px = hold(o.pixels(at));
+    over = o.across?.(at);
   }
+  if (o.octaves) sums = o.octaves(COVER_GROUPS, WEIGHTS.length, sums, lay);
+  else for (let k = COVER_GROUPS; k < WEIGHTS.length; k++) sums = lay(o.k(k), o.k(FREQS[k]!), o.k(WEIGHTS[k]!), sums);
+  const [sum, lost, lostSteep] = sums as [S, S, S];
+  const slope: [S, S] = [sums[3]!, sums[4]!];
   // Simplex sums stay within about ±1 (SIMPLEX_SCALE), so this stays within 0..1.
   const value = o.add(o.mul(sum, o.k(0.5 / WEIGHT_SUM)), o.k(0.5));
   // The octaves are near independent, so their spreads add in squares: the lost share of the whole pattern's spread.
