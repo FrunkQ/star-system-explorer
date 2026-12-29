@@ -58,7 +58,7 @@ export interface PlantsGpu {
   readonly group: Group;
   /** What casts the sun's shadow: the plants drawn as shapes. A group of its own: whoever draws `group` adds this too. */
   readonly casters: Group;
-  /** Changes when the shapes do (the shadow picture's key). */
+  /** Changes when what casts a shadow may have (the shadow picture's key): flat cards and tufts cast none, so they never change it. */
   readonly version: number;
   place(c: GroundClipmap, eye: [number, number, number], sun: [number, number, number], visible: boolean, sun_radius: number): PlantsDrawn;
   dispose(): void;
@@ -233,6 +233,7 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
   let builtSun: [number, number, number] = [0, 0, 0];
   let low: Record<"bush" | "ground" | "fungal", Plant[]> = { bush: [], ground: [], fungal: [] };
   let version = 0;
+  let cast = false;
   let far = reach.card_m;
   let drawn: PlantsDrawn = NONE;
   const M = new Matrix4();
@@ -336,7 +337,6 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
         builtVersion = F.version;
         builtSun = [sun[0], sun[1], sun[2]];
         builtLevel0 = level0;
-        version++;
         for (const b of batches.values()) b.n = 0;
         const R = c.s.radius_m;
         const dropAt = (x: number, y: number) => (x * x + y * y) / (2 * R);
@@ -411,6 +411,9 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
         let nLow = 0;
         for (const p of low.bush) if (put(p, Math.hypot(p.x - eye[0], p.y - eye[1]) > reach.tuft_m ? 1 : 0, Math.ceil(reach.shapes / 2), true)) nLow++;
         for (const p of low.fungal) if (put(p, 0, 200, true)) nLow++;
+        const casts = shapes + nLow > 0;
+        if (casts || cast) version++;
+        cast = casts;
         for (const p of low.ground) if (put(p, 0, reach.tufts, false)) nLow++;
         for (const b of batches.values()) {
           b.mesh.count = b.n;

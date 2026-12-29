@@ -51,6 +51,7 @@ export { Governor, badge } from "./governor.ts";
 export type { Badge, GovernorOptions, GovernorMove } from "./governor.ts";
 export { LIBRARY } from "./passes.ts";
 export { mountGlobe, airRender, deviceReadout, measureAgain, passShares, quality, setQuality, TRUE_RELIEF } from "./runtime.ts";
+export { isPhone } from "./device.ts";
 // VP4 part 2b, VP5: one quality controller per True view (placement, governor, heat, sharpen at rest).
 export { TrueRun, type TrueSettings, type TrueStatus } from "./true-run.ts";
 export { REST_FRAMES, RestClock, restJitter, type RestState } from "./still.ts";
@@ -180,7 +181,7 @@ export { curveDrop, eyeLevel, descentTrack, floorFromRefusal, flownEyeZ, groundC
 export type { GroundPoint, Patch, TileKey as SurfaceTileKey } from "./surface-patch.ts";
 // The baked ground below the fact floor (GU2).
 export { finestLevel, levelCentre, levelSpacing, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_PX_PER_SAMPLE, STACK_TILES, STACK_TOP, type GroundStack, type StackLevel, type StackView } from "./ground-stack.ts";
-export { CLIPMAP_TIERS, clipmapBudget, clipmapTier, GROUND_MARCH, GroundClipmap, levelCount, looseReposeTan, MATERIAL_SHAPE } from "./ground-clipmap.ts";
+export { CLIPMAP_TIERS, clipmapBudget, clipmapTier, GROUND_MARCH, groundMarch, GroundClipmap, levelCount, looseReposeTan, MATERIAL_SHAPE } from "./ground-clipmap.ts";
 export { farLandTable, type FarLandTable } from "./gpu-far-land.ts";
 export { STRUCTURES, recipeOf, sunRatio } from "./ground-materials.ts";
 export { golombekQ, rockShareAbove, ROCK_MIN_M } from "./ground-rocks.ts";
