@@ -391,6 +391,18 @@ export const deckRepeats = (d: Pick<CloudDeck, "base_m" | "top_m">): number => 1
 /** How far the wind has carried a pattern of `per` repeats a metre by a time, in repeats, 0 to 1 each way. */
 export const deckDrift = (wind: readonly [number, number], time_s: number, per: number): [number, number] => [wrap01(-wind[0] * time_s * per), wrap01(-wind[1] * time_s * per)];
 
+/**
+ * The share of a lamp's own light that reaches an eye straight, past the drops under the deck: what they scatter is
+ * spread over the whole sky, and no longer shows where the lamp is. (The deck between hides it in gpu-weather.ts `lampsClear`,
+ * which knows where its gaps are.)
+ */
+export function pastDrops(w: Pick<GroundWeather, "deck" | "falls"> | null, eye_z: number, at_z: number, dist_m: number): number {
+  const [lo, hi, base] = [Math.min(eye_z, at_z), Math.max(eye_z, at_z), w?.deck?.base_m ?? Infinity];
+  // Level with the lamp the whole way lies at one height.
+  const under = hi - lo > 1e-3 ? Math.max(0, Math.min(hi, base) - lo) / (hi - lo) : lo < base ? 1 : 0;
+  return Math.exp(-(w?.falls?.extinction_m ?? 0) * under * dist_m);
+}
+
 let laid: Uint8Array | null = null;
 /** The pattern, worked out once. */
 export const deckTable = (): Uint8Array => (laid ??= deckPattern());

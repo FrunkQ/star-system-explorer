@@ -20,6 +20,14 @@ type N = any;
 
 /** The heads of a deck seen from above are this many times finer than its gaps. A whole number, so its drift still wraps. */
 const TOPS_FINER = 3;
+/** And finer still, each this many times finer than the last, down to lumps of about `SMOOTHED_M`. Whole numbers again. */
+const TOPS_FINEST = [4, 16] as const;
+/**
+ * Sunlight wanders this far through a deck before it comes out, so nothing finer shows on it; from there up its light
+ * varies as its scale to the third (Davis, Marshak, Cahalan and Wiscombe 1997, doi 10.1175/1520-0469(1997)054<0241:TLSBIS>2.0.CO;2:
+ * a k^-5/3 spectrum above 200 to 400 m, steeper than k^-3 below).
+ */
+const SMOOTHED_M = [200, 400] as const;
 /** The broad pattern of the tops: this share of the gaps' repeats a metre, turned by this cosine and sine. */
 const TOPS_BROADER = 0.27;
 const ASKEW = [Math.cos(0.65), Math.sin(0.65)] as const;
@@ -31,6 +39,8 @@ const DAZZLE = 5;
 const UNDERSIDE_REPEATS = 9;
 /** The deck is read no further along a ray than this, metres. */
 const FARTHEST_M = 2e6;
+/** How far under the deck's top its far edge is ragged, as a share of its thickness (fudge register, WX1-deck). */
+const RAGGED = 0.12;
 /** How strongly a streak shows where the eye resolves it (fudge register, WX1-streaks). */
 const STREAK_SHOWS = 0.32;
 const FLAKE_SHOWS = 0.85;
@@ -83,6 +93,8 @@ export interface WeatherGpu {
   through(c: Node<"vec3">, d: Node<"vec3">, dist: Node<"float">): Node<"vec3">;
   /** How much of a far thing along `d` the deck leaves to be seen (the stars). */
   clearAlong(d: Node<"vec3">): Node<"float">;
+  /** How much of the glow of lamps on the ground, along `d` to `dist`, the deck between leaves to an eye in it or over it. */
+  lampsClear(d: Node<"vec3">, dist: Node<"float">): Node<"float">;
   /** `d`, or the deck's far edge where `d` passes under it beyond the last of the ground. */
   farEdge(d: N): N;
   /** The reflectance of wetted ground, and the light its film mirrors. */
@@ -209,7 +221,8 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
   };
   /** As low as the ground goes, for what fills everything under the cloud. */
   const bottom = (): N => max(uWorldR.mul(-0.5), float(-1e6));
-  const deckOn = (d: N, dist: N): { hides: N; light: N } => {
+  /** What the cloud along a look hides of what lies behind it, its light, and how much of a point of light beyond comes straight through. */
+  const deckOn = (d: N, dist: N): { hides: N; light: N; clear: N } => {
     const { from, len, steep } = between(d.z, dist, uBase, uTop);
     const xy = vec2(uEyeXY.x, uEyeXY.y).add(vec2(d.x, d.y).mul(min(from, float(FARTHEST_M))));
     const round = roundAt(xy).toVar();
@@ -221,7 +234,14 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const lid = thickness.mul(0.1);
     const within = smoothstep(uBase, uBase.add(lid), uEyeZ).mul(float(1).sub(smoothstep(uTop.sub(lid), uTop, uEyeZ)));
     const lumps = len.mul(sqrt(max(float(1).sub(d.z.mul(d.z)), float(0)))).mul(uPer).mul(LUMPS_PER_REPEAT).mul(within).add(1);
-    const hides = float(1).sub(pow(max(float(1).sub(m), float(1e-4)), lumps)).mul(float(1).sub(exp(round.y.negate().mul(len).div(thickness))));
+    // From above, the far edge is a line of heads, not a rim: a look that only grazes the tops passes between them. How far
+    // under the tops it dips is its slope there squared, times half the world's radius.
+    const dips = steep.mul(steep).mul(uWorldR.add(uTop)).mul(0.5);
+    const crowd: N = texture(deckTex, xy.mul(uBroad.x.mul(5)).add(vec2(uBroad.y, uBroad.z))).level(float(2)).x;
+    const edge = select(uEyeZ.greaterThan(uTop), smoothstep(float(0), thickness.mul(RAGGED).mul(mix(float(0.25), float(1.75), crowd)), dips), float(1)).toVar();
+    const thin = round.y.negate().mul(len).div(thickness).toVar();
+    const hides = float(1).sub(pow(max(float(1).sub(m), float(1e-4)), lumps)).mul(float(1).sub(exp(thin))).mul(edge);
+    const clear = exp(thin.mul(m).mul(edge));
     // Overcast skies are three times as bright overhead as at the horizon (Moon and Spencer 1942), whatever the cloud is
     // made of; from above, the deck returns what it does not let through.
     const thick: N = texture(deckTex, xy.mul(uFine.x).add(vec2(uFine.y, uFine.z))).x;
@@ -231,9 +251,15 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const fineHeads: N = texture(deckTex, xy.mul(uPer.mul(TOPS_FINER)).add(uDrift.mul(TOPS_FINER))).x;
     const askew = vec2(xy.x.mul(ASKEW[0]).sub(xy.y.mul(ASKEW[1])), xy.x.mul(ASKEW[1]).add(xy.y.mul(ASKEW[0])));
     const broad: N = texture(deckTex, askew.mul(uBroad.x).add(vec2(uBroad.y, uBroad.z))).x;
-    const heads = smoothstep(float(0.25), float(0.75), fineHeads.mul(0.4).add(broad.mul(0.6)));
+    const heads: N = smoothstep(float(0.25), float(0.75), fineHeads.mul(0.4).add(broad.mul(0.6)));
+    // The lumps on the lumps, for an eye close over the tops: from farther off they are too small to see and even out.
+    const finer: N = TOPS_FINEST.reduce((sum: N, k) => {
+      const n = TOPS_FINER * k;
+      const x: N = texture(deckTex, xy.mul(uPer.mul(n)).add(uDrift.mul(n))).x;
+      return sum.add(x.sub(0.5).mul(k ** (-1 / 3)).mul(smoothstep(float(SMOOTHED_M[0]), float(SMOOTHED_M[1]), float(1).div(uPer.mul(n * LUMPS_PER_REPEAT)))));
+    }, float(0));
     const near = smoothstep(float(0.02), float(0.25), steep).mul(float(1).sub(smoothstep(float(1e5), float(3.5e5), from)));
-    const tops = mix(float(1), mix(float(0.65), float(1.25), heads), near);
+    const tops = mix(float(1), mix(float(0.65), float(1.25), heads.add(finer)), near);
     const above = uDay.mul(float(1).sub(mix(uSoaks, float(1).div(round.y.mul(SOAK_PER_DEPTH).add(1)), uPatched))).div(Math.PI).mul(tops);
     const lit = flashOn(d.mul(min(from, float(4e5)))).div(Math.PI);
     // Seen through the air under it, which glows with the same light.
@@ -241,7 +267,11 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const air: N = texture(tables.texture, vec2(u, underUv.offset[1])).level(float(0)).xyz;
     const glow: N = texture(tables.texture, vec2(u, underUv.offset[1] + underUv.scale[1])).level(float(0)).xyz;
     const risen = smoothstep(uBase, uTop, uEyeZ);
-    return { hides, light: mix(below.add(uHot.mul(float(1).sub(uSoaks)).mul(mix(float(0.75), float(0.35), smoothstep(float(0.02), float(0.2), abs(d.z)).mul(thick)))).add(lit).mul(air).add(uDay.mul(glow)), above.add(lit), risen) };
+    const among = smoothstep(uBase, uBase.add(lid.mul(0.2)), uEyeZ).mul(float(1).sub(smoothstep(uTop.sub(lid), uTop, uEyeZ)));
+    // Inside the cloud its light comes from all round, more of it the higher one is and from above than from below: no
+    // horizon shows in it.
+    const inside = uDay.div(Math.PI).mul(mix(uBelow.mul(9 / 7), vec3(1, 1, 1).mul(float(1).sub(uSoaks)), risen)).mul(d.z.mul(0.25).add(0.8)).add(lit);
+    return { hides, light: mix(below.add(uHot.mul(float(1).sub(uSoaks)).mul(mix(float(0.75), float(0.35), smoothstep(float(0.02), float(0.2), abs(d.z)).mul(thick)))).add(lit).mul(air).add(uDay.mul(glow)), above.add(lit), risen).mul(among.oneMinus()).add(inside.mul(among)), clear };
   };
   const through = (c: N, d: N, dist: N): N => {
     const deck = deckOn(d, dist);
@@ -255,8 +285,14 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
   /** A look past the last of the drawn ground from under the deck, as the deck's own far edge: nothing clear shows between the two. */
   const farEdge = (d: N): N => select(uEyeZ.lessThan(uBase), vec3(d.x, d.y, max(d.z, float(2e-3))), d);
   const clearAlong = (d: N): N => {
-    const deck = deckOn(d, float(1e7));
-    return float(1).sub(deck.hides).mul(exp(uRain.negate().mul(between(d.z, float(1e7), bottom(), uBase).len)));
+    // A star is a point: what a thin edge of cloud lets through of it is its straight light alone, not the share of the sky left open.
+    return deckOn(d, float(1e7)).clear.mul(exp(uRain.negate().mul(between(d.z, float(1e7), bottom(), uBase).len)));
+  };
+  const lampsClear = (d: N, dist: N): N => {
+    const { from, len } = between(d.z, dist, uBase, uTop);
+    const xy = vec2(uEyeXY.x, uEyeXY.y).add(vec2(d.x, d.y).mul(min(from, float(FARTHEST_M))));
+    const round = roundAt(xy).toVar();
+    return select(uEyeZ.greaterThan(uBase), exp(round.y.negate().mul(cloudAt(xy, round.x)).mul(len).div(max(uTop.sub(uBase), float(1)))), float(1));
   };
   // Ångström 1925: light going into a film of index n is trapped by total reflection and meets the ground again, so a
   // wet surface is darker the higher its liquid's index (ground-weather.ts `wetAlbedo`).
@@ -298,6 +334,8 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const at: N = q.mul(box).add(sway);
     const dist = max(length(at), float(0.05));
     const half = max(uSpeed.mul(STREAK_S * 0.5), uWidth.mul(0.5));
+    // A drop nearer than half its own streak goes by the eye while the picture is taken, spread over the whole view.
+    const close = max(half, float(0.15));
     const along: N = mix(normalize(uVel), normalize(cross(at as Node<"vec3">, vec3(1, 0.3, 0.1))), uFlake);
     const side: N = normalize(cross(at as Node<"vec3">, along as Node<"vec3">).add(vec3(1e-6, 0, 0)));
     const thin = uPixel.mul(dist).mul(0.75);
@@ -306,7 +344,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const covers = min(uWidth.mul(0.5).div(wide).mul(pick(uFor)), float(1));
     const m: N = max(max(abs(q.x), abs(q.y)), abs(q.z));
     const inner = select(shell.lessThan(0.5), float(1), smoothstep(float(0.36), float(0.5), m.mul(box).div(pick([uBox[0]!, uBox[0]!, uBox[1]!]))));
-    seen.assign(covers.mul(inner).mul(float(1).sub(smoothstep(float(0.36), float(0.5), m))).mul(smoothstep(float(0.15), float(0.6), dist)));
+    seen.assign(covers.mul(inner).mul(float(1).sub(smoothstep(float(0.36), float(0.5), m))).mul(smoothstep(close, close.mul(4), dist)));
     return at.add(along.mul(positionLocal.y.mul(mix(half, wide, uFlake)))).add(side.mul(positionLocal.x.mul(wide)));
   })();
   streakMat.colorNode = Fn(() => {
@@ -403,6 +441,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     airGlow,
     through,
     clearAlong,
+    lampsClear,
     farEdge,
     wetted,
     wet: uWet as unknown as Node<"float">,
@@ -467,6 +506,8 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
       // An eye opened for the night is dazzled, not blinded: the brightest a flash makes this place is held to a bright day's.
       const near = lit ? (Math.max(...lit.power) * f.exposure) / lit.share / (4 * Math.PI * (lit.at[0] ** 2 + lit.at[1] ** 2 + lit.at[2] ** 2 + 2.5e5)) : 0;
       const held = 1 / (1 + near / DAZZLE);
+      // The bolt with the place it lights: left as bright as an eye opened for the night would find it, its glare was a fat white rope.
+      if (isTrue && lit) flash.hold(held);
       uFlashPower.value.set(...((lit?.power.map((x) => x * held) ?? [0, 0, 0]) as [number, number, number]));
       if (lit) uFlashAt.value.set(...lit.at);
       // Nothing falls above the cloud it falls from. Only True draws it: the diagrams say it (the page's own word or sign).

@@ -34,6 +34,7 @@ import { NO_SLOPE } from "./ground-relief.ts";
 import { skyLean } from "./ground-sky.ts";
 import type { StandingMesh } from "./gpu-standing.ts";
 import { eyeLevel } from "./surface-patch.ts";
+import { createTube, TUBE_LINES, type Tube, type TubeFrame } from "./gpu-tube.ts";
 import { createWindow, type WindowFrame } from "./gpu-window.ts";
 import { createAirTables, tableUv, type AirTable } from "./air-tables.ts";
 import { castShadows, createSunShadow } from "./gpu-shadow.ts";
@@ -41,7 +42,7 @@ import { GROUND_MARCH, type GroundClipmap } from "./ground-clipmap.ts";
 import type { Library } from "./materials/library.ts";
 import { createLaunch, type LaunchFrame, type LaunchOnGround } from "./gpu-launch.ts";
 import { frothToDraw, MAX_TRAINS, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
-import { Discard, Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalize, normalWorld, modelWorldMatrix, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4, acos, atan, clamp, sign, texture, varying, cubeTexture } from "three/tsl";
+import { Discard, Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalize, normalWorld, modelWorldMatrix, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4, acos, atan, clamp, sign, texture, varying, cubeTexture, cameraProjectionMatrix, positionView } from "three/tsl";
 import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
 import { createWeather, type WeatherFrame } from "./gpu-weather.ts";
@@ -50,7 +51,7 @@ import { createLandingDust } from "./gpu-landing-dust.ts";
 import type { LandingDust } from "./landing-dust.ts";
 import { makeLightClouds, type LightClouds } from "./gpu-light-cloud.ts";
 import { SHELL_CUBE, type ShellSky } from "./star-nebula.ts";
-import { airUnderDeck, lightAt, type GroundWeather } from "./ground-weather.ts";
+import { airUnderDeck, lightAt, pastDrops, type GroundWeather } from "./ground-weather.ts";
 import { discRadiance, faceDim, groundAir, IRR_MU_LO, IRR_TOP_H, sunThrough, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir, skyFromTables, viewTableRows, type ViewTables } from "./ground-air.ts";
 
 /** Time a frame gives to the view tables of a view that moved a little, ms, and the share of the last frame's time where
@@ -211,6 +212,8 @@ export interface SurfaceFrame {
   lamp_time_s?: number;
   /** Seen from aboard (WX7, gpu-window.ts): the window round the view, what runs on it and what glows past it. Absent: none. */
   window?: Omit<WindowFrame, "daylight"> | null;
+  /** Shown on the ship's own screen (gpu-tube.ts): not in True. Absent: as it is drawn. */
+  tube?: TubeFrame;
 }
 
 /**
@@ -348,10 +351,15 @@ function along([x, y]: readonly number[], m: number): [number, number] {
   return [(x! / d) * m, (y! / d) * m];
 }
 
+/** Where the picture's depths begin, metres, and how high the eye must be for them to begin farther off. */
+const NEAR_M = 0.05;
+const HIGH_M = 2000;
+
 /** The ground's scene for a layer stage asking a logarithmic depth buffer (`stage.setLayer(surfaceLayer)`). */
 export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   renderer.outputColorSpace = LinearSRGBColorSpace;
   let finish: Finish | null = null;
+  let tube: Tube | null = null;
   // Whether True has been drawn whole once here: until then the canvas keeps the picture before it. After that it keeps
   // it only while a piece of the ground itself is not ready (a hole to look through); a rock or the lander may come late.
   let trueWhole = false;
@@ -360,7 +368,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const site = new Group();
   scene.add(site);
   // A logarithmic depth buffer holds a pebble at 5 cm and the far ring 300 km off in one frame.
-  const camera = new PerspectiveCamera(60, 1, 0.05, 4e6);
+  const camera = new PerspectiveCamera(60, 1, NEAR_M, 4e6);
   camera.up.set(0, 0, 1);
 
   // Shared uniforms.
@@ -536,6 +544,11 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
 
   // The lamps (lights.ts, gpu-lights.ts): their light on every surface here, and their beams in the air.
   const lamps = createLampNodes();
+  /** Their glow in the air before a point, as the weather between leaves it. */
+  const lampGlow = (p: Node<"vec3">) => {
+    const dist = length(p);
+    return lamps.glowAlong(p).mul(weather.lampsClear(p.div(max(dist, 1e-3)), dist));
+  };
 
   // The sky: a dome round the eye.
   /** Below this sine of elevation every ray ends on the near ground (3 degrees down meets it within 20 eye heights). */
@@ -818,7 +831,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const water = mix(clear, foamLit, foamy);
     const lit = mix(land, water, select(wet.greaterThan(0.5), float(1), float(0)));
     // Aerial perspective: the eye is at the origin, the point at positionWorld (camera-relative).
-    const c = throughAir(lit, positionWorld).add(lamps.glowAlong(positionWorld)).mul(uExp);
+    const c = throughAir(lit, positionWorld).add(lampGlow(positionWorld)).mul(uExp);
     return vec4(c, 1);
   })();
 
@@ -871,6 +884,26 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const along = across.mul(max(abs(dot(p, n)).div(far), float(1e-3)));
     return pow(min(float(WIRE_COVERS).div(float(1).div(across).add(float(1).div(along))), float(1)), float(1.5));
   };
+  /**
+   * A line's place on the page. No card pulls a line as it pulls a face, so its layer's pull is done here: nearer along
+   * the same look, by as many pixels' worth of the ground's slope, and most of one more, since a drawn line strays from
+   * its own place (not a whole one: the finer ring's faces must still hide it). Without it half of each line sank in
+   * the ground.
+   */
+  const lineAt = (n: Node<"vec3">, layer: number): Node<"vec4"> => {
+    const far = max(length(positionWorld), float(1e-3));
+    const pull = min(uPixel.mul(2 * layer + 0.9).div(max(abs(dot(positionWorld, n)).div(far), float(1e-3))), float(0.05));
+    return cameraProjectionMatrix.mul(vec4(positionView.mul(float(1).sub(pull)), 1)) as Node<"vec4">;
+  };
+  /**
+   * A coarse sheet is not drawn in Wireframe where the baked ground is, as in True: its lines are laid otherwise, and through the
+   * baked ground's, whose faces stand back from their own lines, they showed as rows of dots.
+   */
+  const givesWay = (c: Node<"vec4">): ReturnType<typeof vec4> =>
+    Fn(() => {
+      Discard(uSheet.greaterThan(0).and(attribute("wet", "float").lessThan(0.01)).and(outOnBaked(varying(positionLocal.xy)).lessThan(uBaked.z.mul(SHEET_GIVES_WAY))));
+      return c;
+    })() as unknown as ReturnType<typeof vec4>;
   // The ground's faces look up; a thing standing on it has walls and undersides, so its faces look at the eye.
   const shadeOf = (stands: boolean) => Fn(() => {
     const nw = normalize(cross(dFdx(positionWorld), dFdy(positionWorld)));
@@ -895,12 +928,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // Wireframe's lines (the grid's rows, wireQuadEdges) and fills, the sea's tide on them as on the ground.
       const line = (add: boolean) => {
         const m = new LineBasicNodeMaterial({ transparent: true, depthWrite: false, ...(add ? { blending: AdditiveBlending } : {}) });
-        m.colorNode = vec4(vec3(uWireInk), wireShows(positionWorld, normalWorld, attribute("cell", "float") as Node<"float">).mul(add ? 0.85 : 1));
+        m.colorNode = givesWay(vec4(vec3(uWireInk), wireShows(positionWorld, normalWorld, attribute("cell", "float") as Node<"float">).mul(add ? 0.85 : 1)));
         m.positionNode = positionLocal.add(vec3(0, 0, attribute("wet", "float").mul(uTide)));
+        m.vertexNode = lineAt(normalWorld, layer);
         return m;
       };
-      const fill = make(vec4(vec3(uWireGround), 1));
-      const fillLit = make(vec4(vec3(uWireFill).mul(flatShade()), 1));
+      const fill = make(givesWay(vec4(vec3(uWireGround), 1)));
+      const fillLit = make(givesWay(vec4(vec3(uWireFill).mul(flatShade()), 1)));
       // Faces a hair behind their own lines, on top of the layer's own pull toward the eye.
       for (const m of [fill, fillLit]) ((m.polygonOffset = true), (m.polygonOffsetFactor = (m.polygonOffsetFactor || 0) + 1), (m.polygonOffsetUnits = (m.polygonOffsetUnits || 0) + 2));
       e = { true: make(trueNode, false, true), chart: make(chartNode), wire: make(wireNode, true), line: line(false), lineAdd: line(true), fill, fillLit };
@@ -1001,7 +1035,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   let groundLast: ReturnType<GroundGpu["place"]> | null = null;
   const groundLight = {
     lit: (alb: Node<"vec3">, n: Node<"vec3">, p: Node<"vec3">, shadow: Node<"float">, sky: Node<"float">) => weather.wetted(alb).mul(sunLightOn(n, p).mul(shadow).add(skyLightOn(n, p).mul(sky)).add(lamps.lightOn(n, p))).div(Math.PI).add(weather.sheen(n, p).mul(sky)),
-    seen: (c: Node<"vec3">, p: Node<"vec3">) => throughAir(c.add(uGlow), p).add(lamps.glowAlong(p)).mul(uExp),
+    seen: (c: Node<"vec3">, p: Node<"vec3">) => throughAir(c.add(uGlow), p).add(lampGlow(p)).mul(uExp),
     sunVis: (p: Node<"vec3">, n: Node<"vec3">) => shadow.sunVis(p, n),
     landVis,
     bounce,
@@ -1009,6 +1043,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // The near ground's Wireframe lines are drawn only in Wireframe: in the look's ink (wire-look.ts).
     ink: vec3(uWireInk),
     wireShows,
+    lineAt: (n: Node<"vec3">) => lineAt(n, 0),
     faces: { flat: () => vec4(vec3(uWireGround), 1), "flat-lit": () => vec4(vec3(uWireFill).mul(flatShade()), 1) },
   };
 
@@ -1078,6 +1113,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       ls.frustumCulled = false;
       ls.renderOrder = s.layer;
       ls.visible = false;
+      ls.userData.sheet = s.sheet ?? 0;
       edges.set(s.key, ls);
       site.add(ls);
     }
@@ -1099,7 +1135,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const lines = part(cut.rows);
     lines.setAttribute("cell", new BufferAttribute(cellsOf(s.positions, cut.rows), 1));
     const made = { s: step, rows: new LineSegments(lines, matsFor(s.layer).line), faces: new Mesh(part(cut.faces), matsFor(s.layer).fill) };
-    for (const o of [made.rows, made.faces]) ((o.frustumCulled = false), (o.renderOrder = s.layer), site.add(o));
+    for (const o of [made.rows, made.faces]) ((o.userData.sheet = s.sheet ?? 0), (o.frustumCulled = false), (o.renderOrder = s.layer), site.add(o));
     coarse.set(s.key, made);
     return made;
   };
@@ -1212,6 +1248,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const j = f.quality?.jitter;
       if (j && (j[0] !== 0 || j[1] !== 0)) camera.setViewOffset(f.width, f.height, -j[0], j[1], f.width, f.height);
       else camera.clearViewOffset();
+      // From high up with nothing close by, the depths begin farther off: begun a hand's width away they are too coarse
+      // 50 km off to tell a line from the ground it lies on, and half of each grid line went missing.
+      const high = f.eye[2] - Math.max(0, f.weather?.ground_z?.(f.eye[0], f.eye[1]) ?? 0);
+      camera.near = f.look !== "true" && (f.tube || !landerKey) && high > HIGH_M ? high / 20 : NEAR_M;
       camera.updateProjectionMatrix();
       camera.position.set(0, 0, 0);
       camera.up.set(f.up[0], f.up[1], f.up[2]);
@@ -1239,7 +1279,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       }
       uGroundAlb.value.setScalar(f.groundAlbedo ?? 0.18);
       uR.value = ga.radius_m;
-      lamps.set(isTrue ? (f.lights ?? []) : [], f.eye, f.lux_per_unit ?? 0, f.air ? airHere(ga.shape, ga.radius_m, f.eye[2]) : NO_AIR, f.exposure);
+      lamps.set(isTrue ? (f.lights ?? []) : [], f.eye, f.lux_per_unit ?? 0, f.air ? airHere(ga.shape, ga.radius_m, f.eye[2]) : NO_AIR, f.exposure, (at) =>
+        pastDrops(f.weather?.here ?? null, f.eye[2], at[2], Math.hypot(at[0] - f.eye[0], at[1] - f.eye[1], at[2] - f.eye[2])),
+      );
       uTop.value = ga.luts.top - 1;
       uHs.value = Math.max(1, ga.shape.scale_height * ga.radius_m);
       // The view tables, again only when the eye's height moves by a two-hundredth of a scale height or the sun's
@@ -1453,7 +1495,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         uInk.value,
       );
       // Drawn smaller than the view (the tier's render scale), each pixel spans more sky: a star's light spreads over it.
-      uPixel.value = pxAngle / rs;
+      // The ship's own screen has its tube's lines, however fine the page.
+      uPixel.value = (pxAngle / rs) * (!isTrue && f.tube ? Math.max(1, f.height / TUBE_LINES) : 1);
       uStarScale.value = (rs * rs) / (pxAngle * pxAngle);
       stars.position.set(0, 0, 0);
       renderer.setClearColor(isTrue ? 0x000000 : bg, 1);
@@ -1517,7 +1560,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         for (const x of missed) if (x.parent === ground?.group || (x.parent === site && order.some((s) => meshes.get(s.key) === x))) hole = true;
         return hole ? ("hold" as const) : ("show" as const);
       };
-      if (!isTrue) renderer.render(scene, camera);
+      if (!isTrue && f.tube) (tube ??= createTube(renderer)).render(scene, camera, f.tube);
+      else if (!isTrue) renderer.render(scene, camera);
       else if (!(finish ??= startFinish(renderer)).render(scene, camera, { exposure: 1, pixel_deg: (pxAngle * 180) / Math.PI, late, ...(f.quality ?? {}) })) return "held";
       else if (missing) return "part";
       else trueWhole = true;
@@ -1525,6 +1569,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     },
     dispose() {
       finish?.dispose();
+      tube?.dispose();
       ground?.dispose();
       relief.dispose();
       farLand.dispose();

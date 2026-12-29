@@ -212,7 +212,8 @@ export { between, blinked, CALM, eyeNumbers, eyePaint, FACE_REACH, FACE_STYLES, 
 export { FACE_IRIS, FACE_LID, facePlaces, faceSheet, faceWorn, type FacePlace, type FaceWear } from "./faces/face-patch.ts";
 export { blinkAt, FacePlay } from "./faces/face-play.ts";
 export type { LanderFace, LanderPose, LanderShip } from "./surface-lander.ts";
-export { nearestWorn, offStrip, WAY_HALF_M, standOnTrack, standOnDeck, wornGround, type TrackEnd, type WornStrip } from "./ground-tracks.ts";
+export { bellyMean } from "./surface-lander.ts";
+export { nearestWorn, offStrip, WAY_HALF_M, standOnTrack, standOnDeck, standToWatch, wornGround, type TrackEnd, type WornStrip } from "./ground-tracks.ts";
 export { cellsOf, coveredBy, fits, joinsOf, planOfBuild, quarter, buildOfPlan, restyled, roomChanged, shellOf, snapped, withoutRoom, withRoom, type BasePlan, type PlanRoom } from "./base-plan.ts";
 export { TOWN, isSized, linkWords, linksOf, loadsOf, makeBase, powerWords, shipsFuelled, storeWords, programme, groundReach, ROOMS_MOST, styleFor, whyWords, withPiece, withPower, type BaseOrder, type Drawn, type MadeBase, type SetDig, type SetPiece } from "./base-maker.ts";
 export { routeWays, type Blocked, type WayAsked } from "./base-ways.ts";
@@ -285,7 +286,7 @@ export type { SmallFigure, SmallLobe, SmallMesh } from "./small-body.ts";
 export { ADAPT_RANGE, adaptedExposure, NIGHT_SKY_LUX, homeShare, nightSkyAlong, nightSkyOnGround, siteSkyTurn, starsOnGround, starsOverSite } from "./night-sky.ts";
 export type { SiteSkyFrame, SiteSkyStar, SiteStar } from "./night-sky.ts";
 export { readCloudPatch, type CloudPatch } from "./ground-cloud-patch.ts";
-export { wetness, deckExposure, deckMeter, glowOver, groundWeather, hullSeen, siteCloud, lightningAsk, topOverClear } from "./ground-weather.ts";
+export { pastDrops, wetness, deckExposure, deckMeter, glowOver, groundWeather, hullSeen, siteCloud, lightningAsk, topOverClear } from "./ground-weather.ts";
 export { CHANNEL_K } from "./gpu-flash.ts";
 export type { CloudDeck, GroundWeather } from "./ground-weather.ts";
 // Aurorae (VP-AU5): the plan from read_field and the air, and its exposure.

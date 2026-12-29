@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DEFAULT_LANDERS } from "../../ui-contract/src/index.ts";
-import { Box3, type BufferAttribute, type Mesh } from "three";
+import { Box3, Vector3, type BufferAttribute, type Mesh } from "three";
 import { vec4 } from "three/tsl";
 import { createLander, type LanderShip } from "../src/surface-lander.ts";
 import { stencil } from "../src/livery.ts";
@@ -34,6 +34,23 @@ test("in the air nothing hangs below its tiles: the feet are up and the engines 
   assert.ok(Number.isFinite(tiles), "it has heat shield to glow");
   assert.ok(ship.entry.bounds[0][2] > tiles - 0.05, `${(tiles - ship.entry.bounds[0][2]).toFixed(2)} m below the tiles`);
   assert.ok(ship.entry.bounds[0][2] > ship.landed.bounds[0][2] + 1);
+});
+
+test("its engines and feet swing down in one movement, from where they fly to where they stand", () => {
+  const { landed, entry } = ship;
+  const posed = (k: number) => {
+    const at = landed.positions.slice();
+    const now = ship.onTheWay(k);
+    for (const m of landed.moves) {
+      const by = now.get(m.key);
+      if (by) for (let i = 3 * m.from; i < 3 * m.to; i += 3) new Vector3().fromArray(at, i).applyMatrix4(by).toArray(at, i);
+    }
+    return at;
+  };
+  const far = (a: Float32Array, b: Float32Array) => a.reduce((most, x, i) => Math.max(most, Math.abs(x - b[i]!)), 0);
+  assert.ok(far(landed.positions, entry.positions) > 1, "they move by metres");
+  assert.ok(far(posed(0), entry.positions) < 1e-3 && far(posed(1), landed.positions) < 1e-3);
+  assert.ok(far(posed(0.5), entry.positions) > 0.5 && far(posed(0.5), landed.positions) > 0.5, "half way is neither");
 });
 
 test("its feet hold up its middle", () => {
