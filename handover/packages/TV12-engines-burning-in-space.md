@@ -53,3 +53,10 @@ A hot point counts for sixty of what is round it (`HOT_COUNTS`), so a distant en
 **After the look on the PC (29 Dec).** On the RTX 4070 a warm strip along the hull flickered and a far ship went brown. The bloom had counted any
 yellow or orange pixel, sunlit slivers thinner than a pixel among them. Now only engines and stars bloom: a hull's infrared colour is written with no
 cover (alpha 0), which the finish reads as "not an engine". Engines count for more than they did, so a far ship is orange-red at its engines.
+
+**Averaged as light (TV12b, 29 Dec).** The second look found the far ship orange-red in the first frame or two and greyish pink after. The mark above was
+no light: at rest the finish keeps a mean of shifted frames, the mark was averaged with them, and its fourth power fell to nothing. Now an engine or a star is
+written sixty times over its key's colour (`heat-ramp.ts` `heatCounts`), every average (edge samples, the mean at rest, the blur) is a plain sum, and the end of
+the finish brings what is over full back to full with its hue kept. Over 8 frames of a mean a ship six times off went from (191, 88, 66) to (167, 86, 71)
+before, and stays (228, 80, 55) now. The alpha 0 mark and the blur's own weighting are gone. Trap: anything decided from a pixel by a threshold or a power
+before an average will change as the average builds; write it as light and decide at the end.

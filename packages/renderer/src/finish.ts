@@ -14,7 +14,7 @@
 // smaller and enlarges it by Catmull-Rom (enlarge.ts) rather than the screen's bilinear; and at rest the finish keeps
 // the running mean of the jittered half-float scene (`accumulate`), so glare and exposure act on the averaged picture.
 import { AgXToneMapping, DataTexture, HalfFloatType, LinearMipmapLinearFilter, NeutralToneMapping, NoBlending, NoToneMapping, RenderTarget, RGBAFormat, LinearSRGBColorSpace, SRGBColorSpace, UnsignedByteType, Vector2, type Camera, type Object3D, type Scene } from "three";
-import { MeshBasicNodeMaterial, QuadMesh, RenderPipeline, type WebGPURenderer } from "three/webgpu";
+import { MeshBasicNodeMaterial, QuadMesh, RenderPipeline, type Node, type WebGPURenderer } from "three/webgpu";
 import { clamp, float, fract, log, max, min, mix, pow, renderOutput, screenCoordinate, screenUV, select, sin, smoothstep, sqrt, texture, uniform, vec3, vec4, dot, vec2 } from "three/tsl";
 import { GlareBlurNode } from "./glare-blur.ts";
 import { glareLadder, glareTotal, KERNEL, rungScale } from "./finish-glare.ts";
@@ -84,8 +84,6 @@ const SPREAD = 0.5;
  * parts are within two stops of each other looks like fog. */
 const GREY = 0.18;
 const PRINT = 1.35;
-/** How much more a hot point counts than what is round it in a soft picture: over a sixtieth of its spot, it shows at about half. */
-const HOT_COUNTS = 60;
 export function startFinish(renderer: WebGPURenderer): Finish {
   const pipe = new RenderPipeline(renderer);
   pipe.outputColorTransform = false;
@@ -122,8 +120,13 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   // Every read is kept finite: a star's point can pass half-float's top (65504) and an infinity times a zero weight,
   // or through the enlarger's negative lobes, is NaN, which the blurs would spread over the whole picture as black.
   const TOP = 6e4;
+  // A key's colours: an engine or a star is drawn many times over its own (ui-contract heat-ramp.ts `heatCounts`), and
+  // every average is of that. What is over full comes back to full here, its hue kept.
+  const uMapped = uniform(0);
+  const full = (c: Node<"vec3">) => c.div(max(max(c.r, max(c.g, c.b)), 1));
   const spreadMat = new MeshBasicNodeMaterial();
-  spreadMat.colorNode = min(src.sample(screenUV), vec4(TOP));
+  const spreadOf = min(src.sample(screenUV), vec4(TOP));
+  spreadMat.colorNode = vec4(select(uMapped.greaterThan(0.5), full(spreadOf.rgb), spreadOf.rgb), spreadOf.a);
   spreadMat.blending = NoBlending;
   const spreadQuad = new QuadMesh(spreadMat);
   const slots = Array.from({ length: GLARE_RUNGS }, () => {
@@ -138,24 +141,13 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   const softFrom = texture(none);
   const uSoft = uniform(0);
   const uSoftReach = uniform(1);
-  // By a key's colours a point's heat is not in how bright it is, so spread out it would fade to nothing. An engine or
-  // a star counts for more and fills its spot, as it does a thermal camera's. A hull does not, or a warm edge thinner than
-  // a pixel would flash as it came and went: it is marked with no cover (gpu-space-heat.ts). Yellow and hotter have most
-  // in red (ui-contract heat-ramp.ts).
-  const uMapped = uniform(0);
-  const softened = new GlareBlurNode(softFrom, uSoftReach, KERNEL, {}, (c) => {
-    const most = max(c.r, max(c.g, c.b));
-    // Its own dim rim, and what of it a hull shows through, count for little, or they would grey the spot.
-    const hot = smoothstep(0.8, 1, c.r.div(most.max(1e-6))).mul(c.a.clamp(0, 1).pow(4)).mul(min(most, 1).pow(2)).mul(uMapped);
-    const counts = hot.mul(HOT_COUNTS - 1).add(1);
-    return vec4(min(c.rgb, vec3(TOP / HOT_COUNTS)).mul(counts), counts);
-  });
+  const softened = new GlareBlurNode(softFrom, uSoftReach, KERNEL, {});
   const read = (p: Parameters<typeof src.sample>[0]) => min(src.sample(p), vec4(TOP));
   // The sharp picture: enlarged by Catmull-Rom when drawn small (both read; the switch picks).
   const plain = read(screenUV);
-  const sharp = mix(mix(plain, enlargeNode(read, uSrcSize, screenUV), uEnlarge), vec4(softened.rgb.div(softened.a), plain.a), uSoft);
+  const sharp = mix(mix(plain, enlargeNode(read, uSrcSize, screenUV), uEnlarge), vec4(softened.rgb, plain.a), uSoft);
   // The sharp picture keeps what the eye does not scatter; each rung adds its share, blurred to its width.
-  let light = sharp.rgb.mul(uSharp);
+  let light: Node<"vec3"> = select(uMapped.greaterThan(0.5), full(sharp.rgb), sharp.rgb).mul(uSharp);
   for (const k of slots) light = light.add(min(k.blur.rgb, vec3(TOP)).mul(k.weight));
   const exposed = light.mul(uExposure).toVar();
   // asinh(x) = log(x + sqrt(x² + 1)); a switch by value, never a second shader.
@@ -283,6 +275,7 @@ export function startFinish(renderer: WebGPURenderer): Finish {
       const drawn = rungScale(Math.max(soft_px, 0.1));
       uSoftReach.value = drawn.step;
       softened.resolutionScale = drawn.scale;
+      uMapped.value = f.mapped ? 1 : 0;
       if (f.glare !== false) {
         renderer.setRenderTarget(spreadRT);
         spreadQuad.render(renderer);
@@ -291,7 +284,6 @@ export function startFinish(renderer: WebGPURenderer): Finish {
       uExposure.value = f.exposure;
       uStretch.value = Math.max(0, f.stretch ?? 0);
       uClear.value = f.clear ? 1 : 0;
-      uMapped.value = f.mapped ? 1 : 0;
       pipe.render();
       return true;
     },

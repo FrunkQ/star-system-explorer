@@ -3,8 +3,8 @@
 import { AdditiveBlending, NormalBlending, BackSide, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, Matrix4, Mesh, PlaneGeometry, PointLight, Quaternion, Vector2, Vector3, type PerspectiveCamera } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { acos, attribute, dot, exp, float, Fn, frontFacing, length, Loop, max, min, normalize, positionLocal, positionWorld, select, uniform, uv, vec3, vec4 } from "three/tsl";
-import { bellHeat, burnLight, BY_EYE, inInfrared, luminance, JET_AT, jetWidths, PLUME_SPREAD, starGrey, starHeat, towards, type JetInAir, type BurnLamp, type BurnLight, type Burner } from "./drive-light.ts";
-import { heatColour, heatLooks, heatRef } from "./heat-ramp-gpu.ts";
+import { bellHeat, burnLight, BY_EYE, inInfrared, luminance, JET_AT, jetWidths, PLUME_SPREAD, starGrey, engineHeat, towards, type JetInAir, type BurnLamp, type BurnLight, type Burner } from "./drive-light.ts";
+import { heatColour, heatCounted, heatLooks, heatRef } from "./heat-ramp-gpu.ts";
 import { hgPhase, type Rgb } from "./lights.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 
@@ -157,7 +157,8 @@ function fire(b: Burner, mapped: boolean, coloured_k: number | null): Fire {
   const dotShare = uniform(0);
   const round = uv().sub(0.5).length().mul(2);
   const soft = max(float(1).sub(round.mul(round)), 0);
-  const spot = new Mesh(new PlaneGeometry(1, 1), coloured_k === null ? glowing(vec4(dotRgb.mul(soft), 1)) : glowing(vec4(heatColour(heatLooks(dotShare.mul(soft), float(heatRef(coloured_k)))), float(1).sub(round).mul(DOT_PX / 2).clamp(0, 1)), DoubleSide, true));
+  const dotHeat = (t: Node<"float">) => heatColour(t).mul(heatCounted(t));
+  const spot = new Mesh(new PlaneGeometry(1, 1), coloured_k === null ? glowing(vec4(dotRgb.mul(soft), 1)) : glowing(vec4(dotHeat(heatLooks(dotShare.mul(soft), float(heatRef(coloured_k)))), float(1).sub(round).mul(DOT_PX / 2).clamp(0, 1)), DoubleSide, true));
   group.add(bell, throatMesh, faceMesh, plume, spot);
   for (const m of group.children) (m.frustumCulled = false), (m.renderOrder = 1040);
   return { b, group, bell, bellGain, throat, face, faceMesh, throatMesh, plume, glow, fade, meets, thrown, eye, widths, held: gripped, dot: spot, dotRgb, dotShare, light: burnLight(b, 0) };
@@ -167,7 +168,7 @@ function fire(b: Burner, mapped: boolean, coloured_k: number | null): Fire {
 export function driveLight(burners: readonly Burner[], star_k: number | null = null, grey = false): DriveLight {
   const by = star_k === null ? BY_EYE : inInfrared(star_k);
   const mapped = star_k !== null;
-  const shown = (c: Readonly<Rgb>, k: number): V3 => (star_k === null ? held(c, k) : grey ? [starGrey(c[0]), starGrey(c[1]), starGrey(c[2])] : starHeat(c[0], star_k));
+  const shown = (c: Readonly<Rgb>, k: number): V3 => (star_k === null ? held(c, k) : grey ? [starGrey(c[0]), starGrey(c[1]), starGrey(c[2])] : engineHeat(c[0], star_k));
   const group = new Group();
   const fires = burners.map((b) => fire(b, mapped, grey ? null : star_k));
   for (const f of fires) group.add(f.group);

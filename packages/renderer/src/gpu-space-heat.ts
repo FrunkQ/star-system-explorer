@@ -77,8 +77,7 @@ export function heatSkin(grey = false) {
   let h = min(all.div(s).pow(0.25), all.div(u.mul(100).max(1e-9))).toVar();
   for (let i = 0; i < STEPS; i++) h = h.pow(4).mul(3 * s).add(all).div(h.pow(3).mul(4 * s).add(u.mul(100))).toVar();
   const t = max(h.mul(100), 3);
-  // Marked with no cover, which tells the finish it is a hull and not an engine or a star (finish.ts `soft`).
-  if (!grey) material.outputNode = vec4(heatColour(t), 0);
+  if (!grey) material.outputNode = vec4(heatColour(t), 1);
   // Planck's law over the star's, in logarithms: a cold side's e^(a/T) is past what the card can hold.
   const cold = float(a).div(t);
   const lg = log2(exp(float(a).div(star)).sub(1)).sub(cold.mul(Math.LOG2E).add(log2(max(float(1).sub(exp(cold.negate())), 1e-6)))).mul(Math.LOG10E / Math.LOG2E);
