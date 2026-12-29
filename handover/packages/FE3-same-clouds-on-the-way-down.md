@@ -85,3 +85,35 @@ between, and that the cold water is off the right coast on both spins. New: `a_p
   (26% and 14%). Not tuned here.
   `west_coast_deck_scoreboard` (sse-weather, ignored, never a gate) prints the old W7c comparison: the west coast leads by
   0.00 where W7c asked for 0.15. Alex chose this on 28 Dec 2026: relax the test, keep the gap on show.
+
+## FE3d: a sea freezes from its poles, not all at once (29 Dec 2026)
+
+Found by "Make the feature show-off film": Ixora with 0.93 on the ground-temperature law had clouds, and with 0.92 none,
+and other coasts. No read failed.
+
+- **Cause.** `climate::conditions` called a sea liquid only where the world's mean was above its freezing point (271 K for
+  Earth's sea). At 268.5 K the whole sea went: no evaporation, rain, cloud or currents, though the equator was at 278 K.
+  The drawn ground froze by place and still showed 59% sea.
+- **Mend.** Below that line the sea is asked of the world frozen over: with ice from pole to pole and no sea to give vapour,
+  does its own yearly balance hold any band above the sea's freezing point (`ebm::frozen_sea_melts`)? If it does, the sea
+  stays and the climate freezes the rest band by band. If not, the world is ice, as before. Any world, any liquid; no new
+  number.
+- **Why asked of the ice.** Judged with its sea open, the sea's own vapour and dark water warm the equator by about 9 K,
+  and a frozen Earth at a mean of 250 K was handed a warm band. A world frozen all over must stay so (coordinator).
+- A world between the two answers could be either, as Earth's own past was. The kernel keeps no memory of which way it
+  came, so it takes the ice there: Ixora at 0.90 below is ice, though an open sea could have held on.
+- **The other coasts** were another side of the same world: the globe opens facing its largest storm, and there was none.
+  0.06% of the ground changed between land and sea, because without rain nothing wore it.
+
+| Factor on Ixora's ground temperature | Mean | Warmest band | Rain before | Rain now |
+|---|---|---|---|---|
+| 0.93 | 273 K | 290 K | 0.40 m a year | 0.40 |
+| 0.92 | 269 K | 287 K | 0 | 0.31 |
+| 0.91 | 264 K | 284 K | 0 | 0.23 |
+| 0.90 | 260 K | 269 K (frozen) | 0 | 0 |
+
+- Gates: `a_cooling_world_keeps_its_sea_until_it_freezes_over` (Earth at 273, 268 and 215 K) and
+  `a_world_frozen_all_over_stays_frozen` (one line between sea and ice from 210 to 280 K, set by the ice's own balance;
+  Earth under ice at 250 K has no sea at 1, 4.5, 4.6 and 5.5 billion years; fails when judged with the sea open). No golden
+  moves.
+- Left: a sea that has just frozen over still goes at once, and with it the little vapour its ice would give off.

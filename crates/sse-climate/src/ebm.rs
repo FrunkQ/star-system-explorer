@@ -858,6 +858,37 @@ fn block_thomas(lo: &[M2], di: &[M2], up: &[M2], r: &[[f64; 2]]) -> Vec<[f64; 2]
     x
 }
 
+/// Whether a cold world's sea is open anywhere, asked of the world frozen over: with ice from pole to pole and no
+/// vapour from a sea, does its yearly balance under its yearly sunlight hold some band above the sea's freezing point,
+/// so the ice melts there? A mean below freezing is not a frozen sea: a world at 268 K can hold a 278 K equator. Asked
+/// this way a world frozen all over stays so. Asked with its sea open, the sea's own vapour and dark water warm the
+/// equator by about 9 K more, and a frozen world at 250 K would be handed a warm band it has no way to make.
+/// `c` names the liquid being asked about.
+pub fn frozen_sea_melts(cs: &ClimateSettings, c: &Conditions) -> bool {
+    let Some(freeze) = sea_freezing(cs, c) else {
+        return false;
+    };
+    let frozen = Conditions {
+        liquid: None,
+        ..c.clone()
+    };
+    let (t, _) = steady(cs, &frozen, &year_sunlight(cs, &frozen));
+    t.iter().any(|t| *t > freeze.t_k)
+}
+
+/// Each band's mean sunlight over the year at the seasonal cycle's own steps, W/m².
+fn year_sunlight(cs: &ClimateSettings, c: &Conditions) -> Vec<f64> {
+    let steps = (cs.seasons.max(1) * cs.heat_capacity.steps_per_season.max(1)) as usize;
+    let lat = lats(cs);
+    let mut q = vec![0.0; lat.len()];
+    for k in 0..steps {
+        let now = crate::shade::band_sunlight(cs, c, &lat, (k as f64 + 0.5) / steps as f64);
+        q.iter_mut().zip(now).for_each(|(a, b)| *a += b);
+    }
+    q.iter_mut().for_each(|x| *x /= steps as f64);
+    q
+}
+
 /// The seasonal cycle with heat capacity (North and Coakley 1979): start
 /// from the steady state under the year's mean sunlight, step the year
 /// implicitly for a fixed number of years, and return each season's mean

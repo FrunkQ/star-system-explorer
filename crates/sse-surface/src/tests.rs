@@ -384,6 +384,85 @@ fn a_locked_moon_still_turns_to_its_star() {
     assert!(c.star_locked && c.solar_day_hours().is_infinite());
 }
 
+/// A sea freezes from its poles, not all at once when the world's mean passes its freezing point (271 K for Earth's
+/// sea): Earth's air cooled from 273 K to 268 K keeps its sea and most of its rain, for its equator is still well above
+/// freezing. Judged by the mean alone the sea, and every drop of rain, went at once. Frozen from pole to pole at 215 K,
+/// it has none.
+#[test]
+fn a_cooling_world_keeps_its_sea_until_it_freezes_over() {
+    let s = settings();
+    let b = fixtures()
+        .into_iter()
+        .find(|f| f.body.label == "Earth")
+        .unwrap()
+        .body;
+    let at = |t: f64| {
+        let mut e = envelope(&s, &b);
+        e.t_surface_now_k = t;
+        let (c, _) = climate::conditions(&s, &b, &e, &Default::default());
+        let w = climate::world_climate(&s, &b, &e, &Default::default(), 0.0);
+        let p = &w.climate.precip_m_yr;
+        let rain = p.iter().sum::<f64>() / p.len() as f64;
+        let warmest = w.climate.t_k.iter().copied().fold(0.0, f64::max);
+        (c.liquid, c.ocean_fraction, rain, warmest)
+    };
+    let (warm, cool, ice) = (at(273.0), at(268.0), at(215.0));
+    assert_eq!(cool.0.as_deref(), Some("water"));
+    assert_eq!(cool.1, warm.1);
+    assert!(cool.3 > 275.0, "the equator at {} K", cool.3);
+    // Absolute: a tenth of a metre a year at least; and no more than half lost in 5 K.
+    assert!(cool.2 > 0.1 && cool.2 > 0.5 * warm.2, "{cool:?} {warm:?}");
+    assert_eq!(ice.0, None, "{ice:?}");
+    assert_eq!(ice.1, 0.0);
+}
+
+/// A world frozen all over stays frozen. Earth under ice (Bond albedo 0.6) with its air's warming kept has a mean of
+/// about 250 K, and no band above freezing: it is given no sea, now or later, whatever a sea would have done for its
+/// equator. Cooling further never brings one back, and the ice's own balance decides: at the mean where the sea goes,
+/// the frozen world's warmest band is at the freezing point, to within the step.
+#[test]
+fn a_world_frozen_all_over_stays_frozen() {
+    let s = settings();
+    let mut b = fixtures()
+        .into_iter()
+        .find(|f| f.body.label == "Earth")
+        .unwrap()
+        .body;
+    let freeze = climate::sea_of(&s, &b).unwrap().freeze_k;
+    let at = |b: &Body, t: f64| {
+        let mut e = envelope(&s, b);
+        e.t_surface_now_k = t;
+        climate::conditions(&s, b, &e, &Default::default()).0
+    };
+    // One line between sea and ice as the mean falls, and it is not crossed back.
+    let wet: Vec<bool> = (210..=280)
+        .map(|t| at(&b, t as f64).liquid.is_some())
+        .collect();
+    assert_eq!(wet.windows(2).filter(|w| w[0] != w[1]).count(), 1);
+    let first = 210.0 + wet.iter().position(|w| *w).unwrap() as f64;
+    assert!((255.0..268.0).contains(&first), "sea from {first} K");
+    let warmest = |t: f64| {
+        let c = sse_climate::Conditions {
+            liquid: None,
+            ..at(&b, t)
+        };
+        let k = sse_climate::orbit(&s.climate, &c, 0.0).t_k;
+        k.iter().copied().fold(0.0, f64::max)
+    };
+    let (below, above) = (warmest(first - 1.0), warmest(first));
+    assert!(
+        below < freeze + 1.0 && above > freeze - 1.0,
+        "{below} {above} {freeze}"
+    );
+    // Under its own ice, at every age asked.
+    b.bond_albedo = Some(0.6);
+    for age in [1.0, 4.5, 4.6, 5.5] {
+        b.age_gyr = age;
+        let c = at(&b, 250.0);
+        assert_eq!((c.liquid, c.ocean_fraction), (None, 0.0), "at {age} Gyr");
+    }
+}
+
 /// A world of three Earth masses keeping a thin envelope, under an ageing
 /// Sun from the day it formed, as the kernel's one builder hands a grown world
 /// over (Earth's fixture with a star's climate).
