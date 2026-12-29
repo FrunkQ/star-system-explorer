@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.for-all-mankind-parts",
- "version": "0.1.3",
+ "version": "0.1.4",
  "kind": [
   "universe"
  ],
@@ -1559,7 +1559,7 @@
       "credit": "gcat",
       "year": 1974,
       "year_src": "first flight of the stage it flew on",
-      "form": {"format":"sse.form/1","size":{"length_m":1.898,"radius_m":0.863},"bodies":[{"family":"hull","stations":[{"x":0.0,"r":0.863},{"x":0.152,"r":0.809},{"x":0.304,"r":0.754},{"x":0.455,"r":0.697},{"x":0.607,"r":0.636},{"x":0.759,"r":0.573},{"x":0.911,"r":0.504},{"x":1.063,"r":0.429},{"x":1.215,"r":0.342},{"x":1.366,"r":0.207}],"curved":true,"ends":["open","open"],"material":"drive-metal","colour":"#6b5d52"},{"family":"hull","stations":[{"x":1.329,"r":0.224},{"x":1.442,"r":0.414,"hard":true},{"x":1.784,"r":0.414,"hard":true},{"x":1.898,"r":0.259}],"material":"paint-aluminium"},{"family":"lattice","rods":[[[0.949,0,0.362],[1.822,0,0.474],0.052]],"rod_m":0.052,"material":"paint-aluminium","array":[{"n":3,"step_deg":120.0}]}],"details":[{"kind":"rib","on":0,"from":0.038,"to":1.139,"high_m":0.022,"wide_m":0.057,"n":4}],"why":"ours; the show's own design is not copied"}
+      "form": {"format":"sse.form/1","size":{"length_m":1.898,"radius_m":0.863},"bodies":[{"family":"hull","stations":[{"x":0.0,"r":0.863},{"x":0.152,"r":0.809},{"x":0.304,"r":0.754},{"x":0.455,"r":0.697},{"x":0.607,"r":0.636},{"x":0.759,"r":0.573},{"x":0.911,"r":0.504},{"x":1.063,"r":0.429},{"x":1.215,"r":0.342},{"x":1.366,"r":0.207}],"curved":true,"ends":["open","open"],"material":"drive-metal","colour":"#6b5d52"},{"family":"hull","stations":[{"x":1.329,"r":0.224},{"x":1.442,"r":0.414,"hard":true},{"x":1.784,"r":0.414,"hard":true},{"x":1.898,"r":0.259}],"material":"paint-aluminium"},{"family":"lattice","rods":[[[0.949,0,0.518],[1.822,0,0.474],0.052]],"rod_m":0.052,"material":"paint-aluminium","array":[{"n":3,"step_deg":120.0}]}],"details":[{"kind":"rib","on":0,"from":0.038,"to":1.139,"high_m":0.022,"wide_m":0.057,"n":4}],"why":"ours; the show's own design is not copied"}
      },
      {
       "id": "fan.for-all-mankind-parts.lsam-leg",
@@ -6055,7 +6055,7 @@
       "energy_from": "fuel",
       "year": 2300,
       "year_src": "ours: a future in which fusion ships are ordinary",
-      "form": {"format":"sse.form/1","size":{"length_m":1.6,"radius_m":0.55},"bodies":[{"family":"hull","stations":[{"x":0.0,"r":0.55},{"x":0.128,"r":0.516},{"x":0.256,"r":0.481},{"x":0.384,"r":0.444},{"x":0.512,"r":0.406},{"x":0.64,"r":0.365},{"x":0.768,"r":0.322},{"x":0.896,"r":0.274},{"x":1.024,"r":0.218},{"x":1.152,"r":0.132}],"curved":true,"ends":["open","open"],"material":"drive-metal","colour":"#4e4a48"},{"family":"hull","stations":[{"x":1.12,"r":0.143},{"x":1.216,"r":0.264,"hard":true},{"x":1.504,"r":0.264,"hard":true},{"x":1.6,"r":0.165}],"material":"paint-aluminium"},{"family":"lattice","rods":[[[0.8,0,0.231],[1.536,0,0.303],0.033]],"rod_m":0.033,"material":"paint-aluminium","array":[{"n":3,"step_deg":120.0}]}],"details":[{"kind":"rib","on":0,"from":0.032,"to":0.96,"high_m":0.014,"wide_m":0.048,"n":4}],"why":"ours; the show's own design is not copied"}
+      "form": {"format":"sse.form/1","size":{"length_m":1.6,"radius_m":0.55},"bodies":[{"family":"hull","stations":[{"x":0.0,"r":0.55},{"x":0.128,"r":0.516},{"x":0.256,"r":0.481},{"x":0.384,"r":0.444},{"x":0.512,"r":0.406},{"x":0.64,"r":0.365},{"x":0.768,"r":0.322},{"x":0.896,"r":0.274},{"x":1.024,"r":0.218},{"x":1.152,"r":0.132}],"curved":true,"ends":["open","open"],"material":"drive-metal","colour":"#4e4a48"},{"family":"hull","stations":[{"x":1.12,"r":0.143},{"x":1.216,"r":0.264,"hard":true},{"x":1.504,"r":0.264,"hard":true},{"x":1.6,"r":0.165}],"material":"paint-aluminium"},{"family":"lattice","rods":[[[0.8,0,0.33],[1.536,0,0.303],0.033]],"rod_m":0.033,"material":"paint-aluminium","array":[{"n":3,"step_deg":120.0}]}],"details":[{"kind":"rib","on":0,"from":0.032,"to":0.96,"high_m":0.014,"wide_m":0.048,"n":4}],"why":"ours; the show's own design is not copied"}
      },
      {
       "id": "fan.for-all-mankind-parts.msam-popeye-leg",
@@ -8582,7 +8582,7 @@
       "credit": "gcat",
       "year": 1969,
       "year_src": "launch of the craft it flew on (COSPAR id)",
-      "form": {"format":"sse.form/1","size":{"length_m":0.55,"radius_m":0.25},"bodies":[{"family":"hull","stations":[{"x":0.0,"r":0.25},{"x":0.044,"r":0.235},{"x":0.088,"r":0.219},{"x":0.132,"r":0.202},{"x":0.176,"r":0.184},{"x":0.22,"r":0.166},{"x":0.264,"r":0.146},{"x":0.308,"r":0.124},{"x":0.352,"r":0.099},{"x":0.396,"r":0.06}],"curved":true,"ends":["open","open"],"material":"drive-metal","colour":"#4e4a48"},{"family":"hull","stations":[{"x":0.385,"r":0.065},{"x":0.418,"r":0.12,"hard":true},{"x":0.517,"r":0.12,"hard":true},{"x":0.55,"r":0.075}],"material":"paint-aluminium"},{"family":"lattice","rods":[[[0.275,0,0.105],[0.528,0,0.138],0.015]],"rod_m":0.015,"material":"paint-aluminium","array":[{"n":3,"step_deg":120.0}]}],"details":[{"kind":"rib","on":0,"from":0.011,"to":0.33,"high_m":0.006,"wide_m":0.017,"n":4}],"why":"ours; the show's own design is not copied"}
+      "form": {"format":"sse.form/1","size":{"length_m":0.55,"radius_m":0.25},"bodies":[{"family":"hull","stations":[{"x":0.0,"r":0.25},{"x":0.044,"r":0.235},{"x":0.088,"r":0.219},{"x":0.132,"r":0.202},{"x":0.176,"r":0.184},{"x":0.22,"r":0.166},{"x":0.264,"r":0.146},{"x":0.308,"r":0.124},{"x":0.352,"r":0.099},{"x":0.396,"r":0.06}],"curved":true,"ends":["open","open"],"material":"drive-metal","colour":"#4e4a48"},{"family":"hull","stations":[{"x":0.385,"r":0.065},{"x":0.418,"r":0.12,"hard":true},{"x":0.517,"r":0.12,"hard":true},{"x":0.55,"r":0.075}],"material":"paint-aluminium"},{"family":"lattice","rods":[[[0.275,0,0.15],[0.528,0,0.138],0.015]],"rod_m":0.015,"material":"paint-aluminium","array":[{"n":3,"step_deg":120.0}]}],"details":[{"kind":"rib","on":0,"from":0.011,"to":0.33,"high_m":0.006,"wide_m":0.017,"n":4}],"why":"ours; the show's own design is not copied"}
      },
      {
       "id": "fan.for-all-mankind-parts.north-korean-mars-capsule-leg",
@@ -9017,7 +9017,7 @@
       "credit": "gcat",
       "year": 1997,
       "year_src": "launch of the craft it flew on (COSPAR id)",
-      "form": {"format":"sse.form/1","size":{"length_m":0.55,"radius_m":0.25},"bodies":[{"family":"hull","stations":[{"x":0.0,"r":0.25},{"x":0.044,"r":0.235},{"x":0.088,"r":0.219},{"x":0.132,"r":0.202},{"x":0.176,"r":0.184},{"x":0.22,"r":0.166},{"x":0.264,"r":0.146},{"x":0.308,"r":0.124},{"x":0.352,"r":0.099},{"x":0.396,"r":0.06}],"curved":true,"ends":["open","open"],"material":"drive-metal","colour":"#4e4a48"},{"family":"hull","stations":[{"x":0.385,"r":0.065},{"x":0.418,"r":0.12,"hard":true},{"x":0.517,"r":0.12,"hard":true},{"x":0.55,"r":0.075}],"material":"paint-aluminium"},{"family":"lattice","rods":[[[0.275,0,0.105],[0.528,0,0.138],0.015]],"rod_m":0.015,"material":"paint-aluminium","array":[{"n":3,"step_deg":120.0}]}],"details":[{"kind":"rib","on":0,"from":0.011,"to":0.33,"high_m":0.006,"wide_m":0.017,"n":4}],"why":"ours; the show's own design is not copied"}
+      "form": {"format":"sse.form/1","size":{"length_m":0.55,"radius_m":0.25},"bodies":[{"family":"hull","stations":[{"x":0.0,"r":0.25},{"x":0.044,"r":0.235},{"x":0.088,"r":0.219},{"x":0.132,"r":0.202},{"x":0.176,"r":0.184},{"x":0.22,"r":0.166},{"x":0.264,"r":0.146},{"x":0.308,"r":0.124},{"x":0.352,"r":0.099},{"x":0.396,"r":0.06}],"curved":true,"ends":["open","open"],"material":"drive-metal","colour":"#4e4a48"},{"family":"hull","stations":[{"x":0.385,"r":0.065},{"x":0.418,"r":0.12,"hard":true},{"x":0.517,"r":0.12,"hard":true},{"x":0.55,"r":0.075}],"material":"paint-aluminium"},{"family":"lattice","rods":[[[0.275,0,0.15],[0.528,0,0.138],0.015]],"rod_m":0.015,"material":"paint-aluminium","array":[{"n":3,"step_deg":120.0}]}],"details":[{"kind":"rib","on":0,"from":0.011,"to":0.33,"high_m":0.006,"wide_m":0.017,"n":4}],"why":"ours; the show's own design is not copied"}
      },
      {
       "id": "fan.for-all-mankind-parts.hyperion-orbiter-bus",
@@ -9327,7 +9327,7 @@
       "credit": "gcat",
       "year": 2011,
       "year_src": "launch of the craft it flew on (COSPAR id)",
-      "form": {"format":"sse.form/1","size":{"length_m":0.55,"radius_m":0.25},"bodies":[{"family":"hull","stations":[{"x":0.0,"r":0.25},{"x":0.044,"r":0.235},{"x":0.088,"r":0.219},{"x":0.132,"r":0.202},{"x":0.176,"r":0.184},{"x":0.22,"r":0.166},{"x":0.264,"r":0.146},{"x":0.308,"r":0.124},{"x":0.352,"r":0.099},{"x":0.396,"r":0.06}],"curved":true,"ends":["open","open"],"material":"drive-metal","colour":"#4e4a48"},{"family":"hull","stations":[{"x":0.385,"r":0.065},{"x":0.418,"r":0.12,"hard":true},{"x":0.517,"r":0.12,"hard":true},{"x":0.55,"r":0.075}],"material":"paint-aluminium"},{"family":"lattice","rods":[[[0.275,0,0.105],[0.528,0,0.138],0.015]],"rod_m":0.015,"material":"paint-aluminium","array":[{"n":3,"step_deg":120.0}]}],"details":[{"kind":"rib","on":0,"from":0.011,"to":0.33,"high_m":0.006,"wide_m":0.017,"n":4}],"why":"ours; the show's own design is not copied"}
+      "form": {"format":"sse.form/1","size":{"length_m":0.55,"radius_m":0.25},"bodies":[{"family":"hull","stations":[{"x":0.0,"r":0.25},{"x":0.044,"r":0.235},{"x":0.088,"r":0.219},{"x":0.132,"r":0.202},{"x":0.176,"r":0.184},{"x":0.22,"r":0.166},{"x":0.264,"r":0.146},{"x":0.308,"r":0.124},{"x":0.352,"r":0.099},{"x":0.396,"r":0.06}],"curved":true,"ends":["open","open"],"material":"drive-metal","colour":"#4e4a48"},{"family":"hull","stations":[{"x":0.385,"r":0.065},{"x":0.418,"r":0.12,"hard":true},{"x":0.517,"r":0.12,"hard":true},{"x":0.55,"r":0.075}],"material":"paint-aluminium"},{"family":"lattice","rods":[[[0.275,0,0.15],[0.528,0,0.138],0.015]],"rod_m":0.015,"material":"paint-aluminium","array":[{"n":3,"step_deg":120.0}]}],"details":[{"kind":"rib","on":0,"from":0.011,"to":0.33,"high_m":0.006,"wide_m":0.017,"n":4}],"why":"ours; the show's own design is not copied"}
      },
      {
       "id": "fan.for-all-mankind-parts.hermes-lander-leg",
@@ -13762,7 +13762,7 @@
       "energy_from": "fuel",
       "year": 2300,
       "year_src": "ours: a future in which fusion ships are ordinary",
-      "form": {"format":"sse.form/1","size":{"length_m":0.7,"radius_m":0.28},"bodies":[{"family":"hull","stations":[{"x":0.0,"r":0.28},{"x":0.056,"r":0.263},{"x":0.112,"r":0.245},{"x":0.168,"r":0.226},{"x":0.224,"r":0.207},{"x":0.28,"r":0.186},{"x":0.336,"r":0.164},{"x":0.392,"r":0.139},{"x":0.448,"r":0.111},{"x":0.504,"r":0.067}],"curved":true,"ends":["open","open"],"material":"drive-metal","colour":"#4e4a48"},{"family":"hull","stations":[{"x":0.49,"r":0.073},{"x":0.532,"r":0.134,"hard":true},{"x":0.658,"r":0.134,"hard":true},{"x":0.7,"r":0.084}],"material":"paint-aluminium"},{"family":"lattice","rods":[[[0.35,0,0.118],[0.672,0,0.154],0.017]],"rod_m":0.017,"material":"paint-aluminium","array":[{"n":3,"step_deg":120.0}]}],"details":[{"kind":"rib","on":0,"from":0.014,"to":0.42,"high_m":0.007,"wide_m":0.021,"n":4}],"why":"ours; the show's own design is not copied"}
+      "form": {"format":"sse.form/1","size":{"length_m":0.7,"radius_m":0.28},"bodies":[{"family":"hull","stations":[{"x":0.0,"r":0.28},{"x":0.056,"r":0.263},{"x":0.112,"r":0.245},{"x":0.168,"r":0.226},{"x":0.224,"r":0.207},{"x":0.28,"r":0.186},{"x":0.336,"r":0.164},{"x":0.392,"r":0.139},{"x":0.448,"r":0.111},{"x":0.504,"r":0.067}],"curved":true,"ends":["open","open"],"material":"drive-metal","colour":"#4e4a48"},{"family":"hull","stations":[{"x":0.49,"r":0.073},{"x":0.532,"r":0.134,"hard":true},{"x":0.658,"r":0.134,"hard":true},{"x":0.7,"r":0.084}],"material":"paint-aluminium"},{"family":"lattice","rods":[[[0.35,0,0.168],[0.672,0,0.154],0.017]],"rod_m":0.017,"material":"paint-aluminium","array":[{"n":3,"step_deg":120.0}]}],"details":[{"kind":"rib","on":0,"from":0.014,"to":0.42,"high_m":0.007,"wide_m":0.021,"n":4}],"why":"ours; the show's own design is not copied"}
      },
      {
       "id": "fan.for-all-mankind-parts.kosmos-1-block",
