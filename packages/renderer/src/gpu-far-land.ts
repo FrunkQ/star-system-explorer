@@ -20,6 +20,10 @@ const LAYERS = 3;
 const CLEAR = 2;
 /** Heights are kept as a whole number of these, m, and what is left over: two half floats hold both exactly enough. */
 const HIGH_M = 16;
+/** The most a half float holds. At night land shades the sky to any height, and three.js writes a line on the console for
+ * each number over this: about 100,000 a sweep held the page 10 s at every new piece of ground (Mars, 20 S 60 E). */
+const HALF_MOST = 65504;
+const toHalf = (v: number) => DataUtils.toHalfFloat(Math.max(-HALF_MOST, Math.min(HALF_MOST, v)));
 /** The sun has moved, for the sweep, by this much of its direction: a tenth of the Sun's width from the Earth. */
 const SUN_STEP = 9e-4;
 /** Samples run edge to edge, held a hair inside so the outermost are still ground. */
@@ -158,9 +162,9 @@ export function createFarLand(): FarLand {
     const s = yield* landShadowRows(of, dir, tan);
     for (let q = 0; q < s.top.length; q++) {
       const hi = Math.round(s.top[q]! / HIGH_M);
-      next[q * 4] = DataUtils.toHalfFloat(hi);
-      next[q * 4 + 1] = DataUtils.toHalfFloat(s.top[q]! - hi * HIGH_M);
-      next[q * 4 + 2] = DataUtils.toHalfFloat(s.off[q]! / HIGH_M);
+      next[q * 4] = toHalf(hi);
+      next[q * 4 + 1] = toHalf(s.top[q]! - hi * HIGH_M);
+      next[q * 4 + 2] = toHalf(s.off[q]! / HIGH_M);
       if (q % n === n - 1) yield;
     }
     half.set(next);
