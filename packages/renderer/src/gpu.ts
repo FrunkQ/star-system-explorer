@@ -6,7 +6,7 @@ import { HEAT_COUNTS } from "../../ui-contract/src/index.ts";
 import { limbSegments } from "./limb.ts";
 import type { StageLight } from "./lights.ts";
 import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, FrontSide, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, type Object3D, OrthographicCamera, PerspectiveCamera, PointLight, Points, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
-import { dotPx, dotSprite, ribbon, setDots } from "./screen-dots.ts";
+import { dotAngle, dotPx, dotSprite, ribbon, setDots } from "./screen-dots.ts";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointsNodeMaterial, SpriteNodeMaterial } from "three/webgpu";
 import { attribute, clamp, dot, float, fwidth, length, max, normalize, normalView, positionView, texture as textureNode, sRGBTransferEOTF, uniform, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
@@ -1155,7 +1155,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         // One drawn pixel's angle: drawn smaller than the view (the tier's render scale), each spans more sky.
         // Drawn at more pixels a point of the page, a star stays that point across and as bright.
         starMat.size = dot_px;
-        const pixel = (o.fovY / Math.max(1, o.height) / Math.max(0.25, Math.min(1, o.finish?.render_scale ?? 1))) * dot_px;
+        const pixel = dotAngle(o.fovY / Math.max(1, o.height), o.ratio ?? 1, Math.max(0.25, Math.min(1, o.finish?.render_scale ?? 1)));
         const k = (Math.PI / (pixel * pixel)) * (o.stars.gain ?? 1);
         const sig = `${o.stars.key}|${k}|${o.stars.version ?? ""}`;
         if (sig !== starSig) {
