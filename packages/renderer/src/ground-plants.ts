@@ -23,7 +23,7 @@ export type Storey = keyof typeof SALT;
 export const PLANT_REACH = {
   ultra: { shape_m: 110, card_m: 2000, tuft_m: 34, bush_m: 220, shapes: 1400, cards: 40000, tufts: 9000 },
   high: { shape_m: 60, card_m: 1200, tuft_m: 20, bush_m: 120, shapes: 500, cards: 14000, tufts: 3200 },
-  light: { shape_m: 0, card_m: 600, tuft_m: 0, bush_m: 0, shapes: 0, cards: 300, tufts: 0 },
+  light: { shape_m: 0, card_m: 600, tuft_m: 0, bush_m: 0, shapes: 0, cards: 800, tufts: 0 },
   basic: { shape_m: 0, card_m: 0, tuft_m: 0, bush_m: 0, shapes: 0, cards: 0, tufts: 0 },
 } as const;
 export type PlantReach = { readonly [K in keyof (typeof PLANT_REACH)["ultra"]]: number };
