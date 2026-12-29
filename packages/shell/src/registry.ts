@@ -29,5 +29,6 @@ import { SYSTEM_EDIT_VIEWS } from "./screens.system-edit.ts";
 import { BUILDER_VIEWS } from "./screens.builder.ts";
 import { ATLAS_VIEWS } from "./atlas/screens.atlas.ts";
 import { ROLLCALL_VIEWS } from "./rollcall/screens.rollcall.svelte.ts";
+import { SCENARIO_VIEWS } from "./scenarios/screens.scenarios.svelte.ts";
 
-export const REGISTRY: readonly ViewModule[] = [systemChart, bodyCard, cutaway, body, compare, biosphere, timeRuler, flowEditor, physicsDraft, packStack, screenComposer, dataViews, symbols, styles, reference, ...MORE_VIEWS, ...GAME_VIEWS, ...RENDER_VIEWS, ...RUN_VIEWS, ...ATLAS_VIEWS, ...ROLLCALL_VIEWS, ...POSTCARD_VIEWS, ...EXOTIC_VIEWS, ...FORMATION_VIEWS, ...SMALL_VIEWS, ...BLEND_VIEWS, ...SYSTEM_EDIT_VIEWS, ...BUILDER_VIEWS];
+export const REGISTRY: readonly ViewModule[] = [systemChart, bodyCard, cutaway, body, compare, biosphere, timeRuler, flowEditor, physicsDraft, packStack, screenComposer, dataViews, symbols, styles, reference, ...MORE_VIEWS, ...GAME_VIEWS, ...RENDER_VIEWS, ...RUN_VIEWS, ...ATLAS_VIEWS, ...ROLLCALL_VIEWS, ...SCENARIO_VIEWS, ...POSTCARD_VIEWS, ...EXOTIC_VIEWS, ...FORMATION_VIEWS, ...SMALL_VIEWS, ...BLEND_VIEWS, ...SYSTEM_EDIT_VIEWS, ...BUILDER_VIEWS];

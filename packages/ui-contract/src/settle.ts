@@ -402,12 +402,22 @@ export function warmOrder(items: readonly WarmItem[]): WarmItem[] {
  * it held, none from app code. Returns the release (calling it twice lets go once).
  */
 let liveHolds = 0;
+let freed: (() => void)[] = [];
 export function holdBackground(): () => void {
   liveHolds++;
   let held = true;
   return () => {
-    if (held) (held = false), liveHolds--;
+    if (!held) return;
+    held = false;
+    if (--liveHolds > 0) return;
+    const go = freed;
+    freed = [];
+    for (const f of go) f();
   };
+}
+/** Resolves once no live view holds background work back: at once when none does. */
+export async function backgroundFree(): Promise<void> {
+  while (liveHolds > 0) await new Promise<void>((go) => freed.push(go));
 }
 /** Whether a live view holds background work back now (`holdBackground`). */
 export const backgroundHeld = (): boolean => liveHolds > 0;

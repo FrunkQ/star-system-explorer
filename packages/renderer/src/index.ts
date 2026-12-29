@@ -7,6 +7,7 @@ export type { Gpu, GpuDots, GpuHalo, GpuItem, GpuLight, GpuRing, WireDraw, WireS
 export * from "./wire-look.ts";
 export { cloudMeter, cloudNoise, dustOrder, GALAXY_BANDS, GALAXY_CLOUDS, GALAXY_SHAPES, galaxyLightCloud, galaxyLightWords, lightFacePicture, TELESCOPE, telescopeColour } from "./galaxy-light.ts";
 export type { GalaxyBand, GalaxyLightCloud } from "./galaxy-light.ts";
+export { galaxyLightCloudOff } from "./galaxy-light-runner.ts";
 export * from "./torn-marks.ts";
 export { makeDissolve, type Dissolve } from "./dissolve.ts";
 export { turnedBy } from "./turned.ts";
