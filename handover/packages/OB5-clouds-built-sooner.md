@@ -23,4 +23,9 @@
 
 - three.js keeps a function that has a layout from one program to the next, with the first program's names for its textures. A second program then reads a table it never declared. So `simplexRead` is written where it is called.
 
-Times on the RTX 4070 are being taken.
+## Times on the PC (29 December 2026, three runs each way)
+
+- WebGL2 on the RTX 4070: the clouds' first picture takes 3.0 s, where it took 17.2 s (middle values).
+- WebGPU: 0.95 s where it took 6.6 s in the first run, then about 0.6 s and 1.8 s, most likely from the driver's own store. Later frames are 1.6 to 3.5
+  times quicker. Which of the PC's two graphics chips drew these is not certain, but both programs ran on the same one.
+- The pictures: at most 3 of 255 apart, one pixel over 2.
