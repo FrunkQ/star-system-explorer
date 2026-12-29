@@ -148,6 +148,11 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   of its way (`softEnds`, `aimAt`, test seen red).
 - **The zoom not getting ready in the app's own universe** was seen on the PC only. The same build of main without a graphics
   card gets ready and goes in the same universe. See the next section.
+- **Why (29 Dec 2026, from the PC's journey test on 5f9c01f13).** It passes from Chart and stops where the system was open in
+  True: "Zoom in" never came in 4 minutes. In True the system's screen is already reading its sky behind every picture, and
+  the zoom's urgent wish for the same sky waited for that slow read, which moves only while nothing else is asked. Mended
+  with the ships beside each other (`going` in `sky-store.ts`, BS1 and HM1); the test for it here was seen red without it.
+  That this is all of the wait is still to be seen on the PC.
 - **Online check "Start fresh" in Firefox, "socket hang up".** Not the zoom: `scripts/serve.mjs` let an idle connection go
   after six seconds, and the test's own read (`route.fetch`) could take it up in that moment. 54 of 1,200 reads timed to it
   failed; none do now that connections are kept open.
@@ -161,8 +166,6 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   cell, `web::Cache`), the date behind a time (`scale_of_time` starts from Newton and keeps the full halving's last bit),
   the slowing worked out twice a pass (`supply.rs`), and typical galaxies of sizes nobody asked about (`Estimates::later`).
 - Half of what is left is the growth of each halo by its laws (`Supply::with_tide`, about 17 s), then the typical galaxies.
-- Open: on the PC the zoom was not ready after 10 minutes, more than this question alone explains. Its browser run times
-  every question.
 
 ## The galaxy's north (core lane)
 
