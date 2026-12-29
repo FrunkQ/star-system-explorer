@@ -148,7 +148,8 @@ tube with beads, its torn sheet had a bright outline, and small companions were 
 - Written for any pair. Filmed in the cloud on three: `u:g3/cell:0.1.-1/halo:1` 11.95 to 12.85 (four arms, companion 0.7),
   `u:a1/cell:-1.1.-1/halo:0` 13.15 to 13.75 (two arms) and `u:h3/cell:-1.-1.0/halo:3` 10.0 to 10.75 (five arms, both discs
   pulled). Sheets in `sse4/handover-screens/GE3b-screens/`. Galaxies' pasts moved with PR 1389 and will again, so look a pair
-  up afresh before filming: the older addresses above no longer collide as told.
+  up afresh before filming: the older addresses above no longer collide as told. They moved again by 29 Dec (main 711b61f0c):
+  g3 0.1.-1/1 now merges at 11.86 and a1 -1.1.-1/0 at 12.99.
 - A torn outer disc of old stars is smooth and grey: it had few arms and little dust to take with it.
 - What reads as a blue and red fade at a merger is the companion's gas, which the kernel hands over all at once when it
   merges. The galaxy growth work owns that.

@@ -1865,6 +1865,17 @@ pub(crate) fn frost_over(ground: f64, shown: f64, ice_albedo: f64, whole: bool) 
     }
 }
 
+/// What [`Layers::lies`] finds on a place.
+pub(crate) struct Lies {
+    pub cover: u8,
+    /// Share of the ground lying snow or frost hides, and what it reflects.
+    snow: f64,
+    ice_albedo: f64,
+    wet: f64,
+    /// Latitude and longitude, degrees.
+    ll: (f64, f64),
+}
+
 impl Layers {
     /// The plate-cell deposit code at a direction (the plate grid's `cell_at`).
     fn cell_code(&self, v: [f64; 3]) -> u8 {
@@ -2116,22 +2127,18 @@ impl Layers {
         (cov, wet, dust)
     }
 
-    /// Cover, wetness, deposit, structure, albedo and colour of one sample.
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn sample(
+    /// What lies on a place: the cover, and what the rest of [`Layers::sample`]
+    /// goes on from.
+    // plumbing: `sample`'s own first half, asked alone by a reader of covers.
+    pub(crate) fn lies(
         &self,
-        streaks: &crate::streaks::StreakLaws,
         t: &TileLayer,
         near: (&TileLayerBlocks, usize, usize),
         v: [f64; 3],
         h: f64,
-        material: u8,
-        cover: u8,
-        albedo: f64,
-        rk: f64,
+        (material, cover): (u8, u8),
         year_phase: Option<f64>,
-        marks: crate::streaks::WindMarks,
-    ) -> SampleLayer {
+    ) -> Lies {
         let mut cov = cover;
         let mut snow = 0.0f64;
         let mut ice_albedo = self.ice_albedo;
@@ -2193,7 +2200,6 @@ impl Layers {
                 cov = 4;
             }
         }
-        debug_assert!(t.flood_caps.iter().all(|c| c.rk == rk));
         // GA2: only the places that can hold a sample of this block, in the
         // tile's order (the last flood that holds wins, the first deposit or
         // built place that holds wins, as before).
@@ -2204,6 +2210,41 @@ impl Layers {
                 cov = f.cover;
             }
         }
+        Lies {
+            cover: cov,
+            snow,
+            ice_albedo,
+            wet,
+            ll,
+        }
+    }
+
+    /// Cover, wetness, deposit, structure, albedo and colour of one sample.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn sample(
+        &self,
+        streaks: &crate::streaks::StreakLaws,
+        t: &TileLayer,
+        near: (&TileLayerBlocks, usize, usize),
+        v: [f64; 3],
+        h: f64,
+        material: u8,
+        cover: u8,
+        albedo: f64,
+        rk: f64,
+        year_phase: Option<f64>,
+        marks: crate::streaks::WindMarks,
+    ) -> SampleLayer {
+        let Lies {
+            cover: cov,
+            mut snow,
+            ice_albedo,
+            wet,
+            ll,
+        } = self.lies(t, near, v, h, (material, cover), year_phase);
+        debug_assert!(t.flood_caps.iter().all(|c| c.rk == rk));
+        let grid = |g: &[u8]| (!g.is_empty()).then(|| self.grid_at_deg(g, ll));
+        let (blocks, gi, gj) = near;
         let mut deposit = 0u8;
         for &k in blocks.deposits.at(gi, gj) {
             let (dp, cap) = (&t.deposits[k as usize], &t.deposit_caps[k as usize]);

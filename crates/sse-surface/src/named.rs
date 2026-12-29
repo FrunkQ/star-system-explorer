@@ -356,12 +356,13 @@ impl Globe {
         for f in 0..6u8 {
             for ty in 0..tiles {
                 for tx in 0..tiles {
-                    let t = atlas.build(TileKey::new(f, level, tx as u32, ty as u32).expect("key"));
+                    let key = TileKey::new(f, level, tx as u32, ty as u32).expect("key");
+                    let (elevation_dm, covers) = atlas.build_covers(key);
                     for j in 0..s {
                         for i in 0..s {
                             let c = f as usize * n * n + (ty * s + j) * n + tx * s + i;
-                            height_m[c] = t.elevation_dm[j * s + i] as f64 / 10.0;
-                            cover[c] = t.cover[j * s + i];
+                            height_m[c] = elevation_dm[j * s + i] as f64 / 10.0;
+                            cover[c] = covers[j * s + i];
                         }
                     }
                 }

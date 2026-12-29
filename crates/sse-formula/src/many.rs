@@ -4,6 +4,10 @@
 //! Each place gets the same operations in the same order as
 //! [`crate::compiled`], so the same bits (`many_matches_one_at_a_time`).
 //!
+//! A line all of whose letters are one number for the whole list (the date, a
+//! setting) is worked out once and handed to every place, and so is such a
+//! part of a line (`shared`).
+//!
 //! A choice works out the side its places take, or both where they differ,
 //! and each place keeps its own side's answer.
 //!
@@ -29,12 +33,18 @@ struct Ctx<'a> {
     lines: &'a [Step],
     memo: &'a mut [Column],
     done: u64,
+    /// How many places there are, while `n` is the one of a shared step.
+    all: usize,
+    /// A bit for each letter that is one number for the whole list.
+    same: u64,
 }
 
-/// A formula of one answer, for many places at once.
+/// A formula's first answer, for many places at once.
 pub struct Many {
     lines: Vec<Step>,
-    output: usize,
+    /// The line of the answer asked for, then those of any others: all are
+    /// worked out, for a refusal in one is the formula's.
+    outputs: Vec<usize>,
     letters: usize,
 }
 
@@ -47,41 +57,60 @@ impl std::fmt::Debug for Many {
 }
 
 impl Many {
-    pub fn new(p: &Parsed) -> Option<Many> {
-        if p.lines.len() > COLUMNS || p.inputs.len() > COLUMNS || p.outputs.len() != 1 {
+    /// `first`: which of the formula's answers is wanted.
+    pub fn new(p: &Parsed, first: usize) -> Option<Many> {
+        if p.lines.len() > COLUMNS || p.inputs.len() > COLUMNS {
             return None;
         }
-        let lines = p
-            .lines
-            .iter()
-            .map(|(_, root, _)| step(&p.exprs, *root))
-            .collect::<Option<Vec<_>>>()?;
+        let mut reads: Vec<u64> = vec![];
+        let mut lines = vec![];
+        for (_, root, _) in &p.lines {
+            let ex = Tree {
+                ex: &p.exprs,
+                lines: &reads,
+            };
+            lines.push(step(&ex, *root)?);
+            let these = ex.reads(*root);
+            reads.push(these);
+        }
+        let of = |o: usize| p.lines.iter().position(|(_, _, x)| *x == Some(o));
+        let mut outputs = vec![of(first)?];
+        for o in (0..p.outputs.len()).filter(|o| *o != first) {
+            outputs.push(of(o)?);
+        }
         Some(Many {
             lines,
-            output: p.lines.iter().position(|(_, _, o)| *o == Some(0))?,
+            outputs,
             letters: p.inputs.len(),
         })
     }
 
     /// The answer at each place, into `out`; `letter(k, column)` fills
-    /// letter `k` for the places from `at` on. None where any place fails.
-    pub fn run(&self, out: &mut [f64], letter: impl Fn(usize, usize, &mut [f64])) -> Option<()> {
+    /// letter `k` for the places from `at` on, and `same` has a bit for each
+    /// letter that is one number for them all. None where any place fails.
+    pub fn run(
+        &self,
+        out: &mut [f64],
+        same: u64,
+        letter: impl Fn(usize, usize, &mut [f64]),
+    ) -> Option<()> {
         // A short formula clears only a few columns (each place is written
         // before it is read, so the size changes no answer).
         const FEW: usize = 6;
         if self.letters <= FEW && self.lines.len() <= FEW {
             let (mut x, mut memo) = ([[0.0; BATCH]; FEW], [[0.0; BATCH]; FEW]);
-            return self.run_in(out, letter, &mut x, &mut memo);
+            return self.run_in(out, same, letter, &mut x, &mut memo);
         }
         let mut x = [[0.0; BATCH]; COLUMNS];
         let mut memo = [[0.0; BATCH]; COLUMNS];
-        self.run_in(out, letter, &mut x, &mut memo)
+        self.run_in(out, same, letter, &mut x, &mut memo)
     }
 
     /// [`Many::run`] with room for the letters and the lines.
     fn run_in(
         &self,
         out: &mut [f64],
+        same: u64,
         letter: impl Fn(usize, usize, &mut [f64]),
         x: &mut [Column],
         memo: &mut [Column],
@@ -98,9 +127,13 @@ impl Many {
                 lines: &self.lines,
                 memo,
                 done: 0,
+                all: n,
+                same,
             };
-            line(self.output, &mut c, &mut answer)?;
-            out.copy_from_slice(&answer[..n]);
+            for k in &self.outputs {
+                line(*k, &mut c, &mut answer)?;
+            }
+            out.copy_from_slice(&c.memo[self.outputs[0]][..n]);
         }
         Some(())
     }
@@ -108,9 +141,15 @@ impl Many {
 
 fn line(k: usize, c: &mut Ctx<'_>, out: &mut Column) -> Option<()> {
     if c.done & (1u64 << k) == 0 {
-        let lines = c.lines;
+        // Kept for every place, though a shared step asked for one: all this
+        // line reads is then shared too, so it gives one number.
+        let (lines, n) = (c.lines, c.n);
         lines[k](c, out)?;
-        c.memo[k][..c.n].copy_from_slice(&out[..c.n]);
+        if n < c.all {
+            let one = out[0];
+            out[n..c.all].fill(one);
+        }
+        c.memo[k][..c.all].copy_from_slice(&out[..c.all]);
         c.done |= 1u64 << k;
     } else {
         out[..c.n].copy_from_slice(&c.memo[k][..c.n]);
@@ -128,8 +167,54 @@ fn both(out: &mut [f64], b: &[f64], f: impl Fn(f64, f64) -> f64) -> Option<()> {
     fine.then_some(())
 }
 
-fn step(ex: &[Expr], e: usize) -> Option<Step> {
-    Some(match &ex[e] {
+/// The formula's steps, and the letters each line so far reads.
+struct Tree<'a> {
+    ex: &'a [Expr],
+    lines: &'a [u64],
+}
+
+impl Tree<'_> {
+    /// A bit for each letter a step reads, through any lines it reads.
+    fn reads(&self, e: usize) -> u64 {
+        match &self.ex[e] {
+            Expr::Input(i) => 1u64 << i,
+            // A line reads only lines before it.
+            Expr::Line(k) => self.lines.get(*k).copied().unwrap_or(u64::MAX),
+            Expr::Neg(a) | Expr::Not(a) => self.reads(*a),
+            Expr::Bin(_, a, b) | Expr::Cmp(_, a, b) | Expr::And(a, b) | Expr::Or(a, b) => {
+                self.reads(*a) | self.reads(*b)
+            }
+            Expr::Call(_, args) => args.iter().fold(0, |r, a| r | self.reads(*a)),
+            Expr::If(t, a, b) => self.reads(*t) | self.reads(*a) | self.reads(*b),
+            Expr::Whole(_) | Expr::Pi => 0,
+        }
+    }
+}
+
+/// A step, worked out once for the whole list where all it reads is one
+/// number for the list.
+fn step(ex: &Tree<'_>, e: usize) -> Option<Step> {
+    let each = each_step(ex, e)?;
+    if !matches!(ex.ex[e], Expr::Bin(..) | Expr::Call(..) | Expr::If(..)) {
+        return Some(each);
+    }
+    let reads = ex.reads(e);
+    Some(Box::new(move |c, out| {
+        if c.n == 1 || reads & !c.same != 0 {
+            return each(c, out);
+        }
+        let n = core::mem::replace(&mut c.n, 1);
+        let done = each(c, out);
+        c.n = n;
+        done?;
+        let one = out[0];
+        out[1..n].fill(one);
+        Some(())
+    }))
+}
+
+fn each_step(ex: &Tree<'_>, e: usize) -> Option<Step> {
+    Some(match &ex.ex[e] {
         Expr::Whole(n) => {
             let v = f64::from(*n);
             Box::new(move |c, out| {
@@ -249,8 +334,8 @@ fn step(ex: &[Expr], e: usize) -> Option<Step> {
 
 /// A yes or no at every place. The second test of an `and` (an `or`) is
 /// worked out only where some place's first leaves it open.
-fn test(ex: &[Expr], e: usize) -> Option<Test> {
-    Some(match &ex[e] {
+fn test(ex: &Tree<'_>, e: usize) -> Option<Test> {
+    Some(match &ex.ex[e] {
         Expr::Cmp(op, a, b) => {
             let (a, b, op) = (step(ex, *a)?, step(ex, *b)?, *op);
             Box::new(move |c, yes| {

@@ -139,6 +139,12 @@ export type ClipmapTier = keyof typeof CLIPMAP_TIERS;
  * basic tier and phones, where rocks are bumps in the ground only: design 7).
  */
 export const GROUND_MARCH = { ultra: { sun: 14, sky: 4, rocks: 12000, plants: PLANT_REACH.ultra }, high: { sun: 9, sky: 3, rocks: 6000, plants: PLANT_REACH.high }, basic: { sun: 6, sky: 0, rocks: 0, plants: PLANT_REACH.basic } } as const;
+const LIGHT_MARCH = { ...GROUND_MARCH.basic, plants: PLANT_REACH.light } as const;
+
+/** The work for a tier on this device: Light keeps a few trees, but not on a phone, which draws plants as colour and carpet only (Alex, 27 Dec 2026). */
+export function groundMarch(tier: ClipmapTier, phone: boolean): (typeof GROUND_MARCH)[ClipmapTier] | typeof LIGHT_MARCH {
+  return tier === "basic" && !phone ? LIGHT_MARCH : GROUND_MARCH[tier];
+}
 
 /** The tier for a TrueRun plan tier ("gpu-ultra", "gpu-high", "gpu-basic", "still"). */
 export function clipmapTier(planTier: string): ClipmapTier {

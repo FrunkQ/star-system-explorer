@@ -307,11 +307,23 @@ pub enum Climate {
         albedo: f64,
         /// Myr after the star's birth that the world formed.
         formed_myr: f64,
+        /// How bright its star is stated to be, over what its life line gives
+        /// at the date it was stated: 1 for a star with its line's own light.
+        #[serde(default = "own_light", skip_serializing_if = "is_own_light")]
+        brightness: f64,
         /// B1b: every other luminous body lighting this world (companion
         /// stars, a glowing host giant), each with its own life line.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         others: Vec<OtherLight>,
     },
+}
+
+fn own_light() -> f64 {
+    1.0
+}
+
+fn is_own_light(x: &f64) -> bool {
+    *x == 1.0
 }
 
 /// The host star a measured temperature was measured under.
@@ -337,6 +349,9 @@ pub struct OtherLight {
     /// Orbit-averaged distance, AU: √(a_companion² + a_world²) for a world and
     /// a companion on unrelated circular orbits (the mean of d²).
     pub d_au: f64,
+    /// As [`Climate::Star`]'s: how bright it is stated to be, over its life line's own.
+    #[serde(default = "own_light", skip_serializing_if = "is_own_light")]
+    pub brightness: f64,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -528,6 +543,17 @@ impl Body {
         let sea = (self.oceans > 0.0).then(|| self.sea_liquid.as_deref().unwrap_or("h2o"));
         sse_air::ground_k(bare_k, pa, gravity, &self.air, sea, boils_in)
             .unwrap_or_else(|_| sse_physics::warmth::under_air_k(bare_k, pa))
+    }
+
+    /// The infrared optical depth its air amounts to: the one grey air that
+    /// keeps the ground as warm as [`Self::under_its_air_k`] says.
+    pub fn infrared_depth(&self, bare_k: f64, light_w_m2: f64) -> f64 {
+        let by_weight = sse_physics::warmth::optical_depth(self.pressure_bar * 1e5);
+        if self.air.is_empty() || self.deep_envelope || by_weight <= 0.0 || bare_k <= 0.0 {
+            return by_weight;
+        }
+        sse_physics::warmth::depth_for_k(bare_k, self.under_its_air_k(bare_k, light_w_m2))
+            .unwrap_or(by_weight)
     }
 }
 
@@ -953,14 +979,15 @@ impl Ctx<'_> {
                 a_au,
                 albedo,
                 formed_myr,
+                brightness,
                 others,
                 ..
             } => {
                 let fits = self.fits.as_ref().expect("fits for a star climate");
                 let age = formed_myr + t_gyr * 1000.0;
-                let mut stars = vec![(life.state_at(fits, age).luminosity, *a_au)];
+                let mut stars = vec![(brightness * life.state_at(fits, age).luminosity, *a_au)];
                 for o in others {
-                    stars.push((o.life.state_at(fits, age).luminosity, o.d_au));
+                    stars.push((o.brightness * o.life.state_at(fits, age).luminosity, o.d_au));
                 }
                 // BE6: the bare temperature from the block in force.
                 let light = crate::starlight::stars_w_m2(&stars);

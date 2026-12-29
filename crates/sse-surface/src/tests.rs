@@ -275,6 +275,7 @@ fn companion_light_warms_a_world() {
         a_au: 1.0,
         albedo: 0.3,
         formed_myr: 50.0,
+        brightness: 1.0,
         others: vec![],
     };
     let alone = envelope(&s, &b).t_surface_now_k;
@@ -284,6 +285,7 @@ fn companion_light_warms_a_world() {
         others.push(OtherLight {
             life: Box::new(sun),
             d_au: 1.0,
+            brightness: 1.0,
         });
     }
     let twin = envelope(&s, &b).t_surface_now_k;
@@ -481,6 +483,7 @@ fn thin_envelope_world() -> Body {
         a_au: 1.0,
         albedo: 0.3,
         formed_myr: 30.0,
+        brightness: 1.0,
         others: vec![],
     };
     b.deep_envelope = true;

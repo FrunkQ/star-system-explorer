@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "hail-mary" / "pack.json"
 CARDS = OUT.parent / "postcards.json"  # made by scripts/build-hail-mary-postcards.mjs
 NS = "fan.hail-mary"
-VERSION = "0.2.3"
+VERSION = "0.2.5"
 
 G = 6.6743e-11
 G0 = 9.80665
@@ -58,12 +58,14 @@ def ours(v, unit, note):
     return val(v, unit, "pack-choice", note, "authored")
 
 
-def star(sid, name, host, mass, radius, teff, lum, src, extra=None):
+def star(sid, name, host, mass, radius, teff, lum, src, extra=None, light=None):
+    """`light`: where the radius, temperature and light were measured, if not where the mass was."""
+    light = light or src
     values = {
         "body.mass": real(round(mass * SUN_KG, -25), "kg", src, f"{mass} solar masses"),
-        "body.radius": real(round(radius * SUN_M, -3), "m", src, f"{radius} solar radii"),
-        "star.effective_temperature": real(float(teff), "K", src),
-        "star.luminosity": real(float(f"{lum * SUN_W:.4g}"), "W", src, f"{lum} solar luminosities"),
+        "body.radius": real(round(radius * SUN_M, -3), "m", light, f"{radius} solar radii"),
+        "star.effective_temperature": real(float(teff), "K", light),
+        "star.luminosity": real(float(f"{lum * SUN_W:.4g}"), "W", light, f"{lum} solar luminosities"),
     }
     values.update(extra or {})
     return {"id": sid, "name": name, "kind": "star", "host": host, "values": values}
@@ -132,7 +134,10 @@ SOURCES = [
      "text": "MacGregor, M. A. et al. 2016, ApJ 828, 113: ALMA's picture of Tau Ceti's belt of debris, from about 6 to 52 au. "
              "Its inner edge is known only to within several au."},
     {"id": "teixeira2009", "status": "unread", "doi": "10.1051/0004-6361:200810746",
-     "text": "Teixeira, T. C. et al. 2009, A&A 494, 237: solar-like oscillations in Tau Ceti (mass, radius)."},
+     "text": "Teixeira, T. C. et al. 2009, A&A 494, 237: solar-like oscillations in Tau Ceti (its mass)."},
+    {"id": "rains2020", "status": "read", "doi": "10.1093/mnras/staa282",
+     "text": "Rains, A. D. et al. 2020, MNRAS 493, 2377: the widths of 16 stars measured with the VLTI; the radius, "
+             "temperature and light of Tau Ceti and 40 Eridani A are in table 4."},
     {"id": "ma2018", "status": "unread", "doi": "10.1093/mnras/sty1933",
      "text": "Ma, B. et al. 2018, MNRAS 480, 2411: the claimed planet of 40 Eridani A (8.47 Earths, 42.38 days) and its "
              "star. Later work has shown the signal to be the star's own."},
@@ -191,8 +196,8 @@ def tau_ceti():
                  "was once claimed (Tau Ceti e), with the three other claimed worlds, the belt of debris that ALMA has "
                  "pictured, and one ice giant of ours at the belt's inner edge.",
         "bodies": [
-            star("tau-ceti", "Tau Ceti", None, 0.783, 0.793, 5344, 0.488, "teixeira2009", age(5.8) | seen(
-                26.0170, -15.9375, 273.8097, -1721.728, 854.963, -16.68, "give or take 0.17; 11.91 light years")),
+            star("tau-ceti", "Tau Ceti", None, 0.783, 0.796, 5347, 0.47, "teixeira2009", age(5.8) | seen(
+                26.0170, -15.9375, 273.8097, -1721.728, 854.963, -16.68, "give or take 0.17; 11.91 light years"), light="rains2020"),
             rock("tau-ceti-g", "Tau Ceti g", "tau-ceti", 1.75, 0.133, 0.06, "feng2017", "", {
                 "body.rotation_period": ours(20.00 * DAY, "s", "one face always to the star, as tides leave a world this close"),
                 "body.obliquity": ours(0.0, "deg", "tides stand it upright"),
@@ -239,7 +244,7 @@ def tau_ceti():
         "regions": [{"id": "debris-disc", "name": "Debris disc", "host": "tau-ceti", "inner_m": 6.2 * AU, "outer_m": 52.0 * AU,
                      "src": "macgregor2016", "grade": "measured",
                      "note": "6.2 to 52 au; the inner edge could be anywhere from 1.6 to 16 au. Some ten times the Kuiper belt's dust"}],
-        "sources": [s for s in SOURCES if s["id"] in ("weir2021", "pack-choice", "feng2017", "teixeira2009", "mamajek2008", "gaia-wikipedia", "macgregor2016")],
+        "sources": [s for s in SOURCES if s["id"] in ("weir2021", "pack-choice", "feng2017", "teixeira2009", "rains2020", "mamajek2008", "gaia-wikipedia", "macgregor2016")],
     }
 
 
@@ -256,8 +261,8 @@ def eridani():
                  "was once claimed. A heavy world under thick hot ammonia, dark at the ground. Threeworld, where this star's Astrophage goes "
                  "to breed, is the book's; the second and fourth planets are ours.",
         "bodies": [
-            star("40-eridani-a", "40 Eridani A", None, 0.78, 0.812, 5072, 0.457, "ma2018", age(5.6) | seen(
-                63.8180, -7.6529, 199.6080, -2240.085, -3421.809, -42.47, "give or take 0.12; 16.34 light years")),
+            star("40-eridani-a", "40 Eridani A", None, 0.78, 0.804, 5126, 0.40, "ma2018", age(5.6) | seen(
+                63.8180, -7.6529, 199.6080, -2240.085, -3421.809, -42.47, "give or take 0.12; 16.34 light years"), light="rains2020"),
             {"id": "erid", "name": "Erid", "kind": "planet", "host": "40-eridani-a", "values": {
                 "body.mass": real(float(f"{ERID_KG:.4g}"), "kg", "ma2018", "8.47 Earth masses"),
                 "body.radius": ours(round(ERID_M, -3), "m", "the size that gives the book's gravity, a little over twice Earth's, at this mass"),
@@ -307,7 +312,7 @@ def eridani():
             }),
         ],
         "regions": [],
-        "sources": [s for s in SOURCES if s["id"] in ("weir2021", "pack-choice", "ma2018", "bond2017", "mamajek2008", "gaia-wikipedia")],
+        "sources": [s for s in SOURCES if s["id"] in ("weir2021", "pack-choice", "ma2018", "rains2020", "bond2017", "mamajek2008", "gaia-wikipedia")],
     }
 
 

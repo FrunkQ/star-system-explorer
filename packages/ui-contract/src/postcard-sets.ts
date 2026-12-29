@@ -24,6 +24,29 @@ export interface PostcardSet {
   cards: Postcard[];
   /** Kept for the campaign that holds the pack's own world: that system as the pack names it (its flight logs' name). */
   here?: string;
+  /** Its cards are one story in order, so each says how long after the last it is (Alex, 28 Dec 2026). */
+  story?: true;
+}
+
+/** The least worth saying between two cards of a story, seconds: an hour. */
+const LATER_FROM_S = 3600;
+
+/**
+ * How long after the last dated card before it each card of a story is, seconds, by its id: read from the cards' own
+ * dates on the universe's one clock, never written by hand. None for a set that tells no story, for a card with no
+ * date, and where less than an hour passed or the story steps back.
+ */
+export function laterThan(set: PostcardSet): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!set.story) return out;
+  let last: number | undefined;
+  for (const c of set.cards) {
+    const at = c.bookmark.at_s;
+    if (at === undefined) continue;
+    if (last !== undefined && at - last >= LATER_FROM_S) out.set(c.id, at - last);
+    last = at;
+  }
+  return out;
 }
 
 /** Where a campaign holds a pack's own world: the system, and its star's birth second (a card's date is its age). */
@@ -67,7 +90,7 @@ export function postcardSetsOn(packs: readonly PackDoc[]): { sets: PostcardSet[]
       continue;
     }
     for (const s of raw) {
-      const o = (s ?? {}) as { schema?: unknown; id?: unknown; title?: unknown; cards?: unknown; here?: unknown };
+      const o = (s ?? {}) as { schema?: unknown; id?: unknown; title?: unknown; cards?: unknown; here?: unknown; story?: unknown };
       if (o.schema !== POSTCARD_SET_SCHEMA || typeof o.id !== "string" || !o.id || !Array.isArray(o.cards)) {
         problems.push(`${p.id}: a postcard set needs schema ${POSTCARD_SET_SCHEMA}, an id and a list of cards`);
         continue;
@@ -78,7 +101,7 @@ export function postcardSetsOn(packs: readonly PackDoc[]): { sets: PostcardSet[]
         if (r.ok) cards.push(r.postcard);
         else problems.push(`${p.id}/${o.id}: ${r.why}`);
       }
-      const set: PostcardSet = { id: o.id, title: typeof o.title === "string" && o.title.trim() ? o.title.trim() : o.id, pack: p.id, cards, ...(typeof o.here === "string" && o.here ? { here: o.here } : {}) };
+      const set: PostcardSet = { id: o.id, title: typeof o.title === "string" && o.title.trim() ? o.title.trim() : o.id, pack: p.id, cards, ...(typeof o.here === "string" && o.here ? { here: o.here } : {}), ...(o.story === true ? { story: true as const } : {}) };
       const at = sets.findIndex((x) => x.id === set.id);
       if (at >= 0) sets.splice(at, 1);
       sets.push(set);

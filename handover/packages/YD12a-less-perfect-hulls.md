@@ -64,6 +64,18 @@ surface is laid out, and three things laid a flat face out in pieces:
 All pack designs were then searched for corners whose light disagrees with their facet: what is left is softly turned shoulders on
 lathe work, and the inside skins of open shells, drawn from both sides.
 
+## Close up on the RTX 4070 (28 Dec, main at a2416693)
+
+The toothed shadow edge is gone and portholes look into rooms. Two faults showed close to the hull, and are mended:
+- joints in the rooms behind cockpit glass trembled. The way a room runs was worked out from a pixel's neighbours, whose step close up
+  is hardly more than rounding. A pane now carries it, as its `tangent` (`paneUVs`), and joints are as soft as a pixel;
+- a hull sloping toward the eye cut a lamp's glow flat. A lamp now knows the way its hull faces (`out`), and its glow stands as far off
+  as that slope needs (`clearOf`). A glow half behind the hull's own edge is right: its lamp is past the edge.
+
+Timed again in rounds taken in turn, card at full power: 89a8b301, this with all since, and this without the tent filter. A hull filling
+the view, ms: 1080p 1.8 to 2.6, now 2.3 to 3.0; 4K 6.9 to 10.1, now 8.0 to 10.8. The filter is about 0.5 at 4K at most and nothing to
+measure at 1080p. The rest came with the other ship work joined in PR 1397 or since; which part of it was not looked for.
+
 ## Owed
 
-- The PC timed again with the rooms and the wider shadow filter; none of round 2's fixes has been seen on a real card.
+Nothing. Left as they are: tank fittings that look printed on, and a cockpit's panes whose rooms do not meet at the fold.

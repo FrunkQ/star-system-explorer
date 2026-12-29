@@ -4,6 +4,7 @@
   derived values are read-only and open the kernel's explanation.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, Stamp, ageWords, opensFrom, starsOf } from "../../../chart-grammar/src/index.ts";
@@ -18,6 +19,7 @@
   import type { BuildRecipe } from "../../../renderer/src/index.ts";
   import { stateWay, type PlayerSubject, type ShipState } from "../../../ui-contract/src/index.ts";
   import BodyPicture from "../../body/src/BodyPicture.svelte";
+  import { onTrue, readRoughWorld, trueRough, trueSurfaces } from "../../body/src/true-store.ts";
   import { STAR_CONTROLS, starLightOf } from "../../body/src/controls.ts";
   import { DEFAULT_VIEW, viewOptions } from "../../../ui-contract/src/index.ts";
   import Handles from "../../editing/src/Handles.svelte";
@@ -35,6 +37,23 @@
   const farShip = $derived(subject || shipNow ? null : (ctx.ships?.()?.now.elsewhere.find((x) => x.construct === ws.selection && x.near) ?? null));
   /** UR8: see it where it is, beside the world it circles. */
   const beside = $derived((shipNow?.near || shipNow?.aloft) && ctx.goBeside ? () => ctx.goBeside!(shipNow!.construct) : undefined);
+  // The world it is over is the next thing seen: its quick face is read while this card is open, as a world's own card
+  // reads its own (BodyPicture), so going beside the ship does not arrive over a plain grey ball.
+  // (A craft held by another says its carrier in `with` and the world in `near.with`; one bound for the star has no ground.)
+  const under = $derived.by(() => {
+    const at = beside ? (shipNow!.near?.with ?? shipNow!.with) : undefined;
+    return scene.subjects.some((x) => x.address === at && x.orbit && x.kind !== "star" && x.kind !== "belt") ? at! : null;
+  });
+  $effect(() => {
+    if (under) void readRoughWorld(untrack(() => ctx), untrack(() => scene.system), under);
+  });
+  let underSeen = $state(0);
+  $effect(() => (under ? onTrue(`${scene.system}|${under}`, () => underSeen++) : undefined));
+  const underReady = $derived.by(() => {
+    void underSeen;
+    const key = `${scene.system}|${under}`;
+    return trueRough.has(key) || typeof (trueSurfaces.get(key) ?? "") !== "string";
+  });
   const shipFacts = $derived.by(() => {
     const x = shipNow;
     if (!x) return [];
@@ -84,7 +103,10 @@
     const a = craftAt;
     if (!a) return void (craft = null);
     void ctx.session.scene(a.slice(0, a.lastIndexOf("/"))).then((r) => {
-      if (craftAt === a) craft = r.ok ? (r.scene.subjects.find((x) => x.address === a) ?? null) : null;
+      if (craftAt !== a) return;
+      // A read that failed says nothing of it: what is known of the same craft stays until the next one.
+      if (r.ok) craft = r.scene.subjects.find((x) => x.address === a) ?? null;
+      else if (craft?.address !== a) craft = null;
     });
   });
   // The model is opened afresh only when it is another design, or a station on a day it changed: each opening is a
@@ -204,6 +226,9 @@
   };
   const shownOf = (f: SceneFact) => said(f)?.text ?? (curious ? curiousDisplay(f) : f.display);
 
+  // The figure a fact stands beside, in the unit the card shows it in.
+  const besideWords = (f: SceneFact) => f.beside!.says.replace("{now}", shownOf(f)).replace("{other}", shownOf({ ...f, value: f.beside!.value, source: "derived" }));
+
   async function commit(f: SceneFact, text: string): Promise<string | null> {
     if (!subject) return null;
     const p = parseFact(f, text, said(f)?.unitId, host);
@@ -266,9 +291,10 @@
           known={tableKnows && f.field !== "name" ? lineEye : undefined}
           keepKnown={hasException(tableKnows, f.field)}
         />
+        {#if f.beside}<p class="why" role="note" data-beside={f.field}>{besideWords(f)}</p>{/if}
         {#if why === f.field}
           {#if f.why}
-            <Explain session={ctx.session} {depth} why={f.why} label={f.label} onclose={() => (why = null)} onopenflow={ws.mode === "edit" && hasTool(L, "flows") && ctx.session.seat.authority === "gm" ? (node, change) => ws.openFlow(f.why!.flow, { node, ref: { flow: f.why!.flow, inputs: f.why!.inputs }, label: `${subject.label} · ${f.label.toLowerCase()}`, thing: subject.address, ...(change ? { block: ctx.session.flowDoc(f.why!.flow)?.doc.nodes.find((n) => n.id === node)?.atom } : {}) }) : undefined} />
+            <Explain session={ctx.session} {depth} why={f.why} label={f.label} reads={shownOf(f)} onclose={() => (why = null)} onopenflow={ws.mode === "edit" && hasTool(L, "flows") && ctx.session.seat.authority === "gm" ? (node, change) => ws.openFlow(f.why!.flow, { node, ref: { flow: f.why!.flow, inputs: f.why!.inputs, ...(f.why!.world ? { world: f.why!.world } : {}) }, label: `${subject.label} · ${f.label.toLowerCase()}`, thing: subject.address, ...(change ? { block: ctx.session.flowDoc(f.why!.flow)?.doc.nodes.find((n) => n.id === node)?.atom } : {}) }) : undefined} />
           {:else}
             <p class="why" role="note">Why {f.label.toLowerCase()} is {shownOf(f)}: {whyText(f)}</p>
           {/if}
@@ -336,7 +362,7 @@
       <div data-ship-card={shipNow.construct}>
         <p class="prose">{shipNow.words[0]?.toUpperCase()}{shipNow.words.slice(1)}.</p>
         <dl class="ship-facts">
-          {#each shipFacts as f (f.label)}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}
+          {#each shipFacts as f}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}
           {#if light}
             <dt><label for="light-to-{shipNow.construct}">Light delay to</label></dt>
             <dd data-light-delay={light.delay_s} title={light.why}>
@@ -349,7 +375,7 @@
             </dd>
           {/if}
         </dl>
-        {#if beside}<p><button type="button" class="names-open" onclick={beside} data-go-beside>{shipNow?.aloft ? "See it in the air" : "See it in orbit"} ›</button></p>{/if}
+        {#if beside}<p><button type="button" class="names-open" onclick={beside} data-go-beside data-world-read={underReady ? "" : undefined}>{shipNow?.aloft ? "See it in the air" : "See it in orbit"} ›</button></p>{/if}
         {#if craft}
           <div class="craft-rows">
           {#key craft.address}<StateRow session={ctx.session} construct={craft} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} now_s={ws.time?.now_s} tick={ws.revision} bind:standing={craftStanding} bind:design={craftDesign} />{/key}
@@ -364,7 +390,7 @@
         {#if mission}
           <section class="mission" data-mission={shipNow.construct} aria-label="Its mission">
             {#if mission.about}<p class="prose">{mission.about}</p>{/if}
-            <dl class="ship-facts">{#each mission.facts as f (f.label)}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}</dl>
+            <dl class="ship-facts">{#each mission.facts as f}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}</dl>
             {#if mission.link}<p class="note"><a href={mission.link.href} target="_blank" rel="noopener noreferrer">{mission.link.label}</a></p>{/if}
             {#if mission.credit}<p class="note credit">{mission.credit}</p>{/if}
           </section>

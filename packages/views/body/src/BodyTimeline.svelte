@@ -235,9 +235,9 @@
             {#if depth !== "curious"}<dt>Sea level then</dt><dd>{chosen.at.sea === false ? "no sea" : `${Math.round(chosen.at.sea_level_m)} m`}</dd>{/if}
             {#if depth === "engine"}<dt>Cell</dt><dd>{chosen.at.cell}</dd>{/if}
           </dl>
-          {#if chosen.at.why.length}<ul class="because">{#each chosen.at.why as w (w)}<li>{w}</li>{/each}</ul>{/if}
+          {#if chosen.at.why.length}<ul class="because">{#each chosen.at.why as w}<li>{w}</li>{/each}</ul>{/if}
         {:else}
-          {#if chosen.e.why?.length}<ul class="because">{#each chosen.e.why as w (w)}<li>{w}</li>{/each}</ul>{/if}
+          {#if chosen.e.why?.length}<ul class="because">{#each chosen.e.why as w}<li>{w}</li>{/each}</ul>{/if}
         {/if}
       </section>
     {:else if nearest && !playing && Math.abs(nearest.t_myr - lapse.t_myr) < span / BINS}

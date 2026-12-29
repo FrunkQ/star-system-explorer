@@ -1,8 +1,18 @@
 import type { JobSpec } from "../../contracts/src/index.ts";
 
+/**
+ * A kernel as a worker compiled it, and its build id (the hash of the bytes it came from). Handed to another worker, it
+ * is not fetched, hashed or compiled again, and the browser shares the machine code it makes as it runs: WebKit has room
+ * for only so much of that, and slows every kernel several times over once separate copies fill it.
+ */
+export interface CompiledKernel {
+  module: WebAssembly.Module;
+  build: string;
+}
+
 /** Main thread to worker. */
 export type ToWorker =
-  | { kind: "init"; jsUrl: string; wasmBytes?: Uint8Array }
+  | { kind: "init"; jsUrl: string; wasmBytes?: Uint8Array; compiled?: CompiledKernel }
   | { kind: "call"; id: number; request: string; lane?: boolean }
   | { kind: "job"; id: number; job: JobSpec; budget: number }
   | { kind: "cancel"; id: number };
@@ -16,7 +26,7 @@ export type ToWorker =
  * byte segments in order, transferred rather than copied.
  */
 export type FromWorker =
-  | { kind: "ready" }
+  | { kind: "ready"; compiled?: CompiledKernel }
   | { kind: "init_failed"; message: string }
   | { kind: "response"; id: number; response: string; ms?: number; mem?: number; lanes?: ArrayBuffer[] }
   | { kind: "progress"; id: number; done: number; total: number };

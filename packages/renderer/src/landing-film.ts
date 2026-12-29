@@ -78,9 +78,23 @@ export interface FlownPoint {
   z: number;
 }
 
-/** The telemetry ended where the flight ended: the kernel's samples stop short of the touchdown by up to a step. */
+/** An engine lights at once: nothing is drawn of its start, only a step this short so that no two samples share a second. */
+const LIGHTS_S = 0.05;
+
+/**
+ * The telemetry with the engine lit when the kernel says it lit. Its samples can stand ten seconds apart, and between one
+ * with no thrust and the next a straight line would burn a flame for seconds before there is one.
+ */
+function litOnTime(tel: DescentSample[], lit_s: number | undefined): DescentSample[] {
+  const i = tel.findIndex((s) => s.thrust > 0);
+  if (lit_s === undefined || i < 1 || !(tel[i - 1]!.t_s < lit_s && lit_s + LIGHTS_S < tel[i]!.t_s)) return tel;
+  const at = (t_s: number) => telemetryAt(tel, t_s);
+  return [...tel.slice(0, i), { ...at(lit_s), phase: tel[i - 1]!.phase, thrust: 0 }, { ...at(lit_s + LIGHTS_S), thrust: tel[i]!.thrust }, ...tel.slice(i)];
+}
+
+/** The flight's telemetry, its engine lit on time, ended where the flight ended: the kernel's samples stop short of the touchdown by up to a step. */
 export function toTouchdown(d: DescentPlan["descent"]): DescentSample[] {
-  const tel = d.telemetry;
+  const tel = litOnTime(d.telemetry, d.events.find((e) => e.kind === "burn")?.t_s);
   const last = tel[tel.length - 1];
   const end = d.outcome.duration_s;
   if (!last || !(end > last.t_s + 0.05) || !(last.altitude_m > 0)) return tel;

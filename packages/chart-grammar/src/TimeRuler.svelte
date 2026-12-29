@@ -440,14 +440,14 @@
           {#if !compact && bangFits}<div class="ev past" style="left: 0"><span class="evl start">Big Bang</span></div>{/if}
           <div class="ev past" style="left: {pct(0)}"><span class="pin"></span>{#if !compact}<span class="evl row1" class:ends={fraction(0, w.from, w.to) > 0.6} data-born title={span_of?.settled_why}>{born}</span>{/if}</div>
           {#if !compact && !span_of && onuniverse}<div class="ev past" style="left: 100%"><span class="evl ends" data-reading>Working out its life…</span></div>{/if}
-          {#each deathMarks as d (d.label)}
+          {#each deathMarks as d}
             <div class="ev future" style="left: {pct(d.at_yr)}" title={deathWords(d.label, d.at_yr, now)}>
               {#if inView(d.at_yr)}<span class="pin"></span>{/if}
               {#if !compact && d.said}<span class="evl {d.at < 0.2 ? "" : "ends"}" data-death>{deathWords(d.label, d.at_yr, now)}{inView(d.at_yr) ? "" : " ›"}</span>{/if}
             </div>
           {/each}
         {/if}
-        {#each tk as t (t.at)}
+        {#each tk as t}
           <div class="tick" class:major={t.major} style="left: {pct(t.at)}"></div>
           {#if t.label && !compact && t.at > w.from && t.at < w.to}<div class="tl" style="left: {pct(t.at)}" aria-hidden="true">{t.label}</div>{/if}
         {/each}

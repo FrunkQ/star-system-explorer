@@ -24,6 +24,8 @@ export interface PosedShip {
   /** The faces by what covers them. */
   faces: Record<Cover, Uint32Array>;
   bounds: [V3, V3];
+  /** Which vertices are which part's: from one, up to another. */
+  moves: { key: string; from: number; to: number }[];
 }
 
 /** Painted plate, heat tiles, or bare frames, bells and doors, or glass. */
@@ -55,6 +57,8 @@ export interface Livery {
 export interface BellyShip {
   entry: PosedShip;
   landed: PosedShip;
+  /** How its moving parts stand part of the way down (0 in the air, 1 on the ground), carried from where they are when down. */
+  onTheWay(k: number): ReadonlyMap<string, Matrix4>;
   /** The hull with its tiles: what meets the air. */
   hull: [V3, V3];
   /** Its feet's soles when they are down. */
@@ -89,8 +93,10 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
     const crd: number[] = [];
     const plc: number[] = [];
     const bounds: [V3, V3] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+    const moves: PosedShip["moves"] = [];
     const v = new Vector3();
     for (const p of pieces) {
+      const from = pos.length / 3;
       const q = p.part ? by.get(p.part) : undefined;
       const m = q ? moved.get(q.key) : undefined;
       const c = p.tone ? TONES[p.tone] : (paintOf(q?.built.paint) ?? HULL);
@@ -125,8 +131,9 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
         const cover: Cover = shield ? "tiles" : p.tone === "dark" ? "glass" : p.tone || !q?.built.paint ? "frames" : "plate";
         for (const i of b.indices) faces[cover].push(base + i);
       }
+      if (q) moves.push({ key: q.key, from, to: pos.length / 3 });
     }
-    return { ship: { positions: new Float32Array(pos), normals: new Float32Array(nor), colours: new Float32Array(col), hot: new Float32Array(hot), coords: new Float32Array(crd), places: new Float32Array(plc), faces: { plate: new Uint32Array(faces.plate), tiles: new Uint32Array(faces.tiles), frames: new Uint32Array(faces.frames), glass: new Uint32Array(faces.glass) }, bounds }, moved };
+    return { ship: { positions: new Float32Array(pos), normals: new Float32Array(nor), colours: new Float32Array(col), hot: new Float32Array(hot), coords: new Float32Array(crd), places: new Float32Array(plc), faces: { plate: new Uint32Array(faces.plate), tiles: new Uint32Array(faces.tiles), frames: new Uint32Array(faces.frames), glass: new Uint32Array(faces.glass) }, bounds, moves }, moved };
   };
   const down = drawn(states[0] ?? null);
   const up = drawn(states[1] ?? states[0] ?? null);
@@ -145,5 +152,14 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
   const lamps = [...partLamps(placed), ...runningLights(placed, lightsSetting(recipe, placed))].map((l) => ({ ...l, at: carried(l.key, l.at) }));
   const mid = feet.reduce((a, f) => a + f[0] / feet.length, 0);
   const bow: [number, number] = [hi[0] - mid + 0.5, (lo[2] + hi[2]) / 2 - down.ship.bounds[0][2]];
-  return { entry: up.ship, landed: down.ship, hull: [lo, hi], feet, sole_m, jets, lamps, bow };
+  const onTheWay = (k: number) => {
+    const { moved } = shipPose(placed, states[1] ?? states[0] ?? null, states[0] ?? null, k);
+    const out = new Map<string, Matrix4>();
+    for (const key of new Set([...moved.keys(), ...down.moved.keys()])) {
+      const back = down.moved.get(key)?.clone().invert() ?? new Matrix4();
+      out.set(key, (moved.get(key)?.clone() ?? new Matrix4()).multiply(back));
+    }
+    return out;
+  };
+  return { onTheWay, entry: up.ship, landed: down.ship, hull: [lo, hi], feet, sole_m, jets, lamps, bow };
 }

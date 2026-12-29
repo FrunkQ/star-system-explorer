@@ -319,11 +319,11 @@
 
       {#if ins.length}
         <h3>Worlds like this</h3>
-        <ul class="worlds" data-examples={ins.length}>{#each ins as e (e.name)}<li>{e.name}</li>{/each}</ul>
+        <ul class="worlds" data-examples={ins.length}>{#each ins as e}<li>{e.name}</li>{/each}</ul>
       {/if}
       {#if full && outs.length}
         <h3>Near misses</h3>
-        <ul class="worlds misses" data-misses={outs.length}>{#each outs as e (e.name)}<li>{e.name.replace(/^illustrative: /, "")}{#if e.name.startsWith("illustrative: ")}<span class="muted small"> (made up to test the edge)</span>{/if}</li>{/each}</ul>
+        <ul class="worlds misses" data-misses={outs.length}>{#each outs as e}<li>{e.name.replace(/^illustrative: /, "")}{#if e.name.startsWith("illustrative: ")}<span class="muted small"> (made up to test the edge)</span>{/if}</li>{/each}</ul>
       {/if}
       {#if kids.length}
         <h3>Kinds of {open.names.plain}</h3>

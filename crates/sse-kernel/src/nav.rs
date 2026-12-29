@@ -7,7 +7,7 @@ use crate::adopt::worlds_at;
 use crate::err;
 use crate::protocol::Response;
 use sse_chronicle::Chronicle;
-use sse_core::quantity::consts::{L_SUN, R_EARTH, R_SUN, STEFAN_BOLTZMANN};
+use sse_core::quantity::consts::{L_SUN, R_EARTH, R_SUN};
 use sse_core::{math as m, Address};
 use sse_formation::pipeline::SystemRun;
 use sse_nav::{Belt, NavBody, NavSettings, NavSystem, RouteRequest, Ship};
@@ -92,6 +92,7 @@ pub(crate) fn made(
 }
 
 /// An adopted system as NAV reads it.
+#[allow(clippy::too_many_arguments)]
 fn from_system(
     ch: &Chronicle,
     system: &Address,
@@ -100,6 +101,7 @@ fn from_system(
     ports: &[String],
     with_air: bool,
     seed: &sse_core::Seed,
+    with_moons: bool,
 ) -> Result<(NavSystem, Option<f64>), Response> {
     let ss = sse_surface::settings();
     let w = worlds_at(ch, seed, system, at_s, run, &ss)?;
@@ -117,17 +119,16 @@ fn from_system(
         .parse::<Address>()
         .ok()
         .and_then(|a| view.get(&a));
-    let lum_w = star.and_then(|v| v.num("star.luminosity"));
-    let teff = star.and_then(|v| v.num("star.effective_temperature"));
-    let lum = lum_w
+    // The star's one light and size (`starshine`); a rough guess from its
+    // mass where nothing says.
+    let lum = star
+        .and_then(|v| crate::starshine::of(v.row))
         .map(|l| l / L_SUN)
         .unwrap_or(m::pow(spec.star_mass, 4.0));
-    let radius = match (lum_w, teff) {
-        (Some(l), Some(t)) if t > 0.0 => {
-            m::sqrt(l / (4.0 * m::PI * STEFAN_BOLTZMANN * t * t * t * t)) / R_SUN
-        }
-        _ => m::pow(spec.star_mass, 0.8),
-    };
+    let radius = star
+        .and_then(|v| v.num("body.radius"))
+        .filter(|r| *r > 0.0)
+        .map_or_else(|| m::pow(spec.star_mass, 0.8), |r| r / R_SUN);
     // The physics in force's Earth mass: NAV's bodies are in Earth masses.
     let earth_kg = sse_physics::constant_or_base("M_earth");
     let bodies = spec
@@ -201,8 +202,18 @@ fn from_system(
             })
             .collect(),
         system_names: Default::default(),
+        moons: None,
     };
     one_ephemeris(&mut sys, &w.facts, system, Some(seed));
+    if with_moons {
+        let held: Vec<(Address, String)> = sys
+            .bodies
+            .iter()
+            .filter_map(|b| Some((b.address.parse().ok()?, b.name.clone())))
+            .collect();
+        sys.moons = crate::orbits::MoonPlaces::read(&w.facts, system, Some(seed), &held)
+            .map(|m| sse_nav::MoonsKnown(std::rc::Rc::new(m)));
+    }
     Ok((sys, t_read))
 }
 
@@ -599,6 +610,16 @@ pub(crate) struct Ask<'a> {
 
 /// The NAV system a source names, and the time it was read at (a system's).
 pub(crate) fn nav_system(source: Source) -> Result<(NavSystem, Option<f64>), Response> {
+    read_system(source, false)
+}
+
+/// As `nav_system`, with the system's moons too, for reading flight logs: a craft at a moon is placed there. A planner
+/// is never handed them.
+pub(crate) fn flight_system(source: Source) -> Result<NavSystem, Response> {
+    Ok(read_system(source, true)?.0)
+}
+
+fn read_system(source: Source, moons: bool) -> Result<(NavSystem, Option<f64>), Response> {
     Ok(match source {
         Source::Fixture(name) => (
             sse_nav::scenario::fixture(name).ok_or_else(|| {
@@ -618,7 +639,7 @@ pub(crate) fn nav_system(source: Source) -> Result<(NavSystem, Option<f64>), Res
             ports,
             air,
             seed,
-        } => from_system(ch, system, at_s, run, ports, air, seed)?,
+        } => from_system(ch, system, at_s, run, ports, air, seed, moons)?,
     })
 }
 

@@ -14,6 +14,8 @@ type V3 = [number, number, number];
 export interface ShipLamp extends LightNumbers {
   key: string;
   at: V3;
+  /** Which way the hull it is fixed to faces there, where that is known. */
+  out?: V3;
   /** Flashes once in this many seconds, lit for `lit` of it (half when not given). Absent: steady. */
   flash_s?: number;
   lit?: number;
@@ -94,10 +96,13 @@ export function runningLights(placed: readonly PlacedPart[], setting: number): S
   const long = hi.x - lo.x;
   const ray = new Raycaster();
   /** Where a line coming in from outside first meets the ship, a hand's width off it. */
-  const meet = (from: Vector3, way: Vector3): { key: string; at: V3 } | null => {
+  const meet = (from: Vector3, way: Vector3): Pick<ShipLamp, "key" | "at" | "out"> | null => {
     ray.set(from, way);
     const hit = ray.intersectObjects(body, false)[0];
-    return hit ? { key: hit.object.userData.key as string, at: hit.point.addScaledVector(way, -0.05).toArray() as V3 } : null;
+    if (!hit) return null;
+    const face = hit.face!.normal.clone();
+    if (face.dot(way) > 0) face.negate();
+    return { key: hit.object.userData.key as string, at: hit.point.addScaledVector(way, -0.05).toArray() as V3, out: face.toArray() as V3 };
   };
   const beside = (x: number, clock_deg: number) => {
     // A touch off the hour, so that a line never runs along the seam between two faces and slips through.
@@ -106,7 +111,7 @@ export function runningLights(placed: readonly PlacedPart[], setting: number): S
     return meet(out.clone().multiplyScalar(reach).setX(x), out.negate());
   };
   const out: ShipLamp[] = [];
-  const put = (hit: { key: string; at: V3 } | null, lamp: Omit<ShipLamp, "key" | "at">) => {
+  const put = (hit: ReturnType<typeof meet>, lamp: Omit<ShipLamp, "key" | "at" | "out">) => {
     if (hit) out.push({ ...hit, ...lamp });
   };
   // The sets: each at the widest place of its stretch, where the side lights stand clear.

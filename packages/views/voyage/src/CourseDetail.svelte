@@ -60,7 +60,7 @@
 
 <section class="detail" aria-label="The course in full" data-course-detail={course.id}>
   <svg viewBox="0 0 {BW} {BH}" class="big" role="img" aria-label="{course.label} from {nameOf(plan.from)} to {nameOf(plan.to)}, drawn round {starName}">
-    {#each nav?.belts ?? [] as bt (bt.name)}
+    {#each nav?.belts ?? [] as bt}
       {@const r0 = bt.a_in_au * AU_M * frame.k}
       {@const r1 = bt.a_out_au * AU_M * frame.k}
       {#if r0 < BW}<circle class="belt" cx={frame.cx} cy={frame.cy} r={(r0 + r1) / 2} stroke-width={Math.max(2, r1 - r0)}><title>{bt.name}</title></circle>{/if}
@@ -104,7 +104,7 @@
           <p class="hint">Offered, never forbidden: the GM weighs it.</p>
         </div>
       {/if}
-      {#if course.difficulty.reasons.length}<h5>Why it is {course.difficulty.label}</h5><ul>{#each course.difficulty.reasons as r (r)}<li>{r}</li>{/each}</ul>{/if}
+      {#if course.difficulty.reasons.length}<h5>Why it is {course.difficulty.label}</h5><ul>{#each course.difficulty.reasons as r}<li>{r}</li>{/each}</ul>{/if}
     </div>
     <div>
       <h5>How the computer worked it out</h5>

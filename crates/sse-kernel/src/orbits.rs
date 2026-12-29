@@ -628,6 +628,162 @@ impl<'a> Tree<'a> {
     }
 }
 
+/// The moons of a system for the craft at them (sse-nav `Moons`): every body that goes round one of the flight
+/// figures' own, at any depth, placed by the sums `orbits_at` places it with, so a craft is where the chart draws
+/// its moon.
+pub(crate) struct MoonPlaces {
+    orbits: BTreeMap<Address, Orbit>,
+    host_mass: BTreeMap<Address, f64>,
+    moons: BTreeMap<String, Moon>,
+    /// Places already worked out, by planet and second: craft at one planet's moons ask for the same ones.
+    seen: std::cell::RefCell<BTreeMap<(Address, i64), std::rc::Rc<Points>>>,
+}
+
+struct Moon {
+    address: Address,
+    /// The held body it goes round, and that body's name.
+    planet: Address,
+    planet_name: String,
+    name: Option<String>,
+}
+
+/// Places kept at once.
+const MOON_PLACES_KEPT: usize = 64;
+
+impl std::fmt::Debug for MoonPlaces {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list().entries(self.moons.keys()).finish()
+    }
+}
+
+/// The last key of a body's address, without the mark an imported one wears.
+fn body_key(address: &str) -> Option<&str> {
+    let k = address.rsplit('/').next()?.strip_prefix("body:")?;
+    Some(k.strip_prefix('@').unwrap_or(k))
+}
+
+impl MoonPlaces {
+    /// The moons of the bodies `held` has (address and name); none where there are none.
+    pub(crate) fn read(
+        facts: &Facts,
+        system: &Address,
+        seed: Option<&Seed>,
+        held: &[(Address, String)],
+    ) -> Option<MoonPlaces> {
+        let held: BTreeMap<&Address, &String> = held.iter().map(|(a, n)| (a, n)).collect();
+        let (_, mut orbits, mut host_mass, _) = read_orbits(facts, system, seed);
+        let planet_of = |a: &Address| -> Option<Address> {
+            let mut at = orbits.get(a)?.host.clone();
+            for _ in 0..64 {
+                if held.contains_key(&at) {
+                    return Some(at);
+                }
+                at = orbits.get(&at)?.host.clone();
+            }
+            None
+        };
+        let mut moons = BTreeMap::new();
+        for a in orbits.keys().filter(|a| !held.contains_key(a)) {
+            let here = facts
+                .get(a)
+                .is_some_and(|row| sse_core::body::BodyView::read(a, row).here());
+            let address = a.to_string();
+            if !here || body_key(&address).is_none() {
+                continue;
+            }
+            let Some(planet) = planet_of(a) else {
+                continue;
+            };
+            let moon = Moon {
+                address: a.clone(),
+                planet_name: held[&planet].clone(),
+                planet,
+                name: crate::adopt::name_of(facts, Some(a)),
+            };
+            moons.insert(address, moon);
+        }
+        if moons.is_empty() {
+            return None;
+        }
+        // A planet is the top here: only what goes round it is placed.
+        orbits.retain(|a, _| !held.contains_key(a));
+        host_mass.retain(|h, _| held.contains_key(h) || orbits.contains_key(h));
+        Some(MoonPlaces {
+            orbits,
+            host_mass,
+            moons,
+            seen: Default::default(),
+        })
+    }
+
+    /// `planet` and everything round it at `t`, from their common barycentre.
+    fn around(&self, planet: &Address, t: i64) -> std::rc::Rc<Points> {
+        let key = (planet.clone(), t);
+        if let Some(p) = self.seen.borrow().get(&key) {
+            return p.clone();
+        }
+        let mut pos = Points::new();
+        Tree::new(&self.orbits, &self.host_mass).place(planet, t, &mut pos, &mut Points::new(), 0);
+        let pos = std::rc::Rc::new(pos);
+        let mut seen = self.seen.borrow_mut();
+        if seen.len() >= MOON_PLACES_KEPT {
+            seen.clear();
+        }
+        seen.insert(key, pos.clone());
+        pos
+    }
+}
+
+impl sse_nav::Moons for MoonPlaces {
+    fn find(&self, name: &str) -> Option<String> {
+        if self.moons.contains_key(name) {
+            return Some(name.to_string());
+        }
+        // Another copy's address says which moon by its last key, and whose by the one before it.
+        let (key, up) = match body_key(name) {
+            Some(k) => (k, name.rsplit_once('/').and_then(|(up, _)| body_key(up))),
+            None if name.contains('/') => return None,
+            None => (name, None),
+        };
+        let is = |k: &str, address: &str, called: Option<&str>| {
+            body_key(address) == Some(k) || called.is_some_and(|n| n.eq_ignore_ascii_case(k))
+        };
+        self.moons
+            .iter()
+            .find(|(a, m)| {
+                is(key, a, m.name.as_deref())
+                    && up.is_none_or(|u| is(u, &m.planet.to_string(), Some(&m.planet_name)))
+            })
+            .map(|(a, _)| a.clone())
+    }
+
+    fn at(&self, address: &str, t: sse_core::time::Instant) -> Option<sse_nav::MoonState> {
+        let m = self.moons.get(address)?;
+        let off = |t: i64| {
+            let p = self.around(&m.planet, t);
+            Some(sub(*p.get(&m.address)?, *p.get(&m.planet)?))
+        };
+        Some(sse_nav::MoonState {
+            planet: m.planet.to_string(),
+            r_m: off(t.s)?,
+            // Over a second either side: even the quickest moon turns by far less than a thousandth of its lap.
+            v_m_s: scale(
+                sub(off(t.s.checked_add(1)?)?, off(t.s.checked_sub(1)?)?),
+                0.5,
+            ),
+            mu: G * self.orbits.get(&m.address)?.mass,
+        })
+    }
+
+    fn name(&self, address: &str) -> Option<String> {
+        self.moons.get(address)?.name.clone()
+    }
+
+    fn round(&self, address: &str) -> Option<String> {
+        Some(self.moons.get(address)?.planet.to_string())
+    }
+}
+
 /// PQ15: the mean anomaly, radians, of the orbit that makes each body's
 /// year at `t`: its own orbit round a star, or a moon's planet's. Read from
 /// where the motion (a measured series or the plain orbit) puts that body a

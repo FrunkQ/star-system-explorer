@@ -4,23 +4,24 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { Worker } from "node:worker_threads";
-import { KernelClient, MEASURE_TRIES, runContract, type Port } from "../src/index.ts";
+import { KernelClient, MEASURE_TRIES, runContract, type CompiledKernel, type Port } from "../src/index.ts";
 
 const root = new URL("../../../", import.meta.url);
 const read = (p: string) => readFileSync(new URL(p, root), "utf8");
 
-export function nodeClient(): { client: KernelClient; worker: Worker } {
+export function nodeClient(compiled?: CompiledKernel): { client: KernelClient; worker: Worker } {
   const worker = new Worker(new URL("../src/worker.ts", import.meta.url));
   const port: Port = { postMessage: (m) => worker.postMessage(m), onMessage: (cb) => worker.on("message", cb) };
   const jsUrl = new URL("packages/kernel-client/wasm/sse_wasm.js", root).href;
+  if (compiled) return { client: new KernelClient(port, { jsUrl, compiled }), worker };
   const wasmBytes = readFileSync(new URL("packages/kernel-client/wasm/sse_wasm_bg.wasm", root));
   return { client: new KernelClient(port, { jsUrl, wasmBytes }), worker };
 }
 
 // Run a body on a fresh worker and always end the worker. A failed assertion then fails the test at
 // once; before, it left a live worker that kept the process (and CI's wasm job) running for hours.
-async function withWorker(body: (client: KernelClient) => Promise<void>): Promise<void> {
-  const { client, worker } = nodeClient();
+async function withWorker(body: (client: KernelClient) => Promise<void>, compiled?: CompiledKernel): Promise<void> {
+  const { client, worker } = nodeClient(compiled);
   try {
     await body(client);
   } finally {
@@ -80,6 +81,22 @@ test("every contract area through a fresh worker matches its native golden", asy
       sameLines(got, read(`tests/golden/areas/${name}.jsonl`).trimEnd().split("\n"), `area ${name}`);
     });
   }
+});
+
+// The app's second kernel, and the browser check's areas, take the module the first worker compiled.
+test("a kernel another worker compiled is not compiled again, and answers as the same build", async () => {
+  await withWorker(async (first) => {
+    const hello = await first.info();
+    const compiled = first.compiled;
+    assert.ok(compiled, "a ready worker hands on its compiled kernel");
+    assert.equal(compiled.build, hello.build);
+    await withWorker(async (second) => {
+      assert.deepEqual(await second.info(), hello);
+      const name = "formation";
+      const got = await runContract(second, JSON.parse(read(`tests/contract/areas/${name}.json`)), fixturePacks() as never);
+      sameLines(got, read(`tests/golden/areas/${name}.jsonl`).trimEnd().split("\n"), `area ${name}`);
+    }, compiled);
+  });
 });
 
 test("jobs report progress in work units and can be cancelled", async () => {

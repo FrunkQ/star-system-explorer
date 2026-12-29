@@ -13,7 +13,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const PACK = "store-packs/hail-mary/pack.json";
 const FILE = "store-packs/hail-mary/postcards.json";
-const SET = { schema: "sse.postcards/1", id: "fan.hail-mary.postcards", title: "Hail Mary, in order" };
+const SET = { schema: "sse.postcards/1", id: "fan.hail-mary.postcards", title: "Hail Mary, in order", story: true };
 const NOT_OFFICIAL = "Fan work, not official.";
 /** A ship in orbit: `put` a design or a set, each given `state` and `points`; `after_s` seconds round its orbit from where it is put; the camera beside the first of them.
  * `join`: the second attached to the first over `over_min`, and with `let_go_s` let go at that
@@ -30,8 +30,25 @@ const flown = (id, name, put, flight, camera, caption, more = {}) => ({ id, name
  * here holds, and steps of 320 are written as they are. */
 const HOME = { from: "tau_ceti", to: "sol", leaves_s: 3200, off_s: 47840000, beetles_s: 640, stops_s: 1280, then: "40_eridani" };
 
+/** When each card past the first voyage is, whole seconds from the present, so that the set can say how long after the
+ * last each one is. She stops at Tau Ceti when the leg her own card shows ends; the ships' cards there are a day or so
+ * apart round one point of Adrian's year, 35 days on, and the parting one such year after, so the star's light falls on
+ * them as it was framed. The days at Tau Ceti are ours. The flight home is flown from its own card's date, and she stops
+ * at 40 Eridani when that ends. */
+const DAY_S = 86400, ADRIAN_YEAR_S = 14073605, STOPS_AT_TAU_CETI_S = 1263595595;
+const MET_S = 90 * ADRIAN_YEAR_S, PARTS_S = MET_S + ADRIAN_YEAR_S;
+const HOMEWARD_S = PARTS_S + DAY_S, STOPS_AT_40_ERIDANI_S = HOMEWARD_S + 466439040;
+const ON = {
+  "tau-ceti": STOPS_AT_TAU_CETI_S + 3600,
+  "blip-a": MET_S - 2 * DAY_S, "coming-over": MET_S - DAY_S, spinning: MET_S, docked: MET_S + DAY_S,
+  "turning-apart": MET_S + 2 * DAY_S, "turning-together": MET_S + 2 * DAY_S, adrian: MET_S + 5 * DAY_S,
+  parting: PARTS_S, "beetles-away": HOMEWARD_S, turned: HOMEWARD_S,
+  "forty-eridani": STOPS_AT_40_ERIDANI_S + 3600, erid: STOPS_AT_40_ERIDANI_S + 3 * DAY_S,
+};
+
 const CARDS = [
   ship("leaving", "Hail Mary, ready to leave", "hail-mary", { after_s: 5014, eye: [-0.7708, 0.1909, 0.6078], up: [-0.6026, -0.5278, -0.5985], eye_m: 88 }, "Forty-seven metres, three crew, and 41,500 t of Astrophage: what it takes to hold 1.5 g to Tau Ceti and stop there. The book gives her 2,000 t, enough to get there and not to stop. Nearly 4 years aboard, 13 at home.", EARTH),
+  ship("beetle", "A beetle", "beetle", { after_s: 5014, eye: [-0.5781, -0.4923, 0.6507], up: [-0.7872, 0.1265, -0.6036], eye_m: 1.05 }, "John, Paul, George and Ringo: four of these carry the answer home. Half a metre long and nearly all fuel.", { ...EARTH, points: "flight" }),
   flown("under-way", "Between the Sun and Tau Ceti", "hail-mary", { from: "sol", to: "tau_ceti", leaves_s: 3200, at: "half" }, { eye: [-1.6, 1.7, 0.9], eye_m: 85 }, "Half way, at 99.5 per cent of light's speed. When she stops at Tau Ceti, 13.1 years will have gone by at home and 3.9 aboard."),
   world("tau-ceti", "Arrival at Tau Ceti", "tau_ceti", null, "The one star nearby that is not dimming. Four of its worlds were once claimed by astronomers, and the belt of debris was pictured by ALMA; the outermost planet is ours."),
   ship("blip-a", "The Blip-A", "blip-a", { after_s: 8225, eye: [-0.1399, -0.7065, -0.6938], up: [0.5433, -0.6405, 0.5427], eye_m: 470 }, "Someone else is here. Racks of xenonite rods round a dark hull, and not one light on her: her crew have no eyes.", { points: "flight" }),
@@ -42,7 +59,6 @@ const CARDS = [
   ship("turning-together", "Turning together", "side-by-side", { after_s: 5389, eye: [-0.6203, -0.4964, -0.6073], up: [-0.7705, 0.2406, 0.5904], eye_m: 430 }, "Side by side at one rate, neither moves past the other, so the tube between them joins again while they turn.", { state: "joined" }),
   world("adrian", "Adrian", "tau_ceti", "Adrian", "Green with Taumoeba and streaked dark red with the Astrophage it eats. The answer is in that air, where the pressure is a fiftieth of Earth's.", { weather: true }),
   ship("parting", "Each for home", "meeting", { on: 2, after_s: 5389, eye: [-0.6092, -0.6092, -0.5077], up: [-0.359, -0.359, 0.8615], eye_m: 620 }, "The doors are shut and the springs have pushed them off. From here one goes to 40 Eridani and one to the Sun.", { many: 2, join: { over_min: 0, let_go_s: 5200 } }),
-  ship("beetle", "A beetle", "beetle", { after_s: 5014, eye: [-0.5781, -0.4923, 0.6507], up: [-0.7872, 0.1265, -0.6036], eye_m: 1.05 }, "John, Paul, George and Ringo: four of these carry the answer home. Half a metre long and nearly all fuel.", { ...EARTH, points: "flight" }),
   flown("beetles-away", "The beetles go home", "beetles", { ...HOME, at: "lit" }, { eye: [3, 0.7, 0.4], eye_m: 55, band: "infrared" }, "Homeward at 92 per cent of light's speed, she shuts off her engines and lets four beetles go. Their light is infrared, so that is how this is seen, in false colour: each white point is an engine at 500 g. In a second they are gone.", { many: 5 }),
   flown("turned", "For 40 Eridani", "beetles", { ...HOME, at: "turned" }, { eye: [3, 1.5, 0.6], eye_m: 120, band: "infrared" }, "It took 554 days to stop. Now she turns from home and burns for Rocky's star, 13.3 years off by Earth's clocks and 5.2 by her own, counting the stop. In infrared, false colour.", { many: 1 }),
   world("forty-eridani", "40 Eridani", "40_eridani", null, "Rocky's star, and the two small ones that go round it far out. Erid is the innermost world; Threeworld, the third, is where this star's Astrophage goes to breed."),
@@ -64,6 +80,9 @@ if (process.argv.includes("--check")) {
       ...((k.world?.ships?.list ?? []).length === (c.ship ? (c.many ?? 1) : 0) ? [] : [`${c.name}: it carries ${(k.world?.ships?.list ?? []).length} ships`]),
     ];
   });
+  if (!set.story) bad.push("the set does not say it is a story");
+  const dated = set.cards.map((k) => k.bookmark.at_s);
+  if (dated.some((t, i) => t === undefined || (i && t < dated[i - 1]))) bad.push("its dates do not run in the story's order");
   if (set.cards.length > CARDS.length) bad.push("cards that are not in the list");
   console.log(bad.length ? `hail mary postcards: ${bad.join("; ")}` : `hail mary postcards: ${CARDS.length}, in order, each with a stamp`);
   process.exit(bad.length ? 1 : 0);
@@ -87,6 +106,15 @@ const openSystem = async (page, id) => {
   await page.getByRole("dialog", { name: "Make a system" }).locator(`[data-pack-system="${id}"]`).click();
 };
 
+/** The campaign's clock moved on to the card's own date, if it has one. */
+async function setClock(page, c) {
+  if (ON[c.id] === undefined) return;
+  const r = await page.evaluate((to) => window.sse.drive("go", { to }), { scope: scopeOf(page), scale: "system", instrument: "sse.workspace.gm", at_s: ON[c.id] });
+  if (r.status !== "done") throw new Error(`${c.name}: its date: ${JSON.stringify(r)}`);
+  await page.getByText("Make this now").click({ timeout: 60000 });
+  await page.getByText("Make this now").waitFor({ state: "detached", timeout: 60000 });
+  await page.waitForTimeout(2000);
+}
 const scopeOf = (page) => decodeURIComponent(page.url()).match(/u:[^/]+\/sys:[\w@-]+/)?.[0];
 /** Every star of the flight entered in the campaign, so that each is where it is measured to be: its address by the pack's name. */
 async function enterStars(page, c) {
@@ -206,6 +234,7 @@ async function make(browser, c) {
     await desk(page, "Edit");
     const mark = page.locator(`.area-chart .body[aria-label^="${c.body}"]`).first();
     await mark.waitFor({ timeout: 60000 });
+    await setClock(page, c);
     await mark.locator(".hit").click();
     await page.waitForTimeout(500);
     const drive = async (command, args) => {
@@ -241,7 +270,7 @@ async function make(browser, c) {
       await row.locator("[data-attach]").click();
       await row.getByText(/Coming in to|Attached to/).waitFor({ timeout: 60000 });
       if (c.join.let_go_s) {
-        await drive("go", { to: { scope, scale: "system", instrument: "sse.workspace.gm", selected: one(2), at_s: NOW_S[c.system] + c.join.let_go_s } });
+        await drive("go", { to: { scope, scale: "system", instrument: "sse.workspace.gm", selected: one(2), at_s: (ON[c.id] ?? NOW_S[c.system]) + c.join.let_go_s } });
         await page.getByText("Make this now").click();
         await page.getByText("Make this now").waitFor({ state: "detached", timeout: 60000 });
         await page.waitForTimeout(3000);
@@ -257,7 +286,7 @@ async function make(browser, c) {
     await page.waitForSelector(".s3d[data-visiting]", { timeout: 90000 });
     const { after_s, eye, up, eye_m } = c.camera;
     const pose = { about: beside, eye_dir: eye, eye_m, up, fov_deg: 45, exposure: { mode: "eye", ev: 0 }, keep: [0, 0, 1, 1], frame: "still" };
-    await drive("go", { to: { scope, scale: "system", instrument: "sse.workspace.gm", selected: beside, view: { style: "true", seen: "free", hud: false }, pose, at_s: NOW_S[c.system] + after_s } });
+    await drive("go", { to: { scope, scale: "system", instrument: "sse.workspace.gm", selected: beside, view: { style: "true", seen: "free", hud: false }, pose, at_s: (ON[c.id] ?? NOW_S[c.system]) + after_s } });
     await page.waitForTimeout(1500);
     await page.waitForSelector(".s3d[data-visiting]", { timeout: 90000 });
     await settled(page, "rest", { timeout: 60000 }).catch((e) => console.log(`${c.name}: ${e.message}`));
@@ -268,6 +297,7 @@ async function make(browser, c) {
     const first = c.body ?? (c.system === "tau_ceti" ? "Adrian" : "Erid");
     const mark = page.locator(`.area-chart .body[aria-label^="${first}"]`).first();
     await mark.waitFor({ timeout: 60000 });
+    await setClock(page, c);
     if (c.body) {
       await mark.locator(".hit").click();
       await go(page, "body");
@@ -276,8 +306,13 @@ async function make(browser, c) {
       if (c.weather) {
         const on = page.locator("[data-weather-controls] button", { hasText: "Today's weather" }).first();
         await on.scrollIntoViewIfNeeded();
+        const globe = page.locator("[data-body] canvas").first();
+        await settled(page, "rest", { timeout: 90000 }).catch((e) => console.log(`${c.name}: ${e.message}`));
+        const bare = await globe.screenshot();
         await on.click();
         await page.waitForSelector('[data-weather-controls][data-weather="on"]', { timeout: 60000 });
+        // The day has been read; the globe draws it seconds later, and a picture asked for before that can run out of time.
+        for (let i = 0; i < 60 && bare.equals(await globe.screenshot()); i++) await page.waitForTimeout(1000);
       }
     } else {
       await view(page, "View style", "3D");
@@ -288,7 +323,7 @@ async function make(browser, c) {
   if (looks) await page.screenshot({ path: `${looks}/${c.id}-view.png` });
   const took = await page.evaluate(() => window.sse.drive("take_postcard", {}));
   if (took.status !== "done") throw new Error(`${c.name}: ${JSON.stringify(took)}`);
-  await page.locator("[data-postcard-drawn]").waitFor({ state: "attached", timeout: 90000 }).catch(async (e) => {
+  await page.locator("[data-postcard-drawn]").waitFor({ state: "attached", timeout: 240000 }).catch(async (e) => {
     throw new Error(`${c.name}: its picture did not come (${e.name}): ${(await page.locator("[data-postcard]").first().innerText().catch(() => "no card")).slice(0, 500)}`);
   });
   await page.locator("[data-postcard-turn]").first().click();

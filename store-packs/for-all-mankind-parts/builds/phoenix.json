@@ -39,7 +39,7 @@
   },
   {
    "key": "door",
-   "part": "fan.for-all-mankind-parts.airlock-3",
+   "part": "fan.for-all-mankind-parts.airlock-2",
    "placements": [
     {
      "from": "1990-06-01",
@@ -1355,7 +1355,7 @@
   },
   {
    "key": "dock-end",
-   "part": "fan.for-all-mankind-parts.airlock-3",
+   "part": "fan.for-all-mankind-parts.airlock-2",
    "placements": [
     {
      "from": "2009-01-01",

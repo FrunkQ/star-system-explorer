@@ -338,6 +338,11 @@ pub(crate) fn where_followed(
     at
 }
 
+/// The pull of what a craft goes round, a moon's own included.
+fn pull_of(eph: &dyn Ephemeris, around: &str, t_s: i64) -> Option<f64> {
+    eph.place(around, Instant::seconds(t_s)).map(|b| b.2)
+}
+
 fn draft(construct: &Address, entry: Entry, body: String, also: Vec<Address>) -> FlightDraft {
     FlightDraft {
         construct: construct.clone(),
@@ -449,7 +454,7 @@ pub(crate) fn on_release(
     };
     let seeded_as = |stood: Option<&Stood>, r: V3, v: V3, mu: f64, around: &str| -> Option<State> {
         let at_body = eph
-            .and_then(|e| e.body(around, Instant::seconds(at_s)))
+            .and_then(|e| e.place(around, Instant::seconds(at_s)))
             .map_or([0.0; 3], |(b, _, _)| b);
         let (r, v) = let_go(stood, r, v, at_body);
         elements_from_state(r, v, mu, at_s).map(|elements| State::Orbit {
@@ -464,7 +469,7 @@ pub(crate) fn on_release(
         seeded_as(stood, r, v, mu, around)
     };
     let state = match (&piece.state, eph) {
-        (State::Orbit { around, elements }, Some(e)) => match e.mu_of(around) {
+        (State::Orbit { around, elements }, Some(e)) => match pull_of(e, around, at_s) {
             Some(mu) => {
                 let (r, v) = elements.state(mu, (at_s - elements.epoch_s) as f64);
                 seeded(r, v, mu, around)
@@ -909,7 +914,7 @@ fn about(
     let (_, log, _) = root_piece(record, root, c, t_s)?;
     let (log, _) = log.solved(eph, parking_radii(), None);
     let at = log.at(t_s, eph);
-    let (rb, vb, _) = eph.body(at.with.as_deref()?, Instant::seconds(t_s))?;
+    let (rb, vb, _) = eph.place(at.with.as_deref()?, Instant::seconds(t_s))?;
     Some((sub(at.r_m?, rb), sub(at.v_m_s?, vb), rb))
 }
 
@@ -949,7 +954,7 @@ fn rendezvous(
     let State::Orbit { around, elements } = &p.state else {
         return None;
     };
-    let mu = eph.mu_of(around)?;
+    let mu = pull_of(eph, around, t_s)?;
     if !(elements.e < 1.0 && elements.a_m > 0.0) {
         return None;
     }
@@ -1506,7 +1511,7 @@ fn near_json(
     eph: &dyn Ephemeris,
 ) -> Option<serde_json::Value> {
     let (r, v) = (at.r_m?, at.v_m_s?);
-    let (rb, vb, _) = eph.body(with?, Instant::seconds(at_s))?;
+    let (rb, vb, _) = eph.place(with?, Instant::seconds(at_s))?;
     Some(serde_json::json!({ "r_m": sub(r, rb), "v_m_s": sub(v, vb) }))
 }
 
@@ -1553,6 +1558,11 @@ impl Told<'_> {
         }
         match self.nav.body(w) {
             Some(b) => b.address.starts_with("u:") && !shown(&b.address),
+            // A moon called by its name.
+            None if self.eph.moon(w).is_some() => self
+                .eph
+                .moon(w)
+                .is_some_and(|m| m.starts_with("u:") && !shown(&m)),
             None => match self.eph.resolve(w) {
                 // A moon drawn at its planet, called by its name alone: whether they know it can't be asked.
                 Some((_, true)) => true,
@@ -1574,7 +1584,12 @@ impl Told<'_> {
                 return a.to_string();
             }
         }
-        "star".into()
+        // An imported moon's address does not say what it goes round.
+        self.eph
+            .moon(w)
+            .and_then(|m| self.eph.moon_round(&m))
+            .filter(|p| !self.hidden(p))
+            .unwrap_or_else(|| "star".into())
     }
 
     /// Whether any part of a piece names something not shown (its words may name what its `with` does not).
@@ -1589,7 +1604,8 @@ impl Told<'_> {
         }
         let v = serde_json::to_value(&p.state).expect("plain");
         any(&v, &|s| {
-            (s.starts_with("u:") || self.nav.body(s).is_some()) && self.hidden(s)
+            (s.starts_with("u:") || self.nav.body(s).is_some() || self.eph.moon(s).is_some())
+                && self.hidden(s)
         })
     }
 
@@ -1828,7 +1844,7 @@ pub(crate) fn free_state(
 ) -> Option<(V3, V3, V3)> {
     let eph = Lenient { inner: nav };
     let at = record_solved(u, c, None, &eph).at(at_s, &eph);
-    let (r, v, _) = eph.body(free_round(&at, &eph)?, Instant::seconds(at_s))?;
+    let (r, v, _) = eph.place(free_round(&at, &eph)?, Instant::seconds(at_s))?;
     Some((sub(at.r_m?, r), sub(at.v_m_s?, v), r))
 }
 
@@ -1860,7 +1876,7 @@ fn broken_json(
     }
     let from_s = b["at_s"].as_i64()?;
     let round = free_round(then, eph)?;
-    let (rb, vb, mu) = eph.body(round, Instant::seconds(from_s))?;
+    let (rb, vb, mu) = eph.place(round, Instant::seconds(from_s))?;
     let (r0, v0) = (sub(then.r_m?, rb), sub(then.v_m_s?, vb));
     let dt = (at_s - from_s) as f64;
     let goes = |r: V3, v: V3| -> Option<(V3, V3)> {
@@ -1883,7 +1899,7 @@ fn broken_json(
         p["turns"] = serde_json::json!(turns - sse_core::math::floor(turns));
     }
     b["after_s"] = dt.into();
-    let (rn, vn, _) = eph.body(round, Instant::seconds(at_s))?;
+    let (rn, vn, _) = eph.place(round, Instant::seconds(at_s))?;
     Some((b, add(rn, r), add(vn, v)))
 }
 
@@ -2163,13 +2179,13 @@ pub(crate) fn ships_at(
                     .filter(|_| matches!(cur.kind.as_str(), "orbit" | "landed" | "aloft" | "hop")),
                 _ => None,
             }
-            .filter(|w| eph.resolve(w).is_some_and(|(n, _)| n != "star"));
+            .filter(|w| eph.moon(w).is_some() || eph.resolve(w).is_some_and(|(n, _)| n != "star"));
             // Published history at a world this audience has not been shown is not told, nor counted.
             let kept_back = |w: &str| {
                 told.as_ref().is_some_and(|t| {
-                    eph.resolve(w)
-                        .and_then(|(n, _)| nav.body(&n))
-                        .is_some_and(|b| t.hidden(&b.address))
+                    let planet = eph.resolve(w).and_then(|(n, _)| nav.body(&n));
+                    eph.moon(w).is_some_and(|m| t.hidden(&m))
+                        || planet.is_some_and(|b| t.hidden(&b.address))
                 })
             };
             if [world.as_deref(), at.with.as_deref()]
@@ -2211,11 +2227,8 @@ pub(crate) fn ships_at(
     let gathered: Vec<serde_json::Value> = gathered
         .into_iter()
         .map(|(w, (n, kinds, names))| {
-            let (with, stood) = match eph.resolve(&w) {
-                Some((n, s)) => (n, s),
-                None => (w.clone(), false),
-            };
-            let place = eph.body(&with, Instant::seconds(at_s)).map(|b| b.0);
+            let stood = eph.stood_in(&w);
+            let place = eph.place(&w, Instant::seconds(at_s)).map(|b| b.0);
             serde_json::json!({ "with": w, "count": n, "kinds": kinds, "names": names, "r_m": place, "stood_in": stood })
         })
         .collect();
@@ -2258,7 +2271,7 @@ impl crate::Kernel {
     ) -> Result<(sse_nav::NavSystem, Option<String>), Response> {
         let u = self.universe()?;
         let w = crate::NavAsk::need(Some(&mut *u), fixture, nav, system, None)?;
-        let (mut s, _) = crate::nav::nav_system(w.source(Some(u), &[], false))?;
+        let mut s = crate::nav::flight_system(w.source(Some(u), &[], false))?;
         s.system_names = system_names(u);
         let key = match &w {
             crate::NavAsk::Fixture(f) => Some(format!("fixture:{f}")),
@@ -2293,6 +2306,7 @@ impl crate::Kernel {
                     bodies: vec![],
                     belts: vec![],
                     system_names: system_names(self.universe()?),
+                    moons: None,
                 },
                 Some("between-stars".into()),
             ));
@@ -3167,7 +3181,11 @@ pub(crate) fn cancel_outcome(
             let around = match &p.state {
                 State::Course {
                     course: Course::Coast { around, .. },
-                } if around != "star" => Some(around.clone()),
+                } if around != "star" => match eph.moon(around) {
+                    // A leg planned to a moon is flown to its planet.
+                    Some(m) => eph.moon_round(&m),
+                    None => Some(around.clone()),
+                },
                 _ => None,
             };
             let (centre, name) = match &around {

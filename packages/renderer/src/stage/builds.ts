@@ -33,6 +33,7 @@ interface Insides {
   backend: {
     createRenderPipeline(o: Made, promises: Promise<unknown>[] | null): void;
     get(pipeline: object): { programGPU?: unknown };
+    destroyPipeline(pipeline: object): void;
     /** WebGL2 only: takes a linked program into use. */
     _completeCompile?(o: Made, pipeline: object): void;
   };
@@ -74,6 +75,7 @@ export function buildsOf(renderer: WebGPURenderer): Builds {
     building.add(p);
     void Promise.allSettled(made).then(() => {
       building.delete(p);
+      if (letGo.delete(p)) destroy(p);
       for (const cb of listeners) cb();
       if (building.size) return;
       const w = waiting;
@@ -81,12 +83,20 @@ export function buildsOf(renderer: WebGPURenderer): Builds {
       for (const res of w) res();
     });
   };
-  // WebGL2: a view closed while its program was linking has let the program go; three.js would still take it into use
-  // and throw.
+  // Let go while still being built (a view closed, or its material changed): three.js asks after a program each frame
+  // until it is linked, and one deleted meanwhile never says so. It was asked after for ever, `idle` never came, and
+  // whatever waited on it (a still, the shaders prepared ahead) hung. So it is deleted once it is built, and never taken
+  // into use.
+  const letGo = new Set<object>();
+  const destroy = inside.backend.destroyPipeline.bind(inside.backend);
+  inside.backend.destroyPipeline = (p) => {
+    if (building.has(p)) letGo.add(p);
+    else destroy(p);
+  };
   const complete = inside.backend._completeCompile?.bind(inside.backend);
   if (complete)
     inside.backend._completeCompile = (o, pipeline) => {
-      if (inside.backend.get(pipeline).programGPU) complete(o, pipeline);
+      if (!letGo.has(pipeline) && inside.backend.get(pipeline).programGPU) complete(o, pipeline);
     };
   const isReady = inside._pipelines.isReady.bind(inside._pipelines);
   inside._pipelines.isReady = (o) => {

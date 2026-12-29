@@ -9,12 +9,14 @@
 
 use crate::err;
 use crate::protocol::{FormationRequest, Response, TileRequest};
+use crate::starshine::{self, Shines};
 use crate::systems;
 use sse_chronicle::{Chronicle, Event, Evidence, Publisher, UniverseTime};
 use sse_core::cbor::Value;
 use sse_core::math as m;
 use sse_core::quantity::consts::{AU, JULIAN_YEAR, L_SUN, R_EARTH, R_SUN};
 use sse_core::{Address, ContentHash, Seed};
+use sse_flow::SourceLabel;
 use sse_formation::pipeline::SystemRun;
 use sse_time::epoch::{DebrisSpec, PlanetSpec, SystemSpec};
 use sse_time::worlds::WorldSpec;
@@ -805,7 +807,7 @@ fn bare_insides(
             row.insert("atmosphere.surface_pressure".to_string(), f(0.0));
         }
     }
-    let bodies = bodies_from_facts(&bare, &Facts::new(), &bare, spec, s);
+    let bodies = bodies_from_facts(&bare, &Facts::new(), &bare, &Shines::new(), spec, s);
     let grown = |b: &&sse_surface::Body| {
         let w = run.worlds.iter().find(|w| w.address == b.address);
         w.as_ref().is_some_and(rocky)
@@ -1373,7 +1375,7 @@ pub(crate) fn run_bodies(
 ) -> Vec<sse_surface::Body> {
     let facts = run_facts(run);
     let spec = sse_time::generated::spec_from_run(run);
-    let mut bodies = bodies_from_facts(&facts, &Facts::new(), &facts, &spec, s);
+    let mut bodies = bodies_from_facts(&facts, &Facts::new(), &facts, &Shines::new(), &spec, s);
     // In the run's own order, as formation grew them.
     let order = |b: &sse_surface::Body| run.worlds.iter().position(|w| w.address == b.address);
     bodies.sort_by_key(order);
@@ -1384,7 +1386,7 @@ pub(crate) fn run_bodies(
 /// from the system's facts. `catalogued` is the facts as their catalogued
 /// events left them (a measured temperature answers to new sunlight against
 /// it); `grown` as formation's adoption left them (a spin formation settled
-/// says so). A world formation handed over carries when it formed
+/// says so); `shines` which stars' light is stated. A world formation handed over carries when it formed
 /// (`early.formed`), and its climate follows its star's life line from that
 /// day; a world with none, or with a typed temperature, holds the temperature
 /// it has.
@@ -1392,6 +1394,7 @@ pub(crate) fn bodies_from_facts(
     facts: &Facts,
     catalogued: &Facts,
     grown: &Facts,
+    shines: &Shines,
     spec: &SystemSpec,
     s: &sse_surface::SurfaceSettings,
 ) -> Vec<sse_surface::Body> {
@@ -1400,11 +1403,19 @@ pub(crate) fn bodies_from_facts(
         Err(_) => return vec![],
     };
     let srow = &facts[&star];
-    let teff = srow
-        .get("star.effective_temperature")
-        .and_then(as_f64)
-        .unwrap_or(sse_core::sheet::T_SUN);
-    let r_star = srow.get("body.radius").and_then(as_f64).unwrap_or(R_SUN);
+    // How bright the star is ([`starshine::of`]); the Sun's size and heat
+    // stand in for what nothing says.
+    let light_or_sun = |row: &BTreeMap<String, Value>| {
+        starshine::of(row).unwrap_or_else(|| {
+            let or = |k: &str, x: f64| row.get(k).and_then(as_f64).unwrap_or(x);
+            starshine::luminosity_w(
+                or("body.radius", R_SUN),
+                or("star.effective_temperature", sse_core::sheet::T_SUN),
+            )
+            .unwrap_or(0.0)
+        })
+    };
+    let l_star_w = light_or_sun(srow);
     // Today's temperatures are anchored to the host star's life line, so a
     // world's history follows the star's light (the faint young Sun).
     let fits = sse_formation::hurley::Fits::new(spec.z);
@@ -1420,18 +1431,8 @@ pub(crate) fn bodies_from_facts(
                 luminosity_lsun,
             })
     };
-    let anchor = anchor_of(
-        spec.star_mass,
-        // CS1: how bright the star is, from its own catalogued radius and
-        // temperature; without both, the life line's model star.
-        match (
-            srow.get("star.effective_temperature").and_then(as_f64),
-            srow.get("body.radius").and_then(as_f64),
-        ) {
-            (Some(t), Some(r)) if t > 0.0 && r > 0.0 => star_luminosity_w(r, t).map(|l| l / L_SUN),
-            _ => None,
-        },
-    );
+    // CS1: how bright the star is; where nothing says, the life line's own.
+    let anchor = anchor_of(spec.star_mass, starshine::of(srow).map(|l| l / L_SUN));
     let mut out = vec![];
     // HF6.1: each moon's index in `out` and its host, for the tide budgets.
     let mut moons: Vec<(usize, Address)> = vec![];
@@ -1490,19 +1491,22 @@ pub(crate) fn bodies_from_facts(
                 .map(|x| x.address.clone())
                 .unwrap_or_else(|| star.clone())
         };
-        let (teff, r_star, anchor) = if sun == star {
-            (teff, r_star, anchor.clone())
+        let (l_star_w, anchor) = if sun == star {
+            (l_star_w, anchor.clone())
         } else {
             let sr = &facts[&sun];
             let mass = sr.get("body.mass").and_then(as_f64).unwrap_or(0.0) / M_SUN_KG;
+            let light = starshine::of(sr);
             (
-                sr.get("star.effective_temperature")
-                    .and_then(as_f64)
-                    .unwrap_or(teff),
-                sr.get("body.radius").and_then(as_f64).unwrap_or(r_star),
-                anchor_of(mass, None),
+                light.unwrap_or(l_star_w),
+                anchor_of(mass, light.map(|l| l / L_SUN)),
             )
         };
+        // The same star's light when its worlds were catalogued.
+        let l_then_w = catalogued
+            .get(&sun)
+            .and_then(starshine::of)
+            .unwrap_or(l_star_w);
         // Distance from the star: own orbit, or the host planet's for a moon.
         let a_own = r
             .get("orbit.semi_major_axis")
@@ -1567,7 +1571,7 @@ pub(crate) fn bodies_from_facts(
             .and_then(as_f64)
             .unwrap_or(0.0)
             .max(0.0);
-        let t_eq = bare_temperature_k(teff, r_star, a_star, albedo);
+        let t_eq = bare_temperature_k(l_star_w, a_star, albedo);
         // A measured mean temperature belongs to the world it was measured
         // on. Typed by the GM, it stands as typed. Catalogued, it holds the
         // air's warming as a ratio to equilibrium (the grey factor
@@ -1588,9 +1592,11 @@ pub(crate) fn bodies_from_facts(
                     == Some(t);
                 match (
                     same,
-                    cat.and_then(|c| equilibrium_of(c, catalogued, s, teff, r_star)),
+                    cat.and_then(|c| equilibrium_of(c, catalogued, s, l_then_w)),
                 ) {
-                    (true, Some(t_eq_then)) if t_eq_then > 0.0 => t * t_eq / t_eq_then,
+                    // The ratio first, so a world nothing moved holds its
+                    // figure to the bit.
+                    (true, Some(t_eq_then)) if t_eq_then > 0.0 => t * (t_eq / t_eq_then),
                     _ => t,
                 }
             }
@@ -1625,6 +1631,18 @@ pub(crate) fn bodies_from_facts(
                 let line = |x: &BTreeMap<String, Value>| {
                     sse_formation::lifeline::LifeLine::new(&fits, initial(x)).ok()
                 };
+                // A star whose light is stated shines so much more or less
+                // than its line, at every date.
+                let brightness = |of: &Address, life: &sse_formation::lifeline::LifeLine| {
+                    let age_s = present_of(spec).saturating_sub(spec.birth_s) as f64;
+                    let own = life.state_at(&fits, age_s / crate::clock::MYR_S).luminosity;
+                    match facts.get(of).and_then(starshine::of) {
+                        Some(l) if own > 0.0 && shines.get(of).is_some_and(|x| x.stated) => {
+                            l / L_SUN / own
+                        }
+                        _ => 1.0,
+                    }
+                };
                 // A star's distance out from the centre of what it circles, AU
                 // (0 for the primary).
                 let out_au = |x: &BTreeMap<String, Value>| {
@@ -1635,6 +1653,7 @@ pub(crate) fn bodies_from_facts(
                 let sr = &facts[&sun];
                 match line(sr) {
                     Some(life) => sse_surface::Climate::Star {
+                        brightness: brightness(&sun, &life),
                         life: Box::new(life),
                         z: spec.z,
                         a_au: a_star / AU,
@@ -1648,8 +1667,10 @@ pub(crate) fn bodies_from_facts(
                                 // the wider of their own orbits.
                                 let a_c = out_au(o.row).max(out_au(sr));
                                 let a = a_star / AU;
+                                let life = line(o.row)?;
                                 Some(sse_surface::OtherLight {
-                                    life: Box::new(line(o.row)?),
+                                    brightness: brightness(&o.address, &life),
+                                    life: Box::new(life),
                                     d_au: m::sqrt(a_c * a_c + a * a),
                                 })
                             })
@@ -1862,7 +1883,7 @@ pub(crate) fn bodies_from_facts(
         if measured.is_none() {
             let t = body.under_its_air_k(
                 sse_surface::giant_field::warmed_k(&body, albedo, body.age_gyr, t_eq),
-                starlight_w_m2(teff, r_star, a_star),
+                starlight_w_m2(l_star_w, a_star),
             );
             if let sse_surface::Climate::Fixed { t_surface_k, .. } = &mut body.climate {
                 *t_surface_k = t;
@@ -1910,17 +1931,6 @@ fn core_from_density(mass_kg: f64, radius_m: f64, water: Option<f64>) -> Option<
     CORE_SHARES.contains(&f).then_some(f)
 }
 
-/// A star's luminosity, W, from its radius (m) and effective temperature
-/// (K): the block `sse.star.luminosity` (L = 4πR²σT⁴) through the block
-/// door, with its settings in force.
-fn star_luminosity_w(radius_m: f64, teff_k: f64) -> Option<f64> {
-    sse_physics::run("sse.star.luminosity", &[radius_m, teff_k])
-        .ok()?
-        .first()
-        .copied()
-        .filter(|l| l.is_finite() && *l > 0.0)
-}
-
 /// Equilibrium temperature of a fact row (its own orbit, or its host's for a
 /// moon; its own Bond albedo, else the pack default), for comparing a world
 /// now with the world as catalogued.
@@ -1928,8 +1938,7 @@ fn equilibrium_of(
     r: &BTreeMap<String, Value>,
     facts: &Facts,
     s: &sse_surface::SurfaceSettings,
-    teff: f64,
-    r_star: f64,
+    l_star_w: f64,
 ) -> Option<f64> {
     let host: Option<Address> = r
         .get("orbit.host")
@@ -1947,16 +1956,15 @@ fn equilibrium_of(
         .and_then(as_f64)
         .filter(|x| (0.0..1.0).contains(x))
         .unwrap_or(s.albedo_default);
-    (a > 0.0).then(|| bare_temperature_k(teff, r_star, a, albedo))
+    (a > 0.0).then(|| bare_temperature_k(l_star_w, a, albedo))
 }
 
-/// How warm a bare world `a_m` from a star of radius `r_star_m` and
-/// effective temperature `teff_k` is, K, with Bond albedo `albedo` (BE6):
-/// the star's light from `sse.star.luminosity`, spread through the light door
-/// by the law in force, and the bare temperature from the block in force
+/// How warm a bare world `a_m` from a star of `l_star_w` is, K, with Bond
+/// albedo `albedo` (BE6): the star's light spread through the light door by
+/// the law in force, and the bare temperature from the block in force
 /// (`sse_physics::warmth::bare_k`). No light known is no warmth.
-fn bare_temperature_k(teff_k: f64, r_star_m: f64, a_m: f64, albedo: f64) -> f64 {
-    let s = starlight_w_m2(teff_k, r_star_m, a_m);
+fn bare_temperature_k(l_star_w: f64, a_m: f64, albedo: f64) -> f64 {
+    let s = starlight_w_m2(l_star_w, a_m);
     if s > 0.0 {
         sse_physics::warmth::bare_k(s, albedo)
     } else {
@@ -1964,11 +1972,11 @@ fn bare_temperature_k(teff_k: f64, r_star_m: f64, a_m: f64, albedo: f64) -> f64 
     }
 }
 
-/// The light a star gives at `a_m`, W/m2; none when its size or heat is not known.
-fn starlight_w_m2(teff_k: f64, r_star_m: f64, a_m: f64) -> f64 {
-    let Some(l_w) = star_luminosity_w(r_star_m, teff_k) else {
+/// The light a star gives at `a_m`, W/m2; none from a dark one.
+fn starlight_w_m2(l_w: f64, a_m: f64) -> f64 {
+    if l_w <= 0.0 {
         return 0.0;
-    };
+    }
     sse_light_door::Door::open().whole_w_m2(
         &[sse_light_door::Source::new(l_w, a_m)],
         &sse_surface::starlight::law_in_force,
@@ -1978,7 +1986,11 @@ fn starlight_w_m2(teff_k: f64, r_star_m: f64, a_m: f64) -> f64 {
 /// The facts as some events left them: only the events `keep` picks (those
 /// with catalogued evidence; formation's adoption), in fold order, the last
 /// value of each field kept.
-fn facts_left_by(ch: &Chronicle, system: &Address, keep: impl Fn(&Event) -> bool) -> Facts {
+pub(crate) fn facts_left_by(
+    ch: &Chronicle,
+    system: &Address,
+    keep: impl Fn(&Event) -> bool,
+) -> Facts {
     let mut sel: Vec<&Event> = ch.events().iter().filter(|e| keep(e)).collect();
     sel.sort_by_key(|e| e.order_key());
     let mut out: Facts = BTreeMap::new();
@@ -2086,6 +2098,64 @@ pub(crate) struct Worlds {
     pub star_dates: BTreeMap<String, f64>,
     /// What the campaign's own chains set in `facts` (CT3).
     pub sets: Sets,
+    /// How bright each star is, and what gave way to it.
+    pub shines: Shines,
+    /// Each world whose catalogued temperature answers to something changed
+    /// since: the catalogue's figure, K, and what changed.
+    pub scaled: BTreeMap<Address, (f64, Vec<&'static str>)>,
+}
+
+/// The worlds that no longer hold the temperature their catalogue gives
+/// them, and what changed since: their star's light, their distance from it
+/// (a moon's by its planet's), or how much light they send back.
+fn scaled_since(
+    facts: &Facts,
+    catalogued: &Facts,
+    bodies: &[sse_surface::Body],
+) -> BTreeMap<Address, (f64, Vec<&'static str>)> {
+    const LAST_DIGITS: f64 = 1e-6;
+    let num = |of: &Facts, a: &Address, k: &str| of.get(a)?.get(k).and_then(as_f64);
+    bodies
+        .iter()
+        .filter_map(|b| {
+            let sse_surface::Climate::Fixed { t_surface_k, .. } = &b.climate else {
+                return None;
+            };
+            let said = num(catalogued, &b.address, "planet.surface_temperature")?;
+            if num(facts, &b.address, "planet.surface_temperature") != Some(said)
+                || (t_surface_k / said - 1.0).abs() <= LAST_DIGITS
+            {
+                return None;
+            }
+            let moved = |a: &Address, k: &str| num(facts, a, k) != num(catalogued, a, k);
+            // Up the orbits to its star, by where the facts say it goes.
+            let mut at = b.address.clone();
+            let mut far = false;
+            let mut lit = false;
+            for _ in 0..facts.len() {
+                let Some(host) = sse_core::body::host_of(&at, facts.get(&at)) else {
+                    break;
+                };
+                far = moved(&at, "orbit.semi_major_axis");
+                at = host;
+                if facts.get(&at).is_some_and(sse_core::body::is_star) {
+                    lit = moved(&at, "star.luminosity");
+                    break;
+                }
+            }
+            let mut why = vec![];
+            for (is, what) in [
+                (lit, "star"),
+                (far, "orbit"),
+                (moved(&b.address, "body.albedo"), "albedo"),
+            ] {
+                if is {
+                    why.push(what);
+                }
+            }
+            Some((b.address.clone(), (said, why)))
+        })
+        .collect()
 }
 
 /// A system's worlds at a date, with what the campaign's own chains set in
@@ -2134,6 +2204,7 @@ fn worlds_with(
         .map(|(a, r)| (a.clone(), r.clone()))
         .collect();
     crate::world_chains::lay_over(&mut facts, sets);
+    let shines = starshine::settle(&mut facts, ch, system, at_s, sets);
     if facts.is_empty() {
         return Err(err(
             "unknown_system",
@@ -2163,16 +2234,24 @@ fn worlds_with(
         .as_ref()
         .map(|sp| star_dates(ch, system, sp, born_s(sp), at_s))
         .unwrap_or_default();
-    let bodies = spec
+    // What the catalogue said, its stars' light with it, against the star as
+    // it was stated.
+    let mut catalogued = facts_left_by(ch, system, |e| e.body.evidence == Evidence::Catalogued);
+    starshine::fill(&mut catalogued);
+    let (bodies, scaled) = spec
         .as_ref()
         .map(|sp| {
-            bodies_from_facts(
-                &star_as_measured(&facts, sp, &star_dates),
-                &facts_left_by(ch, system, |e| e.body.evidence == Evidence::Catalogued),
+            let measured = star_as_measured(&facts, sp, &star_dates, &shines);
+            let bodies = bodies_from_facts(
+                &measured,
+                &catalogued,
                 &facts_left_by(ch, system, |e| e.body.publisher.pack == "sse.formation"),
+                &shines,
                 sp,
                 s,
-            )
+            );
+            let scaled = scaled_since(&measured, &catalogued, &bodies);
+            (bodies, scaled)
         })
         .unwrap_or_default();
     let date_shift_gyr = match (&spec, at_s) {
@@ -2229,6 +2308,8 @@ fn worlds_with(
         measured_myr,
         star_dates,
         sets: sets.clone(),
+        shines,
+        scaled,
     })
 }
 
@@ -2277,14 +2358,25 @@ pub(crate) fn season_date(at_s: i64, spec: Option<&SystemSpec>) -> Option<i64> {
 }
 
 /// A star's fact, with its part of the star's state on its life line.
-type LifeFact = (&'static str, fn(&sse_formation::StarState) -> f64);
+/// and the data sheet's row for the unit that part is in (none: SI already).
+type LifeFact = (
+    &'static str,
+    fn(&sse_formation::StarState) -> f64,
+    Option<&'static str>,
+);
 
 /// The star's facts that follow its life line.
-const LIFE_FACTS: [LifeFact; 3] = [
-    ("star.luminosity", |s| s.luminosity),
-    ("body.radius", |s| s.radius),
-    ("star.effective_temperature", |s| s.teff),
+pub(crate) const LIFE_FACTS: [LifeFact; 3] = [
+    ("star.luminosity", |s| s.luminosity, Some("L_sun")),
+    ("body.radius", |s| s.radius, Some("R_sun")),
+    ("star.effective_temperature", |s| s.teff, None),
 ];
+
+/// Whether the ageing model wrote this event: a kept look-ahead's steps, or
+/// its write-back.
+pub(crate) fn is_ageing(e: &Event) -> bool {
+    e.body.kind == TIME_AGED || e.body.kind == sse_chronicle::kinds::EVOLVE_TRANSITION
+}
 
 /// Which of the star's life facts the ageing model wrote (a kept look-ahead's
 /// steps, or its write-back) as of `at_s`, with the star's age at the date
@@ -2302,10 +2394,7 @@ fn star_dates(
     let Ok(star) = sp.star_address.parse::<Address>() else {
         return out;
     };
-    let ageing = |e: &Event| {
-        e.body.kind == TIME_AGED || e.body.kind == sse_chronicle::kinds::EVOLVE_TRANSITION
-    };
-    if !system.contains(&star) || !ch.events().iter().any(ageing) {
+    if !system.contains(&star) || !ch.events().iter().any(is_ageing) {
         return out;
     }
     let at = UniverseTime::seconds(at_s);
@@ -2316,11 +2405,11 @@ fn star_dates(
         .collect();
     sel.sort_by_key(|e| e.order_key());
     for e in sel {
-        for (k, _) in LIFE_FACTS {
+        for (k, ..) in LIFE_FACTS {
             if !e.body.payload.set[&star].contains_key(k) {
                 continue;
             }
-            if ageing(e) {
+            if is_ageing(e) {
                 let age_s = e.body.activated_at.s.saturating_sub(birth_s);
                 out.insert(k.to_string(), age_s as f64);
             } else {
@@ -2333,11 +2422,13 @@ fn star_dates(
 
 /// The facts with the star's values that the ageing model wrote taken back
 /// along its life line to the measured date, where the worlds' climates
-/// read them (they carry the star's light on from there themselves).
+/// read them (they carry the star's light on from there themselves): a stated
+/// star as it was stated.
 fn star_as_measured<'a>(
     facts: &'a Facts,
     sp: &SystemSpec,
     dates: &BTreeMap<String, f64>,
+    shines: &Shines,
 ) -> std::borrow::Cow<'a, Facts> {
     if dates.is_empty() {
         return std::borrow::Cow::Borrowed(facts);
@@ -2351,6 +2442,13 @@ fn star_as_measured<'a>(
         |k| dates.get(k).copied().map(line),
         line(measured_s),
     );
+    for (star, shine) in shines {
+        if let Some(row) = out.get_mut(star) {
+            for (k, v) in &shine.measured {
+                row.insert(k.to_string(), f(*v));
+            }
+        }
+    }
     std::borrow::Cow::Owned(out)
 }
 
@@ -2370,7 +2468,7 @@ fn carry_star(facts: &mut Facts, sp: &SystemSpec, from: impl Fn(&str) -> Option<
         return;
     };
     let now = life.state_at(&fits, to);
-    for (k, of) in LIFE_FACTS {
+    for (k, of, _) in LIFE_FACTS {
         let (Some(v), Some(then)) = (row.get(k).and_then(as_f64), from(k)) else {
             continue;
         };
@@ -3196,12 +3294,114 @@ pub(crate) fn facts_with(
     run: Option<&SystemRun>,
     sets: &Sets,
 ) -> Result<(Facts, i64), Response> {
+    let w = worlds_worked_out(ch, seed, system, at_s, run, sets)?;
+    let now_s = season_date(w.at_s, w.spec.as_ref()).unwrap_or(w.at_s);
+    Ok((w.facts, now_s))
+}
+
+fn worlds_worked_out(
+    ch: &Chronicle,
+    seed: &Seed,
+    system: &Address,
+    at_s: Option<i64>,
+    run: Option<&SystemRun>,
+    sets: &Sets,
+) -> Result<Worlds, Response> {
     let s = sse_surface::settings();
     let mut w = worlds_with(ch, system, at_s, run, &s, sets)?;
     let envelopes = envelopes_of(&s, &w.bodies);
     work_out_facts(&s, seed, &mut w, &envelopes, run);
-    let now_s = season_date(w.at_s, w.spec.as_ref()).unwrap_or(w.at_s);
-    Ok((w.facts, now_s))
+    Ok(w)
+}
+
+/// What a flow started for one world reads: its system's facts, where each
+/// came from, and what its own climate was read with.
+pub(crate) struct AsRead {
+    pub facts: Facts,
+    recorded: Facts,
+    evidence: serde_json::Value,
+    lit: BTreeMap<&'static str, (f64, SourceLabel)>,
+}
+
+impl AsRead {
+    /// Where a fact came from: as its record says while it still holds the
+    /// recorded value, else worked out.
+    pub fn source(&self, of: &Address, field: &str) -> SourceLabel {
+        let now = self.facts.get(of).and_then(|r| r.get(field));
+        let then = self.recorded.get(of).and_then(|r| r.get(field));
+        let e = &self.evidence[of.to_string()][field];
+        if now != then || e["by"] == "time.aged" {
+            return SourceLabel::Derived;
+        }
+        match e["evidence"].as_str() {
+            Some("catalogued") => SourceLabel::Catalogued,
+            Some("resolved") => SourceLabel::Resolved,
+            Some("authored" | "narrative") => SourceLabel::Authored,
+            Some("authored-impossible") => SourceLabel::AuthoredImpossible,
+            _ => SourceLabel::Derived,
+        }
+    }
+
+    /// What the world's own climate was read with, which a flow is handed
+    /// before any fact: they part where the climate reads another.
+    pub fn lit(&self, kind: &str) -> Option<(f64, SourceLabel)> {
+        self.lit.get(kind).copied()
+    }
+}
+
+/// `of` as a flow reads it at a date ([`AsRead`]).
+pub(crate) fn world_as_read(
+    ch: &Chronicle,
+    seed: &Seed,
+    system: &Address,
+    of: &Address,
+    at_s: Option<i64>,
+    run: Option<&SystemRun>,
+) -> Result<AsRead, Response> {
+    let sets = crate::world_chains::sets_of(ch, seed, system, at_s, run)?;
+    let w = worlds_worked_out(ch, seed, system, at_s, run, &sets)?;
+    let mut read = AsRead {
+        recorded: ch.state_at(UniverseTime::seconds(w.at_s)).facts,
+        evidence: evidence_of(ch, system, w.at_s),
+        facts: w.facts,
+        lit: BTreeMap::new(),
+    };
+    let views = sse_core::body::Bodies::of(&read.facts, system);
+    let mut lit = BTreeMap::new();
+    if let (Some(star), Some(year)) = (views.star_of(of), views.year_of(of)) {
+        if let Some(a) = year.num("orbit.semi_major_axis") {
+            let source = read.source(&year.address, "orbit.semi_major_axis");
+            lit.insert(crate::LIT_FROM, (a, source));
+        }
+        if let Some(l) = starshine::of(star.row) {
+            let l = (l, read.source(&star.address, "star.luminosity"));
+            lit.insert("star.luminosity", l);
+        }
+    }
+    if let Some(b) = w.bodies.iter().find(|b| b.address == *of) {
+        // The climate's own albedo: the world's where it has one, else the
+        // default every world without one is read with.
+        let albedo = b.bond_albedo.map_or_else(
+            || {
+                let default = sse_surface::settings().albedo_default;
+                (default, SourceLabel::Assumed)
+            },
+            |own| (own, read.source(of, "body.albedo")),
+        );
+        lit.insert("planet.bond_albedo", albedo);
+        if let (Some((l, _)), Some((d, _))) = (lit.get("star.luminosity"), lit.get(crate::LIT_FROM))
+        {
+            let light = sse_physics::warmth::starlight_w_m2(&[(*l, *d)]);
+            let tau = b.infrared_depth(sse_physics::warmth::bare_k(light, albedo.0), light);
+            lit.insert(
+                "atmosphere.infrared_optical_depth",
+                (tau, SourceLabel::Derived),
+            );
+        }
+    }
+    drop(views);
+    read.lit = lit;
+    Ok(read)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3243,6 +3443,8 @@ pub(crate) fn resolved_system(
         at_s,
         shift_gyr,
         sets,
+        shines,
+        scaled,
         ..
     } = w;
     let season_spec = spec.clone();
@@ -3305,6 +3507,12 @@ pub(crate) fn resolved_system(
     }
     let mut evidence = evidence_of(ch, system, at_s);
     crate::world_chains::mark(&mut evidence, &sets);
+    starshine::mark(&mut evidence, &shines);
+    for (a, (was, why)) in &scaled {
+        let said = &mut evidence[a.to_string()]["planet.surface_temperature"];
+        said["scaled_by"] = serde_json::json!(why);
+        said["was"] = (*was).into();
+    }
     let facts_json: serde_json::Map<String, serde_json::Value> = facts
         .iter()
         .map(|(a, r)| {

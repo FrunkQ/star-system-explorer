@@ -160,7 +160,7 @@
         {#if map.stand_ins.length}
           <details class="limits">
             <summary>What this leaves out</summary>
-            <ul>{#each map.stand_ins as s (s)}<li>{s}</li>{/each}</ul>
+            <ul>{#each map.stand_ins as s}<li>{s}</li>{/each}</ul>
           </details>
         {/if}
       </div>

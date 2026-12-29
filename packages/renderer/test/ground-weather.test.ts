@@ -1,8 +1,9 @@
 // The weather over the ground view (WX1): the kernel's cloud and falling drops as the shaders take them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { airUnderDeck, cloudLetsThrough, deckExposure, deckPattern, deckSeen, DECK_N, groundWeather, landing, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
-import { groundAir } from "../src/ground-air.ts";
+import { airUnderDeck, cloudLetsThrough, deckExposure, deckMeter, deckPattern, deckSeen, DECK_N, groundWeather, landing, pastDrops, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
+import { adaptedExposureView, groundAir, skyOnGround, sunLux, sunThrough, type ViewSample } from "../src/ground-air.ts";
+import { patchAt, type CloudPatch } from "../src/ground-cloud-patch.ts";
 import type { PlaceWeather } from "../../ui-contract/src/index.ts";
 
 const rain: FallsHere = { kind: "rain", of: "water", rate_mm_h: 5, width_m: 0.0016, largest_m: 0.0067, fall_m_s: 5.7, count_m3: 110, extinction_m: 4.6e-4, splash: 3, splash_height_m: 0.03, density_kg_m3: 998, viscosity_pa_s: 1e-3 };
@@ -20,6 +21,13 @@ test("a clear dry place asks nothing of the picture", () => {
   assert.equal(groundWeather(place({ falling: "rain", falling_mm_day: 0.02, falls: rain }), 0), null, "a day's trace of rain is not falling out of a clear sky");
   assert.equal(underDeck(null), 1);
   assert.equal(deckExposure(null), 1);
+});
+
+test("a lamp's glow is lost in the rain between, and in none above the cloud it falls from", () => {
+  const w = { deck: { cover: 1, base_m: 1000, top_m: 3000, lift_m: 1000, optical_depth: 25 }, falls: rain };
+  assert.equal(pastDrops(null, 0, 500, 500), 1);
+  assert.ok(Math.abs(pastDrops(w, 2, 2, 1000) - Math.exp(-0.46)) < 1e-6, "level, all the way through drops");
+  assert.ok(Math.abs(pastDrops(w, 5000, 0, 5000) - Math.exp(-0.46)) < 1e-6, "from above, only the last kilometre has drops");
 });
 
 test("cloud on cloud is one deck over the site's own ground; a thin veil above it is left out", () => {
@@ -180,4 +188,46 @@ test("OB2: a deck seen from high above hides nothing between its own horizon and
   const seen = deckSeen(groundAir(null, 6.371e6), w, 0.5, 66e3, 0)!;
   assert.equal(seen([0.998, 0, -0.06]).hides, 0);
   assert.ok(seen([0.98, 0, -0.2]).hides > 0.99);
+});
+
+test("OB4: the meter reads the shade a cloud lays on the ground, so ground under one at noon is not drawn nearly black", () => {
+  const air = groundAir({ beta: [31, 73, 183], scale_height: 8.4e3 / 6.371e6 }, 6.371e6);
+  const sun = [0, -0.6322, 0.7748];
+  const [T, E] = [[0, 0, 0], [0, 0, 0]];
+  sunThrough(air, 0, sun[2]!, T);
+  skyOnGround(air, sun[2]!, 0, E);
+  const looks: ViewSample[] = [-0.35, -0.25, -0.15, -0.08].map((z) => ({ d: [0, Math.sqrt(1 - z * z), z], hit: { dist_m: 2 / -z, z_m: 0, n: [0, 0, 1], albedo: 0.18 }, w: 1 }));
+  /** How bright grey ground at the eye's feet is drawn, and the share of the clear sky's light on it: `off` metres north of the site. */
+  const drawn = (cover: number, depth: number, off: number, reads = true) => {
+    const w = groundWeather(place({ cloud_cover: cover, clouds: cover ? [{ kind: "cumulus", of: "water", cover, base_m: 900, top_m: 2300, optical_depth: depth }] : [] }), 0);
+    const m = deckMeter(air, w, sun, 2, 0);
+    const opened = deckExposure(w);
+    const share = w ? 1 - cover * (1 - airUnderDeck(air, w.deck!, 0).ground[1]) : 1;
+    const shade = m ? { sun: (l: ViewSample) => m.ground.sun(l.d[0]! * l.hit!.dist_m, off + l.d[1]! * l.hit!.dist_m, 0), sky: m.ground.sky } : undefined;
+    const k = opened * adaptedExposureView(air, 6, sun, 2, looks, sunLux(1, 1.496e11, 5772), undefined, 0, [], undefined, undefined, m?.seen, 0, reads ? shade : undefined);
+    const light = m ? (sun[2]! * T[1]! * m.ground.sun(0, off, 0) + m.ground.sky(E[1]!, 0)) * share : sun[2]! * T[1]! + E[1]!;
+    return { L: (k * 0.18 * light) / Math.PI, light: light / (sun[2]! * T[1]! + E[1]!) };
+  };
+  const clear = drawn(0, 0, 0);
+  // The site stands under a lump whenever there is one: none of the sun, and the sky's light.
+  const shadow = 0.6322 / 0.7748 * 900; // where the shadow of the lump over the site falls, north of it
+  const under = drawn(0.4, 6, shadow);
+  assert.ok(under.light < 0.5, `in the shade: ${under.light} of the clear light`);
+  assert.ok(under.L > 0.6 * clear.L && under.L <= 1.35 * clear.L, `shaded ${under.L}, sunlit ${clear.L}`);
+  assert.ok(under.L > 0.09, `and plainly lit: ${under.L}`);
+  assert.ok(drawn(0.4, 6, shadow, false).L < 0.5 * clear.L, "taken for sunlit it was drawn at under half of that");
+  // Under a whole cover the shade is the same everywhere, and what the picture was opened by already allows for it.
+  const all = drawn(1, 20, 0);
+  const was = drawn(1, 20, 0, false);
+  assert.ok(Math.abs(all.L / was.L - 1) < 0.2, `overcast: ${all.L} against ${was.L}`);
+});
+
+test("OB4: the cloud's table is read between its texels at the place asked for", () => {
+  const n = 8;
+  const data = new Float32Array(n * n * 2);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data.set([(i + 0.5) / n, (j + 0.5) / n], (j * n + i) * 2);
+  const p: CloudPatch = { n, reach_m: 2e6, data };
+  assert.deepEqual(patchAt(p, 0, 0).map((x) => Math.round(x * 1e6) / 1e6), [0.5, 0.5]);
+  const [u, v] = patchAt(p, 2e5, 0);
+  assert.ok(Math.abs(u - (0.5 + 0.5 * Math.sqrt(0.1))) < 1e-6 && Math.abs(v - 0.5) < 1e-6);
 });

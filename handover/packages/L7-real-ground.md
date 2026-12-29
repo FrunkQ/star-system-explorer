@@ -278,3 +278,10 @@ Diophantus, Harpalus, Jackson, King), each bearing measured from its own rim, le
   surface-impacts. Some generated names change.
 - Tests (`impacts_tests.rs`): `a_craters_apron_ends_without_a_step` (red with the bare bell), `a_craters_outer_slope_falls_as_real_ones_do` (red
   with the bell), `a_craters_crest_is_no_sharper_than_its_allowance`. Pictures: project files `sse4/handover-screens/L7h-screens/`.
+
+## Part 10: the same ground, read faster (no answer moved)
+
+Naming a world's landscape read a globe of whole tiles and used only their heights and covers. It no longer works out their light, dust, stains and
+hash (`Atlas::build_covers`, on `Layers::lies`, the first half of `Layers::sample`). A grid's neighbours inside a cube face are counted along the row;
+only cells on a face's edge are still found by direction. Ground and landform contract areas in node, one thread: 48.6 s to about 42.5 s.
+What is left is spread thin: craters, noise, the climate's grids. Tests: `covers_alone_are_the_tiles_own`, `a_cells_neighbours_are_the_ones_beside_it`.

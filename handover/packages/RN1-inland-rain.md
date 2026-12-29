@@ -140,3 +140,8 @@ Reason for all: rain falls in other places, so ground, rivers, plants, sound and
 `contract.jsonl` and areas ground, groundworks, landforms, living, place-weather and sound; surface-cover,
 surface-wear, weather, weather-swap, weather-storms; block contracts; the reach lists of the blocks added and removed.
 Epoch `2026-12-28-rain-reaches-inland`.
+
+## Joined with main (29 Dec 2026)
+
+Main with PR 1443, 1459, 1467 and 1468 taken in: no recorded answer moved again. The Destroy button keeps main's own mend
+(PR 1456). Alex accepted the loosened checks ("Accept and log the wrong places", 29 Dec 2026 09:29 UTC).
