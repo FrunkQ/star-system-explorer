@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { placeBuild, type BuildRecipe } from "../src/ship-build.ts";
-import { beatAt, lightsSetting, runningLights, SIMPLE_LIGHTS, type ShipLamp } from "../src/running-lights.ts";
+import { beatAt, lightsSetting, runningLights, shownFrom, SIMPLE_LIGHTS, type ShipLamp } from "../src/running-lights.ts";
 import { lampRgb } from "../src/lights.ts";
 import { flashAt } from "../src/ground-built.ts";
 import { packDesigns } from "../src/assembly.ts";
@@ -24,7 +24,12 @@ const lightsOf = (id: string, setting?: number) => {
 const red = (l: ShipLamp) => l.colour_nm !== undefined && l.colour_nm > 600;
 const steady = (l: ShipLamp) => !l.flash_s;
 
-test("every ship of the fan pack has its lights without being asked: red to port, green to starboard, a stern light and a strobe", () => {
+const green = (l: ShipLamp) => l.colour_nm !== undefined && l.colour_nm < 560;
+const orange = (l: ShipLamp) => l.colour_nm !== undefined && !red(l) && !green(l);
+const white = (l: ShipLamp) => l.colour_nm === undefined;
+const flashes = (l: ShipLamp) => l.flash_s !== undefined;
+
+test("every ship of the fan pack has its lights without being asked: red to port, green to starboard, white aft, a white beacon above and an orange one below", () => {
   for (const d of packDesigns([parts, ships])) {
     const l = lightsOf(d.id);
     // They are what a thing that flies shows: a ground vehicle has headlamps instead.
@@ -32,28 +37,51 @@ test("every ship of the fan pack has its lights without being asked: red to port
       assert.deepEqual(l, [], d.id);
       continue;
     }
-    const [port, starboard] = [l.filter((x) => red(x) && steady(x)), l.filter((x) => x.colour_nm !== undefined && !red(x))];
+    const [port, starboard] = [l.filter(red), l.filter(green)];
     assert.ok(port.length >= 1 && port.length === starboard.length, `${d.id}: ${port.length} red, ${starboard.length} green`);
+    assert.ok([...port, ...starboard].every(steady), d.id);
     // Port is the ship's left: its y is more than its other side's.
     port.forEach((p, i) => assert.ok(p.at[1] > starboard[i]!.at[1] + 0.5, d.id));
-    assert.equal(l.filter((x) => x.colour_nm === undefined && x.flash_s).length, 1, `${d.id} has one strobe`);
-    assert.equal(l.filter((x) => x.colour_nm === undefined && !x.flash_s).length, 1, `${d.id} has one stern light`);
-    assert.ok(l.some((x) => red(x) && x.flash_s), `${d.id} has a beacon`);
+    assert.equal(l.filter((x) => white(x) && x.arc).length, 1, `${d.id} has one stern light`);
+    const [above, below] = [l.filter((x) => white(x) && flashes(x)), l.filter(orange)];
+    assert.ok(above.length >= 1 && above.length === below.length && below.every(flashes), `${d.id} has beacons`);
+    above.forEach((a, i) => assert.ok(a.at[2] > below[i]!.at[2], `${d.id}: white above orange`));
   }
 });
 
-test("a long ship has several sets", () => {
-  const sets = (id: string) => lightsOf(id).filter((x) => red(x) && steady(x)).length;
-  assert.equal(sets("dunlin"), 1);
-  assert.equal(sets("metamorphosis"), 2);
-  assert.ok(sets("northstar-paragon") >= 4);
+test("a long ship has more of every colour, and no side is all one colour", () => {
+  const sets = (id: string) => [red, green, orange, (x: ShipLamp) => white(x) && flashes(x)].map((is) => lightsOf(id).filter(is).length);
+  assert.deepEqual(sets("dunlin"), [1, 1, 1, 1]);
+  assert.deepEqual(sets("metamorphosis"), [2, 2, 2, 2]);
+  assert.deepEqual(sets("northstar-paragon"), [3, 3, 3, 3]);
+  // Between two sets stands a white one on each side.
+  assert.equal(lightsOf("northstar-paragon").filter((x) => white(x) && steady(x) && !x.arc).length, 4);
 });
 
-test("the slider runs from none to many", () => {
+test("the slider sets them closer, and only full on makes whole rows", () => {
   assert.equal(lightsOf("metamorphosis", 0).length, 0);
-  const counts = [SIMPLE_LIGHTS, 0.3, 0.6, 1].map((k) => lightsOf("metamorphosis", k).length);
+  const counts = [SIMPLE_LIGHTS, 0.3, 0.6, 0.95, 1].map((k) => lightsOf("metamorphosis", k).length);
   for (let i = 1; i < counts.length; i++) assert.ok(counts[i]! > counts[i - 1]!, counts.join(" "));
-  assert.ok(counts[3]! > 60 && counts[3]! < 200, `${counts[3]}`);
+  assert.ok(counts[3]! < 60 && counts[4]! > 100 && counts[4]! < 200, counts.join(" "));
+  const all = lightsOf("metamorphosis", 1);
+  assert.ok(all.filter(white).length > 2 * all.filter((x) => red(x) || green(x)).length, "mostly white");
+});
+
+test("a side light is seen from its own side and ahead, the stern light from behind, a beacon from anywhere", () => {
+  const l = lightsOf("dunlin");
+  const seen = (x: number, y: number) => l.filter((p) => shownFrom(p, [x, y]) > 0.6 && p.arc).map((p) => (red(p) ? "red" : green(p) ? "green" : "white"));
+  assert.deepEqual(seen(0, 1), ["red"]);
+  assert.deepEqual(seen(0, -1), ["green"]);
+  assert.deepEqual(seen(-1, 0), ["white"]);
+  assert.deepEqual(seen(1, 0.1), ["red"]);
+  assert.deepEqual(seen(1, -0.1), ["green"]);
+  for (const [x, y] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) for (const p of l.filter(flashes)) assert.equal(shownFrom(p, [x, y]), 1);
+});
+
+test("a station, which goes nowhere, has beacons and white lights but no red or green", () => {
+  const { build } = DESIGNS.find((d) => d.id === "ground-base")!;
+  const l = runningLights(placeBuild(build, PALETTE).placed, SIMPLE_LIGHTS);
+  assert.ok(l.length > 0 && !l.some((x) => red(x) || green(x) || x.arc));
 });
 
 // Its people have no eyes (Alex, 27 Dec 2026), so the ship carries no light at all; docked, only the Hail Mary's own show.

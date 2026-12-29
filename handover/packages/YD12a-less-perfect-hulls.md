@@ -76,6 +76,16 @@ Timed again in rounds taken in turn, card at full power: 89a8b301, this with all
 the view, ms: 1080p 1.8 to 2.6, now 2.3 to 3.0; 4K 6.9 to 10.1, now 8.0 to 10.8. The filter is about 0.5 at 4K at most and nothing to
 measure at 1080p. The rest came with the other ship work joined in PR 1397 or since; which part of it was not looked for.
 
+## Running lights by plane standards (29 Dec)
+
+Alex: "use plane standards they look like xmas trees with so much red and green. top white? bottom orange beacon??", "long vehicles
+will get more", "have more of all - not full rows unless lighta=max". `running-lights.ts` now has sets: red to port and green to
+starboard, each seen only in its own 110 degrees (`arc`, `shownFrom`), a white beacon above, an orange one below, one white light
+aft. Under 50 m a ship has one set, then one for each 80 m or so, with a steady white light between two. The slider sets them up to
+three times closer; at its very end it adds whole rows, two in three of them white. Stations have no port or starboard: beacons and
+white only. Rules read through a search of the published text (14 CFR 25.1385, 1387, 1391, 1401), the site itself being out of reach.
+Left: seen from the ground, a side light shows all round (`Surface.svelte` and `gpu-surface.ts` were held by another change).
+
 ## Owed
 
 Nothing. Left as they are: tank fittings that look printed on, and a cockpit's panes whose rooms do not meet at the fold.
