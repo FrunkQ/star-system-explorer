@@ -18,6 +18,10 @@ Each drawn pixel covered 2 x 2 of the screen's, with nothing smoothed, however l
 - **A stand could rest soft for good**, as right after a landing no card time was known and the landing's pauses were used
   in its place. The last known time is used now, or the measured speed where there is none yet (`TrueRun.ratio`).
 
+- **The rest after the four looks went was soft** (85% of its size each way for a minute, AMD 890M, 4159e4333): it was foretold
+  from the card's time with them. That time is forgotten as they go, and the next few, read late, are not kept (`#late`). Not
+  yet seen on the PC.
+
 ## Traps
 - With more than one look a pixel a number carried from a shape's corners can be read off its face, far past every corner's
   value. The sea's depth went negative at the horizon, `exp(-2ad)` grew, and red and green lamps shone there (first seen on

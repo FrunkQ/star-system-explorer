@@ -117,6 +117,8 @@ const SHORT_GB = 4;
 const SPARE = 0.5;
 const SPARE_FRAMES = 90;
 const SPENT = 0.8;
+/** The card's time is read a few frames after it was spent. */
+const LATE_FRAMES = 6;
 /** On Auto at Light, this many frames each under this share of what the measured speed foretells, by the card's own clock:
  * the measure was of a card asleep or at other work, and is taken again. */
 const DOUBT = 0.6;
@@ -150,6 +152,8 @@ export class TrueRun {
   #plainEdges = false;
   /** Frames in a row the card itself took longer over than the budget. */
   #over = 0;
+  /** Moving frames still to come whose card time may be an older picture's, drawn with the smoothed edges. */
+  #late = 0;
   /** The device is short of memory: the smoothed edges stay off for good. */
   #short = false;
   /** On Auto: which of the ratios it moves at (the last, 1, until the card shows time to spare), the moving frames in a
@@ -234,6 +238,10 @@ export class TrueRun {
   #plainer(): boolean {
     if (!this.smooths || this.#plainEdges) return false;
     this.#plainEdges = true;
+    // What the card took with them foretells no rest without them: judged by that, a pad rested at 85% of its size for a
+    // minute after they went (AMD 890M, 29 Dec 2026).
+    this.#card = this.#cardKept = null;
+    this.#late = LATE_FRAMES;
     this.#gov.restart(this.#gov.level);
     this.#o.onChange?.();
     return true;
@@ -413,14 +421,15 @@ export class TrueRun {
    * it, where the device can say: under a hand's drag frames come at the pace of the hand, which is no cost of the picture.
    */
   frame(ms: number, now: number, card: number | null = null): boolean {
-    this.#card = card === null ? null : card / this.#moving ** 2;
+    const late = this.#late > 0 && this.#late-- > 0;
+    this.#card = card === null || late ? null : card / this.#moving ** 2;
     if (this.#card !== null) this.#cardKept = this.#card;
     if (card !== null) this.#doubt(card);
     perf.record(this.#o.source, ms, { detail: this.#plan.tier });
     this.moved(now);
     const gap = this.#last === null ? 0 : now - this.#last;
     this.#last = now;
-    if (card !== null && (this.#tooSharp(card) || this.#spare() || this.#overspent(card))) return true;
+    if (card !== null && (this.#tooSharp(card) || (this.#card !== null && this.#spare()) || this.#overspent(card))) return true;
     if (sureOf(this.#tier) && this.#inTail(gap, now, ms)) return false;
     // The time between frames cannot fall below one refresh: judged against the screen once it is measured.
     this.#gov.budget_ms = this.#judged(this.#tier);
