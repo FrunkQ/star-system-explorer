@@ -93,6 +93,8 @@ export interface Patch {
   liquid?: LiquidOptics;
   /** What grows at each point: its colour (sRGB 0..255) and the share of the ground it hides (0..255), four bytes. */
   plants?: Uint8Array;
+  /** 1 where a lake stands (L7j), not the sea; left out where there is none. */
+  lake?: Uint8Array;
 }
 
 /** What grows on a tile's sample: its colour (sRGB 0..255) and the share of the ground it hides (0..255); undefined where nothing does. */
@@ -129,7 +131,7 @@ export function bareAt(t: SurfaceTile, q: number): { bare: [number, number, numb
 const BALD = new WeakMap<SurfaceTile, SurfaceTile>();
 
 /**
- * Read the tiles into a grid of n × n points over ±half_m about the site. Liquid covers sit flat at sea level. A body
+ * Read the tiles into a grid of n × n points over ±half_m about the site. Liquid covers sit flat at sea level, a lake at its own. A body
  * below the round size gives `lump`, its radius along a direction in its mean radius (small-body.ts `smallBodyShape`
  * `mean`): the ground is raised or lowered by the lump under it, so Land stands on the same lump the globe draws.
  */
@@ -172,8 +174,11 @@ export function readPatch(tiles: readonly SurfaceTile[], lat_deg: number, lon_de
       const near = at(fx < 0.5 ? i0 : i1, fy < 0.5 ? j0 : j1);
       const cover = t.cover[near]!;
       const al = (q: number) => t.albedo[q]! / 1000;
+      // A lake (L7j) lies flat at its own level, whatever the sea's.
+      const lake = t.lake_dm?.[near] ?? 0;
       p.floor_m[k] = ground;
-      p.height_m[k] = cover !== 0 ? Math.max(ground, sea_m) : ground;
+      if (lake > 0 && cover !== 0) (p.lake ??= new Uint8Array(N))[k] = 1;
+      p.height_m[k] = cover !== 0 ? Math.max(ground, lake > 0 ? e(near) + lake / 10 : sea_m) : ground;
       p.cover[k] = cover;
       p.material[k] = t.material[near]!;
       p.albedo[k] = (al(at(i0, j0)) * (1 - fx) + al(at(i1, j0)) * fx) * (1 - fy) + (al(at(i0, j1)) * (1 - fx) + al(at(i1, j1)) * fx) * fy;
@@ -477,11 +482,11 @@ export function wetOnly<M extends { positions: Float32Array; wet: Float32Array; 
 /**
  * Whether any point of a patch lies under a sea (water or hydrocarbon cover). The weather report a landing reads is
  * for the whole band of latitude, so waves, tide and open water are spoken of only where the ground in view has a sea:
- * Everest's band holds the Bay of Bengal, its patch none.
+ * Everest's band holds the Bay of Bengal, its patch none. A lake is not a sea: it has no tide to speak of.
  */
-export function patchHasSea(p: Pick<Patch, "cover"> | null | undefined): boolean {
+export function patchHasSea(p: Pick<Patch, "cover" | "lake"> | null | undefined): boolean {
   if (!p) return false;
-  for (let k = 0; k < p.cover.length; k++) if (p.cover[k] === 1 || p.cover[k] === 3) return true;
+  for (let k = 0; k < p.cover.length; k++) if ((p.cover[k] === 1 || p.cover[k] === 3) && !p.lake?.[k]) return true;
   return false;
 }
 

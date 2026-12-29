@@ -2943,7 +2943,7 @@
           beyond: (d) => {
             const [x, y] = local(d);
             const g = patchPoint(Math.abs(x) < nr.half_m && Math.abs(y) < nr.half_m ? nr : nm && Math.abs(x) < nm.half_m && Math.abs(y) < nm.half_m ? nm : nf, x, y);
-            return { z: g.cover !== 0 ? g.z - g.depth : g.z, cover: g.cover, material: g.material, albedo: g.albedo, ...(g.bare ? { bare: g.bare } : {}), ...(g.plants ? { plants: g.plants } : {}) };
+            return { z: g.cover !== 0 ? g.z - g.depth : g.z, cover: g.cover, depth: g.depth, material: g.material, albedo: g.albedo, ...(g.bare ? { bare: g.bare } : {}), ...(g.plants ? { plants: g.plants } : {}) };
           },
           detail: { roughness_m: charPending ? 0 : roughness },
           air: (worldNow!.pressure_bar ?? 0) > 0,
