@@ -6,8 +6,10 @@ import { createServer } from "node:http";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { createRequire } from "node:module";
 import { build } from "vite";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
 const a = process.argv, here = dirname(fileURLToPath(import.meta.url)), root = join(here, "../../.."), work = join(root, "target/glare-build");
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
