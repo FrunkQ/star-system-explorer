@@ -52,5 +52,5 @@ Left:
 - Ship at Full on the RTX 4070 moved less sharp than on Auto though its card took 1.3 ms: frames slow for another reason (a busy
   processor) take the ratio too. Judging Full by the card alone is not the answer: ratio and recipe share one ladder, so a
   device whose processor is the slow part would never be lightened. Measure it on a quiet PC first.
-- The ground reports no card time, so a moving sea stays at one pixel a point on Auto.
+- The ground reports no card time, so a moving sea stays at one pixel a point on Auto. (Answered by PX2, `PX2-ground-edges.md`.)
 - Stars in a real browser on the PC, moving against at rest: checked only on software so far.

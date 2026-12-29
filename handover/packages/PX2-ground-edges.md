@@ -17,3 +17,7 @@ Each drawn pixel covered 2 x 2 of the screen's, with nothing smoothed, however l
   landing, and Auto would lose its trees again (PRs 1385, 1394): those frames are left out (`StageOptions.keeping`).
 - A change in the number of looks builds every shader of the picture again, so it follows the tier and not what is in view.
 - `surface.e2e`'s True site has rain, so it never rests: it cannot test this. The coast is checked on the PC.
+
+## Seen, and left
+- Mars's night sky on the PC (RTX 4070): about 5 s after a drag the stars are larger (middle size 12 to 30 pixels) and their summed
+  light about double. It is the same before PX1 and after it, so neither made it; the cause was not looked for.
