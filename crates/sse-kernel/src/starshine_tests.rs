@@ -4,6 +4,7 @@
 use crate::sol_tests::{open_sol, send, SOL};
 use crate::Kernel;
 use serde_json::{json, Value as J};
+use sse_core::math as m;
 
 const LIGHT: &str = "star.luminosity";
 const SIZE: &str = "body.radius";
@@ -79,9 +80,9 @@ fn a_typed_star_reaches_every_catalogued_world() {
 
     set(&mut k, "authored", &sun, &[(LIGHT, (2.0 * l).into())]);
     let now = read(&mut k, SOL);
-    warmer(&now, 2f64.powf(0.25));
+    warmer(&now, m::pow(2.0, 0.25));
     assert_eq!(num(&now, &sun, HEAT), t, "its colour stays");
-    near(num(&now, &sun, SIZE), 2f64.sqrt() * r, 1e-3);
+    near(num(&now, &sun, SIZE), m::sqrt(2.0) * r, 1e-3);
     let size = &now["evidence"][&sun][SIZE];
     assert_eq!(
         (&size["evidence"], &size["was"]),
@@ -92,14 +93,14 @@ fn a_typed_star_reaches_every_catalogued_world() {
     // The size typed too: the heat is the weakest, and follows.
     set(&mut k, "authored", &sun, &[(SIZE, r.into())]);
     let now = read(&mut k, SOL);
-    warmer(&now, 2f64.powf(0.25));
-    near(num(&now, &sun, HEAT), 2f64.powf(0.25) * t, 1e-3);
+    warmer(&now, m::pow(2.0, 0.25));
+    near(num(&now, &sun, HEAT), m::pow(2.0, 0.25) * t, 1e-3);
 
     // All three typed and apart: nothing gives way, the light rules, and
     // the answer says what size and heat would give.
     set(&mut k, "authored", &sun, &[(HEAT, t.into())]);
     let now = read(&mut k, SOL);
-    warmer(&now, 2f64.powf(0.25));
+    warmer(&now, m::pow(2.0, 0.25));
     assert_eq!((num(&now, &sun, SIZE), num(&now, &sun, HEAT)), (r, t));
     let beside = now["evidence"][&sun][LIGHT]["size_and_heat_w"].as_f64();
     near(beside.unwrap(), l, 1e-3);
@@ -108,7 +109,7 @@ fn a_typed_star_reaches_every_catalogued_world() {
 /// A typed heat or size alone: the catalogued light gives way.
 #[test]
 fn a_typed_size_or_heat_makes_the_light_follow() {
-    for (field, by, light) in [(HEAT, 1.1, 1.1f64.powi(4)), (SIZE, 1.2, 1.44)] {
+    for (field, by, light) in [(HEAT, 1.1, m::pow(1.1, 4.0)), (SIZE, 1.2, 1.44)] {
         let mut k = open_sol(&[]);
         let before = read(&mut k, SOL);
         let (sun, earth) = (named(&before, "Sun"), named(&before, "Earth"));
@@ -121,7 +122,7 @@ fn a_typed_size_or_heat_makes_the_light_follow() {
             1e-3,
         );
         assert_eq!(now["evidence"][&sun][LIGHT]["evidence"], "derived");
-        near(ground_k(&now, &earth), 288.0 * light.powf(0.25), 1e-3);
+        near(ground_k(&now, &earth), 288.0 * m::pow(light, 0.25), 1e-3);
     }
 }
 
@@ -188,7 +189,7 @@ fn catalogued_disagreements_are_said_and_gaps_filled() {
     let (kept, said, k_16) = at(1, Some(1.16 * l));
     assert_eq!(kept, 1.16 * l);
     near(said.unwrap(), l, 1e-3);
-    near(k_16, 1.16f64.powf(0.25) * own_k, 1e-3);
+    near(k_16, m::pow(1.16, 0.25) * own_k, 1e-3);
     assert_eq!(at(2, Some(1.005 * l)).1, None);
 }
 
@@ -213,7 +214,7 @@ fn a_typed_light_reaches_grown_worlds() {
         let a = s["address"].as_str().unwrap();
         let by = ground_k(&now, a) / ground_k(&before, a);
         assert!(by > 0.999, "{a} cooled: {by}");
-        warmed += usize::from((by - 2f64.powf(0.25)).abs() < 0.02);
+        warmed += usize::from((by - m::pow(2.0, 0.25)).abs() < 0.02);
     }
     assert!(warmed > 1, "{warmed} worlds felt it");
 }
