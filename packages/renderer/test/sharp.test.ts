@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { LIBRARY } from "../src/passes.ts";
 import type { RecipeDoc } from "../src/recipe.ts";
 import { HeatWatch, type Capabilities, type ProbeResult, type QualityChoice } from "../src/probe.ts";
-import { MOST_PIXELS, ratioSteps, restRatio, sharpest } from "../src/stage/sharp.ts";
+import { EDGE_LOOKS, MOST_PIXELS, ratioSteps, restRatio, sharpest } from "../src/stage/sharp.ts";
 import { TrueRun, type TrueDevice } from "../src/true-run.ts";
 import type { Tier } from "../../ui-contract/src/index.ts";
 
@@ -240,6 +240,80 @@ test("a device whose frames at rest turn out slow rests as it moves from then on
   assert.equal(r.ratio(true), 2);
 });
 
+test("thin built parts have their edges smoothed on a quick device, until slow frames take that; never on a slow one", async () => {
+  const { r } = await run(0.1);
+  assert.equal(r.settings().samples, 1, "nothing thin in the picture");
+  r.smooths = true;
+  assert.equal(r.settings().samples, EDGE_LOOKS);
+  assert.equal(r.settings(true).samples, EDGE_LOOKS, "at rest too: another number would build every shader again");
+  frames(r, 90, 200);
+  assert.equal(r.settings().samples, 1);
+  const { r: slow } = await run(null);
+  slow.smooths = true;
+  assert.equal(slow.settings().samples, 1);
+});
+
+test("a card's time not known just now is the last one known, never the pauses that go with it", async () => {
+  const { r } = await run(0.2);
+  let t = 0;
+  for (let i = 0; i < 6; i++) r.frame(12, (t += 16), 4);
+  const sharp = r.ratio(true);
+  assert.ok(sharp > 1.4);
+  for (let i = 0; i < 6; i++) r.frame(180, (t += 180), null);
+  assert.equal(r.ratio(true), sharp);
+  // None yet, but the device will say: its measured speed stands in for it.
+  const { r: fresh } = await run(0.2);
+  fresh.timed = true;
+  for (let i = 0; i < 6; i++) fresh.frame(180, 180 * (i + 1), null);
+  assert.ok(fresh.ratio(true) > 1.4);
+});
+
+test("at Light on Auto, a card far quicker than its measured speed is measured again, once it has shown so", async () => {
+  const tell = async (speed: number, card: number, q: QualityChoice = "auto") => {
+    const { d } = device(speed, q);
+    let asked = 0;
+    d.doubt = () => void asked++;
+    const r = new TrueRun({ recipe: LAND, library: LIBRARY, pixels: PIXELS, sharpest: 1, backend: "webgpu", source: "render.land", device: d });
+    await r.place();
+    for (let i = 0; i < 100; i++) r.frame(16, 16 * (i + 1), card);
+    return asked;
+  };
+  assert.equal(await tell(2, 3), 1, "foretold 12 ms and more, took 3");
+  assert.equal(await tell(2, 12), 0, "as slow as it was measured");
+  assert.equal(await tell(0.2, 0.2), 0, "not at Light");
+  assert.equal(await tell(2, 3, "light"), 0, "the person chose Light");
+});
+
+test("a page that pauses while the picture rests does not make the next rest soft, where the card tells its own time", async () => {
+  const rests = async (card: number | null) => {
+    const { r } = await run(0.2);
+    let t = 0;
+    for (let i = 0; i < 6; i++) r.frame(16, (t += 16), card);
+    for (let n = 0; n < 3; n++) {
+      t += 600;
+      for (let k = 0; k < 4; k++) (r.rest.next(t), r.rest.done(1), (t += 900));
+      r.moved(t);
+    }
+    return r.ratio(true);
+  };
+  assert.ok((await rests(4)) > 1.4);
+  assert.equal(await rests(null), 1, "with no such time the pauses are all there is to go by");
+});
+
+test("smoothed edges go where the card stays over budget with them, and nothing else does while the page keeps up", async () => {
+  const { r } = await run(0.1);
+  r.smooths = true;
+  let t = 0;
+  for (let i = 0; i < 600; i++) r.frame(6, (t += 30), 30);
+  assert.equal(r.settings().samples, 1);
+  assert.equal(r.settings().tier, "gpu-ultra", "the trees stay");
+  assert.equal(r.status().level, 0);
+  const { r: quick } = await run(0.1);
+  quick.smooths = true;
+  for (let i = 0; i < 600; i++) quick.frame(6, 16 * (i + 1), 9);
+  assert.equal(quick.settings().samples, EDGE_LOOKS);
+});
+
 test("a film, stepped picture by picture, keeps a chosen Full at the screen's own ratio however slow each picture is", async () => {
   const { r } = await run(1, "full");
   const t = frames(r, 90, 200);
@@ -257,4 +331,17 @@ test("a film on Auto changes nothing", async () => {
   const was = [r.ratio(), r.settings().tier, r.settings().render_scale];
   assert.equal(r.filmed(), false);
   assert.deepEqual([r.ratio(), r.settings().tier, r.settings().render_scale], was);
+});
+
+test("the rest after the smoothed edges went is not foretold from what the card took with them", async () => {
+  const { r } = await run(0.2);
+  r.smooths = r.timed = true;
+  let t = 0;
+  while (!r.plainEdges && t < 60_000) r.frame(6, (t += 30), 60);
+  assert.equal(r.plainEdges, true);
+  assert.equal(r.ratio(true), 2, "none known yet: the measured speed stands in");
+  for (let i = 0; i < 3; i++) r.frame(6, (t += 30), 60);
+  assert.equal(r.ratio(true), 2, "times read late are an older picture's");
+  for (let i = 0; i < 10; i++) r.frame(6, (t += 30), 60);
+  assert.ok(r.ratio(true) < 2, "but a card still that slow is believed");
 });

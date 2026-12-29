@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { factorsFrom, gpuTiersAllowed, HeatWatch, HEAT_WINDOW_MS, loadProbe, loadQuality, place, PLACE_MARGIN, PROBE_SCENES, probeKey, saveProbe, saveQuality, drawingBench, BENCH_PIXELS, type Capabilities, type ProbeResult } from "../src/probe.ts";
+import { factorsFrom, goAgain, quickest, gpuTiersAllowed, HeatWatch, HEAT_WINDOW_MS, loadProbe, loadQuality, place, PLACE_MARGIN, PROBE_SCENES, probeKey, saveProbe, saveQuality, drawingBench, BENCH_PIXELS, type Capabilities, type ProbeResult } from "../src/probe.ts";
 import { estimateMs, passFactor, plan, TIER_ORDER, type RecipeDoc } from "../src/recipe.ts";
 import { LIBRARY } from "../src/passes.ts";
 import { passShares } from "../src/runtime.ts";
@@ -186,4 +186,22 @@ test("the bench's drawing row places at 1080p", () => {
   assert.equal(row.predictions.length, 2);
   const high = row.predictions.find((x) => x.tier === "gpu-high")!;
   assert.ok(Math.abs(high.ms! - estimateMs(plan(trueColour, LIBRARY, "gpu-high"), LIBRARY, BENCH_PIXELS, {}, r.factors)) < 1e-9);
+});
+
+const LAND_TRUE: RecipeDoc = JSON.parse(readFileSync(new URL("../src/recipes/land-true.json", import.meta.url), "utf8"));
+test("a card measured while it is waking, or at other work, is measured again and its quickest go counts", () => {
+  const go = (fill: number, march: number, geometry: number, close_ms = 1) => ({ close_ms, batches: { fill: { ms: fill * 8 + close_ms, draws: 8 }, march: { ms: march * 8 + close_ms, draws: 8 }, geometry: { ms: geometry * 8 + close_ms, draws: 8 } } });
+  // An RTX 4070 read at 210 MHz, then awake (27 and 29 Dec 2026).
+  const asleep = go(0.222, 1.25, 0.8);
+  const awake = go(0.166, 0.15, 0.08);
+  assert.ok(goAgain([asleep], 100), "one go is never enough");
+  assert.ok(goAgain([asleep, awake], 200), "it was still speeding up");
+  assert.ok(!goAgain([asleep, awake, awake], 300));
+  assert.ok(!goAgain([asleep], 5000), "a slow device is not kept at it");
+  const ms = quickest([asleep, awake, asleep]);
+  assert.ok(Math.abs(ms.march - 0.15) < 1e-9 && Math.abs(ms.geometry - 0.08) < 1e-9);
+  assert.equal(place({ caps: webgpu, probe: { factors: factorsFrom(quickest([asleep])) }, pixels: 2176 * 1361, recipe: LAND_TRUE, library: LIBRARY }).tier, "gpu-basic");
+  assert.equal(place({ caps: webgpu, probe: { factors: factorsFrom(ms) }, pixels: 2176 * 1361, recipe: LAND_TRUE, library: LIBRARY }).tier, "gpu-ultra");
+  // A slow empty frame in one go does not make a scene read as nothing.
+  assert.ok(quickest([go(0.4, 1.2, 0.5), { ...go(0.4, 1.2, 0.5), close_ms: 50 }]).fill > 0.3);
 });

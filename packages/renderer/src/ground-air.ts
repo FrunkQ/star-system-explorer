@@ -18,6 +18,7 @@
 import type { CaveLook } from "./cave-looks.ts";
 import { airLuts, readBeam, readMultiple, readStream, readTransmittance, stepShare, MS_N, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
 import { NUM } from "./ladder-noise.ts";
+import { halton } from "./still.ts";
 import { hazeOf } from "./true-air.ts";
 import { HAZE_G, type WeatherCell, type WeatherTile } from "./weather.ts";
 import { ADAPT_RANGE } from "./night-sky.ts";
@@ -555,11 +556,11 @@ export function airFromTables(ga: GroundAir, vt: ViewTables, d: readonly number[
 /** One look from the eye for the eye's adaptation: a unit direction and, if it meets the ground, where and what. */
 export interface ViewSample {
   d: readonly number[];
-  /** wet: a liquid's surface, which also mirrors the sky by Fresnel's law (Schlick's curve, as gpu-surface's stand-in).
+  /** wet: how much of what this look stands for is a liquid's surface (true: all of it), which also mirrors the sky by Fresnel's law (Schlick's curve, as gpu-surface's stand-in).
    * kind: the ground's structure there (ground-materials.ts STRUCTURES), so the meter reflects the sun as the picture
    * does (`sunRatio`: Lommel-Seeliger, the opposition surge, fine roughness); absent: matt.
    * share: rock under a cave's roof, and how much of the daylight outside reaches it (none of the sun itself). */
-  hit: { dist_m: number; z_m: number; n: readonly number[]; albedo: number; wet?: boolean; kind?: number; share?: number } | null;
+  hit: { dist_m: number; z_m: number; n: readonly number[]; albedo: number; wet?: boolean | number; kind?: number; share?: number } | null;
   /** How much the meter counts this look (camera.ts `centreWeight`); absent: 1. */
   w?: number;
 }
@@ -625,7 +626,8 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
       // Under a roof, as the picture lights it: the sky, and the sunlit ground outside thrown on by the rock, by its share.
       const lit = h.share !== undefined ? (h.albedo * h.share * (skyLight + h.albedo * Math.max(0, muS) * sunHere)) / Math.PI : (h.albedo * (cosI * sunHere * ratio + skyLight * (1 + h.n[2]!) * 0.5)) / Math.PI;
       let mirror = 0;
-      if (h.wet) {
+      const wet = Number(h.wet ?? 0);
+      if (wet > 0) {
         const dn = l.d[0]! * h.n[0]! + l.d[1]! * h.n[1]! + l.d[2]! * h.n[2]!;
         const r = [l.d[0]! - 2 * dn * h.n[0]!, l.d[1]! - 2 * dn * h.n[1]!, Math.max(0.02, l.d[2]! - 2 * dn * h.n[2]!)];
         skyRadiance(ga, Math.max(0, h.z_m), r, sun, S, 8);
@@ -634,7 +636,7 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
       scatterAlong(ga, z0, l.d, sun, h.dist_m, S, 8, tr);
       // A lamp's light on the ground here (one light system), in the same units, reflected as the sun's is.
       const lamp = lampAt ? (h.albedo * lampAt(l)) / Math.PI : 0;
-      L = (lit + mirror + lamp + (h.wet ? 0 : groundGlow)) * tr[1]! + S[1]! * (h.share ?? 1);
+      L = (lit + mirror * wet + lamp + groundGlow * (1 - wet)) * tr[1]! + S[1]! * (h.share ?? 1);
     }
     // A lamp's beam lit in the air along the look (lights.ts `lampGlow`), as the picture draws it: in dusty or thick
     // air at night it can be the brightest thing in view (Mars at night, 11 Dec).
@@ -665,6 +667,8 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
   return day * open * key;
 }
 
+/** Points of each look's box of the picture at which its ground is asked for. */
+const PARTS = 16;
 /**
  * The looks the eye adapts to: a 6 × 4 grid over the view, its boxes parted where ground meets sky (eye at camera-relative origin, height z0 in the site's
  * frame), each ray walked out in growing steps until it passes under the ground (`groundZ`), then halved four times.
@@ -695,8 +699,23 @@ export function viewLooks(o: { eye: readonly number[]; forward: readonly number[
     for (let t = 0.5; t < 3e4; t *= 1.4) if (above(t, d) < 0) return true;
     return false;
   };
-  /** What the view meets at (u, v) of the picture, each -1 to 1. */
-  const look = (pu: number, pv: number): ViewSample => {
+  /** What a look's own box of the picture holds, its mean: one point of it took a whole twenty-fourth of the picture from
+   * bright water to dull sand as the shore passed (Ixora's sea going, 29 Dec 2026). On the level of the ground it meets. */
+  const part = (i: number, v0: number, v1: number, z: number) => {
+    let [albedo, wet, of] = [0, 0, 0];
+    for (let q = 0; q < PARTS; q++) {
+      // No two at one height in the picture, nor across the six looks of a row: a straight shore passes them one by one.
+      const d = along(((i + halton(q + 1, 2)) / 6) * 2 - 1, v0 + ((v1 - v0) * (q + (i + 0.5) / 6)) / PARTS);
+      const t = (z - ez) / d[2]!;
+      if (!(t > 0 && t < 3e4)) continue;
+      const s = surfaceAt(ex + t * d[0]!, ey + t * d[1]!);
+      ((albedo += s.albedo), (wet += s.wet ? 1 : 0), of++);
+    }
+    return of ? { albedo: albedo / of, wet: wet / of } : null;
+  };
+  /** What the view meets at the middle of column `i`'s box from `v0` to `v1` of the picture, -1 to 1. */
+  const look = (i: number, v0: number, v1: number): ViewSample => {
+    const [pu, pv] = [((i + 0.5) / 6) * 2 - 1, (v0 + v1) / 2];
     const d = along(pu, pv);
     let hit: ViewSample["hit"] = null;
     const met = cave?.(d);
@@ -719,7 +738,9 @@ export function viewLooks(o: { eye: readonly number[]; forward: readonly number[
         const gy = (groundZ(x, y + e) - groundZ(x, y - e)) / (2 * e);
         const nl = Math.hypot(gx, gy, 1);
         const sf = surfaceAt(x, y);
-        hit = { dist_m: hi, z_m: groundZ(x, y), n: [-gx / nl, -gy / nl, 1 / nl], albedo: sf.albedo, ...(sf.wet ? { wet: true } : {}), ...(sf.kind !== undefined && sf.kind >= 0 ? { kind: sf.kind } : {}) };
+        const z = groundZ(x, y);
+        const mean = part(i, v0, v1, z) ?? { albedo: sf.albedo, wet: sf.wet ? 1 : 0 };
+        hit = { dist_m: hi, z_m: z, n: [-gx / nl, -gy / nl, 1 / nl], albedo: mean.albedo, ...(mean.wet > 0 ? { wet: mean.wet } : {}), ...(sf.kind !== undefined && sf.kind >= 0 ? { kind: sf.kind } : {}) };
         break;
       }
       lo = t;
@@ -734,7 +755,7 @@ export function viewLooks(o: { eye: readonly number[]; forward: readonly number[
     // (a glide, 29 Dec 2026).
     const read = (v0: number, v1: number) => {
       const v = (v0 + v1) / 2;
-      const l = look(u, v);
+      const l = look(i, v0, v1);
       out.push({ ...l, w: (centreWeight(u, v) * (v1 - v0)) / 0.5 });
     };
     let line = -1;

@@ -163,7 +163,7 @@ try {
     if (TRUE) {
       await style(gm, "True");
       await gm.waitForSelector("[data-surface][data-look='true']");
-      // VP4 part 2b: True is placed on the land-true recipe (tier|level|rest|frames). This site has a moving sea, so the
+      // VP4 part 2b: True is placed on the land-true recipe (tier|level|rest|frames). It rains at this site, so the
       // view never rests here (sharpening at rest is checked on the finish itself, enlarge.e2e).
       await gm.waitForSelector("[data-surface] canvas[data-quality^='gpu-']", { timeout: 30000 });
       // The baked ground (GU2): levels below the fact floor round the eye, down to centimetres, named in the note.

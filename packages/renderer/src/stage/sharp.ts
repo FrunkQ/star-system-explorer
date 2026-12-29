@@ -33,3 +33,6 @@ export function ratioSteps(top: number): number[] {
 export function restRatio(steps: readonly number[], drawn: number, frame_ms: number): number {
   return steps.find((r) => r <= drawn || frame_ms * (r / drawn) ** 2 <= SLOW_REST_MS) ?? drawn;
 }
+
+/** Looks at each pixel's edges where they are smoothed (finish.ts `samples`): one cannot draw thin rods and masts whole. */
+export const EDGE_LOOKS = 4;

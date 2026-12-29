@@ -13,6 +13,7 @@
 //
 // Colour: the kernel's ground reflectance at the vertex's place (the rock's own mineral colour waits on rock columns,
 // S9), as the scattered rocks (gpu-rocks.ts) take theirs.
+import { corner } from "./corner.ts";
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, Mesh } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Fn, abs, attribute, float, floor, fwidth, int, ivec2, length, max, mix, normalWorld, normalize, positionWorld, select, smoothstep, textureLoad, vec2, vec3, vec4 } from "three/tsl";
@@ -94,7 +95,7 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
   group.frustumCulled = false;
   const mat = new MeshBasicNodeMaterial();
   mat.colorNode = Fn(() => {
-    const alb: N = attribute("albedo", "vec3") as N;
+    const alb: N = corner("albedo", "vec3") as N;
     const kind0: N = int(floor((attribute("kind", "float") as N).add(0.5)));
     const nMesh: N = normalize(normalWorld) as N;
     const p: N = positionWorld as N;
@@ -132,7 +133,7 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
     const sky: N = mix(float(SKY_FLOOR), float(1), max(nrm.z.mul(0.5).add(0.5), float(0))).mul(openTex);
     const texelLit: N = r.texelLitOf(nearH.h, nMesh, wNear);
     // Rock under a cave's roof: no sun, and only its share of the daylight scattered in (fudge GU10-cave-daylight).
-    const under: N = attribute("under", "vec2") as N;
+    const under: N = corner("under", "vec2") as N;
     const sunPart: N = light.lit(sunReflect(ka, alb, nrm, p), nrm, p, standVisOf(light, p, nrm).mul(texelLit).mul(under.x), float(0));
     const skyPart: N = light.lit(alb, nrm, p, float(0), sky.mul(under.y));
     // Under a roof that light comes off the walls all round, so a floor has it as the roof does (the ground's own bounce
