@@ -1,6 +1,6 @@
 // The show-off film's shots of the interface at work (trailer, 27 Dec 2026): each is one take in one page, stepped
 // picture by picture so it is smooth whatever the machine's speed. No words are put on; the app's own stay.
-// Usage (after scripts/build-shell.sh): node scripts/trailer/middle.mjs --out <dir> [--only own-system,shipyard,law,undock]
+// Usage (after scripts/build-shell.sh): node scripts/trailer/middle.mjs --out <dir> [--only own-system,shipyard,sandpiper,law,undock]
 //   [--fps 60] [--scale 2.4] [--quality full] [--gpu]
 // The window is 1600 by 900, so --scale 2.4 films at 3840 by 2160 and --scale 1 is a quick look.
 // The 3D itself is drawn at 2 pixels a point at most: a shot of a view alone (FINE) has a 1920 by 1080 window, so it is
@@ -20,7 +20,7 @@ const fps = Number(v.fps);
 const VIEW = { width: 1600, height: 900 };
 const FINE = { width: 1920, height: 1080 };
 /** The shots that are a view alone, with nothing of the interface to read. */
-const VIEW_ALONE = ["undock"];
+const VIEW_ALONE = ["sandpiper", "undock"];
 const ease = (x) => x * x * (3 - 2 * x);
 
 /** The film camera and the hand: every method that takes seconds films that long. */
@@ -151,6 +151,87 @@ const allRead = async (page, least_ms = 0) => {
 /** Hold the picture clock from here, so only the camera moves it. */
 const holdClock = (page) => page.evaluate(() => globalThis.ssePictureTime?.hold());
 
+/** The picture alone, filling the window. */
+const ALONE = `body *{visibility:hidden!important} .s3d{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:9999!important} .s3d canvas{visibility:visible!important}`;
+
+/**
+ * The ship builder open on a bare capsule called Sandpiper. `clip` puts one more part on her, by the hand of `cam`.
+ */
+async function sandpiper(page) {
+  await nav.desk(page, "Edit");
+  await nav.go(page, "ship-builder");
+  const b = page.locator("[data-builder-screen] [data-builder]");
+  await b.locator("[data-totals]").waitFor({ timeout: 60000 });
+  await b.locator("[data-example-ships]").click();
+  await b.locator('[data-catalogue-ship=""]').click();
+  const full = await page.addStyleTag({ content: `[data-builder]{position:fixed!important;inset:0!important;z-index:9000;height:100vh!important;max-height:none!important;border-radius:0!important}` });
+  await b.locator('[data-palette-part="crew-capsule"]').click();
+  await page.waitForTimeout(1500);
+  await b.getByRole("textbox", { name: "Name" }).first().fill("Sandpiper");
+  const model = b.locator("canvas[data-ship-model]");
+  const totals = b.locator("[data-totals]");
+  /** Every glowing point's place on screen and what it says: the model is asked what lies under a grid of points. */
+  const points = () =>
+    model.evaluate(async (c) => {
+      const r = c.getBoundingClientRect();
+      const spots = [];
+      for (let y = r.top + 40; y < r.bottom - 10; y += 14)
+        for (let x = r.left + 10; x < r.right - 10; x += 14) {
+          c.dispatchEvent(new PointerEvent("pointermove", { clientX: x, clientY: y, bubbles: true, pointerType: "mouse" }));
+          await new Promise((ok) => setTimeout(ok, 0));
+          const say = document.querySelector("[data-builder-tip]")?.textContent.trim();
+          if (!say) continue;
+          const near = spots.find((s) => s.say === say && Math.hypot(s.at[0].x - x, s.at[0].y - y) < 60);
+          if (near) near.at.push({ x, y });
+          else spots.push({ say, at: [{ x, y }] });
+        }
+      // The one found nearest the middle of each, so the press is on it for certain.
+      return spots.map(({ say, at }) => {
+        const m = { x: at.reduce((a, q) => a + q.x, 0) / at.length, y: at.reduce((a, q) => a + q.y, 0) / at.length };
+        const q = at.reduce((a, q) => (Math.hypot(q.x - m.x, q.y - m.y) < Math.hypot(a.x - m.x, a.y - m.y) ? q : a));
+        return { say, ...q };
+      });
+    });
+  // Off camera: a tank takes its fuel from the ship the list names, and the build remembers it. One is clipped on with a
+  // hydrogen and oxygen ship named, then taken off, so the tank clipped on film is full and her range is not nought.
+  await b.locator("[data-plan]").selectOption("chemical-transfer");
+  await b.locator('[data-palette-part="tank-4m"]').click();
+  await page.waitForFunction(() => Number(document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.markers) > 0);
+  await page.waitForTimeout(1500);
+  const first = (await points()).find((q) => /behind/i.test(q.say));
+  await page.mouse.click(first.x, first.y);
+  await page.waitForFunction(() => document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.parts === "2");
+  await b.locator("[data-remove]").click();
+  await page.waitForFunction(() => document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.parts === "1");
+  await b.locator("[data-plan]").selectOption("");
+  if (Number(await model.getAttribute("data-markers")) > 0) await b.locator('[data-palette-part="tank-4m"]').click();
+  await page.waitForTimeout(5000);
+  const clip = async (cam, part, want) => {
+    const row = b.locator(`[data-palette-part="${part}"]`);
+    await row.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await cam.press(row, 0.45);
+    await page.waitForFunction(() => Number(document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.markers) > 0);
+    let to;
+    await cam.cut(async () => {
+      // What each one says is read again under the real pointer.
+      const all = await points();
+      for (const p of all) {
+        await page.mouse.move(p.x, p.y);
+        await page.waitForTimeout(150);
+        p.say = (await b.locator("[data-builder-tip]").textContent({ timeout: 1000 }).catch(() => "")).trim();
+      }
+      to = all.find((p) => want.test(p.say)) ?? all[0];
+      console.log(part, "at", to?.say, "of", all.map((p) => p.say).join(" / "));
+      if (!to) throw new Error(`no place to clip ${part}`);
+    });
+    const was = await totals.innerText();
+    await cam.press(to, 0.45);
+    await cam.cut(() => page.waitForFunction((t) => ![t, undefined].includes(document.querySelector("[data-builder] [data-totals]")?.innerText), was, { timeout: 15000 }));
+    await cam.hold(0.35);
+  };
+  return { b, model, clip, full };
+}
+
 const SHOTS = {
   /** One name typed, a system grown from it, and the disc it grew from played through to its worlds. */
   "own-system": async (page, dir) => {
@@ -182,87 +263,17 @@ const SHOTS = {
 
   /** A ship clipped together from parts, her engine swapped, then turned round. */
   shipyard: async (page, dir) => {
-    await nav.desk(page, "Edit");
-    await nav.go(page, "ship-builder");
-    const b = page.locator("[data-builder-screen] [data-builder]");
-    await b.locator("[data-totals]").waitFor({ timeout: 60000 });
-    await b.locator("[data-example-ships]").click();
-    await b.locator('[data-catalogue-ship=""]').click();
-    await page.addStyleTag({ content: `[data-builder]{position:fixed!important;inset:0!important;z-index:9000;height:100vh!important;max-height:none!important;border-radius:0!important}` });
-    await b.locator('[data-palette-part="crew-capsule"]').click();
-    await page.waitForTimeout(1500);
-    await b.getByRole("textbox", { name: "Name" }).first().fill("Sandpiper");
-    const model = b.locator("canvas[data-ship-model]");
-    const totals = b.locator("[data-totals]");
-    /** Every glowing point's place on screen and what it says: the model is asked what lies under a grid of points. */
-    const points = () =>
-      model.evaluate(async (c) => {
-        const r = c.getBoundingClientRect();
-        const spots = [];
-        for (let y = r.top + 40; y < r.bottom - 10; y += 14)
-          for (let x = r.left + 10; x < r.right - 10; x += 14) {
-            c.dispatchEvent(new PointerEvent("pointermove", { clientX: x, clientY: y, bubbles: true, pointerType: "mouse" }));
-            await new Promise((ok) => setTimeout(ok, 0));
-            const say = document.querySelector("[data-builder-tip]")?.textContent.trim();
-            if (!say) continue;
-            const near = spots.find((s) => s.say === say && Math.hypot(s.at[0].x - x, s.at[0].y - y) < 60);
-            if (near) near.at.push({ x, y });
-            else spots.push({ say, at: [{ x, y }] });
-          }
-        // The one found nearest the middle of each, so the press is on it for certain.
-        return spots.map(({ say, at }) => {
-          const m = { x: at.reduce((a, q) => a + q.x, 0) / at.length, y: at.reduce((a, q) => a + q.y, 0) / at.length };
-          const q = at.reduce((a, q) => (Math.hypot(q.x - m.x, q.y - m.y) < Math.hypot(a.x - m.x, a.y - m.y) ? q : a));
-          return { say, ...q };
-        });
-      });
-    // Off camera: a tank takes its fuel from the ship the list names, and the build remembers it. One is clipped on with a
-    // hydrogen and oxygen ship named, then taken off, so the tank clipped on film is full and her range is not nought.
-    await b.locator("[data-plan]").selectOption("chemical-transfer");
-    await b.locator('[data-palette-part="tank-4m"]').click();
-    await page.waitForFunction(() => Number(document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.markers) > 0);
-    await page.waitForTimeout(1500);
-    const first = (await points()).find((q) => /behind/i.test(q.say));
-    await page.mouse.click(first.x, first.y);
-    await page.waitForFunction(() => document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.parts === "2");
-    await b.locator("[data-remove]").click();
-    await page.waitForFunction(() => document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.parts === "1");
-    await b.locator("[data-plan]").selectOption("");
-    if (Number(await model.getAttribute("data-markers")) > 0) await b.locator('[data-palette-part="tank-4m"]').click();
-    await page.waitForTimeout(5000);
+    const { b, model, clip } = await sandpiper(page);
     const cam = await rig(page, dir);
-    const clip = async (part, want) => {
-      const row = b.locator(`[data-palette-part="${part}"]`);
-      await row.evaluate((e) => e.scrollIntoView({ block: "center" }));
-      await cam.press(row, 0.45);
-      await page.waitForFunction(() => Number(document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.markers) > 0);
-      let to;
-      await cam.cut(async () => {
-        // What each one says is read again under the real pointer.
-        const all = await points();
-        for (const p of all) {
-          await page.mouse.move(p.x, p.y);
-          await page.waitForTimeout(150);
-          p.say = (await b.locator("[data-builder-tip]").textContent({ timeout: 1000 }).catch(() => "")).trim();
-        }
-        to = all.find((p) => want.test(p.say)) ?? all[0];
-        console.log(part, "at", to?.say, "of", all.map((p) => p.say).join(" / "));
-        if (!to) throw new Error(`no place to clip ${part}`);
-      });
-      const was = await totals.innerText();
-      await cam.press(to, 0.45);
-      await cam.cut(() => page.waitForFunction((t) => ![t, undefined].includes(document.querySelector("[data-builder] [data-totals]")?.innerText), was, { timeout: 15000 }));
-      await cam.hold(0.35);
-    };
     await cam.hold(0.4);
-    await clip("habitat-4m", /^behind/i);
-    await clip("node-4", /^behind of hab/i);
-    await clip("tank-4m", /^behind of dock/i);
-    await clip("tech-chemical-rocket", /^behind of prop/i);
+    await clip(cam, "habitat-4m", /^behind/i);
+    await clip(cam, "node-4", /^behind of hab/i);
+    await clip(cam, "tank-4m", /^behind of dock/i);
+    await clip(cam, "tech-chemical-rocket", /^behind of prop/i);
     // The swap: off with the engine, on with another.
     await cam.press(b.locator("[data-remove]"), 0.5);
     await cam.hold(0.4);
-    await clip("engine-j-2", /^behind of prop/i);
+    await clip(cam, "engine-j-2", /^behind of prop/i);
     // Any part still in hand is put down (a second press on it), so the points and their words go.
     await cam.cut(async () => {
       if (Number(await model.getAttribute("data-markers")) > 0) await b.locator('[data-palette-part="engine-j-2"]').click();
@@ -275,41 +286,80 @@ const SHOTS = {
     return cam;
   },
 
+  /** The same ship, off the drawing board: Sandpiper in orbit over Ixora, seen from beside her. No interface. */
+  sandpiper: async (page, dir) => {
+    await drive(page, "starter", { id: "varrow" });
+    // Built in the window the build was tried in, then filmed in the full one.
+    await page.setViewportSize(VIEW);
+    const { b, clip, full } = await sandpiper(page);
+    // The builder clips to the point last seen under the pointer, so the pointer rests there before it presses.
+    const quick = { press: async (to) => (to.click ? to.click() : (await page.mouse.move(to.x, to.y), await page.waitForTimeout(500), await page.mouse.click(to.x, to.y))), cut: (f) => f(), hold: () => page.waitForTimeout(4000) };
+    for (const [part, want] of [["habitat-4m", /^behind/i], ["node-4", /^behind of hab/i], ["tank-4m", /^behind of dock/i], ["engine-j-2", /^behind of prop/i]]) await clip(quick, part, want);
+    await b.getByRole("button", { name: "Keep as a design" }).click();
+    await full.evaluate((e) => e.remove());
+    await page.setViewportSize(FINE);
+    await still(page);
+    const ixora = "u:kestrel/sys:varrow/body:ixora";
+    await drive(page, "place", { place: { scale: "system", system: "u:kestrel/sys:varrow", screen: "system" } });
+    await drive(page, "add_construct", { at: ixora });
+    const form = page.locator("[data-add-construct]");
+    await form.locator("[data-construct-design]").filter({ hasText: "Sandpiper" }).first().click({ timeout: 60000 });
+    await form.locator("[data-construct-add]").click();
+    await form.waitFor({ state: "hidden", timeout: 60000 });
+    await nav.desk(page, "Play");
+    await page.locator("[data-go-beside]").click({ timeout: 60000 });
+    await page.waitForSelector(".s3d[data-visiting]", { timeout: 90000 });
+    await page.waitForTimeout(v.gpu ? 8000 : 15000);
+    await page.addStyleTag({ content: ALONE });
+    // She starts over the night side; 28 minutes on, the day side is behind her and the light is on her hull.
+    const day = 28 * 60;
+    await drive(page, "plan_ahead", { seconds: day });
+    await settled(page, 30000);
+    await page.waitForTimeout(v.gpu ? 8000 : 15000);
+    const cam = await rig(page, dir);
+    await cam.cut(() => allRead(page, v.gpu ? 25000 : 10000));
+    // A second of the campaign for each picture (60 a second): her world turns under her.
+    for (let i = 1; i <= Math.round(4 * fps); i++) {
+      await drive(page, "plan_ahead", { seconds: day + Math.round((i * 60) / fps) });
+      await settled(page, 20000);
+      await cam.hold(1 / fps);
+    }
+    return cam;
+  },
+
   /**
-   * The physics, opened and changed. Ixora as she is; why another world is as warm as it is; the law behind the answer;
-   * a number of our own multiplied into it; and Ixora again under the new law, from the same place. The law is one the
-   * kernel really runs ("Follows"), so her seas freeze for that reason alone.
+   * The physics, opened and changed, on one world. Ixora close up with her card beside her, the ground's warmth on it; the
+   * law that gives it; a number of our own multiplied in; and Ixora again under the new law, from the same place. The law
+   * is one the kernel really runs ("Follows"), so her seas freeze and the figure on her card falls for that reason alone.
    */
   law: async (page, dir) => {
-    const ixora = { place: { scale: "world", system: "u:kestrel/sys:varrow", world: "u:kestrel/sys:varrow/body:ixora", screen: "body" } };
     const drawn = () => allRead(page, v.gpu ? 25000 : 45000);
+    const field = page.locator("section[aria-label='Ixora'] .field").filter({ hasText: /^surface/i });
+    /** Ixora filling the view, and her card rolled to the warmth of her ground. */
+    const ixora = async () => {
+      // Her In space: the system's view framed on her alone, the same way both times.
+      await drive(page, "place", { place: { scale: "world", system: "u:kestrel/sys:varrow", world: "u:kestrel/sys:varrow/body:ixora", screen: "system" } });
+      await still(page);
+      await page.getByRole("button", { name: "Alone", exact: true }).click();
+      await field.waitFor({ timeout: 30000 });
+      await drawn();
+      await field.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    };
     await drive(page, "starter", { id: "varrow" });
     await nav.desk(page, "Edit");
-    // The other system first, off camera: the stars behind arrive late, and would otherwise come in part way through.
-    await drive(page, "place", { place: { scale: "system", system: "u:kestrel/sys:1", screen: "system" } });
-    await drawn();
-    await drive(page, "place", ixora);
-    await drawn();
+    // The camera's own hint lies across the foot of her card, over the figure this shot is about.
+    await page.addStyleTag({ content: "[data-camera-hint]{visibility:hidden!important}" });
+    await ixora();
+    const warm = (await field.innerText()).replace(/\s+/g, " ");
     const cam = await rig(page, dir);
-    await cam.hold(2);
-    const surface = page.locator("section[aria-label='Tarn'] .field").filter({ hasText: /^surface/i }).getByRole("button", { name: /why/i });
-    await cam.cut(async () => {
-      await drive(page, "place", { place: { scale: "system", system: "u:kestrel/sys:1", screen: "system" } });
-      await still(page);
-      await nav.chooseWorld(page, "Tarn");
-      await surface.waitFor({ timeout: 30000 });
-      await page.waitForTimeout(3000);
-    });
-    await cam.hold(0.6);
-    await cam.press(surface, 0.7);
-    const why = page.locator("[role=region][aria-label^='Why']");
-    await cam.cut(() => why.locator(".formula").waitFor());
-    // The answer opens below the panel's sight: it is rolled up into view, then given time to be read.
-    await cam.scroll(why, 0.6);
-    await cam.hold(2.6);
-    await cam.press(why.getByRole("button", { name: "Change this" }), 0.6);
+    await cam.hold(3);
     const block = page.locator("section[aria-label^='Block ']");
     await cam.cut(async () => {
+      await nav.go(page, "physics");
+      await page.locator("#flow-pick").selectOption("sse.base.planet-climate");
+      await still(page);
+      await page.getByText("grey surface temperature", { exact: true }).first().click();
+      await page.getByRole("button", { name: "Change this block" }).click();
       await block.getByRole("heading", { level: 2 }).waitFor({ timeout: 30000 });
       await block.locator(".src").first().waitFor();
       await still(page);
@@ -324,8 +374,7 @@ const SHOTS = {
     // 26% ice, with her clouds. At 0.92 she is below freezing on average, and is drawn with no clouds and other coasts.
     await cam.type("0.94", 0.12);
     await cam.press(sheet.getByRole("button", { name: "Put in the draft" }), 0.5);
-    await cam.cut(() => page.locator("section[aria-label='Before and with it'] li").first().waitFor({ timeout: 60000 }));
-    await cam.move(page.locator("section[aria-label='Before and with it']"), 0.6);
+    await cam.cut(() => page.getByRole("button", { name: "Adopt", exact: true }).waitFor({ timeout: 60000 }));
     await cam.hold(1.8);
     // Off camera: the checks it moves are confirmed, as the app asks, then it is adopted.
     await cam.cut(async () => {
@@ -337,9 +386,9 @@ const SHOTS = {
       const adopt = page.getByRole("button", { name: "Adopt", exact: true });
       await adopt.click();
       await page.waitForFunction(() => document.querySelector("[data-stack-hash]")?.getAttribute("data-physics") === "campaign");
-      await drive(page, "place", ixora);
-      await drawn();
+      await ixora();
     });
+    console.log("her card:", warm, "then", (await field.innerText()).replace(/\s+/g, " "));
     await cam.hold(4);
     return cam;
   },
@@ -388,8 +437,7 @@ const SHOTS = {
     await page.waitForSelector(".s3d[data-visiting]", { timeout: 90000 });
     await page.waitForTimeout(v.gpu ? 8000 : 15000);
     const cam = await rig(page, dir);
-    // The picture alone, filling the window.
-    await page.addStyleTag({ content: `body *{visibility:hidden!important} .s3d{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:9999!important} .s3d canvas{visibility:visible!important}` });
+    await page.addStyleTag({ content: ALONE });
     // The world's finer face is read in the background after the ship is drawn: filmed only once nothing is left to read.
     await cam.cut(async () => {
       await allRead(page);
