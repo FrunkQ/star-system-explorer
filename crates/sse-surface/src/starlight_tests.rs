@@ -82,6 +82,7 @@ fn lit_by(mut b: Body, msun: f64, a_au: f64, age_myr: f64) -> Body {
         a_au,
         albedo: 0.3,
         formed_myr: 0.0,
+        brightness: 1.0,
         others: vec![],
     };
     b.orbit = Some(Orbit {

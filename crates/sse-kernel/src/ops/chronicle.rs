@@ -428,6 +428,13 @@ impl Kernel {
         // ND2: said of the ages as they are shown, never kept in the branch,
         // so a chain edited since is the one that colours them.
         let mut snapshots = look.run.snapshots.clone();
+        crate::starshine::of_ages(
+            &mut snapshots,
+            &u.chronicle,
+            &a,
+            &sp.star_address,
+            &look.request.settings,
+        );
         let rained = events.iter().find(|e| e.kind == "pollution");
         crate::star_light::of_ages(
             &mut snapshots,

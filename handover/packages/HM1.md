@@ -129,3 +129,25 @@ Alex: "and yeah... an x-years later...". The cards at Tau Ceti were dated 26 yea
 - **The beetle's card** moved to the start, where it is taken: over Earth, before she leaves.
 - **Taken again on the new air** (28 Dec): every card, on the build that ages worlds' air and seas. Adrian is still green with dark red streaks, in a new pattern; Erid, both systems and the three flown cards look as they did, and her flights take as long. A card names the pack's version, so all sixteen now say 0.2.4.
 - What a star's age means on the time bar is another thread's ("Label star age on the time bar").
+
+## Both stars' measured figures (0.2.5, 29 Dec 2026)
+
+A star's stated light now lights its worlds, and the pack's did not agree with the star's size and heat: 40 Eridani A was stated at 0.457 suns where 0.812 radii and 5,072 K give 0.393; Tau Ceti at 0.488 where they give 0.462. Both stars' radius, temperature and light now come from one measurement, Rains et al. 2020, table 4 (0.804, 5,126 K, 0.40; 0.796, 5,347 K, 0.47). Their masses keep their sources.
+
+Ground temperatures in kelvin, run: before that change, with it on 0.2.4, and with it on 0.2.5.
+
+| World | Before | 0.2.4 | 0.2.5 |
+|---|---|---|---|
+| Tau Ceti h | 1,029.9 | 1,044.1 | 1,034.3 |
+| Tau Ceti g | 575.6 | 583.5 | 578.0 |
+| Adrian | 421.7 | 427.7 | 423.6 |
+| Tau Ceti f | 197.6 | 200.3 | 198.5 |
+| Shepherd | 88.7 | 89.9 | 89.1 |
+| Erid (the book's) | 483 | 483 | 483 |
+| Planet Two | 300.9 | 312.2 | 302.2 |
+| Threeworld | 267.5 | 278.3 | 268.7 |
+| Planet Four | 102.1 | 106.0 | 102.5 |
+
+Threeworld's temperature is worked out, not stated: no source we could read gives one.
+
+All sixteen cards were taken again and laid beside the old: the framing is the same, Adrian is still green with dark red streaks in a new pattern, and the flights take as long. Adrian's close-up first ran out of time, because the picture was asked for before the globe had drawn the day's weather; `build-hail-mary-postcards.mjs` now waits for it.

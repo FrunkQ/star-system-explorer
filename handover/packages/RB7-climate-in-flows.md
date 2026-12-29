@@ -49,3 +49,36 @@ moves" for a changed law.
   has (a giant's own heat, a drifted measurement, a second sun), the "why?" says what the card shows and why they part.
 - Before and after are at the campaign's now: `try_changes` takes no date. A "why?" is at the date in view.
 - No golden moves. The steps still say "Does not reach yet": the kernel's own climate runs the blocks, not this flow.
+
+## 29 Dec 2026: one answer to how bright a star is
+
+Doubling the Sun's stated luminosity left the Moon at 270 K; raising its luminosity, size or heat left Earth at 288 K;
+and a star the app grew could be given any light without its worlds feeling it.
+
+- `sse-kernel/src/starshine.rs` settles each star's luminosity, size and temperature once, in the facts every reader of
+  a system takes (`worlds_at`), so the card, the climate, navigation, dust and the drawings can't part. The three are
+  one law. Where they part, the weakest sourced gives way: worked out, then formation's, then catalogued, then typed.
+  Between light and another as weak the light follows; between size and heat the size does, so a star keeps its colour.
+- All three equally well stated and over 1% apart: nothing is changed. The luminosity lights the worlds, size and heat
+  draw the star, and its evidence carries `size_and_heat_w`, which the card says in words.
+- A catalogued world temperature scales with its star's light since the catalogue, as it already did with its orbit and
+  albedo; a typed one stays. Its evidence carries `scaled_by`, and the card says the catalogue's figure and what changed.
+- A grown world follows its star's life line, now times `Climate::Star::brightness`: stated light over the line's own
+  at the date it was stated (1, and unwritten, for a star nobody stated).
+- A star's light the ageing model wrote is the model's own on both sides, so a kept look-ahead moves no measured world.
+- Moved, of the 61 worlds in our packs, by more than 1 K: only the Hail Mary pack's, whose stars are catalogued brighter
+  than their size and heat give. Tau Ceti (6%): h 1029.9 to 1044.1, g 575.6 to 583.5, Adrian 421.7 to 427.7, f 197.6 to
+  200.3, Shepherd and its three moons 88.7 to 89.9. 40 Eridani A (16%): Planet Two 300.9 to 312.2, Threeworld 267.5 to
+  278.3, Planet Four and its two moons 102.1 to 106.0. Neither the pack nor its table of the book's figures states a
+  temperature for any of them, so they move; Erid's is stated and stays 483.
+  The pack's 0.2.5 then took both stars' figures from one measurement, so the worlds ship nearer where they were:
+  Threeworld at 268.7 K, Adrian at 423.6 (table in `HM1.md`).
+- A kept look-ahead no longer loses a stated star. The ageing model works a star out from its mass alone, so what it
+  writes is read as how the star changes: the stated light, size and heat, times the model's value over the star's own
+  life line at the measured date (`starshine::as_stated`). It works whether the light was typed before or after the
+  look-ahead was kept, and a measured star's facts read the same at any date with one kept as without. What it wrote
+  in the record is unchanged. A grown star nobody stated is left as the model wrote it.
+  The preview shows the same star the kept one reads as (`starshine::of_ages`). Once the star has died, its remnant
+  is the model's: it is as wide and as hot as its mass and time make it.
+- Not done: the ageing run itself still ages a star of that mass, so a typed light does not change which worlds are
+  swallowed or when seas boil (fudge register, RB7-aged-by-mass).
