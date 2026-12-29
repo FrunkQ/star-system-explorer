@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.starship-to-mars",
- "version": "0.1.0",
+ "version": "0.1.1",
  "kind": [
   "universe"
  ],
@@ -2191,6 +2191,31 @@
        "moves": [
         "moon-stay.fleets.0.ship.load_t"
        ]
+      }
+     ]
+    }
+   ],
+   "pages": [
+    {
+     "schema": "sse.page/1",
+     "id": "plans",
+     "title": "Mission plans",
+     "blocks": [
+      {
+       "block": "words",
+       "words": "Three plans, each added up from this pack's own flights or worked out from its figures. Open one to see every step, change a figure and fly it."
+      },
+      {
+       "block": "scenario",
+       "id": "fan.first-people-on-mars"
+      },
+      {
+       "block": "scenario",
+       "id": "fan.growing-mars-base"
+      },
+      {
+       "block": "scenario",
+       "id": "fan.first-base-on-the-moon"
       }
      ]
     }
