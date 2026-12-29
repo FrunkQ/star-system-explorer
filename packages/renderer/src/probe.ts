@@ -79,6 +79,35 @@ export interface ProbeResult {
   steady: boolean;
 }
 
+/** One go at the probe's scenes: each batch's median time and how many draws were in it, and an empty frame's own time, ms. */
+export interface ProbeGo {
+  close_ms: number;
+  batches: Record<ProbeScene, { ms: number; draws: number }>;
+}
+const SCENES = ["fill", "march", "geometry"] as const;
+/** The scenes are measured at most this many times over, while the last go found one at least this much faster, and no
+ * more is begun after this long, ms. */
+const GOES = 4;
+const FASTER = 0.8;
+const GOES_MS = 900;
+
+/** Each scene's time from every go so far: the quickest, as a pause, other work or a card half asleep only ever makes one
+ * slower. The empty frame taken off is the quickest too: a slow one would make a scene read as nothing. */
+export function quickest(goes: readonly ProbeGo[]): Record<ProbeScene, number> {
+  const close = Math.min(...goes.map((g) => g.close_ms));
+  const of = (k: ProbeScene) => Math.max(0.01, Math.min(...goes.map((g) => Math.max(0, g.batches[k].ms - close) / g.batches[k].draws)));
+  return { fill: of("fill"), march: of("march"), geometry: of("geometry") };
+}
+
+/** Whether to measure once more. An idle card runs at a fraction of its speed for its first moments: an RTX 4070 read at
+ * a third to an eighth of it was placed at Light, with no plants on the ground (29 Dec 2026). */
+export function goAgain(goes: readonly ProbeGo[], took_ms: number): boolean {
+  if (goes.length >= GOES || took_ms > GOES_MS) return false;
+  if (goes.length < 2) return true;
+  const [was, now] = [quickest(goes.slice(0, -1)), quickest(goes)];
+  return SCENES.some((k) => now[k] < was[k] * FASTER);
+}
+
 /** Device factors from scene times: measured over reference, floored so a timer's grain cannot read as infinitely fast. */
 export function factorsFrom(scenes_ms: Record<ProbeScene, number>): DeviceFactors {
   const f = (k: ProbeScene) => Math.max(0.05, (Number.isFinite(scenes_ms[k]) ? scenes_ms[k] : Infinity) / PROBE_SCENES[k].reference_ms);

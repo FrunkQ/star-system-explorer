@@ -43,6 +43,13 @@ pub(crate) fn pluto() -> Conditions {
     c
 }
 
+/// Low ground far inland, where a tenth of its band's rain falls (the band's
+/// mean is not a desert's rain: `sse-surface`'s `rain` works the share out).
+fn inland(cs: &ClimateSettings, cl: &Climate, lat: f64) -> water::WaterSupply {
+    let temps: Vec<f64> = cl.seasons.iter().map(|s| cl.lerp(&s.t_k, lat)).collect();
+    water::water_from(cs, cl, lat, &temps, 0.1)
+}
+
 #[test]
 fn earths_wettest_and_driest_bands_rank_as_observed() {
     let cs = base_settings();
@@ -73,14 +80,10 @@ fn earths_wettest_and_driest_bands_rank_as_observed() {
             "driest at {}",
             driest.0
         );
-        assert_eq!(
-            water::area(&cs, &at(driest.0)).0,
-            if at(driest.0).precip_m_yr < 1e-4 {
-                "rainless"
-            } else {
-                "desert"
-            }
-        );
+        // The band's own mean holds its seas and wet coasts; ground far
+        // inland gets a tenth of it, and is desert there.
+        assert_eq!(water::area(&cs, &inland(&cs, &cl, driest.0)).0, "desert");
+        assert_ne!(water::area(&cs, &inland(&cs, &cl, 0.0)).0, "rainforest");
     }
     // Ice caps at the poles, rainforest on the equator.
     assert_eq!(water::area(&cs, &at(85.0)).0, "ice-cap");
@@ -164,7 +167,11 @@ fn earths_deserts_have_dunes_and_its_rainforest_has_none() {
     let ss = &cs.saltation;
     let cl = orbit(&cs, &world("Earth"), 4500.0);
     let act = |l: f64| {
-        let w = water::water_at(&cs, &cl, 6.5, l, 0.0);
+        let w = if l == 0.0 {
+            water::water_at(&cs, &cl, 6.5, l, 0.0)
+        } else {
+            inland(&cs, &cl, l)
+        };
         let s = saltation::at(ss, &cl, l, saltation::grain_for(ss, w.t_k));
         let a = saltation::dune_activity(ss, s.transport_share, w.aridity);
         (s, a)

@@ -206,17 +206,17 @@
      "hadley_reference_deg": 30.0,
      "h_top_ratio": 1.06,
      "min_stability_k": 1.0,
-     "source": "Bulk evaporation rho C_E |U| q_sat (1 - RH), capped by the energy reaching wet ground; C_E |U| fitted to Earth's mean rain (docs/fudges.md). Transport after Siler, Roe and Armour 2018 (J. Climate 31, 7481): eddies diffuse moisture down its gradient; the Hadley cell carries the share w = exp(-x^2/sigma^2) of the moist static energy flux (x = sin latitude, sigma 0.3 on Earth), and its lower branch carries moisture toward the equator, F_q = -F_HC L q / (h_T - h), h_T = 1.06 h at the equator. sigma scales with the world's own Hadley edge (our extension, docs/fudges.md)."
+     "source": "Bulk evaporation rho C_E |U| q_sat (1 - RH), capped by the energy reaching wet ground; C_E |U| fitted to Earth's mean rain (docs/fudges.md). Transport after Siler, Roe and Armour 2018 (J. Climate 31, 7481): eddies diffuse moisture down its gradient, at D times block sse.climate.moist_spread so that the water's heat, already in D, is not carried twice; the Hadley cell carries the share w = exp(-x^2/sigma^2) of the moist static energy flux (x = sin latitude, sigma 0.3 on Earth), and its lower branch carries moisture toward the equator, F_q = -F_HC L q / (h_T - h), h_T = 1.06 h at the equator. sigma scales with the world's own Hadley edge (our extension, docs/fudges.md)."
     },
     "cloud": {
      "cover_max": 0.8,
-     "latent_scale_w_m2": 25.0,
+     "latent_scale_w_m2": 60.0,
      "gradient_cover": 0.25,
      "gradient_scale_k_deg": 0.8,
      "saturation_cover": 0.15,
      "saturation_ln_scale": 2.0,
      "min_pressure_bar": 1e-06,
-     "source": "Cloud from latent heat released and from baroclinic temperature gradients; frost cloud where a gas saturates at the band temperature. All constants fitted (docs/fudges.md)."
+     "source": "Cloud from latent heat released and from baroclinic temperature gradients; frost cloud where a gas saturates at the band temperature. All constants fitted, the latent scale to Earth's mean cover of 0.64 (docs/fudges.md, RN1)."
     },
     "thermal_depth_scale_heights": 1.8,
     "surface_wind_share": 0.3,

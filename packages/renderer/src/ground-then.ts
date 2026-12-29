@@ -5,11 +5,9 @@
 import { sheetUnitFactor, type Json, type LivingRead, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { airFromOptics, airRequest, formulaOf, type Air, type AirFacts } from "./atmosphere.ts";
 import type { CloudDeck, GroundWeather } from "./ground-weather.ts";
-import { COVER_HYDROCARBON, COVER_ICE, COVER_WATER } from "./surface-patch.ts";
+import { COVER_ICE, COVER_WATER, isSea, openGround } from "./surface-patch.ts";
 import { withGasAbsorb } from "./true-air.ts";
 import type { AirShape } from "./air-luts.ts";
-
-const isSea = (cover: number) => cover === COVER_WATER || cover === COVER_HYDROCARBON;
 
 /**
  * How high the sea stands with `share` of its water left, m from today's level (0 or below; minus infinity with none):
@@ -63,25 +61,13 @@ export const thawed = (tiles: readonly SurfaceTile[]): SurfaceTile[] => bared(ti
  * newly bare takes what this world's own open ground of that rock sends back (of any rock where none of it is open).
  */
 function bared(tiles: readonly SurfaceTile[], coverAt: (cover: number, elevation_m: number) => number): SurfaceTile[] {
-  const open = new Map<number, [number, number]>();
-  const add = (m: number, a: number) => {
-    const [sum, n] = open.get(m) ?? [0, 0];
-    open.set(m, [sum + a, n + 1]);
-  };
-  for (const t of tiles)
-    for (let k = 0; k < t.cover.length; k++)
-      if (t.cover[k] === 0 && !(t.snow?.[k]! > 0)) (add(t.material[k]!, t.albedo[k]!), add(ANY_ROCK, t.albedo[k]!));
-  const sends = (m: number) => {
-    const o = open.get(m) ?? open.get(ANY_ROCK);
-    return o ? Math.round(o[0] / o[1]) : null;
-  };
+  const sends = openGround(tiles);
   return tiles.map(({ snow, ...t }) => {
     const cover = Uint8Array.from(t.cover, (c, k) => coverAt(c, t.elevation_dm[k]! / 10));
     const albedo = Array.from(t.albedo, (a, k) => (cover[k] === 0 && (t.cover[k] !== 0 || snow?.[k]! > 0) ? (sends(t.material[k]!) ?? a) : a));
     return { ...t, cover, albedo: Uint16Array.from(albedo) };
   });
 }
-const ANY_ROCK = -1;
 
 // ------------------------------------------------------------------------------------------------ the air
 
