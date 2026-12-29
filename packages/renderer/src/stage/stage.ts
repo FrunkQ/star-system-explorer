@@ -569,6 +569,7 @@ export function createStage(o: StageOptions): Stage {
     runningSince = null;
     rested = 0;
     lateRest = false;
+    const filmed = pictureTime.held() && !!run?.filmed();
     const drew = drawOne(now, null);
     // A view may start moving with the very frame just drawn (a ship told to change its state): it runs on from here.
     // Left to the rest clock to notice, a slow GPU never drew the second frame (HM1: the Hail Mary's 44 parts).
@@ -581,7 +582,7 @@ export function createStage(o: StageOptions): Stage {
       // the land view's moving sea at its richest at 0.7 s a frame, and every press on the page waited on it (surface
       // e2e: 14 s to open the Show chip, 7 Dec 2026).
       restMs = workMs;
-      if (run && (afterRest || notTimed > 0)) {
+      if (run && (afterRest || notTimed > 0 || filmed)) {
         run.moved(wall);
         if (notTimed > 0) notTimed--;
       }
