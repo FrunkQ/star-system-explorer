@@ -74,3 +74,16 @@ not touched. Faster than light, or on a leg with no places, it goes along as bef
 
 Not seen on screen yet. The few metres between two craft are lost in a place told in parsecs, so a close view of them
 parting there needs the picture to keep that offset itself.
+
+## The world beside a ship, there on arrival (29 Dec 2026)
+
+Going beside a ship over Mars showed Mars as a plain grey-blue ball for the first seconds (about five on a cloud machine
+with no graphics card, and still there a second and a half in on the PC). Its face was first asked for on arrival. The
+ship postcard came out right, since a postcard waits for its picture, so no test saw it.
+
+- The ship's card now asks for the quick face of the world the ship is over while the card is open (`under` in
+  `BodyCard.svelte`, through `readRoughWorld`), as a world's own card does for itself. Someone who presses at once can
+  still see the plain ball until that face comes.
+- "See it in orbit" carries `data-world-read` once the face is in.
+- `ship-postcard.e2e.mjs` (PC) now looks for Mars's face within a second and a half of arriving and for Mars redder than it is
+  blue; with the ask taken out it fails. `attach-ships.e2e.mjs` (online) waits for `data-world-read`.
