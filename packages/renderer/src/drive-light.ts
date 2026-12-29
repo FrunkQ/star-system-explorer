@@ -8,7 +8,7 @@
 // - gas lit in its own lines (an ion drive's xenon);
 // - for a drive that throws light itself, that light: seen from inside its beam, and otherwise only the little its
 //   mirror scatters. A beam in empty space cannot be seen from the side, so nothing is drawn there.
-import { constant, heatRgb, looksAt, nozzleOf, planck, type DriveJet } from "../../ui-contract/src/index.ts";
+import { constant, heatCounts, heatRgb, looksAt, nozzleOf, planck, type DriveJet } from "../../ui-contract/src/index.ts";
 import { KM_LM_PER_W, lampRgb, luminousEfficacy, type Rgb } from "./lights.ts";
 import { cieXyz, linesRgb } from "./line-colour.ts";
 import { bellIn, formOf } from "./part-form.ts";
@@ -152,6 +152,11 @@ const IR_FROM_NM = 3000;
 const FILTER = 0.1;
 /** A brightness in its star's in infrared's false colour: the heat that would look as bright (ui-contract heat-ramp.ts). */
 export const starHeat = (x: number, star_k: number): Rgb => heatRgb(looksAt(x, star_k));
+/** The same as an engine is drawn, over full where it is hot (heat-ramp.ts `heatCounts`). */
+export const engineHeat = (x: number, star_k: number): Rgb => {
+  const t = looksAt(x, star_k);
+  return heatRgb(t).map((v) => v * heatCounts(t)) as Rgb;
+};
 /** The same as a composite's grey (true-look.ts `thermalGrey`). */
 export const starGrey = (x: number): number => Math.max(0, Math.min(1, 1 + Math.log10(Math.max(x, 1e-30)) / THERMAL_DECADES));
 

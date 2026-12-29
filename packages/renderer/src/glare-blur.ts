@@ -1,7 +1,7 @@
 // The glare's own blur: three's Gaussian blur, but a tap past the picture's edge counts for nothing and the rest make up
 // for it. Three reads the edge again for every such tap, so a galaxy or star in the outermost row of pixels counted for
 // half the kernel, and flashed as a wide glow for the one frame it stood there.
-import GaussianBlurNode, { type GaussianBlurNodeOptions } from "three/addons/tsl/display/GaussianBlurNode.js";
+import GaussianBlurNode from "three/addons/tsl/display/GaussianBlurNode.js";
 import { Fn, float, min, step, texture, uv, vec2, vec4 } from "three/tsl";
 import { type NodeBuilder, type NodeMaterial, type RenderTarget, type TextureNode, type UniformNode, type Vector2, type Node } from "three/webgpu";
 
@@ -38,22 +38,16 @@ export class GlareBlurNode extends GaussianBlurNode {
   static get type() {
     return "GlareBlurNode";
   }
-  private readonly taken: (c: Node<"vec4">) => Node<"vec4">;
-  /** `taken`: what is blurred of each point of the picture, when not the point as it is. */
-  constructor(from: TextureNode, reach: Node<"float">, sigma: number, options: GaussianBlurNodeOptions, taken = (c: Node<"vec4">) => c) {
-    super(from, reach, sigma, options);
-    this.taken = taken;
-  }
   override setup(builder: NodeBuilder) {
     const out = super.setup(builder);
     const own = this as unknown as Inside;
     const reach = this.directionNode as Node<"float">;
-    const blur = (from: TextureNode, along: Node<"vec2">, paired: boolean, taken = (c: Node<"vec4">) => c) =>
+    const blur = (from: TextureNode, along: Node<"vec2">, paired: boolean) =>
       Fn(() => {
         const { middle, reads } = blurReads(3 + 2 * this.sigma, paired);
         const at = uv();
         // Kept finite: a star can pass half-float's top, and an infinity times no weight is not a number.
-        const read = (p: Node<"vec2">) => taken(min(from.sample(p), vec4(6e4)));
+        const read = (p: Node<"vec2">) => min(from.sample(p), vec4(6e4));
         const sum = vec4(read(at).mul(middle)).toVar();
         const held = float(middle).toVar();
         for (const r of reads) {
@@ -66,7 +60,7 @@ export class GlareBlurNode extends GaussianBlurNode {
         }
         return sum.div(held);
       })();
-    own._hMaterial.fragmentNode = blur(this.textureNode, vec2(1, 0), false, this.taken);
+    own._hMaterial.fragmentNode = blur(this.textureNode, vec2(1, 0), false);
     own._vMaterial.fragmentNode = blur(texture(own._horizontalRT.texture, uv()), vec2(0, 1), true);
     return out;
   }

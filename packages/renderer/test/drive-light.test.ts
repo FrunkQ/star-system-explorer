@@ -1,7 +1,7 @@
 // The light of engines burning in space (TV12): what shines, how brightly, and what stays dark.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AS_HEAT, bellHeat, burners, burning, burnLight, inInfrared, jetWidths, litMost, luminance, starGrey, starHeat, towards, type Burner } from "../src/drive-light.ts";
+import { AS_HEAT, bellHeat, burners, burning, burnLight, inInfrared, jetWidths, litMost, luminance, starGrey, engineHeat, starHeat, towards, type Burner } from "../src/drive-light.ts";
 import { heatRgb } from "../../ui-contract/src/index.ts";
 import type { DriveJet, PartsPalette } from "../../ui-contract/src/index.ts";
 import { readFileSync } from "node:fs";
@@ -50,6 +50,7 @@ test("a hot bell is the same colour in infrared beside any star", () => {
   for (const star of [3000, 5772, 9000]) {
     const bell = burnLight(engine({ wall_k: 1250 }), 1, inInfrared(star)).bell[1][0];
     const want = heatRgb(bellHeat(1250, 1, 0.3, 1));
+    engineHeat(bell, star).forEach((v, i) => assert.ok(Math.abs(v / 60 - want[i]!) < 1e-6, "and drawn sixty times over"));
     starHeat(bell, star).forEach((v, i) => assert.ok(Math.abs(v - want[i]!) < 1e-6));
   }
 });

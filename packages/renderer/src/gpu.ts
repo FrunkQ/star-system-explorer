@@ -2,6 +2,7 @@
 // device has no WebGPU). It is handed camera-relative positions only, already
 // narrowed from f64 (frames.ts), and draws with the camera at the origin, so
 // no large number ever reaches the GPU (rendering rule 3).
+import { HEAT_COUNTS } from "../../ui-contract/src/index.ts";
 import { limbSegments } from "./limb.ts";
 import type { StageLight } from "./lights.ts";
 import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, FrontSide, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, type Object3D, OrthographicCamera, PerspectiveCamera, PointLight, Points, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
@@ -663,11 +664,12 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   };
   const discMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide });
   // A body's own light in a mapped band, as grey (linear, so the steps of the log scale read evenly once encoded).
-  const greys = new Map<number, MeshBasicMaterial>();
-  const greyMat = (v: number | readonly [number, number, number]) => {
+  // `counts`: a star in a key's colours is drawn many times over its own, as an engine is (ui-contract heat-ramp.ts).
+  const greys = new Map<string, MeshBasicMaterial>();
+  const greyMat = (v: number | readonly [number, number, number], counts = 1) => {
     const c = typeof v === "number" ? new Color().setScalar(Math.round(Math.max(0, Math.min(1, v)) * 64) / 64) : new Color().setRGB(v[0], v[1], v[2]);
-    const k = c.getHex();
-    return greys.get(k) ?? (greys.set(k, new MeshBasicMaterial({ color: c })), greys.get(k)!);
+    const k = `${c.getHex()}|${counts}`;
+    return greys.get(k) ?? (greys.set(k, new MeshBasicMaterial({ color: c.multiplyScalar(counts) })), greys.get(k)!);
   };
   // Pictures added as light (a star's halo): a texture per key, remade when its version changes; rows turned over.
   const pics = new Map<string, { tex: DataTexture; version: number; width: number }>();
@@ -915,7 +917,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         const m =
           it.chart && it.mesh
             ? new Mesh(chartGeom(it.id, it.mesh, it.chart), chartMat(it.id, it.chart))
-            : new Mesh(it.mesh ? meshGeom(it.mesh) : o.light || it.frame ? globeFor(disc_px, dist, it.radius) : limbSegments(disc_px) <= 32 ? sphere : globeFor(disc_px, dist, it.radius), it.emit !== undefined ? greyMat(it.emit) : lit ? (surfaceMat ?? litMat(it)) : mat(it.colour));
+            : new Mesh(it.mesh ? meshGeom(it.mesh) : o.light || it.frame ? globeFor(disc_px, dist, it.radius) : limbSegments(disc_px) <= 32 ? sphere : globeFor(disc_px, dist, it.radius), it.emit !== undefined ? greyMat(it.emit, o.finish?.mapped && it.shines ? HEAT_COUNTS : 1) : lit ? (surfaceMat ?? litMat(it)) : mat(it.colour));
         m.position.set(it.rel[0], it.rel[1], it.rel[2]);
         m.scale.setScalar(it.radius);
         if (it.frame) {
