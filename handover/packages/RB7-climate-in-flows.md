@@ -71,6 +71,8 @@ and a star the app grew could be given any light without its worlds feeling it.
   200.3, Shepherd and its three moons 88.7 to 89.9. 40 Eridani A (16%): Planet Two 300.9 to 312.2, Threeworld 267.5 to
   278.3, Planet Four and its two moons 102.1 to 106.0. Neither the pack nor its table of the book's figures states a
   temperature for any of them, so they move; Erid's is stated and stays 483.
+  The pack's 0.2.5 then took both stars' figures from one measurement, so the worlds ship nearer where they were:
+  Threeworld at 268.7 K, Adrian at 423.6 (table in `HM1.md`).
 - A kept look-ahead no longer loses a stated star. The ageing model works a star out from its mass alone, so what it
   writes is read as how the star changes: the stated light, size and heat, times the model's value over the star's own
   life line at the measured date (`starshine::as_stated`). It works whether the light was typed before or after the
