@@ -60,4 +60,13 @@ What was done, and the same views before and after on software here (1280 x 720,
 - A smooth sheet (a dish) has no machinery or fittings: that was the speckle.
 - Over the count of blocks, the smallest in view everywhere are left to the paint. Before, whichever came last were dropped.
 
-Left: a shell's far rim shows dashes of its lit inside past the outside's straight-sided tiles, as it did before.
+On the RTX 4070 at 1920 x 1080 (24e9b96c9, WebGPU), ms: whole 5.0, dish 6.1, near30 9.3, near3 8.0, near220 7.3, night 4.9, trench
+7.1, nightnear 4.1, mouth 8.1, port 4.1, portnight 4.0, near900 6.8, the rest 3.8 to 4.0. The aim is about 5.5: the close views are
+over it, all are under 10. 4K is still to come.
+
+Its pictures still showed three faults, mended after that:
+
+- Dashed black lines round raised panels: four pixels share one slope, so a jump between two pieces was read as a steep slope in
+  every other pixel. No slope is taken where the four stand on two pieces, and a high step leans less, not more.
+- A dotted light line on a port's sill: a strip of bare hull 0.1 m wide between the door and its stripes.
+- Bright dashes on a shell's edge: the skirts under the inside's tiles were deeper than the shell is thick, and came out of it.

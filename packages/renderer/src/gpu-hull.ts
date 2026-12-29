@@ -8,7 +8,8 @@
 // The eye is at the origin and all is in metres from it, in the structure's own frame, till the last step.
 import { BoxGeometry, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, Vector3, Vector4, type PerspectiveCamera } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Break, Discard, Fn, If, Loop, abs, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, log2, fract, length, max, min, mix, normalize, positionGeometry, normalGeometry, pow, round, sign, sin, sqrt, step, select, uint, uniform, uniformArray, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Break, Discard, Fn, If, Loop, abs, attribute, clamp, cos, cross, dFdx, dFdy,
+  fwidth, dot, exp, exp2, float, floor, log2, fract, length, max, min, mix, normalize, positionGeometry, normalGeometry, pow, round, sign, sin, sqrt, step, select, uint, uniform, uniformArray, varying, vec2, vec3, vec4 } from "three/tsl";
 import { GLOW, MAX_CARVED, MAX_DISTRICTS, type HullDress, type HullTables, wear } from "./hull-dress.ts";
 import type { Cell, HullOps } from "./hull-ops.ts";
 import { DRAW } from "./hull-ops.ts";
@@ -320,12 +321,13 @@ function skin(u: Set, standsAt: N, s: Spot): N {
     // Closed: two leaves of thick slats.
     const slat = ramp(0.42, 0.5, abs(fract(at.x.div(4)).sub(0.5))).mul(share(0.6, px)).max(ramp(px.max(0.6), 0, abs(at.y)));
     const mean = hall.mul(open);
+    const onSill = step(px.negate(), out).mul(step(out, least.mul(0.05)));
     const frame = ramp(px.max(0.8), 0, abs(out.sub(least.mul(0.02).add(0.6)))).mul(share(1.2, px)).toVar();
     const stripes = step(0.5, fract(at.x.add(at.y).div(5))).mul(ramp(0, 0.5, out)).mul(step(out, least.mul(0.05)));
     // Sunlight stops at the door: nothing of the hull's own finish shows inside.
     hollow.assign(inside.mul(open));
+    colour.assign(mix(colour, mix(vec3(0.05), vec3(0.62, 0.45, 0.1), stripes), onSill.mul(float(1).sub(ramp(0.6, 2.4, px)).mul(0.75).add(0.05))));
     colour.assign(mix(colour, mix(u.colour.mul(float(0.62).sub(slat.mul(0.35))), vec3(0), open), inside));
-    colour.assign(mix(colour, mix(vec3(0.05), vec3(0.62, 0.45, 0.1), stripes), step(0.1, out).mul(step(out, least.mul(0.05))).mul(float(1).sub(ramp(0.6, 2.4, px)).mul(0.75).add(0.05))));
     const corner = lamps(at.add(1000), 1e5, 0.1, float(0), px, seed);
     shine.assign(mix(shine, u.lamp.mul(mean.mul(2)).add(corner), inside).add(vec3(1, 0.97, 0.9).mul(frame).mul(0.8)));
     // Four beacons, one of each port's own colour, never under a pixel.
@@ -338,13 +340,16 @@ function skin(u: Set, standsAt: N, s: Spot): N {
   // Which way it looks: a plate's own lean, and the slope of what is let into it.
   const sx: N = dFdx(s.p).toVar();
   const sy: N = dFdy(s.p).toVar();
-  const h = plates.height_m.sub(seam.mul(0.12)).add(fitted_m).toVar();
+  const h = plates.height_m.sub(seam.mul(0.12).mul(ramp(0.3, 0.06, px))).add(fitted_m).toVar();
   const r1: N = cross(sy, s.face).toVar();
   const r2: N = cross(s.face, sx).toVar();
   const det = dot(sx, r1).toVar();
-  // No steeper than a rivet's side: a step let into a plate is one pixel's jump, whose slope would be a black dot.
+  // Four pixels share a slope. Where they stand on two pieces, or across a step, it is a jump and no slope, and would lie along
+  // the edge as a dashed black line: no slope is taken between pieces, and the higher a step the less it leans.
   const most = px.mul(0.55).toVar();
-  const grad = r1.mul(clamp(dFdx(h), most.negate(), most)).add(r2.mul(clamp(dFdy(h), most.negate(), most))).mul(sign(det));
+  const slope = (v: N): N => clamp(v, most.negate(), most).mul(min(most.div(max(abs(v), 1e-6)), 1));
+  const jump = fwidth(flat.x).add(fwidth(flat.y)).toVar();
+  const grad = r1.mul(slope(dFdx(h))).add(r2.mul(slope(dFdy(h)))).mul(sign(det)).mul(step(jump, px.mul(5)));
   const tilt = normalize(abs(det).max(1e-12).mul(s.face).sub(grad.mul(near)));
   const side: N = normalize(s.ft);
   const n: N = normalize(tilt.add(side.mul(plates.lean[0])).add(cross(s.face, side).mul(plates.lean[1]))).toVar();
@@ -483,7 +488,9 @@ function tileMaterial(u: Set): [MeshBasicNodeMaterial, MeshBasicNodeMaterial] {
     const r = a[1].w.add(dr);
     const flatp = a[0].xyz.add(a[1].xyz.mul(back.mul(r).add(dr))).add(that.mul(sin(turn).mul(r))).add(a[2].xyz.mul(dz)).toVar();
     // A skirt under each edge hides the hair's breadth between a tile and a finer one beside it.
-    return flatp.sub(ways().n.mul(g.z).mul(a[6].x.mul(0.02)));
+    // The inside's is only as deep as its flat pieces need: any deeper it comes out through a thin shell and shows as bright dashes.
+    const turns = max(a[0].w, select(arc, abs(a[2].w), 0));
+    return flatp.sub(ways().n.mul(g.z).mul(a[6].x.mul(select(a[3].w.lessThan(0), turns.mul(0.001).min(0.02), 0.02))));
   });
   const ways = () => {
     const turn = g.x.sub(0.5).mul(a[0].w);
