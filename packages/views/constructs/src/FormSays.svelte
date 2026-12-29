@@ -16,8 +16,8 @@
 </script>
 
 {#if form.stopped}<p class="why" data-form-stopped>{form.stopped}</p>{/if}
-<dl data-form-figures>{#each sayForm(form) as f (f.name)}<dt>{f.name}</dt><dd>{f.words}</dd>{/each}</dl>
-{#each form.problems ?? [] as p (p)}<p class="why" data-form-problem>{p}</p>{/each}
+<dl data-form-figures>{#each sayForm(form) as f}<dt>{f.name}</dt><dd>{f.words}</dd>{/each}</dl>
+{#each form.problems ?? [] as p}<p class="why" data-form-problem>{p}</p>{/each}
 {#if reach.length}
   <details open={reach.length < 4}>
     <summary>What it does to {reach.length === 1 ? reach[0]!.name : `${reach.length} worlds`}</summary>
