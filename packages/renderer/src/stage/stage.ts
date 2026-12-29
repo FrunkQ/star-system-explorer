@@ -259,6 +259,8 @@ export function createStage(o: StageOptions): Stage {
   let restMs = 0;
   let lastFrame: { scene: StageScene; camera: StageCamera; css_w: number; css_h: number } | null = null;
   let run: TrueRun | null = null;
+  // A film's first picture may be of a view with nothing moving, which no frame would draw again: the hold itself does.
+  const offHeld = pictureTime.onchange((t) => void (t.held() && run?.filmed()));
   let runPixels = 0;
   let runTop = 1;
   const ownRest = new RestClock({ frames: 0 });
@@ -954,6 +956,7 @@ export function createStage(o: StageOptions): Stage {
       raf = null;
       if (slowTimer) clearTimeout(slowTimer);
       stopRest();
+      offHeld();
       ro?.disconnect();
       run?.dispose();
       gpu?.dispose();

@@ -43,7 +43,12 @@ async function rig(page, dir) {
     }, [at.x, at.y, down]);
   const shoot = async (down) => {
     await hand(down);
-    await page.evaluate((ms) => globalThis.ssePictureTime?.step(ms), 1000 / fps);
+    // Held before the step, not by it: the hold is what tells a view to draw its first picture at full sharpness.
+    await page.evaluate((ms) => {
+      const t = globalThis.ssePictureTime;
+      if (t && !t.held()) t.hold();
+      return t?.step(ms);
+    }, 1000 / fps);
     await page.screenshot({ path: join(dir, `${String(n++).padStart(5, "0")}.jpg`), type: "jpeg", quality: 95, animations: "allow", timeout: 120000 });
     const size = await page.evaluate(() => {
       const c = [...document.querySelectorAll("canvas")].filter((e) => e.checkVisibility()).sort((a, b) => b.clientWidth - a.clientWidth)[0];
