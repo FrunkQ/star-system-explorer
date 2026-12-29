@@ -34,12 +34,13 @@ import { NO_SLOPE } from "./ground-relief.ts";
 import { skyLean } from "./ground-sky.ts";
 import type { StandingMesh } from "./gpu-standing.ts";
 import { eyeLevel } from "./surface-patch.ts";
+import { createTube, TUBE_LINES, type Tube, type TubeFrame } from "./gpu-tube.ts";
 import { createWindow, type WindowFrame } from "./gpu-window.ts";
 import { createAirTables, tableUv, type AirTable } from "./air-tables.ts";
 import { castShadows, createSunShadow } from "./gpu-shadow.ts";
 import { GROUND_MARCH, type GroundClipmap } from "./ground-clipmap.ts";
 import { frothToDraw, MAX_TRAINS, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
-import { Discard, Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalize, normalWorld, modelWorldMatrix, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4, acos, atan, clamp, sign, texture, varying, cubeTexture } from "three/tsl";
+import { Discard, Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalize, normalWorld, modelWorldMatrix, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4, acos, atan, clamp, sign, texture, varying, cubeTexture, cameraProjectionMatrix, positionView } from "three/tsl";
 import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
 import { createWeather, type WeatherFrame } from "./gpu-weather.ts";
@@ -205,6 +206,8 @@ export interface SurfaceFrame {
   lamp_time_s?: number;
   /** Seen from aboard (WX7, gpu-window.ts): the window round the view, what runs on it and what glows past it. Absent: none. */
   window?: Omit<WindowFrame, "daylight"> | null;
+  /** Shown on the ship's own screen (gpu-tube.ts): not in True. Absent: as it is drawn. */
+  tube?: TubeFrame;
 }
 
 /**
@@ -336,10 +339,15 @@ function along([x, y]: readonly number[], m: number): [number, number] {
   return [(x! / d) * m, (y! / d) * m];
 }
 
+/** Where the picture's depths begin, metres, and how high the eye must be for them to begin farther off. */
+const NEAR_M = 0.05;
+const HIGH_M = 2000;
+
 /** The ground's scene for a layer stage asking a logarithmic depth buffer (`stage.setLayer(surfaceLayer)`). */
 export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   renderer.outputColorSpace = LinearSRGBColorSpace;
   let finish: Finish | null = null;
+  let tube: Tube | null = null;
   // Whether True has been drawn whole once here: until then the canvas keeps the picture before it. After that it keeps
   // it only while a piece of the ground itself is not ready (a hole to look through); a rock or the lander may come late.
   let trueWhole = false;
@@ -348,7 +356,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const site = new Group();
   scene.add(site);
   // A logarithmic depth buffer holds a pebble at 5 cm and the far ring 300 km off in one frame.
-  const camera = new PerspectiveCamera(60, 1, 0.05, 4e6);
+  const camera = new PerspectiveCamera(60, 1, NEAR_M, 4e6);
   camera.up.set(0, 0, 1);
 
   // Shared uniforms.
@@ -883,6 +891,12 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         const m = new LineBasicNodeMaterial({ transparent: true, depthWrite: false, ...(add ? { blending: AdditiveBlending } : {}) });
         m.colorNode = vec4(vec3(uWireInk), wireShows(positionWorld, normalWorld, attribute("cell", "float") as Node<"float">).mul(add ? 0.85 : 1));
         m.positionNode = positionLocal.add(vec3(0, 0, attribute("wet", "float").mul(uTide)));
+        // No card pulls a line as it pulls a face, so its layer's pull is done here: nearer along the same look, by as many
+        // pixels' worth of the ground's slope, and most of one more, since a drawn line strays from its own place (not
+        // a whole one: the finer ring's faces must still hide it). Without it half of each line sank in the ground.
+        const far = max(length(positionWorld), float(1e-3));
+        const pull = min(uPixel.mul(2 * layer + 0.9).div(max(abs(dot(positionWorld, normalWorld)).div(far), float(1e-3))), float(0.05));
+        m.vertexNode = cameraProjectionMatrix.mul(vec4(positionView.mul(float(1).sub(pull)), 1));
         return m;
       };
       const fill = make(vec4(vec3(uWireGround), 1));
@@ -1168,6 +1182,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const j = f.quality?.jitter;
       if (j && (j[0] !== 0 || j[1] !== 0)) camera.setViewOffset(f.width, f.height, -j[0], j[1], f.width, f.height);
       else camera.clearViewOffset();
+      // From high up with nothing close by, the depths begin farther off: begun a hand's width away they are too coarse
+      // 50 km off to tell a line from the ground it lies on, and half of each grid line went missing.
+      const high = f.eye[2] - Math.max(0, f.weather?.ground_z?.(f.eye[0], f.eye[1]) ?? 0);
+      camera.near = f.look !== "true" && (f.tube || !landerKey) && high > HIGH_M ? high / 20 : NEAR_M;
       camera.updateProjectionMatrix();
       camera.position.set(0, 0, 0);
       camera.up.set(f.up[0], f.up[1], f.up[2]);
@@ -1401,7 +1419,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         uInk.value,
       );
       // Drawn smaller than the view (the tier's render scale), each pixel spans more sky: a star's light spreads over it.
-      uPixel.value = pxAngle / rs;
+      // The ship's own screen has its tube's lines, however fine the page.
+      uPixel.value = (pxAngle / rs) * (!isTrue && f.tube ? Math.max(1, f.height / TUBE_LINES) : 1);
       uStarScale.value = (rs * rs) / (pxAngle * pxAngle);
       stars.position.set(0, 0, 0);
       renderer.setClearColor(isTrue ? 0x000000 : bg, 1);
@@ -1464,7 +1483,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         for (const x of missed) if (x.parent === ground?.group || (x.parent === site && order.some((s) => meshes.get(s.key) === x))) hole = true;
         return hole ? ("hold" as const) : ("show" as const);
       };
-      if (!isTrue) renderer.render(scene, camera);
+      if (!isTrue && f.tube) (tube ??= createTube(renderer)).render(scene, camera, f.tube);
+      else if (!isTrue) renderer.render(scene, camera);
       else if (!(finish ??= startFinish(renderer)).render(scene, camera, { exposure: 1, pixel_deg: (pxAngle * 180) / Math.PI, late, ...(f.quality ?? {}) })) return "held";
       else if (missing) return "part";
       else trueWhole = true;
@@ -1472,6 +1492,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     },
     dispose() {
       finish?.dispose();
+      tube?.dispose();
       ground?.dispose();
       relief.dispose();
       farLand.dispose();

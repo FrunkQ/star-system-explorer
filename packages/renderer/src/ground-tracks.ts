@@ -111,6 +111,25 @@ export function standOnTrack(worn: readonly WornStrip[], at: readonly [number, n
   return null;
 }
 
+/**
+ * Where a camera on the ground stands to watch a craft come down at `at` along `heading` (unit): on the bare yard about
+ * the place, near its far edge, so the craft comes toward it over open ground and no crown hangs between. `deck_m`: the
+ * raised pad's own radius, stood on where there is one, since its edge would hide the craft from the ground beside it.
+ * Null where the place has no yard as wide as `least` metres.
+ */
+export function standToWatch(worn: readonly WornStrip[], at: readonly [number, number], heading: readonly [number, number], least: number, deck_m?: number): [number, number] | null {
+  const yard = worn.find((s) => s.ax === s.bx && s.ay === s.by && Math.hypot(s.ax - at[0], s.ay - at[1]) < Math.min(12, s.r));
+  if (!yard) return null;
+  const r = (deck_m ?? yard.r) - EDGE_M;
+  const l = Math.hypot(heading[0], heading[1]);
+  if (!(r >= least) || !(l > 0)) return null;
+  // A little off its line: head on, a craft shows only its nose.
+  const [c, s] = [Math.cos(OFF_LINE), Math.sin(OFF_LINE)];
+  const [ux, uy] = [heading[0] / l, heading[1] / l];
+  return [yard.ax + r * (ux * c - uy * s), yard.ay + r * (ux * s + uy * c)];
+}
+const OFF_LINE = 0.6;
+
 /** Kept from the deck's edge and from the craft's side where one stands on the deck beside it, metres. */
 const EDGE_M = 1.5;
 const BESIDE_M = 4;

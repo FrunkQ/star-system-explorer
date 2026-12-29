@@ -4,8 +4,8 @@
 // overlay. A record for people, never a test gate. Films go to project files, never the repo.
 //
 //   node scripts/trailer/landing-film.mjs --out DIR [--takes film,outside,window,chase,above,ground] [--fps 60]
-//        [--width 1920] [--height 1080] [--scale 1] [--later-h 35.5] [--flight-s 60] [--gpu --channel chrome] [--base URL]
-//        [--heat-s 4] [--tail-s 3] [--every 1] [--from-u 0] [--to-u 1] [--draw-ms 0] [--storm-min 40] [--quality full] [--scan 0]
+//        [--width 1920] [--height 1080] [--scale 1] [--later-h 18.5] [--flight-s 60] [--gpu --channel chrome] [--base URL]
+//        [--heat-s 4] [--tail-s 3] [--every 1] [--from-u 0] [--to-u 1] [--draw-ms 0] [--storm-min 10] [--quality full] [--scan 0] [--no-encode] [--at U,U,U]
 //
 // Lightning: flashes are keyed draws from the kernel's rate at the place, the same on every screen. Nothing is added
 // here: the start is slid by up to --storm-min minutes to a moment when some fall while the camera can see them.
@@ -28,7 +28,7 @@ const flag = (k) => argv.includes(k);
 const n = (k, d) => Number(arg(k, d));
 const out = resolve(arg("--out", "/tmp/landing-film"));
 const takes = arg("--takes", "film,outside,window,chase,above,ground").split(",").filter(Boolean);
-const [fps, width, height, scale, laterH, flightS, heatS, tailS, every, fromU, toU, drawMs, stormMin, scanH] = [n("--fps", 60), n("--width", 1920), n("--height", 1080), n("--scale", 1), n("--later-h", 35.5), n("--flight-s", 60), n("--heat-s", 4), n("--tail-s", 3), n("--every", 1), n("--from-u", 0), n("--to-u", 1), n("--draw-ms", 0), n("--storm-min", 40), n("--scan", 0)];
+const [fps, width, height, scale, laterH, flightS, heatS, tailS, every, fromU, toU, drawMs, stormMin, scanH] = [n("--fps", 60), n("--width", 1920), n("--height", 1080), n("--scale", 1), n("--later-h", 18.5), n("--flight-s", 60), n("--heat-s", 4), n("--tail-s", 3), n("--every", 1), n("--from-u", 0), n("--to-u", 1), n("--draw-ms", 0), n("--storm-min", 10), n("--scan", 0)];
 mkdirSync(out, { recursive: true });
 const t0 = Date.now();
 const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4), ...a);
@@ -101,7 +101,7 @@ try {
     await lander.selectOption(`design:${arg("--ship")}`);
   }
   await page.waitForTimeout(3000);
-  log("date", /(Year \d+, day \d+, \d\d:\d\d)/.exec(await page.locator("body").innerText())?.[1]);
+  log("date", /(Year \d+, day \d+, \d\d:\d\d)/.exec(await page.locator("body").innerText())?.[1], "| local", await page.evaluate(() => document.querySelector("[data-local-time]")?.textContent ?? ""));
   await page.screenshot({ path: join(out, "before.jpg"), type: "jpeg", quality: 90 });
 
   const now = () => page.evaluate(() => {
@@ -128,14 +128,16 @@ try {
     await page.addStyleTag({
       content: `html,body{background:#000!important} body *{visibility:hidden!important}
         ${surface} .picture{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:9999!important}
-        ${surface} .picture canvas,${surface} [data-film-screen],${surface} [data-film-screen] *{visibility:visible!important}`,
+        ${surface} .picture canvas,${surface} [data-film-screen],${surface} [data-film-screen] *,${surface} [data-falling],${surface} [data-falling] *{visibility:visible!important}`,
     });
   };
   const picture = async (file) => {
     if (drawMs) await page.waitForTimeout(drawMs);
     await page.screenshot({ path: file, type: "jpeg", quality: 95 });
   };
+  // --no-encode: the pictures alone, so a turn at the graphics card is not held while they are made into a film.
   const encode = (name) => {
+    if (flag("--no-encode")) return;
     try {
       execFileSync(arg("--ffmpeg", "ffmpeg"), ["-y", "-loglevel", "error", "-framerate", String(fps / every), "-i", join(out, name, "%05d.jpg"), "-c:v", "libx264", "-crf", "16", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(out, `${name}.mp4`)]);
     } catch (e) {
@@ -171,7 +173,24 @@ try {
   await page.waitForTimeout(1000);
   await wind(0);
   const fills = await page.evaluate(() => [...document.querySelectorAll("[data-surface] .picture, [data-surface] .picture canvas")].map((e) => [e.tagName, e.className, ...["x", "y", "width", "height"].map((k) => Math.round(e.getBoundingClientRect()[k]))].join(" ")));
-  log("picture", fills.join(" | "));
+  // One canvas pixel to one of the film's: a window at scale 1, or the picture is enlarged.
+  log("picture", fills.join(" | "), "| drawn", await page.evaluate(() => [...document.querySelectorAll("[data-surface] .picture canvas")].map((c) => `${c.width} x ${c.height}`).join(", ")));
+
+  // --at 0.2,0.55: a look at those moments of each take and nothing else, as DIR/look/TAKE-U.jpg.
+  if (arg("--at")) {
+    mkdirSync(join(out, "look"), { recursive: true });
+    for (const take of takes) {
+      await launch();
+      await pick(take);
+      for (const u of arg("--at").split(",").map(Number)) {
+        await at(u);
+        await picture(join(out, "look", `${take}-${u.toFixed(3)}.jpg`));
+        const s = await now();
+        log(take, u, "height", Math.round(s.altitude_m), "m", s.camera, "exposure", s.exposure?.toFixed(3), s.quality);
+      }
+    }
+    throw new Error("looked only");
+  }
 
   // Every second of the film: the share of the flight it shows and the height there.
   await pick("film");

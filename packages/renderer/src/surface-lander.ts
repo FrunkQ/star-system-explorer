@@ -105,6 +105,8 @@ export interface LanderFlight {
   chute_m: number;
   /** The hot face's own glow, the glowing air round it and the engine's flame; all zeros: dark. */
   face: readonly [number, number, number];
+  /** Its temperature where it is hottest, K: what the fall of heat from a belly's nose to its stern is worked from. Absent: all as hot. */
+  face_k?: number;
   sheath: readonly [number, number, number];
   flame: readonly [number, number, number];
   /** The flight's second, for the flicker. */
@@ -167,6 +169,24 @@ const BELLY_FACE = { along: 0.35, unit: 0.42 };
 
 /** What a ship's surface wears when it is painted. */
 const COVER_OF: Record<Surface, Cover> = { hull: "plate", tanks: "plate", shield: "tiles", drive: "frames", spine: "frames", radiators: "frames" };
+
+/**
+ * A long belly is hottest at its nose. Along a plate behind a blunt nose a smooth flow heats as one over the root of the
+ * way it has come, and a face glowing that heat away is as hot as its fourth root: an eighth root in all. The nose's own
+ * share of the length is a picture choice (fudge register, FILM-craft).
+ */
+export const BELLY_NOSE = 0.2;
+/** Wien's law: light of a wavelength (nm) from a glowing face goes as exp(-this / (wavelength × temperature)). */
+const WIEN_NM_K = 1.4388e7;
+/** Red, green and blue as the eye's three primaries stand, nm. */
+const SEEN_NM = [610, 550, 465] as const;
+/** The mean of a belly's glow over its length, as a share of its nose's, for the meter. */
+export function bellyMean(face_k: number): number {
+  if (!(face_k > 0)) return 1;
+  let s = 0;
+  for (let i = 0; i < 16; i++) s += Math.exp((WIEN_NM_K / (SEEN_NM[1] * face_k)) * (1 - (1 + (i + 0.5) / 16 / BELLY_NOSE) ** (1 / 8)));
+  return s / 16;
+}
 
 const NONE: readonly [number, number, number] = [0, 0, 0];
 
@@ -245,10 +265,10 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     const b = a + Math.PI / 4;
     const lp: [number, number, number] = [Math.cos(b) * BODY.r * 1.09, Math.sin(b) * BODY.r * 1.09, LAMP_Z];
     lampPlaces.push(lp);
-    add(new SphereGeometry(LAMP_DISC, 8, 6), lampMat, lp, undefined, true);
+    add(new SphereGeometry(LAMP_DISC, 24, 16), lampMat, lp, undefined, true);
   }
   lampPlaces.push([0, 0, BEACON_Z]);
-  add(new SphereGeometry(LAMP_DISC, 8, 6), lampMat, [0, 0, BEACON_Z], undefined, true);
+  add(new SphereGeometry(LAMP_DISC, 24, 16), lampMat, [0, 0, BEACON_Z], undefined, true);
   group.add(stock);
 
   // In flight (TV12): the face it falls on, the glowing air streaming off it, the engine's flame and the parachute. All
@@ -260,6 +280,11 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   const uFace = uniform(new Vector3(0, 0, 0));
   /** 1 while it falls on its own side: the skin that faces the wind glows, in place of its base. */
   const uBelly = uniform(0);
+  /** How fast each colour of its glow falls as the skin cools, and where a belly lander's nose is along it and how long it is. */
+  const uFalls = uniform(new Vector3(0, 0, 0));
+  const uNose = uniform(1);
+  const uLong = uniform(1);
+  const sternward = (along: Node<"float">) => exp(uFalls.mul(float(1).sub(uNose.sub(along).max(0).div(uLong.mul(BELLY_NOSE)).add(1).pow(1 / 8)))) as Node<"vec3">;
   const uSheath = uniform(new Vector3(0, 0, 0));
   const uFlame = uniform(new Vector3(0, 0, 0));
   const uFlicker = uniform(0);
@@ -291,10 +316,10 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   };
   const sheathMat = streaming(uSheath, 3.2, 0.5);
   const flameMat = streaming(uFlame, 2.2, 0.25);
-  const lathe = (n: number, at: (t: number) => [number, number]) => new LatheGeometry(Array.from({ length: n + 1 }, (_, i) => new Vector2(...at(i / n))), 32);
+  const lathe = (n: number, at: (t: number) => [number, number]) => new LatheGeometry(Array.from({ length: n + 1 }, (_, i) => new Vector2(...at(i / n))), 96);
   const face = new Mesh(new SphereGeometry(1, 24, 10).scale(1, 1, 0.22), faceMat);
   // The bow wave stands a seventh of a nose radius off and wraps back past the hull (ship-abilities.ts `passGlow`).
-  const sheath = new Mesh(lathe(28, (t) => [Math.sqrt(Math.min(1, 3 * t)) * 1.3 + 0.5 * t, -0.42 + 11 * t * t]).rotateX(Math.PI / 2), sheathMat);
+  const sheath = new Mesh(lathe(40, (t) => [Math.sqrt(Math.min(1, 3 * t)) * 1.3 + 0.5 * t, -0.42 + 11 * t * t]).rotateX(Math.PI / 2), sheathMat);
   const flame = new Mesh(lathe(14, (t) => [0.3 + 0.35 * Math.sqrt(t) - 0.2 * t, -0.1 - 4.5 * t]).rotateX(Math.PI / 2), flameMat);
   for (const m of [sheath, flame]) (m.renderOrder = 1040), (m.userData["glows"] = true);
   flight.add(face, sheath);
@@ -376,7 +401,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   };
   const lampsOn = () => {
     for (const lp of ownLamps) {
-      const g = new SphereGeometry(1, 8, 6);
+      const g = new SphereGeometry(1, 24, 16);
       const lit = burnOf(lp.l);
       const m = new Mesh(g, lit);
       m.position.set(...lp.at);
@@ -434,7 +459,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     const painted = (cover: Cover) => {
       const lit = new MeshBasicNodeMaterial({ side: DoubleSide });
       const seen = finish(ownPaint!.albedo(cover));
-      lit.colorNode = cover === "tiles" ? seen.add(paint.glow(uFace.mul(ownPaint!.hot())).mul(vec4(1, 1, 1, 0))) : seen;
+      lit.colorNode = cover === "tiles" ? seen.add(paint.glow(uFace.mul(sternward(positionLocal.x)).mul(ownPaint!.hot())).mul(vec4(1, 1, 1, 0))) : seen;
       return lit;
     };
     // Bare frames are one flat colour and glass its own: given to the points, one material draws both, a shader fewer to wait for.
@@ -470,6 +495,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     };
     ownStates = { entry: mesh(b.entry), landed: mesh(b.landed) };
     const [hlo, hhi] = [own01(b.hull[0]), own01(b.hull[1])];
+    (uNose.value = hhi[0]), (uLong.value = hhi[0] - hlo[0]);
     ownBase = { r: (hhi[1] - hlo[1]) / 2, long: (hhi[0] - hlo[0]) / 2, z: hlo[2], jets: b.jets.map((j) => ({ at: own01(j.at), r: j.r_m / H })) };
     ownLamps = b.lamps.map((l) => ({ at: own01(l.at), l }));
     lampsOn();
@@ -514,7 +540,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
         const down = attribute<"vec3">("normal", "vec3").y.negate();
         const tiled = ownPaint ? (ownPaint.tiles(vec3(...BELLY_TILE), attribute<"vec2">("coord", "vec2")) as Node<"vec3">) : vec3(...BELLY_TILE);
         const seams = ownPaint ? (ownPaint.hot() as Node<"float">) : float(1);
-        lit.colorNode = mix(lit.colorNode as Node<"vec4">, finish(tiled), step(float(0), down)).add(paint.glow(uFace.mul(uBelly).mul(seams).mul(clamp(down, 0, 1).pow(4))).mul(vec4(1, 1, 1, 0)));
+        lit.colorNode = mix(lit.colorNode as Node<"vec4">, finish(tiled), step(float(0), down)).add(paint.glow(uFace.mul(uBelly).mul(sternward(positionLocal.z)).mul(seams).mul(clamp(down, 0, 1).pow(4))).mul(vec4(1, 1, 1, 0)));
       }
       const m = new Mesh(g, lit);
       m.frustumCulled = false;
@@ -529,6 +555,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       const a = (2 * Math.PI * (i + 0.5)) / ring.n;
       return { at: [(Math.cos(a) * ring.out_m) / len, (Math.sin(a) * ring.out_m) / len, ring.up_m / len], r: ring.mouth_m / len };
     });
+    (uNose.value = (hhi[0] - lo[0]) / len), (uLong.value = (hhi[0] - hlo[0]) / len);
     ownBase = { r, z: (hlo[0] - lo[0]) / len, ...(high ? { high } : {}) };
     const z = Math.min(0.5, (hlo[0] - lo[0]) / len + 0.06);
     for (let i = 0; i < 4; i++) {
@@ -699,6 +726,8 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       sheath.visible = bright(fl?.sheath);
       flaming = bright(fl?.flame);
       uFace.value.set(...(fl?.face ?? NONE));
+      const k = fl?.face_k ?? 0;
+      uFalls.value.set(...(SEEN_NM.map((nm) => (k > 0 ? WIEN_NM_K / (nm * k) : 0)) as [number, number, number]));
       uSheath.value.set(...(fl?.sheath ?? NONE));
       uFlame.value.set(...(fl?.flame ?? NONE));
       // Wrapped to whole turns of both waves (2π), so 32-bit floats keep it smooth.

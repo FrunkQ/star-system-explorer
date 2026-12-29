@@ -43,6 +43,22 @@ lines and interference; every Wireframe look must work.
   grids through `coarserGrid`. The craft and what is built show feature edges, filled in the filled looks
   (`gpu-wire-shapes.ts`); before, every triangle was drawn see-through in the chart's ink, which was most of the clutter.
 - Once down on a pad the eye stands on the pad (`standOnDeck`): a low craft is hidden from the ground below it.
+- The first look on a real card in 4K (29 Dec) found what software drawing at 720 lines had hidden:
+  - The page filter that curves the glass has 256 steps, so lines went down in stairs. The ship's green screen is drawn at
+    a tube's 1,080 lines and bent per pixel instead (`gpu-tube.ts`). Players' Phosphor screens still use the filter.
+  - Half of each Wireframe grid line sank in its own ground. No card offsets a line's depth as it does a face's, so the
+    line is pulled nearer in its vertex shader (`matsFor`), and from over 2 km up the picture's depths begin farther off
+    (`HIGH_M`): begun 5 cm away, they are over a kilometre coarse at 50 km. True still begins at 5 cm.
+  - A glow was read out to three of its widths, so a very bright lamp's was square (`blurReads`, now 4.4). Pairing the
+    taps of the first pass, or spacing them wider, puts bars in the glow: only the second pass is paired.
+  - Stars showed through thick cloud: a point's light is what comes straight through (`clear` in `deckOn`).
+  - A bolt is dimmed with the light it throws when an eye opened for the night is dazzled.
+  - The ground camera stands on the pad's far edge, or its bare yard (`standToWatch`), not among the trees.
+- Film at dawn (`--later-h 18.5`, local 05:49): the fire burns over the night side and the landing is in first light. In
+  deep night the camera opens a million times and the cloud looks like day until a flame comes into view. By day, or near
+  dusk, the sunlit sea drowns the fire. Slide the start for lightning by minutes, not by most of an hour.
+- 4K is a window 3840 by 2160 at a scale of 1: at a scale of 2 the ground may move at one pixel a point even at Full (PX1),
+  and a page 1920 by 1080 then films at 1920 by 1080. The script logs the canvas's own size.
 - Film at Quality Full: Light draws no plants. `scripts/trailer/landing-film.mjs` says the quality of every picture.
 
 ## Not done

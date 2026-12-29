@@ -24,7 +24,7 @@ export interface WindowFrame {
 
 export interface WindowGpu {
   readonly mesh: Mesh;
-  set(w: WindowFrame | null, camera: Camera & { fov: number; aspect: number }, look: "true" | "3d" | "wireframe", exposure: number): void;
+  set(w: WindowFrame | null, camera: Camera & { fov: number; aspect: number; near: number }, look: "true" | "3d" | "wireframe", exposure: number): void;
   dispose(): void;
 }
 
@@ -71,8 +71,10 @@ export function createWindow(ink: N, ground: N): WindowGpu {
     const h: N = hash2(cell.add(seed));
     const beat: N = fract(uT.mul(h.x.mul(0.25).add(0.12)).add(h.y));
     // Its place in the cell and its size, kept so that the whole drop lies inside: a cell draws no drop but its own.
-    const long: N = mix(float(1.5), float(4), uBlown);
-    const r: N = float(0.045).add(h.x.mul(0.06)).mul(float(1).sub(beat.mul(0.5)));
+    const long: N = mix(float(1.5), float(6), uBlown);
+    // Most are small and a few are not, and half the places have none.
+    const h2: N = hash2(cell.add(seed + 41));
+    const r: N = float(0.03).add(h2.x.mul(h2.x).mul(h2.x).mul(0.05)).mul(float(1).sub(beat.mul(0.5)));
     const room: N = select(blown, vec2(float(0.48).sub(r), float(0.48).sub(r.mul(long))), vec2(float(0.48).sub(r.mul(long)), float(0.48).sub(r.mul(long))));
     const inCell: N = fract(g).sub(0.5).sub(h.sub(0.5).mul(2).mul(room));
     const aside: N = vec2(out.y.negate(), out.x);
@@ -83,7 +85,7 @@ export function createWindow(ink: N, ground: N): WindowGpu {
     const d: N = length(across.add(out.mul(alongRun.div(long)))).div(r);
     const here = float(1).sub(smoothstep(float(0.75), float(1), d)).mul(smoothstep(float(0), float(0.06), beat)).mul(float(1).sub(smoothstep(float(0.8), float(1), beat)));
     const kept = smoothstep(h.x.mul(0.9), h.x.mul(0.9).add(0.1), uWet);
-    return vec2(here.mul(kept), clamp(at.y.div(r), -1, 1));
+    return vec2(here.mul(kept).mul(smoothstep(float(0.45), float(0.55), h2.y)), clamp(at.y.div(r), -1, 1));
   };
 
   const mat = new MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
@@ -92,12 +94,12 @@ export function createWindow(ink: N, ground: N): WindowGpu {
     const e = edgeOf(p);
     const glass = float(1).sub(smoothstep(float(-0.0015), float(0.0015), e));
     // The drops: each a small lens, the world upside down in it, so dark ground above and bright sky below.
-    const a = drops(p, 0.05, 3);
-    const b = drops(p, 0.024, 17);
+    const a = drops(p, 0.032, 3);
+    const b = drops(p, 0.017, 17);
     const c = a.x.greaterThan(b.x).select(a, b) as N;
-    const inDrop = mix(float(0.85), float(0.16), smoothstep(float(-0.9), float(0.7), c.y));
-    // A drop drawn out by the wind is a thin film, and hides less than one that stands.
-    const dropA = c.x.mul(mix(float(0.7), float(0.4), uBlown));
+    // Drawn out by the wind it is a thin film: too flat to turn the world over, and it hides less than one that stands.
+    const inDrop = mix(mix(float(0.85), float(0.16), smoothstep(float(-0.9), float(0.7), c.y)), float(0.75), uBlown.mul(0.7));
+    const dropA = c.x.mul(mix(float(0.7), float(0.3), uBlown));
     const dropC = uDay.div(Math.PI).mul(inDrop).add(uGlow.mul(0.35));
     // The fire: streaming out from ahead, thickest at the edge of the glass.
     const r = length(p);
@@ -137,8 +139,10 @@ export function createWindow(ink: N, ground: N): WindowGpu {
       // Across the view one metre off, a hair over its edges.
       const h = 2 * Math.tan((camera.fov * Math.PI) / 360) * 1.002;
       mesh.quaternion.copy(camera.quaternion);
-      mesh.scale.set(h * camera.aspect, h, 1);
-      mesh.position.set(0, 0, -1).applyQuaternion(camera.quaternion);
+      // Past where the picture's depths begin, which is far off from high up (gpu-surface.ts).
+      const off = Math.max(1, 2 * camera.near);
+      mesh.scale.set(off * h * camera.aspect, off * h, 1);
+      mesh.position.set(0, 0, -off).applyQuaternion(camera.quaternion);
       uAspect.value = camera.aspect;
       const top = Math.max(...w.glow, 1e-12) * exposure;
       const k = exposure * Math.min(1, GLOW_CAP / top);
