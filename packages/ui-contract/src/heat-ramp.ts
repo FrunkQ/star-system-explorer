@@ -51,6 +51,21 @@ export function heatRgb(t_k: number): Rgb {
   return [0, 1, 2].map((k) => p[k]! + (q[k]! - p[k]!) * u) as Rgb;
 }
 
+/**
+ * How many times over an engine's or a star's own colour is drawn: a hot point thinner than a pixel, or spread over a
+ * soft camera's spot, must still show as hot, and by its colour alone it would fade into what is round it. It is written
+ * this much brighter, so every average and blur after it is a plain sum of light, whatever order they come in; the
+ * picture's end brings what is over full back to full with its hue kept (renderer finish.ts `mapped`). None below the
+ * first of these temperatures, all of it from the second.
+ */
+export const HEAT_COUNTS = 60;
+export const HEAT_COUNTS_K = [430, 650] as const;
+export function heatCounts(t_k: number): number {
+  const [a, b] = HEAT_COUNTS_K;
+  const u = Math.max(0, Math.min(1, Math.log(Math.max(t_k, 1) / a) / Math.log(b / a)));
+  return 1 + (HEAT_COUNTS - 1) * u * u * (3 - 2 * u);
+}
+
 const encode = (v: number) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055));
 /** The same colour for the page, "#rrggbb". */
 export const heatHex = (t_k: number): string => "#" + heatRgb(t_k).map((v) => encode(v).toString(16).padStart(2, "0")).join("");
