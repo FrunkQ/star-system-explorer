@@ -38,8 +38,12 @@ moves" for a changed law.
   nobody stated, how much its air holds back) was "not known".
 - `adopt::world_as_read` hands a flow the world's facts, where each came from (`SourceLabel`, with the new `Assumed` for
   a default), and what its climate was read with. The air's depth is the one grey depth that keeps the ground as warm
-  as its own gases do (`Body::infrared_depth`, the grey block asked backwards), so the steps end at the card's figure:
-  within 0.001 K on every Solar System world whose figure is worked out, 0.06 K on Ixora.
+  as its own gases do (`Body::infrared_depth`, the grey block asked backwards), so the steps end on the card's figure,
+  to the bit on every Solar System world whose figure is worked out.
+- The climate works a star's light out from its size and heat and never reads a stated luminosity, so the flow is handed
+  that light, marked worked out. On Varrow the stated one is 0.04% lower and the steps fell 0.06 K short.
+- The card rounded to three figures in kelvin and then turned that into °C, so Ixora's 32.6 °C read 32.9. It now keeps
+  the kernel's value, and the "why?" ends on the card's own words for it.
 - A flow that reads a star's light reads its distance from that star (`LIT_FROM`): for a moon, its planet's orbit.
 - A surface temperature the record states is shown as stated, with no steps. Where the kernel read more than the flow
   has (a giant's own heat, a drifted measurement, a second sun), the "why?" says what the card shows and why they part.

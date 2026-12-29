@@ -651,7 +651,8 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
           const t = s.t_surface_now_k;
           const said = num(a, SURFACE_T);
           const stated = at_s === undefined && evOf(a, SURFACE_T) && said !== undefined && Math.abs(said - t) <= 1e-3 * t;
-          const fact = f("surface_k", "Surface", t, "K", stated ? srcOf(a, SURFACE_T) : "derived");
+          // The value goes on whole: rounded in kelvin first, 32.6 °C would read as 32.9 °C.
+          const fact = { ...f("surface_k", "Surface", t, "K", stated ? srcOf(a, SURFACE_T) : "derived"), value: stated ? said! : t };
           const steps = { flow: "sse.base.planet-climate", inputs: {}, world: { system, body: a }, ...(at_s === undefined ? {} : { at_s }), kind: SURFACE_T, shown: t };
           out.push(stated ? fact : { ...fact, why: steps });
         }

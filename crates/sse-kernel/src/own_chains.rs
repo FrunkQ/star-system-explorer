@@ -854,9 +854,9 @@ impl Kernel {
     }
 
     /// What the kernel knows of one star or world, for the quantity kinds
-    /// asked for ([`crate::given_as`]): each read by the name an attached
-    /// chain reads it by, else what the world's own climate was read with, and
-    /// each with where it came from.
+    /// asked for ([`crate::given_as`]): what the world's own climate was read
+    /// with, else the fact an attached chain reads it by, each with where it
+    /// came from.
     pub(crate) fn known_of(
         &mut self,
         system: &str,
@@ -901,8 +901,9 @@ impl Kernel {
                     let source = whose.map_or(SourceLabel::Derived, |w| read.source(w, bare(fact)));
                     (v, source)
                 });
-                let v = own
-                    .or_else(|| read.lit(&k))
+                let v = read
+                    .lit(&k)
+                    .or(own)
                     .map_or_else(unknown, |(v, s)| (sse_flow::Val::Number(v), s));
                 (k, v)
             })

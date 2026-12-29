@@ -526,7 +526,7 @@ fn a_flow_runs_for_a_real_world_on_what_is_known_of_it() {
     let card = |a: &str| surface(&r, a)["t_surface_now_k"].as_f64().unwrap();
     let lit = of(&mut k, CLIMATE, &moon);
     near(&lit, "planet.insolation", 1361.0, 0.003);
-    near(&lit, "planet.surface_temperature", card(&moon), 1e-4);
+    near(&lit, "planet.surface_temperature", card(&moon), 1e-7);
     // One whose figure was measured runs too, near what was measured.
     let lit = of(&mut k, CLIMATE, &earth);
     near(&lit, "planet.surface_temperature", card(&earth), 0.02);

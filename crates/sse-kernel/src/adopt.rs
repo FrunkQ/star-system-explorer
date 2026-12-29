@@ -3218,7 +3218,7 @@ fn worlds_worked_out(
 }
 
 /// What a flow started for one world reads: its system's facts, where each
-/// came from, and what its own climate was read with where no fact says.
+/// came from, and what its own climate was read with.
 pub(crate) struct AsRead {
     pub facts: Facts,
     recorded: Facts,
@@ -3245,8 +3245,8 @@ impl AsRead {
         }
     }
 
-    /// What the world's climate was read with for a quantity no fact of its
-    /// own gives.
+    /// What the world's own climate was read with, which a flow is handed
+    /// before any fact: they part where the climate reads another.
     pub fn lit(&self, kind: &str) -> Option<(f64, SourceLabel)> {
         self.lit.get(kind).copied()
     }
@@ -3276,14 +3276,17 @@ pub(crate) fn world_as_read(
             let source = read.source(&year.address, "orbit.semi_major_axis");
             lit.insert(crate::LIT_FROM, (a, source));
         }
-        let shines = match star.num("star.luminosity") {
-            Some(l) => Some((l, read.source(&star.address, "star.luminosity"))),
-            None => star
-                .num("body.radius")
-                .zip(star.num("star.effective_temperature"))
-                .and_then(|(r, t)| star_luminosity_w(r, t))
-                .map(|l| (l, SourceLabel::Derived)),
-        };
+        // The climate works its light out from the star's size and heat, so
+        // a luminosity stated beside them is only for a star without both.
+        let shines = star
+            .num("body.radius")
+            .zip(star.num("star.effective_temperature"))
+            .and_then(|(r, t)| star_luminosity_w(r, t))
+            .map(|l| (l, SourceLabel::Derived))
+            .or_else(|| {
+                let l = star.num("star.luminosity")?;
+                Some((l, read.source(&star.address, "star.luminosity")))
+            });
         if let Some(l) = shines {
             lit.insert("star.luminosity", l);
         }
@@ -3291,14 +3294,18 @@ pub(crate) fn world_as_read(
     if let Some(b) = w.bodies.iter().find(|b| b.address == *of) {
         // The climate's own albedo: the world's where it has one, else the
         // default every world without one is read with.
-        let albedo = b
-            .bond_albedo
-            .unwrap_or(sse_surface::settings().albedo_default);
-        lit.insert("planet.bond_albedo", (albedo, SourceLabel::Assumed));
+        let albedo = b.bond_albedo.map_or_else(
+            || {
+                let default = sse_surface::settings().albedo_default;
+                (default, SourceLabel::Assumed)
+            },
+            |own| (own, read.source(of, "body.albedo")),
+        );
+        lit.insert("planet.bond_albedo", albedo);
         if let (Some((l, _)), Some((d, _))) = (lit.get("star.luminosity"), lit.get(crate::LIT_FROM))
         {
             let light = sse_physics::warmth::starlight_w_m2(&[(*l, *d)]);
-            let tau = b.infrared_depth(sse_physics::warmth::bare_k(light, albedo), light);
+            let tau = b.infrared_depth(sse_physics::warmth::bare_k(light, albedo.0), light);
             lit.insert(
                 "atmosphere.infrared_optical_depth",
                 (tau, SourceLabel::Derived),

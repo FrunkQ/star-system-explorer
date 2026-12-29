@@ -60,7 +60,7 @@ test("a grown system adopts as one event and reads back as the same worlds", asy
     const surface = (x: typeof scene, a: string) => x.subjects.find((b) => b.address === a)!.facts.find((f) => f.field === "surface_k");
     const warm = worlds(scene).filter((w) => surface(scene, w.address));
     assert.ok(warm.length > 0);
-    let near = 0;
+    const ends: number[] = [];
     for (const w of warm) {
       const { why, value } = surface(scene, w.address)!;
       const e = await s.explain(why!, why!.kind);
@@ -68,9 +68,9 @@ test("a grown system adopts as one event and reads back as the same worlds", asy
       const teq = await s.explain(why!, "planet.equilibrium_temperature");
       assert.ok(teq.ok);
       assert.deepEqual(teq.explanation.inputs.filter((i) => !i.explanation_ref).map((i) => i.source), ["assumed"], "nobody stated an albedo");
-      if (Math.abs(e.explanation.value.value / Number(value) - 1) < 0.005) near++;
+      ends.push(e.explanation.value.value / Number(value) - 1);
     }
-    assert.ok(near > 0, "the steps give the card's figure");
+    assert.ok(ends.some((x) => Math.abs(x) < 1e-6), `the steps end on the card's figure (${ends})`);
     // A changed law is tried on the world itself.
     const ws = plainWorkspace();
     const [w0] = warm;

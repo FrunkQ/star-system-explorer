@@ -307,7 +307,7 @@ fn an_authored_world_runs_its_climate_step_by_step() {
             .as_f64()
             .unwrap_or_else(|| panic!("{ground}"));
         assert!(
-            (t - card).abs() < 0.2,
+            (t - card).abs() < 1e-3,
             "{t} K by the steps, {card} K on the card"
         );
         let source = |e: &serde_json::Value, q: &str| {
