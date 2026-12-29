@@ -29,6 +29,17 @@ test("outside: Earth, Everest, Mars, Titan, Venus and Jupiter, each with its rea
   assert.match(o(0).more!, /Not counted: surface radiation dose, wind/);
 });
 
+test("cloud is the area's share, and what stands over the place itself where the sky is drawn", () => {
+  const cloudy = { ...at(0), now: { ...at(0).now, clouds: [{ kind: "stratocumulus", of: "water", cover: 0.55, base_m: 470, top_m: 2000, optical_depth: 9 }] } } as PlaceWeather;
+  const over = (p: PlaceWeather, x: number | null) => weatherWords(p, null, x).now.find((l) => l.id === "overhead")?.says;
+  assert.match(line(cloudy, "cloud-0")!, /^Stratocumulus over 55\s?% of the area, from /);
+  assert.equal(over(cloudy, null), undefined, "a globe's press has no sky drawn");
+  assert.deepEqual([over(cloudy, 0), over(cloudy, 1)], ["open sky", "covered"]);
+  assert.match(over(cloudy, 0.42)!, /^about 40\s?% cloud$/);
+  const clear = { ...cloudy, now: { ...cloudy.now, clouds: [] } } as PlaceWeather;
+  assert.equal(over(clear, 0), undefined, "clear sky is said once");
+});
+
 test("the world's own liquids and its own day", () => {
   assert.match(line(at(0), "falling")!, /^Rain, 9\.\d mm a day$/);
   const methane = { ...at(0), now: { ...at(0).now, falling_of: "methane" } };

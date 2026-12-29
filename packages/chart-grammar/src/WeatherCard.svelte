@@ -14,6 +14,7 @@
     shown = null,
     follow = false,
     hour = null,
+    over = null,
     onclose,
   }: {
     /** The place, named or by its latitude and longitude. */
@@ -29,6 +30,8 @@
     follow?: boolean;
     /** The local hour in view, 0 to 24 (the Ground level has one). */
     hour?: number | null;
+    /** The share of the sky over the place that the cloud drawn hides, 0 to 1 (the Ground level in True has one). */
+    over?: number | null;
     onclose?: () => void;
   } = $props();
 
@@ -38,7 +41,7 @@
     if (follow) head?.scrollIntoView({ block: "nearest" });
   });
 
-  const w = $derived(weather ? weatherWords(weather, hour) : null);
+  const w = $derived(weather ? weatherWords(weather, hour, over) : null);
 </script>
 
 <section class="weather" data-weather-card data-busy={busy || undefined} aria-label="Weather at {where}">
