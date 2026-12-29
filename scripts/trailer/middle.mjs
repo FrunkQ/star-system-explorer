@@ -131,6 +131,18 @@ async function rig(page, dir) {
 const still = (page) => page.waitForTimeout(700);
 /** The app's own word for done: the kernel has answered and the picture in front is the real one. */
 const settled = (page, timeout_ms = 60000) => page.evaluate((ms) => globalThis.sse.settled("proper", { timeout_ms: ms }), timeout_ms);
+/** Nothing left to read in the background, then the real picture: a world's finer face, its seas and clouds come after the first one. */
+const allRead = async (page, least_ms = 0) => {
+  const from = Date.now();
+  for (let quiet = 0, k = 0; quiet < 5 && k < 150; k++) {
+    await page.waitForTimeout(2000);
+    const w = await page.evaluate(() => globalThis.sse.where());
+    quiet = w.asking || w.behind ? 0 : quiet + 1;
+  }
+  const done = await settled(page, 180000);
+  console.log(`read after ${Math.round((Date.now() - from) / 1000)} s${done.settled ? "" : `, not settled: ${done.why}`}`);
+  await page.waitForTimeout(Math.max(0, least_ms - (Date.now() - from)));
+};
 /** Hold the picture clock from here, so only the camera moves it. */
 const holdClock = (page) => page.evaluate(() => globalThis.ssePictureTime?.hold());
 
@@ -265,7 +277,7 @@ const SHOTS = {
    */
   law: async (page, dir) => {
     const ixora = { place: { scale: "world", system: "u:kestrel/sys:varrow", world: "u:kestrel/sys:varrow/body:ixora", screen: "body" } };
-    const drawn = () => page.waitForTimeout(v.gpu ? 25000 : 45000);
+    const drawn = () => allRead(page, v.gpu ? 25000 : 45000);
     await drive(page, "starter", { id: "varrow" });
     await nav.desk(page, "Edit");
     // The other system first, off camera: the stars behind arrive late, and would otherwise come in part way through.
@@ -304,7 +316,8 @@ const SHOTS = {
     await cam.type("Colder ground", 0.05);
     await cam.press(sheet.getByLabel("Value"), 0.4);
     await page.keyboard.press("Control+A");
-    await cam.type("0.92", 0.12);
+    // 26% ice, with her clouds. At 0.92 she is below freezing on average, and is drawn with no clouds and other coasts.
+    await cam.type("0.94", 0.12);
     await cam.press(sheet.getByRole("button", { name: "Put in the draft" }), 0.5);
     await cam.cut(() => page.locator("section[aria-label='Before and with it'] li").first().waitFor({ timeout: 60000 }));
     await cam.move(page.locator("section[aria-label='Before and with it']"), 0.6);
@@ -374,12 +387,7 @@ const SHOTS = {
     await page.addStyleTag({ content: `body *{visibility:hidden!important} .s3d{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:9999!important} .s3d canvas{visibility:visible!important}` });
     // The world's finer face is read in the background after the ship is drawn: filmed only once nothing is left to read.
     await cam.cut(async () => {
-      for (let quiet = 0, k = 0; quiet < 5 && k < 90; k++) {
-        await page.waitForTimeout(2000);
-        const w = await page.evaluate(() => globalThis.sse.where());
-        quiet = w.asking || w.behind ? 0 : quiet + 1;
-      }
-      await settled(page);
+      await allRead(page);
       await page.waitForTimeout(v.gpu ? 25000 : 10000);
     });
     await cam.hold(1.5);
