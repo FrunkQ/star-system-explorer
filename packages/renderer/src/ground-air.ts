@@ -17,6 +17,7 @@
 //   light the sky gives the ground (it was half of what the beam lost on the way down, a fudge now retired).
 import { airLuts, readBeam, readMultiple, readStream, readTransmittance, stepShare, MS_N, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
 import { NUM } from "./ladder-noise.ts";
+import { halton } from "./still.ts";
 import { hazeOf } from "./true-air.ts";
 import { HAZE_G, type WeatherCell, type WeatherTile } from "./weather.ts";
 import { ADAPT_RANGE } from "./night-sky.ts";
@@ -554,10 +555,10 @@ export function airFromTables(ga: GroundAir, vt: ViewTables, d: readonly number[
 /** One look from the eye for the eye's adaptation: a unit direction and, if it meets the ground, where and what. */
 export interface ViewSample {
   d: readonly number[];
-  /** wet: a liquid's surface, which also mirrors the sky by Fresnel's law (Schlick's curve, as gpu-surface's stand-in).
+  /** wet: how much of what this look stands for is a liquid's surface (true: all of it), which also mirrors the sky by Fresnel's law (Schlick's curve, as gpu-surface's stand-in).
    * kind: the ground's structure there (ground-materials.ts STRUCTURES), so the meter reflects the sun as the picture
    * does (`sunRatio`: Lommel-Seeliger, the opposition surge, fine roughness); absent: matt. */
-  hit: { dist_m: number; z_m: number; n: readonly number[]; albedo: number; wet?: boolean; kind?: number } | null;
+  hit: { dist_m: number; z_m: number; n: readonly number[]; albedo: number; wet?: boolean | number; kind?: number } | null;
   /** How much the meter counts this look (camera.ts `centreWeight`); absent: 1. */
   w?: number;
 }
@@ -616,7 +617,8 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
       const ratio = h.kind !== undefined && h.kind >= 0 && h.kind < STRUCTURES.length && cosI > 0 ? sunRatio(h.kind, cosI, Math.max(1e-3, mu), sun[0]! * toEye[0]! + sun[1]! * toEye[1]! + sun[2]! * toEye[2]!) : 1;
       const lit = (h.albedo * (cosI * T[1]! * ratio + (E[1]! + starSky) * (1 + h.n[2]!) * 0.5)) / Math.PI;
       let mirror = 0;
-      if (h.wet) {
+      const wet = Number(h.wet ?? 0);
+      if (wet > 0) {
         const dn = l.d[0]! * h.n[0]! + l.d[1]! * h.n[1]! + l.d[2]! * h.n[2]!;
         const r = [l.d[0]! - 2 * dn * h.n[0]!, l.d[1]! - 2 * dn * h.n[1]!, Math.max(0.02, l.d[2]! - 2 * dn * h.n[2]!)];
         skyRadiance(ga, Math.max(0, h.z_m), r, sun, S, 8);
@@ -625,7 +627,7 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
       scatterAlong(ga, z0, l.d, sun, h.dist_m, S, 8, tr);
       // A lamp's light on the ground here (one light system), in the same units, reflected as the sun's is.
       const lamp = lampAt ? (h.albedo * lampAt(l)) / Math.PI : 0;
-      L = (lit + mirror + lamp + (h.wet ? 0 : groundGlow)) * tr[1]! + S[1]!;
+      L = (lit + mirror * wet + lamp + groundGlow * (1 - wet)) * tr[1]! + S[1]!;
     }
     // A lamp's beam lit in the air along the look (lights.ts `lampGlow`), as the picture draws it: in dusty or thick
     // air at night it can be the brightest thing in view (Mars at night, 11 Dec).
@@ -649,6 +651,8 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
   return day * open * key;
 }
 
+/** Points of each look's part of the picture at which its ground is asked for. */
+const PARTS = 16;
 /**
  * The looks the eye adapts to: a 6 × 4 grid over the view (eye at camera-relative origin, height z0 in the site's
  * frame), each ray walked out in growing steps until it passes under the ground (`groundZ`), then halved four times.
@@ -665,15 +669,32 @@ export function viewLooks(o: { eye: readonly number[]; forward: readonly number[
   const ty = Math.tan(o.fovY / 2);
   const tx = ty * o.aspect;
   const [ex, ey, ez] = [o.eye[0]!, o.eye[1]!, o.eye[2]!];
+  const along = (i: number, j: number) => {
+    const a = ((i / 6) * 2 - 1) * tx;
+    const b = ((j / 4) * 2 - 1) * ty;
+    const v = [F[0]! + a * Rt[0]! + b * U[0]!, F[1]! + a * Rt[1]! + b * U[1]!, F[2]! + a * Rt[2]! + b * U[2]!];
+    const l = Math.hypot(v[0]!, v[1]!, v[2]!);
+    return v.map((x) => x / l);
+  };
+  /** What a look's own part of the picture holds, its mean: one point of it took a whole twenty-fourth of the picture from
+   * bright water to dull sand as the shore passed (Ixora's sea going, 29 Dec 2026). On the level of the ground it meets. */
+  const part = (i: number, j: number, z: number) => {
+    let [albedo, wet, of] = [0, 0, 0];
+    for (let q = 0; q < PARTS; q++) {
+      // No two at one height in the picture, nor across the six looks of a row: a straight shore passes them one by one.
+      const d = along(i + halton(q + 1, 2), j + (q + (i + 0.5) / 6) / PARTS);
+      const t = (z - ez) / d[2]!;
+      if (!(t > 0 && t < 3e4)) continue;
+      const s = surfaceAt(ex + t * d[0]!, ey + t * d[1]!);
+      ((albedo += s.albedo), (wet += s.wet ? 1 : 0), of++);
+    }
+    return of ? { albedo: albedo / of, wet: wet / of } : null;
+  };
   const above = (t: number, d: number[]) => ez + t * d[2]! - groundZ(ex + t * d[0]!, ey + t * d[1]!);
   const out: ViewSample[] = [];
   for (let j = 0; j < 4; j++) {
     for (let i = 0; i < 6; i++) {
-      const a = (((i + 0.5) / 6) * 2 - 1) * tx;
-      const b = (((j + 0.5) / 4) * 2 - 1) * ty;
-      const v = [F[0]! + a * Rt[0]! + b * U[0]!, F[1]! + a * Rt[1]! + b * U[1]!, F[2]! + a * Rt[2]! + b * U[2]!];
-      const l = Math.hypot(v[0]!, v[1]!, v[2]!);
-      const d = v.map((x) => x / l);
+      const d = along(i + 0.5, j + 0.5);
       let lo = 0;
       let hit: ViewSample["hit"] = null;
       for (let t = 0.5; t < 3e4; t *= 1.4) {
@@ -691,7 +712,9 @@ export function viewLooks(o: { eye: readonly number[]; forward: readonly number[
           const gy = (groundZ(x, y + e) - groundZ(x, y - e)) / (2 * e);
           const nl = Math.hypot(gx, gy, 1);
           const sf = surfaceAt(x, y);
-          hit = { dist_m: hi, z_m: groundZ(x, y), n: [-gx / nl, -gy / nl, 1 / nl], albedo: sf.albedo, ...(sf.wet ? { wet: true } : {}), ...(sf.kind !== undefined && sf.kind >= 0 ? { kind: sf.kind } : {}) };
+          const z = groundZ(x, y);
+          const mean = part(i, j, z) ?? { albedo: sf.albedo, wet: sf.wet ? 1 : 0 };
+          hit = { dist_m: hi, z_m: z, n: [-gx / nl, -gy / nl, 1 / nl], albedo: mean.albedo, ...(mean.wet > 0 ? { wet: mean.wet } : {}), ...(sf.kind !== undefined && sf.kind >= 0 ? { kind: sf.kind } : {}) };
           break;
         }
         lo = t;

@@ -188,6 +188,8 @@ export interface Stage {
   still(o: StillOptions & { scene?: StageScene; camera?: StageCamera }): Promise<Still | null>;
   /** Turn the quality controller on (a recipe) or off (null): a view that switches into and out of True. */
   setQuality(q: StageOptions["quality"] | null): void;
+  /** A film is being shot of this view: every picture at its full size and richest, however long it takes. */
+  film(on: boolean): void;
   /** Hold drawing (a still being drawn has the device to itself); released, it draws again. */
   hold(on: boolean): void;
   /**
@@ -732,6 +734,7 @@ export function createStage(o: StageOptions): Stage {
   const runSize = (f: Pick<StageFrame, "width" | "height" | "css_w" | "css_h">) =>
     o.pixelRatio === "rest" ? { pixels: Math.round(f.css_w) * Math.round(f.css_h), sharpest: top(f.css_w, f.css_h) } : { pixels: f.width * f.height, sharpest: 1 };
   let quality = o.quality ?? null;
+  let filming = false;
   let qualityGen = 0;
   async function startQuality() {
     const gen = ++qualityGen;
@@ -746,7 +749,7 @@ export function createStage(o: StageOptions): Stage {
     const size = runSize({ width: Math.round(width * dpr), height: Math.round(height * dpr), css_w: width, css_h: height });
     runPixels = Math.max(1, size.pixels);
     runTop = size.sharpest;
-    run = new TrueRun({ recipe: q.recipe, library: LIBRARY, pixels: runPixels, sharpest: runTop, backend: g.backend, source: q.source, ...(q.tier ? { tier: q.tier } : {}), onChange: () => invalidate() });
+    run = new TrueRun({ recipe: q.recipe, library: LIBRARY, pixels: runPixels, sharpest: runTop, backend: g.backend, source: q.source, ...(filming ? { film: true } : {}), ...(q.tier ? { tier: q.tier } : {}), onChange: () => invalidate() });
     void run.place();
   }
 
@@ -916,6 +919,12 @@ export function createStage(o: StageOptions): Stage {
       if (q === quality || (q && quality && q.recipe === quality.recipe && q.source === quality.source && q.tier === quality.tier)) return;
       quality = q ?? null;
       void startQuality().then(() => (tell(true), invalidate()));
+    },
+    film(on) {
+      if (filming === on) return;
+      filming = on;
+      run?.update({ film: on });
+      invalidate();
     },
     hold(on) {
       if (held === on) return;

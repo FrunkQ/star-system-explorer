@@ -79,6 +79,8 @@ export interface TrueRunOptions {
   /** A forced tier (a recipe pass or a test); absent: placed by the device. */
   tier?: Tier;
   budget_ms?: number;
+  /** A film is being shot (scripts/trailer): each picture is waited for, so none is drawn smaller or plainer for being slow. */
+  film?: boolean;
   /** The readout source for this view's frames (e.g. "render.system"). */
   source: string;
   /** Told when the settings change (a new placement, a governor step, the person's choice). */
@@ -227,6 +229,7 @@ export class TrueRun {
 
   /** Where a new governor starts: the sharpest ratio this device's measured speed says it can keep up, else 1. */
   #start(): number {
+    if (this.#o.film) return 0;
     const first = this.#first;
     if (!first || !this.#speed) return first;
     for (let l = 0; l < first; l++) if (this.#estimate(this.#at(l), this.#ratioAt(l)) <= this.#judged(this.#tier)) return l;
@@ -292,10 +295,11 @@ export class TrueRun {
   }
 
   /** The view resized or changed recipe: the governor starts again from the top of the new placement. */
-  update(n: Partial<Pick<TrueRunOptions, "pixels" | "backend" | "tier" | "recipe" | "budget_ms" | "sharpest">>): void {
+  update(n: Partial<Pick<TrueRunOptions, "pixels" | "backend" | "tier" | "recipe" | "budget_ms" | "sharpest" | "film">>): void {
     const re = (n.backend !== undefined && n.backend !== this.#o.backend) || n.tier !== this.#o.tier || (n.recipe && n.recipe !== this.#o.recipe);
     this.#o = { ...this.#o, ...n };
     if (n.sharpest !== undefined) (this.#ratios = ratioSteps(n.sharpest)), (this.#free = Number.POSITIVE_INFINITY);
+    if (n.film && this.#gov.level > 0) this.#gov.restart(0), this.#replan(), this.#o.onChange?.();
     if (re || n.sharpest !== undefined || n.pixels !== undefined) void this.place();
   }
 
@@ -319,6 +323,7 @@ export class TrueRun {
    * rest, the sharpest of the screen's own whose frame this device draws without holding the page.
    */
   ratio(atRest = false): number {
+    if (this.#o.film) return this.#ratios[0]!;
     const now = this.#moving;
     if (!atRest || this.#ratios.length < 2) return now;
     const est = this.#estimate(this.#plan, now);
@@ -348,6 +353,7 @@ export class TrueRun {
 
   /** The moving picture is drawn at its richest and within the budget (or not timed yet). A smaller ratio is no plainer. */
   #affordsStill(): boolean {
+    if (this.#o.film) return true;
     return this.#gov.level <= this.#first && !(this.#gov.ewma > this.#budget(this.#tier));
   }
 
@@ -377,6 +383,7 @@ export class TrueRun {
     this.moved(now);
     const gap = this.#last === null ? 0 : now - this.#last;
     this.#last = now;
+    if (this.#o.film) return false;
     if (card !== null && (this.#tooSharp(card) || this.#spare())) return true;
     if (sureOf(this.#tier) && this.#inTail(gap, now, ms)) return false;
     // The time between frames cannot fall below one refresh: judged against the screen once it is measured.
