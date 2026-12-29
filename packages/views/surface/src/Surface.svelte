@@ -3497,9 +3497,11 @@
   // only waits for the next frame, and the whole of it draws one: woken by each, a coast at noon went soft for a second or
   // two five or six times in its first minute (RTX 4070, 29 Dec 2026).
   const skyWakes = $derived(look === "true" && site && (world?.air?.zenith_depth[1] ?? 0) > 0.05 && sunDirection(site.lat, sunHour, sunDecl)[2] > 0.1 ? skyWhole : siteStars);
+  // Its own sum, so stars still arriving by day do not run the picture again.
+  const domeWakes = $derived(skyWakes === siteStars ? siteDome : null);
   // What the picture is drawn from: any change draws it again (frames that run on read the rest themselves).
   $effect(() => {
-    void [phase, look, shown.ev, shown.wire, shown.wireDetail, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, starLive, site, near, mid, far, plan, track, clockOfFilm, filmChoice, pace, flightS, openings, skyWakes, skyWakes === siteStars && siteDome, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, faceText, things, roughness, w, h, carry, placed, lightParts, ctx?.workspace.clock?.rate, takeoff.standing, takeoff.plan, takeoff.flying, takeoff.u];
+    void [phase, look, shown.ev, shown.wire, shown.wireDetail, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, starLive, site, near, mid, far, plan, track, clockOfFilm, filmChoice, pace, flightS, openings, skyWakes, domeWakes, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, faceText, things, roughness, w, h, carry, placed, lightParts, ctx?.workspace.clock?.rate, takeoff.standing, takeoff.plan, takeoff.flying, takeoff.u];
     untrack(() => groundStage)?.invalidate();
   });
   // All read and laid for the date after the last frame of it was drawn: one more, so the page can say it is whole.

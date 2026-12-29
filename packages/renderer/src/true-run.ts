@@ -148,6 +148,8 @@ export class TrueRun {
    * device short of memory they go before any pixels or anything of the recipe's do. */
   smooths = false;
   #plainEdges = false;
+  /** Frames in a row the card itself took longer over than the budget. */
+  #over = 0;
   /** On Auto: which of the ratios it moves at (the last, 1, until the card shows time to spare), the moving frames in a
    * row that had it, and how many it takes, doubled each time it was taken back. */
   #free = Number.POSITIVE_INFINITY;
@@ -399,7 +401,7 @@ export class TrueRun {
     this.moved(now);
     const gap = this.#last === null ? 0 : now - this.#last;
     this.#last = now;
-    if (card !== null && (this.#tooSharp(card) || this.#spare())) return true;
+    if (card !== null && (this.#tooSharp(card) || this.#spare() || this.#overspent(card))) return true;
     if (sureOf(this.#tier) && this.#inTail(gap, now, ms)) return false;
     // The time between frames cannot fall below one refresh: judged against the screen once it is measured.
     this.#gov.budget_ms = this.#judged(this.#tier);
@@ -454,6 +456,13 @@ export class TrueRun {
     this.#replan();
     this.#o.onChange?.();
     return true;
+  }
+
+  /** The smoothed edges go where the card stays over the budget with them, though the page may keep up: at rest the
+   * picture still has every edge smooth, and no quality is lost for them. */
+  #overspent(card: number): boolean {
+    this.#over = card > this.#judged(this.#tier) ? this.#over + 1 : 0;
+    return this.#over >= SPARE_FRAMES && this.#plainer();
   }
 
   /** On Auto at Light: whether the card is far quicker than the speed it was placed by. */

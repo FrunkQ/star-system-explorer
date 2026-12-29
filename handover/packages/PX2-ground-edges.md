@@ -24,6 +24,7 @@ Each drawn pixel covered 2 x 2 of the screen's, with nothing smoothed, however l
   the AMD 890M). Read such numbers with `corner()` (`corner.ts`), never `attribute()`, in a shader that draws with `samples`.
   The same for places (`onFace`) and for depth: the ground's buffer is logarithmic, so the shader writes one depth for all of
   a pixel's looks, and slivers of sea floor came through the water at the horizon (`faceDepth`).
+  Numbers the corners' own shader sets are read so with `cornerProperty` (single white pixels where land met sky, RTX 4070).
   Both shown at 28.0 N 80.2 W in Chromium on software: there before, gone after.
 - Gaps between the frames of a rest are often the page's, not the card's. Where the card tells its time, `TrueRun.moved` no
   longer lets them soften the next rest (Starbase on the AMD 890M: soft for its whole stand at 28 ms a frame).
@@ -31,6 +32,9 @@ Each drawn pixel covered 2 x 2 of the screen's, with nothing smoothed, however l
   (`Surface.svelte` `skyWakes`).
 - While the ground is baked the card's time is mostly the baking's. Told to the governor it would step down in the stalls of a
   landing, and Auto would lose its trees again (PRs 1385, 1394): those frames are left out (`StageOptions.keeping`).
+- The card's own time sets how sharp the ground may be, never its quality (`stage.ts` `took`). Told to the governor, the AMD
+  890M's true 28 to 38 ms a frame took a German wood from Ultra to Light in a minute, trees and all, though the page kept up.
+  A card that stays over the budget for 90 frames gives up its four looks and nothing else (`TrueRun` `#overspent`).
 - A change in the number of looks builds every shader of the picture again, so it follows the tier and not what is in view.
 - `surface.e2e`'s True site has rain, so it never rests: it cannot test this. The coast is checked on the PC.
 

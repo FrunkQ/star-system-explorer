@@ -598,7 +598,10 @@ export function createStage(o: StageOptions): Stage {
         if (notTimed > 0) notTimed--;
       }
       else if (run) {
-        const took = cardMs() ?? workMs;
+        // A layer's own card time says how sharp it may be, not what it may leave out: the ground's quality is set by what
+        // the page can keep up with (GOV3). Told the card's 28 to 38 ms, an AMD 890M that kept a German wood's trees
+        // went down to Light and lost them (29 Dec 2026).
+        const took = gpu?.gpuMs ?? workMs;
         // One long gap is a pause of the page (ground being read, a base set down); gaps that keep coming are the frames.
         const pace = pauses.pace(period, took);
         run.frame(pace > 2 * run.budget_ms ? Math.max(took, pace) : took, wall, cardMs());

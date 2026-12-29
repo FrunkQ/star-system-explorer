@@ -299,3 +299,17 @@ test("a page that pauses while the picture rests does not make the next rest sof
   assert.ok((await rests(4)) > 1.4);
   assert.equal(await rests(null), 1, "with no such time the pauses are all there is to go by");
 });
+
+test("smoothed edges go where the card stays over budget with them, and nothing else does while the page keeps up", async () => {
+  const { r } = await run(0.1);
+  r.smooths = true;
+  let t = 0;
+  for (let i = 0; i < 600; i++) r.frame(6, (t += 30), 30);
+  assert.equal(r.settings().samples, 1);
+  assert.equal(r.settings().tier, "gpu-ultra", "the trees stay");
+  assert.equal(r.status().level, 0);
+  const { r: quick } = await run(0.1);
+  quick.smooths = true;
+  for (let i = 0; i < 600; i++) quick.frame(6, 16 * (i + 1), 9);
+  assert.equal(quick.settings().samples, EDGE_LOOKS);
+});
