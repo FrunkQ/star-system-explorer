@@ -18,6 +18,7 @@
     ctx,
     scene,
     card,
+    later = null,
     stamp = null,
     visiting = false,
     reachable = true,
@@ -37,6 +38,8 @@
     ctx: ViewContext;
     scene: SystemScene;
     card: Postcard;
+    /** In a story, how long after the card before it this one is. */
+    later?: string | null;
     /** A kept picture for this card: the envelope's, or one kept on this device for a campaign postcard. */
     stamp?: string | null;
     /** Opened from outside: read-only, and the back says whose it is. */
@@ -260,6 +263,7 @@
     <div class="picture" bind:this={canvasHost}>
       {#if !drawn && stamp}<img class="stamp" src={stamp} alt="Kept picture of {card.name}" data-postcard-stamp />{/if}
     </div>
+    {#if later}<span class="later" data-postcard-later>{later}</span>{/if}
     {#if travelling}<span class="mark" data-postcard-travelogue title={travelLine(card.bookmark, nameOf)}>▶ {TRAVELOGUE_WORD}</span>{/if}
     {#if progress}<div class="refine" data-postcard-progress>{progress}</div>{/if}
     {#if why && !progress}<p class="why" data-postcard-why>{stamp && !drawn ? "Kept picture. " : ""}{why}</p>{/if}
@@ -296,7 +300,7 @@
       {#if card.message}<p class="message" data-postcard-message>{card.message.text}{#if card.message.from}<br /><span class="from">{card.message.from}</span>{/if}</p>{/if}
       <dl>
         <dt>Where</dt><dd>{where}</dd>
-        <dt>When</dt><dd>{when}</dd>
+        <dt>When</dt><dd>{when}{later ? `. ${later}` : ""}</dd>
         <dt>How</dt><dd>{how}{exposure ? `. ${exposure}` : ""}</dd>
         {#if credit}<dt>Who</dt><dd>{credit}</dd>{/if}
         {#if ongmonly || card.bookmark.gm_only}
@@ -523,6 +527,18 @@
   .visiting {
     font-weight: 600;
     margin: 0 0 8px;
+  }
+  .later {
+    position: absolute;
+    left: 14px;
+    bottom: 12px;
+    padding: 2px 8px;
+    font-family: var(--sse-font-display, var(--sse-font-body));
+    font-size: 20px;
+    font-style: italic;
+    background: rgba(0, 0, 0, 0.55);
+    color: #eee;
+    border-radius: 2px;
   }
   .mark {
     position: absolute;

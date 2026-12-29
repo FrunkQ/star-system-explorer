@@ -12,6 +12,8 @@ const WIDEST = 0.05;
 const LEAST = 0.013;
 /** How far off the hull a glare is drawn, toward the eye, as a share of the view's height there: the same however small it is, or the hull cuts it. */
 const CLEAR = 0.019;
+/** The furthest a glare is drawn off a hull that slopes away toward the eye, in the same share: further, and it would show through what stands before it. */
+const CLEAR_MOST = 0.12;
 /** Where its own width is less than this it is dimmer than a dot at full: a 2,000 lumen lamp in a view 2.7 km tall. */
 const FAINT = 0.0015;
 /**
@@ -23,6 +25,16 @@ const FAINT = 0.0015;
 export function glareOf(flux_lm: number, tall_m: number): { share: number; light: number } {
   const share = GLARE * Math.cbrt((flux_lm / 2000) * (VIEW_M / Math.max(tall_m, 1e-3)) ** 2);
   return { share: Math.min(WIDEST, Math.max(LEAST, share)), light: Math.min(1, (share / FAINT) ** 3) };
+}
+
+/**
+ * How far toward the eye a glare `share` wide is drawn, as a share of the view's height, off a hull whose face there makes
+ * `facing` (a cosine) with the line to the eye. The glare is in the eye, not on the hull, so a hull that comes nearer below the
+ * lamp must not cut it: over half the glare's width the hull comes nearer by the slope of its face.
+ */
+export function clearOf(share: number, facing: number): number {
+  if (!(facing > 0)) return CLEAR;
+  return Math.max(CLEAR, Math.min(CLEAR_MOST, (share / 2) * (Math.sqrt(Math.max(0, 1 - facing * facing)) / facing)));
 }
 
 const css = (c: readonly number[], white: number, alpha: number) => {
@@ -72,7 +84,7 @@ export function lampGlares(): LampGlares {
     if (!m) mats.set(id, (m = new SpriteMaterial({ map: glareTexture(lampRgb(l.colour_k, l.colour_nm)), transparent: true, depthWrite: false })));
     return m;
   };
-  const [at, to] = [new Vector3(), new Vector3()];
+  const [at, to, face] = [new Vector3(), new Vector3(), new Vector3()];
   return {
     group,
     set(lamps) {
@@ -106,8 +118,11 @@ export function lampGlares(): LampGlares {
         const { share, light } = glareOf(l.flux_lm, (far * tall) / m.getMaxScaleOnAxis());
         const size = far * tall * share;
         s.material.opacity = Math.max(s.material.opacity, light);
-        s.position.copy(at).addScaledVector(to, Math.min(0.5, CLEAR * tall));
-        s.scale.set(size, size, 1);
+        const facing = l.out ? face.set(...l.out).transformDirection(m).dot(to) / far : 1;
+        const nearer = Math.min(0.5, clearOf(share, facing) * tall);
+        s.position.copy(at).addScaledVector(to, nearer);
+        // Drawn nearer, it must be smaller to look the same.
+        s.scale.setScalar(size * (1 - nearer));
       }
     },
     dispose() {

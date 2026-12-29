@@ -435,6 +435,7 @@ function hull(b: FormBody, details: readonly FormDetail[], seg: number, out: Sou
         if (at <= c0 || at >= c1 || [...clocks].some((k) => Math.abs(k - at) < 1e-3)) continue;
         clocks.add(at);
       }
+  if (skin.corners && details.some((d) => d.kind !== "band")) for (const c of twisted(skin, cuts, [...clocks].sort((a, b) => a - b))) clocks.add(c);
   const cs = [...clocks].sort((a, b) => a - b);
   const P = cuts.map((c) => cs.map((k) => skin.point(c, k)));
   const rows = cuts.length;
@@ -516,6 +517,25 @@ function hull(b: FormBody, details: readonly FormDetail[], seg: number, out: Sou
   for (const d of details) onSkin(skin, d, seg, b, out, details);
 }
 
+/**
+ * A flat side between two cuts of other proportions is a little twisted, and drawn as two triangles it bulges out or in by a
+ * quarter of the twist: over a window, or away from it. More clocks across such a side, so what stands on it stays on it.
+ */
+function twisted(skin: Skin, cuts: readonly Cut[], cs: readonly number[]): number[] {
+  const out: number[] = [];
+  for (let j = 0; j + 1 < cs.length; j++) {
+    let bulge = 0;
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const [a, b, c, d] = [skin.point(cuts[i]!, cs[j]!), skin.point(cuts[i]!, cs[j + 1]!), skin.point(cuts[i + 1]!, cs[j + 1]!), skin.point(cuts[i + 1]!, cs[j]!)];
+      const n = c.clone().sub(a).cross(d.clone().sub(b));
+      if (n.lengthSq() > 1e-18) bulge = Math.max(bulge, Math.abs(a.add(c).sub(b).sub(d).dot(n.normalize())) / 4);
+    }
+    const parts = Math.min(8, Math.ceil(bulge / (OFF_SKIN * skin.wide)));
+    for (let k = 1; k < parts; k++) out.push(cs[j]! + ((cs[j + 1]! - cs[j]!) * k) / parts);
+  }
+  return out;
+}
+
 /** The ways a repeated detail goes. */
 const steps = (d: FormDetail) => Array.from({ length: d.n ?? 1 }, (_, i) => [i * (d.step_m ?? 0), i * (d.step_deg ?? 0)] as const);
 
@@ -576,9 +596,11 @@ function onSkin(skin: Skin, d: FormDetail, seg: number, b: FormBody, out: Soups,
     for (let i = 0; i < n; i++) {
       const x = d.from + i * step;
       for (const [a, z] of besideWindows(skin, all, x, d.wide_m / 2, k0, k1)) {
+        // Round a many-sided hull it bends at the corners, and only there: between them it would cut through the skin.
         const m = Math.max(z - a > 60 ? 3 : 1, Math.round((seg * (z - a)) / 360));
-        const at = Array.from({ length: m + 1 }, (_, j) => skin.frame(x, a + ((z - a) * j) / m));
-        for (let j = 0; j < m; j++) bar(soup, at[j]!, at[j + 1]!, d.wide_m, d.high_m, "along");
+        const bends = skin.corners ? [a, ...skin.corners.flatMap((c) => [-720, -360, 0, 360, 720].map((w) => c + w)).filter((c) => c > a + 1e-6 && c < z - 1e-6).sort((p, q) => p - q), z] : Array.from({ length: m + 1 }, (_, j) => a + ((z - a) * j) / m);
+        const at = bends.map((c) => skin.frame(x, c));
+        for (let j = 0; j + 1 < at.length; j++) bar(soup, at[j]!, at[j + 1]!, d.wide_m, d.high_m, "along");
       }
     }
     return;
@@ -808,9 +830,9 @@ export function formPieces(f: PartForm, size: { length_m: number; radius_m: numb
   f.bodies.forEach((b, i) => {
     const one = new Soups();
     const copies = copiesOf(b);
-    // Small and many: fewer sides each.
+    // Small and many: fewer sides each. Small and few: still round.
     const own = b.family === "hull" ? Math.max(...b.stations!.map((s) => (Array.isArray(s.r) ? Math.max(...s.r) : s.r))) : (b.r ?? 1);
-    const s = Math.max(8, Math.round(seg * Math.min(1, Math.max(0.25, Math.sqrt(own / f.size.radius_m)))));
+    const s = Math.max(8, Math.round(seg * Math.min(1, Math.max(copies.length <= 2 ? 0.5 : 0.25, Math.sqrt(own / f.size.radius_m)))));
     if (b.family === "hull") hull(b, (f.details ?? []).filter((d) => d.on === i), s, one);
     else if (b.family === "panel") panel(b, one);
     else if (b.family === "lattice") lattice(b, s, one);

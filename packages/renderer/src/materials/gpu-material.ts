@@ -17,7 +17,7 @@
 // exposure. The lamp set stays the layer's; a material only reads it.
 import { Color, DoubleSide, FrontSide, Vector3, type Side } from "three";
 import { MeshPhysicalNodeMaterial, type Node } from "three/webgpu";
-import { abs, cameraPosition, cameraViewMatrix, clamp, cross, dot, faceDirection, float, floor, fwidth, length, max, min, mix, normalView, normalize, positionView, positionWorld, sqrt, step, uniform, uv, vec3, vec4, cos, sin, normalWorld, pow, reflect, sign, smoothstep, exp, log } from "three/tsl";
+import { abs, acos, cameraPosition, cameraViewMatrix, clamp, cross, dot, faceDirection, float, floor, fwidth, length, max, min, mix, normalView, normalize, positionView, positionWorld, sqrt, step, uniform, uv, vec3, vec4, cos, sin, normalWorld, pow, reflect, sign, exp, log } from "three/tsl";
 import type { Library } from "./library.ts";
 import type { Material, Resolved } from "./material.ts";
 import { BARE, platingAt, USUAL_WEAR, type HullState, type Plated } from "./plating.ts";
@@ -103,13 +103,18 @@ export function surround(): Surround {
 /** The light a surface sends back of what is round it: the disc where the eye's ray bounces to, its edge as blurred as the surface is rough. */
 function mirrored(s: Surround, colour: N, metal: N, rough: N): N {
   const eye = normalize(positionWorld.sub(cameraPosition));
-  const at = dot(reflect(eye, normalWorld), s.down as N);
-  // Creased film turns its bounce a long way from one pixel to the next, so the edge is never sharper than that.
-  const soft = rough.mul(rough).add(0.01).add(min(fwidth(at), 0.5));
+  // How far inside the disc's edge the bounce lands, an angle.
+  const wide = acos(clamp(s.cos as N, -1, 1));
+  const inside = wide.sub(acos(clamp(dot(reflect(eye, normalWorld), s.down as N), -1, 1)));
+  // A bounce turns twice as far as the surface leans. Creased film turns its own a long way from one pixel to the next, so
+  // the edge is never sharper than that.
+  const soft = rough.mul(rough).mul(2).add(0.01).add(min(fwidth(inside), 0.5));
   // How much of what the pixel gathers the disc can fill: nearly all for a world close by, next to none for one far off.
   const disc = float(1).sub(s.cos as N);
   const share = clamp(disc.div(disc.add(rough.mul(rough).add(0.01))), 0, 1);
-  const seen = smoothstep((s.cos as N).sub(soft), (s.cos as N).add(soft), at);
+  // The share of a rough surface's small leanings (GGX, the same spread its star light has) that send the eye past the edge,
+  // summed across it: a long fade, where a hard step drew foil in shade as black dashes.
+  const seen = inside.div(sqrt(inside.mul(inside).add(soft.mul(soft)))).mul(0.5).add(0.5);
   // Schlick's rise to a mirror at a glancing angle, less on a rough surface.
   const edge = pow(clamp(float(1).add(dot(eye, normalWorld)), 0, 1), 5).mul(float(1).sub(rough));
   const f = mix(vec3(0.04), colour, metal);
