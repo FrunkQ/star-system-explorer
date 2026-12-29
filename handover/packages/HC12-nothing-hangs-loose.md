@@ -36,6 +36,10 @@ Pictures from the app, over the Earth: project files `sse4/handover-screens/HC12
 lander into orbit. It can't show one round a moon: the flight figures hold no moons, so the app has no "See it in orbit" there
 (told to the coordinator, 29 Dec).
 
+After the merge `scripts/check.sh` stopped at `build-base-parts.py`: the clip-on braced leg borrowed `leg` from `forms_fam.py`,
+which now asks how wide the hull is. The clip-on leg fits any hull, so it has its own few lines there again; the pack comes out
+the same, byte for byte. The online checks don't run that script, so run `check.sh` after changing a shape helper too.
+
 ## Owed
 
 - The same stills on the PC again, with one from the lunar module's ladder side.
