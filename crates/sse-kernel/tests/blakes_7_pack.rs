@@ -42,7 +42,8 @@ fn the_liberator_is_summed() {
     let rec = &s["record"];
     assert_eq!(rec["crew"], 6, "{rec}");
     let g = rec["accel_g"].as_f64().unwrap();
-    assert!((2.7..3.1).contains(&g), "{rec}");
+    // Three g with full tanks is the drive's stated push: the build script's THRUST_N is set for her length.
+    assert!((2.9..3.1).contains(&g), "{rec}");
     // Days of fuel and no radiator: by her parts she cannot shed her drive's heat for long (VS4).
     assert_eq!(rec["sustained"], false, "{rec}");
     let why = s["short_burns"].as_str().unwrap();

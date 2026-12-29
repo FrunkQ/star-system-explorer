@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "blakes-7" / "pack.json"
 NS = "fan.blakes-7"
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
@@ -32,6 +32,26 @@ GREY, PALE, WHITE, DARK, DRIVE_GREEN = "#A9ACAF", "#C6C8C9", "#ECEFF4", "#2A2C30
 BALL_R = 80.0
 DRIVE_R = 76.0
 POD_OUT = 116.7  # clear space between the hull and a pod
+# Her whole length, tail tip to feeler tip, is this ONE number. Every size below was read off a side view drawn 780 units
+# long and is brought to this length by m(); the drive's own mass goes with her volume, by vol().
+LENGTH_M = 305.0
+# Three g with full tanks. Her hull's weight goes with its area and her fuel's with its volume, so this does not follow
+# from LENGTH_M by a rule: at 305 m the kernel sums her at 24,400 t full. Change LENGTH_M and the kernel's test
+# (crates/sse-kernel/tests/blakes_7_pack.rs) fails until this is three g of her new weight.
+THRUST_N = 7.18e8
+DRAWN = 780.0
+K = LENGTH_M / DRAWN
+SIZES = ("length_m", "radius_m", "out_m", "tip_m")
+
+
+def m(v):
+    """A size from the side view, at her real length."""
+    return round(v * K, 3)
+
+
+def vol(v):
+    """A figure that goes with her volume, to three figures."""
+    return float(f"{v * K ** 3:.3g}")
 
 
 def fig(v, unit, why):
@@ -46,18 +66,18 @@ def ball():
 DRIVE = {
     "id": f"{NS}.stardrive", "name": "Liberator's main drive", "kind": "engine",
     "figures": {
-        "thrust_n": fig(1.08e10, "N", "ours: three g with full tanks, about what a crew can stand; the programme never says"),
+        "thrust_n": fig(THRUST_N, "N", "ours: three g with full tanks, about what a crew can stand; the programme never says"),
         "exhaust_km_s": fig(10000.0, "km s-1", "ours: near the most that deuterium fusion can give"),
         "fuel_j_per_kg": fig(8.8e13, "J kg-1", "deuterium fusion, 3.65 MeV for each two deuterons"),
         "plant_w_per_kg": fig(3.0e9, "W kg-1", "ours: what a drive of this mass needs for its push"),
-        "mass_t": fig(20000.0, "t", "ours"),
+        "mass_t": fig(vol(20000.0), "t", "ours"),
     },
-    "points": [{"id": "mount", "place": "front", "size_m": 6.0, "lines": ["propellant", "power"], "at": [2 * DRIVE_R, 0, 0], "facing": [1, 0, 0]}],
-    "shape": {"hint": "lathe", "length_m": 2 * DRIVE_R, "radius_m": DRIVE_R, "profile": ball(), "look": "outline", "shape_src": "the ball of the television model"},
+    "points": [{"id": "mount", "place": "front", "size_m": m(6.0), "lines": ["propellant", "power"], "at": [m(2 * DRIVE_R), 0, 0], "facing": [1, 0, 0]}],
+    "shape": {"hint": "lathe", "length_m": m(2 * DRIVE_R), "radius_m": m(DRIVE_R), "profile": ball(), "look": "outline", "shape_src": "the ball of the television model"},
     "scale": {"law": "volume", "stretch": True, "widen": True, "with_volume": ["thrust_n", "mass_t"], "src": "a bigger drive pushes in proportion (ours)"},
     "mix": "deuterium", "energy_from": "fuel", "year": 2800,
     "year_src": "the programme says only the third century of the second calendar; this is a guess",
-    "rules": [{"kind": "keep_away", "v": 50, "why": "the drive's exhaust", "src": "pack choice"}],
+    "rules": [{"kind": "keep_away", "v": m(50), "why": "the drive's exhaust", "src": "pack choice"}],
     "where": {"light": "a green glow astern", "heat": "most leaves in the exhaust", "momentum": "pushes on its own exhaust",
               "energy": "deuterium fused in the drive; the programme's self-charging energy banks are not modelled"},
     "maker": "unknown (fictional)", "credit": CREDIT,
@@ -68,6 +88,7 @@ def liberator():
     parts = []
 
     def put(key, part, on=None, place=None, **k):
+        k = {a: (m(v) if a in SIZES else v) for a, v in k.items()}
         parts.append({"key": key, "part": part, **({"on": on} if on else {}), **({"place": place} if place else {}), **k})
 
     def pods(name, part, on, place, **k):
@@ -75,7 +96,7 @@ def liberator():
             at = {"clock_deg": 120 * i} if place == "hull" else {}
             put(f"{name}-{i + 1}", part, on if place == "hull" else f"{on}-{i + 1}", place, **at, **k, sym=name)
 
-    # Read off a side view, 780 m from the tail to the tip of the feeler. The main hull, stern to nose.
+    # Proportions read off a side view; put() brings every size to LENGTH_M. The main hull, stern to nose.
     put("hull", "habitat-10m", length_m=130.0, radius_m=50.0, paint=GREY)
     put("collar", "hull-section", "hull", "behind", length_m=14.0, radius_m=50.0, ends=[1, 0.95], paint=GREY)
     put("petals", "petal-shroud", "collar", "behind", length_m=2 * BALL_R, radius_m=BALL_R, paint=GREY)
@@ -103,6 +124,9 @@ def liberator():
     pods("fins", "hull-section-six", "cone", "front", length_m=43.0, radius_m=22.0, ends=[1, 0.6], paint=GREY)
     pods("rods", "frame-six", "fins", "front", length_m=88.0, radius_m=7.0, paint=PALE)
     pods("spike", "hull-section", "rods", "front", length_m=50.0, radius_m=1.2, ends=[1, 0.4], paint=PALE)
+    spine = ["tail-tip", "petals", "collar", "hull", "gold", "ring", "ribs", "neck", "nose", "beak", "feeler"]
+    long = sum(p["length_m"] for p in parts if p["key"] in spine)
+    assert abs(long - LENGTH_M) < 0.02, f"the Liberator is {long} m long, not {LENGTH_M}"
     looks = {"materials": [
         {"id": "pod-grey", "name": "Pod grey", "base": "paint-white", "colour": [0.36, 0.37, 0.38]},
         {"id": DRIVE_GREEN, "name": "Drive green", "colour": [0.02, 0.38, 0.05], "roughness": 0.5, "glow": 0.5, "glow_colour": [0.05, 0.9, 0.12], "glow_is": "always"},
@@ -136,7 +160,7 @@ def build():
                 "Blake's 7, created by Terry Nation (BBC, 1978 to 1981).",
                 "The Liberator was designed by Roger Murray-Leach; the filming model was built by Space Models and finished by Martin "
                 "Bower. The arrangement here follows that model's outline; it is built from the Shipyard's own parts.",
-                "Proportions and the length of 780 m were read off a side view of Gerard Duffy's model of the ship. No part of the model is copied.",
+                "Proportions were read off a side view of Gerard Duffy's model of the ship. No part of the model is copied.",
             ],
             "palette": {"parts": [DRIVE]},
             "designs": [liberator()],

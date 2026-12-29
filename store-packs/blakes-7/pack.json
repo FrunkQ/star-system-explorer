@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.blakes-7",
- "version": "0.1.1",
+ "version": "0.1.2",
  "kind": [
   "universe"
  ],
@@ -30,7 +30,7 @@
    "credits": [
     "Blake's 7, created by Terry Nation (BBC, 1978 to 1981).",
     "The Liberator was designed by Roger Murray-Leach; the filming model was built by Space Models and finished by Martin Bower. The arrangement here follows that model's outline; it is built from the Shipyard's own parts.",
-    "Proportions and the length of 780 m were read off a side view of Gerard Duffy's model of the ship. No part of the model is copied."
+    "Proportions were read off a side view of Gerard Duffy's model of the ship. No part of the model is copied."
    ],
    "palette": {
     "parts": [
@@ -40,7 +40,7 @@
       "kind": "engine",
       "figures": {
        "thrust_n": {
-        "v": 10800000000.0,
+        "v": 718000000.0,
         "unit": "N",
         "src": "pack choice",
         "mark": "authored",
@@ -68,7 +68,7 @@
         "why": "ours: what a drive of this mass needs for its push"
        },
        "mass_t": {
-        "v": 20000.0,
+        "v": 1200.0,
         "unit": "t",
         "src": "pack choice",
         "mark": "authored",
@@ -79,13 +79,13 @@
        {
         "id": "mount",
         "place": "front",
-        "size_m": 6.0,
+        "size_m": 2.346,
         "lines": [
          "propellant",
          "power"
         ],
         "at": [
-         152.0,
+         59.436,
          0,
          0
         ],
@@ -98,8 +98,8 @@
       ],
       "shape": {
        "hint": "lathe",
-       "length_m": 152.0,
-       "radius_m": 76.0,
+       "length_m": 59.436,
+       "radius_m": 29.718,
        "profile": [
         [
          0.0,
@@ -190,7 +190,7 @@
       "rules": [
        {
         "kind": "keep_away",
-        "v": 50,
+        "v": 19.551,
         "why": "the drive's exhaust",
         "src": "pack choice"
        }
@@ -256,8 +256,8 @@
         {
          "key": "hull",
          "part": "habitat-10m",
-         "length_m": 130.0,
-         "radius_m": 50.0,
+         "length_m": 50.833,
+         "radius_m": 19.551,
          "paint": "#A9ACAF"
         },
         {
@@ -265,8 +265,8 @@
          "part": "hull-section",
          "on": "hull",
          "place": "behind",
-         "length_m": 14.0,
-         "radius_m": 50.0,
+         "length_m": 5.474,
+         "radius_m": 19.551,
          "ends": [
           1,
           0.95
@@ -278,8 +278,8 @@
          "part": "petal-shroud",
          "on": "collar",
          "place": "behind",
-         "length_m": 160.0,
-         "radius_m": 80.0,
+         "length_m": 62.564,
+         "radius_m": 31.282,
          "paint": "#A9ACAF"
         },
         {
@@ -294,8 +294,8 @@
          "part": "hull-section",
          "on": "petals",
          "place": "behind",
-         "length_m": 13.0,
-         "radius_m": 10.0,
+         "length_m": 5.083,
+         "radius_m": 3.91,
          "ends": [
           0,
           1
@@ -307,8 +307,8 @@
          "part": "hull-section",
          "on": "hull",
          "place": "front",
-         "length_m": 61.0,
-         "radius_m": 53.0,
+         "length_m": 23.853,
+         "radius_m": 20.724,
          "paint": "foil-gold"
         },
         {
@@ -316,8 +316,8 @@
          "part": "habitat-10m",
          "on": "gold",
          "place": "front",
-         "length_m": 51.0,
-         "radius_m": 58.0,
+         "length_m": 19.942,
+         "radius_m": 22.679,
          "paint": "#A9ACAF"
         },
         {
@@ -325,8 +325,8 @@
          "part": "hull-section-fluted",
          "on": "ring",
          "place": "front",
-         "length_m": 31.0,
-         "radius_m": 56.0,
+         "length_m": 12.122,
+         "radius_m": 21.897,
          "ends": [
           1,
           0.49
@@ -338,8 +338,8 @@
          "part": "hull-section",
          "on": "ribs",
          "place": "front",
-         "length_m": 132.0,
-         "radius_m": 27.5,
+         "length_m": 51.615,
+         "radius_m": 10.753,
          "ends": [
           1,
           0.78
@@ -351,8 +351,8 @@
          "part": "hull-section",
          "on": "neck",
          "place": "front",
-         "length_m": 45.0,
-         "radius_m": 21.4,
+         "length_m": 17.596,
+         "radius_m": 8.368,
          "ends": [
           1,
           0.82
@@ -364,8 +364,8 @@
          "part": "hull-section-flat",
          "on": "nose",
          "place": "front",
-         "length_m": 49.0,
-         "radius_m": 20.0,
+         "length_m": 19.16,
+         "radius_m": 7.821,
          "ends": [
           1,
           0.12
@@ -377,8 +377,8 @@
          "part": "hull-section",
          "on": "beak",
          "place": "front",
-         "length_m": 94.0,
-         "radius_m": 0.7,
+         "length_m": 36.756,
+         "radius_m": 0.274,
          "ends": [
           1,
           0.4
@@ -392,9 +392,9 @@
          "place": "hull",
          "clock_deg": 0,
          "along": 0.3,
-         "length_m": 60.0,
-         "radius_m": 3.068,
-         "tip_m": 88.0,
+         "length_m": 23.462,
+         "radius_m": 1.2,
+         "tip_m": 34.41,
          "paint": "#A9ACAF",
          "sym": "strut"
         },
@@ -405,9 +405,9 @@
          "place": "hull",
          "clock_deg": 120,
          "along": 0.3,
-         "length_m": 60.0,
-         "radius_m": 3.068,
-         "tip_m": 88.0,
+         "length_m": 23.462,
+         "radius_m": 1.2,
+         "tip_m": 34.41,
          "paint": "#A9ACAF",
          "sym": "strut"
         },
@@ -418,9 +418,9 @@
          "place": "hull",
          "clock_deg": 240,
          "along": 0.3,
-         "length_m": 60.0,
-         "radius_m": 3.068,
-         "tip_m": 88.0,
+         "length_m": 23.462,
+         "radius_m": 1.2,
+         "tip_m": 34.41,
          "paint": "#A9ACAF",
          "sym": "strut"
         },
@@ -431,9 +431,9 @@
          "place": "hull",
          "clock_deg": 0,
          "along": 0.6,
-         "out_m": 116.7,
-         "length_m": 65.0,
-         "radius_m": 38.0,
+         "out_m": 45.633,
+         "length_m": 25.417,
+         "radius_m": 14.859,
          "fuel": "deuterium",
          "paint": "pod-grey",
          "sym": "tank"
@@ -445,9 +445,9 @@
          "place": "hull",
          "clock_deg": 120,
          "along": 0.6,
-         "out_m": 116.7,
-         "length_m": 65.0,
-         "radius_m": 38.0,
+         "out_m": 45.633,
+         "length_m": 25.417,
+         "radius_m": 14.859,
          "fuel": "deuterium",
          "paint": "pod-grey",
          "sym": "tank"
@@ -459,9 +459,9 @@
          "place": "hull",
          "clock_deg": 240,
          "along": 0.6,
-         "out_m": 116.7,
-         "length_m": 65.0,
-         "radius_m": 38.0,
+         "out_m": 45.633,
+         "length_m": 25.417,
+         "radius_m": 14.859,
          "fuel": "deuterium",
          "paint": "pod-grey",
          "sym": "tank"
@@ -473,9 +473,9 @@
          "place": "hull",
          "clock_deg": 0,
          "along": 0.6,
-         "out_m": 116.3,
-         "length_m": 65.0,
-         "radius_m": 38.4,
+         "out_m": 45.476,
+         "length_m": 25.417,
+         "radius_m": 15.015,
          "paint": "#A9ACAF",
          "sym": "sleeve"
         },
@@ -486,9 +486,9 @@
          "place": "hull",
          "clock_deg": 120,
          "along": 0.6,
-         "out_m": 116.3,
-         "length_m": 65.0,
-         "radius_m": 38.4,
+         "out_m": 45.476,
+         "length_m": 25.417,
+         "radius_m": 15.015,
          "paint": "#A9ACAF",
          "sym": "sleeve"
         },
@@ -499,9 +499,9 @@
          "place": "hull",
          "clock_deg": 240,
          "along": 0.6,
-         "out_m": 116.3,
-         "length_m": 65.0,
-         "radius_m": 38.4,
+         "out_m": 45.476,
+         "length_m": 25.417,
+         "radius_m": 15.015,
          "paint": "#A9ACAF",
          "sym": "sleeve"
         },
@@ -510,8 +510,8 @@
          "part": "hull-section",
          "on": "tank-1",
          "place": "behind",
-         "length_m": 40.0,
-         "radius_m": 38.0,
+         "length_m": 15.641,
+         "radius_m": 14.859,
          "ends": [
           0.63,
           1
@@ -524,8 +524,8 @@
          "part": "hull-section",
          "on": "tank-2",
          "place": "behind",
-         "length_m": 40.0,
-         "radius_m": 38.0,
+         "length_m": 15.641,
+         "radius_m": 14.859,
          "ends": [
           0.63,
           1
@@ -538,8 +538,8 @@
          "part": "hull-section",
          "on": "tank-3",
          "place": "behind",
-         "length_m": 40.0,
-         "radius_m": 38.0,
+         "length_m": 15.641,
+         "radius_m": 14.859,
          "ends": [
           0.63,
           1
@@ -552,8 +552,8 @@
          "part": "hull-section",
          "on": "tank-1",
          "place": "front",
-         "length_m": 66.0,
-         "radius_m": 42.0,
+         "length_m": 25.808,
+         "radius_m": 16.423,
          "paint": "#A9ACAF",
          "sym": "drum"
         },
@@ -562,8 +562,8 @@
          "part": "hull-section",
          "on": "tank-2",
          "place": "front",
-         "length_m": 66.0,
-         "radius_m": 42.0,
+         "length_m": 25.808,
+         "radius_m": 16.423,
          "paint": "#A9ACAF",
          "sym": "drum"
         },
@@ -572,8 +572,8 @@
          "part": "hull-section",
          "on": "tank-3",
          "place": "front",
-         "length_m": 66.0,
-         "radius_m": 42.0,
+         "length_m": 25.808,
+         "radius_m": 16.423,
          "paint": "#A9ACAF",
          "sym": "drum"
         },
@@ -582,8 +582,8 @@
          "part": "hull-section",
          "on": "drum-1",
          "place": "front",
-         "length_m": 14.0,
-         "radius_m": 35.0,
+         "length_m": 5.474,
+         "radius_m": 13.686,
          "paint": "#2A2C30",
          "sym": "waist"
         },
@@ -592,8 +592,8 @@
          "part": "hull-section",
          "on": "drum-2",
          "place": "front",
-         "length_m": 14.0,
-         "radius_m": 35.0,
+         "length_m": 5.474,
+         "radius_m": 13.686,
          "paint": "#2A2C30",
          "sym": "waist"
         },
@@ -602,8 +602,8 @@
          "part": "hull-section",
          "on": "drum-3",
          "place": "front",
-         "length_m": 14.0,
-         "radius_m": 35.0,
+         "length_m": 5.474,
+         "radius_m": 13.686,
          "paint": "#2A2C30",
          "sym": "waist"
         },
@@ -612,8 +612,8 @@
          "part": "hull-section",
          "on": "waist-1",
          "place": "front",
-         "length_m": 56.0,
-         "radius_m": 55.0,
+         "length_m": 21.897,
+         "radius_m": 21.506,
          "ends": [
           0.65,
           1
@@ -626,8 +626,8 @@
          "part": "hull-section",
          "on": "waist-2",
          "place": "front",
-         "length_m": 56.0,
-         "radius_m": 55.0,
+         "length_m": 21.897,
+         "radius_m": 21.506,
          "ends": [
           0.65,
           1
@@ -640,8 +640,8 @@
          "part": "hull-section",
          "on": "waist-3",
          "place": "front",
-         "length_m": 56.0,
-         "radius_m": 55.0,
+         "length_m": 21.897,
+         "radius_m": 21.506,
          "ends": [
           0.65,
           1
@@ -654,8 +654,8 @@
          "part": "hull-section-flat",
          "on": "flare-1",
          "place": "front",
-         "length_m": 79.0,
-         "radius_m": 58.0,
+         "length_m": 30.891,
+         "radius_m": 22.679,
          "paint": "pod-grey",
          "sym": "block"
         },
@@ -664,8 +664,8 @@
          "part": "hull-section-flat",
          "on": "flare-2",
          "place": "front",
-         "length_m": 79.0,
-         "radius_m": 58.0,
+         "length_m": 30.891,
+         "radius_m": 22.679,
          "paint": "pod-grey",
          "sym": "block"
         },
@@ -674,8 +674,8 @@
          "part": "hull-section-flat",
          "on": "flare-3",
          "place": "front",
-         "length_m": 79.0,
-         "radius_m": 58.0,
+         "length_m": 30.891,
+         "radius_m": 22.679,
          "paint": "pod-grey",
          "sym": "block"
         },
@@ -684,8 +684,8 @@
          "part": "hull-section",
          "on": "block-1",
          "place": "front",
-         "length_m": 50.0,
-         "radius_m": 55.0,
+         "length_m": 19.551,
+         "radius_m": 21.506,
          "ends": [
           1,
           0.32
@@ -698,8 +698,8 @@
          "part": "hull-section",
          "on": "block-2",
          "place": "front",
-         "length_m": 50.0,
-         "radius_m": 55.0,
+         "length_m": 19.551,
+         "radius_m": 21.506,
          "ends": [
           1,
           0.32
@@ -712,8 +712,8 @@
          "part": "hull-section",
          "on": "block-3",
          "place": "front",
-         "length_m": 50.0,
-         "radius_m": 55.0,
+         "length_m": 19.551,
+         "radius_m": 21.506,
          "ends": [
           1,
           0.32
@@ -726,8 +726,8 @@
          "part": "hull-section-six",
          "on": "cone-1",
          "place": "front",
-         "length_m": 43.0,
-         "radius_m": 22.0,
+         "length_m": 16.814,
+         "radius_m": 8.603,
          "ends": [
           1,
           0.6
@@ -740,8 +740,8 @@
          "part": "hull-section-six",
          "on": "cone-2",
          "place": "front",
-         "length_m": 43.0,
-         "radius_m": 22.0,
+         "length_m": 16.814,
+         "radius_m": 8.603,
          "ends": [
           1,
           0.6
@@ -754,8 +754,8 @@
          "part": "hull-section-six",
          "on": "cone-3",
          "place": "front",
-         "length_m": 43.0,
-         "radius_m": 22.0,
+         "length_m": 16.814,
+         "radius_m": 8.603,
          "ends": [
           1,
           0.6
@@ -768,8 +768,8 @@
          "part": "frame-six",
          "on": "fins-1",
          "place": "front",
-         "length_m": 88.0,
-         "radius_m": 7.0,
+         "length_m": 34.41,
+         "radius_m": 2.737,
          "paint": "#C6C8C9",
          "sym": "rods"
         },
@@ -778,8 +778,8 @@
          "part": "frame-six",
          "on": "fins-2",
          "place": "front",
-         "length_m": 88.0,
-         "radius_m": 7.0,
+         "length_m": 34.41,
+         "radius_m": 2.737,
          "paint": "#C6C8C9",
          "sym": "rods"
         },
@@ -788,8 +788,8 @@
          "part": "frame-six",
          "on": "fins-3",
          "place": "front",
-         "length_m": 88.0,
-         "radius_m": 7.0,
+         "length_m": 34.41,
+         "radius_m": 2.737,
          "paint": "#C6C8C9",
          "sym": "rods"
         },
@@ -798,8 +798,8 @@
          "part": "hull-section",
          "on": "rods-1",
          "place": "front",
-         "length_m": 50.0,
-         "radius_m": 1.2,
+         "length_m": 19.551,
+         "radius_m": 0.469,
          "ends": [
           1,
           0.4
@@ -812,8 +812,8 @@
          "part": "hull-section",
          "on": "rods-2",
          "place": "front",
-         "length_m": 50.0,
-         "radius_m": 1.2,
+         "length_m": 19.551,
+         "radius_m": 0.469,
          "ends": [
           1,
           0.4
@@ -826,8 +826,8 @@
          "part": "hull-section",
          "on": "rods-3",
          "place": "front",
-         "length_m": 50.0,
-         "radius_m": 1.2,
+         "length_m": 19.551,
+         "radius_m": 0.469,
          "ends": [
           1,
           0.4
