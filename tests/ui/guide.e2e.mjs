@@ -51,6 +51,19 @@ try {
       assert.ok(over <= 0, `phone overflows by ${over} px`);
     }
     await shot(gm, `walk-1-${vp}`);
+    if (vp === "desk") {
+      // Sliding to its control the caption can cross it, and must let the press through (29 Dec 2026); its buttons still answer.
+      const taken = await cap.evaluate((e) => new Promise((ok) => {
+        const takes = (x) => getComputedStyle(x).pointerEvents;
+        const seen = [];
+        e.addEventListener("transitionrun", (ev) => ev.target === e && !seen.length && requestAnimationFrame(() => seen.push(takes(e), takes(e.querySelector("button")))));
+        e.addEventListener("transitionend", (ev) => ev.target === e && seen.length && setTimeout(() => ok([...seen.slice(0, 2), takes(e)]), 300));
+        document.querySelector("[data-walk-target]").style.translate = "0 90px";
+        setTimeout(() => ok(["it never slid"]), 5000);
+      }));
+      assert.deepEqual(taken, ["none", "auto", "auto"], "a sliding caption takes no press but its buttons'");
+      await gm.evaluate(() => (document.querySelector("[data-walk-target]").style.translate = ""));
+    }
 
     // Doing the real thing moves the walk on: out to the Local galaxy, then the whole galaxy.
     await gm.locator('nav.place [data-level-go="local"]').click();
