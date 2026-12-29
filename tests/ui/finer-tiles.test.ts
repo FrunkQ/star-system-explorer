@@ -2,7 +2,7 @@
 // system in view, and not asked for again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { holdBackground } from "../../packages/ui-contract/src/index.ts";
+import { backgroundFree, holdBackground } from "../../packages/ui-contract/src/index.ts";
 import { FINER_BATCH, IDLE_MS, SLOW_MS, TOO_SLOW_MS, WARM_LEVEL, finerSettled, finerTiles, FOCUS_PX, groundDepth, setGroundHost, keepSystem, mayReadAhead, noteInput, readingInView, onFinerDropped, resetFiner, wantFiner, finerNotWanted } from "../../packages/views/body/src/finer-tiles.ts";
 import { faceDirection } from "../../packages/renderer/src/texture-ladder.ts";
 import type { SurfaceTile } from "../../packages/ui-contract/src/index.ts";
@@ -337,4 +337,18 @@ test("OB2: beside a ship the stack is laid over the ground in the picture; a tur
   for (const x of reports.slice(before)) assert.ok(x.stack.levels.some((p) => p), "a picture stays on");
   assert.equal(reports.at(-1)!.stack.levels.find((p) => p)!.n, 16, "the pictures of the ground below are the usual size");
   r.stop();
+});
+
+test("a long piece of background work waits until every live view has let go", async () => {
+  await backgroundFree();
+  const [a, b] = [holdBackground(), holdBackground()];
+  let went = false;
+  const free = backgroundFree().then(() => (went = true));
+  a();
+  a();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(went, false, "one still holds it");
+  b();
+  await free;
+  assert.equal(went, true);
 });
