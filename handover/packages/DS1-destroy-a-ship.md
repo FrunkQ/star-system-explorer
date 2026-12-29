@@ -42,3 +42,9 @@ New area `tests/contract/areas/breaking.json`. The core `contract.jsonl` did not
 - Looked at in a software renderer; True on the PC is owed.
 
 Fudges: F-DS1-shares, F-DS1-uneven, F-DS1-joint-shape, F-DS1-heat-capacity, F-DS1-ice, F-DS1-flash, F-DS1-slow.
+
+## The press that stayed shut while time ran (29 Dec 2026)
+
+The card measured the ship's hull again at every step of the campaign's clock, and dropped the answer it was waiting for.
+So "Destroy" stayed shut while the clock ran, and after an undone break for as long as the first moments were still
+playing: seen in the online browser check on PR 1453, on a slow machine. It is now measured once each time it is opened.

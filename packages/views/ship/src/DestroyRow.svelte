@@ -10,6 +10,7 @@
 </script>
 
 <script lang="ts">
+  import { untrack } from "svelte";
   import { sayNumber, sayText, type CraftLimits, type ShipNow, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { hangingHeading, partMiddles, type SpaceModel } from "../../../renderer/src/index.ts";
   import { counting, startCount, stopCount } from "./countdown.svelte.ts";
@@ -34,14 +35,17 @@
 
   /** The ship's build in the state it stands in, measured once a press needs it. */
   const build = async (at_s: number): Promise<SpaceModel | null> => (await models.of(session, system, [ship.construct], at_s)).get(ship.construct) ?? null;
+  // Once each time it is opened. The clock is read and not followed: while it ran, each step of it threw the measure away
+  // and began another, so on a slow machine the press below stayed shut for as long as time went on.
+  const wants = $derived(open && !broken && !ship.held ? ship.construct : null);
   $effect(() => {
-    const id = ship.construct;
-    if (!open || broken || ship.held) return;
+    const id = wants;
+    if (!id) return;
     let on = true;
     limits = null;
     void (async () => {
-      const at_s = secondsNow(ws.time!.now_s);
-      const m = await build(at_s);
+      const at_s = untrack(() => secondsNow(ws.time!.now_s));
+      const m = await untrack(() => build(at_s));
       if (!on) return;
       if (!m) return void (note = `${name} has no build to break up. Give it a design first.`);
       const r = await session.craftLimits({ address: id, at_m: partMiddles(m), at_s });
