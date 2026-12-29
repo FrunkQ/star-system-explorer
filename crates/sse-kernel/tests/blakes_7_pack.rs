@@ -43,4 +43,8 @@ fn the_liberator_is_summed() {
     assert_eq!(rec["crew"], 6, "{rec}");
     let g = rec["accel_g"].as_f64().unwrap();
     assert!((2.7..3.1).contains(&g), "{rec}");
+    // Days of fuel and no radiator: by her parts she cannot shed her drive's heat for long (VS4).
+    assert_eq!(rec["sustained"], false, "{rec}");
+    let why = s["short_burns"].as_str().unwrap();
+    assert!(why.contains("radiator and it has 0"), "{why}");
 }

@@ -164,7 +164,7 @@ export function fillNote(n: MarginNote, s: PlayerSubject, opts: SayIn): string |
   let ok = true;
   const text = n.text.replace(SLOT, (_m, field: string) => {
     if (field === "name") {
-      const v = known(s, "name")?.value;
+      const v = known(s, "name.common")?.value ?? known(s, "name")?.value;
       if (typeof v !== "string") ok = false;
       return typeof v === "string" ? v : "";
     }

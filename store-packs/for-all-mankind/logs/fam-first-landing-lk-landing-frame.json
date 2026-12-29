@@ -1,0 +1,22 @@
+{
+ "construct": "fam-first-landing-lk-landing-frame",
+ "name": "First Moon landing (LK), landing frame",
+ "about": "The landing frame of First Moon landing (LK), left standing where it landed.",
+ "gcat": "FAM-first-landing-lk-landing-frame",
+ "pieces": [
+  {
+   "from_s": -962964000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": 1.7,
+    "lon_deg": -20.0
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "why": "the day is the show's; the place is ours"
+  }
+ ],
+ "events": []
+}

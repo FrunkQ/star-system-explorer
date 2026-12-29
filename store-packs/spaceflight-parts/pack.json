@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.spaceflight-parts",
- "version": "0.1.2",
+ "version": "0.1.5",
  "kind": [
   "universe"
  ],
@@ -15,6 +15,17 @@
     "text": "Every real rocket stage, engine, station module and craft from 1957 to now as Shipyard parts, and every historic craft pre-built from them: one design per family (every Soyuz of a generation shares one), a model for every probe that left Earth orbit, the ISS, Mir and Tiangong built module by module, every launcher flown and a few designed but never flown (Sea Dragon). Load it alone to fly your own missions with this technology; the History of spaceflight pack needs it.",
     "fictional": false,
     "note": "Track HC (handover/status/historic-craft.md). Published on Explorers, not built into SSE4. Built by scripts/spaceflight/build_craft.py, build_rockets.py and build_iss_assembly.py."
+   },
+   "introduction": {
+    "what": "Every real rocket stage, engine, station module and craft from 1957 to now as Shipyard parts, and every historic craft already built from them.",
+    "how": [
+     "In the Shipyard, Example ships has every craft, from Vostok to the ISS. Open one to see what it is made of.",
+     "Build your own from the same parts: a Saturn V first stage under anything you like.",
+     "The ISS, Mir and Tiangong are built module by module, in the order they went up.",
+     "On the Edit desk, right-click a world and Put a ship or station here to fly one in your own campaign.",
+     "Add History of spaceflight as well to see every one of them fly on its real date.",
+     "Sizes come from the launch catalogue and the agencies. Shapes are estimated."
+    ]
    },
    "credits": [
     "Shapes, colours and markings of the best-known craft checked against NASA photographs, public domain, https://images.nasa.gov/ ; each part says which. NASA does not endorse this pack.",
@@ -275,7 +286,8 @@
          "radius_m": 0.5
         }
        ],
-       "structure_t": 3.2
+       "structure_t": 3.2,
+       "crew": 0
       }
      },
      "year": 1966
@@ -526,7 +538,8 @@
          "place": "behind"
         }
        ],
-       "structure_t": 2.0
+       "structure_t": 2.0,
+       "crew": 0
       }
      },
      "year": 1968
@@ -1213,7 +1226,8 @@
          "place": "behind"
         }
        ],
-       "structure_t": 5.4
+       "structure_t": 5.4,
+       "crew": 0
       }
      },
      "year": 1967
@@ -1253,7 +1267,8 @@
          "place": "behind"
         }
        ],
-       "structure_t": 7.0
+       "structure_t": 7.0,
+       "crew": 0
       }
      },
      "year": 1978
@@ -1315,7 +1330,8 @@
          "place": "behind"
         }
        ],
-       "structure_t": 7.2
+       "structure_t": 7.2,
+       "crew": 0
       }
      },
      "year": 1989
@@ -1350,7 +1366,8 @@
          "place": "behind"
         }
        ],
-       "structure_t": 7.0
+       "structure_t": 7.0,
+       "crew": 0
       }
      },
      "year": 2001
@@ -1495,7 +1512,8 @@
          "sym": "om-arrays"
         }
        ],
-       "structure_t": 1.5
+       "structure_t": 1.5,
+       "crew": 0
       }
      },
      "year": 2001
@@ -1582,7 +1600,8 @@
          "sym": "engines"
         }
        ],
-       "structure_t": 4.2
+       "structure_t": 4.2,
+       "crew": 0
       }
      },
      "year": 2010
@@ -1878,7 +1897,8 @@
          "radius_m": 0.2
         }
        ],
-       "structure_t": 7.5
+       "structure_t": 7.5,
+       "crew": 0
       }
      },
      "year": 2013
@@ -1943,7 +1963,8 @@
          "radius_m": 0.15
         }
        ],
-       "structure_t": 10.5
+       "structure_t": 10.5,
+       "crew": 0
       }
      },
      "year": 2009
@@ -2044,7 +2065,8 @@
          "sym": "engines"
         }
        ],
-       "structure_t": 10.5
+       "structure_t": 10.5,
+       "crew": 0
       }
      },
      "year": 2008
@@ -2131,7 +2153,8 @@
          "radius_m": 0.15
         }
        ],
-       "structure_t": 6.5
+       "structure_t": 6.5,
+       "crew": 0
       }
      },
      "year": 2017
@@ -2160,7 +2183,8 @@
          "place": "behind"
         }
        ],
-       "structure_t": 4.0
+       "structure_t": 4.0,
+       "crew": 0
       }
      },
      "year": 2026
@@ -2227,7 +2251,8 @@
          "sym": "engines"
         }
        ],
-       "structure_t": 17.5
+       "structure_t": 17.5,
+       "crew": 0
       }
      },
      "year": 1976
@@ -2705,7 +2730,8 @@
          "sym": "arrays"
         }
        ],
-       "structure_t": 1.36
+       "structure_t": 1.36,
+       "crew": 0
       }
      },
      "year": 2006
@@ -2758,7 +2784,8 @@
          "radius_m": 0.08
         }
        ],
-       "structure_t": 0.4
+       "structure_t": 0.4,
+       "crew": 0
       }
      },
      "year": 2025
@@ -2795,7 +2822,8 @@
          "place": "behind"
         }
        ],
-       "structure_t": 21.6
+       "structure_t": 21.6,
+       "crew": 0
       }
      },
      "year": 2020
@@ -2879,6 +2907,98 @@
     },
     {
      "format": "sse.design/1",
+     "id": "lk-ascent",
+     "name": "LK lunar cabin, lifted off",
+     "class": "ship",
+     "about": "The Soviet lunar lander once it has left its legs on the Moon.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "LK as it lifts off",
+       "parts": [
+        {
+         "key": "cabin",
+         "part": "lk-cabin"
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-rd-858",
+         "on": "cabin",
+         "place": "behind"
+        }
+       ],
+       "structure_t": 3.8,
+       "crew": 1
+      }
+     },
+     "year": 1970,
+     "fit_out": {
+      "crew": 1
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "lk-landing-frame",
+     "name": "LK landing frame",
+     "class": "ship",
+     "about": "The four-legged frame the Soviet lunar lander stood on and left behind. It had no main engine: the cabin took it along.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "LK landing frame",
+       "parts": [
+        {
+         "key": "frame",
+         "part": "lk-frame"
+        },
+        {
+         "key": "p2",
+         "part": "sf-leg",
+         "on": "frame",
+         "place": "port",
+         "point": "leg1",
+         "length_m": 1.8,
+         "radius_m": 0.06,
+         "sym": "legs"
+        },
+        {
+         "key": "p3",
+         "part": "sf-leg",
+         "on": "frame",
+         "place": "port",
+         "point": "leg2",
+         "length_m": 1.8,
+         "radius_m": 0.06,
+         "sym": "legs"
+        },
+        {
+         "key": "p4",
+         "part": "sf-leg",
+         "on": "frame",
+         "place": "port",
+         "point": "leg3",
+         "length_m": 1.8,
+         "radius_m": 0.06,
+         "sym": "legs"
+        },
+        {
+         "key": "p5",
+         "part": "sf-leg",
+         "on": "frame",
+         "place": "port",
+         "point": "leg4",
+         "length_m": 1.8,
+         "radius_m": 0.06,
+         "sym": "legs"
+        }
+       ],
+       "structure_t": 1.7
+      }
+     },
+     "year": 1970
+    },
+    {
+     "format": "sse.design/1",
      "id": "bor-4",
      "name": "BOR-4",
      "class": "ship",
@@ -2925,7 +3045,8 @@
          "radius_m": 0.025
         }
        ],
-       "structure_t": 1.45
+       "structure_t": 1.45,
+       "crew": 0
       }
      },
      "year": 1982
@@ -3100,7 +3221,8 @@
          "radius_m": 0.3
         }
        ],
-       "structure_t": 78.0
+       "structure_t": 78.0,
+       "crew": 0
       }
      },
      "year": 1988
@@ -3127,7 +3249,8 @@
          "place": "front"
         }
        ],
-       "structure_t": 0.722
+       "structure_t": 0.722,
+       "crew": 0
       }
      },
      "year": 1977
@@ -3193,10 +3316,1051 @@
          "radius_m": 1.5
         }
        ],
-       "structure_t": 9.68
+       "structure_t": 9.68,
+       "crew": 0
       }
      },
      "year": 1966
+    },
+    {
+     "format": "sse.design/1",
+     "id": "starship-v3",
+     "name": "Starship V3",
+     "class": "ship",
+     "about": "The third Starship as it flew in 2026: 52 m of bare steel, tiled black on its belly, with a slot under its nose that satellites leave by. It comes in belly first and its tower catches it by two fittings under its forward flaps; Ship 42 was the first caught, on 14 November 2026.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Starship V3",
+       "fuels": [
+        "methane-oxygen"
+       ],
+       "cargo_t": 100.0,
+       "parts": [
+        {
+         "key": "ship",
+         "part": "starship-v3-hull"
+        },
+        {
+         "key": "ship-sea-1",
+         "part": "raptor-3-sea",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 1.05,
+         "clock_deg": 0.0,
+         "sym": "ship-sea",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-sea-2",
+         "part": "raptor-3-sea",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 1.05,
+         "clock_deg": 120.0,
+         "sym": "ship-sea",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-sea-3",
+         "part": "raptor-3-sea",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 1.05,
+         "clock_deg": 240.0,
+         "sym": "ship-sea",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-vacuum-1",
+         "part": "raptor-3-vacuum",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 3.05,
+         "clock_deg": 60.0,
+         "sym": "ship-vacuum",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-vacuum-2",
+         "part": "raptor-3-vacuum",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 3.05,
+         "clock_deg": 180.0,
+         "sym": "ship-vacuum",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-vacuum-3",
+         "part": "raptor-3-vacuum",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 3.05,
+         "clock_deg": 300.0,
+         "sym": "ship-vacuum",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-tiles",
+         "part": "starship-v3-tiles",
+         "on": "ship",
+         "place": "bay",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-flaps",
+         "part": "starship-v3-flaps",
+         "on": "ship",
+         "place": "bay",
+         "mass_in": "ship"
+        }
+       ],
+       "crew": 0
+      }
+     },
+     "look": {
+      "bands": [],
+      "number": null,
+      "soot_m": 0,
+      "wear": 0,
+      "fittings": false,
+      "plate": "steel-bare"
+     },
+     "year": 2026,
+     "lander": {
+      "name": "Starship V3",
+      "mass_kg": 180000,
+      "area_m2": 500.0,
+      "cd": 1.5,
+      "nose_radius_m": 4.5,
+      "engine": {
+       "thrust_n": 7872310.8,
+       "isp_s": 350.0,
+       "vacuum_thrust_n": 7872310.8,
+       "vacuum_isp_s": 350.0,
+       "propellant_kg": 60000.0
+      },
+      "heat_limit_w_cm2": 150.0,
+      "g_limit": 6.0,
+      "touchdown_m_s": 3.0,
+      "lift_to_drag": 0.35,
+      "steered": true,
+      "flip": {
+       "s": 6.0,
+       "area_m2": 63.6,
+       "cd": 1.0
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "super-heavy-v3",
+     "name": "Super Heavy V3",
+     "class": "ship",
+     "about": "Starship's booster as it flew in 2026: 33 engines, three fixed grid fins, and a hot-staging ring that stays on. It flies back within minutes and its tower catches it by its fins; Booster 23 was the first of this version caught, on 21 December 2026.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Super Heavy V3",
+       "fuels": [
+        "methane-oxygen"
+       ],
+       "parts": [
+        {
+         "key": "booster",
+         "part": "super-heavy-v3-hull"
+        },
+        {
+         "key": "booster-inner-1",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 0.85,
+         "clock_deg": 0.0,
+         "sym": "booster-inner",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-inner-2",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 0.85,
+         "clock_deg": 120.0,
+         "sym": "booster-inner",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-inner-3",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 0.85,
+         "clock_deg": 240.0,
+         "sym": "booster-inner",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-1",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 0.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-2",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 36.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-3",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 72.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-4",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 108.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-5",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 144.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-6",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 180.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-7",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 216.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-8",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 252.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-9",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 288.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-10",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 324.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-1",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 0.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-2",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 18.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-3",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 36.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-4",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 54.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-5",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 72.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-6",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 90.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-7",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 108.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-8",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 126.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-9",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 144.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-10",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 162.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-11",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 180.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-12",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 198.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-13",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 216.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-14",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 234.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-15",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 252.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-16",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 270.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-17",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 288.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-18",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 306.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-19",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 324.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-20",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 342.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "ring",
+         "part": "super-heavy-v3-ring",
+         "on": "booster",
+         "place": "front",
+         "mass_in": "booster"
+        },
+        {
+         "key": "fins",
+         "part": "super-heavy-v3-fins",
+         "on": "booster",
+         "place": "front",
+         "sink_m": 4.05,
+         "mass_in": "booster"
+        }
+       ],
+       "crew": 0
+      }
+     },
+     "look": {
+      "bands": [],
+      "number": null,
+      "soot_m": 0,
+      "wear": 0,
+      "fittings": false,
+      "plate": "steel-bare"
+     },
+     "year": 2026
+    },
+    {
+     "format": "sse.design/1",
+     "id": "starship-v3-stack",
+     "name": "Starship V3 on Super Heavy",
+     "class": "ship",
+     "about": "The whole rocket, 124 m tall, as it stood on Pad 2 at Starbase. Flight 16, on 21 and 22 December 2026, was the first to bring both its stages home.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Starship V3 on Super Heavy",
+       "fuels": [
+        "methane-oxygen"
+       ],
+       "parts": [
+        {
+         "key": "booster",
+         "part": "super-heavy-v3-hull"
+        },
+        {
+         "key": "booster-inner-1",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 0.85,
+         "clock_deg": 0.0,
+         "sym": "booster-inner",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-inner-2",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 0.85,
+         "clock_deg": 120.0,
+         "sym": "booster-inner",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-inner-3",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 0.85,
+         "clock_deg": 240.0,
+         "sym": "booster-inner",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-1",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 0.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-2",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 36.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-3",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 72.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-4",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 108.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-5",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 144.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-6",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 180.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-7",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 216.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-8",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 252.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-9",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 288.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-10",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 324.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-1",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 0.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-2",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 18.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-3",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 36.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-4",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 54.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-5",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 72.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-6",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 90.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-7",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 108.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-8",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 126.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-9",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 144.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-10",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 162.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-11",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 180.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-12",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 198.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-13",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 216.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-14",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 234.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-15",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 252.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-16",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 270.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-17",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 288.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-18",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 306.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-19",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 324.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-20",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 342.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "ring",
+         "part": "super-heavy-v3-ring",
+         "on": "booster",
+         "place": "front",
+         "mass_in": "booster"
+        },
+        {
+         "key": "fins",
+         "part": "super-heavy-v3-fins",
+         "on": "booster",
+         "place": "front",
+         "sink_m": 4.05,
+         "mass_in": "booster"
+        },
+        {
+         "key": "ship",
+         "part": "starship-v3-hull",
+         "on": "ring",
+         "place": "front",
+         "sink_m": -3.0
+        },
+        {
+         "key": "ship-sea-1",
+         "part": "raptor-3-sea",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 1.05,
+         "clock_deg": 0.0,
+         "sym": "ship-sea",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-sea-2",
+         "part": "raptor-3-sea",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 1.05,
+         "clock_deg": 120.0,
+         "sym": "ship-sea",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-sea-3",
+         "part": "raptor-3-sea",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 1.05,
+         "clock_deg": 240.0,
+         "sym": "ship-sea",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-vacuum-1",
+         "part": "raptor-3-vacuum",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 3.05,
+         "clock_deg": 60.0,
+         "sym": "ship-vacuum",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-vacuum-2",
+         "part": "raptor-3-vacuum",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 3.05,
+         "clock_deg": 180.0,
+         "sym": "ship-vacuum",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-vacuum-3",
+         "part": "raptor-3-vacuum",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 3.05,
+         "clock_deg": 300.0,
+         "sym": "ship-vacuum",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-tiles",
+         "part": "starship-v3-tiles",
+         "on": "ship",
+         "place": "bay",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-flaps",
+         "part": "starship-v3-flaps",
+         "on": "ship",
+         "place": "bay",
+         "mass_in": "ship"
+        }
+       ],
+       "crew": 0
+      }
+     },
+     "look": {
+      "bands": [],
+      "number": null,
+      "soot_m": 0,
+      "wear": 0,
+      "fittings": false,
+      "plate": "steel-bare"
+     },
+     "year": 2026
+    },
+    {
+     "format": "sse.design/1",
+     "id": "lunar-roving-vehicle",
+     "name": "Lunar Roving Vehicle",
+     "class": "vehicle",
+     "about": "The car Apollo 15, 16 and 17 drove on the Moon: two seats of webbing on an aluminium frame, a motor in each wire wheel, and 210 kg in all. It could carry more than twice its own weight, and each was left where its camera could watch the crew lift off.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Lunar Roving Vehicle",
+       "parts": [
+        {
+         "key": "chassis",
+         "part": "lrv-chassis"
+        },
+        {
+         "key": "seats",
+         "part": "lrv-seats",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 2.244
+        },
+        {
+         "key": "gear",
+         "part": "lrv-gear",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 3.104
+        },
+        {
+         "key": "wheel-1",
+         "part": "lrv-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "lrv-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "lrv-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "lrv-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        }
+       ],
+       "structure_t": 0.21,
+       "crew": 2
+      }
+     },
+     "year": 1971,
+     "fit_out": {
+      "crew": 2
+     },
+     "vehicle": {
+      "moves": "rolls"
+     }
     },
     {
      "format": "sse.design/1",
@@ -3224,7 +4388,8 @@
          "length_m": 0.6
         }
        ],
-       "structure_t": 0.205
+       "structure_t": 0.205,
+       "crew": 0
       }
      },
      "year": 1959
@@ -3247,7 +4412,8 @@
          "radius_m": 0.1
         }
        ],
-       "structure_t": 0.007
+       "structure_t": 0.007,
+       "crew": 0
       }
      },
      "year": 1959
@@ -3270,7 +4436,8 @@
          "radius_m": 0.6
         }
        ],
-       "structure_t": 0.278
+       "structure_t": 0.278,
+       "crew": 0
       }
      },
      "year": 1959
@@ -3337,7 +4504,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.043
+       "structure_t": 0.043,
+       "crew": 0
       }
      },
      "year": 1960
@@ -3376,7 +4544,8 @@
          "length_m": 1.0
         }
        ],
-       "structure_t": 0.62
+       "structure_t": 0.62,
+       "crew": 0
       }
      },
      "year": 1961
@@ -3423,7 +4592,8 @@
          "length_m": 0.85
         }
        ],
-       "structure_t": 0.035
+       "structure_t": 0.035,
+       "crew": 0
       }
      },
      "year": 1961
@@ -3468,7 +4638,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.188
+       "structure_t": 0.188,
+       "crew": 0
       }
      },
      "year": 1962
@@ -3491,7 +4662,8 @@
          "radius_m": 0.3
         }
        ],
-       "structure_t": 0.058
+       "structure_t": 0.058,
+       "crew": 0
       }
      },
      "year": 1962
@@ -3544,7 +4716,8 @@
          "sym": "arrays2"
         }
        ],
-       "structure_t": 0.193
+       "structure_t": 0.193,
+       "crew": 0
       }
      },
      "year": 1962
@@ -3589,7 +4762,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.893
+       "structure_t": 0.893,
+       "crew": 0
       }
      },
      "year": 1962
@@ -3620,7 +4794,8 @@
          "radius_m": 0.75
         }
        ],
-       "structure_t": 0.5
+       "structure_t": 0.5,
+       "crew": 0
       }
      },
      "year": 1963
@@ -3643,7 +4818,8 @@
          "radius_m": 0.4
         }
        ],
-       "structure_t": 0.082
+       "structure_t": 0.082,
+       "crew": 0
       }
      },
      "year": 1963
@@ -3710,7 +4886,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.063
+       "structure_t": 0.063,
+       "crew": 0
       }
      },
      "year": 1963
@@ -3763,7 +4940,8 @@
          "sym": "arrays2"
         }
        ],
-       "structure_t": 0.381
+       "structure_t": 0.381,
+       "crew": 0
       }
      },
      "year": 1964
@@ -3816,7 +4994,8 @@
          "length_m": 0.1375
         }
        ],
-       "structure_t": 0.48
+       "structure_t": 0.48,
+       "crew": 0
       }
      },
      "year": 1964
@@ -3839,7 +5018,8 @@
          "radius_m": 0.5
         }
        ],
-       "structure_t": 0.4
+       "structure_t": 0.4,
+       "crew": 0
       }
      },
      "year": 1964
@@ -3900,7 +5080,8 @@
          "length_m": 5.1
         }
        ],
-       "structure_t": 0.487
+       "structure_t": 0.487,
+       "crew": 0
       }
      },
      "year": 1964
@@ -3967,7 +5148,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.261
+       "structure_t": 0.261,
+       "crew": 0
       }
      },
      "year": 1964
@@ -4020,7 +5202,8 @@
          "length_m": 0.1375
         }
        ],
-       "structure_t": 0.89
+       "structure_t": 0.89,
+       "crew": 0
       }
      },
      "year": 1964
@@ -4103,7 +5286,8 @@
          "length_m": 2.1
         }
        ],
-       "structure_t": 0.059
+       "structure_t": 0.059,
+       "crew": 0
       }
      },
      "year": 1965
@@ -4126,7 +5310,8 @@
          "radius_m": 0.65
         }
        ],
-       "structure_t": 0.945
+       "structure_t": 0.945,
+       "crew": 0
       }
      },
      "year": 1965
@@ -4173,7 +5358,8 @@
          "length_m": 1.2
         }
        ],
-       "structure_t": 0.063
+       "structure_t": 0.063,
+       "crew": 0
       }
      },
      "year": 1965
@@ -4204,7 +5390,8 @@
          "radius_m": 0.3
         }
        ],
-       "structure_t": 0.3
+       "structure_t": 0.3,
+       "crew": 0
       }
      },
      "year": 1966
@@ -4271,7 +5458,8 @@
          "sym": "petals1"
         }
        ],
-       "structure_t": 0.105
+       "structure_t": 0.105,
+       "crew": 0
       }
      },
      "year": 1966
@@ -4294,7 +5482,8 @@
          "radius_m": 0.4
         }
        ],
-       "structure_t": 0.245
+       "structure_t": 0.245,
+       "crew": 0
       }
      },
      "year": 1966
@@ -4357,7 +5546,8 @@
          "radius_m": 0.0525
         }
        ],
-       "structure_t": 0.27
+       "structure_t": 0.27,
+       "crew": 0
       }
      },
      "year": 1966
@@ -4440,7 +5630,8 @@
          "length_m": 1.85
         }
        ],
-       "structure_t": 0.057
+       "structure_t": 0.057,
+       "crew": 0
       }
      },
      "year": 1966
@@ -4523,7 +5714,8 @@
          "length_m": 1.65
         }
        ],
-       "structure_t": 0.261
+       "structure_t": 0.261,
+       "crew": 0
       }
      },
      "year": 1966
@@ -4554,7 +5746,8 @@
          "radius_m": 0.6
         }
        ],
-       "structure_t": 1.308
+       "structure_t": 1.308,
+       "crew": 0
       }
      },
      "year": 1966
@@ -4607,7 +5800,8 @@
          "sym": "legs"
         }
        ],
-       "structure_t": 0.292
+       "structure_t": 0.292,
+       "crew": 0
       }
      },
      "year": 1966
@@ -4638,7 +5832,8 @@
          "length_m": 0.65
         }
        ],
-       "structure_t": 0.726
+       "structure_t": 0.726,
+       "crew": 0
       }
      },
      "year": 1966
@@ -4713,7 +5908,8 @@
          "length_m": 1.65
         }
        ],
-       "structure_t": 0.261
+       "structure_t": 0.261,
+       "crew": 0
       }
      },
      "year": 1966
@@ -4788,7 +5984,8 @@
          "length_m": 0.7
         }
        ],
-       "structure_t": 0.112
+       "structure_t": 0.112,
+       "crew": 0
       }
      },
      "year": 1966
@@ -4871,7 +6068,8 @@
          "length_m": 1.65
         }
        ],
-       "structure_t": 0.074
+       "structure_t": 0.074,
+       "crew": 0
       }
      },
      "year": 1967
@@ -4938,7 +6136,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.235
+       "structure_t": 0.235,
+       "crew": 0
       }
      },
      "year": 1967
@@ -5001,7 +6200,8 @@
          "sym": "legs"
         }
        ],
-       "structure_t": 0.599
+       "structure_t": 0.599,
+       "crew": 0
       }
      },
      "year": 2019
@@ -5094,7 +6294,8 @@
          "radius_m": 0.005
         }
        ],
-       "structure_t": 0.027
+       "structure_t": 0.027,
+       "crew": 0
       }
      },
      "year": 2019
@@ -5155,7 +6356,8 @@
          "length_m": 5.1
         }
        ],
-       "structure_t": 0.611
+       "structure_t": 0.611,
+       "crew": 0
       }
      },
      "year": 1968
@@ -5186,7 +6388,8 @@
          "length_m": 0.55
         }
        ],
-       "structure_t": 0.099
+       "structure_t": 0.099,
+       "crew": 0
       }
      },
      "year": 1968
@@ -5209,7 +6412,8 @@
          "radius_m": 0.7
         }
        ],
-       "structure_t": 0.125
+       "structure_t": 0.125,
+       "crew": 0
       }
      },
      "year": 1964
@@ -5276,7 +6480,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.375
+       "structure_t": 0.375,
+       "crew": 0
       }
      },
      "year": 1969
@@ -5339,7 +6544,8 @@
          "sym": "legs"
         }
        ],
-       "structure_t": 1.36
+       "structure_t": 1.36,
+       "crew": 0
       }
      },
      "year": 1969
@@ -5362,7 +6568,8 @@
          "radius_m": 0.25
         }
        ],
-       "structure_t": 0.039
+       "structure_t": 0.039,
+       "crew": 0
       }
      },
      "year": 1969
@@ -5385,7 +6592,8 @@
          "radius_m": 0.5
         }
        ],
-       "structure_t": 0.051
+       "structure_t": 0.051,
+       "crew": 0
       }
      },
      "year": 1969
@@ -5408,7 +6616,8 @@
          "radius_m": 1.95
         }
        ],
-       "structure_t": 5.38
+       "structure_t": 5.38,
+       "crew": 0
       }
      },
      "year": 1969
@@ -5439,7 +6648,8 @@
          "length_m": 0.75
         }
        ],
-       "structure_t": 0.135
+       "structure_t": 0.135,
+       "crew": 0
       }
      },
      "year": 1969
@@ -5462,7 +6672,8 @@
          "radius_m": 0.65
         }
        ],
-       "structure_t": 0.221
+       "structure_t": 0.221,
+       "crew": 0
       }
      },
      "year": 1967
@@ -5515,7 +6726,8 @@
          "length_m": 0.15
         }
        ],
-       "structure_t": 0.65
+       "structure_t": 0.65,
+       "crew": 0
       }
      },
      "year": 1970
@@ -5620,7 +6832,8 @@
          "sym": "wheels"
         }
        ],
-       "structure_t": 0.756
+       "structure_t": 0.756,
+       "crew": 0
       }
      },
      "year": 1970
@@ -5651,7 +6864,8 @@
          "length_m": 5.4
         }
        ],
-       "structure_t": 0.276
+       "structure_t": 0.276,
+       "crew": 0
       }
      },
      "year": 1971
@@ -5696,7 +6910,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 2.35
+       "structure_t": 2.35,
+       "crew": 0
       }
      },
      "year": 1971
@@ -5741,7 +6956,8 @@
          "sym": "petals1"
         }
        ],
-       "structure_t": 0.645
+       "structure_t": 0.645,
+       "crew": 0
       }
      },
      "year": 1971
@@ -5764,7 +6980,8 @@
          "radius_m": 0.1
         }
        ],
-       "structure_t": 0.004
+       "structure_t": 0.004,
+       "crew": 0
       }
      },
      "year": 1971
@@ -5839,7 +7056,8 @@
          "sym": "arrays2"
         }
        ],
-       "structure_t": 0.555
+       "structure_t": 0.555,
+       "crew": 0
       }
      },
      "year": 1971
@@ -5886,92 +7104,8 @@
          "length_m": 1.1
         }
        ],
-       "structure_t": 0.037
-      }
-     },
-     "year": 1971
-    },
-    {
-     "format": "sse.design/1",
-     "id": "craft-d00394",
-     "name": "LRV-1",
-     "class": "probe",
-     "about": "Built from the catalogue's shape, \"Plate + 4 Wheel\", at its length, width and span. The same model serves LRV-2, LRV-3.",
-     "made": {
-      "build": {
-       "format": "sse.build/1",
-       "name": "LRV-1",
-       "parts": [
-        {
-         "key": "body",
-         "part": "sf-box",
-         "length_m": 0.93,
-         "radius_m": 0.135
-        },
-        {
-         "key": "p2",
-         "part": "sf-plate",
-         "on": "body",
-         "place": "hull",
-         "along": 0.5,
-         "clock_deg": 90.0,
-         "length_m": 3.1,
-         "radius_m": 0.0216,
-         "sym": "deck"
-        },
-        {
-         "key": "p3",
-         "part": "sf-plate",
-         "on": "body",
-         "place": "hull",
-         "along": 0.5,
-         "clock_deg": 270.0,
-         "length_m": 3.1,
-         "radius_m": 0.0216,
-         "sym": "deck"
-        },
-        {
-         "key": "p4",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w1",
-         "length_m": 0.162,
-         "radius_m": 0.527,
-         "sym": "wheels"
-        },
-        {
-         "key": "p5",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w3",
-         "length_m": 0.162,
-         "radius_m": 0.527,
-         "sym": "wheels"
-        },
-        {
-         "key": "p6",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w4",
-         "length_m": 0.162,
-         "radius_m": 0.527,
-         "sym": "wheels"
-        },
-        {
-         "key": "p7",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w6",
-         "length_m": 0.162,
-         "radius_m": 0.527,
-         "sym": "wheels"
-        }
-       ],
-       "structure_t": 0.206
+       "structure_t": 0.037,
+       "crew": 0
       }
      },
      "year": 1971
@@ -6010,7 +7144,8 @@
          "length_m": 1.25
         }
        ],
-       "structure_t": 3.0
+       "structure_t": 3.0,
+       "crew": 0
       }
      },
      "year": 1971
@@ -6049,7 +7184,8 @@
          "length_m": 0.65
         }
        ],
-       "structure_t": 0.117
+       "structure_t": 0.117,
+       "crew": 0
       }
      },
      "year": 1972
@@ -6096,7 +7232,8 @@
          "length_m": 2.65
         }
        ],
-       "structure_t": 0.243
+       "structure_t": 0.243,
+       "crew": 0
       }
      },
      "year": 1972
@@ -6163,7 +7300,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.845
+       "structure_t": 0.845,
+       "crew": 0
       }
      },
      "year": 1972
@@ -6194,7 +7332,8 @@
          "length_m": 2.7
         }
        ],
-       "structure_t": 0.2
+       "structure_t": 0.2,
+       "crew": 0
       }
      },
      "year": 1973
@@ -6239,7 +7378,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 2.0
+       "structure_t": 2.0,
+       "crew": 0
       }
      },
      "year": 1973
@@ -6284,7 +7424,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 1.9
+       "structure_t": 1.9,
+       "crew": 0
       }
      },
      "year": 1973
@@ -6323,7 +7464,8 @@
          "length_m": 4.8
         }
        ],
-       "structure_t": 0.273
+       "structure_t": 0.273,
+       "crew": 0
       }
      },
      "year": 1973
@@ -6384,7 +7526,8 @@
          "length_m": 3.1
         }
        ],
-       "structure_t": 0.473
+       "structure_t": 0.473,
+       "crew": 0
       }
      },
      "year": 1973
@@ -6415,7 +7558,8 @@
          "length_m": 12.6
         }
        ],
-       "structure_t": 0.37
+       "structure_t": 0.37,
+       "crew": 0
       }
      },
      "year": 1974
@@ -6460,7 +7604,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 3.0
+       "structure_t": 3.0,
+       "crew": 0
       }
      },
      "year": 1975
@@ -6499,7 +7644,8 @@
          "radius_m": 0.3
         }
        ],
-       "structure_t": 0.59
+       "structure_t": 0.59,
+       "crew": 0
       }
      },
      "year": 1975
@@ -6574,7 +7720,8 @@
          "sym": "arrays2"
         }
        ],
-       "structure_t": 0.883
+       "structure_t": 0.883,
+       "crew": 0
       }
      },
      "year": 1975
@@ -6617,7 +7764,8 @@
          "sym": "legs"
         }
        ],
-       "structure_t": 0.59
+       "structure_t": 0.59,
+       "crew": 0
       }
      },
      "year": 1975
@@ -6656,7 +7804,8 @@
          "length_m": 12.6
         }
        ],
-       "structure_t": 0.37
+       "structure_t": 0.37,
+       "crew": 0
       }
      },
      "year": 1976
@@ -6687,7 +7836,8 @@
          "length_m": 1.05
         }
        ],
-       "structure_t": 0.182
+       "structure_t": 0.182,
+       "crew": 0
       }
      },
      "year": 1978
@@ -6710,7 +7860,8 @@
          "radius_m": 1.25
         }
        ],
-       "structure_t": 0.258
+       "structure_t": 0.258,
+       "crew": 0
       }
      },
      "year": 1978
@@ -6733,7 +7884,8 @@
          "radius_m": 0.35
         }
        ],
-       "structure_t": 0.207
+       "structure_t": 0.207,
+       "crew": 0
       }
      },
      "year": 1978
@@ -6756,7 +7908,8 @@
          "radius_m": 0.4
         }
        ],
-       "structure_t": 0.09
+       "structure_t": 0.09,
+       "crew": 0
       }
      },
      "year": 1978
@@ -6811,7 +7964,8 @@
          "length_m": 5.4
         }
        ],
-       "structure_t": 0.389
+       "structure_t": 0.389,
+       "crew": 0
       }
      },
      "year": 1978
@@ -6910,7 +8064,8 @@
          "length_m": 7.5
         }
        ],
-       "structure_t": 0.91
+       "structure_t": 0.91,
+       "crew": 0
       }
      },
      "year": 1980
@@ -6955,7 +8110,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 3.5
+       "structure_t": 3.5,
+       "crew": 0
       }
      },
      "year": 1983
@@ -7000,7 +8156,8 @@
          "sym": "sail1"
         }
        ],
-       "structure_t": 0.49
+       "structure_t": 0.49,
+       "crew": 0
       }
      },
      "year": 1983
@@ -7053,7 +8210,8 @@
          "length_m": 3.25
         }
        ],
-       "structure_t": 4.3
+       "structure_t": 4.3,
+       "crew": 0
       }
      },
      "year": 1983
@@ -7120,7 +8278,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 1.06
+       "structure_t": 1.06,
+       "crew": 0
       }
      },
      "year": 1983
@@ -7165,7 +8324,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 2.5
+       "structure_t": 2.5,
+       "crew": 0
       }
      },
      "year": 1984
@@ -7203,7 +8363,8 @@
          "radius_m": 7.7
         }
        ],
-       "structure_t": 0.021
+       "structure_t": 0.021,
+       "crew": 0
       }
      },
      "year": 1984
@@ -7234,7 +8395,8 @@
          "length_m": 0.175
         }
        ],
-       "structure_t": 0.126
+       "structure_t": 0.126,
+       "crew": 0
       }
      },
      "year": 1985
@@ -7317,7 +8479,8 @@
          "length_m": 2.0
         }
        ],
-       "structure_t": 1.0
+       "structure_t": 1.0,
+       "crew": 0
       }
      },
      "year": 1985
@@ -7340,7 +8503,8 @@
          "radius_m": 0.95
         }
        ],
-       "structure_t": 0.476
+       "structure_t": 0.476,
+       "crew": 0
       }
      },
      "year": 1985
@@ -7385,7 +8549,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 2.42
+       "structure_t": 2.42,
+       "crew": 0
       }
      },
      "year": 1988
@@ -7408,7 +8573,8 @@
          "radius_m": 0.25
         }
        ],
-       "structure_t": 0.043
+       "structure_t": 0.043,
+       "crew": 0
       }
      },
      "year": 1988
@@ -7461,7 +8627,8 @@
          "sym": "arrays2"
         }
        ],
-       "structure_t": 1.035
+       "structure_t": 1.035,
+       "crew": 0
       }
      },
      "year": 1989
@@ -7508,7 +8675,8 @@
          "length_m": 3.5
         }
        ],
-       "structure_t": 1.297
+       "structure_t": 1.297,
+       "crew": 0
       }
      },
      "year": 1989
@@ -7539,7 +8707,8 @@
          "radius_m": 0.8
         }
        ],
-       "structure_t": 0.125
+       "structure_t": 0.125,
+       "crew": 0
       }
      },
      "year": 1989
@@ -7562,7 +8731,8 @@
          "radius_m": 0.7
         }
        ],
-       "structure_t": 0.143
+       "structure_t": 0.143,
+       "crew": 0
       }
      },
      "year": 1990
@@ -7585,7 +8755,8 @@
          "radius_m": 0.2
         }
        ],
-       "structure_t": 0.008
+       "structure_t": 0.008,
+       "crew": 0
       }
      },
      "year": 1990
@@ -7632,7 +8803,8 @@
          "length_m": 6
         }
        ],
-       "structure_t": 0.367
+       "structure_t": 0.367,
+       "crew": 0
       }
      },
      "year": 1990
@@ -7663,7 +8835,8 @@
          "length_m": 6.6
         }
        ],
-       "structure_t": 0.64
+       "structure_t": 0.64,
+       "crew": 0
       }
      },
      "year": 1992
@@ -7716,7 +8889,8 @@
          "length_m": 6.4
         }
        ],
-       "structure_t": 1.029
+       "structure_t": 1.029,
+       "crew": 0
       }
      },
      "year": 1992
@@ -7739,7 +8913,8 @@
          "radius_m": 0.55
         }
        ],
-       "structure_t": 0.183
+       "structure_t": 0.183,
+       "crew": 0
       }
      },
      "year": 1994
@@ -7778,7 +8953,8 @@
          "length_m": 7.2
         }
        ],
-       "structure_t": 0.895
+       "structure_t": 0.895,
+       "crew": 0
       }
      },
      "year": 1994
@@ -7861,7 +9037,8 @@
          "length_m": 0.7
         }
        ],
-       "structure_t": 0.059
+       "structure_t": 0.059,
+       "crew": 0
       }
      },
      "year": 1995
@@ -7906,7 +9083,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 1.624
+       "structure_t": 1.624,
+       "crew": 0
       }
      },
      "year": 1995
@@ -7973,7 +9151,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.468
+       "structure_t": 0.468,
+       "crew": 0
       }
      },
      "year": 1996
@@ -8006,7 +9185,8 @@
          "radius_m": 0.2625
         }
        ],
-       "structure_t": 0.674
+       "structure_t": 0.674,
+       "crew": 0
       }
      },
      "year": 1996
@@ -8044,7 +9224,8 @@
          "radius_m": 2.65
         }
        ],
-       "structure_t": 0.35
+       "structure_t": 0.35,
+       "crew": 0
       }
      },
      "year": 1996
@@ -8067,7 +9248,8 @@
          "radius_m": 1.25
         }
        ],
-       "structure_t": 0.21
+       "structure_t": 0.21,
+       "crew": 0
       }
      },
      "year": 1996
@@ -8150,7 +9332,8 @@
          "sym": "wheels"
         }
        ],
-       "structure_t": 0.011
+       "structure_t": 0.011,
+       "crew": 0
       }
      },
      "year": 1996
@@ -8233,7 +9416,8 @@
          "length_m": 3.35
         }
        ],
-       "structure_t": 0.596
+       "structure_t": 0.596,
+       "crew": 0
       }
      },
      "year": 1997
@@ -8280,7 +9464,8 @@
          "length_m": 5.5
         }
        ],
-       "structure_t": 2.125
+       "structure_t": 2.125,
+       "crew": 0
       }
      },
      "year": 1997
@@ -8303,7 +9488,8 @@
          "radius_m": 0.55
         }
        ],
-       "structure_t": 0.211
+       "structure_t": 0.211,
+       "crew": 0
       }
      },
      "year": 1997
@@ -8342,7 +9528,8 @@
          "length_m": 1.3
         }
        ],
-       "structure_t": 0.158
+       "structure_t": 0.158,
+       "crew": 0
       }
      },
      "year": 1998
@@ -8365,7 +9552,8 @@
          "radius_m": 0.05
         }
        ],
-       "structure_t": 0.001
+       "structure_t": 0.001,
+       "crew": 0
       }
      },
      "year": 1998
@@ -8410,7 +9598,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 1.822
+       "structure_t": 1.822,
+       "crew": 0
       }
      },
      "year": 1997
@@ -8455,7 +9644,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.262
+       "structure_t": 0.262,
+       "crew": 0
       }
      },
      "year": 1998
@@ -8500,7 +9690,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.374
+       "structure_t": 0.374,
+       "crew": 0
       }
      },
      "year": 1998
@@ -8545,7 +9736,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.338
+       "structure_t": 0.338,
+       "crew": 0
       }
      },
      "year": 1998
@@ -8576,7 +9768,8 @@
          "radius_m": 1.8
         }
        ],
-       "structure_t": 0.29
+       "structure_t": 0.29,
+       "crew": 0
       }
      },
      "year": 1999
@@ -8599,7 +9792,8 @@
          "radius_m": 0.15
         }
        ],
-       "structure_t": 0.004
+       "structure_t": 0.004,
+       "crew": 0
       }
      },
      "year": 1999
@@ -8644,7 +9838,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.254
+       "structure_t": 0.254,
+       "crew": 0
       }
      },
      "year": 1999
@@ -8667,7 +9862,8 @@
          "radius_m": 0.25
         }
        ],
-       "structure_t": 0.046
+       "structure_t": 0.046,
+       "crew": 0
       }
      },
      "year": 1999
@@ -8708,7 +9904,8 @@
          "length_m": 2.95
         }
        ],
-       "structure_t": 0.376
+       "structure_t": 0.376,
+       "crew": 0
       }
      },
      "year": 2001
@@ -8770,7 +9967,8 @@
          "length_m": 0.15
         }
        ],
-       "structure_t": 0.768
+       "structure_t": 0.768,
+       "crew": 0
       }
      },
      "year": 2001
@@ -8815,7 +10013,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.494
+       "structure_t": 0.494,
+       "crew": 0
       }
      },
      "year": 2001
@@ -8838,7 +10037,8 @@
          "radius_m": 0.75
         }
        ],
-       "structure_t": 0.22
+       "structure_t": 0.22,
+       "crew": 0
       }
      },
      "year": 2001
@@ -8861,7 +10061,8 @@
          "radius_m": 1.0
         }
        ],
-       "structure_t": 0.355
+       "structure_t": 0.355,
+       "crew": 0
       }
      },
      "year": 2002
@@ -8914,7 +10115,8 @@
          "sym": "arrays2"
         }
        ],
-       "structure_t": 3.414
+       "structure_t": 3.414,
+       "crew": 0
       }
      },
      "year": 2002
@@ -8967,7 +10169,8 @@
          "length_m": 0.25
         }
        ],
-       "structure_t": 0.359
+       "structure_t": 0.359,
+       "crew": 0
       }
      },
      "year": 2003
@@ -8990,7 +10193,8 @@
          "radius_m": 0.05
         }
        ],
-       "structure_t": 0.001
+       "structure_t": 0.001,
+       "crew": 0
       }
      },
      "year": 2003
@@ -9013,7 +10217,8 @@
          "radius_m": 0.2
         }
        ],
-       "structure_t": 0.02
+       "structure_t": 0.02,
+       "crew": 0
       }
      },
      "year": 2003
@@ -9058,7 +10263,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.637
+       "structure_t": 0.637,
+       "crew": 0
       }
      },
      "year": 2003
@@ -9081,7 +10287,8 @@
          "radius_m": 0.45
         }
        ],
-       "structure_t": 0.034
+       "structure_t": 0.034,
+       "crew": 0
       }
      },
      "year": 2003
@@ -9180,7 +10387,8 @@
          "length_m": 0.3
         }
        ],
-       "structure_t": 0.174
+       "structure_t": 0.174,
+       "crew": 0
       }
      },
      "year": 2003
@@ -9218,7 +10426,8 @@
          "radius_m": 1.25
         }
        ],
-       "structure_t": 0.365
+       "structure_t": 0.365,
+       "crew": 0
       }
      },
      "year": 2003
@@ -9241,7 +10450,8 @@
          "radius_m": 1.05
         }
        ],
-       "structure_t": 0.851
+       "structure_t": 0.851,
+       "crew": 0
       }
      },
      "year": 2003
@@ -9286,7 +10496,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 1.295
+       "structure_t": 1.295,
+       "crew": 0
       }
      },
      "year": 2004
@@ -9329,7 +10540,8 @@
          "sym": "legs"
         }
        ],
-       "structure_t": 0.1
+       "structure_t": 0.1,
+       "crew": 0
       }
      },
      "year": 2004
@@ -9374,7 +10586,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.255
+       "structure_t": 0.255,
+       "crew": 0
       }
      },
      "year": 2003
@@ -9427,7 +10640,8 @@
          "length_m": 2.05
         }
        ],
-       "structure_t": 0.513
+       "structure_t": 0.513,
+       "crew": 0
       }
      },
      "year": 2004
@@ -9472,7 +10686,8 @@
          "sym": "plate0"
         }
        ],
-       "structure_t": 0.515
+       "structure_t": 0.515,
+       "crew": 0
       }
      },
      "year": 2005
@@ -9503,7 +10718,8 @@
          "radius_m": 0.5
         }
        ],
-       "structure_t": 0.364
+       "structure_t": 0.364,
+       "crew": 0
       }
      },
      "year": 2005
@@ -9556,7 +10772,8 @@
          "length_m": 0.5
         }
        ],
-       "structure_t": 0.984
+       "structure_t": 0.984,
+       "crew": 0
       }
      },
      "year": 2005
@@ -9601,7 +10818,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.67
+       "structure_t": 0.67,
+       "crew": 0
       }
      },
      "year": 2005
@@ -9632,7 +10850,8 @@
          "length_m": 0.3375
         }
        ],
-       "structure_t": 0.401
+       "structure_t": 0.401,
+       "crew": 0
       }
      },
      "year": 2006
@@ -9693,7 +10912,8 @@
          "length_m": 3.0
         }
        ],
-       "structure_t": 0.56
+       "structure_t": 0.56,
+       "crew": 0
       }
      },
      "year": 2006
@@ -9738,7 +10958,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.343
+       "structure_t": 0.343,
+       "crew": 0
       }
      },
      "year": 2007
@@ -9777,7 +10998,8 @@
          "length_m": 13.95
         }
        ],
-       "structure_t": 1.72
+       "structure_t": 1.72,
+       "crew": 0
       }
      },
      "year": 2007
@@ -9808,7 +11030,8 @@
          "length_m": 0.3
         }
        ],
-       "structure_t": 0.045
+       "structure_t": 0.045,
+       "crew": 0
       }
      },
      "year": 2007
@@ -9853,7 +11076,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.747
+       "structure_t": 0.747,
+       "crew": 0
       }
      },
      "year": 2007
@@ -9892,7 +11116,8 @@
          "length_m": 2.4
         }
        ],
-       "structure_t": 0.076
+       "structure_t": 0.076,
+       "crew": 0
       }
      },
      "year": 2007
@@ -9945,7 +11170,8 @@
          "length_m": 0.2125
         }
        ],
-       "structure_t": 1.0
+       "structure_t": 1.0,
+       "crew": 0
       }
      },
      "year": 2007
@@ -9968,7 +11194,8 @@
          "radius_m": 0.5
         }
        ],
-       "structure_t": 0.08
+       "structure_t": 0.08,
+       "crew": 0
       }
      },
      "year": 2008
@@ -10001,7 +11228,8 @@
          "radius_m": 0.0125
         }
        ],
-       "structure_t": 0.496
+       "structure_t": 0.496,
+       "crew": 0
       }
      },
      "year": 2008
@@ -10024,7 +11252,8 @@
          "radius_m": 0.2
         }
        ],
-       "structure_t": 0.029
+       "structure_t": 0.029,
+       "crew": 0
       }
      },
      "year": 2008
@@ -10047,7 +11276,8 @@
          "radius_m": 1.35
         }
        ],
-       "structure_t": 1.04
+       "structure_t": 1.04,
+       "crew": 0
       }
      },
      "year": 2009
@@ -10080,7 +11310,8 @@
          "radius_m": 0.1125
         }
        ],
-       "structure_t": 3.146
+       "structure_t": 3.146,
+       "crew": 0
       }
      },
      "year": 2009
@@ -10103,7 +11334,8 @@
          "radius_m": 2.25
         }
        ],
-       "structure_t": 1.537
+       "structure_t": 1.537,
+       "crew": 0
       }
      },
      "year": 2009
@@ -10144,7 +11376,8 @@
          "length_m": 1.7
         }
        ],
-       "structure_t": 1.018
+       "structure_t": 1.018,
+       "crew": 0
       }
      },
      "year": 2009
@@ -10175,7 +11408,8 @@
          "length_m": 0.35
         }
        ],
-       "structure_t": 0.585
+       "structure_t": 0.585,
+       "crew": 0
       }
      },
      "year": 2009
@@ -10220,7 +11454,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.327
+       "structure_t": 0.327,
+       "crew": 0
       }
      },
      "year": 2010
@@ -10265,7 +11500,8 @@
          "sym": "sail1"
         }
        ],
-       "structure_t": 0.315
+       "structure_t": 0.315,
+       "crew": 0
       }
      },
      "year": 2010
@@ -10288,7 +11524,8 @@
          "radius_m": 0.2
         }
        ],
-       "structure_t": 0.026
+       "structure_t": 0.026,
+       "crew": 0
       }
      },
      "year": 2010
@@ -10311,7 +11548,8 @@
          "radius_m": 0.05
         }
        ],
-       "structure_t": 0.001
+       "structure_t": 0.001,
+       "crew": 0
       }
      },
      "year": 2010
@@ -10364,7 +11602,8 @@
          "length_m": 0.25
         }
        ],
-       "structure_t": 3.16
+       "structure_t": 3.16,
+       "crew": 0
       }
      },
      "year": 2011
@@ -10420,7 +11659,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 1.593
+       "structure_t": 1.593,
+       "crew": 0
       }
      },
      "year": 2011
@@ -10465,7 +11705,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.201
+       "structure_t": 0.201,
+       "crew": 0
       }
      },
      "year": 2011
@@ -10556,7 +11797,8 @@
          "length_m": 0.75
         }
        ],
-       "structure_t": 0.899
+       "structure_t": 0.899,
+       "crew": 0
       }
      },
      "year": 2011
@@ -10579,7 +11821,8 @@
          "radius_m": 0.95
         }
        ],
-       "structure_t": 0.248
+       "structure_t": 0.248,
+       "crew": 0
       }
      },
      "year": 2013
@@ -10620,7 +11863,8 @@
          "radius_m": 0.1125
         }
        ],
-       "structure_t": 0.5
+       "structure_t": 0.5,
+       "crew": 0
       }
      },
      "year": 2013
@@ -10665,7 +11909,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.809
+       "structure_t": 0.809,
+       "crew": 0
       }
      },
      "year": 2013
@@ -10758,7 +12003,8 @@
          "sym": "legs"
         }
        ],
-       "structure_t": 1.2
+       "structure_t": 1.2,
+       "crew": 0
       }
      },
      "year": 2013
@@ -10841,7 +12087,8 @@
          "sym": "wheels"
         }
        ],
-       "structure_t": 0.14
+       "structure_t": 0.14,
+       "crew": 0
       }
      },
      "year": 2013
@@ -10872,7 +12119,8 @@
          "radius_m": 1.875
         }
        ],
-       "structure_t": 1.392
+       "structure_t": 1.392,
+       "crew": 0
       }
      },
      "year": 2013
@@ -10895,7 +12143,8 @@
          "radius_m": 0.7
         }
        ],
-       "structure_t": 0.5
+       "structure_t": 0.5,
+       "crew": 0
       }
      },
      "year": 2014
@@ -10918,7 +12167,8 @@
          "radius_m": 0.05
         }
        ],
-       "structure_t": 0.014
+       "structure_t": 0.014,
+       "crew": 0
       }
      },
      "year": 2014
@@ -10972,7 +12222,8 @@
          "radius_m": 0.015
         }
        ],
-       "structure_t": 0.446
+       "structure_t": 0.446,
+       "crew": 0
       }
      },
      "year": 2014
@@ -10995,7 +12246,8 @@
          "radius_m": 0.24
         }
        ],
-       "structure_t": 0.018
+       "structure_t": 0.018,
+       "crew": 0
       }
      },
      "year": 2014
@@ -11018,7 +12270,8 @@
          "radius_m": 0.25
         }
        ],
-       "structure_t": 0.032
+       "structure_t": 0.032,
+       "crew": 0
       }
      },
      "year": 2014
@@ -11085,7 +12338,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.062
+       "structure_t": 0.062,
+       "crew": 0
       }
      },
      "year": 2014
@@ -11108,7 +12362,8 @@
          "radius_m": 0.075
         }
        ],
-       "structure_t": 0.001
+       "structure_t": 0.001,
+       "crew": 0
       }
      },
      "year": 2014
@@ -11131,7 +12386,8 @@
          "radius_m": 0.15
         }
        ],
-       "structure_t": 0.01
+       "structure_t": 0.01,
+       "crew": 0
       }
      },
      "year": 2014
@@ -11154,7 +12410,8 @@
          "radius_m": 0.039
         }
        ],
-       "structure_t": 0.001
+       "structure_t": 0.001,
+       "crew": 0
       }
      },
      "year": 2014
@@ -11208,7 +12465,8 @@
          "radius_m": 0.0206
         }
        ],
-       "structure_t": 0.425
+       "structure_t": 0.425,
+       "crew": 0
       }
      },
      "year": 2015
@@ -11231,7 +12489,8 @@
          "radius_m": 1.15
         }
        ],
-       "structure_t": 0.486
+       "structure_t": 0.486,
+       "crew": 0
       }
      },
      "year": 2015
@@ -11276,7 +12535,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 1.365
+       "structure_t": 1.365,
+       "crew": 0
       }
      },
      "year": 2016
@@ -11299,7 +12559,8 @@
          "radius_m": 0.825
         }
        ],
-       "structure_t": 0.28
+       "structure_t": 0.28,
+       "crew": 0
       }
      },
      "year": 2016
@@ -11353,7 +12614,8 @@
          "radius_m": 0.036
         }
        ],
-       "structure_t": 0.834
+       "structure_t": 0.834,
+       "crew": 0
       }
      },
      "year": 2016
@@ -11384,7 +12646,8 @@
          "length_m": 10.8
         }
        ],
-       "structure_t": 1.0
+       "structure_t": 1.0,
+       "crew": 0
       }
      },
      "year": 2015
@@ -11459,7 +12722,8 @@
          "length_m": 3.4
         }
        ],
-       "structure_t": 0.266
+       "structure_t": 0.266,
+       "crew": 0
       }
      },
      "year": 1972
@@ -11482,7 +12746,8 @@
          "radius_m": 0.55
         }
        ],
-       "structure_t": 1.0
+       "structure_t": 1.0,
+       "crew": 0
       }
      },
      "year": 2018
@@ -11527,7 +12792,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.317
+       "structure_t": 0.317,
+       "crew": 0
       }
      },
      "year": 2018
@@ -11621,7 +12887,8 @@
          "radius_m": 0.024
         }
        ],
-       "structure_t": 0.358
+       "structure_t": 0.358,
+       "crew": 0
       }
      },
      "year": 2018
@@ -11677,7 +12944,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.013
+       "structure_t": 0.013,
+       "crew": 0
       }
      },
      "year": 2018
@@ -11722,7 +12990,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.079
+       "structure_t": 0.079,
+       "crew": 0
       }
      },
      "year": 2018
@@ -11775,7 +13044,8 @@
          "length_m": 0.1875
         }
        ],
-       "structure_t": 0.325
+       "structure_t": 0.325,
+       "crew": 0
       }
      },
      "year": 2018
@@ -11816,7 +13086,8 @@
          "length_m": 0.3
         }
        ],
-       "structure_t": 0.045
+       "structure_t": 0.045,
+       "crew": 0
       }
      },
      "year": 2018
@@ -11870,7 +13141,8 @@
          "sym": "arrays2"
         }
        ],
-       "structure_t": 0.605
+       "structure_t": 0.605,
+       "crew": 0
       }
      },
      "year": 2018
@@ -11911,7 +13183,8 @@
          "radius_m": 0.0525
         }
        ],
-       "structure_t": 1.169
+       "structure_t": 1.169,
+       "crew": 0
       }
      },
      "year": 2018
@@ -11952,7 +13225,8 @@
          "radius_m": 0.027
         }
        ],
-       "structure_t": 0.285
+       "structure_t": 0.285,
+       "crew": 0
       }
      },
      "year": 2018
@@ -12015,7 +13289,8 @@
          "sym": "legs"
         }
        ],
-       "structure_t": 0.15
+       "structure_t": 0.15,
+       "crew": 0
       }
      },
      "year": 2019
@@ -12060,7 +13335,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 2.6
+       "structure_t": 2.6,
+       "crew": 0
       }
      },
      "year": 2019
@@ -12093,7 +13369,8 @@
          "radius_m": 0.1975
         }
        ],
-       "structure_t": 0.682
+       "structure_t": 0.682,
+       "crew": 0
       }
      },
      "year": 2019
@@ -12138,7 +13415,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 1.6
+       "structure_t": 1.6,
+       "crew": 0
       }
      },
      "year": 2020
@@ -12183,7 +13461,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.55
+       "structure_t": 0.55,
+       "crew": 0
       }
      },
      "year": 2020
@@ -12228,7 +13507,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 1.645
+       "structure_t": 1.645,
+       "crew": 0
       }
      },
      "year": 2020
@@ -12291,7 +13571,8 @@
          "sym": "legs"
         }
        ],
-       "structure_t": 1.245
+       "structure_t": 1.245,
+       "crew": 0
       }
      },
      "year": 2020
@@ -12396,7 +13677,8 @@
          "sym": "arrays7"
         }
        ],
-       "structure_t": 0.24
+       "structure_t": 0.24,
+       "crew": 0
       }
      },
      "year": 2020
@@ -12481,7 +13763,8 @@
          "sym": "rotor5"
         }
        ],
-       "structure_t": 0.002
+       "structure_t": 0.002,
+       "crew": 0
       }
      },
      "year": 2020
@@ -12526,7 +13809,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 1.5
+       "structure_t": 1.5,
+       "crew": 0
       }
      },
      "year": 2020
@@ -12571,7 +13855,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.3
+       "structure_t": 0.3,
+       "crew": 0
       }
      },
      "year": 2020
@@ -12594,7 +13879,8 @@
          "radius_m": 2.0
         }
        ],
-       "structure_t": 0.335
+       "structure_t": 0.335,
+       "crew": 0
       }
      },
      "year": 2020
@@ -12625,7 +13911,8 @@
          "radius_m": 1.12
         }
        ],
-       "structure_t": 0.821
+       "structure_t": 0.821,
+       "crew": 0
       }
      },
      "year": 2021
@@ -12670,7 +13957,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.5
+       "structure_t": 0.5,
+       "crew": 0
       }
      },
      "year": 2021
@@ -12693,7 +13981,8 @@
          "radius_m": 0.1
         }
        ],
-       "structure_t": 0.014
+       "structure_t": 0.014,
+       "crew": 0
       }
      },
      "year": 2021
@@ -12746,7 +14035,8 @@
          "sym": "arrays2"
         }
        ],
-       "structure_t": 5.861
+       "structure_t": 5.861,
+       "crew": 0
       }
      },
      "year": 2021
@@ -12791,7 +14081,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.02
+       "structure_t": 0.02,
+       "crew": 0
       }
      },
      "year": 2022
@@ -12836,7 +14127,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.55
+       "structure_t": 0.55,
+       "crew": 0
       }
      },
      "year": 2022
@@ -12881,7 +14173,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.014
+       "structure_t": 0.014,
+       "crew": 0
       }
      },
      "year": 2022
@@ -12926,7 +14219,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.014
+       "structure_t": 0.014,
+       "crew": 0
       }
      },
      "year": 2022
@@ -12971,7 +14265,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.014
+       "structure_t": 0.014,
+       "crew": 0
       }
      },
      "year": 2022
@@ -13016,7 +14311,8 @@
          "sym": "sail1"
         }
        ],
-       "structure_t": 0.014
+       "structure_t": 0.014,
+       "crew": 0
       }
      },
      "year": 2022
@@ -13061,7 +14357,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.014
+       "structure_t": 0.014,
+       "crew": 0
       }
      },
      "year": 2022
@@ -13124,7 +14421,8 @@
          "sym": "legs"
         }
        ],
-       "structure_t": 0.34
+       "structure_t": 0.34,
+       "crew": 0
       }
      },
      "year": 2022
@@ -13187,7 +14485,8 @@
          "sym": "wheels"
         }
        ],
-       "structure_t": 0.01
+       "structure_t": 0.01,
+       "crew": 0
       }
      },
      "year": 2022
@@ -13270,7 +14569,8 @@
          "sym": "wheels"
         }
        ],
-       "structure_t": 0.0
+       "structure_t": 0.0,
+       "crew": 0
       }
      },
      "year": 2022
@@ -13333,7 +14633,8 @@
          "radius_m": 0.0435
         }
        ],
-       "structure_t": 2.325
+       "structure_t": 2.325,
+       "crew": 0
       }
      },
      "year": 2023
@@ -13364,7 +14665,8 @@
          "radius_m": 0.93
         }
        ],
-       "structure_t": 1.711
+       "structure_t": 1.711,
+       "crew": 0
       }
      },
      "year": 2023
@@ -13427,7 +14729,8 @@
          "sym": "legs"
         }
        ],
-       "structure_t": 0.6
+       "structure_t": 0.6,
+       "crew": 0
       }
      },
      "year": 2023
@@ -13520,7 +14823,8 @@
          "radius_m": 0.0125
         }
        ],
-       "structure_t": 0.026
+       "structure_t": 0.026,
+       "crew": 0
       }
      },
      "year": 2023
@@ -13592,7 +14896,8 @@
          "radius_m": 0.0315
         }
        ],
-       "structure_t": 0.615
+       "structure_t": 0.615,
+       "crew": 0
       }
      },
      "year": 2023
@@ -13646,7 +14951,8 @@
          "radius_m": 0.0225
         }
        ],
-       "structure_t": 0.78
+       "structure_t": 0.78,
+       "crew": 0
       }
      },
      "year": 2023
@@ -13669,7 +14975,8 @@
          "radius_m": 0.85
         }
        ],
-       "structure_t": 0.2
+       "structure_t": 0.2,
+       "crew": 0
       }
      },
      "year": 2023
@@ -13692,7 +14999,8 @@
          "radius_m": 0.2
         }
        ],
-       "structure_t": 0.002
+       "structure_t": 0.002,
+       "crew": 0
       }
      },
      "year": 2023
@@ -13737,7 +15045,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 1.648
+       "structure_t": 1.648,
+       "crew": 0
       }
      },
      "year": 2023
@@ -13800,7 +15109,8 @@
          "sym": "legs"
         }
        ],
-       "structure_t": 0.833
+       "structure_t": 0.833,
+       "crew": 0
       }
      },
      "year": 2024
@@ -13823,7 +15133,8 @@
          "radius_m": 0.06
         }
        ],
-       "structure_t": 0.0
+       "structure_t": 0.0,
+       "crew": 0
       }
      },
      "year": 2024
@@ -13906,7 +15217,8 @@
          "sym": "wheels"
         }
        ],
-       "structure_t": 0.002
+       "structure_t": 0.002,
+       "crew": 0
       }
      },
      "year": 2024
@@ -13969,7 +15281,8 @@
          "sym": "legs"
         }
        ],
-       "structure_t": 0.624
+       "structure_t": 0.624,
+       "crew": 0
       }
      },
      "year": 2024
@@ -13992,7 +15305,8 @@
          "radius_m": 0.05
         }
        ],
-       "structure_t": 0.002
+       "structure_t": 0.002,
+       "crew": 0
       }
      },
      "year": 2024
@@ -14045,7 +15359,8 @@
          "length_m": 0.25
         }
        ],
-       "structure_t": 1.0
+       "structure_t": 1.0,
+       "crew": 0
       }
      },
      "year": 2024
@@ -14068,7 +15383,8 @@
          "radius_m": 0.15
         }
        ],
-       "structure_t": 0.061
+       "structure_t": 0.061,
+       "crew": 0
       }
      },
      "year": 2024
@@ -14091,7 +15407,8 @@
          "radius_m": 0.25
         }
        ],
-       "structure_t": 0.4
+       "structure_t": 0.4,
+       "crew": 0
       }
      },
      "year": 2024
@@ -14136,7 +15453,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.007
+       "structure_t": 0.007,
+       "crew": 0
       }
      },
      "year": 2024
@@ -14219,7 +15537,8 @@
          "sym": "wheels"
         }
        ],
-       "structure_t": 0.005
+       "structure_t": 0.005,
+       "crew": 0
       }
      },
      "year": 2024
@@ -14242,7 +15561,8 @@
          "radius_m": 0.5
         }
        ],
-       "structure_t": 1.5
+       "structure_t": 1.5,
+       "crew": 0
       }
      },
      "year": 2024
@@ -14287,7 +15607,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.696
+       "structure_t": 0.696,
+       "crew": 0
       }
      },
      "year": 2024
@@ -14310,7 +15631,8 @@
          "radius_m": 0.2
         }
        ],
-       "structure_t": 0.012
+       "structure_t": 0.012,
+       "crew": 0
       }
      },
      "year": 2024
@@ -14355,7 +15677,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 3.241
+       "structure_t": 3.241,
+       "crew": 0
       }
      },
      "year": 2024
@@ -14418,7 +15741,8 @@
          "sym": "legs"
         }
        ],
-       "structure_t": 0.469
+       "structure_t": 0.469,
+       "crew": 0
       }
      },
      "year": 2025
@@ -14463,7 +15787,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.077
+       "structure_t": 0.077,
+       "crew": 0
       }
      },
      "year": 2025
@@ -14508,7 +15833,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.1
+       "structure_t": 0.1,
+       "crew": 0
       }
      },
      "year": 2025
@@ -14531,7 +15857,8 @@
          "radius_m": 0.35
         }
        ],
-       "structure_t": 0.15
+       "structure_t": 0.15,
+       "crew": 0
       }
      },
      "year": 2025
@@ -14594,7 +15921,8 @@
          "sym": "legs"
         }
        ],
-       "structure_t": 0.039
+       "structure_t": 0.039,
+       "crew": 0
       }
      },
      "year": 2025
@@ -14657,7 +15985,8 @@
          "sym": "wheels"
         }
        ],
-       "structure_t": 0.01
+       "structure_t": 0.01,
+       "crew": 0
       }
      },
      "year": 2025
@@ -14740,7 +16069,8 @@
          "sym": "wheels"
         }
        ],
-       "structure_t": 0.0
+       "structure_t": 0.0,
+       "crew": 0
       }
      },
      "year": 2025
@@ -14785,7 +16115,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 1.5
+       "structure_t": 1.5,
+       "crew": 0
       }
      },
      "year": 2025
@@ -14808,7 +16139,8 @@
          "radius_m": 0.375
         }
        ],
-       "structure_t": 0.05
+       "structure_t": 0.05,
+       "crew": 0
       }
      },
      "year": 2025
@@ -14871,7 +16203,8 @@
          "sym": "wheels"
         }
        ],
-       "structure_t": 0.005
+       "structure_t": 0.005,
+       "crew": 0
       }
      },
      "year": 2025
@@ -14903,7 +16236,8 @@
          "radius_m": 0.036
         }
        ],
-       "structure_t": 0.756
+       "structure_t": 0.756,
+       "crew": 0
       }
      },
      "year": 2025
@@ -14935,7 +16269,8 @@
          "radius_m": 0.0225
         }
        ],
-       "structure_t": 0.304
+       "structure_t": 0.304,
+       "crew": 0
       }
      },
      "year": 2025
@@ -14958,7 +16293,8 @@
          "radius_m": 0.5
         }
        ],
-       "structure_t": 0.2
+       "structure_t": 0.2,
+       "crew": 0
       }
      },
      "year": 2025
@@ -15012,7 +16348,8 @@
          "radius_m": 0.01
         }
        ],
-       "structure_t": 0.201
+       "structure_t": 0.201,
+       "crew": 0
       }
      },
      "year": 2025
@@ -15035,7 +16372,8 @@
          "radius_m": 0.15
         }
        ],
-       "structure_t": 0.01
+       "structure_t": 0.01,
+       "crew": 0
       }
      },
      "year": 2025
@@ -15080,7 +16418,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 8.058
+       "structure_t": 8.058,
+       "crew": 0
       }
      },
      "year": 2026
@@ -15125,7 +16464,8 @@
          "sym": "arrays1"
         }
        ],
-       "structure_t": 0.63
+       "structure_t": 0.63,
+       "crew": 0
       }
      },
      "year": 2026
@@ -15148,7 +16488,8 @@
          "radius_m": 1.0
         }
        ],
-       "structure_t": 0.73
+       "structure_t": 0.73,
+       "crew": 0
       }
      },
      "year": 2026
@@ -15171,7 +16512,8 @@
          "radius_m": 0.3
         }
        ],
-       "structure_t": 0.1
+       "structure_t": 0.1,
+       "crew": 0
       }
      },
      "year": 2026
@@ -15254,7 +16596,8 @@
          "sym": "wheels"
         }
        ],
-       "structure_t": 0.023
+       "structure_t": 0.023,
+       "crew": 0
       }
      },
      "year": 2026

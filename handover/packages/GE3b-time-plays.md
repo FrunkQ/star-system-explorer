@@ -47,5 +47,16 @@ GE3b-time-plays.
 - Run and the shuttle go by the picture time (`pictureFrame`), so `ssePictureTime` films them frame by frame.
 - `scripts/trailer/collision.mjs` films the h2 collision (trailer, timescale sequence).
 
+## The disc is laid in a worker (29 Dec 2026)
+- On the RTX 4070 time ran at 48 frames a second with a stop of 0.3 to 0.5 s about every two seconds: the disc of the next
+  date being laid on the page's own thread. While time plays it is now laid in a worker (`galaxy-light-runner.ts`,
+  `galaxy-light-worker.ts`), and the disc before stays up until it is ready. One is laid at a time and each is shown as it
+  comes. When play stops, the moment is held until the disc of that date is up.
+- Everything else is laid at once, as before: the first picture, another galaxy or band, a date picked at rest, and a film
+  (held picture time waits for each).
+- The dust's one shared tile does not cross: the page puts its own back, or the graphics card would keep a texture a disc.
+- The chart is held raw in `GalaxyChart.svelte`: a proxy cannot be sent to a worker.
+- `data-disc` on the picture says `behind` while the next is laid.
+
 ## Next
 Shells and torn dwarfs on far galaxies (GE7).

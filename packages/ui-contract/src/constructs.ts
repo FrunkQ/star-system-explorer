@@ -45,13 +45,16 @@ export function byKind(templates: readonly ConstructTemplate[]): { kind: string;
   return [...out].map(([kind, ts]) => ({ kind, words: kindWords(kind), templates: [...ts].sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0)) }));
 }
 
+/** The kinds a thing built or placed goes under whatever packs are stacked: a design or a pack's group of buildings needs no template. */
+export const PLACED_KINDS: readonly string[] = ["ship", "station", "site", "wreck"];
+
 /**
- * The constructs a scene holds: subjects whose own kind is one the templates
- * make (or tagged `construct`), not retired, in address order.
+ * The constructs a scene holds: subjects whose own kind is one people place or
+ * the templates make (or tagged `construct`), not retired, in address order.
  */
 export function constructsIn(scene: PlayerScene, kinds: readonly string[]): PlayerSubject[] {
   return scene.subjects
-    .filter((s) => (kinds.includes(kindOf(s.address)) || s.tags.includes("construct")) && !s.facts.some((f) => f.field === "retired" && f.value === true))
+    .filter((s) => (PLACED_KINDS.includes(kindOf(s.address)) || kinds.includes(kindOf(s.address)) || s.tags.includes("construct")) && !s.facts.some((f) => f.field === "retired" && f.value === true))
     .sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
 }
 
@@ -180,6 +183,7 @@ export function flightLines(log: Json | null | undefined, yr: (at_s: number) => 
       : e.kind === "join" ? `Joined ${typeof e.with === "string" ? place(e.with) : "another craft"}`
       : e.kind === "stop" && e.type === "refuel" ? `Refuelled${at ? ` at ${at}` : ""}`
       : e.kind === "stop" && (e.type === "load" || e.type === "unload") ? `${e.type === "load" ? "Loaded" : "Unloaded"}${typeof e.tonnes === "number" ? ` ${num(e.tonnes)} t` : ""}${typeof e.resource_key === "string" ? ` of ${e.resource_key.replace(/[._-]/g, " ")}` : ""}${at ? ` at ${at}` : ""}`
+      : e.kind === "stop" && e.type === "vent" ? `Lost${typeof e.tonnes === "number" ? ` ${num(e.tonnes)} t` : ""}${typeof e.resource_key === "string" ? ` of ${e.resource_key.replace(/[._-]/g, " ")}` : ""} to boiling`
       : e.kind === "stop" ? `${String(e.type ?? "stop").replace(/^./, (c) => c.toUpperCase())}${at ? ` at ${at}` : ""}`
       : e.kind;
     said(e, text);

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -177,3 +177,29 @@ test("a waiter can be put first from outside, and the list says who has the turn
     b.done();
   }
 });
+
+for (const [how, lose] of [
+  ["gone", (path: string) => rmSync(path)],
+  ["too old to count", (path: string) => utimesSync(path, new Date(0), new Date(0))],
+] as const)
+  test(`a waiter put first stays first when its ticket is ${how} and it writes it again`, async () => {
+    const b = bench();
+    try {
+      const holds = b.job("holds", 6000);
+      await b.until(() => b.starts().length === 1, "the first job starts");
+      const a = b.job("a", 100);
+      await b.until(() => b.waiting() === 1, "a waits");
+      const c = b.job("c", 100);
+      await b.until(() => b.waiting() === 2, "c waits");
+      assert.equal(await b.run([TURNS, "first", String(c.pid)]).ended, 0);
+      const path = join(b.dir, "turns", `${c.pid}.json`);
+      await rest(1200);
+      lose(path);
+      await b.until(() => existsSync(path) && Date.now() - statSync(path).mtimeMs < 60_000, "c writes its ticket again");
+      assert.equal(JSON.parse(readFileSync(path, "utf8")).merge, true);
+      await Promise.all([holds, a, c].map((j) => j.ended));
+      assert.deepEqual(b.starts(), ["holds", "c", "a"]);
+    } finally {
+      b.done();
+    }
+  });

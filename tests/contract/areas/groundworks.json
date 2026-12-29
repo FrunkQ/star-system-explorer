@@ -18,5 +18,11 @@
  {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "bad", "shape": {"line": [[0, 0]], "half_width_m": 5, "side_m": 0, "change": {"to_m": [1]}, "only": "fill", "freeboard_m": 3}, "at_s": 600},
  {"op": "read_dams", "fixture": "Earth", "quick": true, "height_m": 40, "most": 1},
  {"op": "read_dams", "fixture": "Moon", "quick": true, "wall": [[1, 1], [1, 1.02]], "crest_m": -100000},
- {"op": "read_dams", "fixture": "Moon", "quick": true, "wall": [[1, 1]]}
+ {"op": "read_dams", "fixture": "Moon", "quick": true, "wall": [[1, 1]]},
+ {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "mark-1", "shape": {"line": [[-4.6, 137.4]], "half_width_m": 0, "side_m": 13, "change": {"by_m": -0.035}, "sweeps": {"stone_m": 0.13, "out_m": 1.6, "bared_m": 13}}, "kind": "landing mark", "at_s": 600},
+ {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "mark-2", "shape": {"line": [[-4.60003, 137.4], [-4.6, 137.40003], [-4.59997, 137.4]], "half_width_m": 0.45, "side_m": 0.2, "change": {"by_m": -0.06}, "spots": true}, "kind": "landing mark", "at_s": 600},
+ {"op": "groundworks_on", "world": "u:dg1/sys:0/body:3"},
+ {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "bad", "shape": {"line": [[0, 0]], "half_width_m": 5, "side_m": 5, "change": {"by_m": 2}, "sweeps": {"stone_m": 0.1, "out_m": 1, "bared_m": 2}}, "at_s": 700},
+ {"op": "plan_descent", "fixture": "Moon", "quick": true, "lat_deg": 0.7, "lon_deg": 23.5, "lander": "moon-lander", "blast": {"exit_width_m": 1.5, "engines": 1, "nozzle_height_m": 1.5, "feet": {"count": 4, "width_m": 0.94, "give_m": 0.3}}},
+ {"op": "plan_descent", "fixture": "Moon", "quick": true, "lat_deg": 0.7, "lon_deg": 23.5, "lander": "moon-lander", "blast": {"exit_width_m": 0, "nozzle_height_m": 1}}
 ]

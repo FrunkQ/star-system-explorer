@@ -21,7 +21,10 @@ fn wet(water: f64, air: f64) -> SystemSpec {
         gravity_m_s2: 9.82,
         radius_m: 6.371e6,
         water_kg: water,
-        air_kg: air,
+        albedo: 0.3,
+        air: [("n2", 0.755), ("o2", 0.232), ("ar", 0.013)]
+            .map(|(g, x)| (g.to_string(), x * air))
+            .into(),
     }];
     s
 }

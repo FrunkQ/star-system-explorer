@@ -4,9 +4,10 @@
   derived values are read-only and open the kernel's explanation.
 -->
 <script lang="ts">
-  import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { untrack } from "svelte";
+  import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
-  import { Card, CardField, KnownTo, Stamp, opensFrom } from "../../../chart-grammar/src/index.ts";
+  import { Card, CardField, KnownTo, Stamp, ageWords, opensFrom, starsOf } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
   import Explain from "./Explain.svelte";
   import NameCard from "./NameCard.svelte";
@@ -18,6 +19,7 @@
   import type { BuildRecipe } from "../../../renderer/src/index.ts";
   import { stateWay, type PlayerSubject, type ShipState } from "../../../ui-contract/src/index.ts";
   import BodyPicture from "../../body/src/BodyPicture.svelte";
+  import { onTrue, readRoughWorld, trueRough, trueSurfaces } from "../../body/src/true-store.ts";
   import { STAR_CONTROLS, starLightOf } from "../../body/src/controls.ts";
   import { DEFAULT_VIEW, viewOptions } from "../../../ui-contract/src/index.ts";
   import Handles from "../../editing/src/Handles.svelte";
@@ -31,8 +33,27 @@
   // A ship chosen on the chart (TV5): what the kernel's `ships_at` says of it at the date shown, in words. Nothing
   // here works out where it is; the figures are the kernel's, said by the units engine.
   const shipNow = $derived(subject ? null : (ctx.ships?.()?.now.ships.find((x) => x.construct === ws.selection) ?? null));
+  /** One chosen that is between the stars, with no place in this system. */
+  const farShip = $derived(subject || shipNow ? null : (ctx.ships?.()?.now.elsewhere.find((x) => x.construct === ws.selection && x.near) ?? null));
   /** UR8: see it where it is, beside the world it circles. */
   const beside = $derived((shipNow?.near || shipNow?.aloft) && ctx.goBeside ? () => ctx.goBeside!(shipNow!.construct) : undefined);
+  // The world it is over is the next thing seen: its quick face is read while this card is open, as a world's own card
+  // reads its own (BodyPicture), so going beside the ship does not arrive over a plain grey ball.
+  // (A craft held by another says its carrier in `with` and the world in `near.with`; one bound for the star has no ground.)
+  const under = $derived.by(() => {
+    const at = beside ? (shipNow!.near?.with ?? shipNow!.with) : undefined;
+    return scene.subjects.some((x) => x.address === at && x.orbit && x.kind !== "star" && x.kind !== "belt") ? at! : null;
+  });
+  $effect(() => {
+    if (under) void readRoughWorld(untrack(() => ctx), untrack(() => scene.system), under);
+  });
+  let underSeen = $state(0);
+  $effect(() => (under ? onTrue(`${scene.system}|${under}`, () => underSeen++) : undefined));
+  const underReady = $derived.by(() => {
+    void underSeen;
+    const key = `${scene.system}|${under}`;
+    return trueRough.has(key) || typeof (trueSurfaces.get(key) ?? "") !== "string";
+  });
   const shipFacts = $derived.by(() => {
     const x = shipNow;
     if (!x) return [];
@@ -82,7 +103,10 @@
     const a = craftAt;
     if (!a) return void (craft = null);
     void ctx.session.scene(a.slice(0, a.lastIndexOf("/"))).then((r) => {
-      if (craftAt === a) craft = r.ok ? (r.scene.subjects.find((x) => x.address === a) ?? null) : null;
+      if (craftAt !== a) return;
+      // A read that failed says nothing of it: what is known of the same craft stays until the next one.
+      if (r.ok) craft = r.scene.subjects.find((x) => x.address === a) ?? null;
+      else if (craft?.address !== a) craft = null;
     });
   });
   // The model is opened afresh only when it is another design, or a station on a day it changed: each opening is a
@@ -211,7 +235,7 @@
     const r = await commitEdit(ctx.session, ws, { address: subject.address, field: e.field, value: e.value, display: p.display, before: { value: e.before, display: shownOf(f) } });
     switch (r.status) {
       case "applied":
-        note = `Inked at ${sayNumber(ws.now_yr / 1e9, 0, { decimals: 2 })} Gyr as event ${r.event_id.slice(0, 8)}`;
+        note = `Inked at ${ageWords(ws.now_yr, starsOf(scene))} as event ${r.event_id.slice(0, 8)}`;
         return null;
       case "pending":
         return "Sent to the GM to approve.";
@@ -322,6 +346,13 @@
       {#if params.prose && depth !== "curious" && rule.density === "full" && subject.prose && !through}<p class="prose">{subject.prose}</p>{/if}
       {#if note}<p class="note" aria-live="polite">{note}</p>{/if}
     </Card>
+  {:else if farShip}
+    <Card title={farShip.name || farShip.construct}>
+      <div data-ship-card={farShip.construct}>
+        <p class="prose">{farShip.words[0]?.toUpperCase()}{farShip.words.slice(1)}.</p>
+        {#if ctx.goBeside}<p><button type="button" class="names-open" onclick={() => ctx.goBeside!(farShip.construct)} data-go-beside>See it out there ›</button></p>{/if}
+      </div>
+    </Card>
   {:else if shipNow}
     <Card title={shipNow.name || shipNow.construct}>
       <div data-ship-card={shipNow.construct}>
@@ -340,7 +371,7 @@
             </dd>
           {/if}
         </dl>
-        {#if beside}<p><button type="button" class="names-open" onclick={beside} data-go-beside>{shipNow?.aloft ? "See it in the air" : "See it in orbit"} ›</button></p>{/if}
+        {#if beside}<p><button type="button" class="names-open" onclick={beside} data-go-beside data-world-read={underReady ? "" : undefined}>{shipNow?.aloft ? "See it in the air" : "See it in orbit"} ›</button></p>{/if}
         {#if craft}
           <div class="craft-rows">
           {#key craft.address}<StateRow session={ctx.session} construct={craft} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} now_s={ws.time?.now_s} tick={ws.revision} bind:standing={craftStanding} bind:design={craftDesign} />{/key}

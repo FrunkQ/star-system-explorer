@@ -1,7 +1,7 @@
 // A lit room behind a window: which of its walls each ray of sight meets, worked out per pixel, so a pane has depth and its
 // room slides past the frame as the eye moves, with no room built. (Two pairs of blind critics, 27 Dec 2026: windows read as
 // flat cream discs.) Rooms lie in a grid over the material's own metres; each is lit or dark, warm or cool, by its place.
-import { abs, clamp, cross, dot, float, floor, fract, length, max, min, mix, normalView, positionView, pow, step, uv, vec2, vec3, sin } from "three/tsl";
+import { abs, clamp, cross, dot, float, floor, fract, length, max, min, mix, normalViewGeometry, positionView, pow, smoothstep, step, tangentView, uv, vec2, vec3, sin } from "three/tsl";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -13,20 +13,30 @@ const DARK = 0.16;
 
 const hash = (cell: N, k: number): N => fract(sin(dot(cell, vec2(12.9898, 78.233)).add(k)).mul(43758.5453));
 
+/** 1 on a joint, 0 off it: joints one apart, each `wide` across, with an edge as soft as the `pixel` (both in shares of the gap). */
+const joint = (along: N, wide: number, pixel: N): N => {
+  const w = clamp(pixel, 1e-4, 0.5);
+  const off = float(0.5).sub(abs(fract(along).sub(0.5)));
+  return mix(smoothstep(w, w.negate(), off.sub(wide / 2)), float(wide), smoothstep(0.25, 0.5, w));
+};
+
 /** What a window sends out at this pixel, 0 to about 1 and its tint, for rooms `[wide, high, deep]` metres. */
 export function roomBehind([wide, high, deep]: readonly [number, number, number]): N {
   const at: N = uv();
   // The surface's own directions in the view, from how its place and its metres change across the screen.
   const [px, py]: [N, N] = [positionView.dFdx(), positionView.dFdy()];
   const [ux, uy]: [N, N] = [at.dFdx(), at.dFdy()];
-  const n: N = normalView;
+  const n: N = normalViewGeometry;
   const [a, b]: [N, N] = [cross(py, n), cross(n, px)];
-  // Of a length, whatever the drawing's units: only their direction is wanted.
-  const [t, s]: [N, N] = [a.mul(ux.x).add(b.mul(uy.x)), a.mul(ux.y).add(b.mul(uy.y))];
-  const big = max(length(t), length(s)).max(1e-20);
+  // Close up, a pixel's step is so small beside the distance that rounding makes these tremble, and every joint in the room
+  // with them: they say only which way round, and the pane's own tangent (`paneUVs`) says the direction.
+  const flat: N = tangentView.sub(n.mul(dot(n, tangentView))).normalize();
+  const t: N = flat.mul(dot(a.mul(ux.x).add(b.mul(uy.x)), flat).greaterThan(0).select(1, -1));
+  const up: N = cross(n, t);
+  const s: N = up.mul(dot(a.mul(ux.y).add(b.mul(uy.y)), up).greaterThan(0).select(1, -1));
   const eye: N = positionView.normalize();
   const inward = max(dot(eye, n).negate(), 0.08);
-  const way: N = vec2(dot(eye, t.div(big)), dot(eye, s.div(big)));
+  const way: N = vec2(dot(eye, t), dot(eye, s));
 
   const size = vec2(wide, high);
   const cell = floor(at.div(size));
@@ -43,9 +53,13 @@ export function roomBehind([wide, high, deep]: readonly [number, number, number]
   const lit = float(1).div(off.mul(off).mul(0.9).add(0.55));
   // On the back wall, lockers and a doorway; on the others, their joints.
   const [q, r] = [hit.x.div(wide), hit.y.div(high)];
-  const door = step(abs(q.sub(mix(float(0.3), float(0.7), hash(cell, 3)))), 0.13).mul(step(r, 0.74));
-  const locker = step(0.08, fract(q.mul(5))).mul(step(0.05, fract(r.mul(3)))).mul(0.3).add(0.7);
-  const rib = step(0.1, fract(on.div(0.45))).mul(0.25).add(0.75);
+  // How wide a pixel is on the glass, m; on a side wall it is stretched along the way in.
+  const px_m: N = max(max(length(vec2(ux.x, uy.x)), length(vec2(ux.y, uy.y))), 1e-5).mul(0.7);
+  const side: N = max(mix(abs(go.y), abs(go.x), step(far.x, far.y)), 1e-3);
+  const [qw, rw] = [px_m.div(wide), px_m.div(high)];
+  const door = smoothstep(qw, qw.negate(), abs(q.sub(mix(float(0.3), float(0.7), hash(cell, 3)))).sub(0.13)).mul(smoothstep(rw, rw.negate(), r.sub(0.74)));
+  const locker = float(1).sub(joint(q.mul(5), 0.08, qw.mul(5))).mul(float(1).sub(joint(r.mul(3), 0.05, rw.mul(3)))).mul(0.3).add(0.7);
+  const rib = float(1).sub(joint(on.div(0.45), 0.1, px_m.div(side).div(0.45))).mul(0.25).add(0.75);
   const wall = mix(rib, mix(locker, float(0.22), door), back);
   const seen = clamp(lit.mul(wall), 0.02, 1.3);
   // What is too small to look into shows its mean.

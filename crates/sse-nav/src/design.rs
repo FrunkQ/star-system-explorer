@@ -56,6 +56,9 @@ pub struct Design {
     /// What the descent sums ask of it when it is flown down as a lander.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lander: Option<crate::descent::Lander>,
+    /// A ground vehicle, and how it moves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vehicle: Option<Vehicle>,
     /// A ship of ships or a station of modules: member designs and mounts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compound: Option<Value>,
@@ -76,6 +79,26 @@ pub struct Design {
 
 fn format() -> String {
     FORMAT.into()
+}
+
+/// What makes a design a ground vehicle. How well it moves is never said
+/// here: that follows from its parts and the world it is on.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Vehicle {
+    pub moves: Moves,
+}
+
+/// How a vehicle moves, one choice for a design.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Moves {
+    /// Over the ground, on wheels or tracks.
+    Rolls,
+    /// Through an air: wings, blades or a gas bag.
+    FliesOnAir,
+    /// On its own engines' push, in air or none.
+    FliesOnThrust,
 }
 
 /// What a design is made from: exactly one.
@@ -295,5 +318,32 @@ impl Aboard {
         if self.fuel_shares.is_some() {
             s.fuel_shares = self.fuel_shares.clone();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn design(vehicle: Value) -> Result<Design, serde_json::Error> {
+        serde_json::from_value(serde_json::json!({
+            "id": "x", "name": "x", "class": "vehicle", "vehicle": vehicle,
+            "made": { "stated": { "name": "x", "dry_t": 1.0 } },
+        }))
+    }
+
+    /// How a vehicle moves is one choice, and none of them is assumed.
+    #[test]
+    fn a_vehicle_says_how_it_moves() {
+        for (word, moves) in [
+            ("rolls", Moves::Rolls),
+            ("flies_on_air", Moves::FliesOnAir),
+            ("flies_on_thrust", Moves::FliesOnThrust),
+        ] {
+            let d = design(serde_json::json!({ "moves": word })).unwrap();
+            assert_eq!(d.vehicle.map(|v| v.moves), Some(moves));
+        }
+        assert!(design(serde_json::json!({ "moves": "hovers" })).is_err());
+        assert!(design(serde_json::json!({})).is_err());
     }
 }

@@ -14,6 +14,7 @@ import type { InputSpec } from "./InputSpec";
 import type { JobSpec } from "./JobSpec";
 import type { OwnThing } from "./OwnThing";
 import type { ReferenceTile } from "./ReferenceTile";
+import type { RoleAudience } from "./RoleAudience";
 import type { SkyCone } from "./SkyCone";
 import type { StartFact } from "./StartFact";
 import type { SurfaceTile } from "./SurfaceTile";
@@ -155,7 +156,7 @@ at_s?: bigint, } | { "op": "draw", address: string, stream: string, counter: num
  * A draft `provides.other.observe` setup to build with instead of
  * the stack's (a preview before Apply). Nothing is recorded.
  */
-observe?: unknown, } | { "op": "atoms", ids?: Array<string>, } | { "op": "scan_toggle", address: string, audience: string, at_s: bigint, } | { "op": "grant", address: string, audience: string, view?: string, default?: boolean, at_s: bigint, } | { "op": "known_to", address: string, field?: string, at_s?: bigint, } | { "op": "set_known", address: string, audience: string, landmark: string | null, field?: string, scope?: unknown, from_s?: bigint, at_s: bigint, } | { "op": "undo_known", undo: string, at_s: bigint, } | { "op": "known_in", bounds: string, at_s?: bigint, } | { "op": "look_ahead", system: unknown, target_myr: number, settings?: unknown, } | { "op": "set_system_age", system: string, age_myr: number, composition?: string, } | { "op": "commit_look_ahead", branch: string, accept?: string, 
+observe?: unknown, } | { "op": "atoms", ids?: Array<string>, } | { "op": "scan_toggle", address: string, audience: string, at_s: bigint, } | { "op": "grant", address: string, audience: string, view?: string, default?: boolean, at_s: bigint, } | { "op": "known_to", address: string, field?: string, roles?: Array<RoleAudience>, at_s?: bigint, } | { "op": "set_known", address: string, audience: string, landmark: string | null, field?: string, scope?: unknown, from_s?: bigint, at_s: bigint, } | { "op": "undo_known", undo: string, at_s: bigint, } | { "op": "known_in", bounds: string, at_s?: bigint, } | { "op": "look_ahead", system: unknown, target_myr: number, settings?: unknown, } | { "op": "set_system_age", system: string, age_myr: number, composition?: string, } | { "op": "commit_look_ahead", branch: string, accept?: string, 
 /**
  * For `system_age`: `follow` (default) or `keep`, as `set_system_age`.
  */
@@ -439,7 +440,16 @@ deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number },
  * above the site): the answer then has `ride`, how far the craft
  * rocks and how hard it is jolted at each telemetry line.
  */
-rough?: { from_m: number; to_m: number; turbulence: number }[], } | { "op": "plan_ascent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, rocket: unknown, lat_deg: number, lon_deg: number, 
+rough?: { from_m: number; to_m: number; turbulence: number }[], 
+/**
+ * LB1: the ship's nozzles (each one's mouth and their number, how far
+ * from the middle they stand, their height above the feet) and its
+ * feet: the answer then has `blast`, what the landing does to open
+ * ground (a swept dish, a pit, the widest stone rolled away, how far
+ * the feet sink), or null where it leaves no mark (a deck, a liquid,
+ * no engine, not landed).
+ */
+blast?: { exit_width_m: number; engines?: number; engine_ring_m?: number; nozzle_height_m: number; feet?: { count: number; width_m: number; give_m: number } }, } | { "op": "plan_ascent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, rocket: unknown, lat_deg: number, lon_deg: number, 
 /**
  * The way it heads, degrees east of north (default 90, east).
  */
@@ -452,7 +462,62 @@ orbit_m?: number,
 /**
  * Height of the pad's table above the ground, m.
  */
-pad_height_m?: number, } | { "op": "survey_surface", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, tiles?: Array<SurfaceTile>, quick?: boolean, limit?: number, register?: boolean, 
+pad_height_m?: number, } | { "op": "plan_hop", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, 
+/**
+ * The craft, as `plan_descent` takes a lander: a template's id,
+ * `{ship}` on its own numbers, or the numbers themselves.
+ */
+craft: unknown, 
+/**
+ * The engines it leaves on, where they are not the ones it lands on.
+ */
+burn?: unknown, 
+/**
+ * The engines it lands on, lot by lot: each but the last hands over at its `to_m_s`.
+ */
+land?: unknown, 
+/**
+ * Least share of its full thrust an engine can be held to.
+ */
+least_thrust?: number, 
+/**
+ * Arms that take it at the end, in place of the ground there: `{rail_m, fitting_m, within_m}`.
+ */
+arms?: unknown, 
+/**
+ * Cargo added to what the craft weighs, kg (default none).
+ */
+cargo_kg?: number, 
+/**
+ * Propellant aboard now, kg (default the craft's own tanks full).
+ */
+propellant_kg?: number, 
+/**
+ * Where it stands.
+ */
+lat_deg: number, lon_deg: number, 
+/**
+ * Where it goes. Both left out: how far it could go.
+ */
+to_lat_deg?: number, to_lon_deg?: number, 
+/**
+ * Already flying, over the place it leaves from: a dropped booster on
+ * its way home (`altitude_m`, `level_m_s` toward the target,
+ * `vertical_m_s`, `pitch_deg`, `wait_s` before its engines light, and
+ * `takes_s` where it is to be there by a set time).
+ */
+start?: unknown, 
+/**
+ * Share of what is put in that is meant to be left at the end (default
+ * the pack's, a tenth).
+ */
+reserve?: number, 
+/**
+ * It comes back too, with this much cargo in it, kg (zero: empty). The
+ * trip back is flown on what the trip out leaves, and the reserve is
+ * meant to be left at the end of both.
+ */
+back_cargo_kg?: number, } | { "op": "survey_surface", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, tiles?: Array<SurfaceTile>, quick?: boolean, limit?: number, register?: boolean, 
 /**
  * The climate (its zones, winds and warmth) as it is at another date
  * of its star's life; the four are `read_living_cover`'s. The ground
@@ -479,7 +544,7 @@ id?: string, withdraw?: boolean, writer?: string, reason?: string,
 /**
  * The import or pack it comes from, for "Why?".
  */
-source?: string, at_s: bigint, } | { "op": "designs", at_s?: bigint, history?: boolean, } | { "op": "set_light", parent: string, id: string, kind?: string, name?: string, flux_lm: number, beam_deg?: number, colour_k?: number, spread_m?: number, at: { lat_deg: number, lon_deg: number, up_m?: number } | { x_m: number, y_m: number, z_m: number }, aim?: { az_deg: number, el_deg: number }, on?: boolean, audience?: unknown, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "lights_in", bounds?: string, at_s?: bigint, audience?: string, history?: boolean, } | { "op": "set_groundwork", world: string, id: string, shape?: { line: [number, number][], half_width_m: number, side_m: number, change: { by_m: number } | { to_m: number[] }, only?: "dig" | "fill", freeboard_m?: number }, name?: string, made_by?: string, kind?: string, natural?: string, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "groundworks_on", world: string, at_s?: bigint, audience?: string, } | { "op": "set_tech", holder: string, level?: bigint, gain?: Array<string>, lose?: Array<string>, writer?: string, reason?: string, at_s: bigint, } | { "op": "tech_of", holder: string, at_s?: bigint, } | { "op": "tech_reading", holder: string, parts: unknown[], at_s?: bigint, } | { "op": "check_part", part: unknown, 
+source?: string, at_s: bigint, } | { "op": "designs", at_s?: bigint, history?: boolean, } | { "op": "set_light", parent: string, id: string, kind?: string, name?: string, flux_lm: number, beam_deg?: number, colour_k?: number, spread_m?: number, at: { lat_deg: number, lon_deg: number, up_m?: number } | { x_m: number, y_m: number, z_m: number }, aim?: { az_deg: number, el_deg: number }, on?: boolean, audience?: unknown, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "lights_in", bounds?: string, at_s?: bigint, audience?: string, history?: boolean, } | { "op": "set_groundwork", world: string, id: string, shape?: { line: [number, number][], half_width_m: number, side_m: number, change: { by_m: number } | { to_m: number[] }, only?: "dig" | "fill", freeboard_m?: number, spots?: boolean, sweeps?: { stone_m: number, out_m: number, bared_m: number }, under?: { high_m: number, open?: boolean }, ruts_m?: number }, name?: string, made_by?: string, kind?: string, made_for?: string | null, natural?: string, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "groundworks_on", world: string, at_s?: bigint, audience?: string, } | { "op": "set_tech", holder: string, level?: bigint, gain?: Array<string>, lose?: Array<string>, writer?: string, reason?: string, at_s: bigint, } | { "op": "tech_of", holder: string, at_s?: bigint, } | { "op": "tech_reading", holder: string, parts: unknown[], at_s?: bigint, } | { "op": "check_part", part: unknown, 
 /**
  * The year to read it at (else the part's own).
  */
@@ -489,7 +554,20 @@ year?: bigint, } | { "op": "check_set", pack: unknown, } | { "op": "disclosures"
  * `{emissivity, two_sided}`). Given, the answer's `radiators` sizes
  * each temperature's panels through `sse.ship.radiator_area`.
  */
-radiator?: unknown, } | { "op": "ship_sums", ship?: unknown, build?: unknown, year?: number, shell_m2?: number, waste_per_jet?: number, legs?: { dv_m_s: number, cargo_t?: number }[], refuel?: boolean, reserve?: number, 
+radiator?: unknown, } | { "op": "fleet_plan", 
+/**
+ * The ships, by kind: weights in tonnes, pushes and exhaust in km/s.
+ */
+fleets: unknown[], 
+/**
+ * The tanks in orbit and their tankers; absent, ships are filled where they stand.
+ */
+stores?: unknown, 
+/**
+ * MS4: also answer `days`: every tanker flight and every ship's
+ * filling with its store and day, and what each store lost.
+ */
+days?: boolean, } | { "op": "ship_sums", ship?: unknown, build?: unknown, year?: number, shell_m2?: number, waste_per_jet?: number, legs?: { dv_m_s: number, cargo_t?: number }[], refuel?: boolean, reserve?: number, 
 /**
  * One engine's thrust, N: with `legs`, the answer gives each
  * engine's thrust-to-weight at the start of the first leg.
@@ -729,7 +807,12 @@ route_audience?: unknown,
 /**
  * The routes' "Known to" rung (as `set_link`'s `tier`).
  */
-route_tier?: string, at_s: bigint, } | { "op": "roll_profile", program: string, body: string, reroll: boolean, apply: boolean, at_s: bigint, } | { "op": "export_sector", scope: string, format: string, sheet?: string, at_s: bigint, } | { "op": "sector_map", scope: string, sheet?: string, at_s: bigint, } | { "op": "home_galaxy", route?: boolean, } | { "op": "set_home", halo?: string, entry?: [number, number, number], } | { "op": "star_slot", system: string, } | { "op": "set_star_slot", system: string, star?: string, } | { "op": "site_history", system: string, from_myr?: number, to_myr?: number, } | { "op": "read_galaxy_events", from_myr: number, to_myr: number, centre_pc?: [number, number, number], radius_pc?: number, limit?: bigint, kinds?: Array<string>, } | { "op": "place_chain", address: string, at_s?: bigint, lat_deg?: number, lon_deg?: number, } | { "op": "halo_cell", cell?: [bigint, bigint, bigint], min_mass_msun?: number, limit?: number, } | { "op": "read_cell_events", cell?: [bigint, bigint, bigint], from_myr: number, to_myr: number, min_mass_msun?: number, galaxies?: number, limit?: bigint, kinds?: Array<string>, } | { "op": "matter_budget", cell?: [bigint, bigint, bigint], } | { "op": "star_cell", cell?: [bigint, bigint, bigint], t_myr?: number, } | { "op": "local_stars", centre?: string, position_pc?: [number, number, number], radius_pc?: number, t_myr?: number, systems?: Array<string>, limit?: number, } | { "op": "sky_from_here", observer?: string, position_pc?: [number, number, number], t_myr?: number, limit_mag?: number, band?: string, bands?: Array<string>, cone?: SkyCone, 
+route_tier?: string, at_s: bigint, } | { "op": "roll_profile", program: string, body: string, reroll: boolean, apply: boolean, at_s: bigint, } | { "op": "export_sector", scope: string, format: string, sheet?: string, at_s: bigint, } | { "op": "sector_map", scope: string, sheet?: string, at_s: bigint, } | { "op": "home_galaxy", route?: boolean, } | { "op": "set_home", halo?: string, entry?: [number, number, number], } | { "op": "star_slot", system: string, } | { "op": "set_star_slot", system: string, star?: string, } | { "op": "site_history", system: string, from_myr?: number, to_myr?: number, } | { "op": "read_galaxy_events", from_myr: number, to_myr: number, centre_pc?: [number, number, number], radius_pc?: number, limit?: bigint, kinds?: Array<string>, } | { "op": "place_chain", address: string, at_s?: bigint, lat_deg?: number, lon_deg?: number, } | { "op": "halo_cell", cell?: [bigint, bigint, bigint], min_mass_msun?: number, limit?: number, } | { "op": "read_cell_events", cell?: [bigint, bigint, bigint], from_myr: number, to_myr: number, min_mass_msun?: number, galaxies?: number, limit?: bigint, kinds?: Array<string>, } | { "op": "matter_budget", cell?: [bigint, bigint, bigint], } | { "op": "star_cell", cell?: [bigint, bigint, bigint], t_myr?: number, 
+/**
+ * Also the campaign's own systems that have a place among the
+ * stars, wherever they are: `own: [{system, name, star, xyz_pc}]`.
+ */
+own?: boolean, } | { "op": "local_stars", centre?: string, position_pc?: [number, number, number], radius_pc?: number, t_myr?: number, systems?: Array<string>, limit?: number, } | { "op": "sky_from_here", observer?: string, position_pc?: [number, number, number], t_myr?: number, limit_mag?: number, band?: string, bands?: Array<string>, cone?: SkyCone, 
 /**
  * Most stars listed, brightest first (default 20,000, the phone
  * tier of ruling 12; desktops ask 200,000). A cut list says

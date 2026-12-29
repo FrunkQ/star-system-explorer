@@ -88,3 +88,44 @@ Alex, 13:23: "you can show ships in situ now". A postcard taken beside a craft (
 Checked: `card-secrets.test.ts`, `card-ships.test.ts`, `ship-names.test.ts`, and `ship-postcard.e2e.mjs` in True (on the PC's list).
 
 **How the two turn** (Alex, 27 Dec, 16:23, with two clips: "is how the hail mary and blip a rotate - beside one another"). Side by side on one line, like two wheels on an axle: each turns about its own middle at the same rate, and the tube runs from the Hail Mary's crew section straight across, along the direction of the axle, to the Blip-A's rods. It is the better physics too: the middles both lie on the line they turn about, so neither ship pulls on the other and the tube carries no load. One design, `side-by-side`, holds both beats: `turning` with the tube let go, `joined` with it back. The docked pair keeps only its docked look, and the set "The two ships, let go" is gone: two ships strung out along an orbit do not share an axle. The clips are the film's, so nothing from them is kept in the repo.
+
+## Joining and parting, 28 Dec 2026 (pack 0.2.2)
+
+Two more cards, thirteen in all: "The Blip-A comes over" (beat 5), taken on the way in with the last of the gap closing, and "Each for home" (beat 11), taken some minutes after the springs have pushed them off. Both are the app's own Attach and Let go.
+
+The closing scene was tried here on a course of its own; the cards came next, once the stars had their real places.
+
+## Flown between the real stars, 28 Dec 2026 (pack 0.2.3)
+
+Three more cards, sixteen in all, on the voyage planner's own legs ([VS3](VS3-real-stars-as-voyage-ends.md), [BS1](BS1-beside-between-the-stars.md)): nothing about where she is or how fast she goes is written by hand.
+
+- **"Between the Sun and Tau Ceti"** (beat 2): half way, 99.5 per cent of light's speed. 13.1 years at home, 3.9 aboard.
+- **"The beetles go home"** (beat 12, Alex's closing shot): homeward from Tau Ceti, her engines shut off after 554 days by home's clocks, at 0.92. The four are pushed off at 0.03 m/s and light their engines 640 s later. The planner takes each on to the Sun in 11.1 years, 687 days aboard. At 500 g they are out of sight in a second, so the card is the very second they light.
+- **"For 40 Eridani"**: 554 days to stop, then the turn and the burn. 13.3 years by home's clocks and 5.2 aboard, the stop included.
+
+Why 0.92: the later she turns back, the more fuel stopping costs. From there she still reaches 40 Eridani at a peak of 97.7 per cent.
+
+Both closing cards are in infrared, because Astrophage shines there. By eye the engines are dark.
+
+**A sent leg's words** named the systems at its ends ("from Tau Ceti to The Solar System"). They are left out now, as the addresses were (`card-ships.ts`).
+
+**Two faults of 0.2.1, mended for every card.** Neither showed in a test, because each opened its card in the system the ships already stood in.
+
+- A pack's ship card never drew live anywhere else: its ships were laid at addresses made from the card's id, and a pack's id has dots, which an address may not. The id is now made a slug first (`layShips`).
+- A card whose system the viewer has too (the Solar System) looked for its ship in the viewer's own. A card that brings its ships is now always drawn from what it brings (`still.ts`): a campaign may have a Hail Mary of its own at the same address, in orbit. A card's facts are read at the card's own date (`card-ships.ts`), not at the campaign's now: four beetles let go in the story's future were kept as still held, and drew at their berths on her hull.
+
+A craft let go of one that stays off the card no longer names that one.
+
+Checked: `card-ships.test.ts`; `pack-systems.e2e.mjs` opens "Turning together" and "The beetles go home" in a campaign that has its own Hail Mary over Adrian, and counts four lit engines.
+
+**Whose figures:** since VS4 the Shipyard's own figures say that these ships burn for days, and what push each is built for, so the card script sets one figure only: nothing is kept in reserve. The three flown cards came out the same when made again with them (28 Dec 2026).
+
+## A story says how long has passed (0.2.4, 28 Dec 2026)
+
+Alex: "and yeah... an x-years later...". The cards at Tau Ceti were dated 26 years before she left Earth, each system's cards being taken at the pack's own present. The script now moves the campaign's clock to each card's date first (`ON`), counted from where her own flight legs end, and all but the first three were taken again.
+
+- **A set that tells a story** says so (`story: true`, any pack's), and the wall and the opened card then say how long after the one before each card is. It is read from the cards' dates (`laterThan`, `postcard-sets.ts`), never written by hand; less than an hour is not said.
+- **The light**: the ships' cards at Tau Ceti stand round one point of Adrian's year, so the pictures are framed as they were. The number of days there is ours.
+- **The beetle's card** moved to the start, where it is taken: over Earth, before she leaves.
+- **Taken again on the new air** (28 Dec): every card, on the build that ages worlds' air and seas. Adrian is still green with dark red streaks, in a new pattern; Erid, both systems and the three flown cards look as they did, and her flights take as long. A card names the pack's version, so all sixteen now say 0.2.4.
+- What a star's age means on the time bar is another thread's ("Label star age on the time bar").

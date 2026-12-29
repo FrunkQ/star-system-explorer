@@ -164,7 +164,7 @@ export function paneUVs(g: BufferGeometry): BufferGeometry {
   for (let f = 0; f + 2 < (g.index?.count ?? n); f += 3) for (const k of [1, 2]) head[top(at(f + k))] = top(at(f));
   const panes = new Map<number, number[]>();
   for (let i = 0; i < n; i++) panes.set(top(i), [...(panes.get(top(i)) ?? []), i]);
-  const uv = new Float32Array(2 * n);
+  const [uv, along] = [new Float32Array(2 * n), new Float32Array(4 * n)];
   let room = 0;
   for (const mine of panes.values()) {
     const way = new Vector3();
@@ -178,9 +178,12 @@ export function paneUVs(g: BufferGeometry): BufferGeometry {
       const from = (room + 0.5) * ROOM_M - (wide * k > ROOM_M ? ROOM_M / 2 : (wide * k) / 2);
       mine.forEach((i, m) => (uv[2 * i + c] = from + (all[m]! - lo) * k));
     });
+    for (const i of mine) (along[4 * i + axes[0]!] = 1), (along[4 * i + 3] = 1);
     room++;
   }
   g.setAttribute("uv", new BufferAttribute(uv, 2));
+  // Which way its rooms run, which no pixel can tell finely enough from its neighbours.
+  g.setAttribute("tangent", new BufferAttribute(along, 4));
   g.userData.metres = true;
   return g;
 }
@@ -429,8 +432,8 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
     add(ribs, "dark");
     return out;
   }
-  if (s.look === "outline") {
-    // Drawn as its outline says, whatever kind of part it is (a round tank, a drive that is a ball).
+  if (s.look === "outline" || s.look === "wheel") {
+    // Drawn as its outline says, whatever kind of part it is (a round tank, a drive that is a ball, a wheel, which is no leg).
     const prof = s.profile && s.profile.length > 1 ? s.profile : ([[0, 1], [1, 1]] as [number, number][]);
     add(lathe([V2(0, -L / 2), ...prof.map(([a, r]) => V2(r * R, -L / 2 + a * L)), V2(0, L / 2)], seg), q.part.kind === "tank" ? "tanks" : "hull");
     return out;

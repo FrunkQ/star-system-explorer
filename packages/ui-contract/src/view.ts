@@ -169,6 +169,9 @@ export interface Workspace {
   /** The sensor panel asks the Workshop's Sensors maker (CB3) to open on a new blend started from a lens (`from`), or on
    * a blend of the viewer's own to edit; each ask is new (`n`). Null or absent: the maker opens on its own list. */
   blendAsk?: { from: string; edit: boolean; n: number } | null;
+  /** OS1: open the Ship builder on one of the campaign's own designs, as just kept (Orac's Accept); each ask is new (`n`).
+   * The builder takes it once and clears it. Null or absent: it opens on its own list. */
+  yardAsk?: { design: string; n: number } | null;
   /** FC1: what the view in front says about framing the selection (its ladder's steps and the one in view), for the
    * strip on the place line; null or absent where the view has no framing. */
   framing?: import("./framing.ts").Framing | null;
@@ -269,8 +272,18 @@ export interface ViewContext {
   styles?: StylesHost;
   /** V3 gap 23: hand a subject to Minerva, the storyteller, to describe from what one audience knows (absent where she cannot run). */
   describe?(address: string): void;
+  /** OS1: open Orac with a request written in, for the GM to finish and send (absent where he cannot run). */
+  askOrac?(request: string): void;
+  /** Open a page of Help. */
+  openHelp?(page: import("./screen-commands.ts").HelpPage): void;
   /** A view adopted systems into the campaign (e.g. "Grow a system here"): the shell puts them on its list so they open like any other. */
   adopted?(systems: readonly { system: string; title: string }[], note: string, state_hash: string): void;
+  /** MS2: try a figure of the scenario in front, or put it back (the `scenario_set` and `scenario_reset` commands). */
+  openScenario?(scenario: string): void;
+  setScenario?(figure: string, value: number): void;
+  resetScenario?(figure?: string): void;
+  /** MS4: put the scenario in front on the map, or take it off (the `scenario_fly` and `scenario_unfly` commands); why not, in words. */
+  flyScenario?(on: boolean): Promise<string | void>;
   /** CT1: run a flow fresh for the world on the bench (the `run_flow` screen command). It changes nothing. */
   runFlow?(flow: string): void;
   /** Go to the Edit desk, staying on the screen in front (the `desk` command), where what a view shows can be changed. */
@@ -299,8 +312,9 @@ export interface ViewContext {
   /**
    * Ships on the chart (TV5): every ship in the system shown, at the date shown (kernel `ships_at`, read by the shell
    * as the clock moves), and the tracks asked for so far (kernel `flight_track`), by construct. Null: none to draw.
+   * `next`: the same a second later, read while a craft of the campaign's own is under way, so that its engines' push shows between whole seconds.
    */
-  ships?(): { now: import("./ships.ts").ShipsAt; at_s: number; tracks: ReadonlyMap<string, import("./ships.ts").Track>; figures?: import("./flight-hud.ts").FlightFiguresRead | null; lightTo?: (construct: string, to: string | null) => void } | null;
+  ships?(): { now: import("./ships.ts").ShipsAt; next?: import("./ships.ts").ShipsAt | null; at_s: number; tracks: ReadonlyMap<string, import("./ships.ts").Track>; figures?: import("./flight-hud.ts").FlightFiguresRead | null; lightTo?: (construct: string, to: string | null) => void } | null;
 }
 
 /** What a shell offers views about style documents. Presentation only: kept on the device, never in the universe. */

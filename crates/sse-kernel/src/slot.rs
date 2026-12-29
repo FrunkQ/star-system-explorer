@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 
 /// On the system: the star address of its slot.
 pub const STAR_SLOT: &str = "system.star_slot";
-/// On the system: how it was found ("map", "fit" or "gm").
+/// On the system: how it was found ("measured", "map", "fit" or "gm").
 pub const STAR_SLOT_BY: &str = "system.star_slot_by";
 /// On the system: the slot meets every tolerance (or the GM chose it).
 pub const STAR_SLOT_FITS: &str = "system.star_slot_fits";
@@ -50,10 +50,12 @@ fn is_star(r: &BTreeMap<String, Value>) -> bool {
     r.contains_key("star.effective_temperature") && r.contains_key("body.mass")
 }
 
-/// Read a system's authored star from the facts: the primary is the star
-/// with no host (the heaviest if several), companions are its other stars.
-pub(crate) fn authored(state: &State, system: &Address) -> Authored {
-    let mut stars: Vec<(&Address, &BTreeMap<String, Value>)> = state
+type Row<'a> = (&'a Address, &'a BTreeMap<String, Value>);
+
+/// A system's own stars: the primary first (the star with no host, the
+/// heaviest if several), then its companions.
+fn stars_of<'a>(state: &'a State, system: &Address) -> Vec<Row<'a>> {
+    let mut stars: Vec<Row> = state
         .facts
         .iter()
         .filter(|(a, r)| system.contains(a) && is_star(r))
@@ -66,6 +68,18 @@ pub(crate) fn authored(state: &State, system: &Address) -> Authored {
             .then(mass(b.1).total_cmp(&mass(a.1)))
             .then(a.0.cmp(b.0))
     });
+    stars
+}
+
+/// A system's primary star and its facts.
+pub(crate) fn primary<'a>(state: &'a State, system: &Address) -> Option<Row<'a>> {
+    stars_of(state, system).into_iter().next()
+}
+
+/// Read a system's authored star from the facts.
+pub(crate) fn authored(state: &State, system: &Address) -> Authored {
+    let stars = stars_of(state, system);
+    let mass = |r: &BTreeMap<String, Value>| r.get("body.mass").and_then(as_f64).unwrap_or(0.0);
     let row = state.facts.get(system);
     let age_gyr = row
         .and_then(|r| r.get("system.age"))

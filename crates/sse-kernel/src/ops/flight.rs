@@ -644,18 +644,22 @@ impl Kernel {
                     links.as_deref().unwrap_or(&[]),
                     only_links.unwrap_or(false),
                 )?;
-                let pins =
-                    cosmos::star_pins(&u.chronicle.state_at(UniverseTime::seconds(i64::MAX)))?;
+                let mut state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+                let pins = cosmos::star_pins(&state)?;
+                crate::withdraw::drop_withdrawn(&mut state.facts);
                 let elapsed = clock::elapsed_myr(&u.chronicle);
                 let (visited, surveyed) =
                     (visited.unwrap_or_default(), surveyed.unwrap_or_default());
                 let known_fuel = known_fuel.unwrap_or_default();
                 let sensed_fuel = sensed_fuel.unwrap_or_default();
                 let voyage = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
+                    let stands = sightings::stands(st, &state, &u.root, now, now + elapsed)
+                        .map_err(|e| err("bad_place", e))?;
                     voyage::plan_voyage(
                         st,
                         now + elapsed,
                         &pins,
+                        &stands,
                         voyage::Ask {
                             from: &from,
                             drift: drift.map(|d| (d, st.cell_at(d.at_pc, now + elapsed))),

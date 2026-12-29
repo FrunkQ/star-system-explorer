@@ -67,6 +67,98 @@ fn a_landed_craft_says_where_it_stands_and_a_wreck_what_wrecked_it() {
 }
 
 #[test]
+fn what_stands_on_an_imported_moon_is_placed_there() {
+    // An SSE3 save's moon has an address of its own that names no planet.
+    let mut k = kernel();
+    let r = send(
+        &mut k,
+        json!({"op":"adopt","import_v3":include_str!("../../../tests/fixtures/v3/synthetic-sol.json")}),
+    );
+    assert_eq!(r["type"], "adopted", "{r}");
+    let sys = "u:kestrel/sys:@sn-sol";
+    let moon = format!("{sys}/body:@moon");
+    let c = send(
+        &mut k,
+        json!({"op":"create","template":"freighter","under":moon,"name":"Carrier","at_s":0}),
+    );
+    let c = c["address"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{c}"))
+        .to_string();
+    let r = send(
+        &mut k,
+        json!({"op":"log_flight","construct":c,"at_s":100,"piece":{"from_s":100,"mark":"authored",
+            "state":{"kind":"landed","body":moon,"lat_deg":0.0,"lon_deg":0.0}}}),
+    );
+    assert_eq!(r["type"], "flight_logged", "{r}");
+    let r = send(&mut k, json!({"op":"ships_at","at_s":200,"system":sys}));
+    let s = r["ships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["construct"] == c.as_str())
+        .unwrap_or_else(|| panic!("it is listed as elsewhere: {r}"));
+    assert_eq!(s["with"], moon.as_str());
+    assert!(s["stood_in"].is_null(), "at the moon, not its planet: {s}");
+    assert!(s["ground"].is_object() && s["r_m"].is_array(), "{s}");
+}
+
+#[test]
+fn a_driven_vehicle_is_along_its_way_and_then_where_it_stopped() {
+    let mut k = kernel();
+    let c = send(
+        &mut k,
+        json!({"op":"create","template":"freighter","under":"u:kestrel/sys:0","name":"Buggy","at_s":0}),
+    );
+    let c = c["address"].as_str().unwrap().to_string();
+    let log = |k: &mut crate::Kernel, from: i64, state: serde_json::Value| {
+        send(
+            k,
+            json!({"op":"log_flight","construct":c,"at_s":from,"piece":{"from_s":from,"mark":"authored","state":state}}),
+        )
+    };
+    // Put down and driven off in the same second: the drive is what counts.
+    let r = log(
+        &mut k,
+        100,
+        json!({"kind":"landed","body":"Mars","lat_deg":0.0,"lon_deg":0.0,"faces_deg":90.0}),
+    );
+    assert_eq!(r["type"], "flight_logged", "{r}");
+    let r = log(
+        &mut k,
+        100,
+        json!({"kind":"landed","body":"Mars","lat_deg":0.01,"lon_deg":0.0,"faces_deg":0.0,"drove":[[0.0,0.0,0.0],[600.0,0.01,0.0]],"drove_mj":0.06}),
+    );
+    assert_eq!(r["type"], "flight_logged", "{r}");
+    let at = |k: &mut crate::Kernel, t: i64| {
+        send(k, json!({"op":"ships_at","at_s":t,"fixture":"sol"}))["ships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["construct"] == c.as_str())
+            .cloned()
+            .expect("it is there")["ground"]
+            .clone()
+    };
+    let half = at(&mut k, 400);
+    assert_eq!(half["driving"], true, "{half}");
+    assert!(
+        (half["lat_deg"].as_f64().unwrap() - 0.005).abs() < 1e-9,
+        "{half}"
+    );
+    assert_eq!(
+        at(&mut k, 800),
+        json!({"lat_deg":0.01,"lon_deg":0.0,"faces_deg":0.0})
+    );
+    let r = log(
+        &mut k,
+        900,
+        json!({"kind":"landed","body":"Mars","lat_deg":0.0,"lon_deg":0.0,"drove":[[0.0,0.0,0.0]]}),
+    );
+    assert_eq!(r["type"], "error", "one point is no drive: {r}");
+}
+
+#[test]
 fn something_afloat_keeps_its_level_and_goes_round_with_the_wind() {
     let mut k = kernel();
     let c = send(

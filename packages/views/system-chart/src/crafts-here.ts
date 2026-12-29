@@ -1,6 +1,6 @@
 // The campaign's own craft in orbit, each with what it is built as, for the True picture to draw beside its world (UR8).
 // Where each is comes from the kernel (`ships_at` `near`); its build from the design kept with it or the one it names.
-import { buildOf, changeProgress, craftStateOf, designById, designRefOf, DESIGN_FIELD, facesHere, factOf, STATE_FIELD, readPartsFile, readShipsFile, type Json, type PlayerSubject, type ShipsAt, type ShipState, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { buildOf, changeProgress, craftStateOf, designById, designRefOf, DESIGN_FIELD, facesHere, factOf, STATE_FIELD, readPartsFile, readShipsFile, type Json, type PlayerSubject, type ShipsAt, type ShipState, type ViewSession, constant } from "../../../ui-contract/src/index.ts";
 import { faceWorn, type FaceWear, readLooks, placeBuild, spaceModel, turnsSummed, withFloors, type BuildRecipe, type Looks, type SkinSpec, type SpaceModel, asDesigned, everyPart } from "../../../renderer/src/index.ts";
 import type { CraftHere } from "../../system-3d/src/index.ts";
 
@@ -28,16 +28,38 @@ export class CraftModels {
   /** When the next change of state under way among those last read ends, seconds from the present: they are read again then. */
   due_s = Infinity;
 
-  /** The craft in orbit or under way at the date shown, their builds still to come. */
-  static placed(now: ShipsAt | null): CraftHere[] {
+  /** The craft in orbit or under way at the date shown, their builds still to come. `next`: the same a moment later, which says how each under way moves until then. */
+  static placed(now: ShipsAt | null, next: ShipsAt | null = null): CraftHere[] {
+    const here = CraftModels.#placed(now);
+    const after_s = now && next ? next.at_s - now.at_s : 0;
+    if (!(after_s > 0)) return here;
+    const later = new Map(CraftModels.#placed(next).map((c) => [c.id, c]));
+    return here.map((c) => {
+      const t = later.get(c.id);
+      return t && t.with === c.with && (c.course || t.course) ? { ...c, then: { ...t.near, after_s } } : c;
+    });
+  }
+
+  static #placed(now: ShipsAt | null): CraftHere[] {
     // Those that hold others and those held come first, so that a crowded dock is drawn whole.
     const ships = now?.ships ?? [];
     const holds = new Set(ships.flatMap((s) => (s.held ? [s.held.on, s.construct] : [])));
-    return [...ships.filter((s) => holds.has(s.construct)), ...ships.filter((s) => !holds.has(s.construct))].flatMap((s) => {
+    return [...ships.filter((s) => holds.has(s.construct)), ...ships.filter((s) => !holds.has(s.construct))].flatMap((s): CraftHere[] => {
       const world = s.near?.with ?? s.with;
       if (!s.near || !world || s.source !== "record") return [];
       return [{ id: s.construct, name: s.name || s.construct, words: s.words, with: world, near: s.near, sun: [-s.r_m[0], -s.r_m[1], -s.r_m[2]] as [number, number, number], heading: s.heading, held: s.held, burn: s.broken ? undefined : s.burn, course: s.kind === "course", ...(s.broken ? { broken: s.broken } : {}), model: null }];
-    }).slice(0, CRAFTS_MOST);
+    }).concat(this.#between(now)).slice(0, CRAFTS_MOST);
+  }
+
+  /** Those between the stars, each by where it stands off the one beside it there. */
+  static #between(now: ShipsAt | null): CraftHere[] {
+    return (now?.elsewhere ?? []).flatMap((s): CraftHere[] => {
+      if (!s.near || !s.at_pc || !s.v_km_s || s.source !== "record") return [];
+      // They pass each other by the clocks aboard, which run slow by this much of the picture's.
+      const slow = Math.sqrt(1 - Math.min(1, (Math.hypot(...s.v_km_s) * 1000) / constant("c")) ** 2);
+      const [r, v] = [s.at_pc, s.v_km_s];
+      return [{ id: s.construct, name: s.name || s.construct, words: s.words, with: `between:${s.near.with}`, open: true, course: true, near: { r_m: s.near.r_m, v_m_s: s.near.v_m_s.map((x) => x * slow) as typeof r }, way: { r, v: Math.hypot(...v) > 0 ? v : [r[1], -r[0], r[2]] }, sun: [-r[0], -r[1], -r[2]], heading: s.heading, held: s.held, burn: s.burn, model: null }];
+    });
   }
 
   /** What each of these is built as and the state it stands in at `now_s` (seconds from the present); the chart's own

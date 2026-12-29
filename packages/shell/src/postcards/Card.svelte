@@ -8,7 +8,7 @@
   import { bodyControlsFor } from "../../../views/body/src/controls.ts";
   import { DEFAULT_VIEW, GLOBE_INSTRUMENT, frontView, type PostcardView } from "../../../ui-contract/src/index.ts";
   import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, someNames, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, postcardPng, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { dateWords, defaultCalendar, formatYears, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
+  import { dateWords, ageClock, dateFrom, defaultCalendar, fromPackCalendar, starsOf } from "../../../chart-grammar/src/index.ts";
   import { DIAL_CHOICES, DIAL_WORDS, RIDE_STOP_WORDS, ZOOM_DIALS, flightEvents, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, fromPresent, isTravelogue, routeEvents, stopCaption, travelFor, travelLine, withAlong, withDial, zoomFroms, type Approach, type ArriveBy, type RideEvent, type TravelDials } from "../../../ui-contract/src/index.ts";
   import { drawStill, stillBlocker } from "./still.ts";
   import Send from "./Send.svelte";
@@ -18,6 +18,7 @@
     ctx,
     scene,
     card,
+    later = null,
     stamp = null,
     visiting = false,
     reachable = true,
@@ -37,6 +38,8 @@
     ctx: ViewContext;
     scene: SystemScene;
     card: Postcard;
+    /** In a story, how long after the card before it this one is. */
+    later?: string | null;
     /** A kept picture for this card: the envelope's, or one kept on this device for a campaign postcard. */
     stamp?: string | null;
     /** Opened from outside: read-only, and the back says whose it is. */
@@ -192,8 +195,10 @@
     const w = about ? scene.subjects.find((s) => s.address === about)?.label : null;
     return b.scope === scene.system ? (w ? `${w}, ${scene.title}` : scene.title) : (w ?? card.name);
   });
-  // In this system, a date on its calendar; from elsewhere, the universe's own clock (its calendar is not ours).
-  const when = $derived(b.scope === scene.system ? dateWords(b.at_yr, calendar, true) : `${formatYears(b.at_yr)} on its system's clock`);
+  const said = (a: { words: string; since: string }) => `${a.words}, ${a.since}`;
+  // In this system, both clocks: a date on its calendar and the star's age. From elsewhere, only the age of its own star:
+  // its calendar is not ours.
+  const when = $derived(b.scope === scene.system ? `${dateWords(b.at_yr, calendar, true)}, ${dateFrom(calendar)}. ${said(ageClock(b.at_yr, starsOf(scene)))}` : said(ageClock(b.at_yr)));
   const view = $derived(b.view);
   // The lens by name where its band has several (LN1): "Infrared band (Thermal infrared)".
   const lensNamed = (v: ViewChoice | undefined) => {
@@ -258,6 +263,7 @@
     <div class="picture" bind:this={canvasHost}>
       {#if !drawn && stamp}<img class="stamp" src={stamp} alt="Kept picture of {card.name}" data-postcard-stamp />{/if}
     </div>
+    {#if later}<span class="later" data-postcard-later>{later}</span>{/if}
     {#if travelling}<span class="mark" data-postcard-travelogue title={travelLine(card.bookmark, nameOf)}>▶ {TRAVELOGUE_WORD}</span>{/if}
     {#if progress}<div class="refine" data-postcard-progress>{progress}</div>{/if}
     {#if why && !progress}<p class="why" data-postcard-why>{stamp && !drawn ? "Kept picture. " : ""}{why}</p>{/if}
@@ -294,7 +300,7 @@
       {#if card.message}<p class="message" data-postcard-message>{card.message.text}{#if card.message.from}<br /><span class="from">{card.message.from}</span>{/if}</p>{/if}
       <dl>
         <dt>Where</dt><dd>{where}</dd>
-        <dt>When</dt><dd>{when}</dd>
+        <dt>When</dt><dd>{when}{later ? `. ${later}` : ""}</dd>
         <dt>How</dt><dd>{how}{exposure ? `. ${exposure}` : ""}</dd>
         {#if credit}<dt>Who</dt><dd>{credit}</dd>{/if}
         {#if ongmonly || card.bookmark.gm_only}
@@ -521,6 +527,18 @@
   .visiting {
     font-weight: 600;
     margin: 0 0 8px;
+  }
+  .later {
+    position: absolute;
+    left: 14px;
+    bottom: 12px;
+    padding: 2px 8px;
+    font-family: var(--sse-font-display, var(--sse-font-body));
+    font-size: 20px;
+    font-style: italic;
+    background: rgba(0, 0, 0, 0.55);
+    color: #eee;
+    border-radius: 2px;
   }
   .mark {
     position: absolute;

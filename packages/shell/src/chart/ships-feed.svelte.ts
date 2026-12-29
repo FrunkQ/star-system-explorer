@@ -10,11 +10,13 @@ export type PackRead = (path: string) => Promise<Json | null>;
 
 /** Logs read around the date shown, either side: a flight starting or ending just off the ruler is ready to draw. */
 const ALIVE_MARGIN_S = 60 * constant("day");
+/** How long after the date shown a craft under way is read again, to move it between whole seconds: the shortest the kernel tells apart. */
+const NEXT_S = 1;
 /** Logs fetched per round, so a jump across decades does not ask for a thousand files at once. */
 const FETCH_ROUND = 48;
 
 // Dates here (the index's, the date shown) are seconds from the universe's present, as the flight door gives them.
-type IndexRow = { construct: string; path: string; from_s: number | null; to_s: number | null };
+type IndexRow = { construct: string; name?: string; path: string; from_s: number | null; to_s: number | null };
 type Want = { s: ViewSession; system: string; at_s: number; followed: string | null; ship?: unknown };
 
 /** Where each construct's light delay is measured to, kept on this device (ship flight design 9.1). */
@@ -36,6 +38,8 @@ export class ShipsFeed {
   }
 
   now = $state.raw<ShipsAt | null>(null);
+  /** The same `NEXT_S` later, while a craft of the campaign's own is on its way. */
+  next = $state.raw<ShipsAt | null>(null);
   at_s = $state(0);
   tracks = $state.raw<ReadonlyMap<string, Track>>(new Map());
   /** Why the history pack's flights are not drawn, when they cannot be. */
@@ -62,9 +66,14 @@ export class ShipsFeed {
   #held = 0;
   #holding = false;
 
+  /** What the history pack calls a craft in its logs; the id itself where it has none of that id. */
+  heldName(construct: string): string {
+    return this.#rows?.find((r) => r.construct === construct)?.name ?? construct;
+  }
+
   /** What the views read (ViewContext `ships`). */
-  view(): { now: ShipsAt; at_s: number; tracks: ReadonlyMap<string, Track>; figures: FlightFiguresRead | null; lightTo: (construct: string, to: string | null) => void } | null {
-    return this.now ? { now: this.now, at_s: this.at_s, tracks: this.tracks, figures: this.figures, lightTo: (c, to) => this.setLightTo(c, to) } : null;
+  view(): { now: ShipsAt; next: ShipsAt | null; at_s: number; tracks: ReadonlyMap<string, Track>; figures: FlightFiguresRead | null; lightTo: (construct: string, to: string | null) => void } | null {
+    return this.now ? { now: this.now, next: this.next, at_s: this.at_s, tracks: this.tracks, figures: this.figures, lightTo: (c, to) => this.setLightTo(c, to) } : null;
   }
 
   /** Measure a construct's light delay to `to`, or back to its home (null); kept on this device. */
@@ -110,12 +119,14 @@ export class ShipsFeed {
     if (!s.shipsAt || !system) {
       this.#system = "";
       this.now = null;
+      this.next = null;
       this.figures = null;
       return;
     }
     if (system !== this.#system) {
       this.#system = system;
       this.now = null;
+      this.next = null;
       this.tracks = new Map();
     }
     this.#holdFrom(s, system, held, at_s);
@@ -129,10 +140,12 @@ export class ShipsFeed {
     const w = this.#want;
     this.#want = null;
     this.#busy = true;
-    void w.s.shipsAt!({ at_s: w.at_s, system: w.system }).then((r) => {
+    void this.#readPair(w).then(([r, next]) => {
       this.#busy = false;
       if (w.system === this.#system && r.ok) {
+        // Both at once: a craft given one without the other would step back to going straight on.
         this.now = r.ships;
+        this.next = next;
         this.at_s = w.at_s;
         this.#askTracks(w, r.ships);
         // The Flight HUD's figures (TV6) for the followed ship, when it is one of the ships here and keeps a log of its own.
@@ -144,6 +157,14 @@ export class ShipsFeed {
       }
       this.#pump();
     });
+  }
+
+  /** Every ship at the date asked and, where one is on its way then, `NEXT_S` later. */
+  async #readPair(w: Want): Promise<[Awaited<ReturnType<NonNullable<ViewSession["shipsAt"]>>>, ShipsAt | null]> {
+    const r = await w.s.shipsAt!({ at_s: w.at_s, system: w.system });
+    if (!r.ok || !(r.ships.ships.some((x) => x.source === "record" && x.kind === "course" && x.near) || r.ships.elsewhere.some((x) => x.near))) return [r, null];
+    const n = await w.s.shipsAt!({ at_s: w.at_s + NEXT_S, system: w.system });
+    return [r, n.ok ? n.ships : null];
   }
 
   #askTracks(w: Want, now: ShipsAt): void {
@@ -168,6 +189,8 @@ export class ShipsFeed {
   /** Read the history pack's logs flying around the date and hold them, a round at a time. */
   #holdFrom(s: ViewSession, system: string, held: { key: string; read: PackRead } | null, at_s: number): void {
     if (!s.holdFlights) return;
+    // A read takes a moment, and the date may have moved on by the time it lands: what is needed next is for the date then.
+    const dateNow = () => (this.#asked?.system === system ? this.#asked.at_s : at_s);
     const key = held ? `${held.key}|${system}` : null;
     if (key !== this.#heldKey) {
       this.#heldKey = key;
@@ -192,7 +215,7 @@ export class ShipsFeed {
           return;
         }
         this.#rows = rows as IndexRow[];
-        this.#holdFrom(s, system, held, at_s);
+        this.#holdFrom(s, system, held, dateNow());
       });
       return;
     }
@@ -215,12 +238,13 @@ export class ShipsFeed {
       if (r.ok) this.#held = r.held;
       // Draw what arrived, and fetch the next round if the date still needs more. The ship followed stays followed:
       // dropping it let its track go whenever a later round of logs landed after it was chosen.
-      const w = this.#want ?? (this.now && this.#asked?.system === system ? this.#asked : null);
+      // Asked again also while the first answer is still on its way: that one was asked before these logs were held.
+      const w = this.#want ?? (this.#system === system && this.#asked?.system === system ? this.#asked : null);
       if (w) {
         this.#want = w;
         this.#pump();
       }
-      this.#holdFrom(s, system, held, at_s);
+      this.#holdFrom(s, system, held, dateNow());
     });
   }
 }

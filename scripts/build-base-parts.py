@@ -238,6 +238,30 @@ def axial(size, lines, length):
 # reaches out from the hull it is clipped to. Pose 0 is the shape as drawn. A wing (a panel, a radiator) folds about its
 # root line until it lies along the hull; a leg swings about its upper end until it lies up the hull. The angles are a
 # plain quarter and half turn: how a wing folds is the maker's choice, and any part may state another.
+# The splayed leg at its own size: how far down it reaches and how far out, metres.
+SPLAY = (4.0, 2.6)
+
+
+def splayed_form(L, reach):
+    """A braced landing leg in the look of the For All Mankind landers', with its hull side on the part's own edge. It clips to
+    any hull, so its struts end just inside that edge; theirs (forms_fam.py `leg`) are told how wide their own hull is drawn."""
+    sys.path.insert(0, str(ROOT / "scripts" / "for-all-mankind"))
+    from forms_fam import GOLD, OURS, form, hull, r3, rods
+    r, foot, knee, low = 0.035 * L, 0.17 * L, [r3(L * 0.45), 0, r3(reach * 0.6)], r3(L * 0.948)
+    f = form(L, 0.12, [
+        rods([[[r3(L * 0.97), 0, -0.1], knee, r], [knee, [r3(0.05 * L), 0, r3(reach)], r3(r * 0.75)]], r, **GOLD),
+        rods([[[low, r3(s * 0.1 * reach), -0.16 * L], knee, r3(r * 0.6)] for s in (1, -1)] + [[[r3(L * 0.95), r3(s * 0.24 * reach), -0.12], knee, r3(r * 0.4)] for s in (1, -1)], r3(r * 0.5), material="truss-metal"),
+        hull([(0, r3(foot * 0.72)), (r3(0.012 * L), r3(foot)), (r3(0.03 * L), r3(foot)), (r3(0.05 * L), r3(foot * 0.3)), (r3(0.075 * L), r3(r))], at=[0, 0, r3(reach)], material="paint-aluminium"),
+    ], None, OURS)
+    down = lambda at: [at[0], at[1], round(at[2] - reach / 2, 3)]
+    for b in f["bodies"]:
+        if "rods" in b:
+            b["rods"] = [[down(r[0]), down(r[1]), *r[2:]] for r in b["rods"]]
+        else:
+            b["at"] = down(b["at"])
+    return {**f, "size": {"length_m": L, "radius_m": reach / 2}}
+
+
 FOLDS = {"solar": "wing", "radiator": "wing", "legs": "leg"}
 
 
@@ -477,6 +501,17 @@ def generic_parts():
                 "points": axial(0.8, ["air", "people", "power"], 2.5) + hull_ports(0.8, ["air", "people", "power"], 2.5, 1.0, 4),
                 "shape": {"hint": "lathe", "length_m": 2.5, "radius_m": 1.0},
                 "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "authored"}})
+    # A crew wheel's own pieces (CW1): a drum its spokes stand out from, twelve ports round it so that two, three, four,
+    # six or twelve share it evenly, and a spoke with a port at its far end. The rooms at their ends are any habitat.
+    crew = ["air", "people", "power"]
+    out.append({"id": "wheel-hub", "name": "wheel hub, twelve ports", "kind": "node", "alone": False,
+                "figures": {"volume_m3": fig(round(PI * 2.5 * 2.5 * 4.0, 6), "m3", "geometry", "derived", why="length times radius squared")},
+                "points": axial(1.27, crew, 4.0) + hull_ports(1.27, crew, 4.0, 2.5, 12),
+                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.5}, "scale": vol()})
+    out.append({"id": "wheel-spoke", "name": "wheel spoke, a ladder way", "kind": "node", "alone": False,
+                "figures": {"volume_m3": fig(round(PI * 0.9 * 0.9 * 14.0, 6), "m3", "geometry", "derived", why="length times radius squared")},
+                "points": [axial(1.27, crew, 14.0)[1], {"id": "tip", "place": "port", "size_m": 1.27, "lines": crew, "at": [14.0, 0, 0], "facing": [1, 0, 0]}],
+                "shape": {"hint": "lathe", "length_m": 14.0, "radius_m": 0.9}, "scale": vol()})
     out.append({"id": "truss", "name": "truss or spine", "kind": "truss", "alone": False, "figures": {},
                 "points": axial(1.27, ["power", "propellant"], 10.0) + hull_ports(1.27, ["power", "propellant"], 10.0, 0.5, 4),
                 "shape": {"hint": "truss", "length_m": 10.0, "radius_m": 0.5},
@@ -647,6 +682,17 @@ def generic_parts():
                                            why="a quarter of the Apollo 11 lunar module's landing gear, 486.5 lb for four legs")},
                 "points": [{"id": "root", "place": "hull", "size_m": 0.8, "lines": [], "at": [4.0, 0, 0], "facing": [0, 0, -1]}],
                 "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 0.12},
+                "scale": {"law": "area", "stretch": True, "widen": True, "with_area": [], "src": "geometry"},
+                "to_read": ["strut size from the landed weight at the world's gravity"]})
+    # The braced leg the detailed landers wear, for any ship that stands on its tail: held near its top, its foot out to
+    # the side. Its length is how far down it reaches and twice its radius how far out (renderer landing-legs.ts).
+    out.append({"id": "splayed-leg", "name": "splayed landing leg", "kind": "legs", "alone": False,
+                "figures": {"reach_m": fig(SPLAY[1], "m", "geometry", "derived", why="how far out its foot stands from where it is held, at its own size"),
+                            "mass_kg": fig(round(486.5 * 0.45359237 / 4, 3), "kg", "nasa-tnd6850", check="unverified",
+                                           why="a quarter of the Apollo 11 lunar module's landing gear, 486.5 lb for four legs")},
+                "points": [{"id": "hang", "place": "hull", "size_m": 0.8, "lines": [], "at": [round(0.97 * SPLAY[0], 6), 0, round(-SPLAY[1] / 2, 6)], "facing": [0, 0, -1]}],
+                "shape": {"hint": "lathe", "length_m": SPLAY[0], "radius_m": SPLAY[1] / 2},
+                "form": splayed_form(*SPLAY),
                 "scale": {"law": "area", "stretch": True, "widen": True, "with_area": [], "src": "geometry"},
                 "to_read": ["strut size from the landed weight at the world's gravity"]})
     # Things that stand on the ground (GC2, GC3; Alex 19 Dec 2026: a landing pad is "just part of a modular based
@@ -1468,6 +1514,22 @@ def sensor_parts(kinds):
     return out
 
 
+# Ready-made crew wheels (CW1): the parts one is made of and what it starts as. The app lays it out
+# (packages/renderer/src/crew-wheel.ts) and the kernel works out its rate and mass; every figure here is a starting
+# value the person changes.
+WHEELS = [{"id": "crew-wheel", "name": "spinning crew wheel", "about": "a hub, spokes and crew rooms, turning for weight",
+           "hub": "wheel-hub", "spoke": "wheel-spoke", "pod": "habitat-4m", "link": "docking-port",
+           "pods": 4, "floor_m": 25.0, "pod_m": 8.0, "felt_g": 0.379,
+           "why": "Mars's weight 25 m out takes 3.7 turns a minute, inside the four that base-tech says people get used to"}]
+
+# Legs for a ship that stands on its tail (OS1; renderer landing-legs.ts): the lunar module's own proportions and load,
+# so a ship of any size gets the number, spread and length its weight and height ask for (fudge F-OS1-leg-rule).
+LEGS = {"part": "splayed-leg", "counts": [4, 6, 8], "clear_m": 0.5,
+        "spread": round(167.57 * 0.0254 * math.cos(math.pi / 4) / 7.04, 4),
+        "each_n": round(7327 * 1.625 / 4),
+        "why": "spread: the lunar module's footpads 167.57 in from its axis (NASA TN D-6850), so its edge between two pads is 0.43 of its 7.04 m height out; each_n: a quarter of Apollo 11's 7,327 kg at touchdown in the Moon's gravity (both from memory, unverified); clear_m: ours, the room under the engine"}
+
+
 def build():
     kinds = sensor_kinds()
     parts = real_parts() + generic_parts() + armour_parts() + open_lander_parts() + tech_parts() + sensor_parts(kinds)
@@ -1500,7 +1562,7 @@ def build():
         "provides": {
             "other": {
                 "about": "The parts palette (compound ships, CM13): every part in the one part format (packages/ui-contract/src/parts.ts). Real stages, engines, power sources, arrays, dishes and a bay with the figures they flew with and the year they first flew; generic primitives with geometry only. Physics names only (ruling 14A.5). Built by scripts/build-base-parts.py; do not edit by hand.",
-                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "room_styles": ROOM_STYLES, "weapon_target": WEAPON_TARGET, "jets": JETS, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
+                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "room_styles": ROOM_STYLES, "weapon_target": WEAPON_TARGET, "wheels": WHEELS, "legs": LEGS, "jets": JETS, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
                 "sensors": {"about": "Sensor kinds (SN1): one sse-sense instrument each; a part names its kind. A setting's pack adds its own (suites of several instruments, a range band) to the same list.", "kinds": kinds},
                 "sources": SOURCES,
                 "examples": EXAMPLES,

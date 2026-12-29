@@ -6,9 +6,12 @@
 // the relativistic rocket law worked backwards, its tank room, and each engine's thrust-to-weight. The broker's own choices (how hard she pushes at the
 // start, how long a tank may be) are pack data, said in words and in the fudge register. It never refuses: when the
 // sums run away it says why and offers ways out.
-import { readRow, sayNumber, type MatterReader, type NavShip, type BrokerRules, type Part, type PartsPalette, type Prefer, type ShipSums } from "../../ui-contract/src/index.ts";
+import { readRow, sayNumber, type MatterReader, type NavShip, type NavSystem, type BrokerRules, type Part, type PartsPalette, type Prefer, type ShipSums, type ViewSession } from "../../ui-contract/src/index.ts";
 import { isRoom } from "./room-pieces.ts";
 import type { BuildRecipe, BuiltPart } from "./ship-build.ts";
+
+/** The year parts are drawn from until someone says another. */
+export const PARTS_YEAR = 2026;
 
 /** The broker's job, from the sentence and the three choices. */
 export interface BrokerJob {
@@ -96,8 +99,10 @@ const byId = (palette: PartsPalette, id: string) => palette.parts.find((p) => p.
 const generic = (palette: PartsPalette, kind: Part["kind"]) => palette.parts.filter((p) => p.kind === kind && p.year === undefined && !p.advance && !p.shape.solids && !isRoom(p.shape)).sort((a, b) => a.shape.radius_m - b.shape.radius_m);
 
 /** The smallest of a kind's generic sizes that holds the room within the fineness, else the largest. */
-function sizeFor(palette: PartsPalette, kind: Part["kind"], m3: number, fineness: number): Part | undefined {
-  const all = generic(palette, kind);
+function sizeFor(palette: PartsPalette, kind: Part["kind"], m3: number, fineness: number, atLeast_m = 0): Part | undefined {
+  const every = generic(palette, kind);
+  const wide = every.filter((p) => p.shape.radius_m >= atLeast_m);
+  const all = wide.length ? wide : every;
   return all.find((p) => m3 / (Math.PI * p.shape.radius_m ** 2) <= fineness * 2 * p.shape.radius_m) ?? all.at(-1);
 }
 
@@ -144,7 +149,9 @@ export function brokerRecipe(job: BrokerJob, drive: BrokerDrive, size: BrokerSiz
     } else notes.push("No cargo pod or spine on the palette, so the cargo has no room drawn.");
   }
   // Tanks in a line, each no longer than the fineness allows.
-  const tank = sizeFor(palette, "tank", size.tank_m3, rules.tank_fineness);
+  // Two engines side by side need a stern wide enough to stand on, or they hang clear of a slim tank.
+  const apart = size.engines === 2 ? 1.1 * drive.part.shape.radius_m : 0;
+  const tank = sizeFor(palette, "tank", size.tank_m3, rules.tank_fineness, apart);
   if (tank && size.tank_m3 > 0) {
     const r = tank.shape.radius_m;
     const longest = rules.tank_fineness * 2 * r;
@@ -152,10 +159,14 @@ export function brokerRecipe(job: BrokerJob, drive: BrokerDrive, size: BrokerSiz
     const n = Math.max(1, Math.ceil(total / longest));
     for (let i = 0; i < n; i++) add({ key: `tank${i + 1}`, part: tank.id, length_m: round(total / n), radius_m: r, fuel: drive.fuel });
   }
-  // Engines: one on the axis behind, the rest round the last tank's stern.
-  add({ key: "engine1", part: drive.part.id });
+  // Engines: one on the axis behind, the rest round the last tank's stern. Two stand side by side, so that they push
+  // through the middle.
   const carrier = parts.filter((b) => b.part === tank?.id).at(-1)?.key;
-  for (let i = 1; i < size.engines && carrier; i++) parts.push({ key: `engine${i + 1}`, part: drive.part.id, on: carrier, place: "hull", along: 0, clock_deg: round((360 * (i - 1)) / (size.engines - 1), 2), sym: "engines" });
+  if (size.engines === 2 && carrier) {
+    const ring_m = round(Math.max(apart, 0.4 * tank!.shape.radius_m));
+    for (const [i, clock_deg] of [90, 270].entries()) parts.push({ key: `engine${i + 1}`, part: drive.part.id, on: carrier, place: "behind", ring_m, clock_deg, sym: "engines" });
+  } else add({ key: "engine1", part: drive.part.id });
+  for (let i = 1; size.engines !== 2 && i < size.engines && carrier; i++) parts.push({ key: `engine${i + 1}`, part: drive.part.id, on: carrier, place: "hull", along: 0, clock_deg: round((360 * (i - 1)) / (size.engines - 1), 2), sym: "engines" });
   if (size.engines > 1 && !carrier) notes.push(`${size.engines} engines wanted, but with no tank to carry them only one is drawn.`);
   return {
     recipe: { format: "sse.build/1", name: job.name, parts, fuels: [drive.fuel], ...(job.crew > 0 ? { crew: job.crew } : {}), ...(job.cargo_t > 0 ? { cargo_t: job.cargo_t } : {}) },
@@ -226,9 +237,35 @@ export function waysOut(job: BrokerJob, drives: readonly BrokerDrive[]): BrokerW
   return outs;
 }
 
+/** The broker's doors on a session: the kernel's route planner round `nav`'s star and its `ship_sums` in the job's year.
+ * `push_m_s` gives every leg that push instead of asking the planner (a job said as a delta-v, not as two worlds), with
+ * nothing kept back beyond it. */
+export function brokerDoors(session: Pick<ViewSession, "planRoute" | "shipSums">, o: { year: number; nav?: NavSystem | null; placeName?: (address: string) => string; push_m_s?: number }): BrokerDoors {
+  const named = o.placeName ?? ((a: string) => a);
+  return {
+    async route(from, to, ship, prefer) {
+      if (o.push_m_s !== undefined) return { ok: true, course: { from, to, dv_m_s: o.push_m_s, days: 0, label: "as asked" }, reserve: 0 };
+      if (!o.nav) return { ok: false, why: "There is no system on the chart to plot a course in." };
+      const r = await session.planRoute({ nav: o.nav, ship, from, to, prefer, window_days: 365 });
+      if (!r.ok) return { ok: false, why: r.message };
+      const c = r.plan.candidates[r.plan.recommended ?? 0];
+      if (!c) return { ok: false, why: r.plan.refused[0]?.why ?? `The planner found no course from ${named(from)} to ${named(to)}.` };
+      const reserve = (r.plan.ship as { reserve?: number }).reserve;
+      if (typeof reserve !== "number") return { ok: false, why: "The planner did not say how much push it keeps back." };
+      return { ok: true, course: { from, to, dv_m_s: c.dv_m_s, days: c.days, label: c.label }, reserve };
+    },
+    async sums(build, legs, refuel, reserve, engine_n) {
+      const a = await session.shipSums({ build, year: o.year, legs: [...legs], refuel, reserve, engine_n });
+      if (!a.ok) throw new Error(a.message);
+      return a.sums;
+    },
+  };
+}
+
 /** Draw a ship up for the job: the year's best drive, the planner's pushes for each leg, then size the tanks and
- * engines by the kernel's sums of the drawn recipe until its masses stop moving. */
-export async function drawUp(job: BrokerJob, palette: PartsPalette, rules: BrokerRules, drives: readonly BrokerDrive[], doors: BrokerDoors): Promise<BrokerResult> {
+ * engines by the kernel's sums of the drawn recipe until its masses stop moving. `dress` adds what the broker does not
+ * draw (a crew wheel, radiators) to every recipe before it is summed, so the tanks and engines are sized to carry it. */
+export async function drawUp(job: BrokerJob, palette: PartsPalette, rules: BrokerRules, drives: readonly BrokerDrive[], doors: BrokerDoors, dress: (r: BuildRecipe) => BuildRecipe = (r) => r): Promise<BrokerResult> {
   const drive = driveFor(drives, job.year);
   if (!drive) {
     const first = drives.length ? Math.min(...drives.map((d) => d.year)) : null;
@@ -247,11 +284,15 @@ export async function drawUp(job: BrokerJob, palette: PartsPalette, rules: Broke
   const legs = jobLegs(job, out.course.dv_m_s, back?.ok ? back.course.dv_m_s : null);
   const ask = (r: BuildRecipe) => doors.sums(r, legs, job.refuel, out.reserve, drive.thrust_n);
   // The room the crew and cargo need is the kernel's, from the recipe's crew and cargo by the base-ships rules.
+  const draw = (z: BrokerSize) => {
+    const d = brokerRecipe(job, drive, z, palette, rules);
+    return { ...d, recipe: dress(d.recipe) };
+  };
   let size: BrokerSize = { tank_m3: 0, engines: 1, crew_m3: 0, cargo_m3: 0 };
-  let drawn = brokerRecipe(job, drive, size, palette, rules);
+  let drawn = draw(size);
   let sums = await ask(drawn.recipe);
   size = { ...size, crew_m3: sums.needs.crew_m3, cargo_m3: sums.needs.cargo_m3 };
-  drawn = brokerRecipe(job, drive, size, palette, rules);
+  drawn = draw(size);
   sums = await ask(drawn.recipe);
   const short = () => `With ${drive.part.name.replace(/ engine$/, "")} engines the tanks and their walls grow faster than the push they buy: past ${rules.runaway_ratio} times her own mass in propellant, she would never be finished.`;
   for (let i = 0; i < 24; i++) {
@@ -267,7 +308,7 @@ export async function drawUp(job: BrokerJob, palette: PartsPalette, rules: Broke
     }
     const settled = Math.abs(next.tank_m3 - size.tank_m3) <= 0.002 * Math.max(next.tank_m3, 1) && next.engines === size.engines;
     size = next;
-    drawn = brokerRecipe(job, drive, size, palette, rules);
+    drawn = draw(size);
     sums = await ask(drawn.recipe);
     if (settled) break;
   }

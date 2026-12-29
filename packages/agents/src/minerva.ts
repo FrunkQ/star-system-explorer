@@ -14,7 +14,7 @@
 //   holds and the audience's does not (hidden names and secret notes).
 //
 // V3's AI context fields (seedText, style, length) carry over as the GM's notes.
-import { parentAddress, describeFact, fieldWords, subjectName, valueWords, type PlayerScene, type SiftResult, type Vocab } from "../../ui-contract/src/index.ts";
+import { parentAddress, describeFact, fieldWords, isName, subjectName, valueWords, type PlayerScene, type SiftResult, type Vocab } from "../../ui-contract/src/index.ts";
 import { draftLoop, type Ask, type LoopResult } from "./loop.ts";
 
 export interface StoryEvent {
@@ -65,7 +65,7 @@ export function factsBundle(scene: PlayerScene, vocab: Vocab, o: { title?: strin
     const known: string[] = [];
     const unknown: string[] = [];
     for (const f of s.facts) {
-      if (f.field === "name") continue;
+      if (isName(f.field)) continue;
       const d = describeFact(vocab, f);
       if (d.state === "unknown") unknown.push(`${d.label} (${d.text})`);
       else if (d.text) known.push(`${d.label}: ${d.text}`);
@@ -121,7 +121,7 @@ export function hiddenFrom(gm: PlayerScene, audience: PlayerScene): string[] {
   const out: string[] = [];
   for (const s of gm.subjects) {
     if (!seen.has(s.address) && subjectName(s) !== "Unnamed object") out.push(subjectName(s));
-    for (const f of s.facts) if (typeof f.value === "string" && f.field !== "name" && f.field !== "kind" && !theirs.includes(JSON.stringify(f.value))) out.push(f.value);
+    for (const f of s.facts) if (typeof f.value === "string" && !isName(f.field) && f.field !== "kind" && !theirs.includes(JSON.stringify(f.value))) out.push(f.value);
   }
   return [...new Set(out)];
 }

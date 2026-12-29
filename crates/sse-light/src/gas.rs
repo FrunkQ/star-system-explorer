@@ -142,6 +142,20 @@ impl Feature {
         }
     }
 
+    /// Whether it says anything of any of these colours: a line's wings go on
+    /// for ever, a table ends.
+    fn reaches(&self, wavelengths_m: &[f64]) -> bool {
+        match self {
+            Feature::Line { .. } => true,
+            Feature::Table { lambda_nm, .. } | Feature::Pair { lambda_nm, .. } => {
+                let (from, to) = (lambda_nm[0], lambda_nm[lambda_nm.len() - 1]);
+                wavelengths_m
+                    .iter()
+                    .any(|l| (from..=to).contains(&(l * 1e9)))
+            }
+        }
+    }
+
     /// Shape checks: units as agreed, wavelengths rising, rows the right length.
     pub fn check(&self) -> Result<(), String> {
         let rising = |l: &[f64]| l.len() >= 2 && l.windows(2).all(|w| w[1] > w[0]) && l[0] > 0.0;
@@ -257,12 +271,20 @@ impl GasOptics {
         let features = match row.get("optical").and_then(|o| o.get("absorption")) {
             None => None,
             Some(v) => {
-                let f: Vec<Feature> = serde_json::from_value(v.clone())
+                // Lines known only as what they shut of each wide band of
+                // heat (`sse_air`) have no one cross-section to a colour.
+                let told = v.as_array().ok_or("absorption rows are not a list")?;
+                let by_colour = |r: &&serde_json::Value| r["kind"] != "lines";
+                let f: Vec<Feature> = told
+                    .iter()
+                    .filter(by_colour)
+                    .map(|r| serde_json::from_value(r.clone()))
+                    .collect::<Result<_, _>>()
                     .map_err(|e| format!("gas {gas}: absorption rows: {e}"))?;
                 for x in &f {
                     x.check().map_err(|e| format!("gas {gas}: {e}"))?;
                 }
-                Some(f)
+                (told.is_empty() || !f.is_empty()).then_some(f)
             }
         };
         let fig = |k: &str| {
@@ -446,10 +468,19 @@ pub fn pass(
                 );
                 continue;
             }
+            // A table with nothing to say of these colours is left alone.
+            let here: Vec<&Feature> = features
+                .iter()
+                .filter(|f| f.reaches(wavelengths_m))
+                .collect();
+            if here.is_empty() {
+                note(&mut not_looked_up, format!("{}: the data sheet has no absorption rows for this gas in these colours yet, so it is read as clear", a.gas));
+                continue;
+            }
             let column = a.number_density_m3 * layer.path_m;
             let t = layer.t_k;
             let meets = |f: &&Feature| !matches!(f, Feature::Pair { partner, .. } if density_of(partner) <= 0.0);
-            if !features.iter().any(|f| meets(&f)) {
+            if !here.iter().any(meets) {
                 note(
                     &mut none_known,
                     format!(
@@ -458,7 +489,7 @@ pub fn pass(
                     ),
                 );
             }
-            for f in features.iter().filter(meets) {
+            for f in here.into_iter().filter(meets) {
                 if let Some([lo, hi]) = f.valid_k() {
                     if t < lo || t > hi {
                         note(

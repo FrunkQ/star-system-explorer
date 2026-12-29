@@ -4,7 +4,7 @@
   add. Fields listed in `fields` come first, in that order.
 -->
 <script lang="ts">
-  import { controlOn, describeFact, subjectName, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
+  import { controlOn, describeFact, isName, subjectName, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
   import { childrenOf, focusOf } from "./pick.ts";
 
   let { ctx, scene }: { ctx: PlayerContext; scene: PlayerScene } = $props();
@@ -13,7 +13,7 @@
   const shown = $derived.by(() => {
     if (!subject) return [];
     const only = ctx.params.only_fields === true && order.length > 0;
-    const facts = subject.facts.filter((f) => f.field !== "name" && (ctx.params.unknown !== false || f.placeholder === undefined) && (!only || order.includes(f.field)));
+    const facts = subject.facts.filter((f) => !isName(f.field) && (ctx.params.unknown !== false || f.placeholder === undefined) && (!only || order.includes(f.field)));
     const rank = (f: string) => (order.includes(f) ? order.indexOf(f) : order.length);
     // Facts not given that read the same ("Air: not yet scanned" for each withheld gas) are said once.
     const said = new Set<string>();

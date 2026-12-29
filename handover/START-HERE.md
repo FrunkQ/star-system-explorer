@@ -246,7 +246,10 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/jungle-drop.md` | CP, GC, WX, DM, TV: things built on the ground, landing decks, the storm, the film |
 | `status/base-maker.md` | BM: bases and orbital colonies generated or built by hand, the Base yard, roads, game codes |
 | `status/launch.md` | LP: launch pads, the climb to orbit and the takeoff film |
+| `status/mission-scenarios.md` | MS: how many flights a plan takes, from a pack's scenario record and its flights |
 | `status/space-centres.md` | LS: the real launch sites as a pack, launch pads for bases, finer ground patches |
+| `status/landing-blast.md` | LB: the ground a landing blasts, and the dust it raises |
+| `status/hoppers.md` | HP: a landed craft hops to another place on its world |
 | `status/east-west-climate.md` | East-west climate |
 | `status/climate-zones.md` | Climate zones and extremes |
 | `status/ocean-currents.md` | OC: heat carried by seas |
@@ -328,6 +331,7 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/atomic-rockets.md` | RK: Atomic Rockets |
 | `status/paper-spacecraft.md` | RK6: the Paper spacecraft pack |
 | `status/historic-craft.md` | HC: historic craft in 3D |
+| `status/ground-vehicles.md` | GV: ground vehicles, parked and driven |
 | `status/spaceflight.md` | RS: the real spaceflight pack |
 | `status/spaceflight-history.md` | SH (history): Roll call and In memory |
 | `status/megastructures.md` | MG: megastructures, cities, terraforming gear (design) |

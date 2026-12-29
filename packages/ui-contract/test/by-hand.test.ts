@@ -9,6 +9,7 @@ import { gmSeat } from "../src/seat.ts";
 import { commitFields, undoEdit } from "../src/edit.ts";
 import { poisFromPlaces } from "../src/points-of-interest.ts";
 import { tableOf } from "../src/known.ts";
+import { subjectName } from "../src/player-scene.ts";
 import { bearingTo, drawAt, firstHeightKm, freeBerth, mapPointAt, nearestPlaced, parkPiece, placedFormation, placeWords, pointNear, positionEdits, putConstructs, SCATTER_MOST, scatterSpots, orbitSet, spotBeside, starAloneSave, templatesFor, type ConstructPlace } from "../src/by-hand.ts";
 import { layoutSystems, readCampaignSystems } from "../src/your-systems.ts";
 import { knownAt } from "../src/known.ts";
@@ -236,8 +237,15 @@ test("through the kernel: a system placed on the map, its star alone placed besi
     // press on the first shows them all.
     const world_known = await s.send({ kind: "set_known", address: world.address, audience: "everyone", landmark: "known", scope: "this", ...knownAt(ws) });
     assert.equal(world_known.status, "applied", JSON.stringify(world_known));
-    const den = await putConstructs(s, ws, { name: "Den", set: [{ from: design("ground-base"), name: "Den", at: spot }, { from: design("landing-pad"), name: "Den pad", at: { ...w, ground: spotBeside({ lat_deg: 4, lon_deg: 20 }, radius_m, 70, 45) } }], since_present_s: when, one_place: true, players_know: false });
+    const den = await putConstructs(s, ws, { name: "Den", set: [{ from: design("ground-base"), name: "Den", at: spot }, { from: design("landing-pad"), name: "Den pad", at: { ...w, ground: spotBeside({ lat_deg: 4, lon_deg: 20 }, radius_m, 70, 45) } }], since_present_s: when, one_place: true, players_know: false, works: [{ world: world.address, name: "Den pit", shape: { line: [[4, 20]], half_width_m: 20, side_m: 10, change: { by_m: -5 } } }] });
     assert.ok(den.ok, JSON.stringify(den));
+    const pits = async (audience: string) => {
+      const r = await s.groundworksOn({ world: world.address, audience });
+      assert.ok(r.ok, JSON.stringify(r));
+      return r.works.filter((g) => g.name === "Den pit").map((g) => g.made_for ?? null);
+    };
+    assert.deepEqual(await pits("gm"), [den.made[0]], "the ground worked for it is its own");
+    assert.deepEqual(await pits("everyone"), []);
     const told = async () => {
       const [scene, ships] = await Promise.all([s.scene(sys, { audience: "everyone" }), s.shipsAt!({ at_s: when, audience: "everyone", system: sys })]);
       assert.ok(scene.ok && ships.ok);
@@ -247,8 +255,12 @@ test("through the kernel: a system placed on the map, its star alone placed besi
     assert.equal(await told(), 0, "no player hears of it");
     const shown = await s.send({ kind: "set_known", address: den.made[0]!, audience: "everyone", landmark: "known", scope: "this", ...knownAt(ws) });
     assert.equal(shown.status, "applied", JSON.stringify(shown));
-    // The stock data views tell players nothing of a place as such, so what is told is what stands there.
-    assert.equal(await told(), 2, "one press shows the base and its pad");
+    assert.equal(await told(), 3, "one press shows the base, its pad and the place they stand at");
+    const scene = await s.scene(sys, { audience: "everyone" });
+    const site = scene.ok ? scene.scene.subjects.find((x) => x.address === den.places[0]) : undefined;
+    assert.equal(site && subjectName(site), "Den", "by its name");
+    assert.equal(site!.facts.find((f) => f.field === "feature.kind")?.value, "site");
+    assert.deepEqual(await pits("everyone"), [null], "and its pit, not saying whose");
   } finally {
     await k.close();
   }
@@ -270,6 +282,15 @@ test("a pack's own sets of designs are read by id, a later pack's winning, and a
   const thing = { design: "landing-pad", name: "pad", east_m: 0, north_m: 0 };
   const got = packGroups([p("a", [{ id: "x", name: "old", things: [thing] }, { id: "none", name: "none", things: [] }]), { id: "bare" }, p("b", [{ id: "x", name: "new", things: [thing] }])]);
   assert.deepEqual(got.map((g) => [g.pack, g.group.name]), [["b", "new"]]);
+});
+
+test("a ground vehicle is its own kind of thing, and it stands facing the way it was put", async () => {
+  const { kindOfDesign, parkPiece, GROUND_KINDS } = await import("../src/by-hand.ts");
+  assert.deepEqual(["ship", "station", "vehicle", "base", undefined].map(kindOfDesign), ["ship", "station", "vehicle", "site", "site"]);
+  assert.ok(GROUND_KINDS.includes("vehicle"));
+  const at = { around: "world" as const, world: "u:x/sys:s/body:a", label: "A", radius_m: 1e6, height_km: 0, angle_deg: 0 };
+  const piece = (faces_deg?: number) => parkPiece({ ...at, ground: { lat_deg: 1, lon_deg: 2, ...(faces_deg !== undefined ? { faces_deg } : {}) } }, 0) as unknown as { state: Record<string, unknown> };
+  assert.deepEqual([piece(270).state.kind, piece(270).state.faces_deg, "faces_deg" in piece().state], ["landed", 270, false]);
 });
 
 test("a second craft on one orbit is parked beside the first, not in it", () => {

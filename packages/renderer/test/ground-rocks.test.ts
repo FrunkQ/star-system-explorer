@@ -198,6 +198,31 @@ test("the kernel's character read coarser than the tiles (as Land reads it) stil
   assert.ok(c.rocksNear(0, 0, 100).length > 0);
 });
 
+test("a jet's sweep takes the small stones and leaves the big ones, fewer farther out; a pit takes them all (LB1)", () => {
+  const s = setup();
+  const c = new GroundClipmap({ ...s, character: rocky(s, 250, 200) });
+  c.update(0, 0);
+  const far = (r: { x: number; y: number }) => Math.hypot(r.x, r.y);
+  const was = c.rocksNear(0, 0, 1e6, 0.1, 400);
+  const middle: [number, number] = [SITE.lat, SITE.lon];
+  const swept = { line: [middle], half_width_m: 0, side_m: 20, change: { by_m: -0.05 }, sweeps: { stone_m: 0.6, out_m: 6, bared_m: 30 } };
+  c.setWorks([swept]);
+  const now = c.rocksNear(0, 0, 1e6, 0.1, 400);
+  const key = (r: { rock: { c: number; i: number; j: number } }) => `${r.rock.c}/${r.rock.i}/${r.rock.j}`;
+  const left = new Set(now.map(key));
+  const limit = (m: number) => (m <= 6 ? 0.6 : (0.6 * 36) / (m * m));
+  for (const r of was) if (Math.abs(r.rock.d - limit(far(r))) > 1e-3) assert.equal(left.has(key(r)), r.rock.d > limit(far(r)), `${r.rock.d} m wide, ${far(r)} m out`);
+  assert.ok(was.some((r) => far(r) < 6 && !left.has(key(r))) && was.some((r) => far(r) < 12 && left.has(key(r))));
+  c.setWorks([{ line: [middle], half_width_m: 5, side_m: 1, change: { by_m: -0.4 } }]);
+  assert.ok(c.rocksNear(0, 0, 1e6, 0.1, 400).every((r) => far(r) > 5));
+  c.setWorks([]);
+  assert.deepEqual(c.rocksNear(0, 0, 1e6, 0.1, 400).map(key), was.map(key), "taken away, the stones are back");
+  // What stands high enough to foul a lander there is found, and swept ground has none of the small.
+  const tall = Math.max(...was.filter((r) => far(r) < 8).map((r) => r.rock.h));
+  assert.ok(c.boulderAt(0, 0, 8, 0.1) >= tall - 1e-9);
+  assert.equal(c.boulderAt(0, 0, 8, 1.2), 0);
+});
+
 test("rocks are placed over frames, the old ones kept until the new are ready, and end at the same rocks", () => {
   const s = setup();
   const c = new GroundClipmap({ ...s, character: rocky(s, 250, 200) });

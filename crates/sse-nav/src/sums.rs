@@ -216,6 +216,9 @@ pub struct DesignRules {
     /// How a ship breaks up (DS1).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub breakup: Option<crate::breakup::Rules>,
+    /// How long a burn makes a drive a sustained one (VS4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub long_burn: Option<crate::endurance::LongBurnRule>,
 }
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct CrewRule {

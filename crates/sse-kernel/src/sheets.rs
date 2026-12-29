@@ -52,13 +52,25 @@ fn text<'a>(row: &'a J, key: &str) -> Result<&'a str, String> {
         .ok_or_else(|| format!("a sheet row has no {key}: {}", row["id"]))
 }
 
+/// A thousandth of a second of arc, rad.
+const MAS: f64 = m::PI / (180.0 * 3600.0 * 1000.0);
+
 /// A printed value as the kernel holds it. A unit not known here stops the
 /// sheet, rather than entering a value in the wrong unit.
 fn held(x: &J, what: &str) -> Result<J, String> {
-    match (x["unit"].as_str().unwrap_or("1"), &x["v"]) {
-        ("deg", v) => v
+    let unit = x["unit"].as_str().unwrap_or("1");
+    let scale = match unit {
+        "deg" => Some(m::PI / 180.0),
+        // As star catalogues print a star's shift, creep and speed.
+        "mas" => Some(MAS),
+        "mas/yr" => Some(MAS / sse_core::sheet::YR_JULIAN),
+        "km/s" => Some(1000.0),
+        _ => None,
+    };
+    match (unit, &x["v"]) {
+        (_, v) if scale.is_some() => v
             .as_f64()
-            .map(|d| json!(d * m::PI / 180.0))
+            .map(|d| json!(d * scale.unwrap_or(1.0)))
             .ok_or_else(|| format!("{what} is not a number")),
         (u, v) if AS_PRINTED.contains(&u) => Ok(v.clone()),
         (u, _) => Err(format!("{what} is in {u:?}, which cannot be held")),

@@ -24,6 +24,9 @@ mod bake;
 mod bake_tests;
 #[cfg(test)]
 mod bary_tests;
+mod blast;
+#[cfg(test)]
+mod blast_tests;
 pub mod block_maker;
 #[cfg(test)]
 mod block_maker_tests;
@@ -131,6 +134,8 @@ mod ground;
 #[cfg(test)]
 mod ground_constructs_tests;
 #[cfg(test)]
+mod grown_air_tests;
+#[cfg(test)]
 mod gz15_tests;
 #[cfg(test)]
 mod gz15b_tests;
@@ -140,6 +145,9 @@ mod gz15c_tests;
 mod home_tests;
 #[cfg(test)]
 mod hooks_tests;
+mod hop;
+#[cfg(test)]
+mod hop_tests;
 mod ice_ages;
 mod inventory;
 #[cfg(test)]
@@ -169,6 +177,8 @@ mod local_stars;
 mod local_stars_tests;
 #[cfg(test)]
 mod matter_tests;
+#[cfg(test)]
+mod moon_flight_tests;
 pub mod motion;
 #[cfg(test)]
 mod mount_log_tests;
@@ -235,6 +245,9 @@ mod ship_sums;
 mod ship_sums_tests;
 #[cfg(test)]
 mod ships_told_tests;
+mod sightings;
+#[cfg(test)]
+mod sightings_tests;
 mod sky;
 mod sky_deaths;
 mod sky_nebulae;
@@ -1752,12 +1765,13 @@ impl Kernel {
         Response,
     > {
         self.body_weather(system, body, at_s, false)
-            .map(|(c, epoch_myr, b, moons, _)| (c, epoch_myr, b, moons))
+            .map(|(c, epoch_myr, b, moons, _, _)| (c, epoch_myr, b, moons))
     }
 
     /// [`Self::body_conditions`], with the land and sea its weather stands
     /// over where `map` asks for them: the heights the climate's own land and
-    /// coasts are read from. None where there is no ground or no air.
+    /// coasts are read from (None where there is no ground or no air), and the
+    /// system's worlds they were read from.
     #[allow(clippy::type_complexity)]
     fn body_weather(
         &mut self,
@@ -1772,6 +1786,7 @@ impl Kernel {
             sse_surface::Body,
             Vec<sse_climate::forcing::MoonPull>,
             Option<sse_surface::kept::BroadMap>,
+            adopt::Worlds,
         ),
         Response,
     > {
@@ -1842,6 +1857,7 @@ impl Kernel {
             b,
             moons,
             map,
+            w,
         ))
     }
 
@@ -2487,6 +2503,21 @@ impl Kernel {
                         pins.retain(|p| Some(&p.address) != old.as_ref());
                     }
                     let a = slot::authored(&state, sys);
+                    // A measured star is laid where it was measured to be;
+                    // the drawn star it takes is only the one it stands for.
+                    let stated = match &chosen {
+                        Some(_) => None,
+                        None => sightings::stated(st, &state, sys, now_myr)
+                            .map_err(|e| err("bad_place", e))?,
+                    };
+                    let place = match &stated {
+                        Some(o) => {
+                            let sun = sse_cosmos::slot::suns_place(st, t);
+                            let (at, sun) = (st.to_grid(o.xyz(t), t), st.to_grid(sun, t));
+                            Some([at[0] - sun[0], at[1] - sun[1], at[2] - sun[2]])
+                        }
+                        None => slot::map_pc(&state, &root, sys),
+                    };
                     let found = match &chosen {
                         Some(c) => {
                             let d = st
@@ -2514,18 +2545,16 @@ impl Kernel {
                                 why: vec!["the GM's choice".into()],
                             })
                         }
-                        None => sse_cosmos::slot::find(
-                            st,
-                            t,
-                            slot::map_pc(&state, &root, sys),
-                            &pins,
-                            &a.wanted,
-                            &w.cp.slot,
-                        ),
+                        None => sse_cosmos::slot::find(st, t, place, &pins, &a.wanted, &w.cp.slot),
                     };
                     match found {
                         Ok(f) => {
-                            let (laid, over) = slot::lay_over(&f.star, &a, t / 1000.0);
+                            let (mut laid, mut over) = slot::lay_over(&f.star, &a, t / 1000.0);
+                            let measured = stated.is_some();
+                            if let Some(o) = stated {
+                                laid.orbit = o;
+                                over.push("orbit".into());
+                            }
                             pins.retain(|p| Some(&p.address) != old.as_ref());
                             pins.push(laid.clone());
                             plans.push(Ok(Plan {
@@ -2534,7 +2563,7 @@ impl Kernel {
                                 drawn: f.star,
                                 laid,
                                 over,
-                                by: f.by,
+                                by: if measured { sightings::BY.into() } else { f.by },
                                 fits: f.fits,
                                 why: f.why,
                                 distance_pc: f.distance_pc,
@@ -4044,8 +4073,7 @@ fn ephemeris(
     let Some(w) = NavAsk::resolve(Some(&mut *u), fixture, inline, system, None)? else {
         return Ok(None);
     };
-    let (s, _) = nav::nav_system(w.source(Some(u), &[], false))?;
-    Ok(Some(s))
+    Ok(Some(nav::flight_system(w.source(Some(u), &[], false))?))
 }
 
 /// Two handlers stay beside the kernel for now, each because of a ledger kept by

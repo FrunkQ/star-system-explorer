@@ -310,7 +310,15 @@ fn hydrogen_and_helium_from_the_sheet_take_the_red() {
     assert!(d[1] > 10.0 * d[0] && d[2] > 40.0 * d[1], "{d:?}");
     assert_eq!(at(0.0), vec![0.0; 3]);
     let (alone, paired) = g[0].alone_and_paired();
-    assert!(alone.features.unwrap().is_empty() && paired.features.unwrap().len() == 1);
+    assert!(alone.features.unwrap().is_empty());
+    let with: Vec<_> = paired.features.unwrap();
+    let with = with.iter().map(|f| match f {
+        Feature::Pair { partner, .. } => partner.as_str(),
+        _ => "none",
+    });
+    // Helium in the colours a star shines in; the rest in bands of heat (AG1).
+    let with: Vec<&str> = with.collect();
+    assert!(with.iter().filter(|g| **g == "he").count() == 1 && !with.contains(&"none"));
 }
 
 #[test]
@@ -488,4 +496,22 @@ fn sodium_crowded_by_helium_widens_by_van_der_waals() {
         "{:?}",
         thin.stand_ins
     );
+}
+
+/// Every substance's absorption rows on the sheet can be read, and a gas
+/// whose lines are known only over wide bands of heat (AG1) is one whose
+/// colours are not looked up, not one that is clear.
+#[test]
+fn every_gas_on_the_sheet_reads() {
+    let s = sheet();
+    let mut read = 0;
+    for id in [
+        "h2", "he", "n2", "o2", "co2", "ch4", "h2o", "nh3", "co", "so2", "h2s",
+    ] {
+        let g = GasOptics::from_sheet(&s, id).unwrap_or_else(|e| panic!("{e}"));
+        read += usize::from(g.features.is_some());
+    }
+    assert!(read >= 4, "{read} gases with rows");
+    let ammonia = GasOptics::from_sheet(&s, "nh3").unwrap();
+    assert!(ammonia.features.is_none());
 }

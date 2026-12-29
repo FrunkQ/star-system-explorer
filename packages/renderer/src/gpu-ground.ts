@@ -17,8 +17,8 @@ import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, Clam
 import type { WireLook } from "./wire-look.ts";
 import { wireStride } from "../../ui-contract/src/index.ts";
 import { LineBasicNodeMaterial, MeshBasicNodeMaterial } from "three/webgpu";
-import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
-import { FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
+import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sign, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { cliffOf, FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { CARPET_FROM, createPlantsGpu, type PlantsDrawn } from "./gpu-plants.ts";
 import { coverTint, groundCover, wallAlong, type Relief } from "./gpu-relief.ts";
@@ -26,7 +26,7 @@ import { NO_SLOPE } from "./ground-relief.ts";
 import type { FarLand } from "./gpu-far-land.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
 import { PLANT_REACH, type PlantReach } from "./ground-plants.ts";
-import { MAX_WORN, nearestWorn } from "./ground-tracks.ts";
+import { MAX_WORN, nearestWorn, RUT_GROUPS, RUTS_IN_GROUP } from "./ground-tracks.ts";
 import { createStandingGpu, type StandingMesh } from "./gpu-standing.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -96,6 +96,14 @@ export const bounceOf = (light: GroundLight, alb: N, p: N, n: N): N => (light.bo
 
 /** How far a carpet of crowns goes lighter and darker about its colour (fudge register, VG3-crown-shade). */
 const CARPET_DAPPLE = 1.3;
+/** Most blast zones drawn in their own tone at once, the nearest ones: far more than land in sight of one place. */
+const MAX_SWEPT = 4;
+/**
+ * How much brighter airless ground is once a jet has broken up its loose crust: 10 ± 1 % at Chang'e 3, measured from
+ * orbit before and after the landing, and much the same at the Apollo, Luna and Surveyor sites (Clegg-Watkins et al.
+ * 2016, doi 10.1016/j.icarus.2015.12.010; fudge register, LB1-swept-tone).
+ */
+const SWEPT_BRIGHT = 0.1;
 /** Churned soil's colour about the ground's own brightness: browner, as wet clay and leaf litter are (fudge register, JD2-worn-ground). */
 const MUD_TINT = vec3(1.25, 0.93, 0.62);
 /** Bare earth is no darker than this, whatever grew on it; wet, it reflects this share less. */
@@ -240,6 +248,10 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   hzTex.anisotropy = anisotropy;
   hzTex.wrapS = hzTex.wrapT = RepeatWrapping;
   hzTex.needsUpdate = true;
+  // Only once the whole kit has gone up may a layer go up by itself: a first upload of some layers leaves the rest at
+  // nought, which reads as shut to the sky (black rock) and not as the flat picture above.
+  let kitUp = false;
+  kitTex.onUpdate = () => (kitUp = true);
   const kitIn = new Set<number>();
   const putKit = (k: number) => {
     kitData.set(kitPicture(k), k * KIT_SIZE * KIT_SIZE * 4);
@@ -250,11 +262,13 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       hzTex.addLayerUpdate(2 * k + 1);
       hzTex.needsUpdate = true;
     }
-    kitTex.addLayerUpdate(k);
+    if (kitUp) kitTex.addLayerUpdate(k);
     kitTex.needsUpdate = true;
     kitIn.add(k);
   };
   const maker = new KitMaker();
+  /** The structures this ground shows, and the rock each shows in a face (gpu-standing.ts). */
+  let used: number[] = [];
   // The dust picture is also the noise that softens where one sample's recipe gives way to the next: made first.
   maker.want([0]);
   const reflTex = new DataTexture(reflectanceTable(), kinds * 3, 1, RGBAFormat, FloatType);
@@ -385,6 +399,48 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       });
       return out;
     })();
+  // A vehicle's ruts (GV2b) in groups of runs: each group's circle from the eye (z: how far it reaches, below 0 none) and
+  // its first run's place, each run's ends, and each group's half spacing, half floor, side and depth.
+  const uRutIn = uniformArray(Array.from({ length: RUT_GROUPS }, () => new Vector4(0, 0, -1, 0)));
+  const uRutRun = uniformArray(Array.from({ length: RUT_GROUPS * RUTS_IN_GROUP }, () => new Vector4(0, 0, 0, 0)));
+  const uRutOf = uniformArray(Array.from({ length: RUT_GROUPS }, () => new Vector4(1, 0.1, 0.01, 0)));
+  /** x: how many groups there are; y: how far from the eye the mesh itself still has their shape, m. */
+  const uRuts = uniform(new Vector2(0, 0));
+  /** x: how much of the ground at `q` (from the eye, m) lies in a rut, over a pixel `foot` wide; yz: how its sides lean, where the mesh is too coarse to. */
+  const rutAt = (q: N, foot: N): N =>
+    Fn(() => {
+      const out: N = vec3(0, 0, 0).toVar();
+      Loop({ start: int(0), end: int((uRuts as N).x), type: "int", condition: "<" }, ({ i: g }: { i: N }) => {
+        const ring: N = (uRutIn as N).element(g);
+        If(length(q.sub(ring.xy)).lessThan(ring.z.add(foot)), () => {
+          const of: N = (uRutOf as N).element(g);
+          Loop({ start: int(0), end: int(ring.w), type: "int", condition: "<", name: "r" } as N, (({ r }: { r: N }) => {
+            const ab: N = (uRutRun as N).element(g.mul(RUTS_IN_GROUP).add(r));
+            const u: N = ab.zw.sub(ab.xy);
+            const l = max(length(u), float(1e-3));
+            const along = u.div(l);
+            const v: N = q.sub(ab.xy);
+            const t = dot(v, along);
+            const side = v.x.mul(along.y).sub(v.y.mul(along.x));
+            const off = abs(side).sub(of.x);
+            const past = abs(off).sub(of.y);
+            // Past its ends a run has none, but for the little that closes a bend.
+            const on = select(t.greaterThan(-0.1).and(t.lessThan(l.add(0.1))), float(1), float(0));
+            const wide = of.y.mul(2).add(of.z);
+            const share = float(1).sub(smoothstep(foot.mul(-0.5), of.z.add(foot.mul(0.5)), past)).mul(min(float(1), wide.div(max(foot, float(1e-4))))).mul(on);
+            const s = clamp(past.div(of.z), float(0), float(1));
+            const lean = s.mul(float(1).sub(s)).mul(6).mul(of.w.div(of.z)).mul(clamp(of.z.div(max(foot, float(1e-4))), float(0), float(1))).mul(on);
+            If(share.greaterThan(out.x), () => out.assign(vec3(share as N, (vec2(along.y, along.x.negate()) as N).mul(sign(side)).mul(sign(off)).mul(lean)) as N));
+          }) as N);
+        });
+      });
+      return out;
+    })();
+  // Ground a jet swept (LB1): the middle from the eye, and how far out its old skin is gone (0: none).
+  const uSwept = Array.from({ length: MAX_SWEPT }, () => uniform(new Vector3(0, 0, 0)));
+  const uSweptBright = uniform(0);
+  /** How far the ground's skin is gone at `q` (from the eye, m), 0 to 1; whole near the middle, thinning to its edge. */
+  const sweptAt = (q: N, rough: N): N => uSwept.reduce((most: N, s: N) => max(most, float(1).sub(smoothstep(float(0.55), float(1), length(q.sub(s.xy)).div(max(s.z, float(1e-3))).add(rough.mul(0.12))))), float(0));
   // The structure kit's reads, shared by the ground and the standing rock (gpu-standing.ts) so both draw one material.
   const kit = (uv: N, layer: N): N => texture(kitTex, uv).depth(layer);
   // Hex tiling (Mikkelsen 2022, "Practical real-time hex-tiling", JCGT 11(2); MIT): the picture is read at the three
@@ -774,7 +830,11 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const vary = rough.rank.sub(0.5).mul(2);
       // Rock and mantle each in their own colour, over their own shares of the ground: together the colour it has from
       // orbit (ground-relief.ts coverContrast).
-      const tint = coverTint(grain.xyz, r0.w, cover);
+      // Swept ground has lost its dust: what the mantle hid shows. With no air no dust ever settled in a mantle, and the
+      // loose crust the jet broke up was darker than what is left (SWEPT_BRIGHT).
+      const patchy = kit(site.div(11.3), int(0)).x.sub(kit(site.div(11.3).add(vec2(0.5, 0.29)), int(0)).x).mul(2);
+      const swept = sweptAt(vec2(p.x, p.y), patchy);
+      const tint = coverTint(grain.xyz, r0.w, cover.mul(float(1).sub(swept)));
       // A carpet of crowns: lit tops and the shade between them, evenly both ways about the wood's colour.
       const crowns = min(max(lk.w.negate(), float(0)).div(6), float(1)).mul(smoothstep(uCarpet.x, uCarpet.y, length(p)));
       const lumps = (size: number): N => {
@@ -792,18 +852,20 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         return mix(mix(h(0, 0), h(1, 0), e.x), mix(h(0, 1), h(1, 1), e.x), e.y).sub(0.5).mul(seen);
       };
       const dapple = lumps(11).add(lumps(47).mul(0.6)).mul(crowns).mul(CARPET_DAPPLE);
-      const alb0 = max(lk.xyz.add(tint), vec3(0.003)).mul(clamp(float(1).add(dapple), float(0.35), float(1.65))).mul(float(1).add(vary.mul(MID_VARY).mul(select(lk.w.greaterThan(0.5), float(0), float(1)))));
+      const alb0 = max(lk.xyz.add(tint), vec3(0.003)).mul(clamp(float(1).add(dapple), float(0.35), float(1.65))).mul(float(1).add(vary.mul(MID_VARY).mul(select(lk.w.greaterThan(0.5), float(0), float(1))))).mul(float(1).add(swept.mul(uSweptBright)));
       // Worn ground: churned soil in place of the structure's own patchiness, darker in the ruts; under rain, standing
       // water where it lies low (the ruts and the structure's hollows), flat, so it mirrors the sky and the lamps.
-      const patchy = kit(site.div(11.3), int(0)).x.sub(kit(site.div(11.3).add(vec2(0.5, 0.29)), int(0)).x).mul(2);
       const worn = wornAt(vec2(p.x, p.y), patchy);
       const wet: N = light.wet ?? float(0);
       const pool = smoothstep(float(0.5), float(0.62), rank.oneMinus().mul(0.6).add(patchy.mul(0.25)).add(worn.y.mul(0.35))).mul(worn.x).mul(wet).mul(smoothstep(float(0.9), float(0.97), (nMesh as N).z));
       const own = dot(alb0, vec3(0.2126, 0.7152, 0.0722));
       const mud = vec3(max(own, float(MUD_LEAST))).mul(MUD_TINT).mul(float(1).sub(wet.mul(MUD_WET)));
       const churned = mix(alb0.mul(TRODDEN), mud, uSoil.mul(float(1).sub(smoothstep(float(SNOW_BRIGHT[0]), float(SNOW_BRIGHT[1]), own))));
-      const alb = mix(alb0, churned.mul(float(1).sub(worn.y.mul(0.35))).mul(float(1).sub(pool.mul(0.55))), worn.x);
-      const nrm: N = normalize(mix(nrm0, vec3(0, 0, 1), pool.mul(0.95)));
+      // A vehicle's ruts: trodden as worn ground is, and leaning in at their sides past where the mesh has their shape.
+      const rut: N = rutAt(vec2(p.x, p.y), px.foot);
+      const alb = mix(alb0, churned.mul(float(1).sub(worn.y.mul(0.35))).mul(float(1).sub(pool.mul(0.55))), worn.x).mul(mix(float(1), float(TRODDEN), rut.x));
+      const ruts = rut.yz.mul(smoothstep(uRuts.y.mul(0.7), max(uRuts.y, float(1e-3)), length(p)));
+      const nrm: N = normalize(mix((nrm0 as N).sub(vec3(ruts.x, ruts.y, 0)), vec3(0, 0, 1), pool.mul(0.95)));
       // The one reflectance model, with the numbers of the structure on top at this point.
       const kTop = select(cover.greaterThan(0.5), ko, select(fb.greaterThan(fa), kb, ka));
       const [topP, topQ] = numbersOf(kTop);
@@ -881,6 +943,17 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         if (strips.length) uWornIn.value.set((lx + hx) / 2 - f.eye[0], (ly + hy) / 2 - f.eye[1], Math.hypot(hx - lx, hy - ly) / 2 + 4);
         else uWornIn.value.set(0, 0, -1);
       }
+      const ruts = c.rutsNear(f.eye[0], f.eye[1]);
+      ruts.forEach((g, i) => {
+        const of = g.runs[0]!;
+        (uRutIn.array[i] as Vector4).set(g.x - f.eye[0], g.y - f.eye[1], g.r, g.runs.length);
+        (uRutOf.array[i] as Vector4).set(of.apart, of.half, Math.max(1e-3, of.side), of.depth);
+        g.runs.forEach((r, k) => (uRutRun.array[i * RUTS_IN_GROUP + k] as Vector4).set(r.ax - f.eye[0], r.ay - f.eye[1], r.bx - f.eye[0], r.by - f.eye[1]));
+      });
+      uRuts.value.set(ruts.length, ruts.length ? c.rutsShaped(2 * ruts[0]!.runs[0]!.half + ruts[0]!.runs[0]!.side, finest) : 0);
+      const bare = c.sweptNear(f.eye[0], f.eye[1], MAX_SWEPT);
+      uSwept.forEach((u, i) => u.value.set(bare[i] ? bare[i]!.x - f.eye[0] : 0, bare[i] ? bare[i]!.y - f.eye[1] : 0, bare[i]?.r ?? 0));
+      uSweptBright.value = c.s.air ? 0 : SWEPT_BRIGHT;
       uR.value = f.radius_m;
       uSun.value.set(f.sun[0], f.sun[1], f.sun[2]);
       uSunR.value = f.sun_radius;
@@ -917,11 +990,12 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         recData.set(c.recipe0);
         recData.set(c.recipe1, n * n * 4);
         rec.needsUpdate = true;
-        maker.want(c.structuresUsed);
+        used = [...new Set([...c.structuresUsed, ...[...c.structuresUsed].map(cliffOf)])];
+        maker.want(used);
       }
       // The structure kit, a few rows a frame (the pictures this ground uses first); pictures made for an earlier
       // ground are already in the session's kit.
-      for (const k of c.structuresUsed) if (!kitIn.has(k) && kitHas(k)) putKit(k);
+      for (const k of used) if (!kitIn.has(k) && kitHas(k)) putKit(k);
       if (maker.busy) for (const k of maker.step(2.5)) putKit(k);
       if (!maker.busy && kitIn.size < kinds) {
         // Then the rest, so a later place's ground has them ready.

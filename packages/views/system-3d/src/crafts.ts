@@ -1,7 +1,7 @@
 // The campaign's own craft beside their world in True (UR8): what the chart hands this view of each, and what a frame
 // of the drawing needs of it (renderer space-built.ts has the sums).
 import type { ShipBroken } from "../../../ui-contract/src/index.ts";
-import { brokenDrawn, brokenModel, CALM, FacePlay, hangs, MAX_DRAWN_RPM, spaceLight, stood, turning, usualBerth, type FacePose, type GpuBuilt, type SpaceModel, type Standing, type Stands, type Triad, cross } from "../../../renderer/src/index.ts";
+import { brokenDrawn, brokenModel, CALM, carriedOn, FacePlay, hangs, MAX_DRAWN_RPM, spaceLight, stood, turning, usualBerth, type FacePose, type GpuBuilt, type SpaceModel, type Standing, type Stands, type Triad, cross, type SpaceLight } from "../../../renderer/src/index.ts";
 
 type V3 = [number, number, number];
 
@@ -11,8 +11,12 @@ export interface CraftHere extends Standing {
   words: string;
   /** The world it circles, or is still beside on its way; its star ("star" as read) once it is clear of them. */
   with: string;
+  /** Between the stars: `with` is then the place it is at, and no body. */
+  open?: boolean;
   /** It is on its way somewhere, not going round. */
   course?: boolean;
+  /** Where the kernel has it `after_s` later, about the same world, when it is on its way by then or was at the date shown. */
+  then?: { r_m: V3; v_m_s: V3; after_s: number } | undefined;
   /** Its engines burn at the date shown: how hard, and the way they push it (`ships_at` `burn`). */
   burn?: { throttle: number; along: V3 } | undefined;
   /** Null while its build is read, or when it has none. */
@@ -30,9 +34,14 @@ export interface CraftHere extends Standing {
   broken?: ShipBroken | undefined;
 }
 
+/** A way square to `along`, on the side `r` is, whichever way that is. */
+const aside = (r: V3, along: V3): V3 => {
+  const n = cross(r, along);
+  return Math.hypot(...n) > 1e-6 * Math.hypot(...r) ? n : cross(Math.abs(along[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], along);
+};
 /** One that nothing holds and nothing points: it turns if its state does, or hangs. */
 const axesFree = (c: CraftHere, turned_s: number): Triad => {
-  const { r_m, v_m_s } = c.near;
+  const { r: r_m, v: v_m_s } = c.way ?? { r: c.near.r_m, v: c.near.v_m_s };
   return c.model?.pose?.spin ? turning(c.model.pose.spin, r_m, v_m_s, turned_s) : hangs(c.model?.across_m ?? [1, 1, 1], r_m, v_m_s);
 };
 
@@ -49,7 +58,7 @@ export function standing(crafts: readonly CraftHere[], turned_s: number, rate = 
     // one held by another, or on a line with it, stands as the two do.
     crafts.map((c) =>
       c.burn && !c.held && !tied.has(c.id)
-        ? { ...c, heading: { of: "sky" as const, x: c.burn.along, y: cross(c.near.r_m, c.near.v_m_s) } }
+        ? { ...c, heading: { of: "sky" as const, x: c.burn.along, y: c.way ? aside(c.way.r, c.burn.along) : cross(c.near.r_m, c.near.v_m_s) } }
         : c.heading && !c.heading.turn && !tied.has(c.id) && c.model?.pose?.spin
           ? { ...c, heading: undefined }
           : c,
@@ -113,17 +122,67 @@ export class CraftFaces {
 }
 
 const toward = (r: Readonly<V3>): V3 => [-r[0], -r[1], -r[2]];
-/** One on its way somewhere, `dt_s` on: straight ahead at the speed it has. */
-export const flownOn = (r: V3, v: V3, dt_s: number): { r_m: V3; v_m_s: V3 } => ({ r_m: [r[0] + v[0] * dt_s, r[1] + v[1] * dt_s, r[2] + v[2] * dt_s], v_m_s: v });
+type Place = { r_m: V3; v_m_s: V3 };
+/** One on its way somewhere with only one reading of it, `dt_s` on: straight ahead at the speed it has. */
+export const flownOn = (r: V3, v: V3, dt_s: number): Place => ({ r_m: [r[0] + v[0] * dt_s, r[1] + v[1] * dt_s, r[2] + v[2] * dt_s], v_m_s: v });
+
+/** A push that begins or ends within this share of the time between two readings of its end is taken to run right through. */
+const RIGHT_THROUGH = 1e-3;
+/**
+ * One on its way, `t_s` after the kernel had it at `a`, when it has it at `b` `span_s` later. The two places and speeds
+ * say what push acted between them and when: a push all the way leaves it halfway behind where the new speed would have
+ * put it, a late one (an engine lit) further back, an early one (an engine cut) less. So it moves under that push, off
+ * and on as the kernel's own places say, and is at `b` at `b`'s time. Past either end it goes on as it was there.
+ */
+export function flownBetween(a: Place, b: Place, span_s: number, t_s: number): Place {
+  const each = (f: (i: 0 | 1 | 2) => number): V3 => [f(0), f(1), f(2)];
+  const dv = each((i) => b.v_m_s[i] - a.v_m_s[i]);
+  const off = each((i) => b.r_m[i] - a.r_m[i] - a.v_m_s[i] * span_s);
+  const dv2 = dv[0] ** 2 + dv[1] ** 2 + dv[2] ** 2;
+  // How much of the way at the new speed's gain it has come: 1/2 for a push all the way through.
+  const share = dv2 > 0 ? (off[0] * dv[0] + off[1] * dv[1] + off[2] * dv[2]) / (dv2 * span_s) : 0.5;
+  // Two pushes against each other between the readings (a ship that turns over): taken as even, the rest eased in.
+  const even = !(share >= 0 && share <= 1) || Math.abs(share - 0.5) < RIGHT_THROUGH;
+  const from = even ? 0 : Math.max(0, 1 - 2 * share) * span_s;
+  const to = even ? span_s : Math.min(1, 2 * (1 - share)) * span_s;
+  // The share of the change in speed made by `t`, and the time it has then been gained over.
+  const gained = (t: number): { k: number; s: number } => {
+    const long = to - from;
+    if (!(long > 0)) return t < from || (t === from && from === 0) ? { k: 0, s: 0 } : { k: 1, s: t - from };
+    const on = Math.max(from > 0 ? 0 : -Infinity, Math.min(to < span_s ? long : Infinity, t - from));
+    return { k: on / long, s: (on * on) / (2 * long) + (on / long) * (t - from - on) };
+  };
+  const [now, end] = [gained(t_s), gained(span_s)];
+  // What the push does not account for (a pull that turns, a ship that turns over) is eased in between the two.
+  const u = Math.min(1, Math.max(0, t_s / span_s));
+  const w = u * u * (3 - 2 * u);
+  return {
+    r_m: each((i) => a.r_m[i] + a.v_m_s[i] * t_s + dv[i] * now.s + (off[i] - dv[i] * end.s) * w),
+    v_m_s: each((i) => a.v_m_s[i] + dv[i] * now.k),
+  };
+}
+
+/** Longest a stopped clock may stand from the second a craft was read for and still carry it on, seconds. */
+const STOPPED_S = 1;
+/**
+ * A craft where it is `t_s` after it was read. `runs`: the clock does; stopped, it stands between two whole seconds at
+ * the most, or the reading is another date's, still to be replaced.
+ */
+export function carried(c: CraftHere, t_s: number, runs: boolean): CraftHere {
+  if (!runs && !(Math.abs(t_s) < STOPPED_S)) return c;
+  const { r_m, v_m_s } = c.near;
+  const near = c.then ? flownBetween(c.near, c.then, c.then.after_s, t_s) : c.course ? flownOn(r_m, v_m_s, t_s) : carriedOn(r_m, v_m_s, t_s);
+  return { ...c, near, after_s: t_s };
+}
 
 /** One craft for the drawing. No `sun`: the thing at the centre is its star. `turned_s`: how long the picture has run, for one that spins. `eye` is in the world's frame, in the drawing's units; `per_m` those units in a metre. */
-export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; radius_m: number; sun: V3 | null; star_rad: number; albedo: V3; lux: number; t_s: number | null; turned_s: number; calm?: boolean; heat?: { star_k: number; full_w_m2: number; world_w_m2: number; grey?: boolean } | null; faces?: CraftFaces }): GpuBuilt | null {
+export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; radius_m: number; sun: V3 | null; star_rad: number; albedo: V3; lux: number; t_s: number | null; turned_s: number; calm?: boolean; heat?: { star_k: number; full_w_m2: number; world_w_m2: number; grey?: boolean } | null; between?: { light: SpaceLight; sun: V3; down: V3 } | null; faces?: CraftFaces }): GpuBuilt | null {
   if (!c.model) return null;
   const { r_m } = c.near;
   // A place about its world, from its middle in its own frame.
   const own = (p: Readonly<V3>): V3 => c.axes!.map((a) => a[0] * (p[0] - r_m[0]) + a[1] * (p[1] - r_m[1]) + a[2] * (p[2] - r_m[2])) as V3;
-  const sun = o.sun ?? toward(r_m);
-  const light = o.sun ? spaceLight(r_m, o.radius_m, sun, o.star_rad, o.albedo) : { star: 1, world: [0, 0, 0] as V3 };
+  const sun = o.between?.sun ?? o.sun ?? toward(r_m);
+  const light = o.between ? o.between.light : o.sun ? spaceLight(r_m, o.radius_m, sun, o.star_rad, o.albedo) : { star: 1, world: [0, 0, 0] as V3 };
   // In infrared its world warms it by its own heat besides what it throws back.
   const world = o.heat && o.sun && o.heat.full_w_m2 > 0 ? (o.heat.world_w_m2 / o.heat.full_w_m2) * (o.radius_m / Math.hypot(...r_m)) ** 2 : 0;
   const broken = c.broken ? brokenDrawn(c.model, c.broken, c.after_s ?? 0, o.calm) : undefined;
@@ -138,7 +197,7 @@ export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; 
     ...(o.heat ? { heat: { star_k: o.heat.star_k, full_w_m2: o.heat.full_w_m2, world, ...(o.heat.grey ? { grey: true } : {}) } } : {}),
     lux: o.lux,
     sun,
-    down: toward(r_m),
+    down: o.between?.down ?? toward(r_m),
     t_s: o.t_s,
     face: o.faces?.at(c, o.t_s),
     turned_s: o.turned_s,

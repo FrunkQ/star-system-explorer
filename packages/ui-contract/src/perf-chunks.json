@@ -38,7 +38,7 @@
       "name": "Surfaces, caves and descents",
       "meaning": "Surface tiles and their history (plates, wear, impacts), cave surveys, ground character below the fact floor, and descents. A survey is a deliberate act, so the budget is longer.",
       "budget_ms": 2000,
-      "sources": ["surface_frames", "survey_surface", "survey_caves", "read_ground_character", "read_dams", "read_living_cover", "plan_descent", "plan_ascent"],
+      "sources": ["surface_frames", "survey_surface", "survey_caves", "read_ground_character", "read_dams", "read_living_cover", "plan_descent", "plan_ascent", "plan_hop"],
       "bench": ["surface", "surface-atlas", "surface-plates", "surface-wear", "surface-impacts", "surface-regimes", "surface-cover"]
     },
     {
@@ -77,7 +77,7 @@
       "name": "Orbits, routes and voyages",
       "meaning": "Where everything is at a time, the calendar, routes between stars and voyages in a system.",
       "budget_ms": 300,
-      "sources": ["orbits_at", "orbit_stability", "pace_ladder", "ship_power", "ship_sums", "station_sums", "base_sums", "designs", "keep_design", "check_part", "check_set", "calendar", "campaign_now", "set_campaign_now", "set_calendars", "plan_route", "plan_voyage", "ship_at_world", "jump_map", "elements_in"],
+      "sources": ["orbits_at", "orbit_stability", "pace_ladder", "ship_power", "ship_sums", "fleet_plan", "station_sums", "base_sums", "designs", "keep_design", "check_part", "check_set", "calendar", "campaign_now", "set_campaign_now", "set_calendars", "plan_route", "plan_voyage", "ship_at_world", "jump_map", "elements_in"],
       "bench": ["time", "time-generated", "nav"]
     },
     {

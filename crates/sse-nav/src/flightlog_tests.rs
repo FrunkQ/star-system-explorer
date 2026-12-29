@@ -296,3 +296,30 @@ fn a_landing_names_its_place_by_address_or_not_at_all() {
     );
     assert_eq!(serde_json::to_string(&s).unwrap(), at);
 }
+
+#[test]
+fn a_drive_is_read_along_its_way_and_ends_where_it_stands() {
+    use crate::flightlog::{drive_fault, driven};
+    // North for ten seconds, then east over the edge of the map.
+    let way = [
+        [0.0, 0.0, 179.999],
+        [10.0, 0.002, 179.999],
+        [30.0, 0.002, -179.999],
+    ];
+    assert_eq!(drive_fault(&way), None);
+    let near = |a: [f64; 3], b: [f64; 3]| {
+        for (x, y) in a.iter().zip(b) {
+            assert!((x - y).abs() < 1e-6, "{a:?} {b:?}");
+        }
+    };
+    near(driven(&way, 5.0).unwrap(), [0.001, 179.999, 0.0]);
+    near(driven(&way, 15.0).unwrap(), [0.002, 179.9995, 90.0]);
+    near(driven(&way, 25.0).unwrap(), [0.002, -179.9995, 90.0]);
+    assert_eq!(driven(&way, -1.0), None);
+    assert_eq!(driven(&way, 30.0), None, "it is there");
+    assert_eq!(driven(&[], 5.0), None);
+    // One that goes nowhere, or back in time, is refused.
+    assert!(drive_fault(&way[..1]).is_some());
+    assert!(drive_fault(&[way[1], way[0]]).is_some());
+    assert!(drive_fault(&[way[0], [f64::NAN, 0.0, 0.0]]).is_some());
+}

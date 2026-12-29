@@ -72,6 +72,8 @@
   let at = $state(world?.ground?.place ?? "");
   let east = $state(0);
   let north = $state(0);
+  /** Which way a vehicle's nose points, degrees clockwise from north; empty, any way. */
+  let faces = $state<number | null>(null);
   $effect(() => {
     const system = world ? systemOfPlace(world.world) : null;
     if (!world || !system) return;
@@ -86,16 +88,22 @@
 
   const split = $derived(templates ? templatesFor(templates, start) : { offered: [], needWorld: [] });
   const groups = $derived(byKind(split.offered));
+  // A vehicle only goes on a world's ground, so round a star none is offered.
+  const isVehicle = (d: { kind: string }) => d.kind === "vehicle";
+  const built = $derived([
+    { words: "Ground vehicles", list: world ? designs.filter(isVehicle) : [] },
+    { words: "Built to a design", list: designs.filter((d) => !isVehicle(d)) },
+  ].filter((g) => g.list.length));
   let choice = $state<string | null>(null);
   // Several designs in one press, all of them known here (a landing pad, the base it serves and its plant).
   const sets = $derived(world ? groupsKept.filter(({ group: g }) => g.things.every((t) => designs.some((d) => d.id === t.design))) : []);
-  const chosen = $derived.by((): { label: string; pack: string; ground: boolean; from: MadeFrom; set?: DesignGroup; stands?: KeptSet } | null => {
+  const chosen = $derived.by((): { label: string; pack: string; ground: boolean; from: MadeFrom; set?: DesignGroup; stands?: KeptSet; vehicle?: true } | null => {
     const s = sets.find((x) => `g:${x.group.id}` === choice);
     if (s) return { label: s.group.name, pack: s.pack, ground: s.group.things.some((t) => t.height_km === undefined), from: madeOf(s.group.things[0]!.design), set: s.group };
     const t = split.offered.find((x) => `t:${x.id}` === choice);
     if (t) return { label: t.label, pack: t.pack, ground: GROUND_KINDS.includes(t.kind), from: { template: t.id } };
     const d = designs.find((x) => `d:${x.id}` === choice);
-    return d ? { label: d.label, pack: d.pack, ground: !!d.set, from: { design: { id: d.id, kind: d.kind, label: d.label } }, ...(d.set ? { stands: d.set } : {}) } : null;
+    return d ? { label: d.label, pack: d.pack, ground: !!d.set || isVehicle(d), from: { design: { id: d.id, kind: d.kind, label: d.label } }, ...(d.set ? { stands: d.set } : {}), ...(isVehicle(d) ? { vehicle: true as const } : {}) } : null;
   });
   function madeOf(id: string): MadeFrom {
     const d = designs.find((x) => x.id === id)!;
@@ -106,8 +114,9 @@
   const ground = $derived(!!world && !orbiting && (down || !!chosen?.ground));
   const spot = $derived.by((): GroundSpot => {
     const p = marked.find((x) => x.address === at);
-    if (!p || !world) return { lat_deg: Math.max(-90, Math.min(90, Number(lat) || 0)), lon_deg: Number(lon) || 0 };
-    return { ...spotBeside({ lat_deg: p.lat_deg, lon_deg: p.lon_deg }, world.radius_m, Number(east) || 0, Number(north) || 0), place: p.address! };
+    const turned = chosen?.vehicle && typeof faces === "number" ? { faces_deg: ((faces % 360) + 360) % 360 } : {};
+    if (!p || !world) return { lat_deg: Math.max(-90, Math.min(90, Number(lat) || 0)), lon_deg: Number(lon) || 0, ...turned };
+    return { ...spotBeside({ lat_deg: p.lat_deg, lon_deg: p.lon_deg }, world.radius_m, Number(east) || 0, Number(north) || 0), place: p.address!, ...turned };
   });
   const place = $derived<ConstructPlace>(start.around === "star" ? { ...start, a_au: Number(a_au) || start.a_au } : { ...start, height_km: Math.max(0, Number(height_km) || 0), ground: ground ? spot : undefined });
   let name = $state("");
@@ -159,8 +168,8 @@
   }
 </script>
 
-<section class="addc" aria-label="Add a ship, station or site" data-add-construct>
-  <h3>Put a ship, station or site {place.around === "world" ? `at ${place.label}` : `round ${star}`}</h3>
+<section class="addc" aria-label="Add a ship, station, site or vehicle" data-add-construct>
+  <h3>Put a ship, station{world ? ", site or vehicle" : " or site"} {place.around === "world" ? `at ${place.label}` : `round ${star}`}</h3>
   <div class="row" role="group" aria-label="How">
     <button type="button" class="how" aria-pressed={!making} onclick={() => (making = false)} data-construct-pick>Pick one</button>
     <button type="button" class="how" aria-pressed={making} onclick={() => (making = true)} data-construct-make>{world ? "Lay out a base or station" : "Lay out a station"}</button>
@@ -202,6 +211,7 @@
         {/if}
       </div>
       <div class="row">
+        {#if chosen?.vehicle}<label>Facing <input type="number" step="15" bind:value={faces} placeholder="any way" data-construct-faces /> ° from north, clockwise</label>{/if}
         <label><input type="checkbox" bind:checked={wrecked} data-construct-wrecked /> Wrecked</label>
         {#if wrecked}<label>by <input type="text" bind:value={cause} placeholder="what brought it down" data-construct-cause /></label>{/if}
         {#if !at && !chosen?.set && !chosen?.stands}
@@ -222,10 +232,10 @@
         {/each}
       </ul>
     {/if}
-    {#if designs.length}
-      <h4>Built to a design</h4>
+    {#each built as g}
+      <h4>{g.words}</h4>
       <ul class="lib">
-        {#each designs as d (d.id)}
+        {#each g.list as d (d.id)}
           <li>
             <button type="button" class="tpl" aria-pressed={choice === `d:${d.id}`} onclick={() => (choice = `d:${d.id}`)} data-construct-design={d.id}>
               <b>{d.label}</b>{#if d.about}{" "}<span class="muted">· {d.about}</span>{/if}
@@ -233,7 +243,7 @@
           </li>
         {/each}
       </ul>
-    {/if}
+    {/each}
     {#each groups as g (g.kind)}
       <h4>{g.words}</h4>
       <ul class="lib">

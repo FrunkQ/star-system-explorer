@@ -5,7 +5,7 @@
   // picture is the builder itself and the build is kept with the construct; on Explore and Run the look is fixed
   // (Alex, 24 Nov: play changes what is aboard, never the ship). The old style-and-remix designer is gone (Alex,
   // 28 Nov). Sites with neither take own pictures.
-  import { readShipsFile, DESIGN_FIELD, buildOf, factOf, shipRecordOf, type Json, type NavShip, type PlayerSubject, type ShipState, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { besideable, readShipsFile, DESIGN_FIELD, buildOf, factOf, shipRecordOf, type Json, type NavShip, type PlayerSubject, type ShipState, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { type BuildRecipe, type DesignRules, type DesignShip, type ShipStyle } from "../../../renderer/src/index.ts";
   import { ShipBuilder } from "../../ship/src/index.ts";
   import StationPicture from "../../ship/src/StationPicture.svelte";
@@ -36,7 +36,7 @@
   const session = $derived(ctx.session);
   const ws = $derived(ctx.workspace);
   // In orbit, True goes to see it beside its world (UR8).
-  const ontrue = $derived(ctx.goBeside && ctx.ships?.()?.now.ships.some((x) => x.construct === construct.address && (x.near || x.aloft)) ? () => ctx.goBeside!(construct.address) : undefined);
+  const ontrue = $derived(ctx.goBeside && (besideable(ctx.ships?.()?.now, construct.address) || ctx.ships?.()?.now.ships.some((x) => x.construct === construct.address && x.aloft)) ? () => ctx.goBeside!(construct.address) : undefined);
   // A ship built from parts (CM14a) is drawn from its build; on the Edit desk the pictures are the builder itself.
   const build = $derived(buildOf(factOf(construct, DESIGN_FIELD)) as BuildRecipe | null);
   let note = $state<string | null>(null);

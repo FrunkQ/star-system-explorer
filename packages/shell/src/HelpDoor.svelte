@@ -1,7 +1,7 @@
 <!--
-  The Help door (V3 gap 31): one door in More, and "?" anywhere. Four pages, in the order someone in trouble needs them
+  The Help door (V3 gap 31): one door in More, and "?" anywhere. Its pages, in the order someone in trouble needs them
   (feedback loop FB1, design section 5): Getting started (the stage 1 walk, handover/test-drive.md, as a few lines a
-  newcomer can follow with the doors that start it), Report a problem (report/ReportSheet.svelte), What's new (from
+  newcomer can follow with the doors that start it), Build a ship (OS1: agents/ship-help.json, which Tars answers from too), Report a problem (report/ReportSheet.svelte), What's new (from
   whats-new.json, one entry per stage end) and Keyboard. Above them, the other ways out: Ask Tars, Questions and ideas
   on GitHub Discussions, then Discord last (Report is the tab itself; Alex, 16 Dec 2026), and the acknowledgements page. V3's separate guides become tours in stage 6, and its physics reference
   is the flows themselves and Look up, so Help stays small. The dot on More's Help marks an entry this device has not
@@ -32,6 +32,7 @@
 
 <script lang="ts">
   import { Segmented } from "../../chart-grammar/src/index.ts";
+  import { SHIP_HELP } from "../../agents/src/tars.ts";
   import { SUPPORT_LINKS } from "./alpha.ts";
   import ReportSheet from "./report/ReportSheet.svelte";
   import { DISCUSSIONS_URL, type ReportContext } from "./report/report.ts";
@@ -44,10 +45,12 @@
     onstart,
     onask,
     onsol,
-  }: { page?: HelpPage; context: ReportContext; draft?: (IdeaDraft & { n: number }) | null; onstart: () => void; onask: () => void; onsol: () => void } = $props();
+    onyard,
+  }: { page?: HelpPage; context: ReportContext; draft?: (IdeaDraft & { n: number }) | null; onstart: () => void; onask: () => void; onsol: () => void; onyard: () => void } = $props();
 
   const PAGES: { value: HelpPage; label: string }[] = [
     { value: "start", label: "Getting started" },
+    { value: "ships", label: "Build a ship" },
     { value: "report", label: "Report a problem" },
     { value: "idea", label: "Suggest an idea" },
     { value: "new", label: "What's new" },
@@ -81,6 +84,15 @@
         <h3>{e.title}</h3>
         <p class="when">{day(e.date)}</p>
         <ul>{#each e.items as it (it)}<li>{it}</li>{/each}</ul>
+      </section>
+    {/each}
+  {:else if page === "ships"}
+    <p class="doors first"><button type="button" class="linkbtn" onclick={onyard} data-help-yard>Open the Ship builder</button></p>
+    {#each SHIP_HELP as s (s.id)}
+      <section class="entry" data-ship-help={s.id}>
+        <h3>{s.title}</h3>
+        <p>{s.text}</p>
+        {#if s.steps}<ol>{#each s.steps as t (t)}<li>{t}</li>{/each}</ol>{/if}
       </section>
     {/each}
   {:else if page === "start"}
@@ -166,6 +178,9 @@
     flex-wrap: wrap;
     gap: 8px 16px;
     margin-top: 12px;
+  }
+  .first {
+    margin: 0 0 12px;
   }
   .ways {
     margin: -4px 0 12px;

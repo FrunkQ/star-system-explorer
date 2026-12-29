@@ -14,9 +14,10 @@
   import { tick, untrack } from "svelte";
   import { fraction, keyStep, labelRows, type RulerEvent } from "./ruler.ts";
   import { motionMs } from "./motion.ts";
-  import { constant, drawn, pictureFrame, pictureNow, pictureTime } from "../../ui-contract/src/index.ts";
+  import { constant, drawn, pictureFrame, pictureNow, pictureTime, type StarSpan } from "../../ui-contract/src/index.ts";
   import { around, between, calendarTicks, dateWords, defaultCalendar, readDate, spanWords, stepCount, steps, stepWords, timeWords, zoom, type Calendar, type RulerWindow } from "./calendar.ts";
   import { formatYears } from "./ruler.ts";
+  import { ageClock, ageWords, bornWords, dateFrom, deathWords, timeLead, universeTicks, universeWindow, universeWords, type AgeOf } from "./clocks.ts";
 
   let {
     from,
@@ -28,6 +29,10 @@
     calendar,
     events = [],
     label = "Time",
+    of,
+    bigBang,
+    span_of = null,
+    onuniverse,
     onchange,
     onmakenow,
     onrate,
@@ -50,6 +55,14 @@
     calendar?: Calendar;
     events?: RulerEvent[];
     label?: string;
+    /** Whose age the ruler's years are: the system's stars, by name. */
+    of?: AgeOf;
+    /** Where the Big Bang falls on the ruler's years (before the star's birth, so below 0), when the birth is known: the ruler then zooms out once more, to the universe's whole age. */
+    bigBang?: number;
+    /** The star's span on that line, once read: its system's settling and each star's death. */
+    span_of?: StarSpan | null;
+    /** The ruler was zoomed out to the universe: read the span now, not before. */
+    onuniverse?: () => void;
     onchange?: (yr: number) => void;
     onmakenow?: (yr: number) => void;
     /** How fast time passes while playing, years per real second (0 when stopped): the picture's clock runs at it (CLK1). */
@@ -74,8 +87,13 @@
   const cal = $derived(calendar ?? defaultCalendar(campaignNow ?? now));
   const bounds = $derived({ from, to });
   let win = $state<RulerWindow | null>(null);
+  // One step out past the star's whole life (Alex, 28 Dec 2026): the universe from the Big Bang to today, with the star's
+  // years so far along it. Only its own window: nothing before the star's birth can be looked at, so a press there goes to it.
+  let wide = $state(false);
+  const universe = $derived(wide && bigBang !== undefined && bigBang < 0);
   // The window follows the bounds until the GM zooms; it is clamped if the span shrinks.
   const wt = $derived.by((): RulerWindow => {
+    if (universe) return universeWindow(bigBang!, Math.max(now, campaignNow ?? now), span_of?.deaths.map((d) => d.at_yr));
     if (!win) return { from, to };
     const span = Math.min(win.to - win.from, to - from);
     const f = Math.min(Math.max(from, win.from), to - span);
@@ -88,9 +106,10 @@
   const w = $derived(anim ?? wt);
   const span = $derived(wt.to - wt.from);
   let glideRaf = 0;
-  function glide(next: RulerWindow | null, remember = true) {
+  function glide(next: RulerWindow | null, remember = true, out = false) {
     const prev = w;
     win = next;
+    wide = out;
     if (remember) said();
     const target = wt;
     cancelAnimationFrame(glideRaf);
@@ -106,12 +125,18 @@
     glideRaf = requestAnimationFrame(step);
   }
   $effect(() => () => cancelAnimationFrame(glideRaf));
-  const full = $derived(span >= (to - from) * 0.999);
+  const full = $derived(!universe && span >= (to - from) * 0.999);
+  /** The universe is one more step out from the whole life, where the star's birth is known. */
+  const canWiden = $derived(!universe && bigBang !== undefined && bigBang < 0);
+  const widen = () => glide(null, false, true);
+  $effect(() => {
+    if (universe) untrack(() => onuniverse?.());
+  });
 
   let width = $state(0);
   let track: HTMLDivElement | undefined = $state();
   const compact = $derived(width > 0 && width < 520);
-  const tk = $derived(calendarTicks(w.from, w.to, cal, compact ? 4 : 8));
+  const tk = $derived(universe ? universeTicks(w, bigBang!, compact ? 4 : 8) : calendarTicks(w.from, w.to, cal, compact ? 4 : 8));
   const pct = (yr: number) => `${drawn(fraction(yr, w.from, w.to) * 100, 3)}%`;
   const inView = (yr: number) => yr >= w.from && yr <= w.to;
 
@@ -158,6 +183,9 @@
     if (track!.hasPointerCapture(e.pointerId)) set(at(e));
   }
   function zoomBy(factor: number, about: number, smooth = true) {
+    // Out from the whole life is the universe; in from the universe is the whole life.
+    if (universe) return void (factor < 1 && glide(null));
+    if (full && factor > 1) return void (canWiden && widen());
     const next = zoom(wt, factor, about, bounds);
     if (smooth) glide(next);
     else ((anim = null), (win = next), said());
@@ -177,6 +205,7 @@
       // At once, not a glide: the desk or level changed the whole screen, and the ruler arrives with it.
       cancelAnimationFrame(glideRaf);
       anim = null;
+      wide = false;
       win = len === null || len === undefined || !(len > 0) || len === Infinity ? null : around(now, len, bounds);
     });
   });
@@ -209,6 +238,7 @@
   // "Show": windows around the time being viewed.
   const DAY = $derived(cal.day_s / constant("yr_julian"));
   const SHOWS = $derived([
+    ...(bigBang !== undefined && bigBang < 0 ? [{ id: "universe", label: "Age of the universe", span: Infinity }] : []),
     { id: "all", label: "Whole history", span: Infinity },
     { id: "myr", label: "10 million years", span: 1e7 },
     { id: "kyr", label: "1,000 years", span: 1e3 },
@@ -221,6 +251,7 @@
   function show(id: string) {
     const s = SHOWS.find((x) => x.id === id);
     if (!s) return;
+    if (id === "universe") return void widen();
     glide(s.span === Infinity ? null : around(now, s.span, bounds));
   }
 
@@ -298,7 +329,25 @@
     // A date opens on its day, so the readout says the date and the hour; an age keeps the window it was typed in.
     if (!deep && span > DAY * 2) glide(around(now, DAY, bounds));
   }
-  const nowWords = $derived(timeWords(now, cal, span, nowS));
+  const lead = $derived(timeLead(now, cal, span, of, nowS));
+  const nowWords = $derived(lead.lead);
+  const age = $derived(ageClock(now, of));
+  const born = $derived(universe ? bornWords(age.who, bigBang!, span_of?.settled_yr) : "");
+  const deaths = $derived((span_of?.deaths ?? []).filter((d): d is { label: string; at_yr: number } => d.at_yr !== null));
+  // The words of deaths too close to share the line: the later star's stay, the others keep their pin and its title.
+  const deathMarks = $derived.by(() => {
+    let next = Infinity;
+    return deaths
+      .map((d) => ({ ...d, at: fraction(d.at_yr, w.from, w.to) }))
+      .sort((a, b) => b.at_yr - a.at_yr)
+      .map((d) => {
+        const said = next - d.at > 0.2;
+        if (said) next = d.at;
+        return { ...d, said };
+      });
+  });
+  const bangFits = $derived(fraction(0, w.from, w.to) > 0.08 && deathMarks.every((d) => !d.said || d.at > 0.25));
+  const lastDeath = $derived(deaths.length ? Math.max(...deaths.map((d) => d.at_yr)) : null);
   const campaignWords = $derived(campaignNow === undefined ? "" : timeWords(campaignNow, cal, Math.min(span, 1e4 - 1), campaignNowS));
 </script>
 
@@ -309,7 +358,7 @@
         <!-- svelte-ignore a11y_autofocus -->
         <input type="text" bind:value={typed} autofocus aria-label="Go to a date" data-ruler-date-input onkeydown={(e) => e.key === "Escape" && (e.preventDefault(), (typing = false))} onblur={() => !typed.trim() && (typing = false)} />
         <div class="sub" data-ruler-date-reads aria-live="polite">
-          {#if typedWhy}{typedWhy}{:else if typedRead && "s" in typedRead}Enter goes to {typedRead.deep ? formatYears(Number(typedRead.s) / constant("yr_julian")) : dateWords(typedRead.s, cal, true)}{:else if typedRead}{typedRead.why}{:else}A date, a time or an age{/if}
+          {#if typedWhy}{typedWhy}{:else if typedRead && "s" in typedRead}Enter goes to {typedRead.deep ? ageWords(Number(typedRead.s) / constant("yr_julian"), of) : dateWords(typedRead.s, cal, true)}{:else if typedRead}{typedRead.why}{:else}A date, a time or an age{/if}
         </div>
       </form>
     {:else if ondate}
@@ -319,22 +368,29 @@
     {/if}
     {#if campaignNow !== undefined}
       {#if linked}
-        <div class="sub"><span class="stamp">Now</span> in the campaign</div>
+        <div class="sub"><span class="stamp">Now</span> in the campaign{lead.date ? `, ${dateFrom(cal)}` : ""}</div>
       {:else}
         <div class="sub" data-campaign-now={campaignNow}>
           Campaign now: {campaignWords}
         </div>
       {/if}
     {/if}
+    {#if !typing}
+      <!-- The other clock: the star's own age, and what it counts from. A date is only a convention. -->
+      <div class="sub" data-ruler-age title="A star's age counts from its birth. The date is a calendar's, and counts from wherever its people chose.">{lead.date ? `${age.words}, ${age.since}` : age.since}</div>
+      {#if universe}<div class="sub" data-ruler-universe>{universeWords(now - bigBang!)}, since the Big Bang</div>
+        {#if compact}<div class="sub" data-ruler-span>{[born, ...deaths.map((d) => deathWords(d.label, d.at_yr, now))].join(". ")}</div>{/if}{/if}
+    {/if}
   </div>
   <div class="mid">
     <div class="bar" role="toolbar" aria-label="Time controls">
       <span class="grp">
-        <button type="button" onclick={() => zoomBy(2, now)} disabled={full} aria-label="Zoom out" title="Zoom out (−)">−</button>
+        <button type="button" onclick={() => zoomBy(2, now)} disabled={universe || (full && !canWiden)} aria-label="Zoom out" title="Zoom out (−)">−</button>
         <button type="button" onclick={() => zoomBy(0.5, now)} aria-label="Zoom in" title="Zoom in (+)">+</button>
         {#if opens && !full}<button type="button" class="link" data-whole-life onclick={() => glide(null)} title="Show the whole of this place's life, birth to death">Whole life ›</button>{/if}
+        {#if full && canWiden}<button type="button" class="link" data-ruler-widen onclick={widen} title="Show the universe from the Big Bang to today, and how much of it this star has been here for">Universe ›</button>{/if}
         <select aria-label="Show" onchange={(e) => (show(e.currentTarget.value), (e.currentTarget.value = ""))}>
-          <option value="">{full ? "Whole history" : `Showing ${spanWords(span, cal)}`}</option>
+          <option value="">{universe ? "Age of the universe" : full ? "Whole history" : `Showing ${spanWords(span, cal)}`}</option>
           {#each SHOWS as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
         </select>
       </span>
@@ -357,7 +413,7 @@
         </span>
       {/if}
       {#if note && span <= 1e4}<span class="note" data-note>{note}</span>{/if}
-      <span class="end" aria-hidden="true">{full ? `to ${timeWords(to, cal, span)}` : `to ${timeWords(wt.to, cal, span)}`}</span>
+      <span class="end" aria-hidden="true">to {universe ? `universe age ${formatYears(wt.to - bigBang!)}` : span > 1e4 ? ageWords(full ? to : wt.to, of) : timeWords(wt.to, cal, span)}</span>
     </div>
     <div class="trackwrap" bind:clientWidth={width}>
       <div
@@ -375,6 +431,22 @@
         {onpointermove}
       >
         <div class="line"></div>
+        {#if universe}
+          <!-- The star's life along the universe's: what it has lived in full, what is left of it open, the young system
+               settling at its start, and its death. A life longer than the line runs off its end. -->
+          {#if lastDeath !== null && lastDeath > now}<div class="left-to-live" data-left style="left: {pct(Math.max(0, now))}; width: calc({pct(lastDeath)} - {pct(Math.max(0, now))})"></div>{/if}
+          <div class="lived" data-lived style="left: {pct(0)}; width: calc({pct(lastDeath === null ? now : Math.min(now, lastDeath))} - {pct(0)})" title="{age.words}, {age.since}"></div>
+          {#if span_of?.settled_yr}<div class="settling" data-settling style="left: {pct(0)}; width: max(3px, calc({pct(span_of.settled_yr)} - {pct(0)}))" title="The young system: its worlds' orbits stopped crossing {formatYears(span_of.settled_yr)} after the star formed"></div>{/if}
+          {#if !compact && bangFits}<div class="ev past" style="left: 0"><span class="evl start">Big Bang</span></div>{/if}
+          <div class="ev past" style="left: {pct(0)}"><span class="pin"></span>{#if !compact}<span class="evl row1" class:ends={fraction(0, w.from, w.to) > 0.6} data-born title={span_of?.settled_why}>{born}</span>{/if}</div>
+          {#if !compact && !span_of && onuniverse}<div class="ev past" style="left: 100%"><span class="evl ends" data-reading>Working out its life…</span></div>{/if}
+          {#each deathMarks as d}
+            <div class="ev future" style="left: {pct(d.at_yr)}" title={deathWords(d.label, d.at_yr, now)}>
+              {#if inView(d.at_yr)}<span class="pin"></span>{/if}
+              {#if !compact && d.said}<span class="evl {d.at < 0.2 ? "" : "ends"}" data-death>{deathWords(d.label, d.at_yr, now)}{inView(d.at_yr) ? "" : " ›"}</span>{/if}
+            </div>
+          {/each}
+        {/if}
         {#each tk as t}
           <div class="tick" class:major={t.major} style="left: {pct(t.at)}"></div>
           {#if t.label && !compact && t.at > w.from && t.at < w.to}<div class="tl" style="left: {pct(t.at)}" aria-hidden="true">{t.label}</div>{/if}
@@ -382,7 +454,7 @@
         {#each labelled as e (e.id)}
           <div class="ev {e.tone}" style="left: {pct(e.at_yr)}" title="{e.label}, {timeWords(e.at_yr, cal, span)}">
             <span class="pin"></span>
-            {#if !compact && e.row >= 0}<span class="evl" class:row1={e.row === 1}>{e.label}<span class="evdate">, {timeWords(e.at_yr, cal, span)}</span></span>{/if}
+            {#if !compact && !universe && e.row >= 0}<span class="evl" class:row1={e.row === 1}>{e.label}<span class="evdate">, {timeWords(e.at_yr, cal, span)}</span></span>{/if}
           </div>
         {/each}
         {#each authored as e (e.id)}
@@ -413,7 +485,7 @@
   .readout {
     flex: none;
     min-width: 132px;
-    max-width: 200px;
+    max-width: 260px;
   }
   .now {
     font-family: var(--sse-font-display);
@@ -602,6 +674,13 @@
   .evl.row1 {
     top: 20px;
   }
+  .evl.ends {
+    left: auto;
+    right: 0;
+  }
+  .evl.start {
+    left: 0;
+  }
   /* Resting on an event lifts it and says when (U12). */
   .ev::before {
     content: "";
@@ -674,11 +753,32 @@
       max-width: none;
       display: flex;
       align-items: baseline;
-      gap: 10px;
+      gap: 0 10px;
       flex-wrap: wrap;
     }
     .mid {
       flex: 1 1 100%;
     }
+  }
+  .lived,
+  .left-to-live,
+  .settling {
+    position: absolute;
+    top: 17px;
+    height: 7px;
+    box-sizing: border-box;
+    pointer-events: none;
+  }
+  .lived {
+    background: var(--sse-accent);
+  }
+  .left-to-live {
+    border: 1px solid var(--sse-accent);
+    background: var(--sse-ground-raised);
+  }
+  .settling {
+    top: 13px;
+    height: 15px;
+    background: var(--sse-ink);
   }
 </style>

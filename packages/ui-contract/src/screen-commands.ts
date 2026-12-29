@@ -24,7 +24,7 @@ export const CAMERA_MOVES = ["frame", "orbit", "look-at", "look-from"] as const;
 export type CameraMove = (typeof CAMERA_MOVES)[number];
 /** A framing step the place line's strip names (framing.ts). */
 export type FrameStep = string;
-export const HELP_PAGES = ["start", "report", "idea", "new", "keys"] as const;
+export const HELP_PAGES = ["start", "ships", "report", "idea", "new", "keys"] as const;
 export type HelpPage = (typeof HELP_PAGES)[number];
 export const WHAT_IF_DOES = ["open", "keep", "drop"] as const;
 export const MAKE_TABS = ["import", "generate"] as const;
@@ -167,6 +167,14 @@ export interface ScreenSeat {
   publishSend(release: boolean): Promise<Ran>;
   publishRelease(): Promise<Ran>;
   publishClose(): void;
+  /** Open Mission scenarios on one plan, by its id or `pack/id`; why not, in words. */
+  scenarioOpen(scenario: string): Ran;
+  /** Set one figure of the plan open on Mission scenarios, or put it (or all of them) back; why not, in words. */
+  scenarioSet(figure: string, value: number): Ran;
+  scenarioReset(figure?: string): Ran;
+  /** Put the ships of the plan open on Mission scenarios on the map, or take them off again (MS4). */
+  scenarioFly(): Ran | Promise<Ran>;
+  scenarioUnfly(): Ran | Promise<Ran>;
 }
 
 /** An argument's type. A list of words is a choice of one of them. */
@@ -399,7 +407,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "view_more", words: "Open the view controls' More (the lens and light).", args: [], run: (s) => s.openViewMore() },
   { id: "sound", words: "Turn the sound on or off.", args: [], run: (s) => s.sound() },
   // Doors and dialogs that stay in the page.
-  { id: "help", words: "Open Help: getting started, report a problem, suggest an idea, what's new, or the keyboard.", args: [pick("page", HELP_PAGES, "The page; left out: what's new if there is news, else getting started.", { optional: true })], keys: [{ key: "?", args: { page: "keys" } }], run: (s, a) => s.help(a.page as HelpPage | undefined) },
+  { id: "help", words: "Open Help: getting started, building a ship, report a problem, suggest an idea, what's new, or the keyboard.", args: [pick("page", HELP_PAGES, "The page; left out: what's new if there is news, else getting started.", { optional: true })], keys: [{ key: "?", args: { page: "keys" } }], run: (s, a) => s.help(a.page as HelpPage | undefined) },
   { id: "report", words: "Report a problem: Help's Report sheet, with an error message attached when the press came from one.", args: [text("error", "The error message to attach; left out: the last problem the page met, if any.", { optional: true })], run: (s, a) => s.report(a.error as string | undefined) },
   {
     id: "agents",
@@ -452,6 +460,17 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   },
   { id: "publish_release", words: "Release what was sent privately: every file public in one act, or none.", args: [], why: (s) => (s.publishing ? null : "Open Publish to Explorers first"), run: (s) => s.publishRelease() },
   { id: "publish_close", words: "Close the Publish sheet.", args: [], run: (s) => s.publishClose() },
+  // Mission scenarios (MS2): trying a figure changes nothing in the pack or the campaign.
+  { id: "scenario_open", words: "Open Mission scenarios on one plan.", args: [text("scenario", "The scenario's id, as its pack gives it (fan.first-people-on-mars), or the pack's id, a slash and that.")], run: (s, a) => s.scenarioOpen(str(a, "scenario")) },
+  {
+    id: "scenario_set",
+    words: "Try another figure in the plan open on Mission scenarios, and work the flights out again.",
+    args: [text("figure", "The figure's id, as the pack's scenario names it (cargo, tanker, ships-2028)."), { name: "value", kind: "number", words: "Its new value, in the figure's own unit; kept inside its limits." }],
+    run: (s, a) => s.scenarioSet(str(a, "figure"), a.value as number),
+  },
+  { id: "scenario_fly", words: "Put the ships of the plan open on Mission scenarios on the map, with the figures as they stand, in place of its pack's own flights: a small pack added to the campaign.", args: [], run: (s) => s.scenarioFly() },
+  { id: "scenario_unfly", words: "Take the ships of the plan open on Mission scenarios off the map again; its pack's own flights come back.", args: [], run: (s) => s.scenarioUnfly() },
+  { id: "scenario_reset", words: "Put a figure of the plan open on Mission scenarios back to the pack's own, or all of them.", args: [text("figure", "The figure's id; left out: every one.", { optional: true })], run: (s, a) => s.scenarioReset(opt(a, "figure")) },
   // Changes.
   {
     id: "undo",
@@ -469,7 +488,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "add", words: "Add here: a world round the selected star, or a moon round the selected planet.", args: [], keys: [{ key: "a" }], why: (st) => (st.clipArmed ? null : "Adding is on the Edit desk"), run: (s) => s.add() },
   {
     id: "add_construct",
-    words: "Put a ship, station or site from the packs here: round the world selected, or round the star when no world is. With a latitude and longitude, on that world's ground there.",
+    words: "Put a ship, station, site or ground vehicle from the packs here: round the world selected, or round the star when no world is. With a latitude and longitude, on that world's ground there.",
     args: [
       address("at", "The world it goes round; left out: the world selected, else the star.", { optional: true }),
       { name: "lat", kind: "number", words: "On the ground of that world: the latitude, degrees.", optional: true },

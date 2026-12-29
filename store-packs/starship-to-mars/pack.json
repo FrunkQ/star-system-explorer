@@ -11,6 +11,10 @@
    "range": "^0.1"
   },
   {
+   "id": "sse.spaceflight-parts",
+   "range": "^0.1"
+  },
+  {
    "id": "fan.starship-to-mars-craft",
    "range": "^0.1"
   }
@@ -19,6 +23,10 @@
   {
    "id": "sse.space-centres",
    "range": "^0.1"
+  },
+  {
+   "id": "sse.sol-today",
+   "range": "^0.8"
   }
  ],
  "kernel_range": "^0.1",
@@ -30,30 +38,27 @@
     "title": "Starship to Mars",
     "fictional": false,
     "text": "An unofficial pack: SpaceX's published plan for Mars, flown as a dated schedule on the real Solar System. Tankers fill ships in orbit and come home to go again, a fleet leaves at each close pass, and a base on Mars makes the fuel for the way back. Every crossing is a course the app works out, and every landing is one it can fly.",
-    "note": "Written by scripts/starship-to-mars/build_timeline.py. Recorded was flown, planned was announced, estimated is our own guess."
+    "note": "Written by scripts/starship-to-mars/build_timeline.py. Planned was announced, estimated is our own guess."
    },
    "introduction": {
-    "what": "From the third Starship's first flight in May 2026 to a crew home from Mars in September 2033: 341 launches, 47 ships to Mars and one base.",
+    "what": "From the first pouring of propellant between two ships, announced for early 2027, to a crew home from Mars in September 2033: 336 launches, 47 ships to Mars and one base.",
     "how": [
+     "Mission scenarios adds the plan up: launches, tankers, fuel and dates, step by step.",
      "Roll call says who is in space on any day, and aboard what. Press a craft to go to it.",
-     "One ship with 100 t for Mars needs about 572 t of propellant in orbit: six tanker flights, not a full tank of 1,600 t.",
-     "December 2028: five ships leave for Mars after 33 tanker flights. They land in July 2029, 220 days later.",
-     "January 2031: twenty ships leave after 125 tanker flights from twelve pads in Louisiana, and the first people land in August.",
-     "January 2033: the first ship comes home on 796 t of propellant made from Mars's air and ice.",
+     "One ship with 100 t for Mars needs about 571 t of propellant in orbit: six tanker flights, not a full tank of 1,600 t.",
+     "January 2033: the first ship comes home on 795 t of propellant made from Mars's air and ice.",
      "April 2033: nineteen of the announced bigger Starship carry 200 t each on 98 tanker flights. That it flies by then is our guess.",
-     "The Mars-only ship is our own idea: it would go home on 675 t, but could never land on Earth.",
-     "Only what is marked recorded has happened. SpaceX's own dates have slipped before, and these are later than some it has given."
+     "None of this has happened yet. The flights that have, the third Starship's in 2026, are in the History of spaceflight pack. SpaceX's own dates have slipped before, and these are later than some it has given."
     ],
     "opens": {
-     "screen": "rollcall"
+     "screen": "scenarios"
     }
    },
    "notice": {
-    "text": "Unofficial and free, made by fans of the idea. Not affiliated with, or endorsed by, SpaceX, NASA or anyone else named. The names belong to their owners. No SpaceX logos, photographs, video or drawings are used. Only the flights marked recorded have happened."
+    "text": "Unofficial and free, made by fans of the idea. Not affiliated with, or endorsed by, SpaceX, NASA or anyone else named. The names belong to their owners. No SpaceX logos, photographs, video or drawings are used. None of these flights has happened."
    },
    "credits": [
     "The plan, its loads and its aims: SpaceX's Mars and Starship pages, https://www.spacex.com/humanspaceflight/mars and https://www.spacex.com/vehicles/starship (read 27 Dec 2026; facts only).",
-    "Flights 12 to 16: launch times as listed by Wikipedia, https://en.wikipedia.org/wiki/List_of_Starship_launches , SpacePolicyOnline and Space.com (read 27 Dec 2026).",
     "Starbase Louisiana, its place and its pads: announced 25 August 2026. Where each pad stands is ours.",
     "What a fuel works needs: Oleson, Kleinhenz and Johnson 2024, NASA, https://ntrs.nasa.gov/citations/20230017069 .",
     "What boils away in orbit: Honour, Kwas, O'Neil and Kutter 2011, Thermal Optimization and Assessment of a Long Duration Cryogenic Propellant Depot, https://ntrs.nasa.gov/citations/20110013691 .",
@@ -130,6 +135,2066 @@
     "format": "{mday} {month} {year}",
     "about": "Days start at midnight UTC on J2000's day, counted in seconds from J2000.0 on TT; TT runs about a minute ahead of UTC since 1972 (64.2 s in 2000), so a time within that minute of midnight may read as the next day. Years before 2000 count back with the same leap rule (proleptic Gregorian)."
    },
+   "scenarios": [
+    {
+     "schema": "sse.scenario/1",
+     "id": "fan.first-people-on-mars",
+     "name": "First people on Mars",
+     "answer": "{launches} launches to put the first {people} people on Mars",
+     "about": "Machines go one window ahead and work alone until people come. Most launches only carry fuel.",
+     "from": "u:sol/sys:sun/body:earth",
+     "to": "u:sol/sys:sun/body:mars",
+     "steps": [
+      {
+       "id": "machines-2028",
+       "name": "Robots build the base",
+       "about": "Nobody aboard. Machines set up power and dig for ice. SpaceX has spoken of five ships in its first window.",
+       "plan": {
+        "starts_s": 902804400,
+        "up_days_before": 4,
+        "fleets": [
+         {
+          "name": "Cargo ships",
+          "craft": "design:fan.starship-to-mars-craft.mars-cargo",
+          "people": 0,
+          "lands_day": 339.9583,
+          "lands_every_days": 1.0,
+          "ship": {
+           "count": 5,
+           "dry_t": 125.6,
+           "load_t": 100.0,
+           "exhaust_km_s": 3.572877,
+           "push_km_s": 3.61,
+           "fix_km_s": 0.05,
+           "tank_t": 1600.0,
+           "landing": {
+            "fuel_t": 55.0,
+            "load_t": 100.0,
+            "spare": 0.1
+           },
+           "leaves_day": 120.125,
+           "every_days": 1.0
+          }
+         }
+        ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 28.6,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase, Texas, pad 1",
+           "lat_deg": 25.9961,
+           "lon_deg": -97.1544
+          },
+          {
+           "name": "Starbase, Texas, pad 2",
+           "lat_deg": 25.9971,
+           "lon_deg": -97.1581
+          },
+          {
+           "name": "Kennedy Space Center, pad 39A",
+           "lat_deg": 28.6084,
+           "lon_deg": -80.6012
+          },
+          {
+           "name": "Cape Canaveral, pad 37A",
+           "lat_deg": 28.5342,
+           "lon_deg": -80.567
+          },
+          {
+           "name": "Cape Canaveral, pad 37B",
+           "lat_deg": 28.5314,
+           "lon_deg": -80.565
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": 39.218,
+          "lon_deg": -162.548,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 0
+         }
+        },
+        "stores": {
+         "count": 3,
+         "holds_t": 1600.0,
+         "tanker_load_t": 100.0,
+         "boils_pct_day": 0.1,
+         "from_day": 9.625,
+         "to_day": 115.375,
+         "after_launch_days": 0.291667,
+         "fill_days_before": 3,
+         "first_fill_days_before": 10
+        }
+       }
+      },
+      {
+       "id": "people-2031",
+       "name": "The first people arrive",
+       "about": "About twenty ships, as SpaceX has spoken of for its second window, and one of them carries people.",
+       "plan": {
+        "starts_s": 970369200,
+        "up_days_before": 4,
+        "fleets": [
+         {
+          "name": "Cargo ships",
+          "craft": "design:fan.starship-to-mars-craft.mars-cargo",
+          "people": 0,
+          "lands_day": 303.4583,
+          "lands_every_days": 0.4583,
+          "ship": {
+           "count": 19,
+           "dry_t": 125.6,
+           "load_t": 100.0,
+           "exhaust_km_s": 3.572877,
+           "push_km_s": 3.62,
+           "fix_km_s": 0.05,
+           "tank_t": 1600.0,
+           "landing": {
+            "fuel_t": 55.0,
+            "load_t": 100.0,
+            "spare": 0.1
+           },
+           "leaves_day": 112.625,
+           "every_days": 0.625
+          }
+         },
+         {
+          "name": "Crew ships",
+          "craft": "design:fan.starship-to-mars-craft.mars-crew",
+          "people": 12,
+          "lands_day": 312.1667,
+          "lands_every_days": 1,
+          "ship": {
+           "count": 1,
+           "dry_t": 125.6,
+           "load_t": 60.0,
+           "exhaust_km_s": 3.572877,
+           "push_km_s": 3.62,
+           "fix_km_s": 0.05,
+           "tank_t": 1600.0,
+           "landing": {
+            "fuel_t": 38.0,
+            "load_t": 60.0,
+            "spare": 0.1
+           },
+           "leaves_day": 124.5,
+           "every_days": 1
+          }
+         }
+        ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 37.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase Louisiana, pad 1",
+           "lat_deg": 29.6167,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 2",
+           "lat_deg": 29.6167,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 3",
+           "lat_deg": 29.6287,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 4",
+           "lat_deg": 29.6287,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 5",
+           "lat_deg": 29.6407,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 6",
+           "lat_deg": 29.6407,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 7",
+           "lat_deg": 29.6527,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 8",
+           "lat_deg": 29.6527,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 9",
+           "lat_deg": 29.6647,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 10",
+           "lat_deg": 29.6647,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 11",
+           "lat_deg": 29.6767,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 12",
+           "lat_deg": 29.6767,
+           "lon_deg": -92.4501
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": 39.218,
+          "lon_deg": -162.548,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 5
+         }
+        },
+        "stores": {
+         "count": 7,
+         "holds_t": 1600.0,
+         "tanker_load_t": 100.0,
+         "boils_pct_day": 0.1,
+         "from_day": 16.625,
+         "to_day": 118.375,
+         "after_launch_days": 0.291667,
+         "fill_days_before": 3,
+         "first_fill_days_before": 10
+        }
+       }
+      }
+     ],
+     "home": [
+      {
+       "id": "home-2033",
+       "name": "The first crew comes home",
+       "about": "Eight go home and four stay on. The ship's fuel is made from Mars's air and ice.",
+       "plan": {
+        "starts_s": 1043701200,
+        "up_days_before": 0,
+        "flying": {
+         "came": {
+          "step": "people-2031",
+          "fleet": 1
+         },
+         "orbit": {
+          "a_m": 3596200.0,
+          "e": 0.0005,
+          "i_deg": 40.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Arcadia base",
+           "lat_deg": 39.2,
+           "lon_deg": -162.5
+          }
+         ],
+         "lands": {
+          "lat_deg": 29.6167,
+          "lon_deg": -92.4561,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 0
+         }
+        },
+        "fleets": [
+         {
+          "name": "The first crew ship",
+          "craft": "design:fan.starship-to-mars-craft.mars-cargo",
+          "people": 8,
+          "lands_day": 218.25,
+          "lands_every_days": 1,
+          "ship": {
+           "count": 1,
+           "dry_t": 125.6,
+           "load_t": 20.0,
+           "exhaust_km_s": 3.572877,
+           "push_km_s": 6.1,
+           "kept_t": 25.0,
+           "tank_t": 1600.0
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "base": "stm-arcadia-base",
+     "figures": [
+      {
+       "id": "cargo",
+       "name": "Cargo on each ship",
+       "unit": "t",
+       "least": 10,
+       "most": 200,
+       "by": 5,
+       "mark": "planned",
+       "why": "SpaceX gives the third Starship 100 t to the ground.",
+       "moves": [
+        "machines-2028.fleets.0.ship.load_t",
+        "people-2031.fleets.0.ship.load_t"
+       ]
+      },
+      {
+       "id": "tanker",
+       "name": "Fuel one tanker brings",
+       "unit": "t",
+       "least": 25,
+       "most": 250,
+       "by": 5,
+       "mark": "planned",
+       "why": "SpaceX's 100 t to orbit, carried as fuel.",
+       "moves": [
+        "machines-2028.stores.tanker_load_t",
+        "people-2031.stores.tanker_load_t"
+       ]
+      },
+      {
+       "id": "boil",
+       "name": "Boiled away in a day",
+       "unit": "%",
+       "least": 0.01,
+       "most": 3,
+       "by": 0.01,
+       "mark": "estimated",
+       "why": "NASA and ULA give under 0.1% of the tank for a simple wrapped store. Bare steel would lose about 2%.",
+       "moves": [
+        "machines-2028.stores.boils_pct_day",
+        "people-2031.stores.boils_pct_day"
+       ]
+      },
+      {
+       "id": "landing",
+       "name": "Fuel to land with 100 t",
+       "unit": "t",
+       "least": 20,
+       "most": 150,
+       "by": 1,
+       "mark": "worked",
+       "why": "As the app flies the landing. A lighter ship takes less, in step with its weight.",
+       "moves": [
+        "machines-2028.fleets.0.ship.landing.fuel_t",
+        "people-2031.fleets.0.ship.landing.fuel_t",
+        "people-2031.fleets.1.ship.landing.fuel_t"
+       ]
+      },
+      {
+       "id": "empty",
+       "name": "A ship's empty weight",
+       "unit": "t",
+       "least": 80,
+       "most": 200,
+       "by": 0.1,
+       "mark": "estimated",
+       "why": "From Jonathan McDowell's catalogue, with 5.6 t of our legs. SpaceX has not published it.",
+       "moves": [
+        "machines-2028.fleets.0.ship.dry_t",
+        "people-2031.fleets.0.ship.dry_t",
+        "people-2031.fleets.1.ship.dry_t",
+        "home-2033.fleets.0.ship.dry_t"
+       ]
+      },
+      {
+       "id": "exhaust",
+       "name": "Speed of the engines' exhaust",
+       "unit": "km/s",
+       "least": 3.2,
+       "most": 3.8,
+       "by": 0.01,
+       "mark": "estimated",
+       "why": "All six engines together, from unofficial figures. SpaceX has not published it.",
+       "moves": [
+        "machines-2028.fleets.0.ship.exhaust_km_s",
+        "people-2031.fleets.0.ship.exhaust_km_s",
+        "people-2031.fleets.1.ship.exhaust_km_s",
+        "home-2033.fleets.0.ship.exhaust_km_s"
+       ]
+      },
+      {
+       "id": "ships-2028",
+       "name": "Ships that go",
+       "unit": "",
+       "least": 1,
+       "most": 40,
+       "by": 1,
+       "mark": "planned",
+       "why": "SpaceX has spoken of five in its first window.",
+       "moves": [
+        "machines-2028.fleets.0.ship.count"
+       ]
+      },
+      {
+       "id": "stores-2028",
+       "name": "Fuel stores, at least",
+       "unit": "",
+       "least": 1,
+       "most": 20,
+       "by": 1,
+       "mark": "estimated",
+       "why": "More are added when these would run over.",
+       "moves": [
+        "machines-2028.stores.count"
+       ]
+      },
+      {
+       "id": "push-2028",
+       "name": "Push to leave for Mars",
+       "unit": "km/s",
+       "least": 3.4,
+       "most": 5,
+       "by": 0.01,
+       "mark": "worked",
+       "why": "From the crossing the app works out for these dates.",
+       "moves": [
+        "machines-2028.fleets.0.ship.push_km_s"
+       ]
+      },
+      {
+       "id": "ships-2031",
+       "name": "Cargo ships",
+       "unit": "",
+       "least": 1,
+       "most": 100,
+       "by": 1,
+       "mark": "planned",
+       "why": "SpaceX has spoken of about twenty ships in its second window; one of ours carries people.",
+       "moves": [
+        "people-2031.fleets.0.ship.count"
+       ]
+      },
+      {
+       "id": "crews-2031",
+       "name": "Ships with people",
+       "unit": "",
+       "least": 1,
+       "most": 20,
+       "by": 1,
+       "mark": "estimated",
+       "why": "One, to start with.",
+       "moves": [
+        "people-2031.fleets.1.ship.count"
+       ]
+      },
+      {
+       "id": "people-2031",
+       "name": "People on each",
+       "unit": "",
+       "least": 1,
+       "most": 100,
+       "by": 1,
+       "mark": "estimated",
+       "why": "Twelve in the first crew.",
+       "moves": [
+        "people-2031.fleets.1.people"
+       ]
+      },
+      {
+       "id": "stores-2031",
+       "name": "Fuel stores, at least",
+       "unit": "",
+       "least": 1,
+       "most": 40,
+       "by": 1,
+       "mark": "estimated",
+       "why": "More are added when these would run over.",
+       "moves": [
+        "people-2031.stores.count"
+       ]
+      },
+      {
+       "id": "push-2031",
+       "name": "Push to leave for Mars",
+       "unit": "km/s",
+       "least": 3.4,
+       "most": 5,
+       "by": 0.01,
+       "mark": "worked",
+       "why": "From the crossing the app works out for these dates.",
+       "moves": [
+        "people-2031.fleets.0.ship.push_km_s",
+        "people-2031.fleets.1.ship.push_km_s"
+       ]
+      }
+     ]
+    },
+    {
+     "schema": "sse.scenario/1",
+     "id": "fan.growing-mars-base",
+     "name": "A growing Mars base",
+     "answer": "{launches} launches to take {people} people to a growing base on Mars",
+     "about": "The same start, then a third window: people on the quick road, cargo on the slow one with the bigger Starship.",
+     "from": "u:sol/sys:sun/body:earth",
+     "to": "u:sol/sys:sun/body:mars",
+     "steps": [
+      {
+       "id": "machines-2028",
+       "name": "Robots build the base",
+       "about": "Nobody aboard. Machines set up power and dig for ice. SpaceX has spoken of five ships in its first window.",
+       "plan": {
+        "starts_s": 902804400,
+        "up_days_before": 4,
+        "fleets": [
+         {
+          "name": "Cargo ships",
+          "craft": "design:fan.starship-to-mars-craft.mars-cargo",
+          "people": 0,
+          "lands_day": 339.9583,
+          "lands_every_days": 1.0,
+          "ship": {
+           "count": 5,
+           "dry_t": 125.6,
+           "load_t": 100.0,
+           "exhaust_km_s": 3.572877,
+           "push_km_s": 3.61,
+           "fix_km_s": 0.05,
+           "tank_t": 1600.0,
+           "landing": {
+            "fuel_t": 55.0,
+            "load_t": 100.0,
+            "spare": 0.1
+           },
+           "leaves_day": 120.125,
+           "every_days": 1.0
+          }
+         }
+        ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 28.6,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase, Texas, pad 1",
+           "lat_deg": 25.9961,
+           "lon_deg": -97.1544
+          },
+          {
+           "name": "Starbase, Texas, pad 2",
+           "lat_deg": 25.9971,
+           "lon_deg": -97.1581
+          },
+          {
+           "name": "Kennedy Space Center, pad 39A",
+           "lat_deg": 28.6084,
+           "lon_deg": -80.6012
+          },
+          {
+           "name": "Cape Canaveral, pad 37A",
+           "lat_deg": 28.5342,
+           "lon_deg": -80.567
+          },
+          {
+           "name": "Cape Canaveral, pad 37B",
+           "lat_deg": 28.5314,
+           "lon_deg": -80.565
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": 39.218,
+          "lon_deg": -162.548,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 0
+         }
+        },
+        "stores": {
+         "count": 3,
+         "holds_t": 1600.0,
+         "tanker_load_t": 100.0,
+         "boils_pct_day": 0.1,
+         "from_day": 9.625,
+         "to_day": 115.375,
+         "after_launch_days": 0.291667,
+         "fill_days_before": 3,
+         "first_fill_days_before": 10
+        }
+       }
+      },
+      {
+       "id": "people-2031",
+       "name": "The first people arrive",
+       "about": "About twenty ships, as SpaceX has spoken of for its second window, and one of them carries people.",
+       "plan": {
+        "starts_s": 970369200,
+        "up_days_before": 4,
+        "fleets": [
+         {
+          "name": "Cargo ships",
+          "craft": "design:fan.starship-to-mars-craft.mars-cargo",
+          "people": 0,
+          "lands_day": 303.4583,
+          "lands_every_days": 0.4583,
+          "ship": {
+           "count": 19,
+           "dry_t": 125.6,
+           "load_t": 100.0,
+           "exhaust_km_s": 3.572877,
+           "push_km_s": 3.62,
+           "fix_km_s": 0.05,
+           "tank_t": 1600.0,
+           "landing": {
+            "fuel_t": 55.0,
+            "load_t": 100.0,
+            "spare": 0.1
+           },
+           "leaves_day": 112.625,
+           "every_days": 0.625
+          }
+         },
+         {
+          "name": "Crew ships",
+          "craft": "design:fan.starship-to-mars-craft.mars-crew",
+          "people": 12,
+          "lands_day": 312.1667,
+          "lands_every_days": 1,
+          "ship": {
+           "count": 1,
+           "dry_t": 125.6,
+           "load_t": 60.0,
+           "exhaust_km_s": 3.572877,
+           "push_km_s": 3.62,
+           "fix_km_s": 0.05,
+           "tank_t": 1600.0,
+           "landing": {
+            "fuel_t": 38.0,
+            "load_t": 60.0,
+            "spare": 0.1
+           },
+           "leaves_day": 124.5,
+           "every_days": 1
+          }
+         }
+        ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 37.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase Louisiana, pad 1",
+           "lat_deg": 29.6167,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 2",
+           "lat_deg": 29.6167,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 3",
+           "lat_deg": 29.6287,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 4",
+           "lat_deg": 29.6287,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 5",
+           "lat_deg": 29.6407,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 6",
+           "lat_deg": 29.6407,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 7",
+           "lat_deg": 29.6527,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 8",
+           "lat_deg": 29.6527,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 9",
+           "lat_deg": 29.6647,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 10",
+           "lat_deg": 29.6647,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 11",
+           "lat_deg": 29.6767,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 12",
+           "lat_deg": 29.6767,
+           "lon_deg": -92.4501
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": 39.218,
+          "lon_deg": -162.548,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 5
+         }
+        },
+        "stores": {
+         "count": 7,
+         "holds_t": 1600.0,
+         "tanker_load_t": 100.0,
+         "boils_pct_day": 0.1,
+         "from_day": 16.625,
+         "to_day": 118.375,
+         "after_launch_days": 0.291667,
+         "fill_days_before": 3,
+         "first_fill_days_before": 10
+        }
+       }
+      },
+      {
+       "id": "crew-2033",
+       "name": "More people, on the quick road",
+       "about": "Two crew ships take the shorter crossing.",
+       "plan": {
+        "starts_s": 1042254000,
+        "up_days_before": 4,
+        "fleets": [
+         {
+          "name": "Crew ships",
+          "craft": "design:fan.starship-to-mars-craft.mars-crew",
+          "people": 24,
+          "lands_day": 262.125,
+          "lands_every_days": 1.0,
+          "ship": {
+           "count": 2,
+           "dry_t": 125.6,
+           "load_t": 60.0,
+           "exhaust_km_s": 3.572877,
+           "push_km_s": 3.58,
+           "fix_km_s": 0.05,
+           "tank_t": 1600.0,
+           "landing": {
+            "fuel_t": 38.0,
+            "load_t": 60.0,
+            "spare": 0.1
+           },
+           "leaves_day": 83.875,
+           "every_days": 2.0
+          }
+         }
+        ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 55.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase, Texas, pad 1 (2033)",
+           "lat_deg": 25.9961,
+           "lon_deg": -97.1544
+          },
+          {
+           "name": "Starbase, Texas, pad 2 (2033)",
+           "lat_deg": 25.9971,
+           "lon_deg": -97.1581
+          },
+          {
+           "name": "Kennedy Space Center, pad 39A (2033)",
+           "lat_deg": 28.6084,
+           "lon_deg": -80.6012
+          },
+          {
+           "name": "Cape Canaveral, pad 37A (2033)",
+           "lat_deg": 28.5342,
+           "lon_deg": -80.567
+          },
+          {
+           "name": "Cape Canaveral, pad 37B (2033)",
+           "lat_deg": 28.5314,
+           "lon_deg": -80.565
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": 39.218,
+          "lon_deg": -162.548,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 25
+         }
+        },
+        "stores": {
+         "count": 1,
+         "holds_t": 1600.0,
+         "tanker_load_t": 100.0,
+         "boils_pct_day": 0.1,
+         "from_day": 9.625,
+         "to_day": 76.375,
+         "after_launch_days": 0.291667,
+         "fill_days_before": 3,
+         "first_fill_days_before": 10
+        }
+       }
+      },
+      {
+       "id": "cargo-2033",
+       "name": "Cargo on the slow road",
+       "about": "The announced bigger Starship, and one ship of our own design that never lands on Earth.",
+       "plan": {
+        "starts_s": 1041822000,
+        "up_days_before": 4,
+        "fleets": [
+         {
+          "name": "Bigger cargo ships (fourth Starship)",
+          "craft": "design:fan.starship-to-mars-craft.mars-cargo-v4",
+          "people": 0,
+          "lands_day": 380.4583,
+          "lands_every_days": 0.4583,
+          "ship": {
+           "count": 19,
+           "dry_t": 153.9,
+           "load_t": 200.0,
+           "exhaust_km_s": 3.617372,
+           "push_km_s": 3.56,
+           "fix_km_s": 0.05,
+           "tank_t": 2300.0,
+           "landing": {
+            "fuel_t": 94.0,
+            "load_t": 200.0,
+            "spare": 0.1
+           },
+           "leaves_day": 106.625,
+           "every_days": 0.625
+          }
+         },
+         {
+          "name": "Mars-only ships (our design)",
+          "craft": "design:fan.starship-to-mars-craft.mars-ship",
+          "people": 0,
+          "lands_day": 389.1667,
+          "lands_every_days": 1,
+          "ship": {
+           "count": 1,
+           "dry_t": 112.0,
+           "load_t": 100.0,
+           "exhaust_km_s": 3.726527,
+           "push_km_s": 3.56,
+           "fix_km_s": 0.05,
+           "tank_t": 1600.0,
+           "landing": {
+            "fuel_t": 50.0,
+            "load_t": 100.0,
+            "spare": 0.1
+           },
+           "leaves_day": 118.5,
+           "every_days": 1
+          }
+         }
+        ],
+        "flying": {
+         "vehicle": "Starship V4",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 29.7,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase Louisiana, pad 1 (V4)",
+           "lat_deg": 29.6167,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 2 (V4)",
+           "lat_deg": 29.6167,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 3 (V4)",
+           "lat_deg": 29.6287,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 4 (V4)",
+           "lat_deg": 29.6287,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 5 (V4)",
+           "lat_deg": 29.6407,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 6 (V4)",
+           "lat_deg": 29.6407,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 7 (V4)",
+           "lat_deg": 29.6527,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 8 (V4)",
+           "lat_deg": 29.6527,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 9 (V4)",
+           "lat_deg": 29.6647,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 10 (V4)",
+           "lat_deg": 29.6647,
+           "lon_deg": -92.4501
+          },
+          {
+           "name": "Starbase Louisiana, pad 11 (V4)",
+           "lat_deg": 29.6767,
+           "lon_deg": -92.4561
+          },
+          {
+           "name": "Starbase Louisiana, pad 12 (V4)",
+           "lat_deg": 29.6767,
+           "lon_deg": -92.4501
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker-v4",
+         "store": "design:fan.starship-to-mars-craft.depot-v4",
+         "lands": {
+          "lat_deg": 39.218,
+          "lon_deg": -162.548,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 27
+         }
+        },
+        "stores": {
+         "count": 10,
+         "holds_t": 2300.0,
+         "tanker_load_t": 200.0,
+         "boils_pct_day": 0.1,
+         "from_day": 24.625,
+         "to_day": 112.375,
+         "after_launch_days": 0.291667,
+         "fill_days_before": 3,
+         "first_fill_days_before": 10
+        }
+       }
+      }
+     ],
+     "home": [
+      {
+       "id": "home-2033",
+       "name": "The first crew comes home",
+       "about": "Eight go home and four stay on. The ship's fuel is made from Mars's air and ice.",
+       "plan": {
+        "starts_s": 1043701200,
+        "up_days_before": 0,
+        "flying": {
+         "came": {
+          "step": "people-2031",
+          "fleet": 1
+         },
+         "orbit": {
+          "a_m": 3596200.0,
+          "e": 0.0005,
+          "i_deg": 40.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Arcadia base",
+           "lat_deg": 39.2,
+           "lon_deg": -162.5
+          }
+         ],
+         "lands": {
+          "lat_deg": 29.6167,
+          "lon_deg": -92.4561,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 0
+         }
+        },
+        "fleets": [
+         {
+          "name": "The first crew ship",
+          "craft": "design:fan.starship-to-mars-craft.mars-cargo",
+          "people": 8,
+          "lands_day": 218.25,
+          "lands_every_days": 1,
+          "ship": {
+           "count": 1,
+           "dry_t": 125.6,
+           "load_t": 20.0,
+           "exhaust_km_s": 3.572877,
+           "push_km_s": 6.1,
+           "kept_t": 25.0,
+           "tank_t": 1600.0
+          }
+         }
+        ]
+       }
+      },
+      {
+       "id": "home-2035",
+       "name": "The Mars-only ship goes home",
+       "about": "Our own design: it needs less fuel, but stops in Earth orbit because it could never land.",
+       "plan": {
+        "starts_s": 1115413200,
+        "up_days_before": 0,
+        "flying": {
+         "came": {
+          "step": "cargo-2033",
+          "fleet": 1
+         },
+         "orbit": {
+          "a_m": 3596200.0,
+          "e": 0.0005,
+          "i_deg": 40.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Arcadia base",
+           "lat_deg": 39.2,
+           "lon_deg": -162.5
+          }
+         ],
+         "lands": {
+          "lat_deg": 29.6167,
+          "lon_deg": -92.4561,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 0
+         },
+         "ends_up": true,
+         "circles": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 28.6,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         }
+        },
+        "fleets": [
+         {
+          "name": "The Mars-only ship",
+          "craft": "design:fan.starship-to-mars-craft.mars-ship",
+          "people": 0,
+          "lands_day": 198.2569,
+          "lands_every_days": 1,
+          "ship": {
+           "count": 1,
+           "dry_t": 112.0,
+           "load_t": 20.0,
+           "exhaust_km_s": 3.726527,
+           "push_km_s": 6.1,
+           "kept_t": 25.0,
+           "tank_t": 1600.0
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "base": "stm-arcadia-base",
+     "figures": [
+      {
+       "id": "cargo",
+       "name": "Cargo on each ship",
+       "unit": "t",
+       "least": 10,
+       "most": 200,
+       "by": 5,
+       "mark": "planned",
+       "why": "SpaceX gives the third Starship 100 t to the ground.",
+       "moves": [
+        "machines-2028.fleets.0.ship.load_t",
+        "people-2031.fleets.0.ship.load_t"
+       ]
+      },
+      {
+       "id": "tanker",
+       "name": "Fuel one tanker brings",
+       "unit": "t",
+       "least": 25,
+       "most": 250,
+       "by": 5,
+       "mark": "planned",
+       "why": "SpaceX's 100 t to orbit, carried as fuel. The bigger tankers keep to twice as much.",
+       "moves": [
+        "machines-2028.stores.tanker_load_t",
+        "people-2031.stores.tanker_load_t",
+        "crew-2033.stores.tanker_load_t",
+        "cargo-2033.stores.tanker_load_t"
+       ]
+      },
+      {
+       "id": "boil",
+       "name": "Boiled away in a day",
+       "unit": "%",
+       "least": 0.01,
+       "most": 3,
+       "by": 0.01,
+       "mark": "estimated",
+       "why": "NASA and ULA give under 0.1% of the tank for a simple wrapped store. Bare steel would lose about 2%.",
+       "moves": [
+        "machines-2028.stores.boils_pct_day",
+        "people-2031.stores.boils_pct_day",
+        "crew-2033.stores.boils_pct_day",
+        "cargo-2033.stores.boils_pct_day"
+       ]
+      },
+      {
+       "id": "landing",
+       "name": "Fuel to land with 100 t",
+       "unit": "t",
+       "least": 20,
+       "most": 150,
+       "by": 1,
+       "mark": "worked",
+       "why": "As the app flies the landing. A lighter ship takes less, in step with its weight.",
+       "moves": [
+        "machines-2028.fleets.0.ship.landing.fuel_t",
+        "people-2031.fleets.0.ship.landing.fuel_t",
+        "people-2031.fleets.1.ship.landing.fuel_t",
+        "crew-2033.fleets.0.ship.landing.fuel_t",
+        "cargo-2033.fleets.0.ship.landing.fuel_t",
+        "cargo-2033.fleets.1.ship.landing.fuel_t"
+       ]
+      },
+      {
+       "id": "empty",
+       "name": "A ship's empty weight",
+       "unit": "t",
+       "least": 80,
+       "most": 200,
+       "by": 0.1,
+       "mark": "estimated",
+       "why": "From Jonathan McDowell's catalogue, with 5.6 t of our legs. SpaceX has not published it.",
+       "moves": [
+        "machines-2028.fleets.0.ship.dry_t",
+        "people-2031.fleets.0.ship.dry_t",
+        "people-2031.fleets.1.ship.dry_t",
+        "crew-2033.fleets.0.ship.dry_t",
+        "home-2033.fleets.0.ship.dry_t"
+       ]
+      },
+      {
+       "id": "exhaust",
+       "name": "Speed of the engines' exhaust",
+       "unit": "km/s",
+       "least": 3.2,
+       "most": 3.8,
+       "by": 0.01,
+       "mark": "estimated",
+       "why": "All six engines together, from unofficial figures. SpaceX has not published it.",
+       "moves": [
+        "machines-2028.fleets.0.ship.exhaust_km_s",
+        "people-2031.fleets.0.ship.exhaust_km_s",
+        "people-2031.fleets.1.ship.exhaust_km_s",
+        "crew-2033.fleets.0.ship.exhaust_km_s",
+        "cargo-2033.fleets.0.ship.exhaust_km_s",
+        "cargo-2033.fleets.1.ship.exhaust_km_s",
+        "home-2033.fleets.0.ship.exhaust_km_s",
+        "home-2035.fleets.0.ship.exhaust_km_s"
+       ]
+      },
+      {
+       "id": "ships-2028",
+       "name": "Ships that go",
+       "unit": "",
+       "least": 1,
+       "most": 40,
+       "by": 1,
+       "mark": "planned",
+       "why": "SpaceX has spoken of five in its first window.",
+       "moves": [
+        "machines-2028.fleets.0.ship.count"
+       ]
+      },
+      {
+       "id": "stores-2028",
+       "name": "Fuel stores, at least",
+       "unit": "",
+       "least": 1,
+       "most": 20,
+       "by": 1,
+       "mark": "estimated",
+       "why": "More are added when these would run over.",
+       "moves": [
+        "machines-2028.stores.count"
+       ]
+      },
+      {
+       "id": "push-2028",
+       "name": "Push to leave for Mars",
+       "unit": "km/s",
+       "least": 3.4,
+       "most": 5,
+       "by": 0.01,
+       "mark": "worked",
+       "why": "From the crossing the app works out for these dates.",
+       "moves": [
+        "machines-2028.fleets.0.ship.push_km_s"
+       ]
+      },
+      {
+       "id": "ships-2031",
+       "name": "Cargo ships",
+       "unit": "",
+       "least": 1,
+       "most": 100,
+       "by": 1,
+       "mark": "planned",
+       "why": "SpaceX has spoken of about twenty ships in its second window; one of ours carries people.",
+       "moves": [
+        "people-2031.fleets.0.ship.count"
+       ]
+      },
+      {
+       "id": "crews-2031",
+       "name": "Ships with people",
+       "unit": "",
+       "least": 1,
+       "most": 20,
+       "by": 1,
+       "mark": "estimated",
+       "why": "One, to start with.",
+       "moves": [
+        "people-2031.fleets.1.ship.count"
+       ]
+      },
+      {
+       "id": "people-2031",
+       "name": "People on each",
+       "unit": "",
+       "least": 1,
+       "most": 100,
+       "by": 1,
+       "mark": "estimated",
+       "why": "Twelve in the first crew.",
+       "moves": [
+        "people-2031.fleets.1.people"
+       ]
+      },
+      {
+       "id": "stores-2031",
+       "name": "Fuel stores, at least",
+       "unit": "",
+       "least": 1,
+       "most": 40,
+       "by": 1,
+       "mark": "estimated",
+       "why": "More are added when these would run over.",
+       "moves": [
+        "people-2031.stores.count"
+       ]
+      },
+      {
+       "id": "push-2031",
+       "name": "Push to leave for Mars",
+       "unit": "km/s",
+       "least": 3.4,
+       "most": 5,
+       "by": 0.01,
+       "mark": "worked",
+       "why": "From the crossing the app works out for these dates.",
+       "moves": [
+        "people-2031.fleets.0.ship.push_km_s",
+        "people-2031.fleets.1.ship.push_km_s"
+       ]
+      },
+      {
+       "id": "crews-2033",
+       "name": "Ships with people",
+       "unit": "",
+       "least": 1,
+       "most": 40,
+       "by": 1,
+       "mark": "estimated",
+       "why": "Two, on the quick road of 178 days.",
+       "moves": [
+        "crew-2033.fleets.0.ship.count"
+       ]
+      },
+      {
+       "id": "people-2033",
+       "name": "People on each",
+       "unit": "",
+       "least": 1,
+       "most": 100,
+       "by": 1,
+       "mark": "estimated",
+       "why": "Twenty-four on each.",
+       "moves": [
+        "crew-2033.fleets.0.people"
+       ]
+      },
+      {
+       "id": "push-crew-2033",
+       "name": "Push to leave for Mars",
+       "unit": "km/s",
+       "least": 3.4,
+       "most": 5,
+       "by": 0.01,
+       "mark": "worked",
+       "why": "From the crossing the app works out for these dates.",
+       "moves": [
+        "crew-2033.fleets.0.ship.push_km_s"
+       ]
+      },
+      {
+       "id": "ships-2033",
+       "name": "Bigger cargo ships",
+       "unit": "",
+       "least": 1,
+       "most": 150,
+       "by": 1,
+       "mark": "estimated",
+       "why": "SpaceX has spoken of about a hundred ships in its third window; this plan sends nineteen of these.",
+       "moves": [
+        "cargo-2033.fleets.0.ship.count"
+       ]
+      },
+      {
+       "id": "cargo-v4",
+       "name": "Cargo on each bigger ship",
+       "unit": "t",
+       "least": 20,
+       "most": 300,
+       "by": 5,
+       "mark": "planned",
+       "why": "SpaceX gives the fourth Starship 200 t.",
+       "moves": [
+        "cargo-2033.fleets.0.ship.load_t"
+       ]
+      },
+      {
+       "id": "stores-2033",
+       "name": "Fuel stores, at least",
+       "unit": "",
+       "least": 1,
+       "most": 60,
+       "by": 1,
+       "mark": "estimated",
+       "why": "More are added when these would run over.",
+       "moves": [
+        "cargo-2033.stores.count"
+       ]
+      },
+      {
+       "id": "push-2033",
+       "name": "Push to leave for Mars",
+       "unit": "km/s",
+       "least": 3.4,
+       "most": 5,
+       "by": 0.01,
+       "mark": "worked",
+       "why": "From the crossing the app works out for these dates.",
+       "moves": [
+        "cargo-2033.fleets.0.ship.push_km_s",
+        "cargo-2033.fleets.1.ship.push_km_s"
+       ]
+      }
+     ]
+    },
+    {
+     "schema": "sse.scenario/1",
+     "id": "fan.first-base-on-the-moon",
+     "name": "A first base on the Moon",
+     "answer": "{launches} launches to land {people} people on the Moon and start a base",
+     "about": "NASA's plan of October 2026, then our guess at what follows it. The lander is filled in Earth orbit, picks up the crew's Orion there, and pushes it to the Moon.",
+     "from": "u:sol/sys:sun/body:earth",
+     "to": "u:sol/sys:sun/body:earth/body:moon",
+     "steps": [
+      {
+       "id": "moon-trial",
+       "name": "A trial landing",
+       "about": "Nobody aboard. NASA asks for one before it trusts the lander with people. The day is ours.",
+       "plan": {
+        "starts_s": 888796800,
+        "up_days_before": 4,
+        "fleets": [
+         {
+          "name": "Moon landers",
+          "craft": "design:fan.starship-to-mars-craft.moon-lander",
+          "people": 0,
+          "lands_day": 107.0,
+          "lands_every_days": 14,
+          "ship": {
+           "count": 1,
+           "dry_t": 106.6,
+           "load_t": 0,
+           "exhaust_km_s": 3.572877,
+           "push_km_s": 4.01,
+           "fix_km_s": 0.05,
+           "tank_t": 1600.0,
+           "landing": {
+            "push_km_s": 2.0,
+            "spare": 0.1
+           },
+           "leaves_day": 101.0,
+           "every_days": 14
+          }
+         }
+        ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 28.6,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase, Texas, pad 1",
+           "lat_deg": 25.9961,
+           "lon_deg": -97.1544
+          },
+          {
+           "name": "Starbase, Texas, pad 2",
+           "lat_deg": 25.9971,
+           "lon_deg": -97.1581
+          },
+          {
+           "name": "Kennedy Space Center, pad 39A",
+           "lat_deg": 28.6084,
+           "lon_deg": -80.6012
+          },
+          {
+           "name": "Cape Canaveral, pad 37A",
+           "lat_deg": 28.5342,
+           "lon_deg": -80.567
+          },
+          {
+           "name": "Cape Canaveral, pad 37B",
+           "lat_deg": 28.5314,
+           "lon_deg": -80.565
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": -84.6,
+          "lon_deg": 31.0,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 0
+         },
+         "circles": {
+          "a_m": 1837400.0,
+          "e": 0.0005,
+          "i_deg": 88.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "stays_days": 7
+        },
+        "stores": {
+         "count": 1,
+         "holds_t": 1600.0,
+         "tanker_load_t": 100.0,
+         "boils_pct_day": 0.1,
+         "from_day": 10,
+         "to_day": 97.0,
+         "after_launch_days": 0.291667,
+         "fill_days_before": 3,
+         "first_fill_days_before": 10
+        }
+       }
+      },
+      {
+       "id": "moon-first",
+       "name": "The first two people land",
+       "about": "NASA aims for 2028. Two go down for several days, climb back to Orion on fuel the lander brought, and Orion takes them home. The lander stays in Moon orbit.",
+       "plan": {
+        "starts_s": 903225600,
+        "up_days_before": 4,
+        "fleets": [
+         {
+          "name": "Moon landers with people",
+          "craft": "design:fan.starship-to-mars-craft.moon-lander",
+          "people": 2,
+          "lands_day": 115.0,
+          "lands_every_days": 14,
+          "ship": {
+           "count": 1,
+           "dry_t": 106.6,
+           "load_t": 5,
+           "exhaust_km_s": 3.572877,
+           "push_km_s": 4.01,
+           "fix_km_s": 0.05,
+           "tank_t": 1600.0,
+           "landing": {
+            "push_km_s": 2.0,
+            "spare": 0.1
+           },
+           "leaves_day": 109.0,
+           "every_days": 14,
+           "climb": {
+            "push_km_s": 2.0,
+            "load_t": 5.0
+           },
+           "tows_t": 26.5
+          }
+         },
+         {
+          "name": "Orion, on NASA's own rocket",
+          "people": 0,
+          "stays_up": true,
+          "lands_day": 115.0,
+          "lands_every_days": 14,
+          "ship": {
+           "count": 1,
+           "dry_t": 26.5,
+           "load_t": 0,
+           "exhaust_km_s": 3.1,
+           "push_km_s": 0,
+           "tank_t": 9,
+           "leaves_day": 109.0,
+           "every_days": 14
+          }
+         }
+        ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 28.6,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase, Texas, pad 1",
+           "lat_deg": 25.9961,
+           "lon_deg": -97.1544
+          },
+          {
+           "name": "Starbase, Texas, pad 2",
+           "lat_deg": 25.9971,
+           "lon_deg": -97.1581
+          },
+          {
+           "name": "Kennedy Space Center, pad 39A",
+           "lat_deg": 28.6084,
+           "lon_deg": -80.6012
+          },
+          {
+           "name": "Cape Canaveral, pad 37A",
+           "lat_deg": 28.5342,
+           "lon_deg": -80.567
+          },
+          {
+           "name": "Cape Canaveral, pad 37B",
+           "lat_deg": 28.5314,
+           "lon_deg": -80.565
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": -84.6,
+          "lon_deg": 31.0,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 1
+         },
+         "circles": {
+          "a_m": 1837400.0,
+          "e": 0.0005,
+          "i_deg": 88.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "stays_days": 7
+        },
+        "stores": {
+         "count": 1,
+         "holds_t": 1600.0,
+         "tanker_load_t": 100.0,
+         "boils_pct_day": 0.1,
+         "from_day": 10,
+         "to_day": 105.0,
+         "after_launch_days": 0.291667,
+         "fill_days_before": 3,
+         "first_fill_days_before": 10
+        }
+       }
+      },
+      {
+       "id": "moon-machines",
+       "name": "Machines build the base",
+       "about": "Three landers with nobody aboard, one way: power, rooms and diggers. How many, and when, is ours.",
+       "plan": {
+        "starts_s": 917913600,
+        "up_days_before": 4,
+        "fleets": [
+         {
+          "name": "Moon landers",
+          "craft": "design:fan.starship-to-mars-craft.moon-lander",
+          "people": 0,
+          "lands_day": 140.0,
+          "lands_every_days": 14,
+          "ship": {
+           "count": 3,
+           "dry_t": 106.6,
+           "load_t": 100.0,
+           "exhaust_km_s": 3.572877,
+           "push_km_s": 4.01,
+           "fix_km_s": 0.05,
+           "tank_t": 1600.0,
+           "landing": {
+            "push_km_s": 2.0,
+            "spare": 0.1
+           },
+           "leaves_day": 134.0,
+           "every_days": 14
+          }
+         }
+        ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 28.6,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase, Texas, pad 1",
+           "lat_deg": 25.9961,
+           "lon_deg": -97.1544
+          },
+          {
+           "name": "Starbase, Texas, pad 2",
+           "lat_deg": 25.9971,
+           "lon_deg": -97.1581
+          },
+          {
+           "name": "Kennedy Space Center, pad 39A",
+           "lat_deg": 28.6084,
+           "lon_deg": -80.6012
+          },
+          {
+           "name": "Cape Canaveral, pad 37A",
+           "lat_deg": 28.5342,
+           "lon_deg": -80.567
+          },
+          {
+           "name": "Cape Canaveral, pad 37B",
+           "lat_deg": 28.5314,
+           "lon_deg": -80.565
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": -84.6,
+          "lon_deg": 31.0,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 2
+         },
+         "circles": {
+          "a_m": 1837400.0,
+          "e": 0.0005,
+          "i_deg": 88.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "stays_days": 7
+        },
+        "stores": {
+         "count": 2,
+         "holds_t": 1600.0,
+         "tanker_load_t": 100.0,
+         "boils_pct_day": 0.1,
+         "from_day": 10,
+         "to_day": 130.0,
+         "after_launch_days": 0.291667,
+         "fill_days_before": 3,
+         "first_fill_days_before": 10
+        }
+       }
+      },
+      {
+       "id": "moon-stay",
+       "name": "People come to stay a while",
+       "about": "Four people and 20 t of stores. Later crews can wait for a lander that is filled again in Moon orbit, which this plan does not count.",
+       "plan": {
+        "starts_s": 944092800,
+        "up_days_before": 4,
+        "fleets": [
+         {
+          "name": "Moon landers with people",
+          "craft": "design:fan.starship-to-mars-craft.moon-lander",
+          "people": 4,
+          "lands_day": 136.0,
+          "lands_every_days": 14,
+          "ship": {
+           "count": 1,
+           "dry_t": 106.6,
+           "load_t": 20,
+           "exhaust_km_s": 3.572877,
+           "push_km_s": 4.01,
+           "fix_km_s": 0.05,
+           "tank_t": 1600.0,
+           "landing": {
+            "push_km_s": 2.0,
+            "spare": 0.1
+           },
+           "leaves_day": 130.0,
+           "every_days": 14,
+           "climb": {
+            "push_km_s": 2.0,
+            "load_t": 5.0
+           },
+           "tows_t": 26.5
+          }
+         },
+         {
+          "name": "Orion, on NASA's own rocket",
+          "people": 0,
+          "stays_up": true,
+          "lands_day": 136.0,
+          "lands_every_days": 14,
+          "ship": {
+           "count": 1,
+           "dry_t": 26.5,
+           "load_t": 0,
+           "exhaust_km_s": 3.1,
+           "push_km_s": 0,
+           "tank_t": 9,
+           "leaves_day": 130.0,
+           "every_days": 14
+          }
+         }
+        ],
+        "flying": {
+         "vehicle": "Starship V3",
+         "orbit": {
+          "a_m": 6678137.0,
+          "e": 0.0005,
+          "i_deg": 28.6,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "pads": [
+          {
+           "name": "Starbase, Texas, pad 1",
+           "lat_deg": 25.9961,
+           "lon_deg": -97.1544
+          },
+          {
+           "name": "Starbase, Texas, pad 2",
+           "lat_deg": 25.9971,
+           "lon_deg": -97.1581
+          },
+          {
+           "name": "Kennedy Space Center, pad 39A",
+           "lat_deg": 28.6084,
+           "lon_deg": -80.6012
+          },
+          {
+           "name": "Cape Canaveral, pad 37A",
+           "lat_deg": 28.5342,
+           "lon_deg": -80.567
+          },
+          {
+           "name": "Cape Canaveral, pad 37B",
+           "lat_deg": 28.5314,
+           "lon_deg": -80.565
+          }
+         ],
+         "tanker": "design:fan.starship-to-mars-craft.tanker",
+         "store": "design:fan.starship-to-mars-craft.depot",
+         "lands": {
+          "lat_deg": -84.6,
+          "lon_deg": 31.0,
+          "row_deg": 0.012,
+          "along_deg": 0.016,
+          "first": 5
+         },
+         "circles": {
+          "a_m": 1837400.0,
+          "e": 0.0005,
+          "i_deg": 88.0,
+          "node_deg": 0.0,
+          "peri_deg": 0.0,
+          "m0_deg": 0.0
+         },
+         "stays_days": 7
+        },
+        "stores": {
+         "count": 1,
+         "holds_t": 1600.0,
+         "tanker_load_t": 100.0,
+         "boils_pct_day": 0.1,
+         "from_day": 10,
+         "to_day": 126.0,
+         "after_launch_days": 0.291667,
+         "fill_days_before": 3,
+         "first_fill_days_before": 10
+        }
+       }
+      }
+     ],
+     "figures": [
+      {
+       "id": "cargo",
+       "name": "Cargo on each machine lander",
+       "unit": "t",
+       "least": 10,
+       "most": 200,
+       "by": 5,
+       "mark": "planned",
+       "why": "SpaceX has spoken of 100 t to the Moon's ground.",
+       "moves": [
+        "moon-machines.fleets.0.ship.load_t"
+       ]
+      },
+      {
+       "id": "tanker",
+       "name": "Fuel one tanker brings",
+       "unit": "t",
+       "least": 25,
+       "most": 250,
+       "by": 5,
+       "mark": "planned",
+       "why": "SpaceX's 100 t to orbit, carried as fuel.",
+       "moves": [
+        "moon-trial.stores.tanker_load_t",
+        "moon-first.stores.tanker_load_t",
+        "moon-machines.stores.tanker_load_t",
+        "moon-stay.stores.tanker_load_t"
+       ]
+      },
+      {
+       "id": "boil",
+       "name": "Boiled away in a day",
+       "unit": "%",
+       "least": 0.01,
+       "most": 3,
+       "by": 0.01,
+       "mark": "estimated",
+       "why": "NASA and ULA give under 0.1% of the tank for a simple wrapped store. Bare steel would lose about 2%.",
+       "moves": [
+        "moon-trial.stores.boils_pct_day",
+        "moon-first.stores.boils_pct_day",
+        "moon-machines.stores.boils_pct_day",
+        "moon-stay.stores.boils_pct_day"
+       ]
+      },
+      {
+       "id": "empty",
+       "name": "The lander's empty weight",
+       "unit": "t",
+       "least": 60,
+       "most": 200,
+       "by": 0.1,
+       "mark": "estimated",
+       "why": "Our guess: a Starship with no heat tiles or flaps, and long legs. Nobody has published it.",
+       "moves": [
+        "moon-trial.fleets.0.ship.dry_t",
+        "moon-first.fleets.0.ship.dry_t",
+        "moon-machines.fleets.0.ship.dry_t",
+        "moon-stay.fleets.0.ship.dry_t"
+       ]
+      },
+      {
+       "id": "exhaust",
+       "name": "Speed of the engines' exhaust",
+       "unit": "km/s",
+       "least": 3.2,
+       "most": 3.8,
+       "by": 0.01,
+       "mark": "estimated",
+       "why": "All six engines together, from unofficial figures. SpaceX has not published it.",
+       "moves": [
+        "moon-trial.fleets.0.ship.exhaust_km_s",
+        "moon-first.fleets.0.ship.exhaust_km_s",
+        "moon-machines.fleets.0.ship.exhaust_km_s",
+        "moon-stay.fleets.0.ship.exhaust_km_s"
+       ]
+      },
+      {
+       "id": "push",
+       "name": "Push from Earth orbit to Moon orbit",
+       "unit": "km/s",
+       "least": 3.6,
+       "most": 4.6,
+       "by": 0.01,
+       "mark": "worked",
+       "why": "3.11 km/s to leave Earth orbit, and about 0.9 to stop in low Moon orbit (Whitley and Martinez 2016, NASA).",
+       "moves": [
+        "moon-trial.fleets.0.ship.push_km_s",
+        "moon-first.fleets.0.ship.push_km_s",
+        "moon-machines.fleets.0.ship.push_km_s",
+        "moon-stay.fleets.0.ship.push_km_s"
+       ]
+      },
+      {
+       "id": "down",
+       "name": "Push to land, and to climb again",
+       "unit": "km/s",
+       "least": 1.7,
+       "most": 2.6,
+       "by": 0.01,
+       "mark": "estimated",
+       "why": "About 2 km/s each way, a round figure from the same study. There is no air to help.",
+       "moves": [
+        "moon-trial.fleets.0.ship.landing.push_km_s",
+        "moon-first.fleets.0.ship.landing.push_km_s",
+        "moon-machines.fleets.0.ship.landing.push_km_s",
+        "moon-stay.fleets.0.ship.landing.push_km_s",
+        "moon-first.fleets.0.ship.climb.push_km_s",
+        "moon-stay.fleets.0.ship.climb.push_km_s"
+       ]
+      },
+      {
+       "id": "orion",
+       "name": "Weight of the crew's Orion",
+       "unit": "t",
+       "least": 10,
+       "most": 60,
+       "by": 0.5,
+       "mark": "planned",
+       "why": "Its published weight, less the escape tower it drops on the way up.",
+       "moves": [
+        "moon-first.fleets.0.ship.tows_t",
+        "moon-stay.fleets.0.ship.tows_t"
+       ]
+      },
+      {
+       "id": "landers",
+       "name": "Machine landers",
+       "unit": "",
+       "least": 1,
+       "most": 40,
+       "by": 1,
+       "mark": "estimated",
+       "why": "Three, as a start.",
+       "moves": [
+        "moon-machines.fleets.0.ship.count"
+       ]
+      },
+      {
+       "id": "stores",
+       "name": "Fuel stores, at least",
+       "unit": "",
+       "least": 1,
+       "most": 20,
+       "by": 1,
+       "mark": "estimated",
+       "why": "More are added when these would run over.",
+       "moves": [
+        "moon-machines.stores.count"
+       ]
+      },
+      {
+       "id": "people",
+       "name": "People in the lander",
+       "unit": "",
+       "least": 1,
+       "most": 20,
+       "by": 1,
+       "mark": "estimated",
+       "why": "Orion carries four.",
+       "moves": [
+        "moon-stay.fleets.0.people"
+       ]
+      },
+      {
+       "id": "load",
+       "name": "Cargo that comes with them",
+       "unit": "t",
+       "least": 1,
+       "most": 100,
+       "by": 1,
+       "mark": "estimated",
+       "why": "Stores for a stay.",
+       "moves": [
+        "moon-stay.fleets.0.ship.load_t"
+       ]
+      }
+     ]
+    }
+   ],
    "files": {
     "catalogue": "catalogue.json",
     "logs": "logs/",

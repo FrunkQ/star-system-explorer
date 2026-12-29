@@ -97,6 +97,10 @@ export function routeEvents(marks: readonly Pick<TrackMark, "at_s" | "kind" | "w
     .sort((a, b) => a.at_s - b.at_s);
 }
 
+/** Whether a date falls where the log has only words for the craft on its way (the kernel's `gaps`), so nothing is drawn of
+ * it: a viewer is told so, or takes the craft's jump for its flight. */
+export const undrawnAt = (gaps: Track["gaps"], at_s: number): boolean => !!gaps?.some(([a, b]) => at_s >= a && at_s < b);
+
 /** The dates a route covers: its own where it names them, else the track's (the whole log as drawn). */
 export function routeSpan(route: RouteRef, track: Pick<Track, "from_s" | "to_s">): { from_s: number; to_s: number } | null {
   const from_s = route.from_s ?? track.from_s;
