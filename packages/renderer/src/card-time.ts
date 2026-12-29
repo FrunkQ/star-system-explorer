@@ -22,6 +22,8 @@ export function cardTime(renderer: unknown, last: unknown, pictures: number): nu
 export interface CardClock {
   /** The card's own time for the last pictures drawn, ms; null where the device cannot say, or has not yet. */
   readonly ms: number | null;
+  /** The device can say, so a time is coming. */
+  readonly timed: boolean;
   /** A picture was drawn. `more`: the card also made something kept for later, so its time is not the picture's: null until
    * a read of pictures alone. */
   drawn(more?: boolean): void;
@@ -35,6 +37,7 @@ export function cardClock(renderer: { backend: unknown; resolveTimestampsAsync(t
   let unread = 0;
   let mixed = false;
   return {
+    timed,
     get ms() {
       return ms;
     },

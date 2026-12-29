@@ -471,7 +471,7 @@ export function createStage(o: StageOptions): Stage {
     lastNow = now;
     const k = step?.k ?? null;
     const jitter = step?.jitter;
-    if (layered && run) run.smooths = !!o.smooths?.();
+    if (layered && run) (run.smooths = !!o.smooths?.()), (run.timed = !!layerClock?.timed);
     const f0 = frameInfo(now, k !== null && k > 0);
     if (!f0) return false;
     // The 2D picture's rest frame: drawn once at twice the size off screen, then laid on the rest layer.

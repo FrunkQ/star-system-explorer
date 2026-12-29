@@ -29,17 +29,27 @@ export async function deviceSpeed(caps: Capabilities): Promise<ProbeResult | nul
   const key = probeKey(caps, typeof navigator !== "undefined" ? navigator.userAgent : "");
   const kept = loadProbe(storage(), key);
   if (kept) return (lastSpeed = kept);
+  if (lastSpeed?.key === key) return lastSpeed;
   if (!speedProbe) {
     speedProbe = import("./probe-gpu.ts")
       .then((m) => m.measureProbe(caps))
       .then((r) => {
-        if (r) (saveProbe(storage(), { ...r, key }), (lastSpeed = r));
+        // A measure its own times disagree about does for this page; the next one measures again.
+        if (r) ((lastSpeed = { ...r, key }), r.steady && saveProbe(storage(), lastSpeed));
         for (const l of speedListeners) l();
         return r;
       })
       .catch(() => null);
   }
   return null;
+}
+
+let doubted = false;
+/** The card draws much faster than its measured speed says (true-run.ts): measured again, once a page. */
+export function doubtSpeed(): void {
+  if (doubted) return;
+  doubted = true;
+  void measureAgain().catch(() => null);
 }
 
 /** Forget the measured speed and measure again (More › Performance › Measure again). Resolves with the new result. */
@@ -51,6 +61,7 @@ export async function measureAgain(): Promise<ProbeResult | null> {
     // Nothing kept.
   }
   speedProbe = null;
+  lastSpeed = null;
   await deviceSpeed(caps);
   return (await speedProbe) ?? null;
 }
@@ -67,7 +78,8 @@ export const quality = (): QualityChoice => loadQuality(storage());
 /** The device's capabilities and its cached speed, for the performance readout. */
 export async function deviceReadout(): Promise<{ caps: Capabilities; probe: ProbeResult | null }> {
   const caps = await deviceCaps();
-  return { caps, probe: loadProbe(storage(), probeKey(caps, typeof navigator !== "undefined" ? navigator.userAgent : "")) };
+  const key = probeKey(caps, typeof navigator !== "undefined" ? navigator.userAgent : "");
+  return { caps, probe: loadProbe(storage(), key) ?? (lastSpeed?.key === key ? lastSpeed : null) };
 }
 
 /** The speed now, if it has been measured (the readout's estimated shares use it). */

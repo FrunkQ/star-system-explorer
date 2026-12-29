@@ -252,3 +252,34 @@ test("thin built parts have their edges smoothed on a quick device, until slow f
   slow.smooths = true;
   assert.equal(slow.settings().samples, 1);
 });
+
+test("a card's time not known just now is the last one known, never the pauses that go with it", async () => {
+  const { r } = await run(0.2);
+  let t = 0;
+  for (let i = 0; i < 6; i++) r.frame(12, (t += 16), 4);
+  const sharp = r.ratio(true);
+  assert.ok(sharp > 1.4);
+  for (let i = 0; i < 6; i++) r.frame(180, (t += 180), null);
+  assert.equal(r.ratio(true), sharp);
+  // None yet, but the device will say: its measured speed stands in for it.
+  const { r: fresh } = await run(0.2);
+  fresh.timed = true;
+  for (let i = 0; i < 6; i++) fresh.frame(180, 180 * (i + 1), null);
+  assert.ok(fresh.ratio(true) > 1.4);
+});
+
+test("at Light on Auto, a card far quicker than its measured speed is measured again, once it has shown so", async () => {
+  const tell = async (speed: number, card: number, q: QualityChoice = "auto") => {
+    const { d } = device(speed, q);
+    let asked = 0;
+    d.doubt = () => void asked++;
+    const r = new TrueRun({ recipe: LAND, library: LIBRARY, pixels: PIXELS, sharpest: 1, backend: "webgpu", source: "render.land", device: d });
+    await r.place();
+    for (let i = 0; i < 100; i++) r.frame(16, 16 * (i + 1), card);
+    return asked;
+  };
+  assert.equal(await tell(2, 3), 1, "foretold 12 ms and more, took 3");
+  assert.equal(await tell(2, 12), 0, "as slow as it was measured");
+  assert.equal(await tell(0.2, 0.2), 0, "not at Light");
+  assert.equal(await tell(2, 3, "light"), 0, "the person chose Light");
+});

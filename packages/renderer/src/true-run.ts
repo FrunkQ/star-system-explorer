@@ -51,6 +51,8 @@ export interface TrueDevice {
   quality(): QualityChoice;
   heatCeiling(): Tier | null;
   heatDown(now: number, tier: Tier): Tier | null;
+  /** The card draws far quicker than its measured speed says: measure it again. */
+  doubt?(): void;
   /** The device has drawn easily since its last step: it is not hot. */
   heatCool?(): void;
   onChange(fn: () => void): () => void;
@@ -65,6 +67,7 @@ export const DEVICE: TrueDevice = {
   heatCeiling: () => dev.heat.ceiling,
   heatDown: (now, tier) => dev.heat.down(now, tier),
   heatCool: () => dev.heat.cool(),
+  doubt: () => dev.doubtSpeed(),
   onChange: dev.onPlacementChange,
   refresh: displayRefresh,
 };
@@ -114,6 +117,10 @@ const SHORT_GB = 4;
 const SPARE = 0.5;
 const SPARE_FRAMES = 90;
 const SPENT = 0.8;
+/** On Auto at Light, this many frames each under this share of what the measured speed foretells, by the card's own clock:
+ * the measure was of a card asleep or at other work, and is taken again. */
+const DOUBT = 0.6;
+const DOUBT_FRAMES = 30;
 /** A climb back to a richer tier that did not last this long was lost. After one lost climb to Ultra, which is only finer,
  * or two to a tier that brings the plants back, this placement tries that tier no more: each try is two freezes of about
  * 4 s, and Alex's AMD card tried an Ultra at 23 ms a frame twice (27 Dec 2026). */
@@ -130,6 +137,12 @@ export class TrueRun {
   #pace = 1;
   /** The graphics card's own time for the last moving frame, at one pixel a point (null: the device cannot say). */
   #card: number | null = null;
+  /** The last such time there was: while the card also makes things for later its time is no picture's, and the pauses that
+   * go with it are not either. Judged by those, a stand at Starbase rested soft, for good (RTX 4070, 29 Dec 2026). */
+  #cardKept: number | null = null;
+  /** Set by the stage: the card's own time can be had here, though none has come yet. */
+  timed = false;
+  #doubts = 0;
   /** Set by the stage: a craft is in the picture, whose edges are smoothed with several looks a pixel (finish.ts
    * `samples`). They cost the card up to 2.5 ms a frame and some 350 MB at 4K on an RTX 4070, so on a slow card or a
    * device short of memory they go before any pixels or anything of the recipe's do. */
@@ -298,6 +311,7 @@ export class TrueRun {
   update(n: Partial<Pick<TrueRunOptions, "pixels" | "backend" | "tier" | "recipe" | "budget_ms" | "sharpest">>): void {
     const re = (n.backend !== undefined && n.backend !== this.#o.backend) || n.tier !== this.#o.tier || (n.recipe && n.recipe !== this.#o.recipe);
     this.#o = { ...this.#o, ...n };
+    if (n.pixels !== undefined) this.#cardKept = null;
     if (n.sharpest !== undefined) (this.#ratios = ratioSteps(n.sharpest)), (this.#free = Number.POSITIVE_INFINITY);
     if (re || n.sharpest !== undefined || n.pixels !== undefined) void this.place();
   }
@@ -326,11 +340,12 @@ export class TrueRun {
     if (!atRest || this.#ratios.length < 2) return now;
     const est = this.#estimate(this.#plan, now);
     const timed = Number.isFinite(this.#gov.ewma);
+    const card = this.#card ?? this.#cardKept;
     // Not timed and not measured: nothing says this device can.
     if (!timed && !this.#speed && !dev.speedNow()) return now;
     // The card's own time first: an AMD 890M drew a ship in 4 ms, but frames came 25 to 44 ms apart under a drag, and
     // judged by those it never sharpened (27 Dec 2026).
-    const ms = this.#card !== null ? this.#card * now ** 2 : timed ? this.#gov.ewma : est * this.#pace;
+    const ms = card !== null ? card * now ** 2 : this.timed && this.#speed ? est : timed ? this.#gov.ewma : est * this.#pace;
     // The still passes cost more than the moving ones, where they are drawn.
     const p = this.#affordsStill() && this.#o.recipe.tiers.includes("still") ? plan(this.#o.recipe, this.#o.library, "still", 0) : this.#plan;
     const foreseen = restRatio(this.#ratios, now, est > 0 ? ms * Math.max(1, this.#estimate(p, now) / est) : ms);
@@ -376,6 +391,8 @@ export class TrueRun {
    */
   frame(ms: number, now: number, card: number | null = null): boolean {
     this.#card = card === null ? null : card / this.#moving ** 2;
+    if (this.#card !== null) this.#cardKept = this.#card;
+    if (card !== null) this.#doubt(card);
     perf.record(this.#o.source, ms, { detail: this.#plan.tier });
     this.moved(now);
     const gap = this.#last === null ? 0 : now - this.#last;
@@ -435,6 +452,12 @@ export class TrueRun {
     this.#replan();
     this.#o.onChange?.();
     return true;
+  }
+
+  /** On Auto at Light: whether the card is far quicker than the speed it was placed by. */
+  #doubt(card: number): void {
+    if (this.#held || !this.#speed || this.#placed?.earned !== "gpu-basic" || !this.#o.recipe.tiers.some(sureOf)) return;
+    if (card < DOUBT * this.#estimate(this.#plan, this.#moving) && ++this.#doubts === DOUBT_FRAMES) this.#dev.doubt?.();
   }
 
   /** On Auto: sharper while moving once the card has shown time to spare, by its own clock, and back when it has not. */

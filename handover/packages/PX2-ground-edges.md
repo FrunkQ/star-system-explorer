@@ -11,8 +11,18 @@ Each drawn pixel covered 2 x 2 of the screen's, with nothing smoothed, however l
   `settings().samples`), as craft in space do; they are the first thing slow frames take, and never drawn at Light or on 4 GB.
 - **Auto could not sharpen over a moving sea**, as a layer stage told no card time. It does now (`card-time.ts` `cardClock`,
   one reader for `gpu.ts` and the stage), so PX1's rule for Auto holds on the ground too.
+- **A quick card could be placed at Light, with no plants, for good.** The speed test read an RTX 4070 at a third to an eighth
+  of its speed, most likely while the card was still asleep (210 of 3105 MHz when idle), and the reading was kept. It now
+  measures again while that finds the device faster (`probe.ts` `goAgain`, `quickest`), keeps no reading its own times disagree
+  about, and at Light on Auto is taken again once the card has drawn 30 frames well under what it foretells (`TrueRun` `#doubt`).
+- **A stand could rest soft for good**, as right after a landing no card time was known and the landing's pauses were used
+  in its place. The last known time is used now, or the measured speed where there is none yet (`TrueRun.ratio`).
 
 ## Traps
+- With more than one look a pixel a number carried from a shape's corners can be read off its face, far past every corner's
+  value. The sea's depth went negative at the horizon, `exp(-2ad)` grew, and red and green lamps shone there (first seen on
+  the AMD 890M). Read such numbers with `corner()` (`corner.ts`), never `attribute()`, in a shader that draws with `samples`.
+  Shown at 28.0 N 80.2 W in Chromium on software: there before, gone after.
 - While the ground is baked the card's time is mostly the baking's. Told to the governor it would step down in the stalls of a
   landing, and Auto would lose its trees again (PRs 1385, 1394): those frames are left out (`StageOptions.keeping`).
 - A change in the number of looks builds every shader of the picture again, so it follows the tier and not what is in view.
