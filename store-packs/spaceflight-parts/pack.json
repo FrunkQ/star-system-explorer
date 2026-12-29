@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.spaceflight-parts",
- "version": "0.1.4",
+ "version": "0.1.5",
  "kind": [
   "universe"
  ],

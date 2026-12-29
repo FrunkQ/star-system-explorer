@@ -3,6 +3,7 @@
 // while it is made, over a stand-in world with no air. Build the shell first (scripts/build-shell.sh).
 //   node scripts/trailer/craft-in-place.mjs --out DIR --shots SHOTS.json [--world earth] [--packs spaceflight-parts,...]
 //        [--only NAME] [--size 1920x1080] [--dpr 1] [--date "20 Feb 2000 12:00"] [--gpu]
+// A craft round a moon can't be visited yet (HC12), so this is for worlds; a landed one needs no orbit.
 // SHOTS.json: { "name": { "design": "a pack design's id", "called": "Apollo", "height_km": 400, "views": { "first": [], "low": [[0, -300]] } } }.
 // A view is a list of drags in pixels from the app's own first look (right turns the eye round, up lowers it), each
 // picture written as name-view.png, the panels taken off and cut to the clear part of the screen, which the craft is
@@ -22,7 +23,7 @@ const shots = Object.entries(JSON.parse(readFileSync(arg("shots"), "utf8"))).fil
 mkdirSync(out, { recursive: true });
 const tmp = mkdtempSync(join(tmpdir(), "in-place-"));
 const server = await serve();
-const browser = await chromium.launch(gpu ? { channel: "chrome", headless: false, args: ["--force_high_performance_gpu", "--enable-unsafe-webgpu"] } : {});
+const browser = await chromium.launch(gpu ? { channel: "chrome", headless: false, args: ["--force_high_performance_gpu", "--use-webgpu-power-preference=default-high-performance", "--enable-unsafe-webgpu"] } : {});
 try {
   const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: Number(arg("dpr", "1")) })).newPage();
   const errors = collectErrors(page);
@@ -53,6 +54,8 @@ try {
     const form = page.locator("[data-add-construct]");
     await form.locator(`[data-construct-design="${s.design}"]`).click({ timeout: 60000 });
     await form.locator("[data-construct-name]").fill(s.called ?? name);
+    // A lander is offered the ground first.
+    if (await form.locator("[data-construct-ground]").isChecked()) await form.locator("[data-construct-ground]").uncheck();
     await form.locator("[data-construct-height]").fill(String(s.height_km ?? 400));
     await form.locator("[data-construct-add]").click();
     await form.waitFor({ state: "hidden", timeout: 60000 });

@@ -26,31 +26,26 @@
   } = $props();
 
   let nav = $state.raw<string | NavShip | null>(null);
-  // Where its log has it is read ahead of the press, so the press answers at once; a press before that read is in, or
-  // after the clock has moved on, asks for itself.
+  // Where its log has it is read ahead of the press, so the press answers at once; a clock that has moved on is asked again.
   let read: { now_s: number | null; where: Awaited<ReturnType<typeof whereShipIs>> } | null = null;
-  // The button is there as soon as how it flies is known, and stays while that is read again: the card reads its craft
-  // afresh several times over after each change, and a button that waited for every read to finish undisturbed could
-  // keep a slow machine waiting many seconds. The newest answer in counts; an older one never replaces it.
+  // The button waits only on how the craft flies, never on where it is: that takes several asks more, seconds on a slow
+  // machine. And each answer counts until a later one is in, for the campaign may change faster than it is answered.
   let asked = 0;
   let answered = 0;
   $effect(() => {
     void ws.revision;
     const c = craft;
-    const mine = ++asked;
+    const n = ++asked;
     const now_s = untrack(() => flightClock(ws));
     read = null;
     if (session.seat.authority !== "gm") return;
-    void (async () => {
-      const n = await navFor(session, c);
-      if (mine < answered) return;
-      answered = mine;
-      nav = n;
-      // Only for the newest: a read already overtaken is not asked for, so refreshes do not pile asks on the kernel.
-      if (mine !== asked) return;
+    void navFor(session, c).then(async (v) => {
+      if (n > answered) (answered = n), (nav = v);
+      // Only for the newest ask, so changes one after another do not pile slow asks on the kernel.
+      if (n !== asked) return;
       const where = await whereShipIs(session, c.address, system, now_s);
-      if (mine === asked) read = { now_s, where };
-    })();
+      if (n === asked) read = { now_s, where };
+    });
   });
   const isParty = $derived(ws.party?.ship === craft.address);
   /** Players travel in the party's ship, so they know there is one; what it holds stays the game master's to tell. */
@@ -65,10 +60,16 @@
       return void onsaid?.("The party has no ship.");
     }
     const now_s = flightClock(ws);
-    // A person waits on this one: it goes ahead of the refreshes a change to the ship has just queued (dozens of them).
-    const ask = (s: ViewSession) => whereShipIs(s, craft.address, system, now_s);
-    const { at, flight } = read?.now_s === now_s ? read.where : await (session.urgently ? session.urgently(ask) : ask(session));
-    const party = { ship: craft.address, name, nav, at };
+    // Changed since the button was last answered: how it flies now is asked, not how it flew. A person waits on a press,
+    // so what it asks goes ahead of the reads a change has just queued.
+    const ask = async (s: ViewSession) => ({
+      flies: answered === asked ? nav : await navFor(s, craft),
+      where: read?.now_s === now_s ? read.where : await whereShipIs(s, craft.address, system, now_s),
+    });
+    const { flies, where } = await (session.urgently ? session.urgently(ask) : ask(session));
+    if (!flies) return;
+    const { at, flight } = where;
+    const party = { ship: craft.address, name, nav: flies, at };
     ws.setParty(flight && now_s !== null ? { ...partyFlying(party, flight, now_s), at } : party);
     void tellOfParty(craft.address);
     onsaid?.(`${name} is the party's ship: Voyages starts where it is, and Land lands it.`);

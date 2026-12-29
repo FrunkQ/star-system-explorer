@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GALAXY_SHAPES, TELESCOPE, dustOrder, galaxyLightCloud, lightFacePicture, telescopeColour, type GalaxyDust } from "../src/galaxy-light.ts";
+import { bare, buffersIn } from "../src/galaxy-light-worker.ts";
+import { galaxyLightCloudOff, whole } from "../src/galaxy-light-runner.ts";
 import { DWARF_LIGHTS } from "../src/strewn.ts";
 import { STRANDS, STRAND_SIZE, strandAt, strandTile, strandsAt, throughStrands } from "../src/galaxy-strands.ts";
 import type { GalaxyChart, GalaxyLight, GalaxyLightPart, LightPart } from "../../ui-contract/src/index.ts";
@@ -137,6 +139,22 @@ test("the dark clouds hold exactly the rings' dust, and take back the light the 
     assert.ok(given > 0 && Math.abs(seen / given - 1) < 0.02, `channel ${k}: seen ${seen / given} of the kernel's light`);
   }
   assert.ok(d.depth[2]! > d.depth[0]!, "blue goes before red");
+});
+
+test("a disc laid in the worker is the page's own, and leaves the worker able to lay the next", async () => {
+  const lay = () => galaxyLightCloud(chartOf([]), dusty(), "visible", { telescope: true });
+  // Across and back as a message goes: copied, its buffers moved and not left behind.
+  const cross = () => {
+    const out = bare(lay());
+    const got = whole(structuredClone(out, { transfer: [...buffersIn(out)] as ArrayBuffer[] }));
+    assert.equal(out.at.length, 0, "moved, not copied");
+    return got;
+  };
+  assert.deepEqual(cross(), lay());
+  const second = cross();
+  assert.deepEqual(second, lay(), "the shared tile is still the worker's own after the first went");
+  assert.equal(second.dust!.grain.tile.bytes, strandTile().bytes, "the one tile, so the graphics card keeps one texture");
+  assert.deepEqual(await galaxyLightCloudOff(chartOf([]), dusty(), "visible", { telescope: true }), lay(), "with no worker it is laid here");
 });
 
 test("a dark lane lies inside each arm, and clear disc between the clouds", () => {

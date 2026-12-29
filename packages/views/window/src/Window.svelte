@@ -493,7 +493,7 @@
   .ledger {
     border: 1px solid var(--sse-ink);
     padding: 14px 18px;
-    background: var(--sse-paper, var(--sse-ground));
+    background: var(--sse-ground);
     min-width: 0;
     overflow-x: auto;
   }

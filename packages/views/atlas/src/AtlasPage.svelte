@@ -272,7 +272,7 @@
     color: var(--sse-ink-muted);
   }
   .atlas-page {
-    background: var(--sse-paper, var(--sse-ground-raised));
+    background: var(--sse-ground-raised);
     color: var(--sse-ink);
     padding: 40px 56px 28px;
     border-radius: var(--sse-radius);

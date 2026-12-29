@@ -112,6 +112,20 @@ Traveller pack's own hash, as its data views say more now (0.1.1).
   `atlas.rs` and `landforms.rs`: `fills_at` and `finest_within` now use `sse_core::sphere`, whose angle is the same sum,
   so main's own helpers (`to_dir`, `dot`) and one plumbing mark go. No golden moved.
 
-## The button waited for quiet (29 Dec 2026)
+## After the merge: True on the PC (29 Dec)
 
-"Make this the party's ship" came only when two reads had both finished with nothing changing meanwhile: how the ship flies (about 0.2 s) and where its log has it (0.5 to 3 s on a busy machine). The card reads its craft afresh up to four times in a second after a change, and each time threw both reads away. On the slower online machines the button sometimes took over 15 s and `players-ships` failed (PRs 1435 and 1440, at the same line). Now the button is there as soon as how it flies is known and stays through later reads; a press before the log's read is in asks for itself. That was half of it: online the press itself then waited over 15 s, its two small asks at the back of the ordinary queue behind the refreshes a change of state had just set off, each needing a turn of a page busy drawing. The press now asks `urgently`, and a read ahead that has been overtaken is not asked for. With the page slowed 8 and 16 times: 6 to 11 s from press to answer before, 0.2 to 1.2 s after. Any press that must ask the kernel should go through `session.urgently`.
+- On the RTX 4070 (WebGL2), at 7181e8536: `craft-in-orbit`, `engines-burning` and `system3d` pass; engines glow alike for
+  the game master and a player; a destroyed ship's fireball, broken hull and debris show on a player's screen.
+- `players-ships` stopped in all six runs there, at five different steps, each after a wait of 15 to 20 s soon after the 3D
+  view was sent. Cause not yet known. Its console fills with "attempt to use a deleted object".
+- **That message has a cause of its own, mended here** (`stage/builds.ts`). On WebGL2 a shader let go while it was still
+  being built was deleted at once, and three.js went on asking after it every frame for ever; `Builds.idle` then never
+  came, so a still or the shaders prepared ahead could wait for ever. It is now deleted once it is built. Whether this is
+  also the pause is for the PC to measure.
+- **"Make this the party's ship" came late, or not in time.** `players-ships` stopped once online (PR 1452, 29 Dec) with
+  the button not there 15 s after a new state. It waited on where the craft is as well as how it flies, five or more
+  asks one after another, and every change of the campaign began the wait again. Measured on the game master's card:
+  shown 4 s after the card opened, 9 s with the processor busy. Now it waits only on how the craft flies, and an answer
+  counts until a later one is in: 0.3 s and 0.6 s. A press just after a change asks again, so it never takes the old
+  state's flying. Those asks go in the urgent lane (found on PR 1440, where the press alone passed 15 s online), and where
+  the craft is is read ahead only for the newest change. A failed scene read no longer empties a ship's card.
