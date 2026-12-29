@@ -114,6 +114,54 @@ fn entered(id: &str) -> (Kernel, String) {
     (k, at)
 }
 
+/// The Hail Mary's own trip (VS4): 235 days of burn aboard, so by her parts alone she is a ship that can cross between
+/// stars, and with three aboard her limit stays the crew's.
+#[test]
+fn the_hail_mary_can_hold_her_burn() {
+    let mut k = stacked();
+    let r = ask(
+        &mut k,
+        json!({"op": "ship_sums", "design": "fan.hail-mary.hail-mary"}),
+    );
+    let (rec, sums) = (&r["sums"]["record"], &r["sums"]);
+    assert_eq!(rec["sustained"], true, "{rec}");
+    assert_eq!(rec["g_limit"], 3.0, "{rec}");
+    let days = sums["needs"]["drive"]["burn_s"].as_f64().unwrap() / 86_400.0;
+    assert!((230.0..240.0).contains(&days), "{days}");
+    assert!(sums["short_burns"].is_null(), "{}", sums["short_burns"]);
+}
+
+/// Her own trip, planned with the figures her parts give and nothing set by hand (VS4).
+#[test]
+fn her_own_parts_take_her_to_tau_ceti() {
+    let sums = |id: &str| {
+        let r = ask(&mut stacked(), json!({"op": "ship_sums", "design": id}));
+        r["sums"]["record"].clone()
+    };
+    let (mut k, tau) = entered("tau_ceti");
+    let sol = "u:home/sys:sol";
+    let r = ask(
+        &mut k,
+        json!({"op": "enter_sheet", "system": sol, "title": "Solar System", "pack": "test", "id": "sol", "apply": true}),
+    );
+    assert_eq!(r["type"], "sheet_entered", "{r}");
+    // Years at home and aboard, from the rocket sums with the usual reserve kept: both must coast part of the way.
+    for (id, from, to, home, aboard) in [
+        ("fan.hail-mary.hail-mary", sol, tau.as_str(), 15.3, 9.3),
+        ("fan.hail-mary.beetle", tau.as_str(), sol, 15.5, 10.0),
+    ] {
+        let r = ask(
+            &mut k,
+            json!({"op": "plan_voyage", "from": from, "to": to, "ship": sums(id)}),
+        );
+        assert_eq!(r["type"], "voyage_planned", "{id}: {r}");
+        let v = &r["voyage"]["voyage"];
+        let years = |k: &str| v[k].as_f64().unwrap() / 365.25;
+        assert!((years("home_days") - home).abs() < 0.2, "{id}: {v}");
+        assert!((years("ship_days") - aboard).abs() < 0.2, "{id}: {v}");
+    }
+}
+
 /// One beetle: the book's fuel and 500 g, and light enough empty to reach 0.93 of light speed and stop again.
 #[test]
 fn a_beetle_gets_home() {
@@ -128,6 +176,10 @@ fn a_beetle_gets_home() {
     assert!((4.0..=4.75).contains(&dry), "{rec}");
     let g = rec["accel_g"].as_f64().unwrap();
     assert!((g / 500.0 - 1.0).abs() < 0.03, "{rec}");
+    // Nobody aboard to spare (VS4): her limit is what her joints are built for, not a crew's 3 g.
+    let limit = rec["g_limit"].as_f64().unwrap();
+    assert!(limit > 480.0 && limit >= g * 0.999, "{rec}");
+    assert_eq!(rec["sustained"], true, "{rec}");
 }
 
 /// Both systems enter whole and last by the kernel's own checks (each has one pair worth watching, as Mercury is at
@@ -236,4 +288,31 @@ fn the_two_side_by_side_turn_for_one_g() {
         assert!((g - 1.0).abs() < 0.03, "{g}: {s}");
         assert!((g - felt(&alone[3])).abs() < 0.01, "{g}: {s}");
     }
+}
+
+/// An uncrewed ship's engines push her harder as her tanks empty, and her joints are built for that too, so her limit
+/// is never below it: the Beetle, 27 parts fuel to one of ship, takes 28 times her full push when light (VS4).
+#[test]
+fn an_uncrewed_ships_limit_covers_her_engines_when_light() {
+    let mut k = stacked();
+    let r = ask(
+        &mut k,
+        json!({"op": "ship_sums", "design": "fan.hail-mary.beetle"}),
+    );
+    let rec = &r["sums"]["record"];
+    let of = |f: &str| rec[f].as_f64().unwrap();
+    let light = of("accel_g") * of("wet_t") / of("dry_t");
+    assert!(light > 2.0 * of("accel_g"), "{rec}");
+    assert!((of("g_limit") / light - 1.0).abs() < 1e-6, "{light} {rec}");
+    // And her sums say what that figure is worth: her joints are taken to be built for her
+    // engine, and those ahead of her tank carry the same full or dry.
+    let says = r["sums"]["limit_says"].as_str().unwrap();
+    assert!(
+        says.contains("13992.0 g with dry tanks and 13992.0 g with full"),
+        "{says}"
+    );
+    assert!(
+        says.contains("Her engines set this, not her metal"),
+        "{says}"
+    );
 }

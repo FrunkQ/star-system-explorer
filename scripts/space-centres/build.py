@@ -16,7 +16,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "store-packs" / "space-centres"
-VERSION = "0.1.1"
+VERSION = "0.1.2"
+# How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
+# intro and a how to use). Checked by tests/ui/store-packs.test.ts.
+INTRODUCTION = {
+    "what": "The real launch sites, each building standing from the day it was built: 145 pads and the best-known assembly halls.",
+    "how": [
+        "Set the clock in a Solar System campaign. What stands at each site follows the date.",
+        "Right-click Earth and press Land. Under Here on this day, choose a site and you are put down beside it.",
+        "Kennedy's pad 39A changes with the years: the Saturn V's tower, the Shuttle's, then Falcon's.",
+        "Press a building for its card. Recorded has a source. Estimated is our guess and says what is guessed.",
+        "Packs with rockets of their own stand them on these pads before a launch."
+    ]
+}
 EARTH = "u:sol/sys:sun/body:earth"
 RADIUS_M = 6_371_008.8
 KNOWN, GUESS = "recorded", "estimated"
@@ -356,6 +368,7 @@ def build():
     files["pack.json"] = dump({
         "format": "sse.pack/2", "id": "sse.space-centres", "version": VERSION, "kind": ["universe"], "requires": [{"id": "sse.base-sol", "range": "^0.1"}], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
         "provides": {"other": {
+            "introduction": INTRODUCTION,
             "about": {"label": "Space centres", "title": "Space centres", "fictional": False,
                       "text": "The real launch sites, standing on the ground from the day each was built: set the clock and land beside them. Packs with rockets of their own lean on this one for somewhere to leave from.",
                       "note": "Written by scripts/space-centres/build.py. Laid out to be known at a glance, not surveyed: each part says whether its size and place are published or our guess."},

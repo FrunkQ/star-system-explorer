@@ -3,7 +3,7 @@
 // shares. A room is a random id; the players' link opens players.html with it.
 // The GM serves both at once: BroadcastChannel for other windows and screens
 // of this computer, and the site's relay (worker/index.js) for other devices.
-import { BoardHistory, CardDeck, GROUND_TURN_MS, campaignGrounds, groundCandidates, groundTurns, holdGround, pickGround, stampFor, forAudience, knowsAllPlaced, playersGet, type PlayerScene, type Card, type GroundSet, type HoldCard, boardWire, holdingCardsOn, driveTo, emptyBoard, hold, rejoin, release, screenHello, send as boardSend, withReach, type Board, type PlayersReach } from "../../ui-contract/src/index.ts";
+import { BoardHistory, CardDeck, GROUND_TURN_MS, campaignGrounds, groundCandidates, groundTurns, holdGround, pickGround, stampFor, forAudience, knowsAllPlaced, playersGet, type PlayerScene, type Groundwork, type Card, type GroundSet, type HoldCard, boardWire, holdingCardsOn, driveTo, emptyBoard, hold, rejoin, release, screenHello, send as boardSend, withReach, type Board, type PlayersReach } from "../../ui-contract/src/index.ts";
 import { GmHost, SealedHost, sealedLink, observeOf, addSeat, checkSeats, updateSeat, oneLayoutPerRole, type SeatChange, broadcastHub, gmRoomKey, defaultPlan, discoverIntent, joinLink, multiHub, relayHub, removeSeat, startIntents, type Audience, type HostState, type Hub, type Json, type PlayerRequest, type SeatPlan, type Session, type Shown, type PackDoc, type HoldingCard } from "../../ui-contract/src/index.ts";
 import { playTravel, readyLights, travelKey, waitingTravel, type ReadyLight, type ScreenReady } from "../../ui-contract/src/index.ts";
 
@@ -75,6 +75,7 @@ export async function createShare(session: Session, opening: { universe: { id: s
     if (s.seq === logged) return;
     logged = s.seq;
     looks.clear();
+    grounds.clear();
     clearTimeout(recheck);
     if (st.link) recheck = setTimeout(push, 100);
   };
@@ -125,6 +126,24 @@ export async function createShare(session: Session, opening: { universe: { id: s
       });
     return null;
   }
+  // The worked ground each role is told of on a world, kept as long.
+  const grounds = new Map<string, Groundwork[] | "asking">();
+  function works(audience: string, world: string, at_s?: number): Groundwork[] | null {
+    const k = `${audience}|${world}|${at_s ?? ""}`;
+    const had = grounds.get(k);
+    if (had) return had === "asking" ? null : had;
+    grounds.set(k, "asking");
+    const at = logged;
+    void Promise.resolve(session.groundworksOn?.({ world, audience, ...(at_s !== undefined ? { at_s } : {}) }))
+      .then((r) => (r?.ok ? r.works : []))
+      .catch(() => [])
+      .then((list) => {
+        if (at !== logged) return;
+        grounds.set(k, list);
+        push();
+      });
+    return null;
+  }
   function knows(audience: string, scope: string, about: string, ground?: string): boolean | null {
     if (audience === "gm") return true;
     const s = look(audience, scope);
@@ -135,7 +154,7 @@ export async function createShare(session: Session, opening: { universe: { id: s
   // What each line was last really sent, so a send waiting on what its role knows leaves the screen as it is.
   const sent = new Map<string, Shown>();
   function safe(line: string, s: Shown, audience: string): Shown {
-    const got = forAudience(s, audience, look);
+    const got = forAudience(s, audience, look, works);
     if (got) sent.set(line, got);
     return got ?? sent.get(line) ?? { off: true };
   }
@@ -169,6 +188,7 @@ export async function createShare(session: Session, opening: { universe: { id: s
     const table = JSON.stringify(wire.shown);
     const seats = plan.seats.map(({ shown: _old, ...rest }) => (JSON.stringify(wire.roles[rest.id]) !== table ? { ...rest, shown: wire.roles[rest.id]! } : rest));
     st.plan = { ...plan, seats };
+    session.setRoles(plan);
     st.shown = wire.shown;
     st.board = b;
     st.can_undo = hist.canUndo;
@@ -178,7 +198,7 @@ export async function createShare(session: Session, opening: { universe: { id: s
     const out = { shown: safe("", wire.shown, "everyone"), roles: {} as Record<string, Shown>, screens: {} as Record<string, Shown> };
     const gets: Record<string, string> = {};
     const tell = (dest: string, x: Shown, audience: string) => {
-      const g = playersGet(x, audience, look);
+      const g = playersGet(x, audience, look, works);
       if (g) gets[dest] = g;
     };
     tell("everyone", wire.shown, "everyone");

@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "hail-mary" / "pack.json"
 CARDS = OUT.parent / "postcards.json"  # made by scripts/build-hail-mary-postcards.mjs
 NS = "fan.hail-mary"
-VERSION = "0.2.1"
+VERSION = "0.2.3"
 
 G = 6.6743e-11
 G0 = 9.80665
@@ -72,6 +72,18 @@ def star(sid, name, host, mass, radius, teff, lum, src, extra=None):
 def age(gyr):
     """The system's age, told by its first star: without one the kernel cannot age its worlds, and draws none."""
     return {"system.age_gyr": val(gyr, "Gyr", "mamajek2008", "the star's activity and spin, table 13")}
+
+
+def seen(ra_deg, dec_deg, parallax_mas, creep_east, creep_north, km_s, note):
+    """Where the star is measured to be (J2000, from the Sun) and how it moves: its place among the stars."""
+    return {
+        "system.sky.right_ascension": real(ra_deg, "deg", "gaia-wikipedia", "J2000"),
+        "system.sky.declination": real(dec_deg, "deg", "gaia-wikipedia", "J2000"),
+        "system.sky.parallax": real(parallax_mas, "mas", "gaia-wikipedia", note),
+        "system.sky.creep_east": real(creep_east, "mas/yr", "gaia-wikipedia", "proper motion in right ascension, the true angle on the sky"),
+        "system.sky.creep_north": real(creep_north, "mas/yr", "gaia-wikipedia", "proper motion in declination"),
+        "system.sky.receding": real(km_s, "km/s", "gaia-wikipedia", "speed along the line of sight; less than nothing is toward the Sun"),
+    }
 
 
 def air(shares, src_note):
@@ -127,6 +139,9 @@ SOURCES = [
     {"id": "mamajek2008", "status": "read", "doi": "10.1086/591785",
      "text": "Mamajek, E. E. and Hillenbrand, L. A. 2008, ApJ 687, 1264: ages of nearby stars from their activity "
              "and spin; the two ages here are in table 13."},
+    {"id": "gaia-wikipedia", "status": "read",
+     "text": "Gaia as quoted by Wikipedia (its pages on Tau Ceti and 40 Eridani, read 27 Dec 2026): each star's direction, "
+             "parallax, proper motion and radial velocity."},
     {"id": "bond2017", "status": "unread", "doi": "10.3847/1538-4357/aa8a63",
      "text": "Bond, H. E. et al. 2017, ApJ 848, 16: the white dwarf 40 Eridani B and its orbit with C."},
 ]
@@ -176,7 +191,8 @@ def tau_ceti():
                  "was once claimed (Tau Ceti e), with the three other claimed worlds, the belt of debris that ALMA has "
                  "pictured, and one ice giant of ours at the belt's inner edge.",
         "bodies": [
-            star("tau-ceti", "Tau Ceti", None, 0.783, 0.793, 5344, 0.488, "teixeira2009", age(5.8)),
+            star("tau-ceti", "Tau Ceti", None, 0.783, 0.793, 5344, 0.488, "teixeira2009", age(5.8) | seen(
+                26.0170, -15.9375, 273.8097, -1721.728, 854.963, -16.68, "give or take 0.17; 11.91 light years")),
             rock("tau-ceti-g", "Tau Ceti g", "tau-ceti", 1.75, 0.133, 0.06, "feng2017", "", {
                 "body.rotation_period": ours(20.00 * DAY, "s", "one face always to the star, as tides leave a world this close"),
                 "body.obliquity": ours(0.0, "deg", "tides stand it upright"),
@@ -223,7 +239,7 @@ def tau_ceti():
         "regions": [{"id": "debris-disc", "name": "Debris disc", "host": "tau-ceti", "inner_m": 6.2 * AU, "outer_m": 52.0 * AU,
                      "src": "macgregor2016", "grade": "measured",
                      "note": "6.2 to 52 au; the inner edge could be anywhere from 1.6 to 16 au. Some ten times the Kuiper belt's dust"}],
-        "sources": [s for s in SOURCES if s["id"] in ("weir2021", "pack-choice", "feng2017", "teixeira2009", "mamajek2008", "macgregor2016")],
+        "sources": [s for s in SOURCES if s["id"] in ("weir2021", "pack-choice", "feng2017", "teixeira2009", "mamajek2008", "gaia-wikipedia", "macgregor2016")],
     }
 
 
@@ -240,7 +256,8 @@ def eridani():
                  "was once claimed. A heavy world under thick hot ammonia, dark at the ground. Threeworld, where this star's Astrophage goes "
                  "to breed, is the book's; the second and fourth planets are ours.",
         "bodies": [
-            star("40-eridani-a", "40 Eridani A", None, 0.78, 0.812, 5072, 0.457, "ma2018", age(5.6)),
+            star("40-eridani-a", "40 Eridani A", None, 0.78, 0.812, 5072, 0.457, "ma2018", age(5.6) | seen(
+                63.8180, -7.6529, 199.6080, -2240.085, -3421.809, -42.47, "give or take 0.12; 16.34 light years")),
             {"id": "erid", "name": "Erid", "kind": "planet", "host": "40-eridani-a", "values": {
                 "body.mass": real(float(f"{ERID_KG:.4g}"), "kg", "ma2018", "8.47 Earth masses"),
                 "body.radius": ours(round(ERID_M, -3), "m", "the size that gives the book's gravity, a little over twice Earth's, at this mass"),
@@ -290,7 +307,7 @@ def eridani():
             }),
         ],
         "regions": [],
-        "sources": [s for s in SOURCES if s["id"] in ("weir2021", "pack-choice", "ma2018", "bond2017", "mamajek2008")],
+        "sources": [s for s in SOURCES if s["id"] in ("weir2021", "pack-choice", "ma2018", "bond2017", "mamajek2008", "gaia-wikipedia")],
     }
 
 
@@ -687,7 +704,7 @@ def build():
                         "Make a system, From your packs: Tau Ceti has Adrian, 40 Eridani has Erid and Threeworld.",
                         "In the Shipyard, Example ships has the Hail Mary, the Blip-A, the two docked and side by side, and a beetle. Press a ship's states to see her split and turn.",
                         "On the Edit desk, right-click a world and Put a ship or station here: any of them goes into orbit. Put four beetles up and name them John, Paul, George and Ringo.",
-                        "Still to come, when SSE4 can do it truly: the flights between the stars, the sampling, and Astrophage itself as building blocks.",
+                        "Still to come, when SSE4 can do it truly: the sampling, and Astrophage itself as building blocks.",
                     ],
                     "opens": {"screen": "postcards"},
                 },

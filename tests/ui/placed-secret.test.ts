@@ -9,6 +9,8 @@ import { gmSeat, sharedTableSeat } from "../../packages/ui-contract/src/seat.ts"
 import { GmHost, PlayerReplica, SealedHost, SealedReplica, memoryRoom, type Manifest, type Wire } from "../../packages/ui-contract/src/p2p.ts";
 import { addSeat, defaultPlan, startIntents } from "../../packages/ui-contract/src/seats.ts";
 import { enterFacts, type AuthoredFacts } from "../../packages/ui-contract/src/data-views.ts";
+import { groundworkIntent } from "../../packages/ui-contract/src/groundworks.ts";
+import { whoLanded } from "../../packages/views/surface/src/built-here.ts";
 import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
 
 const root = new URL("../../", import.meta.url);
@@ -44,6 +46,11 @@ test("a thing only the GM knows of is in nothing a player's screen is sent, unti
     assert.equal((await gm.send({ kind: "set_known", address: TARN, audience: "everyone", landmark: "known", scope: "this", at_yr: 0 })).status, "applied");
     assert.equal((await gm.send({ kind: "set_known", address: TARN, audience: seat.audience, landmark: "known", scope: "this", at_yr: 0 })).status, "applied");
 
+    // "Known to" has a row for the table and one for the role made on the Switchboard.
+    gm.setRoles(plan);
+    const rows = await gm.knownTo(TARN);
+    assert.deepEqual(rows.ok && rows.value.audiences.map((a) => [a.audience, a.label, a.landmark]), [["everyone", "The table", "known"], [seat.audience, "Bridge", "known"]]);
+
     const room = memoryRoom();
     new SealedHost(gm, host, room.hub("gm"), { seat, scope: SYS, app: "a", clock_yr: 0, data_views: [] });
     const device = room.hub("tablet");
@@ -66,7 +73,17 @@ test("a thing only the GM knows of is in nothing a player's screen is sent, unti
       await until(() => table.status.state === "live" && (table.status as { state_hash: string }).state_hash === h, what);
       await new Promise((r) => setTimeout(r, 200));
     };
+    // The pit dug for it, by the game master's own hand.
+    const pit = { world: TARN, id: "ground-1", name: "Sallow pit", kind: "mine pit", made_for: it, shape: { line: [[10, 20]] as [number, number][], half_width_m: 30, side_m: 20, change: { by_m: -12 } } };
+    assert.equal((await gm.send(groundworkIntent(`${TARN}/groundwork:ground-1`, pit, 0))).status, "applied");
+    const ground = async (who: string) => {
+      const r = await table.session!.groundworksOn({ world: TARN, audience: who });
+      return r.ok ? r.works : [];
+    };
     await inStep("the table in step");
+    for (const who of ["everyone", "gm"]) assert.deepEqual(await ground(who), [], `a player's screen asking as ${who} has the ground as it was`);
+    const mine = await gm.groundworksOn({ world: TARN });
+    assert.ok(mine.ok && mine.works[0]!.made_for === it, JSON.stringify(mine));
     /** Everything the ordinary screen's own kernel tells it when it asks. */
     const told = async () => {
       const s = table.session!;
@@ -77,16 +94,43 @@ test("a thing only the GM knows of is in nothing a player's screen is sent, unti
     assert.ok((await told()).includes("Tarn"), "the world it lies on is known");
     assert.ok(!names(await told()), "an ordinary screen reads of it");
     assert.ok(!names(heard.join("\n")), "a sealed screen was sent it");
+    // Renamed while hidden, with the place dug for it: a new name is told to those who know the thing, so to nobody yet.
+    const RENAMED = "Bride of Ormsk";
+    const den = `${TARN}/feature:@sallow-den`;
+    assert.equal((await gm.send({ kind: "write", op: "make_thing", ask: { address: den, level: "place", facts: { "feature.kind": "wreck", "place.lat": 0.1, "place.lon": 0.2 }, known: it } })).status, "applied");
+    for (const address of [it, den]) assert.equal((await gm.send({ kind: "rename", address, layer: "common", text: RENAMED, at_yr: 0 })).status, "applied");
+    await inStep("the table in step after the renaming");
+    const called = async (address: string) => {
+      const r = await table.session!.readNames(address);
+      return r.ok ? JSON.stringify(r.value.names) : "";
+    };
+    assert.ok(!(await told()).includes(RENAMED) && !heard.join("\n").includes(RENAMED), "a hidden thing's new name reached a player");
+    for (const address of [it, den]) assert.ok(!(await called(address)).includes(RENAMED), "or its names did");
     const all = await table.session!.scene(SYS, { audience: "gm" });
     assert.ok(!all.ok || !names(JSON.stringify(all.scene)), "asking as the GM gets a player nowhere");
 
     assert.equal((await gm.send({ kind: "set_known", address: it, audience: "everyone", landmark: "known", scope: "this", at_yr: 0 })).status, "applied");
     await inStep("the table in step after the reveal");
     assert.ok(names(await told()), "one press shows the table");
-    assert.ok(!names(heard.join("\n")), "and only the table");
+    assert.equal((await told()).split(RENAMED).length > 2, true, "it and its place go by the new name");
+    const dug = await ground("everyone");
+    assert.deepEqual(dug.map((g) => [g.name, g.made_for]), [["Sallow pit", undefined]], "and the pit dug for it");
+    assert.ok(!names(heard.join("\n")) && !heard.join("\n").includes(RENAMED), "and only the table");
     assert.equal((await gm.send({ kind: "set_known", address: it, audience: seat.audience, landmark: "known", scope: "this", at_yr: 0 })).status, "applied");
     await until(() => names(heard.join("\n")), "the sealed screen shown it");
   } finally {
     for (const k of ks) await k.close();
   }
+});
+
+test("a landing's mark goes with the ship that landed, and with a secret one where several alike wait overhead", async () => {
+  const secret = "u:k/ship:2";
+  const session = { knownTo: async (a: string) => ({ ok: true, value: { address: a, audiences: [{ audience: "everyone", label: "The table", landmark: a === secret ? "gm_only" : "known", field: null, inherited: false }] } }) } as never;
+  const design = { id: "kittiwake", made: { build: { parts: [1], seed: 2 } } };
+  const above = [{ construct: "u:k/ship:0", design: "other" }, { construct: "u:k/ship:1", design: "kittiwake" }, { construct: secret, build: { seed: 2, parts: [1] } }];
+  assert.equal(await whoLanded(session, "u:k/ship:9", null, above), "u:k/ship:9", "the party's own");
+  assert.equal(await whoLanded(session, undefined, design, above.slice(0, 2)), "u:k/ship:1");
+  assert.equal(await whoLanded(session, undefined, design, above), secret);
+  assert.equal(await whoLanded(session, undefined, design, above.slice(0, 1)), undefined, "a design with no ship in the record");
+  assert.equal(await whoLanded(session, undefined, null, above), undefined, "a stock lander");
 });

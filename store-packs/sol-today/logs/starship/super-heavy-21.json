@@ -1,0 +1,47 @@
+{
+ "construct": "super-heavy-21",
+ "name": "Super Heavy Booster 21",
+ "about": "The first stage of Starship Flight 14: 33 engines, back in the air over the Gulf within minutes.",
+ "pieces": [
+  {
+   "from_s": 843871808,
+   "state": {
+    "kind": "docked",
+    "to": "starship-flight-14"
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "under its ship until they part",
+   "to_s": 843871950
+  },
+  {
+   "from_s": 843871950,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "return to launch site"
+    }
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "turns round and flies back towards Starbase; the way itself is not drawn, and the size of its burns is not published",
+   "to_s": 843872228
+  },
+  {
+   "from_s": 843872228,
+   "state": {
+    "kind": "gone",
+    "how": "impacted"
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "came down under control in the Gulf of Mexico, near 25.88 N 96.77 W, and was not recovered"
+  }
+ ],
+ "events": [],
+ "gcat": "R86825"
+}

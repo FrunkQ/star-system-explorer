@@ -62,7 +62,7 @@ export interface ShipNow {
   name: string;
   /** "record" for the campaign's own ships, else the source a pack's logs were held under ("sol-today"). */
   source: string;
-  /** The piece in force: orbit, course, landed, aloft, docked, mounted, between_stars, adrift (off any system at a star-map place, FL2), track. */
+  /** The piece in force: orbit, course, landed, hop, aloft, docked, mounted, between_stars, adrift (off any system at a star-map place, FL2), track. */
   kind: string;
   r_m: V3;
   v_m_s?: V3;
@@ -90,6 +90,8 @@ export interface ShipNow {
   ground?: { lat_deg: number; lon_deg: number; place?: string; wrecked?: string; faces_deg?: number; buried?: number };
   /** Afloat in a world's air (BM4): over what, and at what level, the wind having carried it there by this date. */
   aloft?: { lat_deg: number; lon_deg: number; p_bar: number; z_m: number; implausible?: string };
+  /** On its way over a world's ground from one spot to another (HP1): over what now, how high, and where it comes down. */
+  hop?: { lat_deg: number; lon_deg: number; height_m: number; to_lat_deg: number; to_lon_deg: number; left_s: number };
   words: string;
   progress?: number;
 }
@@ -111,14 +113,27 @@ export interface ShipBroken {
   cloud: { at_m: V3; debris_kg: number; vapour_kg: number; ice_kg: number; reacted?: { mix: string; kg: number; energy_j: number }; middle_m_s: number; fast_m_s: number; over_10cm: number; over_1cm: number };
 }
 
+/** A craft with no place in this system: between the stars, or lost sight of. */
+export interface ShipElsewhere extends Pick<ShipNow, "construct" | "name" | "kind" | "words" | "progress" | "held" | "burn" | "heading"> {
+  source?: string;
+  /** Between the stars: where, on the star map's axes (parsecs), and how it moves there (km/s). */
+  at_pc?: V3;
+  v_km_s?: V3;
+  /** Between the stars: where it stands off the craft `with` (itself, when it is by itself), metres and m/s by the clocks aboard, on the star map's axes. `burn` and `heading` are on those too. */
+  near?: { with: string; r_m: V3; v_m_s: V3 };
+}
+
+/** The craft called `id`, wherever it is that a picture can stand beside it: by a world, or between the stars. */
+export const besideable = (now: ShipsAt | null | undefined, id: string): boolean => !!now && (now.ships.some((s) => s.construct === id && s.near) || now.elsewhere.some((s) => s.construct === id && s.near));
+
 /** How near a craft's hull is to coming apart (`craft_limits`, the game master's alone). */
 export interface CraftLimits {
   push_m_s2: number;
   own_push_m_s2: number;
-  /** The push it is built for, and the one it breaks at; null: nothing to come apart. */
+  /** The push from outside it is built for, and the one it breaks at; null: nothing to come apart. */
   rated_m_s2: number | null;
   breaks_m_s2: number | null;
-  /** The joint nearest its limit first. */
+  /** The joint nearest its limit first, under the push asked about (none asked: its own engines at full). */
   joints: { key: string; on: string; name: string; on_name: string; load_n: number; strength_n: number; share: number; breaks_m_s2: number | null }[];
 }
 
@@ -135,7 +150,7 @@ export interface ShipsGathered {
 export interface ShipsAt {
   at_s: number;
   ships: ShipNow[];
-  elsewhere: { construct: string; name: string; kind: string; words: string; progress?: number }[];
+  elsewhere: ShipElsewhere[];
   gathered: ShipsGathered[];
   held_elsewhere: number;
   notes: string[];
@@ -170,6 +185,8 @@ export interface Track {
   marks: TrackMark[];
   ticks: TrackPoint[];
   tick_s: number;
+  /** Stretches where it is under way and the log has only words for it: nothing is drawn there. */
+  gaps?: [number, number][];
   notes: string[];
 }
 

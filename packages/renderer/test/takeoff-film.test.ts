@@ -1,0 +1,166 @@
+// The film of a takeoff (LP3): a build read as a rocket in stages, the climb cut into shots on its own marks, where each
+// piece of it is at every second, and the fire and cloud as functions of the second alone.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import type { AscentPlan, AscentSample, Part, PartsPalette } from "../../ui-contract/src/index.ts";
+import { exhaustOf, flameAt, padCloud } from "../src/launch-fire.ts";
+import { PAD_LOOKS } from "../src/launch-pad.ts";
+import { launchScene, launchStands, turnedTo } from "../src/launch-scene.ts";
+import { filmTime, playOn } from "../src/landing-film.ts";
+import { stagedRocket } from "../src/rocket-stages.ts";
+import type { BuildRecipe } from "../src/ship-build.ts";
+import { ascentAt, bodiesAt, cutTakeoff, padMoves, placeOver, rocketAt, takeoffClock, takeoffView, TAKEOFF_CAMERAS, TAKEOFF_FILM } from "../src/takeoff-film.ts";
+
+const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8"));
+const base = read("packs/base-parts/pack.json").provides.other.palette as PartsPalette;
+const parts = ["parts", "rockets", "craft-parts", "studies"].flatMap((f) => read(`store-packs/spaceflight-parts/builds/${f}.json`).parts as Part[]);
+const palette: PartsPalette = { ...base, parts: [...base.parts, ...parts] };
+const stack = (id: string): BuildRecipe => {
+  const s = (read("scripts/for-all-mankind/rocket-stacks.json") as { id: string; parts: BuildRecipe["parts"] }[]).find((x) => x.id === id)!;
+  return { format: "sse.build/1", name: id, parts: s.parts } as BuildRecipe;
+};
+const design = (id: string): BuildRecipe | undefined => (read("store-packs/spaceflight-parts/pack.json").provides.other.designs as { id: string; made: { build: BuildRecipe } }[]).find((d) => d.id === id)?.made.build;
+const saturn = design("saturn-v-apollo") ?? stack("saturn-v-apollo");
+const rocket = stagedRocket(saturn, palette)!;
+
+/** An invented climb: straight up, then over, its first stage dropped at 160 s. */
+function climb(more: Partial<AscentPlan> = {}): AscentPlan {
+  const telemetry: AscentSample[] = [];
+  for (let t = -6.4; t <= 400; t += t < 30 ? 0.8 : 2) {
+    const s = Math.max(0, t);
+    const [v, a] = [2.2 * s + 0.05 * s * s, 1.1 * s * s + (0.05 * s ** 3) / 3];
+    const pitch = Math.max(12, 90 - Math.max(0, s - 10) * 0.4);
+    telemetry.push({ t_s: t, altitude_m: 0.8 * a, speed_m_s: v, vertical_m_s: 0.8 * v, downrange_km: (0.6 * a) / 1000, orbit_speed_m_s: v, accel_g: 1, pitch_deg: pitch, mass_kg: 1e6, q_pa: 0, mach: v / 340, air_pa: 101325 * Math.exp((-0.8 * a) / 7500), stage: t < 160 ? 0 : 1, engines: t < -5.9 ? 0 : 5, thrust: t < -5.9 ? 0 : 1, jet_m: t < 60 ? 3.6 : 40, jet_deg: t < 60 ? 1 : 60, phase: "climb" });
+  }
+  const at = (kind: string, t_s: number, text = kind) => ({ kind, t_s, text });
+  const drop = ascentAt(telemetry, 160);
+  return {
+    verdict: "orbit", heading_deg: 72, radius_m: 6.371e6, gravity_m_s2: 9.8, rocket: rocket.flown, air_at_pad: { density_kg_m3: 1.2, pressure_pa: 101325, sound_m_s: 340 },
+    ascent: {
+      telemetry, outcome: {} as AscentPlan["ascent"]["outcome"],
+      events: [at("ignition", -6.4), at("release", 0), at("clear", 11), at("mach-1", 65), at("max-q", 80), at("staging", 160)],
+      dropped: [{ stage: 0, name: "first", t_s: 160, track: Array.from({ length: 40 }, (_, i): [number, number, number] => [160 + 5 * i, drop.altitude_m + 5 * i * drop.vertical_m_s - 4.9 * (5 * i) ** 2, drop.downrange_km + (5 * i * 0.6 * drop.speed_m_s) / 1000]) }],
+    },
+    ...more,
+  } as AscentPlan;
+}
+const plan = climb();
+const dist = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+
+test("a build is read as the stages it burns in, whatever it is called", () => {
+  assert.deepEqual(rocket.flown.stages.map((s) => s.engines.reduce((a, e) => a + e.count, 0)), [5, 5, 1], "the spacecraft's own engine is not the third stage's");
+  assert.deepEqual(rocket.flown.stages.map(exhaustOf), ["sooty", "hydrogen", "hydrogen"]);
+  assert.ok(rocket.flown.length_m > 100 && rocket.flown.length_m < 120);
+  assert.ok(rocket.widths_m.every(([x, w]) => x > 100 || w > 3), "a ring with no size on record is no waist");
+  const all = rocket.bodies.flatMap((b) => b.parts);
+  assert.equal(new Set(all).size, saturn.parts.reduce((a, p) => a + Math.max(1, (p as { count?: number }).count ?? 1), 0), "every part is in one body");
+  assert.equal(all.length, new Set(all).size);
+  const soyuz = stagedRocket(stack("soyuz-rocket"), palette)!;
+  assert.ok(soyuz.flown.stages[0]!.beside && !soyuz.flown.stages[1]!.beside, "its four strap-ons burn beside its core");
+  assert.equal(soyuz.flown.stages[0]!.engines[0]!.count, 4);
+  assert.equal(stagedRocket({ format: "sse.build/1", name: "a slab", parts: [{ part: "slab", key: "a" }] } as BuildRecipe, palette), null);
+});
+
+test("the film is every shot end to end, life's own speed at the pad, and only forward", () => {
+  const cuts = cutTakeoff(TAKEOFF_FILM, plan);
+  assert.deepEqual(cuts.map((c) => c.shot.id), TAKEOFF_FILM.map((s) => s.id));
+  for (let i = 1; i < cuts.length; i++) assert.equal(cuts[i]!.from_s, cuts[i - 1]!.to_s);
+  const clock = takeoffClock(cuts);
+  assert.ok(clock.length_s > 45 && clock.length_s < 110, `${clock.length_s} s`);
+  // Through the lift-off a second of the film is a second.
+  const u = playOn(clock, 10 / clock.length_s, 1, clock.length_s, 1);
+  assert.ok(Math.abs(filmTime(clock, u) - filmTime(clock, 10 / clock.length_s) - 1) < 0.02);
+  // One that stays holds, shuts down, and has no shots of a climb it never made.
+  const stays = climb({ verdict: "stays-on-the-pad" });
+  stays.ascent.events = stays.ascent.events.slice(0, 1);
+  stays.ascent.telemetry = stays.ascent.telemetry.filter((s) => s.t_s <= 0);
+  const short = cutTakeoff(TAKEOFF_FILM, stays);
+  assert.ok(short.length >= 1 && !short.some((c) => c.shot.id === "staging"));
+  assert.deepEqual(padMoves(3, stays, 0), { arms: [0, 0, 0], clamps: 0 });
+});
+
+test("it leaves the pad without a jerk, and every piece goes on from where it was let go", () => {
+  for (const t of [-20, -3, 0]) assert.ok(dist(rocketAt(plan, 40, t).at, [0, 0, 40]) < 1e-3 && rocketAt(plan, 40, t).nose[2] > 0.9999);
+  let was = rocketAt(plan, 40, 0).at;
+  for (let t = 0.1; t < 300; t += 0.1) {
+    const s = rocketAt(plan, 40, t);
+    assert.ok(dist(s.at, was) < 1.4 * Math.max(3, s.s.speed_m_s) * 0.1, `at ${t}: ${dist(s.at, was)}`);
+    was = s.at;
+  }
+  const [before, after] = [159.99, 160.01].map((t) => bodiesAt(plan, rocket, 40, t));
+  before!.forEach((b, i) => assert.ok(dist(b.at, after![i]!.at) < 60, `${b.key} jumped ${dist(b.at, after![i]!.at)} m`));
+  const later = bodiesAt(plan, rocket, 40, 166);
+  assert.ok(later[0]!.loose && !later[1]!.loose && later[1]!.lit);
+  assert.ok(dist(later[0]!.at, later[1]!.at) > 5, "and draws clear");
+  // Far round the world it is still over the ground it is over.
+  const far = placeOver(1000, 2000, 90, 0, 6.371e6);
+  assert.ok(Math.abs(Math.hypot(far.at[0], far.at[1], far.at[2] + 6.371e6) - 6.371e6 - 1000) < 1e-3);
+});
+
+test("every camera sees the rocket at every moment it is used", () => {
+  const p = { plan, rocket, foot_z: 40, ground_z: 10, clear_m: 125, pad_m: 122, ground: () => 10 };
+  for (const camera of TAKEOFF_CAMERAS)
+    for (const t of camera === "pad" ? [-6, 0, 8, 15] : camera === "mount" ? [-6, 0, 1] : camera === "tower" ? [0, 4, 6] : camera === "track" ? [16, 60] : [30, 100, 158, 170, 230]) {
+      const v = takeoffView(camera, p, t, 0.5);
+      const all = [...v.eye, ...v.forward, ...v.up, v.fov_deg];
+      assert.ok(all.every(Number.isFinite), camera);
+      assert.ok(Math.abs(Math.hypot(...v.forward) - 1) < 1e-6 && v.fov_deg > 1 && v.fov_deg < 90);
+      const r = rocketAt(plan, 40, t);
+      const L = rocket.flown.length_m;
+      // Some of it is inside the picture: a point along it within the lens's half angle.
+      const seen = Array.from({ length: 41 }, (_, i) => r.at.map((x, k) => x + r.nose[k]! * L * (i / 40 - (camera === "aboard" ? 0.6 : 0)))).some((q) => {
+        const d = q.map((x, k) => x - v.eye[k]!);
+        return (d[0]! * v.forward[0] + d[1]! * v.forward[1] + d[2]! * v.forward[2]) / Math.hypot(...d) > Math.cos((v.fov_deg * Math.PI) / 360);
+      });
+      assert.ok(seen, `${camera} at ${t} s looks past it`);
+      assert.ok(v.eye[2] > 0 || t > 30, `${camera} at ${t} s is under the ground`);
+    }
+});
+
+test("the pad and the rocket's pieces are things of their own, and turn as one frame", () => {
+  const s = launchScene(rocket, saturn, "apollo", palette, {}, { hi: 10, lo: 9 })!;
+  assert.equal(s.things[0]!.id, "pad");
+  assert.equal(s.things.length, 1 + s.pad.moves.arms.length + s.pad.moves.clamps.length + rocket.bodies.length);
+  for (const t of [-10, 3, 100, 170, 260])
+    for (const [i, b] of launchStands(s, plan, t).entries()) {
+      const [x, y, z] = b.axes;
+      for (const v of b.axes) assert.ok(Math.abs(Math.hypot(...v) - 1) < 1e-6, `${s.things[i]!.id} at ${t}`);
+      const right = x[0] * (y[1] * z[2] - y[2] * z[1]) - x[1] * (y[0] * z[2] - y[2] * z[0]) + x[2] * (y[0] * z[1] - y[1] * z[0]);
+      assert.ok(Math.abs(right - 1) < 1e-6, `${s.things[i]!.id} is turned inside out`);
+    }
+  assert.deepEqual(turnedTo([0, 0, 1]), [[0, 0, 1], [1, 0, 0], [0, 1, 0]]);
+  // An arm swung back has left the rocket's way: its reach is past the tower's face.
+  const arm = s.things.findIndex((t) => t.id === `pad/${s.pad.moves.arms[1]!.key}`);
+  const reach = (t: number) => {
+    const st = launchStands(s, plan, t)[arm]!;
+    const p = s.things[arm]!.model.positions;
+    let least = Infinity;
+    for (let i = 0; i < p.length; i += 3) least = Math.min(least, Math.hypot(...[0, 1].map((k) => st.origin[k]! + st.axes[0][k]! * p[i]! + st.axes[1][k]! * p[i + 1]! + st.axes[2][k]! * p[i + 2]!)));
+    return least;
+  };
+  assert.ok(reach(6) > reach(-10) + 3, `${reach(-10)} m, then ${reach(6)} m from the middle`);
+});
+
+test("fire and cloud are functions of the second, and there is no cloud where there is no air", () => {
+  assert.equal(flameAt(plan, rocket.jets, ascentAt(plan.ascent.telemetry, -10)), null);
+  const [low, high] = [5, 150].map((t) => flameAt(plan, rocket.jets, ascentAt(plan.ascent.telemetry, t))!);
+  assert.equal(low!.jets.length, 5);
+  assert.ok(high!.wide_m > 3 * low!.wide_m, "it opens as the air thins");
+  const fire = { ground_z: 0, foot_z: 30, mouth_m: 40, ways: [[0, 1], [0, -1]] as [number, number][], length_m: 110, foot_m: 10, wind: [3, 0] as const };
+  const cloud = padCloud(plan, fire, "a");
+  assert.deepEqual(cloud(-7), []);
+  assert.ok(cloud(8).length > 60);
+  assert.deepEqual(cloud(8), padCloud(plan, fire, "a")(8), "the same on every screen");
+  assert.ok(cloud(8).every((p) => p.at.every(Number.isFinite) && p.hides <= 1 && p.r_m > 0));
+  assert.deepEqual(padCloud(climb({ air_at_pad: { density_kg_m3: 0, pressure_pa: 0, sound_m_s: 0 } }), fire, "a")(8), []);
+});
+
+test("a rocket can leave from a pad of any look, a catch tower's arms standing open", () => {
+  for (const look of PAD_LOOKS) {
+    const s = launchScene(rocket, saturn, look, palette, {}, { hi: 10, lo: 9 })!;
+    assert.ok(s.things.length > 5, look);
+    assert.equal(launchStands(s, plan, 3).length, s.things.length);
+    if (s.pad.moves.catch) for (const a of s.pad.moves.catch.arms) assert.equal(a.now_deg, s.pad.moves.catch.open_deg);
+  }
+});

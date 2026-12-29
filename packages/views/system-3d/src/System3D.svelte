@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { carriedOn, firstLook, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, infraredSoft, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
+  import { carriedOn, firstLook, darkLight, darkLux, starlight, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, infraredSoft, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ShedShell, SkyLight, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, heatRgb, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
@@ -31,11 +31,11 @@
   import { rangeRingLines } from "./range-rings.ts";
   import { shipNames } from "../../system-chart/src/ship-names.ts";
   import { besideOf, CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere, flownOn } from "./crafts.ts";
-  import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D } from "./bodies.ts";
+  import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D, openSpace } from "./bodies.ts";
 
   let {
     wire = null,
-    bodies,
+    bodies: given,
     selection,
     onselect,
     title,
@@ -89,6 +89,7 @@
     course = null,
     crafts: craftsGiven = NO_CRAFTS,
     craftsAt_s,
+    onbetween,
     onship,
     pressFrames = true,
     frameAsk = null,
@@ -211,6 +212,8 @@
     crafts?: readonly CraftHere[];
     /** The moment they were read at, on the picture clock: they are carried on from it while the clock runs. */
     craftsAt_s?: number;
+    /** Whether the camera stands beside a craft between the stars: the sky is then wanted on the star map's axes, as that craft's place is told. */
+    onbetween?: (is: boolean) => void;
     /** A ship pressed: follow it. */
     onship?: (construct: string) => void;
     /** FC1: a press on a body frames it and a further press steps the ladder (Explore, Play); false: a press only
@@ -256,6 +259,9 @@
   let visiting = $state<string | null>(null);
   const realScale = $derived(scaleAsked || visiting !== null);
 
+  /** The bodies, and the places between the stars where craft are. */
+  const places = $derived([...new Set(craftsGiven.flatMap((c) => (c.open ? [c.with] : [])))].join("\n"));
+  const bodies = $derived(places ? [...given, ...places.split("\n").map(openSpace)] : given);
   const root = $derived(bodies.find((b) => b.parent === null)?.id ?? bodies[0]?.id ?? "");
   let frame = $state<string | null>(null);
   const centreId = $derived(frame && bodies.some((b) => b.id === frame) ? frame : root);
@@ -308,9 +314,9 @@
   const t = $derived(lay ? tree(lay.nodes) : tree([]));
   const byId = (id: string | null) => moving.find((b) => b.id === id);
   /** The sky as the GPU draws it: the stars at their gain, and the dome at its own when the sky is lifted (Y5d). */
-  function starsDrawn(s: NonNullable<typeof sky>, gain: number) {
+  function starsDrawn(s: NonNullable<typeof sky>, gain: number, light = skyLight) {
     // Lifted, the dome drawn has the sky's even level taken off (sky-dome.ts `domeFor`), so the band stands on black.
-    return s.dome ? { ...s, gain, ...domeFor(s.dome, skyLight, gain) } : { ...s, gain };
+    return s.dome ? { ...s, gain, ...domeFor(s.dome, light, gain) } : { ...s, gain };
   }
 
   // A body chosen elsewhere opens the frame it is drawn in (a moon: its planet's). Only on a change of selection: a
@@ -368,6 +374,8 @@
   // the world at the centre (close-up, Alex 25 Nov): a few km over its ground (renderer close-up.ts). A star at the
   // centre lets it come in until its whole disc fills the view, limb and prominences in sight.
   const centreBody = $derived(lay?.centre);
+  /** Between the stars: nothing is at the centre. */
+  const between = $derived(!!centreBody?.open);
   const centreStar = $derived(!!centreBody && centreBody.parent === null);
   const centreR = $derived(!centreBody ? 0 : realScale ? (lay ? lay.dist(centreBody.radius_m ?? 0) : 0) : 0.55);
   /** The drawing's units in a metre, round the world at the centre. */
@@ -379,6 +387,9 @@
   const crafts = $derived(craftsRead.length ? standing(craftsAt_s === undefined || !(clock && clock.rate > 0) || !craftsRead.length ? craftsRead : craftsRead.map((c) => ({ ...c, near: (c.course ? flownOn : carriedOn)(c.near.r_m, c.near.v_m_s, pictureT - craftsAt_s), after_s: pictureT - craftsAt_s })), turned_s, clock?.rate ?? 0) : craftsRead);
   // The craft visited, once its build is here, and where it is.
   const visited = $derived(visiting && isTrue && perM > 0 ? (crafts.find((c) => c.id === visiting && c.with === centreId && c.model) ?? null) : null);
+  // Told once the craft is here to be seen: the sky, asked for first, would hold up the reading of its build.
+  const standsBetween = $derived(between && !!visited);
+  $effect(() => onbetween?.(standsBetween));
   const beside = $derived(visited ? besideOf(visited, crafts) : null);
   const visitAt = $derived<Vec3 | null>(beside ? [beside.at_m[0] * perM, beside.at_m[1] * perM, beside.at_m[2] * perM] : null);
   const visitR = $derived(beside ? beside.reach_m * perM : 0);
@@ -473,7 +484,7 @@
     // Any camera near the world at the centre has ground under it: orbiting close in, and held there too (Look around,
     // Fly, Stand over; 10 Dec 2026, an Earthrise stood 110 km over the Moon drew no ground). groundUnder says null
     // beyond its reach.
-    const g = (closeUp || visitAt || (isTrue && lookingAround && centreR > 0)) && centreBody && !centreStar ? groundUnder(centreBody.id, cam.eye, [0, 0, 0], centreR, centreBody.radius_m, cam.fovY, cam.height, ownAxes(centreBody)) : null;
+    const g = (closeUp || visitAt || (isTrue && lookingAround && centreR > 0)) && centreBody && !centreStar && !between ? groundUnder(centreBody.id, cam.eye, [0, 0, 0], centreR, centreBody.radius_m, cam.fovY, cam.height, ownAxes(centreBody)) : null;
     // OB2: where the ground under the camera is out of the picture (a world's edge behind a ship), the ground in it.
     const ahead = g && centreBody?.radius_m ? groundAhead(cam, [0, 0, 0], centreR, centreBody.radius_m, ownAxes(centreBody)) : undefined;
     if (g && ahead) g.ahead = ahead;
@@ -682,18 +693,24 @@
     frame = c.with === root ? null : c.with;
     pan = [0, 0];
     fovDeg = LENS_DEG;
-    // Its build may still be on its way.
-    for (let i = 0; i < 600 && !visited; i++) {
+    // Its build may still be on its way, behind a world's reads: nine seconds in headless Chromium, so up to a minute.
+    for (let i = 0; i < 3750 && !visited; i++) {
       await new Promise((r) => setTimeout(r, 16));
       if (run !== framings || visiting !== id) return;
+      // Asked for as the date or its flight changed, it may turn out to be beside something else.
+      const now = crafts.find((x) => x.id === id)?.with;
+      if (now && byId(now)) frame = now === root ? null : now;
     }
     if (!visited || !centreBody?.radius_m) return void (visiting = null);
-    const at = firstLook(visited.near.r_m, centreBody.radius_m, FOV, lightOf(centreBody));
+    // With no world to look down on, from a little ahead of it and to one side, the brighter half of the sky behind the camera.
+    const v = visited.way?.v ?? [1, 0, 0];
+    const at = between ? { yaw: Math.atan2(v[1], v[0]) + 0.9, pitch: 0.3 } : firstLook(visited.near.r_m, centreBody.radius_m, FOV, lightOf(centreBody));
     ({ yaw, pitch } = at);
     dist = (visitR / Math.sin((Math.min(1, clearW / clearH) * FOV) / 2)) * 0.95;
     handMoved = false;
   }
   function endVisit() {
+    if (between) frame = null;
     visiting = null;
     dist = 26;
     pan = [0, 0];
@@ -1247,7 +1264,7 @@
     }
     return out;
   });
-  const shown = $derived(lay ? [lay.centre, ...lay.placed] : []);
+  const shown = $derived(lay && !between ? [lay.centre, ...lay.placed] : []);
   // A world set loose goes round nothing, so it has no orbit to draw.
   const orbitsDrawn = $derived(lay ? lay.placed.filter((b) => !b.leaving) : []);
   // Belts and the Oort cloud belong to the star's frame; a sphere far out is drawn just past the outermost orbit.
@@ -1421,7 +1438,12 @@
   // The light a craft at a world is in. A player may not know the star's own size: its light is then taken as the Sun's,
   // never as none (the frame's words say so).
   const starR_m = $derived(byId(root)?.radius_m ?? constant("R_sun"));
+  /** Between the stars: the stars' own light on a craft, all there is to see it by, and the Sun's from 1 au, which it is told against. */
+  const starlit = $derived(between && sky ? starlight(sky.dirs, sky.share) : null);
+  const sunFlux = daylightFlux({ t_k: constant("T_sun"), r_m: constant("R_sun"), d_m: constant("au") });
+  const sunLux = starLuxAtTop(sunFlux, constant("T_sun"));
   const craftLux = (b: Body3D | undefined, id: string) => {
+    if (between) return (starlit?.of_sun ?? 0) * sunLux;
     const d_m = Math.hypot(...(ships?.now.ships.find((x) => x.construct === id)?.r_m ?? [0, 0, 0]));
     return luxAt(b) || (d_m > 0 ? starLuxAtTop(daylightFlux({ t_k: starK, r_m: starR_m, d_m }), starK) : 0);
   };
@@ -1873,7 +1895,7 @@
             ...(hot && !mag ? { soft: infraredSoft() } : {}),
             ...(keyed ? { mapped: true } : exposure !== 1 ? { exposure } : {}),
           },
-          ...(sky && trueBand === "visible" && !mag ? { stars: starsDrawn(sky, skyLight === "lifted" ? longGain(sky.share, cam.fovY / h) : 1) } : {}),
+          ...(sky && trueBand === "visible" && !mag ? { stars: between ? starsDrawn(sky, longGain(sky.share, cam.fovY / h), "lifted") : starsDrawn(sky, skyLight === "lifted" ? longGain(sky.share, cam.fovY / h) : 1) } : {}),
         },
         camera,
       };
@@ -1914,15 +1936,24 @@
     const t_s = !reducedMotion() && clock && clock.rate > 0 && Number.isFinite(pictureT) ? pictureNow() / 1000 : null;
     // Beside its star the light comes from the thing at the centre, as strong as it is out there, and nothing else lights it.
     const own = b.parent === null;
+    // Between the stars the picture is set for the light on the one it stands beside, whether the stars' or a lamp's. By their heat they are told against the stars alone.
+    const by_stars = between ? craftLux(b, here[0]!.id) : 0;
+    // Next to no heat comes from the stars, and none is known of until the sky is read: a thousandth of a watt keeps the sums in numbers a shader holds, and warms nothing past 5 K.
+    const dark_w = Math.max((starlit?.of_sun ?? 0) * sunFlux, 1e-3);
+    const each = new Map(here.map((c) => [c.id, { model: c.model!, r_m: c.near.r_m }]));
+    const by = (id: string) => (hot ? [] : [...each].filter(([x]) => x !== id).map(([, x]) => x));
+    const main = visited ?? here[0]!;
+    const set = !between ? 0 : hot ? (dark_w / sunFlux) * sunLux : darkLux(each.get(main.id)!, by(main.id), by_stars);
     const luxOut = (r: Vec3) => starLuxAtTop(daylightFlux({ t_k: starK, r_m: b.radius_m!, d_m: Math.hypot(...r) }), starK);
     // In infrared each is as warm as the light it takes in makes it, and its world's own heat is part of that.
     const heatAt = (r: Vec3) => {
       if (!hot) return null;
+      if (between) return { star_k: starK, full_w_m2: dark_w, world_w_m2: 0, ...(heatColours ? {} : { grey: true }) };
       const d_m = own ? Math.hypot(...r) : away;
       return d_m > 0 ? { star_k: starK, full_w_m2: daylightFlux({ t_k: starK, r_m: starR_m, d_m }), world_w_m2: constant("sigma_SB") * (b.t_k ?? 0) ** 4, ...(heatColours ? {} : { grey: true }) } : null;
     };
-    const things = here.flatMap((c) => craftDrawn(c, { heat: heatAt(c.near.r_m), eye: cam.eye, per_m: perM, radius_m: b.radius_m!, sun: own ? null : l, star_rad, albedo, lux: own ? luxOut(c.near.r_m) : craftLux(b, here[0]!.id), t_s, turned_s, calm: reducedMotion(), faces: craftFaces }) ?? []);
-    return { things, world: { rel: relOf(b.id), radius: centreR } };
+    const things = here.flatMap((c) => craftDrawn(c, { heat: heatAt(c.near.r_m), eye: cam.eye, per_m: perM, radius_m: b.radius_m!, sun: own ? null : l, between: between ? darkLight(each.get(c.id)!, by(c.id), starlit, by_stars, set) : null, star_rad, albedo, lux: between ? set : own ? luxOut(c.near.r_m) : craftLux(b, here[0]!.id), t_s, turned_s, calm: reducedMotion(), faces: craftFaces }) ?? []);
+    return { things, world: between ? null : { rel: relOf(b.id), radius: centreR } };
   }
 
   /** One frame for the stage: the clock moved on, the built scene with the controller's settings for this frame. */
@@ -2373,7 +2404,7 @@
     {/if}
   {/each}
   <div class="bar">
-    {#if visited}<button type="button" onclick={endVisit}>‹ {centreBody?.name}</button><span>Beside <b>{visited.name}</b></span>
+    {#if visited}<button type="button" onclick={endVisit}>‹ {between ? (byId(root)?.name ?? title) : centreBody?.name}</button><span>Beside <b>{visited.name}</b></span>
     {:else if centreId !== root}<button type="button" onclick={leave}>‹ {byId(root)?.name ?? title}</button><span>{hasChildren(bodies, centreId) ? "Moons of" : "Close up of"} <b>{byId(centreId)?.name}</b></span>{/if}
     {#if canEnter}<button type="button" onclick={() => enter(canEnter.id)}>Moons of {canEnter.name} ›</button>{/if}
   </div>

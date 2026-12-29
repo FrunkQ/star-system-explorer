@@ -2622,6 +2622,289 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.melt.carbon_held",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "redox",
+     "letter": "d"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "held",
+     "letter": "c"
+    }
+   ],
+   "params": [
+    {
+     "param": "temperature",
+     "letter": "T",
+     "default": 1700.0,
+     "range": [
+      1000,
+      3000
+     ],
+     "description": "warmth of the rock as it melts"
+    },
+    {
+     "param": "pressure",
+     "letter": "p",
+     "default": 20000.0,
+     "range": [
+      1,
+      200000
+     ],
+     "description": "pressure it melts at, in bars"
+    },
+    {
+     "param": "buffer_a",
+     "letter": "ai",
+     "default": 27489.0,
+     "range": [
+      10000,
+      50000
+     ],
+     "description": "iron-wüstite A"
+    },
+    {
+     "param": "buffer_b",
+     "letter": "bi",
+     "default": 6.702,
+     "range": [
+      0,
+      20
+     ],
+     "description": "iron-wüstite B"
+    },
+    {
+     "param": "buffer_p",
+     "letter": "ci",
+     "default": 0.055,
+     "range": [
+      0,
+      1
+     ],
+     "description": "iron-wüstite, with pressure"
+    },
+    {
+     "param": "first_a",
+     "letter": "a",
+     "default": 40.07639,
+     "range": [
+      0,
+      100
+     ],
+     "description": "carbon to carbon dioxide A"
+    },
+    {
+     "param": "first_b",
+     "letter": "b",
+     "default": 0.0253932,
+     "range": [
+      0,
+      1
+     ],
+     "description": "carbon to carbon dioxide B"
+    },
+    {
+     "param": "first_c",
+     "letter": "e",
+     "default": 5.27096e-06,
+     "range": [
+      0,
+      1
+     ],
+     "description": "carbon to carbon dioxide C"
+    },
+    {
+     "param": "first_p",
+     "letter": "g",
+     "default": 0.0267,
+     "range": [
+      0,
+      1
+     ],
+     "description": "carbon to carbon dioxide, with pressure"
+    },
+    {
+     "param": "second_a",
+     "letter": "h",
+     "default": 6.24763,
+     "range": [
+      0,
+      100
+     ],
+     "description": "carbon dioxide to carbonate A"
+    },
+    {
+     "param": "second_b",
+     "letter": "j",
+     "default": 282.56,
+     "range": [
+      0,
+      10000
+     ],
+     "description": "carbon dioxide to carbonate B"
+    },
+    {
+     "param": "second_p",
+     "letter": "l",
+     "default": 0.119242,
+     "range": [
+      0,
+      1
+     ],
+     "description": "carbon dioxide to carbonate, with pressure"
+    },
+    {
+     "param": "second_from",
+     "letter": "p2",
+     "default": 1000.0,
+     "range": [
+      0,
+      100000
+     ],
+     "description": "pressure that is counted from, in bars"
+    },
+    {
+     "param": "weight",
+     "letter": "mb",
+     "default": 1.2024,
+     "range": [
+      0.1,
+      10
+     ],
+     "description": "mass of carbon dioxide over that of the melt, for each mole"
+    }
+   ],
+   "references": [
+    "Guimond, C. M. et al. 2021, Low volcanic outgassing rates for a stagnant lid Archean Earth with graphite-saturated magmas, Phys. Earth Planet. Inter. 320, 106788: eqs. 3 to 6. https://arxiv.org/abs/2108.13438",
+    "Holloway, J. R., Pan, V. and Gudmundsson, G. 1992, High-pressure fluid-absent melting experiments in the presence of graphite, Eur. J. Mineral. 4, 105. doi:10.1127/ejm/4/1/0105",
+    "Frost, B. R. 1991, Introduction to oxygen fugacity and its petrologic importance, Rev. Mineral. 25, 1. doi:10.1515/9781501508684-004",
+    "Grott, M. et al. 2011, Volcanic outgassing of CO2 and H2O on Mars, EPSL 308, 391. doi:10.1016/j.epsl.2011.06.014"
+   ],
+   "shown": "carbon held ∝ oxygen fugacity",
+   "equation": {
+    "name": "How much carbon molten rock can carry",
+    "formula": "k1 = a - b * T + e * T ^ 2 + g * (p - 1) / T\nk2 = 0 - h - j / T - l * (p - p2) / T\nK = 10 ^ (k1 + k2 + d + bi - ai / T + ci * (p - 1) / T)\nx = K / (1 + K)\nc = mb * x / (1 + (mb - 1) * x)",
+    "inputs": {
+     "d": {
+      "kind": "interior.redox_iw",
+      "unit": "1",
+      "name": "the mantle's oxygen fugacity against iron-wüstite"
+     },
+     "T": {
+      "kind": "interior.mantle_temperature",
+      "unit": "K",
+      "name": "warmth of the rock as it melts"
+     },
+     "p": {
+      "kind": "model.melting_pressure_bar",
+      "unit": "1",
+      "name": "pressure it melts at, in bars"
+     },
+     "ai": {
+      "kind": "model.iw_buffer_a",
+      "unit": "K",
+      "name": "iron-wüstite A"
+     },
+     "bi": {
+      "kind": "model.iw_buffer_b",
+      "unit": "1",
+      "name": "iron-wüstite B"
+     },
+     "ci": {
+      "kind": "model.iw_buffer_c",
+      "unit": "K",
+      "name": "iron-wüstite, with pressure"
+     },
+     "a": {
+      "kind": "model.carbon_equilibrium_a",
+      "unit": "1",
+      "name": "carbon to carbon dioxide A"
+     },
+     "b": {
+      "kind": "model.carbon_equilibrium_b",
+      "unit": "K-1",
+      "name": "carbon to carbon dioxide B"
+     },
+     "e": {
+      "kind": "model.carbon_equilibrium_c",
+      "unit": "K-2",
+      "name": "carbon to carbon dioxide C"
+     },
+     "g": {
+      "kind": "model.carbon_equilibrium_p",
+      "unit": "K",
+      "name": "carbon to carbon dioxide, with pressure"
+     },
+     "h": {
+      "kind": "model.carbonate_equilibrium_a",
+      "unit": "1",
+      "name": "carbon dioxide to carbonate A"
+     },
+     "j": {
+      "kind": "model.carbonate_equilibrium_b",
+      "unit": "K",
+      "name": "carbon dioxide to carbonate B"
+     },
+     "l": {
+      "kind": "model.carbonate_equilibrium_p",
+      "unit": "K",
+      "name": "carbon dioxide to carbonate, with pressure"
+     },
+     "p2": {
+      "kind": "model.melting_pressure_bar",
+      "unit": "1",
+      "name": "pressure that is counted from, in bars"
+     },
+     "mb": {
+      "kind": "model.carbon_dioxide_weight",
+      "unit": "1",
+      "name": "mass of carbon dioxide over that of the melt, for each mole"
+     }
+    },
+    "outputs": {
+     "c": {
+      "kind": "melt.carbon_held",
+      "unit": "1",
+      "name": "the most carbon dioxide the melt can carry, share of its mass"
+     }
+    },
+    "source": {
+     "text": "Guimond, C. M. et al. 2021, Phys. Earth Planet. Inter. 320, 106788",
+     "url": "https://arxiv.org/abs/2108.13438",
+     "where": "eqs. 3 to 6, after Holloway et al. 1992: carbon leaves graphite for the melt only as fast as there is oxygen to take it; read where rock melts under a lid, about 1700 K and 2 GPa"
+    },
+    "explain": {
+     "curious": "A mantle short of oxygen keeps its carbon as pencil lead.",
+     "science": "In rock with little spare oxygen carbon is graphite, and hardly any of it dissolves when the rock melts. Ten times the oxygen lets ten times the carbon out. It is why Mars's volcanoes gave it so little air."
+    },
+    "examples": [
+     {
+      "d": 0.5,
+      "T": 1700.0,
+      "p": 20000.0,
+      "ai": 27489.0,
+      "bi": 6.702,
+      "ci": 0.055,
+      "a": 40.07639,
+      "b": 0.0253932,
+      "e": 5.27096e-06,
+      "g": 0.0267,
+      "h": 6.24763,
+      "j": 282.56,
+      "l": 0.119242,
+      "p2": 1000.0,
+      "mb": 1.2024,
+      "c": 0.0002934457663549921
+     }
+    ]
+   }
   }
  ]
 }

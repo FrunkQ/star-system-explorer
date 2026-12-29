@@ -286,6 +286,33 @@
      "exhaust_gamma": 1.2,
      "exit_least": 0.25
     },
+    "blast": {
+     "fine_grain_m": 1e-06,
+     "rings": 48,
+     "ring_first_m": 0.1,
+     "ring_last_m": 1000.0,
+     "step_s": 0.1,
+     "pit_fill": 0.15,
+     "least_depth_m": 0.002,
+     "least_stone_m": 0.05,
+     "solid_share": 0.55
+    },
+    "hop": {
+     "step_s": 0.1,
+     "trial_step_s": 0.25,
+     "coast_step_s": 1.0,
+     "max_s": 20000.0,
+     "telemetry_s": 2.0,
+     "burn_pitch_deg": [2.0, 88.0],
+     "rising_pitch_deg": [-60.0, 88.0],
+     "brake_share": 0.9,
+     "gate_m": 50.0,
+     "gate_m_s": 5.0,
+     "gate_step_s": 0.02,
+     "miss_m": 25.0,
+     "clear_m": 200.0,
+     "reserve": 0.1
+    },
     "descent": {
      "step_s": 0.1,
      "max_steps": 300000,

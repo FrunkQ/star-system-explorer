@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.longburn-fleet",
- "version": "0.1.0",
+ "version": "0.1.1",
  "kind": [
   "universe"
  ],
@@ -15,6 +15,15 @@
  ],
  "provides": {
   "other": {
+   "introduction": {
+    "what": "Twelve original torch ships from three builders: Mars slim and swept, Earth wide and heavy, the Belt bare truss and borrowed parts.",
+    "how": [
+     "In the Shipyard, Example ships has all twelve, from the battleship Weight of Evidence to the rock hopper Second Mortgage.",
+     "Open one and change it: every ship is built from the Starship parts pack.",
+     "On the Edit desk, right-click a world and Put a ship or station here to give your system a fleet.",
+     "The torch drive is fiction and says so. It throws water heated by deuterium, and each ship carries tanks for both."
+    ]
+   },
    "about": {
     "label": "Longburn fleet",
     "title": "Longburn fleet",

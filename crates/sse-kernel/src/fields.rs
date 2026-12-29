@@ -76,7 +76,21 @@ pub(crate) fn read_system(
 ) -> Result<Response, Response> {
     let ss = sse_surface::settings();
     let w = worlds_at(ch, seed, system, at_s, run, &ss)?;
-    let spec = w.spec.ok_or_else(|| {
+    let bodies = read_worlds(&w, seed, system, sheet, &|_| true)?;
+    Ok(Response::FieldRead { bodies })
+}
+
+/// The field reads of the planets asked for by address, from a system's
+/// worlds already in hand.
+pub(crate) fn read_worlds(
+    w: &crate::adopt::Worlds,
+    seed: &sse_core::Seed,
+    system: &Address,
+    sheet: &sse_reference::Reference,
+    wanted: &dyn Fn(&str) -> bool,
+) -> Result<Vec<serde_json::Value>, Response> {
+    let ss = sse_surface::settings();
+    let spec = w.spec.as_ref().ok_or_else(|| {
         err(
             "no_orbits",
             format!("{system} has no star mass and age, so no orbits to read the wind at"),
@@ -100,7 +114,7 @@ pub(crate) fn read_system(
         vec![]
     };
     let mut out = vec![];
-    for p in &spec.planets {
+    for p in spec.planets.iter().filter(|p| wanted(&p.address)) {
         let addr: Address = p
             .address
             .parse()
@@ -217,7 +231,7 @@ pub(crate) fn read_system(
         v["glance"] = glance(&r, field, dynamo);
         out.push(v);
     }
-    Ok(Response::FieldRead { bodies: out })
+    Ok(out)
 }
 
 /// The dose on a world's open ground, Sv a second (BM1): a planet's from its
@@ -233,13 +247,25 @@ pub(crate) fn ground_dose_sv_s(
     world: &str,
     c: &sse_climate::Conditions,
 ) -> Option<f64> {
+    let ss = sse_surface::settings();
+    let fields = worlds_at(ch, seed, system, None, run, &ss)
+        .and_then(|w| read_worlds(&w, seed, system, sheet, &|a| a == world))
+        .unwrap_or_default();
+    dose_among(&fields, sheet, world, c)
+}
+
+/// As [`ground_dose_sv_s`], with the system's field reads already in hand.
+pub(crate) fn dose_among(
+    fields: &[serde_json::Value],
+    sheet: &sse_reference::Reference,
+    world: &str,
+    c: &sse_climate::Conditions,
+) -> Option<f64> {
     // The field stage gives thousandths of a sievert over a Julian year.
     let per_s = 1.0e-3 / crate::clock::JULIAN_YEAR_S;
-    if let Ok(Response::FieldRead { bodies }) = read_system(ch, seed, system, None, run, sheet) {
-        if let Some(b) = bodies.iter().find(|b| b["address"] == world) {
-            let shield = serde_json::from_value(b["shield"].clone()).ok()?;
-            return Some(yearly_msv(&shield).1 * per_s);
-        }
+    if let Some(b) = fields.iter().find(|b| b["address"] == world) {
+        let shield = serde_json::from_value(b["shield"].clone()).ok()?;
+        return Some(yearly_msv(&shield).1 * per_s);
     }
     let body = sse_field::Body {
         address: world.to_string(),

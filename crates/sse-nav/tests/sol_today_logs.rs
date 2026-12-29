@@ -17,8 +17,10 @@ fn logs() -> BTreeMap<String, FlightLog> {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../store-packs/sol-today/logs");
     // The showcase logs (build_logs.py) and, under departed/, one per craft that left Earth orbit
     // (build_departed_logs.py, RS8), and under earth-orbit/ the stations and crewed flights (RS8 part 2).
-    let mut names: Vec<PathBuf> = [dir.clone(), dir.join("departed"), dir.join("earth-orbit")]
+    // starship/ has the version 3 flights before the showcase, Flight 16 (starship_flights.py).
+    let mut names: Vec<PathBuf> = ["", "departed", "earth-orbit", "starship"]
         .iter()
+        .map(|d| dir.join(d))
         .flat_map(|d| std::fs::read_dir(d).unwrap())
         .map(|e| e.unwrap().path())
         .filter(|p| p.extension().is_some_and(|x| x == "json"))
@@ -142,6 +144,127 @@ fn splits_and_joins_meet_their_logs() {
     ] {
         let last = &all[down].pieces.last().unwrap().state;
         assert!(matches!(last, State::Landed { .. }), "{down} ends landed");
+    }
+}
+
+/// Apollo on the Moon: each lander stands where pictures from orbit show it (Wagner and others 2017, Icarus 283, 92),
+/// and from the moment its crew lifts off its descent stage stands there instead, for good. The two are drawn as what
+/// they are: a whole lander until then, a descent stage left behind and an ascent stage flying away.
+#[test]
+fn apollo_landers_leave_their_descent_stages_where_they_stood() {
+    const LATER: i64 = i64::MAX / 2;
+    let all = logs();
+    let drawn: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../store-packs/sol-today/craft-designs.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let ground = |id: &str, t: i64| {
+        all[id].pieces.iter().find_map(|p| match &p.state {
+            State::Landed {
+                lat_deg, lon_deg, ..
+            } if p.from_s <= t && p.to_s.is_none_or(|e| t < e) => Some((*lat_deg, *lon_deg)),
+            _ => None,
+        })
+    };
+    // Moon metres between two places a few hundred metres apart.
+    let away = |a: (f64, f64), b: (f64, f64)| {
+        let m = 1_737_400.0 * std::f64::consts::PI / 180.0;
+        let (dy, dx) = (
+            (a.0 - b.0) * m,
+            (a.1 - b.1) * m * sse_core::math::cos(a.0.to_radians()),
+        );
+        (dx * dx + dy * dy).sqrt()
+    };
+    for (lander, place, model, up) in [
+        (
+            "apollo-11-eagle",
+            (0.67416, 23.47314),
+            ["D00274", "D00271", "D01052"],
+            None,
+        ),
+        (
+            "intrepid",
+            (-3.0128, -23.4219),
+            ["D00293", "D00300", "D01055"],
+            Some("intrepid-1969-u02"),
+        ),
+        (
+            "antares",
+            (-3.64589, -17.47194),
+            ["D00348", "D00356", "D01060"],
+            Some("antares-1971-u01"),
+        ),
+        (
+            "falcon",
+            (26.13239, 3.63330),
+            ["D00385", "D00388", "D01063"],
+            Some("falcon-1971-u02"),
+        ),
+        (
+            "orion",
+            (-8.9734, 15.5011),
+            ["D00442", "D00450", "D01068"],
+            Some("orion-1972-u02"),
+        ),
+        (
+            "challenger",
+            (20.1911, 30.7723),
+            ["D00464", "D00465", "D01071"],
+            Some("challenger-1972-u03"),
+        ),
+    ] {
+        let left = format!("{lander}-descent-stage");
+        let (t, _) = *all[lander]
+            .splits()
+            .iter()
+            .find(|(_, into)| **into == left)
+            .unwrap_or_else(|| panic!("{lander} leaves its descent stage"));
+        let before = ground(lander, t - 1).expect("on the ground until then");
+        assert!(
+            away(before, place) < 5.0,
+            "{lander}: {} m off",
+            away(before, place)
+        );
+        assert!(
+            ground(lander, t).is_none() && ground(&left, t - 1).is_none(),
+            "{lander}"
+        );
+        let after = ground(&left, t).expect("left standing");
+        assert!(away(after, before) < 0.1, "{left}");
+        assert_eq!(
+            ground(&left, LATER),
+            Some(after),
+            "{left} still stands there"
+        );
+        if let Some(up) = up {
+            assert_eq!(all[up].pieces[0].from_s, t, "{up}");
+        }
+        for (id, what) in model
+            .iter()
+            .zip(["apollo-lm", "apollo-lm-descent", "apollo-lm-ascent"])
+        {
+            assert_eq!(
+                drawn["by_jcat"][id],
+                format!("design:{what}"),
+                "{lander} {id}"
+            );
+        }
+    }
+    // The rovers stand where their crews parked them, about 100 to 170 m east of their landers.
+    for (rover, lander) in [
+        ("lrv-1", "falcon-descent-stage"),
+        ("lrv-2", "orion-descent-stage"),
+        ("lrv-3", "challenger-descent-stage"),
+    ] {
+        let d = away(
+            ground(rover, LATER).unwrap(),
+            ground(lander, LATER).unwrap(),
+        );
+        assert!((70.0..200.0).contains(&d), "{rover}: {d} m");
     }
 }
 

@@ -355,7 +355,11 @@ export interface ViewSession {
   /** A players' seat may read the upper levels (the web, the galaxies nearby, our galaxy) while it plays a travelogue the GM sent (TL5; Alex 14 Dec 2026). */
   grantJourney?(on: boolean): void;
   /** A descent planned to any site (SL1, kernel `plan_descent` on the quick survey): the site judged, a lander flown down; GM only. */
-  planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck; rough?: import("./landing.ts").RoughAir[] }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }>;
+  /** A rocket flown up from a site, from its own numbers (LP1). */
+  planAscent(ask: import("./launching.ts").AscentAsk): Promise<{ ok: true; plan: import("./launching.ts").AscentPlan } | { ok: false; code: string; message: string }>;
+  planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck; rough?: import("./landing.ts").RoughAir[]; blast?: import("./landing.ts").LandingBlast }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }>;
+  /** A hop from one place on a world to another, or how far the craft could go when no place is given (HP1, kernel `plan_hop`); GM only. */
+  planHop?(ask: import("./hop.ts").HopAsk): Promise<{ ok: true; plan: import("./hop.ts").HopPlan } | { ok: false; code: string; message: string }>;
   /** The lava tube passages within `radius_km` of a site (S14a, kernel `survey_caves` on the quick survey): their fallen-roof openings are cut into the ground (renderer cave-mouths.ts). */
   surveyCaves(ask: { system: string; body: string; lat_deg: number; lon_deg: number; radius_km?: number }): Promise<{ ok: true; caves: Json } | { ok: false; code: string; message: string }>;
   /** GU3's ground character below the fact floor: packed per-sample tiles (at most 16) and the landforms placed round a site. */
@@ -545,7 +549,7 @@ export interface ViewSession {
   /** One halo cell's galaxies (V9 cluster map, kernel `halo_cell`, G2). Read only; GM only. */
   haloCell(ask: import("./galaxy.ts").HaloCellAsk): Promise<{ ok: true; cell: import("./galaxy.ts").HaloCell } | { ok: false; code: string; message: string }>;
   /** One 10 pc star cell of the campaign's galaxy (kernel `star_cell`, Y7a). Read only; GM only. */
-  starCell(ask: { cell?: [number, number, number]; t_myr?: number }): Promise<{ ok: true; cell: import("./voyage.ts").StarCell } | { ok: false; code: string; message: string }>;
+  starCell(ask: { cell?: [number, number, number]; t_myr?: number; own?: boolean }): Promise<{ ok: true; cell: import("./voyage.ts").StarCell } | { ok: false; code: string; message: string }>;
   /** A voyage between stars for one ship (kernel `plan_voyage`, V8 part 3). Read only; GM only for now (players ask through their console later). */
   /** Effect at range (RK12, kernel `effect_at_range`): each ask's reading and the distances where it changes. */
   effectAtRange(asks: import("./range-rings.ts").RangeAsk[]): Promise<{ ok: true; effects: import("./range-rings.ts").RangeEffect[] } | { ok: false; code: string; message: string }>;
@@ -1909,10 +1913,24 @@ export class Session implements ViewSession {
     return r.type === "living_read" ? { ok: true, living: unpackLiving((r as unknown as { living: Record<string, unknown> }).living) } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck; rough?: import("./landing.ts").RoughAir[] }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }> {
+  async planAscent(ask: import("./launching.ts").AscentAsk): Promise<{ ok: true; plan: import("./launching.ts").AscentPlan } | { ok: false; code: string; message: string }> {
+    if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master plans a climb against a world's full record" };
+    const r = await this.#call({ op: "plan_ascent", quick: true, ...(ask as unknown as Record<string, Json>) });
+    return r.type === "ascent_planned" ? { ok: true, plan: (r as unknown as { ascent: import("./launching.ts").AscentPlan }).ascent } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck; rough?: import("./landing.ts").RoughAir[]; blast?: import("./landing.ts").LandingBlast }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }> {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master plans a descent against a world's full record" };
-    const r = await this.#call({ op: "plan_descent", system: ask.system, body: ask.body, quick: true, lander: ask.lander as Json, lat_deg: ask.lat_deg, lon_deg: ask.lon_deg, ...(ask.deck ? { deck: ask.deck as unknown as Json } : {}), ...(ask.rough ? { rough: ask.rough as unknown as Json } : {}) });
+    const r = await this.#call({ op: "plan_descent", system: ask.system, body: ask.body, quick: true, lander: ask.lander as Json, lat_deg: ask.lat_deg, lon_deg: ask.lon_deg, ...(ask.deck ? { deck: ask.deck as unknown as Json } : {}), ...(ask.rough ? { rough: ask.rough as unknown as Json } : {}), ...(ask.blast ? { blast: ask.blast as unknown as Json } : {}) });
     return r.type === "descent_planned" ? { ok: true, plan: (r as unknown as { descent: import("./landing.ts").DescentPlan }).descent } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async planHop(ask: import("./hop.ts").HopAsk): Promise<{ ok: true; plan: import("./hop.ts").HopPlan } | { ok: false; code: string; message: string }> {
+    // The ground between two places is the whole record's: what a player has not been shown could be told from it.
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master plans a hop against a world's full record" };
+    const { to, craft, ...rest } = ask;
+    const r = await this.#call({ op: "plan_hop", ...rest, quick: true, craft: craft as Json, ...(to ? { to_lat_deg: to.lat_deg, to_lon_deg: to.lon_deg } : {}) });
+    return r.type === "hop_planned" ? { ok: true, plan: (r as unknown as { hop: import("./hop.ts").HopPlan }).hop } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async surveyClimate(system: string, body: string, opts?: { places?: number; under?: import("./living.ts").DateUnder }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }> {
@@ -2295,9 +2313,15 @@ export class Session implements ViewSession {
     return { ok: true, paths: got.paths, ...(got.bend_table ? { bend_table: got.bend_table } : {}) };
   }
 
+  /** The audiences of the roles on the Switchboard: each has a row of its own in "Known to". */
+  setRoles(plan: Pick<import("./seats.ts").SeatPlan, "audiences">): void {
+    this.#roles = plan.audiences.filter((a) => a.id !== "everyone").map((a) => ({ audience: a.id, label: a.label }));
+  }
+  #roles: { audience: string; label: string }[] = [];
+
   async knownTo(address: string, field?: string, at_s?: bigint): Promise<{ ok: true; value: import("./known.ts").KnownTo } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master sees who knows what" };
-    const r = await this.#call({ op: "known_to", address, ...(field ? { field } : {}), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
+    const r = await this.#call({ op: "known_to", address, ...(field ? { field } : {}), ...(this.#roles.length ? { roles: this.#roles } : {}), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
     return r.type === "known_to" ? { ok: true, value: (r as unknown as { value: import("./known.ts").KnownTo }).value } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -2446,7 +2470,7 @@ export class Session implements ViewSession {
     return this.#node("halo_cell", { ...ask }, ["sky"], (r) => (r.type === "halo_celled" ? { ok: true, cell: (r as unknown as { cell: import("./galaxy.ts").HaloCell }).cell } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
   }
 
-  async starCell(ask: { cell?: [number, number, number]; t_myr?: number }): Promise<{ ok: true; cell: import("./voyage.ts").StarCell } | { ok: false; code: string; message: string }> {
+  async starCell(ask: { cell?: [number, number, number]; t_myr?: number; own?: boolean }): Promise<{ ok: true; cell: import("./voyage.ts").StarCell } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the galaxy's stars are drawn on the game master's machine" };
     return this.#node("star_cell", { ...ask }, ["sky", "system"], (r) => (r.type === "star_celled" ? { ok: true, cell: (r as unknown as { cell: import("./voyage.ts").StarCell }).cell } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
   }

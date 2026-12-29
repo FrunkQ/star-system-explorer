@@ -3352,7 +3352,7 @@ fn sift_finds_story_hooks_with_their_evidence() {
 #[test]
 fn a_kept_star_is_aged_once() {
     let mut k = crate::Kernel::new();
-    let mut send = |v: serde_json::Value| -> serde_json::Value {
+    let send = |k: &mut crate::Kernel, v: serde_json::Value| -> serde_json::Value {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let pack: serde_json::Value = serde_json::from_str(
@@ -3360,19 +3360,34 @@ fn a_kept_star_is_aged_once() {
     )
     .unwrap();
     let save = include_str!("../../../tests/fixtures/v3/synthetic-sol.json");
-    // The star's light, radius and temperature, and its world's temperature, read at 10 billion years.
+    // The star's light, radius and temperature, and its world's with no air, read at 10 billion years.
     let mut kept = |accept: Option<&str>| {
-        send(serde_json::json!({"op": "load_stack", "packs": [pack]}));
-        send(serde_json::json!({"op": "open_universe", "id": "home", "seed": "home seed"}));
-        let a = send(serde_json::json!({"op": "adopt", "import_v3": save}));
+        send(
+            &mut k,
+            serde_json::json!({"op": "load_stack", "packs": [pack]}),
+        );
+        send(
+            &mut k,
+            serde_json::json!({"op": "open_universe", "id": "home", "seed": "home seed"}),
+        );
+        let a = send(
+            &mut k,
+            serde_json::json!({"op": "adopt", "import_v3": save}),
+        );
         let sys = a["systems"][0].clone();
-        let r = send(serde_json::json!({"op": "resolved_system", "system": sys}));
+        let r = send(
+            &mut k,
+            serde_json::json!({"op": "resolved_system", "system": sys}),
+        );
         let (spec, star) = (&r["spec"], r["spec"]["star_address"].as_str().unwrap());
-        let la =
-            send(serde_json::json!({"op": "look_ahead", "system": spec, "target_myr": 10000.0}));
+        let la = send(
+            &mut k,
+            serde_json::json!({"op": "look_ahead", "system": spec, "target_myr": 10000.0}),
+        );
         let last = la["snapshots"].as_array().unwrap().last().unwrap()["star"].clone();
         let c = match accept {
             Some(way) => send(
+                &mut k,
                 serde_json::json!({"op": "commit_look_ahead", "branch": la["branch"],
                 "accept": way, "composition": "keep", "move_now_myr": 10000.0, "write_back": true}),
             ),
@@ -3380,11 +3395,17 @@ fn a_kept_star_is_aged_once() {
             None => {
                 let years = (10000.0 - spec["age_myr"].as_f64().unwrap()) * 1.0e6;
                 let at_s = crate::clock::present_s() + years as i64 * sse_core::time::YEAR_S;
-                send(serde_json::json!({"op": "set_campaign_now", "at_s": at_s}))
+                send(
+                    &mut k,
+                    serde_json::json!({"op": "set_campaign_now", "at_s": at_s}),
+                )
             }
         };
         assert_ne!(c["type"], "error", "{c}");
-        let after = send(serde_json::json!({"op": "resolved_system", "system": sys}));
+        let after = send(
+            &mut k,
+            serde_json::json!({"op": "resolved_system", "system": sys}),
+        );
         assert!((after["spec"]["age_myr"].as_f64().unwrap() - 10000.0).abs() < 1e-3);
         let num = |a: &str, f: &str| after["facts"][a][f].as_f64().unwrap_or(f64::NAN);
         let world = spec["planets"][0]["address"].as_str().unwrap();
@@ -3395,13 +3416,9 @@ fn a_kept_star_is_aged_once() {
                 num(star, "body.radius") / sse_core::sheet::R_SUN,
                 num(star, "star.effective_temperature"),
             ],
-            after["surfaces"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|x| x["address"] == world)
-                .and_then(|x| x["t_surface_now_k"].as_f64())
-                .unwrap(),
+            // Its warmth with no air: what the air makes of it, a sea's
+            // vapour most of all, is not what this is about (AG1).
+            crate::companion_worlds_tests::bare_k(&mut k, sys.as_str().unwrap(), world),
         )
     };
     let (_, _, plain_k) = kept(None);

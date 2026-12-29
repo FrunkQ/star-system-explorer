@@ -27,6 +27,11 @@ const steady = (l: ShipLamp) => !l.flash_s;
 test("every ship of the fan pack has its lights without being asked: red to port, green to starboard, a stern light and a strobe", () => {
   for (const d of packDesigns([parts, ships])) {
     const l = lightsOf(d.id);
+    // They are what a thing that flies shows: a ground vehicle has headlamps instead.
+    if (d.class === "vehicle") {
+      assert.deepEqual(l, [], d.id);
+      continue;
+    }
     const [port, starboard] = [l.filter((x) => red(x) && steady(x)), l.filter((x) => x.colour_nm !== undefined && !red(x))];
     assert.ok(port.length >= 1 && port.length === starboard.length, `${d.id}: ${port.length} red, ${starboard.length} green`);
     // Port is the ship's left: its y is more than its other side's.

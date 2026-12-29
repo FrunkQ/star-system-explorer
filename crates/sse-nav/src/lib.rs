@@ -15,20 +15,24 @@
 
 pub mod ascent;
 pub mod base;
+pub mod blast;
 pub mod breakup;
 pub mod build;
 pub mod burns;
 pub mod canfly;
+pub mod company;
 pub mod computer;
 pub mod courses;
 pub mod descent;
 pub mod design;
 pub mod drift;
+pub mod endurance;
 pub mod entry;
 pub mod flightlog;
 pub mod flightplan;
 pub mod ftl;
 pub mod hazards;
+pub mod hop;
 pub mod insystem;
 pub mod jets;
 pub mod kepler;
@@ -91,6 +95,10 @@ pub struct NavSettings {
     pub descent: descent::DescentPack,
     /// A rocket's climb to orbit (LP1).
     pub ascent: ascent::AscentPack,
+    /// What a jet and feet do to open ground (LB1).
+    pub blast: blast::BlastPack,
+    /// A landed craft's hop to another place on its world (HP1).
+    pub hop: hop::HopPack,
     /// A ship at a world: aerocapture, entry, landing and take-off.
     pub entry: entry::EntrySettings,
     /// Ship templates by id.
@@ -246,7 +254,7 @@ pub struct Ship {
     pub name: String,
     /// Thrust acceleration, g. Torch courses need a sustained drive.
     pub accel_g: f64,
-    /// Sustained: can thrust for days (a torch); otherwise burns are short.
+    /// Sustained: can hold one long burn (a torch, an ion drive); otherwise burns are short kicks.
     #[serde(default)]
     pub sustained: bool,
     /// Exhaust velocity, km/s (Isp × g0). Zero for a sail, which carries no reaction mass.
@@ -618,6 +626,9 @@ pub struct NavSystem {
     pub bodies: Vec<NavBody>,
     #[serde(default)]
     pub belts: Vec<Belt>,
+    /// The campaign's own systems by address, with their names: only for the words of a craft between the stars.
+    #[serde(skip)]
+    pub system_names: std::collections::BTreeMap<String, String>,
 }
 fn one() -> f64 {
     1.0
@@ -972,6 +983,8 @@ fn order(mut c: Vec<Course>, p: Prefer) -> Vec<Course> {
 #[cfg(test)]
 mod ascent_tests;
 #[cfg(test)]
+mod blast_tests;
+#[cfg(test)]
 mod burns_tests;
 #[cfg(test)]
 mod descent_tests;
@@ -981,6 +994,8 @@ mod entry_tests;
 mod flightlog_tests;
 #[cfg(test)]
 mod ftl_tests;
+#[cfg(test)]
+mod hop_tests;
 #[cfg(test)]
 mod links_tests;
 #[cfg(test)]

@@ -877,6 +877,108 @@
    }
   },
   {
+   "id": "sse.crater.creep_done",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "stirred_creep",
+     "letter": "kd"
+    },
+    {
+     "port": "steady_creep",
+     "letter": "kr"
+    },
+    {
+     "port": "made_since",
+     "letter": "n"
+    },
+    {
+     "port": "made_now",
+     "letter": "r"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "creep_done",
+     "letter": "k"
+    }
+   ],
+   "references": [
+    "Fassett, C. I. and Thomson, B. J. 2014, JGR Planets 119, 2255: lunar crater degradation as topographic diffusion, about 5.5 m² per Myr. doi:10.1002/2014JE004698"
+   ],
+   "shown": "K t = K_stir n / ṅ + K_steady t",
+   "equation": {
+    "name": "How far soil has crept over a crater's life",
+    "formula": "s = if r > 0 then n / r else t\nk = kd * s + kr * t",
+    "inputs": {
+     "kd": {
+      "kind": "material.creep_diffusivity",
+      "unit": "m2 s-1",
+      "name": "creep of ground stirred by impacts, at today's rate of them"
+     },
+     "kr": {
+      "kind": "surface.creep_diffusivity",
+      "unit": "m2 s-1",
+      "name": "creep under water and wind, which impacts have no part in"
+     },
+     "n": {
+      "kind": "crater.count_per_km2",
+      "unit": "1",
+      "name": "craters over 1 km made since, for each square kilometre"
+     },
+     "r": {
+      "kind": "crater.making_rate",
+      "unit": "s-1",
+      "name": "craters over 1 km made each second now, for each square kilometre"
+     },
+     "t": {
+      "kind": "surface.exposure_age",
+      "unit": "s",
+      "name": "how long it has been"
+     }
+    },
+    "outputs": {
+     "k": {
+      "kind": "surface.creep_done",
+      "unit": "m2",
+      "name": "how far soil has crept over its life, square metres"
+     }
+    },
+    "source": {
+     "text": "Fassett, C. I. and Thomson, B. J. 2014, JGR Planets 119, 2255: lunar crater degradation as topographic diffusion, about 5.5 m² per Myr",
+     "doi": "10.1002/2014JE004698",
+     "where": "the rate today; that it follows the count of impacts is the fudge register's (L7-stirring)"
+    },
+    "explain": {
+     "curious": "Four billion years ago the Moon was hit hundreds of times more often than now. All that pounding stirred its soil downhill, so its oldest craters are far more worn than their age alone would say.",
+     "science": "Dry regolith creeps because small impacts stir it, so that part of K t counts the impacts since, over today's rate. Water and wind go by the years."
+    },
+    "examples": [
+     {
+      "kd": 1.7428448297715923e-13,
+      "kr": 0.0,
+      "n": 0.012,
+      "r": 2.6554617588156258e-20,
+      "t": 1.262304e+17,
+      "k": 78758.94988066827
+     },
+     {
+      "kd": 1.7428448297715923e-13,
+      "kr": 2e-14,
+      "n": 0.0,
+      "r": 0.0,
+      "t": 3155760000000000.0,
+      "k": 613.1152
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.crater.impact_focusing",
    "version": "1.0.0",
    "cost": "trivial",

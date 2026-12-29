@@ -125,15 +125,13 @@ pub struct Survey {
     pub settings: SurfaceSettings,
 }
 
-/// The day length the climate reads: given, else a locked world's orbital period.
+/// The day length the climate reads: given, else a locked world's orbital
+/// period, by its own masses ([`crate::starlight::orbit_days`]).
 pub fn day_hours(env: &SurfaceEnvelope, body: &Body, given: Option<f64>) -> Option<f64> {
     // A regime reads the length of the day, not its sense.
     given.or(body.spin_hours.map(f64::abs)).or_else(|| {
-        let o = body.orbit.as_ref()?;
-        env.locked.then(|| {
-            let years = m::sqrt(o.a_au * o.a_au * o.a_au / o.host_msun.max(1e-12));
-            years * 8766.0
-        })
+        let (days, _) = crate::starlight::orbit_days(body).filter(|_| env.locked)?;
+        Some(days * 24.0)
     })
 }
 
