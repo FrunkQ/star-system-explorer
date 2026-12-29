@@ -6,7 +6,7 @@
 // the faces it lies on are drawn again, into the same two cubes.
 import { BackSide, NoBlending, ClampToEdgeWrapping, CubeCamera, DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, NoColorSpace, NoToneMapping, type PerspectiveCamera, RedFormat, RGBAFormat, Scene, SphereGeometry, UnsignedByteType, Vector3 } from "three";
 import { CubeRenderTarget, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type WebGPURenderer } from "three/webgpu";
-import { abs, atan, clamp, cross, fwidth, cubeTexture, dot, float, floor, Fn, int, ivec2, length, max, min, mix, normalize, positionLocal, positionWorld, select, smoothstep, sRGBTransferEOTF, texture, textureLoad, transformNormalToView, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { abs, atan, clamp, cross, fwidth, cubeTexture, dot, float, floor, Fn, int, ivec2, length, max, min, mix, normalize, positionLocal, positionWorld, select, smoothstep, sRGBTransferEOTF, texture, textureLoad, transformNormalToView, uniform, uniformArray, vec2, vec3, vec4 } from "three/tsl";
 import { cubeBytes, texelAngle, type Composite, type FacePicture, type PatchPicture } from "./texture-ladder.ts";
 import { STACK_LEVELS, type GroundStack } from "./ground-stack.ts";
 
@@ -17,8 +17,8 @@ export interface Baked {
   key: string;
   signature: string;
   size: number;
-  /** The face pictures it was drawn from (`pictureId`; 0 where a face has none) and the atlas's texels a face. */
-  drawn: { faces: readonly number[]; m: number; radius_m: number };
+  /** The face pictures it was drawn from (`pictureId`; 0 where a face has none). */
+  drawn: { faces: readonly number[]; radius_m: number };
   colour: CubeRenderTarget;
   normal: CubeRenderTarget;
   bytes: number;
@@ -176,61 +176,34 @@ function toHalf(a: Float32Array): Uint16Array {
 
 const Q = Math.PI / 4;
 
-const o0 = (f: { n: number }, x: number, y: number) => y * f.n + x;
-
-/** Lay the six face pictures into one 3 × 2 atlas of `m` texels a face (smaller faces spread up bilinearly). */
-function atlas(c: Composite): { m: number; rgb: Uint8Array; h: Float32Array; present: number[] } {
+/**
+ * Lay the six face pictures into one 3 × 2 atlas of cells `m` texels wide, each at its own fineness in its cell's
+ * corner (`sizes`, texels; 0: no picture). A copy of rows, nothing worked out: the shader reads a coarse face at its
+ * own fineness, so it needs no spreading up here (that, and packing its colour, held the page 0.3 s a bake).
+ */
+function atlas(c: Composite): { m: number; rgb: Uint8Array; h: Float32Array; sizes: number[] } {
   const m = Math.max(1, ...c.faces.map((f) => f?.n ?? 1));
   const W = 3 * m;
   const rgb = new Uint8Array(W * 2 * m * 4);
   const h = new Float32Array(W * 2 * m);
-  const present: number[] = [];
   c.faces.forEach((f, face) => {
-    present.push(f ? 1 : 0);
-    const ox = (face % 3) * m;
-    const oy = Math.floor(face / 3) * m;
-    for (let y = 0; y < m; y++) {
-      for (let x = 0; x < m; x++) {
-        const o = (oy + y) * W + ox + x;
-        // Alpha: liquid ground (the sea's glint, gpu-shade.ts), 255 wet, 0 dry.
-        if (!f) {
-          rgb.set([128, 128, 128, 0], o * 4);
-          continue;
-        }
-        if (f.n === m) {
-          rgb[o * 4] = f.rgb[o0(f, x, y) * 3]!;
-          rgb[o * 4 + 1] = f.rgb[o0(f, x, y) * 3 + 1]!;
-          rgb[o * 4 + 2] = f.rgb[o0(f, x, y) * 3 + 2]!;
-          rgb[o * 4 + 3] = f.liquid[o0(f, x, y)] ? 255 : 0;
-          h[o] = f.height_m[o0(f, x, y)]!;
-          continue;
-        }
-        // A coarser face is spread up bilinearly, not repeated in blocks (no stair-stepped edges).
-        const fx = Math.min(f.n - 1, Math.max(0, ((x + 0.5) * f.n) / m - 0.5));
-        const fy = Math.min(f.n - 1, Math.max(0, ((y + 0.5) * f.n) / m - 0.5));
-        const i = Math.max(0, Math.min(f.n - 2, Math.floor(fx)));
-        const j = Math.max(0, Math.min(f.n - 2, Math.floor(fy)));
-        const ax = fx - i;
-        const ay = fy - j;
-        const w = [(1 - ax) * (1 - ay), ax * (1 - ay), (1 - ax) * ay, ax * ay];
-        const i1 = Math.min(f.n - 1, i + 1);
-        const j1 = Math.min(f.n - 1, j + 1);
-        const k = [j * f.n + i, j * f.n + i1, j1 * f.n + i, j1 * f.n + i1];
-        for (let ch = 0; ch < 3; ch++) rgb[o * 4 + ch] = Math.round(w[0]! * f.rgb[k[0]! * 3 + ch]! + w[1]! * f.rgb[k[1]! * 3 + ch]! + w[2]! * f.rgb[k[2]! * 3 + ch]! + w[3]! * f.rgb[k[3]! * 3 + ch]!);
-        rgb[o * 4 + 3] = Math.round(255 * (w[0]! * (f.liquid[k[0]!] ? 1 : 0) + w[1]! * (f.liquid[k[1]!] ? 1 : 0) + w[2]! * (f.liquid[k[2]!] ? 1 : 0) + w[3]! * (f.liquid[k[3]!] ? 1 : 0)));
-        h[o] = w[0]! * f.height_m[k[0]!]! + w[1]! * f.height_m[k[1]!]! + w[2]! * f.height_m[k[2]!]! + w[3]! * f.height_m[k[3]!]!;
-      }
+    if (!f) return;
+    const at = Math.floor(face / 3) * m * W + (face % 3) * m;
+    for (let y = 0; y < f.n; y++) {
+      rgb.set(f.rgba.subarray(y * f.n * 4, (y + 1) * f.n * 4), (at + y * W) * 4);
+      h.set(f.height_m.subarray(y * f.n, (y + 1) * f.n), at + y * W);
     }
   });
-  return { m, rgb, h, present };
+  return { m, rgb, h, sizes: c.faces.map((f) => f?.n ?? 0) };
 }
 
 /**
  * The bake shader's surface read at a direction: vec4(sRGB colour 0..1, height m), or with `wet` vec4(sRGB colour, the
  * share of liquid ground). Face by the largest axis, cube
- * coordinates by the equiangular map (as the kernel's atlas), then bilinear within that face's cell of the atlas.
+ * coordinates by the equiangular map (as the kernel's atlas), then bilinear within that face's cell of the atlas, at the
+ * face's own fineness (`uN`; a face with no picture is mid grey and dry).
  */
-function surfaceRead(rgbTex: N, hTex: N, uM: N, wet = false) {
+function surfaceRead(rgbTex: N, hTex: N, uM: N, uN: N, wet = false) {
   return Fn(([d]: [N]) => {
     const ax = abs(d.x);
     const ay = abs(d.y);
@@ -247,19 +220,21 @@ function surfaceRead(rgbTex: N, hTex: N, uM: N, wet = false) {
     const v = atan(ux.div(k)).div(Q);
     const cx: N = face.mod(3);
     const cy: N = floor(face.div(3));
-    const x = clamp(u.add(1).mul(0.5).mul(uM).sub(0.5), 0, uM.sub(1));
-    const y = clamp(v.add(1).mul(0.5).mul(uM).sub(0.5), 0, uM.sub(1));
+    const own: N = uN.element(int(face)).toVar();
+    const n = max(own, 1);
+    const x = clamp(u.add(1).mul(0.5).mul(n).sub(0.5), 0, n.sub(1));
+    const y = clamp(v.add(1).mul(0.5).mul(n).sub(0.5), 0, n.sub(1));
     const i0 = floor(x);
     const j0 = floor(y);
-    const i1 = min(i0.add(1), uM.sub(1));
-    const j1 = min(j0.add(1), uM.sub(1));
+    const i1 = min(i0.add(1), n.sub(1));
+    const j1 = min(j0.add(1), n.sub(1));
     const fx = x.sub(i0);
     const fy = y.sub(j0);
     const at = (i: N, j: N) => ivec2(int(cx.mul(uM).add(i)), int(cy.mul(uM).add(j)));
     const tap = (i: N, j: N) => (wet ? textureLoad(rgbTex, at(i, j)) : vec4(textureLoad(rgbTex, at(i, j)).xyz, textureLoad(hTex, at(i, j)).x));
     const a = mix(tap(i0, j0), tap(i1, j0), fx);
     const b = mix(tap(i0, j1), tap(i1, j1), fx);
-    return mix(a, b, fy);
+    return select(own.greaterThan(0), mix(a, b, fy), vec4(128 / 255, 128 / 255, 128 / 255, 0));
   });
 }
 
@@ -282,11 +257,11 @@ const RIM = 4;
 
 /**
  * Which kernel faces to draw again when these pictures take the place of those: the changed ones whole, and the rims
- * of the others that touch them, whose normals look over the edge. Null: everything (none drawn before, or the atlas
- * is of another fineness, which spreads every face differently).
+ * of the others that touch them, whose normals look over the edge. Null: everything (none drawn before). Each face is read
+ * at its own fineness, so one growing finer leaves the rest as they are.
  */
 export function facesToDraw(was: Baked["drawn"] | null, now: Baked["drawn"]): { whole: number[]; rims: number[] } | null {
-  if (!was || was.m !== now.m || was.radius_m !== now.radius_m) return null;
+  if (!was || was.radius_m !== now.radius_m) return null;
   const whole = now.faces.flatMap((x, f) => (x !== was.faces[f] ? [f] : []));
   // Faces 2k and 2k + 1 are opposite each other and share no edge.
   const rims = now.faces.flatMap((_, f) => (!whole.includes(f) && whole.some((w) => w >> 1 !== f >> 1) ? [f] : []));
@@ -306,9 +281,10 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     const rgb = texture(rgbTex);
     const height = texture(hTex);
     const uM = uniform(1);
-    const read = surfaceRead(rgb, height, uM);
+    const uN = uniformArray([0, 0, 0, 0, 0, 0], "float");
+    const read = surfaceRead(rgb, height, uM, uN);
     const dir = normalize(positionWorld);
-    const wetRead = surfaceRead(rgb, height, uM, true);
+    const wetRead = surfaceRead(rgb, height, uM, uN, true);
     // The colour cube's alpha is where the ground is liquid (the glint, gpu-shade.ts): written as it is, not blended.
     // One surface seen from inside: no depth to keep, so a part can be drawn over what is there.
     const flat = { side: BackSide, depthTest: false, depthWrite: false } as const;
@@ -333,7 +309,7 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     const scene = new Scene();
     const mesh = new Mesh(sphere, colourMat);
     scene.add(mesh);
-    return { rgb, height, uM, uStep, uSpan, colourMat, normalMat, scene, mesh };
+    return { rgb, height, uM, uN, uStep, uSpan, colourMat, normalMat, scene, mesh };
   }
 
   /** Draw some of a cube's kernel faces whole and only the rims of others, then its smaller copies once. */
@@ -392,6 +368,7 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     k.rgb.value = rgbTex;
     k.height.value = hTex;
     k.uM.value = a.m;
+    k.uN.array = a.sizes;
     const step = texelAngle(size);
     k.uStep.value = step;
     k.uSpan.value = 2 * step * radius_m;
@@ -405,7 +382,7 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     const keep = from?.size === size ? from : null;
     const colour = keep?.colour ?? make(UnsignedByteType);
     const normal = keep?.normal ?? make(HalfFloatType);
-    const drawn = { faces: c.faces.map(pictureId), m: a.m, radius_m };
+    const drawn = { faces: c.faces.map(pictureId), radius_m };
     const part = facesToDraw(keep?.drawn ?? null, drawn) ?? { whole: [0, 1, 2, 3, 4, 5], rims: [] };
     k.mesh.material = k.colourMat;
     drawFaces(colour, k.scene, part.whole, []);

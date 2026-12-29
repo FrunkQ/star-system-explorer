@@ -190,9 +190,10 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
           return { ...t, key: { face, level: 1, x: 1, y }, spacing_m: 1.5e5, elevation_dm: t.elevation_dm.map((e, k) => (k % 7 === 0 ? e + 30000 : -e)), cover: t.cover.map((c) => 1 - c), hash: `g${face}${y}` };
         };
         const kept = [b.colour, b.normal];
-        const first = composeFaces([...fakeTiles(), finer(0, 0)], [], { faces: comp.faces, touched: new Set([0]) });
+        const [f0, f1] = [finer(0, 0), finer(0, 1)];
+        const first = composeFaces([...fakeTiles(), f0], [], { faces: comp.faces, added: new Set([f0]) });
         baker.get("test", first, size, R);
-        const second = composeFaces([...fakeTiles(), finer(0, 0), finer(0, 1)], [], { faces: first.faces, touched: new Set([0]) });
+        const second = composeFaces([...fakeTiles(), f0, f1], [], { faces: first.faces, added: new Set([f1]) });
         const part = baker.get("test", second, size, R);
         const other = createTextureBaker(r);
         const all = other.get("test", second, size, R);
@@ -218,7 +219,7 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
         const changed = await readBack(cubeTexture(part.colour.texture, d).level(0));
         let moved = 0;
         for (let k = 0; k < changed.length; k++) moved = Math.max(moved, Math.abs(changed[k]! - col[k]!));
-        out.part = { partErr, moved, kept: part.colour === kept[0] && part.normal === kept[1], drawn: facesToDraw({ faces: [1, 2, 3, 4, 5, 6], m: 64, radius_m: R }, { faces: [9, 2, 3, 4, 5, 6], m: 64, radius_m: R }) };
+        out.part = { partErr, moved, kept: part.colour === kept[0] && part.normal === kept[1], drawn: facesToDraw({ faces: [1, 2, 3, 4, 5, 6], radius_m: R }, { faces: [9, 2, 3, 4, 5, 6], radius_m: R }) };
         other.dispose();
       }
       baker.dispose();

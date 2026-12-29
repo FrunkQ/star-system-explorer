@@ -188,7 +188,7 @@ test("PQ7: a change of bare ground is drawn as a crisp rough edge, and every sam
   // A finer tile in a far corner makes the face picture four texels a sample.
   const c = composeFaces([t, tile(0, 2, 3, 3, () => 0, s)]);
   const f = c.faces[0]!;
-  const at = (col: number, row: number) => [f.rgb[(row * f.n + col) * 3]!, f.rgb[(row * f.n + col) * 3 + 1]!, f.rgb[(row * f.n + col) * 3 + 2]!].join(",");
+  const at = (col: number, row: number) => [...f.rgba.slice((row * f.n + col) * 4, (row * f.n + col) * 4 + 3)].join(",");
   const left = at(0, 0);
   const right = at(f.n - 1, 0);
   assert.notEqual(left, right);

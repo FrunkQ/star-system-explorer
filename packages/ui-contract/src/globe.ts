@@ -4,6 +4,7 @@
 // warp as the kernel's `direction` and `face_of`), sampling a direction, the
 // colours, and the numbers the view states in words. The kernel builds the
 // tiles; nothing here invents terrain.
+import { drain } from "./steps.ts";
 
 /**
  * One tile channel: the plain answer's numbers, or (unpacked from a packed tile, KR5 and OT2) a typed array of the
@@ -401,12 +402,18 @@ export const SOFT_GROUND_CELLS = 2;
  * are untouched. Fudge register: "Natural outlines".
  */
 export function softenGround(t: SurfaceTile, cells = SOFT_GROUND_CELLS): SurfaceTile {
+  return drain(softenGroundSteps(t, cells));
+}
+
+/** `softenGround` a row a step. */
+export function* softenGroundSteps(t: SurfaceTile, cells = SOFT_GROUND_CELLS): Generator<void, SurfaceTile, void> {
   const s = t.samples;
   const n = s * s;
   const bare = new Uint8Array(n);
   const rgb = new Float32Array(n * 3);
   let any = false;
   for (let k = 0; k < n; k++) {
+    if (k % s === 0) yield;
     // Ground: bare, or showing through snow or frost that hides only part of it (PQ15c). Its own colour, before the
     // snow is laid over it (sampleColour lays the snow on by its share, once).
     const cover = COVERS[t.cover[k]!] ?? "none";
@@ -420,9 +427,10 @@ export function softenGround(t: SurfaceTile, cells = SOFT_GROUND_CELLS): Surface
     rgb[k * 3 + 2] = c[2];
   }
   if (!any || cells < 1) return t;
-  const pass = (src: Float32Array, horizontal: boolean): Float32Array => {
+  const pass = function* (src: Float32Array, horizontal: boolean): Generator<void, Float32Array, void> {
     const out = new Float32Array(n * 3);
     for (let a = 0; a < s; a++) {
+      yield;
       for (let b = 0; b < s; b++) {
         const k = horizontal ? a * s + b : b * s + a;
         if (!bare[k]) continue;
@@ -448,9 +456,9 @@ export function softenGround(t: SurfaceTile, cells = SOFT_GROUND_CELLS): Surface
     return out;
   };
   let soft: Float32Array = rgb;
-  for (let p = 0; p < 2; p++) soft = pass(pass(soft, true), false);
+  for (let p = 0; p < 2; p++) soft = yield* pass(yield* pass(soft, true), false);
   const ground = new Float32Array(n * 3).fill(NaN);
-  for (let k = 0; k < n; k++) if (bare[k]) ground.set([soft[k * 3]!, soft[k * 3 + 1]!, soft[k * 3 + 2]!], k * 3);
+  for (let k = 0; k < n; k++) if (bare[k]) for (let c = k * 3; c < k * 3 + 3; c++) ground[c] = soft[c]!;
   return { ...t, ground_rgb: ground };
 }
 
