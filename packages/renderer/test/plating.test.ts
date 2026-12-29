@@ -137,3 +137,19 @@ test("a cockpit's glass looks into one room, wherever it is on the ship, and a l
   assert.deepEqual(rooms(3, 2.4), [1, 1]);
   assert.deepEqual(rooms(18, 1), [10, 1]);
 });
+
+test("a pane carries the way its rooms run, and keeps it when the part is turned", () => {
+  const g = paneUVs(new BoxGeometry(3, 0.02, 2.4)).rotateZ(Math.PI / 2);
+  const [way, uv, pos] = [g.getAttribute("tangent"), g.getAttribute("uv"), g.getAttribute("position")];
+  // Along the tangent of a face, and only so, u grows.
+  let grew = 0;
+  for (let i = 0; i < 24; i += 4)
+    for (let j = i + 1; j < i + 4; j++) {
+      const d = [0, 1, 2].map((a) => pos.getComponent(j, a) - pos.getComponent(i, a));
+      const on = d.reduce((t, x, a) => t + x * way.getComponent(i, a), 0);
+      const du = uv.getX(j) - uv.getX(i);
+      assert.equal(Math.abs(on) > 1e-6, Math.abs(du) > 1e-6);
+      if (Math.abs(on) > 1e-6) assert.ok(on * du > 0), grew++;
+    }
+  assert.ok(grew > 0);
+});

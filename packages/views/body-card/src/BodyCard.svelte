@@ -103,7 +103,10 @@
     const a = craftAt;
     if (!a) return void (craft = null);
     void ctx.session.scene(a.slice(0, a.lastIndexOf("/"))).then((r) => {
-      if (craftAt === a) craft = r.ok ? (r.scene.subjects.find((x) => x.address === a) ?? null) : null;
+      if (craftAt !== a) return;
+      // A read that failed says nothing of it: what is known of the same craft stays until the next one.
+      if (r.ok) craft = r.scene.subjects.find((x) => x.address === a) ?? null;
+      else if (craft?.address !== a) craft = null;
     });
   });
   // The model is opened afresh only when it is another design, or a station on a day it changed: each opening is a

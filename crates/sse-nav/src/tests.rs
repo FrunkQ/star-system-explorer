@@ -104,6 +104,7 @@ fn ideal() -> NavSystem {
         bodies: vec![b("earth", 1.0, 0.0), b("mars", 1.524, 0.0)],
         belts: vec![],
         system_names: Default::default(),
+        moons: None,
     }
 }
 
