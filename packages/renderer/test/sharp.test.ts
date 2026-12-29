@@ -332,3 +332,16 @@ test("a film on Auto changes nothing", async () => {
   assert.equal(r.filmed(), false);
   assert.deepEqual([r.ratio(), r.settings().tier, r.settings().render_scale], was);
 });
+
+test("the rest after the smoothed edges went is not foretold from what the card took with them", async () => {
+  const { r } = await run(0.2);
+  r.smooths = r.timed = true;
+  let t = 0;
+  while (!r.plainEdges && t < 60_000) r.frame(6, (t += 30), 60);
+  assert.equal(r.plainEdges, true);
+  assert.equal(r.ratio(true), 2, "none known yet: the measured speed stands in");
+  for (let i = 0; i < 3; i++) r.frame(6, (t += 30), 60);
+  assert.equal(r.ratio(true), 2, "times read late are an older picture's");
+  for (let i = 0; i < 10; i++) r.frame(6, (t += 30), 60);
+  assert.ok(r.ratio(true) < 2, "but a card still that slow is believed");
+});
