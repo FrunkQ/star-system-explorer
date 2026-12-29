@@ -95,6 +95,22 @@ lit sky pixels on both sides of the dwarf's change of colour, where the first pi
 - A dark line along the horizon. The eye stood 14 m over the sunk sea, so sky shows a little under the level line, and the dome
   shaded all of that as air over ground. Only what lies under the lowest line of sight (`uSkyLow`) is shaded so now.
 
+**No jumps as a sea leaves its shore, 29 Dec.** The 4K film of Ixora's sea going (553 pictures) brightened twice in one
+picture, by 1.15 and 1.7 times, and its sand changed at once. Found by replaying those dates and writing down what each of
+the camera's 24 looks met:
+- Each look was one point of the kernel's samples, 37 m apart: three turned from bright water to dull sand together. A look
+  now stands for its part of the picture (16 points, `viewLooks`), and the water's edge is where the drawn ground rises
+  through it (`seenAt`), as the sea's own sheet is drawn. 104 to 105: exposure 14% before, 1% now.
+- The sky counted 0.15 of the land to the meter as soon as any deck was there, so the first steam (2% of the sky) opened the
+  picture by two thirds. It now counts by how much of the sky the deck closes. 114 to 115: 66% before, 2% now. This also
+  moves a half cloudy day's exposure on every world.
+- A sample under a sea was drawn as sea floor, though the sea is a sheet over it: what showed was sand standing out of the
+  water, smooth and rockless until its whole sample dried. The bed is now the open ground it is; its bumps and rocks come
+  out over the last half metre (fudge register, GD2-shoal).
+- The app gave up glare and pixels when frames were slow, in the middle of a film. Main's `TrueRun.filmed` cures that for a
+  film that holds the picture's time; `ground-ages.mjs` does not hold it yet (its film was shot on a branch of its own).
+Seen only on the cloud's software GPU at 800 by 450; the film on the RTX 4070 is the check at full size.
+
 **What the next package needs.** One kernel answer to "this world at this date" (Alex, 21:26: "yes to all", question 5): the
 accounts' sea, air, gases and warmth, which today only `read_living_cover` gives, read by the card, the globe, the climate
 and the ground alike.

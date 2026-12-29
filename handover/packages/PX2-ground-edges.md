@@ -38,6 +38,18 @@ Each drawn pixel covered 2 x 2 of the screen's, with nothing smoothed, however l
 - A change in the number of looks builds every shader of the picture again, so it follows the tier and not what is in view.
 - `surface.e2e`'s True site has rain, so it never rests: it cannot test this. The coast is checked on the PC.
 
+## Measured on the PC (29 Dec, Auto, installed Chrome; commit feb05b793 unless said)
+| | Before | After |
+|---|---|---|
+| Pads at rest, clock stopped, both cards | never came to rest, 2176x1333 | 3264x2000 (AMD: eaf0007ce) |
+| Pads under a drag, RTX 4070 | 17 to 18 ms, at Light | 17 ms, at Ultra; card 8.2 ms |
+| Pads under a drag, AMD 890M | 25 to 26 ms | 31 to 33 ms (eaf0007ce) |
+| German wood, AMD, clock running, 150 s | trees stay; High from 23 s, 0.85 scale from 38 s; 32 ms at the end | trees stay; High from 30 s, 0.85 from 70 s; 32 ms at the end |
+| Card memory at the Cape, RTX | 696 to 708 MB at Light | 1246 MB at Ultra |
+
+Four looks a pixel cost the RTX about 285 MB and 2.6 ms of card time a frame at the Cape at Full (3a611c5de). The wood gives them
+up after 25 s on the AMD. Page freezes are the same as main's (25 to 27 s in all while it loads). One run each.
+
 ## Seen, and left
 - Mars's night sky on the PC (RTX 4070): about 5 s after a drag the stars are larger (middle size 12 to 30 pixels) and their summed
   light about double. It is the same before PX1 and after it, so neither made it; the cause was not looked for.

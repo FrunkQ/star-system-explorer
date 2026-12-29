@@ -107,3 +107,24 @@ export function placeMenu(x: number, y: number, w: number, h: number, vw: number
   const top = y + h + margin <= vh ? y : y - h >= margin ? y - h : Math.max(margin, vh - h - margin);
   return { left, top };
 }
+
+/** What `from` stands in that can scroll (the page itself too), with how far each is scrolled now. */
+export function scrollersOf(from: Element | null): ReadonlyMap<EventTarget, readonly [number, number]> {
+  const held = new Map<EventTarget, readonly [number, number]>();
+  for (let p = from; p; p = p.parentElement) held.set(p, [p.scrollLeft, p.scrollTop]);
+  const page = from?.ownerDocument;
+  if (page?.scrollingElement) held.set(page, [page.scrollingElement.scrollLeft, page.scrollingElement.scrollTop]);
+  return held;
+}
+
+/**
+ * Whether a scroll of `target` has carried the menu's object away since `held` was read. The browser tells of a scroll
+ * up to a frame late, so one made just before the menu opened arrives after it, and closed it as it opened (the jungle
+ * walk's planet, 29 Dec 2026). A panel the object does not stand in moves nothing the menu points at.
+ */
+export function movedSince(held: ReadonlyMap<EventTarget, readonly [number, number]>, target: EventTarget | null): boolean {
+  const was = target && held.get(target);
+  if (!was) return false;
+  const e = "scrollingElement" in target ? (target as Document).scrollingElement : (target as Element);
+  return !!e && (Math.abs(e.scrollLeft - was[0]) > 1 || Math.abs(e.scrollTop - was[1]) > 1);
+}

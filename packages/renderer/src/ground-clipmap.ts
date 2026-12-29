@@ -23,7 +23,7 @@ import { cubeDirection as direction, type LiquidOptics, type LivingLook, type Su
 import { PLANT_REACH } from "./ground-plants.ts";
 import { offStrip, type WornStrip } from "./ground-tracks.ts";
 import { nearestRuts, rutGroups, type RutGroup, type RutRun } from "./ground-tracks.ts";
-import { bareAt, groundColours, plantsAt, siteFrame, wetCover, type GroundPoint } from "./surface-patch.ts";
+import { bareAt, groundColours, isSea, openGround, plantsAt, siteFrame, wetCover, type GroundPoint } from "./surface-patch.ts";
 import { bump, low32, mix32 } from "./place-noise.ts";
 import { coverContrast, NO_SLOPE, slopeAtMetre } from "./ground-relief.ts";
 import { bedAt, bedHeight } from "./ground-beds.ts";
@@ -118,6 +118,8 @@ const SLOPE_DAMP_TAN2 = TAN2_30;
  * site judge's decoration cap) cut to 3.8 m and drew as flat slabs. Fudge register "Baked ground: first bump cap".
  */
 export const FIRST_BUMP_CAP = 0.25;
+/** The last of the water, m, over which a bed's bumps and rocks come out as a sea leaves it (fudge register, GD2-shoal). */
+const SHOAL_M = 0.5;
 
 /** A groundwork as the levels lay it: alone, the width a level must resolve to show it, and level 0's nodes it reaches. */
 interface LaidWork {
@@ -675,6 +677,12 @@ export class GroundClipmap {
     return this.levels.slice(0, finest + 1).every((l) => l.filled);
   }
 
+  /** What the open ground of a rock sends back here, thousandths, worked out once for the tiles. */
+  private open(material: number): number | null {
+    return (this.opens ??= openGround(this.s.tiles))(material);
+  }
+  private opens: ((material: number) => number | null) | undefined;
+
   /** Level 0: the kernel's own sample at node (i, j); where no tile was given, from `beyond`. */
   private bakeKernel(i: number, j: number) {
     const s = this.s;
@@ -780,22 +788,31 @@ export class GroundClipmap {
     const depth = cover !== 0 ? Math.max(0, (s.sea_m ?? 0) - z) : 0;
     // Ice on land is ground (snow structures, rocks where the kernel has them); only a liquid or sea ice is wet.
     const wet = wetCover(cover, depth);
-    const c = groundColours({ z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}), ...(bare && !wet ? { bare } : {}), ...(plants && !wet ? { plants } : {}) });
-    this.look.set([c.albedo[0], c.albedo[1], c.albedo[2], wet ? 1 : -canopy], q * 4);
+    // A sea is a sheet of its own, seen from over it: what is drawn here shows only where the ground stands out of it, the
+    // shore between this sample and a dry one. So the bed is coloured as the open ground it is there. Drawn as sea floor,
+    // a strip of sand tens of metres wide was smooth, dark and shone like water, and turned to sand in one picture as the
+    // sea left its sample (Ixora, 29 Dec 2026).
+    const floor = wet && isSea(cover);
+    // Its bumps and rocks come out over the last of the water, not at once; deeper they stay flat, or a rough shelf
+    // would grow islands. A lake's own level is not known here, so its bed stays flat.
+    const out = !wet ? 1 : floor && z <= (s.sea_m ?? 0) ? Math.max(0, 1 - depth / SHOAL_M) : 0;
+    const c = groundColours(floor ? { z, cover: 0, material, albedo: (this.open(material) ?? albedo * 1000) / 1000, depth: 0, ...(bare ? { bare } : {}) } : { z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}), ...(bare && !wet ? { bare } : {}), ...(plants && !wet ? { plants } : {}) });
+    this.look.set([c.albedo[0], c.albedo[1], c.albedo[2], !wet ? -canopy : out > 0 ? 0 : 1], q * 4);
     const over = snow > 0.02 ? snow : s.air ? dust : 0;
-    const contrast = bare && rock && !wet ? coverContrast(bare, rock, over) : ([0, 0, 0] as const);
+    const contrast = bare && rock && (!wet || floor) ? coverContrast(bare, rock, over) : ([0, 0, 0] as const);
     this.material[q] = material;
     this.era[q] = ageBucket(age);
-    this.first[q] = Math.min(rough, FIRST_BUMP_CAP * s.spacing_m);
+    const bump0 = Math.min(rough, FIRST_BUMP_CAP * s.spacing_m);
+    this.first[q] = bump0 * out;
     this.bedDm[q] = layer ? layer[0] : 0;
     this.bedContrast[q] = layer ? layer[1] : 0;
     this.bedHard[q] = layer ? layer[2] : 0;
     this.dipDeg[q] = layer ? layer[3] : 0;
     this.dipDir[q] = layer ? layer[4] : 0;
     this.hurstPct[q] = hurst >= 0 ? Math.min(100, hurst) : Math.round((MATERIAL_SHAPE[material]?.hurst ?? 0.8) * 100);
-    this.grain.set([contrast[0], contrast[1], contrast[2], wet ? NO_SLOPE : slopeAtMetre(this.first[q]!, s.spacing_m, this.hurstPct[q]! / 100)], q * 4);
+    this.grain.set([contrast[0], contrast[1], contrast[2], wet && !floor ? NO_SLOPE : slopeAtMetre(bump0, s.spacing_m, this.hurstPct[q]! / 100)], q * 4);
     // No rocks under a liquid (the bed is drawn smooth under the sea's own surface).
-    this.rockShare[q] = wet ? 0 : rockShare;
+    this.rockShare[q] = rockShare * out;
     this.rockMax[q] = rockMax;
     this.rockRound[q] = Math.round(255 * rockRoundness(this.era[q]!, slope));
     for (const row of this.cellCache) if (row) row[q] = undefined;
