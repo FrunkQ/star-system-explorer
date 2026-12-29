@@ -902,6 +902,16 @@ pub fn imprint(
     }
 }
 
+/// What falls in a day, mm of liquid, up to which it is only a trace, and the day is dry: under 0.1 mm, or 0.2 mm where the
+/// gauge reads in those steps (WMO-No. 8, Guide to Instruments, chapter 6). A depth in a gauge, so the same for any liquid.
+pub const TRACE_MM_DAY: f64 = 0.2;
+
+/// Whether what falls is worth its name. What dries up on its way down (`virga`) is named for what is seen, and leaves
+/// nothing on the ground to measure.
+pub fn amounts_to_something(kind: &str, mm_day: f64) -> bool {
+    kind == "virga" || mm_day > TRACE_MM_DAY
+}
+
 /// Water falling at `t_k`: snow where it is freezing, else as it left the cloud.
 pub fn falls_as(t_k: f64, kind: &str) -> &'static str {
     if t_k < sse_core::sheet::T0C {
@@ -1087,7 +1097,7 @@ pub fn report(
         _ => "overcast",
     };
     lines.push(format!("Sky {sky}"));
-    if cell.precip_mm_day > 0.2 {
+    if amounts_to_something(&cell.precip_kind, cell.precip_mm_day) && cell.precip_mm_day > 0.0 {
         lines.push(format!(
             "{} {:.0} mm a day",
             capital(&cell.precip_kind),

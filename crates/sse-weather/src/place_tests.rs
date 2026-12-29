@@ -138,6 +138,28 @@ fn the_moon_has_no_weather_and_titan_rains_methane() {
     assert_eq!(t.now.falling_of, "methane");
 }
 
+/// A trace is dry, whatever the liquid: nothing is named as falling unless it would show in a gauge, and what would is.
+#[test]
+fn a_trace_of_rain_is_a_dry_day() {
+    let (mut dry, mut wet, mut traces) = (0, 0, 0);
+    for label in ["Earth", "Titan"] {
+        let c = fixture(label);
+        for i in 0..200 {
+            let lat = -85.0 + (i % 18) as f64 * 10.0;
+            let n = at(&c, 3.0 + i as f64 * 1.7, lat, i as f64 * 37.0, None).now;
+            let named = n.falling != "none";
+            assert_eq!(named, n.falling_mm_day > 0.2, "{label} {lat}: {n:?}");
+            traces += (n.falling_mm_day > 0.0 && !named) as u32;
+            if named {
+                wet += 1
+            } else {
+                dry += 1
+            }
+        }
+    }
+    assert!(dry > 5 && wet > 5 && traces > 0, "{dry} {wet} {traces}");
+}
+
 /// Under the star of a locked world the storm keeps its place: here, with no end.
 #[test]
 fn a_standing_storm_is_here_and_has_no_end() {

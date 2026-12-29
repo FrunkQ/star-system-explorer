@@ -117,3 +117,15 @@ and other coasts. No read failed.
   Earth under ice at 250 K has no sea at 1, 4.5, 4.6 and 5.5 billion years; fails when judged with the sea open). No golden
   moves.
 - Left: a sea that has just frozen over still goes at once, and with it the little vapour its ice would give off.
+
+## FE3f: a trace of rain is a dry day (29 Dec 2026)
+
+From the PC look at Arizona: "Rain, 7.2 × 10⁻⁸ m a day, clear sky".
+
+- `place::Now.falling` is `none` where the day's fall is a trace (`formations::TRACE_MM_DAY`, 0.2 mm of liquid: the gauge step
+  under which weather services write "trace", WMO-No. 8 chapter 6; 0.1 mm on finer gauges). The weather report already
+  used 0.2. It is a depth in a gauge, so it holds for any liquid. `falling_mm_day` still says how much. The weather
+  panel, the ground view's outside line, the text looks and the drawn drops all follow that one word.
+- What dries up on its way down (`virga`, on giants) keeps its name.
+- Two saved answers in `areas/place-weather.jsonl` move on purpose: 0.09 mm of snow, and Titan's drizzle of 0 mm.
+- Gate: `a_trace_of_rain_is_a_dry_day` (Earth and Titan, 200 places and days each).
