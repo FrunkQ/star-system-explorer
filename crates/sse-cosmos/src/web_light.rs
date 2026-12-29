@@ -105,7 +105,8 @@ pub fn cube_galaxies(
     for iz in lo(2)..=hi(2) {
         for iy in lo(1)..=hi(1) {
             for ix in lo(0)..=hi(0) {
-                for h in hs.cell_above([ix, iy, iz], &bins, lp.floor_msun) {
+                let cell = [ix, iy, iz];
+                for h in hs.cell_above_with(&mut cache, cell, &bins, lp.floor_msun) {
                     let mh = h.mass_at(z);
                     if mh < lp.floor_msun
                         || (0..3).any(|k| (h.position[k] - centre[k]).abs() > half)
@@ -120,6 +121,7 @@ pub fn cube_galaxies(
                     // together early (dense places) holds a galaxy further
                     // along than one that came late (voids).
                     let half = 1.0 / (1.0 + h.z_half);
+                    es.work_out(hs, gp, h.mass);
                     let g = es.at(h.mass, half, (h.spin, h.hole), 1.0 / (1.0 + z));
                     let (stars, sfr) = (g.stars, g.sfr);
                     let quenched = g.quenched(gp);

@@ -147,10 +147,22 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
 - **The sky's turn stopped dead (27.85 s).** It was even to its last picture. It now starts and stops softly over a quarter
   of its way (`softEnds`, `aimAt`, test seen red).
 - **The zoom not getting ready in the app's own universe** was seen on the PC only. The same build of main without a graphics
-  card gets ready and goes in the same universe. Open: the PC's comparison with an earlier build.
+  card gets ready and goes in the same universe. See the next section.
 - **Online check "Start fresh" in Firefox, "socket hang up".** Not the zoom: `scripts/serve.mjs` let an idle connection go
   after six seconds, and the test's own read (`route.fetch`) could take it up in that moment. 54 of 1,200 reads timed to it
   failed; none do now that connections are kept open.
+
+## The web's galaxies in a third of the time (28 Dec 2026)
+
+- The zoom's first level waits for the list of galaxies in a 200 Mpc cube. With galaxies fed by the web (GW1 to GW3, AM2)
+  that one question went from 4 s to 84 s on the PC, and 49 s on main 7181e8536 (one run each, a busy PC).
+- Now 33 s against 90 in the browser's kernel on the cloud machine, and the reply is the same byte for byte (5,148,691
+  bytes, universe kestrel). No golden moves. What was done over and over: the lattice points under the web's tide (kept by
+  cell, `web::Cache`), the date behind a time (`scale_of_time` starts from Newton and keeps the full halving's last bit),
+  the slowing worked out twice a pass (`supply.rs`), and typical galaxies of sizes nobody asked about (`Estimates::later`).
+- Half of what is left is the growth of each halo by its laws (`Supply::with_tide`, about 17 s), then the typical galaxies.
+- Open: on the PC the zoom was not ready after 10 minutes, more than this question alone explains. Its browser run times
+  every question.
 
 ## The galaxy's north (core lane)
 

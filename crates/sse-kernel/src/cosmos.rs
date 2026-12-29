@@ -1440,6 +1440,7 @@ thread_local! {
 }
 
 /// What galaxies nobody has opened hold, down to the smallest halo with one.
+/// Each mass is worked out by who reads it first.
 fn estimates(
     hs: &Haloes,
     cp: &CosmologyPack,
@@ -1464,7 +1465,7 @@ fn estimates(
     if let Some(t) = ESTIMATES.with(kept) {
         return Ok(t);
     }
-    let t = sse_cosmos::estimate::Estimates::new(hs, &cp.galaxy, lo, cp.haloes.max_mass);
+    let t = sse_cosmos::estimate::Estimates::later(hs, lo, cp.haloes.max_mass);
     let t = std::rc::Rc::new(t);
     ESTIMATES.with(|w| *w.borrow_mut() = Some((key, t.clone())));
     Ok(t)
@@ -1488,6 +1489,7 @@ pub(crate) fn matter_budget(
     };
     let lp = &cp.ledger;
     let es = estimates(&hs, &cp)?;
+    es.work_out_all(&hs, &cp.galaxy);
     let l = sse_cosmos::ledger::cell(&hs, &es, lp, cell);
     let mut v = serde_json::to_value(&l).map_err(|e| err("internal", e.to_string()))?;
     v["model"] = serde_json::json!([

@@ -403,7 +403,8 @@ impl Haloes<'_> {
     /// every device, in any order.
     pub fn cell(&self, idx: [i64; 3]) -> Cell {
         let bins = self.bin_table();
-        self.cell_from(idx, &bins, self.params.min_mass, true)
+        let cache = &mut Cache::default();
+        self.cell_from(cache, idx, &bins, self.params.min_mass, true)
     }
 
     /// Each mass bin's unconditional abundance and bias today, top bin first
@@ -431,7 +432,20 @@ impl Haloes<'_> {
     /// keyed by its bin and its halo's number, so these are exactly the
     /// haloes `cell` gives above the floor.
     pub fn cell_above(&self, idx: [i64; 3], bins: &[(f64, f64)], floor: f64) -> Vec<Halo> {
-        self.cell_from(idx, bins, floor, false).haloes
+        self.cell_above_with(&mut Cache::default(), idx, bins, floor)
+    }
+
+    /// As `cell_above`, for many cells in turn with one cache.
+    // plumbing: readies the cache for another cell.
+    pub(crate) fn cell_above_with(
+        &self,
+        cache: &mut Cache,
+        idx: [i64; 3],
+        bins: &[(f64, f64)],
+        floor: f64,
+    ) -> Vec<Halo> {
+        cache.elsewhere();
+        self.cell_from(cache, idx, bins, floor, false).haloes
     }
 
     /// As `cell_above`, with each halo's mergers and bigger neighbour too:
@@ -439,7 +453,7 @@ impl Haloes<'_> {
     /// neighbours included (a neighbour is always bigger, so it is above the
     /// floor too). For searches that only want big haloes (GZ12's home).
     pub fn cell_above_full(&self, idx: [i64; 3], bins: &[(f64, f64)], floor: f64) -> Vec<Halo> {
-        let mut haloes = self.cell_from(idx, bins, floor, false).haloes;
+        let mut haloes = self.cell_above(idx, bins, floor);
         let fill = Fill::kept(&self.params.assembly);
         for h in haloes.iter_mut() {
             h.mergers = self.mergers(&fill, h);
@@ -447,7 +461,14 @@ impl Haloes<'_> {
         haloes
     }
 
-    fn cell_from(&self, idx: [i64; 3], table: &[(f64, f64)], floor: f64, full: bool) -> Cell {
+    fn cell_from(
+        &self,
+        cache: &mut Cache,
+        idx: [i64; 3],
+        table: &[(f64, f64)],
+        floor: f64,
+        full: bool,
+    ) -> Cell {
         let p = &self.params;
         let c = self.cosmo;
         let addr = self.cell_address(idx);
@@ -457,9 +478,8 @@ impl Haloes<'_> {
             (idx[1] as f64 + 0.5) * side,
             (idx[2] as f64 + 0.5) * side,
         ];
-        let mut cache = Cache::default();
         let j = self.cell_octave();
-        let delta_l = self.web.delta0(&mut cache, centre, j);
+        let delta_l = self.web.delta0(cache, centre, j);
         let volume = side * side * side;
         let s2 = self.web.variance[j as usize];
         let mass = c.rho_m() * volume * m::exp(delta_l - 0.5 * s2);
@@ -534,10 +554,10 @@ impl Haloes<'_> {
             let mut start = x.start_mpc;
             let from = |y: &&Fixed| x.seen_from.as_ref() == Some(&y.key);
             if let Some(y) = p.fixed.iter().find(from) {
-                let origin = self.carried(&mut cache, y.start_mpc, grown);
+                let origin = self.carried(cache, y.start_mpc, grown);
                 // Half steps: where matter has piled up a whole one overshoots.
                 for _ in 0..64 {
-                    let now = self.carried(&mut cache, start, grown);
+                    let now = self.carried(cache, start, grown);
                     for q in 0..3 {
                         let want = x.start_mpc[q] - y.start_mpc[q];
                         start[q] += 0.5 * (want - (now[q] - origin[q]));
@@ -545,7 +565,7 @@ impl Haloes<'_> {
                 }
             }
             haloes.push(raise(
-                &mut cache,
+                cache,
                 ha,
                 x.mass_msun,
                 start,
@@ -571,26 +591,19 @@ impl Haloes<'_> {
                         centre[1] + side * (place.unit(i + 1) - 0.5),
                         centre[2] + side * (place.unit(i + 2) - 0.5),
                     ];
-                    let v = self.web.delta0(&mut cache, x, self.web.params.octaves - 1);
+                    let v = self.web.delta0(cache, x, self.web.params.octaves - 1);
                     if v > best.1 {
                         best = (x, v);
                     }
                 }
                 let spin = p.spin_median * m::exp(p.spin_sigma_ln * grow.normal(4 * k + 1));
-                haloes.push(raise(
-                    &mut cache,
-                    ha,
-                    mh,
-                    best.0,
-                    (spin, None),
-                    Past::default(),
-                ));
+                haloes.push(raise(cache, ha, mh, best.0, (spin, None), Past::default()));
                 k += 1;
             }
         }
         let at: Vec<[f64; 3]> = haloes
             .iter()
-            .map(|h| self.place(&mut cache, h, 1.0).position)
+            .map(|h| self.place(cache, h, 1.0).position)
             .collect();
         crate::near::join(c, p.neighbour_mpc, &mut haloes, &at);
         let fill = Fill::kept(&p.assembly);

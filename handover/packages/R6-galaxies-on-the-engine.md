@@ -162,7 +162,8 @@ the web gives it. The two older stand-ins (`Reservoirs`, `MedianGalaxies`), each
 
 - Averaging matters: without collisions in the table bulges were missing and big galaxies did not stop.
 - The sky's own galaxies and a tree's members keep their own full runs: about 1 ms each, and exact.
-- No table is shipped. It takes under a second to make and is kept until the physics in force changes.
+- No table is shipped. Its rows are made as sizes are asked for (about 6 s for all of them once galaxies kept books of
+  their turning) and kept until the physics in force changes.
 - Honest fault: a small galaxy's bulge can be 0.6 decades off, for it is one collision or none.
 
 ## GW3: real neighbours, through time (same core move)

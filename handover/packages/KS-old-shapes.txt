@@ -14,7 +14,7 @@ years crates/sse-climate/src/water.rs 26
 years crates/sse-core/src/time.rs 3
 years crates/sse-cosmos/src/assembly.rs 3
 years crates/sse-cosmos/src/birth.rs 6
-years crates/sse-cosmos/src/cosmology.rs 15
+years crates/sse-cosmos/src/cosmology.rs 14
 years crates/sse-cosmos/src/envelope.rs 51
 years crates/sse-cosmos/src/epochs.rs 15
 years crates/sse-cosmos/src/event_tree.rs 8

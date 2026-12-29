@@ -20,6 +20,7 @@ use crate::galaxy::{evolve, GalaxyParams, GalaxyState};
 use crate::haloes::{Halo, Haloes};
 use crate::supply::Supply;
 use sse_core::math as m;
+use std::cell::OnceCell;
 
 /// Steps of halo mass today, decades.
 const STEP: f64 = 0.25;
@@ -160,27 +161,62 @@ pub struct Estimates {
     lm0: f64,
     /// The slow spin and the fast one, as logs.
     ln_spin: [f64; 2],
-    rows: Vec<Vec<Template>>,
+    /// One row a mass, worked out when first asked for (`work_out`).
+    rows: Vec<OnceCell<Vec<Template>>>,
 }
 
 impl Estimates {
     /// The full working on the grid's haloes, from `lo` to `hi` solar masses.
-    // plumbing: lays out the grid.
+    // plumbing: lays out the grid and works it all.
     pub fn new(hs: &Haloes, gp: &GalaxyParams, lo: f64, hi: f64) -> Self {
+        let all = Self::later(hs, lo, hi);
+        all.work_out_all(hs, gp);
+        all
+    }
+
+    /// The same grid with nothing worked yet. Each mass takes about a third of
+    /// a second in a browser, so a reader works out those it reads.
+    // plumbing: lays out the grid.
+    pub fn later(hs: &Haloes, lo: f64, hi: f64) -> Self {
         let lm0 = m::log10(lo);
-        let n = m::ceil((m::log10(hi) - lm0) / STEP) as u32 + 1;
-        let rows = (0..n)
-            .map(|k| {
-                let mass = m::pow(10.0, lm0 + STEP * f64::from(k));
-                let fed = |i: usize| Template::new(hs, gp, mass, i, k);
-                (0..STARVED_Z.len()).map(fed).collect()
-            })
-            .collect();
+        let n = m::ceil((m::log10(hi) - lm0) / STEP) as usize + 1;
         Estimates {
             lm0,
             ln_spin: spins(hs).map(m::ln),
-            rows,
+            rows: (0..n).map(|_| OnceCell::new()).collect(),
         }
+    }
+
+    /// Work out what is read for a halo of `mass`, if it has not been. The
+    /// grid's haloes and physics must be the ones it was laid out for.
+    // plumbing: fills the rows either side.
+    pub fn work_out(&self, hs: &Haloes, gp: &GalaxyParams, mass: f64) {
+        let (i, j, _) = self.rows_at(mass);
+        for k in [i, j] {
+            self.row(hs, gp, k);
+        }
+    }
+
+    /// Work out every mass.
+    // plumbing: fills the rows.
+    pub fn work_out_all(&self, hs: &Haloes, gp: &GalaxyParams) {
+        for k in 0..self.rows.len() {
+            self.row(hs, gp, k);
+        }
+    }
+
+    // plumbing: one row, once.
+    fn row(&self, hs: &Haloes, gp: &GalaxyParams, k: usize) {
+        self.rows[k].get_or_init(|| {
+            let mass = m::pow(10.0, self.lm0 + STEP * k as f64);
+            let fed = |i: usize| Template::new(hs, gp, mass, i, k as u32);
+            (0..STARVED_Z.len()).map(fed).collect()
+        });
+    }
+
+    // plumbing: a row that has been worked.
+    fn worked(&self, k: usize) -> &[Template] {
+        self.rows[k].get().expect("worked out before it is read")
     }
 
     /// A halo's galaxy at a date (told as the universe's size, 1: today), by
@@ -200,7 +236,7 @@ impl Estimates {
             of(a).between(&of(b), f)
         };
         let (a, b, f) = self.rows_at(mass);
-        read(a).between(&read(b), f)
+        read(self.worked(a)).between(&read(self.worked(b)), f)
     }
 
     /// The gas its winds threw out and that is not yet back today, as a share
@@ -220,7 +256,7 @@ impl Estimates {
             mid(of(a), of(b), f)
         };
         let (a, b, f) = self.rows_at(mass);
-        mid(read(a), read(b), f)
+        mid(read(self.worked(a)), read(self.worked(b)), f)
     }
 
     /// How far a spin lies from the slow one to the fast.
@@ -231,11 +267,11 @@ impl Estimates {
     }
 
     // plumbing: the rows either side of a mass, and how far between.
-    fn rows_at(&self, mass: f64) -> (&[Template], &[Template], f64) {
+    fn rows_at(&self, mass: f64) -> (usize, usize, f64) {
         let x = ((m::log10(mass.max(1.0)) - self.lm0) / STEP).max(0.0);
         let i = (x as usize).min(self.rows.len() - 1);
         let j = (i + 1).min(self.rows.len() - 1);
-        (&self.rows[i], &self.rows[j], (x - i as f64).clamp(0.0, 1.0))
+        (i, j, (x - i as f64).clamp(0.0, 1.0))
     }
 }
 
