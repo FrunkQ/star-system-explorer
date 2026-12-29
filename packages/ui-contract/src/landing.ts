@@ -37,6 +37,8 @@ export interface LandingSite {
   roughness_m: number;
   relief_m: number;
   under_liquid?: string | null;
+  /** How high that liquid stands from the datum, m: 0 for a sea, a lake's own level. */
+  liquid_level_m?: number;
   ok: boolean;
   why: string[];
 }

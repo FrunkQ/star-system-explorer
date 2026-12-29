@@ -800,3 +800,68 @@ fn a_dry_airless_world_keeps_its_relief() {
     let kept = rms(&w.heights) / rms(&h0);
     assert!(kept > 0.9, "relief kept {kept}");
 }
+
+/// L7k: a coast has bays and headlands at the sizes between a plate cell and the generated detail. Counted in boxes of 2
+/// and of 32 samples, the straight slope between a land cell and a sea cell gave 9.4 small boxes for each large one, with
+/// 0.149 of the coast along the grid (chance: 0.125). The land's share and the sea's room hold.
+#[test]
+fn a_coast_wanders_and_the_sea_keeps_its_room() {
+    let mut s = settings();
+    s.atlas.tile_samples = 128;
+    let (_, e, h, w) = earth(&s);
+    let a = Atlas::from_worn(&s, &e, &seed(), &h, &w, vec![]);
+    let (m, per) = (128usize, 8);
+    let (mut land, mut all, mut deep) = (0.0, 0.0, 0.0);
+    let (mut steps, mut edge) = (0, 0);
+    let mut boxes = [0usize; 2];
+    for key in (0..6).flat_map(|f| (0..16).map(move |k| TileKey::new(f, 2, k % 4, k / 4).unwrap()))
+    {
+        let t = a.build(key);
+        let sea: Vec<bool> = t.elevation_dm.iter().map(|h| *h < 0).collect();
+        for q in 0..m * m {
+            // How much ground a sample stands for: the face grid's stretch, up to a factor.
+            let at = |tile: u32, i: usize| {
+                let u = -1.0 + 2.0 * ((tile as usize * m + i) as f64 + 0.5) / (4 * m) as f64;
+                sse_core::math::tan(u * sse_core::math::PI / 4.0)
+            };
+            let (u, v) = (at(key.x, q % m), at(key.y, q / m));
+            let r = 1.0 + u * u + v * v;
+            let da = (1.0 + u * u) * (1.0 + v * v) / (r * sse_core::math::sqrt(r));
+            all += da;
+            if sea[q] {
+                deep += da * -f64::from(t.elevation_dm[q]) / 10.0;
+            } else {
+                land += da;
+            }
+            for (p, x) in [(1, q % m), (m, q / m)] {
+                if x + 1 < m && sea[q] != sea[q + p] {
+                    steps += 1;
+                    edge += usize::from((x + 1) % per == 0);
+                }
+            }
+        }
+        for (k, n) in [2, 32].into_iter().zip(&mut boxes) {
+            for c in 0..(m / k) * (m / k) {
+                let (x, y) = (c % (m / k) * k, c / (m / k) * k);
+                let wet = (0..k * k)
+                    .filter(|i| sea[(y + i / k) * m + x + i % k])
+                    .count();
+                *n += usize::from(wet > 0 && wet < k * k);
+            }
+        }
+    }
+    let (share, room) = (land / all, deep / all);
+    let (on_grid, winds) = (
+        f64::from(edge as u32) / f64::from(steps),
+        boxes[0] as f64 / boxes[1] as f64,
+    );
+    println!("land {share:.4}, sea {room:.1} m over the globe; {on_grid:.3} on the grid, {winds:.2} small boxes to a large");
+    assert!(on_grid < 0.14, "{on_grid:.3} of the coast lies on the grid");
+    assert!(
+        winds > 10.0,
+        "a coast of {winds:.2} small boxes to a large one is smooth"
+    );
+    // Without the wander: 0.2170 and 2556.5 m.
+    assert!((share - 0.2170).abs() < 0.005, "land {share:.4}");
+    assert!((room / 2556.5 - 1.0).abs() < 0.005, "sea {room:.1} m");
+}

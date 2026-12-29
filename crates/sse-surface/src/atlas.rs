@@ -397,6 +397,11 @@ struct PlateSurface {
     /// L7i: per cell, whether the kind of rock differs in it or anywhere in
     /// the cells round it ([`Self::rock_kind`]).
     rock_edge: Vec<bool>,
+    /// The world's detail key and roughness: what its coasts wander by.
+    key: u64,
+    hurst: f64,
+    /// The tallest step between a land cell and a sea cell beside it, m.
+    coast_step_m: f64,
 }
 
 /// PQ17, L7i: the lakes of a worn world by plate cell. Water lies where the
@@ -411,6 +416,8 @@ struct Lakes {
     own: Vec<Option<(f64, f64)>>,
     /// Per cell: a lake in it or in any of the cells round it.
     near: Vec<bool>,
+    /// Per cell: a lake in it or in one of the eight cells beside it.
+    beside: Vec<bool>,
     /// How tall the detail octaves stand together, m.
     relief_m: f64,
 }
@@ -422,6 +429,14 @@ const ONE_LAKE_M: f64 = 1.0;
 /// How many sizes of wander an edge between two kinds of rock has, from a
 /// cell across down by halves.
 const ROCK_EDGE_OCTAVES: u32 = 4;
+
+/// How far a coast is drawn to one side, as a share of a cell (times a noise of about -1 to 1).
+const COAST_WANDER: f64 = 1.0;
+
+/// How many sizes of bay and headland a coast has, from a cell across down by
+/// halves (the last some 2 km on an Earth: what is sea is read from this
+/// ground, before the generated detail).
+const COAST_OCTAVES: u32 = 8;
 
 /// How far an edge between two kinds of rock wanders, as a share of a cell.
 const ROCK_EDGE_WANDER: f64 = 0.9;
@@ -438,9 +453,116 @@ impl PlateSurface {
     /// in the same square of the grid (GA2: neighbouring samples of a tile
     /// mostly do; each corner is a pure function of the face and the square,
     /// so no answer changes).
-    fn at_near(&self, d: [f64; 3], last: &mut PlateCorners) -> f64 {
+    fn at_near(&self, d: [f64; 3], least: f64, last: &mut PlateCorners) -> f64 {
         let (corners, at) = self.corners_near(d, last);
-        between(corners.map(|c| self.heights[c]), at)
+        let h = corners.map(|c| self.heights[c]);
+        match self.coast_wander(d, least, corners, h, at) {
+            None => between(h, at),
+            Some(aside) => {
+                let (corners, at) = self.corners_near(aside, &mut PlateCorners::default());
+                between(corners.map(|c| self.heights[c]), at)
+            }
+        }
+    }
+
+    /// L7k: the place whose height a place by a coast takes, or None away from
+    /// one. The plate history knows the ground a cell at a time and the
+    /// generated detail starts well below a cell, so between a cell of land
+    /// and one of sea the coast ran straight. Real coasts have bays and
+    /// headlands of every size, so the ground there is drawn a little to one
+    /// side, by a noise of the sizes in between. It is moved and not raised,
+    /// so no place stands higher or lower than the ground round it did. A
+    /// cell's own middle keeps its height, so the wear, the sea's basins and the climate stay the
+    /// history's. Nor does it move beside a lake, whose level is the lowest
+    /// way out over that ground ([`lake_levels`]): a bay would let it out.
+    /// As the generated detail does, ground read coarsely leaves out what is
+    /// smaller than `least`, the shortest wave it carries, as an angle.
+    // plumbing: noise on the drawn line between two cells; how high each stands is the plate history's and the wear's
+    fn coast_wander(
+        &self,
+        d: [f64; 3],
+        least: f64,
+        corners: Corners,
+        h: [f64; 4],
+        at: (f64, f64),
+    ) -> Option<[f64; 3]> {
+        let wet = h.map(|x| x < 0.0);
+        if !self.oceans || wet == [wet[0]; 4] {
+            return None;
+        }
+        let sea = between(wet.map(|x| f64::from(u8::from(x))), at);
+        let free = self.lakes.as_ref().map_or(1.0, |l| {
+            1.0 - between(corners.map(|c| f64::from(u8::from(l.beside[c]))), at)
+        });
+        let cell = m::PI / 2.0 / f64::from(self.grid.n);
+        let far = 4.0 * sea * (1.0 - sea) * free * cell;
+        let by = |k: u64| self.coast_noise(self.key ^ k, d, least);
+        let shift = [by(4), by(5), by(6)];
+        Some(unit([0, 1, 2].map(|i| d[i] + far * shift[i])))
+    }
+
+    /// The sizes a coast wanders by, from a cell across down by halves: how
+    /// wide each is as an angle, and how far it draws the ground as a share of
+    /// a cell, each beside the last as the world's own relief falls with size
+    /// (`detail_hurst`).
+    // plumbing: value noise on a drawn line between two cells
+    fn coast_sizes(&self) -> impl Iterator<Item = (u32, f64, f64)> {
+        let cell = m::PI / 2.0 / f64::from(self.grid.n);
+        let shrink = m::pow(0.5, self.hurst);
+        let (mut size, mut far) = (cell, 0.5 * COAST_WANDER);
+        (0..COAST_OCTAVES).map(move |o| {
+            let now = (o, size, far);
+            size *= 0.5;
+            far *= shrink;
+            now
+        })
+    }
+
+    fn coast_noise(&self, key: u64, d: [f64; 3], least: f64) -> f64 {
+        self.coast_sizes()
+            .take_while(|(_, size, _)| *size >= least)
+            .map(|(o, size, far)| far * value_noise(key, o, d.map(|v| v / size)))
+            .sum()
+    }
+
+    /// What the coasts' wander adds to [`Atlas::tolerance_m`], m: the sizes
+    /// only the child carries, and the bend of those both do over one parent
+    /// sample `sp`, down the steepest slope across a coast.
+    // plumbing: a bound on the rounding of coarser ground
+    fn coast_tolerance_m(&self, sp: f64, lo: f64, hi: f64) -> f64 {
+        self.coast_sizes()
+            .filter(|(_, size, _)| *size >= hi)
+            .map(|(_, size, far)| {
+                let x = m::PI * sp / size;
+                let bend = if size >= lo {
+                    (0.25 * x * x).min(1.0)
+                } else {
+                    1.0
+                };
+                far * bend * self.coast_step_m
+            })
+            .sum()
+    }
+
+    /// The tallest step between a land cell and a sea cell beside it, m.
+    // plumbing: the largest of the history's own steps
+    fn lay_coast_step(&mut self) {
+        let h = &self.heights;
+        let step = |c: usize| {
+            let round = self.grid.neighbours(c);
+            round.iter().fold(0.0, |a: f64, &n| {
+                if h[c] >= 0.0 && h[n] < 0.0 {
+                    a.max(h[c] - h[n])
+                } else {
+                    a
+                }
+            })
+        };
+        self.coast_step_m = if self.oceans {
+            (0..h.len()).map(step).fold(0.0, f64::max)
+        } else {
+            0.0
+        };
     }
 
     /// What decides a cell's kind of rock: thick sediment, continental crust.
@@ -1104,9 +1226,13 @@ impl Atlas {
             valleys: None,
             lakes: None,
             rock_edge: vec![],
+            key: a.detail_key,
+            hurst: s.atlas.detail_hurst,
+            coast_step_m: 0.0,
         });
         if let Some(ps) = &mut a.plates {
             ps.lay_rock_edges();
+            ps.lay_coast_step();
         }
         a
     }
@@ -1189,10 +1315,14 @@ impl Atlas {
             ),
             lakes: Lakes::of(&crate::plates::grid_for(history), worn, relief_m),
             rock_edge: vec![],
+            key: a.detail_key,
+            hurst: s.atlas.detail_hurst,
+            coast_step_m: 0.0,
             net,
         });
         if let Some(ps) = &mut a.plates {
             ps.lay_rock_edges();
+            ps.lay_coast_step();
         }
         a.cut_valleys(&s.valleys, worn, moved, cell);
         a
@@ -1229,6 +1359,7 @@ impl Atlas {
         if let (Some((v, raised)), Some(ps)) = (cut, &mut self.plates) {
             ps.valleys = Some(std::sync::Arc::new(v));
             ps.heights = raised;
+            ps.lay_coast_step();
         }
     }
 
@@ -1793,6 +1924,20 @@ impl Atlas {
         }
     }
 
+    /// L7k: the smallest size a coast wanders by on ground read with this many
+    /// octaves, as an angle. Ground with none is the history's own: the
+    /// cover's grid reads it for the basins, whose currents and rain follow
+    /// the ocean's shape and not each bay, and one cell of a cape there would
+    /// cut a basin in two.
+    // plumbing: which sizes a sample spacing carries
+    fn coast_least(&self, octaves: u32) -> f64 {
+        if octaves == 0 {
+            f64::INFINITY
+        } else {
+            self.least_wave_m(octaves) / self.radius_m
+        }
+    }
+
     /// Detail octaves carried at a level.
     pub fn octaves_at(&self, level: u8) -> u32 {
         self.octaves_for(self.spacing_m(level))
@@ -1839,6 +1984,13 @@ impl Atlas {
             + self.impact_tolerance_m(child_level)
             + self.regime_tolerance_m(child_level)
             + stamps::tolerance_m(self, child_level)
+            + self
+                .plates
+                .as_ref()
+                .filter(|_| self.measured.is_none())
+                .map_or(0.0, |ps| {
+                    ps.coast_tolerance_m(sp, self.coast_least(lo), self.coast_least(hi))
+                })
             + match self.plates.as_ref().and_then(|ps| ps.valleys.as_ref()) {
                 Some(v) if self.measured.is_none() => v.tolerance_m(
                     self.spacing_m(parent),
@@ -1882,7 +2034,7 @@ impl Atlas {
         // The plate history sets all three of the sketch's values, so a
         // plate world never works the sketch out (KR5).
         let p = if let Some(ps) = &self.plates {
-            let h = ps.at_near(d, last);
+            let h = ps.at_near(d, self.coast_least(octaves), last);
             let [a_lo, a_hi] = self.model.def().albedo;
             let liquid = ps.oceans && h < 0.0;
             crate::sketch::Point {
@@ -3630,6 +3782,22 @@ impl Lakes {
                 .map(|c| has[c] || grid.neighbours(c).iter().any(|&n| has[n]))
                 .collect()
         };
+        // A cell across a corner is next to two of the cells at the sides.
+        let beside = (0..nc)
+            .map(|c| {
+                let sides = grid.neighbours(c);
+                worn.lake[c]
+                    || sides.iter().any(|&n| worn.lake[n])
+                    || sides.iter().enumerate().any(|(i, &n)| {
+                        grid.neighbours(n).iter().any(|&x| {
+                            worn.lake[x]
+                                && sides[i + 1..]
+                                    .iter()
+                                    .any(|&o| grid.neighbours(o).contains(&x))
+                        })
+                    })
+            })
+            .collect();
         let levels = lake_levels(grid, worn);
         Some(Lakes {
             own: (0..nc)
@@ -3637,6 +3805,7 @@ impl Lakes {
                 .collect(),
             // Twice round takes in the corners.
             near: round(&round(&worn.lake)),
+            beside,
             relief_m,
         })
     }
