@@ -260,7 +260,7 @@
         </label>
       </div>
       {#if checked && !checked.ok}
-        <div class="problems" role="alert"><Stamp kind="rejected" tilt={false} /><ul>{#each checked.errors as e (e)}<li>{e}</li>{/each}</ul></div>
+        <div class="problems" role="alert"><Stamp kind="rejected" tilt={false} /><ul>{#each checked.errors as e}<li>{e}</li>{/each}</ul></div>
       {:else if checked?.ok}
         <div class="preview">
           {#key docKey}<ScreenRuntime screen={checked.screen} scene={scenes[sensor]!} {vocab} compact />{/key}
@@ -321,7 +321,7 @@
         <p class="asked">"{orac.r.asked}"</p>
         <p>{orac.r.rationale}</p>
         {#if oracChecked && !oracChecked.ok}
-          <div class="problems" role="alert"><Stamp kind="rejected" tilt={false} /><ul>{#each oracChecked.errors as e (e)}<li>{e}</li>{/each}</ul></div>
+          <div class="problems" role="alert"><Stamp kind="rejected" tilt={false} /><ul>{#each oracChecked.errors as e}<li>{e}</li>{/each}</ul></div>
         {:else}
           <p class="ok"><Stamp kind="validated" tilt={false} /> Every view is in the stack and every parameter fits its schema.</p>
         {/if}

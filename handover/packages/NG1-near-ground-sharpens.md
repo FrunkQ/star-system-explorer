@@ -87,6 +87,10 @@ renderer; the kernel's rock draw reads its sample as the renderer's now does (a 
   sun read the nearest corner's height, up to half a cell from where it asked, so a rise a cell off counted as nearer and
   steeper. In a copy of the march over made-up rough ground, sun 8 degrees up, 10.5% of corners were dark that should be
   lit; reading between the four corners round the point leaves 0.1%.
+- By night the sweep's heights run past what a half float holds, and three.js writes a line on the console for each such
+  number before it clamps it: about 100,000 a sweep, and new ground is swept at once. After a night landing on Mars (20 S
+  60 E) the page stood still for up to 22.9 s and `placed-secret.e2e.mjs` went red; it was taken for slow drawing. Clamped
+  here first, the numbers are the same and the longest pause there is 0.9 s (cloud machine, 29 Dec 2026).
 
 ## Left
 

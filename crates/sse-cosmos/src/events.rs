@@ -389,7 +389,7 @@ impl Events<'_> {
         let (c, b) = (self.params.grb_cell_pc, self.params.grb_bin_myr);
         let bi = bin.max(0) as u64;
         let n = poisson(&count, bi, self.expected_column(col, bin)).min(1 << 16);
-        let h = self.env.params.gas_height_pc;
+        let h = self.env.params.birth_height_pc;
         Ok((0..n)
             .map(|j| {
                 let i = |q: u64| (bi << 24) | (j * 8 + q);
@@ -1029,6 +1029,7 @@ pub fn run_manifest(
             remains: Default::default(),
             texture: Default::default(),
             arms: Default::default(),
+            layers: Default::default(),
         };
         let ev = Events {
             env: &env,

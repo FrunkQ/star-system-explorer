@@ -177,7 +177,7 @@
         </article>
       {:else}
         <p role="status" data-orac-plan="not">{plan.message}</p>
-        {#each plan.failed as c, i (i)}<ul class="cand bad">{#each c.problems as p (p)}<li>{p}</li>{/each}</ul>{/each}
+        {#each plan.failed as c, i (i)}<ul class="cand bad">{#each c.problems as p}<li>{p}</li>{/each}</ul>{/each}
       {/if}
     {/if}
     {#if result}
@@ -186,7 +186,7 @@
       {#each result.passed as c, i (i)}
         <article class="cand" data-candidate="passed" data-kind={c.made.kind}>
           <h4>{c.made.title ?? c.made.kind} <span class="meta">· {c.made.kind} · passed SSE's checks</span></h4>
-          {#each c.value!.target.warns?.(c.value!.value) ?? [] as w (w)}<p class="warn" data-orac-warn>{w}</p>{/each}
+          {#each c.value!.target.warns?.(c.value!.value) ?? [] as w}<p class="warn" data-orac-warn>{w}</p>{/each}
           <p>{c.value!.target.summary(c.value!.value)}</p>
           {#if c.made.rationale}<p class="meta">{c.made.rationale}</p>{/if}
           {#if accepted[i]}<p class="meta" role="status">{accepted[i]}{#if undoes[i]} <button type="button" class="link" disabled={undoing} onclick={() => undo(i)}>Undo</button>{/if}</p>{:else}<button type="button" class="primary" onclick={() => accept(i)}>Accept</button>{/if}
@@ -195,7 +195,7 @@
       {#each result.failed as c, i (i)}
         <article class="cand bad" data-candidate="failed" data-kind={c.made.kind}>
           <h4>{c.made.title ?? c.made.kind} <span class="meta">· {c.made.kind} · did not pass</span></h4>
-          <ul>{#each c.problems as p (p)}<li>{p}</li>{/each}</ul>
+          <ul>{#each c.problems as p}<li>{p}</li>{/each}</ul>
         </article>
       {/each}
       {#if result.missing.length}

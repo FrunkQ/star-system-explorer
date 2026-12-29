@@ -50,6 +50,6 @@ hide; Earth the same from orbit and on the ground. No great dust storm fell on M
 
 ## Left
 
-- Light bounced off the ground back into the haze.
+- Light bounced off the ground back into the haze: done for the sky over a place in OB6, not yet for the shell seen from space.
 - On the ground, Venus's cloud decks are drawn apart from the haze; this mends the haze only.
 - The faint mottling on Venus's closed deck is the general cloud pattern's; her real clouds are blander in plain light.

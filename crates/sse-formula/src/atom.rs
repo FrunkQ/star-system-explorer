@@ -203,6 +203,39 @@ pub struct FormulaAtom {
     /// The formula for many places at once, built when first asked for;
     /// none for one that has a choice in it.
     many: std::sync::OnceLock<Option<std::sync::Arc<crate::many::Many>>>,
+    /// The formula with its settings and constants folded in, built once it
+    /// has been asked [`OFTEN`] times.
+    often: std::sync::Arc<Often>,
+}
+
+/// Runs of a block before its settings and constants are folded in: folding
+/// costs about ten runs.
+const OFTEN: u32 = 100;
+
+/// A block asked often, and the numbers that were folded into it.
+#[derive(Debug, Default)]
+struct Often {
+    asked: std::sync::atomic::AtomicU32,
+    folded: std::sync::OnceLock<Option<Folded>>,
+}
+
+#[derive(Debug)]
+struct Folded {
+    params: Vec<f64>,
+    constants: Vec<(fn() -> f64, f64)>,
+    compiled: crate::compiled::Compiled,
+    /// The letters still read, each with its input.
+    free: Vec<(usize, usize)>,
+}
+
+impl Folded {
+    /// Whether the numbers folded in are still the ones in force.
+    fn holds(&self, params: &[f64]) -> bool {
+        let same = |a: f64, b: f64| a.to_bits() == b.to_bits();
+        self.params.len() == params.len()
+            && self.params.iter().zip(params).all(|(a, b)| same(*a, *b))
+            && self.constants.iter().all(|(c, v)| same(c(), *v))
+    }
 }
 
 fn port(p: &PortEntry, spec: &PortSpec, dim: sse_core::Dimension, scale: f64) -> Port {
@@ -406,6 +439,7 @@ impl FormulaAtom {
             positive,
             checks,
             many: std::sync::OnceLock::new(),
+            often: Default::default(),
         })
     }
 
@@ -432,6 +466,19 @@ impl FormulaAtom {
         nums: &mut [f64],
         out: &mut [f64],
     ) -> Result<(), AtomError> {
+        if let Some(q) = self.folded(params) {
+            for (i, k) in &q.free {
+                x[*i] = inputs[*k];
+            }
+            let (x, nums) = (&x[..self.from.len()], &mut nums[..self.out.len()]);
+            if q.compiled.run_into(x, nums).is_some() {
+                for (o, k) in out.iter_mut().zip(&self.out) {
+                    *o = nums[*k];
+                }
+                return Ok(());
+            }
+            // Refused: the whole run below says why.
+        }
         for (slot, f) in x.iter_mut().zip(&self.from) {
             *slot = self.letter(f, inputs, params);
         }
@@ -442,6 +489,51 @@ impl FormulaAtom {
             *o = nums[*k];
         }
         Ok(())
+    }
+
+    /// The formula with these settings and the constants in force folded in,
+    /// for a block asked often: the same bits as handing them over each time
+    /// ([`crate::compiled::Compiled::with`]). None before that, and for a
+    /// block asked with other settings than the ones it was folded with.
+    fn folded(&self, params: &[f64]) -> Option<&Folded> {
+        use std::sync::atomic::Ordering::Relaxed;
+        let made = match self.often.folded.get() {
+            Some(made) => made,
+            None => {
+                if self.often.asked.fetch_add(1, Relaxed) < OFTEN {
+                    return None;
+                }
+                self.often.folded.get_or_init(|| self.fold(params))
+            }
+        };
+        made.as_ref().filter(|q| q.holds(params))
+    }
+
+    fn fold(&self, params: &[f64]) -> Option<Folded> {
+        let constants: Vec<(fn() -> f64, f64)> = (self.from.iter())
+            .filter_map(|f| match f {
+                From::Constant(c) => Some((*c, c())),
+                _ => None,
+            })
+            .collect();
+        let letters: Vec<Option<f64>> = (self.from.iter())
+            .map(|f| match f {
+                From::Port(_) => None,
+                other => Some(self.letter(other, &[], params)),
+            })
+            .collect();
+        let free = (self.from.iter().enumerate())
+            .filter_map(|(i, f)| match f {
+                From::Port(k) => Some((i, *k)),
+                _ => None,
+            })
+            .collect();
+        Some(Folded {
+            params: params.to_vec(),
+            constants,
+            compiled: crate::compiled::Compiled::with(&self.parsed, &letters)?,
+            free,
+        })
     }
 
     /// Whether the checks that read an input `asked` for all pass.
@@ -593,10 +685,9 @@ impl Atom for FormulaAtom {
             }
             Ok(())
         };
-        let Some(many) = self
-            .many
-            .get_or_init(|| crate::many::Many::new(&self.parsed).map(std::sync::Arc::new))
-        else {
+        let Some(many) = self.many.get_or_init(|| {
+            crate::many::Many::new(&self.parsed, self.out[0]).map(std::sync::Arc::new)
+        }) else {
             return one_at_a_time(out);
         };
         // A block with an input it refuses is asked place by place.
@@ -611,7 +702,11 @@ impl Atom for FormulaAtom {
         if self.positive.iter().any(|(k, _)| refused(*k)) || self.checks.iter().any(fails) {
             return one_at_a_time(out);
         }
-        let done = many.run(out, |k, from, column| match &self.from[k] {
+        let same = (self.from.iter().enumerate()).fold(0u64, |same, (k, f)| match f {
+            From::Port(p) if inputs[*p].len() > 1 => same,
+            _ => same | 1 << k,
+        });
+        let done = many.run(out, same, |k, from, column| match &self.from[k] {
             From::Port(p) if inputs[*p].len() > 1 => {
                 column.copy_from_slice(&inputs[*p][from..from + column.len()]);
             }

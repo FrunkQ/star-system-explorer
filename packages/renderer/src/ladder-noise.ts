@@ -185,6 +185,22 @@ export function simplex<S>(o: Ops<S>, q: V3<S>, alpha: S): { value: S; grad: V3<
   return { value: o.mul(value, K), grad: [o.mul(g0, K), o.mul(g1, K), o.mul(g2, K)] };
 }
 
+/**
+ * Simplex's hash and its gradients as one table, PERIOD wide and PERIOD + 1 tall, four numbers an entry, for a shader
+ * that takes the noise many times over (ladder-node.ts `simplexRead`): entry (j, k) holds the hash of a lattice
+ * point's j and k, and the last row the gradient of the hash that i and that number give. Read in place of the three
+ * permutations and the sine and cosine at each of a cell's four corners: the same noise from a much smaller program.
+ */
+export function simplexTable(): Float32Array {
+  const out = new Float32Array(PERIOD * (PERIOD + 1) * 4);
+  for (let k = 0; k < PERIOD; k++) {
+    const pk = permute(NUM, k);
+    for (let j = 0; j < PERIOD; j++) out[(k * PERIOD + j) * 4] = permute(NUM, mod289(NUM, pk + j));
+  }
+  for (let x = 0; x < PERIOD; x++) out.set(gradient(NUM, permute(NUM, x), 1, 0), (PERIOD * PERIOD + x) * 4);
+  return out;
+}
+
 /** The surface curl of the noise: n × ∇ψ, for a unit surface normal n. Tangent to the surface, divergence-free along it. */
 export function curl<S>(o: Ops<S>, q: V3<S>, alpha: S, n: V3<S>): V3<S> {
   const { grad: g } = simplex(o, q, alpha);

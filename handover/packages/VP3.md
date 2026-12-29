@@ -112,3 +112,14 @@ Project files `sse4/handover-screens/VP-screens/`: `VP3-earth-old-new-level2.png
 ## Fudges
 
 Three rows in `docs/fudges.md` after the detail ladder rows: the tier by interface until VP4, the bake size rule, and coarse fill and flat seas.
+
+## 29 Dec 2026: only the changed faces are baked again
+
+Found while looking for why a long True run on the PC filled its memory. Each batch of finer tiles made both of a world's cubes anew and threw the old ones away: about 25 times as Earth arrived beside a ship, 109 MB each time at 1024 texels a face, 400 MB at 2048 (worked out).
+
+- At one size a world keeps its two cubes. `facesToDraw` picks the changed kernel faces (each face picture has an id; `composeFaces` already keeps an untouched one), plus a four-texel rim of the faces beside them, whose normals look over the edge. An atlas of another fineness still draws all six.
+- `gpu.ts` sets the canvas's size only when it changes, not every frame.
+- Check: `tests/ui/ladder-gpu.e2e.mjs`, "finer ground on one face": the same cubes, and no difference from a bake from nothing, on WebGL2 and WebGPU. Seen to fail with the rims left out, and with new cubes made.
+- Beside a ship over Earth on WebGL2 (software, 512 texels a face): the graphics process went from 653 to 826 MB and stayed there before; it held at about 360 MB after. What the app itself held was the same both times, about 110 MB, so the browser was slow to give back what was thrown away.
+- Not shown: that this is what filled the PC's memory (WebGPU, 124 GB). That needs a measured run there.
+- Left: each bake still lays and uploads the whole atlas (two pictures, 50 MB at 1024 samples a face).

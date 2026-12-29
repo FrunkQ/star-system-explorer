@@ -26,7 +26,7 @@
         <p class="when"><button class="day" onclick={() => onday(l.at_s)} title="This day in Roll call">{date(l.date)}</button>, {l.where}</p>
         <p class="sentence">{l.sentence}</p>
         <ul class="names">
-          {#each l.names as n (n.person ?? n.name)}<li>{n.name}</li>{/each}
+          {#each l.names as n}<li>{n.name}</li>{/each}
           {#if l.unconfirmed}<li class="unconfirmed">{l.unconfirmed}</li>{/if}
         </ul>
         {#if Array.isArray(l.toll)}<p class="aside">{tollWords(l.toll, l.toll_why)}</p>{/if}
@@ -38,7 +38,7 @@
   {#if memory.earth.length}
     <h3>Memorials on Earth</h3>
     <ul class="earth">
-      {#each memory.earth as e (e.name)}<li>{e.name}{e.where ? `, ${e.where}` : ""}</li>{/each}
+      {#each memory.earth as e}<li>{e.name}{e.where ? `, ${e.where}` : ""}</li>{/each}
     </ul>
   {/if}
 

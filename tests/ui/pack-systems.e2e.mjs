@@ -6,7 +6,7 @@
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { desk, go, more } from "./nav.mjs";
+import { depth, desk, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
 
 const { screens } = cli();
@@ -33,6 +33,23 @@ try {
   const middle = (b) => ({ x: b.x + b.width / 2 - b.height / 4, y: b.y + b.height / 4, width: b.height / 2, height: b.height / 2 });
   await startAt(page, server.base, "sol");
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
+  // A star whose light, size and heat are all typed and don't fit each other: its card says both, and which lights its worlds.
+  await page.locator('.area-chart .body[aria-label^="Sun"] .hit').first().click();
+  await desk(page, "Edit");
+  await depth(page, "Science");
+  for (const [field, typed] of [["Luminosity", "2"], ["Radius", "1"], ["Surface", "5772"]]) {
+    const row = page.locator(".field").filter({ hasText: new RegExp(`^${field}`, "i") }).first();
+    const input = row.locator("input");
+    await input.fill(typed);
+    await input.press("Enter");
+    // Its label says it was set once the card shows the star as it now is.
+    await row.filter({ hasText: /·\s*set/i }).waitFor({ timeout: 30000 });
+  }
+  const beside = await page.locator('[data-beside="luminosity_sun"]').innerText({ timeout: 20000 });
+  assert.match(beside, /^Stated 2 L☉; its size and heat give 1(\.00?)? L☉\. Its worlds are lit by the stated figure\.$/);
+  await shot(page, "typed-apart");
+  await depth(page, "Curious");
+  await desk(page, "Explore");
   await more(page, "Campaign…");
   const od = page.getByRole("dialog", { name: "Campaign" });
   await od.getByLabel("File", { exact: true }).setInputFiles(file);
@@ -54,6 +71,12 @@ try {
     throw new Error(`no Adrian: ${(await page.locator("body").innerText()).slice(0, 600)} (${e.message})`);
   });
   await shot(page, "tau-ceti");
+  // Tau Ceti's light, size and heat come from one measurement and agree, so its card gives one figure and nothing beside it.
+  await page.locator('.area-chart .body[aria-label^="Tau Ceti,"] .hit, .area-chart .body[aria-label="Tau Ceti"] .hit').first().click();
+  await depth(page, "Science");
+  await page.locator('.field [aria-label="Why luminosity?"]').first().waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('[data-beside="luminosity_sun"]').count(), 0, "the star's figures agree");
+  await depth(page, "Curious");
   await adrian.locator(".hit").click();
   await go(page, "body");
   await page.waitForSelector("[data-body] [data-tier]:not([data-tier='']):not([data-facing]) canvas", { timeout: 40000 }).catch(async (e) => {

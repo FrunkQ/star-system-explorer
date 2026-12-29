@@ -902,7 +902,7 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
         },
         "units": "seen_w and bands.visible: W as the eye weighs it (× 683 for lumens), starlight only: the rings' gas glow (Hα, Hβ) is `glow`, the sum of the rings' own; infrared, ultraviolet: λL_λ at Ks and U, W; xray: W (0.5–8 keV); radio: W in the 21 cm line; places kpc, the disc's spin +z",
         "references": [
-            "Kennicutt 1998 and the G3 rings: each ring's stars formed step by step",
+            "Blitz and Rosolowsky 2006 and the G3 rings: each ring's stars formed step by step, from its cold clouds",
             "the sky's simple stellar population (fill-star IMF and states as blackbodies)",
             "Cardelli, Clayton and Mathis 1989: dust by wavelength",
             DUST_DEPTH, ATTENUATION, BIRTH_CLOUD, XRAY, HI_LINE,

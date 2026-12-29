@@ -83,3 +83,32 @@ test("a sky wanted soon is read once, in its turn, with no brighter step first, 
     await k.close();
   }
 });
+
+// A system open in True is already reading its sky behind every picture when the zoom asks for it. The zoom's wish waited on
+// that slow read, which runs only once nothing else is asked, and the zoom was not ready after minutes (29 Dec 2026).
+test("a sky wanted soon does not wait on the same sky being read behind the pictures", { timeout: 5000 }, async () => {
+  const sky = (limit: number) => ({ points: { n: 1, address: [`star:${limit}`], dir: [1, 0, 0], distance_pc: [1], light_time_yr: [1], teff_k: [5000], luminosity_lsun: [1], double: [false], pinned: [false], mag: { V: [1] } }, sun_mag: { V: -26.76 }, limit_mag: limit, observer: { xyz_pc: [8000, 0, 0] } });
+  const behind: { limit: number; go: () => void }[] = [];
+  const reader = {
+    universe: { id: "kestrel", seed: "k" },
+    skyFromHere: (a: Record<string, unknown>) =>
+      new Promise<{ ok: true; sky: unknown }>((res) => {
+        const limit = Number(a.limit_mag);
+        const go = () => res({ ok: true, sky: sky(limit) });
+        if (a.behind) behind.push({ limit, go });
+        else go();
+      }),
+  };
+  const store = new SkyStore();
+  const heard: number[] = [];
+  store.read(reader, "u:kestrel/sys:0", (k) => void heard.push(k.limit_mag));
+  assert.deepEqual(behind.map((b) => b.limit), [4], "the backdrop has asked for its first part");
+  const soon = await store.until(reader, "u:kestrel/sys:0", 5.5, true);
+  assert.equal(soon.limit_mag, 5.5);
+  // The slow read ends later, and its brighter step is not put over what came in.
+  for (let i = 0; i < behind.length; i++) {
+    behind[i]!.go();
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  assert.deepEqual(heard, [5.5, 6.5], "deeper each time");
+});

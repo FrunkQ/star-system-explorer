@@ -7,10 +7,10 @@
 //   material.colorNode = bands(lat.add(lad.node.dot(north).div(radius)));
 //   // every frame:
 //   lad.set(rungs(resolved, discScale(R, px, w), tier, t_s, seed), { axis: spinAxis, stretch: resolved.stretch });
-import { Vector3, Vector4 } from "three";
-import { Fn, Loop, abs, cos, dot, exp, float, floor, If, int, log, max, min, sin, sqrt, step, uniform, uniformArray, vec3 } from "three/tsl";
+import { DataTexture, FloatType, NearestFilter, RGBAFormat, Vector3, Vector4 } from "three";
+import { Fn, Loop, abs, cos, dot, exp, float, floor, If, int, log, max, min, sin, sqrt, step, textureLoad, ivec2, uniform, uniformArray, vec3, vec4 } from "three/tsl";
 import { MAX_RUNGS, FLOW_REACH, type NoiseKind, type Rung } from "./ladder.ts";
-import { cell, curl, ridged, simplex, type Ops, type V3 } from "./ladder-noise.ts";
+import { cell, curl, PERIOD, ridged, simplex, SIMPLEX_SCALE, simplexTable, type Ops, type V3 } from "./ladder-noise.ts";
 
 // TSL nodes carry their maths as methods; three's types for them are loose, so the node type stays loose here too.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -34,6 +34,50 @@ export const TSL: Ops<N> = {
   exp: (a) => exp(a),
   log: (a) => log(a),
 };
+
+/** The noise's table (ladder-noise.ts `simplexTable`), one for every shader that reads it. */
+let table: DataTexture | null = null;
+function tableTexture(): DataTexture {
+  if (table) return table;
+  const t = new DataTexture(simplexTable(), PERIOD, PERIOD + 1, RGBAFormat, FloatType);
+  t.magFilter = t.minFilter = NearestFilter;
+  t.needsUpdate = true;
+  return (table = t);
+}
+
+/**
+ * Plain simplex at a vec3 place in lattice units, read from the table: its gradient (xyz) and value (w), the numbers of
+ * ladder-noise.ts `simplex` with no turn. Worked out at each of the cloud decks' 42 octaves, the noise was 70% of a program
+ * that Direct3D took over a minute to build (the PC, 29 Dec 2026). Written where it is asked for, inside the caller's `Fn`:
+ * three.js keeps a function with a layout from one program to the next, with the first program's name for the table.
+ */
+export function simplexRead(at: N): N {
+  const q: N = at.toVar();
+  const noise = tableTexture();
+  const wrap = (v: N): N => v.sub(floor(v.div(PERIOD)).mul(PERIOD));
+  const cellAt: N = floor(q.add(dot(q, vec3(1 / 3)))).toVar();
+  const x0: N = q.sub(cellAt).add(dot(cellAt, vec3(1 / 6))).toVar();
+  // Which simplex of the six in the cube: the corners' order, as `simplex` ranks them.
+  const g: N = step(x0.yzx, x0.xyz).toVar();
+  const l: N = vec3(1).sub(g).toVar();
+  const base: N = wrap(cellAt).toVar();
+  const sum: N = vec4(0).toVar();
+  const corner = (off: N, c: number) => {
+    const x: N = x0.sub(off).add(c / 6).toVar();
+    const p: N = wrap(base.add(off).add(0.5)).toVar();
+    const h: N = textureLoad(noise, ivec2(p.yz), int(0)).x;
+    const n: N = textureLoad(noise, ivec2(int(wrap(p.x.add(h))), int(PERIOD)), int(0)).xyz.toVar();
+    const w: N = max(float(0.5).sub(dot(x, x)), 0).toVar();
+    const gd: N = dot(n, x).toVar();
+    const w3: N = w.mul(w).mul(w).toVar();
+    sum.addAssign(vec4(n.mul(w).sub(x.mul(gd.mul(8))), gd.mul(w)).mul(w3));
+  };
+  corner(vec3(0), 0);
+  corner(min(g, l.zxy), 1);
+  corner(max(g, l.zxy), 2);
+  corner(vec3(1), 3);
+  return sum.mul(SIMPLEX_SCALE);
+}
 
 export interface LadderNode {
   readonly kind: NoiseKind;

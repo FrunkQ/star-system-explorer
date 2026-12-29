@@ -8737,7 +8737,15 @@ pub enum Response {
     /// `resolved_system`. `source`: `formation`, `v3` or `facts`. `facts`:
     /// address to field to value under the system. `evidence`: address to
     /// field to `{evidence, by}`: the label (`authored`, `derived`, ...) and
-    /// the kind of the event that set it (`time.aged` for a write-back). `spec`: an `sse-time`
+    /// the kind of the event that set it (`time.aged` for a write-back). A
+    /// star's `star.luminosity`, `body.radius` or
+    /// `star.effective_temperature` that gave way to better sourced ones is
+    /// `derived`, `by` the law of a star's light, with what it `was`; a light
+    /// as well stated as the other two that disagrees with them carries
+    /// `size_and_heat_w`, what they give (W). A catalogued
+    /// `planet.surface_temperature` that no longer holds carries `scaled_by`:
+    /// which of `star`, `orbit` and `albedo` changed since, with the
+    /// catalogue's figure as `was`. `spec`: an `sse-time`
     /// SystemSpec (absent without a star mass and age). `surfaces`: S0
     /// envelopes. `tiles`: S1 tiles; `refused`: tiles not given, with why.
     /// `clouds`: a formation run's leftovers (F5), each `{address, kind,

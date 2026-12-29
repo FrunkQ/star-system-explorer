@@ -166,7 +166,7 @@ pub fn with_own(
             disc_kpc: then.disc_kpc,
             stars_msun: brought * (1.0 - then.bulge / then.stars.max(1.0)).max(0.0),
             gas_msun: then.gas,
-            gas_scale: gp.structure.gas_scale_factor,
+            gas_scale: then.gas_scale(gp.structure.gas_scale_factor),
         });
     }
 }

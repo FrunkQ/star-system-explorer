@@ -117,6 +117,8 @@ pub struct Web {
     void_t: Option<(f64, Vec<[f64; 3]>)>,
     /// What is added to the draws near a measured place.
     pub(crate) nudges: crate::measured::Nudges,
+    /// Each octave's lattice spacing, Mpc.
+    spacings: Vec<f64>,
 }
 
 /// Draws of a unit Gaussian field's tidal tensor, for the T-web threshold.
@@ -209,6 +211,32 @@ fn kernel_variance_1d() -> f64 {
 #[derive(Default)]
 pub struct Cache {
     values: BTreeMap<(u32, i64, i64, i64), f64>,
+    /// The values last read in each octave, one place for all indices that
+    /// are the same `NEAR` apart: what is asked for lies close together, so
+    /// this is found without a search.
+    near: Vec<Vec<([i64; 3], f64)>>,
+    /// The last lattice cells read in each octave, with their 64 corners, by
+    /// whether each index is odd: a step either way from a place then keeps
+    /// both cells. A tide takes 19 readings within a quarter of a cell.
+    cells: Vec<[Option<Box<Corners>>; 8]>,
+}
+
+/// Lattice points kept at hand along each axis.
+const NEAR: i64 = 16;
+
+impl Cache {
+    /// Make ready for another place: what is close at hand stays, the long
+    /// list goes, so reading many places in turn takes no more room than one.
+    // plumbing: empties a list.
+    pub(crate) fn elsewhere(&mut self) {
+        self.values.clear();
+    }
+}
+
+/// One lattice cell and the values its spline reads, x slowest.
+struct Corners {
+    base: [i64; 3],
+    values: [f64; 64],
 }
 
 impl Web {
@@ -223,9 +251,11 @@ impl Web {
         }
         let kv = m::pow(kernel_variance_1d(), 3.0);
         let mut tide = vec![];
+        let mut spacings = vec![];
         let mut prev = 0.0;
         for j in 0..params.octaves.max(TIDE_OCTAVES) {
             let spacing = params.top_spacing_mpc / m::pow(2.0, f64::from(j));
+            spacings.push(spacing);
             let s2 = cosmo.sigma2_r(CELL_RADIUS * spacing);
             let draws = Stream::new(&format!("cosmos.web.o{j}.v1"))
                 .map(|s| Draws::new(*seed, universe.clone(), s))
@@ -247,6 +277,7 @@ impl Web {
             None => None,
         };
         let mut web = Web {
+            spacings,
             params,
             amplitude,
             variance,
@@ -273,14 +304,28 @@ impl Web {
     }
 
     pub fn spacing(&self, j: u32) -> f64 {
-        self.params.top_spacing_mpc / m::pow(2.0, f64::from(j))
+        let kept = self.spacings.get(j as usize).copied();
+        kept.unwrap_or_else(|| self.params.top_spacing_mpc / m::pow(2.0, f64::from(j)))
     }
 
     fn lattice(&self, cache: &mut Cache, j: u32, ix: i64, iy: i64, iz: i64) -> f64 {
-        *cache
-            .values
-            .entry((j, ix, iy, iz))
-            .or_insert_with(|| self.lattice_value(j, ix, iy, iz))
+        let at = j as usize;
+        if cache.near.len() <= at {
+            cache.near.resize_with(at + 1, Vec::new);
+        }
+        let near = &mut cache.near[at];
+        if near.is_empty() {
+            near.resize(NEAR.pow(3) as usize, ([i64::MIN; 3], 0.0));
+        }
+        let index = [ix, iy, iz];
+        let slot = index.iter().fold(0, |k, i| NEAR * k + (i & (NEAR - 1)));
+        let kept = &mut near[slot as usize];
+        if kept.0 != index {
+            let value = cache.values.entry((j, ix, iy, iz));
+            let value = value.or_insert_with(|| self.lattice_value(j, ix, iy, iz));
+            *kept = (index, *value);
+        }
+        kept.1
     }
 
     pub(crate) fn lattice_value(&self, j: u32, ix: i64, iy: i64, iz: i64) -> f64 {
@@ -297,6 +342,26 @@ impl Web {
         self.tide[j as usize].0
     }
 
+    /// The values round one lattice cell.
+    // plumbing: reads the lattice, or keeps what it last read.
+    fn corners<'a>(&self, cache: &'a mut Cache, j: u32, base: [i64; 3]) -> &'a [f64; 64] {
+        let at = j as usize;
+        if cache.cells.len() <= at {
+            cache.cells.resize_with(at + 1, Default::default);
+        }
+        let slot = base.iter().fold(0, |k, b| 2 * k + (b & 1) as usize);
+        let kept = matches!(&cache.cells[at][slot], Some(c) if c.base == base);
+        if !kept {
+            let values = core::array::from_fn(|k| {
+                let d = [k / 16, k / 4 % 4, k % 4].map(|d| d as i64 - 1);
+                self.lattice(cache, j, base[0] + d[0], base[1] + d[1], base[2] + d[2])
+            });
+            cache.cells[at][slot] = Some(Box::new(Corners { base, values }));
+        }
+        let c = cache.cells[at][slot].as_ref();
+        &c.expect("just filled").values
+    }
+
     /// One octave of delta0 at x (comoving Mpc), before its amplitude.
     pub(crate) fn octave(&self, cache: &mut Cache, j: u32, x: [f64; 3]) -> f64 {
         let s = self.spacing(j);
@@ -308,18 +373,13 @@ impl Web {
             base[d] = f as i64;
             w[d] = cr_weights(u - f);
         }
+        let corners = self.corners(cache, j, base);
         let mut v = 0.0;
-        for a in 0..4 {
-            for b in 0..4 {
-                for c in 0..4 {
-                    let l = self.lattice(
-                        cache,
-                        j,
-                        base[0] + a as i64 - 1,
-                        base[1] + b as i64 - 1,
-                        base[2] + c as i64 - 1,
-                    );
-                    v += w[0][a] * w[1][b] * w[2][c] * l;
+        for (a, plane) in corners.chunks_exact(16).enumerate() {
+            for (b, row) in plane.chunks_exact(4).enumerate() {
+                let share = w[0][a] * w[1][b];
+                for (l, c) in row.iter().zip(&w[2]) {
+                    v += share * c * l;
                 }
             }
         }

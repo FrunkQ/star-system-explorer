@@ -166,7 +166,10 @@ fn the_home_sits_among_stars_and_dust_like_the_suns() {
                 here.stars
             );
             let pole = dust(here.gas, here.feh);
-            assert!(pole < 0.24, "{id}: {pole} magnitudes overhead at {r} kpc");
+            // Within two errors of what is wished for.
+            let wish = Surroundings::default();
+            let most = wish.pole_a_v + 2.0 * wish.pole_a_v_error;
+            assert!(pole < most, "{id}: {pole} magnitudes overhead at {r} kpc");
             // Another wish is another place: a crowded one inside, a sparse one outside.
             let like = |stars_pc2: f64| {
                 e.radius_like(&Surroundings {
@@ -232,7 +235,10 @@ fn a_wide_thin_galaxy_s_home_is_outside_its_bulge() {
         c["sun_radius_kpc"].as_f64().unwrap(),
         c["disc_kpc"].as_f64().unwrap(),
     );
-    assert!(rd > 8.0, "no longer a wide disc: {rd}");
+    // Even its middle holds fewer stars per pc^2 than the Sun's surroundings.
+    let middle =
+        c["now"]["stars"].as_f64().unwrap() / (2.0 * std::f64::consts::PI * rd * rd * 1.0e6);
+    assert!(middle < 30.0, "no longer a thin disc: {middle} at {rd} kpc");
     assert!(r >= rd && r < 3.0 * rd, "{r} kpc in a disc of {rd}");
 }
 

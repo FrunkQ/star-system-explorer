@@ -3,26 +3,25 @@
 //! A small set of rate equations per galaxy, stepped on a fixed grid (default
 //! 10 Myr) from z = 20 to now: the "bathtub" or regulator model (Bouche et
 //! al. 2010; Lilly et al. 2013; Dave et al. 2012).
-//! - Gas supply = baryon fraction x halo growth x an efficiency that is zero
-//!   below the reionisation filtering mass after reionisation (Gnedin 2000)
-//!   and falls in hot haloes above about 1e12 solar masses.
+//! - Gas supply: the baryon share of what the halo takes in, but a halo too
+//!   small to hold gas against the light between galaxies leaves it outside
+//!   until it is bigger (`sse.galaxy.gas_falling_in`, `lightest_halo`).
+//! - It joins the hot gas round the galaxy, which cools and falls to the disc
+//!   (`halo_gas_cools`) unless the black hole keeps it hot (`hole_keeps_hot`).
 //! - Star formation where the disc's gas is dense: gas lands where its own
 //!   turning holds it and makes stars by the rings' law (`landing`, AM2), so
 //!   how fast a galaxy uses its gas up, and how wide its disc is, follow.
-//! - Preventive feedback: small haloes heat their surroundings so less gas
-//!   falls in at all (Dave, Finlator and Oppenheimer 2012), which lets small
-//!   galaxies stay metal-rich enough while staying small.
-//! - Outflow = eta x star formation, eta = (v_c / v_eta)^-a (slope 2 is the
-//!   energy-driven-wind scaling; the (1+z) term after Muratov et al. 2015, tuned).
+//! - Winds lift gas out of the disc into the hot gas (`wind_lifted`), and push
+//!   some of the hot gas out of the halo (`wind_thrown_out`), whence it comes
+//!   back over billions of years (`wind_comes_back`).
 //! - Gas returned by dying stars: an instantaneous fraction R (the delays are
 //!   in the rings, section 6).
-//! - Metals: a yield per mass formed; outflows carry gas-phase metals out.
-//! - Major mergers bring the incoming galaxy's stars into the bulge (ex-situ
-//!   growth, ratio^2 of the host's stars; in big haloes the smooth ex-situ
-//!   term below counts the satellites instead).
-//! - Black hole: seeded, grows steadily with its galaxy and in merger-driven
-//!   bursts; a big black hole in a big halo stops the hot halo cooling
-//!   (radio-mode feedback, Croton et al. 2006), smoothly, with no threshold.
+//! - Metals: a yield per mass formed; winds carry off most of what the stars
+//!   driving them made (`wind_metals`).
+//! - Mergers stir the disc's stars into the bulge and burn some of its gas at
+//!   once (`merger_burst`), by how big the newcomer is and how much gas there is.
+//! - Black hole: seeded; it grows with the stars (`hole_grows`) and gorges in
+//!   mergers (`hole_gorges`), each galaxy's own a little faster or slower.
 //! - Shape: disc scale length from spin and virial radius (Mo, Mao and White
 //!   1998, simplified); a major merger moves stars into a bulge and triggers
 //!   a starburst; a disc heavy for its halo grows a bar (Efstathiou, Lake and
@@ -41,23 +40,12 @@ pub const G_KPC: f64 = sse_core::sheet::GM_SUN / (1e3 * sse_core::sheet::PC) / 1
 pub struct GalaxyParams {
     pub step_myr: f64,
     pub z_start: f64,
-    /// Reionisation redshift (from G1's epochs) and the filtering mass after it.
+    /// Reionisation redshift (from G1's epochs).
     pub z_reion: f64,
-    pub filtering_mass: f64,
-    /// Hot-halo suppression of cooling: 1 / (1 + (M_h / M_hot)^k).
+    /// Above this halo mass satellites sinking in bring the stars from
+    /// elsewhere, not the great mergers: 1 / (1 + (M_h / M_hot)^k) goes to 0.
     pub hot_mass: f64,
     pub hot_slope: f64,
-    /// Preventive feedback: inflow times 1 / (1 + (v_c / v_prev)^-k) (Dave, Finlator and Oppenheimer 2012).
-    pub prevent_v: f64,
-    pub prevent_slope: f64,
-    pub eta_v: f64,
-    pub eta_slope: f64,
-    pub eta_max: f64,
-    /// Winds are stronger in the young universe: eta times (1+z)^k (Muratov et al. 2015 find k near 1.3).
-    pub eta_z_slope: f64,
-    /// Ejected gas falls back on t = gamma (1e10 / M_h) (Henriques et al. 2013),
-    /// so small galaxies form their stars late, as observed.
-    pub return_gamma_gyr: f64,
     pub return_fraction: f64,
     /// Metal yield per mass of stars formed (all metals).
     pub yield_z: f64,
@@ -67,28 +55,20 @@ pub struct GalaxyParams {
     /// galaxies are mostly built this way (Rodriguez-Gomez et al. 2016).
     pub exsitu_fraction: f64,
     pub exsitu_ratio: f64,
+    /// Share of its cold gas a companion still holds when it reaches the
+    /// middle: what galaxies grown with companions (`feed`) come to, for those
+    /// grown alone.
+    pub companion_gas: f64,
     pub seed_black_hole: f64,
-    /// Fraction of a burst's stars that feeds the black hole.
-    pub black_hole_feed: f64,
-    /// Steady feeding: black hole growth per mass of stars formed. Holes
-    /// track bulges (Kormendy and Ho 2013); feeding them from all star
-    /// formation, disc as well, is our simplification.
-    pub black_hole_steady: f64,
-    /// Black holes brought in with ex-situ stars: the merging galaxies' holes
-    /// sink with their stars and coalesce, at this hole-to-stars ratio: the
-    /// bulge ratio of Kormendy and Ho 2013 (Reines and Volonteri 2015 find
-    /// 2.5e-4 against total stellar mass, so it runs high for disc-rich
-    /// arrivals). This is how the
-    /// biggest galaxies get billion-sun holes.
-    #[serde(default = "exsitu_black_hole_default")]
-    pub exsitu_black_hole: f64,
-    /// Gas turned into stars in a major merger, times the mass ratio.
-    pub burst_fraction: f64,
-    /// Radio-mode feedback: cooling times 1 / (1 + (M_h / M_q)^k (M_bh / M_bh,q)),
-    /// so a big black hole in a big halo shuts off the gas supply (Croton et al. 2006).
-    pub quench_halo: f64,
-    pub quench_halo_slope: f64,
-    pub quench_black_hole: f64,
+    /// How far each galaxy's own black hole growth scatters about the average
+    /// law, powers of ten (0.45 to 0.65 whatever the date, Guia and Pacucci
+    /// 2024, doi:10.3847/2515-5172/ad530c). The law is an average over
+    /// galaxies, so the middle one grows its hole slower than that.
+    pub black_hole_spread: f64,
+    /// How brightly hot gas shines its heat away.
+    pub cooling_curve: crate::landing::CoolingCurve,
+    /// Gas a near miss turns into stars, times the mass ratio.
+    pub pass_burst: f64,
     /// A galaxy counts as quenched below this specific star formation rate, per year.
     pub quenched_ssfr: f64,
     /// Bar instability below this Efstathiou-Lake-Negroponte value.
@@ -103,14 +83,6 @@ pub struct GalaxyParams {
     /// DM4: the dark matter profile and the rotation curve.
     #[serde(default)]
     pub structure: crate::structure::StructureParams,
-    /// How gas makes stars where it lies: the rings' own settings, put here
-    /// as the pack is read.
-    #[serde(skip)]
-    pub gas_law: crate::rings::RingParams,
-}
-
-fn exsitu_black_hole_default() -> f64 {
-    1.0e-3
 }
 
 impl Default for GalaxyParams {
@@ -119,34 +91,22 @@ impl Default for GalaxyParams {
             step_myr: 10.0,
             z_start: 20.0,
             z_reion: 7.7,
-            filtering_mass: 1.0e9,
             hot_mass: 5.0e11,
             hot_slope: 2.0,
-            prevent_v: 60.0,
-            prevent_slope: 3.0,
-            eta_v: 200.0,
-            eta_slope: 2.0,
-            eta_max: 60.0,
-            eta_z_slope: 1.0,
-            return_gamma_gyr: 60.0,
             return_fraction: 0.4,
-            yield_z: 0.02,
+            yield_z: 0.0137,
             exsitu_fraction: 0.3,
             exsitu_ratio: 0.02,
-            seed_black_hole: 1.0e5,
-            black_hole_feed: 0.01,
-            black_hole_steady: 5.0e-4,
-            exsitu_black_hole: exsitu_black_hole_default(),
-            burst_fraction: 0.5,
-            quench_halo: 1.0e12,
-            quench_halo_slope: 2.0,
-            quench_black_hole: 3.0e7,
+            companion_gas: 0.3,
+            seed_black_hole: 1.0e3,
+            black_hole_spread: 0.5,
+            cooling_curve: Default::default(),
+            pass_burst: 0.5,
             quenched_ssfr: 1.0e-11,
             bar_threshold: 1.1,
             settle_threshold: 0.9,
             history_every: 5,
             structure: Default::default(),
-            gas_law: Default::default(),
         }
     }
 }
@@ -170,6 +130,25 @@ pub struct GalaxyState {
     pub v_c: f64,
     /// Disc scale length, kpc.
     pub disc_kpc: f64,
+    /// The cold gas's own scale length, kpc (0: not known).
+    #[serde(default, skip_serializing)]
+    pub gas_kpc: f64,
+    /// Hot gas held in the halo, solar masses (0: not known).
+    #[serde(default, skip_serializing)]
+    pub hot_msun: f64,
+}
+
+impl GalaxyState {
+    /// How much wider its gas lies than its stars: its own, or what is
+    /// `taken` where that is not known.
+    // plumbing: a ratio.
+    pub fn gas_scale(&self, taken: f64) -> f64 {
+        if self.gas_kpc > 0.0 && self.disc_kpc > 0.0 {
+            self.gas_kpc / self.disc_kpc
+        } else {
+            taken
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -199,6 +178,11 @@ pub struct Galaxy {
     /// Hot gas round the galaxy in each step, before any of it cools.
     #[serde(default, skip_serializing)]
     pub hot_gas: Vec<f64>,
+    /// AM5: what the winds did in each step: gas lifted for each solar mass of
+    /// stars made, gas pushed out of the halo (solar masses), and the share of
+    /// the hot gas that was.
+    #[serde(default, skip_serializing)]
+    pub winds: Vec<[f64; 3]>,
     /// AM2: how wide the disc is (scale length, kpc) that each step's new gas
     /// lands in; and the rings' unit of length, which is
     /// the halo's and so no edit's.
@@ -252,10 +236,12 @@ pub fn a_of_t(table: &[(f64, f64)], t: f64) -> f64 {
 }
 
 impl GalaxyParams {
-    /// Wind mass loading at circular speed v_c (km/s) and redshift z.
-    pub fn eta(&self, v_c: f64, z: f64) -> f64 {
-        (m::pow(v_c / self.eta_v, -self.eta_slope) * m::pow(1.0 + z, self.eta_z_slope))
-            .min(self.eta_max)
+    /// How fast a galaxy's black hole grows, over the average law's, for its
+    /// own draw (`Halo::hole`): a lognormal's place about its mean.
+    // plumbing: a draw turned into its distribution.
+    pub fn hole_growth(&self, draw: f64) -> f64 {
+        let s = self.black_hole_spread;
+        m::pow(10.0, s * draw - 0.5 * m::ln(10.0) * s * s)
     }
 
     pub fn virial(&self, c: &Cosmology, mh: f64, a: f64) -> (f64, f64) {
@@ -365,6 +351,104 @@ pub fn evolve_with(c: &Cosmology, p: &GalaxyParams, halo: &Halo, edits: &[Edit])
     evolve_feeding(c, p, halo, edits, None, None)
 }
 
+/// A halo's line at each step of its galaxy's life, and what the laws say of
+/// it alone. Haloes fed alike share one, however fast they turn and whatever
+/// merges in them (`estimate`).
+pub(crate) struct Line {
+    steps: Vec<Step>,
+    along: crate::landing::Along,
+    /// What the hole of a typical small companion brings, over the stars that
+    /// come with it: for a galaxy grown on its own.
+    brought: std::cell::OnceCell<Vec<f64>>,
+    t0: f64,
+    dt: f64,
+}
+
+struct Step {
+    /// The universe's age (Gyr) at the step's start, and its redshift.
+    t: f64,
+    z: f64,
+    /// The halo's mass then, what it gains in the step, its edge (kpc), how
+    /// fast that circles (km/s) and how closely packed its middle is.
+    mh: f64,
+    dmh: f64,
+    r_vir: f64,
+    v_c: f64,
+    c200: f64,
+    /// At the step's end: redshift, mass and edge speed.
+    end: [f64; 3],
+}
+
+impl Line {
+    // plumbing: reads the halo's line on the galaxy's own steps.
+    pub fn new(c: &Cosmology, p: &GalaxyParams, halo: &Halo, laws: &crate::landing::Laws) -> Line {
+        // One table for every galaxy of a universe.
+        let given = (c.p.clone(), p.z_start);
+        let table = sse_physics::memo_for("cosmos.galaxy.time_table", &given, || {
+            time_table(c, p.z_start)
+        });
+        let t0 = table[0].0;
+        let dt = p.step_myr / 1000.0;
+        let n = m::floor((c.p.now_gyr - t0) / dt) as u32;
+        let step = |k: u32| {
+            let t = t0 + dt * f64::from(k);
+            let a = a_of_t(&table, t);
+            let z = 1.0 / a - 1.0;
+            let a1 = a_of_t(&table, t + dt);
+            let mh = halo.mass_at(z);
+            let z1 = 1.0 / a1 - 1.0;
+            let mh1 = halo.mass_at(z1);
+            let (r_vir, v_c) = p.virial(c, mh, a);
+            Step {
+                t,
+                z,
+                mh,
+                dmh: (mh1 - mh).max(0.0),
+                r_vir,
+                v_c,
+                c200: crate::infall::concentration_dm14(mh, z.max(0.0), c.h),
+                end: [z1, mh1, p.virial(c, mh1, a1).1],
+            }
+        };
+        let steps: Vec<Step> = (0..n).map(step).collect();
+        let at: Vec<[f64; 4]> = steps.iter().map(|s| [s.mh, s.v_c, s.z, s.t]).collect();
+        Line {
+            along: laws.along(p, &at),
+            brought: Default::default(),
+            steps,
+            t0,
+            dt,
+        }
+    }
+
+    /// `brought` at step `k`. The typical companion has a tenth of the halo's
+    /// mass (Rodriguez-Gomez et al. 2016).
+    fn brought(&self, p: &GalaxyParams, laws: &crate::landing::Laws, k: usize) -> f64 {
+        self.brought.get_or_init(|| {
+            let of = |s: &Step| (0.1 * p.exsitu_ratio * s.mh, s.z);
+            let (stars, z): (Vec<f64>, Vec<f64>) = self.steps.iter().map(of).unzip();
+            laws.holes_brought(&stars, &z, p.return_fraction)
+        })[k]
+    }
+}
+
+/// A galaxy grown to today, before its look and its rotation are worked out.
+pub(crate) struct Grown {
+    pub history: Vec<GalaxyState>,
+    /// Gas thrown out of the halo and not yet back, or never let in.
+    pub outside: f64,
+    pub now: GalaxyState,
+    agn: Vec<(f64, f64)>,
+    inflow: Vec<f64>,
+    returned: Vec<f64>,
+    hot_gas: Vec<f64>,
+    winds: Vec<[f64; 3]>,
+    landed: Vec<f64>,
+    ring_unit: f64,
+    arm_discs: Vec<(GalaxyState, Option<f64>)>,
+    assembled: Option<crate::feed::Assembled>,
+}
+
 /// As `evolve_with`; with a feed (GH3), the tree's arrivals replace G3's
 /// merger and smooth ex-situ stand-ins, and inked mergers keep G3's rule.
 pub fn evolve_feeding(
@@ -375,23 +459,79 @@ pub fn evolve_feeding(
     feed: Option<(&crate::feed::ResponseParams, &[crate::feed::Arrival])>,
     turns: Option<&dyn Fn(f64) -> f64>,
 ) -> Galaxy {
-    let table = time_table(c, p.z_start);
-    let t0 = table[0].0;
-    let now = c.p.now_gyr;
-    let dt = p.step_myr / 1000.0;
-    let n = m::floor((now - t0) / dt) as u32;
+    let laws = crate::landing::Laws::held();
+    let line = Line::new(c, p, halo, &laws);
+    let g = grow(c, p, halo, (&line, &laws), edits, feed, turns);
+    let now_state = g.now;
+    let disc_mass = (now_state.stars - now_state.bulge) + now_state.gas;
+    // The rotation curve now (DM4), and its peak for the bar test.
+    let structure = crate::structure::Structure::new(
+        c,
+        &p.structure,
+        &|z| halo.mass_at(z),
+        &now_state,
+        1.0 / (1.0 + now_state.z),
+    );
+    let rotation = crate::structure::curve_table(&structure);
+    let v_max = rotation.iter().map(|e| e.1).fold(0.0, f64::max);
+    let firm = laws.steadiness(v_max, disc_mass.max(1.0), now_state.disc_kpc.max(1.0e-3));
+    let barred = firm < p.bar_threshold;
+    let morphology = classify(&now_state, barred);
+    Galaxy {
+        halo: halo.address.clone(),
+        history: g.history,
+        now: now_state,
+        morphology,
+        barred,
+        active_nuclei: g.agn,
+        inflow: g.inflow,
+        returned: g.returned,
+        hot_gas: g.hot_gas,
+        winds: g.winds,
+        landed_kpc: g.landed,
+        ring_unit_kpc: g.ring_unit,
+        step_gyr: line.dt,
+        t_start_gyr: line.t0,
+        rotation,
+        growth: Some(std::sync::Arc::new(crate::arms::Growth::new(
+            c,
+            &p.structure,
+            halo,
+            g.arm_discs,
+        ))),
+        assembled: g.assembled,
+        ejected_now: g.outside,
+    }
+}
+
+/// A galaxy's life, step by step, on its halo's `line`.
+pub(crate) fn grow(
+    c: &Cosmology,
+    p: &GalaxyParams,
+    halo: &Halo,
+    (line, laws): (&Line, &crate::landing::Laws),
+    edits: &[Edit],
+    feed: Option<(&crate::feed::ResponseParams, &[crate::feed::Arrival])>,
+    turns: Option<&dyn Fn(f64) -> f64>,
+) -> Grown {
+    let (t0, dt, n) = (line.t0, line.dt, line.steps.len() as u32);
     let fb = c.p.omega_b / c.p.omega_m;
     let loose = feed.map_or(1.0, |(_, arrivals)| crate::feed::loose_share(arrivals));
     let (mut gas, mut stars, mut bulge, mut metals, mut bh) =
         (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64, p.seed_black_hole);
     let (mut ejected, mut ejected_metals) = (0.0_f64, 0.0_f64);
+    // Gas a small halo cannot pull in yet: it waits outside.
+    let mut waits = 0.0_f64;
     let mut lie = crate::landing::Gas::new();
-    let laws = crate::landing::Laws::held();
+    // What the hole gains for each solar mass of stars made.
+    let own_growth = p.hole_growth(halo.hole);
+    let hole_eats = |stars: f64, z: f64| laws.hole_grows(stars, z) * own_growth;
     // The hot gas of a galaxy grown on its own, and all that ever came in.
     let mut warm = crate::landing::Left::default();
     let mut warm_seen = crate::landing::Left::default();
     let (mut halo_gas, mut halo_metals) = (fb * loose * halo.mass_at(p.z_start), 0.0);
     let mut hot_gas = vec![];
+    let mut winds = vec![];
     let mut history = vec![];
     let mut arm_discs = vec![];
     let mut inflow_steps = vec![];
@@ -414,6 +554,8 @@ pub fn evolve_feeding(
     };
     let mut feeding = feed.map(|(rp, arrivals)| crate::feed::Feeding {
         rp,
+        laws,
+        hole_growth: own_growth,
         arrivals,
         next: 0,
         out: Default::default(),
@@ -443,48 +585,48 @@ pub fn evolve_feeding(
         )
     };
     let mut state = None;
-    for k in 0..n {
-        let t = t0 + dt * f64::from(k);
-        let a = a_of_t(&table, t);
-        let z = 1.0 / a - 1.0;
-        let a1 = a_of_t(&table, t + dt);
-        let mh = halo.mass_at(z);
-        let dmh = (halo.mass_at(1.0 / a1 - 1.0) - mh).max(0.0);
-        let (r_vir, v_c) = p.virial(c, mh, a);
+    for (k, at) in (0..n).zip(&line.steps) {
+        let &Step {
+            t,
+            z,
+            mh,
+            dmh,
+            r_vir,
+            v_c,
+            c200,
+            end: [z1, mh1, v_c1],
+        } = at;
+        let along = |x: &[f64]| x[k as usize];
+        // Gas a small halo leaves outside falls in once it is big enough.
+        let even = fb * loose * dmh;
+        let smooth_in = (even * along(&line.along.falls)).min(even + waits);
+        waits += even - smooth_in;
         // How much what cools now turns. Fed by its tree, its books say; grown
         // on its own, its halo keeps one spin, so its gas brings in what that
         // takes, mixes with the hot gas there, and cools from the mixture.
         let each = match turns {
             Some(f) => f(t),
             None => {
-                let whole = m::sqrt(2.0) * halo.spin * r_vir * v_c * fb * loose * mh;
+                let come = fb * loose * mh - waits;
+                let whole = m::sqrt(2.0) * halo.spin * r_vir * v_c * come;
                 warm.turn += (whole - warm_seen.turn).max(0.0);
-                warm.msun += (fb * loose * mh - warm_seen.msun).max(0.0);
+                warm.msun += (come - warm_seen.msun).max(0.0);
                 warm_seen = crate::landing::Left {
-                    msun: fb * loose * mh,
+                    msun: come,
                     turn: whole,
                 };
                 laws.cools(warm.turn / warm.msun.max(1.0e-30))
             }
         };
         let hot = 1.0 / (1.0 + m::pow(mh / p.hot_mass, p.hot_slope));
-        let mut eps = hot;
-        eps /= 1.0 + m::pow(v_c / p.prevent_v, -p.prevent_slope);
-        if z < p.z_reion && mh < p.filtering_mass {
-            eps = 0.0;
-        }
-        let radio = 1.0
-            / (1.0 + m::pow(mh / p.quench_halo, p.quench_halo_slope) * bh / p.quench_black_hole);
-        eps *= radio;
-        let t_ret = p.return_gamma_gyr * 1.0e10 / mh.max(1.0);
-        // Returning gas must cool through the hot halo too, and none comes
-        // back to a galaxy a bigger one caught: that gas is the other's now.
+        // Winds' gas falls back into the halo it left, unless a bigger one has
+        // caught that since: it is the other's now, and so is what would cool.
         let own = if halo.supply.caught_z.is_some_and(|c| z < c) {
             0.0
         } else {
             1.0
         };
-        let back = ejected * (dt / t_ret).min(1.0) * hot * radio * own;
+        let back = ejected * (dt / along(&line.along.back)).min(1.0) * own;
         let back_metals = if ejected > 0.0 {
             ejected_metals * back / ejected
         } else {
@@ -495,24 +637,39 @@ pub fn evolve_feeding(
         // What the winds threw out mixes into all the hot gas, metals and
         // all, before any of it cools again.
         let brought = feeding.as_mut().map_or(0.0, |f| f.brought(t + dt));
-        let inflow = (fb * loose * dmh + brought) * eps + back;
-        halo_gas += fb * loose * dmh + brought + back;
+        halo_gas += smooth_in + brought + back;
         halo_metals += back_metals;
         hot_gas.push(halo_gas);
-        let cools = (inflow / halo_gas.max(1.0e-30) * laws.richer(mh)).min(1.0);
-        metals += halo_metals * cools;
-        halo_metals -= halo_metals * cools;
+        // It cools by its own light, less what the black hole keeps hot; none
+        // falls on itself in a halo the sky's ultraviolet can empty.
+        let cools = line.along.shines[k as usize].map_or(0.0, |shines| {
+            laws.hot_gas_cools(
+                p,
+                &crate::landing::Hot {
+                    msun: halo_gas,
+                    reach: r_vir,
+                    speed: v_c,
+                    metals: halo_metals / halo_gas.max(1.0),
+                    shines,
+                    hole: bh,
+                },
+            )
+        });
+        let inflow = (cools * dt * own).min(0.9 * halo_gas);
+        let share = inflow / halo_gas.max(1.0e-30);
+        metals += halo_metals * share;
+        halo_metals -= halo_metals * share;
         halo_gas -= inflow;
         let joins = lie.gives_back(back);
         warm.turn += joins.turn;
         warm.msun += joins.msun;
-        let cooled = (fb * loose * dmh * eps + back).min(warm.msun);
+        let cooled = inflow.min(warm.msun);
         warm.turn -= cooled * each;
         warm.msun -= cooled;
-        let eta = p.eta(v_c, z);
+        let (eta, throws) = (along(&line.along.lifted), along(&line.along.thrown));
         lie.land(inflow, each);
         let whole = lie.turn() / lie.total().max(1.0e-30);
-        let [made, blown] = lie.form(p, eta, v_c, r_vir, dt * 1.0e9);
+        let [made, blown] = lie.form(p.return_fraction, eta, v_c, z, dt * 1.0e9);
         let formed = made.msun;
         let sfr_gyr = formed / dt; // solar masses per Gyr
         let over = |x: crate::landing::Left| {
@@ -527,18 +684,37 @@ pub fn evolve_feeding(
         } else {
             0.0
         };
-        metals = (metals + p.yield_z * formed
-            - zg * ((1.0 - p.return_fraction) * formed + blown.msun))
-            .max(0.0);
-        ejected += blown.msun;
-        ejected_metals += zg * blown.msun;
+        // The wind is fresh from the supernovae, so it carries more metals than
+        // the gas it lifts.
+        let new = p.yield_z * formed;
+        let carried = (laws.carried(stars) * new).min(0.95 * (metals + new));
+        metals = (metals + new - zg * (1.0 - p.return_fraction) * formed - carried).max(0.0);
+        halo_gas += blown.msun;
+        halo_metals += carried;
+        warm.turn += blown.turn;
+        warm.msun += blown.msun;
+        // The same winds push some of the hot gas out of the halo.
+        let driven = (formed * throws).min(0.99 * halo_gas);
+        let driven_share = driven / halo_gas.max(1.0e-30);
+        halo_gas -= driven;
+        ejected += driven;
+        ejected_metals += halo_metals * driven_share;
+        halo_metals *= 1.0 - driven_share;
+        let part = (driven / warm.msun.max(1.0e-30)).min(0.99);
+        lie.thrown_out(crate::landing::Left {
+            msun: driven,
+            turn: warm.turn * part,
+        });
+        warm.turn *= 1.0 - part;
+        warm.msun *= 1.0 - part;
+        winds.push([eta, driven, driven_share]);
         gas = lie.total();
         stars += (1.0 - p.return_fraction) * formed;
-        let lies = lie.stars_kpc(v_c).unwrap_or(0.0) * 2.0 * v_c;
+        let lies = (moves.is_some()).then(|| lie.stars_kpc(v_c).unwrap_or(0.0) * 2.0 * v_c);
         let settled = {
-            let c200 = crate::infall::concentration_dm14(mh, z.max(0.0), c.h);
             let mu = |x: f64| m::ln(1.0 + x) - x / (1.0 + x);
-            let halo = |r: f64| v_c * v_c * mu(c200 * r / r_vir) / mu(c200) * r_vir / r.max(1.0e-6);
+            let all = mu(c200);
+            let halo = |r: f64| v_c * v_c * mu(c200 * r / r_vir) / all * r_vir / r.max(1.0e-6);
             let held = |r: f64| halo(r) + G_KPC * bulge / r.max(1.0e-6);
             lie.settle(v_c, p.settle_threshold, &held)
         };
@@ -547,22 +723,25 @@ pub fn evolve_feeding(
             use crate::turning::Way::*;
             mv.add(FallsBack, back);
             mv.add(Loose, loose * dmh);
+            mv.add(Waits, (even - smooth_in).max(0.0));
+            mv.add(Enters, (smooth_in - even).max(0.0));
             mv.add(Cools, inflow);
             mv.from_disc(Forms, (1.0 - p.return_fraction) * formed, over(made));
             mv.from_disc(Blown, blown.msun, over(blown));
+            mv.add(Driven, driven);
             if settled.msun > 0.0 {
-                let over = settled.turn / settled.msun / lies.max(1.0e-30);
+                let over = settled.turn / settled.msun / lies.unwrap_or(0.0).max(1.0e-30);
                 mv.from_disc(Settles, settled.msun, over);
             }
         }
         if !quiet(t) {
-            bh += p.black_hole_steady * formed;
+            bh += hole_eats(stars, z) * formed;
         }
         if feeding.is_none() {
             let smooth = p.exsitu_fraction * p.exsitu_ratio * (1.0 - hot) * dmh;
             stars += smooth;
             bulge += smooth;
-            bh += p.exsitu_black_hole * smooth;
+            bh += smooth * line.brought(p, laws, k as usize);
         }
         let mut fed_inflow = 0.0;
         if let Some(f) = feeding.as_mut() {
@@ -581,7 +760,7 @@ pub fn evolve_feeding(
             // What arrives at the very date it is read at has arrived: the last
             // step's end is that date, but for rounding.
             let end = if k + 1 == n { 1.0 + 1.0e-9 } else { 1.0 };
-            f.step((t + dt) * end, mh, p, &quiet, &mut pools);
+            f.step((t + dt) * end, (mh, v_c, z), p, &quiet, &mut pools);
         }
         // Major mergers in this step: bulge, burst, black hole.
         while next_merger < mergers.len() && mergers[next_merger].0 < t + dt {
@@ -590,16 +769,21 @@ pub fn evolve_feeding(
             if tm < t0 {
                 continue;
             }
-            let moved = (stars - bulge).max(0.0) * ratio;
-            bulge += moved;
-            // The incoming galaxy's own stars join the bulge (ex-situ growth). Below the
-            // hot-halo mass M* ~ M_h^2, so it brings ratio^2 of the host's stars; in big
-            // haloes the smooth ex-situ term already counts the satellites.
+            // Below the hot-halo mass M* ~ M_h^2, so it brings ratio^2 of the
+            // host's stars; in big haloes the smooth ex-situ term already
+            // counts the satellites. Cold gas goes about as the halo, but most
+            // is pulled off on the way in.
+            let whole = stars + gas;
             let accreted = stars * m::pow(ratio, 2.0) * hot;
+            let came = accreted + p.companion_gas * ratio * gas;
+            // No orbit is known, so it goes round neither with the disc nor against it.
+            let [share, moved] = laws.merger((stars - bulge).max(0.0), gas, whole, came, 0.0);
+            bulge += moved;
+            // The incoming galaxy's own stars join the bulge (ex-situ growth).
             stars += accreted;
             bulge += accreted;
-            bh += p.exsitu_black_hole * accreted;
-            let burst = (p.burst_fraction * ratio * gas).min(gas);
+            bh += accreted * laws.hole_brought(accreted, z, p.return_fraction);
+            let burst = share * gas;
             // The burst's gas takes its metals with it into stars.
             if gas > 0.0 {
                 metals -= metals * burst / gas;
@@ -613,7 +797,8 @@ pub fn evolve_feeding(
                 mv.at(tm, &[(Stirred, moved), (Inked, accreted), (Bursts, born)]);
                 mv.at(tm, &[(Spent, burst - born)]);
             }
-            let feed = p.black_hole_feed * burst;
+            let feed = hole_eats(stars, z) * burst
+                + own_growth * laws.hole_gorges(came / whole.max(1.0), gas + burst, v_c);
             if !quiet(tm) {
                 bh += feed;
                 agn.push((tm, feed));
@@ -638,7 +823,7 @@ pub fn evolve_feeding(
                 use crate::turning::Way::*;
                 mv.at(tb, &[(Forms, born), (Spent, burst - born)]);
             }
-            let feed = p.black_hole_feed * burst;
+            let feed = hole_eats(stars, z) * burst;
             if !quiet(tb) {
                 bh += feed;
                 agn.push((tb, feed));
@@ -656,9 +841,11 @@ pub fn evolve_feeding(
         // mergers and bursts, so it carries the end's time, redshift and halo
         // (re-roll fault F3: it was stamped with the step's start, so an
         // event 8 Myr after a grid point showed in the state "before" it).
-        let z1 = 1.0 / a1 - 1.0;
-        let mh1 = halo.mass_at(z1);
-        let (_, v_c1) = p.virial(c, mh1, a1);
+        let kept = k % p.history_every == 0 || k + 1 == n;
+        let arms = f64::from(k + 1) * dt >= crate::arms::STEP * arm_discs.len() as f64;
+        if !kept && !arms {
+            continue;
+        }
         let disc = lie.stars_kpc(v_c1).unwrap_or(each / (2.0 * v_c1));
         let st = GalaxyState {
             t_gyr: t + dt,
@@ -673,60 +860,37 @@ pub fn evolve_feeding(
             quenched,
             v_c: v_c1,
             disc_kpc: disc,
+            gas_kpc: lie.gas_kpc(v_c1).unwrap_or(0.0),
+            hot_msun: halo_gas,
         };
-        if k % p.history_every == 0 || k + 1 == n {
+        if kept {
             history.push(st.clone());
             if let Some(mv) = moves.as_mut() {
                 mv.date(t + dt);
             }
         }
-        if f64::from(k + 1) * dt >= crate::arms::STEP * arm_discs.len() as f64 {
+        if arms {
             let heated = feeding.as_ref().map(|f| f.out.thick_disc_msun);
             arm_discs.push((st.clone(), heated));
         }
         state = Some(st);
     }
-    let now_state = state.expect("at least one step");
-    let disc_mass = (now_state.stars - now_state.bulge) + now_state.gas;
-    // The rotation curve now (DM4), and its peak for the bar test.
-    let structure = crate::structure::Structure::new(
-        c,
-        &p.structure,
-        &|z| halo.mass_at(z),
-        &now_state,
-        1.0 / (1.0 + now_state.z),
-    );
-    let rotation = crate::structure::curve_table(&structure);
-    let v_max = rotation.iter().map(|e| e.1).fold(0.0, f64::max);
-    let firm = laws.steadiness(v_max, disc_mass.max(1.0), now_state.disc_kpc.max(1.0e-3));
-    let barred = firm < p.bar_threshold;
-    let morphology = classify(&now_state, barred);
-    Galaxy {
-        halo: halo.address.clone(),
+    Grown {
         history,
-        now: now_state,
-        morphology,
-        barred,
-        active_nuclei: agn,
+        outside: ejected + waits,
+        now: state.expect("at least one step"),
+        agn,
         inflow: inflow_steps,
         returned: returned_steps,
         hot_gas,
-        landed_kpc: landed,
-        ring_unit_kpc: ring_unit,
-        step_gyr: dt,
-        t_start_gyr: t0,
-        rotation,
-        growth: Some(std::sync::Arc::new(crate::arms::Growth::new(
-            c,
-            &p.structure,
-            halo,
-            arm_discs,
-        ))),
+        winds,
+        landed,
+        ring_unit,
+        arm_discs,
         assembled: feeding.map(|f| crate::feed::Assembled {
             moves: moves.unwrap_or_default(),
             ..f.finish()
         }),
-        ejected_now: ejected,
     }
 }
 

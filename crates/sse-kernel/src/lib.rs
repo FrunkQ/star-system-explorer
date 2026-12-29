@@ -281,6 +281,9 @@ mod star_light_tests;
 mod star_weather;
 #[cfg(test)]
 mod star_weather_tests;
+mod starshine;
+#[cfg(test)]
+mod starshine_tests;
 #[cfg(test)]
 mod starship_to_mars_tests;
 #[cfg(test)]
@@ -1588,6 +1591,7 @@ fn source_label(s: &Option<String>) -> Result<SourceLabel, String> {
         "derived" => SourceLabel::Derived,
         "authored" => SourceLabel::Authored,
         "authored-impossible" => SourceLabel::AuthoredImpossible,
+        "assumed" => SourceLabel::Assumed,
         other => return Err(format!("unknown source label {other:?}")),
     })
 }
@@ -1718,10 +1722,29 @@ impl<'r> NavAsk<'r> {
     }
 }
 
-/// What a world gives a flow, by input kind (RB7).
-pub(crate) type WorldGiven = BTreeMap<String, sse_flow::Val>;
+/// What a world gives a flow, by input kind (RB7; [`given_as`]), and where
+/// each value came from.
+pub(crate) type WorldGiven = BTreeMap<String, (sse_flow::Val, SourceLabel)>;
 /// A flow's inputs: its numbers, and what a world gave it.
-type FlowGiven = (BTreeMap<String, InputValue>, WorldGiven);
+type FlowGiven = (
+    BTreeMap<String, InputValue>,
+    BTreeMap<String, sse_flow::Val>,
+);
+
+/// How far a thing is from the star that lights it: its own orbit, or its
+/// planet's for a moon.
+pub(crate) const LIT_FROM: &str = "light.distance";
+
+/// What a world is asked for when `f` leaves `input` to it: its kind, but in
+/// a flow that reads a star's light the orbit is the one round that star.
+pub(crate) fn given_as<'a>(f: &Flow, input: &'a sse_flow::flow::FlowInputDoc) -> &'a str {
+    let lit = || f.doc.inputs.iter().any(|i| i.kind == "star.luminosity");
+    if input.kind == "orbit.semi_major_axis" && lit() {
+        LIT_FROM
+    } else {
+        &input.kind
+    }
+}
 
 impl Kernel {
     pub fn new() -> Self {
@@ -3405,7 +3428,7 @@ impl Kernel {
         let kinds = &self.stack.as_ref().unwrap().0.kinds;
         for fi in &flow.doc.inputs {
             if !fi.is_number() {
-                let v = world.get(&fi.kind).ok_or_else(|| {
+                let (v, _) = world.get(&fi.kind).ok_or_else(|| {
                     err(
                         "missing_input",
                         if sse_climate::stages::is_world_kind(&fi.kind) {
@@ -3432,8 +3455,8 @@ impl Kernel {
             let dim = kinds[&fi.kind].dim;
             let Some(spec) = inputs.get(&fi.name) else {
                 let missing = |m: String| err("missing_input", m);
-                let v = match world.get(&fi.kind) {
-                    Some(sse_flow::Val::Number(v)) => *v,
+                let (v, source) = match world.get(given_as(flow, fi)) {
+                    Some((sse_flow::Val::Number(v), source)) => (*v, *source),
                     // `known_of` says of what it has none.
                     Some(_) => {
                         let m = format!("{} is not known for this world", fi.kind);
@@ -3441,7 +3464,7 @@ impl Kernel {
                     }
                     None => return Err(missing(format!("input {} is required", fi.name))),
                 };
-                let (q, source) = (Quantity::si(v, dim), SourceLabel::Resolved);
+                let q = Quantity::si(v, dim);
                 out.insert(fi.name.clone(), InputValue { q, source });
                 continue;
             };
@@ -3499,7 +3522,7 @@ impl Kernel {
                             .inputs
                             .iter()
                             .filter(|i| i.is_number() && !given.contains_key(&i.name))
-                            .map(|i| i.kind.clone()),
+                            .map(|i| given_as(f, i).to_string()),
                     );
                 }
             }
@@ -3534,7 +3557,7 @@ impl Kernel {
         let m = sse_flow::Val::held(run.history.manifest.clone());
         Ok(BTreeMap::from([(
             sse_formation::stages::MANIFEST_KIND.to_string(),
-            m,
+            (m, SourceLabel::Resolved),
         )]))
     }
 
@@ -3557,10 +3580,13 @@ impl Kernel {
         let key = sse_climate::climate::key(&c, sse_climate::climate::Level::Orbit, epoch_myr);
         let c = sse_flow::Val::from_serde(&c).map_err(|e| err("internal", e))?;
         Ok(BTreeMap::from([
-            (sse_climate::stages::CONDITIONS_KIND.to_string(), c),
+            (
+                sse_climate::stages::CONDITIONS_KIND.to_string(),
+                (c, SourceLabel::Resolved),
+            ),
             (
                 sse_climate::stages::KEY_KIND.to_string(),
-                sse_flow::Val::Text(key),
+                (sse_flow::Val::Text(key), SourceLabel::Resolved),
             ),
         ]))
     }

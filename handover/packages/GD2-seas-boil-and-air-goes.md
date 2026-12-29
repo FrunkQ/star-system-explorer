@@ -82,6 +82,13 @@ pictures of a film had few and the rest seemed to come out later. The ground vie
 (`data-true-sky`, as the system view does) and `ground-ages.mjs` waits for it before its first picture. Seen here: 142 to 152
 lit sky pixels on both sides of the dwarf's change of colour, where the first picture had had 65 against 138.
 
+**A sunk sea seen from its old shore, 29 Dec.** Two faults in the 4K test, both seen again here at step 3 and both gone:
+- A pale square on the far water. The mirrored look was held at 0.02 or more above level, so every point of the last degree of
+  water had one look at the sky, and a gap in the cloud there stood on it as a block. It is held at the view tables' lowest row
+  of sky now (`SKY_LEVEL`).
+- A dark line along the horizon. The eye stood 14 m over the sunk sea, so sky shows a little under the level line, and the dome
+  shaded all of that as air over ground. Only what lies under the lowest line of sight (`uSkyLow`) is shaded so now.
+
 **What the next package needs.** One kernel answer to "this world at this date" (Alex, 21:26: "yes to all", question 5): the
 accounts' sea, air, gases and warmth, which today only `read_living_cover` gives, read by the card, the globe, the climate
 and the ground alike.

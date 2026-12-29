@@ -13,7 +13,7 @@ function flight(peak_w_cm2: number): DescentPlan["descent"] {
     const left = Math.max(0, 1 - t / 500);
     telemetry.push({ t_s: t, altitude_m: fast ? 120000 - 220 * t : 10000 - 20 * (t - 500), speed_m_s: fast ? 7800 * left + 20 : 20, vertical_m_s: fast ? -220 : -20, downrange_km: 2000 * (1 - left * left), decel_g: 1, heat_w_cm2: fast ? peak_w_cm2 * Math.exp(-(((t - 330) / 90) ** 2)) : 0, phase: fast ? "entry" : "parachute", thrust: 0 });
   }
-  return { telemetry, outcome: { duration_s: 1000, touchdown_m_s: 8, downrange_km: 2000 } } as unknown as DescentPlan["descent"];
+  return { telemetry, events: [], outcome: { duration_s: 1000, touchdown_m_s: 8, downrange_km: 2000 } } as unknown as DescentPlan["descent"];
 }
 const cloud = { top_m: 9000, base_m: 900 };
 function film(peak: number, deck: typeof cloud | null = cloud) {
@@ -33,6 +33,17 @@ test("a flight with fire and cloud is cut into every shot, end to end, on its ow
   const height = (id: string) => telemetryAt(tel, cuts.find((c) => c.shot.id === id)!.to_s).altitude_m;
   assert.ok(Math.abs(height("over") - 9000) < 1 && Math.abs(height("cloud") - 900) < 1, "into the cloud at its top, out at its base");
   assert.equal(cuts.find((c) => c.shot.id === "fire")!.to_s, 330, "the fire ends at the peak");
+});
+
+test("no engine burns before the kernel lit it, though its samples stand ten seconds apart", () => {
+  const d = flight(100);
+  d.telemetry = d.telemetry.map((s) => (s.t_s >= 960 ? { ...s, thrust: 0.4, phase: "powered" } : s));
+  d.events = [{ t_s: 957, kind: "burn", text: "" }];
+  const tel = toTouchdown(d);
+  assert.equal(telemetryAt(tel, 956.9).thrust, 0);
+  assert.equal(telemetryAt(tel, 957.1).thrust, 0.4);
+  assert.ok(Math.abs(telemetryAt(tel, 957.1).altitude_m - telemetryAt(d.telemetry, 957.1).altitude_m) < 1e-6, "it falls as it did");
+  for (let i = 1; i < tel.length; i++) assert.ok(tel[i]!.t_s > tel[i - 1]!.t_s);
 });
 
 test("with nothing to heat it, the shots of the fire are not in the film", () => {

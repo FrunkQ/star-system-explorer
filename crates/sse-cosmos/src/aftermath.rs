@@ -24,7 +24,7 @@ use sse_core::time::Instant as UniverseTime;
 /// A member lighter than this share of the host at infall leaves no mark on
 /// the host that shows from afar (checked over a few hundred galaxies in the
 /// tests).
-pub const HEAVY_PSI: f64 = 0.03;
+pub const HEAVY_PSI: f64 = 0.02;
 
 /// A halo lighter than this as it fell in, solar masses, made too few stars
 /// (under ten million) for what is left of it to show from afar round any
