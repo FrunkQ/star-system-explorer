@@ -288,13 +288,20 @@ export function deckMeter(ga: GroundAir, w: GroundWeather | null, sun: readonly 
   const day = lightAt(ga, sun_z, Math.max(0, eye_z, deck.top_m))[1] + stars;
   const soaks = cloudLetsThrough(deck.optical_depth);
   const share = 1 - deck.cover + deck.cover * soaks * topOverClear(ga, w, sun_z, eye_z, stars) + glowOver(ga, glow, sun_z, eye_z, stars);
-  const top = (day * (1 - soaks)) / Math.PI;
+  // Along a slant the cloud sends back what the longer way through it does (gpu-weather.ts `deckOn`).
+  const top = (long: number) => {
+    const slant = (1 / soaks - 1) * Math.max(1, long);
+    return (day * slant) / (1 + slant) / Math.PI;
+  };
   const hides = (through: number, dz: number) => deck.cover * (1 - Math.exp((-deck.optical_depth * through) / Math.max(0.02, Math.abs(dz))));
   const air = airUnderDeck(ga, deck, eye_z);
   const seen: DeckMeter["seen"] = (d) => {
     const dz = d[2]!;
     // From above it, only as high as the deck's own horizon: over that is clear sky.
-    if (dz < 0) return { hides: eye_z <= deck.top_m || shellPath(eye_z, dz, deck.base_m, deck.top_m, ga.radius_m).len > 0 ? hides(risen, dz) : 0, L: top / WHITE_GIVEN };
+    if (dz < 0) {
+      const { len } = shellPath(eye_z, dz, deck.base_m, deck.top_m, ga.radius_m);
+      return { hides: eye_z <= deck.top_m || len > 0 ? hides(risen, dz) : 0, L: top(len / Math.max(1, deck.top_m - deck.base_m)) / WHITE_GIVEN };
+    }
     // Three times as bright overhead as at the horizon (Moon and Spencer 1942).
     const i = Math.round(Math.sqrt(Math.min(1, dz)) * (UNDER_N - 1)) * 3 + 1;
     const under = (air.base[1] * air.through[i]! * 9 * (2 * dz + 1)) / (21 * Math.PI) + air.glow[i]!;

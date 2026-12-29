@@ -64,6 +64,22 @@ lines and interference; every Wireframe look must work.
     Wireframe too (`givesWay`), and the baked ground's own lines have the same pull as the rest (`lineAt`).
   - Cloud tops close below were a blank sheet: finer lumps (`TOPS_FINEST`). Lamps on the ground shone through the deck:
     `lampsClear` and `pastDrops`.
+- A third look on the RTX 4070 (29 Dec) and what it mended. `tests/ui/weather-light.e2e.mjs` measures the shaders marked *:
+  - Dark threads in a lightning flash*: a stretch not lit yet was drawn with no light but full cover. In True the channel
+    only adds light; in the diagrams its ink covers.
+  - Lamps still shone through a thick deck: their own faces (`LanderPaint.glow`) never met the weather. Whatever gives out
+    light now comes straight through it (`WeatherGpu.straight`)*, and a lamp's opaque face (`LanderPaint.lamp`) also shows
+    what the weather sends back over it.
+  - Dotted lines in a band on the ship's screen: the coarse sheets kept a strip at the baked ground's rim, dipped under it
+    in True only. Their lines now stop at the rim and their faces dip there too.
+  - A dark broken line at the cloud's far edge*: thin cloud seen level hid the sky but was lit by its depth straight down.
+    It sends back what its slant does, and passes on what it neither sends back nor lets by. The meter does the same sum.
+  - A flickering patch low in the murk was the flood below the dam. Its froth, too fine to make out from there, goes to its
+    mean (the sea's too).
+  - Near raindrops were broad spindles*: each drew as strongly as the twenty real drops it stands for. Near enough to be
+    made out it is one, spread over the lens (WX1-streaks).
+  - The star in the glow at the tip of the bow wave and in the middle of the window: streaks told apart by their way round
+    all met there. They start a little way out.
 - A run slides its own start to where most flashes fall, so two runs had two storms. The log and report.json name the storm's
   second; `--storm-at` with it films another run in the same minute.
 - After a jump the canvas keeps its old picture until the first shaders are built (seconds, on a real card). The script waits

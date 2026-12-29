@@ -838,7 +838,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   if (paint.glass) pane.colorNode = paint.glass;
   let glazed: Mesh[] = [];
   const lampMat = new MeshBasicNodeMaterial();
-  lampMat.colorNode = paint.glow(uLamp);
+  lampMat.colorNode = paint.lamp(uLamp);
   // One more material for each colour and each beat a marker flashes at.
   const beats = new Map<string, { mat: MeshBasicNodeMaterial; on: { value: number }; l: BuiltLamp }>();
   const beatOf = (l: BuiltLamp) => {
@@ -847,7 +847,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     if (had) return had;
     const on = uniform(1);
     const mat = new MeshBasicNodeMaterial();
-    mat.colorNode = paint.glow(uLamp.mul(vec3(...hueOf(l))).mul(on) as Node<"vec3">);
+    mat.colorNode = paint.lamp(uLamp.mul(vec3(...hueOf(l))).mul(on) as Node<"vec3">);
     const b = { mat, on, l };
     beats.set(id, b);
     return b;
