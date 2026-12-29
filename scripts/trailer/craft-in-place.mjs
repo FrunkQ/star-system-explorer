@@ -23,7 +23,7 @@ const shots = Object.entries(JSON.parse(readFileSync(arg("shots"), "utf8"))).fil
 mkdirSync(out, { recursive: true });
 const tmp = mkdtempSync(join(tmpdir(), "in-place-"));
 const server = await serve();
-const browser = await chromium.launch(gpu ? { channel: "chrome", headless: false, args: ["--force_high_performance_gpu", "--enable-unsafe-webgpu"] } : {});
+const browser = await chromium.launch(gpu ? { channel: "chrome", headless: false, args: ["--force_high_performance_gpu", "--use-webgpu-power-preference=default-high-performance", "--enable-unsafe-webgpu"] } : {});
 try {
   const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: Number(arg("dpr", "1")) })).newPage();
   const errors = collectErrors(page);
