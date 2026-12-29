@@ -247,6 +247,7 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/base-maker.md` | BM: bases and orbital colonies generated or built by hand, the Base yard, roads, game codes |
 | `status/launch.md` | LP: launch pads, the climb to orbit and the takeoff film |
 | `status/mission-scenarios.md` | MS: how many flights a plan takes, from a pack's scenario record and its flights |
+| `status/making-by-hand.md` | MK: one way to make and edit things by hand: drafts, parts, fields, save |
 | `status/space-centres.md` | LS: the real launch sites as a pack, launch pads for bases, finer ground patches |
 | `status/landing-blast.md` | LB: the ground a landing blasts, and the dust it raises |
 | `status/hoppers.md` | HP: a landed craft hops to another place on its world |
