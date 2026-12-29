@@ -228,6 +228,7 @@ export interface GpuStars {
 }
 
 import { createSpaceBuilt, type GpuBuilt, type SpaceBuilt } from "./gpu-space-built.ts";
+import { nearUnderAir } from "./space-built.ts";
 import { LONG_CLIP } from "./stars-behind.ts";
 export { LONG_CLIP };
 import { buildsOf, type Builds } from "./stage/builds.ts";
@@ -292,6 +293,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   const worlds = new Map<Object3D, string>();
   // What each world wears over its ground: its cloud decks, their shadow and its air.
   const dress = new Map<Object3D, { of: Mesh; what: "clouds" | "shadow" | "air" }>();
+  /** How far off each world's air starts this frame, straight down (space-built.ts `nearUnderAir`). */
+  const airGaps: number[] = [];
   // Whether anything has been drawn on this canvas yet.
   let pictured = false;
   // The shared finish, made on first use (a view that never asks for it never builds its passes).
@@ -987,6 +990,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           am.position.copy(m.position);
           am.quaternion.copy(m.quaternion);
           am.scale.copy(m.scale).multiplyScalar(sh.top);
+          airGaps.push(dist - Math.max(am.scale.x, am.scale.y, am.scale.z));
           am.renderOrder = 1;
           scene.add(am);
           dress.set(am, { of: m, what: "air" });
@@ -1187,7 +1191,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         flat.far = o.ortho.far;
       } else {
         camera.fov = (o.fovY * 180) / Math.PI;
-        camera.near = o.near ?? 1e-3;
+        camera.near = o.builts && !o.wire ? nearUnderAir(o.near ?? 1e-3, airGaps) : (o.near ?? 1e-3);
         camera.far = o.far ?? 1e4;
         camera.aspect = o.width / Math.max(1, o.height);
       }
@@ -1251,6 +1255,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       scene.traverse((x) => (x instanceof Line || x instanceof Points || ((x instanceof Sprite || x instanceof Mesh) && (x.userData.wireSpots || x.userData.dots))) && x !== starPoints && !x.userData[WIRE_KEEP] && !x.userData.lightCloud && x.geometry.dispose());
       worlds.clear();
       dress.clear();
+      airGaps.length = 0;
       return came;
     },
     dispose() {
