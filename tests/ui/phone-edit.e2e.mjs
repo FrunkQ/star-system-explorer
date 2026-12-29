@@ -35,12 +35,15 @@ try {
   await startAt(gm, base, "sol", { timeout: 30000 });
   await gm.waitForSelector(MARS, { timeout: 90000 });
 
-  // The chart ends above the stuck ruler; what is scrolled to stops above it.
-  const [chart, ruler, pad] = await gm.evaluate(() => [
+  // The chart ends above the stuck ruler; what is scrolled to stops above it. The chart's height follows the ruler's and
+  // its own place by script (Stage.svelte), a moment after either changes: read once the two have met, or as they stand.
+  const laid = () => gm.evaluate(() => [
     document.querySelector(".area-chart").getBoundingClientRect().bottom,
     document.querySelector('footer[aria-label="Time"]').getBoundingClientRect().top,
     getComputedStyle(document.documentElement).scrollPaddingBottom,
   ]);
+  let [chart, ruler, pad] = await laid();
+  for (const until = Date.now() + 5000; chart > ruler + 2 && Date.now() < until; [chart, ruler, pad] = await laid()) await gm.waitForTimeout(50);
   assert.ok(chart <= ruler + 2, `the chart (to ${chart}) ends above the ruler (from ${ruler})`);
   assert.ok(parseFloat(pad) > 100, `scrolling stops above the ruler (scroll-padding-bottom ${pad})`);
   await shot(gm, "phone-chart-above-ruler");
