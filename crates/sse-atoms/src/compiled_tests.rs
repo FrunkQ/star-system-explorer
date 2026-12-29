@@ -111,6 +111,40 @@ fn fixed_inputs_give_the_same_bits() {
     assert!(answered > 5000 && refused > 500, "{answered}, {refused}");
 }
 
+/// A block asked often has its settings and constants folded in: it gives the
+/// bits and the refusals it gave before, and other settings still count.
+#[test]
+fn asked_often_gives_the_same_bits() {
+    use sse_flow::Atom;
+    let (mut runs, mut moved) = (0, 0);
+    for a in formulas::loaded() {
+        let d = a.decl();
+        let settings: Vec<f64> = d.params.iter().map(|p| p.default).collect();
+        let other: Vec<f64> = settings.iter().map(|v| v * 1.0625).collect();
+        let bits = |v: Vec<f64>| v.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+        // The walk never folds: every letter handed over, no step kept.
+        let walk = |x: &[f64], s: &[f64]| {
+            let fixed: Vec<Option<f64>> = vec![None; x.len()];
+            let mut out = vec![0.0; d.outputs.len()];
+            let f = a.fixed(&fixed, s)?;
+            f(x, &mut out).map(|()| bits(out))
+        };
+        let at = |case: usize| -> Vec<f64> {
+            let one = |k: usize| ((case * (k + 3) * 7919) % 101) as f64 / 25.0 - 0.6;
+            (0..d.inputs.len()).map(one).collect()
+        };
+        for case in 0..150 {
+            let x = at(case);
+            let (one, two) = (a.eval(&x, &settings), a.eval(&x, &other));
+            assert_eq!(one.clone().ok().map(bits), walk(&x, &settings), "{}", d.id);
+            assert_eq!(two.clone().ok().map(bits), walk(&x, &other), "{}", d.id);
+            moved += usize::from(one != two);
+            runs += 1;
+        }
+    }
+    assert!(runs > 50_000 && moved > 5_000, "{runs} runs, {moved} moved");
+}
+
 /// RB8: a formula asked at many places at once gives each place the bits it
 /// gives when asked there alone, and the first refusal in the same words.
 #[test]
@@ -120,7 +154,7 @@ fn many_matches_one_at_a_time() {
     for a in formulas::loaded() {
         let d = a.decl();
         let settings: Vec<f64> = d.params.iter().map(|p| p.default).collect();
-        let many = sse_formula::many::Many::new(a.parsed());
+        let many = sse_formula::many::Many::new(a.parsed(), 0);
         built += usize::from(many.is_some());
         // Blocks with a choice, asked by a tile's loop: places on both sides
         // of it are answered in one go, never handed back.
@@ -128,7 +162,7 @@ fn many_matches_one_at_a_time() {
             let mut out = [0.0; 100];
             let done = many
                 .expect("a choice builds")
-                .run(&mut out, |k, from, column| {
+                .run(&mut out, 0, |k, from, column| {
                     let letter = a.parsed().inputs[k].as_str();
                     for (i, x) in column.iter_mut().enumerate() {
                         *x = match letter {
@@ -144,7 +178,7 @@ fn many_matches_one_at_a_time() {
             sides += 1;
         }
         // Every place near one, then lists that cross guards and refusals.
-        for spread in [0.01, 3.0] {
+        for (spread, alone) in [(0.01, false), (3.0, false), (0.01, true), (3.0, true)] {
             let n = 150;
             let columns: Vec<Vec<f64>> = (0..d.inputs.len())
                 .map(|k| {
@@ -153,8 +187,12 @@ fn many_matches_one_at_a_time() {
                 })
                 .collect();
             let mut inputs: Vec<&[f64]> = columns.iter().map(|c| c.as_slice()).collect();
-            if let Some(l) = inputs.last_mut() {
-                *l = &l[..1];
+            // One number for all, for the last input and then for every other.
+            let last = inputs.len().saturating_sub(1);
+            for (k, l) in inputs.iter_mut().enumerate() {
+                if k == last || (alone && k % 2 == 1) {
+                    *l = &l[..1];
+                }
             }
             let mut out = vec![0.0; n];
             let many = a.eval_many(&inputs, &settings, &mut out);
@@ -169,6 +207,6 @@ fn many_matches_one_at_a_time() {
             lists += 1;
         }
     }
-    assert!(lists > 800 && built > 100, "{lists} lists, {built} built");
+    assert!(lists > 1600 && built > 100, "{lists} lists, {built} built");
     assert_eq!(sides, 2);
 }

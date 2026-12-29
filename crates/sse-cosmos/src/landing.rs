@@ -16,6 +16,21 @@ const KPC: f64 = 1.0e3 * PC;
 const KMS: f64 = 1.0e3;
 const GYR: f64 = 1.0e9 * YR_JULIAN;
 
+/// What the laws say of a halo's line alone, whatever its galaxy does: worked
+/// out for all its dates in one go.
+pub(crate) struct Along {
+    /// Gas falling in for the first time, over its even share.
+    pub falls: Vec<f64>,
+    /// What the winds lift and throw out for each star made (`Laws::winds`).
+    pub lifted: Vec<f64>,
+    pub thrown: Vec<f64>,
+    /// Gyr over which gas thrown out falls back in.
+    pub back: Vec<f64>,
+    /// How brightly the hot gas shines, by hydrogen and helium and by the
+    /// Sun's metals; none where the halo is too light for its gas to fall in.
+    pub shines: Vec<Option<[f64; 2]>>,
+}
+
 /// The laws of a disc's gas and stars, from the physics in force.
 pub(crate) struct Laws {
     lands: Law,
@@ -111,14 +126,6 @@ impl Laws {
         out.iter().map(|u| u * gyr / KPC).collect()
     }
 
-    /// What a galaxy's winds do for each solar mass of stars made, in a halo
-    /// whose edge circles at `speed` km/s: gas lifted into the hot halo, and
-    /// gas thrown out of it.
-    pub fn winds(&self, speed: f64, z: f64) -> [f64; 2] {
-        let ins = [speed.max(1.0) * KMS, z.max(0.0)];
-        [&self.lifted, &self.thrown].map(|l| l.run1(&ins).unwrap_or_else(|e| panic!("{e}")))
-    }
-
     /// Share of the metals new stars make that leaves on the wind, from a
     /// galaxy of `stars` solar masses.
     pub fn carried(&self, stars: f64) -> f64 {
@@ -126,35 +133,49 @@ impl Laws {
         e.unwrap_or_else(|e| panic!("{e}"))
     }
 
-    /// Gas falling into a halo for the first time, over its even share.
-    pub fn falls_in(&self, halo: f64) -> f64 {
-        let f = self.falls.run1(&[halo.max(1.0) * self.sun]);
-        f.unwrap_or_else(|e| panic!("{e}"))
-    }
-
-    /// The lightest halo whose gas falls in on itself, solar masses.
-    pub fn lightest(&self, z: f64, z_reion: f64) -> f64 {
-        let least = self.lightest.run1(&[z.max(0.0), z_reion]);
-        least.unwrap_or_else(|e| panic!("{e}")) / self.sun
+    /// What the halo's line alone decides, at each of its dates: its mass
+    /// (solar masses), its edge's speed (km/s), the redshift and the age (Gyr).
+    pub fn along(&self, p: &GalaxyParams, at: &[[f64; 4]]) -> Along {
+        let of = |f: &dyn Fn(&[f64; 4]) -> f64| at.iter().map(f).collect::<Vec<f64>>();
+        let ask = |law: &Law, ins: &[&[f64]]| {
+            let mut out = vec![0.0; at.len()];
+            law.run_many(ins, &mut out)
+                .unwrap_or_else(|e| panic!("{e}"));
+            out
+        };
+        let halo = of(&|x| x[0].max(1.0) * self.sun);
+        let speed = of(&|x| x[1].max(1.0) * KMS);
+        let z = of(&|x| x[2].max(0.0));
+        let age = of(&|x| x[3].max(0.01) * GYR);
+        // The lightest halo whose gas falls in on itself, against the sky's
+        // ultraviolet.
+        let least = ask(&self.lightest, &[&z, &[p.z_reion]]);
+        let shines = |(x, least): (&[f64; 4], &f64)| {
+            (x[0] >= *least / self.sun).then(|| {
+                let heat = self.heat.run1(&[x[1] * KMS]);
+                p.cooling_curve.at(heat.unwrap_or_else(|e| panic!("{e}")))
+            })
+        };
+        Along {
+            falls: ask(&self.falls, &[&halo]),
+            lifted: ask(&self.lifted, &[&speed, &z]),
+            thrown: ask(&self.thrown, &[&speed, &z]),
+            back: (ask(&self.back, &[&halo, &z, &age]).iter())
+                .map(|x| x / GYR)
+                .collect(),
+            shines: at.iter().zip(&least).map(shines).collect(),
+        }
     }
 
     /// Hot gas that cools onto a galaxy, solar masses a Gyr: what its own
     /// light lets go, less what its black hole keeps hot.
     pub fn hot_gas_cools(&self, p: &GalaxyParams, halo: &Hot) -> f64 {
         let (speed, gas) = (halo.speed * KMS, halo.msun * self.sun);
-        let heat = self.heat.run1(&[speed]).unwrap_or_else(|e| panic!("{e}"));
-        let shines = p.cooling_curve.at(heat, halo.metals);
+        let shines = p.cooling_curve.with(halo.shines, halo.metals);
         let cools = self.cooling.run1(&[gas, halo.reach * KPC, speed, shines]);
         let kept = self.kept_hot.run1(&[gas, halo.hole * self.sun, speed]);
         let net = cools.unwrap_or_else(|e| panic!("{e}")) - kept.unwrap_or_else(|e| panic!("{e}"));
         net.max(0.0) * GYR / self.sun
-    }
-
-    /// Gyr over which gas thrown out of a halo falls back in, `t` Gyr after
-    /// the start.
-    pub fn comes_back(&self, halo: f64, z: f64, t: f64) -> f64 {
-        let ins = [halo.max(1.0) * self.sun, z.max(0.0), t.max(0.01) * GYR];
-        self.back.run1(&ins).unwrap_or_else(|e| panic!("{e}")) / GYR
     }
 
     /// What most black holes gain for each solar mass of stars made, in a
@@ -170,6 +191,19 @@ impl Laws {
     /// over one more than the power.
     pub fn hole_brought(&self, stars: f64, z: f64, returned: f64) -> f64 {
         self.hole_grows(stars, z) / (1.0 + HOLE_POWER) / (1.0 - returned)
+    }
+
+    /// [`Laws::hole_brought`] for many galaxies, each at its own date.
+    pub fn holes_brought(&self, stars: &[f64], z: &[f64], returned: f64) -> Vec<f64> {
+        let stars: Vec<f64> = stars.iter().map(|x| x.max(1.0) * self.sun).collect();
+        let z: Vec<f64> = z.iter().map(|z| z.max(0.0)).collect();
+        let mut out = vec![0.0; z.len()];
+        self.hole
+            .run_many(&[&stars, &z], &mut out)
+            .unwrap_or_else(|e| panic!("{e}"));
+        out.iter()
+            .map(|share| share / (1.0 + HOLE_POWER) / (1.0 - returned))
+            .collect()
     }
 
     /// What a merger pours into the black hole (solar masses): the smaller
@@ -275,6 +309,8 @@ pub(crate) struct Hot {
     pub speed: f64,
     /// Metals in the gas, by mass.
     pub metals: f64,
+    /// How brightly it shines at its heat (`Along::shines`).
+    pub shines: [f64; 2],
     /// The black hole in the middle, solar masses.
     pub hole: f64,
 }
@@ -298,17 +334,24 @@ impl Default for CoolingCurve {
 }
 
 impl CoolingCurve {
-    /// Its light at `kelvin`, W m³, for gas holding `metals` by mass (no
-    /// richer than three Suns, where the table's mix stops being a guide).
+    /// Its light at `kelvin`, W m³: hydrogen and helium's, and that of the
+    /// metals at the Sun's share.
     // plumbing: reads a table straight between its rows, held at its ends.
-    fn at(&self, kelvin: f64, metals: f64) -> f64 {
+    fn at(&self, kelvin: f64) -> [f64; 2] {
         let x = m::log10(kelvin);
         let j = self.rows.partition_point(|r| r[0] <= x);
         let j = j.clamp(1, self.rows.len() - 1);
         let (a, b) = (self.rows[j - 1], self.rows[j]);
         let f = ((x - a[0]) / (b[0] - a[0])).clamp(0.0, 1.0);
         let light = |k: usize| m::pow(10.0, a[k] + (b[k] - a[k]) * f) * ERG_CM3;
-        light(1) + (metals / self.sun_metals).clamp(0.0, 3.0) * light(2)
+        [light(1), light(2)]
+    }
+
+    /// The light of gas holding `metals` by mass (no richer than three Suns,
+    /// where the table's mix stops being a guide).
+    // plumbing: a weighted sum.
+    fn with(&self, [gas, metal]: [f64; 2], metals: f64) -> f64 {
+        gas + (metals / self.sun_metals).clamp(0.0, 3.0) * metal
     }
 }
 

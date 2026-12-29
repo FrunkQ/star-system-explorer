@@ -503,5 +503,24 @@ in universe g3 ends with 1.2e10 M☉ of stars alone and 3.6e10 with companions, 
 and stops it. The next package hands a companion's gas over pass by pass. Until then the chart's check that both ways give about the
 same stars is asked of the 1e11 M☉ galaxy (1.10 times), not this one (2.85).
 
+## AM5b: the same galaxies, grown faster (no answer moved, epoch not raised)
+
+AM5's laws are blocks, and each was asked once a step for each galaxy. The matter ledger grows 168 galaxies for each step of halo mass,
+so the core contract took 128 s of node where main took 57 s, and WebKit's online check came near its 180 s limit even on a fast machine.
+Every law is still asked of its block, so a pack that changes one still changes the galaxies.
+
+- What the laws say of a halo's line alone (gas falling in, what the winds lift and throw out, when it comes back, how brightly the hot
+  gas shines, the small companions' holes) is worked out for all its dates in one go (`galaxy::Line`), and the 24 galaxies a template
+  grows on one line share it. They differ only in spin, in their hole and in what merges.
+- The estimate no longer works out each galaxy's rotation, arms and look, which it never read. A step's disc sizes are worked out only
+  where a state is kept.
+- `Law::run_many` handed any block of two answers back to be asked place by place: `stars_from_clouds` is one. It now takes them, and
+  works out once any part whose letters are one number for the whole list.
+- A block asked over a hundred times has its settings and constants folded into its formula. Other settings, or a changed constant, are
+  still read each time.
+
+Every recorded answer is the same to the last bit. Core contract in node, one thread: 128 s to about 73 s; every contract area: 231 s to 167 s.
+Still slower than main (57 s), for the laws do more work than the lines they replaced.
+
 ## Found on the way, owed
 - Nothing left from AM2 but the faults above.

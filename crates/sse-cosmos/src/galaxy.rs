@@ -351,6 +351,104 @@ pub fn evolve_with(c: &Cosmology, p: &GalaxyParams, halo: &Halo, edits: &[Edit])
     evolve_feeding(c, p, halo, edits, None, None)
 }
 
+/// A halo's line at each step of its galaxy's life, and what the laws say of
+/// it alone. Haloes fed alike share one, however fast they turn and whatever
+/// merges in them (`estimate`).
+pub(crate) struct Line {
+    steps: Vec<Step>,
+    along: crate::landing::Along,
+    /// What the hole of a typical small companion brings, over the stars that
+    /// come with it: for a galaxy grown on its own.
+    brought: std::cell::OnceCell<Vec<f64>>,
+    t0: f64,
+    dt: f64,
+}
+
+struct Step {
+    /// The universe's age (Gyr) at the step's start, and its redshift.
+    t: f64,
+    z: f64,
+    /// The halo's mass then, what it gains in the step, its edge (kpc), how
+    /// fast that circles (km/s) and how closely packed its middle is.
+    mh: f64,
+    dmh: f64,
+    r_vir: f64,
+    v_c: f64,
+    c200: f64,
+    /// At the step's end: redshift, mass and edge speed.
+    end: [f64; 3],
+}
+
+impl Line {
+    // plumbing: reads the halo's line on the galaxy's own steps.
+    pub fn new(c: &Cosmology, p: &GalaxyParams, halo: &Halo, laws: &crate::landing::Laws) -> Line {
+        // One table for every galaxy of a universe.
+        let given = (c.p.clone(), p.z_start);
+        let table = sse_physics::memo_for("cosmos.galaxy.time_table", &given, || {
+            time_table(c, p.z_start)
+        });
+        let t0 = table[0].0;
+        let dt = p.step_myr / 1000.0;
+        let n = m::floor((c.p.now_gyr - t0) / dt) as u32;
+        let step = |k: u32| {
+            let t = t0 + dt * f64::from(k);
+            let a = a_of_t(&table, t);
+            let z = 1.0 / a - 1.0;
+            let a1 = a_of_t(&table, t + dt);
+            let mh = halo.mass_at(z);
+            let z1 = 1.0 / a1 - 1.0;
+            let mh1 = halo.mass_at(z1);
+            let (r_vir, v_c) = p.virial(c, mh, a);
+            Step {
+                t,
+                z,
+                mh,
+                dmh: (mh1 - mh).max(0.0),
+                r_vir,
+                v_c,
+                c200: crate::infall::concentration_dm14(mh, z.max(0.0), c.h),
+                end: [z1, mh1, p.virial(c, mh1, a1).1],
+            }
+        };
+        let steps: Vec<Step> = (0..n).map(step).collect();
+        let at: Vec<[f64; 4]> = steps.iter().map(|s| [s.mh, s.v_c, s.z, s.t]).collect();
+        Line {
+            along: laws.along(p, &at),
+            brought: Default::default(),
+            steps,
+            t0,
+            dt,
+        }
+    }
+
+    /// `brought` at step `k`. The typical companion has a tenth of the halo's
+    /// mass (Rodriguez-Gomez et al. 2016).
+    fn brought(&self, p: &GalaxyParams, laws: &crate::landing::Laws, k: usize) -> f64 {
+        self.brought.get_or_init(|| {
+            let of = |s: &Step| (0.1 * p.exsitu_ratio * s.mh, s.z);
+            let (stars, z): (Vec<f64>, Vec<f64>) = self.steps.iter().map(of).unzip();
+            laws.holes_brought(&stars, &z, p.return_fraction)
+        })[k]
+    }
+}
+
+/// A galaxy grown to today, before its look and its rotation are worked out.
+pub(crate) struct Grown {
+    pub history: Vec<GalaxyState>,
+    /// Gas thrown out of the halo and not yet back, or never let in.
+    pub outside: f64,
+    pub now: GalaxyState,
+    agn: Vec<(f64, f64)>,
+    inflow: Vec<f64>,
+    returned: Vec<f64>,
+    hot_gas: Vec<f64>,
+    winds: Vec<[f64; 3]>,
+    landed: Vec<f64>,
+    ring_unit: f64,
+    arm_discs: Vec<(GalaxyState, Option<f64>)>,
+    assembled: Option<crate::feed::Assembled>,
+}
+
 /// As `evolve_with`; with a feed (GH3), the tree's arrivals replace G3's
 /// merger and smooth ex-situ stand-ins, and inked mergers keep G3's rule.
 pub fn evolve_feeding(
@@ -361,11 +459,62 @@ pub fn evolve_feeding(
     feed: Option<(&crate::feed::ResponseParams, &[crate::feed::Arrival])>,
     turns: Option<&dyn Fn(f64) -> f64>,
 ) -> Galaxy {
-    let table = time_table(c, p.z_start);
-    let t0 = table[0].0;
-    let now = c.p.now_gyr;
-    let dt = p.step_myr / 1000.0;
-    let n = m::floor((now - t0) / dt) as u32;
+    let laws = crate::landing::Laws::held();
+    let line = Line::new(c, p, halo, &laws);
+    let g = grow(c, p, halo, (&line, &laws), edits, feed, turns);
+    let now_state = g.now;
+    let disc_mass = (now_state.stars - now_state.bulge) + now_state.gas;
+    // The rotation curve now (DM4), and its peak for the bar test.
+    let structure = crate::structure::Structure::new(
+        c,
+        &p.structure,
+        &|z| halo.mass_at(z),
+        &now_state,
+        1.0 / (1.0 + now_state.z),
+    );
+    let rotation = crate::structure::curve_table(&structure);
+    let v_max = rotation.iter().map(|e| e.1).fold(0.0, f64::max);
+    let firm = laws.steadiness(v_max, disc_mass.max(1.0), now_state.disc_kpc.max(1.0e-3));
+    let barred = firm < p.bar_threshold;
+    let morphology = classify(&now_state, barred);
+    Galaxy {
+        halo: halo.address.clone(),
+        history: g.history,
+        now: now_state,
+        morphology,
+        barred,
+        active_nuclei: g.agn,
+        inflow: g.inflow,
+        returned: g.returned,
+        hot_gas: g.hot_gas,
+        winds: g.winds,
+        landed_kpc: g.landed,
+        ring_unit_kpc: g.ring_unit,
+        step_gyr: line.dt,
+        t_start_gyr: line.t0,
+        rotation,
+        growth: Some(std::sync::Arc::new(crate::arms::Growth::new(
+            c,
+            &p.structure,
+            halo,
+            g.arm_discs,
+        ))),
+        assembled: g.assembled,
+        ejected_now: g.outside,
+    }
+}
+
+/// A galaxy's life, step by step, on its halo's `line`.
+pub(crate) fn grow(
+    c: &Cosmology,
+    p: &GalaxyParams,
+    halo: &Halo,
+    (line, laws): (&Line, &crate::landing::Laws),
+    edits: &[Edit],
+    feed: Option<(&crate::feed::ResponseParams, &[crate::feed::Arrival])>,
+    turns: Option<&dyn Fn(f64) -> f64>,
+) -> Grown {
+    let (t0, dt, n) = (line.t0, line.dt, line.steps.len() as u32);
     let fb = c.p.omega_b / c.p.omega_m;
     let loose = feed.map_or(1.0, |(_, arrivals)| crate::feed::loose_share(arrivals));
     let (mut gas, mut stars, mut bulge, mut metals, mut bh) =
@@ -374,7 +523,6 @@ pub fn evolve_feeding(
     // Gas a small halo cannot pull in yet: it waits outside.
     let mut waits = 0.0_f64;
     let mut lie = crate::landing::Gas::new();
-    let laws = crate::landing::Laws::held();
     // What the hole gains for each solar mass of stars made.
     let own_growth = p.hole_growth(halo.hole);
     let hole_eats = |stars: f64, z: f64| laws.hole_grows(stars, z) * own_growth;
@@ -406,7 +554,7 @@ pub fn evolve_feeding(
     };
     let mut feeding = feed.map(|(rp, arrivals)| crate::feed::Feeding {
         rp,
-        laws: &laws,
+        laws,
         hole_growth: own_growth,
         arrivals,
         next: 0,
@@ -437,17 +585,21 @@ pub fn evolve_feeding(
         )
     };
     let mut state = None;
-    for k in 0..n {
-        let t = t0 + dt * f64::from(k);
-        let a = a_of_t(&table, t);
-        let z = 1.0 / a - 1.0;
-        let a1 = a_of_t(&table, t + dt);
-        let mh = halo.mass_at(z);
-        let dmh = (halo.mass_at(1.0 / a1 - 1.0) - mh).max(0.0);
-        let (r_vir, v_c) = p.virial(c, mh, a);
+    for (k, at) in (0..n).zip(&line.steps) {
+        let &Step {
+            t,
+            z,
+            mh,
+            dmh,
+            r_vir,
+            v_c,
+            c200,
+            end: [z1, mh1, v_c1],
+        } = at;
+        let along = |x: &[f64]| x[k as usize];
         // Gas a small halo leaves outside falls in once it is big enough.
         let even = fb * loose * dmh;
-        let smooth_in = (even * laws.falls_in(mh)).min(even + waits);
+        let smooth_in = (even * along(&line.along.falls)).min(even + waits);
         waits += even - smooth_in;
         // How much what cools now turns. Fed by its tree, its books say; grown
         // on its own, its halo keeps one spin, so its gas brings in what that
@@ -474,7 +626,7 @@ pub fn evolve_feeding(
         } else {
             1.0
         };
-        let back = ejected * (dt / laws.comes_back(mh, z, t)).min(1.0) * own;
+        let back = ejected * (dt / along(&line.along.back)).min(1.0) * own;
         let back_metals = if ejected > 0.0 {
             ejected_metals * back / ejected
         } else {
@@ -490,9 +642,7 @@ pub fn evolve_feeding(
         hot_gas.push(halo_gas);
         // It cools by its own light, less what the black hole keeps hot; none
         // falls on itself in a halo the sky's ultraviolet can empty.
-        let cools = if mh < laws.lightest(z, p.z_reion) {
-            0.0
-        } else {
+        let cools = line.along.shines[k as usize].map_or(0.0, |shines| {
             laws.hot_gas_cools(
                 p,
                 &crate::landing::Hot {
@@ -500,10 +650,11 @@ pub fn evolve_feeding(
                     reach: r_vir,
                     speed: v_c,
                     metals: halo_metals / halo_gas.max(1.0),
+                    shines,
                     hole: bh,
                 },
             )
-        };
+        });
         let inflow = (cools * dt * own).min(0.9 * halo_gas);
         let share = inflow / halo_gas.max(1.0e-30);
         metals += halo_metals * share;
@@ -515,7 +666,7 @@ pub fn evolve_feeding(
         let cooled = inflow.min(warm.msun);
         warm.turn -= cooled * each;
         warm.msun -= cooled;
-        let [eta, throws] = laws.winds(v_c, z);
+        let (eta, throws) = (along(&line.along.lifted), along(&line.along.thrown));
         lie.land(inflow, each);
         let whole = lie.turn() / lie.total().max(1.0e-30);
         let [made, blown] = lie.form(p.return_fraction, eta, v_c, z, dt * 1.0e9);
@@ -559,11 +710,11 @@ pub fn evolve_feeding(
         winds.push([eta, driven, driven_share]);
         gas = lie.total();
         stars += (1.0 - p.return_fraction) * formed;
-        let lies = lie.stars_kpc(v_c).unwrap_or(0.0) * 2.0 * v_c;
+        let lies = (moves.is_some()).then(|| lie.stars_kpc(v_c).unwrap_or(0.0) * 2.0 * v_c);
         let settled = {
-            let c200 = crate::infall::concentration_dm14(mh, z.max(0.0), c.h);
             let mu = |x: f64| m::ln(1.0 + x) - x / (1.0 + x);
-            let halo = |r: f64| v_c * v_c * mu(c200 * r / r_vir) / mu(c200) * r_vir / r.max(1.0e-6);
+            let all = mu(c200);
+            let halo = |r: f64| v_c * v_c * mu(c200 * r / r_vir) / all * r_vir / r.max(1.0e-6);
             let held = |r: f64| halo(r) + G_KPC * bulge / r.max(1.0e-6);
             lie.settle(v_c, p.settle_threshold, &held)
         };
@@ -579,7 +730,7 @@ pub fn evolve_feeding(
             mv.from_disc(Blown, blown.msun, over(blown));
             mv.add(Driven, driven);
             if settled.msun > 0.0 {
-                let over = settled.turn / settled.msun / lies.max(1.0e-30);
+                let over = settled.turn / settled.msun / lies.unwrap_or(0.0).max(1.0e-30);
                 mv.from_disc(Settles, settled.msun, over);
             }
         }
@@ -590,10 +741,7 @@ pub fn evolve_feeding(
             let smooth = p.exsitu_fraction * p.exsitu_ratio * (1.0 - hot) * dmh;
             stars += smooth;
             bulge += smooth;
-            // The typical companion has a tenth of the halo's mass
-            // (Rodriguez-Gomez et al. 2016).
-            let companion = 0.1 * p.exsitu_ratio * mh;
-            bh += smooth * laws.hole_brought(companion, z, p.return_fraction);
+            bh += smooth * line.brought(p, laws, k as usize);
         }
         let mut fed_inflow = 0.0;
         if let Some(f) = feeding.as_mut() {
@@ -693,9 +841,11 @@ pub fn evolve_feeding(
         // mergers and bursts, so it carries the end's time, redshift and halo
         // (re-roll fault F3: it was stamped with the step's start, so an
         // event 8 Myr after a grid point showed in the state "before" it).
-        let z1 = 1.0 / a1 - 1.0;
-        let mh1 = halo.mass_at(z1);
-        let (_, v_c1) = p.virial(c, mh1, a1);
+        let kept = k % p.history_every == 0 || k + 1 == n;
+        let arms = f64::from(k + 1) * dt >= crate::arms::STEP * arm_discs.len() as f64;
+        if !kept && !arms {
+            continue;
+        }
         let disc = lie.stars_kpc(v_c1).unwrap_or(each / (2.0 * v_c1));
         let st = GalaxyState {
             t_gyr: t + dt,
@@ -713,60 +863,34 @@ pub fn evolve_feeding(
             gas_kpc: lie.gas_kpc(v_c1).unwrap_or(0.0),
             hot_msun: halo_gas,
         };
-        if k % p.history_every == 0 || k + 1 == n {
+        if kept {
             history.push(st.clone());
             if let Some(mv) = moves.as_mut() {
                 mv.date(t + dt);
             }
         }
-        if f64::from(k + 1) * dt >= crate::arms::STEP * arm_discs.len() as f64 {
+        if arms {
             let heated = feeding.as_ref().map(|f| f.out.thick_disc_msun);
             arm_discs.push((st.clone(), heated));
         }
         state = Some(st);
     }
-    let now_state = state.expect("at least one step");
-    let disc_mass = (now_state.stars - now_state.bulge) + now_state.gas;
-    // The rotation curve now (DM4), and its peak for the bar test.
-    let structure = crate::structure::Structure::new(
-        c,
-        &p.structure,
-        &|z| halo.mass_at(z),
-        &now_state,
-        1.0 / (1.0 + now_state.z),
-    );
-    let rotation = crate::structure::curve_table(&structure);
-    let v_max = rotation.iter().map(|e| e.1).fold(0.0, f64::max);
-    let firm = laws.steadiness(v_max, disc_mass.max(1.0), now_state.disc_kpc.max(1.0e-3));
-    let barred = firm < p.bar_threshold;
-    let morphology = classify(&now_state, barred);
-    Galaxy {
-        halo: halo.address.clone(),
+    Grown {
         history,
-        now: now_state,
-        morphology,
-        barred,
-        active_nuclei: agn,
+        outside: ejected + waits,
+        now: state.expect("at least one step"),
+        agn,
         inflow: inflow_steps,
         returned: returned_steps,
         hot_gas,
         winds,
-        landed_kpc: landed,
-        ring_unit_kpc: ring_unit,
-        step_gyr: dt,
-        t_start_gyr: t0,
-        rotation,
-        growth: Some(std::sync::Arc::new(crate::arms::Growth::new(
-            c,
-            &p.structure,
-            halo,
-            arm_discs,
-        ))),
+        landed,
+        ring_unit,
+        arm_discs,
         assembled: feeding.map(|f| crate::feed::Assembled {
             moves: moves.unwrap_or_default(),
             ..f.finish()
         }),
-        ejected_now: ejected + waits,
     }
 }
 
