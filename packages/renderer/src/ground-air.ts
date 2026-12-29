@@ -153,7 +153,7 @@ export function groundAir(shape: AirShape | null, radius_m: number): GroundAir {
   const h = shape.haze;
   const phase = h?.phase ?? greyPhase(h?.g ?? HAZE_G);
   const ga: GroundAir = { key: "", shape, radius_m, luts, irradiance: new Float32Array(IRR_MU * IRR_H * 4), phase };
-  ga.key = [radius_m, ...shape.beta, ...(shape.absorb ?? []), shape.scale_height, h?.tau ?? 0, ...(h?.albedo ?? []), ...phase.fd, ...phase.gd, phase.gb].join("|");
+  ga.key = [radius_m, ...shape.beta, ...(shape.absorb ?? []), shape.scale_height, ...(shape.ground ?? []), h?.tau ?? 0, ...(h?.albedo ?? []), ...phase.fd, ...phase.gd, phase.gb].join("|");
   // The sky's light on level ground: radiance over the upper hemisphere, cosine-weighted (64 directions, equal solid
   // angle), each by the march below.
   const dirs = 64;
@@ -575,6 +575,9 @@ export function sunLux(host_lsun: number, orbit_m: number, star_k: number): numb
 // The adapted key is the camera's (ui-contract camera.ts, where the eye's numbers live).
 export { adaptedKey };
 
+/** The brightest the meter lets the brightest look be drawn, where the finish's shoulder starts (Khronos PBR Neutral's 0.8 less its 0.04). */
+const METER_WHITE = 0.76;
+
 /**
  * The eye's adaptation to what is in view (GU1 follow-up). The old rule (`adaptedExposureIn`) opened the eye by how
  * much darker level ground of albedo 0.1 had become than at a 45° sun; but at dusk the dusty sky by the sun and slopes
@@ -653,13 +656,17 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
   const La = meterLuminance(read);
   // Opened as far as a camera can go (camera.ts AUTO_RANGE), so a moonless night's starlit ground still shows; the
   // adapted key keeps it reading as night.
-  const open = Math.min(AUTO_RANGE, ref / Math.max(La, ref / AUTO_RANGE));
+  // Brighter than the day card, it closes only as far as keeps the brightest look under white, and never past the card: a
+  // reflected-light meter cannot tell pale ground from strong light, and drew sunlit sand and snow as mid-grey under a
+  // sky two stops too dark (Kennedy at midday on the PC, 29 Dec 2026).
+  const brightest = read.reduce((m, l) => Math.max(m, l.L), 0);
+  const open = La > ref ? Math.max(ref / La, Math.min(1, METER_WHITE / Math.max(brightest * day, 1e-12))) : Math.min(AUTO_RANGE, ref / Math.max(La, ref / AUTO_RANGE));
   const key = lux > 0 ? Math.max(AUTO_DIM_FLOOR, adaptedKey(La * lux) / adaptedKey(ref * lux)) : 1;
   return day * open * key;
 }
 
 /**
- * The looks the eye adapts to: a 6 × 4 grid over the view (eye at camera-relative origin, height z0 in the site's
+ * The looks the eye adapts to: a 6 × 4 grid over the view, its boxes parted where ground meets sky (eye at camera-relative origin, height z0 in the site's
  * frame), each ray walked out in growing steps until it passes under the ground (`groundZ`), then halved four times.
  * Normals from the ground's own heights either side; albedo, and whether it is a liquid, from `surfaceAt`. From inside a
  * cave, `cave` says what each look meets there (cave-looks.ts), and one that comes out goes on from where it does.
@@ -676,41 +683,72 @@ export function viewLooks(o: { eye: readonly number[]; forward: readonly number[
   const tx = ty * o.aspect;
   const [ex, ey, ez] = [o.eye[0]!, o.eye[1]!, o.eye[2]!];
   const above = (t: number, d: number[]) => ez + t * d[2]! - groundZ(ex + t * d[0]!, ey + t * d[1]!);
-  const out: ViewSample[] = [];
-  for (let j = 0; j < 4; j++) {
-    for (let i = 0; i < 6; i++) {
-      const a = (((i + 0.5) / 6) * 2 - 1) * tx;
-      const b = (((j + 0.5) / 4) * 2 - 1) * ty;
-      const v = [F[0]! + a * Rt[0]! + b * U[0]!, F[1]! + a * Rt[1]! + b * U[1]!, F[2]! + a * Rt[2]! + b * U[2]!];
-      const l = Math.hypot(v[0]!, v[1]!, v[2]!);
-      const d = v.map((x) => x / l);
-      let hit: ViewSample["hit"] = null;
-      const met = cave?.(d);
-      // Rock with all the daylight is an open cut's, which the sun reaches too.
-      if (met && "n" in met) hit = { dist_m: met.dist_m, z_m: ez + met.dist_m * d[2]!, n: met.n, albedo: met.albedo, ...(met.share < 0.99 ? { share: met.share } : {}) };
-      const from = met && "out_m" in met ? met.out_m : 0;
-      let lo = from;
-      for (let t = from + 0.5; !hit && t < 3e4; t *= 1.4) {
-        if (above(t, d) < 0) {
-          let hi = t;
-          for (let k = 0; k < 4; k++) {
-            const m = (lo + hi) / 2;
-            if (above(m, d) < 0) hi = m;
-            else lo = m;
-          }
-          const x = ex + hi * d[0]!;
-          const y = ey + hi * d[1]!;
-          const e = Math.max(1, 0.02 * hi);
-          const gx = (groundZ(x + e, y) - groundZ(x - e, y)) / (2 * e);
-          const gy = (groundZ(x, y + e) - groundZ(x, y - e)) / (2 * e);
-          const nl = Math.hypot(gx, gy, 1);
-          const sf = surfaceAt(x, y);
-          hit = { dist_m: hi, z_m: groundZ(x, y), n: [-gx / nl, -gy / nl, 1 / nl], albedo: sf.albedo, ...(sf.wet ? { wet: true } : {}), ...(sf.kind !== undefined && sf.kind >= 0 ? { kind: sf.kind } : {}) };
-          break;
+  const along = (pu: number, pv: number): number[] => {
+    const a = pu * tx;
+    const b = pv * ty;
+    const v = [F[0]! + a * Rt[0]! + b * U[0]!, F[1]! + a * Rt[1]! + b * U[1]!, F[2]! + a * Rt[2]! + b * U[2]!];
+    const l = Math.hypot(v[0]!, v[1]!, v[2]!);
+    return v.map((x) => x / l);
+  };
+  const meets = (pu: number, pv: number): boolean => {
+    const d = along(pu, pv);
+    for (let t = 0.5; t < 3e4; t *= 1.4) if (above(t, d) < 0) return true;
+    return false;
+  };
+  /** What the view meets at (u, v) of the picture, each -1 to 1. */
+  const look = (pu: number, pv: number): ViewSample => {
+    const d = along(pu, pv);
+    let hit: ViewSample["hit"] = null;
+    const met = cave?.(d);
+    // Rock with all the daylight is an open cut's, which the sun reaches too.
+    if (met && "n" in met) hit = { dist_m: met.dist_m, z_m: ez + met.dist_m * d[2]!, n: met.n, albedo: met.albedo, ...(met.share < 0.99 ? { share: met.share } : {}) };
+    const from = met && "out_m" in met ? met.out_m : 0;
+    let lo = from;
+    for (let t = from + 0.5; !hit && t < 3e4; t *= 1.4) {
+      if (above(t, d) < 0) {
+        let hi = t;
+        for (let k = 0; k < 4; k++) {
+          const m = (lo + hi) / 2;
+          if (above(m, d) < 0) hi = m;
+          else lo = m;
         }
-        lo = t;
+        const x = ex + hi * d[0]!;
+        const y = ey + hi * d[1]!;
+        const e = Math.max(1, 0.02 * hi);
+        const gx = (groundZ(x + e, y) - groundZ(x - e, y)) / (2 * e);
+        const gy = (groundZ(x, y + e) - groundZ(x, y - e)) / (2 * e);
+        const nl = Math.hypot(gx, gy, 1);
+        const sf = surfaceAt(x, y);
+        hit = { dist_m: hi, z_m: groundZ(x, y), n: [-gx / nl, -gy / nl, 1 / nl], albedo: sf.albedo, ...(sf.wet ? { wet: true } : {}), ...(sf.kind !== undefined && sf.kind >= 0 ? { kind: sf.kind } : {}) };
+        break;
       }
-      out.push({ d, hit, w: centreWeight(((i + 0.5) / 6) * 2 - 1, ((j + 0.5) / 4) * 2 - 1) });
+      lo = t;
+    }
+    return { d, hit };
+  };
+  const out: ViewSample[] = [];
+  for (let i = 0; i < 6; i++) {
+    const u = ((i + 0.5) / 6) * 2 - 1;
+    // Each box of the grid is read at its middle; one that the line between ground and sky crosses is read in its two
+    // parts. Read whole, a row of boxes crossing the horizon flipped at once and the picture jumped by as much as a quarter
+    // (a glide, 29 Dec 2026).
+    const read = (v0: number, v1: number) => {
+      const v = (v0 + v1) / 2;
+      const l = look(u, v);
+      out.push({ ...l, w: (centreWeight(u, v) * (v1 - v0)) / 0.5 });
+    };
+    let line = -1;
+    if (cave) line = Number.NaN;
+    else {
+      // Ground lies under sky all the way up a column, so the line is found by halving.
+      for (let step = 1; step > 0.01; step /= 2) if (meets(u, line + step)) line += step;
+    }
+    for (let v0 = -1; v0 < 1; v0 += 0.5) {
+      const v1 = v0 + 0.5;
+      if (line > v0 && line < v1) {
+        read(v0, line);
+        read(line, v1);
+      } else read(v0, v1);
     }
   }
   return out;

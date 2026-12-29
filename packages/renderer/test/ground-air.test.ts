@@ -291,7 +291,7 @@ test("GU1 eye: what is in view, as the sun sinks, never draws brighter than at n
 
 test("GU1 eye looks: rays meet level ground where they should, and the sky above the horizon", () => {
   const looks = viewLooks({ eye: [0, 0, 2], forward: [1, 0, -0.3], up: [0, 0, 1], fovY: Math.PI / 3, aspect: 1.5 }, () => 0, () => ({ albedo: 0.25 }));
-  assert.equal(looks.length, 24);
+  assert.equal(looks.length, 30, "a box in each column is parted at the horizon");
   for (const l of looks) {
     if (l.d[2]! >= 0) assert.equal(l.hit, null);
     else if (l.hit) {
@@ -300,6 +300,18 @@ test("GU1 eye looks: rays meet level ground where they should, and the sky above
     }
   }
   assert.ok(looks.some((l) => l.hit) && looks.some((l) => !l.hit));
+});
+
+test("the meter follows a camera tilting over the horizon in small steps: no row of the grid flips at once", () => {
+  // Dark land under a bright sky: it jumped by 15 to 27% as a row crossed (a glide, 29 Dec 2026).
+  const ga = groundAir({ beta: [37, 86, 211], scale_height: 1.32e-3, haze: { tau: 0.08, albedo: [0.95, 0.95, 0.95], g: 0.7 } }, 6.371e6);
+  let last = 0;
+  for (let k = 0; k <= 300; k++) {
+    const looks = viewLooks({ eye: [0, 0, 60], forward: [1, 0, -0.35 + k * 0.0025], up: [0, 0, 1], fovY: Math.PI / 3, aspect: 1.78 }, () => 0, () => ({ albedo: 0.06 }));
+    const e = adaptedExposureView(ga, 6, sunAt(60), 60, looks, 1e5);
+    if (last) assert.ok(Math.abs(e / last - 1) < 0.02, `step ${k}: ${last} to ${e}`);
+    last = e;
+  }
 });
 
 test("camera meter (9 Dec 2026): an airless world at noon, half black sky, half sunlit ground, is not blown out", () => {
@@ -378,4 +390,41 @@ test("the meter reflects the sun as the drawn ground does: dusty ground at dusk,
   assert.ok(matt / dusty > 2, `dusty regolith opposite a low sun meters over twice a matt ground's light: ${matt} vs ${dusty}`);
   const facing = adaptedExposureView(ga, 6, sun, 1.7, [{ ...look(regolith), d: [-d[0]!, 0, d[2]!] }]);
   assert.ok(facing > dusty, `and less looking toward the sun: ${facing} vs ${dusty}`);
+});
+
+test("light off the ground: a pale ground under the air brightens its sky by about what the air throws back down, a black one by nothing", () => {
+  const R = 6.371e6;
+  const beta = [5.8e-6, 13.5e-6, 33.1e-6].map((b) => b * R) as [number, number, number];
+  const over = (ground?: [number, number, number], tau = 0) => groundAir({ beta, scale_height: 8000 / R, ...(tau ? { haze: { tau, albedo: [1, 1, 1], g: 0 } } : {}), ...(ground ? { ground } : {}) }, R);
+  const light = (ga: ReturnType<typeof groundAir>) => {
+    const [T, E] = [[0, 0, 0], [0, 0, 0]];
+    sunThrough(ga, 0, 0.87, T);
+    skyOnGround(ga, 0.87, 0, E);
+    return { sun: T.map((x) => x * 0.87), sky: E };
+  };
+  assert.deepEqual(light(over([0, 0, 0])), light(over()));
+  const [dark, pale] = [light(over()), light(over([0.8, 0.8, 0.8]))];
+  // Light goes round between ground and air: all of it is the black ground's over 1 - r s, s the share of evenly
+  // spread light the clear air throws back down. Rayleigh's s at these depths is 0.04, 0.09 and 0.18, near enough.
+  [0.04, 0.09, 0.18].forEach((s, c) => {
+    const want = (dark.sun[c]! + dark.sky[c]!) * (1 / (1 - 0.8 * s) - 1);
+    const got = pale.sky[c]! - dark.sky[c]!;
+    assert.ok(got > 0.7 * want && got < 1.4 * want, `colour ${c}: ${got.toFixed(4)} for ${want.toFixed(4)}`);
+  });
+  // Under a thick white haze too, whose light comes from the two-stream sum: all the light the ground is given can only
+  // be what fell on the top, over what the ground takes in.
+  const [d2, p2] = [light(over(undefined, 6)), light(over([0.8, 0.8, 0.8], 6))];
+  assert.ok(p2.sky[1]! > 1.8 * d2.sky[1]! && (1 - 0.8) * p2.sky[1]! < 0.87, `${d2.sky[1]} then ${p2.sky[1]}`);
+});
+
+test("sunlit sand and snow are drawn pale, not mid-grey: the meter closes only as far as keeps the brightest look under white", () => {
+  const ga = groundAir(null, 6.4e6);
+  const s = Math.SQRT1_2;
+  const over = (albedo: number) => {
+    const looks: ViewSample[] = [{ d: [0.9, 0, -0.436], hit: { dist_m: 60, z_m: 0, n: [0, 0, 1], albedo } }];
+    return (adaptedExposureView(ga, 6, [s, 0, s], 3, looks, 1.27e5) * albedo * s) / Math.PI;
+  };
+  const [grey, sand, snow] = [over(0.18), over(0.4), over(0.9)];
+  assert.ok(Math.abs(sand / grey - 0.4 / 0.18) < 0.1, `sand is as much brighter than a grey card as it reflects: ${sand} and ${grey}`);
+  assert.ok(snow > 0.7 && snow < 0.85, `snow sits just under white (this sum leaves out the air and the ground's own shape of reflection): ${snow}`);
 });
