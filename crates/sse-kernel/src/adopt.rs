@@ -15,6 +15,7 @@ use sse_core::cbor::Value;
 use sse_core::math as m;
 use sse_core::quantity::consts::{AU, JULIAN_YEAR, L_SUN, R_EARTH, R_SUN};
 use sse_core::{Address, ContentHash, Seed};
+use sse_flow::SourceLabel;
 use sse_formation::pipeline::SystemRun;
 use sse_time::epoch::{DebrisSpec, PlanetSpec, SystemSpec};
 use sse_time::worlds::WorldSpec;
@@ -3196,12 +3197,124 @@ pub(crate) fn facts_with(
     run: Option<&SystemRun>,
     sets: &Sets,
 ) -> Result<(Facts, i64), Response> {
+    let w = worlds_worked_out(ch, seed, system, at_s, run, sets)?;
+    let now_s = season_date(w.at_s, w.spec.as_ref()).unwrap_or(w.at_s);
+    Ok((w.facts, now_s))
+}
+
+fn worlds_worked_out(
+    ch: &Chronicle,
+    seed: &Seed,
+    system: &Address,
+    at_s: Option<i64>,
+    run: Option<&SystemRun>,
+    sets: &Sets,
+) -> Result<Worlds, Response> {
     let s = sse_surface::settings();
     let mut w = worlds_with(ch, system, at_s, run, &s, sets)?;
     let envelopes = envelopes_of(&s, &w.bodies);
     work_out_facts(&s, seed, &mut w, &envelopes, run);
-    let now_s = season_date(w.at_s, w.spec.as_ref()).unwrap_or(w.at_s);
-    Ok((w.facts, now_s))
+    Ok(w)
+}
+
+/// What a flow started for one world reads: its system's facts, where each
+/// came from, and what its own climate was read with.
+pub(crate) struct AsRead {
+    pub facts: Facts,
+    recorded: Facts,
+    evidence: serde_json::Value,
+    lit: BTreeMap<&'static str, (f64, SourceLabel)>,
+}
+
+impl AsRead {
+    /// Where a fact came from: as its record says while it still holds the
+    /// recorded value, else worked out.
+    pub fn source(&self, of: &Address, field: &str) -> SourceLabel {
+        let now = self.facts.get(of).and_then(|r| r.get(field));
+        let then = self.recorded.get(of).and_then(|r| r.get(field));
+        let e = &self.evidence[of.to_string()][field];
+        if now != then || e["by"] == "time.aged" {
+            return SourceLabel::Derived;
+        }
+        match e["evidence"].as_str() {
+            Some("catalogued") => SourceLabel::Catalogued,
+            Some("resolved") => SourceLabel::Resolved,
+            Some("authored" | "narrative") => SourceLabel::Authored,
+            Some("authored-impossible") => SourceLabel::AuthoredImpossible,
+            _ => SourceLabel::Derived,
+        }
+    }
+
+    /// What the world's own climate was read with, which a flow is handed
+    /// before any fact: they part where the climate reads another.
+    pub fn lit(&self, kind: &str) -> Option<(f64, SourceLabel)> {
+        self.lit.get(kind).copied()
+    }
+}
+
+/// `of` as a flow reads it at a date ([`AsRead`]).
+pub(crate) fn world_as_read(
+    ch: &Chronicle,
+    seed: &Seed,
+    system: &Address,
+    of: &Address,
+    at_s: Option<i64>,
+    run: Option<&SystemRun>,
+) -> Result<AsRead, Response> {
+    let sets = crate::world_chains::sets_of(ch, seed, system, at_s, run)?;
+    let w = worlds_worked_out(ch, seed, system, at_s, run, &sets)?;
+    let mut read = AsRead {
+        recorded: ch.state_at(UniverseTime::seconds(w.at_s)).facts,
+        evidence: evidence_of(ch, system, w.at_s),
+        facts: w.facts,
+        lit: BTreeMap::new(),
+    };
+    let views = sse_core::body::Bodies::of(&read.facts, system);
+    let mut lit = BTreeMap::new();
+    if let (Some(star), Some(year)) = (views.star_of(of), views.year_of(of)) {
+        if let Some(a) = year.num("orbit.semi_major_axis") {
+            let source = read.source(&year.address, "orbit.semi_major_axis");
+            lit.insert(crate::LIT_FROM, (a, source));
+        }
+        // The climate works its light out from the star's size and heat, so
+        // a luminosity stated beside them is only for a star without both.
+        let shines = star
+            .num("body.radius")
+            .zip(star.num("star.effective_temperature"))
+            .and_then(|(r, t)| star_luminosity_w(r, t))
+            .map(|l| (l, SourceLabel::Derived))
+            .or_else(|| {
+                let l = star.num("star.luminosity")?;
+                Some((l, read.source(&star.address, "star.luminosity")))
+            });
+        if let Some(l) = shines {
+            lit.insert("star.luminosity", l);
+        }
+    }
+    if let Some(b) = w.bodies.iter().find(|b| b.address == *of) {
+        // The climate's own albedo: the world's where it has one, else the
+        // default every world without one is read with.
+        let albedo = b.bond_albedo.map_or_else(
+            || {
+                let default = sse_surface::settings().albedo_default;
+                (default, SourceLabel::Assumed)
+            },
+            |own| (own, read.source(of, "body.albedo")),
+        );
+        lit.insert("planet.bond_albedo", albedo);
+        if let (Some((l, _)), Some((d, _))) = (lit.get("star.luminosity"), lit.get(crate::LIT_FROM))
+        {
+            let light = sse_physics::warmth::starlight_w_m2(&[(*l, *d)]);
+            let tau = b.infrared_depth(sse_physics::warmth::bare_k(light, albedo.0), light);
+            lit.insert(
+                "atmosphere.infrared_optical_depth",
+                (tau, SourceLabel::Derived),
+            );
+        }
+    }
+    drop(views);
+    read.lit = lit;
+    Ok(read)
 }
 
 #[allow(clippy::too_many_arguments)]
