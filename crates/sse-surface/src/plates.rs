@@ -217,6 +217,17 @@ impl Grid {
     }
 
     fn neighbours_of(&self, c: usize) -> [usize; 4] {
+        let (w, i) = (self.n as usize, c % self.n as usize);
+        let j = c / w % w;
+        if i > 0 && j > 0 && i + 1 < w && j + 1 < w {
+            // Inside a face the cells are counted row by row.
+            return [c - 1, c + 1, c - w, c + w];
+        }
+        self.neighbours_across(c)
+    }
+
+    /// The same found by direction, which a cell on a face's edge needs.
+    pub(crate) fn neighbours_across(&self, c: usize) -> [usize; 4] {
         let nn = (self.n * self.n) as usize;
         let f = (c / nn) as u8;
         let r = c % nn;
