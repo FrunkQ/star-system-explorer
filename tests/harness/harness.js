@@ -174,28 +174,32 @@ async function kernelCheck(hashes) {
   const worker = new Worker(new URL("./pkg/client/worker.js", import.meta.url), { type: "module" });
   const client = new KernelClient(browserPort(worker), { jsUrl: KERNEL });
   // Contract areas: each on a fresh kernel in its own worker, as natively.
-  // They run beside the core run, a few workers at a time (each kernel is
-  // independent, so this changes no response, only the wall time).
+  // Two workers are busy at a time, no more: the core run and the hash worker,
+  // then two areas (each kernel is independent, so this changes no response,
+  // only the wall time). On a machine with two real cores more of them starve
+  // the browser's own compiler, and WebKit then runs every kernel uncompiled:
+  // 245 s with four busy, 97 s with two (29 Dec 2026).
   const areas = await get("./pkg/fixtures/areas.json");
   const areaBad = areas.map(() => []);
   let next = 0;
   const lane = async () => {
+    // One compiled kernel for them all, as the app's second kernel takes the first one's: compiled again for each area,
+    // the copies fill the room WebKit has for machine code and it runs every kernel uncompiled, several times slower.
+    await client.info();
+    const compiled = client.compiled;
     while (next < areas.length) {
       const k = next++;
       const a = areas[k];
       const w = new Worker(new URL("./pkg/client/worker.js", import.meta.url), { type: "module" });
-      const c = new KernelClient(browserPort(w), { jsUrl: KERNEL });
+      const c = new KernelClient(browserPort(w), { jsUrl: KERNEL, compiled });
       const g = await runContract(c, a.requests, packs);
       g.forEach((l, i) => { if (l !== a.golden[i]) areaBad[k].push(`${a.name}:${i}`); });
       if (g.length !== a.golden.length) areaBad[k].push(`${a.name}:length`);
       w.terminate();
     }
   };
-  // One core for the core run and one for the hash worker beside it; the rest, up to three, for the areas.
-  const lanes = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 2));
-  // Those two cores each take up an area once their own work is done, if any is left.
   const core = runContract(client, requests, packs);
-  const [got] = await Promise.all([core, core.then(lane), hashes.then(lane, () => {}), ...Array.from({ length: lanes }, lane)]);
+  const [got] = await Promise.all([core, core.then(lane), hashes.then(lane, lane)]);
   const bad = got.map((l, i) => (l === golden[i] ? -1 : i)).filter((i) => i >= 0);
   for (const b of areaBad) bad.push(...b);
   const ok = bad.length === 0 && got.length === golden.length;
