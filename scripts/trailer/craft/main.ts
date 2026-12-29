@@ -4,6 +4,8 @@ import { MeshBasicNodeMaterial } from "three/webgpu";
 import { abs, cameraPosition, dot, float, max, mix, mx_fractal_noise_float, normalize, normalWorld, positionLocal, positionWorld, pow, smoothstep, uniform, vec3 } from "three/tsl";
 import { STAR_LIGHT } from "../../../packages/renderer/src/star-light.ts";
 import { createSpaceBuilt } from "../../../packages/renderer/src/gpu-space-built.ts";
+import { poseOf, type PoseData } from "../../../packages/renderer/src/faces/face-look.ts";
+import type { FaceWear } from "../../../packages/renderer/src/faces/face-patch.ts";
 import { packDesigns, readLooks, spaceModel, type BuildRecipe, type SkinSpec } from "../../../packages/renderer/src/index.ts";
 import { assemblyAt, type Assembly, type CraftDesign } from "../../../packages/renderer/src/assembly.ts";
 import { rocketRecipe, type Rocket } from "../../../packages/renderer/src/rockets.ts";
@@ -26,6 +28,10 @@ export interface Shot {
   world?: { down: V3; half_deg: number };
   /** Hull wear over the design's own, 0 to 1. */
   wear?: number;
+  /** A face to put on it, and its expression. */
+  face?: FaceWear;
+  mood?: PoseData;
+  look?: [number, number];
   /** How long to go on timing it, ms. */
   time_ms: number;
 }
@@ -90,7 +96,8 @@ w.__open = async (width, height, packs) => {
     const design: { build: BuildRecipe; states?: CraftDesign["states"] } | undefined = made ? { build: made } : designs.find((x) => x.id === s.design) ?? designs.find((x) => x.id.endsWith(`.${s.design}`));
     if (!design) throw new Error(`no design ${s.design}: ${designs.map((x) => x.id).join(", ")}`);
     const b = design.build;
-    const build = s.wear === undefined ? b : { ...b, looks: { ...b.looks, livery: { ...b.looks?.livery, wear: s.wear } } };
+    const plain = s.wear === undefined ? b : { ...b, looks: { ...b.looks, livery: { ...b.looks?.livery, wear: s.wear } } };
+    const build = s.face ? { ...plain, looks: { ...plain.looks, face: s.face } } : plain;
     const state = design.states?.[0];
     const m = spaceModel(build, all, skin, [readLooks(own)], state && !state.spin ? { state } : null);
     if (!m) throw new Error(`${s.design} has no parts here`);
@@ -108,7 +115,7 @@ w.__open = async (width, height, packs) => {
     const far = 1e5;
     if (s.world) stand.at(down.map((v, i) => v * far + [-eye.x, -eye.y, -eye.z][i]!) as V3, far * Math.sin(s.world.half_deg * RAD), s.sun);
     stand.mesh.visible = !!s.world;
-    built.set([{ id: s.design, model: m, rel: [-eye.x, -eye.y, -eye.z], per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], light: { star: 1, world: [0.11, 0.12, 0.145] }, lux: 1e5, sun: s.sun, down, t_s: null }], camera.near, height / (s.fov * RAD), camera, s.world ? { rel: down.map((v, i) => v * far + [-eye.x, -eye.y, -eye.z][i]!) as V3, radius: far * Math.sin(s.world.half_deg * RAD) } : null);
+    built.set([{ id: s.design, model: m, rel: [-eye.x, -eye.y, -eye.z], per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], light: { star: 1, world: [0.11, 0.12, 0.145] }, lux: 1e5, sun: s.sun, down, t_s: null, turned_s: 0, ...(s.mood ? { face: { pose: poseOf(s.mood), ...(s.look ? { look: s.look } : {}) } } : {}) }], camera.near, height / (s.fov * RAD), camera, s.world ? { rel: down.map((v, i) => v * far + [-eye.x, -eye.y, -eye.z][i]!) as V3, radius: far * Math.sin(s.world.half_deg * RAD) } : null);
     for (let i = 0; i < 4; i++) await d.renderer.renderAsync(scene, camera);
     await done();
     // Each frame is waited for, and the middling one taken: a card still waking up, or a queue, tells nothing of the shader.

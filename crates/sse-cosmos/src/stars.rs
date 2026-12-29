@@ -189,6 +189,23 @@ pub struct Orbit {
 }
 
 impl Orbit {
+    /// A path from its lengths (guide, sway, bob), its phases and its rates
+    /// (round, in and out, up and down), as they are at `t`.
+    pub(crate) fn of_parts(t: f64, long: [f64; 3], phase: [f64; 2], rate: [f64; 3]) -> Orbit {
+        Orbit {
+            r_guide_pc: long[0],
+            amp_r_pc: long[1],
+            amp_z_pc: long[2],
+            phase_r: phase[0],
+            phase_z: phase[1],
+            phi0: 0.0,
+            t0_myr: t,
+            omega: rate[0],
+            kappa: rate[1],
+            nu: rate[2],
+            pushed: None,
+        }
+    }
     /// This orbit with dated pushes on it, in place of any it had.
     pub fn with_pushes(mut self, pushes: &[crate::pushed::Push]) -> Result<Self, String> {
         self.pushed = crate::pushed::Pushed::new(&self, pushes)?;
@@ -196,7 +213,7 @@ impl Orbit {
     }
     /// The undisturbed orbit's galactocentric (R pc, phi rad, z pc) at
     /// universe time t (Myr).
-    fn free_at(&self, t: f64) -> (f64, f64, f64) {
+    pub(crate) fn free_at(&self, t: f64) -> (f64, f64, f64) {
         let dt = t - self.t0_myr;
         let pr = self.kappa * dt + self.phase_r;
         let r = self.r_guide_pc + self.amp_r_pc * m::cos(pr);
@@ -684,9 +701,9 @@ impl<'a> Stars<'a> {
     }
     /// When the frame in force began, and how long ago that was.
     // plumbing: a date to the start of its step.
-    pub(crate) fn laid(&self, t_myr: f64) -> (f64, f64) {
-        let start = self.frame_of(t_myr) as f64 * self.params.frame_myr;
-        (start, t_myr - start)
+    pub(crate) fn laid(&self, t: f64) -> (f64, f64) {
+        let start = self.frame_of(t) as f64 * self.params.frame_myr;
+        (start, t - start)
     }
     pub(crate) fn cell_address(&self, cell: [i64; 3]) -> Result<Address, String> {
         self.galaxy

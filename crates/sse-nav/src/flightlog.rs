@@ -157,15 +157,18 @@ pub enum Course {
         #[serde(default, skip_serializing_if = "is_zero")]
         to_off_m: V3,
     },
-    /// A torch flight (TV1): a straight line from `from_m` to `to_m` in the
-    /// star's frame, at a steady `accel_m_s2` for `burn_s`, a coast, and the
-    /// same braking at the end. The star's pull is checked by the planner,
-    /// not followed here (fudge register: "torch flights fly straight").
-    Torch {
+    /// A torch flight (TV1, VS2): two steady burns. The craft is at `from_m`,
+    /// moving at `v_m_s` (its world's own speed, or a drift's), when the
+    /// first starts. `first_m_s2` for `burn_s`, a coast, and `second_m_s2`
+    /// for `burn_s` up to the piece's end, where it meets `to` at its speed.
+    /// The star's pull is checked by the planner, not followed here (fudge
+    /// register: F-VS2-two-burns).
+    TwoBurns {
         from_m: V3,
-        to_m: V3,
-        accel_m_s2: f64,
+        v_m_s: V3,
         burn_s: f64,
+        first_m_s2: V3,
+        second_m_s2: V3,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         to: Option<String>,
     },
@@ -203,6 +206,54 @@ pub fn drifted_lon(lon_deg: f64, drift_deg_day: f64, epoch_s: i64, t_s: i64) -> 
     x - 360.0 * sse_core::math::floor(x / 360.0) - 180.0
 }
 
+/// Where a craft stood off another at one second and how it moved from it, on the star map's axes, in the frame that
+/// moved with the other.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Off {
+    /// The other craft's address.
+    pub of: String,
+    pub r_m: V3,
+    pub v_m_s: V3,
+}
+
+/// Where a vehicle is `s` seconds into a drive: latitude, longitude and the
+/// way it faces, degrees clockwise from north. `None` before it sets out and
+/// once it is there.
+// plumbing: reads a kept path between two of its points, and the bearing from one to the next
+pub fn driven(way: &[[f64; 3]], s: f64) -> Option<[f64; 3]> {
+    let k = way.windows(2).position(|w| w[0][0] <= s && s < w[1][0])?;
+    let (a, b) = (way[k], way[k + 1]);
+    let u = (s - a[0]) / (b[0] - a[0]);
+    let (north, east) = (b[1] - a[1], lon_step(a[2], b[2]));
+    let faces =
+        sse_core::math::atan2(east * sse_core::math::cos(a[1].to_radians()), north).to_degrees();
+    let lon = drifted_lon(a[2] + u * east, 0.0, 0, 0);
+    Some([a[1] + u * north, lon, (faces + 360.0) % 360.0])
+}
+
+/// From one longitude to another the short way round, degrees.
+fn lon_step(a: f64, b: f64) -> f64 {
+    let d = b - a + 180.0;
+    d - 360.0 * sse_core::math::floor(d / 360.0) - 180.0
+}
+
+/// Most points a drive keeps.
+pub const DRIVE_POINTS: usize = 1024;
+
+/// Why a drive cannot be kept, when it cannot.
+pub fn drive_fault(way: &[[f64; 3]]) -> Option<String> {
+    if way.len() == 1 || way.len() > DRIVE_POINTS {
+        return Some(format!("a drive has 2 to {DRIVE_POINTS} points"));
+    }
+    if way.iter().flatten().any(|x| !x.is_finite()) {
+        return Some("a drive's points are finite numbers".into());
+    }
+    if way.first().is_some_and(|p| p[0] < 0.0) || way.windows(2).any(|w| w[1][0] <= w[0][0]) {
+        return Some("a drive's points come one after another".into());
+    }
+    None
+}
+
 /// What a craft is doing over one piece of its log.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
@@ -238,6 +289,14 @@ pub enum State {
         /// its height. Absent: a little.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         buried: Option<f64>,
+        /// The way it was driven there from where it stood (GV2): seconds
+        /// from the piece's start, latitude and longitude, first to last.
+        /// It stands at `lat_deg`, `lon_deg` once the last has passed.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        drove: Vec<[f64; 3]>,
+        /// What that drive took from its store, MJ.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        drove_mj: Option<f64>,
     },
     /// Held up in a world's air at a level (BM4, render design 21.11): a
     /// balloon, an aerostat, a floating station. It keeps to its pressure
@@ -258,6 +317,24 @@ pub enum State {
         /// Why it could not really float there: kept, and said.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         implausible: Option<String>,
+    },
+    /// Hopping from one place on a world to another (HP1): up, over and down
+    /// on its own engines, landed again when the piece ends.
+    Hop {
+        body: String,
+        lat_deg: f64,
+        lon_deg: f64,
+        to_lat_deg: f64,
+        to_lon_deg: f64,
+        /// The way it flies: seconds since it left, the share of the way
+        /// done, metres above the world's reference radius.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        path: Vec<[f64; 3]>,
+        /// The made places at each end, by address (as `Landed`'s `place`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        place: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to_place: Option<String>,
     },
     Docked {
         to: String,
@@ -289,6 +366,10 @@ pub enum State {
         from: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         to: Option<String>,
+        /// Where it stood off the craft it was let go from at `epoch_s`: metres a place in parsecs cannot hold
+        /// ([`crate::company`]).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        off: Option<Off>,
     },
     /// A recorded path (a Horizons file), the yardstick for error only.
     Track {
@@ -471,10 +552,16 @@ pub struct At {
     /// leg says enough to work it out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub progress: Option<f64>,
-    /// Off any system (adrift between the stars): its place in the galaxy
+    /// Off any system (flying or adrift between the stars): its place in the galaxy
     /// frame at this second, parsecs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub at_pc: Option<V3>,
+    /// Off any system: how it moves in that frame, km/s against the stars.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub v_km_s: Option<V3>,
+    /// Faster than light: how many times the speed of light it covers the way at.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub times_light: Option<f64>,
 }
 
 /// Where bodies are: the star at the origin, each body on its orbit.
@@ -498,6 +585,10 @@ pub trait Ephemeris {
     /// The name a body goes by, for words (a log may name it by its address).
     fn name_of(&self, name: &str) -> String {
         name.to_string()
+    }
+    /// What to call a whole system in words, by its address.
+    fn system_name(&self, address: &str) -> String {
+        drawn_star_name(address).unwrap_or_else(|| address.to_string())
     }
 }
 
@@ -553,6 +644,22 @@ impl Ephemeris for NavSystem {
         }
         NavSystem::body(self, name).map_or_else(|| name.to_string(), |b| b.name.clone())
     }
+    fn system_name(&self, address: &str) -> String {
+        self.system_names
+            .get(address)
+            .cloned()
+            .or_else(|| drawn_star_name(address))
+            .unwrap_or_else(|| address.to_string())
+    }
+}
+
+/// A drawn star nobody has named, as the Stars screen calls it: "k76 in 694.0.0", its number and its star cell.
+fn drawn_star_name(address: &str) -> Option<String> {
+    let mut parts = address.rsplit('/');
+    let k = parts.next()?.strip_prefix("sys:f")?.split_once('k')?.1;
+    let cell = parts.next()?.strip_prefix("cell:")?;
+    let number = !k.is_empty() && k.bytes().all(|c| c.is_ascii_digit());
+    (number && cell.split('_').count() == 3).then(|| format!("k{k} in {}", cell.replace('_', ".")))
 }
 
 fn add(a: V3, b: V3) -> V3 {
@@ -593,6 +700,8 @@ impl FlightLog {
                 mark: None,
                 progress: None,
                 at_pc: None,
+                v_km_s: None,
+                times_light: None,
                 words: if before {
                     "before its log begins".into()
                 } else {
@@ -609,6 +718,8 @@ impl FlightLog {
             words,
             progress: None,
             at_pc: None,
+            v_km_s: None,
+            times_light: None,
         };
         let t = Instant::seconds(t_s);
         // Held to a structure (MG1), which keeps no log: at its dock.
@@ -636,6 +747,8 @@ impl FlightLog {
                         words: format!("in orbit around {}", eph.name_of(around)),
                         progress: None,
                         at_pc: None,
+                        v_km_s: None,
+                        times_light: None,
                     }
                 }
                 None => blank(
@@ -670,6 +783,8 @@ impl FlightLog {
                                     words: format!("on its way to {to}, solved to arrive on time"),
                                     progress: None,
                                     at_pc: None,
+                                    v_km_s: None,
+                                    times_light: None,
                                 }
                             }
                             None => blank(
@@ -706,6 +821,8 @@ impl FlightLog {
                         },
                         progress: None,
                         at_pc: None,
+                        v_km_s: None,
+                        times_light: None,
                     },
                     None => blank("course", None, "on a planned course".into()),
                 }
@@ -724,6 +841,8 @@ impl FlightLog {
                     },
                     progress: None,
                     at_pc: None,
+                    v_km_s: None,
+                    times_light: None,
                 }
             }
             State::Aloft { body, p_bar, .. } => {
@@ -741,6 +860,26 @@ impl FlightLog {
                     ),
                     progress: None,
                     at_pc: None,
+                    v_km_s: None,
+                    times_light: None,
+                }
+            }
+            State::Hop { body, .. } => {
+                let r = eph.body(body, t);
+                At {
+                    kind: "hop".into(),
+                    r_m: r.map(|x| x.0),
+                    v_m_s: r.map(|x| x.1),
+                    with: Some(body.clone()),
+                    mark: Some(p.mark),
+                    words: format!("hopping from place to place on {}", eph.name_of(body)),
+                    progress: p
+                        .to_s
+                        .filter(|end| *end > p.from_s)
+                        .map(|end| (t_s - p.from_s) as f64 / (end - p.from_s) as f64),
+                    at_pc: None,
+                    v_km_s: None,
+                    times_light: None,
                 }
             }
             State::Docked { to } => blank("docked", Some(to.clone()), format!("docked with {to}")),
@@ -756,11 +895,22 @@ impl FlightLog {
                 },
             ),
             State::Course {
-                course: c @ (Course::Coast { .. } | Course::Torch { .. } | Course::Spiral { .. }),
+                course: c @ (Course::Coast { .. } | Course::TwoBurns { .. } | Course::Spiral { .. }),
             } => crate::flightplan::at_solved(c, p, t_s, eph),
             State::BetweenStars { leg } => {
                 let mut a = blank("between_stars", None, "between stars".into());
-                a.progress = crate::flightplan::star_progress(leg, p, t_s);
+                a.progress = crate::flightplan::star_progress(leg, p, t_s).map(|x| x.0);
+                if let Some((at, v)) = crate::flightplan::star_place(leg, p, t_s) {
+                    a.at_pc = Some(at);
+                    a.v_km_s = Some(v);
+                }
+                if let Some(x) = crate::flightplan::faster_than_light(leg, p, t_s) {
+                    a.words = format!(
+                        "between stars, at {} times light",
+                        crate::ftl::light_words(x)
+                    );
+                    a.times_light = Some(x);
+                }
                 a
             }
             State::Adrift {
@@ -769,16 +919,22 @@ impl FlightLog {
                 epoch_s,
                 from,
                 to,
+                ..
             } => {
                 let words = match (from, to) {
-                    (Some(f), Some(t)) => {
-                        format!("adrift between the stars, on the way from {f} to {t}")
+                    (Some(f), Some(t)) => format!(
+                        "adrift between the stars, on the way from {} to {}",
+                        eph.system_name(f),
+                        eph.system_name(t)
+                    ),
+                    (Some(f), None) => {
+                        format!("adrift between the stars, out from {}", eph.system_name(f))
                     }
-                    (Some(f), None) => format!("adrift between the stars, out from {f}"),
                     _ => "adrift between the stars".into(),
                 };
                 let mut a = blank("adrift", None, words);
                 a.at_pc = Some(adrift_at(at_pc, v_km_s, *epoch_s, t_s));
+                a.v_km_s = Some(*v_km_s);
                 a
             }
             State::Track { file } => blank("track", None, format!("on a recorded track ({file})")),

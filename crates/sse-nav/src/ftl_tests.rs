@@ -154,3 +154,141 @@ fn out_of_the_well_by_gravity_and_at_the_poles() {
     assert_eq!(poles.points.len(), 2);
     assert!(may_begin(&poles, [0.0, 0.0, -5.2 * 1.496e11]));
 }
+
+/// A ship whose own drive runs on the rule of `rule_id`, with the drive's own numbers.
+fn with_drive(drive: serde_json::Value) -> crate::Ship {
+    serde_json::from_value(serde_json::json!({
+        "name": "Long Reach", "accel_g": 0.5, "sustained": false,
+        "exhaust_km_s": 4.4, "wet_t": 120.0, "dry_t": 100.0, "ftl": drive
+    }))
+    .unwrap()
+}
+
+fn rules_of(rules: Vec<serde_json::Value>) -> FtlRules {
+    FtlRules(
+        rules
+            .into_iter()
+            .map(|r| serde_json::from_value::<FtlRule>(r).unwrap())
+            .map(|r| (r.id.clone(), r))
+            .collect(),
+    )
+}
+
+fn cruise() -> serde_json::Value {
+    serde_json::json!({
+        "id": "cruise", "name": "Star drive", "family": "formula", "aboard_per_home": 0.5,
+        "duration": {"form": "formula", "times_light": 1.0, "power": 1.0},
+        "messages": {"by": "ships"}, "fictional": true
+    })
+}
+
+fn stars() -> Vec<crate::voyage::VoyageSystem> {
+    let at = |id: &str, x: f64| {
+        serde_json::from_value(serde_json::json!({
+            "id": id, "name": id, "xyz_pc": [x, 0.0, 0.0],
+            "star": {"mass_msun": 1.0, "radius_rsun": 1.0, "luminosity_lsun": 1.0}
+        }))
+        .unwrap()
+    };
+    vec![at("a", 0.0), at("b", 3.0), at("c", 9.0)]
+}
+
+fn to(
+    ship: &crate::Ship,
+    rules: &FtlRules,
+    goal: &str,
+) -> Result<crate::voyage::Voyage, Vec<String>> {
+    let d = rules.drive(ship).unwrap();
+    crate::voyage::plan(
+        ship,
+        d.as_ref(),
+        &stars(),
+        "a",
+        &crate::voyage::Goal::To(goal.into()),
+        &crate::voyage::Options {
+            minimise: crate::voyage::Minimise::HomeTime,
+            gambles: false,
+            settings: Default::default(),
+        },
+    )
+}
+
+/// The rule times the leg and the crew's clock; the drive gives its speed and its fuel.
+#[test]
+fn a_ship_at_a_constant_speed_takes_the_distance_over_the_speed() {
+    let ship = with_drive(serde_json::json!({
+        "rule": "cruise", "rating": 43.0, "fuel_t_per_use": 5.0, "fuel_t_per_pc": 2.0, "tank_t": 20.0
+    }));
+    let rules = rules_of(vec![cruise()]);
+    let v = to(&ship, &rules, "b").unwrap();
+    let l = &v.legs[0];
+    // 3 parsecs is 9.785 light years: at 43 times light, 83.1 days.
+    assert!((l.home_days - 83.1).abs() < 0.05, "{}", l.home_days);
+    assert!((l.ship_days / l.home_days - 0.5).abs() < 1e-12);
+    assert!((l.jump_fuel_t - 11.0).abs() < 1e-12);
+    assert_eq!((l.means.as_str(), v.needs.as_deref()), ("ftl", None));
+    assert!(
+        l.words
+            .contains("at 43 times light, 83 days at home and 42 days aboard"),
+        "{}",
+        l.words
+    );
+    // 20 t takes it 7.5 parsecs in one leg, so the star 9 parsecs off is out of reach, and it says why.
+    let why = to(&ship, &rules, "c").unwrap_err().join("; ");
+    assert!(!why.contains("Jump-"), "{why}");
+}
+
+/// The rule is the universe's: change it and the same ship goes by the new one; take it away and the drive does
+/// nothing, and says so.
+#[test]
+fn a_drive_goes_by_the_rule_the_universe_has() {
+    let ship = with_drive(serde_json::json!({"rule": "cruise", "rating": 10.0, "tank_t": 0.0}));
+    let slow = to(&ship, &rules_of(vec![cruise()]), "b").unwrap().home_days;
+    let mut r = cruise();
+    r["duration"]["power"] = 3.0.into();
+    let fast = to(&ship, &rules_of(vec![r]), "b").unwrap().home_days;
+    assert!((slow / fast - 100.0).abs() < 1e-6, "{slow} {fast}");
+    let why = rules_of(vec![]).drive(&ship).unwrap_err();
+    assert!(why.contains("this universe does not have"), "{why}");
+    let gate = serde_json::json!({
+        "id": "cruise", "name": "Gate", "family": "gate", "start": [{"kind": "gate"}],
+        "duration": {"form": "instant"}, "messages": {"by": "ships"}
+    });
+    let why = rules_of(vec![gate]).drive(&ship).unwrap_err();
+    assert!(why.contains("only at a gate"), "{why}");
+}
+
+/// A drive set off close to the star: the ship must fly in first, and the chart shows where.
+#[test]
+fn near_the_star_is_a_place_to_start() {
+    let near = [Place::NearStar { radii: 3.0 }];
+    let sys = sol();
+    let map = jump_map(&sys, &near, sys.t0_s);
+    let r = sys.star_radius_m();
+    assert!(may_begin(&map, [2.9 * r, 0.0, 0.0]));
+    assert!(!may_begin(&map, [3.1 * r, 0.0, 0.0]));
+    // From 1 au in to 3 solar radii at 0.5 g, speeding up then braking: 2√(1.475e11 / 4.903) s, 4.01 days.
+    let ship = with_drive(serde_json::json!({"rule": "x"}));
+    let days = clear_days(&ship, &near, stars()[0].star);
+    assert!((days - 4.015).abs() < 0.01, "{days}");
+}
+
+/// Unsaid, a leg with a speed drops out where it is and a jump cannot be stopped; the rule may say otherwise.
+#[test]
+fn the_rule_decides_what_stopping_does() {
+    let mut r: FtlRule = serde_json::from_value(cruise()).unwrap();
+    assert_eq!(r.stopping(), Stopping::DropsOut);
+    assert_eq!(traveller().stopping(), Stopping::Never);
+    r.stopping = Some(Stopping::Never);
+    assert_eq!(r.stopping(), Stopping::Never);
+    // It comes out as fast as it went in, unless the rule says at rest.
+    let mut leg = FtlLeg::of(&r, 10.0, [1.0, 2.0]);
+    leg.enter_km_s = Some([10.0, 0.0, 0.0]);
+    assert_eq!(leg.leaves_km_s(), [10.0, 0.0, 0.0]);
+    leg.exit_speed = ExitSpeed::Rest;
+    assert_eq!(leg.leaves_km_s(), [0.0; 3]);
+    // A day getting clear, seven at a steady speed, two coming in: no way made until it goes in.
+    let share = |d: f64| leg.share(d * 86400.0, 10.0 * 86400.0).unwrap();
+    assert_eq!((share(0.5), share(9.0)), (0.0, 1.0));
+    assert!((share(4.5) - 0.5).abs() < 1e-12);
+}

@@ -1,0 +1,21 @@
+{
+ "construct": "fam-apollo-15-lander-descent-stage",
+ "name": "Apollo 15 Seahawk, descent stage",
+ "about": "The descent stage of Apollo 15 Seahawk, left standing where it landed.",
+ "gcat": "FAM-apollo-15-lander-descent-stage",
+ "pieces": [
+  {
+   "from_s": -889531200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": -89.72,
+    "lon_deg": -154.0
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  }
+ ],
+ "events": []
+}

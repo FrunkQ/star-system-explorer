@@ -20,8 +20,12 @@ import { lampGlares } from "./lamp-glare.ts";
 import { partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
 import { namePaint } from "./name-paint.ts";
 import type { Cover } from "./belly-lander.ts";
+import { roomSizes } from "./blueprint-room.ts";
 import { nameCarrier, partShapes, type Finish } from "./builder-shapes.ts";
 import { sayNumber } from "../../ui-contract/src/index.ts";
+import type { FacePose } from "./faces/face-look.ts";
+import type { FaceWear } from "./faces/face-patch.ts";
+import { hullFace, type HullFace } from "./faces/gpu-face.ts";
 import { disposeWireEdges, wireMesh, type WireLook } from "./wire-look.ts";
 
 /** A connection point on offer, coloured by its kind as the mock-up's legend. */
@@ -46,6 +50,8 @@ export interface BuilderShow {
   paints?: Readonly<Record<string, string>>;
   /** Materials and textures the build adds to the library (a texturized finish of its own). */
   looks?: Looks;
+  /** The face it wears (SF1); none: it has none. */
+  face?: FaceWear | null;
   /** Its running lights, 0 (none) to 1 (as many as fit); its own light parts glow whatever this says. */
   lights?: number;
   markers?: readonly BuilderMarker[];
@@ -73,6 +79,8 @@ export interface BuilderScene {
   show(s: BuilderShow): void;
   /** Where the parts stand this frame (ship-states.ts), or null for the build as built. Kept until the next call. */
   stand(f: ShipFrame | null): void;
+  /** The expression on its face from here on, where it wears one. */
+  feel(p: FacePose): void;
   /** Light the lamps lit at this moment, s (null: all, steadily), and say how long until one changes, s (Infinity: never). */
   beat(t_s: number | null): number;
   /** Draw on the stage's renderer, already sized `width` by `height` (drawing pixels: only their ratio is read). */
@@ -92,7 +100,18 @@ const ACCENT = new Color("#7FB2FF");
 const WIRE_STAGE = "#10294d";
 const WIRE_PICKED = "#ffc86b";
 const MARK: Record<BuilderMarker["kind"], number> = { end: 0x7fb2ff, hull: 0x6fd39a, outside: 0xf2b35b, bay: 0xc3a6ff };
-const fmt = (n: number) => sayNumber(n, 0, { decimals: n >= 100 ? 0 : 1 });
+const fmt = (n: number) => sayNumber(n, 0, { decimals: n >= 100 ? 0 : n < 1 ? 2 : 1 });
+/** A shape's triangles one after another, nine numbers each. */
+const looseTriangles = (g: BufferGeometry): ArrayLike<number> => {
+  const at = g.attributes.position!;
+  const n = g.index?.count ?? at.count;
+  const out = new Float32Array(3 * n);
+  for (let i = 0; i < n; i++) {
+    const k = g.index ? g.index.getX(i) : i;
+    out.set([at.getX(k), at.getY(k), at.getZ(k)], 3 * i);
+  }
+  return out;
+};
 const niceStep = (x: number) => {
   const p = 10 ** Math.floor(Math.log10(x));
   const n = x / p;
@@ -179,6 +198,8 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
   const packLooks = o.looks ?? [];
   let maker = materialMaker(new Library(...packLooks), { backend, white: 2.4 / Math.PI });
   let looksKey = "";
+  let face: HullFace | null = null;
+  let feels: FacePose | null = null;
   const finishMaterial = (f: Finish, paint: string | undefined) => finishOf(maker, skin, f, paint);
   // Selected parts get a material of their own (lit with the accent); let them go at the next show.
   let mine: LibMaterial[] = [];
@@ -228,8 +249,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
     const hy = hi.y - lo.y;
     const hz = hi.z - lo.z;
     const cx = (lo.x + hi.x) / 2;
-    const R = Math.max(hy, hz) / 2 + Math.max(2, len * 0.22);
-    const pad = Math.max(2, len * 0.2);
+    const { pad, half: R, letter: th, off: stand } = roomSizes(len, hy, hz);
     const X0 = lo.x - pad;
     const X1 = hi.x + pad;
     const Y1 = R;
@@ -269,7 +289,6 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       }
       return g;
     };
-    const th = Math.max(0.6, len * 0.036);
     // A label lying on a wall, facing `face`, its letters' up along `up`; centred on `at` when asked.
     const label = (t: string, at: Vector3, face: Vector3, up: Vector3, o: { h?: number; centre?: boolean; bold?: boolean; fade?: number } = {}) => {
       const m = textPlane(t, o.h ?? th, ink.label, o.bold ? 700 : 500);
@@ -322,10 +341,10 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       return g;
     };
     const clutter = new Group();
-    const ys = Y1 - 0.04;
+    const ys = Y1 - 0.04 * stand;
     const sideAt = (u: number, v: number) => [u, ys, v];
-    const floorAt = (u: number, v: number) => [u, v, Z0 + 0.04];
-    const endAt = (u: number, v: number) => [X0 + 0.04, u, v];
+    const floorAt = (u: number, v: number) => [u, v, Z0 + 0.04 * stand];
+    const endAt = (u: number, v: number) => [X0 + 0.04 * stand, u, v];
     const gap = Math.max(th * 1.6, step * 1.2);
     const cz = (lo.z + hi.z) / 2;
     const cy = (lo.y + hi.y) / 2;
@@ -388,21 +407,21 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
     // The far wall: the side drawing (y flattened).
     const side = flat();
     side.scale.y = 0.0005;
-    side.position.y = Y1 - 0.05;
+    side.position.y = Y1 - 0.05 * stand;
     const sg = grid(X0, X1, Z0, R, (u, v) => [u, Y1, v]);
-    const sl = label(`SIDE · ${fmt(len)} m long · ${fmt(hz)} m high`, new Vector3(X0 + th, Y1 - 0.1, R - th * 1.2), toWall, Z);
+    const sl = label(`SIDE · ${fmt(len)} m long · ${fmt(hz)} m high`, new Vector3(X0 + th, Y1 - 0.1 * stand, R - th * 1.2), toWall, Z);
     // The floor: the top drawing (z flattened).
     const top = flat();
     top.scale.z = 0.0005;
-    top.position.z = Z0 + 0.05;
+    top.position.z = Z0 + 0.05 * stand;
     const tg = grid(X0, X1, Y0, Y1, (u, v) => [u, v, Z0]);
-    const tl = label(`TOP · ${fmt(len)} m long · ${fmt(hy)} m across`, new Vector3(X0 + th, Y1 - th * 1.6, Z0 + 0.1), Z, Y);
+    const tl = label(`TOP · ${fmt(len)} m long · ${fmt(hy)} m across`, new Vector3(X0 + th, Y1 - th * 1.6, Z0 + 0.1 * stand), Z, Y);
     // The end wall: the front drawing (x flattened), at the far end from the viewer.
     const end = flat();
     end.scale.x = 0.0005;
-    end.position.x = X0 + 0.05;
+    end.position.x = X0 + 0.05 * stand;
     const eg = grid(Y0, Y1, Z0, R, (u, v) => [X0, u, v]);
-    const el = label(`FRONT · ${fmt(Math.max(hy, hz))} m across`, new Vector3(X0 + 0.1, Y0 + th, R - th * 1.2), X, Z);
+    const el = label(`FRONT · ${fmt(Math.max(hy, hz))} m across`, new Vector3(X0 + 0.1 * stand, Y0 + th, R - th * 1.2), X, Z);
     room.add(side, sg, sl, top, tg, tl, end, eg, el, clutter);
     // The fixed three-quarter camera that frames the room's corner from the viewer's side (the -y side, past the nose).
     const c = new Vector3(cx, 0, 0);
@@ -606,6 +625,12 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
         }
       }
       const aboard = (s.placed ?? []).filter((q) => !isGhost(q.key));
+      face = s.face && !wireLook && aboard.length ? hullFace(aboard, s.face, parts.map((p) => looseTriangles(p.mesh.geometry)), 2.4 / Math.PI) : null;
+      if (face) {
+        owned.push(face);
+        if (feels) face.set(feels);
+        for (const { key: on, mesh } of face.sheets) ship.add(mesh), drawn.push({ key: on, o: mesh, hidden: false });
+      }
       let run: ShipLamp[] = [];
       if (s.placed && s.lights && !s.wire) {
         const had = lit.get(s.placed);
@@ -648,6 +673,10 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       const half = (cam.fov * Math.PI) / 360;
       const fit = Math.min(half, Math.atan(Math.tan(half) * cam.aspect));
       return { radius_m: radius, dist_k: 1.15 / Math.sin(fit), fovY: (cam.fov * Math.PI) / 180 };
+    },
+    feel(p) {
+      feels = p;
+      face?.set(p);
     },
     beat: (t_s) => lamps.beat(t_s),
     draw(c, width, height) {

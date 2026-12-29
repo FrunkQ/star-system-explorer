@@ -14,7 +14,7 @@
 -->
 <script module lang="ts">
   import type { Arrive, Landmark, LivingLook, NavShip, Part, PartsPalette, PlacedLight, ShipNeeds, ShipState, SurfaceTile, ViewPort } from "../../../ui-contract/src/index.ts";
-  import { exposureScale, meteredAt, nextLightId, onGround } from "../../../ui-contract/src/index.ts";
+  import { SURFACE_MATERIALS, exposureScale, meteredAt, nextLightId, onGround } from "../../../ui-contract/src/index.ts";
   import { keepNear, nearFloor, nearTiles } from "../../body/src/finer-tiles.ts";
   import type { GroundOptics, StainHue } from "../../../renderer/src/index.ts";
   // The world's map tiles (a second or so) and its landmarks, kept per world for the page's life.
@@ -28,8 +28,10 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
-  import { lightsSetting, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckSeen, groundWeather, showerOver, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow } from "../../../renderer/src/index.ts";
+  import { designRefOf, facesHere, landingReadings, landingSpells, spellOn, whyFace, type FaceSpell, type LandingFace, type MoodReader } from "../../../ui-contract/src/index.ts";
+  import { CALM, facePlaces, FacePlay, faceWorn, poseOf, type FaceWear, type LanderFace, type PoseData } from "../../../renderer/src/index.ts";
+  import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow, DEFAULT_LANDERS } from "../../../ui-contract/src/index.ts";
+  import { lightsSetting, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckSeen, groundWeather, hullSeen, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks, siteCloud, COVER_ICE, inTheWay, vehicleEdge, cellsHit } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
   import { spanWords } from "../../../ui-contract/src/index.ts";
@@ -37,9 +39,10 @@
   import { dateWords, growsKey, growsUnder, worldAtDate, type SceneSubject, type WorldAtDate } from "../../../ui-contract/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
-  import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead } from "./built-here.ts";
-  import { heldPlaces, heldRound, packParts } from "./held-here.ts";
-  import { onTheGround, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, covers, flashAt, standBuilt, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
+  import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead, type Overhead, whoLanded } from "./built-here.ts";
+  import { BESIDE_M, besideSpot, stepNearer, putAhead, heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace, heldAcross } from "./held-here.ts";
+  import { onTheGround, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
+  import { between, Drive, driveEye, drovePiece, standOf, toldDrive, tracksFor, type DrivePose } from "./driving.ts";
   import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
@@ -50,15 +53,19 @@
   import { hearHere } from "../../../sound/src/here.ts";
   import ListenPanel from "../../../sound/src/ListenPanel.svelte";
   import { landerHull } from "../../../sound/src/lander-hull.ts";
-  import { fallingName, groundUnder, latLonWords, placeWeatherForPlayers, placeWeatherOf, readPlaceWeather, weatherWords, type PlaceWeather, type SoundAir } from "../../../ui-contract/src/index.ts";
-  import { hudOn } from "../../../ui-contract/src/index.ts";
+  import { bareGroundK, fallingName, groundUnder, latLonWords, placeWeatherForPlayers, placeWeatherOf, readPlaceWeather, weatherWords, type PlaceWeather, type SoundAir } from "../../../ui-contract/src/index.ts";
+  import { hudOn, lightLeftOf, type LightLeft } from "../../../ui-contract/src/index.ts";
   import { findLand, LAND_GROUPS, readLand, landShare, type Land, type LandKind } from "../../../ui-contract/src/index.ts";
   import { commitEdit, deskTries, PLANT_FACTS, PLANT_GROWTHS, PLANT_SHAPES, plantShapesOf } from "../../../ui-contract/src/index.ts";
-  import { bowed, madeGround, oneWork, spotBeside, commitGroundwork, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
+  import { caveNear as caveAt, HOLLOW_START, HOLLOW_TOOLS, hollowMade, hollowSays, hollowShape, isHollowTool, type CaveLine, type HollowTool } from "../../../ui-contract/src/index.ts";
+  import HollowLines from "./HollowLines.svelte";
+  import { LANDING_MARK, WHEEL_TRACKS, scarSays, type GroundShape, type LandingScar, bowed, dugFor, floodPlaces, toldDams, madeGround, oneWork, spotBeside, commitGroundwork, commitGroundworks, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
   import GroundSpot from "./GroundSpot.svelte";
   import GroundTools from "./GroundTools.svelte";
-  import { topsOf, type NamedTop, damModel, damStand, tilesNear, GroundWorks, lakeAt, lakeMesh, floodMesh, type FloodHere, type LakeHere, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
-  import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromRecord, type PointOfInterest } from "../../../ui-contract/src/index.ts";
+  import { Takeoff } from "./takeoff.svelte.ts";
+  import TakeoffPanel from "./TakeoffPanel.svelte";
+  import { topsOf, type NamedTop, damModel, damStand, tilesNear, GroundWorks, lakeAt, lakeMesh, floodMesh, hollowsAmong, hollowVolume, withHollows, type CaveGround, type FloodHere, type LakeHere, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
+  import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromRecord, poiWords, PLACED_IS_KNOWN, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, params, follow, onport }: { ctx?: ViewContext; scene?: SystemScene; params: Record<string, Json>; follow?: PlayerContext; onport?: (p: ViewPort | null) => void } = $props();
 
@@ -123,7 +130,7 @@
   const then = $derived<WorldAtDate | null>(watching ? (show?.then ?? null) : worldNow && scene && subject ? worldAtDate(scene, subject.address, worldNow.orbiter ?? subject.address, worldNow.star, worldNow) : null);
   const then_k = $derived(then?.t_surface_k || (thenAir?.t_k ?? null));
   /** The world as it is drawn: under its star and in the air of the date shown. Its ground and day are today's. */
-  const world = $derived<World | null>(worldNow && then ? { ...worldNow, star_k: then.star_k, sun_radius: then.sun_radius, host_lsun: then.host_lsun, orbit_m: then.orbit_m, ...(thenAir ? { t_k: thenAir.t_k, pressure_bar: thenAir.pressure_bar, air: thenAir.air } : {}) } : worldNow);
+  const world = $derived<World | null>(worldNow && then ? { ...worldNow, star_k: then.star_k, star_left: then.star_left, sun_radius: then.sun_radius, host_lsun: then.host_lsun, orbit_m: then.orbit_m, ...(thenAir ? { t_k: thenAir.t_k, pressure_bar: thenAir.pressure_bar, air: thenAir.air } : {}) } : worldNow);
   /** No sea is left by the date shown: no water anywhere, no rain, nothing growing. */
   const dry = $derived(!!then && then.sea_left <= 0);
   /** What grows by the date shown is asked by this ("" today). */
@@ -133,6 +140,21 @@
   let measured = $state(false);
   /** The world's hand-made places (NAV5), from its system read. */
   let places = $state<PointOfInterest[]>([]);
+  /** Those of them where all that stands is kept from the table: open squares on the landing map. */
+  let secretPlaces = $state<ReadonlySet<string>>(new Set());
+  $effect(() => {
+    void ctx?.workspace.revision;
+    const s = ctx?.session;
+    if (!choosing || watching || !s?.shipsAt || !places.length) return;
+    const ask = { at_s: sincePresent(ctx!.workspace.time?.view_s ?? PRESENT_S), system };
+    void Promise.all([s.shipsAt(ask), s.shipsAt({ ...ask, audience: "everyone" })]).then(([all, told]) => {
+      if (!all.ok || !told.ok) return;
+      const heard = new Set(told.ships.ships.map((x) => x.construct));
+      const at = all.ships.ships.flatMap((x) => (x.ground?.place ? [{ place: x.ground.place, heard: heard.has(x.construct) }] : []));
+      const open = new Set(at.filter((x) => x.heard).map((x) => x.place));
+      secretPlaces = new Set(at.filter((x) => !open.has(x.place)).map((x) => x.place));
+    });
+  });
   /** The day in view, as the weather counts days: the same day the world was drawn for from orbit (FE3). */
   const campaignDay = (): number => weatherDay(seenSecond(ctx!.workspace));
   /** A world with no ground: the view goes down into its air instead of landing. */
@@ -223,6 +245,7 @@
       let dist = Number(f["orbit.semi_major_axis"] ?? 0);
       let star = "";
       let star_k = 0;
+      let star_left: LightLeft | undefined;
       let star_r = 0;
       let star_m = 0;
       let star_l = 0;
@@ -233,6 +256,7 @@
         if (typeof h["star.effective_temperature"] === "number") {
           star = host;
           star_k = h["star.effective_temperature"] as number;
+          star_left = lightLeftOf(h);
           star_r = Number(h["body.radius"] ?? 0);
           star_m = Number(h["body.mass"] ?? 0);
           // Its light: the kernel's luminosity, else Stefan and Boltzmann's from its size and temperature.
@@ -271,6 +295,7 @@
         ...(surf?.gravity_m_s2 ? { gravity_m_s2: surf.gravity_m_s2 } : {}),
         air,
         star_k: star_k || constant("T_sun"),
+        ...(star_left ? { star_left } : {}),
         sun_radius: star_r > 0 && dist > 0 ? star_r / dist : 0.0047,
         tilt_deg: tiltDeg,
         ...(spin ? { spin_s: tiltDeg > 90 ? -Math.abs(spin) : spin } : {}),
@@ -280,7 +305,7 @@
         ...(star_l > 0 ? { host_lsun: star_l / constant("L_sun") } : {}),
         ...(orbitA > 0 ? { orbit_m: orbitA } : {}),
       };
-      landerPick = untrack(() => partyHere) ? "party" : suggestLander(worldNow.pressure_bar, worldNow.t_k);
+      landerPick = untrack(() => partyHere) ? "party" : `design:${suggestLander(worldNow.pressure_bar)}`;
       landerChosen = false;
       setFound = [];
       // The aurora over the site (VP-AU7): the same plan as the Body globe's, from read_field and this air.
@@ -311,7 +336,8 @@
       const near = landmarks.find((l) => Math.abs(l.lat_deg - asked.lat_deg) < 0.05 && Math.abs(l.lon_deg - asked.lon_deg) < 0.05);
       site = { lat: asked.lat_deg, lon: asked.lon_deg, label: asked.next ?? (near ? (near.name ?? near.original_name) : "") };
       // The link's hour and lander, when it carries them (a bookmark or a Playbook preset of a whole landing, LR5).
-      if (asked.lander === "party" ? partyHere : (STOCK_LANDERS as readonly string[]).includes(asked.lander ?? "")) (landerPick = asked.lander!), (landerChosen = true);
+      // A craft this campaign does not have gives way to the suggestion once the designs are read.
+      if (asked.lander === "party" ? partyHere : asked.lander) (landerPick = asked.lander === "party" ? "party" : `design:${asked.lander}`), (landerChosen = true);
       askedTime = asked.time ?? null;
       ctx!.workspace.landing_site = null;
       if (asked.arrive) void land(asked.arrive);
@@ -360,23 +386,26 @@
     if (scout && phase !== "down" && site) return { lat: site.lat, lon: site.lon, height_m: hover ?? eyeM };
     return null;
   });
-  // The lander picked on the card: a stock one, or "party" for the party's ship. A seat flies the GM's.
-  let landerPick = $state<string>("capsule");
+  // The lander picked on the card: a design ("design:" and its id), or "party" for the party's ship. A seat flies the GM's.
+  let landerPick = $state<string>(`design:${DEFAULT_LANDERS.air}`);
   // Designs that can be flown down (a design with `lander` figures): the campaign's packs' first, then the app's own.
   let flown = $state.raw<ShipDesign[]>([]);
+  /** The designs have been asked for and answered, with some or with none. */
+  let flownRead = $state(false);
   $effect(() => {
     if (watching || !ctx) return;
     const base = ctx.session.stack().base;
     void readPartsFile().then((f) => {
       const all = [...packDesigns(base).map((x) => x.design), ...(f?.designs ?? [])].filter((d) => d.lander && "build" in d.made);
       flown = all.filter((d, i) => all.findIndex((x) => x.id === d.id) === i);
+      flownRead = true;
     });
   });
   // A drop ship waiting in orbit flies the drop, or the one in the set the place was found for, until the GM picks a
   // lander by hand; the party's own ship comes before either.
   let landerChosen = $state(false);
   let setFound = $state.raw<DesignGroup["things"]>([]);
-  let overhead = $state.raw<{ design?: string; build?: unknown }[]>([]);
+  let overhead = $state.raw<Overhead[]>([]);
   let ogen = 0;
   const readOverhead = newestOnly();
   $effect(() => {
@@ -398,7 +427,15 @@
     if (d) landerPick = `design:${d.id}`;
   });
   const flownPick = $derived(flown.find((d) => `design:${d.id}` === landerPick) ?? null);
-  const landerKey = $derived(watching ? JSON.stringify(show?.lander ?? "capsule") : landerPick === "party" && partyHere ? JSON.stringify(partyLander(partyHere)) : flownPick ? JSON.stringify(flownPick.lander) : JSON.stringify(landerPick.startsWith("design:") ? "capsule" : landerPick === "party" ? "capsule" : landerPick));
+  // A link's craft that is not among the designs (one of a pack not loaded, or a craft no longer offered).
+  $effect(() => {
+    if (!flownRead || !world || flownPick || !landerPick.startsWith("design:")) return;
+    landerChosen = false;
+    landerPick = `design:${suggestLander(world.pressure_bar)}`;
+  });
+  /** A design is picked and its figures are still on their way: nothing is planned or drawn as another craft meanwhile. */
+  const landerDue = $derived(!watching && landerPick.startsWith("design:") && !flownRead);
+  const landerKey = $derived(watching ? JSON.stringify(show?.lander ?? "capsule") : landerPick === "party" && partyHere ? JSON.stringify(partyLander(partyHere)) : flownPick ? JSON.stringify(flownPick.lander) : JSON.stringify("capsule"));
   let plan = $state<DescentPlan | null>(null);
   let planning = $state(false);
   let planFailed = $state<string | null>(null);
@@ -407,6 +444,7 @@
     const s = site;
     const l = JSON.parse(landerKey) as string | Record<string, unknown>;
     const deck = JSON.parse(deckText) as LandingDeck | null;
+    const due = landerDue;
     void subjectKey;
     const sub = untrack(() => subject);
     const sys = system;
@@ -415,6 +453,7 @@
     planFailed = null;
     if (!s || !sub || !reads || scout) return;
     planning = true;
+    if (due) return;
     void reads.planDescent({ system: sys, body: sub.address, lat_deg: s.lat, lon_deg: s.lon, lander: l, ...(deck ? { deck } : {}) }).then((r) => {
       if (g !== pgen) return;
       planning = false;
@@ -456,19 +495,30 @@
     site = { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100, label: "" };
     cardOpen = true;
   }
+  /** A place on the world's record (a wreck, a base, one marked by hand), picked on the landing map. */
+  const pickPlace = (l: PointOfInterest) => {
+    if (watching) return;
+    site = { lat: l.lat_deg, lon: l.lon_deg, label: l.name ?? "" };
+    cardOpen = true;
+  };
   const pickLandmark = (l: Landmark) => {
     if (watching) return;
     site = { lat: l.lat_deg, lon: l.lon_deg, label: l.name ?? l.original_name };
     cardOpen = true;
   };
-  /** Beside something a pack has standing here: far enough off that nobody lands on its roof, near enough to walk. */
-  const BESIDE_M = 220;
-  const pickHeld = (p: PointOfInterest, off_m = BESIDE_M) => {
+  /** Beside something that stands here (held-here.ts `besideSpot`), looking at it. */
+  const pickHeld = (p: PointOfInterest & Pick<HeldPlace, "beside_deg">, off_m = BESIDE_M) => {
     if (watching || !world) return;
-    // Towards the equator, so that beside a pole it stays on the map.
-    const off = ((off_m / world.radius_m) * 180) / Math.PI;
-    site = { lat: p.lat_deg + (p.lat_deg > 0 ? -off : off), lon: p.lon_deg, label: `Beside ${p.name}`, see: { lat: p.lat_deg, lon: p.lon_deg } };
+    site = { ...besideSpot(p, world.radius_m, off_m), label: `Beside ${p.name}`, see: { lat: p.lat_deg, lon: p.lon_deg } };
     cardOpen = true;
+  };
+  /** The same for something from a pack's logs, by its own size: a moon lander is a speck from where a base looks well. */
+  const visitHeld = async (p: HeldPlace) => {
+    if (p.beside_m) return pickHeld(p, p.beside_m);
+    const was = site;
+    const palette = (await readPartsFile())?.palette;
+    const across = heldAcross(ctx?.session.stack().base ?? [], p.id, (shownDay + 0.5) * DAY_S, palette);
+    if (site === was) pickHeld(p, across === null ? BESIDE_M : Math.min(BESIDE_M, 20 + 2 * across));
   };
   // ── Somewhere to go: "Find a place" lists the kinds of land this world has and goes to a good one (land-kinds.ts) ──
   let looking = $state(false);
@@ -655,7 +705,7 @@
     const [at_s, epoch_s] = untrack(() => [seenSecond(ctx!.workspace), epochSecond(ctx!.workspace)]);
     void readCloudDecks(ctx!.session as unknown as Parameters<typeof readCloudDecks>[0], sys, sub.address, Number(at_s), Number(at_s - epoch_s)).then(async (decks) => {
       if (g !== patchGen || !decks) return;
-      const p = await readCloudPatch(decks, s, R, showerOver(w));
+      const p = await readCloudPatch(decks, s, R, siteCloud(w, decks));
       if (g === patchGen) cloudPatch = p;
     });
   });
@@ -665,10 +715,16 @@
   let roughHere = $state.raw<RoughAir[] | null>(null);
   let ride = $state.raw<RideSample[] | undefined>(undefined);
   let rideGen = 0;
+  /** What its engines do to the ground it comes down on (LB1): the dust it raises on the way. */
+  let raises = $state.raw<LandingScar | null>(null);
+  /** It came down in the picture just now, not skipped to the ground: its dust still hangs. */
+  let flewDown = false;
   $effect(() => {
     const [s, sub, sys, p, flying, told] = [site, subject, system, plan, phase === "flying", show?.rough];
     const g = ++rideGen;
     ride = undefined;
+    // What it raised stays known while its dust settles.
+    if (phase !== "down") raises = null;
     if (!flying || !s || !sub || !p || !reads) return;
     const [lander, deck] = untrack(() => [JSON.parse(landerKey) as string | Record<string, unknown>, JSON.parse(deckText) as LandingDeck | null]);
     void (async () => {
@@ -680,8 +736,9 @@
       }
       if (g !== rideGen) return;
       roughHere = rough;
-      const r = await reads.planDescent({ system: sys, body: sub.address, lat_deg: s.lat, lon_deg: s.lon, lander, ...(deck ? { deck } : {}), rough });
-      if (g === rideGen && r.ok) ride = r.plan.ride;
+      const blast = deck ? null : untrack(() => blastOf(landerShip, footing, landerH));
+      const r = await reads.planDescent({ system: sys, body: sub.address, lat_deg: s.lat, lon_deg: s.lon, lander, ...(deck ? { deck } : {}), rough, ...(blast ? { blast } : {}) });
+      if (g === rideGen && r.ok) ((ride = r.plan.ride), (raises = r.plan.blast ?? null));
     })();
   });
   // ── What it sounds like there (AS3, AS4): the kernel's air at the site carries it; the sound control plays it if on. ──
@@ -719,7 +776,6 @@
     });
   });
   $effect(() => () => hearHere(null));
-  const outsideHere = $derived(weatherHere ? weatherWords(weatherHere).outside : null);
 
   // ── The dust and haze in the air over the site (GU1): the weather op's cell nearest the site today ──────────────
   type Haze = NonNullable<LandingShow["haze"]>;
@@ -954,6 +1010,7 @@
     if (!site || !world || !tiles) return;
     phase = "loading";
     groundFailed = null;
+    forgetScar();
     // The date may move on while the ground is read (GD2): then it is laid again, or a sea long boiled away stays lying.
     const landedFor = grows;
     laidFor = null;
@@ -1178,7 +1235,7 @@
   // The party's ship's own model on the ground (LR6b): the GM reads its numbers (the kernel's ship record, as Ships
   // and stations does), the kernel's ship_sums needs of it (SS1) and the build kept with the construct (CM14b: a ship is its parts),
   // and sends them with the landing; every screen builds it from the parts pack (a ship with no kept build opens as
-  // parts, as the ship builder opens it) and stands it on its tail where it came down. A stock lander keeps the stock shape.
+  // parts, as the ship builder opens it) and stands it on its tail where it came down. A design is built the same way.
   let ownModel = $state<{ ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json; states?: Json; look?: Json; parts?: Json } | null>(null);
   let mgen = 0;
   $effect(() => {
@@ -1187,6 +1244,7 @@
     if (watching) return;
     const g = ++mgen;
     ownModel = null;
+    partyDesign = null;
     // A pack's own parts go with the ship, as with what is built on the ground: a seat has only the app's parts pack.
     const own = async (m: typeof ownModel, packs: readonly unknown[]) => {
       const parts = m?.build ? ((await packParts(packs))?.(m.build as unknown as BuildRecipe) ?? []) : [];
@@ -1199,7 +1257,11 @@
     void session
       .scene(untrack(() => system))
       .catch(() => null)
-      .then((sc) => builtFrom(session, sc?.ok ? sc.scene.subjects.find((x) => x.address === ph.ship) : undefined, ph.nav))
+      .then((sc) => {
+        const s = sc?.ok ? sc.scene.subjects.find((x) => x.address === ph.ship) : undefined;
+        if (g === mgen) partyDesign = s ? designRefOf(factOf(s, DESIGN_FIELD)) : null;
+        return builtFrom(session, s, ph.nav);
+      })
       .then((m) => (g === mgen && m?.ship ? own(m as typeof ownModel, session.stack().base) : undefined));
   });
   // What else stands on the ground round the site (GC1): the campaign's landed constructs, read again when the campaign
@@ -1254,7 +1316,7 @@
     });
   });
   /** The same, all over this world, for its map. None until the world is read: a pick needs its size, and one made sooner did nothing. */
-  const heldPlacesHere = $derived.by(() => {
+  const heldPlacesHere = $derived.by<HeldPlace[]>(() => {
     if (watching || !ctx || !subject || !world) return [];
     void ctx.workspace.revision;
     return heldPlaces(ctx.session.stack().base, subject.address, (shownDay + 0.5) * DAY_S);
@@ -1266,25 +1328,52 @@
   /** It came down through air that heated it: it wears the livery of every craft that does (renderer livery.ts), and its soot. */
   const throughAir = $derived((plan?.descent?.outcome.peak_heat_w_cm2 ?? 0) >= 0.5);
   const craftName = $derived(`${plan?.lander.name ?? ""}`);
+  // A rocket stood on a pad here, and its climb (takeoff.svelte.ts). A seat's is the game master's.
+  const takeoff = new Takeoff();
+  let rocketsOut = $state(false);
+  $effect(() => {
+    if (!watching) return;
+    const l = show?.launch ?? null;
+    untrack(() => takeoff.follow(l));
+  });
+  // Flown on paper as soon as it stands, so the launch starts at the press.
+  $effect(() => {
+    const [st, pk, at, sub] = [takeoff.standing, shipsPack, site, subject];
+    if (!st || !pk || !at || !sub || !reads) return;
+    untrack(() => void takeoff.fly(reads, pk.palette, { system, body: sub.address, lat_deg: at.lat, lon_deg: at.lon }));
+  });
+  // It goes with the ground it stood on.
+  $effect(() => {
+    if (phase !== "down" && !watching) untrack(() => (takeoff.leave(), (rocketsOut = false)));
+  });
   type ShipsPack = { rules: DesignRules; styles: Record<string, ShipStyle>; palette: PartsPalette; library: Library };
   const SHIPS_PACK = "packs/base-ships.json";
   let shipsPack = $state.raw<ShipsPack | null>(null);
+  let shipsPackLost = $state(false);
   /** The palette with the parts a build brought from the campaign's packs laid over it. */
   const withParts = (pk: ShipsPack | null, parts: unknown): ShipsPack | null => (pk && parts ? { ...pk, palette: stackPalette(pk.palette, [{ provides: { other: { palette: { parts } } } }]) } : pk);
   $effect(() => {
-    if ((modelText === "null" && builtText === "[]" && !throughAir) || shipsPack) return;
+    if ((modelText === "null" && builtText === "[]" && !throughAir && !takeoff.standing && !rocketsOut) || shipsPack) return;
     // The shell serves the pack beside the page (scripts/build-shell.sh), as the ship views read it.
     const read = (path: string) => fetch(new URL(path, document.baseURI)).then((r) => r.json());
     void Promise.all([read(SHIPS_PACK), readPartsFile()])
       .then(([p, q]: [{ provides: { other: { ship_design: DesignRules; ship_styles: Record<string, ShipStyle> } } }, PartsFile | null]) => q && (shipsPack = { rules: p.provides.other.ship_design, styles: p.provides.other.ship_styles, palette: q.palette, library: new Library(readLooks(p.provides.other as Record<string, unknown>)) }))
-      .catch(() => undefined);
+      .catch(() => (shipsPackLost = true));
   });
+  /** The picked design's own shape is still being read: nothing stands in for it meanwhile, unless its materials cannot be had. */
+  const shapeDue = $derived(!!flownPick && !shipsPackLost && (!ownModel || !shipsPack));
   /** It comes down belly first and stands on its feet (the lander's own word for it). */
   const bellyDown = $derived(plan?.lander["belly_down"] === true);
-  /** What its engines throw out: hydrogen alone leaves no soot to glow. */
+  /** It falls belly first and turns onto its tail as its engines light (the lander's `flip`). */
+  const flip = $derived((plan?.lander["flip"] as { s: number } | undefined) ?? null);
+  /** Engines high up its sides that set it down (the lander's `sets_down_on`), and the height it changes over to them at. */
+  const highEngines = $derived((plan?.lander["sets_down_on"] as { from_m: number; n: number; up_m: number; out_m: number; mouth_m: number } | undefined) ?? null);
+  /** Which way it is turned about its own height: a craft that falls on its belly keeps that side to the wind. */
+  const landerTurn = $derived(flip ? 270 : 0);
+  /** What its engines throw out: hydrogen, alone or burnt with oxygen, leaves no soot to glow. */
   const exhaust = $derived.by<Exhaust>(() => {
     const fuels = (JSON.parse(modelText) as { build?: { fuels?: string[] } } | null)?.build?.fuels ?? [];
-    return fuels.length && fuels.every((x) => x === "hydrogen") ? "hydrogen" : "sooty";
+    return fuels.includes("hydrogen") && fuels.every((x) => x === "hydrogen" || x === "oxygen") ? "hydrogen" : "sooty";
   });
   /** Several surfaces' triangles as one list. */
   function joined(list: ({ positions: Float32Array; normals: Float32Array; indices: Uint32Array } | undefined)[]): PaintedPlate {
@@ -1300,6 +1389,67 @@
   }
   /** The stock craft's paint after the same way down, named by where it stands so it keeps its number. */
   const stockDress = $derived(throughAir && shipsPack ? { library: shipsPack.library, name: craftName } : null);
+  // --- its face (SF1): what a pack or the build says it wears, and the flow run once over the way down for what it feels ---
+  const facePack = $derived.by(() => (void ctx?.workspace.revision, watching || !ctx ? null : facesHere(ctx.session.stack().base)));
+  /** The design the party's ship names, for what a pack gives that design. */
+  let partyDesign = $state<string | null>(null);
+  const faceWear = $derived.by<FaceWear | null>(() => {
+    if (watching) return null;
+    const own = (JSON.parse(modelText) as { build?: BuildRecipe } | null)?.build?.looks?.face;
+    const wears = facePack?.wears as Record<string, FaceWear> | undefined;
+    return faceWorn(own, wears, flownPick ? flownPick.id : landerPick === "party" && partyHere ? partyDesign : "stock-lander");
+  });
+  let ownFace = $state.raw<LandingFace | null>(null);
+  $effect(() => {
+    const [p, wear, pack, session] = [plan, faceWear, facePack, ctx?.session];
+    if (watching) return;
+    ownFace = null;
+    if (!p || !wear || !session) return;
+    const base = { wear: wear as unknown as Record<string, Json>, poses: {}, spells: [] };
+    if (!pack) return void (ownFace = base);
+    let off = false;
+    const ends = untrack(() => flightTel);
+    void landingSpells(session as unknown as MoodReader, pack, landingReadings(p, ends)).then((spells) => {
+      if (off) return;
+      const used = new Set(spells.flatMap((s) => (s.face ? [s.face] : [])));
+      ownFace = { ...base, poses: Object.fromEntries([...used].map((f) => [f, pack.expressions[f]!])), spells };
+    });
+    return () => (off = true);
+  });
+  const faceText = $derived(JSON.stringify((watching ? show?.face : ownFace) ?? null));
+  const landerFace = $derived(JSON.parse(faceText) as LandingFace | null);
+  const facePoses = $derived(new Map(Object.entries(landerFace?.poses ?? {}).map(([k, v]) => [k, poseOf(v as PoseData)])));
+  /** How it is worn, one object while it is the same face. */
+  const wearText = $derived(JSON.stringify(landerFace?.wear ?? null));
+  const faceOn = $derived.by<LanderFace | null>(() => {
+    const wear = JSON.parse(wearText) as FaceWear | null;
+    const m = JSON.parse(modelText) as { build?: BuildRecipe } | null;
+    if (!wear) return null;
+    if (!m) return { wear };
+    if (!shipsPack || !m.build) return null;
+    const places = facePlaces(placeBuild(m.build, shipsPack.palette).placed, wear);
+    return places ? { wear, places } : null;
+  });
+  let facePlay = new FacePlay("lander");
+  let faceShown = $state("");
+  /** The stretch of the way down the face now worn belongs to. */
+  let faceSpell: FaceSpell | null = null;
+  /** The expression it wears now, on its hull; the last of the flight once it is down. */
+  function feelNow(now: number) {
+    if (!faceOn || !gpu) return void (faceShown && (faceShown = ""));
+    const on = (faceSpell = spellOn(landerFace!.spells, phase === "down" ? Infinity : flyT))?.face ?? null;
+    if ((on ?? "calm") !== faceShown) faceShown = on ?? "calm";
+    gpu.feelLander(facePlay.at((on ? facePoses.get(on) : undefined) ?? CALM, now / 1000, reducedMotion()));
+  }
+  /** From the face to the flow behind it, with the readings that gave it. */
+  function openFace() {
+    const ask = plan && ctx && facePack;
+    if (!ask) return;
+    const from_s = faceSpell?.from_s ?? 0;
+    const at = landingReadings(plan!, flightTel).reduce((a, b) => (Math.abs(b.t_s - from_s) < Math.abs(a.t_s - from_s) ? b : a));
+    const why = whyFace(ctx!.session, facePack!, faceSpell?.face ?? null, at.r);
+    if (why) ctx!.workspace.openFlow(why.flow, { node: why.node, ref: why.ref, label: `your ship, ${fmtT(at.t_s)} into its landing` });
+  }
   const landerShip = $derived.by<LanderShip | null>(() => {
     const m = JSON.parse(modelText) as { ship: DesignShip; needs: ShipNeeds | null; style: string; seed?: number; overrides?: DesignOverrides; build?: BuildRecipe; states?: ShipState[]; look?: Livery; parts?: PartsPalette["parts"] } | null;
     const pk = withParts(shipsPack, m?.parts);
@@ -1325,11 +1475,20 @@
       const livery = throughAir ? standardLivery(craftName, plate, belly ? "belly" : "tail", look) : look;
       const recipe = build as unknown as BuildRecipe;
       const { placed: laid } = placeBuild(recipe, palette);
+      const feet = belly ? null : tailFeet(laid, mesh.bounds[0][0]);
       const own = belly ? [] : [...partLamps(laid), ...runningLights(laid, lightsSetting(recipe, laid))];
-      return { ...(own.length ? { lamps: own } : {}), mesh: { ...mesh, surfaces }, albedo, library: pk.library, ...(belly ? { belly } : {}), ...(livery ? { livery } : {}), name: build.name };
+      return { ...(own.length ? { lamps: own } : {}), ...(feet ? { feet, sole_m: tailSole(laid) } : {}), ...(belly ? {} : { nozzles: nozzlesAft(laid) }), mesh: { ...mesh, surfaces }, albedo, library: pk.library, ...(belly ? { belly } : {}), ...(livery ? { livery } : {}), ...(flip ? { falls_on_belly: true } : {}), ...(highEngines ? { high_engines: highEngines } : {}), name: build.name };
     } catch {
       return null;
     }
+  });
+  /** Where a vehicle was left by the drive just done, until the record it is written in is read again (a pack's own keeps it while this site is up). */
+  let leftAt = $state.raw<Record<string, { at_m: [number, number]; faces_deg: number }> | null>(null);
+  $effect(() => {
+    void site;
+    leftAt = null;
+    leftRuts = [];
+    liveRuts = [];
   });
   /** The things built here, each a model at its spot in the site's frame. Copies of one design share their model. */
   const things = $derived.by<BuiltThing[]>(() => {
@@ -1358,6 +1517,9 @@
     return list.flatMap((b) => {
       const model = modelOf(b.model);
       const [la, lo] = [(b.lat_deg * Math.PI) / 180, (b.lon_deg * Math.PI) / 180];
+      // One driven since it was read stands where it was left.
+      const left = leftAt?.[b.id];
+      if (model && left) return [{ id: b.id, name: b.name, at_m: left.at_m, model, wrecked: false, faces_deg: left.faces_deg }];
       return model ? [{ id: b.id, name: b.name, at_m: siteLocal([Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]), model, wrecked: b.wrecked !== undefined, ...(b.faces_deg !== undefined ? { faces_deg: b.faces_deg } : {}), ...(b.buried !== undefined ? { buried: b.buried } : {}) }] : [];
     });
   });
@@ -1366,6 +1528,10 @@
     const near = things.filter((t) => t.model.deck && !t.wrecked).map((t) => ({ t, d: Math.hypot(...t.at_m) - t.model.deck!.radius_m })).filter((x) => x.d <= 30).sort((a, b) => a.d - b.d)[0];
     return near ? { at_m: near.t.at_m, deck: { ...near.t.model.deck!, name: near.t.name, height_m: near.t.model.deck!.height_m - near.t.model.bounds[0][0] } } : null;
   });
+  /** The hull's own paint where a design names none. */
+  const hullAlbedo = $derived(Object.fromEntries(Object.entries(Object.values(shipsPack?.styles ?? {})[0]?.skin?.surfaces ?? {}).map(([k, v]) => [k, v.albedo as readonly number[]])));
+  /** The ground each thing here stands on, for a craft coming down to keep off: a circle round it. */
+  const keepsOff = $derived(things.map((t) => ({ x: t.at_m[0], y: t.at_m[1], r: Math.max(...[0, 1].flatMap((k) => [-t.model.bounds[0][k]!, t.model.bounds[1][k]!])) })));
   const deckText = $derived(JSON.stringify(deckHere?.deck ?? null));
   /** Where each stands on the drawn ground, and what the walk and the lander stand on over a slab. */
   let stands: { thing: BuiltThing; stand: BuiltStand }[] = [];
@@ -1388,68 +1554,268 @@
     }
     return Number.NaN;
   }
-  /** Set them on the ground as drawn now, again whenever it sharpens under one of them, and light their lamps at dusk. */
-  function placeThings(lit: boolean) {
-    if (!gpu || !near) return;
-    // What is heaped over their rooms was dug there: the bare ground's own colour, whatever grows or lies on it.
-    const under = things[0] ? patchPoint(near, ...things[0].at_m) : null;
-    const soil = under && !wetCover(under.cover, under.depth) ? groundColours({ ...under, plants: undefined }).albedo : null;
-    const key = `${damsHere.map((d) => `${d.id}:${d.dam.crest_m}:${d.dam.water === "break"}:${clip ? clip.levelAt(...d.line[d.line.length >> 1]!) : -1}`)}|${builtText.length}|${things.length}|${lit}|${things.map((t) => `${t.id}:${clip ? clip.levelAt(...t.at_m) : -1}`)}|${lightParts["floodlight"] ? 1 : 0}|${soil?.map((v) => Math.round(1e3 * v)) ?? ""}`;
-    if (key === standsKey) return;
-    standsKey = key;
-    const half = near.half_m * 0.98;
-    stands = things.filter((t) => Math.abs(t.at_m[0]) < half && Math.abs(t.at_m[1]) < half).map((thing) => ({ thing, stand: standBuilt(thing, (x, y) => bareGroundAt(x, y).z) }));
-    const walls = damsHere.map((d): (typeof stands)[number] => ({
-      thing: { id: d.id, name: "dam", at_m: d.line[0]!, model: damModel(d.id, d.line, d.dam.crest_m, d.half_m, d.side, (x, y) => bareGroundAt(x, y).z, wallGone(d)), wrecked: false },
-      stand: damStand(d.line, d.dam.crest_m, world!.radius_m),
-    }));
+  /** The bare ground's own colour at a point; null on water. */
+  function groundSoil(x = 0, y = 0): [number, number, number] | null {
+    const under = near ? patchPoint(near, x, y) : null;
+    return under && !wetCover(under.cover, under.depth) ? (groundColours({ ...under, plants: undefined }).albedo as [number, number, number]) : null;
+  }
+  /** How the lamps on built things look themselves. */
+  function lampFaces(lit: boolean): Parameters<SurfaceGpu["setBuilt"]>[1] {
     // Every lamp's face is as bright as a floodlight's is over its glass (0.25 m), and as wide as its lumens then make it.
     const fl = lightParts["floodlight"]?.flux_lm ?? 0;
     const unit = luxPerUnit();
     const glass = 0.25;
     const L = lit && fl && unit > 0 ? fl / (Math.PI * Math.PI * glass * glass) / unit : 0;
     const c = linear(thermalColour(LAMP_K));
-    gpu.setBuilt([...stands, ...walls], { lit: L > 0, rgb: [c[0] * L, c[1] * L, c[2] * L], r_m: (lm) => glass * Math.sqrt(lm / Math.max(1, fl)) }, soil, shipsPack?.library);
+    return { lit: L > 0, rgb: [c[0] * L, c[1] * L, c[2] * L], r_m: (lm) => glass * Math.sqrt(lm / Math.max(1, fl)) };
+  }
+  /** Set them on the ground as drawn now, again whenever it sharpens under one of them, and light their lamps at dusk. */
+  function placeThings(lit: boolean) {
+    if (!gpu || !near) return;
+    // What is heaped over their rooms was dug there: the bare ground's own colour, whatever grows or lies on it.
+    const soil = things[0] ? groundSoil(...things[0].at_m) : null;
+    const key = `${damsHere.map((d) => `${d.id}:${d.dam.crest_m}:${d.dam.water === "break"}:${clip ? clip.levelAt(...d.line[d.line.length >> 1]!) : -1}`)}|${builtText.length}|${things.length}|${lit}|${things.map((t) => `${t.id}:${clip ? clip.levelAt(...t.at_m) : -1}`)}|${lightParts["floodlight"] ? 1 : 0}|${soil?.map((v) => Math.round(1e3 * v)) ?? ""}`;
+    if (key === standsKey) return;
+    standsKey = key;
+    const half = near.half_m * 0.98;
+    stands = standThings(things.filter((t) => Math.abs(t.at_m[0]) < half && Math.abs(t.at_m[1]) < half), (x, y) => bareGroundAt(x, y).z).map((s) => (driven?.id === s.thing.id && s.thing.model.wheels ? { ...s, stand: standOf(s.thing, driven) } : s));
+    const walls = damsHere.map((d): (typeof stands)[number] => ({
+      thing: { id: d.id, name: "dam", at_m: d.line[0]!, model: damModel(d.id, d.line, d.dam.crest_m, d.half_m, d.side, (x, y) => bareGroundAt(x, y).z, wallGone(d)), wrecked: false },
+      stand: damStand(d.line, d.dam.crest_m, world!.radius_m),
+    }));
+    const face = lampFaces(lit);
+    gpu.setBuilt([...stands, ...walls], face, soil, shipsPack?.library);
     touchedKey = "";
     builtShown = stands.length;
     builtTops = topsOf(stands);
     builtAt = stands[0]?.thing.at_m.map((v) => Math.round(v)).join() ?? "";
-    builtLitShown = L > 0 ? stands.reduce((n, x) => n + (x.thing.wrecked ? 0 : x.thing.model.lamps.length), 0) : 0;
+    builtLitShown = face.lit ? stands.reduce((n, x) => n + (x.thing.wrecked ? 0 : x.thing.model.lamps.length), 0) : 0;
+  }
+  // ── Driving (GV2) ──
+  /** The vehicle this screen is driving. */
+  let wheel = $state.raw<Drive | null>(null);
+  /** Where the driven vehicle is this frame: this screen's own, or the game master's as it comes in. */
+  let driven: DrivePose | null = null;
+  let seat = $state(false);
+  let driveSays = $state("");
+  let driveBusy = $state(false);
+  let braking = false;
+  /** How near one must stand to a vehicle to climb aboard, m, from its middle: as near as one that was just put down (PUT_AHEAD_M). */
+  const ABOARD_M = 80;
+  /** The vehicle to climb aboard: the nearest that stands on its wheels. */
+  const aboard = $derived.by(() => {
+    if (watching || wheel || phase !== "down") return null;
+    const near_ = things.filter((t) => t.model.wheels && !t.wrecked).map((t) => ({ t, d: Math.hypot(t.at_m[0] - walk.x, t.at_m[1] - walk.y) })).filter((x) => x.d <= ABOARD_M);
+    return near_.sort((a, b) => a.d - b.d)[0]?.t ?? null;
+  });
+  const underDrive = (x: number, y: number) => standAt(solids, x, y, Number.isFinite(feet) ? feet : Infinity, groundAt(x, y).z);
+  /** The squares each thing here stands in a vehicle's way over, read the first time one comes near it. */
+  let inWay = new Map<string, Set<string>>();
+  let inWayOf: unknown = null;
+  function wayBlocked(t: BuiltThing, x: number, y: number, z: number, heading: number): boolean {
+    if (!near || Math.abs(x) > WALK_HALF || Math.abs(y) > WALK_HALF) return true;
+    const [lo, hi] = t.model.bounds;
+    const climbs = 0.6 * t.model.wheels![0]!.r_m;
+    const tall = hi[2] - lo[2];
+    const edge = vehicleEdge({ along: (hi[0] - lo[0]) / 2, across: Math.max(-lo[1], hi[1]) }, x, y, heading);
+    const reach = Math.hypot(hi[0] - lo[0], hi[1] - lo[1]);
+    if (inWayOf !== things) (inWay = new Map()), (inWayOf = things);
+    for (const s of stands) {
+      if (s.thing.id === t.id || Math.hypot(s.thing.at_m[0] - x, s.thing.at_m[1] - y) > reach + Math.hypot(...s.thing.model.bounds[1].map((v, k) => Math.max(v, -s.thing.model.bounds[0][k]!)))) continue;
+      let cells = inWay.get(s.thing.id);
+      if (!cells) inWay.set(s.thing.id, (cells = inTheWay(s.thing.model, s.stand, (a, b) => bareGroundAt(a, b).z, climbs, tall)));
+      if (cellsHit(cells, edge)) return true;
+    }
+    // The craft that brought one here, as wide as it stands.
+    const rest = touched?.rest.at_m;
+    if (rest && Math.hypot(rest[0] - x, rest[1] - y) < landerReach + reach / 2 && edge.some(([a, b]) => Math.hypot(a - rest[0], b - rest[1]) < landerReach)) return true;
+    // Standing rock, and water deeper than its axles.
+    return edge.some(([a, b]) => blockedAt(solids, a, b, z, climbs, tall, 0) || tooDeep(t, a, b));
+  }
+  /** Is the water here deeper than its axles? */
+  function tooDeep(t: BuiltThing, x: number, y: number): boolean {
+    const g = patchPoint(near!, x, y);
+    return wetCover(g.cover, g.depth) && g.depth > t.model.wheels![0]!.r_m;
+  }
+  /** A place on the drawn ground, as the record names places. */
+  const spotOn = (x: number, y: number): [number, number] => ((p) => [p.lat, p.lon] as [number, number])(latLonOf(localToDir(siteFrame(site!.lat, site!.lon), x, y, world!.radius_m)));
+  /** The ruts of the drive in hand, as it goes. */
+  let liveRuts = $state.raw<readonly GroundShape[]>([]);
+  /** Ruts of drives done here, drawn from here until the record has each (by the address it will have) or for as long as this site is up. */
+  let leftRuts = $state.raw<readonly { shape: GroundShape; as?: string }[]>([]);
+  async function climbAboard() {
+    const t = aboard;
+    const b = t && standHere.find((x) => x.id === t.id);
+    const pk = shipsPack;
+    if (!t || !b || !pk || !world || !ctx || driveBusy) return;
+    if (tooDeep(t, t.at_m[0], t.at_m[1])) return void (driveSays = `${t.name} stands in water deeper than its axles: it cannot drive here.`);
+    driveBusy = true;
+    driveSays = "";
+    try {
+      const recipe = b.model.build as unknown as BuildRecipe | undefined;
+      if (!recipe) return void (driveSays = "It has no parts to say how it drives.");
+      const placedParts = placeBuild(recipe, withParts(pk, b.model.parts)!.palette).placed;
+      // Its mass from the kernel's own sums of its parts, as the Shipyard shows it.
+      const sums = await ctx.session.shipSums({ build: recipe });
+      const own = placedParts.reduce((a, q) => a + (q.part.figures?.["mass_t"]?.v ?? 0), 0);
+      const mass_kg = 1000 * ((sums.ok ? (sums.sums.totals?.dry_t ?? 0) : 0) || own);
+      if (!(mass_kg > 0)) return void (driveSays = "Its parts do not say what it weighs.");
+      const p_pa = (worldNow!.pressure_bar ?? 0) * 1e5;
+      const molar = worldNow!.air?.mean_molar_mass ?? 0;
+      const drive = await Drive.start(ctx.session, {
+        thing: t,
+        placed: placedParts,
+        mass_kg,
+        faces_deg: ((Math.atan2(stands.find((s) => s.thing.id === t.id)?.stand.axes[0][0] ?? 0, stands.find((s) => s.thing.id === t.id)?.stand.axes[0][1] ?? 1) * 180) / Math.PI + 360) % 360,
+        site: {
+          gravity: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 0,
+          air_density: p_pa > 0 && molar > 0 ? (p_pa * molar) / (constant("R_gas") * worldNow!.t_k) : 0,
+          heightAt: underDrive,
+          blocked: (x, y, z, h) => wayBlocked(t, x, y, z, h),
+          edgeAt: (x, y) => Math.max(Math.abs(x), Math.abs(y)) > WALK_HALF - 10,
+          looseAt: (x, y) => clip?.looseAt(x, y) ?? 0,
+          spotAt: (x, y) => spotOn(x, y),
+          iceAt: (x, y) => ((g) => SURFACE_MATERIALS[g.material] === "ice" || g.cover === COVER_ICE)(patchPoint(near!, x, y)),
+        },
+      });
+      if (typeof drive === "string") return void (driveSays = drive);
+      drone = false;
+      hover = null;
+      wheel = drive;
+      driven = drive.pose;
+      driveSays = drive.words();
+      walk.yaw = Math.PI / 2 - drive.state.heading;
+      walk.pitch = -0.2;
+      groundEl?.focus();
+      groundStage?.invalidate();
+    } finally {
+      driveBusy = false;
+    }
+  }
+  /** Get out: it stays where it stands, and the way it went is kept in its flight log. A pack's own craft is not ours to write about: it stays there while this site is up. */
+  async function climbOut() {
+    const d = wheel;
+    if (!d || !world || !site) return;
+    const way = d.end();
+    const { x, y, heading } = d.state;
+    const faces_deg = (heading * 180) / Math.PI;
+    const ruts = d.leaves();
+    const made_for = ruts.length ? tracksFor(d.id, d.track, things.map((t) => ({ id: t.id, at_m: t.at_m, hidden: !!standHere.find((b) => b.id === t.id)?.gm_only }))) : "";
+    leftRuts = [...leftRuts, ...ruts.map((shape) => ({ shape }))];
+    liveRuts = [];
+    leftAt = { ...leftAt, [d.id]: { at_m: [x, y], faces_deg } };
+    wheel = null;
+    driven = null;
+    braking = false;
+    // Out on its left and walked back far enough to see it.
+    const [lo, hi] = d.thing.model.bounds;
+    const back = 0.8 * (hi[0] - lo[0]) + 2;
+    const [ax, ay] = [Math.sin(heading) + Math.cos(heading), Math.cos(heading) - Math.sin(heading)].map((v) => v * back * Math.SQRT1_2) as [number, number];
+    walk = { x: x - ax, y: y - ay, yaw: Math.atan2(ay, ax), pitch: -0.1 };
+    feet = Number.NaN;
+    driveSays = "";
+    if (d.state.gone_m < 1 || !subject || !ctx) return;
+    if (!foundHere.some((b) => b.id === d.id)) return void (driveSays = `${d.thing.name} comes from a pack's history, so this drive is not kept: it goes back to its place when you leave.`);
+    const from_s = sincePresent(ctx.workspace.time?.view_s ?? PRESENT_S);
+    const [f, R] = [siteFrame(site.lat, site.lon), world.radius_m];
+    const latLon = (a: number, b: number): [number, number] => {
+      const v = localToDir(f, a, b, R);
+      return [(Math.asin(v[2]) * 180) / Math.PI, (Math.atan2(v[1], v[0]) * 180) / Math.PI];
+    };
+    const said = await ctx.session.logFlight({ construct: d.id, at_s: from_s, piece: drovePiece({ from_s: Math.round(from_s), body: subject.address, way, faces_deg, used_j: d.state.used_j, latLon }) });
+    if (!said.ok) return void (driveSays = `The drive was not kept: ${said.message}`);
+    // The drive took its time: the date in view goes on by as much, to when it stopped.
+    lookAtSecond(ctx.workspace, (ctx.workspace.time?.view_s ?? PRESENT_S) + BigInt(Math.ceil(way.at(-1)![0])));
+    // Its tracks are kept where a change to the ground is, made when it stopped.
+    if (!ruts.length || !marksKept) return;
+    const body = subject.address;
+    const standing: { id: string }[] = [...works];
+    const drafts = ruts.map((shape) => {
+      const id = nextGroundworkId(standing);
+      standing.push({ id });
+      return { world: body, id, shape, kind: WHEEL_TRACKS, made_for, reason: `${d.thing.name} drove here` };
+    });
+    leftRuts = leftRuts.map((r) => ((i) => (i < 0 ? r : { ...r, as: `${body}/groundwork:${drafts[i]!.id}` }))(ruts.indexOf(r.shape)));
+    const made = await commitGroundworks(ctx.session, ctx.workspace, drafts, worksAt());
+    if (subject?.address === body) {
+      // From here on they are the record's to show, and an Undo's to take away.
+      worksGen++;
+      ownWorks = [...ownWorks, ...made.map((m) => ({ ...m, shape: m.shape!, groundwork: `${m.world}/groundwork:${m.id}`, artificial: true }) as Groundwork)];
+      leftRuts = leftRuts.filter((r) => !made.some((m) => r.as === `${m.world}/groundwork:${m.id}`));
+    }
+    void readWorks();
+  }
+  /** A step of the drive, and where the camera goes with it. */
+  function driveStep(dt: number): { eye: [number, number, number]; fwd: [number, number, number] } | null {
+    const t = wheel ? wheel.thing : driven && things.find((x) => x.id === driven!.id);
+    if (!t?.model.wheels) return null;
+    if (wheel) {
+      const on = (...k: string[]) => k.some((x) => held.has(x));
+      const before = wheel.state.heading;
+      wheel.step({ go: (on("ArrowUp", "w") ? 1 : 0) - (on("ArrowDown", "s") ? 1 : 0), turn: (on("ArrowRight", "d") ? 1 : 0) - (on("ArrowLeft", "a") ? 1 : 0), brake: braking }, dt);
+      walk.yaw -= wheel.state.heading - before;
+      driven = { ...wheel.pose, ...(seat ? { seat: true } : {}) };
+      const words = wheel.words();
+      if (words !== driveSays) driveSays = words;
+      if (wheel.ruts !== liveRuts) liveRuts = wheel.ruts;
+    } else if (show?.pose?.drive && show.pose.drive.id === driven!.id) driven = between(driven!, show.pose.drive, Math.min(1, dt / 0.25));
+    feet = driven!.at[2];
+    const s = stands.find((x) => x.thing.id === t.id);
+    if (s) {
+      s.stand = standOf(t, driven!);
+      gpu?.moveBuilt(t.id, s.stand);
+    }
+    [walk.x, walk.y] = [driven!.at[0], driven!.at[1]];
+    const eye = driveEye(t, driven!, walk.yaw, walk.pitch, wheel ? seat : !!driven!.seat, (x, y) => groundAt(x, y).z);
+    return { eye, fwd: [Math.cos(walk.pitch) * Math.cos(walk.yaw), Math.cos(walk.pitch) * Math.sin(walk.yaw), Math.sin(walk.pitch)] };
   }
   /** The ship's own length, stern to bow, when it is drawn; else the stock shape's height from the lander's mass. */
   const shipLength = $derived(landerShip?.belly ? landerShip.belly.landed.bounds[1][2] - landerShip.belly.landed.bounds[0][2] : landerShip ? landerShip.mesh.bounds[1][0] - landerShip.mesh.bounds[0][0] : 0);
   /**
-   * Down: a few of its own heights west of the lander, facing it, so the ship that came down is in frame (LR6); or
+   * Down: a few of its own heights west of the lander, or off its bow when it lies along the ground, facing it, so the ship that came down is in frame (LR6); or
    * where the GM is standing.
    */
-  const landerH = $derived(plan ? (shipLength > 0 ? shipLength : landerHeightOf(plan.lander.mass_kg)) : 0);
+  const landerH = $derived(plan && !shapeDue ? (shipLength > 0 ? shipLength : landerHeightOf(plan.lander.mass_kg)) : 0);
   /** How large it is to a camera: its height, or most of its length where it lies along the ground. */
   const landerSize = $derived(landerShip?.belly ? Math.max(landerH, 0.6 * (landerShip.belly.landed.bounds[1][0] - landerShip.belly.landed.bounds[0][0])) : landerH);
-  /** Which way what was come here to see lies from a point of the drawn ground (from east, anticlockwise), if anything was. */
-  function towardsSeen(at: readonly number[]): number | null {
+  /** How far out the lander stands, m: its feet, or its hull lying down. */
+  const landerReach = $derived(plan ? Math.max(1, landerShip?.belly ? landerSize / 2 : 0.45 * landerH) : 0);
+  /** Where to stand, this far from the lander, to look at what was come here to see, up or down the slope it is on; null if nothing was. */
+  function lookAtSeen(at: readonly number[], back: number): { x: number; y: number; yaw: number; pitch: number } | null {
     if (!site?.see || !world) return null;
     const m = (world.radius_m * Math.PI) / 180;
     const east = (((site.see.lon - site.lon + 540) % 360) - 180) * m * Math.cos((site.lat * Math.PI) / 180);
-    return Math.atan2((site.see.lat - site.lat) * m - at[1]!, east - at[0]!);
+    const north = (site.see.lat - site.lat) * m;
+    const yaw = Math.atan2(north - at[1]!, east - at[0]!);
+    const step = stepNearer(back, Math.hypot(east - at[0]!, north - at[1]!));
+    const [x, y] = [at[0]! + step * Math.cos(yaw), at[1]! + step * Math.sin(yaw)];
+    const rise = groundAt(east, north).z - groundAt(x, y).z - eyeM;
+    const pitch = Number.isFinite(rise) ? Math.atan2(rise, Math.max(1, Math.hypot(east - x, north - y))) : 0;
+    return { x, y, yaw, pitch: Math.max(-0.6, Math.min(0.6, pitch + 0.02)) };
   }
+  /** How far round from its nose one stands to see a craft that lies along the ground. */
+  const OFF_BOW = (40 * Math.PI) / 180;
   /** Where to stand to see the lander: this far back, on the track that leaves its pad where one does (the one open line to it where a wood grows close), or once it is down on the pad beside it, where there is room. */
   function standBack(back: number, down = false): [x: number, y: number, ahead: number] {
     const at = touchdownNow()?.rest.at_m ?? [0, 0];
-    const far = standOnTrack(wornHere, [at[0], at[1]], back) ?? [at[0] - back, at[1]];
     const belly = down ? landerShip?.belly?.landed.bounds : undefined;
+    // A craft that lies along the ground, nose east, is seen from off its bow; end on it hides its own length.
+    const open: [number, number] = belly ? [at[0] + back * Math.cos(OFF_BOW), at[1] - back * Math.sin(OFF_BOW)] : [at[0] - back, at[1]];
+    const far = standOnTrack(wornHere, [at[0], at[1]], back) ?? open;
     if (!belly || !deckHere || Math.hypot(deckHere.at_m[0] - at[0], deckHere.at_m[1] - at[1]) > 1) return [far[0], far[1], 0];
     const by = standOnDeck(deckHere.deck.radius_m, Math.max(-belly[0][1], belly[1][1]), far[1] - at[1]);
     // So close to it, one looks between its middle and its nose to have both ends in view.
     return by ? [at[0] + by[0], at[1] + by[1], by[0] / 2] : [far[0], far[1], 0];
   }
   function toGround(pose?: LandingShow["pose"]) {
+    flewDown = false;
     const back = Math.max(12, 3 * landerSize);
     // Where the lander set down (LR7): the aim, or the nearest fit ground when the aimed spot was too steep for it.
     downAt = performance.now();
     const at = touchdownNow()?.rest.at_m ?? [0, 0];
     const [x, y, ahead] = standBack(back, true);
-    const see = pose ? null : towardsSeen(at);
-    walk = pose ? { x: pose.x_m, y: pose.y_m, yaw: pose.yaw, pitch: pose.pitch } : see !== null ? { x: at[0] + back * Math.cos(see), y: at[1] + back * Math.sin(see), yaw: see, pitch: -0.03 } : { x, y, yaw: Math.atan2(at[1] - y, at[0] + ahead - x), pitch: Math.atan2(landerH * 0.4 - eyeM, back) };
+    const see = pose ? null : lookAtSeen(at, back);
+    walk = pose ? { x: pose.x_m, y: pose.y_m, yaw: pose.yaw, pitch: pose.pitch } : see ?? { x, y, yaw: Math.atan2(at[1] - y, at[0] + ahead - x), pitch: Math.atan2(landerH * 0.4 - eyeM, back) };
     walkFrom = pose ? null : [walk.x, walk.y];
     phase = "down";
   }
@@ -1463,7 +1829,10 @@
     gpu?.setGround(null);
   }
   function takeOff() {
+    if (wheel) void climbOut();
+    driven = null;
     phase = "choose";
+    forgetScar();
     touched = null;
     restNow = null;
     touchedKey = "";
@@ -1480,6 +1849,7 @@
   }
   function reset() {
     phase = "choose";
+    forgetScar();
     scout = false;
     hover = null;
     openings = [];
@@ -1575,11 +1945,14 @@
   let landerAt: [number, number] = [0, 0];
   /** Its tilt, how far it moved off the aim and the hazard level, for tests and the page's marks. */
   let restMark = $state("");
-  const footing = $derived(landerShip ? shipFooting(landerShip.mesh, landerShip.belly) : STOCK_FOOTING);
+  const footing = $derived(landerShip ? shipFooting(landerShip.mesh, landerShip.belly, landerShip.feet) : STOCK_FOOTING);
   /** The touchdown judged on how it rests now (the same spot; the drawn ground under it may have sharpened since). */
   let restNow = $state<Touchdown | null>(null);
   const restWords = $derived(restNow && !watching ? touchdownWords(restNow) : "");
   const groundZ = (x: number, y: number) => groundAt(x, y).z;
+  /** How far its feet stand out, and the highest stone it can stand over (LB1). */
+  const underIt = $derived({ out_m: Math.max(...footing.feet.map(([x, y]) => Math.hypot(x, y))) * landerH, stone_m: stoneRoom(blastOf(landerShip, footing, landerH)?.nozzle_height_m ?? 0) });
+  const boulders = ([x, y]: readonly [number, number]) => clip?.boulderAt(x, y, underIt.out_m, underIt.stone_m) ?? 0;
   /**
    * The automatic touchdown (LR7): on the aim if the drawn ground there is fit for this lander, else the nearest fit
    * spot within its divert reach. Chosen once the finest ground round the aim is baked, then kept for the landing. A
@@ -1592,14 +1965,15 @@
     const key = `${site.lat},${site.lon}|${landerKey}|${landerH}|${aim}`;
     // Chosen again as finer ground is baked round the aim (a skipped descent lands on coarse ground first), until the
     // walk leaves where it started or it has stood a few seconds; then kept, so it never wanders once walked to.
-    const lod = clip ? clip.levelAt(aim[0], aim[1]) : -1;
+    const lod = `${clip ? clip.levelAt(aim[0], aim[1]) : -1}|${keepsOff.length}`;
     const moved = !walkFrom || walk.x !== walkFrom[0] || walk.y !== walkFrom[1];
     const settled = performance.now() - downAt > (moved ? 0 : TOUCHDOWN_SETTLE_MS);
-    if (touched && touchedKey.startsWith(key) && (settled || touchedKey === `${key}|${lod}`)) return touched;
-    const t = touchdown(footing, landerH, 0, aim, groundZ, given ? { ...TOUCHDOWN, reach_heights: 0 } : TOUCHDOWN);
+    if (touched && touchedKey.startsWith(key) && (marked || settled || touchedKey === `${key}|${lod}`)) return touched;
+    const t = touchdown(footing, landerH, landerTurn, aim, groundZ, given ? { ...TOUCHDOWN, reach_heights: 0 } : TOUCHDOWN, given || deckHere || !clip ? undefined : boulders, given || deckHere ? undefined : (x, y) => keepsOff.every((o) => Math.hypot(o.x - x, o.y - y) > o.r + landerReach));
     // A walk still where it started keeps the lander in frame when the spot is chosen again.
     if (walkFrom && touched && walk.x === walkFrom[0] && walk.y === walkFrom[1]) {
-      walk = { ...walk, x: walk.x + t.rest.at_m[0] - touched.rest.at_m[0], y: walk.y + t.rest.at_m[1] - touched.rest.at_m[1] };
+      const [dx, dy] = [walk.x - touched.rest.at_m[0], walk.y - touched.rest.at_m[1]];
+      walk = lookAtSeen(t.rest.at_m, Math.hypot(dx, dy)) ?? { ...walk, x: t.rest.at_m[0] + dx, y: t.rest.at_m[1] + dy };
       walkFrom = [walk.x, walk.y];
     }
     touched = t;
@@ -1727,6 +2101,7 @@
   // written only when it is kept: one deed, one Undo.
   let ownWorks = $state.raw<Groundwork[]>([]);
   let worksForPlayers = $state.raw<Groundwork[]>([]);
+  let worksReadAt = 0;
   const worksText = $derived(watching ? JSON.stringify(show?.works ?? []) : "");
   const works = $derived<Groundwork[]>(watching ? (JSON.parse(worksText) as Groundwork[]) : ownWorks);
   const worksAt = () => secondsNotAfter(ctx?.workspace.time?.view_s ?? 0n);
@@ -1741,6 +2116,7 @@
     if (g !== worksGen) return;
     ownWorks = mine.ok ? mine.works : [];
     worksForPlayers = told.ok ? told.works : [];
+    worksReadAt = at_s;
   }
   /** The hour in view: works are dated, so a look at another time shows the ground of that time. */
   const worksHour = $derived(watching ? 0 : Math.floor(worksAt() / 3600));
@@ -1750,13 +2126,93 @@
   });
   /** What people have made of this world's ground, for its maps. */
   const madeHere = $derived(madeGround(works));
+  // ── The mark a landing leaves (LB1) ─────────────────────────────────────────────────────────────────
+  // The kernel works out what the lander's jet and feet do to the ground where it came to rest (`plan_descent`'s
+  // `blast`); where changes are kept (Edit or Play, outside a what-if) it goes into the record as works, one Undo for
+  // the landing. Elsewhere it is only drawn, and says so.
+  let scarDrawn = $state.raw<GroundShape[]>([]);
+  /** What the record will call each of them once it is kept: from then on it is drawn from the record. */
+  let scarAs = $state.raw<string[]>([]);
+  let scarWords = $state("");
+  /** The first of the works a kept mark was written as: an Undo takes it away, and the words with it. */
+  let scarKept = $state("");
+  /** This landing's mark has been asked for: the lander stays where it is. */
+  let marked = false;
+  let scarGen = 0;
+  const marksKept = $derived.by(() => mayMark && !ctx!.workspace.branch && !deskTries(ctx!.workspace.desk));
+  function forgetScar() {
+    scarGen++;
+    marked = false;
+    scarDrawn = [];
+    scarWords = "";
+    scarKept = "";
+    scarAs = [];
+  }
+  /** How often the lander's place is looked at, and how long it must have held, before the mark is made there, ms. */
+  const REST_LOOK_MS = 400;
+  $effect(() => {
+    if (phase !== "down" || watching || scout) return;
+    let was = "";
+    const look_ = setInterval(() => {
+      if (marked) return clearInterval(look_);
+      if (touched && touchedKey === was) void markGround(touched);
+      was = touched ? touchedKey : "";
+    }, REST_LOOK_MS);
+    return () => clearInterval(look_);
+  });
+  async function markGround(t: Touchdown) {
+    marked = true;
+    const g = ++scarGen;
+    const blast = deckHere ? null : blastOf(landerShip, footing, landerH);
+    if (!blast || !reads || !subject || !world || !site || !plan) return;
+    const f = siteFrame(site.lat, site.lon);
+    const R = world.radius_m;
+    const spotOf = ([x, y]: readonly [number, number]): [number, number] => ((p) => [p.lat, p.lon] as [number, number])(latLonOf(localToDir(f, x, y, R)));
+    const middle = spotOf(t.rest.at_m);
+    const body = subject.address;
+    const name = plan.lander.name;
+    const r = await reads.planDescent({ system, body, lat_deg: middle[0], lon_deg: middle[1], lander: JSON.parse(landerKey) as string | Record<string, unknown>, blast });
+    if (g !== scarGen || !r.ok || !r.plan.blast) return;
+    const shapes = scarShapes(r.plan.blast, middle, feetAt(footing, landerH, landerTurn, t.rest.at_m, t.rest.slope).map(spotOf), blast.feet?.width_m ?? 0);
+    if (!shapes.length) return;
+    const says = scarSays(r.plan.blast);
+    // On screen at once; where it is kept, the record's own list takes over as soon as it has it.
+    scarDrawn = shapes;
+    if (!marksKept) {
+      scarWords = says && `${says} This is only shown: a landing on Edit or Play changes the ground for good.`;
+      return;
+    }
+    // The mark goes with the ship: players have it once they know of her. It says a landing made it, and only the game
+    // master's own note says whose.
+    const made_for = await whoLanded(ctx!.session, landerPick === "party" ? partyHere?.ship : undefined, flownPick, overhead);
+    if (g !== scarGen) return;
+    const standing: { id: string }[] = [...works];
+    const drafts = shapes.map((shape) => {
+      const id = nextGroundworkId(standing);
+      standing.push({ id });
+      return { world: body, id, shape, kind: LANDING_MARK, ...(made_for ? { made_for } : {}), reason: `${name} landed here` };
+    });
+    scarAs = drafts.map((d) => `${body}/groundwork:${d.id}`);
+    const made = await commitGroundworks(ctx!.session, ctx!.workspace, drafts, worksAt());
+    if (g !== scarGen || subject?.address !== body) return;
+    if (made.length) {
+      worksGen++;
+      ownWorks = [...ownWorks, ...made.map((d) => ({ ...d, shape: d.shape!, groundwork: `${d.world}/groundwork:${d.id}`, artificial: true }) as Groundwork)];
+      scarKept = `${body}/groundwork:${made[0]!.id}`;
+      scarWords = says;
+    }
+    scarDrawn = [];
+    void readWorks();
+  }
   let toolsOut = $state(false);
-  let tool = $state<GroundTool>("dig");
+  let tool = $state<GroundTool | HollowTool>("dig");
   let toolWide = $state(40);
   let toolHigh = $state(5);
   /** A dam's own height, so picking the tool offers one worth building. */
   let damHigh = $state(60);
   let toolName = $state("");
+  /** What the work in hand is for, once the game master has said; until then, what it is taken to be for. */
+  let toolFor = $state<string | null>(null);
   /** The points pressed for the tool in hand, in the site's frame, at the height of the ground before this change. */
   let toolPoints = $state.raw<{ x: number; y: number; lat: number; lon: number; z: number }[]>([]);
   /** The dam in hand (the "dam" tool's own shape is the kernel's to find). */
@@ -1764,10 +2220,41 @@
   let worksBusy = $state(false);
   let worksRefused = $state("");
   const mayShape = $derived.by(() => mayMark && !!ctx?.session.groundworksOn && phase === "down");
-  const toolLine = $derived(GROUND_TOOLS.find((t) => t.id === tool)!.line);
-  const draftShape = $derived(!toolsOut ? null : tool === "dam" ? (damDraft && damShape(damDraft)) : toolShape(tool, toolLine ? toolPoints : toolPoints.slice(-1), toolWide, toolHigh));
+  const toolLine = $derived([...GROUND_TOOLS, ...HOLLOW_TOOLS].find((t) => t.id === tool)!.line);
+  // Under the ground: the caves that run here with what was dug among them, and the hollow in hand (ui-contract hollows.ts).
+  let hollowSizes = $state(structuredClone(HOLLOW_START));
+  let naturalCaves = $state.raw<GroundSolid[]>([]);
+  const local_ = (la: number, lo: number) => siteLocal([Math.cos((la * Math.PI) / 180) * Math.cos((lo * Math.PI) / 180), Math.cos((la * Math.PI) / 180) * Math.sin((lo * Math.PI) / 180), Math.sin((la * Math.PI) / 180)]);
+  const hollowsKept = $derived(site && world ? hollowsAmong(works.map((k) => ({ id: k.groundwork, shape: k.shape })), local_, 2 * WALK_HALF) : []);
+  const caveLines = $derived<CaveLine[]>([...naturalCaves.flatMap((k) => (k.line ? [{ id: k.id, points: k.line }] : [])), ...hollowsKept.map((k) => ({ id: k.id, points: k.points.map((q) => ({ ...q, half_m: k.half_m, high_m: k.high_m })) }))]);
+  const hollowDraft = $derived(toolsOut && isHollowTool(tool) && site && world && toolPoints.length ? hollowMade(tool, toolLine ? toolPoints : toolPoints.slice(-1), caveLines, hollowSizes[tool]) : null);
+  const draftShape = $derived(!toolsOut ? null : tool === "dam" ? (damDraft && damShape(damDraft)) : isHollowTool(tool) ? (hollowDraft && "points" in hollowDraft ? hollowShape(hollowDraft, placeOf) : null) : toolShape(tool, toolLine ? toolPoints : toolPoints.slice(-1), toolWide, toolHigh));
+  /** What stands round here that work may be for: nearest first, and whatever an earlier work names. */
+  const FOR_MOST = 8;
+  const guessFor = $derived(draftShape && world ? (dugFor(draftShape, world.radius_m, works, foundHere) ?? "") : "");
+  const forThings = $derived.by(() => {
+    const near = foundHere.slice(0, FOR_MOST);
+    const other = guessFor && !near.some((b) => b.id === guessFor) ? [foundHere.find((b) => b.id === guessFor) ?? { id: guessFor, name: "what the work it digs into is for" }] : [];
+    return [...near, ...other];
+  });
   /** What the baked ground lays: every work but the walls of dams, which are drawn as built things. */
-  const drawnWorks = $derived<DrawnWork[]>([...works.filter((w) => !isDam(w.shape)).map((w) => ({ ...w.shape, ...(!w.artificial || w.natural !== undefined ? { grown: true } : {}) })), ...(draftShape && tool !== "dam" ? [draftShape] : [])]);
+  const keptWorks = $derived<DrawnWork[]>(works.filter((w) => !isDam(w.shape) && !w.shape.under).map((w) => ({ ...w.shape, ...(!w.artificial || w.natural !== undefined ? { grown: true } : {}) })));
+  const newRuts = $derived<GroundShape[]>([...leftRuts.filter((r) => !r.as || !works.some((w) => w.groundwork === r.as)).map((r) => r.shape), ...liveRuts]);
+  const drawnWorks = $derived<DrawnWork[]>([...keptWorks, ...newRuts, ...scarDrawn.filter((_, i) => !scarAs[i] || !works.some((w) => w.groundwork === scarAs[i])), ...(draftShape && tool !== "dam" && !draftShape.under ? [draftShape] : [])]);
+  /** Every hollow drawn: the kept ones and the one in hand. */
+  const hollowsDrawn = $derived([...hollowsKept, ...(draftShape?.under ? hollowsAmong([{ id: "in hand", shape: draftShape }], local_, 2 * WALK_HALF) : [])]);
+  const hollowsKey = $derived(JSON.stringify(hollowsDrawn));
+  /** Draws the caves with everything dug among them; set each time the ground is built. */
+  let layCaves: ((again: boolean) => void) | null = null;
+  let hollowsLaid = "[]";
+  $effect(() => {
+    if (hollowsKey === hollowsLaid) return;
+    // A slider moves many times a second; the rock is cut once it rests.
+    const t = setTimeout(() => {
+      if (built && layCaves) (layCaves(true), groundStage?.invalidate());
+    }, 120);
+    return () => clearTimeout(t);
+  });
   const drawnLaid = $derived(world && drawnWorks.length ? new GroundWorks(drawnWorks, world.radius_m) : null);
   $effect(() => {
     const now = drawnWorks;
@@ -1832,11 +2319,12 @@
   /** The storm over the dams: the rain falling here now, or one the game master tries (`how`), which may break the wall. */
   let damStorm = $state.raw<{ how: "weather" | DamWater; rain_mm_day: number; hours: number }>({ how: "weather", rain_mm_day: 60, hours: 10 });
   const damRain = $derived(damStorm.how === "weather" ? Math.round(weatherHere?.now.falling_mm_day ?? 0) : damStorm.rain_mm_day);
-  /** The levelled ground people built on, whose fate in a flood is told. */
-  const floodPlaces = $derived(works.filter((k) => k.name && k.shape.line.length === 1 && "to_m" in k.shape.change));
+  const flooded = $derived(floodPlaces(works));
+  /** The dams among what players are told of. */
+  const damsForPlayers = $derived(toldDams(ownWorks, worksForPlayers, ownDams));
   /** Their names, without the set's own name before each where they all have it. */
   const placeNames = $derived.by(() => {
-    const set = floodPlaces.map((k) => k.name!.replace(/ ground$/, "").split(" "));
+    const set = flooded.map((k) => k.name!.replace(/ ground$/, "").split(" "));
     let same = 0;
     while (set.length > 1 && set.every((n) => n.length > same + 1 && n[same] === set[0]![same])) same++;
     return set.map((n) => n.slice(same).join(" "));
@@ -1863,7 +2351,7 @@
       if (!damsAsk || !s?.readDams || !system || !subject) return void (Object.keys(ownDams).length && (ownDams = {}));
       const body = subject.address;
       const how = damStorm.how;
-      const storm = damRain > 0 ? { rain_mm_day: damRain, ...(how === "weather" ? {} : { lasts_s: damStorm.hours * 60 * 60 }), woods: await woodsRound(damWorks[0]!.shape.line[0]!), places: floodPlaces.map((k) => k.shape.line[0]!) } : undefined;
+      const storm = damRain > 0 ? { rain_mm_day: damRain, ...(how === "weather" ? {} : { lasts_s: damStorm.hours * 60 * 60 }), woods: await woodsRound(damWorks[0]!.shape.line[0]!), places: flooded.map((k) => k.shape.line[0]!) } : undefined;
       const read = await Promise.all(damWorks.map(async (k) => ({ k, r: await s.readDams!({ system: system!, body, at_s: worksAt(), wall: k.shape.line, crest_m: "to_m" in k.shape.change ? k.shape.change.to_m[0]! : 0, freeboard_m: k.shape.freeboard_m!, ...(storm ? { storm } : {}) }) })));
       if (g === damsGen) ownDams = Object.fromEntries(read.flatMap(({ k, r }) => (r.ok && r.read.dams[0] ? [[k.id, watered(r.read.dams[0], how)]] : [])));
     });
@@ -1969,6 +2457,18 @@
   /** What the change in hand would move. */
   const draftSays = $derived.by(() => {
     if (tool === "dam") return damDraftSays;
+    if (hollowDraft && "why" in hollowDraft) return hollowDraft.why;
+    if (hollowDraft) {
+      const h = hollowsDrawn[hollowsDrawn.length - 1];
+      if (!h || h.id !== "in hand") return "";
+      // The cave it widens or comes down into is no rock to dig; what else it may cross is not taken off.
+      const was = hollowDraft.was;
+      const before = !was ? 0 : hollowVolume({ ...h, half_m: Math.min(h.half_m, was.half_m), high_m: Math.min(h.high_m, was.high_m) }, () => h.points[0]!.floor_m + was.high_m);
+      const m3 = Math.max(0, hollowVolume(h, (x, y) => groundAt(x, y).z) - before);
+      const roof = Math.min(...h.points.map((q) => groundAt(q.x, q.y).z - q.floor_m)) - h.high_m;
+      const thin = !h.open && h.points.length === 1 && roof < Math.max(0.3, 0.1 * h.high_m) ? " Its roof would be too thin to stand, so it is open to the sky." : "";
+      return `This ${was ? rockSays(m3, 0) : rockSays(m3, 0).replace("digs out", "digs out up to")}. ${hollowDraft.says}${thin}`;
+    }
     if (!draftShape || !world || !site) return "";
     const R = world.radius_m;
     const under = new GroundWorks(works.map((w) => w.shape), R);
@@ -1979,10 +2479,10 @@
     });
     return `This ${rockSays(m.dug_m3, m.filled_m3)}.`;
   });
-  const placeOf = (x: number, y: number) => {
+  function placeOf(x: number, y: number) {
     const d = localToDir(siteFrame(site!.lat, site!.lon), x, y, world!.radius_m);
     return { d, lat: (Math.asin(Math.max(-1, Math.min(1, d[2]))) * 180) / Math.PI, lon: (Math.atan2(d[1], d[0]) * 180) / Math.PI };
-  };
+  }
   /** Where a press on the picture meets the ground, in the site's frame; null on the sky. */
   function groundUnderPress(px: number, py: number): [number, number] | null {
     if (!near || !world || !(w > 0 && h > 0)) return null;
@@ -1991,6 +2491,18 @@
     const [cy, sy, cp, sp] = [Math.cos(walk.yaw), Math.sin(walk.yaw), Math.cos(walk.pitch), Math.sin(walk.pitch)];
     const ray = [cp * cy + right * sy - up * sp * cy, cp * sy - right * cy - up * sp * sy, sp + up * cp] as const;
     const e = eyeNow;
+    if (below > 1) {
+      // In a cave a press meets its floor, or stops at its wall.
+      let met: [number, number] = [walk.x, walk.y];
+      for (let t = 0.5; t < 200; t += 0.5) {
+        const [x, y, z] = [e[0] + ray[0] * t, e[1] + ray[1] * t, e[2] + ray[2] * t + curveDrop(Math.hypot(e[0] + ray[0] * t, e[1] + ray[1] * t), world.radius_m)];
+        const top = groundAt(x, y).z;
+        const floor = standAt(solids, x, y, feet, top, Infinity);
+        if (floor >= top || z < floor) break;
+        met = [x, y];
+      }
+      return met;
+    }
     const over = (t: number) => {
       const [x, y] = [e[0] + ray[0] * t, e[1] + ray[1] * t];
       return e[2] + ray[2] * t - (groundAt(x, y).z - curveDrop(Math.hypot(x, y), world!.radius_m));
@@ -2025,7 +2537,7 @@
   /** Where a spot of ground is in the picture, px; null behind the eye. */
   function inPicture(x: number, y: number): [number, number] | null {
     if (!world || !near || !(w > 0 && h > 0)) return null;
-    const v = [x - eyeNow[0], y - eyeNow[1], groundAt(x, y).z - curveDrop(Math.hypot(x, y), world.radius_m) - eyeNow[2]] as const;
+    const v = [x - eyeNow[0], y - eyeNow[1], (below > 1 ? feet : groundAt(x, y).z) - curveDrop(Math.hypot(x, y), world.radius_m) - eyeNow[2]] as const;
     const [cy, sy, cp, sp] = [Math.cos(walk.yaw), Math.sin(walk.yaw), Math.cos(walk.pitch), Math.sin(walk.pitch)];
     const ahead = v[0] * cp * cy + v[1] * cp * sy + v[2] * sp;
     if (ahead < 0.1) return null;
@@ -2040,6 +2552,9 @@
     if (!spot || !world || !site || phase !== "down") return null;
     void drawnWorks;
     const { d } = placeOf(spot.x, spot.y);
+    const dug = caveAt(caveLines.slice(naturalCaves.length), spot.x, spot.y, 0);
+    const its = dug ? works.findIndex((k) => k.groundwork === dug.cave.id) : -1;
+    if (dug && its >= 0) return hollowSays(works[its]!, its, groundAt(spot.x, spot.y).z - dug.floor_m);
     const was_m = bareHeight(spot.x, spot.y);
     if (!Number.isFinite(was_m)) return spotSays([], [], { now_m: groundAt(spot.x, spot.y).z, was_m: 0, sea: hasSea });
     const laid = new GroundWorks(works.map((k) => k.shape), world.radius_m);
@@ -2048,6 +2563,31 @@
     const lake = lakes.sort((p, q) => q.level_m - p.level_m).find((l) => l.work >= 0 && l.level_m > now_m);
     return spotSays(works, laid.at(d, was_m), { now_m, was_m, sea: hasSea, ...(lake ? { lake } : {}) });
   });
+  /** Players have a cave where the game master stands in one: a natural one, or a hollow they are told of. */
+  function caveForPlayers(): boolean {
+    if (caveAt(caveLines.slice(0, caveLines.length - hollowsKept.length), walk.x, walk.y, 0)) return true;
+    const told = new Set(worksForPlayers.filter((k) => k.shape.under).map((k) => JSON.stringify(k.shape)));
+    return hollowsKept.some((h, i) => !!caveAt([caveLines[caveLines.length - hollowsKept.length + i]!], walk.x, walk.y, 0) && told.has(JSON.stringify(works.find((k) => k.groundwork === h.id)?.shape)));
+  }
+  /** The cave or dug hollow under the spot pressed, which the game master may go down into. */
+  const spotCave = $derived(spot && mayShape ? caveAt(caveLines, spot.x, spot.y, 0) : null);
+  /** Where the game master stood when they went into a hollow: they come back up there. */
+  let wentIn: { x: number; y: number; yaw: number; pitch: number; drone: boolean; hover: number | null } | null = null;
+  function goInside(to: { x: number; y: number; floor_m: number }) {
+    wentIn = { ...walk, drone, hover };
+    [drone, hover, spot] = [false, null, null];
+    walk = { ...walk, x: to.x, y: to.y, pitch: 0 };
+    feet = to.floor_m;
+    groundStage?.invalidate();
+  }
+  function comeOut() {
+    if (wentIn) {
+      const { drone: d, hover: up, ...stood } = wentIn;
+      [walk, drone, hover, wentIn] = [stood, d, up, null];
+    }
+    feet = groundAt(walk.x, walk.y).z;
+    groundStage?.invalidate();
+  }
   const spotWork = $derived(mayShape && spotNow?.work !== undefined ? (works[spotNow.work] ?? null) : null);
   const spotAt = $derived(spot && spotNow ? inPicture(spot.x, spot.y) : null);
   // A press that does not turn the head is a press on the ground.
@@ -2069,10 +2609,15 @@
     const bare = bareHeight(...g);
     const z = Number.isFinite(bare) ? new GroundWorks(works.map((k) => k.shape), world!.radius_m).over(d, bare) : groundAt(...g).z;
     toolPoints = [...(toolLine ? toolPoints : []), { x: g[0], y: g[1], lat, lon, z }];
+    // A cave is offered half as wide again as it is, so a press shows at once what widening does.
+    const wider = tool === "widen" ? caveAt(caveLines, g[0], g[1], 60) : null;
+    const s = hollowSizes.widen;
+    if (wider && s.wide_m <= 2 * wider.half_m) Object.assign(s, { wide_m: Math.round(3 * wider.half_m), high_m: Math.max(s.high_m, Math.round(1.25 * wider.high_m)) });
   }
   function openTools() {
     toolsOut = !toolsOut;
     toolPoints = [];
+    toolFor = null;
     spot = null;
     worksRefused = "";
   }
@@ -2095,7 +2640,7 @@
   async function keepWork() {
     if (!draftShape || !subject) return;
     const name = toolName.trim();
-    if (await writeWork(null, { world: subject.address, id: nextGroundworkId(works), shape: draftShape, ...(name ? { name } : {}), ...(tool === "dam" ? { kind: "dam" } : {}) })) ((toolPoints = []), (toolName = ""));
+    if (await writeWork(null, { world: subject.address, id: nextGroundworkId(works), shape: draftShape, ...((toolFor ?? guessFor) ? { made_for: toolFor ?? guessFor } : {}), ...(name ? { name } : {}), ...(tool === "dam" ? { kind: "dam" } : {}), ...(isHollowTool(tool) ? { kind: HOLLOW_TOOLS.find((t) => t.id === tool)!.kind } : {}) })) ((toolPoints = []), (toolName = ""), (toolFor = null));
   }
   /** The same change to every part of the work pressed on: a pit's benches go, or are passed off, as one. */
   async function toAllOfIt(change: (k: Groundwork) => GroundworkDraft | null) {
@@ -2137,7 +2682,7 @@
     if (!world?.host_lsun || !world.orbit_m) return 0;
     // The starlight at the top of the air through the renderer's one copy of the light door's sum (hot-glow.ts).
     const flux = daylightFlux({ t_k: world.star_k, r_m: world.sun_radius, d_m: 1 });
-    const c = linear(thermalColour(world.star_k));
+    const c = linear(thermalColour(world.star_k, world.star_left));
     return starLuxAtTop(flux, world.star_k) / (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] || 1);
   }
   /** The lamps on what is built here come on when the sun is near the horizon, as the lander's may. */
@@ -2226,6 +2771,9 @@
       const at: [number, number, number] = [base.at[0] - craft.up[0] * below, base.at[1] - craft.up[1] * below, base.at[2] - craft.up[2] * below];
       out.push(lampOf("lander/flame", { flux_lm: flameLumens(flame, luxPerUnit(), base.r_m), beam_deg: 180, colour_k: FLAMES[exhaust].lamp_k }, [at[0], at[1], Math.max(at[2], groundAt(at[0], at[1]).z + base.r_m)]));
     }
+    out.push(...takeoff.lamps());
+    if (builtLit && takeoff.scene)
+      for (const [i, l] of (takeoff.scene.things[0]?.model.lamps ?? []).entries()) out.push(beating(lampOf(`pad/lamp-${i}`, l, takeoff.lampAt(l.at), l.aim ? takeoff.lampWay(l.aim) : undefined), l));
     if (builtLit)
       for (const { thing: t, stand } of stands)
         if (!t.wrecked) for (const [i, l] of t.model.lamps.entries()) out.push(beating(lampOf(`${t.id}/lamp-${i}`, l, lampPoint(t, stand, l), builtWay(stand, l.aim)), l));
@@ -2243,8 +2791,8 @@
       canvas2d: line,
       layer: SURFACE_DEVICE,
       backend: untrack(() => String(params.tier ?? "auto")) === "canvas" ? "canvas2d" : "auto",
-      // Drawn at the view's size in CSS pixels, as the ground always was: every pixel is ground and air marched.
-      pixelRatio: () => 1,
+      // One pixel a point while it moves (every pixel is ground and air marched), the screen's own at rest or at Full.
+      pixelRatio: "rest",
       // Quality in True (VP4 part 2b, VP5): placed by the device's measured speed on the land-true recipe, stepped
       // down on slow frames, and sharpened while the view holds still (jittered frames averaged in the finish).
       quality: { recipe: LAND_TRUE, source: "render.land" },
@@ -2307,7 +2855,7 @@
     if (!near) return 0;
     const lowest = near.height_m.reduce((a, b) => Math.min(a, b), Infinity);
     const taken = drawnWorks.reduce((a, w) => a + ("by_m" in w.change ? Math.max(0, -w.change.by_m) : 0), 0);
-    return Math.ceil((taken + Math.max(0, lowest - Math.min(lowest, ...drawnWorks.flatMap((w) => ("to_m" in w.change ? w.change.to_m : []))))) / DEEP_STEP);
+    return Math.ceil((taken + Math.max(0, lowest - Math.min(lowest, ...drawnWorks.flatMap((w) => ("to_m" in w.change ? w.change.to_m : [])), ...hollowsDrawn.flatMap((h) => h.points.map((q) => q.floor_m))))) / DEEP_STEP);
   });
   let builtDeep = 0;
   /** The lowest ground (or sea) round the site, m: the datum, or below it. */
@@ -2323,8 +2871,9 @@
       const p = track[0]!;
       half = Math.hypot(p.x, p.y) + 0.8 * horizonDistance(Math.max(0, Math.hypot(p.x, p.y, p.z + R) - R), R);
     } else {
-      half = 1.1 * horizonDistance(Math.max(0, near!.height_m[(near!.height_m.length - 1) / 2]! + eyeM - lowGround), R);
+      half = 1.1 * horizonDistance(Math.max(0, near!.height_m[Math.floor((near!.height_m.length - 1) / 2)]! + eyeM - lowGround), R);
     }
+    if (takeoff.reach) half = Math.max(half, takeoff.reach.far_m + horizonDistance(takeoff.reach.up_m, R));
     half = Math.min(0.6 * R, half);
     if (!(half > FAR_HALF * 1.2) || !tiles?.length) return [];
     const wide = readPatch(tiles, site!.lat, site!.lon, R, half, 193, seaZ(), world!.figure ? smallBodyShape(world!.figure, subject!.address).mean : undefined);
@@ -2335,15 +2884,21 @@
     }) });
     return [laid("wide", wide.n, ["true", "3d"]), laid("wide-lines", 49, ["wireframe"])];
   }
+  /** How far round a rocket's pad the ground is cleared of what grows and lies on it, metres. */
+  const padClears = $derived(takeoff.standing && shipsPack ? 2.6 * (takeoff.rocket(shipsPack.palette)?.flown.length_m ?? 0) * 0.5 : 0);
+  let builtPad = 0;
+  let builtReach: typeof takeoff.reach = null;
   /** The rivers round the site: their beds stay when there is no water left to run in them. */
   const riversHere = (): River[] => (dry ? groundChar!.rivers.map((r) => ({ ...r, state: "dry" })) : groundChar!.rivers);
   function buildMeshes() {
     if (!gpu || !near || !far) return;
     const tier = tierNow ?? clipmapTier("gpu-basic");
-    if (built && tier === clipTier && builtChar === groundChar && builtPending === charPending && builtThings === things && builtDeep >= worksDeep) return;
+    if (built && tier === clipTier && builtChar === groundChar && builtPending === charPending && builtThings === things && builtPad === padClears && builtReach === takeoff.reach && builtDeep >= worksDeep) return;
     builtDeep = Math.max(1, worksDeep);
     builtThings = things;
-    clearList.splice(0, clearList.length, ...things.flatMap(covers));
+    builtPad = padClears;
+    builtReach = takeoff.reach;
+    clearList.splice(0, clearList.length, ...things.flatMap(covers), ...(padClears ? [{ x: 0, y: 0, r: padClears }] : []));
     built = true;
     builtChar = groundChar;
     builtPending = charPending;
@@ -2404,15 +2959,13 @@
     const looseAt = (x: number, y: number) => ({ depth_m: clip ? clip.looseAt(x, y) : 0, tan: looseReposeTan(patchPoint(nr, x, y).material, airy) });
     // Its broken rock faces bend by the ground's own roughness law (the site's roughness at the kernel's fact floor).
     const rough = { sigma_m: charPending ? 0 : roughness, baseline_m: nr.spacing_m, hurst: (MATERIAL_SHAPE[patchPoint(nr, 0, 0).material] ?? MATERIAL_SHAPE[0]!).hurst };
-    solids = clip ? caveSolids(caveSurvey, surfaceZ, rockAt, R, looseAt, rough) : [];
+    naturalCaves = clip ? caveSolids(caveSurvey, surfaceZ, rockAt, R, looseAt, rough) : [];
+    const cut: CaveGround = { groundZ: surfaceZ, rockAt, radius_m: R, loose: looseAt, rough };
     // The landforms that are rock with true faces (towers, stacks, hoodoos, buttes, fins and their arches, cliff faces).
     const standing = clip && groundChar ? landformSolids(groundChar.landforms, (la, lo) => {
       const [a, o] = [(la * Math.PI) / 180, (lo * Math.PI) / 180];
       return local([Math.cos(a) * Math.cos(o), Math.cos(a) * Math.sin(o), Math.sin(a)]);
     }, surfaceZ, rockAt, R, (worldNow!.pressure_bar ?? 0) > 0) : null;
-    if (standing) solids = [...solids, standing];
-    holeList.length = 0;
-    for (const s of solids) holeList.push(...s.holes);
     clipTier = clip ? tier : null;
     gpu.setGround(clip, GROUND_MARCH[tier]);
     // True draws standing rock in the ground's own material (gpu-standing.ts); the other looks keep the mesh below.
@@ -2425,7 +2978,8 @@
       for (let i = 0; i < k.length; i++) {
         const x = o.positions[i * 3]!;
         const y = o.positions[i * 3 + 1]!;
-        const baked = was ? was.recipeAt(x, y) : -1;
+        const now_ = clip?.recipeAt(x, y) ?? -1;
+        const baked = now_ >= 0 ? now_ : was ? was.recipeAt(x, y) : -1;
         k[i] = baked >= 0 ? baked : recipeOf({ material: ((m) => (m < 0 ? 1 : m))(patchPoint(nr, x, y).material), era: 12, snow: 0, dust: 0, air: airy }).a;
       }
       return k;
@@ -2438,8 +2992,21 @@
       for (let i = 0; i < under.length / 2; i++) under[i * 2 + 1] = m.cave[i * 4 + 3]!;
       return { positions: m.positions, albedo: m.albedo, indices: sd.open ? sd.open.inside : m.indices, kind: kindOf(m), under, ground: m.ground, pin: m.pin };
     };
-    const caves = solids.filter((sd) => sd !== standing);
-    gpu.setStanding(groundMaterialMesh([...(standing ? [{ ...standing.mesh, kind: standing.structures }] : []), ...caves.flatMap((sd) => (sd.open ? [{ ...sd.open, kind: kindOf(sd.open) }] : [])), ...caves.map(roofed)]));
+    layCaves = (again) => {
+      hollowsLaid = hollowsKey;
+      const before = solids;
+      const caves = clip ? withHollows(naturalCaves, hollowsDrawn, cut) : [];
+      solids = [...caves, ...(standing ? [standing] : [])];
+      holeList.length = 0;
+      for (const s of solids) holeList.push(...s.holes);
+      gpu?.setStanding(groundMaterialMesh([...(standing ? [{ ...standing.mesh, kind: standing.structures }] : []), ...caves.flatMap((sd) => (sd.open ? [{ ...sd.open, kind: kindOf(sd.open) }] : [])), ...caves.map(roofed)]));
+      if (!again) return;
+      // Only what is new or gone is sent to the other looks.
+      const looks = ["wireframe"] as ("true" | "wireframe")[];
+      const here = new Set(solids.map((sd) => sd.mesh.key));
+      gpu?.swapMeshes([...before.filter((sd) => !here.has(sd.mesh.key)).map((sd) => ({ ...sd.mesh, indices: new Uint32Array(0), looks })), ...solids.filter((sd) => !before.includes(sd)).map((sd) => ({ ...sd.mesh, looks }))]);
+    };
+    layCaves(false);
     // The far ground leaves a hole where the baked ground's coarsest level always covers it, wherever the eye walks.
     const covered = clip ? ((n - 1) / 2) * nr.spacing_m - WALK_HALF : 0;
     // The rivers' water over their carved channels (GU3c's rivers), drawn where the baked ground is.
@@ -2508,6 +3075,8 @@
   // The flown descent: the kernel's track laid toward the site from the west (prograde), drawn from where the far
   // ground is in sight; the kernel's clock runs at the true time beside it.
   const flightTel = $derived(plan ? toTouchdown(plan.descent) : []);
+  /** When its engines light, on the flight's own clock. */
+  const litAt = $derived(flightTel.find((x) => x.thrust > 0)?.t_s ?? null);
   const filmFrom = $derived(flightTel.length ? filmStart(flightTel, world?.radius_m ?? 1) : 0);
   const track = $derived(plan && near ? descentTrack(flightTel, siteZ, world?.radius_m ?? 1, 90).slice(filmFrom) : []);
   // The film (TV13, landing-film.ts): shots cut on the flight's own marks. The camera is the film's until one is
@@ -2612,6 +3181,8 @@
   // The band, the galaxies and the nebulae over the site (the same dome as every True view's), turned as the stars are.
   // Its radiance is π times its share of the Sun's light a steradian; the ground's units take the home star's light as 1.
   const skyDomeNow = $derived(keptSky?.glow ? skyDome(keptSky) : null);
+  /** The whole sky is in and its fade over: a film from here waits for it (scripts/trailer/ground-ages.mjs). */
+  const skyWhole = $derived(!!keptSky?.done && !!keptSky.nebulae && !!skyDomeNow && adaptingWeights(keptSky, skyNow, skyOpened).settled);
   const siteDome = $derived.by(() => {
     if (!skyDomeNow || !keptSky || !world || !site || !world.host_lsun || !world.orbit_m) return null;
     const orb = world.orbiter ? scene!.subjects.find((x) => x.address === world!.orbiter) : undefined;
@@ -2689,10 +3260,12 @@
     // metres apart, and a carried lamp a hand below the eye sat under the patch's ground, so the meter read its pool as
     // dark and Auto blew it out (Mars at night, 11 Dec).
     const drawnZ = (x: number, y: number) => groundAt(cl(x), cl(y)).z;
+    // Inside a cave the meter reads its walls, not the sunlit ground over its roof.
+    const cave = below > 1 ? caveLooks(solids, eye, drawnZ) : null;
     const looks = viewLooks({ eye, forward: fwd, up: [0, 0, 1], fovY: (60 * Math.PI) / 180, aspect }, drawnZ, (x, y) => {
       const g = patchPoint(p, cl(x), cl(y));
       return { albedo: g.bare ? 0.2126 * g.bare[0] + 0.7152 * g.bare[1] + 0.0722 * g.bare[2] : g.albedo, wet: wetCover(g.cover, g.depth), kind: clip?.recipeAt(x, y) ?? -1 };
-    });
+    }, cave);
     // By day under a cloud deck the sky is one bright sheet several stops over the land it lights: metered as it lies it leaves
     // the land near black, so whoever holds the camera there exposes for the land (fudge register, JD2-worn-ground).
     if (skyHere?.deck && sun[2]! > 0 && eye[2]! < skyHere.deck.base_m) for (const l of looks) if (!l.hit) l.w = (l.w ?? 1) * DECK_METER;
@@ -2706,18 +3279,21 @@
       return lux / luxUnit;
     } : undefined;
     const lux = sunLux(world?.host_lsun ?? 0, world?.orbit_m ?? 0, world?.star_k ?? 0);
-    const pools = lampPoolLooks(lamps, { eye: eye as [number, number, number], forward: fwd as [number, number, number], up: [0, 0, 1], fovY: (60 * Math.PI) / 180, aspect }, drawnZ(eye[0]!, eye[1]!), luxUnit, airHere(ga.shape, ga.radius_m, eye[2]!));
+    const pools = lampPoolLooks(lamps, { eye: eye as [number, number, number], forward: fwd as [number, number, number], up: [0, 0, 1], fovY: (60 * Math.PI) / 180, aspect }, cave ? feet : drawnZ(eye[0]!, eye[1]!), luxUnit, airHere(ga.shape, ga.radius_m, eye[2]!));
     const airEye = airHere(ga.shape, ga.radius_m, eye[2]!);
     // The flame itself, when it is in the picture: far too small for the grid of looks, and the brightest thing there.
     const seenFlame = flameLook(eye, fwd, aspect);
     if (seenFlame) pools.push(seenFlame);
     pools.push(...fireLooks(aspect));
+    const hull = takeoff.flying ? hullSeen(ga, sun[2]!, eye[2]!) : null;
+    if (hull) pools.push(hull);
     const glowAt = lamps.length && luxUnit > 0 && airEye.gas[1] + airEye.haze[1] > 0 ? (l: ViewSample) => {
       let g = 0;
       for (const lp of lamps) g += lampGlow(lp, eye as [number, number, number], l.d as [number, number, number], l.hit ? l.hit.dist_m : 1e4, airEye)[1];
       return g / luxUnit;
     } : undefined;
     const seen = (e: number) => {
+      if (cave && "n" in cave(sun)) return e;
       const r = Math.asin(world?.sun_radius ?? 0);
       const off = Math.acos(Math.max(-1, Math.min(1, fwd[0]! * sun[0]! + fwd[1]! * sun[1]! + fwd[2]! * sun[2]!)));
       // In the picture: its edge inside the half diagonal of a view 60 degrees high.
@@ -2743,6 +3319,9 @@
   const localTime = $derived(`${String(Math.floor((((sunHour / 15 + 12) % 24) + 24) % 24)).padStart(2, "0")}:${String(Math.floor((((((sunHour / 15 + 12) % 24) + 24) % 24) % 1) * 60)).padStart(2, "0")}`);
   /** Local solar hour now, 0 to 24 (12 is noon). */
   const localHour = $derived((((sunHour / 15 + 12) % 24) + 24) % 24);
+  const outsideHere = $derived(weatherHere ? weatherWords(weatherHere, localHour).outside : null);
+  /** With no air it is the ground's own heat at this hour. */
+  const outsideK = $derived(bareGroundK(weatherHere, localHour) ?? world?.t_k ?? 0);
   // Quick choices of the hour (LR2): the GM can set a landing in daylight with a press. Each moves the world's own clock
   // to the next such hour (or the hand-set hour without a known spin); nothing else about the world changes.
   const TIMES = [
@@ -2784,10 +3363,12 @@
       label: subject.label,
       site: { lat_deg: site.lat, lon_deg: site.lon, label: site.label },
       lander: JSON.parse(landerKey) as string | Record<string, unknown>,
+      ...(flownPick ? { design: flownPick.id } : {}),
       phase: p,
       flight_s: flightS,
       ...(p === "flying" ? { fly_u: Math.round(flyU * 1000) / 1000, film: { camera: filmPick, pace: pacePick } } : {}),
-      ...(p === "down" ? { pose: roundPose({ x_m: walk.x, y_m: walk.y, yaw: walk.yaw, pitch: walk.pitch, drone, lamps }) } : {}),
+      ...(p === "down" ? { pose: roundPose({ x_m: walk.x, y_m: walk.y, yaw: walk.yaw, pitch: walk.pitch, drone, lamps, ...(below > 1 && caveForPlayers() ? { below_m: below } : {}), ...toldDrive(driven, standHere) }) } : {}),
+      ...(p === "down" && takeoff.standing && !watching ? { launch: takeoff.show()! } : {}),
       ...(p === "down" && touched && !watching ? { rest: [Math.round(touched.rest.at_m[0] * 100) / 100, Math.round(touched.rest.at_m[1] * 100) / 100] as [number, number] } : {}),
       sea: seaHere ? seaRead : null,
       haze: hazeRead,
@@ -2800,9 +3381,11 @@
       world: { ...worldNow!, air: worldNow!.air ? { ...worldNow!.air, unknown_gases: [...worldNow!.air.unknown_gases] } : null },
       ...(then ? { then, then_air: thenAir } : {}),
       ...(ownModel ? { ship_model: ownModel } : {}),
+      ...(ownFace ? { face: ownFace } : {}),
       ...(builtForPlayers.length ? { built: builtForPlayers } : {}),
       ...(worksForPlayers.length ? { works: worksForPlayers } : {}),
-      ...(Object.keys(ownDams).length ? { dams: ownDams } : {}),
+      works_at_s: worksReadAt,
+      ...(Object.keys(damsForPlayers).length ? { dams: damsForPlayers } : {}),
     };
   }
   function publish(now: number, force = false) {
@@ -2811,8 +3394,9 @@
     const l = landingNow();
     if (!l) return;
     // The flight's progress alone moves every frame; it is worth sending only every second or so.
-    const { fly_u, ...rest } = l;
-    const key = JSON.stringify(rest);
+    const { fly_u: down_u, ...rest } = l;
+    const fly_u = down_u ?? l.launch?.fly?.u;
+    const key = JSON.stringify(l.launch?.fly ? { ...rest, launch: { ...l.launch, fly: { ...l.launch.fly, u: 0 } } } : rest);
     if (!force && key === sentKey && (fly_u === undefined || now - sentAt < 1000)) return;
     sentKey = key;
     sentAt = now;
@@ -2822,7 +3406,7 @@
   // The choosing moments (a site, a lander, landing, taking off) go at once; the pose goes from the frame loop.
   $effect(() => {
     if (watching) return;
-    void [site, landerKey, phase, filmPick, pacePick, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, roughHere, ownModel, standHere, worksForPlayers, ownDams, siteWeather, weatherAll, plantsKey];
+    void [site, landerKey, phase, filmPick, pacePick, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, roughHere, ownModel, ownFace, standHere, worksForPlayers, damsForPlayers, siteWeather, weatherAll, plantsKey, takeoff.standing, takeoff.flying, takeoff.gone, takeoff.camera, takeoff.pace];
     untrack(() => publish(pictureNow(), true));
   });
 
@@ -2839,6 +3423,10 @@
         walk = { x: l.pose.x_m, y: l.pose.y_m, yaw: l.pose.yaw, pitch: l.pose.pitch };
         drone = l.pose.drone;
         lamps = !!l.pose.lamps;
+        // The game master is driving: this screen rides along, from where it last heard the vehicle was.
+        const d = l.pose.drive;
+        if (!d) driven = null;
+        else if (driven?.id !== d.id) driven = d;
       }
       if (l.phase === "choose" && (phase === "flying" || phase === "down")) takeOff();
       // Keep pace with the GM's flight: a second or more apart, jump to where the GM is.
@@ -2883,7 +3471,7 @@
   function moving(): boolean {
     // A film steps the clocks itself: between its pictures nothing moves, so each comes to rest and its edges are smoothed.
     if (phase === "down" && clockFilmed !== null && (starFilmed !== null || !starStirs)) return bakingNow;
-    const on = phase === "flying" || (phase === "down" && ((starStirs && pictureWhole) || WALK_KEYS.some((k) => held.has(k)) || !!seaNow || (look === "true" && !!skyHere?.falls) || !!lightningHere || (landerLit && !calm && !stopped() && look === "true" && (landerShip?.belly?.lamps ?? landerShip?.lamps ?? []).some((l) => l.flash_s)) || (builtLit && !calm && !stopped() && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
+    const on = phase === "flying" || takeoff.flying || (phase === "down" && ((starStirs && pictureWhole) || WALK_KEYS.some((k) => held.has(k)) || !!wheel?.moving || (watching && !!driven) || !!seaNow || (look === "true" && !!skyHere?.falls) || !!lightningHere || (!!faceOn && look === "true" && !reducedMotion()) || (landerLit && !calm && !stopped() && look === "true" && (landerShip?.belly?.lamps ?? landerShip?.lamps ?? []).some((l) => l.flash_s)) || (builtLit && !calm && !stopped() && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
     if (!on) last = 0;
     return on;
   }
@@ -2897,7 +3485,7 @@
   });
   // What the picture is drawn from: any change draws it again (frames that run on read the rest themselves).
   $effect(() => {
-    void [phase, look, shown.ev, shown.wire, shown.wireDetail, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, starLive, site, near, mid, far, plan, track, clockOfFilm, filmChoice, pace, flightS, openings, siteStars, siteDome, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, roughness, w, h, carry, placed, lightParts, ctx?.workspace.clock?.rate];
+    void [phase, look, shown.ev, shown.wire, shown.wireDetail, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, starLive, site, near, mid, far, plan, track, clockOfFilm, filmChoice, pace, flightS, openings, siteStars, siteDome, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, faceText, things, roughness, w, h, carry, placed, lightParts, ctx?.workspace.clock?.rate, takeoff.standing, takeoff.plan, takeoff.flying, takeoff.u];
     untrack(() => groundStage)?.invalidate();
   });
   // All read and laid for the date after the last frame of it was drawn: one more, so the page can say it is whole.
@@ -2925,12 +3513,14 @@
   function craftAt(t: number): NonNullable<typeof craft> {
     const R = world!.radius_m;
     const top = heightFar(0, 0);
-    // It comes down where it will stand (LR7: beside the aim when that spot was too steep), over the last 1,500 m.
+    // It comes down where it will stand (LR7: beside the aim when that spot was too steep): it moves across from 1,500 m
+    // up and is over the spot by 100 m, so the last of the way is straight down and it does not lean as it lands.
     const rest = touchdownNow()?.rest.at_m ?? [0, 0];
     const at = (s: number): [number, number, number] => {
       const p = flownAt(track, s);
       const alt = Math.hypot(p.x, p.y, p.z + R) - R - siteZ;
-      const near01 = 1 - Math.min(1, Math.max(0, alt / 1500));
+      const across = Math.min(1, Math.max(0, (1500 - alt) / 1400));
+      const near01 = across * across * (3 - 2 * across);
       const [x, y] = [p.x + rest[0] * near01, p.y + rest[1] * near01];
       const under = heightFar(x, y);
       // Never under the drawn ground: the kernel flies down to its own coarser ground (Kala Patthar, 18 m).
@@ -2942,6 +3532,13 @@
     const dt = Math.max(1e-3, Math.min(end, t + h) - Math.max(track[0]!.t_s, t - h));
     const velocity: [number, number, number] = [(b[0] - a[0]) / dt, (b[1] - a[1]) / dt, (b[2] - a[2]) / dt];
     const p = at(t);
+    if (flip) {
+      const over = upAt(p, R);
+      const top = flipUp(velocity, over, [1, 0, 0], Number(plan?.lander["lift_to_drag"] ?? 0), flipTurn(t, litAt, flip.s));
+      // It turns about its middle, which keeps to the way down.
+      const half = landerH / 2;
+      return { at: [0, 1, 2].map((k) => p[k]! + (over[k]! - top[k]!) * half) as [number, number, number], heading: [1, 0, 0], up: top, velocity };
+    }
     // The track is laid from the west: it heads east, level where it is.
     return { at: p, heading: [1, 0, 0], up: craftUp(velocity, upAt(p, R), bellyDown ? Number(plan?.lander["lift_to_drag"] ?? 0) : 0), velocity };
   }
@@ -2965,6 +3562,7 @@
     if (!near || !world || w === 0 || h === 0 || (phase !== "flying" && phase !== "down")) return null;
     let eye: [number, number, number];
     let fwd: [number, number, number];
+    let driving: ReturnType<typeof driveStep> = null;
     if (phase === "flying" && track.length) {
       // The film played on by the time watched since the last frame (a hidden tab's gap is not played).
       const watched_s = playedAt && pace > 0 ? Math.min(2, (now - playedAt) / 1000) : 0;
@@ -2983,7 +3581,9 @@
       const [sx, sy] = filmShake(felt.jolt_g, shaken_s);
       // Still where motion is reduced.
       const rock = calm ? { pitch: 0, roll: 0 } : rockNow(felt, swung);
-      craft = { ...steady, up: rocked(steady.up, steady.heading, steady.up, rock) };
+      // Lying along its heading, it rocks about what is square to both: the way its back faces.
+      const back: [number, number, number] = flip ? [-steady.up[2], 0, steady.up[0]] : steady.heading;
+      craft = { ...steady, up: rocked(steady.up, back, steady.up, rock) };
       const stand = standBy();
       const v = filmView(camera, { at: craft.at, height_m: landerSize || 3, ...(landerShip?.belly ? { mid_m: landerH / 2, windscreen: onCraft(craft.at, craft.heading, craft.up, ...landerShip.belly.bow) } : {}), heading: craft.heading, radius_m: world.radius_m, stand, ground: heightFar }, shotShare(filmChoice, cut, flyU));
       // From the window the whole view turns with the hull. A jolt rattles what flies with the craft, never the ground's own camera.
@@ -2996,11 +3596,20 @@
       flyT = t;
       const rate = playRate(clockOfFilm, flyU, flightS, pace);
       if (Math.abs(rate - playRateNow) > 0.05 * playRateNow || (rate === 0) !== (playRateNow === 0)) playRateNow = rate;
-      if (flyU >= 1) toGround();
+      if (flyU >= 1) (toGround(), (flewDown = true));
+    } else if (takeoff.flying && takeoff.scene && takeoff.plan) {
+      // A player's screen is told to watch before its own kernel has worked the climb out.
+      const v = takeoff.pose(now, w / h, heightFar)!;
+      eye = v.eye;
+      fwd = v.forward;
+      filmLens = { eye, fwd, up: v.up, fov_deg: v.fov_deg };
+    } else if (driven && ((step) => (driving = step))(driveStep(dt))) {
+      ({ eye, fwd } = driving!);
     } else if (watching) {
       const gz = groundAt(walk.x, walk.y).z;
       if (!Number.isFinite(feet)) feet = gz;
-      feet = drone ? gz : standAt(solids, walk.x, walk.y, feet, gz, Infinity);
+      const under = show?.pose?.below_m;
+      feet = drone ? gz : under ? standAt(solids, walk.x, walk.y, gz - under, gz) : standAt(solids, walk.x, walk.y, feet, gz, Infinity);
       eye = [walk.x, walk.y, feet + (drone ? 40 : eyeM)];
       fwd = [Math.cos(walk.pitch) * Math.cos(walk.yaw), Math.cos(walk.pitch) * Math.sin(walk.yaw), Math.sin(walk.pitch)];
     } else {
@@ -3084,14 +3693,15 @@
     gpu!.setLander({
       at_m: [c.at[0], c.at[1]],
       ground_m: c.at[2],
-      heading_deg: 0,
+      heading_deg: landerTurn,
       height_m: landerH,
       ship: landerShip,
       dress: stockDress,
       lamp_m: LAMP_DISC * lampH,
       lights: lights && (tel?.altitude_m ?? 0) < 3000,
       lamp: landerLamp,
-      flight: { up: c.up, legs_out: (tel?.speed_m_s ?? 0) < 150, engines_down: enginesDown(), chute_m: tel?.phase === "parachute" ? chuteRadius(chuteArea) : 0, face: g.face, sheath: g.sheath, flame: g.flame, t_s: flyT },
+      face: faceOn,
+      flight: { up: c.up, ...(flip && flipTurn(flyT, litAt, flip.s) < 1 ? { on_belly: true } : {}), ...(highEngines && (tel?.altitude_m ?? Infinity) < highEngines.from_m ? { on_high: true } : {}), legs_out: (tel?.speed_m_s ?? 0) < 150, engines_down: enginesDown(), chute_m: tel?.phase === "parachute" ? chuteRadius(chuteArea) : 0, face: g.face, sheath: g.sheath, flame: g.flame, t_s: flyT },
     });
   }
   /** The window for this frame: the fire past it, and what runs on it under the cloud. */
@@ -3112,9 +3722,22 @@
     if (!world) return null;
     const g = hotGlow(t_k, { t_k: world.star_k, r_m: world.sun_radius, d_m: 1 });
     if (!g) return null;
-    const c = linear(thermalColour(world.star_k));
+    const c = linear(thermalColour(world.star_k, world.star_left));
     const white = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / Math.PI;
     return [g.rgb[0] * white, g.rgb[1] * white, g.rgb[2] * white];
+  }
+  /** LB1: the dust under the engines as it comes down, and while it settles after (moving pictures only). */
+  function dustHere(now: number) {
+    if (!raises || !world || !plan || calm || (deckHere && phase === "down")) return null;
+    const down = phase === "down";
+    const since = down ? (now - downAt) / 1000 : 0;
+    if (down && !(flewDown && since >= 0)) return null;
+    const at = down ? touchdownNow()?.rest.at_m : craft && [craft.at[0], craft.at[1]];
+    if (!at || (!down && !(tel && tel.thrust > 0))) return null;
+    const z = groundAt(at[0]!, at[1]!).z;
+    const height = down ? 0 : Math.max(0, craft!.at[2] - z);
+    const d = dustNow(raises, [at[0]!, at[1]!, z], world.pressure_bar > 0, height, down ? plan.descent.outcome.touchdown_m_s : Math.max(0.5, -craft!.velocity[2]), since);
+    return d && { now: d, albedo: clip?.colourAt(at[0]!, at[1]!) ?? ([0.12, 0.12, 0.12] as const), time_s: down ? flightTel[flightTel.length - 1]!.t_s + since : flyT };
   }
   /** GD2: the flames over the plants round the site, while what the heat has just killed burns (gpu-fire.ts); laid once for a ground. */
   let flames: { over: Patch; laid: Flame[] } | null = null;
@@ -3177,11 +3800,11 @@
   /** Its face for this frame, as wide as the disc is drawn. */
   function starFaceNow(f: StageFrame) {
     if (!starLive || !world) return null;
-    if (starSeenH !== f.height) starSeenH = f.height;
+    if (starSeenH !== f.css_h) starSeenH = f.css_h;
     const t = starTime(f.now);
-    const px = (2 * Math.asin(world.sun_radius) * f.height) / LAND_FOV;
-    const { face } = liveFace(`land:${starLive.address}`, starLive, { px, t, clock: starRate, ...(starFilmed === null ? { span: starRate / STAR_PICTURES_PER_S, calm } : { span: 0, calm: false, fine: true }), disc: 0.96 });
-    return { key: `${face.key}:${face.version}`, width: face.width, data: face.data, disc: face.disc };
+    const px = (2 * Math.asin(world.sun_radius) * f.css_h) / LAND_FOV;
+    const { face } = liveFace(`land:${starLive.address}`, starLive, { px, t, clock: starRate, ...(starFilmed === null ? { span: starRate / STAR_PICTURES_PER_S, calm } : { span: 0, calm: false, fine: true }) });
+    return { key: `${face.key}:${face.version}`, width: face.width, data: face.data, disc: face.disc, round: face.round };
   }
   /** One frame of the ground on the stage's renderer; `rest` while it sharpens (True). */
   function drawGround(f: StageFrame, rest: RestStep | null): boolean | "part" | "held" {
@@ -3192,7 +3815,7 @@
     // The eye over the ground under it, for what the air and the cloud do to the light there.
     const over = eyeLevel(eye, world.radius_m);
     const eyeL: [number, number, number] = over ? [eye[0], eye[1], over.height_m] : eye;
-    const lens = phase === "flying" ? filmLens : null;
+    const lens = phase === "flying" || takeoff.flying ? filmLens : null;
     // The ship's own screen (Alex, 19 Dec 2026): the filled Wireframe in green, whatever style the rest is in.
     const screen = phase === "flying" && shotOn.screen;
     const lookNow = screen ? "wireframe" : look;
@@ -3212,11 +3835,12 @@
     // Lit at dusk, under a cloud that makes a dusk of its own, and for whoever is coming down.
     builtLit = sun[2] < 0.1 || phase === "flying" || deckExposed(eye[2], 1) > GLOOM;
     placeThings(builtLit);
+    if (shipsPack && (takeoff.standing || takeoff.drawn)) takeoff.draw({ gpu, palette: shipsPack.palette, library: shipsPack.library, albedo: hullAlbedo, height: (x, y) => bareGroundAt(x, y).z, soil: groundSoil(), lamp: lampFaces(builtLit), star: world.host_lsun && world.orbit_m ? { t_k: world.star_k, r_m: world.sun_radius, d_m: 1 } : null, lux_unit: luxPerUnit(), wind: weatherHere ? [weatherHere.now.wind_m_s, 0] : [0, 0] });
     // The lander where it touched down (LR6), on the ground there; its lamps lit once the sun is near the horizon.
     const lights = lamps && sun[2] < 0.1;
     const inAir = phase === "flying" && craft && landerH > 0 ? craft : null;
     if (inAir) flyLander(inAir, lights);
-    const lk = phase === "down" && landerH > 0 ? `${landerH}|${lights}|${landerShip ? modelText : ""}|${throughAir}|${!!stockDress}` : "";
+    const lk = phase === "down" && landerH > 0 && !takeoff.standing ? `${landerH}|${lights}|${landerShip ? modelText : ""}|${throughAir}|${!!stockDress}|${!!faceOn}${wearText}` : "";
     if (lk !== landerSet) {
       landerSet = lk;
       // The lamps are sized for the lander's mass (landerHeightOf), on the stock shape or the ship's own model alike.
@@ -3238,18 +3862,19 @@
     }
     // It rests on the drawn ground where it set down (LR7): settled again whenever that ground under its feet changes.
     const td = lk ? touchdownNow() : null;
-    const r = td ? settle(footing, landerH, 0, td.rest.at_m, groundZ) : null;
+    const r = td ? settle(footing, landerH, landerTurn, td.rest.at_m, groundZ) : null;
     // Millimetres and tenths of a thousandth of slope: finer changes are not worth a new shadow pass.
     const rk = r ? `${r.at_m}|${Math.round(r.base_m * 1000)}|${Math.round(r.slope[0] * 1e4)},${Math.round(r.slope[1] * 1e4)}|${r.legs_m.map((v) => Math.round(v * 1000))}` : "";
     if (rk !== restSet && !inAir) {
       restSet = rk;
       const lampH = plan ? landerHeightOf(plan.lander.mass_kg) : landerH;
       if (r) landerAt = r.at_m;
-      gpu.setLander(r ? { at_m: r.at_m, ground_m: r.base_m, slope: r.slope, ...(footing.stroke > 0 ? { legs_m: r.legs_m } : {}), heading_deg: 0, height_m: landerH, ship: landerShip, dress: stockDress, lamp_m: LAMP_DISC * lampH, lights: landerLit, lamp: landerLamp } : null);
+      gpu.setLander(r ? { at_m: r.at_m, ground_m: r.base_m, slope: r.slope, ...(footing.stroke > 0 ? { legs_m: r.legs_m } : {}), heading_deg: landerTurn, height_m: landerH, ship: landerShip, dress: stockDress, face: faceOn, lamp_m: LAMP_DISC * lampH, lights: landerLit, lamp: landerLamp } : null);
       const now = r && td ? restedAt(td, footing, r, landerH, TOUCHDOWN) : null;
       const mark = now ? `${Math.round(now.rest.tilt_deg * 10) / 10}|${Math.round(now.moved_m)}|${now.level}` : "";
       if (mark !== restMark) (restMark = mark), (restNow = now);
     }
+    feelNow(now);
     // The lamps (one light system): the star's lux at the top of the air over the drawing's unit there (the drawn
     // star colour's luminance), so a lamp's lumens come out as bright against this sky as they really are.
     const luxUnit = luxPerUnit();
@@ -3282,11 +3907,12 @@
       forward: fwd,
       up: lens?.up ?? [0, 0, 1],
       fovY: ((lens?.fov_deg ?? 60) * Math.PI) / 180,
-      ...(lens && shotOn.camera === "window" ? { window: windowNow(eyeL, flashTime) } : {}),
+      ...(lens && phase === "flying" && shotOn.camera === "window" ? { window: windowNow(eyeL, flashTime) } : {}),
       width: f.width,
       height: f.height,
+      ratio: f.dpr,
       sun,
-      sunRgb: linear(thermalColour(world.star_k)),
+      sunRgb: linear(thermalColour(world.star_k, world.star_left)),
       tau: air ? air.zenith_depth : [0, 0, 0],
       ...(airNow ? { air: airNow } : {}),
       scale_height_m: air?.scale_height_m ?? 8000,
@@ -3308,7 +3934,7 @@
       ink: screen ? SHIP_SCREEN.ink : tok("--sse-ink"),
       contour_m: contourFor(eyeL[2] - siteZ),
       ...(skyHere ? { weather: { here: skyHere, time_s: flashTime, gravity_m_s2: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, ...(inAir && shotOn.camera !== "ground" ? { eye_m_s: over ? over.turn(inAir.velocity) : inAir.velocity } : {}), ...(phase === "down" ? { ground_z: groundZ } : {}), ...(lightningHere ? { lightning: { ask: lightningHere, site_z: siteZ, lux_per_unit: luxUnit, colour: linear(thermalColour(CHANNEL_K)), calm, time_s: flashTime } } : {}) } } : {}),
-      ...(lookNow === "true" ? { fire: fireNow(flashTime) } : {}),
+      ...(lookNow === "true" ? { fire: fireNow(flashTime), dust: dustHere(now) } : {}),
       ...(flowing ? { flow_time_s: seaTime } : {}),
       ...(flowing && liquidHere ? { liquid: liquidHere } : {}),
       ...(seaNow ? { sea: { wave_m: seaNow.wave_m, period_s: seaNow.period_s, dir_rad: seaNow.wind_m_s < 0 ? Math.PI : 0, gravity_m_s2: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, tide_m: seaNow.tide_m, time_s: seaTime, ...(seaOptics ? { optics: seaOptics.optics } : {}) } } : {}),
@@ -3393,9 +4019,12 @@
   function focusGround(e: PointerEvent) {
     if (!(e.target as HTMLElement).closest(GROUND_IGNORE)) (e.currentTarget as HTMLElement).focus();
   }
-  /** L: the walker's own lamp on or off (the camera controller keeps the walk keys). */
-  function lampKey(e: KeyboardEvent) {
+  /** L: the walker's own lamp on or off (the camera controller keeps the walk keys). Driving: space brakes, Escape gets out. */
+  function groundKey(e: KeyboardEvent) {
     if (!watching && (e.key === "l" || e.key === "L")) carry = !carry;
+    if (!wheel) return;
+    if (e.key === " ") ((braking = true), e.preventDefault());
+    if (e.key === "Escape") (e.stopPropagation(), void climbOut());
   }
   const press = (k: string, on: boolean) => groundStage?.control?.press(k, on);
 
@@ -3430,6 +4059,8 @@
   const filmNow = $derived(
     tel ? JSON.stringify({ t_s: flyT, altitude_m: tel.altitude_m, speed_m_s: tel.speed_m_s, decel_g: tel.decel_g, heat_w_cm2: tel.heat_w_cm2, face_k: craftLight(tel.heat_w_cm2, 0, null).face_k, heat_limit_w_cm2: plan?.lander["heat_limit_w_cm2"] ?? null, thrust: tel.thrust, phase: tel.phase, camera: shotOn.camera, ...rideNow, u: flyU, flash_s: skyAt_s, lightning: lightningHere, lens: filmLens, craft: untrack(() => craft) }) : undefined,
   );
+  /** The same of a climb. */
+  const ascentNow = $derived(takeoff.flying && takeoff.now ? JSON.stringify({ ...takeoff.now, camera: takeoff.shot.camera, shot: takeoff.shot.id, u: takeoff.shownU, verdict: takeoff.plan?.verdict }) : undefined);
   const fromSite = $derived(Math.hypot(eyeNow[0], eyeNow[1]));
   const horizon = $derived(world ? horizonDistance(Math.max(0.1, phase === "flying" ? heightHere : eyeNow[2] - (near ? groundAt(eyeNow[0], eyeNow[1]).z : 0)), world.radius_m) : 0);
   const DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -3482,7 +4113,7 @@
     if (!subject || !mayMark || !ctx) return "Only the game master marks places.";
     const body = subject.address;
     const address = `${body}/feature:@${placeKey(name, new Set(places.map((p) => p.id.replace(/^@/, ""))))}`;
-    const made = await ctx.session.send({ kind: "write", op: "make_thing", ask: { address, level: "place", facts: { "feature.kind": kind, "place.lat": (at.lat * Math.PI) / 180, "place.lon": (at.lon * Math.PI) / 180 } } });
+    const made = await ctx.session.send({ kind: "write", op: "make_thing", ask: { address, level: "place", facts: { "feature.kind": kind, "place.lat": (at.lat * Math.PI) / 180, "place.lon": (at.lon * Math.PI) / 180 }, ...(PLACED_IS_KNOWN ? {} : { known: "gm_only" }) } });
     if (made.status !== "applied") return made.status === "refused" ? made.reason : made.status === "error" ? made.message : "The place waits for the game master's screen.";
     const why = await nameThing(address, name, "Marked");
     if (!why) await rereadRecord(body);
@@ -3522,14 +4153,22 @@
     return why;
   }
   /** Put something on the ground a little way ahead of the walker (CP1), through the one `add_construct` command. */
+  /** Stand back far enough to see a pad and its rocket whole, south-west of it. */
+  function viewPad() {
+    const L = shipsPack ? (takeoff.rocket(shipsPack.palette)?.flown.length_m ?? 50) : 50;
+    const back = 2.7 * L;
+    walk = { x: -0.8 * back, y: -0.6 * back, yaw: Math.atan2(0.6, 0.8), pitch: Math.atan2(0.62 * L, back) };
+    groundStage?.invalidate();
+  }
   function putHere() {
     if (!subject || !world || !site) return;
-    const d = localToDir(siteFrame(site.lat, site.lon), walk.x + PUT_AHEAD_M * Math.cos(walk.yaw), walk.y + PUT_AHEAD_M * Math.sin(walk.yaw), world.radius_m);
+    const craft = touched?.rest.at_m;
+    const ahead = putAhead(walk, craft ? { x: craft[0], y: craft[1], reach_m: landerReach } : null);
+    const d = localToDir(siteFrame(site.lat, site.lon), walk.x + ahead * Math.cos(walk.yaw), walk.y + ahead * Math.sin(walk.yaw), world.radius_m);
     // To about a decimetre: what a person would read and type.
     const deg = (rad: number) => Math.round((rad * 180e6) / Math.PI) / 1e6;
     ctx?.putOnGround?.({ world: subject.address, lat_deg: deg(Math.asin(Math.max(-1, Math.min(1, d[2])))), lon_deg: deg(Math.atan2(d[1], d[0])) });
   }
-  const PUT_AHEAD_M = 60;
   /** Put something at the spot chosen on the map, before going down to it: a pad there is what the landing comes down on. */
   const putAtSite = () => void (subject && site && ctx?.putOnGround?.({ world: subject.address, lat_deg: site.lat, lon_deg: site.lon }));
   /** Go there on the ground: the one "go to this place" command (the way down's ground arrival), standing at eye height, no descent. */
@@ -3637,9 +4276,11 @@
     </div>
     {#if heldPlacesHere.length}
       <label class="lander">Here on this day
-        <select value="" onchange={(e) => { const p = heldPlacesHere.find((x) => x.id === e.currentTarget.value); if (p) pickHeld(p); e.currentTarget.value = ""; }} data-held-here>
+        <select value="" onchange={(e) => { const p = heldPlacesHere.find((x) => x.id === e.currentTarget.value); if (p) void visitHeld(p); e.currentTarget.value = ""; }} data-held-here>
           <option value="" disabled>{heldPlacesHere.length} from the packs…</option>
-          {#each heldPlacesHere as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+          {#each heldList(heldPlacesHere) as g (g.site)}
+            {#if g.site}<optgroup label={g.site}>{#each g.places as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</optgroup>{:else}{#each g.places as p (p.id)}<option value={p.id}>{p.name}</option>{/each}{/if}
+          {/each}
         </select>
       </label>
     {/if}
@@ -3671,12 +4312,11 @@
       <h4>{site.label || "This spot"} <span class="quiet">{fmtLat(site.lat)}, {fmtLon(site.lon)}</span></h4>
       {#if choosing}
         {#if watching}
-          <p class="quiet" data-lander-shown>Lander: {typeof show?.lander === "string" ? (LANDER_WORDS[show.lander as keyof typeof LANDER_WORDS] ?? show.lander) : typeof show?.lander.name === "string" ? show.lander.name : "the party's ship"}</p>
+          <p class="quiet" data-lander-shown>Lander: {typeof show?.lander === "object" && typeof show.lander.name === "string" ? show.lander.name : "the party's ship"}</p>
         {:else}
         <label class="lander">Lander
           <select bind:value={landerPick} onchange={() => (landerChosen = true)} data-lander>
             {#if partyHere}<option value="party">{partyHere.name} (the party's ship)</option>{/if}
-            {#each STOCK_LANDERS as id (id)}<option value={id}>{LANDER_WORDS[id]}</option>{/each}
             {#each flown as d (d.id)}<option value="design:{d.id}">{d.name ?? d.id}</option>{/each}
           </select>
         </label>
@@ -3719,7 +4359,7 @@
   </p>
 {/snippet}
 
-<section class="surface" class:framed bind:this={host} data-surface data-shot={phase === "flying" ? shotOn.id : undefined} data-film-now={filmNow} data-then={then ? dateKey : undefined} data-star-rate={starLive ? starRate : undefined} data-then-read={then ? kFor : undefined} data-then-sea={then ? then.sea_left : undefined} data-then-k={then_k ? Math.round(then_k) : undefined} data-place={site ? `${site.lat},${site.lon},${Math.round(headingNow)}` : undefined} data-dam-water={Object.values(damsKept).map((d) => d.water ?? "held").join() || undefined} data-dams={Object.keys(damsKept).length || undefined} data-land-whole={pictureWhole ? "whole" : "part"} data-watching={watching || undefined} data-phase={phase} data-look={look} data-cloud-from={cloudPatch ? "orbit" : skyHere?.deck ? "site" : undefined} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined} data-built={builtShown || undefined} data-built-at={builtAt || undefined} data-built-lit={builtLitShown || undefined} data-deck={deckHere?.deck.name}>
+<section class="surface" class:framed bind:this={host} data-surface data-true-sky={siteStars ? (skyWhole ? "whole" : "filling") : undefined} data-face={faceShown || undefined} data-shot={phase === "flying" ? shotOn.id : takeoff.flying ? takeoff.shot.id : undefined} data-film-now={filmNow ?? ascentNow} data-rocket={takeoff.standing ? (takeoff.flying ? "leaving" : takeoff.gone ? "gone" : takeoff.plan ? "ready" : "standing") : undefined} data-rocket-drawn={takeoff.drawn ? "yes" : undefined} data-then={then ? dateKey : undefined} data-star-rate={starLive ? starRate : undefined} data-then-read={then ? kFor : undefined} data-then-sea={then ? then.sea_left : undefined} data-then-k={then_k ? Math.round(then_k) : undefined} data-place={site ? `${site.lat},${site.lon},${Math.round(headingNow)}` : undefined} data-dam-water={Object.values(damsKept).map((d) => d.water ?? "held").join() || undefined} data-ruts={drawnWorks.filter((w) => w.ruts_m !== undefined).length || undefined} data-dams={Object.keys(damsKept).length || undefined} data-land-whole={pictureWhole ? "whole" : "part"} data-watching={watching || undefined} data-phase={phase} data-look={look} data-cloud-from={cloudPatch ? "orbit" : skyHere?.deck ? "site" : undefined} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined} data-built={builtShown || undefined} data-built-at={builtAt || undefined} data-built-lit={builtLitShown || undefined} data-deck={deckHere?.deck.name}>
   <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>
@@ -3751,6 +4391,12 @@
           {@const p = toMap(l.lat_deg, l.lon_deg)}
           <button class="pin" class:remarkable={l.remarkable.length > 0} style:left="{p.x}%" style:top="{p.y}%" title="{l.name ?? l.original_name}: {l.kind}" onclick={(e) => (e.stopPropagation(), pickLandmark(l))} data-landmark={l.id}></button>
         {/each}
+        {#each places as l (l.id)}
+          {@const p = toMap(l.lat_deg, l.lon_deg)}
+          {@const secret = secretPlaces.has(`${subject.address}/feature:${l.id}`)}
+          {@const says = `${poiWords(l)}${secret ? ", only you know of it" : ""}`}
+          <button class="pin placed" class:secret style:left="{p.x}%" style:top="{p.y}%" title={says} aria-label={says} onclick={(e) => (e.stopPropagation(), pickPlace(l))} data-placed={l.id}></button>
+        {/each}
         {#each madeHere as g (g.id)}
           {@const p = toMap(g.lat_deg, g.lon_deg)}
           <button class="pin made" style:left="{p.x}%" style:top="{p.y}%" title="{g.name}: {g.kind}" aria-label="{g.name}: {g.kind}" onclick={(e) => (e.stopPropagation(), pickHeld(g, g.size_m / 2 + 25))} data-made-ground={g.id}></button>
@@ -3765,7 +4411,7 @@
   {/if}
   {#if tiles}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="stage" bind:this={groundEl} class:hidden={!grounded} style:background={screenGlass > 0 ? SHIP_SCREEN.rim : undefined} style:right={framed ? `${cardRoom}px` : undefined} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={groundDown} onpointerup={groundUp} onkeydown={lampKey} onwheel={hoverWheel} data-ground>
+    <div class="stage" bind:this={groundEl} class:hidden={!grounded} style:background={screenGlass > 0 ? SHIP_SCREEN.rim : undefined} style:right={framed ? `${cardRoom}px` : undefined} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={groundDown} onpointerup={groundUp} onkeydown={groundKey} onkeyup={(e) => e.key === " " && (braking = false)} onwheel={hoverWheel} data-ground>
       <!-- The picture and what is drawn on it, bent together by the ship's screen's glass. Nothing in it is pressed on the way down. -->
       <div class="tube" class:crt={screenGlass > 0} use:curvedGlass={{ strength: screenGlass }}>
       <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
@@ -3798,18 +4444,19 @@
             {#if below > 1}<span data-cave-inside>in a cave, {say(below, "length", undefined, { sig: 2 }).text} below the ground</span>{:else if caveLine}<span data-cave-opening>{caveLine}</span>{/if}{/if}
           {#if el("scale")}<span>{fmtM(fromSite)} from it</span>
           <span>horizon {fmtM(horizon)}</span>{/if}
-          {#if el("outside") && world}<span data-hud-el="outside">outside {world.pressure_bar > 0 ? `${sayNumber(world.pressure_bar, 2)} bar` : "no air"}{world.t_k > 0 ? `, ${say(world.t_k, "temperature").text}` : ""}{outsideHere ? `, ${outsideHere.says.charAt(0).toLowerCase()}${outsideHere.says.slice(1)}` : ""}{weatherHere && weatherHere.now.falling !== "none" && (skyHere?.falls || !weatherHere.now.falls) ? `, ${fallingName(weatherHere.now.falling, weatherHere.now.falling_of).toLowerCase()}` : ""}</span>
+          {#if el("outside") && world}<span data-hud-el="outside">outside {world.pressure_bar > 0 ? `${sayNumber(world.pressure_bar, 2)} bar` : "no air"}{outsideK > 0 ? `, ${say(outsideK, "temperature").text}` : ""}{outsideHere ? `, ${outsideHere.says.charAt(0).toLowerCase()}${outsideHere.says.slice(1)}` : ""}{weatherHere && weatherHere.now.falling !== "none" && (skyHere?.falls || !weatherHere.now.falls) ? `, ${fallingName(weatherHere.now.falling, weatherHere.now.falling_of).toLowerCase()}` : ""}</span>
             {#if seaNow}<span data-sea>waves {seaNow.wave_m.toFixed(1)} m every {Math.round(seaNow.period_s)} s · tide {seaNow.tide_m >= 0 ? "+" : ""}{seaNow.tide_m.toFixed(2)} m</span>{/if}{/if}
           {#if el("names")}{#each nearMarks as m (m.l.id)}<span class="quiet" data-hud-el="names">{m.l.name ?? m.l.original_name} {fmtM(m.d)} at {Math.round(m.brg)}°</span>{/each}{/if}
           {#if lowered && using === "gpu"}<span class="lowered" role="status" data-quality-lowered>{lowered} To keep them, set Quality in Performance to Full.</span>{/if}
         </div>
       {/if}
       {#if phase === "down" && !mapOpen}
+        {#if toolsOut && isHollowTool(tool)}<HollowLines caves={caveLines} drawn={hollowsDrawn} at={inPicture} {w} {h} eye={eyeNow} heading={walk.yaw} pitch={walk.pitch} />{/if}
         {#each toolsOut ? toolPoints : [] as p, i (i)}{@const at = inPicture(p.x, p.y)}{#if at && (toolLine || i === toolPoints.length - 1)}<span class="peg" style:transform="translate({at[0]}px, {at[1]}px)" data-ground-peg></span>{/if}{/each}
         {#if spotNow && spotAt && !toolsOut}
           <span class="peg" style:transform="translate({spotAt[0]}px, {spotAt[1]}px)" data-spot-peg></span>
           <div class="spot-at" use:opensFrom={() => document.querySelector("[data-spot-peg]")} style:left="{Math.max(8, Math.min(spotAt[0] + 12, w - 316))}px" style:top={spotAt[1] < h / 2 ? `${Math.max(8, spotAt[1] + 12)}px` : undefined} style:bottom={spotAt[1] < h / 2 ? undefined : `${Math.max(8, h - spotAt[1] + 12)}px`}>
-            <GroundSpot says={spotNow} work={spotWork} busy={worksBusy} refused={worksRefused} onnatural={passOff} onaway={() => void toAllOfIt(() => null)} onclose={() => (spot = null)} dam={spotWork ? (ownDams[spotWork.id] ?? null) : null} storm={damStorm} places={placeNames} rain_now={damRain} onstorm={(v) => (damStorm = v)} />
+            <GroundSpot says={spotNow} work={spotWork} busy={worksBusy} refused={worksRefused} onnatural={passOff} onaway={() => void toAllOfIt(() => null)} onclose={() => (spot = null)} dam={spotWork ? (ownDams[spotWork.id] ?? null) : null} storm={damStorm} places={placeNames} rain_now={damRain} onstorm={(v) => (damStorm = v)} cave_m={spotCave ? groundAt(spotCave.x, spotCave.y).z - spotCave.floor_m : null} oninside={() => spotCave && goInside(spotCave)} />
           </div>
         {/if}
       {/if}
@@ -3817,8 +4464,11 @@
         <!-- The map on the ground opens in the picture's place, beside the card (as the World level's planet map does). -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="map-layer" onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
-          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} places={[...places, ...heldPlacesHere, ...madeHere]} {mayMark} onMark={markPlace} rockHere={() => rockBeside()?.d ?? null} onNameRock={nameRock} onKeep={mayMark ? keepScan : undefined} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
+          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} places={[...places, ...heldPins(heldPlacesHere), ...madeHere]} {mayMark} onMark={markPlace} rockHere={() => rockBeside()?.d ?? null} onNameRock={nameRock} onKeep={mayMark ? keepScan : undefined} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
         </div>
+      {/if}
+      {#if faceShown && facePack && !watching && (phase === "flying" || phase === "down") && el("landing")}
+        <button class="feels" onclick={openFace} title="Open the rules that give your ship this face" data-face-why={faceShown}>{facePack.expressions[faceShown]?.label ?? "Calm"}<span>Why this face?</span></button>
       {/if}
       {#if phase === "flying" && plan}
         {#if el("landing")}
@@ -3830,7 +4480,7 @@
           </div>
         {/if}
         {#if !watching}
-          <div class="walk film" data-film-bar>
+          <div class="walk film" data-film-bar data-chart-overlay>
             <div class="views" role="group" aria-label="Seen from">
               {#each FILM_CHOICES as c (c.id)}<button aria-pressed={filmPick === c.id} class:on-air={filmPick === "film" && c.id === (shotOn.screen ? "screen" : shotOn.camera)} title={c.says} onclick={() => (filmPick = c.id)} data-film-view={c.id}>{c.label}</button>{/each}
             </div>
@@ -3840,16 +4490,34 @@
             <button onclick={skip} data-skip>Skip to the ground</button>
           </div>
         {/if}
+      {:else if takeoff.flying || rocketsOut}
+        {#if el("landing") && takeoff.now}
+          <div class="log" data-ascent-log>
+            <p class="clock">T{takeoff.t_s < 0 ? "-" : "+"}{fmtT(Math.abs(takeoff.t_s))} {#if takeoff.flying}· {fmtM(takeoff.now.altitude_m)} · {say(takeoff.now.speed_m_s, "speed").text} · {fmtM(takeoff.now.downrange_km * 1000)} downrange{/if}</p>
+            {#each takeoff.events.slice(-1) as e (e.t_s + e.kind)}<p>T{e.t_s < 0 ? "-" : "+"}{fmtT(Math.abs(e.t_s))} {e.text}</p>{/each}
+          </div>
+        {/if}
+        {#if !watching}<div class="walk film"><TakeoffPanel {takeoff} packs={ctx!.session.stack().base} palette={shipsPack?.palette ?? null} onstand={viewPad} onchange={() => groundStage?.invalidate()} onclose={() => (rocketsOut = false)} /></div>{/if}
       {:else if watching}
         <p class="walk quiet" data-following>Following the game master on the ground{drone ? " (drone)" : ""}.</p>
       {:else}
-        <div class="walk" data-walk-pad>
-          {#if toolsOut && mayShape}<GroundTools bind:tool bind:wide={toolWide} bind:high={() => (tool === "dam" ? damHigh : toolHigh), (v) => (tool === "dam" ? (damHigh = v) : (toolHigh = v))} bind:name={toolName} points={toolPoints.length} says={worksRefused || draftSays} busy={worksBusy} ready={!!draftShape} onkeep={() => void keepWork()} onclear={() => (toolPoints = [])} onclose={openTools} />{/if}
-          {#if phase === "down" && restWords && el("landing")}<p class="touchdown" data-touchdown={restNow?.level}>{restWords}</p>{/if}
+        <div class="walk" data-walk-pad data-chart-overlay>
+          {#if toolsOut && mayShape}<GroundTools bind:tool bind:wide={() => (isHollowTool(tool) ? hollowSizes[tool].wide_m : toolWide), (v) => (isHollowTool(tool) ? (hollowSizes[tool].wide_m = v) : (toolWide = v))} bind:high={() => (isHollowTool(tool) ? hollowSizes[tool].high_m : tool === "dam" ? damHigh : toolHigh), (v) => (isHollowTool(tool) ? (hollowSizes[tool].high_m = v) : tool === "dam" ? (damHigh = v) : (toolHigh = v))} bind:deep={() => (isHollowTool(tool) ? hollowSizes[tool].deep_m : 0), (v) => isHollowTool(tool) && (hollowSizes[tool].deep_m = v)} bind:name={toolName} points={toolPoints.length} says={worksRefused || draftSays} busy={worksBusy} ready={!!draftShape} onkeep={() => void keepWork()} bind:made_for={() => toolFor ?? guessFor, (v) => (toolFor = v)} things={forThings} onclear={() => ((toolPoints = []), (toolFor = null))} onclose={openTools} />{/if}
+          {#if below > 1 && mayShape}<button onclick={comeOut} data-out-of-cave>Back up to the ground</button>{/if}
+          {#if phase === "down" && restWords && el("landing") && !wheel}<p class="touchdown" data-touchdown={restNow?.level}>{restWords}</p>{/if}
+          {#if phase === "down" && scarWords && el("landing") && (!scarKept || works.some((w) => w.groundwork === scarKept))}<p class="touchdown" data-landing-mark={scarKept ? "kept" : "shown"}>{scarWords}</p>{/if}
+          {#if driveSays}<p class="touchdown" aria-live={wheel ? "off" : "polite"} data-driving={wheel ? "on" : "off"}>{driveSays}</p>{/if}
           <button onpointerdown={() => press("ArrowLeft", true)} onpointerup={() => press("ArrowLeft", false)} onpointerleave={() => press("ArrowLeft", false)} aria-label="Turn left">◀</button>
           <button onpointerdown={() => press("ArrowUp", true)} onpointerup={() => press("ArrowUp", false)} onpointerleave={() => press("ArrowUp", false)} aria-label="Walk forward" data-walk-forward>▲</button>
           <button onpointerdown={() => press("ArrowDown", true)} onpointerup={() => press("ArrowDown", false)} onpointerleave={() => press("ArrowDown", false)} aria-label="Walk back">▼</button>
           <button onpointerdown={() => press("ArrowRight", true)} onpointerup={() => press("ArrowRight", false)} onpointerleave={() => press("ArrowRight", false)} aria-label="Turn right">▶</button>
+          {#if wheel}
+            <button onpointerdown={() => (braking = true)} onpointerup={() => (braking = false)} onpointerleave={() => (braking = false)} title="Brake (space)" data-drive-brake>Brake</button>
+            <label title="See it as the driver does"><input type="checkbox" bind:checked={seat} data-drive-seat /> From the seat</label>
+            <label title="The vehicle's own lamps, lit once the sun is down"><input type="checkbox" bind:checked={lamps} data-lamps /> Lamps</label>
+            <button onclick={() => void climbOut()} title="Leave it here (Escape)" data-drive-out>Get out</button>
+          {:else}
+          {#if aboard}<button onclick={() => void climbAboard()} disabled={driveBusy} title="Take the wheel: the arrow keys drive it" data-drive>Drive {aboard.name}</button>{/if}
           <label><input type="checkbox" bind:checked={drone} data-drone /> Drone</label>
           <!-- With the tools in hand only the walk stays beside them, so they cover less of the ground being shaped. -->
           {#if !(toolsOut && mayShape)}
@@ -3857,9 +4525,11 @@
             <label title="Your own hand lamp, white light that shows the ground's own colours (L)"><input type="checkbox" bind:checked={carry} data-carry-lamp /> My lamp</label>
             {#if ctx?.session.setLight && lightParts["hand-lamp"]}<button onclick={setLampDown} title="Leave a lamp here, shining all round; it stays in the campaign's record" data-set-lamp>Set a lamp down</button>{/if}
             {#if mayMark && ctx?.putOnGround}<button onclick={putHere} title="Put a base, a pad, a ship or wrecks on the ground a little way ahead" data-put-here>Put something here</button>{/if}
+            {#if mayMark}<button onclick={() => (rocketsOut = true)} title="Stand a rocket on a launch pad here and watch it leave" data-rockets-open>Launch a rocket</button>{/if}
             {#if mayShape}<button onclick={openTools} aria-pressed={toolsOut} title="Dig, raise, level, cut or bank the ground here" data-shape-ground>Shape the ground</button>{/if}
             <button onclick={() => (mapOpen = !mapOpen)} aria-pressed={mapOpen} data-map-open>Map</button>
             <button onclick={takeOff} data-take-off>Take off</button>
+          {/if}
           {/if}
         </div>
       {/if}
@@ -4030,6 +4700,15 @@
     padding: 0;
     cursor: pointer;
   }
+  /* Placed, not found: a square, as a made place is on the ground's own map. */
+  .pin.placed {
+    border-radius: 0;
+    background: var(--sse-accent);
+  }
+  .pin.placed.secret {
+    background: var(--sse-ground);
+    border-color: var(--sse-accent);
+  }
   .pin.made {
     border-radius: 0;
     background: var(--sse-accent);
@@ -4152,6 +4831,27 @@
   }
   .map-layer :global([data-surface-map]) {
     pointer-events: auto;
+  }
+  .feels {
+    position: absolute;
+    left: 50%;
+    top: 8px;
+    transform: translateX(-50%);
+    display: grid;
+    min-height: 44px;
+    padding: 4px 16px;
+    border: var(--sse-line) solid var(--sse-ink);
+    background: color-mix(in srgb, var(--sse-ground) 80%, transparent);
+    color: var(--sse-ink);
+    font-family: var(--sse-font-display);
+    font-size: 1.2em;
+    line-height: 1.15;
+    cursor: pointer;
+  }
+  .feels span {
+    font-family: var(--sse-font-body, inherit);
+    font-size: 0.65em;
+    text-decoration: underline;
   }
   .log {
     position: absolute;

@@ -202,6 +202,7 @@ fn from_system(
             })
             .collect(),
         structures: vec![],
+        system_names: Default::default(),
     };
     one_ephemeris(&mut sys, &w.facts, system, Some(seed));
     if !docks.is_empty() {

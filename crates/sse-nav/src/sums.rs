@@ -210,7 +210,15 @@ pub struct DesignRules {
     pub cargo: CargoRule,
     pub radiator: RadiatorRule,
     #[serde(default)]
+    pub tanks: crate::skins::TankRule,
+    #[serde(default)]
     pub drive_heat: Vec<DriveHeat>,
+    /// How a ship breaks up (DS1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub breakup: Option<crate::breakup::Rules>,
+    /// How long a burn makes a drive a sustained one (VS4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub long_burn: Option<crate::endurance::LongBurnRule>,
 }
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct CrewRule {
@@ -403,7 +411,7 @@ pub fn ship_sums(s: &Ship, i: &SumsIn) -> Needs {
             }
         }
     }
-    if let Some(j) = s.jump.as_ref().map(|j| j.tank_t).filter(|t| *t > 0.0) {
+    if let Some(j) = s.ftl.as_ref().map(|j| j.tank_t).filter(|t| *t > 0.0) {
         match i.stores.get("hydrogen").filter(|p| !p.is_empty()) {
             Some(parts) => {
                 for p in parts {

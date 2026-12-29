@@ -28,6 +28,14 @@ pub const FAMILIES: &[&str] = &[
     "ocean",
     "interior",
     "surface",
+    // Craters, chances and volcanoes on the ground (RB6 surface).
+    "crater",
+    "chance",
+    "landform",
+    "cave",
+    "volcano",
+    "plate",
+    "ice",
     "light",
     "dynamo",
     "magnetic",
@@ -86,6 +94,12 @@ pub const FAMILIES: &[&str] = &[
     "stellar-engine",
     // What megastructures do to light, heat and weight (MG1).
     "built",
+    // What a ship's jet and feet do to open ground (LB1).
+    "blast",
+    // Where a star is and how it goes round its galaxy (VS3).
+    "starpath",
+    // A wheeled vehicle on any world's ground (GV2).
+    "drive",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries

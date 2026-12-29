@@ -8,7 +8,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, LatheGe
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { formOf, formPieces } from "./part-form.ts";
 import { roomPieces } from "./room-pieces.ts";
-import { solidPieces } from "./solid-pieces.ts";
+import { solidPieces, standingShape } from "./solid-pieces.ts";
 import { isEnvelope, leanOf, roomAt, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, type Surface } from "./ship-mesh.ts";
 
@@ -280,7 +280,7 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
   };
   if (s.look === "room" || s.solids) {
     // The same pieces the ground draws, this part by itself, about its own middle.
-    const all = s.solids ? solidPieces({ key: q.key, shape: s, x0: -L / 2, y: 0, z: 0, engine: q.part.kind === "engine" }, "crew", q.part.name) : roomPieces({ ...roomAt(q), x0: -L / 2, y: 0, z: 0 }, [], "crew", q.part.name);
+    const all = s.solids ? solidPieces({ key: q.key, shape: standingShape(q), x0: -L / 2, y: 0, z: 0, engine: q.part.kind === "engine" }, "crew", q.part.name) : roomPieces({ ...roomAt(q), x0: -L / 2, y: 0, z: 0 }, [], "crew", q.part.name);
     const own: Finish = q.part.kind === "shield" ? "shield" : q.part.kind === "tank" ? "tanks" : "hull";
     for (const [tone, finish] of [[undefined, own], ["trim", q.part.kind === "engine" ? "drive" : "spine"], ["dark", "window"], ["glass", "window"], ["light", own], ["soil", s.roof === "rock" ? "rock" : own]] as const) {
       const m = Object.values(shipMesh({ pieces: all.filter((p) => p.tone === tone) }, { segments: seg, panel_m: 1 }).surfaces)[0];
@@ -429,8 +429,8 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
     add(ribs, "dark");
     return out;
   }
-  if (s.look === "outline") {
-    // Drawn as its outline says, whatever kind of part it is (a round tank, a drive that is a ball).
+  if (s.look === "outline" || s.look === "wheel") {
+    // Drawn as its outline says, whatever kind of part it is (a round tank, a drive that is a ball, a wheel, which is no leg).
     const prof = s.profile && s.profile.length > 1 ? s.profile : ([[0, 1], [1, 1]] as [number, number][]);
     add(lathe([V2(0, -L / 2), ...prof.map(([a, r]) => V2(r * R, -L / 2 + a * L)), V2(0, L / 2)], seg), q.part.kind === "tank" ? "tanks" : "hull");
     return out;
@@ -677,7 +677,9 @@ export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}
   const formed = form !== null;
   const flat = formed ? form.flat === true : !q.part.shape.solids && (q.part.kind === "solar" || q.part.kind === "radiator" || q.part.kind === "dish" || q.part.kind === "wing" || (q.part.kind === "shell" && q.part.shape.hint === "panel"));
   // A many-sided body (an octagonal probe bus) is drawn with that many sides round.
-  const pieces = local(q, (!formed && q.part.shape.hint !== "truss" && q.part.shape.sides) || seg, o.cut === true);
+  const drawn = local(q, (!formed && q.part.shape.hint !== "truss" && q.part.shape.sides) || seg, o.cut === true);
+  // Makers with no use for light cut no windows; a part drawn as solids, or in its own form, keeps the piece, dark.
+  const pieces = !q.built.unlit ? drawn : formed || q.part.shape.solids ? drawn.map((p) => (p.finish === "window" ? { ...p, finish: "dark" as const } : p)) : drawn.filter((p) => p.finish !== "window" || (p.geometry.dispose(), false));
   // A turned part (at a port, flipped, on a turned carrier): its own axes, as columns, set on the shape about its centre.
   const m = q.m && !q.m.every((v, i) => v === [1, 0, 0, 0, 1, 0, 0, 0, 1][i]) ? q.m : null;
   const turn = m ? new Matrix4().set(m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, 0, 0, 0, 1) : null;

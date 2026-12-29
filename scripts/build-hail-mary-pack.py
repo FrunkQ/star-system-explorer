@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "hail-mary" / "pack.json"
 CARDS = OUT.parent / "postcards.json"  # made by scripts/build-hail-mary-postcards.mjs
 NS = "fan.hail-mary"
-VERSION = "0.2.0"
+VERSION = "0.2.3"
 
 G = 6.6743e-11
 G0 = 9.80665
@@ -72,6 +72,18 @@ def star(sid, name, host, mass, radius, teff, lum, src, extra=None):
 def age(gyr):
     """The system's age, told by its first star: without one the kernel cannot age its worlds, and draws none."""
     return {"system.age_gyr": val(gyr, "Gyr", "mamajek2008", "the star's activity and spin, table 13")}
+
+
+def seen(ra_deg, dec_deg, parallax_mas, creep_east, creep_north, km_s, note):
+    """Where the star is measured to be (J2000, from the Sun) and how it moves: its place among the stars."""
+    return {
+        "system.sky.right_ascension": real(ra_deg, "deg", "gaia-wikipedia", "J2000"),
+        "system.sky.declination": real(dec_deg, "deg", "gaia-wikipedia", "J2000"),
+        "system.sky.parallax": real(parallax_mas, "mas", "gaia-wikipedia", note),
+        "system.sky.creep_east": real(creep_east, "mas/yr", "gaia-wikipedia", "proper motion in right ascension, the true angle on the sky"),
+        "system.sky.creep_north": real(creep_north, "mas/yr", "gaia-wikipedia", "proper motion in declination"),
+        "system.sky.receding": real(km_s, "km/s", "gaia-wikipedia", "speed along the line of sight; less than nothing is toward the Sun"),
+    }
 
 
 def air(shares, src_note):
@@ -127,6 +139,9 @@ SOURCES = [
     {"id": "mamajek2008", "status": "read", "doi": "10.1086/591785",
      "text": "Mamajek, E. E. and Hillenbrand, L. A. 2008, ApJ 687, 1264: ages of nearby stars from their activity "
              "and spin; the two ages here are in table 13."},
+    {"id": "gaia-wikipedia", "status": "read",
+     "text": "Gaia as quoted by Wikipedia (its pages on Tau Ceti and 40 Eridani, read 27 Dec 2026): each star's direction, "
+             "parallax, proper motion and radial velocity."},
     {"id": "bond2017", "status": "unread", "doi": "10.3847/1538-4357/aa8a63",
      "text": "Bond, H. E. et al. 2017, ApJ 848, 16: the white dwarf 40 Eridani B and its orbit with C."},
 ]
@@ -176,7 +191,8 @@ def tau_ceti():
                  "was once claimed (Tau Ceti e), with the three other claimed worlds, the belt of debris that ALMA has "
                  "pictured, and one ice giant of ours at the belt's inner edge.",
         "bodies": [
-            star("tau-ceti", "Tau Ceti", None, 0.783, 0.793, 5344, 0.488, "teixeira2009", age(5.8)),
+            star("tau-ceti", "Tau Ceti", None, 0.783, 0.793, 5344, 0.488, "teixeira2009", age(5.8) | seen(
+                26.0170, -15.9375, 273.8097, -1721.728, 854.963, -16.68, "give or take 0.17; 11.91 light years")),
             rock("tau-ceti-g", "Tau Ceti g", "tau-ceti", 1.75, 0.133, 0.06, "feng2017", "", {
                 "body.rotation_period": ours(20.00 * DAY, "s", "one face always to the star, as tides leave a world this close"),
                 "body.obliquity": ours(0.0, "deg", "tides stand it upright"),
@@ -223,7 +239,7 @@ def tau_ceti():
         "regions": [{"id": "debris-disc", "name": "Debris disc", "host": "tau-ceti", "inner_m": 6.2 * AU, "outer_m": 52.0 * AU,
                      "src": "macgregor2016", "grade": "measured",
                      "note": "6.2 to 52 au; the inner edge could be anywhere from 1.6 to 16 au. Some ten times the Kuiper belt's dust"}],
-        "sources": [s for s in SOURCES if s["id"] in ("weir2021", "pack-choice", "feng2017", "teixeira2009", "mamajek2008", "macgregor2016")],
+        "sources": [s for s in SOURCES if s["id"] in ("weir2021", "pack-choice", "feng2017", "teixeira2009", "mamajek2008", "gaia-wikipedia", "macgregor2016")],
     }
 
 
@@ -240,7 +256,8 @@ def eridani():
                  "was once claimed. A heavy world under thick hot ammonia, dark at the ground. Threeworld, where this star's Astrophage goes "
                  "to breed, is the book's; the second and fourth planets are ours.",
         "bodies": [
-            star("40-eridani-a", "40 Eridani A", None, 0.78, 0.812, 5072, 0.457, "ma2018", age(5.6)),
+            star("40-eridani-a", "40 Eridani A", None, 0.78, 0.812, 5072, 0.457, "ma2018", age(5.6) | seen(
+                63.8180, -7.6529, 199.6080, -2240.085, -3421.809, -42.47, "give or take 0.12; 16.34 light years")),
             {"id": "erid", "name": "Erid", "kind": "planet", "host": "40-eridani-a", "values": {
                 "body.mass": real(float(f"{ERID_KG:.4g}"), "kg", "ma2018", "8.47 Earth masses"),
                 "body.radius": ours(round(ERID_M, -3), "m", "the size that gives the book's gravity, a little over twice Earth's, at this mass"),
@@ -290,7 +307,7 @@ def eridani():
             }),
         ],
         "regions": [],
-        "sources": [s for s in SOURCES if s["id"] in ("weir2021", "pack-choice", "ma2018", "bond2017", "mamajek2008")],
+        "sources": [s for s in SOURCES if s["id"] in ("weir2021", "pack-choice", "ma2018", "bond2017", "mamajek2008", "gaia-wikipedia")],
     }
 
 
@@ -368,6 +385,20 @@ def spin_drive(pid, name, length, radius, thrust, mass_t, credit, profile, push=
 CREDIT = "Project Hail Mary (Andy Weir); figures as marked"
 
 
+def groups():
+    """Ships put in orbit together, each under its own name: `height_km` up, `east_m` metres ahead along the orbit."""
+    def up(design, name, ahead_m):
+        return {"design": f"{NS}.{design}", "name": name, "height_km": 1500, "east_m": ahead_m, "north_m": 0}
+    return [
+        {"id": f"{NS}.meeting", "name": "The two ships, met",
+         "about": "The Hail Mary and the Blip-A in the same orbit, 1,500 km up",
+         "things": [up("hail-mary", "Hail Mary", 0), up("blip-a", "Blip-A", 5000)]},
+        {"id": f"{NS}.beetles", "name": "The Hail Mary and her four beetles",
+         "about": "John, Paul, George and Ringo strung out ahead of her, 1,500 km up",
+         "things": [up("hail-mary", "Hail Mary", 0), *(up("beetle", n, 4000 * (i + 1)) for i, n in enumerate(["John", "Paul", "George", "Ringo"]))]},
+    ]
+
+
 def ratio(dist_ly, g):
     """Mass at the start over mass at the end for constant push to halfway and back again on an exhaust of light, with
     the ship's own years: the relativistic rocket (Forward 1995), as the kernel's `sse-nav/voyage.rs` flies it."""
@@ -393,7 +424,8 @@ HM_THRUST = (HM_DRY_T + HM_FUEL_T) * 1000 * 1.5 * G0
 BA_ROD, BA_HUB, BA_HUB_R, BA_TALL, BA_DRIVE = 300.0, 45.0, 6.0, 40.0, 7.0
 BA_GANGWAY = 9.0  # clear space between the two ships when docked
 HM_RPM = 3.45  # one g in her laboratory, 75 m out
-PAIR_RPM, PAIR_R = 2.95, 103.0
+CREW_OUT = 75.6  # from the middle of her fuel hulls to her crew's stack, let out
+SIDE_GAP = 45.0  # the tube between their two doors when the two turn side by side
 BA_DRY_T = 3250.0
 BA_FUEL_T = BA_DRY_T * (BA_RATIO - 1)
 BA_TANK_R = 5.7  # each of the six fuel spindles
@@ -458,6 +490,8 @@ def hail_mary():
     put("hub", "node-4", "joint", "behind")
     for i, c in enumerate(("port2", "port4")):
         put(f"side-{i + 1}", "habitat-2m", "hub", "port", point=c, length_m=1.6, radius_m=0.9)
+    # The door the tube comes to while she turns: it faces along the line she turns about.
+    put("side-lock", "docking-port", "side-1", "front")
     put("bunks", "habitat-4m", "hub", "behind", length_m=5.4, radius_m=1.3)
     put("band", "hull-section", "bunks", "behind", length_m=0.5, radius_m=1.35, paint="foil-gold")
     put("stores", "habitat-4m", "band", "behind", length_m=4.4, radius_m=1.2)
@@ -487,7 +521,7 @@ def hail_mary():
             {"id": "across", "name": "Swung across them", "mounts": apart, "poses": across,
              "to": [{"state": "turning", "s": 1800}, {"state": "let-out", "s": 600}]},
             {"id": "turning", "name": "Turning for weight", "mounts": apart, "poses": across,
-             "spin": {"rpm": HM_RPM, "radius_m": 75}, "to": [{"state": "across", "s": 1800}]},
+             "spin": {"rpm": HM_RPM, "axis": [0, 1, 0], "radius_m": 75}, "to": [{"state": "across", "s": 1800}]},
         ],
         "year": 2030, "fit_out": {"crew": 3},
     }
@@ -516,6 +550,11 @@ def blip_a():
         # Racks of rods, fanned between the plates and clear of the hub.
         for i in range(8):
             put(f"rods-{side}-{i + 1}", "rod-rack", "hub", "hull", along=round(0.5 + (0.12 if i % 2 else -0.12), 2), clock_deg=(up + 9 * (i - 3.5)) % 360, out_m=4.0, length_m=round(BA_ROD * (1 - 0.05 * abs(i - 3.5)), 1), radius_m=round(0.05 * (BA_TALL - BA_HUB_R - 6) / 10, 3), paint=brass if i % 2 else gold, sym="rods")
+    # A landing on the outer rods of one rack, which reach less far there than amidships, as far from the Blip-A's middle as the Hail Mary's crew is from hers, with a
+    # door that faces along the line it turns about: the far end of the tube.
+    rack = BA_ROD * (1 - 0.05 * 0.5)
+    put("landing", "node-4", "rods-top-4", "hull", along=round(0.5 - (CREW_OUT + 0.12 * BA_HUB) / rack, 4), clock_deg=2, out_m=21.4)
+    put("landing-lock", "docking-port", "landing", "port", point="port1")
     return {
         "format": "sse.design/1", "id": f"{NS}.blip-a", "name": "Blip-A", "class": "ship",
         "about": "What the Hail Mary's radar called the other ship, and the name stuck. Racks of xenonite "
@@ -533,27 +572,73 @@ def blip_a():
     }
 
 
+# What a line between two ships can be made of, beside the built-in fibres (the card that joins ships lists it). The
+# book says xenonite is extremely strong and gives no figure (BOOK-FIGURES.md), so the figure is ours: 100 GPa at
+# 2,000 kg/m3.
+XENONITE = [{"id": f"{NS}.xenonite", "name": "Xenonite line", "level": 6, "family": "material", "part": "structure",
+             "sets": {"strength_for_weight": 5.0e7}, "mark": "fiction", "src": "pack choice",
+             "note": "Xenonite is the Eridians' wonder material in the book, which says only that it is extremely strong. The figure is ours: 100 GPa at 2,000 kg/m3."}]
+
+
 def docked():
-    """The two ships made fast: the Hail Mary lies along the Blip-A's hub on a short gangway, as the film shows them, and
-    her crew's stack goes out on its cables so that both turn together."""
-    hm, ba = hail_mary(), blip_a()
-    mine = hm["made"]["build"]["parts"]
-    theirs = [{**p, "key": f"blip-{p['key']}", **({"on": f"blip-{p['on']}"} if "on" in p else {}), **({"sym": f"blip-{p['sym']}"} if "sym" in p else {})}
-              for p in ba["made"]["build"]["parts"]]
+    """The two ships made fast: the Hail Mary lies along the Blip-A's hub on a short gangway."""
+    mine, theirs = hail_mary()["made"]["build"]["parts"], alongside()
     theirs[0] |= {"on": "body", "place": "hull", "along": 0.2, "clock_deg": 90, "out_m": BA_GANGWAY, "flip": True}
     gangway = {"key": "gangway", "part": "strut-plate", "on": "body", "place": "hull", "along": 0.7, "clock_deg": 90, "length_m": 2.4,
                "radius_m": round(0.2 * (BA_GANGWAY + 0.6) / 8, 3), "paint": "#8F6B34"}
-    # The Blip-A's parts are each marked unlit, so docked only the Hail Mary's own lights show.
-    states = [s for s in json.loads(json.dumps(hm["states"]))]
-    states[0]["name"] = "Docked"
-    states[3] |= {"name": "Turning together", "spin": {"rpm": PAIR_RPM, "radius_m": PAIR_R}}
     return {
         "format": "sse.design/1", "id": f"{NS}.docked-pair", "name": "Hail Mary and Blip-A, docked", "class": "ship",
-        "about": "Two crews of one, a gangway between, and a great deal of arithmetic on the walls. With the Hail Mary's stack let "
-                 "out on its cables, both ships turn together, so the laboratory feels Earth's weight. The Blip-A outweighs her "
-                 "twenty times over, so they turn about a point inside its hub.",
+        "about": "Two crews of one, a gangway between, and a great deal of arithmetic on the walls. To turn for weight they let go "
+                 "and stand off: see the two side by side.",
         "made": {"build": {"format": "sse.build/1", "name": "Hail Mary and Blip-A", "fuels": ["astrophage"], "crew": 2, "parts": [*mine, gangway, *theirs]}},
-        "states": states, "year": 2030, "fit_out": {"crew": 2},
+        "year": 2030, "fit_out": {"crew": 2},
+    }
+
+
+def alongside():
+    """The Blip-A's parts under names of their own, for a design that holds both ships. Its hub comes first, clipped to nothing."""
+    return [{**p, "key": f"blip-{p['key']}", **({"on": f"blip-{p['on']}"} if "on" in p else {}), **({"sym": f"blip-{p['sym']}"} if "sym" in p else {})}
+            for p in blip_a()["made"]["build"]["parts"]]
+
+
+def side_by_side():
+    """The two turning as the film has them (Alex's two clips, 27 Dec 2026): side by side on one line like two wheels on an
+    axle, each about its own middle and at one rate, so neither pulls on the other. The Hail Mary's crew is let out on her
+    cables; the tube runs from there straight across, along the same direction as the axle, to the Blip-A's rods."""
+    hm = hail_mary()
+    mine, theirs = hm["made"]["build"]["parts"], alongside()
+    # The Hail Mary's weight is nearly all in her fuel hulls, so the Blip-A's hub stands level with their middle. It is
+    # clipped to one of them, which lies off her own line: the clock and the distance bring the hub back onto the axle.
+    y0, z0 = 5.6 * math.sin(math.radians(120)), 5.6 * math.cos(math.radians(120))
+    # Her door stands 3.8 m off her own line, and its 34.7 m off its own.
+    away = 3.8 + SIDE_GAP + 34.7
+    theirs[0] |= {"on": "tank-2", "place": "hull", "along": 0.5, "clock_deg": round(math.degrees(math.atan2(away - y0, -z0)), 3),
+                  "out_m": round(math.hypot(away - y0, z0) - HM_R - BA_HUB_R, 2), "flip": True}
+    # Its racks lie along the axle, one of them towards her.
+    for p in theirs[1:]:
+        if p.get("on") == "blip-hub" and p.get("place") == "hull":
+            p["clock_deg"] = (p.get("clock_deg", 0) + 90) % 360
+        elif p["key"] == "blip-landing":
+            # Swung across her cables, the crew's stack stands 1.7 m to one side of the line: the landing meets it there.
+            p["clock_deg"] += 90 - 4.2
+        elif p["key"] == "blip-landing-lock":
+            p["point"] = "port2"
+    tube = {"key": "tube", "part": "hull-section", "on": "side-lock", "place": "front", "length_m": SIDE_GAP, "radius_m": 1.1, "paint": "#8F6B34"}
+    turning = hm["states"][3]
+    out = {"mounts": turning["mounts"], "poses": turning["poses"], "spin": turning["spin"]}
+    return {
+        "format": "sse.design/1", "id": f"{NS}.side-by-side", "name": "Hail Mary and Blip-A, side by side", "class": "ship",
+        "about": "Two ships like two wheels on one axle. The Hail Mary lets her crew out on her cables and turns for weight, the "
+                 "Blip-A turns at her side at the same rate, and because neither moves past the other the tube between them can be "
+                 "joined again. Each turns about its own middle, so the tube carries people and no load.",
+        "made": {"build": {"format": "sse.build/1", "name": "Hail Mary and Blip-A, side by side", "fuels": ["astrophage"], "crew": 2, "parts": [*mine, tube, *theirs]}},
+        "states": [
+            {"id": "whole", "name": "Side by side", "mounts": {"tube": "released"}, "to": [{"state": "turning", "s": 3600}]},
+            {"id": "turning", "name": "Turning, the tube let go", **out, "mounts": {**out["mounts"], "tube": "released"},
+             "to": [{"state": "joined", "s": 600}, {"state": "whole", "s": 3600}]},
+            {"id": "joined", "name": "Turning together, joined", **out, "to": [{"state": "turning", "s": 600}]},
+        ],
+        "year": 2030, "fit_out": {"crew": 2},
     }
 
 
@@ -579,7 +664,7 @@ def beetle():
 def build():
     return {
         "format": "sse.pack/2", "id": "fan.hail-mary", "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1",
-        "requires": [{"id": "sse.base-sol", "range": "^0.1"}],
+        "requires": [{"id": "sse.base-sol", "range": "^0.1"}], "suggests": [{"id": "sse.space-centres", "range": "^0.1"}],
         "licence": "Unofficial fan pack: facts and figures about Project Hail Mary (the novel by Andy Weir), written in our "
                    "own words with a source beside each, for free use at the table. No text, art, plans, stills or logos are "
                    "copied. Not affiliated with or endorsed by any rights holder. Our own data: CC BY 4.0.",
@@ -617,16 +702,18 @@ def build():
                     "how": [
                         "Open the postcards: Hail Mary, in order. Each one can be opened, turned and changed.",
                         "Make a system, From your packs: Tau Ceti has Adrian, 40 Eridani has Erid and Threeworld.",
-                        "In the Shipyard, Example ships has the Hail Mary, the Blip-A, the two docked, and a beetle. Press a ship's states to see her split and turn.",
+                        "In the Shipyard, Example ships has the Hail Mary, the Blip-A, the two docked and side by side, and a beetle. Press a ship's states to see her split and turn.",
                         "On the Edit desk, right-click a world and Put a ship or station here: any of them goes into orbit. Put four beetles up and name them John, Paul, George and Ringo.",
-                        "Still to come, when SSE4 can do it truly: the flights between the stars, the meeting, the sampling and the parting, and Astrophage itself as building blocks.",
+                        "Still to come, when SSE4 can do it truly: the sampling, and Astrophage itself as building blocks.",
                     ],
                     "opens": {"screen": "postcards"},
                 },
                 "systems": {"tau_ceti": tau_ceti(), "40_eridani": eridani()},
                 "weather_blooms": BLOOMS,
+                "tech": {"advances": XENONITE},
                 "palette": {"parts": PARTS},
-                "designs": [hail_mary(), blip_a(), docked(), beetle()],
+                "designs": [hail_mary(), blip_a(), docked(), side_by_side(), beetle()],
+                "groups": groups(),
                 "postcard_sets": [json.loads(CARDS.read_text(encoding="utf-8"))] if CARDS.exists() else [],
             },
         },

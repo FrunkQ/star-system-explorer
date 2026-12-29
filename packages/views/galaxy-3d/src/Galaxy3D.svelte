@@ -10,7 +10,7 @@
 <script lang="ts">
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, TELESCOPE, besideHeavy, camAxes, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wayClouds, wayExposure, wayGasScale, wayLeast, wayMeter, wayPointers, targetLight, type WayFrame, type WayNamed, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WayStars } from "../../../renderer/src/index.ts";
+  import { AUTO_DIM_FLOOR, TELESCOPE, besideHeavy, camAxes, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, LONG_CLIP, GALAXY_CLOUDS, galaxyLightWords, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wayClouds, wayExposure, wayGasScale, wayLeast, wayMeter, wayPointers, targetLight, type WayFrame, type WayNamed, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WayStars } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
   import { adaptedKey, constant, discEdge, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, pictureFrame, pictureNow, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
@@ -232,7 +232,7 @@
       canvas,
       canvas2d,
       size: () => ({ width: w, height: h }),
-      pixelRatio: () => 1,
+      pixelRatio: "rest",
       backend: untrack(() => tier) === "canvas" ? "canvas2d" : "auto",
       rest: 0,
       // Its cost is the card's, which the work handed to it does not show: the governor learns the card's own time.
@@ -585,13 +585,16 @@
     const played = moving && moment !== null ? movedTo(moment) : null;
     // The meter reads the galaxy, not one as heavy beside it, which is shown at the same exposure and must not burn out.
     const metered_scale = hosts * besideEased(besideHeavy(played ? moving!.of.heavy_cd : heavyRest, hosts, across / (HEAVY_RD * chart.disc_kpc)));
-    const pixel_sr = (FOV / Math.max(1, fr.height)) ** 2;
+    const pixel_sr = (FOV / Math.max(1, fr.css_h)) ** 2;
     // Once the star flown to sets it, no shorter than the stars behind it are given on the system's own screen, which the
     // journey hands over to (`wayExposure`).
     const scale = Math.max(metered_scale, among_pc ? wayExposure(stars!, among_pc, pixel_sr) * Math.min(1, starlight.target / Math.max(1e-30, metered)) ** 2 : 0);
     // The gas and the smooth starlight fade as the star flown to shortens the exposure, but not to nothing: the system's own
     // screen gives the galaxy's band an exposure of its own, and black between the two read as the sky switched off.
     const smooth = among_pc ? Math.max(scale, wayGasScale(metered)) : scale;
+    // Among the stars a cluster is stars too, and no brighter on the picture than any other star may be: past that it is only
+    // glare, and stood as a ball.
+    const most = among_pc ? LONG_CLIP : undefined;
     if (among_pc && onway) {
       const pointers = named.length ? wayPointers(stars!, named, among_pc, wayView, Math.max(pixel_sr / scale, wayLeast(toPlace() * 1e3)), centre) : [];
       untrack(() => onway({ starlight: starlight.target / Math.max(1e-30, metered + starlight.stars + starlight.target), target: targetLight(stars!, among_pc, scale, pixel_sr), pointers }));
@@ -621,7 +624,7 @@
     const behind = Math.hypot(...from) > Math.hypot(...eye);
     return [...(composed && hidden.includes(SUBJECT) ? [] : [...(behind ? pulled : []), ...drawn.flatMap(({ of: x, share }) => {
       const close = x === c ? near : nearOf(x);
-      return [{ ...itsOf(x), gives: x.gives, dust: x.dust, order: dustOrder(its.eye, its.fw, chart.disc_kpc), origin: its.eye, turn, scale: smooth * (played ? moving!.of.host : 1), pixel_sr, alpha: share } as LightCloud, ...(close ? [{ ...close, turn, scale: smooth, pixel_sr, alpha: share }] : [])];
+      return [{ ...itsOf(x), gives: x.gives, dust: x.dust, order: dustOrder(its.eye, its.fw, chart.disc_kpc), origin: its.eye, turn, scale: smooth * (played ? moving!.of.host : 1), pixel_sr, alpha: share, most } as LightCloud, ...(close ? [{ ...close, turn, scale: smooth, pixel_sr, alpha: share, most }] : [])];
     }), ...(behind ? [] : pulled)]), ...(played && !composed ? played.map((g) => ({ ...g, times: 1 })) : lifted.filter((g) => !hidden.includes(g.kind))).map((g) => ({
       key: g.key, at: g.at, sigma: g.sigma, rgb: g.rgb, origin: [eye[0], eye[1], eye[2]] as Vec3, scale: scale * g.times, pixel_sr,
       shape: g.shape, ...("live" in g ? { live: g.live } : {}),

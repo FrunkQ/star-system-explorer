@@ -208,7 +208,7 @@
       canvas,
       canvas2d,
       size: () => ({ width: w, height: h }),
-      pixelRatio: () => 1,
+      pixelRatio: "rest",
       backend: untrack(() => tier) === "canvas" ? "canvas2d" : "auto",
       animate: turning,
       rest: 0,
@@ -379,7 +379,7 @@
     // dark, held at AUTO_DIM_FLOOR (two stops under); the web is far below the eye's limit, so it sits at the floor.
     const key = read > 0 ? Math.max(AUTO_DIM_FLOOR, adaptedKey(read) / adaptedKey(HUMAN_EYE.day_cd)) : 1;
     const scale = read > 0 ? (0.18 * key) / read : 1;
-    const pixel_sr = (FOV / Math.max(1, f.height)) ** 2;
+    const pixel_sr = (FOV / Math.max(1, f.css_h)) ** 2;
     const origin: Vec3 = [eye[0], eye[1], eye[2]];
     const fade = inner && aim ? { centre: [innerAt[0], innerAt[1], innerAt[2]] as Vec3, radius: inner.radius_mpc, inside: inner.alpha } : null;
     const l = lensed ?? c;
@@ -392,7 +392,7 @@
     const off = strands!.centre.map((c, i) => (c - centre[i]!) * shrink);
     const from = (p: Vec3): Vec3 => [p[0] - off[0]!, p[1] - off[1]!, p[2] - off[2]!];
     const origin = from(eye);
-    const pixel_sr = (FOV / Math.max(1, f.height)) ** 2;
+    const pixel_sr = (FOV / Math.max(1, f.css_h)) ** 2;
     const slab = { at: from(lookAt), toward: aim?.slice ?? fw, sigma: sliceDepth(strands!.extent) * shrink };
     const view = { eye: origin, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) };
     const fade = inner && aim ? { centre: from(innerAt), radius: inner.radius_mpc, inside: inner.alpha } : null;

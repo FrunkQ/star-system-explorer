@@ -63,6 +63,11 @@ OH08 = "Oh, S. H., Kim, W.-T., Lee, H. M. and Kim, J. 2008, ApJ 683, 94: physica
 LT76 = "Lynds, R. and Toomre, A. 1976, ApJ 209, 382: on the interpretation of ring galaxies, the binary ring system II Hz 4; a companion falling straight through a disc pulls its stars in for a moment, and their rebound is a ring that runs outwards. doi:10.1086/154730"
 ST10 = "Struck, C. 2010, MNRAS 403, 1516: applying the analytic theory of colliding ring galaxies; the impulse and epicyclic approximations. doi:10.1111/j.1365-2966.2009.16224.x"
 
+STE17 = "Stevens, A. R. H. et al. 2017, MNRAS 467, 2066: how to get cool in the heat, comparing analytic models of hot, cold and cooling gas in haloes and galaxies with EAGLE; gas that cools starts out turning as the hot gas does and loses about 60% of it on the way. doi:10.1093/mnras/stx243"
+DEF17 = "DeFelippis, D., Genel, S., Bryan, G. L. and Fall, S. M. 2017, ApJ 841, 16: the impact of galactic winds on the angular momentum of disk galaxies in the Illustris simulation; gas loses about 0.4 dex between the halo and the galaxy and gains about 0.2 dex in the wind fountain. doi:10.3847/1538-4357/aa6dfc"
+HOD16 = "Hodges-Kluck, E. J., Miller, M. J. and Bregman, J. N. 2016, ApJ 822, 21: the rotation of the hot gas around the Milky Way; it goes round at 183 ± 41 km/s where the disc goes at 240. doi:10.3847/0004-637X/822/1/21"
+PEZ16 = "Pezzulli, G. and Fraternali, F. 2016, MNRAS 455, 2308: accretion, radial flows and abundance gradients in spiral galaxies; gas that lands turning slower than the disc drives gas inwards. doi:10.1093/mnras/stv2397"
+ORE26 = "Oren, Y. et al. 2026, ApJ 999, 259: the cosmic baryon cycle in IllustrisTNG, flows of mass, energy, and metals; gas flowing into a galaxy holds 1.5 to 3 times the metals of the halo's gas as a whole. doi:10.3847/1538-4357/ae41bc"
 JIA15 = "Jiang, L., Cole, S., Sawala, T. and Frenk, C. S. 2015, MNRAS 448, 1674: orbital parameters of infalling satellite haloes in the hierarchical ΛCDM model; the radial share of the speed goes as exp(B x) − 1 and the speed as a Voigt profile, table 2. doi:10.1093/mnras/stv053"
 KEN98 = "Kennicutt, R. C. 1998, ApJ 498, 541: the global Schmidt law in star-forming galaxies; stars form as gas density to the power 1.4 ± 0.15. doi:10.1086/305588"
 BT08 = "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, 2nd edition, Princeton University Press: section 2.3, the pull and the escape speed of simple haloes. doi:10.1515/9781400828722"
@@ -922,6 +927,96 @@ atoms.append(atom(
     "In a flat rotation curve an exponential disc of scale length R_d has mean turning 2 R_d V per mass, and the share inside R = j/V is 1 − (1 + R/R_d) e^(−R/R_d). The inward dip of the curve is left out.",
     ex))
 
+ex = [dict(J=J, k=0.4, j=0.4 * J) for J in [9.0e25, 2.0e25]]
+atoms.append(atom(
+    "sse.galaxy.cooled_turning",
+    [("galaxy.mean_turning_per_mass", "J")],
+    [("galaxy.turning_per_mass", "j")],
+    [par("turning_kept_cooling", "k", 0.4, [0.2, 1.0], "share of its turning that hot gas keeps as it cools onto a disc (Stevens et al. 2017: it loses about 60%, much the same at every date they looked at)")],
+    [STE17, DEF17],
+    "j = 0.4 j_hot",
+    "How much of its turning hot gas keeps as it cools onto a disc",
+    "j = k * J",
+    {"J": {"kind": "galaxy.mean_turning_per_mass", "unit": "m2 s-1", "name": "how much each kilogram of the hot gas turns about the middle"},
+     "k": {"kind": "model.turning_kept_cooling", "unit": "1", "name": "share of its turning the gas keeps as it cools"}},
+    {"j": {"kind": "galaxy.turning_per_mass", "unit": "m2 s-1", "name": "how much each kilogram turns once it is in the disc"}},
+    {"text": "Stevens et al. 2017, MNRAS 467, 2066", "doi": "10.1093/mnras/stx243", "where": "section 4.1: the net loss while cooling, 55 to 64% from one date to another"},
+    "Hot gas round a galaxy is held up by its heat. As it cools it sinks, dragging on the hot gas it passes and swinging round to line up with the disc. By the time it lands it has handed on more than half of its turning, so the disc is smaller than the gas around it would suggest.",
+    "An average over galaxies like the Milky Way in the EAGLE simulations. Illustris finds much the same loss, 0.37 dex. Part of the loss is gas that came in at a slant swinging round into the disc's plane. The hot gas keeps what is lost.",
+    ex))
+
+ex = [dict(j=j, a=0.24, J=j / (1 - 0.24)) for j in [3.6e25, 1.0e25]]
+atoms.append(atom(
+    "sse.galaxy.lands_among",
+    [("galaxy.turning_per_mass", "j")],
+    [("galaxy.disc_turning_per_mass", "J")],
+    [par("hot_gas_lag", "a", 0.24, [0.0, 0.5], "how far the hot gas falls behind the disc under it, as a share of the disc's speed (Hodges-Kluck et al. 2016: 183 ± 41 km/s against 240, so 0.24 ± 0.17)")],
+    [HOD16, PEZ16],
+    "J = j / (1 − α), α = 1 − V_hot / V_disc = 0.24",
+    "Where in a disc its new gas comes down",
+    "J = j / (1 - a)",
+    {"j": {"kind": "galaxy.turning_per_mass", "unit": "m2 s-1", "name": "how much each kilogram of the landing gas turns"},
+     "a": {"kind": "model.hot_gas_lag", "unit": "1", "name": "how far the hot gas falls behind the disc, as a share of the disc's speed"}},
+    {"J": {"kind": "galaxy.disc_turning_per_mass", "unit": "m2 s-1", "name": "how much each kilogram of the disc turns where that gas lands"}},
+    {"text": "Hodges-Kluck, Miller and Bregman 2016, ApJ 822, 21", "doi": "10.3847/0004-637X/822/1/21", "where": "section 4: the best-fit speed of the hot halo, with the Sun's circle at 240 km/s"},
+    "The hot gas round a galaxy is partly held up by its own heat, so it goes round more slowly than the disc beneath. When some of it cools and drops, it comes down among gas and stars that are overtaking it.",
+    "Pezzulli and Fraternali 2016 define α = 1 − V_acc/V_disc for a flat rotation curve. It is measured for the Milky Way alone, with a wide error; the same value is taken for every disc at every date.",
+    ex))
+
+def drags(j, J, A, S, R):
+    return (1 - j / J) * A * R / S
+
+GYR_ = 1.0e9 * 3.15576e7
+ex = [dict(j=0.76 * J, J=J, A=A / PER_PC2 / GYR_, S=S / PER_PC2, R=R * KPC) for J, A, S, R in [(5.0e25, 2.0, 10.0, 8.0), (2.0e25, 5.0, 30.0, 3.0)]]
+ex = [dict(e, u=drags(e["j"], e["J"], e["A"], e["S"], e["R"])) for e in ex]
+atoms.append(atom(
+    "sse.galaxy.inward_flow",
+    [("galaxy.turning_per_mass", "j"), ("galaxy.disc_turning_per_mass", "J"), ("galaxy.landing_rate", "A"), ("galaxy.gas_surface_density", "S"), ("galaxy.radius", "R")],
+    [("galaxy.inward_speed", "u")],
+    [],
+    [PEZ16],
+    "u = α R Σ̇ / Σ, α = 1 − j / J",
+    "How fast slow new gas drags a disc's gas inwards",
+    "u = (1 - j / J) * A * R / S",
+    {"j": {"kind": "galaxy.turning_per_mass", "unit": "m2 s-1", "name": "how much each kilogram of the landing gas turns"},
+     "J": {"kind": "galaxy.disc_turning_per_mass", "unit": "m2 s-1", "name": "how much each kilogram of the disc turns where it lands"},
+     "A": {"kind": "galaxy.landing_rate", "unit": "kg m-2 s-1", "name": "gas landing on each square metre each second"},
+     "S": {"kind": "galaxy.gas_surface_density", "unit": "kg m-2", "name": "gas already on each square metre"},
+     "R": {"kind": "galaxy.radius", "unit": "m", "name": "distance from the galaxy's centre"}},
+    {"u": {"kind": "galaxy.inward_speed", "unit": "m s-1", "name": "speed at which the disc's gas moves in"}},
+    {"text": "Pezzulli and Fraternali 2016, MNRAS 455, 2308", "doi": "10.1093/mnras/stv2397", "where": "section 3.1, equations 11 and 20 to 22, for a flat rotation curve"},
+    "New gas joins a disc turning too slowly for the place it lands. Once it mixes in, the whole lot turns a little too slowly to stay, so it slides towards the middle until it fits again. It takes the metals it has gathered with it.",
+    "Angular momentum per mass R V is kept: gas of surface density Σ taking in Σ̇ that turns α less than it does must move in at u = α R Σ̇/Σ. It is about 1 km/s in a disc like the Milky Way's. The potential is taken as steady.",
+    ex))
+
+def enriched(M, z1, M1, z2, M2):
+    return max(z2, min(z1, z1 * (M / M1) ** (math.log(z2 / z1) / math.log(M2 / M1))))
+
+ex = [dict(M=M * MSUN, z1=3.0, M1=3.0e10 * MSUN, z2=1.5, M2=6.0e11 * MSUN) for M in [1.0e10, 1.0e11, 1.0e12]]
+ex = [dict(e, e=enriched(e["M"], e["z1"], e["M1"], e["z2"], e["M2"])) for e in ex]
+atoms.append(atom(
+    "sse.galaxy.inflow_enrichment",
+    [("galaxy.halo_mass", "M")],
+    [("galaxy.inflow_enrichment", "e")],
+    [par("enrichment_small", "z1", 3.0, [1.0, 4.0], "metals of gas flowing into a small halo's galaxy over the halo gas's (Oren et al. 2026: a peak of 3)"),
+     par("enrichment_small_mass", "M1", 3.0e10 * MSUN, [1.0e10 * MSUN, 1.0e11 * MSUN], "the halo mass where it peaks, kg (3e10 solar masses)"),
+     par("enrichment_big", "z2", 1.5, [1.0, 2.0], "the same for a big halo (Oren et al. 2026: about 1.5 at every date)"),
+     par("enrichment_big_mass", "M2", 6.0e11 * MSUN, [3.0e11 * MSUN, 1.0e12 * MSUN], "the halo mass from which it stays so, kg (6e11 solar masses)")],
+    [ORE26],
+    "ζ = 3 at 3 × 10¹⁰ M☉ falling to 1.5 at 6 × 10¹¹ M☉ and above",
+    "How much richer the gas a galaxy takes in is than its halo",
+    "e = max(z2, min(z1, z1 * (M / M1) ^ (ln(z2 / z1) / ln(M2 / M1))))",
+    {"M": {"kind": "galaxy.halo_mass", "unit": "kg", "name": "mass of the galaxy's halo, dark matter and all"},
+     "z1": {"kind": "model.enrichment_small", "unit": "1", "name": "metals over the halo gas's, for a small halo"},
+     "M1": {"kind": "model.enrichment_small_mass", "unit": "kg", "name": "that small halo's mass"},
+     "z2": {"kind": "model.enrichment_big", "unit": "1", "name": "metals over the halo gas's, for a big halo"},
+     "M2": {"kind": "model.enrichment_big_mass", "unit": "kg", "name": "that big halo's mass"}},
+    {"e": {"kind": "galaxy.inflow_enrichment", "unit": "1", "name": "metals in each kilogram flowing in, over those in each kilogram of the halo's gas"}},
+    {"text": "Oren et al. 2026, ApJ 999, 259", "doi": "10.3847/1538-4357/ae41bc", "where": "section 7.2 and figure 15, right panel"},
+    "Winds carry metals out of a galaxy into the great cloud of hot gas round it, where they thin out. They thin out less near the galaxy, and it is that nearer, richer gas that falls back in.",
+    "A straight line in the logarithms between the two values the paper gives in words; below the small mass, where the paper finds it dropping again, it is held. It is an average over galaxies in the IllustrisTNG simulation.",
+    ex))
+
 def stars_made(S, A, n, S0, b):
     return A * (S / PER_PC2) ** n * min(1.0, S / S0) ** b
 
@@ -1043,7 +1138,7 @@ atoms.append(atom(
 
 
 d = {"format": "sse.formulas/1", "family": "sse.galaxy",
-     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it and what arms a passing galaxy raises (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), what its turning is and does (AM1), and where its gas lands, makes stars and blows away, how companions fall in, and when a disc is steady (AM2). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it and what arms a passing galaxy raises (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), what its turning is and does (AM1), and how its gas cools, lands, makes stars and blows away, how companions fall in, and when a disc is steady (AM2). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
      "atoms": atoms}
 text = json.dumps(d, indent=1, ensure_ascii=False) + "\n"
 if "--check" in sys.argv:

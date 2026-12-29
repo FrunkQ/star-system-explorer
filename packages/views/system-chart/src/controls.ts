@@ -13,11 +13,11 @@ import { type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
 export const SYSTEM_CHART_CONTROLS: ViewControlsSpec = { styles: { chart: true, "3d": true, true: true, wireframe: true }, flat: true, scale: { readable: true, real: true }, hud: true, hudDraws: ["names", "scale", "orbits", "unsurveyed", "tracks", "flight", "why"], bands: { visible: true, infrared: true, ultraviolet: true, xray: true, radio: true, mag: true }, composite: { "3d": true, true: true, chart: "The flat chart paints its marks in one band: turn it to 3D or True for Composite" }, long: true, sky: true, steps: { visible: "full", infrared: "whole-body", ultraviolet: "whole-body", xray: "mapped", radio: "whole-body", mag: "mapped" } };
 
 /**
- * The same system in 3D on a player's screen (UF5): it draws the plain and the Wireframe frame, by the sizes and
- * distances the table knows, and never True, whose pictures are read from worlds a seat may not read.
+ * The same system in 3D on a player's screen (UF5): the plain and the Wireframe frame, by the sizes and distances the
+ * table knows. The part turns True on where its page has the system from its own kernel (PlayerSystem3D).
  */
 export const SEAT_SYSTEM_CONTROLS: ViewControlsSpec = {
-  styles: { chart: "The flat chart is its own part on a player's screen", "3d": true, true: "True is not drawn on players' screens yet", wireframe: true },
+  styles: { chart: "The flat chart is its own part on a player's screen", "3d": true, true: "True is not drawn on this screen", wireframe: true },
   scale: { readable: true, real: true },
   hud: true,
 };

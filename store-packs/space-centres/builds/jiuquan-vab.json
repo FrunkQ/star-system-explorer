@@ -1,0 +1,43 @@
+{
+ "format": "sse.assembly/1",
+ "id": "jiuquan-vab",
+ "name": "Vertical assembly building",
+ "about": "Every Chinese crew's rocket is stacked in here and rolls 1.5 km to the pad standing up.",
+ "sources": {
+  "cgtn-jiuquan": "CGTN, China's first satellite launch centre (2022; the 93 m assembly building): https://news.cgtn.com/news/2022-08-28/This-is-China-s-first-satellite-launch-center-1cRzMizUAbm/index.html"
+ },
+ "elements": [
+  {
+   "key": "hall",
+   "part": "works-assembly",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "length_m": 93.0,
+     "radius_m": 30.0,
+     "paint": "#DCDDD8",
+     "turn_deg": 90
+    }
+   ],
+   "src": "cgtn-jiuquan",
+   "mark": "estimated"
+  }
+ ],
+ "ways": [
+  {
+   "kind": "road",
+   "half_m": 10.0,
+   "points": [
+    [
+     0.0,
+     -30.0
+    ],
+    [
+     0.0,
+     -1460.0
+    ]
+   ],
+   "from": "1998-06-01"
+  }
+ ]
+}

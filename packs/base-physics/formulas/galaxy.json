@@ -1,7 +1,7 @@
 {
  "format": "sse.formulas/1",
  "family": "sse.galaxy",
- "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it and what arms a passing galaxy raises (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), what its turning is and does (AM1), and where its gas lands, makes stars and blows away, how companions fall in, and when a disc is steady (AM2). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+ "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it and what arms a passing galaxy raises (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), what its turning is and does (AM1), and how its gas cools, lands, makes stars and blows away, how companions fall in, and when a disc is steady (AM2). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
  "atoms": [
   {
    "id": "sse.galaxy.dust_depth",
@@ -3487,6 +3487,410 @@
       "j": 2e+26,
       "J": 5e+25,
       "u": 0.9969808363488774,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.cooled_turning",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.mean_turning_per_mass",
+     "letter": "J"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.turning_per_mass",
+     "letter": "j"
+    }
+   ],
+   "params": [
+    {
+     "param": "turning_kept_cooling",
+     "letter": "k",
+     "default": 0.4,
+     "range": [
+      0.2,
+      1.0
+     ],
+     "description": "share of its turning that hot gas keeps as it cools onto a disc (Stevens et al. 2017: it loses about 60%, much the same at every date they looked at)"
+    }
+   ],
+   "references": [
+    "Stevens, A. R. H. et al. 2017, MNRAS 467, 2066: how to get cool in the heat, comparing analytic models of hot, cold and cooling gas in haloes and galaxies with EAGLE; gas that cools starts out turning as the hot gas does and loses about 60% of it on the way. doi:10.1093/mnras/stx243",
+    "DeFelippis, D., Genel, S., Bryan, G. L. and Fall, S. M. 2017, ApJ 841, 16: the impact of galactic winds on the angular momentum of disk galaxies in the Illustris simulation; gas loses about 0.4 dex between the halo and the galaxy and gains about 0.2 dex in the wind fountain. doi:10.3847/1538-4357/aa6dfc"
+   ],
+   "shown": "j = 0.4 j_hot",
+   "equation": {
+    "name": "How much of its turning hot gas keeps as it cools onto a disc",
+    "formula": "j = k * J",
+    "inputs": {
+     "J": {
+      "kind": "galaxy.mean_turning_per_mass",
+      "unit": "m2 s-1",
+      "name": "how much each kilogram of the hot gas turns about the middle"
+     },
+     "k": {
+      "kind": "model.turning_kept_cooling",
+      "unit": "1",
+      "name": "share of its turning the gas keeps as it cools"
+     }
+    },
+    "outputs": {
+     "j": {
+      "kind": "galaxy.turning_per_mass",
+      "unit": "m2 s-1",
+      "name": "how much each kilogram turns once it is in the disc"
+     }
+    },
+    "source": {
+     "text": "Stevens et al. 2017, MNRAS 467, 2066",
+     "doi": "10.1093/mnras/stx243",
+     "where": "section 4.1: the net loss while cooling, 55 to 64% from one date to another"
+    },
+    "explain": {
+     "curious": "Hot gas round a galaxy is held up by its heat. As it cools it sinks, dragging on the hot gas it passes and swinging round to line up with the disc. By the time it lands it has handed on more than half of its turning, so the disc is smaller than the gas around it would suggest.",
+     "science": "An average over galaxies like the Milky Way in the EAGLE simulations. Illustris finds much the same loss, 0.37 dex. Part of the loss is gas that came in at a slant swinging round into the disc's plane. The hot gas keeps what is lost."
+    },
+    "examples": [
+     {
+      "J": 9e+25,
+      "k": 0.4,
+      "j": 3.6000000000000006e+25,
+      "tolerance": 1e-09
+     },
+     {
+      "J": 2e+25,
+      "k": 0.4,
+      "j": 8.000000000000001e+24,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.lands_among",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.turning_per_mass",
+     "letter": "j"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.disc_turning_per_mass",
+     "letter": "J"
+    }
+   ],
+   "params": [
+    {
+     "param": "hot_gas_lag",
+     "letter": "a",
+     "default": 0.24,
+     "range": [
+      0.0,
+      0.5
+     ],
+     "description": "how far the hot gas falls behind the disc under it, as a share of the disc's speed (Hodges-Kluck et al. 2016: 183 ± 41 km/s against 240, so 0.24 ± 0.17)"
+    }
+   ],
+   "references": [
+    "Hodges-Kluck, E. J., Miller, M. J. and Bregman, J. N. 2016, ApJ 822, 21: the rotation of the hot gas around the Milky Way; it goes round at 183 ± 41 km/s where the disc goes at 240. doi:10.3847/0004-637X/822/1/21",
+    "Pezzulli, G. and Fraternali, F. 2016, MNRAS 455, 2308: accretion, radial flows and abundance gradients in spiral galaxies; gas that lands turning slower than the disc drives gas inwards. doi:10.1093/mnras/stv2397"
+   ],
+   "shown": "J = j / (1 − α), α = 1 − V_hot / V_disc = 0.24",
+   "equation": {
+    "name": "Where in a disc its new gas comes down",
+    "formula": "J = j / (1 - a)",
+    "inputs": {
+     "j": {
+      "kind": "galaxy.turning_per_mass",
+      "unit": "m2 s-1",
+      "name": "how much each kilogram of the landing gas turns"
+     },
+     "a": {
+      "kind": "model.hot_gas_lag",
+      "unit": "1",
+      "name": "how far the hot gas falls behind the disc, as a share of the disc's speed"
+     }
+    },
+    "outputs": {
+     "J": {
+      "kind": "galaxy.disc_turning_per_mass",
+      "unit": "m2 s-1",
+      "name": "how much each kilogram of the disc turns where that gas lands"
+     }
+    },
+    "source": {
+     "text": "Hodges-Kluck, Miller and Bregman 2016, ApJ 822, 21",
+     "doi": "10.3847/0004-637X/822/1/21",
+     "where": "section 4: the best-fit speed of the hot halo, with the Sun's circle at 240 km/s"
+    },
+    "explain": {
+     "curious": "The hot gas round a galaxy is partly held up by its own heat, so it goes round more slowly than the disc beneath. When some of it cools and drops, it comes down among gas and stars that are overtaking it.",
+     "science": "Pezzulli and Fraternali 2016 define α = 1 − V_acc/V_disc for a flat rotation curve. It is measured for the Milky Way alone, with a wide error; the same value is taken for every disc at every date."
+    },
+    "examples": [
+     {
+      "j": 3.6e+25,
+      "a": 0.24,
+      "J": 4.736842105263158e+25,
+      "tolerance": 1e-09
+     },
+     {
+      "j": 1e+25,
+      "a": 0.24,
+      "J": 1.3157894736842106e+25,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.inward_flow",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.turning_per_mass",
+     "letter": "j"
+    },
+    {
+     "port": "galaxy.disc_turning_per_mass",
+     "letter": "J"
+    },
+    {
+     "port": "galaxy.landing_rate",
+     "letter": "A"
+    },
+    {
+     "port": "galaxy.gas_surface_density",
+     "letter": "S"
+    },
+    {
+     "port": "galaxy.radius",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.inward_speed",
+     "letter": "u"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Pezzulli, G. and Fraternali, F. 2016, MNRAS 455, 2308: accretion, radial flows and abundance gradients in spiral galaxies; gas that lands turning slower than the disc drives gas inwards. doi:10.1093/mnras/stv2397"
+   ],
+   "shown": "u = α R Σ̇ / Σ, α = 1 − j / J",
+   "equation": {
+    "name": "How fast slow new gas drags a disc's gas inwards",
+    "formula": "u = (1 - j / J) * A * R / S",
+    "inputs": {
+     "j": {
+      "kind": "galaxy.turning_per_mass",
+      "unit": "m2 s-1",
+      "name": "how much each kilogram of the landing gas turns"
+     },
+     "J": {
+      "kind": "galaxy.disc_turning_per_mass",
+      "unit": "m2 s-1",
+      "name": "how much each kilogram of the disc turns where it lands"
+     },
+     "A": {
+      "kind": "galaxy.landing_rate",
+      "unit": "kg m-2 s-1",
+      "name": "gas landing on each square metre each second"
+     },
+     "S": {
+      "kind": "galaxy.gas_surface_density",
+      "unit": "kg m-2",
+      "name": "gas already on each square metre"
+     },
+     "R": {
+      "kind": "galaxy.radius",
+      "unit": "m",
+      "name": "distance from the galaxy's centre"
+     }
+    },
+    "outputs": {
+     "u": {
+      "kind": "galaxy.inward_speed",
+      "unit": "m s-1",
+      "name": "speed at which the disc's gas moves in"
+     }
+    },
+    "source": {
+     "text": "Pezzulli and Fraternali 2016, MNRAS 455, 2308",
+     "doi": "10.1093/mnras/stv2397",
+     "where": "section 3.1, equations 11 and 20 to 22, for a flat rotation curve"
+    },
+    "explain": {
+     "curious": "New gas joins a disc turning too slowly for the place it lands. Once it mixes in, the whole lot turns a little too slowly to stay, so it slides towards the middle until it fits again. It takes the metals it has gathered with it.",
+     "science": "Angular momentum per mass R V is kept: gas of surface density Σ taking in Σ̇ that turns α less than it does must move in at u = α R Σ̇/Σ. It is about 1 km/s in a disc like the Milky Way's. The potential is taken as steady."
+    },
+    "examples": [
+     {
+      "j": 3.8e+25,
+      "J": 5e+25,
+      "A": 3.03473804200846e-14,
+      "S": 4788.452461724309,
+      "R": 2.4685420651930937e+20,
+      "u": 375.472213125423,
+      "tolerance": 1e-09
+     },
+     {
+      "j": 1.52e+25,
+      "J": 2e+25,
+      "A": 7.586845105021149e-14,
+      "S": 14365.357385172925,
+      "R": 9.257032744474101e+19,
+      "u": 117.33506660169469,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.inflow_enrichment",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.halo_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.inflow_enrichment",
+     "letter": "e"
+    }
+   ],
+   "params": [
+    {
+     "param": "enrichment_small",
+     "letter": "z1",
+     "default": 3.0,
+     "range": [
+      1.0,
+      4.0
+     ],
+     "description": "metals of gas flowing into a small halo's galaxy over the halo gas's (Oren et al. 2026: a peak of 3)"
+    },
+    {
+     "param": "enrichment_small_mass",
+     "letter": "M1",
+     "default": 5.96522961e+40,
+     "range": [
+      1.98840987e+40,
+      1.98840987e+41
+     ],
+     "description": "the halo mass where it peaks, kg (3e10 solar masses)"
+    },
+    {
+     "param": "enrichment_big",
+     "letter": "z2",
+     "default": 1.5,
+     "range": [
+      1.0,
+      2.0
+     ],
+     "description": "the same for a big halo (Oren et al. 2026: about 1.5 at every date)"
+    },
+    {
+     "param": "enrichment_big_mass",
+     "letter": "M2",
+     "default": 1.193045922e+42,
+     "range": [
+      5.96522961e+41,
+      1.98840987e+42
+     ],
+     "description": "the halo mass from which it stays so, kg (6e11 solar masses)"
+    }
+   ],
+   "references": [
+    "Oren, Y. et al. 2026, ApJ 999, 259: the cosmic baryon cycle in IllustrisTNG, flows of mass, energy, and metals; gas flowing into a galaxy holds 1.5 to 3 times the metals of the halo's gas as a whole. doi:10.3847/1538-4357/ae41bc"
+   ],
+   "shown": "ζ = 3 at 3 × 10¹⁰ M☉ falling to 1.5 at 6 × 10¹¹ M☉ and above",
+   "equation": {
+    "name": "How much richer the gas a galaxy takes in is than its halo",
+    "formula": "e = max(z2, min(z1, z1 * (M / M1) ^ (ln(z2 / z1) / ln(M2 / M1))))",
+    "inputs": {
+     "M": {
+      "kind": "galaxy.halo_mass",
+      "unit": "kg",
+      "name": "mass of the galaxy's halo, dark matter and all"
+     },
+     "z1": {
+      "kind": "model.enrichment_small",
+      "unit": "1",
+      "name": "metals over the halo gas's, for a small halo"
+     },
+     "M1": {
+      "kind": "model.enrichment_small_mass",
+      "unit": "kg",
+      "name": "that small halo's mass"
+     },
+     "z2": {
+      "kind": "model.enrichment_big",
+      "unit": "1",
+      "name": "metals over the halo gas's, for a big halo"
+     },
+     "M2": {
+      "kind": "model.enrichment_big_mass",
+      "unit": "kg",
+      "name": "that big halo's mass"
+     }
+    },
+    "outputs": {
+     "e": {
+      "kind": "galaxy.inflow_enrichment",
+      "unit": "1",
+      "name": "metals in each kilogram flowing in, over those in each kilogram of the halo's gas"
+     }
+    },
+    "source": {
+     "text": "Oren et al. 2026, ApJ 999, 259",
+     "doi": "10.3847/1538-4357/ae41bc",
+     "where": "section 7.2 and figure 15, right panel"
+    },
+    "explain": {
+     "curious": "Winds carry metals out of a galaxy into the great cloud of hot gas round it, where they thin out. They thin out less near the galaxy, and it is that nearer, richer gas that falls back in.",
+     "science": "A straight line in the logarithms between the two values the paper gives in words; below the small mass, where the paper finds it dropping again, it is held. It is an average over galaxies in the IllustrisTNG simulation."
+    },
+    "examples": [
+     {
+      "M": 1.98840987e+40,
+      "z1": 3.0,
+      "M1": 5.96522961e+40,
+      "z2": 1.5,
+      "M2": 1.193045922e+42,
+      "e": 3.0,
+      "tolerance": 1e-09
+     },
+     {
+      "M": 1.98840987e+41,
+      "z1": 3.0,
+      "M1": 5.96522961e+40,
+      "z2": 1.5,
+      "M2": 1.193045922e+42,
+      "e": 2.2705888712761197,
+      "tolerance": 1e-09
+     },
+     {
+      "M": 1.98840987e+42,
+      "z1": 3.0,
+      "M1": 5.96522961e+40,
+      "z2": 1.5,
+      "M2": 1.193045922e+42,
+      "e": 1.5,
       "tolerance": 1e-09
      }
     ]

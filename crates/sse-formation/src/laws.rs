@@ -86,6 +86,8 @@ laws!(
     isolation_mass: 1 = held("sse.growth.pebble_isolation_mass"),
     pebble_capture: 2 = held("sse.growth.pebble_capture"),
     pebble_flux: 1 = held("sse.growth.pebble_flux"),
+    air_floor: 1 = held("sse.growth.air_floor_temperature"),
+    pebble_survival: 1 = held("sse.growth.pebble_survival"),
     core_envelope: 2 = held("sse.growth.core_envelope"),
     contraction_time: 1 = held("sse.growth.contraction_time"),
     gap: 3 = held("sse.growth.gas_gap"),

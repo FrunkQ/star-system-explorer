@@ -1,0 +1,23 @@
+{
+ "construct": "kapustin-yar-lc86-1",
+ "name": "Pad 86/1",
+ "about": "26 launches toward orbit from here by late 2026, most of them Kosmos 63S1.",
+ "gcat": "kapustin-yar-lc86-1",
+ "pieces": [
+  {
+   "from_s": -1107129600,
+   "to_s": -1010966400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 48.5688,
+    "lon_deg": 46.2948
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m"
+  }
+ ],
+ "events": []
+}

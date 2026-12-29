@@ -4,7 +4,7 @@
 //! final descent where it must. The answer says whether parachutes work in
 //! this air or engines must do it all, and gives a timed sequence of events.
 //!
-//! Planar equations of motion over a spherical world (no lift), integrated by
+//! Planar equations of motion over a spherical world, integrated by
 //! RK4 at a fixed step (deterministic). Heating: Sutton and Graves 1971,
 //! q = k √(ρ / r_n) v³ (NASA TR R-376, https://ntrs.nasa.gov/citations/19720003329).
 //! Drag: D = ½ ρ v² C_d A. Terminal speed under a canopy √(2 m g / (ρ C_d A)).
@@ -16,6 +16,8 @@ use crate::G0;
 
 /// Guidance time constant for the powered descent, s.
 const GUIDE_TAU_S: f64 = 2.0;
+/// How quickly a craft that steers by rolling flattens its path, s.
+const LEVEL_TAU_S: f64 = 8.0;
 /// Share of the spare thrust (thrust less weight) the braking profile plans
 /// to use, keeping the rest for steering and errors.
 const BRAKE_SHARE: f64 = 0.8;
@@ -78,6 +80,12 @@ pub struct Lander {
     /// Bank angle, degrees (0 is full lift up).
     #[serde(default)]
     pub bank_deg: f64,
+    /// It steers by rolling (Apollo, the Shuttle, MSL and Starship do): its
+    /// lift is turned up, aside or down to fly level where the air first
+    /// bears it, in place of the fixed `bank_deg`, and its engines wait for
+    /// the height its stop really needs, down its own slope. Off: a fixed bank.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub steered: bool,
     /// Mass dropped when the engines light under a parachute or after
     /// entry: heat shield and back shell.
     #[serde(default)]
@@ -86,6 +94,55 @@ pub struct Lander {
     /// in place of base first on its tail: how it is drawn.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub belly_down: bool,
+    /// It falls belly first and turns onto its tail as its engines light, as
+    /// Starship does. Absent: it keeps one face to the wind all the way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flip: Option<Flip>,
+    /// Engines of its own it changes over to for the last stretch, high up
+    /// its sides, so the ground below is not blasted. Absent: it lands on the
+    /// engines at its tail. The descent sums do not read it yet: they fly the
+    /// main engines all the way down. The mark they leave does (`HighEngines::burning`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sets_down_on: Option<HighEngines>,
+}
+/// A ring of landing engines standing out round a craft, all pushing it up.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct HighEngines {
+    /// The height it changes over at, m.
+    pub from_m: f64,
+    pub n: u32,
+    /// Each one's push, N.
+    pub thrust_n: f64,
+    /// Their mouths' height over its feet, and how far out they stand from its
+    /// middle line, m.
+    pub up_m: f64,
+    pub out_m: f64,
+    /// Each mouth's radius, m.
+    pub mouth_m: f64,
+}
+impl HighEngines {
+    /// The last of the way down as these engines fly it: below the height
+    /// they take over at they push as the flight does, but no harder than
+    /// they can (LB1; the flight itself is still the main engines').
+    pub fn burning(&self, closing: &[crate::blast::Moment]) -> Vec<crate::blast::Moment> {
+        let most = f64::from(self.n) * self.thrust_n;
+        closing
+            .iter()
+            .filter(|c| c.height_m < self.from_m)
+            .map(|c| crate::blast::Moment {
+                thrust_n: c.thrust_n.min(most),
+                ..*c
+            })
+            .collect()
+    }
+}
+/// The turn from belly to tail, and what the air has to push on after it.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Flip {
+    /// How long the turn takes, s.
+    pub s: f64,
+    pub area_m2: f64,
+    pub cd: f64,
 }
 fn heat() -> f64 {
     500.0
@@ -316,7 +373,14 @@ pub struct Descent {
     pub outcome: DescentOutcome,
     pub events: Vec<DescentEvent>,
     pub telemetry: Vec<Telemetry>,
+    /// The last [`CLOSING_M`] of the way down, step by step, for what the jet
+    /// does to the ground (LB1); never sent.
+    #[serde(skip)]
+    pub closing: Vec<crate::blast::Moment>,
 }
+
+/// Height above the ground from which a descent's steps are kept, m.
+const CLOSING_M: f64 = 300.0;
 
 /// How a craft answers rough air (`nav.descent.ride`; fudge register, FL-ride).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -432,6 +496,16 @@ pub fn ride(
 /// has done most of the braking.
 pub fn descend(s: &DescentSettings, w: &World, v: &Lander, entry: &EntryState) -> Descent {
     fly(s, w, v, entry, false)
+}
+
+/// The last of a way down whose braking is already done: on its engines from the first step, no entry weighed against it.
+pub(crate) fn on_engines(
+    s: &DescentSettings,
+    w: &World,
+    v: &Lander,
+    entry: &EntryState,
+) -> Descent {
+    fly(s, w, v, entry, true)
 }
 
 /// How good a descent's ending is, best first: landed, then a hard landing,
@@ -573,6 +647,17 @@ fn air_finishes(speed: f64, z: f64, rho: f64, rho0: f64, cd_a: f64, mass: f64, g
     left <= steady
 }
 
+/// The upward lift, as a share of the drag, that brings a craft to level flight
+/// and keeps it there (`sse.flight.level_lift`), flattening the path in
+/// [`LEVEL_TAU_S`]. The craft rolls to give it, as far as its own lift goes.
+fn level_lift(speed: f64, gamma: f64, r: f64, g: f64, drag: f64) -> f64 {
+    let [share] = crate::sums::run(
+        "sse.flight.level_lift",
+        &[speed, gamma, r, g, drag, LEVEL_TAU_S],
+    );
+    share
+}
+
 /// Fly one descent. `from_orbit`: the engines may light at the entry interface,
 /// not only once the air has done most of the braking.
 fn fly(
@@ -612,6 +697,7 @@ fn fly(
         ),
     }];
     let mut tel = vec![];
+    let mut closing = vec![];
     let mut peak_g: f64 = 0.0;
     let mut peak_q: f64 = 0.0;
     let mut load = 0.0;
@@ -620,11 +706,14 @@ fn fly(
     let mut said_peak_heat = false;
     let mut last_q = 0.0;
     let ground = w.ground_m;
-    let (cd_a_body, rn) = (v.cd * v.area_m2, v.nose_radius_m.max(0.01));
+    let (cd_a_belly, rn) = (v.cd * v.area_m2, v.nose_radius_m.max(0.01));
+    // On its engines a craft that has turned onto its tail meets the air with that.
+    let cd_a_tail = v.flip.as_ref().map_or(cd_a_belly, |f| f.cd * f.area_m2);
     for _ in 0..s.max_steps {
         let (rho, a_snd) = (w.air)(h.max(ground));
         let mach = speed / a_snd.max(1e-6);
         let qdyn = 0.5 * rho * speed * speed;
+        let cd_a_body = if burning { cd_a_tail } else { cd_a_belly };
         // Parachute.
         if let Some(c) = &v.chute {
             if !chute_open
@@ -677,7 +766,9 @@ fn fly(
             }
             if fuel > 0.0 && !burning {
                 let spare = BRAKE_SHARE * (a_max - g);
-                let stop = stopping_distance(speed, spare, drag_now) * s.burn_margin;
+                let drag_lit = 0.5 * rho * speed * speed * cd_a_tail / mass;
+                let braked = if v.flip.is_some() { drag_lit } else { drag_now };
+                let stop = stopping_distance(speed, spare, braked) * s.burn_margin;
                 // In air, wait for the aerodynamic braking to peak, and for
                 // the parachute when there is one (unless the ground is close).
                 // The backstop for a parachute that has not opened yet uses
@@ -692,7 +783,15 @@ fn fly(
                 let waits = chuted
                     || (!from_orbit
                         && air_finishes(speed, z, rho, rho_ground, cd_a, mass, w.gravity_m_s2));
-                let due = if waits { z <= stop_v } else { z <= stop };
+                // A steered craft waits for the height its stop takes down its
+                // own slope, and what it falls while the guidance takes hold;
+                // the others take the whole length of the stop as height.
+                let (slope, lead) = if v.steered {
+                    (down / speed.max(1.0), down * GUIDE_TAU_S)
+                } else {
+                    (1.0, 0.0)
+                };
+                let due = z <= lead + if waits { stop_v } else { stop * slope };
                 if ready && due && speed > 0.5 * v.touchdown_m_s {
                     burning = true;
                     if v.jettison_kg > 0.0 {
@@ -764,6 +863,15 @@ fn fly(
         let isp = v.engine.as_ref().map(|e| e.isp_s).unwrap_or(1.0);
         let lift_k = if burning {
             0.0
+        } else if v.steered {
+            level_lift(
+                speed,
+                gamma,
+                r0 + h,
+                g_at(h),
+                0.5 * rho * speed * speed * cd_a / mass,
+            )
+            .clamp(-v.lift_to_drag, v.lift_to_drag)
         } else {
             v.lift_to_drag * m::cos(v.bank_deg.to_radians())
         };
@@ -848,6 +956,13 @@ fn fly(
             });
             next_tel += s.telemetry_s;
         }
+        if h - ground < CLOSING_M {
+            closing.push(crate::blast::Moment {
+                after_s: t,
+                height_m: h - ground,
+                thrust_n: thrust,
+            });
+        }
         h = nh;
         speed = nsp;
         gamma = ng.clamp(-m::PI / 2.0, m::PI / 2.0);
@@ -896,10 +1011,10 @@ fn fly(
     // Parachute alone at the ground.
     let (rho_g, _) = (w.air)(ground);
     let chute_terminal = v.chute.as_ref().filter(|_| rho_g > 0.0).map(|c| {
-        m::sqrt(2.0 * v.mass_kg * w.gravity_m_s2 / (rho_g * (c.cd * c.area_m2 + cd_a_body)))
+        m::sqrt(2.0 * v.mass_kg * w.gravity_m_s2 / (rho_g * (c.cd * c.area_m2 + cd_a_belly)))
     });
     let air_terminal =
-        (rho_g > 0.0).then(|| m::sqrt(2.0 * v.mass_kg * w.gravity_m_s2 / (rho_g * cd_a_body)));
+        (rho_g > 0.0).then(|| m::sqrt(2.0 * v.mass_kg * w.gravity_m_s2 / (rho_g * cd_a_belly)));
     let needs_engines = chute_terminal
         .or(air_terminal)
         .is_none_or(|vt| vt > v.touchdown_m_s);
@@ -951,5 +1066,6 @@ fn fly(
         },
         events,
         telemetry: tel,
+        closing,
     }
 }

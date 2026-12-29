@@ -120,6 +120,18 @@ export function axesFrom(bodies: readonly OrbitPlaced[]): Map<string, [[number, 
   return out;
 }
 
+/**
+ * The scene with every body where it is at universe second `at` (`orbits_at`), for a picture of a date that is not the
+ * one in view: a postcard's own. `epoch` is the campaign's calendar start, which the picture's clock counts from. A
+ * kernel that cannot say leaves the scene as it is.
+ */
+export async function placedAt(session: Pick<import("./session.ts").ViewSession, "orbitsAt">, scene: SystemScene, at: bigint, epoch: bigint): Promise<SystemScene> {
+  const r = await session.orbitsAt(scene.system, [at, at - BigInt(MOTION_STEP_S)], orbitBodies(scene, epoch));
+  if (!r.ok) return scene;
+  const b = r.bodies;
+  return withPhases(scene, phasesFrom(b), placesFrom(b), motionsFrom(b), { at_s: Number(at - epoch), periods: periodsFrom(b) }, axesFrom(b));
+}
+
 /** Seconds between the two times the shell asks for, so each body's velocity is its move between them. */
 export const MOTION_STEP_S = 60;
 
@@ -154,9 +166,10 @@ export function withPhases(scene: SystemScene, phases: ReadonlyMap<string, numbe
     const v = s.orbit ? motions?.get(s.address) : undefined;
     const period_s = clock?.periods.get(s.address);
     const ax = s.orbit ? axes?.get(s.address) : undefined;
-    if (p === undefined || !s.orbit || (p === s.orbit.phase_deg && !r && period_s === undefined && !ax)) return s;
+    if (p === undefined || !s.orbit || (p === s.orbit.phase_deg && !s.orbit.spread && !r && period_s === undefined && !ax)) return s;
     moved = true;
-    return { ...s, orbit: { ...s.orbit, phase_deg: p, ...(r ? { r_m: r } : {}), ...(v ? { v_m_s: v } : {}), ...(period_s !== undefined && clock ? { period_s, at_s: clock.at_s } : {}), ...(ax ? { axes: ax } : {}) } };
+    const { spread: _spread, ...orbit } = s.orbit;
+    return { ...s, orbit: { ...orbit, phase_deg: p, ...(r ? { r_m: r } : {}), ...(v ? { v_m_s: v } : {}), ...(period_s !== undefined && clock ? { period_s, at_s: clock.at_s } : {}), ...(ax ? { axes: ax } : {}) } };
   });
   return moved ? { ...scene, subjects } : scene;
 }

@@ -151,10 +151,23 @@ export function chromaticity(rgb: [number, number, number]): [number, number, nu
   return m > 0 ? (c.map((v) => v / m) as [number, number, number]) : [0, 0, 0];
 }
 
-/** The colour the eye would see from a thermal source at temperature T, as sRGB hex. */
-export function thermalColour(t_k: number): string {
+/**
+ * How much of its glow a star's own air lets out, as shares of its red, green and blue (kernel `star.light_left.*`, worked
+ * out by the chain on the hook `body.surface_light`). Absent where the air takes nothing, which is most stars.
+ */
+export type LightLeft = [number, number, number];
+
+/** The shares in a star's kernel facts, or undefined where it keeps the colour of its glow. */
+export function lightLeftOf(facts: Record<string, unknown> | undefined): LightLeft | undefined {
+  const v = ["red", "green", "blue"].map((c) => facts?.[`star.light_left.${c}`]);
+  return v.every((x): x is number => typeof x === "number" && x >= 0) && v.some((x) => (x as number) > 0) ? (v as LightLeft) : undefined;
+}
+
+/** The colour the eye would see from a thermal source at temperature T, as sRGB hex; `left`: what its own air lets out of it. */
+export function thermalColour(t_k: number, left?: LightLeft): string {
   const d: LightDescription = { address: "", continuum: [{ kind: "thermal", t_k, weight: 1 }], lines: [], stubbed: false, why: "" };
-  return hex(chromaticity(linearSrgb(xyz(d))).map(encode));
+  const glow = chromaticity(linearSrgb(xyz(d)));
+  return hex((left ? chromaticity([glow[0] * left[0], glow[1] * left[1], glow[2] * left[2]]) : glow).map(encode));
 }
 
 // ── Recipes ──────────────────────────────────────────────────────────────

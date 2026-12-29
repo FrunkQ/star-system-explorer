@@ -153,8 +153,12 @@ enum From {
 /// (`sheet/h2o/conductivity_solid`: ice's fit k = a / T, its a in W/m).
 pub fn sheet_row(row: &str) -> Option<f64> {
     let id = row.strip_prefix("sheet/")?;
-    use sse_core::sheet::{conductivity_solid, ALL};
-    let materials = [("h2o/conductivity_solid", conductivity_solid::H2O[0])];
+    use sse_core::sheet::{conductivity_solid, mixture_heat_capacity, molar_mass, ALL};
+    let materials = [
+        ("h2o/conductivity_solid", conductivity_solid::H2O[0]),
+        ("h2o/molar_mass", molar_mass::H2O),
+        ("dry-air/heat_capacity", mixture_heat_capacity::DRY_AIR),
+    ];
     ALL.iter()
         .chain(&materials)
         .find(|(k, _)| *k == id)
@@ -491,6 +495,13 @@ impl Atom for FormulaAtom {
         &self.decl
     }
     fn eval(&self, inputs: &[f64], params: &[f64]) -> Result<Vec<f64>, AtomError> {
+        use crate::compiled::MAX_SLOTS;
+        // A block of ordinary size makes no list but its answer.
+        if self.from.len() <= MAX_SLOTS && self.out.len() <= MAX_SLOTS {
+            let mut out = vec![0.0; self.out.len()];
+            self.eval_into(inputs, params, &mut out)?;
+            return Ok(out);
+        }
         self.check_inputs(inputs)?;
         let x: Vec<f64> = self
             .from
@@ -588,10 +599,16 @@ impl Atom for FormulaAtom {
         else {
             return one_at_a_time(out);
         };
-        // A block with checks of its own is asked place by place, as is one
-        // with an input it refuses.
+        // A block with an input it refuses is asked place by place.
         let refused = |k: usize| inputs[k].iter().any(|x| x.is_nan() || *x <= 0.0);
-        if !self.checks.is_empty() || self.positive.iter().any(|(k, _)| refused(*k)) {
+        let fails = |(k, other, c): &(usize, Option<usize>, Check)| match other {
+            Some(o) => {
+                let n = inputs[*k].len().max(inputs[*o].len());
+                !(0..n).all(|i| at(inputs[*k], i) > at(inputs[*o], i))
+            }
+            None => !inputs[*k].iter().all(|x| c.holds(*x)),
+        };
+        if self.positive.iter().any(|(k, _)| refused(*k)) || self.checks.iter().any(fails) {
             return one_at_a_time(out);
         }
         let done = many.run(out, |k, from, column| match &self.from[k] {

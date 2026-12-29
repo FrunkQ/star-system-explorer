@@ -18,6 +18,7 @@
   import { untrack } from "svelte";
   import { motionMs } from "./motion.ts";
   import { DAY_S, YEAR_S, dateWords, defaultCalendar, spanWords, steps, type Calendar } from "./calendar.ts";
+  import { dateFrom } from "./clocks.ts";
   import { AHEAD_RATES, NO_HAPPENINGS, clockYears, lookAhead, shuttleNotch, passedWords, type DueTick, type Happenings } from "../../ui-contract/src/index.ts";
 
   let {
@@ -31,6 +32,7 @@
     onrate,
     viewing,
     onlook,
+    age,
   }: {
     /** The campaign's now, whole seconds on the session clock's axis (`sse.clock/2`'s `now_s`). */
     campaignNow: bigint;
@@ -51,6 +53,8 @@
     viewing?: bigint;
     /** Look at another time; the campaign's now stays. Absent: no planning ahead here. */
     onlook?: (s: bigint) => void;
+    /** The other clock, in words: the star's own age at the campaign's now, and what it counts from. */
+    age?: string;
   } = $props();
 
   const nowYr = $derived(clockYears(campaignNow));
@@ -154,7 +158,8 @@
 <div class="clock" bind:this={clockEl} data-campaign-clock={nowYr} data-running={running ? "yes" : "no"} data-rest={rest ? "" : undefined}>
   <div class="readout">
     <div class="date" data-clock-date>{words}</div>
-    <div class="sub"><span class="stamp">Now</span> in the campaign{cal.id !== "sse.calendar.standard" ? ` · ${cal.label}` : ""}</div>
+    <div class="sub"><span class="stamp">Now</span> in the campaign, {dateFrom(cal)}</div>
+    {#if age}<div class="sub" data-clock-age>{age}</div>{/if}
   </div>
   {#if moving}
     <div class="bar" role="toolbar" aria-label="Campaign clock">
@@ -229,6 +234,9 @@
     background: var(--sse-ground-raised);
     color: var(--sse-ink);
     font-family: var(--sse-font-body);
+  }
+  .readout {
+    max-width: 250px;
   }
   .date {
     font-family: var(--sse-font-display);

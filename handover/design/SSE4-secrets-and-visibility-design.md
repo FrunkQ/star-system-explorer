@@ -125,6 +125,7 @@ Three views of the same knowledge, each one press away on the Run desk:
 ## 9. Defaults
 
 - **Generated things** (stars, worlds, belts) follow the campaign's data views, as now.
+- **Changed 27 Dec 2026 (Alex, on a card): a thing the GM places starts GM only until its eye is pressed** (`packages/SV-placed-secrets.md`). What follows was the rule before.
 - **A new thing the GM makes** starts as known as the place it is in: a base on a world the table has surveyed is known, a base on a world they have not found is GM only. Its eye shows at once, so the choice is visible and one press changes it.
 - **GM notes and `misc` fields** always start GM only.
 - **Packs are public** (record 8A): a pack's "secret" base is only secret from players who have not read the pack. A pack marks such things to start GM only, and that is honest at an RPG table. Scenario secrets that must hold are made on the GM's machine.
@@ -159,7 +160,7 @@ Each has my recommendation. Answer in the usual way ("yes to 1, 2 and 4").
 3. **One press on the eye reveals to the table; everything finer is in the popup?** Recommend yes. It is the Scanned button made general, and the Scanned button itself goes.
 4. **Hold a reveal for two seconds while players are connected, so Undo truly unsends it?** Recommend yes. A mis-press on a phone is the one mistake here that cannot be taken back.
 5. **A fact follows its thing unless the GM makes an exception, so a card normally shows one eye?** Recommend yes. The alternative, an eye on every line, is V3 again.
-6. **A new GM-made thing starts as known as its place; notes always start GM only?** Recommend yes. The other choice is "everything new starts GM only", safer but more pressing.
+6. **A new GM-made thing starts as known as its place; notes always start GM only?** Recommend yes. The other choice is "everything new starts GM only", safer but more pressing. **Superseded 27 Dec 2026: he chose GM only until revealed, for things placed by hand.**
 7. **Cover stories ("Told instead") in 4.0, as package SV5?** Recommend yes. It is set by hand, it reuses the claim shape, and no other tool gives a GM a map that lies on purpose with the truth kept beside it.
 8. **Hand over (give one audience what another knows of a place) in 4.0?** Recommend yes. One action covers bought charts, captured databases and treasure maps.
 9. **Replace the words under each name on the Run desk ("not known to the table") with pencil and ink, keeping the words on hover and on the selected body?** Recommend yes. The chart gets calmer and says the same thing.

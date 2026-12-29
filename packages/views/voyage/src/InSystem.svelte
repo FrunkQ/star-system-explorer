@@ -9,10 +9,11 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { constant, campaignSecond, flightClock, tonnesWords, flightNow, nextStopLeg, flyParty, partyFlying, tanksLeft, voyageLegs, voyageEnd_s, spanWords, daySpanWords, stageWords, tanksWords, type Flight, type PartyShip } from "../../../ui-contract/src/index.ts";
+  import { constant, campaignSecond, flightClock, tonnesWords, flightNow, nextStopLeg, flyParty, partyFlying, cancelFlying, tanksLeft, voyageLegs, voyageEnd_s, spanWords, daySpanWords, stageWords, tanksWords, type Flight, type PartyShip } from "../../../ui-contract/src/index.ts";
   import { IN_SYSTEM_SHIPS, labelLanes, placeHash, voyageStart, withPartyChoice, partyShipNow, fuelGauges, type FuelShip, type FuelTank, type NavShip, shipChoices, shipToSend, MINIMISE_WORDS, navFromScene, orbitAxis, viewOptions, DEFAULT_VIEW, VOYAGE_CONTROLS, powerWords, nowhereWords, type Json, type Minimise, type ShipAtWorldAsk, type SystemScene, type SystemVoyagePlan, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { legOfCourse, poisFromPlaces, type PointOfInterest, mayFly, moveState, riskWord, type Course, type CourseRow, type FlightAim, type FlightDials, type FlightNowRead, type PlaceRow, type RouteAsk, type RoutePlan } from "../../../ui-contract/src/index.ts";
   import AtWorld from "./AtWorld.svelte";
+  import HopPanel from "./HopPanel.svelte";
   import FlightComputer from "./FlightComputer.svelte";
   import PlaceChooser from "./PlaceChooser.svelte";
 
@@ -41,6 +42,8 @@
   // at the levels kept on its record (full when never set). The GM's seat reads them; a player's seat plans on full tanks.
   const gm = $derived(ctx.session.seat.authority === "gm");
   let tanksShip = $state.raw<FuelShip | null>(null);
+  /** The ship whose tanks have been read: until then nothing is charted for it, as its levels are not known. */
+  let tanksOf = $state<string | null>(null);
   let tanksGen = 0;
   async function readTanks() {
     const p = party;
@@ -48,13 +51,15 @@
     if (!p || !gm || !ctx.session.record) return void (tanksShip = null);
     // At the campaign's now: a committed flight keeps each arrival's tank levels dated at that arrival.
     const now = await partyShipNow(ctx.session, p, campaignSecond(ctx.workspace));
-    if (g === tanksGen) tanksShip = now;
+    if (g === tanksGen) [tanksShip, tanksOf] = [now, p.ship];
   }
   $effect(() => {
     void party?.ship;
     void party?.nav;
     void party?.at;
     void party?.flight?.id;
+    // Called off part way, what its burns used is off the gauge.
+    void party?.flight?.ended;
     void gm;
     untrack(() => void readTanks());
   });
@@ -62,6 +67,7 @@
   const gaugeTanks = $derived<FuelTank[]>(tanksShip ? fuelGauges(tanksShip, () => undefined).map((g) => g.tank) : []);
   const sending = $derived(shipInfo?.id === PARTY && party ? ((tanksShip as unknown as NavShip | null) ?? party.nav) : shipInfo ? shipToSend(shipInfo) : ship);
   const flyingParty = $derived(shipInfo?.id === PARTY && !!party);
+  const tanksRead = $derived(!flyingParty || !gm || !ctx.session.record || tanksOf === party?.ship);
   let minimise = $state<Minimise>((MINIMISE_WORDS.some((m) => m.id === first.minimise) ? first.minimise : "home_time") as Minimise);
   let mode = $state<"explore" | "to">("to");
   const fromScene = $derived(navFromScene(scene));
@@ -95,6 +101,8 @@
     });
   });
 
+  /** The party's ship drifts with no place under it (a flight cancelled under way): it is charted from where it is and how it moves. */
+  const adrift = $derived(flyingParty && !!party?.flight && !!where && flightNow(party.flight, flightClock(ctx.workspace) ?? 0).stage === "drifting");
   // Picking a world on the chart, or the party's ship moving, sets where the voyage starts (gap 9).
   $effect(() => {
     void party?.at;
@@ -120,7 +128,7 @@
   // The goal is never the start: going "to" where the ship already is picks the next world out instead.
   $effect(() => {
     const bs = fromScene.bodies;
-    if (mode !== "to" || !from || to !== from || bs.length < 2) return;
+    if (adrift || mode !== "to" || !from || to !== from || bs.length < 2) return;
     const i = bs.findIndex((b) => b.address === from);
     to = bs[i + 1 < bs.length ? i + 1 : Math.max(0, i - 1)]!.address;
   });
@@ -135,6 +143,8 @@
   let addingStop = $state(false);
   let later = $state<SystemVoyagePlan[]>([]);
   let laterNote = $state<string | null>(null);
+  /** The stops `later` was charted for, so a plan for other stops is never flown. */
+  let laterFor = $state("");
 
   let gen = 0;
   $effect(() => {
@@ -143,7 +153,8 @@
     const now = nowS;
     const depart = lf !== null ? { depart_s: lf } : clocked ? { depart_s: now } : {};
     const ask = { ...w, from, ship: sending, minimise, visited: [...visited], ...depart, ...(mode === "to" && to ? { to } : {}) };
-    if (!w || !from || (mode === "to" && (!to || to === from))) return void (plan = null);
+    // The itinerary finder leaves from a place; a drifting ship is charted by the flight computer.
+    if (!w || !from || !tanksRead || adrift || (mode === "to" && (!to || to === from))) return void (plan = null);
     const g = ++gen;
     busy = true;
     ctx.session.planVoyage(ask).then((r) => {
@@ -162,7 +173,7 @@
     const want = [...stops];
     const w = where;
     const g = ++laterGen;
-    if (!first?.voyage || !want.length || !w || mode !== "to") return void ((later = []), (laterNote = null));
+    if (!first?.voyage || !want.length || !w || mode !== "to") return void ((later = []), (laterNote = null), (laterFor = ""));
     untrack(() => void chainStops(g, first, want, w));
   });
   async function chainStops(g: number, first: SystemVoyagePlan, want: string[], w: Record<string, unknown>) {
@@ -187,8 +198,15 @@
     }
     later = out;
     laterNote = note;
+    laterFor = want.join();
   }
   const v = $derived(plan?.voyage ?? null);
+  // The chart keeps the last plan drawn while the next is worked out. That one must not be flown when it leaves from
+  // another place, makes for another world, or its later stops are not the ones asked for (28 Dec 2026: a Fly pressed
+  // just after "Put back" flew the plan from where the ship had been).
+  const current = $derived(
+    !!v && v.from === from && (mode !== "to" || v.to === to) && laterFor === stops.join(),
+  );
   // The ship's power books (RK9): on the GM's seat only, beside the honesty marks.
   const places = $derived(plan?.places ?? []);
   const W = 640;
@@ -213,7 +231,8 @@
   );
   // A place's name from the plan's places, else from the chart: a name never waits on a plan (the plan is asked again
   // after a change to the flight and is gone a moment meanwhile, so "Put back" said the body's address, 8 Dec 2026).
-  const nameOf = (a: string) => at(a)?.name ?? scene.subjects.find((x) => x.address === a)?.label ?? a;
+  // A flight that leaves a drift names no place it leaves (its `from` is empty).
+  const nameOf = (a: string) => !a ? "its drift" : at(a)?.name ?? scene.subjects.find((x) => x.address === a)?.label ?? a;
   // What the ship can do where the voyage ends: an adopted system's own record on the GM's seat (its air), else the chart's system.
   const atAsk = $derived.by((): ShipAtWorldAsk | null => {
     const dest = v?.to;
@@ -257,7 +276,7 @@
   // kernel dated at that arrival. Without the party's ship, the console steps on as before.
   let flying = $state(false);
   async function fly() {
-    if (!v || !party || !ctx.workspace.setParty || flying) return;
+    if (!v || !current || !party || !ctx.workspace.setParty || flying) return;
     flying = true;
     changeNote = null;
     const plans = [$state.snapshot(plan) as SystemVoyagePlan, ...($state.snapshot(later) as SystemVoyagePlan[])];
@@ -300,14 +319,11 @@
     return { ok: true, ...res };
   }
   async function cancelFlight() {
-    const f = flight ? plain<Flight>(flight) : null;
-    if (!f || !fnow || !party || !ctx.workspace.setParty) return;
-    const r = await change(f, "cancel");
+    if (!flight || !party || !ctx.workspace.setParty) return;
+    const r = await cancelFlying(ctx.session, { party: plain<PartyShip>(party), where, now_s: nowS, name: nameOf });
     if (!r.ok) return void (changeNote = `Not cancelled: ${r.message}`);
-    const at = fnow.stage === "flying" ? "" : fnow.at;
-    const words = `Flight cancelled: ${r.does ?? (at ? `${party.name} stays at ${nameOf(at)}.` : `${party.name} drifts on.`)}${r.risk && r.risk !== "safe" ? ` (${riskWord(r.risk)})` : ""}`;
-    ctx.workspace.setParty({ ...plain<PartyShip>(party), at, flight: { ...f, ended: { at_s: nowS, how: "cancelled", words, at } } } as typeof party);
-    changeNote = words;
+    ctx.workspace.setParty(r.party as typeof party);
+    changeNote = r.words;
   }
   /** GM only: the flight undone, as if it had not left; the kernel restores the fuel and the log keeps a line saying the GM did it. */
   async function putBack() {
@@ -355,9 +371,22 @@
   let place = $state.raw<PlaceRow | null>(null);
   const placeKey = $derived(place ? `${place.kind}:${place.target.l_point ?? place.target.id ?? place.name}` : null);
   const seatMayFly = $derived(mayFly(ctx.session.seat, party));
-  const computerOn = $derived(mode === "to" && !!where && !!to && to !== from && !to.startsWith("belt:") && !stops.length);
+  const computerOn = $derived(mode === "to" && !!where && !!to && (adrift || to !== from) && !to.startsWith("belt:") && !stops.length);
   const departAsk = $derived(leaveFrom_s !== null ? { depart_s: leaveFrom_s } : clocked ? { depart_s: nowS } : {});
-  const computerAsk = $derived.by((): RouteAsk | null => (computerOn ? ({ ...where, ship: sending as RouteAsk["ship"], from, to, ...departAsk } as RouteAsk) : null));
+  /** Where the ship is on its drift now and how it moves, read from its log (`flight_now`): what a course from there leaves. */
+  let driftNow = $state.raw<Exclude<RouteAsk["from"], string> | null>(null);
+  let driftGen = 0;
+  $effect(() => {
+    const [on, t, ship, w] = [adrift, nowS, party?.ship, where];
+    const g = ++driftGen;
+    if (!on || !ship || !ctx.session.flightNow) return void (driftNow = null);
+    void ctx.session.flightNow({ construct: ship, at_s: t, ...(w ?? {}) }).then((r) => {
+      const n = r.ok ? (r.now as unknown as FlightNowRead) : null;
+      if (g === driftGen) driftNow = n?.r_m && n.v_m_s ? { r_m: n.r_m, v_m_s: n.v_m_s } : null;
+    });
+  });
+  const leaves = $derived<RouteAsk["from"] | null>(adrift ? driftNow : from);
+  const computerAsk = $derived.by((): RouteAsk | null => (computerOn && leaves && tanksRead ? ({ ...where, ship: sending as RouteAsk["ship"], from: leaves, to, ...departAsk } as RouteAsk) : null));
   // Things this seat knows of at the destination (stations and ships the scene shows round it).
   const known = $derived(
     scene.subjects
@@ -381,7 +410,7 @@
   const sitesKnown = (world: string) => sitesOf.filter((p) => p.address!.startsWith(`${world}/`)).map((p) => ({ kind: "site" as const, id: p.address!, name: p.name ?? p.kind }));
   // The place list words each place from the course the computer recommends for the same wishes (the dials below it).
   let dials = $state.raw<FlightDials>({ fuel_share: 0.5, risk: "some" });
-  const placesAsk = $derived(computerOn && ctx.session.placesFor ? { ...where, ship: sending as unknown, from, body: to, known: [...known, ...sitesKnown(to)], dials, ...departAsk } : null);
+  const placesAsk = $derived(computerOn && !adrift && ctx.session.placesFor ? { ...where, ship: sending as unknown, from, body: to, known: [...known, ...sitesKnown(to)], dials, ...departAsk } : null);
   function pickPlace(p: PlaceRow) {
     place = p;
     aim = p.default_aim;
@@ -392,7 +421,7 @@
   let committing = $state(false);
   /** Fly this (TV15): the chosen course committed through the one door (`flyParty`, kernel `commit_flight`). */
   async function flyCourse(row: CourseRow, cand: Course | undefined, _rp: RoutePlan) {
-    if (!party || !ctx.workspace.setParty || committing) return;
+    if (!party || !ctx.workspace.setParty || committing || !leaves) return;
     if (!where) return void (flyNote = "This table cannot commit a flight from here: the chart has no system to fly in.");
     committing = true;
     flyNote = null;
@@ -400,7 +429,7 @@
     const gauges = tanksShip ? fuelGauges(tanksShip, () => undefined) : [];
     const propNow = gauges.find((g) => g.tank === "propellant")?.now_t ?? (typeof sending === "object" && sending ? Number((sending as { propellant_t?: number }).propellant_t ?? 0) : 0);
     const left = Math.max(0, propNow - (cand?.propellant_t ?? 0));
-    const leg = legOfCourse(row, cand, from, to, nowS, left, tanksLeft({ propellant_left_t: left }, gaugeTanks));
+    const leg = legOfCourse(row, cand, leaves, to, nowS, left, tanksLeft({ propellant_left_t: left }, gaugeTanks));
     const r = await flyParty(ctx.session, { party: plain<PartyShip>(party), legs: [leg], where, at_s: nowS, stops: [to], course: row.family });
     committing = false;
     if (!r.ok) return void (flyNote = r.code === "not_gm" ? `Asked the GM to fly ${row.plain.toLowerCase()}: flights are committed on the GM's machine.` : `Not flown: ${r.message}`);
@@ -530,7 +559,7 @@
   </div>
 
   <div class="head">
-    <h2>Voyages in {plan?.system ?? "this system"}</h2>
+    <h2>Voyages in {scene.title || "this system"}</h2>
     {#if shipInfo}<span class="muted">{shipInfo.name}: {shipInfo.drive}</span>{/if}
     <p class="lede">Transfers wait for their windows; the computer refuels where the ship can use what it finds: a giant to skim, ice to crack or a port that stocks its fuel. Pick a world or a belt to go there.</p>
   </div>
@@ -615,7 +644,7 @@
     {#if flight && fnow && live}
       <!-- The flight under way (TV10): the clock carries the ship; changes by stage, Cancel with what it does now. -->
       <section class="flight" data-flight={flight.id} aria-label="The flight under way">
-        <h3>{party?.name}: {nameOf(flight.from)} to {flight.stops.map(nameOf).join(", then ")}</h3>
+        <h3>{party?.name}: {flight.course === "hop" ? `hopping on ${nameOf(flight.from)}` : `${nameOf(flight.from)} to ${flight.stops.map(nameOf).join(", then ")}`}</h3>
         <p data-flight-words>{stageWords(flight, fnow, nowS, nameOf)}</p>
         <ol class="strip" aria-label="The flight along time">
           {#each flight.legs as l, i (i)}
@@ -656,11 +685,15 @@
     {#if landHref && arrived === from && !live}<p data-arrived>{party?.name} is at {arrivedName}. <a href={landHref} data-land-here>Land here</a></p>{/if}
     {#if logged && (arrived === from || live)}<p class="muted" data-logged>{logged}</p>{/if}
     {#if drawn && arrived === from && !live}<p class="muted" data-drawn>{drawn}</p>{/if}
+    {#if gm && !live && party && flyingParty && ctx.session.planHop}
+      <HopPanel {ctx} {scene} {party} {where} {nowS} gauges={tanksShip ? fuelGauges(tanksShip, () => undefined) : []} onflown={(f, n, notes) => ((logged = loggedWords(n, notes)), ctx.workspace.setParty?.(partyFlying(plain<PartyShip>(party), f, nowS) as typeof party), void readTanks())} />
+    {/if}
     {#if !live && computerOn}
       <!-- The place picker and the flight computer (TV20, TV15): a place at the world, then a course to it. -->
       {#if flyNote}<p class="warn" data-fly-note>{flyNote}</p>{/if}
+      {#if adrift}<p class="muted" data-adrift>{party?.name} is adrift. These courses to {nameOf(to)} leave from where it is now, at the speed it has.</p>{/if}
       <FlightComputer {ctx} ask={computerAsk} nav={fromScene.nav} {nameOf} starName={scene.subjects.find((x) => x.kind === "star" && !x.orbit)?.label} toName={place && place.kind !== "low_orbit" ? `${place.name}, ${nameOf(to)}` : nameOf(to)} bind:aim mayPick={seatMayFly && !!party && flyingParty} flyingFamily={live ? (flight?.course ?? null) : null} busy={committing} {gm} controls={!!party?.flight_controls} oncontrols={party && ctx.workspace.setParty ? (on) => ctx.workspace.setParty!({ ...plain<PartyShip>(party), flight_controls: on } as typeof party) : undefined} onfly={flyCourse} ondials={(d) => JSON.stringify(d) !== JSON.stringify(dials) && (dials = d)} oncourse={(c) => (shownCourse = c)} />
-      <h4 class="finder-head">Or plan an itinerary with stops and refuelling</h4>
+      {#if !adrift}<h4 class="finder-head">Or plan an itinerary with stops and refuelling</h4>{/if}
     {/if}
     {#if !live}
       {#if plan && !v}
@@ -700,7 +733,7 @@
           </div>
           {#if laterNote}<p class="warn" data-later-note>{laterNote}</p>{/if}
         {/if}
-        <button type="button" class="go" data-next disabled={flying} onclick={nextStop}>{flyingParty ? `Fly ${party?.name} there` : mode === "explore" ? "Next stop: go there" : "Arrive there"}</button>
+        <button type="button" class="go" data-next disabled={flying || !current} onclick={nextStop}>{flyingParty ? `Fly ${party?.name} there` : mode === "explore" ? "Next stop: go there" : "Arrive there"}</button>
         {#if visited.length > 1}<button type="button" class="quiet-btn" data-restart onclick={restart}>Back to the start</button>{/if}
         {#if flyingParty}<p class="muted">Fly commits the plan: {party?.name} leaves at its window and the campaign's clock carries it there, watched or not.</p>{/if}
         <AtWorld {ctx} ask={atAsk} arriving={arriving} name={v ? nameOf(v.to) : undefined} />

@@ -626,7 +626,7 @@ fn lava_plains_follow_the_ground() {
         );
         // The Moon's maria cover about 17% of it (Head 1976); held to within
         // a factor of two, absolutely. Mercury's smooth plains are about 27%
-        // (Denevi et al. 2013) and the fixture gives about 8%: the eruption
+        // (Denevi et al. 2013) and the fixture gives about 6%: the eruption
         // rate is the pack's rule of thumb (fudge register), not PQ7's.
         if name == "Moon" {
             assert!(
@@ -640,4 +640,36 @@ fn lava_plains_follow_the_ground() {
             "{name}: floods still nearly round ({median:.2})"
         );
     }
+}
+
+/// The quick search for how long a small crater lasts gives the 50 halvings' own answer, to the last bit.
+#[test]
+fn the_quick_halving_changes_no_bit() {
+    let mut asked = 0;
+    for k in 1..400 {
+        let span = if k % 3 == 0 { 40.0 * k as f64 } else { 4300.0 };
+        // Creep as it goes: steady, with a rain that was far heavier early on.
+        let goal = 0.0137 * (k * k * k) as f64 * 0.1;
+        let f = |x: f64| 2.0 * x + 1e-9 * (sse_core::math::exp(7e-3 * x) - 1.0);
+        if f(span) <= goal {
+            continue;
+        }
+        let (mut lo, mut hi) = (0.0, span);
+        for _ in 0..50 {
+            let mid = 0.5 * (lo + hi);
+            if f(mid) > goal {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        let n = std::cell::Cell::new(0);
+        let quick = halved_to(span, f(span), goal, 4.5e-7, |x| {
+            n.set(n.get() + 1);
+            f(x)
+        });
+        assert_eq!(quick.to_bits(), lo.to_bits(), "goal {goal}");
+        asked = asked.max(n.get());
+    }
+    assert!(asked < 36, "{asked} asks");
 }

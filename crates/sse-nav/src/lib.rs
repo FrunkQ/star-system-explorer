@@ -15,20 +15,26 @@
 
 pub mod ascent;
 pub mod base;
+pub mod blast;
+pub mod breakup;
 pub mod build;
+pub mod burns;
 pub mod canfly;
+pub mod company;
 pub mod computer;
 pub mod courses;
 pub mod descent;
 pub mod design;
 pub mod docks;
 pub mod drift;
+pub mod endurance;
 pub mod entry;
 pub mod flightlog;
 pub mod flightplan;
 pub mod forms;
 pub mod ftl;
 pub mod hazards;
+pub mod hop;
 pub mod insystem;
 pub mod jets;
 pub mod kepler;
@@ -41,7 +47,9 @@ pub mod power;
 pub mod push;
 pub mod refuel;
 pub mod scenario;
+pub mod skins;
 pub mod sky;
+pub mod star_burns;
 pub mod states;
 pub mod station;
 pub mod sums;
@@ -89,6 +97,10 @@ pub struct NavSettings {
     pub descent: descent::DescentPack,
     /// A rocket's climb to orbit (LP1).
     pub ascent: ascent::AscentPack,
+    /// What a jet and feet do to open ground (LB1).
+    pub blast: blast::BlastPack,
+    /// A landed craft's hop to another place on its world (HP1).
+    pub hop: hop::HopPack,
     /// A ship at a world: aerocapture, entry, landing and take-off.
     pub entry: entry::EntrySettings,
     /// Ship templates by id.
@@ -244,7 +256,7 @@ pub struct Ship {
     pub name: String,
     /// Thrust acceleration, g. Torch courses need a sustained drive.
     pub accel_g: f64,
-    /// Sustained: can thrust for days (a torch); otherwise burns are short.
+    /// Sustained: can hold one long burn (a torch, an ion drive); otherwise burns are short kicks.
     #[serde(default)]
     pub sustained: bool,
     /// Exhaust velocity, km/s (Isp × g0). Zero for a sail, which carries no reaction mass.
@@ -271,9 +283,10 @@ pub struct Ship {
     /// Most stellar flux the ship can shed, W/m².
     #[serde(default = "flux")]
     pub flux_limit_w_m2: f64,
-    /// A jump drive (a pack's FTL rule), if the ship has one.
+    /// The ship's own faster-than-light drive, if it has one: which of the
+    /// universe's rules it runs on, and its own numbers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub jump: Option<voyage::JumpDrive>,
+    pub ftl: Option<ftl::FtlDrive>,
     /// Fuels the engines burn ("hydrogen", "hydrogen-oxygen", "antimatter");
     /// a stop must give all of them (V8 part 3c).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -618,6 +631,9 @@ pub struct NavSystem {
     /// Structures a ship can hold to (MG1), with where each dock is.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub structures: Vec<docks::Structure>,
+    /// The campaign's own systems by address, with their names: only for the words of a craft between the stars.
+    #[serde(skip)]
+    pub system_names: std::collections::BTreeMap<String, String>,
 }
 fn one() -> f64 {
     1.0
@@ -972,6 +988,10 @@ fn order(mut c: Vec<Course>, p: Prefer) -> Vec<Course> {
 #[cfg(test)]
 mod ascent_tests;
 #[cfg(test)]
+mod blast_tests;
+#[cfg(test)]
+mod burns_tests;
+#[cfg(test)]
 mod descent_tests;
 #[cfg(test)]
 mod entry_tests;
@@ -979,6 +999,8 @@ mod entry_tests;
 mod flightlog_tests;
 #[cfg(test)]
 mod ftl_tests;
+#[cfg(test)]
+mod hop_tests;
 #[cfg(test)]
 mod links_tests;
 #[cfg(test)]
@@ -991,6 +1013,8 @@ mod power_tests;
 mod ride_tests;
 #[cfg(test)]
 mod spiral_tests;
+#[cfg(test)]
+mod star_burns_tests;
 #[cfg(test)]
 mod tests;
 

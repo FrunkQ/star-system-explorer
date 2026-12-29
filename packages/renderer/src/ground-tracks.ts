@@ -44,10 +44,10 @@ export function wornGround(ends: readonly TrackEnd[]): WornStrip[] {
   // The shortest tree (Prim): the nearest thing not yet joined, joined to the one it is nearest.
   const forked = new Set<readonly [number, number]>();
   // What the laid ways already reach is joined.
-  const laid = ends.flatMap((e) => (e.ways ?? []).map((w) => ({ kind: w.kind, points: w.points.map(([x, y]): [number, number] => [x + e.at_m[0], y + e.at_m[1]]) })));
+  const laid = ends.flatMap((e) => (e.ways ?? []).map((w) => ({ kind: w.kind, half_m: w.half_m ?? WAY_HALF_M[w.kind], points: w.points.map(([x, y]): [number, number] => [x + e.at_m[0], y + e.at_m[1]]) })));
   const served = (e: TrackEnd) => (e.ways?.length ?? 0) > 0 || laid.some((w) => w.points.some((p) => Math.hypot(p[0] - e.at_m[0], p[1] - e.at_m[1]) < e.radius_m + ON_WAY_M));
   const joined = new Set<number>(places.flatMap((e, i) => (served(e) ? [i] : [])));
-  for (const w of laid) for (let i = 1; i < w.points.length; i++) out.push({ ax: w.points[i - 1]![0], ay: w.points[i - 1]![1], bx: w.points[i]![0], by: w.points[i]![1], r: WAY_HALF_M[w.kind], ruts: w.kind === "track" });
+  for (const w of laid) for (let i = 1; i < w.points.length; i++) out.push({ ax: w.points[i - 1]![0], ay: w.points[i - 1]![1], bx: w.points[i]![0], by: w.points[i]![1], r: w.half_m, ruts: w.kind === "track" });
   if (!joined.size && places.length) joined.add(0);
   for (;;) {
     let best: [number, number, number] | null = null;
@@ -74,6 +74,48 @@ export function wornGround(ends: readonly TrackEnd[]): WornStrip[] {
       for (const d of e.doors ?? []) if (d !== used && !forked.has(d)) (forked.add(d), out.push({ ax: (from[0] + to[0]) / 2, ay: (from[1] + to[1]) / 2, bx: d[0], by: d[1], r: TRACK_HALF_M }));
     joined.add(best[1]);
   }
+}
+
+/** One straight run of a vehicle's ruts in site metres: from a to b, the ruts `apart` to each side of it. */
+export interface RutRun {
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  /** Half the way between the two ruts, half a rut's flat floor, how far its side runs, and how deep it is, m. */
+  apart: number;
+  half: number;
+  side: number;
+  depth: number;
+}
+/** Runs drawn at once, in groups that each ask nothing of ground outside their own circle: the nearest groups to the eye. */
+export const RUTS_IN_GROUP = 8;
+export const RUT_GROUPS = 12;
+export interface RutGroup {
+  x: number;
+  y: number;
+  r: number;
+  runs: readonly RutRun[];
+}
+/** Runs in the order they were driven, as groups with a circle round each: a group is one vehicle's, without a break. */
+export function rutGroups(runs: readonly RutRun[]): RutGroup[] {
+  const out: RutGroup[] = [];
+  const goesOn = (a: RutRun, b: RutRun) => Math.hypot(b.ax - a.bx, b.ay - a.by) < 0.5 && a.apart === b.apart && a.half === b.half && a.side === b.side && a.depth === b.depth;
+  for (let i = 0, k = 1; i < runs.length; i = k++) {
+    while (k < runs.length && k - i < RUTS_IN_GROUP && goesOn(runs[k - 1]!, runs[k]!)) k++;
+    const own = runs.slice(i, k);
+    const [xs, ys] = [own.flatMap((r) => [r.ax, r.bx]), own.flatMap((r) => [r.ay, r.by])];
+    const [x, y] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+    const wide = Math.max(...own.map((r) => r.apart + r.half + r.side));
+    out.push({ x, y, r: Math.max(...xs.map((v, k) => Math.hypot(v - x, ys[k]! - y))) + wide, runs: own });
+  }
+  return out;
+}
+/** The groups drawn from where the eye is: all of them, or the nearest. */
+export function nearestRuts(groups: readonly RutGroup[], x: number, y: number): readonly RutGroup[] {
+  if (groups.length <= RUT_GROUPS) return groups;
+  const off = (g: RutGroup) => Math.hypot(g.x - x, g.y - y) - g.r;
+  return [...groups].sort((a, b) => off(a) - off(b)).slice(0, RUT_GROUPS);
 }
 
 /** The strips drawn from where the eye is: all of them, or the nearest where there are more than the ground can draw. */

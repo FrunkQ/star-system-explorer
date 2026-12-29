@@ -1,0 +1,22 @@
+{
+ "construct": "sohae-lc1",
+ "name": "Launch Complex 1",
+ "about": "3 launches toward orbit from here by late 2026, most of them Unha-3.",
+ "gcat": "sohae-lc1",
+ "pieces": [
+  {
+   "from_s": 371692800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 39.6601,
+    "lon_deg": 124.7053
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

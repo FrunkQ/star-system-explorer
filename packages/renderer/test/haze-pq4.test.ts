@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { airLuts, hazeExt, readMultiple, readTransmittance, type AirShape } from "../src/air-luts.ts";
-import { dryAirAbove, gasInFront, hazeOf, lagWords, readTrueFace, sheetColours, withAir } from "../src/true-air.ts";
+import { dryAirAbove, gasInFront, hazeOf, lagWords, readTrueFace, sheetColours, withAir, type AirLook } from "../src/true-air.ts";
 import type { WeatherCell, WeatherTile } from "../src/weather.ts";
 import { SURFACE_MATERIALS, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { Session } from "../../ui-contract/src/session.ts";
@@ -141,6 +141,27 @@ test("PQ4 on the Solar System: Titan's rim orange, not blue; Venus's haze cream;
     const w = venus.air!.haze!.albedo;
     console.log(`Venus: haze ${JSON.stringify(venus.air!.haze)}`);
     assert.ok(w[0] >= w[1] && w[1] > w[2], `cream: ${w}`);
+    // OB2: over a quick coarse face the clouds come before the whole ground is asked for, and are read only once.
+    const asked: string[] = [];
+    const seen = new Proxy(s as object, {
+      get: (o, name) => {
+        const v = Reflect.get(o, name) as unknown;
+        if (typeof v !== "function") return v;
+        return (...args: unknown[]) => {
+          if (name === "surfaceTiles") asked.push("ground");
+          if (name === "weather" && (args[0] as { want: string }).want === "field") asked.push("clouds");
+          return (v as (...a: unknown[]) => unknown).apply(o, args);
+        };
+      },
+    });
+    const rough = { width: 8, height: 4, data: new Uint8Array(8 * 4 * 4).fill(120), mean: [120, 120, 120] as [number, number, number] };
+    let sky: AirLook | null = null;
+    const whole = await readTrueFace(seen as never, sys, addresses.venus!, { detail: false, rough, sky: (l) => ((sky = l), void asked.push("shown")) });
+    assert.deepEqual(asked, [...Array<string>(6).fill("clouds"), "shown", "ground"], "clouds first, once");
+    const first = sky as AirLook | null;
+    assert.ok(first?.clouds && first.ground === rough, "the clouds lie over the quick face");
+    assert.ok(typeof whole !== "string");
+    assert.deepEqual(first!.air, whole.air, "the same air as the whole look");
     const callisto = await readTrueFace(s as never, sys, addresses.callisto!, { detail: false });
     assert.ok(typeof callisto !== "string", String(callisto));
     assert.ok(callisto.said.some((x) => x.includes("lag of dust")), callisto.said.join(" "));

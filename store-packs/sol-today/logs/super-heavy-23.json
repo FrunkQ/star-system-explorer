@@ -1,0 +1,185 @@
+{
+ "construct": "super-heavy-23",
+ "name": "Super Heavy Booster 23",
+ "about": "The first stage of Starship Flight 16, and the first of its version to be caught. One of its engines did not light for the landing and another took over.",
+ "pieces": [
+  {
+   "from_s": 851159706,
+   "state": {
+    "kind": "docked",
+    "to": "starship-flight-16"
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "under its ship until they part",
+   "to_s": 851159846
+  },
+  {
+   "from_s": 851159846,
+   "state": {
+    "body": "u:sol/sys:sun/body:earth",
+    "kind": "hop",
+    "lat_deg": 25.83,
+    "lon_deg": -96.5724,
+    "path": [
+     [
+      0.0,
+      0.0,
+      52771.7
+     ],
+     [
+      12.4,
+      -0.297358,
+      63930.0
+     ],
+     [
+      24.5,
+      -0.50166,
+      75529.7
+     ],
+     [
+      36.5,
+      -0.591881,
+      84216.9
+     ],
+     [
+      48.5,
+      -0.570839,
+      90026.6
+     ],
+     [
+      60.94,
+      -0.463131,
+      93429.1
+     ],
+     [
+      72.94,
+      -0.354855,
+      95250.6
+     ],
+     [
+      84.94,
+      -0.246591,
+      95696.9
+     ],
+     [
+      96.94,
+      -0.138324,
+      94768.1
+     ],
+     [
+      108.94,
+      -0.030042,
+      92463.8
+     ],
+     [
+      120.94,
+      0.078269,
+      88783.0
+     ],
+     [
+      132.94,
+      0.186621,
+      83724.2
+     ],
+     [
+      144.94,
+      0.295027,
+      77285.2
+     ],
+     [
+      156.94,
+      0.403501,
+      69463.3
+     ],
+     [
+      168.94,
+      0.512054,
+      60255.2
+     ],
+     [
+      180.94,
+      0.620688,
+      49658.2
+     ],
+     [
+      195.18,
+      0.749553,
+      35293.4
+     ],
+     [
+      208.75,
+      0.869542,
+      20139.4
+     ],
+     [
+      221.62,
+      0.956538,
+      7818.1
+     ],
+     [
+      233.97,
+      0.994807,
+      1386.3
+     ],
+     [
+      244.98,
+      0.999999,
+      85.3
+     ],
+     [
+      248.98,
+      1.0,
+      35.9
+     ]
+    ],
+    "to_lat_deg": 25.9971,
+    "to_lon_deg": -97.1581
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "turns round and flies back to the tower. This way is our own working, not its measured track: it is let go and caught at the times SpaceX published before the launch, and flown with the published engines. Ours are the 420 t of propellant it still has when let go, the 13 engines it burns back on, and a climb at 90% of full push. It goes up to 96 km. Its burns come out at 47 and 16 seconds, where the plan had 37 and 25",
+   "to_s": 851160095
+  },
+  {
+   "from_s": 851160095,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 25.9971,
+    "lon_deg": -97.1581
+   },
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "why": "held by the arms of Pad 2's tower, about six and a half minutes after launch. The time is the one SpaceX published before the launch; the measured one is not public",
+   "to_s": 851204649
+  },
+  {
+   "from_s": 851204649,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 25.989,
+    "lon_deg": -97.1852
+   },
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "why": "taken off the pad overnight and rolled back to the production site, ten hours before its ship came in; the times are trackers' and the spot is to about 200 m"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 851160095,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "why": "caught by the tower's arms, back where it left. The time is the one SpaceX published before the launch; the measured one is not public"
+  }
+ ],
+ "gcat": "R87133"
+}

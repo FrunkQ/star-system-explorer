@@ -219,8 +219,8 @@ export interface SurfaceLook {
   normal: N;
 }
 /** A library material whole, over a paint of the caller's own, for such a view (the ground view's). The drawing is in metres. */
-export function materialLook(library: Library, m: Material | string, paint: N, coord: N): SurfaceLook & { colour: N } {
-  const s = surfaceAt(library, library.resolve(m), coord, hullState(), true, () => paint);
+export function materialLook(library: Library, m: Material | string, paint: N, coord: N, hull: HullState<N> = hullState()): SurfaceLook & { colour: N } {
+  const s = surfaceAt(library, library.resolve(m), coord, hull, true, () => paint);
   const normal = s.height ? normalize(perturbed(s.height, float(1), s.plates ? { lean: s.plates.lean, coord } : null).transformNormalByInverseViewMatrix(cameraViewMatrix)) : normalize(normalWorld);
   return { colour: s.colour, rough: s.rough, metal: s.metal, normal };
 }

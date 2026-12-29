@@ -13,6 +13,9 @@ use std::collections::BTreeMap;
 
 pub(crate) struct Ask<'a> {
     pub from: &'a str,
+    /// The ship drifts between the stars and starts from there (VS2), and the star cell it is in now, which the
+    /// search is then centred on.
+    pub drift: Option<(sse_nav::star_burns::StarDrift, [i64; 3])>,
     pub to: Option<&'a str>,
     pub home: Option<&'a str>,
     pub ship: &'a crate::nav::ShipArg,
@@ -143,10 +146,48 @@ fn short(address: &str) -> String {
     }
 }
 
+/// A ship's faster-than-light drive as the voyage screens show it.
+fn drive_words(d: &sse_nav::ftl::Drive) -> serde_json::Value {
+    use sse_nav::ftl::{Duration, Measure, Place};
+    let tank = format!(
+        "{}, {} t of {} in a {} t tank",
+        d.words(),
+        d.fuel(),
+        d.own.fuel,
+        d.own.tank_t
+    );
+    let time = match &d.rule.duration {
+        Duration::Fixed { days, .. } => format!(", {days} days a jump"),
+        Duration::Instant => ", no time at all".into(),
+        _ => String::new(),
+    };
+    let from = d
+        .rule
+        .start
+        .iter()
+        .find_map(|p| match p {
+            Place::ClearOf {
+                multiple,
+                of: Measure::Diameter,
+                ..
+            } => Some(format!(", from {multiple} star diameters out")),
+            Place::NearStar { radii } => Some(format!(", from within {radii} star radii")),
+            _ => None,
+        })
+        .unwrap_or_default();
+    serde_json::json!({
+        "means": if d.rule.has_speed() { "ftl" } else { "jump" },
+        "words": format!("{tank}{time}{from}"),
+        "rule": if d.own.about.is_empty() { &d.rule.name } else { &d.own.about },
+        "fictional": d.rule.fictional,
+    })
+}
+
 pub(crate) fn plan_voyage(
     st: &Stars,
     t_myr: f64,
     pins: &[sse_cosmos::stars::StarSystem],
+    stands: &[crate::sightings::Stand],
     a: Ask,
 ) -> Result<serde_json::Value, Response> {
     let s = sse_nav::settings();
@@ -155,20 +196,47 @@ pub(crate) fn plan_voyage(
     // starlight is read, so sunlight power counts as none (cautious).
     let t_s = t_myr * 1.0e6 * sse_core::sheet::YR_JULIAN;
     let (ship, power) = crate::nav::powered(ship, a.engines, &[], t_s);
+    // The ship's own faster-than-light drive, under the rules this universe has.
+    let (drive, inert) = match sse_nav::ftl::rules().drive(&ship) {
+        Ok(d) => (d, None),
+        Err(why) => (None, Some(why)),
+    };
     let minimise = minimise(a.minimise)?;
+    // A system of the campaign's own answers to its address and to its
+    // slot's star, and is where it stands now, which need not be the cell
+    // its star was drawn in.
+    let stand = |a: &str| {
+        stands
+            .iter()
+            .find(|s| s.system == a || s.star.as_deref() == Some(a))
+    };
+    let own = |a: &str| stand(a).map_or(a.to_string(), |s| s.system.clone());
+    let cell_of = |a: &str| match stand(a) {
+        Some(s) => Some(s.cell),
+        None => cell_of(a),
+    };
+    let from = own(a.from);
+    let to = a.to.map(own);
+    let mut links = a.links.clone();
+    for l in &mut links.links {
+        l.a.at = own(&l.a.at);
+        l.b.at = own(&l.b.at);
+    }
     let c0 = cell_of(a.from).ok_or_else(|| bad(format!("{}: not a star system", a.from)))?;
+    let c0 = a.drift.map_or(c0, |d| d.1);
     let c1 = match a.to {
         Some(t) => cell_of(t).ok_or_else(|| bad(format!("{t}: not a star system")))?,
         None => c0,
     };
     let lo = [0, 1, 2].map(|i| c0[i].min(c1[i]) - 1);
     let hi = [0, 1, 2].map(|i| c0[i].max(c1[i]) + 1);
-    // A link's far end may lie outside the box: its cell is drawn too.
-    let far: Vec<[i64; 3]> = a
-        .links
+    // A link's far end may lie outside the box, and so may home once a ship is some way from it: their cells are
+    // drawn too.
+    let far: Vec<[i64; 3]> = links
         .links
         .iter()
         .flat_map(|l| [cell_of(&l.a.at), cell_of(&l.b.at)])
+        .chain(a.home.map(cell_of))
         .flatten()
         .filter(|c| (0..3).any(|i| c[i] < lo[i] || c[i] > hi[i]))
         .collect();
@@ -229,14 +297,56 @@ pub(crate) fn plan_voyage(
             id,
         });
     }
+    // The campaign's own systems among them, each once: its slot's star is
+    // it, and one with no slot (the Solar System) is one more.
+    for s in stands {
+        if !box_cells.contains(&s.cell) {
+            continue;
+        }
+        let i = match systems.iter().position(|x| Some(&x.id) == s.star.as_ref()) {
+            Some(i) => i,
+            None => {
+                systems.push(VoyageSystem {
+                    id: String::new(),
+                    name: String::new(),
+                    xyz_pc: s.xyz_pc,
+                    fuel: vec![],
+                    surveyed: false,
+                    fuel_odds: None,
+                    odds_from: String::new(),
+                    star: None,
+                });
+                systems.len() - 1
+            }
+        };
+        let x = &mut systems[i];
+        x.id = s.system.clone();
+        x.xyz_pc = s.xyz_pc;
+        if let Some(n) = &s.name {
+            x.name = n.clone();
+        } else if x.name.is_empty() {
+            x.name = s.system.clone();
+        }
+        x.star = s.well.or(x.star);
+        if let Some(f) = a.known_fuel.get(&s.system) {
+            x.fuel = f.clone();
+            x.surveyed = true;
+        }
+        x.surveyed |= a.surveyed.contains(&s.system);
+        if let Some(&o) = a.sensed_fuel.get(&s.system) {
+            x.fuel_odds = Some(o.clamp(0.0, 1.0));
+            x.odds_from = "the ship's sensors".into();
+        }
+    }
     let find = |id: &str| systems.iter().position(|s| s.id == id);
     let home = match a.home {
-        Some(h) => find(h)
+        Some(h) => find(&own(h))
             .map(|i| systems[i].xyz_pc)
             .ok_or_else(|| bad(format!("{h}: home is not in the cells searched")))?,
-        None => match find(a.from) {
-            Some(i) => systems[i].xyz_pc,
-            None => {
+        None => match (a.drift, find(&from)) {
+            (Some((d, _)), _) => d.at_pc,
+            (None, Some(i)) => systems[i].xyz_pc,
+            (None, None) => {
                 return Err(err(
                     "unknown_system",
                     format!("{}: no such system in its cell now", a.from),
@@ -244,8 +354,8 @@ pub(crate) fn plan_voyage(
             }
         },
     };
-    let goal = match a.to {
-        Some(t) => Goal::To(t.to_string()),
+    let goal = match to {
+        Some(t) => Goal::To(t),
         None => Goal::NearestUnvisited {
             visited: a.visited.to_vec(),
             home,
@@ -256,25 +366,19 @@ pub(crate) fn plan_voyage(
         gambles: a.gambles,
         settings: s.voyage.clone(),
     };
-    let result = voyage::plan_with_links(
-        &ship,
-        ship.jump.as_ref(),
-        &systems,
-        a.from,
-        &goal,
-        &o,
-        a.links,
-    );
+    let result = match a.drift {
+        Some((d, _)) => {
+            voyage::plan_from_drift(&ship, drive.as_ref(), &systems, d, &goal, &o, &links)
+        }
+        None => voyage::plan_with_links(&ship, drive.as_ref(), &systems, &from, &goal, &o, &links),
+    };
     let means = |ship: &sse_nav::Ship| {
-        let mut m = vec![];
-        if let Some(j) = &ship.jump {
-            m.push(serde_json::json!({
-                "means": "jump",
-                "words": format!("{}, {} t of {} in a {} t tank, {} days a jump{}", j.rating_words(), j.fuel(), j.fuel, j.tank_t, j.days_per_jump,
-                    j.limit_diameters.map(|n| format!(", from {n} star diameters out")).unwrap_or_default()),
-                "rule": j.rule,
-                "fictional": true,
-            }));
+        let mut m: Vec<serde_json::Value> = vec![];
+        if let Some(j) = &drive {
+            m.push(drive_words(j));
+        }
+        if let Some(why) = &inert {
+            m.push(serde_json::json!({ "means": "ftl", "words": why, "inert": true, "fictional": true }));
         }
         if ship.sustained {
             m.push(serde_json::json!({
@@ -293,6 +397,7 @@ pub(crate) fn plan_voyage(
                 .chain(v.legs.iter().map(|l| l.to.as_str()))
                 .filter_map(find)
                 .map(|i| systems[i].xyz_pc)
+                .chain(a.drift.map(|d| d.0.at_pc))
                 .collect(),
             Err(_) => vec![home],
         };
@@ -339,6 +444,7 @@ pub(crate) fn plan_voyage(
         "model": [
             "systems: the campaign's star cells around the start and the destination at the campaign's now (Y7a)",
             "jump: the ship's jump drive, a pack rule (fictional): its rating, fuel per parsec and days per jump",
+            "ftl: a drive with a speed, by the universe's rule (fictional): where it may start and end, its speed from the drive's rating, crew time as a share of home time",
             "flight: constant proper acceleration with turnover, special relativity and the relativistic rocket equation; a coast at the best speed the propellant allows (Baez, The Relativistic Rocket)",
             "fuel: carried leg to leg; a stop refuels only where the crew knows of a source the ship can use (a scoop for a giant, an ice processor for ice, docking for a port) that gives every fuel it burns; exotic fuels only at ports that stock them; unsurveyed systems are dry unless gambles are allowed, the ship can skim, and the odds clear the pack's floor",
             "odds: the ship's sensors where it has sensed a system, else giant-planet odds from the star's mass and metallicity (Johnson et al. 2010, PASP 122, 905; doi:10.1086/655775)",
@@ -356,6 +462,9 @@ pub(crate) fn plan_voyage(
         Err(r) => {
             out["voyage"] = serde_json::Value::Null;
             out["refusals"] = serde_json::to_value(r).expect("plain data");
+            if let (Some(why), Some(list)) = (&inert, out["refusals"].as_array_mut()) {
+                list.push(why.clone().into());
+            }
         }
     }
     if let Some(p) = power {
@@ -425,6 +534,14 @@ mod tests {
         let leg = &v["voyage"]["voyage"]["legs"][0];
         assert_eq!(leg["means"], "flight", "{v}");
         assert!(leg["ship_days"].as_f64() < leg["home_days"].as_f64());
+        // It says where it starts and ends, as far apart as it is long.
+        let end = |e: &str, i: usize| leg[e][i].as_f64().unwrap();
+        let ends = ["from_pc", "to_pc"].map(|e| [0, 1, 2].map(|i| end(e, i)));
+        let d = sse_nav::voyage::dist(&ends[0], &ends[1]);
+        assert!(
+            (d - leg["distance_pc"].as_f64().unwrap()).abs() < 1e-9,
+            "{leg}"
+        );
         // A chemical ship refuses, in words.
         let req = serde_json::json!({
             "op": "plan_voyage", "from": from, "to": to, "ship": "chemical-transfer"
@@ -572,14 +689,30 @@ mod tests {
         assert_eq!(ships.len(), 18);
         // The universe of the courier test above.
         let (mut k, from) = home_with_a_neighbour();
+        // Without the pack its jump rule is not in force: a ship's drive does nothing, and the answer says why.
+        let ask_for = |ship: &serde_json::Value| {
+            serde_json::json!({
+                "op": "plan_voyage", "from": from, "ship": ship,
+                "visited": [from], "minimise": "legs"
+            })
+            .to_string()
+        };
+        let v = ask(&mut k, &ask_for(&ships["traveller.courier"]));
+        assert_eq!(v["voyage"]["means"][0]["inert"], true, "{v}");
+        let alone = serde_json::json!({
+            "format": pack["format"], "id": pack["id"], "version": pack["version"], "kind": pack["kind"],
+            "kernel_range": pack["kernel_range"], "licence": pack["licence"],
+            "provides": { "other": { "ftl_rules": pack["provides"]["other"]["ftl_rules"] } }
+        });
+        let r = ask(
+            &mut k,
+            &serde_json::json!({ "op": "load_stack", "packs": [alone] }).to_string(),
+        );
+        assert_eq!(r["type"], "stack_loaded", "{r}");
         let mut jumped = 0;
         for (id, ship) in ships {
-            if let Some(rating) = ship["jump"]["rating_pc"].as_f64() {
-                let req = serde_json::json!({
-                    "op": "plan_voyage", "from": from, "ship": ship,
-                    "visited": [from], "minimise": "legs"
-                });
-                let v = ask(&mut k, &req.to_string());
+            if let Some(rating) = ship["ftl"]["rating"].as_f64() {
+                let v = ask(&mut k, &ask_for(ship));
                 assert_eq!(v["type"], "voyage_planned", "{id}: {v}");
                 // Where no star is within a parsec, a jump-1 ship has nowhere to go, and says so.
                 match v["voyage"]["voyage"]["legs"].as_array() {

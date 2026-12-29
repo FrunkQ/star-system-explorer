@@ -42,6 +42,7 @@ crates/sse-life/src/feedback.rs::default sse.redox.burial_efficiency the setting
 crates/sse-life/src/feedback.rs::default sse.redox.crust_fo2 the settings the block is given, not its sum
 crates/sse-life/src/feedback.rs::default sse.redox.metamorphic_gas_ratio the settings the block is given, not its sum
 crates/sse-life/src/speed.rs::speed sse.convection.speed how fast life spreads
+crates/sse-life/src/speed.rs::speed sse.plate.speed how fast an animal runs, not a plate of crust
 crates/sse-light/src/colour.rs::response sse.induction.response an eye's or a camera's response to colour
 crates/sse-light/src/disc_table.rs::disc sse.plasma.disc a black hole's disc of gas
 crates/sse-nav/src/entry.rs::scale_height sse.atmosphere.scale_height runs sse.air.scale_height
@@ -56,19 +57,25 @@ crates/sse-place/src/model.rs::luminosity_w sse.star.luminosity runs the main se
 crates/sse-place/src/model.rs::optical_depth sse.gas.optical_depth runs sse.climate.infrared_optical_depth through sse_physics::warmth
 crates/sse-small/src/comet.rs::onset_au sse.dynamo.onset where a comet wakes; the block is when a dynamo starts
 crates/sse-surface/src/ocean_cover.rs::sea_ice_share sse.climate.sea_ice_share runs the block through ice_share_about
+crates/sse-surface/src/impacts.rs::impacts sse.cave.tube_forming 1.0001 keeps the largest crater drawn just over the smallest listed
+crates/sse-surface/src/impacts.rs::impacts sse.chance.mean_even_in_log 1.0001 keeps the largest crater drawn just over the smallest listed
+crates/sse-surface/src/impacts.rs::moon_count sse.crater.moon_count asks the block, held by crates/sse-surface/src/laws.rs
+crates/sse-surface/src/laws.rs::* * holds the ground's blocks for its loops: each function asks the block it is named after
+crates/sse-weather/src/eddies.rs::convected_flux sse.dynamo.convected_flux runs sse.weather.plume_count
 crates/sse-survey/src/lib.rs::period sse.tides.period runs sse.orbit.period; the block is the time between tides
 crates/sse-time/src/white_dwarf.rs::default sse.activity.cycle_period_active Koester 2009's table of sinking times holds two of the same figures by chance; no sum is worked out
 crates/sse-time/src/white_dwarf.rs::default sse.plasma.charge_exchange Koester 2009's table of sinking times holds two of the same figures by chance; no sum is worked out
 crates/sse-time/src/white_dwarf.rs::default sse.remnant.from_core Koester 2009's table of sinking times holds two of the same figures by chance; no sum is worked out
-crates/sse-cosmos/src/remains.rs::shells sse.galaxy.stream_crossings only turns a spread into the width holding the middle 80 percent; the crossings are the block's, run in `strand`
-crates/sse-cosmos/src/remains.rs::strand sse.galaxy.stream_crossings turns the block's 80 percent width into a spread; the crossings come from the block, run through its held laws
-crates/sse-cosmos/src/remains.rs::threads sse.galaxy.stream_crossings turns the block's 80 percent width into a spread, as `strand` does; the crossings come from the block, run through its held laws
 crates/sse-nav/src/lib.rs::reserve sse.base.reserve the default share of propellant a craft holds back, a number; nothing kept in tanks
 crates/sse-climate/src/air_heat.rs::adiabat_top sse.weather.adiabat_top steps up in metres through air whose heat capacity changes with temperature, to a height; the block gives a pressure on one dry adiabat
-crates/sse-surface/src/survey.rs::day_hours sse.weather.thunder_heard the hours in a year by chance; it reads a locked world's day off its orbit
 crates/sse-weather/src/eddies.rs::speed sse.convection.speed runs sse.weather.cascade_speed, the wind round an eddy of one size
+crates/sse-weather/src/eddies.rs::speed sse.plate.speed the wind round an eddy, not a plate of crust
+crates/sse-weather/src/formations.rs::speed sse.plate.speed a wind's speed, not a plate of crust
 crates/sse-weather/src/formations.rs::speed sse.convection.speed the length of a wind's two parts, geometry
 crates/sse-weather/src/eddies.rs::convected_flux sse.dynamo.convected_flux runs sse.weather.plume_count
 crates/sse-weather/src/folds.rs::turn_rate sse.ship.turn_rate a cyclone's angular speed at a radius of its wind profile; the block is one momentum over one moment of inertia
 crates/sse-activity/src/lib.rs::sound_speed sse.launch.sound_speed a star's own ionised gas, five thirds by its kind and weighed in atomic masses; the block reads an air's weight and heat
 crates/sse-time/src/white_dwarf.rs::default sse.launch.rocket_drag a table of sinking times; two of its figures agree by chance
+crates/sse-nav/src/forms.rs::sized_for sse.cave.tube_forming a structure's size turned round from the light asked of it; 1.0001 and 0.9999 are its margins at a limit, met by chance
+crates/sse-nav/src/forms.rs::sized_for sse.chance.mean_even_in_log the same margin at a limit, met by chance
+crates/sse-nav/src/hop.rs::pull sse.galaxy.pull one name for two things: a world's gravity at a height over that at its ground; the block is a galaxy's pull on a star

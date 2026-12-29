@@ -75,7 +75,7 @@ export function smallPicture(s: SmallScene, wide: number, high: number, turn_deg
   // Roads first, a hair above the ground.
   for (const way of s.ways ?? []) {
     const c = back.map((g) => g * (way.kind === "road" ? 0.45 : way.kind === "track" ? 0.62 : 0.76));
-    const half = Math.max(WAY_HALF_M[way.kind], (0.8 * LOOKS) / k);
+    const half = Math.max(way.half_m ?? WAY_HALF_M[way.kind], (0.8 * LOOKS) / k);
     way.points.forEach((q, i) => {
       const o = way.points[i - 1];
       if (!o) return;

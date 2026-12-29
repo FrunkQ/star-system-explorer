@@ -1,0 +1,616 @@
+{
+ "format": "sse.assembly/1",
+ "id": "arcadia-base",
+ "name": "Arcadia base",
+ "about": "Our own guess at the first base, on the ice of Arcadia Planitia. It begins as a fuel works with nobody there: SpaceX has published the aim, to make the fuel for the trip home from Mars's own ice and air, but no plan of the place.",
+ "sources": {
+  "ours": "Our own guess: nobody has published a plan of the base"
+ },
+ "elements": [
+  {
+   "key": "works-hub",
+   "part": "room-plant",
+   "placements": [
+    {
+     "from": "2029-08-15",
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our layout: where Mars air, water and power meet to make methane and oxygen"
+  },
+  {
+   "key": "pumps",
+   "part": "works-compressors",
+   "placements": [
+    {
+     "from": "2029-08-15",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 72.897271031,
+     "out_m": 11.882646916,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our layout: draws in and squeezes the thin air"
+  },
+  {
+   "key": "splitter",
+   "part": "works-rack",
+   "placements": [
+    {
+     "from": "2029-08-15",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 278.130102354,
+     "out_m": 7.327922061,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our layout: splits water and makes methane"
+  },
+  {
+   "key": "well",
+   "part": "works-wellhead",
+   "placements": [
+    {
+     "from": "2029-08-15",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 280.619655276,
+     "out_m": 22.101877073,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our layout: melts buried ice and pumps it up; 370 t of it for one ship's fuel"
+  },
+  {
+   "key": "tank-1",
+   "part": "room-tank",
+   "placements": [
+    {
+     "from": "2029-08-15",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 0.0,
+     "out_m": 19.8,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our layout: liquid oxygen and methane, kept cold"
+  },
+  {
+   "key": "tank-2",
+   "part": "room-tank",
+   "placements": [
+    {
+     "from": "2029-08-15",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 21.801409486,
+     "out_m": 21.879889959,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our layout: liquid oxygen and methane, kept cold"
+  },
+  {
+   "key": "tank-3",
+   "part": "room-tank",
+   "placements": [
+    {
+     "from": "2029-08-15",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 38.659808254,
+     "out_m": 27.376870882,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our layout: liquid oxygen and methane, kept cold"
+  },
+  {
+   "key": "tank-4",
+   "part": "room-tank",
+   "placements": [
+    {
+     "from": "2029-08-15",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 50.194428908,
+     "out_m": 34.97534825,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our layout: liquid oxygen and methane, kept cold"
+  },
+  {
+   "key": "reactor-1",
+   "part": "room-reactor",
+   "placements": [
+    {
+     "from": "2029-08-15",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 113.096821918,
+     "out_m": 125.866148964,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our layout: about 1,000 kW between them, as twenty-five of the 40 kW reactors NASA plans for the Moon would give"
+  },
+  {
+   "key": "reactor-2",
+   "part": "room-reactor",
+   "placements": [
+    {
+     "from": "2029-08-15",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 110.885801461,
+     "out_m": 139.220900147,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our layout: about 1,000 kW between them, as twenty-five of the 40 kW reactors NASA plans for the Moon would give"
+  },
+  {
+   "key": "reactor-3",
+   "part": "room-reactor",
+   "placements": [
+    {
+     "from": "2029-08-15",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 109.046624298,
+     "out_m": 152.757119254,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our layout: about 1,000 kW between them, as twenty-five of the 40 kW reactors NASA plans for the Moon would give"
+  },
+  {
+   "key": "reactor-4",
+   "part": "room-reactor",
+   "placements": [
+    {
+     "from": "2029-08-15",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 107.495757877,
+     "out_m": 166.432370254,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our layout: about 1,000 kW between them, as twenty-five of the 40 kW reactors NASA plans for the Moon would give"
+  },
+  {
+   "key": "reactor-5",
+   "part": "room-reactor",
+   "placements": [
+    {
+     "from": "2029-08-15",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 119.8355391,
+     "out_m": 133.9020907,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our layout: about 1,000 kW between them, as twenty-five of the 40 kW reactors NASA plans for the Moon would give"
+  },
+  {
+   "key": "reactor-6",
+   "part": "room-reactor",
+   "placements": [
+    {
+     "from": "2029-08-15",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 117.164985057,
+     "out_m": 146.560463059,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our layout: about 1,000 kW between them, as twenty-five of the 40 kW reactors NASA plans for the Moon would give"
+  },
+  {
+   "key": "reactor-7",
+   "part": "room-reactor",
+   "placements": [
+    {
+     "from": "2029-08-15",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 114.904768808,
+     "out_m": 159.501769637,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our layout: about 1,000 kW between them, as twenty-five of the 40 kW reactors NASA plans for the Moon would give"
+  },
+  {
+   "key": "reactor-8",
+   "part": "room-reactor",
+   "placements": [
+    {
+     "from": "2029-08-15",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 112.972721331,
+     "out_m": 172.664949337,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our layout: about 1,000 kW between them, as twenty-five of the 40 kW reactors NASA plans for the Moon would give"
+  },
+  {
+   "key": "way",
+   "part": "room-passage-4",
+   "placements": [
+    {
+     "from": "2031-08-20",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 339.775140569,
+     "out_m": 31.047222116,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our guess: the first people, August 2031"
+  },
+  {
+   "key": "command",
+   "part": "room-command",
+   "placements": [
+    {
+     "from": "2031-08-20",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 328.570434385,
+     "out_m": 28.971041598,
+     "turn_deg": 90,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our guess"
+  },
+  {
+   "key": "lock",
+   "part": "room-airlock",
+   "placements": [
+    {
+     "from": "2031-08-20",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 344.931511841,
+     "out_m": 43.066483264,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our guess"
+  },
+  {
+   "key": "quarters-1",
+   "part": "room-quarters",
+   "placements": [
+    {
+     "from": "2031-08-20",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 337.067899562,
+     "out_m": 41.816139169,
+     "turn_deg": 90,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our guess"
+  },
+  {
+   "key": "mess",
+   "part": "room-mess",
+   "placements": [
+    {
+     "from": "2031-08-20",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 353.659808254,
+     "out_m": 39.899079746,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our guess"
+  },
+  {
+   "key": "greenhouse-1",
+   "part": "room-greenhouse",
+   "placements": [
+    {
+     "from": "2031-08-20",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 10.491477012,
+     "out_m": 40.426308784,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our guess"
+  },
+  {
+   "key": "lab",
+   "part": "room-lab",
+   "placements": [
+    {
+     "from": "2031-08-20",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 26.565051177,
+     "out_m": 43.323990673,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our guess"
+  },
+  {
+   "key": "garage",
+   "part": "room-garage",
+   "placements": [
+    {
+     "from": "2031-08-20",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 38.927543593,
+     "out_m": 51.158789881,
+     "style": "prefab",
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our guess"
+  },
+  {
+   "key": "quarters-2",
+   "part": "room-quarters",
+   "placements": [
+    {
+     "from": "2034-02-10",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 323.84181456,
+     "out_m": 48.964471877,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our guess: once the third fleet has landed, early 2034"
+  },
+  {
+   "key": "greenhouse-2",
+   "part": "room-greenhouse",
+   "placements": [
+    {
+     "from": "2034-02-10",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 7.696051722,
+     "out_m": 58.205356929,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our guess"
+  },
+  {
+   "key": "quarters-3",
+   "part": "room-quarters",
+   "placements": [
+    {
+     "from": "2034-02-10",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 313.919075813,
+     "out_m": 58.46999333,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our guess: once the third fleet has landed, early 2034"
+  },
+  {
+   "key": "greenhouse-3",
+   "part": "room-greenhouse",
+   "placements": [
+    {
+     "from": "2034-02-10",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 19.358994176,
+     "out_m": 61.591217584,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our guess"
+  },
+  {
+   "key": "quarters-4",
+   "part": "room-quarters",
+   "placements": [
+    {
+     "from": "2034-02-10",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 306.607074813,
+     "out_m": 69.480825684,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our guess: once the third fleet has landed, early 2034"
+  },
+  {
+   "key": "greenhouse-4",
+   "part": "room-greenhouse",
+   "placements": [
+    {
+     "from": "2034-02-10",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 29.577838681,
+     "out_m": 67.57937059,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our guess"
+  },
+  {
+   "key": "medbay",
+   "part": "room-medbay",
+   "placements": [
+    {
+     "from": "2034-02-10",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 353.659808254,
+     "out_m": 57.998772995,
+     "style": "prefab",
+     "paint": "#D9D8D2"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our guess"
+  },
+  {
+   "key": "workshop",
+   "part": "room-workshop",
+   "placements": [
+    {
+     "from": "2034-02-10",
+     "on": "works-hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 343.009176708,
+     "out_m": 58.757508809,
+     "style": "prefab",
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "ours",
+   "mark": "estimated",
+   "why": "our guess"
+  }
+ ]
+}

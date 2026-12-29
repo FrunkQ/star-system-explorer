@@ -62,6 +62,15 @@ flow.
   not (`checkRows`), in an order of its own; a confirmed check is said in its row only, not among the changes above
   (`changeLines`); and one that then moves elsewhere than was agreed is unticked where it stands.
 
+## Added with SF1 (27 Dec 2026), for every flow
+
+- **Try it on an example**: a flow that nothing here uses said only "No body uses this flow yet". It now offers its own worked examples
+  (its `tests`), each with its numbers, wherever its inputs are plain ones. A flow that reads a whole world's climate offers none.
+- **Change its numbers** (GM, on a desk where changes are not made): goes to the Edit desk with the flow still in front
+  (`ViewContext.toEdit`), where before its numbers could be read and nothing said how to change them.
+- A flow that starts at `craft.drawn` shows the face it gives (`FlowFace.svelte`), and its draft says "Follows": see
+  `SF1-ships-with-faces.md`.
+
 ## Tests
 
 - `crates/sse-kernel/src/form_tests.rs`: the shipped bare-world warmth opens as a form that checks and changes
@@ -82,7 +91,7 @@ flow.
 
 ## Next
 
-- `attach` and `set` items stay reserved. Flow edits still say "Does not reach yet" (`reach_of`); new workings reach.
+- `attach` and `set` items stay reserved. Flow edits still say "Does not reach yet" (`reach_of`), but for a flow a craft's picture reads (SF1); new workings reach.
 - "Keep as it was" on held things, "From your physics" on cards, the "Shipped | Yours" switch (BE8) and a table's
   "Carry the slope on" are not built yet.
 - Ship roles open in this editor (RO4c): the page's subject comes from the bench, so a ship bench needs no change here.

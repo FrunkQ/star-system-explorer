@@ -5,8 +5,9 @@ Free fan content (Alex, 19 and 20 Dec 2026; ruling row `handover/decisions/0020-
 - `pack.json` is written by `python3 -I scripts/build-hail-mary-pack.py` (`--check` fails when stale, and runs in `scripts/check.sh`). Never edit it by hand.
 - **Star systems** (`systems`, opened from Make a system, "From your packs"): Tau Ceti with Adrian, the three other worlds once claimed there, ALMA's belt of debris, and an ice giant of ours, Shepherd, that would keep the belt's inner edge clean; 40 Eridani with Erid, the book's Threeworld, and Planet Two and Planet Four, ours. An invented world is light enough, and far enough out, not to have been seen, and the kernel's own checks say each system lasts. Earth's home is the Solar System pack (`requires`: `sse.base-sol`). A figure the book does not give is worked out from the ones it does, or is ours and says so in its source.
 - **Living layers** (`weather_blooms`): Taumoeba (green) and Astrophage (dark red) hang in Adrian's air as coloured, patchy layers. Any pack can add its own.
-- **Ships**: the Hail Mary, the Blip-A, the two docked, and the beetle (one design, flown four times as John, Paul, George and Ringo), each a build of Shipyard parts with its weight and thrust from the kernel's sums. The Hail Mary's centre slides out on its cables, swings across them and turns for one g. Docked, the two turn together with the line out. The Blip-A shows no running lights, alone or docked: her crew are blind. Docked, the Hail Mary keeps four lamps of her own.
-- **Postcards** (`postcards.json`, made by `node scripts/build-hail-mary-postcards.mjs` in the built shell, never by hand): "Hail Mary, in order", ten cards. What they cannot show yet is below.
+- **Ships**: the Hail Mary, the Blip-A, the two docked, the two side by side, and the beetle (one design, flown four times as John, Paul, George and Ringo), each a build of Shipyard parts with its weight and thrust from the kernel's sums. The Hail Mary's centre slides out on its cables, swings across them and turns for one g. Side by side, the two turn like wheels on one axle, each about its own middle, with a tube straight across from her crew section that can be let go and joined again. The Blip-A shows no running lights, alone or docked: her crew are blind. Docked, the Hail Mary keeps four lamps of her own.
+- **Sets in orbit**: "The two ships, met" and "The Hail Mary and her four beetles", put up in one press at a world, for a scene of your own.
+- **Postcards** (`postcards.json`, made by `node scripts/build-hail-mary-postcards.mjs` in the built shell, never by hand): "Hail Mary, in order", sixteen cards. Nine of the twelve of ships show them in orbit, and three between the stars, in place: each card carries its ships and their world, so it opens wherever this pack is. What they cannot show yet is below.
 - **Shape**: after the film. The Blip-A's rods are about 300 m, the film's look beside the Hail Mary; the book gives 139 m.
 - **Where we part from the book**: the flights keep the book's times and carry the fuel relativity asks for, about 41,500 t for the Hail Mary against the book's 2,000 t. The Blip-A's is about 998,000 t against 31,000 t. The breeding layer's height is set by its pressure; the book's height does not fit its own gravity.
 - **Erid's day**: the book's 5.1 hours is on its card, but SSE4's tides say a world this close to its star stopped turning long ago, so its weather is that of a world with one face to its star. The rule is the engine's for every world and is left alone here.
@@ -19,24 +20,24 @@ Nothing here is staged. A beat SSE4 cannot do truly has no card until it can; it
 | # | Beat | Card | Waits for |
 |---|---|---|---|
 | 1 | The Hail Mary, ready to leave | `leaving` | |
-| 2 | Earth to Tau Ceti, both clocks running | none | flights between a campaign's own systems, with a place for the ship on the way |
+| 2 | Earth to Tau Ceti, both clocks running | `under-way` | |
 | 3 | Arrival at Tau Ceti | `tau-ceti` | |
 | 4 | The Blip-A | `blip-a` | |
-| 5 | The Blip-A comes over and the two join | none | ships that join on screen |
-| 6 | The Hail Mary splits and turns for weight | `spinning` | the spin-up as a move: the same |
-| 7 | The two made fast; then, as in the film, the Hail Mary lets out her line and spins, the Blip-A matches her and the tube joins again | `docked`, `turning-together` | the moves between: letting go, spinning up, matching and joining again while turning, the same |
+| 5 | The Blip-A comes over and the two join | `coming-over` | |
+| 6 | The Hail Mary splits and turns for weight | `spinning` | |
+| 7 | The two made fast; then, as in the film, the Hail Mary lets out her line and spins, the Blip-A matches her and the tube joins again | `docked`, `turning-apart`, `turning-together` | cards for the moves between: letting go, matching and joining again while turning can be played now |
 | 8 | Astrophage, built as blocks | none | Orac's second showcase (ND9). The blocks go into this pack, ready made, under `provides` beside the fuel |
 | 9 | Adrian | `adrian` | |
 | 10 | The sampler let down on its chain | none | the line let out into air (LN1); the living part, ND9 |
-| 11 | The two part, each for home | none | parting on screen, and the flights of beat 2 |
-| 12 | The beetles go; the Hail Mary stops and turns back | `beetle`, the ship alone | four ships let go from one, and a flight that changes its mind on the way |
+| 11 | The two part, each for home | `parting` | the Blip-A's own flight home |
+| 12 | The beetles leave the speeding Hail Mary, engines firing; she turns, burns and is gone (Alex, 27 Dec: the close) | `beetle`, the ship alone; `beetles-away`; `turned` | |
 | 13 | 40 Eridani, and Erid | `forty-eridani`, `erid` | |
 
-A ship's card is drawn in the Shipyard, because a postcard cannot yet draw a craft standing in space.
+The two ships' cards stand over Adrian, where the pack has a world to put them round; the book has them meet before they reach it. The card before leaving stands over Earth. The three between the stars are flown: the voyage planner's own legs between the real places of the Sun, Tau Ceti and 40 Eridani, her engines shut off on the way home, the beetles let go there. The weights, thrust and exhaust are the Shipyard's for each design. Three settings are ours, because the Shipyard does not yet give a built ship them: the drives may burn all the way, nothing is kept back, and a ship may take the push it is built for.
 
 ## Where the stars are
 
-Measured, not the book's: from Gaia, read on Wikipedia, and the same within half a percent in the HYG catalogue (Hipparcos). A pack cannot say this yet; "Plan voyages between placed systems" is making the field, and until it does a system lands on the nearest generated star that fits, so the distances between them are not the real ones.
+Measured, not the book's: from Gaia, read on Wikipedia, and the same within half a percent in the HYG catalogue (Hipparcos). The pack gives these figures, so each star stands at its measured place and the distances between them are the real ones.
 
 | Star | Right ascension, declination (J2000) | Parallax, mas | From the Sun |
 |---|---|---|---|

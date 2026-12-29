@@ -80,8 +80,11 @@ pub struct GlowMap {
 }
 
 /// The observer's sky axes, as the draw uses them: x toward the galaxy's
-/// centre in the plane, z toward the galaxy's north, y completing a
-/// right-handed set.
+/// centre in the plane, z the galaxy's north, y completing a right-handed
+/// set, which is the way the disc turns. North is the side our galaxy turns
+/// clockwise seen from, so that the Sun moves toward l = 90 (IAU 1958,
+/// Blaauw et al. 1960). Every disc here turns anticlockwise about its own
+/// +z, so its north is -z.
 pub fn sky_axes(obs: [f64; 3]) -> [[f64; 3]; 3] {
     let n = m::sqrt(obs[0] * obs[0] + obs[1] * obs[1]);
     let ex = if n > 0.0 {
@@ -89,7 +92,7 @@ pub fn sky_axes(obs: [f64; 3]) -> [[f64; 3]; 3] {
     } else {
         [1.0, 0.0, 0.0]
     };
-    let ez = [0.0, 0.0, 1.0];
+    let ez = [0.0, 0.0, -1.0];
     let ey = [
         ez[1] * ex[2] - ez[2] * ex[1],
         ez[2] * ex[0] - ez[0] * ex[2],

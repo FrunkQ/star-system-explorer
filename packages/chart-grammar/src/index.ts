@@ -60,3 +60,4 @@ export { deliver, deliverOut, playDelivery, keyframesFor, easingFor, staggerOf, 
 export type { Playing } from "./deliver.ts";
 export { pageTurn, turnDrag, turnCommits, curlTurn, curlAt, easeTurn, CURL_MS } from "./page-turn.ts";
 export type { TurnDrag, PageTurnOptions, Curl, CurlTurnOptions } from "./page-turn.ts";
+export { ageClock, ageWords, dateFrom, starsOf, timeLead, type AgeOf } from "./clocks.ts";

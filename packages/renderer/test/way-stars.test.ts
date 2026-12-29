@@ -16,10 +16,10 @@ function seenFrom(eye: Vec3, stars: Record<string, Vec3>): SeenFromPlace {
   const at = Object.values(stars).map((p) => [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]]);
   const d = at.map((v) => Math.hypot(...v));
   const V = d.map((x) => SUN_V + 5 * Math.log10(x * PC_AU));
-  // Along the eye's sky axes, as the kernel gives them: x toward the galaxy's centre.
+  // Along the eye's sky axes, as the kernel gives them: x toward the galaxy's centre, z its north, the galaxy's own -z.
   const r = Math.hypot(eye[0], eye[1]);
   const [cx, cy] = [-eye[0] / r, -eye[1] / r];
-  return { xyz_pc: eye, address: Object.keys(stars), dir: at.flatMap((v, i) => [v[0]! * cx + v[1]! * cy, v[1]! * cx - v[0]! * cy, v[2]!].map((x) => x / d[i]!)), distance_pc: d, mag: { V, B: V.map((m) => m + 0.65) }, sun_mag_v: SUN_V };
+  return { xyz_pc: eye, address: Object.keys(stars), dir: at.flatMap((v, i) => [v[0]! * cx + v[1]! * cy, v[0]! * cy - v[1]! * cx, -v[2]!].map((x) => x / d[i]!)), distance_pc: d, mag: { V, B: V.map((m) => m + 0.65) }, sun_mag_v: SUN_V };
 }
 const local = (address: string, xyz_pc: Vec3, more: Partial<LocalStar> = {}) => ({ address, xyz_pc, luminosity_lsun: 1, teff_k: 5772, centre: false, ...more }) as LocalStar;
 const near = (a: number, b: number, rel: number, what: string) => assert.ok(Math.abs(a - b) <= rel * Math.max(1e-30, Math.abs(b)), `${what}: ${a} is not ${b}`);
@@ -47,6 +47,8 @@ test("the meter reads the stars in the frame, and near the target its light alon
   near(at(0.001) / at(0.01), 100, 0.01, "inverse square");
   // Looking away from everything there is nothing to read.
   assert.deepEqual(wayMeter(w, [0, -20, 0], { ...view, forward: [0, -1, 0] }), { stars: 0, target: 0 });
+  // As the camera goes over to its world the target leaves the picture, and the exposure is held.
+  near(wayMeter(w, [0.05, -0.01, 0], view).target / at(0.01), 1, 1e-6, "off to the side it counts as ahead");
   // A star flown past a thousandth of a parsec off is thousands of times brighter than the gas, and still counts for little.
   const gas = 1e-4;
   const past: Vec3 = [0, w.at_pc[3 * w.address.indexOf("behind") + 1]! - 1e-3, 0];
@@ -90,7 +92,7 @@ test("the list of nearby stars is laid with its x toward the galaxy's centre, an
   assert.deepEqual(w.address, ["in", "up"]);
   near(w.at_pc[1]!, -7, 1e-6, "centreward");
   assert.ok(Math.abs(w.at_pc[0]!) < 1e-6);
-  near(w.at_pc[5]!, 3, 1e-6, "up");
+  near(w.at_pc[5]!, -3, 1e-6, "up");
   // The same star in both lists is one star.
   assert.equal(wayStars("k", [0, 8000, 0], [seenFrom([0, 8000, 0], { in: [0, 7993, 0] })], [local("in", [7, 0, 0])]).n, 1);
 });
@@ -137,17 +139,21 @@ test("the place: the system's own, or the star it was put at, else the Sun's, as
     }) as unknown as WayReader;
   const put = (await wayPlace(reader({ star: "t:star" }, true), "t:put"))!;
   assert.deepEqual({ ...put, to_galaxy: 0 }, { pc: [0, 8000, 3], from: "system", star: "t:star", to_galaxy: 0 });
-  // Its z axis is toward the galaxy's centre (l 0), which from there is down the galaxy's own y; its y axis is its pole.
-  assert.deepEqual(put.to_galaxy.map((r) => r.map((x) => x + 0)), [[1, 0, 0], [0, 0, -1], [0, 1, 0]]);
+  // Its z axis is toward the galaxy's centre (l 0), which from there is down the galaxy's own y; its y axis is the galaxy's
+  // north, down the galaxy's own z.
+  assert.deepEqual(put.to_galaxy.map((r) => r.map((x) => x + 0)), [[-1, 0, 0], [0, 0, -1], [0, -1, 0]]);
   assert.equal((await wayPlace(reader({}, true), "t:sol"))!.star, undefined, "at the Sun's place, with no star of the galaxy's");
   const none = (await wayPlace(reader(null, true), "t:none"))!;
   assert.deepEqual([none.pc, none.from], [[-8000, 0, 6], "sun"]);
-  assert.deepEqual(none.to_galaxy.map((r) => r.map((x) => x + 0)), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+  assert.deepEqual(none.to_galaxy.map((r) => r.map((x) => x + 0)), [[1, 0, 0], [0, -1, 0], [0, 0, -1]]);
   assert.equal(await wayPlace(reader(null, false), "t:none"), null);
   assert.ok(asked.every((a) => a.limit_mag! < -2), "brighter than any star");
 });
 
 test("the galaxy's gas never fades to black on the way in: it stays about as bright as the band on the system's own screen", () => {
-  for (const cd of [1e-6, 1e-4]) assert.ok(Math.abs(cd * wayGasScale(cd) - 0.008) < 1e-9, "the middling part of the frame a fifth of the band's brightest");
+  // As the finish shows it: Khronos PBR Neutral takes light under 0.08 to 6.25 times its square, then the screen's curve.
+  const shown = (v: number) => 255 * (1.055 * (6.25 * v * v) ** (1 / 2.4) - 0.055);
+  assert.ok(shown(0.04 / 5) < 2, "a fifth of the band's brightest reads as black");
+  for (const cd of [1e-6, 1e-4]) assert.ok(shown(cd * wayGasScale(cd)) > 6 && cd * wayGasScale(cd) < 0.04, "seen, and fainter than the band's brightest");
   assert.equal(wayGasScale(0), 0);
 });

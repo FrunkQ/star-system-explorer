@@ -41,6 +41,16 @@ gave one, the climb's working settings, the jet's gas, and how a spent stage tum
   it says how thin the air must be before a rocket may coast, not what anything is made of.
 - New contract cases are in `tests/contract/areas/launch.json`; the core golden file did not move.
 
+## A stage that flies home
+
+- A stage may give `keep_kg`: propellant it doesn't burn on the way up. It lets go with that much aboard, and the climb
+  is planned with what is left.
+- Each stage let go says how it was moving, `let_go`: height, distance, its two speeds over the ground, where its nose points,
+  its mass and how much of that is propellant. A flight home (`hop.rs`, another thread's) starts from there.
+- Its `track` is still the fall with no engine lit.
+- Not done: no screen or build sets `keep_kg` yet, nothing works out how much a flight home needs, and the next stage
+  can't light before the one below lets go, as Starship's does.
+
 ## Next
 
 LP2 the launch pad, LP3 the takeoff film.

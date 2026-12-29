@@ -1,0 +1,22 @@
+{
+ "construct": "vandenberg-75-1-2",
+ "name": "Space Launch Complex 2W",
+ "about": "99 launches toward orbit from here by late 2026, most of them Delta 7920-10C.",
+ "gcat": "vandenberg-75-1-2",
+ "pieces": [
+  {
+   "from_s": -1271462400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 34.7555,
+    "lon_deg": -120.6223
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m"
+  }
+ ],
+ "events": []
+}

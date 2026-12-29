@@ -17,10 +17,9 @@ const text = (p: string) => readFileSync(new URL(p, root), "utf8");
 const packs = [JSON.parse(text("packs/base-physics/pack.json")), JSON.parse(text("packs/base-time/pack.json"))];
 
 test("the lander a world's air suggests", () => {
-  assert.equal(suggestLander(0, 250), "moon-lander");
-  assert.equal(suggestLander(0.006, 210), "mars-lander");
-  assert.equal(suggestLander(1.5, 94), "titan-probe");
-  assert.equal(suggestLander(1.013, 288), "capsule");
+  assert.equal(suggestLander(0), "turnstone");
+  assert.equal(suggestLander(1.4e-5), "turnstone", "Triton's trace of air");
+  for (const bar of [0.006, 1.013, 1.5, 92]) assert.equal(suggestLander(bar), "kittiwake");
 });
 
 test("a drop ship overhead is suggested to fly the drop", () => {
@@ -95,6 +94,8 @@ test("landmarks, descents and the ground round a site on the sample Earth and Mo
 
     const player = await Session.open(k.client, tableSeat(), { id: "kestrel", seed: "k" }, packs);
     assert.equal((await player.planDescent({ system: sys, body: earth.address, lat_deg: 0, lon_deg: 0, lander: "capsule" })).ok, false);
+    // A hop is the GM's to plan too (HP1): it would tell of ground the seat has not seen.
+    assert.equal((await player.planHop!({ system: sys, body: earth.address, lat_deg: 0, lon_deg: 0, craft: "capsule" })).ok, false);
     assert.equal((await player.surfaceLandmarks(sys, earth.address)).ok, false);
     assert.equal((await player.surfaceTilesAt(sys, earth.address, keys)).ok, false);
     // While the table watches a landing on Earth, the seat may ask its own kernel for that world's ground, and no
@@ -191,7 +192,8 @@ test("the Land screen's own link and title carry the landing (LR5b)", () => {
   assert.equal(landingTimeOf(180), "night");
   assert.equal(landingTimeOf(40), null, "14:40 is no quick hour");
   const capsule = { ...show, lander: "capsule", hour_deg: 40, site: { lat_deg: -3, lon_deg: 12, label: "" } };
-  assert.deepEqual(landingLinkSite(capsule), { lat_deg: -3, lon_deg: 12, lander: "capsule" });
+  assert.deepEqual(landingLinkSite(capsule), { lat_deg: -3, lon_deg: 12 }, "a kernel template is no craft to name");
+  assert.deepEqual(landingLinkSite({ ...capsule, lander: { mass_kg: 1 }, design: "turnstone" }), { lat_deg: -3, lon_deg: 12, lander: "turnstone" });
   assert.equal(landingTitle(capsule, "Mars"), "Mars, landing at 3° S, 12° E");
   assert.equal(landingLinkSite({ nope: 1 }), null);
 });

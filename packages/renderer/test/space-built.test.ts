@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { carriedOn, drawnShare, firstLook, hangs, spaceLight, spaceModel, turning } from "../src/space-built.ts";
+import { carriedOn, darkLight, darkLux, drawnShare, firstLook, hangs, spaceLight, spaceModel, starlight, turning } from "../src/space-built.ts";
 import type { BuildRecipe } from "../src/ship-build.ts";
 import type { PartsPalette } from "../../ui-contract/src/index.ts";
 
@@ -23,6 +23,38 @@ test("its longest side points at the world and its thinnest to the poles of its 
       near(dot(y, z), 0);
       near(x[0] * (y[1] * z[2] - y[2] * z[1]) + x[1] * (y[2] * z[0] - y[0] * z[2]) + x[2] * (y[0] * z[1] - y[1] * z[0]), 1);
     }
+});
+
+test("between the stars: even starlight comes from all round, and a brighter side is a direction", () => {
+  // Six stars alike, one each way: no side is brighter, and any face has a quarter of all of it.
+  const six = [1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1];
+  const even = starlight(six, new Array(18).fill(1e-9))!;
+  assert.ok(Math.abs(even.of_sun / 1.5e-9 - 1) < 1e-9, `${even.of_sun}`);
+  assert.ok(even.light.star < 1e-9 && Math.abs(even.light.world[1] - 1) < 1e-9);
+  // One star alone is a sun, however faint: all of its light on a face turned to it.
+  const one = starlight([0, 1, 0], [2e-9, 2e-9, 2e-9])!;
+  assert.ok(Math.abs(one.sun[1] - 1) < 1e-12 && Math.abs(one.light.star - 1) < 1e-12 && Math.max(...one.light.world) < 1e-12);
+  assert.ok(Math.abs(one.of_sun / 2e-9 - 1) < 1e-9);
+  assert.equal(starlight([], []), null);
+});
+
+test("between the stars: a craft is seen by whichever is brightest of the stars, its own lamps and a neighbour's", () => {
+  const lamp = { key: "a", at: [0, 0, 0] as [number, number, number], flux_lm: 4 * Math.PI * 900, beam_deg: 180, colour_k: 4000 };
+  const lit = { model: { lamps: [lamp], radius_m: 20 }, r_m: [30, 0, 0] as [number, number, number] };
+  const plain = { model: { lamps: [], radius_m: 1 }, r_m: [0, 0, 0] as [number, number, number] };
+  const stars = { light: { star: 0.5, world: [0.5, 0.5, 0.5] as [number, number, number] }, sun: [0, 1, 0] as [number, number, number] };
+  // 900 candela from 30 m off is one lux; from half way out in its own hull, nine.
+  assert.ok(Math.abs(darkLux(plain, [lit], 2e-4) - 1) < 1e-12);
+  assert.ok(Math.abs(darkLux(lit, [plain], 2e-4) - 9) < 1e-12);
+  assert.equal(darkLux(plain, [], 2e-4), 2e-4);
+  const l = darkLight(plain, [lit], stars, 2e-4, 1);
+  assert.deepEqual(l.down, [1, 0, 0]);
+  const y = 0.2126 * l.light.world[0] + 0.7152 * l.light.world[1] + 0.0722 * l.light.world[2];
+  assert.ok(Math.abs(y - 1) < 0.02, `${y}`);
+  assert.ok(Math.abs(l.light.star - 1e-4) < 1e-12);
+  // On its own it has the starlight as it comes, the even part from the side away from the brighter.
+  const alone = darkLight(plain, [], stars, 2e-4, 2e-4);
+  assert.deepEqual([alone.light, alone.down.map((x) => x + 0)], [stars.light, [0, -1, 0]]);
 });
 
 test("one that turns keeps its line at the pole of its orbit and goes round it at its own rate", () => {

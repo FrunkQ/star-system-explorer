@@ -775,6 +775,26 @@
    "span_m": 2.9
   },
   {
+   "jcat": "FAM-first-landing-lk-ascent",
+   "name": "First Moon landing (LK), lifted off",
+   "launched": "1969 Jun 27",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 3.1,
+   "diameter_m": 2.2,
+   "span_m": 2.2
+  },
+  {
+   "jcat": "FAM-first-landing-lk-landing-frame",
+   "name": "First Moon landing (LK), landing frame",
+   "launched": "1969 Jun 27",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 2.1,
+   "diameter_m": 2.9,
+   "span_m": 2.9
+  },
+  {
    "jcat": "FAM-rocket-apollo-11-1969-jul-16",
    "name": "Saturn V for Apollo 11",
    "launched": "1969 Jul 16",
@@ -801,6 +821,26 @@
    "owner": "NASA",
    "state": "US",
    "length_m": 6.2,
+   "diameter_m": 4.3,
+   "span_m": 4.3
+  },
+  {
+   "jcat": "FAM-apollo-11-lander-ascent",
+   "name": "Apollo 11 Eagle, lifted off",
+   "launched": "1969 Jul 16",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 3.7,
+   "diameter_m": 4.3,
+   "span_m": 4.3
+  },
+  {
+   "jcat": "FAM-apollo-11-lander-descent-stage",
+   "name": "Apollo 11 Eagle, descent stage",
+   "launched": "1969 Jul 16",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 2.6,
    "diameter_m": 4.3,
    "span_m": 4.3
   },
@@ -861,6 +901,46 @@
    "owner": "NASA",
    "state": "US",
    "length_m": 6.2,
+   "diameter_m": 4.3,
+   "span_m": 4.3
+  },
+  {
+   "jcat": "FAM-luna-16-lk-ascent",
+   "name": "Luna 16 (LK), lifted off",
+   "launched": "1969 Sep 21",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 3.1,
+   "diameter_m": 2.2,
+   "span_m": 2.2
+  },
+  {
+   "jcat": "FAM-luna-16-lk-landing-frame",
+   "name": "Luna 16 (LK), landing frame",
+   "launched": "1969 Sep 21",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 2.1,
+   "diameter_m": 2.9,
+   "span_m": 2.9
+  },
+  {
+   "jcat": "FAM-apollo-12-lander-ascent",
+   "name": "Apollo 12 lander, lifted off",
+   "launched": "1969 Sep 19",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 3.7,
+   "diameter_m": 4.3,
+   "span_m": 4.3
+  },
+  {
+   "jcat": "FAM-apollo-12-lander-descent-stage",
+   "name": "Apollo 12 lander, descent stage",
+   "launched": "1969 Sep 19",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 2.6,
    "diameter_m": 4.3,
    "span_m": 4.3
   },
@@ -961,6 +1041,26 @@
    "owner": "NASA",
    "state": "US",
    "length_m": 6.2,
+   "diameter_m": 4.3,
+   "span_m": 4.3
+  },
+  {
+   "jcat": "FAM-apollo-15-lander-ascent",
+   "name": "Apollo 15 Seahawk, lifted off",
+   "launched": "1971 Oct 18",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 3.7,
+   "diameter_m": 4.3,
+   "span_m": 4.3
+  },
+  {
+   "jcat": "FAM-apollo-15-lander-descent-stage",
+   "name": "Apollo 15 Seahawk, descent stage",
+   "launched": "1971 Oct 18",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 2.6,
    "diameter_m": 4.3,
    "span_m": 4.3
   },
@@ -2051,8 +2151,8 @@
    "owner": "nobody",
    "state": "US",
    "length_m": 1100,
-   "diameter_m": 840,
-   "span_m": 840
+   "diameter_m": 654,
+   "span_m": 654
   },
   {
    "jcat": "FAM-ranger-2",
@@ -2070,9 +2170,9 @@
    "launched": "2005 Mar  1",
    "owner": "Mars alliance",
    "state": "US",
-   "length_m": 33,
-   "diameter_m": 44,
-   "span_m": 44
+   "length_m": 1100,
+   "diameter_m": 654,
+   "span_m": 654
   },
   {
    "jcat": "FAM-titan-probe",

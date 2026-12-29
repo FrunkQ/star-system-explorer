@@ -37,6 +37,39 @@
           "why": "a flat panel radiates from both faces at emissivity 0.9; area = waste heat / (2 e sigma T^4)",
           "src": "authored"
         },
+        "breakup": {
+          "breaking_factor": 1.4,
+          "ride_up_g": 6.0,
+          "crack_m_s": 1500.0,
+          "gas_index": 1.4,
+          "reacted_share": 0.05,
+          "aimed_share": 0.15,
+          "heated_share": 0.25,
+          "boiled_share": 0.3,
+          "moving_share": 0.4,
+          "scuttle_j_kg": 4184.0,
+          "small_share": 0.15,
+          "break_j_kg": 40000.0,
+          "boil_j_kg": 12000000.0,
+          "debris_scale_kg": 1000.0,
+          "debris_m2_kg": 0.3,
+          "debris_m_s": 70.8,
+          "debris_spread": 0.4,
+          "pieces_max": 24,
+          "piece_min_share": 0.02,
+          "why": "how a ship breaks up (DS1): metal breaks at 1.4 times what it is built for; every craft is taken to be built for the ride up on a launcher, 6 g along its length, as well as for its own engines and the pressure inside it; a crack runs at about a third of the speed of sound in metal; where fuel and what burns it both spill, 0.05 of what could react does so before it is gone in a vacuum, and 0.15 where charges were set to mix them; a quarter of the blast's heat reaches the rest of the spill, and a liquid the sheet has no figures for boils away by 0.3; four tenths of a blast ends up moving things; a self-destruct's charges are one part in a thousand of the hull's mass at 4.184 MJ a kilogram, on the tanks first; 40 kJ a kilogram breaks a craft up fully and leaves about 0.15 of it in small pieces, 12 MJ a kilogram leaves nothing solid; debris speeds and counts are the NASA breakup model's for explosions, scaled up by mass. The shares are for play and are in the fudge register (F-DS1-shares)",
+          "src": "authored; the ride up: Falcon User's Guide (SpaceX, 2021), the largest axial load a Falcon 9 gives, point A of its envelope, as tabulated in arXiv:2401.12706, Table 1"
+        },
+        "long_burn": {
+          "hours": 1.5,
+          "why": "a burn longer than one low orbit round a rocky world (about an hour and a half) cannot be flown as a short kick, so a drive that can keep one up is a sustained drive: it may fly one long burn instead of kicks and a coast. Asked at the push she is flown at, full tanks",
+          "src": "period of a low orbit, sqrt(3 pi / (G density)), about 84 minutes at Earth's density; rounded up"
+        },
+        "tanks": {
+          "u_w_m2_k": 0.8,
+          "why": "sprayed-on foam an inch thick, as the Saturn V and the Shuttle kept hydrogen in: about 0.02 W/m/K over 0.025 m; blankets of foil, for months in space, let through far less",
+          "src": "authored"
+        },
         "drive_heat": [
           {
             "fuels": [

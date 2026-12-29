@@ -173,6 +173,7 @@ pub fn decode_level(bytes: &[u8], parent: Option<&Level>) -> Result<Level, Strin
 }
 
 /// Root mean square of a tile's residuals (steps of `quantum`) in blocks of [`BLOCK`] samples, inside the border.
+// plumbing: how rough measured heights are, by statistics.
 fn block_slope(hs: &[i32], samples: u32, quantum: i32) -> Vec<f32> {
     // Rounding to whole steps adds q²/12 to the mean square slope (two axes of a central difference); taken off.
     // The block's mean tilt is taken off too: a broad even slope (Mars's northern plains fall gently for thousands of
@@ -218,14 +219,10 @@ pub struct Measured {
     /// The 90th percentile of the finest level's block slopes (metres per sample): the world's roughest ground,
     /// which carries the generated crater population in full (see [`Measured::crater_share`]).
     rough_slope: f64,
+    /// The levels held over the whole world.
     levels: Vec<Level>,
-    /// The finest level held over the whole world; finer levels (detail tiles) hold only some places.
-    full_top: u8,
-    /// The detail tiles' own measurement spacing, metres (their source is finer than the globe's).
-    detail_spacing_m: f64,
-    /// Where the detail tiles are read (L7b): the area's centre, and the cosines of its inner radius (detail in full)
-    /// and outer radius (the globe again); between them the atlas blends the two. None: no detail.
-    detail_area: Option<([f64; 3], f64, f64)>,
+    /// Finer ground round chosen places (L7b), each read from its own files when something asks for ground there.
+    patches: Vec<Patch>,
     /// Where the world's lava plains lie (its named plains units, `LavaPlains`), each a direction and the cosine of
     /// its radius; empty where the table names none.
     plains: Vec<([f64; 3], f64)>,
@@ -235,6 +232,94 @@ pub struct Measured {
     /// Where the ice floats: the measured ice shelves' share of each sample, per mille, on the same grid
     /// (`shelf_files`); empty without one.
     shelf: Vec<Level>,
+}
+
+/// L7b: finer measured ground round one place. Where it lies and how fine it is are known from the table; its heights are
+/// read the first time ground inside it is asked for, so a world costs only its globe until someone goes there.
+#[derive(Clone)]
+struct Patch {
+    /// The area's centre, and the cosines of its inner radius (the patch in full) and its outer (the globe again);
+    /// between them the atlas blends the two.
+    centre: [f64; 3],
+    cos_inner: f64,
+    cos_outer: f64,
+    /// Its outer radius seen from the world's middle, radians.
+    outer_rad: f64,
+    /// Its finest level.
+    last: u8,
+    /// Its source's own spacing, metres (finer than the globe's).
+    spacing_m: f64,
+    /// Its level files, coarsest first, as on-demand built-in paths.
+    files: Vec<String>,
+    held: std::sync::OnceLock<Vec<Level>>,
+}
+
+/// What a patch is, and not whether it has been read: an answer may not hang on that.
+impl std::fmt::Debug for Patch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Patch({:?}, level {})", self.files, self.last)
+    }
+}
+
+impl Patch {
+    // plumbing: the edges of a patch's area on the sphere.
+    fn of(p: &GroundPatch, full_top: u8) -> Patch {
+        let (la, lo) = (p.area.lat_deg.to_radians(), p.area.lon_deg.to_radians());
+        let r = p.area.radius_m;
+        Patch {
+            centre: [
+                sse_core::math::cos(la) * sse_core::math::cos(lo),
+                sse_core::math::cos(la) * sse_core::math::sin(lo),
+                sse_core::math::sin(la),
+            ],
+            cos_inner: sse_core::math::cos(p.area.inner_m / r),
+            cos_outer: sse_core::math::cos(p.area.outer_m / r),
+            outer_rad: p.area.outer_m / r,
+            last: full_top + p.files.len() as u8,
+            spacing_m: p.spacing_m,
+            files: p.files.clone(),
+            held: std::sync::OnceLock::new(),
+        }
+    }
+
+    /// How much of it a direction takes, 0 to 1: a smooth step from its outer radius to its inner.
+    fn weight(&self, d: [f64; 3]) -> f64 {
+        let c = self.centre;
+        let dot = c[0] * d[0] + c[1] * d[1] + c[2] * d[2];
+        let t = ((dot - self.cos_outer) / (self.cos_inner - self.cos_outer)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    }
+
+    /// Its levels, the first of them hanging from the globe's finest. None while the browser kernel has not been handed
+    /// them: every one is then on [`sse_builtin::wanted`], which the shell fetches before it asks again, and what is
+    /// being worked out is marked so that nobody keeps it.
+    fn levels(&self, globe: &Level) -> Option<&[Level]> {
+        if let Some(l) = self.held.get() {
+            return Some(l);
+        }
+        let files: Vec<Option<&[u8]>> = self.files.iter().map(|p| sse_builtin::bytes(p)).collect();
+        let read = files
+            .into_iter()
+            .collect::<Option<Vec<&[u8]>>>()
+            .and_then(|files| decode_chain(&files, globe).ok());
+        match read {
+            Some(l) => Some(self.held.get_or_init(|| l)),
+            None => {
+                sse_kept::partial();
+                None
+            }
+        }
+    }
+}
+
+/// Decode levels that carry on from `parent`, coarsest first.
+fn decode_chain(files: &[&[u8]], parent: &Level) -> Result<Vec<Level>, String> {
+    let mut out: Vec<Level> = vec![];
+    for f in files {
+        let l = decode_level(f, Some(out.last().unwrap_or(parent)))?;
+        out.push(l);
+    }
+    Ok(out)
 }
 
 /// L7: a real world's lava plains (the Moon's maria, Mercury's smooth plains). The map's heights carry no rock, and
@@ -310,10 +395,8 @@ impl Measured {
             source: source.to_string(),
             data_spacing_m,
             rough_slope,
-            full_top: (levels.len() - 1) as u8,
-            detail_spacing_m: data_spacing_m,
-            detail_area: None,
             levels,
+            patches: vec![],
             plains: vec![],
             plains_rule: None,
             ice: vec![],
@@ -321,88 +404,88 @@ impl Measured {
         })
     }
 
-    /// The finest level held over the whole world (detail tiles finer than it hold only some places:
-    /// [`Measured::top_at`]).
+    /// The finest level held over the whole world (a patch is finer: [`Measured::top_at`]).
     pub fn top(&self) -> u8 {
-        self.full_top
+        (self.levels.len() - 1) as u8
     }
 
-    /// Add detail levels (L7b): sparse levels finer than the globe's, each tile with its parent chain, measured
-    /// `spacing_m` apart at their source.
-    ///
-    /// # Errors
-    /// When a file is not the next level of the chain or a tile's parent is missing.
-    pub fn with_detail(
-        mut self,
-        files: &[&[u8]],
-        spacing_m: f64,
-        area: Option<&DetailArea>,
-    ) -> Result<Measured, String> {
-        if files.is_empty() {
-            return Ok(self);
-        }
-        let a = area.ok_or("measured heights: detail files without a detail area")?;
-        for f in files {
-            let l = decode_level(f, self.levels.last())?;
-            self.levels.push(l);
-        }
-        self.detail_spacing_m = spacing_m;
-        let (la, lo) = (a.lat_deg.to_radians(), a.lon_deg.to_radians());
-        let c = [
-            sse_core::math::cos(la) * sse_core::math::cos(lo),
-            sse_core::math::cos(la) * sse_core::math::sin(lo),
-            sse_core::math::sin(la),
-        ];
-        let r = a.radius_m;
-        self.detail_area = Some((
-            c,
-            sse_core::math::cos(a.inner_m / r),
-            sse_core::math::cos(a.outer_m / r),
-        ));
-        Ok(self)
+    /// The patch a direction lies in, if any: of two that meet, the one it is further into.
+    fn patch_at(&self, d: [f64; 3]) -> Option<(&Patch, f64)> {
+        self.patches
+            .iter()
+            .map(|p| (p, p.weight(d)))
+            .filter(|(_, w)| *w > 0.0)
+            .fold(None, |best: Option<(&Patch, f64)>, x| match best {
+                Some(b) if b.1 >= x.1 => Some(b),
+                _ => Some(x),
+            })
     }
 
-    /// L7b: how much of the detail tiles a direction takes, 0 to 1: all of it inside the detail area's inner
-    /// radius, none past its outer, a smooth step between (where the atlas blends the detail into the globe, so
-    /// the patch has no edge). 0 on a world without detail.
+    /// L7b: how much of a finer patch a direction takes, 0 to 1: all of it inside the patch's inner radius, none past
+    /// its outer, a smooth step between (where the atlas blends the patch into the globe, so it has no edge). 0 where
+    /// there is none.
     pub fn detail_weight(&self, d: [f64; 3]) -> f64 {
-        let Some((c, ci, co)) = self.detail_area else {
-            return 0.0;
-        };
-        let dot = c[0] * d[0] + c[1] * d[1] + c[2] * d[2];
-        let t = ((dot - co) / (ci - co)).clamp(0.0, 1.0);
-        t * t * (3.0 - 2.0 * t)
+        self.patch_at(d).map_or(0.0, |(_, w)| w)
     }
 
-    /// The finest level whose tile holds a direction: the globe's top, or deeper where detail tiles reach inside
-    /// the detail area.
+    /// The finest level a direction is measured at: the globe's, or a patch's where one lies.
     pub fn top_at(&self, d: [f64; 3]) -> u8 {
-        if self.detail_weight(d) <= 0.0 {
-            return self.full_top;
-        }
-        for l in self.levels.iter().rev() {
-            if l.level <= self.full_top {
-                break;
-            }
-            let (f, x, y) = tile_of(l, d);
-            if l.tile(f, x, y).is_some() {
-                return l.level;
-            }
-        }
-        self.full_top
+        self.patch_at(d).map_or(self.top(), |(p, _)| p.last)
     }
 
-    /// The measurement's own spacing at a level, metres: the detail tiles' source past the globe's top.
-    pub fn data_spacing_at(&self, level: u8) -> f64 {
-        if level > self.full_top {
-            self.detail_spacing_m
-        } else {
-            self.data_spacing_m
+    /// The measurement's own spacing at a direction at a level, metres: a patch's source past the globe's finest.
+    pub fn data_spacing_at(&self, d: [f64; 3], level: u8) -> f64 {
+        match self.patch_at(d) {
+            Some((p, _)) if level > self.top() => p.spacing_m,
+            _ => self.data_spacing_m,
         }
+    }
+
+    /// The finest level measured anywhere a feature reaches (`reach_rad` round a direction), and its source's spacing in
+    /// metres: a feature that touches a patch is set against the patch.
+    pub fn finest_within(&self, d: [f64; 3], reach_rad: f64) -> (u8, f64) {
+        self.patches
+            .iter()
+            .filter(|p| sse_core::sphere::angle(p.centre, d) < p.outer_rad + reach_rad)
+            .map(|p| (p.last, p.spacing_m))
+            .fold((self.top(), self.data_spacing_m), |a, b| {
+                if b.0 > a.0 {
+                    b
+                } else {
+                    a
+                }
+            })
+    }
+
+    /// The step heights are rounded to at a direction at a level, metres.
+    pub fn step_at(&self, d: [f64; 3], level: u8) -> f64 {
+        self.level_at(d, level).quantum as f64
+    }
+
+    /// Samples along a tile's side, on every level.
+    pub fn samples(&self) -> u32 {
+        self.levels[0].samples
     }
 
     pub fn level(&self, l: u8) -> Option<&Level> {
         self.levels.get(l as usize)
+    }
+
+    /// Every level of patch `i`, coarsest first; None where it has no such patch, or it is not held yet.
+    pub fn patch_levels(&self, i: usize) -> Option<&[Level]> {
+        self.patches.get(i)?.levels(self.levels.last()?)
+    }
+
+    /// The level that answers for a direction asked for at `level`: as fine as it is measured there, and no finer.
+    fn level_at(&self, d: [f64; 3], level: u8) -> &Level {
+        let top = self.top();
+        if level > top {
+            let globe = &self.levels[top as usize];
+            if let Some(l) = self.patch_at(d).and_then(|(p, _)| p.levels(globe)) {
+                return &l[(level - top) as usize - 1];
+            }
+        }
+        &self.levels[level.min(top) as usize]
     }
 
     /// The measured height at a direction, metres, read from level `level` (capped at the finest held),
@@ -434,7 +517,7 @@ impl Measured {
             return false;
         }
         match self.shelf.last() {
-            Some(top) => sample(&self.shelf, top.level, d, level) >= SHELF_HALF,
+            Some(top) => sample(&self.shelf[level.min(top.level) as usize], d) >= SHELF_HALF,
             None => floats(bed_m, ice_m),
         }
     }
@@ -451,7 +534,7 @@ impl Measured {
 
     /// The measured bedrock at a direction, metres (the ground under any ice sheet), as [`Measured::height`].
     pub fn bed_height(&self, d: [f64; 3], level: u8) -> f64 {
-        sample(&self.levels, self.top_at(d), d, level)
+        sample(self.level_at(d, level.min(self.top_at(d))), d)
     }
 
     /// The ice map's level `l`, if it has one.
@@ -469,7 +552,7 @@ impl Measured {
     pub fn ice_m(&self, d: [f64; 3], level: u8) -> f64 {
         match self.ice.last() {
             None => 0.0,
-            Some(top) => sample(&self.ice, top.level, d, level).max(0.0),
+            Some(top) => sample(&self.ice[level.min(top.level) as usize], d).max(0.0),
         }
     }
 }
@@ -488,11 +571,9 @@ fn floats(bed_m: f64, ice_m: f64) -> bool {
     ice_m > 0.0 && bed_m < 0.0 && ice_m * ICE_OVER_SEA < -bed_m
 }
 
-/// A chain of levels read at a direction, metres, from level `level` capped at `top`: bicubic between the level's
-/// sample centres, passing through each.
-fn sample(levels: &[Level], top: u8, d: [f64; 3], level: u8) -> f64 {
+/// A level read at a direction, metres: bicubic between its sample centres, passing through each.
+fn sample(lv: &Level, d: [f64; 3]) -> f64 {
     {
-        let lv = &levels[(level.min(top)) as usize];
         let s = lv.samples as f64;
         let n = (1u64 << lv.level) as f64 * s;
         let (f, u, v) = face_of(d);
@@ -539,15 +620,15 @@ fn sample(levels: &[Level], top: u8, d: [f64; 3], level: u8) -> f64 {
 }
 
 impl Measured {
-    /// L7: the share of the generated craters too small for the map that a place keeps, 0 to 1: as rough as the
-    /// measured ground is here against the world's roughest ground. Young smooth plains (Utopia, the maria) keep few,
-    /// old rough highlands all; the map's own roughness stands in for the surface age the real world's map does not
-    /// carry (fudge L7-craters).
+    /// L7: how rough the measured ground is here against the world's roughest ground, 0 to 1: it stands in for the
+    /// surface age the real world's map does not carry, and so for which generated craters too small for the map a place
+    /// keeps (`Atlas::keeps_crater`, fudge L7-craters). Read on the globe's own map inside a patch too: the world's roughest ground is measured there,
+    /// and a slope between closer samples is another figure.
     pub fn crater_share(&self, d: [f64; 3]) -> f64 {
         if self.rough_slope <= 0.0 {
             return 1.0;
         }
-        (self.slope_at(d) / self.rough_slope).clamp(0.0, 1.0)
+        (self.slope_at_level(d, self.top()) / self.rough_slope).clamp(0.0, 1.0)
     }
 
     /// L7: when the lava plains at a direction erupted (Myr after the world formed), if the point is on them.
@@ -557,7 +638,7 @@ impl Measured {
             .plains
             .iter()
             .any(|(c, cos)| c[0] * d[0] + c[1] * d[1] + c[2] * d[2] >= *cos);
-        (inside && self.slope_at(d) < rule.smoother_than * self.rough_slope)
+        (inside && self.slope_at_level(d, self.top()) < rule.smoother_than * self.rough_slope)
             .then_some(rule.formed_myr)
     }
 
@@ -570,7 +651,7 @@ impl Measured {
     /// The measured ground's root mean square slope at a direction at one level (capped at the finest held there),
     /// metres per sample of that level.
     pub fn slope_at_level(&self, d: [f64; 3], level: u8) -> f64 {
-        let lv = &self.levels[level.min(self.top_at(d)) as usize];
+        let lv = self.level_at(d, level.min(self.top_at(d)));
         let s = lv.samples as f64;
         let n = (1u64 << lv.level) as f64 * s;
         let (f, u, v) = face_of(d);
@@ -596,18 +677,7 @@ impl Measured {
     }
 }
 
-/// The tile of a level holding a direction.
-fn tile_of(lv: &Level, d: [f64; 3]) -> (u8, u32, u32) {
-    let s = lv.samples as f64;
-    let n = (1u64 << lv.level) as f64 * s;
-    let (f, u, v) = face_of(d);
-    let last = (1u64 << lv.level) as f64 - 1.0;
-    let tx = sse_core::math::floor(((u + 1.0) * 0.5 * n - 0.5) / s).clamp(0.0, last);
-    let ty = sse_core::math::floor(((v + 1.0) * 0.5 * n - 0.5) / s).clamp(0.0, last);
-    (f, tx as u32, ty as u32)
-}
-
-/// L7b: the round area a world's detail tiles are read in: in full inside `inner_m` of the centre, blended into the
+/// L7b: the round area a patch is read in: in full inside `inner_m` of the centre, blended into the
 /// globe out to `outer_m` (the packing script packs every tile that meets `outer_m`), distances along the ground of
 /// a sphere of `radius_m`.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
@@ -617,6 +687,24 @@ pub struct DetailArea {
     pub inner_m: f64,
     pub outer_m: f64,
     pub radius_m: f64,
+}
+
+/// L7b: a patch of finer measured ground: its sparse levels, each finer than the last and the first finer than the globe's.
+/// Where the files are kept is the shell's to know (built beside the app today); the kernel only names them.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct GroundPatch {
+    /// What it is ground of, in words.
+    pub name: String,
+    /// Level files, coarsest first, as on-demand paths.
+    pub files: Vec<String>,
+    /// Its source's spacing, metres.
+    pub spacing_m: f64,
+    #[serde(default)]
+    pub made_from: String,
+    /// The packing script's total of every decoded height, per level (the decoding check).
+    #[serde(default)]
+    pub sums: Vec<i64>,
+    pub area: DetailArea,
 }
 
 /// A world's entry in a pack's measured-heights table (`packs/base-sol/ground/ground.json`).
@@ -639,22 +727,9 @@ pub struct GroundEntry {
     /// This world's own fill gain, where its finer source data fitted one (fudge L7-fill); else the table's.
     #[serde(default)]
     pub fill_gain: Option<f64>,
-    /// Detail tiles (L7b): sparse levels finer than the globe's, level files coarsest first, holding only the places
-    /// listed in `detail_made_from`; empty where the world has none.
+    /// Finer ground round chosen places (L7b).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub detail_files: Vec<String>,
-    /// The detail tiles' source spacing, metres.
-    #[serde(default)]
-    pub detail_spacing_m: f64,
-    /// Where the detail tiles come from and which places they hold.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub detail_made_from: String,
-    /// The packing script's total of every decoded detail height, per level (the decoding check).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub detail_sums: Vec<i64>,
-    /// Where the detail tiles are read; needed with `detail_files`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub detail_area: Option<DetailArea>,
+    pub patches: Vec<GroundPatch>,
     /// Where its lava plains lie, from its IAU names (needs `names`); None where it has none or they are not
     /// told apart.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -795,6 +870,8 @@ pub fn table() -> std::sync::Arc<GroundTable> {
 ///
 /// # Errors
 /// `Missing` while a file is not held; `Bad` when the id or a file is wrong.
+// plumbing: reads measured heights and the circles of named plains from
+// files.
 pub fn load(id: &str) -> Result<std::sync::Arc<Measured>, Need> {
     static DONE: std::sync::OnceLock<std::sync::Mutex<BTreeMap<String, std::sync::Arc<Measured>>>> =
         std::sync::OnceLock::new();
@@ -840,19 +917,11 @@ pub fn load(id: &str) -> Result<std::sync::Arc<Measured>, Need> {
             Err(b) => return Err(b),
         },
     };
-    let mut detail = vec![];
-    for p in &e.detail_files {
-        match sse_builtin::bytes(p) {
-            Some(b) => detail.push(b),
-            None => missing.push(p.clone()),
-        }
-    }
     if !missing.is_empty() {
         return Err(Need::Missing(missing));
     }
-    let mut mw = Measured::decode(&e.source, e.data_spacing_m, &files)
-        .and_then(|m| m.with_detail(&detail, e.detail_spacing_m, e.detail_area.as_ref()))
-        .map_err(Need::Bad)?;
+    let mut mw = Measured::decode(&e.source, e.data_spacing_m, &files).map_err(Need::Bad)?;
+    mw.patches = e.patches.iter().map(|p| Patch::of(p, mw.top())).collect();
     mw.world = id.to_string();
     for b in &ice {
         let l = decode_level(b, mw.ice.last()).map_err(Need::Bad)?;

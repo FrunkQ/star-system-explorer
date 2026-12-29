@@ -135,3 +135,80 @@ sea level, so the climate made 40 to 56% of the 82.5 and 87.5 S bands sea (coord
   Red without the ice files (Summit at its bedrock) and without the shelf files (Ross grounded).
 - Not modelled (Alex asked 11 Dec): the ice's weight pressing the bedrock down and its rebound, and melt adding to the
   sea; the ice is a fixed measured fact.
+
+## Part 5 (28 Dec): the Moon and Mercury at their real heights (L7d)
+Alex, 28 Dec 10:43, of the Apollo 15 lander on a 28 degree slope: "better make sure it does not land on a slope like that unless it did!"
+- **Cause.** USGS stores the LOLA 118 m and MESSENGER 665 m maps in half metres (the file's own scale, 0.5). The packer took the
+  numbers for metres, so from 6 Dec every height and slope on both worlds was doubled: the Moon ran from -17.1 to 21.0 km. MOLA, Magellan
+  and Earth's maps are in whole metres and were right.
+- **Fix.** `build-real-ground.py` and `build-real-detail.py` read each file's own scale and offset. Both globes rebuilt from the same source
+  files (the old heights are twice the new ones to within one stored step). Moon -8.5 to 10.5 km (LOLA -9.1 to 10.8), Mercury -5.6 to 4.1.
+- **Test.** `every_globe_spans_its_published_heights` holds all five globes' highest and lowest points to the published ones. Red on the
+  doubled maps. No golden moved.
+
+What was tuned while the heights were doubled, looked for and **not changed**:
+- `fill_gain` of the Moon and Mercury (0.1 each, L7-fill) and the crater share (L7-craters). Measured against the source maps away from any
+  patch, roughness about a plane at 83 m and 150 m spacing, over 2 km (Moon) and 10 km (Mercury): the maria come out 0.3 times real, highlands
+  0.35 to 5.5 times, Mercury 4 to 6 times. The rough ones are generated craters, which do not follow the map's heights, so they were too rough before
+  as well. Both want fitting again.
+- The lava plains' and the crater share's thresholds are shares of the world's own roughest ground, so doubling cancels out: unchanged.
+- No relief, shading or landing setting names the Moon's or Mercury's heights. Pictures and films of both made before this show relief twice as
+  tall.
+
+## Part 6 (28 Dec): measured ground at the six Apollo sites (L7e)
+- **Patches.** Levels 2 to 7 (83 m) from USGS's merged LOLA and Kaguya map (SLDEM2015, 59 m; Barker et al. 2016, public domain): 20 km round
+  Tranquility, the Ocean of Storms, Fra Mauro and Descartes, 30 km round Hadley and Taurus-Littrow for their mountains. 36 files, 3.4 MB, each site's
+  read only when ground there is asked for; nothing in the kernel file. `build-real-detail.py` now also takes one simple cylindrical map, by
+  path or address, and reads only the part it needs.
+- **Nothing invented on top of a patch.** Generated features were sized against the globe's 21 km (78 km on Earth) even inside a patch, so made-up
+  craters sat on real ground. `Atlas::fills_at` asks what the map resolves where the feature reaches; Everest and the launch coasts gain too. The
+  crater share and lava plains read the globe's own slopes inside a patch, as the figures they are compared with do.
+- **Result** (`apollo_landed_on_ground_as_level_as_it_was`): 1 to 5 degrees at each lander, within 2.5 of the source map. Red without the
+  patches.
+- Falcon really leaned about 11 degrees, one foot on a small crater's rim: smaller than any of these maps show, so it stands nearly level.
+
+## No false islands (28 Dec 2026, fudge L7-shore)
+Seen from Kennedy, thin bright strips stood in the haze above the sea. They were taken for far land under too little air;
+land and sea get the same air, and its tables match the exact march to three figures. The strips were land that is not
+there. The fill's height follows how much the map's slope varies over 8 x 8 samples (156 km on Earth), so the Florida
+shelf, 20 to 40 m deep beside a steep edge, got relief taller than it is deep. The far ground is read at level 5 (1.2 km),
+where the fill counts; at level 3 the same sea was clear. `kept_ashore` now holds the fill to the map's own side of the
+sea on any measured world with one. Mountains, deep sea and dry worlds are untouched. Coasts away from a detail patch are
+smoother than before. Tests: `generated_relief_makes_no_islands_in_a_shallow_sea` (red without it),
+`relief_is_held_to_its_side_of_the_sea_without_a_step`. Pictures: project files `sse4/handover-screens/L7-shore-screens/`.
+
+## Part 7 (28 Dec): craters of the ground's own age, worn by the impacts that fell (L7f)
+Part 5 left the Moon's and Mercury's small ground to be fitted again. Nothing was fitted: two laws were wrong and one crater population
+was counted twice. Compared with LOLA (118 m), MESSENGER (665 m) and MOLA (463 m) in 79 random and chosen places, as roughness about a
+plane in windows of 0.7 to 340 km.
+- **Old craters were nearly fresh.** Impacts stir loose ground downhill, and the kernel wore every crater at today's rate for all its
+  life. Four billion years ago the rate was hundreds of times higher. `crept_m2` counts the impacts since the crater formed instead
+  (fudge L7-stirring). **This law is every world's, not only the measured ones.** It is the block `sse.crater.creep_done`; how long
+  ago a crater must be made to be a ghost is asked of it too.
+- **Craters did not know the ground's age.** One share thinned all sizes alike. A crater is now kept if it is younger than its ground, so
+  young plains lack big craters and keep small ones (fudge L7-craters).
+- **Big craters on smooth plains.** One two or more map samples across (11 km on the Moon) would show in the map, so the map's smoothness
+  now rules it out.
+
+Generated over real roughness (geometric mean), before and after:
+
+| Ground | Window | Before | After |
+|---|---|---|---|
+| Moon, roughest highlands | 1.3 km / 5 km / 21 km | 2.1 / 1.8 / 1.3 | 1.2 / 1.0 / 1.1 |
+| Moon, other highlands | 1.3 km / 5 km / 21 km | 1.2 / 1.5 / 1.4 | 0.7 / 0.75 / 1.0 |
+| Moon, maria | 1.3 km / 5 km / 21 km | 0.2 / 0.6 / 1.4 | 0.2 / 0.5 / 1.2 |
+| Mercury, middling ground | 7.5 km / 30 km / 120 km | 3.8 / 2.2 / 1.3 | 1.5 / 1.6 / 1.2 |
+| Mercury, roughest (3 places) | 7.5 km / 30 km / 120 km | 9.6 / 3.6 / 2.1 | 3.2 / 2.6 / 1.9 |
+| Mars, plains | 5 km / 21 km / 83 km | 0.9 / 2.4 / 2.5 | 0.4 / 0.65 / 0.9 |
+| Mars, roughest (3 places) | 5 km / 21 km / 83 km | 8.4 / 4.7 / 1.4 | 3.0 / 2.9 / 1.1 |
+
+- **Left.** The maria are still too smooth below about 5 km: 0.2 to 0.4 m where LOLA has 1 to 2 m over 1.3 km (some of that is LOLA's own
+  noise). It is not small craters: a steeper size law (3.54) changed nothing. The fill follows the map's slope, which says little about a
+  mare's ridges and flows. Mars's highlands are still about 3 times too rough in the smallest windows. Mercury's
+  figures below some tens of kilometres are no test: shaded, its 665 m map shows almost no small craters, so it is blurred there.
+- **Seen, not touched.** Shaded, the highlands' fill is a maze of square corners: `ridge` folds value noise into crests on steep ground, as
+  water carves them, and the Moon has none. It was there before; fewer craters leave it plainer.
+- Pictures (before, after, real): project files `sse4/handover-screens/L7f-screens/`.
+- **Tests** (`crater_ground_tests.rs`): `old_highlands_are_as_rough_as_the_real_moon` (red at 1.67 with creep at today's rate),
+  `a_mare_holds_no_crater_older_than_its_lava` (red with one share for every size),
+  `no_crater_the_map_would_show_stands_on_a_mare` (red when the lava's date alone chooses).

@@ -1,0 +1,577 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.cave",
+ "about": "Passages under the ground.",
+ "atoms": [
+  {
+   "id": "sse.cave.tube_size",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "typical_width",
+     "letter": "w0"
+    },
+    {
+     "port": "typical_roof",
+     "letter": "r0"
+    },
+    {
+     "port": "widest",
+     "letter": "m"
+    },
+    {
+     "port": "bell_draw",
+     "letter": "n"
+    },
+    {
+     "port": "spread",
+     "letter": "s"
+    },
+    {
+     "port": "height_over_width",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "width",
+     "letter": "w"
+    },
+    {
+     "port": "roof",
+     "letter": "r"
+    },
+    {
+     "port": "floor_depth",
+     "letter": "d"
+    }
+   ],
+   "params": [
+    {
+     "param": "floor",
+     "letter": "z",
+     "default": 1e-06,
+     "range": [
+      1e-12,
+      0.01
+     ],
+     "description": "the least usual width, m"
+    }
+   ],
+   "references": [
+    "Sauro, F. et al. 2020, Earth-Science Reviews 209, 103288: lava tubes on Earth, Moon and Mars, a review on their size and morphology revealed by comparative planetology. doi:10.1016/j.earscirev.2020.103288"
+   ],
+   "shown": "w = w₀ e^(σn)",
+   "equation": {
+    "name": "How wide a lava tube is and how thick its roof",
+    "formula": "w = min(w0 * exp(s * n), m)\nr = r0 * w / max(w0, z)\nd = r + k * w",
+    "inputs": {
+     "w0": {
+      "kind": "cave.width",
+      "unit": "m",
+      "name": "the usual width in this lava field"
+     },
+     "r0": {
+      "kind": "cave.roof",
+      "unit": "m",
+      "name": "the usual roof in this lava field"
+     },
+     "m": {
+      "kind": "cave.width",
+      "unit": "m",
+      "name": "the widest a roof here can span"
+     },
+     "n": {
+      "kind": "chance.bell_draw",
+      "unit": "1",
+      "name": "a number drawn from the bell curve"
+     },
+     "s": {
+      "kind": "cave.width_spread",
+      "unit": "1",
+      "name": "how much widths vary, in e-foldings"
+     },
+     "k": {
+      "kind": "cave.height_over_width",
+      "unit": "1",
+      "name": "how tall a tube is over how wide"
+     },
+     "z": {
+      "kind": "model.least_width",
+      "unit": "m",
+      "name": "the least usual width, m"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "cave.width",
+      "unit": "m",
+      "name": "how wide this tube is"
+     },
+     "r": {
+      "kind": "cave.roof",
+      "unit": "m",
+      "name": "how thick its roof is"
+     },
+     "d": {
+      "kind": "cave.roof",
+      "unit": "m",
+      "name": "how deep its floor lies under the ground"
+     }
+    },
+    "source": {
+     "text": "Sauro, F. et al. 2020, Earth-Science Reviews 209, 103288: lava tubes on Earth, Moon and Mars, a review on their size and morphology revealed by comparative planetology",
+     "doi": "10.1016/j.earscirev.2020.103288",
+     "where": "tube widths scatter about a mean that grows as gravity falls"
+    },
+    "explain": {
+     "curious": "Lava tubes on the Moon may be wide enough to hold a town, because weak gravity lets a roof span a far wider gap.",
+     "science": "Widths scatter log-normally about the field's own; roof and height go with the width."
+    },
+    "examples": [
+     {
+      "w0": 100.0,
+      "r0": 30.0,
+      "m": 500.0,
+      "n": 0.5,
+      "s": 0.35,
+      "k": 0.5,
+      "w": 119.1246216612358,
+      "r": 35.73738649837074,
+      "d": 95.29969732898864
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.cave.tube_forming",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "slope",
+     "letter": "s"
+    },
+    {
+     "port": "best_slope",
+     "letter": "s0"
+    },
+    {
+     "port": "slope_factor",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "forming",
+     "letter": "f"
+    }
+   ],
+   "params": [
+    {
+     "param": "narrowest",
+     "letter": "c",
+     "default": 1.0001,
+     "range": [
+      1.000001,
+      1.1
+     ],
+     "description": "the least that factor may be"
+    }
+   ],
+   "positive": [
+    {
+     "port": "best_slope",
+     "says": "the best slope"
+    }
+   ],
+   "references": [
+    "Calvari, S. and Pinkerton, H. 1998, Journal of Geophysical Research 103, 27291: formation of lava tubes during the 1991 to 1993 eruption of Mount Etna. doi:10.1029/97JB03388"
+   ],
+   "shown": "f = e^(−x²/2), x = ln(s/s₀)/ln k",
+   "equation": {
+    "name": "How readily lava makes tubes on a slope",
+    "formula": "x = if s <= 0 then 0 else ln(s / s0) / ln(max(k, c))\nf = if s <= 0 then 0 else exp(-1 / 2 * x * x)",
+    "inputs": {
+     "s": {
+      "kind": "surface.slope_degrees",
+      "unit": "1",
+      "name": "how steep the ground is, in degrees"
+     },
+     "s0": {
+      "kind": "surface.slope_degrees",
+      "unit": "1",
+      "name": "the slope at which tubes form best, in degrees"
+     },
+     "k": {
+      "kind": "cave.slope_factor",
+      "unit": "1",
+      "name": "how many times steeper or gentler it can be before tubes are rarer"
+     },
+     "c": {
+      "kind": "model.narrowest",
+      "unit": "1",
+      "name": "the least that factor may be"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "how readily tubes form, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Calvari, S. and Pinkerton, H. 1998, Journal of Geophysical Research 103, 27291: formation of lava tubes during the 1991 to 1993 eruption of Mount Etna",
+     "doi": "10.1029/97JB03388",
+     "where": "tubes on slopes of about 1 to 5 degrees on Etna and Hawaii; the bell shape in the logarithm of slope is a stand-in"
+    },
+    "explain": {
+     "curious": "Lava on a gentle slope skins over and runs on inside its own roof. Too steep and the skin tears; too flat and it just spreads.",
+     "science": "A bell curve in the logarithm of slope about the best one."
+    },
+    "examples": [
+     {
+      "s": 4.0,
+      "s0": 2.0,
+      "k": 2.0,
+      "f": 0.6065306597126334
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.cave.field_tubes",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "reference_gravity",
+     "letter": "g0"
+    },
+    {
+     "port": "usual_there",
+     "letter": "w1"
+    },
+    {
+     "port": "widest_there",
+     "letter": "w2"
+    },
+    {
+     "port": "draw",
+     "letter": "u"
+    },
+    {
+     "port": "roof_over_width",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "width",
+     "letter": "w"
+    },
+    {
+     "port": "widest",
+     "letter": "m"
+    },
+    {
+     "port": "roof",
+     "letter": "r"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_gravity",
+     "letter": "z",
+     "default": 0.001,
+     "range": [
+      1e-09,
+      1
+     ],
+     "description": "the least gravity asked about, m/s²"
+    }
+   ],
+   "positive": [
+    {
+     "port": "usual_there",
+     "says": "the usual width"
+    }
+   ],
+   "references": [
+    "Blair, D. M. et al. 2017, Icarus 282, 47: the structural stability of lunar lava tubes. doi:10.1016/j.icarus.2016.10.008"
+   ],
+   "shown": "w = w₁ (w₂/w₁)^u g₀/g",
+   "equation": {
+    "name": "How wide lava tubes run in this gravity",
+    "formula": "x = g0 / max(g, z)\na = w1 * x\nm = w2 * x\nw = a * (m / a) ^ u\nr = k * w",
+    "inputs": {
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the pull at the ground"
+     },
+     "g0": {
+      "kind": "surface.reference_gravity",
+      "unit": "m s-2",
+      "name": "the pull where tubes were measured"
+     },
+     "w1": {
+      "kind": "cave.width",
+      "unit": "m",
+      "name": "how wide tubes usually are there"
+     },
+     "w2": {
+      "kind": "cave.width",
+      "unit": "m",
+      "name": "how wide the widest are there"
+     },
+     "u": {
+      "kind": "chance.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     },
+     "k": {
+      "kind": "cave.roof_over_width",
+      "unit": "1",
+      "name": "how thick a roof is against the width"
+     },
+     "z": {
+      "kind": "model.least_gravity",
+      "unit": "m s-2",
+      "name": "the least gravity asked about, m/s²"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "cave.width",
+      "unit": "m",
+      "name": "the usual width in this lava field"
+     },
+     "m": {
+      "kind": "cave.width",
+      "unit": "m",
+      "name": "the widest a roof can span here"
+     },
+     "r": {
+      "kind": "cave.roof",
+      "unit": "m",
+      "name": "how thick the roofs are"
+     }
+    },
+    "source": {
+     "text": "Blair, D. M. et al. 2017, Icarus 282, 47: the structural stability of lunar lava tubes",
+     "doi": "10.1016/j.icarus.2016.10.008",
+     "where": "roofs span wider as gravity falls; the 1/g scaling is SSE4's inference from this paper"
+    },
+    "explain": {
+     "curious": "On the Moon a lava tube could swallow a cathedral. The same rock roof spans six times wider there than on Earth.",
+     "science": "The widest unsupported roof goes as 1/g; the field's usual width is drawn evenly in the logarithm between the usual and the widest."
+    },
+    "examples": [
+     {
+      "g": 1.62,
+      "g0": 9.6,
+      "w1": 10.0,
+      "w2": 30.0,
+      "u": 0.5,
+      "k": 0.25,
+      "w": 102.64004785593346,
+      "m": 177.77777777777777,
+      "r": 25.660011963983365
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.cave.field_length",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "passage_per_km2",
+     "letter": "k"
+    },
+    {
+     "port": "forming",
+     "letter": "f"
+    },
+    {
+     "port": "radius_km",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "length",
+     "letter": "L"
+    }
+   ],
+   "references": [
+    "Calvari, S. and Pinkerton, H. 1998, Journal of Geophysical Research 103, 27291: formation of lava tubes during the 1991 to 1993 eruption of Mount Etna. doi:10.1029/97JB03388"
+   ],
+   "shown": "L = k f πR²",
+   "equation": {
+    "name": "How much passage a lava field holds",
+    "formula": "L = k * f * (pi * R * R)",
+    "inputs": {
+     "k": {
+      "kind": "cave.passage_per_km2",
+      "unit": "1",
+      "name": "how many kilometres of tube a square kilometre of good ground holds"
+     },
+     "f": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "how readily tubes form here, 0 to 1"
+     },
+     "R": {
+      "kind": "landform.length_km",
+      "unit": "1",
+      "name": "how far the field reaches, in kilometres"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "landform.length_km",
+      "unit": "1",
+      "name": "how much passage there is, in kilometres"
+     }
+    },
+    "source": {
+     "text": "Calvari, S. and Pinkerton, H. 1998, Journal of Geophysical Research 103, 27291: formation of lava tubes during the 1991 to 1993 eruption of Mount Etna",
+     "doi": "10.1029/97JB03388",
+     "where": "tubes run all through a tube-fed field; the length per area is a stand-in read from Hawaiian flank fields"
+    },
+    "explain": {
+     "curious": "Kazumura Cave in Hawaii winds for more than sixty kilometres inside one old lava flow.",
+     "science": "Passage in proportion to the field's area and how readily tubes form."
+    },
+    "examples": [
+     {
+      "k": 0.05,
+      "f": 0.8,
+      "R": 30.0,
+      "L": 113.09733552923257
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.cave.roof_wear",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wear_rate",
+     "letter": "k"
+    },
+    {
+     "port": "rain",
+     "letter": "p"
+    },
+    {
+     "port": "wet_time",
+     "letter": "t"
+    },
+    {
+     "port": "roof",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "worn",
+     "letter": "d"
+    },
+    {
+     "port": "kept",
+     "letter": "f"
+    }
+   ],
+   "params": [
+    {
+     "param": "thinnest",
+     "letter": "z",
+     "default": 0.001,
+     "range": [
+      1e-09,
+      1
+     ],
+     "description": "the thinnest roof asked about, m"
+    }
+   ],
+   "references": [
+    "Calvari, S. and Pinkerton, H. 1998, Journal of Geophysical Research 103, 27291: formation of lava tubes during the 1991 to 1993 eruption of Mount Etna. doi:10.1029/97JB03388"
+   ],
+   "shown": "f = e^(−d/r), d = k p t",
+   "equation": {
+    "name": "How much of a cave's roof the rain has left",
+    "formula": "d = k * p * t\nf = exp(-d / max(r, z))",
+    "inputs": {
+     "k": {
+      "kind": "cave.wear_rate",
+      "unit": "m",
+      "name": "metres worn in a million years by a metre of rain a year"
+     },
+     "p": {
+      "kind": "surface.rain_m_yr",
+      "unit": "1",
+      "name": "how much rain falls, in metres a year"
+     },
+     "t": {
+      "kind": "surface.time_myr",
+      "unit": "1",
+      "name": "how long it has rained there, in millions of years"
+     },
+     "r": {
+      "kind": "cave.roof",
+      "unit": "m",
+      "name": "how thick the roof was"
+     },
+     "z": {
+      "kind": "model.least_width",
+      "unit": "m",
+      "name": "the thinnest roof asked about, m"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "cave.roof_worn",
+      "unit": "m",
+      "name": "how much rock has worn away over it"
+     },
+     "f": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "the share of the roof still standing"
+     }
+    },
+    "source": {
+     "text": "Calvari, S. and Pinkerton, H. 1998, Journal of Geophysical Research 103, 27291: formation of lava tubes during the 1991 to 1993 eruption of Mount Etna",
+     "doi": "10.1029/97JB03388",
+     "where": "tubes are lost as the ground over them wears down; wear in step with rain and the smooth loss are stand-ins"
+    },
+    "explain": {
+     "curious": "Hawaii's young tubes are whole. On its older, rained-on islands most have fallen in.",
+     "science": "Ground wears down in proportion to rain and time; roofs are lost as an exponential of the wear over their thickness."
+    },
+    "examples": [
+     {
+      "k": 20.0,
+      "p": 1.0,
+      "t": 0.5,
+      "r": 5.0,
+      "d": 10.0,
+      "f": 0.1353352832366127
+     }
+    ]
+   }
+  }
+ ]
+}

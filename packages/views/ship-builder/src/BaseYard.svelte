@@ -8,7 +8,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { buildOfPlan, isSized, linkWords, linksOf, loadsOf, makeBase, planOfBuild, powerWords, shipsFuelled, storeWords, groundReach, restyled, shellOf, withPiece, withPower, type BasePlan, type BuildRecipe, type MadeBase, type SetPiece } from "../../../renderer/src/index.ts";
-  import { designIdOf, designOfSet, findSite, firstHeightKm, keptSet, kindOfDesign, packDesigns, readBaseSpot, readPartsFile, say, sayNumber, worldRadiusM, type BaseDesignRules, type BaseSpot, type BaseSums, type PartsFile, type RoomStyle, type ShipDesign, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { designIdOf, designOfSet, findSite, PLACED_IS_KNOWN, firstHeightKm, keptSet, kindOfDesign, packDesigns, readBaseSpot, readPartsFile, say, sayNumber, worldRadiusM, type BaseDesignRules, type BaseSpot, type BaseSums, type PartsFile, type RoomStyle, type ShipDesign, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { BasePicture, FloorPlan, fuelled, POWER_CHOICES, movedApart, putBase, standsApart } from "../../constructs/src/index.ts";
 
   let { ctx, scene = null }: { ctx: ViewContext; scene?: SystemScene | null } = $props();
@@ -127,6 +127,8 @@
   let soon: ReturnType<typeof setTimeout> | undefined;
   $effect(() => () => clearTimeout(soon));
   function changed(next: NonNullable<typeof made>) {
+    // A base still being laid out must not land on top of what was just changed or opened.
+    gen++;
     made = next;
     clearTimeout(soon);
     soon = setTimeout(() => void size(), 200);
@@ -217,7 +219,7 @@
     const site = await findSite(session, at, rules?.purposes.find((p) => p.id === purpose)?.sites, seed);
     const r = await putBase(session, ctx.workspace, { label, pieces: made.pieces, ...(made.digs ? { digs: made.digs } : {}), world: { around: "world", world: at.address, label: at.label, radius_m: at.radius_m, height_km: firstHeightKm(at.radius_m), angle_deg: 0 }, middle: site.spot, palette: palette! });
     busy = false;
-    note = r.ok ? `${label} stands ${site.words}${site.by ? ` on ${at.label}` : ""}.` : r.made.length ? `Not all of it was put there: ${r.message}. Undo takes back what was.` : r.message;
+    note = r.ok ? `${label} stands ${site.words}${site.by ? ` on ${at.label}` : ""}.${PLACED_IS_KNOWN ? "" : " Only you know of it."}` : r.made.length ? `Not all of it was put there: ${r.message}. Undo takes back what was.` : r.message;
   }
 
   const beyond = $derived(made && palette ? standsApart(made, palette) : []);

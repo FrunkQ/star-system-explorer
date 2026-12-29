@@ -238,6 +238,25 @@ def axial(size, lines, length):
 # reaches out from the hull it is clipped to. Pose 0 is the shape as drawn. A wing (a panel, a radiator) folds about its
 # root line until it lies along the hull; a leg swings about its upper end until it lies up the hull. The angles are a
 # plain quarter and half turn: how a wing folds is the maker's choice, and any part may state another.
+# The splayed leg at its own size: how far down it reaches and how far out, metres.
+SPLAY = (4.0, 2.6)
+
+
+def splayed_form(L, reach):
+    """The For All Mankind landers' braced leg (scripts/for-all-mankind/forms_fam.py), with its hull side on the part's own edge."""
+    import copy
+    sys.path.insert(0, str(ROOT / "scripts" / "for-all-mankind"))
+    from forms_fam import leg
+    f = copy.deepcopy(leg(L, reach, 0.065))
+    down = lambda at: [at[0], at[1], round(at[2] - reach / 2, 3)]
+    for b in f["bodies"]:
+        if "rods" in b:
+            b["rods"] = [[down(r[0]), down(r[1]), *r[2:]] for r in b["rods"]]
+        else:
+            b["at"] = down(b["at"])
+    return {**f, "size": {"length_m": L, "radius_m": reach / 2}}
+
+
 FOLDS = {"solar": "wing", "radiator": "wing", "legs": "leg"}
 
 
@@ -477,6 +496,17 @@ def generic_parts():
                 "points": axial(0.8, ["air", "people", "power"], 2.5) + hull_ports(0.8, ["air", "people", "power"], 2.5, 1.0, 4),
                 "shape": {"hint": "lathe", "length_m": 2.5, "radius_m": 1.0},
                 "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "authored"}})
+    # A crew wheel's own pieces (CW1): a drum its spokes stand out from, twelve ports round it so that two, three, four,
+    # six or twelve share it evenly, and a spoke with a port at its far end. The rooms at their ends are any habitat.
+    crew = ["air", "people", "power"]
+    out.append({"id": "wheel-hub", "name": "wheel hub, twelve ports", "kind": "node", "alone": False,
+                "figures": {"volume_m3": fig(round(PI * 2.5 * 2.5 * 4.0, 6), "m3", "geometry", "derived", why="length times radius squared")},
+                "points": axial(1.27, crew, 4.0) + hull_ports(1.27, crew, 4.0, 2.5, 12),
+                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.5}, "scale": vol()})
+    out.append({"id": "wheel-spoke", "name": "wheel spoke, a ladder way", "kind": "node", "alone": False,
+                "figures": {"volume_m3": fig(round(PI * 0.9 * 0.9 * 14.0, 6), "m3", "geometry", "derived", why="length times radius squared")},
+                "points": [axial(1.27, crew, 14.0)[1], {"id": "tip", "place": "port", "size_m": 1.27, "lines": crew, "at": [14.0, 0, 0], "facing": [1, 0, 0]}],
+                "shape": {"hint": "lathe", "length_m": 14.0, "radius_m": 0.9}, "scale": vol()})
     out.append({"id": "truss", "name": "truss or spine", "kind": "truss", "alone": False, "figures": {},
                 "points": axial(1.27, ["power", "propellant"], 10.0) + hull_ports(1.27, ["power", "propellant"], 10.0, 0.5, 4),
                 "shape": {"hint": "truss", "length_m": 10.0, "radius_m": 0.5},
@@ -649,6 +679,17 @@ def generic_parts():
                 "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 0.12},
                 "scale": {"law": "area", "stretch": True, "widen": True, "with_area": [], "src": "geometry"},
                 "to_read": ["strut size from the landed weight at the world's gravity"]})
+    # The braced leg the detailed landers wear, for any ship that stands on its tail: held near its top, its foot out to
+    # the side. Its length is how far down it reaches and twice its radius how far out (renderer landing-legs.ts).
+    out.append({"id": "splayed-leg", "name": "splayed landing leg", "kind": "legs", "alone": False,
+                "figures": {"reach_m": fig(SPLAY[1], "m", "geometry", "derived", why="how far out its foot stands from where it is held, at its own size"),
+                            "mass_kg": fig(round(486.5 * 0.45359237 / 4, 3), "kg", "nasa-tnd6850", check="unverified",
+                                           why="a quarter of the Apollo 11 lunar module's landing gear, 486.5 lb for four legs")},
+                "points": [{"id": "hang", "place": "hull", "size_m": 0.8, "lines": [], "at": [round(0.97 * SPLAY[0], 6), 0, round(-SPLAY[1] / 2, 6)], "facing": [0, 0, -1]}],
+                "shape": {"hint": "lathe", "length_m": SPLAY[0], "radius_m": SPLAY[1] / 2},
+                "form": splayed_form(*SPLAY),
+                "scale": {"law": "area", "stretch": True, "widen": True, "with_area": [], "src": "geometry"},
+                "to_read": ["strut size from the landed weight at the world's gravity"]})
     # Things that stand on the ground (GC2, GC3; Alex 19 Dec 2026: a landing pad is "just part of a modular based
     # repeatable flat polygon surface with markings and lights - just like a ship component"). On the ground a design
     # stands on its stern, so a slab is a flat eight-sided body with what stands on it clipped in front of it. A part with
@@ -746,6 +787,15 @@ def generic_parts():
     out[-1]["kind"] = "bay"
     out[-1]["figures"]["volume_m3"]["why"] = "the cap of a ball it closes in"
     out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
+    # A space centre's own buildings (LS1; Alex, 27 Dec 2026: "actually model the space centres for all the packs"): where a
+    # rocket is stood up, where one lies, and where it is launched from. They come in any size; each stands with its doors or
+    # its windows to the side (the first two) or along its span (the shed).
+    for wid, name, across, along, height, kind, fills in (("assembly", "rocket assembly hall", 22, 19, 80.0, "bay", 1), ("hangar", "hangar", 13, 17, 26.0, "bay", 0.93),
+                                                          ("hall", "works hall, flat roof", 8, 13, 24.0, "bay", 0.98), ("control", "launch control centre", 15, 32, 24.0, "habitat", 0.8)):
+        room(f"works-{wid}", name, across, along, opening="blind", roof=wid, height=height, fills=fills)
+        out[-1]["kind"] = kind
+        out[-1]["figures"]["volume_m3"]["why"] = "the block of space it stands in, less what its roof and steps leave out"
+        out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
     # A works wrapped round a small asteroid (Alex, 26 Dec 2026: "can you try wrapping a base on a small asteroid?"): the rock
     # itself, and the belts that hold everything on it.
     room("works-rock", "small asteroid", 20, 48, round_ends=2, opening="blind", roof="rock", height=172.8)
@@ -779,6 +829,21 @@ def generic_parts():
     out[-3]["kind"], out[-3]["figures"] = "truss", {}
     out[-2]["figures"] = {"area_m2": fig(round(7.5 * 3 * ROOM_CELL, 6), "m2", "geometry", "derived", why="the face that looks out")}
     out[-1]["figures"]["volume_m3"]["why"] = "the block of space it fills"
+    # What a rocket leaves from (LP2; Alex, 27 Dec 2026: "maybe even add a launch padmso we can see a takeoff vodeo"):
+    # renderer launch-pieces.ts draws them, launch-pad.ts sets them out for a rocket. Each stretches to the rocket's size.
+    for lid, name, w, d, h, kind in (("mound", "raised pad with a flame trench", 99.0, 119.0, 14.6, "truss"), ("mount", "launch mount over a flame hole", 41.0, 49.0, 14.3, "truss"),
+                                     ("clamp", "hold-down clamp", 2.4, 4.0, 3.7, "truss"), ("tower", "launch tower, open frame", 12.2, 12.2, 116.0, "truss"),
+                                     ("clad", "launch tower, walled", 12.2, 12.2, 80.0, "truss"), ("crane", "hammerhead crane", 6.0, 24.0, 9.0, "truss"),
+                                     ("arm", "launch tower arm", 10.0, 10.0, 2.6, "truss"), ("mast", "lightning mast", 6.0, 6.0, 60.0, "truss"),
+                                     ("ramp", "crawler ramp", 40.0, 292.0, 14.6, "truss"), ("ring", "launch ring on legs", 8.0, 8.0, 5.0, "truss"),
+                                     ("carriage", "catch tower carriage", 14.0, 14.0, 7.8, "truss"), ("catcher", "catching arm", 2.408, 28.0, 7.0, "truss")):
+        room(f"launch-{lid}", name, 1, 1, opening="blind", roof=f"launch-{lid}", height=h)
+        out[-1]["kind"] = kind
+        out[-1]["shape"] |= {"radius_m": w / 2, "span_m": d}
+        out[-1]["figures"] = {}
+        out[-1]["points"] = axial(4.0, ["power"], h) + hull_ports(2.0, ["power"], h, w / 2, 4)
+        out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "src": "geometry"}
+        out[-1]["to_read"] = ["its mass, from the load it carries and what it is made of"]
     # Not rooms anyone built: what a hideout grows round (Alex, 26 Dec 2026: "pirate/scavenger base").
     room("room-hulk", "wrecked ship to live in, 3 by 8 cells", 3, 8, opening="blind", roof="hulk")
     room("room-scrap", "scrap yard, 4 by 4 cells", 4, 4, opening="blind", roof="scrap")
@@ -1047,6 +1112,84 @@ def armour_parts():
     return out
 
 
+# The open lander's parts: a craft for worlds with no air, so nothing on it is streamlined or armoured. Flat-sided bodies
+# as above, in metres. Shapes, thrusts and masses are ours (fudge register, DL1-turnstone).
+def _slab(x0, x1, y0, y1, z0, z1, L):
+    return [(round(x0 / L, 6), _box(y0, y1, z0, z1)), (round(x1 / L, 6), _box(y0, y1, z0, z1))]
+
+
+def _strut(x0, z0, x1, z1, y, w, L):
+    """A square strut that climbs as it goes forward."""
+    return [(round(x0 / L, 6), _box(y - w, y + w, z0 - w, z0 + w)), (round(x1 / L, 6), _box(y - w, y + w, z1 - w, z1 + w))]
+
+
+def _brace(x, y0, z0, y1, z1, w, L):
+    """A square strut across the craft, from (y0, z0) to (y1, z1)."""
+    n = math.hypot(y1 - y0, z1 - z0)
+    dy, dz = -(z1 - z0) / n * w, (y1 - y0) / n * w
+    c = [(y0 - dy, z0 - dz), (y1 - dy, z1 - dz), (y1 + dy, z1 + dz), (y0 + dy, z0 + dz)]
+    return [(round((x - w) / L, 6), c), (round((x + w) / L, 6), c)]
+
+
+def open_lander_parts():
+    out = []
+
+    def part(pid, name, kind, L, R, solids, figures, points, **more):
+        out.append({"id": pid, "name": name, "kind": kind, "alone": False, "figures": figures, "points": points,
+                    "shape": {"hint": "box", "length_m": L, "radius_m": R, "span_m": 2 * R, "solids": solids, "shape_src": "ours"},
+                    "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size (ours)"}, **more})
+
+    # The frame: a deck on two beams, an outrigger to each foot, struts up round the tanks, and the ladder at the front.
+    L, R = 8.4, 3.2
+    s = lambda rows, tone=None: solid(R, rows, tone)
+    frame = [s(_slab(0.2, 7.0, -1.5, 1.5, -0.08, 0.08, L)), s(_slab(7.0, 8.2, -0.9, 0.9, -0.06, 0.06, L), "trim")]
+    for y in (-1.6, 1.6):
+        frame += [s(_slab(0, 7.2, y - 0.1, y + 0.1, -0.3, 0.2, L), "trim"), s(_strut(1.3, 0.2, 2.5, 2.1, y, 0.05, L), "trim"), s(_strut(3.9, 2.1, 5.1, 0.2, y, 0.05, L), "trim")]
+    for x in (1.3, 5.6):
+        frame += [s(_slab(x - 0.13, x + 0.13, -R, R, -0.14, 0.12, L), "trim"), *[s(_brace(x, side * 3.1, 0.1, side * 1.55, 1.75, 0.06, L) if side > 0 else _brace(x, -1.55, 1.75, -3.1, 0.1, 0.06, L), "trim") for side in (1, -1)]]
+    frame += [s(_slab(8.14, 8.22, y - 0.04, y + 0.04, -2.0, 1.0, L), "trim") for y in (-0.32, 0.32)]
+    frame += [s(_slab(8.15, 8.21, -0.32, 0.32, z - 0.025, z + 0.025, L), "trim") for z in (-1.8, -1.4, -1.0, -0.6)]
+    part("open-frame", "open lander's frame", "truss", L, R, frame, {"mass_t": fig(0.9, "t", "authored", why="ours: a light alloy frame, about a twentieth of the loaded weight")},
+         [{"id": "front", "place": "front", "size_m": 2.0, "lines": ["power", "propellant"], "at": [L, 0, 0], "facing": [1, 0, 0]}])
+    # The cabin: eight-sided, two forward windows over the hatch, one each side, and a docking ring on its roof.
+    L, R = 2.7, 1.5
+    s = lambda rows, tone=None: solid(R, rows, tone)
+    wall = [(-0.95, -1.3), (0.95, -1.3), (1.45, -0.75), (1.45, 0.65), (0.85, 1.25), (-0.85, 1.25), (-1.45, 0.65), (-1.45, -0.75)]
+    face = [(-0.75, -1.2), (0.75, -1.2), (1.05, -0.75), (1.05, 0.25), (0.65, 0.6), (-0.65, 0.6), (-1.05, 0.25), (-1.05, -0.75)]
+    cabin = [s([(0, face), (0.14, wall), (0.74, wall), (1, face)])]
+    # Glass follows the sloping brow, from the roof's edge to the face.
+    pane = lambda a, b: s([(0.765, _box(a, b, 0.93, 1.22)), (0.985, _box(a * 0.88, b * 0.88, 0.36, 0.66))], "dark")
+    cabin += [pane(0.08, 0.72), pane(-0.72, -0.08)]
+    cabin += [s([(0.38, _box(*sorted((q * 1.4, q * 1.475)), -0.1, 0.5)), (0.62, _box(*sorted((q * 1.4, q * 1.475)), -0.1, 0.5))], "dark") for q in (1, -1)]
+    cabin += [s([(0.95, _box(-0.42, 0.42, -1.1, 0.1)), (1.02, _box(-0.42, 0.42, -1.1, 0.1))], "trim")]
+    cabin += [s([(round(x / L, 6), [(y, z) for y, z in _box(-w, w, 1.2, 1.48)]) for x, w in ((0.55, 0.25), (0.75, 0.5), (1.35, 0.5), (1.55, 0.25))], "trim")]
+    part("open-cabin", "open lander's cabin", "habitat", L, R, cabin, {"volume_m3": fig(round(sum(solid_size(b, L, R)[0] for b in cabin), 6), "m3", "geometry", "derived", why="worked out from its outlines"), "mass_t": fig(1.6, "t", "authored", why="ours: a two-deck van's room for four in suits")},
+         axial(2.0, ["air", "people", "power"], L))
+    # The engine: a bell on a short thrust chamber, hung nozzle down under the deck by its hinge.
+    L, R = 1.5, 0.48
+    s = lambda rows, tone=None: solid(R, rows, tone)
+    bell = [s([(0, _ring(0.48, 12)), (0.18, _ring(0.43, 12)), (0.36, _ring(0.33, 12)), (0.5, _ring(0.2, 12)), (0.58, _ring(0.12, 12))], "trim"), s([(0.58, _ring(0.2)), (0.86, _ring(0.24)), (1, _ring(0.14))])]
+    part("open-engine", "hydrogen and oxygen landing engine", "engine", L, R, bell,
+         {"exhaust_km_s": fig(4.41, "km s-1", "authored", why="ours: 450 s, what upper-stage engines burning hydrogen and oxygen reach"), "thrust_n": fig(35000.0, "N", "authored", why="ours: four lift the full lander at a little under one Earth gravity"), "dry_t": fig(0.09, "t", "authored", why="ours: about forty times its own weight in thrust")},
+         [{"id": "mount", "place": "front", "size_m": 0.8, "lines": ["propellant", "power"], "at": [L, 0, 0], "facing": [1, 0, 0]}],
+         mix="hydrogen-oxygen", energy_from="fuel", motion={"kind": "hinge", "axis": [0, 1, 0], "at": [L, 0, 0], "poses": {"astern": 0, "down": -90}})
+    # A foot: a sprung leg under its outrigger, on a round pad.
+    L, R = 1.1, 0.55
+    s = lambda rows, tone=None: solid(R, rows, tone)
+    pad = lambda z0, z1, k: s([(round((0.55 + x * k) / L, 6), _box(-w * k, w * k, z0, z1)) for x, w in ((-0.55, 0.22), (-0.38, 0.4), (-0.22, 0.52), (0.22, 0.52), (0.38, 0.4), (0.55, 0.22))])
+    foot = [pad(-2.2, -2.1, 1.0), pad(-2.1, -1.98, 0.6), s(_slab(0.41, 0.69, -0.14, 0.14, -1.1, 0.3, L)), s(_slab(0.47, 0.63, -0.08, 0.08, -2.0, -1.1, L), "trim")]
+    part("open-foot", "open lander's foot", "legs", L, R, foot, {"reach_m": fig(2.2, "m", "geometry", "derived", why="how far it stands below where it is fixed"), "mass_t": fig(0.08, "t", "authored", why="ours: four of them, about a twentieth of the empty weight")},
+         [{"id": "root", "place": "hull", "size_m": 0.8, "lines": [], "at": [0.55, 0, 0], "facing": [0, 0, 1]}])
+    # Radiators: two white leaves over the tanks, facing the sky.
+    L, R = 4.0, 1.7
+    s = lambda rows, tone=None: solid(R, rows, tone)
+    leaf = lambda q: [(q * 0.12, 0.02), (q * 1.65, 0.34), (q * 1.65, 0.4), (q * 0.12, 0.08)][::1 if q > 0 else -1]
+    roof = [s([(0, leaf(q)), (1, leaf(q))]) for q in (1, -1)] + [s(_slab(0.0, L, -0.12, 0.12, -0.08, 0.12, L), "trim")]
+    roof += [s(_slab(x - 0.05, x + 0.05, -0.05, 0.05, -0.7, 0.0, L), "trim") for x in (0.3, 2.0, 3.7)]
+    part("open-roof", "open lander's cooling roof", "shell", L, R, roof, {"area_m2": fig(12.6, "m2", "geometry", "derived", why="its two leaves' upper sides"), "mass_t": fig(0.15, "t", "authored", why="ours")}, axial(0.8, ["power"], L))
+    return out
+
+
 # Example ships (CM14c part 2), assembled from the palette's parts as the mock-up's are (Alex accepted the mock-up,
 # sse4/handover-screens/CM-builder-mockup/): each is only a build recipe, so it can be pulled apart, resized and
 # repainted. Shapes and arrangements are authored for pictures; every figure is the parts' own, and a part without a
@@ -1131,6 +1274,26 @@ GROUND_DESIGNS = [
 # screen offers it beside the stock ones and draws its own shape. Its figures are the kind of craft it is, authored for
 # play (fudge register, FILM-dropship); how the way down goes is worked out from them, never said here.
 LANDER_DESIGNS = [
+    {"id": "turnstone", "name": "Turnstone open lander", "about": "A lander for worlds with no air: a cabin for four on an open frame, four round tanks of hydrogen and oxygen, and four engines under the deck. It can come down on the Moon and fly back to orbit",
+     "lander": {"name": "Turnstone open lander", "mass_kg": 16000.0, "area_m2": 34.0, "cd": 1.2, "nose_radius_m": 1.5,
+                "engine": {"thrust_n": 140000.0, "isp_s": 450.0, "propellant_kg": 10000.0, "vacuum_thrust_n": 140000.0, "vacuum_isp_s": 450.0},
+                "heat_limit_w_cm2": 1.0, "touchdown_m_s": 3.0, "belly_down": True},
+     "look": {"plate": "blanket-white", "frames": "#6E6F6C"},
+     "crew": 4,
+     "fuels": ["hydrogen", "oxygen"],
+     "parts": [{"key": "frame", "part": "open-frame", "paint": "#8B8C88"},
+               {"key": "cabin", "part": "open-cabin", "on": "frame", "place": "hull", "clock_deg": 0, "along": round(6.35 / 8.4, 6), "out_m": round(1.42 - 3.2 - 1.5, 6), "paint": "#D8D6CC"},
+               *[{"key": f"tank-{k}-{side}", "part": "tank-round", "on": "frame", "place": "hull", "length_m": 2.4, "radius_m": 1.2, "along": round(x / 8.4, 6), "clock_deg": c, "out_m": round(math.hypot(1.25, 1.34) - 3.2 - 1.2, 6), "paint": "#C08A3A"}
+                 for k, x in (("aft", 1.3), ("fore", 3.75)) for side, c in (("right", round(math.degrees(math.atan2(1.25, 1.34)), 6)), ("left", round(360 - math.degrees(math.atan2(1.25, 1.34)), 6)))],
+               {"key": "roof", "part": "open-roof", "on": "frame", "place": "hull", "clock_deg": 0, "along": round(2.55 / 8.4, 6), "out_m": round(2.75 - 3.2 - 1.7, 6), "paint": "#E6E5DF"},
+               *[{"key": f"engine-{k}-{side}", "part": "open-engine", "on": "frame", "place": "hull", "along": round((x - 0.75) / 8.4, 6), "clock_deg": c, "out_m": round(0.75 - 3.2 - 0.48, 6), "paint": "#77787A"}
+                 for k, x in (("aft", 2.3), ("fore", 4.6)) for side, c in (("right", 90), ("left", 270))],
+               *[{"key": f"foot-{k}-{side}", "part": "open-foot", "on": "frame", "place": "hull", "along": round(x / 8.4, 6), "clock_deg": c, "turn_deg": 90 - c, "out_m": round(3.05 - 3.2 - 0.55, 6), "paint": "#C9A24A"}
+                 for k, x in (("aft", 1.3), ("fore", 5.6)) for side, c in (("right", 90), ("left", 270))],
+               {"key": "dish", "part": "dish", "on": "cabin", "place": "hull", "clock_deg": 300, "along": 0.15, "length_m": 0.25, "radius_m": 0.45},
+               {"key": "beacon", "part": "beacon", "on": "cabin", "place": "hull", "clock_deg": 0, "along": 0.12, "out_m": -0.2},
+               *[{"key": f"lamp-{side}", "part": "floodlight", "on": "frame", "place": "hull", "clock_deg": c, "along": 0.93, "out_m": -2.4, "length_m": 0.2, "radius_m": 0.14} for side, c in (("right", 90), ("left", 270))]],
+     "states": [{"id": "landed", "name": "Landing", "poses": {f"engine-{k}-{s}": "down" for k in ("aft", "fore") for s in ("right", "left")}}]},
     {"id": "kittiwake", "name": "Kittiwake drop ship", "about": "An armoured nuclear drop ship. It comes in on its tiled belly, swings four engines down to land, and carries the hydrogen to fly back to orbit",
      "lander": {"name": "Kittiwake drop ship", "mass_kg": 111000.0, "area_m2": 300.0, "cd": 1.3, "nose_radius_m": 4.0,
                 "engine": {"thrust_n": 1571200.0, "isp_s": 890.0, "propellant_kg": 74000.0, "vacuum_thrust_n": 1765200.0, "vacuum_isp_s": 1000.0},
@@ -1176,7 +1339,7 @@ GROUPS = [
 def ground_designs():
     return [{"format": "sse.design/1", "id": d["id"], "name": d["name"], "class": "site", "about": d["about"],
              "made": {"build": {"format": "sse.build/1", "name": d["name"], **({"crew": d["crew"]} if "crew" in d else {}), "parts": d["parts"]}}}
-            for d in GROUND_DESIGNS]
+            for d in GROUND_DESIGNS + json.loads((ROOT / "scripts/launch-pads.json").read_text())]
 
 
 def lander_designs():
@@ -1346,9 +1509,25 @@ def sensor_parts(kinds):
     return out
 
 
+# Ready-made crew wheels (CW1): the parts one is made of and what it starts as. The app lays it out
+# (packages/renderer/src/crew-wheel.ts) and the kernel works out its rate and mass; every figure here is a starting
+# value the person changes.
+WHEELS = [{"id": "crew-wheel", "name": "spinning crew wheel", "about": "a hub, spokes and crew rooms, turning for weight",
+           "hub": "wheel-hub", "spoke": "wheel-spoke", "pod": "habitat-4m", "link": "docking-port",
+           "pods": 4, "floor_m": 25.0, "pod_m": 8.0, "felt_g": 0.379,
+           "why": "Mars's weight 25 m out takes 3.7 turns a minute, inside the four that base-tech says people get used to"}]
+
+# Legs for a ship that stands on its tail (OS1; renderer landing-legs.ts): the lunar module's own proportions and load,
+# so a ship of any size gets the number, spread and length its weight and height ask for (fudge F-OS1-leg-rule).
+LEGS = {"part": "splayed-leg", "counts": [4, 6, 8], "clear_m": 0.5,
+        "spread": round(167.57 * 0.0254 * math.cos(math.pi / 4) / 7.04, 4),
+        "each_n": round(7327 * 1.625 / 4),
+        "why": "spread: the lunar module's footpads 167.57 in from its axis (NASA TN D-6850), so its edge between two pads is 0.43 of its 7.04 m height out; each_n: a quarter of Apollo 11's 7,327 kg at touchdown in the Moon's gravity (both from memory, unverified); clear_m: ours, the room under the engine"}
+
+
 def build():
     kinds = sensor_kinds()
-    parts = real_parts() + generic_parts() + armour_parts() + tech_parts() + sensor_parts(kinds)
+    parts = real_parts() + generic_parts() + armour_parts() + open_lander_parts() + tech_parts() + sensor_parts(kinds)
     for p in parts:
         if (fold := fold_of(p)) is not None:
             p["motion"] = fold
@@ -1378,7 +1557,7 @@ def build():
         "provides": {
             "other": {
                 "about": "The parts palette (compound ships, CM13): every part in the one part format (packages/ui-contract/src/parts.ts). Real stages, engines, power sources, arrays, dishes and a bay with the figures they flew with and the year they first flew; generic primitives with geometry only. Physics names only (ruling 14A.5). Built by scripts/build-base-parts.py; do not edit by hand.",
-                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "room_styles": ROOM_STYLES, "weapon_target": WEAPON_TARGET, "jets": JETS, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
+                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "room_styles": ROOM_STYLES, "weapon_target": WEAPON_TARGET, "wheels": WHEELS, "legs": LEGS, "jets": JETS, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
                 "sensors": {"about": "Sensor kinds (SN1): one sse-sense instrument each; a part names its kind. A setting's pack adds its own (suites of several instruments, a range band) to the same list.", "kinds": kinds},
                 "sources": SOURCES,
                 "examples": EXAMPLES,

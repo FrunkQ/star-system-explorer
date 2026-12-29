@@ -15,10 +15,10 @@
       "life": { "plugin": "cosmos.haloes.supply" },
       "flows": [
         { "name": "loose", "from": "web-cell.loose", "to": "halo", "carries": ["matter"], "about": "Matter falling in on its own." },
-        { "name": "cool", "from": "halo.hot", "to": "halo.gas", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Hot gas cooling onto the disc, with its share of the hot gas's turning." },
+        { "name": "cool", "from": "halo.hot", "to": "halo.gas", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Hot gas cooling onto the disc. It loses part of its turning on the way, and the hot gas it leaves keeps that." },
         { "name": "form", "from": "halo.gas", "to": "halo.disc", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Gas turning to stars, in the disc or, in a merger's burst, in the bulge." },
         { "name": "wind", "from": "halo.gas", "to": "halo.out", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Gas its stars throw out." },
-        { "name": "return", "from": "halo.out", "to": "halo.gas", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Thrown-out gas falling back." },
+        { "name": "return", "from": "halo.out", "to": "halo.hot", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Thrown-out gas joining the hot gas again." },
         { "name": "shed", "from": "halo.gas", "to": "halo.hot", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Gas a burst's stars give back at once, too hot to stay." },
         { "name": "stir", "from": "halo.disc", "to": "halo.bulge", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Disc stars a merger scatters into the bulge." }
       ],
@@ -68,8 +68,8 @@
         { "name": "rain", "from": "world.air", "to": "world.sea", "carries": ["hydrogen", "oxygen"], "about": "Steam raining back out once a world can shed its light again." },
         { "name": "leak", "from": "world.air", "to": "star.gas", "carries": ["hydrogen"], "about": "Hydrogen from split steam, driven off to space by the star's harshest light." },
         { "name": "rust", "from": "world.air", "to": "world.rock", "carries": ["oxygen"], "about": "The oxygen that hydrogen leaves behind, taken up by the hot rock." },
-        { "name": "escape", "from": "world.air", "to": "star.gas", "carries": ["dry_air"], "about": "Air heated by the star's harshest light until it flows away to space." },
-        { "name": "strip", "from": "world.air", "to": "star.gas", "carries": ["hydrogen", "oxygen", "dry_air"], "about": "Air dragged off by the star's wind as it blows past." },
+        { "name": "escape", "from": "world.air", "to": "star.gas", "carries": ["h2", "he", "ch4", "nh3", "n2", "co", "o2", "ar", "co2", "so2", "h2s", "other"], "about": "Air heated by the star's harshest light until it flows away to space, or dragged off by hydrogen on its way out." },
+        { "name": "strip", "from": "world.air", "to": "star.gas", "carries": ["hydrogen", "oxygen", "h2", "he", "ch4", "nh3", "n2", "co", "o2", "ar", "co2", "so2", "h2s", "other"], "about": "Air dragged off by the star's wind as it blows past." },
         { "name": "lift", "from": "star.star", "to": "star.gas", "carries": ["star_gas"], "about": "Gas lifted off a star by an engine built round it and thrown away as a jet." }
       ],
       "keep_on": ["name", "visit", "scan", "edit"],

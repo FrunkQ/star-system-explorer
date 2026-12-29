@@ -75,6 +75,11 @@ test("inside a campaign a bookmark with a camera and a fixed date is a postcard"
   assert.ok(!isPostcard({ ...b, pose: undefined }));
   assert.match(postcardBlocker({ ...b, instrument: "sse.workspace.gm.packs" })!, /cannot draw a picture/);
   assert.match(postcardBlocker({ ...b, pose: undefined })!, /No camera/);
+  // The ground keeps no camera: the site it was taken from stands for one there, and nowhere else.
+  const stood = { ...b, pose: undefined, site: { lat_deg: 4, lon_deg: 20 } };
+  const ground = { ...stood, instrument: "sse.workspace.gm.surface" };
+  assert.ok(isPostcard(ground) && postcardBlocker(ground) === null);
+  assert.ok(!isPostcard(stood) && !isPostcard({ ...ground, site: undefined }));
   assert.equal(fixDate({ ...b, at_yr: null }, 7).at_yr, 7);
 });
 

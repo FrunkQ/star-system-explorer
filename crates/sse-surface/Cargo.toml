@@ -9,12 +9,14 @@ authors.workspace = true
 [dependencies]
 sse-builtin.workspace = true
 sse-core.workspace = true
+sse-flow.workspace = true
 sse-pack.workspace = true
 sse-reference.workspace = true
 sse-formation.workspace = true
 sse-climate.workspace = true
 sse-atoms.workspace = true
 sse-physics.workspace = true
+sse-air.workspace = true
 sse-kept.workspace = true
 sse-light-door.workspace = true
 serde.workspace = true

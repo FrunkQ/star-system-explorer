@@ -1,0 +1,22 @@
+{
+ "construct": "jiuquan-lc921",
+ "name": "Launch Complex 921",
+ "about": "29 launches toward orbit from here by late 2026, most of them Chang Zheng 2F.",
+ "gcat": "jiuquan-lc921",
+ "pieces": [
+  {
+   "from_s": -19526400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 40.958,
+    "lon_deg": 100.2912
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

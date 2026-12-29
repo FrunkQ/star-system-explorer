@@ -518,5 +518,456 @@
     "turbulence": 0.8
    }
   ]
+ },
+ {
+  "op": "commit_flight",
+  "construct": "u:fly/sys:1/ship:farwell",
+  "at_s": 63115200000,
+  "legs": [
+   {
+    "from_s": 63116064000,
+    "to_s": 63461664000,
+    "mark": "planned",
+    "state": {
+     "kind": "between_stars",
+     "leg": {
+      "from": "u:fly/cell:919_-1_0/sys:a",
+      "to": "u:fly/cell:919_-1_0/sys:b",
+      "means": "flight",
+      "from_pc": [
+       10,
+       0,
+       0
+      ],
+      "to_pc": [
+       10,
+       2.5,
+       0
+      ],
+      "distance_pc": 2.5,
+      "peak_beta": 0.9,
+      "coast": true
+     }
+    }
+   }
+  ]
+ },
+ {
+  "op": "flight_now",
+  "construct": "u:fly/sys:1/ship:farwell",
+  "at_s": 63159264000
+ },
+ {
+  "op": "change_flight",
+  "construct": "u:fly/sys:1/ship:farwell",
+  "change": "cancel",
+  "when_s": 63288864000,
+  "at_s": 63115200000
+ },
+ {
+  "op": "flight_now",
+  "construct": "u:fly/sys:1/ship:farwell",
+  "at_s": 63461750400
+ },
+ {
+  "op": "solve_flight",
+  "fixture": "sol",
+  "piece": {
+   "from_s": 63116064000,
+   "to_s": 63133344000,
+   "mark": "planned",
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": {
+      "from": {
+       "r_m": [
+        -170000000000,
+        120000000000,
+        2000000000
+       ],
+       "v_m_s": [
+        -15000,
+        -19000,
+        500
+       ]
+      },
+      "to": "Mars",
+      "course": "lambert",
+      "means": "course",
+      "wait_days": 10,
+      "home_days": 200
+     }
+    }
+   }
+  }
+ },
+ {
+  "op": "commit_flight",
+  "construct": "u:fly/sys:1/ship:runner",
+  "legs": [
+   {
+    "from_s": 63116064000,
+    "to_s": 63117100800,
+    "mark": "planned",
+    "state": {
+     "kind": "between_stars",
+     "leg": {
+      "from": "u:fly/sys:1",
+      "to": "u:fly/sys:2",
+      "means": "ftl",
+      "home_days": 12,
+      "distance_pc": 2,
+      "from_pc": [
+       0,
+       0,
+       0
+      ],
+      "to_pc": [
+       2,
+       0,
+       0
+      ],
+      "ftl": {
+       "rule": "test",
+       "stopping": "drops_out",
+       "clear_days": [
+        1,
+        1
+       ],
+       "times_light": 240
+      }
+     }
+    }
+   }
+  ],
+  "at_s": 0
+ },
+ {
+  "op": "flight_now",
+  "construct": "u:fly/sys:1/ship:runner",
+  "at_s": 63116582400
+ },
+ {
+  "op": "change_flight",
+  "construct": "u:fly/sys:1/ship:runner",
+  "change": "cancel",
+  "when_s": 63116582400,
+  "at_s": 0
+ },
+ {
+  "op": "commit_flight",
+  "construct": "u:fly/sys:1/ship:jumper",
+  "legs": [
+   {
+    "from_s": 63116064000,
+    "to_s": 63117100800,
+    "mark": "planned",
+    "state": {
+     "kind": "between_stars",
+     "leg": {
+      "from": "u:fly/sys:1",
+      "to": "u:fly/sys:2",
+      "means": "jump",
+      "home_days": 12,
+      "distance_pc": 2,
+      "from_pc": [
+       0,
+       0,
+       0
+      ],
+      "to_pc": [
+       2,
+       0,
+       0
+      ],
+      "ftl": {
+       "rule": "test",
+       "stopping": "never",
+       "clear_days": [
+        1,
+        1
+       ]
+      }
+     }
+    }
+   }
+  ],
+  "at_s": 0
+ },
+ {
+  "op": "change_flight",
+  "construct": "u:fly/sys:1/ship:jumper",
+  "change": "cancel",
+  "when_s": 63116582400,
+  "at_s": 0
+ },
+ {
+  "op": "solve_flight",
+  "fixture": "sol",
+  "piece": {
+   "from_s": 63116064000,
+   "to_s": 63119520000,
+   "mark": "planned",
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": {
+      "from": {
+       "r_m": [
+        -170000000000,
+        120000000000,
+        2000000000
+       ],
+       "v_m_s": [
+        -15000,
+        -19000,
+        500
+       ]
+      },
+      "to": "Mars",
+      "course": "torch",
+      "means": "course",
+      "wait_days": 0,
+      "home_days": 40
+     }
+    }
+   }
+  },
+  "accel_g": 0.1
+ },
+ {
+  "op": "commit_flight",
+  "construct": "u:fly/sys:1/ship:beowulf",
+  "legs": [
+   {
+    "from_s": 63116064000,
+    "to_s": 63657846945,
+    "mark": "planned",
+    "state": {
+     "kind": "between_stars",
+     "leg": {
+      "coast": true,
+      "distance_pc": 3.4905353792923335,
+      "fictional": false,
+      "from": "",
+      "from_pc": [
+       -427.54502974614593,
+       9135.31392710337,
+       5.155569088683495
+      ],
+      "gamble": false,
+      "home_days": 6270.635931837318,
+      "jump_fuel_left_t": 0,
+      "jump_fuel_t": 0,
+      "leaves": {
+       "accel_m_s2": 9.80665,
+       "stops": {
+        "at_pc": [
+         -427.5362488430577,
+         9135.321820929623,
+         5.163708435417711
+        ],
+        "distance_pc": 0.01434105007378701,
+        "home_days": 111.27224322731136,
+        "ship_days": 109.51521150240595
+       },
+       "v_km_s": [
+        55068.112308473974,
+        49504.94343016852,
+        51044.68817995141
+       ]
+      },
+      "means": "flight",
+      "peak_beta": 0.7058376079389902,
+      "propellant_left_t": 490,
+      "propellant_t": 4410,
+      "ship_days": 4595.070697521846,
+      "to": "u:fly/sys:2",
+      "to_pc": [
+       -429.66469308972705,
+       9133.408399393846,
+       3.190774039717867
+      ],
+      "words": "Fly 3.49 pc from where it drifts to k0 in 914.0.0, 17.2 years at home and 12.6 years aboard, peak 70.6% of light, coasting, the first 111 days of it braking to a stop"
+     }
+    }
+   }
+  ],
+  "at_s": 0
+ },
+ {
+  "op": "flight_now",
+  "construct": "u:fly/sys:1/ship:beowulf",
+  "at_s": 63120870961
+ },
+ {
+  "op": "flight_now",
+  "construct": "u:fly/sys:1/ship:beowulf",
+  "at_s": 63125677922
+ },
+ {
+  "op": "flight_now",
+  "construct": "u:fly/sys:1/ship:beowulf",
+  "at_s": 63391762433
+ },
+ {
+  "op": "change_flight",
+  "construct": "u:fly/sys:1/ship:beowulf",
+  "change": "cancel",
+  "when_s": 63125677922,
+  "at_s": 0,
+  "ship": {
+   "name": "Beowulf",
+   "dry_t": 100,
+   "wet_t": 5000,
+   "accel_g": 1,
+   "exhaust_km_s": 290000,
+   "sustained": true
+  }
+ },
+ {
+  "op": "enter_sheet",
+  "system": "u:fly/sys:tau-ceti",
+  "title": "Tau Ceti",
+  "pack": "test.near",
+  "id": "tau-ceti",
+  "apply": true,
+  "sheet": {
+   "bodies": [
+    {
+     "id": "tau-ceti",
+     "name": "tau-ceti",
+     "kind": "star",
+     "host": null,
+     "values": {
+      "body.mass": {
+       "v": 1.557e+30,
+       "unit": "kg"
+      },
+      "body.radius": {
+       "v": 560000000,
+       "unit": "m"
+      },
+      "star.luminosity": {
+       "v": 1.8e+26,
+       "unit": "W"
+      },
+      "star.effective_temperature": {
+       "v": 5200,
+       "unit": "K"
+      },
+      "system.age_gyr": {
+       "v": 5.7,
+       "unit": "Gyr"
+      },
+      "system.sky.right_ascension": {
+       "v": 26.017,
+       "unit": "deg"
+      },
+      "system.sky.declination": {
+       "v": -15.9375,
+       "unit": "deg"
+      },
+      "system.sky.parallax": {
+       "v": 273.8097,
+       "unit": "mas"
+      },
+      "system.sky.creep_east": {
+       "v": -1721.728,
+       "unit": "mas/yr"
+      },
+      "system.sky.creep_north": {
+       "v": 854.963,
+       "unit": "mas/yr"
+      },
+      "system.sky.receding": {
+       "v": -16.68,
+       "unit": "km/s"
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "op": "enter_sheet",
+  "system": "u:fly/sys:40-eridani",
+  "title": "40 Eridani",
+  "pack": "test.near",
+  "id": "40-eridani",
+  "apply": true,
+  "sheet": {
+   "bodies": [
+    {
+     "id": "40-eridani",
+     "name": "40-eridani",
+     "kind": "star",
+     "host": null,
+     "values": {
+      "body.mass": {
+       "v": 1.551e+30,
+       "unit": "kg"
+      },
+      "body.radius": {
+       "v": 560000000,
+       "unit": "m"
+      },
+      "star.luminosity": {
+       "v": 1.8e+26,
+       "unit": "W"
+      },
+      "star.effective_temperature": {
+       "v": 5200,
+       "unit": "K"
+      },
+      "system.age_gyr": {
+       "v": 5.7,
+       "unit": "Gyr"
+      },
+      "system.sky.right_ascension": {
+       "v": 63.818,
+       "unit": "deg"
+      },
+      "system.sky.declination": {
+       "v": -7.6529,
+       "unit": "deg"
+      },
+      "system.sky.parallax": {
+       "v": 199.608,
+       "unit": "mas"
+      },
+      "system.sky.creep_east": {
+       "v": -2240.085,
+       "unit": "mas/yr"
+      },
+      "system.sky.creep_north": {
+       "v": -3421.809,
+       "unit": "mas/yr"
+      },
+      "system.sky.receding": {
+       "v": -42.47,
+       "unit": "km/s"
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "op": "local_stars",
+  "radius_pc": 1,
+  "systems": [
+   "u:fly/sys:tau-ceti",
+   "u:fly/sys:40-eridani"
+  ]
+ },
+ {
+  "op": "plan_voyage",
+  "from": "u:fly/sys:tau-ceti",
+  "to": "u:fly/sys:40-eridani",
+  "ship": "relativistic-probe"
  }
 ]

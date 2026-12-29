@@ -1,0 +1,22 @@
+{
+ "construct": "baikonur-lc45-2",
+ "name": "Pad 45/2",
+ "about": "2 launches toward orbit from here by late 2026, most of them Zenit-2.",
+ "gcat": "baikonur-lc45-2",
+ "pieces": [
+  {
+   "from_s": -319161600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 45.94,
+    "lon_deg": 63.655
+   },
+   "mark": "estimated",
+   "src": "wiki-baikonur",
+   "writer": "pack",
+   "why": "placed to about 60 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

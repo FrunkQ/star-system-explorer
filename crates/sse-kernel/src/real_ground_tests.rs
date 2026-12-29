@@ -453,3 +453,44 @@ fn earth_zones_sit_near_the_real_koppen_map() {
         "{hottest}"
     );
 }
+
+/// Where the six Apollo landers stand (Wagner et al. 2017, Icarus 283, 92, doi:10.1016/j.icarus.2016.05.011): name, latitude, longitude, and the ground's slope there over
+/// 83 m on the measured map (SLDEM2015), degrees.
+const APOLLO: [(&str, f64, f64, f64); 6] = [
+    ("Apollo 11", 0.67416, 23.47314, 3.7),
+    ("Apollo 12", -3.01281, -23.42157, 6.6),
+    ("Apollo 14", -3.64589, -17.47194, 1.4),
+    ("Apollo 15", 26.13222, 3.63386, 2.2),
+    ("Apollo 16", -8.97341, 15.49859, 0.8),
+    ("Apollo 17", 20.19080, 30.77168, 2.4),
+];
+
+/// L7b, HC11: the Apollo landers stand on ground about as level as the real ground (Alex, 28 Dec 2026: "better make sure it
+/// does not land on a slope like that unless it did!"). Went red without the patches.
+#[test]
+fn apollo_landed_on_ground_as_level_as_it_was() {
+    let mut k = open_sol(&[]);
+    let moon = address_of(&mut k, "Moon");
+    for (name, la, lo, real) in APOLLO {
+        let key = key_at(la, lo, 7, 256);
+        let t = tile(&mut k, &moon, (key.0, key.1, key.2), 7);
+        let at = |v: &str, i: usize| t[v][i].as_f64().unwrap() / 10.0;
+        let round: Vec<f64> = (-2i32..=2)
+            .flat_map(|j| (-2i32..=2).map(move |i| (i, j)))
+            .map(|(i, j)| (key.3 as i32 + j * 256 + i) as usize)
+            .filter(|&i| i < 65536)
+            .map(|i| at("slope_ddeg", i))
+            .collect();
+        let here = at("slope_ddeg", key.3);
+        let most = round.iter().fold(0.0f64, |a, &b| a.max(b));
+        eprintln!(
+            "{name}: {here:.1} deg here (map {real}), at most {most:.1} within 170 m, {} m",
+            at("elevation_dm", key.3)
+        );
+        assert!(
+            (here - real).abs() < 2.5,
+            "{name} stands on {here} deg, the real ground is {real}"
+        );
+        assert!(most < 9.0, "{name} has {most} deg beside it");
+    }
+}

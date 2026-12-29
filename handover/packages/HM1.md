@@ -38,7 +38,7 @@ Alex asked for the Hail Mary and the Blip-A as the film has them, the centre of 
 - A ship told to change state drew one frame and stopped on a slow GPU: the stage asked whether anything was moving only before it drew (`tick`, `stage.ts`).
 - A postcard taken after a state made the ship longer or set it turning stood as near as the state before, and cut the ship off. The builder now reports its camera again when the framed size changes. Seen by eye on the cards; no automatic test covers it.
 
-**Known.** In the docked turn the line is drawn straight along the Hail Mary, though the pair's centre of mass sits to one side, so a real one would hang about ten degrees over. Since AT2 the two ships can be joined, let out and turned as two craft, and then they do hang that way; the docked design stays as it was.
+**Known, and mended 27 Dec.** The docked turn had the pair swinging round a point in the Blip-A's hub. The film has them side by side: see "How the two turn" below.
 
 ## Third pass, 27 Dec 2026: whole systems, the beetle, and the story as postcards
 
@@ -50,12 +50,72 @@ Alex: no running lights on the Blip-A ("Rocky was blind"); "at least 3 developpe
 - **Beetle.** 125 kg of fuel and 0.93 of light speed, with a stop, leave 4.7 kg for everything else.
 - Lights: `running_lights: 0` on the Blip-A and on the docked pair, with lamps as parts for the Hail Mary. Since AT1 the mark for each part (`unlit`) replaces this.
 
-**Found, not mended here.**
+**Found, and mended in the pass after.** The coordinator asked this track to own them.
 
-- The camera bar's shutter (`take_postcard`) leaves the day's weather off a world's card; the world's own "Take a postcard" keeps it. Adrian by the shutter comes out blue.
-- The blueprint behind a ship half a metre long has its lettering at full size, one line over another (the beetle's card).
-- A set of designs put down together always stands its first one on the ground, so a set of ships in orbit cannot be made.
-- A habitat always draws its rows of windows, so the Blip-A's hub has some.
-- `scripts/build-postcard-set.mjs` waits for a button, `data-keep-postcard`, that is gone.
-- Flights between stars take only generated stars, and a ship between stars has no place to be drawn.
-- `scripts/citations.py --check` looks for "from memory" and the like through the whole file again for every citation in it, so beside a built kernel it runs for over ten minutes; looking once a file takes it 12 seconds.
+- The camera bar's shutter left the day's weather off a world's card, so Adrian came out blue. There is now one way a view becomes a postcard, `postcardHere` (shell), used by the shutter and by a world's own "Take a postcard"; the globe says what weather it draws in `weatherOn`.
+- A ship under ten metres has a blueprint of its own size, lettering and all (`blueprint-room.ts`). Ten metres and over is drawn as before.
+- A pack's set of designs that all have a `height_km` goes into orbit: no spot on the ground is asked for, `east_m` is metres ahead along the orbit, and each keeps its own name (`orbitSet`). The pack has two: the ships met, and the Hail Mary with her four beetles.
+- `scripts/build-postcard-set.mjs` followed screens that had changed. It runs again, and the base set's three cards are remade: their old pictures showed worlds as the app drew them in November.
+
+**Found, and left.**
+
+- Flights between stars take only generated stars, and a ship between stars has no place to be drawn ("Plan voyages between placed systems").
+- Fixed on main since (FT2, PR 1397): a pack that brings a tech advance joins the built-in ladder by itself, so none has to name `sse.base-tech`. `every_store_pack.rs` holds that every pack in `store-packs` goes into a fresh campaign. The pack now brings a xenonite line, marked fiction, for joining two ships.
+
+**From the film** (Alex, 27 Dec, 13:36): "in the film after they first meet... so hm can extend and spin and blip-a matches it", "and reconnects the tube". The Blip-A has a turning state at the Hail Mary's own rate, about a line that lies the same way.
+
+## Ships on postcards, 27 Dec 2026
+
+Alex, 13:23: "you can show ships in situ now". A postcard taken beside a craft (UR8, AT1) shows it in space, at home and wherever the card is sent. Not only for this pack: any craft, any card of the system view.
+
+- **What a card carries** (`card-ships.ts`): for each craft beside the worlds that go, its name, its authored facts and the pieces of its flight log about the card's second (the one in force and its neighbours), word for word. So a state, a heading, what holds it, a line or a burn comes along unasked. Addresses alone are changed, for places on the card. Notes and words for the GM never go. At most 24 craft and 200 KB.
+- **Its own second** (`at_s`, seconds from the present, beside `at_yr`): a date in years is half a minute out at a star's age, and a craft in orbit is 200 km on by then.
+- **A design that is not here** is named, with the pack to add; the kept picture stays. If only some are missing the rest are drawn, and the card says which are not.
+- **Found on the way, and mended for every card.** A still never asked where the bodies were at the card's date (`placedAt`), so its sunlight was the date in view's. A sent card carried authored facts and left the catalogued ones at home, so the Solar System's worlds came out at angle nought on their orbits. In a visit the ship stood in the dark. The test now compares the visit's picture with the sender's; the first one, which counted shades, passed with both faults in.
+- **A set keeps its distances.** Each craft of a set was parked 3 km from the last, whatever the set said. Now the first finds a berth and the rest keep their places from it.
+- **`unlit` parts have no lit windows** either: the Blip-A's hub had a row of them.
+- **Names at one world** (`ship-names.ts`): craft close together stack their names in up to four lines, the chosen one first, and the rest are counted.
+- A card with its own world travels as a file or as copied words, not as a link: the standing rule for such cards.
+
+**What only the game master knows** (28 Dec, with the table secrets work). A card is opened by anyone, and a placed craft starts known only to the game master, so a card is held against `known_to` before it goes (`card-secrets.ts`).
+
+- While players are connected a card goes as they know the place. Otherwise Send names what only the game master knows and leaves it out unless they untick the box.
+- Left out means: the craft or world, its name, address, design and log; any fact or log piece on a known craft that names it; any fact kept back from players; and the kept picture, if anything players do not know of is in it or stands on the world it is of.
+- A card that is of a hidden thing, or whose name speaks of it, is refused until the thing is shown. A lookup that fails counts as hidden.
+- Save picture saves what is on the screen, so it says first what players do not know of and saves on the second press.
+- Not covered: a hidden thing drawn in a picture the game master has already sent, or words they write on the back.
+
+Checked: `card-secrets.test.ts`, `card-ships.test.ts`, `ship-names.test.ts`, and `ship-postcard.e2e.mjs` in True (on the PC's list).
+
+**How the two turn** (Alex, 27 Dec, 16:23, with two clips: "is how the hail mary and blip a rotate - beside one another"). Side by side on one line, like two wheels on an axle: each turns about its own middle at the same rate, and the tube runs from the Hail Mary's crew section straight across, along the direction of the axle, to the Blip-A's rods. It is the better physics too: the middles both lie on the line they turn about, so neither ship pulls on the other and the tube carries no load. One design, `side-by-side`, holds both beats: `turning` with the tube let go, `joined` with it back. The docked pair keeps only its docked look, and the set "The two ships, let go" is gone: two ships strung out along an orbit do not share an axle. The clips are the film's, so nothing from them is kept in the repo.
+
+## Joining and parting, 28 Dec 2026 (pack 0.2.2)
+
+Two more cards, thirteen in all: "The Blip-A comes over" (beat 5), taken on the way in with the last of the gap closing, and "Each for home" (beat 11), taken some minutes after the springs have pushed them off. Both are the app's own Attach and Let go.
+
+The closing scene was tried here on a course of its own; the cards came next, once the stars had their real places.
+
+## Flown between the real stars, 28 Dec 2026 (pack 0.2.3)
+
+Three more cards, sixteen in all, on the voyage planner's own legs ([VS3](VS3-real-stars-as-voyage-ends.md), [BS1](BS1-beside-between-the-stars.md)): nothing about where she is or how fast she goes is written by hand.
+
+- **"Between the Sun and Tau Ceti"** (beat 2): half way, 99.5 per cent of light's speed. 13.1 years at home, 3.9 aboard.
+- **"The beetles go home"** (beat 12, Alex's closing shot): homeward from Tau Ceti, her engines shut off after 554 days by home's clocks, at 0.92. The four are pushed off at 0.03 m/s and light their engines 640 s later. The planner takes each on to the Sun in 11.1 years, 687 days aboard. At 500 g they are out of sight in a second, so the card is the very second they light.
+- **"For 40 Eridani"**: 554 days to stop, then the turn and the burn. 13.3 years by home's clocks and 5.2 aboard, the stop included.
+
+Why 0.92: the later she turns back, the more fuel stopping costs. From there she still reaches 40 Eridani at a peak of 97.7 per cent.
+
+Both closing cards are in infrared, because Astrophage shines there. By eye the engines are dark.
+
+**A sent leg's words** named the systems at its ends ("from Tau Ceti to The Solar System"). They are left out now, as the addresses were (`card-ships.ts`).
+
+**Two faults of 0.2.1, mended for every card.** Neither showed in a test, because each opened its card in the system the ships already stood in.
+
+- A pack's ship card never drew live anywhere else: its ships were laid at addresses made from the card's id, and a pack's id has dots, which an address may not. The id is now made a slug first (`layShips`).
+- A card whose system the viewer has too (the Solar System) looked for its ship in the viewer's own. A card that brings its ships is now always drawn from what it brings (`still.ts`): a campaign may have a Hail Mary of its own at the same address, in orbit. A card's facts are read at the card's own date (`card-ships.ts`), not at the campaign's now: four beetles let go in the story's future were kept as still held, and drew at their berths on her hull.
+
+A craft let go of one that stays off the card no longer names that one.
+
+Checked: `card-ships.test.ts`; `pack-systems.e2e.mjs` opens "Turning together" and "The beetles go home" in a campaign that has its own Hail Mary over Adrian, and counts four lit engines.
+
+**Whose figures:** since VS4 the Shipyard's own figures say that these ships burn for days, and what push each is built for, so the card script sets one figure only: nothing is kept in reserve. The three flown cards came out the same when made again with them (28 Dec 2026).

@@ -2,6 +2,7 @@
 //! and taking its `args::<Variant>` struct (see `protocol::Request` and the
 //! op table). `Request::route` hands each request to its handler.
 
+mod breaking;
 mod chronicle;
 mod constructs;
 mod door;

@@ -1,0 +1,22 @@
+{
+ "construct": "cape-canaveral-lc5-closed",
+ "name": "Launch Complex 5 (closed)",
+ "about": "7 launches toward orbit from here by late 2026, most of them Jupiter C.",
+ "gcat": "cape-canaveral-lc5-closed",
+ "pieces": [
+  {
+   "from_s": -1213315200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.4394,
+    "lon_deg": -80.5733
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m; that its concrete was left standing is our guess"
+  }
+ ],
+ "events": []
+}

@@ -16,7 +16,7 @@ use sse_core::math as m;
 use sse_core::quantity::consts::{AU, JULIAN_YEAR, L_SUN, R_EARTH, R_SUN};
 use sse_core::{Address, ContentHash, Seed};
 use sse_formation::pipeline::SystemRun;
-use sse_time::epoch::{PlanetSpec, SystemSpec};
+use sse_time::epoch::{DebrisSpec, PlanetSpec, SystemSpec};
 use sse_time::worlds::WorldSpec;
 use std::collections::BTreeMap;
 
@@ -44,10 +44,10 @@ pub const MAX_TILES: usize = 24;
 pub(crate) type Facts = BTreeMap<Address, BTreeMap<String, Value>>;
 use crate::world_chains::Sets;
 
-fn f(x: f64) -> Value {
+pub(crate) fn f(x: f64) -> Value {
     Value::Float(x)
 }
-fn t(s: &str) -> Value {
+pub(crate) fn t(s: &str) -> Value {
     Value::Text(s.to_string())
 }
 fn deg(x: f64) -> f64 {
@@ -561,10 +561,8 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
     let mut out: Facts = BTreeMap::new();
     let sys = h.manifest.system.clone();
     let mut row = BTreeMap::new();
-    row.insert(
-        "system.age".to_string(),
-        f(spec.age_myr * 1.0e6 * JULIAN_YEAR),
-    );
+    let age_s = spec.age_myr * 1.0e6 * JULIAN_YEAR;
+    row.insert("system.age".to_string(), f(age_s));
     row.insert(
         BIRTH_FIELD.to_string(),
         Value::Int(i128::from(spec.birth_s)),
@@ -718,10 +716,6 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
         {
             row.insert(h.kind.clone(), f(h.value));
         }
-        // Its seas: the water left at the surface once its air settled, kg.
-        if let Some(h) = w.facts.iter().find(|h| h.kind == "early.surface_water") {
-            row.insert("hydrosphere.water_mass".to_string(), f(h.value));
-        }
         // When it finished forming, after the system's birth.
         row.insert(
             "early.formed".to_string(),
@@ -763,7 +757,127 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
         }
         out.insert(p.address.clone(), row);
     }
+    // AG2: then each world's air, which its own melting feeds as it ages.
+    let settings = sse_physics::try_read::<sse_surface::SurfaceSettings>();
+    let insides = match &settings {
+        Ok(s) => bare_insides(run, &out, &spec, s),
+        Err(_) => BTreeMap::new(),
+    };
+    for (w, p) in run.worlds.iter().zip(&run.protoplanets) {
+        if let Some(row) = out.get_mut(&p.address) {
+            air_facts(row, run, (p, w), &fits, age_s, insides.get(&p.address));
+        }
+    }
     out
+}
+
+/// The share of its light a world nobody has measured throws back.
+fn default_albedo() -> f64 {
+    sse_physics::try_read::<sse_surface::SurfaceSettings>().map_or(0.3, |s| s.albedo_default)
+}
+
+/// `kg` of a world's air by gas, from the shares of its molecules on its
+/// record; all of it `other` where the record names none.
+fn air_of(row: &BTreeMap<String, Value>, kg: f64) -> BTreeMap<String, f64> {
+    if kg <= 0.0 {
+        return BTreeMap::new();
+    }
+    let shares = catalogued_gases(Some(row)).unwrap_or_default();
+    sse_air::by_mass(&shares, kg).unwrap_or_else(|_| BTreeMap::from([("other".to_string(), kg)]))
+}
+
+/// The heat engine's history of each grown world's insides, by address, its
+/// ground as warm as its star alone keeps it: its air is what the melting is
+/// asked for. None for a giant, or a world with no iron core to speak of.
+fn bare_insides(
+    run: &SystemRun,
+    facts: &Facts,
+    spec: &SystemSpec,
+    s: &sse_surface::SurfaceSettings,
+) -> BTreeMap<Address, sse_surface::core::CoreHistory> {
+    let mut bare = facts.clone();
+    let rocky =
+        |w: &&sse_formation::early::WorldStart| w.envelope != sse_formation::early::Envelope::Giant;
+    for w in run.worlds.iter().filter(rocky) {
+        if let Some(row) = bare.get_mut(&w.address) {
+            let sea = w.surface_water_oceans * sse_formation::early::EARTH_OCEAN_KG;
+            row.insert("hydrosphere.water_mass".to_string(), f(sea));
+            row.insert("atmosphere.surface_pressure".to_string(), f(0.0));
+        }
+    }
+    let bodies = bodies_from_facts(&bare, &Facts::new(), &bare, spec, s, None);
+    let grown = |b: &&sse_surface::Body| {
+        let w = run.worlds.iter().find(|w| w.address == b.address);
+        w.as_ref().is_some_and(rocky)
+    };
+    bodies
+        .iter()
+        .filter(grown)
+        .filter_map(|b| Some((b.address.clone(), sse_surface::envelope(s, b).core?)))
+        .collect()
+}
+
+/// AG2: a grown world's air and seas today, marched from its birth under its
+/// star ([`sse_formation::early::air_now`]), in the fields a catalogued
+/// world's are read from. A world whose gas hides any ground keeps only its
+/// share of it and the size that gives it.
+fn air_facts(
+    row: &mut BTreeMap<String, Value>,
+    run: &SystemRun,
+    (p, w): (
+        &sse_formation::early::Protoplanet,
+        &sse_formation::early::WorldStart,
+    ),
+    fits: &sse_formation::hurley::Fits,
+    age_s: f64,
+    insides: Option<&sse_surface::core::CoreHistory>,
+) {
+    let stars = &run.history.stars;
+    let host = run.host_index(&p.address);
+    let albedo = default_albedo();
+    let born = &run.history.inheritance;
+    let inside = sse_formation::early::Inside {
+        warm_metals: [born.k40_rel, born.r_process_rel],
+        melt: &|age_s| insides.map_or([0.0; 2], |c| sse_surface::vents::melt_m_s(c, age_s)),
+    };
+    let now = stars.get(host).and_then(|s| {
+        sse_formation::early::air_now(p, w, (fits, &s.life), &inside, albedo, age_s)
+            .unwrap_or_else(|e| panic!("{e}"))
+    });
+    let water = |row: &mut BTreeMap<String, Value>, kg: f64| {
+        row.insert("hydrosphere.water_mass".to_string(), f(kg));
+    };
+    let Some(now) = now else {
+        return water(
+            row,
+            w.surface_water_oceans * sse_formation::early::EARTH_OCEAN_KG,
+        );
+    };
+    let held = &now.held;
+    water(row, held.sea);
+    let some = held.sea > 0.01 * sse_formation::early::EARTH_OCEAN_KG;
+    row.insert("body.oceans".to_string(), Value::Bool(some));
+    row.insert(
+        "atmosphere.h2_envelope_fraction".to_string(),
+        f(now.envelope_share),
+    );
+    if now.envelope_share > sse_core::body::DEEP_ENVELOPE_SHARE {
+        // Seen from outside it is as big as its gas.
+        row.insert("body.radius".to_string(), f(now.radius_m));
+        return;
+    }
+    row.insert(
+        "body.radius".to_string(),
+        f(w.solid_radius * sse_formation::early::R_EARTH_M),
+    );
+    row.insert(
+        "atmosphere.surface_pressure".to_string(),
+        f(now.pressure_pa),
+    );
+    let shares = sse_air::shares(held).unwrap_or_else(|e| panic!("{e}"));
+    for (gas, x) in shares {
+        row.insert(format!("atmosphere.composition.{gas}"), f(x));
+    }
 }
 
 fn adopt_formation(
@@ -1038,6 +1152,7 @@ pub(crate) fn with_moons(spec: &mut SystemSpec, facts: &Facts) {
 /// gives no size for is left out: nothing says how hard it holds its air.
 fn worlds_in(view: &sse_core::body::Bodies, spec: &SystemSpec) -> Vec<WorldSpec> {
     let ocean = sse_physics::constant_or_base("M_ocean_earth").unwrap_or(0.0);
+    let albedo = default_albedo();
     let mut out = vec![];
     for p in &spec.planets {
         for address in std::iter::once(&p.address).chain(&p.moons) {
@@ -1058,8 +1173,8 @@ fn worlds_in(view: &sse_core::body::Bodies, spec: &SystemSpec) -> Vec<WorldSpec>
             let area = 4.0 * m::PI * radius_m * radius_m;
             let gravity = sse_core::quantity::consts::G * mass_kg / (radius_m * radius_m);
             let pa = v.num("atmosphere.surface_pressure").unwrap_or(0.0).max(0.0);
-            let air_kg = pa * area / gravity;
-            if water_kg + air_kg > 0.0 {
+            let air = air_of(v.row, pa * area / gravity);
+            if water_kg > 0.0 || !air.is_empty() {
                 out.push(WorldSpec {
                     address: address.clone(),
                     name: crate::names::typed_common(v.row).unwrap_or_else(|| address.clone()),
@@ -1067,13 +1182,54 @@ fn worlds_in(view: &sse_core::body::Bodies, spec: &SystemSpec) -> Vec<WorldSpec>
                     gravity_m_s2: gravity,
                     radius_m,
                     water_kg,
-                    air_kg,
+                    albedo: v
+                        .num("body.albedo")
+                        .filter(|x| (0.0..1.0).contains(x))
+                        .unwrap_or(albedo),
+                    air,
                 });
             }
         }
     }
     out
 }
+
+/// ND1: a spec's belt from the facts, whoever wrote the spec: the heaviest
+/// belt on record round its star, where the spec has none, and when it was
+/// stirred up, where its record says ([`BELT_DISTURBED`]).
+pub(crate) fn with_belt(spec: &mut SystemSpec, facts: &Facts) {
+    if spec.debris.is_none() {
+        let belts = facts.iter().filter_map(|(a, r)| {
+            let num = |k: &str| r.get(k).and_then(as_f64).filter(|x| *x > 0.0);
+            let host = r.get("orbit.host").and_then(as_text);
+            let round_it = host.is_none_or(|h| h == spec.star_address || h == spec.system);
+            if r.get("body.kind").and_then(as_text) != Some("belt") || !round_it {
+                return None;
+            }
+            Some(DebrisSpec {
+                name: crate::names::typed_common(r).unwrap_or_else(|| "belt".into()),
+                address: a.to_string(),
+                a_in_au: num("body.radius_inner")? / AU,
+                a_out_au: num("body.radius_outer")? / AU,
+                mass_me: num("body.mass")? / M_EARTH_KG,
+                disturbed_s: None,
+            })
+        });
+        spec.debris = belts.max_by(|a, b| a.mass_me.total_cmp(&b.mass_me));
+    }
+    if let Some(d) = &mut spec.debris {
+        let row = d
+            .address
+            .parse::<Address>()
+            .ok()
+            .and_then(|a| facts.get(&a));
+        let said = row.and_then(|r| r.get(BELT_DISTURBED)).and_then(as_f64);
+        d.disturbed_s = said.map(|s| s as i64).or(d.disturbed_s);
+    }
+}
+
+/// The written fact of when a belt was stirred up: a universe second.
+pub(crate) const BELT_DISTURBED: &str = "belt.disturbed";
 
 /// Surface bodies from facts (imported or authored systems): planets and
 /// moons with a mass and a radius, temperatures in equilibrium with the star
@@ -1588,6 +1744,7 @@ pub(crate) fn bodies_from_facts(
                     ))
                 })
                 .collect(),
+            air: catalogued_gases(Some(r)).unwrap_or_default(),
             // BV6: the one rule on the body view, read off the row (its
             // envelope share, else its bulk density), never the solid radius.
             deep_envelope: sse_core::body::deep_envelope(r),
@@ -1714,9 +1871,9 @@ pub(crate) fn bodies_from_facts(
         // GH1: an estimated temperature (no measured one) warmed by a
         // giant's own heat, as its star warms it.
         if measured.is_none() {
-            let t = sse_physics::warmth::under_air_k(
+            let t = body.under_its_air_k(
                 sse_surface::giant_field::warmed_k(&body, albedo, body.age_gyr, t_eq),
-                pressure_pa,
+                starlight_w_m2(teff, r_star, a_star),
             );
             if let sse_surface::Climate::Fixed { t_surface_k, .. } = &mut body.climate {
                 *t_surface_k = t;
@@ -1810,14 +1967,23 @@ fn equilibrium_of(
 /// by the law in force, and the bare temperature from the block in force
 /// (`sse_physics::warmth::bare_k`). No light known is no warmth.
 fn bare_temperature_k(teff_k: f64, r_star_m: f64, a_m: f64, albedo: f64) -> f64 {
+    let s = starlight_w_m2(teff_k, r_star_m, a_m);
+    if s > 0.0 {
+        sse_physics::warmth::bare_k(s, albedo)
+    } else {
+        0.0
+    }
+}
+
+/// The light a star gives at `a_m`, W/m2; none when its size or heat is not known.
+fn starlight_w_m2(teff_k: f64, r_star_m: f64, a_m: f64) -> f64 {
     let Some(l_w) = star_luminosity_w(r_star_m, teff_k) else {
         return 0.0;
     };
-    let s = sse_light_door::Door::open().whole_w_m2(
+    sse_light_door::Door::open().whole_w_m2(
         &[sse_light_door::Source::new(l_w, a_m)],
         &sse_surface::starlight::law_in_force,
-    );
-    sse_physics::warmth::bare_k(s, albedo)
+    )
 }
 
 /// The facts as some events left them: only the events `keep` picks (those
@@ -1989,7 +2155,7 @@ fn worlds_with(
     }
     // BV3: one builder for every world, from the facts; a grown system's
     // run only dates it (its spec) and names where it came from.
-    let (source, mut spec) = match run {
+    let (source, spec) = match run {
         Some(run) => {
             let mut sp = sse_time::generated::spec_from_run(run);
             crate::star_engines::with_engines(&mut sp, &facts);
@@ -2004,6 +2170,10 @@ fn worlds_with(
             (source, spec_from_facts(&facts, system))
         }
     };
+    let mut spec = spec.map(|mut sp| {
+        with_belt(&mut sp, &facts);
+        sp
+    });
     let age_shift = crate::clock::age_shift_myr(&all, system);
     let born_s = |sp: &SystemSpec| sse_core::time::Instant::at_age_myr(sp.birth_s, -age_shift).s;
     let star_dates = spec
@@ -3015,6 +3185,8 @@ fn work_out_facts(
             }
         }
     }
+    // ND1: what each star's light leaves through, and the colour that makes it.
+    crate::star_light::of_stars(facts, spec.as_ref(), seed);
     states(bodies, envelopes, spec.as_ref(), facts);
     // TX3: the system's meteoroid dust, by distance from the star, and
     // what reaches each world. Read after the star is aged to the date.
@@ -3487,11 +3659,10 @@ pub(crate) fn evidence_of(ch: &Chronicle, system: &Address, at_s: i64) -> serde_
     serde_json::to_value(who).expect("plain data")
 }
 
-/// The systems of a universe (the outermost `sys:*` under the root, at any
-/// depth, with facts at or under them), with where each came from and a name if one is known.
-pub(crate) fn systems_of(ch: &Chronicle, root: &Address) -> Vec<serde_json::Value> {
-    let mut st = ch.state_at(UniverseTime::seconds(i64::MAX));
-    crate::withdraw::drop_withdrawn(&mut st.facts);
+/// The systems a state holds (the outermost `sys:*` under the root, at any
+/// depth, with facts at or under them), and how many addresses each has.
+/// Withdrawn things are left out by whoever read the state.
+pub(crate) fn systems_in(st: &sse_chronicle::State, root: &Address) -> BTreeMap<Address, u32> {
     let mut found: BTreeMap<Address, u32> = BTreeMap::new();
     for a in st.facts.keys() {
         if !root.contains(a) || a.segments().len() <= root.segments().len() {
@@ -3517,6 +3688,13 @@ pub(crate) fn systems_of(ch: &Chronicle, root: &Address) -> Vec<serde_json::Valu
         !matches!(st.get(sys, crate::slot::SLOT_OF).and_then(as_text), Some(of) if of != sys.to_string())
     });
     found
+}
+
+/// The systems of a universe (`systems_in`), with where each came from and a name if one is known.
+pub(crate) fn systems_of(ch: &Chronicle, root: &Address) -> Vec<serde_json::Value> {
+    let mut st = ch.state_at(UniverseTime::seconds(i64::MAX));
+    crate::withdraw::drop_withdrawn(&mut st.facts);
+    systems_in(&st, root)
         .into_iter()
         .map(|(sys, n)| {
             let adopted = ch.events().iter().find(|e| {

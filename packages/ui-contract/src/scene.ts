@@ -3,6 +3,7 @@
 // the shell loads a fixture in this shape, labelled as a fixture. Views draw
 // only from a scene and never compute physics.
 import type { Json } from "./json.ts";
+import type { LightLeft } from "./light.ts";
 import type { DeriveRef } from "./session.ts";
 import { constant } from "./sheet.ts";
 
@@ -49,9 +50,11 @@ export interface SceneSubject {
    * (orbits_at, metres, the system's frame), when placed by date; `v_m_s` its velocity from its host. `period_s` and `at_s` (clock seconds since the
    * campaign's epoch that the phase is for, picture-clock.ts) come with `orbits_at` too, so a view can run the body on
    * between answers at its own mean motion (CLK1). `axes`: its own x (longitude 0) and z (north pole) in the frame of
-   * `r_m`, where it has a spin model (RW17 part 3).
+   * `r_m`, where it has a spin model (RW17 part 3). `spread`: its phase is only spread for display, not known.
    */
-  orbit?: { a_au: number; phase_deg: number; r_m?: [number, number, number]; v_m_s?: [number, number, number]; period_s?: number; at_s?: number; axes?: [[number, number, number], [number, number, number]] };
+  orbit?: { a_au: number; phase_deg: number; r_m?: [number, number, number]; v_m_s?: [number, number, number]; period_s?: number; at_s?: number; axes?: [[number, number, number], [number, number, number]]; spread?: true };
+  /** Known to be here, but not how far out: named, never placed (a player's scene). */
+  unplaced?: true;
   /** Set loose by its star's death and on its way out (a look ahead): `orbit` is where it is, not a path it goes round. */
   leaving?: { speed_kms: number };
   /** Radial extent of a belt or zone, in AU. */
@@ -81,6 +84,8 @@ export interface SceneSubject {
   tilt_rad?: number;
   /** The tides hold one face to its host (or its star): its day is its orbit, and a lineup keeps it still. */
   locked?: true;
+  /** A star: what its own air lets out of its glow (light.ts `LightLeft`), where that is not all of it. */
+  light_left?: LightLeft;
   facts: SceneFact[];
   /** Evidence and honesty stamps (resolved, authored, impossible, fictional, ...). */
   stamps: string[];
@@ -161,6 +166,8 @@ export interface StarThen {
   teff_k: number;
   /** Its light, the Sun's being 1 (the ageing model's own figure, not worked out from the two above). */
   luminosity_sun: number;
+  /** What its own air lets out of its glow (light.ts `LightLeft`), where that is not all of it. */
+  light_left?: LightLeft;
   /** While a look ahead runs, how long the one picture shown of this age stands for, seconds: half the way to the ages
    * either side. Absent on an age rested on, which is that moment itself. */
   stands_s?: number;

@@ -1825,6 +1825,343 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.growth.air_floor_temperature",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "host_mass",
+     "letter": "M"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "thickness",
+     "letter": "h"
+    },
+    {
+     "port": "disc_temperature",
+     "letter": "Td"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "constants": {
+    "GMs": "sheet/GM_sun",
+    "GMe": "sheet/GM_earth",
+    "au": "sheet/au"
+   },
+   "params": [
+    {
+     "param": "gas_gradient",
+     "letter": "g",
+     "default": 0.2857142857142857,
+     "range": [
+      0.0,
+      0.5
+     ],
+     "description": "how fast rising gas cools as it thins, for hydrogen molecules (gamma 7/5)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "host_mass",
+     "says": "host mass"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "thickness",
+     "says": "thickness"
+    }
+   ],
+   "references": [
+    "Piso, A.-M. A. and Youdin, A. N. 2014, ApJ 786, 21: on the minimum core mass for giant planet formation at wide separations. doi:10.1088/0004-637X/786/1/21",
+    "Johansen, A. et al. 2021, Science Advances 7, eabc0444: a pebble accretion model for the formation of the terrestrial planets. doi:10.1126/sciadv.abc0444"
+   ],
+   "shown": "T = T_disc (1 + ∇ (R_B/R − 1)), R_B/R = (m/M)(a/R)/h²",
+   "equation": {
+    "name": "How hot the gas gets under a growing world's own pull",
+    "formula": "q = m / (GMs / GMe) / M\nb = q * (a * au / R) / (h * h)\nT = Td * (1 + g * max(b - 1, 0))",
+    "inputs": {
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "how heavy it is so far, in Earths"
+     },
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star, in Suns"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "how far its ground is from its middle"
+     },
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far from the star it is, in astronomical units"
+     },
+     "h": {
+      "kind": "disc.thickness",
+      "unit": "1",
+      "name": "half the thickness of the disc there, over its distance out"
+     },
+     "Td": {
+      "kind": "disc.midplane_temperature",
+      "unit": "K",
+      "name": "how warm the disc is there"
+     },
+     "GMs": {
+      "kind": "constant.GM_sun",
+      "unit": "m3 s-2",
+      "name": "the Sun's mass times G"
+     },
+     "GMe": {
+      "kind": "constant.GM_earth",
+      "unit": "m3 s-2",
+      "name": "Earth's mass times G"
+     },
+     "au": {
+      "kind": "constant.au",
+      "unit": "m",
+      "name": "astronomical unit"
+     },
+     "g": {
+      "kind": "model.gas_gradient",
+      "unit": "1",
+      "name": "how fast rising gas cools as it thins, for hydrogen molecules"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "growth.floor_temperature",
+      "unit": "K",
+      "name": "how hot the gas is where it meets the ground"
+     }
+    },
+    "source": {
+     "text": "Piso, A.-M. A. and Youdin, A. N. 2014, ApJ 786, 21: on the minimum core mass for giant planet formation at wide separations",
+     "doi": "10.1088/0004-637X/786/1/21",
+     "where": "equation 21b, stirred by falling pebbles out to the Bondi radius"
+    },
+    "explain": {
+     "curious": "A world no heavier than Mars wears gas hot enough to melt lead before it is finished.",
+     "science": "Gas pulled down towards a young world is squeezed and warms. Falling pebbles keep it stirred, so the heat follows one simple curve from the edge of the world's reach down to the ground: the heavier the world, the hotter its floor."
+    },
+    "examples": [
+     {
+      "m": 0.02,
+      "M": 1.0,
+      "R": 1900000.0,
+      "a": 1.0,
+      "h": 0.03,
+      "Td": 150.0,
+      "T": 332.36371491639505
+     },
+     {
+      "m": 0.2,
+      "M": 1.0,
+      "R": 3900000.0,
+      "a": 1.0,
+      "h": 0.03,
+      "Td": 150.0,
+      "T": 1204.3726770652213
+     },
+     {
+      "m": 0.0001,
+      "M": 1.0,
+      "R": 300000.0,
+      "a": 5.0,
+      "h": 0.04,
+      "Td": 75.0,
+      "T": 75.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.growth.pebble_survival",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "floor_temperature",
+     "letter": "T"
+    },
+    {
+     "port": "disc_temperature",
+     "letter": "Td"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "soot",
+     "letter": "k"
+    }
+   ],
+   "params": [
+    {
+     "param": "tar_breaks_from",
+     "letter": "lo",
+     "default": 325.0,
+     "range": [
+      100.0,
+      1000.0
+     ],
+     "description": "where tars and other organics start to break into gas, in kelvin"
+    },
+    {
+     "param": "tar_gone_by",
+     "letter": "hi",
+     "default": 425.0,
+     "range": [
+      101.0,
+      1500.0
+     ],
+     "description": "where the last of them has broken up, in kelvin"
+    },
+    {
+     "param": "tar_share",
+     "letter": "s",
+     "default": 0.9,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "the share of the soot's carbon that is in tars; the rest is bare carbon dust"
+    },
+    {
+     "param": "soot_burns_at",
+     "letter": "hb",
+     "default": 1100.0,
+     "range": [
+      200.0,
+      3000.0
+     ],
+     "description": "where bare carbon dust burns, in kelvin"
+    },
+    {
+     "param": "sheltered_below",
+     "letter": "Tc",
+     "default": 120.0,
+     "range": [
+      0.0,
+      1000.0
+     ],
+     "description": "a disc colder than this leaves a still layer in the world's gas that keeps the vapour in, in kelvin"
+    }
+   ],
+   "references": [
+    "Johansen, A. et al. 2021, Science Advances 7, eabc0444: a pebble accretion model for the formation of the terrestrial planets. doi:10.1126/sciadv.abc0444",
+    "Gail, H.-P. and Trieloff, M. 2017, A&A 606, A16: spatial distribution of carbon dust in the early solar nebula. doi:10.1051/0004-6361/201730480",
+    "Bizzarro, M., Johansen, A. and Dorn, C. 2025, Nature Reviews Chemistry: the cosmochemistry of planetary systems. doi:10.1038/s41570-025-00711-9"
+   ],
+   "shown": "kept = 1 − 0.9 (T−325)/100, none past 1,100 K; all of it in a disc below 120 K",
+   "equation": {
+    "name": "How much of a pebble's soot reaches the ground",
+    "formula": "x = clamp((T - lo) / (hi - lo), 0, 1)\ny = if T >= hb then 0 else 1 - s * x\nk = if Td < Tc then 1 else y",
+    "inputs": {
+     "T": {
+      "kind": "growth.floor_temperature",
+      "unit": "K",
+      "name": "how hot the gas is where it meets the ground"
+     },
+     "Td": {
+      "kind": "disc.midplane_temperature",
+      "unit": "K",
+      "name": "how warm the disc is there"
+     },
+     "lo": {
+      "kind": "disc.midplane_temperature",
+      "unit": "K",
+      "name": "where tars and other organics start to break into gas, in kelvin"
+     },
+     "hi": {
+      "kind": "disc.midplane_temperature",
+      "unit": "K",
+      "name": "where the last of them has broken up, in kelvin"
+     },
+     "s": {
+      "kind": "model.tar_share",
+      "unit": "1",
+      "name": "the share of the soot's carbon that is in tars"
+     },
+     "hb": {
+      "kind": "disc.midplane_temperature",
+      "unit": "K",
+      "name": "where bare carbon dust burns, in kelvin"
+     },
+     "Tc": {
+      "kind": "disc.midplane_temperature",
+      "unit": "K",
+      "name": "a disc colder than this leaves a still layer in the world's gas that keeps the vapour in, in kelvin"
+     }
+    },
+    "outputs": {
+     "k": {
+      "kind": "growth.soot_kept",
+      "unit": "1",
+      "name": "the share of the soot that reaches the ground"
+     }
+    },
+    "source": {
+     "text": "Johansen, A. et al. 2021, Science Advances 7, eabc0444: a pebble accretion model for the formation of the terrestrial planets",
+     "doi": "10.1126/sciadv.abc0444",
+     "where": "supplementary text, carbon delivery by pebble accretion; Gail and Trieloff 2017 for the temperatures; Bizzarro, Johansen and Dorn 2025, figure 8, for the cold discs"
+    },
+    "explain": {
+     "curious": "Earth is made of far less carbon than the dust it grew from: most of it burnt off in the sky of the half-built planet.",
+     "science": "Pebbles fall through a growing world's hot gas. Tars break into light gases such as methane, bare carbon burns at higher heat, and the gases mix back out to the disc before they reach the ground. Soot does not come back as frost. The block covers soot only: water ice is lost the same way, and is not counted here yet."
+    },
+    "examples": [
+     {
+      "T": 200.0,
+      "Td": 150.0,
+      "k": 1.0
+     },
+     {
+      "T": 375.0,
+      "Td": 150.0,
+      "k": 0.55
+     },
+     {
+      "T": 800.0,
+      "Td": 150.0,
+      "k": 0.09999999999999998
+     },
+     {
+      "T": 1500.0,
+      "Td": 150.0,
+      "k": 0.0
+     },
+     {
+      "T": 1500.0,
+      "Td": 90.0,
+      "k": 1.0
+     }
+    ]
+   }
   }
  ]
 }

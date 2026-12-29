@@ -12,10 +12,6 @@
 
 use sse_core::math as m;
 
-/// Diffusion-limited hydrogen escape per unit area and unit f_T, mol m^-2
-/// s^-1: 2.5e13 molecules cm^-2 s^-1 over Avogadro's number.
-pub const ESCAPE_LIMIT: f64 = 2.5e17 / sse_core::sheet::N_A;
-
 /// Organic burial efficiency against today's, at O2 `o` (relative to PAL):
 /// `1 + h (a exp(-b o) - 1)`; 1 at today's air when `a exp(-b) = 1`.
 pub fn burial_efficiency(o: f64, a: f64, b: f64, h: f64) -> f64 {
@@ -41,14 +37,6 @@ pub fn photorespiration(o: f64, a: f64) -> f64 {
 /// buried share at today's air, and the factor the air puts on it.
 pub fn organic_burial(prod_g: f64, m_c_g: f64, fraction: f64, factor: f64) -> f64 {
     fraction * prod_g / m_c_g * factor
-}
-
-/// Diffusion-limited hydrogen escape, mol H2 a year, and its O2
-/// equivalent, from the total hydrogen mixing ratio `f_t` and the world's
-/// area (m²).
-pub fn diffusion_limited_escape(f_t: f64, area_m2: f64, limit: f64) -> (f64, f64) {
-    let h2 = limit * f_t * area_m2 * sse_core::sheet::YR_JULIAN;
-    (h2, 0.5 * h2)
 }
 
 /// Oxidative weathering, mol O2 a year, at O2 `o` (relative to PAL).

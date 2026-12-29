@@ -3023,6 +3023,99 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.light.heat_wavelength",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "wavelength",
+     "letter": "lambda"
+    }
+   ],
+   "constants": {
+    "h": "sheet/h",
+    "c": "constants/c",
+    "k_B": "constants/k_B"
+   },
+   "models": {
+    "x": {
+     "value": 3.830016,
+     "grade": "fitted",
+     "source": "the maximum of x^4 e^x/(e^x - 1)^2, the Rosseland mean's weight by frequency, worked out here"
+    }
+   },
+   "positive": [
+    {
+     "port": "temperature",
+     "says": "temperature"
+    }
+   ],
+   "references": [
+    "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, section 1.8: the Rosseland mean weighs each frequency by dB/dT. https://doi.org/10.1002/9783527618170"
+   ],
+   "shown": "λ = h c / (3.83 k_B T)",
+   "equation": {
+    "name": "The wavelength that carries most heat out",
+    "formula": "lambda = h * c / (x * k_B * T)",
+    "inputs": {
+     "T": {
+      "kind": "star.effective_temperature",
+      "unit": "K",
+      "name": "temperature"
+     },
+     "x": {
+      "kind": "model.rosseland_peak",
+      "unit": "1",
+      "name": "where the weight is greatest, in photon energies over kT"
+     },
+     "h": {
+      "kind": "constant.h",
+      "unit": "J s",
+      "name": "Planck constant"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m/s",
+      "name": "speed of light"
+     },
+     "k_B": {
+      "kind": "constant.k_B",
+      "unit": "J/K",
+      "name": "Boltzmann constant"
+     }
+    },
+    "outputs": {
+     "lambda": {
+      "kind": "light.wavelength",
+      "unit": "m",
+      "name": "wavelength"
+     }
+    },
+    "source": {
+     "text": "Rybicki and Lightman 1979, Radiative Processes in Astrophysics",
+     "doi": "10.1002/9783527618170",
+     "where": "eq. 1.110"
+    },
+    "explain": {
+     "curious": "Heat leaks out of a star mostly at one stretch of wavelengths. How foggy the gas is there decides how deep we see.",
+     "science": "The peak, by frequency, of the Rosseland weight. Taking an opacity that varies as a power of wavelength at this one place stands in for the full mean."
+    },
+    "examples": [
+     {
+      "T": 5000.0,
+      "lambda": 7.513163796203116e-07,
+      "tolerance": 1e-06
+     }
+    ]
+   }
   }
  ]
 }

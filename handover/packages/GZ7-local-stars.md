@@ -101,3 +101,63 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   they stood as discs and used up the near clouds' budget. They are now as wide as measured, and the budget goes to the
   gas. The pale ones were clusters still in their dust, which now break up into nebulae sooner (0.004 of their distance).
   Before and after, drawn in software: `star-clusters-before-after.png` in the package's screens.
+
+## What the PC's film of the merged ending showed (fourth pull request)
+
+- **Still black from 23 to 27 s.** The wash was put at 0.008 of white, but the finish's tone curve (Khronos PBR Neutral)
+  shows light under 0.08 as 6.25 times its square, so it came out 1 of 255. It is now at 0.02, which shows as about 8. The
+  test puts it through that curve.
+- **Blue balls (13.5 to 14.4 s).** Young clusters again: 2 pc wide and right for their size, but one round bell holding all
+  of a cluster's light burns out to a hard ball, and it stayed whole until 6 times nearer than it should, then went to seven
+  balls. A cluster now goes to 16 points while it is about a pixel wide (`GALAXY_CLOUDS.cluster`), a point takes 0.15 of a
+  cloud's room (`SplitLook.room`), and its stars stop at 4 times white as every other star in the picture does
+  (`LightCloud.most`, `LONG_CLIP`).
+- **Pale and brown discs (19 to 21 s).** Blue nebulae waiting for their detail: the picture asked for three times the 1,200
+  near clouds there is room for, so every kind waited until it was three times larger. Gas now starts at 0.2 of its distance
+  and nebulae split 3 and 2 times, not 4. The wait at the end of the zoom is about 2.8 times; one or two faint discs are left.
+- **No stars in the last seconds (27.5 to 30.4 s).** The system's own sky was asked for behind every picture of the way, so
+  it came after the zoom was over. The zoom now reads it into the app's store in its own turn before it leaves
+  (`SkyStore.until(..., soon)`, `readWayStars`).
+- **The sky swung round in a second (26.25 to 27.3 s).** The turn to the system's own axes went by the picture's width, and a
+  gap crossed in one fade is four factors of ten in a moment. It now goes by how far the zoom has gone as it is travelled
+  (`aimAt`, `gone`).
+- **The ring came back on the star.** It goes when the star's glare fills it, and that was forgotten once the system's
+  screen showed.
+- **The planet showed in the middle of its star's glare.** The way in is aimed at the star, and a view framed on the world
+  came in on top of it. The camera now goes over from the star to its world between 6 and 1.2 times their distance
+  (`OVER_TO_WORLD`, chosen for the eye), the star slides off to its true side (`starAside`), and a view that can only show
+  the world comes in after that (`worldIn`). The name goes while the middle of the picture is neither.
+  A star out of the picture was not metered, so the gas lit up in one picture as it left: the exposure is now held
+  (`wayMeter`).
+
+## The star's slide, slower (with the north fix)
+
+- By the widths alone the star left in a quarter of a second, a jerk after slow and even seconds. Where the last screen can
+  only show the world up close, the two now take turns over the fade by time (`TURNS`, `turnsAt`, `starSlides`): the star goes
+  off to its true side in about a second, with a soft start and stop, then the world comes in over 0.8 seconds.
+
+## After the graphics card's film of the merged zoom (28 Dec 2026)
+
+- **Blue balls again (13 to 18.5 s).** The clusters flown past never came apart into stars: every kind of near cloud waits
+  together when there is no room, and the wait had gone to 90 times. The room went to clouds that are not clusters. A ring
+  of the disc with too little young light for one cluster keeps it as a smooth patch, up to a kiloparsec wide at the rim, and
+  the patch was still marked "cluster", so hundreds of them asked to come apart, 300 times over. Such a patch is now left
+  unmarked (gas, for a ring's glow), and the wait is about 1.5 (`scatter` in `galaxy-light.ts`, test seen red). It showed only
+  once galaxies had many faint outer rings (AM2, AM4).
+- **The sky's turn stopped dead (27.85 s).** It was even to its last picture. It now starts and stops softly over a quarter
+  of its way (`softEnds`, `aimAt`, test seen red).
+- **The zoom not getting ready in the app's own universe** was seen on the PC only. The same build of main without a graphics
+  card gets ready and goes in the same universe. Open: the PC's comparison with an earlier build.
+- **Online check "Start fresh" in Firefox, "socket hang up".** Not the zoom: `scripts/serve.mjs` let an idle connection go
+  after six seconds, and the test's own read (`route.fetch`) could take it up in that moment. 54 of 1,200 reads timed to it
+  failed; none do now that connections are kept open.
+
+## The galaxy's north (core lane)
+
+- `sky::axes` called the disc's +z north, but our disc turns anticlockwise about its +z and the real galaxy turns clockwise
+  seen from its north. A star at the Sun's distance therefore moved toward l 273 and not l 90. North is now -z, a half turn
+  about the line to the centre and not a mirror. The disc's spin, the orbits and the addresses stay.
+- The three copies of these axes are now two: the kernel's `sky::axes` calls `sse_sky::glow::sky_axes`, and
+  `ui-contract/src/sky-axes.ts` is the twin for the screens.
+- Checked against real places (`sky_seat_tests.rs`): Sirius, Vega, Deneb and the Large Magellanic Cloud from their ecliptic
+  places through the Solar System's measured frame, and the Sun's own motion toward Cygnus.

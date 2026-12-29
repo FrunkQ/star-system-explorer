@@ -176,7 +176,7 @@ impl InSystem<'_> {
                 + end_burn(self.nav, fb, 0.0)
                 + end_burn(self.nav, tb, 0.0);
             let spare = usable - ends;
-            if spare > 0.0 {
+            if spare > 0.0 && crate::courses::too_gentle(mu, a, r1, r2).is_none() {
                 // Turnover at the midpoint, or a coast at the best speed the
                 // spare Δv allows: t = 2v/a + (gap − v²/a)/v.
                 let v = m::sqrt(gap * a).min(0.5 * spare);
@@ -411,7 +411,7 @@ pub fn plan_in_system(
     o.settings.labels_per_system = set.labels_per_place;
     let mut v = crate::voyage::search(ship, None, &ps, &resolve(from), &goal, &o, &maker)?;
     // Nothing in a system burns jump fuel: every leg leaves the jump tank as it was.
-    let jf = ship.jump.as_ref().map(|j| j.fuel()).unwrap_or(0.0);
+    let jf = ship.ftl.as_ref().map(|j| j.fuel()).unwrap_or(0.0);
     for l in &mut v.legs {
         l.jump_fuel_left_t = jf;
     }
@@ -547,8 +547,8 @@ mod tests {
         let sys = sol();
         // A torch with the courier's jump drive fitted, so it can fly to Mars on its own drive.
         let mut ship = s.ships["fusion-torch"].clone();
-        ship.jump = s.ships["jump-courier"].jump.clone();
-        let j = ship.jump.as_mut().expect("the courier has a jump drive");
+        ship.ftl = s.ships["jump-courier"].ftl.clone();
+        let j = ship.ftl.as_mut().expect("the courier has a jump drive");
         j.fuel_t = Some(0.75 * j.tank_t);
         let want = 0.75 * j.tank_t;
         let (v, _) = plan_in_system(

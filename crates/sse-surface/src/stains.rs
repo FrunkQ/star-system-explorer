@@ -29,49 +29,19 @@
 //!
 //! Each rate constant is a calibration and is in the fudge register.
 
+use crate::laws;
 use crate::{Body, SurfaceEnvelope};
 use serde::{Deserialize, Serialize};
-use sse_core::math as m;
+use sse_core::{math as m, sphere};
 
 pub const STAINS_VERSION: &str = "surface-stains-v3";
 
-/// Oxidising partial pressure, bar, that rusts a surface in a billion years
-/// (calibrated: Mars's 6 mbar of CO2 over 4 Gyr leaves its dust fully
-/// oxidised, a world with none leaves none). Fudge register.
-pub const OXIDISE_BAR_GYR: f64 = 1e-3;
-/// Years of standing water, Gyr, that rust a surface (calibrated). Fudge register.
-pub const OXIDISE_WET_GYR: f64 = 0.1;
-/// Methane partial pressure, bar, times starlight, W/m², that coats a surface
-/// in tholin in a billion years (calibrated so Pluto's 50 nbar under 0.9 W/m²
-/// stains most of it and Triton's few nbar a little). Fudge register.
-pub const THOLIN_BAR_W_GYR: f64 = 3e-8;
-/// Methane to oxidant ratio (CH4 over CO2 plus O2) at which organic haze
-/// forms at half its yield: Trainer et al. 2006, PNAS 103, 18035, find haze
-/// from CH4/CO2 of about 0.1 upward in laboratory early-Earth air. Oxygen is
-/// counted with CO2 as an oxidant (fudge register), so Earth's trace methane
-/// makes no tholin.
-pub const THOLIN_MIN_CH4_PER_OX: f64 = 0.1;
-/// How sharply the haze's yield rises through that ratio: the yield is
-/// r^n / (r^n + 0.1^n). Authored (fudge register): Trainer et al. see haze
-/// appear over a factor of a few in the ratio, not at one value.
-pub const THOLIN_HILL: f64 = 4.0;
-
 /// Share of the full tholin yield an air gives, 0 to 1, from its methane and
 /// oxidant (CO2 plus O2) mixing ratios: 1 with no oxidant, half at
-/// [`THOLIN_MIN_CH4_PER_OX`].
+/// the ratio the block sets.
 pub fn haze_yield(ch4: f64, oxidant: f64) -> f64 {
-    if oxidant <= 0.0 {
-        return 1.0;
-    }
-    if ch4 <= 0.0 {
-        return 0.0;
-    }
-    let x = m::pow(ch4 / (THOLIN_MIN_CH4_PER_OX * oxidant), THOLIN_HILL);
-    x / (1.0 + x)
+    laws::run("sse.surface.haze_yield", &[ch4, oxidant])
 }
-/// Heat flow, W/m², at which a dry world's volcanism coats half of it with
-/// sulphur (Io's 2 to 3 W/m² coats nearly all; Veeder et al. 2012). Fudge register.
-pub const SULPHUR_HALF_W_M2: f64 = 0.5;
 /// Below this share a stain is not reported.
 pub const STAIN_FLOOR: f64 = 0.02;
 /// Ice a band must hold all year to count as frosted, kg/m² (a millimetre).
@@ -166,12 +136,13 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
     // 1. Oxidised iron.
     if rocky {
         // Oxygen, and the oxidants sunlight makes from carbon dioxide and water vapour.
-        let ox_bar = i.pressure_bar * (x("o2") + x("co2") + x("h2o"));
-        let red_bar = i.pressure_bar * (x("ch4") + x("h2"));
-        let net_bar = (ox_bar - 4.0 * red_bar).max(0.0);
+        let oxidants = x("o2") + x("co2") + x("h2o");
+        let reducers = x("ch4") + x("h2");
         let wet_gyr = if b.oceans > 0.0 { age } else { 0.0 };
-        let dose = net_bar / OXIDISE_BAR_GYR * age + wet_gyr / OXIDISE_WET_GYR;
-        let coat = 1.0 - m::exp(-dose);
+        let [net_bar, coat, wet_coat] = laws::ask_all(
+            &laws::held("sse.surface.rust_coat"),
+            &[i.pressure_bar, oxidants, reducers, age, wet_gyr],
+        );
         let (feo, strength) = rust_iron(b.core_mass_fraction);
         let share = coat * strength;
         // PQ19: rust from the air forms on fine grains, the dust (Mars's
@@ -179,7 +150,6 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
         // little altered, Bibring et al. 2006); standing water rusts the
         // rock itself. So on rock the wind keeps swept only water's rust
         // shows.
-        let wet_coat = 1.0 - m::exp(-wet_gyr / OXIDISE_WET_GYR);
         let bare = (wet_coat * strength).min(share);
         if share >= STAIN_FLOOR {
             out.push(Stain {
@@ -210,9 +180,11 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
     // 2. Tholin.
     let ch4_bar = i.pressure_bar * x("ch4");
     let oxidant = x("co2") + x("o2");
-    let dose =
-        haze_yield(x("ch4"), oxidant) * ch4_bar * i.flux_w_m2.max(0.0) * age / THOLIN_BAR_W_GYR;
-    let share = 1.0 - m::exp(-dose);
+    let haze = haze_yield(x("ch4"), oxidant);
+    let share = laws::run(
+        "sse.surface.tholin_coat",
+        &[haze, ch4_bar, i.flux_w_m2.max(0.0), age],
+    );
     if !b.deep_envelope && share >= STAIN_FLOOR {
         out.push(Stain {
             kind: "tholin".into(),
@@ -230,8 +202,7 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
     }
     // 3. Sulphur on a hot, dry world.
     if rocky && b.oceans <= 0.0 && q > 0.0 {
-        let share = q / (q + SULPHUR_HALF_W_M2);
-        let s = share * share;
+        let s = laws::run("sse.surface.sulphur_coat", &[q]);
         if s >= STAIN_FLOOR {
             out.push(Stain {
                 kind: "sulphur".into(),
@@ -342,7 +313,7 @@ pub fn plume_stains(v: &crate::vents::Vents, radius_m: f64) -> Vec<Stain> {
         // The cap inside each ring, as a share of the sphere: (1 − cos θ) / 2.
         let share = rings
             .iter()
-            .map(|x| 0.5 * (1.0 - m::cos((x.ring_radius_m / radius_m).min(m::PI))))
+            .map(|x| sphere::cap_share(x.ring_radius_m / radius_m))
             .sum::<f64>()
             .min(1.0);
         out.push(Stain {

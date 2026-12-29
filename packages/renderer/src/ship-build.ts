@@ -10,7 +10,7 @@
 
 import { isRoom, roomPieces, type RoomAt } from "./room-pieces.ts";
 import type { RockShape } from "./mined-rock.ts";
-import { solidPieces } from "./solid-pieces.ts";
+import { solidPieces, standingShape } from "./solid-pieces.ts";
 import type { Looks } from "./materials/library.ts";
 import { gapWords, massFromWords, shieldWords, stretchPart, type Part, type PartKind, type PartsPalette, type RoomStyle, type ShipSums, type ShipTotals } from "../../ui-contract/src/index.ts";
 import { needsFrom, type DesignShip, type Needs, type Piece, type ShipLayout, type SystemKind } from "./ship-design.ts";
@@ -66,7 +66,10 @@ export interface BuiltPart {
   /** Its mass is already inside this placed part's own figure (a launcher's engines: a stage's dry mass counts them),
    * so the sum says so and does not count it twice. */
   mass_in?: string;
-  /** No running light is put on it, wherever the slider stands: its makers have no use for light. A picture value. */
+  /** On a rocket's way up it lets go by itself, with all that is clipped to it: so many seconds after the second stage
+   * lights, or once the air no longer heats what it covers (an escape tower, a fairing, a ring between two stages). */
+  lets_go?: { after_s?: number; name?: string };
+  /** No running light is put on it, wherever the slider stands, and it has no lit windows: its makers have no use for light. A picture value. */
   unlit?: boolean;
   /** What a tank holds (a base-nav fuel id); missing is the ship's first fuel. */
   fuel?: string;
@@ -125,6 +128,8 @@ export interface BuildRecipe {
 export interface BuiltWay {
   kind: "path" | "track" | "road";
   points: [number, number][];
+  /** Half its width, m, where it is not its kind's own (ground-tracks.ts): a crawlerway's lane, a runway. */
+  half_m?: number;
 }
 
 /** A part placed: its resized palette part, where its stern sits on the axis, and its centre line off the axis. */
@@ -220,6 +225,10 @@ export function leanOf(q: PlacedPart): { stern: [number, number]; nose: [number,
 }
 /** Whether a part is held at its middle by its own hinge (a swing joint), so both its ends stay free to clip to. */
 const heldAtMiddle = (p: Part) => p.motion?.kind === "hinge" && !!p.motion.at && p.motion.at[0] > 0 && p.motion.at[0] < p.shape.length_m && p.points.some((x) => x.place === "front") && p.points.some((x) => x.place === "behind");
+
+/** How far up from its stern a part on a hull is held: at its point `hang` when it has one (a leg that reaches down below
+ * what carries it), or at its middle. */
+const heldAt = (p: Part) => p.points.find((x) => x.id === "hang")?.at[0] ?? p.shape.length_m / 2;
 
 const rad = (d: number) => (d * Math.PI) / 180;
 
@@ -326,7 +335,7 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette, tried = 0): { 
           // Clock 0 is up (+z) and 90 is towards +y.
           const y = carrier.y + surface * Math.sin(rad(clock));
           const z = carrier.z + surface * Math.cos(rad(clock));
-          at = { key: b.key, part: p, x0: xc - L / 2, y, z, roll_deg: clock + (b.turn_deg ?? 0), built: b };
+          at = { key: b.key, part: p, x0: xc - heldAt(p), y, z, roll_deg: clock + (b.turn_deg ?? 0), built: b };
         }
       }
     } else {
@@ -355,7 +364,7 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette, tried = 0): { 
           const clock = b.clock_deg ?? 0;
           const along = Math.min(1, Math.max(0, b.along ?? 0.5));
           const surface = cs.radius_m + (b.out_m ?? 0) + (flat ? 0 : R);
-          c = off([-Lc / 2 + along * Lc, surface * Math.sin(rad(clock)), surface * Math.cos(rad(clock))]);
+          c = off([-Lc / 2 + along * Lc + L / 2 - heldAt(p), surface * Math.sin(rad(clock)), surface * Math.cos(rad(clock))]);
           roll = clock + (b.turn_deg ?? 0);
         } else {
           // Named ports first: a part with none takes the first port neither named nor already taken.
@@ -567,7 +576,7 @@ export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
       continue;
     }
     if (s.solids) {
-      out.push(...solidPieces({ key: q.key, shape: s, x0: q.x0, y: q.y, z: q.z, engine: q.part.kind === "engine" }, system, label));
+      out.push(...solidPieces({ key: q.key, shape: standingShape(q), x0: q.x0, y: q.y, z: q.z, engine: q.part.kind === "engine" }, system, label));
       continue;
     }
     if (isRoom(s)) {

@@ -4,7 +4,7 @@
 // places of a world in the order the list shows them, the leg a chosen course is committed as, and a place as the
 // state a GM's Move puts the ship in.
 import type { Json } from "./json.ts";
-import type { Course, CourseRow, FlightAim } from "./route.ts";
+import type { Course, CourseRow, FlightAim, RouteAsk } from "./route.ts";
 import { constant } from "./sheet.ts";
 import { spanWords } from "./span.ts";
 
@@ -42,6 +42,11 @@ export interface FlightNowRead {
   next_mark?: { kind: string; at_s: number; words?: string };
   r_m?: [number, number, number];
   v_m_s?: [number, number, number];
+  /** Between the stars: its place on the star map (parsecs) and how it moves there (km/s). */
+  at_pc?: [number, number, number];
+  v_km_s?: [number, number, number];
+  /** Faster than light: how many times the speed of light it covers the way at. */
+  times_light?: number;
   cancel?: { does: string; risk: "safe" | "some" | "high" | "deadly" };
 }
 
@@ -86,7 +91,7 @@ export function moveState(place: PlaceRow, at_s: number, sites?: SiteSpots): Jso
  * from now, waiting until the course leaves, arriving when it says. `left_t` is the reaction mass left on arrival;
  * `tanks` is what the kernel keeps on arrival (kept kind to tonnes, `tanksLeft`).
  */
-export function legOfCourse(row: CourseRow, cand: Course | undefined, from: string, to: string, now_s: number, left_t: number, tanks: Record<string, number> = {}): Json {
+export function legOfCourse(row: CourseRow, cand: Course | undefined, from: RouteAsk["from"], to: string, now_s: number, left_t: number, tanks: Record<string, number> = {}): Json {
   const from_s = Math.round(now_s);
   const leave = Math.max(from_s, Math.round(row.leaves_s));
   const to_s = leave + Math.max(1, Math.round(row.time_s));

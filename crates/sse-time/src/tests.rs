@@ -391,6 +391,29 @@ fn the_years_after_a_star_dies_have_their_own_steps() {
     );
 }
 
+/// A belt whose record says when it was stirred falls in then, giant or no
+/// giant; one stirred while the star still shone waits for the white dwarf.
+#[test]
+fn a_belt_falls_in_when_its_record_says() {
+    let st = scenario::settings();
+    let mut sp = scenario::solar_system();
+    sp.planets.truncate(4);
+    let dies = Ageing::new(&st, &sp).unwrap().star.line.t_end;
+    let falls = |sp: &crate::epoch::SystemSpec| {
+        let run = Ageing::new(&st, sp).unwrap().run(dies + 6_000.0).unwrap();
+        let e = run.events.iter().find(|e| e.kind == "pollution").cloned();
+        e.map(|e| e.age_myr)
+    };
+    assert_eq!(falls(&sp), None, "no giant, nothing said");
+    let year = sse_core::time::YEAR_S as f64;
+    for (after, want) in [(4_000.0, dies + 4_000.0), (-1_000.0, dies)] {
+        let since = (dies + after) * 1e6 * year;
+        sp.debris.as_mut().unwrap().disturbed_s = Some(sp.birth_s + since as i64);
+        let got = falls(&sp).unwrap();
+        assert!((got - want).abs() < 1.0, "{got} {want}");
+    }
+}
+
 #[test]
 fn age_the_solar_system() {
     let st = scenario::settings();

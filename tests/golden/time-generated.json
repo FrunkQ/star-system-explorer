@@ -131,7 +131,7 @@
     "system": "u:g0/patch:9:solar/cohort:0/sys:0"
   },
   {
-    "digest": "67f5ce5f64659e104d0b34cc00bad636b08048a8cc824120d7fad4e5d5bb1aa1",
+    "digest": "a0cfef20a92cee274710fdacfdb7e98c655152e3c6732fb6a01c97b36d749561",
     "story": [
       {
         "age_myr": 0.0,
@@ -149,7 +149,7 @@
         "kind": "disc.clears"
       },
       {
-        "age_myr": 900.1859646715369,
+        "age_myr": 873.1221635856481,
         "from": "formation",
         "kind": "geology-quiet"
       },
@@ -187,7 +187,7 @@
     "system": "u:g0/patch:9:solar/cohort:1/sys:0"
   },
   {
-    "digest": "d3562c1245f6cf092588aa0f78e4fc23365e4d1640aa6ae3b5f7c95f26b159a2",
+    "digest": "5683e3b331827a81ac498b45ee7469bbed7498ffc317e193671382aca817db05",
     "story": [
       {
         "age_myr": 0.0,
@@ -205,7 +205,7 @@
         "kind": "disc.clears"
       },
       {
-        "age_myr": 33.09338916956993,
+        "age_myr": 33.136180394545235,
         "from": "formation",
         "kind": "geology-quiet"
       },
@@ -215,7 +215,7 @@
         "kind": "star.zams"
       },
       {
-        "age_myr": 2213.4113595803337,
+        "age_myr": 2189.689652766961,
         "from": "formation",
         "kind": "geology-quiet"
       },
@@ -238,7 +238,7 @@
     "system": "u:g0/patch:9:solar/cohort:1/sys:1"
   },
   {
-    "digest": "f4b4c17ea019c367849ffb09d0e11a2f018e623b3ed42b20ff71190f5f486547",
+    "digest": "141e0d00a157b65bb6410aad5710546c538c20f6c4ec21ac150df8590f01582b",
     "story": [
       {
         "age_myr": 0.0,
@@ -261,7 +261,7 @@
         "kind": "star.zams"
       },
       {
-        "age_myr": 1396.4875245634971,
+        "age_myr": 1393.454422992503,
         "from": "formation",
         "kind": "geology-quiet"
       },
@@ -271,12 +271,17 @@
         "kind": "geology-quiet"
       },
       {
-        "age_myr": 4159.8269802533605,
+        "age_myr": 4182.843372717377,
         "from": "formation",
         "kind": "geology-quiet"
       },
       {
-        "age_myr": 4834.313432443737,
+        "age_myr": 4622.1123060411355,
+        "from": "formation",
+        "kind": "geology-quiet"
+      },
+      {
+        "age_myr": 5231.919327333074,
         "from": "formation",
         "kind": "geology-quiet"
       },
@@ -286,12 +291,7 @@
         "kind": "geology-quiet"
       },
       {
-        "age_myr": 5731.544530331295,
-        "from": "formation",
-        "kind": "geology-quiet"
-      },
-      {
-        "age_myr": 8709.797285028668,
+        "age_myr": 8807.89819334682,
         "from": "ageing",
         "kind": "oceans_lost"
       },
@@ -321,7 +321,7 @@
         "kind": "red_giant"
       },
       {
-        "age_myr": 10875.332117708002,
+        "age_myr": 10886.094121657316,
         "from": "ageing",
         "kind": "oceans_lost"
       },
@@ -336,12 +336,7 @@
         "kind": "oceans_lost"
       },
       {
-        "age_myr": 11228.422713210584,
-        "from": "ageing",
-        "kind": "engulfed"
-      },
-      {
-        "age_myr": 11240.589785257309,
+        "age_myr": 11230.547220860559,
         "from": "ageing",
         "kind": "engulfed"
       },
@@ -351,12 +346,17 @@
         "kind": "oceans_lost"
       },
       {
-        "age_myr": 11241.889651516984,
+        "age_myr": 11243.101417409089,
         "from": "ageing",
         "kind": "engulfed"
       },
       {
-        "age_myr": 11254.346242400314,
+        "age_myr": 11244.231054066966,
+        "from": "ageing",
+        "kind": "engulfed"
+      },
+      {
+        "age_myr": 11252.06691685616,
         "from": "ageing",
         "kind": "engulfed"
       },
@@ -376,17 +376,17 @@
         "kind": "cooling_colour"
       },
       {
+        "age_myr": 11622.111072272668,
+        "from": "formation",
+        "kind": "geology-quiet"
+      },
+      {
         "age_myr": 11774.59008737091,
         "from": "ageing",
         "kind": "cooling_colour"
       },
       {
-        "age_myr": 12132.494908332072,
-        "from": "formation",
-        "kind": "geology-quiet"
-      },
-      {
-        "age_myr": 17780.698234969164,
+        "age_myr": 17711.507261108698,
         "from": "formation",
         "kind": "geology-quiet"
       }

@@ -193,7 +193,7 @@
     });
 </script>
 
-{#if ship.near || ship.held || starDocks}
+{#if !ship.broken && (ship.near || ship.held || starDocks)}
   <section class="attach" aria-label="What it is attached to" data-craft-held={ship.held?.on ?? ""}>
     {#if ship.held}
       {@const on = ship.held.on}

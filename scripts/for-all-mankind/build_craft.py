@@ -22,12 +22,24 @@ from forms_fam import LOOKS, OWN as OWN_FORMS, form_for, tidy  # noqa: E402
 ROOT = HERE.parent.parent
 OUT = ROOT / "store-packs" / "for-all-mankind-parts"
 NS = "fan.for-all-mankind-parts"
-VERSION = "0.1.1"
+VERSION = "0.1.2"
+# How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
+# intro and a how to use). Checked by tests/ui/store-packs.test.ts.
+INTRODUCTION = {
+    "what": "The ships, stations and bases of the show as Shipyard models, from the lunar access module to Sojourner, built mostly from real rockets. An unofficial fan pack.",
+    "how": [
+        "In the Shipyard, Example ships has all 55. Open one to look inside and change it.",
+        "Jamestown, Zvezda and Happy Valley each come as they stood in several years, so you can see them grow.",
+        "On the Edit desk, right-click a world and Put a ship or station here to place one.",
+        "Add the For All Mankind pack as well to see each one appear on its date.",
+        "The names are the show's. The designs, weights and pushes are ours."
+    ]
+}
 
 WHITE, GREY, DARK, STEEL = "#D3D0C6", "#8A8E8D", "#4A4E53", "#686D72"
 BLACK, FOIL, RED, BLUE, OCHRE, SOVIET, HELIOS = "#26282B", "foil-gold", "#A8352A", "#33506E", "#B8792E", "#7E8A72", "#C8602C"
 CREW = ["air", "people", "power"]
-OWN = {"base-dome", "nuclear-engine-k32", "plasma-engine", "methane-engine", "ion-engine-block", "photon-sail", "wheel-hub", "asteroid-rock", "elevator-anchor", "swept-wing"}
+OWN = {"base-dome", "nuclear-engine-k32", "plasma-engine", "methane-engine", "ion-engine-block", "photon-sail", "wheel-hub", "elevator-anchor", "swept-wing"}
 FEED = ["propellant", "power"]
 H2 = "hydrogen"
 
@@ -69,7 +81,9 @@ def dress(b):
                 one = f"{pid}-{n}"
             name = f"{b.name.split(' (')[0].split(',')[0]}: {look.replace('-', ' ')}" if look in LOOKS.get(b.slug, {}) else f"{base['name']}, {L:g} m"
             DRESSED[same] = {**base, "id": one, "name": name, "form": form}
-        b.rows[i] = (day, {k: v for k, v in {**row, "part": DRESSED[same]["id"]}.items() if k != "paint"})
+        worn = lambda r: {k: v for k, v in {**r, "part": DRESSED[same]["id"]}.items() if k != "paint"}  # noqa: E731
+        b.rows[i] = (day, worn(row))
+        b.moves[key] = [(d, worn(r)) for d, r in b.moves.get(key, [])]
     return b
 
 
@@ -147,9 +161,6 @@ def parts():
         body("wheel-hub", "Wheel hub, twelve ports", "node", 8.0, 5.0, "a drum that a wheel's twelve spokes stand out from", 1990, [[0, 0.8], [0.06, 1], [0.94, 1], [1, 0.8]], lines=CREW, ports=12, stretch=True),
         body("base-dome", "Pressure dome", "habitat", 16.0, 16.0, "half a ball, flat side down", 2008,
              [[round(math.sin(math.radians(x)), 6), round(math.cos(math.radians(x)), 6)] for x in range(0, 91, 15)], lines=CREW, ports=4, stretch=True),
-        body("asteroid-rock", "Asteroid", "decoration", 1100.0, 420.0, "a lumpy potato 1.1 km long: the show gives its length and nothing else", 2003,
-             [[0, 0.05], [0.04, 0.42], [0.13, 0.71], [0.24, 0.82], [0.33, 0.78], [0.45, 0.93], [0.58, 1], [0.7, 0.9], [0.8, 0.86], [0.91, 0.58], [0.98, 0.25], [1, 0.05]],
-             (1.1e9, "ours: its outline at 2.6 times the weight of water, as stony asteroids are"), lines=[]),
         body("elevator-anchor", "Elevator anchor", "decoration", 90.0, 14.0, "a footing with the first length of a tower on it", 2008, [[0, 1], [0.06, 1], [0.1, 0.6], [0.3, 0.4], [0.32, 0.5], [0.4, 0.5], [0.42, 0.3], [1, 0.2]],
              (9000.0, "ours"), lines=["power"]),
     ]
@@ -163,7 +174,7 @@ class Build:
     def __init__(self, slug, name, cls, year, about, crew=0, cargo_t=0.0, fuels=(H2,), day=None):
         self.slug, self.name, self.cls, self.year, self.about = slug, name, cls, year, about
         self.crew, self.cargo_t, self.fuels, self.day = crew, cargo_t, list(fuels), day
-        self.rows, self.last, self.notes, self.gone = [], None, {}, {}
+        self.rows, self.last, self.notes, self.gone, self.moves = [], None, {}, {}, {}
 
     def on(self, day):
         """What is added from here on joined on this day."""
@@ -204,28 +215,31 @@ class Build:
 
     def built(self, day=None):
         """The parts there on a day (all of them when none is given)."""
-        here = [r for d, r in self.rows if (day is None or d is None or d <= day) and not (day and self.gone.get(r["key"], "9999") <= day) and not (day is None and r["key"] in self.gone)]
+        def latest(r):
+            return [r, *(m for d, m in self.moves.get(r["key"], []) if day is None or d <= day)][-1]
+
+        here = [latest(r) for d, r in self.rows if (day is None or d is None or d <= day) and not (day and self.gone.get(r["key"], "9999") <= day) and not (day is None and r["key"] in self.gone)]
         keys = {r["key"] for r in here}
         assert all(r.get("on") is None or r["on"] in keys for r in here), self.slug
         return here
 
-    def design(self, slug=None, name=None, about=None, day=None, year=None, crew=None, turns=None):
-        """`turns`: (turns a minute, metres from the axis to the wheel's floor) for one that turns as a whole for weight. It stands turning: a design's first state is the one it is in."""
+    def design(self, slug=None, name=None, about=None, day=None, year=None, crew=None, turns=None, states=None):
+        """`turns`: the weight at its outermost floor, in Earth's, for one that turns as a whole for it; the app measures the floor and works out the rate. It stands turning: a design's first state is the one it is in."""
         crew = self.crew if crew is None else crew
         name = name or self.name
         return {"format": "sse.design/1", "id": f"{NS}.{slug or self.slug}", "name": name, "class": self.cls, "about": about or self.about,
                 "made": {"build": {"format": "sse.build/1", "name": name, **({"fuels": self.fuels} if self.fuels else {}), **({"crew": crew} if crew else {}),
                                    **({"cargo_t": self.cargo_t} if self.cargo_t else {}), "parts": self.built(day)}},
-                **({"states": [{"id": "turning", "name": "Turning for weight", "spin": {"rpm": turns[0], "radius_m": turns[1]}, "to": [{"state": "still", "s": 1800}]},
-                               {"id": "still", "name": "Held still", "to": [{"state": "turning", "s": 1800}]}]} if turns else {}),
+                **({"states": [{"id": "turning", "name": "Turning for weight", "spin": {"felt_g": turns}, "to": [{"state": "still", "s": 1800}]},
+                               {"id": "still", "name": "Held still", "to": [{"state": "turning", "s": 1800}]}]} if turns else {"states": states} if states else {}),
                 "year": year or self.year, **({"fit_out": {"crew": crew}} if crew else {})}
 
     def assembly(self):
         """The same thing as it grew: one file, each piece from the day it joined."""
         rows = []
         for d, r in self.rows:
-            key, part, rest = r["key"], r["part"], {k: v for k, v in r.items() if k not in ("key", "part")}
-            rows.append({"key": key, "part": part, "placements": [{"from": d, **rest}], **({"until": self.gone[key]} if key in self.gone else {}),
+            key, part = r["key"], r["part"]
+            rows.append({"key": key, "part": part, "placements": [{"from": on, **{k: v for k, v in at.items() if k not in ("key", "part")}} for on, at in [(d, r), *self.moves.get(key, [])]], **({"until": self.gone[key]} if key in self.gone else {}),
                          "src": "show", "mark": "estimated", "why": self.notes.get(key, "our layout; the show's own dates say when the place grew, not which room came when")})
         return {"format": "sse.assembly/1", "id": self.slug, "name": self.name, "about": self.about,
                 "sources": {"show": "For All Mankind (Apple TV+), its dates as listed by the For All Mankind Wiki, https://for-all-mankind.fandom.com/wiki/Timeline (read 26 Dec 2026)"}, "elements": rows}
@@ -237,7 +251,7 @@ SIZES = {}
 
 def sizes():
     for p in json.loads((ROOT / "packs/base-parts/pack.json").read_text(encoding="utf-8"))["provides"]["other"]["palette"]["parts"]:
-        if p["id"].startswith("room-"):
+        if p["id"].startswith(("room-", "works-")) and "span_m" in p["shape"]:
             SIZES[p["id"]] = (round(2 * p["shape"]["radius_m"] / CELL), round(p["shape"]["span_m"] / CELL), p["shape"]["radius_m"])
 
 
@@ -568,11 +582,15 @@ def bradford():
         for i in range(4):
             s.put(f"shuttle-{row * 4 + i + 1}", "carried-skiff", "hull", "dock", clock_deg=45 + 90 * i, along=along, sym="shuttle", paint=GREY)
     for n, pts in ((1, (1, 5)), (2, (3, 7))):
+        # The gun deck stands between the wheels: they turn opposite ways, and their pods, 16 m long, must pass clear.
+        if n == 2:
+            s.put("fore", "armoured-hull", L=18.0, R=4.6, paint=GREY)
         hub = s.put(f"hub-{n}", "ring-hub", L=6.0, R=3.6, paint=GREY)
         for p in pts:
-            s.put(f"arm-{n}-{p}", "spoke", "port", hub, point=f"port{p}", L=18.0, R=1.1, paint=STEEL, sym=f"arm-{n}")
+            s.put(f"arm-{n}-{p}", "spoke", "port", hub, point=f"port{p}", L=18.0, R=1.1, paint=STEEL, sym=f"arm-{n}",
+                  # Rolled so that the pods of both wheels lie along the ship.
+                  **({"turn_deg": 90} if n == 1 else {}))
             s.put(f"pod-{n}-{p}", "ring-section", "port", f"arm-{n}-{p}", point="tip", across=True, L=16.0, R=2.8, paint=GREY, sym=f"pod-{n}")
-    s.put("fore", "armoured-hull", L=18.0, R=4.6, paint=GREY)
     s.around("cooler", "radiator-panel", "tank", 2, start=0, along=0.4, L=10.0, R=0.1, paint=BLACK)
     for i, c in enumerate((0, 120, 240)):
         for j, side in enumerate((-1, 1)):
@@ -580,6 +598,13 @@ def bradford():
     s.put("bridge", "command-block", L=9.0, R=3.8, paint=GREY)
     s.put("dish", "dish", "hull", "bridge", clock_deg=0, along=0.4, R=1.4)
     return s
+
+
+# Its two wheels turn opposite ways, so the hull between them stays still. Mars's weight is ours: the show gives no figure we have found.
+BRADFORD_STATES = [
+    {"id": "turning", "name": "Crew wheels turning", "sections": [{"parts": [f"arm-{n}-{p}" for p in pts], "spin": {"felt_g": 0.38, "axis": [way, 0, 0]}} for n, pts, way in ((1, (1, 5), 1), (2, (3, 7), -1))],
+     "to": [{"state": "still", "s": 1800}]},
+    {"id": "still", "name": "Held still", "to": [{"state": "turning", "s": 1800}]}]
 
 
 def landing_shuttle():
@@ -849,21 +874,13 @@ def elevator():
 
 
 def goldilocks():
-    s = Build("goldilocks", "Goldilocks (2003LC)", "station", 2003, "The asteroid the whole of season four is about: 1.1 km of iridium-rich rock, turned aside into orbit round Mars in October 2003. Our shape: the show gives its length.", fuels=(), day="2003-01-01")
-    s.put("rock", "asteroid-rock", paint="#6E655C")
-    return s
-
-
-def kuznetsov():
-    s = Build("kuznetsov-station", "Kuznetsov Station", "station", 2005, "The mining station on Goldilocks, named after the first person to set foot on an asteroid; about eighty miners by 2012.", 80, fuels=(), day="2005-06-01")
-    s.put("foot", "hull-section-six", L=3.0, R=12.0, paint=STEEL)
-    s.put("works", "habitat-10m", L=14.0, R=8.0, paint=GREY)
-    s.around("beds", "habitat-10m", "foot", 3, start=60, place="front", ring_m=12.5, L=12.0, R=4.0, paint=WHITE)
-    s.around("ore", "cargo-hold-round", "foot", 3, start=0, place="front", ring_m=13.5, L=10.0, R=4.5, paint=HELIOS)
-    s.on("2009-06-01")
-    s.put("neck", "tunnel", "front", "works", L=8.0, R=2.0, paint=GREY)
-    s.put("berth", "wheel-hub", "front", "neck", L=8.0, R=5.0, paint=WHITE)
-    s.around("cooler", "radiator-panel", "neck", 2, start=90, along=0.5, L=6.0, R=0.1, paint=WHITE)
+    """The asteroid and the mine on it, laid out by rock.mjs: one thing that grew, so one file for both of its names."""
+    s = Build("goldilocks", "Goldilocks (2003LC)", "station", 2003, "The asteroid the whole of season four is about: 1.1 km of iridium-rich rock, turned aside into orbit round Mars in October 2003. The show gives its length; its shape is one of the app's own generated asteroids.", fuels=())
+    for e in json.loads((HERE / "goldilocks.json").read_text(encoding="utf-8"))["elements"]:
+        first, *later = [(p["from"], {"key": e["key"], "part": e["part"], **{k: v for k, v in p.items() if k != "from"}}) for p in e["placements"]]
+        s.rows.append(first)
+        s.moves[e["key"]] = later
+        s.notes[e["key"]] = e["why"]
     return s
 
 
@@ -912,21 +929,22 @@ def build():
     ship_1 = ranger("ranger-1", "Ranger-1", "Built by Helios and the M-7 to catch asteroids: four long arms ahead to hold a rock and plasma engines behind to push it. Its first catch, Kronos, went wrong in March 2003 and killed two.", False)
     ship_2 = ranger("ranger-2", "Ranger-2", "The second Ranger, with ion engines, which went out for Goldilocks in October 2003. The show has it turn a rock a kilometre long; ours is an honest ion ship, and could not.", True)
     single = [lsam(), sea_dragon(), pathfinder(), third_shuttle(), polaris_plane(), venera_7(), moonlab(), telescope(), msam(), sojourner_later(), mars_94(), korean_lander(), hyperion(), hermes(), unity(), hopper(), ship_1, ship_2, bradford(), landing_shuttle(), kosmos_1(), outer_probe(), soviet_mir()]
-    grew = [phoenix(), space_port(), base_jamestown(), base_zvezda(), mine_bravo(), china_base(), happy_valley(), helios_1995(), chollima(), isn_base(), korolev(), elevator(), goldilocks(), kuznetsov(), sojourner()]
+    grew = [phoenix(), space_port(), base_jamestown(), base_zvezda(), mine_bravo(), china_base(), happy_valley(), helios_1995(), chollima(), isn_base(), korolev(), elevator(), goldilocks(), sojourner()]
     for s in single + [g for g in grew if g.cls != "site"]:
         dress(s)
-    designs = [s.design() for s in single]
-    hotel, port, james, zvezda, bravo, china, happy, helios, *others, first_ship = grew
+    designs = [s.design(states=BRADFORD_STATES if s.slug == "uss-bradford" else None) for s in single]
+    hotel, port, james, zvezda, bravo, china, happy, helios, *others, rock, first_ship = grew
     hotel_as = ("The hotel as it opened in 1992: one wheel, 137 m across, turning about three and a half times a minute for nearly the weight of home, and solar panels 80 m long either side.")
-    # The floor is a little out from the middle of the wheel's tube. The hotel gives 0.92 of home's weight (the show: Earth's); the
+    # The hotel gives 0.92 of home's weight (the show: Earth's); the
     # others give Mars's 0.38, which is ours: the show gives no figure we have found.
-    home, mars, port_mars = (3.5, 67.0), (2.25, 67.0), (2.68, 46.7)
+    home, mars = 0.92, 0.38
     designs += [
         hotel.design("polaris-hotel", "Polaris hotel", hotel_as, "1992-07-17", 1992, 40, turns=home), hotel.design("phoenix-1994", "Phoenix, 1994", day="1994-10-15", year=1994, turns=mars), hotel.design("phoenix-2012", "Phoenix station, 2012", year=2012, crew=200, turns=mars),
-        port.design(turns=port_mars), james.design("jamestown-1973", "Jamestown, 1973", day="1973-10-12", year=1973, crew=3), james.design("jamestown-1983", "Jamestown, 1983", day="1983-09-01", year=1983, crew=30), james.design("jamestown-1994", "Jamestown, 1994"),
+        port.design(turns=mars), james.design("jamestown-1973", "Jamestown, 1973", day="1973-10-12", year=1973, crew=3), james.design("jamestown-1983", "Jamestown, 1983", day="1983-09-01", year=1983, crew=30), james.design("jamestown-1994", "Jamestown, 1994"),
         zvezda.design("zvezda-1974", "Zvezda, 1974", day="1974-08-15", year=1974, crew=3), zvezda.design("zvezda-1983", "Zvezda, 1983", day="1983-09-01"), bravo.design(), china.design(),
         happy.design("happy-valley-1995", "Happy Valley, 1995", day="1995-02-18", year=1995, crew=10), happy.design("happy-valley-2003", "Happy Valley, 2003", day="2003-10-07", year=2003, crew=300), happy.design("happy-valley-2012", "Happy Valley, 2012"),
-        helios.design(), *(s.design() for s in others),
+        helios.design(), *(s.design() for s in others), rock.design(day="2003-10-07"),
+        rock.design("kuznetsov-station", "Kuznetsov Station", "The mining station on Goldilocks, named after the first person to set foot on an asteroid, as about eighty miners have it by 2012: a stepped shaft with lifts on trusses down it, homes, silos and crushers round its edge, and a reactor on a mast at the far end. The layout is ours.", year=2005, crew=80),
         first_ship.design("sojourner-1994", "Sojourner 1", "NASA's first Mars ship, put together at Jamestown and flown from the Moon: two K-32 nuclear engines, tanks round its spine, legs to land the whole ship, and square solar sails for a little push.", "1994-10-15", 1994, 8),
         first_ship.design("sojourner-titan", "Sojourner-T", "Sojourner 1 after seventeen years on the ground at Happy Valley, refitted for Titan: two plasma engines in place of the nuclear ones, drop tanks down its sides, and five people."),
     ]
@@ -937,6 +955,7 @@ def build():
         "requires": [{"id": "sse.spaceflight-parts", "range": "^0.1"}, {"id": "sse.starship-parts", "range": "^0.1"}],
         "licence": "CC-BY-4.0",
         "provides": {"other": {
+            "introduction": INTRODUCTION,
             "about": {
                 "label": "For All Mankind: parts and craft", "title": "For All Mankind: parts and craft",
                 "text": "An unofficial fan pack: the ships, stations and bases of the show as Shipyard models, from the lunar access module to Sojourner-T, and the few parts it invents. Most of it is built from the real rockets and craft in the Spaceflight history parts pack. "

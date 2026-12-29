@@ -158,6 +158,18 @@ export interface DriveJet {
   beam?: { w: number; um: number; half_deg: number; stray: number };
 }
 
+/** A part that keeps its own heat or cold (TV12a): a tank as cold as what it holds, a cabin, a radiator at work. */
+export interface PartSkin {
+  /** The part it is. */
+  key: string;
+  /** What it is kept at inside, K, and the heat its wall lets through, W/m² for each kelvin. */
+  within_k?: number;
+  u_w_m2_k?: number;
+  /** What the heat it sheds alone would keep it at, K: always, and what the drive's adds while it burns. */
+  sheds_k?: number;
+  burning_k?: number;
+}
+
 export interface ShipSums {
   record: ShipSumsRecord;
   needs: ShipNeeds;
@@ -171,6 +183,8 @@ export interface ShipSums {
   states?: ShipStateSums[];
   /** What each engine throws out at full thrust and the light it gives (TV12), by the build's part keys. */
   jets?: DriveJet[];
+  /** The parts of a build that keep their own heat or cold. */
+  skins?: PartSkin[];
   /** The state the sums were asked in. */
   state?: string;
   /** SN1: each sensor aboard, with what its instruments catch (absent: no sensors). */

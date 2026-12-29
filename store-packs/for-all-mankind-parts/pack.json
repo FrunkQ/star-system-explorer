@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.for-all-mankind-parts",
- "version": "0.1.1",
+ "version": "0.1.2",
  "kind": [
   "universe"
  ],
@@ -19,6 +19,16 @@
  "licence": "CC-BY-4.0",
  "provides": {
   "other": {
+   "introduction": {
+    "what": "The ships, stations and bases of the show as Shipyard models, from the lunar access module to Sojourner, built mostly from real rockets. An unofficial fan pack.",
+    "how": [
+     "In the Shipyard, Example ships has all 55. Open one to look inside and change it.",
+     "Jamestown, Zvezda and Happy Valley each come as they stood in several years, so you can see them grow.",
+     "On the Edit desk, right-click a world and Put a ship or station here to place one.",
+     "Add the For All Mankind pack as well to see each one appear on its date.",
+     "The names are the show's. The designs, weights and pushes are ours."
+    ]
+   },
    "about": {
     "label": "For All Mankind: parts and craft",
     "title": "For All Mankind: parts and craft",
@@ -48,7 +58,6 @@
      "builds/isn-mars-base.json",
      "builds/jamestown.json",
      "builds/korolev-outpost-one.json",
-     "builds/kuznetsov-station.json",
      "builds/mars-space-elevator.json",
      "builds/mine-357-bravo.json",
      "builds/phoenix.json",
@@ -1217,126 +1226,6 @@
        "src": "grows with its room (ours)"
       },
       "year": 2008,
-      "year_src": "the show's timeline"
-     },
-     {
-      "id": "fan.for-all-mankind-parts.asteroid-rock",
-      "name": "Asteroid",
-      "kind": "decoration",
-      "figures": {
-       "volume_m3": {
-        "v": 377941360.7359273,
-        "unit": "m3",
-        "src": "geometry",
-        "mark": "derived",
-        "why": "its outline turned about its axis"
-       },
-       "mass_t": {
-        "v": 1100000000.0,
-        "unit": "t",
-        "src": "pack choice",
-        "mark": "authored",
-        "why": "ours: its outline at 2.6 times the weight of water, as stony asteroids are"
-       }
-      },
-      "points": [
-       {
-        "id": "front",
-        "place": "front",
-        "size_m": 4.0,
-        "lines": [],
-        "at": [
-         1100.0,
-         0,
-         0
-        ],
-        "facing": [
-         1,
-         0,
-         0
-        ]
-       },
-       {
-        "id": "behind",
-        "place": "behind",
-        "size_m": 4.0,
-        "lines": [],
-        "at": [
-         0,
-         0,
-         0
-        ],
-        "facing": [
-         -1,
-         0,
-         0
-        ]
-       }
-      ],
-      "shape": {
-       "hint": "lathe",
-       "length_m": 1100.0,
-       "radius_m": 420.0,
-       "profile": [
-        [
-         0,
-         0.05
-        ],
-        [
-         0.04,
-         0.42
-        ],
-        [
-         0.13,
-         0.71
-        ],
-        [
-         0.24,
-         0.82
-        ],
-        [
-         0.33,
-         0.78
-        ],
-        [
-         0.45,
-         0.93
-        ],
-        [
-         0.58,
-         1
-        ],
-        [
-         0.7,
-         0.9
-        ],
-        [
-         0.8,
-         0.86
-        ],
-        [
-         0.91,
-         0.58
-        ],
-        [
-         0.98,
-         0.25
-        ],
-        [
-         1,
-         0.05
-        ]
-       ],
-       "look": "outline",
-       "shape_src": "ours: a lumpy potato 1.1 km long: the show gives its length and nothing else"
-      },
-      "scale": {
-       "law": "fixed",
-       "stretch": false,
-       "widen": false,
-       "src": "comes in one size (ours)"
-      },
-      "year": 2003,
       "year_src": "the show's timeline"
      },
      {
@@ -18969,1079 +18858,8 @@
       "form": {"format":"sse.form/1","size":{"length_m":6.0,"radius_m":0.09},"bodies":[{"family":"panel","outline":[[0,0],[6.0,0],[6.0,2.321],[0,2.321]],"thick_m":0.03,"at":[0,0.9,0],"material":"radiator-white","back":{"material":"radiator-white"},"array":[{"n":7,"step":[0,2.443,0]}]},{"family":"lattice","rods":[[[0.48,0,0.03],[0.48,18.0,0.03]],[[3.0,0,0.03],[3.0,18.0,0.03]],[[5.52,0,0.03],[5.52,18.0,0.03]],[[0.48,0,-0.03],[0.48,18.0,-0.03]],[[3.0,0,-0.03],[3.0,18.0,-0.03]],[[5.52,0,-0.03],[5.52,18.0,-0.03]]],"rod_m":0.072,"material":"truss-metal","colour":"#c4c4be"}],"why":"ours; the show's own design is not copied","flat":true}
      },
      {
-      "id": "fan.for-all-mankind-parts.kuznetsov-station-foot",
-      "name": "Kuznetsov Station: foot",
-      "kind": "shell",
-      "alone": false,
-      "figures": {
-       "area_m2": {
-        "v": 75.398224,
-        "unit": "m2",
-        "src": "geometry",
-        "mark": "derived",
-        "why": "its side and its two ends"
-       }
-      },
-      "points": [
-       {
-        "id": "front",
-        "place": "front",
-        "size_m": 4.0,
-        "lines": [
-         "air",
-         "people",
-         "power",
-         "propellant"
-        ],
-        "at": [
-         4.0,
-         0,
-         0
-        ],
-        "facing": [
-         1,
-         0,
-         0
-        ]
-       },
-       {
-        "id": "behind",
-        "place": "behind",
-        "size_m": 4.0,
-        "lines": [
-         "air",
-         "people",
-         "power",
-         "propellant"
-        ],
-        "at": [
-         0,
-         0,
-         0
-        ],
-        "facing": [
-         -1,
-         0,
-         0
-        ]
-       }
-      ],
-      "shape": {
-       "hint": "lathe",
-       "length_m": 4.0,
-       "radius_m": 2.0,
-       "sides": 6
-      },
-      "scale": {
-       "law": "area",
-       "stretch": true,
-       "widen": true,
-       "taper": true,
-       "with_area": [
-        "area_m2"
-       ],
-       "src": "geometry"
-      },
-      "form": {"format":"sse.form/1","size":{"length_m":3.0,"radius_m":12.0},"bodies":[{"family":"hull","stations":[{"x":0,"r":9.36},{"x":0.9,"r":12.0,"hard":true},{"x":3.0,"r":12.0}],"sides":6,"ends":["engine-batting",null],"material":"paint-aluminium","colour":"#777b7f"},{"family":"hull","stations":[{"x":0,"r":[0.72,0.09],"square":0.9},{"x":1.98,"r":[0.72,0.09],"square":0.9}],"at":[0.96,0,10.392],"roll_deg":0,"array":[{"n":6,"step_deg":60.0,"about":[1,0,0]}],"material":"paint-aluminium"},{"family":"lattice","rods":[[[-0.2,0,4.2],[0.9,0,11.64],0.08]],"rod_m":0.08,"material":"truss-metal","array":[{"n":6,"step_deg":60.0}]}],"details":[{"kind":"rib","on":0,"from":1.02,"to":2.94,"high_m":0.06,"wide_m":0.12,"n":3}],"why":"ours; the show's own design is not copied"}
-     },
-     {
-      "id": "fan.for-all-mankind-parts.kuznetsov-station-works",
-      "name": "Kuznetsov Station: works",
-      "kind": "habitat",
-      "alone": true,
-      "figures": {
-       "volume_m3": {
-        "v": 1570.796327,
-        "unit": "m3",
-        "src": "geometry",
-        "mark": "derived",
-        "why": "length times radius squared"
-       }
-      },
-      "points": [
-       {
-        "id": "front",
-        "place": "front",
-        "size_m": 1.27,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         20.0,
-         0,
-         0
-        ],
-        "facing": [
-         1,
-         0,
-         0
-        ]
-       },
-       {
-        "id": "behind",
-        "place": "behind",
-        "size_m": 1.27,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         0,
-         0,
-         0
-        ],
-        "facing": [
-         -1,
-         0,
-         0
-        ]
-       },
-       {
-        "id": "port1",
-        "place": "port",
-        "size_m": 0.8,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         10.0,
-         0.0,
-         5.0
-        ],
-        "facing": [
-         0,
-         0.0,
-         1.0
-        ]
-       },
-       {
-        "id": "port2",
-        "place": "port",
-        "size_m": 0.8,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         10.0,
-         5.0,
-         0.0
-        ],
-        "facing": [
-         0,
-         1.0,
-         0.0
-        ]
-       },
-       {
-        "id": "port3",
-        "place": "port",
-        "size_m": 0.8,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         10.0,
-         0.0,
-         -5.0
-        ],
-        "facing": [
-         0,
-         0.0,
-         -1.0
-        ]
-       },
-       {
-        "id": "port4",
-        "place": "port",
-        "size_m": 0.8,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         10.0,
-         -5.0,
-         -0.0
-        ],
-        "facing": [
-         0,
-         -1.0,
-         -0.0
-        ]
-       }
-      ],
-      "shape": {
-       "hint": "lathe",
-       "length_m": 20.0,
-       "radius_m": 5.0
-      },
-      "scale": {
-       "law": "volume",
-       "stretch": true,
-       "widen": true,
-       "with_volume": [
-        "volume_m3"
-       ],
-       "src": "geometry"
-      },
-      "to_read": [
-       "berths from the room per person (base-ships crew rule), worked out by the kernel"
-      ],
-      "form": {"format":"sse.form/1","size":{"length_m":14.0,"radius_m":8.0},"bodies":[{"family":"hull","stations":[{"x":0,"r":7.04},{"x":0.96,"r":8.0,"hard":true},{"x":13.04,"r":8.0,"hard":true},{"x":14.0,"r":7.04}],"ends":["paint-aluminium","paint-aluminium"],"material":"shield-plates"},{"family":"hull","stations":[{"x":0.5,"r":[0.16,0.1],"square":0.8},{"x":13.5,"r":[0.16,0.1],"square":0.8}],"at":[0,0,8.0],"array":[{"n":4,"step_deg":90.0}],"material":"paint-aluminium"}],"details":[{"kind":"rib","on":0,"from":0.4,"to":13.6,"high_m":0.07,"wide_m":0.16,"n":6},{"kind":"window","on":0,"at":[9.8,90],"wide_m":0.6,"high_m":0.6,"frame_m":0.06,"colour":"#0b0d10","round":true,"n":12,"step_deg":30.0}],"why":"ours; the show's own design is not copied"}
-     },
-     {
-      "id": "fan.for-all-mankind-parts.kuznetsov-station-beds",
-      "name": "Kuznetsov Station: beds",
-      "kind": "habitat",
-      "alone": true,
-      "figures": {
-       "volume_m3": {
-        "v": 1570.796327,
-        "unit": "m3",
-        "src": "geometry",
-        "mark": "derived",
-        "why": "length times radius squared"
-       }
-      },
-      "points": [
-       {
-        "id": "front",
-        "place": "front",
-        "size_m": 1.27,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         20.0,
-         0,
-         0
-        ],
-        "facing": [
-         1,
-         0,
-         0
-        ]
-       },
-       {
-        "id": "behind",
-        "place": "behind",
-        "size_m": 1.27,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         0,
-         0,
-         0
-        ],
-        "facing": [
-         -1,
-         0,
-         0
-        ]
-       },
-       {
-        "id": "port1",
-        "place": "port",
-        "size_m": 0.8,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         10.0,
-         0.0,
-         5.0
-        ],
-        "facing": [
-         0,
-         0.0,
-         1.0
-        ]
-       },
-       {
-        "id": "port2",
-        "place": "port",
-        "size_m": 0.8,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         10.0,
-         5.0,
-         0.0
-        ],
-        "facing": [
-         0,
-         1.0,
-         0.0
-        ]
-       },
-       {
-        "id": "port3",
-        "place": "port",
-        "size_m": 0.8,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         10.0,
-         0.0,
-         -5.0
-        ],
-        "facing": [
-         0,
-         0.0,
-         -1.0
-        ]
-       },
-       {
-        "id": "port4",
-        "place": "port",
-        "size_m": 0.8,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         10.0,
-         -5.0,
-         -0.0
-        ],
-        "facing": [
-         0,
-         -1.0,
-         -0.0
-        ]
-       }
-      ],
-      "shape": {
-       "hint": "lathe",
-       "length_m": 20.0,
-       "radius_m": 5.0
-      },
-      "scale": {
-       "law": "volume",
-       "stretch": true,
-       "widen": true,
-       "with_volume": [
-        "volume_m3"
-       ],
-       "src": "geometry"
-      },
-      "to_read": [
-       "berths from the room per person (base-ships crew rule), worked out by the kernel"
-      ],
-      "form": {"format":"sse.form/1","size":{"length_m":12.0,"radius_m":4.0},"bodies":[{"family":"hull","stations":[{"x":0,"r":2.336},{"x":1.28,"r":4.0,"hard":true},{"x":10.72,"r":4.0,"hard":true},{"x":12.0,"r":2.336}],"ends":["paint-aluminium","paint-aluminium"],"material":"felt-white","colour":"#d6d5cd"},{"family":"lattice","rods":[[[1.536,0.35,4.12],[10.464,0.35,4.12]]],"rod_m":0.03,"material":"truss-metal","colour":"#a08c4a","array":[{"n":6,"step_deg":60.0}]}],"details":[{"kind":"rib","on":0,"from":1.536,"to":10.464,"high_m":0.05,"wide_m":0.16,"n":4},{"kind":"window","on":0,"at":[3.024,108.0],"wide_m":0.42,"high_m":0.42,"frame_m":0.06,"colour":"#0b0d10","round":true,"n":10,"step_deg":36.0},{"kind":"window","on":0,"at":[6.0,108.0],"wide_m":0.42,"high_m":0.42,"frame_m":0.06,"colour":"#0b0d10","round":true,"n":10,"step_deg":36.0},{"kind":"window","on":0,"at":[8.976,108.0],"wide_m":0.42,"high_m":0.42,"frame_m":0.06,"colour":"#0b0d10","round":true,"n":10,"step_deg":36.0}],"why":"ours; the show's own design is not copied"}
-     },
-     {
-      "id": "fan.for-all-mankind-parts.kuznetsov-station-ore",
-      "name": "Kuznetsov Station: ore",
-      "kind": "bay",
-      "figures": {
-       "volume_m3": {
-        "v": 779.324417601,
-        "unit": "m3",
-        "src": "geometry",
-        "mark": "derived",
-        "why": "its outline turned about its axis"
-       },
-       "mass_t": {
-        "v": 46.759465056,
-        "unit": "t",
-        "src": "pack choice",
-        "mark": "authored",
-        "why": "ours: frame, floor and skin at 60 kg for each cubic metre held"
-       }
-      },
-      "points": [
-       {
-        "id": "front",
-        "place": "front",
-        "size_m": 4.0,
-        "lines": [
-         "air",
-         "people",
-         "power",
-         "propellant"
-        ],
-        "at": [
-         10.0,
-         0,
-         0
-        ],
-        "facing": [
-         1,
-         0,
-         0
-        ]
-       },
-       {
-        "id": "behind",
-        "place": "behind",
-        "size_m": 4.0,
-        "lines": [
-         "air",
-         "people",
-         "power",
-         "propellant"
-        ],
-        "at": [
-         0,
-         0,
-         0
-        ],
-        "facing": [
-         -1,
-         0,
-         0
-        ]
-       },
-       {
-        "id": "port1",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power",
-         "propellant"
-        ],
-        "at": [
-         5.0,
-         0.0,
-         5.0
-        ],
-        "facing": [
-         0,
-         0.0,
-         1.0
-        ]
-       },
-       {
-        "id": "port2",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power",
-         "propellant"
-        ],
-        "at": [
-         5.0,
-         5.0,
-         0.0
-        ],
-        "facing": [
-         0,
-         1.0,
-         0.0
-        ]
-       },
-       {
-        "id": "port3",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power",
-         "propellant"
-        ],
-        "at": [
-         5.0,
-         0.0,
-         -5.0
-        ],
-        "facing": [
-         0,
-         0.0,
-         -1.0
-        ]
-       },
-       {
-        "id": "port4",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power",
-         "propellant"
-        ],
-        "at": [
-         5.0,
-         -5.0,
-         0.0
-        ],
-        "facing": [
-         0,
-         -1.0,
-         0.0
-        ]
-       }
-      ],
-      "shape": {
-       "hint": "lathe",
-       "length_m": 10.0,
-       "radius_m": 5.0,
-       "profile": [
-        [
-         0,
-         0.9
-        ],
-        [
-         0.04,
-         1
-        ],
-        [
-         0.96,
-         1
-        ],
-        [
-         1,
-         0.9
-        ]
-       ],
-       "look": "outline",
-       "shape_src": "ours"
-      },
-      "scale": {
-       "law": "volume",
-       "stretch": true,
-       "widen": true,
-       "with_volume": [
-        "volume_m3",
-        "mass_t"
-       ],
-       "src": "grows with its room (ours)"
-      },
-      "year": 2300,
-      "year_src": "ours: a future in which fusion ships are ordinary",
-      "form": {"format":"sse.form/1","size":{"length_m":10.0,"radius_m":4.5},"bodies":[{"family":"hull","stations":[{"x":0,"r":3.96},{"x":0.54,"r":4.5,"hard":true},{"x":9.46,"r":4.5,"hard":true},{"x":10.0,"r":3.96}],"ends":["paint-aluminium","paint-aluminium"],"material":"paint-smooth","colour":"#7f8486"},{"family":"hull","stations":[{"x":0.5,"r":[0.16,0.1],"square":0.8},{"x":9.5,"r":[0.16,0.1],"square":0.8}],"at":[0,0,4.5],"array":[{"n":4,"step_deg":90.0}],"material":"paint-aluminium"}],"details":[{"kind":"rib","on":0,"from":0.4,"to":9.6,"high_m":0.07,"wide_m":0.16,"n":5},{"kind":"band","on":0,"from":8.8,"to":9.3,"material":"paint-smooth","colour":"#c4622d"}],"why":"ours; the show's own design is not copied"}
-     },
-     {
-      "id": "fan.for-all-mankind-parts.tunnel-5",
-      "name": "Crew tunnel, 8 m",
-      "kind": "node",
-      "figures": {
-       "volume_m3": {
-        "v": 31.855749507,
-        "unit": "m3",
-        "src": "geometry",
-        "mark": "derived",
-        "why": "its outline turned about its axis"
-       }
-      },
-      "points": [
-       {
-        "id": "front",
-        "place": "front",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         6.0,
-         0,
-         0
-        ],
-        "facing": [
-         1,
-         0,
-         0
-        ]
-       },
-       {
-        "id": "behind",
-        "place": "behind",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         0,
-         0,
-         0
-        ],
-        "facing": [
-         -1,
-         0,
-         0
-        ]
-       },
-       {
-        "id": "port1",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         3.0,
-         0.0,
-         1.3
-        ],
-        "facing": [
-         0,
-         0.0,
-         1.0
-        ]
-       },
-       {
-        "id": "port2",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         3.0,
-         1.3,
-         0.0
-        ],
-        "facing": [
-         0,
-         1.0,
-         0.0
-        ]
-       },
-       {
-        "id": "port3",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         3.0,
-         0.0,
-         -1.3
-        ],
-        "facing": [
-         0,
-         0.0,
-         -1.0
-        ]
-       },
-       {
-        "id": "port4",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         3.0,
-         -1.3,
-         0.0
-        ],
-        "facing": [
-         0,
-         -1.0,
-         0.0
-        ]
-       }
-      ],
-      "shape": {
-       "hint": "lathe",
-       "length_m": 6.0,
-       "radius_m": 1.3,
-       "profile": [
-        [
-         0,
-         1
-        ],
-        [
-         1,
-         1
-        ]
-       ],
-       "look": "outline",
-       "shape_src": "ours: a walkway that is also a spoke"
-      },
-      "scale": {
-       "law": "volume",
-       "stretch": true,
-       "widen": true,
-       "with_volume": [
-        "volume_m3"
-       ],
-       "src": "grows with its room (ours)"
-      },
-      "year": 2300,
-      "year_src": "ours: a future in which fusion ships are ordinary",
-      "form": {"format":"sse.form/1","size":{"length_m":8.0,"radius_m":2.0},"bodies":[{"family":"hull","stations":[{"x":0,"r":1.9},{"x":0.1,"r":2.0,"hard":true},{"x":7.9,"r":2.0,"hard":true},{"x":8.0,"r":1.9}],"ends":["paint-aluminium","paint-aluminium"],"material":"shield-plates"},{"family":"lattice","rods":[[[0.4,0.35,2.12],[7.6,0.35,2.12]]],"rod_m":0.03,"material":"truss-metal","colour":"#a08c4a","array":[{"n":4,"step_deg":90.0}]}],"details":[{"kind":"rib","on":0,"from":0.3,"to":7.7,"high_m":0.05,"wide_m":0.14,"n":3},{"kind":"window","on":0,"at":[4.0,45],"wide_m":0.35,"high_m":0.35,"frame_m":0.06,"colour":"#0b0d10","round":true,"n":4,"step_deg":90.0}],"why":"ours; the show's own design is not copied"}
-     },
-     {
-      "id": "fan.for-all-mankind-parts.kuznetsov-station-berth",
-      "name": "Kuznetsov Station: berth",
-      "kind": "node",
-      "figures": {
-       "volume_m3": {
-        "v": 614.24419563,
-        "unit": "m3",
-        "src": "geometry",
-        "mark": "derived",
-        "why": "its outline turned about its axis"
-       }
-      },
-      "points": [
-       {
-        "id": "front",
-        "place": "front",
-        "size_m": 4.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         8.0,
-         0,
-         0
-        ],
-        "facing": [
-         1,
-         0,
-         0
-        ]
-       },
-       {
-        "id": "behind",
-        "place": "behind",
-        "size_m": 4.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         0,
-         0,
-         0
-        ],
-        "facing": [
-         -1,
-         0,
-         0
-        ]
-       },
-       {
-        "id": "port1",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         4.0,
-         0.0,
-         5.0
-        ],
-        "facing": [
-         0,
-         0.0,
-         1.0
-        ]
-       },
-       {
-        "id": "port2",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         4.0,
-         2.5,
-         4.33012702
-        ],
-        "facing": [
-         0,
-         0.5,
-         0.866025404
-        ]
-       },
-       {
-        "id": "port3",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         4.0,
-         4.33012702,
-         2.5
-        ],
-        "facing": [
-         0,
-         0.866025404,
-         0.5
-        ]
-       },
-       {
-        "id": "port4",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         4.0,
-         5.0,
-         0.0
-        ],
-        "facing": [
-         0,
-         1.0,
-         0.0
-        ]
-       },
-       {
-        "id": "port5",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         4.0,
-         4.33012702,
-         -2.5
-        ],
-        "facing": [
-         0,
-         0.866025404,
-         -0.5
-        ]
-       },
-       {
-        "id": "port6",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         4.0,
-         2.5,
-         -4.33012702
-        ],
-        "facing": [
-         0,
-         0.5,
-         -0.866025404
-        ]
-       },
-       {
-        "id": "port7",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         4.0,
-         0.0,
-         -5.0
-        ],
-        "facing": [
-         0,
-         0.0,
-         -1.0
-        ]
-       },
-       {
-        "id": "port8",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         4.0,
-         -2.5,
-         -4.33012702
-        ],
-        "facing": [
-         0,
-         -0.5,
-         -0.866025404
-        ]
-       },
-       {
-        "id": "port9",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         4.0,
-         -4.33012702,
-         -2.5
-        ],
-        "facing": [
-         0,
-         -0.866025404,
-         -0.5
-        ]
-       },
-       {
-        "id": "port10",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         4.0,
-         -5.0,
-         0.0
-        ],
-        "facing": [
-         0,
-         -1.0,
-         0.0
-        ]
-       },
-       {
-        "id": "port11",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         4.0,
-         -4.33012702,
-         2.5
-        ],
-        "facing": [
-         0,
-         -0.866025404,
-         0.5
-        ]
-       },
-       {
-        "id": "port12",
-        "place": "port",
-        "size_m": 2.0,
-        "lines": [
-         "air",
-         "people",
-         "power"
-        ],
-        "at": [
-         4.0,
-         -2.5,
-         4.33012702
-        ],
-        "facing": [
-         0,
-         -0.5,
-         0.866025404
-        ]
-       }
-      ],
-      "shape": {
-       "hint": "lathe",
-       "length_m": 8.0,
-       "radius_m": 5.0,
-       "profile": [
-        [
-         0,
-         0.8
-        ],
-        [
-         0.06,
-         1
-        ],
-        [
-         0.94,
-         1
-        ],
-        [
-         1,
-         0.8
-        ]
-       ],
-       "look": "outline",
-       "shape_src": "ours: a drum that a wheel's twelve spokes stand out from"
-      },
-      "scale": {
-       "law": "volume",
-       "stretch": true,
-       "widen": true,
-       "with_volume": [
-        "volume_m3"
-       ],
-       "src": "grows with its room (ours)"
-      },
-      "year": 1990,
-      "year_src": "the show's timeline",
-      "form": {"format":"sse.form/1","size":{"length_m":8.0,"radius_m":5.0},"bodies":[{"family":"hull","stations":[{"x":0,"r":3.1},{"x":0.8,"r":4.3,"hard":true},{"x":1.6,"r":4.85,"hard":true},{"x":6.4,"r":4.85,"hard":true},{"x":7.2,"r":4.3,"hard":true},{"x":8.0,"r":3.1}],"ends":["paint-aluminium","paint-aluminium"],"material":"paint-smooth","colour":"#dcdbd5"},{"family":"hull","stations":[{"x":-0.5,"r":1.2},{"x":0.15,"r":1.05}],"at":[4.0,0,5.0],"aim":[0,0,1],"material":"paint-aluminium","ends":[null,"dark-opening"],"array":[{"n":12,"step_deg":30.0,"through":[4.0,0,0]}]},{"family":"ring","at":[1.6,0,0],"r":4.85,"tube":[0.12,0.1],"material":"truss-metal"},{"family":"ring","at":[6.4,0,0],"r":4.85,"tube":[0.12,0.1],"material":"truss-metal"}],"details":[{"kind":"window","on":0,"at":[1.04,15],"wide_m":0.45,"high_m":0.45,"frame_m":0.06,"colour":"#0b0d10","round":true,"n":12,"step_deg":30.0}],"why":"ours; the show's own design is not copied"}
-     },
-     {
       "id": "fan.for-all-mankind-parts.radiator-panel-8",
-      "name": "radiator panel, 6 m",
+      "name": "radiator panel, 8.97986 m",
       "kind": "radiator",
       "alone": false,
       "figures": {
@@ -20108,7 +18926,7 @@
         "stowed": 90
        }
       },
-      "form": {"format":"sse.form/1","size":{"length_m":6.0,"radius_m":0.1},"bodies":[{"family":"panel","outline":[[0,0],[6.0,0],[6.0,2.579],[0,2.579]],"thick_m":0.03,"at":[0,1.0,0],"material":"radiator-white","back":{"material":"radiator-white"},"array":[{"n":7,"step":[0,2.714,0]}]},{"family":"lattice","rods":[[[0.48,0,0.03],[0.48,20.0,0.03]],[[3.0,0,0.03],[3.0,20.0,0.03]],[[5.52,0,0.03],[5.52,20.0,0.03]],[[0.48,0,-0.03],[0.48,20.0,-0.03]],[[3.0,0,-0.03],[3.0,20.0,-0.03]],[[5.52,0,-0.03],[5.52,20.0,-0.03]]],"rod_m":0.072,"material":"truss-metal","colour":"#c4c4be"}],"why":"ours; the show's own design is not copied","flat":true}
+      "form": {"format":"sse.form/1","size":{"length_m":8.98,"radius_m":0.135},"bodies":[{"family":"panel","outline":[[0,0],[8.98,0],[8.98,3.473],[0,3.473]],"thick_m":0.04,"at":[0,1.347,0],"material":"radiator-white","back":{"material":"radiator-white"},"array":[{"n":7,"step":[0,3.656,0]}]},{"family":"lattice","rods":[[[0.718,0,0.04],[0.718,26.94,0.04]],[[4.49,0,0.04],[4.49,26.94,0.04]],[[8.261,0,0.04],[8.261,26.94,0.04]],[[0.718,0,-0.04],[0.718,26.94,-0.04]],[[4.49,0,-0.04],[4.49,26.94,-0.04]],[[8.261,0,-0.04],[8.261,26.94,-0.04]]],"rod_m":0.108,"material":"truss-metal","colour":"#c4c4be"}],"why":"ours; the show's own design is not copied","flat":true}
      },
      {
       "id": "fan.for-all-mankind-parts.sojourner-1-drop",
@@ -22940,7 +21758,8 @@
          "length_m": 18.0,
          "radius_m": 1.1,
          "point": "port1",
-         "sym": "arm-1"
+         "sym": "arm-1",
+         "turn_deg": 90
         },
         {
          "key": "pod-1-1",
@@ -22961,7 +21780,8 @@
          "length_m": 18.0,
          "radius_m": 1.1,
          "point": "port5",
-         "sym": "arm-1"
+         "sym": "arm-1",
+         "turn_deg": 90
         },
         {
          "key": "pod-1-5",
@@ -22975,9 +21795,17 @@
          "sym": "pod-1"
         },
         {
+         "key": "fore",
+         "part": "fan.for-all-mankind-parts.uss-bradford-fore",
+         "on": "hub-1",
+         "place": "front",
+         "length_m": 18.0,
+         "radius_m": 4.6
+        },
+        {
          "key": "hub-2",
          "part": "fan.for-all-mankind-parts.uss-bradford-hub",
-         "on": "hub-1",
+         "on": "fore",
          "place": "front",
          "length_m": 6.0,
          "radius_m": 3.6
@@ -23023,14 +21851,6 @@
          "point": "tip",
          "across": true,
          "sym": "pod-2"
-        },
-        {
-         "key": "fore",
-         "part": "fan.for-all-mankind-parts.uss-bradford-fore",
-         "on": "hub-2",
-         "place": "front",
-         "length_m": 18.0,
-         "radius_m": 4.6
         },
         {
          "key": "cooler-1",
@@ -23117,7 +21937,7 @@
         {
          "key": "bridge",
          "part": "fan.for-all-mankind-parts.uss-bradford-bridge",
-         "on": "fore",
+         "on": "hub-2",
          "place": "front",
          "length_m": 9.0,
          "radius_m": 3.8
@@ -23134,6 +21954,58 @@
        ]
       }
      },
+     "states": [
+      {
+       "id": "turning",
+       "name": "Crew wheels turning",
+       "sections": [
+        {
+         "parts": [
+          "arm-1-1",
+          "arm-1-5"
+         ],
+         "spin": {
+          "felt_g": 0.38,
+          "axis": [
+           1,
+           0,
+           0
+          ]
+         }
+        },
+        {
+         "parts": [
+          "arm-2-3",
+          "arm-2-7"
+         ],
+         "spin": {
+          "felt_g": 0.38,
+          "axis": [
+           -1,
+           0,
+           0
+          ]
+         }
+        }
+       ],
+       "to": [
+        {
+         "state": "still",
+         "s": 1800
+        }
+       ]
+      },
+      {
+       "id": "still",
+       "name": "Held still",
+       "to": [
+        {
+         "state": "turning",
+         "s": 1800
+        }
+       ]
+      }
+     ],
      "year": 2012,
      "fit_out": {
       "crew": 120
@@ -23954,8 +22826,7 @@
        "id": "turning",
        "name": "Turning for weight",
        "spin": {
-        "rpm": 3.5,
-        "radius_m": 67.0
+        "felt_g": 0.92
        },
        "to": [
         {
@@ -24472,8 +23343,7 @@
        "id": "turning",
        "name": "Turning for weight",
        "spin": {
-        "rpm": 2.25,
-        "radius_m": 67.0
+        "felt_g": 0.38
        },
        "to": [
         {
@@ -25292,8 +24162,7 @@
        "id": "turning",
        "name": "Turning for weight",
        "spin": {
-        "rpm": 2.25,
-        "radius_m": 67.0
+        "felt_g": 0.38
        },
        "to": [
         {
@@ -25756,8 +24625,7 @@
        "id": "turning",
        "name": "Turning for weight",
        "spin": {
-        "rpm": 2.68,
-        "radius_m": 46.7
+        "felt_g": 0.38
        },
        "to": [
         {
@@ -28391,7 +27259,7 @@
      "id": "fan.for-all-mankind-parts.goldilocks",
      "name": "Goldilocks (2003LC)",
      "class": "station",
-     "about": "The asteroid the whole of season four is about: 1.1 km of iridium-rich rock, turned aside into orbit round Mars in October 2003. Our shape: the show gives its length.",
+     "about": "The asteroid the whole of season four is about: 1.1 km of iridium-rich rock, turned aside into orbit round Mars in October 2003. The show gives its length; its shape is one of the app's own generated asteroids.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -28399,8 +27267,27 @@
        "parts": [
         {
          "key": "rock",
-         "part": "fan.for-all-mankind-parts.asteroid-rock",
-         "paint": "#6E655C"
+         "part": "works-rock",
+         "length_m": 1117.73,
+         "radius_m": 327.12,
+         "paint": "#90.42c071e0e14888.f5ce1cc57681.20e7d0899ab8",
+         "rock": {
+          "seed": "u:fam/sys:sol/small:2003lc-10",
+          "figure": {
+           "axes_m": [
+            550.9208530204643,
+            327.1245676146266,
+            256.44930220365046
+           ],
+           "kind": "irregular",
+           "lobes": [],
+           "q": 0.11968246529209725,
+           "relief": 0.0952890220075738,
+           "albedo": 0.25000000000889355,
+           "weathering": 0.9999999997776611
+          },
+          "face_m": 561.94
+         }
         }
        ]
       }
@@ -28412,7 +27299,7 @@
      "id": "fan.for-all-mankind-parts.kuznetsov-station",
      "name": "Kuznetsov Station",
      "class": "station",
-     "about": "The mining station on Goldilocks, named after the first person to set foot on an asteroid; about eighty miners by 2012.",
+     "about": "The mining station on Goldilocks, named after the first person to set foot on an asteroid, as about eighty miners have it by 2012: a stepped shaft with lifts on trusses down it, homes, silos and crushers round its edge, and a reactor on a mast at the far end. The layout is ours.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -28420,122 +27307,587 @@
        "crew": 80,
        "parts": [
         {
-         "key": "foot",
-         "part": "fan.for-all-mankind-parts.kuznetsov-station-foot",
-         "length_m": 3.0,
-         "radius_m": 12.0
+         "key": "rock",
+         "part": "works-rock",
+         "length_m": 1068.15,
+         "radius_m": 327.12,
+         "paint": "#90.42c071e0e14888.f5ce1cc57681.20e7d0899ab8",
+         "rock": {
+          "seed": "u:fam/sys:sol/small:2003lc-10",
+          "figure": {
+           "axes_m": [
+            550.9208530204643,
+            327.1245676146266,
+            256.44930220365046
+           ],
+           "kind": "irregular",
+           "lobes": [],
+           "q": 0.11968246529209725,
+           "relief": 0.0952890220075738,
+           "albedo": 0.25000000000889355,
+           "weathering": 0.9999999997776611
+          },
+          "face_m": 512.36,
+          "pit": {
+           "rim_m": 58,
+           "deep_m": 203.56,
+           "benches": 6
+          }
+         }
         },
         {
-         "key": "works",
-         "part": "fan.for-all-mankind-parts.kuznetsov-station-works",
-         "on": "foot",
+         "key": "home-1",
+         "part": "habitat-10m",
+         "on": "rock",
          "place": "front",
-         "length_m": 14.0,
-         "radius_m": 8.0
+         "ring_m": 69.2,
+         "clock_deg": 4.64,
+         "length_m": 20,
+         "radius_m": 5,
+         "paint": "#D3D0C6"
         },
         {
-         "key": "beds-1",
-         "part": "fan.for-all-mankind-parts.kuznetsov-station-beds",
-         "on": "foot",
+         "key": "home-2",
+         "part": "habitat-10m",
+         "on": "rock",
          "place": "front",
-         "length_m": 12.0,
-         "radius_m": 4.0,
-         "clock_deg": 60.0,
-         "sym": "beds",
-         "ring_m": 12.5
+         "ring_m": 69.2,
+         "clock_deg": 13.91,
+         "length_m": 20,
+         "radius_m": 5,
+         "paint": "#D3D0C6"
         },
         {
-         "key": "beds-2",
-         "part": "fan.for-all-mankind-parts.kuznetsov-station-beds",
-         "on": "foot",
+         "key": "home-3",
+         "part": "habitat-10m",
+         "on": "rock",
          "place": "front",
-         "length_m": 12.0,
-         "radius_m": 4.0,
-         "clock_deg": 180.0,
-         "sym": "beds",
-         "ring_m": 12.5
+         "ring_m": 69.2,
+         "clock_deg": 23.18,
+         "length_m": 20,
+         "radius_m": 5,
+         "paint": "#D3D0C6"
         },
         {
-         "key": "beds-3",
-         "part": "fan.for-all-mankind-parts.kuznetsov-station-beds",
-         "on": "foot",
+         "key": "quay",
+         "part": "truss",
+         "on": "rock",
          "place": "front",
-         "length_m": 12.0,
-         "radius_m": 4.0,
-         "clock_deg": 300.0,
-         "sym": "beds",
-         "ring_m": 12.5
+         "ring_m": 69.2,
+         "clock_deg": 29.48,
+         "length_m": 36,
+         "radius_m": 1.4,
+         "paint": "#B8792E"
+        },
+        {
+         "key": "fuel-1",
+         "part": "tank-10m",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 168.04,
+         "length_m": 15.55,
+         "radius_m": 3.11,
+         "paint": "#D8D6CF"
+        },
+        {
+         "key": "fuel-2",
+         "part": "tank-10m",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 174.18,
+         "length_m": 15.55,
+         "radius_m": 3.11,
+         "paint": "#D8D6CF"
+        },
+        {
+         "key": "fuel-3",
+         "part": "tank-10m",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 180.32,
+         "length_m": 15.55,
+         "radius_m": 3.11,
+         "paint": "#D8D6CF"
+        },
+        {
+         "key": "fuel-4",
+         "part": "tank-10m",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 186.47,
+         "length_m": 15.55,
+         "radius_m": 3.11,
+         "paint": "#D8D6CF"
+        },
+        {
+         "key": "air-1",
+         "part": "tank-round",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 192.38,
+         "length_m": 5.66,
+         "radius_m": 2.83,
+         "paint": "#D8D6CF"
+        },
+        {
+         "key": "air-2",
+         "part": "tank-round",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 198.06,
+         "length_m": 5.66,
+         "radius_m": 2.83,
+         "paint": "#D8D6CF"
+        },
+        {
+         "key": "air-3",
+         "part": "tank-round",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 203.74,
+         "length_m": 5.66,
+         "radius_m": 2.83,
+         "paint": "#D8D6CF"
+        },
+        {
+         "key": "air-4",
+         "part": "tank-round",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 209.42,
+         "length_m": 5.66,
+         "radius_m": 2.83,
+         "paint": "#D8D6CF"
+        },
+        {
+         "key": "water-1",
+         "part": "tank-10m",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 214,
+         "length_m": 7.5,
+         "radius_m": 1.5,
+         "paint": "#D8D6CF"
+        },
+        {
+         "key": "water-2",
+         "part": "tank-10m",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 217.47,
+         "length_m": 7.5,
+         "radius_m": 1.5,
+         "paint": "#D8D6CF"
+        },
+        {
+         "key": "water-3",
+         "part": "tank-10m",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 220.95,
+         "length_m": 7.5,
+         "radius_m": 1.5,
+         "paint": "#D8D6CF"
+        },
+        {
+         "key": "water-4",
+         "part": "tank-10m",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 224.43,
+         "length_m": 7.5,
+         "radius_m": 1.5,
+         "paint": "#D8D6CF"
+        },
+        {
+         "key": "dock",
+         "part": "fan.for-all-mankind-parts.docking-port",
+         "on": "quay",
+         "place": "front"
         },
         {
          "key": "ore-1",
-         "part": "fan.for-all-mankind-parts.kuznetsov-station-ore",
-         "on": "foot",
+         "part": "tank-10m",
+         "on": "rock",
          "place": "front",
-         "length_m": 10.0,
-         "radius_m": 4.5,
-         "clock_deg": 0.0,
-         "sym": "ore",
-         "ring_m": 13.5
+         "ring_m": 69.2,
+         "clock_deg": 103.22,
+         "length_m": 13.85,
+         "radius_m": 2.77,
+         "paint": "#C8602C"
         },
         {
          "key": "ore-2",
-         "part": "fan.for-all-mankind-parts.kuznetsov-station-ore",
-         "on": "foot",
+         "part": "tank-10m",
+         "on": "rock",
          "place": "front",
-         "length_m": 10.0,
-         "radius_m": 4.5,
-         "clock_deg": 120.0,
-         "sym": "ore",
-         "ring_m": 13.5
+         "ring_m": 69.2,
+         "clock_deg": 108.8,
+         "length_m": 13.85,
+         "radius_m": 2.77,
+         "paint": "#C8602C"
         },
         {
          "key": "ore-3",
-         "part": "fan.for-all-mankind-parts.kuznetsov-station-ore",
-         "on": "foot",
+         "part": "tank-10m",
+         "on": "rock",
          "place": "front",
-         "length_m": 10.0,
-         "radius_m": 4.5,
-         "clock_deg": 240.0,
-         "sym": "ore",
-         "ring_m": 13.5
+         "ring_m": 69.2,
+         "clock_deg": 114.38,
+         "length_m": 13.85,
+         "radius_m": 2.77,
+         "paint": "#C8602C"
         },
         {
-         "key": "neck",
-         "part": "fan.for-all-mankind-parts.tunnel-5",
-         "on": "works",
+         "key": "ore-4",
+         "part": "tank-10m",
+         "on": "rock",
          "place": "front",
-         "length_m": 8.0,
-         "radius_m": 2.0
+         "ring_m": 69.2,
+         "clock_deg": 119.96,
+         "length_m": 13.85,
+         "radius_m": 2.77,
+         "paint": "#C8602C"
         },
         {
-         "key": "berth",
-         "part": "fan.for-all-mankind-parts.kuznetsov-station-berth",
-         "on": "neck",
+         "key": "ore-5",
+         "part": "tank-10m",
+         "on": "rock",
          "place": "front",
-         "length_m": 8.0,
-         "radius_m": 5.0
+         "ring_m": 69.2,
+         "clock_deg": 125.54,
+         "length_m": 13.85,
+         "radius_m": 2.77,
+         "paint": "#C8602C"
         },
         {
-         "key": "cooler-1",
+         "key": "ore-6",
+         "part": "tank-10m",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 131.13,
+         "length_m": 13.85,
+         "radius_m": 2.77,
+         "paint": "#C8602C"
+        },
+        {
+         "key": "ore-7",
+         "part": "tank-10m",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 298.26,
+         "length_m": 13.85,
+         "radius_m": 2.77,
+         "paint": "#C8602C"
+        },
+        {
+         "key": "ore-8",
+         "part": "tank-10m",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 303.84,
+         "length_m": 13.85,
+         "radius_m": 2.77,
+         "paint": "#C8602C"
+        },
+        {
+         "key": "ore-9",
+         "part": "tank-10m",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 309.42,
+         "length_m": 13.85,
+         "radius_m": 2.77,
+         "paint": "#C8602C"
+        },
+        {
+         "key": "ore-10",
+         "part": "tank-10m",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 315,
+         "length_m": 13.85,
+         "radius_m": 2.77,
+         "paint": "#C8602C"
+        },
+        {
+         "key": "ore-11",
+         "part": "tank-10m",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 320.58,
+         "length_m": 13.85,
+         "radius_m": 2.77,
+         "paint": "#C8602C"
+        },
+        {
+         "key": "ore-12",
+         "part": "tank-10m",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 326.16,
+         "length_m": 13.85,
+         "radius_m": 2.77,
+         "paint": "#C8602C"
+        },
+        {
+         "key": "crusher-1",
+         "part": "works-crusher",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 81.31,
+         "turn_deg": 8.69,
+         "paint": "#B8792E"
+        },
+        {
+         "key": "crusher-2",
+         "part": "works-crusher",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 69.2,
+         "clock_deg": 276.34,
+         "turn_deg": -186.34,
+         "paint": "#8A8E8D"
+        },
+        {
+         "key": "lifts",
+         "part": "works-lift",
+         "on": "rock",
+         "place": "front",
+         "sink_m": 203.56,
+         "length_m": 238.36,
+         "radius_m": 28.07,
+         "paint": "#C98A35"
+        },
+        {
+         "key": "lamp-1-1",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 54.52,
+         "clock_deg": 0,
+         "sink_m": 1
+        },
+        {
+         "key": "lamp-1-2",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 54.52,
+         "clock_deg": 120,
+         "sink_m": 1
+        },
+        {
+         "key": "lamp-1-3",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 54.52,
+         "clock_deg": 240,
+         "sink_m": 1
+        },
+        {
+         "key": "lamp-2-1",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 49.61,
+         "clock_deg": 60,
+         "sink_m": 34.93
+        },
+        {
+         "key": "lamp-2-2",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 49.61,
+         "clock_deg": 180,
+         "sink_m": 34.93
+        },
+        {
+         "key": "lamp-2-3",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 49.61,
+         "clock_deg": 300,
+         "sink_m": 34.93
+        },
+        {
+         "key": "lamp-3-1",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 44.71,
+         "clock_deg": 0,
+         "sink_m": 68.85
+        },
+        {
+         "key": "lamp-3-2",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 44.71,
+         "clock_deg": 120,
+         "sink_m": 68.85
+        },
+        {
+         "key": "lamp-3-3",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 44.71,
+         "clock_deg": 240,
+         "sink_m": 68.85
+        },
+        {
+         "key": "lamp-4-1",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 39.8,
+         "clock_deg": 60,
+         "sink_m": 102.78
+        },
+        {
+         "key": "lamp-4-2",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 39.8,
+         "clock_deg": 180,
+         "sink_m": 102.78
+        },
+        {
+         "key": "lamp-4-3",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 39.8,
+         "clock_deg": 300,
+         "sink_m": 102.78
+        },
+        {
+         "key": "lamp-5-1",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 34.89,
+         "clock_deg": 0,
+         "sink_m": 136.71
+        },
+        {
+         "key": "lamp-5-2",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 34.89,
+         "clock_deg": 120,
+         "sink_m": 136.71
+        },
+        {
+         "key": "lamp-5-3",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 34.89,
+         "clock_deg": 240,
+         "sink_m": 136.71
+        },
+        {
+         "key": "lamp-6-1",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 29.99,
+         "clock_deg": 60,
+         "sink_m": 170.63
+        },
+        {
+         "key": "lamp-6-2",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 29.99,
+         "clock_deg": 180,
+         "sink_m": 170.63
+        },
+        {
+         "key": "lamp-6-3",
+         "part": "area-light",
+         "on": "rock",
+         "place": "front",
+         "ring_m": 29.99,
+         "clock_deg": 300,
+         "sink_m": 170.63
+        },
+        {
+         "key": "mast",
+         "part": "truss",
+         "length_m": 78,
+         "radius_m": 5.46,
+         "on": "rock",
+         "place": "behind"
+        },
+        {
+         "key": "radiator-1",
          "part": "fan.for-all-mankind-parts.radiator-panel-8",
-         "on": "neck",
+         "on": "mast",
          "place": "hull",
-         "length_m": 6.0,
-         "radius_m": 0.1,
-         "clock_deg": 90.0,
-         "sym": "cooler",
-         "along": 0.5
+         "along": 0.34051369484725225,
+         "clock_deg": 0,
+         "length_m": 8.979863603828653,
+         "radius_m": 0.13469795405742982
         },
         {
-         "key": "cooler-2",
+         "key": "radiator-2",
          "part": "fan.for-all-mankind-parts.radiator-panel-8",
-         "on": "neck",
+         "on": "mast",
          "place": "hull",
-         "length_m": 6.0,
-         "radius_m": 0.1,
-         "clock_deg": 270.0,
-         "sym": "cooler",
-         "along": 0.5
+         "along": 0.34051369484725225,
+         "clock_deg": 180,
+         "length_m": 8.979863603828653,
+         "radius_m": 0.13469795405742982
+        },
+        {
+         "key": "beacon",
+         "part": "beacon",
+         "on": "mast",
+         "place": "hull",
+         "along": 0.03,
+         "clock_deg": 45
+        },
+        {
+         "key": "shadow",
+         "part": "shadow-shield",
+         "on": "mast",
+         "place": "behind"
+        },
+        {
+         "key": "reactor",
+         "part": "tech-fission-reactor",
+         "on": "shadow",
+         "place": "behind"
         }
        ]
       }

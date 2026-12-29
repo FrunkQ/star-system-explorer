@@ -1,7 +1,7 @@
 {
   "format": "sse.pack/2",
   "id": "sse.sol-today",
-  "version": "0.8.2",
+  "version": "0.8.4",
   "kind": [
     "universe"
   ],
@@ -12,6 +12,12 @@
     },
     {
       "id": "sse.spaceflight-parts",
+      "range": "^0.1.4"
+    }
+  ],
+  "suggests": [
+    {
+      "id": "sse.space-centres",
       "range": "^0.1"
     }
   ],
@@ -972,6 +978,75 @@
                 "SSE4"
               ],
               "stamp": "data:image/webp;base64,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"
+            },
+            {
+              "schema": "sse.postcard/1",
+              "id": "sse.sol-today.missions.starship-flight-16",
+              "name": "Starship Flight 16 (Ship 43)",
+              "caption": "From its launch on 21 December 2026 to its landing on 22 December 2026: 7 events from its flight log, each with where the figure came from.",
+              "bookmark": {
+                "schema": "sse.bookmark/2",
+                "id": "starship-flight-16",
+                "name": "Starship Flight 16 (Ship 43)",
+                "scope": "u:sol/sys:sun",
+                "at_yr": 0,
+                "instrument": "sse.workspace.gm",
+                "scale": "system",
+                "view": {
+                  "style": "3d",
+                  "seen": "tilted",
+                  "scale": "readable",
+                  "lens": "symbols"
+                },
+                "selected": "u:sol/sys:sun/body:earth",
+                "pose": {
+                  "about": "u:sol/sys:sun/body:earth",
+                  "eye_dir": [
+                    0.7036188506395618,
+                    -0.48137155476559973,
+                    0.5226872289306592
+                  ],
+                  "eye_m": 247505018.64081222,
+                  "up": [
+                    -0.4313923854949214,
+                    0.2951314097554045,
+                    0.8525245220595056
+                  ],
+                  "fov_deg": 45,
+                  "exposure": {
+                    "mode": "eye",
+                    "ev": 0
+                  },
+                  "keep": [
+                    0,
+                    0,
+                    1,
+                    1
+                  ],
+                  "frame": "still"
+                },
+                "route": {
+                  "ship": "starship-flight-16",
+                  "from_s": 851159706,
+                  "to_s": 851240785
+                },
+                "travel": {
+                  "schema": "sse.approach/1",
+                  "stops": "each",
+                  "hud": "at_stops",
+                  "words": "captions",
+                  "pace": "stately",
+                  "style": "true",
+                  "along": true
+                }
+              },
+              "world": {
+                "how": "here"
+              },
+              "credit": [
+                "SSE4"
+              ],
+              "stamp": "data:image/webp;base64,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"
             }
           ]
         }

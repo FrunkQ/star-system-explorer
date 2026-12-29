@@ -51,19 +51,14 @@ fn every_shipped_world_decodes_to_the_packed_totals() {
                 "{id} shelf level {l} decodes to other shares than were packed"
             );
         }
-        // L7b: detail levels hold only their area's tiles, each decoded exactly as packed.
-        assert_eq!(
-            e.detail_sums.len(),
-            e.detail_files.len(),
-            "{id}: one detail total per level"
-        );
-        for (i, want) in e.detail_sums.iter().enumerate() {
-            let l = (e.files.len() + i) as u8;
-            let lv = mw.level(l).expect("detail level held");
+        // L7b: a patch's levels hold only their area's tiles, each decoded exactly as packed.
+        for (i, p) in e.patches.iter().enumerate() {
+            let held = mw.patch_levels(i).expect("patch held");
             assert_eq!(
-                lv.sum(),
-                *want,
-                "{id} detail level {l} decodes to other heights than were packed"
+                held.iter().map(|l| l.sum()).collect::<Vec<_>>(),
+                p.sums,
+                "{id}, {}: decodes to other heights than were packed",
+                p.name
             );
         }
     }
@@ -138,7 +133,7 @@ fn earths_ice_sheets_stand_on_its_bedrock() {
 
 /// L7b: Earth's detail patch holds Everest. Its summit (8,849 m) stands above 8,500 m at the patch's 305 m level,
 /// where the globe's 19.5 km level reads it near 6 km; outside the area the patch is not read (the globe's top is
-/// the finest level), and the weight falls from 1 inside 35 km to 0 past 60 km. Went red without the detail files
+/// the finest level), and the weight falls from 1 inside 35 km to 0 past 60 km. Went red without the patch's files
 /// (no level past the globe's).
 #[test]
 fn earths_detail_patch_holds_everest() {
@@ -161,6 +156,41 @@ fn earths_detail_patch_holds_everest() {
     }
     let ring = earth.detail_weight(dir(27.988 + 0.42, 86.925)); // about 47 km north
     assert!(ring > 0.0 && ring < 1.0, "the blend ring reads {ring}");
+}
+
+/// L7b, LS1: a world carries more than one patch. Florida's coast round Cape Canaveral is read at 76 m, where the globe's
+/// 19.5 km level has one slope from land to sea: Launch Pad 39A and the assembly building stand on dry land a few metres
+/// up, the ocean off the pad and the lagoon behind it lie below the sea. Everest's patch is untouched by it.
+#[test]
+fn a_world_holds_more_than_one_patch() {
+    let earth = load("earth").unwrap();
+    let read = |la: f64, lo: f64| {
+        let d = dir(la, lo);
+        assert_eq!(earth.top_at(d), 9);
+        assert_eq!(earth.detail_weight(d), 1.0);
+        let h = earth.height(d, 9);
+        eprintln!("{la} {lo}: {h:.1} m (globe {:.1} m)", earth.height(d, 5));
+        h
+    };
+    let pad = read(28.6083, -80.6041);
+    let hall = read(28.5861, -80.6509);
+    assert!((0.5..20.0).contains(&pad), "39A reads {pad} m");
+    assert!(
+        (0.5..20.0).contains(&hall),
+        "the assembly building reads {hall} m"
+    );
+    let ocean = read(28.6083, -80.57);
+    assert!(ocean < -1.0, "the ocean off 39A reads {ocean} m");
+    let lagoon = read(28.50, -80.62);
+    assert!(lagoon < 0.0, "the Banana River reads {lagoon} m");
+    // So does Texas's, round Starbase: both pads on dry land, and the Gulf a few hundred metres east of them.
+    for (la, lo) in [(25.9961, -97.1544), (25.9971, -97.1581)] {
+        let pad = read(la, lo);
+        assert!((0.5..20.0).contains(&pad), "Starbase's pad reads {pad} m");
+    }
+    let gulf = read(25.9961, -97.13);
+    assert!(gulf < -1.0, "the Gulf off Starbase reads {gulf} m");
+    assert_eq!(earth.top_at(dir(27.988, 86.925)), 7);
 }
 
 #[test]
@@ -187,6 +217,41 @@ fn the_measured_ground_is_where_the_real_ground_is() {
     // Venus: Maxwell Montes (65.2 N, 3.3 E) rises over 7 km above the mean radius.
     let venus = load("venus").unwrap();
     assert!(venus.height(dir(65.2, 3.3), 1) > 6_000.0);
+}
+
+/// Every real globe's highest and lowest ground against the published figures, metres from the pack's own datum. The map
+/// averages a summit or a pit over its spacing, so each reads a little short of the real one and never past it. Went red on
+/// the Moon and Mercury at twice their heights (their source maps store half metres), which stood from 6 to 28 Dec 2026.
+/// Moon: Smith et al. 2010, 2017 (LOLA, 1737.4 km sphere). Mercury: Becker et al. 2016 (4.48 and -5.38 km on 2439.4 km, less
+/// the pack's 300 m). Mars: Smith et al. 2001. Venus: Ford and Pettengill 1992 (Maxwell Montes about 11 km, Diana Chasma about
+/// -3 km). Earth: Everest and the Challenger Deep, on a much coarser map for a single peak.
+#[test]
+fn every_globe_spans_its_published_heights() {
+    for (world, low, high, least) in [
+        ("moon", -9_117.0, 10_786.0, 0.9),
+        ("mercury", -5_680.0, 4_180.0, 0.9),
+        ("mars", -8_200.0, 21_229.0, 0.9),
+        ("venus", -3_000.0, 11_000.0, 0.9),
+        ("earth", -10_935.0, 8_849.0, 0.65),
+    ] {
+        let mw = load(world).unwrap();
+        let lv = mw.level(mw.top()).unwrap();
+        let n = 1u32 << lv.level;
+        let all = || {
+            (0..6u8)
+                .flat_map(move |f| (0..n * n).map(move |k| (f, k % n, k / n)))
+                .flat_map(|(f, x, y)| lv.tile(f, x, y).unwrap())
+                .map(|&h| f64::from(h))
+        };
+        let (lo, hi) = (all().fold(0.0, f64::min), all().fold(0.0, f64::max));
+        eprintln!("{world}: {lo} to {hi} m (published {low} to {high})");
+        for (got, real) in [(lo, low), (hi, high)] {
+            assert!(
+                (least..=1.02).contains(&(got / real)),
+                "{world} reads {got} m where the real ground is {real} m"
+            );
+        }
+    }
 }
 
 #[test]
@@ -227,4 +292,25 @@ fn prediction_is_the_nine_three_three_one_rule() {
     // Child 0 sits at parent 0 - 1/4: 16 * (0.75 * 1 + 0.25 * 0) = 12 (the border column is parent -1).
     assert_eq!(p[w + 1], 12);
     assert_eq!(p[w + 2], 20);
+}
+
+/// The hold itself: small relief is untouched, tall relief stops short of the sea's level, and nothing jumps.
+#[test]
+fn relief_is_held_to_its_side_of_the_sea_without_a_step() {
+    use crate::atlas::kept_ashore;
+    assert_eq!(kept_ashore(-30.0, -20.0, 19.0), -20.0);
+    assert_eq!(kept_ashore(6_000.0, 6_900.0, 19.0), 6_900.0);
+    for relief in [-500.0, -40.0, 40.0, 500.0] {
+        assert!(kept_ashore(-30.0, -30.0 + relief, 19.0) < 0.0);
+        assert!(kept_ashore(30.0, 30.0 + relief, 19.0) > 0.0);
+        // On the shore line the map cannot tell: up to half its step either way.
+        assert!(kept_ashore(0.0, relief, 19.0).abs() < 9.5);
+        let mut last = kept_ashore(-60.0, -60.0 + relief, 19.0);
+        for k in 1..=1200 {
+            let map = -60.0 + k as f64 * 0.1;
+            let h = kept_ashore(map, map + relief, 19.0);
+            assert!((h - last).abs() < 0.35, "{map}: {last} to {h}");
+            last = h;
+        }
+    }
 }

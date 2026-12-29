@@ -48,6 +48,62 @@ test("the relay room forwards, addresses and announces leavers", () => {
   assert.deepEqual(JSON.parse(gm!.sent.at(-1)!), { t: "left", from: "b" });
 });
 
+test("a kernel the site does not hold comes from the bucket; without one the site answers as before", async () => {
+  const name = `${"ab".repeat(32)}.wasm`;
+  const site = { ASSETS: { fetch: async () => new Response("no such file", { status: 404, headers: { "cache-control": "max-age=31536000, immutable" } }) } };
+  const asked: string[] = [];
+  const KERNELS = { get: async (n: string) => (asked.push(n), n === name ? { body: "\0asm", httpEtag: '"e"' } : null) };
+  const kept = new Map<string, Response>();
+  const cache = { match: async (r: Request) => kept.get(r.url)?.clone(), put: async (r: Request, a: Response) => void kept.set(r.url, a) };
+  const get = (path: string, env: object, init?: RequestInit) => worker.fetch(new Request(`https://x${path}`, init), env, { waitUntil: () => {} }, { cache });
+  assert.equal((await get(`/kernel/wasm/${name}`, site)).status, 404, "no bucket bound: the site's own answer");
+  for (const p of [`/kernel/wasm/${name}`, "/kernel/builtin/files/0123-physics.json"])
+    assert.equal((await get(p, site)).headers.get("cache-control"), "no-store", "a browser never keeps a miss under a name that is kept for ever");
+  const a = await get(`/kernel/wasm/${name}?x=1`, { ...site, KERNELS });
+  assert.equal(await a.text(), "\0asm");
+  assert.equal(a.headers.get("content-type"), "application/wasm", "so it compiles as it arrives");
+  assert.match(a.headers.get("cache-control")!, /immutable/);
+  assert.equal(await (await get(`/kernel/wasm/${name}`, { ...site, KERNELS })).text(), "\0asm");
+  assert.deepEqual(asked, [name], "the second ask is answered at the edge");
+  assert.equal((await get(`/kernel/wasm/${"cd".repeat(32)}.wasm`, { ...site, KERNELS })).status, 404, "a kernel nobody kept");
+  for (const p of ["/kernel/wasm/x.wasm", `/kernel/wasm/../${name}`, `/kernel/wasm/${name}.map`, "/kernel/wasm/"]) await get(p, { ...site, KERNELS });
+  await get(`/kernel/wasm/${name}`, { ...site, KERNELS }, { method: "DELETE" });
+  assert.equal(asked.length, 2, "only a GET for a hash reaches the bucket");
+});
+
+test("a page left open across a deploy still gets its own build's code, from the bucket", async () => {
+  const [old, live] = ["builder-scene-BZvdvB7y.js", "builder-scene-F2tjq9IT.js"];
+  const policy = "script-src 'self'";
+  const site = {
+    ASSETS: {
+      fetch: async (r: Request) =>
+        r.url.endsWith(live) ? new Response("new", { headers: { "content-type": "text/javascript" } }) : new Response("no such file", { status: 404, headers: { "content-security-policy": policy, "cache-control": "max-age=60" } }),
+    },
+  };
+  const asked: string[] = [];
+  const KERNELS = { get: async (n: string) => (asked.push(n), n === `assets/${old}` ? { body: "old", httpEtag: '"e"' } : null) };
+  const kept = new Map<string, Response>();
+  const cache = { match: async (r: Request) => kept.get(r.url)?.clone(), put: async (r: Request, a: Response) => void kept.set(r.url, a) };
+  const get = (path: string, env: object, init?: RequestInit) => worker.fetch(new Request(`https://x${path}`, init), env, { waitUntil: () => {} }, { cache });
+  const miss = await get(`/assets/${old}`, site);
+  assert.equal(miss.status, 404, "no bucket bound: the site's own answer");
+  assert.equal(miss.headers.get("cache-control"), "no-store", "and a browser never keeps the miss");
+  const a = await get(`/assets/${old}`, { ...site, KERNELS });
+  assert.equal(a.status, 200);
+  assert.equal(await a.text(), "old");
+  assert.match(a.headers.get("content-type")!, /^text\/javascript/, "a browser runs a module only as JavaScript");
+  assert.equal(a.headers.get("content-security-policy"), policy, "under the site's own policy");
+  assert.equal(await (await get(`/assets/${old}`, { ...site, KERNELS })).text(), "old");
+  assert.deepEqual(asked, [`assets/${old}`], "the second ask is answered at the edge");
+  assert.equal(await (await get(`/assets/${live}`, { ...site, KERNELS })).text(), "new", "the site's own file comes first");
+  assert.equal(asked.length, 1);
+  assert.equal((await get("/assets/nobody-kept000.js", { ...site, KERNELS })).status, 404);
+  const n = asked.length;
+  for (const p of ["/assets/x.js", "/assets/", "/assets/a/b-12345678.js", "/assets/page-12345678.html"]) await get(p, { ...site, KERNELS });
+  await get(`/assets/${old}`, { ...site, KERNELS }, { method: "DELETE" });
+  assert.equal(asked.length, n, "only a GET for a named build file reaches the bucket");
+});
+
 test("the Worker serves the site and sends only well-formed room joins to rooms", async () => {
   const env = { ASSETS: { fetch: async () => new Response("site") }, ROOMS: { idFromName: (n: string) => n, get: () => ({ fetch: async () => new Response("room") }) } };
   assert.equal(await (await worker.fetch(new Request("https://x/"), env)).text(), "site");

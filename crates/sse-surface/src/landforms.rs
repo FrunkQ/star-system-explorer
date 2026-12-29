@@ -26,6 +26,7 @@ use crate::ground::{Band, Character, GroundWorld, Sample, BEDFORMS, CRACKS};
 use crate::place_hash::{fold, unit};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::sphere::{self, dot};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const LANDFORMS_VERSION: &str = "surface-landforms-v1";
@@ -378,53 +379,7 @@ pub fn table() -> std::sync::Arc<LandformTable> {
     sse_physics::read::<LandformTable>()
 }
 
-/// A profile's height fraction at `x` half-sizes along the facing and `y`
-/// across it (design 4.0's library).
-pub fn profile(shape: &str, x: f64, y: f64) -> f64 {
-    let r = m::sqrt(x * x + y * y);
-    let along = |w: f64| if y.abs() <= 1.0 { w } else { 0.0 };
-    match shape {
-        "cone" => (1.0 - r).max(0.0),
-        "shield" => (1.0 - r * r).max(0.0),
-        "dome" => m::sqrt((1.0 - r * r).max(0.0)),
-        "bowl" => (1.0 - r * r).max(0.0),
-        "pit" => {
-            let r2 = r * r;
-            (1.0 - r2 * r2).max(0.0)
-        }
-        // A scarp across the facing: high behind (x < 0), low ahead, the
-        // face a tenth of the size wide.
-        "step" => along(0.5 * (1.0 - m::tanh(x / 0.1))) * (1.0 - smooth(0.8, 1.0, x.abs())),
-        "ridge" | "trench" => along((1.0 - x.abs() / 0.2).max(0.0)),
-        "channel" => along((1.0 - (x / 0.1) * (x / 0.1)).max(0.0)),
-        "flat-top" => 1.0 - smooth(0.7, 0.8, r),
-        "tower" => {
-            let r2 = r * r;
-            let r4 = r2 * r2;
-            (1.0 - r4 * r4).max(0.0)
-        }
-        // Spreads downslope (x > 0) from its apex.
-        "fan" => {
-            if x >= 0.0 {
-                (1.0 - r).max(0.0)
-            } else {
-                0.0
-            }
-        }
-        // Bell-shaped, held to its footprint.
-        "mound" => m::exp(-3.0 * r * r) * (1.0 - smooth(0.8, 1.0, r)),
-        "ring" => {
-            let d = (r - 0.8) / 0.15;
-            m::exp(-d * d) * (1.0 - smooth(0.9, 1.0, r))
-        }
-        _ => 0.0,
-    }
-}
-
-fn smooth(a: f64, b: f64, x: f64) -> f64 {
-    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
+pub use crate::profiles::small as profile;
 
 /// One placed feature.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -459,8 +414,8 @@ pub struct Placed {
 /// A feature's prominence is its height over this: how far it stands out
 /// from the land round it, on any world (GU3d, Alex 6 Dec "yes"). The broad
 /// land's tilt is left out: a uniform slope hides nothing standing on it.
-pub fn relief_at(c: &crate::ground::Character, floor_m: f64, size_m: f64) -> f64 {
-    let r = c.roughness_m * m::pow((size_m / floor_m).max(1.0), c.hurst);
+pub(crate) fn relief_at(w: &GroundWorld, c: &Character, size_m: f64) -> f64 {
+    let r = w.laws.relief(c.roughness_m, size_m, w.floor_m, c.hurst);
     if r.is_finite() && r > 0.0 {
         r
     } else {
@@ -509,26 +464,9 @@ pub struct Placement {
 /// Tag folded into every landform key ("LF").
 const TAG: u32 = 0x4c46;
 
-fn to_dir(lat_deg: f64, lon_deg: f64) -> [f64; 3] {
-    let (la, lo) = (lat_deg.to_radians(), lon_deg.to_radians());
-    [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
 /// The site's east and north unit vectors.
 pub(crate) fn frame(lat_deg: f64, lon_deg: f64) -> ([f64; 3], [f64; 3]) {
-    let (la, lo) = (lat_deg.to_radians(), lon_deg.to_radians());
-    (
-        [-m::sin(lo), m::cos(lo), 0.0],
-        [
-            -m::sin(la) * m::cos(lo),
-            -m::sin(la) * m::sin(lo),
-            m::cos(la),
-        ],
-    )
+    sphere::east_north(lat_deg, lon_deg)
 }
 
 /// A floor tile with its climate band, kept while a read runs.
@@ -681,20 +619,11 @@ impl Here<'_> {
     }
 }
 
-/// The share of a row's size law that falls in [lo, hi), with its top
-/// at `top` (N(>s) ∝ s^−b between the row's smallest size and `top`).
-fn class_share(r: &Row, top: f64, lo: f64, hi: f64) -> f64 {
-    let (a, z) = (r.size_m[0], top);
-    if z <= a {
-        return 0.0;
-    }
-    let (l, h) = (lo.max(a), hi.min(z));
-    if h <= l {
-        return 0.0;
-    }
-    let b = r.size_slope;
-    let cum = |s: f64| m::pow(s, -b);
-    (cum(l) - cum(h)) / (cum(a) - cum(z))
+/// The share of a row's size law that falls in [lo, hi), between the row's
+/// smallest size and the largest this world allows.
+fn class_share(w: &GroundWorld, r: &Row, lo: f64, hi: f64) -> f64 {
+    w.laws
+        .share(r.size_m[0], top_size(r, w), lo, hi, r.size_slope)
 }
 
 /// The row's largest feature on this world: its own top, or what its
@@ -704,12 +633,6 @@ fn top_size(r: &Row, w: &GroundWorld) -> f64 {
         Some(c) if r.aspect != 0.0 => r.size_m[1].min(c * w.max_relief_m / r.aspect.abs()),
         _ => r.size_m[1],
     }
-}
-
-/// Inverse of the size law within [lo, hi).
-fn size_in(b: f64, lo: f64, hi: f64, u: f64) -> f64 {
-    let r = m::pow(hi / lo, -b);
-    lo * m::pow(1.0 - u * (1.0 - r), -1.0 / b)
 }
 
 /// Can row `ri` be kept in a cell of sizes `[lo, hi)` at all on this world
@@ -723,7 +646,7 @@ pub(crate) fn row_reaches(
     hi: f64,
 ) -> bool {
     let r = &t.rows[ri];
-    class_share(r, top_size(r, world), lo, hi) > 0.0
+    class_share(world, r, lo, hi) > 0.0
 }
 
 /// The most each row can expect in one cell of `[lo, hi)` and `area_km2`,
@@ -762,9 +685,9 @@ pub(crate) fn most_expected(
                 } else {
                     range.map(|x| x[0]).unwrap_or(f64::NEG_INFINITY).max(floor)
                 };
-                rate *= m::pow(v / sc.reference, sc.power);
+                rate *= world.laws.abundance(v, sc.reference, sc.power);
             }
-            let share = class_share(r, top_size(r, world), lo, hi);
+            let share = class_share(world, r, lo, hi);
             let e = rate * share * area_km2;
             if e.is_nan() {
                 f64::INFINITY
@@ -811,9 +734,9 @@ pub(crate) fn decide(
         let mut rate = r.per_km2 * boost[ri];
         for sc in &r.scale {
             let v = here.field(&sc.field).max(sc.reference * 1e-3);
-            rate *= m::pow(v / sc.reference, sc.power);
+            rate *= world.laws.abundance(v, sc.reference, sc.power);
         }
-        let share = class_share(r, top_size(r, world), lo, hi);
+        let share = class_share(world, r, lo, hi);
         let e = rate * share * area_km2;
         if e.is_finite() && e > 0.0 {
             expect[ri] = e;
@@ -841,7 +764,7 @@ pub(crate) fn decide(
     if shi <= slo {
         return None;
     }
-    let size = size_in(r.size_slope, slo, shi, unit(key(3)));
+    let size = world.laws.size(slo, shi, r.size_slope, unit(key(3)));
     let facing = match r.facing.as_str() {
         "wind" => {
             if here.b.wind_u_m_s >= 0.0 {
@@ -856,7 +779,7 @@ pub(crate) fn decide(
     let feature_age = unit(key(5)) * here.s.age_myr.max(0.0);
     let softness = r
         .softens_myr
-        .map(|t| m::exp(-feature_age / t.max(1e-9)))
+        .map(|t| world.laws.softening(feature_age, t))
         .unwrap_or(1.0);
     Some(Decided {
         row: ri,
@@ -918,7 +841,12 @@ pub fn placed_at(world: &GroundWorld, t: &LandformTable, cell: [u32; 4]) -> Opti
         .ok()?
         .landforms
         .into_iter()
-        .find(|p| p.cell == cell && world.atlas.fills(p.size_m / 1000.0))
+        .find(|p| {
+            p.cell == cell
+                && world
+                    .atlas
+                    .fills_near(p.size_m / 1000.0, p.lat_deg, p.lon_deg)
+        })
         .map(|mut p| {
             p.facing_rad -= east_turn([lat, lon], [p.lat_deg, p.lon_deg]);
             p
@@ -937,6 +865,8 @@ pub fn east_turn(site: [f64; 2], at: [f64; 2]) -> f64 {
 
 /// Place the table's features between `min_size_m` and the fact floor
 /// within `radius_m` of a site.
+// plumbing: walks the cells round a site and turns headings; what stands
+// where is chosen in decide.
 pub fn place(
     world: &GroundWorld,
     t: &LandformTable,
@@ -948,7 +878,7 @@ pub fn place(
     let atlas = world.atlas;
     let r_world = atlas.radius_m;
     let seed = atlas.place_seed();
-    let site = to_dir(lat_deg, lon_deg);
+    let site = sphere::from_lat_lon(lat_deg, lon_deg);
     let (east, north) = frame(lat_deg, lon_deg);
     let floor = world.floor_m;
     // The ladder is the table's, never the ask's (so every window draws the
@@ -1036,7 +966,7 @@ pub fn place(
             let du = (i as f64 + unit(key(1))) / n;
             let dv = (j as f64 + unit(key(2))) / n;
             let d = direction(f, 2.0 * du - 1.0, 2.0 * dv - 1.0);
-            if m::acos(dot(d, site).clamp(-1.0, 1.0)) * r_world > reaches[ci] {
+            if sphere::angle(d, site) * r_world > reaches[ci] {
                 continue;
             }
             let Some((s, b, c)) = reader.at(d) else {
@@ -1051,10 +981,7 @@ pub fn place(
             // the rows they switch on. All in the feature's own frame, never
             // the window's, so every window works out the same numbers; its
             // heading is turned into this window's once, at the end.
-            let (lat, lon) = (
-                m::asin(d[2].clamp(-1.0, 1.0)).to_degrees(),
-                m::atan2(d[1], d[0]).to_degrees(),
-            );
+            let (lat, lon) = sphere::lat_lon(d);
             let (own_east, own_north) = frame(lat, lon);
             let (mut gx, mut gy) = (0.0, 0.0);
             let mut boost = vec![1.0; t.rows.len()];
@@ -1084,7 +1011,7 @@ pub fn place(
                 }
             }
             for p in &near_facts {
-                let dist = m::acos(dot(d, p.dir).clamp(-1.0, 1.0)) * r_world;
+                let dist = sphere::angle(d, p.dir) * r_world;
                 if let Some(&pr) = row_index.get(p.row.as_str()) {
                     for th in &t.rows[pr].then {
                         if dist <= th.within * p.size_m {
@@ -1172,13 +1099,13 @@ pub fn place(
                 softness: dc.softness,
                 cell: [f as u32, level, i, j],
                 class: k,
-                relief_m: relief_at(&c, world.floor_m, dc.size_m),
+                relief_m: relief_at(world, &c, dc.size_m),
                 solid,
             });
         }
     }
     placed.retain(|p| {
-        m::acos(dot(to_dir(p.lat_deg, p.lon_deg), site).clamp(-1.0, 1.0)) * r_world <= radius_m
+        sphere::angle(sphere::from_lat_lon(p.lat_deg, p.lon_deg), site) * r_world <= radius_m
     });
     let mut counts = BTreeMap::new();
     for p in &placed {
@@ -1222,18 +1149,13 @@ pub(crate) fn offset(
     y: f64,
     r: f64,
 ) -> [f64; 3] {
-    let (a, b) = (x / r, y / r);
-    let d = [
-        site[0] + a * east[0] + b * north[0],
-        site[1] + a * east[1] + b * north[1],
-        site[2] + a * east[2] + b * north[2],
-    ];
-    let l = m::sqrt(dot(d, d)).max(1e-300);
-    [d[0] / l, d[1] / l, d[2] / l]
+    sphere::offset(site, east, north, x / r, y / r)
 }
 
 /// The height gradient a placed feature makes at (dx, dy) m from its centre,
 /// `facing_rad` its heading in the frame of dx and dy.
+// plumbing: the slope of a drawn shape by differences, in the feature's
+// own frame.
 fn gradient(p: &Placed, facing_rad: f64, dx: f64, dy: f64) -> (f64, f64) {
     let half = 0.5 * p.size_m.max(1e-9);
     let (c, s) = (m::cos(facing_rad), m::sin(facing_rad));
@@ -1253,6 +1175,7 @@ fn gradient(p: &Placed, facing_rad: f64, dx: f64, dy: f64) -> (f64, f64) {
 /// The downhill heading at a direction, radians from east: from the larger
 /// features' slope where they made one, else from the kernel's heights at
 /// the floor; a level place takes the keyed heading `u`.
+// plumbing: the heading of a slope read off the ground.
 pub(crate) fn downslope(
     w: &GroundWorld,
     d: [f64; 3],

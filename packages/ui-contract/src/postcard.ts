@@ -5,6 +5,7 @@
 // a bookmark with a pose and a fixed date is a postcard. `sse.postcard/1` is only the envelope one travels in.
 // Nothing about players is in it (no role, look or knowledge). Presentation only: never read by physics, never in the
 // state hash.
+import { shipsOnCardFrom, type ShipsOnCard } from "./card-ships.ts";
 import { CARD_SCHEMA, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, VOYAGES_INSTRUMENT, cardRefusal, cardsFrom, makeCard, type Card, type Whereabouts } from "./bookmark.ts";
 import { placeClip, readClip, type Clip, type ClipEvent, type ClipNode } from "./clip.ts";
 import type { Json } from "./json.ts";
@@ -33,7 +34,8 @@ export const POSTCARD_MAX = 512_000;
 
 /** The instruments a still can be drawn from (screen document ids). The globe and the system chart draw one today; the rest
  * as the renderer's still tier reaches them (PC2). Voyages, the flight chart, joined with the travelogues (TL2). */
-export const STILL_INSTRUMENTS = [GLOBE_INSTRUMENT, SYSTEM_INSTRUMENT, "sse.workspace.gm.surface", "sse.workspace.gm.galaxy", "sse.workspace.gm.cluster", "sse.workspace.gm.web", "sse.workspace.gm.explore", SHIP_BUILDER_INSTRUMENT, VOYAGES_INSTRUMENT] as const;
+const SURFACE_INSTRUMENT = "sse.workspace.gm.surface";
+export const STILL_INSTRUMENTS = [GLOBE_INSTRUMENT, SYSTEM_INSTRUMENT, SURFACE_INSTRUMENT, "sse.workspace.gm.galaxy", "sse.workspace.gm.cluster", "sse.workspace.gm.web", "sse.workspace.gm.explore", SHIP_BUILDER_INSTRUMENT, VOYAGES_INSTRUMENT] as const;
 
 export interface PackNamed {
   id: string;
@@ -87,7 +89,7 @@ export type PostcardWorld =
   /** A place in the generated universe: its address, the universe's root and the packs it was made under. */
   | { how: "address"; root: string; packs: PackNamed[]; made_with: string }
   /** An authored place: a clip of the bodies in frame and what they orbit, as authored facts. Never for the shop. */
-  | { how: "clip"; clip: Clip; packs: PackNamed[]; made_with: string; /** The clip node the camera is about (its pose names the maker's address, which means nothing elsewhere). */ about?: string; /** The age of the system's star, seconds: with it a visit can work the worlds out again. */ age_s?: number; /** Where it was made, so a visit can open the same world. */ origin?: PostcardOrigin; /** The one flight a route card shows, when that flight is the campaign's own (travelogues TL7): its log as the kernel keeps it, made at sending as the clip is. A flight from a pack is never copied: the pack is named as needed. */ flight?: FlightClip }
+  | { how: "clip"; clip: Clip; packs: PackNamed[]; made_with: string; /** The clip node the camera is about (its pose names the maker's address, which means nothing elsewhere). */ about?: string; /** The craft beside its worlds (card-ships.ts); `about` may name one of them. */ ships?: ShipsOnCard; /** The age of the system's star, seconds: with it a visit can work the worlds out again. */ age_s?: number; /** Where it was made, so a visit can open the same world. */ origin?: PostcardOrigin; /** The one flight a route card shows, when that flight is the campaign's own (travelogues TL7): its log as the kernel keeps it, made at sending as the clip is. A flight from a pack is never copied: the pack is named as needed. */ flight?: FlightClip }
   /** Kept inside its own campaign: the world is already there. */
   | { how: "here" };
 
@@ -113,7 +115,7 @@ export function flightClipFrom(raw: unknown): FlightClip | null {
 }
 
 /** Where a clip postcard was made (PC4 part 2): the universe and the addresses its bodies had there, with every
- * authored fact those bodies hold that shapes how they look (the clip keeps only the few a paste needs). A visit opens
+ * authored or catalogued fact those bodies hold that shapes how they look (the clip keeps only the few a paste needs). A visit opens
  * the same universe on a kernel of its own and lays these facts in at the same addresses, so the world is the same
  * world, ground and all (design section 4 rule 4). Notes, secrets and Known-to records are never among them. */
 export interface PostcardOrigin {
@@ -197,11 +199,12 @@ function worldFrom(raw: unknown): PostcardWorld | string {
   if (raw.how === "clip") {
     const c = readClip(JSON.stringify(raw.clip ?? null));
     if (!c.ok) return `its clip does not read: ${c.why}`;
-    const about = typeof raw.about === "string" && c.clip.nodes.some((n) => n.id === raw.about) ? raw.about : undefined;
+    const ships = raw.ships !== undefined ? shipsOnCardFrom(raw.ships) : null;
+    const about = typeof raw.about === "string" && (c.clip.nodes.some((n) => n.id === raw.about) || ships?.list.some((s) => s.id === raw.about)) ? raw.about : undefined;
     const age_s = typeof raw.age_s === "number" && Number.isFinite(raw.age_s) && raw.age_s > 0 ? raw.age_s : undefined;
     const origin = originFrom(raw.origin, c.clip.nodes);
     const flight = raw.flight !== undefined ? flightClipFrom(raw.flight) : null;
-    return { how: "clip", clip: c.clip, packs, made_with, ...(about ? { about } : {}), ...(age_s ? { age_s } : {}), ...(origin ? { origin } : {}), ...(flight ? { flight } : {}) };
+    return { how: "clip", clip: c.clip, packs, made_with, ...(about ? { about } : {}), ...(ships ? { ships } : {}), ...(age_s ? { age_s } : {}), ...(origin ? { origin } : {}), ...(flight ? { flight } : {}) };
   }
   return "it does not say how to get its world";
 }
@@ -268,15 +271,18 @@ export function checkPostcard(raw: unknown): PostcardRead {
   };
 }
 
+/** What a card was looking from: a camera, or on the ground the site it stood at (the Land screen keeps no camera). */
+const standsSomewhere = (b: Card): boolean => !!b.pose || (b.instrument === SURFACE_INSTRUMENT && !!b.site);
+
 /** Inside a campaign, a bookmark with a camera and a fixed date is a postcard (one store). */
 export function isPostcard(b: Card): boolean {
-  return b.at_yr !== null && !!b.pose && (STILL_INSTRUMENTS as readonly string[]).includes(b.instrument);
+  return b.at_yr !== null && standsSomewhere(b) && (STILL_INSTRUMENTS as readonly string[]).includes(b.instrument);
 }
 
 /** Why a bookmark cannot be a postcard yet, one line; null when it can. */
 export function postcardBlocker(b: Card): string | null {
   if (!(STILL_INSTRUMENTS as readonly string[]).includes(b.instrument)) return "This screen cannot draw a picture, so it cannot be a postcard.";
-  if (!b.pose) return "No camera was kept with this postcard: open it, then Update to where I am.";
+  if (!standsSomewhere(b)) return "No camera was kept with this postcard: open it, then Update to where I am.";
   return null;
 }
 
@@ -360,10 +366,11 @@ export function goesWith(p: Postcard): { bodies: string[]; facts: number; words:
   // The origin's facts are the bodies' own (the clip's few are among them); a postcard without one has the clip's alone.
   const facts = w.origin ? new Set([...w.origin.facts.map((f) => `${f.address}|${f.field}`), ...c.events.map((e) => `${w.origin!.nodes[e.node] ?? e.node}|${e.field}`)]).size : c.events.length;
   // A route goes as one flight's log, or as the pack that holds it, named (TL7).
+  const beside = w.ships ? ` and ${w.ships.list.length === 1 ? "the ship" : `${w.ships.list.length} ships`} ${listWords(w.ships.list.map((s) => s.name))}` : "";
   const rode = w.flight ? ` and ${w.flight.name}'s flight log` : "";
   const extra = p.bookmark.route && !w.flight ? w.packs.filter((x) => !c.packs.some((y) => y.id === x.id)).map((x) => x.id) : [];
   const tail = extra.length ? `, and it names ${listWords(extra)} for its route` : ", nothing else";
-  return { bodies, facts, words: `${listWords(bodies)}: ${facts === 1 ? "one fact" : `${facts} facts`}${rode}${tail}.` };
+  return { bodies, facts, words: `${listWords(bodies)}: ${facts === 1 ? "one fact" : `${facts} facts`}${beside}${rode}${tail}.` };
 }
 
 function listWords(xs: readonly string[]): string {

@@ -2,7 +2,9 @@
 // tipped over, and the automatic touchdown moves off ground it should not land on.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { settle, STOCK_FOOTING, touchdown, touchdownWords, type LanderFooting, type LanderRest } from "../src/lander-rest.ts";
+import { settle, shipFooting, STOCK_FOOTING, tailFeet, touchdown, touchdownWords, type LanderFooting, type LanderRest } from "../src/lander-rest.ts";
+
+import type { PlacedPart } from "../src/ship-build.ts";
 
 const H = 4;
 const LIM = { tilt_share: 0.4, reach_heights: 8 };
@@ -80,9 +82,22 @@ test("the automatic touchdown leaves a too-steep aim for the nearest fit ground,
 });
 
 test("a fit aim is kept, and quiet ground says nothing", () => {
+  // Flat ground, but something three heights across stands on the aim: the nearest spot clear of it, and it says why.
+  const beside = touchdown(STOCK_FOOTING, H, 0, [0, 0], () => 0, LIM, undefined, (x, y) => Math.hypot(x, y) > 3 * H);
+  assert.ok(beside.fit && beside.moved_m >= 3 * H && beside.moved_m < 4 * H, `${beside.moved_m} m`);
+  assert.match(touchdownWords(beside), /as something stands there/);
   const t = touchdown(STOCK_FOOTING, H, 0, [0, 0], (x) => deg(3) * x, LIM);
   assert.equal(t.moved_m, 0);
   assert.equal(touchdownWords(t), "");
+});
+
+test("a boulder on the aim sends it to the nearest clear ground, and it says why (LB1)", () => {
+  const stone = (at: readonly [number, number]) => (Math.hypot(at[0], at[1] - 1) < 4 ? 1.6 : 0);
+  const t = touchdown(STOCK_FOOTING, H, 0, [0, 0], () => 0, LIM, stone);
+  assert.ok(t.fit && t.moved_m >= 3 && stone(t.rest.at_m) === 0, JSON.stringify(t.rest.at_m));
+  assert.match(touchdownWords(t), /a boulder 1\.6 m high stood there/);
+  // Boulders everywhere: it still comes down, and never claims the spot was fit.
+  assert.equal(touchdown(STOCK_FOOTING, H, 0, [0, 0], () => 0, LIM, () => 2).fit, false);
 });
 
 test("with nowhere fit within reach it takes the least bad spot and says so", () => {
@@ -100,4 +115,26 @@ test("a rigid base (a ship on its tail) rocks onto three points, its centre betw
   const p = pads(rigid, r, 0, 40).map(([x, y, z]) => z - ground(x));
   assert.equal(p.filter((d) => Math.abs(d) < 1e-6).length, 3, `gaps ${p.join(", ")}`);
   assert.ok(p.every((d) => d > -1e-6));
+});
+
+test("a ship with its own legs stands on their feet, wider than its hull, and says so", () => {
+  const leg = (clock: number) => {
+    const at = (r: number, x: number) => ({ at: x, corners: [[r - 0.5, -0.5], [r + 0.5, -0.5], [r + 0.5, 0.5], [r - 0.5, 0.5]] as [number, number][] });
+    return { key: `leg-${clock}`, x0: 0, y: 5.5 * Math.sin((clock * Math.PI) / 180), z: 5.5 * Math.cos((clock * Math.PI) / 180), roll_deg: clock, built: { key: `leg-${clock}`, part: "leg", place: "hull" },
+      part: { id: "leg", name: "leg", kind: "legs", points: [], shape: { hint: "box", length_m: 6, radius_m: 1, solids: [{ stations: [at(2, 0), at(-1, 1)] }] } } } as unknown as PlacedPart;
+  };
+  const placed = [30, 90, 150, 210, 270, 330].map(leg);
+  const feet = tailFeet(placed, 0)!;
+  assert.equal(feet.length, 6);
+  // 5.5 m to the part and 2 m on out to its foot.
+  for (const [y, z] of feet) assert.ok(Math.abs(Math.hypot(y, z) - 7.5) < 1e-6, `${y}, ${z}`);
+  // An engine bell below the feet: it would stand on that.
+  assert.equal(tailFeet(placed, -1), null);
+  const mesh = { bounds: [[0, -7.5, -7.5], [50, 7.5, 7.5]], hull_bounds: [[3, -4.5, -4.5], [50, 4.5, 4.5]] } as never;
+  const slope = (x: number) => 0.15 * x;
+  const on = touchdown(shipFooting(mesh, undefined, feet), 50, 0, [0, 0], slope, LIM);
+  const off = touchdown(shipFooting(mesh), 50, 0, [0, 0], slope, LIM);
+  assert.ok(on.rest.tip_deg > off.rest.tip_deg + 3, `${on.rest.tip_deg} against ${off.rest.tip_deg}`);
+  assert.match(touchdownWords(on), /on its legs/);
+  assert.match(touchdownWords(off), /on its tail/);
 });

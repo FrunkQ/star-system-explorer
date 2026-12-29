@@ -33,18 +33,57 @@
    "shelf_made_from": "Natural Earth 1:10m Antarctic ice shelves (public domain; github.com/nvkelso/natural-earth-vector 10m_physical/ne_10m_antarctic_ice_shelves_polys), rasterised at 0.02 degrees to 1000 inside, packed by scripts/build-real-ground.py earth-shelf <tif> 6371000 0 1 <out> as each sample's share per mille",
    "shelf_sums": [1059981, 4319138],
    "sums": [-979545684, -3915799756],
-   "detail_files": [
-    "packs/base-sol/ground/earth-detail-L2.srg",
-    "packs/base-sol/ground/earth-detail-L3.srg",
-    "packs/base-sol/ground/earth-detail-L4.srg",
-    "packs/base-sol/ground/earth-detail-L5.srg",
-    "packs/base-sol/ground/earth-detail-L6.srg",
-    "packs/base-sol/ground/earth-detail-L7.srg"
-   ],
-   "detail_spacing_m": 90,
-   "detail_made_from": "Everest and the Khumbu (L7b): AWS Terrain Tiles zoom 11 GeoTIFF (SRTM 3 arc-second in the Himalaya, public domain; Mapzen joerd), 156 tiles over 85.95-87.9 E, 27.1-28.85 N, packed by scripts/build-real-detail.py earth packs/base-sol/ground 6371000 7 27.988 86.925 60000 <tiles> <out>, levels 2 to 7 (305 m)",
-   "detail_sums": [130852575, 160549992, 371730058, 805413539, 972665079, 1693761939],
-   "detail_area": {"lat_deg": 27.988, "lon_deg": 86.925, "inner_m": 35000, "outer_m": 60000, "radius_m": 6371000}
+   "patches": [
+    {
+     "name": "Everest and the Khumbu",
+     "files": [
+      "packs/base-sol/ground/earth-detail-L2.srg",
+      "packs/base-sol/ground/earth-detail-L3.srg",
+      "packs/base-sol/ground/earth-detail-L4.srg",
+      "packs/base-sol/ground/earth-detail-L5.srg",
+      "packs/base-sol/ground/earth-detail-L6.srg",
+      "packs/base-sol/ground/earth-detail-L7.srg"
+     ],
+     "spacing_m": 90,
+     "made_from": "Everest and the Khumbu (L7b): AWS Terrain Tiles zoom 11 GeoTIFF (SRTM 3 arc-second in the Himalaya, public domain; Mapzen joerd), 156 tiles over 85.95-87.9 E, 27.1-28.85 N, packed by scripts/build-real-detail.py earth packs/base-sol/ground 6371000 7 27.988 86.925 60000 <tiles> <out>, levels 2 to 7 (305 m)",
+     "sums": [130852575, 160549992, 371730058, 805413539, 972665079, 1693761939],
+     "area": {"lat_deg": 27.988, "lon_deg": 86.925, "inner_m": 35000, "outer_m": 60000, "radius_m": 6371000}
+    },
+    {
+     "name": "Kennedy Space Center and Cape Canaveral",
+     "files": [
+      "packs/base-sol/ground/earth-canaveral-L2.srg",
+      "packs/base-sol/ground/earth-canaveral-L3.srg",
+      "packs/base-sol/ground/earth-canaveral-L4.srg",
+      "packs/base-sol/ground/earth-canaveral-L5.srg",
+      "packs/base-sol/ground/earth-canaveral-L6.srg",
+      "packs/base-sol/ground/earth-canaveral-L7.srg",
+      "packs/base-sol/ground/earth-canaveral-L8.srg",
+      "packs/base-sol/ground/earth-canaveral-L9.srg"
+     ],
+     "spacing_m": 17,
+     "made_from": "The coast of Florida round Merritt Island (LS1): AWS Terrain Tiles zoom 13 GeoTIFF (Mapzen joerd), 484 tiles over 81.07-80.15 W, 28.13-28.95 N; the land is the US Geological Survey's 3D Elevation Program (Brevard coast laser survey of 2007 and its neighbours, public domain), the sea floor NOAA ETOPO1. Packed by scripts/build-real-detail.py earth packs/base-sol/ground 6371000 9 28.54 -80.61 42000 <tiles> <out> canaveral shore, levels 2 to 9 (76 m). Every place is kept on its own side of sea level when rounded to whole metres.",
+     "sums": [-100873327, -45589977, -5702335, -22429077, 123771, 520022, -6333502, -14903515],
+     "area": {"lat_deg": 28.54, "lon_deg": -80.61, "inner_m": 30000, "outer_m": 42000, "radius_m": 6371000}
+    },
+    {
+     "name": "Starbase and the mouth of the Rio Grande",
+     "files": [
+      "packs/base-sol/ground/earth-starbase-L2.srg",
+      "packs/base-sol/ground/earth-starbase-L3.srg",
+      "packs/base-sol/ground/earth-starbase-L4.srg",
+      "packs/base-sol/ground/earth-starbase-L5.srg",
+      "packs/base-sol/ground/earth-starbase-L6.srg",
+      "packs/base-sol/ground/earth-starbase-L7.srg",
+      "packs/base-sol/ground/earth-starbase-L8.srg",
+      "packs/base-sol/ground/earth-starbase-L9.srg"
+     ],
+     "spacing_m": 17,
+     "made_from": "The coast of Texas round Boca Chica (LS1): AWS Terrain Tiles zoom 13 GeoTIFF (Mapzen joerd), 484 tiles over 97.62-96.69 W, 25.58-26.41 N; the land is the US Geological Survey's 3D Elevation Program (Cameron County laser survey of 2006 and its neighbours, public domain) and NASA SRTM south of the river, the sea floor NOAA ETOPO1. Packed by scripts/build-real-detail.py earth packs/base-sol/ground 6371000 9 25.9966 -97.1562 42000 <tiles> <out> starbase shore, levels 2 to 9 (76 m).",
+     "sums": [36645528, -35733217, 9132387, -12810350, -33631322, -13354926, -8369057, -26084950],
+     "area": {"lat_deg": 25.9966, "lon_deg": -97.1562, "inner_m": 30000, "outer_m": 42000, "radius_m": 6371000}
+    }
+   ]
   },
   "mars": {
    "fill_gain": 0.5,
@@ -71,7 +110,7 @@
     "radius_km": 2439.4,
     "why": "Mercury's smooth plains: ground inside a named planitia smoother than 0.6 of its roughest ground (the 665 m map smooths less than LOLA, and Caloris's ridged floor reads 0.52). Covers 20% of the surface, against about 27% mapped as smooth plains (Denevi et al. 2013), some of them unnamed; Borealis Planitia reads 0.15, the cratered terrain over 1. Mostly 3.7 to 3.9 Ga (Denevi et al. 2013): 800 Myr after Mercury formed. Fudge row L7-plains."
    },
-   "sums": [-61657764, -251280023]
+   "sums": [-90738438, -365267932]
   },
   "moon": {
    "fill_gain": 0.1,
@@ -88,7 +127,99 @@
     "radius_km": 1737.4,
     "why": "The maria: ground inside a named mare, ocean, lake, bay or marsh (a circle of the Gazetteer's diameter) smoother than 0.3 of the Moon's roughest ground (90th percentile of LOLA's block slopes). Covers 17% of the surface, as the maria do (about 16 to 17%, Head 1976; Nelson et al. 2014); Mare Imbrium reads 0.07 and Tranquillitatis 0.10 of the rough slope, the southern highlands 0.68. Erupted mostly 3.1 to 3.8 Ga (Hiesinger et al. 2011): 1000 Myr after the Moon formed. Fudge row L7-plains."
    },
-   "sums": [-197312820, -795234508]
+   "sums": [-98657160, -397615248],
+   "patches": [
+    {
+     "name": "Tranquility Base (Apollo 11)",
+     "files": [
+      "packs/base-sol/ground/moon-tranquility-L2.srg",
+      "packs/base-sol/ground/moon-tranquility-L3.srg",
+      "packs/base-sol/ground/moon-tranquility-L4.srg",
+      "packs/base-sol/ground/moon-tranquility-L5.srg",
+      "packs/base-sol/ground/moon-tranquility-L6.srg",
+      "packs/base-sol/ground/moon-tranquility-L7.srg"
+     ],
+     "spacing_m": 59,
+     "made_from": "USGS Astrogeology Lunar_LRO_LOLAKaguya_DEMmerge_60N60S_512ppd.tif (SLDEM2015: LRO's laser heights merged with Kaguya's stereo pictures, Barker, M. K. et al. 2016, Icarus 273, 346, doi:10.1016/j.icarus.2015.07.039; public domain), packed by scripts/build-real-detail.py moon packs/base-sol/ground 1737400 7 0.67416 23.47314 20000 <map> <out> tranquility, levels 2 to 7 (83 m)",
+     "sums": [-204977603, -241641795, -134313439, -134285187, -397369666, -900481586],
+     "area": {"lat_deg": 0.67416, "lon_deg": 23.47314, "inner_m": 12000, "outer_m": 20000, "radius_m": 1737400}
+    },
+    {
+     "name": "Ocean of Storms (Apollo 12)",
+     "files": [
+      "packs/base-sol/ground/moon-ocean-of-storms-L2.srg",
+      "packs/base-sol/ground/moon-ocean-of-storms-L3.srg",
+      "packs/base-sol/ground/moon-ocean-of-storms-L4.srg",
+      "packs/base-sol/ground/moon-ocean-of-storms-L5.srg",
+      "packs/base-sol/ground/moon-ocean-of-storms-L6.srg",
+      "packs/base-sol/ground/moon-ocean-of-storms-L7.srg"
+     ],
+     "spacing_m": 59,
+     "made_from": "USGS Astrogeology Lunar_LRO_LOLAKaguya_DEMmerge_60N60S_512ppd.tif (SLDEM2015: LRO's laser heights merged with Kaguya's stereo pictures, Barker, M. K. et al. 2016, Icarus 273, 346, doi:10.1016/j.icarus.2015.07.039; public domain), packed by scripts/build-real-detail.py moon packs/base-sol/ground 1737400 7 -3.01281 -23.42157 20000 <map> <out> ocean-of-storms, levels 2 to 7 (83 m)",
+     "sums": [-116184480, -99585553, -90359839, -183448272, -365547271, -851853547],
+     "area": {"lat_deg": -3.01281, "lon_deg": -23.42157, "inner_m": 12000, "outer_m": 20000, "radius_m": 1737400}
+    },
+    {
+     "name": "Fra Mauro (Apollo 14)",
+     "files": [
+      "packs/base-sol/ground/moon-fra-mauro-L2.srg",
+      "packs/base-sol/ground/moon-fra-mauro-L3.srg",
+      "packs/base-sol/ground/moon-fra-mauro-L4.srg",
+      "packs/base-sol/ground/moon-fra-mauro-L5.srg",
+      "packs/base-sol/ground/moon-fra-mauro-L6.srg",
+      "packs/base-sol/ground/moon-fra-mauro-L7.srg"
+     ],
+     "spacing_m": 59,
+     "made_from": "USGS Astrogeology Lunar_LRO_LOLAKaguya_DEMmerge_60N60S_512ppd.tif (SLDEM2015: LRO's laser heights merged with Kaguya's stereo pictures, Barker, M. K. et al. 2016, Icarus 273, 346, doi:10.1016/j.icarus.2015.07.039; public domain), packed by scripts/build-real-detail.py moon packs/base-sol/ground 1737400 7 -3.64589 -17.47194 20000 <map> <out> fra-mauro, levels 2 to 7 (83 m)",
+     "sums": [-89998354, -90124290, -154548831, -154496294, -228223635, -576365708],
+     "area": {"lat_deg": -3.64589, "lon_deg": -17.47194, "inner_m": 12000, "outer_m": 20000, "radius_m": 1737400}
+    },
+    {
+     "name": "Hadley Rille and the Apennine front (Apollo 15)",
+     "files": [
+      "packs/base-sol/ground/moon-hadley-L2.srg",
+      "packs/base-sol/ground/moon-hadley-L3.srg",
+      "packs/base-sol/ground/moon-hadley-L4.srg",
+      "packs/base-sol/ground/moon-hadley-L5.srg",
+      "packs/base-sol/ground/moon-hadley-L6.srg",
+      "packs/base-sol/ground/moon-hadley-L7.srg"
+     ],
+     "spacing_m": 59,
+     "made_from": "USGS Astrogeology Lunar_LRO_LOLAKaguya_DEMmerge_60N60S_512ppd.tif (SLDEM2015: LRO's laser heights merged with Kaguya's stereo pictures, Barker, M. K. et al. 2016, Icarus 273, 346, doi:10.1016/j.icarus.2015.07.039; public domain), packed by scripts/build-real-detail.py moon packs/base-sol/ground 1737400 7 26.13222 3.63386 30000 <map> <out> hadley, levels 2 to 7 (83 m)",
+     "sums": [-142772657, -124077440, -62089947, -187555171, -477343732, -876733908],
+     "area": {"lat_deg": 26.13222, "lon_deg": 3.63386, "inner_m": 20000, "outer_m": 30000, "radius_m": 1737400}
+    },
+    {
+     "name": "Descartes (Apollo 16)",
+     "files": [
+      "packs/base-sol/ground/moon-descartes-L2.srg",
+      "packs/base-sol/ground/moon-descartes-L3.srg",
+      "packs/base-sol/ground/moon-descartes-L4.srg",
+      "packs/base-sol/ground/moon-descartes-L5.srg",
+      "packs/base-sol/ground/moon-descartes-L6.srg",
+      "packs/base-sol/ground/moon-descartes-L7.srg"
+     ],
+     "spacing_m": 59,
+     "made_from": "USGS Astrogeology Lunar_LRO_LOLAKaguya_DEMmerge_60N60S_512ppd.tif (SLDEM2015: LRO's laser heights merged with Kaguya's stereo pictures, Barker, M. K. et al. 2016, Icarus 273, 346, doi:10.1016/j.icarus.2015.07.039; public domain), packed by scripts/build-real-detail.py moon packs/base-sol/ground 1737400 7 -8.97341 15.49859 20000 <map> <out> descartes, levels 2 to 7 (83 m)",
+     "sums": [22835598, 9732702, 33333301, 23755072, 94692752, 118791289],
+     "area": {"lat_deg": -8.97341, "lon_deg": 15.49859, "inner_m": 12000, "outer_m": 20000, "radius_m": 1737400}
+    },
+    {
+     "name": "Taurus-Littrow (Apollo 17)",
+     "files": [
+      "packs/base-sol/ground/moon-taurus-littrow-L2.srg",
+      "packs/base-sol/ground/moon-taurus-littrow-L3.srg",
+      "packs/base-sol/ground/moon-taurus-littrow-L4.srg",
+      "packs/base-sol/ground/moon-taurus-littrow-L5.srg",
+      "packs/base-sol/ground/moon-taurus-littrow-L6.srg",
+      "packs/base-sol/ground/moon-taurus-littrow-L7.srg"
+     ],
+     "spacing_m": 59,
+     "made_from": "USGS Astrogeology Lunar_LRO_LOLAKaguya_DEMmerge_60N60S_512ppd.tif (SLDEM2015: LRO's laser heights merged with Kaguya's stereo pictures, Barker, M. K. et al. 2016, Icarus 273, 346, doi:10.1016/j.icarus.2015.07.039; public domain), packed by scripts/build-real-detail.py moon packs/base-sol/ground 1737400 7 20.1908 30.77168 30000 <map> <out> taurus-littrow, levels 2 to 7 (83 m)",
+     "sums": [-191780860, -266890884, -217732724, -473308481, -693414581, -1859292770],
+     "area": {"lat_deg": 20.1908, "lon_deg": 30.77168, "inner_m": 20000, "outer_m": 30000, "radius_m": 1737400}
+    }
+   ]
   },
   "venus": {
    "source": "venus-magellan-4641m",

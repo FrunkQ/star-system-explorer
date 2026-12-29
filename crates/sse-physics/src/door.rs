@@ -89,8 +89,10 @@ fn build_floor() -> Vec<PackManifest> {
 /// Resolve a stack over the declared floor ([`sse_pack::resolve_over`]): a
 /// requirement no lower pack meets is met by a built-in floor pack, so a
 /// pack may require a built-in catalogue (the Solar System for the history
-/// of spaceflight) without it being loaded. The one resolve the kernel's
-/// `load_stack` and `sse pack-info` use.
+/// of spaceflight) without it being loaded. The built-in data sheet counts as
+/// beneath every stack here too, since a stack without one reads that one
+/// (`sse_reference::refs::sheet_of`); a flow's Look up still wants it loaded.
+/// The one resolve the kernel's `load_stack` and `sse pack-info` use.
 ///
 /// # Errors
 /// Every problem with the stack, as [`sse_pack::resolve`] finds them.
@@ -98,7 +100,32 @@ pub fn resolve_on_floor(
     stack: &[PackManifest],
     kernel_version: &str,
 ) -> Result<sse_pack::ResolvedStack, Vec<sse_pack::StackIssue>> {
-    sse_pack::resolve_over(stack, kernel_version, floor())
+    let sheet_asked = stack
+        .iter()
+        .any(|p| p.requires.iter().any(|r| r.id == SHEET_PACK))
+        && !stack.iter().any(|p| p.id == SHEET_PACK);
+    if !sheet_asked {
+        return sse_pack::resolve_over(stack, kernel_version, floor());
+    }
+    let mut under = floor().to_vec();
+    under.push(bare_sheet().clone());
+    sse_pack::resolve_over(stack, kernel_version, &under)
+}
+
+const SHEET_PACK: &str = "sse.base-reference";
+
+/// The built-in data sheet's pack by name and version only. Read once, and
+/// only when a pack requires it and the stack has none.
+fn bare_sheet() -> &'static PackManifest {
+    static S: OnceLock<PackManifest> = OnceLock::new();
+    S.get_or_init(|| {
+        let mut p = PackManifest::from_json(sse_reference::base_pack())
+            .unwrap_or_else(|e| panic!("the built-in data sheet reads: {e}"));
+        p.provides = sse_pack::Provides::default();
+        p.replaces.clear();
+        p.requires.clear();
+        p
+    })
 }
 
 /// The settings stack for loaded packs: the floor's blocks, then the loaded

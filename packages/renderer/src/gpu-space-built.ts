@@ -9,18 +9,23 @@ import { BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, 
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { WebGPURenderer } from "three/webgpu";
 import { lights, positionWorld, uniform } from "three/tsl";
+import { CALM, type FacePose } from "./faces/face-look.ts";
+import { hullFace, type HullFace } from "./faces/gpu-face.ts";
 import { partShapes, type ShapePiece } from "./builder-shapes.ts";
 import { lampGlares, type LampGlares } from "./lamp-glare.ts";
 import { dressFor, wornBy, type Coat, type Dress } from "./dress.ts";
 import { Library } from "./materials/library.ts";
+import type { Material } from "./materials/material.ts";
 import { sidesFor } from "./ship-mesh.ts";
 import { materialMaker, type MaterialMaker, surround, type Surround } from "./materials/gpu-material.ts";
 import { filledBy, shadowFit, type Filled } from "./shadow-fit.ts";
 import { tentShadow } from "./shadow-soft.ts";
-import { burners, burning, litMost } from "./drive-light.ts";
+import { burners, burning, litMost, luminance } from "./drive-light.ts";
 import { BURNS_NEAR, burnLamps, driveLight, type BurnLamps, type DriveLight } from "./gpu-drive-light.ts";
-import { heatSkin, type BuiltHeat } from "./gpu-space-heat.ts";
+import { heatSkin, soaksOf, wearHeat, type BuiltHeat } from "./gpu-space-heat.ts";
 import { formOf } from "./part-form.ts";
+import { breakupCloud, type BreakupCloud } from "./gpu-breakup.ts";
+import type { BrokenDrawn } from "./space-broken.ts";
 import { drawnShares, type SpaceLight, type SpaceModel } from "./space-built.ts";
 import { lampCandela, lampRgb } from "./lights.ts";
 import { beatAt, type ShipLamp } from "./running-lights.ts";
@@ -46,10 +51,14 @@ export interface GpuBuilt {
   sun: V3;
   /** The way to its world. */
   down: V3;
+  /** Its face's expression now, and where it looks (absent: where the expression does); one with a face and none given is calm. */
+  face?: { pose: FacePose; look?: readonly [number, number] } | undefined;
   /** The moment its lamps are drawn at, seconds; null: all lit, steadily. */
   t_s: number | null;
   /** How long the picture has run, seconds: what its turning sections go round by. */
   turned_s: number;
+  /** Broken up (DS1): where each of its pieces is, the debris and the flash. Its `model` is then a `brokenModel`. */
+  broken?: BrokenDrawn | undefined;
   /** On one line with another (AT2): alike for both, so they are drawn at one scale. */
   tie?: string | undefined;
   /** The line it hangs on, from its own door to the other's, metres from its middle in its own build's frame. */
@@ -107,7 +116,10 @@ interface Held {
   line: Mesh | null;
   lineOf: () => Mesh;
   worn: Dress;
+  face: HullFace | null;
   filled: Filled;
+  /** Its debris, ice and flash, while it is broken up. */
+  cloud: BreakupCloud | null;
 }
 
 export interface SpaceBuilt {
@@ -150,6 +162,12 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     const heat = by_heat ? heatSkin(by_heat.grey) : null;
     const burns = burnLamps(BURNS_NEAR[backend]);
     const own = lights([star, world, ...glow.map((x) => x.light), ...burns.lights]);
+    const skins = new Map((model.skins ?? []).map((x) => [x.key, x]));
+    const soaks = (m: Material) => {
+      const x = maker.library.resolve(m);
+      return soaksOf(x.colour, x.metallic);
+    };
+    const spine = () => soaks(wornBy(maker, model.skin, { finish: "spine" }, undefined).m);
     const worn = dressFor(maker, { name: model.name, placed: model.placed, livery: model.livery });
     // One mesh to a material: a big works is hundreds of parts in a dozen paints.
     const by = new Map<string, { of: Pick<ShapePiece, "finish" | "material" | "colour">; paint: string | undefined; section?: number | undefined; coat: Coat | null; geoms: BufferGeometry[] }>();
@@ -161,6 +179,10 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         const plain = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
         for (const name of Object.keys(plain.attributes)) if (name !== "position" && name !== "normal" && name !== "uv") plain.deleteAttribute(name);
         const coat = p.material ? null : worn.coat(plain, p.finish, paint);
+        if (heat) {
+          const tint = plain.attributes.tint;
+          wearHeat(plain, coat && tint ? (i) => soaksOf([tint.getX(i), tint.getY(i), tint.getZ(i)], maker.library.resolve(coat.m).metallic) : soaks(wornBy(maker, model.skin, p, paint).m), skins.get(q.key));
+        }
         const stood = moved.get(q.key);
         if (stood) plain.applyMatrix4(stood);
         // A livery's colours are in the geometry, so all it covers is one mesh.
@@ -179,7 +201,9 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       rod.applyMatrix4(new Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), b.sub(a).divideScalar(long)), new Vector3(1, 1, 1)));
       const had = by.get("spine|||") ?? { of: { finish: "spine" as const }, paint: undefined, coat: null, geoms: [] };
       by.set("spine|||", had);
-      had.geoms.push(rod.toNonIndexed());
+      const one = rod.toNonIndexed();
+      if (heat) wearHeat(one, spine());
+      had.geoms.push(one);
       rod.dispose();
     }
     const geoms: BufferGeometry[] = [];
@@ -209,12 +233,16 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       mesh.receiveShadow = true;
       groupOf(section).add(mesh);
     }
+    // Infrared sees how warm a hull is, not what is painted on it.
+    const face = model.face && !heat ? hullFace(model.placed, model.face, geoms.map((x) => x.attributes.position!.array), STAR_LIGHT / Math.PI, moved) : null;
+    for (const { mesh } of face?.sheets ?? []) (mesh.material.lightsNode = own), g.add(mesh);
     const lamps = lampGlares();
     lamps.set(model.lamps);
     // Made when it is first on one, in the bare metal the cables of a ship are.
     const lineOf = () => {
       const rod = new CylinderGeometry(1, 1, 1, 8, 1, true);
       geoms.push(rod);
+      if (heat) wearHeat(rod, spine());
       const m = heat?.material ?? maker.make(wornBy(maker, model.skin, { finish: "spine" }, undefined).m, { side: "double" }).material;
       m.lightsNode = own;
       const mesh = new Mesh(rod, m);
@@ -223,7 +251,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       g.add(mesh);
       return mesh;
     };
-    return { key, group: g, maker, star, world, round, per_m, lamps, glow, drive, heat, burns, geoms, worn, filled: filledBy(model.boxes, model.radius_m), sections, line: null, lineOf };
+    return { key, group: g, maker, star, world, round, per_m, lamps, glow, drive, heat, burns, geoms, worn, face, filled: filledBy(model.boxes, model.radius_m), sections, line: null, lineOf, cloud: null };
   }
   const drop = (h: Held) => {
     h.maker.dispose();
@@ -231,8 +259,10 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     h.lamps.dispose();
     h.drive.dispose();
     h.heat?.material.dispose();
+    h.cloud?.dispose();
     h.star.dispose();
     for (const x of h.geoms) x.dispose();
+    h.face?.dispose();
   };
   const [at, turn, size, s, from] = [new Vector3(), new Quaternion(), new Vector3(), new Vector3(), new Vector3()];
   const [basis, stand, lamp] = [new Matrix4(), new Matrix4(), new Matrix4()];
@@ -249,7 +279,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         const r = t.model.radius_m * t.per_m;
         const d = Math.hypot(...t.rel);
         // Under a pixel or two across it is its mark, and its shapes would only shimmer; its engines still show while they burn.
-        const small = ((2 * r) / d) * px_per_rad < 1.5;
+        const small = ((2 * Math.max(r, (t.broken?.reach_m ?? 0) * t.per_m)) / d) * px_per_rad < 1.5;
         if (!(d > 0) || (small && !(t.burn! > 0 && t.model.jets?.length))) continue;
         const k = shares[i] ?? null;
         if (k === null) continue;
@@ -257,7 +287,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         const key = `${t.model.key}|${t.heat?.star_k ?? ""}|${t.heat?.grey ? "grey" : ""}`;
         if (h && h.key !== key) (drop(h), (h = undefined));
         if (!h) held.set(t.id, (h = make(t.model, key, t.heat ?? null)));
-        if (t.heat) h.heat?.set(t.heat);
+        if (t.heat) h.heat?.set(t.heat, t.burn ?? 0);
         // One lux, or one watt a square metre, in the picture's light.
         const unit = t.heat ? (t.heat.full_w_m2 > 0 ? STAR_LIGHT / t.heat.full_w_m2 : 0) : t.lux > 0 ? STAR_LIGHT / t.lux : 0;
         const per = t.per_m * k;
@@ -273,7 +303,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         h.group.matrixWorldNeedsUpdate = true;
         h.per_m.value = per;
         const pose = t.model.pose;
-        const round = pose?.sections.length ? sectionTurns(pose, (x) => steadyTurns(x, t.turned_s)) : [];
+        const round = t.broken ? t.broken.pieces : pose?.sections.length ? sectionTurns(pose, (x) => steadyTurns(x, t.turned_s)) : [];
         for (const [n, x] of h.sections) if (round[n]) x.matrix.copy(round[n]!), (x.matrixWorldNeedsUpdate = true);
         if (t.line) {
           h.line ??= h.lineOf();
@@ -303,9 +333,12 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         h.world.position.set(...t.down);
         h.world.updateMatrixWorld();
         const w = t.light.world;
-        const top = Math.max(...w);
+        // By its heat the star is red and a world's own heat blue (gpu-space-heat.ts).
+        const by: V3 = t.heat ? [luminance(w), 0, t.heat.world] : w;
+        const top = Math.max(...by);
+        h.star.color.setRGB(1, t.heat ? 0 : 1, t.heat ? 0 : 1);
         h.world.intensity = STAR_LIGHT * top;
-        if (top > 0) h.world.color.setRGB(w[0] / top, w[1] / top, w[2] / top);
+        if (top > 0) h.world.color.setRGB(by[0] / top, by[1] / top, by[2] / top);
         // Its world as bright metal shows it: a disc as wide as it is from here, and as bright as lights the craft as it does.
         const wide = world ? Math.min(1, world.radius / Math.max(1e-30, Math.hypot(...world.rel.map((v, i) => v - t.rel[i]!)))) : 0;
         h.round.cos.value = wide > 0 ? Math.sqrt(1 - wide * wide) : 2;
@@ -319,6 +352,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
           g.light.updateMatrixWorld();
           g.cd.value = !t.heat && t.lux > 0 && beatAt(g.l, t.t_s).on ? (STAR_LIGHT * lampCandela(g.l)) / t.lux : 0;
         }
+        h.face?.set(t.face?.pose ?? CALM, t.face?.look);
         h.lamps.beat(t.t_s);
         h.lamps.place(camera, (key) => {
           const [c, m] = [round[pose?.turnsWith.get(key) ?? -1], pose?.moved.get(key)];
@@ -334,6 +368,11 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         // Its lamps are cold lights, and give next to none of this.
         h.lamps.group.visible = !small && !t.heat;
         group.add(h.group, h.lamps.group, h.drive.group);
+        if (t.broken) {
+          h.cloud ??= breakupCloud(t.broken);
+          h.cloud.set(t.broken, stand, camera, px_per_rad, t.light.star, t.sun as V3);
+          group.add(h.cloud.group);
+        }
         drawn++;
       }
       renderer.shadowMap.enabled = drawn > 0 || renderer.shadowMap.enabled;

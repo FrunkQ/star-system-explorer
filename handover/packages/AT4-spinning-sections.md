@@ -47,3 +47,30 @@ Apollo and its lunar module (spaceflight parts pack) join nose to nose and are d
 A craft coming in and a pair on a line were worked out from the date as a double, which steps 64 s at a time at a universe's age, so they moved in jumps there. Both now count seconds from their own start (`crates/sse-nav/src/pair.rs`, `crates/sse-trigger/src/stand.rs`), with a test at that age. Two lines of `tests/golden/areas/compound.jsonl` moved on purpose: a craft on its way in, by less than a hundredth of a millimetre, the rounding the old way made even at the campaign's young date there.
 
 The record rounded a line's dates too: a number that reaches a fact by way of JSON is a double. `line_fact` in `crates/sse-kernel/src/flights.rs` puts them in as whole seconds, with a test at a universe's age (found by the ship-destroying thread). `tests/golden/time.json` moved on purpose: only its manifest, the fingerprint of the physics blocks in force, since the joined ship work adds blocks.
+
+## After the merge: three red tests on the PC's graphics card (28 Dec 2026)
+
+`cluster`, `foam` and `travelogue-play` failed twice each on the merged head. None came from ships.
+
+- **Neighbours without their faces.** Discs became more compact with AM2 (PR 1404), so the neighbourhood's widest fell
+  just under the size that gets a picture. The Readable factor there is 30 (was 20), and the chip says so.
+- **Memory a sliver at a time.** The kernel's allocator asked the browser for 64 KiB at a time, about 4 ms an ask. The
+  galaxies nearby keep 250 MiB: 4,000 asks. It now asks for 16 MiB or an eighth of what is in use
+  (`crates/sse-wasm/src/room.rs`). That sum goes from 22 s to 15 s alone in Node; every sum that keeps much gains.
+- **Dust binned too finely.** A galaxy whose thin gas lies far out has a few clouds wider than a hundred of the bins they
+  were sorted into. Each cloud now goes in a grid as wide as its reach (`dustOf`, `galaxy-light.ts`). Every galaxy tried
+  (18) is drawn the same to the last bit; three layings took 43 s of the page's time in the browser before.
+
+Getting the Grand Zoom ready from the cosmic web, on a cloud machine with no graphics card: 234 s before, 183 s after,
+about 80 s of it kernel sums. Before AM2 the same galaxy sum was already 19 s, so there is more to win in the galaxies'
+own history. PR 1423 speeds up the web's share.
+
+## Let go between the stars (28 Dec 2026, with VS1 in)
+
+`release_construct` on a carrier between the stars used to copy its whole leg, so the craft let go braked and arrived with
+it. It now drifts on: an `Adrift` piece from the carrier's place, at the speed it had then and its own push
+(`between_stars`, `on_release` in `flights.rs`). From there it can be given burns of its own (YD16). The carrier's flight is
+not touched. Faster than light, or on a leg with no places, it goes along as before, and a note says so.
+
+Not seen on screen yet. The few metres between two craft are lost in a place told in parsecs, so a close view of them
+parting there needs the picture to keep that offset itself.

@@ -662,8 +662,6 @@
   type Weather = { on: boolean; loading: boolean; error: string | null; day: number | null; show(): Promise<void>; hide(): void };
   let wxKey = "";
   let wxData: DayWeather | null = null;
-  /** The date it was read for: what a postcard keeps, to draw the same weather again. */
-  let wxAt: ShownWeather | null = null;
   const weather: Weather = $state({
     on: false,
     loading: false,
@@ -684,7 +682,8 @@
       if (key !== `${scene.system}|${subject?.address}`) return;
       if (typeof got === "string") return void (weather.error = got);
       wxData = got;
-      wxAt = at;
+      // The date it was read for: what a postcard keeps, to draw the same weather again.
+      ws.weatherOn = at;
       wxKey = key;
       weather.day = day;
       weather.on = true;
@@ -692,12 +691,15 @@
     },
     hide() {
       wxData = null;
+      ws.weatherOn = null;
       wxKey = "";
       weather.on = false;
       weather.day = null;
       run?.setWeather(null);
     },
   });
+  // Nothing draws it once this view has gone.
+  $effect(() => () => void (ws.weatherOn = null));
   $effect(() => {
     const key = `${scene.system}|${subject?.address}`;
     if (untrack(() => wxKey) && key !== untrack(() => wxKey)) untrack(() => weather.hide());
@@ -834,17 +836,15 @@
   let shotNote = $state<string | null>(null);
   // PC3, and since 30 Nov part of Take a postcard: a bookmark here with its camera and the date fixed, kept
   // with the campaign's bookmarks (one store); its stamp is kept on this device.
-  let lastShot = $state<{ canvas: HTMLCanvasElement; address: string; weather?: ShownWeather } | null>(null);
+  let lastShot = $state<{ canvas: HTMLCanvasElement; address: string } | null>(null);
   let keptAsPostcard = $state<string | null>(null);
   function keepAsPostcard() {
     const shot = lastShot;
-    if (!shot || !ws.markHere || !ws.camera) return;
+    if (!shot || !ws.postcardHere || !ws.camera) return;
     const s = stampOf(shot.canvas, STAMP_SIDE);
     // The stamp rides on the card, so it is saved with the campaign (FC1b); the device copy is a quick cache.
-    const mark = fixDate(ws.markHere(), ws.now_yr);
-    // The weather on the globe goes with the card by its date, so the front is drawn with it again.
-    const { weather: _was, ...look } = mark.view ?? ws.view ?? DEFAULT_VIEW;
-    const b = { ...mark, view: { ...look, ...(shot.weather ? { weather: shot.weather } : {}) }, ...(s && isStamp(s) ? { stamp: s } : {}) };
+    // The weather on the globe goes with the card by its date (`weatherOn`), so the front is drawn with it again.
+    const b = { ...ws.postcardHere(), ...(s && isStamp(s) ? { stamp: s } : {}) };
     ws.bookmarks = addCard(ws.bookmarks ?? [], b);
     if (s) keepStamp(b.scope, b.id, s);
     keptAsPostcard = `Kept as the postcard "${b.name}". Postcards are on the rail under Look.`;
@@ -888,7 +888,6 @@
       const o = runOpts;
       const worn = weather.on ? wxData : null;
       const ready = (g: Globe, c: string, x: number) => run?.preparedFor(g, c, x) ?? null;
-      const wornAt = worn ? wxAt : null;
       const shot = await photograph({ registry: o.registry, library: o.library, recipe: o.recipe, knobs: o.knobs, globe, air: worn ? airOver(worn, o.air ?? null) : o.air, aurora: o.aurora, exposure_scale: o.exposure_scale, label: s.label, lon, lat, size: stillSide(), frames: 16, prepared: worn ? wearing(worn, ready) : ready, onProgress: (d, n) => (shooting = `Refining ${d} of ${n}…`) });
       const png = await new Promise<Blob>((res, rej) => shot.canvas.toBlob((b) => (b ? res(b) : rej(new Error("the browser would not encode the picture"))), "image/png"));
       const now = new Date();
@@ -896,7 +895,7 @@
       const item: MediaItem = { id: `${s.address}@${now.getTime()}`, title: `${s.label} ${stamp(now)}`, subject: s.address, caption, created: now.toISOString(), png, width: shot.canvas.width, height: shot.canvas.height };
       const where = await keepPhoto(item);
       photos = [{ item, url: URL.createObjectURL(png) }, ...photos];
-      lastShot = { canvas: shot.canvas, address: s.address, ...(wornAt ? { weather: wornAt } : {}) };
+      lastShot = { canvas: shot.canvas, address: s.address };
       keptAsPostcard = null;
       shotNote = `${caption} ${where === "device" ? "Kept on this device." : "This browser will not keep it after the page closes: save it."}`;
       // A postcard is the one carrier of a picture and where, when and how it was taken (Alex, 30 Nov 2026: "A

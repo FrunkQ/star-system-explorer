@@ -569,6 +569,7 @@ NOT_MATTER = [
      r"strength_u|strength_m_s)$", "a weather model setting"),
     ("packs/base-weather/", r"/impact/density_kg_m3$", "an assumed impactor, a model setting"),
     ("packs/base-ships/", r"/scoop/skim_density_kg_m3$", "the air a scoop skims, a designer setting"),
+    ("packs/base-ships/", r"/breakup/(breaking_factor|boiled_share|boil_j_kg)$", "how a ship breaks up for play (DS1), in the fudge register"),
     ("packs/base-ships/", r"/built_materials/[^/]+/layers/\d+/strength$", "how strongly a texture layer shows in a look (YD9), presentation only"),
 ]
 

@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| LP3-fire. `flameAt`, `flameBright`, `BIG_FLAME_K`, `BIG_FLOW` in `packages/renderer/src/launch-fire.ts`; colours in `gpu-launch.ts` | A big engine's sooty flame shines as a solid thing at 1,950 K, a hydrogen one as a lander's does; how far down it glows, how thick it is and how it reddens to its edge are picture values. Its width is the kernel's | What burns on in the air beside a jet, and the soot in it, have no sums yet | Afterburning with the air it draws in, the soot it makes, and that soot's own light | stand-in |

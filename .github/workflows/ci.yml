@@ -217,6 +217,8 @@ jobs:
       - run: node tests/ui/computer.e2e.mjs --screens ui-screens
       - run: node tests/ui/by-hand.e2e.mjs --screens ui-screens/by-hand
       - run: node tests/ui/ground-built.e2e.mjs --screens ui-screens/ground-built
+      # What the table is sent of a thing the game master keeps to themselves, read off the wire.
+      - run: node tests/ui/placed-secret.e2e.mjs --screens ui-screens/placed-secret
       - run: node tests/ui/base-maker.e2e.mjs --screens ui-screens/base-maker
       - run: node tests/ui/base-afloat.e2e.mjs --screens ui-screens/base-afloat
       - run: node tests/ui/base-yard.e2e.mjs --screens ui-screens/base-yard
@@ -227,6 +229,7 @@ jobs:
       - run: node tests/ui/whatif.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/agents.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/orac.e2e.mjs chromium firefox --screens ui-screens
+      - run: node tests/ui/orac-ship.e2e.mjs chromium --screens ui-screens
       - run: node tests/ui/minerva.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/light.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/make.e2e.mjs chromium firefox --screens ui-screens
@@ -263,6 +266,8 @@ jobs:
       - run: node tests/ui/saves.e2e.mjs chromium firefox
       - run: node tests/ui/campaign-file.e2e.mjs
       - run: node tests/ui/fresh.e2e.mjs chromium firefox --screens ui-screens
+      # A page left open across a deploy: says so, keeps the campaign, reloads only when pressed.
+      - run: node tests/ui/site-update.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/biosphere.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/time.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/desk-memory.e2e.mjs chromium firefox --screens ui-screens
@@ -300,6 +305,10 @@ jobs:
       - run: node tests/ui/attach-ships.e2e.mjs --screens ui-screens/attach-ships
       # Megastructures (MG1): put at a world by hand, worked out, drawn, set to a chain and taken back.
       - run: node tests/ui/megastructures.e2e.mjs --screens ui-screens/megastructures
+      # The players see those ships in their own 3D view (P3D1), as they know them.
+      - run: node tests/ui/players-ships.e2e.mjs --screens ui-screens/players-ships
+      # The game master destroys a ship (DS1): a count stopped, one run out, undone, and a hull giving way.
+      - run: node tests/ui/destroy-ship.e2e.mjs --screens ui-screens/destroy-ship
       # The star chooser (PR 615): pick a star for a new system.
       - run: node tests/ui/star-chooser.e2e.mjs --screens ui-screens/star-chooser
       # Guided walks (GW1): a walk plays on the real app, caption beside the control, pointer, your turn, desktop and phone.
@@ -328,13 +337,13 @@ jobs:
       matrix:
         include:
           - group: 1
-            tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d groundworks known-replay known
+            tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d groundworks hollows known-replay known takeoff
             expected: ""
           - group: 2
             tests: bug-hunt for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through
             expected: "object-menu|Build object selector and menus;view-controls|Build galaxy charts and histories"
           - group: 3
-            tests: route sector start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window
+            tests: route sector ships-with-faces starship-to-mars start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window
             expected: ""
     env: { SSE_TRUE: "off" }
     steps:

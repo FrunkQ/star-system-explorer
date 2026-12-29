@@ -2,6 +2,7 @@
 
 use crate::protocol::args;
 use crate::*;
+use sse_record::groundworks::{groundworks_at, MadeFor};
 
 impl Kernel {
     pub(crate) fn add_note(
@@ -498,7 +499,12 @@ impl Kernel {
         let u = self.universe()?;
         let place = in_universe(&u.root, &place)?;
         let at = UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
-        let live = sse_record::holdings::holdings_at(u.record.events(), &layer, at);
+        let mut live = sse_record::holdings::holdings_at(u.record.events(), &layer, at);
+        if let Some(who) = audience.as_deref() {
+            let secret = self.kept_from(who, at_s, live.iter().map(|h| &h.place))?;
+            live.retain(|h| !secret.contains(&h.place));
+        }
+        let u = self.universe()?;
         let view = sse_record::holdings::View {
             audience: audience.unwrap_or_else(|| "gm".into()),
             according_to,
@@ -627,10 +633,12 @@ impl Kernel {
         } else {
             sse_record::links::links_at(u.record.events(), at, &audience)
         };
+        let secret = self.kept_from(&audience, at_s, all.iter().flat_map(|l| [&l.a, &l.b]))?;
         Ok(Response::LinksListed {
             links: all
                 .iter()
                 .filter(|l| bounds.contains(&l.a) || bounds.contains(&l.b))
+                .filter(|l| !secret.contains(&l.a) && !secret.contains(&l.b))
                 .map(voyage::link_json)
                 .collect(),
         })
@@ -867,9 +875,11 @@ impl Kernel {
         } else {
             sse_record::lights::lights_at(u.record.events(), at, &bounds, &audience)
         };
+        let secret = self.kept_from(&audience, at_s, all.iter().map(|l| &l.parent))?;
         Ok(Response::LightsListed {
             lights: all
                 .iter()
+                .filter(|l| !secret.contains(&l.parent))
                 .filter_map(|l| serde_json::to_value(l).ok())
                 .collect(),
         })
@@ -884,6 +894,7 @@ impl Kernel {
             name,
             made_by,
             kind,
+            made_for,
             natural,
             writer,
             reason,
@@ -895,6 +906,11 @@ impl Kernel {
         let u = self.universe()?;
         let world = in_universe(&u.root, &world)?;
         let withdraw = withdraw.unwrap_or(false);
+        let made_for = match made_for.0 {
+            None => MadeFor::Kept,
+            Some(None) => MadeFor::Nothing,
+            Some(Some(x)) => MadeFor::Thing(in_universe(&u.root, &x)?),
+        };
         let shape = match shape {
             Some(v) => serde_json::from_value(v)
                 .map_err(|e| err("bad_groundwork", format!("shape: {e}")))?,
@@ -905,6 +921,10 @@ impl Kernel {
                 change: sse_record::groundworks::Change::ByM(0.0),
                 only: None,
                 freeboard_m: None,
+                spots: false,
+                sweeps: None,
+                under: None,
+                ruts_m: None,
             },
             None => return Err(err("bad_groundwork", "give a shape, or withdraw")),
         };
@@ -916,6 +936,7 @@ impl Kernel {
             name: name.unwrap_or_default(),
             made_by: made_by.unwrap_or_default(),
             kind: kind.unwrap_or_default(),
+            made_for,
             natural,
             writer: writer.clone(),
             reason,
@@ -944,11 +965,12 @@ impl Kernel {
             audience,
         }: args::GroundworksOn,
     ) -> Result<Response, Response> {
-        let u = self.universe()?;
-        let world = in_universe(&u.root, &world)?;
+        let world = in_universe(&self.universe()?.root, &world)?;
         let at = UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
         let audience = audience.unwrap_or_else(|| "gm".into());
-        let all = sse_record::groundworks::groundworks_at(u.record.events(), at, &world, &audience);
+        let hidden = self.works_kept_from(&audience, &world, at_s)?;
+        let u = self.universe()?;
+        let all = groundworks_at(u.record.events(), at, &world, &audience, &hidden);
         Ok(Response::GroundworksListed {
             groundworks: all
                 .iter()

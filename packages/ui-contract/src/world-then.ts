@@ -6,6 +6,7 @@
 import { constant } from "./sheet.ts";
 import { fmtAge } from "./fate.ts";
 import { say, sayNumber } from "./figures.ts";
+import type { LightLeft } from "./light.ts";
 import type { DateUnder } from "./living.ts";
 import type { SystemScene } from "./scene.ts";
 
@@ -32,6 +33,8 @@ export interface WorldFate {
 /** The star as a world sees it now: what `worldAtDate` moves. */
 export interface UnderStar {
   star_k: number;
+  /** What the star's own air lets out of its glow, where that is not all of it. */
+  star_left?: LightLeft;
   /** The star's angular size as its radius over its distance (the sine of the angle its disc's edge stands at). */
   sun_radius: number;
   host_lsun?: number;
@@ -39,7 +42,7 @@ export interface UnderStar {
 }
 
 /** The same at a date, with what is left of the world's sea and air. */
-export interface WorldAtDate extends Required<UnderStar>, Pick<WorldFate, "seas_lost_myr" | "seas_dry_myr" | "steam_lost_myr" | "air_lost_myr" | "gone"> {
+export interface WorldAtDate extends Required<Omit<UnderStar, "star_left">>, Pick<UnderStar, "star_left">, Pick<WorldFate, "seas_lost_myr" | "seas_dry_myr" | "steam_lost_myr" | "air_lost_myr" | "gone"> {
   age_myr: number;
   phase: string;
   /** The star's light on the world then over now. */
@@ -72,6 +75,7 @@ export function worldAtDate(scene: Pick<SystemScene, "star_then" | "worlds_then"
     age_myr: s.age_myr,
     phase: s.phase,
     star_k: s.teff_k,
+    ...(s.light_left ? { star_left: s.light_left } : {}),
     sun_radius: Math.min(0.999, (s.radius_sun * constant("R_sun")) / orbit_m),
     host_lsun: s.luminosity_sun,
     orbit_m,
@@ -98,9 +102,9 @@ const seen = (share: number) => (share <= 0 ? 0 : Math.max(0.001, Math.round(sha
 
 /**
  * The sea to the fineness somebody on its shore could see: a thousandth of an ocean is metres of depth, which left a
- * beach in one jump; a hundred-thousandth is a few centimetres.
+ * beach in one jump; a millionth is a few millimetres, so a film of its going moves on with every picture.
  */
-const seenAshore = (share: number) => (share <= 0 ? 0 : Math.max(1e-5, Math.round(share * 1e5) / 1e5));
+const seenAshore = (share: number) => (share <= 0 ? 0 : Math.max(1e-6, Math.round(share * 1e6) / 1e6));
 
 /** And its steam, to two figures. */
 const seenPa = (pa: number) => {

@@ -118,24 +118,14 @@ impl WorldDate {
 
     /// How hot steam makes the ground, K. Over a sea, no cooler than the sea
     /// boils under that much steam. With the sea gone, the fit through steam
-    /// atmospheres (`sse.climate.steam_ground_temperature`), which starts at
-    /// 2.7 bar; below that the steam's share fades out with its weight.
+    /// atmospheres ([`sse_air::steam_ground_k`]).
     fn under_steam(&self, c: &Conditions) -> f64 {
-        const FIT_FROM_PA: f64 = 2.7e5;
         if self.sea_left > 0.0 {
             return sse_physics::sheet_with("substances")
                 .boiling_k("h2o", self.steam_pa)
                 .map_or(0.0, |l| l.0);
         }
-        let s_sun = sse_physics::constant_or_shipped("S_sun").unwrap_or(f64::INFINITY);
-        let light = (c.flux_w_m2 / s_sun).clamp(1.0, 30.0);
-        let hot = sse_physics::run(
-            "sse.climate.steam_ground_temperature",
-            &[self.steam_pa.max(FIT_FROM_PA), c.gravity_m_s2, light],
-        )
-        .map_or(0.0, |v| v[0]);
-        let share = (self.steam_pa / FIT_FROM_PA).min(1.0);
-        c.t_surface_k + (hot - c.t_surface_k) * share
+        sse_air::steam_ground_k(c.t_surface_k, self.steam_pa, c.gravity_m_s2, c.flux_w_m2)
     }
 
     /// All that lies on the ground then, steam and air, bar.

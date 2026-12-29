@@ -5,7 +5,8 @@
 // streak is drawn is the shader's.
 import type { FlashAsk, PlaceWeather } from "../../ui-contract/src/index.ts";
 import { meanG, skyOnGround, sunThrough, type GroundAir } from "./ground-air.ts";
-import { patchMean, type CloudPatch, type Shower } from "./ground-cloud-patch.ts";
+import type { CloudDecks } from "./cloud-cover.ts";
+import { patchMean, type CloudPatch, type Shower, type SiteCloud } from "./ground-cloud-patch.ts";
 
 /** The cloud over the site as one deck: heights in the site's frame, metres. */
 export interface CloudDeck {
@@ -56,9 +57,21 @@ export const underDeck = (d: CloudDeck | null): number => (d ? 1 - d.cover * (1 
  * a wet place can stand in one of its gaps. Only where most of the cell is under cloud, and with that cloud's own share
  * and depth: a dry place's trace of rain comes from little cloud and fills no gap.
  */
-export function showerOver(p: PlaceWeather | null): Shower | null {
+function showerOver(p: PlaceWeather | null): Shower | null {
   const w = groundWeather(p, 0);
   return w?.falls && w.deck && w.deck.cover >= UNDER_CLOUD ? { cover: w.deck.cover, depth: w.deck.optical_depth } : null;
+}
+
+/** The site's own cloud for the orbit view's table: its share and depth in each deck, told apart by their tops, and what it rains from. */
+export function siteCloud(p: PlaceWeather | null, decks: Pick<CloudDecks, "heights">): SiteCloud | null {
+  if (!p) return null;
+  const tops = decks.heights?.map((h) => h.top_m) ?? [];
+  const own: Shower[] = tops.map(() => ({ cover: 0, depth: 0 }));
+  for (const c of p.now.clouds) {
+    const k = tops.reduce((best, top, i) => (Math.abs(top - c.top_m) < Math.abs(tops[best]! - c.top_m) ? i : best), 0);
+    if (own[k] && c.cover > own[k].cover) own[k] = { cover: c.cover, depth: c.optical_depth ?? DEPTH_UNKNOWN };
+  }
+  return { decks: tops.some((t) => t > 0) ? own : null, rain: showerOver(p) };
 }
 
 /** The site's weather for the picture; `site_z` is the ground's height at the site in the drawing's frame. Null: nothing to draw. */
@@ -236,6 +249,14 @@ export function glowOver(ga: GroundAir, glow: number, sun_z: number, eye_z: numb
 /** Cloud is white: metered as grey it comes out grey, so it is given the stop a photographer gives snow (fudge register, WX1-deck). */
 const WHITE_GIVEN = 2;
 
+/** A rocket high in the sun, as whoever films it meters it (fudge register, LP3-film): white paint in full daylight, given
+ * the stop white is given, and half the reading once it is over the thick air, where sky and ground say little of it. */
+export function hullSeen(ga: GroundAir, sun_z: number, eye_z: number): { L: number; share: number } | null {
+  const t = Math.min(1, Math.max(0, (eye_z - 2000) / 10000));
+  const share = 0.5 * t * t * (3 - 2 * t);
+  return share > 0 ? { L: (0.8 * lightAt(ga, sun_z, eye_z)[1]) / Math.PI / WHITE_GIVEN, share } : null;
+}
+
 /**
  * The deck as the meter sees it: how much of a look it hides, and its brightness as gpu-weather.ts draws it, in green.
  * From above, its tops. From under it, its underside over the share of light that comes through, since `deckExposure`
@@ -254,7 +275,8 @@ export function deckSeen(ga: GroundAir, w: GroundWeather | null, sun_z: number, 
   const air = airUnderDeck(ga, deck, eye_z);
   return (d) => {
     const dz = d[2]!;
-    if (dz < 0) return { hides: hides(risen, dz), L: top / WHITE_GIVEN };
+    // From above it, only as high as the deck's own horizon: over that is clear sky.
+    if (dz < 0) return { hides: eye_z <= deck.top_m || shellPath(eye_z, dz, deck.base_m, deck.top_m, ga.radius_m).len > 0 ? hides(risen, dz) : 0, L: top / WHITE_GIVEN };
     // Three times as bright overhead as at the horizon (Moon and Spencer 1942).
     const i = Math.round(Math.sqrt(Math.min(1, dz)) * (UNDER_N - 1)) * 3 + 1;
     const seen = (air.base[1] * air.through[i]! * 9 * (2 * dz + 1)) / (21 * Math.PI) + air.glow[i]!;

@@ -18,8 +18,9 @@ use crate::star::{blackbody_rgb, colour_name, AgeingStar, StarSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::Seed;
 use sse_core::math as m;
-use sse_core::quantity::consts::{AU, G};
-use sse_formation::lifeline::Phase;
+use sse_core::quantity::consts::{AU, G, GM_EARTH, JULIAN_YEAR};
+use sse_formation::hurley::Fits;
+use sse_formation::lifeline::{LifeLine, Phase};
 use std::collections::BTreeMap;
 
 const AU_RSUN: f64 = sse_core::sheet::AU / sse_core::sheet::R_SUN;
@@ -124,7 +125,21 @@ pub struct DebrisSpec {
     pub a_in_au: f64,
     pub a_out_au: f64,
     pub mass_me: f64,
+    /// The universe second it was stirred up, so that it falls inward from
+    /// then on, where the record says (`belt.disturbed`): a passing star, a
+    /// late instability. Left out, the run's own rule dates it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disturbed_s: Option<i64>,
 }
+
+impl DebrisSpec {
+    pub fn mass_kg(&self) -> f64 {
+        self.mass_me * GM_EARTH / G
+    }
+}
+
+/// The least mass, in Earth masses, of a giant that scatters a belt inward.
+pub const GIANT_ME: f64 = 30.0;
 
 /// The system to age.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -160,6 +175,33 @@ pub struct SystemSpec {
     pub engines: Vec<crate::engines::EngineSpec>,
 }
 
+impl SystemSpec {
+    /// The age at which the belt begins to fall onto the dead star (Myr):
+    /// when the record says it was stirred, or a while after the star died.
+    fn belt_falls(&self, life: &LifeLine, time: &TimeSettings) -> f64 {
+        match self.debris.as_ref().and_then(|d| d.disturbed_s) {
+            Some(at) => ((at - self.birth_s) as f64 / (1.0e6 * JULIAN_YEAR)).max(life.t_end),
+            None => life.t_end + time.pollution_delay_myr,
+        }
+    }
+
+    /// The belt falling onto the star at its age now, if one is: its mass
+    /// (kg), and how long ago that began (s). The ageing run's own rule: a
+    /// giant outside the belt scatters it inward once the star has died.
+    /// `born_msun`: the star's mass at birth.
+    pub fn fed_now(&self, born_msun: f64, time: &TimeSettings) -> Option<(f64, f64)> {
+        let belt = self.debris.as_ref()?;
+        if belt.disturbed_s.is_none() {
+            self.planets
+                .iter()
+                .find(|p| p.mass_me > GIANT_ME && p.a_au > belt.a_out_au)?;
+        }
+        let life = LifeLine::new(&Fits::new(self.z), born_msun).ok()?;
+        let since = self.age_myr - self.belt_falls(&life, time);
+        (since > 0.0).then_some((belt.mass_kg(), since * 1.0e6 * JULIAN_YEAR))
+    }
+}
+
 /// BV4: one planet at one step: the one shape the ageing run, the
 /// chronicle's snapshots, the write-back and the screens all read (the
 /// protocol's `FatePlanet` is this type).
@@ -193,6 +235,12 @@ pub struct StarNow {
     pub mass: f64,
     pub colour: String,
     pub rgb: [u8; 3],
+    /// ND2: the share of its glow's own red, green and blue that its air lets
+    /// out, where the chain in force takes some away (the kernel says it of a
+    /// step it shows; a run keeps none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub light_left: Option<[f64; 3]>,
 }
 
 /// The system at one step (the protocol's `FateSnapshot` is this type).
@@ -344,6 +392,7 @@ impl<'a> Ageing<'a> {
             mass: s.mass,
             colour: colour_name(&self.settings.colours, s.star.teff),
             rgb: blackbody_rgb(s.star.teff),
+            light_left: None,
         }
     }
 
@@ -720,18 +769,37 @@ impl<'a> Ageing<'a> {
                         st.teff, sn.colour), "standard", &[("teff", st.teff), ("luminosity", st.luminosity)]);
                     colour = sn.colour.clone();
                 }
-                if !polluted && tb >= l.t_end + s.pollution_delay_myr {
+                if !polluted && tb >= self.spec.belt_falls(&l, s) {
                     if let Some(d) = &self.spec.debris {
                         let giant = live
                             .iter()
-                            .filter(|x| x.here() && x.p.mass > 30.0 * ME_MSUN)
+                            .filter(|x| x.here() && x.p.mass > GIANT_ME * ME_MSUN)
                             .find(|x| x.spec.a_au > d.a_out_au);
-                        if let Some(g) = giant {
-                            polluted = true;
-                            let at = l.t_end + s.pollution_delay_myr;
-                            ev(&mut run, at, "pollution", vec![self.spec.star_address.clone(), d.address.clone()], format!(
+                        // A record that says it was stirred needs no giant to have done it.
+                        let why = match (d.disturbed_s, giant) {
+                            (Some(_), _) => Some(format!(
+                                "the {} had been stirred up, as its record says; asteroids sent inward are torn apart and rain metals onto the white dwarf, as seen in about a third of white dwarfs (Koester et al. 2014)",
+                                d.name)),
+                            (None, Some(g)) => Some(format!(
                                 "the {} widened with the star's mass loss while {}'s resonances shifted; asteroids scattered inward are torn apart and rain metals onto the white dwarf, as seen in about a third of white dwarfs (Debes and Sigurdsson 2002; Bonsor, Mustill and Wyatt 2011; Koester et al. 2014)",
-                                d.name, g.spec.name), "sketch", &[("belt_inner_au", d.a_in_au * m0 / l.remnant_mass), ("belt_outer_au", d.a_out_au * m0 / l.remnant_mass)]);
+                                d.name, g.spec.name)),
+                            (None, None) => None,
+                        };
+                        if let Some(why) = why {
+                            polluted = true;
+                            let at = self.spec.belt_falls(&l, s);
+                            ev(
+                                &mut run,
+                                at,
+                                "pollution",
+                                vec![self.spec.star_address.clone(), d.address.clone()],
+                                why,
+                                "sketch",
+                                &[
+                                    ("belt_inner_au", d.a_in_au * m0 / l.remnant_mass),
+                                    ("belt_outer_au", d.a_out_au * m0 / l.remnant_mass),
+                                ],
+                            );
                         }
                     }
                 }

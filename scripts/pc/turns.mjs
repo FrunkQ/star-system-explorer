@@ -24,14 +24,25 @@ const SOON_MS = 15_000;
 
 const rest = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 /** Windows refuses a file for the instant another process has it open: asked again, for up to half a second. */
+const REFUSED = ["EPERM", "EBUSY", "EACCES"];
 const again = (f) => {
   for (let i = 0; ; i++) {
     try {
       return f();
     } catch (e) {
-      if (i >= 25 || !["EPERM", "EBUSY", "EACCES"].includes(e.code)) throw e;
+      if (i >= 25 || !REFUSED.includes(e.code)) throw e;
       rest(20);
     }
+  }
+};
+/** The same for what a waiter can do just as well at its next look: false when still refused, never the end of the job. */
+const orLater = (f) => {
+  try {
+    again(f);
+    return true;
+  } catch (e) {
+    if (REFUSED.includes(e.code)) return false;
+    throw e;
   }
 };
 const clear = (path) => again(() => rmSync(path, { force: true }));
@@ -78,7 +89,7 @@ export function waiting() {
       continue;
     }
     if (!t) continue;
-    if (!alive(t.pid)) clear(path);
+    if (!alive(t.pid)) orLater(() => rmSync(path, { force: true }));
     else if (Date.now() - seen < LOST_MS) all.push({ ...t, path });
   }
   return all.sort((a, b) => Number(!!b.merge) - Number(!!a.merge) || Date.parse(a.since) - Date.parse(b.since) || a.pid - b.pid);
@@ -165,7 +176,10 @@ export function lock(what, opts = {}) {
   for (;;) {
     const line = waiting();
     const at = line.findIndex((t) => t.pid === process.pid);
-    if (at < 0) put();
+    // Put first from outside, it stays first when its ticket has to be written again.
+    const first = (at < 0 ? read(path) : line[at])?.merge;
+    if (first !== undefined) ticket.merge = first;
+    if (at < 0) orLater(put);
     if (at === 0 && take({ pid: process.pid, what, since: new Date().toISOString(), who: ticket.who, minutes, asked: ticket.since })) {
       clear(path);
       mine = true;
@@ -180,11 +194,11 @@ export function lock(what, opts = {}) {
     const words = front ? `waiting for the PC, ${at < 0 ? 1 : at + 1} of ${Math.max(1, line.length)} in line: now ${says(front)}` : "";
     if (words && words !== told) console.error((told = words));
     if (Date.now() - shown > SHOW_MS) {
-      shown = Date.now();
+      // Refused, it is shown at the next look instead; a ticket that has gone is written again above, with its old place.
       try {
-        utimesSync(path, new Date(), new Date());
+        if (orLater(() => utimesSync(path, new Date(), new Date()))) shown = Date.now();
       } catch {
-        put();
+        orLater(put);
       }
     }
     rest(LOOK_MS);

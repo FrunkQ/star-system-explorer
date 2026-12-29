@@ -2,12 +2,12 @@
 //! that place the ship at any second, the ends meeting the worlds in metres,
 //! recorded arcs kept as their elements, and the track read for drawing.
 use crate::flightlog::{Course, FlightLog, State};
-use crate::flightplan::{solve_leg, star_progress, torch_shape, Lenient, ENDS_MEET_M};
+use crate::flightplan::{solve_leg, star_progress, Lenient, ENDS_MEET_M};
 use crate::kepler::{norm, sub};
 use crate::scenario::sol;
 use crate::NavSystem;
 use serde_json::json;
-use sse_core::quantity::consts::{AU, DAY};
+use sse_core::quantity::consts::AU;
 use sse_core::time::Instant;
 
 const T0: i64 = 63_115_200_000;
@@ -225,45 +225,34 @@ fn a_half_turn_stays_in_the_plane_and_still_meets_mars() {
 }
 
 #[test]
-fn a_torch_flight_burns_turns_over_and_brakes() {
+fn a_torch_flight_leaves_and_arrives_with_its_worlds() {
     let sys = sol();
     let t0 = T0 + 30 * D;
     let t1 = t0 + 3 * D;
     let l = planned("Earth", "Mars", "torch", t0, t1, 0.0);
-    let (s, _) = l.solved(&sys, Some(1.1), None);
-    // From parking orbit to parking orbit (TV2): the flight's own ends.
-    let Some(State::Course {
-        course: Course::Torch {
-            from_m: a, to_m: b, ..
-        },
-    }) = s
-        .pieces
-        .iter()
-        .map(|p| p.state.clone())
-        .find(|st| matches!(st, State::Course { .. }))
-    else {
-        panic!("no torch piece")
+    let (s, notes) = l.solved(&sys, Some(1.1), None);
+    assert!(notes.is_empty(), "{notes:?}");
+    let speed_by = |body: &str, t: i64| {
+        let v = sys.at_date(sys.body(body).unwrap(), Instant::seconds(t)).1;
+        norm(sub(s.at(t, &sys).v_m_s.unwrap(), v))
     };
-    let rp = 1.1 * sys.body("Earth").unwrap().radius_m;
-    assert!((norm(sub(a, at(&sys, "Earth", t0))) - rp).abs() < 1.0);
-    let mid = s.at(t0 + (t1 - t0) / 2, &sys);
-    let half = norm(sub(mid.r_m.unwrap(), a)) / norm(sub(b, a));
-    assert!((half - 0.5).abs() < 1e-9, "{half}");
-    // Still at the ends, fastest at turnover.
+    // From parking orbit to parking orbit (TV2), and moving with each world.
+    let rp = |b: &str| 1.1 * sys.body(b).unwrap().radius_m;
+    for (body, t) in [("Earth", t0), ("Mars", t1 - 1)] {
+        let gap = norm(sub(s.at(t, &sys).r_m.unwrap(), at(&sys, body, t)));
+        assert!((gap - rp(body)).abs() < 2.0e4, "{body} {gap}");
+        assert!(speed_by(body, t) < 50.0, "{body} {}", speed_by(body, t));
+    }
+    // A minute out it is a push's worth from where it was beside its world, not a world's own way round the star
+    // (30 km a second) behind it.
+    let away = norm(sub(
+        s.at(t0 + 60, &sys).r_m.unwrap(),
+        at(&sys, "Earth", t0 + 60),
+    ));
+    assert!((away - rp("Earth")).abs() < 6.0e5, "{away}");
     let v = |t: i64| norm(s.at(t, &sys).v_m_s.unwrap());
-    let top = v(t0 + (t1 - t0) / 2);
-    assert!(
-        v(t0 + 1) < top * 1e-4 && v(t1 - 1) < top * 1e-4,
-        "{} {} {top}",
-        v(t0 + 1),
-        v(t1 - 1)
-    );
-    assert!(v(t0 + (t1 - t0) / 2) > v(t0 + (t1 - t0) / 4));
-    // A drive strong enough to coast: burn, coast at a steady speed, brake.
-    let (acc, burn) = torch_shape(1.0e11, 3.0 * DAY, Some(10.0));
-    assert!(burn < 1.5 * DAY && acc == 10.0);
-    let d = acc * burn * (3.0 * DAY - burn);
-    assert!((d - 1.0e11).abs() < 1.0, "{d}");
+    let half = t0 + (t1 - t0) / 2;
+    assert!(v(half) > v(t0 + (t1 - t0) / 4) && v(half) > v(t1 - 1));
     // The track marks the turnover.
     let tr = s.track(&sys, t0, t1, t0, 16);
     assert!(tr.marks.iter().any(|m| m.kind == "turnover"));
@@ -344,13 +333,13 @@ fn between_the_stars_the_share_flown_follows_the_relativistic_flight() {
     }))
     .unwrap();
     let leg = json!({ "means": "flight", "distance_pc": 1.2, "home_days": 1000.0, "peak_beta": 0.6, "coast": false });
-    assert_eq!(star_progress(&leg, &p, 0), Some(0.0));
-    assert!((star_progress(&leg, &p, 500 * D).unwrap() - 0.5).abs() < 1e-9);
-    assert_eq!(star_progress(&leg, &p, 1000 * D), Some(1.0));
-    let early = star_progress(&leg, &p, 100 * D).unwrap();
+    assert_eq!(star_progress(&leg, &p, 0), Some((0.0, 0.0)));
+    assert!((star_progress(&leg, &p, 500 * D).unwrap().0 - 0.5).abs() < 1e-9);
+    assert_eq!(star_progress(&leg, &p, 1000 * D), Some((1.0, 0.0)));
+    let early = star_progress(&leg, &p, 100 * D).unwrap().0;
     assert!(early < 0.1, "{early}: slow at first");
     let coasting = json!({ "means": "flight", "distance_pc": 2.0, "home_days": 1000.0, "peak_beta": 0.9, "coast": true });
-    let q = star_progress(&coasting, &p, 500 * D).unwrap();
+    let q = star_progress(&coasting, &p, 500 * D).unwrap().0;
     assert!((q - 0.5).abs() < 1e-9, "{q}");
     let jump = json!({ "means": "jump", "distance_pc": 2.0, "home_days": 7.0 });
     assert_eq!(star_progress(&jump, &p, 3 * D), None);
@@ -582,4 +571,35 @@ fn a_craft_is_ended_from_its_end_of_mission_stop() {
     .unwrap();
     assert!(!log.ended_by(99));
     assert!(log.ended_by(100));
+}
+
+/// The second a ship leaves its parking orbit it is at that hyperbola's
+/// closest approach, so r·v there is rounding of either sign: it climbs
+/// out, on every date, and never reads as falling past for a slingshot.
+#[test]
+fn a_ship_leaving_is_never_said_to_fall_past_its_own_world() {
+    let sys = sol();
+    let s = crate::scenario::settings();
+    let first = window(&sys);
+    for k in 0..40 {
+        let (leave, arrive) = (first + k * 5_003, first + 250 * D);
+        let l = planned("Earth", "Mars", "lambert", leave, arrive, 0.0);
+        let pieces = solve_leg(
+            &leg_of(&l.pieces[1]),
+            &l.pieces[1],
+            &sys,
+            Some(s.parking_radii),
+            None,
+        )
+        .unwrap();
+        let log = FlightLog {
+            pieces,
+            events: vec![],
+            ..l
+        };
+        for t in [leave, leave + 1, leave + 60] {
+            let words = log.at(t, &sys).words;
+            assert!(words.contains("climbing out of Earth's pull"), "{words}");
+        }
+    }
 }

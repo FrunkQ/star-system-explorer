@@ -24,7 +24,7 @@ export const CAMERA_MOVES = ["frame", "orbit", "look-at", "look-from"] as const;
 export type CameraMove = (typeof CAMERA_MOVES)[number];
 /** A framing step the place line's strip names (framing.ts). */
 export type FrameStep = string;
-export const HELP_PAGES = ["start", "report", "idea", "new", "keys"] as const;
+export const HELP_PAGES = ["start", "ships", "report", "idea", "new", "keys"] as const;
 export type HelpPage = (typeof HELP_PAGES)[number];
 export const WHAT_IF_DOES = ["open", "keep", "drop"] as const;
 export const MAKE_TABS = ["import", "generate"] as const;
@@ -42,6 +42,8 @@ export interface SeatState {
   scale: PlaceScale | "workshop";
   /** The picture alone, the bar hidden (Play desk). */
   filled: boolean;
+  /** The Switchboard is in front, over the view it was opened from. */
+  switchboard?: boolean;
   /** The desk shows Fill the screen. */
   canFill: boolean;
   /** Add here and the edit tools are armed (Edit desk, a lens with the tools). */
@@ -100,6 +102,8 @@ export interface ScreenSeat {
   openJourney(): void;
   // Desk, depth, lens, look.
   desk(d: Desk): void;
+  /** Put the Switchboard away, back to the view it was opened over. */
+  leaveSwitchboard(): void;
   depth(d?: Depth): void;
   lens(id?: string): void;
   theme(): void;
@@ -359,12 +363,13 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "journey", words: "The Grand Zoom: one continuous zoom from the cosmic web down to the place in front.", args: [], run: (s) => s.openJourney() },
   {
     id: "back",
-    words: "Step back: leave the picture alone, else clear the selection, else go up a step.",
+    words: "Step back: leave the picture alone, else put the Switchboard away, else clear the selection, else go up a step.",
     args: [],
     keys: [{ key: "Escape" }],
     run: (s) => {
       const st = s.state();
       if (st.filled) s.fill(false);
+      else if (st.switchboard) s.leaveSwitchboard();
       else if (st.selection) s.select(null);
       else if (st.scale === "world" || st.scale === "workshop") s.system();
       else s.upAStep();
@@ -394,7 +399,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "view_more", words: "Open the view controls' More (the lens and light).", args: [], run: (s) => s.openViewMore() },
   { id: "sound", words: "Turn the sound on or off.", args: [], run: (s) => s.sound() },
   // Doors and dialogs that stay in the page.
-  { id: "help", words: "Open Help: getting started, report a problem, suggest an idea, what's new, or the keyboard.", args: [pick("page", HELP_PAGES, "The page; left out: what's new if there is news, else getting started.", { optional: true })], keys: [{ key: "?", args: { page: "keys" } }], run: (s, a) => s.help(a.page as HelpPage | undefined) },
+  { id: "help", words: "Open Help: getting started, building a ship, report a problem, suggest an idea, what's new, or the keyboard.", args: [pick("page", HELP_PAGES, "The page; left out: what's new if there is news, else getting started.", { optional: true })], keys: [{ key: "?", args: { page: "keys" } }], run: (s, a) => s.help(a.page as HelpPage | undefined) },
   { id: "report", words: "Report a problem: Help's Report sheet, with an error message attached when the press came from one.", args: [text("error", "The error message to attach; left out: the last problem the page met, if any.", { optional: true })], run: (s, a) => s.report(a.error as string | undefined) },
   {
     id: "agents",
@@ -464,7 +469,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "add", words: "Add here: a world round the selected star, or a moon round the selected planet.", args: [], keys: [{ key: "a" }], why: (st) => (st.clipArmed ? null : "Adding is on the Edit desk"), run: (s) => s.add() },
   {
     id: "add_construct",
-    words: "Put a ship, station or site from the packs here: round the world selected, or round the star when no world is. With a latitude and longitude, on that world's ground there.",
+    words: "Put a ship, station, site or ground vehicle from the packs here: round the world selected, or round the star when no world is. With a latitude and longitude, on that world's ground there.",
     args: [
       address("at", "The world it goes round; left out: the world selected, else the star.", { optional: true }),
       { name: "lat", kind: "number", words: "On the ground of that world: the latitude, degrees.", optional: true },

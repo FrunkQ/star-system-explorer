@@ -2,7 +2,7 @@
 // distance from it (metres, f64), never a flattened system-wide position.
 // The view shows one frame at a time (rendering rule 2): a centre body and
 // the bodies that orbit it, at log-scaled display distances.
-import { KM_PER_AU, constant, fact, parentOf, primaryOf, subjectName, type Mark, type PlayerScene, type PlayerSubject, type SceneSubject, type SystemScene } from "../../../ui-contract/src/index.ts";
+import { KM_PER_AU, constant, fact, parentOf, primaryOf, subjectName, type LightLeft, type Mark, type PlayerScene, type PlayerSubject, type SceneSubject, type SystemScene } from "../../../ui-contract/src/index.ts";
 import type { FrameNode } from "../../../renderer/src/index.ts";
 import type { SmallSample } from "./small-sample.ts";
 import type { SmallShape } from "../../../ui-contract/src/index.ts";
@@ -13,6 +13,8 @@ export interface Body3D {
   name: string;
   /** A star (the primary or a companion): drawn by its own light, never lit as a world or given a world's picture. */
   star?: boolean;
+  /** No body at all: a place between the stars, for a craft there to be stood beside. Nothing is drawn at it. */
+  open?: true;
   /** Distance from the parent, metres; null when the audience does not have it. */
   a_m: number | null;
   /** Phase angle, degrees; `phase_known` false when it is spread for display (players are not given phases). */
@@ -28,6 +30,8 @@ export interface Body3D {
   radius_m?: number | null;
   /** Its surface temperature, kelvin (a star's own), for True's infrared; null or absent when not known. */
   t_k?: number | null;
+  /** A star: what its own air lets out of its glow, where that is not all of it. */
+  light_left?: LightLeft;
   /** Its own output, W (a star's luminosity), and its Bond albedo, when on record: what the light model is given (LN2). */
   luminosity_w?: number;
   bond_albedo?: number;
@@ -53,6 +57,12 @@ export interface Body3D {
   v_m_s?: [number, number, number];
 }
 
+/**
+ * A place between the stars, for craft with no world near them: the picture stands beside them as it does beside craft
+ * at a world, with nothing at the middle. Its size only sets the drawing's scale, and is a small world's.
+ */
+export const openSpace = (id: string): Body3D => ({ id, parent: "between the stars", name: "Between the stars", open: true, a_m: null, phase_deg: 0, phase_known: false, mark: null, radius_m: 1e6 });
+
 /** A resolved belt member as a body round the star, where its orbit puts it now (True only). */
 export function fromSmallSample(s: SmallSample, star: string): Body3D {
   return { id: s.address, parent: star, name: s.name, a_m: s.r_m, phase_deg: s.longitude_deg, phase_known: true, mark: null, radius_m: s.radius_m, small: s };
@@ -73,10 +83,10 @@ export interface Ring3D {
 export function fromSystemScene(scene: SystemScene, mark: (s: SceneSubject) => Mark): Body3D[] {
   const star = primaryOf(scene);
   return scene.subjects
-    .filter((s) => s === star || s.orbit)
+    .filter((s) => s === star || s.orbit || s.unplaced)
     .map((s) => {
       const rings = scene.subjects.filter((r) => r.ring && r.parent === s.address).map((r) => ({ name: r.label, ...r.ring! }));
-      return { id: s.address, parent: s === star ? null : (s.parent ?? star?.address ?? null), name: s.label, ...(s.kind === "star" ? { star: true } : {}), a_m: s.orbit ? s.orbit.a_au * KM_PER_AU * 1000 : null, phase_deg: s.orbit?.phase_deg ?? 0, phase_known: true, ...(s.orbit?.r_m ? { r_m: s.orbit.r_m } : {}), ...(s.orbit?.v_m_s ? { v_m_s: s.orbit.v_m_s } : {}), ...(s.orbit?.period_s && s.orbit.at_s !== undefined ? { period_s: s.orbit.period_s, phase_at_s: s.orbit.at_s } : {}), ...(s.leaving ? { leaving: true } : {}), mark: mark(s), radius_m: radiusOf(s), t_k: tempOf(s), ...lightOf(s), ...(rings.length ? { rings } : {}), ...(s.tilt_rad !== undefined ? { tilt_rad: s.tilt_rad } : {}), ...(s.orbit?.axes ? { axes: s.orbit.axes } : {}), ...massOf(s), ...j2Of(s) };
+      return { id: s.address, parent: s === star ? null : (s.parent ?? star?.address ?? null), name: s.label, ...(s.kind === "star" ? { star: true } : {}), a_m: s.orbit ? s.orbit.a_au * KM_PER_AU * 1000 : null, phase_deg: s.orbit?.phase_deg ?? 0, phase_known: !s.orbit?.spread, ...(s.orbit?.r_m ? { r_m: s.orbit.r_m } : {}), ...(s.orbit?.v_m_s ? { v_m_s: s.orbit.v_m_s } : {}), ...(s.orbit?.period_s && s.orbit.at_s !== undefined ? { period_s: s.orbit.period_s, phase_at_s: s.orbit.at_s } : {}), ...(s.leaving ? { leaving: true } : {}), mark: mark(s), radius_m: radiusOf(s), t_k: tempOf(s), ...(s.light_left ? { light_left: s.light_left } : {}), ...lightOf(s), ...(rings.length ? { rings } : {}), ...(s.tilt_rad !== undefined ? { tilt_rad: s.tilt_rad } : {}), ...(s.orbit?.axes ? { axes: s.orbit.axes } : {}), ...massOf(s), ...j2Of(s) };
     });
 }
 
