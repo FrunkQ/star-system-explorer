@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { carriedOn, darkLight, darkLux, drawnShare, firstLook, hangs, spaceLight, spaceModel, starlight, turning } from "../src/space-built.ts";
+import { carriedOn, darkLight, darkLux, drawnShare, firstLook, hangs, nearUnderAir, spaceLight, spaceModel, starlight, turning } from "../src/space-built.ts";
 import type { BuildRecipe } from "../src/ship-build.ts";
 import type { PartsPalette } from "../../ui-contract/src/index.ts";
 
@@ -117,6 +117,21 @@ test("it is drawn clear of the near plane at the same angle, and not at all behi
   assert.notEqual(drawnShare([1.4, 0, 0], 1e-6, 1e-3, world), null);
   assert.equal(drawnShare([2.6, 0, 0], 1e-6, 1e-3, world), null);
   assert.notEqual(drawnShare([2.6, 0.9, 0], 1e-6, 1e-3, world), null);
+});
+
+test("the air of the world below never starts before a craft beside the camera ends", () => {
+  // The lunar module, 110 km over the Earth, whose air is drawn up to 85 km: units are Earth's radius.
+  const [R_KM, height] = [6371, 110];
+  const gap = (height - 85) / R_KM;
+  const rel: V3 = [0.03 / R_KM, 0, 0];
+  const radius = 0.012 / R_KM;
+  const ends = (n: number) => drawnShare(rel, radius, n)! * (rel[0] + radius);
+  const view = (height / R_KM) * 0.05;
+  assert.ok(ends(view) > gap, "the plain near plane put it in the air");
+  assert.ok(ends(nearUnderAir(view, [gap])) < gap);
+  // No air, none near, or the eye inside it: as it was.
+  assert.equal(nearUnderAir(view, []), view);
+  assert.equal(nearUnderAir(view, [3, -0.001]), view);
 });
 
 test("a craft is carried round its circle between readings", () => {
