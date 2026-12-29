@@ -1,7 +1,7 @@
 {
  "construct": "starbase-olp2",
  "name": "Orbital Launch Pad 2",
- "about": "4 launches toward orbit from here by late 2026, most of them Starship V3.",
+ "about": "5 launches toward orbit from here by late 2026, most of them Starship V3.",
  "gcat": "starbase-olp2",
  "pieces": [
   {

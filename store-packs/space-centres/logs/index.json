@@ -1882,6 +1882,16 @@
    "to_s": null,
    "site": "Jiuquan",
    "beside_m": 220
+  },
+  {
+   "construct": "taiyuan-lc16a",
+   "path": "taiyuan-lc16a.json",
+   "name": "Launch Complex 16A",
+   "gcat": "taiyuan-lc16a",
+   "from_s": 833414400,
+   "to_s": null,
+   "site": "Taiyuan",
+   "beside_m": 220
   }
  ]
 }

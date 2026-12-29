@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.space-centres",
- "version": "0.1.2",
+ "version": "0.1.3",
  "kind": [
   "universe"
  ],
@@ -16,7 +16,7 @@
  "provides": {
   "other": {
    "introduction": {
-    "what": "The real launch sites, each building standing from the day it was built: 145 pads and the best-known assembly halls.",
+    "what": "The real launch sites, each building standing from the day it was built: 146 pads and the best-known assembly halls.",
     "how": [
      "Set the clock in a Solar System campaign. What stands at each site follows the date.",
      "Right-click Earth and press Land. Under Here on this day, choose a site and you are put down beside it.",

@@ -16,11 +16,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "store-packs" / "space-centres"
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {
-    "what": "The real launch sites, each building standing from the day it was built: 145 pads and the best-known assembly halls.",
+    "what": "The real launch sites, each building standing from the day it was built: 146 pads and the best-known assembly halls.",
     "how": [
         "Set the clock in a Solar System campaign. What stands at each site follows the date.",
         "Right-click Earth and press Land. Under Here on this day, choose a site and you are put down beside it.",

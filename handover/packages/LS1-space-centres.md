@@ -20,6 +20,6 @@ Alex, 27 Dec 2026: "can we use our base tool to actually model the space centres
 
 ## Owed
 
-- A True look on the PC's graphics card.
+- A second True look on the PC once Earth's green is mended (first look 29 Dec 2026: the pads stand right, the land round them is bare sand).
 - The real coast at the other seaside sites that stand wrong without one.
-- `read_pads.py`, then `pad_recipes.mjs` and `build.py`, again whenever `store-packs/sol-today/catalogue.json` is refreshed.
+- (Last done 29 Dec 2026, pack 0.1.3: one new pad, Taiyuan LC16A.) `read_pads.py`, then `pad_recipes.mjs` and `build.py`, again whenever `store-packs/sol-today/catalogue.json` is refreshed.
