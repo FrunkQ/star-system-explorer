@@ -3584,6 +3584,8 @@
   function poseAt(now: number): { eye: [number, number, number]; fwd: [number, number, number] } | null {
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
+    // Asked each frame, walking or not, so time spent at a wheel is not walked afterwards.
+    const keyed = groundStage?.control?.walked();
     if (!near || !world || w === 0 || h === 0 || (phase !== "flying" && phase !== "down")) return null;
     let eye: [number, number, number];
     let fwd: [number, number, number];
@@ -3639,18 +3641,24 @@
       fwd = [Math.cos(walk.pitch) * Math.cos(walk.yaw), Math.cos(walk.pitch) * Math.sin(walk.yaw), Math.sin(walk.pitch)];
     } else {
       const speed = (hover !== null ? Math.max(14, hover / 4) : drone ? 14 : 1.4) * (held.has("Shift") ? 4 : 1);
-      const turn = 1.4 * dt;
-      if (held.has("ArrowLeft") || held.has("a")) walk.yaw += turn;
-      if (held.has("ArrowRight") || held.has("d")) walk.yaw -= turn;
-      const go = (held.has("ArrowUp") || held.has("w") ? 1 : 0) - (held.has("ArrowDown") || held.has("s") ? 1 : 0);
+      // By how long each key was down, not by the frames drawn: on a slow picture a short press still walks. A pause longer
+      // than a second is not walked through, and no single step is longer than a tenth of one, so no wall is stepped over.
+      const down = (a: string, b: string) => Math.min(1, Math.max(keyed?.get(a) ?? 0, keyed?.get(b) ?? 0));
+      const turns = down("ArrowLeft", "a") - down("ArrowRight", "d");
+      const ahead = down("ArrowUp", "w") - down("ArrowDown", "s");
       if (!Number.isFinite(feet)) feet = groundAt(walk.x, walk.y).z;
-      if (go) {
-        const nx = Math.max(-WALK_HALF, Math.min(WALK_HALF, walk.x + Math.cos(walk.yaw) * go * speed * dt));
-        const ny = Math.max(-WALK_HALF, Math.min(WALK_HALF, walk.y + Math.sin(walk.yaw) * go * speed * dt));
+      // The walk ends at the ground's edge; someone put down past it walks on from there, never pulled back in.
+      const edge = (to: number, from: number) => Math.max(-Math.max(WALK_HALF, -from), Math.min(Math.max(WALK_HALF, from), to));
+      const steps = Math.ceil(Math.max(Math.abs(turns), Math.abs(ahead)) / 0.1);
+      for (let i = 0; i < steps; i++) {
+        walk.yaw += (1.4 * turns) / steps;
+        if (!ahead) continue;
+        const nx = edge(walk.x + (Math.cos(walk.yaw) * speed * ahead) / steps, walk.x);
+        const ny = edge(walk.y + (Math.sin(walk.yaw) * speed * ahead) / steps, walk.y);
         // Into a cave the walk follows its floor (dropping in at an opening); a wall higher than a step stops it.
         const to = drone ? groundAt(nx, ny).z : standAt(solids, nx, ny, feet, groundAt(nx, ny).z);
         // Standing rock is gone round, or under where it clears a body; a cliff is not walked up.
-        if (drone || !solids.length || (to - feet <= CLIMB_M && !blockedAt(solids, nx, ny, feet))) ((walk.x = nx), (walk.y = ny));
+        if (drone || !solids.length || (to - feet <= CLIMB_M && !blockedAt(solids, nx, ny, feet))) ((walk.x = nx), (walk.y = ny), (feet = to));
       }
       const gz = groundAt(walk.x, walk.y).z;
       feet = drone || hover !== null || !solids.length ? gz : standAt(solids, walk.x, walk.y, feet, gz);
