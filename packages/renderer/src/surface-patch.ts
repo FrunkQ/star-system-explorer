@@ -462,6 +462,23 @@ export function nearSea(near: Patch, coarse: Patch, reach_m: number, radius_m: n
 }
 
 /**
+ * How much light the ground of a patch sends back up, red, green, blue: the mean over it of what each point is drawn
+ * as, liquid and plants included. In steps of a fiftieth, so a patch read again a little finer is the same ground.
+ */
+export function groundBack(p: Patch): [number, number, number] {
+  const sum = [0, 0, 0];
+  const stride = Math.max(1, Math.floor(p.n / 48));
+  let count = 0;
+  for (let j = 0; j < p.n; j += stride)
+    for (let i = 0; i < p.n; i += stride) {
+      const c = groundColours(patchPoint(p, i * p.step_m - p.half_m, j * p.step_m - p.half_m)).albedo;
+      for (let k = 0; k < 3; k++) sum[k]! += Math.min(1, Math.max(0, c[k]!));
+      count++;
+    }
+  return sum.map((s) => Math.round((50 * s) / count) / 50) as [number, number, number];
+}
+
+/**
  * Where a flown descent is at each playback moment, 0 to 1: the track is played at a steady apparent motion of the
  * ground (how fast it slides and swells in the eye: the distance moved over the height above it), so a long fall
  * under a parachute and a fast pass high up take their fair share of the screen time. Returns, per sample, its

@@ -90,3 +90,9 @@ export function onPlacementChange(fn: () => void): () => void {
   speedListeners.add(fn);
   return () => speedListeners.delete(fn);
 }
+
+/** Whether this is a phone or a tablet: the browser says so, or a finger is its main pointer. */
+export function isPhone(): boolean {
+  const said = typeof navigator !== "undefined" ? (navigator as { userAgentData?: { mobile?: boolean } }).userAgentData?.mobile : undefined;
+  return said === true || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
+}

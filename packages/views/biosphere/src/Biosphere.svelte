@@ -282,7 +282,7 @@
         {#if traitRows.length}
           <section aria-labelledby="traits-h">
             <h3 id="traits-h">Traits</h3>
-            <dl class="facts">{#each traitRows as r (r.label)}<dt>{r.label}</dt><dd>{r.text}</dd>{/each}</dl>
+            <dl class="facts">{#each traitRows as r}<dt>{r.label}</dt><dd>{r.text}</dd>{/each}</dl>
           </section>
         {/if}
         {#if Object.keys(view.dials).length}

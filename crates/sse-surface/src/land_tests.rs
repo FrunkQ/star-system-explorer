@@ -71,3 +71,41 @@ fn a_surveyed_earth_runs_its_own_land_and_sea() {
     assert!(mean_land > 0.0 && c.coasts_by_lat.iter().any(|k| *k > 0.0));
     assert_eq!(cl.land.len(), cl.lat_deg.len());
 }
+
+/// Neighbours counted along a face are the ones found by direction, on a
+/// coarse grid and a fine one.
+#[test]
+fn a_cells_neighbours_are_the_ones_beside_it() {
+    for n in [1, 2, 5, 64] {
+        let g = Grid::new(n);
+        for c in 0..g.len() {
+            assert_eq!(g.neighbours(c), g.neighbours_across(c), "{n}: {c}");
+        }
+    }
+}
+
+/// The heights and covers a feature register reads are the tile's own, on
+/// worlds with a sea, with snow, with dust and with no air.
+#[test]
+fn covers_alone_are_the_tiles_own() {
+    let mut s = settings();
+    s.plates.cells_per_face = 16;
+    let mut seen = std::collections::BTreeSet::new();
+    s.atlas.tile_samples = 16;
+    for f in fixtures() {
+        let (name, seed) = (&f.body.label, Seed::from_text("covers"));
+        let opts = SurveyOptions::default();
+        let sv = survey_world(&s, &f.body, &seed, f.body.age_gyr, &opts).unwrap();
+        for (face, x) in [(0, 0), (2, 1), (4, 0)] {
+            let key = crate::atlas::TileKey::new(face, 1, x, 1).expect("key");
+            let t = sv.atlas.build(key);
+            assert_eq!(
+                sv.atlas.build_covers(key),
+                (t.elevation_dm, t.cover.clone()),
+                "{name}"
+            );
+            seen.extend(t.cover);
+        }
+    }
+    assert!(seen.len() >= 3, "{seen:?}");
+}

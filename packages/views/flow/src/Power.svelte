@@ -84,7 +84,7 @@
           </label>
         {/if}
         {#if record}
-          {#each loadsOf(record) as l (l.name)}
+          {#each loadsOf(record) as l}
             <button type="button" class="tog" aria-pressed={!offs[l.name]} onclick={() => (offs = { ...offs, [l.name]: !offs[l.name] })} data-power-load={l.name}>{l.name}</button>
           {/each}
         {/if}

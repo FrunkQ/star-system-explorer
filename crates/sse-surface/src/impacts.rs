@@ -714,6 +714,28 @@ impl CraterField {
         made_since(formed) / made_since(self.t_from).max(1e-300)
     }
 
+    /// The craters `d_km` across and larger that fell since `t` (Myr), against the number that fills the ground.
+    pub fn fallen_since(&self, d_km: f64, t: f64) -> f64 {
+        let d = d_km.max(1e-3);
+        let made = self.n_prod(d, t.max(self.t_from), self.epoch);
+        self.laws.saturation(&self.s, made, d).fill
+    }
+
+    /// Of the marks `d_km` across that ground carries, the share that impacts made: none that the air stops, none
+    /// where the crust has been renewed since, and none from the time water ran there.
+    pub fn pitted_share(&self, d_km: f64) -> f64 {
+        if d_km < self.atm_cut_km {
+            return 0.0;
+        }
+        self.renewal_survival(self.t_from) * (1.0 - self.wet_share())
+    }
+
+    /// The share of the world's life it has had water running on it.
+    pub fn wet_share(&self) -> f64 {
+        let wet = self.wet.1.min(self.epoch) - self.wet.0.max(self.t_from);
+        (wet / (self.epoch - self.t_from).max(1e-9)).clamp(0.0, 1.0)
+    }
+
     /// Craters at least `d_km` across formed between t0 and t1, per km².
     fn n_prod(&self, d_km: f64, t0: f64, t1: f64) -> f64 {
         self.production_from(d_km, t0)(t1)

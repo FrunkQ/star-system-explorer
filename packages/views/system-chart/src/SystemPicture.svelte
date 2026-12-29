@@ -90,7 +90,7 @@
   // UR8: the campaign's craft in orbit and what each is built as, for True to draw beside its world.
   const craftModels = new CraftModels();
   let craftsBuilt = $state.raw<ReadonlyMap<string, SpaceModel | null>>(new Map());
-  const craftsPlaced = $derived(looksTrue ? CraftModels.placed(shipsHere?.now ?? null) : []);
+  const craftsPlaced = $derived(looksTrue ? CraftModels.placed(shipsHere?.now ?? null, shipsHere?.next ?? null) : []);
   // How each one that wears a face feels (SF1), from its readings through the flow; asked again only when they have stirred.
   const craftMoods = new CraftMoods();
   let craftFaces = $state.raw<ReadonlyMap<string, FacePose>>(new Map());

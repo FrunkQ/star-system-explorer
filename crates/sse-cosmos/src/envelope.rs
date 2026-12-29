@@ -11,7 +11,8 @@
 //!                              so neighbouring patches agree at their shared face)
 //! x spiral arm phase:          log spirals worked out from the galaxy's own disc (`arms`, GA1); in
 //!                              an arm the gas and star formation are higher (Roberts 1969)
-//! x vertical position:         thin disc, thick disc and young stars, each with its scale height
+//! x vertical position:         stars by their ages (`layers`), gas and stars being born, each with
+//!                              its scale height
 //! x local texture:             a lognormal factor from keyed value noise on a lattice, smooth in space
 //! ```
 //!
@@ -36,10 +37,16 @@ use sse_core::{Address, Seed};
 /// Pack settings (`provides.other.cosmology.envelope`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct EnvelopeParams {
-    /// Scale heights, pc: gas and young stars, thin disc, thick disc. The
-    /// stars' two are the Milky Way's, whose disc is `heights_disc_kpc` wide,
-    /// and every other disc's go with its own width (`thin_pc`).
+    /// Scale heights, pc: gas, stars being born, thin disc, thick disc. The
+    /// last two are what the arms feel of the old stars and where a white
+    /// dwarf bursts; the stars themselves lie by age (`layers`). They are the
+    /// Milky Way's, whose disc is `heights_disc_kpc` wide, and every other
+    /// disc's go with its own width (`thin_pc`), as the ages' do. The
+    /// gas's is the measured column round the Sun over twice its density in
+    /// the plane (McKee, Parravano and Hollenbach 2015, section 5:
+    /// 13.7 / (2 x 0.041), doi:10.1088/0004-637X/814/1/13).
     pub gas_height_pc: f64,
+    pub birth_height_pc: f64,
     pub thin_height_pc: f64,
     pub thick_height_pc: f64,
     pub heights_disc_kpc: f64,
@@ -90,8 +97,12 @@ pub struct Surroundings {
     pub stars_pc2: f64,
     pub stars_error_pc2: f64,
     /// V dimming by dust from the midplane straight out of the disc,
-    /// magnitudes: 0.12 +- 0.06, the median from the Sun out at high
-    /// latitudes (Gontcharov et al. 2023, doi:10.1134/S1063773723110026).
+    /// magnitudes, over all the clouds of the place: 0.33 +- 0.11, half the
+    /// gas through the disc there, 13.7 +- 1.6 solar masses per pc^2 (the same
+    /// paper), at the Sun's metals, with the 30% dust strays from gas by
+    /// (Bohlin, Savage and Drake 1978, doi:10.1086/156357). From the Sun itself it is 0.12 (Gontcharov
+    /// et al. 2023, doi:10.1134/S1063773723110026), since the Sun sits in a
+    /// cavity that our gas does not have (fudge register, the dust's clouds).
     pub pole_a_v: f64,
     pub pole_a_v_error: f64,
 }
@@ -101,8 +112,8 @@ impl Default for Surroundings {
         Surroundings {
             stars_pc2: 33.4,
             stars_error_pc2: 3.0,
-            pole_a_v: 0.12,
-            pole_a_v_error: 0.06,
+            pole_a_v: 0.33,
+            pole_a_v_error: 0.11,
         }
     }
 }
@@ -110,7 +121,8 @@ impl Default for Surroundings {
 impl Default for EnvelopeParams {
     fn default() -> Self {
         EnvelopeParams {
-            gas_height_pc: 100.0,
+            gas_height_pc: 170.0,
+            birth_height_pc: 100.0,
             thin_height_pc: 300.0,
             thick_height_pc: 900.0,
             heights_disc_kpc: 2.6,
@@ -172,6 +184,13 @@ pub struct Place {
     pub phi: f64,
     pub z_pc: f64,
     pub t_gyr: f64,
+}
+
+impl Place {
+    /// The date there, on the galaxy's clock.
+    pub fn clock(&self) -> f64 {
+        self.t_gyr
+    }
 }
 
 /// The envelope's numbers at a place.
@@ -238,6 +257,8 @@ pub struct GalaxyEnvelope<'a> {
     pub texture: std::cell::OnceCell<Draws>,
     /// GA1: the galaxy's spiral arms through its life, worked out once.
     pub arms: std::cell::OnceCell<crate::arms::ArmHistory>,
+    /// How thick the stars of each age lie, at the last few times asked.
+    pub layers: crate::layers::Kept,
 }
 
 fn is_zero(x: &f64) -> bool {
@@ -318,8 +339,8 @@ impl GalaxyEnvelope<'_> {
         [e.thin_pc(rd), e.thick_pc(rd)]
     }
 
-    /// Of the disc's old stars in a column, how many lie in each parsec at a
-    /// place's height.
+    /// Of the white dwarfs that will burst (type Ia) in a column, how many lie
+    /// in each parsec at a place's height: two layers, for all their ages.
     // plumbing: two layers added by their shares.
     fn layers(&self, p: &Place) -> f64 {
         let vz = |h: f64| m::exp(-p.z_pc.abs() / h) / (2.0 * h);
@@ -437,7 +458,7 @@ impl GalaxyEnvelope<'_> {
     pub fn systems_pc3(&self, p: Place) -> f64 {
         let e = &self.params;
         let s = self.surface(p.r_kpc, p.t_gyr);
-        let stars = s.stars * self.layers(&p);
+        let stars = s.stars * self.star_layers(&p).iter().sum::<f64>();
         stars / e.mean_star_msun
     }
 
@@ -493,12 +514,11 @@ impl GalaxyEnvelope<'_> {
         let arm = self.arm(&p);
         let tex = self.texture(&p);
         let vz = |h: f64| m::exp(-p.z_pc.abs() / h) / (2.0 * h);
-        let layers = self.layers(&p);
         let gas = s.gas * vz(e.gas_height_pc) * arm * tex;
-        let stars = s.stars * layers;
-        let sfr = s.sfr * 1.0e9 * vz(e.gas_height_pc) * arm * tex;
-        let cc = s.cc_rate * 1.0e9 * vz(e.gas_height_pc) * arm * tex;
-        let ia = s.ia_rate * 1.0e9 * layers;
+        let stars = s.stars * self.star_layers(&p).iter().sum::<f64>();
+        let sfr = s.sfr * 1.0e9 * vz(e.birth_height_pc) * arm * tex;
+        let cc = s.cc_rate * 1.0e9 * vz(e.birth_height_pc) * arm * tex;
+        let ia = s.ia_rate * 1.0e9 * self.layers(&p);
         let d = e.sterilising_pc;
         let sterilising = (cc + ia) * 4.0 / 3.0 * m::PI * d * d * d;
         let rd = self.disc_kpc(p.t_gyr);
@@ -627,6 +647,7 @@ impl GalaxyEnvelope<'_> {
             remains: Default::default(),
             texture: Default::default(),
             arms: Default::default(),
+            layers: Default::default(),
         };
         let outer = self.disc.rings.last().map_or(0.0, |r| r.outer_kpc);
         let mut best: Option<(f64, f64)> = None;
@@ -643,7 +664,10 @@ impl GalaxyEnvelope<'_> {
                 g,
             );
             let gr = smooth.green(&l, g);
-            let ok = if complex { gr.complex } else { gr.habitable };
+            // Past the disc's last star there is nowhere to live.
+            let round = 2.0 * m::PI * r * step_kpc * 1.0e6;
+            let stars = smooth.surface(r, t).stars * round / smooth.params.mean_star_msun;
+            let ok = stars >= 1.0 && if complex { gr.complex } else { gr.habitable };
             match (ok, run) {
                 (true, None) => run = Some(r),
                 (false, Some(a)) => {
@@ -817,7 +841,7 @@ impl GalaxyEnvelope<'_> {
         let r0 = self.sun_radius_kpc();
         let s_now = self.surface(r0, now);
         let then = self.surface(r0, now - 4.57).feh;
-        let start = self.disc.t_start_gyr;
+        let start = self.disc.time(0);
         let want = m::pow(10.0, then - s_now.feh);
         // The clock's rate, 1/tau: how fast the rise slows, or quickens where
         // the Sun's part of the disc is still filling out (below nothing).

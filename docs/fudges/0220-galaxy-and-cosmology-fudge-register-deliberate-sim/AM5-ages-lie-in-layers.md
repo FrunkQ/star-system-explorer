@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `layers.rs`, block `sse.galaxy.star_layer` (AM5) | A disc's stars lie in nine layers by age, each with an even exponential profile, as thick as measured round the Sun and scaled by the disc's width (AM2-heights-go-with-width); older than 12.6 billion years, as thick as at that age | The measured law (Mazzi et al. 2024) is for one place in one galaxy. Its authors fit a sech squared profile as well as an exponential one | A thickness from each disc's own clouds, arms and companions, which stir its stars | measured round the Sun |

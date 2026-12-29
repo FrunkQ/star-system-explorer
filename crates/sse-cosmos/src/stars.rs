@@ -21,6 +21,7 @@
 //! `state_at`.
 
 use crate::envelope::{GalaxyEnvelope, GreenParams, Place};
+use crate::layers::{laplace_share, weigh_births, ByAge};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use sse_core::{Address, Draws, Seed, Stream};
@@ -650,25 +651,48 @@ impl<'a> Stars<'a> {
     pub fn expected(&self, cell: [i64; 3], frame: i64) -> f64 {
         let c = self.params.cell_pc;
         let t0 = frame as f64 * self.params.frame_myr;
-        let g = [
-            (cell[0] as f64 + 0.5) * c,
-            (cell[1] as f64 + 0.5) * c,
-            (cell[2] as f64 + 0.5) * c,
-        ];
-        self.density_at(g, t0) * c * c * c
+        self.expected_in(cell, c, t0).iter().sum()
     }
 
-    /// Systems per pc³ at a point of the grid (pc) at `t0` (Myr).
-    pub(crate) fn density_at(&self, g: [f64; 3], t0: f64) -> f64 {
-        let [x, y, z] = self.from_grid(g, t0);
-        let t_gyr = t0 / 1000.0;
-        self.env.systems_pc3(Place {
-            r_kpc: m::hypot(x, y) / 1000.0,
-            phi: m::atan2(y, x),
-            z_pc: z,
-            t_gyr,
-        })
+    /// Expected systems in each span of age (`layers`) in the grid's box
+    /// `ix` of side `size` (pc) at `t0` (Myr): the disc's column at the
+    /// box's middle, which varies over kiloparsecs, by what of each layer
+    /// lies between its floor and its roof.
+    // plumbing: a column's stars by each layer's integral.
+    pub(crate) fn expected_in(&self, ix: [i64; 3], size: f64, t0: f64) -> ByAge {
+        let [x, y] = [ix[0], ix[1]].map(|i| (i as f64 + 0.5) * size);
+        let (r_kpc, t_gyr) = (m::hypot(x, y) / 1000.0, t0 / 1000.0);
+        let column = self.env.surface(r_kpc, t_gyr).stars / self.env.params.mean_star_msun;
+        let within = self.share_within(ix[2], size, t_gyr);
+        let mut out = self.env.star_ages(r_kpc, t_gyr);
+        for (o, w) in out.iter_mut().zip(within) {
+            *o *= column * size * size * w;
+        }
+        out
     }
+
+    /// Of each layer, the share in the grid's slab `iz` of height `size` (pc).
+    // plumbing: each layer's integral.
+    fn share_within(&self, iz: i64, size: f64, t_gyr: f64) -> ByAge {
+        let floor = iz as f64 * size;
+        self.env
+            .star_heights_pc(t_gyr)
+            .map(|h| laplace_share(h, floor, floor + size))
+    }
+
+    /// The births of the stars that lie at a cell's height, from its ring's
+    /// `cdf` (`birth_cdf`).
+    // plumbing: the ring's births by each layer's share.
+    pub(crate) fn births_in(
+        &self,
+        cell: [i64; 3],
+        cdf: &[(f64, f64)],
+        t_now_gyr: f64,
+    ) -> (Vec<(f64, f64)>, f64) {
+        let within = self.share_within(cell[2], self.params.cell_pc, t_now_gyr);
+        weigh_births(cdf, t_now_gyr, &within)
+    }
+
     /// GH4: whether this galaxy holds the remains of others.
     pub(crate) fn has_remains(&self) -> bool {
         self.env
@@ -908,7 +932,8 @@ impl<'a> Stars<'a> {
             Stream::new(&format!("cosmos.stars.v{}", p.key_version)).map_err(|e| e.to_string())?,
         );
         let t0 = frame as f64 * p.frame_myr;
-        let (cdf, acc) = self.birth_cdf(cell, t0 / 1000.0);
+        let (whole, _) = self.birth_cdf(cell, t0 / 1000.0);
+        let (cdf, acc) = self.births_in(cell, &whole, t0 / 1000.0);
         let mut out = vec![];
         for k in 0..n {
             let i = |j: u64| {

@@ -18,6 +18,7 @@ macro_rules! setup {
             remains: Default::default(),
             texture: Default::default(),
             arms: Default::default(),
+            layers: Default::default(),
         };
         let $now = g.now.t_gyr;
         let $sun = $env.sun_radius_kpc();

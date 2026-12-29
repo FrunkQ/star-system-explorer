@@ -52,6 +52,8 @@ export interface FlashGpu {
   readonly mesh: Mesh;
   /** Null: no lightning here. Returns the light of the flash showing now, if one is. */
   set(ask: FlashAsk | null, f: FlashFrame, ink: Vector3): FlashLight | null;
+  /** The channel shown this share as bright: what the eye is held to when the flash dazzles it (gpu-weather.ts). */
+  hold(share: number): void;
   /** The flash showing now (for marks and tests). */
   showing(): Flash | null;
   dispose(): void;
@@ -121,6 +123,7 @@ export function createFlash(): FlashGpu {
   };
   return {
     mesh,
+    hold: (share) => void uGlow.value.multiplyScalar(share),
     showing: () => now,
     set(ask, f, ink) {
       mesh.visible = false;

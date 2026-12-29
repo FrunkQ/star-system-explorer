@@ -20,5 +20,9 @@ sRGB 65, 44, 12 to 108, 79, 43. Under a clear sky 2.55 before and after.
 Tests: `ground-weather.test.ts` OB4 (the shaded ground is drawn at under half of that without the shade).
 
 Seen, not changed: the many-times-scattered light in the air has no light back from the ground (a known gap, HZ1), so a
-clear sky over bright desert is drawn darker than it should be; the panel over the picture says 288 K where the card
-says 22 °C; the light under a lump is the whole deck's mean, not that lump's own.
+clear sky over bright desert is drawn darker than it should be; the light under a lump is the whole deck's mean, not that lump's own.
+
+The box over the picture ("outside 1 bar, 288 K") said the whole world's average as if it were the air at the door,
+where the card said this place's own 22 °C. It now says the card's own figures (`outsideFigures`), bare ground at its
+hour where there is no air; while the place's weather is still being read, or for another date of the star's life, it
+says the world's figure "on average over the world".

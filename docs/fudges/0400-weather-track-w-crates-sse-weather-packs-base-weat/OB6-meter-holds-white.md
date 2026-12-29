@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| OB6-meter-holds-white. `METER_WHITE` in `packages/renderer/src/ground-air.ts` | A picture brighter on the whole than an 18% grey card is closed down only until the brightest look is drawn at 0.76, where the finish's shoulder starts | A reflected-light meter cannot tell pale ground from strong light; one who holds a camera over snow or sand opens up for it | The light falling on the scene, metered at the scene (an incident-light meter), and highlights weighed by how much of the picture they fill | Open: judged on the desert, snow and sea |

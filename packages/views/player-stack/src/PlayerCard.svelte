@@ -32,7 +32,7 @@
       {#if ctx.params.show_view !== false}<span class="view">{subject.view.replace(/-/g, " ")}</span>{/if}
     </header>
     {#if subject.tags.length && ctx.params.show_tags !== false}
-      <ul class="tags" aria-label="Tags">{#each subject.tags as t (t)}<li>{ctx.vocab.tags?.[t] ?? t}</li>{/each}</ul>
+      <ul class="tags" aria-label="Tags">{#each subject.tags as t}<li>{ctx.vocab.tags?.[t] ?? t}</li>{/each}</ul>
     {/if}
     <dl>
       {#each shown as { f, d } (f.field)}

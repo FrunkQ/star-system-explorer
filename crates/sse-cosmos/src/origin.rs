@@ -19,6 +19,7 @@
 //! or at a time when nowhere in the disc was forming any.
 
 use crate::envelope::GalaxyEnvelope;
+use crate::infall::GYR;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 
@@ -207,13 +208,35 @@ fn birthplaces<'a>(
 }
 
 /// How far a star of this age has drifted, one spread.
-// plumbing: grows as the root of its age.
 fn drift_kpc(p: &OriginParams, a: &OriginAsk) -> f64 {
-    p.mig_sigma_kpc * m::sqrt((a.age_gyr / p.mig_ref_gyr).max(0.0))
+    drift_by_age_kpc(p, a.age_gyr * GYR)
+}
+
+// plumbing: grows as the root of its age.
+fn drift_by_age_kpc(p: &OriginParams, age_s: f64) -> f64 {
+    p.mig_sigma_kpc * m::sqrt((age_s / (p.mig_ref_gyr * GYR)).max(0.0))
+}
+
+/// Stars made at `t` anywhere in the disc, `age_s` seconds ago, that are now
+/// where the star is, ring by ring, on one scale for every date.
+// plumbing: `birthplaces`' Gaussian drift, spread over its own width.
+fn drifted_here(env: &GalaxyEnvelope, p: &OriginParams, r_kpc: f64, t: f64, age_s: f64) -> f64 {
+    let drift = drift_by_age_kpc(p, age_s);
+    env.disc
+        .rings
+        .iter()
+        .map(|g| {
+            let (mid, wide) = (0.5 * (g.inner_kpc + g.outer_kpc), g.outer_kpc - g.inner_kpc);
+            // A ring's own width blurs its stars at least this much.
+            let sigma = drift.max(wide);
+            let d = (mid - r_kpc) / sigma;
+            env.surface(mid, t).sfr.max(0.0) * mid * wide * m::exp(-0.5 * d * d) / sigma
+        })
+        .sum()
 }
 
 /// The disc's weight on the same terms: stars per pc³ at the place born
-/// within half a Gyr of `t_b` (from the ring at its radius), times the fit.
+/// within half a Gyr of `t_b`, wherever in the disc that was, times the fit.
 fn disc_weight(env: &GalaxyEnvelope, p: &OriginParams, a: &OriginAsk, o: &Origin) -> f64 {
     if o.impossible.is_some() {
         return 0.0;
@@ -225,7 +248,7 @@ fn disc_weight(env: &GalaxyEnvelope, p: &OriginParams, a: &OriginAsk, o: &Origin
     let (mut all, mut near) = (0.0, 0.0);
     for k in 0..steps {
         let t = t0 + (t1 - t0) * (k as f64 + 0.5) / steps as f64;
-        let f = env.surface(a.r_now_kpc, t).sfr.max(0.0);
+        let f = drifted_here(env, p, a.r_now_kpc, t, (t1 - t) * GYR);
         all += f;
         if (t - o.birth_gyr).abs() <= 0.5 {
             near += f;

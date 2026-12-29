@@ -423,7 +423,7 @@
       {#if likeliest.length}
         <h4>Likeliest for life here</h4>
         <div class="likely" data-web-likeliest>
-          {#each likeliest as k (k.words)}
+          {#each likeliest as k}
             <p class="hint">{k.words}</p>
             {#each k.list as g (g.address)}
               <button type="button" class="act" class:on={g.address === chosen} aria-pressed={g.address === chosen} onclick={() => pick(g.address)}>{sci(g.stars_msun)} Suns · {Math.round(g.safe_share * 100)}% of planets safe</button>
@@ -461,7 +461,7 @@
       {#if web}
         <h4>The model's limits</h4>
         <ul>
-          {#each web.model as m (m)}<li>{m}</li>{/each}
+          {#each web.model as m}<li>{m}</li>{/each}
           <li>Linear growth: knots are drawn where matter crowds, but their inner structure (clusters, haloes) is not simulated here.</li>
         </ul>
       {/if}

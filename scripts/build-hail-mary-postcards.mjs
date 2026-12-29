@@ -306,8 +306,13 @@ async function make(browser, c) {
       if (c.weather) {
         const on = page.locator("[data-weather-controls] button", { hasText: "Today's weather" }).first();
         await on.scrollIntoViewIfNeeded();
+        const globe = page.locator("[data-body] canvas").first();
+        await settled(page, "rest", { timeout: 90000 }).catch((e) => console.log(`${c.name}: ${e.message}`));
+        const bare = await globe.screenshot();
         await on.click();
         await page.waitForSelector('[data-weather-controls][data-weather="on"]', { timeout: 60000 });
+        // The day has been read; the globe draws it seconds later, and a picture asked for before that can run out of time.
+        for (let i = 0; i < 60 && bare.equals(await globe.screenshot()); i++) await page.waitForTimeout(1000);
       }
     } else {
       await view(page, "View style", "3D");
@@ -318,7 +323,7 @@ async function make(browser, c) {
   if (looks) await page.screenshot({ path: `${looks}/${c.id}-view.png` });
   const took = await page.evaluate(() => window.sse.drive("take_postcard", {}));
   if (took.status !== "done") throw new Error(`${c.name}: ${JSON.stringify(took)}`);
-  await page.locator("[data-postcard-drawn]").waitFor({ state: "attached", timeout: 90000 }).catch(async (e) => {
+  await page.locator("[data-postcard-drawn]").waitFor({ state: "attached", timeout: 240000 }).catch(async (e) => {
     throw new Error(`${c.name}: its picture did not come (${e.name}): ${(await page.locator("[data-postcard]").first().innerText().catch(() => "no card")).slice(0, 500)}`);
   });
   await page.locator("[data-postcard-turn]").first().click();

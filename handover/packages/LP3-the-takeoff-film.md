@@ -21,7 +21,12 @@
 - `drive-light.ts` (TV12) is an exhaust's own light in space; this flame is its soot burning on in air. They meet at the
   kernel's jet width. The air's flame could later take its soot from TV12's `sse.jet.*` in place of row LP3-fire's one heat.
 
+- The climb is asked for through `one-ask.ts`, and must stay so. The page asks again at every refresh of its copy of the
+  world, and used to throw away the answer on its way and go to the back of the kernel's queue. On two cores the climb was
+  asked for three times and took 76 s to be shown in two runs of three, so `takeoff.e2e.mjs` went red online (60 s
+  allowed; run 52541490735, 29 Dec 2026). Now the first answer counts, and it is asked for ahead of the page's other reads.
+
 ## Not done
 
 Sound (`handover/design/SSE4-engine-sound.md`), launching on the campaign's own clock, and the film in True on a real card.
-Fudge rows LP3-fire, LP3-cloud, LP3-film. Tests: `takeoff-film.test.ts`, `tests/ui/takeoff.e2e.mjs`.
+Fudge rows LP3-fire, LP3-cloud, LP3-film. Tests: `takeoff-film.test.ts`, `tests/ui/one-ask.test.ts`, `tests/ui/takeoff.e2e.mjs`.

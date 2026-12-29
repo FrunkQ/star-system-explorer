@@ -21,6 +21,7 @@ fn a_drawn_stars_path_comes_back_from_its_place_and_speed() {
         remains: Default::default(),
         texture: Default::default(),
         arms: Default::default(),
+        layers: Default::default(),
     };
     let st = Stars {
         env: &env,

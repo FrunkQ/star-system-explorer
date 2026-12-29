@@ -45,6 +45,7 @@ fn env<'a>(f: &'a Fed, d: &'a crate::rings::Disc) -> GalaxyEnvelope<'a> {
         remains: Default::default(),
         texture: Default::default(),
         arms: Default::default(),
+        layers: Default::default(),
     }
 }
 

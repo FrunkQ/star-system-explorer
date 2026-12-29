@@ -119,7 +119,7 @@
             <p class="source" data-mag-source>
               From {raw?.model ? `the ${raw.model} model` : "the kernel's field facts"}{raw?.grade ? ` (${raw.grade})` : ""}, by read_field; the wind is the kernel's at this world's distance.
             </p>
-            {#if field.notes.length}<ul class="notes" data-mag-notes aria-label="Stand-ins">{#each field.notes as n (n)}<li>{n}</li>{/each}</ul>{/if}
+            {#if field.notes.length}<ul class="notes" data-mag-notes aria-label="Stand-ins">{#each field.notes as n}<li>{n}</li>{/each}</ul>{/if}
           {/if}
           {#if depth === "engine" && cut}
             <p class="engine" data-depth="engine">
