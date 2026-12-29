@@ -8,6 +8,7 @@
 import type { GpuDraw, GpuItem } from "../gpu.ts";
 import { airLuts, type AirShape } from "../air-luts.ts";
 import { CLIPMAP_TIERS, GROUND_MARCH, GroundClipmap, type ClipmapTier } from "../ground-clipmap.ts";
+import { EDGE_LOOKS } from "./sharp.ts";
 import { groundAir } from "../ground-air.ts";
 import type { SurfaceFrame, SurfaceMesh } from "../gpu-surface.ts";
 import type { StandingMesh } from "../gpu-standing.ts";
@@ -120,7 +121,7 @@ export function groundScene(tier: ClipmapTier): { clip: GroundClipmap; march: (t
       ink: "#ffffff",
       contour_m: 50,
       stars: { key: "warm", dirs: new Float32Array([0, 1, 0.2]), light: new Float32Array(3).fill(1e-9) },
-      quality: {},
+      quality: { samples: EDGE_LOOKS },
       // Cloud and rain, so the drops' own shaders are ready for the first wet place.
       weather: {
         here: { deck: { cover: 1, base_m: 1000, top_m: 3000, lift_m: 1000, optical_depth: 20 }, falls: { kind: "rain", of: "water", rate_mm_h: 5, width_m: 0.002, largest_m: 0.006, fall_m_s: 6, count_m3: 50, extinction_m: 3e-4, splash: 3, splash_height_m: 0.02, density_kg_m3: 1000, viscosity_pa_s: 1e-3 }, wind: [2, 0] },

@@ -26,14 +26,32 @@ fn surveyed(name: &str) -> Survey {
     .expect("survey")
 }
 
-/// Wet soluble ground on the Earth fixture (sediment under rain). Where its
-/// limestone and rain fall is drawn with the world, so the first place on a
-/// coarse grid whose rows hold caves (0, 45 until the field draw, 10 Dec 2026).
+/// Wet soluble ground on the Earth fixture (sediment under rain): the first
+/// place on a coarse grid, from the equator out, with a dozen caves in its window, a dozen in the
+/// next one north, and a spring among them. Where its limestone, rain and
+/// springs fall is drawn with the world, and fewer than one cave in ten drains to a
+/// spring, so a place taken blind can hold none (chosen by its spring since
+/// L7k, 29 Dec 2026).
 fn karst(sv: &Survey) -> (f64, f64) {
-    (-4..=4)
-        .flat_map(|i| (-6..6).map(move |j| (15.0 * i as f64, 30.0 * j as f64)))
-        .find(|&(la, lo)| !rows_at(sv, la, lo, 10.0).is_empty())
-        .expect("wet soluble ground somewhere on the Earth fixture")
+    let spring = |p: &Passage| p.openings.iter().any(|o| o.form == "portal");
+    // From the equator out, north before south.
+    (0..25)
+        .map(|k: i32| if k % 2 == 1 { (k + 1) / 2 } else { -k / 2 })
+        .flat_map(|i| (-18..18).map(move |j| (5.0 * i as f64, 10.0 * j as f64)))
+        .find(|&(la, lo)| {
+            let here = rows_at(sv, la, lo, 10.0);
+            if here.len() < 12 {
+                return false;
+            }
+            let north = rows_at(sv, la + 0.18, lo, 10.0);
+            north.len() >= 12
+                && here
+                    .iter()
+                    .take(12)
+                    .chain(north.iter().take(12))
+                    .any(spring)
+        })
+        .expect("wet soluble ground with a spring somewhere on the Earth fixture")
 }
 
 fn rows_at(sv: &Survey, lat: f64, lon: f64, r_km: f64) -> Vec<Passage> {

@@ -3686,6 +3686,291 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.climate.moist_spread",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "vapour_share",
+     "letter": "q"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "air_heat_capacity",
+     "letter": "cp"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "S"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "positive": [
+    {
+     "port": "air_heat_capacity",
+     "says": "the air's heat capacity"
+    },
+    {
+     "port": "temperature",
+     "says": "temperature"
+    }
+   ],
+   "references": [
+    "North, G. R. 1975, Theory of energy-balance climate models, J. Atmos. Sci. 32, 2033: all the heat the air carries poleward as one diffusion down the gradient of surface temperature. doi:10.1175/1520-0469(1975)032<2033:TOEBCM>2.0.CO;2",
+    "Siler, N., Roe, G. H. and Armour, K. C. 2018, Insights into the zonal-mean response of the hydrologic cycle to global warming from a diffusive energy balance model, J. Climate 31, 7481: the same heat as a diffusion of moist static energy, with a smaller diffusivity. doi:10.1175/JCLI-D-18-0081.1"
+   ],
+   "shown": "S = 1 / (1 + (L q / cₚ) L M / (R T²))",
+   "equation": {
+    "name": "How much less readily heat and water spread together than heat alone",
+    "formula": "S = 1 / (1 + q * L / cp * L * M / (R * T * T))",
+    "inputs": {
+     "q": {
+      "kind": "climate.vapour_share",
+      "unit": "1",
+      "name": "water in the air by mass"
+     },
+     "L": {
+      "kind": "climate.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat taken to boil a kilogram of the liquid"
+     },
+     "cp": {
+      "kind": "climate.air_heat_capacity",
+      "unit": "J kg-1 K-1",
+      "name": "heat a kilogram of the air holds per kelvin"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "molar mass of the liquid"
+     },
+     "T": {
+      "kind": "climate.air_temperature",
+      "unit": "K",
+      "name": "temperature of the air"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "gas constant"
+     }
+    },
+    "outputs": {
+     "S": {
+      "kind": "climate.moist_spread",
+      "unit": "1",
+      "name": "spreading rate of heat and water together over that of temperature alone"
+     }
+    },
+    "source": {
+     "text": "Siler, N., Roe, G. H. and Armour, K. C. 2018, J. Climate 31, 7481",
+     "url": "https://doi.org/10.1175/JCLI-D-18-0081.1",
+     "where": "poleward heat as a diffusion of moist static energy"
+    },
+    "explain": {
+     "curious": "Warm air carries heat twice over: in its warmth and in the water it holds. In the tropics more than half the heat on the move is in the water.",
+     "science": "An energy balance that diffuses temperature with D already moves the latent heat, since D is fitted to the whole transport. Written as a diffusion of h = T + Lq/cₚ the same flux needs D dT/dh, and dq/dT follows Clausius and Clapeyron: L M q / (R T²). Using D itself on h counts the water's heat twice."
+    },
+    "examples": [
+     {
+      "q": 0.018,
+      "L": 2500000.0,
+      "cp": 1000.0,
+      "M": 0.02,
+      "T": 300.0,
+      "S": 0.24957516840216545
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.water_carry",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_spread",
+     "letter": "D"
+    },
+    {
+     "port": "world_radius",
+     "letter": "Ra"
+    },
+    {
+     "port": "eddy_ratio",
+     "letter": "e"
+    },
+    {
+     "port": "overturning_share",
+     "letter": "w"
+    },
+    {
+     "port": "heat_slope",
+     "letter": "s"
+    },
+    {
+     "port": "water_heat",
+     "letter": "q"
+    },
+    {
+     "port": "overturning_stability",
+     "letter": "g"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "column_water",
+     "letter": "W"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "water_drift",
+     "letter": "v"
+    },
+    {
+     "port": "water_stirring",
+     "letter": "K"
+    }
+   ],
+   "references": [
+    "Siler, N., Roe, G. H. and Armour, K. C. 2018, Insights into the zonal-mean response of the hydrologic cycle to global warming from a diffusive energy balance model, J. Climate 31, 7481: eddies carry water down its gradient, the overturning winds carry it in their lower branch toward the rising air. doi:10.1175/JCLI-D-18-0081.1",
+    "Neelin, J. D. and Held, I. M. 1987, Modeling tropical convergence based on the moist static energy budget, Monthly Weather Review 115, 3: the heat the overturning winds export for each kilogram of air they bring in. doi:10.1175/1520-0493(1987)115<0003:MTCBOT>2.0.CO;2"
+   ],
+   "positive": [
+    {
+     "port": "overturning_stability",
+     "says": "heat the overturning winds carry off"
+    },
+    {
+     "port": "latent_heat",
+     "says": "the heat to boil the liquid"
+    },
+    {
+     "port": "column_water",
+     "says": "water in the air"
+    }
+   ],
+   "shown": "v = D R w (∂h/∂φ) q / (g L W),  K = D R² e (1 − w) q / (L W)",
+   "equation": {
+    "name": "How fast the winds carry water over the globe",
+    "formula": "v = D * Ra * w * s * q / (g * L * W)\nK = D * Ra ^ 2 * e * (1 - w) * q / (L * W)",
+    "inputs": {
+     "D": {
+      "kind": "climate.diffusion",
+      "unit": "W m-2 K-1",
+      "name": "how readily the world's air spreads heat and water poleward"
+     },
+     "Ra": {
+      "kind": "ocean.world_radius",
+      "unit": "m",
+      "name": "the world's radius"
+     },
+     "e": {
+      "kind": "climate.eddy_water_ratio",
+      "unit": "1",
+      "name": "how readily storms spread water, over how readily they spread heat"
+     },
+     "w": {
+      "kind": "climate.overturning_share",
+      "unit": "1",
+      "name": "share of the heat the overturning winds carry here"
+     },
+     "s": {
+      "kind": "climate.moist_heat_slope",
+      "unit": "K",
+      "name": "rise of the air's heat, warmth and water together, per radian northward"
+     },
+     "q": {
+      "kind": "climate.water_heat",
+      "unit": "K",
+      "name": "heat in the air's water, as the warming it would give the air"
+     },
+     "g": {
+      "kind": "climate.overturning_stability",
+      "unit": "K",
+      "name": "heat the overturning winds carry off for each kilogram of air they bring in, as a warming of that air"
+     },
+     "L": {
+      "kind": "climate.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat taken to boil a kilogram of the liquid"
+     },
+     "W": {
+      "kind": "surface.column_water",
+      "unit": "kg m-2",
+      "name": "water in the air over each square metre"
+     }
+    },
+    "outputs": {
+     "v": {
+      "kind": "climate.water_drift",
+      "unit": "m s-1",
+      "name": "speed northward at which the overturning winds carry the water in the air"
+     },
+     "K": {
+      "kind": "climate.water_stirring",
+      "unit": "m2 s-1",
+      "name": "how readily storms stir the water in the air sideways"
+     }
+    },
+    "source": {
+     "text": "Siler, N., Roe, G. H. and Armour, K. C. 2018, J. Climate 31, 7481",
+     "url": "https://doi.org/10.1175/JCLI-D-18-0081.1",
+     "where": "the split of the moist static energy flux between eddies and the Hadley cell"
+    },
+    "explain": {
+     "curious": "Near the equator the winds sweep water toward the rainiest belt. Further out, storms stir it every way, and that is how rain gets deep inland.",
+     "science": "The energy balance carries heat D cos φ ∂h/∂φ. Its overturning share w moves water the other way at q / g of that heat, and the rest diffuses. Both are fluxes of water across a line of latitude; over the water L W the column holds they are a speed v and a diffusivity K."
+    },
+    "examples": [
+     {
+      "D": 0.17,
+      "Ra": 6000000.0,
+      "e": 1.0,
+      "w": 0.6,
+      "s": -20.0,
+      "q": 30.0,
+      "g": 10.0,
+      "L": 2500000.0,
+      "W": 30.0,
+      "v": -0.4896,
+      "K": 979200.0000000002
+     },
+     {
+      "D": 0.17,
+      "Ra": 6000000.0,
+      "e": 1.0,
+      "w": 0.0,
+      "s": -20.0,
+      "q": 30.0,
+      "g": 10.0,
+      "L": 2500000.0,
+      "W": 30.0,
+      "v": -0.0,
+      "K": 2448000.0000000005
+     }
+    ]
+   }
   }
  ]
 }

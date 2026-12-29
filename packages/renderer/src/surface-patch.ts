@@ -93,6 +93,8 @@ export interface Patch {
   liquid?: LiquidOptics;
   /** What grows at each point: its colour (sRGB 0..255) and the share of the ground it hides (0..255), four bytes. */
   plants?: Uint8Array;
+  /** 1 where a lake stands (L7j), not the sea; left out where there is none. */
+  lake?: Uint8Array;
 }
 
 /** What grows on a tile's sample: its colour (sRGB 0..255) and the share of the ground it hides (0..255); undefined where nothing does. */
@@ -129,7 +131,7 @@ export function bareAt(t: SurfaceTile, q: number): { bare: [number, number, numb
 const BALD = new WeakMap<SurfaceTile, SurfaceTile>();
 
 /**
- * Read the tiles into a grid of n × n points over ±half_m about the site. Liquid covers sit flat at sea level. A body
+ * Read the tiles into a grid of n × n points over ±half_m about the site. Liquid covers sit flat at sea level, a lake at its own. A body
  * below the round size gives `lump`, its radius along a direction in its mean radius (small-body.ts `smallBodyShape`
  * `mean`): the ground is raised or lowered by the lump under it, so Land stands on the same lump the globe draws.
  */
@@ -172,8 +174,11 @@ export function readPatch(tiles: readonly SurfaceTile[], lat_deg: number, lon_de
       const near = at(fx < 0.5 ? i0 : i1, fy < 0.5 ? j0 : j1);
       const cover = t.cover[near]!;
       const al = (q: number) => t.albedo[q]! / 1000;
+      // A lake (L7j) lies flat at its own level, whatever the sea's.
+      const lake = t.lake_dm?.[near] ?? 0;
       p.floor_m[k] = ground;
-      p.height_m[k] = cover !== 0 ? Math.max(ground, sea_m) : ground;
+      if (lake > 0 && cover !== 0) (p.lake ??= new Uint8Array(N))[k] = 1;
+      p.height_m[k] = cover !== 0 ? Math.max(ground, lake > 0 ? e(near) + lake / 10 : sea_m) : ground;
       p.cover[k] = cover;
       p.material[k] = t.material[near]!;
       p.albedo[k] = (al(at(i0, j0)) * (1 - fx) + al(at(i1, j0)) * fx) * (1 - fy) + (al(at(i0, j1)) * (1 - fx) + al(at(i1, j1)) * fx) * fy;
@@ -309,6 +314,51 @@ export function wetCover(cover: number, depth: number): boolean {
   return cover !== 0 && !(cover === COVER_ICE && !(depth > 0));
 }
 
+/** A cover that is a sea's or a lake's liquid. */
+export const isSea = (cover: number): boolean => cover === COVER_WATER || cover === COVER_HYDROCARBON;
+
+const ANY_ROCK = -1;
+/**
+ * What this world's own open ground of a rock sends back, thousandths (of any rock where none of it is open; null where
+ * no ground is open at all): the mean over the tiles' places with nothing lying on them.
+ */
+export function openGround(tiles: readonly SurfaceTile[]): (material: number) => number | null {
+  const open = new Map<number, [number, number]>();
+  const add = (m: number, a: number) => {
+    const [sum, n] = open.get(m) ?? [0, 0];
+    open.set(m, [sum + a, n + 1]);
+  };
+  for (const t of tiles)
+    for (let k = 0; k < t.cover.length; k++)
+      if (t.cover[k] === 0 && !(t.snow?.[k]! > 0)) (add(t.material[k]!, t.albedo[k]!), add(ANY_ROCK, t.albedo[k]!));
+  return (m) => {
+    const o = open.get(m) ?? open.get(ANY_ROCK);
+    return o ? Math.round(o[0] / o[1]) : null;
+  };
+}
+
+/**
+ * Whether a liquid is drawn over a point where the drawn ground stands at `z`, and the kernel's sample that says what is
+ * seen there. The liquid runs level across every cell with a wet corner (`wetOnly`), so its edge is where the ground
+ * rises through it, not where the nearest sample turns wet: samples are tens of metres apart.
+ */
+export function seenAt(p: Patch, x: number, y: number, z: number): { point: GroundPoint; wet: boolean } {
+  const i = Math.min(p.n - 2, Math.max(0, Math.floor((x + p.half_m) / p.step_m)));
+  const j = Math.min(p.n - 2, Math.max(0, Math.floor((y + p.half_m) / p.step_m)));
+  let wet = false;
+  const best: [GroundPoint | null, GroundPoint | null] = [null, null];
+  const far = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
+  for (let c = 0; c < 4; c++) {
+    const [cx, cy] = [-p.half_m + (i + (c & 1)) * p.step_m, -p.half_m + (j + (c >> 1)) * p.step_m];
+    const g = patchPoint(p, cx, cy);
+    const w = wetCover(g.cover, g.depth) ? 1 : 0;
+    if (w && g.z > z) wet = true;
+    const d = (cx - x) ** 2 + (cy - y) ** 2;
+    if (d < far[w]!) ((far[w] = d), (best[w] = g));
+  }
+  return { point: best[wet ? 1 : 0] ?? best[wet ? 0 : 1]!, wet };
+}
+
 /** One point of ground for a mesh: height above the datum, and what lies there. */
 export interface GroundPoint {
   z: number;
@@ -430,34 +480,13 @@ export function wetOnly<M extends { positions: Float32Array; wet: Float32Array; 
 }
 
 /**
- * The sea past the near ground. The baked ground draws the sea's bare floor, over the coarser ring's water, and it reaches
- * beyond the near ground's square: in between no water showed (a dark band across the sea 6 to 9 km off Kennedy, RTX 4070,
- * 29 Dec 2026). From inside the near sea's edge (`near_m`) to past the farthest the baked ground can lie (`baked_m`), from
- * the patch the ring itself is drawn from. Null where the baked ground ends inside the near ground.
- */
-export function seaPastNear(key: string, ring: Patch, near_m: number, baked_m: number, radius_m: number) {
-  if (!(baked_m > near_m)) return null;
-  const n = ring.n;
-  const past = baked_m + 2 * ring.step_m;
-  const without = new Set<number>();
-  for (let j = 0; j < n - 1; j++)
-    for (let i = 0; i < n - 1; i++) {
-      const x0 = -ring.half_m + i * ring.step_m;
-      const y0 = -ring.half_m + j * ring.step_m;
-      if (x0 > past || y0 > past || x0 + ring.step_m < -past || y0 + ring.step_m < -past) without.add(j * n + i);
-    }
-  const sea = wetOnly(groundMesh(key, n, ring.half_m, near_m - ring.step_m, radius_m, (x, y) => patchPoint(ring, x, y), 1, without));
-  return sea.indices.length ? sea : null;
-}
-
-/**
  * Whether any point of a patch lies under a sea (water or hydrocarbon cover). The weather report a landing reads is
  * for the whole band of latitude, so waves, tide and open water are spoken of only where the ground in view has a sea:
- * Everest's band holds the Bay of Bengal, its patch none.
+ * Everest's band holds the Bay of Bengal, its patch none. A lake is not a sea: it has no tide to speak of.
  */
-export function patchHasSea(p: Pick<Patch, "cover"> | null | undefined): boolean {
+export function patchHasSea(p: Pick<Patch, "cover" | "lake"> | null | undefined): boolean {
   if (!p) return false;
-  for (let k = 0; k < p.cover.length; k++) if (p.cover[k] === 1 || p.cover[k] === 3) return true;
+  for (let k = 0; k < p.cover.length; k++) if ((p.cover[k] === 1 || p.cover[k] === 3) && !p.lake?.[k]) return true;
   return false;
 }
 
@@ -468,6 +497,18 @@ export function patchPoint(p: Patch, x: number, y: number): GroundPoint {
   const k = j * p.n + i;
   const z = heightAt(p, x, y);
   return { z, cover: p.cover[k]!, material: p.material[k]!, albedo: p.albedo[k]!, depth: Math.max(0, p.height_m[k]! - p.floor_m[k]!), ...(p.liquid ? { liquid: p.liquid } : {}), ...(p.bare && p.bare[k * 3]! >= 0 ? { bare: [p.bare[k * 3]!, p.bare[k * 3 + 1]!, p.bare[k * 3 + 2]!] as const } : {}), ...(p.plants && p.plants[k * 4 + 3]! > 0 ? { plants: [p.plants[k * 4]!, p.plants[k * 4 + 1]!, p.plants[k * 4 + 2]!, p.plants[k * 4 + 3]!] as const } : {}) };
+}
+
+/**
+ * The near water, a surface of its own over the baked ground (`wetOnly`), out to `reach_m`: the near patch's, then the
+ * coarser patch's. It has to run as far as the baked ground does. Past the near patch the coarser sheet is laid under the
+ * baked ground, its water with it, so without this the bare sea floor showed there as a dark band with square corners
+ * (Kennedy from 500 m up, RTX 4070, 29 Dec 2026).
+ */
+export function nearSea(near: Patch, coarse: Patch, reach_m: number, radius_m: number) {
+  const more = Math.max(0, Math.ceil((reach_m - near.half_m) / near.step_m));
+  const inNear = (x: number, y: number) => Math.max(Math.abs(x), Math.abs(y)) <= near.half_m * (1 + 1e-9);
+  return wetOnly(groundMesh("sea", near.n + 2 * more, near.half_m + more * near.step_m, 0, radius_m, (x, y) => patchPoint(inNear(x, y) ? near : coarse, x, y), 1));
 }
 
 /**

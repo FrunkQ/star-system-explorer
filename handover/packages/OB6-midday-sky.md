@@ -26,8 +26,9 @@ had a very dark navy sky over dim ground.
 - Kennedy and Starbase at noon: about twice as bright, detail in the shade, nothing burnt out.
 - **A dark band across the sea**, 6 to 9 km off, from 500 m over Kennedy. The baked ground at full quality reaches past the near ground's square and
   draws the sea's bare floor over the coarser ring's water, so no water showed between the two. The gap was there before; the dark pictures hid it.
-  `seaPastNear` (`surface-patch.ts`) draws that water now. The lowest tier's baked ground ends inside the near ground, so a software-drawn page never
-  shows it: force `clipmapTier` to "ultra" to see it there.
+  `nearSea` (GD2) now carries the water that far; it is asked for the baked ground's reach with the walker at the edge of the ground that can be
+  walked. The lowest tier's baked ground ends inside the near ground, so a software-drawn page never shows the band: force `clipmapTier` to "ultra"
+  to see it there.
 
 ## Left
 

@@ -90,6 +90,29 @@ try {
   await gm.keyboard.press("Escape");
   await menu.waitFor({ state: "detached", timeout: 3000 });
 
+  // The page nudged just before the press: the browser tells of that scroll after the menu has opened, and it must not
+  // close it (the jungle walk, 29 Dec 2026). A scroll made while it is open moves the body away, so that one does.
+  const longer = await gm.addStyleTag({ content: ".ground > :first-child { margin-bottom: 40px; }" }); // room to scroll
+  const nudge = (by) =>
+    gm.evaluate(
+      ([a, d]) => {
+        const b = document.querySelector(`.body[data-address="${a}"]`);
+        let s = b.parentElement;
+        while (s && !(s.scrollHeight > s.clientHeight + 8 && /auto|scroll|hidden/.test(getComputedStyle(s).overflowY))) s = s.parentElement;
+        if (!s) throw new Error("the chart stands in nothing that scrolls");
+        s.scrollTop += d;
+        const r = b.querySelector(".hit").getBoundingClientRect();
+        if (d > 0) b.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }));
+        return new Promise((ok) => s.addEventListener("scroll", () => setTimeout(ok, 200), { once: true }));
+      },
+      [address, by],
+    );
+  await nudge(9);
+  assert.equal(await menu.count(), 1, "a scroll made before the menu opened leaves it open");
+  await nudge(-9);
+  assert.equal(await menu.count(), 0, "a scroll that moves the body closes its menu");
+  await longer.evaluate((e) => e.remove());
+
   // The foot of the menu switches desk, and the menu reopens with that desk's items.
   await body.click({ button: "right" });
   await menu.locator('[data-other-desk="build"]').click();

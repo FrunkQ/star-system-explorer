@@ -8,7 +8,7 @@ import { BufferGeometry, DataTexture, Mesh, OrthographicCamera, PerspectiveCamer
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { openWorkDevice } from "./stage/device.ts";
 import { Fn, Loop, dot, float, max, normalView, sin, texture, uv, vec2, vec3, vec4 } from "three/tsl";
-import { factorsFrom, PROBE_SIDE, probeKey, type Capabilities, type ProbeResult, type ProbeScene } from "./probe.ts";
+import { factorsFrom, goAgain, quickest, type ProbeGo, PROBE_SIDE, probeKey, type Capabilities, type ProbeResult, type ProbeScene } from "./probe.ts";
 
 type Nav = Navigator & { gpu?: { requestAdapter(): Promise<GpuAdapterLike | null> }; deviceMemory?: number; connection?: { saveData?: boolean } };
 interface GpuAdapterLike {
@@ -157,10 +157,12 @@ export async function measureProbe(caps: Capabilities, o: ProbeOptions = {}): Pr
     return performance.now() - t0;
   };
 
-  const per: Partial<Record<ProbeScene | "empty", number>> = {};
+  const goes: ProbeGo[] = [];
   let closeMs = 0;
   let steady = true;
-  try {
+  const go = async (): Promise<ProbeGo> => {
+    const batches = {} as ProbeGo["batches"];
+    steady = true;
     for (const s of scenes) {
       await renderer.compileAsync(s.scene, s.camera).catch(() => undefined);
       await timeBatch(s, 1);
@@ -173,19 +175,21 @@ export async function measureProbe(caps: Capabilities, o: ProbeOptions = {}): Pr
       const m = median(xs);
       if (xs.length > 1 && Math.max(...xs) > 2 * m && Math.max(...xs) - m > 8) steady = false;
       if (s.id === "empty") closeMs = method === "readback" ? m : 0;
-      else per[s.id] = Math.max(0, m - (method === "readback" ? closeMs : 0)) / k;
+      else batches[s.id] = { ms: m, draws: k };
     }
+    return { close_ms: closeMs, batches };
+  };
+  try {
+    const began = performance.now();
+    do goes.push(await go());
+    while (goAgain(goes, performance.now() - began));
   } catch {
     return null;
   } finally {
     for (const d of disposers) d.dispose();
     renderer.dispose();
   }
-  const scenes_ms = {
-    fill: Math.max(0.01, per.fill ?? NaN),
-    march: Math.max(0.01, per.march ?? NaN),
-    geometry: Math.max(0.01, per.geometry ?? NaN),
-  };
+  const scenes_ms = quickest(goes);
   const round = (x: number) => Math.round(x * 1000) / 1000;
   const sm = { fill: round(scenes_ms.fill), march: round(scenes_ms.march), geometry: round(scenes_ms.geometry) };
   return { schema: "sse.render-probe/1", key: probeKey({ backend, adapter: caps.adapter }, typeof navigator !== "undefined" ? navigator.userAgent : ""), backend, method, scenes_ms: sm, factors: factorsFrom(sm), steady };

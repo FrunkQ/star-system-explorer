@@ -51,6 +51,8 @@ export interface SurfaceTile {
    * sample (0, 0, 0 where the ground is not open airless ice). Its 550 nm value is `albedo`.
    */
   top_rgb?: Channel;
+  /** L7i: how deep a lake stands over the ground, decimetres (0 off the lakes and in the sea); absent where no lake lies. */
+  lake_dm?: Channel;
   /**
    * Presentation only, never from the kernel: bare ground's measured colour, sRGB 0..255 as r, g, b per sample, laid on
    * by the renderer from the data sheet's reflectance rows and `maturity` (renderer ground-optics.ts). NaN where not known.
@@ -144,6 +146,7 @@ const PACKED_CHANNELS: Readonly<Record<string, readonly [1 | 2 | 4, boolean]>> =
   plume_s: [1, false],
   plume_so2: [1, false],
   top_rgb: [2, false],
+  lake_dm: [4, false],
 };
 
 /** The typed array a channel of `width` bytes per value unpacks to. */
@@ -512,6 +515,20 @@ export function bareColour(t: SurfaceTile, i: number): V3 {
   return [Math.min(255, m[0] * k), Math.min(255, m[1] * k), Math.min(255, m[2] * k)];
 }
 
+/** How deep the water over a sample stands, m: a lake's own depth, else the sea's, whose surface is the datum. */
+export function waterDepth(t: SurfaceTile, i: number): number {
+  const lake = t.lake_dm?.[i] ?? 0;
+  return (lake > 0 ? lake : -t.elevation_dm[i]!) / 10;
+}
+
+/** The height of the surface seen from above, m: the ground, a lake's own water over it (`lake_dm`), or the sea at the datum. */
+export function topHeight(t: SurfaceTile, i: number): number {
+  const lake = t.lake_dm?.[i] ?? 0;
+  if (lake > 0) return (t.elevation_dm[i]! + lake) / 10;
+  const c = COVERS[t.cover[i]!] ?? "none";
+  return c !== "none" && c !== "ice" ? 0 : t.elevation_dm[i]! / 10;
+}
+
 /** The share of a sample's ground its plants leave in sight, 0 to 1 (1 on a tile without any). */
 export function plantsLeave(t: SurfaceTile | null | undefined, i: number): number {
   return 1 - (t?.plants_rgba?.[i * 4 + 3] ?? 0) / 255;
@@ -532,7 +549,6 @@ function grownColour(t: SurfaceTile, i: number): V3 {
  * one on (`ground_rgb`), else by its material, lightened with height and by its albedo. Shading (`light`, 0 to 1) comes from the view.
  */
 export function sampleColour(t: SurfaceTile, i: number, light = 1): V3 {
-  const elev = t.elevation_dm[i]! / 10;
   const cover = COVERS[t.cover[i]!] ?? "none";
   // PQ15c: lying snow or frost hides the ground by the share the kernel works out from its depth (`snow`, Niu and Yang
   // 2007), so a snowfield or a frost cap thins into the ground at its edge instead of ending at a line.
@@ -543,7 +559,7 @@ export function sampleColour(t: SurfaceTile, i: number, light = 1): V3 {
     // liquid's own colour by its absorption, with its surface's reflection on top; no colour of its own where the sheet
     // has no optics for it.
     const f = bareColour(t, i);
-    const body = liquidBody(t.liquid, -elev, [toLin(f[0]), toLin(f[1]), toLin(f[2])]);
+    const body = liquidBody(t.liquid, waterDepth(t, i), [toLin(f[0]), toLin(f[1]), toLin(f[2])]);
     const r = liquidSurface(t.liquid);
     c = [toSrgb(r + (1 - r) * body[0]), toSrgb(r + (1 - r) * body[1]), toSrgb(r + (1 - r) * body[2])];
   } else if (cover === "magma") c = [235, 110, 40];

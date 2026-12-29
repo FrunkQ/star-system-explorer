@@ -2913,6 +2913,7 @@ pub(crate) const PACKED_CHANNELS: &[(&str, usize, bool)] = &[
     ("plume_s", 1, false),
     ("plume_so2", 1, false),
     ("top_rgb", 2, false),
+    ("lake_dm", 4, false),
 ];
 
 /// KR5: a tile with its channels as packed numbers (see the `packed` field
@@ -2926,7 +2927,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
     }
     let t = &mut tile;
     let take = std::mem::take::<Vec<u8>>;
-    let chans: [(&str, Vec<u8>); 18] = [
+    let chans: [(&str, Vec<u8>); 19] = [
         (
             "elevation_dm",
             le(&std::mem::take(&mut t.elevation_dm), i32::to_le_bytes),
@@ -2962,6 +2963,10 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
         (
             "top_rgb",
             le(&std::mem::take(&mut t.top_rgb), u16::to_le_bytes),
+        ),
+        (
+            "lake_dm",
+            le(&std::mem::take(&mut t.lake_dm), u32::to_le_bytes),
         ),
     ];
     let mut packed = serde_json::Map::new();
