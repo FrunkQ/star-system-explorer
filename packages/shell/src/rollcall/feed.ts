@@ -6,7 +6,7 @@
 // - otherwise the open campaign: its people (manifest entries) and its constructs' flight logs, read from the kernel.
 // The logs of the day's craft are read as they are needed; a pack's `logs/index.json` says where each one is (RS9
 // part 2); without it the feed looks in the pack's three log folders and cannot follow a docking by catalogue id.
-import { rootOf, GREGORIAN, heldFiles, PERSON, inMemory, namesCarried, type CarriedName, type InMemory, entryFrom, indexRoll, logFrom, sourceFromCrews, sourceFromManifest, epochSecond, sincePresent, type Calendar, type Json, type RecordRead, type RollIndex, type RollLog, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { rootOf, GREGORIAN, heldFiles, withFlown, PERSON, inMemory, namesCarried, type CarriedName, type InMemory, entryFrom, indexRoll, logFrom, sourceFromCrews, sourceFromManifest, epochSecond, sincePresent, type Calendar, type Json, type RecordRead, type RollIndex, type RollLog, type ViewContext } from "../../../ui-contract/src/index.ts";
 
 export interface RollFeed {
   ix: RollIndex;
@@ -63,7 +63,7 @@ export const folderRead = (base: string): PackRead => (p) => getJson(`${base}${p
 
 /** The top pack in the stack that holds a roll (its crews file among its held files), as a reader and its name. */
 export function heldRoll(packs: readonly unknown[]): { read: PackRead; label: string } | null {
-  for (const p of [...packs].reverse()) {
+  for (const p of [...withFlown(packs)].reverse()) {
     const held = heldFiles(p);
     const other = (p as { provides?: { other?: { crews?: unknown; about?: { label?: unknown } } } }).provides?.other;
     if (!held || typeof other?.crews !== "string" || !held(other.crews)) continue;

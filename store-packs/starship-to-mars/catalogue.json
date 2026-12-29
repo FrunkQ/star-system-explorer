@@ -9,7 +9,10 @@
   "pad",
   "gcat_launch_code",
   "dest",
-  "orbital_payload_t"
+  "orbital_payload_t",
+  "purpose",
+  "step",
+  "construct"
  ],
  "launches": [
   [
@@ -20,7 +23,10 @@
    null,
    null,
    "Propellant transfer demo: the ship that is filled",
-   null
+   null,
+   "test",
+   null,
+   "stm-transfer-target"
   ],
   [
    "STM 2027-002",
@@ -30,7 +36,10 @@
    null,
    null,
    "Propellant transfer demo: the ship that fills it",
-   null
+   null,
+   "test",
+   null,
+   "stm-transfer-tanker"
   ],
   [
    "STM 2028-003",
@@ -40,7 +49,10 @@
    null,
    null,
    "Depot 1",
-   null
+   null,
+   "store",
+   "machines-2028",
+   "stm-depot-1"
   ],
   [
    "STM 2028-004",
@@ -50,7 +62,10 @@
    null,
    null,
    "Depot 2",
-   null
+   null,
+   "store",
+   "machines-2028",
+   "stm-depot-2"
   ],
   [
    "STM 2028-005",
@@ -60,7 +75,10 @@
    null,
    null,
    "Depot 3",
-   null
+   null,
+   "store",
+   "machines-2028",
+   "stm-depot-3"
   ],
   [
    "STM 2028-006",
@@ -70,7 +88,10 @@
    null,
    null,
    "Tanker 1",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-1"
   ],
   [
    "STM 2028-007",
@@ -80,7 +101,10 @@
    null,
    null,
    "Tanker 2",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-2"
   ],
   [
    "STM 2028-008",
@@ -90,7 +114,10 @@
    null,
    null,
    "Tanker 3",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-3"
   ],
   [
    "STM 2028-009",
@@ -100,7 +127,10 @@
    null,
    null,
    "Tanker 4",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-4"
   ],
   [
    "STM 2028-010",
@@ -110,7 +140,10 @@
    null,
    null,
    "Tanker 5",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-5"
   ],
   [
    "STM 2028-011",
@@ -120,7 +153,10 @@
    null,
    null,
    "Tanker 6",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-6"
   ],
   [
    "STM 2028-012",
@@ -130,7 +166,10 @@
    null,
    null,
    "Tanker 1",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-1"
   ],
   [
    "STM 2028-013",
@@ -140,7 +179,10 @@
    null,
    null,
    "Tanker 2",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-2"
   ],
   [
    "STM 2028-014",
@@ -150,7 +192,10 @@
    null,
    null,
    "Tanker 3",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-3"
   ],
   [
    "STM 2028-015",
@@ -160,7 +205,10 @@
    null,
    null,
    "Tanker 4",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-4"
   ],
   [
    "STM 2028-016",
@@ -170,7 +218,10 @@
    null,
    null,
    "Tanker 5",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-5"
   ],
   [
    "STM 2028-017",
@@ -180,7 +231,10 @@
    null,
    null,
    "Tanker 6",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-6"
   ],
   [
    "STM 2028-018",
@@ -190,7 +244,10 @@
    null,
    null,
    "Tanker 1",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-1"
   ],
   [
    "STM 2028-019",
@@ -200,7 +257,10 @@
    null,
    null,
    "Tanker 2",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-2"
   ],
   [
    "STM 2028-020",
@@ -210,7 +270,10 @@
    null,
    null,
    "Tanker 3",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-3"
   ],
   [
    "STM 2028-021",
@@ -220,7 +283,10 @@
    null,
    null,
    "Tanker 4",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-4"
   ],
   [
    "STM 2028-022",
@@ -230,7 +296,10 @@
    null,
    null,
    "Tanker 5",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-5"
   ],
   [
    "STM 2028-023",
@@ -240,7 +309,10 @@
    null,
    null,
    "Tanker 6",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-6"
   ],
   [
    "STM 2028-024",
@@ -250,7 +322,10 @@
    null,
    null,
    "Tanker 1",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-1"
   ],
   [
    "STM 2028-025",
@@ -260,7 +335,10 @@
    null,
    null,
    "Tanker 2",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-2"
   ],
   [
    "STM 2028-026",
@@ -270,7 +348,10 @@
    null,
    null,
    "Tanker 3",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-3"
   ],
   [
    "STM 2028-027",
@@ -280,7 +361,10 @@
    null,
    null,
    "Tanker 4",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-4"
   ],
   [
    "STM 2028-028",
@@ -290,7 +374,10 @@
    null,
    null,
    "Tanker 5",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-5"
   ],
   [
    "STM 2028-029",
@@ -300,7 +387,10 @@
    null,
    null,
    "Tanker 6",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-6"
   ],
   [
    "STM 2028-030",
@@ -310,7 +400,10 @@
    null,
    null,
    "Tanker 1",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-1"
   ],
   [
    "STM 2028-031",
@@ -320,7 +413,10 @@
    null,
    null,
    "Tanker 2",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-2"
   ],
   [
    "STM 2028-032",
@@ -330,7 +426,10 @@
    null,
    null,
    "Tanker 3",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-3"
   ],
   [
    "STM 2028-033",
@@ -340,7 +439,10 @@
    null,
    null,
    "Tanker 4",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-4"
   ],
   [
    "STM 2028-034",
@@ -350,7 +452,10 @@
    null,
    null,
    "Tanker 5",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-5"
   ],
   [
    "STM 2028-035",
@@ -360,7 +465,10 @@
    null,
    null,
    "Tanker 6",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-6"
   ],
   [
    "STM 2028-036",
@@ -370,7 +478,10 @@
    null,
    null,
    "Tanker 1",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-1"
   ],
   [
    "STM 2028-037",
@@ -380,7 +491,10 @@
    null,
    null,
    "Tanker 2",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-2"
   ],
   [
    "STM 2028-038",
@@ -390,7 +504,10 @@
    null,
    null,
    "Tanker 3",
-   null
+   null,
+   "tanker",
+   "machines-2028",
+   "stm-tanker-3"
   ],
   [
    "STM 2028-039",
@@ -400,7 +517,10 @@
    null,
    null,
    "Mars ship 1",
-   null
+   null,
+   "cargo",
+   "machines-2028",
+   "stm-2028-ship-1"
   ],
   [
    "STM 2028-040",
@@ -410,7 +530,10 @@
    null,
    null,
    "Mars ship 2",
-   null
+   null,
+   "cargo",
+   "machines-2028",
+   "stm-2028-ship-2"
   ],
   [
    "STM 2028-041",
@@ -420,7 +543,10 @@
    null,
    null,
    "Mars ship 3",
-   null
+   null,
+   "cargo",
+   "machines-2028",
+   "stm-2028-ship-3"
   ],
   [
    "STM 2028-042",
@@ -430,7 +556,10 @@
    null,
    null,
    "Mars ship 4",
-   null
+   null,
+   "cargo",
+   "machines-2028",
+   "stm-2028-ship-4"
   ],
   [
    "STM 2028-043",
@@ -440,7 +569,10 @@
    null,
    null,
    "Mars ship 5",
-   null
+   null,
+   "cargo",
+   "machines-2028",
+   "stm-2028-ship-5"
   ],
   [
    "STM 2030-044",
@@ -450,7 +582,10 @@
    null,
    null,
    "Depot 4",
-   null
+   null,
+   "store",
+   "people-2031",
+   "stm-depot-4"
   ],
   [
    "STM 2030-045",
@@ -460,7 +595,10 @@
    null,
    null,
    "Depot 5",
-   null
+   null,
+   "store",
+   "people-2031",
+   "stm-depot-5"
   ],
   [
    "STM 2030-046",
@@ -470,7 +608,10 @@
    null,
    null,
    "Depot 6",
-   null
+   null,
+   "store",
+   "people-2031",
+   "stm-depot-6"
   ],
   [
    "STM 2030-047",
@@ -480,7 +621,10 @@
    null,
    null,
    "Depot 7",
-   null
+   null,
+   "store",
+   "people-2031",
+   "stm-depot-7"
   ],
   [
    "STM 2030-048",
@@ -490,7 +634,10 @@
    null,
    null,
    "Depot 8",
-   null
+   null,
+   "store",
+   "people-2031",
+   "stm-depot-8"
   ],
   [
    "STM 2030-049",
@@ -500,7 +647,10 @@
    null,
    null,
    "Depot 9",
-   null
+   null,
+   "store",
+   "people-2031",
+   "stm-depot-9"
   ],
   [
    "STM 2030-050",
@@ -510,7 +660,10 @@
    null,
    null,
    "Depot 10",
-   null
+   null,
+   "store",
+   "people-2031",
+   "stm-depot-10"
   ],
   [
    "STM 2030-051",
@@ -520,7 +673,10 @@
    null,
    null,
    "Tanker 7",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-7"
   ],
   [
    "STM 2030-052",
@@ -530,7 +686,10 @@
    null,
    null,
    "Tanker 8",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-8"
   ],
   [
    "STM 2030-053",
@@ -540,7 +699,10 @@
    null,
    null,
    "Tanker 9",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-9"
   ],
   [
    "STM 2030-054",
@@ -550,7 +712,10 @@
    null,
    null,
    "Tanker 10",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-10"
   ],
   [
    "STM 2030-055",
@@ -560,7 +725,10 @@
    null,
    null,
    "Tanker 11",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-11"
   ],
   [
    "STM 2030-056",
@@ -570,7 +738,10 @@
    null,
    null,
    "Tanker 12",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-12"
   ],
   [
    "STM 2030-057",
@@ -580,7 +751,10 @@
    null,
    null,
    "Tanker 13",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-13"
   ],
   [
    "STM 2030-058",
@@ -590,7 +764,10 @@
    null,
    null,
    "Tanker 14",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-14"
   ],
   [
    "STM 2030-059",
@@ -600,7 +777,10 @@
    null,
    null,
    "Tanker 15",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-15"
   ],
   [
    "STM 2030-060",
@@ -610,7 +790,10 @@
    null,
    null,
    "Tanker 16",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-16"
   ],
   [
    "STM 2030-061",
@@ -620,7 +803,10 @@
    null,
    null,
    "Tanker 17",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-17"
   ],
   [
    "STM 2030-062",
@@ -630,7 +816,10 @@
    null,
    null,
    "Tanker 18",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-18"
   ],
   [
    "STM 2030-063",
@@ -640,7 +829,10 @@
    null,
    null,
    "Tanker 7",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-7"
   ],
   [
    "STM 2030-064",
@@ -650,7 +842,10 @@
    null,
    null,
    "Tanker 8",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-8"
   ],
   [
    "STM 2030-065",
@@ -660,7 +855,10 @@
    null,
    null,
    "Tanker 9",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-9"
   ],
   [
    "STM 2030-066",
@@ -670,7 +868,10 @@
    null,
    null,
    "Tanker 10",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-10"
   ],
   [
    "STM 2030-067",
@@ -680,7 +881,10 @@
    null,
    null,
    "Tanker 11",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-11"
   ],
   [
    "STM 2030-068",
@@ -690,7 +894,10 @@
    null,
    null,
    "Tanker 12",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-12"
   ],
   [
    "STM 2030-069",
@@ -700,7 +907,10 @@
    null,
    null,
    "Tanker 13",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-13"
   ],
   [
    "STM 2030-070",
@@ -710,7 +920,10 @@
    null,
    null,
    "Tanker 14",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-14"
   ],
   [
    "STM 2030-071",
@@ -720,7 +933,10 @@
    null,
    null,
    "Tanker 15",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-15"
   ],
   [
    "STM 2030-072",
@@ -730,7 +946,10 @@
    null,
    null,
    "Tanker 16",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-16"
   ],
   [
    "STM 2030-073",
@@ -740,7 +959,10 @@
    null,
    null,
    "Tanker 17",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-17"
   ],
   [
    "STM 2030-074",
@@ -750,7 +972,10 @@
    null,
    null,
    "Tanker 18",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-18"
   ],
   [
    "STM 2030-075",
@@ -760,7 +985,10 @@
    null,
    null,
    "Tanker 7",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-7"
   ],
   [
    "STM 2030-076",
@@ -770,7 +998,10 @@
    null,
    null,
    "Tanker 8",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-8"
   ],
   [
    "STM 2030-077",
@@ -780,7 +1011,10 @@
    null,
    null,
    "Tanker 9",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-9"
   ],
   [
    "STM 2030-078",
@@ -790,7 +1024,10 @@
    null,
    null,
    "Tanker 10",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-10"
   ],
   [
    "STM 2030-079",
@@ -800,7 +1037,10 @@
    null,
    null,
    "Tanker 11",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-11"
   ],
   [
    "STM 2030-080",
@@ -810,7 +1050,10 @@
    null,
    null,
    "Tanker 12",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-12"
   ],
   [
    "STM 2030-081",
@@ -820,7 +1063,10 @@
    null,
    null,
    "Tanker 13",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-13"
   ],
   [
    "STM 2030-082",
@@ -830,7 +1076,10 @@
    null,
    null,
    "Tanker 14",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-14"
   ],
   [
    "STM 2030-083",
@@ -840,7 +1089,10 @@
    null,
    null,
    "Tanker 15",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-15"
   ],
   [
    "STM 2030-084",
@@ -850,7 +1102,10 @@
    null,
    null,
    "Tanker 16",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-16"
   ],
   [
    "STM 2030-085",
@@ -860,7 +1115,10 @@
    null,
    null,
    "Tanker 17",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-17"
   ],
   [
    "STM 2030-086",
@@ -870,7 +1128,10 @@
    null,
    null,
    "Tanker 18",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-18"
   ],
   [
    "STM 2030-087",
@@ -880,7 +1141,10 @@
    null,
    null,
    "Tanker 7",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-7"
   ],
   [
    "STM 2030-088",
@@ -890,7 +1154,10 @@
    null,
    null,
    "Tanker 8",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-8"
   ],
   [
    "STM 2030-089",
@@ -900,7 +1167,10 @@
    null,
    null,
    "Tanker 9",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-9"
   ],
   [
    "STM 2030-090",
@@ -910,7 +1180,10 @@
    null,
    null,
    "Tanker 10",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-10"
   ],
   [
    "STM 2030-091",
@@ -920,7 +1193,10 @@
    null,
    null,
    "Tanker 11",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-11"
   ],
   [
    "STM 2030-092",
@@ -930,7 +1206,10 @@
    null,
    null,
    "Tanker 12",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-12"
   ],
   [
    "STM 2030-093",
@@ -940,7 +1219,10 @@
    null,
    null,
    "Tanker 13",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-13"
   ],
   [
    "STM 2030-094",
@@ -950,7 +1232,10 @@
    null,
    null,
    "Tanker 14",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-14"
   ],
   [
    "STM 2030-095",
@@ -960,7 +1245,10 @@
    null,
    null,
    "Tanker 15",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-15"
   ],
   [
    "STM 2030-096",
@@ -970,7 +1258,10 @@
    null,
    null,
    "Tanker 16",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-16"
   ],
   [
    "STM 2030-097",
@@ -980,7 +1271,10 @@
    null,
    null,
    "Tanker 17",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-17"
   ],
   [
    "STM 2030-098",
@@ -990,7 +1284,10 @@
    null,
    null,
    "Tanker 18",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-18"
   ],
   [
    "STM 2030-099",
@@ -1000,7 +1297,10 @@
    null,
    null,
    "Tanker 7",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-7"
   ],
   [
    "STM 2030-100",
@@ -1010,7 +1310,10 @@
    null,
    null,
    "Tanker 8",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-8"
   ],
   [
    "STM 2030-101",
@@ -1020,7 +1323,10 @@
    null,
    null,
    "Tanker 9",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-9"
   ],
   [
    "STM 2030-102",
@@ -1030,7 +1336,10 @@
    null,
    null,
    "Tanker 10",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-10"
   ],
   [
    "STM 2030-103",
@@ -1040,7 +1349,10 @@
    null,
    null,
    "Tanker 11",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-11"
   ],
   [
    "STM 2030-104",
@@ -1050,7 +1362,10 @@
    null,
    null,
    "Tanker 12",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-12"
   ],
   [
    "STM 2030-105",
@@ -1060,7 +1375,10 @@
    null,
    null,
    "Tanker 13",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-13"
   ],
   [
    "STM 2030-106",
@@ -1070,7 +1388,10 @@
    null,
    null,
    "Tanker 14",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-14"
   ],
   [
    "STM 2030-107",
@@ -1080,7 +1401,10 @@
    null,
    null,
    "Tanker 15",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-15"
   ],
   [
    "STM 2030-108",
@@ -1090,7 +1414,10 @@
    null,
    null,
    "Tanker 16",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-16"
   ],
   [
    "STM 2030-109",
@@ -1100,7 +1427,10 @@
    null,
    null,
    "Tanker 17",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-17"
   ],
   [
    "STM 2030-110",
@@ -1110,7 +1440,10 @@
    null,
    null,
    "Tanker 18",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-18"
   ],
   [
    "STM 2030-111",
@@ -1120,7 +1453,10 @@
    null,
    null,
    "Tanker 7",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-7"
   ],
   [
    "STM 2030-112",
@@ -1130,7 +1466,10 @@
    null,
    null,
    "Tanker 8",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-8"
   ],
   [
    "STM 2030-113",
@@ -1140,7 +1479,10 @@
    null,
    null,
    "Tanker 9",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-9"
   ],
   [
    "STM 2030-114",
@@ -1150,7 +1492,10 @@
    null,
    null,
    "Tanker 10",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-10"
   ],
   [
    "STM 2030-115",
@@ -1160,7 +1505,10 @@
    null,
    null,
    "Tanker 11",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-11"
   ],
   [
    "STM 2030-116",
@@ -1170,7 +1518,10 @@
    null,
    null,
    "Tanker 12",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-12"
   ],
   [
    "STM 2030-117",
@@ -1180,7 +1531,10 @@
    null,
    null,
    "Tanker 13",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-13"
   ],
   [
    "STM 2030-118",
@@ -1190,7 +1544,10 @@
    null,
    null,
    "Tanker 14",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-14"
   ],
   [
    "STM 2030-119",
@@ -1200,7 +1557,10 @@
    null,
    null,
    "Tanker 15",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-15"
   ],
   [
    "STM 2030-120",
@@ -1210,7 +1570,10 @@
    null,
    null,
    "Tanker 16",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-16"
   ],
   [
    "STM 2030-121",
@@ -1220,7 +1583,10 @@
    null,
    null,
    "Tanker 17",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-17"
   ],
   [
    "STM 2030-122",
@@ -1230,7 +1596,10 @@
    null,
    null,
    "Tanker 18",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-18"
   ],
   [
    "STM 2030-123",
@@ -1240,7 +1609,10 @@
    null,
    null,
    "Tanker 7",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-7"
   ],
   [
    "STM 2030-124",
@@ -1250,7 +1622,10 @@
    null,
    null,
    "Tanker 8",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-8"
   ],
   [
    "STM 2030-125",
@@ -1260,7 +1635,10 @@
    null,
    null,
    "Tanker 9",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-9"
   ],
   [
    "STM 2030-126",
@@ -1270,7 +1648,10 @@
    null,
    null,
    "Tanker 10",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-10"
   ],
   [
    "STM 2030-127",
@@ -1280,7 +1661,10 @@
    null,
    null,
    "Tanker 11",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-11"
   ],
   [
    "STM 2030-128",
@@ -1290,7 +1674,10 @@
    null,
    null,
    "Tanker 12",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-12"
   ],
   [
    "STM 2030-129",
@@ -1300,7 +1687,10 @@
    null,
    null,
    "Tanker 13",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-13"
   ],
   [
    "STM 2030-130",
@@ -1310,7 +1700,10 @@
    null,
    null,
    "Tanker 14",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-14"
   ],
   [
    "STM 2030-131",
@@ -1320,7 +1713,10 @@
    null,
    null,
    "Tanker 15",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-15"
   ],
   [
    "STM 2030-132",
@@ -1330,7 +1726,10 @@
    null,
    null,
    "Tanker 16",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-16"
   ],
   [
    "STM 2030-133",
@@ -1340,7 +1739,10 @@
    null,
    null,
    "Tanker 17",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-17"
   ],
   [
    "STM 2030-134",
@@ -1350,7 +1752,10 @@
    null,
    null,
    "Tanker 18",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-18"
   ],
   [
    "STM 2030-135",
@@ -1360,7 +1765,10 @@
    null,
    null,
    "Tanker 7",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-7"
   ],
   [
    "STM 2030-136",
@@ -1370,7 +1778,10 @@
    null,
    null,
    "Tanker 8",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-8"
   ],
   [
    "STM 2030-137",
@@ -1380,7 +1791,10 @@
    null,
    null,
    "Tanker 9",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-9"
   ],
   [
    "STM 2030-138",
@@ -1390,7 +1804,10 @@
    null,
    null,
    "Tanker 10",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-10"
   ],
   [
    "STM 2030-139",
@@ -1400,7 +1817,10 @@
    null,
    null,
    "Tanker 11",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-11"
   ],
   [
    "STM 2030-140",
@@ -1410,7 +1830,10 @@
    null,
    null,
    "Tanker 12",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-12"
   ],
   [
    "STM 2030-141",
@@ -1420,7 +1843,10 @@
    null,
    null,
    "Tanker 13",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-13"
   ],
   [
    "STM 2030-142",
@@ -1430,7 +1856,10 @@
    null,
    null,
    "Tanker 14",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-14"
   ],
   [
    "STM 2031-143",
@@ -1440,7 +1869,10 @@
    null,
    null,
    "Tanker 15",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-15"
   ],
   [
    "STM 2031-144",
@@ -1450,7 +1882,10 @@
    null,
    null,
    "Tanker 16",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-16"
   ],
   [
    "STM 2031-145",
@@ -1460,7 +1895,10 @@
    null,
    null,
    "Tanker 17",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-17"
   ],
   [
    "STM 2031-146",
@@ -1470,7 +1908,10 @@
    null,
    null,
    "Tanker 18",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-18"
   ],
   [
    "STM 2031-147",
@@ -1480,7 +1921,10 @@
    null,
    null,
    "Tanker 7",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-7"
   ],
   [
    "STM 2031-148",
@@ -1490,7 +1934,10 @@
    null,
    null,
    "Tanker 8",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-8"
   ],
   [
    "STM 2031-149",
@@ -1500,7 +1947,10 @@
    null,
    null,
    "Tanker 9",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-9"
   ],
   [
    "STM 2031-150",
@@ -1510,7 +1960,10 @@
    null,
    null,
    "Tanker 10",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-10"
   ],
   [
    "STM 2031-151",
@@ -1520,7 +1973,10 @@
    null,
    null,
    "Tanker 11",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-11"
   ],
   [
    "STM 2031-152",
@@ -1530,7 +1986,10 @@
    null,
    null,
    "Tanker 12",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-12"
   ],
   [
    "STM 2031-153",
@@ -1540,7 +1999,10 @@
    null,
    null,
    "Tanker 13",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-13"
   ],
   [
    "STM 2031-154",
@@ -1550,7 +2012,10 @@
    null,
    null,
    "Tanker 14",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-14"
   ],
   [
    "STM 2031-155",
@@ -1560,7 +2025,10 @@
    null,
    null,
    "Tanker 15",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-15"
   ],
   [
    "STM 2031-156",
@@ -1570,7 +2038,10 @@
    null,
    null,
    "Mars ship 6",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-1"
   ],
   [
    "STM 2031-157",
@@ -1580,7 +2051,10 @@
    null,
    null,
    "Tanker 16",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-16"
   ],
   [
    "STM 2031-158",
@@ -1590,7 +2064,10 @@
    null,
    null,
    "Mars ship 7",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-2"
   ],
   [
    "STM 2031-159",
@@ -1600,7 +2077,10 @@
    null,
    null,
    "Mars ship 8",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-3"
   ],
   [
    "STM 2031-160",
@@ -1610,7 +2090,10 @@
    null,
    null,
    "Tanker 17",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-17"
   ],
   [
    "STM 2031-161",
@@ -1620,7 +2103,10 @@
    null,
    null,
    "Mars ship 9",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-4"
   ],
   [
    "STM 2031-162",
@@ -1630,7 +2116,10 @@
    null,
    null,
    "Tanker 18",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-18"
   ],
   [
    "STM 2031-163",
@@ -1640,7 +2129,10 @@
    null,
    null,
    "Mars ship 10",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-5"
   ],
   [
    "STM 2031-164",
@@ -1650,7 +2142,10 @@
    null,
    null,
    "Tanker 7",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-7"
   ],
   [
    "STM 2031-165",
@@ -1660,7 +2155,10 @@
    null,
    null,
    "Mars ship 11",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-6"
   ],
   [
    "STM 2031-166",
@@ -1670,7 +2168,10 @@
    null,
    null,
    "Tanker 8",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-8"
   ],
   [
    "STM 2031-167",
@@ -1680,7 +2181,10 @@
    null,
    null,
    "Tanker 9",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-9"
   ],
   [
    "STM 2031-168",
@@ -1690,7 +2194,10 @@
    null,
    null,
    "Tanker 10",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-10"
   ],
   [
    "STM 2031-169",
@@ -1700,7 +2207,10 @@
    null,
    null,
    "Tanker 11",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-11"
   ],
   [
    "STM 2031-170",
@@ -1710,7 +2220,10 @@
    null,
    null,
    "Tanker 12",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-12"
   ],
   [
    "STM 2031-171",
@@ -1720,7 +2233,10 @@
    null,
    null,
    "Tanker 13",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-13"
   ],
   [
    "STM 2031-172",
@@ -1730,7 +2246,10 @@
    null,
    null,
    "Tanker 14",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-14"
   ],
   [
    "STM 2031-173",
@@ -1740,7 +2259,10 @@
    null,
    null,
    "Tanker 15",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-15"
   ],
   [
    "STM 2031-174",
@@ -1750,7 +2272,10 @@
    null,
    null,
    "Tanker 16",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-16"
   ],
   [
    "STM 2031-175",
@@ -1760,7 +2285,10 @@
    null,
    null,
    "Mars ship 12",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-7"
   ],
   [
    "STM 2031-176",
@@ -1770,7 +2298,10 @@
    null,
    null,
    "Tanker 17",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-17"
   ],
   [
    "STM 2031-177",
@@ -1780,7 +2311,10 @@
    null,
    null,
    "Mars ship 13",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-8"
   ],
   [
    "STM 2031-178",
@@ -1790,7 +2324,10 @@
    null,
    null,
    "Tanker 18",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-18"
   ],
   [
    "STM 2031-179",
@@ -1800,7 +2337,10 @@
    null,
    null,
    "Mars ship 14",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-9"
   ],
   [
    "STM 2031-180",
@@ -1810,7 +2350,10 @@
    null,
    null,
    "Mars ship 15",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-10"
   ],
   [
    "STM 2031-181",
@@ -1820,7 +2363,10 @@
    null,
    null,
    "Tanker 7",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-7"
   ],
   [
    "STM 2031-182",
@@ -1830,7 +2376,10 @@
    null,
    null,
    "Mars ship 16",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-11"
   ],
   [
    "STM 2031-183",
@@ -1840,7 +2389,10 @@
    null,
    null,
    "Tanker 8",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-8"
   ],
   [
    "STM 2031-184",
@@ -1850,7 +2402,10 @@
    null,
    null,
    "Mars ship 17",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-12"
   ],
   [
    "STM 2031-185",
@@ -1860,7 +2415,10 @@
    null,
    null,
    "Tanker 9",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-9"
   ],
   [
    "STM 2031-186",
@@ -1870,7 +2428,10 @@
    null,
    null,
    "Mars ship 18",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-13"
   ],
   [
    "STM 2031-187",
@@ -1880,7 +2441,10 @@
    null,
    null,
    "Tanker 10",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-10"
   ],
   [
    "STM 2031-188",
@@ -1890,7 +2454,10 @@
    null,
    null,
    "Mars ship 19",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-14"
   ],
   [
    "STM 2031-189",
@@ -1900,7 +2467,10 @@
    null,
    null,
    "Mars ship 20",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-15"
   ],
   [
    "STM 2031-190",
@@ -1910,7 +2480,10 @@
    null,
    null,
    "Tanker 11",
-   null
+   null,
+   "tanker",
+   "people-2031",
+   "stm-tanker-11"
   ],
   [
    "STM 2031-191",
@@ -1920,7 +2493,10 @@
    null,
    null,
    "Mars ship 21",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-16"
   ],
   [
    "STM 2031-192",
@@ -1930,7 +2506,10 @@
    null,
    null,
    "Mars ship 22",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-17"
   ],
   [
    "STM 2031-193",
@@ -1940,7 +2519,10 @@
    null,
    null,
    "Mars ship 23",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-18"
   ],
   [
    "STM 2031-194",
@@ -1950,7 +2532,10 @@
    null,
    null,
    "Mars ship 24",
-   null
+   null,
+   "cargo",
+   "people-2031",
+   "stm-2031-ship-19"
   ],
   [
    "STM 2031-195",
@@ -1960,7 +2545,10 @@
    null,
    null,
    "Mars ship 25 (first crew)",
-   null
+   null,
+   "crew",
+   "people-2031",
+   "stm-2031-ship-20"
   ],
   [
    "STM 2033-196",
@@ -1970,7 +2558,10 @@
    null,
    null,
    "Depot 12",
-   null
+   null,
+   "store",
+   "cargo-2033",
+   "stm-depot-12"
   ],
   [
    "STM 2033-197",
@@ -1980,7 +2571,10 @@
    null,
    null,
    "Depot 13",
-   null
+   null,
+   "store",
+   "cargo-2033",
+   "stm-depot-13"
   ],
   [
    "STM 2033-198",
@@ -1990,7 +2584,10 @@
    null,
    null,
    "Depot 14",
-   null
+   null,
+   "store",
+   "cargo-2033",
+   "stm-depot-14"
   ],
   [
    "STM 2033-199",
@@ -2000,7 +2597,10 @@
    null,
    null,
    "Depot 11",
-   null
+   null,
+   "store",
+   "crew-2033",
+   "stm-depot-11"
   ],
   [
    "STM 2033-200",
@@ -2010,7 +2610,10 @@
    null,
    null,
    "Depot 15",
-   null
+   null,
+   "store",
+   "cargo-2033",
+   "stm-depot-15"
   ],
   [
    "STM 2033-201",
@@ -2020,7 +2623,10 @@
    null,
    null,
    "Depot 16",
-   null
+   null,
+   "store",
+   "cargo-2033",
+   "stm-depot-16"
   ],
   [
    "STM 2033-202",
@@ -2030,7 +2636,10 @@
    null,
    null,
    "Depot 17",
-   null
+   null,
+   "store",
+   "cargo-2033",
+   "stm-depot-17"
   ],
   [
    "STM 2033-203",
@@ -2040,7 +2649,10 @@
    null,
    null,
    "Depot 18",
-   null
+   null,
+   "store",
+   "cargo-2033",
+   "stm-depot-18"
   ],
   [
    "STM 2033-204",
@@ -2050,7 +2662,10 @@
    null,
    null,
    "Depot 19",
-   null
+   null,
+   "store",
+   "cargo-2033",
+   "stm-depot-19"
   ],
   [
    "STM 2033-205",
@@ -2060,7 +2675,10 @@
    null,
    null,
    "Tanker 19",
-   null
+   null,
+   "tanker",
+   "crew-2033",
+   "stm-tanker-19"
   ],
   [
    "STM 2033-206",
@@ -2070,7 +2688,10 @@
    null,
    null,
    "Depot 20",
-   null
+   null,
+   "store",
+   "cargo-2033",
+   "stm-depot-20"
   ],
   [
    "STM 2033-207",
@@ -2080,7 +2701,10 @@
    null,
    null,
    "Depot 21",
-   null
+   null,
+   "store",
+   "cargo-2033",
+   "stm-depot-21"
   ],
   [
    "STM 2033-208",
@@ -2090,7 +2714,10 @@
    null,
    null,
    "Tanker 20",
-   null
+   null,
+   "tanker",
+   "crew-2033",
+   "stm-tanker-20"
   ],
   [
    "STM 2033-209",
@@ -2100,7 +2727,10 @@
    null,
    null,
    "Tanker 23",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-23"
   ],
   [
    "STM 2033-210",
@@ -2110,7 +2740,10 @@
    null,
    null,
    "Tanker 24",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-24"
   ],
   [
    "STM 2033-211",
@@ -2120,7 +2753,10 @@
    null,
    null,
    "Tanker 25",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-25"
   ],
   [
    "STM 2033-212",
@@ -2130,7 +2766,10 @@
    null,
    null,
    "Tanker 26",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-26"
   ],
   [
    "STM 2033-213",
@@ -2140,7 +2779,10 @@
    null,
    null,
    "Tanker 21",
-   null
+   null,
+   "tanker",
+   "crew-2033",
+   "stm-tanker-21"
   ],
   [
    "STM 2033-214",
@@ -2150,7 +2792,10 @@
    null,
    null,
    "Tanker 27",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-27"
   ],
   [
    "STM 2033-215",
@@ -2160,7 +2805,10 @@
    null,
    null,
    "Tanker 28",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-28"
   ],
   [
    "STM 2033-216",
@@ -2170,7 +2818,10 @@
    null,
    null,
    "Tanker 29",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-29"
   ],
   [
    "STM 2033-217",
@@ -2180,7 +2831,10 @@
    null,
    null,
    "Tanker 30",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-30"
   ],
   [
    "STM 2033-218",
@@ -2190,7 +2844,10 @@
    null,
    null,
    "Tanker 31",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-31"
   ],
   [
    "STM 2033-219",
@@ -2200,7 +2857,10 @@
    null,
    null,
    "Tanker 32",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-32"
   ],
   [
    "STM 2033-220",
@@ -2210,7 +2870,10 @@
    null,
    null,
    "Tanker 33",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-33"
   ],
   [
    "STM 2033-221",
@@ -2220,7 +2883,10 @@
    null,
    null,
    "Tanker 34",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-34"
   ],
   [
    "STM 2033-222",
@@ -2230,7 +2896,10 @@
    null,
    null,
    "Tanker 22",
-   null
+   null,
+   "tanker",
+   "crew-2033",
+   "stm-tanker-22"
   ],
   [
    "STM 2033-223",
@@ -2240,7 +2909,10 @@
    null,
    null,
    "Tanker 23",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-23"
   ],
   [
    "STM 2033-224",
@@ -2250,7 +2922,10 @@
    null,
    null,
    "Tanker 24",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-24"
   ],
   [
    "STM 2033-225",
@@ -2260,7 +2935,10 @@
    null,
    null,
    "Tanker 25",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-25"
   ],
   [
    "STM 2033-226",
@@ -2270,7 +2948,10 @@
    null,
    null,
    "Tanker 26",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-26"
   ],
   [
    "STM 2033-227",
@@ -2280,7 +2961,10 @@
    null,
    null,
    "Tanker 27",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-27"
   ],
   [
    "STM 2033-228",
@@ -2290,7 +2974,10 @@
    null,
    null,
    "Tanker 28",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-28"
   ],
   [
    "STM 2033-229",
@@ -2300,7 +2987,10 @@
    null,
    null,
    "Tanker 29",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-29"
   ],
   [
    "STM 2033-230",
@@ -2310,7 +3000,10 @@
    null,
    null,
    "Tanker 19",
-   null
+   null,
+   "tanker",
+   "crew-2033",
+   "stm-tanker-19"
   ],
   [
    "STM 2033-231",
@@ -2320,7 +3013,10 @@
    null,
    null,
    "Tanker 30",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-30"
   ],
   [
    "STM 2033-232",
@@ -2330,7 +3026,10 @@
    null,
    null,
    "Tanker 31",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-31"
   ],
   [
    "STM 2033-233",
@@ -2340,7 +3039,10 @@
    null,
    null,
    "Tanker 32",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-32"
   ],
   [
    "STM 2033-234",
@@ -2350,7 +3052,10 @@
    null,
    null,
    "Tanker 33",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-33"
   ],
   [
    "STM 2033-235",
@@ -2360,7 +3065,10 @@
    null,
    null,
    "Tanker 34",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-34"
   ],
   [
    "STM 2033-236",
@@ -2370,7 +3078,10 @@
    null,
    null,
    "Tanker 23",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-23"
   ],
   [
    "STM 2033-237",
@@ -2380,7 +3091,10 @@
    null,
    null,
    "Tanker 24",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-24"
   ],
   [
    "STM 2033-238",
@@ -2390,7 +3104,10 @@
    null,
    null,
    "Tanker 25",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-25"
   ],
   [
    "STM 2033-239",
@@ -2400,7 +3117,10 @@
    null,
    null,
    "Tanker 20",
-   null
+   null,
+   "tanker",
+   "crew-2033",
+   "stm-tanker-20"
   ],
   [
    "STM 2033-240",
@@ -2410,7 +3130,10 @@
    null,
    null,
    "Tanker 26",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-26"
   ],
   [
    "STM 2033-241",
@@ -2420,7 +3143,10 @@
    null,
    null,
    "Tanker 27",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-27"
   ],
   [
    "STM 2033-242",
@@ -2430,7 +3156,10 @@
    null,
    null,
    "Tanker 28",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-28"
   ],
   [
    "STM 2033-243",
@@ -2440,7 +3169,10 @@
    null,
    null,
    "Tanker 29",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-29"
   ],
   [
    "STM 2033-244",
@@ -2450,7 +3182,10 @@
    null,
    null,
    "Tanker 30",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-30"
   ],
   [
    "STM 2033-245",
@@ -2460,7 +3195,10 @@
    null,
    null,
    "Tanker 31",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-31"
   ],
   [
    "STM 2033-246",
@@ -2470,7 +3208,10 @@
    null,
    null,
    "Tanker 32",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-32"
   ],
   [
    "STM 2033-247",
@@ -2480,7 +3221,10 @@
    null,
    null,
    "Tanker 21",
-   null
+   null,
+   "tanker",
+   "crew-2033",
+   "stm-tanker-21"
   ],
   [
    "STM 2033-248",
@@ -2490,7 +3234,10 @@
    null,
    null,
    "Tanker 33",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-33"
   ],
   [
    "STM 2033-249",
@@ -2500,7 +3247,10 @@
    null,
    null,
    "Tanker 34",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-34"
   ],
   [
    "STM 2033-250",
@@ -2510,7 +3260,10 @@
    null,
    null,
    "Tanker 23",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-23"
   ],
   [
    "STM 2033-251",
@@ -2520,7 +3273,10 @@
    null,
    null,
    "Tanker 24",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-24"
   ],
   [
    "STM 2033-252",
@@ -2530,7 +3286,10 @@
    null,
    null,
    "Tanker 25",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-25"
   ],
   [
    "STM 2033-253",
@@ -2540,7 +3299,10 @@
    null,
    null,
    "Tanker 26",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-26"
   ],
   [
    "STM 2033-254",
@@ -2550,7 +3312,10 @@
    null,
    null,
    "Tanker 27",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-27"
   ],
   [
    "STM 2033-255",
@@ -2560,7 +3325,10 @@
    null,
    null,
    "Tanker 28",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-28"
   ],
   [
    "STM 2033-256",
@@ -2570,7 +3338,10 @@
    null,
    null,
    "Tanker 22",
-   null
+   null,
+   "tanker",
+   "crew-2033",
+   "stm-tanker-22"
   ],
   [
    "STM 2033-257",
@@ -2580,7 +3351,10 @@
    null,
    null,
    "Tanker 29",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-29"
   ],
   [
    "STM 2033-258",
@@ -2590,7 +3364,10 @@
    null,
    null,
    "Tanker 30",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-30"
   ],
   [
    "STM 2033-259",
@@ -2600,7 +3377,10 @@
    null,
    null,
    "Tanker 31",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-31"
   ],
   [
    "STM 2033-260",
@@ -2610,7 +3390,10 @@
    null,
    null,
    "Tanker 32",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-32"
   ],
   [
    "STM 2033-261",
@@ -2620,7 +3403,10 @@
    null,
    null,
    "Tanker 33",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-33"
   ],
   [
    "STM 2033-262",
@@ -2630,7 +3416,10 @@
    null,
    null,
    "Tanker 34",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-34"
   ],
   [
    "STM 2033-263",
@@ -2640,7 +3429,10 @@
    null,
    null,
    "Tanker 23",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-23"
   ],
   [
    "STM 2033-264",
@@ -2650,7 +3442,10 @@
    null,
    null,
    "Tanker 19",
-   null
+   null,
+   "tanker",
+   "crew-2033",
+   "stm-tanker-19"
   ],
   [
    "STM 2033-265",
@@ -2660,7 +3455,10 @@
    null,
    null,
    "Tanker 24",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-24"
   ],
   [
    "STM 2033-266",
@@ -2670,7 +3468,10 @@
    null,
    null,
    "Tanker 25",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-25"
   ],
   [
    "STM 2033-267",
@@ -2680,7 +3481,10 @@
    null,
    null,
    "Tanker 26",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-26"
   ],
   [
    "STM 2033-268",
@@ -2690,7 +3494,10 @@
    null,
    null,
    "Tanker 27",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-27"
   ],
   [
    "STM 2033-269",
@@ -2700,7 +3507,10 @@
    null,
    null,
    "Tanker 28",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-28"
   ],
   [
    "STM 2033-270",
@@ -2710,7 +3520,10 @@
    null,
    null,
    "Tanker 29",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-29"
   ],
   [
    "STM 2033-271",
@@ -2720,7 +3533,10 @@
    null,
    null,
    "Tanker 30",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-30"
   ],
   [
    "STM 2033-272",
@@ -2730,7 +3546,10 @@
    null,
    null,
    "Tanker 20",
-   null
+   null,
+   "tanker",
+   "crew-2033",
+   "stm-tanker-20"
   ],
   [
    "STM 2033-273",
@@ -2740,7 +3559,10 @@
    null,
    null,
    "Tanker 31",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-31"
   ],
   [
    "STM 2033-274",
@@ -2750,7 +3572,10 @@
    null,
    null,
    "Tanker 32",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-32"
   ],
   [
    "STM 2033-275",
@@ -2760,7 +3585,10 @@
    null,
    null,
    "Tanker 33",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-33"
   ],
   [
    "STM 2033-276",
@@ -2770,7 +3598,10 @@
    null,
    null,
    "Tanker 34",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-34"
   ],
   [
    "STM 2033-277",
@@ -2780,7 +3611,10 @@
    null,
    null,
    "Tanker 23",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-23"
   ],
   [
    "STM 2033-278",
@@ -2790,7 +3624,10 @@
    null,
    null,
    "Tanker 24",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-24"
   ],
   [
    "STM 2033-279",
@@ -2800,7 +3637,10 @@
    null,
    null,
    "Tanker 25",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-25"
   ],
   [
    "STM 2033-280",
@@ -2810,7 +3650,10 @@
    null,
    null,
    "Tanker 26",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-26"
   ],
   [
    "STM 2033-281",
@@ -2820,7 +3663,10 @@
    null,
    null,
    "Tanker 27",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-27"
   ],
   [
    "STM 2033-282",
@@ -2830,7 +3676,10 @@
    null,
    null,
    "Tanker 28",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-28"
   ],
   [
    "STM 2033-283",
@@ -2840,7 +3689,10 @@
    null,
    null,
    "Tanker 29",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-29"
   ],
   [
    "STM 2033-284",
@@ -2850,7 +3702,10 @@
    null,
    null,
    "Tanker 30",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-30"
   ],
   [
    "STM 2033-285",
@@ -2860,7 +3715,10 @@
    null,
    null,
    "Mars ship 26 (crew)",
-   null
+   null,
+   "crew",
+   "crew-2033",
+   "stm-2033-crew-ship-1"
   ],
   [
    "STM 2033-286",
@@ -2870,7 +3728,10 @@
    null,
    null,
    "Tanker 31",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-31"
   ],
   [
    "STM 2033-287",
@@ -2880,7 +3741,10 @@
    null,
    null,
    "Tanker 32",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-32"
   ],
   [
    "STM 2033-288",
@@ -2890,7 +3754,10 @@
    null,
    null,
    "Mars ship 27 (crew)",
-   null
+   null,
+   "crew",
+   "crew-2033",
+   "stm-2033-crew-ship-2"
   ],
   [
    "STM 2033-289",
@@ -2900,7 +3767,10 @@
    null,
    null,
    "Tanker 33",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-33"
   ],
   [
    "STM 2033-290",
@@ -2910,7 +3780,10 @@
    null,
    null,
    "Tanker 34",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-34"
   ],
   [
    "STM 2033-291",
@@ -2920,7 +3793,10 @@
    null,
    null,
    "Tanker 23",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-23"
   ],
   [
    "STM 2033-292",
@@ -2930,7 +3806,10 @@
    null,
    null,
    "Tanker 24",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-24"
   ],
   [
    "STM 2033-293",
@@ -2940,7 +3819,10 @@
    null,
    null,
    "Tanker 25",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-25"
   ],
   [
    "STM 2033-294",
@@ -2950,7 +3832,10 @@
    null,
    null,
    "Tanker 26",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-26"
   ],
   [
    "STM 2033-295",
@@ -2960,7 +3845,10 @@
    null,
    null,
    "Tanker 27",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-27"
   ],
   [
    "STM 2033-296",
@@ -2970,7 +3858,10 @@
    null,
    null,
    "Tanker 28",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-28"
   ],
   [
    "STM 2033-297",
@@ -2980,7 +3871,10 @@
    null,
    null,
    "Tanker 29",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-29"
   ],
   [
    "STM 2033-298",
@@ -2990,7 +3884,10 @@
    null,
    null,
    "Tanker 30",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-30"
   ],
   [
    "STM 2033-299",
@@ -3000,7 +3897,10 @@
    null,
    null,
    "Tanker 31",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-31"
   ],
   [
    "STM 2033-300",
@@ -3010,7 +3910,10 @@
    null,
    null,
    "Tanker 32",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-32"
   ],
   [
    "STM 2033-301",
@@ -3020,7 +3923,10 @@
    null,
    null,
    "Tanker 33",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-33"
   ],
   [
    "STM 2033-302",
@@ -3030,7 +3936,10 @@
    null,
    null,
    "Tanker 34",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-34"
   ],
   [
    "STM 2033-303",
@@ -3040,7 +3949,10 @@
    null,
    null,
    "Tanker 23",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-23"
   ],
   [
    "STM 2033-304",
@@ -3050,7 +3962,10 @@
    null,
    null,
    "Tanker 24",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-24"
   ],
   [
    "STM 2033-305",
@@ -3060,7 +3975,10 @@
    null,
    null,
    "Tanker 25",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-25"
   ],
   [
    "STM 2033-306",
@@ -3070,7 +3988,10 @@
    null,
    null,
    "Tanker 26",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-26"
   ],
   [
    "STM 2033-307",
@@ -3080,7 +4001,10 @@
    null,
    null,
    "Mars ship 28",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-1"
   ],
   [
    "STM 2033-308",
@@ -3090,7 +4014,10 @@
    null,
    null,
    "Mars ship 29",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-2"
   ],
   [
    "STM 2033-309",
@@ -3100,7 +4027,10 @@
    null,
    null,
    "Tanker 27",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-27"
   ],
   [
    "STM 2033-310",
@@ -3110,7 +4040,10 @@
    null,
    null,
    "Mars ship 30",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-3"
   ],
   [
    "STM 2033-311",
@@ -3120,7 +4053,10 @@
    null,
    null,
    "Tanker 28",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-28"
   ],
   [
    "STM 2033-312",
@@ -3130,7 +4066,10 @@
    null,
    null,
    "Mars ship 31",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-4"
   ],
   [
    "STM 2033-313",
@@ -3140,7 +4079,10 @@
    null,
    null,
    "Mars ship 32",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-5"
   ],
   [
    "STM 2033-314",
@@ -3150,7 +4092,10 @@
    null,
    null,
    "Tanker 29",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-29"
   ],
   [
    "STM 2033-315",
@@ -3160,7 +4105,10 @@
    null,
    null,
    "Mars ship 33",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-6"
   ],
   [
    "STM 2033-316",
@@ -3170,7 +4118,10 @@
    null,
    null,
    "Tanker 30",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-30"
   ],
   [
    "STM 2033-317",
@@ -3180,7 +4131,10 @@
    null,
    null,
    "Mars ship 34",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-7"
   ],
   [
    "STM 2033-318",
@@ -3190,7 +4144,10 @@
    null,
    null,
    "Mars ship 35",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-8"
   ],
   [
    "STM 2033-319",
@@ -3200,7 +4157,10 @@
    null,
    null,
    "Tanker 31",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-31"
   ],
   [
    "STM 2033-320",
@@ -3210,7 +4170,10 @@
    null,
    null,
    "Mars ship 36",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-9"
   ],
   [
    "STM 2033-321",
@@ -3220,7 +4183,10 @@
    null,
    null,
    "Tanker 32",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-32"
   ],
   [
    "STM 2033-322",
@@ -3230,7 +4196,10 @@
    null,
    null,
    "Mars ship 37",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-10"
   ],
   [
    "STM 2033-323",
@@ -3240,7 +4209,10 @@
    null,
    null,
    "Tanker 33",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-33"
   ],
   [
    "STM 2033-324",
@@ -3250,7 +4222,10 @@
    null,
    null,
    "Mars ship 38",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-11"
   ],
   [
    "STM 2033-325",
@@ -3260,7 +4235,10 @@
    null,
    null,
    "Mars ship 39",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-12"
   ],
   [
    "STM 2033-326",
@@ -3270,7 +4248,10 @@
    null,
    null,
    "Tanker 34",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-34"
   ],
   [
    "STM 2033-327",
@@ -3280,7 +4261,10 @@
    null,
    null,
    "Mars ship 40",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-13"
   ],
   [
    "STM 2033-328",
@@ -3290,7 +4274,10 @@
    null,
    null,
    "Tanker 23",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-23"
   ],
   [
    "STM 2033-329",
@@ -3300,7 +4287,10 @@
    null,
    null,
    "Mars ship 41",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-14"
   ],
   [
    "STM 2033-330",
@@ -3310,7 +4300,10 @@
    null,
    null,
    "Mars ship 42",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-15"
   ],
   [
    "STM 2033-331",
@@ -3320,7 +4313,10 @@
    null,
    null,
    "Tanker 24",
-   null
+   null,
+   "tanker",
+   "cargo-2033",
+   "stm-tanker-24"
   ],
   [
    "STM 2033-332",
@@ -3330,7 +4326,10 @@
    null,
    null,
    "Mars ship 43",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-16"
   ],
   [
    "STM 2033-333",
@@ -3340,7 +4339,10 @@
    null,
    null,
    "Mars ship 44",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-17"
   ],
   [
    "STM 2033-334",
@@ -3350,7 +4352,10 @@
    null,
    null,
    "Mars ship 45",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-18"
   ],
   [
    "STM 2033-335",
@@ -3360,7 +4365,10 @@
    null,
    null,
    "Mars ship 46",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-19"
   ],
   [
    "STM 2033-336",
@@ -3370,7 +4378,10 @@
    null,
    null,
    "Mars-only ship (our design)",
-   null
+   null,
+   "cargo",
+   "cargo-2033",
+   "stm-2033-ship-20"
   ]
  ],
  "departed": [

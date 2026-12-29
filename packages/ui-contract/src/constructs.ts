@@ -183,6 +183,7 @@ export function flightLines(log: Json | null | undefined, yr: (at_s: number) => 
       : e.kind === "join" ? `Joined ${typeof e.with === "string" ? place(e.with) : "another craft"}`
       : e.kind === "stop" && e.type === "refuel" ? `Refuelled${at ? ` at ${at}` : ""}`
       : e.kind === "stop" && (e.type === "load" || e.type === "unload") ? `${e.type === "load" ? "Loaded" : "Unloaded"}${typeof e.tonnes === "number" ? ` ${num(e.tonnes)} t` : ""}${typeof e.resource_key === "string" ? ` of ${e.resource_key.replace(/[._-]/g, " ")}` : ""}${at ? ` at ${at}` : ""}`
+      : e.kind === "stop" && e.type === "vent" ? `Lost${typeof e.tonnes === "number" ? ` ${num(e.tonnes)} t` : ""}${typeof e.resource_key === "string" ? ` of ${e.resource_key.replace(/[._-]/g, " ")}` : ""} to boiling`
       : e.kind === "stop" ? `${String(e.type ?? "stop").replace(/^./, (c) => c.toUpperCase())}${at ? ` at ${at}` : ""}`
       : e.kind;
     said(e, text);

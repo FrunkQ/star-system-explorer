@@ -278,6 +278,12 @@ export interface ViewContext {
   openHelp?(page: import("./screen-commands.ts").HelpPage): void;
   /** A view adopted systems into the campaign (e.g. "Grow a system here"): the shell puts them on its list so they open like any other. */
   adopted?(systems: readonly { system: string; title: string }[], note: string, state_hash: string): void;
+  /** MS2: try a figure of the scenario in front, or put it back (the `scenario_set` and `scenario_reset` commands). */
+  openScenario?(scenario: string): void;
+  setScenario?(figure: string, value: number): void;
+  resetScenario?(figure?: string): void;
+  /** MS4: put the scenario in front on the map, or take it off (the `scenario_fly` and `scenario_unfly` commands); why not, in words. */
+  flyScenario?(on: boolean): Promise<string | void>;
   /** CT1: run a flow fresh for the world on the bench (the `run_flow` screen command). It changes nothing. */
   runFlow?(flow: string): void;
   /** Go to the Edit desk, staying on the screen in front (the `desk` command), where what a view shows can be changed. */

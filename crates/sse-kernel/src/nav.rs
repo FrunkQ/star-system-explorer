@@ -92,6 +92,7 @@ pub(crate) fn made(
 }
 
 /// An adopted system as NAV reads it.
+#[allow(clippy::too_many_arguments)]
 fn from_system(
     ch: &Chronicle,
     system: &Address,
@@ -100,6 +101,7 @@ fn from_system(
     ports: &[String],
     with_air: bool,
     seed: &sse_core::Seed,
+    with_moons: bool,
 ) -> Result<(NavSystem, Option<f64>), Response> {
     let ss = sse_surface::settings();
     let w = worlds_at(ch, seed, system, at_s, run, &ss)?;
@@ -201,8 +203,18 @@ fn from_system(
             })
             .collect(),
         system_names: Default::default(),
+        moons: None,
     };
     one_ephemeris(&mut sys, &w.facts, system, Some(seed));
+    if with_moons {
+        let held: Vec<(Address, String)> = sys
+            .bodies
+            .iter()
+            .filter_map(|b| Some((b.address.parse().ok()?, b.name.clone())))
+            .collect();
+        sys.moons = crate::orbits::MoonPlaces::read(&w.facts, system, Some(seed), &held)
+            .map(|m| sse_nav::MoonsKnown(std::rc::Rc::new(m)));
+    }
     Ok((sys, t_read))
 }
 
@@ -599,6 +611,16 @@ pub(crate) struct Ask<'a> {
 
 /// The NAV system a source names, and the time it was read at (a system's).
 pub(crate) fn nav_system(source: Source) -> Result<(NavSystem, Option<f64>), Response> {
+    read_system(source, false)
+}
+
+/// As `nav_system`, with the system's moons too, for reading flight logs: a craft at a moon is placed there. A planner
+/// is never handed them.
+pub(crate) fn flight_system(source: Source) -> Result<NavSystem, Response> {
+    Ok(read_system(source, true)?.0)
+}
+
+fn read_system(source: Source, moons: bool) -> Result<(NavSystem, Option<f64>), Response> {
     Ok(match source {
         Source::Fixture(name) => (
             sse_nav::scenario::fixture(name).ok_or_else(|| {
@@ -618,7 +640,7 @@ pub(crate) fn nav_system(source: Source) -> Result<(NavSystem, Option<f64>), Res
             ports,
             air,
             seed,
-        } => from_system(ch, system, at_s, run, ports, air, seed)?,
+        } => from_system(ch, system, at_s, run, ports, air, seed, moons)?,
     })
 }
 
