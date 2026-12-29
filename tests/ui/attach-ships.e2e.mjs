@@ -185,6 +185,26 @@ try {
   await row.locator("[data-attach-to]").waitFor({ timeout: 30000 });
   step("told to come in over ten minutes, and called off");
 
+  // AT5: a craft round a moon is at that moon, is said to be, and can be gone to like any other.
+  assert.equal((await drive("add_construct", { at: address.replace(/jupiter$/, "earth/body:moon") })).status, "done");
+  const form = page.locator("[data-add-construct]");
+  await form.locator('[data-construct-design$="sse.starship-parts.dunlin"]').click({ timeout: 60000 });
+  await form.locator("[data-construct-name]").fill("Moon Watch");
+  await form.locator("[data-construct-add]").click();
+  await form.waitFor({ state: "hidden", timeout: 30000 }).catch(async () => assert.fail(await form.innerText()));
+  const card = page.locator("[data-ship-card]");
+  await card.getByText("in orbit around the Moon").first().waitFor({ timeout: 30000 }).catch(async () => assert.fail(await card.innerText()));
+  await card.locator("[data-go-beside]").waitFor({ timeout: 30000 });
+  await shot(page, "8-round-the-moon");
+  if (TRUE) {
+    await card.locator("[data-go-beside]").click();
+    await page.waitForSelector(".s3d[data-visiting]", { timeout: 90000 });
+    assert.match(await page.locator(".s3d .bar").innerText(), /Moon[\s\S]*Beside Moon Watch/);
+    await page.waitForTimeout(6000);
+    await shot(page, "9-beside-the-moon-true");
+  }
+  step("a ship round the Moon is there, and can be gone to");
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(500);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "phone width fits");

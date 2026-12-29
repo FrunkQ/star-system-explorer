@@ -96,16 +96,29 @@ pub fn beside(log: &FlightLog, i: usize, r_m: V3, t_s: i64, eph: &dyn Ephemeris)
         i.checked_sub(1).and_then(|k| name(log.pieces.get(k))),
         name(log.pieces.get(i + 1)),
     ];
+    // Past a moon's own reach a craft may still be beside the planet it goes round.
     near.into_iter()
         .flatten()
-        .find(|w| {
-            eph.body(w, t).is_some_and(|(rb, _, mu)| {
-                let d = norm(rb);
-                // The block takes masses, and reads only how they compare.
-                let [reach] = crate::sums::run(REACH, &[d, 0.0, mu, eph.star_mu()]);
-                norm(sub(r_m, rb)) < reach
-            })
+        .flat_map(|w| {
+            let up = eph.moon(&w).and_then(|m| eph.moon_round(&m));
+            [Some((w, up.clone())), up.map(|p| (p, None))]
         })
+        .flatten()
+        .find(|(w, up)| {
+            let host = match up {
+                Some(p) => eph.body(p, t).map(|(r, _, mu)| (r, mu)),
+                None => Some(([0.0; 3], eph.star_mu())),
+            };
+            eph.place(w, t)
+                .zip(host)
+                .is_some_and(|((rb, _, mu), (rh, mu_h))| {
+                    let d = norm(sub(rb, rh));
+                    // The block takes masses, and reads only how they compare.
+                    let [reach] = crate::sums::run(REACH, &[d, 0.0, mu, mu_h]);
+                    norm(sub(r_m, rb)) < reach
+                })
+        })
+        .map(|(w, _)| w)
         .unwrap_or_else(|| "star".into())
 }
 
