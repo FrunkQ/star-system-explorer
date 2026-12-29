@@ -147,15 +147,15 @@ export function createLaunch(paint: LanderPaint): LaunchOnGround {
   puffs.setAttribute("position", quad.getAttribute("position"));
   const where = new InstancedBufferAttribute(new Float32Array(4 * PUFFS), 4).setUsage(DynamicDrawUsage);
   const what = new InstancedBufferAttribute(new Float32Array(4 * PUFFS), 4).setUsage(DynamicDrawUsage);
-  puffs.setAttribute("where", where);
-  puffs.setAttribute("what", what);
+  puffs.setAttribute("puff_at", where);
+  puffs.setAttribute("puff_is", what);
   puffs.instanceCount = 0;
   const uGround = uniform(0);
   const uTime = uniform(0);
   const cloudMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
   {
-    const at = attribute("where", "vec4") as N;
-    const is = attribute("what", "vec4") as N;
+    const at = attribute("puff_at", "vec4") as N;
+    const is = attribute("puff_is", "vec4") as N;
     // Each faces the eye, which is where the scene is drawn from.
     const facing: N = normalize(at.xyz.negate());
     const right: N = normalize(cross(vec3(0, 0, 1), facing).add(vec3(1e-4, 0, 0)));
