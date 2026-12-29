@@ -8,7 +8,7 @@
     "Weather block sse.weather.rules 1 (rule) -> sse.weather.zonal-ebm 1 (simulated).",
     "Earth: cloud 0.64 -> 0.64 (+0.00, within tolerance of ±0.10).",
     "Earth: rain 0.842 -> 0.842 m/yr (+0 %, within tolerance of ±25 %).",
-    "Locked temperate world: cloud 0.22 -> 0.22 (+0.00, within tolerance of ±0.10).",
+    "Locked temperate world: cloud 0.11 -> 0.11 (+0.00, within tolerance of ±0.10).",
     "Locked temperate world: rain 0.118 -> 0.118 m/yr (+0 %, within tolerance of ±25 %).",
     "Mars: cloud 0.03 -> 0.03 (+0.00, within tolerance of ±0.10).",
     "Mars: rain 0.000 -> 0.000 m/yr (within tolerance; the old block has none).",
@@ -24,14 +24,14 @@
   ],
   "worlds": [
     {
-      "climate": "3d729383857bf26bebcdc6ee5854c4c6c3c4bc118c9cdad08067c90613079a07",
+      "climate": "f576d69e49badebf85cfb3cc793f7d205baaa714c1a307af0a401e80180a1863",
       "cloud": [
-        0.6435146718456233,
-        0.6435146718456233
+        0.6424240037805458,
+        0.6424240037805458
       ],
       "precip_m_yr": [
-        0.8419602028552733,
-        0.8419602028552733
+        0.841960202855273,
+        0.841960202855273
       ],
       "within": true,
       "world": "Earth"
@@ -63,40 +63,40 @@
       "world": "Venus"
     },
     {
-      "climate": "1577ac0cc6b97b1c418ae67dc62a9a6d2fffbf806779e3df248fd871aa5822fa",
+      "climate": "ad458a7a53464630f6186e1b5c5259c3c3ab9b2940b8a6c79c24ab3c42849376",
       "cloud": [
-        0.001002208204346544,
-        0.001002208204346544
+        0.0004199653549746541,
+        0.0004199653549746541
       ],
       "precip_m_yr": [
-        0.0041309677588981936,
-        0.0041309677588981936
+        0.004130967758898194,
+        0.004130967758898194
       ],
       "within": true,
       "world": "Titan"
     },
     {
-      "climate": "eb4446dfc93cd995559d9e85dfae384911b6e94240c0a0db63d4040a9db48f82",
+      "climate": "e40c9f4be21b64627bdd3621b54a61d89c69b68e25f975ba83ff29b831c008f5",
       "cloud": [
-        0.222063832805024,
-        0.222063832805024
+        0.11164562389433474,
+        0.11164562389433474
       ],
       "precip_m_yr": [
-        0.11822190934411238,
-        0.11822190934411238
+        0.11822190934411245,
+        0.11822190934411245
       ],
       "within": true,
       "world": "Locked temperate world"
     },
     {
-      "climate": "b59096eaad495caef2483368841efe75371da23ab59137c8e13d73c2f7b7f004",
+      "climate": "67725e1ea1badb8eee7b33ef530f4e986b74b0ce690ee0764fa4b492598cbf28",
       "cloud": [
-        0.7102661599013237,
-        0.7102661599013237
+        0.6714498385886204,
+        0.6714498385886204
       ],
       "precip_m_yr": [
-        0.8439326871910505,
-        0.8439326871910505
+        0.8439326871910504,
+        0.8439326871910504
       ],
       "within": true,
       "world": "Fast-spinning Earth"

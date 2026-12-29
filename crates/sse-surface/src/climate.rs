@@ -25,12 +25,34 @@ pub fn own_heat_after(b: &Body, later_s: f64) -> f64 {
 /// Climate conditions for a body: the facts it has, the inputs given (spin,
 /// tilt and so on) and, for anything still missing, the climate pack's
 /// defaults, listed in the second value.
+///
+/// A sea is there while any of it is open: a world whose mean is below its sea's freezing point keeps the sea if, frozen
+/// over, its own climate would melt some band of it (`sse_climate::ebm::frozen_sea_melts`), and the climate freezes the
+/// rest band by band. Judged by the mean alone, a world cooling past that line lost its whole sea at once, and its rain
+/// and clouds with it, while its equator was still 7 K above freezing.
 pub fn conditions(
     s: &SurfaceSettings,
     b: &Body,
     env: &SurfaceEnvelope,
     x: &Extra,
 ) -> (Conditions, Vec<String>) {
+    let (c, assumed, below) = conditions_with(s, b, env, x, true);
+    if below && !sse_climate::ebm::frozen_sea_melts(&s.climate, &c) {
+        let (c, assumed, _) = conditions_with(s, b, env, x, false);
+        return (c, assumed);
+    }
+    (c, assumed)
+}
+
+/// [`conditions`], its sea allowed (or not) to be liquid at a mean below its freezing point; the third value says it is
+/// there on that allowance.
+fn conditions_with(
+    s: &SurfaceSettings,
+    b: &Body,
+    env: &SurfaceEnvelope,
+    x: &Extra,
+    below_freezing: bool,
+) -> (Conditions, Vec<String>, bool) {
     let d = &s.climate.defaults;
     let mut assumed = vec![];
     let r = b.radius_earth * R_EARTH_M;
@@ -119,6 +141,7 @@ pub fn conditions(
     // substance door (melting line lowered by the solutes, boiling line,
     // critical point), so water, methane or ammonia-water go the same way.
     let (sea_sub, sea_dissolved) = sea_make_up(s, b);
+    let mut below = false;
     let liquid = x
         .liquid
         .clone()
@@ -130,9 +153,10 @@ pub fn conditions(
             let stable = b.oceans > 0.0
                 && !b.deep_envelope
                 && p >= sub.triple_pa
-                && t > f.t_k
+                && (t > f.t_k || below_freezing)
                 && t < boils
                 && sub.critical_k.is_none_or(|c| t < c);
+            below = stable && t <= f.t_k;
             stable.then(|| sub.name.clone())
         })
         .or_else(|| {
@@ -235,7 +259,7 @@ pub fn conditions(
     if !c.shade.is_empty() {
         c.shade.kept = Some(sse_climate::shade::year_kept(&s.climate, &c));
     }
-    (c, assumed)
+    (c, assumed, below)
 }
 
 /// TC1: a grown giant's own air: the protosolar mix with every gas but hydrogen and helium scaled by the giant's
@@ -389,6 +413,25 @@ impl WorldClimate {
         height_m: f64,
     ) -> sse_climate::water::WaterSupply {
         sse_climate::water::water_at(cs, &self.climate, self.lapse_k_km, lat_deg, height_m)
+    }
+
+    /// [`Self::water_at`] for a place that gets `rain_share` of its band's
+    /// rain (`rain::on_cells`).
+    pub fn water_with(
+        &self,
+        cs: &sse_climate::ClimateSettings,
+        lat_deg: f64,
+        height_m: f64,
+        rain_share: f64,
+    ) -> sse_climate::water::WaterSupply {
+        let cool = self.lapse_k_km * height_m.max(0.0) / 1000.0;
+        let temps: Vec<f64> = self
+            .climate
+            .seasons
+            .iter()
+            .map(|x| self.climate.lerp(&x.t_k, lat_deg) - cool)
+            .collect();
+        sse_climate::water::water_from(cs, &self.climate, lat_deg, &temps, rain_share)
     }
 
     /// Rain relative to the wettest band, 0 to 1, at a latitude (radians).

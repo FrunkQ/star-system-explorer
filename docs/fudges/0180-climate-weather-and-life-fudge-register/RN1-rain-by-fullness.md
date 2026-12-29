@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| RN1 rain from air drier than its band's (block `sse.surface.rain_by_fullness`) | Rain falls off as the power 1 + r of how full of water the air is, r the band's residence time of water over the world's | A band's mean rain says nothing of its wet and dry days. The form has no fitted number, but it is a guess at the shape: measured rain over warm seas rises more steeply, day by day (Bretherton et al. 2004) | Rain from the spread of column water about its mean, with the threshold measured for warm seas | stand-in, 28 Dec 2026 |

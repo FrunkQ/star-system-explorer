@@ -10,7 +10,7 @@ import { gmSeat } from "../../ui-contract/src/seat.ts";
 import { enterSol, readSol } from "../../ui-contract/src/sol.ts";
 import { sampleColour, SURFACE_COVERS } from "../../ui-contract/src/index.ts";
 import { nodeKernel } from "../../ui-contract/test/node-kernel.ts";
-import { forgetGroundOptics, readGroundOptics, withGround } from "../src/ground-optics.ts";
+import { forgetGroundOptics, groundRowsOf, readGroundOptics, withGround } from "../src/ground-optics.ts";
 
 const text = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8");
 const lin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : Math.pow((c / 255 + 0.055) / 1.055, 2.4));
@@ -25,7 +25,6 @@ test("PQ3: each Solar System world's drawn ground is as bright as the kernel's a
     const addresses = await enterSol(s, sys);
     const measured = new Map<string, number>();
     for (const b of readSol(JSON.parse(text("packs/base-sol/pack.json")))!.bodies) if (b.values["body.albedo_geometric"]) measured.set(addresses[b.id]!, b.values["body.albedo_geometric"].v as number);
-    const o = await readGroundOptics(s);
     const rows: string[] = ["| World | Kernel mean albedo | Drawn mean at 550 nm | Measured geometric albedo |", "|---|---|---|---|"];
     const drawn = new Map<string, { kernel: number; drawn: number }>();
     for (const [id, address] of Object.entries(addresses)) {
@@ -33,6 +32,8 @@ test("PQ3: each Solar System world's drawn ground is as bright as the kernel's a
       if (!r.ok || r.kind === "cloud-deck") continue;
       const tiles = r.tiles.filter((t) => t.key.level === 0);
       if (!tiles.length) continue;
+      // By the rows and the sea its own record names, as every view reads it (body view, True, ground).
+      const o = await readGroundOptics(s, groundRowsOf((r as { record?: unknown }).record, address));
       const laid = withGround(tiles, o);
       let ka = 0;
       let da = 0;

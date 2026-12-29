@@ -2,8 +2,9 @@
 //! extremes", Alex 15 Dec 2026: "Both, as one small package").
 //!
 //! Nothing here simulates. The wear stage already reads the one climate at
-//! every land cell of its grid (W9: [`crate::climate::WorldClimate::water_at`]
-//! at the cell's latitude and height) and labels it with the climate pack's
+//! every land cell of its grid (W9: [`crate::climate::WorldClimate::water_with`]
+//! at the cell's latitude and height, with the share of its band's rain that
+//! reaches it, RN1) and labels it with the climate pack's
 //! area rules; this keeps those labels as one compact map for screens (a
 //! code per cell of the wear's cube grid) and reads the extremes off the
 //! same numbers: the hottest, coldest, wettest and driest land, the windiest,
@@ -12,7 +13,7 @@
 //! the most or least of its land, never a value against Earth's.
 //!
 //! The climate carries no longitude yet (monsoons and dry-summer coasts are
-//! out of scope), so zones follow latitude and height, and land at one
+//! out of scope): the rain that reaches a place has one, and land at one
 //! latitude shares one wind.
 
 use crate::climate::WorldClimate;
@@ -111,9 +112,9 @@ impl ClimateMap {
 /// wear grid. A real world's measured map (L7), so the zones and extremes stand where the real land is, not on the
 /// generated plate run that the rest of wear still works on; or any world's atlas at another date (TP11), whose dry sea
 /// floors are land. `sea` as for [`climate_map`]: on a dry world all is land.
-// plumbing: reads the ground's heights and the climate's own water_at per cell; no law of its own.
+// plumbing: reads the ground's heights and the climate's own water per cell; no law of its own.
 pub fn climate_map_over(
-    cs: &sse_climate::ClimateSettings,
+    s: &crate::SurfaceSettings,
     climate: &WorldClimate,
     g: &Grid,
     radius_m: f64,
@@ -122,13 +123,15 @@ pub fn climate_map_over(
 ) -> ClimateMap {
     let height: Vec<f64> = g.dirs.iter().map(|&d| height_at(d)).collect();
     let land: Vec<bool> = height.iter().map(|&h| !sea || h >= 0.0).collect();
+    let cs = &s.climate;
+    let share = crate::rain::on_cells(s, climate, radius_m, g, &height, &land);
     let water: Vec<WaterSupply> = (0..g.len())
         .map(|c| {
             if !land[c] {
                 return WaterSupply::default();
             }
             let lat = m::asin(g.dirs[c][2].clamp(-1.0, 1.0)) * 180.0 / m::PI;
-            let x = climate.water_at(cs, lat, height[c]);
+            let x = climate.water_with(cs, lat, height[c], share[c]);
             if sea {
                 x
             } else {

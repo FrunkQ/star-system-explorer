@@ -233,6 +233,8 @@ impl Valleys {
             )
             .ok()?;
             let [floor, flank, half_m] = out;
+            // An uncut floor is the ground, not a rounding above it.
+            let floor = floor.min(h);
             let deep = h - floor;
             let half_m = half_m.min(0.25 * span_m);
             let end = End {

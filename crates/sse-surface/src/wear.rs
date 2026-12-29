@@ -522,8 +522,16 @@ pub fn wear(
         .iter()
         .map(|d| sphere::latitude(*d) * 180.0 / m::PI)
         .collect();
-    // W9: the one climate's water at each cell's latitude and height.
-    let supply = |c: usize, above_m: f64| climate.water_at(&s.climate, lat_deg[c], above_m);
+    // W9: the one climate's water at each cell's latitude and height, and
+    // the share of its band's rain that reaches it (RN1).
+    let supply = |h: &[f64], sl: Option<f64>| -> Vec<sse_climate::water::WaterSupply> {
+        let above: Vec<f64> = h.iter().map(|x| x - sl.unwrap_or(0.0)).collect();
+        let land: Vec<bool> = above.iter().map(|x| sl.is_none() || *x >= 0.0).collect();
+        let share = crate::rain::on_cells(s, climate, r, &g, &above, &land);
+        (0..nc)
+            .map(|c| climate.water_with(&s.climate, lat_deg[c], above[c], share[c]))
+            .collect()
+    };
     let mut cell_water: Vec<sse_climate::water::WaterSupply> = vec![Default::default(); nc];
     let comp = compensation(env, g.len());
     let cutting = crate::laws::held("sse.landform.river_cutting");
@@ -561,9 +569,7 @@ pub fn wear(
         let mut eroded_epoch = 0.0;
         if wet {
             let datum = sl.unwrap_or(0.0);
-            for c in 0..nc {
-                cell_water[c] = supply(c, h[c] - datum);
-            }
+            cell_water = supply(&h, sl);
             // Discharge from each land cell's runoff, accumulated upstream to
             // downstream (the sea's own rain does not run off).
             let mut q: Vec<f64> = (0..nc)
@@ -752,13 +758,14 @@ pub fn wear(
     let datum = sea.unwrap_or(0.0);
     // W9: the water and the wind on the final surface. A world dry now reads
     // today's climate (no liquid: no water at all).
-    let water_now: Vec<sse_climate::water::WaterSupply> = (0..nc)
-        .map(|c| {
+    let water_now: Vec<sse_climate::water::WaterSupply> = supply(&h, sea)
+        .into_iter()
+        .enumerate()
+        .map(|(c, x)| {
             if land(c) && !dry_now {
-                supply(c, h[c] - datum)
+                x
             } else if land(c) {
                 // Dry now: today's temperatures, no water.
-                let x = supply(c, h[c] - datum);
                 sse_climate::water::WaterSupply {
                     t_k: x.t_k,
                     t_cold_k: x.t_cold_k,
