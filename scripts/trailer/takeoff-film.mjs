@@ -5,10 +5,11 @@
 //
 //   node scripts/trailer/takeoff-film.mjs --out DIR [--takes film,pad,track] [--stills 0.02,0.1,0.3] [--fps 60] [--every 1]
 //        [--width 1920] [--height 1080] [--scale 2] [--rocket "Saturn V with"] [--pad apollo] [--hour 14] [--days 20]
-//        [--from-u 0] [--to-u 1] [--quality full] [--gpu --channel chrome] [--base URL] [--ffmpeg PATH] [--keep]
+//        [--from-u 0] [--to-u 1] [--quality full] [--gpu --channel chrome] [--base URL] [--ffmpeg PATH] [--keep] [--no-encode]
 //
 // Goes on day by day from the first one at --hour (campaign clock) until the sky is under half cloud and dry, --days at
 // most. `--stills` holds the film at each moment and takes one picture there, before any take; with no --takes, only those.
+// `--no-encode` keeps the pictures in DIR/<take>/ and makes no video, so a graphics card is not held while one is made.
 // Writes DIR/<take>.mp4, DIR/<take>.json (each picture's `data-film-now`), DIR/still-<u>.jpg and DIR/report.json, which
 // says how many points the 3D was drawn at (`drawn`): 3840x2160 at the sizes above. One page, closed at the end.
 import { execFileSync } from "node:child_process";
@@ -182,6 +183,7 @@ try {
     writeFileSync(join(out, `${take}.json`), JSON.stringify(records));
     report.takes[take] = records.length;
     log(take, records.length, "pictures");
+    if (flag("--no-encode")) continue;
     execFileSync(arg("--ffmpeg", "ffmpeg"), ["-y", "-loglevel", "error", "-framerate", String(fps / every), "-i", join(dir, "%05d.jpg"), "-c:v", "libx264", "-crf", "16", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(out, `${take}.mp4`)]);
     if (!flag("--keep")) rmSync(dir, { recursive: true });
   }
