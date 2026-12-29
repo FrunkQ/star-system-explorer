@@ -1406,6 +1406,107 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.life.fire_spread",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "o2_share",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "spread",
+     "letter": "s"
+    }
+   ],
+   "params": [
+    {
+     "param": "least",
+     "letter": "lo",
+     "default": 0.16,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "share of oxygen under which a fire goes out (Belcher et al. 2010: about 16%)"
+    },
+    {
+     "param": "free",
+     "letter": "hi",
+     "default": 0.22,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "share at which it runs freely (they find a steep rise up to 22%)"
+    }
+   ],
+   "checks": [
+    {
+     "port": "o2_share",
+     "min": 0,
+     "says": "the share of oxygen is negative"
+    }
+   ],
+   "references": [
+    "Belcher, C. M., Yearsley, J. M., Hadden, R. M., McElwain, J. C. and Rein, G. 2010, PNAS 107, 22448: Baseline intrinsic flammability of Earth's ecosystems. doi:10.1073/pnas.1011974107"
+   ],
+   "shown": "s = clamp((r − 0.16) / (0.22 − 0.16), 0, 1)",
+   "equation": {
+    "name": "Whether a fire spreads through dead dry plants in this air",
+    "formula": "s = clamp((r - lo) / (hi - lo), 0, 1)",
+    "inputs": {
+     "r": {
+      "kind": "air.o2_mixing_ratio",
+      "unit": "1",
+      "name": "oxygen's share of the air"
+     },
+     "lo": {
+      "kind": "model.fire_least_o2",
+      "unit": "1",
+      "name": "least oxygen a fire spreads in"
+     },
+     "hi": {
+      "kind": "model.fire_free_o2",
+      "unit": "1",
+      "name": "oxygen it runs freely in"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "life.fire_spread",
+      "unit": "1",
+      "name": "how readily it spreads, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Belcher, C. M. et al. 2010, PNAS 107, 22448",
+     "doi": "10.1073/pnas.1011974107",
+     "where": "the abstract: suppressed below 18.5%, none below 16%, rising fast to 22%"
+    },
+    "explain": {
+     "curious": "Dead forest needs more than a spark: in air with less than about a sixth oxygen, no fire keeps going.",
+     "science": "A straight line between the two ends burning experiments found. Says nothing of how long a fire lasts or how much it eats."
+    },
+    "examples": [
+     {
+      "r": 0.21,
+      "lo": 0.16,
+      "hi": 0.22,
+      "s": 0.8333333333333331
+     },
+     {
+      "r": 0.1,
+      "lo": 0.16,
+      "hi": 0.22,
+      "s": 0.0
+     }
+    ]
+   }
   }
  ]
 }

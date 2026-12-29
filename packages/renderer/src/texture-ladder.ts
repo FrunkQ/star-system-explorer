@@ -460,6 +460,8 @@ export interface PatchPicture {
   half: number;
   level: number;
   signature: string;
+  /** OB2: `normal` as the GPU keeps it (half floats, four a texel), made beside the picture a few rows a frame; absent, made as it is laid. */
+  normal16?: Uint16Array;
 }
 
 /** The direction a patch texel looks along (a, b in the gnomonic plane, -half to +half). */

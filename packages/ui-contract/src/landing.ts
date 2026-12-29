@@ -62,6 +62,29 @@ export interface DescentSample {
   thrust: number;
 }
 
+/** Rough air between two heights above the site, 0 still to 1 the worst: the weather column's bands. */
+export interface RoughAir {
+  from_m: number;
+  to_m: number;
+  turbulence: number;
+}
+
+/** How the craft rides at one telemetry line: how far it usually rocks either way, how long a swing takes, how hard it is jolted (root mean squares). */
+export interface RideSample {
+  gust_m_s: number;
+  rock_deg: number;
+  swing_s: number;
+  jolt_g: number;
+  /** Share of the craft's own limits it bears, 1 at its rating, and what a usual jolt adds to it either way: its hull creaks with these. */
+  load: number;
+  load_jolt: number;
+}
+
+/** The weather column's bands (`want: "column"`, km above the ground) as the rough air a descent is asked with; still bands left out. */
+export function roughAir(levels: readonly { from_km: number; to_km: number; turbulence: number }[]): RoughAir[] {
+  return levels.filter((l) => l.turbulence > 0).map((l) => ({ from_m: Math.min(l.from_km, l.to_km) * 1000, to_m: Math.max(l.from_km, l.to_km) * 1000, turbulence: l.turbulence }));
+}
+
 export interface DescentEvent {
   t_s: number;
   kind: string;
@@ -86,38 +109,68 @@ export interface DescentPlan {
     events: DescentEvent[];
     telemetry: DescentSample[];
   };
+  /** Only when asked with `rough`: one line for each of the telemetry's. */
+  ride?: RideSample[];
   at_s?: number;
+  /** Only when asked with `blast`: what the landing does to open ground; null on a deck, on a liquid, or when no engine set it down. */
+  blast?: LandingScar | null;
 }
 
-/** The stock landers (base-nav pack `descent.landers`), by id; the kernel's plan names each in full. */
-export const STOCK_LANDERS = ["capsule", "mars-lander", "titan-probe", "moon-lander"] as const;
-export type StockLander = (typeof STOCK_LANDERS)[number];
-export const LANDER_WORDS: Record<StockLander, string> = { capsule: "Crew capsule", "mars-lander": "Heavy Mars lander", "titan-probe": "Titan probe", "moon-lander": "Airless lander" };
+/** A ship's nozzles and feet, for what its landing does to the ground (kernel `plan_descent` `blast`). */
+export interface LandingBlast {
+  /** Width of one engine's mouth, how many burn, how far they stand from the middle, and how high over the feet, m. */
+  exit_width_m: number;
+  engines: number;
+  engine_ring_m: number;
+  nozzle_height_m: number;
+  /** Its feet, how wide each is, and how far its legs give, m; absent where it has none. */
+  feet?: { count: number; width_m: number; give_m: number };
+}
 
-/**
- * The stock lander a world's air suggests: none, an airless lander; thin (under a tenth of a bar), the Mars lander's
- * chute and engines; thick and cold enough for a long fall (over a bar at under 150 K), the Titan probe; else the
- * capsule. Only a first suggestion: the GM can pick any.
- */
-export function suggestLander(pressure_bar: number, t_surface_k: number): StockLander {
-  if (!(pressure_bar > 1e-4)) return "moon-lander";
-  if (pressure_bar < 0.1) return "mars-lander";
-  if (pressure_bar > 1 && t_surface_k < 150) return "titan-probe";
-  return "capsule";
+/** What a landing does to the ground: dishes deepest at the middle, m. */
+export interface LandingScar {
+  swept: { depth_m: number; radius_m: number } | null;
+  pit: { depth_m: number; radius_m: number } | null;
+  /** Down to the bare rock. */
+  to_rock: boolean;
+  stones: { stone_m: number; out_m: number } | null;
+  /** How far out dust is still lifted. */
+  dust_m: number;
+  foot_m: number | null;
+  /** The dust it raises on the way down, in time order: feet over the ground, ground carried off a second, how far out it is lifted, and the gas's speed there. */
+  blowing: { height_m: number; kg_s: number; out_m: number; gas_m_s: number }[];
+  /** Size of its grains, m. */
+  grain_m: number;
+  soil_kg: number;
+  /** Hardest the jet pressed, and what the ground bears of it, Pa. */
+  jet_pa: number;
+  bears_pa: number;
+}
+
+/** The app's own designs (base-parts) a landing starts with when nobody has picked a craft: an open one where there is no air, and one that flies on its belly where there is. */
+export const DEFAULT_LANDERS = { airless: "turnstone", air: "kittiwake" } as const;
+
+/** The design a world's air suggests: air under a ten-thousandth of a bar neither slows a craft nor heats it. Only a first suggestion: the GM can pick any. */
+export function suggestLander(pressure_bar: number): string {
+  return pressure_bar > 1e-4 ? DEFAULT_LANDERS.air : DEFAULT_LANDERS.airless;
 }
 
 /** A value written the same way whatever order its keys came in. */
 const written = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
 
+/** Whether a craft is of a design that can be flown down: it names it, or is built as it is. */
+export function flownAs(design: { id: string; made: object }, craft: { design?: string; build?: unknown }): boolean {
+  return design.id === craft.design || (!!craft.build && "build" in design.made && written(design.made.build) === written(craft.build));
+}
+
 /**
- * The craft waiting overhead that can fly the drop, suggested before any stock lander: the first in orbit here that
+ * The craft waiting overhead that can fly the drop, suggested before the app's own: the first in orbit here that
  * names a design with `lander` figures or is built as one, else the first such design in the set the place was found
  * for. Null where neither has one. Only a suggestion, as `suggestLander` is.
  */
 export function landerOverhead<D extends { id: string; made: object }>(flown: readonly D[], above: readonly { design?: string; build?: unknown }[], set: readonly { design: string; height_km?: number }[]): D | null {
   for (const a of above) {
-    const w = a.build ? written(a.build) : null;
-    const d = flown.find((x) => x.id === a.design || (w !== null && "build" in x.made && written(x.made.build) === w));
+    const d = flown.find((x) => flownAs(x, a));
     if (d) return d;
   }
   for (const t of set) {
@@ -160,6 +213,8 @@ export interface LandingWorld {
   /** The air's optics (renderer `Air`) as the GM's kernel read them; null when the world has none. */
   air: { rayleigh_m: [number, number, number]; scale_height_m: number; density_m3: number; mean_molar_mass: number; zenith_depth: [number, number, number]; unknown_gases: string[]; unknown_share: number } | null;
   star_k: number;
+  /** What the star's own air lets out of its glow, where that is not all of it. */
+  star_left?: import("./light.ts").LightLeft;
   /** The star's angular radius from the world, in radians. */
   sun_radius: number;
   tilt_deg: number;
@@ -199,8 +254,12 @@ export interface LandingPose {
   yaw: number;
   pitch: number;
   drone: boolean;
+  /** How far under the ground the feet are, m, in a cave or a dug hollow; absent: on the ground. */
+  below_m?: number;
   /** The lander's lamps switched on (LR6); absent: off. */
   lamps?: boolean;
+  /** GV2: the vehicle being driven, where it is and how it leans (metres from the site, radians clockwise from north, rise per metre east and north), and whether it is seen from its seat. */
+  drive?: { id: string; at: [number, number, number]; heading: number; slope: [number, number]; seat?: boolean };
 }
 
 /** A thing's own model as a seat rebuilds it: a ship's numbers and needs with its design's style, or its build. */
@@ -239,6 +298,20 @@ export interface LandingDeck {
   height_m: number;
 }
 
+/** A rocket on its pad at the site, or leaving it (LP3): what a seat needs to draw and fly the same one. */
+export interface LaunchShow {
+  name: string;
+  /** Its build, and the parts of it the app's own parts pack does not have. */
+  build: Json;
+  parts?: Json[];
+  /** Which pad it stands on (renderer launch-pad.ts). */
+  look: string;
+  /** Leaving: how far through the film, how it is watched and how fast. Absent: it stands on the pad. */
+  fly?: { u: number; camera: string; pace: number };
+  /** It has gone. */
+  gone?: boolean;
+}
+
 /** One landing as the table watches it. */
 export interface LandingShow {
   system: string;
@@ -246,8 +319,10 @@ export interface LandingShow {
   /** The world's name as the table knows it. */
   label: string;
   site: { lat_deg: number; lon_deg: number; label: string };
-  /** A stock lander's id, or a lander object such as `{ ship }` (party.ts `partyLander`). */
+  /** A kernel template's id, or a lander object such as `{ ship }` (party.ts `partyLander`). */
   lander: string | Record<string, unknown>;
+  /** The design it is flown as, by id, so the landing's link names it. */
+  design?: string;
   /** choose (a site picked, not yet landing), flying (the descent playing) or down (on the ground). */
   phase: "choose" | "flying" | "down";
   /** How long the flown descent takes to play, and how far into it the GM is (0..1). */
@@ -256,6 +331,7 @@ export interface LandingShow {
   /** TV13: the camera the game master has on the way down (the film's own cuts, or one held) and the Play speed, 0 still to 1 the film's own. */
   film?: { camera: string; pace: number };
   pose?: LandingPose;
+  launch?: LaunchShow;
   /**
    * Where the lander set down, metres east and north of the site (LR7: off the aim when the aimed spot was too steep
    * or rough for it), so every seat stands it on the same spot; each seat settles it on its own drawn ground there.
@@ -271,6 +347,8 @@ export interface LandingShow {
    * GU1: the dust and haze in the air over the site today (renderer ground-air.ts `hazeAt`, from the GM's weather
    * read): depth, albedo per colour, grey asymmetry and the grains' two-lobe phase. Absent: clear air.
    */
+  /** The rough air over the site today: every seat's craft rocks as far. Absent: its own wake alone shakes it. */
+  rough?: RoughAir[];
   haze?: { tau: number; albedo: [number, number, number]; g: number; phase?: { fd: [number, number, number]; gd: [number, number, number]; gb: number } } | null;
   /**
    * WX0: the weather at the site today, as the party there feels it: what it is like and whether it is safe outside;
@@ -284,19 +362,33 @@ export interface LandingShow {
   world: LandingWorld;
   /** GD1: the date the GM looks ahead to, as this world sees its star and has its sea then (world-then.ts). Absent: today. */
   then?: import("./world-then.ts").WorldAtDate | null;
+  /** GD2: what the GM's screen read of the ground's air at that date (renderer ground-then.ts `ThenAir`): its warmth, pressure and optics, and whether its plants burn. */
+  then_air?: { t_k: number; pressure_bar: number; air: LandingWorld["air"]; burning: boolean } | null;
   /** What stands on the ground round the site, for each seat to draw. */
   built?: LandingBuilt[];
   /** What was dug out or filled in here, in the order made, as players are told of it. */
   works?: import("./groundworks.ts").Groundwork[];
+  /** The date they were read at, s: what each role is told of them is read again for that date when it is sent. */
+  works_at_s?: number;
   /** The dams among them with their lakes, by the work's id. */
   dams?: Record<string, import("./groundworks.ts").Dam>;
   /**
    * The party's ship's own model on the ground (LR6b), when it is the lander: its numbers, the kernel's `ship_sums`
    * needs of it (SS1, asked by the GM, since a seat does not read the data sheet) and the design kept with the
-   * construct (`construct.design`: its base-ships style, remix seed and overrides, or its build). A seat draws the
+   * construct (`construct.design`: its base-ships style, remix seed and overrides, or its build), with the
+   * parts that build uses from a pack. A seat draws the
    * same ship from these.
    */
-  ship_model?: { ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json; states?: Json; look?: Json };
+  ship_model?: { ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json; states?: Json; look?: Json; parts?: Json };
+  /** The face its craft wears and what it does on the way down (SF1), worked out once by the GM's screen: how it is worn, each expression's numbers, and from when each is on. */
+  face?: LandingFace | null;
+}
+
+/** A lander's face for one descent (craft-mood.ts), whole in itself, so a seat that holds no pack draws the same. */
+export interface LandingFace {
+  wear: Record<string, Json>;
+  poses: Record<string, Json>;
+  spells: import("./craft-mood.ts").FaceSpell[];
 }
 
 const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
@@ -316,7 +408,7 @@ export function landingShowOf(x: unknown): LandingShow | null {
 /** The pose rounded for the wire: centimetres and milliradians are far finer than a screen shows. */
 export function roundPose(p: LandingPose): LandingPose {
   const r = (v: number, k: number) => Math.round(v * k) / k;
-  return { x_m: r(p.x_m, 100), y_m: r(p.y_m, 100), yaw: r(p.yaw, 1000), pitch: r(p.pitch, 1000), drone: p.drone, ...(p.lamps ? { lamps: true } : {}) };
+  return { x_m: r(p.x_m, 100), y_m: r(p.y_m, 100), yaw: r(p.yaw, 1000), pitch: r(p.pitch, 1000), drone: p.drone, ...(p.lamps ? { lamps: true } : {}), ...(p.below_m ? { below_m: r(p.below_m, 10) } : {}), ...(p.drive ? { drive: { ...p.drive, at: p.drive.at.map((v) => r(v, 100)) as [number, number, number], heading: r(p.drive.heading, 1000), slope: p.drive.slope.map((v) => r(v, 1000)) as [number, number] } } : {}) };
 }
 
 /** What a player seat may read of one world while the table watches its landing (its own kernel, granted for that body only). */
@@ -324,6 +416,7 @@ export interface LandingGround {
   surfaceTiles: import("./session.ts").ViewSession["surfaceTiles"];
   surfaceTilesAt: import("./session.ts").ViewSession["surfaceTilesAt"];
   planDescent: import("./session.ts").ViewSession["planDescent"];
+  planAscent?: import("./session.ts").ViewSession["planAscent"];
   surveyCaves?: import("./session.ts").ViewSession["surveyCaves"];
   groundCharacter?: import("./session.ts").ViewSession["groundCharacter"];
   livingCover?: import("./session.ts").ViewSession["livingCover"];
@@ -375,14 +468,14 @@ export function landingTimeOf(hour_deg: number): LandingTime | null {
 
 /**
  * The site part of the Land screen's own link (LR5b): where the GM is landing, at which quick hour, in which lander
- * ("party" for the party's ship, else the stock lander's id), so the address bar, a bookmark or a kept beat brings the
+ * ("party" for the party's ship, else its design's id), so the address bar, a bookmark or a kept beat brings the
  * whole landing back. Null when the landing is not one.
  */
 export function landingLinkSite(show: unknown): Place["site"] | null {
   const s = landingShowOf(show);
   if (!s) return null;
   const time = landingTimeOf(s.hour_deg);
-  const lander = typeof s.lander === "string" ? s.lander : "ship" in s.lander ? "party" : null;
+  const lander = typeof s.lander === "object" && "ship" in s.lander ? "party" : typeof s.design === "string" ? s.design : null;
   const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
   return { lat_deg: r4(s.site.lat_deg), lon_deg: r4(s.site.lon_deg), ...(time ? { time } : {}), ...(lander ? { lander } : {}) };
 }
@@ -395,6 +488,12 @@ export function landingTitle(show: unknown, world?: string | null): string {
   const deg = (x: number) => Math.round(Math.abs(x) * 10) / 10;
   const where = s.site.label || `${deg(s.site.lat_deg)}° ${s.site.lat_deg >= 0 ? "N" : "S"}, ${deg(s.site.lon_deg)}° ${s.site.lon_deg >= 0 ? "E" : "W"}`;
   return `${world || s.label}, landing at ${where}${time ? `, ${time}` : ""}`;
+}
+
+/** What the table is on, with its landing moved on to `show`: the title says where that is, not where the first one was. */
+export function landingMoved<S extends { title?: string; site?: unknown; landing?: unknown }>(shown: S, show: unknown): S {
+  const l = landingShowOf(show);
+  return { ...shown, title: landingTitle(show), ...(shown.site && l ? { site: { lat_deg: l.site.lat_deg, lon_deg: l.site.lon_deg } } : {}), landing: show };
 }
 
 /** The players' "In orbit" screen (LR4): the world the GM's send names, turning below, on the seat's own kernel. */

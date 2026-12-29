@@ -32,6 +32,28 @@ export interface SessionClock {
   pace: Pace;
 }
 
+/**
+ * The campaign's clock as players' screens are told it: its now, where its calendar starts, and how fast it is running
+ * (0 stopped). One small fact: each screen's own kernel says where everything is at that date. Seconds are digits.
+ */
+export interface TableClock {
+  now_s: string;
+  epoch_s: string;
+  rate: number;
+}
+
+/** What to tell the table: its now, and its rate only while it is the campaign that runs, not the GM looking ahead. */
+export function tableClock(c: SessionClock): TableClock {
+  return { now_s: String(c.now_s), epoch_s: String(c.epoch_s), rate: c.view_s === c.now_s ? c.rate : 0 };
+}
+
+/** A told clock as a session clock, looked at where the campaign is; null when it cannot be read. */
+export function clockTold(t: TableClock | null | undefined): SessionClock | null {
+  if (!t || !/^-?\d+$/.test(t.now_s) || !/^-?\d+$/.test(t.epoch_s)) return null;
+  const now_s = BigInt(t.now_s);
+  return { schema: CLOCK_SCHEMA, now_s, view_s: now_s, epoch_s: BigInt(t.epoch_s), rate: Number.isFinite(t.rate) && t.rate > 0 ? t.rate : 0, pace: "free" };
+}
+
 /** A clock stopped at one date: the campaign opened there, is there, and is looked at there. */
 export function clockStarting(s: bigint, pace: Pace = "free"): SessionClock {
   return { schema: CLOCK_SCHEMA, now_s: s, view_s: s, epoch_s: s, rate: 0, pace };
@@ -78,6 +100,15 @@ export function lookAhead(c: Pick<SessionClock, "now_s" | "view_s">, notch: numb
 /** Move the campaign's now to a date ("Make this now"); what is being looked at stays. */
 export function makeNow(c: SessionClock, now_s: bigint): SessionClock {
   return { ...c, now_s };
+}
+
+/**
+ * The same for a date handed over as the star's age in years. A year count is only good to a few seconds at these ages,
+ * so when it is the date being looked at, that date's own second is taken: a second out, and a thing done now has not
+ * happened yet at the date shown.
+ */
+export function makeNowAt(c: SessionClock, birth_s: bigint, yr: number): SessionClock {
+  return makeNow(c, ageYears(c.view_s, birth_s) === yr ? c.view_s : atAge(birth_s, yr));
 }
 
 /** Move the campaign's now by a span and look at it there (a step, a jump or a tick of Run on the Play desk's clock). */

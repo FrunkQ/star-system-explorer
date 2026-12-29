@@ -1,0 +1,22 @@
+{
+ "construct": "baikonur-lc1",
+ "name": "Gagarin's Start (pad 1)",
+ "about": "465 launches toward orbit from here by late 2026, most of them Soyuz-U.",
+ "gcat": "baikonur-lc1",
+ "pieces": [
+  {
+   "from_s": -1348876800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 45.9203,
+    "lon_deg": 63.3423
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

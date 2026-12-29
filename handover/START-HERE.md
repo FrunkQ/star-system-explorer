@@ -64,6 +64,14 @@ Read in this order:
   (`scripts/audit-old-shapes.py`, ledger `handover/packages/KS-old-shapes.txt`). Read a body's rows through the one body view,
   `sse_core::body` (`host_of`, `is_star`, `Bodies::star_of`/`year_of`), never a private host or star rule (track BV,
   `handover/status/body-view.md`).
+  The hash harness and the engine golden scenarios are their own wasm (`crates/sse-harness-wasm`), never in the players'
+  kernel; the check page runs the contract on the players' own file. The op table's and the quantity kinds' descriptions
+  are left out of it too, in two generated files in `packages/contracts/src/generated/` (SZ1,
+  `handover/packages/SZ1-smaller-kernel.md`). **Added or changed an op, an op's argument or comment, or a quantity kind (a
+  new physics block often brings one)? Run these two, then commit that whole folder, or CI fails on it:**
+  `cargo test -p sse-kernel --lib is_written` (writes `ops.ts`, `op-notes.json`) and
+  `cargo test -p sse-atoms --lib kind_notes` (writes `kind-notes.json`). In a merge, take either side of a generated file
+  and run them again. CI builds the kernel once per run, in its `kernel` job, and hands it to the jobs that test it; its size line is in that job's log.
   The start-up built-in files travel as four content-hashed bundles (physics, Sol, reference and atlas, the rest;
   `scripts/build-builtin.mjs`).
 - **Never append a test at the end of a shared test file** (coordinator, 1 Dec): put it next to the tests it belongs
@@ -238,6 +246,9 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/jungle-drop.md` | CP, GC, WX, DM, TV: things built on the ground, landing decks, the storm, the film |
 | `status/base-maker.md` | BM: bases and orbital colonies generated or built by hand, the Base yard, roads, game codes |
 | `status/launch.md` | LP: launch pads, the climb to orbit and the takeoff film |
+| `status/space-centres.md` | LS: the real launch sites as a pack, launch pads for bases, finer ground patches |
+| `status/landing-blast.md` | LB: the ground a landing blasts, and the dust it raises |
+| `status/hoppers.md` | HP: a landed craft hops to another place on its world |
 | `status/east-west-climate.md` | East-west climate |
 | `status/climate-zones.md` | Climate zones and extremes |
 | `status/ocean-currents.md` | OC: heat carried by seas |
@@ -319,6 +330,7 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/atomic-rockets.md` | RK: Atomic Rockets |
 | `status/paper-spacecraft.md` | RK6: the Paper spacecraft pack |
 | `status/historic-craft.md` | HC: historic craft in 3D |
+| `status/ground-vehicles.md` | GV: ground vehicles, parked and driven |
 | `status/spaceflight.md` | RS: the real spaceflight pack |
 | `status/spaceflight-history.md` | SH (history): Roll call and In memory |
 | `status/megastructures.md` | MG: megastructures, cities, terraforming gear (design) |

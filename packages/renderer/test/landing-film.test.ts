@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { DescentPlan, DescentSample } from "../../ui-contract/src/index.ts";
-import { craftLight, craftUp, cutAt, cutFilm, descentTrack, eyeLevel, FILM_CAMERAS, filmClock, filmPlace, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, LANDING_FILM, playOn, playRate, telemetryAt, toTouchdown, type FilmPlace } from "../src/index.ts";
+import { craftLight, craftUp, cutAt, cutFilm, descentTrack, eyeLevel, FILM_CAMERAS, filmClock, filmPlace, filmShake, filmStart, rideAt, rockNow, rocked, filmTime, filmView, flownAt, gatesAhead, LANDING_FILM, playOn, playRate, shotShare, telemetryAt, toTouchdown, type FilmPlace } from "../src/index.ts";
 
 const R = 6.371e6;
 /** An invented descent: 2,000 km of glide from 120 km, heating that peaks a third of the way down, then a parachute. */
@@ -79,11 +79,57 @@ test("every camera sees the craft or, aboard, the ground ahead, from above the g
   }
 });
 
-test("the craft falls base first and stands up as it slows; the load shakes the view", () => {
+test("a camera held all the way down never jumps where the film would cut", () => {
+  const { cuts, clock } = film(100);
+  const looks = (choice: string, u: number) => {
+    const t = filmTime(clock, u);
+    // The same place each time, so only the camera's own drift is seen.
+    const place: FilmPlace = { at: [0, 0, 5e4], height_m: 10, heading: [1, 0, 0], radius_m: R, stand: [0, 0, 2], ground: () => 0 };
+    return filmView("outside", place, shotShare(choice, cutAt(cuts, t), u)).forward;
+  };
+  const most = (choice: string) => {
+    let far = 0;
+    for (let i = 1; i <= 1000; i++) {
+      const [a, b] = [looks(choice, (i - 1) / 1000), looks(choice, i / 1000)];
+      far = Math.max(far, Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
+    }
+    return (far * 180) / Math.PI;
+  };
+  assert.ok(most("outside") < 0.1, `held: ${most("outside")} degrees in one step`);
+  assert.ok(most("film") > 10, "the film's own shots start afresh at each cut");
+});
+
+test("the craft falls base first and stands up as it slows; a jolt shakes the view", () => {
   assert.ok(craftUp([1000, 0, 0], [0, 0, 1])[0] < -0.99);
   assert.deepEqual(craftUp([0, 0, 0], [0, 0, 1]), [0, 0, 1]);
   assert.deepEqual(filmShake(0, 12), [0, 0]);
-  assert.ok(Math.hypot(...filmShake(5, 12.3)) < 0.02);
+  assert.ok(Math.hypot(...filmShake(0.3, 12.3)) < 0.01);
+});
+
+test("rough air rocks the craft by as much as the kernel says, and still air leaves it alone", () => {
+  const tel = [0, 10].map((t_s) => ({ t_s })) as DescentSample[];
+  const ride = [0, 10].map((t_s) => ({ gust_m_s: t_s, rock_deg: 2 + t_s / 5, swing_s: 2, jolt_g: 0.2, load: 0.5, load_jolt: 0.1 }));
+  assert.equal(rideAt(ride, tel, 5).rock_deg, 3);
+  assert.equal(rideAt(undefined, tel, 5).jolt_g, 0);
+  assert.equal(Math.hypot(...Object.values(rockNow(rideAt(undefined, tel, 5), 3))), 0);
+  // Over many swings the tilt's root mean square is the kernel's own.
+  let sum = 0;
+  let most = 0;
+  const n = 20000;
+  for (let i = 0; i < n; i++) {
+    const r = rockNow(rideAt(ride, tel, 5), i * 0.05);
+    sum += r.pitch ** 2 + r.roll ** 2;
+    most = Math.max(most, Math.hypot(r.pitch, r.roll));
+  }
+  assert.ok(Math.abs((Math.sqrt(sum / n) * 180) / Math.PI - 3) < 0.1);
+  assert.ok((most * 180) / Math.PI < 3 * 2.5);
+  // Nose up lifts the nose and leans the top back; a roll to the right drops the right side; lengths and angles keep.
+  const [ahead, up]: [[number, number, number], [number, number, number]] = [[1, 0, 0], [0, 0, 1]];
+  const p = { pitch: 0.1, roll: 0 };
+  assert.ok(rocked(ahead, ahead, up, p)[2] > 0.09 && rocked(up, ahead, up, p)[0] < -0.09);
+  assert.ok(rocked([0, -1, 0], ahead, up, { pitch: 0, roll: 0.1 })[2] < -0.09);
+  const [a, b] = [ahead, up].map((v) => rocked(v, ahead, up, { pitch: 0.2, roll: -0.3 })) as [number[], number[]];
+  assert.ok(Math.abs(Math.hypot(...b) - 1) < 1e-12 && Math.abs(a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!) < 1e-12);
 });
 
 test("gates stand ahead at even steps of watching", () => {

@@ -33,6 +33,11 @@ export function filterLayers(filters: readonly Filter[] = [], opts: FilterOption
   if (opts.off) return [];
   const out: FilterLayer[] = [];
   for (const f of filters) {
+    // The host bends its own picture (chart-grammar crt-glass.svelte.ts): no overlay can.
+    if (f.kind === "glass") {
+      out.push({ kind: f.kind, moves: false, overlay: "", root: "" });
+      continue;
+    }
     const s = clamp(f.strength);
     switch (f.kind) {
       case "scanlines": {

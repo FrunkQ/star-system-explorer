@@ -17,7 +17,7 @@ const DESIGNS = other("store-packs/mothership-ships").designs as { id: string; m
 const LONG: Record<string, number> = {
   "aava-s5": 99, "sato-gs-grail-vi": 90, metamorphosis: 90, "valecore-t9lc-platypus": 119, "arma-type-19": 130, "sebaco-ras-62": 140, "gauss-fac-grendel": 135,
   "bas-lehman-contessa": 160, "tannhauser-hosho": 260, "northstar-paragon": 260, "boarding-skiff": 15.5, fighter: 127, "utility-pod": 5.5,
-  "escape-pod": 3.5, "heavy-drop-pod": 6.5, "coffin-lander": 5.5,
+  "escape-pod": 3.5, "heavy-drop-pod": 6.5, "coffin-lander": 5.5, "comoco-sawtooth": 8,
 };
 
 test("every ship of the fan pack lays out whole, at the book's length", () => {

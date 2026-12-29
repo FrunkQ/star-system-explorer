@@ -321,6 +321,7 @@ impl Kernel {
             when_s,
             to,
             dry_run,
+            ship,
             writer,
             at_s,
             fixture,
@@ -328,6 +329,10 @@ impl Kernel {
             system,
         }: args::ChangeFlight,
     ) -> Result<Response, Response> {
+        let ship = match &ship {
+            Some(v) => Some(nav::ship(&nav::nav_settings(), v)?),
+            None => None,
+        };
         let (s, key) =
             self.flight_nav_or_none(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
         let reg = self.observe.record.clone();
@@ -342,6 +347,7 @@ impl Kernel {
                 when_s,
                 to,
                 dry_run: dry_run.unwrap_or(false),
+                ship,
                 reg: &reg,
                 writer: writer.unwrap_or_else(|| "gm".into()),
                 at_s,
@@ -435,6 +441,29 @@ impl Kernel {
         Ok(Response::FlightTrackIs { track })
     }
 
+    /// What an audience's own scene of a system shows it: the addresses of
+    /// the subjects that pass `with` (each as the scene has it). By what they
+    /// know as of now, whatever date is looked at, as their screen's own
+    /// scene is: what is revealed today is no secret in a look back, and what
+    /// is taken back from them today is one.
+    pub(crate) fn shown_to(
+        &mut self,
+        audience: &str,
+        system: &str,
+        with: impl Fn(&serde_json::Value) -> bool,
+    ) -> Result<Vec<String>, Response> {
+        match self.scene_op(audience.into(), system.into(), None, i64::MAX, None)? {
+            Response::Scene { scene, .. } => Ok(scene["subjects"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|x| with(x))
+                .filter_map(|x| x["address"].as_str().map(str::to_string))
+                .collect()),
+            other => Err(other),
+        }
+    }
+
     pub(crate) fn ships_at(
         &mut self,
         args::ShipsAt {
@@ -449,23 +478,11 @@ impl Kernel {
         // What the audience's scene of the system shows (players see only constructs they have been shown).
         let shown: Option<Vec<String>> = match (audience.as_deref(), system.as_deref()) {
             (None | Some("gm"), _) => None,
-            (Some(a), Some(sys)) => match self.scene_op(a.into(), sys.into(), None, at_s, None)? {
-                Response::Scene { scene, .. } => Some(
-                    scene["subjects"]
-                        .as_array()
-                        .map(|v| {
-                            v.iter()
-                                .filter_map(|x| x["address"].as_str().map(str::to_string))
-                                .collect()
-                        })
-                        .unwrap_or_default(),
-                ),
-                other => return Err(other),
-            },
+            (Some(a), Some(sys)) => Some(self.shown_to(a, sys, |_| true)?),
             (Some(_), None) => Some(vec![]),
         };
         let u = self.universe()?;
-        let (ships, elsewhere, gathered, held_elsewhere, notes) = flights::ships_at(
+        let (mut ships, elsewhere, gathered, held_elsewhere, notes) = flights::ships_at(
             u,
             &s,
             key.as_deref(),
@@ -473,6 +490,9 @@ impl Kernel {
             at_s,
             shown.as_deref(),
         );
+        for s in &mut ships {
+            self.time_kick(s, at_s);
+        }
         Ok(Response::ShipsAre {
             at_s,
             ships,
@@ -481,6 +501,36 @@ impl Kernel {
             held_elsewhere,
             notes,
         })
+    }
+
+    /// A burn the log keeps as an instant (`kick`), as long as this ship's
+    /// own thrust makes it and centred on that instant, as the flight
+    /// figures time it: `burn` while it lasts. A craft with no ship to its
+    /// name has no engines to light.
+    fn time_kick(&mut self, s: &mut serde_json::Value, at_s: i64) {
+        let Some(k) = s.as_object_mut().and_then(|o| o.remove("kick")) else {
+            return;
+        };
+        let ship = s["construct"]
+            .as_str()
+            .and_then(|c| c.parse().ok())
+            .and_then(|c| self.ship_of_construct(&c, at_s).ok())
+            .and_then(|j| serde_json::from_value::<nav::ShipArg>(j).ok())
+            .and_then(|a| nav::ship(&nav::nav_settings(), &a).ok());
+        let (Some(ship), Some(g0)) = (ship, sse_physics::constant_or_shipped("g0")) else {
+            return;
+        };
+        let kg = (ship.dry_t + ship.propellant()) * 1000.0;
+        let ve = ship.exhaust_km_s * 1000.0;
+        if ship.is_sail() || !(ve > 0.0 && ship.accel_g > 0.0 && kg > 0.0) {
+            return;
+        }
+        let num = |f: &str| k[f].as_f64().unwrap_or(0.0);
+        let long = sse_nav::sums::burn_time(num("dv_m_s"), ve, kg, ship.accel_g * g0 * kg);
+        let off_s = k["at_s"].as_i64().map_or(i64::MAX, |b| (at_s - b).abs());
+        if off_s as f64 <= long / 2.0 {
+            s["burn"] = serde_json::json!({ "throttle": 1.0, "along": k["along"] });
+        }
     }
 
     pub(crate) fn hold_flights(
@@ -578,6 +628,7 @@ impl Kernel {
                 links,
                 only_links,
                 audience,
+                drift,
                 ..
             } => {
                 let engines = self.observe.engines.clone();
@@ -593,20 +644,25 @@ impl Kernel {
                     links.as_deref().unwrap_or(&[]),
                     only_links.unwrap_or(false),
                 )?;
-                let pins =
-                    cosmos::star_pins(&u.chronicle.state_at(UniverseTime::seconds(i64::MAX)))?;
+                let mut state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+                let pins = cosmos::star_pins(&state)?;
+                crate::withdraw::drop_withdrawn(&mut state.facts);
                 let elapsed = clock::elapsed_myr(&u.chronicle);
                 let (visited, surveyed) =
                     (visited.unwrap_or_default(), surveyed.unwrap_or_default());
                 let known_fuel = known_fuel.unwrap_or_default();
                 let sensed_fuel = sensed_fuel.unwrap_or_default();
                 let voyage = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
+                    let stands = sightings::stands(st, &state, &u.root, now, now + elapsed)
+                        .map_err(|e| err("bad_place", e))?;
                     voyage::plan_voyage(
                         st,
                         now + elapsed,
                         &pins,
+                        &stands,
                         voyage::Ask {
                             from: &from,
+                            drift: drift.map(|d| (d, st.cell_at(d.at_pc, now + elapsed))),
                             to: to.as_deref(),
                             home: home.as_deref(),
                             ship: &ship,

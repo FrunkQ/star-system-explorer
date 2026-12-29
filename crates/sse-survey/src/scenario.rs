@@ -1,6 +1,6 @@
 //! The golden scenario (`tests/golden/survey.json`): the Sun with Earth and
 //! Jupiter watched for twelve years from 10 pc, run natively and in the
-//! browser harness (sse-wasm) so every device is shown to give the same bits.
+//! browser harness (sse-harness-wasm) so every device is shown to give the same bits.
 
 use crate::*;
 

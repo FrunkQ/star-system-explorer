@@ -4,25 +4,66 @@
 // down's picture is painted a pixel at a time, and this goes over it with a depth buffer of its own.
 import { beamAt, deckAround, facing, levelAt, longExposure, shown, type FromHere, type InsideView, type Rgb } from "./from-here.ts";
 import type { BuiltModel } from "./ground-built.ts";
+import { glareOf, glarePicture } from "./lamp-glare.ts";
+import { lampRgb } from "./lights.ts";
+import type { NameInk } from "./name-paint.ts";
+import { beatAt } from "./running-lights.ts";
 
 /** A model afloat: how far its foot is from the eye, east, north and up, m. Its own long axis stands up. */
 export interface Hung {
-  model: Pick<BuiltModel, "positions" | "normals" | "colours" | "indices" | "bounds">;
+  model: Pick<BuiltModel, "positions" | "normals" | "colours" | "indices" | "bounds"> & Partial<Pick<BuiltModel, "lamps">>;
+  /** Its name on its envelope. */
+  name?: NameInk | null;
   at: readonly [number, number, number];
 }
 
 /** Nothing nearer than this is drawn, m. */
 const NEAR_M = 1;
 
-/** Where its foot is from someone who has come to look at it: this many of its heights north of them, and they a little
- * below its middle. */
+/** How far down the eye looks at what floats, radians: from over it, so the cloud and the world under it are its background (Alex, 27 Dec 2026: "face closer to planet to get some colour or contrast"). */
+export const LOOK_DOWN = 0.2;
+
+/** Where its foot is from someone who has come to look at it: this many of its heights north of them, and they
+ * over it, looking down by `LOOK_DOWN`. */
 export function standOff(model: Pick<BuiltModel, "bounds">, away = 1.35): [number, number, number] {
   const tall = model.bounds[1][0] - model.bounds[0][0];
-  return [0, away * tall, -0.42 * tall];
+  return [0, away * tall, -0.42 * tall - away * tall * Math.tan(LOOK_DOWN)];
 }
 
-/** Draw them over a view already painted by `drawInside` at the station `p_bar`. How many pixels they took is returned. */
-export function drawHung(fh: FromHere, p_bar: number, mu0: number, view: InsideView, things: readonly Hung[], w: number, h: number, out: Uint8ClampedArray): number {
+/** A lamp the eye can see: where on the picture, how much of its light the air lets through, and the lamp. */
+export interface SeenLamp {
+  x: number;
+  y: number;
+  through: number;
+  /** How tall the picture is where the lamp hangs, m. */
+  tall_m: number;
+  lamp: BuiltModel["lamps"][number];
+}
+
+const glares = new Map<string, HTMLCanvasElement>();
+/** Draw the glares of the lamps lit at this moment (null: all, steadily) over the picture; how long until one changes is returned, s. */
+export function drawGlares(g: CanvasRenderingContext2D, lamps: readonly SeenLamp[], h: number, t_s: number | null): number {
+  let left = Infinity;
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  for (const { x, y, through, tall_m, lamp: l } of lamps) {
+    const b = beatAt(l, t_s);
+    left = Math.min(left, b.left_s);
+    if (!b.on) continue;
+    const id = `${l.colour_nm ?? ""}|${l.colour_k ?? ""}`;
+    let pic = glares.get(id);
+    if (!pic) glares.set(id, (pic = glarePicture(lampRgb(l.colour_k, l.colour_nm))));
+    const { share, light } = glareOf(l.flux_lm, tall_m);
+    const size = h * share;
+    g.globalAlpha = through * light;
+    g.drawImage(pic, x - size / 2, y - size / 2, size, size);
+  }
+  g.restore();
+  return left;
+}
+
+/** Draw them over a view already painted by `drawInside` at the station `p_bar`. How many pixels they took is returned, and the lamps in sight. */
+export function drawHung(fh: FromHere, p_bar: number, mu0: number, view: InsideView, things: readonly Hung[], w: number, h: number, out: Uint8ClampedArray): { pixels: number; lamps: SeenLamp[] } {
   const l = levelAt(fh, p_bar);
   const day = Math.max(0, mu0);
   const beam = beamAt(fh, l, mu0);
@@ -38,7 +79,7 @@ export function drawHung(fh: FromHere, p_bar: number, mu0: number, view: InsideV
   const depth = new Float32Array(w * h);
   const air = out.slice();
   let took = 0;
-  for (const { model: m, at } of things) {
+  for (const { model: m, at, name } of things) {
     const n = m.positions.length / 3;
     const seen = new Float32Array(n * 3);
     const foot = m.bounds[0][0];
@@ -83,8 +124,9 @@ export function drawHung(fh: FromHere, p_bar: number, mu0: number, view: InsideV
           ((ne *= turn), (nn *= turn), (nu *= turn));
           const sun = Math.max(0, ne * view.sun[0] + nn * view.sun[1] + nu * view.sun[2]);
           const far = Math.hypot(rx, ry, 1) / near;
+          const inked = name ? name.at(mix(m.positions, 0), mix(m.positions, 1), mix(m.positions, 2)) : 0;
           for (let k = 0; k < 3; k++) {
-            const light = (mix(m.colours, k) / Math.PI) * (beam[k]! * sun + over[k]! * (0.5 + 0.5 * nu) + under[k]! * (0.5 - 0.5 * nu));
+            const light = ((mix(m.colours, k) * (1 - inked) + (name?.ink[k] ?? 0) * inked) / Math.PI) * (beam[k]! * sun + over[k]! * (0.5 + 0.5 * nu) + under[k]! * (0.5 - 0.5 * nu));
             const through = Math.exp(-takes[k]! * far);
             // What the air takes from it, the air that lay behind it stands in for.
             out[4 * i + k] = shown(light, exposure) * through + air[4 * i + k]! * (1 - through);
@@ -92,5 +134,18 @@ export function drawHung(fh: FromHere, p_bar: number, mu0: number, view: InsideV
         }
     }
   }
-  return took;
+  const lamps: SeenLamp[] = [];
+  for (const { model: m, at } of things)
+    for (const lamp of m.lamps ?? []) {
+      const [e, no, z] = [lamp.at[1] + at[0], lamp.at[2] + at[1], lamp.at[0] - m.bounds[0][0] + at[2]];
+      const on = (a: Rgb) => e * a[0] + no * a[1] + z * a[2];
+      const far = on(fwd);
+      if (far < NEAR_M) continue;
+      const [x, y] = [w / 2 + (f * on(right)) / far, h / 2 - (f * on(up)) / far];
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      // It is fixed on the skin, so only what is clearly nearer hides it.
+      if (depth[Math.floor(y) * w + Math.floor(x)]! > 1.01 / far) continue;
+      lamps.push({ x, y, through: Math.exp((-far * (takes[0]! + takes[1]! + takes[2]!)) / 3), tall_m: (far * h) / f, lamp });
+    }
+  return { pixels: took, lamps };
 }

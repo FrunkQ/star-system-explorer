@@ -1,7 +1,7 @@
 // The weather over the ground view (WX1): the kernel's cloud and falling drops as the shaders take them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { airUnderDeck, cloudLetsThrough, deckExposure, deckPattern, deckSeen, DECK_N, groundWeather, landing, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere } from "../src/ground-weather.ts";
+import { airUnderDeck, cloudLetsThrough, deckExposure, deckPattern, deckSeen, DECK_N, groundWeather, landing, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
 import { groundAir } from "../src/ground-air.ts";
 import type { PlaceWeather } from "../../ui-contract/src/index.ts";
 
@@ -143,6 +143,24 @@ test("HZ2: light under a deck falls through the air below it as a photon count s
   }
 });
 
+test("cloud goes round its world: from high up it ends at its own horizon, and from the ground it comes down to the ground's", () => {
+  const R = 6e6;
+  // Straight up from the ground, and straight down from above: the layer's own thickness.
+  assert.ok(Math.abs(shellPath(0, 1, 1000, 5000, R).from - 1000) < 1 && Math.abs(shellPath(0, 1, 1000, 5000, R).len - 4000) < 1);
+  assert.ok(Math.abs(shellPath(9e4, -1, 1000, 5000, R).from - 85000) < 1 && Math.abs(shellPath(9e4, -1, 1000, 5000, R).len - 4000) < 1);
+  // From 90 km the top's horizon lies about 9.6 degrees down: a look above it meets no cloud, one below it does.
+  const dip = Math.acos((R + 5000) / (R + 9e4));
+  assert.equal(shellPath(9e4, -Math.sin(dip * 0.98), 1000, 5000, R).len, 0);
+  assert.ok(shellPath(9e4, -Math.sin(dip * 1.02), 1000, 5000, R).len > 1e4);
+  assert.equal(shellPath(9e4, 0.2, 1000, 5000, R).len, 0, "nothing overhead");
+  // A level look from the ground meets the base where the ground has fallen that far away.
+  assert.ok(Math.abs(shellPath(2, 0, 1000, 5000, R).from / Math.sqrt(2 * R * 998) - 1) < 1e-3);
+  // From inside the layer, up and down to its two faces.
+  assert.ok(Math.abs(shellPath(3000, 1, 1000, 5000, R).len - 2000) < 1 && Math.abs(shellPath(3000, -1, 1000, 5000, R).len - 2000) < 1);
+  // The ground in front of the cloud hides it.
+  assert.equal(shellPath(2, -0.5, 1000, 5000, R, 4).len, 0);
+});
+
 test("HZ2: Venus's sky from the ground is her air's colour and not her clouds'; under Earth's rain cloud little moves", () => {
   const venus = groundAir({ beta: [2635, 6240, 15570], scale_height: 15.9e3 / 6.05e6, haze: { tau: 0.3, albedo: [0.9993, 0.9972, 0.9375], g: 0.7 } }, 6.05e6);
   const v = airUnderDeck(venus, { cover: 1, base_m: 43.8e3, top_m: 59.75e3, lift_m: 43.8e3, optical_depth: 30 }, 2);
@@ -154,4 +172,12 @@ test("HZ2: Venus's sky from the ground is her air's colour and not her clouds'; 
   const e = airUnderDeck(earth, { cover: 1, base_m: 1000, top_m: 5000, lift_m: 1000, optical_depth: 20 }, 2);
   for (const c of [0, 1, 2]) assert.ok(Math.abs(e.ground[c]! / cloudLetsThrough(20) - 1) < 0.03, `${e.ground}`);
   assert.ok(e.through[up + 2]! > 0.95);
+});
+
+test("OB2: a deck seen from high above hides nothing between its own horizon and the eye's level", () => {
+  const w = groundWeather(place({ cloud_cover: 1, clouds: [{ kind: "nimbus", of: "water", cover: 1, base_m: 600, top_m: 9000, optical_depth: 40 }] }), 0)!;
+  // From 66 km the top of the deck ends 7.6 degrees down.
+  const seen = deckSeen(groundAir(null, 6.371e6), w, 0.5, 66e3, 0)!;
+  assert.equal(seen([0.998, 0, -0.06]).hides, 0);
+  assert.ok(seen([0.98, 0, -0.2]).hides > 0.99);
 });

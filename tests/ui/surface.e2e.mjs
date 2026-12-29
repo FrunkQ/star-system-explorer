@@ -2,7 +2,7 @@
 // [chromium firefox webkit] [--screens <dir>]. Add the sample Sol, pick Earth, open Land: the world's map shows
 // its landmarks; pressing one plans a descent with its verdict and dangers; Land plays the flown descent with the
 // kernel's log beside it; Skip puts the camera on the ground; walking moves it; Chart, True and Wireframe all draw
-// (Chart draws the ground as a shaded diagram); Take off returns to choosing. The Moon with a capsule is offered, failing, not refused.
+// (Chart draws the ground as a shaded diagram); Take off returns to choosing. The Moon is offered a craft that lands there on its engines.
 // The Ground level in the one frame (UF4): the map and the ground fill the picture, the site's card is the info panel, the
 // words and scale bar are the frame's, and the HUD's elements are ticked one by one from the HUD chip.
 import "./chart-first.mjs";
@@ -30,6 +30,17 @@ try {
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     collectErrors(gm, errors);
     if (process.env.SL_DEBUG) gm.on("console", (m) => m.type() !== "log" && console.log("console", m.type(), m.text().slice(0, 400)));
+    // The most textures any one fragment shader reads. A device need offer only 16, and WebGPU draws nothing past that.
+    await gm.addInitScript(() => {
+      globalThis.__textures = 0;
+      const gl = globalThis.WebGL2RenderingContext?.prototype;
+      if (!gl) return;
+      const was = gl.shaderSource;
+      gl.shaderSource = function (shader, source) {
+        if (this.getShaderParameter(shader, this.SHADER_TYPE) === this.FRAGMENT_SHADER) globalThis.__textures = Math.max(globalThis.__textures, (source.match(/^\s*uniform\s[^;]*sampler[^;]*;/gm) ?? []).length);
+        return was.call(this, shader, source);
+      };
+    });
     await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await go(gm, "system");
@@ -158,6 +169,8 @@ try {
       // The baked ground (GU2): levels below the fact floor round the eye, down to centimetres, named in the note.
       await gm.waitForFunction(() => Number(document.querySelector("[data-surface]")?.getAttribute("data-ground-levels")) >= 8, null, { timeout: 30000 });
       assert.match(await gm.locator("[data-ground-note]").innerText(), /down to \d+ cm round the eye/);
+      const textures = await gm.evaluate(() => globalThis.__textures);
+      assert.ok(textures > 4 && textures <= 16, `the ground reads no more textures than every device has: ${textures}`);
       // Then the kernel's ground character and landforms arrive (GU3's read) and the baked ground is made from them.
       await gm.waitForFunction(() => document.querySelector("[data-surface]")?.hasAttribute("data-ground-landforms"), null, { timeout: 30000 });
       assert.match(await gm.locator("[data-ground-note]").innerText(), /kernel's ground character sample by sample/);
@@ -234,6 +247,18 @@ try {
     await gm.waitForSelector("[data-surface][data-look='wireframe']");
     await gm.waitForTimeout(500);
     await shot(gm, "sl1-ground-wireframe");
+    // How many cells it draws is a slider beside the looks, there only while Wireframe is; the tray stays open under it,
+    // and the choice is kept.
+    {
+      await gm.locator('[data-frame-chip="View style"]').click();
+      const slider = gm.locator("[data-chip-tray] [data-wire-detail]");
+      assert.equal(await slider.getAttribute("aria-valuetext"), "Some");
+      await slider.fill("0");
+      assert.equal(await slider.getAttribute("aria-valuetext"), "Very few");
+      assert.equal(await gm.evaluate(() => localStorage.getItem("sse4.wire-detail")), "0");
+      await slider.fill("2");
+      await gm.locator('[data-frame-chip="View style"]').click();
+    }
     // WF1 (megastructures design 13): each press on Wireframe while it is shown moves to the next look (Lines, Vector,
     // Flat, Flat lit), round to the first; the button and the ground say which.
     {

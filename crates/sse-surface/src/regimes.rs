@@ -29,11 +29,14 @@
 //! only when four samples cross its width.
 
 use crate::impacts::{CraterField, Features};
+use crate::laws::{ask_all, held, run};
+use crate::profiles;
 use crate::sketch::dot;
 use crate::{SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::sphere::{self, cross, unit};
 use std::collections::BTreeMap;
 
 pub const REGIMES_VERSION: &str = "surface-regimes-v1";
@@ -193,64 +196,15 @@ pub struct RegimeInputs<'a> {
     pub craters: Option<&'a CraterField>,
 }
 
-fn unit_dir(d: &Draws, i: u64) -> [f64; 3] {
-    let v = [d.normal(i), d.normal(i + 1), d.normal(i + 2)];
-    let l = m::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).max(1e-300);
-    [v[0] / l, v[1] / l, v[2] / l]
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn norm(a: [f64; 3]) -> [f64; 3] {
-    let l = m::sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).max(1e-300);
-    [a[0] / l, a[1] / l, a[2] / l]
-}
-
-fn lat_lon(v: [f64; 3]) -> (f64, f64) {
-    (
-        m::asin(v[2].clamp(-1.0, 1.0)).to_degrees(),
-        m::atan2(v[1], v[0]).to_degrees(),
-    )
-}
-
-fn from_lat_lon(lat_deg: f64, lon_deg: f64) -> [f64; 3] {
-    let (la, lo) = (lat_deg.to_radians(), lon_deg.to_radians());
-    [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)]
-}
-
-fn poisson(d: &Draws, i: u64, lam: f64) -> u64 {
-    if lam <= 0.0 {
-        return 0;
-    }
-    if lam < 30.0 {
-        let u = d.unit(i);
-        let mut p = m::exp(-lam);
-        let mut c = p;
-        let mut k = 0u64;
-        while u > c && k < 400 {
-            k += 1;
-            p *= lam / k as f64;
-            c += p;
-        }
-        k
-    } else {
-        m::round(lam + m::sqrt(lam) * d.normal(i)).max(0.0) as u64
-    }
-}
-
 fn log_uniform(lo: f64, hi: f64, u: f64) -> f64 {
     let (a, b) = (lo.abs().max(1e-12), hi.abs().max(1e-12));
-    a * m::pow(b / a, u)
+    run("sse.chance.even_in_log", &[a, b, u])
 }
 
 struct Clock<'a> {
-    spans: Vec<(f64, f64, String, f64, f64)>,
+    spans: Vec<crate::laws::Span>,
+    /// Heat flow between two dates.
+    heat: sse_physics::Law,
     s: &'a SurfaceSettings,
     epoch: f64,
     t_from: f64,
@@ -264,11 +218,7 @@ const CLOCK_STEPS: usize = 1024;
 
 impl Clock<'_> {
     fn heat_at(&self, t: f64) -> f64 {
-        match self.spans.iter().find(|x| t >= x.0 && t <= x.1) {
-            Some(x) if x.1 > x.0 => x.3 + (x.4 - x.3) * (t - x.0) / (x.1 - x.0),
-            Some(x) => x.3,
-            None => 0.0,
-        }
+        crate::laws::heat_at(&self.heat, &self.spans, t)
     }
 
     fn regime_at(&self, t: f64) -> &str {
@@ -285,10 +235,11 @@ impl Clock<'_> {
         match self.s.impacts.resurface.get(self.regime_at(tt)) {
             Some(r) => {
                 let q = self.heat_at(tt);
-                m::pow(
-                    (q / r.q_ref_w_m2.max(1e-12)).max(0.0),
-                    self.s.impacts.resurface_exponent,
-                ) / r.myr.max(1e-9)
+                let i = &self.s.impacts;
+                run(
+                    "sse.chance.renewals",
+                    &[1.0, q, r.q_ref_w_m2, i.resurface_exponent, r.myr],
+                )
             }
             None => 0.0,
         }
@@ -328,8 +279,8 @@ impl Clock<'_> {
     fn date(&self, driver: &str, ztot: f64, u: f64) -> f64 {
         let (lo, hi) = (self.t_from, self.epoch);
         if ztot > 0.0 && (driver == "heat" || driver == "heat-now") {
-            let e = m::exp(-ztot);
-            let target = ztot + m::ln((u * (1.0 - e) + e).max(1e-300));
+            let spared = run("sse.chance.none_happen", &[ztot]);
+            let target = run("sse.chance.survivor_time", &[ztot, spared, u]);
             // Invert the tabulated integral, linear within a step.
             let k = self
                 .table
@@ -378,13 +329,13 @@ fn grow(
         let base = base_hi | ((ri as u64 + 1) << 40);
         // How much of the landform the world holds now.
         let activity = match rule.driver.as_str() {
-            "heat" if ztot > 0.0 => 1.0 - m::exp(-ztot),
+            "heat" if ztot > 0.0 => ask_all::<2>(&held("sse.chance.none_happen"), &[ztot])[1],
             "heat" | "heat-now" => {
                 let r = s.impacts.resurface.get(regime);
                 let q_ref = r.map(|x| x.q_ref_w_m2).unwrap_or(0.05);
-                m::pow((q_now / q_ref).max(0.0), 3.0).min(1.0)
+                run("sse.landform.heat_activity", &[q_now, q_ref])
             }
-            "cooling" => ((q0 - q_now) / q0.max(1e-12)).clamp(0.0, 1.0),
+            "cooling" => run("sse.landform.cooling_share", &[q0, q_now]),
             _ => 1.0,
         };
         if activity <= 0.0 {
@@ -395,20 +346,14 @@ fn grow(
             .lat_deg
             .map(|[a, b]| (m::sin(b.to_radians()) - m::sin(a.to_radians())).abs())
             .unwrap_or(1.0);
-        let mean_area = |lo: f64, hi: f64| {
-            // Mean of π (D/2)² over log-uniform D, km² (round landforms).
-            m::PI / 4.0 * (hi * hi - lo * lo) / (2.0 * m::ln(hi / lo).max(1e-9))
-        };
+        // Mean of π (D/2)² over log-uniform D, km² (round landforms).
+        let mean_area = |lo: f64, hi: f64| run("sse.chance.mean_disc_area", &[lo, hi, 0.5]);
         let count = match rule.cover_fraction {
             Some(f) => {
                 let a = f * activity * area_mkm2 * 1e6;
-                poisson(d, base, a / mean_area(rule.size_km[0], rule.size_km[1]))
+                d.poisson(base, a / mean_area(rule.size_km[0], rule.size_km[1]))
             }
-            None => poisson(
-                d,
-                base,
-                rule.per_mkm2 * activity * area_mkm2 * band_area_frac,
-            ),
+            None => d.poisson(base, rule.per_mkm2 * activity * area_mkm2 * band_area_frac),
         }
         .min(rs.max_per_kind as u64);
         for j in 0..count {
@@ -427,14 +372,14 @@ fn grow(
                     } else {
                         -lat
                     };
-                    from_lat_lon(lat, 360.0 * d.unit(k(4)) - 180.0)
+                    sphere::from_lat_lon(lat, 360.0 * d.unit(k(4)) - 180.0)
                 }
-                None => unit_dir(d, k(5)),
+                None => d.direction(k(5)),
             };
             let axis = rule.width_ratio.map(|_| {
                 // Ice-shell lineae trend about 45° from east (tidal stress);
                 // other linear landforms any way.
-                let east = norm(cross([0.0, 0.0, 1.0], dir));
+                let east = unit(cross([0.0, 0.0, 1.0], dir));
                 let north = cross(dir, east);
                 let az = if regime == "ice-shell" {
                     let sgn = if d.unit(k(6)) < 0.5 { 1.0 } else { -1.0 };
@@ -442,14 +387,14 @@ fn grow(
                 } else {
                     m::PI * d.unit(k(6))
                 };
-                norm([
+                unit([
                     m::cos(az) * east[0] + m::sin(az) * north[0],
                     m::cos(az) * east[1] + m::sin(az) * north[1],
                     m::cos(az) * east[2] + m::sin(az) * north[2],
                 ])
             });
             let t = clock.date(&rule.driver, ztot, d.unit(k(8)));
-            let (lat, lon) = lat_lon(dir);
+            let (lat, lon) = sphere::lat_lon(dir);
             let cause = format!(
                 "{} {:.2} Gyr ago: {} Heat flow then {:.3} W/m² under a {}.",
                 rule.kind.replace('-', " "),
@@ -493,7 +438,7 @@ pub fn regime_surface(
     );
     let end = env.timeline.last().map(|x| x.to_gyr).unwrap_or(0.0);
     let epoch = epoch_gyr.clamp(0.0, end) * 1000.0;
-    let spans: Vec<(f64, f64, String, f64, f64)> = env
+    let spans: Vec<crate::laws::Span> = env
         .timeline
         .iter()
         .map(|x| {
@@ -519,6 +464,7 @@ pub fn regime_surface(
         .fold(0.0, f64::max);
     let mut clock = Clock {
         spans,
+        heat: crate::laws::held("sse.heat.flow_between"),
         s,
         epoch,
         t_from,
@@ -588,6 +534,7 @@ pub fn regime_surface(
             continue;
         }
         let mut c = Clock {
+            heat: clock.heat.clone(),
             spans: clock.spans.clone(),
             s,
             epoch: *b,
@@ -622,7 +569,9 @@ pub fn regime_surface(
                 .craters
                 .map(|f| f.erasure_survival(l.width_km, l.formed_myr, epoch))
                 .unwrap_or(1.0);
-            if d.unit(((pi as u64 + 1) << 52) | (1 << 39) | j as u64) < m::exp(-z) * kept {
+            if d.unit(((pi as u64 + 1) << 52) | (1 << 39) | j as u64)
+                < run("sse.chance.none_happen", &[z]) * kept
+            {
                 l.cause = format!(
                     "{} Fossil: no later regime has renewed it, and the craters since have not erased it.",
                     l.cause
@@ -639,25 +588,26 @@ pub fn regime_surface(
                 .max_by(|a, b| a.height_m.total_cmp(&b.height_m))
         }) {
             if sh.height_m > 10_000.0 {
-                let east = norm(cross([0.0, 0.0, 1.0], sh.dir));
+                let east = unit(cross([0.0, 0.0, 1.0], sh.dir));
                 let off = 1.5 * sh.radius_km / radius_km;
-                let c = norm([
+                let c = unit([
                     sh.dir[0] + off * east[0],
                     sh.dir[1] + off * east[1],
                     sh.dir[2] + off * east[2],
                 ]);
-                let length = (0.6 * radius_km * (0.8 + 0.4 * d.unit(7_000))).min(4000.0);
-                let (lat, lon) = lat_lon(c);
+                let x = [radius_km, env.gravity_m_s2, d.unit(7_000), d.unit(7_001)];
+                let [length, width, depth] = ask_all(&held("sse.landform.rift_size"), &x);
+                let (lat, lon) = sphere::lat_lon(c);
                 out.landforms.push(Landform {
                     id: "rift@0".into(),
                     kind: "rift".into(),
                     dir: c,
-                    axis: Some(norm(cross(c, cross(east, c)))),
+                    axis: Some(unit(cross(c, cross(east, c)))),
                     lat_deg: lat,
                     lon_deg: lon,
                     size_km: length,
-                    width_km: 0.04 * length,
-                    height_m: -(3000.0 + 4000.0 * d.unit(7_001)) * (3.71 / env.gravity_m_s2.max(0.1)).min(2.0),
+                    width_km: width,
+                    height_m: -depth,
                     formed_myr: sh.from_myr + 0.25 * (sh.to_myr - sh.from_myr),
                     cover: None,
                     material: None,
@@ -672,7 +622,7 @@ pub fn regime_surface(
     }
     // Global overturns on an episodic lid: Poisson in the integrated renewal.
     if regime == "episodic-lid" && ztot > 0.0 {
-        let n = poisson(&d, 8_000, ztot).min(64);
+        let n = d.poisson(8_000, ztot).min(64);
         let mut ts: Vec<f64> = (0..n)
             .map(|i| clock.date("heat", ztot, d.unit(8_001 + i)))
             .collect();
@@ -695,6 +645,27 @@ pub fn regime_surface(
     out
 }
 
+/// A giant's day, hours (the pack's usual one where it is not known), and how
+/// many jets that gives each half: the one jet count (sse-climate, W7a), asked
+/// by the cloud deck and by the quick sketch.
+pub(crate) fn giant_jets(
+    s: &SurfaceSettings,
+    radius_m: f64,
+    rotation_hours: Option<f64>,
+    ice: bool,
+) -> (f64, u32) {
+    let c = &s.regime_features.clouds;
+    let rot = rotation_hours
+        .unwrap_or(s.regime_features.rotation_hours_default)
+        .max(0.1);
+    let eddy = if ice { c.eddy_ice_m_s } else { c.eddy_gas_m_s };
+    let spin = m::TAU / (rot * 3600.0);
+    (
+        rot,
+        sse_climate::circulation::giant_jets(radius_m, spin, eddy),
+    )
+}
+
 fn cloud_deck(
     s: &SurfaceSettings,
     env: &SurfaceEnvelope,
@@ -703,17 +674,11 @@ fn cloud_deck(
     _epoch: f64,
 ) -> CloudDeck {
     let c = &s.regime_features.clouds;
-    let rot = inputs
-        .rotation_hours
-        .unwrap_or(s.regime_features.rotation_hours_default)
-        .max(0.1);
-    let omega = m::TAU / (rot * 3600.0);
     let a = env.reference_radius_m;
     let ice = inputs.mass_earth > 0.0 && inputs.mass_earth < c.ice_giant_mass_earth;
     let u = if ice { c.wind_ice_m_s } else { c.wind_gas_m_s };
-    let eddy = if ice { c.eddy_ice_m_s } else { c.eddy_gas_m_s };
     // The one jet count and band layout (sse-climate, W7a).
-    let jets = sse_climate::circulation::giant_jets(a, omega, eddy);
+    let (rot, jets) = giant_jets(s, a, inputs.rotation_hours, ice);
     let nb = 2 * jets;
     let edges = sse_climate::circulation::giant_band_edges(jets);
     let winds: Vec<Jet> = (0..nb)
@@ -725,7 +690,7 @@ fn cloud_deck(
             let sign = if k.is_multiple_of(2) { 1.0 } else { -0.5 };
             Jet {
                 lat_deg: lat,
-                wind_m_s: sign * u * m::cos(lat.to_radians()),
+                wind_m_s: run("sse.weather.giant_jet_wind", &[sign, u, lat.to_radians()]),
             }
         })
         .collect();
@@ -738,7 +703,7 @@ fn cloud_deck(
         .cloned()
         .unwrap_or((1e9, 0.5, 0.5, "unknown".into()));
     let (zone, belt) = if ice { (0.32, 0.28) } else { (chem.1, chem.2) };
-    let ns = poisson(d, 9_000, c.storms_per_jet * jets as f64).min(64);
+    let ns = d.poisson(9_000, c.storms_per_jet * jets as f64).min(64);
     let band_km = |i: usize| (edges[i + 1] - edges[i]).to_radians() * a / 1000.0;
     let storms = (0..ns)
         .map(|j| {
@@ -786,6 +751,8 @@ impl CloudDeck {
     /// exactly zero: past 28 half sizes, exp(−r²) is below the smallest
     /// double and comes out 0.0 (`exp` returns 0 below −745.13), with a
     /// margin far above rounding. Worked out once for many samples.
+    // plumbing: the edge of a storm's shade as a cosine, to skip places
+    // beyond it.
     pub fn storm_reach(&self, radius_km: f64) -> Vec<([f64; 3], f64)> {
         self.storms
             .iter()
@@ -793,13 +760,15 @@ impl CloudDeck {
                 let ang = 28.0 * (0.5 * s.size_km).max(1e-9) / radius_km;
                 let wide = ang * (1.0 + 1e-6) + 1e-9;
                 let cut = if wide < m::PI { m::cos(wide) } else { -2.0 };
-                (from_lat_lon(s.lat_deg, s.lon_deg), cut)
+                (sphere::from_lat_lon(s.lat_deg, s.lon_deg), cut)
             })
             .collect()
     }
 
     /// [`Self::at`] with the storms' reach worked out (bit for bit the same:
     /// a storm out of reach adds its shift times 0.0, as `exp` would give).
+    // plumbing: where a place lies in the bands and from each storm; the
+    // shades are sse.weather.zone_share and storm_shade.
     pub fn at_with(&self, v: [f64; 3], radius_km: f64, reach: &[([f64; 3], f64)]) -> (f64, f64) {
         let nb = self.band_edges_deg.len() - 1;
         // Zones (w = 1) and belts (w = 0) alternate smoothly in latitude (the
@@ -812,7 +781,7 @@ impl CloudDeck {
         } else {
             -1.0
         };
-        let w = 0.5 + 0.5 * sign * m::sin(m::PI * x);
+        let w = profiles::zone_share(x, sign);
         let mut albedo = self.belt_albedo + (self.zone_albedo - self.belt_albedo) * w;
         for (s, &(c, cut)) in self.storms.iter().zip(reach) {
             let cd = dot(c, v);
@@ -820,9 +789,9 @@ impl CloudDeck {
                 albedo += s.albedo_shift * 0.0;
                 continue;
             }
-            let dist = m::acos(cd.clamp(-1.0, 1.0)) * radius_km;
+            let dist = sphere::angle(c, v) * radius_km;
             let r = dist / (0.5 * s.size_km).max(1e-9);
-            albedo += s.albedo_shift * m::exp(-r * r);
+            albedo += s.albedo_shift * profiles::storm_shade(r);
         }
         let height = (w - 0.5) * self.scale_height_km * 1000.0;
         (albedo.clamp(0.0, 1.0), height)
@@ -830,8 +799,9 @@ impl CloudDeck {
 }
 
 /// Height of a landform at a direction, m, and whether the point is inside it.
+// plumbing: where a place lies from the landform's line or centre; its
+// height there is sse.landform.line_profile or round_profile.
 pub fn landform_height(l: &Landform, v: [f64; 3], radius_km: f64) -> (f64, bool) {
-    let g = |z: f64| m::exp(-z * z);
     let hw = 0.5 * l.width_km.max(1e-9);
     match l.axis {
         Some(t) => {
@@ -850,38 +820,16 @@ pub fn landform_height(l: &Landform, v: [f64; 3], radius_km: f64) -> (f64, bool)
             if over > 3.0 {
                 return (0.0, false);
             }
-            let taper = g(over);
-            let h = l.height_m;
-            let p = match l.kind.as_str() {
-                "double-ridge" => h * (g((x - 0.5) / 0.33) + g((x + 0.5) / 0.33)),
-                "band" | "groove-band" => h * g(x / 0.7),
-                "rift" | "chasma" => {
-                    h * g(x / 0.5) - 0.25 * h * (g((x - 1.0) / 0.5) + g((x + 1.0) / 0.5))
-                }
-                "scarp" => h * g(x / 0.6) * (1.0 + 0.6 * m::tanh(2.0 * x)),
-                _ => h * g(x / 0.7),
-            };
-            (p * taper, x.abs() < 1.0 && over == 0.0)
+            let p = profiles::line(profiles::line_kind(&l.kind), x, over, l.height_m);
+            (p, x.abs() < 1.0 && over == 0.0)
         }
         None => {
-            let ang = m::acos(dot(l.dir, v).clamp(-1.0, 1.0));
+            let ang = sphere::angle(l.dir, v);
             let r = ang * radius_km / hw;
             if r >= 1.6 {
                 return (0.0, false);
             }
-            let q = (1.0 - r * r).max(0.0);
-            let h = l.height_m;
-            let p = match l.kind.as_str() {
-                "corona" => h * (g((r - 0.8) / 0.2) - 0.4 * g(r / 0.45)),
-                "dune-field" | "tar-sea" => 0.0,
-                _ => {
-                    if r < 1.0 {
-                        h * q * q
-                    } else {
-                        0.0
-                    }
-                }
-            };
+            let p = profiles::round(profiles::round_kind(&l.kind), r, l.height_m);
             (p, r < 1.0)
         }
     }
@@ -894,6 +842,8 @@ pub fn landform_height(l: &Landform, v: [f64; 3], radius_km: f64) -> (f64, bool)
 /// 6 half widths, and never on the far hemisphere. The margin (a millionth
 /// of the angle plus 1e-9 rad) is far above rounding, so cutting there
 /// changes no bit.
+// plumbing: the edge of a landform's drawn shape as a cosine, to skip
+// places beyond it.
 pub fn landform_reach_cos(l: &Landform, radius_km: f64) -> f64 {
     let hw = 0.5 * l.width_km.max(1e-9);
     let ang = match l.axis {
@@ -927,7 +877,7 @@ pub fn landform_curvature(kind: &str) -> f64 {
 impl RegimeSurface {
     /// Why the ground at a place looks as it does (landforms covering it, newest first).
     pub fn explain(&self, lat_deg: f64, lon_deg: f64, radius_km: f64) -> Vec<String> {
-        let v = from_lat_lon(lat_deg, lon_deg);
+        let v = sphere::from_lat_lon(lat_deg, lon_deg);
         let mut hits: Vec<(f64, String)> = self
             .landforms
             .iter()
@@ -943,6 +893,7 @@ impl RegimeSurface {
     }
 
     /// Fraction of the surface a kind covers (sampled on a fixed grid).
+    // plumbing: counts places on an even grid.
     pub fn cover_fraction(&self, kind: &str, radius_km: f64, samples: u32) -> f64 {
         let n = samples.max(8);
         let (mut hit, mut tot) = (0.0, 0.0);
@@ -950,7 +901,7 @@ impl RegimeSurface {
             let z = -1.0 + 2.0 * (j as f64 + 0.5) / n as f64;
             for i in 0..2 * n {
                 let lon = 360.0 * (i as f64 + 0.5) / (2 * n) as f64 - 180.0;
-                let v = from_lat_lon(m::asin(z).to_degrees(), lon);
+                let v = sphere::from_lat_lon(m::asin(z).to_degrees(), lon);
                 tot += 1.0;
                 if self
                     .landforms

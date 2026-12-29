@@ -5,16 +5,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # The kernel is rebuilt when it is missing or older than anything it is built from: the Rust sources, the Cargo files,
-# the built-in file list, and the packs a crate compiles in. A shell built on an old kernel failed in ways that looked
-# like real faults (7 Dec 2026: the Traveller pack refused with "missing field `pack`"). CI builds the wasm first, so
-# there it is always newer and nothing is rebuilt twice.
+# the built-in file list, the tables kept beside them (.json: pack-contents.json), and the packs a crate compiles in. A shell built on an old kernel failed in ways that looked
+# like real faults (7 Dec 2026: the Traveller pack refused with "missing field `pack`"). CI's test jobs are handed the
+# kernel their run built from the same commit, and say so with --prebuilt: nothing is compared or rebuilt.
 wasm=packages/kernel-client/wasm/sse_wasm_bg.wasm
-if [ ! -f "$wasm" ]; then
+if [ "${1:-}" = --prebuilt ]; then
+  [ -f "$wasm" ] || { echo "::error::--prebuilt, but $wasm is missing"; exit 1; }
+elif [ ! -f "$wasm" ]; then
   scripts/build-wasm.sh
 else
   newer=$(
     {
-      find crates Cargo.toml Cargo.lock -newer "$wasm" \( -name '*.rs' -o -name 'Cargo.toml' -o -name 'Cargo.lock' -o -name '*.txt' \) -print || true
+      find crates Cargo.toml Cargo.lock -newer "$wasm" \( -name '*.rs' -o -name 'Cargo.toml' -o -name 'Cargo.lock' -o -name '*.txt' -o -name '*.json' \) -print || true
       { grep -rhoE 'include_(str|bytes)!\("[^"]*packs/[^"]*"\)' crates || true; } | sed -E 's#^[^"]*"(\.\./)*##; s#"\)$##' | sort -u |
         while read -r p; do if [ -f "$p" ] && [ "$p" -nt "$wasm" ]; then echo "$p"; fi; done
     } | sed -n 1p
@@ -32,9 +34,12 @@ cp packages/kernel-client/dist/kernel-client/src/*.js packages/shell/public/kern
 cp packages/kernel-client/wasm/sse_wasm.js packages/kernel-client/wasm/sse_wasm_bg.wasm packages/shell/public/kernel/
 # BP1: the kernel's built-in packs, written fresh from the repo (never a stale copy beside an old kernel).
 node scripts/build-builtin.mjs packages/shell/public/kernel
+# The kernel named by its hash, so browsers keep it and a page never mixes two builds.
+node scripts/hash-kernel.mjs packages/shell/public/kernel
 rm -rf packages/shell/public/packs && mkdir -p packages/shell/public/packs
 cp packs/base-physics/pack.json packages/shell/public/packs/base-physics.json
 cp packs/base-time/pack.json packages/shell/public/packs/base-time.json
+cp packs/base-light/pack.json packages/shell/public/packs/base-light.json
 cp packs/base-sol/pack.json packages/shell/public/packs/base-sol.json
 # Measured double stars for the start sheet (Alpha Centauri, Kepler-16), in base-sol's sheet shape (BC1).
 cp packs/base-starters/pack.json packages/shell/public/packs/base-starters.json
@@ -45,6 +50,7 @@ cp packs/base-names/pack.json packages/shell/public/packs/base-names.json
 cp packs/base-atlas/pack.json packages/shell/public/packs/base-atlas.json
 # The liquid-water zone's fits, offered to star_zones while no pack on the stack gives them (system edit, WH8).
 cp packs/base-climate/pack.json packages/shell/public/packs/base-climate.json
+cp packs/base-formation/pack.json packages/shell/public/packs/base-formation.json
 cp packs/sse3-classic/pack.json packages/shell/public/packs/sse3-classic.json
 cp packs/base-ships/pack.json packages/shell/public/packs/base-ships.json
 cp packs/base-parts/pack.json packages/shell/public/packs/base-parts.json

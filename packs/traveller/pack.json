@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.traveller",
- "version": "0.1.0",
+ "version": "0.1.1",
  "kind": [
   "game-system"
  ],
@@ -9885,6 +9885,9 @@
     "disclosure": {
      "fields": {
       "name": "obvious",
+      "name.common": "obvious",
+      "feature.*": "obvious",
+      "place.*": "obvious",
       "body.kind": "obvious",
       "body.radius": "obvious",
       "body.colour": "obvious",
@@ -9893,6 +9896,8 @@
       "traveller.listed.*": "obvious",
       "traveller.zone": "obvious",
       "orbit.*": "scanned",
+      "construct.design": "scanned",
+      "construct.state": "scanned",
       "body.mass": "scanned",
       "atmosphere.*": "scanned",
       "surface.*": "scanned",
@@ -11386,6 +11391,45 @@
      }
     ]
    },
+   "ftl_rules": [
+    {
+     "id": "traveller.jump",
+     "name": "Traveller jump",
+     "family": "jump",
+     "start": [
+      {
+       "kind": "clear_of",
+       "multiple": 100.0,
+       "of": "diameter",
+       "bodies": {
+        "which": "every"
+       }
+      }
+     ],
+     "end": [
+      {
+       "kind": "clear_of",
+       "multiple": 100.0,
+       "of": "diameter",
+       "bodies": {
+        "which": "every"
+       }
+      }
+     ],
+     "crew": "awake, about a week in jump space",
+     "duration": {
+      "form": "fixed",
+      "days": 7.0
+     },
+     "whole_parsecs": true,
+     "stopping": "never",
+     "cost": "a tenth of the hull in hydrogen per parsec",
+     "messages": {
+      "by": "ships"
+     },
+     "fictional": true
+    }
+   ],
    "nav_ships": {
     "about": "The standard ships for voyages and the ship designer. Hull mass per ton, the torch and the jump rule are this setting's; see nav_setting.",
     "nav_setting": {
@@ -11414,15 +11458,13 @@
       ],
       "crew": 4,
       "cargo_t": 10.5,
-      "jump": {
-       "rating_pc": 2.0,
+      "ftl": {
+       "rule": "traveller.jump",
+       "rating": 2.0,
        "fuel_t_per_pc": 9.919,
        "tank_t": 19.838,
-       "days_per_jump": 7.0,
-       "whole_parsecs": true,
        "fuel": "hydrogen",
-       "limit_diameters": 100.0,
-       "rule": "Traveller jump-2 (fictional): up to 2 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
+       "about": "Traveller jump-2 (fictional): up to 2 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
       },
       "sensors": [
        {
@@ -11456,15 +11498,13 @@
       ],
       "crew": 10,
       "cargo_t": 287.0,
-      "jump": {
-       "rating_pc": 1.0,
+      "ftl": {
+       "rule": "traveller.jump",
+       "rating": 1.0,
        "fuel_t_per_pc": 19.838,
        "tank_t": 19.838,
-       "days_per_jump": 7.0,
-       "whole_parsecs": true,
        "fuel": "hydrogen",
-       "limit_diameters": 100.0,
-       "rule": "Traveller jump-1 (fictional): up to 1 parsec in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
+       "about": "Traveller jump-1 (fictional): up to 1 parsec in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
       },
       "sensors": [
        {
@@ -11495,15 +11535,13 @@
       ],
       "crew": 11,
       "cargo_t": 224.0,
-      "jump": {
-       "rating_pc": 2.0,
+      "ftl": {
+       "rule": "traveller.jump",
+       "rating": 2.0,
        "fuel_t_per_pc": 19.838,
        "tank_t": 39.676,
-       "days_per_jump": 7.0,
-       "whole_parsecs": true,
        "fuel": "hydrogen",
-       "limit_diameters": 100.0,
-       "rule": "Traveller jump-2 (fictional): up to 2 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
+       "about": "Traveller jump-2 (fictional): up to 2 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
       },
       "sensors": [
        {
@@ -11534,15 +11572,13 @@
       ],
       "crew": 14,
       "cargo_t": 700.0,
-      "jump": {
-       "rating_pc": 1.0,
+      "ftl": {
+       "rule": "traveller.jump",
+       "rating": 1.0,
        "fuel_t_per_pc": 39.676,
        "tank_t": 39.676,
-       "days_per_jump": 7.0,
-       "whole_parsecs": true,
        "fuel": "hydrogen",
-       "limit_diameters": 100.0,
-       "rule": "Traveller jump-1 (fictional): up to 1 parsec in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
+       "about": "Traveller jump-1 (fictional): up to 1 parsec in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
       },
       "sensors": [
        {
@@ -11573,15 +11609,13 @@
       ],
       "crew": 30,
       "cargo_t": 420.0,
-      "jump": {
-       "rating_pc": 3.0,
+      "ftl": {
+       "rule": "traveller.jump",
+       "rating": 3.0,
        "fuel_t_per_pc": 59.514,
        "tank_t": 178.542,
-       "days_per_jump": 7.0,
-       "whole_parsecs": true,
        "fuel": "hydrogen",
-       "limit_diameters": 100.0,
-       "rule": "Traveller jump-3 (fictional): up to 3 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
+       "about": "Traveller jump-3 (fictional): up to 3 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
       },
       "sensors": [
        {
@@ -11612,15 +11646,13 @@
       ],
       "crew": 10,
       "cargo_t": 52.5,
-      "jump": {
-       "rating_pc": 1.0,
+      "ftl": {
+       "rule": "traveller.jump",
+       "rating": 1.0,
        "fuel_t_per_pc": 19.838,
        "tank_t": 19.838,
-       "days_per_jump": 7.0,
-       "whole_parsecs": true,
        "fuel": "hydrogen",
-       "limit_diameters": 100.0,
-       "rule": "Traveller jump-1 (fictional): up to 1 parsec in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
+       "about": "Traveller jump-1 (fictional): up to 1 parsec in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
       },
       "sensors": [
        {
@@ -11648,15 +11680,13 @@
       ],
       "crew": 11,
       "cargo_t": 38.5,
-      "jump": {
-       "rating_pc": 2.0,
+      "ftl": {
+       "rule": "traveller.jump",
+       "rating": 2.0,
        "fuel_t_per_pc": 19.838,
        "tank_t": 39.676,
-       "days_per_jump": 7.0,
-       "whole_parsecs": true,
        "fuel": "hydrogen",
-       "limit_diameters": 100.0,
-       "rule": "Traveller jump-2 (fictional): up to 2 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
+       "about": "Traveller jump-2 (fictional): up to 2 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
       },
       "sensors": [
        {
@@ -11690,15 +11720,13 @@
       ],
       "crew": 4,
       "cargo_t": 87.5,
-      "jump": {
-       "rating_pc": 2.0,
+      "ftl": {
+       "rule": "traveller.jump",
+       "rating": 2.0,
        "fuel_t_per_pc": 9.919,
        "tank_t": 19.838,
-       "days_per_jump": 7.0,
-       "whole_parsecs": true,
        "fuel": "hydrogen",
-       "limit_diameters": 100.0,
-       "rule": "Traveller jump-2 (fictional): up to 2 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
+       "about": "Traveller jump-2 (fictional): up to 2 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
       },
       "sensors": [
        {
@@ -11729,15 +11757,13 @@
       ],
       "crew": 20,
       "cargo_t": 35.0,
-      "jump": {
-       "rating_pc": 2.0,
+      "ftl": {
+       "rule": "traveller.jump",
+       "rating": 2.0,
        "fuel_t_per_pc": 39.676,
        "tank_t": 79.352,
-       "days_per_jump": 7.0,
-       "whole_parsecs": true,
        "fuel": "hydrogen",
-       "limit_diameters": 100.0,
-       "rule": "Traveller jump-2 (fictional): up to 2 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
+       "about": "Traveller jump-2 (fictional): up to 2 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
       },
       "sensors": [
        {
@@ -11771,15 +11797,13 @@
       ],
       "crew": 20,
       "cargo_t": 70.0,
-      "jump": {
-       "rating_pc": 3.0,
+      "ftl": {
+       "rule": "traveller.jump",
+       "rating": 3.0,
        "fuel_t_per_pc": 39.676,
        "tank_t": 119.028,
-       "days_per_jump": 7.0,
-       "whole_parsecs": true,
        "fuel": "hydrogen",
-       "limit_diameters": 100.0,
-       "rule": "Traveller jump-3 (fictional): up to 3 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
+       "about": "Traveller jump-3 (fictional): up to 3 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
       },
       "sensors": [
        {
@@ -11816,15 +11840,13 @@
       ],
       "crew": 45,
       "cargo_t": 175.0,
-      "jump": {
-       "rating_pc": 3.0,
+      "ftl": {
+       "rule": "traveller.jump",
+       "rating": 3.0,
        "fuel_t_per_pc": 79.352,
        "tank_t": 238.056,
-       "days_per_jump": 7.0,
-       "whole_parsecs": true,
        "fuel": "hydrogen",
-       "limit_diameters": 100.0,
-       "rule": "Traveller jump-3 (fictional): up to 3 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
+       "about": "Traveller jump-3 (fictional): up to 3 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
       },
       "sensors": [
        {
@@ -11855,15 +11877,13 @@
       ],
       "crew": 20,
       "cargo_t": 560.0,
-      "jump": {
-       "rating_pc": 2.0,
+      "ftl": {
+       "rule": "traveller.jump",
+       "rating": 2.0,
        "fuel_t_per_pc": 39.676,
        "tank_t": 79.352,
-       "days_per_jump": 7.0,
-       "whole_parsecs": true,
        "fuel": "hydrogen",
-       "limit_diameters": 100.0,
-       "rule": "Traveller jump-2 (fictional): up to 2 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
+       "about": "Traveller jump-2 (fictional): up to 2 parsecs in about a week, a tenth of the hull in hydrogen per parsec, from 100 diameters out"
       },
       "sensors": [
        {

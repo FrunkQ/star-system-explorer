@@ -15,6 +15,7 @@
 //   stand-in until grain phase tables land (design ask K-e; docs/fudges.md);
 // - a small table of the sky's light on level ground for each sun height and ground height (`irradiance`), the
 //   light the sky gives the ground (it was half of what the beam lost on the way down, a fudge now retired).
+import type { CaveLook } from "./cave-looks.ts";
 import { airLuts, readBeam, readMultiple, readStream, readTransmittance, stepShare, MS_N, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
 import { NUM } from "./ladder-noise.ts";
 import { hazeOf } from "./true-air.ts";
@@ -380,8 +381,17 @@ export function viewReach(ga: Pick<GroundAir, "radius_m">, z0: number): number {
   return Math.max(20e3, Math.sqrt(2 * ga.radius_m * (Math.max(0, z0) + 10e3)));
 }
 
-/** The view tables for an eye at height z0 with the sun at zenith cosine sun_z (a few milliseconds). */
+/** The view tables for an eye at height z0 with the sun at zenith cosine sun_z, all at once (tens of milliseconds). */
 export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables {
+  const rows = viewTableRows(ga, z0, sun_z);
+  for (;;) {
+    const r = rows.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** `viewTables` a row at a time, so a moving view can spread them over frames. */
+export function* viewTableRows(ga: GroundAir, z0: number, sun_z: number): Generator<void, ViewTables, void> {
   const R = ga.radius_m;
   const H = ga.shape.scale_height * R;
   const beta = ga.shape.beta.map((b) => b / R);
@@ -469,6 +479,7 @@ export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables
       }
       put(i, VT_SL + 1, j, 1 / (rate * H), true);
     }
+    yield;
   }
   for (const k of ["gas", "grain", "multi"] as const) {
     const t = vt[k];
@@ -546,8 +557,9 @@ export interface ViewSample {
   d: readonly number[];
   /** wet: a liquid's surface, which also mirrors the sky by Fresnel's law (Schlick's curve, as gpu-surface's stand-in).
    * kind: the ground's structure there (ground-materials.ts STRUCTURES), so the meter reflects the sun as the picture
-   * does (`sunRatio`: Lommel-Seeliger, the opposition surge, fine roughness); absent: matt. */
-  hit: { dist_m: number; z_m: number; n: readonly number[]; albedo: number; wet?: boolean; kind?: number } | null;
+   * does (`sunRatio`: Lommel-Seeliger, the opposition surge, fine roughness); absent: matt.
+   * share: rock under a cave's roof, and how much of the daylight outside reaches it (none of the sun itself). */
+  hit: { dist_m: number; z_m: number; n: readonly number[]; albedo: number; wet?: boolean; kind?: number; share?: number } | null;
   /** How much the meter counts this look (camera.ts `centreWeight`); absent: 1. */
   w?: number;
 }
@@ -574,7 +586,7 @@ export { adaptedKey };
  * level ground (0.18) under a 45° sun mapped to `day` (`dayCard`). Without the star's illuminance (`lux`, per unit sunlight) the
  * key stays at day. `skyAt` is the night sky's own light along a look, before the air, per unit sunlight. Capped at a camera's range (camera.ts AUTO_RANGE).
  */
-export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = [], glowAt?: (l: ViewSample) => number, skyAt?: (d: readonly number[]) => number, cloudAt?: (d: readonly number[]) => { hides: number; L: number }): number {
+export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = [], glowAt?: (l: ViewSample) => number, skyAt?: (d: readonly number[]) => number, cloudAt?: (d: readonly number[]) => { hides: number; L: number }, groundGlow = 0): number {
   const T = [0, 0, 0];
   const E = [0, 0, 0];
   const S = [0, 0, 0];
@@ -604,7 +616,8 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
       const toEye = [-l.d[0]!, -l.d[1]!, -l.d[2]!];
       const mu = h.n[0]! * toEye[0]! + h.n[1]! * toEye[1]! + h.n[2]! * toEye[2]!;
       const ratio = h.kind !== undefined && h.kind >= 0 && h.kind < STRUCTURES.length && cosI > 0 ? sunRatio(h.kind, cosI, Math.max(1e-3, mu), sun[0]! * toEye[0]! + sun[1]! * toEye[1]! + sun[2]! * toEye[2]!) : 1;
-      const lit = (h.albedo * (cosI * T[1]! * ratio + (E[1]! + starSky) * (1 + h.n[2]!) * 0.5)) / Math.PI;
+      // Under a roof, as the picture lights it: the sky, and the sunlit ground outside thrown on by the rock, by its share.
+      const lit = h.share !== undefined ? (h.albedo * h.share * (E[1]! + starSky + h.albedo * Math.max(0, muS) * T[1]!)) / Math.PI : (h.albedo * (cosI * T[1]! * ratio + (E[1]! + starSky) * (1 + h.n[2]!) * 0.5)) / Math.PI;
       let mirror = 0;
       if (h.wet) {
         const dn = l.d[0]! * h.n[0]! + l.d[1]! * h.n[1]! + l.d[2]! * h.n[2]!;
@@ -615,7 +628,7 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
       scatterAlong(ga, z0, l.d, sun, h.dist_m, S, 8, tr);
       // A lamp's light on the ground here (one light system), in the same units, reflected as the sun's is.
       const lamp = lampAt ? (h.albedo * lampAt(l)) / Math.PI : 0;
-      L = (lit + mirror + lamp) * tr[1]! + S[1]!;
+      L = (lit + mirror + lamp + (h.wet ? 0 : groundGlow)) * tr[1]! + S[1]! * (h.share ?? 1);
     }
     // A lamp's beam lit in the air along the look (lights.ts `lampGlow`), as the picture draws it: in dusty or thick
     // air at night it can be the brightest thing in view (Mars at night, 11 Dec).
@@ -642,9 +655,10 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
 /**
  * The looks the eye adapts to: a 6 × 4 grid over the view (eye at camera-relative origin, height z0 in the site's
  * frame), each ray walked out in growing steps until it passes under the ground (`groundZ`), then halved four times.
- * Normals from the ground's own heights either side; albedo, and whether it is a liquid, from `surfaceAt`.
+ * Normals from the ground's own heights either side; albedo, and whether it is a liquid, from `surfaceAt`. From inside a
+ * cave, `cave` says what each look meets there (cave-looks.ts), and one that comes out goes on from where it does.
  */
-export function viewLooks(o: { eye: readonly number[]; forward: readonly number[]; up: readonly number[]; fovY: number; aspect: number }, groundZ: (x: number, y: number) => number, surfaceAt: (x: number, y: number) => { albedo: number; wet?: boolean; kind?: number }): ViewSample[] {
+export function viewLooks(o: { eye: readonly number[]; forward: readonly number[]; up: readonly number[]; fovY: number; aspect: number }, groundZ: (x: number, y: number) => number, surfaceAt: (x: number, y: number) => { albedo: number; wet?: boolean; kind?: number }, cave?: ((d: readonly number[]) => CaveLook) | null): ViewSample[] {
   const f = o.forward;
   const fl = Math.hypot(f[0]!, f[1]!, f[2]!) || 1;
   const F = [f[0]! / fl, f[1]! / fl, f[2]! / fl];
@@ -664,9 +678,13 @@ export function viewLooks(o: { eye: readonly number[]; forward: readonly number[
       const v = [F[0]! + a * Rt[0]! + b * U[0]!, F[1]! + a * Rt[1]! + b * U[1]!, F[2]! + a * Rt[2]! + b * U[2]!];
       const l = Math.hypot(v[0]!, v[1]!, v[2]!);
       const d = v.map((x) => x / l);
-      let lo = 0;
       let hit: ViewSample["hit"] = null;
-      for (let t = 0.5; t < 3e4; t *= 1.4) {
+      const met = cave?.(d);
+      // Rock with all the daylight is an open cut's, which the sun reaches too.
+      if (met && "n" in met) hit = { dist_m: met.dist_m, z_m: ez + met.dist_m * d[2]!, n: met.n, albedo: met.albedo, ...(met.share < 0.99 ? { share: met.share } : {}) };
+      const from = met && "out_m" in met ? met.out_m : 0;
+      let lo = from;
+      for (let t = from + 0.5; !hit && t < 3e4; t *= 1.4) {
         if (above(t, d) < 0) {
           let hi = t;
           for (let k = 0; k < 4; k++) {
@@ -706,9 +724,18 @@ export const GROUND_AIR_REFS = [
  */
 export const DISC_MOST = 0.02 / (Math.PI * 0.0047 * 0.0047);
 
-/** Radiance of a star's disc of angular radius `r` (radians), its light at the eye 1, as it is drawn. */
-export function discRadiance(r: number): number {
-  return Math.min(DISC_MOST, 1 / (Math.PI * Math.sin(r) ** 2));
+/** The least share of a star's light its disc is drawn with, so that the smallest is still a bright point (fudge register, as above). */
+const POINT_LEAST = 1e-5;
+
+/**
+ * Radiance of a star's disc of angular radius `r` (radians), its light at the eye 1, as it is drawn. A star narrower
+ * than a pixel is drawn wider, at `drawn`: the light its own disc is held to is spread over that, so its glare is that
+ * of the star and not of the pixel, and a white dwarf is a point at every size of picture. `beside` is the brightest of
+ * the night's stars drawn with it, whose light is not held: a world's own star is never drawn fainter than one of them.
+ */
+export function discRadiance(r: number, drawn = r, beside = 0): number {
+  const share = Math.max(POINT_LEAST, Math.min(1, beside), Math.min(1, DISC_MOST * Math.PI * Math.sin(r) ** 2));
+  return Math.min(DISC_MOST, share / (Math.PI * Math.sin(Math.max(r, drawn)) ** 2));
 }
 
 /** A star's disc this wide (its angular radius, radians) begins to be something to look at, and at the second fills the eye: 2 and 9 degrees. */
@@ -724,8 +751,24 @@ const DISC_HOLD = 1 / 4;
  * drawn, after the air. The Sun from Earth, a quarter of a degree, is left to burn as it does in any picture.
  */
 export function holdDisc(exposure: number, radiance: number, r: number): number {
-  const u = Math.min(1, Math.max(0, (r - DISC_COUNTS[0]) / (DISC_COUNTS[1] - DISC_COUNTS[0])));
   const most = Math.max(DISC_HOLD * exposure, DISC_WHITE / Math.max(1e-9, radiance));
-  if (!u || exposure <= most) return exposure;
-  return exposure * (most / exposure) ** (u * u * (3 - 2 * u));
+  return exposure <= most ? exposure : exposure * (most / exposure) ** fills(r);
+}
+
+/** How far a disc this wide is the thing looked at, 0 to 1. */
+function fills(r: number): number {
+  const u = Math.min(1, Math.max(0, (r - DISC_COUNTS[0]) / (DISC_COUNTS[1] - DISC_COUNTS[0])));
+  return u * u * (3 - 2 * u);
+}
+
+/** A star's face is drawn with its middling part here against white, so that its brighter cells show too. */
+const FACE_WHITE = 0.75;
+
+/**
+ * What a wide star's face is dimmed by where the ground's exposure would still burn it out: the space views draw a star's
+ * face at white whatever they are exposed for, and this is that same face over the ground (fudge register,
+ * GD1-star-disc-held). `brightest` is the exposed radiance of its strongest colour. 1: not dimmed.
+ */
+export function faceDim(brightest: number, r: number): number {
+  return brightest <= FACE_WHITE ? 1 : (FACE_WHITE / brightest) ** fills(r);
 }

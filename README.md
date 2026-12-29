@@ -49,7 +49,7 @@ A giant takes its colour from its own gases. A small moon is lumpy and cratered 
 
 ### Then the ground under your feet
 
-![Standing on Mars beside a lander](docs/readme/06-ground.jpg)
+![A drop ship down on the wall of a crater on Mars](docs/readme/06-ground.jpg)
 
 ![Dawn over high mountains on a world with real measured heights](docs/readme/07-everest-dawn.jpg)
 
@@ -104,7 +104,7 @@ server hands out files and introduces players to each other. It keeps no campaig
 
 | Path | What |
 |---|---|
-| `crates/` | The kernel, 47 crates. `sse-core` is the base (encoding, hashes, pinned maths, addresses, keyed draws); `sse-pack`, `sse-formula`, `sse-flow` and `sse-physics` turn packs into running physics; one crate per science (`sse-cosmos`, `sse-formation`, `sse-surface`, `sse-climate` and so on); `sse-kernel` is the message API; `sse-wasm` and `sse-cli` are the ways in |
+| `crates/` | The kernel, 48 crates. `sse-core` is the base (encoding, hashes, pinned maths, addresses, keyed draws); `sse-pack`, `sse-formula`, `sse-flow` and `sse-physics` turn packs into running physics; one crate per science (`sse-cosmos`, `sse-formation`, `sse-surface`, `sse-climate` and so on); `sse-kernel` is the message API; `sse-wasm` and `sse-cli` are the ways in (`sse-harness-wasm` is the device check's own) |
 | `packs/`, `store-packs/` | Physics, data and game packs: the ones that ship with the app, and the ones for the store |
 | `packages/` | TypeScript and Svelte: `contracts` (types generated from Rust), `kernel-client`, `ui-contract` (the one session for GM and player screens), `renderer` (the only package that uses three.js), `views/*`, `chart-grammar`, `skins`, `sound`, `agents`, `shell` (the app) |
 | `worker/` | The Cloudflare Worker |

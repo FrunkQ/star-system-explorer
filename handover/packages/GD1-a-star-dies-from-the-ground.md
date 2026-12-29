@@ -24,11 +24,8 @@ impactful from the ground". Built for any world and any look ahead; Ixora under 
 - The far ground ended at 120 km, so from over a deep basin its bed stopped short of the horizon; it now goes as far as the
   lowest ground can be seen (the black band there was PR 1360's: the air's own end).
 
-**Not in it (GD2, when the collapse engine's books are merged).** The sea falling and the air going year by year, on
-the world's own accounts; steam; the brief fire when the plants dry out (Alex: "that would likely take a frame").
-
-**Honest limits.** Plants have no upper heat limit, so they go only when the sea does (row GD1-plants-heat). Late in a white
-dwarf's life Ixora is far too cold for its air to stay a gas, and it is still drawn.
+**Followed by GD2** (`GD2-seas-boil-and-air-goes.md`), the same day: the sea falling and the air going on the world's own
+accounts, steam, and the brief fire. Where this log says the seas go at one date and the air stays, GD2's word stands.
 
 **Checks.** `world-then.test.ts`, `find-shore.test.ts`, `ground-air.test.ts`, `ground-weather.test.ts`, the kernel's
 `a_brighter_star_and_a_lost_sea` and three cases in the living area's golden; `tests/ui/ground-ages.e2e.mjs`, its True part on the

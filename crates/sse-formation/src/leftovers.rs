@@ -253,7 +253,7 @@ fn weight(laws: &LeftoverLaws, k: u64, n: f64) -> f64 {
 // plumbing: summing the size law's weights, an infinite series
 fn far_tail(top: u64, s: f64) -> f64 {
     let k = top as f64;
-    m::pow(k, 1.0 - s) / (s - 1.0) - 0.5 * m::pow(k, -s) - s / 12.0 * m::pow(k, -s - 1.0)
+    m::pow(k, 1.0 - s) / (s - 1.0) - 0.5 * m::pow(k, -s) + s / 12.0 * m::pow(k, -s - 1.0)
 }
 
 /// Sum of k^-s for k from 1 to `top`.
@@ -418,8 +418,10 @@ pub fn leftovers(seed: &Seed, system: &Address, disc: &Disc, u: &Upheaval) -> Le
         .collect();
     let inner_giant = giants.iter().map(|g| g.0).fold(f64::INFINITY, f64::min);
     let outer_giant = giants.iter().map(|g| g.0).fold(0.0, f64::max);
-    let hill =
-        |w: &World| w.a_au * (1.0 - w.e) * m::cbrt(w.mass_earth() / (3.0 * MSUN_IN_EARTH * host));
+    let hill = |w: &World| {
+        laws.hill_radius
+            .one(&[w.a_au, w.e, w.mass_earth(), MSUN_IN_EARTH * host])
+    };
     let r_au = |w: &World| w.radius_earth() * R_EARTH_KM / AU_KM;
 
     let mut clouds: Vec<Cloud> = vec![];

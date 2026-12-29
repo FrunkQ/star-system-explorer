@@ -26,6 +26,7 @@ const SHOOTS = [
   { id: "earth", world: "Earth", lat: 38, lon: -98, people: 40 },
   { id: "earth-crystal", world: "Earth", lat: 38, lon: -98, people: 20, style: "crystal" },
   { id: "earth-shell", world: "Earth", lat: 38, lon: -98, people: 20, style: "shell" },
+  { id: "mars-dome", world: "Mars", lat: 0, lon: -20, people: 40, dome: true },
   { id: "earth-grown", world: "Earth", lat: 38, lon: -98, people: 20, style: "grown" },
 ];
 
@@ -67,6 +68,7 @@ async function shoot(browser, s) {
     await maker.locator("[data-base-picture]").waitFor({ timeout: 90000 });
     if (s.purpose) await maker.locator("[data-base-purpose]").selectOption(s.purpose);
     await maker.locator("[data-base-people]").fill(String(s.people));
+    if (s.dome) await maker.locator("[data-base-dome]").check();
     if (s.style) await maker.locator("[data-base-style]").selectOption(s.style);
     await gm.waitForTimeout(4000);
     await gm.screenshot({ path: `${dir}/${s.id}-0-maker.png` });

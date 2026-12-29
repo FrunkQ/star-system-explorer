@@ -1,0 +1,22 @@
+{
+ "construct": "cape-canaveral-lc40",
+ "name": "Space Launch Complex 40",
+ "about": "395 launches toward orbit from here by late 2026, most of them Falcon 9.",
+ "gcat": "cape-canaveral-lc40",
+ "pieces": [
+  {
+   "from_s": -1089936000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.562,
+    "lon_deg": -80.5772
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m"
+  }
+ ],
+ "events": []
+}

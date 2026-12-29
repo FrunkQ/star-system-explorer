@@ -14,7 +14,7 @@ const ALIVE_MARGIN_S = 60 * constant("day");
 const FETCH_ROUND = 48;
 
 // Dates here (the index's, the date shown) are seconds from the universe's present, as the flight door gives them.
-type IndexRow = { construct: string; path: string; from_s: number | null; to_s: number | null };
+type IndexRow = { construct: string; name?: string; path: string; from_s: number | null; to_s: number | null };
 type Want = { s: ViewSession; system: string; at_s: number; followed: string | null; ship?: unknown };
 
 /** Where each construct's light delay is measured to, kept on this device (ship flight design 9.1). */
@@ -29,6 +29,12 @@ function readLightTo(): Record<string, string> {
 }
 
 export class ShipsFeed {
+  /** Whether tracks are read: they run on past the date shown, so a player's screen, which is told no plans, asks for none. */
+  readonly #tracked: boolean;
+  constructor(o: { tracks: boolean } = { tracks: true }) {
+    this.#tracked = o.tracks;
+  }
+
   now = $state.raw<ShipsAt | null>(null);
   at_s = $state(0);
   tracks = $state.raw<ReadonlyMap<string, Track>>(new Map());
@@ -55,6 +61,11 @@ export class ShipsFeed {
   #missing = new Set<string>();
   #held = 0;
   #holding = false;
+
+  /** What the history pack calls a craft in its logs; the id itself where it has none of that id. */
+  heldName(construct: string): string {
+    return this.#rows?.find((r) => r.construct === construct)?.name ?? construct;
+  }
 
   /** What the views read (ViewContext `ships`). */
   view(): { now: ShipsAt; at_s: number; tracks: ReadonlyMap<string, Track>; figures: FlightFiguresRead | null; lightTo: (construct: string, to: string | null) => void } | null {
@@ -141,7 +152,7 @@ export class ShipsFeed {
   }
 
   #askTracks(w: Want, now: ShipsAt): void {
-    if (!w.s.flightTrack) return;
+    if (!this.#tracked || !w.s.flightTrack) return;
     const wanted = tracksWanted(now.ships, w.followed);
     this.#wanted = wanted;
     // Tracks no longer wanted (the crowd grew past a few, or the ship followed changed) are let go, not drawn.

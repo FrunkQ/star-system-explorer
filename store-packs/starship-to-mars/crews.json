@@ -1,0 +1,1642 @@
+{
+ "about": "Seats, not people: nobody has been chosen to go to Mars. How many go, and when, is our own guess.",
+ "credit": "SpaceX's published plan (facts only); every day is ours unless its mark says planned",
+ "listed_from_km": 80,
+ "edge_of_space_km": 100,
+ "people": [
+  {
+   "id": "STM-first-1",
+   "name": "First crew, seat 01 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-first-2",
+   "name": "First crew, seat 02 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-first-3",
+   "name": "First crew, seat 03 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-first-4",
+   "name": "First crew, seat 04 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-first-5",
+   "name": "First crew, seat 05 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-first-6",
+   "name": "First crew, seat 06 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-first-7",
+   "name": "First crew, seat 07 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-first-8",
+   "name": "First crew, seat 08 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-first-9",
+   "name": "First crew, seat 09 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-first-10",
+   "name": "First crew, seat 10 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-first-11",
+   "name": "First crew, seat 11 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-first-12",
+   "name": "First crew, seat 12 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-1",
+   "name": "Ship 26, seat 01 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-2",
+   "name": "Ship 26, seat 02 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-3",
+   "name": "Ship 26, seat 03 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-4",
+   "name": "Ship 26, seat 04 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-5",
+   "name": "Ship 26, seat 05 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-6",
+   "name": "Ship 26, seat 06 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-7",
+   "name": "Ship 26, seat 07 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-8",
+   "name": "Ship 26, seat 08 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-9",
+   "name": "Ship 26, seat 09 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-10",
+   "name": "Ship 26, seat 10 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-11",
+   "name": "Ship 26, seat 11 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-12",
+   "name": "Ship 26, seat 12 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-13",
+   "name": "Ship 26, seat 13 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-14",
+   "name": "Ship 26, seat 14 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-15",
+   "name": "Ship 26, seat 15 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-16",
+   "name": "Ship 26, seat 16 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-17",
+   "name": "Ship 26, seat 17 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-18",
+   "name": "Ship 26, seat 18 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-19",
+   "name": "Ship 26, seat 19 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-20",
+   "name": "Ship 26, seat 20 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-21",
+   "name": "Ship 26, seat 21 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-22",
+   "name": "Ship 26, seat 22 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-23",
+   "name": "Ship 26, seat 23 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-26-24",
+   "name": "Ship 26, seat 24 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-1",
+   "name": "Ship 27, seat 01 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-2",
+   "name": "Ship 27, seat 02 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-3",
+   "name": "Ship 27, seat 03 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-4",
+   "name": "Ship 27, seat 04 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-5",
+   "name": "Ship 27, seat 05 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-6",
+   "name": "Ship 27, seat 06 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-7",
+   "name": "Ship 27, seat 07 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-8",
+   "name": "Ship 27, seat 08 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-9",
+   "name": "Ship 27, seat 09 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-10",
+   "name": "Ship 27, seat 10 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-11",
+   "name": "Ship 27, seat 11 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-12",
+   "name": "Ship 27, seat 12 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-13",
+   "name": "Ship 27, seat 13 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-14",
+   "name": "Ship 27, seat 14 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-15",
+   "name": "Ship 27, seat 15 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-16",
+   "name": "Ship 27, seat 16 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-17",
+   "name": "Ship 27, seat 17 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-18",
+   "name": "Ship 27, seat 18 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-19",
+   "name": "Ship 27, seat 19 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-20",
+   "name": "Ship 27, seat 20 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-21",
+   "name": "Ship 27, seat 21 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-22",
+   "name": "Ship 27, seat 22 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-23",
+   "name": "Ship 27, seat 23 (not chosen yet)",
+   "being": "human"
+  },
+  {
+   "id": "STM-27-24",
+   "name": "Ship 27, seat 24 (not chosen yet)",
+   "being": "human"
+  }
+ ],
+ "aboard": [
+  {
+   "person": "STM-first-1",
+   "from_s": 980780400,
+   "to_s": 997340400,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-10",
+   "from_s": 980780400,
+   "to_s": 997340400,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-11",
+   "from_s": 980780400,
+   "to_s": 997340400,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-12",
+   "from_s": 980780400,
+   "to_s": 997340400,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-2",
+   "from_s": 980780400,
+   "to_s": 997340400,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-3",
+   "from_s": 980780400,
+   "to_s": 997340400,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-4",
+   "from_s": 980780400,
+   "to_s": 997340400,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-5",
+   "from_s": 980780400,
+   "to_s": 997340400,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-6",
+   "from_s": 980780400,
+   "to_s": 997340400,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-7",
+   "from_s": 980780400,
+   "to_s": 997340400,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-8",
+   "from_s": 980780400,
+   "to_s": 997340400,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-9",
+   "from_s": 980780400,
+   "to_s": 997340400,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-1",
+   "from_s": 997340400,
+   "to_s": 1043701200,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "first at Mars",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-10",
+   "from_s": 997340400,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "first at Mars, stayed on",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-first-11",
+   "from_s": 997340400,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "first at Mars, stayed on",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-first-12",
+   "from_s": 997340400,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "first at Mars, stayed on",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-first-2",
+   "from_s": 997340400,
+   "to_s": 1043701200,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "first at Mars",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-3",
+   "from_s": 997340400,
+   "to_s": 1043701200,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "first at Mars",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-4",
+   "from_s": 997340400,
+   "to_s": 1043701200,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "first at Mars",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-5",
+   "from_s": 997340400,
+   "to_s": 1043701200,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "first at Mars",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-6",
+   "from_s": 997340400,
+   "to_s": 1043701200,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "first at Mars",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-7",
+   "from_s": 997340400,
+   "to_s": 1043701200,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "first at Mars",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-8",
+   "from_s": 997340400,
+   "to_s": 1043701200,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "first at Mars",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-9",
+   "from_s": 997340400,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "first at Mars, stayed on",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-first-1",
+   "from_s": 1043701200,
+   "to_s": 1062558000,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "going home",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-2",
+   "from_s": 1043701200,
+   "to_s": 1062558000,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "going home",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-3",
+   "from_s": 1043701200,
+   "to_s": 1062558000,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "going home",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-4",
+   "from_s": 1043701200,
+   "to_s": 1062558000,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "going home",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-5",
+   "from_s": 1043701200,
+   "to_s": 1062558000,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "going home",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-6",
+   "from_s": 1043701200,
+   "to_s": 1062558000,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "going home",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-7",
+   "from_s": 1043701200,
+   "to_s": 1062558000,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "going home",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-first-8",
+   "from_s": 1043701200,
+   "to_s": 1062558000,
+   "craft": "Mars ship 25 (first crew)",
+   "on": "stm-2031-ship-20",
+   "role": "going home",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-1",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-10",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-11",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-12",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-13",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-14",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-15",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-16",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-17",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-18",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-19",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-2",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-20",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-21",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-22",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-23",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-24",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-3",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-4",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-5",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-6",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-7",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-8",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-9",
+   "from_s": 1049155200,
+   "to_s": 1064901600,
+   "craft": "Mars ship 26 (crew)",
+   "on": "stm-2033-crew-ship-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-1",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-10",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-11",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-12",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-13",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-14",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-15",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-16",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-17",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-18",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-19",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-2",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-20",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-21",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-22",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-23",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-24",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-3",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-4",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-5",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-6",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-7",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-8",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-27-9",
+   "from_s": 1049328000,
+   "to_s": 1064988000,
+   "craft": "Mars ship 27 (crew)",
+   "on": "stm-2033-crew-ship-2",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "STM-26-1",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-10",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-11",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-12",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-13",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-14",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-15",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-16",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-17",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-18",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-19",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-2",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-20",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-21",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-22",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-23",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-24",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-3",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-4",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-5",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-6",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-7",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-8",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-26-9",
+   "from_s": 1064901600,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-1",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-10",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-11",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-12",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-13",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-14",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-15",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-16",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-17",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-18",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-19",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-2",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-20",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-21",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-22",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-23",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-24",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-3",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-4",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-5",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-6",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-7",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-8",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  },
+  {
+   "person": "STM-27-9",
+   "from_s": 1064988000,
+   "to_s": 1167696000,
+   "craft": "Arcadia base",
+   "on": "stm-arcadia-base",
+   "role": "settler",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the schedule stops"
+  }
+ ]
+}

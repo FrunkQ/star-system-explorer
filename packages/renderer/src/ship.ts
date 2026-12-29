@@ -16,7 +16,7 @@ export interface ShipRecord {
   /** Each fuel's share of the propellant mass (galaxy and travel thread's nav package). Missing: equal shares. */
   fuel_shares?: Readonly<Record<string, number>>;
   shield_g_cm2?: number;
-  jump?: { tank_t?: number };
+  ftl?: { tank_t?: number };
 }
 
 /** The drive's figures, as the kernel's ship blocks give them. */

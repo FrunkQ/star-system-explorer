@@ -1,4 +1,4 @@
-use crate::descent::{descend, plan_down, EntryState, World};
+use crate::descent::{descend, plan_down, plan_from_orbit, EntryState, World};
 use crate::scenario::settings;
 use sse_core::math as m;
 
@@ -130,6 +130,39 @@ fn airless_worlds_land_on_engines() {
     assert!(dv > v_orb && dv < 1.5 * v_orb, "{dv} against {v_orb}");
 }
 
+/// The craft suggested where there is no air (packs/base-parts `designs`): it lands on the Moon with enough left to fly
+/// back to orbit, and on Mercury, whose harder pull the plain Moon lander does not survive.
+#[test]
+fn the_open_lander_lands_on_the_moon_and_can_leave_again() {
+    let pack: serde_json::Value =
+        serde_json::from_str(include_str!("../../../packs/base-parts/pack.json")).unwrap();
+    let designs = pack["provides"]["other"]["designs"].as_array().unwrap();
+    let design = designs.iter().find(|d| d["id"] == "turnstone").unwrap();
+    let ship: crate::descent::Lander = serde_json::from_value(design["lander"].clone()).unwrap();
+    let engine = ship.engine.as_ref().unwrap();
+    let s = settings();
+    let air = |_h: f64| (0.0, 1.0);
+    for (name, radius_km, g, returns) in [
+        ("Moon", 1737.4, 1.62, true),
+        ("Mercury", 2439.7, 3.70, false),
+    ] {
+        let w = world(name, radius_km, g, &air, s.descent.sutton_graves_default);
+        let radius_m = radius_km * 1000.0;
+        let v_orb = m::sqrt(g * radius_m * radius_m / (radius_m + 15_000.0));
+        let e = EntryState {
+            altitude_m: 15_000.0,
+            speed_m_s: v_orb,
+            flight_path_deg: 0.0,
+        };
+        let o = descend(&s.descent.run, &w, &ship, &e).outcome;
+        assert_eq!(o.result, "landed", "{name}: {o:?}");
+        let dry = ship.mass_kg - engine.propellant_kg;
+        let left = engine.isp_s * crate::G0 * m::ln((ship.mass_kg - o.propellant_used_kg) / dry);
+        // A tenth over the orbit's own speed for the climb.
+        assert_eq!(left > 1.1 * v_orb, returns, "{name}: {left} m/s left");
+    }
+}
+
 /// LR1 (landing run-through): a ship with a torch drive and a bare hull (a
 /// Traveller far trader: 1 g, 3000 km/s exhaust, a hull good for 1 W/cm²)
 /// burns up if it enters Mars's air at orbital speed, so plan_down flies it
@@ -242,4 +275,127 @@ fn an_armoured_drop_ship_lands_on_its_engines_and_can_leave_again() {
         up.figures,
         d.outcome
     );
+}
+
+/// A big ship that falls belly first and turns upright to land, tonnes aboard
+/// and engines given: about SpaceX's published third Starship.
+fn belly_ship(dry_t: f64, propellant_t: f64, steered: bool) -> crate::descent::Lander {
+    serde_json::from_value(serde_json::json!({
+        "name": "ship", "mass_kg": (dry_t + propellant_t) * 1000.0, "area_m2": 500.0, "cd": 1.5,
+        "nose_radius_m": 4.5, "lift_to_drag": 0.35, "steered": steered,
+        "flip": {"s": 6.0, "area_m2": 64.0, "cd": 1.0},
+        "heat_limit_w_cm2": 150.0, "g_limit": 6.0, "touchdown_m_s": 3.0,
+        // A light ship lands on two of its engines.
+        "engine": {"thrust_n": if dry_t > 200.0 { 7.87e6 } else { 5.25e6 }, "isp_s": 350.0, "propellant_kg": propellant_t * 1000.0}
+    }))
+    .unwrap()
+}
+
+#[test]
+fn a_ship_that_rolls_lands_on_mars_straight_from_earth() {
+    let s = settings();
+    let d = &s.descent;
+    let air = iso(0.017, 215.0, 0.044, 1.29, 3.73);
+    let w = world("Mars", 3389.5, 3.73, &air, d.sutton_graves["CO2"]);
+    let e = |speed_m_s: f64, flight_path_deg: f64| EntryState {
+        altitude_m: 125_000.0,
+        speed_m_s,
+        flight_path_deg,
+    };
+    // A hundred tonnes of cargo or twenty, on a slow course or a quick one.
+    for (dry, fuel, v, path) in [
+        (220.0, 60.0, 5800.0, -11.0),
+        (220.0, 60.0, 5800.0, -13.0),
+        (220.0, 60.0, 7000.0, -13.0),
+        (140.0, 40.0, 5800.0, -11.0),
+        (140.0, 40.0, 7000.0, -13.0),
+    ] {
+        let o = descend(&d.run, &w, &belly_ship(dry, fuel, true), &e(v, path)).outcome;
+        assert_eq!(o.result, "landed", "{dry} t at {v} m/s, {path}: {o:?}");
+        assert!(o.propellant_used_kg < 0.25 * dry * 1000.0, "{o:?}");
+        // The same ship held at one bank does not get down.
+        let o = descend(&d.run, &w, &belly_ship(dry, fuel, false), &e(v, path)).outcome;
+        assert_ne!(o.result, "landed", "{dry} t at {v} m/s, {path}: {o:?}");
+    }
+    // Too shallow, and no roll can hold it down: it leaves again.
+    let o = descend(&d.run, &w, &belly_ship(220.0, 60.0, true), &e(7000.0, -8.0)).outcome;
+    assert_eq!(o.result, "still-descending", "{o:?}");
+}
+
+#[test]
+fn a_tanker_comes_home_belly_first() {
+    let s = settings();
+    let d = &s.descent;
+    let air = iso(1.225, 250.0, 0.029, 1.4, 9.81);
+    let w = world("Earth", 6371.0, 9.81, &air, d.sutton_graves["N2-O2"]);
+    let e = EntryState {
+        altitude_m: 120_000.0,
+        speed_m_s: 7800.0,
+        flight_path_deg: -1.2,
+    };
+    let o = descend(&d.run, &w, &belly_ship(120.0, 30.0, true), &e).outcome;
+    assert_eq!(o.result, "landed", "{o:?}");
+    // Thick air does nearly all of it: a few tonnes stop what is left.
+    assert!(o.propellant_used_kg < 12_000.0, "{o:?}");
+    assert!(o.peak_g < 4.0, "{o:?}");
+}
+
+/// On a small world whose air reaches far up, the usual entry's low point is over a hundred kilometres high and in air far
+/// too thin to brake: every craft went round until its time ran out, and one with a strong engine never lit it (its
+/// stopping distance is short). It comes in steeper instead, down to the ground.
+#[test]
+fn small_worlds_with_almost_no_air_are_landed_on() {
+    let pack: serde_json::Value =
+        serde_json::from_str(include_str!("../../../packs/base-parts/pack.json")).unwrap();
+    let designs = pack["provides"]["other"]["designs"].as_array().unwrap();
+    let design = designs.iter().find(|d| d["id"] == "kittiwake").unwrap();
+    let ship: crate::descent::Lander = serde_json::from_value(design["lander"].clone()).unwrap();
+    assert!(ship.lift_to_drag > 0.0);
+    let mut plain = ship.clone();
+    plain.lift_to_drag = 0.0;
+    let s = settings();
+    let d = &s.descent;
+    // Radius (km), pull, temperature and pressure: Triton, and a world as small with a hundred times the air, and Ceres.
+    for (name, r_km, g, t_k, pa) in [
+        ("Triton", 1353.4, 0.779, 38.0, 1.4),
+        ("More air", 1353.4, 0.779, 38.0, 140.0),
+        ("Ceres", 469.7, 0.284, 168.0, 0.0),
+    ] {
+        let air = iso(pa * 0.028 / (8.314 * t_k), t_k, 0.028, 1.4, g);
+        let w = world(name, r_km, g, &air, d.sutton_graves["N2-CH4"]);
+        let mut z = if pa > 0.0 { 0.0 } else { 15_000.0 };
+        while air(z).0 > d.run.top_density {
+            z += 1000.0;
+        }
+        let r = r_km * 1000.0;
+        let usual = EntryState {
+            altitude_m: z,
+            speed_m_s: m::sqrt(g * r * r / (r + z)),
+            flight_path_deg: if pa > 0.0 { d.entry_fpa_deg } else { 0.0 },
+        };
+        assert_eq!(
+            plan_down(&d.run, &w, &ship, &usual).outcome.result,
+            "still-descending",
+            "{name}"
+        );
+        for v in [&ship, &plain] {
+            let (e, out) = plan_from_orbit(&d.run, &w, v, usual.clone());
+            let o = &out.outcome;
+            assert_eq!(o.result, "landed", "{name}: {o:?}");
+            assert!(e.flight_path_deg < usual.flight_path_deg, "{name}: {e:?}");
+            assert!(o.duration_s < 3600.0, "{name}: {o:?}");
+            let engine = v.engine.as_ref().unwrap();
+            assert!(o.propellant_used_kg < 0.4 * engine.propellant_kg, "{o:?}");
+        }
+        // Without engines the air alone cannot stop it: it hits the ground, or with no air at all stays up.
+        let mut glider = ship.clone();
+        glider.engine = None;
+        let (_, out) = plan_from_orbit(&d.run, &w, &glider, usual.clone());
+        let ends = if pa > 0.0 {
+            "crash"
+        } else {
+            "still-descending"
+        };
+        assert_eq!(out.outcome.result, ends, "{name}");
+    }
 }

@@ -1,0 +1,1470 @@
+{
+ "seed": "u:fam/sys:sol/small:2003lc-10",
+ "days": [
+  {
+   "from": "2005-03-01",
+   "why": "the first camp, on a small flat cut at one end"
+  },
+  {
+   "from": "2007-06-01",
+   "why": "the end cut back and the shaft begun"
+  },
+  {
+   "from": "2009-06-01",
+   "why": "the shaft deeper, a second crusher beside it"
+  },
+  {
+   "from": "2012-01-01",
+   "why": "as deep as eighty people dig in five years"
+  }
+ ],
+ "elements": [
+  {
+   "key": "rock",
+   "part": "works-rock",
+   "placements": [
+    {
+     "from": "2003-01-01",
+     "length_m": 1117.73,
+     "radius_m": 327.12,
+     "paint": "#90.42c071e0e14888.f5ce1cc57681.20e7d0899ab8",
+     "rock": {
+      "seed": "u:fam/sys:sol/small:2003lc-10",
+      "figure": {
+       "axes_m": [
+        550.9208530204643,
+        327.1245676146266,
+        256.44930220365046
+       ],
+       "kind": "irregular",
+       "lobes": [],
+       "q": 0.11968246529209725,
+       "relief": 0.0952890220075738,
+       "albedo": 0.25000000000889355,
+       "weathering": 0.9999999997776611
+      },
+      "face_m": 561.94
+     }
+    },
+    {
+     "from": "2005-03-01",
+     "length_m": 1095.69,
+     "radius_m": 327.12,
+     "paint": "#90.42c071e0e14888.f5ce1cc57681.20e7d0899ab8",
+     "rock": {
+      "seed": "u:fam/sys:sol/small:2003lc-10",
+      "figure": {
+       "axes_m": [
+        550.9208530204643,
+        327.1245676146266,
+        256.44930220365046
+       ],
+       "kind": "irregular",
+       "lobes": [],
+       "q": 0.11968246529209725,
+       "relief": 0.0952890220075738,
+       "albedo": 0.25000000000889355,
+       "weathering": 0.9999999997776611
+      },
+      "face_m": 539.9
+     }
+    },
+    {
+     "from": "2007-06-01",
+     "length_m": 1068.15,
+     "radius_m": 327.12,
+     "paint": "#90.42c071e0e14888.f5ce1cc57681.20e7d0899ab8",
+     "rock": {
+      "seed": "u:fam/sys:sol/small:2003lc-10",
+      "figure": {
+       "axes_m": [
+        550.9208530204643,
+        327.1245676146266,
+        256.44930220365046
+       ],
+       "kind": "irregular",
+       "lobes": [],
+       "q": 0.11968246529209725,
+       "relief": 0.0952890220075738,
+       "albedo": 0.25000000000889355,
+       "weathering": 0.9999999997776611
+      },
+      "face_m": 512.36,
+      "pit": {
+       "rim_m": 58,
+       "deep_m": 39.54,
+       "benches": 6
+      }
+     }
+    },
+    {
+     "from": "2009-06-01",
+     "length_m": 1068.15,
+     "radius_m": 327.12,
+     "paint": "#90.42c071e0e14888.f5ce1cc57681.20e7d0899ab8",
+     "rock": {
+      "seed": "u:fam/sys:sol/small:2003lc-10",
+      "figure": {
+       "axes_m": [
+        550.9208530204643,
+        327.1245676146266,
+        256.44930220365046
+       ],
+       "kind": "irregular",
+       "lobes": [],
+       "q": 0.11968246529209725,
+       "relief": 0.0952890220075738,
+       "albedo": 0.25000000000889355,
+       "weathering": 0.9999999997776611
+      },
+      "face_m": 512.36,
+      "pit": {
+       "rim_m": 58,
+       "deep_m": 121.55,
+       "benches": 6
+      }
+     }
+    },
+    {
+     "from": "2012-01-01",
+     "length_m": 1068.15,
+     "radius_m": 327.12,
+     "paint": "#90.42c071e0e14888.f5ce1cc57681.20e7d0899ab8",
+     "rock": {
+      "seed": "u:fam/sys:sol/small:2003lc-10",
+      "figure": {
+       "axes_m": [
+        550.9208530204643,
+        327.1245676146266,
+        256.44930220365046
+       ],
+       "kind": "irregular",
+       "lobes": [],
+       "q": 0.11968246529209725,
+       "relief": 0.0952890220075738,
+       "albedo": 0.25000000000889355,
+       "weathering": 0.9999999997776611
+      },
+      "face_m": 512.36,
+      "pit": {
+       "rim_m": 58,
+       "deep_m": 203.56,
+       "benches": 6
+      }
+     }
+    }
+   ],
+   "why": "one of the app's own generated asteroids, 1.1 km long as the show has it; the cut and the shaft are what was dug"
+  },
+  {
+   "key": "home-1",
+   "part": "habitat-10m",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 25,
+     "clock_deg": 12.83,
+     "length_m": 20,
+     "radius_m": 5,
+     "paint": "#D3D0C6"
+    },
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 4.64,
+     "length_m": 20,
+     "radius_m": 5,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "why": "room for 80 people"
+  },
+  {
+   "key": "home-2",
+   "part": "habitat-10m",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 25,
+     "clock_deg": 38.5,
+     "length_m": 20,
+     "radius_m": 5,
+     "paint": "#D3D0C6"
+    },
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 13.91,
+     "length_m": 20,
+     "radius_m": 5,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "why": "room for 80 people"
+  },
+  {
+   "key": "home-3",
+   "part": "habitat-10m",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 25,
+     "clock_deg": 64.17,
+     "length_m": 20,
+     "radius_m": 5,
+     "paint": "#D3D0C6"
+    },
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 23.18,
+     "length_m": 20,
+     "radius_m": 5,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "why": "room for 80 people"
+  },
+  {
+   "key": "quay",
+   "part": "truss",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 25,
+     "clock_deg": 116.39,
+     "length_m": 36,
+     "radius_m": 1.4,
+     "paint": "#B8792E"
+    },
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 29.48,
+     "length_m": 36,
+     "radius_m": 1.4,
+     "paint": "#B8792E"
+    }
+   ],
+   "why": "a tower for ships to lie at"
+  },
+  {
+   "key": "fuel-1",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 25,
+     "clock_deg": 164.29,
+     "length_m": 15.55,
+     "radius_m": 3.11,
+     "paint": "#D8D6CF"
+    },
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 168.04,
+     "length_m": 15.55,
+     "radius_m": 3.11,
+     "paint": "#D8D6CF"
+    }
+   ],
+   "why": "what they keep, by the kernel's sums"
+  },
+  {
+   "key": "fuel-2",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 25,
+     "clock_deg": 181.29,
+     "length_m": 15.55,
+     "radius_m": 3.11,
+     "paint": "#D8D6CF"
+    },
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 174.18,
+     "length_m": 15.55,
+     "radius_m": 3.11,
+     "paint": "#D8D6CF"
+    }
+   ],
+   "why": "what they keep, by the kernel's sums"
+  },
+  {
+   "key": "fuel-3",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 25,
+     "clock_deg": 198.3,
+     "length_m": 15.55,
+     "radius_m": 3.11,
+     "paint": "#D8D6CF"
+    },
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 180.32,
+     "length_m": 15.55,
+     "radius_m": 3.11,
+     "paint": "#D8D6CF"
+    }
+   ],
+   "why": "what they keep, by the kernel's sums"
+  },
+  {
+   "key": "fuel-4",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 25,
+     "clock_deg": 215.3,
+     "length_m": 15.55,
+     "radius_m": 3.11,
+     "paint": "#D8D6CF"
+    },
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 186.47,
+     "length_m": 15.55,
+     "radius_m": 3.11,
+     "paint": "#D8D6CF"
+    }
+   ],
+   "why": "what they keep, by the kernel's sums"
+  },
+  {
+   "key": "air-1",
+   "part": "tank-round",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 25,
+     "clock_deg": 231.67,
+     "length_m": 5.66,
+     "radius_m": 2.83,
+     "paint": "#D8D6CF"
+    },
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 192.38,
+     "length_m": 5.66,
+     "radius_m": 2.83,
+     "paint": "#D8D6CF"
+    }
+   ],
+   "why": "what they keep, by the kernel's sums"
+  },
+  {
+   "key": "air-2",
+   "part": "tank-round",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 25,
+     "clock_deg": 247.39,
+     "length_m": 5.66,
+     "radius_m": 2.83,
+     "paint": "#D8D6CF"
+    },
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 198.06,
+     "length_m": 5.66,
+     "radius_m": 2.83,
+     "paint": "#D8D6CF"
+    }
+   ],
+   "why": "what they keep, by the kernel's sums"
+  },
+  {
+   "key": "air-3",
+   "part": "tank-round",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 25,
+     "clock_deg": 263.11,
+     "length_m": 5.66,
+     "radius_m": 2.83,
+     "paint": "#D8D6CF"
+    },
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 203.74,
+     "length_m": 5.66,
+     "radius_m": 2.83,
+     "paint": "#D8D6CF"
+    }
+   ],
+   "why": "what they keep, by the kernel's sums"
+  },
+  {
+   "key": "air-4",
+   "part": "tank-round",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 25,
+     "clock_deg": 278.83,
+     "length_m": 5.66,
+     "radius_m": 2.83,
+     "paint": "#D8D6CF"
+    },
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 209.42,
+     "length_m": 5.66,
+     "radius_m": 2.83,
+     "paint": "#D8D6CF"
+    }
+   ],
+   "why": "what they keep, by the kernel's sums"
+  },
+  {
+   "key": "water-1",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 25,
+     "clock_deg": 291.51,
+     "length_m": 7.5,
+     "radius_m": 1.5,
+     "paint": "#D8D6CF"
+    },
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 214,
+     "length_m": 7.5,
+     "radius_m": 1.5,
+     "paint": "#D8D6CF"
+    }
+   ],
+   "why": "what they keep, by the kernel's sums"
+  },
+  {
+   "key": "water-2",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 25,
+     "clock_deg": 301.13,
+     "length_m": 7.5,
+     "radius_m": 1.5,
+     "paint": "#D8D6CF"
+    },
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 217.47,
+     "length_m": 7.5,
+     "radius_m": 1.5,
+     "paint": "#D8D6CF"
+    }
+   ],
+   "why": "what they keep, by the kernel's sums"
+  },
+  {
+   "key": "water-3",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 25,
+     "clock_deg": 310.76,
+     "length_m": 7.5,
+     "radius_m": 1.5,
+     "paint": "#D8D6CF"
+    },
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 220.95,
+     "length_m": 7.5,
+     "radius_m": 1.5,
+     "paint": "#D8D6CF"
+    }
+   ],
+   "why": "what they keep, by the kernel's sums"
+  },
+  {
+   "key": "water-4",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 25,
+     "clock_deg": 320.38,
+     "length_m": 7.5,
+     "radius_m": 1.5,
+     "paint": "#D8D6CF"
+    },
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 224.43,
+     "length_m": 7.5,
+     "radius_m": 1.5,
+     "paint": "#D8D6CF"
+    }
+   ],
+   "why": "what they keep, by the kernel's sums"
+  },
+  {
+   "key": "dock",
+   "part": "docking-port",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "quay",
+     "place": "front"
+    }
+   ],
+   "why": "where ships come in"
+  },
+  {
+   "key": "ore-1",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 103.22,
+     "length_m": 13.85,
+     "radius_m": 2.77,
+     "paint": "#C8602C"
+    }
+   ],
+   "why": "ten days' ore"
+  },
+  {
+   "key": "ore-2",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 108.8,
+     "length_m": 13.85,
+     "radius_m": 2.77,
+     "paint": "#C8602C"
+    }
+   ],
+   "why": "ten days' ore"
+  },
+  {
+   "key": "ore-3",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 114.38,
+     "length_m": 13.85,
+     "radius_m": 2.77,
+     "paint": "#C8602C"
+    }
+   ],
+   "why": "ten days' ore"
+  },
+  {
+   "key": "ore-4",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 119.96,
+     "length_m": 13.85,
+     "radius_m": 2.77,
+     "paint": "#C8602C"
+    }
+   ],
+   "why": "ten days' ore"
+  },
+  {
+   "key": "ore-5",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 125.54,
+     "length_m": 13.85,
+     "radius_m": 2.77,
+     "paint": "#C8602C"
+    }
+   ],
+   "why": "ten days' ore"
+  },
+  {
+   "key": "ore-6",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 131.13,
+     "length_m": 13.85,
+     "radius_m": 2.77,
+     "paint": "#C8602C"
+    }
+   ],
+   "why": "ten days' ore"
+  },
+  {
+   "key": "ore-7",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 298.26,
+     "length_m": 13.85,
+     "radius_m": 2.77,
+     "paint": "#C8602C"
+    }
+   ],
+   "why": "ten days' ore"
+  },
+  {
+   "key": "ore-8",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 303.84,
+     "length_m": 13.85,
+     "radius_m": 2.77,
+     "paint": "#C8602C"
+    }
+   ],
+   "why": "ten days' ore"
+  },
+  {
+   "key": "ore-9",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 309.42,
+     "length_m": 13.85,
+     "radius_m": 2.77,
+     "paint": "#C8602C"
+    }
+   ],
+   "why": "ten days' ore"
+  },
+  {
+   "key": "ore-10",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 315,
+     "length_m": 13.85,
+     "radius_m": 2.77,
+     "paint": "#C8602C"
+    }
+   ],
+   "why": "ten days' ore"
+  },
+  {
+   "key": "ore-11",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 320.58,
+     "length_m": 13.85,
+     "radius_m": 2.77,
+     "paint": "#C8602C"
+    }
+   ],
+   "why": "ten days' ore"
+  },
+  {
+   "key": "ore-12",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 326.16,
+     "length_m": 13.85,
+     "radius_m": 2.77,
+     "paint": "#C8602C"
+    }
+   ],
+   "why": "ten days' ore"
+  },
+  {
+   "key": "crusher-1",
+   "part": "works-crusher",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 81.31,
+     "turn_deg": 8.69,
+     "paint": "#B8792E"
+    }
+   ],
+   "why": "crushes what comes up"
+  },
+  {
+   "key": "crusher-2",
+   "part": "works-crusher",
+   "placements": [
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 69.2,
+     "clock_deg": 276.34,
+     "turn_deg": -186.34,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "why": "crushes what comes up"
+  },
+  {
+   "key": "lifts",
+   "part": "works-lift",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "sink_m": 39.54,
+     "length_m": 74.34,
+     "radius_m": 28.07,
+     "paint": "#C98A35"
+    },
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "sink_m": 121.55,
+     "length_m": 156.35,
+     "radius_m": 28.07,
+     "paint": "#C98A35"
+    },
+    {
+     "from": "2012-01-01",
+     "on": "rock",
+     "place": "front",
+     "sink_m": 203.56,
+     "length_m": 238.36,
+     "radius_m": 28.07,
+     "paint": "#C98A35"
+    }
+   ],
+   "why": "lifts on trusses, from the shaft's floor to over its edge"
+  },
+  {
+   "key": "lamp-1-1",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 54.52,
+     "clock_deg": 0,
+     "sink_m": 1
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-1-2",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 54.52,
+     "clock_deg": 120,
+     "sink_m": 1
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-1-3",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 54.52,
+     "clock_deg": 240,
+     "sink_m": 1
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-2-1",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 49.61,
+     "clock_deg": 60,
+     "sink_m": 7.59
+    },
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 49.61,
+     "clock_deg": 60,
+     "sink_m": 21.26
+    },
+    {
+     "from": "2012-01-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 49.61,
+     "clock_deg": 60,
+     "sink_m": 34.93
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-2-2",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 49.61,
+     "clock_deg": 180,
+     "sink_m": 7.59
+    },
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 49.61,
+     "clock_deg": 180,
+     "sink_m": 21.26
+    },
+    {
+     "from": "2012-01-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 49.61,
+     "clock_deg": 180,
+     "sink_m": 34.93
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-2-3",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 49.61,
+     "clock_deg": 300,
+     "sink_m": 7.59
+    },
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 49.61,
+     "clock_deg": 300,
+     "sink_m": 21.26
+    },
+    {
+     "from": "2012-01-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 49.61,
+     "clock_deg": 300,
+     "sink_m": 34.93
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-3-1",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 44.71,
+     "clock_deg": 0,
+     "sink_m": 14.18
+    },
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 44.71,
+     "clock_deg": 0,
+     "sink_m": 41.52
+    },
+    {
+     "from": "2012-01-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 44.71,
+     "clock_deg": 0,
+     "sink_m": 68.85
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-3-2",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 44.71,
+     "clock_deg": 120,
+     "sink_m": 14.18
+    },
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 44.71,
+     "clock_deg": 120,
+     "sink_m": 41.52
+    },
+    {
+     "from": "2012-01-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 44.71,
+     "clock_deg": 120,
+     "sink_m": 68.85
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-3-3",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 44.71,
+     "clock_deg": 240,
+     "sink_m": 14.18
+    },
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 44.71,
+     "clock_deg": 240,
+     "sink_m": 41.52
+    },
+    {
+     "from": "2012-01-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 44.71,
+     "clock_deg": 240,
+     "sink_m": 68.85
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-4-1",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 39.8,
+     "clock_deg": 60,
+     "sink_m": 20.77
+    },
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 39.8,
+     "clock_deg": 60,
+     "sink_m": 61.78
+    },
+    {
+     "from": "2012-01-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 39.8,
+     "clock_deg": 60,
+     "sink_m": 102.78
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-4-2",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 39.8,
+     "clock_deg": 180,
+     "sink_m": 20.77
+    },
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 39.8,
+     "clock_deg": 180,
+     "sink_m": 61.78
+    },
+    {
+     "from": "2012-01-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 39.8,
+     "clock_deg": 180,
+     "sink_m": 102.78
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-4-3",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 39.8,
+     "clock_deg": 300,
+     "sink_m": 20.77
+    },
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 39.8,
+     "clock_deg": 300,
+     "sink_m": 61.78
+    },
+    {
+     "from": "2012-01-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 39.8,
+     "clock_deg": 300,
+     "sink_m": 102.78
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-5-1",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 34.89,
+     "clock_deg": 0,
+     "sink_m": 27.36
+    },
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 34.89,
+     "clock_deg": 0,
+     "sink_m": 82.03
+    },
+    {
+     "from": "2012-01-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 34.89,
+     "clock_deg": 0,
+     "sink_m": 136.71
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-5-2",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 34.89,
+     "clock_deg": 120,
+     "sink_m": 27.36
+    },
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 34.89,
+     "clock_deg": 120,
+     "sink_m": 82.03
+    },
+    {
+     "from": "2012-01-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 34.89,
+     "clock_deg": 120,
+     "sink_m": 136.71
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-5-3",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 34.89,
+     "clock_deg": 240,
+     "sink_m": 27.36
+    },
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 34.89,
+     "clock_deg": 240,
+     "sink_m": 82.03
+    },
+    {
+     "from": "2012-01-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 34.89,
+     "clock_deg": 240,
+     "sink_m": 136.71
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-6-1",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 29.99,
+     "clock_deg": 60,
+     "sink_m": 33.95
+    },
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 29.99,
+     "clock_deg": 60,
+     "sink_m": 102.29
+    },
+    {
+     "from": "2012-01-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 29.99,
+     "clock_deg": 60,
+     "sink_m": 170.63
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-6-2",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 29.99,
+     "clock_deg": 180,
+     "sink_m": 33.95
+    },
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 29.99,
+     "clock_deg": 180,
+     "sink_m": 102.29
+    },
+    {
+     "from": "2012-01-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 29.99,
+     "clock_deg": 180,
+     "sink_m": 170.63
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "lamp-6-3",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "2007-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 29.99,
+     "clock_deg": 300,
+     "sink_m": 33.95
+    },
+    {
+     "from": "2009-06-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 29.99,
+     "clock_deg": 300,
+     "sink_m": 102.29
+    },
+    {
+     "from": "2012-01-01",
+     "on": "rock",
+     "place": "front",
+     "ring_m": 29.99,
+     "clock_deg": 300,
+     "sink_m": 170.63
+    }
+   ],
+   "why": "a lamp on the shaft's wall"
+  },
+  {
+   "key": "mast",
+   "part": "truss",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "length_m": 78,
+     "radius_m": 5.46,
+     "on": "rock",
+     "place": "behind"
+    }
+   ],
+   "why": "power, cooling and the reactor's shield, sized by the kernel's sums"
+  },
+  {
+   "key": "radiator-1",
+   "part": "radiator-panel",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "paint": "#D8D6CF",
+     "on": "mast",
+     "place": "hull",
+     "along": 0.34051369484725225,
+     "clock_deg": 0,
+     "length_m": 8.979863603828653,
+     "radius_m": 0.13469795405742982
+    }
+   ],
+   "why": "power, cooling and the reactor's shield, sized by the kernel's sums"
+  },
+  {
+   "key": "radiator-2",
+   "part": "radiator-panel",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "paint": "#D8D6CF",
+     "on": "mast",
+     "place": "hull",
+     "along": 0.34051369484725225,
+     "clock_deg": 180,
+     "length_m": 8.979863603828653,
+     "radius_m": 0.13469795405742982
+    }
+   ],
+   "why": "power, cooling and the reactor's shield, sized by the kernel's sums"
+  },
+  {
+   "key": "beacon",
+   "part": "beacon",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "mast",
+     "place": "hull",
+     "along": 0.03,
+     "clock_deg": 45
+    }
+   ],
+   "why": "power, cooling and the reactor's shield, sized by the kernel's sums"
+  },
+  {
+   "key": "shadow",
+   "part": "shadow-shield",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "mast",
+     "place": "behind"
+    }
+   ],
+   "why": "power, cooling and the reactor's shield, sized by the kernel's sums"
+  },
+  {
+   "key": "reactor",
+   "part": "tech-fission-reactor",
+   "placements": [
+    {
+     "from": "2005-03-01",
+     "on": "shadow",
+     "place": "behind"
+    }
+   ],
+   "why": "power, cooling and the reactor's shield, sized by the kernel's sums"
+  }
+ ]
+}

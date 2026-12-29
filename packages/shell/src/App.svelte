@@ -5,20 +5,22 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { knownAt, stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref } from "../../ui-contract/src/index.ts";
+  import { knownAt, stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingMoved, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref, besideable } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import FlightFollower from "./run/FlightFollower.svelte";
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewContext, type ViewSession } from "../../ui-contract/src/index.ts";
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { APP_VERSION, createShare, type Share } from "./share.svelte.ts";
+  import SiteUpdate from "./SiteUpdate.svelte";
+  import { partMissing } from "./site-update.ts";
   import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, latestProblem, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { SAMPLE_UNIVERSE, mintUniverse, reroot, listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
-  import { clockFromSave, clockSaved, type SessionClock, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
+  import { clockFromSave, clockSaved, type SessionClock, ageYears, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, NEEDS_CHOICE_KEY, askNeeds, choicePlan, unmetNeeds, fileText, checkPackDoc, fetchPlanned, needRowWords, readNeedsChoice, stackWith, type NeedRow, type NeedsChoice, type NeedsSheet, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
@@ -43,7 +45,7 @@
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
-  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
+  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, overToWorld, journeyPose, endingOn, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { enterSol, packSystems, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
@@ -58,11 +60,13 @@
   import type { IdeaDraft } from "../../agents/src/orac.ts";
   import { chainTarget, loadStarts, startEntries, startsTarget } from "../../agents/src/orac-chains.ts";
   import { figureEntries, figureLookup, settingTarget } from "../../agents/src/orac-figures.ts";
+  import { jobTarget } from "../../agents/src/orac-job.ts";
   import { atomEntries, atomIssueTarget, blendTarget, flowEntries, lensEntries, lensTarget, loadAtoms, physicsTarget } from "../../agents/src/orac-targets.ts";
   import { programTarget, ruleEntries, sifterEntries, sifterTarget } from "../../agents/src/orac-rules.ts";
   import { blockEntries, boxTarget, tableTarget } from "../../agents/src/orac-blocks.ts";
   import { handbookEntries, sheetEntries, substanceTarget } from "../../agents/src/orac-sheet.ts";
   import { templateTarget, triggerEntries, triggerTarget } from "../../agents/src/orac-triggers.ts";
+  import { lookups, shipEntries, shipLookup, shipTarget } from "../../agents/src/orac-ship.ts";
   import { placeEntries, revealTarget } from "../../agents/src/orac-known.ts";
   import { atlasEntries, editionTarget, kitTarget, noteSetTarget, sessionAtlasHost } from "../../agents/src/orac-atlas.ts";
   import guideVocab from "./documents/vocab.guide.json";
@@ -71,7 +75,7 @@
   import { partsOf } from "../../ui-contract/src/index.ts";
   import { dataViewEntries, dataViewTarget, lookEntries, screenTarget, styleTarget, symbologyTarget } from "../../agents/src/orac-looks.ts";
   import { orbitScene, voicesFromSystem, cardReachable, cardRefusal, cardsFrom, layoutsFrom, makeCard, playbookFrom, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Card, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
-  import { MOTION_STEP_S, anchorOf, axesFrom, motionWord, motionsFrom, orbitBodies, periodsFrom, phasesFrom, placesFrom, skyCalendar, universeSecondOf, withPhases, yearsToSeconds, epochSecond, seenSecond } from "../../ui-contract/src/index.ts";
+  import { anchorOf, skyCalendar, universeSecondOf, yearsToSeconds, epochSecond, seenSecond, tableClock } from "../../ui-contract/src/index.ts";
   import { compareScenes, dropWhatIf, keepWhatIf, openWhatIf } from "../../ui-contract/src/index.ts";
   import { readStarFacts, withStarFacts, type StarFacts } from "../../ui-contract/src/index.ts";
   import { AU_M, placeBodies as placePasted, withdrawBodies, copyClip, missingPacks, placeClip, primaryOf, readClip, clipWords, type Clip } from "../../ui-contract/src/index.ts";
@@ -82,7 +86,7 @@
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES } from "../../skins/player/src/index.ts";
-  import { CampaignClock, Segmented, TimeBar, ToolButton, ViewControls, dateWords, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar, pictureNotes, readDate, setNotesAlways } from "../../chart-grammar/src/index.ts";
+  import { CampaignClock, Segmented, TimeBar, ToolButton, ViewControls, ageClock, ageWords, dateWords, defaultCalendar, defaultCalendarAt, fromPackCalendar, pictureNotes, readDate, setNotesAlways, starsOf } from "../../chart-grammar/src/index.ts";
   import LevelLine from "./nav/LevelLine.svelte";
   import Stage from "./chart/Stage.svelte";
   import { develop, expose, photograph } from "./run/photograph.ts";
@@ -128,6 +132,7 @@
   import { ROLLCALL_SCREENS } from "./rollcall/screens.rollcall.svelte.ts";
   import { folderRead, heldRoll, packFolder } from "./rollcall/feed.ts";
   import { ShipsFeed } from "./chart/ships-feed.svelte.ts";
+  import { OrbitsFeed } from "./chart/orbits-feed.svelte.ts";
   import Bookmarks from "./run/Bookmarks.svelte";
   import OnAir from "./run/OnAir.svelte";
   import { tablePort } from "./run/table-port.ts";
@@ -175,7 +180,7 @@
   }
   syncBlends();
   // Wireframe's look (WF1) is one per device too: every Wireframe everywhere draws the look last chosen.
-  ws.view = withDeviceWire(readViewChoice(loadPref("view"), firstView()), loadPref("wire"));
+  ws.view = withDeviceWire(readViewChoice(loadPref("view"), firstView()), loadPref("wire"), loadPref("wire-detail"));
   function setView(c: ViewChoice) {
     const level = deskLevelOf(railScale);
     const lens = JSON.stringify(deviceLens(c));
@@ -187,6 +192,7 @@
     // Kept for this desk at this level (TM6), and as the latest choice anywhere, which a desk's first visit starts from.
     for (const k of keepForDesk(desk, "view", level)) savePref(k, JSON.stringify(c));
     if (c.wire) savePref("wire", c.wire);
+    if (c.wireDetail !== undefined) savePref("wire-detail", String(c.wireDetail));
   }
   ws.turned = () => {
     if (ws.view?.seen !== "free") setView({ ...ws.view!, seen: "free" });
@@ -395,6 +401,12 @@
     if (ws.screen !== "switchboard") lastInstrument = ws.screen;
   });
   const instrumentNow = () => (ws.screen === "switchboard" ? lastInstrument : ws.screen);
+  /** Away from the Switchboard, which is on every scale, so nothing else puts it away: back to the view it was opened over. */
+  function leaveSwitchboard() {
+    if (ws.screen !== "switchboard") return;
+    const here = scalesOf(SCREENS[lastInstrument] ?? {}).includes(railScale as PlaceScale);
+    ws.screen = here ? lastInstrument : (firstScreen(railScale) ?? "system");
+  }
   // The camera goes on the bookmark only while the view that keeps it is in front (PC1).
   const cameraNow = () => (ws.camera && ws.screen !== "switchboard" ? ws.camera : instrumentNow() === lastCameraScreen ? lastCamera : null);
   let lastCamera: Whereabouts["pose"] = null;
@@ -408,7 +420,7 @@
   /** An instrument as a record keeps it (its screen document's own id), and the screen for one: a record never keeps the shell's key. */
   const instrumentOf = (screenKey: string): string => SCREENS[screenKey]?.id ?? screenKey;
   const screenOf = (instrument: string): string | undefined => Object.keys(SCREENS).find((k) => SCREENS[k]!.id === instrument);
-  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow(), route: routeNow() });
+  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, ...(ws.time ? { now_s: sincePresent(ws.time.view_s) } : {}), instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow(), route: routeNow() });
   /**
    * The route the view in front shows (travelogues TL2): the ship selected, over its track as the chart draws it; on
    * Voyages, the party's ship while it flies a committed flight. The shutter keeps it on the card by itself.
@@ -429,6 +441,14 @@
     return makeCard(ws.bookmarks ?? [], at, ship ?? (railScale === "world" || railScale === "system" ? (selName ?? scene.title) : scene.title), String(words));
   }
   ws.markHere = markHere;
+  /** This view as a postcard: its date fixed, and the weather drawn on it now (never one left on the view by a card opened before). */
+  function postcardHere(): Card & { at_yr: number } {
+    const b = fixDate(markHere(), ageYears(seenSecond(ws), ws.birth_s ?? PRESENT_S));
+    const { weather: _was, ...look } = b.view ?? DEFAULT_VIEW;
+    const view = ws.weatherOn ? { ...look, weather: ws.weatherOn } : look;
+    return b.view || ws.weatherOn ? { ...b, view } : b;
+  }
+  ws.postcardHere = postcardHere;
   /**
    * The one way to a record of where and how (DR3b, drive API design 4.4): a bookmark, a postcard's bookmark, a place
    * link, a walk's place step. The system first (a bookmark of another system opens it), then the scale and world, the
@@ -472,7 +492,8 @@
     }
     // A landing site (Voyages' "Land here"): the Land screen picks it up once it has read the world.
     if (to.site && world) ((ws.landing_site = { body: world, ...to.site }), (lastLanding = null));
-    if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
+    if (typeof to.at_s === "number" && ws.time) ws.setClock!(lookAt(ws.time, fromPresent(to.at_s)));
+    else if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
     if (to.view) setView({ ...to.view, framed: (ws.view?.framed ?? 0) + 1 });
     // The camera, through the view's camera port (the view takes the aim when it can).
     if (exact) ws.aim = to.pose ?? null;
@@ -736,20 +757,25 @@
     let port: ViewPort | null = null;
     let screen = "";
     let about = "";
-    // On the card's own screen: how wide it opened, and the lens it opened with (it goes over to the card's on the way).
-    let opened_m = 0;
+    // On the card's own screen: how wide it is once seen on its own, and the lens it opened with (it goes over to the card's
+    // from there on).
+    let alone_m = 0;
     let lens = 45;
     const trueView = { ...(ws.view ?? DEFAULT_VIEW), style: "true" as const, seen: "free" as const, scale: "real" as const, hud: false };
     const fovOf = (p: ViewPort | null) => p?.pose()?.fov_deg ?? 45;
     const poseFor = (cam: JourneyCamera) => {
       if (screen === "card") {
         const p = journeyPose(cam, { about, fov_deg: lens });
-        return card.pose && !framesItself(card) ? endingOn(p, card.pose, cam.width_m, opened_m) : p;
+        return card.pose && !framesItself(card) ? endingOn(p, card.pose, cam.width_m, alone_m || cam.width_m) : p;
       }
       // The system: about the star, aimed at the world where the view draws it (the view slides its centre there).
       if (screen === "system" && world && port) {
         const at = port.where?.(world) ?? null;
-        if (at) return journeyPose(cam, { about, target_m: at, look_at: world, fov_deg: fovOf(port) });
+        // From its star over to it, once the two stand well apart.
+        if (at) {
+          const u = overToWorld(cam.width_m, Math.hypot(...at));
+          return journeyPose(cam, { about, target_m: [at[0] * u, at[1] * u, at[2] * u], ...(u >= 1 ? { look_at: world } : {}), fov_deg: fovOf(port) });
+        }
       }
       return journeyPose(cam, { about, fov_deg: fovOf(port) });
     };
@@ -791,19 +817,30 @@
           about = world ?? "";
         }
         if (!port) return { ok: false, note: "the view did not open" };
-        opened_m = cam.width_m;
         lens = fovOf(port);
         port.set(poseFor(cam));
         await port.settled("proper");
         return { ok: true };
       },
-      set(cam) {
+      set(cam, alone) {
+        alone_m = alone;
         if (port && about) port.set(poseFor(cam));
       },
       finish() {
         // The card exactly: its own record, camera and all, as Go there without a journey. One the journey framed is there.
         if (framesItself(card)) return;
         go(card);
+      },
+      apart() {
+        if (!world || !port?.where) return null;
+        if (screen === "system") return port.where(world);
+        // A view about the world itself: its star's place there, the other way round.
+        if (about !== world) return null;
+        const of = (id: string) => scene.subjects.find((s) => s.address === id);
+        let top = of(world);
+        for (let i = 0; top?.parent && i < 8; i++) top = of(top.parent);
+        const star = top && top.address !== world ? port.where(top.address) : null;
+        return star && [-star[0], -star[1], -star[2]];
       },
       box() {
         // The biggest picture of the screen in front.
@@ -828,7 +865,8 @@
   let pageProblem = $state<string | null>(null);
   const helpOffered = new Set<string>();
   function offerHelp(message: string) {
-    if (!message || quietError(message) || helpOffered.has(message)) return;
+    // Code that did not arrive has its own notice (SiteUpdate.svelte).
+    if (!message || quietError(message) || partMissing(message) || helpOffered.has(message)) return;
     helpOffered.add(message);
     pageProblem = message.slice(0, 300);
   }
@@ -1080,6 +1118,13 @@
       if (!bad) (savedAt = save.saved_at), void pruneKeptPacks();
     }, 600);
   });
+  /** Keep the campaign now, not when things settle (SiteUpdate, before its reload). Null when kept, or when none is open. */
+  async function keepNow(): Promise<string | null> {
+    if (!session) return null;
+    clearTimeout(saveTimer);
+    const save = await currentSave();
+    return save ? keepSave(save) : "it could not be read from the engine";
+  }
   // "Include GM notes" (Alex 8 Dec 2026): chosen per download, off unless ticked; backups never mark it.
   let notesTravel = $state(false);
   async function saveFile(notes = false) {
@@ -1435,7 +1480,7 @@
     untrack(() => {
       if (at === viewAt) return;
       viewAt = at;
-      const v = withDeviceWire(withLevelHud(withDeviceLens(readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView()), keptLens(level)), loadPref, level), loadPref("wire"));
+      const v = withDeviceWire(withLevelHud(withDeviceLens(readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView()), keptLens(level)), loadPref, level), loadPref("wire"), loadPref("wire-detail"));
       // A view that opens on its own scale keeps it; the recalled scale is what comes back when it is left.
       const opens = viewSpec?.opens?.scale;
       if (opens && keptScale !== null) {
@@ -1469,7 +1514,7 @@
       const sh = share?.state.shown;
       if (landingAwaited && share && ws.screen === "surface" && sh && "scope" in sh && sh.scope === scene.system && !sh.landing) return void share.show(here());
       landingAwaited = false;
-      if (share && sh && "landing" in sh && sh.landing) share.show({ ...(JSON.parse(JSON.stringify(sh)) as typeof sh), landing: show });
+      if (share && sh && "landing" in sh && sh.landing) share.show(landingMoved(JSON.parse(JSON.stringify(sh)) as typeof sh, show));
     };
     ws.shared = !!share?.state.link;
   });
@@ -1586,32 +1631,7 @@
   // U11 part 2: every body where it is on the day being viewed, from the kernel's orbits_at (two-body Kepler, local
   // to each host). Views draw from the scene, so the phases go onto it and the chart, 3D view and sound move together.
   // A fixture scene sends its own elements, with its drawn phases as their places at the campaign's start.
-  let phases = $state<Map<string, number> | null>(null);
-  // The clock time those phases are for and each body's period, so the pictures run the bodies on between answers (CLK1).
-  let motion = $state<{ at_s: number; periods: Map<string, number> } | null>(null);
-  // And where each is in three dimensions, for shadows and eclipses in True (renderer eclipse.ts).
-  let places = $state<Map<string, [number, number, number]> | null>(null);
-  // And how fast each moves (the same reply, a minute apart): a shadow's caster is read where the light passed it.
-  let motions = $state<Map<string, [number, number, number]> | null>(null);
-  // And which way each world with a spin model faces (RW17 part 3): the drawn Earth turns by its real spin.
-  let spins = $state<Map<string, [[number, number, number], [number, number, number]]> | null>(null);
-  // Where the bodies were placed from (RW17): "as measured" inside a published motion series, "plausible" outside it.
-  let motionSay = $state<ReturnType<typeof motionWord>>(null);
-  // Play asks ten times a second: one call at a time, and only the latest time waits.
-  let orbitsFor = "";
-  let orbitsBusy = false;
-  let orbitsWant: { s: ViewSession; sc: SystemScene; at: bigint; at_s: number; epoch: bigint; key: string } | null = null;
-  function pumpOrbits() {
-    if (orbitsBusy || !orbitsWant) return;
-    const w = orbitsWant;
-    orbitsWant = null;
-    orbitsBusy = true;
-    w.s.orbitsAt(w.sc.system, [w.at, w.at - BigInt(MOTION_STEP_S)], orbitBodies(w.sc, w.epoch)).then((r) => {
-      orbitsBusy = false;
-      if (r.ok && orbitsFor === w.key) ((phases = phasesFrom(r.bodies)), (places = placesFrom(r.bodies)), (motions = motionsFrom(r.bodies)), (motion = { at_s: w.at_s, periods: periodsFrom(r.bodies) }), (spins = axesFrom(r.bodies)), (motionSay = motionWord(r.bodies)));
-      pumpOrbits();
-    });
-  }
+  const orbitsFeed = new OrbitsFeed();
   $effect(() => {
     const s = session;
     const sc = scene;
@@ -1619,10 +1639,7 @@
     const at = seenSecond(ws);
     const epoch = epochSecond(ws);
     if (!s) return;
-    const key = `${sc.system}|${sc.fixture ? "f" : "k"}`;
-    if (key !== orbitsFor) ((orbitsFor = key), (phases = null), (places = null), (motions = null), (motion = null), (spins = null), (motionSay = null));
-    orbitsWant = { s, sc, at, at_s: Number(at - epoch), epoch, key };
-    pumpOrbits();
+    untrack(() => orbitsFeed.want(s, sc, at, epoch));
     shownSecond = at;
   });
   // Ships on the chart (TV5): every ship in the system shown at the date shown, from the kernel's ships_at, and each
@@ -1701,7 +1718,7 @@
     // campaign keeps a calendar of its own.
     s.calendar().then((r) => (ws.pack_calendar = r.ok && r.source === "campaign" ? (r.calendar ?? null) : sky !== null ? skyCalendar(sky) : r.ok ? (r.calendar ?? null) : null));
   });
-  const timed = $derived(withPhases(scene, phases, places, motions, motion, spins));
+  const timed = $derived(orbitsFeed.on(scene));
   // Names on the chart (NM6): a lens may label the chart by another name layer (designation, local); names only.
   let layerLabels = $state.raw<Map<string, string>>(new Map());
   $effect(() => {
@@ -1758,7 +1775,7 @@
   const campaignYr = $derived(ws.campaign_now_yr ?? ws.now_yr);
   // The campaign's clock travels to players (U11): its now, not whatever time the GM is viewing.
   $effect(() => {
-    if (share?.state.link) share.setClock(campaignYr, dateWords(ws.time!.now_s, clockCalendar, true));
+    if (share?.state.link) share.setClock(campaignYr, dateWords(ws.time!.now_s, clockCalendar, true), tableClock(ws.time!));
   });
   // The picture's clock (CLK1) follows the time in view however it was moved (a step, a bookmark, a save opened, a
   // campaign shifted to another system's present); play and the Play desk's clock set its rate.
@@ -1769,6 +1786,12 @@
   // The Play desk's clock (TM3a): the pack's calendar, as the ruler reads it; a step moves the campaign's now and the time
   // in view together, as stepping on the ruler does while it sits at now.
   const clockCalendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendarAt(ws.time!.epoch_s, ws.birth_s ?? null));
+  /** The other clock on the Play desk: the star's age at the campaign's now (above a system no star is in view). */
+  const clockAge = $derived.by(() => {
+    if (railScale !== "system" && railScale !== "world") return undefined;
+    const a = ageClock(campaignYr, starsOf(scene));
+    return `${a.words}, ${a.since}`;
+  });
   /**
    * Look at a typed date (the `date` command): read in the ruler's calendar, forwards or back, kept inside the place's
    * life so the chart always has something to draw. The campaign's now stays; "Make this now" on the ruler moves it.
@@ -2093,7 +2116,9 @@
       // The view naming its place (an id arriving for the same scale) refines this step rather than making a new one.
       const refined = was && was.scale === p.scale && was.system === p.system && !was.id && !!p.id;
       // A new level (Galaxy and Local stars, World and Ground share a place) is a step too (UF1b).
-      if (was && ((samePlace(was, p) && levelOfPlace(was) === levelOfPlace(p)) || refined)) history.replaceState(history.state, "", h);
+      // So is opening the Switchboard, so the browser's Back puts it away.
+      const opened = p.screen === "switchboard" && was?.screen !== "switchboard";
+      if (was && !opened && ((samePlace(was, p) && levelOfPlace(was) === levelOfPlace(p)) || refined)) history.replaceState(history.state, "", h);
       else {
         navAt++;
         navTop = navAt;
@@ -2141,7 +2166,8 @@
     fillNote = on;
     if (on) fillTimer = setTimeout(() => (fillNote = false), 3000);
     try {
-      if (on) void document.documentElement.requestFullscreen?.()?.catch(() => {});
+      // Pressed again before the browser had filled the screen, there was nothing yet to leave: leave it once it has.
+      if (on) void document.documentElement.requestFullscreen?.()?.then(() => (filled ? undefined : document.exitFullscreen()))?.catch(() => {});
       else if (document.fullscreenElement) void document.exitFullscreen?.()?.catch(() => {});
     } catch {
       /* a browser without full screen: the picture alone in the window is still the picture alone */
@@ -2164,10 +2190,17 @@
   const navBack = () => navAt > 0 && history.back();
   const navForward = () => navAt < navTop && history.forward();
   // The address bar's Back and Forward, and a pasted link, move through places.
-  function fromHash() {
+  // The browser tells one change twice (popstate, then hashchange), and by the second the address bar may have been
+  // rewritten from the place just gone to, which carries less than the link did: the second telling is let pass.
+  let hashTaken: string | null = null;
+  function fromHash(e: PopStateEvent | HashChangeEvent) {
+    const again = "newURL" in e && new URL(e.newURL).hash === hashTaken;
+    hashTaken = e.type === "popstate" ? location.hash : null;
+    if (again) return;
     const at = (history.state as { sseNav?: unknown } | null)?.sseNav;
     if (typeof at === "number") navAt = at;
     const p = parsePlaceHash(location.hash);
+    if (session && p?.screen !== "switchboard") leaveSwitchboard();
     // A link with a landing site always goes (a bookmarked landing fired while the Land screen is already open).
     if (p && session && !(place && samePlace(place, p) && (!p.screen || p.screen === ws.screen) && !p.site)) goPlace(p);
   }
@@ -2530,6 +2563,11 @@
       /* A browser that keeps nothing: the composer's download is the way. */
     }
   }
+  /** The Ship builder, on one of the campaign's own designs (OS1: what Orac's Accept opens). */
+  function openInYard(design: string) {
+    ws.yardAsk = { design, n: (ws.yardAsk?.n ?? 0) + 1 };
+    void drive("screen", { screen: "ship-builder" });
+  }
   // A2: Orac's targets go through the GM's own paths (the kernel's checks, the Physics screen's queue, the lens list).
   const oracHost = $derived.by((): OracHost | undefined => {
     const s = session;
@@ -2540,6 +2578,7 @@
     return {
       targets: () => [
         settingTarget(s, ws),
+        jobTarget(s, ws),
         physicsTarget(s, ws),
         chainTarget(s, ws),
         startsTarget(s, ws),
@@ -2563,11 +2602,12 @@
         editionTarget(atlasHost),
         noteSetTarget(atlasHost),
         kitTarget(atlasHost),
+        shipTarget(s, ws, { chart: () => scene, opened: openInYard }),
         // Orac's new-block issue goes out through the same Suggest an idea sheet as anyone's (FB3, Alex 16 Dec 2026).
         atomIssueTarget((d) => ((ideaDraft = { ...d, n: ideaDraft ? ideaDraft.n + 1 : 1 }), agentsDialog?.close(), openHelp("idea"))),
       ],
-      live: () => figureLookup(s),
-      catalogue: () => [...figureEntries(s), ...flowEntries(s, atoms), ...atomEntries(atoms), ...startEntries(chainStarts), ...lensEntries(lenses, fields()), ...lookEntries({ views: [...REGISTRY, ...PLAYER_STACK] as never, styles: styleHost.registry(), symbologies: symbols.registry() }), ...dataViewEntries(observeOf(s.stack().base)?.setup ?? null), ...ruleEntries(s), ...sifterEntries(s, STORY_STARTERS), ...blockEntries(s), ...sheetEntries(s), ...triggerEntries(s), ...placeEntries(places()), ...atlasEntries(atlasHost), ...handbookEntries()],
+      live: () => lookups(figureLookup(s), shipLookup(s)),
+      catalogue: () => [...figureEntries(s), ...shipEntries(s), ...flowEntries(s, atoms), ...atomEntries(atoms), ...startEntries(chainStarts), ...lensEntries(lenses, fields()), ...lookEntries({ views: [...REGISTRY, ...PLAYER_STACK] as never, styles: styleHost.registry(), symbologies: symbols.registry() }), ...dataViewEntries(observeOf(s.stack().base)?.setup ?? null), ...ruleEntries(s), ...sifterEntries(s, STORY_STARTERS), ...blockEntries(s), ...sheetEntries(s), ...triggerEntries(s), ...placeEntries(places()), ...atlasEntries(atlasHost), ...handbookEntries()],
       here: () => [agentContext, ws.bench ? `Flow on the bench: ${ws.bench.flow}${ws.bench.node ? `, node ${ws.bench.node}` : ""}` : "", `Lens in use: ${lens.label}`].filter(Boolean).join("\n"),
     };
   });
@@ -2627,7 +2667,7 @@
   async function whatIf(action: "open" | "keep" | "drop") {
     if (!session) return;
     whatNote = null;
-    if (action === "open") whatNote = await openWhatIf(session, ws, `What if, from ${formatYears(ws.now_yr)}`);
+    if (action === "open") whatNote = await openWhatIf(session, ws, `What if, from ${ageWords(ws.now_yr, starsOf(scene))}`);
     else if (action === "drop") await dropWhatIf(session, ws);
     else {
       const n = ws.branch?.edits.length ?? 0;
@@ -2849,9 +2889,9 @@
       showConstruct(constructPlaceAt(w, a.a_au!, a.angle_deg ?? 0));
     });
   });
-  function constructAdded(address: string, words: string) {
+  function constructAdded(address: string, words: string, secret = false) {
     constructDialog?.close();
-    const note = `Put ${words}. Ships and stations lists it; fly it from Voyage.`;
+    const note = `Put ${words}.${secret ? " Only you know of it." : ""} Ships and stations lists it; fly it from Voyage.`;
     clipNote = note;
     // Read, then gone: it lies on the picture of what was just put there.
     setTimeout(() => clipNote === note && (clipNote = null), 15_000);
@@ -2929,12 +2969,22 @@
   const moreKey = (id: string) => keyWords(actionById(id)!.key!);
   /** FC4: a camera action from the object menu, in the system's 3D view: a flat chart turns to 3D first (suggest, never
    * refuse), and the ask waits for the view to be there to take it. */
+  /** See a craft where it is (UR8): beside its world in True, or in the air it floats in. */
+  async function seeCraft(construct: string) {
+    const air = shipsFeed.now?.ships.find((x) => x.construct === construct && x.aloft && x.with);
+    if (!air) return void drive("camera", { address: construct, move: "frame" });
+    ws.airAsk = { id: construct, body: air.with! };
+    ws.select(air.with!);
+    await drive("screen", { screen: "surface" });
+  }
   async function cameraAction(address: string, move: "frame" | "orbit" | "look-at" | "look-from") {
     let opened = false;
     // A world's In space is the same view at the world's scale: the camera moves there without leaving it.
     if ((railScale !== "system" && railScale !== "world") || ws.screen !== "system") ((railScale = "system"), (ws.screen = "system"), (opened = true));
     const v = ws.view ?? DEFAULT_VIEW;
-    if (v.style !== "3d" && v.style !== "true") (setView({ ...v, style: "3d", seen: v.seen === "above" ? "tilted" : v.seen }), (opened = true));
+    // A craft in orbit is drawn beside its world in True alone (UR8).
+    if (v.style !== "true" && besideable(shipsFeed.now, address)) (setView({ ...v, style: "true", seen: v.seen === "above" ? "tilted" : v.seen }), (opened = true));
+    else if (v.style !== "3d" && v.style !== "true") (setView({ ...v, style: "3d", seen: v.seen === "above" ? "tilted" : v.seen }), (opened = true));
     if (opened) for (let i = 0; i < 4; i++) await tick();
     ws.select(address);
     ws.frameAsk = { id: address, ...(move === "frame" ? {} : { move }), n: ++frameAsks };
@@ -2968,6 +3018,7 @@
       zoomable: !!ws.zoom,
       scale: railScale as SeatState["scale"],
       filled,
+      switchboard: ws.screen === "switchboard",
       canFill,
       clipArmed,
       publishing: publishSheet.open,
@@ -3036,7 +3087,8 @@
       if (!share?.travel()) return "no travelogue on air is waiting for Play";
       share.play();
     },
-    desk: chooseDesk,
+    desk: (d) => (chooseDesk(d), leaveSwitchboard()),
+    leaveSwitchboard,
     depth: (d) => chooseDepth(d ?? DEPTHS[(DEPTHS.findIndex((x) => x.value === depth) + 1) % DEPTHS.length]!.value),
     lens: (id) => {
       if (id !== undefined) return chooseLens(id);
@@ -3087,14 +3139,12 @@
     go,
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
     takePostcard: (then = "wall") => {
-      // makePostcard fixes the new bookmark's date to now, as for any bookmark made a postcard.
-      const b = markHere();
+      const b = postcardHere();
       ws.bookmarks = addCard(ws.bookmarks ?? [], b);
       if (then === "stay") {
         // The camera bar's shutter (CB1): the card is kept with its date fixed and the view stays in front; the bar
         // says it was kept, and why its front cannot be drawn where that is so (the card keeps the view all the same).
         takenNote = postcardBlocker(b);
-        fixItsDate(b);
         return;
       }
       const why = makePostcard(b);
@@ -3174,7 +3224,7 @@
 
   /** The context every view is mounted with (and a postcard's still is drawn with). */
   function viewContext(params: Record<string, Json> = {}): ViewContext {
-    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goBeside: (c) => void seeCraft(c), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), toEdit: () => void drive("desk", { desk: "build" }), startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(oracHost ? { askOrac: (r: string) => void drive("agents", { orac: r }) } : {}), openHelp: (page) => void drive("help", { page }), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
   }
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
     const h = m.module.mount(node, viewContext(m.params), shown);
@@ -3256,8 +3306,8 @@
 
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
-{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={journeyEndOf(j)} goes={journeyDest} named={() => namedBeside(j.system)} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
-{#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} onclose={() => (riding = null)} />{/if}
+{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={journeyEndOf(j)} goes={journeyDest} named={() => namedBeside(j.system)} changes={ws.revision} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
+{#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} nameOf={(id) => shipsFeed.heldName(id)} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
@@ -3304,7 +3354,7 @@
       depths={!!ws.frame?.depths}
     />
     <!-- The system's subtitle belongs to the system; above it the line itself says where. -->
-    {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {formatYears(ws.now_yr)}">{scene.subtitle} · {formatYears(ws.now_yr)}</div>{/if}
+    {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {ageWords(ws.now_yr, starsOf(scene))}">{scene.subtitle} · {ageWords(ws.now_yr, starsOf(scene))}</div>{/if}
     <!-- What (2.3): the desk. Explore looks, Build changes, Run is the table. -->
     <Segmented label="Desk" value={desk} options={DESKS} onchange={(d) => void drive("desk", { desk: d })} slide />
     {#if share && desk === "run"}<OnAir {share} onswitchboard={() => void drive("screen", { screen: "switchboard" })} bar />{/if}
@@ -3419,7 +3469,7 @@
         {#key ws.screen}<div class="ruler-view">{#if mountFor("ruler")}<div class="fill" use:view={mountFor("ruler")!}></div>{/if}</div>{/key}
       {:else}
         <!-- The Play desk's clock in the ruler's place (three desks design 7.3): the campaign's now in human time. Above the system nothing moves in human time, so it shows the date only. -->
-        <div class="ruler-view"><CampaignClock campaignNow={ws.time!.now_s} calendar={clockCalendar} moving={railScale === "system" || railScale === "world"} onstep={stepCampaign} onrate={(r) => ws.setRate?.(r)} viewing={ws.time!.view_s} onlook={(s) => void drive("plan_ahead", { seconds: Number(s - ws.time!.now_s) })} /></div>
+        <div class="ruler-view"><CampaignClock age={clockAge} campaignNow={ws.time!.now_s} calendar={clockCalendar} moving={railScale === "system" || railScale === "world"} onstep={stepCampaign} onrate={(r) => ws.setRate?.(r)} viewing={ws.time!.view_s} onlook={(s) => void drive("plan_ahead", { seconds: Number(s - ws.time!.now_s) })} /></div>
       {/if}
       <!-- What if and Look ahead live on the ruler (2.7): both are about time. Light and Sound sit with them, as modifiers of any instrument. On Play only Sound stays, beside the clock; a what-if left open elsewhere still shows, so it can be kept or thrown away. -->
       <div class="ruler-side" aria-label="Time tools" role="group">
@@ -3438,7 +3488,7 @@
           {/if}
           {#if whatNote}<span class="note" role="status" title={whatNote}>{whatNote}</span>{/if}
         </span>{/if}
-        {#if motionSay}<span class="motion-say" data-motion={motionSay.word} title={motionSay.text}>{motionSay.word === "measured" ? "As measured" : motionSay.word === "plausible" ? "Plausible" : "Partly measured"}</span>{/if}
+        {#if orbitsFeed.say}{@const motionSay = orbitsFeed.say}<span class="motion-say" data-motion={motionSay.word} title={motionSay.text}>{motionSay.word === "measured" ? "As measured" : motionSay.word === "plausible" ? "Plausible" : "Partly measured"}</span>{/if}
         <span class="strip">
           {#if partShows("light", desk) && lightColours}<LightLegend lens={markLens} lights={lit.lights} missing={lit.missing} names={lightNames} />{/if}
           <SoundControl scene={soundScene} deviceTier={status.tier} seed={base.universe.seed} key="sound.gm" />
@@ -3490,6 +3540,7 @@
   {/if}
 </div>
 
+<SiteUpdate keep={keepNow} file={saveFile} />
 {#if pageProblem}
   <div class="page-problem" role="alert" data-page-problem>
     <span>Something went wrong: {pageProblem}</span><ReportThis error={pageProblem} />
@@ -3511,7 +3562,7 @@
 <dialog bind:this={compareDialog} class="help seats-dialog" aria-label="Compare">
   <h2>Control and changed</h2>
   {#if ws.branch}
-    <p class="hint">The main line against <b>{ws.branch.label}</b>, at {formatYears(ws.now_yr)}. Set: changed on the branch. Follows: derived from what was set.</p>
+    <p class="hint">The main line against <b>{ws.branch.label}</b>, at {ageWords(ws.now_yr, starsOf(scene))}. Set: changed on the branch. Follows: derived from what was set.</p>
     {#if differences.length}
       <table class="diff">
         <thead><tr><th scope="col">Body</th><th scope="col">Value</th><th scope="col">Main line</th><th scope="col">What if</th><th scope="col"></th></tr></thead>
@@ -3653,7 +3704,7 @@
 <dialog bind:this={clipDialog} class="help seats-dialog" aria-labelledby="paste-title" data-paste onclose={() => !clipDialog?.open && (pasted = null)}>
   {#if pasted}
     <h2 id="paste-title">Paste {pasted.words}</h2>
-    <p>{pasted.placed.length === 1 ? "It" : `The ${pasted.placed.length} bodies`} would join {scene.title}, orbiting <b>{pasted.hostLabel}</b>{pasted.a_au !== undefined ? ` at ${Number(pasted.a_au.toPrecision(3))} AU, as copied` : ""}, at {formatYears(ws.now_yr)} on the ruler.</p>
+    <p>{pasted.placed.length === 1 ? "It" : `The ${pasted.placed.length} bodies`} would join {scene.title}, orbiting <b>{pasted.hostLabel}</b>{pasted.a_au !== undefined ? ` at ${Number(pasted.a_au.toPrecision(3))} AU, as copied` : ""}, at {ageWords(ws.now_yr, starsOf(scene))}.</p>
     {#if pasted.clip.source.site !== "sse4" || pasted.clip.source.creditChain.length}<p class="hint">From {pasted.clip.source.site}{pasted.clip.source.creditChain.length ? `, made by ${pasted.clip.source.creditChain.join(", then ")}` : ""}.</p>{/if}
     {#if pasted.missing.length}
       <p data-paste-missing>It was made with {pasted.missing.map((m) => (m.have ? `${m.id} ${m.version} (this campaign has ${m.have})` : `${m.id} ${m.version}`)).join(", ")}, not stacked here as made. Values {pasted.missing.length === 1 ? "that pack sets" : "those packs set"} would be stamped IMPOSSIBLE until {pasted.missing.length === 1 ? "it is" : "they are"} stacked.</p>
@@ -3669,7 +3720,7 @@
 </dialog>
 
 <dialog bind:this={help} class="help" aria-labelledby="help-title" onclose={() => ((newsDot = unseenNews()), (reportsDot = moved(loadReports()).length > 0), (reportError = null))}>
-  <HelpDoor bind:page={helpPage} context={reportContext} draft={ideaDraft} onstart={() => (help?.close(), void drive("start_sheet"))} onask={() => (help?.close(), void drive("agents"))} onsol={() => (help?.close(), void drive("sol"))} />
+  <HelpDoor bind:page={helpPage} context={reportContext} draft={ideaDraft} onstart={() => (help?.close(), void drive("start_sheet"))} onask={() => (help?.close(), void drive("agents"))} onsol={() => (help?.close(), void drive("sol"))} onyard={() => (help?.close(), void drive("screen", { screen: "ship-builder" }))} />
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 
@@ -3737,7 +3788,8 @@
   }
   .app {
     display: grid;
-    grid-template-rows: 64px minmax(0, 1fr) 96px 28px;
+    /* The time tools may need two lines: the ruler grows for them, so they never cover the status line below. */
+    grid-template-rows: 64px minmax(0, 1fr) minmax(96px, auto) 28px;
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
@@ -3771,6 +3823,7 @@
   .app[data-filled] > .area-ruler,
   .app[data-filled] > .status,
   .app[data-filled] :global([data-chart-overlay]),
+  .app[data-filled] :global([data-words-line]),
   .app[data-filled] :global(.area-card) {
     display: none;
   }

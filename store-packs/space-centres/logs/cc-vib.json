@@ -1,0 +1,23 @@
+{
+ "construct": "cc-vib",
+ "name": "Vertical Integration Building",
+ "about": "Where Titan III and Titan IV were stacked, for a rail ride of kilometres to pads 40 and 41.",
+ "gcat": "cc-vib",
+ "pieces": [
+  {
+   "from_s": -1122940800,
+   "to_s": 205027200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.4916,
+    "lon_deg": -80.5794
+   },
+   "mark": "recorded",
+   "src": "wiki-vib",
+   "writer": "pack",
+   "why": "240 ft tall; the days it opened and came down are known only to the year, and its width is ours"
+  }
+ ],
+ "events": []
+}

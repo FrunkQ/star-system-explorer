@@ -39,6 +39,7 @@ DON15 = "D'Onghia, E. 2015, ApJL 808, L8: disk-stability constraints on the numb
 FUJ11 = "Fujii, M. S., Baba, J., Saitoh, T. R., Makino, J., Kokubo, E. and Wada, K. 2011, ApJ 730, 109: the dynamics of spiral arms in pure stellar disks; arms grow to a height set by Q and heat the disc at a rate that goes as their height squared. doi:10.1088/0004-637X/730/2/109"
 RF13 = "Romeo, A. B. and Falstad, N. 2013, MNRAS 433, 1389: a simple and accurate approximation for the Q stability parameter in multicomponent and realistically thick discs. doi:10.1093/mnras/stt809"
 BER10 = "Bershady, M. A. et al. 2010, ApJ 716, 234: the DiskMass Survey II; σ_z² = k π G Σ h with k = 1.5 for an exponential disc, and σ_z/σ_R = 0.6. doi:10.1088/0004-637X/716/1/234"
+MAR01 = "Martin, C. L. and Kennicutt, R. C. 2001, ApJ 555, 301: star formation thresholds in galactic disks; star formation drops sharply where the gas is too thin to gather. doi:10.1086/321452"
 LER08 = "Leroy, A. K. et al. 2008, AJ 136, 2782: the star formation efficiency in nearby galaxies; cold gas moves at about 11 km/s. doi:10.1088/0004-6256/136/6/2782"
 MAC99 = "Mac Low, M.-M. 1999, ApJ 524, 169: the energy dissipation rate of supersonic, magnetohydrodynamic turbulence in molecular clouds; turbulence dies in about a crossing time. doi:10.1086/307784"
 SC84 = "Sellwood, J. A. and Carlberg, R. G. 1984, ApJ 282, 61: spiral instabilities provoked by accretion and star formation; arms heat a disc and fade unless something cools it. doi:10.1086/162176"
@@ -57,8 +58,21 @@ BUL01 = "Bullock, J. S. et al. 2001, ApJ 555, 240: a universal angular momentum 
 MMW98 = "Mo, H. J., Mao, S. and White, S. D. M. 1998, MNRAS 295, 319: the formation of galactic discs; an exponential disc in a flat rotation curve holds J = 2 M V R_d. doi:10.1046/j.1365-8711.1998.01227.x"
 DG16 = "Díaz-García, S., Salo, H., Laurikainen, E. and Herrera-Endoqui, M. 2016, A&A 587, A160: characterization of galactic bars from 3.6 μm S4G imaging; mean bar length over disc scale length by galaxy type, about 600 bars. doi:10.1051/0004-6361/201526161"
 
+OH15 = "Oh, S. H., Kim, W.-T. and Lee, H. M. 2015, ApJ 807, 73: physical properties of tidal features of interacting disk galaxies, three-dimensional self-consistent models; two-armed spirals of peak strength 0.82 S^1.1, S the push of the pass at seven scale lengths. doi:10.1088/0004-637X/807/1/73"
+OH08 = "Oh, S. H., Kim, W.-T., Lee, H. M. and Kim, J. 2008, ApJ 683, 94: physical properties of tidal features in interacting disk galaxies. doi:10.1086/588184"
 LT76 = "Lynds, R. and Toomre, A. 1976, ApJ 209, 382: on the interpretation of ring galaxies, the binary ring system II Hz 4; a companion falling straight through a disc pulls its stars in for a moment, and their rebound is a ring that runs outwards. doi:10.1086/154730"
 ST10 = "Struck, C. 2010, MNRAS 403, 1516: applying the analytic theory of colliding ring galaxies; the impulse and epicyclic approximations. doi:10.1111/j.1365-2966.2009.16224.x"
+
+STE17 = "Stevens, A. R. H. et al. 2017, MNRAS 467, 2066: how to get cool in the heat, comparing analytic models of hot, cold and cooling gas in haloes and galaxies with EAGLE; gas that cools starts out turning as the hot gas does and loses about 60% of it on the way. doi:10.1093/mnras/stx243"
+DEF17 = "DeFelippis, D., Genel, S., Bryan, G. L. and Fall, S. M. 2017, ApJ 841, 16: the impact of galactic winds on the angular momentum of disk galaxies in the Illustris simulation; gas loses about 0.4 dex between the halo and the galaxy and gains about 0.2 dex in the wind fountain. doi:10.3847/1538-4357/aa6dfc"
+HOD16 = "Hodges-Kluck, E. J., Miller, M. J. and Bregman, J. N. 2016, ApJ 822, 21: the rotation of the hot gas around the Milky Way; it goes round at 183 ± 41 km/s where the disc goes at 240. doi:10.3847/0004-637X/822/1/21"
+PEZ16 = "Pezzulli, G. and Fraternali, F. 2016, MNRAS 455, 2308: accretion, radial flows and abundance gradients in spiral galaxies; gas that lands turning slower than the disc drives gas inwards. doi:10.1093/mnras/stv2397"
+ORE26 = "Oren, Y. et al. 2026, ApJ 999, 259: the cosmic baryon cycle in IllustrisTNG, flows of mass, energy, and metals; gas flowing into a galaxy holds 1.5 to 3 times the metals of the halo's gas as a whole. doi:10.3847/1538-4357/ae41bc"
+JIA15 = "Jiang, L., Cole, S., Sawala, T. and Frenk, C. S. 2015, MNRAS 448, 1674: orbital parameters of infalling satellite haloes in the hierarchical ΛCDM model; the radial share of the speed goes as exp(B x) − 1 and the speed as a Voigt profile, table 2. doi:10.1093/mnras/stv053"
+KEN98 = "Kennicutt, R. C. 1998, ApJ 498, 541: the global Schmidt law in star-forming galaxies; stars form as gas density to the power 1.4 ± 0.15. doi:10.1086/305588"
+BT08 = "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, 2nd edition, Princeton University Press: section 2.3, the pull and the escape speed of simple haloes. doi:10.1515/9781400828722"
+ELN82 = "Efstathiou, G., Lake, G. and Negroponte, J. 1982, MNRAS 199, 1069: the stability and masses of disc galaxies; a disc grows a bar where V / √(G M / R_d) is under about 1.1. doi:10.1093/mnras/199.4.1069"
+FRE70 = "Freeman, K. C. 1970, ApJ 160, 811: on the disks of spiral and S0 galaxies; the speed round an exponential disc of its own pull. doi:10.1086/150474"
 
 
 def inp(p, l):
@@ -531,6 +545,88 @@ atoms.append({
    {"h": 1.0, "K": 0.800637432081548, "tolerance": 1e-09},
    {"h": 10.0, "K": 0.4505371492755897, "tolerance": 1e-09}]}})
 
+# How a passing companion stirs a disc into arms (GE3b).
+def pass_impulse(m, M, d, v, h, c, ed=7.0, G=G_N):
+    rim = ed * h
+    x_ = max(d, rim)
+    return ((1 + c) / 2) ** 2 * m / M * (rim / x_) ** 2 * math.sqrt(G * M / rim) / v
+
+
+ex = []
+for (m_, M_, d_, v_, h_, c_) in [(1.39e11, 3.16e11, 25.0, 480.0, 3.4, 1.0), (7.0e10, 3.16e11, 45.0, 338.0, 3.4, 1.0), (4.0e10, 1.0e11, 11.0, 250.0, 3.2, 0.5), (1.5e11, 4.0e11, 30.0, 400.0, 6.8, -0.8)]:
+    x = dict(m=m_ * MSUN, M=M_ * MSUN, d=d_ * KPC, v=v_ * 1e3, h=h_ * KPC, c=c_)
+    ex.append(dict(x, ed=7.0, S=pass_impulse(**x)))
+atoms.append(atom(
+    "sse.galaxy.pass_impulse",
+    [("galaxy.satellite_held_mass", "m"), ("galaxy.disc_reach_mass", "M"), ("galaxy.nearest_distance", "d"), ("galaxy.passing_speed", "v"),
+     ("galaxy.disc_scale_length", "h"), ("galaxy.pass_alignment", "c")],
+    [("galaxy.pass_impulse", "S")],
+    [par("disc_edge", "ed", 7.0, [5.0, 9.0], "where the disc's edge is taken to be, in scale lengths (Oh et al. 2015)")],
+    [OH15, OH08],
+    "S = ((1 + cos i)/2)² (m/M) (R/d)³ (ΔT/T), R = 7 h, ΔT = d/v, T = √(R³/GM), d at least R",
+    "How hard a passing galaxy pulls a disc's edge along",
+    "rim = ed * h\nx = max(d, rim)\nw = (1 + c) / 2\nS = w * w * m / M * (rim / x) ^ 2 * sqrt(G * M / rim) / v",
+    {"m": {"kind": "galaxy.satellite_held_mass", "unit": "kg", "name": "companion's mass as it passes"},
+     "M": {"kind": "galaxy.disc_reach_mass", "unit": "kg", "name": "galaxy's mass inside its disc's edge, dark matter and all"},
+     "d": {"kind": "galaxy.nearest_distance", "unit": "m", "name": "distance between the two at their closest"},
+     "v": {"kind": "galaxy.passing_speed", "unit": "m s-1", "name": "companion's speed at its closest"},
+     "h": {"kind": "galaxy.disc_scale_length", "unit": "m", "name": "distance over which the disc's stars thin out by e"},
+     "c": {"kind": "galaxy.pass_alignment", "unit": "1", "name": "1 when the companion goes round the way the disc turns, 0 over its poles, -1 against it"},
+     "ed": {"kind": "model.disc_edge", "unit": "1", "name": "disc's edge in scale lengths"},
+     "G": {"kind": "constant.G", "unit": "m3 kg-1 s-2", "name": "gravitational constant"}},
+    {"S": {"kind": "galaxy.pass_impulse", "unit": "1", "name": "push the pass gives a star at the disc's edge, over the star's own motion"}},
+    {"text": "Oh, Kim and Lee 2015, ApJ 807, 73", "doi": "10.1088/0004-637X/807/1/73", "where": "equation 6, the strength S of a tidal encounter"},
+    "A galaxy that goes by pulls hardest on the near edge of a disc. A heavy one, a near one or a slow one pulls more. It matters which way it goes: one that travels the way the disc turns keeps the same stars company and draws them along, while one going the other way rushes past them and hardly leaves a trace.",
+    "The tidal pull at the disc's edge over the galaxy's own there, times how long the pass lasts over how long a star takes to go round by one radian. The squared cosine is the share of a quadrupole pull, on an orbit tilted by i, that turns with the disc and has two arms (the Wigner function d²₂₂). A body closer than the edge is counted at the edge.",
+    ex, constants={"G": "sheet/G"}))
+
+
+def pass_arms(S, t, Om, ka, ks=4.38, ps=1.1, pw=3.5, np=2.9, nf=3.2, tp=0.315, w=0.75):
+    k_ = Om * max(t, 0.0) / (2 * math.pi) / np
+    g_ = k_ if k_ < 1 else math.exp((1 - k_) * np / nf)
+    return math.tanh(pw * ks * S ** ps * g_), tp * max(k_, 1.0) ** -w, Om - ka / 2
+
+
+ex = []
+for (S_, t_, om_) in [(0.248, 0.45, 39.0), (0.065, 0.45, 39.0), (0.065, 0.2, 39.0), (0.12, 1.5, 39.0), (0.02, 1.0, 25.0)]:
+    x = dict(S=S_, t=t_ * GYR, Om=om_ * 1e3 / KPC, ka=1.4 * om_ * 1e3 / KPC)
+    A_, tan_, w_ = pass_arms(**x)
+    ex.append(dict(x, ks=4.38, ps=1.1, pw=3.5, np=2.9, nf=3.2, tp=0.315, w=0.75, A=A_, p=tan_, W=w_))
+atoms.append(atom(
+    "sse.galaxy.pass_arms",
+    [("galaxy.pass_impulse", "S"), ("galaxy.time_since_pass", "t"), ("galaxy.orbit_rate", "Om"), ("galaxy.epicycle_rate", "ka")],
+    [("galaxy.arm_contrast", "A"), ("galaxy.arm_pitch_tangent", "p"), ("galaxy.arm_pattern_rate", "W")],
+    [par("answer", "ks", 4.38, [3.5, 5.5], "how strongly the stars bunch for a pass of strength 1: the arms' pull 0.82 S^1.1 (Oh et al. 2015) over 0.187, the disc's own share of the pull 2.2 scale lengths out in their galaxy"),
+     par("answer_power", "ps", 1.1, [1.0, 1.2], "power of S the arms' strength goes by (Oh et al. 2015)"),
+     par("gas_response", "pw", 3.5, [3.0, 4.0], "the power by which the gas's arm contrast exceeds the stars' (Meidt et al. 2021: 3 to 4), as in sse.galaxy.arm_contrast"),
+     par("turns_to_peak", "np", 2.9, [1.9, 3.8], "turns of the disc from the pass to the strongest arms (Oh et al. 2015: 0.3 to 0.6 billion years in a disc that turns in 0.157)"),
+     par("turns_to_fade", "nf", 3.2, [2.5, 4.0], "turns over which the arms then fall by e (Oh et al. 2015: 0.5 billion years)"),
+     par("pitch_at_peak", "tp", 0.315, [0.27, 0.36], "tangent of the arms' pitch at their strongest (Oh et al. 2015: 15 to 20 degrees)"),
+     par("winding", "w", 0.75, [0.6, 1.0], "power of time by which the arms wind up after that (Oh et al. 2015: 0.75; 1 with no pull of their own)")],
+    [OH15, MEI21],
+    "s = 4.38 S^1.1 × (n/2.9 up to the peak, then e^−(n − 2.9)/3.2), n = Ω t / 2π; A = tanh(3.5 s); tan i = 0.315 (n/2.9)^−0.75 after the peak; they turn at Ω − κ/2",
+    "The two arms a passing galaxy raises",
+    "k = Om * max(t, 0) / (2 * pi) / np\ng = if k < 1 then k else exp((1 - k) * np / nf)\nA = tanh(pw * ks * S ^ ps * g)\np = tp * max(k, 1) ^ (0 - w)\nW = Om - ka / 2",
+    {"S": {"kind": "galaxy.pass_impulse", "unit": "1", "name": "push the pass gave a star at the disc's edge, over the star's own motion"},
+     "t": {"kind": "galaxy.time_since_pass", "unit": "s", "name": "time since the closest moment"},
+     "Om": {"kind": "galaxy.orbit_rate", "unit": "s-1", "name": "how fast the disc turns where its arms are read"},
+     "ka": {"kind": "galaxy.epicycle_rate", "unit": "s-1", "name": "how fast a star swings in and out about its orbit there"},
+     "ks": {"kind": "model.answer", "unit": "1", "name": "how strongly the stars bunch"},
+     "ps": {"kind": "model.answer_power", "unit": "1", "name": "power of the pass's strength"},
+     "pw": {"kind": "model.gas_response", "unit": "1", "name": "power by which gas answers the stars' arms"},
+     "np": {"kind": "model.turns_to_peak", "unit": "1", "name": "turns to the strongest arms"},
+     "nf": {"kind": "model.turns_to_fade", "unit": "1", "name": "turns to fade by e"},
+     "tp": {"kind": "model.pitch_at_peak", "unit": "1", "name": "tangent of the pitch at the peak"},
+     "w": {"kind": "model.winding", "unit": "1", "name": "power by which they wind up"}},
+    {"A": {"kind": "galaxy.arm_contrast", "unit": "1", "name": "arm contrast in gas and new stars: 0 is a smooth disc, 1 has nothing between the arms"},
+     "p": {"kind": "galaxy.arm_pitch_tangent", "unit": "1", "name": "tangent of the arms' pitch angle"},
+     "W": {"kind": "galaxy.arm_pattern_rate", "unit": "s-1", "name": "how fast the two arms turn as a shape"}},
+    {"text": "Oh, Kim and Lee 2015, ApJ 807, 73; Meidt et al. 2021, ApJ 913, 113", "doi": "10.1088/0004-637X/807/1/73", "where": "section 3.3: peak arm strength against S, its growth and fading, and the pitch angle's; the gas's contrast against the stars'"},
+    "Many of the grandest two-armed spirals, the Whirlpool among them, have a companion close by. Its pull drew the disc out on two sides, and the disc's turning wound the two sides into arms. They are strongest after about three turns, wind tighter and tighter, and are mostly gone after ten. The arms are a crowding that the stars pass through, so they go round more slowly than the stars do.",
+    "Fits to N-body discs passed by a companion in the disc's own plane. Their arm strength F is the arms' pull over the galaxy's; over the disc's own share of that pull (2πGΣR/V² = 0.187 at 2.2 scale lengths in their galaxy) it is the stars' relative bunching s, which agrees with their own measured 1.22 + 0.70 log P. Gas and new stars answer by a power of 3.5. They turn at Ω − κ/2, the rate of a two-armed kinematic wave (section 3.4). Times are counted in turns of the disc, so that they carry over to other galaxies.",
+    ex))
+
+
 # 13. to 18. How a torn satellite's stars spread (GH4b).
 def scale(m_, M_):
     return min(1.0, (m_ / M_) ** (1 / 3))
@@ -764,8 +860,260 @@ atoms.append(atom(
     "An exponential disc of scale length R_d in a flat rotation curve holds J = 2 M V R_d. It leaves out how the curve dips inwards and how the disc's own pull lifts it.",
     ex))
 
+def headlong(x, B):
+    return (math.expm1(B * x) / B - x) / (math.expm1(B) / B - 1)
+
+ex = [dict(x=x, B=B, u=headlong(x, B)) for x, B in [(0.5, 0.049), (0.8, 1.044), (0.95, 2.878), (1.0, 2.878)]]
+atoms.append(atom(
+    "sse.galaxy.infall_headlong_share",
+    [("galaxy.infall_headlong", "x"), ("galaxy.infall_headlong_lean", "B")],
+    [("galaxy.share_below", "u")],
+    [],
+    [JIA15],
+    "P(x) ∝ exp(B x) − 1; share below x = ((e^(Bx) − 1)/B − x) / ((e^B − 1)/B − 1)",
+    "How head-on companions fall in",
+    "u = (expm1(B * x) / B - x) / (expm1(B) / B - 1)",
+    {"x": {"kind": "galaxy.infall_headlong", "unit": "1", "name": "part of the speed that points straight at the middle, over all of it"},
+     "B": {"kind": "galaxy.infall_headlong_lean", "unit": "1", "name": "how strongly the falls lean to head-on: heavier companions more"}},
+    {"u": {"kind": "galaxy.share_below", "unit": "1", "name": "share of companions that come in less head-on than this", "valid": [0.0, 1.0]}},
+    {"text": "Jiang, Cole, Sawala and Frenk 2015, MNRAS 448, 1674", "doi": "10.1093/mnras/stv053", "where": "equation 12, added up from 0 to x"},
+    "Small galaxies fall into big ones along the threads of the cosmic web, so most come in nearly head-on. Few arrive on a round path. The heavier the newcomer, the straighter it falls.",
+    "Fitted to a large simulation of dark matter. Turned round, it draws one companion's orbit: pick a share between 0 and 1 and find the x below which that share lies.",
+    ex))
+
+def fast(v, mu, F, eta):
+    y = v - mu
+    return 0.5 + eta * math.atan2(y, F / 2) / math.pi + (1 - eta) * 0.5 * (1 - math.erfc(2 * math.sqrt(math.log(2)) * y / F))
+
+ex = [dict(v=v, mu=mu, F=F, eta=e, u=fast(v, mu, F, e)) for v, mu, F, e in [(1.22, 1.22, 0.318, 0.74), (1.0, 1.181, 0.292, 0.74), (1.6, 1.1, 0.293, 0.55)]]
+atoms.append(atom(
+    "sse.galaxy.infall_speed_share",
+    [("galaxy.infall_speed", "v"), ("galaxy.infall_speed_middle", "mu"), ("galaxy.infall_speed_width", "F"), ("galaxy.infall_speed_wings", "eta")],
+    [("galaxy.share_below", "u")],
+    [],
+    [JIA15],
+    "share below v = ½ + η atan(2(v − μ)/F)/π + (1 − η) ½ erf(2√ln2 (v − μ)/F)",
+    "How fast companions fall in",
+    "y = v - mu\nu = 1/2 + eta * atan2(y, F / 2) / pi + (1 - eta) / 2 * (1 - erfc(2 * sqrt(ln(2)) * y / F))",
+    {"v": {"kind": "galaxy.infall_speed", "unit": "1", "name": "speed at the halo's edge over the speed of a circular orbit there"},
+     "mu": {"kind": "galaxy.infall_speed_middle", "unit": "1", "name": "the middle speed, in the same measure"},
+     "F": {"kind": "galaxy.infall_speed_width", "unit": "1", "name": "full width of the spread of speeds at half its height"},
+     "eta": {"kind": "galaxy.infall_speed_wings", "unit": "1", "name": "share of the spread that is long wings rather than a round hump", "valid": [0.0, 1.0]}},
+    {"u": {"kind": "galaxy.share_below", "unit": "1", "name": "share of companions that come in slower than this", "valid": [0.0, 1.0]}},
+    {"text": "Jiang, Cole, Sawala and Frenk 2015, MNRAS 448, 1674", "doi": "10.1093/mnras/stv053", "where": "the total speed's Voigt profile, table 2, added up to v"},
+    "A small galaxy has been falling for billions of years by the time it reaches a big one, so it arrives a little faster than a circular orbit. Most come in within a third of that speed of each other, with a few stragglers and a few sprinters.",
+    "A Voigt profile as the usual mix of a Lorentzian and a Gaussian of one width (the block sse.gas.voigt_width finds both numbers), added up from below. Draws outside half to twice the circular speed are left out.",
+    ex))
+
+def lands(j, J):
+    x = 2 * j / J
+    return 1 - (1 + x) * math.exp(-x)
+
+ex = [dict(j=j, J=J, u=lands(j, J)) for j, J in [(1.0e25, 5.0e25), (5.0e25, 5.0e25), (2.0e26, 5.0e25)]]
+atoms.append(atom(
+    "sse.galaxy.landed_share",
+    [("galaxy.turning_per_mass", "j"), ("galaxy.mean_turning_per_mass", "J")],
+    [("galaxy.share_below", "u")],
+    [],
+    [MMW98, FRE70],
+    "share turning less than j = 1 − (1 + 2j/J) e^(−2j/J)",
+    "Where gas that falls into a disc comes to rest",
+    "x = 2 * j / J\nu = 1 - (1 + x) * exp(-x)",
+    {"j": {"kind": "galaxy.turning_per_mass", "unit": "m2 s-1", "name": "how much each kilogram turns about the middle: its distance times its speed"},
+     "J": {"kind": "galaxy.mean_turning_per_mass", "unit": "m2 s-1", "name": "the same for the gas as a whole"}},
+    {"u": {"kind": "galaxy.share_below", "unit": "1", "name": "share of the gas that turns less than this, and so rests further in", "valid": [0.0, 1.0]}},
+    {"text": "Mo, Mao and White 1998, MNRAS 295, 319", "doi": "10.1046/j.1365-8711.1998.01227.x", "where": "section 2.2: an exponential disc where every orbit has one speed"},
+    "Falling gas keeps its turning, and turning is what holds it up. A parcel that turns a little sinks close to the middle before its circling stops it; one that turns a lot stays far out. That is how one cloud of gas becomes a wide, thin disc.",
+    "In a flat rotation curve an exponential disc of scale length R_d has mean turning 2 R_d V per mass, and the share inside R = j/V is 1 − (1 + R/R_d) e^(−R/R_d). The inward dip of the curve is left out.",
+    ex))
+
+ex = [dict(J=J, k=0.4, j=0.4 * J) for J in [9.0e25, 2.0e25]]
+atoms.append(atom(
+    "sse.galaxy.cooled_turning",
+    [("galaxy.mean_turning_per_mass", "J")],
+    [("galaxy.turning_per_mass", "j")],
+    [par("turning_kept_cooling", "k", 0.4, [0.2, 1.0], "share of its turning that hot gas keeps as it cools onto a disc (Stevens et al. 2017: it loses about 60%, much the same at every date they looked at)")],
+    [STE17, DEF17],
+    "j = 0.4 j_hot",
+    "How much of its turning hot gas keeps as it cools onto a disc",
+    "j = k * J",
+    {"J": {"kind": "galaxy.mean_turning_per_mass", "unit": "m2 s-1", "name": "how much each kilogram of the hot gas turns about the middle"},
+     "k": {"kind": "model.turning_kept_cooling", "unit": "1", "name": "share of its turning the gas keeps as it cools"}},
+    {"j": {"kind": "galaxy.turning_per_mass", "unit": "m2 s-1", "name": "how much each kilogram turns once it is in the disc"}},
+    {"text": "Stevens et al. 2017, MNRAS 467, 2066", "doi": "10.1093/mnras/stx243", "where": "section 4.1: the net loss while cooling, 55 to 64% from one date to another"},
+    "Hot gas round a galaxy is held up by its heat. As it cools it sinks, dragging on the hot gas it passes and swinging round to line up with the disc. By the time it lands it has handed on more than half of its turning, so the disc is smaller than the gas around it would suggest.",
+    "An average over galaxies like the Milky Way in the EAGLE simulations. Illustris finds much the same loss, 0.37 dex. Part of the loss is gas that came in at a slant swinging round into the disc's plane. The hot gas keeps what is lost.",
+    ex))
+
+ex = [dict(j=j, a=0.24, J=j / (1 - 0.24)) for j in [3.6e25, 1.0e25]]
+atoms.append(atom(
+    "sse.galaxy.lands_among",
+    [("galaxy.turning_per_mass", "j")],
+    [("galaxy.disc_turning_per_mass", "J")],
+    [par("hot_gas_lag", "a", 0.24, [0.0, 0.5], "how far the hot gas falls behind the disc under it, as a share of the disc's speed (Hodges-Kluck et al. 2016: 183 ± 41 km/s against 240, so 0.24 ± 0.17)")],
+    [HOD16, PEZ16],
+    "J = j / (1 − α), α = 1 − V_hot / V_disc = 0.24",
+    "Where in a disc its new gas comes down",
+    "J = j / (1 - a)",
+    {"j": {"kind": "galaxy.turning_per_mass", "unit": "m2 s-1", "name": "how much each kilogram of the landing gas turns"},
+     "a": {"kind": "model.hot_gas_lag", "unit": "1", "name": "how far the hot gas falls behind the disc, as a share of the disc's speed"}},
+    {"J": {"kind": "galaxy.disc_turning_per_mass", "unit": "m2 s-1", "name": "how much each kilogram of the disc turns where that gas lands"}},
+    {"text": "Hodges-Kluck, Miller and Bregman 2016, ApJ 822, 21", "doi": "10.3847/0004-637X/822/1/21", "where": "section 4: the best-fit speed of the hot halo, with the Sun's circle at 240 km/s"},
+    "The hot gas round a galaxy is partly held up by its own heat, so it goes round more slowly than the disc beneath. When some of it cools and drops, it comes down among gas and stars that are overtaking it.",
+    "Pezzulli and Fraternali 2016 define α = 1 − V_acc/V_disc for a flat rotation curve. It is measured for the Milky Way alone, with a wide error; the same value is taken for every disc at every date.",
+    ex))
+
+def drags(j, J, A, S, R):
+    return (1 - j / J) * A * R / S
+
+GYR_ = 1.0e9 * 3.15576e7
+ex = [dict(j=0.76 * J, J=J, A=A / PER_PC2 / GYR_, S=S / PER_PC2, R=R * KPC) for J, A, S, R in [(5.0e25, 2.0, 10.0, 8.0), (2.0e25, 5.0, 30.0, 3.0)]]
+ex = [dict(e, u=drags(e["j"], e["J"], e["A"], e["S"], e["R"])) for e in ex]
+atoms.append(atom(
+    "sse.galaxy.inward_flow",
+    [("galaxy.turning_per_mass", "j"), ("galaxy.disc_turning_per_mass", "J"), ("galaxy.landing_rate", "A"), ("galaxy.gas_surface_density", "S"), ("galaxy.radius", "R")],
+    [("galaxy.inward_speed", "u")],
+    [],
+    [PEZ16],
+    "u = α R Σ̇ / Σ, α = 1 − j / J",
+    "How fast slow new gas drags a disc's gas inwards",
+    "u = (1 - j / J) * A * R / S",
+    {"j": {"kind": "galaxy.turning_per_mass", "unit": "m2 s-1", "name": "how much each kilogram of the landing gas turns"},
+     "J": {"kind": "galaxy.disc_turning_per_mass", "unit": "m2 s-1", "name": "how much each kilogram of the disc turns where it lands"},
+     "A": {"kind": "galaxy.landing_rate", "unit": "kg m-2 s-1", "name": "gas landing on each square metre each second"},
+     "S": {"kind": "galaxy.gas_surface_density", "unit": "kg m-2", "name": "gas already on each square metre"},
+     "R": {"kind": "galaxy.radius", "unit": "m", "name": "distance from the galaxy's centre"}},
+    {"u": {"kind": "galaxy.inward_speed", "unit": "m s-1", "name": "speed at which the disc's gas moves in"}},
+    {"text": "Pezzulli and Fraternali 2016, MNRAS 455, 2308", "doi": "10.1093/mnras/stv2397", "where": "section 3.1, equations 11 and 20 to 22, for a flat rotation curve"},
+    "New gas joins a disc turning too slowly for the place it lands. Once it mixes in, the whole lot turns a little too slowly to stay, so it slides towards the middle until it fits again. It takes the metals it has gathered with it.",
+    "Angular momentum per mass R V is kept: gas of surface density Σ taking in Σ̇ that turns α less than it does must move in at u = α R Σ̇/Σ. It is about 1 km/s in a disc like the Milky Way's. The potential is taken as steady.",
+    ex))
+
+def enriched(M, z1, M1, z2, M2):
+    return max(z2, min(z1, z1 * (M / M1) ** (math.log(z2 / z1) / math.log(M2 / M1))))
+
+ex = [dict(M=M * MSUN, z1=3.0, M1=3.0e10 * MSUN, z2=1.5, M2=6.0e11 * MSUN) for M in [1.0e10, 1.0e11, 1.0e12]]
+ex = [dict(e, e=enriched(e["M"], e["z1"], e["M1"], e["z2"], e["M2"])) for e in ex]
+atoms.append(atom(
+    "sse.galaxy.inflow_enrichment",
+    [("galaxy.halo_mass", "M")],
+    [("galaxy.inflow_enrichment", "e")],
+    [par("enrichment_small", "z1", 3.0, [1.0, 4.0], "metals of gas flowing into a small halo's galaxy over the halo gas's (Oren et al. 2026: a peak of 3)"),
+     par("enrichment_small_mass", "M1", 3.0e10 * MSUN, [1.0e10 * MSUN, 1.0e11 * MSUN], "the halo mass where it peaks, kg (3e10 solar masses)"),
+     par("enrichment_big", "z2", 1.5, [1.0, 2.0], "the same for a big halo (Oren et al. 2026: about 1.5 at every date)"),
+     par("enrichment_big_mass", "M2", 6.0e11 * MSUN, [3.0e11 * MSUN, 1.0e12 * MSUN], "the halo mass from which it stays so, kg (6e11 solar masses)")],
+    [ORE26],
+    "ζ = 3 at 3 × 10¹⁰ M☉ falling to 1.5 at 6 × 10¹¹ M☉ and above",
+    "How much richer the gas a galaxy takes in is than its halo",
+    "e = max(z2, min(z1, z1 * (M / M1) ^ (ln(z2 / z1) / ln(M2 / M1))))",
+    {"M": {"kind": "galaxy.halo_mass", "unit": "kg", "name": "mass of the galaxy's halo, dark matter and all"},
+     "z1": {"kind": "model.enrichment_small", "unit": "1", "name": "metals over the halo gas's, for a small halo"},
+     "M1": {"kind": "model.enrichment_small_mass", "unit": "kg", "name": "that small halo's mass"},
+     "z2": {"kind": "model.enrichment_big", "unit": "1", "name": "metals over the halo gas's, for a big halo"},
+     "M2": {"kind": "model.enrichment_big_mass", "unit": "kg", "name": "that big halo's mass"}},
+    {"e": {"kind": "galaxy.inflow_enrichment", "unit": "1", "name": "metals in each kilogram flowing in, over those in each kilogram of the halo's gas"}},
+    {"text": "Oren et al. 2026, ApJ 999, 259", "doi": "10.3847/1538-4357/ae41bc", "where": "section 7.2 and figure 15, right panel"},
+    "Winds carry metals out of a galaxy into the great cloud of hot gas round it, where they thin out. They thin out less near the galaxy, and it is that nearer, richer gas that falls back in.",
+    "A straight line in the logarithms between the two values the paper gives in words; below the small mass, where the paper finds it dropping again, it is held. It is an average over galaxies in the IllustrisTNG simulation.",
+    ex))
+
+def stars_made(S, A, n, S0, b):
+    return A * (S / PER_PC2) ** n * min(1.0, S / S0) ** b
+
+RATE = 2.5e-4 * MSUN / YR / KPC ** 2
+ex = [dict(S=s_ * PER_PC2, A=RATE, n=1.4, S0=4.0 * PER_PC2, b=2.0, P1=PER_PC2, s=stars_made(s_ * PER_PC2, RATE, 1.4, 4.0 * PER_PC2, 2.0)) for s_ in [1.0, 4.0, 30.0]]
+atoms.append(atom(
+    "sse.galaxy.stars_from_gas",
+    [("galaxy.gas_surface_density", "S"), ("galaxy.star_making_pace", "A"), ("galaxy.star_making_power", "n"), ("galaxy.star_making_floor", "S0"), ("galaxy.star_making_fall", "b")],
+    [("galaxy.star_making", "s")],
+    [par("one_sun_per_pc2", "P1", PER_PC2, [PER_PC2, PER_PC2], "one solar mass on each square parsec, kg m⁻²: the gas the pace is quoted at")],
+    [KEN98, MAR01, LER08],
+    "Σ_SFR = A (Σ / 1 M☉ pc⁻²)ⁿ × min(1, Σ/Σ₀)ᵇ",
+    "How fast gas turns into stars",
+    "s = A * (S / P1) ^ n * min(1, S / S0) ^ b",
+    {"S": {"kind": "galaxy.gas_surface_density", "unit": "kg m-2", "name": "gas on each square metre of the disc"},
+     "A": {"kind": "galaxy.star_making_pace", "unit": "kg m-2 s-1", "name": "stars made where there is one solar mass of gas on a square parsec"},
+     "n": {"kind": "galaxy.star_making_power", "unit": "1", "name": "how steeply more gas makes more stars"},
+     "S0": {"kind": "galaxy.star_making_floor", "unit": "kg m-2", "name": "gas below which it is too thin to gather into clouds"},
+     "b": {"kind": "galaxy.star_making_fall", "unit": "1", "name": "how steeply star making falls off below that"},
+     "P1": {"kind": "model.one_sun_per_pc2", "unit": "kg m-2", "name": "one solar mass on each square parsec"}},
+    {"s": {"kind": "galaxy.star_making", "unit": "kg m-2 s-1", "name": "gas made into stars on each square metre each second"}},
+    {"text": "Kennicutt 1998, ApJ 498, 541", "doi": "10.1086/305588", "where": "equation 4, with a fall-off below a floor"},
+    "Stars form where gas can gather into cold, thick clouds. Twice the gas makes more than twice the stars, because it also gathers faster. Where the gas is spread too thin, in a galaxy's outskirts, almost none form.",
+    "The Kennicutt-Schmidt law, n = 1.4 ± 0.15, holds over discs and starbursts. Where the gas is too thin the measured rate drops quickly (Martin and Kennicutt 2001 see it in 32 discs), here from 4 M☉ pc⁻²; the extra power b there is a round figure, not a fit.",
+    ex))
+
+def eases(r, R, k):
+    return (1 + math.log(max(1.0, R / r))) ** (-k / 2)
+
+ex = [dict(r=r * KPC, R=R * KPC, k=2.0, w=eases(r * KPC, R * KPC, 2.0)) for r, R in [(2.0, 250.0), (8.0, 250.0), (300.0, 250.0)]]
+atoms.append(atom(
+    "sse.galaxy.wind_ease",
+    [("galaxy.radius", "r"), ("galaxy.halo_edge", "R"), ("galaxy.wind_speed_power", "k")],
+    [("galaxy.wind_ease", "w")],
+    [],
+    [BT08],
+    "w = (v_esc² / 2V²)^(−k/2), v_esc² = 2V² (1 + ln(R/r))",
+    "How much more easily a galaxy's outskirts lose their gas",
+    "w = (1 + ln(max(1, R / r))) ^ (-k / 2)",
+    {"r": {"kind": "galaxy.radius", "unit": "m", "name": "distance from the galaxy's centre"},
+     "R": {"kind": "galaxy.halo_edge", "unit": "m", "name": "distance from the middle to the halo's edge"},
+     "k": {"kind": "galaxy.wind_speed_power", "unit": "1", "name": "how steeply winds weaken with the speed needed to leave"}},
+    {"w": {"kind": "galaxy.wind_ease", "unit": "1", "name": "wind for each star made there, over what it would be at the halo's edge"}},
+    {"text": "Binney and Tremaine 2008, Galactic Dynamics, 2nd edition", "doi": "10.1515/9781400828722", "where": "section 2.3: the pull of a halo whose orbits all have one speed, cut off at R"},
+    "Exploding stars blow gas out of a galaxy. Near the middle the pull is strong and most of it stays; out in the thin edge a gentler push is enough. So the outskirts lose more gas for every star they make.",
+    "In a halo with one circular speed V out to R, the speed needed to leave is v_esc² = 2V²(1 + ln(R/r)). A galaxy's wind goes as speed to the −k, k = 2 for winds driven by energy, and the same is taken to hold from place to place inside it. The galaxy's whole wind is kept: only its share by place changes.",
+    ex))
+
+def own_speed(M, h, q=0.387):
+    return math.sqrt(q * G_N * M / h)
+
+ex = [dict(M=M * MSUN, h=h * KPC, q=0.387, G=G_N, v=own_speed(M * MSUN, h * KPC)) for M, h in [(4.0e10, 2.6), (5.0e9, 3.0)]]
+ex = [{k: v for k, v in e.items() if k != "G"} for e in ex]
+atoms.append(atom(
+    "sse.galaxy.disc_own_speed",
+    [("galaxy.disc_star_mass", "M"), ("galaxy.disc_scale_length", "h")],
+    [("galaxy.disc_own_speed", "v")],
+    [par("disc_peak", "q", 0.387, [0.38, 0.39], "the square of the top speed over G M / R_d, reached 2.2 scale lengths out (Freeman 1970)")],
+    [FRE70],
+    "v = √(0.387 G M / R_d), at 2.2 R_d",
+    "How fast a disc's own pull would have it turn",
+    "v = sqrt(q * G * M / h)",
+    {"M": {"kind": "galaxy.disc_star_mass", "unit": "kg", "name": "mass of the disc's stars"},
+     "h": {"kind": "galaxy.disc_scale_length", "unit": "m", "name": "distance over which the disc's stars thin out by a factor e"},
+     "q": {"kind": "model.disc_peak", "unit": "1", "name": "square of the top speed over G M / R_d"},
+     "G": {"kind": "constant.G", "unit": "m3 kg-1 s-2", "name": "gravitational constant"}},
+    {"v": {"kind": "galaxy.disc_own_speed", "unit": "m s-1", "name": "top speed of a circular orbit held by the disc's stars alone"}},
+    {"text": "Freeman 1970, ApJ 160, 811", "doi": "10.1086/150474", "where": "the circular speed of an exponential disc, at its peak"},
+    "A disc of stars pulls on itself. Close in there is little inside to pull, far out it is all a long way off, so the pull holds the fastest orbits a couple of scale lengths from the middle.",
+    "A thin exponential disc has V² = 4πGΣ₀R_d y²(I₀K₀ − I₁K₁) with y = R/2R_d, which peaks at R = 2.2 R_d with V² = 0.387 G M / R_d.",
+    ex, constants={"G": "sheet/G"}))
+
+def steady(v, M, h):
+    return v / math.sqrt(G_N * M / h)
+
+ex = [dict(v=v, M=M * MSUN, h=h * KPC, e=steady(v, M * MSUN, h * KPC)) for v, M, h in [(2.3e5, 4.0e10, 2.6), (1.0e5, 5.0e9, 3.0), (2.0e5, 8.0e10, 2.0)]]
+atoms.append(atom(
+    "sse.galaxy.disc_steadiness",
+    [("galaxy.top_speed", "v"), ("galaxy.disc_mass", "M"), ("galaxy.disc_scale_length", "h")],
+    [("galaxy.disc_steadiness", "e")],
+    [],
+    [ELN82],
+    "ε = V_max / √(G M_d / R_d); under about 1.1 a bar grows",
+    "Whether a disc is steady, or heavy enough to grow a bar",
+    "e = v / sqrt(G * M / h)",
+    {"v": {"kind": "galaxy.top_speed", "unit": "m s-1", "name": "top speed of a circular orbit in the galaxy, held by all that is in it"},
+     "M": {"kind": "galaxy.disc_mass", "unit": "kg", "name": "mass of the disc"},
+     "h": {"kind": "galaxy.disc_scale_length", "unit": "m", "name": "distance over which the disc thins out by a factor e"},
+     "G": {"kind": "constant.G", "unit": "m3 kg-1 s-2", "name": "gravitational constant"}},
+    {"e": {"kind": "galaxy.disc_steadiness", "unit": "1", "name": "how firmly the rest of the galaxy holds the disc: a disc all alone has 0.62"}},
+    {"text": "Efstathiou, Lake and Negroponte 1982, MNRAS 199, 1069", "doi": "10.1093/mnras/199.4.1069", "where": "the bar criterion"},
+    "A light disc inside a heavy halo is held firmly and stays a plain spiral. A disc that has to hold itself together is restless: its stars fall into step, line up, and make a bar across the middle.",
+    "From particle runs of discs in fixed haloes: bars grew below about 1.1. It sorts most galaxies but not all, since it leaves out how warm the disc is and how the halo answers. Where it falls much lower still, the middle of the disc is taken to become bulge.",
+    ex, constants={"G": "sheet/G"}))
+
 d = {"format": "sse.formulas/1", "family": "sse.galaxy",
-     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), and what its turning is and does (AM1). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it and what arms a passing galaxy raises (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), what its turning is and does (AM1), and how its gas cools, lands, makes stars and blows away, how companions fall in, and when a disc is steady (AM2). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
      "atoms": atoms}
 text = json.dumps(d, indent=1, ensure_ascii=False) + "\n"
 if "--check" in sys.argv:

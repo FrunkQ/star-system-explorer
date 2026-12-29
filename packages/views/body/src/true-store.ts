@@ -4,7 +4,7 @@
 // faces the main view wears, finer ground and all, and a world either reads is never read again by the other. Before
 // this the card built its own picture from the level-0 tiles with a renderer of its own (Alex, 2 Dec: Callisto's card
 // globe "should be identical" to the main view).
-import { plumeFacts, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFiner, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueTexture } from "../../../renderer/src/index.ts";
+import { plumeFacts, readRoughAir, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFiner, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueShape, type TrueTexture } from "../../../renderer/src/index.ts";
 import { PICTURE_DRAWN, reachStart, type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { dropFiner, finerTiles } from "./finer-tiles.ts";
 import { campaignAt, seasonKey } from "./ground-season.ts";
@@ -21,6 +21,8 @@ const watchers = new Map<string, Set<() => void>>();
 const note = (key: string) => {
   for (const f of watchers.get(key) ?? []) f();
 };
+/** Tell whoever watches `system|world` that its look has changed (a date's look: true-then.ts). */
+export const noteTrue = note;
 /** A Map that tells its watchers when an entry changes, so a second view drawing the same world follows it. */
 class Watched<V> extends Map<string, V> {
   override set(key: string, value: V): this {
@@ -49,6 +51,11 @@ export const trueAirs = new Watched<TrueAir>();
  * never in its place once it has come. Only a view's picture reads it; postcards and reference shots wait for the face.
  */
 export const trueRough = new Watched<TrueTexture>();
+/** OB1: the air of a world's quick first face, its gas alone: worn with `trueRough` and, like it, never in the full look's place. */
+export const trueRoughAirs = new Watched<TrueAir>();
+const roughAirReading = new Map<string, Promise<TrueAir | null>>();
+/** The air to wear with a world's quick first face, once read (`readRoughWorld` asks for it); null for none. */
+export const roughAir = (key: string): Promise<TrueAir | null> => roughAirReading.get(key) ?? Promise.resolve(null);
 
 /** Call `f` whenever `system|world`'s look changes; returns the way to stop. */
 export function onTrue(key: string, f: () => void): () => void {
@@ -97,6 +104,8 @@ export interface TrueReadHooks {
   year_s?: number;
   /** The world's ground alone, as soon as it is laid, before its clouds and air: a view may show it meanwhile. */
   ground?: (ground: TrueTexture) => void;
+  /** Today's clouds over the world's quick coarse face, as soon as they are read (OB2): the face and its air. */
+  sky?: (tex: TrueTexture, air: TrueAir) => void;
 }
 
 /**
@@ -119,6 +128,9 @@ export function onStirred(fn: (key: string, was: TrueTexture, still: TrueTexture
   return () => void stirredListeners.delete(fn);
 }
 
+/** How a world's shape is drawn: a locked moon's three axes, or how much its spin flattens it; round when it is not known. */
+const drawnShape = (shape: TrueShape | string): Pick<TrueAir, "flatten" | "stretch"> => (typeof shape === "string" ? {} : shape.stretch ? { stretch: shape.stretch } : { flatten: shape.f });
+
 const roughReading = new Map<string, Promise<void>>();
 /** Worlds whose coarse ground came back empty or refused: their quick face is not asked for again. */
 const roughNone = new Set<string>();
@@ -133,6 +145,19 @@ export async function readRoughWorld(ctx: StoreContext, system: string, address:
   if (face || trueRough.has(key) || roughNone.has(key) || !ctx.session.coarseGround) return;
   const on = roughReading.get(key);
   if (on) return on;
+  // Its air is asked for beside its ground, not after it: the kernel answers it before anything the full face asks for.
+  if (!roughAirReading.has(key))
+    roughAirReading.set(
+      key,
+      // OB3: its shape too. Drawn round first, a world moved under its clouds when its flattening came with the full look.
+      Promise.all([readRoughAir(ctx.session as unknown as FaceReader, system, address), readTrueShape(ctx.session as unknown as ShapeReader, system, address).catch(() => "")])
+        .then(([air, shape]) => {
+          const a: TrueAir = { ...(air ? { air } : {}), ...drawnShape(shape) };
+          if (Object.keys(a).length) trueRoughAirs.set(key, a);
+          return trueRoughAirs.get(key) ?? null;
+        })
+        .catch(() => null),
+    );
   const p = (async () => {
     const r = await ctx.session.coarseGround!(system, address);
     // None to show: not asked again this page (the full read says why).
@@ -196,7 +221,17 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
     };
     // The ground alone goes to the asker only while this is still the world's read wanted.
     const ground = hooks.ground ? (g: TrueTexture) => void (wanted.get(key) === picture && hooks.ground!(withFiner(g, finerTiles(key)))) : undefined;
-    const f = await readTrueFace(reader, system, address, { first, ...(quick ? { quick: true } : {}), ...(hooks.at_s !== undefined ? { at_s: hooks.at_s } : {}), ...(ground ? { ground } : {}) });
+    // OB2: the clouds are read before the whole ground where the quick coarse face is what is shown, and go on over it.
+    const rough = trueSurfaces.has(key) ? undefined : trueRough.get(key);
+    const { flatten, stretch } = (rough && (await roughAirReading.get(key))) || {};
+    const early = { ...(flatten !== undefined ? { flatten } : {}), ...(stretch ? { stretch } : {}) };
+    const sky = (l: { tex: TrueTexture; ground?: TrueTexture; clouds?: TrueTexture; air?: AirShape }) => {
+      if (trueSurfaces.has(key) || wanted.get(key) !== picture) return;
+      const a: TrueAir = { ...(l.ground ? { ground: l.ground } : {}), ...(l.clouds ? { clouds: l.clouds } : {}), ...(l.air ? { air: l.air } : {}), ...early };
+      trueRoughAirs.set(key, a);
+      hooks.sky?.(l.tex, a);
+    };
+    const f = await readTrueFace(reader, system, address, { first, ...(rough ? { rough, sky } : {}), ...(quick ? { quick: true } : {}), ...(hooks.at_s !== undefined ? { at_s: hooks.at_s } : {}), ...(ground ? { ground } : {}) });
     if (typeof f !== "string") trueSaid.set(key, f.said);
     const gen = (readGen.get(key) ?? 0) + 1;
     readGen.set(key, gen);
@@ -237,7 +272,7 @@ export async function readTrueWorld(ctx: StoreContext, system: string, address: 
     // The campaign's own chains that start when True draws a world, after the kernel's (CT2).
     if (ctx.workspace) void reachStart(ctx.session, ctx.workspace, PICTURE_DRAWN, address);
     if (typeof shape !== "string") trueSaid.set(key, [...(trueSaid.get(key) ?? []), `${label}: ${shape.said}.`]);
-    const flat = typeof shape === "string" ? {} : shape.stretch ? { stretch: shape.stretch } : { flatten: shape.f };
+    const flat = drawnShape(shape);
     // Its seas' glint, from the kernel (EC2): only a face that shows liquid ground asks.
     const wet = typeof f !== "string" && !!(f.ground ?? f.tex).faces?.faces.some((x) => !!x && x.liquid.some((v) => v > 0));
     const sea = wet ? await readSeaGlint(ctx.session as unknown as GlintReader, system, address) : null;

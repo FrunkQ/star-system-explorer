@@ -1,0 +1,184 @@
+{
+ "construct": "starship-flight-14",
+ "name": "Starship Flight 14 (Ship 41)",
+ "about": "Starship's first flight to orbit, and its first with working satellites. One of the ship's engines failed on the way up, so it came home after two orbits, not six, and came down in the Pacific as planned.",
+ "pieces": [
+  {
+   "from_s": 843871808,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "the ascent itself is not drawn",
+   "to_s": 843872299
+  },
+  {
+   "from_s": 843872299,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6497137.0,
+     "e": 0.02447231757618779,
+     "i_deg": 12.213502,
+     "node_deg": 294.641867,
+     "peri_deg": 67.694598,
+     "m0_deg": 108.371272,
+     "epoch_s": 843872299
+    }
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "-40 by 278 km at 30.5 degrees (GCAT): it would fall back by itself if nothing more were done. Which way round it lies is worked out from the pad and the clock",
+   "to_s": 843873336
+  },
+  {
+   "from_s": 843873336,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6647137.0,
+     "e": 0.0010530849597352966,
+     "i_deg": 12.213502,
+     "node_deg": 294.641867,
+     "peri_deg": 247.694598,
+     "m0_deg": 0.0,
+     "epoch_s": 843873336
+    }
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "262 by 276 km at 30.5 degrees (GCAT)",
+   "to_s": 843879728
+  },
+  {
+   "from_s": 843879728,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6537637.0,
+     "e": 0.016749170992516105,
+     "i_deg": 12.412945,
+     "node_deg": 293.727242,
+     "peri_deg": 136.025538,
+     "m0_deg": 180.0,
+     "epoch_s": 843879728
+    }
+   },
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "why": "on its way down: about 64 m/s off leaves its low point near 50 km. The time is the one SpaceX published before the launch; the measured one is not public",
+   "to_s": 843881788
+  },
+  {
+   "from_s": 843881788,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "entry"
+    }
+   },
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "why": "belly first, then upright on its engines for the last seconds; the fall is not drawn. The time is the one SpaceX published before the launch; the measured one is not public",
+   "to_s": 843883116
+  },
+  {
+   "from_s": 843883116,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 25.5,
+    "lon_deg": -155.4
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "came down upright in the Pacific north of Hawaii"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 843871808,
+   "kind": "launch",
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "from Pad 2 at Starbase, Texas. The climb from here is not drawn"
+  },
+  {
+   "at_s": 843871950,
+   "kind": "split",
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "into": [
+    "super-heavy-21"
+   ],
+   "keeps_identity": true,
+   "why": "the ship lights its engines and the booster falls away"
+  },
+  {
+   "at_s": 843873336,
+   "kind": "burn",
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "dv_m_s": 92.0,
+   "engine": "raptor-3",
+   "why": "one engine for about 20 seconds makes it an orbit; 92 m/s is Flight 15's, on the same path"
+  },
+  {
+   "at_s": 843873913,
+   "kind": "split",
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "into": [
+    "starlink-group-31-1"
+   ],
+   "keeps_identity": true,
+   "why": "the first of them leaves its slot; the rest follow over the next half hour or so"
+  },
+  {
+   "at_s": 843879728,
+   "kind": "burn",
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "dv_m_s": 64.0,
+   "engine": "raptor-3",
+   "why": "one engine for about 10 seconds; its size is ours, from the 92 m/s of the burn before, half as long on a ship 40 t lighter"
+  },
+  {
+   "at_s": 843881788,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "why": "meets the air belly first. The fall from here is not drawn. The time is the one SpaceX published before the launch; the measured one is not public"
+  },
+  {
+   "at_s": 843883116,
+   "kind": "landing",
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "a soft landing on the sea, 3 hours 8 minutes after launch"
+  }
+ ],
+ "gcat": "S100881"
+}

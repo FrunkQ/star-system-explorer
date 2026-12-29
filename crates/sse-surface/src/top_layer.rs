@@ -213,6 +213,7 @@ impl LayerTable {
     /// place `trailing_cos` from the trailing apex: linear in the cosine,
     /// linear in log age between nodes (in age between clean ice and the
     /// first node), held at the last node beyond it.
+    // plumbing: reads a worked-out table between its rows.
     pub fn rgb(&self, t_s: f64, trailing_cos: f64) -> [f64; 3] {
         let last = self.ages.len() - 1;
         let (i, u) = if t_s <= 0.0 {
@@ -371,6 +372,8 @@ impl TopLayer {
     /// steps a decade from 10⁷ s to 10^17.5 s (with clean ice at 0), places 17
     /// steps of the cosine from the trailing apex for a locked moon under
     /// the plasma (one otherwise); a point is read between its grid nodes.
+    // plumbing: fills a table by asking the top layer's blocks at each age
+    // and place.
     pub fn table(&self) -> LayerTable {
         let faces = matches!(self.plasma, Some(p) if p.locked);
         let n_cos = if faces { TABLE_COS } else { 1 };

@@ -1,0 +1,110 @@
+// A takeoff (LP3), in a real browser against the built shell (scripts/build-shell.sh first).
+// Usage: node tests/ui/takeoff.e2e.mjs [--screens <dir>]
+// The game master adds the spaceflight parts, lands at Cape Canaveral, stands a Saturn V on a pad, reads what it will do
+// and launches it. The film cuts between views by itself; stopped and moved, it clears its tower, and the
+// players' screen shows the same rocket at the same moment from the same view.
+// Staging, the widening jet and a rocket too heavy to leave are takeoff-film.test.ts's and the kernel's.
+import "./chart-first.mjs";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { desk, go, more, pinClock } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+
+const { screens } = cli();
+const pack = join(mkdtempSync(join(tmpdir(), "takeoff-")), "parts.json");
+execFileSync(process.execPath, ["scripts/pack.mjs", "bundle", "store-packs/spaceflight-parts", pack], { stdio: "pipe" });
+const server = await serve();
+const shot = shooter(screens, { settle: 600 });
+const S = "[data-surface]";
+
+try {
+  const browser = pinClock(await chromium.launch());
+  const context = await browser.newContext();
+  const errors = [];
+  const gm = await context.newPage();
+  await gm.setViewportSize({ width: 1440, height: 900 });
+  collectErrors(gm, errors, "gm");
+  await startAt(gm, server.base, "sol");
+  await gm.locator('.area-chart .body[aria-label^="Earth,"]').first().waitFor({ timeout: 60000 });
+  await more(gm, "Campaign…");
+  const file = gm.getByRole("dialog", { name: "Campaign" });
+  await file.getByLabel("File", { exact: true }).setInputFiles(pack);
+  await file.locator("[data-pack-check]").waitFor({ timeout: 60000 });
+  await file.getByRole("button", { name: "Add it to this campaign" }).click();
+  await file.getByText(/^Added\./).waitFor({ timeout: 60000 });
+  await file.getByRole("button", { name: "Close", exact: true }).click();
+  await desk(gm, "Play");
+  const popup = context.waitForEvent("page", { timeout: 3000 }).catch(() => null);
+  await gm.getByRole("button", { name: "Share with players" }).click();
+  (await popup)?.close();
+  const link = await gm.getAttribute("[data-players-link]", "data-players-link");
+  const pl = await context.newPage();
+  await pl.setViewportSize({ width: 1280, height: 860 });
+  collectErrors(pl, errors, "player");
+  await pl.goto(link);
+  await pl.waitForSelector("footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
+
+  // Down at the Cape, seen by the table.
+  await gm.locator('.area-chart .body[aria-label^="Earth,"]').first().locator(".hit").click({ timeout: 30000 });
+  await go(gm, "surface");
+  const map = gm.locator(`${S} [data-site-map]`);
+  await map.waitFor({ timeout: 60000 });
+  const box = await map.boundingBox();
+  await map.click({ position: { x: ((-81.2 + 180) / 360) * box.width, y: ((90 - 28.6) / 180) * box.height } });
+  await gm.waitForSelector(`${S}:not([data-verdict=''])`, { timeout: 30000 });
+  await gm.locator("[data-send-view]").click();
+  await pl.waitForSelector(`${S}[data-watching]:not([data-verdict=''])`, { timeout: 60000 });
+  await gm.locator("[data-land]").click();
+  await gm.waitForSelector(`${S}[data-phase='flying'], ${S}[data-phase='down']`, { timeout: 60000 });
+  if ((await gm.locator(S).getAttribute("data-phase")) === "flying") await gm.locator("[data-skip]").click();
+  await gm.waitForSelector(`${S}[data-phase='down']`);
+
+  // On its pad: what it will do is said before it goes.
+  await gm.locator("[data-rockets-open]").click();
+  await gm.locator("[data-rocket-pick]").waitFor({ timeout: 60000 });
+  await gm.locator("[data-rocket-find]").fill("Saturn V with");
+  await gm.locator("[data-rocket-stand]").click();
+  await gm.waitForSelector(`${S}[data-rocket='ready'][data-rocket-drawn]`, { timeout: 60000 });
+  assert.match(await gm.locator("[data-rocket-says]").innerText(), /^It reaches orbit: it pushes 1\.[12]\d* times its own weight/);
+  await shot(gm, "takeoff-1-stands");
+  await pl.waitForSelector(`${S}[data-rocket][data-rocket-drawn]`, { timeout: 60000 });
+
+  // The film, stopped and moved along: the shots in their order, higher each time.
+  await gm.locator("[data-rocket-launch]").click();
+  await gm.waitForSelector(`${S}[data-rocket='leaving']`);
+  const slide = (what, to) => gm.locator(`[${what}]`).evaluate((e, v) => ((e.value = v), e.dispatchEvent(new Event("input", { bubbles: true }))), String(to));
+  const now = (p) => p.locator(S).evaluate((e) => JSON.parse(e.getAttribute("data-film-now") ?? "null"));
+  await slide("data-takeoff-pace", 0);
+  const seen = [];
+  for (const u of [0.08, 0.2, 0.42]) {
+    await slide("data-takeoff-at", u);
+    await gm.waitForFunction((v) => Math.abs((JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}").u ?? -1) - v) < 0.002, u, { timeout: 15000 });
+    seen.push(await now(gm));
+    await shot(gm, `takeoff-2-at-${u}`);
+  }
+  assert.ok(new Set(seen.map((s) => s.shot)).size >= 3, `the film cuts between shots: ${seen.map((s) => s.shot)}`);
+  assert.equal(Math.round(seen[0].altitude_m), 0, "held while its engines light");
+  for (let i = 1; i < seen.length; i++) assert.ok(seen[i].altitude_m > seen[i - 1].altitude_m, `higher at each: ${seen.map((s) => `${s.u.toFixed(2)} ${s.t_s.toFixed(1)} s ${Math.round(s.altitude_m)} m`)}`);
+  assert.ok(seen.at(-1).altitude_m > 200, "over its tower");
+
+  // The players' screen: the same moment, from the view the game master picks.
+  await slide("data-takeoff-at", 0.42);
+  await gm.locator('[data-takeoff-view="beside"]').click();
+  await pl.waitForFunction(() => { const f = JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}"); return f.camera === "beside" && Math.abs(f.u - 0.42) < 0.01; }, null, { timeout: 20000 }).catch(async () => assert.fail(`the player is at ${JSON.stringify(await now(pl))} (${await pl.locator(S).evaluate((e) => ['data-rocket', 'data-phase', 'data-rocket-drawn'].map((k) => e.getAttribute(k)).join(' '))}), the game master at ${JSON.stringify(await now(gm))}`));
+  assert.equal(Math.round((await now(pl)).altitude_m / 50), Math.round((await now(gm)).altitude_m / 50), "worked out alike on both kernels");
+  await shot(pl, "takeoff-3-player");
+  await gm.locator("[data-takeoff-skip]").click();
+  await gm.waitForSelector(`${S}[data-rocket='gone']`, { timeout: 15000 });
+  await gm.locator("[data-rocket-away]").click();
+  await gm.waitForSelector(`${S}:not([data-rocket])`);
+  await pl.waitForSelector(`${S}:not([data-rocket])`, { timeout: 15000 });
+
+  assert.deepEqual(errors, []);
+  await browser.close();
+  console.log("takeoff.e2e: ok");
+} finally {
+  server.kill();
+}

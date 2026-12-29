@@ -33,7 +33,9 @@ use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use std::collections::BTreeMap;
 
-use crate::descent::{descend, DescentPack, Engine, EntryState, Lander, Parachute, World};
+use crate::descent::{
+    descend, from_orbit, DescentPack, Engine, EntryState, Lander, Parachute, World,
+};
 use crate::{NavBody, NavSystem, Ship, G0, M_SUN_KG};
 use sse_core::quantity::consts::{AU, G};
 
@@ -815,6 +817,9 @@ fn lander(s: &EntrySettings, ship: &Ship, h: &Hull, tol: f64) -> Lander {
         touchdown_m_s: touchdown(s, ship),
         lift_to_drag: ship.aero.as_ref().map_or(0.0, |a| a.l_over_d),
         bank_deg: 0.0,
+        steered: false,
+        flip: None,
+        sets_down_on: None,
         belly_down: false,
         jettison_kg: 0.0,
     }
@@ -860,7 +865,7 @@ fn entry(
         speed_m_s: m::sqrt(mu / (r + top)),
         flight_path_deg: d.entry_fpa_deg,
     };
-    let run = descend(&d.run, &w, &v, &e);
+    let (e, run) = from_orbit(&w, &v, e, |e| descend(&d.run, &w, &v, e));
     let o = &run.outcome;
     let mut figures = BTreeMap::new();
     figures.insert("peak_heat_w_m2".into(), o.peak_heat_w_cm2 * 1.0e4);
@@ -970,7 +975,7 @@ fn entry(
         format!(
             "from the top of the air at {:.0} km, {:.1}° below the horizon, at orbital speed",
             top / 1000.0,
-            -d.entry_fpa_deg
+            -e.flight_path_deg
         ),
     );
     why.push(format!("descent result: {}", o.result.replace('-', " ")));

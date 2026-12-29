@@ -2,6 +2,9 @@
 // Workshop, More). `go(page, id)` opens a screen by its id from the list of the level that has it, going to that level
 // first or into the Workshop as needed; `level(page, l)` goes to a level by its cell; `levelList(page)` opens the list of
 // the level in view; `more(page, name)` presses an entry of the More menu.
+import { throughGlass } from "../../packages/ui-contract/src/index.ts";
+
+import { decodeExact, encodeRequest } from "../../packages/ui-contract/src/json.ts";
 
 /** The level a scale's screen id names on the level line. */
 const SCALE_LEVEL = { web: "filament", cluster: "nearby", galaxy: "galaxy" };
@@ -122,11 +125,37 @@ async function unfold(page) {
   if ((await fold.count()) && (await fold.getAttribute("aria-expanded")) !== "true") await fold.click();
 }
 
+/** Where on the screen the middle of a thing is seen: under a CRT look's curved glass that is a little aside of where its
+ * box is, and a press goes to what is seen. */
+export async function seenAt(locator) {
+  await locator.scrollIntoViewIfNeeded();
+  const { at, box, strength } = await locator.evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    const tube = e.closest("[data-crt-glass]");
+    const b = tube?.getBoundingClientRect();
+    return { at: [r.x + r.width / 2, r.y + r.height / 2], box: b && [b.x, b.y, b.width, b.height], strength: Number(tube?.dataset.crtGlass ?? 0) };
+  });
+  if (!strength) return at;
+  const want = [(at[0] - box[0]) / box[2], (at[1] - box[1]) / box[3]];
+  // The glass's own sum turned round, by steps.
+  let seen = want;
+  for (let i = 0; i < 40; i++) {
+    const got = throughGlass(...seen, strength);
+    seen = [seen[0] + (want[0] - got[0]) * 0.7, seen[1] + (want[1] - got[1]) * 0.7];
+  }
+  return [box[0] + seen[0] * box[2], box[1] + seen[1] * box[3]];
+}
+/** Press a thing as a person does: where it is seen. */
+export async function pressSeen(page, locator) {
+  if (await locator.evaluate((e) => !e.closest("[data-crt-glass]"))) return locator.click();
+  await page.mouse.click(...(await seenAt(locator)));
+}
+
 /** Open the frame's card where it is a tab (on a phone it is a sheet that waits for a press, UF5). Already open: nothing. */
 export async function openCard(page, timeout = 15000) {
   const tab = page.locator("[data-panel-tab]");
   await page.locator("[data-panel-tab], [data-info-panel]").first().waitFor({ timeout });
-  if (await tab.count()) await tab.first().click();
+  if (await tab.count()) await pressSeen(page, tab.first());
   await page.locator("[data-info-panel]").waitFor({ timeout: 15000 });
 }
 
@@ -350,8 +379,9 @@ export async function drawn(page, limitMs, busy = BUSY_WORDS) {
 
 /** One kernel request, asked inside the page's own kernel worker (as the shell's session asks it), so a script reads
  * exactly the world the page draws. `workers` is the page's workers as seen by `page.on("worker")`; the newest kernel
- * worker answers (a landing link is a page load, which starts a new one). */
-export async function kernelAsk(workers, req) {
+ * worker answers (a landing link is a page load, which starts a new one). A date may be sent as a bigint; `exact` gives
+ * the answer's dates back as bigints, since a plain number is up to half a minute out at the universe's present. */
+export async function kernelAsk(workers, req, { exact = false } = {}) {
   const w = [...workers].reverse().find((x) => /kernel/.test(x.url())) ?? workers.at(-1);
   if (!w) throw new Error("no kernel worker on the page");
   const text = await w.evaluate(async (r) => {
@@ -360,12 +390,12 @@ export async function kernelAsk(workers, req) {
     const got = new Promise((res) => {
       globalThis.postMessage = (m, ...rest) => (m && m.id === id ? res(m.response) : was.call(globalThis, m, ...rest));
     });
-    globalThis.dispatchEvent(new MessageEvent("message", { data: { kind: "call", id, request: JSON.stringify(r) } }));
+    globalThis.dispatchEvent(new MessageEvent("message", { data: { kind: "call", id, request: r } }));
     try {
       return await Promise.race([got, new Promise((res) => setTimeout(() => res('{"type":"error","message":"no answer in 3 minutes"}'), 180000))]);
     } finally {
       globalThis.postMessage = was;
     }
-  }, req);
-  return JSON.parse(text);
+  }, encodeRequest(req));
+  return exact ? decodeExact(text) : JSON.parse(text);
 }

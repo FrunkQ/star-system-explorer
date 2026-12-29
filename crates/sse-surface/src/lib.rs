@@ -32,6 +32,7 @@ pub mod ice_ground;
 pub mod impacts;
 pub mod kept;
 pub mod landforms;
+mod laws;
 pub mod magnetism;
 pub mod measured;
 pub mod named;
@@ -39,6 +40,7 @@ pub mod ocean_cover;
 pub mod place_hash;
 pub mod plates;
 pub mod plumes;
+pub mod profiles;
 pub mod rays;
 pub mod regimes;
 pub mod rocks;
@@ -374,6 +376,10 @@ pub struct Body {
     /// default for water.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub sea_dissolved: BTreeMap<String, f64>,
+    /// AG1: its air's gases by share of molecules, as its record holds them
+    /// (`atmosphere.composition.<gas>`); empty when nothing says.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub air: BTreeMap<String, f64>,
     /// A gas envelope deep enough that there is no reachable solid surface:
     /// the one rule on the body view (`sse_core::body::deep_envelope`), read
     /// off the world's row when it is built. Every fork on "is it a giant"
@@ -502,6 +508,26 @@ pub struct Body {
     /// beside the heat the moon makes; nothing reads it for physics yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tide_orbit: Option<TideOrbit>,
+}
+
+impl Body {
+    /// AG1: how warm its air keeps its ground, K, over the `bare_k` it would
+    /// have with none in `light_w_m2` of light: by its own gases where its record holds them
+    /// ([`sse_air::ground_k`]), else by the weight of its air alone.
+    pub fn under_its_air_k(&self, bare_k: f64, light_w_m2: f64) -> f64 {
+        let pa = self.pressure_bar * 1e5;
+        if self.air.is_empty() || self.deep_envelope {
+            return sse_physics::warmth::under_air_k(bare_k, pa);
+        }
+        let r = self.radius_earth * R_EARTH_M;
+        let of = |id| sse_physics::constant_or_shipped(id).unwrap_or(0.0);
+        let mass_kg = self.mass_earth * of("M_earth");
+        let gravity = of("G") * mass_kg / (r * r);
+        let boils_in = sse_air::boils_in(light_w_m2, mass_kg);
+        let sea = (self.oceans > 0.0).then(|| self.sea_liquid.as_deref().unwrap_or("h2o"));
+        sse_air::ground_k(bare_k, pa, gravity, &self.air, sea, boils_in)
+            .unwrap_or_else(|_| sse_physics::warmth::under_air_k(bare_k, pa))
+    }
 }
 
 /// HF6.1 (tidal orbits design sections 3.1 to 3.6): a moon's tide budget.
@@ -890,8 +916,17 @@ impl Ctx<'_> {
                 let heat = crate::giant_field::own_heat_w_m2(self.b, t_gyr) > 0.0
                     || crate::giant_field::own_heat_w_m2(self.b, self.b.age_gyr) > 0.0;
                 let glow = |t| crate::giant_field::glow_k(self.b, albedo, t, true);
+                // Under the light it was measured in, the value itself:
+                // `t * x / x` can miss it by the last digit.
+                let scaled = |then: f64, now: f64| {
+                    if then == now {
+                        *t_surface_k
+                    } else {
+                        t_surface_k * then / now
+                    }
+                };
                 match (heat, glow(t_gyr), glow(self.b.age_gyr)) {
-                    (true, Some(then), Some(now)) => t_surface_k * then / now,
+                    (true, Some(then), Some(now)) => scaled(then, now),
                     // The bare temperature then over now, from the block in
                     // force (BE6), so an edited working moves the ratio too.
                     _ if l_now > 0.0 => {
@@ -904,7 +939,7 @@ impl Ctx<'_> {
                         };
                         let now = bare(l_now);
                         if now > 0.0 {
-                            t_surface_k * bare(l) / now
+                            scaled(bare(l), now)
                         } else {
                             *t_surface_k
                         }
@@ -927,13 +962,13 @@ impl Ctx<'_> {
                     stars.push((o.life.state_at(fits, age).luminosity, o.d_au));
                 }
                 // BE6: the bare temperature from the block in force.
-                let t_eq =
-                    sse_physics::warmth::bare_k(crate::starlight::stars_w_m2(&stars), *albedo);
+                let light = crate::starlight::stars_w_m2(&stars);
+                let t_eq = sse_physics::warmth::bare_k(light, *albedo);
                 // GH1: a giant's own heat warms it as well as its star.
                 // BE6b: under the world's own air, the grey greenhouse.
-                sse_physics::warmth::under_air_k(
+                self.b.under_its_air_k(
                     crate::giant_field::warmed_k(self.b, *albedo, t_gyr, t_eq),
-                    self.b.pressure_bar * 1e5,
+                    light,
                 )
             }
         }
@@ -1055,14 +1090,16 @@ pub fn round_ratio(b: &Body) -> f64 {
     if r <= 0.0 {
         return 0.0;
     }
-    let rho = b.mass_earth * M_EARTH_KG / (4.0 / 3.0 * m::PI * r * r * r);
-    let w = crate::ice_ground::water_share(b).clamp(0.0, 1.0);
-    let vi = w / RHO_ICE;
-    let vr = (1.0 - w) / RHO_ROCK;
-    let f = if vi + vr > 0.0 { vi / (vi + vr) } else { 0.0 };
-    let sigma = m::exp(f * m::ln(SIGMA_ICE_PA) + (1.0 - f) * m::ln(SIGMA_ROCK_PA));
-    let r_round = m::sqrt(3.0 * sigma / (2.0 * m::PI * G * rho * rho));
-    r / r_round
+    let x = [
+        r,
+        b.mass_earth * M_EARTH_KG,
+        crate::ice_ground::water_share(b).clamp(0.0, 1.0),
+        RHO_ICE,
+        RHO_ROCK,
+        SIGMA_ICE_PA,
+        SIGMA_ROCK_PA,
+    ];
+    laws::run("sse.surface.roundness", &x)
 }
 
 /// Ice's melting point at low pressure, K.
@@ -1085,9 +1122,8 @@ pub fn shell_activity(t_surface_k: f64, q_w_m2: f64) -> f64 {
     if t_surface_k >= T_MELT_ICE_K || q_w_m2 <= 0.0 {
         return 0.0;
     }
-    let x = CRACK_THROUGH_M / ice_shell_m(t_surface_k, q_w_m2).max(1.0);
-    let x4 = x * x * x * x;
-    x4 / (1.0 + x4)
+    let shell = ice_shell_m(t_surface_k, q_w_m2);
+    laws::run("sse.surface.outweighs", &[CRACK_THROUGH_M, shell])
 }
 
 /// How strongly an ice shell renews its surface, 0 to 1 (HF4c.2): the heat
@@ -1126,9 +1162,7 @@ pub fn water_layer_m(b: &Body) -> f64 {
     if b.deep_envelope || r <= 0.0 || mass <= 0.0 || w <= 0.0 {
         return 0.0;
     }
-    let v_body = 4.0 / 3.0 * m::PI * r * r * r;
-    let v_water = (w * mass / RHO_ICE).min(v_body);
-    r - m::cbrt((v_body - v_water) * 3.0 / (4.0 * m::PI))
+    laws::run("sse.interior.water_layer", &[r, mass, w, RHO_ICE])
 }
 
 /// The conductive thickness of an ice shell carrying `q_w_m2` out to a
@@ -1150,9 +1184,8 @@ pub fn ocean_under_ice(layer_m: f64, t_surface_k: f64, q_w_m2: f64) -> f64 {
     if layer_m <= 0.0 || q_w_m2 <= 0.0 || t_surface_k >= T_MELT_ICE_K {
         return 0.0;
     }
-    let x = layer_m / ice_shell_m(t_surface_k, q_w_m2).max(1.0);
-    let x4 = x * x * x * x;
-    x4 / (1.0 + x4)
+    let shell = ice_shell_m(t_surface_k, q_w_m2);
+    laws::run("sse.surface.outweighs", &[layer_m, shell])
 }
 
 /// Classify one world over its life.
@@ -1430,7 +1463,8 @@ fn mean_motion(b: &Body, o: &Orbit) -> f64 {
     if a <= 0.0 {
         return 0.0;
     }
-    m::sqrt(G * (o.host_msun * M_SUN_KG + b.mass_earth * M_EARTH_KG) / (a * a * a))
+    let both = o.host_msun * M_SUN_KG + b.mass_earth * M_EARTH_KG;
+    laws::run("sse.orbit.mean_motion", &[a, both])
 }
 
 fn span(cx: &Ctx, regime: &str, from: f64, to: f64) -> RegimeSpan {
@@ -1513,6 +1547,8 @@ mod core_tests;
 #[cfg(test)]
 mod cover_tests;
 #[cfg(test)]
+mod crater_ground_tests;
+#[cfg(test)]
 mod detail_tests;
 #[cfg(test)]
 mod frames_tests;
@@ -1536,6 +1572,8 @@ mod rb2b_tests;
 #[cfg(test)]
 mod rb5_tests;
 #[cfg(test)]
+mod rb6_tests;
+#[cfg(test)]
 mod regimes_tests;
 #[cfg(test)]
 mod rocks_tests;
@@ -1549,5 +1587,7 @@ mod survey_tests;
 mod tests;
 #[cfg(test)]
 mod tubes_tests;
+#[cfg(test)]
+mod twin_tests;
 #[cfg(test)]
 mod wear_tests;

@@ -7,7 +7,7 @@ use crate::scenario::{block, fixture, fixtures};
 use crate::Conditions;
 
 fn at(c: &Conditions, day: f64, lat: f64, lon: f64, g: Option<Ground>) -> PlaceWeather {
-    place(&block(), c, Date { day }, lat, lon, g, &[]).0
+    place(&block(), c, Date { day }, lat, lon, g, &[], None).0
 }
 
 fn land(height_m: f64) -> Option<Ground> {

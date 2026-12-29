@@ -103,6 +103,18 @@ try {
     assert.match(await row("stand-off").innerText(), /^3(\.\d)? m/);
     await done();
 
+    // How worn its hull looks: a slider beside the paint, as new to battered; the drawing keeps up.
+    if (!phone) {
+      const list = await b.locator("[data-tab][aria-selected=true]").getAttribute("data-tab");
+      await b.locator("[data-tab=paint]").click();
+      const wear = b.locator("[data-hull-wear]");
+      assert.ok(Math.abs(Number(await wear.inputValue()) - 0.35) < 0.051, "a hull nobody has set is a little worn");
+      await wear.fill("1");
+      assert.equal(await wear.inputValue(), "1");
+      await shot("battered");
+      await b.locator(`[data-tab=${list}]`).click();
+    }
+
     // A shopping list for a plan: bars that count down.
     await b.locator("[data-plan]").selectOption({ value: "this" });
     await b.locator("[data-budget=tanks]").waitFor();

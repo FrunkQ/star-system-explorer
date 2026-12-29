@@ -22,8 +22,10 @@ import type { Hole } from "./ground-solids.ts";
 import { cubeDirection as direction, type LiquidOptics, type LivingLook, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { PLANT_REACH } from "./ground-plants.ts";
 import { offStrip, type WornStrip } from "./ground-tracks.ts";
-import { groundColours, plantsAt, siteFrame, wetCover, type GroundPoint } from "./surface-patch.ts";
+import { nearestRuts, rutGroups, type RutGroup, type RutRun } from "./ground-tracks.ts";
+import { bareAt, groundColours, plantsAt, siteFrame, wetCover, type GroundPoint } from "./surface-patch.ts";
 import { bump, low32, mix32 } from "./place-noise.ts";
+import { coverContrast, NO_SLOPE, slopeAtMetre } from "./ground-relief.ts";
 import { bedAt, bedHeight } from "./ground-beds.ts";
 
 /** Ledges (GU3e): slope (tan) where beds begin to show, and where fully; how strongly hard beds stand and soft ones weather back, per unit contrast. */
@@ -38,9 +40,9 @@ function smooth(a: number, b: number, x: number): number {
 }
 import { LANDFORM_RESOLVE_NODES, LandformStamps, NONE16, NONE8, type GroundCharacterTile, type Landform } from "./ground-landforms.ts";
 import { RiverCarves, type River } from "./ground-rivers.ts";
-import { GroundWorks, changedShapes, workWidth, type DrawnWork } from "./ground-works.ts";
-import { cliffOf, packRecipe, recipeOf, STRUCTURE, TALUS } from "./ground-materials.ts";
-import { CELL_HI, cellGround, rockClasses, rockProfile, rocksIn, stampWeight, type CellAt, type CellGround, type Rock, type RockGround } from "./ground-rocks.ts";
+import { GroundWorks, changedShapes, stoneSwept, workReach, workWidth, type DrawnWork } from "./ground-works.ts";
+import { cliffOf, packRecipe, recipeOf, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
+import { rockOfCell, cellsOver, CELL_HI, cellGround, ROCK_TALL, rockClasses, rockProfile, ROCK_MIN_M, rocksIn, stampWeight, type CellAt, type CellGround, type Rock, type RockGround } from "./ground-rocks.ts";
 
 type V3 = [number, number, number];
 
@@ -117,6 +119,13 @@ const SLOPE_DAMP_TAN2 = TAN2_30;
  */
 export const FIRST_BUMP_CAP = 0.25;
 
+/** A groundwork as the levels lay it: alone, the width a level must resolve to show it, and level 0's nodes it reaches. */
+interface LaidWork {
+  shape: DrawnWork;
+  one: GroundWorks;
+  wide_m: number;
+  box: [number, number, number, number];
+}
 /** The three drawing tiers' settings (design 3.2, 7): nodes a side per level (odd, so edges sit on parent nodes), finest spacing, triangle aim. */
 export const CLIPMAP_TIERS = {
   ultra: { n: 255, finest_m: 0.02 },
@@ -129,7 +138,7 @@ export type ClipmapTier = keyof typeof CLIPMAP_TIERS;
  * a point sees, in the vertex stage; and how many rocks are drawn as shapes near the eye (gpu-rocks.ts; none on the
  * basic tier and phones, where rocks are bumps in the ground only: design 7).
  */
-export const GROUND_MARCH = { ultra: { sun: 14, sky: 4, rocks: 12000, plants: PLANT_REACH.ultra }, high: { sun: 8, sky: 3, rocks: 3000, plants: PLANT_REACH.high }, basic: { sun: 5, sky: 0, rocks: 0, plants: PLANT_REACH.basic } } as const;
+export const GROUND_MARCH = { ultra: { sun: 14, sky: 4, rocks: 12000, plants: PLANT_REACH.ultra }, high: { sun: 9, sky: 3, rocks: 6000, plants: PLANT_REACH.high }, basic: { sun: 6, sky: 0, rocks: 0, plants: PLANT_REACH.basic } } as const;
 
 /** The tier for a TrueRun plan tier ("gpu-ultra", "gpu-high", "gpu-basic", "still"). */
 export function clipmapTier(planTier: string): ClipmapTier {
@@ -174,7 +183,7 @@ export interface ClipmapSetup {
   /** Raise or lower along a direction (a lumpy small body's shape over its mean radius, as readPatch's `lump`). */
   lump?: (d: V3) => number;
   /** The ground where no tile was given: height (m), cover, material, albedo. */
-  beyond: (d: V3) => { z: number; cover: number; material: number; albedo: number; plants?: GroundPoint["plants"] };
+  beyond: (d: V3) => { z: number; cover: number; material: number; albedo: number; bare?: GroundPoint["bare"]; plants?: GroundPoint["plants"] };
   /** The ground's character for the whole site: what a node with no `character` tile over it draws from. */
   detail: GroundDetail;
   /**
@@ -228,6 +237,13 @@ export interface NearRock {
   rank: number;
 }
 
+/**
+ * How much a rock lifts the ground at a node, where it rises `profile` over its foot and its top is `over` above the bare
+ * ground there. A rock stands upright, so on a slope the uphill ground buries part of it: lifted by the whole profile,
+ * that ground stood out over the drawn stone as a ragged fin. Downhill it is filled to the profile, no more.
+ */
+const rockLift = (profile: number, over: number): number => Math.max(0, Math.min(profile, over));
+
 /** One level: its origin node, its nodes (toroidal by node number mod n), and whether it changed since last drawn. */
 export interface Level {
   k: number;
@@ -238,6 +254,8 @@ export interface Level {
   h: Float64Array;
   /** The landforms' stamp on each node, m (drawn and walked on; never read by the next level's bake). */
   lf: Float32Array;
+  /** The rocks' part of `lf`, m. */
+  rk: Float32Array;
   /** Whether this level holds anything yet. */
   filled: boolean;
   /** Bumped whenever nodes change (the GPU re-uploads the level). */
@@ -257,6 +275,14 @@ export class GroundClipmap {
    * 1 where a liquid covers it, or minus how high its closed canopy stands over the ground, m (VG3's carpet).
    */
   readonly look: Float32Array;
+  /**
+   * Level 0's grain per node (toroidal), for what is drawn finer than the levels (ground-relief.ts): how much redder,
+   * greener, bluer bare rock is than the ground as a whole where some of it is mantled (`coverContrast`, linear
+   * reflectance; 0: no telling them apart), and the ground's roughness as log2 of its slope at a metre (`slopeAtMetre`).
+   */
+  readonly grain: Float32Array;
+  /** The ground's Hurst exponent over level 0, its mean over the nodes that are rough at all. */
+  hurst = 0.8;
   /** Level 0's material per node (MATERIALS index) and its surface age bucket (seeds the bumps: renewed ground, new bumps). */
   readonly material: Uint8Array;
   readonly era: Uint8Array;
@@ -289,7 +315,11 @@ export class GroundClipmap {
   /** Whether anything is drawn on top of the chain of levels (landforms, rivers, rocks). */
   private onTop: boolean;
   /** What was dug out or filled in, laid last. Each work alone, with the width a level must resolve to show it. */
-  private works: { shape: DrawnWork; one: GroundWorks; wide_m: number }[] = [];
+  private works: LaidWork[] = [];
+  /** Each work as it is laid, kept while its shape is: a drive adds one every few metres and the rest are as they were. */
+  private readonly laidAs = new WeakMap<DrawnWork, LaidWork>();
+  /** The vehicles' tracks among them, as the ground's own shading draws them where its nodes are too far apart. */
+  private ruts: RutGroup[] = [];
   private laid: DrawnWork[] = [];
   private charByKey = new Map<string, GroundCharacterTile>();
   readonly frame: ReturnType<typeof siteFrame>;
@@ -311,8 +341,9 @@ export class GroundClipmap {
     this.face = faceOfDir(this.frame.up).face;
     this.N0 = 2 ** setup.level * setup.samples;
     const nn = setup.n * setup.n;
-    this.levels = Array.from({ length: setup.levels }, (_, k) => ({ k, ox: 0, oy: 0, h: new Float64Array(nn), lf: new Float32Array(nn), filled: false, version: 0 }));
+    this.levels = Array.from({ length: setup.levels }, (_, k) => ({ k, ox: 0, oy: 0, h: new Float64Array(nn), lf: new Float32Array(nn), rk: new Float32Array(nn), filled: false, version: 0 }));
     this.look = new Float32Array(nn * 4);
+    this.grain = new Float32Array(nn * 4);
     this.material = new Uint8Array(nn);
     this.era = new Uint8Array(nn);
     this.first = new Float64Array(nn);
@@ -408,6 +439,17 @@ export class GroundClipmap {
     return c === undefined || c === NONE16 ? fallback : c / 100;
   }
 
+  /** The ground's own colour at a point: linear reflectance, from the node nearest it; null off level 0. */
+  colourAt(x: number, y: number): [number, number, number] | null {
+    const [px, py] = this.nodeOfLocal(x, y);
+    const [i, j] = [Math.round(px), Math.round(py)];
+    const L = this.levels[0]!;
+    const n = this.s.n;
+    if (!L.filled || i < L.ox || j < L.oy || i > L.ox + n - 1 || j > L.oy + n - 1) return null;
+    const q = (mod(j, n) * n + mod(i, n)) * 4;
+    return [this.look[q]!, this.look[q + 1]!, this.look[q + 2]!];
+  }
+
   /** What grows at a point (level-0 node units), from the node nearest it; null under a liquid, where nothing does, or off level 0. */
   growthAt(px: number, py: number): { closure: number; low: number; moist: number; canopy_m: number } | null {
     const L = this.levels[0]!;
@@ -428,7 +470,11 @@ export class GroundClipmap {
 
   /** A point in level-0 node units, in the site's local frame (m east, north: the tangent plane's own projection). */
   localOfNode(px: number, py: number): [number, number] {
-    const d = this.dirOfNode(px, py);
+    return this.localOfDir(this.dirOfNode(px, py));
+  }
+
+  /** A direction from the world's centre, in the same frame. */
+  private localOfDir(d: V3): [number, number] {
     const f = this.frame;
     const R = this.s.radius_m;
     const up = d[0] * f.up[0] + d[1] * f.up[1] + d[2] * f.up[2];
@@ -483,9 +529,47 @@ export class GroundClipmap {
       }
       L.filled = true;
       L.version++;
+      if (k === 0) this.hurst = this.meanHurst();
       // A node a level keeps is still its own value: every node is a pure function of the kernel's samples and its key.
     }
     return this.baked - before;
+  }
+
+  /** The mean Hurst exponent of level 0's nodes that have any roughness (0.8 where none has). */
+  private meanHurst(): number {
+    let sum = 0;
+    let of = 0;
+    for (let q = 0; q < this.first.length; q++) if (this.first[q]! > 0) ((sum += this.hurstPct[q]! / 100), of++);
+    return of ? sum / of : 0.8;
+  }
+
+  /** Level 0's square on the site: its middle (m), half its width in nodes, and the turn from site metres to its nodes (d i/d x, d i/d y, d j/d x, d j/d y). */
+  square(): { x: number; y: number; half: number; inv: [number, number, number, number] } {
+    const p = levelPlace(this, 0, 0, 0);
+    return { x: p.a[0], y: p.a[1], half: (this.s.n - 1) / 2, inv: p.Jinv };
+  }
+
+  /**
+   * Level 0's grain as a whole, for the coarser ground round it: bare rock's colour over the ground's, less 1, the
+   * share mantled, and the roughness (`grain`). Over its dry nodes; the roughness over those that have any (NO_SLOPE where none has).
+   */
+  meanGrain(): { contrast: [number, number, number]; over: number; log2_slope: number; hurst: number; grit: number } {
+    const c: [number, number, number] = [0, 0, 0];
+    let over = 0;
+    let slope = 0;
+    let of = 0;
+    let rough = 0;
+    let grit = 0;
+    for (let q = 0; q < this.first.length; q++) {
+      if (this.look[q * 4 + 3]! > 0.5) continue;
+      of++;
+      const s = this.grain[q * 4 + 3]!;
+      if (s > NO_SLOPE) ((slope += s), (grit += Math.tan(((STRUCTURES[this.recipe0[q * 4]!]?.rough_deg ?? 0) * Math.PI) / 180)), rough++);
+      over += this.recipe0[q * 4 + 3]! / 255;
+      for (let b = 0; b < 3; b++) c[b] = c[b]! + this.grain[q * 4 + b]! / Math.max(1e-3, this.look[q * 4 + b]!);
+    }
+    if (!of) return { contrast: [0, 0, 0], over: 0, log2_slope: NO_SLOPE, hurst: this.hurst, grit: 0 };
+    return { contrast: [c[0] / of, c[1] / of, c[2] / of], over: over / of, log2_slope: rough ? slope / rough : NO_SLOPE, hurst: this.hurst, grit: rough ? grit / rough : 0 };
   }
 
   /**
@@ -503,7 +587,7 @@ export class GroundClipmap {
     for (const w of this.works) {
       const nodes = w.wide_m / this.spacing(k);
       const weight = Math.min(1, Math.max(0, (nodes - LANDFORM_RESOLVE_NODES) / LANDFORM_RESOLVE_NODES));
-      const box = weight > 0 ? this.boxOf(w.shape, k) : null;
+      const box = weight > 0 ? this.boxOf(w, k) : null;
       if (!box) continue;
       const sc = 2 ** k;
       for (let j = Math.max(y0, box[1]); j <= Math.min(y1, box[3]); j++)
@@ -515,11 +599,23 @@ export class GroundClipmap {
     }
   }
 
+  private laidWork(shape: DrawnWork): LaidWork {
+    let w = this.laidAs.get(shape);
+    if (!w) this.laidAs.set(shape, (w = { shape, one: new GroundWorks([shape], this.s.radius_m), wide_m: workWidth(shape), box: this.box0(shape) }));
+    return w;
+  }
+
   /** The nodes of level k a groundwork can reach, inclusive. */
-  private boxOf(s: DrawnWork, k: number): [number, number, number, number] {
+  private boxOf({ box: [x0, y0, x1, y1] }: LaidWork, k: number): [number, number, number, number] {
+    const sc = 2 ** k;
+    return [Math.floor(x0 * sc), Math.floor(y0 * sc), Math.ceil(x1 * sc), Math.ceil(y1 * sc)];
+  }
+
+  /** The same, in level 0's node units. */
+  private box0(s: DrawnWork): [number, number, number, number] {
     // A straight run between two points bows off the face's own straight line by its length squared over 8 radii.
     const run = s.line.reduce((most, p, i) => (i ? Math.max(most, Math.hypot(p[0] - s.line[i - 1]![0], ((p[1] - s.line[i - 1]![1] + 540) % 360) - 180) * (Math.PI / 180) * this.s.radius_m) : 0), 0);
-    const pad = ((s.half_width_m + s.side_m + (run * run) / (8 * this.s.radius_m)) / this.s.spacing_m) * WORK_BOX_SLACK + 1;
+    const pad = ((workReach(s, ROCK_MIN_M) + (run * run) / (8 * this.s.radius_m)) / this.s.spacing_m) * WORK_BOX_SLACK + 1;
     let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const [la, lo] of s.line) {
       const f = siteFrame(la, lo).up;
@@ -528,8 +624,7 @@ export class GroundClipmap {
       const y = ((v + 1) / 2) * this.N0 - 0.5;
       ((x0 = Math.min(x0, x)), (y0 = Math.min(y0, y)), (x1 = Math.max(x1, x)), (y1 = Math.max(y1, y)));
     }
-    const sc = 2 ** k;
-    return [Math.floor((x0 - pad) * sc), Math.floor((y0 - pad) * sc), Math.ceil((x1 + pad) * sc), Math.ceil((y1 + pad) * sc)];
+    return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
   }
 
   /**
@@ -543,14 +638,20 @@ export class GroundClipmap {
     const here = this.frame.up;
     // A work past the horizon of the site's face cannot be in any level's window.
     const near = (s: DrawnWork) => s.line.some(([la, lo]) => dot(siteFrame(la, lo).up, here) > 0.5);
-    this.works = now.filter(near).map((shape) => ({ shape, one: new GroundWorks([shape], this.s.radius_m), wide_m: workWidth(shape) }));
+    this.works = now.filter(near).map((shape) => this.laidWork(shape));
+    this.ruts = rutGroups(this.works.flatMap(({ shape: s }): RutRun[] => {
+      if (s.ruts_m === undefined || !("by_m" in s.change)) return [];
+      const more = { apart: s.ruts_m / 2, half: s.half_width_m, side: s.side_m, depth: -s.change.by_m };
+      const at = s.line.map((p) => this.localOfDir(siteFrame(...p).up));
+      return at.slice(1).map(([bx, by], i) => ({ ax: at[i]![0], ay: at[i]![1], bx, by, ...more }));
+    }));
     this.onTop ||= this.works.length > 0;
     const n = this.s.n;
     let laid = 0;
     for (const L of this.levels) {
       if (!L.filled) continue;
       for (const s of changed) {
-        const b = this.boxOf(s, L.k);
+        const b = this.boxOf(this.laidWork(s), L.k);
         const [x0, y0, x1, y1] = [Math.max(b[0], L.ox), Math.max(b[1], L.oy), Math.min(b[2], L.ox + n - 1), Math.min(b[3], L.oy + n - 1)];
         if (x0 > x1 || y0 > y1) continue;
         // What grows is level 0's own look: cleared where the ground is fresh, back where it is not.
@@ -586,6 +687,8 @@ export class GroundClipmap {
     let grain: number | undefined, crack: number | undefined, crackM: number | undefined, bed: number | undefined, bedM: number | undefined, bedDir: number | undefined;
     let layer: [number, number, number, number, number] | undefined;
     let plants: GroundPoint["plants"];
+    let bare: GroundPoint["bare"];
+    let rock: GroundPoint["bare"];
     if (this.plants) this.plants.fill(0, q * 4, q * 4 + 4);
     let canopy = 0;
     const inFace = i >= 0 && j >= 0 && i < this.N0 && j < this.N0;
@@ -599,6 +702,8 @@ export class GroundClipmap {
       albedo = t.albedo[a]! / 1000;
       age = t.surface_age_myr[a] ?? 0;
       plants = plantsAt(t, a);
+      const own = bareAt(t, a);
+      if (own) ((bare = own.bare), (rock = own.rock));
       const lv = t.living;
       if (this.plants && lv) {
         const tall = lv.canopy_dm[a]! / 10;
@@ -660,6 +765,7 @@ export class GroundClipmap {
       material = b.material;
       albedo = b.albedo;
       plants = b.plants;
+      bare = b.bare;
     }
     if (d && s.lump) z += (s.lump(d) - 1) * s.radius_m;
     const L = this.levels[0]!;
@@ -668,8 +774,10 @@ export class GroundClipmap {
     const depth = cover !== 0 ? Math.max(0, (s.sea_m ?? 0) - z) : 0;
     // Ice on land is ground (snow structures, rocks where the kernel has them); only a liquid or sea ice is wet.
     const wet = wetCover(cover, depth);
-    const c = groundColours({ z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}), ...(plants && !wet ? { plants } : {}) });
+    const c = groundColours({ z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}), ...(bare && !wet ? { bare } : {}), ...(plants && !wet ? { plants } : {}) });
     this.look.set([c.albedo[0], c.albedo[1], c.albedo[2], wet ? 1 : -canopy], q * 4);
+    const over = snow > 0.02 ? snow : s.air ? dust : 0;
+    const contrast = bare && rock && !wet ? coverContrast(bare, rock, over) : ([0, 0, 0] as const);
     this.material[q] = material;
     this.era[q] = ageBucket(age);
     this.first[q] = Math.min(rough, FIRST_BUMP_CAP * s.spacing_m);
@@ -679,6 +787,7 @@ export class GroundClipmap {
     this.dipDeg[q] = layer ? layer[3] : 0;
     this.dipDir[q] = layer ? layer[4] : 0;
     this.hurstPct[q] = hurst >= 0 ? Math.min(100, hurst) : Math.round((MATERIAL_SHAPE[material]?.hurst ?? 0.8) * 100);
+    this.grain.set([contrast[0], contrast[1], contrast[2], wet ? NO_SLOPE : slopeAtMetre(this.first[q]!, s.spacing_m, this.hurstPct[q]! / 100)], q * 4);
     // No rocks under a liquid (the bed is drawn smooth under the sea's own surface).
     this.rockShare[q] = wet ? 0 : rockShare;
     this.rockMax[q] = rockMax;
@@ -838,16 +947,57 @@ export class GroundClipmap {
     if (!cut && !this.s.clear?.length && !this.s.worn?.length && !this.works.length && !this.s.drowned) return all;
     return all.filter((r) => {
       const [x, y] = this.localOfNode(r.px, r.py);
-      return !(cut && cut.at(x, y) > 0) && !this.cleared(x, y, r.d / 2);
+      return !(cut && cut.at(x, y) > 0) && !this.cleared(x, y, r.d / 2, r.d / 2, r.d);
     });
   }
 
-  /** Is this spot on ground freshly dug or filled, where nothing grows and no rock lies yet? */
-  private fresh(x: number, y: number): boolean {
+  /** The highest rock that stands over `least_m` high within `r_m` of a spot, m (0: none). */
+  boulderAt(x: number, y: number, r_m: number, least_m: number): number {
+    // No rock stands more than ROCK_TALL of its width.
+    const classes = this.rockClasses.filter((c) => (this.s.spacing_m / 2 ** c) * CELL_HI * ROCK_TALL > least_m);
+    if (!classes.length || !this.levels[0]!.filled) return 0;
+    const [px, py] = this.nodeOfLocal(x, y);
+    const span = (r_m / this.s.spacing_m) * WORK_BOX_SLACK;
+    let high = 0;
+    for (const r of this.rocksIn(px - span, py - span, px + span, py + span, classes)) {
+      if (!(r.h > Math.max(least_m, high))) continue;
+      const [rx, ry] = this.localOfNode(r.px, r.py);
+      if (Math.hypot(rx - x, ry - y) < r_m + r.b / 2) high = r.h;
+    }
+    return high;
+  }
+
+  /**
+   * Is this spot on ground freshly dug or filled, where nothing grows and no rock lies yet? Ground that was only swept
+   * keeps the stones too big to move: `stone_m` is the width of the one asked about (0: a plant).
+   */
+  private fresh(x: number, y: number, stone_m = 0): boolean {
     if (!this.works.length) return false;
     const [px, py] = this.nodeOfLocal(x, y);
     const d = this.dirOfNode(px, py);
-    return this.works.some((w) => !w.shape.grown && w.one.share(d) > 0.1);
+    return this.works.some((w) => !w.shape.grown && (w.shape.sweeps && stone_m > 0 ? stone_m <= stoneSwept(w.shape.sweeps, w.one.off(d)) : w.one.share(d) > 0.1));
+  }
+
+  /** The vehicles' tracks nearest to a local point (ground-tracks.ts). */
+  rutsNear(x: number, y: number): readonly RutGroup[] {
+    return nearestRuts(this.ruts, x, y);
+  }
+
+  /** How far from the eye the levels up to `finest` still show a rut this wide as shape, m (0: none does). */
+  rutsShaped(wide_m: number, finest: number): number {
+    for (let k = finest; k > 0; k--) if (wide_m / this.spacing(k) < 1.5 * LANDFORM_RESOLVE_NODES) return k === finest ? 0 : (this.s.n / 2) * this.spacing(k + 1);
+    return (this.s.n / 2) * this.spacing(0);
+  }
+
+  /** The nearest blast zones to a local point, at most `most`: the middle and how far out the ground's old skin is gone, m. */
+  sweptNear(x: number, y: number, most: number): { x: number; y: number; r: number }[] {
+    const out: { x: number; y: number; r: number; d: number }[] = [];
+    for (const { shape: s } of this.works) {
+      if (s.grown || !s.sweeps?.bared_m) continue;
+      const [ax, ay] = this.localOfDir(siteFrame(...s.line[0]!).up);
+      out.push({ x: ax, y: ay, r: s.sweeps.bared_m, d: Math.hypot(ax - x, ay - y) });
+    }
+    return out.sort((a, b) => a.d - b.d).slice(0, most);
   }
 
   /** The drawn ground's height at a local point before anyone dug or filled there, m; NaN where nothing is baked. */
@@ -872,8 +1022,8 @@ export class GroundClipmap {
   }
 
   /** Is this spot (and `more` metres round it) on ground cleared for something built? Worn ground asks only for `foot`. */
-  cleared(x: number, y: number, more = 0, foot = more): boolean {
-    return !!this.s.clear?.some((c) => Math.hypot(x - c.x, y - c.y) < c.r + more) || !!this.s.worn?.some((w) => offStrip(w, x, y) < foot) || this.fresh(x, y) || !!this.s.drowned?.(x, y);
+  cleared(x: number, y: number, more = 0, foot = more, stone_m = 0): boolean {
+    return !!this.s.clear?.some((c) => Math.hypot(x - c.x, y - c.y) < c.r + more) || !!this.s.worn?.some((w) => offStrip(w, x, y) < foot) || this.fresh(x, y, stone_m) || !!this.s.drowned?.(x, y);
   }
 
   /** Metres east and north per level-0 node unit along i and along j, at a point: [dxdi, dxdj, dydi, dydj]. */
@@ -944,6 +1094,8 @@ export class GroundClipmap {
     const sc = 2 ** k;
     const classes = this.rockClasses.filter((c) => stampWeight((this.s.spacing_m / 2 ** c) * CELL_HI, sp) > 0);
     if (!classes.length) return;
+    // Where rocks lie over each other the ground is lifted to the highest, not by their sum, which stood out over them all.
+    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) L.rk[mod(j, n) * n + mod(i, n)] = 0;
     const rocks = this.rocksIn(x0 / sc, y0 / sc, x1 / sc, y1 / sc, classes);
     for (const r of rocks) {
       const w = stampWeight(r.d, sp);
@@ -952,6 +1104,11 @@ export class GroundClipmap {
       const unit = Math.min(Math.hypot(J[0], J[2]), Math.hypot(J[1], J[3]));
       // The rock's reach in level-k nodes (its long half-axis, with room for the face's stretch).
       const reach = ((r.a / 2) / unit) * sc * 1.1 + 1;
+      const foot = this.rockFoot(r);
+      // The ground falls from the last node on a rock to the first one off it, so its bump keeps a node inside the rock's
+      // edge (at most a third of the way in), or that fall stands out round the drawn shape as teeth.
+      const inside = (axis: number) => 1 / Math.max(2 / 3, 1 - (2 * unit) / (sc * axis));
+      const [in_a, in_b] = [inside(r.a), inside(r.b)];
       const ci = r.px * sc;
       const cj = r.py * sc;
       const i0 = Math.max(x0, Math.floor(ci - reach));
@@ -965,14 +1122,19 @@ export class GroundClipmap {
           const di = (i - ci) / sc;
           const ex = J[0] * di + J[1] * dj;
           const ny = J[2] * di + J[3] * dj;
-          const z = rockProfile(r, r.cos * ex + r.sin * ny, -r.sin * ex + r.cos * ny);
+          const z = rockProfile(r, (r.cos * ex + r.sin * ny) * in_a, (-r.sin * ex + r.cos * ny) * in_b);
           if (z > 0) {
             const q = row + mod(i, n);
-            L.lf[q] = L.lf[q]! + w * z;
+            L.rk[q] = Math.max(L.rk[q]!, w * rockLift(z, foot + z - L.h[q]! - L.lf[q]!));
           }
         }
       }
     }
+    for (let j = y0; j <= y1; j++)
+      for (let i = x0; i <= x1; i++) {
+        const q = mod(j, n) * n + mod(i, n);
+        L.lf[q] = L.lf[q]! + L.rk[q]!;
+      }
   }
 
   /**
@@ -994,10 +1156,39 @@ export class GroundClipmap {
     return `rock@${this.face}.${this.s.level + Math.round(Math.log2(this.s.samples)) + r.c}.${r.i}.${r.j}`;
   }
 
-  /** One class's rocks round the eye worth drawing as shapes (as `rocksNear`, unsorted; empty for a class too small). */
-  rocksNearIn(c: number, eye_x: number, eye_y: number, min_m = 0.1, per_m = 120): NearRock[] {
+  /** One class's rocks round an eye `above_m` over the ground, worth drawing as shapes (as `rocksNear`, unsorted; empty for a class too small, or too small to see from there). */
+  rocksNearIn(c: number, eye_x: number, eye_y: number, min_m = 0.1, per_m = 120, above_m = 0): NearRock[] {
+    const out: NearRock[] = [];
+    for (const row of this.rocksNearRows(c, eye_x, eye_y, min_m, per_m, above_m)) for (const r of row) out.push(r);
+    return out;
+  }
+
+  /** The finest level too coarse to show a rock `d_m` wide (`stampWeight`): the one whose ground it stands on. */
+  footLevel(d_m: number): number {
+    let k = 0;
+    while (k + 1 < this.levels.length && stampWeight(d_m, this.spacing(k + 1)) <= 0) k++;
+    return k;
+  }
+
+  /** How many levels, from the coarsest, hold ground now. */
+  get filledLevels(): number {
+    let k = 0;
+    while (k < this.levels.length && this.levels[k]!.filled) k++;
+    return k;
+  }
+
+  /**
+   * The ground a rock stands on, without any rock's bump: at its middle, on `footLevel`. The same whichever level it is
+   * drawn on and from wherever it is seen, so its bump and its shape, worked at different times, always meet.
+   */
+  private rockFoot(r: Rock): number {
+    return this.heightAtNode(r.px, r.py, this.footLevel(r.d), Number.NaN, Number.NaN, true);
+  }
+
+  /** `rocksNearIn` a row of cells at a time (the array is used again for the next row), so a frame can stop between rows. */
+  *rocksNearRows(c: number, eye_x: number, eye_y: number, min_m = 0.1, per_m = 120, above_m = 0): Generator<NearRock[], void, void> {
     const cell = this.s.spacing_m / 2 ** c;
-    if (!this.rockClasses.includes(c) || cell * CELL_HI < min_m || !this.levels[0]!.filled) return [];
+    if (!this.rockClasses.includes(c) || cell * CELL_HI < min_m || per_m * cell * CELL_HI <= above_m || !this.levels[0]!.filled) return;
     const [ex, ey] = this.nodeOfLocal(eye_x, eye_y);
     // Local metres of a point in level-0 node units by level 0's second-order expansion round the eye (exact to
     // centimetres over its whole square: levelPlace), instead of the cube mapping for every rock.
@@ -1005,23 +1196,26 @@ export class GroundClipmap {
     const cut = this.s.cut;
     const out: NearRock[] = [];
     const n = this.s.n;
-    const span = (per_m * cell * CELL_HI) / this.s.spacing_m;
-    for (const r of rocksIn(this.s.seed, this.face, [c], this.s.spacing_m, ex - span, ey - span, ex + span, ey + span, this.cellAt)) {
-      if (r.d < min_m) continue;
-      const [lx, ly] = placeOf(P, r.px - P.cx, r.py - P.cy);
-      const dist = Math.hypot(lx, ly);
-      if (dist > per_m * r.d) continue;
-      const x = lx + eye_x;
-      const y = ly + eye_y;
-      if ((cut && cut.at(x, y) > 0) || this.cleared(x, y, r.d / 2)) continue;
-      const k = this.levelAtNode(r.px, r.py);
-      if (k < 0) continue;
-      const z = this.heightAtNode(r.px, r.py, this.levels.length - 1, x, y) - r.h * stampWeight(r.d, this.spacing(k));
-      if (!Number.isFinite(z)) continue;
-      const q0 = mod(Math.round(r.py), n) * n + mod(Math.round(r.px), n);
-      out.push({ rock: r, x, y, z, q0, rank: dist / r.d });
+    const span = Math.sqrt((per_m * cell * CELL_HI) ** 2 - above_m * above_m) / this.s.spacing_m;
+    const box = cellsOver(c, ex - span, ey - span, ex + span, ey + span);
+    for (let j = box.j0; j <= box.j1; j++) {
+      out.length = 0;
+      for (let i = box.i0; i <= box.i1; i++) {
+        const r = rockOfCell(this.s.seed, this.face, c, i, j, cell, this.cellAt);
+        if (!r || r.d < min_m) continue;
+        const [lx, ly] = placeOf(P, r.px - P.cx, r.py - P.cy);
+        const dist = Math.hypot(lx, ly, above_m);
+        if (dist > per_m * r.d) continue;
+        const x = lx + eye_x;
+        const y = ly + eye_y;
+        if ((cut && cut.at(x, y) > 0) || this.cleared(x, y, r.d / 2, r.d / 2, r.d)) continue;
+        const z = this.rockFoot(r);
+        if (!Number.isFinite(z)) continue;
+        const q0 = mod(Math.round(r.py), n) * n + mod(Math.round(r.px), n);
+        out.push({ rock: r, x, y, z, q0, rank: dist / r.d });
+      }
+      yield out;
     }
-    return out;
   }
 
   private scratchBuf = new Float64Array(0);
@@ -1080,12 +1274,12 @@ export class GroundClipmap {
   }
 
   /** The drawn ground's height at a point in level-0 node units (its local point, for the cuts, if known). */
-  heightAtNode(p0x: number, p0y: number, finest = this.levels.length - 1, x = Number.NaN, y = Number.NaN): number {
-    if (this.s.cut && !Number.isFinite(x)) [x, y] = this.localOfNode(p0x, p0y);
+  heightAtNode(p0x: number, p0y: number, finest = this.levels.length - 1, x = Number.NaN, y = Number.NaN, bare = false): number {
+    if (!bare && this.s.cut && !Number.isFinite(x)) [x, y] = this.localOfNode(p0x, p0y);
     for (let k = Math.min(finest, this.levels.length - 1); k >= 0; k--) {
       const px = p0x * 2 ** k;
       const py = p0y * 2 ** k;
-      if (this.holds(k, px, py)) return bilinear(this.levels[k]!.h, this.s.n, px, py) + (this.onTop ? bilinear(this.levels[k]!.lf, this.s.n, px, py) : 0) - (this.s.cut?.at(x, y) ?? 0);
+      if (this.holds(k, px, py)) return bilinear(this.levels[k]!.h, this.s.n, px, py) + (this.onTop ? bilinear(this.levels[k]!.lf, this.s.n, px, py) - (bare ? bilinear(this.levels[k]!.rk, this.s.n, px, py) : 0) : 0) - (bare ? 0 : (this.s.cut?.at(x, y) ?? 0));
     }
     return Number.NaN;
   }

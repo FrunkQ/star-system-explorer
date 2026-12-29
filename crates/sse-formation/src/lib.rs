@@ -24,6 +24,7 @@ pub mod pipeline;
 pub mod scenario;
 pub mod secular;
 pub mod spectral;
+pub mod stages;
 pub mod stars;
 pub mod violent;
 
@@ -52,7 +53,11 @@ mod pipeline_tests;
 #[cfg(test)]
 mod rb6_tests;
 #[cfg(test)]
+mod scoreboard_tests;
+#[cfg(test)]
 mod spectral_tests;
+#[cfg(test)]
+mod stages_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

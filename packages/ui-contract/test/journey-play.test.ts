@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { journeyAt, journeyPlan, type JourneyPlan } from "../src/journey.ts";
-import { ARRIVES_M, arrival, endingOn, homeInCube, journeyPose, journeyStep, journeySteps, nearbyAim, readyHold, webEye, widthLine, JOURNEY_STEP_MAX_S, SEAM_HOLD_S } from "../src/journey-play.ts";
+import { ARRIVES_M, OVER_TO_WORLD, overToWorld, starAside, starSlides, worldAside, turnsAt, TURNS, aloneFrom, arrival, endingOn, homeInCube, journeyPose, journeyStep, journeySteps, nearbyAim, readyHold, webEye, widthLine, JOURNEY_STEP_MAX_S, SEAM_HOLD_S } from "../src/journey-play.ts";
 import { checkPose } from "../src/pose.ts";
 import { projectNearby } from "../src/galaxies-nearby.ts";
 import { constant } from "../src/sheet.ts";
@@ -249,6 +249,8 @@ test("the last picture of a zoom is the card's own: its lens and where it looks 
   const dir = (p: Pose): Vec3 => (p.look && "dir" in p.look ? p.look.dir : [-p.eye_dir[0], -p.eye_dir[1], -p.eye_dir[2]]);
   assert.ok(dir(last).every((x, k) => Math.abs(x - dir(card)[k]!) < 1e-9), "looking where the card looks");
   // It starts at the world's middle, moves evenly, and stays level.
+  // Wider than that another level is still fading over it: it looks at the middle, as that one does.
+  assert.deepEqual(dir(at(3000 * end)), dir(at(100 * end)));
   let before = dir(at(100 * end));
   assert.ok(before.every((x, k) => Math.abs(x + card.eye_dir[k]!) < 1e-9));
   for (let i = 1; i <= 60; i++) {
@@ -260,4 +262,72 @@ test("the last picture of a zoom is the card's own: its lens and where it looks 
     before = d;
   }
   assert.deepEqual(endingOn(last, { ...card, about: "other" }, end, end), last, "another frame's card is left alone");
+});
+
+test("a level is on its own from where the one above has wholly faded", () => {
+  const r = journeyPlan({ to: "world", approach: { from: "galaxy" }, drawn: () => true });
+  if (!r.ok) throw new Error(r.why);
+  const p = r.plan;
+  const last = p.path.length - 1;
+  const seam = p.seams.find((s) => s.to_entry === last)!;
+  assert.equal(journeyAt(p, seam.fade[1] - 1e-3).views.length, 2);
+  assert.equal(journeyAt(p, seam.fade[1] + 1e-3).views.length, 1);
+  assert.ok(Math.abs(aloneFrom(p, last) / journeyAt(p, seam.fade[1]).width_m - 1) < 1e-9);
+  assert.equal(aloneFrom(p, 0), journeyAt(p, 0).width_m);
+});
+
+test("down to a world: the camera keeps the star in the middle until the two are well apart, then goes over to the world", () => {
+  const far = 7e9;
+  assert.equal(overToWorld(1e13, far), 0, "from far off, on the star");
+  assert.equal(overToWorld(OVER_TO_WORLD[0] * far, far), 0);
+  assert.equal(overToWorld(OVER_TO_WORLD[1] * far, far), 1);
+  assert.equal(overToWorld(1e8, far), 1, "near it, on the world");
+  let last = 0;
+  for (let w = 7 * far; w > far; w *= 0.98) {
+    const u = overToWorld(w, far);
+    assert.ok(u >= last && u - last < 0.03, "smoothly");
+    // The world is either well clear of the star's middle, or still small in its glare with the star in the middle.
+    last = u;
+  }
+  assert.equal(overToWorld(1e12, 0), 1, "a world whose place is not known is aimed at as before");
+});
+
+test("a camera on neither a body nor the middle says which way it looks", () => {
+  const cam = { width_m: 1e10, eye_dir: [1, 0, 0] as [number, number, number], up: [0, 0, 1] as [number, number, number] };
+  assert.deepEqual(journeyPose(cam, { about: "s", target_m: [0, 5e9, 0], fov_deg: 40 }).look, { dir: [-1, -0, -0] });
+  assert.equal(journeyPose(cam, { about: "s", target_m: [0, 0, 0], fov_deg: 40 }).look, undefined);
+});
+
+test("a view framed on the world alone comes in once its star has slid away to its own side", () => {
+  const cam = { eye_dir: [0, -1, 0] as Vec3, up: [0, 0, 1] as Vec3 };
+  const far = 1.5e11;
+  // From -y with z up, the picture's right is +x: a world to the right leaves its star to the left.
+  assert.deepEqual(starAside(cam, [far, 0, 0], 100 * far).map(Math.abs), [0, 0]);
+  const [x, y] = starAside(cam, [far, 0, 0], far / 2);
+  assert.ok(Math.abs(x + 2) < 1e-9 && Math.abs(y) < 1e-9, `${x}, ${y}`);
+  assert.ok(starAside(cam, [0, 0, far], far / 2)[1] < -1.9, "a world above leaves it below");
+  const alone = 1.8e9;
+  let last = 0;
+  for (let k = 0; k <= 1.0001; k += 0.01) {
+    const at = turnsAt(k, far, alone)!;
+    const [sx, sy] = starSlides(cam, [far, 0, 0], alone, at.slide);
+    assert.ok(sx <= 0 && Math.abs(sy) < 1e-9 && Math.abs(sx) <= TURNS.off + 1e-9, "to its own side");
+    assert.ok(Math.abs(sx) - last < 0.035, "evenly: never a thirtieth of the picture in a hundredth of the fade");
+    last = Math.abs(sx);
+    if (at.world > 0.05) assert.ok(last > 0.89, `out of a 16:9 picture before the world shows: ${last} at ${k}`);
+  }
+  assert.deepEqual(turnsAt(1, far, alone), { slide: 1, world: 1 });
+  // A star straight behind its world stays in the picture with it.
+  assert.ok(Math.hypot(...starSlides(cam, [0, -far, 0], alone, 1)) < 1e-9);
+  assert.equal(turnsAt(0.5, far, 6e13), null, "a screen that shows star and world together fades in as timed");
+  assert.equal(turnsAt(0.5, 0, alone), null);
+});
+
+test("a world is marked where it is: beside its star, and in the middle once the camera has gone over", () => {
+  const cam = { eye_dir: [0, -1, 0] as Vec3, up: [0, 0, 1] as Vec3 };
+  const far = 1.5e11;
+  const wide = worldAside(cam, [far, 0, 0], 100 * far);
+  assert.ok(Math.abs(wide[0] - 0.01) < 1e-9 && Math.abs(wide[1]) < 1e-9, `${wide}`);
+  for (const w of [5, 3, 2]) assert.ok(Math.abs(worldAside(cam, [far, 0, 0], w * far)[0] - starAside(cam, [far, 0, 0], w * far)[0] - 1 / w) < 1e-9, "as far from its star as it is");
+  assert.deepEqual(worldAside(cam, [far, 0, 0], far), [0, 0]);
 });

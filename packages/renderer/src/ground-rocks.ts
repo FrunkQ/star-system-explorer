@@ -23,6 +23,8 @@ import { mix32, low32, unit24 } from "./place-noise.ts";
 
 /** Rocks narrower than this are the material's own grain (GU4's structure kit), m. */
 export const ROCK_MIN_M = 0.05;
+/** The most of its own width a rock stands up by (`rockOfCell`: an angular block at its tallest). */
+export const ROCK_TALL = 0.55;
 /** A class holds rocks from CELL_LO to CELL_HI of its cell across (at most one a cell). */
 export const CELL_LO = 1 / 6;
 export const CELL_HI = 1 / 3;
@@ -30,6 +32,8 @@ export const CELL_HI = 1 / 3;
 export const STAMP_FROM_NODES = 3;
 /** The salt that separates the rock draw from every other keyed draw on the same nodes. */
 export const ROCK_SALT = 0x524f434b; // "ROCK"
+/** The salt of the kernel sample a cell reads. */
+const EDGE_SALT = 0x45444745; // "EDGE"
 /** Shared rock shapes: four angular, four slabby, four rounded (gpu-rocks.ts makes them). */
 export const ROCK_SHAPES = 12;
 
@@ -145,11 +149,26 @@ export function rockAt(seed: number, face: number, c: number, i: number, j: numb
   return rockOfCell(seed, face, c, i, j, cell_m, cellsOf(ground));
 }
 
+/** How many cells aside a cell looks for its kernel sample: whole numbers, from half a sample back to half a sample on. */
+export function cellAside(face: number, c: number, i: number, j: number): [number, number] {
+  let h = mix32((EDGE_SALT ^ 0x9e3779b9) >>> 0);
+  h = mix32((h ^ face) >>> 0);
+  h = mix32((h ^ c) >>> 0);
+  h = mix32((h ^ low32(i)) >>> 0);
+  h = mix32((h ^ low32(j)) >>> 0);
+  const n = 2 ** c;
+  const half = Math.floor(n / 2);
+  return [(h & (n - 1)) - half, (mix32((h ^ 1) >>> 0) & (n - 1)) - half];
+}
+
 /** The keyed rock of one cell from a CellAt, or null. */
 export function rockOfCell(seed: number, face: number, c: number, i: number, j: number, cell_m: number, cells: CellAt): Rock | null {
   const sc = 2 ** c;
-  // The cell's centre in level-0 node units.
-  const g = cells(i / sc, j / sc, c, cell_m);
+  // The kernel's sample near the cell's centre (level-0 node units), each cell looking up to half a sample aside: over
+  // many cells the ground turns evenly from one sample to the next, so a field of rocks thins out instead of ending on
+  // a line. The kernel's copy (rocks.rs RockCell::of) reads the same one.
+  const [di, dj] = cellAside(face, c, i, j);
+  const g = cells((i + di) / sc, (j + dj) / sc, c, cell_m);
   if (!g) return null;
   const lambda = g.lambda;
   let h = mix32((mix32((seed ^ 0x9e3779b9) >>> 0) ^ ROCK_SALT) >>> 0);
@@ -202,16 +221,18 @@ export function stampWeight(d_m: number, spacing_m: number): number {
   return Math.max(0, Math.min(1, (nodes - STAMP_FROM_NODES) / STAMP_FROM_NODES));
 }
 
+/** The cells of class c over a rectangle of level-0 node units, grown by one cell (a rock may lean over its edge). */
+export function cellsOver(c: number, x0: number, y0: number, x1: number, y1: number): { i0: number; j0: number; i1: number; j1: number } {
+  const sc = 2 ** c;
+  return { i0: Math.floor(x0 * sc) - 1, j0: Math.floor(y0 * sc) - 1, i1: Math.ceil(x1 * sc) + 1, j1: Math.ceil(y1 * sc) + 1 };
+}
+
 /** The rocks of every class whose cells overlap a rectangle of level-0 node units (grown by one cell). */
 export function rocksIn(seed: number, face: number, classes: readonly number[], spacing_m: number, x0: number, y0: number, x1: number, y1: number, ground: CellAt | ((px: number, py: number) => RockGround | null), out: Rock[] = []): Rock[] {
   const cells: CellAt = ground.length >= 3 ? (ground as CellAt) : cellsOf(ground as (px: number, py: number) => RockGround | null);
   for (const c of classes) {
-    const sc = 2 ** c;
-    const cell = spacing_m / sc;
-    const i0 = Math.floor(x0 * sc) - 1;
-    const i1 = Math.ceil(x1 * sc) + 1;
-    const j0 = Math.floor(y0 * sc) - 1;
-    const j1 = Math.ceil(y1 * sc) + 1;
+    const cell = spacing_m / 2 ** c;
+    const { i0, j0, i1, j1 } = cellsOver(c, x0, y0, x1, y1);
     for (let j = j0; j <= j1; j++)
       for (let i = i0; i <= i1; i++) {
         const r = rockOfCell(seed, face, c, i, j, cell, cells);

@@ -154,6 +154,10 @@ test("Escape steps back: the picture alone, then the selection, then up", async 
   const filled = fakeSeat({ filled: true, selection: "x" });
   await driveCommand(filled.seat, "back");
   assert.deepEqual(filled.calls, ["fill(false)"]);
+  // The Switchboard is on every scale, so stepping back puts it away before anything under it is touched.
+  const board = fakeSeat({ switchboard: true, selection: "x" });
+  await driveCommand(board.seat, "back");
+  assert.deepEqual(board.calls, ["leaveSwitchboard()"]);
   const sel = fakeSeat({ selection: "x" });
   await driveCommand(sel.seat, "back");
   assert.deepEqual(sel.calls, ["select(null)"]);

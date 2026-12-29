@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import ReportThis from "./report/ReportThis.svelte";
-  import { KIND_WORDS, fmtAge, lightDisagrees, pictureFrame, pictureNow, snapshotAge, specFromScene, starWords, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { constant, happensTo, KIND_WORDS, fmtAge, lightDisagrees, pictureFrame, pictureNow, snapshotAge, specFromScene, starWords, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -65,20 +65,33 @@
   // 2026, a phone: the branch still showed after Throw away).
   let turn = 0;
   /** Run the look-ahead to `target`; `showEnd` puts the scrubber on the target age rather than on now. */
-  export async function run(showEnd = false) {
+  export async function run(showEnd = false, also_s: readonly number[] = []) {
     if ("error" in prepared) return void (problem = prepared.error);
     const mine = ++turn;
     busy = true;
     problem = null;
     const old = ahead;
     if (old) await session.discardBranch(old.branch);
-    const r = await session.lookAhead(prepared.spec, target * 1000);
+    const r = await session.lookAhead(prepared.spec, target * 1000, also_s);
     if (mine !== turn) return void (r.ok && (await session.discardBranch(r.result.branch)));
     busy = false;
-    if (!r.ok) return void ((problem = r.code === "bad_target" ? `Pick an age after now (${fmtAge(nowGyr * 1000)}).` : r.message), (ahead = null));
+    if (!r.ok) return void ((problem = r.code === "bad_target" ? `Pick an age after now (star age ${fmtAge(nowGyr * 1000)}).` : r.message), (ahead = null));
     ahead = r.result;
     at = showEnd ? Math.max(0, r.result.snapshots.length - 1) : 0;
   }
+  /** For a film (scripts/trailer/ground-ages.mjs, the event `sse-film-between`): the same run with so many more dates between each two of these steps; `ease` over 1 crowds them to the span's start. */
+  function between(e: Event) {
+    const steps = ahead?.snapshots ?? [];
+    const spans = (e as CustomEvent<readonly (readonly [number, number, number, number?])[]>).detail;
+    const age = (i: number) => steps[i]!.age_myr * 1e6 * constant("yr_julian");
+    void run(false, spans.flatMap(([from, to, more, ease = 1]) => Array.from({ length: Math.max(0, Math.min(to, steps.length - 1) - from) }, (_, k) => from + k).flatMap((i) => Array.from({ length: more }, (_, n) => age(i) + (age(i + 1) - age(i)) * ((n + 1) / (more + 1)) ** ease))));
+  }
+  let panel = $state<HTMLElement | null>(null);
+  $effect(() => {
+    const on = panel;
+    on?.addEventListener("sse-film-between", between);
+    return () => on?.removeEventListener("sse-film-between", between);
+  });
   // Thrown away at once: the chart goes back to the main line on the press, and the kernel drops the branch when its
   // turn comes (behind a system's surfaces, it can take seconds).
   async function drop() {
@@ -95,8 +108,8 @@
     const r = await session.commitLookAhead(ahead.branch, moveNow && snap ? snap.age_myr : undefined, writeBack && moveNow);
     if (!r.ok) return void (problem = r.message);
     const n = ahead.events.length;
-    const aged = r.aged_event ? ` The star and orbits as of ${fmtAge(r.aged_at_myr ?? snap?.age_myr ?? 0)} are written back.` : "";
-    onkept((moveNow && snap ? `Kept: ${n} future ${n === 1 ? "event" : "events"} on the chronicle, and now is ${fmtAge(snap.age_myr)}.` : `Kept: ${n} future ${n === 1 ? "event" : "events"} on the chronicle.`) + aged, moveNow && snap ? snap.age_myr : null, r.state_hash);
+    const aged = r.aged_event ? ` The star and orbits as of star age ${fmtAge(r.aged_at_myr ?? snap?.age_myr ?? 0)} are written back.` : "";
+    onkept((moveNow && snap ? `Kept: ${n} future ${n === 1 ? "event" : "events"} on the chronicle, and now is star age ${fmtAge(snap.age_myr)}.` : `Kept: ${n} future ${n === 1 ? "event" : "events"} on the chronicle.`) + aged, moveNow && snap ? snap.age_myr : null, r.state_hash);
     ahead = null;
     at = 0;
     open = false;
@@ -148,7 +161,7 @@
 <span class="ahead" data-ahead={ahead ? "open" : undefined} data-ahead-at={snap?.age_myr}>
   <button type="button" class="linkbtn quiet" aria-expanded={open} aria-controls="{id}-panel" onclick={() => (open = !open)} title="Age this system forward on a branch; nothing changes until you keep it">Look ahead…</button>
   {#if open}
-    <div class="panel" id="{id}-panel" role="group" aria-label="Look ahead">
+    <div class="panel" id="{id}-panel" role="group" aria-label="Look ahead" bind:this={panel}>
       <div class="row">
         <label>Age the star to (Gyr)<input type="number" step="0.5" min={Math.ceil(nowGyr * 10) / 10} bind:value={target} aria-label="Target age in Gyr" /></label>
         <span class="presets">
@@ -157,7 +170,7 @@
         <button type="button" class="go" onclick={() => run()} disabled={busy || "error" in prepared}>{busy ? "Ageing…" : ahead ? "Run again" : "Look ahead"}</button>
       </div>
       <p class="note">
-        Now {fmtAge(nowGyr * 1000)}. One run of the ageing model (medium cost, about a second). {#if !("error" in prepared)}Assumed: {prepared.assumed.join("; ")}.{/if}
+        Now star age {fmtAge(nowGyr * 1000)}. One run of the ageing model (medium cost, about a second). {#if !("error" in prepared)}Assumed: {prepared.assumed.join("; ")}.{/if}
       </p>
       {#if problem}<p class="problem" role="alert">{problem}<ReportThis error={problem} /></p>{/if}
       {#if ahead && snap}
@@ -173,12 +186,12 @@
           <span class="note">The steps are long while the star is steady and short where it changes quickly.</span>
         </div>
         {#if disagrees}<p class="note" data-light-disagrees>{disagrees}</p>{/if}
-        <p class="note">Beyond {fmtAge(ahead.now_myr + ahead.horizon_myr)} the details are one plausible future, not a prediction: small differences now grow too large to follow.</p>
+        <p class="note">Beyond star age {fmtAge(ahead.now_myr + ahead.horizon_myr)} the details are one plausible future, not a prediction: small differences now grow too large to follow.</p>
         <ol class="events" aria-label="What happens">
           {#each ahead.events as e, i (i)}
             <li data-kind={e.kind}>
               <button type="button" class="linkbtn" onclick={() => jump(e.age_myr)}>{fmtAge(e.age_myr)}</button>
-              {KIND_WORDS[e.kind] ?? e.kind}{#if e.kind === "engulfed" || e.kind === "oceans_lost"}: {subjectNames(scene, e).join(", ")}{/if}
+              {KIND_WORDS[e.kind] ?? e.kind}{#if happensTo(e.kind)}: {subjectNames(scene, e).join(", ")}{/if}
               {#if e.plausible_future}<span class="pf">plausible</span>{/if}
               <button type="button" class="linkbtn" aria-label="Why: {KIND_WORDS[e.kind] ?? e.kind} at {fmtAge(e.age_myr)}" onclick={() => (why = why === i ? null : i)}>why?</button>
               {#if why === i}<p class="why">{e.why}</p>{/if}
@@ -189,7 +202,7 @@
           <button type="button" class="linkbtn" onclick={drop}>Throw away</button>
           {#if canKeep}
             <button type="button" class="linkbtn" onclick={() => keep(false)} title="The future events join the chronicle; now stays where it is">Keep as history</button>
-            <button type="button" class="linkbtn" onclick={() => keep(true)} title="Keep it and move the system's now to the age shown">Keep and move now to {snapAge}</button>
+            <button type="button" class="linkbtn" onclick={() => keep(true)} title="Keep it and move the campaign's date on to the age shown: everything in the campaign grows older with it">Keep and move now to {snapAge}</button>
           {:else}
             <button type="button" class="linkbtn" data-keep-on-build onclick={() => onbuild?.()} title="Keeping changes the campaign, which is done on the Edit desk: this switches to Edit with the look-ahead still open">Keep on Edit…</button>
           {/if}

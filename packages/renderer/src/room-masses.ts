@@ -3,6 +3,7 @@
 // room's middle, over its floor, round its free edge, on a grid, or wound in a coil. Which stand where is drawn from the
 // room's own key, so a room looks the same every time and no two rooms look alike. Also the wreck and the scrap heap,
 // which are rooms with no walls at all. Pure numbers; authored for the picture (fudge register, BM1-room-styles).
+import type { RockShape } from "./mined-rock.ts";
 import type { Part, RoomMass, RoomTone } from "../../ui-contract/src/index.ts";
 import type { Piece } from "./ship-design.ts";
 
@@ -15,6 +16,8 @@ export interface MassRoom {
   y: number;
   z: number;
   turn_deg: number;
+  /** A small asteroid: whose lump it is. */
+  rock?: RockShape;
   /** Its outline, anticlockwise. */
   o: readonly P2[];
   /** Whether the outline's edge `i` is free, `t` metres along it. */

@@ -385,6 +385,7 @@ impl Kernel {
             system,
             at_s,
             bodies,
+            audience,
         }: args::OrbitsAt,
     ) -> Result<Response, Response> {
         if at_s.is_empty() || at_s.len() > orbits::MAX_TIMES {
@@ -396,7 +397,7 @@ impl Kernel {
         let a: Address = system
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
-        let (facts, seed) = match &bodies {
+        let (mut facts, seed) = match &bodies {
             Some(b) => (
                 orbits::inline_facts(b)?,
                 self.universe.as_ref().map(|u| u.seed),
@@ -421,7 +422,27 @@ impl Kernel {
                 (f, Some(u.seed))
             }
         };
-        let placed = orbits::orbits_at(&facts, &a, &at_s, seed.as_ref());
+        // An audience is told of the orbits it knows, worked out from the things it knows of: what is left out is
+        // not named, counted or missed.
+        let known = match audience.as_deref().filter(|w| *w != "gm") {
+            Some(who) => {
+                let all = self.shown_to(who, &system, |_| true)?;
+                let orbits = self.shown_to(who, &system, |x| {
+                    x["facts"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .any(|f| f["field"] == "orbit.semi_major_axis" && !f["value"].is_null())
+                })?;
+                facts.retain(|x, _| *x == a || all.contains(&x.to_string()));
+                Some(orbits)
+            }
+            None => None,
+        };
+        let mut placed = orbits::orbits_at(&facts, &a, &at_s, seed.as_ref());
+        if let Some(k) = known {
+            placed.retain(|p| p.placed && k.contains(&p.address));
+        }
         Ok(Response::OrbitsPlaced {
             system,
             bodies: placed
@@ -540,6 +561,7 @@ impl Kernel {
         args::AdoptDressing {
             candidate,
             name,
+            known,
             at_s,
         }: args::AdoptDressing,
     ) -> Result<Response, Response> {
@@ -553,7 +575,10 @@ impl Kernel {
             .get(&r.place)
             .cloned()
             .expect("checked at load");
-        let t = dressing::adopt_template(&t, &pack, &r, id);
+        let mut t = dressing::adopt_template(&t, &pack, &r, id);
+        if let Some((f, v)) = self.starts_known(known.as_deref())? {
+            t.doc.facts.insert(f, v.into());
+        }
         let reg = self.observe.record.clone();
         let u = self.universe()?;
         let (c, _) = sse_trigger::templates::create(

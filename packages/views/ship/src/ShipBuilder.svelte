@@ -11,10 +11,13 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
-  import { PAINT_SWATCHES, SIMPLE_LIGHTS, lightsSetting, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
-  import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, readPartsFile, type PartsFile, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent, statesFor, stateName, type ShipState } from "../../../ui-contract/src/index.ts";
+  import { PAINT_SWATCHES, SIMPLE_LIGHTS, lightsSetting, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, turnsSummed, withFloors, sectionAxis, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily, hullIs, addCrewWheel, crewWheelOf, setCrewWheel, spinCrewWheel, wheelLimits, wheelSection, WHEEL_ACROSS_M, WHEEL_PODS, movingHits, type CrewWheel, type MovingHit, type WheelAt, type WheelSettings, PARTS_YEAR, brokerDoors } from "../../../renderer/src/index.ts";
+  import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, readPartsFile, type PartsFile, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent, statesFor, spinSection, stateName, type ShipState, type ShipSpin, type WheelKit } from "../../../ui-contract/src/index.ts";
+  import { CALM, FACE_IRIS, FACE_STYLES, FACE_STYLE_WORDS, FacePlay, poseOf, type FacePose, type FaceWear, type PoseData } from "../../../renderer/src/index.ts";
+  import { facesHere } from "../../../ui-contract/src/index.ts";
   import Words from "../../../chart-grammar/src/Words.svelte";
   import ShipStates from "./ShipStates.svelte";
+  import SpinRow from "./SpinRow.svelte";
 
   let {
     ctx,
@@ -32,6 +35,7 @@
     states: savedStates = [],
     standing = null,
     still = false,
+    ontrue,
   }: {
     ctx: ViewContext;
     /** The ship to open as parts when nothing is saved: a catalogue ship, or a construct's record. */
@@ -63,6 +67,8 @@
     standing?: { state: string; from?: string; k?: number } | null;
     /** A picture being taken (a postcard): the end of any change, not turning. */
     still?: boolean;
+    /** UR8: this one is in orbit now, and True goes there to see it beside its world. */
+    ontrue?: (() => void) | undefined;
   } = $props();
 
   type Pack = { rules: DesignRules; styles: Record<string, ShipStyle> };
@@ -198,7 +204,11 @@
   let recipe = $state<BuildRecipe>(untrack(() => saved ?? blank(ship?.name ?? "New ship")));
   // YD19: the ship's named states, kept true to the build as parts come and go, and the one the picture stands in.
   let ownStates = $state.raw<ShipState[]>(untrack(() => [...savedStates]));
-  const states = $derived(statesFor(readonly ? savedStates : ownStates, recipe.parts));
+  const states = $derived.by(() => {
+    const own = statesFor(readonly ? savedStates : ownStates, recipe.parts);
+    // Measured on the build alone: the layout waits for the sums, and the sums are asked with these.
+    return palette && own.some((x) => x.spin || x.sections) ? withFloors(own, placeBuild(recipe, palette).placed) : own;
+  });
   let shownState = $state<string | null>(untrack(() => standing?.state ?? savedStates[0]?.id ?? null));
   function openStates(s: readonly ShipState[]) {
     ownStates = [...s];
@@ -228,8 +238,8 @@
   });
 
   // --- what is being worked on ---
-  let year = $state(2026);
-  const NOW = 2026;
+  let year = $state(PARTS_YEAR);
+  const NOW = PARTS_YEAR;
   let selected = $state<string | null>(null);
   let placing = $state<string | null>(null);
   let sym = $state(1);
@@ -285,8 +295,10 @@
   const massKnown = $derived(!!layout && !layout.totals.unmassed.length);
   const needsMass = $derived(layout?.totals.unmassed.length ? `needs part masses (${layout.totals.unmassed.length > 2 ? `${layout.totals.unmassed.slice(0, 2).join(", ")} and more` : layout.totals.unmassed.join(", ")})` : "");
   const partOf = (id: string) => palette?.parts.find((p) => p.id === id) ?? null;
-  const placingPart = $derived(placing ? partOf(placing) : null);
-  const free = $derived(layout && placing ? freePoints(recipe, layout.placed, { sym, ...(placingPart ? { part: placingPart } : {}) }) : []);
+  /** A ready-made wheel being placed (CW1): offered at ends and side ports, since against a hull it would turn through it. */
+  const placingWheel = $derived(palette?.wheels?.find((w) => `wheel:${w.id}` === placing) ?? null);
+  const placingPart = $derived(placingWheel ? partOf(placingWheel.hub) : placing ? partOf(placing) : null);
+  const free = $derived(layout && placing ? freePoints(recipe, layout.placed, { sym: placingWheel ? 1 : sym, ...(placingPart ? { part: placingPart } : {}) }).filter((f) => !placingWheel || (!f.flip && f.place !== "hull" && f.place !== "bay")) : []);
   const chosen = $derived(layout?.placed.find((q) => q.key === selected) ?? null);
   // Copies clipped together round a hull move and paint together (the mock-up's symmetry groups).
   const groupOf = (key: string | null): string[] => {
@@ -296,6 +308,7 @@
     return g ? recipe.parts.filter((x) => x.sym === g).map((x) => x.key) : [b.key];
   };
 
+  const wheelAt = (f: FreePoint): WheelAt => ({ on: f.key, place: f.place, ...(f.point ? { point: f.point } : {}), ...(f.flip ? { flip: true } : {}) });
   // The ghost: the part being placed, tried at the hovered point.
   const ghostParts = (f: FreePoint, p: Part): BuiltPart[] => {
     // Clipping ×3 onto one of three copies clips onto each of the three.
@@ -311,6 +324,8 @@
     const f = hover !== null ? free[hover] : undefined;
     if (!f || !placingPart) return layout;
     // The ghost is drawing alone: no sums for a part not yet placed.
+    const wheel = placingWheel && addCrewWheel(recipe, [], palette, wheelAt(f), { kit: placingWheel.id, key: "ghost" });
+    if (wheel) return buildShape(wheel.build, palette, wheel.parts.length);
     const tried = ghostParts(f, placingPart);
     return buildShape({ ...recipe, parts: [...recipe.parts, ...tried] }, palette, tried.length);
   });
@@ -397,12 +412,13 @@
     while (recipe.parts.some((b) => b.key === k));
     return k;
   };
-  function arm(p: Part) {
+  function arm(p: Part, w?: WheelKit) {
     if (readonly) return;
-    if (placing === p.id) return disarm();
+    if (placing === (w ? `wheel:${w.id}` : p.id)) return disarm();
     const from = p.year ?? (palette?.eras ? eraOf(p, palette.eras)?.from : undefined);
     if (from !== undefined && from > year) ((year = from), toast(`Moved the year to ${from} so the ${p.name.toLowerCase()} is offered${from > NOW ? " (a predicted part)" : ""}.`));
     // The first part needs no point: it starts the build.
+    if (!recipe.parts.length && w) return void addWheel(w, null);
     if (!recipe.parts.length) {
       push();
       const b: BuiltPart = { key: keyFor(p.id), part: p.id };
@@ -412,8 +428,39 @@
       reframe++;
       return;
     }
-    placing = p.id;
+    placing = w ? `wheel:${w.id}` : p.id;
     hover = null;
+  }
+  /** A crew wheel clipped on whole and turning (CW1): picked, so its settings are beside it. */
+  function addWheel(w: WheelKit, at: WheelAt | null) {
+    const got = palette && addCrewWheel($state.snapshot(recipe) as BuildRecipe, ownStates, palette, at, { kit: w.id }, shownState);
+    if (!got) return;
+    push();
+    const first = !ownStates.length;
+    recipe = got.build;
+    ownStates = got.states;
+    if (first) shownState = got.states[0]!.id;
+    report = null;
+    selected = got.hub;
+    tab = "part";
+    disarm();
+    if (!at) reframe++;
+    toast(`${w.name.replace(/^./, (c) => c.toUpperCase())} clipped on, turning for weight. Its size, rooms and weight are on the Selected tab.`);
+  }
+  function setWheel(w: CrewWheel, to: Partial<WheelSettings>) {
+    if (!palette) return;
+    const got = setCrewWheel($state.snapshot(recipe) as BuildRecipe, ownStates, palette, w.hub, to);
+    recipe = got.build;
+    ownStates = got.states;
+    report = null;
+    if (!recipe.parts.some((b) => b.key === selected)) selected = w.hub;
+  }
+  function spinWheel(w: CrewWheel, spin: ShipSpin | null, fresh: boolean) {
+    if (!palette) return;
+    if (fresh) push();
+    const first = !ownStates.length;
+    ownStates = spinCrewWheel($state.snapshot(recipe) as BuildRecipe, ownStates, palette, w.hub, shownState, spin);
+    if (first) shownState = ownStates[0]?.id ?? null;
   }
   function disarm() {
     placing = null;
@@ -422,6 +469,7 @@
   function commit(i: number) {
     const f = free[i];
     if (!f || !placingPart) return;
+    if (placingWheel) return addWheel(placingWheel, wheelAt(f));
     push();
     const parts = ghostParts(f, placingPart).map((b) => ({ ...b, key: keyFor(placingPart.id) }));
     const g = parts.length > 1 && f.place !== "hull" ? `sym-${parts[0]!.key}` : undefined;
@@ -534,6 +582,24 @@
     edit(keys, (b) => ({ ...b, paint: m.id }));
     toast(`Made ${m.name} and painted it on. It is kept with this build.`);
   }
+  // One drag of the slider is one step back.
+  let wearing = false;
+  function wearHull(wear: number) {
+    if (!wearing) push();
+    wearing = true;
+    recipe = { ...recipe, looks: { ...recipe.looks, livery: { ...recipe.looks?.livery, wear } } };
+  }
+  // Its face (SF1): kept with the build's looks, so it is worn wherever the ship is drawn. The expressions are a pack's;
+  // trying one here is only a look, since in the picture the ship's readings choose.
+  const faceSet = $derived(ctx ? facesHere(ctx.session.stack().base) : null);
+  const faceNow = $derived(recipe.looks?.face && !recipe.looks.face.off ? recipe.looks.face : null);
+  let faceTried = $state<string | null>(null);
+  const faceTriedPose = $derived<FacePose>(faceTried && faceSet?.expressions[faceTried] ? poseOf(faceSet.expressions[faceTried] as PoseData) : CALM);
+  const facePlay = new FacePlay("shipyard");
+  function setFace(f: FaceWear) {
+    push();
+    recipe = { ...recipe, looks: { ...recipe.looks, face: f } };
+  }
   const hexColour = (h: string): [number, number, number] => {
     const n = parseInt(h.slice(1), 16);
     const lin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
@@ -603,28 +669,14 @@
     try {
       fuelRecipes ??= await readFuelRecipes(ctx.session);
       const drives = brokerDrives(palette, fuelRecipes);
-      // Every figure is the kernel's ship_sums of the drawn recipe in the job's year.
-      const sumsOf = async (r: BuildRecipe, more: Omit<import("../../../ui-contract/src/index.ts").ShipSumsAsk, "build" | "year"> = {}) => {
-        const a = await ctx.session.shipSums({ build: r, year: j.year, ...more });
-        if (!a.ok) throw new Error(a.message);
-        return a.sums;
-      };
+      const doors = brokerDoors(ctx.session, { year: j.year, nav, placeName });
       const named = { ...j, name: herName(j) };
-      const got = await drawUp(named, palette, palette.broker, drives, {
-        async route(from, to, s, prefer) {
-          const r = await ctx.session.planRoute({ nav, ship: s, from, to, prefer, window_days: 365 });
-          if (!r.ok) return { ok: false, why: r.message };
-          const c = r.plan.candidates[r.plan.recommended ?? 0];
-          if (!c) return { ok: false, why: r.plan.refused[0]?.why ?? `The planner found no course from ${placeName(from)} to ${placeName(to)}.` };
-          const reserve = (r.plan.ship as { reserve?: number }).reserve;
-          if (typeof reserve !== "number") return { ok: false, why: "The planner did not say how much push it keeps back." };
-          return { ok: true, course: { from, to, dv_m_s: c.dv_m_s, days: c.days, label: c.label }, reserve };
-        },
-        sums: (r, legs, refuel, reserve, engine_n) => sumsOf(r, { legs: [...legs], refuel, reserve, engine_n }),
-      });
+      const got = await drawUp(named, palette, palette.broker, drives, doors);
       brokerSaid = got;
       if (!got.ok) return;
-      const record = (await sumsOf(got.recipe)).record as unknown as DesignShip;
+      const summed = await ctx.session.shipSums({ build: got.recipe, year: j.year });
+      if (!summed.ok) throw new Error(summed.message);
+      const record = summed.sums.record as unknown as DesignShip;
       push();
       notes = [];
       selected = null;
@@ -736,14 +788,15 @@
       ondrawn: (f) => {
         if (scene && f.backend !== "canvas2d") stage?.dispatchEvent(new CustomEvent("sse-frame", { bubbles: true, detail: { canvas, backend: f.backend } }));
       },
-      animate: () => standMoves,
+      animate: () => (standMoves || (!!faceNow && !calm())) && !covered(),
       drawLayer: (f) => {
         if (!scene) return false;
         standNow();
+        if (faceNow) scene.feel(facePlay.at(faceTriedPose, pictureNow() / 1000, calm()));
         // Its lamps: a frame is drawn again when the next one changes, and none in between.
         const wait = scene.beat(calm() ? null : pictureNow() / 1000);
         clearTimeout(beat);
-        if (Number.isFinite(wait)) beat = setTimeout(() => world?.invalidate(), Math.max(20, wait * 1000 + 5));
+        if (Number.isFinite(wait) && !covered()) beat = setTimeout(() => world?.invalidate(), Math.max(20, wait * 1000 + 5));
         scene.draw({ yaw_deg: cam.yaw, pitch_deg: cam.pitch, zoom: cam.zoom, pan: cam.pan }, f.width, f.height);
         // A state that makes the ship longer or sets it turning is stood further off at the same zoom: the camera is told
         // again, or a postcard taken now would stand as near as the last state's did.
@@ -757,7 +810,11 @@
     });
     world = s;
     untrack(() => onport)?.(s.port);
+    // `close` does not bubble, so it is heard on its way down.
+    const uncovered = () => s.invalidate();
+    document.addEventListener("close", uncovered, true);
     return () => {
+      document.removeEventListener("close", uncovered, true);
       untrack(() => onport)?.(null);
       clearTimeout(beat);
       s.dispose();
@@ -821,7 +878,7 @@
     for (const b of recipe.parts) if (b.paint) paints[b.key] = b.paint;
     const frame = reframe !== lastFrame;
     lastFrame = reframe;
-    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, ...(recipe.looks ? { looks: recipe.looks } : {}), markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, lights: lightsSetting(recipe, l.placed), frame, ...(ink ? { ink } : {}) });
+    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, ...(recipe.looks ? { looks: recipe.looks } : {}), markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, face: faceNow, lights: lightsSetting(recipe, l.placed), frame, ...(ink ? { ink } : {}) });
     standFresh = true;
     world?.invalidate();
   });
@@ -831,12 +888,14 @@
   const LOOK_MS = 4000;
   const stand = $derived.by(() => {
     if (!states.length || !layout) return null;
-    const about = Object.fromEntries((sums?.states ?? []).map((x) => [x.id, x.spin?.about]));
     const at = untrack(() => shownState);
-    return new ShipStand(layout.placed, states, states.some((x) => x.id === at) ? at : (states[0]?.id ?? null), about);
+    return new ShipStand(layout.placed, states, states.some((x) => x.id === at) ? at : (states[0]?.id ?? null), turnsSummed(sums?.states));
   });
   let beat: ReturnType<typeof setTimeout> | undefined;
   let standMoves = false;
+  /** A dialog over the yard (Orac's, Help): the ship rests behind it, so the frames of a turning wheel or a
+   * blinking lamp do not hold up the work in front. Its clock runs on, so it is where it should be when the dialog closes. */
+  const covered = () => [...document.querySelectorAll("dialog:modal")].some((d) => !d.contains(stage ?? null));
   let standFrame: ShipFrame | null = null;
   let standFresh = true;
   /** The framed radius the camera was last reported at. */
@@ -856,6 +915,17 @@
     standFresh = true;
     untrack(() => world?.invalidate());
   });
+  /** The part picked, turning by itself from here on: in the state shown, or in the first of its own beside the ship as built. */
+  function spinPicked(keys: string[]) {
+    push();
+    if (!ownStates.length) {
+      ownStates = [{ id: "as-built", name: "As built", to: [{ state: "turning", s: 60 }] }, { id: "turning", name: "Turning", to: [{ state: "as-built", s: 60 }] }];
+      showState("turning");
+    }
+    const at = shownState ?? ownStates[0]!.id;
+    ownStates = ownStates.map((s) => (s.id === at ? spinSection(s, keys) : s));
+    tab = "states";
+  }
   function showState(id: string | null) {
     if (id === shownState && stand?.state === id) return;
     shownState = id;
@@ -897,7 +967,7 @@
 
   // --- pointer: turn, slide, pick, place, stretch ---
   let tip = $state<{ x: number; y: number; said: SaidWords } | null>(null);
-  let paletteDrag: { part: Part; x: number; y: number; moved: boolean } | null = null;
+  let paletteDrag: { part: Part; wheel?: WheelKit; x: number; y: number; moved: boolean } | null = null;
   const local = (e: PointerEvent | WheelEvent) => {
     const r = stage!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top, inside: e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom };
@@ -981,8 +1051,8 @@
   let wheelBusy = false;
   let wheelT: ReturnType<typeof setTimeout> | undefined;
   // Drag a part from the list onto a glowing point; a press without a drag arms it.
-  function paletteDown(e: PointerEvent, p: Part) {
-    paletteDrag = { part: p, x: e.clientX, y: e.clientY, moved: false };
+  function paletteDown(e: PointerEvent, p: Part, w?: WheelKit) {
+    paletteDrag = { part: p, ...(w ? { wheel: w } : {}), x: e.clientX, y: e.clientY, moved: false };
     e.preventDefault();
   }
   function docMove(e: PointerEvent) {
@@ -990,7 +1060,7 @@
     if (!d) return;
     if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) {
       d.moved = true;
-      if (placing !== d.part.id) arm(d.part);
+      if (placing !== (d.wheel ? `wheel:${d.wheel.id}` : d.part.id)) arm(d.part, d.wheel);
       sheet = null;
     }
     if (d.moved && stage) hoverAt(local(e));
@@ -1000,7 +1070,7 @@
     if (!d) return;
     paletteDrag = null;
     if (!d.moved) {
-      arm(d.part);
+      arm(d.part, d.wheel);
       if (matchMedia("(max-width: 820px)").matches) sheet = null;
       return;
     }
@@ -1071,8 +1141,29 @@
     return !b.on ? "The root of the build" : b.place === "hull" ? `On the hull of ${onName} · ${Math.round(b.clock_deg ?? 0)}° round, ${Math.round((b.along ?? 0.5) * 100)}% along` : b.place === "bay" ? `Inside ${onName}` : `${b.place === "behind" ? "Behind" : "In front of"} ${onName}`;
   };
   const shopping = $derived(bars.filter((b) => b.left > 0).map((b) => `${sayNumber(b.left, 0, { decimals: 0 })} ${b.unit} more ${b.label.toLowerCase()}`));
-  const allNotes = $derived(layout ? [...notes, ...layout.notes] : notes);
-  const hint = $derived<SaidWords>(placing && placingPart ? ["Placing ", { b: placingPart.name }, `${sym > 1 ? ` ×${sym}` : ""}: press a glowing point to clip it on · Esc to stop`] : [!recipe.parts.length ? "Press a part on the left to start the build" : "Drag to turn · Shift-drag to slide · wheel to zoom · press a part to select it"]);
+  // What would hit what as it turns or changes shape (CW1), once the build has held still for a moment.
+  let hits = $state.raw<MovingHit[]>([]);
+  $effect(() => {
+    const [placed, st] = [layout?.placed, states];
+    if (readonly || !placed || !st.length) return void (hits = []);
+    const wait = setTimeout(() => (hits = movingHits(placed, st)), 150);
+    return () => clearTimeout(wait);
+  });
+  const allNotes = $derived([...notes, ...(layout?.notes ?? []), ...new Set(hits.map((h) => h.words))]);
+  /** The crew wheel the picked part belongs to, how it turns in the state shown, and the kernel's figures for that. */
+  const wheel = $derived(palette && selected ? crewWheelOf(recipe, palette, selected) : null);
+  const wheelSpin = $derived(wheel && wheelSection(wheel, states.find((s) => s.id === shownState) ?? states[0]));
+  const wheelSaid = $derived(wheelSpin ? (sums?.states?.find((s) => s.id === (shownState ?? states[0]?.id))?.sections?.find((x) => x.parts.join() === wheelSpin.parts.join()) ?? null) : null);
+  const wheelTonnes = $derived.by(() => {
+    let kg = 0;
+    for (const k of wheel?.parts ?? []) {
+      const m = sums?.totals?.mass_from[k];
+      if (!m || !("kg" in m)) return null;
+      kg += m.kg;
+    }
+    return wheel ? kg / 1000 : null;
+  });
+  const hint = $derived<SaidWords>(placing && placingPart ? ["Placing ", { b: placingWheel?.name ?? placingPart.name }, `${sym > 1 && !placingWheel ? ` ×${sym}` : ""}: press a glowing point to clip it on · Esc to stop`] : [!recipe.parts.length ? "Press a part on the left to start the build" : "Drag to turn · Shift-drag to slide · wheel to zoom · press a part to select it"]);
 
   // The working screen fills the area it is given; Full screen gives it the whole display.
   let root = $state<HTMLElement | null>(null);
@@ -1090,7 +1181,7 @@
         <div class="seg" role="group" aria-label="View style">
           <button type="button" aria-pressed={viewStyle === "3d" && seen === "edge"} onclick={() => (showStyle("3d"), seeFrom("edge"))} title="The model seen side on" data-view="chart">Chart</button>
           <button type="button" aria-pressed={viewStyle === "3d" && seen !== "edge"} onclick={() => (showStyle("3d"), seen === "edge" && seeFrom("tilted"))} data-view="3d">3D</button>
-          <button type="button" disabled title="True is held: the photoreal look comes with the renderer's True path">True</button>
+          <button type="button" disabled={!ontrue} onclick={() => ontrue?.()} title={ontrue ? "See it where it is, beside its world and lit by its star" : "True shows a craft where it is: put this one in orbit of a world to see it there"} data-view="true">True</button>
           <button type="button" aria-pressed={viewStyle === "wire"} onclick={pressWire} data-view="wire" data-wire={wireLook} title={WIRE_LOOK_SAYS[wireLook]}>{wireframeLabel(viewStyle === "wire", wireLook)}</button>
         </div>
       </div>
@@ -1158,6 +1249,20 @@
           </div>
           <span class="note">copies round the hull</span>
         </div>
+        {#if palette?.wheels?.length}
+          <div class="grp">
+            <span class="lbl">Ready-made</span>
+            {#each palette.wheels as w (w.id)}
+              {@const hub = partOf(w.hub)}
+              {#if hub}
+                <button type="button" class="part" class:armed={placing === `wheel:${w.id}`} onpointerdown={(e) => paletteDown(e, hub, w)} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), arm(hub, w))} data-palette-wheel={w.id} title="{w.about}: goes on in one press, already turning">
+                  <svg class="ic" viewBox="0 0 22 16" aria-hidden="true"><path d="M11 1 A7 7 0 1 1 10.99 1 Z M11 1 L11 15 M4 8 L18 8" /></svg>
+                  <span><span class="nm">{w.name}</span><span class="yr">{w.pods} crew rooms, {sayNumber(w.floor_m, 3)} m out</span></span>
+                </button>
+              {/if}
+            {/each}
+          </div>
+        {/if}
         {#each groups as g (g.label)}
           <div class="grp">
             <span class="lbl">{g.label}</span>
@@ -1193,8 +1298,36 @@
               <h3 class="selname">{chosen.part.name}{grp.length > 1 ? ` ×${grp.length}` : ""}</h3>
               <div class="where">{whereWords(chosen.built)}</div>
               <div>{#if fromYear(chosen.part) !== undefined}<span class="pill">{fromYear(chosen.part)}</span>{/if} {#if chosen.part.maker}<span class="pill">{chosen.part.maker}</span>{/if} {#if predicted(chosen.part)}<span class="pill pred">predicted</span>{/if}</div>
+              {#if !readonly && !wheel && !states.find((s) => s.id === shownState)?.sections?.some((x) => x.parts.includes(chosen.key))}<div><button type="button" class="btn small" title="It turns by itself while the rest of the ship stays still" onclick={() => spinPicked(grp)} data-spin-this>Spin this section</button></div>{/if}
             </div>
-            {#if base}
+            {#if wheel}
+              {@const w = wheel}
+              {@const lim = wheelLimits(w, palette!, recipe)}
+              <div class="sect" data-wheel={w.hub}>
+                <span class="lbl">Crew wheel</span>
+                <div class="row"><label for="w-floor" title="From its middle to the floor people stand on">Floor out</label><input id="w-floor" type="range" min={Math.log(lim.floor_m[0])} max={Math.log(Math.max(150, 2 * w.floor_m))} step="0.005" value={Math.log(w.floor_m)} onpointerdown={push} oninput={(e) => setWheel(w, { floor_m: Math.exp(+e.currentTarget.value) })} data-wheel-floor /><output>{sayNumber(w.floor_m, 0, { decimals: 1 })} m</output></div>
+                <div class="row rooms"><span>Crew rooms</span>
+                  <div class="seg" role="group" aria-label="Crew rooms round the wheel">
+                    {#each WHEEL_PODS as k (k)}<button type="button" aria-pressed={w.pods === k} onclick={() => (push(), setWheel(w, { pods: k }))} data-wheel-pods={k}>{k}</button>{/each}
+                  </div>
+                </div>
+                <div class="row"><label for="w-pod" title="At its longest each meets the next, and the wheel is a closed ring">Room length</label><input id="w-pod" type="range" min={lim.pod_m[0]} max={lim.pod_m[1]} step="any" value={w.pod_m} onpointerdown={push} oninput={(e) => setWheel(w, { pod_m: +e.currentTarget.value })} data-wheel-pod /><output>{sayNumber(w.pod_m, 0, { decimals: 1 })} m</output></div>
+                <div class="row"><label for="w-across">Room across</label><input id="w-across" type="range" min={WHEEL_ACROSS_M[0]} max={WHEEL_ACROSS_M[1]} step="0.1" value={w.across_m} onpointerdown={push} oninput={(e) => setWheel(w, { across_m: +e.currentTarget.value })} data-wheel-across /><output>{sayNumber(w.across_m, 0, { decimals: 1 })} m</output></div>
+                <label class="check"><input type="checkbox" checked={w.pair} onchange={(e) => (push(), setWheel(w, { pair: e.currentTarget.checked }))} data-wheel-pair /> Two wheels, turning opposite ways</label>
+                <p class="note">{w.pair ? "Turning against each other, they leave the ship still as they start." : "One alone pushes the ship round the other way as it starts. Two turning opposite ways cancel."}</p>
+                {#if wheelTonnes !== null}<p class="note" data-wheel-mass>The {w.pair ? "pair weighs" : "wheel weighs"} {t(wheelTonnes)} empty.</p>{/if}
+              </div>
+              <div class="sect" data-wheel-spin>
+                <span class="lbl">How it turns</span>
+                {#if wheelSpin}
+                  <SpinRow id="wheel" spin={wheelSpin.spin} said={wheelSaid} onfocus={push} onset={(x, fresh) => spinWheel(w, x, fresh)} />
+                  <div><button type="button" class="btn small" onclick={() => spinWheel(w, null, true)} data-wheel-still>Hold it still</button></div>
+                {:else}
+                  <div><button type="button" class="btn small" onclick={() => spinWheel(w, { felt_g: w.kit.felt_g }, true)} data-wheel-turn>Turn it for weight</button></div>
+                {/if}
+                {#each [...new Set(hits.filter((h) => h.state === shownState && [...h.a, ...h.b].some((k) => w.parts.includes(k))).map((h) => h.words))] as said (said)}<p class="note warn" data-hit>{said}</p>{/each}
+              </div>
+            {:else if base}
               {@const s = sizeOf(chosen.built, base)}
               <div class="sect">
                 <div class="row"><label for="b-len">Length</label><input id="b-len" type="range" min={Math.log(base.shape.length_m / 4)} max={Math.log(base.shape.length_m * 25)} step="0.01" value={Math.log(s.L)} disabled={!base.scale.stretch} onpointerdown={push} oninput={(e) => setSize(grp, Math.exp(+e.currentTarget.value), null)} data-length /><output>{sayNumber(s.L, 0, { decimals: 1 })} m</output></div>
@@ -1232,7 +1365,7 @@
               {#if massOf(chosen.key)}<p class="note" data-mass-from title={Object.values(partSources).length ? (partSources[(chosen.part.figures.dry_t ?? chosen.part.figures.mass_t)?.src ?? ""] ?? "") : ""}>Mass: {massOf(chosen.key)}.</p>{:else}<p class="note" data-mass-from="none">Mass: not known yet, so the build's Δv waits for it.</p>{/if}
               {#if chosen.part.to_read?.length}<p class="note">Still to read: {chosen.part.to_read.join("; ")}</p>{/if}
             </div>
-            <div class="sect actions"><button type="button" class="btn" onclick={removeSel} data-remove>Remove{groupOf(chosen.key).length > 1 ? " all copies" : ""}</button></div>
+            <div class="sect actions"><button type="button" class="btn" onclick={removeSel} data-remove>Remove{groupOf(chosen.key).length > 1 ? " all copies" : ""}</button>{#if wheel && chosen.key !== wheel.hub}{@const hub = wheel.hub}<button type="button" class="btn" onclick={() => ((selected = hub), removeSel())} data-wheel-remove>Remove the whole wheel</button>{/if}</div>
           {:else}
             <div class="sect help">
               <p class="note"><b>Pick a part</b> on the left, then press one of the glowing points to clip it on. Or drag it straight onto a point.</p>
@@ -1247,7 +1380,7 @@
             {:else}<p class="note">Nothing yet.</p>{/each}
           </div></div>
         {:else if tab === "states"}
-          <ShipStates {states} rows={stateRows} sums={sums?.states ?? []} shown={shownState} {selected} picked={groupOf(selected)} onshow={showState} onselect={(k) => (selected = k)} onchange={(s, fresh) => { if (fresh) push(); ownStates = s; }} />
+          <ShipStates {states} hits={hits.filter((h) => h.state === shownState)} rows={stateRows} sums={sums?.states ?? []} shown={shownState} {selected} picked={groupOf(selected)} axisOf={(keys) => (layout ? sectionAxis(layout.placed, keys) : [1, 0, 0])} onshow={showState} onselect={(k) => (selected = k)} onchange={(s, fresh) => { if (fresh) push(); ownStates = s; }} />
         {:else if tab === "fit"}
           <div class="sect" data-fit-lights>
             <div class="row"><label for="b-lights">Running lights</label><input id="b-lights" type="range" min="0" max="1" step="0.05" value={lightsNow} onpointerdown={push} oninput={(e) => setLights(+e.currentTarget.value)} data-lights /><output>{lightsNow === 0 ? "none" : lightsNow <= SIMPLE_LIGHTS ? "simple" : lightsNow < 0.6 ? "more" : "many"}</output></div>
@@ -1296,6 +1429,34 @@
             </div>
             <button type="button" class="btn small" disabled={!chosen?.built.paint} onclick={() => { const c = chosen?.built.paint; if (c) paint(recipe.parts.filter((b) => { const k = partOf(b.part)?.kind; return k !== "solar" && k !== "radiator" && k !== "engine"; }).map((b) => b.key), c); toast("Painted the hull. Solar wings, radiators and engines keep their own surfaces."); }}>Paint the whole hull</button>
             <p class="note">A colour keeps the surface's plating; a finish is a whole material. Lettering and badges come later; the name is kept with the build.</p>
+          </div>
+          <div class="sect">
+            <label class="lbl" for="b-wear">Hull wear</label>
+            <div class="row wear"><span>New</span><input id="b-wear" type="range" min="0" max="1" step="0.05" value={hullIs(recipe.name, recipe.looks?.livery).wear} oninput={(e) => wearHull(+e.currentTarget.value)} onchange={() => (wearing = false)} data-hull-wear /><span>Battered</span></div>
+            <p class="note">Only how it looks. The ship's name sets its panels, so it always looks the same.</p>
+          </div>
+          <div class="sect" data-face-choice>
+            <span class="lbl">Face</span>
+            <div class="row faces">
+              <button type="button" class="btn small" aria-pressed={!faceNow} onclick={() => setFace({ ...recipe.looks?.face, off: true })} data-face-style="none">None</button>
+              {#each FACE_STYLES as st (st)}<button type="button" class="btn small" title={FACE_STYLE_WORDS[st].says} aria-pressed={!!faceNow && (faceNow.style ?? "cartoon") === st} onclick={() => setFace({ ...recipe.looks?.face, off: false, style: st })} data-face-style={st}>{FACE_STYLE_WORDS[st].label}</button>{/each}
+            </div>
+            {#if faceNow}
+              <div class="row faces">
+                {#each [["side", "On its sides"], ["front", "On its nose"]] as const as [w, label] (w)}<button type="button" class="btn small" aria-pressed={(faceNow.where ?? "side") === w} onclick={() => setFace({ ...faceNow, where: w })} data-face-where={w}>{label}</button>{/each}
+                <label class="iris">Eyes <input type="color" value={faceNow.iris ?? FACE_IRIS} onchange={(e) => setFace({ ...faceNow, iris: e.currentTarget.value })} data-face-iris /></label>
+              </div>
+              {#if faceSet}
+                <label class="lbl" for="b-face-try">Try an expression</label>
+                <select id="b-face-try" class="inp" bind:value={faceTried} data-face-try>
+                  <option value={null}>Calm</option>
+                  {#each Object.entries(faceSet.expressions) as [id, x] (id)}<option value={id}>{x.label}</option>{/each}
+                </select>
+                <p class="note">This is only a look. When it flies, what happens to the ship picks its face.</p>
+              {:else}
+                <p class="note">It blinks, and that is all, until a pack such as Ships with faces gives it expressions.</p>
+              {/if}
+            {/if}
           </div>
           <div class="sect texturizer" data-texturizer>
             <button type="button" class="btn small" aria-expanded={tzOpen} onclick={() => (tzOpen = !tzOpen)} data-texturizer-open>{tzOpen ? "Close the texture maker" : "Make a texture"}</button>
@@ -1544,6 +1705,7 @@
   .sect { padding: 10px 12px 12px; border-bottom: 1px solid var(--b-line); display: grid; gap: 8px; }
   .sect:last-child { border-bottom: 0; }
   .row { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 8px; }
+  .row.rooms { grid-template-columns: 1fr auto; }
   .row.fitrow { grid-template-columns: 1fr 6em; }
   .row.fitrow label { text-transform: none; }
   .row label { color: var(--b-muted); font-size: 12px; }
@@ -1556,6 +1718,8 @@
   .selname { font-weight: 600; font-size: 15px; margin: 0; }
   .where { color: var(--b-muted); font-size: 12px; }
   .pill { display: inline-block; font-size: 10.5px; border: 1px solid var(--b-line); border-radius: 999px; padding: 1px 7px; color: var(--b-muted); }
+  .warn { color: var(--b-warn); }
+  .check { display: flex; gap: 6px; align-items: center; font-size: 12px; }
   .note { font-size: 11.5px; color: var(--b-muted); line-height: 1.45; margin: 0; }
   .help .note { margin-bottom: 8px; }
   .note :global(b), .help b { color: var(--b-ink); }
@@ -1575,6 +1739,10 @@
   .tzset select { width: 100%; min-width: 0; }
   .tzset .row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; gap: 8px; align-items: center; }
   .tzset .row input[type="range"] { width: 100%; min-width: 0; }
+  .row.faces { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .row.faces .iris { display: flex; gap: 6px; align-items: center; }
+  .row.wear { display: flex; gap: 8px; align-items: center; font-size: 12px; }
+  .row.wear input { flex: 1; min-width: 0; }
   .tzset .row.btns { grid-template-columns: auto auto; justify-content: start; }
   .inp.num { width: 6em; }
   .budgets { border-top: 1px solid var(--b-line); padding: 8px 16px; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; align-items: start; }

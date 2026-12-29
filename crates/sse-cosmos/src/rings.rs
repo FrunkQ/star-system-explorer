@@ -4,11 +4,12 @@
 //! disc scale length), classic multi-zone chemical evolution with no
 //! particles (Matteucci and Francois 1989; Chiappini et al. 1997, 2001).
 //! Per ring, per step (default 50 Myr, five galaxy steps):
-//! - infall: the galaxy's inflow shared out with weights
-//!   area x exp(-R/R_d) x exp(-t/tau(R)) / tau(R), tau growing with radius
-//!   (inside-out; Chiappini et al. 2001 use tau = 1.033 R/kpc - 1.267 Gyr);
-//!   infall is primordial except for the share that is earlier wind
-//!   material falling back, which carries the disc's mean abundances;
+//! - infall: each step's gas lands as an exponential disc as wide as its own
+//!   turning holds it (`landing`, AM2), so discs grow inside out because later
+//!   gas turns more;
+//!   it carries the metals of the hot gas round the galaxy, where the winds'
+//!   metals have mixed in, and turning slower than the disc it drags the
+//!   disc's gas inwards;
 //! - star formation: Kennicutt-Schmidt, Sigma_SFR = A Sigma_gas^1.4
 //!   (Kennicutt 1998), dropping steeply below a threshold density
 //!   (Martin and Kennicutt 2001);
@@ -49,15 +50,12 @@ pub const K40: usize = 5;
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct RingParams {
     pub rings: u32,
-    /// Inner and outer ring edges, in disc scale lengths.
+    /// Inner and outer ring edges, in the scale length a disc holding its
+    /// halo's spin would have.
     pub inner_rd: f64,
     pub outer_rd: f64,
     /// Galaxy steps per ring step.
     pub every: u32,
-    /// Inside-out infall: tau = tau0 + tau1 (R / R_d), floored at tau_min (Gyr).
-    pub tau0_gyr: f64,
-    pub tau1_gyr: f64,
-    pub tau_min_gyr: f64,
     /// Kennicutt-Schmidt: A (solar masses per year per kpc^2 at 1 solar mass per pc^2) and n.
     pub ks_a: f64,
     pub ks_n: f64,
@@ -65,18 +63,6 @@ pub struct RingParams {
     pub threshold: f64,
     pub threshold_slope: f64,
     pub return_fraction: f64,
-    /// Share of the disc's mean abundances that fallback gas carries (it mixes with
-    /// pristine gas in the halo on the way back).
-    pub fallback_metals: f64,
-    /// Winds leave the thin outer disc more easily: ring mass loading is the
-    /// galaxy's times exp(k (R/R_d - R_ref/R_d)) (radially rising loading is what
-    /// observed gradients need, Belfiore et al. 2019).
-    pub eta_radial: f64,
-    pub eta_ref_rd: f64,
-    /// Slow inward gas drift, km/s (Lacey and Fall 1985; Spitoni and Matteucci 2011
-    /// find about 1 km/s steepens the gradient as observed). Gas drifting out of the
-    /// innermost ring feeds the nucleus.
-    pub drift_kms: f64,
     /// Yields in solar units per solar mass of stars formed.
     pub yield_alpha: f64,
     pub yield_fe_cc: f64,
@@ -102,22 +88,14 @@ impl Default for RingParams {
     fn default() -> Self {
         RingParams {
             rings: 24,
-            inner_rd: 0.1,
+            inner_rd: 0.06,
             outer_rd: 8.0,
             every: 5,
-            // Chiappini et al. 2001 in units of the Milky Way's R_d = 2.6 kpc.
-            tau0_gyr: -1.267,
-            tau1_gyr: 2.686,
-            tau_min_gyr: 0.5,
             ks_a: 2.5e-4,
             ks_n: 1.4,
             threshold: 4.0,
             threshold_slope: 2.0,
             return_fraction: 0.4,
-            fallback_metals: 0.5,
-            eta_radial: 0.6,
-            eta_ref_rd: 3.15,
-            drift_kms: 1.0,
             yield_alpha: 2.0,
             yield_fe_cc: 0.7,
             yield_cn: 1.5,
@@ -253,44 +231,21 @@ pub fn evolve(
     seed: Seed,
     address: &Address,
 ) -> Disc {
-    evolve_clocked(gal, gp, p, seed, address, None)
-}
-
-/// The inside-out clock's total: all the gas a galaxy takes in over its life.
-/// An edited history keeps the unedited galaxy's clock (`evolve_clocked`), so
-/// the rings before an edit are bit-identical; with its own total, a later
-/// change in inflow would reshape the whole inside-out profile back to the start.
-pub fn inflow_clock(gal: &Galaxy, p: &RingParams) -> f64 {
-    let every = p.every.max(1) as usize;
-    let n = gal.inflow.len() / every;
-    gal.inflow[..n * every].iter().sum::<f64>().max(1.0e-30)
-}
-
-/// `evolve` with the inside-out clock's total given (None: the galaxy's own).
-pub fn evolve_clocked(
-    gal: &Galaxy,
-    gp: &GalaxyParams,
-    p: &RingParams,
-    seed: Seed,
-    address: &Address,
-    clock_total: Option<f64>,
-) -> Disc {
     let every = p.every.max(1) as usize;
     let n = gal.inflow.len() / every;
     let dt = gal.step_gyr * every as f64;
-    let rd = gal.now.disc_kpc.max(0.1);
+    let unit = gal.ring_unit_kpc.max(0.1);
     let nr = p.rings.max(1) as usize;
-    let edges: Vec<f64> = (0..=nr)
-        .map(|i| rd * p.inner_rd * m::pow(p.outer_rd / p.inner_rd, i as f64 / nr as f64))
+    let mut edges: Vec<f64> = (0..=nr)
+        .map(|i| unit * p.inner_rd * m::pow(p.outer_rd / p.inner_rd, i as f64 / nr as f64))
         .collect();
     let mid: Vec<f64> = (0..nr).map(|i| m::sqrt(edges[i] * edges[i + 1])).collect();
-    // Area in pc^2 (for densities) and the infall profile weights.
+    // What lands inside the first ring's inner edge lies in it (below), so it
+    // is the disc's middle, not a hoop round a hole.
+    edges[0] = 0.0;
+    // Area in pc^2 (for densities).
     let area: Vec<f64> = (0..nr)
         .map(|i| m::PI * (edges[i + 1] * edges[i + 1] - edges[i] * edges[i]) * 1.0e6)
-        .collect();
-    let tau: Vec<f64> = mid
-        .iter()
-        .map(|r| (p.tau0_gyr + p.tau1_gyr * r / rd).max(p.tau_min_gyr))
         .collect();
     let ia_w = dtd_weights(p.ia_min_gyr, 13.8, dt, n);
     let agb_w = dtd_weights(p.agb_min_gyr, 13.8, dt, n);
@@ -304,6 +259,7 @@ pub fn evolve_clocked(
 
     let mut gas = vec![0.0; nr];
     let mut units = vec![[0.0f64; 6]; nr];
+    let (mut thrown, mut thrown_units, mut hot_units) = (0.0f64, [0.0f64; 6], [0.0f64; 6]);
     let mut formed = vec![vec![0.0f64; n]; nr];
     let mut feh = vec![vec![-9.0f64; n]; nr];
     let mut afe = vec![vec![0.0f64; n]; nr];
@@ -312,55 +268,63 @@ pub fn evolve_clocked(
     let mut feh_hist = vec![vec![]; nr];
     let mut states: Vec<Vec<RingState>> = vec![Vec::with_capacity(n); nr];
     let mut stars_so_far = vec![0.0f64; nr];
-    let total: f64 = clock_total.unwrap_or_else(|| inflow_clock(gal, p));
-    let span = dt * n as f64;
-    let mut cum = 0.0;
+    let laws = crate::landing::Laws::held();
     for k in 0..n {
         let hist =
             &gal.history[(k * every / gp.history_every.max(1) as usize).min(gal.history.len() - 1)];
         let eta = gp.eta(hist.v_c, hist.z);
-        let inflow: f64 = gal.inflow[k * every..(k + 1) * every].iter().sum();
-        let back: f64 = gal.returned[k * every..(k + 1) * every].iter().sum();
-        // Mean abundances of the disc's gas, for the fallback share.
-        let gsum: f64 = gas.iter().sum();
-        let mut mean = [0.0f64; 6];
-        if gsum > 0.0 {
-            for g in 0..6 {
-                mean[g] = units.iter().map(|u| u[g]).sum::<f64>() / gsum;
+        // What the winds threw out mixes into all the hot gas, and its metals
+        // come back with whatever of that cools.
+        let steps = k * every..(k + 1) * every;
+        let sum = |x: &[f64]| x[steps.clone()].iter().sum::<f64>();
+        let back = if thrown > 0.0 {
+            (sum(&gal.returned) / thrown).min(1.0)
+        } else {
+            0.0
+        };
+        thrown *= 1.0 - back;
+        // All that was there or came in during these steps.
+        let round = gal.hot_gas[steps.start] + sum(&gal.inflow) - gal.inflow[steps.start];
+        let cools = (sum(&gal.inflow) / round.max(1.0e-30) * laws.richer(hist.halo)).min(1.0);
+        let mut brings = [0.0; 6];
+        for g in 0..6 {
+            hot_units[g] += thrown_units[g] * back;
+            thrown_units[g] *= 1.0 - back;
+            brings[g] = hot_units[g] * cools;
+            hot_units[g] -= brings[g];
+        }
+        // Each step's gas lies as wide as its own turning holds it (`landing`).
+        let mut adds = vec![0.0f64; nr];
+        for q in steps {
+            let (msun, wide) = (gal.inflow[q], gal.landed_kpc[q]);
+            if msun <= 0.0 {
+                continue;
+            }
+            // Where all circle at one speed, turning goes as distance.
+            for (a, share) in adds
+                .iter_mut()
+                .zip(laws.landed(&edges, laws.among(2.0 * wide)))
+            {
+                *a += msun * share;
             }
         }
-        // Inside-out in the galaxy's own clock: x = share of all inflow so far, so a
-        // ring with tau has received (1 - e^(-x/x_i)) / (1 - e^(-1/x_i)) of its total.
-        let x0 = cum / total;
-        cum += inflow;
-        let x1 = cum / total;
-        let wts: Vec<f64> = (0..nr)
-            .map(|i| {
-                let xi = tau[i] / span;
-                let f = |x: f64| (1.0 - m::exp(-x / xi)) / (1.0 - m::exp(-1.0 / xi));
-                area[i] * m::exp(-mid[i] / rd) * (f(x1) - f(x0))
-            })
-            .collect();
-        let wsum: f64 = wts.iter().sum();
+        let came: f64 = adds.iter().sum();
+        for ((g, add), units) in gas.iter_mut().zip(&adds).zip(&mut units) {
+            *g += add;
+            for (u, b) in units.iter_mut().zip(brings) {
+                *u += b * add / came.max(1.0e-30);
+            }
+        }
+        let lies: Vec<f64> = gas.iter().map(|g| g.max(1.0)).collect();
+        let column: Vec<f64> = gas.iter().zip(&area).map(|(g, a)| g / a).collect();
+        let made = laws.stars_per_year(p, &column);
+        let places: Vec<(f64, f64)> = (0..nr).map(|i| (made[i] * area[i], mid[i])).collect();
+        let reach = crate::galaxy::G_KPC * hist.halo / (hist.v_c * hist.v_c).max(1.0);
+        let share = laws.wind_shares(&places, reach, gp.eta_slope);
         for i in 0..nr {
-            let add = if wsum > 0.0 {
-                inflow * wts[i] / wsum
-            } else {
-                0.0
-            };
-            gas[i] += add;
-            if inflow > 0.0 {
-                for g in 0..6 {
-                    units[i][g] += add * (back / inflow) * p.fallback_metals * mean[g];
-                }
-            }
             // Star formation this step.
-            let sigma = gas[i] / area[i];
-            let mut rate = p.ks_a * m::pow(sigma, p.ks_n) * area[i] / 1.0e6; // per year
-            if sigma < p.threshold {
-                rate *= m::pow(sigma / p.threshold, p.threshold_slope);
-            }
-            let eta = (eta * m::exp(p.eta_radial * (mid[i] / rd - p.eta_ref_rd))).min(gp.eta_max);
+            let rate = places[i].0;
+            let eta = (eta * share[i]).min(gp.eta_max);
             let sf = (rate * dt * 1.0e9).min(gas[i] / (1.0 - p.return_fraction + eta) * 0.9);
             formed[i][k] = sf;
             feh[i][k] = if gas[i] > 0.0 && units[i][FE] > 0.0 {
@@ -380,6 +344,11 @@ pub fn evolve_clocked(
             } else {
                 0.0
             };
+            let blown = eta * sf / gas[i].max(1.0e-30);
+            thrown += eta * sf;
+            for g in 0..6 {
+                thrown_units[g] += units[i][g] * blown;
+            }
             gas[i] *= keep;
             for u in units[i].iter_mut() {
                 *u *= keep;
@@ -435,21 +404,21 @@ pub fn evolve_clocked(
                 nsm_so_far: deaths[i].neutron_star_mergers,
             });
         }
-        // Inward drift: a share v dt / width of each ring's gas moves one ring in.
-        let reach = p.drift_kms * 1.0227 * dt; // kpc per step (1 km/s = 1.0227 kpc/Gyr)
-        for i in 0..nr {
-            let share = (reach / (edges[i + 1] - edges[i])).min(0.5);
+        // It lands turning slower than the disc there, and drags what it joins
+        // inwards: a share of each ring's gas moves one ring in.
+        let lands: Vec<f64> = adds.iter().map(|a| a / dt).collect();
+        let speed = laws.drags_in(1.0, &lands, &lies, &mid);
+        for i in 1..nr {
+            let share = (speed[i] * dt / (edges[i + 1] - edges[i])).min(0.5);
             let moved = gas[i] * share;
             let mu: [f64; 6] = core::array::from_fn(|g| units[i][g] * share);
             gas[i] -= moved;
             for g in 0..6 {
                 units[i][g] -= mu[g];
             }
-            if i > 0 {
-                gas[i - 1] += moved;
-                for g in 0..6 {
-                    units[i - 1][g] += mu[g];
-                }
+            gas[i - 1] += moved;
+            for g in 0..6 {
+                units[i - 1][g] += mu[g];
             }
         }
     }

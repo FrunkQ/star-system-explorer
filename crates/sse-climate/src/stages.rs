@@ -2,7 +2,7 @@
 //! laws stay kernel code but show in the chain as code blocks, inputs and
 //! outputs visible, the working changed only in a PR or a fork).
 //!
-//! Each block runs the same function `climate::orbit` calls (one writing),
+//! Each block (`BlockClass::Code`, by [`sse_flow::code`]) runs the same function `climate::orbit` calls (one writing),
 //! with a kernel record carried through the flow by `Val::from_serde`, so
 //! the flow `sse.base.world-climate` gives the kernel's climate bit for bit
 //! (held by `world_climate_flow_is_the_kernel` in `stages_tests.rs`). The
@@ -15,13 +15,10 @@
 //! not the world's climate.
 
 use crate::climate::{self, Climate};
-use crate::{Circulation, ClimateSettings, Conditions};
+use crate::{Circulation, Conditions};
 use sse_core::Dimension;
-use sse_flow::decl::ExplainText;
-use sse_flow::{
-    Atom, AtomDecl, AtomError, AtomRegistry, BlockClass, Call, CostClass, Out, Param, Port,
-    Reference, Shape, Val,
-};
+use sse_flow::code::{maybe, number, param, port, read, read_maybe, rec, recs, stage, Stage};
+use sse_flow::{AtomRegistry, Param, Shape, Val};
 
 /// The flow that wires the stages in the kernel's order, and then reads
 /// numbers off the climate (RB7). The base climate pack
@@ -40,30 +37,6 @@ pub const CONDITIONS_KIND: &str = "climate.conditions";
 pub const KEY_KIND: &str = "climate.key";
 pub fn is_world_kind(kind: &str) -> bool {
     kind == CONDITIONS_KIND || kind == KEY_KIND
-}
-
-fn port(name: &str, kind: &str, shape: Shape) -> Port {
-    Port {
-        name: name.into(),
-        kind: kind.into(),
-        dim: Dimension::NONE,
-        valid: None,
-        shape: (shape != Shape::Number).then_some(shape),
-        any_dim: false,
-    }
-}
-fn rec(name: &str, kind: &str) -> Port {
-    port(name, kind, Shape::Record)
-}
-fn recs(name: &str, kind: &str) -> Port {
-    port(name, kind, Shape::List(Box::new(Shape::Record)))
-}
-fn cite(text: &str, doi: Option<&str>) -> Reference {
-    Reference {
-        text: text.into(),
-        doi: doi.map(Into::into),
-        url: None,
-    }
 }
 
 const NC79: (&str, Option<&str>) = (
@@ -91,103 +64,15 @@ const CH55: (&str, Option<&str>) = (
     Some("10.1002/qj.49708135027"),
 );
 
-type Run = fn(&ClimateSettings, &[Val], &[f64]) -> Result<Vec<Val>, String>;
+const WI17: (&str, Option<&str>) = (
+    "Williams, J.-P., Paige, D. A., Greenhagen, B. T. and Sefton-Nash, E. 2017, Icarus 283, 300: the global surface temperatures of the Moon as measured by the Diviner Lunar Radiometer Experiment.",
+    Some("10.1016/j.icarus.2016.08.012"),
+);
 
-/// One climate stage behind a code block's face.
-pub struct Stage {
-    decl: AtomDecl,
-    run: Run,
-    /// The function the kernel calls, for the block's page ("Made in code").
-    pub source: &'static str,
-}
-
-impl Atom for Stage {
-    fn decl(&self) -> &AtomDecl {
-        &self.decl
-    }
-    fn eval(&self, _: &[f64], _: &[f64]) -> Result<Vec<f64>, AtomError> {
-        Err(AtomError(format!(
-            "{} carries records; it runs through its typed form",
-            self.decl.id
-        )))
-    }
-    fn eval_typed(&self, v: &[Val], p: &[f64], _: &mut Call) -> Result<Out, AtomError> {
-        let cs = crate::settings();
-        (self.run)(&cs, v, p)
-            .map(Out::values)
-            .map_err(|e| AtomError(format!("{}: {e}", self.decl.id)))
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn stage(
-    id: &str,
-    source: &'static str,
-    inputs: Vec<Port>,
-    outputs: Vec<Port>,
-    refs: &[(&str, Option<&str>)],
-    curious: &str,
-    science: &str,
-    run: Run,
-) -> Stage {
-    Stage {
-        decl: AtomDecl {
-            id: id.into(),
-            version: "1.0.0".into(),
-            inputs,
-            outputs,
-            params: vec![],
-            cost_class: CostClass::Heavy,
-            references: refs.iter().map(|(t, d)| cite(t, *d)).collect(),
-            explain: ExplainText {
-                curious: curious.into(),
-                science: science.into(),
-                formula: String::new(),
-            },
-            class: Some(BlockClass::Code),
-            dims: None,
-        },
-        run,
-        source,
-    }
-}
-
-/// A number read off a climate: its port, kind and dimension.
-fn number(name: &str, kind: &str, dim: Dimension) -> Port {
-    Port {
-        dim,
-        ..port(name, kind, Shape::Number)
-    }
-}
 /// Rain or drying (kg/m² each second) as a depth of the world's own liquid,
 /// metres each second.
 fn depth(cl: &Climate, kg_m2_s: f64) -> Val {
     Val::Number(kg_m2_s / cl.liquid_kg_m3)
-}
-
-fn read<T: serde::de::DeserializeOwned>(v: &[Val], i: usize, what: &str) -> Result<T, String> {
-    v.get(i)
-        .ok_or_else(|| format!("no {what}"))?
-        .to_serde()
-        .map_err(|e| format!("{what}: {e}"))
-}
-/// An optional record as a list of none or one.
-fn maybe<T: serde::Serialize>(t: &Option<T>) -> Result<Val, String> {
-    Ok(Val::List(match t {
-        Some(x) => vec![Val::from_serde(x)?],
-        None => vec![],
-    }))
-}
-fn read_maybe<T: serde::de::DeserializeOwned>(
-    v: &[Val],
-    i: usize,
-    what: &str,
-) -> Result<Option<T>, String> {
-    match v.get(i).and_then(Val::list) {
-        Some([]) => Ok(None),
-        Some([x]) => x.to_serde().map(Some).map_err(|e| format!("{what}: {e}")),
-        _ => Err(format!("{what} is a list of none or one")),
-    }
 }
 
 /// The climate's code blocks, in the kernel's order.
@@ -206,7 +91,8 @@ pub fn stages() -> Vec<Stage> {
             &[NC79],
             "Warms each band of latitude by its sunlight through the year, lets heat spread towards the poles, and settles each season's temperature, cloud, rain and ice.",
             "A seasonal energy-balance model in latitude bands with heat capacity (North and Coakley 1979): sunlight by band and season, albedo from each band's state, outgoing infrared fitted to the world's own mean, heat diffused poleward, land and sea as two columns where the world has both; stepped implicitly through the spin-up years, then each season's evaporation, rain and cloud diagnosed from its temperatures. A substance trading with its own ice (a carbon dioxide cap) runs that exchange here.",
-            |cs, v, _| {
+            |v, _| {
+                let cs = &crate::settings();
                 let c: Conditions = read(v, 0, "conditions")?;
                 let (s, ex) = climate::energy_balance(cs, &c);
                 Ok(vec![Val::from_serde(&s)?, maybe(&ex)?])
@@ -220,7 +106,8 @@ pub fn stages() -> Vec<Stage> {
             &[HH80, CH55],
             "Works out how many great wind belts the world has, where they meet, and how hard the wind blows at the surface.",
             "The Hadley cell's edge (Held and Hou 1980), the cells per hemisphere from the Rhines scale with the thermal wind as its speed, where air rises and sinks and the storm tracks run, and the surface wind's drag against the ground and sea (Charnock roughness at sea).",
-            |cs, v, _| {
+            |v, _| {
+                let cs = &crate::settings();
                 let c: Conditions = read(v, 0, "conditions")?;
                 Ok(vec![Val::from_serde(&crate::circulation::circulation(cs, &c))?])
             },
@@ -233,7 +120,8 @@ pub fn stages() -> Vec<Stage> {
             &[ST48, MU50],
             "Lays out the sea's great loops of current and the deep overturning, which sinks where the sea stays open all winter.",
             "Wind-driven gyres in each basin from the wind stress (Stommel 1948, Munk 1950), with western boundary currents; an overturning ring sized from the open sea by latitude, sinking at the winter ice margin. None on a world with no sea.",
-            |cs, v, _| {
+            |v, _| {
+                let cs = &crate::settings();
                 let c: Conditions = read(v, 0, "conditions")?;
                 let s: Vec<crate::ebm::Season> = read(v, 1, "seasons")?;
                 Ok(vec![maybe(&climate::ocean_of(cs, &c, &s))?])
@@ -254,7 +142,8 @@ pub fn stages() -> Vec<Stage> {
             &[NC79],
             "Gathers the seasons into the year (labelled with the climate's key, which names the world and date): mean, coldest and warmest temperature by band, rain and evaporation in metres a year, and why.",
             "The year's means and ranges from the seasons, rain and evaporation in metres of the world's own liquid a year, the land's share of each band, and the explanation lines.",
-            |cs, v, _| {
+            |v, _| {
+                let cs = &crate::settings();
                 let c: Conditions = read(v, 0, "conditions")?;
                 let key = v.get(1).and_then(Val::text).ok_or("no key")?.to_string();
                 let s = read(v, 2, "seasons")?;
@@ -272,7 +161,8 @@ pub fn stages() -> Vec<Stage> {
             &[MJ93],
             "Finds where ice lies all year: the bands so cold, even in their warmest season, that ice there loses nothing to the air.",
             "An ice lasts the year where its warmest season, at its own albedo, leaves its vapour at the surface no denser than the air's (Mellon and Jakosky 1993).",
-            |cs, v, _| {
+            |v, _| {
+                let cs = &crate::settings();
                 let cl: Climate = read(v, 0, "climate")?;
                 Ok(vec![Val::from_serde(&climate::with_lasting_ice(cs, cl))?])
             },
@@ -285,7 +175,8 @@ pub fn stages() -> Vec<Stage> {
             &[CH55],
             "Works out the wind you would feel standing on the ground: its everyday speed, its gusts, and the updraughts of warm air.",
             "The mean ten-metre wind per band and the spread of its gusts, from the circulation's surface drag, and what the daytime thermals add over dry ground (the free-convection limit of Panofsky et al. 1977).",
-            |cs, v, _| {
+            |v, _| {
+                let cs = &crate::settings();
                 let cl: Climate = read(v, 0, "climate")?;
                 Ok(vec![Val::from_serde(&climate::with_ground_wind(cs, cl))?])
             },
@@ -306,7 +197,7 @@ pub fn stages() -> Vec<Stage> {
         &[NC79],
         "Reads a finished climate as a few plain numbers for the whole world, so any flow can go on from them.",
         "Means over the whole surface, each band of latitude weighted by its area; the coldest and warmest are the extremes of any band in any season; the wind belts are counted in one hemisphere. It reads the climate and works nothing out again.",
-        |_, v, _| Ok(world_numbers(&read::<Climate>(v, 0, "climate")?)),
+        |v, _| Ok(world_numbers(&read::<Climate>(v, 0, "climate")?)),
     ));
     let mut place = stage(
         "sse.climate.read_latitude",
@@ -324,7 +215,7 @@ pub fn stages() -> Vec<Stage> {
         &[NC79],
         "Reads a finished climate at one latitude: how warm, wet, cloudy and windy it is there over the year.",
         "The climate's bands read at the latitude set here, in a straight line between the middles of the two nearest bands. The wind is the mean speed ten metres up. It reads the climate and works nothing out again.",
-        |_, v, p| Ok(latitude_numbers(&read::<Climate>(v, 0, "climate")?, p[0])),
+        |v, p| Ok(latitude_numbers(&read::<Climate>(v, 0, "climate")?, p[0])),
     );
     place.decl.params = vec![Param {
         name: "latitude".into(),
@@ -334,6 +225,52 @@ pub fn stages() -> Vec<Stage> {
         description: "degrees north of the equator (south is negative)".into(),
     }];
     all.push(place);
+    let mut day = stage(
+        "sse.climate.airless_day",
+        "crates/sse-climate/src/airless.rs::ground_day",
+        vec![cond()],
+        vec![
+            rec("day", "climate.ground_day"),
+            number("hottest", "climate.ground_hottest_temperature", k),
+            number("coldest", "climate.ground_coldest_temperature", k),
+            number("mean", "climate.ground_mean_temperature", k),
+        ],
+        &[WI17],
+        "Follows bare ground through one day on a world with no air: how hot it bakes at noon and how cold it gets before dawn.",
+        "Heat conducted down through the ground on a stretched grid, stepped implicitly until one day repeats the last. The surface takes the sun at its height for the hour, latitude and time of year, less what it reflects, adds the world's own heat, and glows as the fourth power of its temperature; the ground holds heat by the thermal inertia of its dust, and what a year has stored is handed back. Checked against Diviner's Moon (Williams et al. 2017).",
+        |v, p| {
+            let cs = &crate::settings();
+            let c: Conditions = read(v, 0, "conditions")?;
+            let d = crate::airless::ground_day(cs, &c, p[0], p[1], p[2])?;
+            Ok(vec![
+                Val::from_serde(&d)?,
+                Val::Number(d.hottest_k()),
+                Val::Number(d.coldest_k()),
+                Val::Number(d.mean_k()),
+            ])
+        },
+    );
+    day.decl.params = vec![
+        param(
+            "latitude",
+            0.0,
+            (-90.0, 90.0),
+            "degrees north of the equator (south is negative)",
+        ),
+        param(
+            "longitude",
+            0.0,
+            (-180.0, 180.0),
+            "degrees east of the point under the star; it matters only on a world that keeps one face to its star",
+        ),
+        param(
+            "time_of_year",
+            0.0,
+            (0.0, 1.0),
+            "how far through the year, 0 to 1, from the start of the northern spring",
+        ),
+    ];
+    all.push(day);
     all
 }
 
@@ -392,33 +329,20 @@ pub const PORT_SAYS: &[(&str, &str)] = &[
     ("climate.latitude_rain", "rain and snow at one latitude, as a depth of the world's own liquid in a given time"),
     ("climate.latitude_evaporation", "what dries off at one latitude, as a depth of the world's own liquid in a given time"),
     ("climate.latitude_cloud", "the share of the sky under cloud at one latitude, 0 to 1"),
+    ("climate.ground_day", "bare ground through one day, 48 entries from local midnight: its temperature (K) and the sunlight on it (W/m²)"),
+    ("climate.ground_hottest_temperature", "the ground's temperature at the hottest hour of the day"),
+    ("climate.ground_coldest_temperature", "the ground's temperature at the coldest hour of the day"),
+    ("climate.ground_mean_temperature", "the ground's temperature averaged over the day and night"),
     ("climate.latitude_wind_speed", "the mean wind speed ten metres above the ground at one latitude"),
 ];
 
 /// The kinds the stages' ports carry (records, and the climate's key), for
 /// a context that compiles the flow.
 pub fn kinds() -> std::collections::BTreeMap<String, sse_core::QuantityKind> {
-    let mut out = std::collections::BTreeMap::new();
-    for s in stages() {
-        for p in s.decl.inputs.iter().chain(&s.decl.outputs) {
-            out.entry(p.kind.clone())
-                .or_insert_with(|| sse_core::QuantityKind {
-                    id: p.kind.clone(),
-                    dim: p.dim,
-                    range: None,
-                    description: PORT_SAYS
-                        .iter()
-                        .find(|(k, _)| *k == p.kind)
-                        .map_or(String::new(), |(_, says)| (*says).into()),
-                });
-        }
-    }
-    out
+    sse_flow::code::kinds(&stages(), PORT_SAYS)
 }
 
 /// Add the climate's code blocks to a registry (the kernel does, at start).
 pub fn register(r: &mut AtomRegistry) {
-    for s in stages() {
-        r.insert(Box::new(s));
-    }
+    sse_flow::code::register(stages(), r);
 }

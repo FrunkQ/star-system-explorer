@@ -13,6 +13,7 @@
   recorded facts, and its Scanned control stands in for the GM's button.
 -->
 <script lang="ts">
+  import SiteUpdate from "./SiteUpdate.svelte";
   import FillScreen from "./FillScreen.svelte";
   import SeatFrame from "./players/SeatFrame.svelte";
   import Journey from "./journey/Journey.svelte";
@@ -31,7 +32,7 @@
   import { PLAYER_STACK, ScreenRuntime } from "../../views/player-stack/src/index.ts";
   import { themeCss } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES, PLAYER_THEMES, filterLayers } from "../../skins/player/src/index.ts";
-  import { FilterChain, Segmented, onPhone, opensFrom } from "../../chart-grammar/src/index.ts";
+  import { crtGlass, curvedGlass, FilterChain, GlassSlider, Segmented, onPhone, opensFrom } from "../../chart-grammar/src/index.ts";
   import { PartyShipCard } from "../../views/manifest/src/index.ts";
   import { deliver, deliverOut } from "../../chart-grammar/src/deliver.ts";
   import { resolveDelivery, type DeliveryPlan } from "../../ui-contract/src/index.ts";
@@ -44,8 +45,9 @@
   import PerfReadout from "./PerfReadout.svelte";
   import { perf } from "../../ui-contract/src/index.ts";
   import { EmbedBridge, embedAsked, embedMode, framingOrigin } from "../../ui-contract/src/index.ts";
-  import { STATE_FIELD, craftStateOf, type Intent, groundGrant, landingShowOf, type LandingGround, type PartyShip } from "../../ui-contract/src/index.ts";
+  import { STATE_FIELD, craftStateOf, type Intent, groundGrant, landingShowOf, type LandingGround, type PartyShip, type TableClock } from "../../ui-contract/src/index.ts";
   import { kitLookOf } from "./atlas/kitlook.ts";
+  import { SeatSystem } from "./players/seat-system.svelte.ts";
   import { DEFAULT_JOIN, joinLine, joinWordsOf, seatKeyOf, type JoinWords, type SeatBrand } from "../../ui-contract/src/index.ts";
 
   // A theme names its vocabulary layer (H8.4); the screen's is the fallback.
@@ -115,9 +117,33 @@
   const scopeNow = () => (shown && "scope" in shown && shown.scope ? shown.scope : facts.scope);
   let sceneHash = $state("");
   let sceneErrors = $state<string[]>([]);
-  async function refresh() {
+  // One reading at a time: whatever comes while it runs is read once, after it.
+  let reading: Promise<void> | null = null;
+  let readAgain = false;
+  function refresh(): Promise<void> {
+    readAgain = true;
+    return (reading ??= (async () => {
+      try {
+        while (readAgain) {
+          readAgain = false;
+          await readScene();
+        }
+      } finally {
+        reading = null;
+      }
+    })());
+  }
+  // What the scene here was read from: the campaign's events so far, and what was asked of them. The game master's
+  // machine also sends word of things no scene holds (each step of a walk the table watches, the clock): the whole
+  // system is not read again for those, or a screen's kernel falls minutes behind them.
+  let readFrom: string | null = null;
+  let viewsTold: readonly string[] = [];
+  async function readScene() {
     const view = lens ?? screenDoc?.data_view;
     if (shown && "off" in shown) return;
+    const from = "seq" in link ? JSON.stringify([link.seq, scopeNow(), audience, view ?? null, viewsTold, placesShown()]) : null;
+    if (from !== null && from === readFrom) return;
+    readFrom = null;
     const r = await session!.scene(scopeNow(), { audience, ...(view ? { data_view: view } : {}) });
     if (!r.ok) return void (sceneErrors = [r.message]);
     const bad = checkPlayerScene(r.scene);
@@ -125,11 +151,13 @@
     scene = r.scene;
     sceneHash = r.hash;
     await refreshPlaces(view);
+    readFrom = from;
   }
   // Boxes that hold a place (PB13 part 2): each place drawn for this screen's audience, as the main scene is.
   let places = $state.raw<Record<string, PlayerScene>>({});
+  const placesShown = () => [...new Set((checked?.ok ? checked.screen.mounts : []).flatMap((m) => (m.place ? [m.place.scope] : [])))];
   async function refreshPlaces(view: string | undefined) {
-    const scopes = [...new Set((checked?.ok ? checked.screen.mounts : []).flatMap((m) => (m.place ? [m.place.scope] : [])))];
+    const scopes = placesShown();
     if (!scopes.length) return void (Object.keys(places).length && (places = {}));
     const next: Record<string, PlayerScene> = {};
     for (const sc of scopes) {
@@ -169,6 +197,17 @@
     const known = new Set((scene?.subjects ?? []).map((x) => x.address));
     session.grantLanding?.(w ? { system: w.system, body: w.body } : groundGrant(sh, (a) => known.has(a)));
   });
+  // The system in 3D and True as the game master's chart draws it, from this screen's own kernel, which answers for its
+  // own audience: where every world and ship is at the campaign's date (none on a sealed screen, which has no kernel).
+  const seatSystem = isSealed ? null : new SeatSystem();
+  let told = $state.raw<TableClock | null>(null);
+  $effect(() => {
+    const [t, sc] = [told, scene];
+    if (sessionReady && session && t) untrack(() => seatSystem?.follow(session!, sc, t));
+  });
+  $effect(() => {
+    if (seatSystem) seatSystem.light = perfEdge?.tier === "basic";
+  });
   const landingNow = () => watching;
   const shownNow = () => shown ?? null;
   const ground: LandingGround | undefined = isSealed
@@ -177,6 +216,7 @@
         surfaceTiles: (system, body) => session!.surfaceTiles(system, body),
         surfaceTilesAt: (system, body, keys) => session!.surfaceTilesAt(system, body, keys),
         planDescent: (ask) => session!.planDescent(ask),
+        planAscent: (ask) => session!.planAscent(ask),
         surveyCaves: (ask) => session!.surveyCaves(ask),
         groundCharacter: (ask) => session!.groundCharacter(ask),
         livingCover: (ask) => session!.livingCover(ask),
@@ -328,11 +368,14 @@
       let layoutKey = "";
       replica.onSession = (s) => {
         session = s;
+        readFrom = null;
+        viewsTold = replica.dataViews;
         sessionReady = true;
         cardSession = session;
         shown = shownFor(replica);
         party = partyOf(replica.party());
         clockWords = replica.clockWords();
+        told = replica.clockTold();
         perfEdge = s.device();
         layoutKey = layoutNow();
         void useScreen(s).then(refresh).catch((e) => (sceneErrors = [String(e)]));
@@ -345,12 +388,15 @@
         return `${asked ?? ""}|${kitWay}|${sentPart(shown) ?? ""}|${asked?.startsWith("mine.") ? JSON.stringify(replica.layouts.find((d) => (d as unknown as ScreenDoc).id === asked) ?? null) : ""}`;
       };
       replica.onUpdate = () => {
+        viewsTold = replica.dataViews;
         const mine = replica.seats().find((x) => x.id === seatId);
         if (!new URLSearchParams(location.search).get("screen")) seatScreen = mine ? (mine.screens?.[0] ?? null) : seatScreen;
         if (mine && mine.kit !== seatKit) seatKit = mine.kit;
         if (mine && mine.palette !== seatPalette) seatPalette = mine.palette;
         if (JSON.stringify(mine?.live ?? null) !== JSON.stringify(live ?? null)) live = mine?.live;
         clockWords = replica.clockWords();
+        const clock = replica.clockTold();
+        if (JSON.stringify(clock) !== JSON.stringify(told)) told = clock;
         const ship = partyOf(replica.party());
         if (JSON.stringify(ship) !== JSON.stringify(party)) party = ship;
         const sent = shownFor(replica);
@@ -490,6 +536,8 @@
     savePref("perf.readout", perfOn ? "on" : "off");
   });
   const layers = $derived(filterLayers(themeDoc.filters, { reducedMotion: media("(prefers-reduced-motion: reduce)"), off: !effects || media("(prefers-contrast: more)") }));
+  /** A CRT look bends its picture (Alex, 27 Dec 2026), as much as this device's own slider says. */
+  const glass = $derived(layers.some((l) => l.kind === "glass") ? crtGlass.strength : 0);
   const rootFx = $derived(layers.map((l) => l.root).join(" "));
   // Screen delivery (atlas design 11A.4a, AT15a): the picture arrives and leaves in the look's own way. Power on when
   // the screen first shows a picture or a hold is released; Arrive for each new send (in full the first time); Power
@@ -587,6 +635,7 @@
   });
 </script>
 
+{#if !clean}<SiteUpdate />{/if}
 <div class="page" class:bare class:clean class:clear={clearGround} style={rootFx} data-embed={embed.mode} data-clean={clean ? "" : undefined}>
   {#if bare}
     {@render stage()}
@@ -616,6 +665,7 @@
           <select bind:value={symbology}>{#each SHIPPED as d (d.id)}<option value={d.id}>{d.name}</option>{/each}</select>
         </label>
         {#if themeDoc.filters?.length}<label class="pick"><input type="checkbox" bind:checked={effects} /> Screen effects</label>{/if}
+        {#if layers.some((l) => l.kind === "glass") || watching}<span class="pick"><GlassSlider /></span>{/if}
         <label class="pick" title="Time this device, for the minimum spec; nothing is sent"><input type="checkbox" bind:checked={perfOn} data-perf-switch /> Performance</label>
       {/snippet}
       {#snippet controls()}
@@ -691,10 +741,12 @@
   {:else if !scene || !checked?.ok}
     <main class="problem" aria-busy="true"><p data-join-words>{say(words.waiting)}</p><p class="alpha" data-alpha>An alpha preview of what is coming. To use Star System Explorer for real today, use <a href={V3_URL} target="_blank" rel="noopener">version 3 ›</a></p></main>
   {:else}
+    <div class="tube" use:curvedGlass={{ strength: glass, presses: true }}>
     {#key vocabId}
-      <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} data-freedom={freedom}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} {ground} shown={shownNow} {controlSet} still={clean} {freedom} {places} {...bare ? {} : { frame: (f: SeatFill | null) => (fill = f), ownView: () => seatView, panel: panelHead, ...(canAsk ? { foot: askGm } : {}) }} bind:panelOpen bind:selection /></main>
+      <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} data-freedom={freedom}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} picture={seatSystem ? () => seatSystem.picture : undefined} {ground} shown={shownNow} {controlSet} still={clean} {freedom} {places} {...bare ? {} : { frame: (f: SeatFill | null) => (fill = f), ownView: () => seatView, panel: panelHead, ...(canAsk ? { foot: askGm } : {}) }} bind:panelOpen bind:selection /></main>
       {#if bare}{@render steeredNotes()}{/if}
     {/key}
+    </div>
     {#if sayWords && sayHidden !== sayWords}
       <!-- A Read aloud sent to screens (PB6, design 4.3): plain words on a card over the picture. The player may put it away; new words bring it back. -->
       <aside class="say-card" data-say role="status" aria-live="polite">
@@ -869,6 +921,16 @@
     background: var(--sse-ground-raised);
     color: var(--sse-ink);
     font: inherit;
+  }
+  /* What a CRT look bends: the picture, not the frame round it. */
+  .tube {
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+  }
+  .page:not(.bare) .tube {
+    position: absolute;
+    inset: 0;
   }
   .grid {
     padding: 20px 24px;

@@ -19,10 +19,13 @@ python3 scripts/build-base-starters.py --check
 python3 scripts/build-coorbital-blocks.py --check
 # The shade blocks are written by their builder (SH1).
 python3 scripts/build-shade-blocks.py --check
+# The landing blast blocks are written by their builder (LB1).
+python3 scripts/build-blast-blocks.py --check
 # The cosmic web's strand and gas blocks are written by their builder (V9w6).
 python3 scripts/build-web-blocks.py --check
 python3 scripts/build-galaxy-light-blocks.py --check
 python3 scripts/build-sound-blocks.py --check
+python3 scripts/build-drive-blocks.py --check
 python3 scripts/build-base-names.py --check
 # The class atlas reads the sheet and base-sol (its builder is what the MP22 audit reads).
 python3 scripts/build-base-atlas.py --check
@@ -38,18 +41,28 @@ python3 scripts/build-base-parts.py --check
 python3 scripts/build-paper-spacecraft.py --check
 # The Hail Mary fan pack is written by its script, with the fuel each flight needs worked out from its light years.
 python3 -I scripts/build-hail-mary-pack.py --check
+node scripts/build-hail-mary-postcards.mjs --check
 # The Blake's 7 fan pack is written by its script.
 python3 -I scripts/build-blakes-7-pack.py --check
+# So is Ships with faces, from its expressions (SF1).
+python3 -I scripts/build-ships-with-faces-pack.py --check
 # The Another Bug Hunt fan pack is written by its script.
 python3 -I scripts/build-another-bug-hunt-pack.py --check
 # The starship parts pack, and the Mothership ships fan pack built from it, are written by their scripts.
 python3 -I scripts/build-starship-parts.py --check
 python3 -I scripts/build-mothership-ships.py --check
 python3 -I scripts/build-longburn-fleet.py --check
+python3 -I scripts/build-corona-carriers.py --check
 # The For All Mankind fan packs: the rockets on their pads, the craft, then the timeline.
 node scripts/for-all-mankind/stacks.mjs --check
+node scripts/for-all-mankind/rock.mjs --check
 python3 -I scripts/for-all-mankind/build_craft.py --check
 python3 -I scripts/for-all-mankind/build_timeline.py --check
+python3 -I scripts/starship-to-mars/build_craft.py --check
+python3 -I scripts/starship-to-mars/build_timeline.py --check
+# The space centres pack: the real launch sites, from their table of pads.
+node scripts/space-centres/pad_recipes.mjs --check
+python3 -I scripts/space-centres/build.py --check
 # The History of spaceflight pack's Missions set has a card for every log worth riding (TL6; made in the shell).
 node scripts/build-missions-set.mjs --check
 # MP22 closed: no typed constant or material number anywhere outside the sheet.

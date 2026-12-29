@@ -322,6 +322,32 @@ fn a_moon_gets_sunlight_at_its_planets_distance() {
 /// A moon locked to its planet has days and nights a month long, however its
 /// address is written (a catalogue's moon is `body:301`); the same world
 /// locked on its own orbit round the star has one endless day.
+/// A locked moon's day is its month, worked out from both masses: the Moon's
+/// is 655.7 h, and leaving its own mass out of it gives 659.
+#[test]
+fn a_locked_moons_day_counts_its_own_mass() {
+    let mut b = fixtures()
+        .into_iter()
+        .find(|f| f.body.label == "Moon")
+        .unwrap()
+        .body;
+    b.locked = Some(true);
+    b.spin_hours = None;
+    b.orbit = Some(Orbit {
+        a_au: 0.002_57,
+        e: 0.055,
+        host_msun: 3.003e-6,
+        angles: None,
+    });
+    let mut e = envelope(&settings(), &b);
+    let day = crate::survey::day_hours(&e, &b, None).unwrap();
+    assert!((day - 655.7).abs() < 1.5, "{day} h");
+    // A day it is told wins, and one that is not locked has none to give.
+    assert_eq!(crate::survey::day_hours(&e, &b, Some(20.0)), Some(20.0));
+    e.locked = false;
+    assert_eq!(crate::survey::day_hours(&e, &b, None), None);
+}
+
 #[test]
 fn a_locked_moon_still_turns_to_its_star() {
     let s = settings();

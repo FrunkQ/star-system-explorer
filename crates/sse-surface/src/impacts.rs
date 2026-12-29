@@ -23,13 +23,16 @@
 //! Each stage's rule is a named slot (`mechanisms`), so a pack can swap an
 //! alien mechanism in once an atom exists for it; unknown names are refused.
 
+use crate::laws::{ask_all, held, run, CraterLaws};
 use crate::plates::PlateHistory;
+use crate::profiles;
 use crate::sketch::dot;
 use crate::wear::WaterHistory;
 use crate::{SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::sphere;
 use std::collections::BTreeMap;
 
 pub const IMPACTS_VERSION: &str = "surface-impacts-v1";
@@ -229,36 +232,13 @@ pub struct Plains {
 /// Two unit directions along the sphere at `c`: east-ish and north-ish, the
 /// frame a plain's bearings are measured in.
 pub fn vent_frame(c: [f64; 3]) -> ([f64; 3], [f64; 3]) {
-    let r = if c[2].abs() < 0.9 {
-        [0.0, 0.0, 1.0]
-    } else {
-        [1.0, 0.0, 0.0]
-    };
-    let e = [
-        r[1] * c[2] - r[2] * c[1],
-        r[2] * c[0] - r[0] * c[2],
-        r[0] * c[1] - r[1] * c[0],
-    ];
-    let el = m::sqrt(dot(e, e)).max(1e-12);
-    let e = [e[0] / el, e[1] / el, e[2] / el];
-    let n = [
-        c[1] * e[2] - c[2] * e[1],
-        c[2] * e[0] - c[0] * e[2],
-        c[0] * e[1] - c[1] * e[0],
-    ];
-    (e, n)
+    sphere::tangents(c, 0.9)
 }
 
 /// The direction `ang` radians from `c` along bearing `az` (radians from the
 /// frame's east towards its north).
 pub fn along(c: [f64; 3], frame: ([f64; 3], [f64; 3]), ang: f64, az: f64) -> [f64; 3] {
-    let (e, n) = frame;
-    let (ca, sa, cz, sz) = (m::cos(ang), m::sin(ang), m::cos(az), m::sin(az));
-    [
-        c[0] * ca + sa * (cz * e[0] + sz * n[0]),
-        c[1] * ca + sa * (cz * e[1] + sz * n[1]),
-        c[2] * ca + sa * (cz * e[2] + sz * n[2]),
-    ]
+    sphere::travel(c, frame, ang, az)
 }
 
 impl Plains {
@@ -279,6 +259,7 @@ impl Plains {
     /// rules out too: a dot product against it spares the arc cosine for the
     /// many points far from a plain (the world-pictures build, 2 Dec 2026).
     /// -2 (rules out nothing) where the reach goes round the world.
+    // plumbing: the flood's edge as a cosine, to skip places beyond it.
     pub fn reach_cos(&self, world_km: f64) -> f64 {
         let ang = self.max_reach_km() / world_km.max(1e-12);
         if ang >= m::PI {
@@ -296,8 +277,10 @@ impl Plains {
 
     /// Whether the flood covers the direction `v` on a world `world_km` in
     /// radius: inside its reach on that bearing (linear between bearings).
+    // plumbing: the bearing of a place from the vent, and the flood's
+    // reach between two bearings.
     pub fn covers(&self, v: [f64; 3], world_km: f64) -> bool {
-        let dist = m::acos(dot(self.dir, v).clamp(-1.0, 1.0)) * world_km;
+        let dist = sphere::angle(self.dir, v) * world_km;
         if dist > self.max_reach_km() {
             return false;
         }
@@ -338,6 +321,8 @@ impl std::fmt::Debug for FloodGround<'_> {
 /// r; on real ground the edge follows the contours, with bays where valleys
 /// lead away and headlands where ridges come in. Returns the reach per
 /// bearing, km.
+// plumbing: marches out along bearings and halves in on the level that
+// covers the unit's area; the ground and the area are given.
 pub fn flood_reach(
     v: &VolcanismSettings,
     dir: [f64; 3],
@@ -512,13 +497,20 @@ pub struct CraterField {
     g: f64,
     gscale: f64,
     flux: f64,
-    /// (t_myr, N(>1 km) per km² on this world, efold, event).
-    spikes: Vec<(f64, f64, f64, String)>,
+    /// Each burst's N(>1 km) per km² on this world by a date in Myr, and the
+    /// event that sent it.
+    spikes: Vec<(crate::laws::Fixed, String)>,
     t_from: f64,
     epoch: f64,
     atm_cut_km: f64,
     /// (from, to, regime, heat flow start, end): the timeline in Myr.
-    spans: Vec<(f64, f64, String, f64, f64)>,
+    spans: Vec<crate::laws::Span>,
+    /// The renewals expected in each step of each span, whole: every crater
+    /// older than a span lives through the same ones.
+    span_renewals: Vec<Vec<f64>>,
+    /// Craters at least 1 km across dug on each km² each second now, asked
+    /// once for the creep every crater wears by.
+    making_now: f64,
     wet: (f64, f64),
     pressure_bar: f64,
     creep: crate::creep::CreepRates,
@@ -528,70 +520,28 @@ pub struct CraterField {
     /// Each plain's `reach_cos` on this world, set with `plains`; a list of
     /// another length is ignored and every plain asked in full.
     plains_cut: Vec<f64>,
+    laws: CraterLaws,
+    /// The parts of a count of 1 km craters up to now that no start date changes, worked out once.
+    to_now: ToNow,
+}
+
+/// Craters of one size since any date, up to the survey's own: what is the same for every date.
+#[derive(Clone, Debug, Default)]
+struct ToNow {
+    here: f64,
+    burst: f64,
+    moon: f64,
+    spikes: Vec<f64>,
 }
 
 fn one_vent() -> u32 {
     1
 }
 
-fn unit_dir(d: &Draws, i: u64) -> [f64; 3] {
-    let v = [d.normal(i), d.normal(i + 1), d.normal(i + 2)];
-    let l = m::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).max(1e-300);
-    [v[0] / l, v[1] / l, v[2] / l]
-}
-
-fn lat_lon(v: [f64; 3]) -> (f64, f64) {
-    (
-        m::asin(v[2].clamp(-1.0, 1.0)).to_degrees(),
-        m::atan2(v[1], v[0]).to_degrees(),
-    )
-}
-
-/// Keyed Poisson draw.
-fn poisson(d: &Draws, i: u64, lam: f64) -> u64 {
-    if lam <= 0.0 {
-        return 0;
-    }
-    if lam < 30.0 {
-        let u = d.unit(i);
-        let mut p = m::exp(-lam);
-        let mut c = p;
-        let mut k = 0u64;
-        while u > c && k < 400 {
-            k += 1;
-            p *= lam / k as f64;
-            c += p;
-        }
-        k
-    } else {
-        m::round(lam + m::sqrt(lam) * d.normal(i)).max(0.0) as u64
-    }
-}
-
 /// Fresh crater geometry (Pike 1977 forms, transitions scaled as 1/g):
 /// (shape, depth m, rim m, peak m).
 pub fn crater_shape(s: &ImpactSettings, g: f64, d_km: f64) -> (&'static str, f64, f64, f64) {
-    let gs = s.g_ref_m_s2 / g.max(1e-6);
-    let (sc, pr, mr) = (
-        s.simple_complex_km * gs,
-        s.peak_ring_km * gs,
-        s.multi_ring_km * gs,
-    );
-    if d_km < sc {
-        return ("bowl", 196.0 * d_km, 36.0 * d_km, 0.0);
-    }
-    // Pike's lunar complex fits (d = 1.044 D^0.301, h = 0.236 D^0.399, km),
-    // self-similar in D g / g_ref.
-    let depth = 1044.0 * gs * m::pow(d_km / gs, 0.301);
-    let rim = 236.0 * gs * m::pow(d_km / gs, 0.399);
-    let shape = if d_km >= mr {
-        "multi-ring"
-    } else if d_km >= pr {
-        "peak-ring"
-    } else {
-        "central-peak"
-    };
-    (shape, depth, rim, 0.4 * depth)
+    crate::laws::fresh_shape(&crate::laws::held("sse.crater.fresh_shape"), s, g, d_km)
 }
 
 /// Height of a crater at a unit direction, metres (smooth: C1 with bounded
@@ -601,6 +551,8 @@ pub fn crater_height(c: &Crater, v: [f64; 3], radius_km: f64) -> f64 {
 }
 
 /// The cosine of the angle beyond which a crater adds nothing (2.2 radii).
+// plumbing: the edge of the crater's drawn shape as a cosine, to skip
+// places beyond it.
 pub fn crater_reach_cos(c: &Crater, radius_km: f64) -> f64 {
     m::cos((1.1 * c.d_km / radius_km).min(m::PI))
 }
@@ -608,6 +560,7 @@ pub fn crater_reach_cos(c: &Crater, radius_km: f64) -> f64 {
 /// A cosine a little wider than [`crater_reach_cos`]: beyond it
 /// [`crater_height`] is certainly zero (the margin is far above the rounding
 /// of `acos`), so cutting there skips work without changing any bit (KR5).
+// plumbing: the same edge with room for rounding.
 pub fn crater_reach_cos_exact(c: &Crater, radius_km: f64) -> f64 {
     let ang = 1.1 * c.d_km / radius_km;
     m::cos((ang * (1.0 + 1e-9) + 1e-12).min(m::PI))
@@ -619,25 +572,9 @@ pub fn crater_height_within(c: &Crater, v: [f64; 3], radius_km: f64, reach_cos: 
     if cd < reach_cos {
         return 0.0;
     }
-    let ang = m::acos(cd.clamp(-1.0, 1.0));
-    let r = ang * radius_km / (0.5 * c.d_km);
-    if r >= 2.2 {
-        return 0.0;
-    }
-    let mut h = if r < 1.0 {
-        let q = 1.0 - r * r;
-        c.rim_m - (c.depth_m + c.rim_m) * q * q
-    } else {
-        c.rim_m * m::exp(-3.0 * (r - 1.0) * (r - 1.0))
-    };
-    match c.shape.as_str() {
-        "central-peak" => h += c.peak_m * m::exp(-(r / 0.2) * (r / 0.2)),
-        "peak-ring" | "multi-ring" => {
-            h += c.peak_m * m::exp(-((r - 0.5) / 0.1) * ((r - 0.5) / 0.1))
-        }
-        _ => {}
-    }
-    h
+    let r = sphere::angle(c.dir, v) * radius_km / (0.5 * c.d_km);
+    let form = crate::laws::form_number(&c.shape);
+    profiles::crater(r, c.depth_m, c.rim_m, c.peak_m, form)
 }
 
 /// Worst error of a 2 × 2 child average against a parent sample for a crater
@@ -656,14 +593,77 @@ pub fn crater_curvature_err(s: &ImpactSettings, g: f64, d_km: f64, sp_m: f64) ->
 }
 
 pub fn shield_height(sh: &Shield, v: [f64; 3], radius_km: f64) -> f64 {
-    let ang = m::acos(dot(sh.dir, v).clamp(-1.0, 1.0));
-    let r = ang * radius_km / sh.radius_km.max(1e-9);
-    if r >= 1.0 {
-        return 0.0;
+    let r = sphere::angle(sh.dir, v) * radius_km / sh.radius_km.max(1e-9);
+    profiles::shield(r, sh.height_m)
+}
+
+impl ImpactSettings {
+    /// The Moon's clock's settings, its date left free.
+    pub(crate) fn moon_clock(&self) -> [Option<f64>; 5] {
+        let s = self;
+        let set = [s.chron_a, s.chron_b, s.chron_c, s.chron_ref_gyr].map(Some);
+        [None, set[0], set[1], set[2], set[3]]
     }
-    let q = 1.0 - r * r;
-    // A broad shield with a summit caldera a tenth of its width.
-    sh.height_m * q * q - 0.03 * sh.height_m * m::exp(-(r / 0.05) * (r / 0.05))
+}
+
+impl CraterLaws {
+    /// The Moon's N(>1 km) per km², from its making to `t` Myr.
+    fn moon_count(&self, t: f64) -> f64 {
+        self.moon.ask(&[t / 1000.0])
+    }
+}
+
+/// Where a rising `f` passes `goal` between 0 (below it) and `span` (`most`, above it): the last of 50 halvings' lower
+/// end, bit for bit, for about half the asking. Chandrupatla's search (a curve through three points where it is
+/// safe, else a halving) first closes in on the crossing; the halvings are then played again, and only those near it
+/// ask `f`. Nearer than `near` to a place already asked, rounding could order two answers wrongly, so those are asked.
+// plumbing: a root search.
+pub(crate) fn halved_to(span: f64, most: f64, goal: f64, near: f64, f: impl Fn(f64) -> f64) -> f64 {
+    // The newest place asked, and the nearest one on the other side of the crossing.
+    let (mut x1, mut f1, mut x2, mut f2) = (span, most - goal, 0.0, f(0.0) - goal);
+    let mut t = 0.5;
+    for _ in 0..40 {
+        if (x2 - x1).abs() <= 2.0 * near {
+            break;
+        }
+        let x = x1 + t * (x2 - x1);
+        let y = f(x) - goal;
+        let (x3, f3);
+        if (y > 0.0) == (f1 > 0.0) {
+            (x3, f3) = (x1, f1);
+        } else {
+            (x3, f3) = (x2, f2);
+            (x2, f2) = (x1, f1);
+        }
+        (x1, f1) = (x, y);
+        let least = near / (x2 - x1).abs();
+        let (at, up) = ((x1 - x2) / (x3 - x2), (f1 - f2) / (f3 - f2));
+        t = if up * up < at && (1.0 - up) * (1.0 - up) < 1.0 - at {
+            f1 / (f2 - f1) * f3 / (f2 - f3)
+                + (x3 - x1) / (x2 - x1) * f1 / (f3 - f1) * f2 / (f3 - f2)
+        } else {
+            0.5
+        };
+        t = t.max(least).min(1.0 - least);
+    }
+    let (a, b) = (x1.min(x2), x1.max(x2));
+    let (mut lo, mut hi) = (0.0, span);
+    for _ in 0..50 {
+        let mid = 0.5 * (lo + hi);
+        let above = if mid >= b + near {
+            true
+        } else if mid <= a - near {
+            false
+        } else {
+            f(mid) > goal
+        };
+        if above {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    lo
 }
 
 impl CraterField {
@@ -677,51 +677,71 @@ impl CraterField {
     }
 
     fn heat_at(&self, t: f64) -> f64 {
-        match self.spans.iter().find(|x| t >= x.0 && t <= x.1) {
-            Some(x) if x.1 > x.0 => x.3 + (x.4 - x.3) * (t - x.0) / (x.1 - x.0),
-            Some(x) => x.3,
-            None => 0.0,
+        crate::laws::heat_at(&self.laws.heat, &self.spans, t)
+    }
+
+    /// How far slopes have crept since a date, K t in m²: the creep diffusivity for ground wet `wet_share` of that time,
+    /// with the dry part following the impacts that do the stirring. Its rate is today's on the Moon, and most of an old
+    /// crater's life was spent under a far heavier rain (four billion years ago, hundreds of times today's), so it
+    /// counts the impacts since then over the present rate, not the years (`sse.crater.creep_done`, fudge L7-stirring).
+    fn crept_m2(&self, wet_share: f64) -> impl Fn(f64) -> f64 + '_ {
+        let mut unstirred = self.creep.clone();
+        unstirred.dry_m2_s = 0.0;
+        let steady = crate::creep::diffusivity(&unstirred, wet_share, self.pressure_bar * 1.0e5);
+        let to_now = &self.to_now;
+        let now = self.making_now;
+        move |t| {
+            // `n_prod(1.0, t, self.epoch)`, bit for bit, asking only what `t` changes.
+            let bg = self.flux * (to_now.moon - self.laws.moon_count(t)) * to_now.here;
+            let sp: f64 = self
+                .spikes
+                .iter()
+                .zip(&to_now.spikes)
+                .map(|(x, end)| end - x.0.ask(&[t]))
+                .sum();
+            let since = bg + sp * to_now.burst;
+            let age_s = (self.epoch - t) * crate::creep::MYR_S;
+            self.laws
+                .creep_done([self.creep.dry_m2_s, steady, since, now, age_s])
         }
     }
 
-    /// The Moon's N(>1 km) per km², cumulative from formation to `t` Myr.
-    fn n1_moon(&self, t: f64) -> f64 {
-        let s = &self.s;
-        let f = |big_t: f64| s.chron_a * (m::exp(s.chron_b * big_t) - 1.0) + s.chron_c * big_t;
-        let tg = t / 1000.0;
-        let before = (s.chron_ref_gyr - tg).max(0.0);
-        f(s.chron_ref_gyr) - f(before) + s.chron_c * (tg - s.chron_ref_gyr).max(0.0)
-    }
-
-    /// N(>D) / N(>1 km) for the production size-frequency distribution.
-    fn shape(&self, d_km: f64) -> f64 {
-        let s = &self.s;
-        let b = s.sfd_break_km;
-        let at_break = m::pow(b, -s.sfd_slope_small);
-        if d_km < b {
-            m::pow(d_km, -s.sfd_slope_small)
-        } else {
-            at_break * m::pow(d_km / b, -s.sfd_slope_large)
-        }
-    }
-
-    /// Spike part of N(>1 km) between t0 and t1, one spike.
-    fn spike_n1(sp: &(f64, f64, f64, String), t0: f64, t1: f64) -> f64 {
-        let cum = |t: f64| {
-            if t <= sp.0 {
-                0.0
-            } else {
-                sp.1 * (1.0 - m::exp(-(t - sp.0) / sp.2.max(1e-6)))
-            }
-        };
-        cum(t1) - cum(t0)
+    /// Where a crater's date falls among craters `d_km` across: of those that ground open since the world formed keeps,
+    /// the share made after it (0 for the newest, 1 for the oldest).
+    pub fn newer_share(&self, c: &Crater, d_km: f64) -> f64 {
+        let made_since = |t: f64| 1.0 - self.erasure_survival(d_km, t, self.epoch);
+        let formed = self.epoch - self.age_s(c) / crate::creep::MYR_S;
+        made_since(formed) / made_since(self.t_from).max(1e-300)
     }
 
     /// Craters at least `d_km` across formed between t0 and t1, per km².
     fn n_prod(&self, d_km: f64, t0: f64, t1: f64) -> f64 {
-        let bg = self.flux * (self.n1_moon(t1) - self.n1_moon(t0)) * self.shape(d_km * self.gscale);
-        let sp: f64 = self.spikes.iter().map(|x| Self::spike_n1(x, t0, t1)).sum();
-        bg + sp * self.shape(d_km)
+        self.production_from(d_km, t0)(t1)
+    }
+
+    /// [`Self::n_prod`] from `t0` for one size, to ask at many end dates:
+    /// the size law and the count at the start are worked out once.
+    fn production_from(&self, d_km: f64, t0: f64) -> impl Fn(f64) -> f64 + '_ {
+        let l = &self.laws;
+        let (here, burst) = (l.size_law(d_km * self.gscale), l.size_law(d_km));
+        let start = l.moon_count(t0);
+        let before: Vec<f64> = self.spikes.iter().map(|x| x.0.ask(&[t0])).collect();
+        move |t1| {
+            let bg = self.flux * (l.moon_count(t1) - start) * here;
+            let sp: f64 = self
+                .spikes
+                .iter()
+                .zip(&before)
+                .map(|(x, b)| x.0.ask(&[t1]) - b)
+                .sum();
+            bg + sp * burst
+        }
+    }
+
+    /// What the ground shows of the craters at least `d_km` across it took.
+    fn crowding(&self, d_km: f64) -> crate::laws::Crowding {
+        let made = self.n_prod(d_km, self.t_from, self.epoch);
+        self.laws.saturation(&self.s, made, d_km)
     }
 
     /// Craters at least `d_km` across dug on each km² each second now: the
@@ -731,15 +751,9 @@ impl CraterField {
         self.n_prod(d_km, self.epoch - 1.0, self.epoch) / crate::creep::MYR_S
     }
 
-    fn n_sat(&self, d_km: f64) -> f64 {
-        self.s.saturation_n1 / (d_km * d_km)
-    }
-
-    /// Kept by saturation at size d: N_sat (1 − e^(−N/N_sat)).
+    /// Kept by saturation at size d.
     fn n_kept(&self, d_km: f64) -> f64 {
-        let ns = self.n_sat(d_km);
-        let x = self.n_prod(d_km, self.t_from, self.epoch) / ns;
-        ns * (1.0 - m::exp(-x))
+        self.crowding(d_km).kept
     }
 
     /// GU3: craters at least `d_km` across per km² on ground last renewed
@@ -752,41 +766,46 @@ impl CraterField {
     /// (Gault 1970's equilibrium), else the production's small-crater slope.
     pub fn small_craters(&self, d_km: f64, age_myr: f64, wet_share: f64) -> (f64, f64) {
         let d = d_km.max(self.atm_cut_km).max(1e-6);
-        let k = crate::creep::diffusivity(&self.creep, wet_share, self.pressure_bar * 1.0e5)
-            * crate::creep::MYR_S;
         let dm = d * 1000.0;
-        let life = if k > 0.0 {
-            self.s.degrade_coeff * dm * dm * m::ln(1.0 / self.s.ghost_fraction.max(1e-9)) / k
-        } else {
-            f64::INFINITY
-        };
-        let span = age_myr.max(0.0).min(life).min(self.epoch - self.t_from);
+        // How much creep wears a crater this size to a ghost, and how far back that is:
+        // the time it lasts under one square metre of creep a million years.
+        let ghost_m2 = self.laws.fading_time(&self.s, dm, 1.0);
+        let mut span = age_myr.max(0.0).min(self.epoch - self.t_from);
+        let crept = self.crept_m2(wet_share);
+        let most = crept(self.epoch - span);
+        if most > ghost_m2 {
+            span = halved_to(span, most, ghost_m2, 1e-10 * self.epoch, |x| {
+                crept(self.epoch - x)
+            });
+        }
         let n = self.n_prod(d, self.epoch - span, self.epoch).max(0.0);
-        let ns = self.n_sat(d);
-        let x = n / ns.max(1e-300);
-        let kept = ns * (1.0 - m::exp(-x));
-        let slope = if x >= 1.0 {
+        let c = self.laws.saturation(&self.s, n, d);
+        let slope = if c.fill >= 1.0 {
             2.0
         } else {
             self.s.sfd_slope_small
         };
-        (kept, slope)
+        (c.kept, slope)
     }
 
     /// A date for a kept crater of size d: production-weighted, with older
     /// craters thinned by the ones that came after.
     fn date(&self, d_km: f64, u: f64) -> f64 {
-        let ns = self.n_sat(d_km);
-        let xe = self.n_prod(d_km, self.t_from, self.epoch) / ns;
-        let e = m::exp(-xe);
-        let x = xe + m::ln((u * (1.0 - e) + e).max(1e-300));
+        let c = self.crowding(d_km);
+        let x = self.laws.survivor_time(c.fill, c.spared, u);
+        let made = self.production_from(d_km, self.t_from);
         let (mut lo, mut hi) = (self.t_from, self.epoch);
         for _ in 0..60 {
             let mid = 0.5 * (lo + hi);
-            if self.n_prod(d_km, self.t_from, mid) / ns < x {
+            // No number left between them: asking again changes nothing.
+            let settled = mid == lo || mid == hi;
+            if made(mid) / c.limit < x {
                 lo = mid;
             } else {
                 hi = mid;
+            }
+            if settled {
+                break;
             }
         }
         0.5 * (lo + hi)
@@ -796,11 +815,11 @@ impl CraterField {
     fn attribution(&self, t: f64, u: f64) -> Option<usize> {
         let dt = 0.5;
         let (a, b) = ((t - dt).max(0.0), t + dt);
-        let bg = self.flux * (self.n1_moon(b) - self.n1_moon(a));
+        let bg = self.flux * (self.laws.moon_count(b) - self.laws.moon_count(a));
         let sp: Vec<f64> = self
             .spikes
             .iter()
-            .map(|x| Self::spike_n1(x, a, b))
+            .map(|x| x.0.ask(&[b]) - x.0.ask(&[a]))
             .collect();
         let total = bg + sp.iter().sum::<f64>();
         if total <= 0.0 {
@@ -823,26 +842,30 @@ impl CraterField {
     /// minus the integrated renewal rate, which follows the heat flow.
     fn renewal_survival(&self, t: f64) -> f64 {
         let mut z = 0.0;
-        for x in &self.spans {
-            let (a, b) = (x.0.max(t), x.1.min(self.epoch));
-            let Some(r) = self.s.resurface.get(&x.2) else {
-                continue;
-            };
-            if b <= a {
-                continue;
-            }
-            let steps = m::ceil((b - a) / 25.0).max(1.0) as u32;
-            let dt = (b - a) / steps as f64;
-            for k in 0..steps {
-                let q = self.heat_at(a + (k as f64 + 0.5) * dt);
-                let f = m::pow(
-                    (q / r.q_ref_w_m2.max(1e-12)).max(0.0),
-                    self.s.resurface_exponent,
-                );
-                z += dt * f / r.myr.max(1e-9);
+        for (i, x) in self.spans.iter().enumerate() {
+            match self.span_renewals.get(i) {
+                Some(whole) if t <= x.0 => whole.iter().for_each(|n| z += n),
+                _ => self.renewals_in(i, t).iter().for_each(|n| z += n),
             }
         }
-        m::exp(-z)
+        self.laws.none_happen(z)
+    }
+
+    /// The renewals expected in each step of span `i` from `t` on.
+    fn renewals_in(&self, i: usize, t: f64) -> Vec<f64> {
+        let x = &self.spans[i];
+        let (a, b) = (x.0.max(t), x.1.min(self.epoch));
+        let Some(r) = self.s.resurface.get(&x.2) else {
+            return vec![];
+        };
+        if b <= a {
+            return vec![];
+        }
+        let steps = m::ceil((b - a) / 25.0).max(1.0) as u32;
+        let dt = (b - a) / steps as f64;
+        let mids: Vec<f64> = (0..steps).map(|k| a + (k as f64 + 0.5) * dt).collect();
+        let q = crate::laws::heat_through(&self.laws.heat, x, &mids);
+        self.laws.renewals(&self.s, r, dt, &q)
     }
 
     fn crust_born(&self, v: [f64; 3]) -> Option<f64> {
@@ -888,23 +911,20 @@ impl CraterField {
         // K t over the crater's life, m²: the creep diffusivity with the
         // share of that life the ground was wet.
         let wet_share = if age > 0.0 { wet / age } else { 0.0 };
-        let k = crate::creep::diffusivity(&self.creep, wet_share, self.pressure_bar * 1.0e5)
-            * age
-            * crate::creep::MYR_S;
+        let k = self.crept_m2(wet_share)(t);
         let dm = d_km * 1000.0;
-        let fresh = m::exp(-k / (self.s.degrade_coeff * dm * dm));
+        let (fresh, f) = self.laws.fading(&self.s, k, dm);
         let ghost = fresh < self.s.ghost_fraction;
-        let f = if ghost { 0.0 } else { fresh };
-        let (shape, mut depth, rim, mut peak) = crater_shape(&self.s, self.g, d_km);
+        let (shape, mut depth, rim, mut peak) = self.laws.fresh_shape(&self.s, self.g, d_km);
         if flooded.is_some() {
-            // Lava fills the floor to a third of the rim-to-floor depth.
-            depth = (0.33 * (depth + rim) - rim).max(0.0);
+            // Lava fills the floor.
+            depth = run("sse.crater.lava_floor", &[depth, rim]);
             peak = 0.0;
         }
-        let (lat, lon) = lat_lon(v);
+        let (lat, lon) = sphere::lat_lon(v);
         let by = match self.attribution(t, u_attr) {
             None => "the declining background bombardment (lunar-type chronology)".to_string(),
-            Some(k) => format!("a bombardment spike from {}", self.spikes[k].3),
+            Some(k) => format!("a bombardment spike from {}", self.spikes[k].1),
         };
         let mut cause = format!(
             "Impact {:.2} Gyr ago from {by}. {:.0} km across under {:.2} m/s² gravity, so {}. ",
@@ -951,8 +971,7 @@ impl CraterField {
         } else {
             self.s.sfd_slope_small
         };
-        let r = m::pow(hi / lo, -b);
-        lo * m::pow(1.0 - u * (1.0 - r), -1.0 / b)
+        self.laws.power_law_size(lo, hi, b, u)
     }
 
     /// Size band k below the listed size: [listed / 2^(k+1), listed / 2^k).
@@ -1021,7 +1040,7 @@ impl CraterField {
                 << 4
                 | field
         };
-        let count = poisson(&self.d, key(63, 15), lam).min(62);
+        let count = self.d.poisson(key(63, 15), lam).min(62);
         let mut out = vec![];
         for c in 0..count {
             let du = (i as f64 + self.d.unit(key(c, 0))) / n as f64;
@@ -1061,7 +1080,8 @@ impl CraterField {
     /// same saturation law that thins old craters.
     pub fn erasure_survival(&self, d_km: f64, t0_myr: f64, t1_myr: f64) -> f64 {
         let d = d_km.max(1e-3);
-        m::exp(-self.n_prod(d, t0_myr, t1_myr.max(t0_myr)) / self.n_sat(d))
+        let made = self.n_prod(d, t0_myr, t1_myr.max(t0_myr));
+        self.laws.saturation(&self.s, made, d).spared
     }
 
     /// The share of ground made at `t0_myr` that no crater made by `t1_myr`
@@ -1071,10 +1091,12 @@ impl CraterField {
     /// craters fall at random, so the share left is e^(−A), A the area cut
     /// per unit area. Unlike `erasure_survival` this does not saturate: a
     /// roof once holed stays holed, and later craters only add holes.
+    // plumbing: adds crater sizes up in even steps of their logarithm;
+    // what each size cuts is sse.crater.roof_cut.
     pub fn cut_through_kept(&self, depth_m: f64, t0_myr: f64, t1_myr: f64) -> f64 {
         let t1 = t1_myr.max(t0_myr);
         // The smallest crater deep enough: a bowl's depth grows as D.
-        let (_, d1, _, _) = crater_shape(&self.s, self.g, 1.0);
+        let (_, d1, _, _) = self.laws.fresh_shape(&self.s, self.g, 1.0);
         let d_min = (depth_m / d1.max(1e-9)).max(1e-4);
         let bins = 96u32;
         let span = 4.0; // decades of size above d_min
@@ -1084,11 +1106,10 @@ impl CraterField {
             let hi = d_min * m::pow(10.0, span * (i + 1) as f64 / bins as f64);
             let n = self.n_prod(lo, t0_myr, t1) - self.n_prod(hi, t0_myr, t1);
             let d = m::sqrt(lo * hi);
-            let (_, depth, _, _) = crater_shape(&self.s, self.g, d);
-            let share = (1.0 - depth_m / depth.max(1e-9)).max(0.0);
-            cut += n.max(0.0) * 0.25 * m::PI * d * d * share;
+            let (_, depth, _, _) = self.laws.fresh_shape(&self.s, self.g, d);
+            cut += self.laws.roof_cut(n.max(0.0), d, depth, depth_m);
         }
-        m::exp(-cut)
+        self.laws.none_happen(cut)
     }
 
     /// The share of ground made at `t_myr` that no regime has resurfaced
@@ -1100,6 +1121,11 @@ impl CraterField {
     /// Production of craters at least `d_km` across between two dates, per km².
     pub fn production(&self, d_km: f64, t0_myr: f64, t1_myr: f64) -> f64 {
         self.n_prod(d_km, t0_myr, t1_myr)
+    }
+
+    /// How long before the survey's date a date on the world's own clock (Myr since it formed) was, s.
+    pub fn since_s(&self, t: f64) -> f64 {
+        (self.epoch - t).max(0.0) * crate::creep::MYR_S
     }
 
     /// How long before the survey's date a crater was made, s.
@@ -1156,6 +1182,8 @@ pub struct ImpactInputs<'a> {
 }
 
 /// Impacts and volcanism up to `epoch_gyr` (Gyr since the world formed).
+// plumbing: lays the drawn craters and floods out in order; every rate,
+// size and date comes from the held blocks.
 pub fn impacts(
     s: &SurfaceSettings,
     env: &SurfaceEnvelope,
@@ -1174,7 +1202,7 @@ pub fn impacts(
     let g = env.gravity_m_s2.max(1e-6);
     let end = env.timeline.last().map(|x| x.to_gyr).unwrap_or(0.0);
     let epoch = epoch_gyr.clamp(0.0, end) * 1000.0;
-    let spans: Vec<(f64, f64, String, f64, f64)> = env
+    let spans: Vec<crate::laws::Span> = env
         .timeline
         .iter()
         .map(|x| {
@@ -1200,32 +1228,40 @@ pub fn impacts(
         .filter(|x| x.0 <= epoch && is.no_surface.contains(&x.2))
         .map(|x| x.1.min(epoch))
         .fold(0.0, f64::max);
-    let v_esc = m::sqrt(2.0 * g * env.reference_radius_m) / 1000.0;
-    let focus = 1.0 + (v_esc / is.v_inf_km_s) * (v_esc / is.v_inf_km_s);
-    let gscale = m::pow(g / is.g_ref_m_s2, is.gravity_exponent);
+    let focus = run(
+        "sse.crater.impact_focusing",
+        &[g, env.reference_radius_m, is.v_inf_km_s],
+    );
+    let gscale = run(
+        "sse.crater.gravity_size",
+        &[g, is.g_ref_m_s2, is.gravity_exponent],
+    );
     let area_km2 = 4.0 * m::PI * radius_km * radius_km;
     // Spike mass to N(>1 km) on this world: impactors with cumulative slope b
     // between the 1 km crater's impactor and the largest.
-    let b = is.sfd_slope_large.min(2.999);
     let ratio = is.crater_impactor_ratio / gscale;
-    let l1_km = 1.0 / ratio;
-    let m1 = is.impactor_density * m::PI / 6.0 * m::pow(l1_km * 1000.0, 3.0);
-    let span_l = m::pow(is.impactor_max_km / l1_km, 3.0 - b) - 1.0;
     let spikes = inputs
         .history
         .spikes
         .iter()
         .map(|sp| {
-            let n = sp.earth * M_EARTH_KG * (3.0 - b) / (b * m1 * span_l.max(1e-9));
-            (sp.t_myr, n / area_km2, sp.efold_myr, sp.event.clone())
+            let x = [
+                sp.earth * M_EARTH_KG,
+                is.sfd_slope_large,
+                ratio,
+                is.impactor_density,
+                is.impactor_max_km,
+            ];
+            let n = run("sse.crater.burst_total", &x);
+            let made = crate::laws::burst_count(sp.t_myr, n / area_km2, sp.efold_myr);
+            (made, sp.event.clone())
         })
         .collect();
     let pressure = inputs.pressure_bar.max(0.0);
-    let atm_cut_km = if pressure > 0.0 {
-        is.atm_cut_km * m::pow(pressure, is.atm_cut_exp)
-    } else {
-        0.0
-    };
+    let atm_cut_km = run(
+        "sse.crater.air_shield",
+        &[pressure, is.atm_cut_km, is.atm_cut_exp],
+    );
     let crust = inputs.plates.filter(|h| h.steps > 0).map(|h| {
         (
             crate::plates::grid_for(h),
@@ -1244,6 +1280,8 @@ pub fn impacts(
         epoch,
         atm_cut_km,
         spans,
+        span_renewals: vec![],
+        making_now: 0.0,
         wet: (
             inputs.water.wet_from_gyr * 1000.0,
             inputs.water.wet_until_gyr * 1000.0,
@@ -1253,7 +1291,23 @@ pub fn impacts(
         crust,
         plains: vec![],
         plains_cut: vec![],
+        laws: CraterLaws::take(is),
+        to_now: Default::default(),
     };
+    field.making_now = field.made_now_km2_s(1.0);
+    field.to_now = ToNow {
+        here: field.laws.size_law(field.gscale),
+        burst: field.laws.size_law(1.0),
+        moon: field.laws.moon_count(field.epoch),
+        spikes: field
+            .spikes
+            .iter()
+            .map(|x| x.0.ask(&[field.epoch]))
+            .collect(),
+    };
+    field.span_renewals = (0..field.spans.len())
+        .map(|i| field.renewals_in(i, f64::NEG_INFINITY))
+        .collect();
     // The listed size grows until the expected list fits `listed_max`, so the
     // list is never truncated (a truncated list would bias the statistics).
     let mut listed = (is.listed_d_frac * radius_km).max(1e-3);
@@ -1283,7 +1337,7 @@ pub fn impacts(
     let lam = area_km2 * field.n_kept(listed);
     f.expected_listed = lam;
     let base: u64 = 1 << 60;
-    let n = poisson(&field.d, base, lam);
+    let n = field.d.poisson(base, lam);
     let dmax = (is.max_d_frac * radius_km).max(listed * 1.0001);
     let draw = |fd: &CraterField, j: u64| {
         let k = |x: u64| base + 16 * (j + 1) + x;
@@ -1292,7 +1346,7 @@ pub fn impacts(
         (
             dk,
             t,
-            unit_dir(&fd.d, k(2)),
+            fd.d.direction(k(2)),
             fd.d.unit(k(5)),
             fd.d.unit(k(6)),
         )
@@ -1332,7 +1386,7 @@ pub fn impacts(
                 };
                 let mut best = (broad(f.plains[i].dir), f.plains[i].dir);
                 for t in 1..tries {
-                    let d = unit_dir(&field.d, (1 << 62) + 64 * (16 * i as u64 + t));
+                    let d = field.d.direction((1 << 62) + 64 * (16 * i as u64 + t));
                     let h = broad(d);
                     if h < best.0 {
                         best = (h, d);
@@ -1345,8 +1399,7 @@ pub fn impacts(
                 .iter()
                 .filter(|c| {
                     c.formed_myr < when
-                        && m::acos(dot(c.dir, dir).clamp(-1.0, 1.0)) * radius_km
-                            <= reach_max * r + 1.1 * c.d_km
+                        && sphere::angle(c.dir, dir) * radius_km <= reach_max * r + 1.1 * c.d_km
                 })
                 .map(|c| (c, crater_reach_cos_exact(c, radius_km)))
                 .collect();
@@ -1392,11 +1445,7 @@ fn volcanism(field: &mut CraterField, f: &mut Features, env: &SurfaceEnvelope) {
     let v = field.s.volcanism.clone();
     let area = 4.0 * m::PI * field.radius_km * field.radius_km;
     let (lo, hi) = (v.plains_radius_frac[0], v.plains_radius_frac[1]);
-    let mean_area = {
-        // Mean of π r² over log-uniform r in [lo, hi] R.
-        let rr = field.radius_km;
-        m::PI * rr * rr * (hi * hi - lo * lo) / (2.0 * m::ln(hi / lo).max(1e-9))
-    };
+    let mean_area = run("sse.chance.mean_disc_area", &[lo, hi, field.radius_km]);
     let base: u64 = 1 << 61;
     let mut covered = 0.0;
     let mut t = field.t_from;
@@ -1406,18 +1455,19 @@ fn volcanism(field: &mut CraterField, f: &mut Features, env: &SurfaceEnvelope) {
         let mid = 0.5 * (t + t1);
         let regime = field.regime_at(mid).to_string();
         let q = field.heat_at(mid);
-        let drive = ((q - v.q_min_w_m2) / (v.q_ref_w_m2 - v.q_min_w_m2).max(1e-9)).max(0.0);
+        let drive = run("sse.volcano.heat_drive", &[q, v.q_min_w_m2, v.q_ref_w_m2]);
         if v.regimes.contains(&regime) && drive > 0.0 {
             let frac = (v.plains_per_gyr * drive * (t1 - t) / 1000.0)
                 .min((v.plains_cap - covered).max(0.0));
             covered += frac;
             let k = |x: u64| base + 64 * step + x;
-            let units = poisson(&field.d, k(0), frac * area / mean_area).min(20);
+            let units = field.d.poisson(k(0), frac * area / mean_area).min(20);
             for u in 0..units {
                 let kk = |x: u64| base + (1 << 40) + 64 * (32 * step + u) + x;
-                let r = lo * m::pow(hi / lo, field.d.unit(kk(0))) * field.radius_km;
+                let r =
+                    run("sse.chance.even_in_log", &[lo, hi, field.d.unit(kk(0))]) * field.radius_km;
                 let when = t + (t1 - t) * field.d.unit(kk(1));
-                let dir = unit_dir(&field.d, kk(2));
+                let dir = field.d.direction(kk(2));
                 f.plains.push(Plains {
                     // Its own draw (time step, unit), never its place in the list.
                     id: format!("plains@{step}.{u}"),
@@ -1437,11 +1487,9 @@ fn volcanism(field: &mut CraterField, f: &mut Features, env: &SurfaceEnvelope) {
             let shields_here =
                 v.shield_regimes.contains(&regime) && field.radius_km >= v.shield_min_radius_km;
             let ns = if shields_here {
-                poisson(
-                    &field.d,
-                    k(10),
-                    v.shields_per_gyr * drive * (t1 - t) / 1000.0,
-                )
+                field
+                    .d
+                    .poisson(k(10), v.shields_per_gyr * drive * (t1 - t) / 1000.0)
             } else {
                 0
             };
@@ -1457,13 +1505,20 @@ fn volcanism(field: &mut CraterField, f: &mut Features, env: &SurfaceEnvelope) {
                     end += v.step_myr.max(1.0);
                 }
                 let end = end.min(field.epoch);
-                let grow = 1.0 - m::exp(-(end - born) / v.shield_growth_myr.max(1e-9));
-                let h = v.shield_height_m * (sse_core::sheet::G0 / field.g) * grow.max(0.05);
+                let x = [
+                    end - born,
+                    v.shield_growth_myr,
+                    v.shield_height_m,
+                    field.g,
+                    sse_core::sheet::G0,
+                    v.shield_aspect,
+                ];
+                let [h, foot_km] = ask_all(&held("sse.volcano.shield_size"), &x);
                 f.shields.push(Shield {
                     id: format!("shield@{step}.{u}"),
-                    dir: unit_dir(&field.d, kk(2)),
+                    dir: field.d.direction(kk(2)),
                     height_m: h,
-                    radius_km: v.shield_aspect * h / 1000.0,
+                    radius_km: foot_km,
                     from_myr: born,
                     to_myr: end,
                     cause: format!(
@@ -1490,9 +1545,8 @@ impl SurfaceEnvelope {
 impl Features {
     /// Why the ground at a place looks as it does, newest first.
     pub fn explain(&self, lat_deg: f64, lon_deg: f64, radius_km: f64) -> Vec<String> {
-        let (la, lo) = (lat_deg.to_radians(), lon_deg.to_radians());
-        let v = [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)];
-        let dist = |d: [f64; 3]| m::acos(dot(d, v).clamp(-1.0, 1.0)) * radius_km;
+        let v = sphere::from_lat_lon(lat_deg, lon_deg);
+        let dist = |d: [f64; 3]| sphere::angle(d, v) * radius_km;
         let mut out: Vec<(f64, String)> = vec![];
         for c in &self.craters {
             if dist(c.dir) <= 0.5 * c.d_km {

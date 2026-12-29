@@ -11,7 +11,8 @@ import { displayRefresh, judgedBudget, type DisplayRefresh } from "./display-ref
 import { badge, Governor, sureOf, type Badge } from "./governor.ts";
 import { DEFAULT_BUDGET_MS, estimateMs, maxLevel, plan, type PassSpec, type Plan, type RecipeDoc } from "./recipe.ts";
 import { place, tierWords, type Capabilities, type Placement, type ProbeResult, type QualityChoice } from "./probe.ts";
-import { REST_FRAMES, RestClock, type RestState } from "./still.ts";
+import { ratioSteps, restRatio } from "./stage/sharp.ts";
+import { REST_FRAMES, RestClock, SLOW_REST_MS, type RestState } from "./still.ts";
 import * as dev from "./device.ts";
 
 /** What the view needs to draw a frame. */
@@ -68,8 +69,11 @@ export const DEVICE: TrueDevice = {
 export interface TrueRunOptions {
   recipe: RecipeDoc;
   library: readonly PassSpec[];
-  /** The view's output pixels (width × height at the device's pixel ratio). */
+  /** The view's output pixels while it moves: what the device is placed by. */
   pixels: number;
+  /** The most of the screen's pixels it may draw for each of those, along a side (stage/sharp.ts); absent, 1. Never part
+   * of the placement: counted there, a quick device could be placed lower and lose the plants. */
+  sharpest?: number;
   /** The view's backend, once it has one ("webgpu" or "webgl2"; null: none). */
   backend: "webgpu" | "webgl2" | null;
   /** A forced tier (a recipe pass or a test); absent: placed by the device. */
@@ -87,6 +91,31 @@ export interface TrueRunOptions {
  * heat and capped the visit (27 Dec 2026). */
 const EASY = 0.6;
 const EASY_FRAMES = 10;
+/** Heat takes minutes to build, so a step says nothing of it until the view has kept its budget this long in all, ms.
+ * With the processor busy, both of Alex's cards took three steps while Earth's ground was read and lost Ultra for the
+ * visit within 18 s of landing (27 Dec 2026). */
+const WARM_MS = 60_000;
+/** A gap this long between frames is the page at work (ground read, a tier's ground and plants built). The frames after it
+ * are the tail of that work: on Alex's PC they ran at about 20 ms for a second or two, then fell to 5. Judged at once,
+ * each climb back to the plants was undone a second after it, at 4 s of freeze each way (27 Dec 2026). */
+const STALL_MS = 250;
+const TAIL_MS = 4000;
+/** Frames left out this way without one in budget between: the device is that slow after all, and is judged. */
+const TAILS_MS = 30_000;
+/** This many frames in a row, each twice over its budget by the card's own clock, and a chosen Full's ratio gives way. */
+const HEAVY_FRAMES = 6;
+/** A device with this much memory or less draws no more than one look a pixel, GB (as the browser says it). */
+const SHORT_GB = 4;
+/** On Auto a picture that keeps moving (a running clock, a sea) is drawn sharper too where the card would then spend no
+ * more than this share of the frame's budget, seen over this many frames in a row; past the second share it is given up. */
+const SPARE = 0.5;
+const SPARE_FRAMES = 90;
+const SPENT = 0.8;
+/** A climb back to a richer tier that did not last this long was lost. After one lost climb to Ultra, which is only finer,
+ * or two to a tier that brings the plants back, this placement tries that tier no more: each try is two freezes of about
+ * 4 s, and Alex's AMD card tried an Ultra at 23 ms a frame twice (27 Dec 2026). */
+const HELD_MS = 15_000;
+const CLIMBS = (to: Tier) => (to === "gpu-ultra" ? 1 : 2);
 
 export class TrueRun {
   #o: TrueRunOptions;
@@ -94,6 +123,27 @@ export class TrueRun {
   #placed: Placement | null = null;
   #tier: Tier = "gpu-basic";
   #gov: Governor;
+  /** This device's last timed frame over its estimate. A step starts the governor's timing again; this stands in till then. */
+  #pace = 1;
+  /** The graphics card's own time for the last moving frame, at one pixel a point (null: the device cannot say). */
+  #card: number | null = null;
+  /** Set by the stage: a craft is in the picture, whose edges are smoothed with several looks a pixel (finish.ts
+   * `samples`). They cost the card up to 2.5 ms a frame and some 350 MB at 4K on an RTX 4070, so on a slow card or a
+   * device short of memory they go before any pixels or anything of the recipe's do. */
+  smooths = false;
+  #plainEdges = false;
+  /** On Auto: which of the ratios it moves at (the last, 1, until the card shows time to spare), the moving frames in a
+   * row that had it, and how many it takes, doubled each time it was taken back. */
+  #free = Number.POSITIVE_INFINITY;
+  #roomy = 0;
+  #roomyFor = SPARE_FRAMES;
+  /** Pixels a point the last rest was drawn at, how many rests in a row then had slow frames, and the most the next may
+   * be drawn at. What was foreseen can be far off (a GPU in software, 27 Dec 2026: 600 ms a frame at rest). */
+  #restAt = 1;
+  #slowRests = 0;
+  #restMost = Number.POSITIVE_INFINITY;
+  /** Moving frames in a row whose card time is far over what a chosen Full's ratio may cost. */
+  #heavy = 0;
   #plan: Plan;
   #unsub: () => void;
   #disposed = false;
@@ -104,6 +154,19 @@ export class TrueRun {
   #held = false;
   /** Frames well under budget since the last step. */
   #easy = 0;
+  /** How long frames have kept the budget in this view, ms. */
+  #kept = 0;
+  /** The clock at the last frame, when the tail of the last stall ends, and how much has been left out for tails in a row. */
+  #last: number | null = null;
+  #tailTo = Number.NEGATIVE_INFINITY;
+  #tails = 0;
+  /** When the last step up to a richer tier was taken, and how many to each tier had to be taken back. */
+  #climbed: number | null = null;
+  #lost: Partial<Record<Tier, number>> = {};
+  /** Pixels a point, sharpest first, ending at 1. */
+  #ratios: number[] = [1];
+  /** This device's measured speed, as it was placed by. */
+  #speed: ProbeResult | null = null;
   readonly rest = new RestClock({ frames: 0 });
 
   constructor(o: TrueRunOptions) {
@@ -111,6 +174,7 @@ export class TrueRun {
     this.#dev = o.device ?? DEVICE;
     this.#tier = o.tier ?? (o.recipe.tiers.includes("gpu-basic") ? "gpu-basic" : o.recipe.tiers[0]!);
     this.#held = !!o.tier;
+    this.#ratios = ratioSteps(o.sharpest ?? 1);
     this.#gov = this.#newGovernor();
     this.#plan = plan(o.recipe, o.library, this.#tier, 0);
     this.#unsub = this.#dev.onChange(() => void this.place());
@@ -125,8 +189,52 @@ export class TrueRun {
     return judgedBudget(this.#budget(t), this.#dev.refresh?.() ?? null);
   }
 
-  #newGovernor(level = 0) {
-    return new Governor(maxLevel(this.#o.recipe, this.#tier, this.#held), { budget_ms: this.#judged(this.#tier), sure: sureOf(this.#tier) }, level);
+  /** A chosen Full or Ultra moves at the screen's own ratio, and gives that up before anything else: this many of the
+   * governor's levels come before the recipe's. */
+  get #first(): number {
+    return this.#held && sureOf(this.#tier) ? this.#ratios.length - 1 : 0;
+  }
+
+  get #max(): number {
+    return this.#first + maxLevel(this.#o.recipe, this.#tier, this.#held);
+  }
+
+  /** Pixels a point while moving, at a level. */
+  #ratioAt(level: number): number {
+    const first = this.#first;
+    return first > 0 ? this.#ratios[Math.min(level, first)]! : 1;
+  }
+
+  /** Whether a craft's edges are drawn with one look a pixel. */
+  get plainEdges(): boolean {
+    return this.#plainEdges;
+  }
+
+  /** Give up the smoothed edges, where there are any left to give: true when that is what goes. */
+  #plainer(): boolean {
+    if (!this.smooths || this.#plainEdges) return false;
+    this.#plainEdges = true;
+    this.#gov.restart(this.#gov.level);
+    this.#o.onChange?.();
+    return true;
+  }
+
+  /** Pixels a point while moving, now. */
+  get #moving(): number {
+    if (this.#first > 0) return this.#ratioAt(this.#gov.level);
+    return this.#gov.level === 0 && sureOf(this.#tier) ? this.#ratios[Math.min(this.#free, this.#ratios.length - 1)]! : 1;
+  }
+
+  /** Where a new governor starts: the sharpest ratio this device's measured speed says it can keep up, else 1. */
+  #start(): number {
+    const first = this.#first;
+    if (!first || !this.#speed) return first;
+    for (let l = 0; l < first; l++) if (this.#estimate(this.#at(l), this.#ratioAt(l)) <= this.#judged(this.#tier)) return l;
+    return first;
+  }
+
+  #newGovernor(level = this.#start()) {
+    return new Governor(this.#max, { budget_ms: this.#judged(this.#tier), sure: sureOf(this.#tier) }, level);
   }
 
   /** Place the view by the device (again). Resolves when placed; the probe may place it once more later. */
@@ -134,20 +242,26 @@ export class TrueRun {
     if (this.#disposed) return;
     const o = this.#o;
     let tier: Tier;
+    let fresh = false;
     if (o.tier) tier = o.tier;
     else {
       const caps = o.backend ? await this.#dev.caps().catch(() => null) : null;
+      if (caps?.memory_gb && caps.memory_gb <= SHORT_GB) this.#plainEdges = true;
       const speed = caps && o.backend ? await this.#dev.speed({ ...caps, backend: o.backend }) : null;
+      fresh = !!speed && speed !== this.#speed;
+      this.#speed = speed;
       this.#placed = place({ caps: { backend: o.backend, compute: o.backend === "webgpu" && !!caps?.compute }, probe: speed, pixels: o.pixels, recipe: o.recipe, library: o.library, choice: this.#dev.quality(), heat_ceiling: this.#dev.heatCeiling() });
       tier = this.#placed.tier;
     }
     if (this.#disposed) return;
     if (!o.recipe.tiers.includes(tier)) tier = o.recipe.tiers.find((t) => t !== "still") ?? tier;
     const changed = tier !== this.#tier;
+    const size = this.#plan.render_scale * this.#ratioAt(this.#gov.level);
     this.#held = !!o.tier || this.#placed?.by === "choice";
     this.#tier = tier;
-    if (changed || this.#gov.max !== maxLevel(o.recipe, tier, this.#held)) this.#gov = this.#newGovernor(changed && this.#lowered ? this.#noLarger(this.#plan.render_scale) : 0);
+    if (changed || this.#gov.max !== this.#max || (fresh && this.#first > 0)) this.#gov = this.#newGovernor(changed && this.#lowered ? this.#noLarger(size) : undefined);
     this.#lowered = false;
+    if (changed) this.#lost = {};
     this.#replan();
     this.rest.aim(REST_FRAMES[tier], 0);
     o.onChange?.();
@@ -156,14 +270,21 @@ export class TrueRun {
   /** The richest level of this tier drawn no larger than this. A lower tier entered at its top drew the whole view again,
    * at a slower tier's budget: the step meant to spare the device gave it twice the pixels (UR3e, on Alex's PC). */
   #noLarger(scale: number): number {
-    const max = maxLevel(this.#o.recipe, this.#tier, this.#held);
-    for (let l = 0; l < max; l++) if (this.#at(l).render_scale <= scale) return l;
+    const max = this.#max;
+    for (let l = 0; l < max; l++) if (this.#at(l).render_scale * this.#ratioAt(l) <= scale) return l;
     return max;
   }
 
   /** What a level of this placement draws. */
   #at(level: number): Plan {
-    return plan(this.#o.recipe, this.#o.library, this.#tier, level, {}, this.#held);
+    return plan(this.#o.recipe, this.#o.library, this.#tier, Math.max(0, level - this.#first), {}, this.#held);
+  }
+
+  /** What a plan should cost on this device, ms. A richer level is judged by its ratio to the one drawn, so both must be
+   * reckoned at the same speed: with only one of them so, a quick device's step back up read three times too dear and
+   * the ground stayed at Light at 5 ms a frame (27 Dec 2026). */
+  #estimate(p: Plan, ratio: number): number {
+    return estimateMs(p, this.#o.library, this.#o.pixels * ratio * ratio, {}, (this.#speed ?? dev.speedNow())?.factors ?? null);
   }
 
   #replan() {
@@ -171,10 +292,11 @@ export class TrueRun {
   }
 
   /** The view resized or changed recipe: the governor starts again from the top of the new placement. */
-  update(n: Partial<Pick<TrueRunOptions, "pixels" | "backend" | "tier" | "recipe" | "budget_ms">>): void {
+  update(n: Partial<Pick<TrueRunOptions, "pixels" | "backend" | "tier" | "recipe" | "budget_ms" | "sharpest">>): void {
     const re = (n.backend !== undefined && n.backend !== this.#o.backend) || n.tier !== this.#o.tier || (n.recipe && n.recipe !== this.#o.recipe);
     this.#o = { ...this.#o, ...n };
-    if (re || n.pixels !== undefined) void this.place();
+    if (n.sharpest !== undefined) (this.#ratios = ratioSteps(n.sharpest)), (this.#free = Number.POSITIVE_INFINITY);
+    if (re || n.sharpest !== undefined || n.pixels !== undefined) void this.place();
   }
 
   /**
@@ -191,9 +313,42 @@ export class TrueRun {
     return { tier: p.tier, render_scale: full ? 1 : p.render_scale, params };
   }
 
-  /** The moving picture is drawn at its richest and within the budget (or not timed yet). */
+  /**
+   * Pixels to draw for each point of the page: moving, 1 (or, at a chosen Full or Ultra, what the governor allows, and on
+   * Auto more where the card has time to spare); at
+   * rest, the sharpest of the screen's own whose frame this device draws without holding the page.
+   */
+  ratio(atRest = false): number {
+    const now = this.#moving;
+    if (!atRest || this.#ratios.length < 2) return now;
+    const est = this.#estimate(this.#plan, now);
+    const timed = Number.isFinite(this.#gov.ewma);
+    // Not timed and not measured: nothing says this device can.
+    if (!timed && !this.#speed && !dev.speedNow()) return now;
+    // The card's own time first: an AMD 890M drew a ship in 4 ms, but frames came 25 to 44 ms apart under a drag, and
+    // judged by those it never sharpened (27 Dec 2026).
+    const ms = this.#card !== null ? this.#card * now ** 2 : timed ? this.#gov.ewma : est * this.#pace;
+    // The still passes cost more than the moving ones, where they are drawn.
+    const p = this.#affordsStill() && this.#o.recipe.tiers.includes("still") ? plan(this.#o.recipe, this.#o.library, "still", 0) : this.#plan;
+    const foreseen = restRatio(this.#ratios, now, est > 0 ? ms * Math.max(1, this.#estimate(p, now) / est) : ms);
+    return (this.#restAt = Math.max(now, Math.min(foreseen, this.#restMost)));
+  }
+
+  /** The view moved again at `now`: the rest that ends says what its frames really took, and so how sharp the next may
+   * be. Twice in a row, as one long gap may be the page at work. */
+  moved(now: number): void {
+    const ms = this.rest.frame_ms;
+    if (this.rest.frames > 0 && ms > 0) {
+      const fits = restRatio(this.#ratios, 1, ms / this.#restAt ** 2);
+      this.#slowRests = ms > SLOW_REST_MS ? this.#slowRests + 1 : 0;
+      if (this.#slowRests >= 2 || fits > this.#restMost) this.#restMost = fits;
+    }
+    this.rest.moved(now);
+  }
+
+  /** The moving picture is drawn at its richest and within the budget (or not timed yet). A smaller ratio is no plainer. */
   #affordsStill(): boolean {
-    return this.#gov.level === 0 && !(this.#gov.ewma > this.#budget(this.#tier));
+    return this.#gov.level <= this.#first && !(this.#gov.ewma > this.#budget(this.#tier));
   }
 
   /** The frame budget for the tier it is placed at, ms. */
@@ -213,27 +368,104 @@ export class TrueRun {
 
   /**
    * One frame drawn while moving, `ms` long, at `now`. Returns true when the settings changed (redraw with them).
-   * Also restarts the wait for rest: any drawn frame means the view changed.
+   * Also restarts the wait for rest: any drawn frame means the view changed. `card` is the graphics card's own part of
+   * it, where the device can say: under a hand's drag frames come at the pace of the hand, which is no cost of the picture.
    */
-  frame(ms: number, now: number): boolean {
+  frame(ms: number, now: number, card: number | null = null): boolean {
+    this.#card = card === null ? null : card / this.#moving ** 2;
     perf.record(this.#o.source, ms, { detail: this.#plan.tier });
-    this.rest.moved(now);
+    this.moved(now);
+    const gap = this.#last === null ? 0 : now - this.#last;
+    this.#last = now;
+    if (card !== null && (this.#tooSharp(card) || this.#spare())) return true;
+    if (sureOf(this.#tier) && this.#inTail(gap, now, ms)) return false;
     // The time between frames cannot fall below one refresh: judged against the screen once it is measured.
     this.#gov.budget_ms = this.#judged(this.#tier);
-    const est = estimateMs(this.#plan, this.#o.library, this.#o.pixels, {}, dev.speedNow()?.factors ?? null);
+    const est = this.#estimate(this.#plan, this.#moving);
     const ratio = est > 0 && Number.isFinite(this.#gov.ewma) ? this.#gov.ewma / est : null;
-    const move = this.#gov.sample(ms, (lv) => (ratio === null ? null : estimateMs(this.#at(lv), this.#o.library, this.#o.pixels) * ratio));
+    if (ratio !== null) this.#pace = ratio;
+    const move = this.#gov.sample(ms, (lv) => {
+      const up = this.#at(lv);
+      if (up.tier !== this.#plan.tier && (this.#lost[up.tier] ?? 0) >= CLIMBS(up.tier)) return Number.POSITIVE_INFINITY;
+      return ratio === null ? null : this.#estimate(up, this.#ratioAt(lv)) * ratio;
+    });
     if (ms < EASY * this.#gov.budget_ms) this.#easy++;
+    if (ms <= this.#gov.budget_ms) this.#kept += Math.max(ms, Math.min(gap, STALL_MS));
     if (!move) return false;
+    // The step is taken back: the smoothed edges go in its place, and the next is judged without them.
+    if (move === "down" && this.smooths && !this.#plainEdges) return this.#gov.restart(this.#gov.level - 1), this.#plainer();
     if (this.#easy >= EASY_FRAMES) this.#dev.heatCool?.();
     this.#easy = 0;
+    const was = this.#plan.tier;
     this.#replan();
-    if (move === "down" && !this.#o.tier && this.#dev.heatDown(now, this.#tier)) {
+    if (this.#plan.tier !== was) {
+      if (move === "up") this.#climbed = now;
+      else if (this.#climbed !== null && now - this.#climbed < HELD_MS) this.#lost[was] = (this.#lost[was] ?? 0) + 1;
+      this.#tailTo = now + TAIL_MS;
+    }
+    // A smaller ratio is the size giving way, not the device slowing: it says nothing of heat.
+    if (move === "down" && !this.#o.tier && this.#gov.level > this.#first && this.#kept >= WARM_MS && this.#dev.heatDown(now, this.#tier)) {
       this.#lowered = true;
       void this.place();
     }
     this.#o.onChange?.();
     return true;
+  }
+
+  /**
+   * A chosen Full drawn at more pixels than the card can keep up with gives them up within a few frames, straight to a
+   * ratio that fits. The card's own time holds in a stall's tail too, where nothing else is judged: every drag starts
+   * after a pause, and on an AMD 890M a galaxy at Full turned at 10 frames a second through each (27 Dec 2026).
+   */
+  #tooSharp(card: number): boolean {
+    const at = this.#gov.level;
+    const budget = this.#judged(this.#tier);
+    if (!this.#first) return false;
+    this.#heavy = at < this.#first && card > 2 * budget ? this.#heavy + 1 : 0;
+    if (this.#heavy < HEAVY_FRAMES) return false;
+    this.#heavy = 0;
+    if (this.#plainer()) return true;
+    const was = this.#ratioAt(at);
+    let to = at + 1;
+    while (to < this.#first && card * (this.#ratioAt(to) / was) ** 2 > budget) to++;
+    this.#gov.restart(to);
+    this.#replan();
+    this.#o.onChange?.();
+    return true;
+  }
+
+  /** On Auto: sharper while moving once the card has shown time to spare, by its own clock, and back when it has not. */
+  #spare(): boolean {
+    const last = this.#ratios.length - 1;
+    if (this.#held || last < 1 || !sureOf(this.#tier) || this.#gov.level > 0) return (this.#free = last), (this.#roomy = 0), false;
+    const budget = this.#judged(this.#tier);
+    const now = Math.min(this.#free, last);
+    const cost = (i: number) => this.#card! * this.#ratios[i]! ** 2;
+    if (now < last && cost(now) > SPENT * budget) {
+      if (++this.#heavy < HEAVY_FRAMES) return false;
+      if (this.#plainer()) return (this.#heavy = 0), true;
+      this.#roomyFor = Math.min(this.#roomyFor * 2, 3600);
+    } else {
+      this.#heavy = 0;
+      this.#roomy = now > 0 && cost(now - 1) <= SPARE * budget ? this.#roomy + 1 : 0;
+      if (this.#roomy < this.#roomyFor) return false;
+    }
+    this.#heavy = this.#roomy = 0;
+    const fits = this.#ratios.findIndex((_, i) => cost(i) <= SPARE * budget);
+    this.#free = fits < 0 ? last : fits;
+    this.#o.onChange?.();
+    return true;
+  }
+
+  /** Whether this frame is the tail of a stall, and so says nothing of what the device can draw. */
+  #inTail(gap: number, now: number, ms: number): boolean {
+    if (gap >= STALL_MS) this.#tailTo = now + TAIL_MS;
+    if (now >= this.#tailTo) {
+      if (ms <= this.#gov.budget_ms) this.#tails = 0;
+      return false;
+    }
+    this.#tails += Math.min(gap, 4 * STALL_MS); // An idle view's wait is not work.
+    return this.#tails < TAILS_MS;
   }
 
   #loweredSays(): string | null {
@@ -248,16 +480,18 @@ export class TrueRun {
   status(): TrueStatus {
     const p = this.#plan;
     const budget = this.#judged(this.#tier);
+    const level = this.#gov.level;
+    const less = this.#first > 0 && level > 0 ? ["Drawn at less than your screen's own sharpness while it moves."] : [];
     return {
       tier: p.tier,
-      level: p.level,
+      level,
       max: this.#gov.max,
-      badge: badge({ reductions: p.reductions, ewma_ms: this.#gov.ewma, budget_ms: budget, lift: this.#o.recipe.lift, at_floor: p.level >= this.#gov.max }),
+      badge: badge({ reductions: [...less, ...p.reductions], ewma_ms: this.#gov.ewma, budget_ms: budget, lift: this.#o.recipe.lift, at_floor: level >= this.#gov.max }),
       lowered: this.#loweredSays(),
       note: this.#o.tier ? `Drawn at ${this.#o.tier} as set, not by this device's own choice.` : (this.#placed?.note ?? "Placing…"),
       ewma_ms: this.#gov.ewma,
       budget_ms: budget,
-      estimate_ms: estimateMs(p, this.#o.library, this.#o.pixels, {}, dev.speedNow()?.factors ?? null),
+      estimate_ms: this.#estimate(p, this.#ratioAt(level)),
       rest: this.rest.state,
       rest_frames: this.rest.frames,
     };

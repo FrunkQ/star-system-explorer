@@ -22,7 +22,7 @@ OUT = ROOT / "store-packs" / "another-bug-hunt" / "pack.json"
 # Taken in the app (BH1 log): each card is a view with its picture, so they are kept as they were taken.
 CARDS = OUT.parent / "postcards.json"
 NS = "fan.another-bug-hunt"
-VERSION = "0.2.0"
+VERSION = "0.2.2"
 
 G = 6.6743e-11
 EARTH_KG, EARTH_M = 5.9722e24, 6.371e6
@@ -483,7 +483,7 @@ def sites():
                # Alex, 27 Dec 2026: "amopng mountains or hilly peaks to disguide it". The world's own hills are too smooth here, so crags are raised.
                peaks={"high_m": 380, "off_m": 400}),
             at("fan.mothership-ships.metamorphosis", "The Metamorphosis", 0, 0, height_km=400),
-            at("kittiwake", "drop ship", 0, 0, height_km=300),
+            at("sse.starship-parts.dunlin", "drop ship", 0, 0, height_km=300),
         ],
     }]
 
@@ -495,7 +495,7 @@ TITLE = "Another Bug Hunt: Samsa and its sixth world (unofficial fan pack)"
 def build():
     return {
         "format": "sse.pack/2", "id": NS, "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1",
-        "requires": [{"id": "fan.mothership-ships", "range": "^0.1"}],
+        "requires": [{"id": "sse.starship-parts", "range": "^0.1"}, {"id": "fan.mothership-ships", "range": "^0.1"}],
         # A licence the store knows; whose names these are is in the notice.
         "licence": "CC-BY-4.0",
         "provides": {"other": {
@@ -522,6 +522,9 @@ def build():
                     "Right-click Samsa VI and press Land, then Find a place for Samsa VI colony: jungle beside a river whose valley holds a 60 m dam, hills and a storm on its way. Then Go to just before the storm.",
                     "Press Put something here, then Samsa VI colony: the dam and its lake, the station at one end and the radio tower at the other, the pad and the base down the valley where the storm's water goes, and two ships in orbit, all in one press.",
                     "Pick a drop ship and a time of day, and press Land.",
+                    "Everything you put down starts known to you alone, the ship in the hills included. When the players should know of a place, open Ships and stations on the Edit or Play desk and press the eye beside its name; press it again to hide it. "
+                    "Tick Players know of it before you put the colony down and they know of all of it but the ship in the hills.",
+                    "To give the station or the hills caves of your own, land there, press Shape the ground and pick a tool under Under the ground: a tunnel, a room, a shaft, or a cave made wider or joined to another.",
                 ],
             },
             "systems": {"samsa": samsa()},

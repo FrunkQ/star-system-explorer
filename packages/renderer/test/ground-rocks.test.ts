@@ -5,8 +5,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mix32, low32, seedOf, unit24 } from "../src/place-noise.ts";
 import { GroundClipmap, GROUND_MARCH, rockRoundness, type ClipmapSetup } from "../src/ground-clipmap.ts";
-import { CELL_HI, CELL_LO, ROCK_MIN_M, ROCK_SALT, coveredShare, golombekQ, rockAt, rockProfile, rockShareAbove, rocksIn, rocksPerCell, stampWeight, type RockGround } from "../src/ground-rocks.ts";
+import { cellAside, CELL_HI, CELL_LO, ROCK_MIN_M, ROCK_SALT, coveredShare, golombekQ, rockAt, rockProfile, rockShareAbove, rocksIn, rocksPerCell, stampWeight, type RockGround } from "../src/ground-rocks.ts";
 import type { GroundCharacterTile } from "../src/ground-landforms.ts";
+import type { InstancedMesh } from "three";
+import { createRocksGpu, ROCK_FOOT } from "../src/gpu-rocks.ts";
 import { NONE16 } from "../src/ground-landforms.ts";
 import { faceOf, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { siteFrame } from "../src/surface-patch.ts";
@@ -172,6 +174,20 @@ test("pinned vectors of the rock draw (the kernel's mirror, plug-in ground.rocks
   ]);
 });
 
+test("a cell looks up to half a sample aside for its ground, as the kernel's copy does", () => {
+  assert.deepEqual([cellAside(1, 2, 1201, 80), cellAside(1, 2, 1202, 80), cellAside(0, 0, 5, 6), cellAside(3, 9, 123456, 789)], [[-2, -2], [-2, 1], [0, 0], [-69, -229]]);
+  // Rocks lie on one half of the ground only: across the line between, their number falls off evenly, never at a step.
+  const g = (px: number): RockGround | null => (Math.round(px) <= 1000 ? { share: 0.3, max_m: 2, roundness: 0.5 } : null);
+  const c = 8;
+  const count = (from: number, to: number) => {
+    let n = 0;
+    for (let i = Math.round(from * 2 ** c); i < to * 2 ** c; i++) for (let j = 0; j < 400; j++) if (rockAt(7, 0, c, i, j, 0.4, (px) => g(px))) n++;
+    return n;
+  };
+  const at = [count(999.75, 1000), count(1000.25, 1000.5), count(1000.5, 1000.75), count(1001, 1001.25)];
+  assert.ok(at[0]! > at[1]! && at[1]! > at[2]! && at[2]! > at[0]! * 0.2 && at[3] === 0, `${at}`);
+});
+
 test("the kernel's character read coarser than the tiles (as Land reads it) still reaches every node", () => {
   const s = setup();
   const coarse: GroundCharacterTile[] = s.tiles.map((t) => ({ key: t.key, samples: S / 8, spacing_m: SPACING * 8, channels: { rock_share_pm: new Uint16Array((S / 8) ** 2).fill(200), rock_max_cm: new Uint16Array((S / 8) ** 2).fill(150), roughness_mm: new Uint16Array((S / 8) ** 2).fill(700), hurst_pct: new Uint8Array((S / 8) ** 2).fill(80) } }));
@@ -180,4 +196,95 @@ test("the kernel's character read coarser than the tiles (as Land reads it) stil
   assert.ok(c.rockShare.every((x) => Math.abs(x - 0.2) < 1e-6), `every node has the kernel share: ${[...new Set(c.rockShare)]}`);
   assert.ok(c.hurstPct.every((x) => x === 80));
   assert.ok(c.rocksNear(0, 0, 100).length > 0);
+});
+
+test("a jet's sweep takes the small stones and leaves the big ones, fewer farther out; a pit takes them all (LB1)", () => {
+  const s = setup();
+  const c = new GroundClipmap({ ...s, character: rocky(s, 250, 200) });
+  c.update(0, 0);
+  const far = (r: { x: number; y: number }) => Math.hypot(r.x, r.y);
+  const was = c.rocksNear(0, 0, 1e6, 0.1, 400);
+  const middle: [number, number] = [SITE.lat, SITE.lon];
+  const swept = { line: [middle], half_width_m: 0, side_m: 20, change: { by_m: -0.05 }, sweeps: { stone_m: 0.6, out_m: 6, bared_m: 30 } };
+  c.setWorks([swept]);
+  const now = c.rocksNear(0, 0, 1e6, 0.1, 400);
+  const key = (r: { rock: { c: number; i: number; j: number } }) => `${r.rock.c}/${r.rock.i}/${r.rock.j}`;
+  const left = new Set(now.map(key));
+  const limit = (m: number) => (m <= 6 ? 0.6 : (0.6 * 36) / (m * m));
+  for (const r of was) if (Math.abs(r.rock.d - limit(far(r))) > 1e-3) assert.equal(left.has(key(r)), r.rock.d > limit(far(r)), `${r.rock.d} m wide, ${far(r)} m out`);
+  assert.ok(was.some((r) => far(r) < 6 && !left.has(key(r))) && was.some((r) => far(r) < 12 && left.has(key(r))));
+  c.setWorks([{ line: [middle], half_width_m: 5, side_m: 1, change: { by_m: -0.4 } }]);
+  assert.ok(c.rocksNear(0, 0, 1e6, 0.1, 400).every((r) => far(r) > 5));
+  c.setWorks([]);
+  assert.deepEqual(c.rocksNear(0, 0, 1e6, 0.1, 400).map(key), was.map(key), "taken away, the stones are back");
+  // What stands high enough to foul a lander there is found, and swept ground has none of the small.
+  const tall = Math.max(...was.filter((r) => far(r) < 8).map((r) => r.rock.h));
+  assert.ok(c.boulderAt(0, 0, 8, 0.1) >= tall - 1e-9);
+  assert.equal(c.boulderAt(0, 0, 8, 1.2), 0);
+});
+
+test("rocks are placed over frames, the old ones kept until the new are ready, and end at the same rocks", () => {
+  const s = setup();
+  const c = new GroundClipmap({ ...s, character: rocky(s, 250, 200) });
+  c.update(0, 0);
+  const cap = 400;
+  const none = {} as never;
+  const gpu = createRocksGpu(none, cap, none, none);
+  const eye: [number, number, number] = [0, 0, c.heightAt(0, 0) + 2];
+  const sun: [number, number, number] = [0.6, 0, 0.8];
+  let n = 0;
+  for (let i = 0; i < 5000 && (i === 0 || gpu.busy); i++) n = gpu.place(c, eye, sun, true);
+  assert.ok(!gpu.busy, "it comes to an end");
+  assert.equal(n, cap, "as many as the tier draws");
+  // The nearest for their size are the ones drawn: each drawn rock stands where the clipmap says one does.
+  const at = new Set(c.rockClasses.flatMap((k) => c.rocksNearIn(k, 0, 0, 0.1, 240, 2)).map((r) => `${Math.fround(r.x)},${Math.fround(r.y)}`));
+  const drawn = () => gpu.group.children.flatMap((m) => Array.from({ length: (m as InstancedMesh).count }, (_, i) => [...(m as InstancedMesh).instanceMatrix.array.slice(i * 16 + 12, i * 16 + 14)].join(",")));
+  assert.equal(drawn().length, cap);
+  assert.ok(drawn().every((p) => at.has(p)));
+  assert.equal(new Set(drawn()).size, cap, "none twice");
+  // Nothing moves and nothing is sent while the eye stands still.
+  const v = gpu.version;
+  gpu.place(c, eye, sun, true);
+  assert.equal(gpu.version, v);
+  gpu.dispose();
+});
+
+test("on a slope the ground's own bump never stands out over the upright rock drawn there, and the rock's foot reaches the ground", () => {
+  const s = setup();
+  const tiles = s.tiles.map((t) => ({ ...t, elevation_dm: t.elevation_dm.map((z) => z * 150) }));
+  const c = new GroundClipmap({ ...s, tiles, n: 255, character: rocky(s, 60, 400) });
+  c.update(0, 0);
+  const near = c.rocksNear(0, 0, 4000).filter((r) => stampWeight(r.rock.d, c.spacing(c.levelAt(r.x, r.y))) === 1);
+  assert.ok(near.length > 10, `${near.length}`);
+  // The ground over the shape at the edges all round, and under its foot, as shares of the rock's height.
+  const [out, under]: [number[], number[]] = [[], []];
+  for (const r of near) {
+    let [most, least] = [-9, 9];
+    for (let t = 0; t < 2 * Math.PI; t += 0.4) {
+      const [a, b] = [(0.8 * Math.cos(t) * r.rock.a) / 2, (0.8 * Math.sin(t) * r.rock.b) / 2];
+      const over = (c.heightAt(r.x + r.rock.cos * a - r.rock.sin * b, r.y + r.rock.sin * a + r.rock.cos * b) - r.z) / r.rock.h;
+      most = Math.max(most, over - rockProfile(r.rock, a, b) / r.rock.h);
+      least = Math.min(least, over);
+    }
+    out.push(most);
+    under.push(least);
+  }
+  const middle = (x: number[]) => x.sort((p, q) => p - q)[x.length >> 1]!;
+  assert.ok(middle(out) < 0.05, `the ground over the rock: ${middle(out)}`);
+  assert.ok(under.sort((p, q) => p - q)[Math.floor(under.length * 0.02)]! > -ROCK_FOOT, `the ground under the foot: ${under[0]}`);
+});
+
+test("where rocks lie over each other the ground stands no higher than the highest of them", () => {
+  const s = setup();
+  const c = new GroundClipmap({ ...s, n: 255, character: rocky(s, 400, 400) });
+  c.update(0, 0);
+  const near = c.rocksNear(0, 0, 4000).filter((r) => stampWeight(r.rock.d, c.spacing(c.levelAt(r.x, r.y))) === 1);
+  let shared = 0;
+  for (const r of near) {
+    const tops = near.map((o) => [o.z, rockProfile(o.rock, o.rock.cos * (r.x - o.x) + o.rock.sin * (r.y - o.y), -o.rock.sin * (r.x - o.x) + o.rock.cos * (r.y - o.y))] as const).filter(([, up]) => up > 0);
+    if (tops.length > 1) shared++;
+    const top = Math.max(...tops.map(([z, up]) => z + up));
+    assert.ok(c.heightAt(r.x, r.y) < top + 0.1 * r.rock.h + 0.01, `${c.heightAt(r.x, r.y) - top} m over a rock ${r.rock.h} m high`);
+  }
+  assert.ok(shared > 10, `${shared} rocks lie over another`);
 });

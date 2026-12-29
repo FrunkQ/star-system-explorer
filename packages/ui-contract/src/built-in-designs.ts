@@ -7,7 +7,8 @@ import type { ShipDesign } from "./ship-design.ts";
 export const PARTS_PACK = "packs/base-parts.json";
 
 /** Several designs put down in one press: the first stands on the spot, the rest so many metres east and north of it. One
- * with a height goes into orbit that far above the world instead. One `near` a river takes the whole set to the nearest
+ * with a height goes into orbit that far above the world instead; where all of them have one, nothing stands on the
+ * ground, `east_m` is metres ahead along the orbit, and each keeps its own name (by-hand.ts `orbitSet`). One `near` a river takes the whole set to the nearest
  * river's bank, and one `near` the far bank stands across the water from it; one `near` hills stands on the roughest ground round its spot (renderer settle-set.ts). A group with a `dam` builds
  * one across the river's valley: a thing `near` the dam stands at the wall's end on the set's own side, one `near` the
  * dam's far end at the other, and one `near` below the dam on the bank downstream; each on ground levelled for it, as
@@ -38,7 +39,7 @@ export interface DesignGroup {
 export interface PartsFile {
   palette: PartsPalette;
   designs: ShipDesign[];
-  /** Designs put down together on the ground, each some way from the spot chosen. */
+  /** Designs put down together, each some way from the spot chosen or in orbit above it. */
   groups: DesignGroup[];
   /** Builds the Shipyard opens as examples, and what each figure's source is. */
   examples: unknown[];
@@ -46,6 +47,18 @@ export interface PartsFile {
 }
 
 let reading: Promise<PartsFile | null> | null = null;
+
+const SHIPS_PACK = "packs/base-ships.json";
+let ships: Promise<Record<string, unknown> | null> | null = null;
+/** The ships pack's rules, styles and materials (`provides.other`), read once for every screen that dresses a craft. The kernel holds none of the
+ * looks, so `session.settings` cannot answer for them. Null where the page cannot read it. */
+export function readShipsFile(): Promise<Record<string, unknown> | null> {
+  if (typeof document === "undefined") return Promise.resolve(null);
+  return (ships ??= fetch(new URL(SHIPS_PACK, document.baseURI))
+    .then((r) => r.json())
+    .then((q: { provides: { other: Record<string, unknown> } }) => q.provides.other)
+    .catch(() => ((ships = null), null)));
+}
 
 /** The parts pack's palette and designs; null where the page cannot read it (no page, or offline before it was kept). */
 export function readPartsFile(): Promise<PartsFile | null> {

@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod boxes;
+pub mod code;
 pub mod decl;
 pub mod flow;
 pub mod sheet;

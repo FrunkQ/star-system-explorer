@@ -1,0 +1,22 @@
+{
+ "construct": "ksc-opf",
+ "name": "Orbiter Processing Facility",
+ "about": "Two hangars side by side, where the Shuttles were readied between flights.",
+ "gcat": "ksc-opf",
+ "pieces": [
+  {
+   "from_s": -712713600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.585833,
+    "lon_deg": -80.655
+   },
+   "mark": "estimated",
+   "src": "nasa-opf",
+   "writer": "pack",
+   "why": "its place and size are published; the day it opened, and which way its doors look, are ours"
+  }
+ ],
+ "events": []
+}

@@ -20,10 +20,11 @@ Owner thread: "Move hard-coded physics into editable blocks" (Opus, from 15 Dec 
 | RB5 | Slips since 7 Dec: rays, vents, streaks, solids, pair draws and orbits, giant vortices (23 blocks) | built (`packages/RB5-slipped-laws.md`): Rust laws 951 to 926 |
 | RB0c | The laws check counts `// plumbing:` marks per file too (133 marks in 39 files on 26 Dec; Alex's yes 26 Dec) | built (`packages/RB0c-plumbing-counts.md`) |
 | RB6a | Formation's laws: discs, growth, stars' lives, impacts, leftovers, early life, classic Accrete (81 blocks, no answer moved) | built (`packages/RB6a-formation-laws.md`): Rust laws 923 to 866 |
-| RB6b | `secular.rs`, 18 owed lines | next |
-| RB6c | Formation as a declared chain of stages that says what starts it (the pattern of CB2) | after RB6b |
+| RB6b, RB6c | Slow orbit changes (`secular.rs`, 7 formula and 7 code blocks), and formation as a declared chain of 12 code blocks, `sse.base.system-formation` | built (`packages/RB6b-formation-chain.md`): Rust laws 866 to 848, no answer moved |
 | RB6d | Laws formation has twice (white dwarf radius, contraction time, Hill radii, speeds) and the size law's sign | after a choice; moves worlds |
-| RB6w | The weather engine: 36 formula blocks, six locked code blocks, no unmarked law left of 106 | built (`packages/RB6w-weather-laws.md`), no answer moved |
+| RB6w | The weather engine: 35 formula blocks, six locked code blocks, no unmarked law left of 106 | merged PR 1390 (`packages/RB6w-weather-laws.md`), no answer moved |
+| RB6 surface | The surface engine: 73 formula blocks and 7 locked code blocks, copied exactly; its row in the engines table | built (`packages/RB6-surface-laws.md`) |
+| RB6 surface, second part | Four laws that existed twice are one each, and bare ground's day is one block for bases, "Outside" and the ground (71 formula blocks); moves worlds | built 28 Dec 2026 (`packages/RB6-surface-laws.md`); no surface law left in Rust |
 | RB6+ | The big engines, in the order below, then TypeScript laws onto baked tables | formation started 26 Dec (thread "Move formation physics into blocks") |
 
 ## The order for the laws that are left (Alex, 26 Dec 2026, "yes to all")

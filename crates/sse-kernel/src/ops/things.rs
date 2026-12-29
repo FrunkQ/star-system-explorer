@@ -38,6 +38,9 @@ impl Kernel {
         for (f, v) in laid.facts.values().flatten() {
             check_fact(&names, f, v)?;
         }
+        for (a, row) in &laid.facts {
+            sightings::read(a, row).map_err(|e| err("bad_place", e))?;
+        }
         // Who holds each value now: the sheet (entered before), or the table.
         let mut held: BTreeMap<(&Address, &str), (Option<&Value>, bool)> = BTreeMap::new();
         let mut events: Vec<&sse_chronicle::Event> = u.chronicle.events().iter().collect();
@@ -117,7 +120,17 @@ impl Kernel {
             let ev = author::seal(body)?;
             let id = u.chronicle.append(ev);
             event_id = Some(id.map_err(|e| err("chronicle", format!("{e}")))?.hex());
+            // A star whose place is measured takes that place among the
+            // stars, in events of its own, so that the sheet entered again
+            // does not take it for a fact it has dropped.
+            let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+            let seen = sightings::of(&state, &root).map_err(|e| err("bad_place", e))?;
+            let chosen = crate::slot::slot_of(&state, &root).is_some_and(|(_, by)| by == "gm");
+            if seen.is_some() && !chosen {
+                self.place_systems(std::slice::from_ref(&root), None, true, None)?;
+            }
         }
+        let u = self.universe()?;
         Ok(Response::SheetEntered {
             system: root.to_string(),
             addresses: laid
@@ -139,6 +152,7 @@ impl Kernel {
             address,
             level,
             facts,
+            known,
         }: args::MakeThing,
     ) -> Result<Response, Response> {
         let row = levels::levels()
@@ -150,6 +164,7 @@ impl Kernel {
                 format!("level {level} is drawn: its things are kept with keep_thing, never made"),
             ));
         }
+        let start = self.starts_known(known.as_deref())?;
         let u = self.universe()?;
         let a = in_universe(&u.root, &address)?;
         let last = a.last();
@@ -205,6 +220,7 @@ impl Kernel {
                 json_to_value(v).map_err(|e| err("bad_request", format!("{k}: {e}")))?,
             );
         }
+        f.extend(start.map(|(k, v)| (k, Value::Text(v))));
         let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
         if state.facts.get(&a).is_some_and(|x| !x.is_empty()) {
             return Err(err(

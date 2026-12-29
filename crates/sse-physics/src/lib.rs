@@ -32,6 +32,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 mod blocks;
+mod quick;
 pub use blocks::{contract_problems, Blocks, SettingEdit, WorkingEdit, SHIPPED_BY};
 
 pub mod probe;
@@ -71,6 +72,9 @@ pub struct Physics {
     blocks: Arc<Blocks>,
     /// Values worked out once from this physics ([`memo`]); they die with it.
     memo: Mutex<BTreeMap<&'static str, Arc<dyn Any + Send + Sync>>>,
+    /// The blocks by name and the sheet's constants, for a quick ask (SR3).
+    by_name: OnceLock<quick::ByName>,
+    constants: quick::Constants,
     hash: ContentHash,
     /// CT1: which flow last ran where ([`starts::note`]): a report only.
     ran: Mutex<starts::Notes>,
@@ -186,6 +190,8 @@ impl Physics {
             typed: Mutex::new(BTreeMap::new()),
             blocks,
             memo: Mutex::new(BTreeMap::new()),
+            by_name: OnceLock::new(),
+            constants: quick::Constants::default(),
             hash,
             ran: Mutex::default(),
         }
@@ -208,6 +214,17 @@ impl Physics {
     /// master data sheet, so the block says so instead of finding no rows.
     pub fn sheet_door(&self) -> Option<Arc<dyn Sheet>> {
         (!self.sheet.tables.is_empty()).then(|| self.sheet.clone() as Arc<dyn Sheet>)
+    }
+
+    /// One block in force by id, without a search of the whole library.
+    fn find(&self, id: &str) -> Option<Arc<dyn sse_flow::Atom>> {
+        let by_name = self.by_name.get_or_init(|| quick::ByName::of(&self.blocks));
+        by_name.get(id).cloned()
+    }
+
+    /// A constant of the sheet by id, read from its row once.
+    fn constant(&self, id: &str) -> Option<f64> {
+        self.constants.get(id, || self.sheet.constant(id))
     }
 
     /// The constants handle the sheet gives (undated).
@@ -292,12 +309,22 @@ pub fn in_force() -> Arc<Physics> {
     now().unwrap_or_else(shipped)
 }
 
+/// Read the physics in force without taking a share of it. `f` only reads: it
+/// must not put another physics in force.
+fn here<R>(f: impl FnOnce(&Physics) -> R) -> R {
+    NOW.with(|n| match &*n.borrow() {
+        Some(p) => f(p),
+        None => f(&shipped()),
+    })
+}
+
 /// Run one block by id with its settings in force (the block door, ER2):
 /// its outputs in port order. Outside a call, the shipped block and its
 /// shipped settings. Read once at the top of a stage, not in a hot loop,
 /// where that is natural; the lookup is cheap but not free.
 pub fn run(id: &str, inputs: &[f64]) -> Result<Vec<f64>, String> {
-    in_force().blocks.run(id, inputs)
+    let atom = block(id).ok_or_else(|| format!("no block {id}"))?;
+    atom.eval(inputs, &[]).map_err(|e| format!("{id}: {e}"))
 }
 
 /// A block's setting in force by name (`"alpha"` of the flare block): for a
@@ -313,7 +340,7 @@ pub fn setting(id: &str, name: &str) -> Result<f64, String> {
 /// One block in force by id (its face carries the settings in force), for
 /// a caller that needs its ports or references as well as its maths.
 pub fn block(id: &str) -> Option<Arc<dyn sse_flow::Atom>> {
-    in_force().blocks.get(id).cloned()
+    here(|p| p.find(id))
 }
 
 /// A block in force held for a loop (package RB0): look it up once at the
@@ -460,11 +487,7 @@ impl FixedLaw {
 
 /// The block in force by id, held for a loop ([`Law`]).
 pub fn law(id: &str) -> Result<Law, String> {
-    let atom = in_force()
-        .blocks
-        .get(id)
-        .cloned()
-        .ok_or_else(|| format!("no block {id}"))?;
+    let atom = block(id).ok_or_else(|| format!("no block {id}"))?;
     let (n_in, n_out) = (atom.decl().inputs.len(), atom.decl().outputs.len());
     Ok(Law {
         id: id.to_string(),
@@ -504,20 +527,33 @@ pub fn memo<T: Send + Sync + 'static>(key: &'static str, make: impl FnOnce() -> 
         .unwrap_or_else(|_| panic!("memo {key} kept with another type"))
 }
 
+/// [`memo`] for a value that also depends on what it is `given`: worked out
+/// once for each different `given`, for the physics in force. For a table or
+/// a sum that a loop would otherwise work out again at every place. `key`
+/// names the value and both its types.
+pub fn memo_for<K, T>(key: &'static str, given: &K, make: impl FnOnce() -> T) -> Arc<T>
+where
+    K: Clone + PartialEq + Send + Sync + 'static,
+    T: Send + Sync + 'static,
+{
+    memo(key, quick::Answers::<K, T>::default).get(given, make)
+}
+
 /// A sheet constant in force by its sheet id (`"M_sun"`, `"G"`), read from
 /// the stack's sheet; none outside a call or when the sheet lacks the row.
 /// The door for a new constant read until ER4's fast table lands.
 pub fn constant(id: &str) -> Option<f64> {
-    now().and_then(|p| p.sheet().constant(id))
+    now().and_then(|p| p.constant(id))
 }
 
 /// A sheet constant in force by its sheet id, the shipped sheet's outside a
 /// call or when the stack lacks the row (as [`row`] does for rows).
 pub fn constant_or_base(id: &str) -> Option<f64> {
-    in_force()
-        .sheet()
-        .constant(id)
-        .or_else(|| base_sheet().constant(id))
+    static BASE: OnceLock<quick::Constants> = OnceLock::new();
+    here(|p| p.constant(id)).or_else(|| {
+        let kept = BASE.get_or_init(quick::Constants::default);
+        kept.get(id, || base_sheet().constant(id))
+    })
 }
 
 /// The shipped master data sheet, built once: what a compiled reader falls
@@ -531,10 +567,7 @@ fn base_sheet() -> &'static Reference {
 /// feeds a block in SI units; the shipped sheet's outside a call or when the
 /// stack lacks it (as [`row`] does for rows).
 pub fn constant_or_shipped(id: &str) -> Option<f64> {
-    in_force()
-        .sheet()
-        .constant(id)
-        .or_else(|| base_sheet().constant(id))
+    constant_or_base(id)
 }
 
 /// The sheet in force when it carries `table`, else the shipped sheet (outside
@@ -628,5 +661,7 @@ mod floor_requires_tests;
 mod block_tests;
 #[cfg(test)]
 mod law_tests;
+#[cfg(test)]
+mod quick_tests;
 #[cfg(test)]
 mod repeat_tests;

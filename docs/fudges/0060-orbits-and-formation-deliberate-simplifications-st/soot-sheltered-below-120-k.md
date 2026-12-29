@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `sse.growth.pebble_survival`, `sheltered_below` 120 K | A disc colder than 120 K keeps all the soot vapour in the world's air, a warmer one none | The published model switches the same way (Bizzarro, Johansen and Dorn 2025, figure 8). The cooling law of Kuwahara and Lambrechts (2026) disagrees: in this model's thin warm discs it would keep the soot everywhere | How fast the air trades gas with the disc, from its cooling and stirring (Wang et al. 2023; Kuwahara and Lambrechts 2026) | cited switch |

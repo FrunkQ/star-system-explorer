@@ -3,7 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildOfPlan, builtModel, builtPoint, covers, faceShare, footprint, lampPoint, levellest, lifted, standBuilt, type BuildRecipe, type Patch, type BuiltModel, type BuiltThing } from "../src/index.ts";
+import { buildOfPlan, builtModel, builtPoint, covers, faceShare, footprint, lampPoint, levellest, lifted, standBuilt, Library, readLooks, type BuildRecipe, type Patch, type BuiltModel, type BuiltThing } from "../src/index.ts";
+import { roomOutline } from "../src/room-pieces.ts";
+import { sidesFor } from "../src/ship-mesh.ts";
 import { liftOf, RAMP_MOST } from "../src/ground-levels.ts";
 
 const pack = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8"));
@@ -88,6 +90,67 @@ test("a winged craft by itself lies on its belly, and on its launcher it points 
   assert.ok(Math.abs(builtPoint(s, [0, 0, down.bounds[0][2]])[2] - 5) < 1e-9, "its lowest point on the ground");
   const up = standBuilt(thing(of("for-all-mankind-parts", "fan.for-all-mankind-parts.space-shuttle-stack")), () => 5);
   assert.ok(up.axes[0][2] > 0.99, "upright on its pad");
+});
+
+test("a craft on landing legs stands on its pads: none in the ground, three of them on it", () => {
+  const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8"));
+  const craft = read("store-packs/spaceflight-parts/pack.json").provides.other;
+  const held = ["parts", "rockets", "craft-parts"].flatMap((f) => read(`store-packs/spaceflight-parts/builds/${f}.json`).parts);
+  const forms = new Library(readLooks(read("packs/base-ships/pack.json").provides.other));
+  const m = builtModel(craft.designs.find((x: { id: string }) => x.id === "apollo-lm").made.build, { ...palette, parts: [...palette.parts, ...held] }, {}, 28, { forms })!;
+  assert.equal(m.feet?.length, 4);
+  // Pad to pad, the lunar module's legs reach 9.4 m to their outer edges (NASA photograph AS11-40-5927).
+  for (const p of m.feet!) assert.ok(Math.abs(Math.hypot(...p) - 4.55) < 0.15, `a pad ${Math.hypot(...p)} m out`);
+  // Legs that are parts of their own stand where their form's pads are, not where the plain leg under it ends.
+  const fam = read("store-packs/for-all-mankind-parts/pack.json").provides.other;
+  const lsam = builtModel(fam.designs.find((x: { id: string }) => x.id.endsWith(".lsam")).made.build, { ...palette, parts: [...palette.parts, ...held, ...(fam.palette ?? fam).parts] }, {}, 28, { forms })!;
+  assert.equal(lsam.feet?.length, 4);
+  for (const p of lsam.feet!) assert.ok(Math.hypot(...p) > 6, `a pad ${Math.hypot(...p)} m out`);
+  // Rolling ground, a quarter metre up and down within the craft's own reach.
+  const ground = (x: number, y: number) => 0.25 * Math.sin(x / 2) * Math.cos(y / 3) + x / 20;
+  const s = standBuilt(thing(m), ground);
+  const over = m.feet!.map((p) => {
+    const at = builtPoint(s, [m.bounds[0][0], ...p]);
+    return at[2] - ground(at[0], at[1]);
+  }).sort((a, b) => a - b);
+  assert.ok(over[0]! > -0.02, `no pad in the ground: ${over}`);
+  assert.ok(over[2]! < 0.02, `three on it: ${over}`);
+});
+
+test("a vehicle stands on its wheels with its nose the way it faces, leaning with the ground, and its lamps look ahead", () => {
+  const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../store-packs/${p}`, import.meta.url), "utf8"));
+  const all = { ...palette, parts: [...palette.parts, ...read("spaceflight-parts/builds/craft-parts.json").parts, ...read("starship-parts/pack.json").provides.other.palette.parts] };
+  const of = (p: string, id: string) => builtModel(read(`${p}/pack.json`).provides.other.designs.find((x: { id: string }) => x.id === id).made.build, all, {})!;
+  const lrv = of("spaceflight-parts", "lunar-roving-vehicle");
+  const apc = of("mothership-ships", "fan.mothership-ships.comoco-sawtooth");
+  assert.deepEqual([lrv.wheels?.length, apc.wheels?.length], [4, 8]);
+  // The rover's own figures: 2.286 m between axles, 1.83 m between wheels.
+  const span = (k: number) => Math.max(...lrv.wheels!.map((w) => w.at[k]!)) - Math.min(...lrv.wheels!.map((w) => w.at[k]!));
+  assert.ok(Math.abs(span(0) - 2.286) < 0.002 && Math.abs(span(1) - 1.83) < 0.002, `${span(0)} by ${span(1)} m`);
+  const bottoms = (m: BuiltModel, s: ReturnType<typeof standBuilt>) => m.wheels!.map((w) => builtPoint(s, [w.at[0], w.at[1], w.at[2] - w.r_m]));
+  for (const m of [lrv, apc])
+    for (const faces_deg of [0, 90, 200]) {
+      const t = thing(m, { faces_deg });
+      // One in five up to the east: a plane, so every wheel touches.
+      const s = standBuilt(t, (x) => x / 5);
+      for (const p of bottoms(m, s)) assert.ok(Math.abs(p[2] - p[0] / 5) < 1e-6, `a wheel ${p[2] - p[0] / 5} m off the ground`);
+      const a = (faces_deg * Math.PI) / 180;
+      assert.ok(s.axes[0][0] * Math.sin(a) + s.axes[0][1] * Math.cos(a) > 0.98, "its nose the way it faces");
+      assert.ok(Math.abs(s.axes[2][2] - 1 / Math.hypot(1, 0.2)) < 1e-9 && s.axes[2][0] < 0, "square to the slope");
+      const mid = bottoms(m, s).reduce((q, p) => [q[0]! + p[0] / m.wheels!.length, q[1]! + p[1] / m.wheels!.length], [0, 0]);
+      assert.ok(Math.hypot(mid[0]! - t.at_m[0], mid[1]! - t.at_m[1]) < 0.02, "over its spot");
+      const [x, y, z] = s.axes;
+      assert.ok(Math.abs(x[0] * (y[1] * z[2] - y[2] * z[1]) + x[1] * (y[2] * z[0] - y[0] * z[2]) + x[2] * (y[0] * z[1] - y[1] * z[0]) - 1) < 1e-9, "a turn, never a mirror");
+    }
+  // On rough ground it rocks onto three wheels and none is under it.
+  const rough = (x: number, y: number) => 0.2 * Math.sin(1.7 * x) * Math.cos(1.3 * y);
+  const gaps = bottoms(lrv, standBuilt(thing(lrv, { faces_deg: 30 }), rough)).map((p) => p[2] - rough(p[0], p[1])).sort((a, b) => a - b);
+  assert.ok(gaps[0]! > -0.02 && gaps[2]! < 0.02, `${gaps}`);
+  assert.ok(apc.lamps.some((l) => l.aim[0] > 0.9 && l.aim[2] < 0), "its lamps on the ground ahead");
+  // The rovers of other worlds stand the same way; a lander that carries one stands as it did.
+  assert.equal(of("spaceflight-parts", "craft-d00344").wheels?.length, 8 - 2);
+  const on = builtModel({ format: "sse.build/1", name: "x", parts: [{ key: "a", part: "sf-cyl", radius_m: 3, length_m: 4 }, { key: "b", part: "lrv-chassis", on: "a", place: "front" }, ...["w1", "w2", "w3", "w4"].map((point) => ({ key: point, part: "lrv-wheel", on: "b", place: "port", point }))] } as BuildRecipe, all)!;
+  assert.equal(on.wheels, undefined);
 });
 
 test("a dome among a base's rooms stands on its own made ground on a slope, clear of the land and not left up with the rest", () => {
@@ -191,4 +254,22 @@ test("rooms that touch are one level chunk; a passage from chunk to chunk slopes
   const hump = standBuilt(t, (x) => 3 * Math.exp(-(((x - 10.8) / 3) ** 2)));
   assert.ok(hump.origin[2] > 2);
   assert.ok(standBuilt(t, () => 5).levels!.every((x) => x === 0));
+});
+
+test("a wall of plates knows where each point of it is in metres, and one of a single stuff has no joints", () => {
+  const tank = (style: string) => builtModel({ format: "sse.build/1", name: "T", parts: [{ key: "a", part: "room-tank", radius_m: 8, length_m: 20, style }] } as BuildRecipe, palette)!;
+  const spread = (m: BuiltModel) => {
+    assert.equal(m.uvs.length / 2, m.positions.length / 3, "one place on the wall for each corner");
+    let [lo, hi] = [Infinity, -Infinity];
+    for (let i = 1; i < m.uvs.length; i += 2) [lo, hi] = [Math.min(lo, m.uvs[i]!), Math.max(hi, m.uvs[i]!)];
+    return hi - lo;
+  };
+  const round = 2 * Math.PI * 8;
+  assert.ok(spread(tank("drum")) > 0.9 * round && spread(tank("drum")) < 1.3 * round, `${spread(tank("drum"))} m round a tank ${round} m round`);
+  assert.equal(new Set(tank("inflatable").uvs).size, 1, "fabric has none anywhere");
+  assert.ok(palette.room_styles.filter((s: { seams?: boolean }) => s.seams === false).length > 5);
+  // Round to the eye: from its foot no flat strays more than a few centimetres from the curve.
+  assert.ok(8 * (1 - Math.cos(Math.PI / (roomOutline({ hint: "body", length_m: 20, radius_m: 8, round_ends: 2, roof: "tank" } as never).length))) < 0.03);
+  assert.equal(sidesFor(8, 50), 8, "a coarse drawing stays coarse");
+  assert.ok(sidesFor(28, 50) > 60 && sidesFor(28, 1) === 28);
 });

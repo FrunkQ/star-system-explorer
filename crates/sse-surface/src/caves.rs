@@ -39,11 +39,13 @@
 use crate::atlas::{direction, face_of, Atlas, Heights, MATERIALS};
 use crate::ground::GroundWorld;
 use crate::landforms::{decide, Here, LandformTable, PassageRule, Reader, PASSAGE};
+use crate::laws::{ask_all, held, run};
 use crate::place_hash::{fold, unit};
 use crate::tubes::TubeField;
 use serde::{Deserialize, Serialize};
 use sse_core::draw::Draws;
 use sse_core::math as m;
+use sse_core::sphere;
 
 pub const CAVES_VERSION: &str = "surface-caves-v2";
 
@@ -197,28 +199,9 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn norm(a: [f64; 3]) -> [f64; 3] {
-    let l = m::sqrt(dot(a, a)).max(1e-300);
-    [a[0] / l, a[1] / l, a[2] / l]
-}
-
 /// East and north at a point on the unit sphere.
 fn frame(p: [f64; 3]) -> ([f64; 3], [f64; 3]) {
-    let up = if p[2].abs() > 0.999_999 {
-        [1.0, 0.0, 0.0]
-    } else {
-        [0.0, 0.0, 1.0]
-    };
-    let e = norm(cross(up, p));
-    (e, cross(p, e))
+    sphere::tangents(p, 0.999_999)
 }
 
 /// Gnomonic east and north of `p` about `c`, km on a sphere of `r_km`.
@@ -228,41 +211,13 @@ fn plane(c: [f64; 3], e: [f64; 3], n: [f64; 3], p: [f64; 3], r_km: f64) -> (f64,
 }
 
 fn unplane(c: [f64; 3], e: [f64; 3], n: [f64; 3], x: f64, y: f64, r_km: f64) -> [f64; 3] {
-    let (a, b) = (x / r_km, y / r_km);
-    norm([
-        c[0] + a * e[0] + b * n[0],
-        c[1] + a * e[1] + b * n[1],
-        c[2] + a * e[2] + b * n[2],
-    ])
+    sphere::offset(c, e, n, x / r_km, y / r_km)
 }
 
 /// Step `ang` radians from `p` along azimuth `az` (from north, east positive).
 fn step(p: [f64; 3], az: f64, ang: f64) -> [f64; 3] {
     let (e, n) = frame(p);
-    let (s, c) = (m::sin(az), m::cos(az));
-    let u = [
-        c * n[0] + s * e[0],
-        c * n[1] + s * e[1],
-        c * n[2] + s * e[2],
-    ];
-    let (sa, ca) = (m::sin(ang), m::cos(ang));
-    norm([
-        p[0] * ca + u[0] * sa,
-        p[1] * ca + u[1] * sa,
-        p[2] * ca + u[2] * sa,
-    ])
-}
-
-fn lat_lon(p: [f64; 3]) -> (f64, f64) {
-    (
-        m::asin(p[2].clamp(-1.0, 1.0)).to_degrees(),
-        m::atan2(p[1], p[0]).to_degrees(),
-    )
-}
-
-fn from_lat_lon(lat_deg: f64, lon_deg: f64) -> [f64; 3] {
-    let (la, lo) = (lat_deg.to_radians(), lon_deg.to_radians());
-    [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)]
+    sphere::unit(sphere::travel(p, (n, e), ang, az))
 }
 
 /// One counter from several parts (a fixed multiply-xor mix).
@@ -277,22 +232,6 @@ fn key(parts: &[u64]) -> u64 {
     h >> 1
 }
 
-fn poisson(d: &Draws, i: u64, lam: f64) -> u64 {
-    if lam <= 0.0 {
-        return 0;
-    }
-    let u = d.unit(i);
-    let mut p = m::exp(-lam.min(50.0));
-    let mut c = p;
-    let mut k = 0u64;
-    while u > c && k < 200 {
-        k += 1;
-        p *= lam / k as f64;
-        c += p;
-    }
-    k
-}
-
 fn open_label(run: usize) -> &'static str {
     match run {
         1 => "skylight",
@@ -302,6 +241,8 @@ fn open_label(run: usize) -> &'static str {
 }
 
 /// The passages near a site, within `radius_km` of it.
+// plumbing: walks the cells round a site; tube lengths and sizes come from
+// the chance and cave blocks.
 pub fn passages(
     s: &CaveSettings,
     atlas: &Atlas,
@@ -313,14 +254,10 @@ pub fn passages(
 ) -> CaveSurvey {
     let r_km = atlas.radius_m / 1000.0;
     let radius_km = radius_km.clamp(0.1, s.window_max_km);
-    let w = from_lat_lon(lat_deg, lon_deg);
+    let w = sphere::from_lat_lon(lat_deg, lon_deg);
     let (we, wn) = frame(w);
     let (lo, hi) = (s.length_km[0].max(1e-3), s.length_km[1].max(s.length_km[0]));
-    let mean_len = if hi > lo * 1.0001 {
-        (hi - lo) / m::ln(hi / lo)
-    } else {
-        lo
-    };
+    let mean_len = run("sse.chance.mean_even_in_log", &[lo, hi]);
     let reach = radius_km + hi;
     // The paths are read at the step's own spacing, so every step sees
     // ground of its own size.
@@ -340,7 +277,7 @@ pub fn passages(
         why: String::new(),
     };
     for f in fields {
-        let gap_km = r_km * m::acos(dot(w, f.dir).clamp(-1.0, 1.0));
+        let gap_km = r_km * sphere::angle(w, f.dir);
         if gap_km > f.radius_km + reach || f.length_km <= 0.0 {
             continue;
         }
@@ -363,26 +300,23 @@ pub fn passages(
         for i in i0..=i1 {
             for j in j0..=j1 {
                 let ck = |slot: u64, x: u64| key(&[fk, i as u64, j as u64, slot, x]);
-                let count = poisson(d, ck(0, 0), lam);
+                let count = d.poisson(ck(0, 0), lam);
                 for t in 1..=count {
                     let x = (i as f64 + d.unit(ck(t, 1))) * cell;
                     let y = (j as f64 + d.unit(ck(t, 2))) * cell;
                     if m::hypot(x, y) > f.radius_km {
                         continue;
                     }
-                    let len = lo * m::pow(hi / lo, d.unit(ck(t, 3)));
+                    let len = run("sse.chance.even_in_log", &[lo, hi, d.unit(ck(t, 3))]);
                     if m::hypot(x - wx, y - wy) > radius_km + len {
                         continue;
                     }
                     let start = unplane(c, e, n, x, y, r_km);
                     let edge_km = 1.2 * f.radius_km;
                     // Lava does not run uphill past its own source's edge.
-                    let mut keep =
-                        |q: [f64; 3]| r_km * m::acos(dot(q, f.dir).clamp(-1.0, 1.0)) <= edge_km;
+                    let mut keep = |q: [f64; 3]| r_km * sphere::angle(q, f.dir) <= edge_km;
                     let (p, _) = trace(s, &mut land, &|x| d.unit(ck(t, x)), start, len, &mut keep);
-                    let near = p
-                        .iter()
-                        .any(|q| r_km * m::acos(dot(w, q.0).clamp(-1.0, 1.0)) <= radius_km);
+                    let near = p.iter().any(|q| r_km * sphere::angle(w, q.0) <= radius_km);
                     if near {
                         // The field number, the field-frame cell and the tube within it.
                         let id = format!("lava-tube@{}.{}.{}.{}", f.key, i, j, t);
@@ -494,9 +428,15 @@ fn build(
     wn: [f64; 3],
     radius_m: f64,
 ) -> Passage {
-    let width = (f.width_m * m::exp(s.width_sigma * d.normal(k(20)))).min(f.width_max_m);
-    let roof = f.roof_m * width / f.width_m.max(1e-6);
-    let depth = roof + s.height_over_width * width;
+    let x = [
+        f.width_m,
+        f.roof_m,
+        f.width_max_m,
+        d.normal(k(20)),
+        s.width_sigma,
+        s.height_over_width,
+    ];
+    let [width, roof, depth] = ask_all(&held("sse.cave.tube_size"), &x);
     // Two-state roof chain whose fallen share is the envelope's lost roof.
     let lost = (1.0 - f.roof_kept).clamp(0.0, 1.0);
     // Mean runs: fallen rf, standing rs, so that rf / (rf + rs) = lost.
@@ -546,7 +486,7 @@ fn build(
     let mut nodes: Vec<CaveNode> = pts
         .iter()
         .map(|(p, g)| {
-            let (la, lo) = lat_lon(*p);
+            let (la, lo) = sphere::lat_lon(*p);
             let (x, y) = plane(w, we, wn, *p, r_km);
             CaveNode {
                 lat_deg: la,
@@ -564,7 +504,7 @@ fn build(
     for i in 0..nseg {
         let a = pts[i].0;
         let b = pts[i + 1].0;
-        let len = radius_m * m::acos(dot(a, b).clamp(-1.0, 1.0));
+        let len = radius_m * sphere::angle(a, b);
         length_m += len;
         let sw = (width * (0.8 + 0.4 * d.unit(k(2000 + i as u64)))).min(f.width_max_m);
         segments.push(CaveSegment {
@@ -698,7 +638,7 @@ pub fn window_of(
         if m::hypot(x, y) > f.radius_km + cell {
             return None;
         }
-        let (lat, lon) = lat_lon(unplane(f.dir, e, n, x, y, r_km));
+        let (lat, lon) = sphere::lat_lon(unplane(f.dir, e, n, x, y, r_km));
         return Some((lat, lon, cell));
     }
     if !(0..6).contains(&a) || !(0..=30).contains(&b) {
@@ -709,7 +649,7 @@ pub fn window_of(
         return None;
     }
     let at = |x: i64| 2.0 * (x as f64 + 0.5) / n as f64 - 1.0;
-    let (lat, lon) = lat_lon(crate::atlas::direction(a as u8, at(c), at(d)));
+    let (lat, lon) = sphere::lat_lon(crate::atlas::direction(a as u8, at(c), at(d)));
     Some((lat, lon, 1.2 * m::PI / 2.0 * r_km / n as f64))
 }
 
@@ -723,6 +663,8 @@ const TAG: u32 = 0x4356;
 /// cave is a pure function of place. A cave runs downhill while its row's
 /// `where` still holds; it opens where its rule says. Returns the rows that
 /// reach the window and the passages.
+// plumbing: walks the cells round a site; what stands where is chosen in
+// decide.
 pub fn row_passages(
     s: &CaveSettings,
     world: &GroundWorld,
@@ -747,7 +689,7 @@ pub fn row_passages(
     let r_km = r_world / 1000.0;
     let seed = atlas.place_seed();
     let radius_km = radius_km.clamp(0.1, s.window_max_km);
-    let site = from_lat_lon(lat_deg, lon_deg);
+    let site = sphere::from_lat_lon(lat_deg, lon_deg);
     let (east, north) = crate::landforms::frame(lat_deg, lon_deg);
     let (we, wn) = frame(site);
     let edge0 = m::PI / 2.0 * r_world;
@@ -791,7 +733,7 @@ pub fn row_passages(
         let du = (i as f64 + unit(key(1))) / n;
         let dv = (j as f64 + unit(key(2))) / n;
         let d = direction(f, 2.0 * du - 1.0, 2.0 * dv - 1.0);
-        if m::acos(dot(d, site).clamp(-1.0, 1.0)) * r_world > reach {
+        if sphere::angle(d, site) * r_world > reach {
             continue;
         }
         let Some((smp, b, c)) = reader.at(d) else {
@@ -825,7 +767,7 @@ pub fn row_passages(
         let Some(rule) = &row.passage else {
             continue;
         };
-        let start_dist_m = m::acos(dot(d, site).clamp(-1.0, 1.0)) * r_world;
+        let start_dist_m = sphere::angle(d, site) * r_world;
         if start_dist_m > radius_km * 1000.0 + dc.size_m {
             continue;
         }
@@ -855,7 +797,7 @@ pub fn row_passages(
         let (pts, left) = trace(s, &mut land, &uk, d, dc.size_m / 1000.0, &mut keep);
         let near = pts
             .iter()
-            .any(|q| r_km * m::acos(dot(site, q.0).clamp(-1.0, 1.0)) <= radius_km);
+            .any(|q| r_km * sphere::angle(site, q.0) <= radius_km);
         if !near || pts.len() < 2 {
             continue;
         }
@@ -907,12 +849,15 @@ fn build_row(
         rule.width_m[0] * gscale,
         rule.width_m[1].max(rule.width_m[0]) * gscale,
     );
-    let width = w_lo * m::pow(w_hi / w_lo, u(1));
+    let width = run("sse.chance.even_in_log", &[w_lo, w_hi, u(1)]);
     let height = rule.height_over_width * width;
-    let roof0 = rule.roof_m[0] * m::pow(rule.roof_m[1].max(rule.roof_m[0]) / rule.roof_m[0], u(2));
+    let roof0 = run(
+        "sse.chance.even_in_log",
+        &[rule.roof_m[0], rule.roof_m[1].max(rule.roof_m[0]), u(2)],
+    );
     let nseg = pts.len() - 1;
     let seg_len: Vec<f64> = (0..nseg)
-        .map(|i| radius_m * m::acos(dot(pts[i].0, pts[i + 1].0).clamp(-1.0, 1.0)))
+        .map(|i| radius_m * sphere::angle(pts[i].0, pts[i + 1].0))
         .collect();
     let length_m: f64 = seg_len.iter().sum();
     // The floor: from a roof of `roof0` below the start, falling downstream.
@@ -945,7 +890,7 @@ fn build_row(
         .iter()
         .zip(&floors)
         .map(|((p, g), fl)| {
-            let (la, lo) = lat_lon(*p);
+            let (la, lo) = sphere::lat_lon(*p);
             let (x, y) = plane(w, we, wn, *p, r_km);
             CaveNode {
                 lat_deg: la,

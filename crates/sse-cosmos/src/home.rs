@@ -96,7 +96,7 @@ pub fn last_major_gyr(h: &Halo, major_ratio: f64) -> Option<f64> {
 
 /// Whether one halo fits, in words; `None` when it does not. The same rules
 /// as the Find a home screen (`ui-contract/home-finder.ts`, `homeFits`).
-/// The disc's scale length (kpc) is given by `disc_kpc` (the G3 rule,
+/// The disc's scale length (kpc) is given by `disc_kpc` (its own galaxy's,
 /// `disc_kpc_of`); it is only said here, and ranks the fits in `choose`.
 pub fn fits(
     h: &Halo,
@@ -181,11 +181,9 @@ pub fn shell(d: i64) -> Vec<[i64; 3]> {
 /// best fit in a few dozen cells (grand zoom design 6.6), so a universe's
 /// home sits where its wish is best met, not merely nearest the origin. With no fit anywhere
 /// searched, the halo nearest the middle of the range is taken and marked.
-/// A halo's disc scale length today by G3's rule (`galaxy.rs`: the disc
-/// factor times spin over root 2 times the virial radius), kpc.
+/// A halo's disc scale length today, kpc: the galaxy it grows on its own.
 pub fn disc_kpc_of(hs: &Haloes, gp: &crate::galaxy::GalaxyParams, h: &Halo) -> f64 {
-    let (r_vir, _) = gp.virial(hs.cosmo, h.mass, 1.0);
-    gp.disc_factor * h.spin / m::sqrt(2.0) * r_vir
+    crate::galaxy::evolve(hs.cosmo, gp, h).now.disc_kpc
 }
 
 pub fn choose(

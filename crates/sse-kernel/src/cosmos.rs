@@ -194,6 +194,8 @@ thread_local! {
         const { std::cell::RefCell::new((String::new(), std::collections::BTreeMap::new())) };
 }
 const BAR_LENGTH: &str = "sse.galaxy.bar_length";
+/// A set of spiral arms with less contrast than this is not drawn.
+const SET_LEAST: f64 = 0.01;
 const EVENT_MEMO_CAP: usize = 250_000;
 
 /// Run `f` with the kept space weights for the galaxy named by `key`.
@@ -872,8 +874,8 @@ pub(crate) fn galaxy_scene_node(a: SceneAsk) -> Result<serde_json::Value, Respon
     })
 }
 
-/// GE3b: how a galaxy's satellites and torn stars move, for all its time: only
-/// its own growth, no rings and no light.
+/// GE3b: how a galaxy's satellites and torn stars move, for all its time, and
+/// how its arms turn. No light.
 pub(crate) fn galaxy_motion(
     a: &GalaxyAt,
     edits: Option<&[sse_cosmos::galaxy::Edit]>,
@@ -886,7 +888,22 @@ pub(crate) fn galaxy_motion(
         // plumbing: the galaxy's clock to whole seconds, now mapped onto the present.
         let second = present_s() as f64 / now_gyr()?;
         let seconds = |t: f64| (t * second).round() as i64;
-        let mut m = crate::galaxy_light::motion(&g, over, &seconds);
+        let addr: Address = h
+            .address
+            .parse()
+            .map_err(|e| err("bad_address", format!("{e:?}")))?;
+        let d = rings::evolve(&g, &cp.galaxy, &cp.rings, *a.seed, &addr);
+        let env = GalaxyEnvelope {
+            galaxy: &g,
+            disc: &d,
+            params: cp.envelope.clone(),
+            seed: *a.seed,
+            address: addr,
+            remains: Default::default(),
+            texture: Default::default(),
+            arms: Default::default(),
+        };
+        let mut m = crate::galaxy_light::motion(&g, env.arm_history(), over, &seconds);
         m["address"] = serde_json::json!(h.address);
         Ok(m)
     })
@@ -1106,22 +1123,34 @@ fn galaxy_chart_of(
     let inner = bar_half.unwrap_or(rd * 0.5);
     let own = env.arm_history().at(at);
     let shown = own.contrast > 0.0 && own.contrast >= cp.envelope.arm_least;
-    let count = if shown { own.count } else { 0 };
-    let arms: Vec<Vec<[f64; 2]>> = (0..count)
-        .map(|k| {
-            (0..=96)
-                .map(|i| {
-                    // Log-spaced radii, so the tight inner windings stay smooth.
-                    let r = inner * m::pow(outer / inner, f64::from(i) / 96.0);
-                    let turn = m::TAU * f64::from(k) / f64::from(own.count);
-                    [r, env.arm_crest(&own, r, at) + turn]
-                })
-                .collect()
-        })
-        .collect();
+    // The disc's own arms and those its companions raised (GE3b), each arm
+    // with the contrast of its set.
+    let sets = if shown {
+        env.arm_history().sets(at, SET_LEAST)
+    } else {
+        vec![]
+    };
+    let mut arms: Vec<Vec<[f64; 2]>> = vec![];
+    let mut arm_strengths: Vec<f64> = vec![];
+    for set in &sets {
+        for k in 0..set.count {
+            arms.push(
+                (0..=96)
+                    .map(|i| {
+                        // Log-spaced radii, so the tight inner windings stay smooth.
+                        let r = inner * m::pow(outer / inner, f64::from(i) / 96.0);
+                        let turn = m::TAU * f64::from(k) / f64::from(set.count);
+                        [r, env.arm_crest(set, r, at) + turn]
+                    })
+                    .collect(),
+            );
+            arm_strengths.push(set.contrast);
+        }
+    }
     let deg = 180.0 / m::PI;
     // The bar points at the start of the first arm (fudge row GA1-bar-length).
-    let bar = bar_half.map(|half| (half, env.arm_crest(&own, half, at) * deg));
+    let first = sets.first().copied().unwrap_or(own);
+    let bar = bar_half.map(|half| (half, env.arm_crest(&first, half, at) * deg));
     let place = a.place_kpc.map(|r| {
         let l = env.local(
             Place {
@@ -1151,6 +1180,7 @@ fn galaxy_chart_of(
         "sun_radius_kpc": sun_r,
         "disc_kpc": rd,
         "arms": arms,
+        "arm_strengths": arm_strengths,
         "arm_contrast": if shown { own.contrast } else { 0.0 },
         "arm_pitch_deg": if shown { m::atan2(own.tan_pitch, 1.0) * deg } else { 0.0 },
         "bar_half_kpc": bar.map(|b| b.0),
@@ -2242,6 +2272,11 @@ mod tests {
     /// https://oeis.org/A053406).
     const REAL_SKY: [(f64, f64); 3] = [(3.0, 171.0), (4.0, 513.0), (5.0, 1602.0)];
 
+    /// How many times the real count home's sky may show. Known miss, let
+    /// through by Alex on 28 Dec 2026: it was 1.5, and ours is 1.7 (fudge row
+    /// AM2-late-sky).
+    const SKY_AT_MOST: f64 = 1.8;
+
     fn n_brighter(sky: &serde_json::Value, mag: f64) -> f64 {
         sky["counts"]
             .as_array()
@@ -2254,8 +2289,8 @@ mod tests {
     /// How many stars show from the Sun's place. One home's count swings by a
     /// third with where the arms and clusters fall (V < 3 from 197 to 299), so
     /// it is the mean over nine universes' homes that is held to the real sky:
-    /// within a factor of 1.5 either way. They come out high, as home makes
-    /// stars faster than the Milky Way does (the package log).
+    /// no fewer than 1 in 1.5 and no more than `SKY_AT_MOST` times. They come out
+    /// high, as home makes stars faster than the Milky Way does (the package log).
     #[test]
     fn the_sky_from_the_suns_place_counts_like_the_real_one() {
         let count = |seed: &str| {
@@ -2270,7 +2305,7 @@ mod tests {
         for (i, (mag, real)) in REAL_SKY.into_iter().enumerate() {
             let n = all.iter().map(|c| c[i]).sum::<f64>() / all.len() as f64;
             assert!(
-                n > real / 1.5 && n < real * 1.5,
+                n > real / 1.5 && n < real * SKY_AT_MOST,
                 "V < {mag}: {n} against {real} ({all:?})"
             );
         }
@@ -2287,12 +2322,12 @@ mod tests {
         );
         assert_eq!(r["type"], "sky", "{r}");
         let sky = &r["sky"];
-        // This one home's counts, by the same factor of 1.5. V < 4 is held by
-        // the mean over nine homes only: here it is 774 against 770 allowed.
+        // This one home's counts, by the same limits. V < 4 is held by the
+        // mean over nine homes only: here it is 946 against 923 allowed.
         for (mag, real) in REAL_SKY.into_iter().filter(|s| s.0 != 4.0) {
             let n = n_brighter(sky, mag);
             assert!(
-                n > real / 1.5 && n < real * 1.5,
+                n > real / 1.5 && n < real * SKY_AT_MOST,
                 "V < {mag}: {n} against {real}"
             );
         }

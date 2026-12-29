@@ -64,7 +64,7 @@ export const STRUCTURES: readonly Structure[] = [
   { name: "hard ice", tile: { per: "crack", count: 3, fallback_m: 2 }, relief: 0.02, surge: 0.3, surge_width: 0.05, dusty: 0.1, gloss: 0.5, rough_deg: 5 },
   { name: "firn and snow", tile: { per: "ripple", count: 3, fallback_m: 1.5 }, relief: 0.05, surge: 0.4, surge_width: 0.04, dusty: 0.3, gloss: 0.15, rough_deg: 10 },
   { name: "salt crust", tile: { per: "fixed", m: 0.8 }, relief: 0.04, surge: 0.5, surge_width: 0.06, dusty: 0.3, gloss: 0.1, rough_deg: 15 },
-  { name: "pitted regolith", tile: { per: "fixed", m: 0.7 }, relief: 0.05, surge: 1.8, surge_width: 0.05, dusty: 1, gloss: 0, rough_deg: 20 },
+  { name: "pitted regolith", tile: { per: "fixed", m: 0.7 }, relief: 0.035, surge: 1.8, surge_width: 0.05, dusty: 1, gloss: 0, rough_deg: 20 },
   { name: "crust", tile: { per: "fixed", m: 0.5 }, relief: 0.06, surge: 0.6, surge_width: 0.06, dusty: 0.4, gloss: 0.2, rough_deg: 15 },
   { name: "soil and litter", tile: { per: "fixed", m: 0.6 }, relief: 0.05, surge: 0.5, surge_width: 0.08, dusty: 0.3, gloss: 0, rough_deg: 15 },
   { name: "living mat", tile: { per: "fixed", m: 0.5 }, relief: 0.05, surge: 0.3, surge_width: 0.1, dusty: 0.1, gloss: 0.05, rough_deg: 10 },
@@ -177,6 +177,56 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/**
+ * Loose stones of many sizes on finer ground: at each size a keyed cell holds a stone or none, each twice as many as the
+ * size above it is wide (Golombek and Rapp 1997: few large, many small), so a patch of them has no even spacing. Heights
+ * in widths of the square; `flat` 0 for worn round stones, 1 for broken ones with a flat, tilted top and straight sides.
+ */
+const STONE_SIZES = [
+  { cells: 5, held: 0.2 },
+  { cells: 9, held: 0.3 },
+  { cells: 16, held: 0.42 },
+  { cells: 28, held: 0.55 },
+] as const;
+function stones(seed: number, x: number, y: number, flat: number): number {
+  let top = 0;
+  for (const [n, { cells: p, held }] of STONE_SIZES.entries()) {
+    const i = Math.floor(x * p);
+    const j = Math.floor(y * p);
+    for (let dj = -1; dj <= 1; dj++)
+      for (let di = -1; di <= 1; di++) {
+        const h = hash2(seed + n * 131, wrap(i + di, p), wrap(j + dj, p));
+        if (unit24(mix32(h ^ 3)) >= held) continue;
+        // Up to half a cell across from its middle, up to 1.5 times longer than wide, turned any way.
+        const r = 0.28 + 0.24 * unit24(mix32(h ^ 4));
+        const long = 1 + 0.5 * unit24(mix32(h ^ 5));
+        const turn = Math.PI * unit24(mix32(h ^ 6));
+        const dx = x * p - (i + di + 0.2 + 0.6 * unit24(h));
+        const dy = y * p - (j + dj + 0.2 + 0.6 * unit24(mix32(h ^ 0x5bd1e995)));
+        const u = (dx * Math.cos(turn) + dy * Math.sin(turn)) / (r * Math.sqrt(long));
+        const v = ((dy * Math.cos(turn) - dx * Math.sin(turn)) * Math.sqrt(long)) / r;
+        // Round, or a broken block's five sides.
+        let far = Math.hypot(u, v);
+        if (far > 1.5) continue;
+        if (flat > 0) {
+          far = 0;
+          for (let k = 0; k < 5; k++) {
+            const a = (2 * Math.PI * (k + 0.6 * unit24(mix32(h ^ (16 + k))))) / 5;
+            far = Math.max(far, (u * Math.cos(a) + v * Math.sin(a)) / (0.7 + 0.3 * unit24(mix32(h ^ (32 + k)))));
+          }
+        }
+        if (far >= 1) continue;
+        const round = Math.sqrt(1 - far * far);
+        const block = Math.min(1, (1 - far) * 5) * (0.75 + 0.25 * (u * (2 * unit24(mix32(h ^ 7)) - 1) + v * (2 * unit24(mix32(h ^ 8)) - 1)));
+        top = Math.max(top, ((round * (1 - flat) + block * flat) * r * 0.8) / p);
+      }
+  }
+  return top;
+}
+
+/** A new small crater's depth over its width (Pike 1977, simple craters). */
+const PIT_NEW = 0.2;
+
 /** One structure's raw height at (x, y) in the unit square (any range; ranked afterwards). */
 export function structureHeight(kind: number, x: number, y: number): number {
   const s = 0x3c6ef372 + kind * 7919;
@@ -190,16 +240,10 @@ export function structureHeight(kind: number, x: number, y: number): number {
       return ripple + 0.08 * fbm(s + 9, x, y, 32, 2);
     }
     case "gravel lag": {
-      const c = cells(s, x, y, 14);
-      return Math.sqrt(clamp01(1 - c.f1 * 1.5)) * (0.7 + 0.3 * unit24(c.id)) + 0.06 * fbm(s + 3, x, y, 64, 2);
+      return stones(s, x, y, 0) + 0.012 * fbm(s + 3, x, y, 12, 5);
     }
     case "angular rubble": {
-      // Each clast a tilted plane, with gaps between.
-      const c = cells(s, x, y, 9);
-      const gx = 2 * unit24(mix32(c.id ^ 1)) - 1;
-      const gy = 2 * unit24(mix32(c.id ^ 2)) - 1;
-      const plane = 0.6 + 0.25 * unit24(c.id) + 0.25 * (gx * c.dx + gy * c.dy);
-      return plane * smooth(0, 0.12, c.f2 - c.f1) + 0.05 * fbm(s + 5, x, y, 32, 3);
+      return stones(s, x, y, 1) + 0.016 * fbm(s + 5, x, y, 12, 5);
     }
     case "blocky lava": {
       const c = cells(s, x, y, 5);
@@ -239,10 +283,21 @@ export function structureHeight(kind: number, x: number, y: number): number {
       return 1 - smooth(0, 0.08, c.f2 - c.f1) + 0.15 * fbm(s + 3, x, y, 16, 3);
     }
     case "pitted regolith": {
-      const c = cells(s, x, y, 10);
-      const r = 0.25 + 0.35 * unit24(mix32(c.id ^ 3));
-      const pit = unit24(c.id) < 0.45 ? (c.f1 < r ? -(1 - (c.f1 / r) ** 2) + 0.15 : 0.15 * smooth(r * 1.6, r, c.f1)) : 0;
-      return 0.3 * fbm(s + 4, x, y, 16, 4) + 0.6 * pit;
+      // Small craters of many sizes, more the smaller, over fine clods. Each is as deep for its width as the Moon's small
+      // ones are: a fifth when new (Pike 1977), worn down to a few hundredths; its rim stands a fifth of its depth.
+      // Heights are shares of the picture's width, so `relief` is their true range. (One size of pit, half as deep as
+      // wide or more, stood black at every sun under 40 degrees: a sieve, 27 Dec 2026.)
+      let h = 0.03 * fbm(s + 4, x, y, 16, 4);
+      for (const [q, n, share] of [[0, 3, 0.5], [1, 7, 0.45], [2, 16, 0.4]] as const) {
+        const c = cells(s + 7 * q, x, y, n);
+        if (unit24(c.id) > share) continue;
+        const r = 0.2 + 0.22 * unit24(mix32(c.id ^ 3));
+        const deep = PIT_NEW * (0.15 + 0.85 * unit24(mix32(c.id ^ 5)) ** 2) * ((2 * r) / n);
+        const t = c.f1 / r;
+        const rim = 0.2 * deep;
+        h += (t < 1 ? rim - (deep + rim) * (1 - t * t) : rim * (1 - smooth(1, 1.7, t))) * smooth(0, 0.3, c.f2 - c.f1);
+      }
+      return h;
     }
     case "crust": {
       const c = cells(s, x, y, 9);

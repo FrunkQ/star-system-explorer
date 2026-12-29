@@ -45,23 +45,8 @@ fn setup() -> Setup {
 
 fn grow(s: &Setup, edits: &[Edit]) -> (Galaxy, Disc) {
     let g = galaxy::evolve_with(&s.c, &s.cp.galaxy, &s.halo, edits);
-    let base = galaxy::evolve(&s.c, &s.cp.galaxy, &s.halo);
-    let clock = crate::rings::inflow_clock(&base, &s.cp.rings);
     let addr: Address = s.halo.address.parse().unwrap();
-    let d = crate::rings::evolve_clocked(
-        &g,
-        &s.cp.galaxy,
-        &s.cp.rings,
-        Seed::from_text("g6"),
-        &addr,
-        Some(clock),
-    );
-    if edits.is_empty() {
-        assert_eq!(
-            d,
-            crate::rings::evolve(&g, &s.cp.galaxy, &s.cp.rings, Seed::from_text("g6"), &addr)
-        );
-    }
+    let d = crate::rings::evolve(&g, &s.cp.galaxy, &s.cp.rings, Seed::from_text("g6"), &addr);
     (g, d)
 }
 
@@ -255,7 +240,7 @@ fn g6_event_rates_follow_the_rings() {
     let p = &s.cp.events;
     // The whole disc now: the nested draw's expected events per Gyr against the
     // rings' own present rates (section 6).
-    let (blo, bhi) = ev.tree_box();
+    let (blo, bhi) = ev.tree_box(13_650.0);
     let x = ev.tree_expected(blo, bhi, 13_650.0, 13_750.0);
     let (cc, ia) = (x[0] * 10.0, x[1] * 10.0);
     let (cc_rings, ia_rings) = (d.core_collapse_rate() * 1.0e9, d.ia_rate() * 1.0e9);
@@ -267,11 +252,11 @@ fn g6_event_rates_follow_the_rings() {
         ia_rings / 1.0e7
     );
     assert!(
-        (cc / cc_rings - 1.0).abs() < 0.25,
+        (cc / cc_rings - 1.0).abs() < 0.05,
         "core collapse {cc} against {cc_rings}"
     );
     assert!(
-        (ia / ia_rings - 1.0).abs() < 0.25,
+        (ia / ia_rings - 1.0).abs() < 0.05,
         "type Ia {ia} against {ia_rings}"
     );
 
@@ -677,7 +662,7 @@ fn tf2_a_map_and_a_site_read_the_same_supernovae() {
     let (g, d) = grow(&s, &[]);
     let e = env(&s, &g, &d);
     let ev = events(&s, &e, &[]);
-    let (blo, bhi) = ev.tree_box();
+    let (blo, bhi) = ev.tree_box(13_650.0);
     let span = |lo: [f64; 3], hi: [f64; 3], t0: f64, t1: f64| crate::event_tree::Span4 {
         lo: [lo[0], lo[1], lo[2], t0],
         hi: [hi[0], hi[1], hi[2], t1],

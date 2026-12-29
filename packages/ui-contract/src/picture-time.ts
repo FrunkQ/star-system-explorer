@@ -39,6 +39,9 @@ export function makePictureTime(page: () => number = pageNow): PictureTime & { f
   let shift = 0;
   let at: number | null = null;
   const waiting = new Set<FrameFn>();
+  // Asked of the screen and not given yet: a hold takes these over at once, so the first step runs them. Left to the
+  // screen, a slow page's frame came after `step(0)` and the next step then carried the time before the hold as well.
+  const asked = new Set<() => void>();
   const listeners = new Set<(t: PictureTime) => void>();
   const tell = () => {
     for (const l of [...listeners]) l(api);
@@ -48,6 +51,7 @@ export function makePictureTime(page: () => number = pageNow): PictureTime & { f
     held: () => at !== null,
     hold(at_ms) {
       at = at_ms ?? api.now();
+      for (const take of [...asked]) take();
       tell();
     },
     async step(ms) {
@@ -79,18 +83,21 @@ export function makePictureTime(page: () => number = pageNow): PictureTime & { f
         waiting.add(fn);
         return () => void waiting.delete(fn);
       }
-      let live = true;
-      const id = requestAnimationFrame(() => {
-        if (!live) return;
-        live = false;
-        // Held between asking and the frame: wait for the step instead.
-        if (at !== null) waiting.add(fn);
-        else fn(api.now());
-      });
-      return () => {
-        live = false;
-        waiting.delete(fn);
+      const drop = () => {
+        asked.delete(take);
         if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(id);
+      };
+      const take = () => {
+        drop();
+        waiting.add(fn);
+      };
+      const id = requestAnimationFrame(() => {
+        if (asked.delete(take)) fn(api.now());
+      });
+      asked.add(take);
+      return () => {
+        drop();
+        waiting.delete(fn);
       };
     },
   };

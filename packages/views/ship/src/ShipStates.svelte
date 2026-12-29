@@ -5,21 +5,26 @@
   masses, push and felt gravity are the kernel's `ship_sums` of each state. It suggests and warns, never refuses.
 -->
 <script lang="ts">
-  import { letsGo, sayNumber, spanWords, stateIdOf, stateName, type Part, type ShipState, type ShipStateSums } from "../../../ui-contract/src/index.ts";
+  import { letsGo, sayNumber, spanWords, stateIdOf, stateName, turns, spinSection, type Part, type ShipSection, type ShipSpin, type ShipState, type ShipStateSums } from "../../../ui-contract/src/index.ts";
+  import SpinRow from "./SpinRow.svelte";
 
   type Row = { key: string; part: Part | null; name: string; on?: string };
   let {
     states,
+    hits = [],
     rows,
     sums,
     shown,
     selected,
     picked,
+    axisOf,
     onshow,
     onchange,
     onselect,
   }: {
     states: readonly ShipState[];
+    /** What would hit what in the state shown, in words. */
+    hits?: readonly { words: string }[];
     /** The build's parts, in the build tree's order, named apart. */
     rows: readonly Row[];
     /** The kernel's figures for each state. */
@@ -29,6 +34,8 @@
     /** The part picked in the picture, and the copies that move with it. */
     selected: string | null;
     picked: readonly string[];
+    /** The way these parts turn about when told no other. */
+    axisOf: (keys: readonly string[]) => [number, number, number];
     onshow: (id: string | null) => void;
     /** The states as edited. `fresh` starts a new step for Undo (left out while a value is being dragged or typed). */
     onchange: (s: ShipState[], fresh: boolean) => void;
@@ -87,16 +94,34 @@
       fresh,
     );
   }
-  function spin(id: string, rpm: number, fresh: boolean) {
+  function spin(id: string, spin: ShipSpin, fresh: boolean) {
+    put(id, ({ spin: _, ...own }) => (turns(spin) || spin.felt_g !== undefined ? { ...own, spin } : own), fresh);
+  }
+  /** The sections as changed; an empty list is left out of the state. */
+  function sections(id: string, f: (all: ShipSection[]) => ShipSection[], fresh = true) {
     put(
       id,
-      (x) => {
-        const { spin: was, ...own } = x;
-        return rpm > 0 ? { ...own, spin: { ...was, rpm } } : own;
+      ({ sections: was, ...own }) => {
+        const all = f([...(was ?? [])]).filter((x) => x.parts.length);
+        return all.length ? { ...own, sections: all } : own;
       },
       fresh,
     );
   }
+  const at = (i: number, f: (x: ShipSection) => ShipSection) => (all: ShipSection[]) => all.map((x, n) => (n === i ? f(x) : x));
+  /** The other way round: the same line, pointed the other way. */
+  const other = (x: ShipSection): ShipSection => ({ ...x, spin: { ...x.spin, axis: (x.spin.axis ?? axisOf(x.parts)).map((v) => -v + 0) as [number, number, number] } });
+  /** Its parts by name, copies counted. */
+  const partsWords = (keys: readonly string[]) => {
+    const by = new Map<string, number>();
+    for (const k of keys) {
+      const n = rows.find((r) => r.key === k)?.part?.name ?? nameOf(k);
+      by.set(n, (by.get(n) ?? 0) + 1);
+    }
+    return [...by].map(([n, c]) => (c > 1 ? `${n} ×${c}` : n)).join(", ");
+  };
+  const saidOf = (x: ShipSection) => said?.sections?.find((y) => y.parts.join() === x.parts.join()) ?? null;
+  const pickedIn = $derived(pick ? (now?.sections?.findIndex((x) => x.parts.includes(pick.key)) ?? -1) : -1);
   const num = (e: Event) => Math.max(0, Number((e.currentTarget as HTMLInputElement).value) || 0);
   const mountWords = (m: NonNullable<ShipState["mounts"]>[string]) => (m === "released" ? "let go" : typeof m === "object" ? `let out ${sayNumber(m.let_out_m, 3)} m` : "joined");
   const poseWords = (p: string) => p.replace(/[-_]+/g, " ");
@@ -114,7 +139,6 @@
     const all = new Set(keys.map((k) => now?.poses?.[k] ?? ""));
     return all.size === 1 ? [...all][0]! : "mixed";
   };
-  const deck = $derived(said?.spin?.decks.length ? said.spin.decks : []);
 </script>
 
 <div class="sect" data-states={states.length}>
@@ -135,6 +159,8 @@
     <input id="st-name" class="inp" value={s.name ?? ""} placeholder={stateName({ id: s.id })} maxlength="60" onfocus={() => onchange([...states], true)} oninput={(e) => put(s.id, (x) => ({ ...x, name: e.currentTarget.value }), false)} data-state-name />
     {#if said}<p class="note" data-state-figures>{sayNumber(said.wet_t, 3)} t full, {sayNumber(said.dry_t, 3)} t empty{said.accel_g > 0 ? ` · pushes at ${sayNumber(said.accel_g, 2)} g` : ""}</p>{/if}
   </div>
+
+  {#if hits.length}<div class="sect" data-state-hits>{#each [...new Set(hits.map((h) => h.words))] as said (said)}<p class="note warn" data-hit>{said}</p>{/each}</div>{/if}
 
   <div class="sect" data-state-mounts>
     <span class="lbl">Let go or let out</span>
@@ -174,14 +200,28 @@
     </div>
   {/if}
 
-  <div class="sect" data-state-spin>
-    <span class="lbl">Spin</span>
-    <div class="row"><label for="st-rpm">Turns a minute</label><input id="st-rpm" type="number" class="inp num" min="0" step="any" value={s.spin?.rpm ?? 0} onfocus={() => onchange([...states], true)} oninput={(e) => spin(s.id, num(e), false)} data-rpm /></div>
-    {#if s.spin && said?.spin}
-      {#each deck.slice(0, 4) as d (d.part)}<p class="note" data-felt={d.felt_g}>{d.name}: {sayNumber(d.felt_g, 2)} g, {sayNumber(d.radius_m, 2)} m from the centre</p>{/each}
-      {#if !deck.length && said.spin.why}<p class="note">Felt weight: {said.spin.why}.</p>{/if}
-      {#if said.spin.comfortable === false}<p class="note warn">Faster than most people get used to ({sayNumber(said.spin.comfort_rpm ?? 0, 2)} turns a minute).</p>{/if}
+  <div class="sect" data-state-sections>
+    <span class="lbl">Spinning sections</span>
+    {#each s.sections ?? [] as x, i (i)}
+      <div class="part" data-section={x.parts.join(" ")}>
+        <div class="line"><button type="button" class="link" onclick={() => onselect(x.parts[0]!)}>{partsWords(x.parts)}</button><button type="button" class="chip" onclick={() => sections(s.id, at(i, other))} data-other-way>Turn the other way</button><button type="button" class="x" aria-label="Stop {partsWords(x.parts)} turning" onclick={() => sections(s.id, (all) => all.filter((_, n) => n !== i))} data-section-remove>×</button></div>
+        <SpinRow id="s{i}" spin={x.spin} said={saidOf(x)} onfocus={() => onchange([...states], true)} onset={(spin, fresh) => sections(s.id, at(i, (y) => ({ ...y, spin })), fresh)} />
+      </div>
+    {/each}
+    {#if pick && pickedIn < 0}
+      <button type="button" class="btn small" onclick={() => put(s.id, (x) => spinSection(x, picked))} data-spin-section>Spin {partsWords(picked)}</button>
+      {#each s.sections ?? [] as x, i (i)}<button type="button" class="btn small" onclick={() => sections(s.id, at(i, (y) => ({ ...y, parts: [...y.parts, ...picked] })))} data-spin-with={i}>Turn {partsWords(picked)} with {partsWords(x.parts)}</button>{/each}
+    {:else if !pick}
+      <p class="note">Press a ring, a drum or an arm of the ship to spin it while the rest stays still.</p>
     {/if}
+    {#if s.sections?.length && said?.turning_left !== null && said?.turning_left !== undefined}
+      <p class="note" data-turning-left={said.turning_left}>{said.turning_left < 0.01 ? "They turn against each other and cancel, so the ship stays still as they start." : `As they start, the ship is pushed round the other way unless something holds it${said.turning_left < 0.99 ? `: ${sayNumber(100 * said.turning_left, 2)}% of the turning is not cancelled` : ". A second section turning the other way would cancel it"}.`}</p>
+    {/if}
+  </div>
+
+  <div class="sect" data-state-spin>
+    <span class="lbl">The whole ship turning</span>
+    <SpinRow id="all" spin={s.spin ?? null} said={said?.spin ?? null} onfocus={() => onchange([...states], true)} onset={(x, fresh) => spin(s.id, x, fresh)} />
   </div>
 
   {#if states.length > 1}
@@ -219,6 +259,7 @@
   .unit { color: var(--b-muted); font-size: 12px; }
   .change .unit { min-width: 1em; }
   .line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: baseline; font-size: 12.5px; }
+  .part { display: grid; gap: 6px; padding-bottom: 8px; border-bottom: 1px dashed var(--b-line); }
   .link { background: none; border: 0; padding: 0; text-align: left; color: var(--b-accent-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .x { background: none; border: 0; color: var(--b-muted); padding: 0 4px; }
   .seg { display: inline-flex; border: 1px solid var(--b-line); border-radius: 7px; overflow: hidden; justify-self: start; }

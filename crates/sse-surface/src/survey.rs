@@ -17,7 +17,7 @@ use crate::wear::{wear_world, WaterHistory};
 use crate::{envelope, Body, SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::Seed;
-use sse_core::math as m;
+use sse_core::{math as m, sphere};
 
 pub const SURVEY_VERSION: &str = "surface-survey-v1";
 
@@ -125,15 +125,13 @@ pub struct Survey {
     pub settings: SurfaceSettings,
 }
 
-/// The day length the climate reads: given, else a locked world's orbital period.
+/// The day length the climate reads: given, else a locked world's orbital
+/// period, by its own masses ([`crate::starlight::orbit_days`]).
 pub fn day_hours(env: &SurfaceEnvelope, body: &Body, given: Option<f64>) -> Option<f64> {
     // A regime reads the length of the day, not its sense.
     given.or(body.spin_hours.map(f64::abs)).or_else(|| {
-        let o = body.orbit.as_ref()?;
-        env.locked.then(|| {
-            let years = m::sqrt(o.a_au * o.a_au * o.a_au / o.host_msun.max(1e-12));
-            years * 8766.0
-        })
+        let (days, _) = crate::starlight::orbit_days(body).filter(|_| env.locked)?;
+        Some(days * 24.0)
     })
 }
 
@@ -197,6 +195,27 @@ pub fn survey_world(
     ground(s, Level::Survey, body, seed, epoch_gyr, opts)
 }
 
+/// The climate zones and extremes of a surveyed world under another climate
+/// of its own (TP11), `sea` whether any of its sea is left: read off the same
+/// ground, where a sea's dry floor is land like any other. None where it has
+/// none today (a giant).
+pub fn climate_map_under(
+    sv: &Survey,
+    climate: &WorldClimate,
+    sea: bool,
+) -> Option<crate::climate_map::ClimateMap> {
+    let now = sv.climate_map.as_ref()?;
+    let mut heights = sv.atlas.heights(1);
+    Some(crate::climate_map::climate_map_over(
+        &sv.settings.climate,
+        climate,
+        &crate::plates::Grid::new(now.n),
+        sv.envelope.reference_radius_m.max(1.0),
+        sea && now.code.contains(&0),
+        |d| heights.at(d),
+    ))
+}
+
 /// The Orbit detail level of `body` (S16): the one atlas every screen reads.
 pub fn orbit_world(
     s: &SurfaceSettings,
@@ -229,15 +248,17 @@ pub fn register_of(
     );
     // L7: on a real world the features the measured map holds take their IAU names; only generated features
     // smaller than the map resolves keep invented ones. The kernel loads the names before it asks.
-    let reg = match (reg, sv.atlas.measured(), sv.atlas.resolved_km()) {
-        (Ok(mut reg), Some(mw), Some(resolved)) => match crate::measured::names(&mw.world) {
+    let reg = match (reg, sv.atlas.measured()) {
+        (Ok(mut reg), Some(mw)) => match crate::measured::names(&mw.world) {
             Ok(real) => {
-                reg.adopt_real_names(&sv.envelope.address, &real, |f| f.extent_km < resolved);
+                reg.adopt_real_names(&sv.envelope.address, &real, |f| {
+                    sv.atlas.fills_near(f.extent_km, f.lat_deg, f.lon_deg)
+                });
                 Ok(reg)
             }
             Err(n) => Err(n.to_string()),
         },
-        (r, _, _) => r,
+        (r, _) => r,
     };
     // The climate's extremes are places of the register like any feature
     // (named, renamed and pointed at the same way); a real world keeps them,
@@ -292,22 +313,28 @@ fn chain(
     // The plate run, kept on its own (stage `surface.plates`): the weather's
     // land and coasts read the same run without the rest of the chain.
     let h = crate::kept::plates(&s.plates, &e, seed, epoch_gyr);
-    let h: &crate::plates::PlateHistory = &h;
     let water = WaterHistory::steady(body.oceans, body.pressure_bar, epoch_gyr);
     // The one climate (W7a): wear's rain and cover's temperature read it.
     // W7c part 2a: land and coasts by latitude from the Orbit-level height
     // map, so each band's land and sea are the map's own at every level.
-    let orbit_level = crate::detail::orbit_settings(s).plates == s.plates;
+    let orbit = crate::detail::orbit_settings(s).plates;
+    let orbit_run = || {
+        if orbit == s.plates {
+            h.clone()
+        } else {
+            crate::kept::plates(&orbit, &e, seed, epoch_gyr)
+        }
+    };
     let x = crate::climate::land_extra(
         s,
         &e,
         seed,
-        epoch_gyr,
         water.oceans,
         &opts.extra(opts.rotation_hours),
-        orbit_level.then_some(h),
+        &orbit_run,
         measured.as_deref(),
     );
+    let h: &crate::plates::PlateHistory = &h;
     let climate = wet_climate(
         s,
         body,
@@ -341,7 +368,7 @@ fn chain(
     };
     let (feat, field) = impacts(s, &e, seed, &ii, epoch_gyr)?;
     let tubes = {
-        let rain = |v: [f64; 3]| climate.precip_m_yr(m::asin(v[2].clamp(-1.0, 1.0)));
+        let rain = |v: [f64; 3]| climate.precip_m_yr(sphere::latitude(v));
         let wet = if body.oceans > 0.0 {
             (water.wet_from_gyr * 1000.0, water.wet_until_gyr * 1000.0)
         } else {
@@ -362,8 +389,9 @@ fn chain(
                 rain_m_yr: &rain,
                 wet_myr: wet,
                 plumes: plume_volcanoes(h, &w, e.reference_radius_m),
-                shield_slope_deg: m::atan(1.0 / s.impacts.volcanism.shield_aspect.max(1e-3))
-                    .to_degrees(),
+                shield_slope_deg: sphere::slope_deg(
+                    1.0 / s.impacts.volcanism.shield_aspect.max(1e-3),
+                ),
             },
         )
     };
@@ -424,13 +452,13 @@ fn chain(
         .with_landforms(s, e.gravity_m_s2);
     // L7: on a real world the zones and extremes read the measured land and heights, not the generated plate run.
     let climate_map = match atlas.measured() {
-        Some(mw) => crate::climate_map::climate_map_measured(
+        Some(mw) => crate::climate_map::climate_map_over(
             &s.climate,
             &climate,
             &crate::plates::Grid::new(w.climate_map.n),
             e.reference_radius_m.max(1.0),
             w.climate_map.code.contains(&0),
-            mw,
+            |d| mw.height(d, 1),
         ),
         None => w.climate_map.clone(),
     };
@@ -455,6 +483,7 @@ fn chain(
 /// erupted through in the last 10 Myr that are above the sea now, grouped
 /// by plume (S2). Older plume tracks have drifted off and sunk as
 /// seamounts, whose lava erupted under water (pillows, not tubes).
+// plumbing: gathers the cells one plume erupted through into a disc.
 fn plume_volcanoes(
     h: &crate::plates::PlateHistory,
     w: &crate::wear::Wear,

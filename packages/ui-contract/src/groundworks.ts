@@ -4,7 +4,9 @@
 import type { AppliedEdit, Workspace } from "./view.ts";
 import type { IntentResult, ViewSession } from "./session.ts";
 import type { Json } from "./json.ts";
-import { sayNumber } from "./figures.ts";
+import type { PointOfInterest } from "./points-of-interest.ts";
+import { say, sayNumber } from "./figures.ts";
+import type { LandingScar } from "./landing.ts";
 import { YEAR_S } from "./intent.ts";
 
 /** A groundwork's shape, as the kernel words it. */
@@ -21,6 +23,17 @@ export interface GroundShape {
   only?: "dig" | "fill";
   /** It is a dam: a wall that holds a lake back, the water kept this far below the wall's top, m. */
   freeboard_m?: number;
+  /** Each point is its own round spot and nothing joins them (the dents a lander's feet leave); only with `by_m`. */
+  spots?: boolean;
+  /** Swept by a jet, not dug over: loose stones up to `stone_m` wide are gone within `out_m` of the middle, and narrower ones
+   * beyond it as the square of the distance; wider ones stay. The
+   * ground's old skin is gone out to `bared_m`: it shows in another tone there. */
+  sweeps?: { stone_m: number; out_m: number; bared_m: number };
+  /** It is a hollow under the ground, this high from floor to roof, m; its `to_m` is its floor. `open`: a shaft, up to the sky. */
+  under?: { high_m: number; open?: boolean };
+  /** A vehicle's tracks: the change is a pair of ruts this far apart, middle to middle, one each side of the line, m.
+   * `half_width_m` and `side_m` are one rut's. */
+  ruts_m?: number;
 }
 
 /** The lake behind a dam (kernel `read_dams`): never kept, always worked out from the ground. */
@@ -125,6 +138,8 @@ export interface Groundwork {
   made_by?: string;
   /** What kind of thing it is, in words: "mine pit", "spoil tip", "dam". */
   kind?: string;
+  /** The address of the thing it was made for (a mine, a base): who does not know of that is not told of the work. Players are never sent this. */
+  made_for?: string | null;
   /** The game master passes it off as a natural feature under this name ("" for none). Players are never sent this. */
   natural?: string;
   /** Known to be somebody's work; false only in what a player is told of one passed off as natural. */
@@ -142,6 +157,8 @@ export interface GroundworkDraft {
   made_by?: string;
   /** What kind of thing it is, in words: "mine pit", "spoil tip", "dam". */
   kind?: string;
+  /** The address of the thing it is made for: players know of the work when they know of that. Left out, a change keeps the one it had; null: for no thing. */
+  made_for?: string | null;
   natural?: string;
   reason?: string;
   withdraw?: boolean;
@@ -305,6 +322,79 @@ export function floodSays(dam: Dam, water: DamWater, places: readonly string[]):
   return [head, ...at];
 }
 
+/** The levelled ground people built on, whose fate in a flood is told. */
+export const floodPlaces = (works: readonly Groundwork[]): Groundwork[] => works.filter((k) => k.name && k.shape.line.length === 1 && "to_m" in k.shape.change && !k.shape.under);
+
+/**
+ * The dams of `works` (one list, by its works' ids) as someone told only `told` of them has them: by the ids they were
+ * given, with a flood saying what it does to the places they know of. A work is the same one when it has the same shape.
+ */
+export function toldDams(works: readonly Groundwork[], told: readonly Groundwork[], dams: Readonly<Record<string, Dam>>): Record<string, Dam> {
+  const shape = (g: Groundwork) => JSON.stringify(g.shape);
+  const places = floodPlaces(works).map(shape);
+  const theirs = floodPlaces(told).map((g) => places.indexOf(shape(g)));
+  return Object.fromEntries(
+    told.flatMap((t) => {
+      const of = works.find((g) => dams[g.id] && shape(g) === shape(t));
+      if (!of) return [];
+      const d = dams[of.id]!;
+      const down = <F extends Flood>(f: F): F => ({ ...f, places: theirs.map((i) => f.places[i] ?? null) });
+      return [[t.id, d.flood ? { ...d, flood: { ...d.flood, ...(d.flood.spill ? { spill: down(d.flood.spill) } : {}), ...(d.flood.breaks ? { breaks: down(d.flood.breaks) } : {}) } } : d]];
+    }),
+  );
+}
+
+/** Something placed on a world's ground that work may be done for. */
+export interface StandsThere {
+  /** Its address. */
+  id: string;
+  lat_deg: number;
+  lon_deg: number;
+  /** Players do not know of it. */
+  gm_only?: boolean;
+}
+
+/** How near a thing only the game master knows of new work is taken to be for it, m from the work's edge. */
+export const DUG_FOR_M = 200;
+
+/**
+ * The thing new ground work is taken to be for, by its address: what the work it digs into was made for (a cave widened, a
+ * pit dug deeper), else the nearest thing standing close by that players do not know of, so digging there gives nothing
+ * away. Undefined: for no thing, and players see it. Only a first answer: the game master can say otherwise.
+ */
+export function dugFor(shape: GroundShape, radius_m: number, works: readonly Pick<Groundwork, "shape" | "kind" | "made_for">[], things: readonly StandsThere[]): string | undefined {
+  const [la, lo] = shape.line[0]!;
+  const k = (radius_m * Math.PI) / 180;
+  const flat = (line: readonly (readonly [number, number])[]) => line.map(([a, b]): [number, number] => [(((b - lo + 540) % 360) - 180) * k * Math.cos((la * Math.PI) / 180), (a - la) * k]);
+  const reach = (g: GroundShape) => g.half_width_m + g.side_m;
+  const here = flat(shape.line);
+  const met = works.filter((w) => w.made_for && w.kind !== LANDING_MARK && apart(here, flat(w.shape.line)) <= reach(shape) + reach(w.shape));
+  if (met.length) return met[met.length - 1]!.made_for!;
+  const near = things.filter((t) => t.gm_only).map((t) => ({ id: t.id, m: apart(here, flat([[t.lat_deg, t.lon_deg]])) - reach(shape) })).sort((a, b) => a.m - b.m)[0];
+  return near && near.m <= DUG_FOR_M ? near.id : undefined;
+}
+
+type Flat = readonly (readonly [number, number])[];
+
+/** How far apart two lines run at their nearest, 0 where they cross. */
+function apart(a: Flat, b: Flat): number {
+  const legs = (l: Flat) => (l.length > 1 ? l.slice(1).map((q, i) => [l[i]!, q] as const) : [[l[0]!, l[0]!] as const]);
+  const side = (p: Flat[number], q: Flat[number], r: Flat[number]) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const off = (r: Flat[number], [p, q]: readonly [Flat[number], Flat[number]]) => {
+    const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
+    const l2 = dx * dx + dy * dy;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((r[0] - p[0]) * dx + (r[1] - p[1]) * dy) / l2)) : 0;
+    return Math.hypot(r[0] - p[0] - t * dx, r[1] - p[1] - t * dy);
+  };
+  let least = Infinity;
+  for (const u of legs(a))
+    for (const v of legs(b)) {
+      if (side(u[0], u[1], v[0]) * side(u[0], u[1], v[1]) < 0 && side(v[0], v[1], u[0]) * side(v[0], v[1], u[1]) < 0) return 0;
+      least = Math.min(least, off(u[0], v), off(u[1], v), off(v[0], u), off(v[1], u));
+    }
+  return least;
+}
+
 /** The id of a new groundwork: one after the last standing, since an id used before keeps its place in the order laid. */
 export function nextGroundworkId(standing: readonly { id: string }[]): string {
   const n = standing.map((g) => Number(/^ground-(\d+)$/.exec(g.id)?.[1] ?? 0));
@@ -344,8 +434,9 @@ export function spotSays(works: readonly Groundwork[], did: readonly { work: num
     const told = held.natural === undefined ? [] : [held.natural ? `Players are told it is a natural feature, ${held.natural}.` : "Players are told it is natural."];
     return { title: `Artificial: ${deep}`, lines: [`Held back by ${held.name || "a dam"}.`, ...told, surface], work: spot.lake.work };
   }
-  // Less than a hand's depth is the fade at a work's edge, not something anyone would see.
-  const here = did.filter((d) => Math.abs(d.by_m) >= 0.05 && works[d.work]);
+  // Less than a hand's depth is the fade at a work's edge, not something anyone would see; what a landing left is seen by its bare ground.
+  const slight = (g: Groundwork) => g.kind === LANDING_MARK || g.kind === WHEEL_TRACKS;
+  const here = did.filter((d) => works[d.work] && Math.abs(d.by_m) >= (slight(works[d.work]!) ? 0.005 : 0.05));
   if (!here.length) return { title: "Natural ground", lines: [height] };
   const last = here[here.length - 1]!.work;
   const known = here.filter((d) => works[d.work]!.artificial);
@@ -361,12 +452,17 @@ export function spotSays(works: readonly Groundwork[], did: readonly { work: num
     // A dam says it is one in the title.
     const kind = w.kind && !(dam && w === works[last]) ? w.kind : "";
     const who = [w.name && kind ? `${w.name} (${kind})` : w.name || kind.replace(/^./, (c) => c.toUpperCase()), w.made_by ? `${w.name || kind ? "made" : "Made"} by ${w.made_by}` : ""].filter(Boolean).join(", ");
-    if (who) lines.push(`${who}.`);
-    if (w.natural !== undefined) lines.push(w.natural ? `Players are told it is a natural feature, ${w.natural}.` : "Players are told it is natural.");
+    // The benches of one pit say what it is once.
+    if (who && !lines.includes(`${who}.`)) lines.push(`${who}.`);
+    if (w.natural !== undefined) {
+      const told = w.natural ? `Players are told it is a natural feature, ${w.natural}.` : "Players are told it is natural.";
+      if (!lines.includes(told)) lines.push(told);
+    }
   }
   // Only who knows of every work here can say what the ground was.
   lines.push(known.length === here.length ? `The ground here was ${up(spot.was_m)}; it is now ${spot.now_m < 0 !== spot.was_m < 0 ? up(spot.now_m) : `${metres(spot.now_m)} m`}.` : height);
   if (dam) return { title: `Artificial: a dam, ${metres(by)} m high here`, lines, work: last };
+  if (known.every((d) => works[d.work]!.kind === WHEEL_TRACKS)) return { title: `Wheel tracks, ${say(Math.abs(by), "length", undefined, { sig: 2 }).text} deep`, lines, work: last };
   return { title: Math.abs(by) < 0.05 ? "Artificial: worked over" : by < 0 ? `Artificial: dug out, ${metres(by)} m` : `Artificial: filled in, ${metres(by)} m`, lines, work: last };
 }
 
@@ -380,6 +476,7 @@ const draftOf = (g: Groundwork): GroundworkDraft => ({
   ...(g.name ? { name: g.name } : {}),
   ...(g.made_by ? { made_by: g.made_by } : {}),
   ...(g.kind ? { kind: g.kind } : {}),
+  ...(g.made_for ? { made_for: g.made_for } : {}),
   ...(g.natural !== undefined ? { natural: g.natural } : {}),
   ...(g.reason ? { reason: g.reason } : {}),
 });
@@ -398,14 +495,75 @@ export function groundworkBack(e: AppliedEdit, now_s: number): ReturnType<typeof
   return groundworkIntent(e.address, to!.shape ? to! : null, Math.max(now_s, to!.at_s ?? 0, from!.at_s ?? 0));
 }
 
-/** Make, change or take away a groundwork as one change with one Undo. `was` is the one that stands there now, if any. */
-export async function commitGroundwork(session: ViewSession, ws: Workspace, was: Groundwork | null, now: GroundworkDraft | null, at_s: number): Promise<IntentResult> {
-  const address = was?.groundwork ?? `${now!.world}/groundwork:${now!.id}`;
-  const r = await session.send(groundworkIntent(address, now, at_s));
-  if (r.status === "applied") {
-    // An Undo is never dated before what it takes back, wherever the clock has been moved to since.
-    const side = (d: GroundworkDraft | null): AppliedEdit["before"] => ({ value: (d ? { ...d, at_s } : { at_s }) as unknown as Json, display: d ? d.name || "ground worked" : "ground as it was" });
-    ws.noteApplied({ address, field: GROUNDWORK, before: side(was ? draftOf(was) : null), after: side(now), event_id: r.event_id });
+/** Works dug or heaped as one thing: the benches of a pit are rounds of one kind and name about one middle. */
+export function oneWork(a: Groundwork, b: Groundwork): boolean {
+  if (a === b) return true;
+  // One drive's tracks are laid in several lines at one moment.
+  if (a.kind === WHEEL_TRACKS && b.kind === WHEEL_TRACKS) return a.since_s !== undefined && a.since_s === b.since_s;
+  const [p, q] = [a.shape.line, b.shape.line];
+  // A landing's sweep, pit and dents: its feet stand round the middle of the others.
+  if (a.kind === LANDING_MARK && b.kind === LANDING_MARK) {
+    const [feet, dish] = a.shape.spots ? [a, b] : [b, a];
+    const [la, lo] = dish.shape.line[0]!;
+    if (feet.shape.spots && !dish.shape.spots) return [la, lo].every((v, k) => Math.min(...feet.shape.line.map((f) => f[k]!)) <= v && v <= Math.max(...feet.shape.line.map((f) => f[k]!)));
   }
+  return !!(a.name || a.kind) && a.name === b.name && a.kind === b.kind && p.length === 1 && q.length === 1 && p[0]![0] === q[0]![0] && p[0]![1] === q[0]![1];
+}
+
+/** What kind of thing the mark a landing leaves is (LB1). */
+export const LANDING_MARK = "landing mark";
+
+/** What kind of thing the ruts a drive leaves are (GV2b). */
+export const WHEEL_TRACKS = "wheel tracks";
+
+/** The mark a landing left, in words; "" where it left none. */
+export function scarSays(s: LandingScar): string {
+  const long = (m: number) => (m < 1 ? `${sayNumber(100 * m, 2)} cm` : say(m, "length", undefined, { sig: 2 }).text);
+  const did = [
+    s.swept && s.swept.depth_m >= 0.005 ? `swept the ground ${long(s.swept.depth_m)} deep, out to ${long(s.swept.radius_m)}` : s.swept ? `blew the dust away, out to ${long(s.dust_m)}` : "",
+    s.pit ? `dug a pit ${long(s.pit.depth_m)} deep and ${long(2 * s.pit.radius_m)} wide${s.to_rock ? ", down to the rock" : ""}` : "",
+  ].filter(Boolean);
+  const engines = did.length ? `The engines ${did.join(" and ")}.` : "";
+  return [engines, s.foot_m && s.foot_m >= 0.005 ? `The feet sank ${long(s.foot_m)}.` : ""].filter(Boolean).join(" ");
+}
+
+/** What people have made of the ground, for a map: one mark for each work known to be somebody's, by its name or what it is. Wheel tracks are for the ground, not the map. */
+export function madeGround(works: readonly Groundwork[]): PointOfInterest[] {
+  const seen: Groundwork[] = [];
+  for (const w of works) if (w.artificial && (w.name || w.kind) && w.kind !== WHEEL_TRACKS && !seen.some((s) => oneWork(s, w))) seen.push(w);
+  return seen.map((w) => {
+    const [lat_deg, lon_deg] = w.shape.line[w.shape.line.length >> 1]!;
+    return { id: w.groundwork, name: w.name || w.kind!.replace(/^./, (c) => c.toUpperCase()), kind: `${w.kind || "ground worked"}, artificial`, lat_deg, lon_deg, size_m: 2 * (w.shape.half_width_m + w.shape.side_m), notable: true, from: "place" };
+  });
+}
+
+/** Make, change or take away a groundwork as one change with one Undo. `was` is the one that stands there now, if any;
+ * `joined`: it is part of the deed noted just before it. */
+export async function commitGroundwork(session: ViewSession, ws: Pick<Workspace, "noteApplied">, was: Groundwork | null, now: GroundworkDraft | null, at_s: number, joined = false): Promise<IntentResult> {
+  const r = await session.send(groundworkIntent(addressOf(was, now), now, at_s));
+  if (r.status === "applied") noteWork(ws, was, now, at_s, r.event_id, joined);
   return r;
+}
+
+/**
+ * Make several new groundworks as one change with one Undo (the parts of a landing's mark). They are all sent before the
+ * first is answered, so what the screens read again after a change is read once, not once for each. Returns those made.
+ */
+export async function commitGroundworks(session: ViewSession, ws: Pick<Workspace, "noteApplied">, drafts: readonly GroundworkDraft[], at_s: number): Promise<GroundworkDraft[]> {
+  const got = await Promise.all(drafts.map((d) => session.send(groundworkIntent(addressOf(null, d), d, at_s))));
+  const made: GroundworkDraft[] = [];
+  got.forEach((r, i) => {
+    if (r.status !== "applied") return;
+    noteWork(ws, null, drafts[i]!, at_s, r.event_id, made.length > 0);
+    made.push(drafts[i]!);
+  });
+  return made;
+}
+
+const addressOf = (was: Groundwork | null, now: GroundworkDraft | null) => was?.groundwork ?? `${now!.world}/groundwork:${now!.id}`;
+
+function noteWork(ws: Pick<Workspace, "noteApplied">, was: Groundwork | null, now: GroundworkDraft | null, at_s: number, event_id: AppliedEdit["event_id"], joined: boolean) {
+  // An Undo is never dated before what it takes back, wherever the clock has been moved to since.
+  const side = (d: GroundworkDraft | null): AppliedEdit["before"] => ({ value: (d ? { ...d, at_s } : { at_s }) as unknown as Json, display: d ? d.name || "ground worked" : "ground as it was" });
+  ws.noteApplied({ address: addressOf(was, now), field: GROUNDWORK, before: side(was ? draftOf(was) : null), after: side(now), event_id, ...(joined ? { joined: true as const } : {}) });
 }

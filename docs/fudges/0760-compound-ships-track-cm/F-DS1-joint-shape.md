@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-DS1-joint-shape | `crates/sse-nav/src/breakup.rs` joints | A joint is as strong as a ring of wall as thick as its part's pressure or load asks for, broken by one straight push and the hoop load of its pressure; bending and vibration are left out. Every craft is taken to be built for a launcher's 6 g along its length (base-ships `breakup.ride_up_g`), whatever carried it up or none; an outside push leaves the lighter side of each joint riding on the heavier (VS5) | No design states its joints, what it was launched on, or which end was held | The loads along the ship's whole length (YD15), of which this is the first piece | Open |

@@ -4,8 +4,14 @@
 // deed; a press in it then says artificial, dug out; the game master passes it off as natural and still reads the truth;
 // Undo takes that back, and taking the work away gives back the ground that was there. DM1: in a valley the kernel finds,
 // a press on the river draws the shortest wall across it and says what lake it holds; kept, a press on it says a dam.
+// LB1: before any of it, a landing on the Moon on Edit marks the ground, and one Undo takes the mark away; GV2b: so do the
+// ruts of a vehicle driven there.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { go, more } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, settled, shooter } from "./harness.mjs";
 
@@ -13,6 +19,7 @@ const { screens, engines } = cli();
 const server = await serve();
 const shot = shooter(screens);
 const S = "[data-surface]";
+const tmp = mkdtempSync(join(tmpdir(), "groundworks-"));
 
 try {
   for (const name of engines) {
@@ -53,6 +60,64 @@ try {
     await earth.locator(".hit").click();
     await go(gm, "surface");
     await gm.waitForSelector(`${S} [data-landmark-row]`, { timeout: 30000 });
+
+    // LB1: what a landing does to the ground is kept on Edit, as one deed.
+    const desk = (label) => gm.getByRole("button", { name: label, exact: true }).first().click();
+    const onEarth = await gm.evaluate(() => ((window.__earth = window.__kernel), location.hash));
+    await gm.evaluate((h) => (location.hash = `${h.split("?")[0].replace("earth~", "moon~")}?site=0,0`), onEarth);
+    await gm.waitForSelector(`${S}[data-verdict^='landed']`, { timeout: 30000 });
+    await desk("Edit");
+    await gm.locator("[data-land]").click();
+    await gm.waitForSelector(`${S}[data-phase='flying']`, { timeout: 30000 });
+    await gm.locator("[data-skip]").click();
+    const mark = gm.locator("[data-landing-mark='kept']");
+    await mark.waitFor({ timeout: 45000 });
+    console.log(`  the landing: ${await mark.innerText()}`);
+    assert.match(await mark.innerText(), /^The engines swept the ground/);
+    const marks = async () => (await gm.evaluate(() => window.__works())).groundworks.filter((g) => g.kind === "landing mark").length;
+    assert.ok((await marks()) >= 2, "the swept ground and the feet's dents are in the record");
+    await shot(gm, "lb1-mark");
+    await gm.keyboard.press("Control+z");
+    await mark.waitFor({ state: "detached", timeout: 20000 });
+    assert.equal(await marks(), 0, "one Undo took all of it away");
+
+    // GV2b: a vehicle driven here leaves its ruts in the record, for whoever knows of it, and one Undo takes them away.
+    await more(gm, "Campaign…");
+    const packs = gm.getByRole("dialog", { name: "Campaign" });
+    for (const p of ["starship-parts", "mothership-ships"]) {
+      const file = join(tmp, `${p}.json`);
+      execFileSync("node", ["scripts/pack.mjs", "bundle", `store-packs/${p}`, file]);
+      await packs.getByLabel("File", { exact: true }).setInputFiles(file);
+      await packs.locator("[data-pack-check]").waitFor({ timeout: 30000 });
+      await packs.getByRole("button", { name: "Add it to this campaign" }).click();
+      await packs.getByText(/^Added\./).waitFor({ timeout: 60000 });
+    }
+    await packs.getByRole("button", { name: "Close", exact: true }).click();
+    await gm.locator("[data-put-here]").click();
+    const form = gm.locator("[data-add-construct]");
+    await form.locator('[data-construct-design="fan.mothership-ships.comoco-sawtooth"]').click({ timeout: 30000 });
+    await form.locator("[data-construct-add]").click();
+    await form.waitFor({ state: "hidden", timeout: 30000 });
+    await gm.locator("[data-drive]").click({ timeout: 60000 });
+    await gm.locator("[data-driving='on']").waitFor({ timeout: 30000 });
+    await gm.locator("[data-ground]").focus();
+    await gm.keyboard.down("ArrowUp");
+    await gm.waitForFunction(() => Number(/([\d.]+) m driven/.exec(document.querySelector("[data-driving='on']")?.textContent ?? "")?.[1]) > 15, null, { timeout: 60000 }).catch(async () => assert.fail(`it does not go: ${await gm.locator("[data-driving]").innerText()}`));
+    await gm.keyboard.up("ArrowUp");
+    await gm.waitForSelector(`${S}[data-ruts]`, { timeout: 10000 });
+    await gm.locator("[data-drive-out]").click();
+    const tracks = async () => (await gm.evaluate(() => window.__works())).groundworks.filter((g) => g.kind === "wheel tracks");
+    let left = [];
+    for (let i = 0; i < 60 && !left.length; i++) (await gm.waitForTimeout(500), (left = await tracks()));
+    assert.ok(left.length >= 1 && left.every((g) => g.shape.ruts_m > 1 && g.shape.change.by_m < 0 && g.made_for), `its ruts are kept: ${JSON.stringify(left).slice(0, 300)}`);
+    await shot(gm, "gv2b-tracks");
+    await gm.keyboard.press("Control+z");
+    await gm.waitForSelector(`${S}:not([data-ruts])`, { timeout: 20000 });
+    assert.equal((await tracks()).length, 0, "one Undo took the tracks away");
+    await desk("Explore");
+    await gm.evaluate((h) => ((window.__kernel = window.__earth), (location.hash = h)), onEarth);
+    await gm.waitForSelector(`${S} [data-landmark-row^='peak']`, { timeout: 30000 });
+
     await gm.locator("[data-landmark-row^='peak']").first().click();
     await gm.waitForSelector(`${S}:not([data-verdict=''])`, { timeout: 15000 });
     await gm.locator("[data-land]").click();
@@ -155,22 +220,35 @@ try {
     await gm.locator("[data-ground-tools-close]").click();
     await shot(gm, "dm1-dam");
 
-    // Come down on the wall: the walk stands on its walkway, well over the valley's own ground.
+    // Stand on the wall: the walk is on its walkway, well over the valley's own ground. The link stands the eye at the
+    // site itself (`over=0`), so where the walk is does not hang on which craft is flown or how large it is.
+    const standAt = async ([la, lo]) => {
+      await gm.evaluate(([y, x]) => (location.hash = `${location.hash.split("?")[0]}?site=${y.toFixed(5)},${x.toFixed(5)}&time=midday&over=0`), [la, lo]);
+      await gm.waitForTimeout(1000);
+      await gm.waitForSelector(`${S}[data-phase='down']`, { timeout: 30000 });
+      await gm.locator("[data-drone]").uncheck();
+      await settled(gm);
+      const page = await gm.locator("body").innerText();
+      assert.ok(/Scouting: no landing was flown/.test(page) && !/Lands safely/.test(page), "an address with `over` typed on the ground stands there, and lands no craft");
+    };
     const wall = (await gm.evaluate(() => window.__works())).groundworks.find((g) => g.shape.freeboard_m !== undefined);
     assert.ok(wall, "the wall is kept as a dam");
     const line = wall.shape.line;
-    // The walk starts 12 m west of the site, facing east across the wall, and the way along its top is 8 m wide. A link
-    // carries a place to about 10 m, so of the spots along the wall's middle, where it is highest, the one is taken whose link stands the walk
-    // nearest 1.5 m short of the wall's own line.
+    // The way along its top is 8 m wide and a link carries a place to about 10 m, so of the spots along the wall's middle,
+    // where it is highest, the one is taken whose link stands nearest the wall's own line.
     const east = 1 / (111195 * Math.cos((line[0][0] * Math.PI) / 180));
     const spots = line.slice(6, 10).flatMap((p, i) => Array.from({ length: 10 }, (_, k) => [0, 1].map((c) => p[c] + (k / 10) * (line[i + 7][c] - p[c]))));
-    const sites = spots.map(([la, lo]) => {
-      const at = [+la.toFixed(4), +(lo + 10.5 * east).toFixed(4)];
-      return { at, off: Math.hypot((at[0] - la) * 111195, (at[1] - lo) / east - 10.5) };
+    // A dam is bowed toward its lake, so from the straight between its ends to its middle is the way to the water (north, east).
+    const mid = line[Math.floor(line.length / 2)];
+    const bow = [0, 1].map((c) => (mid[c] - (line[0][c] + line.at(-1)[c]) / 2) / (c ? east : 1 / 111195));
+    const lakeward = bow.map((m) => m / Math.hypot(...bow));
+    const sites = (shift_m) => spots.map(([la, lo]) => {
+      const to = [la + (shift_m * lakeward[0]) / 111195, lo + shift_m * lakeward[1] * east];
+      const at = to.map((x) => +x.toFixed(4));
+      return { at, off: Math.hypot((at[0] - to[0]) * 111195, (at[1] - to[1]) / east) };
     });
-    await landAt(sites.reduce((best, x) => (x.off < best.off ? x : best)).at);
-    await gm.locator("[data-drone]").uncheck();
-    await settled(gm);
+    const nearest = (shift_m) => sites(shift_m).reduce((best, x) => (x.off < best.off ? x : best)).at;
+    await standAt(nearest(0));
     // The height is told from the site's own ground, which moves a few metres when the fine ground arrives.
     const height = (text) => Number(/(\d+) m above the site/.exec(text)?.[1]);
     let stands = "";
@@ -183,11 +261,18 @@ try {
     const over = height(stands);
     assert.ok(over >= 30 && over <= 62, `the walk stands on the walkway: ${stands.slice(0, 200)}`);
 
-    // The lander itself comes down on the wall, which is flat and wide enough for it, so it stays where it was aimed. (Beside the
-    // wall it looks for fit ground, and the walk that starts by it may stand anywhere near.) The walk is then 12 m short of
-    // the wall, on the lake: straight ahead is the wall's face, 3 m of it over the water, and a press there says a dam.
-    await landAt(line[line.length >> 1]);
-    await gm.locator("[data-drone]").uncheck();
+    // Then 12 m from the wall, on the lake, turned to face it: straight ahead is the wall's face, 3 m of it over the
+    // water, and a press there says a dam.
+    await standAt(nearest(12));
+    const toWall = (Math.atan2(-lakeward[1], -lakeward[0]) * 180) / Math.PI;
+    const heading = async () => Number(/(\d+)°/.exec(await gm.locator(S).innerText())?.[1]);
+    const off = async () => ((((toWall - (await heading())) % 360) + 540) % 360) - 180;
+    for (let i = 0; i < 60; i++) {
+      const turn = await off();
+      if (Math.abs(turn) <= 12) break;
+      await gm.getByRole("button", { name: turn > 0 ? "Turn right" : "Turn left" }).click({ delay: 60 });
+    }
+    assert.ok(Math.abs(await off()) <= 12, `the walk has turned to the wall: ${await heading()}°`);
     await settled(gm);
     await press(0.4, 0.5);
     await gm.waitForFunction(() => /^Artificial: a dam/.test(document.querySelector("[data-spot-title]")?.textContent ?? ""), null, { timeout: 10000 }).catch(async () => assert.fail(`a press on the wall says: ${await gm.locator("[data-ground-spot]").innerText()}`));

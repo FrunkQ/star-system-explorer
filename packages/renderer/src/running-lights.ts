@@ -6,7 +6,7 @@
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
 import { partShapes } from "./builder-shapes.ts";
 import type { LightNumbers } from "./lights.ts";
-import type { BuildRecipe, PlacedPart } from "./ship-build.ts";
+import { isEnvelope, type BuildRecipe, type PlacedPart } from "./ship-build.ts";
 
 type V3 = [number, number, number];
 
@@ -61,6 +61,7 @@ export function runningLights(placed: readonly PlacedPart[], setting: number): S
   const tips: ShipLamp[] = [];
   const [lo, hi] = [new Vector3(Infinity, Infinity, Infinity), new Vector3(-Infinity, -Infinity, -Infinity)];
   for (const q of placed) {
+    if (q.built.unlit) continue;
     const panel = isPanel(q);
     if (!panel && (!BODY.has(q.part.kind) || (q.part.kind === "shell" && q.part.shape.hint === "panel"))) continue;
     if (panel && setting <= SIMPLE_LIGHTS) continue;
@@ -112,6 +113,7 @@ export function runningLights(placed: readonly PlacedPart[], setting: number): S
   const sets = Math.max(1, Math.min(SETS, Math.round(long / SET_M)));
   const LOOKS = 8;
   let last = -Infinity;
+  const held = placed.find(isEnvelope);
   for (let s = 0; s < sets; s++) {
     let best: { x: number; wide: number } | null = null;
     for (let i = 0; i < LOOKS; i++) {
@@ -125,6 +127,8 @@ export function runningLights(placed: readonly PlacedPart[], setting: number): S
     last = best.x;
     put(beside(best.x, SIDE), PORT);
     put(beside(best.x, 360 - SIDE), STARBOARD);
+    // On an envelope the name is across the middle, back and front: no beacon sits on it.
+    if (held && Math.abs(best.x - (held.x0 + held.part.shape.length_m / 2)) < 0.4 * held.part.shape.radius_m) continue;
     put(beside(best.x, 0), BEACON);
     put(beside(best.x, 180), BEACON);
   }

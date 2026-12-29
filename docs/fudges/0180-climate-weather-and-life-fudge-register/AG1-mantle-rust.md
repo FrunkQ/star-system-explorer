@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| AG1-mantle-rust. blocks `sse.atmosphere.outgassed_mix`, `sse.interior.redox_after_gas`, `crates/sse-formation/src/early.rs` `breathed_out` | All of a young world's surface water meets all of its mantle's iron once. Earth's own water has already left its mark on the figure the melt starts from, so an Earth comes out a little too rusted | The order in which a magma ocean stirs, freezes and breathes out is not followed | A magma ocean cooled step by step, its gas and melt in balance at each | stand-in; it caps how much hydrogen water can become, which had no cap at all |

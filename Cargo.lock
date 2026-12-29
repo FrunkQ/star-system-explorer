@@ -511,6 +511,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sse-air"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "sse-climate",
+ "sse-core",
+ "sse-physics",
+ "sse-reference",
+]
+
+[[package]]
 name = "sse-atoms"
 version = "0.1.0"
 dependencies = [
@@ -663,6 +674,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sse-air",
  "sse-atoms",
  "sse-builtin",
  "sse-chronicle",
@@ -694,6 +706,33 @@ dependencies = [
  "sse-atoms",
  "sse-core",
  "sse-flow",
+]
+
+[[package]]
+name = "sse-harness-wasm"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "sse-activity",
+ "sse-builtin",
+ "sse-codes",
+ "sse-core",
+ "sse-cosmos",
+ "sse-formation",
+ "sse-gravity",
+ "sse-life",
+ "sse-light",
+ "sse-nav",
+ "sse-nebula",
+ "sse-observe",
+ "sse-place",
+ "sse-resolve",
+ "sse-sift",
+ "sse-surface",
+ "sse-survey",
+ "sse-time",
+ "sse-weather",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -744,6 +783,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-activity",
+ "sse-air",
  "sse-atoms",
  "sse-builtin",
  "sse-catalogue",
@@ -795,6 +835,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sse-air",
  "sse-atoms",
  "sse-builtin",
  "sse-chronicle",
@@ -1066,10 +1107,12 @@ dependencies = [
  "miniz_oxide",
  "serde",
  "serde_json",
+ "sse-air",
  "sse-atoms",
  "sse-builtin",
  "sse-climate",
  "sse-core",
+ "sse-flow",
  "sse-formation",
  "sse-kept",
  "sse-light-door",
@@ -1095,6 +1138,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sse-air",
  "sse-atoms",
  "sse-builtin",
  "sse-chronicle",
@@ -1105,6 +1149,8 @@ dependencies = [
  "sse-light",
  "sse-pack",
  "sse-physics",
+ "sse-reference",
+ "sse-resolve",
  "ts-rs",
 ]
 
@@ -1126,26 +1172,8 @@ name = "sse-wasm"
 version = "0.1.0"
 dependencies = [
  "serde_json",
- "sse-activity",
  "sse-builtin",
- "sse-codes",
- "sse-core",
- "sse-cosmos",
- "sse-formation",
- "sse-gravity",
  "sse-kernel",
- "sse-life",
- "sse-light",
- "sse-nav",
- "sse-nebula",
- "sse-observe",
- "sse-place",
- "sse-resolve",
- "sse-sift",
- "sse-surface",
- "sse-survey",
- "sse-time",
- "sse-weather",
  "wasm-bindgen",
 ]
 

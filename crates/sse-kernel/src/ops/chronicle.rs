@@ -377,6 +377,7 @@ impl Kernel {
         let mut now = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
         crate::withdraw::drop_withdrawn(&mut now.facts);
         crate::adopt::with_moons(&mut spec, &now.facts);
+        crate::adopt::with_belt(&mut spec, &now.facts);
         let a: Address = spec
             .system
             .parse()
@@ -401,9 +402,15 @@ impl Kernel {
         let look = tb::look_ahead(&mut u.chronicle, req, &mut |_| true)
             .map_err(|e| err("look_ahead", e))?
             .ok_or_else(|| err("look_ahead", "cancelled"))?;
+        // GD2: what changed hands does so by flows a level row names.
+        look.run
+            .books
+            .books()
+            .and_then(|b| b.check(crate::levels::levels()))
+            .map_err(|e| err("look_ahead", e))?;
         let sp = &look.request.system;
         let date = |age: f64| tb::universe_time(sp, age).s;
-        let events = look
+        let events: Vec<FateEvent> = look
             .run
             .events
             .iter()
@@ -418,7 +425,22 @@ impl Kernel {
                 numbers: e.numbers.clone(),
             })
             .collect();
-        let snapshots = look.run.snapshots.clone();
+        // ND2: said of the ages as they are shown, never kept in the branch,
+        // so a chain edited since is the one that colours them.
+        let mut snapshots = look.run.snapshots.clone();
+        let rained = events.iter().find(|e| e.kind == "pollution");
+        crate::star_light::of_ages(
+            &mut snapshots,
+            sp,
+            rained.map(|e| e.at_s),
+            &look.request.settings,
+        );
+        // TP11: what those dates do to each world the universe has on record.
+        let set = sse_surface::settings();
+        let run = u.runs.get(&sp.system);
+        let climates = crate::adopt::worlds_at(&u.chronicle, &u.seed, &a, None, run, &set)
+            .map(|w| crate::world_date::through(&w, &set, sp, &snapshots))
+            .unwrap_or_default();
         let id = look.branch.hex();
         let label = u
             .chronicle
@@ -435,6 +457,7 @@ impl Kernel {
             horizon_myr: horizon,
             events,
             snapshots,
+            climates,
             work_units: u32::try_from(look.run.work).unwrap_or(u32::MAX),
         };
         u.branches.insert(id.clone(), look.branch);
@@ -1058,6 +1081,7 @@ impl Kernel {
         } else {
             author::evidence(impossible)
         };
+        motion::hand_over(&u.chronicle, &mut body, occurred_at_s);
         let ev = author::seal(body)?;
         let id = u
             .chronicle

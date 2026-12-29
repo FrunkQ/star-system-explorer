@@ -866,6 +866,18 @@
     {
      "port": "area",
      "letter": "A"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "heavy_molar_mass",
+     "letter": "mu"
     }
    ],
    "outputs": [
@@ -878,87 +890,165 @@
      "letter": "o2"
     }
    ],
+   "constants": {
+    "k": "constants/k_B",
+    "NA": "sheet/N_A"
+   },
    "params": [
     {
-     "param": "limit",
-     "letter": "lim",
-     "default": 4.151347667934617e-07,
+     "param": "diffusion",
+     "letter": "b0",
+     "default": 1.2097e+21,
      "range": [
-      0.0,
-      1e-05
+      1e+20,
+      1e+22
      ],
-     "description": "the diffusion limit, mol H2 per m² per second per unit f_T: 2.5e13 molecules cm^-2 s^-1 (Walker 1977; Catling et al. 2001)"
+     "description": "how readily hydrogen slips through the heavier gas at the reference temperature"
+    },
+    {
+     "param": "diffusion_temperature",
+     "letter": "T0",
+     "default": 200.0,
+     "range": [
+      50,
+      2000
+     ],
+     "description": "temperature the diffusion is quoted at"
+    },
+    {
+     "param": "diffusion_exponent",
+     "letter": "x",
+     "default": 0.75,
+     "range": [
+      0.5,
+      1
+     ],
+     "description": "how it grows with temperature"
+    },
+    {
+     "param": "light_molar_mass",
+     "letter": "mh",
+     "default": 0.00201588,
+     "range": [
+      0.001,
+      0.01
+     ],
+     "description": "molar mass of hydrogen"
+    }
+   ],
+   "checks": [
+    {
+     "port": "hydrogen",
+     "min": 0,
+     "says": "hydrogen's share is negative"
     }
    ],
    "references": [
-    "Catling, D. C., Zahnle, K. J. and McKay, C. P. 2001, Science 293, 839: diffusion-limited hydrogen escape 2.5e13 f_T(H2) molecules cm^-2 s^-1 with f_T = f_H2 + 2 f_CH4 + ...; two H2 lost leave one O2 behind. doi:10.1126/science.1061976",
-    "Catling, D. C. and Claire, M. W. 2005, EPSL 237, 1: oxygen as a balance of sources and sinks; the escape flux, eq. 4. doi:10.1016/j.epsl.2005.06.013",
-    "Walker, J. C. G. 1977, Evolution of the Atmosphere, Macmillan: the diffusion limit on hydrogen escape"
+    "Zahnle, K. J., Gacesa, M. and Catling, D. C. 2019, Strange messenger: a new history of hydrogen on Earth, as told by xenon, Geochim. Cosmochim. Acta 244, 56: eqs. A.43 and A.44: the diffusion limit through a still air. https://arxiv.org/abs/1809.06960",
+    "Hunten, D. M. 1973, J. Atmos. Sci. 30, 1481: the escape of light gases is limited by diffusion."
    ],
-   "shown": "Φ = 2.5e13 f_T cm⁻² s⁻¹ × area; O2 left = Φ/2",
+   "shown": "φ = (m_air − m_H₂) g b f / (k T)",
    "equation": {
-    "name": "Hydrogen leaks to space",
-    "formula": "h2 = lim * ft * A\no2 = h2 / 2",
+    "name": "How fast hydrogen can climb out of an air",
+    "formula": "lim = max(mu - mh, 0) / NA * g * b0 * (T / T0) ^ x / (k * T) / NA\nh2 = lim * ft * A\no2 = h2 / 2",
     "inputs": {
      "ft": {
       "kind": "air.hydrogen_total_mixing",
       "unit": "1",
-      "name": "all hydrogen-bearing gases as H2, by moles (f_H2 + 2 f_CH4 + ...)",
-      "valid": [
-       0.0,
-       1.0
-      ]
+      "name": "hydrogen's share of the air by molecules, in all its forms, as H₂"
      },
      "A": {
       "kind": "planet.surface_area",
       "unit": "m2",
-      "name": "the world's surface area"
+      "name": "the world's surface"
      },
-     "lim": {
-      "kind": "model.escape_diffusion_limit",
-      "unit": "mol m-2 s-1",
-      "name": "diffusion limit"
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "surface gravity"
+     },
+     "T": {
+      "kind": "atmosphere.upper_temperature",
+      "unit": "K",
+      "name": "temperature of the thin air it climbs through"
+     },
+     "mu": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "mean molar mass of the rest of the air"
+     },
+     "k": {
+      "kind": "constant.k_B",
+      "unit": "J K-1",
+      "name": "Boltzmann's constant"
+     },
+     "NA": {
+      "kind": "constant.N_A",
+      "unit": "mol-1",
+      "name": "Avogadro's number"
+     },
+     "b0": {
+      "kind": "model.diffusion_coefficient",
+      "unit": "m-1 s-1",
+      "name": "how readily hydrogen slips through the heavier gas at the reference temperature"
+     },
+     "T0": {
+      "kind": "model.diffusion_temperature",
+      "unit": "K",
+      "name": "temperature the diffusion is quoted at"
+     },
+     "x": {
+      "kind": "model.diffusion_exponent",
+      "unit": "1",
+      "name": "how it grows with temperature"
+     },
+     "mh": {
+      "kind": "model.light_molar_mass",
+      "unit": "kg mol-1",
+      "name": "molar mass of hydrogen"
      }
     },
     "outputs": {
      "h2": {
       "kind": "atmosphere.hydrogen_escape",
       "unit": "mol yr-1",
-      "name": "hydrogen lost to space a year, as H2"
+      "name": "hydrogen lost to space a year, at most, as H₂"
      },
      "o2": {
       "kind": "atmosphere.escape_oxygen_left",
       "unit": "mol yr-1",
-      "name": "the O2 that lost hydrogen leaves behind a year"
+      "name": "the oxygen that lost hydrogen leaves behind a year"
      }
     },
     "source": {
-     "text": "Catling, Zahnle and McKay 2001, Science 293, 839",
-     "doi": "10.1126/science.1061976",
-     "where": "the diffusion-limited escape flux"
+     "text": "Zahnle, K. J., Gacesa, M. and Catling, D. C. 2019, Geochim. Cosmochim. Acta 244, 56",
+     "url": "https://arxiv.org/abs/1809.06960",
+     "where": "eq. A.43, with the diffusion coefficient that gives eq. A.44's 3.0e13 per cm² per second on Earth at 200 K"
     },
     "explain": {
-     "curious": "Light hydrogen climbs to the top of the air and leaks into space. Methane carries it up there in an oxygen-free air. Every two hydrogen molecules lost leave one oxygen molecule's worth of oxidised world behind, which slowly rusts the planet.",
-     "science": "Escape at the diffusion limit 2.5e13 f_T(H2) cm^-2 s^-1, with f_T the total hydrogen mixing ratio counted as H2 (f_H2 + 2 f_CH4 + ...), over the whole surface; two H2 lost leave one O2 (Catling et al. 2001; Catling and Claire 2005 eq. 4)."
+     "curious": "However hard a star shines, hydrogen can leave only as fast as it finds its way up through the heavier air.",
+     "science": "Diffusion-limited escape. It goes by the world's own gravity, the cold of its upper air and how much heavier the rest of the air is."
     },
     "examples": [
      {
       "ft": 0.001,
-      "A": 510070000000000.0,
-      "lim": 4.151347667934617e-07,
-      "h2": 6682252073430.446,
-      "o2": 3341126036715.223
+      "A": 510000000000000.0,
+      "g": 9.82,
+      "T": 200.0,
+      "mu": 0.044,
+      "h2": 8015549181325.582,
+      "o2": 4007774590662.791
      }
     ]
    }
   },
   {
-   "id": "sse.atmosphere.envelope_loss",
-   "version": "1.0.0",
+   "id": "sse.atmosphere.energy_limited_loss",
+   "version": "2.0.0",
    "cost": "trivial",
    "inputs": [
     {
-     "port": "xuv_fluence",
+     "port": "xuv_flux",
      "letter": "F"
     },
     {
@@ -966,18 +1056,14 @@
      "letter": "R"
     },
     {
-     "port": "core_mass",
-     "letter": "Mc"
-    },
-    {
-     "port": "envelope_mass",
-     "letter": "Me"
+     "port": "mass",
+     "letter": "M"
     }
    ],
    "outputs": [
     {
-     "port": "kept_share",
-     "letter": "k"
+     "port": "loss",
+     "letter": "q"
     }
    ],
    "constants": {
@@ -986,13 +1072,33 @@
    "params": [
     {
      "param": "efficiency",
-     "letter": "eps",
+     "letter": "e15",
      "default": 0.1,
      "range": [
       0.01,
       1.0
      ],
-     "description": "share of the absorbed XUV energy that lifts gas out (Owen and Wu 2017 use about 0.1)"
+     "description": "share of the absorbed energy that lifts gas out of a world it leaves at 15 km/s (Owen and Wu 2017)"
+    },
+    {
+     "param": "most",
+     "letter": "most",
+     "default": 0.3,
+     "range": [
+      0.01,
+      1.0
+     ],
+     "description": "the most of it that ever does (Luger and Barnes 2015: 0.15 to 0.30, the high end for hydrogen from water)"
+    },
+    {
+     "param": "efficiency_speed",
+     "letter": "v0",
+     "default": 15000.0,
+     "range": [
+      1000.0,
+      100000.0
+     ],
+     "description": "escape speed the efficiency is quoted at"
     }
    ],
    "positive": [
@@ -1001,84 +1107,2144 @@
      "says": "radius"
     },
     {
-     "port": "core_mass",
-     "says": "core mass"
-    },
-    {
-     "port": "envelope_mass",
-     "says": "envelope mass"
+     "port": "mass",
+     "says": "mass"
     }
    ],
    "checks": [
     {
-     "port": "xuv_fluence",
+     "port": "xuv_flux",
      "min": 0,
-     "says": "XUV fluence is negative"
+     "says": "XUV light is negative"
     }
    ],
    "references": [
-    "Owen, J. E. and Wu, Y. 2017, ApJ 847, 29: the evaporation valley in the Kepler planets (energy-limited photoevaporation carves the radius valley). doi:10.3847/1538-4357/aa890a",
-    "Watson, A. J., Donahue, T. M. and Walker, J. C. G. 1981, Icarus 48, 150: the dynamics of a rapidly escaping atmosphere (the energy limit). doi:10.1016/0019-1035(81)90101-9"
+    "Luger, R. and Barnes, R. 2015, Astrobiology 15, 119: eqs. 2 and 5: energy-limited escape; section 3.2: the efficiency. https://arxiv.org/abs/1411.7412",
+    "Owen, J. E. and Wu, Y. 2017, ApJ 847, 29: eq. 31: the efficiency falls as the escape speed squared, 0.1 at 15 km/s. https://arxiv.org/abs/1705.10810"
    ],
-   "shown": "kept = max(0, 1 − ε F π R² / (G M_c M_env / R))",
+   "shown": "q = ε π F R³ / (G M)",
    "equation": {
-    "name": "How much of a young world's gas envelope its star's X-rays leave",
-    "formula": "absorbed = eps * F * pi * R * R\nbinding = G * Mc * Me / R\nk = max(1 - absorbed / binding, 0)",
+    "name": "How fast a star's harshest light can drive a world's hydrogen off",
+    "formula": "v2 = 2 * G * M / R\neps = min(most, e15 * v0 ^ 2 / v2)\nq = eps * pi * F * R ^ 3 / (G * M)",
     "inputs": {
      "F": {
-      "kind": "star.xuv_fluence",
-      "unit": "J m-2",
-      "name": "X-ray and far-ultraviolet energy the star sends per square metre over the time"
+      "kind": "planet.xuv_flux",
+      "unit": "W m-2",
+      "name": "X-ray and far-ultraviolet light on the world"
      },
      "R": {
       "kind": "body.radius",
       "unit": "m",
-      "name": "radius of the world with its envelope"
+      "name": "radius"
      },
-     "Mc": {
-      "kind": "interior.core_mass",
+     "M": {
+      "kind": "body.mass",
       "unit": "kg",
-      "name": "mass of the rock and metal under the gas"
-     },
-     "Me": {
-      "kind": "atmosphere.envelope_mass",
-      "unit": "kg",
-      "name": "mass of the gas envelope"
+      "name": "mass"
      },
      "G": {
       "kind": "constant.G",
       "unit": "m3 kg-1 s-2",
       "name": "gravitational constant"
      },
-     "eps": {
+     "e15": {
       "kind": "model.escape_efficiency",
       "unit": "1",
-      "name": "share of the energy that lifts gas out"
+      "name": "share of the energy that lifts gas out at 15 km/s"
+     },
+     "most": {
+      "kind": "model.escape_efficiency",
+      "unit": "1",
+      "name": "the most that ever does"
+     },
+     "v0": {
+      "kind": "model.escape_efficiency_speed",
+      "unit": "m s-1",
+      "name": "escape speed the efficiency is quoted at"
      }
     },
     "outputs": {
-     "k": {
-      "kind": "atmosphere.envelope_kept_share",
-      "unit": "1",
-      "name": "share of the envelope the world keeps (0: stripped to its rock)"
+     "q": {
+      "kind": "atmosphere.escape_rate",
+      "unit": "kg s-1",
+      "name": "hydrogen lost to space a second, at most"
      }
     },
     "source": {
-     "text": "Owen, J. E. and Wu, Y. 2017, ApJ 847, 29",
-     "doi": "10.3847/1538-4357/aa890a",
-     "where": "section 2, energy-limited mass loss"
+     "text": "Luger, R. and Barnes, R. 2015, Astrobiology 15, 119",
+     "url": "https://arxiv.org/abs/1411.7412",
+     "where": "eqs. 2 and 5: energy-limited escape; section 3.2: the efficiency"
     },
     "explain": {
-     "curious": "A young star blazes in X-rays. Close in, that heat can boil a small world's hydrogen away, leaving bare rock; that is why there are few planets about twice Earth's size.",
-     "science": "Energy-limited escape: the XUV energy the world's disc absorbs, times an efficiency, against the envelope's binding energy on the core, G M_c M_env / R. Where the energy wins the envelope goes; where it falls short, the world keeps the share the energy could not lift (a first-order share, not a time history)."
+     "curious": "Harsh starlight splits steam high in the sky, and the hydrogen boils away into space. It takes a world like Earth a billion years or more to lose an ocean this way.",
+     "science": "Energy-limited escape: the XUV power the world's disc takes in, times an efficiency, over the depth of its gravity well. The deeper the well, the longer the gas takes to leave and the more of the energy it glows away. An upper bound; diffusion may slow it."
     },
     "examples": [
      {
-      "F": 100000000000000.0,
-      "R": 15000000.0,
-      "Mc": 3e+25,
-      "Me": 6e+23,
-      "k": 0.9999117437600126
+      "F": 0.0046,
+      "R": 6400000.0,
+      "M": 6e+24,
+      "e15": 0.1,
+      "most": 0.3,
+      "v0": 15000.0,
+      "q": 1700.850627890507
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.atmosphere.wind_stripped",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wind_mass",
+     "letter": "dM"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "distance",
+     "letter": "a"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "stripped",
+     "letter": "m"
+    }
+   ],
+   "params": [
+    {
+     "param": "entrainment",
+     "letter": "alpha",
+     "default": 0.03,
+     "range": [
+      0.001,
+      1.0
+     ],
+     "description": "how much air the passing wind drags off for each kilogram that meets the world (Cantó and Raga 1991, in the laboratory: 0.03; Zendejas et al. 2010 try 0.01 to 0.3)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "distance",
+     "says": "distance"
+    }
+   ],
+   "checks": [
+    {
+     "port": "wind_mass",
+     "min": 0,
+     "says": "the mass shed is negative"
+    }
+   ],
+   "references": [
+    "Zendejas, J., Segura, A. and Raga, A. C. 2010, Icarus 210, 539: eqs. 2 and 3, integrated over the mass the star sheds. https://arxiv.org/abs/1006.0021"
+   ],
+   "shown": "m = α ΔM (R/a)² / 2",
+   "equation": {
+    "name": "How much air a star's wind drags off a world as it blows past",
+    "formula": "m = alpha * dM * (R / a) ^ 2 / 2",
+    "inputs": {
+     "dM": {
+      "kind": "star.mass_shed",
+      "unit": "kg",
+      "name": "mass the star sheds in its wind"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius"
+     },
+     "a": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "distance from the star"
+     },
+     "alpha": {
+      "kind": "model.wind_entrainment",
+      "unit": "1",
+      "name": "air dragged off for each kilogram of wind"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "atmosphere.stripped_mass",
+      "unit": "kg",
+      "name": "air dragged off"
+     }
+    },
+    "source": {
+     "text": "Zendejas, J., Segura, A. and Raga, A. C. 2010, Icarus 210, 539",
+     "url": "https://arxiv.org/abs/1006.0021",
+     "where": "eqs. 2 and 3, integrated over the mass the star sheds"
+    },
+    "explain": {
+     "curious": "A dying star blows half of itself away as wind. A world close by stands in that gale for a hundred million years, and it scours the sky down to bare rock.",
+     "science": "A turbulent mixing layer over the leading face takes up α ρ v of air per unit area (Cantó and Raga 1991); with the wind's own mass flux that is α ΔM R²/2a², whatever its speed. No magnetic field is counted."
+    },
+    "examples": [
+     {
+      "dM": 9e+29,
+      "R": 6400000.0,
+      "a": 240000000000.0,
+      "alpha": 0.03,
+      "m": 9.6e+18
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.atmosphere.light_driven_loss",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "xuv_flux",
+     "letter": "F"
+    },
+    {
+     "port": "escape_velocity",
+     "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "loss",
+     "letter": "q"
+    }
+   ],
+   "params": [
+    {
+     "param": "earth_escape",
+     "letter": "vE",
+     "default": 11186.0,
+     "range": [
+      1000.0,
+      100000.0
+     ],
+     "description": "escape speed of the world the light is measured against, m/s: Earth's"
+    },
+    {
+     "param": "onset",
+     "letter": "F0",
+     "default": 0.587,
+     "range": [
+      0.001,
+      100.0
+     ],
+     "description": "the harsh light at which such a world's air starts to pour away, W/m²: 126.5 times Earth's 0.00464 today (Ji et al. 2025, table 1)"
+    },
+    {
+     "param": "onset_slope",
+     "letter": "n",
+     "default": 4.2,
+     "range": [
+      0.0,
+      10.0
+     ],
+     "description": "how the onset climbs with the escape speed: the line through Ji et al. 2025's four worlds, 0.11 to 5.9 Earth masses"
+    },
+    {
+     "param": "onset_loss",
+     "letter": "q0",
+     "default": 2.8e-10,
+     "range": [
+      1e-13,
+      1e-06
+     ],
+     "description": "what leaves each square metre a second at the onset, kg: the middle of their four worlds, 1.6 to 6.3e-10"
+    },
+    {
+     "param": "most",
+     "letter": "top",
+     "default": 10.0,
+     "range": [
+      1.0,
+      1000.0
+     ],
+     "description": "how many times the onset's loss it grows to before the air's own glow carries the rest of the heat away (their range: 10 for Earth, or 100 at the outside)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "escape_velocity",
+     "says": "escape velocity"
+    }
+   ],
+   "checks": [
+    {
+     "port": "xuv_flux",
+     "min": 0,
+     "says": "XUV light is negative"
+    }
+   ],
+   "references": [
+    "Ji, X., Chatterjee, R. D., Coy, B. P. and Kite, E. S. 2025, The Cosmic Shoreline Revisited, ApJ: table 1 and section II.3.3: loss of nitrogen airs in three regimes. https://arxiv.org/abs/2504.19872",
+    "Chatterjee, R. D. and Pierrehumbert, R. T. 2024, Novel physics of escaping secondary atmospheres may shape the cosmic shoreline: the onset and the glow that caps it. https://arxiv.org/abs/2412.05188"
+   ],
+   "shown": "q = 0 below F_on, else q₀ min(F/F_on, 10); F_on = F₀ (v/v⊕)^4.2",
+   "equation": {
+    "name": "How fast a star's harsh light drives off a world's air",
+    "formula": "Fon = F0 * (v / vE) ^ n\nq = if F < Fon then 0 * q0 else q0 * min(F / Fon, top)",
+    "inputs": {
+     "F": {
+      "kind": "planet.xuv_flux",
+      "unit": "W m-2",
+      "name": "X-ray and far-ultraviolet light on the world"
+     },
+     "v": {
+      "kind": "body.escape_velocity",
+      "unit": "m s-1",
+      "name": "escape velocity"
+     },
+     "vE": {
+      "kind": "model.earth_escape",
+      "unit": "m s-1",
+      "name": "Earth's escape speed"
+     },
+     "F0": {
+      "kind": "model.air_loss_onset",
+      "unit": "W m-2",
+      "name": "light at which Earth's air would start to go"
+     },
+     "n": {
+      "kind": "model.air_loss_onset_slope",
+      "unit": "1",
+      "name": "slope with the escape speed"
+     },
+     "q0": {
+      "kind": "model.air_loss_at_onset",
+      "unit": "kg m-2 s-1",
+      "name": "loss at the onset"
+     },
+     "top": {
+      "kind": "model.air_loss_most",
+      "unit": "1",
+      "name": "most times the onset's loss"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "atmosphere.air_loss_rate",
+      "unit": "kg m-2 s-1",
+      "name": "air lost to space a second from each square metre"
+     }
+    },
+    "source": {
+     "text": "Ji, X. et al. 2025, The Cosmic Shoreline Revisited",
+     "url": "https://arxiv.org/abs/2504.19872",
+     "where": "table 1: nitrogen airs of 0.11, 1, 1.76 and 5.9 Earth masses"
+    },
+    "explain": {
+     "curious": "Air is safe under gentle starlight. Turn up the X-rays far enough and it stops leaking and starts to pour: small worlds go first, and an air like Earth's lasts under a million years.",
+     "science": "Heavy airs (nitrogen, carbon dioxide) stay hydrostatic until the XUV passes an onset set by how deeply the world holds them, then flow out in proportion to it until atomic line cooling caps the flow. Hydrostatic leaking below the onset, some 1e-13 kg/m²/s or less, is taken as none. The line passes within a factor 2.5 of each of the four modelled worlds."
+    },
+    "examples": [
+     {
+      "F": 1.856,
+      "v": 11186.0,
+      "vE": 11186.0,
+      "F0": 0.587,
+      "n": 4.2,
+      "q0": 2.8e-10,
+      "top": 10.0,
+      "q": 8.853151618398639e-10
+     },
+     {
+      "F": 0.0046,
+      "v": 11186.0,
+      "vE": 11186.0,
+      "F0": 0.587,
+      "n": 4.2,
+      "q0": 2.8e-10,
+      "top": 10.0,
+      "q": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.atmosphere.hydrogen_wind",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "driven",
+     "letter": "D"
+    },
+    {
+     "port": "limit",
+     "letter": "L"
+    },
+    {
+     "port": "hydrogen",
+     "letter": "x"
+    },
+    {
+     "port": "light_molar_mass",
+     "letter": "m1"
+    },
+    {
+     "port": "heavy_molar_mass",
+     "letter": "m2"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "hydrogen_lost",
+     "letter": "h"
+    },
+    {
+     "port": "dragged",
+     "letter": "d"
+    },
+    {
+     "port": "spare",
+     "letter": "s"
+    }
+   ],
+   "checks": [
+    {
+     "port": "driven",
+     "min": 0,
+     "says": "the lift is negative"
+    },
+    {
+     "port": "limit",
+     "min": 0,
+     "says": "the limit is negative"
+    }
+   ],
+   "references": [
+    "Hunten, D. M., Pepin, R. O. and Walker, J. C. G. 1987, Mass fractionation in hydrodynamic escape, Icarus 69, 532: heavier gases go once the hydrogen flux passes the crossover. doi:10.1016/0019-1035(87)90022-4",
+    "Zahnle, K. J., Gacesa, M. and Catling, D. C. 2019, Strange messenger: a new history of hydrogen on Earth, as told by xenon, Geochim. Cosmochim. Acta 244, 56: eqs. A.43 and A.44: the diffusion limit through a still air. https://arxiv.org/abs/1809.06960"
+   ],
+   "shown": "past the limit, the rest is dragged along",
+   "equation": {
+    "name": "What a wind of hydrogen carries off with it",
+    "formula": "own = m1 * x / (m1 * x + m2 * (1 - x))\nex = max(D - L, 0)\nh = min(D, L) + x * ex * own\nd = x * ex * (1 - own)\ns = if D <= 0 then 1 else (1 - x) * ex / D",
+    "inputs": {
+     "D": {
+      "kind": "atmosphere.escape_rate",
+      "unit": "kg s-1",
+      "name": "hydrogen the light could lift a second"
+     },
+     "L": {
+      "kind": "atmosphere.escape_rate",
+      "unit": "kg s-1",
+      "name": "hydrogen that can climb a second through still air"
+     },
+     "x": {
+      "kind": "air.hydrogen_total_mixing",
+      "unit": "1",
+      "name": "hydrogen's share of the air by molecules"
+     },
+     "m1": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "molar mass of hydrogen"
+     },
+     "m2": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "mean molar mass of the rest"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "atmosphere.escape_rate",
+      "unit": "kg s-1",
+      "name": "hydrogen lost a second"
+     },
+     "d": {
+      "kind": "atmosphere.escape_rate",
+      "unit": "kg s-1",
+      "name": "heavier gas dragged off with it a second"
+     },
+     "s": {
+      "kind": "atmosphere.spare_light",
+      "unit": "1",
+      "name": "share of the light left over"
+     }
+    },
+    "source": {
+     "text": "Hunten, D. M., Pepin, R. O. and Walker, J. C. G. 1987, Icarus 69, 532",
+     "doi": "10.1016/0019-1035(87)90022-4",
+     "where": "the crossover mass; the share of the light by hydrogen's share of the air is a stand-in"
+    },
+    "explain": {
+     "curious": "Early on, hydrogen could leave a young world so fast that it took heavier gases with it, like leaves in a gale.",
+     "science": "Up to the diffusion limit hydrogen leaves alone. Past it, both gases flow and the light's energy is shared by mass. Only the share of the light that falls on hydrogen drives this; the rest is left for the heavy air."
+    },
+    "examples": [
+     {
+      "D": 100000.0,
+      "L": 20000.0,
+      "x": 0.5,
+      "m1": 0.002016,
+      "m2": 0.029,
+      "h": 22599.948413721948,
+      "d": 37400.05158627805,
+      "s": 0.4
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.atmosphere.land_runoff",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "absorbed",
+     "letter": "S"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "vapour_pressure",
+     "letter": "ps"
+    },
+    {
+     "port": "surface_pressure",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "runoff",
+     "letter": "q"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "params": [
+    {
+     "param": "evaporation_factor",
+     "letter": "a",
+     "default": 1.26,
+     "range": [
+      0.5,
+      2
+     ],
+     "description": "evaporation against its slowest (Priestley and Taylor)"
+    },
+    {
+     "param": "net_share",
+     "letter": "net",
+     "default": 0.44,
+     "range": [
+      0,
+      1
+     ],
+     "description": "share of the absorbed sunlight that is spare at the ground"
+    },
+    {
+     "param": "runoff_share",
+     "letter": "ro",
+     "default": 0.2,
+     "range": [
+      0,
+      1
+     ],
+     "description": "share of the rain that runs off the land"
+    },
+    {
+     "param": "latent_heat",
+     "letter": "L",
+     "default": 2500000.0,
+     "range": [
+      10000.0,
+      10000000.0
+     ],
+     "description": "heat that turns a kilogram of water to vapour"
+    },
+    {
+     "param": "molar_mass",
+     "letter": "mw",
+     "default": "sheet/h2o/molar_mass",
+     "range": [
+      0.001,
+      0.3
+     ],
+     "description": "molar mass of water"
+    },
+    {
+     "param": "heat_capacity",
+     "letter": "cp",
+     "default": "sheet/dry-air/heat_capacity",
+     "range": [
+      100,
+      20000
+     ],
+     "description": "the air's heat capacity"
+    },
+    {
+     "param": "mass_ratio",
+     "letter": "e",
+     "default": 0.622,
+     "range": [
+      0.01,
+      20
+     ],
+     "description": "water's molar mass over the air's"
+    },
+    {
+     "param": "density",
+     "letter": "rho",
+     "default": 1000.0,
+     "range": [
+      1,
+      20000
+     ],
+     "description": "density of water"
+    }
+   ],
+   "checks": [
+    {
+     "port": "absorbed",
+     "min": 0,
+     "says": "the light is negative"
+    }
+   ],
+   "references": [
+    "Priestley, C. H. B. and Taylor, R. J. 1972, On the assessment of surface heat flux and evaporation using large-scale parameters, Mon. Weather Rev. 100, 81. doi:10.1175/1520-0493(1972)100<0081:OTAOSH>2.3.CO;2",
+    "Graham, R. J. and Pierrehumbert, R. 2020, Thermodynamic and energetic limits on continental silicate weathering strongly impact the climate and habitability of wet, rocky worlds, ApJ 896, 115: table 1 and section 2.3: rain is held by the light there is. https://arxiv.org/abs/2004.14058"
+   ],
+   "shown": "q = Γ α (Δ / (Δ + γ)) R_n / (L ρ)",
+   "equation": {
+    "name": "How much rain runs off a world's land",
+    "formula": "de = L * mw * ps / (R * T ^ 2)\nga = cp * p / (e * L)\nq = ro * a * net * S * de / (de + ga) / (L * rho)",
+    "inputs": {
+     "S": {
+      "kind": "surface.absorbed_sunlight",
+      "unit": "W m-2",
+      "name": "sunlight the world takes in, averaged over it"
+     },
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "ground temperature"
+     },
+     "ps": {
+      "kind": "material.vapour_pressure",
+      "unit": "Pa",
+      "name": "pressure at which water vapour is full, at the ground"
+     },
+     "p": {
+      "kind": "atmosphere.surface_pressure",
+      "unit": "Pa",
+      "name": "weight of the air"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "the gas constant"
+     },
+     "a": {
+      "kind": "model.evaporation_factor",
+      "unit": "1",
+      "name": "evaporation against its slowest (Priestley and Taylor)"
+     },
+     "net": {
+      "kind": "model.net_radiation_share",
+      "unit": "1",
+      "name": "share of the absorbed sunlight that is spare at the ground"
+     },
+     "ro": {
+      "kind": "model.runoff_share",
+      "unit": "1",
+      "name": "share of the rain that runs off the land"
+     },
+     "L": {
+      "kind": "weather.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat that turns a kilogram of water to vapour"
+     },
+     "mw": {
+      "kind": "model.vapour_molar_mass",
+      "unit": "kg mol-1",
+      "name": "molar mass of water"
+     },
+     "cp": {
+      "kind": "air.specific_heat",
+      "unit": "J kg-1 K-1",
+      "name": "the air's heat capacity"
+     },
+     "e": {
+      "kind": "model.vapour_mass_ratio",
+      "unit": "1",
+      "name": "water's molar mass over the air's"
+     },
+     "rho": {
+      "kind": "material.density",
+      "unit": "kg m-3",
+      "name": "density of water"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "surface.land_runoff",
+      "unit": "m s-1",
+      "name": "water running off the land"
+     }
+    },
+    "source": {
+     "text": "Priestley, C. H. B. and Taylor, R. J. 1972, Mon. Weather Rev. 100, 81",
+     "doi": "10.1175/1520-0493(1972)100<0081:OTAOSH>2.3.CO;2",
+     "where": "evaporation from wet ground by the light it has to spare; the share that runs off is Oki et al. 2001 by way of Graham and Pierrehumbert 2020, table 1"
+    },
+    "explain": {
+     "curious": "Rain is paid for in sunlight. A dim world cannot have a downpour everywhere, however warm it is.",
+     "science": "What falls must first rise, and lifting water takes light. Warm air spends more of that light on evaporation, cold air more on warming itself, thick air more on the air."
+    },
+    "examples": [
+     {
+      "S": 238.0,
+      "T": 288.0,
+      "ps": 1700.0,
+      "p": 101300.0,
+      "a": 1.26,
+      "net": 0.44,
+      "ro": 0.2,
+      "L": 2500000.0,
+      "mw": 0.02,
+      "cp": 1000.0,
+      "e": 0.622,
+      "rho": 1000.0,
+      "q": 6.905781995337602e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.atmosphere.rock_uptake",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "carbon_dioxide",
+     "letter": "p"
+    },
+    {
+     "port": "runoff",
+     "letter": "q"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "uptake",
+     "letter": "w"
+    }
+   ],
+   "params": [
+    {
+     "param": "fresh_rock",
+     "letter": "al",
+     "default": 339000.0,
+     "range": [
+      1,
+      1000000000.0
+     ],
+     "description": "how much rock surface the water meets on its way through"
+    },
+    {
+     "param": "rate",
+     "letter": "kf",
+     "default": 2.7568636398205187e-13,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how fast fresh rock dissolves at the reference"
+    },
+    {
+     "param": "warmth_scale",
+     "letter": "Te",
+     "default": 11.1,
+     "range": [
+      1,
+      100
+     ],
+     "description": "warming that speeds it by e"
+    },
+    {
+     "param": "acid_exponent",
+     "letter": "be",
+     "default": 0.2,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how it speeds with carbon dioxide"
+    },
+    {
+     "param": "worn_out",
+     "letter": "mA",
+     "default": 85205520000000.0,
+     "range": [
+      0,
+      1e+20
+     ],
+     "description": "how long old soil takes to stop answering"
+    },
+    {
+     "param": "most_dissolved",
+     "letter": "lam",
+     "default": 1.4,
+     "range": [
+      0,
+      1000
+     ],
+     "description": "carbon the water can carry at the reference pressure"
+    },
+    {
+     "param": "dissolved_exponent",
+     "letter": "nn",
+     "default": 0.316,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how that grows with carbon dioxide"
+    },
+    {
+     "param": "reference_temperature",
+     "letter": "Tr",
+     "default": 288.0,
+     "range": [
+      100,
+      1000
+     ],
+     "description": "temperature the rate is quoted at"
+    },
+    {
+     "param": "reference_carbon_dioxide",
+     "letter": "pr",
+     "default": 28.0,
+     "range": [
+      0.001,
+      10000000.0
+     ],
+     "description": "carbon dioxide the rate is quoted at"
+    },
+    {
+     "param": "bar",
+     "letter": "pb",
+     "default": 100000.0,
+     "range": [
+      1,
+      10000000.0
+     ],
+     "description": "pressure the dissolved carbon is quoted at"
+    }
+   ],
+   "references": [
+    "Graham, R. J. and Pierrehumbert, R. 2020, ApJ 896, 115: eq. 40 and table 1. https://arxiv.org/abs/2004.14058",
+    "Maher, K. and Chamberlain, C. P. 2014, Hydrologic regulation of chemical weathering and the geologic carbon cycle, Science 343, 1502. doi:10.1126/science.1250770"
+   ],
+   "shown": "w = α / (1/k(T, p) + m A t + α / (q Λ pⁿ))",
+   "equation": {
+    "name": "How fast wet rock takes carbon dioxide out of the air",
+    "formula": "w = if q <= 0 or p <= 0 then 0 * kf else al / (1 / (kf * exp((T - Tr) / Te) * (p / pr) ^ be) + mA + al / (q * lam * (p / pb) ^ nn))",
+    "inputs": {
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "ground temperature"
+     },
+     "p": {
+      "kind": "weather.vapour_pressure_pa",
+      "unit": "Pa",
+      "name": "pressure of the carbon dioxide"
+     },
+     "q": {
+      "kind": "surface.land_runoff",
+      "unit": "m s-1",
+      "name": "water running off the land"
+     },
+     "al": {
+      "kind": "model.rock_surface",
+      "unit": "1",
+      "name": "how much rock surface the water meets on its way through"
+     },
+     "kf": {
+      "kind": "atmosphere.rock_uptake",
+      "unit": "mol m-2 s-1",
+      "name": "how fast fresh rock dissolves at the reference"
+     },
+     "Te": {
+      "kind": "model.temperature_scale",
+      "unit": "K",
+      "name": "warming that speeds it by e"
+     },
+     "be": {
+      "kind": "model.acid_exponent",
+      "unit": "1",
+      "name": "how it speeds with carbon dioxide"
+     },
+     "mA": {
+      "kind": "model.soil_wear",
+      "unit": "mol-1 m2 s",
+      "name": "how long old soil takes to stop answering"
+     },
+     "lam": {
+      "kind": "model.dissolved_most",
+      "unit": "mol m-3",
+      "name": "carbon the water can carry at the reference pressure"
+     },
+     "nn": {
+      "kind": "model.dissolved_exponent",
+      "unit": "1",
+      "name": "how that grows with carbon dioxide"
+     },
+     "Tr": {
+      "kind": "model.reference_temperature",
+      "unit": "K",
+      "name": "temperature the rate is quoted at"
+     },
+     "pr": {
+      "kind": "model.reference_pressure",
+      "unit": "Pa",
+      "name": "carbon dioxide the rate is quoted at"
+     },
+     "pb": {
+      "kind": "model.reference_pressure",
+      "unit": "Pa",
+      "name": "pressure the dissolved carbon is quoted at"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "atmosphere.rock_uptake",
+      "unit": "mol m-2 s-1",
+      "name": "carbon dioxide each square metre of bare wet land takes in"
+     }
+    },
+    "source": {
+     "text": "Graham, R. J. and Pierrehumbert, R. 2020, ApJ 896, 115",
+     "url": "https://arxiv.org/abs/2004.14058",
+     "where": "eq. 40 and table 1"
+    },
+    "explain": {
+     "curious": "Rain eats rock, and rock eats air. Over millions of years it can swallow a sky.",
+     "science": "Three brakes in a row: how fast rock dissolves, how worn the soil is, and how much the water can carry off. No running water, no uptake."
+    },
+    "examples": [
+     {
+      "T": 288.0,
+      "p": 28.0,
+      "q": 6.337617562805791e-09,
+      "al": 339000.0,
+      "kf": 2.7568636398205187e-13,
+      "Te": 11.1,
+      "be": 0.2,
+      "mA": 85205520000000.0,
+      "lam": 1.4,
+      "nn": 0.316,
+      "Tr": 288.0,
+      "pr": 28.0,
+      "pb": 100000.0,
+      "w": 5.691346647931039e-10
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.atmosphere.carbonate_return",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    },
+    {
+     "port": "temperature",
+     "letter": "Ts"
+    },
+    {
+     "port": "burial",
+     "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "up",
+     "letter": "up"
+    }
+   ],
+   "params": [
+    {
+     "param": "conductivity",
+     "letter": "kc",
+     "default": 3.0,
+     "range": [
+      0.1,
+      20
+     ],
+     "description": "how well rock carries heat"
+    },
+    {
+     "param": "breakdown",
+     "letter": "Td",
+     "default": 835.5,
+     "range": [
+      300,
+      2000
+     ],
+     "description": "temperature at which carbonate rock gives its gas back"
+    },
+    {
+     "param": "fastest",
+     "letter": "m",
+     "default": 3.17e-08,
+     "range": [
+      1e-12,
+      1.0
+     ],
+     "description": "share baked out each second once the ground itself is that hot"
+    }
+   ],
+   "positive": [
+    {
+     "port": "heat_flow",
+     "says": "heat flow"
+    }
+   ],
+   "references": [
+    "Foley, B. J. and Smye, A. J. 2018, Carbon cycling and habitability of Earth-sized stagnant lid planets, Astrobiology 18, 873: eq. 20 and section 2.3. https://arxiv.org/abs/1712.03614"
+   ],
+   "shown": "share given back = (burial speed) / (depth where carbonate breaks down)",
+   "equation": {
+    "name": "How fast buried rock gives its carbon back",
+    "formula": "d = kc * max(Td - Ts, 0) / q\nup = if d > 0 then min(v / d, m) else m",
+    "inputs": {
+     "q": {
+      "kind": "interior.radiogenic_heat_flow",
+      "unit": "W m-2",
+      "name": "heat seeping out through the ground"
+     },
+     "Ts": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "ground temperature"
+     },
+     "kc": {
+      "kind": "interior.thermal_conductivity",
+      "unit": "W m-1 K-1",
+      "name": "how well rock carries heat"
+     },
+     "Td": {
+      "kind": "model.reference_temperature",
+      "unit": "K",
+      "name": "temperature at which carbonate rock gives its gas back"
+     },
+     "v": {
+      "kind": "heat.melt_speed",
+      "unit": "m s-1",
+      "name": "how fast new lava and melt bury the crust"
+     },
+     "m": {
+      "kind": "atmosphere.carbon_return_rate",
+      "unit": "s-1",
+      "name": "share baked out each second once the ground itself is that hot"
+     }
+    },
+    "outputs": {
+     "up": {
+      "kind": "atmosphere.carbon_return_rate",
+      "unit": "s-1",
+      "name": "share of the crust's carbon given back each second"
+     }
+    },
+    "source": {
+     "text": "Foley, B. J. and Smye, A. J. 2018, Astrobiology 18, 873",
+     "url": "https://arxiv.org/abs/1712.03614",
+     "where": "eq. 20: carbonate breaks down past 835.5 K; section 2.3: buried crust gives its carbon back. The burial comes from the world's own melting through time"
+    },
+    "explain": {
+     "curious": "Rock that swallowed air can be buried, baked, and breathe it out again.",
+     "science": "New melt buries old crust. Once buried deep enough to bake, carbonate gives its carbon dioxide back. A hot young world turns its crust over fast; a cold old one hardly at all."
+    },
+    "examples": [
+     {
+      "q": 0.05,
+      "Ts": 288.0,
+      "v": 8e-13,
+      "kc": 3.0,
+      "Td": 835.5,
+      "m": 3.17e-08,
+      "up": 2.4353120243531203e-17
+     }
+    ]
+   },
+   "checks": [
+    {
+     "port": "burial",
+     "min": 0,
+     "finite": true,
+     "says": "burial must be zero or more, got {}"
+    }
+   ]
+  },
+  {
+   "id": "sse.atmosphere.birth_nitrogen",
+   "version": "1.1.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "carbon",
+     "letter": "c"
+    },
+    {
+     "port": "rock",
+     "letter": "r"
+    },
+    {
+     "port": "water",
+     "letter": "w"
+    },
+    {
+     "port": "dioxide",
+     "letter": "d"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "released",
+     "letter": "m"
+    }
+   ],
+   "params": [
+    {
+     "param": "per_cool_carbon",
+     "letter": "nc",
+     "default": 0.085,
+     "range": [
+      0,
+      1
+     ],
+     "description": "nitrogen with each kilogram of carbon in bodies that ice kept cool"
+    },
+    {
+     "param": "per_baked_carbon",
+     "letter": "nb",
+     "default": 0.023,
+     "range": [
+      0,
+      1
+     ],
+     "description": "nitrogen left with each kilogram in dry ones, which baked"
+    },
+    {
+     "param": "cool_water",
+     "letter": "wc",
+     "default": 0.1,
+     "range": [
+      0.001,
+      10
+     ],
+     "description": "water, over rock, that keeps a small body cool"
+    },
+    {
+     "param": "per_dioxide",
+     "letter": "nd",
+     "default": 0.035,
+     "range": [
+      0,
+      1
+     ],
+     "description": "nitrogen, as ammonia, with each kilogram of frozen carbon dioxide"
+    },
+    {
+     "param": "core_share",
+     "letter": "fc",
+     "default": 0.9,
+     "range": [
+      0,
+      1
+     ],
+     "description": "nitrogen that follows the iron into the core"
+    },
+    {
+     "param": "kept_share",
+     "letter": "fm",
+     "default": 0.3,
+     "range": [
+      0,
+      1
+     ],
+     "description": "nitrogen that freezes into the mantle"
+    }
+   ],
+   "references": [
+    "Bergin, E. A. et al. 2015, Tracing the ingredients for a habitable Earth from interstellar space through planet formation, PNAS 112, 8965: table S1. https://arxiv.org/abs/1507.04756",
+    "Lodders, K. 2021, Relative atomic Solar System abundances, mass fractions, and atomic masses of the elements and their isotopes, Space Sci. Rev. 217, 44. doi:10.1007/s11214-021-00825-8",
+    "Mumma, M. J. and Charnley, S. B. 2011, The chemical composition of comets, Annu. Rev. Astron. Astrophys. 49, 471. doi:10.1146/annurev-astro-081309-130811"
+   ],
+   "shown": "M_N = (n M_C (1 − f_c) + n_d M_CO₂)(1 − f_m)",
+   "equation": {
+    "name": "How much nitrogen a new world breathes out",
+    "formula": "s = if r > 0 then clamp(w / (wc * r), 0, 1) else 1\nn = nb + (nc - nb) * s\nm = (n * c * (1 - fc) + nd * d) * Me * (1 - fm)",
+    "inputs": {
+     "c": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "its solid carbon, in Earths"
+     },
+     "r": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "its rock and metal, in Earths"
+     },
+     "w": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "its frozen water, in Earths"
+     },
+     "d": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "its frozen carbon dioxide, in Earths"
+     },
+     "nc": {
+      "kind": "model.nitrogen_per_carbon",
+      "unit": "1",
+      "name": "nitrogen with each kilogram of carbon in bodies that ice kept cool"
+     },
+     "nb": {
+      "kind": "model.nitrogen_per_carbon",
+      "unit": "1",
+      "name": "nitrogen left with each kilogram in dry ones, which baked"
+     },
+     "wc": {
+      "kind": "model.cool_water_share",
+      "unit": "1",
+      "name": "water, over rock, that keeps a small body cool"
+     },
+     "nd": {
+      "kind": "model.nitrogen_per_dioxide",
+      "unit": "1",
+      "name": "nitrogen, as ammonia, with each kilogram of frozen carbon dioxide"
+     },
+     "fc": {
+      "kind": "model.carbon_core_share",
+      "unit": "1",
+      "name": "nitrogen that follows the iron into the core"
+     },
+     "fm": {
+      "kind": "model.carbon_kept_share",
+      "unit": "1",
+      "name": "nitrogen that freezes into the mantle"
+     },
+     "Me": {
+      "kind": "constant.M_earth",
+      "unit": "kg",
+      "name": "Earth's mass"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "atmosphere.mass",
+      "unit": "kg",
+      "name": "the nitrogen it gives off"
+     }
+    },
+    "source": {
+     "text": "Bergin, E. A. et al. 2015, PNAS 112, 8965",
+     "url": "https://arxiv.org/abs/1507.04756",
+     "where": "table S1: 45 to 56 carbon atoms for each of nitrogen in L and LL chondrites, which baked; CI chondrites, which did not, from Lodders 2021; ammonia near 0.8 % of comets' ice (Mumma and Charnley 2011), which freezes only out where carbon dioxide does"
+    },
+    "explain": {
+     "curious": "Dry little worlds were ovens, and nitrogen was the first thing to boil off.",
+     "science": "Nitrogen arrives with a world's carbon and its coldest ices. Radioactive heat baked the small dry bodies that rocky worlds are made from, and most of their nitrogen left before they ever joined up."
+    },
+    "examples": [
+     {
+      "c": 0.001,
+      "r": 1.0,
+      "w": 0.001,
+      "d": 0.0,
+      "nc": 0.085,
+      "nb": 0.023,
+      "wc": 0.1,
+      "nd": 0.035,
+      "fc": 0.9,
+      "fm": 0.3,
+      "m": 9.874383388144935e+18
+     }
+    ]
+   },
+   "constants": {
+    "Me": "sheet/M_earth"
+   }
+  },
+  {
+   "id": "sse.atmosphere.captured_gas",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "metals",
+     "letter": "Z"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "helium_share",
+     "letter": "y"
+    }
+   ],
+   "params": [
+    {
+     "param": "first_helium",
+     "letter": "y0",
+     "default": 0.24,
+     "range": [
+      0.2,
+      0.3
+     ],
+     "description": "helium before any star made more"
+    },
+    {
+     "param": "helium_made",
+     "letter": "dy",
+     "default": 2.0,
+     "range": [
+      0,
+      10
+     ],
+     "description": "helium made for each part of heavier elements"
+    }
+   ],
+   "references": [
+    "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution as a function of mass and metallicity, MNRAS 315, 543. doi:10.1046/j.1365-8711.2000.03426.x"
+   ],
+   "shown": "Y = 0.24 + 2 Z",
+   "equation": {
+    "name": "What the gas a young world catches is made of",
+    "formula": "Y = y0 + dy * Z\ny = Y / (1 - Z)",
+    "inputs": {
+     "Z": {
+      "kind": "star.metallicity_z",
+      "unit": "1",
+      "name": "everything heavier than helium in the cloud, by mass"
+     },
+     "y0": {
+      "kind": "model.helium_first",
+      "unit": "1",
+      "name": "helium before any star made more"
+     },
+     "dy": {
+      "kind": "model.helium_made",
+      "unit": "1",
+      "name": "helium made for each part of heavier elements"
+     }
+    },
+    "outputs": {
+     "y": {
+      "kind": "matter.helium_mass_share",
+      "unit": "1",
+      "name": "helium's share of the hydrogen and helium a world catches"
+     }
+    },
+    "source": {
+     "text": "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, MNRAS 315, 543",
+     "doi": "10.1046/j.1365-8711.2000.03426.x",
+     "where": "section 2: X = 0.76 − 3 Z, Y = 0.24 + 2 Z, the mix the stars here are made of"
+    },
+    "explain": {
+     "curious": "A young world's first sky is a breath of the cloud its star was born in: hydrogen, with a quarter helium.",
+     "science": "The disc has its star's mix. Hydrogen and helium are caught together; the rest is dust."
+    },
+    "examples": [
+     {
+      "Z": 0.014,
+      "y0": 0.24,
+      "dy": 2.0,
+      "y": 0.2718052738336714
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.atmosphere.plate_carbon",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "speed",
+     "letter": "v"
+    },
+    {
+     "port": "radius",
+     "letter": "r"
+    },
+    {
+     "port": "sea_cover",
+     "letter": "c"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "mantle",
+     "letter": "M"
+    },
+    {
+     "port": "ridges",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "up",
+     "letter": "up"
+    },
+    {
+     "port": "down",
+     "letter": "dn"
+    },
+    {
+     "port": "breath",
+     "letter": "br"
+    },
+    {
+     "port": "fresh",
+     "letter": "N"
+    },
+    {
+     "port": "melt",
+     "letter": "mt"
+    }
+   ],
+   "params": [
+    {
+     "param": "arc_share",
+     "letter": "f",
+     "default": 0.5,
+     "range": [
+      0,
+      1
+     ],
+     "description": "share of the sinking carbon that volcanoes give straight back"
+    },
+    {
+     "param": "gives_up",
+     "letter": "fd",
+     "default": 0.32,
+     "range": [
+      0,
+      1
+     ],
+     "description": "share of the rising rock's gas that gets out"
+    },
+    {
+     "param": "melting_pressure",
+     "letter": "pm",
+     "default": 2270000000.0,
+     "range": [
+      10000000.0,
+      100000000000.0
+     ],
+     "description": "pressure under the ridges at which the rock starts to melt"
+    },
+    {
+     "param": "melted",
+     "letter": "ph",
+     "default": 0.1,
+     "range": [
+      0.001,
+      1
+     ],
+     "description": "share of the rising rock that melts"
+    },
+    {
+     "param": "carbonated",
+     "letter": "h",
+     "default": 500.0,
+     "range": [
+      1,
+      10000
+     ],
+     "description": "depth of new sea floor that sea water reaches"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "gravity",
+     "says": "gravity"
+    },
+    {
+     "port": "mantle",
+     "says": "mantle mass"
+    }
+   ],
+   "references": [
+    "Foley, B. J. 2015, The role of plate tectonic-climate coupling and exposed land area in the development of habitable climates on rocky planets, ApJ 812, 36: eqs. 1 to 6 and 25, and table 2. https://arxiv.org/abs/1509.00427",
+    "Tajika, E. and Matsui, T. 1992, Evolution of terrestrial proto-CO2 atmosphere coupled with thermal history of the earth, EPSL 113, 251. doi:10.1016/0012-821X(92)90223-I"
+   ],
+   "shown": "sinking share = v·L / sea floor",
+   "equation": {
+    "name": "How moving plates carry carbon down and breathe it out",
+    "formula": "A = v * L * 2 * pi * r\nks = if c > 0 then A / (4 * pi * r ^ 2 * c) else 0 * A / r ^ 2\nup = f * ks\ndn = (1 - f) * ks\nbr = fd * 2 * A * pm / (g * M)\nN = A * h\nmt = ph * A * pm / g",
+    "inputs": {
+     "v": {
+      "kind": "heat.plate_speed",
+      "unit": "m s-1",
+      "name": "speed of the plates"
+     },
+     "r": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius of the world"
+     },
+     "c": {
+      "kind": "surface.sea_cover",
+      "unit": "1",
+      "name": "share of the world under the sea"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "gravity at the ground"
+     },
+     "M": {
+      "kind": "interior.mantle_mass",
+      "unit": "kg",
+      "name": "mass of the mantle"
+     },
+     "L": {
+      "kind": "melt.ridge_per_circumference",
+      "unit": "1",
+      "name": "spreading ridge length over the world's circumference"
+     },
+     "f": {
+      "kind": "atmosphere.arc_carbon_share",
+      "unit": "1",
+      "name": "share of the sinking carbon that volcanoes give straight back"
+     },
+     "fd": {
+      "kind": "atmosphere.mantle_gas_share",
+      "unit": "1",
+      "name": "share of the rising rock's gas that gets out"
+     },
+     "pm": {
+      "kind": "model.melting_pressure",
+      "unit": "Pa",
+      "name": "pressure under the ridges at which the rock starts to melt"
+     },
+     "ph": {
+      "kind": "melt.zone_mean_fraction",
+      "unit": "1",
+      "name": "share of the rising rock that melts"
+     },
+     "h": {
+      "kind": "melt.carbonated_depth",
+      "unit": "m",
+      "name": "depth of new sea floor that sea water reaches"
+     }
+    },
+    "outputs": {
+     "up": {
+      "kind": "atmosphere.carbon_return_rate",
+      "unit": "s-1",
+      "name": "share of the crust's carbon given back each second"
+     },
+     "dn": {
+      "kind": "atmosphere.carbon_sinking_rate",
+      "unit": "s-1",
+      "name": "share of it carried into the mantle each second"
+     },
+     "br": {
+      "kind": "atmosphere.mantle_breath_rate",
+      "unit": "s-1",
+      "name": "share of the mantle's carbon breathed out each second"
+     },
+     "N": {
+      "kind": "melt.fresh_basalt_rate",
+      "unit": "m3 s-1",
+      "name": "new basalt that sea water reaches each second"
+     },
+     "mt": {
+      "kind": "melt.made_mass_rate",
+      "unit": "kg s-1",
+      "name": "melt made each second"
+     }
+    },
+    "source": {
+     "text": "Foley, B. J. 2015, ApJ 812, 36",
+     "url": "https://arxiv.org/abs/1509.00427",
+     "where": "eqs. 5 and 6: the sea floor is swallowed as fast as ridges make it, half its carbon comes back through volcanoes, and rock rising under the ridges gives up a third of its own; table 2, melting from 70 km down on Earth, held here as a pressure"
+    },
+    "explain": {
+     "curious": "A sinking sea floor takes old air with it.",
+     "science": "Carbon laid down on the sea floor rides it into the mantle. Volcanoes give part of it back at once; the rest waits until its rock rises under a ridge."
+    },
+    "examples": [
+     {
+      "v": 1.585e-09,
+      "r": 6000000.0,
+      "c": 0.71,
+      "g": 10.0,
+      "M": 4e+24,
+      "L": 1.5,
+      "f": 0.5,
+      "fd": 0.32,
+      "pm": 2270000000.0,
+      "ph": 0.1,
+      "h": 500.0,
+      "up": 1.3952464788732397e-16,
+      "dn": 1.3952464788732397e-16,
+      "br": 3.255348466939219e-18,
+      "N": 44.814819203458406,
+      "mt": 2034592.7918370117
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.atmosphere.lid_carbon",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "burial",
+     "letter": "v"
+    },
+    {
+     "port": "lava",
+     "letter": "w"
+    },
+    {
+     "port": "radius",
+     "letter": "r"
+    },
+    {
+     "port": "sea_cover",
+     "letter": "c"
+    },
+    {
+     "port": "mantle",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "breath",
+     "letter": "br"
+    },
+    {
+     "port": "fresh",
+     "letter": "N"
+    },
+    {
+     "port": "melt",
+     "letter": "mt"
+    }
+   ],
+   "params": [
+    {
+     "param": "melted",
+     "letter": "ph",
+     "default": 0.1,
+     "range": [
+      0.001,
+      1
+     ],
+     "description": "share of the rising rock that melts, and brings all its carbon"
+    },
+    {
+     "param": "density",
+     "letter": "rho",
+     "default": 3000.0,
+     "range": [
+      500,
+      10000
+     ],
+     "description": "density of the crust"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "mantle",
+     "says": "mantle mass"
+    }
+   ],
+   "references": [
+    "Foley, B. J. and Smye, A. J. 2018, Carbon cycling and habitability of Earth-sized stagnant lid planets, Astrobiology 18, 873: eqs. 24 and 29, and table 1. https://arxiv.org/abs/1712.03614"
+   ],
+   "shown": "breath = melt made / (melted share × mantle)",
+   "equation": {
+    "name": "How a world under one still lid breathes out its carbon",
+    "formula": "G = 4 * pi * r ^ 2\nmt = rho * G * v\nbr = mt / (ph * M)\nN = G * w * c",
+    "inputs": {
+     "v": {
+      "kind": "heat.melt_speed",
+      "unit": "m s-1",
+      "name": "how fast new lava and melt bury the crust"
+     },
+     "w": {
+      "kind": "heat.burial_speed",
+      "unit": "m s-1",
+      "name": "how fast lava alone builds up on the ground"
+     },
+     "r": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius of the world"
+     },
+     "c": {
+      "kind": "surface.sea_cover",
+      "unit": "1",
+      "name": "share of the world under the sea"
+     },
+     "M": {
+      "kind": "interior.mantle_mass",
+      "unit": "kg",
+      "name": "mass of the mantle"
+     },
+     "ph": {
+      "kind": "melt.zone_mean_fraction",
+      "unit": "1",
+      "name": "share of the rising rock that melts, and brings all its carbon"
+     },
+     "rho": {
+      "kind": "material.density",
+      "unit": "kg m-3",
+      "name": "density of the crust"
+     }
+    },
+    "outputs": {
+     "br": {
+      "kind": "atmosphere.mantle_breath_rate",
+      "unit": "s-1",
+      "name": "share of the mantle's carbon breathed out each second"
+     },
+     "N": {
+      "kind": "melt.fresh_basalt_rate",
+      "unit": "m3 s-1",
+      "name": "new basalt that sea water reaches each second"
+     },
+     "mt": {
+      "kind": "melt.made_mass_rate",
+      "unit": "kg s-1",
+      "name": "melt made each second"
+     }
+    },
+    "source": {
+     "text": "Foley, B. J. and Smye, A. J. 2018, Astrobiology 18, 873",
+     "url": "https://arxiv.org/abs/1712.03614",
+     "where": "eq. 24 where nearly all the carbon goes with the melt; eq. 29: only lava that reaches the surface can be weathered; the melted share is their typical one"
+    },
+    "explain": {
+     "curious": "With no plates to carry it down, carbon only ever comes up.",
+     "science": "Melt takes nearly all the carbon out of the rock it leaves. Under a still lid nothing sinks to put it back, so the mantle runs out and the air and crust keep the lot."
+    },
+    "examples": [
+     {
+      "v": 8.9e-13,
+      "w": 1.8e-13,
+      "r": 6052000.0,
+      "c": 0.2,
+      "M": 4e+24,
+      "ph": 0.1,
+      "rho": 3000.0,
+      "br": 3.072267118449931e-18,
+      "N": 16.569530526471535,
+      "mt": 1228906.8473799725
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.atmosphere.seafloor_uptake",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "fresh",
+     "letter": "N"
+    },
+    {
+     "port": "carbon_dioxide",
+     "letter": "p"
+    },
+    {
+     "port": "temperature",
+     "letter": "Ts"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "uptake",
+     "letter": "w"
+    }
+   ],
+   "params": [
+    {
+     "param": "measured",
+     "letter": "w0",
+     "default": 55455.0,
+     "range": [
+      1,
+      1000000000.0
+     ],
+     "description": "carbon dioxide Earth's sea floor takes in today"
+    },
+    {
+     "param": "measured_fresh",
+     "letter": "N0",
+     "default": 47.5,
+     "range": [
+      0.01,
+      1000000.0
+     ],
+     "description": "new basalt it takes it in with"
+    },
+    {
+     "param": "measured_gas",
+     "letter": "p0",
+     "default": 33.0,
+     "range": [
+      0.01,
+      1000000.0
+     ],
+     "description": "carbon dioxide it was measured under"
+    },
+    {
+     "param": "measured_warmth",
+     "letter": "T0",
+     "default": 285.0,
+     "range": [
+      200,
+      600
+     ],
+     "description": "warmth it was measured at"
+    },
+    {
+     "param": "acid_exponent",
+     "letter": "n",
+     "default": 0.25,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how it speeds with carbon dioxide"
+    },
+    {
+     "param": "barrier",
+     "letter": "E",
+     "default": 50000.0,
+     "range": [
+      0,
+      200000
+     ],
+     "description": "heat that the reaction must find"
+    },
+    {
+     "param": "density",
+     "letter": "rho",
+     "default": 2900.0,
+     "range": [
+      500,
+      10000
+     ],
+     "description": "density of basalt"
+    },
+    {
+     "param": "reactive",
+     "letter": "x",
+     "default": 0.3,
+     "range": [
+      0,
+      1
+     ],
+     "description": "share of basalt that can hold carbon"
+    },
+    {
+     "param": "molar_mass",
+     "letter": "mb",
+     "default": 0.055,
+     "range": [
+      0.01,
+      0.3
+     ],
+     "description": "mass of that part for each mole of carbon it holds"
+    }
+   ],
+   "positive": [
+    {
+     "port": "temperature",
+     "says": "temperature"
+    }
+   ],
+   "references": [
+    "Foley, B. J. 2015, The role of plate tectonic-climate coupling and exposed land area in the development of habitable climates on rocky planets, ApJ 812, 36: eqs. 7, 25, 30 and 31. https://arxiv.org/abs/1509.00427",
+    "Sleep, N. H., Zahnle, K. and Neuhoff, P. S. 2001, Initiation of clement surface conditions on the earliest Earth, PNAS 98, 3666. doi:10.1073/pnas.071045698",
+    "Mills, B. et al. 2014, Changing tectonic controls on the long-term carbon cycle from Mesozoic to present, Geochem. Geophys. Geosyst. 15, 4866. doi:10.1002/2014GC005530"
+   ],
+   "shown": "w = min(measured × speed-ups, all the basalt can hold)",
+   "equation": {
+    "name": "How much carbon new sea floor takes in",
+    "formula": "w = min(w0 * (N / N0) * (max(p, 0) / p0) ^ n * exp(E / R * (1 / T0 - 1 / Ts)), N * rho * x / mb)",
+    "inputs": {
+     "N": {
+      "kind": "melt.fresh_basalt_rate",
+      "unit": "m3 s-1",
+      "name": "new basalt that sea water reaches each second"
+     },
+     "p": {
+      "kind": "weather.vapour_pressure_pa",
+      "unit": "Pa",
+      "name": "carbon dioxide's share of the air's weight"
+     },
+     "Ts": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "ground temperature"
+     },
+     "w0": {
+      "kind": "atmosphere.seafloor_uptake",
+      "unit": "mol s-1",
+      "name": "carbon dioxide Earth's sea floor takes in today"
+     },
+     "N0": {
+      "kind": "melt.fresh_basalt_rate",
+      "unit": "m3 s-1",
+      "name": "new basalt it takes it in with"
+     },
+     "p0": {
+      "kind": "weather.vapour_pressure_pa",
+      "unit": "Pa",
+      "name": "carbon dioxide it was measured under"
+     },
+     "T0": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "warmth it was measured at"
+     },
+     "n": {
+      "kind": "model.acid_exponent",
+      "unit": "1",
+      "name": "how it speeds with carbon dioxide"
+     },
+     "E": {
+      "kind": "model.weathering_barrier",
+      "unit": "J mol-1",
+      "name": "heat that the reaction must find"
+     },
+     "rho": {
+      "kind": "material.density",
+      "unit": "kg m-3",
+      "name": "density of basalt"
+     },
+     "x": {
+      "kind": "melt.reactive_share",
+      "unit": "1",
+      "name": "share of basalt that can hold carbon"
+     },
+     "mb": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "mass of that part for each mole of carbon it holds"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "the gas constant"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "atmosphere.seafloor_uptake",
+      "unit": "mol s-1",
+      "name": "carbon dioxide the sea floor takes in a second"
+     }
+    },
+    "source": {
+     "text": "Foley, B. J. 2015, ApJ 812, 36",
+     "url": "https://arxiv.org/abs/1509.00427",
+     "where": "eqs. 30 and 31: faster under more carbon dioxide and more warmth, and never more than the new basalt can hold (after Sleep, Zahnle and Neuhoff 2001)"
+    },
+    "explain": {
+     "curious": "New sea floor drinks in old air.",
+     "science": "Sea water carries carbon dioxide into fresh basalt, where it turns to carbonate. Heat and more gas speed it up, until every scrap of fresh rock is used."
+    },
+    "examples": [
+     {
+      "N": 47.5,
+      "p": 33.0,
+      "Ts": 285.0,
+      "w0": 55455.0,
+      "N0": 47.5,
+      "p0": 33.0,
+      "T0": 285.0,
+      "n": 0.25,
+      "E": 50000.0,
+      "rho": 2900.0,
+      "x": 0.3,
+      "mb": 0.055,
+      "w": 55455.0
+     }
+    ]
+   },
+   "constants": {
+    "R": "sheet/R_gas"
+   }
+  },
+  {
+   "id": "sse.atmosphere.water_splits",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "light",
+     "letter": "S"
+    },
+    {
+     "port": "hard_light",
+     "letter": "X"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "splits",
+     "letter": "w"
+    }
+   ],
+   "params": [
+    {
+     "param": "measured",
+     "letter": "f0",
+     "default": 1.0378e-08,
+     "range": [
+      0,
+      1
+     ],
+     "description": "light from 170 to 185 nm that Earth gets from a quiet Sun, over its whole ball"
+    },
+    {
+     "param": "measured_light",
+     "letter": "S0",
+     "default": "sheet/S_sun",
+     "range": [
+      1,
+      100000
+     ],
+     "description": "starlight it was measured in"
+    },
+    {
+     "param": "measured_share",
+     "letter": "x0",
+     "default": 3.35e-06,
+     "range": [
+      1e-09,
+      1
+     ],
+     "description": "share of the Sun's light that is hard today"
+    },
+    {
+     "param": "liveliness",
+     "letter": "n",
+     "default": 0.41,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how this light grows as a star's hard light does"
+    }
+   ],
+   "references": [
+    "Zahnle, K. J., Lupu, R., Catling, D. C. and Wogan, N. 2020, Creation and evolution of impact-generated reduced atmospheres of early Earth, Planet. Sci. J. 1, 11: eq. 20, table 2 and section 4.1.2. https://arxiv.org/abs/2001.00095",
+    "Kasting, J. F. 1990, Bolide impacts and the oxidation state of carbon in the Earth's early atmosphere, Orig. Life Evol. Biosph. 20, 199. doi:10.1007/BF01808105"
+   ],
+   "shown": "splits = Sun's today × brighter × livelier",
+   "equation": {
+    "name": "How fast starlight splits water high in an air",
+    "formula": "w = if S <= 0 or X <= 0 then 0 * f0 else f0 * (S / S0) * (X / S / x0) ^ n",
+    "inputs": {
+     "S": {
+      "kind": "planet.insolation",
+      "unit": "W m-2",
+      "name": "starlight where the world is"
+     },
+     "X": {
+      "kind": "planet.xuv_flux",
+      "unit": "W m-2",
+      "name": "X-ray and far-ultraviolet light on the world"
+     },
+     "f0": {
+      "kind": "atmosphere.water_split_rate",
+      "unit": "mol m-2 s-1",
+      "name": "light from 170 to 185 nm that Earth gets from a quiet Sun, over its whole ball"
+     },
+     "S0": {
+      "kind": "planet.insolation",
+      "unit": "W m-2",
+      "name": "starlight it was measured in"
+     },
+     "x0": {
+      "kind": "light.share",
+      "unit": "1",
+      "name": "share of the Sun's light that is hard today"
+     },
+     "n": {
+      "kind": "model.ultraviolet_slope",
+      "unit": "1",
+      "name": "how this light grows as a star's hard light does"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "atmosphere.water_split_rate",
+      "unit": "mol m-2 s-1",
+      "name": "water split on each square metre each second"
+     }
+    },
+    "source": {
+     "text": "Zahnle, K. J. et al. 2020, Planet. Sci. J. 1, 11",
+     "url": "https://arxiv.org/abs/2001.00095",
+     "where": "table 2: 2.5e12 photons a second on each square centimetre from 170 to 185 nm, a quarter of it over the whole ball; a young Sun gave 4 times as much of it and 30 times as much of its hardest light, which sets the power 0.41"
+    },
+    "explain": {
+     "curious": "Sunlight splits water, and the pieces burn a poisonous air clean.",
+     "science": "What is left of a split water molecule turns carbon monoxide into carbon dioxide. A thick sky of it lasts some tens of millions of years over a wet world, and for ever over a dry one."
+    },
+    "examples": [
+     {
+      "S": 1000.0,
+      "X": 0.00455935,
+      "f0": 1.0378e-08,
+      "S0": 1000.0,
+      "x0": 3.35e-06,
+      "n": 0.41,
+      "w": 1.1775937654057857e-08
      }
     ]
    }

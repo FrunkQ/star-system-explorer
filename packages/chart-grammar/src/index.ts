@@ -49,6 +49,8 @@ export { radius, distanceAt, fitScale, polar, scaleRings } from "./scale.ts";
 export type { RadialScale } from "./scale.ts";
 export { STAMP_LABELS, HONESTY, stampLabel } from "./stamps.ts";
 export { default as FilterChain } from "./FilterChain.svelte";
+export { default as GlassSlider } from "./GlassSlider.svelte";
+export { crtGlass, curvedGlass } from "./crt-glass.svelte.ts";
 export { default as Legend } from "./Legend.svelte";
 export { markExtent, markPattern } from "./extent.ts";
 export { default as Settings } from "./Settings.svelte";
@@ -58,3 +60,4 @@ export { deliver, deliverOut, playDelivery, keyframesFor, easingFor, staggerOf, 
 export type { Playing } from "./deliver.ts";
 export { pageTurn, turnDrag, turnCommits, curlTurn, curlAt, easeTurn, CURL_MS } from "./page-turn.ts";
 export type { TurnDrag, PageTurnOptions, Curl, CurlTurnOptions } from "./page-turn.ts";
+export { ageClock, ageWords, dateFrom, starsOf, timeLead, type AgeOf } from "./clocks.ts";

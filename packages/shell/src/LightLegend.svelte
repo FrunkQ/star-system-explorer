@@ -8,6 +8,8 @@
 <script lang="ts">
   import { HONESTY_WORDS, lensRecipe, type ViewLens, type LightDescription } from "../../ui-contract/src/index.ts";
 
+  import HeatKey from "../../chart-grammar/src/HeatKey.svelte";
+
   let { lens, lights, missing, names }: { lens: ViewLens; lights: readonly LightDescription[]; missing: readonly string[]; names: ReadonlyMap<string, string> } = $props();
 
   const recipe = $derived(lensRecipe(lens));
@@ -49,7 +51,9 @@
         <div class="legend" aria-label="What the colours mean">
           <div class="k">What the colours mean</div>
           <p>{recipe.legend}</p>
-          {#if recipe.channels.length}
+          {#if recipe.ramp === "heat"}
+            <HeatKey />
+          {:else if recipe.channels.length}
             <ul class="channels">
               {#each recipe.channels as c (c.label)}<li><span class="sw" style="background:{c.colour}"></span>{c.label}</li>{/each}
             </ul>

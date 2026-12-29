@@ -119,6 +119,8 @@ fn unit(seed: u64, i: u64) -> f64 {
 impl Rays {
     /// The rays of `c` on a world of `radius_km`, their soil's factors today.
     /// None when they reach no farther than the continuous ejecta.
+    // plumbing: lays a crater's rays out at random bearings; how far and
+    // how thick is the ray blocks'.
     pub fn of(laws: &RayLaws, c: &Crater, radius_km: f64, factors: [f64; 3]) -> Option<Rays> {
         let rim_m = 0.5 * c.d_km * 1000.0;
         let blanket_m = BLANKET_DIAMETERS * c.d_km * 1000.0;

@@ -119,6 +119,16 @@ try {
     });
     await page.locator("body").press("Escape");
     await page.waitForSelector(".app:not([data-filled])");
+    // Pressed twice at once, before the browser has filled the screen, it is not left filled.
+    await page.waitForFunction(() => !document.fullscreenElement);
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window);
+      w.__full = 0;
+      document.addEventListener("fullscreenchange", () => (w.__full += document.fullscreenElement ? 1 : 0));
+      for (let i = 0; i < 2; i++) document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "f", bubbles: true }));
+    });
+    // A browser may refuse the page the whole screen with no real press; Chromium does not.
+    await page.waitForFunction((full) => /** @type {any} */ (window).__full >= full && !document.fullscreenElement, name === "chromium" ? 1 : 0, { timeout: 5000 }).catch(() => assert.fail("F twice at once leaves the browser full"));
     assert.ok(await page.locator("[data-campaign-clock]").isVisible(), "the clock is back");
     await desk(page, "Explore");
     await page.locator("body").press("f");

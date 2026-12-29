@@ -4,8 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { TOWN, buildOfPlan, builtModel, cellsOf, coveredBy, fits, groundReach, joinsOf, loadsOf, makeBase, makeFloating, makeOrbital, makeRock, nearestWorn, placeBuild, planOfBuild, restyled, roomChanged, routeWays, shellOf, smallPicture, standBuilt, storeWords, styleFor, withoutRoom, withPiece, withPower, withRoom, wornGround, type BaseOrder, type BasePlan, type BuildRecipe, type MadeBase } from "../src/index.ts";
-import { rockShare } from "../src/works-pieces.ts";
+import { TOWN, buildOfPlan, builtModel, cellsOf, coveredBy, digReach, fits, groundReach, joinsOf, loadsOf, makeBase, makeFloating, makeOrbital, makeRock, nearestWorn, placeBuild, planOfBuild, restyled, roomChanged, routeWays, shellOf, smallPicture, standBuilt, storeWords, styleFor, withoutRoom, withPiece, withPower, withRoom, wornGround, type BaseOrder, type BasePlan, type BuildRecipe, type MadeBase } from "../src/index.ts";
+import { pitVolume, rockLength, rockMesh, rockReach, type RockShape } from "../src/mined-rock.ts";
 import type { BaseDesignRules, BaseSums, PartsPalette, StationSums } from "../../ui-contract/src/index.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../packs/${p}/pack.json`, import.meta.url), "utf8")).provides.other;
@@ -388,10 +388,42 @@ test("a works goes right round a small asteroid: everything is strapped on, none
     for (const [i, a] of tied.entries()) {
       const [ra, la] = [a.part.shape.radius_m, a.part.shape.length_m];
       const t = (a.x0 + la / 2 - placed[0]!.x0) / placed[0]!.part.shape.length_m;
-      assert.ok(Math.hypot(a.y, a.z) - ra > across(r) * rockShare(t, (Math.atan2(a.y, a.z) * 180) / Math.PI), `${a.key} is in the rock`);
+      assert.ok(Math.hypot(a.y, a.z) - ra > rockReach(r.parts[0]!.rock!, t, (Math.atan2(a.y, a.z) * 180) / Math.PI), `${a.key} is in the rock`);
       for (const b of tied.slice(i + 1)) if (Math.abs(a.x0 + la / 2 - b.x0 - b.part.shape.length_m / 2) < (la + b.part.shape.length_m) / 2) assert.ok(Math.hypot(a.y - b.y, a.z - b.z) > 0.99 * (ra + b.part.shape.radius_m), `${a.key} is in ${b.key}`);
     }
   }
+});
+
+test("a mined-out asteroid: as much rock is gone as was dug, the lifts stand in its pit, and its plant clears the edge", () => {
+  const lump = { seed: "s/small:works-3", figure: { kind: "irregular", axes_m: [150, 90, 70] as [number, number, number], lobes: [], relief: 0.2, albedo: 0.06, weathering: 1 } };
+  const station = (people: number) => ({ volume_m3: each * people, radiator_m2: 8 * people, solar_m2: 10 * people, gravity_g: 0 }) as unknown as StationSums;
+  const of = (people: number, pit_m3: number, figure = lump) => makeRock({ name: "Rock", people, purpose: "mining", seed: 3 }, rules, palette, station(people), sums(people, { ...MOON, pit_m3 }), figure).recipe!;
+  const r = of(60, 900_000);
+  const rock = r.parts[0]!.rock!;
+  assert.ok(Math.abs(pitVolume(rock.pit!) / 900_000 - 1) < 0.01, `${pitVolume(rock.pit!)}`);
+  assert.ok(of(60, 9_000_000).parts[0]!.radius_m! > r.parts[0]!.radius_m!, "more dug needs a bigger rock");
+  const { placed, notes } = placeBuild(r, palette);
+  assert.deepEqual(notes, []);
+  const face = placed[0]!.x0 + placed[0]!.part.shape.length_m;
+  const lifts = placed.find((q) => q.key === "lifts")!;
+  assert.ok(Math.abs(lifts.x0 - (face - rock.pit!.deep_m)) < 0.02, "they stand on its floor");
+  assert.ok(lifts.x0 + lifts.part.shape.length_m > face + 1, "and come out of it");
+  for (const q of placed.filter((x) => x.key.startsWith("works-"))) {
+    const [d, far] = [Math.hypot(q.y, q.z), Math.hypot(q.part.shape.radius_m, (q.part.shape.span_m ?? 0) / 2)];
+    assert.ok(d - far > rock.pit!.rim_m, `${q.key} hangs over the pit`);
+    assert.ok(d + far < rockReach(rock, 1, (Math.atan2(q.y, q.z) * 180) / Math.PI), `${q.key} hangs off the rock`);
+  }
+  // The mesh is shut, and what it holds is the lump less its pit: its volume by the divergence theorem.
+  const held = (s: RockShape) => {
+    const p = rockMesh(s, 96).positions;
+    let v = 0;
+    for (let i = 0; i < p.length; i += 9) v += (p[i]! * (p[i + 4]! * p[i + 8]! - p[i + 5]! * p[i + 7]!) - p[i + 1]! * (p[i + 3]! * p[i + 8]! - p[i + 5]! * p[i + 6]!) + p[i + 2]! * (p[i + 3]! * p[i + 7]! - p[i + 4]! * p[i + 6]!)) / 6;
+    return v;
+  };
+  const { pit: _, ...whole } = rock;
+  assert.ok(held(whole) > 0, "faces look out");
+  assert.ok(Math.abs((held(whole) - held(rock)) / 900_000 - 1) < 0.04, `${held(whole) - held(rock)}`);
+  assert.ok(rockLength(rock) > 0 && Math.abs(rockLength(rock) - r.parts[0]!.length_m!) < 0.02);
 });
 
 test("a gas station in orbit racks what it keeps ahead of its people: every tank there, none in another or in the plant, an arm for each ship", () => {
@@ -449,4 +481,29 @@ test("afloat, in any look a base on the ground can have: modular rooms on decks,
       const bag = placed.find((q) => q.part.id === "envelope")!;
       assert.ok(bag.x0 > top && placed.find((q) => q.key === "yoke")!.x0 > top, `${said}: roof and envelope over it all`);
     }
+});
+
+test("a mine's pit and tip lie clear of everything that stands there and of each other", async () => {
+  const m = await make({ people: 60, purpose: "mining" }, { ...MOON, stores: [won("ore", "silo", 1500, 10)], pit_m3: 1.6e6, spoil_m3: 1.56e6 });
+  const [pit, tip] = m.digs!;
+  assert.deepEqual([pit!.id, tip!.id], ["pit", "tip"]);
+  assert.ok(Math.hypot(pit!.east_m - tip!.east_m, pit!.north_m - tip!.north_m) > digReach(pit!.digs) + digReach(tip!.digs));
+  for (const d of [pit!, tip!]) for (const p of m.pieces) assert.ok(Math.hypot(p.east_m - d.east_m, p.north_m - d.north_m) > digReach(d.digs) + groundReach(p.recipe, palette), `${p.id} by the ${d.id}`);
+  assert.equal((await make({ people: 60, purpose: "refinery" }, MOON)).digs, undefined);
+});
+
+test("a launch pad stands clear of the base, its tower falling short of the rooms: a ring for a small place, a trench for a big one", async () => {
+  for (const [people, table] of [[12, "launch-ring"], [200, "launch-mount"]] as const)
+    for (const there of [MOON, MILD]) {
+      const m = await make({ people, launch: true }, there);
+      const pad = m.pieces.find((p) => p.id === "launch")!;
+      const model = builtModel(pad.recipe, palette)!;
+      assert.ok(pad.recipe.parts.some((b) => b.part === table) && model.table);
+      const tower = placeBuild(pad.recipe, palette).placed.find((q) => q.key === "tower")!;
+      const top = tower.x0 + tower.part.shape.length_m;
+      for (const q of placeBuild(m.pieces[0]!.recipe, palette).placed) assert.ok(Math.hypot(q.y - pad.east_m, q.z - pad.north_m) > top, `${q.key}: ${Math.hypot(q.y - pad.east_m, q.z - pad.north_m)} from a tower ${top} high`);
+      for (const p of m.pieces) if (p !== pad) assert.ok(Math.hypot(p.east_m - pad.east_m, p.north_m - pad.north_m) > groundReach(pad.recipe, palette), p.id);
+      assert.ok(m.plan.ways!.length > 0);
+    }
+  assert.ok(!(await make({ people: 12 }, MOON)).pieces.some((p) => p.id === "launch"));
 });

@@ -233,31 +233,35 @@ impl Circulation {
     ///
     /// The laws are blocks (RB2): `sse.climate.surface_torque_weight`, summed
     /// over each cell here by the midpoint rule, and
-    /// `sse.climate.easterly_share`.
+    /// `sse.climate.easterly_share`. It rests on the cells' edges alone, and
+    /// every place under the trade winds asks for it, so it is worked out
+    /// once for each set of edges (SR3).
     pub fn easterly_share(&self) -> f64 {
         let e = &self.edges_deg;
-        let Ok(weight) = sse_physics::law("sse.climate.surface_torque_weight") else {
-            return 1.0;
-        };
-        let (mut east, mut west) = (0.0, 0.0);
-        for i in 0..e.len().saturating_sub(1) {
-            let steps = 24;
-            let mut s = 0.0;
-            for k in 0..steps {
-                let f = (k as f64 + 0.5) / steps as f64;
-                let lat = (e[i] + f * (e[i + 1] - e[i])) * m::PI / 180.0;
-                let w = weight.run1(&[f, lat]).unwrap_or(0.0);
-                s += w * (e[i + 1] - e[i]) / steps as f64;
+        *sse_physics::memo_for("sse.climate.easterly_share", e, || {
+            let Ok(weight) = sse_physics::law("sse.climate.surface_torque_weight") else {
+                return 1.0;
+            };
+            let (mut east, mut west) = (0.0, 0.0);
+            for i in 0..e.len().saturating_sub(1) {
+                let steps = 24;
+                let mut s = 0.0;
+                for k in 0..steps {
+                    let f = (k as f64 + 0.5) / steps as f64;
+                    let lat = (e[i] + f * (e[i + 1] - e[i])) * m::PI / 180.0;
+                    let w = weight.run1(&[f, lat]).unwrap_or(0.0);
+                    s += w * (e[i + 1] - e[i]) / steps as f64;
+                }
+                if i % 2 == 0 {
+                    east += s;
+                } else {
+                    west += s;
+                }
             }
-            if i % 2 == 0 {
-                east += s;
-            } else {
-                west += s;
-            }
-        }
-        sse_physics::run("sse.climate.easterly_share", &[west, east])
-            .map(|v| v[0])
-            .unwrap_or(1.0)
+            sse_physics::run("sse.climate.easterly_share", &[west, east])
+                .map(|v| v[0])
+                .unwrap_or(1.0)
+        })
     }
 
     /// Whether the prevailing surface wind at a latitude blows from the east.

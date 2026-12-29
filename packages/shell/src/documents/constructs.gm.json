@@ -24,16 +24,14 @@
       "group": "travel",
       "label": "Ships and stations",
       "order": 3,
-      "hint": "The ships, stations and sites here; add one from the game pack's stock, edit it, or take it out of play",
-      "needs": ["templates"]
+      "hint": "The ships, stations and sites here; show one to the players, edit it, or take it out of play; a game pack adds its stock to choose from"
     },
     {
       "scale": "world",
       "group": "world",
       "label": "Ships and stations",
       "order": 3,
-      "hint": "What is at this world; Add here puts a stock ship, station or site on it",
-      "needs": ["templates"]
+      "hint": "What is at this world; Add here puts a game pack's stock ship, station or site on it"
     }
   ]
 }

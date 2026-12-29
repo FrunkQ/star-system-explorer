@@ -86,6 +86,8 @@ laws!(
     isolation_mass: 1 = held("sse.growth.pebble_isolation_mass"),
     pebble_capture: 2 = held("sse.growth.pebble_capture"),
     pebble_flux: 1 = held("sse.growth.pebble_flux"),
+    air_floor: 1 = held("sse.growth.air_floor_temperature"),
+    pebble_survival: 1 = held("sse.growth.pebble_survival"),
     core_envelope: 2 = held("sse.growth.core_envelope"),
     contraction_time: 1 = held("sse.growth.contraction_time"),
     gap: 3 = held("sse.growth.gas_gap"),
@@ -103,6 +105,7 @@ laws!(
     birth_mass: 1 = held("sse.star.birth_mass"),
     triple_limit: 1 = held("sse.stability.triple_limit"),
     metal_share: 1 = held("sse.star.metal_share"),
+    settling_time: 1 = held("sse.star.thermal_timescale"),
     contraction_time: 1 = held("sse.star.contraction_time"),
     life_dates: 4 = held("sse.star.life_dates"),
     core_luminosity: 1 = held("sse.star.core_luminosity"),
@@ -113,11 +116,14 @@ laws!(
     helium_star_radius: 1 = held("sse.star.helium_star_radius"),
     white_dwarf_radius: 1 = held("sse.remnant.white_dwarf_radius"),
     neutron_star_glow: 2 = held("sse.remnant.neutron_star_glow"),
+    gravitational_radius: 1 = held("sse.gravity.gravitational_radius"),
 });
 
 laws!(
     /// Stage 6, the violent phase.
     UpheavalLaws, "sse-formation.laws.upheaval", {
+    escape_speed: 1 = held("sse.planet.escape_velocity"),
+    hill_spacing: 4 = held("sse.stability.hill_spacing"),
     safronov_number: 1 = held("sse.upheaval.safronov_number"),
     encounter_odds: 2 = held("sse.upheaval.encounter_odds"),
     crossing_time: 1 = held("sse.upheaval.crossing_time"),
@@ -145,6 +151,7 @@ laws!(
 laws!(
     /// Stage 7, the leftovers.
     LeftoverLaws, "sse-formation.laws.leftovers", {
+    hill_radius: 1 = held("sse.orbit.hill_radius"),
     body_density: 1 = held("sse.leftovers.body_density"),
     diameter: 1 = held("sse.leftovers.diameter"),
     rank_weight: 1 = held("sse.leftovers.rank_weight"),
@@ -178,3 +185,20 @@ laws!(
     cloud_size: 3 = held("sse.accrete.cloud_size"),
     run_length: 1 = held("sse.accrete.run_length"),
 });
+
+laws!(
+    /// Secular change: orbits slowly turning each other.
+    SecularLaws, "sse-formation.laws.secular", {
+    stretch: 1 = held("sse.secular.stretch_amplitude"),
+    stretch_of: 1 = held("sse.secular.stretch_of_amplitude"),
+    tilt: 1 = held("sse.secular.tilt_amplitude"),
+    tilt_of: 2 = held("sse.secular.tilt_of_amplitude"),
+    weight: 1 = held("sse.secular.mode_weight"),
+    pull: 3 = held("sse.secular.pull_on_neighbour"),
+    line_up: 1 = held("sse.secular.line_up_time"),
+});
+
+/// A row of the data sheet in force, in SI.
+pub(crate) fn row(id: &str) -> f64 {
+    sse_physics::constant_or_base(id).unwrap_or_else(|| panic!("sheet row {id}"))
+}

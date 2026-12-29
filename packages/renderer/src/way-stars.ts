@@ -13,6 +13,7 @@ import type { Vec3 } from "./frames.ts";
 import { luxOfStar, starLuxAtTop } from "./lights.ts";
 import { glareLadder, glareTotal } from "./finish-glare.ts";
 import { LONG_CLIP, LONG_STARS, starTint } from "./stars-behind.ts";
+import { DOME_LONG_WHITE } from "./sky-dome.ts";
 
 /** How far from the system the eye stands for each read on the way, pc: nearest first, each about four times the one before, so a star
  * that comes into sight on the way is on the list by the time the camera is where it can be seen. */
@@ -146,8 +147,10 @@ export async function readWayStars(s: WayReader, system: string, place: WayPlace
   const near = await s.localStars?.({ ...(place.star ? { centre: place.star } : {}), radius_pc: WAY_NEAR_PC, limit: WAY_NEAR_MOST });
   const list = near?.ok ? (readLocalStars(near.local)?.stars ?? []) : [];
   const seen: SeenFromPlace[] = [];
-  // The system's own sky, where the app has it already; else as deep as the rest, in its turn.
-  const kept = skyStore.peek(s, system);
+  // The system's own sky, read into the app's store in its turn if it is not there yet: the system's own screen shows it at
+  // the end of the way in. Read here for the way alone, it was read again there, behind every picture, and the last seconds
+  // of the zoom had no stars (27 Dec 2026).
+  const kept = await skyStore.until(s, system, WAY_LIMIT, true).catch(() => undefined);
   const own = kept && kept.from === place.from && kept.limit_mag >= WAY_LIMIT ? kept : null;
   if (own) seen.push({ xyz_pc: place.pc, address: own.points.address, dir: own.points.dir, distance_pc: own.points.distance_pc, mag: own.points.mag, sun_mag_v: own.sun_mag[SKY_EYE] ?? 0 });
   for (const d of own ? WAY_EYES_PC : [0, ...WAY_EYES_PC]) {
@@ -248,6 +251,9 @@ export function wayExposure(w: WayStars, eye_pc: Vec3, pixel_sr: number): number
  * inverse square of the way left, and close in it is what shortens the exposure. `gas_cd`: what the meter reads of the galaxy,
  * against which one star passed counts for little (`PASSER_MOST`): flown past close by, its few pixels would be the brightest
  * thing in the frame for one picture, and the whole view flashed dark (the PC's film, 27 Dec 2026).
+ *
+ * The target counts by how far ahead it is, wherever it stands across the picture: at the end the camera goes over from it to
+ * its world, and the exposure is held as it leaves. Metered only in the frame, the whole galaxy lit up in one picture.
  */
 export function wayMeter(w: WayStars, eye_pc: Vec3, view: { forward: Vec3; up: Vec3; fovY: number; aspect: number }, gas_cd = Infinity): { stars: number; target: number } {
   const { forward: f, up: u } = view;
@@ -263,8 +269,17 @@ export function wayMeter(w: WayStars, eye_pc: Vec3, view: { forward: Vec3; up: V
   const most = PASSER_MOST * gas_cd * omega;
   let stars = 0;
   for (let i = 0; i < w.n; i++) stars += Math.min(most, lux(w.at_pc[3 * i]! - eye_pc[0], w.at_pc[3 * i + 1]! - eye_pc[1], w.at_pc[3 * i + 2]! - eye_pc[2], w.lux_1pc, 3 * i));
-  return { stars: stars / omega, target: lux(-eye_pc[0], -eye_pc[1], -eye_pc[2], w.target_lux, 0) / omega };
+  const ahead = -(eye_pc[0] * f[0] + eye_pc[1] * f[1] + eye_pc[2] * f[2]);
+  return { stars: stars / omega, target: ahead > 0 ? lux(ahead * f[0], ahead * f[1], ahead * f[2], w.target_lux, 0) / omega : 0 };
 }
+/**
+ * The least scale the galaxy's gas and smooth starlight are drawn at among the stars, where the meter reads them at
+ * `gas_cd`: they stay a faint wash as bright, near enough, as the band behind the system's own screen
+ * (`DOME_LONG_WHITE`, which is its brightest hundredth: the middling part of the frame is put at half of that). Half and
+ * no less, because the finish's tone curve shows faint light as its square (Khronos PBR Neutral below 0.08): at a fifth
+ * the wash came out 1 of 255 and still read as black (the PC's film, 27 Dec 2026).
+ */
+export const wayGasScale = (gas_cd: number): number => (gas_cd > 0 ? DOME_LONG_WHITE / 2 / gas_cd : 0);
 /** The most one star passed adds to the meter, against the galaxy's own reading. */
 const PASSER_MOST = 0.02;
 

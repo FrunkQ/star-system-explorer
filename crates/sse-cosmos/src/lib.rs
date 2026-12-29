@@ -23,6 +23,7 @@ pub mod glow_mix;
 pub mod haloes;
 pub mod home;
 pub mod infall;
+mod landing;
 pub mod ledger;
 pub mod measured;
 pub mod model;
@@ -30,6 +31,9 @@ pub mod near;
 pub mod nucleus;
 pub mod origin;
 pub mod pairs;
+mod passing;
+#[cfg(test)]
+mod passing_tests;
 pub mod patch;
 pub mod remains;
 pub mod rings;
@@ -145,8 +149,6 @@ mod arms_tests;
 mod estimate_tests;
 #[cfg(test)]
 mod pairs_tests;
-#[cfg(test)]
-mod spin_survey_tests;
 #[cfg(test)]
 mod supply_tests;
 #[cfg(test)]

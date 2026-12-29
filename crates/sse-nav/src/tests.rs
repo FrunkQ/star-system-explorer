@@ -103,6 +103,7 @@ fn ideal() -> NavSystem {
         t0_s: 0.0,
         bodies: vec![b("earth", 1.0, 0.0), b("mars", 1.524, 0.0)],
         belts: vec![],
+        system_names: Default::default(),
     }
 }
 
@@ -166,6 +167,31 @@ fn fixture_transfers_match_analytic_solutions() {
     // The Hohmann arc ends at Mars's orbit.
     let end = *h.track.last().unwrap();
     assert!((norm(end) - r2).abs() < 1e-6 * r2);
+}
+
+/// VS4: a straight line leaves out the star's pull, so a push weaker than
+/// that pull at the nearer end is offered no torch flight, but still its coasts. At
+/// 1 au from the Sun the pull is 5.93 mm/s² (absolute), 0.0006 g.
+#[test]
+fn a_push_weaker_than_the_stars_pull_flies_no_straight_line() {
+    let s = settings();
+    let sys = ideal();
+    let mut ship = s.ships["fusion-torch"].clone();
+    ship.exhaust_km_s = 100.0;
+    let kinds = |g: f64| {
+        let mut one = ship.clone();
+        one.accel_g = g;
+        let to = Endpoint::Body(sys.bodies[1].address.clone());
+        let from = Endpoint::Body(sys.bodies[0].address.clone());
+        plan(&s, &sys, &req(one, from, Some(to), Prefer::Fastest)).unwrap()
+    };
+    let torch = |p: &crate::RoutePlan| p.candidates.iter().any(|c| c.kind == "torch");
+    let gentle = kinds(0.0005);
+    assert!(!torch(&gentle), "{:?}", gentle.candidates[0].label);
+    let why = gentle.refused.iter().find(|r| r.kind == "torch").unwrap();
+    assert!(why.why.contains("0.0059 m/s² at 1.00 au"), "{}", why.why);
+    assert!(gentle.candidates.iter().any(|c| c.kind == "hohmann"));
+    assert!(torch(&kinds(0.0007)));
 }
 
 #[test]

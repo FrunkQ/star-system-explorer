@@ -659,12 +659,22 @@ export function widthAt(plan: JourneyPlan, t: number): number {
   return l.w0 * 10 ** (l.w1 < l.w0 ? -p : p);
 }
 
+/** An even way that starts and stops softly over a quarter of it at each end: the sky's turn stood still between one picture
+ * and the next (28 Dec 2026). */
+function softEnds(x: number): number {
+  const a = 0.25;
+  const v = 1 / (1 - a);
+  return x < a ? (v * x * x) / (2 * a) : x > 1 - a ? 1 - (v * (1 - x) ** 2) / (2 * a) : v * (x - a / 2);
+}
+
 const POLE: Vec3 = [0, 0, 1];
 function aimAt(plan: JourneyPlan, entry: number, t: number, w: number): { dir: Vec3; up: Vec3; pole: Vec3 } {
   const s = plan.slant;
   if (s && (entry === s.low || entry === s.low - 1) && t > s.t[0] && t < s.t[1]) {
-    const [w0, w1] = [widthAt(plan, s.t[0]), widthAt(plan, s.t[1])];
-    const u = Math.max(0, Math.min(1, lg(widthAt(plan, t) / w0) / lg(w1 / w0)));
+    // By how far the zoom has gone as it is travelled: a gap crossed in one fade is a few factors of ten in a moment, and by
+    // the width alone the turn raced through it with them (the whole sky swung round in a second, 27 Dec 2026).
+    const [g0, g1] = [gone(plan, s.t[0]), gone(plan, s.t[1])];
+    const u = softEnds(Math.max(0, Math.min(1, (gone(plan, t) - g0) / Math.max(1e-9, g1 - g0))));
     const at = turnBetween(s.from, s.to, u);
     const pole = slerp(POLE, takenUp(s.m, POLE), u);
     return entry === s.low ? { dir: broughtDown(s.m, at.dir), up: broughtDown(s.m, at.up), pole: broughtDown(s.m, pole) } : { ...at, pole };

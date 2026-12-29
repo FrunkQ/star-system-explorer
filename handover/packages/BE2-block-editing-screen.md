@@ -55,6 +55,22 @@ flow.
   that set still used the working in force (`library_with` served the library in force when a set had no fills), so
   withdrawing it was refused: sets are now always tried on the library below the campaign's pack.
 
+- **A tick moved the next box (27 Dec 2026).** A confirmed check left the kernel's next answer, so the card moved its row to
+  the foot of the list and added a line to "What you have changed" above it. Every other box jumped about 20 to 120 px a
+  moment after each tick, and a press on its way down missed (`shell.e2e` red in Firefox on PR 1378; the lost press was
+  reproduced in Chromium by aiming at the second box as the first was ticked). Now every check keeps its row, ticked or
+  not (`checkRows`), in an order of its own; a confirmed check is said in its row only, not among the changes above
+  (`changeLines`); and one that then moves elsewhere than was agreed is unticked where it stands.
+
+## Added with SF1 (27 Dec 2026), for every flow
+
+- **Try it on an example**: a flow that nothing here uses said only "No body uses this flow yet". It now offers its own worked examples
+  (its `tests`), each with its numbers, wherever its inputs are plain ones. A flow that reads a whole world's climate offers none.
+- **Change its numbers** (GM, on a desk where changes are not made): goes to the Edit desk with the flow still in front
+  (`ViewContext.toEdit`), where before its numbers could be read and nothing said how to change them.
+- A flow that starts at `craft.drawn` shows the face it gives (`FlowFace.svelte`), and its draft says "Follows": see
+  `SF1-ships-with-faces.md`.
+
 ## Tests
 
 - `crates/sse-kernel/src/form_tests.rs`: the shipped bare-world warmth opens as a form that checks and changes
@@ -66,6 +82,8 @@ flow.
 - `physics.test.ts` also: "+c" at 0 changes nothing and takes the output's unit; at 10 K it adds 10 K.
 - `tests/ui/shell.e2e.mjs` (U3, CI already runs it): the setting path through the Draft card, then "Change this" on
   Tarn's surface temperature, a factor added, its checks confirmed, adopted as a second set and withdrawn.
+- `shell.e2e.mjs` `confirmMoved`: no box moves while a tick is answered (red on the card before 27 Dec); `physics.test.ts`:
+  each check keeps its row before, during and after the answer, ticked and unticked.
 - `form_tests.rs` also: two sets departing from one check build one fudge row and load; withdrawing a working tries
   the rest on the shipped library. Both seen red with their fix taken out.
 - Golden: area `physics-creator` gains `form_of_block` and a `make number` case (its line now says the Number in
@@ -73,7 +91,7 @@ flow.
 
 ## Next
 
-- `attach` and `set` items stay reserved. Flow edits still say "Does not reach yet" (`reach_of`); new workings reach.
+- `attach` and `set` items stay reserved. Flow edits still say "Does not reach yet" (`reach_of`), but for a flow a craft's picture reads (SF1); new workings reach.
 - "Keep as it was" on held things, "From your physics" on cards, the "Shipped | Yours" switch (BE8) and a table's
   "Carry the slope on" are not built yet.
 - Ship roles open in this editor (RO4c): the page's subject comes from the bench, so a ship bench needs no change here.

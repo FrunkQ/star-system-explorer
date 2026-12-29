@@ -1,0 +1,562 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.secular",
+ "about": "RB6b: how planets slowly change each other's orbits: the stretch and tilt counted so angular momentum adds up, and how strongly one turns another.",
+ "atoms": [
+  {
+   "id": "sse.secular.stretch_amplitude",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "eccentricity",
+     "letter": "e"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "amplitude",
+     "letter": "x"
+    }
+   ],
+   "references": [
+    "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72. doi:10.1051/0004-6361/201630022"
+   ],
+   "shown": "x² = 2(1 − √(1−e²))",
+   "equation": {
+    "name": "An orbit's stretch, counted fairly",
+    "formula": "c = clamp(e, 0, 1)\nx = sqrt(2 * c * c / (1 + sqrt(1 - c * c)))",
+    "inputs": {
+     "e": {
+      "kind": "orbit.eccentricity_plain",
+      "unit": "1",
+      "name": "how stretched the orbit is, 0 for a circle"
+     }
+    },
+    "outputs": {
+     "x": {
+      "kind": "secular.x",
+      "unit": "1",
+      "name": "the stretch as Poincare's x"
+     }
+    },
+    "source": {
+     "text": "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72",
+     "doi": "10.1051/0004-6361/201630022",
+     "where": "Poincare's variables and the angular momentum deficit, section 2"
+    },
+    "explain": {
+     "curious": "A stretched orbit has less angular momentum than a round one of the same size, and planets can only trade that shortfall, never lose it.",
+     "science": "Poincaré's canonical variable: half its square, times the orbit's circular angular momentum, is what the stretch takes away. Counted this way a planet can never be pushed past a fall into its star."
+    },
+    "examples": [
+     {
+      "e": 0.0,
+      "x": 0.0
+     },
+     {
+      "e": 0.2,
+      "x": 0.20101792401041638
+     },
+     {
+      "e": 0.6,
+      "x": 0.6324555320336759
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.secular.stretch_of_amplitude",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "amplitude_squared",
+     "letter": "X"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "eccentricity",
+     "letter": "e"
+    }
+   ],
+   "references": [
+    "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72. doi:10.1051/0004-6361/201630022"
+   ],
+   "shown": "e² = x²(1 − x²/4)",
+   "equation": {
+    "name": "How stretched an orbit is, from its share of the shortfall",
+    "formula": "e = if X >= 2 then 1 else sqrt(X * (1 - 1 / 4 * X))",
+    "inputs": {
+     "X": {
+      "kind": "secular.x_squared",
+      "unit": "1",
+      "name": "the square of Poincare's x"
+     }
+    },
+    "outputs": {
+     "e": {
+      "kind": "orbit.eccentricity_plain",
+      "unit": "1",
+      "name": "how stretched the orbit is, 0 for a circle"
+     }
+    },
+    "source": {
+     "text": "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72",
+     "doi": "10.1051/0004-6361/201630022",
+     "where": "Poincare's variables and the angular momentum deficit, section 2"
+    },
+    "explain": {
+     "curious": "At the top of the scale the orbit is a straight line, and the planet falls into its star.",
+     "science": "The inverse of Poincaré's variable. Past two there is no orbit left: all the angular momentum is gone."
+    },
+    "examples": [
+     {
+      "X": 0.0,
+      "e": 0.0
+     },
+     {
+      "X": 0.5,
+      "e": 0.6614378277661477
+     },
+     {
+      "X": 2.0,
+      "e": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.secular.tilt_amplitude",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "tilt",
+     "letter": "I"
+    },
+    {
+     "port": "eccentricity",
+     "letter": "e"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "amplitude",
+     "letter": "y"
+    }
+   ],
+   "references": [
+    "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72. doi:10.1051/0004-6361/201630022"
+   ],
+   "shown": "y² = 2√(1−e²)(1 − cos I)",
+   "equation": {
+    "name": "An orbit's tilt, counted fairly",
+    "formula": "c = clamp(e, 0, 1)\ny = 2 * sin(1 / 2 * I) * sqrt(sqrt(1 - c * c))",
+    "inputs": {
+     "I": {
+      "kind": "secular.angle",
+      "unit": "1",
+      "name": "the tilt of the orbit, in radians"
+     },
+     "e": {
+      "kind": "orbit.eccentricity_plain",
+      "unit": "1",
+      "name": "how stretched the orbit is, 0 for a circle"
+     }
+    },
+    "outputs": {
+     "y": {
+      "kind": "secular.y",
+      "unit": "1",
+      "name": "the tilt as Poincare's y"
+     }
+    },
+    "source": {
+     "text": "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72",
+     "doi": "10.1051/0004-6361/201630022",
+     "where": "Poincare's variables and the angular momentum deficit, section 2"
+    },
+    "explain": {
+     "curious": "Tilting an orbit costs the system angular momentum just as stretching it does.",
+     "science": "Poincaré's canonical variable for the tilt: with the one for the stretch, it splits a planet's angular momentum shortfall in two."
+    },
+    "examples": [
+     {
+      "I": 0.0,
+      "e": 0.0,
+      "y": 0.0
+     },
+     {
+      "I": 0.5,
+      "e": 0.2,
+      "y": 0.48978383720766167
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.secular.tilt_of_amplitude",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "tilt_squared",
+     "letter": "Y"
+    },
+    {
+     "port": "stretch_squared",
+     "letter": "X"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "tilt",
+     "letter": "I"
+    },
+    {
+     "port": "lost",
+     "letter": "l"
+    }
+   ],
+   "references": [
+    "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72. doi:10.1051/0004-6361/201630022"
+   ],
+   "shown": "I = 2 asin(y / (2(1−e²)^¼))",
+   "equation": {
+    "name": "How tilted an orbit is, from its share of the shortfall",
+    "formula": "s = 1 - 1 / 2 * X\nq = if s > 0 then Y / (4 * s) else 2\nl = if q > 1 then 1 else 0\nI = if q > 1 then pi else 2 * asin(sqrt(q))",
+    "inputs": {
+     "Y": {
+      "kind": "secular.y_squared",
+      "unit": "1",
+      "name": "the square of Poincare's y"
+     },
+     "X": {
+      "kind": "secular.x_squared",
+      "unit": "1",
+      "name": "the square of Poincare's x"
+     }
+    },
+    "outputs": {
+     "I": {
+      "kind": "secular.angle",
+      "unit": "1",
+      "name": "the tilt of the orbit, in radians"
+     },
+     "l": {
+      "kind": "secular.lost",
+      "unit": "1",
+      "name": "one when no orbit is left, zero otherwise"
+     }
+    },
+    "source": {
+     "text": "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72",
+     "doi": "10.1051/0004-6361/201630022",
+     "where": "Poincare's variables and the angular momentum deficit, section 2"
+    },
+    "explain": {
+     "curious": "An orbit tilted right over runs backwards.",
+     "science": "The inverse of Poincaré's variable for the tilt, at the stretch the orbit has. Where the two together would take more angular momentum than there is, no orbit is left."
+    },
+    "examples": [
+     {
+      "Y": 0.0,
+      "X": 0.0,
+      "I": 0.0,
+      "l": 0.0
+     },
+     {
+      "Y": 0.3,
+      "X": 0.1,
+      "I": 0.5696213190729302,
+      "l": 0.0
+     },
+     {
+      "Y": 3.0,
+      "X": 1.0,
+      "I": 3.141592653589793,
+      "l": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.secular.mode_weight",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "distance",
+     "letter": "a"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "weight",
+     "letter": "w"
+    }
+   ],
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    },
+    {
+     "port": "distance",
+     "says": "distance"
+    }
+   ],
+   "references": [
+    "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
+   ],
+   "shown": "w = √(m√a)",
+   "equation": {
+    "name": "How much a planet counts when orbits trade stretch",
+    "formula": "w = sqrt(m * sqrt(a))",
+    "inputs": {
+     "m": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the planet's mass, in solar masses"
+     },
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out it is, in astronomical units"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "secular.weight",
+      "unit": "1",
+      "name": "its weight in the sum"
+     }
+    },
+    "source": {
+     "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press",
+     "doi": "10.1017/CBO9781139174817",
+     "where": "sections 7.2 to 7.4, the scaling that makes the equations symmetric"
+    },
+    "explain": {
+     "curious": "Jupiter hardly notices what makes Mercury's orbit swing wildly.",
+     "science": "The square root of the angular momentum of the circular orbit, but for a factor all the planets share. Weighed this way, what one planet does to another is what the other does back."
+    },
+    "examples": [
+     {
+      "m": 0.001,
+      "a": 5.0,
+      "w": 0.047287080450158794
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.secular.pull_on_neighbour",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "host_mass",
+     "letter": "M"
+    },
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "other_mass",
+     "letter": "k"
+    },
+    {
+     "port": "other_distance",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "near_ratio",
+     "letter": "x"
+    },
+    {
+     "port": "pull",
+     "letter": "f"
+    },
+    {
+     "port": "ring_scale",
+     "letter": "s"
+    }
+   ],
+   "positive": [
+    {
+     "port": "host_mass",
+     "says": "host mass"
+    },
+    {
+     "port": "distance",
+     "says": "distance"
+    },
+    {
+     "port": "other_distance",
+     "says": "other distance"
+    }
+   ],
+   "references": [
+    "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
+   ],
+   "shown": "A = ¼ n (m′/(M+m)) α ᾱ",
+   "equation": {
+    "name": "How strongly one planet slowly turns another's orbit",
+    "formula": "n = sqrt(4 * pi * pi * (M + m) / (a * a * a))\nx = if a < b then a / b else b / a\ny = if a < b then x else 1\nf = n * (1 / 4) * k / (M + m) * x * y\ns = 2 * (4 * pi * pi * k) / (a * (n * a * a))",
+    "inputs": {
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star, in solar masses"
+     },
+     "m": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the turned planet's mass, in solar masses"
+     },
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out it is, in astronomical units"
+     },
+     "k": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the other planet's mass, in solar masses"
+     },
+     "b": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out the other is, in astronomical units"
+     }
+    },
+    "outputs": {
+     "x": {
+      "kind": "secular.near_ratio",
+      "unit": "1",
+      "name": "the inner orbit over the outer one"
+     },
+     "f": {
+      "kind": "secular.rate",
+      "unit": "1",
+      "name": "the pull, in radians a year, before the shape of the two orbits (the Laplace coefficient) is counted"
+     },
+     "s": {
+      "kind": "secular.rate",
+      "unit": "1",
+      "name": "the same for the other planet spread into a ring, in radians a year"
+     }
+    },
+    "source": {
+     "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press",
+     "doi": "10.1017/CBO9781139174817",
+     "where": "section 7.2, eqs. 7.9 and 7.10"
+    },
+    "explain": {
+     "curious": "The planets have been slowly turning each other's orbits since they formed; Earth's ice ages follow the beat.",
+     "science": "Averaged over many turns each planet is a ring of mass. The rate is a quarter of the orbit's own, times the other planet's mass over the star's and the ratio of the two orbits, once for a planet inside and twice for one outside."
+    },
+    "examples": [
+     {
+      "M": 1.0,
+      "m": 0.001,
+      "a": 5.0,
+      "k": 0.0003,
+      "b": 10.0,
+      "x": 0.5,
+      "f": 1.0531957433681092e-05,
+      "s": 0.00033702263787779494
+     },
+     {
+      "M": 1.0,
+      "m": 0.0003,
+      "a": 10.0,
+      "k": 0.001,
+      "b": 5.0,
+      "x": 0.5,
+      "f": 2.4832746031911962e-05,
+      "s": 0.00039732393651059145
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.secular.line_up_time",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "rate",
+     "letter": "g"
+    },
+    {
+     "port": "other_rate",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "time",
+     "letter": "t"
+    }
+   ],
+   "references": [
+    "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
+   ],
+   "shown": "t = π/|g₁ − g₂|",
+   "equation": {
+    "name": "How long two slow swings take to add up",
+    "formula": "t = pi / abs(g - h)",
+    "inputs": {
+     "g": {
+      "kind": "secular.rate",
+      "unit": "1",
+      "name": "how fast one swing turns, in radians a year"
+     },
+     "h": {
+      "kind": "secular.rate",
+      "unit": "1",
+      "name": "how fast the other does"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "secular.years",
+      "unit": "1",
+      "name": "the longest wait until they line up, in years"
+     }
+    },
+    "source": {
+     "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press",
+     "doi": "10.1017/CBO9781139174817",
+     "where": "section 7.4, a sum of modes"
+    },
+    "explain": {
+     "curious": "Some orbits look safe for millions of years, until two slow swings happen to line up.",
+     "science": "Two turning swings drift apart and together at the difference of their rates; from any start they are in line within half that beat."
+    },
+    "examples": [
+     {
+      "g": 1e-05,
+      "h": 3e-05,
+      "t": 157079.63267948967
+     }
+    ]
+   }
+  }
+ ]
+}

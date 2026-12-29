@@ -7,11 +7,12 @@
   import { SYSTEM_CHART_CONTROLS } from "../../../views/system-chart/src/controls.ts";
   import { bodyControlsFor } from "../../../views/body/src/controls.ts";
   import { DEFAULT_VIEW, GLOBE_INSTRUMENT, frontView, type PostcardView } from "../../../ui-contract/src/index.ts";
-  import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, postcardPng, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { dateWords, defaultCalendar, formatYears, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
+  import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, someNames, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, postcardPng, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { dateWords, ageClock, dateFrom, defaultCalendar, fromPackCalendar, starsOf } from "../../../chart-grammar/src/index.ts";
   import { DIAL_CHOICES, DIAL_WORDS, RIDE_STOP_WORDS, ZOOM_DIALS, flightEvents, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, fromPresent, isTravelogue, routeEvents, stopCaption, travelFor, travelLine, withAlong, withDial, zoomFroms, type Approach, type ArriveBy, type RideEvent, type TravelDials } from "../../../ui-contract/src/index.ts";
   import { drawStill, stillBlocker } from "./still.ts";
   import Send from "./Send.svelte";
+  import type { Packed } from "./pack.ts";
 
   let {
     ctx,
@@ -27,6 +28,7 @@
     onkeep,
     onstamp,
     onpack,
+    shared = false,
     onkeepnew,
     ontravel,
     ongmonly,
@@ -51,8 +53,10 @@
     onkeep?: () => void;
     /** A stamp was drawn here (the wall keeps it on this device). */
     onstamp?: (uri: string) => void;
-    /** The envelope to send: a campaign postcard is packed for sending first. */
-    onpack?: () => Promise<Postcard | string>;
+    /** The envelope to send: a campaign postcard is packed for sending first, `leave` without what only the game master knows. */
+    onpack?: (leave: boolean) => Promise<Packed | string>;
+    /** Players are connected, so a card always goes as they know the place. */
+    shared?: boolean;
     /** Keep the card as seen now (another lens, HUD or sky) as a new postcard; the card itself never changes. */
     onkeepnew?: (view: PostcardView) => void;
     /** TL4: the card's way of arriving changed in its Arrive by row (null: a cut). Absent: the row is read-only. */
@@ -170,6 +174,7 @@
       host.replaceChildren(r.photo.canvas);
       drawn = r.photo.canvas;
       note = r.photo.note;
+      why = r.lacks ?? null;
       // The stamp is the card's own picture: a look under another lens is not kept as it.
       const s = c === card ? stampOf(r.photo.canvas, STAMP_SIDE) : null;
       if (s) onstamp?.(s);
@@ -187,8 +192,10 @@
     const w = about ? scene.subjects.find((s) => s.address === about)?.label : null;
     return b.scope === scene.system ? (w ? `${w}, ${scene.title}` : scene.title) : (w ?? card.name);
   });
-  // In this system, a date on its calendar; from elsewhere, the universe's own clock (its calendar is not ours).
-  const when = $derived(b.scope === scene.system ? dateWords(b.at_yr, calendar, true) : `${formatYears(b.at_yr)} on its system's clock`);
+  const said = (a: { words: string; since: string }) => `${a.words}, ${a.since}`;
+  // In this system, both clocks: a date on its calendar and the star's age. From elsewhere, only the age of its own star:
+  // its calendar is not ours.
+  const when = $derived(b.scope === scene.system ? `${dateWords(b.at_yr, calendar, true)}, ${dateFrom(calendar)}. ${said(ageClock(b.at_yr, starsOf(scene)))}` : said(ageClock(b.at_yr)));
   const view = $derived(b.view);
   // The lens by name where its band has several (LN1): "Infrared band (Thermal infrared)".
   const lensNamed = (v: ViewChoice | undefined) => {
@@ -209,20 +216,34 @@
   // SSE4 reopens the view. A campaign postcard is packed as for sending, so the picture reopens anywhere; if it cannot
   // be packed it keeps the campaign's own record, which reopens in this campaign. The picture is as drawn now, so a card
   // seen under another lens saves that look.
+  let warned = false;
+  let saved = $state<string | null>(null);
   async function savePicture() {
     const c = drawn;
     if (!c) return;
     const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
     if (!blob) return void (note = "The browser would not make the picture.");
     let record: Postcard = shownCard;
+    let bare = false;
     if (record.world.how === "here" && onpack) {
-      const packed = await onpack();
-      if (typeof packed !== "string") record = { ...packed, bookmark: { ...packed.bookmark, ...(shownCard.bookmark.view ? { view: shownCard.bookmark.view } : {}), ...(shownCard.bookmark.pose ? { pose: shownCard.bookmark.pose } : {}) } };
+      const p = await onpack(false);
+      // The picture is the game master's own view, whoever the record is made for.
+      const hidden = typeof p === "string" ? [] : [...p.only_you, ...p.left];
+      if ((hidden.length || (shared && typeof p === "string")) && !warned) {
+        warned = true;
+        saved = typeof p === "string" ? `${p} The picture shows it. Press Save picture again to save it all the same.` : `Only you know of ${someNames(hidden)}, and the picture may show it. Press Save picture again to save it all the same.`;
+        return;
+      }
+      saved = null;
+      // A record that cannot go as players know the place stays out of the file.
+      if (typeof p === "string" && shared) bare = true;
+      const packed = typeof p === "string" ? null : p.card;
+      if (packed) record = { ...packed, bookmark: { ...packed.bookmark, ...(shownCard.bookmark.view ? { view: shownCard.bookmark.view } : {}), ...(shownCard.bookmark.pose ? { pose: shownCard.bookmark.pose } : {}) } };
     }
     const raw = new Uint8Array(await blob.arrayBuffer());
     let bytes: Uint8Array = raw;
     try {
-      bytes = postcardPng(raw, record);
+      if (!bare) bytes = postcardPng(raw, record);
     } catch {
       // The picture still saves; it just will not reopen its view.
     }
@@ -241,7 +262,7 @@
     </div>
     {#if travelling}<span class="mark" data-postcard-travelogue title={travelLine(card.bookmark, nameOf)}>▶ {TRAVELOGUE_WORD}</span>{/if}
     {#if progress}<div class="refine" data-postcard-progress>{progress}</div>{/if}
-    {#if why && !progress}<p class="why" data-postcard-why>{stamp ? "Kept picture. " : ""}{why}</p>{/if}
+    {#if why && !progress}<p class="why" data-postcard-why>{stamp && !drawn ? "Kept picture. " : ""}{why}</p>{/if}
     <div class="corner">
       <button type="button" class="ctl" data-postcard-turn onclick={() => (side = "back")}>Turn over</button>
       {#if reachable && ongo}<button type="button" class="ctl" data-postcard-go onclick={ongo} title={travelling ? travelLine(card.bookmark, nameOf) : undefined}>{travelling ? "▶ Go there" : "Go there"}</button>{/if}
@@ -349,7 +370,8 @@
       <button type="button" class="ctl" data-postcard-save disabled={!drawn} title={drawn ? "Save the picture as a PNG: drop it back on SSE4 and it reopens this view" : (blocker ?? "Still drawing")} onclick={() => void savePicture()}>Save picture</button>
     </div>
   </div>
-  {#if sending}<Send {card} {stamp} {onpack} onclose={() => (sending = false)} />{/if}
+  {#if saved}<p role="status" class="saved" data-postcard-save-warns>{saved}</p>{/if}
+  {#if sending}<Send {card} {stamp} {onpack} {shared} onclose={() => (sending = false)} />{/if}
 </article>
 
 <style>

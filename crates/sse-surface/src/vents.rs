@@ -40,8 +40,8 @@ use crate::atlas::{direction, face_of};
 use crate::place_hash::{fold, unit};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
-use sse_core::math as m;
 use sse_core::Address;
+use sse_core::{math as m, sphere};
 
 pub const VENTS_VERSION: &str = "surface-vents-v1";
 
@@ -143,7 +143,10 @@ pub fn inputs(
     VentInputs {
         radius_m: env.reference_radius_m,
         gravity_m_s2: env.gravity_m_s2,
-        erupted_w_m2: env.core.as_ref().map_or(0.0, |h| erupted_at(h, epoch_gyr)),
+        erupted_w_m2: env
+            .core
+            .as_ref()
+            .map_or(0.0, |h| read_at(h, epoch_gyr, |x| x.heat_erupted)),
         sulphurous: !b.deep_envelope && b.water_fraction < 0.5 && b.oceans <= 0.0,
         t_surface_k: c.t_surface_k,
         pressure_pa: c.pressure_bar.max(0.0) * 1.0e5,
@@ -151,20 +154,33 @@ pub fn inputs(
     }
 }
 
-/// The heat lost through erupted lava at `t_gyr`, W/m², read between the
-/// core history's steps.
-pub fn erupted_at(h: &crate::core::CoreHistory, t_gyr: f64) -> f64 {
+/// A figure of the core history at `t_gyr`, read between its steps.
+pub fn read_at(
+    h: &crate::core::CoreHistory,
+    t_gyr: f64,
+    of: impl Fn(&crate::core::CoreStep) -> f64,
+) -> f64 {
     let st = &h.steps;
     match st.iter().position(|x| x.t_gyr >= t_gyr) {
-        None => st.last().map_or(0.0, |x| x.heat_erupted),
-        Some(0) => st[0].heat_erupted,
+        None => st.last().map_or(0.0, of),
+        Some(0) => of(&st[0]),
         Some(k) => {
             let (a, b) = (&st[k - 1], &st[k]);
             let f = ((t_gyr - a.t_gyr) / (b.t_gyr - a.t_gyr).max(1e-12)).clamp(0.0, 1.0);
-            a.heat_erupted + f * (b.heat_erupted - a.heat_erupted)
+            of(a) + f * (of(b) - of(a))
         }
     }
     .max(0.0)
+}
+
+/// How fast melt builds up a world's crust when it is `age_s` seconds old,
+/// and how fast the lava that gets out alone does, m/s.
+pub fn melt_m_s(h: &crate::core::CoreHistory, age_s: f64) -> [f64; 2] {
+    let at = |of: fn(&crate::core::CoreStep) -> f64| {
+        // The history counts metres in a million years.
+        read_at(h, age_s / crate::GYR_S, of) / (crate::GYR_S / 1000.0)
+    };
+    [at(|x| x.melt_made), at(|x| x.melt_erupted)]
 }
 
 /// One vent: its key, place and what it does.
@@ -340,7 +356,7 @@ fn vent_at(s: &VentSettings, i: &VentInputs, b: u32, key: [u32; 3], hi: f64) -> 
         0.0,
     );
     let dir = place(s, b, key);
-    let (lat_deg, lon_deg) = lat_lon(dir);
+    let (lat_deg, lon_deg) = sphere::lat_lon(dir);
     Vent {
         id: id_of(key),
         key,
@@ -360,13 +376,6 @@ fn vent_at(s: &VentSettings, i: &VentInputs, b: u32, key: [u32; 3], hi: f64) -> 
         age_yr: draw(b, key, 7) * life_yr,
         kept: false,
     }
-}
-
-fn lat_lon(d: [f64; 3]) -> (f64, f64) {
-    (
-        m::asin(d[2].clamp(-1.0, 1.0)).to_degrees(),
-        m::atan2(d[1], d[0]).to_degrees(),
-    )
 }
 
 /// The grid cell a direction falls in.
@@ -410,9 +419,7 @@ pub fn vents(
             if budget_w - sum < lo || out.vents.len() >= s.max_vents as usize {
                 break;
             }
-            let v = [d.normal(3 * t), d.normal(3 * t + 1), d.normal(3 * t + 2)];
-            let l = m::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).max(1e-300);
-            let key = cell_of(s, [v[0] / l, v[1] / l, v[2] / l]);
+            let key = cell_of(s, d.direction(3 * t));
             if !seen.insert(key) {
                 continue;
             }
@@ -427,7 +434,7 @@ pub fn vents(
     }
     for k in kept {
         let dir = place(s, body, k.key);
-        let (lat_deg, lon_deg) = lat_lon(dir);
+        let (lat_deg, lon_deg) = sphere::lat_lon(dir);
         let at = out.vents.iter().position(|v| v.key == k.key);
         let ran = at.map_or((0.0, 0.0), |p| (out.vents[p].life_yr, out.vents[p].age_yr));
         let v = Vent {

@@ -7,7 +7,10 @@ use crate::err;
 use crate::protocol::Response;
 use crate::survey::{surveyed, From};
 use sse_core::math as m;
-use sse_nav::descent::{hazards, level, plan_down, Deck, EntryState, Hazard, Lander, World};
+use sse_nav::descent::{
+    hazards, level, plan_down, plan_from_orbit, ride, Deck, EntryState, Hazard, Lander, RoughAir,
+    World,
+};
 use sse_surface::site::{site_over, SiteLimits};
 
 /// Gas constant, J/(mol K).
@@ -29,16 +32,23 @@ pub(crate) struct Ask<'a> {
     pub deck: Option<&'a Deck>,
     /// What was dug out or filled in on the world by then, on its radius.
     pub works: &'a dyn Fn(f64) -> sse_record::groundlay::Groundworks,
+    /// The rough air on the way down: how the craft rides through it is added to the answer.
+    pub rough: Option<&'a [RoughAir]>,
+    /// The ship's nozzles and feet: what they do to open ground is added to the answer (LB1).
+    pub blast: Option<&'a sse_nav::blast::Blaster>,
 }
 
 fn bad(e: impl std::fmt::Display) -> Response {
     err("bad_request", e.to_string())
 }
 
-pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
-    let nav = sse_nav::settings();
+/// A craft that lands, as a request gives one: a template's id, a ship on its own numbers, or the numbers themselves.
+pub(crate) fn lander_of(
+    nav: &sse_nav::NavSettings,
+    v: &serde_json::Value,
+) -> Result<Lander, Response> {
     let d = &nav.descent;
-    let lander: Lander = match a.lander {
+    Ok(match v {
         serde_json::Value::String(id) => d.landers.get(id).cloned().ok_or_else(|| {
             err(
                 "unknown_lander",
@@ -50,15 +60,37 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         })?,
         // The party's own ship (`{ship: <id or nav ship>}`): landed on its own numbers.
         serde_json::Value::Object(o) if o.contains_key("ship") => {
-            sse_nav::entry::ship_as_lander(&nav.entry, &crate::nav::ship_value(&nav, &o["ship"])?)
+            sse_nav::entry::ship_as_lander(&nav.entry, &crate::nav::ship_value(nav, &o["ship"])?)
         }
         other => serde_json::from_value(other.clone()).map_err(|e| bad(format!("lander: {e}")))?,
-    };
+    })
+}
+
+/// How hard this gas heats a nose that meets it fast: its own figure, or the usual one.
+pub(crate) fn heating_k(d: &sse_nav::descent::DescentPack, gas: &str) -> f64 {
+    d.sutton_graves
+        .get(gas)
+        .or_else(|| {
+            gas.split_whitespace()
+                .next()
+                .and_then(|g| d.sutton_graves.get(g))
+        })
+        .copied()
+        .unwrap_or(d.sutton_graves_default)
+}
+
+pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
+    let nav = sse_nav::settings();
+    let d = &nav.descent;
+    let lander = lander_of(&nav, a.lander)?;
     if !(-90.0..=90.0).contains(&a.lat_deg) || !a.lon_deg.is_finite() {
         return Err(bad("site: lat_deg in -90..90 and a finite lon_deg"));
     }
     if let Some(k) = a.deck {
         k.check().map_err(bad)?;
+    }
+    if let Some(b) = a.blast {
+        b.check().map_err(bad)?;
     }
     let (source, body, at_s, sv, _, _) = surveyed(a.from, a.options, a.quick)?;
     let layers = sv.atlas.layers().ok_or_else(|| {
@@ -97,17 +129,7 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         let t = t.max(1.0);
         (p_bar * 1.0e5 / (r_spec * t), m::sqrt(gamma * r_spec * t))
     };
-    let k = d
-        .sutton_graves
-        .get(&air.gas)
-        .or_else(|| {
-            air.gas
-                .split_whitespace()
-                .next()
-                .and_then(|g| d.sutton_graves.get(g))
-        })
-        .copied()
-        .unwrap_or(d.sutton_graves_default);
+    let k = heating_k(d, &air.gas);
     let w = World {
         name: body.label.clone(),
         radius_m: radius,
@@ -117,8 +139,8 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         sutton_graves_k: k,
         surface_wind_m_s: 0.0,
     };
-    let entry = match a.entry {
-        Some(e) => e.clone(),
+    let (entry, out) = match a.entry {
+        Some(e) => (e.clone(), plan_down(&d.run, &w, &lander, e)),
         None => {
             // The top of the air, else a low orbit over the site.
             let mut z = rep.height_m.max(0.0);
@@ -130,14 +152,14 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
                 z += AIRLESS_ENTRY_M;
             }
             let mu = g * radius * radius;
-            EntryState {
+            let usual = EntryState {
                 altitude_m: z,
                 speed_m_s: m::sqrt(mu / (radius + z)),
                 flight_path_deg: if has_air { d.entry_fpa_deg } else { 0.0 },
-            }
+            };
+            plan_from_orbit(&d.run, &w, &lander, usual)
         }
     };
-    let out = plan_down(&d.run, &w, &lander, &entry);
     let landed = matches!(out.outcome.result.as_str(), "landed");
     let (rho_g, a_g) = air_fn(rep.height_m);
     let site_h = |kind: &str, lv: &str, why: String| Hazard {
@@ -199,8 +221,42 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         "gravity_m_s2": g,
         "hazards": hz,
         "verdict": verdict,
-        "descent": out,
+        "descent": &out,
     });
+    if let Some(rough) = a.rough {
+        let r = ride(&d.ride, &w, &lander, &out.telemetry, rough);
+        o["ride"] = serde_json::to_value(r).expect("plain");
+    }
+    if let Some(b) = a.blast {
+        let mark = match (&lander.engine, a.deck, landed) {
+            // A deck takes the jet itself, and a craft that did not land under its engines leaves none.
+            (Some(e), None, true) => {
+                let air = (rho_g, air.pressure_bar.max(0.0) * 1.0e5);
+                match crate::blast::soil(&sv, &works, a.lat_deg, a.lon_deg, air) {
+                    Some(soil) => Some({
+                        let high = lander
+                            .sets_down_on
+                            .as_ref()
+                            .map(|h| h.burning(&out.closing));
+                        sse_nav::blast::scar(
+                            &nav.blast,
+                            (nav.ascent.exit_mach, nav.ascent.exhaust_gamma),
+                            b,
+                            &soil,
+                            high.as_deref().unwrap_or(&out.closing),
+                            e.isp_s * sse_nav::G0,
+                            (lander.mass_kg - out.outcome.propellant_used_kg).max(0.0),
+                            out.outcome.touchdown_m_s,
+                        )
+                        .map_err(bad)?
+                    }),
+                    None => None,
+                }
+            }
+            _ => None,
+        };
+        o["blast"] = serde_json::to_value(mark).expect("plain");
+    }
     if let Some(k) = a.deck {
         o["deck"] = serde_json::to_value(k).expect("plain");
     }

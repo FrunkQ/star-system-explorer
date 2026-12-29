@@ -3,7 +3,8 @@
 import { ClampToEdgeWrapping, DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RedFormat, type Texture } from "three";
 import { attribute, clamp, float, fract, fwidth, mix, smoothstep, texture, vec2, vec3 } from "three/tsl";
 import type { Cover, Livery } from "./belly-lander.ts";
-import { materialColour } from "./materials/gpu-material.ts";
+import { hullState, materialColour, materialLook, type HullIs, type SurfaceLook } from "./materials/gpu-material.ts";
+import { USUAL_WEAR } from "./materials/plating.ts";
 import { hexToLinear, type Library } from "./materials/library.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -112,9 +113,26 @@ export function standardLivery(name: string, plate: PaintedPlate, stance: Stance
   return { ...base, ...own };
 }
 
+/** A craft that comes down through air works its hull harder than one that never leaves space. */
+const FLOWN_WEAR = 0.5;
+/** The state of a craft's hull: what its livery says, or what its work would leave it in. */
+export function hullIs(name: string, l?: Livery): HullIs {
+  return { name, wear: l?.wear ?? (l?.soot_m ? FLOWN_WEAR : USUAL_WEAR), ...(l?.fittings === false ? { fittings: false } : {}) };
+}
+
+/** What a livery's plate is made of when it is unpainted metal, which is lit as metal and not as paint; null: it is paint. */
+export function bareMetal(library: Library | undefined, l: Livery | undefined): string | null {
+  return l?.plate && library?.material(l.plate) && library.resolve(l.plate).metallic >= 0.3 ? l.plate : null;
+}
+
 export interface LiveryPaint {
+  /** The same in two halves, for a drawing whose material lays its own plating and layers between them: the paint, and what lies over all. */
+  under(cover: Cover, letter?: (c: N) => N): N;
+  over(cover: Cover, c: N): N;
   /** The albedo of one cover, from the geometry's `tint`, `coord`, `place` and `facing`. `over`: more paint on it (a ship's name), under the wear. */
   albedo(cover: Cover, over?: (c: N) => N): N;
+  /** The same for bare metal, with how it shines and which way it faces; null: this cover is paint, and `albedo` says it all. */
+  metal(cover: Cover): (SurfaceLook & { colour: N }) | null;
   /** The share of the tiles' heat glow at a point: the gaps between them are the cooler. */
   hot(on?: N): N;
   /** Bare tiles at a point `on` a face, metres, over a colour of the caller's. */
@@ -124,9 +142,11 @@ export interface LiveryPaint {
 
 /**
  * A livery over a craft whose hot side, its belly or its tail, lies at `foot_m` in its own frame. `scorched`: the
- * geometry also gives `scorch` (livery-marks.ts), and its engines have burnt the hull round them.
+ * geometry also gives `scorch` (livery-marks.ts), and its engines have burnt the hull round them. `name`: whose hull it is.
  */
-export function liveryPaint(library: Library | undefined, l: Livery, foot_m: number, stance: Stance = "belly", scorched = false): LiveryPaint {
+export function liveryPaint(library: Library | undefined, l: Livery, foot_m: number, o: { stance?: Stance; scorched?: boolean; name?: string } = {}): LiveryPaint {
+  const { stance = "belly", scorched = false } = o;
+  const hull = hullState(hullIs(o.name ?? "", l));
   const has = (id: string | undefined) => (id && library?.material(id) ? id : null);
   let stencilled: Texture | null = null;
   const coord: N = attribute("coord", "vec2");
@@ -136,46 +156,59 @@ export function liveryPaint(library: Library | undefined, l: Livery, foot_m: num
     const e = fwidth(v).max(0.01);
     return smoothstep(float(a).sub(e), float(a).add(e), v).mul(float(1).sub(smoothstep(float(b).sub(e), float(b).add(e), v)));
   };
+  const under = (cover: Cover, letter?: (c: N) => N): N => {
+    let c: N = attribute("tint", "vec3");
+    if (cover === "glass") return c;
+    if (cover === "frames") return l.frames ? vec3(...hexToLinear(l.frames)) : c;
+    if (cover === "plate") {
+      for (const b of l.bands ?? []) {
+        let on: N = float(1);
+        if (b.x) on = on.mul(between(place.x, b.x));
+        if (b.z) on = on.mul(between(place.z, b.z));
+        const ink: N = vec3(...hexToLinear(b.colour));
+        // Warning stripes: slanting black bars half a metre wide.
+        const bar = b.stripes ? smoothstep(0.46, 0.54, fract(coord.x.add(coord.y)).sub(0.5).abs().mul(2)) : float(1);
+        c = mix(c, mix(vec3(0.02, 0.02, 0.02), ink, bar), on);
+      }
+      if (l.number) {
+        const s = stencil(l.number.digits);
+        const map = new DataTexture(s.data, s.w, s.h, RedFormat);
+        (map.colorSpace = NoColorSpace), (map.minFilter = LinearMipmapLinearFilter), (map.magFilter = LinearFilter), (map.generateMipmaps = true);
+        (map.wrapS = map.wrapT = ClampToEdgeWrapping), (map.needsUpdate = true);
+        stencilled = map;
+        const wide = (l.number.high_m * s.w) / s.h;
+        // Read from outside on either side: the ship's right is where y is less than nothing.
+        const side = facing.y.sign();
+        const [along, up]: [N, N] = [place.x.sub(l.number.at[0]), place.z.sub(l.number.at[1])];
+        const uv = stance === "tail" ? vec2(up.mul(side).div(wide).add(0.5), along.div(l.number.high_m).add(0.5)) : vec2(along.mul(side.negate()).div(wide).add(0.5), up.div(l.number.high_m).add(0.5));
+        c = mix(c, vec3(...hexToLinear(l.number.colour)), (texture(map, uv) as N).r.mul(smoothstep(0.5, 0.6, facing.y.abs())));
+      }
+    }
+    return letter ? letter(c) : c;
+  };
+  const over = (cover: Cover, c: N): N => {
+    if (cover === "plate" && (l.soot_m || scorched) && library?.texture("grime")) {
+      // Soot thins with height, along a ragged edge drawn out the way the air goes.
+      const ragged: N = materialColour(library, { id: "soot-edge", colour: [1, 1, 1], layers: [{ texture: "grime", scale: 1.5 }] }, vec3(1, 1, 1), coord.mul(vec2(0.35, 1))).x;
+      const clean = (up: N): N => mix(float(0.22), float(1), clamp(smoothstep(0.1, 1.1, up.add(ragged.sub(0.6).mul(1.4))), 0, 1));
+      if (l.soot_m) c = c.mul(clean((stance === "tail" ? place.x : place.z).sub(foot_m).div(l.soot_m)));
+      if (scorched) c = c.mul(clean(float(1).sub(attribute("scorch", "float"))));
+    }
+    return c;
+  };
   return {
-    albedo(cover, over) {
-      let c: N = attribute("tint", "vec3");
-      if (cover === "glass") return c;
-      if (cover === "frames") return l.frames ? vec3(...hexToLinear(l.frames)) : c;
-      const id = has(cover === "plate" ? l.plate : l.tiles);
-      if (cover === "plate") {
-        for (const b of l.bands ?? []) {
-          let on: N = float(1);
-          if (b.x) on = on.mul(between(place.x, b.x));
-          if (b.z) on = on.mul(between(place.z, b.z));
-          const ink: N = vec3(...hexToLinear(b.colour));
-          // Warning stripes: slanting black bars half a metre wide.
-          const bar = b.stripes ? smoothstep(0.46, 0.54, fract(coord.x.add(coord.y)).sub(0.5).abs().mul(2)) : float(1);
-          c = mix(c, mix(vec3(0.02, 0.02, 0.02), ink, bar), on);
-        }
-        if (l.number) {
-          const s = stencil(l.number.digits);
-          const map = new DataTexture(s.data, s.w, s.h, RedFormat);
-          (map.colorSpace = NoColorSpace), (map.minFilter = LinearMipmapLinearFilter), (map.magFilter = LinearFilter), (map.generateMipmaps = true);
-          (map.wrapS = map.wrapT = ClampToEdgeWrapping), (map.needsUpdate = true);
-          stencilled = map;
-          const wide = (l.number.high_m * s.w) / s.h;
-          // Read from outside on either side: the ship's right is where y is less than nothing.
-          const side = facing.y.sign();
-          const [along, up]: [N, N] = [place.x.sub(l.number.at[0]), place.z.sub(l.number.at[1])];
-          const uv = stance === "tail" ? vec2(up.mul(side).div(wide).add(0.5), along.div(l.number.high_m).add(0.5)) : vec2(along.mul(side.negate()).div(wide).add(0.5), up.div(l.number.high_m).add(0.5));
-          c = mix(c, vec3(...hexToLinear(l.number.colour)), (texture(map, uv) as N).r.mul(smoothstep(0.5, 0.6, facing.y.abs())));
-        }
-      }
-      if (over) c = over(c);
-      if (id && library) c = materialColour(library, id, c, coord);
-      if (cover === "plate" && (l.soot_m || scorched) && library?.texture("grime")) {
-        // Soot thins with height, along a ragged edge drawn out the way the air goes.
-        const ragged: N = materialColour(library, { id: "soot-edge", colour: [1, 1, 1], layers: [{ texture: "grime", scale: 1.5 }] }, vec3(1, 1, 1), coord.mul(vec2(0.35, 1))).x;
-        const clean = (up: N): N => mix(float(0.22), float(1), clamp(smoothstep(0.1, 1.1, up.add(ragged.sub(0.6).mul(1.4))), 0, 1));
-        if (l.soot_m) c = c.mul(clean((stance === "tail" ? place.x : place.z).sub(foot_m).div(l.soot_m)));
-        if (scorched) c = c.mul(clean(float(1).sub(attribute("scorch", "float"))));
-      }
-      return c;
+    under,
+    over,
+    albedo(cover, letter) {
+      const c = under(cover, letter);
+      const id = cover === "plate" || cover === "tiles" ? has(cover === "plate" ? l.plate : l.tiles) : null;
+      return over(cover, id && library ? materialColour(library, id, c, coord, hull) : c);
+    },
+    metal(cover) {
+      const m = cover === "plate" ? bareMetal(library, l) : null;
+      if (!m || !library) return null;
+      const s = materialLook(library, m, under(cover), coord, hull);
+      return { ...s, colour: over(cover, s.colour) };
     },
     hot(on = coord) {
       const id = has(l.tiles);

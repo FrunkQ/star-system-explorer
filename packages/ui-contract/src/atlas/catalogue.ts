@@ -61,7 +61,7 @@ export function classOf(s: PlayerSubject): string {
   const c = fact(s, "class")?.value;
   if (k === "star") return "star";
   if (k === "moon") return "moon";
-  if (k === "station" || k === "ship" || k === "construct") return "construct";
+  if (k === "station" || k === "ship" || k === "vehicle" || k === "construct") return "construct";
   if (typeof c === "string" && /giant|jupiter|neptune|puff|brown-dwarf/.test(c)) return "giant";
   return "planet";
 }

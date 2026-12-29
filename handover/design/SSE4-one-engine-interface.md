@@ -116,7 +116,8 @@ store.**
 - **`Counter`** turns a slow, steady flow into whole units with no drift.
 - Pick a unit that fits 64 bits: a galaxy counts in 10⁴ M☉, a world's sea in 10¹² kg.
 
-Not there yet: storing transfers in a chronicle. The first level that needs it adds that.
+Stored: an account's transfers go into a chronicle as one `books.page` event (GD2): its stocks and flows by name, each
+account's opening, and one dated row a transfer. `Page::books` reads it back to the same accounts, exact to the digit.
 
 ## 4. The operations
 

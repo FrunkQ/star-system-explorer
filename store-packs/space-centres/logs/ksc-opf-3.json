@@ -1,0 +1,22 @@
+{
+ "construct": "ksc-opf-3",
+ "name": "Orbiter Processing Facility, bay 3",
+ "about": "The third hangar, across the towway.",
+ "gcat": "ksc-opf-3",
+ "pieces": [
+  {
+   "from_s": -397180800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.588115,
+    "lon_deg": -80.653387
+   },
+   "mark": "estimated",
+   "src": "haer-opf3",
+   "writer": "pack",
+   "why": "its corner is surveyed; the day is ours"
+  }
+ ],
+ "events": []
+}

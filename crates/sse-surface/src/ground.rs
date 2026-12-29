@@ -43,17 +43,19 @@
 //! - **Grain**: what laid the top down: dust, wind-sorted sand, river
 //!   gravel, else the material's own.
 //! - **Swing**: the ground's daily skin swing, W10's daytime balance
-//!   (`wind::daytime_for`), the same balance with no air on an airless world.
+//!   (`wind::daytime_for`); on an airless world the bare ground's own day
+//!   (`sse_climate::airless`).
 //! - **Rills**: channels finer than the river layer, a drainage density
 //!   from rain, slope and how erodible the top is; relict where the flow
 //!   layer ran but nothing falls now.
 
 use crate::atlas::{direction, Atlas, Tile, COVERS, MATERIALS};
+use crate::laws;
 use crate::survey::Survey;
 use crate::SurfaceSettings;
 use serde::{Deserialize, Serialize};
 use sse_climate::Climate;
-use sse_core::math as m;
+use sse_core::{math as m, sphere};
 use std::collections::BTreeMap;
 
 pub const GROUND_VERSION: &str = "surface-ground-v1";
@@ -489,6 +491,10 @@ pub struct GroundWorld<'a> {
     climate: Option<&'a Climate>,
     /// W10's daytime swing per climate band (air worlds).
     daytime: Vec<f64>,
+    /// The bare ground's daily swing by latitude (airless worlds).
+    bare: Option<std::sync::Arc<Result<sse_climate::airless::Swings, String>>>,
+    /// The laws the small landforms ask in every cell.
+    pub(crate) laws: crate::laws::LandLaws,
 }
 
 impl<'a> GroundWorld<'a> {
@@ -524,7 +530,12 @@ impl<'a> GroundWorld<'a> {
         let floor_m = atlas.spacing_m(floor_level);
         let pressure_bar = layers.climate.pressure_bar.max(0.0);
         let climate = Some(&layers.climate.world.climate);
+        let airless = pressure_bar < gs.air_min_bar;
+        let bare = climate
+            .filter(|_| airless)
+            .map(|cl| sse_climate::airless::swings_kept(&surf.climate, &cl.conditions));
         let daytime = climate
+            .filter(|_| !airless)
             .map(|cl| {
                 sse_climate::wind::daytime_for(&surf.climate, cl, &cl.t_k, &cl.annual.absorbed_w_m2)
                     .iter()
@@ -538,14 +549,16 @@ impl<'a> GroundWorld<'a> {
             gs,
             gravity,
             pressure_bar,
-            airless: pressure_bar < gs.air_min_bar,
+            airless,
             liquid: layers.climate.liquid.clone(),
             max_relief_m: layers.max_relief_m,
             floor_m,
             floor_level,
             climate,
             daytime,
+            bare,
             surf,
+            laws: crate::laws::LandLaws::take(),
         })
     }
 
@@ -596,10 +609,13 @@ impl<'a> GroundWorld<'a> {
             if self.daytime.len() == cl.lat_deg.len() {
                 b.swing_k = cl.lerp(&self.daytime, lat_deg);
             }
+            b.swing_k = b.swing_k.min(self.gs.swing_max_share * b.t_k);
         } else {
-            b.swing_k = airless_swing(cs, cl, lat_deg);
+            // Bare ground is followed through its day hour by hour, so
+            // nothing needs to hold its swing down.
+            let bare = self.bare.as_deref().and_then(|r| r.as_ref().ok());
+            b.swing_k = bare.map_or(0.0, |s| s.at(lat_deg));
         }
-        b.swing_k = b.swing_k.min(self.gs.swing_max_share * b.t_k);
         b
     }
 
@@ -770,7 +786,7 @@ impl<'a> GroundWorld<'a> {
         } else if !self.airless && dust >= 0.5 {
             g.dust_m
         } else if !self.airless && s.flow > 0 && self.liquid.is_some() {
-            g.gravel_m * (slope / g.gravel_slope_deg.max(1e-6)).clamp(0.1, 10.0)
+            self.laws.gravel(g, slope)
         } else if c.bedform == 1 || c.bedform == 2 {
             b.grain_m
         } else {
@@ -830,12 +846,11 @@ impl<'a> GroundWorld<'a> {
             .climate
             .map(|cl| sse_climate::ebm::seasonal_inertia(cs, &cl.conditions))
             .unwrap_or(cs.heat_capacity.ground_inertia_si);
-        let kappa = inertia * inertia / (rc * rc);
         let year_s = self
             .climate
             .map(|cl| cl.conditions.year_days * sse_core::sheet::DAY)
             .unwrap_or(0.0);
-        m::sqrt(kappa * year_s.max(0.0) / m::PI)
+        laws::run("sse.surface.season_depth", &[inertia, rc, year_s])
     }
 
     /// Every sample of a tile.
@@ -866,49 +881,6 @@ impl<'a> GroundWorld<'a> {
     }
 }
 
-/// The Stefan-Boltzmann constant of the sheet in force (the shipped sheet's
-/// outside a call).
-fn stefan_boltzmann() -> f64 {
-    sse_physics::constant_or_shipped("sigma_SB").expect("the data sheet's sigma_SB")
-}
-
-/// The ground's daily swing with no air: W10's balance with the air's term
-/// taken out (the day's heating against the ground's inertia and its own
-/// thermal radiation), ΔT = (π/2) F / √((I√(ω/2) + 4σT³)² + (I√(ω/2))²).
-fn airless_swing(cs: &sse_climate::ClimateSettings, cl: &Climate, lat_deg: f64) -> f64 {
-    let c = &cl.conditions;
-    let t = cl.t_at(lat_deg).max(1.0);
-    let day_s = if c.star_locked {
-        f64::INFINITY
-    } else {
-        c.solar_day_hours() * 3600.0
-    };
-    let omega = if day_s.is_finite() && day_s > 0.0 {
-        2.0 * m::PI / day_s
-    } else {
-        0.0
-    };
-    let iw = sse_climate::wind::diurnal_inertia(cs, c, t) * m::sqrt(omega) / m::sqrt(2.0);
-    let sigma = stefan_boltzmann();
-    let r = 4.0 * sigma * t * t * t;
-    let sun = sse_climate::ebm::surface_sun_fraction(cs, c);
-    let absorbed = sun * cl.lerp(&cl.annual.absorbed_w_m2, lat_deg).max(0.0);
-    let z = m::sqrt((iw + r) * (iw + r) + iw * iw);
-    if z <= 0.0 {
-        return f64::NAN;
-    }
-    // The linear balance overshoots on cold ground; noon can be no hotter
-    // than the ground in balance with the noon sun (about π times the day's
-    // mean), where that is above the mean at all.
-    let t_noon = m::pow(m::PI * absorbed / sigma, 0.25);
-    let noon_cap = if t_noon > t {
-        t_noon - t
-    } else {
-        f64::INFINITY
-    };
-    (m::PI / 2.0 * absorbed / z).min(noon_cap)
-}
-
 /// A tile's centre as latitude and longitude, degrees.
 /// Direction of sample `k` (row by row, no border) of a tile, as the atlas
 /// lays it.
@@ -930,10 +902,7 @@ pub fn tile_centre(t: &Tile) -> (f64, f64) {
         -1.0 + 2.0 * (t.key.x as f64 + 0.5) / n,
         -1.0 + 2.0 * (t.key.y as f64 + 0.5) / n,
     );
-    (
-        m::asin(d[2].clamp(-1.0, 1.0)).to_degrees(),
-        m::atan2(d[1], d[0]).to_degrees(),
-    )
+    sphere::lat_lon(d)
 }
 
 /// Missing value in a 16-bit channel, and in an 8-bit one.
@@ -1282,6 +1251,8 @@ pub fn bed_at(
 /// cube-face edges) blended trilinearly and laid on the ground's plane
 /// (fudge GU3e-layers: stands in for the regional tilt rock columns, S9,
 /// will give).
+// plumbing: a smooth random direction for tilted beds, a stand-in pattern
+// and no law.
 pub fn dip_dir_at(seed: u32, d: [f64; 3], lattice: f64) -> f64 {
     use crate::place_hash::{fold, unit};
     let q = [d[0] * lattice, d[1] * lattice, d[2] * lattice];

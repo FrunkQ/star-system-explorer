@@ -52,6 +52,8 @@ pub enum Way {
     Cools,
     /// Gas turns to disc stars.
     Forms,
+    /// The middle of a disc too heavy to be steady becomes bulge.
+    Settles,
     /// Winds throw gas out.
     Blown,
     /// A merger scatters disc stars into the bulge.
@@ -65,21 +67,26 @@ pub enum Way {
 }
 
 /// The ways that run all the time, bundled between dates.
-const STEADY: [Way; 5] = [
+const STEADY: [Way; 6] = [
     Way::FallsBack,
     Way::Loose,
     Way::Cools,
     Way::Forms,
     Way::Blown,
+    Way::Settles,
 ];
 
 /// What moved between a galaxy's pools, in date order, solar masses.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Moves {
-    list: Vec<(f64, Way, f64)>,
+    /// Date, way, solar masses, and how much that matter turns over what the
+    /// pool it leaves does.
+    list: Vec<(f64, Way, f64, f64)>,
     /// The dates of the galaxy's own history points.
     dates: Vec<f64>,
-    steady: [f64; 5],
+    steady: [f64; 6],
+    /// The same, each times how much that gas turned over the whole gas's.
+    over: [f64; 6],
 }
 
 impl Moves {
@@ -89,10 +96,21 @@ impl Moves {
         self.steady[i.expect("a steady flow")] += msun;
     }
 
+    /// Gas leaves the disc from where stars form.
+    // plumbing: adds up a step's flow until the next date.
+    pub fn from_disc(&mut self, way: Way, msun: f64, over: f64) {
+        let i = STEADY.iter().position(|w| *w == way);
+        self.over[i.expect("a steady flow")] += msun * over;
+        self.add(way, msun);
+    }
+
     fn flush(&mut self, t: f64) {
-        for (way, sum) in STEADY.into_iter().zip(std::mem::take(&mut self.steady)) {
+        let over = std::mem::take(&mut self.over);
+        let sums = std::mem::take(&mut self.steady).into_iter().zip(over);
+        for (way, (sum, over)) in STEADY.into_iter().zip(sums) {
             if sum > 0.0 {
-                self.list.push((t, way, sum));
+                let over = if over > 0.0 { over / sum } else { 1.0 };
+                self.list.push((t, way, sum, over));
             }
         }
     }
@@ -101,7 +119,8 @@ impl Moves {
     pub fn at(&mut self, t: f64, happened: &[(Way, f64)]) {
         self.flush(t);
         let some = happened.iter().filter(|h| h.1 > 0.0);
-        self.list.extend(some.map(|(way, msun)| (t, *way, *msun)));
+        self.list
+            .extend(some.map(|(way, msun)| (t, *way, *msun, 1.0)));
     }
 
     /// A point of the galaxy's history.
@@ -152,10 +171,26 @@ pub struct Turning {
     pub brought: Vec<Brought>,
 }
 
+impl Turning {
+    /// How much gas that cools onto the disc turns per mass (kpc km/s) at
+    /// each date (`landing::Laws::cools`).
+    // plumbing: reads the rows.
+    pub fn hot_turns(&self) -> Vec<(f64, f64)> {
+        let laws = crate::landing::Laws::held();
+        let each = |r: &Row| laws.cools(each_turns(&r.pools[HOT]));
+        self.rows.iter().map(|r| (r.t, each(r))).collect()
+    }
+}
+
 /// The length of an arrow.
 // plumbing: Pythagoras.
 fn size(v: [f64; 3]) -> f64 {
     m::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+}
+
+/// How much matter turns per mass, kpc km/s.
+fn each_turns(h: &Held) -> f64 {
+    turn_of(h) * UNIT_TURN / (h[0].max(1) as f64 * crate::accounts::UNIT_MSUN)
 }
 
 /// The size of a pool's turning, units.
@@ -207,12 +242,14 @@ impl Ledger {
     // plumbing: writes a transfer.
     fn post(&mut self, t: f64, flow: &str, from: usize, to: usize, amounts: Held) {
         let had = self.held[from];
+        let turned = turn_of(&had);
         for (q, n) in amounts.into_iter().enumerate() {
             self.held[from][q] -= n;
             self.held[to][q] += n;
         }
-        if from == DISC && had[0] > 0 {
-            self.gross *= 1.0 - amounts[0] as f64 / had[0] as f64;
+        if from == DISC && turned > 0.0 {
+            // What leaves takes this share of the disc's turning.
+            self.gross *= 1.0 - (turn_of(&amounts) / turned).min(1.0);
         }
         if to == DISC {
             self.gross += turn_of(&amounts);
@@ -233,12 +270,32 @@ impl Ledger {
     /// Hand over matter with its share of the giver's turning; what it does
     /// not have it cannot give. Says what went.
     fn hand(&mut self, t: f64, flow: &str, from: usize, to: usize, matter: i64) -> Held {
+        self.hand_turning(t, flow, from, to, matter, 1.0)
+    }
+
+    /// The same, of matter turning `over` times as much as the giver's whole.
+    fn hand_turning(
+        &mut self,
+        t: f64,
+        flow: &str,
+        from: usize,
+        to: usize,
+        matter: i64,
+        over: f64,
+    ) -> Held {
         let had = self.held[from];
         let n = matter.clamp(0, had[0].max(0));
         if n == 0 {
             return [0; 4];
         }
-        let share = |q: i64| (i128::from(q) * i128::from(n) / i128::from(had[0])) as i64;
+        let part = (n as f64 / had[0] as f64 * over).min(1.0);
+        let share = |q: i64| {
+            if over == 1.0 {
+                (i128::from(q) * i128::from(n) / i128::from(had[0])) as i64
+            } else {
+                m::round(q as f64 * part) as i64
+            }
+        };
         let went = [n, share(had[1]), share(had[2]), share(had[3])];
         self.post(t, flow, from, to, went);
         went
@@ -270,9 +327,11 @@ enum What<'a> {
     Falls(usize),
     Slice(usize, usize),
     Arrives(usize, &'a Arrival),
+    /// One too light to follow joins the halo as it falls in.
+    Swept(&'a crate::feed::Light),
     /// Nothing holds it together any more.
     Ends(usize),
-    Moves(Way, f64),
+    Moves(Way, f64, f64),
     Row,
 }
 
@@ -304,6 +363,7 @@ fn keep(
     write: bool,
 ) -> Result<(Turning, Option<Books>), String> {
     let laws = Laws::new();
+    let discs = crate::landing::Laws::held();
     let none = Moves::default();
     let moves = fed.galaxy.assembled.as_ref().map_or(&none, |a| &a.moves);
     let gas_share = c.p.omega_b / c.p.omega_m;
@@ -361,6 +421,7 @@ fn keep(
             }
         }
     }
+    all.extend(fed.light.iter().map(|x| (x.at, 0, What::Swept(x))));
     for a in &fed.arrivals {
         let from = match a {
             Arrival::Halo { from, .. }
@@ -373,7 +434,12 @@ fn keep(
             all.push((a.date(), 2, What::Arrives(*i, a)));
         }
     }
-    all.extend(moves.list.iter().map(|x| (x.0, 4, What::Moves(x.1, x.2))));
+    all.extend(
+        moves
+            .list
+            .iter()
+            .map(|x| (x.0, 4, What::Moves(x.1, x.2, x.3))),
+    );
     all.extend(moves.dates.iter().map(|t| (*t, 5, What::Row)));
     all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
 
@@ -445,6 +511,14 @@ fn keep(
                 ledger.post(t, "arrive", WEB, b.orbit, b.told.orbit);
                 ledger.post(t, "arrive", WEB, b.own, [0, own[0], own[1], own[2]]);
             }
+            What::Swept(x) => {
+                let whole = host_mass(t).max(x.msun);
+                let j = laws.orbit(x.msun, whole - x.msun, x.motion);
+                for (to, share) in [(HOT, gas_share), (HALO, 1.0 - gas_share)] {
+                    let [a, b, c] = turn_units(j.map(|q| q * share));
+                    ledger.post(t, "arrive", WEB, to, [units(x.msun * share), a, b, c]);
+                }
+            }
             What::Slice(i, k) => {
                 let b = &mut bodies[i];
                 let had = ledger.held[b.orbit];
@@ -501,7 +575,7 @@ fn keep(
             What::Ends(i) => {
                 bodies[i].leave(&mut ledger, t, "stripped", HALO, i64::MAX);
             }
-            What::Moves(way, msun) => {
+            What::Moves(way, msun, over) => {
                 let mut n = |i: usize, x: f64| counts[i].count(x);
                 let (flow, from, to, n) = match way {
                     Way::Loose => {
@@ -515,15 +589,28 @@ fn keep(
                         ledger.post(t, "loose", WEB, BULGE, [n(6, msun), 0, 0, 0]);
                         continue;
                     }
-                    Way::FallsBack => ("return", OUT, GAS, n(0, msun)),
+                    Way::FallsBack => ("return", OUT, HOT, n(0, msun)),
                     Way::Cools => ("cool", HOT, GAS, n(1, msun)),
                     Way::Forms => ("form", GAS, DISC, n(2, msun)),
                     Way::Blown => ("wind", GAS, OUT, n(3, msun)),
+                    Way::Settles => ("stir", DISC, BULGE, n(4, msun)),
                     Way::Stirred => ("stir", DISC, BULGE, n(4, msun)),
                     Way::Bursts => ("form", GAS, BULGE, n(5, msun)),
                     Way::Spent => ("shed", GAS, HOT, n(7, msun)),
                 };
-                ledger.hand(t, flow, from, to, n);
+                // What cools keeps only part of its turning; the hot gas it
+                // leaves keeps the rest.
+                let over = if matches!(way, Way::Cools) {
+                    let hot = each_turns(&ledger.held[HOT]);
+                    if hot > 0.0 {
+                        discs.cools(hot) / hot
+                    } else {
+                        1.0
+                    }
+                } else {
+                    over
+                };
+                ledger.hand_turning(t, flow, from, to, n, over);
             }
             What::Row => {
                 let mut orbits = [0; 4];

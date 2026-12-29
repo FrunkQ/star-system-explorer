@@ -13,7 +13,8 @@
 // live views stop at level 1, or keep level 0, and the performance readout says which and why (Quality, Auto).
 import { backgroundHeld, BuildTimes, countPictures, sayNumber, WarmCache, type SurfaceTile, type WarmHost } from "../../../ui-contract/src/index.ts";
 import { composePatchSteps, type PatchPicture, tilesFacing, type TileKey } from "../../../renderer/src/texture-ladder.ts";
-import { aimAhead, levelSpacing, speedCap, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_TILES, type GroundStack, type StackLevel, type StackView } from "../../../renderer/src/ground-stack.ts";
+import { AHEAD_HALF_TILES, aheadPlan, aheadShare, aimAhead, levelSpacing, wantedAt, speedCap, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_TILES, type GroundStack, type StackLevel, type StackView } from "../../../renderer/src/ground-stack.ts";
+import { normal16Steps } from "../../../renderer/src/texture-ladder-gpu.ts";
 import { stainTiles, type StainHue } from "../../../renderer/src/stain-look.ts";
 import { floorFromRefusal } from "../../../renderer/src/surface-patch.ts";
 import { groundRowsOf, readGroundOptics, withGround, type MatterReader } from "../../../renderer/src/ground-optics.ts";
@@ -233,13 +234,24 @@ const idle = (now: number) => now - lastInput >= IDLE_MS;
 /** Warming allowed now: idle, the depth allows it, the device is not held back (warmPlan's rules), and no live view (Land) holds it (settle.ts `holdBackground`). */
 const mayWarm = (now: number) => idle(now) && depth.warm && !(host.hot || host.data_saver || host.memory_over) && !backgroundHeld();
 
+/** OB1: worlds in view whose first face is being read now. */
+let facesInView = 0;
+/** A world in view is having its first face read: nothing is read ahead until the release is called (twice lets go once). */
+export function readingInView(): () => void {
+  facesInView++;
+  let held = true;
+  return () => {
+    if (held) (held = false), facesInView--;
+  };
+}
+
 /**
  * May a world off screen (or a speck) have its first face read now? Only on the same terms as warming (quiet for
- * IDLE_MS, the depth allows it, the device not held back) and with no world on screen waiting for finer ground, so
+ * IDLE_MS, the depth allows it, the device not held back) and with no world on screen waiting for its first face or finer ground, so
  * the worlds in view, and any other kernel read, never queue behind a world nobody is looking at.
  */
 export function mayReadAhead(now = performance.now()): boolean {
-  return mayWarm(now) && ![...jobs.values()].some((j) => j.px > 0);
+  return mayWarm(now) && facesInView === 0 && ![...jobs.values()].some((j) => j.px > 0);
 }
 
 function pick(now: number): Job | null {
@@ -359,6 +371,8 @@ export const STACK_RETRY_MS = 2000;
 export const STACK_KEEP_INNER = 0.5;
 /** A level is drawn under the eye while the eye is inside this share of its half-width (its eased edge starts at 0.86). */
 export const STACK_SHOW_INNER = 0.85;
+/** OB2: a level over the ground ahead is laid again once it shows less than this share of the ground that wants it, where a new place for it would show more. */
+export const AHEAD_KEEP_SHARE = 0.6;
 /** Most of a frame a level's laying may take before it lets the page draw (ms). */
 export const STACK_SLICE_MS = 6;
 /** Order tiles were last wanted, for dropping the oldest past the budget. */
@@ -473,8 +487,26 @@ export function nearStack(session: FinerReader, system: string, body: string, ra
     }
     return null;
   };
+  /** OB2: the laid picture of a level that shows the most of the ground ahead, and how much. */
+  const aheadBest = (level: number): { p: PatchPicture | null; share: number } => {
+    let best: { p: PatchPicture | null; share: number } = { p: null, share: 0 };
+    const v = view?.ahead;
+    if (!v?.length) return best;
+    const want = wantedAt(v, radius_m, samples, Math.min(floors.get(key) ?? 30, opts.finestCap?.() ?? 30));
+    for (const p of laid.values()) {
+      if (p.level !== level || p.n !== 2 * n) continue;
+      const share = aheadShare(p, v, want);
+      if (share > best.share) best = { p, share };
+    }
+    return best;
+  };
   const report = (plan: StackLevel[]) => {
-    const levels = plan.map((l) => laid.get(l.id) ?? (view ? covering(l.level, view.toward, STACK_SHOW_INNER) : null));
+    let levels = plan.map((l) => laid.get(l.id) ?? (view?.ahead ? aheadBest(l.level).p : view ? covering(l.level, view.toward, STACK_SHOW_INNER) : null));
+    // OB2: a view that has tipped from the ground below to the ground ahead (or back) keeps what it wore until the first
+    // level of the new kind is laid: the two are not drawn together, their pictures being of two sizes.
+    const size = view?.ahead ? 2 * n : n;
+    levels = levels.map((p) => (p && p.n === size ? p : null));
+    if (plan.length && shown && !levels.some((p) => p)) return;
     const stack: GroundStack = { levels, signature: stackSignature(levels) };
     if (stack.signature === shown) return;
     shown = stack.signature;
@@ -499,14 +531,17 @@ export function nearStack(session: FinerReader, system: string, body: string, ra
       const floorCap = Math.min(floors.get(key) ?? 30, opts.finestCap?.() ?? 30);
       // DN2: moving, ask only for what the kernel can make in time (the speed cap), centred where the eye will be
       // once a level is made (aim ahead). The picture shows what covers the eye now.
-      const moveCap = speedCap(view.v_m_s ?? 0, radius_m, samples, tileMs ? 1000 / tileMs : null);
+      // Squares twice as wide need about twice the tiles for the same speed.
+      const now = view;
+      const moveCap = speedCap((view.v_m_s ?? 0) * (view.ahead ? 2 : 1), radius_m, samples, tileMs ? 1000 / tileMs : null);
       const cap = Math.min(floorCap, moveCap);
       const lead_s = tileMs ? (STACK_TILES * tileMs + layMs) / 1000 : 0;
       const ahead = { ...view, toward: aimAhead(view.toward, view.velocity ?? null, lead_s) };
-      const plan = stackPlan(ahead, radius_m, samples, cap);
-      const wanted = stackPlan(view, radius_m, samples, floorCap);
+      const planOf = (v: StackView, c: number) => (now.ahead ? aheadPlan(now.ahead, radius_m, samples, c) : stackPlan(v, radius_m, samples, c));
+      const plan = planOf(ahead, cap);
+      const wanted = cap === floorCap ? plan : planOf(view, floorCap);
       cappedAt = moveCap < floorCap && (wanted.at(-1)?.level ?? 0) > (plan.at(-1)?.level ?? 0) && plan.length ? levelSpacing(plan.at(-1)!.level, radius_m, samples) : null;
-      report(stackPlan(view, radius_m, samples, cap));
+      report(now.ahead ? plan : stackPlan(view, radius_m, samples, cap));
       for (const l of plan) for (const k of l.keys) nearUsed.set(`${key}|${tileKey(k)}`, ++nearTick);
       // The first level, coarse first, with tiles still to read; else the first not yet laid.
       const need = plan.find((l) => l.keys.some(missing));
@@ -533,7 +568,7 @@ export function nearStack(session: FinerReader, system: string, body: string, ra
         continue;
       }
       // Laid again only once the eye has left the middle of what is laid at that level (hysteresis).
-      const lay = plan.find((l) => !laid.has(l.id) && !covering(l.level, ahead.toward, STACK_KEEP_INNER));
+      const lay = plan.find((l) => !laid.has(l.id) && (now.ahead ? aheadBest(l.level).share < AHEAD_KEEP_SHARE : !covering(l.level, ahead.toward, STACK_KEEP_INNER)));
       if (!lay) {
         // Tiles refused for now under the eye: look again once they may have come.
         const soonest = Math.min(...plan.flatMap((l) => l.keys.map((k) => notYet.get(tileKey(k)) ?? Infinity)));
@@ -551,7 +586,12 @@ export function nearStack(session: FinerReader, system: string, body: string, ra
       if (prepared.size > 3 * STACK_LEVELS * STACK_TILES) for (const k of [...prepared.keys()]) if (!m!.has(k)) prepared.delete(k);
       const t0 = performance.now();
       let busy = 0;
-      const steps = composePatchSteps(tiles, lay.centre, radius_m, n, STACK_HALF_TILES, { east: lay.east, north: lay.north });
+      const [size, half] = now.ahead ? [2 * n, AHEAD_HALF_TILES] : [n, STACK_HALF_TILES];
+      const steps = (function* () {
+        const p = yield* composePatchSteps(tiles, lay.centre, radius_m, size, half, { east: lay.east, north: lay.north });
+        // Made ready for the GPU here too, a few rows a frame, so laying it is a copy.
+        return p && { ...p, normal16: yield* normal16Steps(p) };
+      })();
       let s = steps.next();
       let slice = performance.now();
       while (!s.done) {
@@ -570,9 +610,10 @@ export function nearStack(session: FinerReader, system: string, body: string, ra
       opts.measured?.({ kind: "lay", level: lay.level, ms: busy, tiles: tiles.length, wall_ms: performance.now() - t0 });
       // A level with no tile at all (refused everywhere) is laid as nothing, never asked again for this centre.
       laidFrom.set(lay.id, { keys: lay.keys.map(tileKey), from: new Set(raw.map((t) => tileKey(t.key))) });
-      laid.set(lay.id, s.value ?? { n, rgba: new Uint8Array(n * n * 4), normal: new Float32Array(n * n * 3), centre: lay.centre, east: [0, 1, 0], north: [0, 0, 1], half: 1, level: lay.level, signature: `none:${lay.id}` });
+      laid.set(lay.id, s.value ?? { n: size, rgba: new Uint8Array(size * size * 4), normal: new Float32Array(size * size * 3), centre: lay.centre, east: [0, 1, 0], north: [0, 0, 1], half: 1, level: lay.level, signature: `none:${lay.id}` });
       // Keep the pictures of the live levels and a few just left (turning back is instant), no more.
-      if (laid.size > 3 * STACK_LEVELS) for (const id of [...laid.keys()].slice(0, laid.size - 3 * STACK_LEVELS)) (laid.delete(id), laidFrom.delete(id));
+      const most = now.ahead ? 2 * STACK_LEVELS : 3 * STACK_LEVELS;
+      if (laid.size > most) for (const id of [...laid.keys()].slice(0, laid.size - most)) (laid.delete(id), laidFrom.delete(id));
     }
   }
   const this_ = {

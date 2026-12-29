@@ -9,13 +9,14 @@
 use crate::Kernel;
 use serde_json::{json, Value as J};
 use sse_physics::starts;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn packs() -> Vec<J> {
     [
         include_str!("../../../packs/base-physics/pack.json"),
         include_str!("../../../packs/base-reference/pack.json"),
         include_str!("../../../packs/base-climate/pack.json"),
+        include_str!("../../../packs/base-formation/pack.json"),
         include_str!("../../../packs/base-light/pack.json"),
     ]
     .iter()
@@ -100,6 +101,21 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         }))
         .unwrap();
         model.forward(&sys, lum, &causes).unwrap();
+        // ND2: the colour of a star whose air is known.
+        let star = BTreeMap::from([
+            ("body.mass", 1.2e30),
+            ("body.radius", 8.8e6),
+            ("star.effective_temperature", 6000.0),
+            ("atmosphere.composition.he", 1.0),
+            ("atmosphere.photosphere_pressure", 1e10),
+            ("atmosphere.photosphere_density", 100.0),
+        ]);
+        let row = star
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), crate::adopt::f(v)))
+            .collect();
+        let mut facts = BTreeMap::from([("u:st/sys:1/body:0".parse().unwrap(), row)]);
+        crate::star_light::of_stars(&mut facts, None, &sse_core::Seed::from_text("starts"));
     });
     starts::all_ran(&p)
 }
@@ -108,13 +124,14 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
 fn every_kernel_start_point_runs_the_flows_that_declare_it() {
     let packs = packs();
     let want = declared(&packs);
-    // Absolute: the ten flows the kernel runs itself, by name.
+    // Absolute: the eleven flows the kernel runs itself, by name.
     let pair = |a: &str, b: &str| (a.to_string(), format!("sse.{b}"));
     assert_eq!(
         want,
         BTreeSet::from([
             pair("galaxy.drawn", "base.galaxy-turning"),
             pair("light.asked", "base-light.body-emission"),
+            pair("light.asked", "base-light.surface-colour"),
             pair("makeup.asked", "base.planetesimal-water"),
             pair("ship.summed", "base.ship-tank-wall"),
             pair("system.formed", "base.planet-heat"),

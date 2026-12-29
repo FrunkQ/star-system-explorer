@@ -55,6 +55,9 @@ pub struct Broadening {
     #[serde(default)]
     pub t_exponent: f64,
     pub at_k: f64,
+    /// The temperatures it was worked out for; used outside them, and said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub valid_k: Option<[f64; 2]>,
 }
 
 /// One absorption feature of a gas, as its sheet row gives it.
@@ -83,8 +86,10 @@ pub enum Feature {
         #[serde(default)]
         lower_ev: f64,
         gamma_rad_s: f64,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        broadening: Option<Broadening>,
+        /// Measured or computed widening, one row for each gas that crowds
+        /// the line. A gas with no row widens it by Unsöld's estimate.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        broadening: Vec<Broadening>,
         #[serde(default)]
         valid_k: Option<[f64; 2]>,
         src: String,
@@ -137,6 +142,20 @@ impl Feature {
         }
     }
 
+    /// Whether it says anything of any of these colours: a line's wings go on
+    /// for ever, a table ends.
+    fn reaches(&self, wavelengths_m: &[f64]) -> bool {
+        match self {
+            Feature::Line { .. } => true,
+            Feature::Table { lambda_nm, .. } | Feature::Pair { lambda_nm, .. } => {
+                let (from, to) = (lambda_nm[0], lambda_nm[lambda_nm.len() - 1]);
+                wavelengths_m
+                    .iter()
+                    .any(|l| (from..=to).contains(&(l * 1e9)))
+            }
+        }
+    }
+
     /// Shape checks: units as agreed, wavelengths rising, rows the right length.
     pub fn check(&self) -> Result<(), String> {
         let rising = |l: &[f64]| l.len() >= 2 && l.windows(2).all(|w| w[1] > w[0]) && l[0] > 0.0;
@@ -173,7 +192,7 @@ impl Feature {
                 if !(*lambda_nm > 0.0 && *f > 0.0 && *gamma_rad_s >= 0.0) {
                     return Err(format!("{id}: a line needs a wavelength, a positive f and a natural damping of zero or more"));
                 }
-                if let Some(b) = broadening {
+                for b in broadening {
                     if b.gamma_per_n.unit != "m3 s-1" || b.at_k <= 0.0 {
                         return Err(format!(
                             "{id}: gamma_per_n must be in m3 s-1 with a positive at_k"
@@ -224,6 +243,20 @@ pub struct GasOptics {
 }
 
 impl GasOptics {
+    /// The same gas with only what it takes alone, and with only what it
+    /// takes in colliding pairs: a mix worked out per molecule needs the two
+    /// apart, because pairs grow with the density squared.
+    pub fn alone_and_paired(&self) -> (Self, Self) {
+        let only = |paired: bool| GasOptics {
+            features: self.features.as_ref().map(|f| {
+                let kept = f.iter().filter(|x| (x.kind() == "pair") == paired);
+                kept.cloned().collect()
+            }),
+            ..self.clone()
+        };
+        (only(false), only(true))
+    }
+
     pub fn from_sheet(sheet: &sse_reference::Reference, gas: &str) -> Result<Self, String> {
         let row = sheet
             .row("substances", gas)
@@ -238,12 +271,20 @@ impl GasOptics {
         let features = match row.get("optical").and_then(|o| o.get("absorption")) {
             None => None,
             Some(v) => {
-                let f: Vec<Feature> = serde_json::from_value(v.clone())
+                // Lines known only as what they shut of each wide band of
+                // heat (`sse_air`) have no one cross-section to a colour.
+                let told = v.as_array().ok_or("absorption rows are not a list")?;
+                let by_colour = |r: &&serde_json::Value| r["kind"] != "lines";
+                let f: Vec<Feature> = told
+                    .iter()
+                    .filter(by_colour)
+                    .map(|r| serde_json::from_value(r.clone()))
+                    .collect::<Result<_, _>>()
                     .map_err(|e| format!("gas {gas}: absorption rows: {e}"))?;
                 for x in &f {
                     x.check().map_err(|e| format!("gas {gas}: {e}"))?;
                 }
-                Some(f)
+                (told.is_empty() || !f.is_empty()).then_some(f)
             }
         };
         let fig = |k: &str| {
@@ -427,9 +468,28 @@ pub fn pass(
                 );
                 continue;
             }
+            // A table with nothing to say of these colours is left alone.
+            let here: Vec<&Feature> = features
+                .iter()
+                .filter(|f| f.reaches(wavelengths_m))
+                .collect();
+            if here.is_empty() {
+                note(&mut not_looked_up, format!("{}: the data sheet has no absorption rows for this gas in these colours yet, so it is read as clear", a.gas));
+                continue;
+            }
             let column = a.number_density_m3 * layer.path_m;
             let t = layer.t_k;
-            for f in features {
+            let meets = |f: &&Feature| !matches!(f, Feature::Pair { partner, .. } if density_of(partner) <= 0.0);
+            if !here.iter().any(meets) {
+                note(
+                    &mut none_known,
+                    format!(
+                        "{}: takes light only while it bumps into a gas that is not here",
+                        a.gas
+                    ),
+                );
+            }
+            for f in here.into_iter().filter(meets) {
                 if let Some([lo, hi]) = f.valid_k() {
                     if t < lo || t > hi {
                         note(
@@ -476,59 +536,75 @@ pub fn pass(
                     } => {
                         let l0 = lambda_nm * 1e-9;
                         let s = run("sse.gas.line_strength", &[*osc, lower_ev * ev, l0, t])?[0];
-                        let (cw, np, xe, t0) = match broadening {
-                            Some(b) => (
-                                b.gamma_per_n.v,
-                                density_of(&b.perturber),
-                                b.t_exponent,
-                                b.at_k,
-                            ),
-                            // No measured widening: van der Waals from the
-                            // atom's ionisation energy and each neighbour's
-                            // polarisability (Unsöld), summed over the layer.
-                            None => {
-                                let mut sum = 0.0;
-                                let mut by = vec![];
-                                if let Some(ion) = g.ionisation_j {
-                                    for p in &layer.gases {
-                                        let Some(pg) = gases.iter().find(|x| x.gas == p.gas) else {
-                                            continue;
-                                        };
-                                        let Some(ap) = pg.polarisability_m3 else {
-                                            continue;
-                                        };
-                                        if p.number_density_m3 <= 0.0 {
-                                            continue;
-                                        }
-                                        let w = run(
-                                            "sse.gas.van_der_waals_widening",
-                                            &[
-                                                ion,
-                                                lower_ev * ev,
-                                                l0,
-                                                t,
-                                                g.particle_mass_kg,
-                                                pg.particle_mass_kg,
-                                                ap,
-                                            ],
-                                        )?;
-                                        sum += w[0] * p.number_density_m3;
-                                        by.push(p.gas.clone());
-                                    }
-                                }
-                                if by.is_empty() {
-                                    note(&mut extra_stand_ins, format!("{} {}: no widening row and nothing to work one out from (an ionisation energy for it, a polarisability for its neighbours), so only heat and its own lifetime widen it", a.gas, f.id()));
-                                } else {
-                                    note(&mut why, format!("{} {}: widened by its neighbours ({}) by van der Waals forces, worked out from the sheet (Unsöld's estimate, often about half the measured width)", a.gas, f.id(), by.join(", ")));
-                                    used_vdw = true;
-                                }
-                                (sum, 1.0, 0.0, t)
-                            }
+                        // Neighbours with no widening row: van der Waals from
+                        // the atom's ionisation energy and each neighbour's
+                        // polarisability (Unsöld), summed over the layer.
+                        let rowed = |gas: &str| {
+                            broadening
+                                .iter()
+                                .any(|b| b.perturber == "any" || b.perturber == gas)
                         };
-                        let w = run(
+                        let mut sum = 0.0;
+                        let mut by = vec![];
+                        for p in layer.gases.iter().filter(|p| !rowed(&p.gas)) {
+                            let (Some(ion), Some(pg)) =
+                                (g.ionisation_j, gases.iter().find(|x| x.gas == p.gas))
+                            else {
+                                continue;
+                            };
+                            let Some(ap) = pg.polarisability_m3 else {
+                                continue;
+                            };
+                            if p.number_density_m3 <= 0.0 {
+                                continue;
+                            }
+                            let w = run(
+                                "sse.gas.van_der_waals_widening",
+                                &[
+                                    ion,
+                                    lower_ev * ev,
+                                    l0,
+                                    t,
+                                    g.particle_mass_kg,
+                                    pg.particle_mass_kg,
+                                    ap,
+                                ],
+                            )?;
+                            sum += w[0] * p.number_density_m3;
+                            by.push(p.gas.clone());
+                        }
+                        if !by.is_empty() {
+                            note(&mut why, format!("{} {}: widened by its neighbours ({}) by van der Waals forces, worked out from the sheet (Unsöld's estimate, often about half the measured width)", a.gas, f.id(), by.join(", ")));
+                            used_vdw = true;
+                        } else if broadening.is_empty() {
+                            note(&mut extra_stand_ins, format!("{} {}: no widening row and nothing to work one out from (an ionisation energy for it, a polarisability for its neighbours), so only heat and its own lifetime widen it", a.gas, f.id()));
+                        }
+                        let mass = g.particle_mass_kg;
+                        let mut w = run(
                             "sse.gas.line_widths",
-                            &[l0, t, g.particle_mass_kg, *gamma_rad_s, cw, np, xe, t0],
+                            &[l0, t, mass, *gamma_rad_s, sum, 1.0, 0.0, t],
                         )?;
+                        // Each gas with a row of its own adds its damping.
+                        for b in broadening {
+                            let np = density_of(&b.perturber);
+                            if np > 0.0 {
+                                let own =
+                                    [l0, t, mass, 0.0, b.gamma_per_n.v, np, b.t_exponent, b.at_k];
+                                w[1] += run("sse.gas.line_widths", &own)?[1];
+                                note(
+                                    &mut why,
+                                    format!(
+                                        "{} {}: widened by {} as its widening row says",
+                                        a.gas,
+                                        f.id(),
+                                        b.perturber
+                                    ),
+                                );
+                                if let Some([lo, hi]) = b.valid_k.filter(|v| t < v[0] || t > v[1]) {
+                                    note(&mut outside, format!("{} {}: its widening by {} was worked out from {lo} to {hi} K", a.gas, f.id(), b.perturber));
+                                }
+                            }
+                        }
                         let v = run("sse.gas.voigt_width", &[w[0], w[1]])?;
                         let nu0 = c / l0;
                         for (k, l) in wavelengths_m.iter().enumerate() {
@@ -550,9 +626,6 @@ pub fn pass(
                         ..
                     } => {
                         let n2 = density_of(partner);
-                        if n2 <= 0.0 {
-                            continue;
-                        }
                         // The row at this temperature, between measured rows;
                         // the nearest row past the ends, and said.
                         let row: Vec<f64> = if t <= at_k[0] || at_k.len() == 1 {

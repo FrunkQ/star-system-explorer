@@ -13,9 +13,10 @@
 // viewer's device preference (ui-contract wire-look.ts). The three.js parts (wireMesh, wireLines, wireDots,
 // wireLights) serve every three.js scene; wireSvg gives the same looks to a view drawn in SVG.
 import { AdditiveBlending, AmbientLight, BufferGeometry, Color, DataTexture, DirectionalLight, LinearFilter, RGBAFormat, DoubleSide, EdgesGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, Points, PointsMaterial, type Material, type Object3D } from "three";
-import { InstancedBufferAttribute, Sprite } from "three";
+import type { Sprite } from "three";
 import { PointsNodeMaterial } from "three/webgpu";
 import { attribute } from "three/tsl";
+import { dotSprite } from "./screen-dots.ts";
 import type { WireLook } from "../../ui-contract/src/index.ts";
 import type { Vec3 } from "./frames.ts";
 
@@ -32,6 +33,9 @@ export interface WireInk {
 /** The angle between two faces' normals, in degrees, above which their shared edge is drawn. One degree keeps every
  * row of a sphere or a cylinder (a wireframe should show its facets) and drops a flat quad's diagonal. */
 export const WIRE_EDGE_DEG = 1;
+/** The same for each step of WIRE_DETAILS, few to every one. A round thing keeps the long lines of its sides at
+ * all of them (the roundest built, a lamp's mast, turns 11 degrees a side), or it would be ends with nothing between. */
+export const WIRE_EDGE_STEPS = [10, 10, 10, 4, WIRE_EDGE_DEG] as const;
 /** Vector's screen: near black whatever the theme, as the look is light added to darkness. */
 export const VECTOR_GROUND = "#04080a";
 /** Flat lit: the share of light from everywhere, so a face turned away is dark but never black. */
@@ -171,15 +175,7 @@ function spotMaterial(colour: string, size: number): PointsNodeMaterial {
 }
 /** Spots at `at` (x, y, z each) in a spot material: one sprite drawn once per place. */
 export function wireSpots(at: Float32Array, material: PointsNodeMaterial): Sprite {
-  const geo = new BufferGeometry();
-  geo.setAttribute("position", new Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
-  geo.setAttribute("uv", new Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-  geo.setIndex([0, 1, 2, 0, 2, 3]);
-  geo.setAttribute("spotAt", new InstancedBufferAttribute(at, 3));
-  const s = new Sprite(material as unknown as ConstructorParameters<typeof Sprite>[0]);
-  s.geometry = geo;
-  s.count = at.length / 3;
-  s.frustumCulled = false;
+  const s = dotSprite({ spotAt: at }, material);
   s.userData.wireSpots = true;
   return s;
 }
@@ -217,6 +213,62 @@ export function wireQuadEdges(positions: ArrayLike<number>, index: ArrayLike<num
   const out: number[] = [];
   for (const r of seen.values()) if (!(r.tris === 2 && r.longest === 2)) out.push(r.a, r.b);
   return new Uint32Array(out);
+}
+
+/**
+ * A grid's lines lie closer than a pixel far off or seen edge-on, and would run together into a solid patch: where they
+ * cover more than this share of the picture they fade, faster than they crowd, so ground far off is dimmer and never
+ * solid. A cell of `cell` pixels by `cell` times the steepness of the look is covered 1/across + 1/along by its two rows.
+ */
+export const WIRE_COVERS = 0.3;
+
+/** How far apart a grid's lines lie at each of its vertices: the mean length of the edges that meet there. */
+export function cellsOf(positions: ArrayLike<number>, rows: ArrayLike<number>): Float32Array {
+  const n = positions.length / 3;
+  const sum = new Float32Array(n);
+  const count = new Uint16Array(n);
+  for (let i = 0; i + 1 < rows.length; i += 2) {
+    const [a, b] = [rows[i]!, rows[i + 1]!];
+    const l = Math.hypot(positions[3 * a]! - positions[3 * b]!, positions[3 * a + 1]! - positions[3 * b + 1]!, positions[3 * a + 2]! - positions[3 * b + 2]!);
+    for (const v of [a, b]) ((sum[v] = sum[v]! + l), (count[v] = count[v]! + 1));
+  }
+  return sum.map((s, i) => (count[i] ? s / count[i]! : 0));
+}
+
+/**
+ * A grid of `n` by `n` points (groundMesh's cells: a, a + 1, a + n and a + 1, a + n + 1, a + n) with `s` by `s` of its
+ * cells drawn as one: its faces, and its rows without diagonals. Where some of a block's cells are not there (a hole, a
+ * shore) the ones that are stay as they were, so its edge does not move.
+ */
+export function coarserGrid(index: ArrayLike<number>, n: number, s: number): { faces: Uint32Array; rows: Uint32Array } {
+  const there = new Uint8Array(n * n);
+  for (let t = 0; t + 2 < index.length; t += 3) {
+    // A cell's two halves are told apart by the first's lowest corner; half a cell counts only as itself, below.
+    const a = Math.min(index[t]!, index[t + 1]!, index[t + 2]!);
+    const upper = index[t + 1]! - index[t]! === n;
+    there[upper ? a - 1 : a]! |= upper ? 2 : 1;
+  }
+  const faces: number[] = [];
+  const rows: number[] = [];
+  const seen = new Set<number>();
+  const row = (a: number, b: number) => {
+    const k = a * n * n + b;
+    if (!seen.has(k)) (seen.add(k), rows.push(a, b));
+  };
+  for (let j = 0; j < n - 1; j += s)
+    for (let i = 0; i < n - 1; i += s) {
+      const [w, h] = [Math.min(s, n - 1 - i), Math.min(s, n - 1 - j)];
+      let whole = true;
+      for (let y = 0; y < h && whole; y++) for (let x = 0; x < w && whole; x++) whole = there[(j + y) * n + i + x] === 3;
+      const cell = (a: number, w: number, h: number, half: number) => {
+        const [b, c, d] = [a + w, a + h * n, a + h * n + w];
+        if (half & 1) (faces.push(a, b, c), row(a, b), row(a, c));
+        if (half & 2) (faces.push(b, d, c), row(b, d), row(c, d));
+      };
+      if (whole) cell(j * n + i, w, h, 3);
+      else for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) cell((j + y) * n + i + x, 1, 1, there[(j + y) * n + i + x]!);
+    }
+  return { faces: new Uint32Array(faces), rows: new Uint32Array(rows) };
 }
 
 export interface WireMaterials {

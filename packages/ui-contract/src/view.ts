@@ -52,6 +52,8 @@ export interface AppliedEdit {
   before: { value: Json; display: string };
   after: { value: Json; display: string };
   event_id: string;
+  /** Made in one deed with the entry before it: Undo and Redo take the two together. */
+  joined?: true;
 }
 
 /** Shared, reactive state of one workspace: what is selected, what time it is, what mode. */
@@ -144,6 +146,12 @@ export interface Workspace {
   bookmarks?: import("./bookmark.ts").Card[];
   /** A card of where the GM is now, without adding it to the list (Keep on Live, Update from live). Set by the shell. */
   markHere?: () => import("./bookmark.ts").Card;
+  /** The one way a view becomes a postcard: `markHere` with its date fixed to now, and with the weather drawn on it
+   * (`weatherOn`). The camera bar's shutter and a world's "Take a postcard" both use it. Set by the shell. */
+  postcardHere?: () => import("./bookmark.ts").Card & { at_yr: number };
+  /** The day's weather drawn on the view in front, by its date; kept current by a view that draws one. Null or absent:
+   * none is drawn. */
+  weatherOn?: import("./view-controls.ts").ShownWeather | null;
   /** The camera of the view in front (PC1), kept current by a view that has one (the globe, a True view); the shell
    * puts it on a bookmark made here. Null or absent: the view has no camera of its own to keep. */
   camera?: import("./pose.ts").Pose | null;
@@ -155,9 +163,15 @@ export interface Workspace {
   zoom?: { mm: number } | null;
   /** The camera bar asks the view in front for a focal length, mm; the view takes it once (by `n`) and clears it. */
   zoomAsk?: { mm: number; n: number } | null;
+  /** UR8: something afloat in a world's air to be seen from beside it there: the ground view goes down into the air to
+   * it, on a world with ground too. Null or absent: the ground. */
+  airAsk?: { id: string; body: string } | null;
   /** The sensor panel asks the Workshop's Sensors maker (CB3) to open on a new blend started from a lens (`from`), or on
    * a blend of the viewer's own to edit; each ask is new (`n`). Null or absent: the maker opens on its own list. */
   blendAsk?: { from: string; edit: boolean; n: number } | null;
+  /** OS1: open the Ship builder on one of the campaign's own designs, as just kept (Orac's Accept); each ask is new (`n`).
+   * The builder takes it once and clears it. Null or absent: it opens on its own list. */
+  yardAsk?: { design: string; n: number } | null;
   /** FC1: what the view in front says about framing the selection (its ladder's steps and the one in view), for the
    * strip on the place line; null or absent where the view has no framing. */
   framing?: import("./framing.ts").Framing | null;
@@ -258,10 +272,16 @@ export interface ViewContext {
   styles?: StylesHost;
   /** V3 gap 23: hand a subject to Minerva, the storyteller, to describe from what one audience knows (absent where she cannot run). */
   describe?(address: string): void;
+  /** OS1: open Orac with a request written in, for the GM to finish and send (absent where he cannot run). */
+  askOrac?(request: string): void;
+  /** Open a page of Help. */
+  openHelp?(page: import("./screen-commands.ts").HelpPage): void;
   /** A view adopted systems into the campaign (e.g. "Grow a system here"): the shell puts them on its list so they open like any other. */
   adopted?(systems: readonly { system: string; title: string }[], note: string, state_hash: string): void;
   /** CT1: run a flow fresh for the world on the bench (the `run_flow` screen command). It changes nothing. */
   runFlow?(flow: string): void;
+  /** Go to the Edit desk, staying on the screen in front (the `desk` command), where what a view shows can be changed. */
+  toEdit?(): void;
   /** CT2: put a chain of the campaign's own, or a new start for one, in the draft (the `start_chain` command). */
   startChain?(a: import("./own-chains.ts").ChainAsk): void;
   /** CT4: work a world out from the start again (the `redo_world` command). */
@@ -270,6 +290,8 @@ export interface ViewContext {
   changeStarts?(a: import("./own-chains.ts").StartsAsk): void;
   /** Go to a place, as a link or a step on the place line does (DN5: `groundPlace`, the zoom down onto the ground). */
   goPlace?(place: import("./place.ts").Place): void;
+  /** UR8: see a craft in orbit where it is, beside its world, in the system's True picture. Absent where none can be shown. */
+  goBeside?(construct: string): void;
   /** Put a ship, station or site on a world's ground at a spot (CP1, the `add_construct` command). */
   putOnGround?(at: { world: string; lat_deg: number; lon_deg: number }): void;
   /** Open a system in the chart (Y5e: Go there on a star in the sky, once it has grown into a system). */
@@ -316,6 +338,12 @@ export interface PlayerContext {
   mark?(subject: import("./player-scene.ts").PlayerSubject): Mark;
   /** The landing the table is watching now (landing.ts `LandingShow`, as the GM sent it), or null. Read it in an effect: it changes. */
   landing?(): import("./landing.ts").LandingShow | null;
+  /**
+   * The system this screen is at, set out for the picture the game master's chart draws (system-chart SystemPicture):
+   * what this seat's own kernel answers for its own audience, at the campaign's date. Null while it is being read.
+   * Absent on a sealed seat, which has no kernel, and where the page offers none: the part draws its plain picture.
+   */
+  picture?(): { ctx: ViewContext; scene: SystemScene; /** The worlds whose faces it may draw. */ faces: ReadonlySet<string>; /** The device is on its lightest settings: the plain 3D picture, not True. */ light: boolean } | null;
   /** This seat's own reads of that landing's world (granted for it alone). Absent on a sealed seat, which has no kernel. */
   ground?: import("./landing.ts").LandingGround;
   /** Which of the part's own controls the screen has on (AT13); absent: every declared control is on. Read with `controlOn`. */

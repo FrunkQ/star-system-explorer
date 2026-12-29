@@ -1,0 +1,26 @@
+{
+ "format": "sse.assembly/1",
+ "id": "ksc-opf-3",
+ "name": "Orbiter Processing Facility, bay 3",
+ "about": "The third hangar, across the towway.",
+ "sources": {
+  "haer-opf3": "Historic American Engineering Record FL-8-11-O, Orbiter Processing Facility High Bay 3"
+ },
+ "elements": [
+  {
+   "key": "bay-3",
+   "part": "works-hangar",
+   "placements": [
+    {
+     "from": "1987-06-01",
+     "length_m": 28.956000000000003,
+     "radius_m": 22.86,
+     "paint": "#DCDDD8",
+     "turn_deg": 180
+    }
+   ],
+   "src": "haer-opf3",
+   "mark": "recorded"
+  }
+ ]
+}

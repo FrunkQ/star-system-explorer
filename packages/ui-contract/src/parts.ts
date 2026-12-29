@@ -93,9 +93,9 @@ export interface PartShape {
    * rack of rods lying along the ship, or an open lattice; an outline is drawn just as its profile says, whatever kind the part is).
    * `marking` is a landing pad's ring, target, number and scorch on the face it is clipped to; `room` is a prefabricated room of
    * square cells on legs, which joins the rooms beside it (renderer room-pieces.ts); `table` is a row of panels on
-   * a frame, tilted across its width.
+   * a frame, tilted across its width; what has three or more a `wheel` stands on them on the ground, and rolls.
    * A picture hint only: no figure reads it. */
-  look?: "capsule" | "port" | "open" | "flat" | "fluted" | "petals" | "outline" | "rods" | "lattice" | "marking" | "room" | "table";
+  look?: "capsule" | "port" | "open" | "flat" | "fluted" | "petals" | "outline" | "rods" | "lattice" | "marking" | "room" | "table" | "wheel";
   /** Room: how wide a cell is, how many of its ends (across its span) are half round, and what its walls carry: windows
    * (missing), nothing (`blind`), or a way in at the wall its span starts from, a person's (`door`) or a vehicle's (`gate`). */
   cell_m?: number;
@@ -124,6 +124,12 @@ export interface PartSolid {
   /** Lit as one rounded skin (a grown hull, a cast shell), not as flat walls. */
   smooth?: boolean;
   stations: { at: number; corners: [number, number][] }[];
+}
+
+/** A flat-sided engine's nozzle: the body whose mouth is at the part's stern and narrows ahead of it. None where the part has no such body. */
+export function nozzleOf(solids?: readonly PartSolid[] | null): PartSolid | null {
+  const wide = (s: { corners: readonly [number, number][] }) => Math.max(...s.corners.map((c) => Math.hypot(...c)));
+  return solids?.find((b) => b.stations[0]!.at === 0 && wide(b.stations[b.stations.length - 1]!) < wide(b.stations[0]!)) ?? null;
 }
 
 /** A flat-sided body's volume and outer area, as the kernel works them (build.rs `solid_size`). */
@@ -237,6 +243,8 @@ export interface Part {
   looks?: Record<string, Record<string, unknown>>;
   check?: "unverified";
   size_src?: string;
+  /** Whether its bell is kept cool by its own fuel or a lining, so it does not glow (TV12). Unsaid, one that burns its fuel is cooled. */
+  cooled?: boolean;
   energy_from?: string;
   /** A stage's engine, by part id. */
   engine?: string;
@@ -283,13 +291,15 @@ export interface Era {
 export function stackPalette(base: PartsPalette, stack: readonly unknown[]): PartsPalette {
   const parts = new Map(base.parts.map((p) => [p.id, p]));
   const eras = new Map((base.eras ?? []).map((e) => [e.id, e]));
+  const wheels = new Map((base.wheels ?? []).map((w) => [w.id, w]));
   for (const pack of stack) {
-    const pal = (pack as { provides?: { other?: { palette?: { parts?: unknown; eras?: unknown } } } }).provides?.other?.palette;
+    const pal = (pack as { provides?: { other?: { palette?: { parts?: unknown; eras?: unknown; wheels?: unknown } } } }).provides?.other?.palette;
     if (!pal) continue;
     for (const x of Array.isArray(pal.parts) ? pal.parts : []) if (x && typeof (x as Part).id === "string") parts.set((x as Part).id, x as Part);
     for (const x of Array.isArray(pal.eras) ? pal.eras : []) if (x && typeof (x as Era).id === "string") eras.set((x as Era).id, x as Era);
+    for (const x of Array.isArray(pal.wheels) ? pal.wheels : []) if (x && typeof (x as WheelKit).id === "string") wheels.set((x as WheelKit).id, x as WheelKit);
   }
-  return { ...base, parts: [...parts.values()], ...(eras.size ? { eras: [...eras.values()] } : {}) };
+  return { ...base, parts: [...parts.values()], ...(wheels.size ? { wheels: [...wheels.values()] } : {}), ...(eras.size ? { eras: [...eras.values()] } : {}) };
 }
 
 /** A way rooms are built (BM1): its walls' outline, windows, corners and colours. A style decides how a room looks and
@@ -317,6 +327,8 @@ export interface RoomStyle {
   /** Posts at each cell, and roof plates. */
   posts?: boolean;
   plates?: boolean;
+  /** False: its walls are one stuff with no joints (fabric, foam, anything grown or printed), so none are drawn on them. */
+  seams?: boolean;
   /** Colours for its tones, and the paints a base in it is given: the first for most rooms, then those set apart. */
   tones?: Partial<Record<RoomTone, string>>;
   paints: string[];
@@ -360,7 +372,38 @@ export interface RoomMass {
 }
 export type RoomTone = "dark" | "trim" | "glass" | "light" | "soil";
 
+/** A ready-made crew wheel (CW1): the parts it is made of and the settings it starts with. */
+export interface WheelKit {
+  id: string;
+  name: string;
+  about: string;
+  hub: string;
+  spoke: string;
+  pod: string;
+  /** What joins the two hubs of a pair. */
+  link: string;
+  pods: number;
+  /** From the axis to the floor, metres. */
+  floor_m: number;
+  pod_m: number;
+  felt_g: number;
+  why?: string;
+}
+
+/** Legs for a ship that stands on its tail (OS1): which part, how many to choose from, the room under the engine, how
+ * far out the edge between two pads is for each metre of height, and the weight one leg holds. */
+export interface LegRule {
+  part: string;
+  counts: number[];
+  clear_m: number;
+  spread: number;
+  each_n: number;
+}
+
 export interface PartsPalette {
+  legs?: LegRule;
+  /** Ready-made crew wheels. */
+  wheels?: WheelKit[];
   /** The ways rooms are built (BM1). */
   room_styles?: RoomStyle[];
   /** Eras of spaceflight, in order. */

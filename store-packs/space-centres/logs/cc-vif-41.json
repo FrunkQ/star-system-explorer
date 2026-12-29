@@ -1,0 +1,22 @@
+{
+ "construct": "cc-vif-41",
+ "name": "Vertical Integration Facility",
+ "about": "Where Atlas V and then Vulcan are stacked standing up, before the short ride to the pad.",
+ "gcat": "cc-vif-41",
+ "pieces": [
+  {
+   "from_s": 39398400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.578366,
+    "lon_deg": -80.5831
+   },
+   "mark": "estimated",
+   "src": "globalsecurity-41",
+   "writer": "pack",
+   "why": "292 ft tall and 1,800 ft south of the pad, as published; its width is ours"
+  }
+ ],
+ "events": []
+}

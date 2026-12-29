@@ -1,4 +1,4 @@
-use crate::ascent::{ascend, AirAt, Ascent, Engines, Rocket, Site, Stage};
+use crate::ascent::{ascend, lit, AirAt, Ascent, Engines, Rocket, Site, Stage};
 use crate::scenario::settings;
 use sse_core::math as m;
 
@@ -291,4 +291,98 @@ fn a_climb_is_flown_the_same_every_time() {
     let s = settings();
     let fly = || ascend(&s.ascent, &cape(), &apollo_11(), None).unwrap();
     assert_eq!(fly(), fly());
+}
+
+/// An engine quoted only on the ground still gains the air's push on its mouth
+/// as it climbs: the F-1's 6.86 MN and 264.7 s come to within 2% and 3% of the
+/// 7.88 MN and 304 s its own report gives with no air. A mouth too wide for the
+/// ground gains no more than the widest that works there.
+#[test]
+fn ground_figures_give_the_thrust_with_no_air() {
+    let s = settings();
+    let mut e = Engines {
+        count: 1,
+        thrust_n: Some(6.86e6),
+        isp_s: Some(264.7),
+        exit_width_m: 3.53,
+        ..Default::default()
+    };
+    let f1 = lit(&s.ascent, &e);
+    assert!((f1.vacuum_n / 7.88e6 - 1.0).abs() < 0.02, "{f1:?}");
+    let isp = f1.vacuum_n / (f1.flow * sse_core::sheet::G0);
+    assert!((isp / 304.0 - 1.0).abs() < 0.03, "{isp}");
+    assert_eq!(f1.ground_n, 6.86e6);
+    e.exit_width_m = 20.0;
+    let wide = lit(&s.ascent, &e).vacuum_n / 6.86e6;
+    assert!(wide > 1.2 && wide < 1.4, "{wide}");
+}
+
+/// A stage's own flight starts from how the climb was moving as it let go.
+#[test]
+fn a_dropped_stage_says_how_it_was_moving_and_what_it_weighed() {
+    let s = settings();
+    let v = apollo_11();
+    let a = ascend(&s.ascent, &cape(), &v, Some(189_000.0)).unwrap();
+    let first = &a.dropped[0];
+    let g = &first.let_go;
+    near("empty", g.mass_kg, v.stages[0].dry_kg, 1.0);
+    near("nothing kept", g.propellant_kg, 0.0, 1e-9);
+    // The climb's own lines before and after it hold the same moment.
+    let k = a.telemetry.iter().position(|x| x.t >= first.t).unwrap();
+    let (b, c) = (&a.telemetry[k - 1], &a.telemetry[k]);
+    let f = (first.t - b.t) / (c.t - b.t);
+    let mix = |x: f64, y: f64| x + f * (y - x);
+    near(
+        "height",
+        g.altitude_m,
+        mix(b.altitude_m, c.altitude_m),
+        200.0,
+    );
+    near(
+        "way",
+        g.downrange_km,
+        mix(b.downrange_km, c.downrange_km),
+        0.5,
+    );
+    near(
+        "up",
+        g.vertical_m_s,
+        mix(b.vertical_m_s, c.vertical_m_s),
+        20.0,
+    );
+    let speed = m::hypot(g.level_m_s, g.vertical_m_s);
+    near("speed", speed, b.speed_m_s.max(c.speed_m_s), 40.0);
+    // The track begins there too.
+    near("track", first.track[0][1], g.altitude_m, 1e-6);
+}
+
+/// A stage that means to fly home stops with that much aboard, and the rest of
+/// the rocket pays for it.
+#[test]
+fn a_stage_keeps_propellant_back_and_the_load_pays_for_it() {
+    let s = settings();
+    let fly = |v: &Rocket| ascend(&s.ascent, &cape(), v, Some(189_000.0)).unwrap();
+    let plain = fly(&apollo_11());
+    let mut v = apollo_11();
+    v.stages[0].keep_kg = 150_000.0;
+    let kept = fly(&v);
+    let g = &kept.dropped[0].let_go;
+    near("kept", g.propellant_kg, 150_000.0, 1.0);
+    near("falls", g.mass_kg, v.stages[0].dry_kg + 150_000.0, 1.0);
+    // It stops sooner and slower.
+    assert!(kept.dropped[0].t < plain.dropped[0].t - 5.0);
+    assert!(g.level_m_s < plain.dropped[0].let_go.level_m_s - 100.0);
+    let (a, b) = (&plain.outcome, &kept.outcome);
+    assert!(b.propellant_left_kg < a.propellant_left_kg - 5000.0 || b.result != "orbit");
+    // Everything aboard at the start is burned, left or let go.
+    let all: f64 = v.stages.iter().map(|x| x.propellant_kg).sum();
+    near(
+        "all",
+        b.propellant_used_kg + b.propellant_left_kg + g.propellant_kg,
+        all,
+        1.0,
+    );
+    // More than it has is refused.
+    v.stages[0].keep_kg = 1.0e9;
+    assert!(v.check().is_err());
 }

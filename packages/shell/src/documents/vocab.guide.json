@@ -5,6 +5,27 @@
   "name": {
    "label": "Name"
   },
+  "feature.kind": {
+   "label": "Kind",
+   "sentence": "It is a {text}."
+  },
+  "place.lat": {
+   "label": "Latitude",
+   "scale": 0.017453292519943295,
+   "unit": "degrees",
+   "digits": 3
+  },
+  "place.lon": {
+   "label": "Longitude",
+   "scale": 0.017453292519943295,
+   "unit": "degrees",
+   "digits": 3
+  },
+  "place.size": {
+   "label": "Across",
+   "unit": "m",
+   "digits": 2
+  },
   "body.kind": {
    "label": "Kind"
   },

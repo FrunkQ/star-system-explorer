@@ -64,12 +64,13 @@ test("an adrift piece's epoch is a date, both ways; where it is (parsecs) is not
 
 test("a reply's dates come back from the present, exactly; offsets are untouched", () => {
   const at = PRESENT_S + 848_966_472n;
-  const text = `{"type":"flight_is","at_s":${at},"piece":{"from_s":${at + 1n}},"course":{"depart_s":${Number(at)},"burns":[{"at_s":2977.6}]}}`;
+  const text = `{"type":"flight_is","at_s":${at},"piece":{"from_s":${at + 1n}},"course":{"depart_s":${Number(at)},"burns":[{"at_s":2977.6}]},"gaps":[[${at},${at + 488n}]]}`;
   const r = flightReplyIn(decodeExact(text)) as Record<string, any>;
   assert.equal(r.at_s, 848_966_472, "to the second");
   assert.equal(r.piece.from_s, 848_966_473);
   assert.ok(Math.abs(r.course.depart_s - 848_966_472) <= 64, "a kernel double, to its grain");
   assert.equal(r.course.burns[0].at_s, 2977.6);
+  assert.deepEqual(r.gaps, [[848_966_472, 848_966_960]], "bare dates in a list too");
   // Round trip: what came in goes out as the same second.
   assert.equal(fromPresent(sincePresent(at)), at);
 });
@@ -90,4 +91,8 @@ test("a flight write carried by an intent crosses the same door; the intent itse
   // Any other write, or any other request, is not a flight's.
   assert.equal(flightIntentOut({ op: "send_intent", intent: { kind: "write", op: "set_kept", ask: { at_s: 0 } } }), null);
   assert.equal(flightIntentOut({ op: "commit_flight", at_s: 1 }), null);
+  // A player's screen replays the same intent: its dates cross the same door, to the same seconds.
+  const again = flightIntentOut({ op: "replay", request: { op: "send_intent", seat: "gm", intent, at_s: 100n } }) as { op: string; request: unknown };
+  assert.equal(again.op, "replay");
+  assert.deepEqual(again.request, out);
 });

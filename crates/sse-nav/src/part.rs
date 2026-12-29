@@ -217,7 +217,7 @@ pub struct Shape {
     pub sides: Option<u32>,
     /// A drawing variant the renderer knows ("capsule", "port", "open"
     /// trusswork, "flat" panel facing along its carrier's axis, "marking" a
-    /// landing pad's painted ring and number, "room" a prefabricated room of cells):
+    /// landing pad's painted ring and number, "room" a prefabricated room of cells, "wheel" what it stands on):
     /// presentation only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub look: Option<String>,
@@ -472,6 +472,10 @@ pub struct Part {
     /// How it moves, and its poses (YD19).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub motion: Option<Motion>,
+    /// Whether an engine's own fuel or a lining keeps its bell cool, so that
+    /// it does not glow (TV12). Unsaid, one that burns its fuel is cooled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cooled: Option<bool>,
     /// `fuel`, `electric`, or a named source for a fictional drive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub energy_from: Option<String>,

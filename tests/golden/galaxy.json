@@ -1,47 +1,47 @@
 {
-  "chronicle_head": "0f56f7dd7f70f87b618710b289809e7794db2d3c97cda0b2b62c58e8a9edfca0",
+  "chronicle_head": "ee71b6016b716ec75786343dfb0fb60ce4214ba3eb6490cf7a07789c936e0673",
   "galaxies": [
     {
-      "black_hole": 615922.3216132387,
-      "core_collapse_per_century": 0.1991227617997918,
-      "disc_kpc": 1.4549006067645076,
-      "galaxy_digest": "112b0114bc2fae5d171c79e3ad2f89311feb52e0b88b7582e9a981b0883375e5",
+      "black_hole": 611997.1329673026,
+      "core_collapse_per_century": 0.16793448696572655,
+      "disc_kpc": 1.0205553045481293,
+      "galaxy_digest": "4d731de3df5621d927dab5263a73a2ed2e8a10b903531dde38d8a76dd5205e86",
       "halo": "u:g3/halo:dwarf",
-      "ia_per_century": 0.03071744384157609,
-      "morphology": "irregular",
-      "rings_digest": "fa76f33ec44e8ffd2be84b59165325cab5a06afc72404dc7295494a499fd0acd",
-      "sfr": 0.13752461888356116,
-      "solar_ring_feh": -0.505382099760912,
-      "stars": 617544226.7714993,
-      "z_gas": 0.003628312064043382
-    },
-    {
-      "black_hole": 35709766.46909318,
-      "core_collapse_per_century": 3.2779971020496332,
-      "disc_kpc": 3.1345539319322158,
-      "galaxy_digest": "26f6d524294b40820fa7c2be8e3d6c00aff67da10861914421e4dc2ffed28afb",
-      "halo": "u:g3/halo:milky-way-like",
-      "ia_per_century": 0.6723239947428035,
+      "ia_per_century": 0.02354595515656973,
       "morphology": "barred",
-      "rings_digest": "96bafc00d7d44f1df1bb0dc4fc8c7229a851c7c7c1001833f899ffd54b56f1f8",
-      "sfr": 2.537296305272898,
-      "solar_ring_feh": 0.14752415921934822,
-      "stars": 29894902607.095192,
-      "z_gas": 0.018624859698843532
+      "rings_digest": "02424df839a4d97d14e45504fd67678d5b635f942d2fb1b2c4dad38b4c0eb356",
+      "sfr": 0.1425354438865135,
+      "solar_ring_feh": -0.6517990016403408,
+      "stars": 612834000.396375,
+      "z_gas": 0.0029654340095849247
     },
     {
-      "black_hole": 71712402.25587974,
-      "core_collapse_per_century": 0.3876670848915963,
-      "disc_kpc": 6.753397866743946,
-      "galaxy_digest": "3cabe88defcb4f8f083158403d96713f75098b8fd872a4573652dfd6922a20f4",
+      "black_hole": 42496162.573699445,
+      "core_collapse_per_century": 2.6447123348374753,
+      "disc_kpc": 2.0347519454595777,
+      "galaxy_digest": "374ed324c05dc4000754c4bbf94e6b645f8b4243ef0fd15a8510db63905d5eba",
+      "halo": "u:g3/halo:milky-way-like",
+      "ia_per_century": 0.4961579162457698,
+      "morphology": "barred",
+      "rings_digest": "3c776a5a4104e9b08f9bb3941bf64a350e37e4440bd8d064e7eba5f71ccd6fbc",
+      "sfr": 2.2400144869263654,
+      "solar_ring_feh": -0.039389518573255435,
+      "stars": 27567809103.909775,
+      "z_gas": 0.011013795674148336
+    },
+    {
+      "black_hole": 78932408.94572613,
+      "core_collapse_per_century": 0.034250799242004165,
+      "disc_kpc": 0.8658861817875588,
+      "galaxy_digest": "9248c93e1d7f8f98f2067f191682cb14553a3c7a471e3d881ffecc34ab3d2924",
       "halo": "u:g3/halo:group",
-      "ia_per_century": 0.18814697035155883,
+      "ia_per_century": 0.07801834092500588,
       "morphology": "elliptical",
-      "rings_digest": "dc69346b6da1115631f81a1e8ffa6b6773f46a81f4e3a04529b33b7b23e5c620",
-      "sfr": 0.015069475452996951,
-      "solar_ring_feh": 0.32198524614765967,
-      "stars": 70715474023.41547,
-      "z_gas": 0.02567292650980027
+      "rings_digest": "4ee2633f31dece3d0bd3b3607804d9c4b7959da2c42666753ae289910e305d91",
+      "sfr": 0.013916184092010089,
+      "solar_ring_feh": 1.3755351501613275,
+      "stars": 70926321846.4293,
+      "z_gas": 0.019144547439586882
     }
   ]
 }

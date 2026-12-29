@@ -916,6 +916,325 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.heat.flow_between",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_flow_then",
+     "letter": "q1"
+    },
+    {
+     "port": "heat_flow_later",
+     "letter": "q2"
+    },
+    {
+     "port": "way_through",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_heat_flow",
+     "letter": "z",
+     "default": 1e-09,
+     "range": [
+      1e-20,
+      0.0001
+     ],
+     "description": "the least heat flow, W/m²"
+    },
+    {
+     "param": "one",
+     "letter": "q0",
+     "default": 1,
+     "range": [
+      1,
+      1
+     ],
+     "description": "one watt a square metre, to take logarithms against"
+    }
+   ],
+   "references": [
+    "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi:10.1017/CBO9780511843877"
+   ],
+   "shown": "q = q₁^(1−w) q₂^w",
+   "equation": {
+    "name": "How much heat flows out between two dates",
+    "formula": "a = max(q1, z)\nb = max(q2, z)\nq = q0 * exp(ln(a / q0) + (ln(b / q0) - ln(a / q0)) * w)",
+    "inputs": {
+     "q1": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up at the start"
+     },
+     "q2": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up at the end"
+     },
+     "w": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "how far through the time between them, 0 to 1"
+     },
+     "z": {
+      "kind": "model.least_heat_flow",
+      "unit": "W m-2",
+      "name": "the least heat flow, W/m²"
+     },
+     "q0": {
+      "kind": "model.least_heat_flow",
+      "unit": "W m-2",
+      "name": "one watt a square metre, to take logarithms against"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up at that date"
+     }
+    },
+    "source": {
+     "text": "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press",
+     "doi": "10.1017/CBO9780511843877",
+     "where": "a world's radioactive heat dies away exponentially, so its heat flow is read evenly in the logarithm between two worked-out dates"
+    },
+    "explain": {
+     "curious": "Rock deep down was about twice as radioactive when life began. A planet's inner fire fades smoothly, never in jumps.",
+     "science": "Heat flow falls roughly exponentially, so values between dates are interpolated in the logarithm."
+    },
+    "examples": [
+     {
+      "q1": 0.12,
+      "q2": 0.06,
+      "w": 0.5,
+      "q": 0.08485281374238571
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.heat.plates_move",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    },
+    {
+     "port": "oceans",
+     "letter": "o"
+    },
+    {
+     "port": "mass",
+     "letter": "m"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "plates",
+     "letter": "y"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_heat",
+     "letter": "qc",
+     "default": 0.019,
+     "range": [
+      0.001,
+      1.0
+     ],
+     "description": "heat below which the plates stop"
+    },
+    {
+     "param": "least_sea",
+     "letter": "oc",
+     "default": 0.05,
+     "range": [
+      0,
+      10
+     ],
+     "description": "sea that weakens a crust enough to break it"
+    },
+    {
+     "param": "least_mass",
+     "letter": "mc",
+     "default": 0.3,
+     "range": [
+      0.001,
+      10
+     ],
+     "description": "mass below which the crust is too stiff to break"
+    }
+   ],
+   "references": [
+    "Korenaga, J. 2013, Initiation and evolution of plate tectonics on Earth: theories and observations, Annu. Rev. Earth Planet. Sci. 41, 117. doi:10.1146/annurev-earth-050212-124208"
+   ],
+   "shown": "plates where heat, sea and mass are enough",
+   "equation": {
+    "name": "Whether a world's crust breaks into moving plates",
+    "formula": "y = if q >= qc and o >= oc and m >= mc then 1 else 0",
+    "inputs": {
+     "q": {
+      "kind": "interior.radiogenic_heat_flow",
+      "unit": "W m-2",
+      "name": "heat seeping out through the ground"
+     },
+     "o": {
+      "kind": "surface.ocean_volume",
+      "unit": "1",
+      "name": "how much sea it has, in Earth's oceans"
+     },
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the world's mass, in Earths"
+     },
+     "qc": {
+      "kind": "interior.radiogenic_heat_flow",
+      "unit": "W m-2",
+      "name": "heat below which the plates stop"
+     },
+     "oc": {
+      "kind": "surface.ocean_volume",
+      "unit": "1",
+      "name": "sea that weakens a crust enough to break it"
+     },
+     "mc": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "mass below which the crust is too stiff to break"
+     }
+    },
+    "outputs": {
+     "y": {
+      "kind": "heat.plates_move",
+      "unit": "1",
+      "name": "1 where the crust moves as plates, 0 where it is one still lid"
+     }
+    },
+    "source": {
+     "text": "Korenaga, J. 2013, Annu. Rev. Earth Planet. Sci. 41, 117",
+     "url": "https://doi.org/10.1146/annurev-earth-050212-124208",
+     "where": "water weakens the lid so that it can break; the three limits are the ones the surface's own regimes use"
+    },
+    "explain": {
+     "curious": "Some worlds have a cracked shell that moves. Most have one that never does.",
+     "science": "Plates need heat to push them and water to weaken the rock. A dry, cool or small world keeps one still lid."
+    },
+    "examples": [
+     {
+      "q": 0.038,
+      "o": 1.0,
+      "m": 1.0,
+      "qc": 0.019,
+      "oc": 0.05,
+      "mc": 0.3,
+      "y": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.heat.plate_speed_by_warmth",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature",
+     "letter": "Ts"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "speed",
+     "letter": "v"
+    }
+   ],
+   "params": [
+    {
+     "param": "cold_speed",
+     "letter": "a",
+     "default": 2.5537939e-09,
+     "range": [
+      0,
+      1e-06
+     ],
+     "description": "speed the straight line reaches at no warmth at all"
+    },
+    {
+     "param": "slowing",
+     "letter": "b",
+     "default": 3.4857e-12,
+     "range": [
+      0,
+      1e-09
+     ],
+     "description": "how much slower for each degree warmer"
+    }
+   ],
+   "references": [
+    "Foley, B. J. 2015, The role of plate tectonic-climate coupling and exposed land area in the development of habitable climates on rocky planets, ApJ 812, 36: eq. 17. https://arxiv.org/abs/1509.00427",
+    "Foley, B. J. and Bercovici, D. 2014, Scaling laws for convection with temperature-dependent viscosity and grain-damage, Geophys. J. Int. 199, 580. doi:10.1093/gji/ggu275"
+   ],
+   "shown": "v = a − b·T",
+   "equation": {
+    "name": "How fast plates go under a warm or a cold sky",
+    "formula": "v = max(a - b * Ts, 0)",
+    "inputs": {
+     "Ts": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "ground temperature"
+     },
+     "a": {
+      "kind": "heat.plate_speed",
+      "unit": "m s-1",
+      "name": "speed the straight line reaches at no warmth at all"
+     },
+     "b": {
+      "kind": "heat.plate_slowing",
+      "unit": "m s-1 K-1",
+      "name": "how much slower for each degree warmer"
+     }
+    },
+    "outputs": {
+     "v": {
+      "kind": "heat.plate_speed",
+      "unit": "m s-1",
+      "name": "speed of the plates"
+     }
+    },
+    "source": {
+     "text": "Foley, B. J. 2015, ApJ 812, 36",
+     "url": "https://arxiv.org/abs/1509.00427",
+     "where": "eq. 17: 8.059 - 0.011 T, in cm a year; checked there up to about 600 K"
+    },
+    "explain": {
+     "curious": "A hot sky can bring a world's plates to a stop.",
+     "science": "Heat lets the grains of the rock at the plates' edges grow, and coarse rock is strong rock. The plates slow, and past about 730 K they stop."
+    },
+    "examples": [
+     {
+      "Ts": 285.0,
+      "a": 2.5537939e-09,
+      "b": 3.4857e-12,
+      "v": 1.5603694e-09
+     }
+    ]
+   }
   }
  ]
 }

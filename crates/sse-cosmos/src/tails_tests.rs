@@ -28,14 +28,14 @@ pub(crate) fn settings() -> TailParams {
 }
 
 /// The six with the longest tails of the survey below (run again when the
-/// galaxies' histories were redrawn, GW1).
+/// galaxies' histories were redrawn, GW1, and when discs grew, AM2b).
 const TAILED: [(&str, f64); 6] = [
     ("t134", 3.0e12),
     ("t5", 3.0e12),
     ("t55", 1.0e12),
-    ("t11", 3.0e12),
+    ("t130", 1.0e12),
     ("t17", 3.0e12),
-    ("t34", 1.0e12),
+    ("t47", 3.0e12),
 ];
 
 /// Those, grown once for all the tests here.

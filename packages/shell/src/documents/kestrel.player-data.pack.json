@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "kestrel.player-data",
- "version": "0.1.0",
+ "version": "0.1.1",
  "kind": [
   "game-system"
  ],
@@ -25,13 +25,19 @@
     "disclosure": {
      "fields": {
       "name": "obvious",
+      "name.common": "obvious",
+      "feature.*": "obvious",
+      "place.*": "obvious",
       "body.kind": "obvious",
       "body.size_label": "obvious",
       "body.colour": "obvious",
       "star.spectral_type": "obvious",
       "orbit.*": "scanned",
+      "construct.design": "scanned",
+      "construct.state": "scanned",
       "class": "scanned",
       "body.mass": "scanned",
+      "body.radius": "scanned",
       "atmosphere.*": "scanned",
       "surface.*": "scanned",
       "planet.*": "scanned",

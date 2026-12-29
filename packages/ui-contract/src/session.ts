@@ -3,6 +3,7 @@
 // Only this file and host-browser.ts may import the kernel client (checked by
 // tests/ui/boundary.test.ts).
 import type { OrbitPlaced } from "./orbits.ts";
+import { facesOpen, systemKnown } from "./player-system.ts";
 import { shipsFrom } from "./ships.ts";
 /** One orbital stability check (kernel `orbit_stability`): level 0 lasts, 1 watch, 2 will not last, 3 the orbits cross. */
 export interface StabilityCheck {
@@ -302,7 +303,7 @@ export interface ViewSession {
   /** One system through the formation pipeline; writes nothing (GM only). */
   runFormation(req: FormationRequest): Promise<{ ok: true; result: FormationRan } | { ok: false; code: string; message: string }>;
   /** Age a system forward on a branch (T2); GM only. */
-  lookAhead(system: SystemSpec, target_myr: number): Promise<{ ok: true; result: LookedAhead } | { ok: false; code: string; message: string }>;
+  lookAhead(system: SystemSpec, target_myr: number, also_s?: readonly number[]): Promise<{ ok: true; result: LookedAhead } | { ok: false; code: string; message: string }>;
   /** Keep a look-ahead as history, optionally moving the system's "now"; GM only. */
   commitLookAhead(branch: string, move_now_myr?: number, write_back?: boolean): Promise<{ ok: true; event_id: string; state_hash: string; aged_event?: string; aged_at_myr?: number } | { ok: false; code: string; message: string }>;
   /** Write an imported save or a formation run into the open universe as history (GM only). */
@@ -342,6 +343,11 @@ export interface ViewSession {
   /** A world's landmarks (SL1): its named landscape from a quick survey (`survey_surface`'s register, the same world the globe shows); GM only. */
   surfaceLandmarks(system: string, body: string, limit?: number): Promise<{ ok: true; landmarks: import("./landing.ts").Landmark[]; total: number } | { ok: false; code: string; message: string }>;
   /**
+   * Read which worlds of a system this seat's audience knows the face of, and let the seat draw them (their tiles from
+   * orbit, not their ground from a landing). Asked again when what it knows changes. The game master's needs no asking.
+   */
+  openFaces?(system: string): Promise<string[]>;
+  /**
    * Let this seat read one world's ground while the table watches its landing (the landing run-through): its tiles
    * and a descent planned to a site, on this seat's own kernel, for that body only. Null ends it. A GM needs none.
    */
@@ -349,7 +355,11 @@ export interface ViewSession {
   /** A players' seat may read the upper levels (the web, the galaxies nearby, our galaxy) while it plays a travelogue the GM sent (TL5; Alex 14 Dec 2026). */
   grantJourney?(on: boolean): void;
   /** A descent planned to any site (SL1, kernel `plan_descent` on the quick survey): the site judged, a lander flown down; GM only. */
-  planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }>;
+  /** A rocket flown up from a site, from its own numbers (LP1). */
+  planAscent(ask: import("./launching.ts").AscentAsk): Promise<{ ok: true; plan: import("./launching.ts").AscentPlan } | { ok: false; code: string; message: string }>;
+  planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck; rough?: import("./landing.ts").RoughAir[]; blast?: import("./landing.ts").LandingBlast }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }>;
+  /** A hop from one place on a world to another, or how far the craft could go when no place is given (HP1, kernel `plan_hop`); GM only. */
+  planHop?(ask: import("./hop.ts").HopAsk): Promise<{ ok: true; plan: import("./hop.ts").HopPlan } | { ok: false; code: string; message: string }>;
   /** The lava tube passages within `radius_km` of a site (S14a, kernel `survey_caves` on the quick survey): their fallen-roof openings are cut into the ground (renderer cave-mouths.ts). */
   surveyCaves(ask: { system: string; body: string; lat_deg: number; lon_deg: number; radius_km?: number }): Promise<{ ok: true; caves: Json } | { ok: false; code: string; message: string }>;
   /** GU3's ground character below the fact floor: packed per-sample tiles (at most 16) and the landforms placed round a site. */
@@ -359,9 +369,10 @@ export interface ViewSession {
   /** A world's one climate (W7a), from a quick survey (kernel `survey_surface`, about half a second, cached by the kernel); GM only. */
   /**
    * A world's climate from its quick survey; with `places`, also its register's places for the planet map (the
-   * remarkable first, the climate's extremes among them, at most `places` of them).
+   * remarkable first, the climate's extremes among them, at most `places` of them), and with `under`, the climate as
+   * it is at that date of its star's life (`faceUnder`), on the same ground.
    */
-  surveyClimate(system: string, body: string, opts?: { places?: number }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }>;
+  surveyClimate(system: string, body: string, opts?: { places?: number; under?: import("./living.ts").DateUnder }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }>;
   /** A world's heat books over its life (track HF's screen): the quick survey's envelope with its core history, the same numbers that drive the world, and the climate's sunlight books (HV2b); GM only. */
   surveyHeat(system: string, body: string): Promise<{ ok: true; envelope: import("./heat-flow.ts").HeatEnvelope; sunlight: import("./heat-flow.ts").Sunlight | null } | { ok: false; code: string; message: string }>;
   /** The open universe as a document to keep (U10, kernel `export_chronicle`); GM only. */
@@ -424,6 +435,21 @@ export interface ViewSession {
   /** V8 flight log: a construct's log as written, and with `where_at` and a system, where the craft was then (GM only). */
   flightLog(ask: { construct: string; at_s?: number; where_at?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; log: Json; entries: Json[]; at?: Json } | { ok: false; code: string; message: string }>;
   shipAtWorld(ask: import("./ship-at-world.ts").ShipAtWorldAsk): Promise<{ ok: true; report: import("./ship-at-world.ts").ShipAtWorldReport } | { ok: false; code: string; message: string }>;
+  /** AT1: `address` held by `on` at the place its berth says (renderer berth.ts), and let go again; both in the flight logs. GM only. */
+  attachCraft(ask: { address: string; on: string; place: "front" | "behind" | "inside" | "hull" | "outside"; port?: string; own_port?: string; berth: NonNullable<NonNullable<import("./ships.ts").ShipNow["held"]>["berth"]> & { come?: { at_m: [number, number, number]; x: [number, number, number]; y: [number, number, number]; clear_m: number; over_s: number } }; heading?: import("./ships.ts").HeadingSaid; ends?: import("./ships.ts").LineEnds; made?: import("./ships.ts").LineMade; system: string; at_s: number }): Promise<{ ok: true; notes: string[] } | { ok: false; code: string; message: string }>;
+  /** AT3: which way a free craft points and how fast it turns, from an exact second (kernel `point_construct`). GM only. */
+  pointCraft(ask: { address: string; heading?: Pick<import("./ships.ts").HeadingSaid, "of" | "x" | "y">; rpm?: number; from_rpm?: number; axis?: [number, number, number]; over_s?: number; at_s: number }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
+  /** AT2: a word to the line between a held craft and its carrier (kernel `line_construct`): so much out, or turning so fast, `over_s` seconds on. */
+  lineCraft(ask: { address: string; let_out_m?: number; rpm?: number; over_s: number; ends?: import("./ships.ts").LineEnds; made?: import("./ships.ts").LineMade; system: string; at_s: number }): Promise<{ ok: true; figures: import("./ships.ts").PairFigures; notes: string[] } | { ok: false; code: string; message: string }>;
+  /** AT3: propellant from one craft to another it is held with (kernel `transfer_propellant`), on the game master's word that a hose was run; `*_held_t` is what a tank never set holds. */
+  movePropellant(ask: { from: string; to: string; t: number; from_held_t?: number; to_held_t?: number; at_s: number }): Promise<{ ok: true; from_t: number; to_t: number } | { ok: false; code: string; message: string }>;
+  /** DS1: how near a craft's hull is to coming apart; `at_m` is where the middle of each of its parts is (renderer `partMiddles`). GM only. */
+  craftLimits(ask: { address: string; at_m: Record<string, import("./ships.ts").V3>; push_m_s2?: number; at_s: number }): Promise<{ ok: true; limits: import("./ships.ts").CraftLimits } | { ok: false; code: string; message: string }>;
+  /** DS1: the game master destroys a craft at an exact second: its charges go off (`self_destruct`), or its hull gives way (`hull`). Players see it as it was until `told`. GM only. */
+  destroyCraft(ask: { address: string; cause: "self_destruct" | "hull"; at_m: Record<string, import("./ships.ts").V3>; push_m_s2?: number; heading?: Pick<import("./ships.ts").HeadingSaid, "of" | "x" | "y">; told?: boolean; system: string; at_s: number }): Promise<{ ok: true; broken: import("./ships.ts").ShipBroken; notes: string[] } | { ok: false; code: string; message: string }>;
+  /** DS1: tell the players of a break, or (`told` left out) take it back: it never happened. GM only. */
+  amendBreak(ask: { address: string; told?: boolean; at_s: number }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
+  detachCraft(ask: { address: string; push_m_s?: number; system: string; at_s: number }): Promise<{ ok: true; notes: string[] } | { ok: false; code: string; message: string }>;
   /** TV1: a planned flight-log piece (a voyage leg) solved into the pieces that place the ship at any second, to write with `logFlight`. Writes nothing. */
   solveFlight?(ask: { piece: Json; accel_g?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; pieces: Json[]; notes: string[] } | { ok: false; code: string; message: string }>;
   /** TV15: whether a ship can make some stops from where it is (kernel `can_fly`), with the way out where it cannot. Writes nothing. */
@@ -433,7 +459,7 @@ export interface ViewSession {
   /** TV10: planned legs solved and written to a construct's log as one flight (kernel `commit_flight`, GM only). */
   commitFlight?(ask: { construct: string; legs: Json[]; accel_g?: number; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; flight: Json } | { ok: false; code: string; message: string }>;
   /** TV10: cancel, put back or move a flight (kernel `change_flight`, GM only); `dry_run` writes nothing. */
-  changeFlight?(ask: { construct: string; change: "cancel" | "put_back" | "move"; when_s: number; to?: Json; dry_run?: boolean; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }>;
+  changeFlight?(ask: { construct: string; change: "cancel" | "put_back" | "move"; when_s: number; to?: Json; dry_run?: boolean; ship?: unknown; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }>;
   /** TV10: where a construct is in its flights at a second and what Cancel would do there (kernel `flight_now`). */
   flightNow?(ask: { construct: string; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; now: Json } | { ok: false; code: string; message: string }>;
   /** TV6: the Flight HUD's figures for a construct at a second and the light delay to its home or `light_to` (kernel `flight_figures`). Writes nothing. */
@@ -523,7 +549,7 @@ export interface ViewSession {
   /** One halo cell's galaxies (V9 cluster map, kernel `halo_cell`, G2). Read only; GM only. */
   haloCell(ask: import("./galaxy.ts").HaloCellAsk): Promise<{ ok: true; cell: import("./galaxy.ts").HaloCell } | { ok: false; code: string; message: string }>;
   /** One 10 pc star cell of the campaign's galaxy (kernel `star_cell`, Y7a). Read only; GM only. */
-  starCell(ask: { cell?: [number, number, number]; t_myr?: number }): Promise<{ ok: true; cell: import("./voyage.ts").StarCell } | { ok: false; code: string; message: string }>;
+  starCell(ask: { cell?: [number, number, number]; t_myr?: number; own?: boolean }): Promise<{ ok: true; cell: import("./voyage.ts").StarCell } | { ok: false; code: string; message: string }>;
   /** A voyage between stars for one ship (kernel `plan_voyage`, V8 part 3). Read only; GM only for now (players ask through their console later). */
   /** Effect at range (RK12, kernel `effect_at_range`): each ask's reading and the distances where it changes. */
   effectAtRange(asks: import("./range-rings.ts").RangeAsk[]): Promise<{ ok: true; effects: import("./range-rings.ts").RangeEffect[] } | { ok: false; code: string; message: string }>;
@@ -536,6 +562,8 @@ export interface ViewSession {
   /** SD5: settings blocks by key as the packs in force have them, the topmost pack's first (`settings_in_force`); a key no
    * pack carries is missing. A screen reads its rules here, never from a built-in pack file. */
   settings(keys: readonly string[]): Promise<Record<string, unknown>>;
+  /** The same for what packs add to rather than replace: every pack's block under a key, the built-in one first. */
+  settingsOfEach(keys: readonly string[]): Promise<Record<string, unknown[]>>;
   /** BM1: what a base needs of its people and its spot (`base_sums`): ask once for what it is laid out from, then with
    * the `shell_m2` its layout drew for the heat it loses. */
   baseSums(ask: import("./base-sums.ts").BaseSumsAsk): Promise<{ ok: true; sums: import("./base-sums.ts").BaseSums } | { ok: false; code: string; message: string }>;
@@ -555,11 +583,11 @@ export interface ViewSession {
   /** The stacked packs' templates for ships, stations, sites and the like (kernel `templates`, J7). Read only. */
   templates?(): Promise<{ ok: true; templates: import("./constructs.ts").ConstructTemplate[] } | { ok: false; code: string; message: string }>;
   /** Make an object from a template under `under` (kernel `create`): its facts and tags as one universe event, its kept values in the record. GM only. */
-  createFrom?(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }>;
+  createFrom?(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; known?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }>;
   /** What a world's packs would put there (kernel `dressing`: a Traveller world's port and bases by its codes), not yet adopted or held off. GM only. */
   dressing?(scope: string): Promise<{ ok: true; candidates: import("./by-hand.ts").DressingCandidate[] } | { ok: false; code: string; message: string }>;
   /** Make one of them real, as an object of the campaign's own (kernel `adopt_dressing`). GM only. */
-  adoptDressing?(candidate: string, name?: string, at_s?: number | bigint): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }>;
+  adoptDressing?(candidate: string, name?: string, at_s?: number | bigint, known?: string): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }>;
   /** Take an object made from a template out of play (kernel `retire`); nothing is deleted. GM only. */
   retire?(address: string, reason?: string, at_s?: number | bigint): Promise<{ ok: true; event_id: string } | { ok: false; code: string; message: string }>;
   /** The record at `address` (kernel `record`): its notes, kept values with their history, and actors. GM only: seats get disclosures. */
@@ -1625,12 +1653,15 @@ export class Session implements ViewSession {
     return r.type === "formation_ran" ? { ok: true, result: r as unknown as FormationRan } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  /** Age a system forward on a branch of its own (T2). The main line does not move until the branch is committed. */
-  async lookAhead(system: SystemSpec, target_myr: number): Promise<{ ok: true; result: LookedAhead } | { ok: false; code: string; message: string }> {
+  /**
+   * Age a system forward on a branch of its own (T2). The main line does not move until the branch is committed.
+   * `also_s`: dates to have a step at besides the run's own, seconds after the star's birth (a film's pictures).
+   */
+  async lookAhead(system: SystemSpec, target_myr: number, also_s?: readonly number[]): Promise<{ ok: true; result: LookedAhead } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master looks ahead" };
     // A write (it opens a branch of the chronicle): logged, so a player's kernel opens the same look-ahead at the same
     // point and keeping it replays to the same state.
-    const w = await this.#write("look_ahead", { system: JSON.parse(JSON.stringify(system)) as Json, target_myr });
+    const w = await this.#write("look_ahead", { system: JSON.parse(JSON.stringify(system)) as Json, target_myr, ...(also_s?.length ? { settings: { ...((await this.settings(["time"])).time as Record<string, Json>), also_s: [...also_s] } } : {}) });
     if (!w.ok) return w;
     if (w.reply.type !== "looked_ahead") return { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
     const result = w.reply as unknown as LookedAhead;
@@ -1660,12 +1691,13 @@ export class Session implements ViewSession {
   }
 
   /**
-   * Keep a look-ahead as history; with `move_now_myr`, the system's "now" moves to that star age.
+   * Keep a look-ahead as history; with `move_now_myr`, the campaign's now moves on to the date the star is that old.
+   * The star's birth stays: every screen's clock moves to the same date, and a birth moved back too aged it twice.
    * `write_back` also writes the aged star and surviving orbits as one `time.aged` event.
    */
   async commitLookAhead(branch: string, move_now_myr?: number, write_back?: boolean): Promise<{ ok: true; event_id: string; state_hash: string; aged_event?: string; aged_at_myr?: number } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master keeps a look-ahead" };
-    const w = await this.#write("commit_look_ahead", { branch, ...(move_now_myr !== undefined ? { move_now_myr } : {}), ...(write_back ? { write_back: true } : {}) });
+    const w = await this.#write("commit_look_ahead", { branch, ...(move_now_myr !== undefined ? { accept: "campaign_now", move_now_myr } : {}), ...(write_back ? { write_back: true } : {}) });
     if (!w.ok) return w;
     const r = w.reply;
     if (r.type !== "committed") return { ok: false, code: "unexpected", message: JSON.stringify(r) };
@@ -1703,6 +1735,26 @@ export class Session implements ViewSession {
   #mayChart(): boolean {
     return this.seat.authority === "gm" || this.#journey;
   }
+  // The worlds whose faces this seat's own audience knows (`openFaces`), as `system|body`.
+  #faces = new Set<string>();
+  async openFaces(system: string): Promise<string[]> {
+    if (this.seat.authority === "gm") return [];
+    const scene = async (audience: string) => {
+      const r = await this.#call({ op: "scene", audience, scope: system, at_s: 9_223_372_036_854_775_807n });
+      return r.type === "scene" ? (r.scene as PlayerScene) : null;
+    };
+    // Compared here and never handed out: a world with anything its face would show kept back stays plain, unsaid.
+    const [own, all] = await Promise.all([scene(audienceOf(this.seat)), scene("gm")]);
+    if (!own || !all) return [];
+    const open = facesOpen(own, all);
+    for (const k of [...this.#faces]) if (k.startsWith(`${system}|`)) this.#faces.delete(k);
+    for (const a of open) this.#faces.add(`${system}|${a}`);
+    return open;
+  }
+  /** The face of a world: its landing's, or one its audience knows. Going down to its ground needs the landing. */
+  #maySeeFace(system: string, body: string): boolean {
+    return this.#mayLand(system, body) || this.#faces.has(`${system}|${body}`);
+  }
   #mayLand(system: string, body: string): boolean {
     return this.seat.authority === "gm" || (this.#landing !== null && this.#landing.system === system && this.#landing.body === body);
   }
@@ -1723,7 +1775,7 @@ export class Session implements ViewSession {
    * under the state hash as before.
    */
   async surfaceTiles(system: string, body: string, branch?: string, season?: string): Promise<SurfaceAnswer> {
-    if (branch !== undefined ? this.seat.authority !== "gm" : !this.#mayLand(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
+    if (branch !== undefined ? this.seat.authority !== "gm" : !this.#maySeeFace(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
     const picture = branch === undefined ? await this.pictureKey(system, body) : undefined;
     const when = picture === undefined ? "" : (season ?? (await this.campaignNow().then((n) => (n.ok ? String(n.at_s ?? "present") : ""))));
     const state = picture !== undefined ? `picture|${picture}|${when}` : `${this.#stackHash}|${branch !== undefined ? await this.branchStateHash(branch) : await this.stateHash()}`;
@@ -1753,7 +1805,7 @@ export class Session implements ViewSession {
    * the session already holds. Not kept: the full read follows it.
    */
   async coarseGround(system: string, body: string, samples = 32): Promise<SurfaceAnswer> {
-    if (!this.#mayLand(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
+    if (!this.#maySeeFace(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
     const face = (f: number) => ({ body, face: f, level: 0, x: 0, y: 0, samples });
     const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [0, 1, 2, 3, 4, 5].map(face), packed: true }, true)), true);
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
@@ -1826,7 +1878,7 @@ export class Session implements ViewSession {
   }
 
   async surfaceTilesAt(system: string, body: string, keys: readonly { face: number; level: number; x: number; y: number }[]): Promise<{ ok: true; tiles: SurfaceTile[]; refused: { face: number; level: number; x: number; y: number; why: string }[] } | { ok: false; code: string; message: string }> {
-    if (!this.#mayLand(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
+    if (!this.#maySeeFace(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
     // Tiles alone (PQ0): the full answer rebuilt every world's surface record and sent about 7 MB with each batch.
     const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: keys.map((k) => ({ body, face: k.face, level: k.level, x: k.x, y: k.y })), packed: true }, true)), true);
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
@@ -1861,18 +1913,32 @@ export class Session implements ViewSession {
     return r.type === "living_read" ? { ok: true, living: unpackLiving((r as unknown as { living: Record<string, unknown> }).living) } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }> {
+  async planAscent(ask: import("./launching.ts").AscentAsk): Promise<{ ok: true; plan: import("./launching.ts").AscentPlan } | { ok: false; code: string; message: string }> {
+    if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master plans a climb against a world's full record" };
+    const r = await this.#call({ op: "plan_ascent", quick: true, ...(ask as unknown as Record<string, Json>) });
+    return r.type === "ascent_planned" ? { ok: true, plan: (r as unknown as { ascent: import("./launching.ts").AscentPlan }).ascent } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck; rough?: import("./landing.ts").RoughAir[]; blast?: import("./landing.ts").LandingBlast }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }> {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master plans a descent against a world's full record" };
-    const r = await this.#call({ op: "plan_descent", system: ask.system, body: ask.body, quick: true, lander: ask.lander as Json, lat_deg: ask.lat_deg, lon_deg: ask.lon_deg, ...(ask.deck ? { deck: ask.deck as unknown as Json } : {}) });
+    const r = await this.#call({ op: "plan_descent", system: ask.system, body: ask.body, quick: true, lander: ask.lander as Json, lat_deg: ask.lat_deg, lon_deg: ask.lon_deg, ...(ask.deck ? { deck: ask.deck as unknown as Json } : {}), ...(ask.rough ? { rough: ask.rough as unknown as Json } : {}), ...(ask.blast ? { blast: ask.blast as unknown as Json } : {}) });
     return r.type === "descent_planned" ? { ok: true, plan: (r as unknown as { descent: import("./landing.ts").DescentPlan }).descent } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async surveyClimate(system: string, body: string, opts?: { places?: number }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }> {
+  async planHop(ask: import("./hop.ts").HopAsk): Promise<{ ok: true; plan: import("./hop.ts").HopPlan } | { ok: false; code: string; message: string }> {
+    // The ground between two places is the whole record's: what a player has not been shown could be told from it.
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master plans a hop against a world's full record" };
+    const { to, craft, ...rest } = ask;
+    const r = await this.#call({ op: "plan_hop", ...rest, quick: true, craft: craft as Json, ...(to ? { to_lat_deg: to.lat_deg, to_lon_deg: to.lon_deg } : {}) });
+    return r.type === "hop_planned" ? { ok: true, plan: (r as unknown as { hop: import("./hop.ts").HopPlan }).hop } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async surveyClimate(system: string, body: string, opts?: { places?: number; under?: import("./living.ts").DateUnder }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master surveys a world" };
     // quick: the Orbit level, the same world the globe shows. The register (a kept reading of the same atlas) only when
     // the planet map wants its places: the climate and heat panels read none.
     const places = Math.max(0, Math.round(opts?.places ?? 0));
-    const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit: Math.max(1, places), register: places > 0 });
+    const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit: Math.max(1, places), register: places > 0, ...opts?.under });
     if (r.type !== "surface_surveyed") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const sv = (r as unknown as { survey?: { climate?: import("./climate.ts").ClimateSummary; register?: { features?: import("./landing.ts").Landmark[]; renames?: { feature: string; name: string; restore?: boolean }[] } } }).survey;
     const c = sv?.climate;
@@ -1949,6 +2015,64 @@ export class Session implements ViewSession {
     return r.type === "flight_logged" ? { ok: true, event_id: String(r.event_id), seeded: (r.seeded as string[]) ?? [], notes: (r.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(r) };
   }
 
+  async attachCraft(ask: Parameters<ViewSession["attachCraft"]>[0]): ReturnType<ViewSession["attachCraft"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "craft are joined on the game master's machine" };
+    // The game master's word that they are together: the record says so, however far apart their logs had them.
+    const w = await this.#write("mount_construct", { ...ask, authored: true, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "construct_mounted" ? { ok: true, notes: (w.reply.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async pointCraft(ask: Parameters<ViewSession["pointCraft"]>[0]): ReturnType<ViewSession["pointCraft"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "craft are pointed on the game master's machine" };
+    const w = await this.#write("point_construct", { ...ask, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "construct_pointed" ? { ok: true } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async lineCraft(ask: Parameters<ViewSession["lineCraft"]>[0]): ReturnType<ViewSession["lineCraft"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "lines are let out on the game master's machine" };
+    const w = await this.#write("line_construct", { ...ask, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "line_worked" ? { ok: true, figures: w.reply.figures as unknown as import("./ships.ts").PairFigures, notes: (w.reply.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async movePropellant(ask: Parameters<ViewSession["movePropellant"]>[0]): ReturnType<ViewSession["movePropellant"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "propellant is moved on the game master's machine" };
+    const w = await this.#write("transfer_propellant", { ...ask, authored: true, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    const left = (x: unknown) => Number((x as { t?: number } | undefined)?.t);
+    return w.reply.type === "propellant_transferred" ? { ok: true, from_t: left(w.reply.from), to_t: left(w.reply.to) } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async craftLimits(ask: Parameters<ViewSession["craftLimits"]>[0]): ReturnType<ViewSession["craftLimits"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "a hull's real limit is the game master's to know" };
+    const r = await this.#call({ op: "craft_limits", ...ask, at_s: Math.round(ask.at_s) } as Json);
+    if (r.type === "error") return { ok: false, code: String(r.code), message: String(r.message) };
+    return { ok: true, limits: r.limits as unknown as import("./ships.ts").CraftLimits };
+  }
+
+  async destroyCraft(ask: Parameters<ViewSession["destroyCraft"]>[0]): ReturnType<ViewSession["destroyCraft"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master destroys a craft" };
+    const w = await this.#write("destroy_craft", { ...ask, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "craft_broken" ? { ok: true, broken: w.reply.broken as unknown as import("./ships.ts").ShipBroken, notes: (w.reply.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async amendBreak(ask: Parameters<ViewSession["amendBreak"]>[0]): ReturnType<ViewSession["amendBreak"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master takes it back" };
+    const w = await this.#write("amend_break", { ...ask, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "break_amended" ? { ok: true } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async detachCraft(ask: Parameters<ViewSession["detachCraft"]>[0]): ReturnType<ViewSession["detachCraft"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "craft are let go on the game master's machine" };
+    const w = await this.#write("release_construct", { ...ask, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "construct_released" ? { ok: true, notes: (w.reply.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
   async flightLog(ask: { construct: string; at_s?: number; where_at?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; log: Json; entries: Json[]; at?: Json } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "flight logs are read on the game master's machine" };
     const r = await this.#call({ op: "flight_log", ...ask } as Json);
@@ -1981,7 +2105,7 @@ export class Session implements ViewSession {
   }
 
   /** TV10: cancel a flight (what it does and its risk), or, GM only, put it back or move the ship. `dry_run` writes nothing. */
-  async changeFlight(ask: { construct: string; change: "cancel" | "put_back" | "move"; when_s: number; to?: Json; dry_run?: boolean; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }> {
+  async changeFlight(ask: { construct: string; change: "cancel" | "put_back" | "move"; when_s: number; to?: Json; dry_run?: boolean; ship?: unknown; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "flights are changed on the game master's machine; a seat with flight controls asks" };
     const w = await this.#write("change_flight", { ...ask, when_s: Math.round(ask.when_s), at_s: Math.round(ask.at_s) });
     if (!w.ok) return w;
@@ -2189,9 +2313,15 @@ export class Session implements ViewSession {
     return { ok: true, paths: got.paths, ...(got.bend_table ? { bend_table: got.bend_table } : {}) };
   }
 
+  /** The audiences of the roles on the Switchboard: each has a row of its own in "Known to". */
+  setRoles(plan: Pick<import("./seats.ts").SeatPlan, "audiences">): void {
+    this.#roles = plan.audiences.filter((a) => a.id !== "everyone").map((a) => ({ audience: a.id, label: a.label }));
+  }
+  #roles: { audience: string; label: string }[] = [];
+
   async knownTo(address: string, field?: string, at_s?: bigint): Promise<{ ok: true; value: import("./known.ts").KnownTo } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master sees who knows what" };
-    const r = await this.#call({ op: "known_to", address, ...(field ? { field } : {}), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
+    const r = await this.#call({ op: "known_to", address, ...(field ? { field } : {}), ...(this.#roles.length ? { roles: this.#roles } : {}), ...(at_s !== undefined ? { at_s } : {}) } as unknown as Json);
     return r.type === "known_to" ? { ok: true, value: (r as unknown as { value: import("./known.ts").KnownTo }).value } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -2340,7 +2470,7 @@ export class Session implements ViewSession {
     return this.#node("halo_cell", { ...ask }, ["sky"], (r) => (r.type === "halo_celled" ? { ok: true, cell: (r as unknown as { cell: import("./galaxy.ts").HaloCell }).cell } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
   }
 
-  async starCell(ask: { cell?: [number, number, number]; t_myr?: number }): Promise<{ ok: true; cell: import("./voyage.ts").StarCell } | { ok: false; code: string; message: string }> {
+  async starCell(ask: { cell?: [number, number, number]; t_myr?: number; own?: boolean }): Promise<{ ok: true; cell: import("./voyage.ts").StarCell } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the galaxy's stars are drawn on the game master's machine" };
     return this.#node("star_cell", { ...ask }, ["sky", "system"], (r) => (r.type === "star_celled" ? { ok: true, cell: (r as unknown as { cell: import("./voyage.ts").StarCell }).cell } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
   }
@@ -2362,6 +2492,11 @@ export class Session implements ViewSession {
   async stationSums(ask: import("./station-sums.ts").StationSumsAsk): Promise<{ ok: true; sums: import("./station-sums.ts").StationSums } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "station_sums", ...ask } as unknown as Json);
     return r.type === "station_sums_are" ? { ok: true, sums: (r as unknown as { sums: import("./station-sums.ts").StationSums }).sums } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async settingsOfEach(keys: readonly string[]): Promise<Record<string, unknown[]>> {
+    const r = await this.#call({ op: "settings_in_force", keys: [...keys], every: true } as unknown as Json);
+    return r.type === "settings_are" ? (r.settings as Record<string, unknown[]>) : {};
   }
 
   /** Settings blocks as the packs in force have them (`settings_in_force`). */
@@ -2446,9 +2581,9 @@ export class Session implements ViewSession {
     return w.ok ? (w.reply as Raw) : { type: "error", code: w.code, message: w.message };
   }
 
-  async createFrom(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
+  async createFrom(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; known?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "ships and stations are made on the game master's machine" };
-    const w = await this.#write("create", { ...("design" in ask ? { design: ask.design } : { template: ask.template }), under: ask.under, ...(ask.key ? { key: ask.key } : {}), ...(ask.name ? { name: ask.name } : {}), at_s: typeof ask.at_s === "bigint" ? secondsNotAfter(ask.at_s) : (ask.at_s ?? 0) });
+    const w = await this.#write("create", { ...("design" in ask ? { design: ask.design } : { template: ask.template }), under: ask.under, ...(ask.key ? { key: ask.key } : {}), ...(ask.name ? { name: ask.name } : {}), ...(ask.known ? { known: ask.known } : {}), at_s: typeof ask.at_s === "bigint" ? secondsNotAfter(ask.at_s) : (ask.at_s ?? 0) });
     return !w.ok ? w : w.reply.type === "created" ? { ok: true, result: w.reply as unknown as import("./constructs.ts").Created } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
@@ -2458,9 +2593,9 @@ export class Session implements ViewSession {
     return r.type === "dressed" ? { ok: true, candidates: (r as unknown as { candidates: import("./by-hand.ts").DressingCandidate[] }).candidates } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async adoptDressing(candidate: string, name?: string, at_s?: number | bigint): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
+  async adoptDressing(candidate: string, name?: string, at_s?: number | bigint, known?: string): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "ports and bases are made on the game master's machine" };
-    const w = await this.#write("adopt_dressing", { candidate, ...(name ? { name } : {}), at_s: typeof at_s === "bigint" ? secondsNotAfter(at_s) : (at_s ?? 0) });
+    const w = await this.#write("adopt_dressing", { candidate, ...(name ? { name } : {}), ...(known ? { known } : {}), at_s: typeof at_s === "bigint" ? secondsNotAfter(at_s) : (at_s ?? 0) });
     return !w.ok ? w : w.reply.type === "created" ? { ok: true, result: w.reply as unknown as import("./constructs.ts").Created } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
@@ -2554,7 +2689,9 @@ export class Session implements ViewSession {
   }
 
   async orbitsAt(system: string, at_s: readonly bigint[], bodies?: { address: string; facts: Record<string, number | string | bigint> }[]): Promise<{ ok: true; bodies: OrbitPlaced[] } | { ok: false; code: string; message: string }> {
-    const r = await this.#call({ op: "orbits_at", system, at_s: [...at_s], ...(bodies ? { bodies } : {}) });
+    // A player seat is told only of the orbits its own audience knows.
+    const audience = this.seat.authority === "gm" ? undefined : this.seat.audience;
+    const r = await this.#call({ op: "orbits_at", system, at_s: [...at_s], ...(bodies ? { bodies } : {}), ...(audience ? { audience } : {}) });
     return r.type === "orbits_placed" ? { ok: true, bodies: (r as unknown as { bodies: OrbitPlaced[] }).bodies } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -2684,7 +2821,12 @@ export class Session implements ViewSession {
   }
 
   async resolvedSystem(system: string, at_s?: bigint, branch?: string): Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }> {
-    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master reads resolved systems" };
+    if (this.seat.authority !== "gm") {
+      // A player's seat gets the system as its own audience knows it: the facts its scene shows, and nothing worked out from the rest.
+      if (branch !== undefined) return { ok: false, code: "not_gm", message: "only the game master reads resolved systems" };
+      const r = await this.scene(system);
+      return r.ok ? { ok: true, result: systemKnown(r.scene) } : { ok: false, code: "unexpected", message: r.message };
+    }
     const era = `${this.#era}|${this.#stackHash}`;
     const key = `${branch ?? ""}|${system}|${at_s ?? ""}`;
     const hashNow = () => (branch !== undefined ? this.branchStateHash(branch) : this.stateHash());

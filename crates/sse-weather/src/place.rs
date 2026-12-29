@@ -29,12 +29,24 @@ pub struct Ground {
     pub sea: bool,
 }
 
-/// The same ground all round: a press knows its own spot, not the coast.
-struct Level(Ground);
+/// The ground pressed on, standing in the world's own map where there is one: the map's coasts and slopes round it, at
+/// the height and on the shore the caller's finer map gives. With no map it is the same ground all round.
+struct Site<'a> {
+    here: Ground,
+    at: [f64; 3],
+    /// The map, and its own height at the site.
+    round: Option<(&'a dyn Terrain, f64)>,
+}
 
-impl Terrain for Level {
-    fn ground(&self, _: [f64; 3]) -> (f64, bool) {
-        (self.0.height_m, self.0.sea)
+impl Terrain for Site<'_> {
+    fn ground(&self, d: [f64; 3]) -> (f64, bool) {
+        match self.round {
+            Some((map, z)) if d != self.at => {
+                let (h, sea) = map.ground(d);
+                (h - z + self.here.height_m, sea)
+            }
+            _ => (self.here.height_m, self.here.sea),
+        }
     }
 }
 
@@ -257,29 +269,8 @@ fn coming(
     out
 }
 
-/// Where a cloud's underside is. The lowest layer starts at the ground, but
-/// the cloud in it only where rising air has cooled enough to drop its
-/// vapour, whatever the vapour is; air already that damp at the ground is fog.
-fn cloud_base_m(
-    b: &RuleBlock,
-    c: &Conditions,
-    p: &Prepared,
-    lat: f64,
-    offset_k: f64,
-    l: &Layer,
-) -> f64 {
-    if p.cond.as_ref().is_none_or(|x| x.substance != l.condensate) {
-        return l.base_m;
-    }
-    const STEPS: usize = 64;
-    let step = (l.top_m - l.base_m) / STEPS as f64;
-    (0..STEPS)
-        .map(|i| l.base_m + step * i as f64)
-        .find(|z| crate::formations::lifted_saturates(&b.settings, c, p, lat, offset_k, *z))
-        .unwrap_or(l.base_m)
-}
-
 /// The weather at a place on a date.
+#[allow(clippy::too_many_arguments)]
 pub fn place(
     b: &RuleBlock,
     c: &Conditions,
@@ -288,11 +279,17 @@ pub fn place(
     lon: f64,
     ground: Option<Ground>,
     pins: &[Pin],
+    map: Option<&dyn Terrain>,
 ) -> (PlaceWeather, Report) {
     let p = b.prepare(c, date);
     let systems = b.systems_at(c, &p, date, pins);
-    let level = ground.map(Level);
-    let terrain = level.as_ref().map(|t| t as &dyn Terrain);
+    let at = crate::formations::dir(lat, lon);
+    let site = ground.map(|here| Site {
+        here,
+        at,
+        round: map.map(|t| (t, t.ground(at).0)),
+    });
+    let terrain = site.as_ref().map(|t| t as &dyn Terrain).or(map);
     let cell = b.cell_at(c, &p, date, &systems, terrain, lat, lon);
     let report =
         crate::formations::report(&b.formations, &cell, c, &systems, date.day, b.provenance());
@@ -310,7 +307,7 @@ pub fn place(
             kind: l.cloud_type.clone(),
             of: l.condensate.clone(),
             cover: l.cloud_cover,
-            base_m: cloud_base_m(b, c, &p, lat, cell.temp_offset_k, l),
+            base_m: b.cloud_base_m(c, &p, lat, cell.temp_offset_k, l),
             top_m: l.top_m,
             optical_depth: l.optical_depth,
         })

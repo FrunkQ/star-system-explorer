@@ -1,0 +1,211 @@
+{
+ "steady": {
+  "label": "Steady"
+ },
+ "content": {
+  "label": "Content",
+  "bottom": 0.12,
+  "bow": 0.35,
+  "look": [
+   0,
+   0.15
+  ]
+ },
+ "happy": {
+  "label": "Happy",
+  "h": 0.54,
+  "bottom": 0.16,
+  "bow": 0.62,
+  "iris": 1.05,
+  "look": [
+   0,
+   0.42
+  ]
+ },
+ "overjoyed": {
+  "label": "Overjoyed",
+  "shut": 1,
+  "bow": 0.62,
+  "w": 0.38,
+  "blush": 0.7
+ },
+ "wink": {
+  "label": "Winking",
+  "bottom": 0.14,
+  "bow": 0.5,
+  "right": {
+   "shut": 1,
+   "bow": 0.5
+  },
+  "look": [
+   0,
+   0.3
+  ]
+ },
+ "bashful": {
+  "label": "Bashful",
+  "w": 0.31,
+  "h": 0.38,
+  "up": -0.05,
+  "blush": 1,
+  "iris": 1.1,
+  "look": [
+   0.45,
+   -0.75
+  ]
+ },
+ "uneasy": {
+  "label": "Uneasy",
+  "w": 0.3,
+  "h": 0.42,
+  "iris": 0.7,
+  "slant": -0.25,
+  "top": 0.02
+ },
+ "startled": {
+  "label": "Startled",
+  "w": 0.4,
+  "h": 0.58,
+  "iris": 0.6
+ },
+ "scared": {
+  "label": "Scared",
+  "w": 0.4,
+  "h": 0.6,
+  "iris": 0.42,
+  "slant": -0.3,
+  "top": -0.02,
+  "tremble": 0.6
+ },
+ "terrified": {
+  "label": "Terrified",
+  "w": 0.43,
+  "h": 0.72,
+  "iris": 0.24,
+  "tremble": 1
+ },
+ "effort": {
+  "label": "Straining",
+  "h": 0.42,
+  "top": 0.2,
+  "slant": 0.35,
+  "bottom": 0.14,
+  "iris": 0.95
+ },
+ "gritted": {
+  "label": "Gritting its teeth",
+  "shut": 1,
+  "stroke": "tight",
+  "w": 0.42
+ },
+ "fed-up": {
+  "label": "Fed up",
+  "w": 0.4,
+  "h": 0.42,
+  "top": 0.5,
+  "rings": 0.6,
+  "iris": 1.0
+ },
+ "angry": {
+  "label": "Angry",
+  "top": 0.24,
+  "slant": 0.62,
+  "iris": 0.75
+ },
+ "furious": {
+  "label": "Furious",
+  "w": 0.42,
+  "top": 0.3,
+  "slant": 0.95,
+  "bottom": 0.16,
+  "iris": 0.45,
+  "tremble": 0.4
+ },
+ "tired": {
+  "label": "Tired",
+  "top": 0.4,
+  "slant": -0.22,
+  "rings": 0.8,
+  "up": -0.05,
+  "look": [
+   0,
+   -0.35
+  ]
+ },
+ "worn-out": {
+  "label": "Worn out",
+  "h": 0.44,
+  "top": 0.6,
+  "slant": -0.3,
+  "rings": 1,
+  "up": -0.14,
+  "look": [
+   0,
+   -0.6
+  ]
+ },
+ "asleep": {
+  "label": "Asleep",
+  "shut": 1,
+  "bow": -0.32,
+  "up": -0.12
+ },
+ "sad": {
+  "label": "Sad",
+  "top": 0.16,
+  "slant": -0.55,
+  "iris": 1.2,
+  "look": [
+   0,
+   -0.45
+  ]
+ },
+ "curious": {
+  "label": "Curious",
+  "left": {
+   "h": 0.42,
+   "top": 0.22,
+   "w": 0.33
+  },
+  "right": {
+   "h": 0.62,
+   "w": 0.4
+  },
+  "look": [
+   0.5,
+   0.35
+  ]
+ },
+ "suspicious": {
+  "label": "Suspicious",
+  "w": 0.42,
+  "top": 0.4,
+  "bottom": 0.3,
+  "look": [
+   0.8,
+   0
+  ]
+ },
+ "dizzy": {
+  "label": "Dizzy",
+  "left": {
+   "w": 0.42,
+   "h": 0.6,
+   "up": 0.08,
+   "iris": 0.5
+  },
+  "right": {
+   "w": 0.28,
+   "h": 0.36,
+   "up": -0.1,
+   "iris": 0.8
+  },
+  "rings": 0.5
+ },
+ "dead": {
+  "label": "Out cold",
+  "shut": 1,
+  "stroke": "cross",
+  "w": 0.36
+ }
+}
