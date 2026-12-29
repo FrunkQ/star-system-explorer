@@ -2,7 +2,7 @@
 // often 32, so a shader over the limit draws in every online check and leaves a hole on a real card (27 Dec 2026: the
 // near ground went missing on every world when two changes each added one). Headless Chromium's software WebGPU keeps
 // the same limit, so True's stand-in scenes are built here and their textures counted.
-// The last part of ladder-gpu.e2e.mjs, so it runs wherever that does. Usage alone: node tests/ui/texture-room/check.mjs
+// The last part of ladder-gpu.e2e.mjs, so it runs wherever that does. Usage alone: node tests/ui/texture-room/check.mjs [scene,scene]
 import "../chart-first.mjs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,7 +19,7 @@ await build({ root: "tests/ui/texture-room", base: "./", logLevel: "warn", build
 const server = await serve(dir);
 let failed = false;
 try {
-  for (const scene of ["ultra", "high", "basic", "system", "world", "globe", "craft"]) {
+  for (const scene of process.argv[2]?.split(",") ?? ["ultra", "high", "basic", "system", "world", "globe", "craft", "launch"]) {
     const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu", ...high], ...(channel ? { channel } : {}) });
     const page = await browser.newPage();
     if (process.env.SSE_DEBUG) page.on("console", (m) => console.log(`  ${m.text()}`));
