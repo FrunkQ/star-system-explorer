@@ -113,7 +113,7 @@ try {
       if (globalThis.navigator) Object.defineProperty(navigator, "gpu", { value: undefined });
       const P = WebGL2RenderingContext.prototype;
       const [par, src, att] = [P.getParameter, P.shaderSource, P.attachShader];
-      const long = new WeakSet();
+      const cloudy = new WeakSet();
       const ours = new WeakSet();
       let open = false;
       window.__held = 0;
@@ -121,12 +121,13 @@ try {
       P.getParameter = function (k) {
         return k === 0x9246 ? "NVIDIA GeForce RTX 4070" : par.call(this, k);
       };
+      // The clouds' program is known by what it works out, not by its length: the glare's blur has grown past half of it.
       P.shaderSource = function (s, t) {
-        if (t.length > 50000) long.add(s);
+        if (/\bcloudTau\b/.test(t)) cloudy.add(s);
         return src.call(this, s, t);
       };
       P.attachShader = function (p, s) {
-        if (long.has(s)) ours.add(p);
+        if (cloudy.has(s)) ours.add(p);
         return att.call(this, p, s);
       };
       // Where the browser has no such extension, every other program is said to be ready when asked.

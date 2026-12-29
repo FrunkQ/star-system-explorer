@@ -59,7 +59,13 @@ export async function restCheck(): Promise<void> {
     told = () => `${w.__held} looks at the held program, ${JSON.stringify(status)}, ${host.querySelector("canvas")?.dataset.rest}`;
     const canvas = () => host.querySelector("canvas")!;
     const frames = () => (status as StageStatus | null)?.rest_frames ?? 0;
-    await until(() => w.__held > 0 && frames() >= 4, "the globe to sharpen with its clouds still in the building");
+    // Sharpened: refining frames averaged and no more coming. How many is the machine's to say: the clock stops at its
+    // time budget, which a processor drawing in place of a card reaches after three of the four now and then.
+    let [seen, since] = [0, performance.now()];
+    await until(() => {
+      if (frames() !== seen) [seen, since] = [frames(), performance.now()];
+      return w.__held > 0 && seen > 0 && performance.now() - since > 1500;
+    }, "the globe to sharpen with its clouds still in the building");
     let settled = false;
     void stage.port.settled("proper").then(() => (settled = true));
     await new Promise((res) => setTimeout(res, 600));
