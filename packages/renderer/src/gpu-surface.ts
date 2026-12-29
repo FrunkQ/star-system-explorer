@@ -11,6 +11,7 @@
 // A layer of the world stage (step D): the stage makes the canvas's renderer (with a logarithmic depth buffer, which
 // holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
 // sharpens at rest; this is the ground's scene on it.
+import { corner } from "./corner.ts";
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, Vector2 } from "three";
 import { startFinish, type Finish } from "./finish.ts";
 import { dotPx, dotSprite, setDots } from "./screen-dots.ts";
@@ -708,7 +709,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
 
   // The ground, true look: albedo lit by the sun through the air and by the sky, seen through the air.
   const trueNode = Fn(() => {
-    const wet = attribute("wet", "float");
+    const wet = corner("wet", "float");
     const onSheet = uSheet.greaterThan(0).and(wet.lessThan(0.01));
     const here = varying(positionLocal.xy);
     // The coarse sheet gives way to the baked ground inside its square, but for a strip at the rim that hides the join.
@@ -723,15 +724,15 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const onIt = select(onSheet, float(1), float(0));
     const n = normalize(nMesh.sub(vec3(rough.slope.x, rough.slope.y, 0).mul(lies).mul(onIt)));
     const mantled = groundCover(uGrainH.y, rough.rank, float(0.2), px.foot);
-    const alb = attribute("albedo", "vec3").mul(max(vec3(1, 1, 1).add(coverTint(uGrain.xyz, uGrainH.y, mantled).add(rough.rank.sub(0.5).mul(2 * MID_VARY)).mul(onIt)), vec3(0.05)));
+    const alb = corner("albedo", "vec3").mul(max(vec3(1, 1, 1).add(coverTint(uGrain.xyz, uGrainH.y, mantled).add(rough.rank.sub(0.5).mul(2 * MID_VARY)).mul(onIt)), vec3(0.05)));
     const sunLight = sunLightOn(n, positionWorld).mul(mix(float(1), landShade, onIt));
     const skyLight = skyLightOn(n, positionWorld).mul(mix(float(1), rough.open, onIt));
     const lampLight = lamps.lightOn(n, positionWorld);
     // Rock in true 3D (ground-solids.ts): no sun under a roof; in an open cut the sun reaches a point only if its ray
     // leaves through the opening (the cut's cross-section, its rim at the depth given); the rest is light scattered in
     // off the sunlit ground outside, at the vertex's share of daylight (fudge register, GU10-cave-daylight).
-    const cave = attribute("cave", "vec4");
-    const caveSide = attribute("caveSide", "vec3");
+    const cave = corner("cave", "vec4");
+    const caveSide = corner("caveSide", "vec3");
     const isCave = caveSide.z.greaterThan(0.5);
     const reach = cave.x.add(cave.z.mul(dot(vec2(uSun.x, uSun.y), vec2(caveSide.x, caveSide.y))).div(max(uSun.z, float(0.001))));
     const outOfCut = float(1).sub(smoothstep(cave.y, cave.y.add(max(float(0.3), cave.y.mul(0.02))), abs(reach))).mul(select(uSun.z.greaterThan(0), float(1), float(0)));
@@ -755,7 +756,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       sy = sy.add(slope.mul(dy));
     }
     // A river's water: its ripples carried downstream at the flow's speed (none on still water).
-    const flow = attribute("flow", "vec3");
+    const flow = corner("flow", "vec3");
     const moving = select(flow.z.greaterThan(0), float(1), float(0));
     const carried = site.sub(vec2(flow.x, flow.y).mul(flow.z.mul(uFlowTime)));
     for (const rp of RIVER_RIPPLES) {
@@ -784,8 +785,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // The water's body: light that went in, came back up from the liquid itself (the kernel's deep reflectance) or from
     // the floor seen through it, faded by the round trip, exp(−2 a z) (Beer–Lambert). Until the kernel sends the
     // liquid's numbers, the ground colour under the sea as before.
-    const depth = attribute("depth", "float");
-    const floorAlb = vec3(attribute("floor", "float"));
+    const depth = corner("depth", "float");
+    const floorAlb = vec3(corner("floor", "float"));
     const through = exp(uAbsorb.mul(depth.mul(-2)));
     const own = uDeep.mul(vec3(1, 1, 1).sub(through)).add(floorAlb.mul(through));
     const seaAlb = select(uHasBody.greaterThan(0.5), own, alb);
@@ -800,7 +801,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const fsite = mix(site, carried, moving);
     const along = fsite.x.mul(fdx).add(fsite.y.mul(fdy)).div(6);
     const across = fsite.y.mul(fdx).sub(fsite.x.mul(fdy));
-    const cover = max(uFoamCover, attribute("froth", "float"));
+    const cover = max(uFoamCover, corner("froth", "float"));
     // Each cell holds at most one soft streak, an ellipse filling FOAM_FILL of the cell on average; a cell carries one
     // when its hash falls under cover / FOAM_FILL, so the white area is the kernel's share. The streak sits at a random
     // spot in its cell so the pattern does not read as a grid.
