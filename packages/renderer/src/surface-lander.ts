@@ -101,8 +101,8 @@ export interface LanderFlight {
   legs_out: boolean;
   /** It lies across the wind on its own side (a craft with a `flip`): that side is hot, not its base. */
   on_belly?: boolean;
-  /** A belly lander's engines have swung down, and its feet with them. */
-  engines_down?: boolean;
+  /** How far down a belly lander's engines have swung, and its feet with them, 0 to 1 (none: they are down only once it stands). */
+  engines_down?: number;
   /** It has changed over to its `high_engines`: they burn, not those at its base. */
   on_high?: boolean;
   /** The open parachute's radius, metres; 0: none. */
@@ -390,7 +390,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   let ownBase: Base = base;
   let ownPaint: LiveryPaint | null = null;
   /** A belly lander's two models: engines astern in the air, down for the ground. */
-  let ownStates: { entry: Group; landed: Group } | null = null;
+  let ownStates: { entry: Group; landed: Group; stand(k: number): void } | null = null;
   const dropOwn = () => {
     for (const p of ownParts) {
       disposeWireEdges(p.mesh.geometry);
@@ -499,7 +499,31 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       own.add(hull);
       return hull;
     };
-    ownStates = { entry: mesh(b.entry), landed: mesh(b.landed) };
+    const landed = mesh(b.landed);
+    const down = (landed.children[0] as Mesh).geometry.attributes as Record<string, BufferAttribute>;
+    const [homeAt, homeN] = [down["position"]!.array.slice(), b.landed.normals.slice()];
+    // The model's units and middle, and back: its parts turn in the build's own metres.
+    const units = new Matrix4().makeScale(1 / H, 1 / H, 1 / H).multiply(new Matrix4().makeTranslation(-mid, 0, -lo[2]));
+    const metres = units.clone().invert();
+    const v = new Vector3();
+    let stood = 1;
+    /** Its engines and feet part of the way down: those parts' own points are moved, on the model that has them down. */
+    const stand = (k: number) => {
+      if (k === stood) return;
+      stood = k;
+      const now = b.onTheWay(k);
+      for (const { key, from, to } of b.landed.moves) {
+        const m = now.get(key);
+        if (!m) continue;
+        const here = units.clone().multiply(m).multiply(metres);
+        for (let i = 3 * from; i < 3 * to; i += 3) {
+          v.fromArray(homeAt, i).applyMatrix4(here).toArray(down["position"]!.array, i);
+          v.fromArray(homeN, i).transformDirection(m).toArray(b.landed.normals, i);
+        }
+      }
+      for (const a of ["position", "normal", "facing"]) down[a]!.needsUpdate = true;
+    };
+    ownStates = { entry: mesh(b.entry), landed, stand };
     const [hlo, hhi] = [own01(b.hull[0]), own01(b.hull[1])];
     (uNose.value = hhi[0]), (uLong.value = hhi[0] - hlo[0]);
     ownBase = { r: (hhi[1] - hlo[1]) / 2, long: (hhi[0] - hlo[0]) / 2, z: hlo[2], jets: b.jets.map((j) => ({ at: own01(j.at), r: j.r_m / H })) };
@@ -713,7 +737,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       const fl = p.flight;
       if (fl) group.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), (-p.heading_deg * Math.PI) / 180).premultiply(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(...fl.up).normalize()));
       for (const l of legs) l.leg.visible = l.pad.visible = !fl || fl.legs_out;
-      if (ownStates) (ownStates.entry.visible = !!fl && !fl.engines_down), (ownStates.landed.visible = !ownStates.entry.visible);
+      if (ownStates) (ownStates.entry.visible = !!fl && !fl.engines_down), (ownStates.landed.visible = !ownStates.entry.visible), ownStates.stand(look === "true" && fl?.engines_down ? Math.min(1, fl.engines_down) : 1);
       showFace();
       const across = !!fl?.on_belly && !ownStates;
       if (across) flight.scale.set(0.5, base.r, base.r), flight.quaternion.copy(ACROSS);

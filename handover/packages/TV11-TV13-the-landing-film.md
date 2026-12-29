@@ -54,6 +54,20 @@ lines and interference; every Wireframe look must work.
   - Stars showed through thick cloud: a point's light is what comes straight through (`clear` in `deckOn`).
   - A bolt is dimmed with the light it throws when an eye opened for the night is dazzled.
   - The ground camera stands on the pad's far edge, or its bare yard (`standToWatch`), not among the trees.
+- The second look (29 Dec) found:
+  - Flames under folded engines. The kernel's telemetry stands up to ten seconds apart, and a straight line from no thrust to
+    some burned a flame for seconds before the engine lit. `toTouchdown` puts the kernel's own moment of lighting in. The
+    ride's lines are one for each line of the kernel's telemetry, so `rideAt` takes that, not the lengthened one.
+  - Engines and feet jumped from folded to down. They swing (`BellyShip.onTheWay`), True only; the diagrams' outlines are
+    laid once for each state.
+  - Dotted grid lines low down: two grounds were drawn over each other. The coarse sheets give way to the baked ground in
+    Wireframe too (`givesWay`), and the baked ground's own lines have the same pull as the rest (`lineAt`).
+  - Cloud tops close below were a blank sheet: finer lumps (`TOPS_FINEST`). Lamps on the ground shone through the deck:
+    `lampsClear` and `pastDrops`.
+- A run slides its own start to where most flashes fall, so two runs had two storms. The log and report.json name the storm's
+  second; `--storm-at` with it films another run in the same minute.
+- After a jump the canvas keeps its old picture until the first shaders are built (seconds, on a real card). The script waits
+  for a picture that is new and has stopped changing (`settled`), and shows each camera the whole way down before it films.
 - Film at dawn (`--later-h 18.5`, local 05:49): the fire burns over the night side and the landing is in first light. In
   deep night the camera opens a million times and the cloud looks like day until a flame comes into view. By day, or near
   dusk, the sunlit sea drowns the fire. Slide the start for lightning by minutes, not by most of an hour.

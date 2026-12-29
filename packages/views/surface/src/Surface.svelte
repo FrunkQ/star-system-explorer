@@ -771,7 +771,7 @@
       now: () => {
         const time_s = timesAt(performance.now())[1];
         const t = inside ? tel : null;
-        return t ? { time_s, speed_m_s: t.speed_m_s, thinner: Math.exp(-t.altitude_m / thick), under_cloud: t.altitude_m < cloudUp, load: loadNow(rideAt(ride, flightTel, flyT), shaken_s) } : { time_s, speed_m_s: windHere, thinner: 1, under_cloud: true, load: inside ? 0 : null };
+        return t ? { time_s, speed_m_s: t.speed_m_s, thinner: Math.exp(-t.altitude_m / thick), under_cloud: t.altitude_m < cloudUp, load: loadNow(rideAt(ride, plan?.descent.telemetry ?? [], flyT), shaken_s) } : { time_s, speed_m_s: windHere, thinner: 1, under_cloud: true, load: inside ? 0 : null };
       },
     });
   });
@@ -3584,7 +3584,7 @@
       const id = filmChoice === "film" ? (cut?.cut.shot.id ?? "") : filmChoice;
       if (id !== shotOn.id || camera !== shotOn.camera || screen !== shotOn.screen) shotOn = { id, camera, screen };
       const steady = craftAt(t);
-      const felt = rideAt(ride, flightTel, t);
+      const felt = rideAt(ride, plan?.descent.telemetry ?? [], t);
       if (felt.swing_s > 0) swung += (2 * Math.PI * watched_s) / felt.swing_s;
       shaken_s += watched_s;
       const [sx, sy] = filmShake(felt.jolt_g, shaken_s);
@@ -3689,10 +3689,9 @@
     return craftLight(t?.heat_w_cm2 ?? 0, t?.thrust ?? 0, star, exhaust);
   }
   const chuteArea = $derived(Number((plan?.lander["chute"] as { area_m2?: number } | undefined)?.area_m2 ?? 0));
-  /** Its engines swing down just before they light, and stay down. */
-  function enginesDown(): boolean {
-    const lit = flightTel.find((x) => x.thrust > 0)?.t_s;
-    return lit !== undefined && flyT >= lit - 3;
+  /** How far down its engines and feet are, 0 to 1: they swing for three seconds, are down half a second before the engines light, and stay down. */
+  function enginesDown(): number {
+    return litAt === null ? 0 : Math.min(1, Math.max(0, (flyT - (litAt - 3.5)) / 3));
   }
   function flyLander(c: NonNullable<typeof craft>, lights: boolean) {
     // Set again on the ground, whatever it was.
@@ -4063,7 +4062,7 @@
   });
   const tel = $derived(plan && phase === "flying" && flightTel.length ? telemetryAt(flightTel, flyT) : null);
   const rideNow = $derived.by(() => {
-    const { rock_deg, swing_s, jolt_g, gust_m_s, load } = rideAt(ride, flightTel, flyT);
+    const { rock_deg, swing_s, jolt_g, gust_m_s, load } = rideAt(ride, plan?.descent.telemetry ?? [], flyT);
     return { rock_deg, swing_s, jolt_g, gust_m_s, load };
   });
   /** This frame's figures as plain numbers, for whoever films the way down and lays them beside the picture. */

@@ -5,10 +5,12 @@
 //
 //   node scripts/trailer/landing-film.mjs --out DIR [--takes film,outside,window,chase,above,ground] [--fps 60]
 //        [--width 1920] [--height 1080] [--scale 1] [--later-h 18.5] [--flight-s 60] [--gpu --channel chrome] [--base URL]
-//        [--heat-s 4] [--tail-s 3] [--every 1] [--from-u 0] [--to-u 1] [--draw-ms 0] [--storm-min 10] [--quality full] [--scan 0] [--no-encode] [--at U,U,U]
+//        [--heat-s 4] [--tail-s 3] [--every 1] [--from-u 0] [--to-u 1] [--draw-ms 0] [--storm-min 10] [--quality full] [--scan 0] [--no-encode] [--at U,U,U] [--storm-at S]
 //
 // Lightning: flashes are keyed draws from the kernel's rate at the place, the same on every screen. Nothing is added
-// here: the start is slid by up to --storm-min minutes to a moment when some fall while the camera can see them.
+// here: the start is slid by up to --storm-min minutes to a moment when some fall while the camera can see them. Every
+// take of one run has the same start; report.json and the log name it, and `--storm-at` with that number films another
+// run in the same minute of the storm, so the two cut together.
 // `--every N` takes one picture in N, 100 at most (a quick look). Writes DIR/<take>/00000.jpg..., DIR/<take>.json (each picture's
 // `data-film-now`: height, speed, heat, face temperature, camera and craft), DIR/<take>.mp4 and DIR/report.json.
 import { execFileSync, spawn } from "node:child_process";
@@ -117,6 +119,21 @@ try {
     }, u);
     for (let i = 0; i < 3; i++) (await wind(0), await page.waitForTimeout(100));
   };
+  /** Waits for the picture asked for: it is not the one before (`old`), and it has stopped changing. Its first shaders can
+   * take seconds to build, and until then the canvas keeps the picture it had. */
+  const settled = async (what, old = null) => {
+    let last = null;
+    for (const until = Date.now() + 90000; Date.now() < until; ) {
+      await wind(0);
+      await page.waitForTimeout(150);
+      const shot = await page.screenshot({ type: "jpeg", quality: 60 });
+      if (last?.equals(shot) && !(old && old.equals(shot))) return shot;
+      last = shot;
+    }
+    log("never settled:", what);
+    report.errors.push(`never settled: ${what}`);
+    return last;
+  };
   const pick = (id) => page.evaluate((v) => document.querySelector(`[data-film-view="${v}"]`).click(), id);
   // The picture alone: its canvas and the ship's own screen fill the window.
   const bare = async () => {
@@ -179,11 +196,13 @@ try {
   // --at 0.2,0.55: a look at those moments of each take and nothing else, as DIR/look/TAKE-U.jpg.
   if (arg("--at")) {
     mkdirSync(join(out, "look"), { recursive: true });
+    let seen = null;
     for (const take of takes) {
       await launch();
       await pick(take);
       for (const u of arg("--at").split(",").map(Number)) {
         await at(u);
+        seen = await settled(`${take} at ${u}`, seen);
         await picture(join(out, "look", `${take}-${u.toFixed(3)}.jpg`));
         const s = await now();
         log(take, u, "height", Math.round(s.altitude_m), "m", s.camera, "exposure", s.exposure?.toFixed(3), s.quality);
@@ -203,16 +222,19 @@ try {
   // A flash counts where the camera is near or under the cloud: from the shot that goes into it, to the ground.
   const lowFrom = heights.findIndex((x) => x.altitude_m < 15000) * 0.02 * flightS;
   let slide = 0;
+  const stormAt = arg("--storm-at") ? n("--storm-at") : null;
+  if (stormAt !== null && stormAt < first.flash_s) throw new Error(`the storm is at ${first.flash_s.toFixed(1)} s already, past --storm-at ${stormAt}`);
   if (first.lightning) {
     const from = first.flash_s;
-    const all = flashesBetween(first.lightning, from, from + stormMin * 60 + flightS);
+    const all = flashesBetween(first.lightning, from, Math.max(from + stormMin * 60, stormAt ?? 0) + flightS);
     const near = (f) => 1 / (1 + (Math.hypot(f.x, f.y) / 8000) ** 2);
     let best = -1;
-    for (let k = 0; k <= stormMin * 60; k++) {
+    if (stormAt !== null) slide = stormAt - from;
+    else for (let k = 0; k <= stormMin * 60; k++) {
       const score = all.reduce((sum, f) => (f.at_s - from > k + lowFrom + 1 && f.at_s - from < k + flightS - 1 ? sum + near(f) : sum), 0);
       if (score > best + 1e-9) ((best = score), (slide = k));
     }
-    report.lightning = { slid_s: slide, flashes: all.filter((f) => f.at_s - from >= slide && f.at_s - from < slide + flightS).map((f) => ({ film_s: +(f.at_s - from - slide).toFixed(2), km: +(Math.hypot(f.x, f.y) / 1000).toFixed(1), size_km: +(f.size_m / 1000).toFixed(1) })) };
+    report.lightning = { storm_at_s: +(from + slide).toFixed(3), slid_s: slide, flashes: all.filter((f) => f.at_s - from >= slide && f.at_s - from < slide + flightS).map((f) => ({ film_s: +(f.at_s - from - slide).toFixed(2), km: +(Math.hypot(f.x, f.y) / 1000).toFixed(1), size_km: +(f.size_m / 1000).toFixed(1) })) };
     log("lightning", JSON.stringify(report.lightning));
   } else report.errors.push("no lightning at this place and time");
 
@@ -223,10 +245,13 @@ try {
     await launch();
     await at(0);
     await pick(take);
+    // Everything this camera meets is built before the first picture counts: a shader still building would leave a picture old.
+    for (let u = fromU, old = null; u < toU; u += 0.1) (await at(u), (old = await settled(`${take} at ${u.toFixed(1)}`, old)));
     await page.evaluate((ms) => globalThis.ssePictureTime.hold(ms), start + fromU * flightS * 1000);
     // The jump in time is let go by before the flight is set to its start, or it would be played.
     for (let i = 0; i < 2; i++) await wind(0);
     await at(fromU);
+    await settled(`${take}'s start`);
     const records = [];
     let after = 0;
     for (let i = 0, k = 0; i < (flightS * fps * 1.3) / every; i++) {
@@ -257,6 +282,7 @@ try {
       e.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await at(hottest.u);
+    await settled("the hottest moment");
     const records = [];
     for (let i = 0; i < heatS * fps; i += every) {
       await wind((1000 / fps) * every);
