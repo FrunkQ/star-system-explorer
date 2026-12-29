@@ -246,6 +246,21 @@ export function carriedOn(r: V3, v: V3, dt_s: number): { r_m: V3; v_m_s: V3 } {
 /** How many near planes away the ball round it is drawn: clear of the near plane at the closest the camera comes. */
 const NEARS = 8;
 
+/** The near plane's share of the way to the nearest air: at `NEARS` planes out a craft then ends short of it, however close the camera stands. */
+const AIR_SHARE = 0.05;
+/** Never nearer than this, in worlds' radii: depths far off need some room too. */
+const LEAST_NEAR = 1e-5;
+
+/**
+ * The near plane for a picture with craft in it. They are drawn a few near planes away, not where they are, so the air of
+ * the world below must start farther off than that or it is laid over their far side. `gaps`: from the eye straight to the
+ * top of each world's air; at or under 0 the eye is inside it, and its shell isn't seen.
+ */
+export function nearUnderAir(near: number, gaps: readonly number[]): number {
+  const gap = Math.min(Infinity, ...gaps.filter((g) => g > 0));
+  return Math.min(near, Math.max(LEAST_NEAR, AIR_SHARE * gap));
+}
+
 /**
  * The share of its true distance and size it is drawn at, or null where it is not seen: `rel` from the eye to its
  * middle and `radius`, the ball round it, in the drawing's units; `world`, the centred world from the eye, which hides
