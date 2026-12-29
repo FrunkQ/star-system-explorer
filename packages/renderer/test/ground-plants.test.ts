@@ -222,15 +222,15 @@ test("far pictures hold the shape: only for tall plants that are not trees, each
   assert.ok(foot > 0 && foot < PICTURE_W / 3, `${foot}`);
 });
 
-test("a wood drawn at Full keeps its trees and bushes however slow the frames", async () => {
+test("a wood drawn at Full keeps its trees and bushes however slow the frames, and at Light a few trees, none on a phone", async () => {
   const { vec4, vec3 } = await import("three/tsl");
   const { createPlantsGpu } = await import("../src/gpu-plants.ts");
-  const { GROUND_MARCH, clipmapTier } = await import("../src/ground-clipmap.ts");
+  const { groundMarch, clipmapTier } = await import("../src/ground-clipmap.ts");
   const { TrueRun } = await import("../src/true-run.ts");
   const { LIBRARY } = await import("../src/passes.ts");
   const recipe = JSON.parse(readFileSync(new URL("../src/recipes/land-true.json", import.meta.url), "utf8"));
   const light = { lit: () => vec3(0, 0, 0), seen: () => vec4(0, 0, 0, 1), ink: vec3(0, 0, 0) } as unknown as Parameters<typeof createPlantsGpu>[0];
-  const drawnAt = async (quality: "full" | "light") => {
+  const drawnAt = async (quality: "full" | "light", phone = false) => {
     const run = new TrueRun({
       recipe,
       library: LIBRARY,
@@ -241,7 +241,7 @@ test("a wood drawn at Full keeps its trees and bushes however slow the frames", 
     });
     await run.place();
     for (let i = 0; i < 100; i++) run.frame(900, i * 900);
-    const gpu = createPlantsGpu(light, GROUND_MARCH[clipmapTier(run.settings().tier)].plants);
+    const gpu = createPlantsGpu(light, groundMarch(clipmapTier(run.settings().tier), phone).plants);
     const map = {
       s: { living: look, spacing_m: SPACING, seed: 7, radius_m: 6.4e6 },
       face: 2,
@@ -262,9 +262,13 @@ test("a wood drawn at Full keeps its trees and bushes however slow the frames", 
   };
   const full = await drawnAt("full");
   assert.ok(full.shapes > 20 && full.cards > 200 && full.low > 20, JSON.stringify(full));
-  // Light is unchanged: no plant of its own on phones and the basic tier (Alex's yes, VG5).
-  const plain = await drawnAt("light");
-  assert.deepEqual([plain.shapes, plain.cards, plain.low], [0, 0, 0]);
+  // Light: a few trees as flat pictures, and nothing else (Alex, 27 Dec 2026).
+  const few = await drawnAt("light");
+  assert.deepEqual([few.shapes, few.low], [0, 0]);
+  assert.ok(few.cards > 100 && few.cards <= 800, JSON.stringify(few));
+  // A phone draws none, as before (Alex's yes, VG5).
+  const phone = await drawnAt("light", true);
+  assert.deepEqual([phone.shapes, phone.cards, phone.low], [0, 0, 0]);
 });
 
 test("a plant drawn close up stands where it grows, wherever the eye is and whoever holds the shadow casters", async () => {
@@ -293,6 +297,7 @@ test("a plant drawn close up stands where it grows, wherever the eye is and whoe
   const held = new Group();
   held.add(gpu.casters);
   ground.add(held, gpu.group);
+  const wasCast = gpu.version;
   const feet = (eye: [number, number, number]) => {
     for (let i = 0; i < 50 && gpu.place(map, eye, [0.3, 0, 0.95], true, 0.005).busy; i++);
     gpu.place(map, eye, [0.3, 0, 0.95], true, 0.005);
@@ -312,6 +317,7 @@ test("a plant drawn close up stands where it grows, wherever the eye is and whoe
   };
   const a = feet([0, 0, 5]);
   const b = feet([12, -9, 6]);
+  assert.ok(gpu.version > wasCast, "the shadow picture is drawn again for new casters");
   assert.ok(a.size > 5 && b.size > 5, `${a.size} ${b.size}`);
   const both = [...a].filter((k) => b.has(k)).length;
   assert.ok(both > 0.6 * Math.min(a.size, b.size), `${both} of ${a.size} and ${b.size} stand still`);
@@ -319,4 +325,11 @@ test("a plant drawn close up stands where it grows, wherever the eye is and whoe
   gpu.place(map, [0, 0, 5], [0.3, 0, 0.95], false, 0.005);
   assert.equal(gpu.casters.visible, false);
   gpu.dispose();
+  // Light's flat trees cast nothing: walking among them never has the shadow picture drawn again.
+  const flat = createPlantsGpu(light, PLANT_REACH.light);
+  let trees = 0;
+  for (let i = 0; i < 60; i++) trees = flat.place(map, [i * 3, 0, 5], [0.3, 0, 0.95], true, 0.005).cards;
+  assert.ok(trees > 100, `${trees}`);
+  assert.equal(flat.version, 0);
+  flat.dispose();
 });

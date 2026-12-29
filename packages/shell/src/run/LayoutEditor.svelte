@@ -205,7 +205,7 @@
         <button type="button" data-box-add onclick={() => (arrangement === "blank" && (arrangement = "one"), (doc = addBox(doc, adding, arrangement)))}>+ Box</button>
       </div>
     {/if}
-    {#if !checked.ok}<ul class="bad" data-layout-errors>{#each checked.errors as e (e)}<li>{e}</li>{/each}</ul>{/if}
+    {#if !checked.ok}<ul class="bad" data-layout-errors>{#each checked.errors as e}<li>{e}</li>{/each}</ul>{/if}
     <div class="row">
       <button type="button" class="go" disabled={!valid} data-layout-save onclick={() => onsave($state.snapshot(doc) as ScreenDoc)}>Save and use</button>
       <button type="button" class="quiet" data-layout-cancel onclick={onclose}>Cancel</button>

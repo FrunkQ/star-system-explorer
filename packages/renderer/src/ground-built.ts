@@ -856,7 +856,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   ink.colorNode = paint.ink;
   const { paper, inkLine } = chartMaterials(paint);
   const wires = createWireShapes(paint.wire);
-  const ball = new SphereGeometry(1, 8, 6);
+  const ball = new SphereGeometry(1, 24, 16);
   // One geometry per design, however many of it stand here.
   const footGeom = (f: { positions: number[]; normals: number[]; indices: number[] }) => {
     const g = new BufferGeometry();
