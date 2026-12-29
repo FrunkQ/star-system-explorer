@@ -586,7 +586,7 @@ export { adaptedKey };
  * level ground (0.18) under a 45° sun mapped to `day` (`dayCard`). Without the star's illuminance (`lux`, per unit sunlight) the
  * key stays at day. `skyAt` is the night sky's own light along a look, before the air, per unit sunlight. Capped at a camera's range (camera.ts AUTO_RANGE).
  */
-export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = [], glowAt?: (l: ViewSample) => number, skyAt?: (d: readonly number[]) => number, cloudAt?: (d: readonly number[]) => { hides: number; L: number }, groundGlow = 0): number {
+export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = [], glowAt?: (l: ViewSample) => number, skyAt?: (d: readonly number[]) => number, cloudAt?: (d: readonly number[]) => { hides: number; L: number }, groundGlow = 0, shadeAt?: { sun(l: ViewSample): number; sky(clear: number, z: number): number }): number {
   const T = [0, 0, 0];
   const E = [0, 0, 0];
   const S = [0, 0, 0];
@@ -616,8 +616,11 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
       const toEye = [-l.d[0]!, -l.d[1]!, -l.d[2]!];
       const mu = h.n[0]! * toEye[0]! + h.n[1]! * toEye[1]! + h.n[2]! * toEye[2]!;
       const ratio = h.kind !== undefined && h.kind >= 0 && h.kind < STRUCTURES.length && cosI > 0 ? sunRatio(h.kind, cosI, Math.max(1e-3, mu), sun[0]! * toEye[0]! + sun[1]! * toEye[1]! + sun[2]! * toEye[2]!) : 1;
+      // Under a cloud deck, the shade that lies on it (ground-weather.ts `deckMeter`).
+      const skyLight = shadeAt ? shadeAt.sky(E[1]! + starSky, h.z_m) : E[1]! + starSky;
+      const sunHere = T[1]! * (shadeAt ? shadeAt.sun(l) : 1);
       // Under a roof, as the picture lights it: the sky, and the sunlit ground outside thrown on by the rock, by its share.
-      const lit = h.share !== undefined ? (h.albedo * h.share * (E[1]! + starSky + h.albedo * Math.max(0, muS) * T[1]!)) / Math.PI : (h.albedo * (cosI * T[1]! * ratio + (E[1]! + starSky) * (1 + h.n[2]!) * 0.5)) / Math.PI;
+      const lit = h.share !== undefined ? (h.albedo * h.share * (skyLight + h.albedo * Math.max(0, muS) * sunHere)) / Math.PI : (h.albedo * (cosI * sunHere * ratio + skyLight * (1 + h.n[2]!) * 0.5)) / Math.PI;
       let mirror = 0;
       if (h.wet) {
         const dn = l.d[0]! * h.n[0]! + l.d[1]! * h.n[1]! + l.d[2]! * h.n[2]!;

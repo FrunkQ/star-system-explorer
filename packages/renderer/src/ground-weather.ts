@@ -6,7 +6,7 @@
 import type { FlashAsk, PlaceWeather } from "../../ui-contract/src/index.ts";
 import { meanG, skyOnGround, sunThrough, type GroundAir } from "./ground-air.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
-import { patchMean, type CloudPatch, type Shower, type SiteCloud } from "./ground-cloud-patch.ts";
+import { patchAt, patchMean, type CloudPatch, type Shower, type SiteCloud } from "./ground-cloud-patch.ts";
 
 /** The cloud over the site as one deck: heights in the site's frame, metres. */
 export interface CloudDeck {
@@ -263,9 +263,27 @@ export function hullSeen(ga: GroundAir, sun_z: number, eye_z: number): { L: numb
  * opens the whole picture by that share afterwards. Ground hot enough to glow (`glow`, its light in green) lights the
  * underside too. Null where there is no deck.
  */
-export function deckSeen(ga: GroundAir, w: GroundWeather | null, sun_z: number, eye_z: number, stars: number, glow = 0): ((d: readonly number[]) => { hides: number; L: number }) | null {
+export function deckSeen(ga: GroundAir, w: GroundWeather | null, sun_z: number, eye_z: number, stars: number, glow = 0): DeckMeter["seen"] | null {
+  return deckMeter(ga, w, [Math.sqrt(Math.max(0, 1 - sun_z * sun_z)), 0, sun_z], eye_z, stars, glow)?.seen ?? null;
+}
+
+/** What the meter reads under or over a deck: the cloud along a look (`deckSeen`), and the light on the ground a look meets. */
+export interface DeckMeter {
+  seen(d: readonly number[]): { hides: number; L: number };
+  /**
+   * The share of direct sunlight that reaches a point of the site's frame, and the sky's light there for a clear sky's
+   * (green), as gpu-weather.ts `sunShare` and `skyUnder` draw them, both over what `deckExposure` opens the picture by
+   * afterwards. The meter took all ground for sunlit, so where a cloud's shadow lay over the whole view (and the site
+   * itself stands under a lump whenever there is one) the picture was exposed for sun that was not there and the ground
+   * came out nearly black at noon.
+   */
+  ground: { sun(x: number, y: number, z: number): number; sky(clear: number, z: number): number };
+}
+
+export function deckMeter(ga: GroundAir, w: GroundWeather | null, sun: readonly number[], eye_z: number, stars: number, glow = 0, time_s = 0): DeckMeter | null {
   const deck = w?.deck;
   if (!deck) return null;
+  const sun_z = sun[2]!;
   const risen = Math.min(1, Math.max(0, (eye_z - deck.base_m) / Math.max(1, deck.top_m - deck.base_m)));
   const day = lightAt(ga, sun_z, Math.max(0, eye_z, deck.top_m))[1] + stars;
   const soaks = cloudLetsThrough(deck.optical_depth);
@@ -273,16 +291,36 @@ export function deckSeen(ga: GroundAir, w: GroundWeather | null, sun_z: number, 
   const top = (day * (1 - soaks)) / Math.PI;
   const hides = (through: number, dz: number) => deck.cover * (1 - Math.exp((-deck.optical_depth * through) / Math.max(0.02, Math.abs(dz))));
   const air = airUnderDeck(ga, deck, eye_z);
-  return (d) => {
+  const seen: DeckMeter["seen"] = (d) => {
     const dz = d[2]!;
     // From above it, only as high as the deck's own horizon: over that is clear sky.
     if (dz < 0) return { hides: eye_z <= deck.top_m || shellPath(eye_z, dz, deck.base_m, deck.top_m, ga.radius_m).len > 0 ? hides(risen, dz) : 0, L: top / WHITE_GIVEN };
     // Three times as bright overhead as at the horizon (Moon and Spencer 1942).
     const i = Math.round(Math.sqrt(Math.min(1, dz)) * (UNDER_N - 1)) * 3 + 1;
-    const seen = (air.base[1] * air.through[i]! * 9 * (2 * dz + 1)) / (21 * Math.PI) + air.glow[i]!;
-    return { hides: hides(1 - risen, dz), L: (day * seen + glow * (1 - soaks) * air.through[i]!) / (share * WHITE_GIVEN) };
+    const under = (air.base[1] * air.through[i]! * 9 * (2 * dz + 1)) / (21 * Math.PI) + air.glow[i]!;
+    return { hides: hides(1 - risen, dz), L: (day * under + glow * (1 - soaks) * air.through[i]!) / (share * WHITE_GIVEN) };
   };
+  // The picture is opened by the share only as the eye goes down through the deck (Surface.svelte `deckExposed`).
+  const opened = Math.max(share, 1e-12) ** (1 - risen);
+  const under = (z: number) => 1 - smooth(deck.base_m, deck.top_m, z);
+  const per = deckRepeats(deck);
+  const [du, dv] = deckDrift(w!.wind, time_s, per);
+  const up = Math.max(sun_z, 0.05);
+  const ground: DeckMeter["ground"] = {
+    sun(x, y, z) {
+      const reach = Math.max(0, deck.base_m - z) / up;
+      const [cx, cy] = [x + sun[0]! * reach, y + sun[1]! * reach];
+      const [cover, depth] = deck.patch ? patchAt(deck.patch, cx, cy) : [deck.cover, deck.optical_depth];
+      const e = 1 + DECK_EDGE - cover * (1 + 2 * DECK_EDGE);
+      const cloud = smooth(e - DECK_EDGE, e + DECK_EDGE, patternAt(cx * per + du, cy * per + dv));
+      return (1 - cloud * under(z) * (1 - Math.exp(-depth / up))) / opened;
+    },
+    sky: (clear, z) => (clear + (day * air.ground[1] - clear) * deck.cover * under(z)) / opened,
+  };
+  return { seen, ground };
 }
+
+const smooth = (a: number, b: number, x: number): number => ((t) => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, (x - a) / Math.max(1e-9, b - a))));
 
 /** How much longer (or, at dusk, shorter) the picture is exposed under the deck, so a dull day reads as a dull day and not as night (fudge register, WX1-deck). */
 export function deckExposure(w: GroundWeather | null, top_over_clear = 1, glow_over_clear = 0): number {
@@ -344,6 +382,33 @@ export const landing = (f: FallsHere): number => f.count_m3 * f.fall_m_s;
 
 /** The cloud pattern's texels a side; it repeats. */
 export const DECK_N = 256;
+/** The pattern repeats over this many deck thicknesses (fudge register, WX1-deck). */
+const DECK_REPEATS = 14;
+/** How soft a cloud's edge is, as a share of the pattern's range. */
+export const DECK_EDGE = 0.14;
+/** Pattern repeats a metre for a deck. */
+export const deckRepeats = (d: Pick<CloudDeck, "base_m" | "top_m">): number => 1 / (DECK_REPEATS * Math.max(200, d.top_m - d.base_m));
+/** How far the wind has carried a pattern of `per` repeats a metre by a time, in repeats, 0 to 1 each way. */
+export const deckDrift = (wind: readonly [number, number], time_s: number, per: number): [number, number] => [wrap01(-wind[0] * time_s * per), wrap01(-wind[1] * time_s * per)];
+
+let laid: Uint8Array | null = null;
+/** The pattern, worked out once. */
+export const deckTable = (): Uint8Array => (laid ??= deckPattern());
+/** The shadow reads the pattern at its third size (gpu-weather.ts `sunShare`): four texels a side made one. */
+const SHADE_N = DECK_N / 4;
+let shade: Float32Array | null = null;
+function patternAt(u: number, v: number): number {
+  if (!shade) {
+    const t = deckTable();
+    shade = new Float32Array(SHADE_N * SHADE_N);
+    for (let y = 0; y < DECK_N; y++) for (let x = 0; x < DECK_N; x++) shade[(y >> 2) * SHADE_N + (x >> 2)]! += t[y * DECK_N + x]! / (16 * 255);
+  }
+  const [fx, fy] = [wrap01(u) * SHADE_N - 0.5, wrap01(v) * SHADE_N - 0.5];
+  const [x0, y0] = [Math.floor(fx), Math.floor(fy)];
+  const [tx, ty] = [fx - x0, fy - y0];
+  const at = (i: number, j: number) => shade![((y0 + j + SHADE_N) % SHADE_N) * SHADE_N + ((x0 + i + SHADE_N) % SHADE_N)]!;
+  return (at(0, 0) * (1 - tx) + at(1, 0) * tx) * (1 - ty) + (at(0, 1) * (1 - tx) + at(1, 1) * tx) * ty;
+}
 
 /** A 32-bit whole-number hash of a lattice point, as 0 to 1. */
 function lattice(x: number, y: number, k: number): number {
