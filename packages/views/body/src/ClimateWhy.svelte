@@ -31,7 +31,7 @@
     <caption>Year-round mean by latitude</caption>
     <thead><tr><th scope="col">Belt</th><th scope="col">Temperature</th><th scope="col">Rain a year</th></tr></thead>
     <tbody>
-      {#each belts as b (b.label)}
+      {#each belts as b}
         <tr>
           <th scope="row">{b.label}</th>
           <td class="num">{c(b.t_k)} °C{#if depth !== "curious"} <span class="muted">({Math.round(b.t_k)} K)</span>{/if}</td>

@@ -353,7 +353,7 @@
   {:else if !form}
     <div class="pad">
       <p class="lead">This block cannot be opened as a formula.</p>
-      <ul class="says">{#each shipped.says as s (s)}<li>{s}</li>{/each}</ul>
+      <ul class="says">{#each shipped.says as s}<li>{s}</li>{/each}</ul>
     </div>
   {:else}
     <header class="head">
@@ -507,7 +507,7 @@
     </div>
 
     {#if shipped.says.length && !drafted}
-      <div class="notice"><div class="k">Opened from the shipped formula</div><ul class="says">{#each shipped.says as s (s)}<li>{s}</li>{/each}</ul></div>
+      <div class="notice"><div class="k">Opened from the shipped formula</div><ul class="says">{#each shipped.says as s}<li>{s}</li>{/each}</ul></div>
     {/if}
     {#if explained}
       <div class="explain"><div class="k">Explain</div><Lenses text={explained.lenses} bind:lens /></div>

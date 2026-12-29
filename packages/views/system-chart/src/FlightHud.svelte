@@ -27,7 +27,7 @@
       </div>
     {/each}
   </dl>
-  {#each figures.notes as n (n)}<p class="note">{n}</p>{/each}
+  {#each figures.notes as n}<p class="note">{n}</p>{/each}
 </section>
 
 <style>

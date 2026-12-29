@@ -255,7 +255,7 @@
       <div class="chips" role="group" aria-label="Shortcuts">
         {#each box.chips as c (c.id)}
           {#if c.does === "resonance"}
-            {#each steps as r (r.label)}
+            {#each steps as r}
               <button type="button" class="chip" class:on={r.on} data-chip="resonance" data-resonance={r.label} disabled={!editable || r.on} title={r.says} onclick={() => step(r.a, r.label)}>{r.label}</button>
             {/each}
           {:else}

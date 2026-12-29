@@ -721,7 +721,7 @@
         <!-- Names in their own layer, over every mark (chart-labels.ts places them); a press on a name chooses its body. -->
         <!-- Range rings (RK12), under the HUD like the grid: round each weapon's holder, bent by the chart's scale. -->
         {#if hudLayerOn(SYSTEM_CHART_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, shownView.hud, "range") && rangeSets.length}
-          {#each rangeSets as r (r.holder + r.label)}<RangeRings rings={r.rings} centre_m={r.centre_m} project={rangeProject} label={r.label} />{/each}
+          {#each rangeSets as r}<RangeRings rings={r.rings} centre_m={r.centre_m} project={rangeProject} label={r.label} />{/each}
         {/if}
         <!-- Ships and their tracks (TV5): in the star's frame only; a planet's frame is too small a place to show them. -->
         {#if coursePath}<path class="course" data-course d={coursePath} />{/if}

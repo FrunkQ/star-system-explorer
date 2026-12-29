@@ -346,7 +346,7 @@
       {#if x(s.inner_m) - x(ring.inner_m) > 90 && x(ring.outer_m) - x(s.inner_m) > 60}<text class="tick sel" x={x(s.inner_m)} y={AXIS} text-anchor="middle">{dist(s.inner_m).text}</text>{/if}
     {/if}
     <!-- The sculptors' marks, each with a thin line down to its sculptor. -->
-    {#each marks as m (m.at)}
+    {#each marks as m}
       <line class="mark" x1={m.px} x2={m.px} y1={TOP} y2={BASE} />
       <line class="tie" x1={m.px} y1={MARKS - 4 + Math.max(0, m.row) * 12} x2={m.to} y2={H - 34} />
       {#if m.row >= 0}<text class="mark-label" x={m.px} y={MARKS - 8 + m.row * 12}><title>{m.words}</title>{m.label}</text>{/if}
@@ -364,7 +364,7 @@
   {#if selected !== null && spans[selected]}
     {@const s = spans[selected]!}
     <p class="verdict" class:pencil={!!held} data-profile-verdict>{verdict(selected)}</p>
-    {#each edgesHeld(s, ring.marks, sculptors) as line (line)}<p class="verdict sub">{line}</p>{/each}
+    {#each edgesHeld(s, ring.marks, sculptors) as line}<p class="verdict sub">{line}</p>{/each}
     {#if depth === "engine"}<p class="verdict sub engine">zones[{selected}] · sigma_kg_m2 {sayNumber(s.sigma_kg_m2, 3)} · mass_kg {sayNumber(s.mass_kg, 3)} · face {sayNumber(annulus(s.inner_m, s.outer_m), 3)} m²</p>{/if}
     {#if editable}
       <div class="figures" role="group" aria-label={`${s.name}'s figures`}>
@@ -391,7 +391,7 @@
     <button type="button" class="link" aria-pressed={why} data-profile-why onclick={() => (why = !why)}>Why?</button>
   </div>
   {#if why}
-    <ul class="why">{#each ring.why as w (w)}<li>{w}</li>{/each}</ul>
+    <ul class="why">{#each ring.why as w}<li>{w}</li>{/each}</ul>
   {/if}
 </div>
 

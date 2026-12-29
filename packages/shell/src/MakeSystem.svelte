@@ -316,7 +316,7 @@
           <p><b>{grown.run.worlds.length} {grown.run.worlds.length === 1 ? "world" : "worlds"}</b> round a {preview?.subjects[0]?.subtitle ?? "star"}, {Number(grown.run.history.inheritance.age_gyr.toFixed(2))} Gyr old, [Fe/H] {grown.run.history.inheritance.feh.toFixed(2)}.{#if companionWorlds(grown)}{" "}{companionWorlds(grown)} of them circle {grown.run.history.stars.length > 2 ? "its companion stars" : "its companion star"}.{/if}</p>
           <ol class="worlds">{#each grown.run.worlds as w, i (w.address)}<li>World {i + 1}: {worldWords(w)}</li>{/each}</ol>
         {/if}
-        {#each grown.run.notes as n (n)}<p class="note">{n}</p>{/each}
+        {#each grown.run.notes as n}<p class="note">{n}</p>{/each}
         {#if grown.run.worlds.length}<button type="button" class="go watch" data-watch-form onclick={() => (replayOpen = true)}>Watch it form ›</button>{/if}
         <details>
           <summary>How it formed ({grown.run.history.events.length + grown.run.events.length} events)</summary>

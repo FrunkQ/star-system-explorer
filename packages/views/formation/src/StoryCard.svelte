@@ -39,7 +39,7 @@
   </ol>
   <h3 class="k">How sure</h3>
   <dl>
-    {#each story.sure as r (r.label)}
+    {#each story.sure as r}
       <div title={r.title}><dt>{r.label}</dt><dd>{r.value}</dd></div>
     {/each}
   </dl>
