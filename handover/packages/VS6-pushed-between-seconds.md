@@ -18,6 +18,9 @@ The kernel says where a ship is on whole seconds. Between them the 3D view carri
 - `packages/renderer/test/craft-burn.test.ts`, seven tests, all passing: 6 m after a twentieth of a second and 613 m after half at 500 g; engines lit and cut inside a second; both ends met; late readings; going back; a stopped clock. The last asks the real kernel for a ship lit, burning, coasting, braking and cut, and finds it within a centimetre of the kernel's own place halfway between two readings. It is red with the straight line put back.
 - In the running app, True on the software GPU: a Kittiwake leaving Earth at 477.7 g, the clock at real time, every place drawn during the burn recorded (139). They lie on one curve of 4,684.6 m/s², the kernel's own figure, to within 9 m, the change from one reading to the next with them. That screen was so slow that it had one reading for 46 s of the burn, up to 62 s old; the straight line would have been 2,000 to 9,000 km out. The game master's screen only; not run on a players' screen, nor on the PC.
 
+## Also mended: the Destroy button went dead while the clock ran
+Found by PR 1456's online `destroy-ship` walk. `DestroyRow.svelte` dropped the hull's limits, and any reading of them on its way, each time the ships were read again. That is every second while the clock runs, so on a slow machine the button stayed grey for as long as it ran (23 s here on two cores; the 20 s replay after a break is one such run). The last answer now stands until the next is here. The walk steps the time and holds the button to staying ready: red three times in four with the old page, green with the new.
+
 ## Left
 - A ship that turns over with no coast between, inside one second, has its two pushes evened out over that second. It still meets the kernel at both ends.
 - Whether the engines are drawn lit, and which way the ship points, still changes on whole seconds.
