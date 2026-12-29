@@ -1,7 +1,7 @@
 import { DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, QuadMesh, RGBAFormat, RenderTarget, MeshBasicNodeMaterial, WebGPURenderer, NoBlending, FloatType } from "three/webgpu";
 import { max, min, smoothstep, texture, uniform, uv, vec3, vec4 } from "three/tsl";
-import * as before from "./before.ts"; import * as now from "./now.ts"; import * as short from "./short.ts";
-const V: any = { before, now, short };
+import * as before from "./before.ts"; import * as after from "./after.ts"; import * as now from "./now.ts"; import * as short from "./short.ts";
+const V: any = { before, after, now, short };
 declare const KERNEL_: number;
 const soft = (m: any) => (c: any) => { const most = max(c.r, max(c.g, c.b)); const hot = smoothstep(0.8, 1, c.r.div(most.max(1e-6))).mul(min(most, 1).pow(2)).mul(m); const n = hot.mul(19).add(1); return vec4(min(c.rgb, vec3(3000)).mul(n), n); };
 (globalThis as any).go = async (gl: boolean) => {
@@ -27,13 +27,14 @@ const soft = (m: any) => (c: any) => { const most = max(c.r, max(c.g, c.b)); con
   const c = new MeshBasicNodeMaterial(); c.colorNode = texture(lamp); c.blending = NoBlending; r.setRenderTarget(rt); await new QuadMesh(c).renderAsync(r);
   const pictures: any = {};
   for (const name of Object.keys(V)) for (const kind of ["plain", "soft"]) {
+    if (name === "now" && kind === "soft") continue; // PR 1440 took the soft camera out of this blur
     const b = new V[name].GlareBlurNode(texture(rt.texture), uniform(1.5), KERNEL_, { resolutionScale: 0.5 }, ...(kind === "soft" ? [soft(uniform(1))] : []));
     const m = new MeshBasicNodeMaterial(); m.colorNode = b; m.blending = NoBlending;
     const o = new RenderTarget(N, N, { type: HalfFloatType, depthBuffer: false });
     as = `${name} ${kind}`; r.setRenderTarget(o); await new QuadMesh(m).renderAsync(r); as = "";
     pictures[`${name} ${kind}`] = Array.from(await r.readRenderTargetPixelsAsync(o, 0, 0, N, N) as any);
   }
-  const far: any = {}; for (const k of ["plain", "soft"]) { let d = 0, top = 0; const [a, b] = [pictures[`now ${k}`], pictures[`short ${k}`]]; const h = (v: number) => { const e = (v >> 10) & 31, f = v & 1023; return (v >> 15 ? -1 : 1) * (e ? 2 ** (e - 15) * (1 + f / 1024) : f * 2 ** -24); }; const raw = (globalThis as any).__raw ?? (a[0] > 100 || Number.isInteger(a[0])); for (let i = 0; i < a.length; i++) { const [x, y] = raw ? [h(a[i]), h(b[i])] : [a[i], b[i]]; top = Math.max(top, x); d = Math.max(d, Math.abs(x - y) / Math.max(0.01, x)); } far[k] = { top, worst: d }; }
+  const far: any = {}; for (const k of ["plain", "soft"]) { let d = 0, top = 0; const [a, b] = [pictures[`after ${k}`], pictures[`short ${k}`]]; const h = (v: number) => { const e = (v >> 10) & 31, f = v & 1023; return (v >> 15 ? -1 : 1) * (e ? 2 ** (e - 15) * (1 + f / 1024) : f * 2 ** -24); }; const raw = (globalThis as any).__raw ?? (a[0] > 100 || Number.isInteger(a[0])); for (let i = 0; i < a.length; i++) { const [x, y] = raw ? [h(a[i]), h(b[i])] : [a[i], b[i]]; top = Math.max(top, x); d = Math.max(d, Math.abs(x - y) / Math.max(0.01, x)); } far[k] = { top, worst: d }; }
   // Each shader built again by itself, never the same to the letter, so no store of built shaders answers for it.
   const out: any[] = []; let salt = (Date.now() % 1e5) / 1e3;
   for (let round = 0; round < 5; round++) for (const [n, d, vs, fs] of descs) {

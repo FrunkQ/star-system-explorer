@@ -1,4 +1,4 @@
-// How long each form of the glare blur's shaders takes to build, by itself: before PR 1441, after it, and a draft in one loop
+// How long each form of the glare blur's shaders takes to build, by itself: before PR 1441, after it, as it is now, and a draft in one loop
 // (short.ts). Not a check and in no job. From the repo's folder, on a machine with a graphics card (under a minute):
 //   node tests/ui/glare-build/run.mjs [--channel chrome] [--software]
 import { execFileSync } from "node:child_process";
@@ -16,7 +16,8 @@ mkdirSync(work, { recursive: true });
 for (const f of ["main.ts", "short.ts"]) copyFileSync(join(here, f), join(work, f));
 const at = (rev) => execFileSync("git", ["show", `${rev}:packages/renderer/src/glare-blur.ts`], { cwd: root });
 writeFileSync(join(work, "before.ts"), at("5ecdc6fc7^1"));
-writeFileSync(join(work, "now.ts"), at("5ecdc6fc7"));
+writeFileSync(join(work, "after.ts"), at("5ecdc6fc7"));
+writeFileSync(join(work, "now.ts"), readFileSync(join(root, "packages/renderer/src/glare-blur.ts")));
 const three = join(root, "node_modules/three").replaceAll("\\", "/");
 await build({ configFile: false, root: work, logLevel: "warn", define: { KERNEL_: "8" }, resolve: { alias: [{ find: /^three\/addons\/(.*)/, replacement: `${three}/examples/jsm/$1` }, { find: /^three\/(webgpu|tsl)$/, replacement: `${three}/build/three.$1.js` }, { find: /^three$/, replacement: `${three}/build/three.module.js` }] }, build: { outDir: join(work, "out"), emptyOutDir: true, lib: { entry: join(work, "main.ts"), formats: ["iife"], name: "G", fileName: () => "bench.js" } } });
 const js = readFileSync(join(work, "out/bench.js"));
