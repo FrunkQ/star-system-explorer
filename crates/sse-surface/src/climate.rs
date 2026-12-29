@@ -391,6 +391,25 @@ impl WorldClimate {
         sse_climate::water::water_at(cs, &self.climate, self.lapse_k_km, lat_deg, height_m)
     }
 
+    /// [`Self::water_at`] for a place that gets `rain_share` of its band's
+    /// rain (`rain::on_cells`).
+    pub fn water_with(
+        &self,
+        cs: &sse_climate::ClimateSettings,
+        lat_deg: f64,
+        height_m: f64,
+        rain_share: f64,
+    ) -> sse_climate::water::WaterSupply {
+        let cool = self.lapse_k_km * height_m.max(0.0) / 1000.0;
+        let temps: Vec<f64> = self
+            .climate
+            .seasons
+            .iter()
+            .map(|x| self.climate.lerp(&x.t_k, lat_deg) - cool)
+            .collect();
+        sse_climate::water::water_from(cs, &self.climate, lat_deg, &temps, rain_share)
+    }
+
     /// Rain relative to the wettest band, 0 to 1, at a latitude (radians).
     pub fn wetness(&self, lat: f64) -> f64 {
         self.climate.wetness_at(lat * 180.0 / m::PI)

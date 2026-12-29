@@ -1076,6 +1076,109 @@ pub fn frost_k(sub: &Substance, p_pa: f64) -> f64 {
     m::exp(0.5 * (lo + hi))
 }
 
+/// The share of the balance's D that spreads heat and water together (block
+/// `sse.climate.moist_spread`). D moves all the air's heat, its water's with
+/// it, down the gradient of temperature alone; put on temperature and water
+/// at once, the same heat needs a smaller number, or the water counts twice.
+pub fn once_over(cs: &ClimateSettings, sub: &Substance, c: &Conditions, t_k: f64) -> f64 {
+    let p0 = c.pressure_bar * 1.0e5;
+    let q = cs.moisture.humidity * (sub.molar_kg / c.mean_molar_kg * p_sat(sub, t_k) / p0).min(1.0);
+    let cp = crate::air_heat::air_cp(cs, c, c.t_surface_k);
+    sse_physics::run(
+        "sse.climate.moist_spread",
+        &[q, sub.latent_j_kg, cp, sub.molar_kg, t_k],
+    )
+    .map(|v| v[0])
+    .unwrap_or(1.0)
+}
+
+/// Where the overturning winds rise in one season, and what they carry
+/// (Siler, Roe and Armour 2018). Their share of the moist static energy flux
+/// is w = exp(−x² / σ²), x = sin φ from the rising air; its latent part is
+/// −F_HC · (L q / c_p) / g, with gross moist stability g = h_T − h and h_T a
+/// fixed ratio above the peak's h (Neelin and Held 1987).
+pub struct Overturning {
+    /// Per band: the air's warmth and water together, and its water alone, as
+    /// a warming of the air, K.
+    pub heat_k: Vec<f64>,
+    pub water_k: Vec<f64>,
+    /// Latitude the air rises at, degrees.
+    pub rises_deg: f64,
+    sigma: f64,
+    h_top: f64,
+    least_k: f64,
+}
+
+impl Overturning {
+    /// Share of the heat the overturning winds carry at a latitude.
+    // code block: sse.climate.energy_balance
+    pub fn share(&self, lat_deg: f64) -> f64 {
+        let x = m::sin(rad(lat_deg)) - m::sin(rad(self.rises_deg));
+        if self.sigma > 0.0 {
+            m::exp(-(x * x) / (self.sigma * self.sigma))
+        } else {
+            0.0
+        }
+    }
+
+    /// The gross moist stability where the air's heat is `h`, K.
+    pub fn stability_k(&self, h: f64) -> f64 {
+        (self.h_top - h).max(self.least_k)
+    }
+}
+
+/// [`Overturning`] for a season whose bands `lat` are at `t`.
+// code block: sse.climate.energy_balance
+pub fn overturning(
+    cs: &ClimateSettings,
+    sub: &Substance,
+    c: &Conditions,
+    lat: &[f64],
+    t: &[f64],
+) -> Overturning {
+    let n = lat.len();
+    let mo = &cs.moisture;
+    // Air crosses bands far faster than it dries, so it is as humid over a
+    // band of land as over its neighbours' seas: only a world with little
+    // sea anywhere has drier air, by the same rule its evaporation follows.
+    let wet = m::sqrt((c.ocean_fraction / cs.supply.wet_saturation).min(1.0));
+    let p0 = c.pressure_bar * 1.0e5;
+    let cp = crate::air_heat::air_cp(cs, c, c.t_surface_k);
+    let water_k: Vec<f64> = t
+        .iter()
+        .map(|t| {
+            let q = (sub.molar_kg / c.mean_molar_kg * p_sat(sub, *t) / p0).min(1.0);
+            sub.latent_j_kg * mo.humidity * q / cp * wet
+        })
+        .collect();
+    let hadley = crate::circulation::circulation(cs, c).hadley_edge_deg;
+    let sigma = mo.hadley_width_x * m::sin(rad(hadley.clamp(1.0, 90.0)))
+        / m::sin(rad(mo.hadley_reference_deg));
+    let h: Vec<f64> = (0..n).map(|j| t[j] + water_k[j]).collect();
+    // The rising branch sits where the moist static energy peaks this
+    // season (the energy-flux equator), not on the geographic equator, so
+    // on a steeply tilted world the rain belt chases the overhead sun.
+    // The peak is placed between bands by a parabola through the top three.
+    let jm = (0..n).fold(0, |b, j| if h[j] > h[b] { j } else { b });
+    let (rises_deg, h_peak) = if jm > 0 && jm + 1 < n {
+        let (a, b, cc) = (h[jm - 1], h[jm], h[jm + 1]);
+        let den = a - 2.0 * b + cc;
+        let off = if den < 0.0 { 0.5 * (a - cc) / den } else { 0.0 };
+        let off = off.clamp(-0.5, 0.5);
+        (lat[jm] + off * (lat[1] - lat[0]), b - 0.25 * (a - cc) * off)
+    } else {
+        (lat[jm], h[jm])
+    };
+    Overturning {
+        heat_k: h,
+        water_k,
+        rises_deg,
+        sigma,
+        h_top: mo.h_top_ratio * h_peak,
+        least_k: mo.min_stability_k,
+    }
+}
+
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 // code block: sse.climate.energy_balance
 fn moisture(
@@ -1132,54 +1235,22 @@ fn moisture(
                 wet_at(j) * bulk.min(energy)
             })
             .collect();
-        // Moisture as a temperature (L q / c_p) diffuses down its gradient.
-        let cp = crate::air_heat::air_cp(cs, c, c.t_surface_k);
-        let hq: Vec<f64> = qsat
-            .iter()
-            .enumerate()
-            .map(|(j, x)| sub.latent_j_kg * rh * x / cp * wet_at(j))
-            .collect();
         // Moisture transport (Siler, Roe and Armour 2018): eddies carry it
         // down its gradient; the Hadley cell's lower branch carries it toward
-        // the rising air. The Hadley share of the total moist static energy
-        // flux is w = exp(−x² / σ²) in x = sin φ; its latent part is
-        // −F_HC · (L q / c_p) / g, with gross moist stability g = h_T − h and
-        // h_T a fixed ratio above the equator's h (Neelin and Held 1987).
+        // the rising air ([`Overturning`]).
         let mo = &cs.moisture;
-        let hadley = crate::circulation::circulation(cs, c).hadley_edge_deg;
-        let sigma = mo.hadley_width_x * m::sin(rad(hadley.clamp(1.0, 90.0)))
-            / m::sin(rad(mo.hadley_reference_deg));
-        let h: Vec<f64> = (0..n).map(|j| t[j] + hq[j]).collect();
-        // The rising branch sits where the moist static energy peaks this
-        // season (the energy-flux equator), not on the geographic equator, so
-        // on a steeply tilted world the rain belt chases the overhead sun.
-        // The peak is placed between bands by a parabola through the top three.
-        let jm = (0..n).fold(0, |b, j| if h[j] > h[b] { j } else { b });
-        let (x0, h_peak) = if jm > 0 && jm + 1 < n {
-            let (a, b, cc) = (h[jm - 1], h[jm], h[jm + 1]);
-            let den = a - 2.0 * b + cc;
-            let off = if den < 0.0 { 0.5 * (a - cc) / den } else { 0.0 };
-            let off = off.clamp(-0.5, 0.5);
-            let lat0 = lat[jm] + off * (lat[1] - lat[0]);
-            (m::sin(rad(lat0)), b - 0.25 * (a - cc) * off)
-        } else {
-            (m::sin(rad(lat[jm])), h[jm])
-        };
-        let h_top = mo.h_top_ratio * h_peak;
+        let belt = overturning(cs, sub, c, lat, t);
+        let (h, hq) = (&belt.heat_k, &belt.water_k);
         // Northward fluxes at the band edges, in the temperature units the
         // energy balance diffuses (times D), zero at the poles.
         let flux_q: Vec<f64> = (0..n.saturating_sub(1))
             .map(|j| {
-                let x = m::sin(rad(-90.0 + 180.0 * (j as f64 + 1.0) / n as f64));
-                let wh = if sigma > 0.0 {
-                    m::exp(-((x - x0) * (x - x0)) / (sigma * sigma))
-                } else {
-                    0.0
-                };
-                let eddy = -ce[j] * (hq[j + 1] - hq[j]) / dphi;
-                let total = -ce[j] * (h[j + 1] - h[j]) / dphi;
+                let wh = belt.share(-90.0 + 180.0 * (j as f64 + 1.0) / n as f64);
                 let hq_e = 0.5 * (hq[j] + hq[j + 1]);
-                let g = (h_top - 0.5 * (h[j] + h[j + 1])).max(mo.min_stability_k);
+                let once = once_over(cs, sub, c, 0.5 * (t[j] + t[j + 1]));
+                let eddy = -ce[j] * once * (hq[j + 1] - hq[j]) / dphi;
+                let total = -ce[j] * once * (h[j + 1] - h[j]) / dphi;
+                let g = belt.stability_k(0.5 * (h[j] + h[j + 1]));
                 d * ((1.0 - wh) * mo.eddy_ratio * eddy - wh * total * hq_e / g)
             })
             .collect();

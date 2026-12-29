@@ -41,6 +41,7 @@ pub mod place_hash;
 pub mod plates;
 pub mod plumes;
 pub mod profiles;
+pub mod rain;
 pub mod rays;
 pub mod regimes;
 pub mod rocks;

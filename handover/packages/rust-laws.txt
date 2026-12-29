@@ -665,3 +665,4 @@ crates/sse-weather/src/sound_air.rs plumbing 2
 crates/sse-weather/src/stirred.rs plumbing 2 grew 2026-12-27: RB6w, the path solver's step control; the singular value and determinant of a 2 by 2 map
 crates/sse-weather/src/synoptic.rs plumbing 6 grew 2026-12-27: RB6w, noise summed and blended over slices, distance from a drawn curve, the normal curve and its inverse, and the older mark
 crates/sse-weather/src/zonal.rs plumbing 1 grew 2026-12-27: RB6w, a storm's track stepped along the climate's wind
+crates/sse-surface/src/rain.rs plumbing 6 grew 2026-12-28: the rain grid (RN1): reads the climate and its blocks onto it, smooths its ground, moves the wind belts with the season, steps the solver, solves a ring, and moves shares between two grids; every law in it is a block

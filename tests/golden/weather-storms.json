@@ -1,8 +1,9 @@
 {
   "report": [
     "Wind 20 km/h from the east",
-    "Sky mostly cloudy",
-    "Visibility 28 km"
+    "Sky overcast",
+    "Rain 2 mm a day",
+    "Visibility 5 km"
   ],
   "systems": [
     {
@@ -44,5 +45,5 @@
       ]
     }
   ],
-  "tile": "0d0ab723c5febaf41673eee96f78c60dd84281a349d2bf746faf75d723533905"
+  "tile": "80f2eaab7191f119c864c2b2424dc0d26b018fac4a830d338ffd1df7bb113781"
 }

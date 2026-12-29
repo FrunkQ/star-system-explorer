@@ -1425,119 +1425,533 @@
    }
   },
   {
-   "id": "sse.surface.moisture_reach",
-   "version": "1.1.0",
+   "id": "sse.surface.column_water",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "relative_humidity",
+     "letter": "h"
+    },
+    {
+     "port": "saturation_pressure",
+     "letter": "p"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "lapse_rate",
+     "letter": "G"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "column_water",
+     "letter": "W"
+    }
+   ],
+   "references": [
+    "Weaver, C. P. and Ramanathan, V. 1995, Journal of Geophysical Research 100, 11585: Deductions from a simple climate model; the water vapour scale height R T² / (L Γ) follows from Clausius and Clapeyron along the lapse rate. doi:10.1029/95JD00770"
+   ],
+   "positive": [
+    {
+     "port": "latent_heat",
+     "says": "the heat to boil the liquid"
+    },
+    {
+     "port": "lapse_rate",
+     "says": "cooling with height"
+    }
+   ],
+   "shown": "W = h p T / (L Γ)",
+   "equation": {
+    "name": "Water a column of air holds",
+    "formula": "W = h * p * T / (L * G)",
+    "inputs": {
+     "h": {
+      "kind": "surface.air_humidity",
+      "unit": "1",
+      "name": "how full of water the air is"
+     },
+     "p": {
+      "kind": "surface.vapour_pressure_full",
+      "unit": "Pa",
+      "name": "pressure of the vapour that fills the air at the ground"
+     },
+     "T": {
+      "kind": "climate.air_temperature",
+      "unit": "K",
+      "name": "temperature of the air"
+     },
+     "L": {
+      "kind": "climate.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat taken to boil a kilogram of the liquid"
+     },
+     "G": {
+      "kind": "surface.lapse_rate",
+      "unit": "K m-1",
+      "name": "how fast air cools with height"
+     }
+    },
+    "outputs": {
+     "W": {
+      "kind": "surface.column_water",
+      "unit": "kg m-2",
+      "name": "water in the air over each square metre"
+     }
+    },
+    "source": {
+     "text": "Weaver, C. P. and Ramanathan, V. 1995, J. Geophys. Res. 100, 11585",
+     "doi": "10.1029/95JD00770",
+     "where": "the scale height of water vapour"
+    },
+    "explain": {
+     "curious": "All the water in the air over you would make a puddle about two and a half centimetres deep.",
+     "science": "Vapour at the ground has density h p M / (R T). Air that cools at Γ with height holds less by Clausius and Clapeyron, over a scale height R T² / (L M Γ), L a kilogram. The two multiply to h p T / (L Γ)."
+    },
+    "examples": [
+     {
+      "h": 0.8,
+      "p": 1706.0,
+      "T": 288.15,
+      "L": 2500000.0,
+      "G": 0.0065,
+      "W": 24.201053538461537
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.vapour_wind",
+   "version": "1.0.0",
    "cost": "trivial",
    "inputs": [
     {
      "port": "wind_speed_10m",
      "letter": "u"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    },
+    {
+     "port": "lapse_rate",
+     "letter": "G"
+    },
+    {
+     "port": "roughness_length",
+     "letter": "z0"
+    },
+    {
+     "port": "reference_height",
+     "letter": "zr"
     }
    ],
    "outputs": [
     {
-     "port": "moisture_reach",
-     "letter": "L"
-    },
-    {
-     "port": "rain_reach",
-     "letter": "R"
+     "port": "vapour_wind",
+     "letter": "v"
     }
    ],
-   "params": [
-    {
-     "param": "vapour_residence_time",
-     "letter": "tau",
-     "default": 768960.0,
-     "range": [
-      43200.0,
-      5184000.0
-     ],
-     "description": "time water vapour stays in the air between evaporating and falling, s: 8.9 days, Earth's global mean (van der Ent and Tuinenburg 2017). A value read off Earth's air: the world's own column water over its rain would replace it"
-    },
-    {
-     "param": "land_recycled_share",
-     "letter": "beta",
-     "default": 0.59,
-     "range": [
-      0.0,
-      0.95
-     ],
-     "description": "share of the rain on land that evaporates from it again and so is carried on, 0 to 1: 0.59 on Earth's land (Oki and Kanae 2006: 65,500 of 111,000 km3 a year). A value read off Earth's land: the climate's own land column would replace it"
-    }
-   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
    "references": [
-    "Brubaker, K. L., Entekhabi, D. and Eagleson, P. S. 1993, Journal of Climate 6, 1077: Estimation of continental precipitation recycling; a one-dimensional moisture budget along the wind, water carried in from the sea topped up by the land's own evaporation. doi:10.1175/1520-0442(1993)006<1077:EOCPR>2.0.CO;2",
-    "van der Ent, R. J. and Savenije, H. H. G. 2011, Atmospheric Chemistry and Physics 11, 1853: Length and time scales of atmospheric moisture recycling; continental recycling length scales of thousands of kilometres. doi:10.5194/acp-11-1853-2011",
-    "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779: The residence time of water in the atmosphere revisited; 8 to 10 days. doi:10.5194/hess-21-779-2017",
-    "Oki, T. and Kanae, S. 2006, Science 313, 1068: Global hydrological cycles and world water resources; land precipitation 111,000 km3 a year, land evapotranspiration 65,500. doi:10.1126/science.1128845"
+    "Weaver, C. P. and Ramanathan, V. 1995, Journal of Geophysical Research 100, 11585: Deductions from a simple climate model; the water vapour scale height R T² / (L Γ) follows from Clausius and Clapeyron along the lapse rate. doi:10.1029/95JD00770",
+    "Charnock, H. 1955, Quarterly Journal of the Royal Meteorological Society 81, 639: the logarithmic profile of wind with height over a surface of known roughness. doi:10.1002/qj.49708135027"
    ],
-   "shown": "L = |u| τ / (1 − β),  R = |u| τ",
+   "positive": [
+    {
+     "port": "temperature",
+     "says": "temperature"
+    },
+    {
+     "port": "latent_heat",
+     "says": "the heat to boil the liquid"
+    },
+    {
+     "port": "lapse_rate",
+     "says": "cooling with height"
+    },
+    {
+     "port": "roughness_length",
+     "says": "the ground's roughness"
+    },
+    {
+     "port": "reference_height",
+     "says": "the height the wind is given at"
+    }
+   ],
+   "shown": "v = u ln(H / z₀) / ln(zᵣ / z₀),  H = R T² / (L M Γ)",
    "equation": {
-    "name": "How far inland the sea's moisture reaches",
-    "formula": "L = abs(u) * tau / (1 - beta)\nR = abs(u) * tau",
+    "name": "The wind that carries the water",
+    "formula": "H = R * T ^ 2 / (L * M * G)\nv = u * max(ln(H / z0) / ln(zr / z0), 1)",
     "inputs": {
      "u": {
       "kind": "weather.wind_speed_10m",
       "unit": "m/s",
       "name": "wind near the ground"
      },
-     "tau": {
-      "kind": "model.vapour_residence_time",
-      "unit": "s",
-      "name": "time vapour stays in the air"
+     "T": {
+      "kind": "climate.air_temperature",
+      "unit": "K",
+      "name": "temperature of the air"
      },
-     "beta": {
-      "kind": "model.land_recycled_share",
-      "unit": "1",
-      "name": "share of land rain evaporated again"
+     "L": {
+      "kind": "climate.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat taken to boil a kilogram of the liquid"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "molar mass of the liquid"
+     },
+     "G": {
+      "kind": "surface.lapse_rate",
+      "unit": "K m-1",
+      "name": "how fast air cools with height"
+     },
+     "z0": {
+      "kind": "surface.roughness_length",
+      "unit": "m",
+      "name": "roughness of open ground"
+     },
+     "zr": {
+      "kind": "surface.wind_height",
+      "unit": "m",
+      "name": "height the wind near the ground is given at"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "gas constant"
      }
     },
     "outputs": {
-     "L": {
-      "kind": "surface.moisture_reach",
-      "unit": "m",
-      "name": "distance inland over which the sea's moisture falls to 1/e"
-     },
-     "R": {
-      "kind": "surface.rain_reach",
-      "unit": "m",
-      "name": "distance over which the air rains out its water to 1/e, before the land gives any back"
+     "v": {
+      "kind": "surface.vapour_wind",
+      "unit": "m s-1",
+      "name": "wind at the height the water in the air rides at"
      }
     },
     "source": {
-     "text": "Brubaker, K. L., Entekhabi, D. and Eagleson, P. S. 1993, Journal of Climate 6, 1077",
-     "doi": "10.1175/1520-0442(1993)006<1077:EOCPR>2.0.CO;2",
-     "where": "the one-dimensional moisture budget along the wind: u dW/dx = E - P"
+     "text": "Charnock, H. 1955, Quarterly Journal of the Royal Meteorological Society 81, 639",
+     "doi": "10.1002/qj.49708135027",
+     "where": "the neutral log wind profile"
     },
     "explain": {
-     "curious": "Rain inland is not only sea water blown in: the land evaporates much of what falls on it, and the wind carries that on to fall again further in. So continents dry out slowly away from the sea, over thousands of kilometres, not all at once.",
-     "science": "Along the wind, u dW/dx = E - P, with rain P = W / tau and the land returning a share beta of it, E = beta P. The column water then falls as e^(-x/L) with L = u tau / (1 - beta). The rain itself falls at P = W / tau, so a stretch x of ground gets a share 1 - e^(-x/R) of the water passing over it, R = u tau; a climb that wrings out more than that is seen against it."
+     "curious": "Most of the water in the air rides a kilometre or two up, where the wind is nearly twice what you feel on the ground.",
+     "science": "Vapour thins by 1/e over H = R T² / (L M Γ). The wind there follows from the wind near the ground by the law of the wall, ln(H / z₀) over ln(zᵣ / z₀). That law holds strictly for the lowest hundred metres; carried up to H it gives about 1.8, near the ratio measured between the wind above the ground's drag and the wind at ten metres."
     },
     "examples": [
      {
       "u": 5.0,
-      "tau": 768960.0,
-      "beta": 0.59,
-      "L": 9377560.975609755,
-      "R": 3844800.0
-     },
-     {
-      "u": -5.0,
-      "tau": 768960.0,
-      "beta": 0.0,
-      "L": 3844800.0,
-      "R": 3844800.0
-     },
-     {
-      "u": 0.0,
-      "tau": 768960.0,
-      "beta": 0.59,
-      "L": 0.0,
-      "R": 0.0
+      "T": 300.0,
+      "L": 2500000.0,
+      "M": 0.02,
+      "G": 0.0065,
+      "z0": 0.01,
+      "zr": 10.0,
+      "v": 8.936988889206333
      }
     ]
    }
+  },
+  {
+   "id": "sse.surface.sea_fills_air",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "band_evaporation",
+     "letter": "E"
+    },
+    {
+     "port": "relative_humidity",
+     "letter": "h"
+    },
+    {
+     "port": "column_water",
+     "letter": "W"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "sea_giving",
+     "letter": "G"
+    },
+    {
+     "port": "sea_filling_rate",
+     "letter": "F"
+    }
+   ],
+   "references": [
+    "Fairall, C. W. et al. 1996, Bulk parameterization of air-sea fluxes for Tropical Ocean-Global Atmosphere Coupled-Ocean Atmosphere Response Experiment, Journal of Geophysical Research 101, 3747: a sea's evaporation goes as the difference between the water its skin's air would hold and the water in the air above it. doi:10.1029/95JC03205"
+   ],
+   "positive": [
+    {
+     "port": "column_water",
+     "says": "water in the air"
+    }
+   ],
+   "shown": "G = E / (1 − h),  F = E h / ((1 − h) W)",
+   "equation": {
+    "name": "How fast a sea fills the air over it",
+    "formula": "G = E / (1 - h)\nF = E * h / ((1 - h) * W)",
+    "inputs": {
+     "E": {
+      "kind": "surface.band_evaporation",
+      "unit": "kg m-2 s-1",
+      "name": "evaporation from the whole band"
+     },
+     "h": {
+      "kind": "surface.air_humidity",
+      "unit": "1",
+      "name": "how full of water the air over a sea usually is"
+     },
+     "W": {
+      "kind": "surface.column_water",
+      "unit": "kg m-2",
+      "name": "water in air that full at this sea's own temperature"
+     }
+    },
+    "outputs": {
+     "G": {
+      "kind": "surface.sea_giving",
+      "unit": "kg m-2 s-1",
+      "name": "water the sea would give wholly dry air"
+     },
+     "F": {
+      "kind": "surface.air_filling_rate",
+      "unit": "s-1",
+      "name": "share of the water already in the air that this is less by, each second"
+     }
+    },
+    "source": {
+     "text": "Fairall, C. W. et al. 1996, Journal of Geophysical Research 101, 3747",
+     "doi": "10.1029/95JC03205",
+     "where": "the bulk formula for evaporation"
+    },
+    "explain": {
+     "curious": "Dry wind off a desert drinks fast from the first sea it crosses. Air that is already humid takes up little.",
+     "science": "Evaporation goes as the air's want of water. At the usual fullness h it is E, so into dry air it is G = E / (1 − h), and it falls in step with the column m as G − F m, reaching E where m is W and nothing where the air is full at W / h. A sea warmer than its band has a larger W, and fills its air fuller."
+    },
+    "examples": [
+     {
+      "E": 4e-05,
+      "h": 0.8,
+      "W": 25.0,
+      "G": 0.00020000000000000006,
+      "F": 6.400000000000002e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.rain_by_fullness",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "band_rain",
+     "letter": "B"
+    },
+    {
+     "port": "column_fullness",
+     "letter": "f"
+    },
+    {
+     "port": "residence_ratio",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "rain_here",
+     "letter": "P"
+    },
+    {
+     "port": "rain_steepness",
+     "letter": "S"
+    }
+   ],
+   "references": [
+    "Bretherton, C. S., Peters, M. E. and Back, L. E. 2004, Relationships between water vapor path and precipitation over the tropical oceans, Journal of Climate 17, 1517: rain rises steeply with how full of water the column of air is. doi:10.1175/1520-0442(2004)017<1517:RBWVPA>2.0.CO;2"
+   ],
+   "positive": [
+    {
+     "port": "column_fullness",
+     "says": "how full the air is"
+    }
+   ],
+   "shown": "P = B f¹⁺ʳ,  S = (1 + r) B fʳ",
+   "equation": {
+    "name": "How much rain falls from air drier than its band's",
+    "formula": "P = B * f ^ (1 + min(r, 30))\nS = (1 + min(r, 30)) * B * f ^ min(r, 30)",
+    "inputs": {
+     "B": {
+      "kind": "surface.band_rain",
+      "unit": "kg m-2 s-1",
+      "name": "rain on the whole band"
+     },
+     "f": {
+      "kind": "surface.column_fullness",
+      "unit": "1",
+      "name": "water in the air here over what the band's own air would hold above this ground"
+     },
+     "r": {
+      "kind": "surface.residence_ratio",
+      "unit": "1",
+      "name": "how long water stays in this band's air before it rains, over how long it stays in the world's"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "surface.rain_here",
+      "unit": "kg m-2 s-1",
+      "name": "rain here"
+     },
+     "S": {
+      "kind": "surface.rain_steepness",
+      "unit": "kg m-2 s-1",
+      "name": "rain added for each unit the air is fuller"
+     }
+    },
+    "source": {
+     "text": "Bretherton, C. S., Peters, M. E. and Back, L. E. 2004, Journal of Climate 17, 1517",
+     "doi": "10.1175/1520-0442(2004)017<1517:RBWVPA>2.0.CO;2",
+     "where": "rain against column relative humidity"
+    },
+    "explain": {
+     "curious": "Where it rains often, somewhat drier air still rains. Where rain is rare, drier air hardly rains at all: that is how the Sahara and the Congo can lie side by side.",
+     "science": "Air as full as its band's gives the band's rain B. With less water in it there is less to fall, one power of f; and it is further from raining at all, which matters the more the rarer rain already is there. The band's residence time (its column water over its rain) over the world's own says how rare: under the rising air and in the storm belts it is under 1, under sinking air over 1. The form is a stand-in for the spread of wet and dry days (fudge RN1-rain-by-fullness); it has no number of its own to fit. S = ∂P/∂f is given so that a solver may step to the balance directly."
+    },
+    "examples": [
+     {
+      "B": 3e-05,
+      "f": 1.0,
+      "r": 1.0,
+      "P": 3e-05,
+      "S": 6e-05
+     },
+     {
+      "B": 3e-05,
+      "f": 0.5,
+      "r": 1.0,
+      "P": 7.5e-06,
+      "S": 3e-05
+     },
+     {
+      "B": 1e-05,
+      "f": 0.5,
+      "r": 2.0,
+      "P": 1.25e-06,
+      "S": 7.500000000000001e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.climb_over",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wind_speed_10m",
+     "letter": "U"
+    },
+    {
+     "port": "buoyancy_frequency",
+     "letter": "N"
+    },
+    {
+     "port": "air_rise",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "air_climb",
+     "letter": "z"
+    }
+   ],
+   "references": [
+    "Hunt, J. C. R. and Snyder, W. H. 1980, Journal of Fluid Mechanics 96, 671: Experiments on stably and neutrally stratified flow over a model three-dimensional hill; air below the height h (1 - U / (N h)) goes round the hill, air above it goes over. doi:10.1017/S0022112080002303"
+   ],
+   "shown": "z = min(h, |U| / N)",
+   "equation": {
+    "name": "How far a wind climbs before it goes round",
+    "formula": "z = min(max(h, 0), abs(U) / N)",
+    "inputs": {
+     "U": {
+      "kind": "weather.wind_speed_10m",
+      "unit": "m/s",
+      "name": "wind near the ground"
+     },
+     "N": {
+      "kind": "climate.buoyancy_frequency",
+      "unit": "s-1",
+      "name": "how strongly lifted air springs back"
+     },
+     "h": {
+      "kind": "surface.air_rise",
+      "unit": "m",
+      "name": "height of the ground in the wind's way"
+     }
+    },
+    "outputs": {
+     "z": {
+      "kind": "surface.air_climb",
+      "unit": "m",
+      "name": "height the wind lifts its air up the slope"
+     }
+    },
+    "source": {
+     "text": "Hunt, J. C. R. and Snyder, W. H. 1980, Journal of Fluid Mechanics 96, 671",
+     "doi": "10.1017/S0022112080002303",
+     "where": "the dividing streamline height, Hs = h (1 - F), F = U / (N h)"
+    },
+    "explain": {
+     "curious": "A slow wind meeting a tall mountain mostly goes round it, not over. That is why even the wettest slopes get metres of rain a year and not tens of metres.",
+     "science": "Lifting air a height z in stable air costs N² z² / 2 a kilogram, and the wind brings U² / 2: air can climb U / N, and air that starts lower than h - U / N flows round. Where air does not spring back (N = 0) the block is not asked: all of it goes over."
+    },
+    "examples": [
+     {
+      "U": 5.0,
+      "N": 0.01,
+      "h": 2000.0,
+      "z": 500.0
+     },
+     {
+      "U": -5.0,
+      "N": 0.01,
+      "h": 300.0,
+      "z": 300.0
+     }
+    ]
+   },
+   "positive": [
+    {
+     "port": "buoyancy_frequency",
+     "says": "how strongly lifted air springs back"
+    }
+   ]
   },
   {
    "id": "sse.surface.snow_cover_fraction",
@@ -2333,7 +2747,7 @@
     },
     "explain": {
      "curious": "Wind pushed up a mountain range cools and drops its rain on the near side, so the far side lies in a rain shadow: the Great Basin behind the Sierra Nevada, the Atacama behind the Andes.",
-     "science": "Air lifted by Δz above any ground it has crossed since leaving the sea loses a share 1 − e^(−Δz/H) of its water, which falls on that windward slope; ground lower than that top lies in the lee and gets only what is left. Read by the surface's wetness march (EW1), one cell at a time downwind."
+     "science": "Air lifted by Δz above any ground it has crossed since leaving the sea loses a share 1 − e^(−Δz/H) of its water, which falls on that windward slope; ground lower than that top lies in the lee and gets only what is left. The rain sum asks it for the most a climb can wring out (RN1)."
     },
     "examples": [
      {
@@ -2350,329 +2764,6 @@
       "dz": -300.0,
       "H": 1500.0,
       "f": 0.0
-     }
-    ]
-   }
-  },
-  {
-   "id": "sse.surface.rain_along",
-   "version": "1.0.0",
-   "cost": "trivial",
-   "inputs": [
-    {
-     "port": "stretch",
-     "letter": "x"
-    },
-    {
-     "port": "reach",
-     "letter": "L"
-    }
-   ],
-   "outputs": [
-    {
-     "port": "kept_share",
-     "letter": "k"
-    },
-    {
-     "port": "rained_share",
-     "letter": "f"
-    }
-   ],
-   "params": [],
-   "positive": [
-    {
-     "port": "reach",
-     "says": "reach"
-    }
-   ],
-   "references": [
-    "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779: the residence time of water in the atmosphere revisited; moisture carried downwind is rained out exponentially over the wind's reach. doi:10.5194/hess-21-779-2017"
-   ],
-   "shown": "f = 1 − e^(−x/L)",
-   "equation": {
-    "name": "How much of the air's water rains out over a stretch",
-    "formula": "k = exp(-x / L)\nf = 1 - k",
-    "inputs": {
-     "x": {
-      "kind": "surface.stretch",
-      "unit": "m",
-      "name": "the distance the air crosses"
-     },
-     "L": {
-      "kind": "surface.moisture_reach",
-      "unit": "m",
-      "name": "how far the air carries its water before it rains out (block sse.surface.moisture_reach)"
-     }
-    },
-    "outputs": {
-     "k": {
-      "kind": "surface.moisture_kept_share",
-      "unit": "1",
-      "name": "share of the air's water still in it after the stretch"
-     },
-     "f": {
-      "kind": "surface.rained_share",
-      "unit": "1",
-      "name": "share that fell over the stretch"
-     }
-    },
-    "source": {
-     "text": "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779",
-     "doi": "10.5194/hess-21-779-2017",
-     "where": "moisture rained out exponentially over its residence time"
-    },
-    "explain": {
-     "curious": "Air off the sea loses its water as rain the further it blows inland.",
-     "science": "Air carrying its water a reach L before it rains out keeps e^(−x/L) of it over a stretch x and drops 1 − e^(−x/L). The wetness march (EW1) steps it cell by cell downwind."
-    },
-    "examples": [
-     {
-      "x": 200000.0,
-      "L": 1500000.0,
-      "k": 0.8751733190429475,
-      "f": 0.12482668095705252
-     }
-    ]
-   }
-  },
-  {
-   "id": "sse.surface.rain_march_step",
-   "version": "1.0.0",
-   "cost": "trivial",
-   "inputs": [
-    {
-     "port": "carried",
-     "letter": "q"
-    },
-    {
-     "port": "rained_share",
-     "letter": "r"
-    },
-    {
-     "port": "rain_out_share",
-     "letter": "f"
-    },
-    {
-     "port": "falling_share",
-     "letter": "p"
-    },
-    {
-     "port": "floor",
-     "letter": "m"
-    },
-    {
-     "port": "climbs_left",
-     "letter": "k"
-    },
-    {
-     "port": "band_wetness",
-     "letter": "b"
-    }
-   ],
-   "outputs": [
-    {
-     "port": "carried_on",
-     "letter": "q2"
-    },
-    {
-     "port": "wetness",
-     "letter": "wet"
-    },
-    {
-     "port": "climbs_left_on",
-     "letter": "k2"
-    }
-   ],
-   "params": [],
-   "positive": [
-    {
-     "port": "falling_share",
-     "says": "falling share"
-    }
-   ],
-   "references": [
-    "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779: the residence time of water in the atmosphere revisited; moisture carried downwind is rained out exponentially over the wind's reach. doi:10.5194/hess-21-779-2017",
-    "Roe, G. H. 2005, Annual Review of Earth and Planetary Sciences 33, 645: orographic precipitation; the windward slope takes what a climb wrings out, the lee gets what is left. doi:10.1146/annurev.earth.33.092203.122541"
-   ],
-   "shown": "wet = b q (1 + f/p),  q′ = max(q (1 − r)(1 − f), min(q_floor k′, q))",
-   "equation": {
-    "name": "One step of the air's water downwind",
-    "formula": "W = q * (1 + f / p)\nwet = clamp(b * W, 0, 1)\nk2 = k * (1 - f)\nq2 = max(q * (1 - r) * (1 - f), min(m * k2, q))",
-    "inputs": {
-     "q": {
-      "kind": "surface.moisture_carried",
-      "unit": "1",
-      "name": "the air's water arriving, against what it took up off the sea"
-     },
-     "r": {
-      "kind": "surface.rained_share",
-      "unit": "1",
-      "name": "share it rains out crossing this cell (block sse.surface.rain_along)"
-     },
-     "f": {
-      "kind": "surface.rain_out_share",
-      "unit": "1",
-      "name": "share a climb here wrings out (block sse.surface.orographic_rainout)"
-     },
-     "p": {
-      "kind": "surface.rained_share",
-      "unit": "1",
-      "name": "share that falls as rain over the cell before the land gives any back"
-     },
-     "m": {
-      "kind": "surface.moisture_kept_share",
-      "unit": "1",
-      "name": "the least water air keeps, what reaches from as far as moisture reaches at all"
-     },
-     "k": {
-      "kind": "surface.moisture_kept_share",
-      "unit": "1",
-      "name": "what the climbs since the sea have left of the air's water"
-     },
-     "b": {
-      "kind": "surface.wet_share",
-      "unit": "1",
-      "name": "the band's own wetness"
-     }
-    },
-    "outputs": {
-     "q2": {
-      "kind": "surface.moisture_carried",
-      "unit": "1",
-      "name": "the air's water leaving downwind"
-     },
-     "wet": {
-      "kind": "surface.wet_share",
-      "unit": "1",
-      "name": "the cell's wetness, 0 to 1"
-     },
-     "k2": {
-      "kind": "surface.moisture_kept_share",
-      "unit": "1",
-      "name": "what the climbs have left, after this one"
-     }
-    },
-    "source": {
-     "text": "Roe, G. H. 2005, Annual Review of Earth and Planetary Sciences 33, 645",
-     "doi": "10.1146/annurev.earth.33.092203.122541",
-     "where": "the windward slope takes what the climb wrings out; the lee gets what is left"
-    },
-    "explain": {
-     "curious": "Rain falls where the wind brings wet air; a mountain range takes the rain on its windward side and leaves the lee in its shadow.",
-     "science": "A cell is as wet as its band times the water the air brings, plus what a climb wrings out onto it (its share against the cell's own fall). The air then carries on what neither the cell's rain nor the climb took, never drier than the floor that air coming round from other directions keeps, less what the ranges it crossed took (EW1)."
-    },
-    "examples": [
-     {
-      "q": 0.8,
-      "r": 0.12,
-      "f": 0.3,
-      "p": 0.1,
-      "m": 0.05,
-      "k": 1.0,
-      "b": 0.6,
-      "q2": 0.4928,
-      "wet": 1,
-      "k2": 0.7
-     },
-     {
-      "q": 0.04,
-      "r": 0.12,
-      "f": 0.0,
-      "p": 0.1,
-      "m": 0.05,
-      "k": 0.5,
-      "b": 0.6,
-      "q2": 0.0352,
-      "wet": 0.024,
-      "k2": 0.5
-     }
-    ]
-   }
-  },
-  {
-   "id": "sse.surface.sea_moisture_pickup",
-   "version": "1.0.0",
-   "cost": "trivial",
-   "inputs": [
-    {
-     "port": "vapour_pressure_here",
-     "letter": "p1"
-    },
-    {
-     "port": "vapour_pressure_band",
-     "letter": "p0"
-    }
-   ],
-   "outputs": [
-    {
-     "port": "pickup",
-     "letter": "u"
-    }
-   ],
-   "params": [
-    {
-     "param": "most_pickup",
-     "letter": "n",
-     "default": 4.0,
-     "range": [
-      1.0,
-      32.0
-     ],
-     "description": "the most a warm current's air is taken to carry against its band's mean sea: a cap on the Clausius-Clapeyron ratio (a guard where the band's sea is near its freezing point)"
-    }
-   ],
-   "references": [
-    "Held, I. M. and Soden, B. J. 2006, Journal of Climate 19, 5686: robust responses of the hydrological cycle to global warming; the air's water follows the saturation vapour pressure of the surface it takes it from (Clausius-Clapeyron). doi:10.1175/JCLI3990.1"
-   ],
-   "shown": "u = e_sat(T_here) / e_sat(T_band)",
-   "equation": {
-    "name": "How much water air takes off a sea warmer or colder than its band's",
-    "formula": "u = if p0 > 0 then clamp(p1 / p0, 0, n) else 1",
-    "inputs": {
-     "p1": {
-      "kind": "material.vapour_pressure",
-      "unit": "Pa",
-      "name": "the liquid's saturation vapour pressure at this sea's temperature"
-     },
-     "p0": {
-      "kind": "material.vapour_pressure",
-      "unit": "Pa",
-      "name": "the same at the band's mean sea"
-     },
-     "n": {
-      "kind": "model.most_moisture_pickup",
-      "unit": "1",
-      "name": "most water air takes up against the band's mean sea"
-     }
-    },
-    "outputs": {
-     "u": {
-      "kind": "surface.moisture_carried",
-      "unit": "1",
-      "name": "the water the air takes up here against what it takes off the band's mean sea"
-     }
-    },
-    "source": {
-     "text": "Held, I. M. and Soden, B. J. 2006, Journal of Climate 19, 5686",
-     "doi": "10.1175/JCLI3990.1",
-     "where": "the air's water follows the saturation vapour pressure (Clausius-Clapeyron)"
-    },
-    "explain": {
-     "curious": "Air over a warm current picks up much more water than air over a cold one, so coasts beside cold currents are dry.",
-     "science": "The water air takes up off a sea goes as the liquid's saturation vapour pressure at the sea's temperature (Clausius-Clapeyron), so against the band's mean sea it is e_sat(T_here)/e_sat(T_band), held to at most n (EW1)."
-    },
-    "examples": [
-     {
-      "p1": 3170.0,
-      "p0": 1700.0,
-      "n": 4.0,
-      "u": 1.8647058823529412
-     },
-     {
-      "p1": 3170.0,
-      "p0": 0.0,
-      "n": 4.0,
-      "u": 1.0
      }
     ]
    }
