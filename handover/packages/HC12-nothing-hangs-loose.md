@@ -17,6 +17,9 @@ ones, so every craft was measured for them.
 - **LSAM:** a tunnel from the airlock to the cabin, arms for the cargo frames, thrusters that open outwards, each window on one flat side.
 - **Apollo's four-dish aerial** was drawn back to front, its arm pointing into space. It hangs from the stern now, dishes looking aft.
 - Also Vostok's gas bottles, Hubble's door (hinged on the tube), Orion's engine, the lunar rover's fenders and the landing shuttle's windows.
+- **Black dashes on foil in shade.** Metal mirrors the world beside it, and that reflection stopped within a few degrees of the
+  world's edge, so each crease was either lit or black. `mirrored` in `materials/gpu-material.ts` now fades by the roughness
+  itself (GGX's leanings summed across a straight edge), twice as wide in angle since a bounce turns twice as far as the surface.
 
 Looks only: no mass, thrust, volume or size changed. Packs: spaceflight-parts 0.1.5, for-all-mankind-parts 0.1.3.
 
@@ -28,6 +31,10 @@ Looks only: no mass, thrust, volume or size changed. Packs: spaceflight-parts 0.
 - from outside each window on a many-sided hull, the glass is met before the hull.
 
 The plain stand-ins for small satellites (`craft-d...`) and the bases are not in the first check.
+
+Pictures from the app, over the Earth: project files `sse4/handover-screens/HC12-screens/`. `craft-in-place.mjs` can now put a
+lander into orbit. It can't show one round a moon: the flight figures hold no moons, so the app has no "See it in orbit" there
+(told to the coordinator, 29 Dec).
 
 ## Owed
 
