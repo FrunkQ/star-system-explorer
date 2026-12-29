@@ -28,6 +28,7 @@ pub mod design;
 pub mod drift;
 pub mod endurance;
 pub mod entry;
+pub mod fleet;
 pub mod flightlog;
 pub mod flightplan;
 pub mod ftl;
@@ -990,6 +991,8 @@ mod burns_tests;
 mod descent_tests;
 #[cfg(test)]
 mod entry_tests;
+#[cfg(test)]
+mod fleet_tests;
 #[cfg(test)]
 mod flightlog_tests;
 #[cfg(test)]

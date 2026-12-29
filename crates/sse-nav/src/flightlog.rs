@@ -399,7 +399,8 @@ pub struct Piece {
 /// SSE3's journey stop, every field kept so its totals sum unchanged.
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Stop {
-    /// depart, arrive, load, unload, mine, refuel, loiter, stuck, disengage.
+    /// depart, arrive, load, unload, mine, refuel, vent (what boiled away),
+    /// loiter, stuck, disengage.
     #[serde(rename = "type")]
     pub kind: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]

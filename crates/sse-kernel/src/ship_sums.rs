@@ -268,6 +268,24 @@ pub(crate) fn answer(
 }
 
 impl crate::Kernel {
+    /// MS2: a fleet filled in orbit (`sse_nav::fleet`).
+    pub(crate) fn fleet_plan(
+        &mut self,
+        crate::protocol::args::FleetPlan {
+            fleets,
+            stores,
+            days,
+        }: crate::protocol::args::FleetPlan,
+    ) -> Result<Response, Response> {
+        let plan =
+            sse_nav::fleet::plan(&fleets, stores.as_ref()).map_err(|why| err("bad_fleet", why))?;
+        let mut out = json!(plan);
+        if days == Some(true) {
+            out["days"] = json!(plan.days);
+        }
+        Ok(Response::FleetPlanned { plan: out })
+    }
+
     pub(crate) fn ship_sums(
         &mut self,
         crate::protocol::args::ShipSums {
