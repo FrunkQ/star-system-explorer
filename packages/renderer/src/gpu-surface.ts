@@ -14,7 +14,7 @@
 import { corner } from "./corner.ts";
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, Vector2 } from "three";
 import { startFinish, type Finish } from "./finish.ts";
-import { dotPx, dotSprite, setDots } from "./screen-dots.ts";
+import { dotAngle, dotPx, dotSprite, setDots } from "./screen-dots.ts";
 import { CubeRenderTarget, LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
 import { coarserGrid, flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
@@ -660,7 +660,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   dome.frustumCulled = false;
   scene.add(dome);
 
-  // The stars (True): points on the dome, each its light over one pixel's solid angle, dimmed by the air along its
+  // The stars (True): points on the dome, each its light over its dot's solid angle, dimmed by the air along its
   // line of sight, added to the sky so a lit sky hides them and a dark one shows them.
   const uStarScale = uniform(1);
   const starMat = new PointsNodeMaterial({ size: 1, transparent: true, blending: AdditiveBlending, depthWrite: false, sizeAttenuation: false });
@@ -1363,7 +1363,6 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         for (const m of allMats()) m.needsUpdate = true;
       }
       dome.visible = isTrue;
-      // The stars: one pixel's solid angle sets how bright a point is for its light.
       if (f.stars && f.stars.key !== starKey) {
         starKey = f.stars.key;
         const pos = new Float32Array(f.stars.dirs.length);
@@ -1455,7 +1454,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       );
       // Drawn smaller than the view (the tier's render scale), each pixel spans more sky: a star's light spreads over it.
       uPixel.value = pxAngle / rs;
-      uStarScale.value = (rs * rs) / (pxAngle * pxAngle);
+      // Drawn at more pixels a point of the page, a star stays that point across and as bright.
+      starMat.size = dotPx(f.ratio ?? 1, rs);
+      uStarScale.value = 1 / dotAngle(pxAngle, f.ratio ?? 1, rs) ** 2;
       stars.position.set(0, 0, 0);
       renderer.setClearColor(isTrue ? 0x000000 : bg, 1);
       for (const s of order) {

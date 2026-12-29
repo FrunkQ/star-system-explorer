@@ -9,6 +9,9 @@ import type { PointsNodeMaterial } from "three/webgpu";
  * scale. Never under one: a square smaller than a pixel can fall between them and show nothing. */
 export const dotPx = (ratio: number, render_scale = 1): number => Math.max(1, ratio * render_scale);
 
+/** The angle such a dot spans, one pixel of the view being `pixel` across: a star's light is spread over its square. */
+export const dotAngle = (pixel: number, ratio: number, render_scale = 1): number => (pixel / render_scale) * dotPx(ratio, render_scale);
+
 /**
  * One sprite drawn once per place: a square of the material's `size` pixels at each. `each` holds what differs from one
  * to the next, three numbers each; the material reads them by name (`attribute("dotAt", "vec3")` as its position).
