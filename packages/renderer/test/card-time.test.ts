@@ -35,3 +35,27 @@ test("the clock reads the pictures drawn while it was reading together, and says
   none.drawn();
   assert.equal(none.ms, null);
 });
+
+test("pictures whose card time also went on things kept for later (ground baked while landing) are not told", async () => {
+  const pool = renderer([["scene:f1", 90]]);
+  const asked: ((d: unknown) => void)[] = [];
+  const clock = cardClock({ backend: { ...pool.backend, trackTimestamp: true }, resolveTimestampsAsync: () => new Promise<unknown>((res) => asked.push(res)) });
+  const answer = async (ms: number) => {
+    pool.backend.timestampQueryPool.render.timestamps.clear();
+    pool.backend.timestampQueryPool.render.timestamps.set("scene", ms);
+    asked.shift()!(ms);
+    await new Promise((res) => setTimeout(res, 0));
+  };
+  clock.drawn(true);
+  clock.drawn(true);
+  await answer(90);
+  assert.equal(clock.ms, null);
+  clock.drawn();
+  await answer(100);
+  assert.equal(clock.ms, null, "read together with one that baked");
+  clock.drawn();
+  await answer(8);
+  assert.equal(clock.ms, 8);
+  clock.drawn(true);
+  assert.equal(clock.ms, null, "baking again: the time before is not this one's either");
+});

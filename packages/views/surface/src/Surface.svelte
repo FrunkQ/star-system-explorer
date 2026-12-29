@@ -2796,9 +2796,10 @@
       // Quality in True (VP4 part 2b, VP5): placed by the device's measured speed on the land-true recipe, stepped
       // down on slow frames, and sharpened while the view holds still (jittered frames averaged in the finish).
       quality: { recipe: LAND_TRUE, source: "render.land" },
-      // A moving sea never comes to rest, so nothing else would smooth a tower's struts or draw them at the screen's own
-      // sharpness: the card's own time lets Auto sharpen while it moves, and the edges are smoothed in every frame.
+      // While the clock runs a sea never comes to rest, so nothing else would smooth a tower's struts or draw them at the
+      // screen's own sharpness: the card's own time lets Auto sharpen while it moves, and every frame's edges are smoothed.
       timing: true,
+      keeping: () => bakingNow,
       smooths: () => true,
       sharpens: () => look === "true",
       animate: moving,
@@ -3473,9 +3474,11 @@
    * that changes the picture draws it once (`groundStage.invalidate()`, below) and it rests and sharpens.
    */
   function moving(): boolean {
+    // The sea and the rivers go by the campaign's clock (timesAt): stopped, they are drawn still, and the picture comes to
+    // rest. Counted as moving all the same, a coast was drawn again for ever and never sharpened (29 Dec 2026).
     // A film steps the clocks itself: between its pictures nothing moves, so each comes to rest and its edges are smoothed.
     if (phase === "down" && clockFilmed !== null && (starFilmed !== null || !starStirs)) return bakingNow;
-    const on = phase === "flying" || takeoff.flying || (phase === "down" && ((starStirs && pictureWhole) || WALK_KEYS.some((k) => held.has(k)) || !!wheel?.moving || (watching && !!driven) || !!seaNow || (look === "true" && !!skyHere?.falls) || !!lightningHere || (!!faceOn && look === "true" && !reducedMotion()) || (landerLit && !calm && !stopped() && look === "true" && (landerShip?.belly?.lamps ?? landerShip?.lamps ?? []).some((l) => l.flash_s)) || (builtLit && !calm && !stopped() && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
+    const on = phase === "flying" || takeoff.flying || (phase === "down" && ((starStirs && pictureWhole) || WALK_KEYS.some((k) => held.has(k)) || !!wheel?.moving || (watching && !!driven) || (!!seaNow && !stopped()) || (look === "true" && !!skyHere?.falls) || !!lightningHere || (!!faceOn && look === "true" && !reducedMotion()) || (landerLit && !calm && !stopped() && look === "true" && (landerShip?.belly?.lamps ?? landerShip?.lamps ?? []).some((l) => l.flash_s)) || (builtLit && !calm && !stopped() && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (!stopped() && look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
     if (!on) last = 0;
     return on;
   }

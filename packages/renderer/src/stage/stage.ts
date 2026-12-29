@@ -130,6 +130,9 @@ export interface StageOptions {
   /** A layer stage: its picture has thin built parts (a tower's struts, a mast), so its edges are smoothed where the
    * device can (`quality.samples`). Asked before each frame; best kept the same, as a change builds its shaders again. */
   smooths?(): boolean;
+  /** A layer stage: the frame just drawn also made things kept for later (the ground baked as it is read). The card's time
+   * for it says nothing of the frames to come, so it is not told to the governor. */
+  keeping?(): boolean;
   /** A layer stage's frame: draw on the renderer (already sized to `f`); `rest` set while sharpening. False: nothing
    * drawn; "part" and "held" as `Gpu.draw`'s: the frame waits on shaders, and is asked for again as they are ready. */
   drawLayer?(f: StageFrame, rest: RestStep | null): boolean | "part" | "held";
@@ -539,7 +542,7 @@ export function createStage(o: StageOptions): Stage {
       if (!scene) return false;
       const came = o.drawLayer?.(f, step) ?? false;
       late = came === "held" || came === "part";
-      if (came !== false) layerClock?.drawn();
+      if (came !== false) layerClock?.drawn(!!o.keeping?.());
       if (came === false || came === "held") return false;
     } else if (backend === "canvas2d" && canvas2d && o.paintPlain) {
       if (canvas2d.width !== f.width) canvas2d.width = f.width;
