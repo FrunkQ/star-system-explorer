@@ -488,7 +488,21 @@ const SHOTS = {
 const wanted = v.only ? v.only.split(",") : Object.keys(SHOTS);
 mkdirSync(v.out, { recursive: true });
 const server = await serve();
-const browser = await chromium.launch(v.gpu ? { channel: "chrome", args: ["--force_high_performance_gpu"] } : {});
+const browser = await chromium.launch(v.gpu ? { channel: "chrome", args: ["--force_high_performance_gpu", "--use-webgpu-power-preference=default-high-performance"] } : {});
+/** The graphics chip each way of drawing is given: a laptop has two, and a take should say which one drew it. */
+const chip = await (async () => {
+  const page = await browser.newPage();
+  await page.goto(server.base);
+  const says = await page.evaluate(async () => {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const ext = gl?.getExtension("WEBGL_debug_renderer_info");
+    const a = (await navigator.gpu?.requestAdapter().catch(() => null))?.info;
+    return { webgl2: gl ? gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : null, webgpu: a ? [a.vendor, a.architecture, a.description].filter(Boolean).join(" ") : null };
+  });
+  await page.close();
+  return says;
+})();
+console.log("chip:", JSON.stringify(chip));
 try {
   for (const id of wanted) {
     const dir = join(v.out, `.${id}`);
@@ -515,7 +529,7 @@ try {
       await page.screenshot({ path: join(v.out, `${id}-failed.png`) }).catch(() => {});
       process.exitCode = 1;
     }
-    const report = { id, ok: !failed, failed, frames: cam?.frames() ?? 0, fps, wall_s: Math.round((Date.now() - t0) / 1000), quality: quality || "auto", drawn: cam?.drawn ?? {}, errors, marks: cam?.marks ?? [] };
+    const report = { id, chip, ok: !failed, failed, frames: cam?.frames() ?? 0, fps, wall_s: Math.round((Date.now() - t0) / 1000), quality: quality || "auto", drawn: cam?.drawn ?? {}, errors, marks: cam?.marks ?? [] };
     writeFileSync(join(v.out, `${id}.json`), JSON.stringify(report, null, 1));
     console.log(id, failed ?? "ok", report.frames, "pictures,", report.wall_s, "s", errors.length ? errors : "");
     await context.close();
