@@ -550,6 +550,8 @@ fn value_of(f: &StartFact, units: &sse_core::Units) -> Result<Value, Response> {
 pub(crate) struct Thing {
     pub id: String,
     kind: String,
+    /// What it circles.
+    pub host: Option<Address>,
     pub subject: Subject,
     /// The facts of what its address is under: what a tag rule calls its
     /// parent, as everywhere else tags are worked out.
@@ -568,7 +570,7 @@ pub(crate) fn things_in(facts: &crate::adopt::Facts) -> Vec<Thing> {
             let kind = kind_of(x, r, host.as_ref());
             let mut subject = Subject {
                 address: Some(x.clone()),
-                ..with_host(r, host.and_then(|h| facts.get(&h)))
+                ..with_host(r, host.as_ref().and_then(|h| facts.get(h)))
             };
             // Its age and its metals are its system's, as its light reads them.
             if kind == "star" {
@@ -583,6 +585,7 @@ pub(crate) fn things_in(facts: &crate::adopt::Facts) -> Vec<Thing> {
             Thing {
                 id: x.to_string(),
                 kind,
+                host,
                 subject,
                 under: x
                     .parent()
@@ -825,6 +828,7 @@ impl Kernel {
             .map(|t| Thing {
                 id: t.thing.clone(),
                 kind: t.kind.clone(),
+                host: None,
                 under: t
                     .parent
                     .as_deref()
@@ -850,7 +854,9 @@ impl Kernel {
     }
 
     /// What the kernel knows of one star or world, for the quantity kinds
-    /// asked for: each read by the name an attached chain reads it by.
+    /// asked for ([`crate::given_as`]): what the world's own climate was read
+    /// with, else the fact an attached chain reads it by, each with where it
+    /// came from.
     pub(crate) fn known_of(
         &mut self,
         system: &str,
@@ -858,8 +864,13 @@ impl Kernel {
         at_s: Option<i64>,
         kinds: std::collections::BTreeSet<String>,
     ) -> Result<crate::WorldGiven, Response> {
-        let t = self
-            .things_of(system, at_s)?
+        let bad = |e: String| err("bad_address", e);
+        let a: Address = system.parse().map_err(|e| bad(format!("{e}")))?;
+        let of: Address = thing.parse().map_err(|e| bad(format!("{e}")))?;
+        let read = self.on_system_line(system, None, |ch, seed, run| {
+            crate::adopt::world_as_read(ch, seed, &a, &of, at_s, run)
+        })?;
+        let t = things_in(&read.facts)
             .into_iter()
             .find(|t| t.id == thing)
             .ok_or_else(|| {
@@ -868,17 +879,32 @@ impl Kernel {
                     format!("{thing} is not a star or world of {system}"),
                 )
             })?;
+        let unknown = || {
+            (
+                sse_flow::Val::Text("not known".into()),
+                SourceLabel::Assumed,
+            )
+        };
         Ok(kinds
             .into_iter()
             .map(|k| {
                 if k == sse_light::blocks::MAKEUP_KIND {
-                    return (k, crate::star_light::makeup_given(&t.subject.facts));
+                    let v = crate::star_light::makeup_given(&t.subject.facts);
+                    return (k, (v, SourceLabel::Resolved));
                 }
-                let v = t.subject.num(reads_as(&k));
-                let v = v.map_or(
-                    sse_flow::Val::Text("not known".into()),
-                    sse_flow::Val::Number,
-                );
+                let fact = reads_as(&k);
+                let own = t.subject.num(fact).map(|v| {
+                    let whose = match fact.strip_prefix("parent.") {
+                        Some(_) => t.host.as_ref(),
+                        None => Some(&of),
+                    };
+                    let source = whose.map_or(SourceLabel::Derived, |w| read.source(w, bare(fact)));
+                    (v, source)
+                });
+                let v = read
+                    .lit(&k)
+                    .or(own)
+                    .map_or_else(unknown, |(v, s)| (sse_flow::Val::Number(v), s));
                 (k, v)
             })
             .collect())

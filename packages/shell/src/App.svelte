@@ -1889,7 +1889,7 @@
       s.resolvedSystem(v.system, at_s).then((r) => {
         if (g !== generation) return;
         if (!r.ok) return void (whatNote = `Could not read ${v.title} back: ${r.message}`);
-        const read0 = sceneFromResolved(r.result, v.title);
+        const read0 = sceneFromResolved(r.result, v.title, at_s);
         // The Solar System's sheet marks a few values unverified: those bodies carry the mark on the GM's view.
         const marks = v.system === SOL ? solUnverified : null;
         const read = marks?.size ? { ...read0, subjects: read0.subjects.map((x) => (marks.has(x.address) ? { ...x, stamps: [...x.stamps, "unverified"] } : x)) } : read0;

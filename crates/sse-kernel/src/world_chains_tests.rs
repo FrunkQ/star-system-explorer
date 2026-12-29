@@ -519,6 +519,17 @@ fn a_flow_runs_for_a_real_world_on_what_is_known_of_it() {
     near(&orbit, "orbit.period", 365.25 * 86400.0, 0.002);
     let star = of(&mut k, "sse.base.star-main-sequence", &sun);
     near(&star, "star.effective_temperature", 5772.0, 0.03);
+    // A moon is lit where its planet goes round the Sun, not a moon's orbit
+    // away from it, and with no air is as warm as its light alone keeps it.
+    const CLIMATE: &str = "sse.base.planet-climate";
+    let moon = named(&r, "Moon");
+    let card = |a: &str| surface(&r, a)["t_surface_now_k"].as_f64().unwrap();
+    let lit = of(&mut k, CLIMATE, &moon);
+    near(&lit, "planet.insolation", 1361.0, 0.003);
+    near(&lit, "planet.surface_temperature", card(&moon), 1e-7);
+    // One whose figure was measured runs too, near what was measured.
+    let lit = of(&mut k, CLIMATE, &earth);
+    near(&lit, "planet.surface_temperature", card(&earth), 0.02);
     let r = of(&mut k, "sse.base.ship-tank-wall", &earth);
     assert_eq!(
         r["message"], "ship.tank_pressure is not known for this world",

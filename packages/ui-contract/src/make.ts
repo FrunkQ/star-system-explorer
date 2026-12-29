@@ -261,6 +261,7 @@ function f(field: string, label: string, value: number | string, unit?: string, 
 }
 /** The kernel field a shown value is held at, and how many SI units one shown unit is. */
 const at = (field: string, per_unit = 1): SceneFact["kernel"] => ({ field, per_unit });
+const SURFACE_T = "planet.surface_temperature";
 /** Spread phases so bodies do not stack: a deterministic step of the golden angle. */
 const phase = (i: number) => (i * 137.507764) % 360;
 const sizeTag = (m_earth: number) => (m_earth < 0.5 ? "size:small" : m_earth < 10 ? "size:medium" : "size:large");
@@ -563,8 +564,9 @@ export interface SystemResolved {
  * after `adopt` (or after a look-ahead's write-back), so the chart draws the
  * kernel's facts, not the preview it was made from. Names come from the save
  * (v3.name); a grown system's bodies are "Star", "World 1" and on, by orbit.
+ * `at_s` is the date it was read at, when that is not the campaign's now.
  */
-export function sceneFromResolved(r: SystemResolved, title?: string): SystemScene {
+export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigint): SystemScene {
   const facts = r.facts;
   const val = (a: string, k: string) => facts[a]?.[k];
   const num = (a: string, k: string) => (typeof val(a, k) === "number" ? (val(a, k) as number) : undefined);
@@ -643,7 +645,17 @@ export function sceneFromResolved(r: SystemResolved, title?: string): SystemScen
         // The world's oblateness in its gravity (J2): it moves the resonances that shape its rings (VP-R3).
         const j2 = num(a, "body.j2");
         if (j2 !== undefined) out.push(f("j2", "J2", j2, undefined, srcOf(a, "body.j2"), at("body.j2")));
-        if (s) out.push(f("surface_k", "Surface", s.t_surface_now_k, "K", "derived"));
+        if (s) {
+          // Stated in the record and shown as it stands there (the clock may have drifted it a hair), or worked out: then
+          // "why?" is the climate flow's steps, which the kernel fills in from the world itself.
+          const t = s.t_surface_now_k;
+          const said = num(a, SURFACE_T);
+          const stated = at_s === undefined && evOf(a, SURFACE_T) && said !== undefined && Math.abs(said - t) <= 1e-3 * t;
+          // The value goes on whole: rounded in kelvin first, 32.6 °C would read as 32.9 °C.
+          const fact = { ...f("surface_k", "Surface", t, "K", stated ? srcOf(a, SURFACE_T) : "derived"), value: stated ? said! : t };
+          const steps = { flow: "sse.base.planet-climate", inputs: {}, world: { system, body: a }, ...(at_s === undefined ? {} : { at_s }), kind: SURFACE_T, shown: t };
+          out.push(stated ? fact : { ...fact, why: steps });
+        }
       }
       // The GM's own pictures and the one it opens on (views/pictures): carried for the card, never shown as facts.
       for (const k of PICTURE_FIELDS) {
