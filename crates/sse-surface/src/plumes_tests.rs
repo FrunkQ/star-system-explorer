@@ -32,6 +32,10 @@ fn enceladus_jets_from_its_ocean_through_the_polar_shell() {
     // Grains stand tens to a few hundred km high (Porco et al. 2006: plume
     // seen to several hundred km; grain scale heights of tens of km).
     let h = p.grain_height_m.expect("grains fall back") / 1000.0;
+    // The one flight law every vent reads.
+    let x = [p.grain_speed_m_s, e.reference_radius_m, e.gravity_m_s2];
+    let up = sse_physics::run("sse.surface.plume_flight", &x).unwrap()[0];
+    assert!((up / 1000.0 - h).abs() < 1e-6 * h, "{up} m");
     assert!((30.0..600.0).contains(&h), "{h} km");
     // Hansen et al. 2006: about 200 kg/s; within a factor of three.
     assert!(

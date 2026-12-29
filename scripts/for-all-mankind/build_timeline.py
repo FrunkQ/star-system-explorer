@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "store-packs" / "for-all-mankind"
 CRAFT = "fan.for-all-mankind-parts"
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 SHOW, OURS, REAL = "authored", "estimated", "recorded"
 SRC = {SHOW: "for-all-mankind", OURS: "estimate", REAL: "gcat"}
 
@@ -120,6 +120,20 @@ class Craft:
         o = {k: v for k, v in into.items() if k != "around"}
         return self.step(when, {"kind": "orbit", "around": into["around"], "elements": {**o, "epoch_s": at(when)}}, mark, why)
 
+    def leave_stage(self, when, up, left, stage, mark=OURS):
+        """Lifts off and leaves its lower stage standing. The whole lander's log ends here, as History of spaceflight's
+        do, and two begin: the part that flies on, which is returned, and the part that stays for good."""
+        t, was = at(when), self.pieces[-1]
+        assert was["state"]["kind"] == "landed" and t > was["from_s"], (self.id, when)
+        was["to_s"] = t
+        rest = Craft(f"{self.id[4:]}-ascent", f"{self.name}, lifted off", up, f"{self.name} from its lift-off on: what flew back up.", self.state, self.owner)
+        stays = Craft(f"{self.id[4:]}-{stage.replace(' ', '-')}", f"{self.name}, {stage}", left, f"The {stage} of {self.name}, left standing where it landed.", self.state, self.owner)
+        rest.first = stays.first = self.first
+        self.event(t, "launch", mark).event(t, "split", mark, f"it leaves its {stage} behind", into=[rest.id, stays.id], keeps_identity=False)
+        spot = was["state"]
+        stays.on(t, spot["body"], (spot["lat_deg"], spot["lon_deg"]), was["mark"], was.get("why"))
+        return rest.step(t, {"kind": "course", "course": {"kind": "planned", "course": "ascent"}}, mark, "ascent")
+
     def go(self, when, to, arrive, mark=OURS, why=None):
         """A coasting course that leaves now and gets there on the day it says. (No burn is logged: the show never
         gives one, and NAV works out what the course needs.)"""
@@ -194,7 +208,10 @@ def apollo(cid, name, launch, spot, stay_days, back, lander="design:apollo-lm", 
         lm.first = day_of(up)
         lm.dock(up + 4 * HOUR, csm, OURS, "on the way out").fly(down - 2 * HOUR, into).land(down, MOON, spot, land_mark)
         leave = min(down + stay_days * DAY, home - 3.5 * DAY)
-        lm.event(leave, "launch", OURS)
+        if lander == "design:apollo-lm":
+            lm = lm.leave_stage(leave, "design:apollo-lm-ascent", "design:apollo-lm-descent", "descent stage")
+        else:  # the larger lander flies up again whole
+            lm.event(leave, "launch", OURS)
         lm.fly(leave + 600, into).dock(leave + 4 * HOUR, csm).gone(home - 3 * DAY, "impacted", OURS, "left behind in Moon orbit, to fall")
     return csm, lm
 
@@ -223,6 +240,9 @@ def place(cid, name, drawn, body, spot, since, mark, about, state="US", owner="N
     return b.land(since, body, spot, mark, why)
 
 
+LK_STAGES = ("design:lk-ascent", "design:lk-landing-frame", "landing frame")
+
+
 def own(design):
     return f"design:{CRAFT}.{design}"
 
@@ -239,7 +259,7 @@ def schedule():
     lok.go("1969-06-28", EARTH, "1969-07-01 11:40").land("1969-07-01 12:00", EARTH, STEPPE)
     lk = Craft("first-landing-lk", "First Moon landing (LK)", "design:lk", "The one-person lander that put a Soviet cosmonaut on the Moon first, on 26 June 1969. Where it came down is ours.", **ussr)
     lk.dock("1969-06-22 18:00", lok).fly("1969-06-26 14:00", LUNAR_FLAT).land("1969-06-26 16:00", MOON, (1.7, -20.0), SHOW, "the day is the show's; the place is ours")
-    lk.event("1969-06-27 02:00", "launch", OURS)
+    lk = lk.leave_stage("1969-06-27 02:00", *LK_STAGES)
     lk.fly("1969-06-27 02:10", LUNAR_FLAT).dock("1969-06-27 08:00", lok).gone("1969-06-28", "impacted", OURS, "left in Moon orbit, to fall")
 
     apollo("apollo-11", "Apollo 11", "1969-07-16 13:32", (0.674, 23.473), 0.9, "1969-07-24 16:50", lander_name="Apollo 11 Eagle", mark=SHOW, land="1969-07-20 20:18", land_mark=SHOW, polar=False,
@@ -248,7 +268,7 @@ def schedule():
     l16.rise("1969-09-15", SOVIET_LEO, vehicle=on_a("N1"), site=BAIKONUR).go("1969-09-15 16:00", MOON, "1969-09-18 16:00").fly("1969-09-18 16:00", LUNAR_FLAT).go("1969-09-23", EARTH, "1969-09-26 11:40").land("1969-09-26 12:00", EARTH, STEPPE)
     l16k = Craft("luna-16-lk", "Luna 16 (LK)", "design:lk", "The lander of Luna 16.", **ussr)
     l16k.dock("1969-09-15 18:00", l16).fly("1969-09-20 10:00", LUNAR_FLAT).land("1969-09-20 12:00", MOON, (-6.06, -17.0), SHOW, "in Fra Mauro; the exact spot is ours")
-    l16k.event("1969-09-21 12:00", "launch", OURS)
+    l16k = l16k.leave_stage("1969-09-21 12:00", *LK_STAGES)
     l16k.fly("1969-09-21 12:10", LUNAR_FLAT).dock("1969-09-21 18:00", l16).gone("1969-09-23", "impacted", OURS, "left in Moon orbit, to fall")
     apollo("apollo-12", "Apollo 12", "1969-09-19 16:22", (-3.012, -23.422), 1.3, "1969-09-29 20:58", polar=False, mark=OURS, about="Brought forward to September 1969 by the race. Lands beside Surveyor 3, as the real one did.")
 
@@ -502,7 +522,7 @@ OPEN_END = "2013-06-01"
 
 # How big each thing is, for the catalogue: length, width in metres (ours, from the models; the real ones from theirs).
 SIZES = {
-    "design:soyuz-7k-ok": (8.1, 9.8), "design:soyuz-7k-t": (8.1, 2.7), "design:lk": (5.0, 2.9), "design:apollo-csm": (13.5, 7.7), "design:apollo-lm": (6.2, 4.3), "design:craft-d00329": (2.5, 1.2), "design:dos-station": (13.7, 17.1),
+    "design:soyuz-7k-ok": (8.1, 9.8), "design:soyuz-7k-t": (8.1, 2.7), "design:lk": (5.0, 2.9), "design:lk-ascent": (3.1, 2.2), "design:lk-landing-frame": (2.1, 2.9), "design:apollo-csm": (13.5, 7.7), "design:apollo-lm": (6.2, 4.3), "design:apollo-lm-ascent": (3.7, 4.3), "design:apollo-lm-descent": (2.6, 4.3), "design:craft-d00329": (2.5, 1.2), "design:dos-station": (13.7, 17.1),
     "design:skylab": (32.0, 34.1), "design:space-shuttle-orbiter": (38.5, 23.9), "design:buran-orbiter": (38.0, 23.9),
 }
 OWN_SIZES = {
@@ -549,7 +569,7 @@ def build():
     calendar = json.loads((ROOT / "store-packs/sol-today/pack.json").read_text(encoding="utf-8"))["provides"]["other"]["calendar"]
     pack = {
         "format": "sse.pack/2", "id": "fan.for-all-mankind", "version": VERSION, "kind": ["universe"],
-        "requires": [{"id": r, "range": "^0.1"} for r in ("sse.base-sol", "sse.spaceflight-parts", "sse.starship-parts", CRAFT)], "suggests": [{"id": "sse.space-centres", "range": "^0.1"}], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
+        "requires": [{"id": r, "range": "^0.1.3" if r == "sse.spaceflight-parts" else "^0.1"} for r in ("sse.base-sol", "sse.spaceflight-parts", "sse.starship-parts", CRAFT)], "suggests": [{"id": "sse.space-centres", "range": "^0.1"}], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
         "provides": {"other": {
             "about": {"label": "For All Mankind", "title": "For All Mankind", "fictional": True,
                       "text": "An unofficial fan pack: the space race that never stopped, on the real Solar System. Set the clock anywhere from 1969 to 2012 and find the ships, stations and bases of the show where they were on that day, as they stood on that day. "

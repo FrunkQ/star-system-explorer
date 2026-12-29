@@ -23,7 +23,8 @@ Owner thread: "Move hard-coded physics into editable blocks" (Opus, from 15 Dec 
 | RB6b, RB6c | Slow orbit changes (`secular.rs`, 7 formula and 7 code blocks), and formation as a declared chain of 12 code blocks, `sse.base.system-formation` | built (`packages/RB6b-formation-chain.md`): Rust laws 866 to 848, no answer moved |
 | RB6d | Laws formation has twice (white dwarf radius, contraction time, Hill radii, speeds) and the size law's sign | after a choice; moves worlds |
 | RB6w | The weather engine: 35 formula blocks, six locked code blocks, no unmarked law left of 106 | merged PR 1390 (`packages/RB6w-weather-laws.md`), no answer moved |
-| RB6 surface | The surface engine: 73 formula blocks and 7 locked code blocks, copied exactly; its row in the engines table | built (`packages/RB6-surface-laws.md`); one law left in Rust, and four laws that exist twice wait for a core golden turn |
+| RB6 surface | The surface engine: 73 formula blocks and 7 locked code blocks, copied exactly; its row in the engines table | built (`packages/RB6-surface-laws.md`) |
+| RB6 surface, second part | Four laws that existed twice are one each, and bare ground's day is one block for bases, "Outside" and the ground (71 formula blocks); moves worlds | built 28 Dec 2026 (`packages/RB6-surface-laws.md`); no surface law left in Rust |
 | RB6+ | The big engines, in the order below, then TypeScript laws onto baked tables | formation started 26 Dec (thread "Move formation physics into blocks") |
 
 ## The order for the laws that are left (Alex, 26 Dec 2026, "yes to all")

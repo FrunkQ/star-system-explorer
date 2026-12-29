@@ -1,0 +1,34 @@
+{
+ "construct": "starship-flight-12-rocket",
+ "name": "Starship V3 for Flight 12",
+ "about": "Ship 39 on Booster 19, standing on Pad 2 at Starbase before Flight 12. From launch each has its own log.",
+ "pieces": [
+  {
+   "from_s": 832588269,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 25.9971,
+    "lon_deg": -97.1581
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "stacked a day or so before launch; the hour is not given",
+   "to_s": 832761089
+  },
+  {
+   "from_s": 832761089,
+   "state": {
+    "kind": "docked",
+    "to": "starship-flight-12"
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "flying: its ship and its booster have their own logs"
+  }
+ ],
+ "events": [],
+ "gcat": "starship-flight-12-rocket"
+}

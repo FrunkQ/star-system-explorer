@@ -11,7 +11,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { Overlays } from "../../../chart-grammar/src/index.ts";
-  import { MINIMISE_WORDS, VOYAGE_CONTROLS, DEFAULT_VIEW, overlaysFor, overlaySpecsOf, viewOptions, VOYAGE_SHIPS, shipChoices, shipToSend, agesWords, systemShort, voyageFrame, daySpanWords, powerWords, nowhereWords, withPartyChoice, partyShipNow, systemOfPlace, tanksWords, fuelGauges, PARTY_CHOICE, campaignSecond, flightClock, flightNow, stageWords, flyParty as flyThrough, partyFlying, cancelFlying, riskWord, sayNumber, speedWords, constant, voyageLegs, type Flight, type FlightNowRead, type FuelShip, type NavShip, type Json, type Minimise, type StarCell, type SystemScene, type ViewContext, type VoyagePlan } from "../../../ui-contract/src/index.ts";
+  import { MINIMISE_WORDS, VOYAGE_CONTROLS, DEFAULT_VIEW, overlaysFor, overlaySpecsOf, viewOptions, VOYAGE_SHIPS, shipChoices, shipToSend, agesWords, systemShort, voyageFrame, daySpanWords, powerWords, nowhereWords, withPartyChoice, partyShipNow, systemOfPlace, tanksWords, fuelGauges, PARTY_CHOICE, campaignSecond, flightClock, flightNow, stageWords, flyParty as flyThrough, partyFlying, cancelFlying, riskWord, sayNumber, speedWords, constant, voyageLegs, type Flight, type FlightNowRead, type FuelShip, type NavShip, type OwnSystem, type Json, type Minimise, type StarCell, type SystemScene, type ViewContext, type VoyagePlan } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   // The party's ship (landing run-through): picked first when the campaign has one; it flies from the system it is in.
@@ -109,6 +109,12 @@
   let gambles = $state(first.gambles);
   let mode = $state<"explore" | "to">("explore");
   let cell = $state<StarCell | null>(null);
+  /** The campaign's own systems among the stars, wherever they are: always on the map, and offered by name. */
+  let own = $state.raw<OwnSystem[]>([]);
+  const ownAt = (a: string) => {
+    const o = own.find((x) => x.system === a);
+    return o ? { address: o.system, xyz_pc: o.xyz_pc } : undefined;
+  };
   let home = $state<string>("");
   let from = $state<string>("");
   let to = $state<string>("");
@@ -121,12 +127,14 @@
 
   // The home cell: the one at the Sun's distance from the galaxy's centre.
   const session = untrack(() => ctx.session);
-  session.starCell({}).then(async (now) => {
+  session.starCell({ own: true }).then(async (now) => {
     if (!now.ok) return void (failed = now.message);
     // The cell as drawn at its frame's start (the positions plan_voyage uses).
     const r = await session.starCell({ cell: now.cell.cell, t_myr: now.cell.frame_start_myr });
     if (!r.ok) return void (failed = r.message);
     cell = r.cell;
+    // Offered together with the start below: a choice made before it was set would be undone by it.
+    own = now.cell.own ?? [];
     // Start from the system nearest the cell's middle, and say it has fuel (a home port).
     const mid = r.cell.systems.reduce<[number, number, number]>((a, s) => [a[0] + s.xyz_pc[0] / r.cell.systems.length, a[1] + s.xyz_pc[1] / r.cell.systems.length, a[2] + s.xyz_pc[2] / r.cell.systems.length], [0, 0, 0]);
     const d = (p: readonly number[]) => Math.hypot(p[0]! - mid[0], p[1]! - mid[1], p[2]! - mid[2]);
@@ -137,7 +145,7 @@
     if (!start) return void (failed = "this cell holds no stars");
     // The party's ship starts where it is, when that is a star of this cell.
     const at = untrack(() => (ctx.workspace.party ? systemOfPlace(ctx.workspace.party.at) : null));
-    const partyStar = at ? r.cell.systems.find((s) => s.address === at) : undefined;
+    const partyStar = at ? (r.cell.systems.find((s) => s.address === at) ?? ownAt(at)) : undefined;
     home = from = (partyStar ?? start).address;
     if (partyStar) return void ((visited = [partyStar.address]), (knownFuel = { [partyStar.address]: ["port"] }));
     visited = [start.address];
@@ -172,6 +180,11 @@
     // and fuel buttons went with it (the sector e2e on a slow runner, 6 Dec 2026: the button was detached mid-click).
     const kept = picked && !out.has(picked) ? cell?.systems.find((s) => s.address === picked) : undefined;
     if (kept) out.set(kept.address, { address: kept.address, xyz_pc: kept.xyz_pc, fuel: knownFuel[kept.address] ?? [] });
+    // The campaign's own, once each: the drawn star one stands for is that system.
+    for (const o of own) {
+      if (o.star && o.star !== o.system) out.delete(o.star);
+      if (!out.has(o.system)) out.set(o.system, { address: o.system, xyz_pc: o.xyz_pc, fuel: knownFuel[o.system] ?? [] });
+    }
     return [...out.values()];
   });
   const W = 560;
@@ -195,6 +208,18 @@
   function pick(a: string) {
     picked = a;
     if (mode === "to" && (drift || a !== from)) to = a;
+  }
+  /** Start from one of the campaign's own systems. */
+  function setFrom(a: string) {
+    home = from = a;
+    visited = [a];
+    knownFuel = { ...knownFuel, [a]: ["port"] };
+    if (to === a) to = "";
+  }
+  function goTo(a: string) {
+    if (!a) return;
+    mode = "to";
+    picked = to = a;
   }
   // Flying the party's ship (FL1): the voyage's legs go through the one commit door (`flyParty`, kernel
   // `commit_flight`), with what each leg leaves in the tanks. Nothing moves at the press: the clock carries the ship
@@ -241,7 +266,7 @@
     visited = [home];
     to = "";
   }
-  const name = (a: string) => (a ? systemShort(a) : "Its drift");
+  const name = (a: string) => (a ? (own.find((o) => o.system === a)?.name ?? systemShort(a)) : "Its drift");
 
   // Pack overlays in the galactic plane (overlay.ts): a stacked pack's grid, placed where the GM put it, under the HUD.
   const packs = $derived.by(() => {
@@ -272,6 +297,20 @@
       <button type="button" data-mode="explore" aria-pressed={mode === "explore"} onclick={() => (mode = "explore")}>Nearest unvisited</button>
       <button type="button" data-mode="to" aria-pressed={mode === "to"} onclick={() => (mode = "to")}>To a star</button>
     </span>
+    {#if own.length}
+      <label class="lbl">From
+        <select data-from-own value={own.some((o) => o.system === from) ? from : ""} disabled={flyingParty} onchange={(e) => e.currentTarget.value && setFrom(e.currentTarget.value)}>
+          {#if !own.some((o) => o.system === from)}<option value="">{from ? name(from) : "Finding stars…"}</option>{/if}
+          {#each own as o (o.system)}<option value={o.system}>{name(o.system)}</option>{/each}
+        </select>
+      </label>
+      <label class="lbl">To
+        <select data-to-own value={mode === "to" && own.some((o) => o.system === to) ? to : ""} onchange={(e) => goTo(e.currentTarget.value)}>
+          <option value="">{mode === "to" && to ? name(to) : "Pick on the map"}</option>
+          {#each own.filter((o) => drift || o.system !== from) as o (o.system)}<option value={o.system}>{name(o.system)}</option>{/each}
+        </select>
+      </label>
+    {/if}
     <label class="lbl">Keep smallest
       <select data-minimise bind:value={minimise}>
         {#each MINIMISE_WORDS as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
@@ -301,6 +340,7 @@
           {#if s.fuel.length}<circle class="fuel" cx={p.x} cy={p.y} r="6" />{/if}
           <circle class="dot" cx={p.x} cy={p.y} r={s.address === from || (v && s.address === v.to) ? 4 : 2.4} />
           <circle class="hit" role="button" tabindex="-1" aria-label={name(s.address)} data-star={s.address} cx={p.x} cy={p.y} r="8" onclick={() => pick(s.address)} onkeydown={(e) => e.key === "Enter" && pick(s.address)} />
+          {#if own.some((o) => o.system === s.address)}<text class="own" data-own={s.address} x={p.x + 7} y={p.y + 4}>{name(s.address)}</text>{/if}
         </g>
       {/each}
       {#if there?.at_pc}
@@ -529,6 +569,11 @@
   .ship text {
     fill: var(--sse-ink);
     font-size: 11px;
+  }
+  .star .own {
+    fill: var(--sse-ink);
+    font-size: 11px;
+    pointer-events: none;
   }
   .star .dot {
     fill: var(--sse-ink-muted);

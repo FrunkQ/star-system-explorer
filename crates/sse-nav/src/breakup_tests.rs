@@ -94,6 +94,48 @@ fn a_ship_is_built_for_its_own_engines() {
 }
 
 #[test]
+fn a_ship_is_built_for_the_ride_up() {
+    let _g = base_in_force();
+    // No engines and no pressure to speak of: only the ride up is left to size its joints.
+    let mut s = ship("hydrogen", 40.0);
+    for b in &mut s.bodies {
+        (b.thrust_n, b.pressure_pa) = (0.0, 0.0);
+    }
+    let l = s.limits(&rules(), None);
+    let ride = rules().ride_up_g * crate::G0;
+    assert!((l.rated_m_s2.unwrap() - ride).abs() < 1e-9, "{l:?}");
+    let (dry, by) = s.rated_dry(&rules()).unwrap();
+    assert!(dry >= ride - 1e-9);
+    assert_eq!(by, BuiltFor::RideUp);
+}
+
+#[test]
+fn an_outside_push_does_not_go_through_the_engine_mount() {
+    let _g = base_in_force();
+    // A light engine that pushes a heavy ship gently, at the end of it.
+    let mut s = ship("hydrogen-oxygen", 40.0);
+    s.bodies[0].thrust_n = 1.0e3;
+    let own = s.limits(&rules(), None);
+    let pushed = s.limits(&rules(), Some(1.0));
+    let load = |l: &Limits| l.joints.iter().find(|j| j.key == "tank").unwrap().load_n;
+    // Her own engine pushes the other 56 t through its mount; a push of 1 m/s² only hangs its own 4 t on it.
+    assert!((load(&own) - 56_000.0 * 1.0e3 / 60_000.0).abs() < 1e-6);
+    assert!((load(&pushed) - 4_000.0).abs() < 1e-6);
+    // However gentle its engine, it is no weaker than the ride up asks.
+    let ride = rules().ride_up_g * crate::G0;
+    assert!(own.rated_m_s2.unwrap() >= ride - 1e-9, "{own:?}");
+}
+
+#[test]
+fn a_harder_push_breaks_every_joint_past_its_limit() {
+    let _g = base_in_force();
+    let s = ship("hydrogen", 40.0);
+    let b = s.collapse(&rules(), Some(1.0e6), &odd);
+    adds_up(&s, &b);
+    assert_eq!(b.pieces.len(), s.bodies.len());
+}
+
+#[test]
 fn pressure_outside_is_carried_too() {
     let _g = base_in_force();
     let mut s = ship("hydrogen-oxygen", 40.0);
@@ -165,7 +207,8 @@ fn antimatter_leaves_nothing_solid() {
 fn a_hull_gives_way_at_its_weakest_joint_first() {
     let _g = base_in_force();
     let s = ship("hydrogen", 40.0);
-    let first = s.limits(&rules(), None).joints[0].key.clone();
+    let breaks = s.limits(&rules(), None).breaks_m_s2;
+    let first = s.limits(&rules(), breaks).joints[0].key.clone();
     let b = s.collapse(&rules(), None, &odd);
     adds_up(&s, &b);
     assert_eq!(b.steps[0].key, first);

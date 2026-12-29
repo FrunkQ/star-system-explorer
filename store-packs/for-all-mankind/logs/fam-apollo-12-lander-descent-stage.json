@@ -1,0 +1,21 @@
+{
+ "construct": "fam-apollo-12-lander-descent-stage",
+ "name": "Apollo 12 lander, descent stage",
+ "about": "The descent stage of Apollo 12 lander, left standing where it landed.",
+ "gcat": "FAM-apollo-12-lander-descent-stage",
+ "pieces": [
+  {
+   "from_s": -955196760,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": -3.012,
+    "lon_deg": -23.422
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": []
+}

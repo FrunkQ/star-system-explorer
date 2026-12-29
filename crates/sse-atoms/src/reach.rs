@@ -115,7 +115,6 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.orbit.mean_motion", Reach::Follows(&["G"])),
     ("sse.surface.air_column", Reach::Follows(&[])),
     ("sse.surface.air_memory", Reach::Follows(&[])),
-    ("sse.surface.airless_day_swing", Reach::Follows(&["sigma_SB"])),
     ("sse.surface.haze_yield", Reach::Follows(&[])),
     ("sse.surface.outweighs", Reach::Follows(&[])),
     ("sse.surface.polar_heat", Reach::Follows(&[])),
@@ -129,7 +128,6 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.surface.vapour_rate", Reach::Follows(&[])),
     ("sse.surface.vent_gas_speed", Reach::Follows(&[])),
     // RB6 surface: stains, cores, plumes, air and ground temperatures, seas.
-    ("sse.weather.sketch_bands", Reach::Follows(&[])),
     // RB6 surface: rivers.
     ("sse.surface.bankfull_channel", Reach::Follows(&[])),
     ("sse.surface.bed_drag", Reach::Follows(&[])),
@@ -407,6 +405,15 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.atmosphere.energy_limited_loss", Reach::Follows(&["G"])),
     ("sse.atmosphere.light_driven_loss", Reach::Follows(&[])),
     ("sse.atmosphere.wind_stripped", Reach::Follows(&[])),
+    // Air that ages (AG1, AG2): closed forms.
+    ("sse.atmosphere.hydrogen_wind", Reach::Follows(&[])),
+    ("sse.climate.gas_infrared_depth", Reach::Follows(&[])),
+    ("sse.climate.clear_level", Reach::Follows(&["R_gas"])),
+    ("sse.climate.held_heat_depth", Reach::Follows(&[])),
+    ("sse.gas.black_body_glow", Reach::Follows(&["h", "c", "k_B"])),
+    ("sse.atmosphere.captured_gas", Reach::Follows(&[])),
+    ("sse.climate.wet_air_ceiling", Reach::Follows(&[])),
+    ("sse.climate.vapour_column", Reach::Follows(&[])),
     // Flight (TV7): closed forms.
     ("sse.flight.braking_distance", Reach::Follows(&[])),
     ("sse.flight.braking_in_air", Reach::Follows(&[])),
@@ -434,6 +441,19 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.launch.steer_to_orbit", Reach::Follows(&[])),
     ("sse.launch.orbit_reached", Reach::Follows(&[])),
     ("sse.launch.jet_width", Reach::Follows(&[])),
+    // What a landing ship does to open ground (LB1): closed forms, run moment by moment.
+    ("sse.blast.ground_strength", Reach::Follows(&[])),
+    ("sse.blast.jet_on_ground", Reach::Follows(&[])),
+    ("sse.blast.gas_outward", Reach::Follows(&[])),
+    ("sse.blast.thin_gas_wear", Reach::Follows(&[])),
+    ("sse.blast.wind_wear", Reach::Follows(&[])),
+    ("sse.blast.pit_growth", Reach::Follows(&[])),
+    ("sse.blast.stone_moved", Reach::Follows(&[])),
+    ("sse.blast.foot_sinks", Reach::Follows(&[])),
+    ("sse.drive.wheel_sinkage", Reach::Follows(&[])),
+    ("sse.drive.wheel_grip", Reach::Follows(&[])),
+    ("sse.drive.slope_and_turn", Reach::Follows(&[])),
+    ("sse.drive.top_speed", Reach::Follows(&[])),
 ];
 
 /// The cosmos chain's stages (DM1, galaxy histories design section 3.3).

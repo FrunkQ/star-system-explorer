@@ -13,6 +13,7 @@
   import { IN_SYSTEM_SHIPS, labelLanes, placeHash, voyageStart, withPartyChoice, partyShipNow, fuelGauges, type FuelShip, type FuelTank, type NavShip, shipChoices, shipToSend, MINIMISE_WORDS, navFromScene, orbitAxis, viewOptions, DEFAULT_VIEW, VOYAGE_CONTROLS, powerWords, nowhereWords, type Json, type Minimise, type ShipAtWorldAsk, type SystemScene, type SystemVoyagePlan, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { legOfCourse, poisFromPlaces, type PointOfInterest, mayFly, moveState, riskWord, type Course, type CourseRow, type FlightAim, type FlightDials, type FlightNowRead, type PlaceRow, type RouteAsk, type RoutePlan } from "../../../ui-contract/src/index.ts";
   import AtWorld from "./AtWorld.svelte";
+  import HopPanel from "./HopPanel.svelte";
   import FlightComputer from "./FlightComputer.svelte";
   import PlaceChooser from "./PlaceChooser.svelte";
 
@@ -638,7 +639,7 @@
     {#if flight && fnow && live}
       <!-- The flight under way (TV10): the clock carries the ship; changes by stage, Cancel with what it does now. -->
       <section class="flight" data-flight={flight.id} aria-label="The flight under way">
-        <h3>{party?.name}: {nameOf(flight.from)} to {flight.stops.map(nameOf).join(", then ")}</h3>
+        <h3>{party?.name}: {flight.course === "hop" ? `hopping on ${nameOf(flight.from)}` : `${nameOf(flight.from)} to ${flight.stops.map(nameOf).join(", then ")}`}</h3>
         <p data-flight-words>{stageWords(flight, fnow, nowS, nameOf)}</p>
         <ol class="strip" aria-label="The flight along time">
           {#each flight.legs as l, i (i)}
@@ -679,6 +680,9 @@
     {#if landHref && arrived === from && !live}<p data-arrived>{party?.name} is at {arrivedName}. <a href={landHref} data-land-here>Land here</a></p>{/if}
     {#if logged && (arrived === from || live)}<p class="muted" data-logged>{logged}</p>{/if}
     {#if drawn && arrived === from && !live}<p class="muted" data-drawn>{drawn}</p>{/if}
+    {#if gm && !live && party && flyingParty && ctx.session.planHop}
+      <HopPanel {ctx} {scene} {party} {where} {nowS} gauges={tanksShip ? fuelGauges(tanksShip, () => undefined) : []} onflown={(f, n, notes) => ((logged = loggedWords(n, notes)), ctx.workspace.setParty?.(partyFlying(plain<PartyShip>(party), f, nowS) as typeof party), void readTanks())} />
+    {/if}
     {#if !live && computerOn}
       <!-- The place picker and the flight computer (TV20, TV15): a place at the world, then a course to it. -->
       {#if flyNote}<p class="warn" data-fly-note>{flyNote}</p>{/if}

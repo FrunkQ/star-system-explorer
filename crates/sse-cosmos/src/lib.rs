@@ -31,6 +31,9 @@ pub mod near;
 pub mod nucleus;
 pub mod origin;
 pub mod pairs;
+mod passing;
+#[cfg(test)]
+mod passing_tests;
 pub mod patch;
 pub mod remains;
 pub mod rings;

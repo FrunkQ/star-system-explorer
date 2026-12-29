@@ -504,10 +504,13 @@ pub struct CraterField {
     epoch: f64,
     atm_cut_km: f64,
     /// (from, to, regime, heat flow start, end): the timeline in Myr.
-    spans: Vec<(f64, f64, String, f64, f64)>,
+    spans: Vec<crate::laws::Span>,
     /// The renewals expected in each step of each span, whole: every crater
     /// older than a span lives through the same ones.
     span_renewals: Vec<Vec<f64>>,
+    /// Craters at least 1 km across dug on each km² each second now, asked
+    /// once for the creep every crater wears by.
+    making_now: f64,
     wet: (f64, f64),
     pressure_bar: f64,
     creep: crate::creep::CreepRates,
@@ -518,6 +521,17 @@ pub struct CraterField {
     /// another length is ignored and every plain asked in full.
     plains_cut: Vec<f64>,
     laws: CraterLaws,
+    /// The parts of a count of 1 km craters up to now that no start date changes, worked out once.
+    to_now: ToNow,
+}
+
+/// Craters of one size since any date, up to the survey's own: what is the same for every date.
+#[derive(Clone, Debug, Default)]
+struct ToNow {
+    here: f64,
+    burst: f64,
+    moon: f64,
+    spikes: Vec<f64>,
 }
 
 fn one_vent() -> u32 {
@@ -599,6 +613,59 @@ impl CraterLaws {
     }
 }
 
+/// Where a rising `f` passes `goal` between 0 (below it) and `span` (`most`, above it): the last of 50 halvings' lower
+/// end, bit for bit, for about half the asking. Chandrupatla's search (a curve through three points where it is
+/// safe, else a halving) first closes in on the crossing; the halvings are then played again, and only those near it
+/// ask `f`. Nearer than `near` to a place already asked, rounding could order two answers wrongly, so those are asked.
+// plumbing: a root search.
+pub(crate) fn halved_to(span: f64, most: f64, goal: f64, near: f64, f: impl Fn(f64) -> f64) -> f64 {
+    // The newest place asked, and the nearest one on the other side of the crossing.
+    let (mut x1, mut f1, mut x2, mut f2) = (span, most - goal, 0.0, f(0.0) - goal);
+    let mut t = 0.5;
+    for _ in 0..40 {
+        if (x2 - x1).abs() <= 2.0 * near {
+            break;
+        }
+        let x = x1 + t * (x2 - x1);
+        let y = f(x) - goal;
+        let (x3, f3);
+        if (y > 0.0) == (f1 > 0.0) {
+            (x3, f3) = (x1, f1);
+        } else {
+            (x3, f3) = (x2, f2);
+            (x2, f2) = (x1, f1);
+        }
+        (x1, f1) = (x, y);
+        let least = near / (x2 - x1).abs();
+        let (at, up) = ((x1 - x2) / (x3 - x2), (f1 - f2) / (f3 - f2));
+        t = if up * up < at && (1.0 - up) * (1.0 - up) < 1.0 - at {
+            f1 / (f2 - f1) * f3 / (f2 - f3)
+                + (x3 - x1) / (x2 - x1) * f1 / (f3 - f1) * f2 / (f3 - f2)
+        } else {
+            0.5
+        };
+        t = t.max(least).min(1.0 - least);
+    }
+    let (a, b) = (x1.min(x2), x1.max(x2));
+    let (mut lo, mut hi) = (0.0, span);
+    for _ in 0..50 {
+        let mid = 0.5 * (lo + hi);
+        let above = if mid >= b + near {
+            true
+        } else if mid <= a - near {
+            false
+        } else {
+            f(mid) > goal
+        };
+        if above {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    lo
+}
+
 impl CraterField {
     fn regime_at(&self, t: f64) -> &str {
         self.spans
@@ -610,11 +677,41 @@ impl CraterField {
     }
 
     fn heat_at(&self, t: f64) -> f64 {
-        match self.spans.iter().find(|x| t >= x.0 && t <= x.1) {
-            Some(x) if x.1 > x.0 => x.3 + (x.4 - x.3) * (t - x.0) / (x.1 - x.0),
-            Some(x) => x.3,
-            None => 0.0,
+        crate::laws::heat_at(&self.laws.heat, &self.spans, t)
+    }
+
+    /// How far slopes have crept since a date, K t in m²: the creep diffusivity for ground wet `wet_share` of that time,
+    /// with the dry part following the impacts that do the stirring. Its rate is today's on the Moon, and most of an old
+    /// crater's life was spent under a far heavier rain (four billion years ago, hundreds of times today's), so it
+    /// counts the impacts since then over the present rate, not the years (`sse.crater.creep_done`, fudge L7-stirring).
+    fn crept_m2(&self, wet_share: f64) -> impl Fn(f64) -> f64 + '_ {
+        let mut unstirred = self.creep.clone();
+        unstirred.dry_m2_s = 0.0;
+        let steady = crate::creep::diffusivity(&unstirred, wet_share, self.pressure_bar * 1.0e5);
+        let to_now = &self.to_now;
+        let now = self.making_now;
+        move |t| {
+            // `n_prod(1.0, t, self.epoch)`, bit for bit, asking only what `t` changes.
+            let bg = self.flux * (to_now.moon - self.laws.moon_count(t)) * to_now.here;
+            let sp: f64 = self
+                .spikes
+                .iter()
+                .zip(&to_now.spikes)
+                .map(|(x, end)| end - x.0.ask(&[t]))
+                .sum();
+            let since = bg + sp * to_now.burst;
+            let age_s = (self.epoch - t) * crate::creep::MYR_S;
+            self.laws
+                .creep_done([self.creep.dry_m2_s, steady, since, now, age_s])
         }
+    }
+
+    /// Where a crater's date falls among craters `d_km` across: of those that ground open since the world formed keeps,
+    /// the share made after it (0 for the newest, 1 for the oldest).
+    pub fn newer_share(&self, c: &Crater, d_km: f64) -> f64 {
+        let made_since = |t: f64| 1.0 - self.erasure_survival(d_km, t, self.epoch);
+        let formed = self.epoch - self.age_s(c) / crate::creep::MYR_S;
+        made_since(formed) / made_since(self.t_from).max(1e-300)
     }
 
     /// Craters at least `d_km` across formed between t0 and t1, per km².
@@ -669,15 +766,18 @@ impl CraterField {
     /// (Gault 1970's equilibrium), else the production's small-crater slope.
     pub fn small_craters(&self, d_km: f64, age_myr: f64, wet_share: f64) -> (f64, f64) {
         let d = d_km.max(self.atm_cut_km).max(1e-6);
-        let k = crate::creep::diffusivity(&self.creep, wet_share, self.pressure_bar * 1.0e5)
-            * crate::creep::MYR_S;
         let dm = d * 1000.0;
-        let life = if k > 0.0 {
-            self.laws.fading_time(&self.s, dm, k)
-        } else {
-            f64::INFINITY
-        };
-        let span = age_myr.max(0.0).min(life).min(self.epoch - self.t_from);
+        // How much creep wears a crater this size to a ghost, and how far back that is:
+        // the time it lasts under one square metre of creep a million years.
+        let ghost_m2 = self.laws.fading_time(&self.s, dm, 1.0);
+        let mut span = age_myr.max(0.0).min(self.epoch - self.t_from);
+        let crept = self.crept_m2(wet_share);
+        let most = crept(self.epoch - span);
+        if most > ghost_m2 {
+            span = halved_to(span, most, ghost_m2, 1e-10 * self.epoch, |x| {
+                crept(self.epoch - x)
+            });
+        }
         let n = self.n_prod(d, self.epoch - span, self.epoch).max(0.0);
         let c = self.laws.saturation(&self.s, n, d);
         let slope = if c.fill >= 1.0 {
@@ -763,9 +863,8 @@ impl CraterField {
         }
         let steps = m::ceil((b - a) / 25.0).max(1.0) as u32;
         let dt = (b - a) / steps as f64;
-        let q: Vec<f64> = (0..steps)
-            .map(|k| self.heat_at(a + (k as f64 + 0.5) * dt))
-            .collect();
+        let mids: Vec<f64> = (0..steps).map(|k| a + (k as f64 + 0.5) * dt).collect();
+        let q = crate::laws::heat_through(&self.laws.heat, x, &mids);
         self.laws.renewals(&self.s, r, dt, &q)
     }
 
@@ -812,9 +911,7 @@ impl CraterField {
         // K t over the crater's life, m²: the creep diffusivity with the
         // share of that life the ground was wet.
         let wet_share = if age > 0.0 { wet / age } else { 0.0 };
-        let k = crate::creep::diffusivity(&self.creep, wet_share, self.pressure_bar * 1.0e5)
-            * age
-            * crate::creep::MYR_S;
+        let k = self.crept_m2(wet_share)(t);
         let dm = d_km * 1000.0;
         let (fresh, f) = self.laws.fading(&self.s, k, dm);
         let ghost = fresh < self.s.ghost_fraction;
@@ -1026,6 +1123,11 @@ impl CraterField {
         self.n_prod(d_km, t0_myr, t1_myr)
     }
 
+    /// How long before the survey's date a date on the world's own clock (Myr since it formed) was, s.
+    pub fn since_s(&self, t: f64) -> f64 {
+        (self.epoch - t).max(0.0) * crate::creep::MYR_S
+    }
+
     /// How long before the survey's date a crater was made, s.
     pub fn age_s(&self, c: &Crater) -> f64 {
         (self.epoch - c.formed_myr).max(0.0) * crate::creep::MYR_S
@@ -1100,7 +1202,7 @@ pub fn impacts(
     let g = env.gravity_m_s2.max(1e-6);
     let end = env.timeline.last().map(|x| x.to_gyr).unwrap_or(0.0);
     let epoch = epoch_gyr.clamp(0.0, end) * 1000.0;
-    let spans: Vec<(f64, f64, String, f64, f64)> = env
+    let spans: Vec<crate::laws::Span> = env
         .timeline
         .iter()
         .map(|x| {
@@ -1179,6 +1281,7 @@ pub fn impacts(
         atm_cut_km,
         spans,
         span_renewals: vec![],
+        making_now: 0.0,
         wet: (
             inputs.water.wet_from_gyr * 1000.0,
             inputs.water.wet_until_gyr * 1000.0,
@@ -1189,6 +1292,18 @@ pub fn impacts(
         plains: vec![],
         plains_cut: vec![],
         laws: CraterLaws::take(is),
+        to_now: Default::default(),
+    };
+    field.making_now = field.made_now_km2_s(1.0);
+    field.to_now = ToNow {
+        here: field.laws.size_law(field.gscale),
+        burst: field.laws.size_law(1.0),
+        moon: field.laws.moon_count(field.epoch),
+        spikes: field
+            .spikes
+            .iter()
+            .map(|x| x.0.ask(&[field.epoch]))
+            .collect(),
     };
     field.span_renewals = (0..field.spans.len())
         .map(|i| field.renewals_in(i, f64::NEG_INFINITY))

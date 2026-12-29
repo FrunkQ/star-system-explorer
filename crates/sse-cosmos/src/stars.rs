@@ -184,6 +184,22 @@ pub struct Orbit {
 }
 
 impl Orbit {
+    /// A path from its lengths (guide, sway, bob), its phases and its rates
+    /// (round, in and out, up and down), as they are at `t`.
+    pub(crate) fn of_parts(t: f64, long: [f64; 3], phase: [f64; 2], rate: [f64; 3]) -> Orbit {
+        Orbit {
+            r_guide_pc: long[0],
+            amp_r_pc: long[1],
+            amp_z_pc: long[2],
+            phase_r: phase[0],
+            phase_z: phase[1],
+            phi0: 0.0,
+            t0_myr: t,
+            omega: rate[0],
+            kappa: rate[1],
+            nu: rate[2],
+        }
+    }
     /// Galactocentric (R pc, phi rad, z pc) at universe time t (Myr).
     pub fn at(&self, t_myr: f64) -> (f64, f64, f64) {
         let dt = t_myr - self.t0_myr;
@@ -194,8 +210,8 @@ impl Orbit {
         let z = self.amp_z_pc * m::cos(self.nu * dt + self.phase_z);
         (r, phi, z)
     }
-    pub fn xyz(&self, t_myr: f64) -> [f64; 3] {
-        let (r, phi, z) = self.at(t_myr);
+    pub fn xyz(&self, t: f64) -> [f64; 3] {
+        let (r, phi, z) = self.at(t);
         [r * m::cos(phi), r * m::sin(phi), z]
     }
     /// Galactocentric Cartesian velocity (pc per Myr) at universe time t
@@ -621,9 +637,9 @@ impl<'a> Stars<'a> {
     }
     /// When the frame in force began, and how long ago that was.
     // plumbing: a date to the start of its step.
-    pub(crate) fn laid(&self, t_myr: f64) -> (f64, f64) {
-        let start = self.frame_of(t_myr) as f64 * self.params.frame_myr;
-        (start, t_myr - start)
+    pub(crate) fn laid(&self, t: f64) -> (f64, f64) {
+        let start = self.frame_of(t) as f64 * self.params.frame_myr;
+        (start, t - start)
     }
     pub(crate) fn cell_address(&self, cell: [i64; 3]) -> Result<Address, String> {
         self.galaxy

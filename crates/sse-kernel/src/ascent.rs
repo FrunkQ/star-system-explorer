@@ -31,6 +31,28 @@ fn first(id: &str, x: &[f64]) -> f64 {
     sse_physics::run(id, x).map_or(f64::NAN, |v| v[0])
 }
 
+/// A world's air by height, as a flight up or across reads it: nothing where it has none.
+pub(crate) fn air_over<'a>(
+    air: &'a sse_surface::cover::Air,
+    cover: &'a sse_surface::cover::CoverSettings,
+    g: f64,
+) -> impl Fn(f64) -> AirAt + 'a {
+    let molar = air.molar_kg.max(1e-4);
+    move |z: f64| -> AirAt {
+        if air.pressure_bar <= 0.0 {
+            return AirAt::default();
+        }
+        let (t, p_bar) = air.profile(cover, g, z);
+        let (t, p) = (t.max(1.0), p_bar * 1.0e5);
+        AirAt {
+            density_kg_m3: first("sse.air.ideal_gas_density", &[p, molar, t]),
+            sound_m_s: sse_physics::run("sse.launch.sound_speed", &[t, molar, air.cp_j_kg_k])
+                .map_or(f64::NAN, |v| v[0]),
+            pressure_pa: p,
+        }
+    }
+}
+
 pub(crate) fn plan_ascent(a: Ask) -> Result<serde_json::Value, Response> {
     let nav = sse_nav::settings();
     let rocket: Rocket = match a.rocket {
@@ -78,23 +100,7 @@ pub(crate) fn plan_ascent(a: Ask) -> Result<serde_json::Value, Response> {
         ground.height_m
     };
     let g = sv.envelope.gravity_m_s2;
-    let air = &layers.air;
-    let cover = &sv.settings.cover;
-    let molar = air.molar_kg.max(1e-4);
-    let has_air = air.pressure_bar > 0.0;
-    let air_fn = |z: f64| -> AirAt {
-        if !has_air {
-            return AirAt::default();
-        }
-        let (t, p_bar) = air.profile(cover, g, z);
-        let (t, p) = (t.max(1.0), p_bar * 1.0e5);
-        AirAt {
-            density_kg_m3: first("sse.air.ideal_gas_density", &[p, molar, t]),
-            sound_m_s: sse_physics::run("sse.launch.sound_speed", &[t, molar, air.cp_j_kg_k])
-                .map_or(f64::NAN, |v| v[0]),
-            pressure_pa: p,
-        }
-    };
+    let air_fn = air_over(&layers.air, &sv.settings.cover, g);
     // The day the climate reads, its sense with it.
     let spin = sv.climate.as_ref().map_or(0.0, |c| {
         let h = c.climate.conditions.rotation_hours;

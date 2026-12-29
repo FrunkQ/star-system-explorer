@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.blakes-7",
- "version": "0.1.0",
+ "version": "0.1.1",
  "kind": [
   "universe"
  ],
@@ -9,6 +9,14 @@
  "licence": "Unofficial fan pack about the television programme Blake's 7, in our own words, for free use at the table. No text, music, stills or logos are copied. Not affiliated with or endorsed by any rights holder. Our own data: CC BY 4.0.",
  "provides": {
   "other": {
+   "introduction": {
+    "what": "The Liberator, built from the Shipyard's own parts. An unofficial fan pack.",
+    "how": [
+     "In the Shipyard, Example ships has the Liberator. Open her to look inside, turn her and change her.",
+     "On the Edit desk, right-click a world and Put a ship or station here: she goes into orbit.",
+     "Her weights and pushes come from her parts and are ours, not the programme's."
+    ]
+   },
    "about": {
     "label": "Blake's 7: the Liberator (unofficial fan pack)",
     "title": "Blake's 7: the Liberator (unofficial fan pack)",

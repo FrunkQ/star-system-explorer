@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| AG1-wet-air-ceiling. block `sse.climate.wet_air_ceiling`, `crates/sse-air/src/warmth.rs` | Over a sea the vapour never outweighs the rest of the air (or 35 millibar where there is little), and the ground gets no warmer than where a sea's vapour is that much. Past water's critical point the same weight of vapour hangs over the hot sea | A sky that is mostly steam sheds the same heat however hot the ground is (Goldblatt et al. 2013); that this starts once vapour is half of it is a stand-in | The heat budget of a wet column, layer by layer | stand-in; it sets how warm a world with a sea and a very thick dry air gets |

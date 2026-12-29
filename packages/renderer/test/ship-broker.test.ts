@@ -4,8 +4,8 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import type { BuildRecipe } from "../src/ship-build.ts";
-import { brokerDrives, drawUp, driveFor, readFuelRecipes, waysOut, type BrokerDoors, type BrokerJob } from "../src/ship-broker.ts";
+import { placeBuild, type BuildRecipe } from "../src/ship-build.ts";
+import { brokerDrives, brokerRecipe, drawUp, driveFor, readFuelRecipes, waysOut, type BrokerDoors, type BrokerJob } from "../src/ship-broker.ts";
 import type { MatterReader, PartsPalette } from "../../ui-contract/src/index.ts";
 import { shipKernel, type ShipKernel } from "./ship-kernel.ts";
 
@@ -64,6 +64,24 @@ function doors(dv: number): BrokerDoors {
     sums: (r: BuildRecipe, legs, refuel, reserve, engine_n) => k.sums({ build: r, year: 1975, legs: [...legs], refuel, reserve, engine_n }),
   };
 }
+
+test("two engines stand side by side, so the push goes through the middle; one or three keep one on the axis", async () => {
+  const drive = brokerDrives(PALETTE, await readFuelRecipes(reader)).find((d) => d.part.id === "engine-rl10a-3")!;
+  const engines = (n: number) => {
+    const { placed } = placeBuild(brokerRecipe(job(), drive, { tank_m3: 100, engines: n, crew_m3: 50, cargo_m3: 0 }, PALETTE, PALETTE.broker!).recipe, PALETTE);
+    return placed.filter((q) => q.part.kind === "engine");
+  };
+  for (const n of [1, 2, 3, 5]) {
+    const all = engines(n);
+    assert.equal(all.length, n);
+    for (const k of ["y", "z"] as const) assert.ok(Math.abs(all.reduce((a, q) => a + q[k], 0)) < 0.05, `${n} engines push off the middle`);
+  }
+  // Wide engines on a small ship: the tank is wide enough to hold them both.
+  const wide = brokerDrives(PALETTE, await readFuelRecipes(reader)).find((d) => d.part.id === "engine-aj10-190")!;
+  const { parts } = brokerRecipe(job(), wide, { tank_m3: 8, engines: 2, crew_m3: 5, cargo_m3: 0 }, PALETTE, PALETTE.broker!).recipe;
+  const [tank, engine] = [parts.find((b) => b.key === "tank1")!, parts.find((b) => b.key === "engine1")!];
+  assert.ok(tank.radius_m! >= engine.ring_m!, `an engine ${engine.ring_m} m out hangs clear of a tank ${tank.radius_m} m in radius`);
+});
 
 test("a drawn-up ship carries the propellant its own ledger's masses need, and engines for the push", async () => {
   const drives = brokerDrives(PALETTE, await readFuelRecipes(reader));

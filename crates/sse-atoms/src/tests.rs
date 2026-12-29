@@ -1949,17 +1949,31 @@ fn oxygen_blocks_match_the_air_box_sums() {
         ox::reservoir_step(4e19, 1e12, 2.5e-8, dt),
         "reservoir step",
     );
+    // Zahnle, Gacesa and Catling 2019, eq. A.44: 3.0e13 f_T cm^-2 s^-1 through
+    // carbon dioxide on Earth at 200 K, whatever the world's size.
     let area = 5.1007e14;
-    let got = run("sse.atmosphere.diffusion_limited_escape", &[1e-3, area]);
-    let (h2, o2) = ox::diffusion_limited_escape(1e-3, area, ox::ESCAPE_LIMIT);
-    near(got[0] * yr, h2, "escape");
-    near(got[1] * yr, o2, "oxygen left");
-    // Catling et al. 2001: 2.5e13 f_T cm^-2 s^-1 over the Earth.
-    near(
-        h2,
-        2.5e13 * 1e-3 * area * 1e4 * yr / sse_core::sheet::N_A,
-        "the diffusion limit",
+    let leak = |g: f64, t: f64, heavy: f64| {
+        run(
+            "sse.atmosphere.diffusion_limited_escape",
+            &[1e-3, area, g, t, heavy],
+        )
+    };
+    let earth = leak(9.82, 200.0, 0.04401);
+    let cited = 3.0e13 * 1e-3 * area * 1e4 / sse_core::sheet::N_A;
+    assert!(
+        (earth[0] / cited - 1.0).abs() < 0.01,
+        "{} {cited}",
+        earth[0]
     );
+    near(earth[1], 0.5 * earth[0], "oxygen left");
+    // It goes with the gravity, and with how much heavier the rest is.
+    near(
+        leak(4.91, 200.0, 0.04401)[0],
+        0.5 * earth[0],
+        "half the pull",
+    );
+    assert!(leak(9.82, 200.0, 0.028)[0] < earth[0]);
+    assert_eq!(leak(9.82, 200.0, 0.002)[0], 0.0, "nothing heavier to climb");
     // F2, the redox half (Claire, Catling and Zahnle 2006).
     let fit = |d: f64| run("sse.redox.metamorphic_gas_ratio", &[d])[0];
     const H2C: [f64; 10] = [

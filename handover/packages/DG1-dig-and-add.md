@@ -28,5 +28,5 @@ counted, about 1 s to keep it.
 - A river does not turn into a cut or pool behind a bank (the lake is the dam's package, next), and the climate does not
   answer.
 - No dates of a dig growing day by day: it is there from its date.
-- Caves (widen, join, shafts) use the same record later.
+- Caves (widen, join, shafts) use the same record: DG2.
 - True on a real graphics card has not been looked at.

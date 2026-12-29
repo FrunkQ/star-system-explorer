@@ -792,6 +792,9 @@ pub fn life(
         // The air box sized to this world: its air, its area, its volcanism.
         air.air_mol = c.column_kg_m2() * globe / c.mean_molar_kg;
         air.area_rel = globe / hp.earth_area_m2;
+        air.gravity_m_s2 = c.gravity_m_s2;
+        air.upper_air_k = sse_air::upper_air_k(c.absorbed_w_m2())?;
+        air.mean_molar_kg = c.mean_molar_kg;
         air.reductant_mol_yr = p.air_reductant_mol_yr_per_w * r.heat_flow_w_m2.max(0.0) * globe;
         air.reductant_ref_myr = r.age_myr;
         // The gases follow the interior's heat by age, as the history's

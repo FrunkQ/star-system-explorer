@@ -71,6 +71,10 @@ pub struct Stage {
     /// What falls away when it is dropped: the empty stage and what is left in it.
     pub dry_kg: f64,
     pub propellant_kg: f64,
+    /// Of that, kept back on the way up: a stage that flies home stops its
+    /// climb with this much still aboard, kg.
+    #[serde(default, skip_serializing_if = "none_kept")]
+    pub keep_kg: f64,
     pub engines: Vec<Engines>,
     /// It burns beside the next stage and is dropped alone (a strap-on).
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
@@ -85,6 +89,10 @@ pub struct Stage {
     /// From the stage below running dry to this one at full thrust, s.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gap_s: Option<f64>,
+}
+
+fn none_kept(kg: &f64) -> bool {
+    *kg == 0.0
 }
 
 /// A length of the rocket over which it widens, tip side first.
@@ -140,6 +148,12 @@ impl Rocket {
         for s in &self.stages {
             if !(ok(s.dry_kg) && ok(s.propellant_kg)) || s.dry_kg + s.propellant_kg <= 0.0 {
                 return Err(format!("stage {}: needs a mass", s.name));
+            }
+            if !(ok(s.keep_kg) && s.keep_kg <= s.propellant_kg) {
+                return Err(format!(
+                    "stage {}: keep_kg is from nothing to all its propellant",
+                    s.name
+                ));
             }
             for e in &s.engines {
                 let any = e.thrust_n.or(e.vacuum_thrust_n);
@@ -328,7 +342,24 @@ pub struct AscentTelemetry {
     pub phase: String,
 }
 
-/// A dropped stage's way down.
+/// How a stage was moving as it was let go: where its own flight starts.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct LetGo {
+    /// Above the pad, and from it along the climb's heading.
+    pub altitude_m: f64,
+    pub downrange_km: f64,
+    /// Over the ground, which turns with the world: forward along the climb's
+    /// heading, and up.
+    pub level_m_s: f64,
+    pub vertical_m_s: f64,
+    /// Where its nose points above level, degrees.
+    pub pitch_deg: f64,
+    /// All that fell away, and how much of that is propellant, kg.
+    pub mass_kg: f64,
+    pub propellant_kg: f64,
+}
+
+/// A dropped stage's way down, with no engine lit.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Dropped {
     pub stage: usize,
@@ -336,6 +367,7 @@ pub struct Dropped {
     /// Let go at, s.
     #[serde(rename = "t_s")]
     pub t: f64,
+    pub let_go: LetGo,
     /// (s, m above the pad, km downrange), thinned.
     pub track: Vec<[f64; 3]>,
     /// (s, km downrange, m/s): None when it does not come down in the time flown.
@@ -387,18 +419,18 @@ pub struct Ascent {
 }
 
 /// The blocks a climb runs, held for the loop.
-struct Laws {
-    thrust: Law,
+pub(crate) struct Laws {
+    pub(crate) thrust: Law,
     push: Law,
     drag: Law,
     rates: Law,
     steer: Law,
-    orbit: Law,
+    pub(crate) orbit: Law,
     jet: Law,
 }
 
 /// Run a held law; NaN for each answer when it refuses.
-fn ask<const N: usize>(l: &Law, x: &[f64]) -> [f64; N] {
+pub(crate) fn ask<const N: usize>(l: &Law, x: &[f64]) -> [f64; N] {
     let mut out = [f64::NAN; N];
     if l.outputs() != N || l.run_into(x, &mut out).is_err() {
         return [f64::NAN; N];
@@ -407,7 +439,7 @@ fn ask<const N: usize>(l: &Law, x: &[f64]) -> [f64; N] {
 }
 
 impl Laws {
-    fn take() -> Result<Laws, String> {
+    pub(crate) fn take() -> Result<Laws, String> {
         let l = |n: &str| sse_physics::law(&format!("sse.launch.{n}"));
         Ok(Laws {
             thrust: l("thrust_in_air")?,
@@ -422,9 +454,9 @@ impl Laws {
 }
 
 /// The air read once on even heights, so a trial flight asks a table.
-struct AirTable {
+pub(crate) struct AirTable {
     dz: f64,
-    rows: Vec<AirAt>,
+    pub(crate) rows: Vec<AirAt>,
 }
 
 /// Steps of the air's table, and how high air is looked for, m.
@@ -432,7 +464,7 @@ const AIR_STEP_M: f64 = 250.0;
 const AIR_TOP_M: f64 = 2.0e6;
 
 impl AirTable {
-    fn read(air: &dyn Fn(f64) -> AirAt, ground: f64, least: f64) -> AirTable {
+    pub(crate) fn read(air: &dyn Fn(f64) -> AirAt, ground: f64, least: f64) -> AirTable {
         let mut rows = vec![];
         let mut z = 0.0;
         while z < AIR_TOP_M {
@@ -451,7 +483,7 @@ impl AirTable {
     /// The air at height `z` over the pad: straight between rows in the
     /// logarithm, none above the last.
     // plumbing: reading between two rows of a table already worked out.
-    fn at(&self, z: f64) -> AirAt {
+    pub(crate) fn at(&self, z: f64) -> AirAt {
         let f = (z / self.dz).max(0.0);
         let k = f as usize;
         let (Some(a), Some(b)) = (self.rows.get(k), self.rows.get(k + 1)) else {
@@ -484,7 +516,7 @@ impl AirTable {
 /// One kind of engine as flown.
 #[derive(Clone, Debug)]
 pub(crate) struct Lit {
-    count: u32,
+    pub(crate) count: u32,
     pub(crate) vacuum_n: f64,
     pub(crate) ground_n: f64,
     pub(crate) flow: f64,
@@ -540,7 +572,7 @@ pub(crate) fn lit(p: &AscentPack, e: &Engines) -> Lit {
 
 impl Lit {
     /// (vacuum thrust, ground thrust, flow) of one engine `t` after lighting.
-    fn now(&self, t: f64) -> (f64, f64, f64) {
+    pub(crate) fn now(&self, t: f64) -> (f64, f64, f64) {
         match self.ease {
             Some((after, share, flow)) if t >= after => (
                 self.vacuum_n * share,
@@ -553,6 +585,7 @@ impl Lit {
 }
 
 struct Live {
+    /// What it may still burn on the way up: what it keeps back is not in it.
     fuel: f64,
     engines: Vec<Lit>,
     sheds: Vec<Shed>,
@@ -562,11 +595,11 @@ struct Live {
 
 /// Seen from the stars, in the plane of the climb.
 #[derive(Clone, Copy)]
-struct State {
-    h: f64,
-    u: f64,
-    w: f64,
-    x: f64,
+pub(crate) struct State {
+    pub(crate) h: f64,
+    pub(crate) u: f64,
+    pub(crate) w: f64,
+    pub(crate) x: f64,
 }
 
 /// What the crew chooses before it leaves: how far it tips over once clear of
@@ -588,29 +621,29 @@ enum Drift {
     Closing,
 }
 
-struct Flight<'a> {
-    p: &'a AscentPack,
-    s: &'a Site<'a>,
-    v: &'a Rocket,
-    laws: &'a Laws,
-    air: &'a AirTable,
-    target_m: f64,
+pub(crate) struct Flight<'a> {
+    pub(crate) p: &'a AscentPack,
+    pub(crate) s: &'a Site<'a>,
+    pub(crate) v: &'a Rocket,
+    pub(crate) laws: &'a Laws,
+    pub(crate) air: &'a AirTable,
+    pub(crate) target_m: f64,
 }
 
 /// What a step needs of the air round the rocket.
-struct Around {
-    air: AirAt,
-    va: f64,
-    path: f64,
-    q: f64,
-    mach: f64,
-    heat: f64,
+pub(crate) struct Around {
+    pub(crate) air: AirAt,
+    pub(crate) va: f64,
+    pub(crate) path: f64,
+    pub(crate) q: f64,
+    pub(crate) mach: f64,
+    pub(crate) heat: f64,
 }
 
 impl Flight<'_> {
     /// The place, its air and the rocket's way through it.
     // plumbing: geometry of moving over a turning ball: the way through its air, and that way's slant.
-    fn around(&self, c: State) -> Around {
+    pub(crate) fn around(&self, c: State) -> Around {
         let air = self.air.at(c.h - self.s.ground_m);
         // The air turns with the world, faster the higher it is.
         let r = self.s.radius_m + c.h;
@@ -632,7 +665,15 @@ impl Flight<'_> {
     }
 
     /// One RK4 step at a steady push and drag.
-    fn step(&self, c: State, dt: f64, push: f64, pitch: f64, slow: f64, path: f64) -> State {
+    pub(crate) fn step(
+        &self,
+        c: State,
+        dt: f64,
+        push: f64,
+        pitch: f64,
+        slow: f64,
+        path: f64,
+    ) -> State {
         let (g, r) = (self.s.gravity_m_s2, self.s.radius_m);
         let d = |c: State| -> [f64; 4] {
             let [du, dw, x] = ask(
@@ -656,8 +697,27 @@ impl Flight<'_> {
     }
 
     /// Let something fall from here: tumbling, no push, until it meets the ground.
-    fn fall(&self, from: State, t0: f64, stage: usize, mass: f64) -> Dropped {
+    /// `pitch`: where its nose points; `mass`, all of it, `fuel` of it propellant.
+    // plumbing: how fast the turning ground goes by under it, as `around` has it.
+    fn fall(
+        &self,
+        from: State,
+        t0: f64,
+        stage: usize,
+        pitch: f64,
+        [mass, fuel]: [f64; 2],
+    ) -> Dropped {
         let st = &self.v.stages[stage];
+        let r = self.s.radius_m + from.h;
+        let let_go = LetGo {
+            altitude_m: from.h - self.s.ground_m,
+            downrange_km: (from.x - self.s.spin_m_s * t0) / 1000.0,
+            level_m_s: from.u - self.s.spin_m_s * r / self.s.radius_m,
+            vertical_m_s: from.w,
+            pitch_deg: pitch.to_degrees(),
+            mass_kg: mass,
+            propellant_kg: fuel,
+        };
         let side = st.length_m * st.width_m * self.p.tumble_cd;
         let mut c = from;
         let mut t = t0;
@@ -686,6 +746,7 @@ impl Flight<'_> {
             stage,
             name: st.name.clone(),
             t: t0,
+            let_go,
             track,
             impact,
         }
@@ -718,7 +779,7 @@ impl Flight<'_> {
                 left -= dv;
                 time += l.fuel / flow;
             }
-            mass -= l.fuel + self.v.stages[k].dry_kg;
+            mass -= l.fuel + self.v.stages[k].keep_kg + self.v.stages[k].dry_kg;
             time += self.gap(k + 1);
         }
         time
@@ -739,7 +800,7 @@ impl Flight<'_> {
             .stages
             .iter()
             .map(|x| Live {
-                fuel: x.propellant_kg,
+                fuel: x.propellant_kg - x.keep_kg,
                 engines: x.engines.iter().map(|e| lit(p, e)).collect(),
                 sheds: x.sheds.clone(),
                 lit_at: f64::INFINITY,
@@ -1198,7 +1259,12 @@ impl Flight<'_> {
                 }
                 let st = &v.stages[k];
                 if k == core && core + 1 == live.len() {
-                    say(t, "dry", format!("{} is empty", st.name));
+                    let kept = if st.keep_kg > 0.0 {
+                        "has only what it keeps back"
+                    } else {
+                        "is empty"
+                    };
+                    say(t, "dry", format!("{} {kept}", st.name));
                     o.why.push(format!(
                         "it ran dry {:.0} m/s short of orbit",
                         wanted - m::hypot(c.u, c.w)
@@ -1207,21 +1273,30 @@ impl Flight<'_> {
                     continue;
                 }
                 // What the stage carried and never dropped goes with it.
+                let aboard = live[k].fuel + st.keep_kg;
                 let falls =
-                    st.dry_kg + live[k].fuel + live[k].sheds.iter().map(|x| x.mass_kg).sum::<f64>();
+                    st.dry_kg + aboard + live[k].sheds.iter().map(|x| x.mass_kg).sum::<f64>();
                 live[k].gone = true;
                 mass -= falls;
                 say(
                     t,
                     "staging",
                     format!(
-                        "{} is empty and falls away at {:.0} km",
+                        "{} {} at {:.0} km",
                         st.name,
+                        if st.keep_kg > 0.0 {
+                            format!(
+                                "is let go with {:.0} t of propellant kept back",
+                                aboard / 1000.0
+                            )
+                        } else {
+                            "is empty and falls away".into()
+                        },
                         (c.h - s.ground_m) / 1000.0
                     ),
                 );
                 if log {
-                    dropped.push(self.fall(c, t, k, falls));
+                    dropped.push(self.fall(c, t, k, pitch, [falls, aboard]));
                 }
                 if k == last {
                     core = v.next_core(core);
@@ -1242,8 +1317,13 @@ impl Flight<'_> {
         (o.max_q_pa, o.max_q_s) = (best_q, best_q_s);
         o.orbit_speed_m_s = m::hypot(c.u, c.w);
         o.downrange_km = (c.x - s.spin_m_s * t.max(0.0)) / 1000.0;
-        o.propellant_left_kg = live.iter().map(|l| l.fuel).sum();
-        o.propellant_used_kg = fuel0 - o.propellant_left_kg;
+        // What a dropped stage still had fell with it: not left, and not used.
+        let still = |gone: bool| -> f64 {
+            let these = live.iter().zip(&v.stages).filter(|(l, _)| l.gone == gone);
+            these.map(|(l, x)| l.fuel + x.keep_kg).sum()
+        };
+        o.propellant_left_kg = still(false);
+        o.propellant_used_kg = fuel0 - o.propellant_left_kg - still(true);
         o.mass_in_orbit_kg = mass;
         out.telemetry = tel;
         out.dropped = dropped;

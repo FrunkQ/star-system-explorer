@@ -2,6 +2,7 @@
 
 use crate::protocol::args;
 use crate::*;
+use std::collections::BTreeSet;
 
 /// The world a ground op reads: a named fixture, or a body of a system in
 /// the open universe (checked, with its formation run made sure of). Every
@@ -73,12 +74,28 @@ impl Kernel {
         }
     }
 
+    /// What ground was worked for that whoever asks this kernel does not know of.
+    fn works_hidden(&mut self, w: &WorldAsk) -> Result<BTreeSet<Address>, Response> {
+        match w {
+            WorldAsk::System { body, at_s, .. } => {
+                let who = self.caller.audience.clone();
+                match body.parse() {
+                    Ok(world) => self.works_kept_from(&who, &world, *at_s),
+                    Err(_) => Ok(BTreeSet::new()),
+                }
+            }
+            WorldAsk::Fixture(_) => Ok(BTreeSet::new()),
+        }
+    }
+
     /// What was dug out or filled in on a world by the date asked, ready to
     /// lay over its heights; `dams` says whether the walls of dams are among
-    /// it.
+    /// it. A player's own machine has the ground as that player knows it:
+    /// `hidden` is what the works left out were made for ([`Self::works_hidden`]).
     fn works_laid_on(
         &self,
         w: &WorldAsk,
+        hidden: &BTreeSet<Address>,
         radius_m: f64,
         dams: bool,
     ) -> sse_record::groundlay::Groundworks {
@@ -87,7 +104,13 @@ impl Kernel {
                 .parse()
                 .map(|world| {
                     let at = UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
-                    sse_record::groundworks::groundworks_at(u.record.events(), at, &world, "gm")
+                    sse_record::groundworks::groundworks_at(
+                        u.record.events(),
+                        at,
+                        &world,
+                        "gm",
+                        hidden,
+                    )
                 })
                 .unwrap_or_default(),
             _ => vec![],
@@ -128,7 +151,7 @@ impl Kernel {
     ) -> Result<Response, Response> {
         let mut epoch_myr = 0.0;
         let mut raisers = None;
-        let mut bare = None;
+        let mut space = None;
         let mut map = None;
         let conditions = match (conditions, system, body) {
             (Some(c), _, _) => Some(c),
@@ -137,14 +160,14 @@ impl Kernel {
                     want.as_str(),
                     "field" | "patch" | "place" | "report" | "column"
                 );
-                let (c, e, b, moons, m) = self.body_weather(&system, &body, at_s, over)?;
+                let (c, e, b, moons, m, worlds) = self.body_weather(&system, &body, at_s, over)?;
                 epoch_myr = e;
                 map = m;
                 if want == "place" {
-                    bare = serde_json::from_value(c.clone())
+                    space = serde_json::from_value(c.clone())
                         .ok()
-                        .filter(crate::star_weather::bare)
-                        .map(|c: sse_climate::Conditions| (system, b.clone(), c));
+                        .and_then(|c| self.space_round(&system, &b, &c, worlds))
+                        .map(|s| (system, b.clone(), s));
                 }
                 raisers = Some((b, moons));
                 Some(c)
@@ -181,10 +204,13 @@ impl Kernel {
                 sea: sea.unwrap_or(false),
             }),
             atlas: self.observe.atlas.clone(),
+            dose_sv_s: space.as_ref().and_then(|(_, _, s)| s.dose_sv_s),
             map,
         })?;
-        if let (Some((system, b, c)), Response::WeatherRead { data, .. }) = (bare, &mut read) {
-            self.star_weather_into(&system, &b, &c, &mut data["airless"]);
+        if let (Some((system, b, s)), Response::WeatherRead { data, .. }) = (space, &mut read) {
+            if let Some(out) = data.get_mut("airless") {
+                self.star_weather_into(&system, &b, &s, out);
+            }
         }
         Ok(read)
     }
@@ -373,7 +399,8 @@ impl Kernel {
         }: args::ReadDams,
     ) -> Result<Response, Response> {
         let w = self.world_ask(fixture, system, body, at_s)?;
-        let works = |radius_m: f64| self.works_laid_on(&w, radius_m, false);
+        let hidden = self.works_hidden(&w)?;
+        let works = |radius_m: f64| self.works_laid_on(&w, &hidden, radius_m, false);
         let dams = dams::read(dams::Ask {
             from: self.world_from(&w),
             quick: quick.unwrap_or(false),
@@ -406,11 +433,13 @@ impl Kernel {
             entry,
             deck,
             rough,
+            blast,
         }: args::PlanDescent,
     ) -> Result<Response, Response> {
         let quick = quick.unwrap_or(false);
         let w = self.world_ask(fixture, system, body, at_s)?;
-        let works = |radius_m: f64| self.works_laid_on(&w, radius_m, true);
+        let hidden = self.works_hidden(&w)?;
+        let works = |radius_m: f64| self.works_laid_on(&w, &hidden, radius_m, true);
         let ask = |from| descent::Ask {
             from,
             options: options.as_ref(),
@@ -422,6 +451,7 @@ impl Kernel {
             deck: deck.as_ref(),
             works: &works,
             rough: rough.as_deref(),
+            blast: blast.as_ref(),
         };
         let descent = descent::plan_descent(ask(self.world_from(&w)))?;
         Ok(Response::DescentPlanned { descent })
@@ -445,7 +475,8 @@ impl Kernel {
         }: args::PlanAscent,
     ) -> Result<Response, Response> {
         let w = self.world_ask(fixture, system, body, at_s)?;
-        let works = |radius_m: f64| self.works_laid_on(&w, radius_m, true);
+        let hidden = self.works_hidden(&w)?;
+        let works = |radius_m: f64| self.works_laid_on(&w, &hidden, radius_m, true);
         let ascent = ascent::plan_ascent(ascent::Ask {
             from: self.world_from(&w),
             options: options.as_ref(),
@@ -459,6 +490,66 @@ impl Kernel {
             works: &works,
         })?;
         Ok(Response::AscentPlanned { ascent })
+    }
+
+    pub(crate) fn plan_hop(
+        &mut self,
+        args::PlanHop {
+            system,
+            body,
+            fixture,
+            at_s,
+            options,
+            quick,
+            craft,
+            burn,
+            land,
+            least_thrust,
+            arms,
+            cargo_kg,
+            propellant_kg,
+            lat_deg,
+            lon_deg,
+            to_lat_deg,
+            to_lon_deg,
+            start,
+            reserve,
+            back_cargo_kg,
+        }: args::PlanHop,
+    ) -> Result<Response, Response> {
+        let to = match (to_lat_deg, to_lon_deg) {
+            (Some(lat), Some(lon)) => Some((lat, lon)),
+            (None, None) => None,
+            _ => {
+                return Err(err(
+                    "bad_request",
+                    "a place to go to has both to_lat_deg and to_lon_deg",
+                ))
+            }
+        };
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let hidden = self.works_hidden(&w)?;
+        let works = |radius_m: f64| self.works_laid_on(&w, &hidden, radius_m, true);
+        let hop = hop::plan_hop(hop::Ask {
+            from: self.world_from(&w),
+            options: options.as_ref(),
+            quick: quick.unwrap_or(false),
+            craft: &craft,
+            burn,
+            land,
+            least_thrust,
+            arms,
+            cargo_kg: cargo_kg.unwrap_or(0.0),
+            propellant_kg,
+            lat_deg,
+            lon_deg,
+            to,
+            start: start.as_ref(),
+            reserve,
+            back_cargo_kg,
+            works: &works,
+        })?;
+        Ok(Response::HopPlanned { hop })
     }
 
     pub(crate) fn life_view(

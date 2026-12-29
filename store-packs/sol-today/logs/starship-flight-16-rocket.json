@@ -1,0 +1,34 @@
+{
+ "construct": "starship-flight-16-rocket",
+ "name": "Starship V3 for Flight 16",
+ "about": "Ship 43 on Booster 23, standing on Pad 2 at Starbase before Flight 16. From launch each has its own log.",
+ "pieces": [
+  {
+   "from_s": 850986909,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 25.9971,
+    "lon_deg": -97.1581
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "the ship was rolled out and put on its booster on 19 December; the hour is our guess",
+   "to_s": 851159706
+  },
+  {
+   "from_s": 851159706,
+   "state": {
+    "kind": "docked",
+    "to": "starship-flight-16"
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "flying: its ship and its booster have their own logs"
+  }
+ ],
+ "events": [],
+ "gcat": "starship-flight-16-rocket"
+}

@@ -16,6 +16,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import forms_flown  # noqa: E402
+import starship  # noqa: E402
 from form_kit import BLACK, RED, WHITE, around, band, bell, flag, form, hull, rods  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -339,7 +340,7 @@ FORMS = {
     "lm-ascent": lm_ascent, "lm-aerials": lm_aerials, "lm-descent": lm_descent, "lm-gear": lm_gear,
     "lv-stage-saturn-s-ic": s_ic, "lv-stage-s-ii-interstage": ring_interstage, "lv-stage-saturn-s-ii": s_ii, "lv-saturn-v-cone": cone_interstage, "lv-stage-saturn-s-ivb": s_ivb,
     "apollo-sla": sla, "apollo-escape-tower": escape_tower, "lv-engine-f-1": f_1, "lv-engine-j-2": j_2,
-    **forms_flown.FORMS,
+    **forms_flown.FORMS, **starship.STAGE_FORMS,
 }
 
 
@@ -369,6 +370,7 @@ SATURN_SIZES = {
     "lv-stage-saturn-s-ii": (19.3, 5.03, "GCAT's 24.8 m less the ring it stands on"),
     "lv-stage-saturn-s-ivb": (12.9, 3.3, "GCAT's 18.7 m less the interstage it stands on, its instrument unit on top"),
     "lv-stage-ov": (34.0, 2.745, "the fuselage from its aft bulkhead to its nose; 37.24 m is the length with its engines"),
+    **starship.STAGE_SIZES,
 }
 AFT = {"lv-saturn-v-cone": ("Saturn V S-IVB interstage", [[0, 1], [1, 0.6561]], 5.03), "lv-saturn-ib-ring": ("Saturn IB S-IVB interstage", [[0, 1], [1, 1]], 3.3)}
 STANDS_ON = {"saturn-v": "lv-saturn-v-cone", "saturn-ib": "lv-saturn-ib-ring", "uprated-saturn-i": "lv-saturn-ib-ring"}
@@ -378,6 +380,7 @@ BELLS = {
     "lv-stage-saturn-s-ic": [{"engine": "lv-engine-f-1", "count": 4, "ring_m": 4.62, "radius_m": 1.86, "length_m": 5.6}, {"engine": "lv-engine-f-1", "count": 1, "radius_m": 1.86, "length_m": 5.6}],
     "lv-stage-saturn-s-ii": [{"engine": "lv-engine-j-2", "count": 4, "ring_m": 2.67, "radius_m": 1.02, "length_m": 3.4}, {"engine": "lv-engine-j-2", "count": 1, "radius_m": 1.02, "length_m": 3.4}],
     "lv-stage-saturn-s-ivb": [{"engine": "lv-engine-j-2", "count": 1, "radius_m": 1.02, "length_m": 3.4}],
+    **starship.STAGE_BELLS,
 }
 
 

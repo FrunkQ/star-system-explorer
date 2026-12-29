@@ -130,7 +130,7 @@ export function pageKindOf(scene: PlayerScene, s: PlayerSubject): PageKind {
   if (k === "star") return top ? "system" : "star";
   if (k === "moon") return "moon";
   if (k === "planetary-body" || k === "planet") return "world";
-  if (k === "station" || k === "ship" || k === "construct") return "station";
+  if (k === "station" || k === "ship" || k === "vehicle" || k === "construct") return "station";
   // Not yet known what it is: a world if it sits under a star, else an entry.
   return parentOf(s.address, scene.scope) === null && !top ? "world" : top ? "system" : "other";
 }

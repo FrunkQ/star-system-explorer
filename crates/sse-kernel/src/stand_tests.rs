@@ -557,6 +557,31 @@ fn one_let_go_between_the_stars_drifts_on_at_the_speed_its_carrier_had() {
     // Its speed is the carrier's and the half metre a second it was pushed off with, no more.
     let dv = scale(sub(v3(&drop["v_km_s"]), v3(&big["v_km_s"])), 1000.0);
     assert!((dot(dv, dv).sqrt() - 0.5).abs() < 1e-3, "{dv:?}");
+    // A place in parsecs says they are in one spot; what it was let go at says how far apart they are, to the metre.
+    let near = |k: &mut Kernel, who: &str, t: i64| {
+        let r = ask(k, json!({"op":"ships_at","fixture":"sol","at_s":t}));
+        let all = r["elsewhere"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{r}"))
+            .clone();
+        let s = all.into_iter().find(|s| s["construct"] == who).unwrap();
+        assert_eq!(s["near"]["with"], BIG, "{s}");
+        (v3(&s["near"]["r_m"]), s)
+    };
+    let long = |r: [f64; 3]| dot(r, r).sqrt();
+    let stood = (76.0_f64 * 76.0 + 14.0 * 14.0).sqrt();
+    let (off, _) = near(&mut k, DROP, mid);
+    assert!((long(off) - stood).abs() < 1e-6, "{off:?}");
+    assert_eq!(near(&mut k, BIG, mid).0, [0.0; 3]);
+    // Pushed off at half a metre a second by its own clock, the way its port faces.
+    let (on, s) = near(&mut k, DROP, mid + 200);
+    let went = long(sub(on, off));
+    assert!((went - 0.5 * 200.0 / gamma).abs() < 1e-3, "{went}");
+    assert_eq!(s["burn"], J::Null, "{s}");
+    // The carrier's engines light to brake, and the one that has none goes on ahead of it.
+    let braking = a + (burn_s + coast_s).round() as i64;
+    let (_, big) = near(&mut k, BIG, braking + 100);
+    assert_eq!(v3(&big["burn"]["along"]), [0.0, -1.0, 0.0], "{big}");
     // The carrier brakes and arrives; the other is long past.
     let t = b + 1000 * D;
     let on = beta * c * (t - mid) as f64 / pc;
