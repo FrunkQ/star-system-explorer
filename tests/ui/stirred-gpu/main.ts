@@ -5,7 +5,7 @@ import { Carrier, frame, generations, latLon, sourcePlaces, unit, patchPlace, ty
 import { carryOnGpu, packCarry } from "../../../packages/renderer/src/stirred-gpu.ts";
 import fixture from "../../fixtures/weather/carry.json";
 
-type Out = { backend?: string; cells?: { k: number; gpu: number[]; cpu: number[]; km: number[]; stretch: number[] }[]; ms?: number; error?: string };
+type Out = { backend?: string; longest?: number; cells?: { k: number; gpu: number[]; cpu: number[]; km: number[]; stretch: number[] }[]; ms?: number; error?: string };
 const w = window as unknown as { __done?: Out };
 const km = (a: number, la1: number, lo1: number, la2: number, lo2: number) => {
   const p = unit(la1, lo1);
@@ -27,6 +27,13 @@ function withHorizon(t: CarryTable): CarryTable {
 
 (async () => {
   const out: Out = {};
+  // The longest shader given to WebGL: Direct3D takes seconds over a long one, and holds every page still meanwhile.
+  let longest = 0;
+  const given = WebGL2RenderingContext.prototype.shaderSource;
+  WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
+    longest = Math.max(longest, source.length);
+    given.call(this, shader, source);
+  };
   try {
     const r = new WebGPURenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, forceWebGL: location.search.includes("gl") });
     await r.init();
@@ -94,5 +101,6 @@ function withHorizon(t: CarryTable): CarryTable {
   } catch (e) {
     out.error = String((e as Error).stack ?? e);
   }
+  out.longest = longest;
   w.__done = out;
 })();

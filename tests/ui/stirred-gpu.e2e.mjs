@@ -34,6 +34,8 @@ const port = server.port;
 const NEPTUNE_KM = 24764;
 const PIXEL_KM = (2 * Math.PI * NEPTUNE_KM) / 1024;
 const YOUNG_KM = PIXEL_KM / 10;
+/** The longest the carrying's shader may be, characters: 44,700 when each sum was written once (GS1), 182,000 before. */
+const LONGEST = 60000;
 let failed = false;
 try {
   const extra = process.env.SSE_PROBE ? `&${process.env.SSE_PROBE}` : "";
@@ -72,6 +74,11 @@ try {
     const ok = bad.length === 0;
     console.log(`${ok ? "ok" : "FAIL"} ${label}: ${out.cells.length} cells carried, worst ${young.toFixed(2)} km (first read, limit ${YOUNG_KM.toFixed(1)}) and ${worst.toFixed(2)} km (all reads, limit ${limit.toFixed(1)}) from the processor's, in ${(out.ms / 1000).toFixed(1)} s`);
     if (!ok) failed = true;
+    if (label.startsWith("WebGL2")) {
+      const short = out.longest > 0 && out.longest <= LONGEST;
+      console.log(`${short ? "ok" : "FAIL"} ${label}: the longest shader is ${out.longest} characters (limit ${LONGEST})`);
+      if (!short) failed = true;
+    }
   }
 } finally {
   server.kill();
