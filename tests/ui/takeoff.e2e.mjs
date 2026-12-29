@@ -67,7 +67,8 @@ try {
   await gm.locator("[data-rocket-pick]").waitFor({ timeout: 60000 });
   await gm.locator("[data-rocket-find]").fill("Saturn V with");
   await gm.locator("[data-rocket-stand]").click();
-  await gm.waitForSelector(`${S}[data-rocket='ready'][data-rocket-drawn]`, { timeout: 60000 });
+  // Too long says which was late: the kernel's climb (data-rocket is still "standing") or the picture (not drawn).
+  await gm.waitForSelector(`${S}[data-rocket='ready'][data-rocket-drawn]`, { timeout: 60000 }).catch(async () => assert.fail(`not on its pad after 60 s: ${JSON.stringify(await gm.locator(S).evaluate((e) => ({ rocket: e.getAttribute("data-rocket"), drawn: e.getAttribute("data-rocket-drawn"), says: e.querySelector("[data-rocket-says]")?.textContent ?? null })))}`));
   assert.match(await gm.locator("[data-rocket-says]").innerText(), /^It reaches orbit: it pushes 1\.[12]\d* times its own weight/);
   await shot(gm, "takeoff-1-stands");
   await pl.waitForSelector(`${S}[data-rocket][data-rocket-drawn]`, { timeout: 60000 });
