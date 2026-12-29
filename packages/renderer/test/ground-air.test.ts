@@ -353,6 +353,15 @@ test("camera meter: a lamp's pool counts by its share of the frame", async () =>
   assert.ok(lit < dark / 100, `a bright pool closes the camera down (${lit} vs ${dark})`);
 });
 
+test("a lamp's or a flame's pool by day never opens the camera up: a light adds to the sunlight, it does not hide it", () => {
+  const ga = groundAir(null, 6.4e6);
+  const looks: ViewSample[] = [{ d: [0.9, 0, -0.436], hit: { dist_m: 60, z_m: 0, n: [0, 0, 1], albedo: 0.3 } }];
+  const meter = (pools: { L: number; share: number }[]) => adaptedExposureView(ga, 6, sunAt(60), 25, looks, 1e5, undefined, 0, pools);
+  const none = meter([]);
+  assert.ok(Math.abs(meter([{ L: 1e-4, share: 1 }]) / none - 1) < 1e-9, "a pool far fainter than the sunlit ground changes nothing");
+  assert.ok(meter([{ L: 10, share: 0.2 }]) < 0.5 * none, "one far brighter still closes it");
+});
+
 test("the meter reflects the sun as the drawn ground does: dusty ground at dusk, the sun behind, reads brighter than matt", () => {
   // The Moon at dusk on the RTX 4070 (11 Dec): the meter took the ground as matt, the picture drew it by
   // Lommel-Seeliger with the opposition surge, several times brighter, so Auto blew it out.

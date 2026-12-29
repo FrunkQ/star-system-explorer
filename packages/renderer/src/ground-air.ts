@@ -644,8 +644,11 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
     read.push({ L, w: l.w ?? 1 });
   }
   // Lamps' pools (lights.ts `lampPoolLooks`), each by its share of the frame: the grid is too coarse to find them.
+  // A light only adds: one fainter than what is there already (a flame's pool on sunlit ground) never reads as a dark
+  // patch, or the picture jumps brighter as the pool comes into the frame (a lander coming down by day, 29 Dec 2026).
   const W = read.reduce((x, l) => x + l.w, 0);
-  for (const p of pools) read.push({ L: p.L, w: p.share * W });
+  const without = pools.length ? meterLuminance(read) : 0;
+  for (const p of pools) read.push({ L: Math.max(p.L, without), w: p.share * W });
   // The camera's meter (camera.ts): centre-weighted linear light.
   const La = meterLuminance(read);
   // Opened as far as a camera can go (camera.ts AUTO_RANGE), so a moonless night's starlit ground still shows; the
