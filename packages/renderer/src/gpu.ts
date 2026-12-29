@@ -7,6 +7,7 @@ import type { StageLight } from "./lights.ts";
 import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, FrontSide, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, type Object3D, OrthographicCamera, PerspectiveCamera, PointLight, Points, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
 import { dotPx, dotSprite, ribbon, setDots } from "./screen-dots.ts";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointsNodeMaterial, SpriteNodeMaterial } from "three/webgpu";
+import { worldMap } from "./world-map.ts";
 import { attribute, clamp, dot, float, fwidth, length, max, normalize, normalView, positionView, texture as textureNode, sRGBTransferEOTF, uniform, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
 import type { TrueTexture } from "./true-look.ts";
@@ -364,11 +365,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   const cloudMat = (c: NonNullable<GpuItem["clouds"]>, id: string) => {
     const hit = cloudMats.get(c.key);
     if (hit) return hit;
-    const map = new DataTexture(c.texture.data.slice(), c.texture.width, c.texture.height, RGBAFormat);
+    const map = worldMap(c.texture.data, c.texture.width, c.texture.height);
     map.colorSpace = SRGBColorSpace;
-    map.magFilter = LinearFilter;
-    map.minFilter = LinearFilter;
-    map.needsUpdate = true;
     textures.set(c.key, map);
     const m = new MeshStandardNodeMaterial({ color: 0xffffff, map, roughness: 1, metalness: 0, transparent: true, depthWrite: false });
     // Clouds lie in the same shadows as the ground under them, and never lose to that ground in the depth test.
@@ -406,10 +404,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     const key = `${c.key}|filter`;
     const hit = filterMats.get(key);
     if (hit) return hit;
-    const map = new DataTexture(filter.slice(), c.texture.width, c.texture.height, RGBAFormat);
-    map.magFilter = LinearFilter;
-    map.minFilter = LinearFilter;
-    map.needsUpdate = true;
+    const map = worldMap(filter, c.texture.width, c.texture.height);
     textures.set(key, map);
     const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
     m.colorNode = textureNode(map);
@@ -503,11 +498,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   };
   const rolls = new Map<string, FaceRoll>();
   const surfaceTexture = (t: TrueTexture): DataTexture => {
-    const map = new DataTexture(t.data.slice(), t.width, t.height, RGBAFormat);
+    const map = worldMap(t.data, t.width, t.height);
     map.colorSpace = SRGBColorSpace;
-    map.magFilter = LinearFilter;
-    map.minFilter = LinearFilter;
-    map.needsUpdate = true;
     return map;
   };
   const litMat = (it: GpuItem) => {
