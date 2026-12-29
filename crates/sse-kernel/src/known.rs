@@ -71,9 +71,43 @@ impl Kernel {
         }
         let at_s = at_s.unwrap_or(i64::MAX);
         for a in named.into_iter().collect::<BTreeSet<_>>() {
-            let has = |s: &Scene| s.subjects.iter().any(|x| x.address == *a);
-            if !has(&self.known_scene(audience, a, at_s)?) && has(&self.known_scene(GM, a, at_s)?) {
+            if !self.in_scene(audience, a, at_s)? && self.in_scene(GM, a, at_s)? {
                 out.insert(a.clone());
+            }
+        }
+        Ok(out)
+    }
+
+    fn in_scene(&mut self, audience: &str, a: &Address, at_s: i64) -> Result<bool, Response> {
+        let scene = self.known_scene(audience, a, at_s)?;
+        Ok(scene.subjects.iter().any(|x| x.address == *a))
+    }
+
+    /// The things ground on `world` was worked for that `audience` has not
+    /// been shown. `at_s` is the date of the ground; what they know is what
+    /// they know now, as in the scenes they are sent. A thing no longer there
+    /// at all counts as not shown: ground outlasts what it was dug for, and
+    /// must not tell of it then.
+    pub(crate) fn works_kept_from(
+        &mut self,
+        audience: &str,
+        world: &Address,
+        at_s: Option<i64>,
+    ) -> Result<BTreeSet<Address>, Response> {
+        let mut out = BTreeSet::new();
+        if audience == GM || self.observe.setup.is_none() {
+            return Ok(out);
+        }
+        let at = UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
+        let events = self.universe()?.record.events();
+        let things: BTreeSet<Address> = sse_record::groundworks::history(events, at)
+            .into_iter()
+            .filter(|g| g.world == *world && g.until_s.is_none())
+            .filter_map(|g| g.made_for)
+            .collect();
+        for a in things {
+            if !self.in_scene(audience, &a, i64::MAX)? {
+                out.insert(a);
             }
         }
         Ok(out)
@@ -156,6 +190,7 @@ impl Kernel {
         args::KnownTo {
             address,
             field,
+            roles,
             at_s,
         }: args::KnownTo,
     ) -> Result<Response, Response> {
@@ -174,7 +209,15 @@ impl Kernel {
             .map(|s| s.facts.iter().map(|f| f.field.clone()).collect())
             .unwrap_or_default();
         let mut rows = Vec::new();
-        for (aud, label) in self.known_audiences()? {
+        let mut audiences = self.known_audiences()?;
+        for r in roles.unwrap_or_default() {
+            if r.audience == GM || audiences.iter().any(|(a, _)| *a == r.audience) {
+                continue;
+            }
+            sse_core::access::audience_name(&r.audience).map_err(|e| bad("bad_audience", e))?;
+            audiences.push((r.audience, r.label));
+        }
+        for (aud, label) in audiences {
             let scene = self.known_scene(&aud, &a, at_s)?;
             let sub = scene.subjects.iter().find(|s| s.address == a);
             // The lines this audience is not sent a value for (pencil on the card).

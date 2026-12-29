@@ -61,7 +61,7 @@ export function spinHeading(s: ShipNow, m: SpaceModel, at_s: number): HeadingSai
 
 /** Where `ship` starts from as it comes in to its berth on `on`, both as they stand at `at_s`; null when they are not round the same world. */
 export function comes(now: ShipsAt, ship: string, on: string, models: { ship: SpaceModel; on: SpaceModel }, berth: Berth, over_s: number): Come | null {
-  const two = CraftModels.placed({ ...now, ships: now.ships.filter((s) => s.construct === ship || s.construct === on) });
+  const two = CraftModels.placed({ ...now, ships: now.ships.filter((s) => s.construct === ship || s.construct === on), elsewhere: now.elsewhere.filter((s) => s.construct === ship || s.construct === on) });
   const at = standing(two.map((c) => ({ ...c, model: c.id === ship ? models.ship : models.on })), 0);
   const [own, carrier] = [at.find((c) => c.id === ship), at.find((c) => c.id === on)];
   if (!own?.axes || !carrier?.axes || own.with !== carrier.with) return null;

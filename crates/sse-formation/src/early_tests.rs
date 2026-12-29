@@ -3,6 +3,8 @@ use crate::early::*;
 use crate::hurley::Fits;
 use crate::lifeline::LifeLine;
 use crate::scenario::world;
+use sse_core::math as m;
+use sse_core::sheet::molar_mass as mm;
 use std::collections::BTreeMap as Map;
 
 fn sun() -> (Fits, LifeLine) {
@@ -223,7 +225,9 @@ fn the_mantle_sets_what_the_magma_ocean_breathes_out() {
     assert!((sum - 1.0).abs() < 1e-12, "fractions sum to {sum}");
     let [h2, h2o, co, co2, ch4] = e.outgas;
     assert!(h2o > h2, "{:?}", e.outgas);
-    assert!(co + co2 > 0.05 && co > co2 && ch4 < 1e-3, "{:?}", e.outgas);
+    // Which of the two leads goes by how far the water rusts the mantle:
+    // `breath_and_mantle_agree_and_water_rusts_the_mantle` (Alex, 27 Dec 2026).
+    assert!(co + co2 > 0.05 && ch4 < 1e-3, "{:?}", e.outgas);
     let facts: Map<&str, f64> = e.facts.iter().map(|h| (h.kind.as_str(), h.value)).collect();
     assert_eq!(facts["interior.redox_iw"], e.redox_iw);
     assert_eq!(facts["early.outgas_h2o"], h2o);
@@ -231,6 +235,57 @@ fn the_mantle_sets_what_the_magma_ocean_breathes_out() {
     assert!(v.desiccated);
     assert_eq!(v.outgas[0] + v.outgas[1], 0.0, "{:?}", v.outgas);
     assert!((v.outgas[2] + v.outgas[3] - 1.0).abs() < 1e-12);
+}
+
+/// What a magma ocean breathes out is in balance with it: water over
+/// hydrogen and carbon dioxide over monoxide give the same oxygen fugacity
+/// by the NIST-JANAF constants, and it is the one the melt is left at once
+/// two irons have rusted for each hydrogen made. So more water means a more
+/// oxidised mantle, and Earth's stays near Sossi et al. 2020's IW+0.5 only
+/// while its water is little.
+#[test]
+fn breath_and_mantle_agree_and_water_rusts_the_mantle() {
+    let (f, l) = sun();
+    let ocean = EARTH_OCEAN_KG / M_EARTH_KG;
+    let mut last = f64::NEG_INFINITY;
+    for oceans in [0.01, 1.0, 2.0, 4.3] {
+        let e = early_life(&world(3, 1.0, 1.0, oceans * ocean, 0.0), &f, &l);
+        let [h2, h2o, co, co2, ch4] = e.outgas;
+        // log10 fO2 against iron-wustite at 2000 K, from each pair. Methane
+        // is made after the split, of one carbon monoxide and three hydrogen.
+        let (h2, h2o, co) = (h2 + 3.0 * ch4, h2o - ch4, co + ch4);
+        let iw = 6.702 - 27489.0 / 2000.0;
+        let by_water = 2.0 * (m::log10(h2o / h2) - 13040.0 / 2000.0 + 2.981) - iw;
+        let by_carbon = 2.0 * (m::log10(co2 / co) - 14674.0 / 2000.0 + 4.456) - iw;
+        eprintln!(
+            "{oceans} oceans: starts IW{:+.2}, ends IW{by_water:+.2}, CO {:.2} of CO and CO2",
+            e.redox_iw,
+            co / (co + co2)
+        );
+        assert!(
+            (by_water - by_carbon).abs() < 1e-6,
+            "{by_water} {by_carbon}"
+        );
+        // Kress and Carmichael 1991: the melt's ferric over ferrous iron.
+        let ferric = |d: f64| {
+            let r = 0.0384 * m::pow(10.0, 0.196 * (d - 0.5));
+            r / (1.0 + r)
+        };
+        let rock = 1.0 - e.water_fraction;
+        let iron = (0.32 - 0.85 * e.core_mass_fraction) / 0.055845 * rock;
+        let water = e.surface_water_oceans * ocean / mm::H2O;
+        let made = water * h2 / (h2 + h2o);
+        let rusted = ferric(by_water) - ferric(e.redox_iw);
+        assert!(
+            (rusted * iron - 2.0 * made).abs() < 0.02 * 2.0 * made,
+            "{rusted} {made}"
+        );
+        assert!(by_water > last && by_water >= e.redox_iw);
+        last = by_water;
+        if oceans <= 1.0 {
+            assert!(co > co2 && (-0.3..1.2).contains(&by_water), "{by_water}");
+        }
+    }
 }
 
 /// HF7.0b: the magma ocean shares its water between rock and air by

@@ -57,8 +57,10 @@ fn a_companions_worlds_circle_it_and_feel_its_light() {
                 .iter()
                 .find(|s| s["address"] == a.as_str())
                 .unwrap_or_else(|| panic!("a surface for {a}"));
-            let t = surf["t_surface_now_k"].as_f64().unwrap();
             if au < 3.0 && surf["kind"] != "giant" {
+                // Its warmth with no air: what air it has holds in is its own
+                // affair (AG1).
+                let t = bare_k(&mut k, &system, a);
                 let primary_lit = 278.0 / au.sqrt();
                 assert!(t < 0.6 * primary_lit, "{a} at {au} AU is {t} K");
                 assert!(t > 0.2 * primary_lit, "{a} at {au} AU is {t} K");
@@ -67,4 +69,17 @@ fn a_companions_worlds_circle_it_and_feel_its_light() {
         found += theirs.len();
     }
     assert!(found > 0, "some companion worlds in eight pairs");
+}
+
+/// How warm a world would be with no air, K, by the light its climate takes in.
+pub(crate) fn bare_k(k: &mut crate::Kernel, system: &str, body: &str) -> f64 {
+    let ask =
+        serde_json::json!({"op": "weather", "want": "climate", "system": system, "body": body});
+    let r: serde_json::Value = serde_json::from_str(&k.handle_json(&ask.to_string())).unwrap();
+    let c = &r["data"]["core"]["conditions"];
+    let of = |x: &str| {
+        c[x].as_f64()
+            .unwrap_or_else(|| panic!("{x} of {body}: {c}"))
+    };
+    sse_physics::warmth::bare_k(of("flux_w_m2"), of("albedo"))
 }

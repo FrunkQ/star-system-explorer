@@ -122,6 +122,8 @@ export function comingNow(c: HeldCome, after_s: number): Berth | null {
 export interface Standing {
   id: string;
   near: { r_m: V3; v_m_s: V3 };
+  /** Where no world is near, what its headings are told by instead: the way out to it and the way it goes. */
+  way?: { r: V3; v: V3 } | undefined;
   /** The way to its star. */
   sun: V3;
   heading?: Heading | undefined;
@@ -150,7 +152,7 @@ export function stood<C extends Standing>(crafts: readonly C[], free: (c: C) => 
   const swings = new Map<string, C>();
   for (const c of crafts) if (c.held?.line && by.has(c.held.on) && !swings.has(c.held.on)) swings.set(c.held.on, c);
   const out = new Map<string, Stands>();
-  const alone = (c: C): Stands => ({ r_m: c.near.r_m, axes: (c.heading && headed(c.heading, c.near.r_m, c.near.v_m_s, c.sun, c.heading.turn ? (turns(c.heading.turn.hz) ?? roundIn(c.heading.turn, c.after_s ?? 0)) : 0)) || free(c) });
+  const alone = (c: C): Stands => ({ r_m: c.near.r_m, axes: (c.heading && headed(c.heading, c.way?.r ?? c.near.r_m, c.way?.v ?? c.near.v_m_s, c.sun, c.heading.turn ? (turns(c.heading.turn.hz) ?? roundIn(c.heading.turn, c.after_s ?? 0)) : 0)) || free(c) });
   const stand = (c: C, above: readonly string[]): Stands => {
     const had = out.get(c.id);
     if (had) return had;

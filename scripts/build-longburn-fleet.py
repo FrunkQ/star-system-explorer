@@ -14,7 +14,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "longburn-fleet" / "pack.json"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
+# How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
+# intro and a how to use). Checked by tests/ui/store-packs.test.ts.
+INTRODUCTION = {
+    "what": "Twelve original torch ships from three builders: Mars slim and swept, Earth wide and heavy, the Belt bare truss and borrowed parts.",
+    "how": [
+        "In the Shipyard, Example ships has all twelve, from the battleship Weight of Evidence to the rock hopper Second Mortgage.",
+        "Open one and change it: every ship is built from the Starship parts pack.",
+        "On the Edit desk, right-click a world and Put a ship or station here to give your system a fleet.",
+        "The torch drive is fiction and says so. It throws water heated by deuterium, and each ship carries tanks for both."
+    ]
+}
 YEAR = 2300
 
 _spec = importlib.util.spec_from_file_location("ship_kit", ROOT / "scripts" / "build-mothership-ships.py")
@@ -426,6 +437,7 @@ def pack():
         "licence": "Our own ships and words: CC BY 4.0.",
         "requires": [{"id": "sse.starship-parts", "range": "^0.1"}],
         "provides": {"other": {
+            "introduction": INTRODUCTION,
             "about": {"label": "Longburn fleet", "title": "Longburn fleet", "fictional": True,
                       "text": "An original fleet for a Solar System of torch ships, built from Shipyard parts and ready to open and change there.",
                       "note": "Our own names, shapes and colours. Written by scripts/build-longburn-fleet.py."},

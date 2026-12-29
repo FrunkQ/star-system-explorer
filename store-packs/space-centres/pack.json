@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.space-centres",
- "version": "0.1.1",
+ "version": "0.1.2",
  "kind": [
   "universe"
  ],
@@ -15,6 +15,16 @@
  "licence": "CC-BY-4.0",
  "provides": {
   "other": {
+   "introduction": {
+    "what": "The real launch sites, each building standing from the day it was built: 145 pads and the best-known assembly halls.",
+    "how": [
+     "Set the clock in a Solar System campaign. What stands at each site follows the date.",
+     "Right-click Earth and press Land. Under Here on this day, choose a site and you are put down beside it.",
+     "Kennedy's pad 39A changes with the years: the Saturn V's tower, the Shuttle's, then Falcon's.",
+     "Press a building for its card. Recorded has a source. Estimated is our guess and says what is guessed.",
+     "Packs with rockets of their own stand them on these pads before a launch."
+    ]
+   },
    "about": {
     "label": "Space centres",
     "title": "Space centres",

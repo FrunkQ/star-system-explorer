@@ -217,7 +217,7 @@ pub struct Shape {
     pub sides: Option<u32>,
     /// A drawing variant the renderer knows ("capsule", "port", "open"
     /// trusswork, "flat" panel facing along its carrier's axis, "marking" a
-    /// landing pad's painted ring and number, "room" a prefabricated room of cells):
+    /// landing pad's painted ring and number, "room" a prefabricated room of cells, "wheel" what it stands on):
     /// presentation only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub look: Option<String>,

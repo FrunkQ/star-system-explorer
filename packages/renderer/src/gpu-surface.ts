@@ -39,12 +39,16 @@ import { createWindow, type WindowFrame } from "./gpu-window.ts";
 import { createAirTables, tableUv, type AirTable } from "./air-tables.ts";
 import { castShadows, createSunShadow } from "./gpu-shadow.ts";
 import { GROUND_MARCH, type GroundClipmap } from "./ground-clipmap.ts";
+import type { Library } from "./materials/library.ts";
+import { createLaunch, type LaunchFrame, type LaunchOnGround } from "./gpu-launch.ts";
 import { frothToDraw, MAX_TRAINS, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
 import { Discard, Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalize, normalWorld, modelWorldMatrix, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4, acos, atan, clamp, sign, texture, varying, cubeTexture, cameraProjectionMatrix, positionView } from "three/tsl";
 import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
 import { createWeather, type WeatherFrame } from "./gpu-weather.ts";
 import { createFire, type Flame } from "./gpu-fire.ts";
+import { createLandingDust } from "./gpu-landing-dust.ts";
+import type { LandingDust } from "./landing-dust.ts";
 import { makeLightClouds, type LightClouds } from "./gpu-light-cloud.ts";
 import { SHELL_CUBE, type ShellSky } from "./star-nebula.ts";
 import { airUnderDeck, lightAt, type GroundWeather } from "./ground-weather.ts";
@@ -134,7 +138,7 @@ export interface SurfaceFrame {
    * GD1: the star's own live face (star-now.ts `liveFace`: its cells, spots and darker limb), drawn on its disc where
    * that is wide enough to see; uploaded once per key and version. Absent: a plain disc darker at its limb.
    */
-  star_face?: { key: string; width: number; data: Uint8ClampedArray; disc: number } | null;
+  star_face?: { key: string; width: number; data: Uint8ClampedArray; disc: number; /** Its edge is a plain circle; a giant's is lifted and dropped by its cells, and is the face's own. */ round?: boolean } | null;
   /** The site's direction to the sky's pole, which the star's own pole is drawn along. */
   star_up?: [number, number, number];
   /** GD1: the ground's own light, linear radiance in the drawing's units: hot enough, it glows (hot-glow.ts). Absent: none. */
@@ -202,6 +206,8 @@ export interface SurfaceFrame {
   weather?: { here: GroundWeather; time_s: number; gravity_m_s2: number; ground_z?: (x: number, y: number) => number; lightning?: WeatherFrame["lightning"]; eye_m_s?: readonly [number, number, number] } | null;
   /** GD2: plants burning on the ground, and their flames' light in the drawing's units (gpu-fire.ts). Absent: none. */
   fire?: { flames: readonly Flame[]; light: readonly [number, number, number]; time_s: number } | null;
+  /** LB1: the dust a landing raises (landing-dust.ts), and the ground's own colour it is of. Absent: none. */
+  dust?: { now: LandingDust; albedo: readonly [number, number, number]; time_s: number } | null;
   /** The lamps' clock, seconds: marker lamps flash by it. Absent (reduced motion): they burn steadily. */
   lamp_time_s?: number;
   /** Seen from aboard (WX7, gpu-window.ts): the window round the view, what runs on it and what glows past it. Absent: none. */
@@ -274,8 +280,8 @@ function brightest(stars: { dirs: ArrayLike<number>; light: ArrayLike<number> })
   return most;
 }
 
-/** A live face as linear half floats, and what brings its disc's mean to 1 in each colour: the star's colour and light are the drawing's own. */
-export function starFaceTexels(face: { width: number; data: Uint8ClampedArray; disc: number }): { texels: Uint16Array<ArrayBuffer>; over_mean: [number, number, number] } {
+/** A live face as linear half floats (one that brings its own edge fades to nothing over it), and what brings its disc's mean to 1 in each colour: the star's colour and light are the drawing's own. */
+export function starFaceTexels(face: { width: number; data: Uint8ClampedArray; disc: number; round?: boolean }): { texels: Uint16Array<ArrayBuffer>; over_mean: [number, number, number] } {
   const { width: w, data } = face;
   const texels = new Uint16Array(w * w * 4);
   const sum = [0, 0, 0];
@@ -287,12 +293,13 @@ export function starFaceTexels(face: { width: number; data: Uint8ClampedArray; d
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
       const on = Math.hypot(x + 0.5 - w / 2, y + 0.5 - w / 2) < R - 1;
+      const there = face.round === false ? data[i + 3]! / 255 : 1;
       for (let c = 0; c < 3; c++) {
-        texels[i + c] = half[data[i + c]!]!;
-        if (on) sum[c]! += lin[data[i + c]!]!;
+        texels[i + c] = there === 1 ? half[data[i + c]!]! : DataUtils.toHalfFloat(lin[data[i + c]!]! * there);
+        if (on) sum[c]! += lin[data[i + c]!]! * there;
       }
       texels[i + 3] = half[255]!;
-      if (on) n++;
+      if (on) n += there;
     }
   return { texels, over_mean: sum.map((v) => (v > 0 ? n / v : 1)) as [number, number, number] };
 }
@@ -308,6 +315,11 @@ export interface SurfaceGpu {
   feelLander(f: FacePose): void;
   /** What else is built here (GC1, ground-built.ts): bases, pads, parked ships and wrecks, each as it stands on the drawn ground. */
   setBuilt: BuiltOnGround["set"];
+  /** A rocket and its pad (LP3), each piece a thing of its own; null: none. Posed and burning by `launchFrame`. */
+  setLaunch(things: Parameters<LaunchOnGround["set"]>[0] | null, lamp?: Parameters<LaunchOnGround["set"]>[1], soil?: [number, number, number] | null, library?: Library | null): void;
+  launchFrame(f: LaunchFrame | null): void;
+  /** One of them moved (a vehicle being driven); its shadow goes with it. */
+  moveBuilt: BuiltOnGround["move"];
   /** The lander's lamps in the site's frame (metres), so the page can light the ground from them (lights.ts). */
   landerLamps(): [number, number, number][];
   /** The lander's base, where its flame comes out (surface-lander.ts). */
@@ -375,6 +387,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   // Its live face: the picture, how much of it the disc takes, and the way the star's pole points.
   const uFaceOn = uniform(0);
   const uFaceDisc = uniform(0.9);
+  const uFaceRound = uniform(1); // 1: the star's edge is a circle; 0: the face brings its own
   const uFaceK = uniform(new Vector3(1, 1, 1));
   const uFaceUp = uniform(new Vector3(0, 0, 1));
   const uFaceSide = uniform(new Vector3(1, 0, 0));
@@ -405,6 +418,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const weather = createWeather(uEyeZ, uSun, tables);
   scene.add(weather.group);
   let fire: ReturnType<typeof createFire> | null = null;
+  let dust: ReturnType<typeof createLandingDust> | null = null;
 
   // GU1: the shared sky tables (air-luts.ts) and the sky's light on level ground (ground-air.ts), as half floats.
   const lutTex = (data: Float32Array, w: number, h: number) => {
@@ -636,7 +650,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // is the sine of its angle from the middle over the disc's own, which holds for a giant that fills the sky too.
     const off = d.sub(uSun.mul(dot(d, uSun))).div(uDiscS);
     const out2 = dot(off, off);
-    const disc = smoothstep(float(1).add(uDiscE), float(1).sub(uDiscE), out2).mul(select(dot(d, uSun).greaterThan(0), float(1), float(0))).mul(overLand(d));
+    const disc = mix(float(1), smoothstep(float(1).add(uDiscE), float(1).sub(uDiscE), out2), uFaceRound).mul(select(dot(d, uSun).greaterThan(0), float(1), float(0))).mul(overLand(d));
     // Darker toward its limb (Eddington's grey law over its mean), or its own live face.
     const limb = float(2).add(sqrt(max(float(1).sub(out2), float(0))).mul(3)).div(4);
     const faceAt = vec2(dot(off, uFaceSide), dot(off, uFaceUp).negate()).mul(uFaceDisc).mul(0.5).add(0.5);
@@ -974,6 +988,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       return vec4(weather.through(sky.add(glint), look, length(positionWorld)).mul(uExp), back);
     })(),
   };
+  // Light goes far into a cloud and out again: its lit side turns slowly to its dark one, and a flame behind it shows.
+  hullPaint.cloud = (alb, n, hides) => {
+    const p = positionWorld;
+    const round = max(dot(n, uSun).mul(0.55).add(0.45), 0.06);
+    const lit = alb.mul(sunLightOn(uSun).mul(round).add(skyLightOn(normalize(n.add(vec3(0, 0, 0.7))))).add(bounce(p, n)).add(lamps.lightOn(n, p)).add(lamps.lightOn(n.negate(), p).mul(0.45))).div(Math.PI);
+    return vec4(weather.through(lit, normalize(p), length(p)).mul(uExp), hides);
+  };
   const lander = createLander(hullPaint);
   site.add(lander.group);
   castShadows(lander.group);
@@ -981,6 +1002,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const builtHere = createBuilt(hullPaint);
   site.add(builtHere.group);
   let builtN = 0;
+  // A rocket on its pad or leaving it (LP3), made when one is first asked for.
+  let launch: LaunchOnGround | null = null;
+  let launchKey = "";
   const pane = createWindow(uWireInk, uWireGround);
   scene.add(pane.mesh);
 
@@ -1131,6 +1155,26 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       castShadows(builtHere.group);
       builtN++;
     },
+    setLaunch(things, lamp, soil, library) {
+      if (!things) {
+        if (launch) site.remove(launch.group), launch.dispose(), (launch = null);
+        launchKey = "";
+        return;
+      }
+      if (!launch) site.add((launch = createLaunch(hullPaint)).group);
+      launch.set(things, lamp!, soil, library);
+      castShadows(launch.group);
+      builtN++;
+    },
+    launchFrame(f) {
+      launch?.frame(f);
+      // Shadows follow what has moved a hand's breadth.
+      launchKey = f ? f.stands.map((s) => `${s.origin.map((v) => Math.round(v * 10))},${s.axes[0].map((v) => Math.round(v * 500))},${s.axes[1].map((v) => Math.round(v * 500))}`).join("|") : "";
+    },
+    moveBuilt(id, stand) {
+      builtHere.move(id, stand);
+      builtN++;
+    },
     landerBase() {
       return lander.base();
     },
@@ -1272,6 +1316,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         uDiscE.value = Math.max(0.002, Math.min(0.2, (2 * pixel) / drawn));
         const face = isTrue ? f.star_face : null;
         uFaceOn.value = face ? 1 : 0;
+        uFaceRound.value = face?.round === false ? 0 : 1;
         if (face && face.key !== faceKey) {
           faceKey = face.key;
           faceTex.dispose();
@@ -1397,6 +1442,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       pane.set(f.window ? { ...f.window, daylight: daylight.map((v, c) => v * dim(c)) as [number, number, number] } : null, camera, f.look, f.exposure);
       if (f.fire && isTrue && !fire) ((fire = createFire()), site.add(fire.mesh));
       fire?.set(isTrue ? (f.fire ?? null) : null, { eye: asked.eye, exposure: f.exposure, time_s: f.fire?.time_s ?? 0 });
+      if (f.dust && isTrue && !dust) ((dust = createLandingDust()), site.add(dust.group));
+      if (dust) {
+        // Loose grains catch the sun from any side, so with no air they are as bright at sunrise as at noon.
+        const shone = f.dust && f.air ? lightAt(ga, f.sun[2], Math.max(0, f.eye[2])) : [1, 1, 1].map((v) => (f.sun[2] > 0 ? v : 0));
+        const light = [0, 1, 2].map((c) => (f.sunRgb[c]! * shone[c]! + (f.starSky?.[c] ?? 0)) * dim(c)) as [number, number, number];
+        dust.set(isTrue ? (f.dust?.now ?? null) : null, { eye: asked.eye, exposure: f.exposure, daylight: light, sun: f.sun, albedo: f.dust?.albedo ?? [0, 0, 0], time_s: f.dust?.time_s ?? 0 });
+      }
       weather.set(
         {
           weather: f.weather?.here ?? null,
@@ -1451,6 +1503,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const wire = { look: f.wire ?? "lines", ...(f.wire_detail !== undefined ? { detail: f.wire_detail } : {}) } as const;
       lander.place(asked.eye, f.look, f.lamp_time_s ?? null, !!f.window, wire);
       builtHere.place(asked.eye, f.look, f.lamp_time_s ?? null, wire);
+      launch?.place(asked.eye, f.look, f.lamp_time_s ?? null, wire);
       if (ground && groundMap) {
         groundLast = ground.place(groundMap, { look: f.look, ...(f.wire ? { wire: f.wire } : {}), ...(f.wire_detail !== undefined ? { wire_detail: f.wire_detail } : {}), eye: asked.eye, sun: asked.sun, sun_radius: f.sun_radius, radius_m: f.radius_m });
         ground.group.visible = f.look !== "3d";
@@ -1472,7 +1525,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       if (isTrue) {
         castShadows(lander.group);
         const under = groundMap && ground ? groundMap.heightAt(f.eye[0], f.eye[1]) : Number.NaN;
-        shadow.update(renderer, scene, f.eye, f.sun, f.sun_radius, `${groundLast?.rocks ?? 0}|${groundLast?.rocks_version ?? 0}|${groundLast?.standing ?? 0}|${groundLast?.plants.version ?? 0}|${landerKey}|${builtN}`, Number.isFinite(under) ? under : undefined);
+        shadow.update(renderer, scene, f.eye, f.sun, f.sun_radius, `${groundLast?.rocks ?? 0}|${groundLast?.rocks_version ?? 0}|${groundLast?.standing ?? 0}|${groundLast?.plants.version ?? 0}|${landerKey}|${builtN}|${launchKey}`, Number.isFinite(under) ? under : undefined);
       }
       // True through the shared finish (VP1): half-float light, the eye's glare (the sun's disc and glint bloom by
       // the CIE curve), PBR Neutral and dither; the exposure is already in the materials (`uExp`).
@@ -1499,6 +1552,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       dropAll();
       lander.dispose();
       builtHere.dispose();
+      launch?.dispose();
       pane.dispose();
       shadow.dispose();
       dome.geometry.dispose();
@@ -1509,6 +1563,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       for (const c of shellCubes) c.into.dispose();
       weather.dispose();
       fire?.dispose();
+      dust?.dispose();
       starMat.dispose();
       for (const m of allMats()) m.dispose();
     },

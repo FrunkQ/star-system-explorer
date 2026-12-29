@@ -1,0 +1,28 @@
+{
+ "construct": "starlink-group-31-1",
+ "name": "Starlink Group 31-1 (26 satellites)",
+ "about": "The first Starlink V3 satellites put to work, let go one by one.",
+ "pieces": [
+  {
+   "from_s": 843873913,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6647137.0,
+     "e": 0.0010530849597352966,
+     "i_deg": 12.231446,
+     "node_deg": 294.558419,
+     "peri_deg": 247.657996,
+     "m0_deg": 38.627129,
+     "epoch_s": 843873913
+    }
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "where the ship let them go; each then climbs on its own engine, and that is not logged"
+  }
+ ],
+ "events": []
+}

@@ -102,7 +102,7 @@ export function scaleClass(kind: string, mass_kg: number | undefined): string {
 /** A scene subject's scale class, from its kind and (for a planet) its mass fact in Earth masses. */
 export function subjectClass(s: { kind: string; facts?: readonly { field: string; value: unknown }[] }): string {
   if (s.kind === "belt" || s.kind === "ring") return "ring";
-  if (s.kind === "station" || s.kind === "construct" || s.kind === "craft") return "construct";
+  if (s.kind === "station" || s.kind === "vehicle" || s.kind === "construct" || s.kind === "craft") return "construct";
   const m = s.facts?.find((f) => f.field === "mass_earth")?.value;
   return scaleClass(s.kind, typeof m === "number" ? m * constant("M_earth") : undefined);
 }

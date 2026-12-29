@@ -319,6 +319,17 @@ struct Fields {
     detail: f64,
 }
 
+/// A giant's bands in each half by the one jet count, before its own day is
+/// known here: the pack's usual day. The cloud deck's own count, from the
+/// world's day, takes over where there is one ([`SketchModel::with_jets`]).
+/// It is an ice giant where it weighs, by its gravity, less than one may.
+fn sketch_bands(s: &SurfaceSettings, env: &SurfaceEnvelope) -> f64 {
+    let r = env.reference_radius_m;
+    let most = s.regime_features.clouds.ice_giant_mass_earth * crate::M_EARTH_KG;
+    let ice = env.gravity_m_s2 < crate::laws::run("sse.planet.surface_gravity", &[most, r]);
+    crate::regimes::giant_jets(s, r, None, ice).1 as f64
+}
+
 impl SketchModel {
     /// The sketch for a world in a regime (normally `env.regime_now`).
     pub fn new(s: &SurfaceSettings, env: &SurfaceEnvelope, regime: &str, seed: &Seed) -> Self {
@@ -345,10 +356,11 @@ impl SketchModel {
             "sse.landform.gravity_relief",
             &[env.gravity_m_s2, sse_core::sheet::G0],
         );
-        let bands = m::round(crate::laws::run(
-            "sse.weather.sketch_bands",
-            &[s.tide.spin_hours],
-        ));
+        let bands = if def.style == "bands" {
+            sketch_bands(s, env)
+        } else {
+            0.0
+        };
         let mut model = SketchModel {
             regime: regime.to_string(),
             style: def.style.clone(),
@@ -530,6 +542,12 @@ impl SketchModel {
             albedo,
             liquid,
         }
+    }
+
+    /// The same sketch with the cloud deck's own count of jets in each half.
+    pub(crate) fn with_jets(mut self, jets: u32) -> Self {
+        self.bands = jets as f64;
+        self
     }
 
     /// The "bands" grammar at a direction, from its mid octave.

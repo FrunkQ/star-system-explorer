@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { journeyHold, pictureFrame, rideAt, ridePlan, routeSpan, sayNumber, stopBefore, stopCaption, type Approach, type RidePlan, type RouteRef, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { journeyHold, pictureFrame, rideAt, ridePlan, routeSpan, sayNumber, stopBefore, stopCaption, undrawnAt, type Approach, type RidePlan, type RouteRef, type Track, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -21,6 +21,7 @@
     from_s,
     setDate,
     dateWords,
+    nameOf = (id) => id,
     onclose,
   }: {
     session: ViewSession;
@@ -37,11 +38,14 @@
     /** Put the screen's date (seconds from the universe's present); never the campaign's clock. */
     setDate: (at_s: number) => void;
     dateWords: (at_s: number) => string;
+    /** What another craft on the route is called (a stage let go), from its id in the log. */
+    nameOf?: (construct: string) => string;
     onclose: () => void;
   } = $props();
 
   const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   let plan = $state.raw<RidePlan | null>(null);
+  let gaps = $state.raw<Track["gaps"]>([]);
   let failed = $state<string | null>(null);
 
   // The route's events from the kernel's track of it. A pack's log is held around the date shown (ships-feed), so the
@@ -55,8 +59,9 @@
       if (r.ok) {
         const span = routeSpan(route, r.track);
         if (!span) return void (failed = "The route has no dates to ride.");
-        const p = ridePlan({ ship: route.ship, ...span, events: r.track.marks, approach, reduced_motion: reduced });
+        const p = ridePlan({ ship: route.ship, ...span, events: r.track.marks.map((m) => (m.kind === "split" || m.kind === "join" ? { ...m, words: m.words.replace(/[\w:/@.-]+[\w]/g, nameOf) } : m)), approach, reduced_motion: reduced });
         if (!p.ok) return void (failed = `The route cannot be ridden: ${p.why}.`);
+        gaps = r.track.gaps;
         plan = p.plan;
         return;
       }
@@ -122,6 +127,7 @@
     }
   }
   const caption = $derived(frame?.stop && frame.hud !== false ? stopCaption(frame.stop, frame.words) : "");
+  const undrawn = $derived(!!plan && !!frame && !frame.done && frame.hud !== false && undrawnAt(gaps, frame.at_s));
   const tickAt = (s: number) => (plan ? `${(100 * (s - plan.from_s)) / (plan.to_s - plan.from_s)}%` : "0%");
   const stopNo = $derived(frame?.stop ? frame.stop.index : null);
 </script>
@@ -143,6 +149,7 @@
     <button type="button" class="quiet" onclick={onclose} aria-label="Leave the ride" data-ride-leave>Leave</button>
   </nav>
   {#if failed}<p class="said" role="status" data-ride-failed>{failed}</p>{:else if caption}<p class="said" role="status" data-ride-caption>{caption}</p>{/if}
+  {#if undrawn}<p class="said" role="status" data-ride-undrawn>Not drawn here: the log tells this stretch in words.</p>{/if}
 </section>
 
 <style>

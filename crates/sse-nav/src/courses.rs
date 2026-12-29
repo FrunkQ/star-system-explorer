@@ -57,6 +57,21 @@ pub fn hohmann_dv(mu: f64, r1: f64, r2: f64) -> (f64, f64) {
     (dv1.abs(), dv2.abs())
 }
 
+/// Why a steady push cannot be flown straight between two places, in words;
+/// none: it can. A straight line leaves out the star's pull, so the push must
+/// beat that pull at the nearer end, where it is strongest. A gentler drive
+/// coasts on an orbit or climbs in a spiral.
+pub(crate) fn too_gentle(mu: f64, a_m_s2: f64, r1: f64, r2: f64) -> Option<String> {
+    let r = r1.min(r2);
+    let pull = mu / (r * r);
+    (a_m_s2 <= pull).then(|| {
+        format!(
+            "its push of {a_m_s2:.4} m/s² is weaker than the star's own pull of {pull:.4} m/s² at {:.2} au, so it cannot fly a straight line: it coasts on an orbit or climbs in a spiral",
+            r / AU
+        )
+    })
+}
+
 fn longitude(r: V3) -> f64 {
     m::atan2(r[1], r[0])
 }
@@ -412,7 +427,15 @@ pub(crate) fn candidates(
     // Torch flights.
     let a = req.ship.accel_m_s2();
     let from_drift = matches!(req.from, Endpoint::State { .. });
-    if from_drift && req.ship.sustained && a > 0.0 {
+    let gentle = (req.ship.sustained && a > 0.0)
+        .then(|| too_gentle(mu, a, n1, n2))
+        .flatten();
+    if let Some(why) = gentle {
+        refused.push(Refused {
+            kind: "torch".into(),
+            why,
+        });
+    } else if from_drift && req.ship.sustained && a > 0.0 {
         let (flown, not) = burns_from_drift(&c, t0, tb)?;
         out.extend(flown);
         refused.extend(not);

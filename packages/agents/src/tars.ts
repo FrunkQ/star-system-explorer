@@ -11,6 +11,7 @@
 //
 // He is read only and allowed to be funny (the humour setting turns it down).
 import shelfDoc from "./tars.shelf.json" with { type: "json" };
+import helpDoc from "./ship-help.json" with { type: "json" };
 import { draftLoop, type Ask, type LoopResult } from "./loop.ts";
 import { readJson } from "./lifted.ts";
 import { strayNumbers } from "./minerva.ts";
@@ -25,7 +26,16 @@ export interface Passage {
   references?: { text: string; href: string | null }[];
 }
 
-export const SHELF: readonly Passage[] = (shelfDoc as { passages: Passage[] }).passages;
+/** The "Build a ship" help page (OS1), section by section: Help shows it and each section is a passage of Tars's. */
+export interface HelpSection {
+  id: string;
+  title: string;
+  text: string;
+  steps?: string[];
+}
+export const SHIP_HELP: readonly HelpSection[] = (helpDoc as { sections: HelpSection[] }).sections;
+
+export const SHELF: readonly Passage[] = [...(shelfDoc as { passages: Passage[] }).passages, ...SHIP_HELP.map((s) => ({ id: `ships-${s.id}`, title: s.title, place: helpDoc.place, text: [s.text, ...(s.steps ?? []).map((t, i) => `${i + 1}. ${t}`)].join(" ") }))];
 
 /** How many passages an answer is built from (Ovid: FOUND). */
 export const FOUND = 6;

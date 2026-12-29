@@ -168,10 +168,11 @@ def build():
             "    /// Z, the mass share of everything heavier.", f"    pub const Z: f64 = {lit((total - h - he) / total)};", "}"]
     # Mixture properties, by mixture id.
     for prop, doc in [("density", "Density, kg/m3"), ("yield_strength", "Yield strength, Pa"),
-                      ("thermal_conductivity", "Thermal conductivity, W/m/K")]:
+                      ("thermal_conductivity", "Thermal conductivity, W/m/K"),
+                      ("heat_capacity", "Heat capacity, J/kg/K")]:
         out += ["", f"/// {doc}, by mixture (the sheet's mixtures).", f"pub mod mixture_{prop} {{"]
         for mx in ref["mixtures"]:
-            v = mx.get(prop)
+            v = (mx.get("thermal") or {}).get(prop) if prop == "heat_capacity" else mx.get(prop)
             if isinstance(v, dict) and isinstance(v.get("v"), (int, float)):
                 out.append(f"    /// {mx['id']} ({v.get('src', '')}).")
                 out.append(f"    pub const {ident(mx['id'])}: f64 = {lit(v['v'])};")

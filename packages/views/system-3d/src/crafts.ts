@@ -1,7 +1,7 @@
 // The campaign's own craft beside their world in True (UR8): what the chart hands this view of each, and what a frame
 // of the drawing needs of it (renderer space-built.ts has the sums).
 import type { ShipBroken } from "../../../ui-contract/src/index.ts";
-import { brokenDrawn, brokenModel, CALM, FacePlay, hangs, MAX_DRAWN_RPM, spaceLight, stood, turning, usualBerth, type FacePose, type GpuBuilt, type SpaceModel, type Standing, type Stands, type Triad, cross } from "../../../renderer/src/index.ts";
+import { brokenDrawn, brokenModel, CALM, FacePlay, hangs, MAX_DRAWN_RPM, spaceLight, stood, turning, usualBerth, type FacePose, type GpuBuilt, type SpaceModel, type Standing, type Stands, type Triad, cross, type SpaceLight } from "../../../renderer/src/index.ts";
 
 type V3 = [number, number, number];
 
@@ -11,6 +11,8 @@ export interface CraftHere extends Standing {
   words: string;
   /** The world it circles, or is still beside on its way; its star ("star" as read) once it is clear of them. */
   with: string;
+  /** Between the stars: `with` is then the place it is at, and no body. */
+  open?: boolean;
   /** It is on its way somewhere, not going round. */
   course?: boolean;
   /** Its engines burn at the date shown: how hard, and the way they push it (`ships_at` `burn`). */
@@ -30,9 +32,14 @@ export interface CraftHere extends Standing {
   broken?: ShipBroken | undefined;
 }
 
+/** A way square to `along`, on the side `r` is, whichever way that is. */
+const aside = (r: V3, along: V3): V3 => {
+  const n = cross(r, along);
+  return Math.hypot(...n) > 1e-6 * Math.hypot(...r) ? n : cross(Math.abs(along[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], along);
+};
 /** One that nothing holds and nothing points: it turns if its state does, or hangs. */
 const axesFree = (c: CraftHere, turned_s: number): Triad => {
-  const { r_m, v_m_s } = c.near;
+  const { r: r_m, v: v_m_s } = c.way ?? { r: c.near.r_m, v: c.near.v_m_s };
   return c.model?.pose?.spin ? turning(c.model.pose.spin, r_m, v_m_s, turned_s) : hangs(c.model?.across_m ?? [1, 1, 1], r_m, v_m_s);
 };
 
@@ -49,7 +56,7 @@ export function standing(crafts: readonly CraftHere[], turned_s: number, rate = 
     // one held by another, or on a line with it, stands as the two do.
     crafts.map((c) =>
       c.burn && !c.held && !tied.has(c.id)
-        ? { ...c, heading: { of: "sky" as const, x: c.burn.along, y: cross(c.near.r_m, c.near.v_m_s) } }
+        ? { ...c, heading: { of: "sky" as const, x: c.burn.along, y: c.way ? aside(c.way.r, c.burn.along) : cross(c.near.r_m, c.near.v_m_s) } }
         : c.heading && !c.heading.turn && !tied.has(c.id) && c.model?.pose?.spin
           ? { ...c, heading: undefined }
           : c,
@@ -117,13 +124,13 @@ const toward = (r: Readonly<V3>): V3 => [-r[0], -r[1], -r[2]];
 export const flownOn = (r: V3, v: V3, dt_s: number): { r_m: V3; v_m_s: V3 } => ({ r_m: [r[0] + v[0] * dt_s, r[1] + v[1] * dt_s, r[2] + v[2] * dt_s], v_m_s: v });
 
 /** One craft for the drawing. No `sun`: the thing at the centre is its star. `turned_s`: how long the picture has run, for one that spins. `eye` is in the world's frame, in the drawing's units; `per_m` those units in a metre. */
-export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; radius_m: number; sun: V3 | null; star_rad: number; albedo: V3; lux: number; t_s: number | null; turned_s: number; calm?: boolean; heat?: { star_k: number; full_w_m2: number; world_w_m2: number; grey?: boolean } | null; faces?: CraftFaces }): GpuBuilt | null {
+export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; radius_m: number; sun: V3 | null; star_rad: number; albedo: V3; lux: number; t_s: number | null; turned_s: number; calm?: boolean; heat?: { star_k: number; full_w_m2: number; world_w_m2: number; grey?: boolean } | null; between?: { light: SpaceLight; sun: V3; down: V3 } | null; faces?: CraftFaces }): GpuBuilt | null {
   if (!c.model) return null;
   const { r_m } = c.near;
   // A place about its world, from its middle in its own frame.
   const own = (p: Readonly<V3>): V3 => c.axes!.map((a) => a[0] * (p[0] - r_m[0]) + a[1] * (p[1] - r_m[1]) + a[2] * (p[2] - r_m[2])) as V3;
-  const sun = o.sun ?? toward(r_m);
-  const light = o.sun ? spaceLight(r_m, o.radius_m, sun, o.star_rad, o.albedo) : { star: 1, world: [0, 0, 0] as V3 };
+  const sun = o.between?.sun ?? o.sun ?? toward(r_m);
+  const light = o.between ? o.between.light : o.sun ? spaceLight(r_m, o.radius_m, sun, o.star_rad, o.albedo) : { star: 1, world: [0, 0, 0] as V3 };
   // In infrared its world warms it by its own heat besides what it throws back.
   const world = o.heat && o.sun && o.heat.full_w_m2 > 0 ? (o.heat.world_w_m2 / o.heat.full_w_m2) * (o.radius_m / Math.hypot(...r_m)) ** 2 : 0;
   const broken = c.broken ? brokenDrawn(c.model, c.broken, c.after_s ?? 0, o.calm) : undefined;
@@ -138,7 +145,7 @@ export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; 
     ...(o.heat ? { heat: { star_k: o.heat.star_k, full_w_m2: o.heat.full_w_m2, world, ...(o.heat.grey ? { grey: true } : {}) } } : {}),
     lux: o.lux,
     sun,
-    down: toward(r_m),
+    down: o.between?.down ?? toward(r_m),
     t_s: o.t_s,
     face: o.faces?.at(c, o.t_s),
     turned_s: o.turned_s,

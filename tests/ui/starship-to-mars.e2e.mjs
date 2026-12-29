@@ -1,4 +1,4 @@
-// The Starship to Mars packs in a real browser, against the built shell (scripts/build-shell.sh first): the craft and the
+// The Starship to Mars packs in a real browser, against the built shell (scripts/build-shell.sh first): the parts, craft and
 // timeline added through the Open door over the Solar System, Roll call while the first crew is on its way, a ship's
 // card with its model, and the base on the ground on the day you look, as big as it was then.
 // Usage: node tests/ui/starship-to-mars.e2e.mjs [--screens <dir>]
@@ -13,7 +13,7 @@ import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness
 
 const { screens } = cli();
 const shot = shooter(screens, { settle: 2500 });
-const packs = ["starship-to-mars-craft", "starship-to-mars"];
+const packs = ["spaceflight-parts", "starship-to-mars-craft", "starship-to-mars"];
 const dir = mkdtempSync(join(tmpdir(), "stm-"));
 for (const p of packs) execFileSync(process.execPath, ["scripts/pack.mjs", "bundle", `store-packs/${p}`, join(dir, `${p}.json`)], { stdio: "pipe" });
 const server = await serve();

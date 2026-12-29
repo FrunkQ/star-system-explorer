@@ -331,3 +331,49 @@ fn with_no_time_known_to_reads_the_present() {
     assert_eq!(r["value"]["at_s"], 5, "{r}");
     assert_eq!(r["value"]["audiences"][0]["landmark"], "gm_only", "{r}");
 }
+
+/// A role made on the Switchboard is not in the record's seats: the GM's
+/// screen names it, and it has a row beside the table's.
+#[test]
+fn a_role_the_table_has_now_gets_a_row_of_its_own() {
+    let mut k = kernel();
+    set(
+        &mut k,
+        serde_json::json!({"address": TARN, "landmark": "known"}),
+    );
+    set(
+        &mut k,
+        serde_json::json!({"address": TARN, "landmark": "gm_only", "audience": "scout"}),
+    );
+    let ask = |k: &mut crate::Kernel, roles: serde_json::Value| {
+        send(
+            k,
+            serde_json::json!({"op": "known_to", "address": TARN, "at_s": 1, "roles": roles}),
+        )
+    };
+    let r = ask(
+        &mut k,
+        serde_json::json!([{"audience": "everyone", "label": "x"}, {"audience": "scout", "label": "Scouts"}, {"audience": "gm", "label": "Me"}]),
+    );
+    let rows: Vec<(&str, &str, &str)> = r["value"]["audiences"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| {
+            let s = |f: &str| a[f].as_str().unwrap();
+            (s("audience"), s("label"), s("landmark"))
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("everyone", "The table", "known"),
+            ("scout", "Scouts", "gm_only")
+        ]
+    );
+    let r = ask(
+        &mut k,
+        serde_json::json!([{"audience": "Not A Name!", "label": "x"}]),
+    );
+    assert_eq!(r["code"], "bad_audience", "{r}");
+}

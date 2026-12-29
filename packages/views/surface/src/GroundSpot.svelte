@@ -2,15 +2,19 @@
   // What a press on the ground says: natural, or artificial (dug out or filled in) and by how much. The game master may
   // pass a work off as a natural feature; players are then told it is one, and the game master still reads the truth.
   // A dam's label also says what the storm over it does, and lets the game master try a heavier one or break the wall.
-  import { floodSays, type Dam, type DamWater, type Groundwork, type SpotSays } from "../../../ui-contract/src/index.ts";
+  import { floodSays, sayNumber, type Dam, type DamWater, type Groundwork, type SpotSays } from "../../../ui-contract/src/index.ts";
   type Storm = { how: "weather" | DamWater; rain_mm_day: number; hours: number };
-  let { says, work, busy, refused, onnatural, onaway, onclose, dam = null, storm, places = [], rain_now = 0, onstorm }: { says: SpotSays; work: Groundwork | null; busy: boolean; refused: string; onnatural: (name: string | null) => void; onaway: () => void; onclose: () => void; dam?: Dam | null; storm?: Storm; places?: string[]; rain_now?: number; onstorm?: (s: Storm) => void } = $props();
+  let { says, work, busy, refused, onnatural, onaway, onclose, dam = null, storm, places = [], rain_now = 0, onstorm, cave_m = null, oninside }: { says: SpotSays; work: Groundwork | null; busy: boolean; refused: string; onnatural: (name: string | null) => void; onaway: () => void; onclose: () => void; dam?: Dam | null; storm?: Storm; places?: string[]; rain_now?: number; onstorm?: (s: Storm) => void; /** How far down the floor of a cave under the spot is, m. */ cave_m?: number | null; oninside?: () => void } = $props();
   const natural = $derived(work?.natural !== undefined);
 </script>
 
 <div class="spot" role="group" aria-label="This spot" data-ground-spot>
   <p class="title"><strong data-spot-title>{says.title}</strong><button class="quiet" onclick={onclose} aria-label="Close" data-spot-close>✕</button></p>
   {#each says.lines as l, i (i)}<p>{l}</p>{/each}
+  {#if cave_m !== null && oninside}
+    {#if !work?.shape.under}<p>A cave runs under here, its floor {sayNumber(cave_m, 0, { upTo: cave_m < 10 ? 1 : 0 })} m down.</p>{/if}
+    <button onclick={oninside} data-spot-inside>Go inside</button>
+  {/if}
   {#if dam?.lake && storm && onstorm}
     <label>The dam <select value={storm.how} onchange={(e) => onstorm({ ...storm, how: e.currentTarget.value as Storm["how"] })} data-dam-storm>
       <option value="weather">in the rain falling now</option>

@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| LB1-swept-tone. `SWEPT_BRIGHT` in `packages/renderer/src/gpu-ground.ts` | Ground a jet swept on a world with no air is drawn 10% brighter, on every such world; under air it shows the rock colour its dust hid | Measured from orbit at Chang'e 3 (10 ± 1%, Clegg-Watkins et al. 2016, doi 10.1016/j.icarus.2015.12.010) and much the same at the Apollo, Luna and Surveyor sites; nobody has measured another airless ground | Reflectance from how the grains are packed (Hapke's porosity term), before and after the loose crust goes | stand-in, a picture only |

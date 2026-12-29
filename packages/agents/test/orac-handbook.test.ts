@@ -56,8 +56,8 @@ test("no family of the catalogue is ever left out, however long the ones before 
 test("every catalogue family a form sends Orac to read is one the app gives him", () => {
   const families = new Set([...src.join("\n").matchAll(/key: `(\w+):\$\{/g)].map((m) => m[1]!));
   const singles = new Set([...src.join("\n").matchAll(/key: "([\w:]+)"/g)].map((m) => m[1]!));
-  for (const m of `${src.join("\n")}\n${all}`.matchAll(/\bneed (\w+):</g)) assert.ok(families.has(m[1]!) || m[1] === "figures", `a form says to read ${m[1]}:<id>, but no entry has such a key`);
+  for (const m of `${src.join("\n")}\n${all}`.matchAll(/\bneed (\w+):</g)) assert.ok(families.has(m[1]!) || ["figures", "parts"].includes(m[1]!), `a form says to read ${m[1]}:<id>, but no entry has such a key`);
   for (const m of src.join("\n").matchAll(/\(need (\w+)[ )]/g)) if (m[1] !== "it") assert.ok(singles.has(m[1]!), `a form says to read ${m[1]}, but no entry has that key`);
-  assert.ok(host.includes("atomEntries(") && host.includes("figureLookup("));
+  assert.ok(host.includes("atomEntries(") && host.includes("figureLookup(") && host.includes("shipLookup("));
   assert.match(atomEntries([{ id: "sse.x.y", version: "1.0.0", cost_class: "light", inputs: [], outputs: [], params: [], references: [], explain: { curious: "What it does." }, code: true }])[0]!.line, /^\[code block\] What it does\.$/);
 });

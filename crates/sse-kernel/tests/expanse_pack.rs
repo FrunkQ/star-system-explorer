@@ -82,6 +82,8 @@ fn the_rocinante_flies_on_the_packs_figures() {
     assert!((11.5..12.5).contains(&g), "{rec}");
     let dv = s["needs"]["drive"]["delta_v_m_s"].as_f64().unwrap();
     assert!((3.40e6..3.47e6).contains(&dv), "{dv}");
+    // At 12 g her tanks last under six hours, but her crew take 3 g: a day's burn, a torch ship by her own parts (VS4).
+    assert_eq!(rec["sustained"], true, "{rec}");
 }
 
 /// Every warship and ice hauler is a build of parts, and the kernel flies it
