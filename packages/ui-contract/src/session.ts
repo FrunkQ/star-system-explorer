@@ -558,6 +558,7 @@ export interface ViewSession {
   effectAtRange(asks: import("./range-rings.ts").RangeAsk[]): Promise<{ ok: true; effects: import("./range-rings.ts").RangeEffect[] } | { ok: false; code: string; message: string }>;
   /** A ship's figures from the kernel's ship blocks (SS1 `ship_sums`): what it needs, carries and can do, for a ship
    * record or id, or a build recipe summed from the loaded parts. Every screen's ship numbers come from here. */
+  fleetPlan(ask: ReturnType<typeof import("./scenario.ts").fleetAsk>): Promise<{ ok: true; plan: import("./scenario.ts").FleetPlan } | { ok: false; code: string; message: string }>;
   shipSums(ask: import("./ship-sums.ts").ShipSumsAsk): Promise<{ ok: true; sums: import("./ship-sums.ts").ShipSums } | { ok: false; code: string; message: string }>;
   /** A station's figures from the kernel's station blocks (SS2 `station_sums`): ask once for what its shape is sized
    * from, then with the shape's `frame` for spin, strength, escape speed and berths. */
@@ -2506,6 +2507,12 @@ export class Session implements ViewSession {
   async warmTo(ask: { world: string; t_k: number; instead_of?: string; form?: import("./built-forms.ts").FormAsk }): ReturnType<ViewSession["warmTo"]> {
     const r = await this.#call({ op: "warm_to", ...ask } as unknown as Json);
     return r.type === "warmed_to" ? { ok: true, warmed: r as unknown as import("./built-forms.ts").WarmedTo } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  /** A fleet filled in orbit (MS2, kernel `fleet_plan`): each ship's fuel, the tankers and stores, what boils away. */
+  async fleetPlan(ask: ReturnType<typeof import("./scenario.ts").fleetAsk>): Promise<{ ok: true; plan: import("./scenario.ts").FleetPlan } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "fleet_plan", ...ask } as unknown as Json);
+    return r.type === "fleet_planned" ? { ok: true, plan: (r as unknown as { plan: import("./scenario.ts").FleetPlan }).plan } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   /** A station's figures from the kernel's station blocks (SS2 `station_sums`). */

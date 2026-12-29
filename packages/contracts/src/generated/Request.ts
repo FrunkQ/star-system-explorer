@@ -555,7 +555,20 @@ year?: bigint, } | { "op": "check_set", pack: unknown, } | { "op": "disclosures"
  * `{emissivity, two_sided}`). Given, the answer's `radiators` sizes
  * each temperature's panels through `sse.ship.radiator_area`.
  */
-radiator?: unknown, } | { "op": "ship_sums", ship?: unknown, build?: unknown, year?: number, shell_m2?: number, waste_per_jet?: number, legs?: { dv_m_s: number, cargo_t?: number }[], refuel?: boolean, reserve?: number, 
+radiator?: unknown, } | { "op": "fleet_plan", 
+/**
+ * The ships, by kind: weights in tonnes, pushes and exhaust in km/s.
+ */
+fleets: unknown[], 
+/**
+ * The tanks in orbit and their tankers; absent, ships are filled where they stand.
+ */
+stores?: unknown, 
+/**
+ * MS4: also answer `days`: every tanker flight and every ship's
+ * filling with its store and day, and what each store lost.
+ */
+days?: boolean, } | { "op": "ship_sums", ship?: unknown, build?: unknown, year?: number, shell_m2?: number, waste_per_jet?: number, legs?: { dv_m_s: number, cargo_t?: number }[], refuel?: boolean, reserve?: number, 
 /**
  * One engine's thrust, N: with `legs`, the answer gives each
  * engine's thrust-to-weight at the start of the first leg.

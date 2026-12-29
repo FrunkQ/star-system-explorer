@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "store-packs" / "for-all-mankind"
 CRAFT = "fan.for-all-mankind-parts"
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 SHOW, OURS, REAL = "authored", "estimated", "recorded"
 SRC = {SHOW: "for-all-mankind", OURS: "estimate", REAL: "gcat"}
 
@@ -38,11 +38,11 @@ DAY, HOUR = 86400, 3600
 
 # Where the chart has the worlds at each end of the two races to Titan (`ships_at` over the real Solar System; the test
 # in crates/sse-kernel/src/for_all_mankind_tests.rs fails if the chart moves them).
-MARS_LEFT, TITAN_LANDED = (-159146948787, -170293530465, 339625839), (-1202695869588, -834982528367, 62402090928)
-EARTH_LEFT, TITAN_MISSED = (60537019088, -139483265382, 4059606), (-1206975460368, -828096491140, 62452789393)
-# How each of them moves round the Sun then, metres a second (the same chart, ten minutes either side).
-MARS_LEFT_V, TITAN_LANDED_V = (18615.3, -14472.2, -760.3), (4975.2, -7954.9, -59.8)
-EARTH_LEFT_V, TITAN_MISSED_V = (26841.4, 11748.1, -0.4), (4931.3, -7985.0, -57.5)
+MARS_LEFT, TITAN_LANDED = (-159146948787, -170293530465, 339625839), (-1203243047959, -833854962296, 62408610507)
+EARTH_LEFT, TITAN_MISSED = (60537019088, -139483265382, 4059606), (-1207509259655, -829211718440, 62446366080)
+# How each of them moves round the Sun then, metres a second (the same chart).
+MARS_LEFT_V, TITAN_LANDED_V = (18615.3, -14472.2, -760.3), (-43.9, -10218.6, -72.8)
+EARTH_LEFT_V, TITAN_MISSED_V = (26841.4, 11748.1, -0.4), (9959.6, -10229.0, -70.5)
 
 
 def at(when):

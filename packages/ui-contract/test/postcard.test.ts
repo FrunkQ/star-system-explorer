@@ -28,7 +28,7 @@ import {
   type Postcard,
 } from "../src/postcard.ts";
 import type { Clip } from "../src/clip.ts";
-import { postcardSetsOn, setPack } from "../src/postcard-sets.ts";
+import { laterThan, postcardSetsOn, setPack } from "../src/postcard-sets.ts";
 import { readFileSync } from "node:fs";
 
 const pose: Pose = poseOfGlobe("u:sol/mars", 30, 20, 3.39e6);
@@ -252,6 +252,20 @@ test("postcard sets read from packs; a later pack's set of the same id replaces 
   ]);
   assert.deepEqual(r.sets.map((s) => [s.id, s.title, s.pack, s.cards.length]), [["s", "Second", "b", 1]]);
   assert.equal(r.problems.length, 3, r.problems.join("; "));
+});
+
+test("a story's cards say how long after the last each one is, and only a story's", () => {
+  const b = fixDate(makeCard([], at, "Mars", "Body"), 4.6e9);
+  const card = (id: string, at_s?: number) => {
+    const { at_s: _own, ...rest } = b;
+    return envelope({ ...rest, ...(at_s === undefined ? {} : { at_s }) }, address, { id, name: id });
+  };
+  const cards = [card("a", 1000), card("b"), card("c", 1000 + 86400), card("d", 1000 + 86400 + 60), card("e", 500), card("f", 500 + 3600)];
+  // One with no date is passed over, a minute is not worth saying, and a step back says nothing.
+  assert.deepEqual([...laterThan({ id: "s", title: "S", pack: "p", cards, story: true })], [["c", 86400], ["f", 3600]]);
+  assert.equal(laterThan({ id: "s", title: "S", pack: "p", cards }).size, 0);
+  const read = (story: unknown) => postcardSetsOn([setPack("p", { schema: "sse.postcards/1", id: "s", title: "S", story, cards: JSON.parse(JSON.stringify(cards)) })]).sets[0]!.story;
+  assert.deepEqual([read(true), read("yes"), read(undefined)], [true, undefined, undefined]);
 });
 
 test("the base set beside the base presentation pack reads, every card with its stamp and origin", () => {

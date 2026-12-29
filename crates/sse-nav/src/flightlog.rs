@@ -399,7 +399,8 @@ pub struct Piece {
 /// SSE3's journey stop, every field kept so its totals sum unchanged.
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Stop {
-    /// depart, arrive, load, unload, mine, refuel, loiter, stuck, disengage.
+    /// depart, arrive, load, unload, mine, refuel, vent (what boiled away),
+    /// loiter, stuck, disengage.
     #[serde(rename = "type")]
     pub kind: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -582,6 +583,26 @@ pub trait Ephemeris {
     fn dock(&self, _to: &str, _port: Option<&str>, _t_s: i64) -> Option<crate::docks::Held> {
         None
     }
+    /// The moon `name` means, by its own address, where the ephemeris knows one and `name` is no body of its own.
+    /// `body` never answers for it, so no voyage is planned differently because a moon is known.
+    fn moon(&self, _name: &str) -> Option<String> {
+        None
+    }
+    /// A moon's place and velocity around the star, and its GM, by its own address.
+    fn moon_at(&self, _address: &str, _t: Instant) -> Option<(V3, V3, f64)> {
+        None
+    }
+    /// The body a moon goes round, by the moon's own address.
+    fn moon_round(&self, _address: &str) -> Option<String> {
+        None
+    }
+    /// Where a craft at `name` is: a moon at its own place, anything else as `body` has it.
+    fn place(&self, name: &str, t: Instant) -> Option<(V3, V3, f64)> {
+        match self.moon(name) {
+            Some(m) => self.moon_at(&m, t),
+            None => self.body(name, t),
+        }
+    }
     /// The name a body goes by, for words (a log may name it by its address).
     fn name_of(&self, name: &str) -> String {
         name.to_string()
@@ -638,9 +659,30 @@ impl Ephemeris for NavSystem {
     fn dock(&self, to: &str, port: Option<&str>, t_s: i64) -> Option<crate::docks::Held> {
         crate::docks::held(&self.structures, to, port, t_s)
     }
+    fn moon(&self, name: &str) -> Option<String> {
+        if self.is_star(name) || NavSystem::body(self, name).is_some() {
+            return None;
+        }
+        self.moons.as_ref()?.0.find(name)
+    }
+    fn moon_round(&self, address: &str) -> Option<String> {
+        self.moons.as_ref()?.0.round(address)
+    }
+    fn moon_at(&self, address: &str, t: Instant) -> Option<(V3, V3, f64)> {
+        let m = self.moons.as_ref()?.0.at(address, t)?;
+        let (r, v) = self.at_date(NavSystem::body(self, &m.planet)?, t);
+        Some((add(r, m.r_m), add(v, m.v_m_s), m.mu))
+    }
     fn name_of(&self, name: &str) -> String {
         if self.is_star(name) {
             return self.star_name.clone().unwrap_or_else(|| self.name.clone());
+        }
+        if let Some(m) = self.moon(name) {
+            return self
+                .moons
+                .as_ref()
+                .and_then(|k| k.0.name(&m))
+                .map_or(m, |n| said(&n));
         }
         NavSystem::body(self, name).map_or_else(|| name.to_string(), |b| b.name.clone())
     }
@@ -650,6 +692,14 @@ impl Ephemeris for NavSystem {
             .cloned()
             .or_else(|| drawn_star_name(address))
             .unwrap_or_else(|| address.to_string())
+    }
+}
+
+/// Earth's own is "the Moon" in a sentence; every other moon goes by its name.
+fn said(name: &str) -> String {
+    match name {
+        "Moon" => "the Moon".into(),
+        n => n.into(),
     }
 }
 
@@ -725,7 +775,7 @@ impl FlightLog {
         // Held to a structure (MG1), which keeps no log: at its dock.
         if let State::Mounted { to, port, .. } = &p.state {
             if let Some(d) = eph.dock(to, port.as_deref(), t_s) {
-                if let Some((rb, vb, _)) = eph.body(&d.around, t) {
+                if let Some((rb, vb, _)) = eph.place(&d.around, t) {
                     return At {
                         r_m: Some(add(rb, d.r_m)),
                         v_m_s: Some(add(vb, d.v_m_s)),
@@ -735,7 +785,7 @@ impl FlightLog {
             }
         }
         match &p.state {
-            State::Orbit { around, elements } => match eph.body(around, t) {
+            State::Orbit { around, elements } => match eph.place(around, t) {
                 Some((rb, vb, mu)) => {
                     let (r, v) = elements.state(mu, (t_s - elements.epoch_s) as f64);
                     At {
@@ -766,7 +816,7 @@ impl FlightLog {
                 } else {
                     self.at_piece(i - 1, p.from_s, eph)
                 };
-                let end = eph.body(to, Instant::seconds(*arrive_s));
+                let end = eph.place(to, Instant::seconds(*arrive_s));
                 let tof = (*arrive_s - p.from_s) as f64;
                 match (start, end) {
                     (Some(r1), Some((r2, _, _))) if tof > 0.0 => {
@@ -806,7 +856,7 @@ impl FlightLog {
                 let depart = planned_departure(p, course);
                 match from
                     .filter(|_| t_s <= depart)
-                    .and_then(|f| eph.body(f, t).map(|b| (f, b)))
+                    .and_then(|f| eph.place(f, t).map(|b| (f, b)))
                 {
                     Some((f, (r, v, _))) => At {
                         kind: "course".into(),
@@ -828,7 +878,7 @@ impl FlightLog {
                 }
             }
             State::Landed { body, wrecked, .. } => {
-                let r = eph.body(body, t);
+                let r = eph.place(body, t);
                 At {
                     kind: "landed".into(),
                     r_m: r.map(|x| x.0),
@@ -836,8 +886,8 @@ impl FlightLog {
                     with: Some(body.clone()),
                     mark: Some(p.mark),
                     words: match wrecked {
-                        Some(_) => format!("wrecked on the ground on {body}"),
-                        None => format!("on the ground on {body}"),
+                        Some(_) => format!("wrecked on the ground on {}", eph.name_of(body)),
+                        None => format!("on the ground on {}", eph.name_of(body)),
                     },
                     progress: None,
                     at_pc: None,
@@ -846,7 +896,7 @@ impl FlightLog {
                 }
             }
             State::Aloft { body, p_bar, .. } => {
-                let r = eph.body(body, t);
+                let r = eph.place(body, t);
                 At {
                     kind: "aloft".into(),
                     r_m: r.map(|x| x.0),
@@ -865,7 +915,7 @@ impl FlightLog {
                 }
             }
             State::Hop { body, .. } => {
-                let r = eph.body(body, t);
+                let r = eph.place(body, t);
                 At {
                     kind: "hop".into(),
                     r_m: r.map(|x| x.0),

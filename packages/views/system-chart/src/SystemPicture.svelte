@@ -269,6 +269,16 @@
     const ordered = warmOrder(scene.subjects, sys, sel, worldUses());
     const order = [...ordered.filter((s) => worlds.includes(s)), ...worlds.filter((s) => !ordered.includes(s))];
     keepSystem(sys);
+    // A world some card has read already (its own, or that of a ship over it) wears that face from the first picture: the
+    // reader below asks the kernel the date first, which can be a long queue.
+    untrack(() => {
+      const kept = worlds.flatMap((w) => {
+        const t = trueSurfaces.get(`${sys}|${w.address}`);
+        const face = t && typeof t !== "string" ? t : t === undefined ? trueRough.get(`${sys}|${w.address}`) : undefined;
+        return face && !surfaces.has(w.address) ? [[w.address, face] as const] : [];
+      });
+      if (kept.length) surfaces = new Map([...surfaces, ...kept]);
+    });
     // The reader runs untracked: worlds already kept are put in `surfaces` without waiting, so a tracked read of
     // `surfaces` here would make the effect depend on what it writes and run again without end (the tab froze on
     // choosing a world once one surface was kept, Alex 23 Nov).

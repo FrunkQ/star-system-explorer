@@ -1329,7 +1329,7 @@ impl FlightLog {
                         }
                         one.at(p.from_s, eph).r_m
                     });
-                    let end = eph.body(to, Instant::seconds(*arrive_s));
+                    let end = eph.place(to, Instant::seconds(*arrive_s));
                     let tof = (*arrive_s - p.from_s) as f64;
                     let mu = eph.star_mu();
                     let el = match (start, end) {
@@ -1575,7 +1575,7 @@ impl FlightLog {
     /// a torch flight or a spiral flies straight from the orbit and is given
     /// no size (fudge register: "torch flights fly straight").
     pub fn end_burns(&self, eph: &dyn Ephemeris) -> Vec<TrackMark> {
-        let one = |q: &Piece, t: i64| {
+        let of = |q: &Piece, t: i64, eph: &dyn Ephemeris| {
             FlightLog {
                 construct: String::new(),
                 name: String::new(),
@@ -1585,6 +1585,7 @@ impl FlightLog {
             }
             .at(t, eph)
         };
+        let one = |q: &Piece, t: i64| of(q, t, eph);
         let conic = |s: &State| {
             matches!(
                 s,
@@ -1648,7 +1649,16 @@ impl FlightLog {
                 _ => continue,
             };
             let (x, y) = (one(a, t), one(b, t));
-            let dv = match (x.v_m_s, y.v_m_s) {
+            // A leg planned to or from a moon is flown to its planet: its burn is sized as it was planned.
+            let at_planet = eph.moon(world).is_some()
+                && matches!(&flight.state, State::Course { course: Course::Coast { around, .. } } if around == world);
+            let (u, v) = if at_planet {
+                let bare = PlanetsOnly(eph);
+                (of(a, t, &bare).v_m_s, of(b, t, &bare).v_m_s)
+            } else {
+                (x.v_m_s, y.v_m_s)
+            };
+            let dv = match (u, v) {
                 (Some(u), Some(v)) if conic(&flight.state) => Some(norm(sub(v, u))),
                 _ => None,
             };
@@ -1880,6 +1890,18 @@ impl FlightLog {
     }
 }
 
+/// The bodies voyages are planned between, a moon answering as its planet.
+struct PlanetsOnly<'a>(&'a dyn Ephemeris);
+
+impl Ephemeris for PlanetsOnly<'_> {
+    fn body(&self, name: &str, t: Instant) -> Option<(V3, V3, f64)> {
+        self.0.body(name, t)
+    }
+    fn star_mu(&self) -> f64 {
+        self.0.star_mu()
+    }
+}
+
 /// An ephemeris that finds a body by its address, its name, or the last key
 /// of an address written for another copy of the system
 /// (`u:sol/sys:sun/body:earth` finds Earth wherever it is held), and a moon
@@ -1919,9 +1941,9 @@ impl Lenient<'_> {
         }
         None
     }
-    /// Whether `name` is drawn at a host standing in for it.
+    /// Whether a craft at `name` is drawn at a host standing in for it.
     pub fn stood_in(&self, name: &str) -> bool {
-        self.resolve(name).is_some_and(|(_, s)| s)
+        self.resolve(name).is_some_and(|(_, s)| s) && self.moon(name).is_none()
     }
 }
 
@@ -1941,7 +1963,22 @@ impl Ephemeris for Lenient<'_> {
     fn dock(&self, to: &str, port: Option<&str>, t_s: i64) -> Option<crate::docks::Held> {
         self.inner.dock(to, port, t_s)
     }
+    fn moon(&self, name: &str) -> Option<String> {
+        match self.resolve(name) {
+            Some((_, false)) => None,
+            _ => self.inner.moon(name),
+        }
+    }
+    fn moon_at(&self, address: &str, t: Instant) -> Option<(V3, V3, f64)> {
+        self.inner.moon_at(address, t)
+    }
+    fn moon_round(&self, address: &str) -> Option<String> {
+        self.inner.moon_round(address)
+    }
     fn name_of(&self, name: &str) -> String {
+        if let Some(m) = self.moon(name) {
+            return self.inner.name_of(&m);
+        }
         match self.resolve(name) {
             // A moon drawn at its planet keeps its own name in words.
             Some((n, false)) => self.inner.name_of(&n),

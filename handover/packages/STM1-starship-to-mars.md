@@ -53,6 +53,10 @@
 
 On the second group, on top of the surface physics blocks. One block added (`sse.flight.level_lift`) with its own new reach answer; no saved answer moves, so there is no epoch entry.
 
+## Totals that add themselves up (28 Dec)
+
+For the mission overview (thread "Plan colony missions to Mars and Moon"): launch rows gained `purpose`, `step` and `construct`; stops carry the step in `journey_id`; boil-off is logged as `vent` stops on the depots (1,575 t in all). When tanks lose fuel over time as physics, that replaces the `vent` stops.
+
 ## One Starship V3 (28 Dec, with RS10)
 
 - The third Starship as it flew lives in `sse.spaceflight-parts` (`scripts/spaceflight/starship.py`). The craft pack requires it, and its own copies of the hull, tiles, flaps, ring, fins, Raptors and the designs `ship`, `booster` and `stack` are gone. Its other ships are drawn with the same shapes: `ship_hull`, `ship_tiles`, `ship_flaps` and `booster_hull` take a length and an outline.

@@ -180,6 +180,8 @@ mod local_stars;
 mod local_stars_tests;
 #[cfg(test)]
 mod matter_tests;
+#[cfg(test)]
+mod moon_flight_tests;
 pub mod motion;
 #[cfg(test)]
 mod mount_log_tests;
@@ -4077,8 +4079,7 @@ fn ephemeris(
     let Some(w) = NavAsk::resolve(Some(&mut *u), fixture, inline, system, None)? else {
         return Ok(None);
     };
-    let (s, _) = nav::nav_system(w.source(Some(u), &[], false))?;
-    Ok(Some(s))
+    Ok(Some(nav::flight_system(w.source(Some(u), &[], false))?))
 }
 
 /// Two handlers stay beside the kernel for now, each because of a ledger kept by

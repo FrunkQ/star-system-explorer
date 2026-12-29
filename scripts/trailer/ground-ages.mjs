@@ -120,9 +120,9 @@ try {
       await page.waitForSelector("[data-surface][data-look='true']", { timeout: 60000 });
       await page.keyboard.press("Escape");
     }
-    const slider = await age.elementHandle();
-    const said = await panel.locator(".scrub").elementHandle();
-    const note = await page.locator("[data-surface]").elementHandle();
+    const slider = await age.elementHandle({ timeout: 180000 });
+    const said = await panel.locator(".scrub").elementHandle({ timeout: 180000 });
+    const note = await page.locator("[data-surface]").elementHandle({ timeout: 180000 });
     await page.evaluate(() => {
       const picture = document.querySelector("[data-surface] [data-ground]");
       picture.dataset.film = "";
@@ -153,8 +153,11 @@ try {
       if (whole && Number(v.sharp) > 0) await page.waitForFunction(sharpened, Number(v.sharp), { timeout: 120000, polling: "raf" });
       writeFileSync(join(v.out, `step-${String(i).padStart(3, "0")}${wanted.filter((n) => n === i).length > 1 ? `-${String(k - wanted.indexOf(i)).padStart(3, "0")}` : ""}.jpg`), await page.screenshot({ type: "jpeg", quality: 92, timeout: 180000 }));
       const marks = await note.evaluate((e) => ({ age_myr: Number(e.dataset.then), sea_left: Number(e.dataset.thenSea), ground_k: Number(e.dataset.thenK) }));
-      steps.push({ step: i, ...(lives > 0 ? { star_lives: k * lives } : {}), ...(clock > 0 ? { clock_s: k * clock } : {}), words: (await said.textContent()).replace(/\s+/g, " ").trim(), ...marks, whole });
-      say(i, whole ? "" : "NOT WHOLE", JSON.stringify(marks), steps.at(-1).words.slice(0, 90));
+      // The picture's own pixels: a drawing smaller than the page would only be enlarged.
+      const drawn = await page.evaluate(() => { const c = [...document.querySelectorAll("[data-surface] canvas")].sort((a, b) => b.width - a.width)[0]; return c ? [c.width, c.height] : null; });
+      const soft = !!drawn && (drawn[0] < viewport.width || drawn[1] < viewport.height);
+      steps.push({ step: i, ...(lives > 0 ? { star_lives: k * lives } : {}), ...(clock > 0 ? { clock_s: k * clock } : {}), words: (await said.textContent()).replace(/\s+/g, " ").trim(), ...marks, whole, drawn });
+      say(i, whole ? "" : "NOT WHOLE", ...(soft ? [`DRAWN SMALL ${drawn.join("x")}`] : []), JSON.stringify(marks), steps.at(-1).words.slice(0, 90));
     }
     writeFileSync(join(v.out, `steps-${wanted[0]}.json`), JSON.stringify(steps, null, 1));
   }

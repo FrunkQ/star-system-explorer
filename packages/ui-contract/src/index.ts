@@ -138,7 +138,7 @@ export * from "./door-settled.ts";
 export { GROUND_TURN_MS, campaignGrounds, outsideGround, groundCandidates, pickGround, groundTurns } from "./grounds.ts";
 export type { GroundCandidate, GroundSet } from "./grounds.ts";
 export { keepStamp, stampFor, stampOf } from "./postcard-stamps.ts";
-export { POSTCARD_SET_SCHEMA, placeSet, postcardSetsOn, setPack } from "./postcard-sets.ts";
+export { POSTCARD_SET_SCHEMA, laterThan, placeSet, postcardSetsOn, setPack } from "./postcard-sets.ts";
 export type { PostcardSet, SetHere } from "./postcard-sets.ts";
 export { CAPTION_MAX, FLIGHT_CLIP_MOST_BYTES, flightClipFrom, clipAsSystem, goesInOrigin, ORIGIN_NEVER, DEFAULT_MESSAGE, FROM_MAX, MESSAGE_EXPIRED, MESSAGE_MAX, NAME_MAX, POSTCARD_FILE_SUFFIX, POSTCARD_LINK_KEY, POSTCARD_MAX, POSTCARD_PNG_KEY, POSTCARD_SCHEMA, POSTCARD_SITE, STAMP_SIDE, MIX_LINES, STILL_INSTRUMENTS, checkMessage, mixFrom, checkPostcard, clipThroughSeat, envelope, fixDate, forShop, frontView, goesWith, isPostcard, looksLikePostcard, makeMessage, packsNeeded, postcardBlocker, postcardFile, postcardHere, postcardId, postcardLink, postcardOfPng, postcardPng, postcardText, readPostcard, shopRefusal, withMessage } from "./postcard.ts";
 export { isPng, pngText, pngWithText } from "./png-text.ts";
@@ -311,6 +311,8 @@ export { gearing, roundFigures, resonanceCatches, nearestCatch } from "./drag.ts
 export type { Catch } from "./drag.ts";
 // Roll call (track SH): who was in flight on a day, aboard what and where, from flight logs and stays.
 export * from "./rollcall.ts";
+export * from "./scenario.ts";
+export * from "./scenario-flights.ts";
 // In memory (track SH6): the names of those who died, from a pack's in-memory.json.
 export * from "./inmemory.ts";
 export * from "./namescarried.ts";
