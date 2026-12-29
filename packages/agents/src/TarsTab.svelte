@@ -62,7 +62,7 @@
     <blockquote class="answer" data-answer data-by={answer.by}>{answer.words}</blockquote>
     {#if answer.sources.length}
       <p class="meta" data-sources>From: {#each answer.sources as p, i (p.id)}{i ? "; " : ""}<span data-source={p.id}>{p.title}</span>{p.place ? ` (${p.place})` : ""}{/each}{answer.by === "rules" ? " · Tars's own pages" : ""}</p>
-      {#each answer.sources.flatMap((p) => p.references ?? []) as r (r.text)}
+      {#each answer.sources.flatMap((p) => p.references ?? []) as r}
         <p class="meta">{r.text}{#if r.href} <a href={r.href} target="_blank" rel="noopener">open</a>{/if}</p>
       {/each}
     {/if}

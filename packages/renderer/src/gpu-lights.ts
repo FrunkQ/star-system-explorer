@@ -33,9 +33,10 @@ export interface LampNodes {
    * unit there (lights.ts `starLuxAtTop`, times the luminance of the drawn star colour), and the air at the eye.
    * `exposure` (the frame's): a lamp whose brightest glow would show under the bottom display step (lights.ts
    * `glowPeak`, hot-glow.ts GLOW_FLOOR) lights the ground but its glow is not marched; absent, every glow is drawn.
+   * `clear`: the share of a lamp's glow that the weather between leaves (ground-weather.ts `pastDrops`); absent, all.
    * Returns how many lamps are drawn.
    */
-  set(lights: readonly StageLight[], eye: readonly [number, number, number], lux_per_unit: number, air: AirHere, exposure?: number): number;
+  set(lights: readonly StageLight[], eye: readonly [number, number, number], lux_per_unit: number, air: AirHere, exposure?: number, clear?: (at: readonly [number, number, number]) => number): number;
 }
 
 export function createLampNodes(): LampNodes {
@@ -46,6 +47,7 @@ export function createLampNodes(): LampNodes {
   const uAim = Array.from({ length: MAX_LAMPS }, () => uniform(new Vector4(0, 0, -1, -2)));
   const uCol = Array.from({ length: MAX_LAMPS }, () => uniform(new Vector4(1, 1, 1, -3)));
   const uS2 = Array.from({ length: MAX_LAMPS }, () => uniform(0));
+  const uClear = Array.from({ length: MAX_GLOWS }, () => uniform(1));
   const uCount = uniform(0, "int");
   const uGlows = uniform(0, "int");
   const uExt = uniform(new Vector3(0, 0, 0));
@@ -102,7 +104,7 @@ export function createLampNodes(): LampNodes {
             const nu = dot(from, dir).negate();
             const ray = float(3 / (16 * Math.PI)).mul(nu.mul(nu).add(1));
             const sc = uGas.mul(ray).add(uHaze.mul(hg(nu)));
-            const e = pos.w.mul(share(uAim[i]!, uCol[i]!, from)).mul(dth).div(h);
+            const e = pos.w.mul(uClear[i]!).mul(share(uAim[i]!, uCol[i]!, from)).mul(dth).div(h);
             sum.addAssign(uCol[i]!.xyz.mul(sc).mul(e).mul(exp(uExt.mul(r.add(t)).negate())));
           }
         });
@@ -114,11 +116,11 @@ export function createLampNodes(): LampNodes {
   return {
     lightOn: (n, p) => lightFn(n, p) as N3,
     glowAlong: (p, when) => glowFn(p, when ?? bool(true)) as N3,
-    set(lights, eye, lux_per_unit, air, exposure) {
+    set(lights, eye, lux_per_unit, air, exposure, clear) {
       const drawn = lux_per_unit > 0 ? lampsToDraw(lights, eye) : [];
       // The lamps whose glow shows go first (the glow loop runs over the first uGlows), the rest after; order is kept.
       const hazy = air.gas[1] + air.haze[1] > 0;
-      const shows = drawn.map((l) => hazy && (exposure === undefined || (glowPeak(l, eye, air) / lux_per_unit) * exposure >= GLOW_FLOOR));
+      const shows = drawn.map((l) => hazy && (exposure === undefined || (glowPeak(l, eye, air) / lux_per_unit) * (clear?.(l.at) ?? 1) * exposure >= GLOW_FLOOR));
       const lamps = [...drawn.filter((_, i) => shows[i]), ...drawn.filter((_, i) => !shows[i])];
       const glowing = Math.min(MAX_GLOWS, shows.filter(Boolean).length);
       for (let i = 0; i < MAX_LAMPS; i++) {
@@ -135,6 +137,7 @@ export function createLampNodes(): LampNodes {
         uAim[i]!.value.set(aim[0], aim[1], aim[2], l.aim ? inner : -2);
         uCol[i]!.value.set(c[0], c[1], c[2], l.aim ? outer : -3);
         uS2[i]!.value = (l.spread_m ?? 0) ** 2;
+        if (i < MAX_GLOWS) uClear[i]!.value = clear?.(l.at) ?? 1;
       }
       uExt.value.set(...air.ext);
       uGas.value.set(...air.gas);

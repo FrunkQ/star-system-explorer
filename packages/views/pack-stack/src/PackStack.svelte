@@ -107,7 +107,7 @@
     {#if check}
       <div class="verdict" role="status">
         {#if check.ok}<Stamp kind="validated" tilt={false} /> The kernel accepts the stack: one publisher per quantity, every override declared. <span class="m">stack {check.stack_hash?.slice(0, 10)}</span>
-        {:else}<Stamp kind="rejected" tilt={false} /><ul>{#each check.problems as p (p)}<li>{p}</li>{/each}</ul>{/if}
+        {:else}<Stamp kind="rejected" tilt={false} /><ul>{#each check.problems as p}<li>{p}</li>{/each}</ul>{/if}
       </div>
     {/if}
   </section>
@@ -125,7 +125,7 @@
           </div>
           {#if s.summary}<div class="sum">{s.summary}</div>{/if}
           <ul class="touches" data-pack-touches={p.id}>
-            {#each s.lines as line (line)}<li class:phys={line.startsWith("Changes physics")}>{line}</li>{/each}
+            {#each s.lines as line}<li class:phys={line.startsWith("Changes physics")}>{line}</li>{/each}
           </ul>
           {#if s.kinds_added.length}
             <div class="muted" data-pack-added={s.kinds_added.join(" ")}>Its contents also make it {s.kinds_added.join(" and ")}{s.physics_from.length && s.kinds_added.includes("physics") ? ` (it carries ${s.physics_from.join(", ")})` : ""}.</div>
@@ -133,7 +133,7 @@
           <div class="muted">
             v{s.version} · {ROLE[role]} · {s.flows.length} flows{s.quantity_kinds ? `, ${s.quantity_kinds} quantity kinds` : ""}{s.other.length ? `, ${s.other.join(", ")}` : ""}
           </div>
-          {#each s.replaces as r (r)}<div class="rep">replaces {r}</div>{/each}
+          {#each s.replaces as r}<div class="rep">replaces {r}</div>{/each}
           {#if s.notice}<details class="notice" data-pack-notice={p.id}><summary>Notice</summary><p>{s.notice.text}</p>{#if s.notice.source}<p class="muted">{s.notice.source}</p>{/if}</details>{/if}
           {#if role === "added" && editable}
             <button type="button" class="link" onclick={() => propose(`Remove ${p.id}`, info.added.filter((x) => x.id !== p.id))}>Remove…</button>
@@ -169,7 +169,7 @@
       <div class="add">
         <label class="btn" for="pack-file">Add a pack from a file…</label>
         <input id="pack-file" type="file" accept=".json,application/json" onchange={addFile} />
-        {#each samples as u, i (u)}<button type="button" class="btn" onclick={() => addSample(u)}>{sampleLabels[i] ?? "Try the sample pack"}</button>{/each}
+        {#each samples as u, i}<button type="button" class="btn" onclick={() => addSample(u)}>{sampleLabels[i] ?? "Try the sample pack"}</button>{/each}
       </div>
       {#if fileError}<p class="err" role="alert">{fileError}</p>{/if}
     {/if}
@@ -185,7 +185,7 @@
         {#if !proposal.preview}
           <p class="muted" aria-live="polite">Checking the stack with the kernel…</p>
         {:else if !proposal.preview.ok}
-          <div class="problems" role="alert"><Stamp kind="rejected" tilt={false} /><ul>{#each proposal.preview.problems as p (p)}<li>{p}</li>{/each}</ul></div>
+          <div class="problems" role="alert"><Stamp kind="rejected" tilt={false} /><ul>{#each proposal.preview.problems as p}<li>{p}</li>{/each}</ul></div>
         {:else}
           <p class="ok"><Stamp kind="validated" tilt={false} /> {proposal.preview.changes.length ? `${proposal.preview.changes.length} values change:` : "No derived value changes."}</p>
           {#if proposal.preview.changes.length}
@@ -226,7 +226,7 @@
               {/if}
               {#if rep.reproduction.length}
                 <div class="k">Reproduction checks</div>
-                {#each rep.reproduction as c (c.name)}
+                {#each rep.reproduction as c}
                   <div class="check" data-check={c.name} data-pass={c.pass}>
                     <b>{c.pass ? "✓" : "✗"} {c.name}</b>{c.where ? `, ${c.where}` : ""}
                     {#each c.rows as row (row.kind)}

@@ -366,7 +366,7 @@
       {@const rooms = (made ?? orbital)!.rooms}
       {@const why = (made ?? orbital)!.why}
       {#if rooms.length && !byHand}<p class="rooms" data-base-rooms>{rooms.map((r) => (r.count > 1 ? `${r.count} × ${r.name.toLowerCase()}` : r.name.toLowerCase())).join(", ").replace(/^./, (x) => x.toUpperCase())}</p>{/if}
-      {#if why.length}<ul class="why" data-base-why>{#each why as w (w)}<li>{w}</li>{/each}</ul>{/if}
+      {#if why.length}<ul class="why" data-base-why>{#each why as w}<li>{w}</li>{/each}</ul>{/if}
     {/if}
     <div class="row">
       <label>Name <input type="text" bind:value={name} placeholder={label} data-base-name /></label>

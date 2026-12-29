@@ -72,7 +72,7 @@
         <details class="verdict" data-verdict>
           <summary>{title.verdict.label ? `${title.verdict.label}: ` : ""}{title.verdict.text}</summary>
           <p class="whyhead">Read off</p>
-          <ul>{#each title.verdict.why as w (w)}<li>{w}</li>{/each}</ul>
+          <ul>{#each title.verdict.why as w}<li>{w}</li>{/each}</ul>
         </details>
       {/if}
     </header>

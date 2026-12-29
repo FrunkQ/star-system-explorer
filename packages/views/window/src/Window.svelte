@@ -369,7 +369,7 @@
           {/if}
         {/if}
         <h4>The model's limits</h4>
-        <ul>{#each [...view.model, ...notesHere] as m (m)}<li>{m}</li>{/each}</ul>
+        <ul>{#each [...view.model, ...notesHere] as m}<li>{m}</li>{/each}</ul>
       {/if}
     </aside>
   </div>

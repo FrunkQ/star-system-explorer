@@ -133,7 +133,7 @@
     onpointercancel={() => ((dragging = false), (pencil = null))}
   >
     <circle cx={C} cy={C} r={R} class="track" />
-    {#each catches as c (c.says)}
+    {#each catches as c}
       {@const [x, y] = at(c.at)}
       {@const [x2, y2] = [C + (R + 6) * Math.cos(c.at), C - (R + 6) * Math.sin(c.at)]}
       <line x1={x} y1={y} x2={x2} y2={y2} class="tick"><title>{c.says}</title></line>
