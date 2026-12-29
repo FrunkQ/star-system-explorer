@@ -22,8 +22,8 @@ Thread "Build intro pages for store packs". Alex, 28 Dec 2026 15:57 UTC (cmsg_01
 - Push to the store does not yet stop for a missing introduction, and the Packs screen does not yet list a pack's page faults (the foot says how many parts could not be shown and sends people there).
 - The store draws none of this yet.
 
-## Red, waiting for Alex
-- `tests/ui/players-reach.test.ts`, "the stills and GM tools go down, never up": a GM-only screen takes the count of GM tools from 12 to 13. Alex, 28 Dec 15:56: "The players will not see these screens", so it is a GM tool by his word, but raising a ledger is his to allow; the ledger file is not touched. Tried instead as a part of the Packs screen (card area): it lies under the pack stack's own side panel. The other way without the ledger is a dialog.
+## The GM tools ledger, raised with Alex's yes
+- `tests/ui/players-reach.test.ts`, "the stills and GM tools go down, never up": a GM-only screen took the count of GM tools up by one (12 to 13 when built; 13 to 14 on the main of 29 Dec, where another screen had joined). Alex said yes on a card, 29 Dec 20:41 UTC ("Yes, its own GM screen"), and the ledger is raised in this package. Alex, 28 Dec 15:56: "The players will not see these screens", so it is a GM tool by his word. Tried instead as a part of the Packs screen (card area): it lies under the pack stack's own side panel. The other way without the ledger is a dialog.
 
 ## Traps
 - `ui-contract` already had a `packHolds` (the store's count); a second one in the index silently replaced it for `push.ts` readers in the tests. Mine is `pageHolds`.
