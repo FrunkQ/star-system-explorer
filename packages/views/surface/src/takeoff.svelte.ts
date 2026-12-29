@@ -5,6 +5,7 @@
 import { packDesigns, type AscentAsk, type AscentPlan, type LaunchShow, type Part, type PartsPalette, type ViewSession } from "../../../ui-contract/src/index.ts";
 import { ascentAt, BIG_FLAME_K, flameBright, cutAt, cutTakeoff, filmTime, flameAt, FLAMES, heldBuilds, lampOf, launchCloud, launchScene, launchStands, PAD_LOOKS, playOn, playRate, rocketAt, rocketRecipe, stagedRocket, takeoffClock, takeoffView, TAKEOFF_FILM, type BuildRecipe, type RocketFlame, type LampLight, type LaunchScene, type PadLook, type PlacedFlame, type StagedRocket, type SurfaceGpu, type TakeoffCamera, type TakeoffCut } from "../../../renderer/src/index.ts";
 import { packParts } from "./held-here.ts";
+import { OneAsk } from "./one-ask.ts";
 
 type V3 = [number, number, number];
 type Star = Parameters<typeof flameBright>[2];
@@ -69,10 +70,9 @@ export class Takeoff {
   private sceneKey = "";
   private flames: PlacedFlame[] = [];
   private played = 0;
-  private gen = 0;
+  private readonly climb = new OneAsk();
   private lamps_now: LampLight[] = [];
 
-  private ask: AscentAsk | null = null;
   readonly cuts = $derived<TakeoffCut[]>(this.plan ? cutTakeoff(TAKEOFF_FILM, this.plan) : []);
   readonly clock = $derived(takeoffClock(this.cuts));
   readonly now = $derived(this.plan ? ascentAt(this.plan.ascent.telemetry, this.t_s) : null);
@@ -100,7 +100,7 @@ export class Takeoff {
   }
   /** Take the pad and all away. */
   leave() {
-    this.gen++;
+    this.climb.drop();
     this.standing = null;
     this.plan = null;
     this.failed = null;
@@ -111,22 +111,24 @@ export class Takeoff {
     this.scene = null;
     this.cloud = null;
     this.flames = [];
-    this.ask = null;
   }
-  /** Fly it on paper: the kernel's climb from this pad. */
-  async fly(session: { planAscent?: ViewSession["planAscent"] }, p: PartsPalette, at: { system: string; body: string; lat_deg: number; lon_deg: number }) {
+  /** Fly it on paper: the kernel's climb from this pad. Somebody waits on the first, so it goes before the page's other reads. */
+  async fly(session: { planAscent?: ViewSession["planAscent"]; urgently?: ViewSession["urgently"] }, p: PartsPalette, at: { system: string; body: string; lat_deg: number; lon_deg: number }) {
     const r = this.rocket(p);
     const s = this.standing;
     if (!r || !s || !session.planAscent) return void (this.failed = "Nothing here says how this one is pushed.");
-    const g = ++this.gen;
-    this.planning = true;
+    const ask: AscentAsk = { ...at, rocket: r.flown };
+    if (!this.plan) this.planning = true;
     this.failed = null;
-    this.ask = { ...at, rocket: r.flown };
-    const got = await session.planAscent(this.ask);
-    if (g !== this.gen) return;
-    this.planning = false;
-    if (got.ok) this.plan = got.plan;
-    else this.failed = got.message;
+    await this.climb.ask(
+      JSON.stringify(ask),
+      (first) => (first && session.urgently ? session.urgently((q) => q.planAscent(ask)) : session.planAscent!(ask)),
+      (got) => {
+        this.planning = false;
+        if (got.ok) this.plan = got.plan;
+        else this.failed = got.message;
+      },
+    );
   }
   launch() {
     if (!this.plan) return;

@@ -61,23 +61,23 @@
         "base": 2,
         "crater": 1149,
         "deep": 1,
-        "peak": 4,
+        "peak": 3,
         "plains": 25,
-        "range": 4
+        "range": 3
       },
       "first_names": [
-        "Natelel Range",
-        "Mount Venisny",
-        "Marel Range",
-        "Mount Ganul",
-        "Kais Range"
+        "Rarithu Range",
+        "Mount Quebeka",
+        "Loor Range",
+        "Mount Velna",
+        "Sator Range"
       ],
       "layers": "1e52a434c94095799572b9440ea42661fbc13625fd4015a38a109426fbb68852",
-      "register": "89b12a6e1d396018b35900df693d6c35aaa0f40f1d89a0e185c5df0537b44160",
+      "register": "662cf0418a2368f2ee3f008725c19392ff2491900f6bb35f133c606a638ed45e",
       "tiles": [
-        "b23bdae5f391351cef02b43a406e192f6b9f77b78babde53eb9db31584cb3461",
-        "09a1da8e82fd687f7151ddb28adf67408df71bd65b4f0daa52826a5ffead0073",
-        "b7d4a61c3e42e31b3c0b31084ea3e53624f00bcfbacf6204ae969cda04f3107c"
+        "17edc62f5440d54c8b128439caa447b6efd02ee4a3c83911c870e33eb537e7b7",
+        "7a5aaef146d2f3c0038f3c4aa3c86e9824633548f3b70ae9a883040f136513f9",
+        "a3ee26e98a60d7d7b470e47e5b150fe00cd3af604151b9ac604de6c9d2c4aafb"
       ]
     }
   ]

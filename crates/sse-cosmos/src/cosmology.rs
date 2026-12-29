@@ -289,17 +289,50 @@ impl Cosmology {
     }
 
     /// Scale factor at cosmic time t (Gyr): fixed 80-step bisection in log a.
-    pub fn scale_of_time(&self, t_gyr: f64) -> f64 {
+    /// Where Newton's steps have shut the root in, the halvings that lie
+    /// outside are known without their integral, so the answer is the full
+    /// bisection's to the last bit for a quarter of the work.
+    pub fn scale_of_time(&self, t: f64) -> f64 {
+        let before = |x: f64| self.time_of_scale(m::pow(10.0, x)) < t;
+        let near = self.near_time(t);
+        let shut = near.map(|x| (x - 1.0e-12, x + 1.0e-12));
+        let shut = shut.filter(|(a, b)| before(*a) && !before(*b));
+        let (from, to) = shut.unwrap_or((f64::NEG_INFINITY, f64::INFINITY));
         let (mut lo, mut hi) = (-12.0_f64, 3.0_f64);
         for _ in 0..80 {
             let mid = 0.5 * (lo + hi);
-            if self.time_of_scale(m::pow(10.0, mid)) < t_gyr {
+            if mid == lo || mid == hi {
+                return m::pow(10.0, mid);
+            }
+            if mid <= from || (mid < to && before(mid)) {
                 lo = mid;
             } else {
                 hi = mid;
             }
         }
         m::pow(10.0, 0.5 * (lo + hi))
+    }
+
+    /// log10 of the scale factor at time t (Gyr), near enough to start from. None
+    /// outside the dates the bisection covers.
+    // plumbing: Newton's steps on `time_of_scale`, from the closed form.
+    fn near_time(&self, t: f64) -> Option<f64> {
+        let dark = self.omega_l.max(1.0e-6);
+        let a = scale_of_time_closed(t, self.p.h0, self.p.omega_m, dark);
+        let mut x = m::log10(a);
+        for _ in 0..6 {
+            if !(-11.0..2.0).contains(&x) {
+                return None;
+            }
+            let a = m::pow(10.0, x);
+            let slope = m::ln(10.0) * self.hubble_time_gyr / self.e(a);
+            let step = (t - self.time_of_scale(a)) / slope;
+            x += step;
+            if step.abs() < 1.0e-8 {
+                return Some(x);
+            }
+        }
+        None
     }
 
     /// Comoving distance light covers from scale factor `a` to now, Mpc:

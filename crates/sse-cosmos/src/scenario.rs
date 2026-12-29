@@ -176,9 +176,8 @@ impl CosmologyPack {
             );
             o.insert("present_s".into(), present_s.into());
         }
-        let mut pack: Self =
+        let pack: Self =
             serde_json::from_value(json).map_err(|e| format!("cosmology settings: {e}"))?;
-        pack.galaxy.gas_law = pack.rings.clone();
         for x in &pack.haloes.fixed {
             x.check()
                 .map_err(|e| format!("cosmology settings: fixed halo {}: {e}", x.key))?;
@@ -199,6 +198,20 @@ impl sse_physics::Settings for CosmologyPack {
 pub fn base_cosmology_pack() -> PackManifest {
     PackManifest::from_json(sse_builtin::text("packs/base-cosmology/pack.json"))
         .expect("base cosmology pack")
+}
+
+/// The shipped pack's own cooling curve, read once.
+// plumbing: reads a table once.
+pub fn cooling_curve() -> crate::landing::CoolingCurve {
+    static SHIPPED: std::sync::OnceLock<crate::landing::CoolingCurve> = std::sync::OnceLock::new();
+    let read = || {
+        let text = sse_builtin::text("packs/base-cosmology/pack.json");
+        let pack: serde_json::Value = serde_json::from_str(text).expect("the pack reads");
+        let galaxy = &pack["provides"]["other"]["cosmology"]["galaxy"];
+        serde_json::from_value(galaxy["cooling_curve"].clone())
+            .unwrap_or_else(|e| panic!("cooling curve: {e}"))
+    };
+    SHIPPED.get_or_init(read).clone()
 }
 
 /// G1 golden: the cosmology's key numbers, its epochs, a digest of the
@@ -380,6 +393,7 @@ pub fn envelope_golden() -> serde_json::Value {
         remains: Default::default(),
         texture: Default::default(),
         arms: Default::default(),
+        layers: Default::default(),
     };
     let r0 = e.sun_radius_kpc();
     let places: Vec<serde_json::Value> = [
@@ -457,6 +471,7 @@ pub fn stars_golden() -> serde_json::Value {
         remains: Default::default(),
         texture: Default::default(),
         arms: Default::default(),
+        layers: Default::default(),
     };
     let st = crate::stars::Stars {
         env: &e,

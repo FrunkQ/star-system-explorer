@@ -162,7 +162,8 @@ the web gives it. The two older stand-ins (`Reservoirs`, `MedianGalaxies`), each
 
 - Averaging matters: without collisions in the table bulges were missing and big galaxies did not stop.
 - The sky's own galaxies and a tree's members keep their own full runs: about 1 ms each, and exact.
-- No table is shipped. It takes under a second to make and is kept until the physics in force changes.
+- No table is shipped. Its rows are made as sizes are asked for (about 6 s for all of them once galaxies kept books of
+  their turning) and kept until the physics in force changes.
 - Honest fault: a small galaxy's bulge can be 0.6 decades off, for it is one collision or none.
 
 ## GW3: real neighbours, through time (same core move)
@@ -434,6 +435,92 @@ count, back to 1.5 with the next galaxy package (fudge row `AM2-late-sky`).
 circling, and one with a dwarf whole in its tail. The property each holds is unchanged. In `flying_tests.rs` the ship
 adrift flies between home and its nearest star past a parsec, not the first one listed: that is now 20 pc off, past the voyage
 finder's 6 pc a flight.
+
+## AM5: winds, stars and black holes from measured laws (own core move, epoch raised)
+
+18 settings tuned by hand are gone: wind strength and its rise with date, the cap, the 60 billion year return, the gas a small halo
+turns away, the star law and its edge, the hole's two shares, its shut-off mass and halo, the burst share. In their place are 15
+blocks, each read from its paper and none fitted to a galaxy.
+
+| Part | Law | Block |
+|---|---|---|
+| Gas taken in | Mitchell et al. 2020; none below the smallest halo that can hold it, Benitez-Llambay and Frenk 2020 | `gas_falling_in`, `lightest_halo` |
+| Hot gas cooling | Croton et al. 2006, with the table of Schure et al. 2009 | `halo_gas_cools`, `hot_gas_heat` |
+| Black hole keeping it hot | Croton et al. 2006, figures of Henriques et al. 2020 | `hole_keeps_hot` |
+| Stars | from cold clouds, by the weight on the gas: Blitz and Rosolowsky 2006, Tacconi et al. 2018 | `stars_from_clouds` |
+| Winds | lifted, thrown out, metals: Pandya et al. 2021 | `wind_lifted`, `wind_thrown_out`, `wind_metals` |
+| Gas coming back | Mitchell et al. 2020 | `wind_comes_back` |
+| Black hole growing | with the stars, Carraro et al. 2020; in collisions, Kauffmann and Haehnelt 2000 | `hole_grows`, `hole_gorges` |
+| Collisions | Hopkins et al. 2009 | `merger_burst` |
+| Metals stirred between rings | Sharda et al. 2021 | `metal_stirring` |
+| How thick a layer stars of each age lie in | Mazzi et al. 2024 | `star_layer` |
+
+**Why stars came too late.** The first published pair of laws tried (Henriques et al. 2020) throws out about 20 times too much gas at the
+Milky Way's speed today and gives it back about 200 times too fast. Pandya et al.'s own figures for the halo's edge with Mitchell et al.'s
+return put half the Milky Way's stars in place 8 billion years ago, as seen. The published cooling time counts gas particles where its own table counts electrons and hydrogen
+nuclei, so it is 4.8 times too short; ours counts what the table counts.
+
+**What came right with nothing tuned.** Stars made in the whole universe are 0.8 to 1.3 times the measured rate from now back to
+z = 3 (1.2 to 2.6 before). Iron at the Sun's birth is 0.14 dex short, back inside the first limit of 0.20; the first band for complex
+life opens between 5 and 4.5 billion years ago, still let through (fudge `AM2-late-iron`). Home's sky is back at its limit of 1.5 (`AM2-late-sky`, closed). 90% of the greatest galaxies (halo
+1e14 M☉) have stopped making stars, with holes near 1e9 M☉, and 20% at 1e13.
+
+**The fixed Milky Way** (ranges over six universes)
+
+| | Ours | Seen |
+|---|---|---|
+| Disc length, kpc | 2.6 to 2.9 | 2.6 ± 0.5 |
+| Stars, M☉ | 4.8e10 to 5.1e10 | about 5e10 |
+| Cold gas, M☉ | 1.33e10 to 1.40e10 | about 1e10 |
+| Stars made a year, M☉ | 1.41 to 1.54 | 1.65 |
+| Black hole, M☉ | 2.3e6 to 2.5e6 | 4.3e6 |
+
+Two of its states cannot be measured: how fast its hole grew against the usual one (-0.5) and how fast its halo turned (0.018). They
+are set so that what is measured comes out: its disc, stars and star making (fudge `AM5-hole-of-the-milky-way`). An earlier log line
+took out a picked spin because it stood in for a missing law; here it is the state of one galaxy, and no law reads it for another.
+Held at its measured mass instead, the hole starves the galaxy to 0.35 to 0.84 M☉ a year, so ours has half of it.
+
+**The sky from home.** The gas lay in a layer 100 pc high, but its measured column over its measured density in the plane is 170 pc
+(McKee et al. 2015), and home was looked for by the dust over the Sun, which sits in a cavity our gas does not have. With both put
+right home is at 8.3 to 9.0 kpc among 32 M☉/pc² of stars and 15 of gas (measured 33.4 and 13.7). The check on dust
+over home follows the same rule as before, the wish and two errors, so it now allows 0.55 magnitudes where it allowed 0.24 (Alex, 28 Dec: yes). That much dust hid the Milky Way's
+band: it stood 0.5 magnitudes over the poles, where the live site had 1.5 and the real sky has about 2 (mean of nine homes). The
+cause was one height for every star. Bright stars are young and lie near the plane: with a layer for each age (`layers.rs`) the band
+stands 1.25 magnitudes over the poles. The count tree now splits each class by its own ages' heights, exactly, by each layer's integral.
+
+**Old stars near the Sun.** Every star of over 10.4 Gyr near the Sun was put down to a swallowed galaxy. The disc was weighed by the
+stars made at the star's own radius, where there was no disc yet that long ago. `origin.rs` now counts the stars that have drifted
+there from every ring, by the same drift that picks the birthplace.
+
+**Tried and dropped.** Heating by jets as measured (Best et al. 2006): far too weak, the greatest galaxies never stop. Winds as measured
+in nearby galaxies (Fluetsch et al. 2019): under 5% of the gas escapes. Hot gas evaporating the cold: too little at 1e13. The hole's heating by Croton et al.
+2006's own figures: far too weak, no great galaxy stops.
+
+**Still wrong.** At z = 4 to 6 the universe makes 2.0 to 2.5 times the stars seen. Galaxies of 1e13 M☉ keep gas worth 0.17 of their stars
+(about 0.03 is seen); stripping, in the next package, should take some.
+A collision feeds the black hole of a galaxy grown without companions far more than one grown with them: the sample galaxy of 1e12 M☉
+in universe g3 ends with 1.2e10 M☉ of stars alone and 3.6e10 with companions, because its hole reaches 4.6e6 M☉ 11 billion years ago
+and stops it. The next package hands a companion's gas over pass by pass. Until then the chart's check that both ways give about the
+same stars is asked of the 1e11 M☉ galaxy (1.10 times), not this one (2.85).
+
+## AM5b: the same galaxies, grown faster (no answer moved, epoch not raised)
+
+AM5's laws are blocks, and each was asked once a step for each galaxy. The matter ledger grows 168 galaxies for each step of halo mass,
+so the core contract took 128 s of node where main took 57 s, and WebKit's online check came near its 180 s limit even on a fast machine.
+Every law is still asked of its block, so a pack that changes one still changes the galaxies.
+
+- What the laws say of a halo's line alone (gas falling in, what the winds lift and throw out, when it comes back, how brightly the hot
+  gas shines, the small companions' holes) is worked out for all its dates in one go (`galaxy::Line`), and the 24 galaxies a template
+  grows on one line share it. They differ only in spin, in their hole and in what merges.
+- The estimate no longer works out each galaxy's rotation, arms and look, which it never read. A step's disc sizes are worked out only
+  where a state is kept.
+- `Law::run_many` handed any block of two answers back to be asked place by place: `stars_from_clouds` is one. It now takes them, and
+  works out once any part whose letters are one number for the whole list.
+- A block asked over a hundred times has its settings and constants folded into its formula. Other settings, or a changed constant, are
+  still read each time.
+
+Every recorded answer is the same to the last bit. Core contract in node, one thread: 128 s to about 73 s; every contract area: 231 s to 167 s.
+Still slower than main (57 s), for the laws do more work than the lines they replaced.
 
 ## Found on the way, owed
 - Nothing left from AM2 but the faults above.

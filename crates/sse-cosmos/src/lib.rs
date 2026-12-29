@@ -24,6 +24,7 @@ pub mod haloes;
 pub mod home;
 pub mod infall;
 mod landing;
+pub mod layers;
 pub mod ledger;
 pub mod measured;
 pub mod model;

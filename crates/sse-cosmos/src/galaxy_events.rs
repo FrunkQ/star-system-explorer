@@ -235,7 +235,7 @@ fn place(g: &Galaxy, t: f64, b: &Blocks, k: Kind, d: &Draws, q: &dyn Fn(u64) -> 
         return [r * sz * m::cos(az), r * sz * m::sin(az), r * cz];
     }
     let h_pc = match k {
-        Kind::CoreCollapse | Kind::GammaRayBurst => b.envelope.gas_height_pc,
+        Kind::CoreCollapse | Kind::GammaRayBurst => b.envelope.birth_height_pc,
         _ => b.envelope.thin_pc(rd),
     };
     let v = d.unit(q(4));

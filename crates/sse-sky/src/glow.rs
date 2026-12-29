@@ -20,6 +20,7 @@ use sse_atoms::extinction::ccm_ratio;
 use sse_core::math as m;
 use sse_core::quantity::consts::{C, L_SUN};
 use sse_cosmos::glow_mix::LightPoint;
+use sse_cosmos::layers::ByAge;
 use sse_cosmos::sky::SkyParams;
 use sse_cosmos::stars::Stars;
 use sse_light::photometry::{ab_magnitude, photometry_of, Sight, AB_ZERO};
@@ -209,14 +210,18 @@ struct ClassLight {
     faint: Vec<Vec<f64>>,
 }
 
+/// The light mix of a place: for each span of ages (`layers`), its share of
+/// the stars there and its stars' light by class, those with none left out.
 struct Mix {
-    classes: Vec<ClassLight>,
+    share: ByAge,
+    classes: Vec<Vec<(usize, ClassLight)>>,
 }
 
 /// One quadrature point's light before any place weighs it.
 struct Lit {
-    /// Which point of the grid.
+    /// Which point of the grid, and its span of ages.
     point: usize,
+    span: usize,
     /// Absolute Vega magnitude in the limit band.
     abs_mag: f64,
     /// L_λ in each band, W/m a system.
@@ -245,6 +250,7 @@ fn lit_points(
         let f10 = l_at(limit.effective_m) / (4.0 * m::PI * d10 * d10);
         per[q.class.min(classes - 1)].push(Lit {
             point,
+            span: q.span,
             abs_mag: ab_magnitude(f10, limit.effective_m) - limit.ab_minus_vega,
             light: bands.iter().map(|b| l_at(b.effective_m)).collect(),
         });
@@ -255,31 +261,39 @@ fn lit_points(
     per
 }
 
-/// The light mix of a place whose points weigh `weights`.
-fn mix_of(lit: &[Vec<Lit>], weights: &[f64], bands: usize) -> Mix {
-    let classes = lit
-        .iter()
-        .map(|all| {
-            let v: Vec<(&Lit, f64)> = all
-                .iter()
-                .map(|q| (q, weights.get(q.point).copied().unwrap_or(0.0)))
-                .filter(|(_, w)| *w > 0.0)
-                .collect();
-            let n = v.len();
-            let mut faint = vec![vec![0.0; n + 1]; bands];
-            for k in (0..n).rev() {
-                let (q, w) = v[k];
-                for (b, f) in faint.iter_mut().enumerate() {
-                    f[k] = f[k + 1] + w * q.light[b];
-                }
+/// The light mix of a place whose points weigh `weights` and whose stars
+/// are shared among the spans of ages by `share`.
+fn mix_of(lit: &[Vec<Lit>], weights: &[f64], share: ByAge, bands: usize) -> Mix {
+    let class = |all: &Vec<Lit>, span: usize| {
+        let v: Vec<(&Lit, f64)> = all
+            .iter()
+            .filter(|q| q.span == span)
+            .map(|q| (q, weights.get(q.point).copied().unwrap_or(0.0)))
+            .filter(|(_, w)| *w > 0.0)
+            .collect();
+        let n = v.len();
+        let mut faint = vec![vec![0.0; n + 1]; bands];
+        for k in (0..n).rev() {
+            let (q, w) = v[k];
+            for (b, f) in faint.iter_mut().enumerate() {
+                f[k] = f[k + 1] + w * q.light[b];
             }
-            ClassLight {
-                abs_mag: v.into_iter().map(|(q, _)| q.abs_mag).collect(),
-                faint,
-            }
+        }
+        ClassLight {
+            abs_mag: v.into_iter().map(|(q, _)| q.abs_mag).collect(),
+            faint,
+        }
+    };
+    let classes = (0..share.len())
+        .map(|span| {
+            lit.iter()
+                .map(|all| class(all, span))
+                .enumerate()
+                .filter(|(_, c)| !c.abs_mag.is_empty())
+                .collect()
         })
         .collect();
-    Mix { classes }
+    Mix { share, classes }
 }
 
 /// The glow map seen from `observer_pc` (galactic, pc) at the universe's age `age_s` (seconds), for a
@@ -348,29 +362,35 @@ pub fn glow(
             let bin = m::round(place.r_kpc / set.mix_bin_kpc) as i64;
             let mut cache = mixes.borrow_mut();
             let mix = cache.entry(bin).or_insert_with(|| {
-                let weights = st.light_weights(&grid, bin as f64 * set.mix_bin_kpc);
-                mix_of(&lit, &weights, bands.len())
+                let r_kpc = bin as f64 * set.mix_bin_kpc;
+                let weights = st.light_weights(&grid, r_kpc);
+                let share = st.env.star_ages(r_kpc, place.clock());
+                mix_of(&lit, &weights, share, bands.len())
             });
             // Faintest absolute magnitude still drawn at this distance.
             let m_star = limit_mag - 5.0 * m::log10(s / 10.0) - a_mid * lim_ext;
-            // What one star per pc³ along this step adds, per band.
+            // What the disc's stars here add per band, and what one star per
+            // pc³ of the column's mix would.
+            let here = st.env.systems_by_age(place);
+            let mut disc = vec![0.0; bands.len()];
             let mut each = vec![0.0; bands.len()];
-            for (c, cl) in mix.classes.iter().enumerate() {
-                let from = if s > radii[c] {
-                    0
-                } else {
-                    cl.abs_mag.partition_point(|x| *x <= m_star)
-                };
-                for (b, e) in each.iter_mut().enumerate() {
-                    *e += cl.faint[b][from];
+            for ((classes, n), share) in mix.classes.iter().zip(here).zip(mix.share) {
+                for (c, cl) in classes {
+                    let from = if s > radii[*c] {
+                        0
+                    } else {
+                        cl.abs_mag.partition_point(|x| *x <= m_star)
+                    };
+                    for (b, f) in cl.faint.iter().enumerate() {
+                        disc[b] += n * f[from];
+                        each[b] += share * f[from];
+                    }
                 }
             }
-            for (b, e) in each.iter_mut().enumerate() {
-                *e *= ds * m::exp(-a_mid * band_ext[b] / MAG_PER_TAU);
-            }
-            let disc = st.env.systems_pc3(place);
-            for (acc, e) in sum.iter_mut().zip(&each) {
-                *acc += disc * e;
+            for (b, ext) in band_ext.iter().enumerate() {
+                let through = ds * m::exp(-a_mid * ext / MAG_PER_TAU);
+                each[b] *= through;
+                sum[b] += disc[b] * through;
             }
             // GH4: the remains of torn-apart galaxies glow too (with the
             // disc's light mix at that radius: fudge F49), short by at most

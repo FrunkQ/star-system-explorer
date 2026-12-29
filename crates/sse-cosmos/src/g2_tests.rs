@@ -176,6 +176,7 @@ fn growth_histories() {
             around: None,
             z_half: 0.0,
             spin: 0.0,
+            hole: 0.0,
             mergers: vec![],
             neighbour: None,
             falls: None,

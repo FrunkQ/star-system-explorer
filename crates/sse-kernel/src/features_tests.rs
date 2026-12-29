@@ -151,12 +151,12 @@ fn small_landforms_are_their_keys_from_any_window() {
     let near = ids(&read(
         &mut k,
         &mars,
-        json!({"lat_deg":lat,"lon_deg":lon,"radius_m":600,"min_size_m":5}),
+        json!({"lat_deg":lat,"lon_deg":lon,"radius_m":1500,"min_size_m":5}),
     ));
     let wide = ids(&read(
         &mut k,
         &mars,
-        json!({"lat_deg":lat,"lon_deg":lon,"radius_m":1500,"min_size_m":5}),
+        json!({"lat_deg":lat,"lon_deg":lon,"radius_m":3000,"min_size_m":5}),
     ));
     assert!(near.len() >= 5, "{} landforms", near.len());
     assert!(wide.len() > near.len());

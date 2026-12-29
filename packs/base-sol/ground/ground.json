@@ -6,7 +6,8 @@
   "corner_m": 3000,
   "hurst": 1.0,
   "ridge": 1.0,
-  "why": "Fitted 6 Dec 2026 against Terrain Tiles zoom 12 (SRTM, about 30 m) at Everest, Mont Blanc, the Colorado Rockies and central Kansas: with the map at 19.5 km, what it misses grows with how much the map's local slope varies (its even tilt taken off) times the wavelength up to about 3 km and stays level above; within 0.3 to 1.2 times the real missing relief in every band from 305 m to 19.5 km at all four places. A world whose own finer data fitted a different gain carries fill_gain: Mars 0.5 against MOLA at 463 m, the Moon 0.1 against LOLA at 118 m, Mercury 0.1 (Moon-like, checked only against its 665 m map); Venus has no finer data and keeps this gain. Ridge folds steep ground into crests. Fudge row L7-fill (handover/packages/L7-real-ground.md)."
+  "pit_relief": 0.005,
+  "why": "Fitted 6 Dec 2026 against Terrain Tiles zoom 12 (SRTM, about 30 m) at Everest, Mont Blanc, the Colorado Rockies and central Kansas: with the map at 19.5 km, what it misses grows with how much the map's local slope varies (its even tilt taken off) times the wavelength up to about 3 km and stays level above; within 0.3 to 1.2 times the real missing relief in every band from 305 m to 19.5 km at all four places. A world whose own finer data fitted a different gain carries fill_gain: Mars 0.5 against MOLA at 463 m, the Moon 0.1 against LOLA at 118 m, Mercury 0.1 (Moon-like, checked only against its 665 m map); Venus has no finer data and keeps this gain. Ridge folds steep ground into crests, by the share of its life a world has had running water. Where impacts shaped the ground instead (no water ever, air too thin to stop them, crust never renewed) the fill is worn pits, pit_relief as tall as they are wide on full ground: set 28 Dec 2026 against LOLA at 118 m on the Moon. Fudge row L7-fill (handover/packages/L7-real-ground.md)."
  },
  "kinds": {
   "planitia": "plains",

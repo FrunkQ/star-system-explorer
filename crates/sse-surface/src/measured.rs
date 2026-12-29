@@ -342,8 +342,8 @@ pub struct LavaPlains {
     pub why: String,
 }
 
-/// L7: how generated ground fills in finer than a measured map. Each fill octave's root mean square height is
-/// `slope_gain` x the map's local slope x the octave's wavelength, shrinking finer by the wavelength to the power
+/// L7: how generated ground fills in finer than a measured map, where impacts did not shape it. Each fill octave's root
+/// mean square height is `slope_gain` x the map's local slope x the octave's wavelength, shrinking finer by the wavelength to the power
 /// `hurst`. Calibrated on Earth (see the table's `why`); fudge row L7-fill.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct FillRule {
@@ -354,6 +354,10 @@ pub struct FillRule {
     /// How far steep ground's fill is folded into sharp crests, 0 to 1.
     #[serde(default)]
     pub ridge: f64,
+    /// Where impacts shaped the ground: the root mean square height of ground full of worn pits, as a share of their
+    /// width.
+    #[serde(default)]
+    pub pit_relief: f64,
     #[serde(default)]
     pub why: String,
 }
@@ -365,6 +369,7 @@ impl Default for FillRule {
             corner_m: 3000.0,
             hurst: 1.0,
             ridge: 0.0,
+            pit_relief: 0.0,
             why: String::new(),
         }
     }
@@ -631,6 +636,11 @@ impl Measured {
         (self.slope_at_level(d, self.top()) / self.rough_slope).clamp(0.0, 1.0)
     }
 
+    /// L7: when this world's dated lava plains erupted (Myr after the world formed).
+    pub fn lava_date(&self) -> Option<f64> {
+        self.plains_rule.as_ref().map(|r| r.formed_myr)
+    }
+
     /// L7: when the lava plains at a direction erupted (Myr after the world formed), if the point is on them.
     pub fn lava_plains_at(&self, d: [f64; 3]) -> Option<f64> {
         let rule = self.plains_rule.as_ref()?;
@@ -639,7 +649,8 @@ impl Measured {
             .iter()
             .any(|(c, cos)| c[0] * d[0] + c[1] * d[1] + c[2] * d[2] >= *cos);
         (inside && self.slope_at_level(d, self.top()) < rule.smoother_than * self.rough_slope)
-            .then_some(rule.formed_myr)
+            .then(|| self.lava_date())
+            .flatten()
     }
 
     /// The measured ground's root mean square slope at a direction at the finest level held, metres per sample of

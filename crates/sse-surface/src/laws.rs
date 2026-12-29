@@ -105,6 +105,21 @@ pub(crate) fn unseen_height(f: &crate::measured::FillRule) -> Fixed {
     law("sse.surface.unseen_height", &x)
 }
 
+/// How tall worn pits `width_m` across stand, asked by how rough the map is here against the world's roughest ground.
+/// `fallen` craters the map could show have fallen since the world formed and `since_lava` since its lava plains, and
+/// `fallen_here` of this width, each over the number that fills the ground.
+pub(crate) fn pit_height(
+    relief: f64,
+    width_m: f64,
+    fallen: f64,
+    since_lava: f64,
+    fallen_here: f64,
+) -> Fixed {
+    let x = [relief, width_m, fallen, since_lava, fallen_here].map(Some);
+    let x = [None, x[0], x[1], x[2], x[3], x[4]];
+    law("sse.crater.pit_height", &x)
+}
+
 /// The most octaves of generated detail a height is ever read with.
 const MOST_OCTAVES: u32 = 40;
 

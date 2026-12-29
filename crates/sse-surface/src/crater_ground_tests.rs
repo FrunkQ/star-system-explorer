@@ -57,7 +57,7 @@ fn against_real(world: &str, level: u8, k: usize, places: &[(f64, f64, f64)]) ->
     let mut sum = 0.0;
     for (la, lo, real) in places {
         let r = rough(&sv.atlas, *la, *lo, level, k);
-        eprintln!("{world} {la} {lo}: {r:.0} m, real {real} m");
+        eprintln!("{world} {la} {lo}: {r:.1} m, real {real} m");
         sum += m::ln(r / real);
     }
     m::exp(sum / places.len() as f64)
@@ -133,4 +133,81 @@ fn no_crater_the_map_would_show_stands_on_a_mare() {
     eprintln!("{kept} of {} kept", big.len());
     assert!(big.len() > 500, "{}", big.len());
     assert!(kept * 100 < big.len(), "{kept} of {}", big.len());
+}
+
+/// The Moon's maria over 1.3 km, against LOLA at 118 m. Red at 0.2 with a fill that follows the map's slope, which says
+/// nothing of the small craters lava gathers.
+#[test]
+fn maria_are_as_rough_as_the_real_moon() {
+    let r = against_real(
+        "moon",
+        6,
+        8,
+        &[
+            (-24.0, -39.0, 1.14),
+            (-5.0, 51.0, 2.37),
+            (8.0, 32.0, 1.45),
+            (15.0, -55.0, 2.41),
+            (17.0, 59.0, 1.11),
+            (27.0, 19.0, 1.16),
+            (35.0, -15.0, 1.52),
+        ],
+    );
+    assert!((0.5..1.6).contains(&r), "{r:.2} times the real Moon");
+}
+
+/// How creased the ground between the generated craters is: the mean fourth power of its bend from sample to sample over
+/// the square of its mean square (3 for smooth random ground).
+fn creased(a: &Atlas, lat: f64, lon: f64) -> f64 {
+    let (f, u0, v0) = face_of(sse_core::sphere::from_lat_lon(lat, lon));
+    let n = 128.0;
+    let at = |x: f64| ((x + 1.0) * 0.5 * n) as u32;
+    let key = TileKey::new(f, 7, at(u0), at(v0)).unwrap();
+    let octaves = a.tile(key, crate::SurveyState::Surveyed).unwrap().octaves;
+    // An eighth of the tile's own spacing, so its finest wave is smooth from sample to sample.
+    let step = 2.0 / (n * 256.0 * 8.0);
+    let (mut two, mut four, mut n) = (0.0, 0.0, 0.0);
+    for j in 0..64 {
+        let row: Vec<f64> = (0..256)
+            .map(|i| {
+                let d = crate::atlas::direction(f, u0 + i as f64 * step, v0 + j as f64 * step);
+                a.height(d, octaves).0
+            })
+            .collect();
+        for w in row.windows(3) {
+            let bend = w[0] - 2.0 * w[1] + w[2];
+            two += bend * bend;
+            four += bend * bend * bend * bend;
+            n += 1.0;
+        }
+    }
+    four * n / (two * two)
+}
+
+/// Folded noise is how the fill draws what water carves. No water ran on the Moon, so its highlands have none of its
+/// square creases.
+#[test]
+fn dry_ground_is_not_folded_into_crests() {
+    let sv = survey("moon");
+    for (la, lo) in [(-9.42, 92.57), (-61.74, -105.85), (14.77, 161.18)] {
+        let c = creased(&sv.atlas, la, lo);
+        eprintln!("moon {la} {lo}: {c:.1}");
+        assert!(c < 9.0, "{c:.1} at {la} {lo}");
+    }
+}
+
+/// The fill goes by what happened to the world: impacts where nothing has wiped them away, water where it ran.
+#[test]
+fn a_worlds_history_chooses_its_fill() {
+    let of = |world: &str| {
+        let sv = survey(world);
+        let f = sv.atlas.crater_field().unwrap();
+        (f.wet_share(), f.pitted_share(1.0))
+    };
+    for w in ["earth", "moon", "mercury", "mars", "venus"] {
+        eprintln!("{w} {:?}", of(w));
+    }
+    assert_eq!(of("earth"), (1.0, 0.0));
+    assert_eq!(of("moon"), (0.0, 1.0));
+    assert_eq!(of("venus"), (0.0, 0.0));
 }

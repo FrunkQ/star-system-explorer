@@ -25,9 +25,10 @@ for (const name of wanted) {
   try { browser = await pw[name].launch(); } catch (e) { console.log(`${name}: not installed, skipped`); continue; }
   const page = await browser.newPage();
   await page.goto(url);
-  // 180 s, not 120 (Alex, 19 Dec 2026, "relax for now"): WebKit's kernel run took 84 to 97 s and sometimes ran over,
+  // 300 s, not 180 (Alex, 29 Dec 2026, on a card: "Yes, 5 minutes for now"; 120 before 19 Dec): WebKit's kernel run takes
+  // 109 to 182 s on GitHub's machines, so sound changes failed by time alone,
   // the cost being the contract's ground area reads. Bring it back down when the ground read gets faster.
-  await page.waitForFunction(() => document.body.dataset.result, null, { timeout: 180000 });
+  await page.waitForFunction(() => document.body.dataset.result, null, { timeout: 300000 });
   const [result, overall, kernel] = await page.evaluate(() => [document.body.dataset.result, document.body.dataset.overall, document.getElementById("everdict")?.textContent + "\n  " + document.getElementById("kverdict")?.textContent]);
   console.log(`${name} ${browser.version()}: ${result.toUpperCase()} overall ${overall}\n  ${kernel}`);
   if (process.env.SHOT) await page.setViewportSize({ width: 390, height: 900 }), await page.screenshot({ path: process.env.SHOT, fullPage: true });
