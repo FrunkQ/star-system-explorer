@@ -412,13 +412,14 @@ impl Draw {
         }
     }
 
-    /// Every world's climate under the star as it is.
-    pub fn light(&self, bodies: &mut [sse_surface::Body]) {
+    /// Every world's climate under the star as it is. `moved` says which
+    /// worlds' temperatures are scaled to their wider orbits already.
+    pub fn light(&self, bodies: &mut [sse_surface::Body], moved: impl Fn(&Address) -> bool) {
         for b in bodies {
             let life = match &mut b.climate {
                 sse_surface::Climate::Star { life, .. } => life,
                 sse_surface::Climate::Fixed { then: Some(an), .. } => {
-                    if an.life.initial_mass == self.own.initial_mass {
+                    if an.life.initial_mass == self.own.initial_mass && !moved(&b.address) {
                         an.was_nearer = Some(self.line.mass_now() / self.own.initial_mass);
                     }
                     &mut an.life

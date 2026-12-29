@@ -55,7 +55,7 @@
             <HeatKey />
           {:else if recipe.channels.length}
             <ul class="channels">
-              {#each recipe.channels as c (c.label)}<li><span class="sw" style="background:{c.colour}"></span>{c.label}</li>{/each}
+              {#each recipe.channels as c}<li><span class="sw" style="background:{c.colour}"></span>{c.label}</li>{/each}
             </ul>
           {/if}
           <p class="note">{recipe.why}</p>
@@ -143,7 +143,7 @@
     display: grid;
     gap: 8px;
     padding: 12px 14px;
-    background: var(--sse-paper, var(--sse-ground, Canvas));
+    background: var(--sse-ground, Canvas);
     color: var(--sse-ink, CanvasText);
     border: var(--sse-line, 1px) solid var(--sse-ink, CanvasText);
     box-shadow: 4px 4px 0 var(--sse-ink, CanvasText);

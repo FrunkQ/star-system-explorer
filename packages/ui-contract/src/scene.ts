@@ -19,7 +19,16 @@ export interface SceneFact {
   editable: boolean;
   source: FactSource;
   /** Where "why?" goes for a derived value: the flow, its inputs and the quantity kind. */
-  why?: DeriveRef & { kind: string };
+  why?: DeriveRef & {
+    kind: string;
+    /** What the card shows, SI, where the kernel may have read more than the flow's own steps: a gap between them is said. */
+    shown?: number;
+  };
+  /**
+   * Another figure the card owes its reader beside this one, in the same unit, and the sentence that holds both as
+   * `{now}` and `{other}`: a catalogued temperature this one was scaled from, or the light a star's size and heat give.
+   */
+  beside?: { value: number; says: string };
   /** Kernel validity label for a derived value ("in-range", "out-of-range", ...). */
   validity?: string;
   fictional?: boolean;

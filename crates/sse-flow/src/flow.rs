@@ -810,6 +810,8 @@ pub enum SourceLabel {
     Derived,
     Authored,
     AuthoredImpossible,
+    /// Nobody stated it and no law gives it: the default a reader took.
+    Assumed,
 }
 
 /// Validity of a value, ordered from best to worst.

@@ -16,8 +16,9 @@
 //! really had is the full working's. What that costs is measured in `estimate_tests.rs`, and is the
 //! "about" to show beside an estimate.
 
-use crate::galaxy::{evolve, GalaxyParams, GalaxyState};
+use crate::galaxy::{grow, GalaxyParams, GalaxyState, Line};
 use crate::haloes::{Halo, Haloes};
+use crate::landing::Laws;
 use crate::supply::Supply;
 use sse_core::math as m;
 use std::cell::OnceCell;
@@ -77,10 +78,14 @@ impl Template {
             let addr = hs.universe.child_key("halo", &key).expect("valid key");
             pasts.push(hs.fed_at(mass, supply.clone(), &addr));
         }
+        // Fed alike, they share one line.
+        let laws = Laws::held();
+        let line = Line::new(hs.cosmo, gp, &pasts[0], &laws);
+        let with = (&line, &laws);
         Template {
             half_a: 1.0 / (1.0 + pasts[0].z_half),
             by_spin: spins(hs).map(|spin| {
-                [-SPREADS, 0.0, SPREADS].map(|hole| Grown::new(hs, gp, &pasts, spin, hole))
+                [-SPREADS, 0.0, SPREADS].map(|hole| Grown::new(hs, gp, &pasts, with, (spin, hole)))
             }),
         }
     }
@@ -97,14 +102,20 @@ impl Grown {
     /// The mean galaxy of a halo with each of these pasts, turning so fast,
     /// its hole growing so fast.
     // plumbing: the full working, run and averaged.
-    fn new(hs: &Haloes, gp: &GalaxyParams, pasts: &[Halo], spin: f64, hole: f64) -> Self {
+    fn new(
+        hs: &Haloes,
+        gp: &GalaxyParams,
+        pasts: &[Halo],
+        with: (&Line, &Laws),
+        (spin, hole): (f64, f64),
+    ) -> Self {
         let each = 1.0 / pasts.len() as f64;
         let (mut line, mut thrown_out) = (vec![], 0.0);
         for h in pasts {
             let mut h = h.clone();
             (h.spin, h.hole) = (spin, hole);
-            let g = evolve(hs.cosmo, gp, &h);
-            thrown_out += g.ejected_now / g.now.halo.max(1.0) * each;
+            let g = grow(hs.cosmo, gp, &h, with, &[], None, None);
+            thrown_out += g.outside / g.now.halo.max(1.0) * each;
             if line.is_empty() {
                 line = vec![Shares::default(); g.history.len()];
             }

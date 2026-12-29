@@ -375,7 +375,7 @@
       {:else if followed.rest.length}
         <p class="sub">What followed</p>
         <ul>
-          {#each followed.rest as f (f.label)}<li data-followed-row={f.label}><span>{f.label}</span> {f.before} → {f.after}</li>{/each}
+          {#each followed.rest as f}<li data-followed-row={f.label}><span>{f.label}</span> {f.before} → {f.after}</li>{/each}
         </ul>
       {:else}
         <p class="sub">Nothing else this card watches moved.</p>

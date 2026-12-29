@@ -1101,7 +1101,7 @@
                     <p>{gs.tier_note}</p>
                     {#if gs.plan.passes.some((x) => x.pass === "atmosphere")}<p data-air-note>{gs.air_note}</p>{/if}
                     {#if gs.plan.passes.some((x) => x.pass === "aurora")}<p data-aurora-note>{gs.aurora_note}</p>{/if}
-                    {#each gs.badge.detail as line (line)}<p>{line}</p>{/each}
+                    {#each gs.badge.detail as line}<p>{line}</p>{/each}
                     {#if gs.badge.reduced}<p>{gs.badge.lift}</p>{/if}
                     <p>Recipe {gs.recipe}, level {gs.level} of {gs.max}. {Number.isFinite(gs.ewma_ms) ? `Frames about ${Math.round(gs.ewma_ms)} ms; budget ${Math.round(gs.budget_ms)} ms.` : ""}</p>
                     <div class="drawing">
@@ -1135,7 +1135,7 @@
                         {/each}
                         {#if draft}
                           {#if draft.ok}
-                            <ul data-edit-changes>{#each draft.changes as c (c)}<li>{c}</li>{/each}</ul>
+                            <ul data-edit-changes>{#each draft.changes as c}<li>{c}</li>{/each}</ul>
                             <ul data-edit-cost>
                               {#each draft.cost.filter((c) => c.tier !== "text") as c (c.tier)}
                                 <li class:over={!c.fits}>{tierWords[c.tier] ?? c.tier}: about {c.before_ms?.toFixed(1)} ms, now {c.after_ms?.toFixed(1)} ms a frame of {Math.round(c.budget_ms)} ms{c.fits ? "" : " (over: the governor will reduce it here)"}</li>

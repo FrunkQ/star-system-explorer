@@ -34,22 +34,29 @@
 
   /** The ship's build in the state it stands in, measured once a press needs it. */
   const build = async (at_s: number): Promise<SpaceModel | null> => (await models.of(session, system, [ship.construct], at_s)).get(ship.construct) ?? null;
+  // Its limits are read again whenever the ships are, which is every second while the clock runs. The last answer stands
+  // until the next is here, so a craft watched on a running clock always has one.
+  let limitsOf = "";
+  let asked = 0;
+  let answered = 0;
   $effect(() => {
     const id = ship.construct;
     if (!open || broken || ship.held) return;
-    let on = true;
-    limits = null;
+    if (limitsOf !== id) limits = null;
+    limitsOf = id;
+    const mine = ++asked;
+    const late = () => mine < answered || id !== ship.construct || !!broken;
     void (async () => {
       const at_s = secondsNow(ws.time!.now_s);
       const m = await build(at_s);
-      if (!on) return;
+      if (late()) return;
       if (!m) return void (note = `${name} has no build to break up. Give it a design first.`);
       const r = await session.craftLimits({ address: id, at_m: partMiddles(m), at_s });
-      if (!on) return;
+      if (late()) return;
+      answered = mine;
       if (r.ok) limits = r.limits;
       else note = r.message;
     })();
-    return () => (on = false);
   });
   const weak = $derived(limits?.joints.find((j) => j.breaks_m_s2 === limits?.breaks_m_s2));
   // Its own engines load its joints in their own way: the shares say whether they are too much for it.
@@ -156,7 +163,7 @@
   .past { color: var(--sse-bench-bad, var(--sse-accent)); }
   .count b { font-size: 28px; font-variant-numeric: tabular-nums; margin-right: 8px; }
   input[type="number"] { width: 72px; }
-  select, input { font: inherit; font-size: 13px; color: inherit; background: var(--sse-paper, transparent); border: 1px solid var(--sse-rule); border-radius: 6px; padding: 4px 6px; max-width: 100%; }
+  select, input { font: inherit; font-size: 13px; color: inherit; background: transparent; border: 1px solid var(--sse-rule); border-radius: 6px; padding: 4px 6px; max-width: 100%; }
   button { font: inherit; font-size: 13px; color: inherit; background: none; border: 1px solid var(--sse-rule); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--sse-accent); }
   button:disabled { opacity: 0.5; }

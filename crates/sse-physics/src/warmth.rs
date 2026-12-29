@@ -91,6 +91,18 @@ pub fn grey_factor(tau: f64) -> f64 {
     grey_k(1.0, tau)
 }
 
+/// The infrared optical depth that keeps the ground at `ground_k` over a bare
+/// temperature `bare_k`: [`grey_k`] asked backwards ([`rising_to`]). 0 for a
+/// ground no warmer than bare; None past any air's depth.
+pub fn depth_for_k(bare_k: f64, ground_k: f64) -> Option<f64> {
+    const THINNEST: f64 = 1e-9;
+    const THICKEST: f64 = 1e9;
+    if ground_k <= grey_k(bare_k, THINNEST) {
+        return Some(0.0);
+    }
+    rising_to(ground_k, THINNEST, THICKEST, |tau| grey_k(bare_k, tau))
+}
+
 /// The spreading law in force: the block `sse.climate.insolation`
 /// (S = L / 4πd²), handed to the light door. None when it cannot say.
 pub fn law_in_force(l_w: f64, d_m: f64) -> Option<f64> {

@@ -158,15 +158,19 @@ pub fn direct_w_m2(b: &Body, at: f64) -> Option<f64> {
             z,
             a_au,
             formed_myr,
+            brightness,
             others,
             ..
         } => {
             let fits = Fits::new(*z);
             let age = formed_myr + at * 1000.0;
             let d = b.star_au.unwrap_or(*a_au);
-            let mut sources = vec![star(life.state_at(&fits, age).luminosity, d)];
+            let mut sources = vec![star(brightness * life.state_at(&fits, age).luminosity, d)];
             for o in others {
-                sources.push(star(o.life.state_at(&fits, age).luminosity, o.d_au));
+                sources.push(star(
+                    o.brightness * o.life.state_at(&fits, age).luminosity,
+                    o.d_au,
+                ));
             }
             Some(door(&sources))
         }

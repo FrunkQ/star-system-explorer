@@ -232,3 +232,48 @@ fn an_engine_that_cannot_be_read_is_refused_by_name() {
     );
     assert_eq!(r["code"], "bad_request", "{r}");
 }
+
+/// A measured world under a star its engines have drawn on: its temperature
+/// answers to the dimmer star and to its wider orbit, each once.
+#[test]
+fn a_measured_world_cools_once_for_a_drawn_stars_wider_orbits() {
+    use crate::sol_tests::{open_sol_with, SOL as REAL};
+    let time: Value = serde_json::from_str(sse_builtin::text("packs/base-time/pack.json")).unwrap();
+    let mut k = open_sol_with(&[time], &[]);
+    let start = now(&mut k);
+    let all = send(&mut k, json!({"op": "resolved_system", "system": REAL}));
+    let named = |name: &str| {
+        let mut rows = all["facts"].as_object().unwrap().iter();
+        rows.find(|(_, f)| f["name"] == name).unwrap().0.clone()
+    };
+    let (sun, earth) = (named("Sun"), named("Earth"));
+    let engine = format!("{REAL}/construct:@engine");
+    // Its collectors block no light, so only the star and the orbit speak.
+    let form = json!({"type": "caplan-thruster", "settings": {"mass_flow_kg_s": 5e13, "cover": 0.0},
+        "runs": {"from_s": start, "to_s": start + 1000 * MYR}});
+    let r = send(
+        &mut k,
+        json!({"op": "set_authored_batch", "occurred_at_s": 0, "edits": [
+            {"address": engine, "field": "construct.design", "value": {"form": form}},
+            {"address": engine, "field": "orbit.host", "value": sun},
+        ]}),
+    );
+    assert!(r["type"] != "error", "{r}");
+    let read = |k: &mut Kernel, at: i64| {
+        let r = send(
+            k,
+            json!({"op": "resolved_system", "system": REAL, "at_s": at}),
+        );
+        let of = |a: &str, f: &str| num(&r["facts"][a][f]);
+        let hot = of(&sun, "star.effective_temperature");
+        let root = of(&sun, "body.radius") * hot * hot;
+        // Bare warmth goes as the square root of the light's root over the distance.
+        let bare = (root / of(&earth, "orbit.semi_major_axis")).sqrt();
+        (of(&earth, "planet.surface_temperature"), bare)
+    };
+    let (t0, b0) = read(&mut k, start);
+    let (t1, b1) = read(&mut k, start + 200 * MYR);
+    let (got, want) = (t1 / t0, b1 / b0);
+    assert!(want < 0.9, "{want}");
+    assert!((got / want - 1.0).abs() < 1e-3, "{got} for {want}");
+}

@@ -164,7 +164,7 @@
                   <span class="where">{l.where}{#if notesFor(l.key).length}<span class="has-why" aria-hidden="true">&nbsp;· why</span>{/if}</span>
                 </button>
                 {#if picked === l.key && notesFor(l.key).length}
-                  <ul class="why" aria-label="Physics of {l.text}">{#each notesFor(l.key) as n (n)}<li>{n}</li>{/each}</ul>
+                  <ul class="why" aria-label="Physics of {l.text}">{#each notesFor(l.key) as n}<li>{n}</li>{/each}</ul>
                 {/if}
               </li>
             {/each}

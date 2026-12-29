@@ -287,7 +287,7 @@
     padding: 9px 16px;
     border: var(--sse-line) solid var(--sse-ink);
     background: var(--sse-ink);
-    color: var(--sse-paper);
+    color: var(--sse-on-ink);
     font: inherit;
     cursor: pointer;
   }

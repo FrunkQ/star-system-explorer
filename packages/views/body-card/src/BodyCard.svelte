@@ -116,7 +116,10 @@
     const a = craftAt;
     if (!a) return void (craft = null);
     void ctx.session.scene(a.slice(0, a.lastIndexOf("/"))).then((r) => {
-      if (craftAt === a) craft = r.ok ? (r.scene.subjects.find((x) => x.address === a) ?? null) : null;
+      if (craftAt !== a) return;
+      // A read that failed says nothing of it: what is known of the same craft stays until the next one.
+      if (r.ok) craft = r.scene.subjects.find((x) => x.address === a) ?? null;
+      else if (craft?.address !== a) craft = null;
     });
   });
   // The model is opened afresh only when it is another design, or a station on a day it changed: each opening is a
@@ -236,6 +239,9 @@
   };
   const shownOf = (f: SceneFact) => said(f)?.text ?? (curious ? curiousDisplay(f) : f.display);
 
+  // The figure a fact stands beside, in the unit the card shows it in.
+  const besideWords = (f: SceneFact) => f.beside!.says.replace("{now}", shownOf(f)).replace("{other}", shownOf({ ...f, value: f.beside!.value, source: "derived" }));
+
   async function commit(f: SceneFact, text: string): Promise<string | null> {
     if (!subject) return null;
     const p = parseFact(f, text, said(f)?.unitId, host);
@@ -298,9 +304,10 @@
           known={tableKnows && f.field !== "name" ? lineEye : undefined}
           keepKnown={hasException(tableKnows, f.field)}
         />
+        {#if f.beside}<p class="why" role="note" data-beside={f.field}>{besideWords(f)}</p>{/if}
         {#if why === f.field}
           {#if f.why}
-            <Explain session={ctx.session} {depth} why={f.why} label={f.label} onclose={() => (why = null)} onopenflow={ws.mode === "edit" && hasTool(L, "flows") && ctx.session.seat.authority === "gm" ? (node, change) => ws.openFlow(f.why!.flow, { node, ref: { flow: f.why!.flow, inputs: f.why!.inputs }, label: `${subject.label} · ${f.label.toLowerCase()}`, thing: subject.address, ...(change ? { block: ctx.session.flowDoc(f.why!.flow)?.doc.nodes.find((n) => n.id === node)?.atom } : {}) }) : undefined} />
+            <Explain session={ctx.session} {depth} why={f.why} label={f.label} reads={shownOf(f)} onclose={() => (why = null)} onopenflow={ws.mode === "edit" && hasTool(L, "flows") && ctx.session.seat.authority === "gm" ? (node, change) => ws.openFlow(f.why!.flow, { node, ref: { flow: f.why!.flow, inputs: f.why!.inputs, ...(f.why!.world ? { world: f.why!.world } : {}) }, label: `${subject.label} · ${f.label.toLowerCase()}`, thing: subject.address, ...(change ? { block: ctx.session.flowDoc(f.why!.flow)?.doc.nodes.find((n) => n.id === node)?.atom } : {}) }) : undefined} />
           {:else}
             <p class="why" role="note">Why {f.label.toLowerCase()} is {shownOf(f)}: {whyText(f)}</p>
           {/if}
@@ -372,7 +379,7 @@
       <div data-ship-card={shipNow.construct}>
         <p class="prose">{shipNow.words[0]?.toUpperCase()}{shipNow.words.slice(1)}.</p>
         <dl class="ship-facts">
-          {#each shipFacts as f (f.label)}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}
+          {#each shipFacts as f}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}
           {#if light}
             <dt><label for="light-to-{shipNow.construct}">Light delay to</label></dt>
             <dd data-light-delay={light.delay_s} title={light.why}>
@@ -400,7 +407,7 @@
         {#if mission}
           <section class="mission" data-mission={shipNow.construct} aria-label="Its mission">
             {#if mission.about}<p class="prose">{mission.about}</p>{/if}
-            <dl class="ship-facts">{#each mission.facts as f (f.label)}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}</dl>
+            <dl class="ship-facts">{#each mission.facts as f}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}</dl>
             {#if mission.link}<p class="note"><a href={mission.link.href} target="_blank" rel="noopener noreferrer">{mission.link.label}</a></p>{/if}
             {#if mission.credit}<p class="note credit">{mission.credit}</p>{/if}
           </section>

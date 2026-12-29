@@ -11,21 +11,33 @@ function fake(card = "NVIDIA GeForce RTX 4070") {
   const ready = new Set<object>();
   const made: string[] = [];
   const waiting: (() => void)[] = [];
+  const gone = new Set<object>();
+  const used: object[] = [];
   const backend = {
     device: { adapterInfo: { vendor: "", architecture: "", description: card } },
     createRenderPipeline(o: { pipeline: object }, promises: Promise<void>[] | null) {
       made.push(promises ? "background" : "in line");
-      if (promises) promises.push(new Promise((res) => waiting.push(() => (ready.add(o.pipeline), res()))));
+      if (promises) promises.push(new Promise((res) => waiting.push(() => {
+        // As three.js does on WebGL2: a program deleted while it links never says it is done.
+        if (gone.has(o.pipeline)) return;
+        backend._completeCompile(o, o.pipeline);
+        res();
+      })));
       else ready.add(o.pipeline);
     },
-    get: () => ({}),
+    _completeCompile(_o: object, pipeline: object) {
+      used.push(pipeline);
+      ready.add(pipeline);
+    },
+    destroyPipeline: (p: object) => void gone.add(p),
+    get: (p: object) => ({ programGPU: gone.has(p) ? undefined : {} }),
   };
   const renderer = { backend, _pipelines: { isReady: (o: { pipeline: object }) => ready.has(o.pipeline) } };
   const draw = (o: { object: object; pipeline: object }, isNew: boolean) => {
     if (isNew) renderer.backend.createRenderPipeline(o, null);
     return renderer._pipelines.isReady(o);
   };
-  return { renderer: renderer as unknown as WebGPURenderer, draw, made, finish: () => waiting.splice(0).forEach((f) => f()) };
+  return { renderer: renderer as unknown as WebGPURenderer, draw, made, gone, used, finish: () => waiting.splice(0).forEach((f) => f()) };
 }
 const thing = () => ({ object: {}, pipeline: {} });
 
@@ -48,6 +60,26 @@ test("a live frame builds in the background, says what it left out, and hears wh
   assert.equal(b.end().size, 0);
 });
 
+test("one let go while it is being built is deleted once it is built, never used, and nothing waits on it for ever", async () => {
+  const f = fake();
+  const b = buildsOf(f.renderer);
+  const [left, kept] = [thing(), thing()];
+  b.begin();
+  f.draw(left, true);
+  f.draw(kept, true);
+  b.end();
+  const backend = (f.renderer as unknown as { backend: { destroyPipeline(p: object): void } }).backend;
+  backend.destroyPipeline(left.pipeline);
+  assert.equal(f.gone.size, 0, "still being built: three.js is still asking after it");
+  f.finish();
+  await b.idle();
+  assert.equal(b.pending, 0);
+  assert.deepEqual([...f.gone], [left.pipeline]);
+  assert.deepEqual(f.used, [kept.pipeline]);
+  backend.destroyPipeline(kept.pipeline);
+  assert.equal(f.gone.size, 2, "one that is built goes at once");
+});
+
 test("outside a live frame, and on a device drawn in software, shaders are built in line", () => {
   const f = fake();
   buildsOf(f.renderer);
@@ -65,6 +97,7 @@ test("three.js still has the insides the builder uses", () => {
   assert.match(src("common/Pipelines.js"), /this\.backend\.createRenderPipeline\( renderObject, promises \)/);
   assert.match(src("common/Pipelines.js"), /isReady\( renderObject \)/);
   assert.match(src("common/Renderer.js"), /if \( this\._pipelines\.isReady\( renderObject \) \)/);
+  assert.match(src("common/Pipelines.js"), /this\.backend\.destroyPipeline\( pipeline \)/);
   assert.match(src("webgl-fallback/WebGLBackend.js"), /this\._completeCompile\( renderObject, pipeline \);\s*resolve\(\)/);
   assert.match(src("webgpu/utils/WebGPUTextureUtils.js"), /texture\.internalFormat \|\| options\.format/);
 });

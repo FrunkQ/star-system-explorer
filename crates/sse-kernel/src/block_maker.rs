@@ -1221,7 +1221,9 @@ fn wants(f: &Flow, spec: Option<&BTreeMap<String, InputSpec>>, given: &crate::Wo
     f.doc.inputs.iter().any(|i| {
         i.is_number()
             && spec.is_none_or(|s| !s.contains_key(&i.name))
-            && given.get(&i.kind).is_some_and(|v| v.num().is_none())
+            && given
+                .get(crate::given_as(f, i))
+                .is_some_and(|(v, _)| v.num().is_none())
     })
 }
 

@@ -2743,6 +2743,28 @@ impl Atlas {
         g
     }
 
+    /// A tile's heights (decimetres) and covers over the year's mean, as
+    /// [`Self::build`] gives them, for a reader of nothing else: its light,
+    /// dust, stains and hash are not worked out.
+    // plumbing: the tile's own steps, less what is not read.
+    pub fn build_covers(&self, key: TileKey) -> (Vec<i32>, Vec<u8>) {
+        let g = self.tile_ground_kept(key);
+        let mut cover = g.cover.clone();
+        if let (Some(ly), Some((t, tb))) = (&self.layers, &g.tl) {
+            let s = self.settings.tile_samples as usize;
+            let total = s as f64 * (1u64 << key.level) as f64;
+            let along = |o: u32, i: usize| -1.0 + 2.0 * ((o as usize * s + i) as f64 + 0.5) / total;
+            for (k, cov) in cover.iter_mut().enumerate() {
+                let (i, j) = (k % s, k / s);
+                let v = direction(key.face, along(key.x, i), along(key.y, j));
+                let of = (g.material[k], *cov);
+                let near = (tb, i + 1, j + 1);
+                *cov = ly.lies(t, near, v, g.height[k], of, None).cover;
+            }
+        }
+        (g.elevation_dm.clone(), cover)
+    }
+
     /// One tile at the phase of the year where the orbit that makes the
     /// world's year has this mean anomaly (none: the year's mean).
     pub fn build_in(&self, key: TileKey, mean_anomaly: Option<f64>) -> Tile {

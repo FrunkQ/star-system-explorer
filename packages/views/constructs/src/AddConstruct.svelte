@@ -240,7 +240,7 @@
         {/each}
       </ul>
     {/if}
-    {#each built as g (g.words)}
+    {#each built as g}
       <h4>{g.words}</h4>
       <ul class="lib">
         {#each g.list as d (d.id)}
