@@ -94,7 +94,7 @@
   .bar { flex: 0 0 72px; height: 5px; border-radius: 999px; background: var(--sse-rule); overflow: hidden; }
   .bar i { display: block; height: 100%; background: var(--sse-accent); }
   input { width: 84px; }
-  select, input { font: inherit; font-size: 13px; color: inherit; background: var(--sse-paper, transparent); border: 1px solid var(--sse-rule); border-radius: 6px; padding: 4px 6px; max-width: 100%; }
+  select, input { font: inherit; font-size: 13px; color: inherit; background: transparent; border: 1px solid var(--sse-rule); border-radius: 6px; padding: 4px 6px; max-width: 100%; }
   button { font: inherit; font-size: 13px; color: inherit; background: none; border: 1px solid var(--sse-rule); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--sse-accent); }
   button:disabled { opacity: 0.5; }

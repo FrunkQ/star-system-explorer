@@ -54,3 +54,8 @@ Left:
   device whose processor is the slow part would never be lightened. Measure it on a quiet PC first.
 - The ground reports no card time, so a moving sea stays at one pixel a point on Auto.
 - Stars in a real browser on the PC, moving against at rest: checked only on software so far.
+
+## Films (29 Dec)
+A film holds the picture's time and steps it, saving each picture. Its frames were judged like any other, so at 0.5 to 0.8 s a
+picture a 4K film of the zoom at Full, on the RTX 4070, was drawn at 1920x1080 in 54 of 73 pictures. While the time is held,
+a chosen Full or Ultra is now drawn at its richest and nothing is judged (`TrueRun.filmed`). Auto is as before.

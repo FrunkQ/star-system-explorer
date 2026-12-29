@@ -135,7 +135,7 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    background: var(--sse-paper);
+    background: var(--sse-ground-raised);
   }
   h4 {
     margin: 0;

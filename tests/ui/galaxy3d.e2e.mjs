@@ -95,6 +95,12 @@ try {
     await pace.waitFor({ timeout: 60000 });
     assert.equal(await pace.inputValue(), "0.1");
     const moment = () => g3d.first().getAttribute("data-moment").then(Number);
+    // The next disc is laid behind the picture, never in front of it: time is seen to go on while the old one stays up.
+    await gm.evaluate(() => {
+      window.__onWhileBehind = new Set();
+      const g = document.querySelector("[data-galaxy-3d]");
+      new MutationObserver(() => g.getAttribute("data-disc") === "behind" && window.__onWhileBehind.add(g.getAttribute("data-moment"))).observe(g, { attributes: true });
+    });
     await gm.locator("[data-run]").click();
     await gm.locator("[data-galaxy-3d][data-moment]").waitFor({ timeout: 20000 });
     const from = await moment();
@@ -104,6 +110,8 @@ try {
     await gm.waitForFunction((t) => Number(document.querySelector("[data-galaxy-3d]")?.getAttribute("data-moment")) > t + 2.5e16, from, { timeout: 60000 });
     await gm.locator("[data-run]").click();
     await gm.waitForFunction(() => !document.querySelector("[data-galaxy-3d]")?.hasAttribute("data-moment"), null, { timeout: 60000 });
+    assert.ok((await gm.evaluate(() => window.__onWhileBehind.size)) > 2, "time goes on while the next disc is laid");
+    assert.equal(await g3d.first().getAttribute("data-disc"), "up", "at rest the disc is the date's own");
     await pace.selectOption("0.1");
   }
   // The HUD opens on, so things are labelled (Alex, 22 Dec 2026), and each level keeps its own.
