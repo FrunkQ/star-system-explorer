@@ -3,7 +3,7 @@
   // as the table knows them. Read from this seat's own scene, so the kernel has already left out what the table does
   // not know (Known to, and each fact's tier); nothing here can change the ship (Alex, 24 Nov: play never changes
   // the ship itself, and a players' screen changes nothing at all). A sealed screen has no kernel: it says so.
-  import { FUEL_FIELDS, STATE_WORDS, fuelGauges, seenAboard, shipRecordOf, tonnesWords, type FuelShip, type FuelTank, type Intent, type PartyShip, type ShipState, type PlayerScene, type ViewContext, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { FUEL_FIELDS, STATE_WORDS, fuelGauges, isName, seenAboard, shipRecordOf, tonnesWords, type FuelShip, type FuelTank, type Intent, type PartyShip, type ShipState, type PlayerScene, type ViewContext, type ViewSession } from "../../../ui-contract/src/index.ts";
   import Picture from "./Picture.svelte";
   import { StateRow } from "../../ship/src/index.ts";
   import type { BuildRecipe } from "../../../renderer/src/index.ts";
@@ -46,7 +46,7 @@
   const fact = (k: string) => ship?.facts.find((f) => f.field === k);
   const gauges = $derived(fuelShip && ship ? fuelGauges(fuelShip, (k) => fact(k)?.value) : []);
   // A ship they have only heard of comes with its name and nothing else, so its tanks are unknown too.
-  const onlyHeardOf = $derived(!!ship && ship.facts.every((f) => f.field === "name" || f.placeholder !== undefined));
+  const onlyHeardOf = $derived(!!ship && ship.facts.every((f) => isName(f.field) || f.placeholder !== undefined));
   const unknownTank = (t: FuelTank) => onlyHeardOf || fact(FUEL_FIELDS[t])?.placeholder !== undefined;
   const TANK_WORDS: Record<FuelTank, string> = { propellant: "Reaction mass", jump: "Jump fuel" };
   // The shared Pictures panel reads only its session here (nothing is kept from a players' screen).

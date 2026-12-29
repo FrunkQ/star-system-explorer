@@ -158,9 +158,25 @@ pub(crate) fn answer(
         (Some(s), _) => (s, None),
         (None, Some(r)) => {
             let t = build::totals(r, &parts.palette, &sheet, a.year.unwrap_or(DEFAULT_YEAR));
-            (build::record(r, &t), Some(t))
+            (
+                build::record(r, &t, &parts.palette, &parts.rules, &stores),
+                Some(t),
+            )
         }
         (None, None) => unreachable!("one of ship or build"),
+    };
+    // Why a build with an engine burns in short kicks, where it does (VS4).
+    let short_burns = totals
+        .as_ref()
+        .filter(|_| ship.accel_g > 0.0)
+        .and_then(|t| sse_nav::endurance::short_of_long(&ship, t, &parts.rules, &stores));
+    // What holds a build with nobody aboard, where that is not a crew (VS4).
+    let limit_says = match (&totals, &recipe) {
+        (Some(t), Some(r)) if r.crew == Some(0) => {
+            sse_nav::endurance::frame_limit(r, t, &parts.palette, &parts.rules, &stores)
+                .map(|f| f.says())
+        }
+        _ => None,
     };
     let mut ship = ship;
     if let Some(k) = a.aboard {
@@ -192,6 +208,12 @@ pub(crate) fn answer(
         "needs": needs,
         "blocks": sums::blocks(),
     });
+    if let Some(why) = short_burns {
+        out["short_burns"] = why.into();
+    }
+    if let Some(says) = limit_says {
+        out["limit_says"] = says.into();
+    }
     if !ship.sensors.is_empty() {
         let (list, bands) = sensors_of(&ship.sensors, &parts.sensor_kinds);
         out["sensors"] = J::Array(list);
@@ -543,7 +565,7 @@ impl crate::Kernel {
     ) -> Result<Response, Response> {
         let (mut open, c) = match &world {
             Some(w) => {
-                let (o, c) = self.open_ground(w)?;
+                let (o, c) = self.open_ground(w, latitude_deg.unwrap_or(0.0))?;
                 (o, Some(c))
             }
             None => (OpenGround::default(), None),
@@ -707,6 +729,7 @@ impl crate::Kernel {
     fn open_ground(
         &mut self,
         world: &str,
+        latitude_deg: f64,
     ) -> Result<(OpenGround, sse_climate::Conditions), Response> {
         let system = world
             .parse()
@@ -732,9 +755,19 @@ impl crate::Kernel {
         );
         let day_s = c.solar_day_hours() * 3600.0;
         let airless = c.pressure_bar <= 0.0;
+        // Bare ground's own mean through its days and its year; nobody has
+        // said where a base stands on a world that keeps one face to its star.
+        let temperature_k = if day_s.is_finite() && crate::star_weather::bare(&c) {
+            let cs = sse_climate::settings();
+            sse_climate::airless::ground_year(&cs, &c, latitude_deg, 0.0)
+                .map_err(|e| err("no_ground_day", e))?
+                .mean_k
+        } else {
+            c.t_surface_k
+        };
         let open = OpenGround {
             pressure_pa: Some(c.pressure_bar * 1e5),
-            temperature_k: Some(c.t_surface_k),
+            temperature_k: Some(temperature_k),
             dose_sv_s,
             insolation_w_m2: Some(c.flux_w_m2),
             solar_day_s: day_s.is_finite().then_some(day_s),

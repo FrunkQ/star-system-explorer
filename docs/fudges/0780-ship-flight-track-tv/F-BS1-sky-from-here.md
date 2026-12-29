@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-BS1-sky-from-here | `SystemPicture.svelte` `skyFrame` | Beside a craft between the stars the sky is the one seen from the system on screen, so that system's own star is not in it and the nearest stars are a little out of place. It is drawn as it stands: at nine tenths of light's speed the stars ahead would crowd together and turn blue, and those behind spread out and redden | A sky is read from a star's place, some seconds of work, and the drawing has no way to move its stars by speed | The sky read from the craft's own place (`sky_at` takes one), then turned and coloured by its speed | stand-in |

@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
-import { checkIntroduction } from "../../packages/ui-contract/src/pack-intro.ts";
 import { checkPack, listingOf, packFile } from "../../packages/ui-contract/src/pack-check.ts";
+import { checkIntroduction } from "../../packages/ui-contract/src/pack-intro.ts";
 
 const root = new URL("../../", import.meta.url).pathname;
 
@@ -48,13 +48,26 @@ test("every store pack folder makes a file the store would list", () => {
   }
 });
 
-test("every store pack's introduction is one the front page shows: a bad one is left out without a word", () => {
-  const intros = folders.flatMap((n) => {
-    const i = JSON.parse(readFileSync(join(root, "store-packs", n, "pack.json"), "utf8")).provides?.other?.introduction;
-    return i === undefined ? [] : [{ n, i }];
-  });
-  assert.ok(intros.length >= 2, "some packs introduce themselves");
-  assert.deepEqual(intros.flatMap(({ n, i }) => checkIntroduction(i).map((w) => `${n}: ${w}`)), []);
+// Alex, 28 Dec 2026: "Make sure all new packs have something in. Even just an intro and a how to use", and "existing
+// ones". A store pack says what it is and gives at least one line on how it is used, in words the front page shows:
+// an introduction that does not pass `checkIntroduction` is left out there without a word.
+export function introductionOwed(pack: unknown): string[] {
+  const i = (pack as { provides?: { other?: { introduction?: { how?: unknown } } } } | null)?.provides?.other?.introduction;
+  if (i === undefined) return ["it does not introduce itself (provides.other.introduction: what it is, and how it is used)"];
+  const out = checkIntroduction(i);
+  if (!Array.isArray(i.how) || !i.how.length) out.push("an introduction has at least one line on how the pack is used (how)");
+  return out;
+}
+
+test("every store pack introduces itself: what it is, and how it is used", () => {
+  const owed = folders.flatMap((n) => introductionOwed(JSON.parse(readFileSync(join(root, "store-packs", n, "pack.json"), "utf8"))).map((w) => `${n}: ${w}`));
+  assert.deepEqual(owed, []);
+  // The check itself: a pack with nothing, with no how, and with too many lines each fail.
+  assert.equal(introductionOwed({ provides: { other: {} } }).length, 1);
+  assert.equal(introductionOwed({ provides: { other: { introduction: { what: "A fleet." } } } }).length, 1);
+  assert.equal(introductionOwed({ provides: { other: { introduction: { what: "A fleet.", how: [] } } } }).length, 1);
+  assert.equal(introductionOwed({ provides: { other: { introduction: { what: "A fleet.", how: Array(7).fill("Open it.") } } } }).length, 1);
+  assert.deepEqual(introductionOwed({ provides: { other: { introduction: { what: "A fleet.", how: ["Open it."] } } } }), []);
 });
 
 test("a folder with a missing file fails, and says which", () => {

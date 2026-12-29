@@ -21,7 +21,8 @@
 //!    rotations). Grains condense in the vent and leave slower, at a share
 //!    of the gas speed (Schmidt et al. 2008; Hedman et al. 2009).
 //! 4. **How high it stands.** A grain thrown straight up rises
-//!    h = R v² / (v_esc² − v²) (energy, not the flat-ground v²/2g), or
+//!    h = R v² / (v_esc² − v²) (energy, not the flat-ground v²/2g; block
+//!    `sse.surface.plume_flight`), or
 //!    escapes when v ≥ v_esc: then it feeds a ring or torus along the orbit.
 //! 5. **How much.** A share of the world's tidal and radiogenic heat goes to
 //!    evaporation at the vents: vapour rate = share · strength · P / L.
@@ -107,9 +108,9 @@ pub fn plumes(b: &Body, env: &SurfaceEnvelope, seed: &Seed) -> Option<Plumes> {
     let vent = laws::held("sse.surface.vent_gas_speed");
     let [gas, grain] = laws::ask_all(&vent, &[T_TRIPLE, M_H2O]);
     let esc = laws::run("sse.planet.escape_velocity", &[mass, r]);
-    // 4. Height.
-    let height = |v: f64| (v < esc).then(|| r * v * v / (esc * esc - v * v));
-    let grain_height_m = height(grain);
+    // 4. Height, by the flight every vent's plume takes; none where it escapes.
+    let up = laws::run("sse.surface.plume_flight", &[grain, r, env.gravity_m_s2]);
+    let grain_height_m = (grain < esc && up > 0.0).then_some(up);
     // 5. Rate.
     let vapour_kg_s = laws::run("sse.surface.vapour_rate", &[r, q, strength, L_VAP]);
     // The focusing itself: what the pole gets of one watt of tidal heat.

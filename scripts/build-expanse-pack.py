@@ -28,7 +28,20 @@ PACK = ROOT / "store-packs" / "expanse-sol"
 SRC = PACK / "src"
 
 PACK_ID = "fan.expanse-sol"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
+# How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
+# intro and a how to use). Checked by tests/ui/store-packs.test.ts.
+INTRODUCTION = {
+    "headline": "The Expanse: Sol, 2351 (unofficial fan pack)",
+    "what": "The ships, places and powers of the Solar System on 1 March 2351, just after Eros falls into Venus, each with its source in the RPG books, the novels or the series.",
+    "how": [
+        "In the Shipyard, Example ships has 112 named ships, from the Rocinante to the Nauvoo. Open one to see how she is built.",
+        "The warships and ice haulers are built from parts, so their weights are summed. The rest carry stated figures for now.",
+        "The pack's own parts are in the Shipyard too: the Epstein drive, point defence cannon, rail gun and torpedo tube.",
+        "On the Edit desk, right-click a world and Put a ship or station here to place any of them.",
+        "Still to come: the stations and cities set in their places, and the ships flying their trade lanes."
+    ]
+}
 NS = "fan.expanse"  # entries are named under the pack's maker segment (pack contract section 2)
 START = "2351-03-01"  # just after Eros falls into Venus: the RPG's default campaign start (Core p.227); the day is ours
 
@@ -355,6 +368,7 @@ def build():
                    "words with a source beside each, for a free campaign setting. No text, art, plans or logos are "
                    "copied. Not affiliated with or endorsed by any rights holder. Our own data: CC BY 4.0.",
         "provides": {"other": {
+            "introduction": INTRODUCTION,
             "about": {
                 "label": "The Expanse: Sol, 2351 (unofficial fan pack)",
                 "title": "The Expanse: Sol, 2351 (unofficial fan pack)",

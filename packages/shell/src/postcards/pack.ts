@@ -5,7 +5,7 @@
 // A route card (travelogues TL7, design section 4) takes its route with it: the campaign's own flight as a clip of its
 // one log beside the world clip, a flight held from a pack as that pack named as needed; a route that is neither cannot
 // go, and Send says why.
-import { clipThroughSeat, copyClip, goesInOrigin, knownAt, speaksOf, tableHides, type PlayerScene, routeForSending, shipsForCard, type FlightClip, type PackDoc, type PostcardOrigin, envelope, primaryOf, subtree, within, type Card, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { besideable, clipThroughSeat, copyClip, goesInOrigin, knownAt, speaksOf, tableHides, type PlayerScene, routeForSending, shipsForCard, type FlightClip, type PackDoc, type PostcardOrigin, envelope, primaryOf, subtree, within, type Card, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { folderRead, packFolder } from "../rollcall/feed.ts";
 
 /** The History of spaceflight pack opened from a `?spaceflight=` folder (not on the stack), by name and version. */
@@ -61,7 +61,8 @@ export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Ca
   const asked = b.pose?.about ?? b.selected ?? primary.address;
   const there = b.at_s !== undefined && ctx.session.shipsAt ? await ctx.session.shipsAt({ at_s: b.at_s, system: scene.system }) : null;
   const ship = there?.ok ? there.ships.ships.find((x) => x.construct === asked) : undefined;
-  const about = ship?.near?.with ?? ship?.with ?? asked;
+  // Beside one between the stars, the system it was taken from goes, and the craft beside each other out there.
+  const about = !ship && there?.ok && besideable(there.ships, asked) ? primary.address : (ship?.near?.with ?? ship?.with ?? asked);
   const tree = subtree(scene, primary.address);
   const copied = copyClip(scene, primary.address, { packs: opts.packs, credit: [...opts.credit] });
   if (!copied) return "This system could not be copied.";
@@ -130,7 +131,7 @@ export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Ca
     const left = [...secret, ...(beside?.left ?? [])];
     for (const a of [b.pose?.about, b.selected, b.route?.ship]) {
       if (!a || !(await hides(a))) continue;
-      const name = there?.ok ? there.ships.ships.find((x) => x.construct === a)?.name : undefined;
+      const name = there?.ok ? [...there.ships.ships, ...there.ships.elsewhere].find((x) => x.construct === a)?.name : undefined;
       return `Players do not know of ${name || scene.subjects.find((x) => x.address === a)?.label || "what this card shows"}, and this card is of it. Press its eye to show it to them first.`;
     }
     const told = speaksOf([b.name], [...left, ...spoken]);

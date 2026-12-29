@@ -42,6 +42,10 @@ pub(crate) struct Ask {
     /// whether it is under the sea.
     pub ground: Option<sse_weather::place::Ground>,
     pub atlas: std::sync::Arc<sse_sift::Atlas>,
+    /// `place`: radiation on the world's open ground, Sv/s, where known.
+    pub dose_sv_s: Option<f64>,
+    /// The world's own land and sea, when asked by system and body.
+    pub map: Option<sse_surface::kept::BroadMap>,
 }
 
 /// Adds each cell's colour from above to a field or patch read, and what
@@ -132,6 +136,10 @@ pub(crate) fn weather(a: Ask) -> Out {
         Some(b) => b.as_ref(),
         None => &block,
     };
+    let map = a
+        .map
+        .as_ref()
+        .map(|x| x as &dyn sse_weather::formations::Terrain);
     let rule_only = |what: &str| -> Result<(), Response> {
         if other.is_some() {
             Err(err(
@@ -193,7 +201,10 @@ pub(crate) fn weather(a: Ask) -> Out {
                 )
             })?;
             let n = a.n.unwrap_or(16).clamp(1, 64);
-            let t = chosen.field(&c, date, key, n, &pins);
+            let t = match &other {
+                Some(b) => b.field(&c, date, key, n, &pins),
+                None => block.field_with(&c, date, key, n, &pins, map),
+            };
             if a.colour {
                 with_colour(
                     &block.giants,
@@ -272,7 +283,7 @@ pub(crate) fn weather(a: Ask) -> Out {
                 )
             })?;
             let n = a.n.unwrap_or(16).clamp(1, 64);
-            let t = block.patch(&c, date, a.lat, a.lon, half, n, &pins);
+            let t = block.patch(&c, date, a.lat, a.lon, half, n, &pins, map);
             if a.colour {
                 with_colour(
                     &block.giants,
@@ -288,7 +299,7 @@ pub(crate) fn weather(a: Ask) -> Out {
         }
         "report" => {
             rule_only("report")?;
-            let r = block.report(&c, date, a.lat, a.lon, &pins, None);
+            let r = block.report(&c, date, a.lat, a.lon, &pins, map);
             let mut out = to_json(&r);
             if let Some(sea) = sea_here(&r) {
                 out["sea"] = sea;
@@ -298,7 +309,8 @@ pub(crate) fn weather(a: Ask) -> Out {
         "place" => {
             // The Weather section of the card (WX0).
             rule_only("place")?;
-            let (p, r) = sse_weather::place::place(&block, &c, date, a.lat, a.lon, a.ground, &pins);
+            let (p, r) =
+                sse_weather::place::place(&block, &c, date, a.lat, a.lon, a.ground, &pins, map);
             let mut out = to_json(&p);
             if let Some(f) = crate::falling::falls(&a.sheet, &block.settings, &c, &p.now) {
                 out["now"]["falls"] = to_json(&f);
@@ -309,28 +321,29 @@ pub(crate) fn weather(a: Ask) -> Out {
                     out["sea"] = sea;
                 }
             }
-            if let Some(v) = crate::outside::verdict(
-                &a.atlas,
-                &crate::outside::Spot {
-                    temperature_k: p.now.temperature_k,
-                    pressure_bar: p.now.pressure_bar,
-                    gravity_m_s2: c.gravity_m_s2,
-                    solid_surface: c.solid_surface,
-                    gases: &c.gases,
-                },
-            ) {
+            let spot = crate::outside::Spot {
+                temperature_k: p.now.temperature_k,
+                pressure_bar: p.now.pressure_bar,
+                gravity_m_s2: c.gravity_m_s2,
+                solid_surface: c.solid_surface,
+                gases: &c.gases,
+                dose_sv_s: a.dose_sv_s,
+            };
+            let outside = if crate::star_weather::bare(&c) {
+                // No air, no weather: the bare ground's day instead.
+                let year = sse_weather::rules::year_phase(&c, date);
+                let cs = &block.settings.climate;
+                let day = sse_climate::airless::ground_day(cs, &c, a.lat, a.lon, year)
+                    .map_err(|e| err("no_ground_day", e))?;
+                let v = crate::outside::through_the_day(&a.atlas, &spot, &day.ground_k);
+                out["airless"] = crate::star_weather::ground(cs, &c, a.lat, a.lon, day)
+                    .map_err(|e| err("no_ground_day", e))?;
+                v
+            } else {
+                crate::outside::verdict(&a.atlas, &spot)
+            };
+            if let Some(v) = outside {
                 out["outside"] = v;
-            }
-            // No air, no weather: the bare ground's day instead.
-            if crate::star_weather::bare(&c) {
-                out["airless"] = crate::star_weather::ground(
-                    &block.settings.climate,
-                    &c,
-                    a.lat,
-                    a.lon,
-                    sse_weather::rules::year_phase(&c, date),
-                )
-                .map_err(|e| err("no_ground_day", e))?;
             }
             out
         }
@@ -345,7 +358,7 @@ pub(crate) fn weather(a: Ask) -> Out {
         "column" => {
             rule_only("column")?;
             to_json(&sse_weather::hooks::column(
-                &block, &c, date, a.lat, a.lon, &pins, None,
+                &block, &c, date, a.lat, a.lon, &pins, map,
             ))
         }
         "from_here" => {

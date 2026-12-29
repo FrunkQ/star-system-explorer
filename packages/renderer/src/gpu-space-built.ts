@@ -9,6 +9,8 @@ import { BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, 
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { WebGPURenderer } from "three/webgpu";
 import { lights, positionWorld, uniform } from "three/tsl";
+import { CALM, type FacePose } from "./faces/face-look.ts";
+import { hullFace, type HullFace } from "./faces/gpu-face.ts";
 import { partShapes, type ShapePiece } from "./builder-shapes.ts";
 import { lampGlares, type LampGlares } from "./lamp-glare.ts";
 import { dressFor, wornBy, type Coat, type Dress } from "./dress.ts";
@@ -49,6 +51,8 @@ export interface GpuBuilt {
   sun: V3;
   /** The way to its world. */
   down: V3;
+  /** Its face's expression now, and where it looks (absent: where the expression does); one with a face and none given is calm. */
+  face?: { pose: FacePose; look?: readonly [number, number] } | undefined;
   /** The moment its lamps are drawn at, seconds; null: all lit, steadily. */
   t_s: number | null;
   /** How long the picture has run, seconds: what its turning sections go round by. */
@@ -112,6 +116,7 @@ interface Held {
   line: Mesh | null;
   lineOf: () => Mesh;
   worn: Dress;
+  face: HullFace | null;
   filled: Filled;
   /** Its debris, ice and flash, while it is broken up. */
   cloud: BreakupCloud | null;
@@ -228,6 +233,9 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       mesh.receiveShadow = true;
       groupOf(section).add(mesh);
     }
+    // Infrared sees how warm a hull is, not what is painted on it.
+    const face = model.face && !heat ? hullFace(model.placed, model.face, geoms.map((x) => x.attributes.position!.array), STAR_LIGHT / Math.PI, moved) : null;
+    for (const { mesh } of face?.sheets ?? []) (mesh.material.lightsNode = own), g.add(mesh);
     const lamps = lampGlares();
     lamps.set(model.lamps);
     // Made when it is first on one, in the bare metal the cables of a ship are.
@@ -243,7 +251,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       g.add(mesh);
       return mesh;
     };
-    return { key, group: g, maker, star, world, round, per_m, lamps, glow, drive, heat, burns, geoms, worn, filled: filledBy(model.boxes, model.radius_m), sections, line: null, lineOf, cloud: null };
+    return { key, group: g, maker, star, world, round, per_m, lamps, glow, drive, heat, burns, geoms, worn, face, filled: filledBy(model.boxes, model.radius_m), sections, line: null, lineOf, cloud: null };
   }
   const drop = (h: Held) => {
     h.maker.dispose();
@@ -254,6 +262,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     h.cloud?.dispose();
     h.star.dispose();
     for (const x of h.geoms) x.dispose();
+    h.face?.dispose();
   };
   const [at, turn, size, s, from] = [new Vector3(), new Quaternion(), new Vector3(), new Vector3(), new Vector3()];
   const [basis, stand, lamp] = [new Matrix4(), new Matrix4(), new Matrix4()];
@@ -343,6 +352,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
           g.light.updateMatrixWorld();
           g.cd.value = !t.heat && t.lux > 0 && beatAt(g.l, t.t_s).on ? (STAR_LIGHT * lampCandela(g.l)) / t.lux : 0;
         }
+        h.face?.set(t.face?.pose ?? CALM, t.face?.look);
         h.lamps.beat(t.t_s);
         h.lamps.place(camera, (key) => {
           const [c, m] = [round[pose?.turnsWith.get(key) ?? -1], pose?.moved.get(key)];

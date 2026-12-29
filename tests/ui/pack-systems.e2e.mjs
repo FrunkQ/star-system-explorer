@@ -28,7 +28,10 @@ try {
       const px = c.getImageData(0, 0, im.width, im.height).data;
       return [0, 1, 2].map((k) => px.reduce((s, x, i) => (i % 4 === k ? s + x : s), 0) / (px.length / 4));
     }, png.toString("base64"));
-  await startAt(page, server.base);
+  /** The middle of a picture of a globe: a square half as tall as the picture. One small spot would only say whose
+   * streak lies there today, since the green is streaked with dark red and the weather carries both. */
+  const middle = (b) => ({ x: b.x + b.width / 2 - b.height / 4, y: b.y + b.height / 4, width: b.height / 2, height: b.height / 2 });
+  await startAt(page, server.base, "sol");
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
   await more(page, "Campaign…");
   const od = page.getByRole("dialog", { name: "Campaign" });
@@ -66,7 +69,7 @@ try {
   await page.waitForSelector('[data-body] [data-tier] canvas[data-rest="sharp"]', { timeout: 60000 });
   await page.waitForTimeout(1000);
   const box = await page.locator("[data-body] [data-tier]").first().boundingBox();
-  const png = await page.screenshot({ clip: { x: box.x + box.width * 0.45, y: box.y + box.height * 0.55, width: 24, height: 24 } });
+  const png = await page.screenshot({ clip: middle(box) });
   const [r, g, b] = await colour(png);
   assert.ok(g > 1.2 * r && g > 1.2 * b, `Adrian is green under its Taumoeba: ${[r, g, b].map(Math.round)}`);
   await shot(page, "adrian");
@@ -76,7 +79,7 @@ try {
   await front.waitFor({ timeout: 90000 });
   await page.waitForFunction(() => !document.querySelector("[data-postcard-progress]"), null, { timeout: 90000 });
   const drawn = await front.boundingBox();
-  const card = await colour(await page.screenshot({ clip: { x: drawn.x + drawn.width * 0.45, y: drawn.y + drawn.height * 0.55, width: 24, height: 24 } }));
+  const card = await colour(await page.screenshot({ clip: middle(drawn) }));
   assert.ok(card[1] > 1.2 * card[0] && card[1] > 1.2 * card[2], `and so is the card the shutter took: ${card.map(Math.round)}`);
 
   // The pack's set of two ships goes into orbit in one press, each under its own name, with nothing on the ground.
@@ -90,6 +93,25 @@ try {
   await page.locator("[data-clip-note]", { hasText: "1500 km above Adrian" }).waitFor({ timeout: 60000 });
   await page.waitForFunction(() => Number(document.querySelector(".ships")?.getAttribute("data-ships")) >= 2, null, { timeout: 30000 });
   await shot(page, "met-in-orbit");
+
+  // A pack that says where its star is measured to be makes it a place a ship can go: the Solar System and Tau Ceti are
+  // offered by name between the stars, 11.91 light years (3.65 pc) apart, and the ship's clock runs slower than home's.
+  await go(page, "voyages");
+  await page.locator("[data-scale-pick=stars]").click();
+  const voy = page.locator(".voy");
+  await voy.locator("[data-to-own]").waitFor({ timeout: 90000 });
+  const own = await voy.locator("[data-from-own] option").allInnerTexts();
+  assert.ok(own.includes("The Solar System") && own.includes("Tau Ceti"), `offered: ${own}`);
+  await voy.locator("[data-ship]").selectOption("relativistic-probe");
+  await voy.locator("[data-from-own]").selectOption({ label: "The Solar System" });
+  await voy.locator("[data-to-own]").selectOption({ label: "Tau Ceti" });
+  await page.waitForFunction(() => /sys:sol>.*sys:/.test(document.querySelector(".voy")?.getAttribute("data-voyage") ?? ""), null, { timeout: 90000 }).catch(async (e) => {
+    await shot(page, "no-voyage");
+    throw new Error(`no voyage to Tau Ceti: ${(await voy.innerText()).slice(0, 900)} (${e.message})`);
+  });
+  assert.match(await voy.locator("[data-voyage-ledger] h3").innerText(), /Solar System to Tau Ceti/);
+  assert.match(await voy.locator("[data-voyage-ledger] dl").innerText(), /3\.65 pc in 1 leg/);
+  await shot(page, "sol-to-tau-ceti");
 
   // Both ships are in the Shipyard's list, and each opens as its parts.
   await desk(page, "Edit");
@@ -114,8 +136,35 @@ try {
   assert.equal(await cards.count(), told);
   assert.equal(await cards.locator("img").count(), told, "each with its picture");
   await cards.filter({ hasText: "Turning together" }).click();
-  await page.locator("[data-postcard-drawn]").first().waitFor({ timeout: 90000 });
+  await page.locator("[data-postcard-drawn]").first().waitFor({ timeout: 90000 }).catch(async (e) => {
+    const said = (await page.locator("body").innerText()).replace(/\s+/g, " ");
+    throw new Error(`the ships' card was not drawn: ${said.slice(said.indexOf("All postcards"), said.indexOf("All postcards") + 400)} (${e.message})`);
+  });
   await shot(page, "postcards");
+
+  // The closing shot is drawn live too, where the four beetles never flew: four engines, each a white point.
+  await page.locator("[data-postcard-close]").click();
+  await cards.filter({ hasText: "The beetles go home" }).click();
+  const close = page.locator('[data-postcard="fan.hail-mary.card-beetles-away"] [data-postcard-drawn]');
+  await close.waitFor({ timeout: 90000 });
+  await page.waitForFunction(() => !document.querySelector("[data-postcard-progress]"), null, { timeout: 90000 });
+  await shot(page, "beetles-go-home");
+  const points = await close.evaluate((canvas) => {
+    const c = Object.assign(document.createElement("canvas"), { width: 256, height: 256 }).getContext("2d");
+    c.drawImage(canvas, 0, 0, 256, 256);
+    const px = c.getImageData(0, 0, 256, 256).data;
+    const lit = new Set(Array.from({ length: 256 * 256 }, (_, i) => i).filter((i) => Math.min(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]) > 110));
+    let n = 0;
+    for (const first of lit) {
+      n += 1;
+      for (const queue = [first]; queue.length; ) {
+        const i = queue.pop();
+        if (lit.delete(i)) queue.push(i - 1, i + 1, i - 256, i + 256, i - 257, i - 255, i + 255, i + 257);
+      }
+    }
+    return n;
+  });
+  assert.equal(points, 4, `${points} engines are lit`);
   assert.deepEqual(errors, [], "no page errors");
   await browser.close();
   console.log("pack systems: ok");

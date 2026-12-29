@@ -26,10 +26,14 @@ export interface LanderFooting {
   stroke: number;
   /** Its feet are stiff legs of its own design, not its stern's rim. */
   on_legs?: boolean;
+  /** It stands on feet of its own that do not give (a craft that lies along the ground). */
+  own_feet?: true;
 }
 
 /** The stock lander's legs (surface-lander.ts builds them from these): radius, how far out the pads reach, pad size. */
 export const STOCK_LEG = { r: 0.022, foot: 0.52, pad: 0.07 } as const;
+/** Its engine's bell, shares of its height: the mouth's radius, and how high it stands over the pads (its flame starts there). */
+export const STOCK_NOZZLE = { r: 0.104, up: 0.265 } as const;
 /**
  * The stock lander's footing: four pads on the diagonals, its centre of mass a little under half its height (the
  * body and tanks from 0.3 to 0.62, the lighter cabin above), its legs giving a twentieth of its height each way
@@ -44,20 +48,34 @@ export const STOCK_FOOTING: LanderFooting = {
   stroke: 0.05,
 };
 
-/**
- * Where a design's own legs meet the ground when it stands on its tail, (y, z) in its build: the middle of each leg's
- * lowest outline. Null when it has fewer than three, or something else reaches lower than they do (it stands on that).
- */
-export function tailFeet(placed: readonly PlacedPart[], lowest_m: number): [number, number][] | null {
-  const feet = placed.filter((q) => q.part.kind === "legs").map((q) => {
+/** Each leg's sole on a design that stands on its tail: its middle in the build, its width, and how long the leg is, metres. */
+function soles(placed: readonly PlacedPart[]): { at: [number, number, number]; width_m: number; leg_m: number }[] {
+  return placed.filter((q) => q.part.kind === "legs").map((q) => {
     const { solids, radius_m: r } = standingShape(q);
     const ends = (solids ?? []).map((b) => b.stations[0]!);
     const at = Math.min(...ends.map((s) => s.at));
     const corners = ends.filter((s) => s.at === at).flatMap((s) => s.corners);
     const mid = (k: 0 | 1) => (corners.length ? (corners.reduce((a, c) => a + c[k], 0) / corners.length) * r : 0);
-    return partToBuild(q, [ends.length ? at * q.part.shape.length_m : 0, mid(0), mid(1)]);
+    const wide = (k: 0 | 1) => (corners.length ? (Math.max(...corners.map((c) => c[k])) - Math.min(...corners.map((c) => c[k]))) * r : 0);
+    // As wide as a round foot of the same spread.
+    return { at: partToBuild(q, [ends.length ? at * q.part.shape.length_m : 0, mid(0), mid(1)]) as [number, number, number], width_m: Math.sqrt(wide(0) * wide(1)), leg_m: q.part.shape.length_m };
   });
+}
+
+/**
+ * Where a design's own legs meet the ground when it stands on its tail, (y, z) in its build: the middle of each leg's
+ * lowest outline. Null when it has fewer than three, or something else reaches lower than they do (it stands on that).
+ */
+export function tailFeet(placed: readonly PlacedPart[], lowest_m: number): [number, number][] | null {
+  const feet = soles(placed).map((f) => f.at);
   return feet.length >= 3 && feet.every((f) => f[0] - lowest_m < 0.1) ? feet.map((f) => [f[1], f[2]]) : null;
+}
+
+/** The soles of the legs it stands on its tail on (LB1, the dents they leave): their mean width and the legs' length, metres. */
+export function tailSole(placed: readonly PlacedPart[]): { width: number; leg: number } {
+  const all = soles(placed);
+  const mean = (f: (s: (typeof all)[number]) => number) => all.reduce((a, s) => a + f(s), 0) / Math.max(1, all.length);
+  return { width: mean((s) => s.width_m), leg: mean((s) => s.leg_m) };
 }
 
 /**
@@ -72,7 +90,7 @@ export function shipFooting(mesh: ShipMesh, belly?: BellyShip, feet?: readonly (
     const H = hi[2] - lo[2];
     const mid = belly.feet.reduce((a, f) => a + f[0] / belly.feet.length, 0);
     const round = belly.feet.map((f) => [(f[0] - mid) / H, f[1] / H] as const).sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
-    return { feet: round, com: ((belly.hull[0][2] + belly.hull[1][2]) / 2 - lo[2]) / H, stroke: 0 };
+    return { feet: round, com: ((belly.hull[0][2] + belly.hull[1][2]) / 2 - lo[2]) / H, stroke: 0, own_feet: true };
   }
   const [lo, hi] = mesh.bounds;
   const len = hi[0] - lo[0];
@@ -107,7 +125,7 @@ export interface LanderRest {
 type Ground = (x: number, y: number) => number;
 
 /** Where a craft's feet are in the site's metres (its feet turned by its heading and tilted with its plane). */
-function feetAt(f: LanderFooting, h_m: number, heading_deg: number, at: readonly [number, number], slope: readonly [number, number]): [number, number][] {
+export function feetAt(f: LanderFooting, h_m: number, heading_deg: number, at: readonly [number, number], slope: readonly [number, number]): [number, number][] {
   const t = (-heading_deg * Math.PI) / 180;
   const c = Math.cos(t);
   const s = Math.sin(t);
@@ -253,8 +271,12 @@ export interface Touchdown {
   /** Every pad on the ground at the rest, and at the aimed spot (always for a rigid base, which rocks on three). */
   down: boolean;
   aimed_down: boolean;
-  /** It has legs that give, or stiff ones (a rigid base stands on its tail). */
-  legs: boolean | "stiff";
+  /** Something already stands on the aimed spot. */
+  aimed_taken?: boolean;
+  /** It has legs that give, stiff ones, or feet of its own under a craft that lies along the ground (a rigid base stands on its tail). */
+  legs: boolean | "stiff" | "feet";
+  /** A boulder this high stood on the aimed spot, m. */
+  boulder_m?: number;
   /** caution or danger once down (the kernel's hazard levels: danger over the limit, caution over 75% of it). */
   level: "ok" | "caution" | "danger";
 }
@@ -274,30 +296,47 @@ const fitOf = (f: LanderFooting, r: LanderRest, h_m: number, lim: TouchdownLimit
 /** How bad a rest is: its tilt over what it may land on, and its hanging feet, in one number (0 or less: fit). */
 const badness = (f: LanderFooting, r: LanderRest, h_m: number, lim: TouchdownLimits) => r.tilt_deg / Math.max(1e-6, lim.tilt_share * r.tip_deg) + (f.stroke > 0 ? r.hanging_m / (HANG_SHARE * h_m) / 10 : 0);
 
+/** The highest stone, m, that would foul a craft standing at a spot (0: none): higher than the room under it, inside its feet. */
+export type Boulders = (at: readonly [number, number]) => number;
+
+/** The highest a stone may stand under a craft, m: half the room under its nozzles, the rest for its legs' give and its tilt. */
+export const stoneRoom = (nozzle_up_m: number): number => Math.max(LEAST_BOULDER_M, nozzle_up_m / 2);
+/** A stone lower than this is stood on or rolled aside whatever the craft, m. */
+const LEAST_BOULDER_M = 0.25;
+
 /**
  * Where the automatic touchdown sets down: the aimed spot if fit, else the nearest fit spot on rings out to the
  * divert reach (twelve spokes, rings half a footprint apart), the flattest on the first ring that has one; else the
- * least bad spot seen. Deterministic: the same ground gives the same spot on every seat.
+ * least bad spot seen. Never on a spot where something stands (`clear`), while there is another. Deterministic: the same ground gives the same spot on every seat.
  */
-export function touchdown(f: LanderFooting, h_m: number, heading_deg: number, aim: readonly [number, number], ground: Ground, lim: TouchdownLimits): Touchdown {
+export function touchdown(f: LanderFooting, h_m: number, heading_deg: number, aim: readonly [number, number], ground: Ground, lim: TouchdownLimits, boulder: Boulders = () => 0, clear: (x: number, y: number) => boolean = () => true): Touchdown {
   const aimed = settle(f, h_m, heading_deg, aim, ground);
-  const told = (rest: LanderRest, moved_m: number, fit: boolean): Touchdown => restedAt({ rest, aimed, moved_m, fit, down: true, aimed_down: !hangs(f, aimed, h_m), legs: f.stroke > 0 || (f.on_legs ? "stiff" : false), level: "ok" }, f, rest, h_m, lim);
-  if (fitOf(f, aimed, h_m, lim)) return told(aimed, 0, true);
+  const blocked = boulder(aimed.at_m);
+  const taken = !clear(aim[0], aim[1]);
+  const told = (rest: LanderRest, moved_m: number, fit: boolean): Touchdown => restedAt({ rest, aimed, moved_m, fit, ...(blocked > 0 ? { boulder_m: blocked } : {}), down: true, ...(taken ? { aimed_taken: true } : {}), aimed_down: !hangs(f, aimed, h_m), legs: f.stroke > 0 || (f.own_feet ? "feet" : f.on_legs ? "stiff" : false), level: "ok" }, f, rest, h_m, lim);
+  if (!taken && !blocked && fitOf(f, aimed, h_m, lim)) return told(aimed, 0, true);
   const foot = Math.max(...f.feet.map(([x, y]) => Math.hypot(x, y))) * h_m;
   const reachM = lim.reach_heights * h_m;
   // Rings half a footprint apart, at most 24 of them (a long ship's reach is many footprints).
   const step = Math.max(0.5, foot / 2, reachM / 24);
   let worst = aimed;
-  let worstBad = badness(f, aimed, h_m, lim);
+  // A boulder under it is worse than any slope it can stand on.
+  let worstBad = taken ? Infinity : badness(f, aimed, h_m, lim) + (blocked > 0 ? 1 : 0);
   for (let ring = 1; ring * step <= reachM + 1e-9; ring++) {
     let best: LanderRest | null = null;
     for (let k = 0; k < 12; k++) {
       const a = (k * Math.PI) / 6;
-      const r = settle(f, h_m, heading_deg, [aim[0] + ring * step * Math.sin(a), aim[1] + ring * step * Math.cos(a)], ground);
+      const at: [number, number] = [aim[0] + ring * step * Math.sin(a), aim[1] + ring * step * Math.cos(a)];
+      if (!clear(...at)) continue;
+      const r = settle(f, h_m, heading_deg, at, ground);
       // Off the drawn ground (past the patch): not a place to go.
       if (!Number.isFinite(r.base_m) || !Number.isFinite(r.tilt_deg)) continue;
-      if (fitOf(f, r, h_m, lim) && (!best || r.tilt_deg < best.tilt_deg)) best = r;
-      const b = badness(f, r, h_m, lim);
+      const fit = fitOf(f, r, h_m, lim);
+      const bad = badness(f, r, h_m, lim);
+      if (!(fit && (!best || r.tilt_deg < best.tilt_deg)) && bad >= worstBad) continue;
+      const stone = boulder(r.at_m) > 0;
+      if (fit && !stone && (!best || r.tilt_deg < best.tilt_deg)) best = r;
+      const b = bad + (stone ? 1 : 0);
       if (b < worstBad) (worstBad = b), (worst = r);
     }
     if (best) return told(best, ring * step, true);
@@ -320,11 +359,12 @@ export function restedAt(t: Touchdown, f: LanderFooting, rest: LanderRest, h_m: 
 export function touchdownWords(t: Touchdown): string {
   // A tenth of a degree is flat to a person: under it the sums only leave their own rounding.
   const deg = (v: number) => say(((Math.abs(v) < 0.05 ? 0 : v) * Math.PI) / 180, "angle", undefined, { sig: 2 }).text;
-  const feet = !t.legs ? "on its tail" : t.legs === "stiff" ? "on its legs" : t.down ? "every foot down" : "a foot off the ground";
+  const feet = !t.legs ? "on its tail" : t.legs === "feet" ? "on its feet" : t.legs === "stiff" ? "on its legs" : t.down ? "every foot down" : "a foot off the ground";
   if (t.moved_m > 0) {
     const [dx, dy] = [t.rest.at_m[0] - t.aimed.at_m[0], t.rest.at_m[1] - t.aimed.at_m[1]];
     const dir = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(((Math.atan2(dx, dy) * 180) / Math.PI + 360) / 45) % 8];
-    const why = t.aimed.stands ? `the aimed spot sloped ${deg(t.aimed.tilt_deg)}${t.aimed_down ? "" : " with a foot hanging"}` : `it would have tipped over on the aimed spot (${deg(t.aimed.tilt_deg)})`;
+    if (t.aimed_taken) return `Set down ${say(t.moved_m, "length", undefined, { sig: 2 }).text} ${dir} of the aim, as something stands there; here ${deg(t.rest.tilt_deg)}, ${feet}${t.fit ? "" : ", the best within reach"}.`;
+    const why = t.boulder_m ? `a boulder ${say(t.boulder_m, "length", undefined, { sig: 2 }).text} high stood there` : t.aimed.stands ? `the aimed spot sloped ${deg(t.aimed.tilt_deg)}${t.aimed_down ? "" : " with a foot hanging"}` : `it would have tipped over on the aimed spot (${deg(t.aimed.tilt_deg)})`;
     return `Hazardous ground: set down ${say(t.moved_m, "length", undefined, { sig: 2 }).text} ${dir} of the aim, as ${why}; here ${deg(t.rest.tilt_deg)}, ${feet}${t.fit ? "" : ", the best within reach"}.`;
   }
   if (t.level === "ok") return "";

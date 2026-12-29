@@ -1,0 +1,377 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.ground-drive",
+  "version": "0.1.0",
+  "hook": "vehicle.drive",
+  "starts": [
+    "picture.drawn"
+  ],
+  "inputs": [
+    {
+      "name": "vehicle_mass",
+      "kind": "drive.vehicle_mass"
+    },
+    {
+      "name": "gravity",
+      "kind": "drive.gravity"
+    },
+    {
+      "name": "wheel_count",
+      "kind": "drive.wheel_count"
+    },
+    {
+      "name": "wheel_width",
+      "kind": "drive.wheel_width"
+    },
+    {
+      "name": "tread_width",
+      "kind": "drive.tread_width"
+    },
+    {
+      "name": "sink_cohesive",
+      "kind": "drive.sink_cohesive"
+    },
+    {
+      "name": "sink_frictional",
+      "kind": "drive.sink_frictional"
+    },
+    {
+      "name": "sink_exponent",
+      "kind": "drive.sink_exponent"
+    },
+    {
+      "name": "ground_cohesion",
+      "kind": "drive.ground_cohesion"
+    },
+    {
+      "name": "ground_friction",
+      "kind": "drive.ground_friction"
+    },
+    {
+      "name": "shear_slide",
+      "kind": "drive.shear_slide"
+    },
+    {
+      "name": "tyre_loss",
+      "kind": "drive.tyre_loss"
+    },
+    {
+      "name": "track_width",
+      "kind": "drive.track_width"
+    },
+    {
+      "name": "weight_height",
+      "kind": "drive.weight_height"
+    },
+    {
+      "name": "wheel_power",
+      "kind": "drive.wheel_power"
+    },
+    {
+      "name": "drive_efficiency",
+      "kind": "drive.efficiency"
+    },
+    {
+      "name": "geared_speed",
+      "kind": "drive.geared_speed"
+    },
+    {
+      "name": "air_density",
+      "kind": "drive.air_density"
+    },
+    {
+      "name": "face_area",
+      "kind": "drive.face_area"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "sink",
+      "atom": "sse.drive.wheel_sinkage"
+    },
+    {
+      "id": "grip",
+      "atom": "sse.drive.wheel_grip"
+    },
+    {
+      "id": "limits",
+      "atom": "sse.drive.slope_and_turn"
+    },
+    {
+      "id": "speed",
+      "atom": "sse.drive.top_speed"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.vehicle_mass",
+      "to": "sink.vehicle_mass"
+    },
+    {
+      "from": "in.gravity",
+      "to": "sink.gravity"
+    },
+    {
+      "from": "in.wheel_count",
+      "to": "sink.wheel_count"
+    },
+    {
+      "from": "in.wheel_width",
+      "to": "sink.wheel_width"
+    },
+    {
+      "from": "in.tread_width",
+      "to": "sink.tread_width"
+    },
+    {
+      "from": "in.sink_cohesive",
+      "to": "sink.sink_cohesive"
+    },
+    {
+      "from": "in.sink_frictional",
+      "to": "sink.sink_frictional"
+    },
+    {
+      "from": "in.sink_exponent",
+      "to": "sink.sink_exponent"
+    },
+    {
+      "from": "sink.wheel_load",
+      "to": "grip.wheel_load"
+    },
+    {
+      "from": "sink.contact_length",
+      "to": "grip.contact_length"
+    },
+    {
+      "from": "in.tread_width",
+      "to": "grip.tread_width"
+    },
+    {
+      "from": "in.ground_cohesion",
+      "to": "grip.ground_cohesion"
+    },
+    {
+      "from": "in.ground_friction",
+      "to": "grip.ground_friction"
+    },
+    {
+      "from": "in.shear_slide",
+      "to": "grip.shear_slide"
+    },
+    {
+      "from": "sink.wheel_load",
+      "to": "limits.wheel_load"
+    },
+    {
+      "from": "grip.grip",
+      "to": "limits.grip"
+    },
+    {
+      "from": "sink.rut_resistance",
+      "to": "limits.rut_resistance"
+    },
+    {
+      "from": "in.tyre_loss",
+      "to": "limits.tyre_loss"
+    },
+    {
+      "from": "in.gravity",
+      "to": "limits.gravity"
+    },
+    {
+      "from": "in.track_width",
+      "to": "limits.track_width"
+    },
+    {
+      "from": "in.weight_height",
+      "to": "limits.weight_height"
+    },
+    {
+      "from": "in.wheel_count",
+      "to": "speed.wheel_count"
+    },
+    {
+      "from": "in.wheel_power",
+      "to": "speed.wheel_power"
+    },
+    {
+      "from": "in.drive_efficiency",
+      "to": "speed.drive_efficiency"
+    },
+    {
+      "from": "sink.rut_resistance",
+      "to": "speed.rut_resistance"
+    },
+    {
+      "from": "sink.wheel_load",
+      "to": "speed.wheel_load"
+    },
+    {
+      "from": "in.tyre_loss",
+      "to": "speed.tyre_loss"
+    },
+    {
+      "from": "in.geared_speed",
+      "to": "speed.geared_speed"
+    },
+    {
+      "from": "in.air_density",
+      "to": "speed.air_density"
+    },
+    {
+      "from": "in.face_area",
+      "to": "speed.face_area"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "drive.wheel_load",
+      "from": "sink.wheel_load"
+    },
+    {
+      "kind": "drive.sinkage",
+      "from": "sink.sinkage"
+    },
+    {
+      "kind": "drive.rut_resistance",
+      "from": "sink.rut_resistance"
+    },
+    {
+      "kind": "drive.contact_length",
+      "from": "sink.contact_length"
+    },
+    {
+      "kind": "drive.grip",
+      "from": "grip.grip"
+    },
+    {
+      "kind": "drive.steepest_climb",
+      "from": "limits.steepest_climb"
+    },
+    {
+      "kind": "drive.tipping_slope",
+      "from": "limits.tipping_slope"
+    },
+    {
+      "kind": "drive.hardest_turn",
+      "from": "limits.hardest_turn"
+    },
+    {
+      "kind": "drive.hardest_stop",
+      "from": "limits.hardest_stop"
+    },
+    {
+      "kind": "drive.rolling_resistance",
+      "from": "speed.rolling_resistance"
+    },
+    {
+      "kind": "drive.top_speed",
+      "from": "speed.top_speed"
+    },
+    {
+      "kind": "drive.energy_per_metre",
+      "from": "speed.energy_per_metre"
+    }
+  ],
+  "tests": [
+    {
+      "name": "Apollo's rover with its crew on the Moon's soil: a rut of a centimetre or two, and slopes of 20 to 23 degrees climbed (NASA TR R-401)",
+      "inputs": {
+        "vehicle_mass": {
+          "value": 650.0,
+          "unit": "kg"
+        },
+        "gravity": {
+          "value": 1.62,
+          "unit": "m_s2"
+        },
+        "wheel_count": {
+          "value": 4.0,
+          "unit": "one"
+        },
+        "wheel_width": {
+          "value": 0.813,
+          "unit": "m"
+        },
+        "tread_width": {
+          "value": 0.229,
+          "unit": "m"
+        },
+        "sink_cohesive": {
+          "value": 1400.0,
+          "unit": "n_m"
+        },
+        "sink_frictional": {
+          "value": 820000.0,
+          "unit": "pa"
+        },
+        "sink_exponent": {
+          "value": 1.0,
+          "unit": "one"
+        },
+        "ground_cohesion": {
+          "value": 170.0,
+          "unit": "pa"
+        },
+        "ground_friction": {
+          "value": 0.7,
+          "unit": "one"
+        },
+        "shear_slide": {
+          "value": 0.0178,
+          "unit": "m"
+        },
+        "tyre_loss": {
+          "value": 0.02,
+          "unit": "one"
+        },
+        "track_width": {
+          "value": 1.83,
+          "unit": "m"
+        },
+        "weight_height": {
+          "value": 0.6,
+          "unit": "m"
+        },
+        "wheel_power": {
+          "value": 186.0,
+          "unit": "w"
+        },
+        "drive_efficiency": {
+          "value": 0.8,
+          "unit": "one"
+        },
+        "geared_speed": {
+          "value": 3.9,
+          "unit": "m_s"
+        },
+        "air_density": {
+          "value": 0.0,
+          "unit": "kg_m3"
+        },
+        "face_area": {
+          "value": 2.0,
+          "unit": "m2"
+        }
+      },
+      "expect": {
+        "drive.sinkage": {
+          "value": 0.015,
+          "unit": "m",
+          "tol": 0.35
+        },
+        "drive.steepest_climb": {
+          "value": 0.394,
+          "unit": "one",
+          "tol": 0.08
+        },
+        "drive.top_speed": {
+          "value": 3.9,
+          "unit": "m_s",
+          "tol": 0.001
+        }
+      }
+    }
+  ]
+}

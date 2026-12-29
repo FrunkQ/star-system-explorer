@@ -7,7 +7,10 @@
 import { Box3, Vector3 } from "three";
 import type { DriveJet, PartSkin, PartsPalette, ShipState } from "../../ui-contract/src/index.ts";
 import type { Livery } from "./belly-lander.ts";
+import type { FaceWear } from "./faces/face-patch.ts";
 import type { Looks } from "./materials/library.ts";
+import { luminance } from "./drive-light.ts";
+import { lampRgb } from "./lights.ts";
 import { lightsSetting, partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
 import { buildPieces, placeBuild, type BuildRecipe, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, type SkinSpec } from "./ship-mesh.ts";
@@ -21,6 +24,8 @@ export interface SpaceModel {
   /** The craft's name as its build gives it: whose panels it wears. */
   name: string;
   livery?: Livery;
+  /** The face it wears; none: it has none. */
+  face?: FaceWear | undefined;
   /** The build's own words and its state's: the same of both is drawn from the same geometry. */
   key: string;
   placed: readonly PlacedPart[];
@@ -66,6 +71,7 @@ export function spaceModel(recipe: BuildRecipe, palette: PartsPalette, skin: Ski
   return {
     name: recipe.name,
     ...(recipe.looks?.livery ? { livery: recipe.looks.livery } : {}),
+    ...(recipe.looks?.face ? { face: recipe.looks.face } : {}),
     key: JSON.stringify([recipe.name, recipe.parts, recipe.looks ?? null, stand?.state ?? null, stand?.turns ?? null]),
     placed,
     paints: Object.fromEntries(recipe.parts.flatMap((p) => (p.paint ? [[p.key, p.paint]] : []))),
@@ -159,6 +165,69 @@ export function spaceLight(r: Readonly<V3>, radius_m: number, sun: Readonly<V3>,
   const ball = (2 / 3) * ((Math.sin(a) + (Math.PI - a) * Math.cos(a)) / Math.PI);
   const lit = fills * (fills * Math.max(0, mu) + (1 - fills) * ball);
   return { star, world: [albedo[0] * lit, albedo[1] * lit, albedo[2] * lit] };
+}
+
+/** What a craft's lamps give all told, lux on a face turned to them `away_m` off, taken as going all ways alike. */
+const lampsAt = (m: Pick<SpaceModel, "lamps">, away_m: number): number => m.lamps.reduce((all, x) => all + x.flux_lm, 0) / (4 * Math.PI * away_m ** 2);
+
+/**
+ * How much light there is on a craft between the stars, lux, for a camera set by it: the starlight, or its own lamps
+ * half way out from its middle, where most of what one lights is, or those of the others by it, whichever is most.
+ */
+export function darkLux(c: DarkCraft, by: readonly DarkCraft[], stars_lux: number): number {
+  const own = c.model.radius_m > 0 ? lampsAt(c.model, c.model.radius_m / 2) : 0;
+  return Math.max(stars_lux, own, ...by.map((o) => lampsAt(o.model, apartOf(c, o))));
+}
+
+export interface DarkCraft {
+  model: Pick<SpaceModel, "lamps" | "radius_m">;
+  r_m: Readonly<V3>;
+}
+/** Never nearer than its hull, where lamps are: held against each other, their middles are no measure. */
+const apartOf = (a: DarkCraft, b: DarkCraft): number => Math.max(b.model.radius_m, 1, Math.hypot(...a.r_m.map((x, k) => x - b.r_m[k]!)));
+
+/**
+ * The light on a craft between the stars, as shares of `set_lux`, what the picture is set for: the starlight (`stars`,
+ * as `starlight` gives it, `stars_lux` strong), and from the side it is on, the lamps of whichever craft by it gives it
+ * the most, where that is more than the stars do. `down`: the way the second comes from.
+ */
+export function darkLight(c: DarkCraft, by: readonly DarkCraft[], stars: { light: SpaceLight; sun: V3 } | null, stars_lux: number, set_lux: number): { light: SpaceLight; sun: V3; down: V3 } {
+  const sun: V3 = stars?.sun ?? [0, 0, 1];
+  const k = set_lux > 0 ? stars_lux / set_lux : 0;
+  const light: SpaceLight = { star: (stars?.light.star ?? 0) * k, world: (stars?.light.world ?? [0, 0, 0]).map((x) => x * k) as V3 };
+  let [most, down]: [number, V3] = [stars_lux, [-sun[0], -sun[1], -sun[2]]];
+  for (const o of by) {
+    const lux = lampsAt(o.model, apartOf(c, o));
+    const way = o.r_m.map((x, i) => x - c.r_m[i]!) as V3;
+    if (!(lux > most) || !(set_lux > 0) || !(Math.hypot(...way) > 0)) continue;
+    [most, down] = [lux, unit(way)];
+    const lm = o.model.lamps.reduce((all, x) => all + x.flux_lm, 0);
+    light.world = [0, 0, 0];
+    for (const x of o.model.lamps) lampRgb(x.colour_k, x.colour_nm).forEach((v, i) => (light.world[i]! += (((v * x.flux_lm) / lm) * lux) / set_lux));
+  }
+  return { light, sun, down };
+}
+
+/**
+ * Between the stars: the light of all the stars in the sky (`dirs`, one long; `share`, each one's light per colour as a
+ * share of the Sun's from 1 au) on a craft there. What comes evenly from all round lights every side alike, and what
+ * the brighter side gives over that comes from its middle (`sun`). Told, as ever, as shares of the light the picture is
+ * set for, which is that on the face turned to the brighter side: `of_sun`, a share of the Sun's from 1 au.
+ */
+export function starlight(dirs: ArrayLike<number>, share: ArrayLike<number>): { light: SpaceLight; sun: V3; of_sun: number } | null {
+  const all: V3 = [0, 0, 0];
+  const net: V3 = [0, 0, 0];
+  for (let i = 0; i < share.length; i += 3) {
+    const lum = luminance([share[i]!, share[i + 1]!, share[i + 2]!]);
+    for (let k = 0; k < 3; k++) (all[k]! += share[i + k]!), (net[k]! += lum * dirs[i + k]!);
+  }
+  const whole = luminance(all);
+  if (!(whole > 0)) return null;
+  const side = Math.hypot(...net) / whole;
+  // Light from all round falls on any face as a quarter of what a face turned to one source would have of it.
+  const even = (1 - side) / 4;
+  const on = side + even;
+  return { light: { star: side / on, world: all.map((x) => (x / whole) * (even / on)) as V3 }, sun: side > 0 ? unit(net) : [0, 0, 1], of_sun: whole * on };
 }
 
 /** The most a place is carried on from the moment it was read, in radians round its world: past it the next reading is waited for. */

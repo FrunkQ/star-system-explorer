@@ -96,3 +96,12 @@ passes to judge a hull by (`handover/fresh-eyes.md`), and how long a frame takes
 ```
 node scripts/trailer/craft.mjs --out ../shots/hulls --shots scripts/trailer/craft/shots.json --gpu --size 1920x1080
 ```
+
+## A landing with a face
+
+`faces.mjs` adds the "Ships with faces" pack, flies a lander down to the sample Earth in True and films its face from outside, each
+picture a set moment of the flight. `--every 10` is a quick look.
+
+```
+node scripts/trailer/faces.mjs --out ../shots/faces --gpu --channel chrome
+```

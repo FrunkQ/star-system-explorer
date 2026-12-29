@@ -1322,3 +1322,143 @@ fn parts_keep_their_own_heat_or_cold() {
         .iter()
         .all(|e| !kestrel.contains_key(e)));
 }
+
+fn record_of(k: &mut Kernel, build: &J) -> J {
+    let r = ask(k, json!({"op": "ship_sums", "build": build}));
+    assert_eq!(r["type"], "ship_sums_are", "{r}");
+    r["sums"].clone()
+}
+
+/// VS4: a build's own parts say whether its drive can hold a long burn. The
+/// line is an hour and a half at the push she is flown at, the period of a
+/// low orbit (base-ships `long_burn`).
+#[test]
+fn a_rocket_with_minutes_of_fuel_says_it_burns_in_kicks() {
+    let mut k = kernel();
+    // A chemical rocket: minutes of fuel.
+    let r = record_of(&mut k, &example("kestrel"));
+    assert_eq!(r["record"]["sustained"], false, "{r}");
+    let why = r["short_burns"].as_str().unwrap();
+    assert!(
+        why.contains("minutes") && why.contains("short kicks"),
+        "{why}"
+    );
+}
+
+/// Every design of every pack, with what its own parts say it can keep up
+/// (VS4). Prints a row each: `cargo test -p sse-kernel --lib
+/// survey_of_built_ships -- --ignored --nocapture`.
+#[test]
+#[ignore = "a survey to read, not a gate"]
+fn survey_of_built_ships() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read = |p: &std::path::Path| -> Option<J> {
+        serde_json::from_str(&std::fs::read_to_string(p).ok()?).ok()
+    };
+    let mut packs: Vec<J> = vec![];
+    for dir in ["packs", "store-packs"] {
+        let mut all: Vec<_> = std::fs::read_dir(root.join(dir))
+            .unwrap()
+            .filter_map(|e| Some(e.ok()?.path().join("pack.json")))
+            .collect();
+        all.sort();
+        for path in &all {
+            let Some(mut p) = read(path) else { continue };
+            // As the bundler makes it: each file of parts the pack holds, under its path.
+            let o = &mut p["provides"]["other"];
+            let mut held = serde_json::Map::new();
+            for list in ["parts", "assemblies", "rockets"] {
+                for f in o["builds"][list].as_array().into_iter().flatten() {
+                    let f = f.as_str().unwrap();
+                    let whole = read(&path.with_file_name(f));
+                    held.insert(
+                        f.into(),
+                        whole.unwrap_or_else(|| panic!("{path:?} has no {f}")),
+                    );
+                }
+            }
+            if !held.is_empty() {
+                o["contents"] = J::Object(held);
+            }
+            packs.push(p);
+        }
+    }
+    let sheet = read(&root.join("packs/base-reference/pack.json")).unwrap();
+    let parts: Vec<J> = packs
+        .iter()
+        .filter(|p| {
+            let o = &p["provides"]["other"];
+            let id = p["id"].as_str().unwrap_or("");
+            !id.starts_with("sse.base-") && (!o["designs"].is_null() || !o["builds"].is_null())
+        })
+        .cloned()
+        .collect();
+    let mut k = Kernel::new();
+    let mut stack = vec![sheet];
+    // Each pack above the ones it needs.
+    let mut left: Vec<J> = parts;
+    while !left.is_empty() {
+        let waits: Vec<J> = left.iter().map(|p| p["id"].clone()).collect();
+        let ready = |p: &J| {
+            let needs = p["requires"].as_array().into_iter().flatten();
+            !needs.into_iter().any(|r| waits.contains(&r["id"]))
+        };
+        let (now, later): (Vec<J>, Vec<J>) = left.iter().cloned().partition(ready);
+        assert!(!now.is_empty(), "packs need each other in a ring");
+        stack.extend(now);
+        left = later;
+    }
+    let r = ask(&mut k, json!({"op": "load_stack", "packs": stack}));
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    for p in &packs {
+        for d in p["provides"]["other"]["designs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            let build = &d["made"]["build"];
+            if !build.is_object() {
+                continue;
+            }
+            let r = ask(
+                &mut k,
+                json!({"op": "ship_sums", "build": build, "year": d["year"]}),
+            );
+            let s = &r["sums"];
+            let (rec, n, t) = (&s["record"], &s["needs"], &s["totals"]);
+            println!(
+                "ROW {}",
+                json!([
+                    p["id"],
+                    d["id"],
+                    d["class"],
+                    rec["crew"],
+                    rec["accel_g"],
+                    rec["sustained"],
+                    rec["g_limit"],
+                    n["drive"]["burn_s"],
+                    n["radiator_m2"],
+                    t["radiator_m2"],
+                    rec["fuels"],
+                    s["limit_says"],
+                    r["message"]
+                ])
+            );
+        }
+    }
+}
+
+/// VS5: with nobody aboard, a craft with no joint to give way is built at the
+/// least for the ride up, 6 g (base-ships `breakup.ride_up_g`), not a crew's 3.
+#[test]
+fn a_craft_in_one_piece_is_built_for_the_ride_up() {
+    let mut k = kernel();
+    let one = json!({"name": "probe", "crew": 0, "parts": [{"key": "fore", "part": "habitat-4m"}]});
+    let r = record_of(&mut k, &one);
+    assert_eq!(r["record"]["g_limit"], 6.0, "{r}");
+    let says = r["limit_says"].as_str().unwrap();
+    assert!(
+        says.contains("The ride up on a launcher sets this"),
+        "{says}"
+    );
+}

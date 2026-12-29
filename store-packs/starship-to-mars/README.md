@@ -2,23 +2,22 @@
 
 Free (Alex, 27 Dec 2026; ruling row `handover/decisions/0020-rulings-during-the-build/2026-12-27-starship-to-mars-pack.md`). **Not** built into SSE4. Alex publishes it himself. Not affiliated with or endorsed by SpaceX or NASA; no logo, photograph, video or drawing of theirs is used.
 
-SpaceX's published plan for Mars, flown as a dated schedule on the real Solar System. Set the clock anywhere from May 2026 to November 2035 and each ship, tanker, depot, booster and base is where the schedule has it.
+SpaceX's published plan for Mars, flown as a dated schedule on the real Solar System. Set the clock anywhere from March 2027 to November 2035 and each ship, tanker, depot, booster and base is where the schedule has it.
 
 - Everything is written by `python3 scripts/starship-to-mars/build_timeline.py` (`--check` in `scripts/check.sh`, `--facts` prints the totals). Never edit it by hand.
-- **Needs** `sse.base-sol` and `fan.starship-to-mars-craft`. **Goes well with** `sse.space-centres`, which draws the pads that stand today in Texas and Florida.
-- **Marks**: *recorded* was flown (flights 12 to 16, 2026). *Planned* was announced (the propellant transfer in early 2027). *Estimated* is our own guess, which is every day after that.
+- **Needs** `sse.base-sol`, `sse.spaceflight-parts` (the third Starship as it flew) and `fan.starship-to-mars-craft`. **Goes well with** `sse.space-centres`, which draws the pads that stand today in Texas and Florida, and `sse.sol-today` (History of spaceflight), which has the real flights of 2026.
+- **Marks**: *planned* was announced (the propellant transfer in early 2027). *Estimated* is our own guess, which is every day after that.
 
 ## What it shows, in story order
 
-1. **2026**: the third Starship flies, reaches orbit and is caught.
-2. **March 2027**: one ship fills another in orbit for the first time (announced for early 2027; the day is ours).
-3. **August to December 2028**: from Texas and Florida, 33 tanker flights fill three depots. Six tankers go up, come home belly first and go up again.
-4. **8 to 12 December 2028**: five ships leave for Mars, 100 t of machines each and nobody aboard, on legs. **July 2029**: they land, 220 days later.
-5. **August 2029**: a fuel works starts on buried ice.
-6. **October 2030 to February 2031**: twelve pads in Louisiana, 125 tanker flights, twenty ships. **August 2031**: the first twelve people land.
-7. **January 2033**: the first ship comes home, on fuel made from Mars's air and ice. **September 2033**: it lands in Louisiana.
-8. **Spring 2033**: forty-eight people take the quick road (178 days) and twenty cargo ships the slow one (about 274). Nineteen of them are the fourth Starship, with 200 t each: 98 tanker flights fill the lot, because its tankers bring 200 t at a time.
-9. **May to November 2035**: our own Mars-only ship goes back to Earth orbit, beside what the published ship would need.
+1. **March 2027**: one ship fills another in orbit for the first time (announced for early 2027; the day is ours).
+2. **August to December 2028**: from Texas and Florida, 33 tanker flights fill three depots. Six tankers go up, come home belly first and go up again.
+3. **8 to 12 December 2028**: five ships leave for Mars, 100 t of machines each and nobody aboard, on legs. **July 2029**: they land, 220 days later.
+4. **August 2029**: a fuel works starts on buried ice.
+5. **October 2030 to February 2031**: twelve pads in Louisiana, 125 tanker flights, twenty ships. **August 2031**: the first twelve people land.
+6. **January 2033**: the first ship comes home, on fuel made from Mars's air and ice. **September 2033**: it lands in Louisiana.
+7. **Spring 2033**: forty-eight people take the quick road (178 days) and twenty cargo ships the slow one (about 274). Nineteen of them are the fourth Starship, with 200 t each: 98 tanker flights fill the lot, because its tankers bring 200 t at a time.
+8. **May to November 2035**: our own Mars-only ship goes back to Earth orbit, beside what the published ship would need.
 
 ## Is it possible? What the sums say
 

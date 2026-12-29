@@ -45,5 +45,34 @@
    "width_m": 4,
    "stages": []
   }
+ },
+ {
+  "op": "plan_hop",
+  "fixture": "Moon",
+  "quick": true,
+  "lat_deg": 0.7,
+  "lon_deg": 23.5,
+  "propellant_kg": 1500,
+  "craft": "moon-lander"
+ },
+ {
+  "op": "plan_hop",
+  "fixture": "Moon",
+  "quick": true,
+  "lat_deg": 0.7,
+  "lon_deg": 23.5,
+  "to_lat_deg": 0.7,
+  "to_lon_deg": 23.7,
+  "cargo_kg": 500,
+  "craft": "moon-lander"
+ },
+ {
+  "op": "plan_hop",
+  "fixture": "Moon",
+  "quick": true,
+  "lat_deg": 0.7,
+  "lon_deg": 23.5,
+  "to_lat_deg": 0.7,
+  "craft": "moon-lander"
  }
 ]

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The Starship to Mars timeline pack (`store-packs/starship-to-mars/`): SpaceX's published plan for Mars as dated flight
-logs, from the third Starship's real first flights in 2026 to a crew home from Mars and a colony that has begun.
+logs, from the first pouring of propellant in orbit in 2027 to a crew home from Mars and a colony that has begun. The third
+Starship's real flights of 2026 are in History of spaceflight, and are not told again here.
 
-Unofficial. A mark says where a time or a number comes from: `recorded` was flown, `planned` was announced by SpaceX or
-NASA, and `estimated` is our own guess. Every burn is worked out here from the craft pack's own weights and exhaust
+Unofficial. A mark says where a time or a number comes from: `planned` was announced by SpaceX or NASA, and `estimated` is our own guess. Every burn is worked out here from the craft pack's own weights and exhaust
 speeds, every crossing is a coasting course NAV solves, and crates/sse-kernel/src/starship_to_mars_tests.rs flies the
 landings and holds these numbers to what the app itself says.
 
@@ -20,10 +20,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "store-packs" / "starship-to-mars"
+sys.path.append(str(ROOT / "scripts" / "spaceflight"))
+import starship as v3  # noqa: E402
+
 CRAFT = "fan.starship-to-mars-craft"
 VERSION = "0.1.0"
-FLOWN, SAID, OURS = "recorded", "planned", "estimated"
-SRC = {FLOWN: "launch-log", SAID: "spacex-plan", OURS: "estimate"}
+SAID, OURS = "planned", "estimated"
+SRC = {SAID: "spacex-plan", OURS: "estimate"}
 
 SUN = "u:sol/sys:sun"
 EARTH, MARS = f"{SUN}/body:earth", f"{SUN}/body:mars"
@@ -36,7 +39,7 @@ G0 = 9.80665e-3
 
 # The published ship with legs (5.6 t of them), and the Mars-only ship with the same legs.
 SHIP_DRY, MARS_DRY, TANKFUL, CARGO, CREW_CARGO = 125.6, 112.0, 1600.0, 100.0, 60.0
-SEA_N, SEA_S, VAC_N, VAC_S = 250e3 * 9.80665 * 350 / 327, 350.0, 2.5e6, 380.0
+SEA_N, SEA_S, VAC_N, VAC_S = v3.SEA_N * 350 / 327, 350.0, v3.VACUUM_N, 380.0
 SHIP_S = (3 * SEA_N + 3 * VAC_N) / (3 * SEA_N / SEA_S + 3 * VAC_N / VAC_S)
 # The fourth Starship, announced: its load, tankful and push are SpaceX's, its weight with legs is ours (build_craft.py).
 V4_DRY, V4_TANKFUL, V4_CARGO, V4_BOOSTER = 153.9, 2300.0, 200.0, 4050.0
@@ -218,9 +221,9 @@ class Pad:
         self.name, self.spot, self.v = name, spot, v
         end, tall, full = ("-v4", 142, 6350) if v == 4 else ("", 124, 5250)
         self.free = at(since)
-        self.booster = Craft(f"booster-{cid}", f"Super Heavy at {name}", f"booster{end}", f"The booster that flies from {name}. It throws a ship toward orbit and is back in its tower's arms seven minutes later. That one booster keeps to one pad is our guess.", day_of(self.free))
+        self.booster = Craft(f"booster-{cid}", f"Super Heavy at {name}", "booster-v4" if end else "design:super-heavy-v3", f"The booster that flies from {name}. It throws a ship toward orbit and is back in its tower's arms seven minutes later. That one booster keeps to one pad is our guess.", day_of(self.free))
         self.booster.on(since, EARTH, spot, OURS, "on its pad")
-        self.rocket = Craft(f"rocket-{cid}", f"Starship on {name}", f"stack{end}", f"The whole rocket, as it stands on {name} before each launch: {tall} m tall, {full:,} t of propellant.", day_of(self.free))
+        self.rocket = Craft(f"rocket-{cid}", f"Starship on {name}", "stack-v4" if end else "design:starship-v3-stack", f"The whole rocket, as it stands on {name} before each launch: {tall} m tall, {full:,} t of propellant.", day_of(self.free))
         self.rocket.dock(at(since) + 1, self.booster, OURS, "not stacked yet")
         self.flights = 0
 
@@ -341,27 +344,11 @@ STEEP = orbit(EARTH, 300, 55.0)
 FACTS = {}
 
 
-def flown():
-    """The third Starship's real flights so far."""
-    for n, when, what in ((12, "2026-05-22 22:30", "The first flight of the third Starship, and the first from Starbase's second pad."), (13, "2026-07-24 22:51", "The second flight of the third Starship.")):
-        s = Craft(f"flight-{n}", f"Starship flight {n}", "ship", f"{what} It was sent just short of an orbit, to come down in the Indian Ocean. The launch is as flown; the place it came down is roughly where the plan said.")
-        s.first = day_of(at(when))
-        s.climb(when, FLOWN).fly(at(when) + 9 * MINUTE, orbit(EARTH, 150, 26.5), OURS, "just short of an orbit; drawn as one")
-        s.gone(at(when) + 66 * MINUTE, "reentered", OURS, "down in the Indian Ocean")
-        launched(at(when), "Starship V3", SITES[OLP2], s, "test", FLOWN)
-    s = Craft("flight-14", "Starship flight 14", "ship", "The first Starship to reach orbit with a working load: 26 Starlink satellites. How and when it came down is ours.", day_of(at("2026-09-28 12:48")))
-    s.climb("2026-09-28 12:48", FLOWN).fly("2026-09-28 12:57", orbit(EARTH, 200, 26.5), OURS, "the height is ours").gone("2026-09-29 12:48", "reentered", OURS)
-    s = Craft("flight-15", "Starship flight 15", "ship", "26 Starlink satellites to orbit, and the first ship caught by its tower; its booster was lost. The hour it came home is ours.", day_of(at("2026-11-13 22:47")))
-    s.climb("2026-11-13 22:47", FLOWN).fly("2026-11-13 22:56", orbit(EARTH, 200, 26.5), OURS, "the height is ours").land("2026-11-14 22:40", EARTH, OLP2, FLOWN, "caught; the hour is ours", 25 * MINUTE).gone("2026-12-10", "landed_lost", OURS, "taken indoors")
-    s = Craft("flight-16", "Starship flight 16", "ship", "24 Starlink satellites, and the first flight with both the booster and the ship caught. The hour the ship came home is ours.", day_of(at("2026-12-21 21:13")))
-    s.climb("2026-12-21 21:13", FLOWN).fly("2026-12-21 21:22", orbit(EARTH, 200, 26.5), OURS, "the height is ours").land("2026-12-22 21:10", EARTH, OLP2, FLOWN, "caught; the hour is ours", 25 * MINUTE).gone("2027-01-12", "landed_lost", OURS, "taken indoors")
-    for n, when in ((14, "2026-09-28 12:48"), (15, "2026-11-13 22:47"), (16, "2026-12-21 21:13")):
-        launched(at(when), "Starship V3", SITES[OLP2], next(c for c in ALL if c.id == f"stm-flight-{n}"), "test", FLOWN)
-
+def transfer():
     # Announced for early 2027: one ship fills another in orbit.
     into = orbit(EARTH, 300, 28.6)
     t = at("2027-03-20 15:00")
-    a = Craft("transfer-target", "Propellant transfer demo: the ship that is filled", "ship", "The first try at pouring propellant from one Starship to another in orbit, announced for early 2027. The day and the amount are ours.", day_of(t))
+    a = Craft("transfer-target", "Propellant transfer demo: the ship that is filled", "design:starship-v3", "The first try at pouring propellant from one Starship to another in orbit, announced for early 2027. The day and the amount are ours.", day_of(t))
     a.climb(t, SAID).fly(t + 9 * MINUTE, into)
     b = Craft("transfer-tanker", "Propellant transfer demo: the ship that fills it", "tanker", "The other half of the first propellant transfer. The day and the amount are ours.", day_of(t + 2 * DAY))
     b.climb(t + 2 * DAY, SAID).fly(t + 2 * DAY + 9 * MINUTE, into).dock(t + 3 * DAY, a, SAID)
@@ -463,7 +450,7 @@ def home_plan(kind, name, people, go, back, came):
 
 
 def schedule():
-    flown()
+    transfer()
     base = Craft("arcadia-base", "Arcadia base", "assembly:arcadia-base", "Our own guess at the first base: a fuel works on buried ice, with nobody there at first, then rooms for the people who come. Drawn as it stood on the day you look.", day_of(at("2029-08-15")))
     base.on("2029-08-15", MARS, BASE, OURS, "set up from the first five ships' loads; the place is ours, in the region SpaceX has looked at most")
 
@@ -615,12 +602,11 @@ def scenarios():
 
 # --- the pack ---------------------------------------------------------------------------------------------------------
 
-SIZES = {"mars-cargo-v4": (61.0, 17.3), "tanker-v4": (61.0, 17.3), "depot-v4": (61.0, 9.0), "booster-v4": (81.0, 9.0), "stack-v4": (142.0, 17.3), "mars-cargo": (52.1, 17.3), "mars-crew": (52.1, 17.3), "ship": (52.1, 17.3), "ship-crew": (52.1, 17.3), "tanker": (52.1, 17.3), "depot": (52.1, 9.0), "mars-ship": (52.1, 12.0), "booster": (72.3, 9.0), "stack": (124.4, 17.3), "arcadia-base": (12.0, 90.0)}
+SIZES = {"mars-cargo-v4": (61.0, 17.3), "tanker-v4": (61.0, 17.3), "depot-v4": (61.0, 9.0), "booster-v4": (81.0, 9.0), "stack-v4": (142.0, 17.3), "mars-cargo": (52.1, 17.3), "mars-crew": (52.1, 17.3), "starship-v3": (52.1, 17.3), "tanker": (52.1, 17.3), "depot": (52.1, 9.0), "mars-ship": (52.1, 12.0), "super-heavy-v3": (72.3, 9.0), "starship-v3-stack": (124.4, 17.3), "arcadia-base": (12.0, 90.0)}
 NOTICE = ("Unofficial and free, made by fans of the idea. Not affiliated with, or endorsed by, SpaceX, NASA or anyone else named. The names belong to their owners. "
-          "No SpaceX logos, photographs, video or drawings are used. Only the flights marked recorded have happened.")
+          "No SpaceX logos, photographs, video or drawings are used. None of these flights has happened.")
 CREDITS = [
     "The plan, its loads and its aims: SpaceX's Mars and Starship pages, https://www.spacex.com/humanspaceflight/mars and https://www.spacex.com/vehicles/starship (read 27 Dec 2026; facts only).",
-    "Flights 12 to 16: launch times as listed by Wikipedia, https://en.wikipedia.org/wiki/List_of_Starship_launches , SpacePolicyOnline and Space.com (read 27 Dec 2026).",
     "Starbase Louisiana, its place and its pads: announced 25 August 2026. Where each pad stands is ours.",
     "What a fuel works needs: Oleson, Kleinhenz and Johnson 2024, NASA, https://ntrs.nasa.gov/citations/20230017069 .",
     "What boils away in orbit: Honour, Kwas, O'Neil and Kutter 2011, Thermal Optimization and Assessment of a Long Duration Cryogenic Propellant Depot, https://ntrs.nasa.gov/citations/20110013691 .",
@@ -650,7 +636,7 @@ def build():
         files[f"logs/{c.id}.json"] = json.dumps(c.log(), ensure_ascii=False) + "\n"
         index.append({"construct": c.id, "path": f"{c.id}.json", "name": c.name, "gcat": c.jcat, "from_s": c.pieces[0]["from_s"], "to_s": None})
     files["logs/index.json"] = dump({"about": "One row per flight log in this folder.", "logs": index})
-    credit = "SpaceX's published plan (facts only); every day after December 2026 is ours unless its mark says planned"
+    credit = "SpaceX's published plan (facts only); every day is ours unless its mark says planned"
     launches = [[f"STM {day_of(t)[:4]}-{i + 1:03d}", day_of(t), v, site, None, None, c.name, None, purpose, step, c.id] for i, (t, v, site, c, purpose, step, _) in enumerate(sorted(LAUNCHES, key=lambda x: x[0]))]
     files["catalogue.json"] = dump({"about": "Every ship, booster, depot and base in the timeline, and its launch schedule. Written by scripts/starship-to-mars/build_timeline.py.", "credit": credit,
                                     "launch_columns": ["tag", "date_utc", "vehicle", "site", "pad", "gcat_launch_code", "dest", "orbital_payload_t", "purpose", "step", "construct"], "launches": launches, "departed": rows, "landings": []})
@@ -661,21 +647,21 @@ def build():
     f = FACTS
     pack = {
         "format": "sse.pack/2", "id": "fan.starship-to-mars", "version": VERSION, "kind": ["universe"],
-        "requires": [{"id": r, "range": "^0.1"} for r in ("sse.base-sol", CRAFT)], "suggests": [{"id": "sse.space-centres", "range": "^0.1"}], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
+        "requires": [{"id": r, "range": "^0.1"} for r in ("sse.base-sol", "sse.spaceflight-parts", CRAFT)], "suggests": [{"id": "sse.space-centres", "range": "^0.1"}, {"id": "sse.sol-today", "range": "^0.8"}], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
         "provides": {"other": {
             "about": {"label": "Starship to Mars", "title": "Starship to Mars", "fictional": False,
                       "text": "An unofficial pack: SpaceX's published plan for Mars, flown as a dated schedule on the real Solar System. Tankers fill ships in orbit and come home to go again, a fleet leaves at each close pass, and a base on Mars makes the fuel for the way back. "
                               "Every crossing is a course the app works out, and every landing is one it can fly.",
-                      "note": "Written by scripts/starship-to-mars/build_timeline.py. Recorded was flown, planned was announced, estimated is our own guess."},
+                      "note": "Written by scripts/starship-to-mars/build_timeline.py. Planned was announced, estimated is our own guess."},
+            # At most six how lines: the front page leaves out a longer introduction without a word.
             "introduction": {
-                "what": f"From the third Starship's first flight in May 2026 to a crew home from Mars in September 2033: {len(launches)} launches, {f['2028']['ships'] + f['2031']['ships'] + f['2033']['ships'] + f['2033-crew']['ships']} ships to Mars and one base.",
-                # At most six lines, or the front page leaves the whole offer out (pack-intro.ts).
+                "what": f"From the first pouring of propellant between two ships, announced for early 2027, to a crew home from Mars in September 2033: {len(launches)} launches, {f['2028']['ships'] + f['2031']['ships'] + f['2033']['ships'] + f['2033-crew']['ships']} ships to Mars and one base.",
                 "how": ["Mission scenarios adds the plan up: launches, tankers, fuel and dates, step by step.",
                         "Roll call says who is in space on any day, and aboard what. Press a craft to go to it.",
                         f"One ship with 100 t for Mars needs about {outbound('ship', 3.61)[0]:.0f} t of propellant in orbit: six tanker flights, not a full tank of 1,600 t.",
                         f"January 2033: the first ship comes home on {f['home']['ship_t']:.0f} t of propellant made from Mars's air and ice.",
                         f"April 2033: nineteen of the announced bigger Starship carry 200 t each on {f['2033']['tanker_flights']} tanker flights. That it flies by then is our guess.",
-                        "Only what is marked recorded has happened. SpaceX's own dates have slipped before, and these are later than some it has given."],
+                        "None of this has happened yet. The flights that have, the third Starship's in 2026, are in the History of spaceflight pack. SpaceX's own dates have slipped before, and these are later than some it has given."],
                 "opens": {"screen": "scenarios"}},
             "notice": {"text": NOTICE}, "credits": CREDITS,
             "dates": {"count_from": "present", "about": "Every date in this pack is whole seconds from J2000.0 (2000 January 1, 12:00); the universe's present is J2000.0."},

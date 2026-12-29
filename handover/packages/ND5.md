@@ -123,6 +123,16 @@ Metals sink out of a cool helium surface in 3 to 4 million years (Koester 2009).
 factor of e each billion years. So a dwarf coloured today has debris that landed lately, and its colour fades over one
 to a few billion years as the supply runs down. The design said "its belt fell into it 2 Gyr ago"; both lines are corrected.
 
+## The app now loads it (28 Dec 2026)
+
+`packs/base-light` was in no list the app opens with (`packages/shell/src/documents/stack.json`), so in the app itself no star
+had a surface colour flow and Orac had nothing to put a gas step into. It is there now, after the data sheet it needs, and
+`app-stack.test.ts` and Orac's job test read the app's own list. Measured with and without it: the facts of Varrow, Sirius,
+Procyon, Alpha Centauri and 61 Cygni, 186 steps of the Solar System's look ahead to 14 billion years (white dwarf included), the state hash
+and the times taken do not differ. The flow runs for white dwarfs only. What moves is the app's stack hash (`c5d6ad20` to
+`2d59dad0`, the shipped packs without the players' data): it names answers kept while a page is open, and is in no save or postcard.
+No golden moves.
+
 ## Goldens moved
 
 - `tests/golden/areas/remnants.jsonl`: the blocks listed, the notes, `hydrogen_paired`, and the density of cool hydrogen, by its pairing.

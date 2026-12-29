@@ -27,7 +27,8 @@
   // Measured ground tiles (R2). Nothing reads the bucket yet. A deploy drops any binding this file doesn't list.
   "r2_buckets": [
     { "binding": "GROUND_TILES", "bucket_name": "sse4-ground-tiles" },
-    // The kernel's safety net (SZ2): every kernel main or release has shipped, by its hash.
+    // The kernel's safety net (SZ2): every kernel main or release has shipped, by its hash,
+    // and under assets/ every build's page code, for pages left open across a deploy.
     { "binding": "KERNELS", "bucket_name": "sse4-kernels" }
   ],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SignalRoom"] }],

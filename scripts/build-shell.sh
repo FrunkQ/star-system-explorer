@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # The kernel is rebuilt when it is missing or older than anything it is built from: the Rust sources, the Cargo files,
-# the built-in file list, and the packs a crate compiles in. A shell built on an old kernel failed in ways that looked
+# the built-in file list, the tables kept beside them (.json: pack-contents.json), and the packs a crate compiles in. A shell built on an old kernel failed in ways that looked
 # like real faults (7 Dec 2026: the Traveller pack refused with "missing field `pack`"). CI's test jobs are handed the
 # kernel their run built from the same commit, and say so with --prebuilt: nothing is compared or rebuilt.
 wasm=packages/kernel-client/wasm/sse_wasm_bg.wasm
@@ -16,7 +16,7 @@ elif [ ! -f "$wasm" ]; then
 else
   newer=$(
     {
-      find crates Cargo.toml Cargo.lock -newer "$wasm" \( -name '*.rs' -o -name 'Cargo.toml' -o -name 'Cargo.lock' -o -name '*.txt' \) -print || true
+      find crates Cargo.toml Cargo.lock -newer "$wasm" \( -name '*.rs' -o -name 'Cargo.toml' -o -name 'Cargo.lock' -o -name '*.txt' -o -name '*.json' \) -print || true
       { grep -rhoE 'include_(str|bytes)!\("[^"]*packs/[^"]*"\)' crates || true; } | sed -E 's#^[^"]*"(\.\./)*##; s#"\)$##' | sort -u |
         while read -r p; do if [ -f "$p" ] && [ "$p" -nt "$wasm" ]; then echo "$p"; fi; done
     } | sed -n 1p
@@ -39,6 +39,7 @@ node scripts/hash-kernel.mjs packages/shell/public/kernel
 rm -rf packages/shell/public/packs && mkdir -p packages/shell/public/packs
 cp packs/base-physics/pack.json packages/shell/public/packs/base-physics.json
 cp packs/base-time/pack.json packages/shell/public/packs/base-time.json
+cp packs/base-light/pack.json packages/shell/public/packs/base-light.json
 cp packs/base-sol/pack.json packages/shell/public/packs/base-sol.json
 # Measured double stars for the start sheet (Alpha Centauri, Kepler-16), in base-sol's sheet shape (BC1).
 cp packs/base-starters/pack.json packages/shell/public/packs/base-starters.json

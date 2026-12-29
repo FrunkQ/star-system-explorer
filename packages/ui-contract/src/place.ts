@@ -46,7 +46,7 @@ export interface Place {
   id?: string;
   /**
    * A site on the world to land at (the Land screen; Voyages' "Land here"): `~surface?site=lat,lon` in the link, with
-   * the hour (`&time=dawn|midday|dusk|night`, on the world's own clock) and the lander (`&lander=party` or a stock id)
+   * the hour (`&time=dawn|midday|dusk|night`, on the world's own clock) and the lander (`&lander=party` or a design's id)
    * when they were chosen, so a bookmark or a Playbook preset brings back the whole landing (LR5). With `arrive`
    * (`&over=<m>` in the link) there is no descent: the eye is put over the site at once (DN5, `groundPlace`).
    */

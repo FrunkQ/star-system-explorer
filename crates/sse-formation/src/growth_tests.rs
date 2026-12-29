@@ -54,6 +54,43 @@ fn water_line_seeds_the_first_ring_and_ices_sublimate_inside_it() {
     }
 }
 
+/// Soot in falling pebbles breaks up in a growing world's own hot air (Johansen
+/// et al. 2021), so a dry world near Earth's mass is made of far less carbon
+/// than the dust it grew from. The dust is 14 percent carbon with no ice.
+#[test]
+fn dry_worlds_near_earths_mass_burn_off_their_soot() {
+    let (mut n, mut carbon, mut all) = (0, 0u64, 0u64);
+    for k in 0..120 {
+        let (_, g) = one(k, 1.0, 0.0);
+        assert!(g.budget_closes(), "system {k}: {:?}", g.budget);
+        for b in g.bodies.iter().filter(|b| b.solid[3] == 0) {
+            if (0.3..3.0).contains(&b.solid_earth()) {
+                n += 1;
+                carbon += b.solid[2];
+                all += b.solid.iter().sum::<u64>();
+            }
+        }
+    }
+    assert!(n >= 10, "only {n} dry worlds near Earth's mass");
+    let share = carbon as f64 / all as f64;
+    assert!(share < 0.01, "{n} dry worlds are {share} carbon");
+}
+
+/// Soot lost to heat does not come back as the disc cools (Li et al. 2021).
+/// Ice and rock do.
+#[test]
+fn soot_does_not_return_from_vapour() {
+    let mut back = [0u64; 6];
+    for k in 0..40 {
+        let (_, g) = one(k, 1.0, 0.0);
+        for (all, one) in back.iter_mut().zip(g.budget.solid_condensed) {
+            *all += one;
+        }
+    }
+    assert_eq!(back[2], 0, "soot came back");
+    assert!(back[3] > 0, "ice freezes out again");
+}
+
 #[derive(Default)]
 struct Tally {
     n: usize,

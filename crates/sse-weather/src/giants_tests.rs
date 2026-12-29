@@ -947,7 +947,7 @@ fn a_patch_reads_the_same_cells_closer() {
     let c = fixture("Saturn");
     let block = crate::scenario::block();
     let date = Date { day: 0.0 };
-    let pt = block.patch(&c, date, 90.0, 0.0, 20000.0, 24, &[]);
+    let pt = block.patch(&c, date, 90.0, 0.0, 20000.0, 24, &[], None);
     assert_eq!(pt.cells.len(), 24 * 24);
     // Each cell is the giant's own cell at its place.
     let p = prepare(&gs, &c, date);

@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.expanse-sol",
- "version": "0.2.0",
+ "version": "0.2.1",
  "kind": [
   "universe"
  ],
@@ -9,6 +9,17 @@
  "licence": "Unofficial fan pack: facts and figures about The Expanse (the novels by James S. A. Corey, the Expanse Roleplaying Game by Green Ronin Publishing, and the TV series), written in our own words with a source beside each, for a free campaign setting. No text, art, plans or logos are copied. Not affiliated with or endorsed by any rights holder. Our own data: CC BY 4.0.",
  "provides": {
   "other": {
+   "introduction": {
+    "headline": "The Expanse: Sol, 2351 (unofficial fan pack)",
+    "what": "The ships, places and powers of the Solar System on 1 March 2351, just after Eros falls into Venus, each with its source in the RPG books, the novels or the series.",
+    "how": [
+     "In the Shipyard, Example ships has 112 named ships, from the Rocinante to the Nauvoo. Open one to see how she is built.",
+     "The warships and ice haulers are built from parts, so their weights are summed. The rest carry stated figures for now.",
+     "The pack's own parts are in the Shipyard too: the Epstein drive, point defence cannon, rail gun and torpedo tube.",
+     "On the Edit desk, right-click a world and Put a ship or station here to place any of them.",
+     "Still to come: the stations and cities set in their places, and the ships flying their trade lanes."
+    ]
+   },
    "about": {
     "label": "The Expanse: Sol, 2351 (unofficial fan pack)",
     "title": "The Expanse: Sol, 2351 (unofficial fan pack)",

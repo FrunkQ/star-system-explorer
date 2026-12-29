@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.traveller",
- "version": "0.1.0",
+ "version": "0.1.1",
  "kind": [
   "game-system"
  ],
@@ -9885,6 +9885,9 @@
     "disclosure": {
      "fields": {
       "name": "obvious",
+      "name.common": "obvious",
+      "feature.*": "obvious",
+      "place.*": "obvious",
       "body.kind": "obvious",
       "body.radius": "obvious",
       "body.colour": "obvious",
@@ -9893,6 +9896,8 @@
       "traveller.listed.*": "obvious",
       "traveller.zone": "obvious",
       "orbit.*": "scanned",
+      "construct.design": "scanned",
+      "construct.state": "scanned",
       "body.mass": "scanned",
       "atmosphere.*": "scanned",
       "surface.*": "scanned",

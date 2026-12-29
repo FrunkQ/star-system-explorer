@@ -350,15 +350,17 @@ export class SkyStore {
     const hit = this.#kept.get(key);
     const domeDue = dome && upTo >= SKY_LIMIT && !!r.skyGlow && !(hit?.galaxies && hit.nebulae);
     if (hit && hit.limit_mag >= upTo && !domeDue) return;
-    const busy = this.#reading.get(key);
+    // One wanted now does not wait for one that waits for a quiet moment: that may be a long time coming.
+    const going = soon ? `${key}|soon` : key;
+    const busy = this.#reading.get(going);
     if (busy) return void busy.then(() => this.#want(r, observer, key, upTo, dome, soon, onError));
     // A view that stops listening (its screen closed) stops the reads still to come: each is seconds of kernel time
     // on a slow device, and a later view that asks picks up from what is kept.
     const p = this.#fill(r, observer, key, upTo, soon)
       .then(() => (domeDue && this.#heard(key) ? this.#fillDome(r, observer, key, soon) : undefined))
       .catch((e: unknown) => onError?.(e instanceof Error ? e.message : String(e)))
-      .finally(() => this.#reading.delete(key));
-    this.#reading.set(key, p);
+      .finally(() => this.#reading.delete(going));
+    this.#reading.set(going, p);
   }
 
   /** The whole sky from a place: stars, glow, galaxies and nebulae (or as much of the dome as `has` asks for). */
@@ -503,8 +505,11 @@ export class SkyStore {
           read_ms: [...(prev?.read_ms ?? []), Math.round(ms)],
         };
       }
+      // One read beside this, wanted sooner, may have more by now, its glow and galaxies too: what is kept never grows less.
+      const by_now = this.#kept.get(key);
+      if (by_now && by_now.limit_mag >= kept.limit_mag) kept = by_now;
       reached = kept.limit_mag;
-      this.#keep(key, kept);
+      if (kept !== by_now) this.#keep(key, by_now ? { ...kept, ...(by_now.glow ? { glow: by_now.glow } : {}), ...(by_now.galaxies ? { galaxies: by_now.galaxies } : {}), ...(by_now.nebulae ? { nebulae: by_now.nebulae } : {}) } : kept);
     }
   }
 }

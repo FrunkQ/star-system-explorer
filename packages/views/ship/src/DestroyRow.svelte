@@ -51,8 +51,9 @@
     })();
     return () => (on = false);
   });
-  const weak = $derived(limits?.joints[0]);
-  const past = $derived(!!limits?.breaks_m_s2 && limits.own_push_m_s2 > limits.breaks_m_s2);
+  const weak = $derived(limits?.joints.find((j) => j.breaks_m_s2 === limits?.breaks_m_s2));
+  // Its own engines load its joints in their own way: the shares say whether they are too much for it.
+  const past = $derived((limits?.joints[0]?.share ?? 0) >= 1);
 
   function destroy() {
     sure = open = false;

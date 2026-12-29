@@ -1,6 +1,8 @@
 //! Bare ground through its day, against the measured Moon.
 
-use crate::airless::{ground_day, hottest_through_year, GroundDay, HOURS};
+use crate::airless::{
+    ground_day, ground_year, hottest_through_year, swings_kept, GroundDay, HOURS,
+};
 use crate::{settings, Conditions};
 
 /// A bare world: the Moon's figures, or what a test changes of them.
@@ -87,4 +89,55 @@ fn a_tilted_world_has_a_year_and_its_dark_pole_keeps_some_of_it() {
         dark.ground_k.iter().all(|t| (20.0..150.0).contains(t)),
         "{dark:?}"
     );
+}
+
+/// The daily swing the ground's rock feels, kept by latitude, is the same day the weather card reads.
+#[test]
+fn the_kept_swings_are_the_grounds_own_days() {
+    let c = moon();
+    let kept = swings_kept(&settings(), &c);
+    let kept = kept.as_ref().as_ref().unwrap();
+    let year = |lat| ground_year(&settings(), &c, lat, 0.0).unwrap();
+    println!("equator {:?}, 60 {:?}", year(0.0), year(60.0));
+    assert_eq!(kept.at(-30.0), year(30.0).swing_k);
+    // Between two of its latitudes a straight line is near enough, and the pole's day is flat.
+    assert!((kept.at(52.0) - year(52.0).swing_k).abs() < 5.0);
+    assert!(
+        kept.at(0.0) > 130.0 && kept.at(90.0) < 0.2 * kept.at(0.0),
+        "{kept:?}"
+    );
+    // Far below the 275 K or so that sheds the same sunlight held evenly.
+    assert!((205.0..240.0).contains(&year(0.0).mean_k));
+    let mut locked = moon();
+    locked.star_locked = true;
+    let still = swings_kept(&settings(), &locked);
+    assert_eq!(still.as_ref().as_ref().unwrap().at(10.0), 0.0);
+}
+
+/// The code block gives what the engine reads.
+#[test]
+fn the_airless_day_block_is_the_engines_own() {
+    use sse_flow::{Atom, Call, Env, Val};
+    let all = crate::stages::stages();
+    let b = all
+        .iter()
+        .find(|s| s.decl().id == "sse.climate.airless_day")
+        .unwrap();
+    let c = moon();
+    let env = Env::empty();
+    let mut call = Call {
+        env: &env,
+        config: None,
+        flow_id: "test",
+        node_id: "test",
+    };
+    let v = [Val::from_serde(&c).unwrap()];
+    let out = b
+        .eval_typed(&v, &[5.0, 0.0, 0.1], &mut call)
+        .unwrap()
+        .values;
+    let d = day(&c, 5.0, 0.1);
+    assert_eq!(out[1], Val::Number(d.hottest_k()));
+    assert_eq!(out[2], Val::Number(d.coldest_k()));
+    assert_eq!(out[3], Val::Number(d.mean_k()));
 }

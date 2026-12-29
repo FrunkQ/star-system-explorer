@@ -50,9 +50,11 @@ export interface SceneSubject {
    * (orbits_at, metres, the system's frame), when placed by date; `v_m_s` its velocity from its host. `period_s` and `at_s` (clock seconds since the
    * campaign's epoch that the phase is for, picture-clock.ts) come with `orbits_at` too, so a view can run the body on
    * between answers at its own mean motion (CLK1). `axes`: its own x (longitude 0) and z (north pole) in the frame of
-   * `r_m`, where it has a spin model (RW17 part 3).
+   * `r_m`, where it has a spin model (RW17 part 3). `spread`: its phase is only spread for display, not known.
    */
-  orbit?: { a_au: number; phase_deg: number; r_m?: [number, number, number]; v_m_s?: [number, number, number]; period_s?: number; at_s?: number; axes?: [[number, number, number], [number, number, number]] };
+  orbit?: { a_au: number; phase_deg: number; r_m?: [number, number, number]; v_m_s?: [number, number, number]; period_s?: number; at_s?: number; axes?: [[number, number, number], [number, number, number]]; spread?: true };
+  /** Known to be here, but not how far out: named, never placed (a player's scene). */
+  unplaced?: true;
   /** Set loose by its star's death and on its way out (a look ahead): `orbit` is where it is, not a path it goes round. */
   leaving?: { speed_kms: number };
   /** Radial extent of a belt or zone, in AU. */

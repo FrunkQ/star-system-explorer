@@ -1,11 +1,11 @@
 {
-"about": "One row per flight log in this folder (written by scripts/spaceflight/build_crews.py).",
+"about": "One row per flight log in this folder (written by scripts/spaceflight/log_index.py).",
 "logs": [
 {
 "construct": "apollo-11-eagle-descent-stage",
 "path": "apollo-11-eagle-descent-stage.json",
 "name": "Eagle's descent stage",
-"gcat": null,
+"gcat": "D00271",
 "from_s": -960833120,
 "to_s": null
 },
@@ -13,7 +13,7 @@
 "construct": "apollo-11-eagle",
 "path": "apollo-11-eagle.json",
 "name": "Apollo 11 Eagle (LM-5)",
-"gcat": null,
+"gcat": "D00274",
 "from_s": -960920121,
 "to_s": null
 },
@@ -230,6 +230,14 @@
 "path": "departed/antares-1971-u01.json",
 "name": "Antares",
 "gcat": "D01060",
+"from_s": -912013838,
+"to_s": null
+},
+{
+"construct": "antares-descent-stage",
+"path": "departed/antares-descent-stage.json",
+"name": "Antares's descent stage",
+"gcat": "D00356",
 "from_s": -912013838,
 "to_s": null
 },
@@ -462,6 +470,14 @@
 "path": "departed/challenger-1972-u03.json",
 "name": "Challenger",
 "gcat": "D01071",
+"from_s": -853506281,
+"to_s": null
+},
+{
+"construct": "challenger-descent-stage",
+"path": "departed/challenger-descent-stage.json",
+"name": "Challenger's descent stage",
+"gcat": "D00465",
 "from_s": -853506281,
 "to_s": null
 },
@@ -1010,6 +1026,14 @@
 "to_s": null
 },
 {
+"construct": "falcon-descent-stage",
+"path": "departed/falcon-descent-stage.json",
+"name": "Falcon's descent stage",
+"gcat": "D00388",
+"from_s": -896726876,
+"to_s": null
+},
+{
 "construct": "falcon",
 "path": "departed/falcon.json",
 "name": "Falcon",
@@ -1374,7 +1398,15 @@
 "path": "departed/intrepid-1969-u02.json",
 "name": "Intrepid",
 "gcat": "D01055",
-"from_s": -950292051,
+"from_s": -950304803,
+"to_s": null
+},
+{
+"construct": "intrepid-descent-stage",
+"path": "departed/intrepid-descent-stage.json",
+"name": "Intrepid's descent stage",
+"gcat": "D00300",
+"from_s": -950304803,
 "to_s": null
 },
 {
@@ -1516,7 +1548,7 @@
 {
 "construct": "lrv-1",
 "path": "departed/lrv-1.json",
-"name": "LRV-1",
+"name": "Lunar rover LRV-1",
 "gcat": "D00394",
 "from_s": -897282439,
 "to_s": null
@@ -1524,7 +1556,7 @@
 {
 "construct": "lrv-2",
 "path": "departed/lrv-2.json",
-"name": "LRV-2",
+"name": "Lunar rover LRV-2",
 "gcat": "D00455",
 "from_s": -874056978,
 "to_s": null
@@ -1532,7 +1564,7 @@
 {
 "construct": "lrv-3",
 "path": "departed/lrv-3.json",
-"name": "LRV-3",
+"name": "Lunar rover LRV-3",
 "gcat": "D00470",
 "from_s": -853919358,
 "to_s": null
@@ -2446,6 +2478,14 @@
 "path": "departed/orion-1972-u02.json",
 "name": "Orion",
 "gcat": "D01068",
+"from_s": -873801210,
+"to_s": null
+},
+{
+"construct": "orion-descent-stage",
+"path": "departed/orion-descent-stage.json",
+"name": "Orion's descent stage",
+"gcat": "D00450",
 "from_s": -873801210,
 "to_s": null
 },
@@ -10154,6 +10194,158 @@
 "to_s": null
 },
 {
+"construct": "starlink-group-31-3",
+"path": "starlink-group-31-3.json",
+"name": "Starlink Group 31-3 (24 satellites)",
+"gcat": null,
+"from_s": 851161793,
+"to_s": null
+},
+{
+"construct": "starship-flight-16-rocket",
+"path": "starship-flight-16-rocket.json",
+"name": "Starship V3 for Flight 16",
+"gcat": "starship-flight-16-rocket",
+"from_s": 850986909,
+"to_s": null
+},
+{
+"construct": "starship-flight-16",
+"path": "starship-flight-16.json",
+"name": "Starship Flight 16 (Ship 43)",
+"gcat": "S101777",
+"from_s": 851159706,
+"to_s": null
+},
+{
+"construct": "starlink-group-31-1",
+"path": "starship/starlink-group-31-1.json",
+"name": "Starlink Group 31-1 (26 satellites)",
+"gcat": null,
+"from_s": 843873913,
+"to_s": null
+},
+{
+"construct": "starlink-group-31-2",
+"path": "starship/starlink-group-31-2.json",
+"name": "Starlink Group 31-2 (26 satellites)",
+"gcat": null,
+"from_s": 847884279,
+"to_s": null
+},
+{
+"construct": "starship-flight-12-rocket",
+"path": "starship/starship-flight-12-rocket.json",
+"name": "Starship V3 for Flight 12",
+"gcat": "starship-flight-12-rocket",
+"from_s": 832588269,
+"to_s": null
+},
+{
+"construct": "starship-flight-12-satellites",
+"path": "starship/starship-flight-12-satellites.json",
+"name": "Flight 12's test satellites (22)",
+"gcat": null,
+"from_s": 832762269,
+"to_s": null
+},
+{
+"construct": "starship-flight-12",
+"path": "starship/starship-flight-12.json",
+"name": "Starship Flight 12 (Ship 39)",
+"gcat": "A11856",
+"from_s": 832761089,
+"to_s": null
+},
+{
+"construct": "starship-flight-13-rocket",
+"path": "starship/starship-flight-13-rocket.json",
+"name": "Starship V3 for Flight 13",
+"gcat": "starship-flight-13-rocket",
+"from_s": 838032729,
+"to_s": null
+},
+{
+"construct": "starship-flight-13-satellites",
+"path": "starship/starship-flight-13-satellites.json",
+"name": "Flight 13's Starlinks (20)",
+"gcat": null,
+"from_s": 838206564,
+"to_s": null
+},
+{
+"construct": "starship-flight-13",
+"path": "starship/starship-flight-13.json",
+"name": "Starship Flight 13 (Ship 40)",
+"gcat": "A11929",
+"from_s": 838205529,
+"to_s": null
+},
+{
+"construct": "starship-flight-14-rocket",
+"path": "starship/starship-flight-14-rocket.json",
+"name": "Starship V3 for Flight 14",
+"gcat": "starship-flight-14-rocket",
+"from_s": 843699009,
+"to_s": null
+},
+{
+"construct": "starship-flight-14",
+"path": "starship/starship-flight-14.json",
+"name": "Starship Flight 14 (Ship 41)",
+"gcat": "S100881",
+"from_s": 843871808,
+"to_s": null
+},
+{
+"construct": "starship-flight-15-rocket",
+"path": "starship/starship-flight-15-rocket.json",
+"name": "Starship V3 for Flight 15",
+"gcat": "starship-flight-15-rocket",
+"from_s": 847795689,
+"to_s": null
+},
+{
+"construct": "starship-flight-15",
+"path": "starship/starship-flight-15.json",
+"name": "Starship Flight 15 (Ship 42)",
+"gcat": "S101384",
+"from_s": 847882125,
+"to_s": null
+},
+{
+"construct": "super-heavy-19",
+"path": "starship/super-heavy-19.json",
+"name": "Super Heavy Booster 19",
+"gcat": "R86357",
+"from_s": 832761089,
+"to_s": null
+},
+{
+"construct": "super-heavy-20",
+"path": "starship/super-heavy-20.json",
+"name": "Super Heavy Booster 20",
+"gcat": "R86611",
+"from_s": 838205529,
+"to_s": null
+},
+{
+"construct": "super-heavy-21",
+"path": "starship/super-heavy-21.json",
+"name": "Super Heavy Booster 21",
+"gcat": "R86825",
+"from_s": 843871808,
+"to_s": null
+},
+{
+"construct": "super-heavy-22",
+"path": "starship/super-heavy-22.json",
+"name": "Super Heavy Booster 22",
+"gcat": "R86967",
+"from_s": 847882125,
+"to_s": null
+},
+{
 "construct": "sts-1-columbia",
 "path": "sts-1-columbia.json",
 "name": "STS-1 Columbia (OV-102)",
@@ -10183,6 +10375,14 @@
 "name": "STS-1 solid rocket booster (right)",
 "gcat": null,
 "from_s": -590803013,
+"to_s": null
+},
+{
+"construct": "super-heavy-23",
+"path": "super-heavy-23.json",
+"name": "Super Heavy Booster 23",
+"gcat": "R87133",
+"from_s": 851159706,
 "to_s": null
 },
 {

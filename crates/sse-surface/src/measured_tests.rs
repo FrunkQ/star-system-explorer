@@ -219,6 +219,41 @@ fn the_measured_ground_is_where_the_real_ground_is() {
     assert!(venus.height(dir(65.2, 3.3), 1) > 6_000.0);
 }
 
+/// Every real globe's highest and lowest ground against the published figures, metres from the pack's own datum. The map
+/// averages a summit or a pit over its spacing, so each reads a little short of the real one and never past it. Went red on
+/// the Moon and Mercury at twice their heights (their source maps store half metres), which stood from 6 to 28 Dec 2026.
+/// Moon: Smith et al. 2010, 2017 (LOLA, 1737.4 km sphere). Mercury: Becker et al. 2016 (4.48 and -5.38 km on 2439.4 km, less
+/// the pack's 300 m). Mars: Smith et al. 2001. Venus: Ford and Pettengill 1992 (Maxwell Montes about 11 km, Diana Chasma about
+/// -3 km). Earth: Everest and the Challenger Deep, on a much coarser map for a single peak.
+#[test]
+fn every_globe_spans_its_published_heights() {
+    for (world, low, high, least) in [
+        ("moon", -9_117.0, 10_786.0, 0.9),
+        ("mercury", -5_680.0, 4_180.0, 0.9),
+        ("mars", -8_200.0, 21_229.0, 0.9),
+        ("venus", -3_000.0, 11_000.0, 0.9),
+        ("earth", -10_935.0, 8_849.0, 0.65),
+    ] {
+        let mw = load(world).unwrap();
+        let lv = mw.level(mw.top()).unwrap();
+        let n = 1u32 << lv.level;
+        let all = || {
+            (0..6u8)
+                .flat_map(move |f| (0..n * n).map(move |k| (f, k % n, k / n)))
+                .flat_map(|(f, x, y)| lv.tile(f, x, y).unwrap())
+                .map(|&h| f64::from(h))
+        };
+        let (lo, hi) = (all().fold(0.0, f64::min), all().fold(0.0, f64::max));
+        eprintln!("{world}: {lo} to {hi} m (published {low} to {high})");
+        for (got, real) in [(lo, low), (hi, high)] {
+            assert!(
+                (least..=1.02).contains(&(got / real)),
+                "{world} reads {got} m where the real ground is {real} m"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_level_reads_its_own_samples_exactly_and_coarser_levels_agree() {
     let mars = load("mars").unwrap();
@@ -257,4 +292,25 @@ fn prediction_is_the_nine_three_three_one_rule() {
     // Child 0 sits at parent 0 - 1/4: 16 * (0.75 * 1 + 0.25 * 0) = 12 (the border column is parent -1).
     assert_eq!(p[w + 1], 12);
     assert_eq!(p[w + 2], 20);
+}
+
+/// The hold itself: small relief is untouched, tall relief stops short of the sea's level, and nothing jumps.
+#[test]
+fn relief_is_held_to_its_side_of_the_sea_without_a_step() {
+    use crate::atlas::kept_ashore;
+    assert_eq!(kept_ashore(-30.0, -20.0, 19.0), -20.0);
+    assert_eq!(kept_ashore(6_000.0, 6_900.0, 19.0), 6_900.0);
+    for relief in [-500.0, -40.0, 40.0, 500.0] {
+        assert!(kept_ashore(-30.0, -30.0 + relief, 19.0) < 0.0);
+        assert!(kept_ashore(30.0, 30.0 + relief, 19.0) > 0.0);
+        // On the shore line the map cannot tell: up to half its step either way.
+        assert!(kept_ashore(0.0, relief, 19.0).abs() < 9.5);
+        let mut last = kept_ashore(-60.0, -60.0 + relief, 19.0);
+        for k in 1..=1200 {
+            let map = -60.0 + k as f64 * 0.1;
+            let h = kept_ashore(map, map + relief, 19.0);
+            assert!((h - last).abs() < 0.35, "{map}: {last} to {h}");
+            last = h;
+        }
+    }
 }

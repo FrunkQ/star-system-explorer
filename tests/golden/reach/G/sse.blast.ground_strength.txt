@@ -1,0 +1,1 @@
+G follows {"block":"sse.blast.ground_strength","reads":[],"uses_it":false}

@@ -11,6 +11,7 @@
   type Row = { key: string; part: Part | null; name: string; on?: string };
   let {
     states,
+    hits = [],
     rows,
     sums,
     shown,
@@ -22,6 +23,8 @@
     onselect,
   }: {
     states: readonly ShipState[];
+    /** What would hit what in the state shown, in words. */
+    hits?: readonly { words: string }[];
     /** The build's parts, in the build tree's order, named apart. */
     rows: readonly Row[];
     /** The kernel's figures for each state. */
@@ -156,6 +159,8 @@
     <input id="st-name" class="inp" value={s.name ?? ""} placeholder={stateName({ id: s.id })} maxlength="60" onfocus={() => onchange([...states], true)} oninput={(e) => put(s.id, (x) => ({ ...x, name: e.currentTarget.value }), false)} data-state-name />
     {#if said}<p class="note" data-state-figures>{sayNumber(said.wet_t, 3)} t full, {sayNumber(said.dry_t, 3)} t empty{said.accel_g > 0 ? ` · pushes at ${sayNumber(said.accel_g, 2)} g` : ""}</p>{/if}
   </div>
+
+  {#if hits.length}<div class="sect" data-state-hits>{#each [...new Set(hits.map((h) => h.words))] as said (said)}<p class="note warn" data-hit>{said}</p>{/each}</div>{/if}
 
   <div class="sect" data-state-mounts>
     <span class="lbl">Let go or let out</span>

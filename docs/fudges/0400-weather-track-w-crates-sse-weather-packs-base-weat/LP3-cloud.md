@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| LP3-cloud. `padCloud`, `strikes`, `PUFFS`, `THROWN` in `packages/renderer/src/launch-fire.ts` | The cloud is 190 soft balls thrown out along the trench and round the engines, their speed, growth, rise and life set by eye against films of a Saturn V and scaled by the root of the fuel burnt a second; the air's pressure thins them and the place's wind carries them. How much is steam is a fixed spread | Moving gas and water over a pad is far beyond a browser | The exhaust's momentum turned by the trench, the water poured in and boiled, and the hot cloud's own lift | stand-in |

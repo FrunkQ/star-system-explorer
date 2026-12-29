@@ -109,6 +109,14 @@ try {
   };
   const styled = await gm.locator(surface).getAttribute("data-look");
   await style("Chart");
+  // The base stands on the nearest ground that fits it, so on any side of the party: turn round until it is in view.
+  await gm.locator("[data-built-names]").waitFor({ state: "attached", timeout: 30000 });
+  const named = async () => Number(await gm.locator("[data-built-names]").getAttribute("data-built-names"));
+  // Each press is held longer than a slow frame takes, or it would turn nothing; the picture then settles before it is read.
+  for (let i = 0; i < 60 && !(await named()); i++) {
+    await gm.getByRole("button", { name: "Turn right" }).click({ delay: 300 });
+    await gm.waitForTimeout(300);
+  }
   await gm.waitForFunction(() => Number(document.querySelector("[data-built-names]")?.getAttribute("data-built-names")) > 0, undefined, { timeout: 30000 });
   await gm.waitForTimeout(1500);
   await shot(gm, "3b-chart");
@@ -161,6 +169,9 @@ try {
   const pit = works.filter((g) => g.kind === "mine pit");
   assert.ok(pit.length > 1 && pit.every((g) => g.name === "Deep Cut mine pit" && g.shape.change.by_m < 0 && String(g.shape.line) === String(pit[0].shape.line)), JSON.stringify(works));
   assert.equal(works.filter((g) => g.kind === "spoil tip" && g.shape.change.by_m > 0).length, 1);
+  // Its ground is told of when the mine is: only the game master knows of either yet.
+  assert.ok(works.every((g) => /^u:/.test(g.made_for) && g.made_for === works[0].made_for), JSON.stringify(works));
+  assert.deepEqual((await kernelAsk(own, { op: "groundworks_on", world: mars, audience: "everyone" })).groundworks, []);
   await gm.waitForFunction((n) => document.querySelector("[data-surface]")?.getAttribute("data-built") !== n, stood, { timeout: 60000 });
   await shot(gm, "5b-a-pit");
   await gm.locator("[data-map-open]").click();

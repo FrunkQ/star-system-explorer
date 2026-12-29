@@ -2,6 +2,7 @@
   "about": "The tests Alex's PC runs, whole, on its real GPU (Alex, 22 Dec 2026). `whole`: about True from end to end, so never in ci.yml. `part`: also in ci.yml, which skips their True parts. Checked by pc-true.test.ts.",
   "whole": [
     "aurora",
+    "between-stars",
     "black-hole",
     "blends",
     "composite",
@@ -34,6 +35,7 @@
     "lookahead",
     "mag",
     "phone-edit",
+    "players-ships",
     "reference",
     "render",
     "run-through",

@@ -167,6 +167,7 @@
         "axes",
         "atlas",
         "ship_styles",
+        "faces",
         "station_skin",
         "built_materials",
         "built_textures",
@@ -365,7 +366,7 @@
       "rule": "by_id",
       "physics": true,
       "read_by": "kernel",
-      "floor": null,
+      "floor": "base-parts",
       "about": "Ship, station and land structure designs (sse.design/1).",
       "refers_to": [
         {
@@ -444,6 +445,14 @@
           ]
         }
       ]
+    },
+    {
+      "key": "faces",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Faces for craft (SF1): expressions, which feeling shows which, and which designs wear one. Looks only."
     },
     {
       "key": "facts",

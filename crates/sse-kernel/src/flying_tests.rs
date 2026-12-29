@@ -1309,9 +1309,11 @@ fn a_ship_adrift_between_the_stars_plans_its_way_back() {
     let xyz = |s: &J| [0, 1, 2].map(|i| s["xyz_pc"][i].as_f64().unwrap());
     let far = |a: [f64; 3], b: [f64; 3]| sse_nav::kepler::norm(sse_nav::kepler::sub(a, b));
     let (home, away) = (&stars[0], &stars[1..]);
+    // The nearest more than a parsec off: the finder flies no single leg past 6 pc.
     let away = away
         .iter()
-        .find(|s| far(xyz(home), xyz(s)) > 1.0)
+        .filter(|s| far(xyz(home), xyz(s)) > 1.0)
+        .min_by(|a, b| far(xyz(home), xyz(a)).total_cmp(&far(xyz(home), xyz(b))))
         .expect("a star more than a parsec off");
     let (p, q) = (xyz(home), xyz(away));
     let at = [0, 1, 2].map(|i| p[i] + (q[i] - p[i]) * 0.4);

@@ -45,7 +45,6 @@
 - The Moon lander's last 100 m on its high ring (`sets_down_on` on the lander): the film draws it and the ground blast reads it, but the descent sums still fly the main engines all the way down.
 
 - True on a real graphics card.
-- The craft's shapes move to `sse.form/1` when that format is in (thread "Make historic craft look right").
 - Our own pads built with the space centres' pad builder and catch tower: the pack suggests `sse.space-centres` and stands on its two Texas pads, and Louisiana is still bare ground. A booster that flies home comes from the hopping landers thread. Until then a booster is back on its pad after seven minutes and its way there is not drawn.
 - Pouring propellant on screen waits for "Attach and detach ships on screen".
 - Louisiana launch paths over the Gulf are not checked against what they fly over.
@@ -57,3 +56,10 @@ On the second group, on top of the surface physics blocks. One block added (`sse
 ## Totals that add themselves up (28 Dec)
 
 For the mission overview (thread "Plan colony missions to Mars and Moon"): launch rows gained `purpose`, `step` and `construct`; stops carry the step in `journey_id`; boil-off is logged as `vent` stops on the depots (1,575 t in all). When tanks lose fuel over time as physics, that replaces the `vent` stops.
+
+## One Starship V3 (28 Dec, with RS10)
+
+- The third Starship as it flew lives in `sse.spaceflight-parts` (`scripts/spaceflight/starship.py`). The craft pack requires it, and its own copies of the hull, tiles, flaps, ring, fins, Raptors and the designs `ship`, `booster` and `stack` are gone. Its other ships are drawn with the same shapes: `ship_hull`, `ship_tiles`, `ship_flaps` and `booster_hull` take a length and an outline.
+- The timeline starts in March 2027. Flights 12 to 16 are in History of spaceflight, which it suggests.
+- The hull is measured from the engines' mounts and its skirt hangs 3 m below that, so a ship on a ring is raised (`sink_m` below 0), and legs are 9.2 m long to reach 1.5 m below the skirt. Legs start on the back for ships with flaps, so none stands inside a flap.
+- The vacuum Raptor's push is what SpaceX's 1,600 t for the ship leaves for it, 266 t, where GCAT lists 255 t; the timeline's burns moved by a tonne or two.

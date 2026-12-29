@@ -18,7 +18,8 @@ import { betweenCams, bindCam, type CamControl, type CamInput, type OrbitCam } f
 import type { Gpu, GpuDraw } from "../gpu.ts";
 import type { Device, DeviceAsk } from "./device.ts";
 import type { RecipeDoc } from "../recipe.ts";
-import { REST_FRAMES, RestClock, RestLayer, type RestState } from "../still.ts";
+import { MOST_PX, ratioSteps, restRatio, sharpest } from "./sharp.ts";
+import { REST_AFTER_MS, REST_FRAMES, RestClock, RestLayer, type RestState } from "../still.ts";
 import { FrameTimes } from "../governor.ts";
 import { TrueRun, type TrueSettings, type TrueStatus } from "../true-run.ts";
 import { quality as qualityChoice } from "../device.ts";
@@ -134,8 +135,9 @@ export interface StageOptions {
   sharpens?(): boolean;
   /** The picture's size in CSS pixels; absent, the host's, followed as it resizes. */
   size?: () => { width: number; height: number };
-  /** Drawing pixels per CSS pixel; absent, the device's ratio up to 2 (and within the GPU's largest picture). */
-  pixelRatio?: (css_w: number, css_h: number) => number;
+  /** Drawing pixels per CSS pixel; absent, the device's ratio up to 2 (and within the GPU's largest picture). "rest": the
+   * shared rule (sharp.ts), one while moving and the screen's own at rest, or always at a chosen Full. */
+  pixelRatio?: ((css_w: number, css_h: number) => number) | "rest";
   /** The picture clock: frames run on while its rate is above zero. */
   clock?: () => PictureClock | null | undefined;
   /** Other continuous motion (a spin, a fly-in): frames run on while it says so. */
@@ -208,8 +210,6 @@ const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const SETTLE_POLL_MS = 200;
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-/** The largest side of a drawing canvas, px: past it some GPUs draw nothing. */
-const MOST_PX = 8192;
 
 /** Start a stage. It draws its first frame as soon as its backend is ready and its level has a scene. */
 /** The live camera without the screen's offset centre: what a still of the shot is drawn with. */
@@ -255,9 +255,12 @@ export function createStage(o: StageOptions): Stage {
   let restFrame: (() => void) | null = null;
   let frames = 0;
   let workMs = 0;
+  /** The last moving frame's own work, ms. */
+  let restMs = 0;
   let lastFrame: { scene: StageScene; camera: StageCamera; css_w: number; css_h: number } | null = null;
   let run: TrueRun | null = null;
   let runPixels = 0;
+  let runTop = 1;
   const ownRest = new RestClock({ frames: 0 });
   let layer: RestLayer | null = null;
   const rest = () => (run && !layerMode() ? run.rest : ownRest);
@@ -322,9 +325,22 @@ export function createStage(o: StageOptions): Stage {
       : null;
   ro?.observe(o.host);
   const cssSize = () => (o.size ? o.size() : { width: hostW, height: hostH });
-  const ratio = (w: number, h: number) => {
+  // The shared rule's state: the picture on the canvas is drawn at its ratio at rest, and no frame has moved since.
+  let sharp = false;
+  let firstMove = false;
+  /** Moving frames left whose time is not theirs: the card's time comes a few frames late, and a larger picture's would
+   * be taken for the moving one's. */
+  let notTimed = 0;
+  const screenRatio = () => (typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1);
+  const top = (w: number, h: number) => (o.pixelRatio === "rest" && (backend === "webgpu" || backend === "webgl2") ? sharpest(w, h, screenRatio(), backend) : 1);
+  const ratio = (w: number, h: number, atRest = sharp) => {
+    if (o.pixelRatio === "rest") {
+      if (run) return run.ratio(atRest);
+      if (!atRest) return 1;
+      return restRatio(ratioSteps(top(w, h)), 1, gpu?.gpuMs ?? restMs);
+    }
     if (o.pixelRatio) return o.pixelRatio(w, h);
-    const screen = typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1;
+    const screen = screenRatio();
     return Math.min(2, screen, MOST_PX / Math.max(1, w), MOST_PX / Math.max(1, h));
   };
 
@@ -384,8 +400,8 @@ export function createStage(o: StageOptions): Stage {
     if (level === "proper") return true;
     if (travel || running()) return false;
     // At rest: sharpened where the picture sharpens, else drawn and still.
-    const sharpens = scene_has_finish() || layerMode();
-    return !sharpens || restFramesWanted() <= 0 || rest().state === "sharp";
+    if (!(scene_has_finish() || layerMode())) return !sharpens();
+    return restFramesWanted() <= 0 || rest().state === "sharp";
   };
   function checkSettled() {
     if (!settleWaiters.length) return;
@@ -416,9 +432,32 @@ export function createStage(o: StageOptions): Stage {
     };
   }
 
+  /** The picture would be drawn larger at rest than it is now. */
+  const sharpens = () => {
+    if (o.pixelRatio !== "rest" || sharp) return false;
+    // Wireframe looks, and a ground with no finish, are lines one drawn pixel wide: larger, they would only turn thinner.
+    if (layered ? !scene_has_finish() : !!lastFrame?.scene.wire) return false;
+    const { width, height } = cssSize();
+    return ratio(width, height, true) > ratio(width, height, false);
+  };
+
+  /** Choose the picture's size for this frame: larger once at rest, smaller again from the second frame that moves. The
+   * first may be a lone change (a reading landing) with nothing moving, and never while a part of the picture still
+   * waits on its shaders: a new size clears the canvas, and a frame then held back would leave it empty. */
+  function setSharp(atRest: boolean) {
+    if (o.pixelRatio !== "rest") return;
+    if (atRest) (sharp = true), (firstMove = true);
+    else if (firstMove) firstMove = false;
+    else if (!late) sharp = false;
+    if (!sharp) return;
+    const { width, height } = cssSize();
+    if (ratio(width, height, true) > ratio(width, height, false)) notTimed = 4;
+  }
+
   /** Draw one frame: `step` is the rest frame (its index in the running mean and its jitter), or null while moving. */
-  function drawOne(now: number, step: RestStep | null, big2d?: HTMLCanvasElement): boolean {
+  function drawOne(now: number, step: RestStep | null, big2d?: HTMLCanvasElement, atRest = step !== null): boolean {
     if (step === null) travelStep(now);
+    setSharp(atRest);
     lastNow = now;
     const k = step?.k ?? null;
     const jitter = step?.jitter;
@@ -427,7 +466,10 @@ export function createStage(o: StageOptions): Stage {
     // The 2D picture's rest frame: drawn once at twice the size off screen, then laid on the rest layer.
     const f = big2d ? { ...f0, width: f0.width * 2, height: f0.height * 2, dpr: f0.dpr * 2 } : f0;
     // The controller places by the view's pixels: a resize places it again.
-    if (run && f.width * f.height !== runPixels) run.update({ pixels: (runPixels = f.width * f.height) });
+    if (run) {
+      const size = runSize(f);
+      if (size.pixels !== runPixels || size.sharpest !== runTop) run.update({ pixels: (runPixels = size.pixels), sharpest: (runTop = size.sharpest) });
+    }
     if (layered) return drawLayer(f, step);
     const got = o.frame!(f);
     if (!got) return false;
@@ -437,7 +479,8 @@ export function createStage(o: StageOptions): Stage {
     if (gpu && canvas) {
       if (canvas.style.width !== `${f.css_w}px`) canvas.style.width = `${f.css_w}px`;
       if (canvas.style.height !== `${f.css_h}px`) canvas.style.height = `${f.css_h}px`;
-      const finish = scene.finish ? { ...scene.finish, ...(!layerMode() ? { accumulate: k ?? 0 } : {}) } : undefined;
+      if (run) run.smooths = !!scene.builts?.things.length;
+      const finish = scene.finish ? { ...scene.finish, ...(run?.plainEdges ? { plain_edges: true } : {}), ...(!layerMode() ? { accumulate: k ?? 0 } : {}) } : undefined;
       const came = gpu.draw({
         ...scene,
         forward: camera.forward,
@@ -445,6 +488,7 @@ export function createStage(o: StageOptions): Stage {
         fovY: camera.fovY,
         width: f.width,
         height: f.height,
+        ratio: f.dpr,
         ...(camera.ortho ? { ortho: camera.ortho } : {}),
         ...(camera.near !== undefined ? { near: camera.near } : {}),
         ...(camera.far !== undefined ? { far: camera.far } : {}),
@@ -536,12 +580,16 @@ export function createStage(o: StageOptions): Stage {
       // learns. Without it a GPU that works in software (no timestamps, and every frame read back to the page) held
       // the land view's moving sea at its richest at 0.7 s a frame, and every press on the page waited on it (surface
       // e2e: 14 s to open the Show chip, 7 Dec 2026).
-      if (run && afterRest) run.rest.moved(wall);
+      restMs = workMs;
+      if (run && (afterRest || notTimed > 0)) {
+        run.moved(wall);
+        if (notTimed > 0) notTimed--;
+      }
       else if (run) {
         const took = gpu?.gpuMs ?? workMs;
         // One long gap is a pause of the page (ground being read, a base set down); gaps that keep coming are the frames.
         const pace = pauses.pace(period, took);
-        run.frame(pace > 2 * run.budget_ms ? Math.max(took, pace) : took, wall);
+        run.frame(pace > 2 * run.budget_ms ? Math.max(took, pace) : took, wall, gpu?.gpuMs ?? null);
       }
       ownRest.moved(wall);
       stopRest();
@@ -587,7 +635,12 @@ export function createStage(o: StageOptions): Stage {
 
   function scheduleRest() {
     stopRest();
-    if (disposed || held || late || !(scene_has_finish() || layerMode())) return;
+    if (disposed || held || late) return;
+    if (!(scene_has_finish() || layerMode())) {
+      // Nothing to average (a chart, Wireframe): drawn once more at the screen's own ratio.
+      if (sharpens()) restTimer = setTimeout(sharpenOnce, REST_AFTER_MS);
+      return;
+    }
     const r = rest();
     if (!run || layerMode()) {
       const want = restFramesWanted();
@@ -597,6 +650,13 @@ export function createStage(o: StageOptions): Stage {
     }
     const due = r.dueIn(performance.now());
     if (Number.isFinite(due)) restTimer = setTimeout(restStep, Math.max(1, due));
+  }
+
+  function sharpenOnce() {
+    restTimer = null;
+    if (disposed || held || running()) return;
+    drawOne(lastNow ?? pictureNow(), null, undefined, true);
+    tell(true);
   }
 
   function restStep() {
@@ -668,6 +728,9 @@ export function createStage(o: StageOptions): Stage {
   }
 
   // The quality controller (TrueRun): placed by the device once the GPU is known, dropped when the view leaves True.
+  /** What it places by: the picture as it moves, one pixel a point under the shared rule. */
+  const runSize = (f: Pick<StageFrame, "width" | "height" | "css_w" | "css_h">) =>
+    o.pixelRatio === "rest" ? { pixels: Math.round(f.css_w) * Math.round(f.css_h), sharpest: top(f.css_w, f.css_h) } : { pixels: f.width * f.height, sharpest: 1 };
   let quality = o.quality ?? null;
   let qualityGen = 0;
   async function startQuality() {
@@ -680,8 +743,10 @@ export function createStage(o: StageOptions): Stage {
     if (disposed || gen !== qualityGen) return;
     const { width, height } = cssSize();
     const dpr = ratio(width, height);
-    runPixels = Math.max(1, Math.round(width * dpr) * Math.round(height * dpr));
-    run = new TrueRun({ recipe: q.recipe, library: LIBRARY, pixels: runPixels, backend: g.backend, source: q.source, ...(q.tier ? { tier: q.tier } : {}), onChange: () => invalidate() });
+    const size = runSize({ width: Math.round(width * dpr), height: Math.round(height * dpr), css_w: width, css_h: height });
+    runPixels = Math.max(1, size.pixels);
+    runTop = size.sharpest;
+    run = new TrueRun({ recipe: q.recipe, library: LIBRARY, pixels: runPixels, sharpest: runTop, backend: g.backend, source: q.source, ...(q.tier ? { tier: q.tier } : {}), onChange: () => invalidate() });
     void run.place();
   }
 

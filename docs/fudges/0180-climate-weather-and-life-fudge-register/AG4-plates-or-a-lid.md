@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| AG4-plates-or-a-lid. blocks `sse.heat.plates_move`, `sse.heat.plate_speed_by_warmth` | Plates move above one heat flow, one sea and one mass, and go at a speed set by the ground's warmth alone: neither the mantle's heat nor the world's size changes it. The surface maps scale their own plates by heat flow instead | Nobody can yet say which worlds have plates; the speed is Foley 2015's line, checked there up to about 600 K | A lid that breaks when the mantle's own pull beats its strength, one law for the air and the maps | stand-in: the limits are the surface's own |

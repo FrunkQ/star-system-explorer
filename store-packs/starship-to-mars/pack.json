@@ -11,6 +11,10 @@
    "range": "^0.1"
   },
   {
+   "id": "sse.spaceflight-parts",
+   "range": "^0.1"
+  },
+  {
    "id": "fan.starship-to-mars-craft",
    "range": "^0.1"
   }
@@ -19,6 +23,10 @@
   {
    "id": "sse.space-centres",
    "range": "^0.1"
+  },
+  {
+   "id": "sse.sol-today",
+   "range": "^0.8"
   }
  ],
  "kernel_range": "^0.1",
@@ -30,28 +38,27 @@
     "title": "Starship to Mars",
     "fictional": false,
     "text": "An unofficial pack: SpaceX's published plan for Mars, flown as a dated schedule on the real Solar System. Tankers fill ships in orbit and come home to go again, a fleet leaves at each close pass, and a base on Mars makes the fuel for the way back. Every crossing is a course the app works out, and every landing is one it can fly.",
-    "note": "Written by scripts/starship-to-mars/build_timeline.py. Recorded was flown, planned was announced, estimated is our own guess."
+    "note": "Written by scripts/starship-to-mars/build_timeline.py. Planned was announced, estimated is our own guess."
    },
    "introduction": {
-    "what": "From the third Starship's first flight in May 2026 to a crew home from Mars in September 2033: 341 launches, 47 ships to Mars and one base.",
+    "what": "From the first pouring of propellant between two ships, announced for early 2027, to a crew home from Mars in September 2033: 336 launches, 47 ships to Mars and one base.",
     "how": [
      "Mission scenarios adds the plan up: launches, tankers, fuel and dates, step by step.",
      "Roll call says who is in space on any day, and aboard what. Press a craft to go to it.",
-     "One ship with 100 t for Mars needs about 572 t of propellant in orbit: six tanker flights, not a full tank of 1,600 t.",
-     "January 2033: the first ship comes home on 796 t of propellant made from Mars's air and ice.",
+     "One ship with 100 t for Mars needs about 571 t of propellant in orbit: six tanker flights, not a full tank of 1,600 t.",
+     "January 2033: the first ship comes home on 795 t of propellant made from Mars's air and ice.",
      "April 2033: nineteen of the announced bigger Starship carry 200 t each on 98 tanker flights. That it flies by then is our guess.",
-     "Only what is marked recorded has happened. SpaceX's own dates have slipped before, and these are later than some it has given."
+     "None of this has happened yet. The flights that have, the third Starship's in 2026, are in the History of spaceflight pack. SpaceX's own dates have slipped before, and these are later than some it has given."
     ],
     "opens": {
      "screen": "scenarios"
     }
    },
    "notice": {
-    "text": "Unofficial and free, made by fans of the idea. Not affiliated with, or endorsed by, SpaceX, NASA or anyone else named. The names belong to their owners. No SpaceX logos, photographs, video or drawings are used. Only the flights marked recorded have happened."
+    "text": "Unofficial and free, made by fans of the idea. Not affiliated with, or endorsed by, SpaceX, NASA or anyone else named. The names belong to their owners. No SpaceX logos, photographs, video or drawings are used. None of these flights has happened."
    },
    "credits": [
     "The plan, its loads and its aims: SpaceX's Mars and Starship pages, https://www.spacex.com/humanspaceflight/mars and https://www.spacex.com/vehicles/starship (read 27 Dec 2026; facts only).",
-    "Flights 12 to 16: launch times as listed by Wikipedia, https://en.wikipedia.org/wiki/List_of_Starship_launches , SpacePolicyOnline and Space.com (read 27 Dec 2026).",
     "Starbase Louisiana, its place and its pads: announced 25 August 2026. Where each pad stands is ours.",
     "What a fuel works needs: Oleson, Kleinhenz and Johnson 2024, NASA, https://ntrs.nasa.gov/citations/20230017069 .",
     "What boils away in orbit: Honour, Kwas, O'Neil and Kutter 2011, Thermal Optimization and Assessment of a Long Duration Cryogenic Propellant Depot, https://ntrs.nasa.gov/citations/20110013691 .",
@@ -156,7 +163,7 @@
            "count": 5,
            "dry_t": 125.6,
            "load_t": 100.0,
-           "exhaust_km_s": 3.569829,
+           "exhaust_km_s": 3.572877,
            "push_km_s": 3.61,
            "fix_km_s": 0.05,
            "tank_t": 1600.0,
@@ -248,7 +255,7 @@
            "count": 19,
            "dry_t": 125.6,
            "load_t": 100.0,
-           "exhaust_km_s": 3.569829,
+           "exhaust_km_s": 3.572877,
            "push_km_s": 3.62,
            "fix_km_s": 0.05,
            "tank_t": 1600.0,
@@ -271,7 +278,7 @@
            "count": 1,
            "dry_t": 125.6,
            "load_t": 60.0,
-           "exhaust_km_s": 3.569829,
+           "exhaust_km_s": 3.572877,
            "push_km_s": 3.62,
            "fix_km_s": 0.05,
            "tank_t": 1600.0,
@@ -428,7 +435,7 @@
            "count": 1,
            "dry_t": 125.6,
            "load_t": 20.0,
-           "exhaust_km_s": 3.569829,
+           "exhaust_km_s": 3.572877,
            "push_km_s": 6.1,
            "kept_t": 25.0,
            "tank_t": 1600.0
@@ -663,7 +670,7 @@
            "count": 5,
            "dry_t": 125.6,
            "load_t": 100.0,
-           "exhaust_km_s": 3.569829,
+           "exhaust_km_s": 3.572877,
            "push_km_s": 3.61,
            "fix_km_s": 0.05,
            "tank_t": 1600.0,
@@ -755,7 +762,7 @@
            "count": 19,
            "dry_t": 125.6,
            "load_t": 100.0,
-           "exhaust_km_s": 3.569829,
+           "exhaust_km_s": 3.572877,
            "push_km_s": 3.62,
            "fix_km_s": 0.05,
            "tank_t": 1600.0,
@@ -778,7 +785,7 @@
            "count": 1,
            "dry_t": 125.6,
            "load_t": 60.0,
-           "exhaust_km_s": 3.569829,
+           "exhaust_km_s": 3.572877,
            "push_km_s": 3.62,
            "fix_km_s": 0.05,
            "tank_t": 1600.0,
@@ -905,7 +912,7 @@
            "count": 2,
            "dry_t": 125.6,
            "load_t": 60.0,
-           "exhaust_km_s": 3.569829,
+           "exhaust_km_s": 3.572877,
            "push_km_s": 3.58,
            "fix_km_s": 0.05,
            "tank_t": 1600.0,
@@ -1177,7 +1184,7 @@
            "count": 1,
            "dry_t": 125.6,
            "load_t": 20.0,
-           "exhaust_km_s": 3.569829,
+           "exhaust_km_s": 3.572877,
            "push_km_s": 6.1,
            "kept_t": 25.0,
            "tank_t": 1600.0
@@ -1580,7 +1587,7 @@
            "count": 1,
            "dry_t": 106.6,
            "load_t": 0,
-           "exhaust_km_s": 3.569829,
+           "exhaust_km_s": 3.572877,
            "push_km_s": 4.01,
            "fix_km_s": 0.05,
            "tank_t": 1600.0,
@@ -1680,7 +1687,7 @@
            "count": 1,
            "dry_t": 106.6,
            "load_t": 5,
-           "exhaust_km_s": 3.569829,
+           "exhaust_km_s": 3.572877,
            "push_km_s": 4.01,
            "fix_km_s": 0.05,
            "tank_t": 1600.0,
@@ -1802,7 +1809,7 @@
            "count": 3,
            "dry_t": 106.6,
            "load_t": 100.0,
-           "exhaust_km_s": 3.569829,
+           "exhaust_km_s": 3.572877,
            "push_km_s": 4.01,
            "fix_km_s": 0.05,
            "tank_t": 1600.0,
@@ -1902,7 +1909,7 @@
            "count": 1,
            "dry_t": 106.6,
            "load_t": 20,
-           "exhaust_km_s": 3.569829,
+           "exhaust_km_s": 3.572877,
            "push_km_s": 4.01,
            "fix_km_s": 0.05,
            "tank_t": 1600.0,

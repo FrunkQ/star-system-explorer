@@ -218,3 +218,30 @@ fn a_range_casts_a_rain_shadow() {
         "Great Basin {mid:.2}, band {band:.2}: {cells:?}"
     );
 }
+
+/// L7-shore: the relief generated finer than Earth's 19.5 km map leaves sea and land where the map has them. Off Florida
+/// the shelf is 20 to 40 m deep and its edge is steep, so the relief stood up out of it as islands: the Atlantic
+/// north-east of Cape Canaveral has none. Red without `kept_ashore`.
+#[test]
+fn generated_relief_makes_no_islands_in_a_shallow_sea() {
+    let mw = crate::measured::load("earth").unwrap();
+    let at = |la: f64, lo: f64| earth().atlas.height_at(dir(la, lo), 5);
+    let (mut islands, mut crossed, mut told) = (0, 0, 0);
+    for j in 0..=20 {
+        for i in 0..=20 {
+            let (y, x) = (j as f64, i as f64);
+            islands += (at(29.0 + y * 0.02, -80.4 + x * 0.02) >= 0.0) as u32;
+            // And from Miami to Georgia, wherever the map can tell the two apart (the detail patch aside).
+            let (la, lo) = (25.5 + y * 0.3, -83.0 + x * 0.2);
+            let d = dir(la, lo);
+            let map = mw.height(d, mw.top());
+            if map.abs() > 0.5 * mw.step_at(d, mw.top()) && mw.detail_weight(d) == 0.0 {
+                told += 1;
+                crossed += ((map < 0.0) != (at(la, lo) < 0.0)) as u32;
+            }
+        }
+    }
+    eprintln!("islands {islands} of 441; {crossed} of {told} changed sides");
+    assert_eq!(islands, 0, "open Atlantic read as land");
+    assert!(told > 250 && crossed == 0, "{crossed} of {told}");
+}

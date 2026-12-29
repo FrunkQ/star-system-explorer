@@ -167,7 +167,9 @@ export async function draftLoop<T>(o: LoopOptions<T>): Promise<LoopResult<T>> {
   const fixes = rounds.filter((r) => !r.lookup).length;
   const ok = !message && !capped && failed.length === 0 && (passed.length > 0 || missing.length > 0);
   if (!message)
-    message = ok
+    message = ok && !passed.length
+      ? "Nothing was drafted: what is missing, and why, is below."
+      : ok
       ? `Drafted in ${fixes} ${fixes === 1 ? "try" : "tries"}; every draft passed its checks.`
       : capped
         ? `Stopped before the next try: it would pass this run's limit of $${o.cap}.`

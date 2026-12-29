@@ -11,11 +11,11 @@
   import { planOfBuild, type BuildRecipe } from "../../../renderer/src/index.ts";
   import BaseBlocks from "./BaseBlocks.svelte";
   import WhoKnows from "./WhoKnows.svelte";
-  import { designById, PLACED_IS_KNOWN, readPartsFile, type PartsPalette, BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, aboardOf, craftStateOf, STATE_FIELD, type ShipState, stateWay, packShipDesigns, secondsToYears, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { designById, PLACED_IS_KNOWN, readPartsFile, type PartsPalette, BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, STATE_FIELD, type ShipState, stateWay, shipDesignsHere, sumsAskOf, navFor, secondsToYears, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { KnownTo, dateWords, defaultCalendar, fromPackCalendar, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { fieldWords, valueWords } from "./words.ts";
   import { Aboard, Picture } from "../../manifest/src/index.ts";
-  import { AttachRow, DestroyRow, StateRow } from "../../ship/src/index.ts";
+  import { AttachRow, DestroyRow, PartyButton, StateRow } from "../../ship/src/index.ts";
   import { Power } from "../../flow/src/index.ts";
 
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
@@ -166,16 +166,12 @@
     const res = await session.send({ kind: "set_value", address: current.address, field: "construct.design", value: r as Json, at_yr: ws.campaign_now_yr ?? ws.now_yr });
     note = res.status === "applied" ? null : res.status === "refused" ? res.reason : "Sent to the game master.";
   }
-  // The designs a ship here can be built to (SD1): the campaign's own, then those its packs bring.
+  // The designs a ship here can be built to (SD1): the campaign's own, then those its packs and the app bring.
   let designs = $state.raw<{ id: string; name: string }[]>([]);
   $effect(() => {
     void ws.revision;
     if (!gm) return;
-    void session.designs().then((r) => {
-      const own = r.ok ? r.designs.map((d) => ({ id: d.id, name: d.name || d.design.name || d.id })) : [];
-      const theirs = packShipDesigns(session.stack().base).map(({ design: d }) => ({ id: d.id, name: d.name || d.id }));
-      designs = [...own, ...theirs.filter((d) => !own.some((o) => o.id === d.id))];
-    });
+    void shipDesignsHere(session).then((all) => (designs = all));
   });
   // A base made of blocks (BM1): its floor plan opens on its card, whether the build is its own or a design's.
   let blocksOpen = $state(false);
@@ -273,12 +269,8 @@
   $effect(() => {
     void ws.revision;
     for (const s of listed) {
-      const v = factOf(s, DESIGN_FIELD);
-      const ref = designRefOf(v);
-      const b = ref ? null : buildOf(v);
-      const state = craftStateOf(factOf(s, STATE_FIELD))?.state;
-      const ask = ref ? { design: ref, aboard: aboardOf(s.facts), ...(state ? { state } : {}) } : b ? { build: b } : null;
-      const key = ask ? JSON.stringify(ask) + (ref ? `@${ws.revision}` : "") : "";
+      const ask = sumsAskOf(s);
+      const key = ask ? JSON.stringify(ask) + ("design" in ask ? `@${ws.revision}` : "") : "";
       if (builtKey[s.address] === key) continue;
       builtKey[s.address] = key;
       if (!ask) {
@@ -286,26 +278,13 @@
         continue;
       }
       const at = s.address;
-      // A state its design no longer names counts for nothing: it flies as built (as the kernel's flights read it).
-      void session.shipSums(ask).then(async (r) => (!r.ok && ref && state ? session.shipSums({ design: ref, aboard: aboardOf(s.facts) }) : r)).then((r) => {
-        if (builtKey[at] === key && r.ok) built = { ...untrack(() => built), [at]: r.sums.record as unknown as NavShip };
+      void navFor(session, s).then((nav) => {
+        if (builtKey[at] === key && nav && typeof nav === "object") built = { ...untrack(() => built), [at]: nav };
       });
     }
   });
   const navOf = (s: PlayerSubject) => built[s.address] ?? navShipOf(factOf(s, "construct.nav_ship"), shipRows);
   const isParty = (s: PlayerSubject) => ws.party?.ship === s.address;
-  /** Players travel in the party's ship, so they know there is one; what it holds stays the game master's to tell. */
-  async function tellOfParty(address: string) {
-    const k = await session.knownTo(address);
-    if (k.ok && tableOf(k.value)?.landmark === "gm_only") await setKnownOf(address)({ audience: "everyone", landmark: "heard_of", scope: "this" });
-  }
-  function makeParty(s: PlayerSubject) {
-    const nav = navOf(s);
-    if (!nav || !ws.setParty) return;
-    ws.setParty(isParty(s) ? null : { ship: s.address, name: nameOf(s), nav, at: parentOf(s.address) });
-    if (isParty(s)) void tellOfParty(s.address);
-    note = isParty(s) ? `${nameOf(s)} is the party's ship: Voyages starts where it is, and Land lands it.` : `The party has no ship.`;
-  }
   const bodyAt = (a: string) => {
     const p = parentOf(a);
     return p !== scene.system && kindOf(p) === "body" ? p : null;
@@ -314,7 +293,7 @@
 
 <div class="desk" role="region" aria-label="Ships and stations">
   {#if !templates.length && !listed.length}
-    <p class="lede">No pack in the stack gives ship or station templates. Add a game pack under Workshop, Packs, and its stock ships, stations and sites can be added here.</p>
+    <p class="lede">Nothing has been placed here yet. What you put here by hand or from a pack is listed here, with an eye to show it to the players; a game pack, added under Workshop, Packs, brings its own stock to choose from.</p>
   {:else}
     <div class="bar">
       <h3>Ships and stations in {scene.title}</h3>
@@ -407,7 +386,7 @@
           {#if depth === "curious" && current.facts.length > shownFacts.length}<p class="small muted">More at Science depth.</p>{/if}
           <nav class="links">
             {#if bodyAt(current.address)}<a href={placeHash({ scale: "world", system: scene.system, world: bodyAt(current.address)! })}>Open the world it is at</a>{/if}
-            {#if gm && ws.setParty && navOf(current)}<button type="button" class="quiet-btn" aria-pressed={isParty(current)} onclick={() => makeParty(current!)} data-party-ship>{isParty(current) ? "The party's ship" : "Make this the party's ship"}</button>{/if}
+            {#key current.address}<PartyButton {session} {ws} system={scene.system} craft={current} name={nameOf(current)} onsaid={(words) => (note = words)} />{/key}
             {#if gm || isStation(current)}<button type="button" class="quiet-btn" aria-expanded={pictureOpen} onclick={() => (pictureOpen = !pictureOpen)} data-picture-toggle>Picture</button>{/if}
             {#if blocks && editing}<button type="button" class="quiet-btn" aria-expanded={blocksOpen} onclick={() => (blocksOpen = !blocksOpen)} data-blocks-toggle>Blocks</button>{/if}
             {#if navOf(current)}<button type="button" class="quiet-btn" aria-expanded={powerOpen} onclick={() => (powerOpen = !powerOpen)} data-power-toggle>Power</button>{/if}

@@ -1,0 +1,28 @@
+{
+ "construct": "starlink-group-31-2",
+ "name": "Starlink Group 31-2 (26 satellites)",
+ "about": "Starlink V3 satellites, three with cameras that looked over the ship's heat shield before it came home.",
+ "pieces": [
+  {
+   "from_s": 847884279,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6644637.0,
+     "e": 0.000827735209613407,
+     "i_deg": 53.835241,
+     "node_deg": 175.661332,
+     "peri_deg": 201.527711,
+     "m0_deg": 39.385826,
+     "epoch_s": 847884279
+    }
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "where the ship let them go; each then climbs on its own engine, and that is not logged"
+  }
+ ],
+ "events": []
+}

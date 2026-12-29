@@ -2,46 +2,6 @@
  "about": "One row per flight log in this folder.",
  "logs": [
   {
-   "construct": "stm-flight-12",
-   "path": "stm-flight-12.json",
-   "name": "Starship flight 12",
-   "gcat": "STM-flight-12",
-   "from_s": 832761000,
-   "to_s": null
-  },
-  {
-   "construct": "stm-flight-13",
-   "path": "stm-flight-13.json",
-   "name": "Starship flight 13",
-   "gcat": "STM-flight-13",
-   "from_s": 838205460,
-   "to_s": null
-  },
-  {
-   "construct": "stm-flight-14",
-   "path": "stm-flight-14.json",
-   "name": "Starship flight 14",
-   "gcat": "STM-flight-14",
-   "from_s": 843871680,
-   "to_s": null
-  },
-  {
-   "construct": "stm-flight-15",
-   "path": "stm-flight-15.json",
-   "name": "Starship flight 15",
-   "gcat": "STM-flight-15",
-   "from_s": 847882020,
-   "to_s": null
-  },
-  {
-   "construct": "stm-flight-16",
-   "path": "stm-flight-16.json",
-   "name": "Starship flight 16",
-   "gcat": "STM-flight-16",
-   "from_s": 851159580,
-   "to_s": null
-  },
-  {
    "construct": "stm-transfer-target",
    "path": "stm-transfer-target.json",
    "name": "Propellant transfer demo: the ship that is filled",

@@ -8,10 +8,11 @@ inside the area named with it in the world's `ground.json` entry (one of its `pa
 area's outer ring; everywhere else the world is unchanged.
 
 The source is a folder of Web Mercator GeoTIFF tiles (AWS Terrain Tiles, `geotiff/{z}/{x}/{y}.tif`) covering the
-area with a margin. Where a tile reaches past the source, it keeps its parent's prediction (a zero residual).
+area with a margin, or one simple cylindrical GeoTIFF of the whole world (a path or a `/vsicurl/https://` address, of
+which only the rows across the area are read). Where a tile reaches past the source, it keeps its parent's prediction (a zero residual).
 
 Usage:
-    build-real-detail.py <world> <globe_dir> <radius_m> <last_level> <lat> <lon> <area_m> <tiles_dir> <out_dir> [name] [shore]
+    build-real-detail.py <world> <globe_dir> <radius_m> <last_level> <lat> <lon> <area_m> <source> <out_dir> [name] [shore]
 
 `globe_dir` holds `<world>-L*.srg`, the globe files the patch hangs from (decoded here, so the parents are exactly
 the kernel's). `area_m` is the area's outer radius; tiles are packed wherever they meet it. `name` tells
@@ -101,6 +102,45 @@ class Mercator:
         return map_coordinates(self.cache[k], [row, col], order=1, mode="nearest"), inside
 
 
+class Cylindrical(Mercator):
+    """The part round one place of a simple cylindrical map of a whole world, sampled the same way."""
+
+    def __init__(self, path, radius_m, lat, lon, area_m):
+        import rasterio
+        from rasterio.windows import Window
+        with rasterio.open(path) as ds:
+            self.t, self.scale, self.offset = ds.transform, ds.scales[0], ds.offsets[0]
+            self.metres_per_radian = radius_m
+            row, col = self.xy(np.array(lat), np.array(lon))
+            # A tile that only touches the area reaches a tile's width past it.
+            tall = 2.5 * area_m / abs(self.t.e)
+            wide = tall / np.cos(np.radians(lat))
+            self.r0, self.c0 = int(row - tall), int(col - wide)
+            a = ds.read(1, window=Window(self.c0, self.r0, int(2 * wide), int(2 * tall)))
+            if ds.nodata is not None and (a == ds.nodata).any():
+                raise SystemExit(f"{path} has no heights for some of the area")
+        self.a = a.astype(np.float64) * self.scale + self.offset
+        self.cos = np.cos(np.radians(lat))
+        self.cache = {}
+
+    def xy(self, la, lo):
+        col = (np.radians(lo) * self.metres_per_radian - self.t.c) / self.t.a - 0.5
+        row = (np.radians(la) * self.metres_per_radian - self.t.f) / self.t.e - 0.5
+        return row, col
+
+    def sample(self, la, lo, spacing_m):
+        from scipy.ndimage import map_coordinates, uniform_filter
+        k = max(1, int(round(spacing_m / abs(self.t.e))))
+        kx = max(1, int(round(spacing_m / (self.t.a * self.cos))))
+        if k not in self.cache:
+            self.cache[k] = uniform_filter(self.a, size=(k, kx), mode="nearest")
+        row, col = self.xy(la, lo)
+        row, col = row - self.r0, col - self.c0
+        h, w = self.a.shape
+        inside = (row >= k / 2) & (row <= h - 1 - k / 2) & (col >= kx / 2) & (col <= w - 1 - kx / 2)
+        return map_coordinates(self.cache[k], [row, col], order=1, mode="nearest"), inside
+
+
 def tile_meets(face, level, tx, ty, centre, cos_r):
     """Whether a tile comes within the area (its samples' nearest point inside, checked on the tile's edge grid)."""
     la, lo = g.tile_dirs(face, level, tx, ty)
@@ -134,7 +174,7 @@ def build(world, globe_dir, radius_m, last, lat, lon, area_m, tiles_dir, out, na
                 for cy in (2 * y, 2 * y + 1):
                     if tile_meets(f, level, cx, cy, centre, cos_r):
                         want[level].add((f, cx, cy))
-    src = Mercator(tiles_dir)
+    src = Mercator(tiles_dir) if os.path.isdir(tiles_dir) else Cylindrical(tiles_dir, radius_m, lat, lon, area_m)
     os.makedirs(out, exist_ok=True)
     sums, names = [], []
     for level in range(top + 1, last + 1):

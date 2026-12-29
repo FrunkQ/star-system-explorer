@@ -42,6 +42,8 @@ export function brokenModel(m: SpaceModel, b: ShipBroken): SpaceModel {
     key: `${m.key}|broken ${b.at_s} ${b.pieces.map((p) => p.keys.length).join(" ")}`,
     placed: m.placed.filter((q) => piece.has(q.key)),
     lamps: [],
+    // Its face was painted across pieces that now go their own ways.
+    face: undefined,
     pose: { moved: m.pose?.moved ?? new Map(), gone: new Set(), leaving: new Set(), cables: [], spin: null, sections: [], turnsWith: piece },
   };
   by.set(b.at_s, out);

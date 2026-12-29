@@ -75,7 +75,7 @@
     const r = await session.lookAhead(prepared.spec, target * 1000, also_s);
     if (mine !== turn) return void (r.ok && (await session.discardBranch(r.result.branch)));
     busy = false;
-    if (!r.ok) return void ((problem = r.code === "bad_target" ? `Pick an age after now (${fmtAge(nowGyr * 1000)}).` : r.message), (ahead = null));
+    if (!r.ok) return void ((problem = r.code === "bad_target" ? `Pick an age after now (star age ${fmtAge(nowGyr * 1000)}).` : r.message), (ahead = null));
     ahead = r.result;
     at = showEnd ? Math.max(0, r.result.snapshots.length - 1) : 0;
   }
@@ -108,8 +108,8 @@
     const r = await session.commitLookAhead(ahead.branch, moveNow && snap ? snap.age_myr : undefined, writeBack && moveNow);
     if (!r.ok) return void (problem = r.message);
     const n = ahead.events.length;
-    const aged = r.aged_event ? ` The star and orbits as of ${fmtAge(r.aged_at_myr ?? snap?.age_myr ?? 0)} are written back.` : "";
-    onkept((moveNow && snap ? `Kept: ${n} future ${n === 1 ? "event" : "events"} on the chronicle, and now is ${fmtAge(snap.age_myr)}.` : `Kept: ${n} future ${n === 1 ? "event" : "events"} on the chronicle.`) + aged, moveNow && snap ? snap.age_myr : null, r.state_hash);
+    const aged = r.aged_event ? ` The star and orbits as of star age ${fmtAge(r.aged_at_myr ?? snap?.age_myr ?? 0)} are written back.` : "";
+    onkept((moveNow && snap ? `Kept: ${n} future ${n === 1 ? "event" : "events"} on the chronicle, and now is star age ${fmtAge(snap.age_myr)}.` : `Kept: ${n} future ${n === 1 ? "event" : "events"} on the chronicle.`) + aged, moveNow && snap ? snap.age_myr : null, r.state_hash);
     ahead = null;
     at = 0;
     open = false;
@@ -170,7 +170,7 @@
         <button type="button" class="go" onclick={() => run()} disabled={busy || "error" in prepared}>{busy ? "Ageing…" : ahead ? "Run again" : "Look ahead"}</button>
       </div>
       <p class="note">
-        Now {fmtAge(nowGyr * 1000)}. One run of the ageing model (medium cost, about a second). {#if !("error" in prepared)}Assumed: {prepared.assumed.join("; ")}.{/if}
+        Now star age {fmtAge(nowGyr * 1000)}. One run of the ageing model (medium cost, about a second). {#if !("error" in prepared)}Assumed: {prepared.assumed.join("; ")}.{/if}
       </p>
       {#if problem}<p class="problem" role="alert">{problem}<ReportThis error={problem} /></p>{/if}
       {#if ahead && snap}
@@ -186,7 +186,7 @@
           <span class="note">The steps are long while the star is steady and short where it changes quickly.</span>
         </div>
         {#if disagrees}<p class="note" data-light-disagrees>{disagrees}</p>{/if}
-        <p class="note">Beyond {fmtAge(ahead.now_myr + ahead.horizon_myr)} the details are one plausible future, not a prediction: small differences now grow too large to follow.</p>
+        <p class="note">Beyond star age {fmtAge(ahead.now_myr + ahead.horizon_myr)} the details are one plausible future, not a prediction: small differences now grow too large to follow.</p>
         <ol class="events" aria-label="What happens">
           {#each ahead.events as e, i (i)}
             <li data-kind={e.kind}>

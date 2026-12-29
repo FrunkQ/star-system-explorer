@@ -62,7 +62,11 @@ impl GasCp {
 
 /// Every gas on the sheet's heat capacity, by substance id.
 pub fn gas_heat(stack: &[sse_pack::PackManifest]) -> Result<BTreeMap<String, GasCp>, String> {
-    let r = crate::settings::sheet(stack)?;
+    gas_heat_of(&crate::settings::sheet(stack)?)
+}
+
+/// [`gas_heat`] off a sheet already in hand.
+pub fn gas_heat_of(r: &sse_reference::Reference) -> Result<BTreeMap<String, GasCp>, String> {
     let mut out = BTreeMap::new();
     let Some(rows) = r.tables.get("substances") else {
         return Ok(out);
