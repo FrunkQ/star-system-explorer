@@ -114,7 +114,9 @@ export function createLaunch(paint: LanderPaint): LaunchOnGround {
           });
         const down = s.div(u.len);
         // Torn from its edge in, more the further it has run.
-        const torn = clamp(core.sub(fold.mul(0.42).add(0.16).mul(smoothstep(0, 0.45, down))), 0, 1.6).mul(smoothstep(0.03, 0.22, core));
+        // Its last half goes from the edge in, so it ends in rags and not at a line.
+        const ends = smoothstep(0.45, 1, down).mul(fold.mul(0.55).add(0.95));
+        const torn = clamp(core.sub(fold.mul(0.42).add(0.16).mul(smoothstep(0, 0.45, down))).sub(ends), 0, 1.6).mul(smoothstep(0.03, 0.22, core));
         const thin = u.r.div(R);
         const dense = torn.mul(thin.mul(thin)).mul(u.thick).div(u.r).mul(exp(down.mul(down).mul(-2.2))).mul(smoothstep(1, 0.72, down));
         const take = float(1).sub(exp(dense.mul(step).negate()));

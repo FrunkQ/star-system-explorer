@@ -4,7 +4,7 @@
 // test gate. Films go to project files, never the repo.
 //
 //   node scripts/trailer/takeoff-film.mjs --out DIR [--takes film,pad,track] [--stills 0.02,0.1,0.3] [--fps 60] [--every 1]
-//        [--width 1920] [--height 1080] [--scale 2] [--rocket "Saturn V with"] [--pad apollo] [--hour 14] [--days 20]
+//        [--width 1920] [--height 1080] [--scale 2] [--rocket "Saturn V with"] [--pad apollo] [--hour 17] [--from-day 0] [--days 20] [--site LAT,LON]
 //        [--from-u 0] [--to-u 1] [--quality full] [--gpu --channel chrome] [--base URL] [--ffmpeg PATH] [--keep] [--no-encode]
 //
 // Goes on day by day from the first one at --hour (campaign clock) until the sky is under half cloud and dry, --days at
@@ -30,7 +30,7 @@ const n = (k, d) => Number(arg(k, d));
 const list = (k) => arg(k, "").split(",").filter(Boolean);
 const out = resolve(arg("--out", join(tmpdir(), "takeoff-film")));
 const [takes, stills] = [list("--takes"), list("--stills")];
-const [fps, every, width, height, scale, hour, days, fromU, toU] = [n("--fps", 60), n("--every", 1), n("--width", 1920), n("--height", 1080), n("--scale", 2), n("--hour", 14), n("--days", 20), n("--from-u", 0), n("--to-u", 1)];
+const [fps, every, width, height, scale, hour, days, fromU, toU] = [n("--fps", 60), n("--every", 1), n("--width", 1920), n("--height", 1080), n("--scale", 2), n("--hour", 17), n("--days", 20), n("--from-u", 0), n("--to-u", 1)];
 mkdirSync(out, { recursive: true });
 const t0 = Date.now();
 const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(5), ...a);
@@ -60,12 +60,13 @@ try {
   await file.getByRole("button", { name: "Close", exact: true }).click();
   await earth.locator(".hit").click({ timeout: 60000 });
   await go(page, "surface");
-  const map = page.locator(`${S} [data-site-map]`);
-  await map.waitFor({ timeout: 120000 });
-  const box = await map.boundingBox();
-  await map.click({ position: { x: ((-81.2 + 180) / 360) * box.width, y: ((90 - 28.6) / 180) * box.height } });
+  await page.locator(`${S} [data-site-map]`).waitFor({ timeout: 120000 });
+  // Launch Complex 39A stands by the sea at 28.6084 N, 80.6043 W; the map itself is too coarse to press it.
+  await page.evaluate((at) => (location.hash = `${location.hash.split("?")[0]}?site=${at}`), arg("--site", "28.6084,-80.6043"));
   await page.waitForSelector(`${S}:not([data-verdict=''])`, { timeout: 60000 });
 
+  /** The app's own word that the ground, plants and sky are laid. */
+  const settled = (ms = 60000) => page.evaluate((timeout_ms) => globalThis.sse?.settled?.("proper", { timeout_ms }), ms).catch((e) => log("not settled:", e.message.split("\n")[0]));
   // A dry day under broken cloud at most, by the clock's own steps.
   const says = async () => {
     const text = await page.locator("body").innerText();
@@ -79,10 +80,12 @@ try {
     await num.fill(String(h));
     await num.press("Enter");
     await page.getByRole("button", { name: /^(›|.*[Ff]orward.*|.*later.*)$/ }).last().click({ timeout: 10000 });
-    await page.waitForTimeout(3500);
+    // The sky said is the last one worked out until the new date's is in: a busy page once read one day's for all of them.
+    await page.waitForTimeout(1500);
+    await settled(8000);
   };
   const at0 = /, (\d\d):/.exec((await says()).date);
-  if (at0) await later((((hour - Number(at0[1])) % 24) + 24) % 24 || 24);
+  if (at0) await later(((((hour - Number(at0[1])) % 24) + 24) % 24 || 24) + 24 * n("--from-day", 0));
   for (let k = 0; ; k++) {
     const s = await says();
     // Drizzle too thin to see is dry: under a fiftieth of a millimetre a day.
@@ -134,8 +137,6 @@ try {
     report.quality[s.quality] = (report.quality[s.quality] ?? 0) + 1;
     return s;
   };
-  /** The app's own word that the ground, plants and sky are laid. */
-  const settled = () => page.evaluate(() => globalThis.sse?.settled?.("proper", { timeout_ms: 60000 })).catch((e) => log("not settled:", e.message.split("\n")[0]));
   const launch = async (camera) => {
     await page.evaluate(() => globalThis.ssePictureTime.release());
     await settled();
