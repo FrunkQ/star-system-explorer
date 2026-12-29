@@ -227,6 +227,66 @@ fn the_worn_atlas_has_channels() {
     assert_eq!(a.build(parent), p);
 }
 
+/// L7i: a shore follows the ground, not the plate grid. The wear fills a basin with sediment to its brim, so the dry
+/// cells round a lake's stand as high as it does, and water drawn wherever the ground was under the level stopped at the
+/// cells' square edges. The edges between kinds of rock did the same. Eight samples a cell, so an eighth of a shore's steps fall on a cell's edge by chance.
+#[test]
+fn shores_and_rocks_do_not_follow_the_grid() {
+    let mut s = settings();
+    s.atlas.tile_samples = 128;
+    let (_, e, h, w) = earth(&s);
+    let a = Atlas::from_worn(&s, &e, &seed(), &h, &w, vec![]);
+    let per = 128 * 4 / w.n as usize;
+    assert_eq!(per, 8);
+    let (mut on_edge, mut steps, mut lake) = (0, 0, 0);
+    let (mut rock_on_edge, mut rock_steps) = (0, 0);
+    let mut hanging = 0;
+    for key in (0..6).flat_map(|f| (0..16).map(move |k| TileKey::new(f, 2, k % 4, k / 4).unwrap()))
+    {
+        let t = a.build(key);
+        let n = t.samples as usize;
+        lake += t.lake_dm.iter().filter(|x| **x > 0).count();
+        // Across a step both ways, on land only: the sea's coast is the ground's own.
+        for (q, p) in (0..n * n).flat_map(|q| [(q, 1), (q, n)]) {
+            let along = if p == 1 { q % n } else { q / n };
+            if along + 1 == n || t.elevation_dm[q] <= 0 || t.elevation_dm[q + p] <= 0 {
+                continue;
+            }
+            let edge = usize::from((along + 1) % per == 0);
+            if t.material[q] != t.material[q + p] {
+                rock_steps += 1;
+                rock_on_edge += edge;
+            }
+            let wet = |k: usize| t.lake_dm.get(k).is_some_and(|x| *x > 0);
+            if wet(q) != wet(q + p) {
+                steps += 1;
+                on_edge += edge;
+                // Nothing holds water over lower ground beside it. Samples here are some 20 km
+                // apart, over which a lake's outer shallows come down by about 55 m.
+                let (w, dry) = if wet(q) { (q, q + p) } else { (q + p, q) };
+                let level_m = f64::from(t.elevation_dm[w]) / 10.0 + f64::from(t.lake_dm[w]) / 10.0;
+                hanging += usize::from(level_m - f64::from(t.elevation_dm[dry]) / 10.0 > 100.0);
+            }
+        }
+    }
+    assert!(lake > 1000 && steps > 1000, "{lake} samples, {steps} steps");
+    let share = on_edge as f64 / steps as f64;
+    println!("lake samples {lake}, shore steps {steps}, on a cell's edge {share:.3}");
+    assert!(share < 0.2, "{share:.3} of the shore lies on the grid");
+    let share = hanging as f64 / steps as f64;
+    println!("water 100 m and more over the dry side: {share:.3}");
+    assert!(
+        share < 0.05,
+        "{share:.3} of the shores hold water over lower ground"
+    );
+    let share = rock_on_edge as f64 / rock_steps as f64;
+    println!("rock steps {rock_steps}, on a cell's edge {share:.3}");
+    assert!(
+        rock_steps > 1000 && share < 0.2,
+        "{share:.3} of the rocks' edges lie on the grid"
+    );
+}
+
 /// PQ17: a lake fills its basin to its spill level on the fine ground, so
 /// inland water lies only below a lake's level (its own cell's or a
 /// neighbour's) and a lake cell's ground above the level stays dry: the
@@ -238,8 +298,14 @@ fn lakes_fill_their_basins_to_their_level() {
     let (_, e, h, w) = earth(&s);
     let a = Atlas::from_worn(&s, &e, &seed(), &h, &w, vec![]);
     let grid = grid_for(&h);
+    // L7i: a lake reaches at most into the cells round its own, corners too.
     let level_at = |c: usize| {
-        grid.neighbours(c)
+        let round = grid.neighbours(c);
+        round
+            .iter()
+            .flat_map(|&n| grid.neighbours(n))
+            .chain(round)
+            .collect::<Vec<_>>()
             .iter()
             .chain(std::iter::once(&c))
             .filter(|&&n| w.lake[n])

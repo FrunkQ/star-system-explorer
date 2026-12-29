@@ -146,6 +146,13 @@ fn tile_hashes_stream_as_tuples() {
         .unwrap()
         .hex()
     };
+    // L7i: a tile with lakes hashes how deep they stand with the rest.
+    let old = |t: &crate::atlas::Tile| match old(t) {
+        h if t.lake_dm.is_empty() => h,
+        h => sse_core::ContentHash::of(&(h.as_bytes(), &t.lake_dm))
+            .unwrap()
+            .hex(),
+    };
     let (_, _, moon) = moon(&s);
     let (_, _, _, worn) = earth(&s);
     let (_, layered) = earth_layered(&s, |_| {});

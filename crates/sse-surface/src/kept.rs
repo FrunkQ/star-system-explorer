@@ -450,6 +450,7 @@ impl Weigh for Tile {
             + self.plume_s.len()
             + self.plume_so2.len()
             + v(self.top_rgb.len(), 2)
+            + v(self.lake_dm.len(), 4)
             + self.pending.iter().map(String::len).sum::<usize>()
             + self.hash.len()
     }

@@ -195,6 +195,11 @@ pub struct Tile {
     /// `albedo` is its 550 nm value. Empty where no sample has one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub top_rgb: Vec<u16>,
+    /// L7i: how deep a lake stands over the ground, decimetres, so its
+    /// surface lies at `elevation_dm` + this. 0 off the lakes and in the sea
+    /// (whose surface is the datum). Empty where no lake lies.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lake_dm: Vec<u32>,
     /// Layers a later stage fills.
     pub pending: Vec<String>,
     pub hash: String,
@@ -327,6 +332,7 @@ struct TileGround {
     cover: Vec<u8>,
     age: Vec<u32>,
     flow: Vec<u8>,
+    lake_dm: Vec<u32>,
 }
 
 /// GA2: tile features by tile key (see `Atlas::feature_cache`).
@@ -386,12 +392,39 @@ struct PlateSurface {
     net: Option<rivers::RiverNet>,
     /// RV1: the valleys its rivers stand in (None unworn, or never wet).
     valleys: Option<std::sync::Arc<valleys::Valleys>>,
-    /// PQ17: per cell, the level of the lake in it or beside it (the
-    /// highest of its own and its four neighbours' lakes), metres from the
-    /// datum; empty unworn or without lakes. Water lies where the ground is
-    /// below it, so a shore follows the ground's contour, not the cell.
-    lake_level: Vec<Option<f64>>,
+    /// PQ17, L7i: the lakes the wear left (None unworn or without lakes).
+    lakes: Option<Lakes>,
+    /// L7i: per cell, whether the kind of rock differs in it or anywhere in
+    /// the cells round it ([`Self::rock_kind`]).
+    rock_edge: Vec<bool>,
 }
+
+/// PQ17, L7i: the lakes of a worn world by plate cell. Water lies where the
+/// ground is below a lake's level ([`PlateSurface::lake_over`]), so a shore
+/// follows the ground, not the cell.
+#[derive(Clone)]
+struct Lakes {
+    /// Per cell: the level of the lake in it, metres from the datum, and how
+    /// deep it stands over the cell's ground. The wear lets water out of a
+    /// cell by its four sides; the ground between cells also has a way out at
+    /// a corner, and a lake stands no higher than that ([`corner_pass`]).
+    own: Vec<Option<(f64, f64)>>,
+    /// Per cell: a lake in it or in any of the cells round it.
+    near: Vec<bool>,
+    /// How tall the detail octaves stand together, m.
+    relief_m: f64,
+}
+
+/// Cells whose water stands within this of each other, m, hold one lake (the
+/// wear tips a lake's level by a centimetre a cell towards its outlet).
+const ONE_LAKE_M: f64 = 1.0;
+
+/// How many sizes of wander an edge between two kinds of rock has, from a
+/// cell across down by halves.
+const ROCK_EDGE_OCTAVES: u32 = 4;
+
+/// How far an edge between two kinds of rock wanders, as a share of a cell.
+const ROCK_EDGE_WANDER: f64 = 0.9;
 
 impl std::fmt::Debug for PlateSurface {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -406,6 +439,77 @@ impl PlateSurface {
     /// mostly do; each corner is a pure function of the face and the square,
     /// so no answer changes).
     fn at_near(&self, d: [f64; 3], last: &mut PlateCorners) -> f64 {
+        let (corners, at) = self.corners_near(d, last);
+        between(corners.map(|c| self.heights[c]), at)
+    }
+
+    /// What decides a cell's kind of rock: thick sediment, continental crust.
+    fn rock_kind(&self, c: usize) -> (bool, bool) {
+        let laid = self.flow.as_ref().is_some_and(|f| f[c].2);
+        (laid, self.continental[c])
+    }
+
+    /// Find the cells at an edge between kinds of rock.
+    fn lay_rock_edges(&mut self) {
+        let differs = |c: usize| {
+            let k = self.rock_kind(c);
+            let round = self.grid.neighbours(c);
+            round.iter().any(|&n| {
+                // Twice round takes in the corners.
+                self.rock_kind(n) != k
+                    || self
+                        .grid
+                        .neighbours(n)
+                        .iter()
+                        .any(|&q| self.rock_kind(q) != k)
+            })
+        };
+        self.rock_edge = (0..self.continental.len()).map(differs).collect();
+    }
+
+    /// L7i: the kind of rock at a place in cell `pc`. Between cells of two
+    /// kinds, the kind with the larger share of the place wins, the shares
+    /// shaken by a noise fixed to the ground, so the edge wanders as real
+    /// contacts do and does not run along the cells' square sides.
+    // plumbing: the drawn line between two cells; which rock each cell holds is the plate history's and the wear's
+    fn rock_near(&self, d: [f64; 3], pc: usize, key: u64, last: &mut PlateCorners) -> (bool, bool) {
+        if !self.rock_edge.get(pc).copied().unwrap_or(false) {
+            return self.rock_kind(pc);
+        }
+        let (corners, at) = self.corners_near(d, last);
+        let kinds = corners.map(|c| self.rock_kind(c));
+        // One cell across, as an angle.
+        let cell = m::PI / 2.0 / self.grid.n as f64;
+        // The share of the place under the cells `of` picks.
+        let share =
+            |of: fn((bool, bool)) -> bool| between(kinds.map(|k| f64::from(u8::from(of(k)))), at);
+        let wins = |salt: u64, a: f64, b: f64| {
+            if a <= 0.0 || b <= 0.0 {
+                return a > 0.0;
+            }
+            let mut lead = 0.5 * (a - b) / (a + b);
+            let mut size = 1.0;
+            for o in 0..ROCK_EDGE_OCTAVES {
+                // What the sizes left could still add: the answer stands once it is past that.
+                if lead.abs() > ROCK_EDGE_WANDER * size {
+                    break;
+                }
+                size *= 0.5;
+                let p = d.map(|v| v / (2.0 * size * cell));
+                lead += ROCK_EDGE_WANDER * size * value_noise(key ^ salt, o, p);
+            }
+            lead > 0.0
+        };
+        // Laid sediment first; then the crust, between the cells it leaves bare.
+        let laid = wins(1, share(|k| k.0), share(|k| !k.0));
+        let crust = !laid && wins(2, share(|k| !k.0 && k.1), share(|k| !k.0 && !k.1));
+        (laid, crust)
+    }
+
+    /// The four corner cells of the grid square a direction falls in, and how
+    /// far across the square it lies each way.
+    // plumbing: a place on the plate grid, geometry
+    fn corners_near(&self, d: [f64; 3], last: &mut PlateCorners) -> (Corners, (f64, f64)) {
         let (f, u, v) = face_of(d);
         let n = self.grid.n as f64;
         let ci = (u + 1.0) * 0.5 * n - 0.5;
@@ -413,7 +517,7 @@ impl PlateSurface {
         let (i0, j0) = (m::floor(ci), m::floor(cj));
         let (fx, fy) = (ci - i0, cj - j0);
         let square = (f, i0.to_bits(), j0.to_bits());
-        let (a, b, c, e) = match last.0 {
+        let corners = match last.0 {
             Some((sq, corners)) if sq == square => corners,
             _ => {
                 let cell = |i: f64, j: f64| {
@@ -421,26 +525,99 @@ impl PlateSurface {
                     let vv = -1.0 + 2.0 * (j + 0.5) / n;
                     self.grid.cell_at(direction(f, uu, vv))
                 };
-                let corners = (
+                let corners = [
                     cell(i0, j0),
                     cell(i0 + 1.0, j0),
                     cell(i0, j0 + 1.0),
                     cell(i0 + 1.0, j0 + 1.0),
-                );
+                ];
                 last.0 = Some((square, corners));
                 corners
             }
         };
-        let h0 = self.heights[a] + (self.heights[b] - self.heights[a]) * fx;
-        let h1 = self.heights[c] + (self.heights[e] - self.heights[c]) * fx;
-        h0 + (h1 - h0) * fy
+        (corners, (fx, fy))
     }
+
+    /// PQ17, L7i: the level of the water over a place whose ground stands at
+    /// `h`, or None where it is dry: it lies where the ground is below its
+    /// lake's level, so the ground, not the grid, draws the shore. The wear
+    /// fills a basin with sediment up to its brim, so the dry cells round a
+    /// lake can stand at its very level and the fine relief dips under it all
+    /// the way across them. So past half way to a dry cell the water's level
+    /// comes down, by the relief's own height at that cell's middle, and the
+    /// lake ends in shallows and not in a wall.
+    // plumbing: reads the wear's lakes at a place between cells; their levels and depths are the wear's
+    fn lake_over(&self, d: [f64; 3], pc: usize, h: f64, last: &mut PlateCorners) -> Option<f64> {
+        let lakes = self.lakes.as_ref()?;
+        if !lakes.near[pc] {
+            return None;
+        }
+        let (corners, at) = self.corners_near(d, last);
+        let own = corners.map(|c| lakes.own[c]);
+        if own.iter().all(Option::is_none) {
+            return None;
+        }
+        let coarse = corners.map(|c| self.heights[c]);
+        let g = between(coarse, at);
+        let mut over: Option<f64> = None;
+        for (q, lake) in own.into_iter().enumerate() {
+            let Some((level, _)) = lake else { continue };
+            let same = own.map(|o| o.is_some_and(|(l, _)| (l - level).abs() < ONE_LAKE_M));
+            let dry = between(same.map(|x| f64::from(u8::from(!x))), at);
+            let mut stands = level - lakes.relief_m * (2.0 * dry - 1.0).max(0.0);
+            // Past the corner's pass the ground falls away to the cell across
+            // it, another basin: the water goes down with it, faster.
+            let across = 3 - q;
+            if !same[across] && coarse[across] < level && past_pass(coarse, q, at) {
+                stands -= 2.0 * (level - g).max(0.0);
+            }
+            // On ground over the level only the relief's own hollows hold
+            // water, not a river's valley.
+            let held = g < level || h > level - lakes.relief_m;
+            if held && h < stands && over.is_none_or(|x| x < stands) {
+                over = Some(stands);
+            }
+        }
+        over
+    }
+}
+
+/// A value between four corners, `at` the way across each side.
+// plumbing: bilinear interpolation
+fn between(c: [f64; 4], at: (f64, f64)) -> f64 {
+    let h0 = c[0] + (c[1] - c[0]) * at.0;
+    let h1 = c[2] + (c[3] - c[2]) * at.0;
+    h0 + (h1 - h0) * at.1
+}
+
+/// The height of the pass between two opposite corners of a square whose other
+/// two stand higher: where the ground between them has its saddle.
+// plumbing: the saddle of a bilinear surface, geometry
+fn corner_pass(from: f64, sides: [f64; 2], to: f64) -> f64 {
+    let bend = sides[0] + sides[1] - from - to;
+    if bend <= 0.0 {
+        return from.max(to);
+    }
+    (sides[0] * sides[1] - from * to) / bend
+}
+
+/// Does a place `at` in a square lie past its saddle, on the side of the
+/// corner opposite `q`?
+// plumbing: the saddle of a bilinear surface, geometry
+fn past_pass(h: [f64; 4], q: usize, at: (f64, f64)) -> bool {
+    let bend = h[0] + h[3] - h[1] - h[2];
+    if bend == 0.0 {
+        return false;
+    }
+    let (x, y) = ((h[0] - h[2]) / bend, (h[0] - h[1]) / bend);
+    let past = |v: f64, s: f64, far: bool| if far { v < s } else { v > s };
+    past(at.0, x, q & 1 == 1) && past(at.1, y, q & 2 == 2)
 }
 
 /// A plate-grid square: its face and the bits of its first row and column.
 type Square = (u8, u64, u64);
 /// A square's four corner cells.
-type Corners = (usize, usize, usize, usize);
+type Corners = [usize; 4];
 
 /// GA2: the last grid square a plate height was read in, and its corners.
 #[derive(Default)]
@@ -925,16 +1102,27 @@ impl Atlas {
             flow: None,
             net: None,
             valleys: None,
-            lake_level: vec![],
+            lakes: None,
+            rock_edge: vec![],
         });
+        if let Some(ps) = &mut a.plates {
+            ps.lay_rock_edges();
+        }
         a
     }
 
-    /// The level of the lake that covers low ground at a place, m, where one
-    /// may (PQ17): ground under it is that lake's bed.
-    pub fn lake_level_at(&self, d: [f64; 3]) -> Option<f64> {
+    /// The level of the lake over a place whose ground stands `h` metres from
+    /// the datum, or None where no lake covers it (PQ17).
+    pub fn lake_over(&self, d: [f64; 3], h: f64) -> Option<f64> {
         let ps = self.plates.as_ref()?;
-        ps.lake_level.get(ps.grid.cell_at(d)).copied().flatten()
+        ps.lake_over(d, ps.grid.cell_at(d), h, &mut PlateCorners::default())
+    }
+
+    /// How tall the detail octaves stand together, m: the root of their
+    /// squares' sum, as waves of unrelated phase add.
+    // plumbing: sums the relief the octaves already carry
+    fn fine_relief_m(&self) -> f64 {
+        m::sqrt(self.octaves.iter().map(|x| x.1 * x.1).sum::<f64>())
     }
 
     /// The surveyed atlas after wearing down (S3): heights from the worn cell
@@ -958,6 +1146,7 @@ impl Atlas {
         let cell = 4.0 * m::PI * env.reference_radius_m * env.reference_radius_m / nc as f64;
         let grid = crate::plates::grid_for(history);
         let net = rivers::RiverNet::from_wear(worn, s.wear.river_area_cells * cell);
+        let relief_m = a.fine_relief_m();
         a.plates = Some(PlateSurface {
             grid,
             heights: worn.heights.clone(),
@@ -998,9 +1187,13 @@ impl Atlas {
                     })
                     .collect(),
             ),
-            lake_level: lake_levels(&crate::plates::grid_for(history), worn, net.as_ref()),
+            lakes: Lakes::of(&crate::plates::grid_for(history), worn, relief_m),
+            rock_edge: vec![],
             net,
         });
+        if let Some(ps) = &mut a.plates {
+            ps.lay_rock_edges();
+        }
         a.cut_valleys(&s.valleys, worn, moved, cell);
         a
     }
@@ -2374,36 +2567,33 @@ impl Atlas {
         liquid: bool,
         feats: &TileFeatures,
         regions: impl Iterator<Item = &'l crate::regimes::Landform>,
+        corners: &mut PlateCorners,
     ) -> GroundBase {
         let style = self.model.style.as_str();
         let rk = self.radius_m / 1000.0;
         let plate_cell = self.plates.as_ref().map(|ps| (ps, ps.grid.cell_at(d)));
+        let lake = plate_cell
+            .filter(|_| !liquid)
+            .and_then(|(ps, pc)| ps.lake_over(d, pc, h, corners));
         let (mut mat, mut cov) = match (style, plate_cell) {
             (_, Some((ps, pc))) => (
-                match (ps.land_material, &ps.flow) {
+                // L7i: the rock of the cell its wandering edge gives the place to.
+                match (
+                    ps.land_material,
+                    ps.rock_near(d, pc, self.detail_key, corners),
+                ) {
                     // Debris laid down: ice on an ice world,
                     // regolith where no air or water sorted it.
-                    (_, Some(f)) if f[pc].2 && self.ice_ground => 3u8,
-                    (_, Some(f)) if f[pc].2 && self.airless => 2u8,
-                    (_, Some(f)) if f[pc].2 => 4u8,
+                    (_, (true, _)) if self.ice_ground => 3u8,
+                    (_, (true, _)) if self.airless => 2u8,
+                    (_, (true, _)) => 4u8,
                     (Some(mat), _) if !liquid => mat,
-                    _ if ps.continental[pc] => 1u8,
+                    (_, (_, true)) => 1u8,
                     _ => 0,
                 },
                 // PQ17: a lake fills its basin to its level on this fine
                 // ground, not its whole coarse cell.
-                if liquid
-                    || ps
-                        .lake_level
-                        .get(pc)
-                        .copied()
-                        .flatten()
-                        .is_some_and(|l| h < l)
-                {
-                    1u8
-                } else {
-                    0
-                },
+                u8::from(liquid || lake.is_some()),
             ),
             _ => match style {
                 "plates" if liquid => (0u8, 1u8),
@@ -2498,6 +2688,8 @@ impl Atlas {
             cover: cov,
             age_myr: a,
             flow,
+            // A real world's own map says where its low ground is (above), and a landform can lie over a lake.
+            lake_m: lake.filter(|_| cov == 1).map_or(0.0, |l| l - h),
         }
     }
 
@@ -2615,6 +2807,8 @@ impl Atlas {
         let mut albedo = Vec::with_capacity(cnt);
         let mut height = Vec::with_capacity(cnt);
         let mut flow: Vec<u8> = vec![];
+        let mut lake_dm: Vec<u32> = Vec::with_capacity(cnt);
+        let mut corners = PlateCorners::default();
         let dist = |a: [f64; 3], b: [f64; 3]| {
             let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
             m::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * self.radius_m
@@ -2648,6 +2842,7 @@ impl Atlas {
                         .at(i + 1, j + 1)
                         .iter()
                         .map(|&k| &lands.regions[k as usize]),
+                    &mut corners,
                 );
                 // L5: an active vent's patera floor is lava erupted now.
                 if let Some(v) = floors {
@@ -2664,6 +2859,7 @@ impl Atlas {
                 }
                 material.push(g.material);
                 cover.push(g.cover);
+                lake_dm.push(m::round(g.lake_m * 10.0) as u32);
                 age.push(m::round(g.age_myr) as u32);
                 if let Some(f) = g.flow {
                     flow.push(f);
@@ -2713,6 +2909,11 @@ impl Atlas {
             cover,
             age,
             flow,
+            lake_dm: if lake_dm.iter().any(|x| *x > 0) {
+                lake_dm
+            } else {
+                vec![]
+            },
         }
     }
 
@@ -3127,6 +3328,18 @@ impl Atlas {
                 .expect("hash")
                 .hex()
         };
+        // L7i: and one with lakes, how deep they stand.
+        let lake_dm = g.lake_dm.clone();
+        let hash = if lake_dm.is_empty() {
+            hash
+        } else {
+            use sse_core::cbor::stream::{array_head, int_array};
+            let mut b = Vec::with_capacity(cnt * 5);
+            array_head(&mut b, 2);
+            int_array(&mut b, hash.as_bytes());
+            int_array(&mut b, &lake_dm);
+            ContentHash::of_bytes(&b).hex()
+        };
         let mut pending: Vec<String> = vec![
             "flow and channels (S3)".into(),
             if self.impacts.is_some() {
@@ -3171,6 +3384,7 @@ impl Atlas {
             plume_s,
             plume_so2,
             top_rgb,
+            lake_dm,
             hash,
         }
     }
@@ -3184,6 +3398,8 @@ pub(crate) struct GroundBase {
     /// Before rounding, Myr.
     pub age_myr: f64,
     pub flow: Option<u8>,
+    /// L7i: how deep a lake stands over the ground here, m (0: none).
+    pub lake_m: f64,
 }
 
 #[derive(Default)]
@@ -3401,32 +3617,78 @@ impl TileFeatures {
     }
 }
 
-/// PQ17: each plate cell's lake level, from the wear: a lake cell's own
-/// filled level, or beside a lake the highest of its neighbours' (the water
-/// may stand over low ground just across a cell edge); None elsewhere. A
-/// river's cell takes only the lake its own river runs into (RV1): the
-/// valley of a river leaving a lake, or passing one, lies below its water.
-fn lake_levels(
-    grid: &crate::plates::Grid,
-    worn: &crate::wear::Wear,
-    net: Option<&rivers::RiverNet>,
-) -> Vec<Option<f64>> {
-    let nc = worn.lake.len();
-    if worn.level_m.len() != nc || !worn.lake.iter().any(|x| *x) {
-        return vec![];
-    }
-    (0..nc)
-        .map(|c| {
-            let own = worn.lake[c].then_some(worn.level_m[c]);
-            let river = net.filter(|n| n.bed(c)).map(|n| n.receiver(c));
-            grid.neighbours(c)
-                .iter()
-                .filter(|&&n| worn.lake[n] && river.is_none_or(|to| to == n))
-                .map(|&n| worn.level_m[n])
-                .chain(own)
-                .fold(None, |a: Option<f64>, x| Some(a.map_or(x, |y| y.max(x))))
+impl Lakes {
+    /// The wear's lakes, or None where it left none.
+    // plumbing: reads the wear's lakes and the river net by cell
+    fn of(grid: &crate::plates::Grid, worn: &crate::wear::Wear, relief_m: f64) -> Option<Self> {
+        let nc = worn.lake.len();
+        if worn.level_m.len() != nc || !worn.lake.iter().any(|x| *x) {
+            return None;
+        }
+        let round = |has: &[bool]| -> Vec<bool> {
+            (0..nc)
+                .map(|c| has[c] || grid.neighbours(c).iter().any(|&n| has[n]))
+                .collect()
+        };
+        let levels = lake_levels(grid, worn);
+        Some(Lakes {
+            own: (0..nc)
+                .map(|c| levels[c].map(|l| (l, l - worn.heights[c])))
+                .collect(),
+            // Twice round takes in the corners.
+            near: round(&round(&worn.lake)),
+            relief_m,
         })
-        .collect()
+    }
+}
+
+/// Per cell, the level of the lake in it: the wear's, or the lowest pass at a
+/// corner of any of the lake's cells where that is lower. A cell whose ground
+/// stands above it is dry land.
+// plumbing: reads the wear's filled levels on the ground between its cells
+fn lake_levels(grid: &crate::plates::Grid, worn: &crate::wear::Wear) -> Vec<Option<f64>> {
+    let nc = worn.lake.len();
+    let (h, level) = (&worn.heights, &worn.level_m);
+    let one = |a: usize, b: usize| worn.lake[b] && (level[a] - level[b]).abs() < ONE_LAKE_M;
+    let mut out: Vec<Option<f64>> = vec![None; nc];
+    let mut seen = vec![false; nc];
+    for first in 0..nc {
+        if seen[first] || !worn.lake[first] {
+            continue;
+        }
+        seen[first] = true;
+        let mut cells = vec![first];
+        let mut pass = f64::INFINITY;
+        let mut k = 0;
+        while k < cells.len() {
+            let c = cells[k];
+            k += 1;
+            let sides = grid.neighbours(c);
+            for &n in &sides {
+                if one(c, n) && !seen[n] {
+                    seen[n] = true;
+                    cells.push(n);
+                }
+            }
+            for (i, &a) in sides.iter().enumerate() {
+                for &b in &sides[i + 1..] {
+                    for q in grid.neighbours(a) {
+                        if q == c || !grid.neighbours(b).contains(&q) || one(c, q) {
+                            continue;
+                        }
+                        // Water across the pass holds this lake up to its own level.
+                        let there = if worn.lake[q] { level[q] } else { h[q] };
+                        pass = pass.min(corner_pass(h[c], [h[a], h[b]], h[q]).max(there));
+                    }
+                }
+            }
+        }
+        for c in cells {
+            let l = level[c].min(pass);
+            out[c] = (l > h[c]).then_some(l);
+        }
+    }
+    out
 }
 
 /// Steps of the mean-age sum over a world's life.
