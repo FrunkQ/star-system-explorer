@@ -1,0 +1,35 @@
+# HC12: nothing on a craft hangs loose, and nothing covers a window (29 Dec 2026)
+
+Thread "Make Apollo and historic craft look real". 4K stills on the RTX 4070 showed a piece of skin over the lunar module's side
+window, and leg struts on the For All Mankind moon lander (LSAM) that stopped short of its hull. Both were kinds of fault, not single
+ones, so every craft was measured for them.
+
+## Causes and fixes
+
+- **A window under the skin.** A flat side of a hull between two sections of other proportions is slightly twisted. Drawn as two
+  triangles, its middle bulged 2 cm in front of the glass. `part-form.ts` (`twisted`) now draws such a side in strips when something
+  stands on it. Hoops round a many-sided hull bend at its corners; before, they cut through the skin between them. Small single
+  rings and dishes have enough sides to look round.
+- **Pieces hanging in space.** A part's radius is what it takes up, and its drawn hull is often narrower. Whatever was laid out to the
+  radius stopped short. Handrails have posts (`handrail` in `form_kit.py`), solar wings start inside the hull, and `leg` in
+  `forms_fam.py` is told how wide the hull is drawn where its struts end.
+- **Lunar module:** the legs reach their pads, four stray rods are gone, the aerials stand on the roof and the ascent engine has a mount.
+- **LSAM:** a tunnel from the airlock to the cabin, arms for the cargo frames, thrusters that open outwards, each window on one flat side.
+- **Apollo's four-dish aerial** was drawn back to front, its arm pointing into space. It hangs from the stern now, dishes looking aft.
+- Also Vostok's gas bottles, Hubble's door (hinged on the tube), Orion's engine, the lunar rover's fenders and the landing shuttle's windows.
+
+Looks only: no mass, thrust, volume or size changed. Packs: spaceflight-parts 0.1.5, for-all-mankind-parts 0.1.3.
+
+## Checks
+
+`packages/renderer/test/craft-joined.test.ts`, both seen to fail on the models as they were:
+
+- every named craft, drawn whole, is one piece (cells of 3 cm or 1/200 of its reach). Six known exceptions are listed in the test.
+- from outside each window on a many-sided hull, the glass is met before the hull.
+
+The plain stand-ins for small satellites (`craft-d...`) and the bases are not in the first check.
+
+## Owed
+
+- The same stills on the PC again, with one from the lunar module's ladder side.
+- The LK's landing frame and BOR-4's fin, which have no shape of their own yet.
