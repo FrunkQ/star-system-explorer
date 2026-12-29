@@ -348,18 +348,25 @@ const SHOTS = {
     await drive(page, "starter", { id: "varrow" });
     await nav.desk(page, "Edit");
     // The camera's own hint lies across the foot of her card, over the figure this shot is about.
-    await page.addStyleTag({ content: "[data-camera-hint]{visibility:hidden!important}" });
+    // The browser's ring round the picture in use shows as two thin upright lines.
+    await page.addStyleTag({ content: "[data-camera-hint]{visibility:hidden!important} canvas,.s3d,.s3d *{outline:none!important}" });
     await ixora();
     const warm = (await field.innerText()).replace(/\s+/g, " ");
     const cam = await rig(page, dir);
-    await cam.hold(3);
+    await cam.hold(2.6);
     const block = page.locator("section[aria-label^='Block ']");
+    // Her own figure, how it was worked out with her own numbers, and the law behind it: all one press apart.
+    const why = page.getByRole("region", { name: /^Why surface/i });
+    await cam.press(field.locator("button", { hasText: "why?" }), 0.6);
     await cam.cut(async () => {
-      await nav.go(page, "physics");
-      await page.locator("#flow-pick").selectOption("sse.base.planet-climate");
+      await why.locator(".flowlink").waitFor({ timeout: 30000 });
+      await why.evaluate((e) => e.scrollIntoView({ block: "center" }));
       await still(page);
-      await page.getByText("grey surface temperature", { exact: true }).first().click();
-      await page.getByRole("button", { name: "Change this block" }).click();
+      console.log("her steps:", (await why.innerText()).replace(/\s+/g, " ").slice(0, 400));
+    });
+    await cam.hold(2.6);
+    await cam.press(why.getByRole("button", { name: "Change this", exact: true }), 0.6);
+    await cam.cut(async () => {
       await block.getByRole("heading", { level: 2 }).waitFor({ timeout: 30000 });
       await block.locator(".src").first().waitFor();
       await still(page);
