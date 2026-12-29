@@ -1,8 +1,11 @@
 // The show-off film's shots of the interface at work (trailer, 27 Dec 2026): each is one take in one page, stepped
 // picture by picture so it is smooth whatever the machine's speed. No words are put on; the app's own stay.
 // Usage (after scripts/build-shell.sh): node scripts/trailer/middle.mjs --out <dir> [--only own-system,shipyard,law,undock]
-//   [--fps 60] [--scale 2.4] [--gpu]
+//   [--fps 60] [--scale 2.4] [--quality full] [--gpu]
 // The window is 1600 by 900, so --scale 2.4 films at 3840 by 2160 and --scale 1 is a quick look.
+// The 3D itself is drawn at 2 pixels a point at most: a shot of a view alone (FINE) has a 1920 by 1080 window, so it is
+// drawn at every pixel of the film. With --gpu the quality is held at Full, or a view in motion is drawn at one pixel a
+// point and enlarged; the report's `drawn` says how large the 3D was in how many pictures.
 // Writes <shot>.mp4 (H.264, nearly lossless) and <shot>.json (frames, page errors, what was pressed and when).
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -11,10 +14,13 @@ import { parseArgs } from "node:util";
 import { chromium, collectErrors, drive, serve, startAt } from "../../tests/ui/harness.mjs";
 import * as nav from "../../tests/ui/nav.mjs";
 
-const { values: v } = parseArgs({ options: { out: { type: "string" }, only: { type: "string", default: "" }, fps: { type: "string", default: "60" }, scale: { type: "string", default: "2.4" }, gpu: { type: "boolean", default: false } } });
+const { values: v } = parseArgs({ options: { out: { type: "string" }, only: { type: "string", default: "" }, fps: { type: "string", default: "60" }, scale: { type: "string", default: "2.4" }, quality: { type: "string", default: "" }, gpu: { type: "boolean", default: false } } });
 if (!v.out) throw new Error("--out <dir> is needed");
 const fps = Number(v.fps);
 const VIEW = { width: 1600, height: 900 };
+const FINE = { width: 1920, height: 1080 };
+/** The shots that are a view alone, with nothing of the interface to read. */
+const VIEW_ALONE = ["undock"];
 const ease = (x) => x * x * (3 - 2 * x);
 
 /** The film camera and the hand: every method that takes seconds films that long. */
@@ -22,6 +28,7 @@ async function rig(page, dir) {
   let n = 0;
   let at = { x: 1200, y: 960 };
   const marks = [];
+  const drawn = {};
   await page.addStyleTag({ content: `#film-hand{position:fixed;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:rgba(20,24,32,.22);border:2px solid #fff;box-shadow:0 0 0 1.5px rgba(20,24,32,.7);pointer-events:none;z-index:2147483647}
     #film-hand.down{background:rgba(180,64,30,.55)} *{cursor:none!important;caret-color:transparent!important}` });
   // In whichever dialog is on top, or a modal one would cover it.
@@ -38,6 +45,11 @@ async function rig(page, dir) {
     await hand(down);
     await page.evaluate((ms) => globalThis.ssePictureTime?.step(ms), 1000 / fps);
     await page.screenshot({ path: join(dir, `${String(n++).padStart(5, "0")}.jpg`), type: "jpeg", quality: 95, animations: "allow", timeout: 120000 });
+    const size = await page.evaluate(() => {
+      const c = [...document.querySelectorAll("canvas")].filter((e) => e.checkVisibility()).sort((a, b) => b.clientWidth - a.clientWidth)[0];
+      return c ? `${c.width}x${c.height}` : "none";
+    });
+    drawn[size] = (drawn[size] ?? 0) + 1;
   };
   const spot = async (to) => {
     if (typeof to?.boundingBox !== "function") return to;
@@ -54,6 +66,7 @@ async function rig(page, dir) {
   const cam = {
     mark: (what) => marks.push({ t: n / fps, what }),
     marks,
+    drawn,
     frames: () => n,
     async hold(s) {
       for (let i = 0; i < Math.round(s * fps); i++) await shoot();
@@ -413,8 +426,10 @@ try {
     const dir = join(v.out, `.${id}`);
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
-    const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: Number(v.scale) });
+    const context = await browser.newContext(VIEW_ALONE.includes(id) ? { viewport: FINE, deviceScaleFactor: (Number(v.scale) * VIEW.width) / FINE.width } : { viewport: VIEW, deviceScaleFactor: Number(v.scale) });
     const page = await context.newPage();
+    const quality = v.quality || (v.gpu ? "full" : "");
+    if (quality) await page.addInitScript((q) => localStorage.setItem("sse4.render.quality", q), quality);
     // The app's dark theme: the film is dark on both sides of these shots.
     await page.addInitScript(() => localStorage.setItem("sse4.theme", "night-chart"));
     const errors = collectErrors(page);
@@ -432,7 +447,7 @@ try {
       await page.screenshot({ path: join(v.out, `${id}-failed.png`) }).catch(() => {});
       process.exitCode = 1;
     }
-    const report = { id, ok: !failed, failed, frames: cam?.frames() ?? 0, fps, wall_s: Math.round((Date.now() - t0) / 1000), errors, marks: cam?.marks ?? [] };
+    const report = { id, ok: !failed, failed, frames: cam?.frames() ?? 0, fps, wall_s: Math.round((Date.now() - t0) / 1000), quality: quality || "auto", drawn: cam?.drawn ?? {}, errors, marks: cam?.marks ?? [] };
     writeFileSync(join(v.out, `${id}.json`), JSON.stringify(report, null, 1));
     console.log(id, failed ?? "ok", report.frames, "pictures,", report.wall_s, "s", errors.length ? errors : "");
     await context.close();
