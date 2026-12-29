@@ -11,7 +11,8 @@ import { attribute, clamp, dot, float, fwidth, length, max, normalize, normalVie
 import type { Vec3 } from "./frames.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { ringLight, ringLook, RING_LOOK_SCALE, type RingLookData } from "./rings.ts";
-import { cardTime } from "./card-time.ts";
+import { cardClock } from "./card-time.ts";
+import { EDGE_LOOKS } from "./stage/sharp.ts";
 import { startFinish, type Finish } from "./finish.ts";
 import { makeLightClouds, type LightCloud } from "./gpu-light-cloud.ts";
 import { openDevice } from "./stage/device.ts";
@@ -230,9 +231,6 @@ import { LONG_CLIP } from "./stars-behind.ts";
 export { LONG_CLIP };
 import { buildsOf, type Builds } from "./stage/builds.ts";
 
-/** Looks at each pixel's edges while a craft is in the picture (finish.ts `samples`): what every card offers. */
-const CRAFT_SAMPLES = 4;
-
 /** Wireframe in the shared Gpu: the look, the ink for what has no colour of its own, Flat lit's light. */
 export interface WireDraw {
   look: WireLook;
@@ -282,27 +280,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   const device = await openDevice(canvas, { alpha: !!opts.alpha, timing: !!opts.timing });
   if (!device) return null;
   const { renderer, backend } = device;
-  // Frame timing: each frame's timestamp queries are read back after it (a frame late), so the pool never fills.
-  const timed = !!opts.timing && !!(renderer.backend as { trackTimestamp?: boolean }).trackTimestamp;
-  let gpuMs: number | null = null;
-  let resolving = false;
-  let unread = 0;
-  const resolveTiming = () => {
-    if (!timed) return;
-    unread++;
-    if (resolving) return;
-    resolving = true;
-    // The frames since the last read-back are read together: their mean is the frame's time.
-    const n = unread;
-    unread = 0;
-    renderer
-      .resolveTimestampsAsync("render")
-      .then((d) => {
-        gpuMs = cardTime(renderer, d, n) ?? gpuMs;
-      })
-      .catch(() => undefined)
-      .finally(() => (resolving = false));
-  };
+  // Frame timing (card-time.ts): only where the view asked for it.
+  const card = cardClock(renderer);
   const builds = buildsOf(renderer);
   // A world whose shaders are still being built: a plain ball of its colour in the scene's own light.
   const plains = new Map<string, MeshLambertMaterial>();
@@ -842,7 +821,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   return {
     backend,
     get gpuMs() {
-      return gpuMs;
+      return card.ms;
     },
     builds,
     draw(o, late) {
@@ -1244,7 +1223,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         return put ? ("again" as const) : ("show" as const);
       };
       if (o.finish && !o.wire) {
-        const shown = (finish ??= startFinish(renderer)).render(scene, cam, { ...(late ? { late: standIn } : {}), ...(o.clear ? { clear: true } : {}), exposure: o.finish.exposure ?? 1, stretch: o.finish.stretch, ...(o.finish.soft ? { soft: o.finish.soft } : {}), ...(o.finish.mapped ? { mapped: true } : {}), pixel_deg: o.ortho ? 0 : (o.fovY * 180) / Math.PI / Math.max(1, o.height), glare: !o.ortho && o.finish.glare !== false, rungs: o.finish.rungs, glare_scale: o.finish.glare_scale, render_scale: o.finish.render_scale, samples: crafts && !o.finish.plain_edges ? CRAFT_SAMPLES : 1, accumulate: o.finish.accumulate });
+        const shown = (finish ??= startFinish(renderer)).render(scene, cam, { ...(late ? { late: standIn } : {}), ...(o.clear ? { clear: true } : {}), exposure: o.finish.exposure ?? 1, stretch: o.finish.stretch, ...(o.finish.soft ? { soft: o.finish.soft } : {}), ...(o.finish.mapped ? { mapped: true } : {}), pixel_deg: o.ortho ? 0 : (o.fovY * 180) / Math.PI / Math.max(1, o.height), glare: !o.ortho && o.finish.glare !== false, rungs: o.finish.rungs, glare_scale: o.finish.glare_scale, render_scale: o.finish.render_scale, samples: crafts && !o.finish.plain_edges ? EDGE_LOOKS : 1, accumulate: o.finish.accumulate });
         if (!shown) came = "held";
         // A canvas with nothing on it yet has no last picture to keep: plain balls stand there until the finish is built.
         if (!shown && !pictured && late === "stand-in" && worlds.size) {
@@ -1261,7 +1240,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         }
       } else renderer.render(scene, cam);
       if (came !== "held") pictured = true;
-      resolveTiming();
+      card.drawn();
       // Lines, dots and Vector's spots are built each frame: let their geometry go (the shapes the module keeps stay).
       scene.traverse((x) => (x instanceof Line || x instanceof Points || ((x instanceof Sprite || x instanceof Mesh) && (x.userData.wireSpots || x.userData.dots))) && x !== starPoints && !x.userData[WIRE_KEEP] && !x.userData.lightCloud && x.geometry.dispose());
       worlds.clear();

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { LIBRARY } from "../src/passes.ts";
 import type { RecipeDoc } from "../src/recipe.ts";
 import { HeatWatch, type Capabilities, type ProbeResult, type QualityChoice } from "../src/probe.ts";
-import { MOST_PIXELS, ratioSteps, restRatio, sharpest } from "../src/stage/sharp.ts";
+import { EDGE_LOOKS, MOST_PIXELS, ratioSteps, restRatio, sharpest } from "../src/stage/sharp.ts";
 import { TrueRun, type TrueDevice } from "../src/true-run.ts";
 import type { Tier } from "../../ui-contract/src/index.ts";
 
@@ -238,4 +238,17 @@ test("a device whose frames at rest turn out slow rests as it moves from then on
   rest(5);
   r.moved(t);
   assert.equal(r.ratio(true), 2);
+});
+
+test("thin built parts have their edges smoothed on a quick device, until slow frames take that; never on a slow one", async () => {
+  const { r } = await run(0.1);
+  assert.equal(r.settings().samples, 1, "nothing thin in the picture");
+  r.smooths = true;
+  assert.equal(r.settings().samples, EDGE_LOOKS);
+  assert.equal(r.settings(true).samples, EDGE_LOOKS, "at rest too: another number would build every shader again");
+  frames(r, 90, 200);
+  assert.equal(r.settings().samples, 1);
+  const { r: slow } = await run(null);
+  slow.smooths = true;
+  assert.equal(slow.settings().samples, 1);
 });

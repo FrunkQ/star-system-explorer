@@ -11,7 +11,7 @@ import { displayRefresh, judgedBudget, type DisplayRefresh } from "./display-ref
 import { badge, Governor, sureOf, type Badge } from "./governor.ts";
 import { DEFAULT_BUDGET_MS, estimateMs, maxLevel, plan, type PassSpec, type Plan, type RecipeDoc } from "./recipe.ts";
 import { place, tierWords, type Capabilities, type Placement, type ProbeResult, type QualityChoice } from "./probe.ts";
-import { ratioSteps, restRatio } from "./stage/sharp.ts";
+import { EDGE_LOOKS, ratioSteps, restRatio } from "./stage/sharp.ts";
 import { REST_FRAMES, RestClock, SLOW_REST_MS, type RestState } from "./still.ts";
 import * as dev from "./device.ts";
 
@@ -22,6 +22,9 @@ export interface TrueSettings {
   render_scale: number;
   /** The plan's passes' parameters by use id (e.g. `finish.glare_rungs`, `bodies.sphere_detail`). */
   params: Record<string, Record<string, unknown>>;
+  /** Looks taken at each pixel's edges (finish.ts `samples`): more than one where the picture has thin built parts
+   * (`TrueRun.smooths`), on a device placed at Full or above, until slow frames take them. */
+  samples: number;
 }
 
 export interface TrueStatus {
@@ -310,7 +313,7 @@ export class TrueRun {
     const p = full && this.#o.recipe.tiers.includes("still") ? plan(this.#o.recipe, this.#o.library, "still", 0) : this.#plan;
     const params: TrueSettings["params"] = {};
     for (const x of p.passes) params[x.id.replace(/-(still|basic|high|ultra)$/, "")] = x.params;
-    return { tier: p.tier, render_scale: full ? 1 : p.render_scale, params };
+    return { tier: p.tier, render_scale: full ? 1 : p.render_scale, params, samples: this.smooths && !this.#plainEdges && sureOf(this.#tier) ? EDGE_LOOKS : 1 };
   }
 
   /**

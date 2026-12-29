@@ -21,6 +21,7 @@ import type { RecipeDoc } from "../recipe.ts";
 import { MOST_PX, ratioSteps, restRatio, sharpest } from "./sharp.ts";
 import { REST_AFTER_MS, REST_FRAMES, RestClock, RestLayer, type RestState } from "../still.ts";
 import { FrameTimes } from "../governor.ts";
+import { cardClock, type CardClock } from "../card-time.ts";
 import { TrueRun, type TrueSettings, type TrueStatus } from "../true-run.ts";
 import { quality as qualityChoice } from "../device.ts";
 import { LIBRARY } from "../passes.ts";
@@ -126,6 +127,9 @@ export interface StageOptions {
    * arrives through `setLayer`, and `drawLayer` draws each frame on the renderer the stage has sized.
    */
   layer?: Omit<DeviceAsk, "alpha" | "timing">;
+  /** A layer stage: its picture has thin built parts (a tower's struts, a mast), so its edges are smoothed where the
+   * device can (`quality.samples`). Asked before each frame; best kept the same, as a change builds its shaders again. */
+  smooths?(): boolean;
   /** A layer stage's frame: draw on the renderer (already sized to `f`); `rest` set while sharpening. False: nothing
    * drawn; "part" and "held" as `Gpu.draw`'s: the frame waits on shaders, and is asked for again as they are ready. */
   drawLayer?(f: StageFrame, rest: RestStep | null): boolean | "part" | "held";
@@ -238,6 +242,9 @@ export function createStage(o: StageOptions): Stage {
   // A layer stage's renderer and its scene (step D).
   const layered = !o.frame;
   let device: Device | null = null;
+  let layerClock: CardClock | null = null;
+  /** The card's own time for the last frames, where the view asked for timing and the device can say. */
+  const cardMs = () => gpu?.gpuMs ?? layerClock?.ms ?? null;
   let scene: { dispose(): void } | null = null;
   let sceneGen = 0;
   let drawnW = 0;
@@ -337,7 +344,7 @@ export function createStage(o: StageOptions): Stage {
     if (o.pixelRatio === "rest") {
       if (run) return run.ratio(atRest);
       if (!atRest) return 1;
-      return restRatio(ratioSteps(top(w, h)), 1, gpu?.gpuMs ?? restMs);
+      return restRatio(ratioSteps(top(w, h)), 1, cardMs() ?? restMs);
     }
     if (o.pixelRatio) return o.pixelRatio(w, h);
     const screen = screenRatio();
@@ -461,6 +468,7 @@ export function createStage(o: StageOptions): Stage {
     lastNow = now;
     const k = step?.k ?? null;
     const jitter = step?.jitter;
+    if (layered && run) run.smooths = !!o.smooths?.();
     const f0 = frameInfo(now, k !== null && k > 0);
     if (!f0) return false;
     // The 2D picture's rest frame: drawn once at twice the size off screen, then laid on the rest layer.
@@ -531,6 +539,7 @@ export function createStage(o: StageOptions): Stage {
       if (!scene) return false;
       const came = o.drawLayer?.(f, step) ?? false;
       late = came === "held" || came === "part";
+      if (came !== false) layerClock?.drawn();
       if (came === false || came === "held") return false;
     } else if (backend === "canvas2d" && canvas2d && o.paintPlain) {
       if (canvas2d.width !== f.width) canvas2d.width = f.width;
@@ -586,10 +595,10 @@ export function createStage(o: StageOptions): Stage {
         if (notTimed > 0) notTimed--;
       }
       else if (run) {
-        const took = gpu?.gpuMs ?? workMs;
+        const took = cardMs() ?? workMs;
         // One long gap is a pause of the page (ground being read, a base set down); gaps that keep coming are the frames.
         const pace = pauses.pace(period, took);
-        run.frame(pace > 2 * run.budget_ms ? Math.max(took, pace) : took, wall, gpu?.gpuMs ?? null);
+        run.frame(pace > 2 * run.budget_ms ? Math.max(took, pace) : took, wall, cardMs());
       }
       ownRest.moved(wall);
       stopRest();
@@ -788,6 +797,7 @@ export function createStage(o: StageOptions): Stage {
         if (disposed) return void d?.renderer.dispose();
         if (!d) return useCanvas("no GPU path on this device");
         device = d;
+        layerClock = cardClock(d.renderer);
         backend = d.backend;
         reason = d.backend === "webgpu" ? "WebGPU" : "WebGL2 (no WebGPU here)";
         deviceReady(d);

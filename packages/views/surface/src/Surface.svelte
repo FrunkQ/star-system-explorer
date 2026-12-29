@@ -2796,6 +2796,10 @@
       // Quality in True (VP4 part 2b, VP5): placed by the device's measured speed on the land-true recipe, stepped
       // down on slow frames, and sharpened while the view holds still (jittered frames averaged in the finish).
       quality: { recipe: LAND_TRUE, source: "render.land" },
+      // A moving sea never comes to rest, so nothing else would smooth a tower's struts or draw them at the screen's own
+      // sharpness: the card's own time lets Auto sharpen while it moves, and the edges are smoothed in every frame.
+      timing: true,
+      smooths: () => true,
       sharpens: () => look === "true",
       animate: moving,
       drawLayer: drawGround,
@@ -3898,7 +3902,7 @@
     const step = q ? rest : null;
     const fin = q?.params["finish"] ?? {};
     const came = gpu.draw({
-      ...(q ? { quality: { ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}), ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}), render_scale: q.render_scale, ...(step ? { accumulate: step.k, jitter: step.jitter } : {}) } } : {}),
+      ...(q ? { quality: { ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}), ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}), render_scale: q.render_scale, samples: q.samples, ...(step ? { accumulate: step.k, jitter: step.jitter } : {}) } } : {}),
       look: lookNow,
       wire: wireNow,
       ...(shown.wireDetail !== undefined ? { wire_detail: shown.wireDetail } : {}),

@@ -186,7 +186,7 @@ export interface SurfaceFrame {
    * True look, from the view's quality controller (true-run.ts, recipe land-true): the glare ladder's rungs and size,
    * the drawing size, and at rest the running mean's frame index and the sub-pixel shift (VP4 part 2b, VP5).
    */
-  quality?: { rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number; jitter?: [number, number] };
+  quality?: { /** Looks at each pixel's edges (finish.ts `samples`). */ samples?: number; rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number; jitter?: [number, number] };
   /** True look: the aurora over the site (aurora.ts `auroraSky`, VP-AU7), drawn by gpu-aurora-sky.ts. */
   aurora?: AuroraSky | null;
   /**

@@ -17,3 +17,40 @@ export function cardTime(renderer: unknown, last: unknown, pictures: number): nu
   for (const ms of passes.values()) sum += ms;
   return sum > 0 ? sum / Math.max(1, pictures) : null;
 }
+
+/** Reads the card's time back after each picture, a picture late, so the pool of queries never fills. */
+export interface CardClock {
+  /** The card's own time for the last pictures drawn, ms; null where the device cannot say, or has not yet. */
+  readonly ms: number | null;
+  /** A picture was drawn. */
+  drawn(): void;
+}
+
+/** A renderer's card clock: it says nothing where timing was not asked for or the device has no timestamp queries. */
+export function cardClock(renderer: { backend: unknown; resolveTimestampsAsync(type: "render"): Promise<unknown> }): CardClock {
+  const timed = !!(renderer.backend as { trackTimestamp?: boolean }).trackTimestamp;
+  let ms: number | null = null;
+  let reading = false;
+  let unread = 0;
+  return {
+    get ms() {
+      return ms;
+    },
+    drawn() {
+      if (!timed) return;
+      unread++;
+      if (reading) return;
+      reading = true;
+      // The pictures since the last read are read together: their mean is a picture's time.
+      const n = unread;
+      unread = 0;
+      renderer
+        .resolveTimestampsAsync("render")
+        .then((d) => {
+          ms = cardTime(renderer, d, n) ?? ms;
+        })
+        .catch(() => undefined)
+        .finally(() => (reading = false));
+    },
+  };
+}
