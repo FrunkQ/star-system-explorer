@@ -322,6 +322,39 @@ One pull request carries the three. Saved answers were recorded once with everyt
 - Ammonia in a sea does not yet lower where that sea freezes; stars have no spin history.
 - Stand-ins are in the fudge register: AG1-*, AG2-*, AG4-*.
 
+## Where a newcomer starts on what comes next (29 Dec 2026)
+
+All of the above is on main (PR 1435, carried by PR 1439, dbb41cdb6). The two next jobs are separate, each for its own thread.
+
+**1. Impacts that strip air or bring it** (design sections with [E1] and [E7], block names `sse.escape.impact` and the impacts rows
+of its two tables). Read this log's "What Mars could lose, by published rates" first.
+
+- *The missing link comes first.* Every world's craters are drawn from the Moon's own history: `ImpactHistory::lunar()`, asked in
+  `crates/sse-surface/src/survey.rs` and `frames.rs`. Its `spikes` (a chronicle's bombardments) are always empty in the app. A
+  system's leftover bodies are worked out in `crates/sse-formation/src/leftovers.rs` (`leftovers`) and reach neither. So: leftovers
+  to hits on each world by date, size and speed, once, and both the craters and the air read that one history. Changing the crater
+  side moves goldens; the core lane decides when.
+- *Then the air.* Losses are gathered in `crates/sse-air/src/march.rs`: `rates` for what goes steadily, `moved` for what goes at a
+  stroke (the star's shed wind is taken there as a mass between two dates, the nearest model for a hit), `fine` for how short a
+  step must be. Formation (`early.rs`) and the look ahead (`sse-time/src/worlds.rs`) both run that one march, so it is built once.
+  Laws go in formula blocks; what a hit brings needs the makeup of the body, not only its mass.
+- *Judge it* by the twins and the 2,178-world survey, before and after. Published figures disagree on even the sign for Mars, so
+  give the spread; never tune to a mild count. Neither removes gas that lava gives back after the bombardment.
+
+**2. The heat engine's Mars** (a heat job; change nothing in the air). A grown Mars keeps 1.3 to 3.4 bar because it melts 738 km of
+rock in all and builds a crust 240 km thick, against about 50 km measured, with 40 per cent of the melt after the first billion
+years.
+
+- Start with `handover/status/heat-flow.md`, its numbered links 1 to 5: the steady lid from day one and the dry mantle a hundred
+  times stiffer keep the mantle near 2,000 K. The links were set with each other in place, so none can be mended alone, and the
+  date Mars's field dies rests on them (`core_tests`): chase that to its cause, do not move its range.
+- The code is `core_history` in `crates/sse-surface/src/core.rs`; the air reads it through `bare_insides` in
+  `crates/sse-kernel/src/adopt.rs` (fudge row AG4-lava-from-the-heat-engine).
+- Judge it by crust, melt by date and mantle warmth against the published Mars; the air then follows. The twins print all three
+  worlds' air: `cargo test --release -p sse-surface twins_of_our_own_planets -- --ignored --nocapture`.
+
+**Either job:** time a landing before the push (see the lesson at the foot of this log).
+
 ## The first online run of the shared pull request (28 Dec 2026)
 
 - **A slowness of our own, fixed.** Planning a landing on Venus took 4.4 s natively against main's 2.3 s (5 to 7 s in the browser), so buttons that wait on the kernel came late (`base-afloat`, `players-ships`). `sse.heat.flow_between` was asked once for each 25-million-year step of each crater's life. It is now run down the whole list at once (`laws::heat_through`, `Law::run_many`), and today's crater making is worked out once a field, not once a crater: 2.5 s, every answer the same to the byte.
