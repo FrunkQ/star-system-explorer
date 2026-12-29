@@ -54,11 +54,11 @@ try {
     throw new Error(`no Adrian: ${(await page.locator("body").innerText()).slice(0, 600)} (${e.message})`);
   });
   await shot(page, "tau-ceti");
-  // The catalogue's light for Tau Ceti is not what its size and heat give: its card says both, and which lights its worlds.
+  // Tau Ceti's light, size and heat come from one measurement and agree, so its card gives one figure and nothing beside it.
   await page.locator('.area-chart .body[aria-label^="Tau Ceti,"] .hit, .area-chart .body[aria-label="Tau Ceti"] .hit').first().click();
   await depth(page, "Science");
-  const beside = await page.locator('[data-beside="luminosity_sun"]').innerText({ timeout: 20000 });
-  assert.match(beside, /^Stated 0\.488 L☉; its size and heat give 0\.462 L☉\. Its worlds are lit by the stated figure\.$/);
+  await page.locator('.field [aria-label="Why luminosity?"]').first().waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('[data-beside="luminosity_sun"]').count(), 0, "the star's figures agree");
   await depth(page, "Curious");
   await adrian.locator(".hit").click();
   await go(page, "body");
