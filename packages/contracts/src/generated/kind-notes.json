@@ -156,6 +156,8 @@
   "blast.bearing": "most pressure the ground bears before it gives way",
   "blast.bearing_gain": "how much more it bears for each metre deeper",
   "blast.cohesion": "how hard the ground's grains hold together",
+  "blast.damp": "how damp the ground is, 0 for dry to 1 for all it holds once drained",
+  "blast.damp_grip": "how much harder the liquid in damp ground holds its grains together",
   "blast.depth": "depth below the ground as it was",
   "blast.distance": "distance along the ground from under the engines",
   "blast.engine_ring": "how far the engines stand from the middle, 0 for one",

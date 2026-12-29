@@ -53,6 +53,20 @@ stopping the ship together. And the ground under a foot had Terzaghi's cut for f
 than Surveyor 3 measured: `sse.blast.ground_strength` keeps that cut for the loose top a jet works on, and has
 `settled_shear` for the ground under a foot. Jets, pits and sweeps are as they were.
 
+## Damp ground (29 Dec)
+
+A 111 t ship on four feet a metre wide sank 0.95 m into Earth's rained-on ground, and Starship 1.2 m beside its pad (a pad
+itself never gives: a deck takes the jet and keeps no dent). Two causes, both mended without fitting anything:
+
+- Every soil was bone dry. `sse.blast.damp_grip` adds the pull of the liquid between the grains (suction stress, Lu and
+  Likos 2006), for a loam that has drained (Saxton and Rawls 2006), times how damp the year leaves the place: the share of
+  what could dry up that does. It takes any world's own liquid. At its dampest it is 13 kPa for water.
+- The ground pushing back harder with depth lacked Vesic's shape factor for a round foot, 1 + tan of the resting slope, so
+  it was 1.7 times too soft on every world. The Moon still bears what Surveyor 3 measured, and Apollo 12's feet still fit.
+
+The same ship now leaves 8 to 9 cm where nine tenths of what could dry up does, and 0.72 m in a desert, which is what dry
+sand gives: the ground there is drawn dry and stays so. Damp ground also stands up to a jet better, so its pits are smaller.
+
 ## Left out
 
 - A scar where a ship takes off: leaving open ground only resets the screen here. The sums already take moments going
@@ -61,4 +75,4 @@ than Surveyor 3 measured: `sse.blast.ground_strength` keeps that cut for the loo
 
 ## Fudges
 
-Eight rows, `docs/fudges/0140-surfaces-a-fudge-register/LB1-*.md`.
+Nine rows, `docs/fudges/0140-surfaces-a-fudge-register/LB1-*.md`.

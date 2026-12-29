@@ -104,6 +104,18 @@ pub struct Soil {
     /// Cohesion of the grains, N/m, and the steepest slope they rest on.
     pub cohesion_n_m: f64,
     pub repose_deg: f64,
+    /// The liquid the ground is damp with (none on dry ground).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub damp: Option<Damp>,
+}
+
+/// The liquid in damp ground.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Damp {
+    /// How damp, 0 for dry to 1 for all the ground holds once drained.
+    pub share: f64,
+    /// The liquid's surface tension, N/m.
+    pub tension_n_m: f64,
 }
 
 /// One moment with the engines lit near the ground.
@@ -175,6 +187,7 @@ const BLOWS: usize = 32;
 
 /// The blocks, held for the loop.
 pub(crate) struct Laws {
+    damp: Law,
     pub(crate) strength: Law,
     jet: Law,
     land: Law,
@@ -196,6 +209,7 @@ impl Laws {
     pub(crate) fn take() -> Result<Laws, String> {
         let l = |n: &str| sse_physics::law(&format!("sse.blast.{n}"));
         Ok(Laws {
+            damp: l("damp_grip")?,
             strength: l("ground_strength")?,
             jet: sse_physics::law("sse.launch.jet_width")?,
             land: l("jet_on_ground")?,
@@ -239,18 +253,27 @@ pub fn scar(
     }
     let bulk = s.grain_density_kg_m3 * p.solid_share;
     let repose = s.repose_deg.to_radians();
+    let sorted = s.sorted.clamp(0.0, 1.0);
+    let damp_pa = match s.damp {
+        Some(d) => {
+            let u = d.share.clamp(0.0, 1.0);
+            ask::<1>(&l.damp, &[d.tension_n_m, u, sorted, repose])?[0]
+        }
+        None => 0.0,
+    };
     let strength = |width: f64| {
         ask::<4>(
             &l.strength,
             &[
                 s.grain_m,
                 p.fine_grain_m,
-                s.sorted.clamp(0.0, 1.0),
+                sorted,
                 s.cohesion_n_m,
                 repose,
                 bulk,
                 s.gravity_m_s2,
                 width,
+                damp_pa,
             ],
         )
     };

@@ -2,7 +2,7 @@
 // the kernel has it on every second, whichever part of a second the engines burn for and whichever way time is stepped.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { carried, flownBetween, flownOn, type CraftHere } from "../../views/system-3d/src/crafts.ts";
+import { carried, flownBetween, flownOn, visitFrom, type CraftHere } from "../../views/system-3d/src/crafts.ts";
 
 import { nodeKernel } from "../../ui-contract/test/node-kernel.ts";
 import { gmSeat } from "../../ui-contract/src/seat.ts";
@@ -24,6 +24,16 @@ const pushed = (a: V3, from: number, to: number, t: number): Place => {
 };
 const A: V3 = [G * 0.6, 0, G * 0.8];
 const TIMES = [0, 0.05, 0.25, 0.5, 0.75, 0.95, 1];
+
+test("a craft gone to is first seen whole, whichever way it lies in the part of the picture nothing covers", () => {
+  const fovY = 0.7;
+  for (const clear of [1, 0.6, 0.3]) {
+    // Its end, seen square on from there, is inside the clear part's edge, and not lost far inside it.
+    const edge = Math.tan(fovY / 2) * clear;
+    const end = 62 / visitFrom(62, fovY, clear);
+    assert.ok(end < edge && end > 0.8 * edge, `${clear}: ${end} of ${edge}`);
+  }
+});
 
 test("a beetle at 500 g leaves smoothly: 6 m in a twentieth of a second, 613 m in half", () => {
   const b = pushed(A, 0, 9, 1);

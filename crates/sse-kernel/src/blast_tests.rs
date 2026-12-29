@@ -51,6 +51,28 @@ fn a_landing_in_air_digs_rather_than_sweeps() {
     assert!(seen > 0);
 }
 
+#[test]
+fn a_heavy_ship_stands_on_damp_ground_and_sinks_in_dry() {
+    let mut k = crate::Kernel::new();
+    let ship = json!({"name": "Drop ship", "mass_kg": 111_000.0, "area_m2": 300.0, "cd": 1.3, "nose_radius_m": 4.0,
+        "heat_limit_w_cm2": 66.0, "touchdown_m_s": 3.0, "lift_to_drag": 0.5, "belly_down": true,
+        "engine": {"thrust_n": 1_571_200.0, "isp_s": 890.0, "propellant_kg": 74_000.0,
+            "vacuum_thrust_n": 1_765_200.0, "vacuum_isp_s": 1000.0}});
+    let blast = json!({"exit_width_m": 2.0, "engines": 4, "engine_ring_m": 11.72, "nozzle_height_m": 0.78,
+        "feet": {"count": 4, "width_m": 1.0, "give_m": 0.18}});
+    let mut sunk = |lat: f64, lon: f64| {
+        let at = json!({"fixture": "Earth", "lander": ship, "blast": blast, "lat_deg": lat, "lon_deg": lon});
+        let d = plan(&mut k, at);
+        assert_eq!(d["verdict"], "landed");
+        d["blast"]["foot_m"].as_f64().unwrap()
+    };
+    // Nine tenths of what could dry up does; in the desert belt, one in fourteen. Both have metres of loose ground.
+    let (rained, desert) = (sunk(-10.0, 60.0), sunk(-30.0, 120.0));
+    println!("{rained} {desert}");
+    assert!((0.03..0.12).contains(&rained), "{rained}");
+    assert!((0.4..1.2).contains(&desert), "{desert}");
+}
+
 /// Starship's Moon lander, as its pack flies it: heavy, its small landing
 /// engines 33 m up its sides.
 #[test]

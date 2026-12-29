@@ -1,10 +1,11 @@
 //! The ground under a landing ship, for what its jet does there (LB1): the
 //! world's own gravity and air, and the place's own grains, loose depth and
-//! sand threshold, less what was dug there already.
+//! sand threshold, less what was dug there already, and how damp its rain
+//! leaves it.
 
 use crate::survey::Kept;
 use sse_core::sphere::from_lat_lon;
-use sse_nav::blast::Soil;
+use sse_nav::blast::{Damp, Soil};
 use sse_record::groundlay::Groundworks;
 use sse_surface::ground::GroundWorld;
 use sse_surface::landforms::Reader;
@@ -31,6 +32,15 @@ pub(crate) fn soil(
     let wind = (!world.airless)
         .then(|| sse_climate::saltation::at(salt, &layers.climate.world.climate, lat_deg, grain));
     let h = sample.height_m;
+    // How much of what could dry up does, over the year: the share of its hold the ground keeps full (Budyko's bucket).
+    let cs = &sv.settings.climate;
+    let sheet = sse_physics::sheet_with("substances");
+    let damp = world.liquid.as_ref().and_then(|name| {
+        let w = layers.climate.world.water_at(cs, lat_deg, h);
+        let share = (w.pet_m_s > 0.0).then(|| w.evap_m_s / w.pet_m_s)?;
+        let tension_n_m = crate::sea::liquid(&sheet, cs, name, w.t_k)?.sigma;
+        Some(Damp { share, tension_n_m })
+    });
     Some(Soil {
         gravity_m_s2: world.gravity,
         air_pressure_pa: air.1,
@@ -43,5 +53,6 @@ pub(crate) fn soil(
         sorted: c.transport,
         cohesion_n_m: salt.cohesion_n_m,
         repose_deg: gs.loose.repose_deg,
+        damp,
     })
 }

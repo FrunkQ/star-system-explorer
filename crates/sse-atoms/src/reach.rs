@@ -444,6 +444,7 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.launch.orbit_reached", Reach::Follows(&[])),
     ("sse.launch.jet_width", Reach::Follows(&[])),
     // What a landing ship does to open ground (LB1): closed forms, run moment by moment.
+    ("sse.blast.damp_grip", Reach::Follows(&[])),
     ("sse.blast.ground_strength", Reach::Follows(&[])),
     ("sse.blast.jet_on_ground", Reach::Follows(&[])),
     ("sse.blast.gas_outward", Reach::Follows(&[])),

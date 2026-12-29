@@ -169,7 +169,7 @@
     if (why) return;
     progress = "Drawing…";
     try {
-      const r = await drawStill(ctx, scene, c, 1024, { onProgress: (d, n) => g === gen && (progress = `Refining ${d} of ${n}…`) });
+      const r = await drawStill(ctx, scene, c, 1024, { onProgress: (d, n) => g === gen && (progress = n > 1 ? `Refining ${d} of ${n}…` : "Drawing…") });
       if (g !== gen) return;
       if (!r.ok) return void (why = r.why);
       r.photo.canvas.className = "front-canvas";
