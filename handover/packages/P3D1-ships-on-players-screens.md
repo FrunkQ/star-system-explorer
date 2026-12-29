@@ -122,3 +122,9 @@ Traveller pack's own hash, as its data views say more now (0.1.1).
   being built was deleted at once, and three.js went on asking after it every frame for ever; `Builds.idle` then never
   came, so a still or the shaders prepared ahead could wait for ever. It is now deleted once it is built. Whether this is
   also the pause is for the PC to measure.
+- **"Make this the party's ship" came late, or not in time.** `players-ships` stopped once online (PR 1452, 29 Dec) with
+  the button not there 15 s after a new state. It waited on where the craft is as well as how it flies, five or more
+  asks one after another, and every change of the campaign began the wait again. Measured on the game master's card:
+  shown 4 s after the card opened, 9 s with the processor busy. Now it waits only on how the craft flies, and an answer
+  counts until a later one is in: 0.3 s and 0.6 s. A press just after a change asks again, so it never takes the old
+  state's flying. A failed scene read no longer empties a ship's card.

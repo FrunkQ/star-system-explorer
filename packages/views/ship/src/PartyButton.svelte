@@ -28,18 +28,23 @@
   let nav = $state.raw<string | NavShip | null>(null);
   // Where its log has it is read ahead of the press, so the press answers at once; a clock that has moved on is asked again.
   let read: { now_s: number | null; where: Awaited<ReturnType<typeof whereShipIs>> } | null = null;
+  // The button waits only on how the craft flies, never on where it is: that takes several asks more, seconds on a slow
+  // machine. And each answer counts until a later one is in, for the campaign may change faster than it is answered.
+  let asked = 0;
+  let answered = 0;
   $effect(() => {
     void ws.revision;
     const c = craft;
-    let on = true;
+    const n = ++asked;
     const now_s = untrack(() => flightClock(ws));
-    if (session.seat.authority === "gm")
-      void Promise.all([navFor(session, c), whereShipIs(session, c.address, system, now_s)]).then(([n, where]) => {
-        if (!on) return;
-        read = { now_s, where };
-        nav = n;
-      });
-    return () => (on = false);
+    read = null;
+    if (session.seat.authority !== "gm") return;
+    void navFor(session, c).then((v) => {
+      if (n > answered) (answered = n), (nav = v);
+    });
+    void whereShipIs(session, c.address, system, now_s).then((where) => {
+      if (n === asked) read = { now_s, where };
+    });
   });
   const isParty = $derived(ws.party?.ship === craft.address);
   /** Players travel in the party's ship, so they know there is one; what it holds stays the game master's to tell. */
@@ -54,8 +59,11 @@
       return void onsaid?.("The party has no ship.");
     }
     const now_s = flightClock(ws);
+    // Changed since the button was last answered: how it flies now is asked, not how it flew.
+    const flies = answered === asked ? nav : await navFor(session, craft);
+    if (!flies) return;
     const { at, flight } = read?.now_s === now_s ? read.where : await whereShipIs(session, craft.address, system, now_s);
-    const party = { ship: craft.address, name, nav, at };
+    const party = { ship: craft.address, name, nav: flies, at };
     ws.setParty(flight && now_s !== null ? { ...partyFlying(party, flight, now_s), at } : party);
     void tellOfParty(craft.address);
     onsaid?.(`${name} is the party's ship: Voyages starts where it is, and Land lands it.`);
