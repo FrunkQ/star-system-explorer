@@ -2,11 +2,12 @@
 // world's colour and its relief normal, by a cube camera looking out from the centre at an inside-out sphere. Each
 // texel reads the kernel face its direction falls on (bilinear inside that face), and its normal is tilted by the
 // true slope between points one texel either side, which may lie on a neighbouring face: no seams at cube edges.
-// One shader source for WebGPU and WebGL2. Baked once per world and tile read, kept in a small LRU.
-import { BackSide, NoBlending, ClampToEdgeWrapping, CubeCamera, DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, NoColorSpace, RedFormat, RGBAFormat, Scene, SphereGeometry, UnsignedByteType, Vector3 } from "three";
+// One shader source for WebGPU and WebGL2. Baked once per world, kept in a small LRU; when finer ground arrives, only
+// the faces it lies on are drawn again, into the same two cubes.
+import { BackSide, NoBlending, ClampToEdgeWrapping, CubeCamera, DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, NoColorSpace, NoToneMapping, type PerspectiveCamera, RedFormat, RGBAFormat, Scene, SphereGeometry, UnsignedByteType, Vector3 } from "three";
 import { CubeRenderTarget, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type WebGPURenderer } from "three/webgpu";
 import { abs, atan, clamp, cross, fwidth, cubeTexture, dot, float, floor, Fn, int, ivec2, length, max, min, mix, normalize, positionLocal, positionWorld, select, smoothstep, sRGBTransferEOTF, texture, textureLoad, transformNormalToView, uniform, vec2, vec3, vec4 } from "three/tsl";
-import { cubeBytes, texelAngle, type Composite, type PatchPicture } from "./texture-ladder.ts";
+import { cubeBytes, texelAngle, type Composite, type FacePicture, type PatchPicture } from "./texture-ladder.ts";
 import { STACK_LEVELS, type GroundStack } from "./ground-stack.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -16,6 +17,8 @@ export interface Baked {
   key: string;
   signature: string;
   size: number;
+  /** The face pictures it was drawn from (`pictureId`; 0 where a face has none) and the atlas's texels a face. */
+  drawn: { faces: readonly number[]; m: number; radius_m: number };
   colour: CubeRenderTarget;
   normal: CubeRenderTarget;
   bytes: number;
@@ -269,6 +272,27 @@ export interface TextureBaker {
   dispose(): void;
 }
 
+/** A number of its own for each face picture, so a bake can tell which it drew without holding on to them. */
+const ids = new WeakMap<FacePicture, number>();
+let lastId = 0;
+const pictureId = (f: FacePicture | null): number => (f ? (ids.get(f) ?? (ids.set(f, ++lastId), lastId)) : 0);
+
+/** How far into a face its neighbour's ground reaches, in the cube's texels: the normal looks one texel to each side at the face's middle, which is two at its rim, and one to spare each way. */
+const RIM = 4;
+
+/**
+ * Which kernel faces to draw again when these pictures take the place of those: the changed ones whole, and the rims
+ * of the others that touch them, whose normals look over the edge. Null: everything (none drawn before, or the atlas
+ * is of another fineness, which spreads every face differently).
+ */
+export function facesToDraw(was: Baked["drawn"] | null, now: Baked["drawn"]): { whole: number[]; rims: number[] } | null {
+  if (!was || was.m !== now.m || was.radius_m !== now.radius_m) return null;
+  const whole = now.faces.flatMap((x, f) => (x !== was.faces[f] ? [f] : []));
+  // Faces 2k and 2k + 1 are opposite each other and share no edge.
+  const rims = now.faces.flatMap((_, f) => (!whole.includes(f) && whole.some((w) => w >> 1 !== f >> 1) ? [f] : []));
+  return { whole, rims };
+}
+
 export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
   const cache = new Map<string, Baked>();
   const patches = new Map<string, ReturnType<typeof stackNodes>>();
@@ -286,11 +310,13 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     const dir = normalize(positionWorld);
     const wetRead = surfaceRead(rgb, height, uM, true);
     // The colour cube's alpha is where the ground is liquid (the glint, gpu-shade.ts): written as it is, not blended.
-    const colourMat = new MeshBasicNodeMaterial({ side: BackSide, blending: NoBlending });
+    // One surface seen from inside: no depth to keep, so a part can be drawn over what is there.
+    const flat = { side: BackSide, depthTest: false, depthWrite: false } as const;
+    const colourMat = new MeshBasicNodeMaterial({ ...flat, blending: NoBlending });
     colourMat.colorNode = wetRead(dir);
     const uStep = uniform(1);
     const uSpan = uniform(1);
-    const normalMat = new MeshBasicNodeMaterial({ side: BackSide });
+    const normalMat = new MeshBasicNodeMaterial({ ...flat });
     normalMat.colorNode = Fn(() => {
       const r = dir;
       // East round the pole (z); near the pole round x instead.
@@ -310,9 +336,45 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     return { rgb, height, uM, uStep, uSpan, colourMat, normalMat, scene, mesh };
   }
 
+  /** Draw some of a cube's kernel faces whole and only the rims of others, then its smaller copies once. */
+  function drawFaces(rt: CubeRenderTarget, scene: Scene, whole: readonly number[], rims: readonly number[]): void {
+    const size = rt.width;
+    const eye = new CubeCamera(0.1, 100, rt) as CubeCamera & { coordinateSystem: number; updateCoordinateSystem(): void };
+    eye.coordinateSystem = renderer.coordinateSystem;
+    eye.updateCoordinateSystem();
+    // The side of the cube that shows each kernel face, by where its camera looks: WebGPU's cube is mirrored in x.
+    const passes: { side: number; box: readonly [number, number, number, number] | null }[] = [];
+    const look = new Vector3();
+    (eye.children as PerspectiveCamera[]).forEach((cam, side) => {
+      cam.getWorldDirection(look);
+      const at = look.toArray();
+      const axis = at.findIndex((x) => Math.abs(x) > 0.5);
+      const face = axis * 2 + (at[axis]! > 0 ? 0 : 1);
+      if (whole.includes(face)) passes.push({ side, box: null });
+      else if (rims.includes(face)) for (const box of [[0, 0, size, RIM], [0, size - RIM, size, RIM], [0, 0, RIM, size], [size - RIM, 0, RIM, size]] as const) passes.push({ side, box });
+    });
+    if (!passes.length) return;
+    const was = { target: renderer.getRenderTarget(), side: renderer.getActiveCubeFace(), level: renderer.getActiveMipmapLevel(), tone: renderer.toneMapping, clear: renderer.autoClear };
+    renderer.toneMapping = NoToneMapping;
+    // Never cleared: every texel asked for is written, and a clear would take the rest of a rim's face with it.
+    renderer.autoClear = false;
+    passes.forEach(({ side, box }, i) => {
+      rt.scissorTest = box !== null;
+      rt.scissor.set(...(box ?? ([0, 0, size, size] as const)));
+      rt.texture.mipmapsAutoUpdate = i === passes.length - 1;
+      renderer.setRenderTarget(rt, side);
+      renderer.render(scene, eye.children[side] as PerspectiveCamera);
+    });
+    rt.scissorTest = false;
+    renderer.autoClear = was.clear;
+    renderer.toneMapping = was.tone;
+    renderer.setRenderTarget(was.target, was.side, was.level);
+  }
+
   /**
-   * `from`: this world's bake before (its tiles or size changed). Its material is kept and only its pictures are
-   * replaced: a new material asks for its shaders again, 5,000 lines of them, each time a world's face is made anew
+   * `from`: this world's bake before (its tiles or size changed). Its material is kept and, at the same size, its
+   * two cubes too: only the faces that changed are drawn again. Making both anew for each batch of tiles that came in
+   * was up to 400 MB of graphics memory made and thrown away, some twenty times as one world arrived. A new material asks for its shaders again, 5,000 lines of them, each time a world's face is made anew
    * (a giant's relief changes whenever the picture comes to rest), and the world was a plain ball until they were built.
    */
   function bake(key: string, c: Composite, size: number, radius_m: number, from?: Baked): Baked {
@@ -334,31 +396,31 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     k.uStep.value = step;
     k.uSpan.value = 2 * step * radius_m;
     const make = (type: typeof UnsignedByteType | typeof HalfFloatType) => {
-      const rt = new CubeRenderTarget(size, { type, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
+      const rt = new CubeRenderTarget(size, { type, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
       rt.texture.colorSpace = NoColorSpace;
       rt.texture.wrapS = ClampToEdgeWrapping;
       rt.texture.wrapT = ClampToEdgeWrapping;
       return rt;
     };
-    const colour = make(UnsignedByteType);
-    const normal = make(HalfFloatType);
-    const prevTone = renderer.toneMapping;
-    renderer.toneMapping = 0;
-    for (const [rt, mat] of [[colour, k.colourMat], [normal, k.normalMat]] as const) {
-      k.mesh.material = mat;
-      const cam = new CubeCamera(0.1, 100, rt);
-      cam.position.set(0, 0, 0);
-      cam.update(renderer, k.scene);
-    }
-    renderer.toneMapping = prevTone;
+    const keep = from?.size === size ? from : null;
+    const colour = keep?.colour ?? make(UnsignedByteType);
+    const normal = keep?.normal ?? make(HalfFloatType);
+    const drawn = { faces: c.faces.map(pictureId), m: a.m, radius_m };
+    const part = facesToDraw(keep?.drawn ?? null, drawn) ?? { whole: [0, 1, 2, 3, 4, 5], rims: [] };
+    k.mesh.material = k.colourMat;
+    drawFaces(colour, k.scene, part.whole, []);
+    k.mesh.material = k.normalMat;
+    drawFaces(normal, k.scene, part.whole, part.rims);
     rgbTex.dispose();
     hTex.dispose();
 
     if (from) {
-      from.put(colour, normal);
-      from.colour.dispose();
-      from.normal.dispose();
-      return { ...from, signature: c.signature, size, colour, normal, bytes: cubeBytes(size) * 1.5 };
+      if (!keep) {
+        from.put(colour, normal);
+        from.colour.dispose();
+        from.normal.dispose();
+      }
+      return { ...from, signature: c.signature, size, drawn, colour, normal, bytes: cubeBytes(size) * 1.5 };
     }
 
     // The material that wears it: colour decoded from sRGB, the relief normal carried from the body's frame to view.
@@ -376,7 +438,7 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     const cubeNor = normalize(normalCube.xyz.mul(2).sub(1));
     material.colorNode = sRGBTransferEOTF(select(on, mix(cubeCol, patch.colour, patch.weight), cubeCol)) as N;
     material.normalNode = transformNormalToView(select(on, normalize(mix(cubeNor, patch.normal, patch.weight)), cubeNor));
-    const b: Baked = { key, signature: c.signature, size, colour, normal, bytes: cubeBytes(size) * 1.5, material, wet: colourCube.w, put: (c2, n2) => ((colourCube.value = c2.texture), (normalCube.value = n2.texture)), setStack: (p) => patch.set(p) };
+    const b: Baked = { key, signature: c.signature, size, drawn, colour, normal, bytes: cubeBytes(size) * 1.5, material, wet: colourCube.w, put: (c2, n2) => ((colourCube.value = c2.texture), (normalCube.value = n2.texture)), setStack: (p) => patch.set(p) };
     patches.set(key, patch);
     return b;
   }

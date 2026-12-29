@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| OB6-light-off-the-ground. `groundBack` in `packages/renderer/src/surface-patch.ts`, `AirShape.ground` in `air-luts.ts` | The air over a place is lit from below by ground of one colour, the mean of the land in view, sending light back evenly every way; from space the air's own shell takes a black ground | The tables are per world and height, not per place, and their ground is level | The light off each patch of land, by its own reflection, spread through the air over it | Open: sky and thick haze follow the ground's colour; a coast's sky is one mean |

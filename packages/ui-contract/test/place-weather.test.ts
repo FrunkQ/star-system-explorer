@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { bareGroundK, groundUnder, latLonOf, latLonWords, placeOnGlobe, placeWeatherForPlayers, placeWeatherOf, stormAt, stormCard, viewToWorld, waitWords, weatherWords, type PlaceWeather, type StormMark } from "../src/index.ts";
+import { bareGroundK, groundUnder, latLonOf, latLonWords, outsideFigures, placeOnGlobe, placeWeatherForPlayers, placeWeatherOf, stormAt, stormCard, viewToWorld, waitWords, weatherWords, type PlaceWeather, type StormMark } from "../src/index.ts";
 
 const golden = readFileSync(new URL("../../../tests/golden/areas/place-weather.jsonl", import.meta.url), "utf8").trim().split("\n").map((l) => JSON.parse(l) as { world: string; data: unknown });
 const at = (i: number): PlaceWeather => placeWeatherOf(golden[i]!.data)!;
@@ -171,4 +171,19 @@ test("a pressed storm says its size, winds and way, and is where its track has i
   assert.equal(c.name, "Tropical cyclone");
   assert.equal(c.says, "600 km across, winds to 60 m/s");
   assert.equal(c.track, "Heading north-east, over in 4 days.");
+});
+
+test("the box over the ground says the air at this place as its card does, and the world's own only as an average", () => {
+  const world = { t_k: 288.2, pressure_bar: 1 };
+  const warm = { ...at(0), now: { ...at(0).now, temperature_k: 294.7, pressure_bar: 0.978 } };
+  assert.equal(outsideFigures(warm, world, 12), `${line(warm, "pressure")}, 22 °C`);
+  assert.equal(line(warm, "temperature"), "22 °C");
+  assert.match(outsideFigures(null, world, 12), /^1(\.0+)? bar, 15 °C on average over the world$/);
+  assert.equal(outsideFigures(null, { t_k: 0, pressure_bar: 0 }), "no air");
+  // Bare ground follows the hour, as the card's does.
+  const bare = golden.map((g) => placeWeatherOf(g.data)!).find((p) => p.airless?.ground_k?.length);
+  if (bare) assert.ok(weatherWords(bare, 12).now.find((l) => l.id === "ground")!.says.startsWith(outsideFigures(bare, world, 12).replace("no air, ground ", "")));
+  const day = { ...warm, airless: { ground_k: [100, 390], sun_w_m2: [0, 1300] }, solar_day_days: 29.5 } as unknown as PlaceWeather;
+  assert.equal(outsideFigures(day, world, 12), "no air, ground 117 °C");
+  assert.equal(outsideFigures(day, world, 0), "no air, ground −173 °C");
 });

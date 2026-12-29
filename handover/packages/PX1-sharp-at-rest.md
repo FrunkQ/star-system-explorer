@@ -52,8 +52,15 @@ Left:
 - Ship at Full on the RTX 4070 moved less sharp than on Auto though its card took 1.3 ms: frames slow for another reason (a busy
   processor) take the ratio too. Judging Full by the card alone is not the answer: ratio and recipe share one ladder, so a
   device whose processor is the slow part would never be lightened. Measure it on a quiet PC first.
-- The ground reports no card time, so a moving sea stays at one pixel a point on Auto.
+- The ground reports no card time, so a moving sea stays at one pixel a point on Auto. (Answered by PX2, `PX2-ground-edges.md`.)
 - Stars in a real browser on the PC, moving against at rest: checked only on software so far.
+
+**The ground's stars keep their size too.** The ground view was given the pixels a point (`ratio`) and never used it, so
+its stars stayed one drawn pixel across. At two pixels a point each was a quarter of the area and most of its light was
+lost to clipping, so a 4K night shown at 1080p had almost none. It now sets the dot's size, and both views take the dot's
+angle from one sum (`dotAngle`, `screen-dots.ts`), with a test that a star spans the same sky at any number of pixels.
+Seen in a cloud picture of Ixora's last night at two pixels a point: dots two across, the brightest 185 of 255 at half
+size against 68 before.
 
 ## Films (29 Dec)
 A film holds the picture's time and steps it, saving each picture. Its frames were judged like any other, so at 0.5 to 0.8 s a

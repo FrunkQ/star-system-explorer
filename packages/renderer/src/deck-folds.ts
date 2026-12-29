@@ -38,6 +38,16 @@ export interface FoldOps<S> extends Ops<S> {
   hold?(a: S): S;
 }
 
+/** A storm as the per-pixel sum takes it. */
+export interface TurnerOf<S> {
+  c: V3<S>;
+  r_m: S;
+  k: S;
+  s: S;
+}
+/** The storms taken in turn, each moving the place the last left: a list, or the GPU's loop over its uniforms. */
+export type TurnersOf<S> = TurnerOf<S>[] | ((q: V3<S>, body: (q: V3<S>, t: TurnerOf<S>) => V3<S>) => V3<S>);
+
 /** One storm's part in a frame's fold, fixed for every pixel: its centre at its moment, radius, turn factor and moment. */
 export interface FoldTurner {
   /** Unit vector to its centre at the middle of its time within the window (the kernel's frame: x to 0°, z north). */
@@ -129,10 +139,10 @@ function rotZ<S>(o: FoldOps<S>, p: V3<S>, th: S): V3<S> {
  * on along its new row. `turners` come from `foldTurners` for the same age; an empty slot (k = 0) changes nothing.
  * Written once over `FoldOps`: plain numbers on the processor, TSL nodes on the GPU.
  */
-export function foldPlace<S>(o: FoldOps<S>, p: V3<S>, age_s: S, turners: { c: V3<S>; r_m: S; k: S; s: S }[], rate: (z: S) => S, radius_m: S): V3<S> {
+export function foldPlace<S>(o: FoldOps<S>, p: V3<S>, age_s: S, turners: TurnersOf<S>, rate: (z: S) => S, radius_m: S): V3<S> {
   const hold = (v: V3<S>): V3<S> => (o.hold ? [o.hold(v[0]), o.hold(v[1]), o.hold(v[2])] : v);
-  let q = hold(rotZ(o, p, o.mul(o.sub(o.k(0), rate(p[2])), age_s)));
-  for (const t of turners) {
+  const start = hold(rotZ(o, p, o.mul(o.sub(o.k(0), rate(p[2])), age_s)));
+  const turn = (q: V3<S>, t: TurnerOf<S>): V3<S> => {
     const pa = hold(rotZ(o, q, o.mul(rate(q[2]), t.s)));
     const dot = o.min(o.max(o.add(o.add(o.mul(pa[0], t.c[0]), o.mul(pa[1], t.c[1])), o.mul(pa[2], t.c[2])), o.k(-1)), o.k(1));
     const x = o.div(o.mul(o.acos(dot), radius_m), t.r_m);
@@ -149,9 +159,9 @@ export function foldPlace<S>(o: FoldOps<S>, p: V3<S>, age_s: S, turners: { c: V3
     const cr: V3<S> = [o.sub(o.mul(t.c[1], pa[2]), o.mul(t.c[2], pa[1])), o.sub(o.mul(t.c[2], pa[0]), o.mul(t.c[0], pa[2])), o.sub(o.mul(t.c[0], pa[1]), o.mul(t.c[1], pa[0]))];
     const one = o.sub(o.k(1), co);
     const turned = hold([0, 1, 2].map((i) => o.add(o.add(o.mul(pa[i]!, co), o.mul(cr[i]!, si)), o.mul(o.mul(t.c[i]!, d), one))) as V3<S>);
-    q = hold(rotZ(o, turned, o.mul(o.sub(o.k(0), rate(turned[2])), t.s)));
-  }
-  return q;
+    return hold(rotZ(o, turned, o.mul(o.sub(o.k(0), rate(turned[2])), t.s)));
+  };
+  return typeof turners === "function" ? turners(start, turn) : turners.reduce(turn, start);
 }
 
 /** Plain numbers for `foldPlace`. */

@@ -2,7 +2,7 @@
 // ground under cloud, measured at points the threshold was not read from, and the processor's pattern is the GPU's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloudBody, coverAbove, coverDetail, coverSpread, coverFrequency, coverOffsets, coverPattern, coverShare, coverThreshold, COVER_LAYERS } from "../src/cloud-cover.ts";
+import { cloudBody, coverAbove, coverDetail, coverSpread, coverFrequency, coverOffsets, coverPattern, coverShare, coverThreshold, COVER_LAYERS, TOP_MIN_PX } from "../src/cloud-cover.ts";
 import { deckHeights } from "../src/true-air.ts";
 import { NUM } from "../src/ladder-noise.ts";
 
@@ -146,4 +146,24 @@ test("the pattern's slope over a pixel is the pattern's own change, not a differ
       assert.ok(Math.abs(got[w]! - want) < 1e-3 * e + 1e-3 * Math.abs(want), `${got[w]} vs ${want}`);
     });
   }
+});
+
+// FE3e: the light on the tops follows no heap under TOP_MIN_PX pixels a wave (strokes, as if engraved), while the cover
+// still draws it: at four pixels a cell the slope is that of the cell and the groups alone.
+test("a cloud's tops slope only for heaps wide enough to have two sides", () => {
+  const over = [[0.25, 0, 0], [0, 0.25, 0]] as const;
+  const D = { ...NUM, across: () => over };
+  const rms = (px: number) => {
+    let s = 0;
+    for (let i = 0; i < 2000; i++) {
+      const d = coverDetail(D, [50 + ((i * 0.6180339) % 37), 60 + ((i * 0.4142135) % 29), 70 + ((i * 0.7320508) % 31)], px);
+      s += d.slope[0] ** 2 + d.slope[1] ** 2;
+    }
+    return Math.sqrt(s / 2000);
+  };
+  assert.equal(TOP_MIN_PX, 4);
+  // The octave of a cell is gone at 4 pixels a cell and whole at 8; the cover's own octave is whole at both.
+  const at = [51.3, 62.1, 73.7] as [number, number, number];
+  assert.ok(rms(4) < 0.75 * rms(8), `${rms(4)} against ${rms(8)}`);
+  assert.ok(coverDetail(NUM, at, 4).spread < coverDetail(NUM, at, 1).spread, "the cover keeps it");
 });

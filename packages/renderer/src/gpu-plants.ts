@@ -9,9 +9,10 @@
 //
 // Light: the ground's (GroundLight). A leaf is lit on whichever side faces the star, less through its back; how deep in
 // the crown it sits takes the sky's light down. Colour: the lineage's own (kernel pigments, VG1), never a green.
+import { corner } from "./corner.ts";
 import { BufferAttribute, BufferGeometry, DataArrayTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, DynamicDrawUsage, Group, InstancedInterleavedBuffer, InstancedMesh, Matrix4, Vector3 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Discard, Fn, abs, attribute, clamp, dot, float, floor, fract, instancedDynamicBufferAttribute, max, min, mix, normalLocal, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, texture, uniform, uv, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { Discard, Fn, abs, clamp, dot, float, floor, fract, instancedDynamicBufferAttribute, max, min, mix, normalLocal, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, texture, uniform, uv, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { bounceOf, standVisOf, type GroundLight } from "./gpu-ground.ts";
 import type { GroundClipmap } from "./ground-clipmap.ts";
 import { crownHoldsEye, PlantField, type Plant, type PlantReach } from "./ground-plants.ts";
@@ -106,11 +107,11 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
     })();
     m.colorNode = Fn(() => {
       const t: N = instancedDynamicBufferAttribute(tone, "vec4");
-      const l: N = attribute("plant", "vec3");
+      const l: N = corner("plant", "vec3");
       const p = positionWorld;
       const n = normalize(vN);
       // The leaves of a spray, in pairs swept forward along its stalk, cut out of the one face that carries them.
-      const s: N = attribute("spray", "vec3");
+      const s: N = corner("spray", "vec3");
       const across = abs(s.y);
       const along = fract(s.x.mul(s.z).sub(across.mul(1.1)));
       const leaf = abs(along.sub(0.5)).lessThan(mix(float(0.48), float(0.24), across)).or(across.lessThan(0.07));

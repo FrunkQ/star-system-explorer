@@ -21,6 +21,7 @@ import type { RecipeDoc } from "../recipe.ts";
 import { MOST_PX, ratioSteps, restRatio, sharpest } from "./sharp.ts";
 import { REST_AFTER_MS, REST_FRAMES, RestClock, RestLayer, type RestState } from "../still.ts";
 import { FrameTimes } from "../governor.ts";
+import { cardClock, type CardClock } from "../card-time.ts";
 import { TrueRun, type TrueSettings, type TrueStatus } from "../true-run.ts";
 import { quality as qualityChoice } from "../device.ts";
 import { LIBRARY } from "../passes.ts";
@@ -126,6 +127,12 @@ export interface StageOptions {
    * arrives through `setLayer`, and `drawLayer` draws each frame on the renderer the stage has sized.
    */
   layer?: Omit<DeviceAsk, "alpha" | "timing">;
+  /** A layer stage: its picture has thin built parts (a tower's struts, a mast), so its edges are smoothed where the
+   * device can (`quality.samples`). Asked before each frame; best kept the same, as a change builds its shaders again. */
+  smooths?(): boolean;
+  /** A layer stage: the frame just drawn also made things kept for later (the ground baked as it is read). The card's time
+   * for it says nothing of the frames to come, so it is not told to the governor. */
+  keeping?(): boolean;
   /** A layer stage's frame: draw on the renderer (already sized to `f`); `rest` set while sharpening. False: nothing
    * drawn; "part" and "held" as `Gpu.draw`'s: the frame waits on shaders, and is asked for again as they are ready. */
   drawLayer?(f: StageFrame, rest: RestStep | null): boolean | "part" | "held";
@@ -226,11 +233,16 @@ export function createStage(o: StageOptions): Stage {
   // The last frame waits on shaders being built in the background (builds.ts): it is drawn again as each is ready, and
   // the picture is not at rest until it is whole.
   let late = false;
+  // It lacks only its worlds' clouds and air (`Gpu.draw` "bare"): it comes to rest and sharpens without them, for they can
+  // be a minute in the building, and is drawn afresh once nothing is left to build. It is not settled until then.
+  let bare = false;
   // It was a frame at rest: the same rest frame is drawn again. Taken as a move instead, the picture would leave rest,
   // draw at the moving tier, come to rest and wait on the still tier's shaders once more, without end.
   let lateRest = false;
   const onBuilt = () => {
-    if (!late || disposed) return;
+    if (disposed) return;
+    if (bare && !late && !gpu?.builds.pending) return invalidate();
+    if (!late) return;
     if (!lateRest) return invalidate();
     if (restFrame || restTimer) return;
     restFrame = pageFrame(restStep);
@@ -238,6 +250,9 @@ export function createStage(o: StageOptions): Stage {
   // A layer stage's renderer and its scene (step D).
   const layered = !o.frame;
   let device: Device | null = null;
+  let layerClock: CardClock | null = null;
+  /** The card's own time for the last frames, where the view asked for timing and the device can say. */
+  const cardMs = () => gpu?.gpuMs ?? layerClock?.ms ?? null;
   let scene: { dispose(): void } | null = null;
   let sceneGen = 0;
   let drawnW = 0;
@@ -339,7 +354,7 @@ export function createStage(o: StageOptions): Stage {
     if (o.pixelRatio === "rest") {
       if (run) return run.ratio(atRest);
       if (!atRest) return 1;
-      return restRatio(ratioSteps(top(w, h)), 1, gpu?.gpuMs ?? restMs);
+      return restRatio(ratioSteps(top(w, h)), 1, cardMs() ?? restMs);
     }
     if (o.pixelRatio) return o.pixelRatio(w, h);
     const screen = screenRatio();
@@ -348,12 +363,15 @@ export function createStage(o: StageOptions): Stage {
 
   let lastStatus = "";
   let lastEmit = -1e9;
+  /** Where rest stands, as told: never "sharp" while a world still waits on its clouds. */
+  const restState = () => (bare && rest().state === "sharp" ? "sharpening" : rest().state);
+
   const tell = (force = false) => {
     if (!o.onstatus) return;
     const r = rest();
     const q = run?.status() ?? null;
-    const s: StageStatus = { backend, reason, frames, rest: r.state, rest_frames: r.frames, work_ms: workMs, quality: q };
-    const sig = `${backend}|${r.state}|${r.frames}|${q?.tier}|${q?.level}|${q?.badge.short ?? ""}`;
+    const s: StageStatus = { backend, reason, frames, rest: restState(), rest_frames: r.frames, work_ms: workMs, quality: q };
+    const sig = `${backend}|${s.rest}|${r.frames}|${q?.tier}|${q?.level}|${q?.badge.short ?? ""}`;
     const now = performance.now();
     // At most four times a second while frames run on, at once when anything but the frame count changed.
     if (!force && sig === lastStatus && now - lastEmit < 250) return;
@@ -398,7 +416,7 @@ export function createStage(o: StageOptions): Stage {
     if (disposed) return true;
     if (frames === 0) return false;
     if (level === "rough") return true;
-    if (late || o.busy?.()) return false;
+    if (late || bare || o.busy?.()) return false;
     if (level === "proper") return true;
     if (travel || running()) return false;
     // At rest: sharpened where the picture sharpens, else drawn and still.
@@ -450,7 +468,7 @@ export function createStage(o: StageOptions): Stage {
     if (o.pixelRatio !== "rest") return;
     if (atRest) (sharp = true), (firstMove = true);
     else if (firstMove) firstMove = false;
-    else if (!late) sharp = false;
+    else if (!late && !bare) sharp = false;
     if (!sharp) return;
     const { width, height } = cssSize();
     if (ratio(width, height, true) > ratio(width, height, false)) notTimed = 4;
@@ -463,6 +481,7 @@ export function createStage(o: StageOptions): Stage {
     lastNow = now;
     const k = step?.k ?? null;
     const jitter = step?.jitter;
+    if (layered && run) (run.smooths = !!o.smooths?.()), (run.timed = !!layerClock?.timed);
     const f0 = frameInfo(now, k !== null && k > 0);
     if (!f0) return false;
     // The 2D picture's rest frame: drawn once at twice the size off screen, then laid on the rest layer.
@@ -498,7 +517,8 @@ export function createStage(o: StageOptions): Stage {
         ...(finish ? { finish } : {}),
         ...(jitter && (jitter[0] !== 0 || jitter[1] !== 0) ? { jitter } : {}),
       }, "stand-in");
-      late = came !== "drawn";
+      late = came === "held" || came === "part";
+      bare = came === "bare";
       if (came === "held") return false;
     } else if (backend === "canvas2d" && (canvas2d || big2d)) {
       const into = big2d ?? canvas2d!;
@@ -533,6 +553,7 @@ export function createStage(o: StageOptions): Stage {
       if (!scene) return false;
       const came = o.drawLayer?.(f, step) ?? false;
       late = came === "held" || came === "part";
+      if (came !== false) layerClock?.drawn(!!o.keeping?.());
       if (came === false || came === "held") return false;
     } else if (backend === "canvas2d" && canvas2d && o.paintPlain) {
       if (canvas2d.width !== f.width) canvas2d.width = f.width;
@@ -589,10 +610,13 @@ export function createStage(o: StageOptions): Stage {
         if (notTimed > 0) notTimed--;
       }
       else if (run) {
+        // A layer's own card time says how sharp it may be, not what it may leave out: the ground's quality is set by what
+        // the page can keep up with (GOV3). Told the card's 28 to 38 ms, an AMD 890M that kept a German wood's trees
+        // went down to Light and lost them (29 Dec 2026).
         const took = gpu?.gpuMs ?? workMs;
         // One long gap is a pause of the page (ground being read, a base set down); gaps that keep coming are the frames.
         const pace = pauses.pace(period, took);
-        run.frame(pace > 2 * run.budget_ms ? Math.max(took, pace) : took, wall, gpu?.gpuMs ?? null);
+        run.frame(pace > 2 * run.budget_ms ? Math.max(took, pace) : took, wall, cardMs());
       }
       ownRest.moved(wall);
       stopRest();
@@ -628,7 +652,7 @@ export function createStage(o: StageOptions): Stage {
   /** The live canvas says where rest stands (`data-rest`), whichever way it sharpens. */
   const markRest = () => {
     const live = backend === "canvas2d" ? canvas2d : canvas;
-    if (live) live.dataset.rest = rest().state;
+    if (live) live.dataset.rest = restState();
   };
 
   function stopRest() {
@@ -791,6 +815,7 @@ export function createStage(o: StageOptions): Stage {
         if (disposed) return void d?.renderer.dispose();
         if (!d) return useCanvas("no GPU path on this device");
         device = d;
+        layerClock = cardClock(d.renderer);
         backend = d.backend;
         reason = d.backend === "webgpu" ? "WebGPU" : "WebGL2 (no WebGPU here)";
         deviceReady(d);

@@ -6,13 +6,14 @@ import { HEAT_COUNTS } from "../../ui-contract/src/index.ts";
 import { limbSegments } from "./limb.ts";
 import type { StageLight } from "./lights.ts";
 import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, FrontSide, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, type Object3D, OrthographicCamera, PerspectiveCamera, PointLight, Points, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
-import { dotPx, dotSprite, ribbon, setDots } from "./screen-dots.ts";
+import { dotAngle, dotPx, dotSprite, ribbon, setDots } from "./screen-dots.ts";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointsNodeMaterial, SpriteNodeMaterial } from "three/webgpu";
 import { attribute, clamp, dot, float, fwidth, length, max, normalize, normalView, positionView, texture as textureNode, sRGBTransferEOTF, uniform, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { ringLight, ringLook, RING_LOOK_SCALE, type RingLookData } from "./rings.ts";
-import { cardTime } from "./card-time.ts";
+import { cardClock } from "./card-time.ts";
+import { EDGE_LOOKS } from "./stage/sharp.ts";
 import { startFinish, type Finish } from "./finish.ts";
 import { makeLightClouds, type LightCloud } from "./gpu-light-cloud.ts";
 import { openDevice } from "./stage/device.ts";
@@ -231,9 +232,6 @@ import { LONG_CLIP } from "./stars-behind.ts";
 export { LONG_CLIP };
 import { buildsOf, type Builds } from "./stage/builds.ts";
 
-/** Looks at each pixel's edges while a craft is in the picture (finish.ts `samples`): what every card offers. */
-const CRAFT_SAMPLES = 4;
-
 /** Wireframe in the shared Gpu: the look, the ink for what has no colour of its own, Flat lit's light. */
 export interface WireDraw {
   look: WireLook;
@@ -271,9 +269,11 @@ export interface Gpu {
    * Draw a frame. `late`: a picture through the finish builds its shaders in the background (stage/builds.ts), so no
    * tab waits on them. "stand-in": a world whose own are not ready is a plain ball of its colour, and other things are
    * left out until they are. "whole": nothing is put in their place (a still, which draws again until all is there).
-   * Absent: built in line. Says what came of it: all "drawn", "part" of it, or "held" (the canvas left as it was).
+   * Absent: built in line. Says what came of it: all "drawn"; "bare", all but what worlds wear (their
+   * clouds and air), which is long in the building and leaves a picture whole enough to sharpen; "part" of it; or "held"
+   * (the canvas left as it was).
    */
-  draw(o: GpuDraw, late?: "stand-in" | "whole"): "drawn" | "part" | "held";
+  draw(o: GpuDraw, late?: "stand-in" | "whole"): "drawn" | "bare" | "part" | "held";
   /** Shaders being built in the background. */
   readonly builds: Builds;
   dispose(): void;
@@ -283,27 +283,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   const device = await openDevice(canvas, { alpha: !!opts.alpha, timing: !!opts.timing });
   if (!device) return null;
   const { renderer, backend } = device;
-  // Frame timing: each frame's timestamp queries are read back after it (a frame late), so the pool never fills.
-  const timed = !!opts.timing && !!(renderer.backend as { trackTimestamp?: boolean }).trackTimestamp;
-  let gpuMs: number | null = null;
-  let resolving = false;
-  let unread = 0;
-  const resolveTiming = () => {
-    if (!timed) return;
-    unread++;
-    if (resolving) return;
-    resolving = true;
-    // The frames since the last read-back are read together: their mean is the frame's time.
-    const n = unread;
-    unread = 0;
-    renderer
-      .resolveTimestampsAsync("render")
-      .then((d) => {
-        gpuMs = cardTime(renderer, d, n) ?? gpuMs;
-      })
-      .catch(() => undefined)
-      .finally(() => (resolving = false));
-  };
+  // Frame timing (card-time.ts): only where the view asked for it.
+  const card = cardClock(renderer);
   const builds = buildsOf(renderer);
   // A world whose shaders are still being built: a plain ball of its colour in the scene's own light.
   const plains = new Map<string, MeshLambertMaterial>();
@@ -844,7 +825,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   return {
     backend,
     get gpuMs() {
-      return gpuMs;
+      return card.ms;
     },
     builds,
     draw(o, late) {
@@ -1153,7 +1134,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         // One drawn pixel's angle: drawn smaller than the view (the tier's render scale), each spans more sky.
         // Drawn at more pixels a point of the page, a star stays that point across and as bright.
         starMat.size = dot_px;
-        const pixel = (o.fovY / Math.max(1, o.height) / Math.max(0.25, Math.min(1, o.finish?.render_scale ?? 1))) * dot_px;
+        const pixel = dotAngle(o.fovY / Math.max(1, o.height), o.ratio ?? 1, Math.max(0.25, Math.min(1, o.finish?.render_scale ?? 1)));
         const k = (Math.PI / (pixel * pixel)) * (o.stars.gain ?? 1);
         const sig = `${o.stars.key}|${k}|${o.stars.version ?? ""}`;
         if (sig !== starSig) {
@@ -1226,10 +1207,12 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         const b = (spaceBuilt ??= createSpaceBuilt(renderer, backend));
         if (b.set(o.builts.things, camera.near, o.height / 2 / Math.tan(o.fovY / 2), camera, o.builts.world)) (scene.add(b.group), (crafts = true));
       } else if (spaceBuilt) (spaceBuilt.dispose(), (spaceBuilt = null));
-      renderer.setSize(o.width, o.height, false);
-      let came = "drawn" as "drawn" | "part" | "held";
+      // Only when it changes: setting a canvas's size, even to what it is, has the browser make its pictures anew.
+      const [w, h] = [Math.floor(o.width * renderer.getPixelRatio()), Math.floor(o.height * renderer.getPixelRatio())];
+      if (canvas.width !== w || canvas.height !== h) renderer.setSize(o.width, o.height, false);
+      let came = "drawn" as "drawn" | "bare" | "part" | "held";
       const standIn = (missed: ReadonlySet<Object3D>) => {
-        came = "part";
+        came = [...missed].every((x) => dress.has(x)) ? "bare" : "part";
         let put = false;
         if (late === "stand-in")
           for (const x of missed) {
@@ -1246,7 +1229,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         return put ? ("again" as const) : ("show" as const);
       };
       if (o.finish && !o.wire) {
-        const shown = (finish ??= startFinish(renderer)).render(scene, cam, { ...(late ? { late: standIn } : {}), ...(o.clear ? { clear: true } : {}), exposure: o.finish.exposure ?? 1, stretch: o.finish.stretch, ...(o.finish.soft ? { soft: o.finish.soft } : {}), ...(o.finish.mapped ? { mapped: true } : {}), pixel_deg: o.ortho ? 0 : (o.fovY * 180) / Math.PI / Math.max(1, o.height), glare: !o.ortho && o.finish.glare !== false, rungs: o.finish.rungs, glare_scale: o.finish.glare_scale, render_scale: o.finish.render_scale, samples: crafts && !o.finish.plain_edges ? CRAFT_SAMPLES : 1, accumulate: o.finish.accumulate });
+        const shown = (finish ??= startFinish(renderer)).render(scene, cam, { ...(late ? { late: standIn } : {}), ...(o.clear ? { clear: true } : {}), exposure: o.finish.exposure ?? 1, stretch: o.finish.stretch, ...(o.finish.soft ? { soft: o.finish.soft } : {}), ...(o.finish.mapped ? { mapped: true } : {}), pixel_deg: o.ortho ? 0 : (o.fovY * 180) / Math.PI / Math.max(1, o.height), glare: !o.ortho && o.finish.glare !== false, rungs: o.finish.rungs, glare_scale: o.finish.glare_scale, render_scale: o.finish.render_scale, samples: crafts && !o.finish.plain_edges ? EDGE_LOOKS : 1, accumulate: o.finish.accumulate });
         if (!shown) came = "held";
         // A canvas with nothing on it yet has no last picture to keep: plain balls stand there until the finish is built.
         if (!shown && !pictured && late === "stand-in" && worlds.size) {
@@ -1263,7 +1246,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         }
       } else renderer.render(scene, cam);
       if (came !== "held") pictured = true;
-      resolveTiming();
+      card.drawn();
       // Lines, dots and Vector's spots are built each frame: let their geometry go (the shapes the module keeps stay).
       scene.traverse((x) => (x instanceof Line || x instanceof Points || ((x instanceof Sprite || x instanceof Mesh) && (x.userData.wireSpots || x.userData.dots))) && x !== starPoints && !x.userData[WIRE_KEEP] && !x.userData.lightCloud && x.geometry.dispose());
       worlds.clear();

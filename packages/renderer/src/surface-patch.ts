@@ -309,6 +309,51 @@ export function wetCover(cover: number, depth: number): boolean {
   return cover !== 0 && !(cover === COVER_ICE && !(depth > 0));
 }
 
+/** A cover that is a sea's or a lake's liquid. */
+export const isSea = (cover: number): boolean => cover === COVER_WATER || cover === COVER_HYDROCARBON;
+
+const ANY_ROCK = -1;
+/**
+ * What this world's own open ground of a rock sends back, thousandths (of any rock where none of it is open; null where
+ * no ground is open at all): the mean over the tiles' places with nothing lying on them.
+ */
+export function openGround(tiles: readonly SurfaceTile[]): (material: number) => number | null {
+  const open = new Map<number, [number, number]>();
+  const add = (m: number, a: number) => {
+    const [sum, n] = open.get(m) ?? [0, 0];
+    open.set(m, [sum + a, n + 1]);
+  };
+  for (const t of tiles)
+    for (let k = 0; k < t.cover.length; k++)
+      if (t.cover[k] === 0 && !(t.snow?.[k]! > 0)) (add(t.material[k]!, t.albedo[k]!), add(ANY_ROCK, t.albedo[k]!));
+  return (m) => {
+    const o = open.get(m) ?? open.get(ANY_ROCK);
+    return o ? Math.round(o[0] / o[1]) : null;
+  };
+}
+
+/**
+ * Whether a liquid is drawn over a point where the drawn ground stands at `z`, and the kernel's sample that says what is
+ * seen there. The liquid runs level across every cell with a wet corner (`wetOnly`), so its edge is where the ground
+ * rises through it, not where the nearest sample turns wet: samples are tens of metres apart.
+ */
+export function seenAt(p: Patch, x: number, y: number, z: number): { point: GroundPoint; wet: boolean } {
+  const i = Math.min(p.n - 2, Math.max(0, Math.floor((x + p.half_m) / p.step_m)));
+  const j = Math.min(p.n - 2, Math.max(0, Math.floor((y + p.half_m) / p.step_m)));
+  let wet = false;
+  const best: [GroundPoint | null, GroundPoint | null] = [null, null];
+  const far = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
+  for (let c = 0; c < 4; c++) {
+    const [cx, cy] = [-p.half_m + (i + (c & 1)) * p.step_m, -p.half_m + (j + (c >> 1)) * p.step_m];
+    const g = patchPoint(p, cx, cy);
+    const w = wetCover(g.cover, g.depth) ? 1 : 0;
+    if (w && g.z > z) wet = true;
+    const d = (cx - x) ** 2 + (cy - y) ** 2;
+    if (d < far[w]!) ((far[w] = d), (best[w] = g));
+  }
+  return { point: best[wet ? 1 : 0] ?? best[wet ? 0 : 1]!, wet };
+}
+
 /** One point of ground for a mesh: height above the datum, and what lies there. */
 export interface GroundPoint {
   z: number;
@@ -447,6 +492,35 @@ export function patchPoint(p: Patch, x: number, y: number): GroundPoint {
   const k = j * p.n + i;
   const z = heightAt(p, x, y);
   return { z, cover: p.cover[k]!, material: p.material[k]!, albedo: p.albedo[k]!, depth: Math.max(0, p.height_m[k]! - p.floor_m[k]!), ...(p.liquid ? { liquid: p.liquid } : {}), ...(p.bare && p.bare[k * 3]! >= 0 ? { bare: [p.bare[k * 3]!, p.bare[k * 3 + 1]!, p.bare[k * 3 + 2]!] as const } : {}), ...(p.plants && p.plants[k * 4 + 3]! > 0 ? { plants: [p.plants[k * 4]!, p.plants[k * 4 + 1]!, p.plants[k * 4 + 2]!, p.plants[k * 4 + 3]!] as const } : {}) };
+}
+
+/**
+ * The near water, a surface of its own over the baked ground (`wetOnly`), out to `reach_m`: the near patch's, then the
+ * coarser patch's. It has to run as far as the baked ground does. Past the near patch the coarser sheet is laid under the
+ * baked ground, its water with it, so without this the bare sea floor showed there as a dark band with square corners
+ * (Kennedy from 500 m up, RTX 4070, 29 Dec 2026).
+ */
+export function nearSea(near: Patch, coarse: Patch, reach_m: number, radius_m: number) {
+  const more = Math.max(0, Math.ceil((reach_m - near.half_m) / near.step_m));
+  const inNear = (x: number, y: number) => Math.max(Math.abs(x), Math.abs(y)) <= near.half_m * (1 + 1e-9);
+  return wetOnly(groundMesh("sea", near.n + 2 * more, near.half_m + more * near.step_m, 0, radius_m, (x, y) => patchPoint(inNear(x, y) ? near : coarse, x, y), 1));
+}
+
+/**
+ * How much light the ground of a patch sends back up, red, green, blue: the mean over it of what each point is drawn
+ * as, liquid and plants included. In steps of a fiftieth, so a patch read again a little finer is the same ground.
+ */
+export function groundBack(p: Patch): [number, number, number] {
+  const sum = [0, 0, 0];
+  const stride = Math.max(1, Math.floor(p.n / 48));
+  let count = 0;
+  for (let j = 0; j < p.n; j += stride)
+    for (let i = 0; i < p.n; i += stride) {
+      const c = groundColours(patchPoint(p, i * p.step_m - p.half_m, j * p.step_m - p.half_m)).albedo;
+      for (let k = 0; k < 3; k++) sum[k]! += Math.min(1, Math.max(0, c[k]!));
+      count++;
+    }
+  return sum.map((s) => Math.round((50 * s) / count) / 50) as [number, number, number];
 }
 
 /**
