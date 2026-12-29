@@ -88,7 +88,7 @@
     <div class="kept" data-otc-kept-list>
       <p class="sub">Kept on this computer: they reopen in their places at a press, next session too.</p>
       <ul class="open" aria-label="Screens kept on this computer">
-        {#each kept as k (k.name)}
+        {#each kept as k}
           <li data-otc-kept={k.name}>
             <span><b>{k.name}</b> <span class="sub">{roleName(k.seat)}{k.split === "whole" ? "" : ` · ${SPLITS[k.split].words}`}{k.at ? "" : " · a window to drag"}</span></span>
             <button type="button" class="quiet" data-otc-forget onclick={() => forget(k.name)}>Forget</button>

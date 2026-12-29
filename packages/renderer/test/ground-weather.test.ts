@@ -1,7 +1,7 @@
 // The weather over the ground view (WX1): the kernel's cloud and falling drops as the shaders take them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { airUnderDeck, cloudLetsThrough, deckExposure, deckMeter, deckPattern, deckSeen, DECK_N, groundWeather, landing, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
+import { airUnderDeck, cloudLetsThrough, deckExposure, deckMeter, deckPattern, deckSeen, DECK_N, groundWeather, landing, pastDrops, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
 import { adaptedExposureView, groundAir, skyOnGround, sunLux, sunThrough, type ViewSample } from "../src/ground-air.ts";
 import { patchAt, type CloudPatch } from "../src/ground-cloud-patch.ts";
 import type { PlaceWeather } from "../../ui-contract/src/index.ts";
@@ -21,6 +21,13 @@ test("a clear dry place asks nothing of the picture", () => {
   assert.equal(groundWeather(place({ falling: "rain", falling_mm_day: 0.02, falls: rain }), 0), null, "a day's trace of rain is not falling out of a clear sky");
   assert.equal(underDeck(null), 1);
   assert.equal(deckExposure(null), 1);
+});
+
+test("a lamp's glow is lost in the rain between, and in none above the cloud it falls from", () => {
+  const w = { deck: { cover: 1, base_m: 1000, top_m: 3000, lift_m: 1000, optical_depth: 25 }, falls: rain };
+  assert.equal(pastDrops(null, 0, 500, 500), 1);
+  assert.ok(Math.abs(pastDrops(w, 2, 2, 1000) - Math.exp(-0.46)) < 1e-6, "level, all the way through drops");
+  assert.ok(Math.abs(pastDrops(w, 5000, 0, 5000) - Math.exp(-0.46)) < 1e-6, "from above, only the last kilometre has drops");
 });
 
 test("cloud on cloud is one deck over the site's own ground; a thin veil above it is left out", () => {

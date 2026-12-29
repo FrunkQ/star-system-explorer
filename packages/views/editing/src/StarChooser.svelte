@@ -228,7 +228,7 @@
       onkeydown={key}
       data-star-track
     >
-      {#each walls as w (w.says)}<span class="wall" style="left: {massPos(w.at, lo, hi) * 100}%" title={w.says}></span>{/each}
+      {#each walls as w}<span class="wall" style="left: {massPos(w.at, lo, hi) * 100}%" title={w.says}></span>{/each}
       {#if shown !== null}<span class="mark" class:pencil={held !== null} style="left: {massPos(shown, lo, hi) * 100}%" data-star-mark></span>{/if}
     </div>
     <div class="letters" aria-hidden="true">

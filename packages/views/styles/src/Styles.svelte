@@ -207,14 +207,14 @@
         {#if verdict?.ok}
           <p class="ok" role="status"><Stamp kind="validated" tilt={false} /> Every setting fits the schema. Cost: {verdict.cost}{verdict.by.length ? ` (${verdict.by.join(", ")})` : ""}, within {COSTS.indexOf(verdict.cost) <= COSTS.indexOf(TIER_RUNS_UP_TO[tier]!) ? "budget" : "?"}.</p>
         {:else if verdict}
-          <div class="problems" role="alert"><Stamp kind="rejected" tilt={false} /><ul>{#each verdict.errors as e (e)}<li>{e}</li>{/each}</ul></div>
+          <div class="problems" role="alert"><Stamp kind="rejected" tilt={false} /><ul>{#each verdict.errors as e}<li>{e}</li>{/each}</ul></div>
         {/if}
       </div>
 
       {#if diff.length}
         <div class="k">Change</div>
         <table class="diff" aria-label="Change from {style?.name ?? 'the defaults'}">
-          <tbody>{#each diff as c (c.name)}<tr><th scope="row" class="m">{c.name}</th><td class="m del">{show(c.before)}</td><td class="m ins">{show(c.after)}</td></tr>{/each}</tbody>
+          <tbody>{#each diff as c}<tr><th scope="row" class="m">{c.name}</th><td class="m del">{show(c.before)}</td><td class="m ins">{show(c.after)}</td></tr>{/each}</tbody>
         </table>
       {/if}
 

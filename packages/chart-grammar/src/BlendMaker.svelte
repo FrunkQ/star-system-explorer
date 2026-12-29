@@ -131,8 +131,8 @@
     <textarea rows="2" bind:value={draft.why} data-blend-why></textarea>
   </label>
 
-  {#if problems.length}<ul class="said bad" role="status" data-blend-problems>{#each problems as p (p)}<li>{p}</li>{/each}</ul>{/if}
-  {#if notes.length}<ul class="said" data-blend-notes>{#each notes as n (n)}<li>{n}</li>{/each}</ul>{/if}
+  {#if problems.length}<ul class="said bad" role="status" data-blend-problems>{#each problems as p}<li>{p}</li>{/each}</ul>{/if}
+  {#if notes.length}<ul class="said" data-blend-notes>{#each notes as n}<li>{n}</li>{/each}</ul>{/if}
   {#if note}<p class="said" role="status" data-blend-note>{note}</p>{/if}
 
   <div class="row act">

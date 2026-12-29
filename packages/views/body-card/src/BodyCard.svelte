@@ -362,7 +362,7 @@
       <div data-ship-card={shipNow.construct}>
         <p class="prose">{shipNow.words[0]?.toUpperCase()}{shipNow.words.slice(1)}.</p>
         <dl class="ship-facts">
-          {#each shipFacts as f (f.label)}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}
+          {#each shipFacts as f}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}
           {#if light}
             <dt><label for="light-to-{shipNow.construct}">Light delay to</label></dt>
             <dd data-light-delay={light.delay_s} title={light.why}>
@@ -390,7 +390,7 @@
         {#if mission}
           <section class="mission" data-mission={shipNow.construct} aria-label="Its mission">
             {#if mission.about}<p class="prose">{mission.about}</p>{/if}
-            <dl class="ship-facts">{#each mission.facts as f (f.label)}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}</dl>
+            <dl class="ship-facts">{#each mission.facts as f}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}</dl>
             {#if mission.link}<p class="note"><a href={mission.link.href} target="_blank" rel="noopener noreferrer">{mission.link.label}</a></p>{/if}
             {#if mission.credit}<p class="note credit">{mission.credit}</p>{/if}
           </section>

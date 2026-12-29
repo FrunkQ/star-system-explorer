@@ -350,7 +350,7 @@
               {route.name}, {dateWords(fromPresent(route.from_s), calendar, true)} to {dateWords(fromPresent(route.to_s), calendar, true)}{route.events.length ? `, ${route.events.length} events` : ""}.
               {#if route.events.length}
                 <ol class="events" data-postcard-route-events>
-                  {#each route.events as e (`${e.at_s}:${e.kind}:${e.words}`)}<li data-route-event={e.kind}><span class="quiet">{dateWords(fromPresent(e.at_s), calendar, true)}</span> {stopCaption({ events: [e] }, "captions")}</li>{/each}
+                  {#each route.events as e}<li data-route-event={e.kind}><span class="quiet">{dateWords(fromPresent(e.at_s), calendar, true)}</span> {stopCaption({ events: [e] }, "captions")}</li>{/each}
                 </ol>
               {/if}
             {:else}
