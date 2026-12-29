@@ -332,9 +332,11 @@ pub fn nucleus(
     }
     // The history: steady accretion from star formation plus any episode under way.
     let eps = np.radiative_efficiency;
-    let point = |t: f64, mass_g3: f64, sfr: f64| -> NucleusPoint {
-        let mut mass = mass_g3;
-        let mut mdot = gp.black_hole_steady * sfr / (1.0 - eps);
+    let laws = crate::landing::Laws::held();
+    let own = gp.hole_growth(halo.hole);
+    let point = |s: &crate::galaxy::GalaxyState| -> NucleusPoint {
+        let (t, mut mass) = (s.t_gyr, s.black_hole);
+        let mut mdot = laws.hole_grows(s.stars, s.z) * own * s.sfr / (1.0 - eps);
         for e in &episodes {
             if t >= e.start_gyr && t < e.end_gyr {
                 // G3 booked the whole feed at once; part of it is still to come.
@@ -355,12 +357,8 @@ pub fn nucleus(
             class: np.class(l, lambda),
         }
     };
-    let history: Vec<NucleusPoint> = g
-        .history
-        .iter()
-        .map(|s| point(s.t_gyr, s.black_hole, s.sfr))
-        .collect();
-    let now = point(g.now.t_gyr, g.now.black_hole, g.now.sfr);
+    let history: Vec<NucleusPoint> = g.history.iter().map(point).collect();
+    let now = point(&g.now);
     // Mergers: the incoming galaxy's hole, in proportion to the mass ratio.
     let now_gyr = g.now.t_gyr;
     let mergers = mergers_with(halo, edits)

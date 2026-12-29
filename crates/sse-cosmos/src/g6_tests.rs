@@ -60,6 +60,7 @@ fn env<'a>(s: &Setup, g: &'a Galaxy, d: &'a Disc) -> GalaxyEnvelope<'a> {
         remains: Default::default(),
         texture: Default::default(),
         arms: Default::default(),
+        layers: Default::default(),
     }
 }
 
@@ -206,10 +207,11 @@ fn g6_edits_change_only_what_follows() {
     // merging galaxies (ex-situ stars), and nothing else.
     let exsitu = gq.now.black_hole - s.cp.galaxy.seed_black_hole;
     assert!(gq.active_nuclei.is_empty() && exsitu >= 0.0);
-    assert!(
-        exsitu <= s.cp.galaxy.exsitu_black_hole * gq.now.bulge * (1.0 + 1e-9),
-        "{exsitu}"
-    );
+    let laws = crate::landing::Laws::held();
+    let most = (gq.history.iter())
+        .map(|x| laws.hole_brought(gq.now.stars, x.z, s.cp.galaxy.return_fraction))
+        .fold(0.0, f64::max);
+    assert!(exsitu <= most * gq.now.bulge, "{exsitu}");
     assert!(gq.now.black_hole < g0.now.black_hole);
     // Bad edits are refused.
     assert!(galaxy::check_edits(

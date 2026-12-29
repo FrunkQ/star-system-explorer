@@ -1571,6 +1571,125 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.crater.pit_height",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "roughness",
+     "letter": "q"
+    },
+    {
+     "port": "pit_relief",
+     "letter": "c"
+    },
+    {
+     "port": "width",
+     "letter": "L"
+    },
+    {
+     "port": "fallen",
+     "letter": "F"
+    },
+    {
+     "port": "since_lava",
+     "letter": "V"
+    },
+    {
+     "port": "fallen_this_wide",
+     "letter": "W"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "height",
+     "letter": "h"
+    }
+   ],
+   "positive": [
+    {
+     "port": "fallen",
+     "says": "the craters that have fallen"
+    }
+   ],
+   "references": [
+    "Gault, D. E. 1970, Radio Science 5, 273: saturation and equilibrium conditions for impact cratering on the lunar surface. doi:10.1029/RS005i002p00273"
+   ],
+   "shown": "h = c λ √(1 − e^(−n W/F)), n = max(−ln(1 − q²(1 − e^(−F))), V)",
+   "equation": {
+    "name": "How tall the worn pits too small for a map stand",
+    "formula": "n = max(-ln(1 - q ^ 2 * (1 - exp(-F))), V)\nh = c * L * sqrt(1 - exp(-n * W / F))",
+    "inputs": {
+     "q": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "how rough the map is here, over the world's roughest ground"
+     },
+     "c": {
+      "kind": "crater.pit_relief",
+      "unit": "1",
+      "name": "how tall ground full of worn pits is, over their width"
+     },
+     "L": {
+      "kind": "ground.wavelength",
+      "unit": "m",
+      "name": "how wide the pits are"
+     },
+     "F": {
+      "kind": "crater.fill",
+      "unit": "1",
+      "name": "craters the map could show made since the world formed, over the most the ground can hold"
+     },
+     "V": {
+      "kind": "crater.fill",
+      "unit": "1",
+      "name": "the same, made since its lava plains"
+     },
+     "W": {
+      "kind": "crater.fill",
+      "unit": "1",
+      "name": "craters as wide as these pits made since the world formed, over the most the ground can hold"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "how tall the ground stands at that width, as a typical height"
+     }
+    },
+    "source": {
+     "text": "Gault, D. E. 1970, Radio Science 5, 273: saturation and equilibrium conditions for impact cratering on the lunar surface",
+     "doi": "10.1029/RS005i002p00273",
+     "where": "craters fill the ground by chance until it is full; that heights add as the root of the count, and the share c fitted to the Moon, are the fudge register's (L7-fill)"
+    },
+    "explain": {
+     "curious": "Between the craters you can see on the Moon are countless older ones, worn down to soft dimples. Old ground is full of them. Young lava has had time for only a few.",
+     "science": "Pits that fall at random add their heights as the square root of their number, so the map's roughness squared gives the share of the oldest ground's craters. Small sizes fill the ground sooner than large ones."
+    },
+    "examples": [
+     {
+      "q": 1.0,
+      "c": 0.005,
+      "L": 1000.0,
+      "F": 13.0,
+      "V": 0.03,
+      "W": 65.0,
+      "h": 5.0
+     },
+     {
+      "q": 0.1,
+      "c": 0.005,
+      "L": 1000.0,
+      "F": 13.0,
+      "V": 0.03,
+      "W": 65.0,
+      "h": 1.8660923314170592
+     }
+    ]
+   }
   }
  ]
 }

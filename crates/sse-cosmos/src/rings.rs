@@ -10,10 +10,12 @@
 //!   it carries the metals of the hot gas round the galaxy, where the winds'
 //!   metals have mixed in, and turning slower than the disc it drags the
 //!   disc's gas inwards;
-//! - star formation: Kennicutt-Schmidt, Sigma_SFR = A Sigma_gas^1.4
-//!   (Kennicutt 1998), dropping steeply below a threshold density
-//!   (Martin and Kennicutt 2001);
-//! - winds: the galaxy's mass loading at that time;
+//! - star formation: from the cold clouds the disc's own weight squeezes its
+//!   gas into (`sse.galaxy.stars_from_clouds`);
+//! - winds: the galaxy's mass loading at that time, lifting gas into the hot
+//!   gas round it with most of the metals of the stars that drive it;
+//! - stirring: churning gas spreads metals from ring to ring
+//!   (`sse.galaxy.metal_stirring`);
 //! - element groups, each a conserved budget in solar units (mass / solar
 //!   mass fraction, Asplund et al. 2009), so [X/H] = log10(units / gas):
 //!   alpha (oxygen as tracer) from core-collapse supernovae, prompt;
@@ -56,12 +58,6 @@ pub struct RingParams {
     pub outer_rd: f64,
     /// Galaxy steps per ring step.
     pub every: u32,
-    /// Kennicutt-Schmidt: A (solar masses per year per kpc^2 at 1 solar mass per pc^2) and n.
-    pub ks_a: f64,
-    pub ks_n: f64,
-    /// Below this gas density (solar masses per pc^2) star formation falls as (Sigma / Sigma_th)^k extra.
-    pub threshold: f64,
-    pub threshold_slope: f64,
     pub return_fraction: f64,
     /// Yields in solar units per solar mass of stars formed.
     pub yield_alpha: f64,
@@ -91,22 +87,18 @@ impl Default for RingParams {
             inner_rd: 0.06,
             outer_rd: 8.0,
             every: 5,
-            ks_a: 2.5e-4,
-            ks_n: 1.4,
-            threshold: 4.0,
-            threshold_slope: 2.0,
             return_fraction: 0.4,
-            yield_alpha: 2.0,
-            yield_fe_cc: 0.7,
-            yield_cn: 1.5,
-            yield_s: 1.5,
-            yield_k40: 1.5,
-            ia_per_mass: 2.0e-3,
+            yield_alpha: 0.98,
+            yield_fe_cc: 0.35,
+            yield_cn: 0.735,
+            yield_s: 0.735,
+            yield_k40: 0.735,
+            ia_per_mass: 1.1e-3,
             ia_fe: 540.0,
             ia_min_gyr: 0.04,
             agb_min_gyr: 0.1,
             nsm_per_mass: 1.0e-5,
-            nsm_r: 1.5e5,
+            nsm_r: 7.35e4,
             nsm_min_gyr: 0.03,
             cc_per_mass: 0.0118,
             k40_half_life_gyr: 1.248,
@@ -223,6 +215,61 @@ fn dtd_weights(lo: f64, hi: f64, dt: f64, n: usize) -> Vec<f64> {
         .collect()
 }
 
+/// Where the rings lie: their areas (pc²), edges and middles (kpc).
+struct Rings<'a> {
+    area: &'a [f64],
+    edges: &'a [f64],
+    mid: &'a [f64],
+}
+
+/// Churning gas swaps metals between neighbouring rings for `dt` Gyr, and no
+/// gas on balance.
+// plumbing: an implicit step of diffusion, solved ring by ring.
+fn stir(
+    laws: &crate::landing::Laws,
+    gas: &[f64],
+    units: &mut [[f64; 6]],
+    stars: &[f64],
+    at: &Rings,
+    z: f64,
+    dt: f64,
+) {
+    let nr = gas.len();
+    // Half way between two rings, at the edge they share.
+    let between = |x: &[f64]| -> Vec<f64> {
+        let on = |i: usize| x[i] / at.area[i];
+        (1..nr).map(|i| 0.5 * (on(i) + on(i - 1))).collect()
+    };
+    let column = between(gas);
+    let spread = laws.stirs(&column, &between(stars), &at.edges[1..nr], z);
+    // Gas that changes places with its like across each edge, solar masses.
+    let swap: Vec<f64> = (1..nr)
+        .map(|i| {
+            let round = 2.0 * m::PI * at.edges[i] / (at.mid[i] - at.mid[i - 1]);
+            spread[i - 1] * dt * column[i - 1] * 1.0e6 * round
+        })
+        .collect();
+    let holds: Vec<f64> = gas.iter().map(|g| g.max(1.0)).collect();
+    let inner = |i: usize| if i > 0 { swap[i - 1] } else { 0.0 };
+    let outer = |i: usize| swap.get(i).copied().unwrap_or(0.0);
+    let (mut c, mut d) = (vec![0.0; nr], vec![[0.0; 6]; nr]);
+    for i in 0..nr {
+        let (pc, pd) = if i > 0 {
+            (c[i - 1], d[i - 1])
+        } else {
+            (0.0, [0.0; 6])
+        };
+        let w = holds[i] + inner(i) * (1.0 - pc) + outer(i);
+        c[i] = outer(i) / w;
+        d[i] = core::array::from_fn(|g| (units[i][g] + inner(i) * pd[g]) / w);
+    }
+    let mut share = [0.0; 6];
+    for i in (0..nr).rev() {
+        share = core::array::from_fn(|g| d[i][g] + c[i] * share[g]);
+        units[i] = share.map(|x| x * holds[i]);
+    }
+}
+
 /// Run the rings of one galaxy (`address` is its halo's, for the lumpy draws).
 pub fn evolve(
     gal: &Galaxy,
@@ -272,20 +319,31 @@ pub fn evolve(
     for k in 0..n {
         let hist =
             &gal.history[(k * every / gp.history_every.max(1) as usize).min(gal.history.len() - 1)];
-        let eta = gp.eta(hist.v_c, hist.z);
         // What the winds threw out mixes into all the hot gas, and its metals
         // come back with whatever of that cools.
         let steps = k * every..(k + 1) * every;
         let sum = |x: &[f64]| x[steps.clone()].iter().sum::<f64>();
+        let winds = &gal.winds[steps.clone()];
+        let eta = winds[0][0];
         let back = if thrown > 0.0 {
             (sum(&gal.returned) / thrown).min(1.0)
         } else {
             0.0
         };
         thrown *= 1.0 - back;
-        // All that was there or came in during these steps.
-        let round = gal.hot_gas[steps.start] + sum(&gal.inflow) - gal.inflow[steps.start];
-        let cools = (sum(&gal.inflow) / round.max(1.0e-30) * laws.richer(hist.halo)).min(1.0);
+        // The share of the hot gas that cooled in these steps, and that the
+        // winds pushed out of the halo.
+        let left = |shares: &mut dyn Iterator<Item = f64>| {
+            1.0 - shares.map(|x| 1.0 - x.min(1.0)).product::<f64>()
+        };
+        let cools = left(
+            &mut steps
+                .clone()
+                .map(|q| gal.inflow[q] / gal.hot_gas[q].max(1.0e-30)),
+        );
+        let pushed = left(&mut winds.iter().map(|w| w[2]));
+        let driven: f64 = winds.iter().map(|w| w[1]).sum();
+        let mut lifted_units = [0.0f64; 6];
         let mut brings = [0.0; 6];
         for g in 0..6 {
             hot_units[g] += thrown_units[g] * back;
@@ -317,14 +375,12 @@ pub fn evolve(
         }
         let lies: Vec<f64> = gas.iter().map(|g| g.max(1.0)).collect();
         let column: Vec<f64> = gas.iter().zip(&area).map(|(g, a)| g / a).collect();
-        let made = laws.stars_per_year(p, &column);
-        let places: Vec<(f64, f64)> = (0..nr).map(|i| (made[i] * area[i], mid[i])).collect();
-        let reach = crate::galaxy::G_KPC * hist.halo / (hist.v_c * hist.v_c).max(1.0);
-        let share = laws.wind_shares(&places, reach, gp.eta_slope);
+        let old: Vec<f64> = (0..nr).map(|i| stars_so_far[i] / area[i]).collect();
+        let made = laws.stars_per_year(&column, &old, hist.disc_kpc, hist.z);
+        let carried = laws.carried(hist.stars);
         for i in 0..nr {
             // Star formation this step.
-            let rate = places[i].0;
-            let eta = (eta * share[i]).min(gp.eta_max);
+            let rate = made[i] * area[i];
             let sf = (rate * dt * 1.0e9).min(gas[i] / (1.0 - p.return_fraction + eta) * 0.9);
             formed[i][k] = sf;
             feh[i][k] = if gas[i] > 0.0 && units[i][FE] > 0.0 {
@@ -345,18 +401,30 @@ pub fn evolve(
                 0.0
             };
             let blown = eta * sf / gas[i].max(1.0e-30);
-            thrown += eta * sf;
             for g in 0..6 {
-                thrown_units[g] += units[i][g] * blown;
+                lifted_units[g] += units[i][g] * blown;
             }
+            // The wind is fresh from the supernovae: of what they made, enough
+            // goes with it to bring its metals to its share of theirs.
+            let new = p.yield_alpha * sf;
+            let fresh = if new > 0.0 {
+                (carried - units[i][ALPHA] * blown / new).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
             gas[i] *= keep;
             for u in units[i].iter_mut() {
                 *u *= keep;
             }
             // Prompt enrichment from this step's massive stars.
-            units[i][ALPHA] += p.yield_alpha * sf;
-            units[i][FE] += p.yield_fe_cc * sf;
-            units[i][K40] += p.yield_k40 * sf;
+            for (g, y) in [
+                (ALPHA, p.yield_alpha),
+                (FE, p.yield_fe_cc),
+                (K40, p.yield_k40),
+            ] {
+                units[i][g] += (1.0 - fresh) * y * sf;
+                lifted_units[g] += fresh * y * sf;
+            }
             deaths[i].core_collapse += p.cc_per_mass * sf;
             // Delayed channels: every earlier step's stars, through the delay-time weights.
             let (mut ia, mut agb, mut nsm) = (0.0, 0.0, 0.0);
@@ -369,7 +437,9 @@ pub fn evolve(
                 }
             }
             let n_ia = p.ia_per_mass * ia;
-            units[i][FE] += p.ia_fe * n_ia;
+            // These burst in the same churned gas, so as much of their iron leaves.
+            units[i][FE] += (1.0 - fresh) * p.ia_fe * n_ia;
+            lifted_units[FE] += fresh * p.ia_fe * n_ia;
             units[i][CN] += p.yield_cn * agb;
             units[i][S] += p.yield_s * agb;
             deaths[i].type_ia += n_ia;
@@ -404,6 +474,12 @@ pub fn evolve(
                 nsm_so_far: deaths[i].neutron_star_mergers,
             });
         }
+        for g in 0..6 {
+            hot_units[g] += lifted_units[g];
+            thrown_units[g] += hot_units[g] * pushed;
+            hot_units[g] *= 1.0 - pushed;
+        }
+        thrown += driven;
         // It lands turning slower than the disc there, and drags what it joins
         // inwards: a share of each ring's gas moves one ring in.
         let lands: Vec<f64> = adds.iter().map(|a| a / dt).collect();
@@ -421,6 +497,19 @@ pub fn evolve(
                 units[i - 1][g] += mu[g];
             }
         }
+        stir(
+            &laws,
+            &gas,
+            &mut units,
+            &stars_so_far,
+            &Rings {
+                area: &area,
+                edges: &edges,
+                mid: &mid,
+            },
+            hist.z,
+            dt,
+        );
     }
     let rings = (0..nr)
         .map(|i| Ring {

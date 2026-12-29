@@ -479,8 +479,15 @@ fn why(w: &GroundWorld, s: &Sample, c: &Character, d: [f64; 3]) -> Vec<String> {
             .is_some_and(|(rms, _)| rms >= c.roughness_m);
     if filled {
         out.push(format!(
-            "Relief of {:.1} m at the {:.0} m floor, shrinking with size by exponent {:.2}: the measured map's own slopes carried below what it resolves (L7 fill), rougher here than {mat}'s own bumps.",
-            c.roughness_m, w.floor_m, c.hurst
+            "Relief of {:.1} m at the {:.0} m floor, shrinking with size by exponent {:.2}: {} below what the measured map resolves (L7 fill), rougher here than {mat}'s own bumps.",
+            c.roughness_m,
+            w.floor_m,
+            c.hurst,
+            if w.atlas.is_pitted_at(w.floor_m.max(1.0)) {
+                "old worn craters"
+            } else {
+                "the map's own slopes carried"
+            }
         ));
     } else if c.roughness_m.is_finite() {
         out.push(format!(

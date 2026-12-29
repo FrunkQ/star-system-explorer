@@ -65,11 +65,15 @@ impl Laws<'_> {
 
     /// The edge's and the mass's creep for one unit of ln a.
     fn creep(&self, conc: f64, u: f64) -> [f64; 2] {
+        self.creep_at(conc, self.thinning(u))
+    }
+
+    /// As `creep`, where the expansion rate falls `t` per unit of ln a.
+    fn creep_at(&self, conc: f64, t: f64) -> [f64; 2] {
         let mut out = [0.0; 2];
         self.creep
             .run_into(&[conc], &mut out)
             .unwrap_or_else(|e| panic!("{e}"));
-        let t = self.thinning(u);
         [out[0] * t, out[1] * t]
     }
 
@@ -84,14 +88,28 @@ impl Laws<'_> {
     /// Settle a halo of ln concentration `lc` from `from` to a later `to`
     /// (smaller u): what ln mass it gains, and its ln concentration then.
     // plumbing: midpoint steps of the creep law.
-    fn settle(&self, mut lc: f64, from: f64, to: f64) -> (f64, f64) {
+    fn settle(&self, lc: f64, from: f64, to: f64) -> (f64, f64) {
+        let (h, thins) = self.settling(from, to);
+        self.settle_along(lc, h, &thins)
+    }
+
+    /// The steps from one date to a later one: their length, and how fast the
+    /// expansion rate falls in the middle of each.
+    // plumbing: cuts the way in even steps.
+    fn settling(&self, from: f64, to: f64) -> (f64, Vec<f64>) {
         let n = m::ceil((from - to) / STEP).max(1.0);
         let h = (from - to) / n;
+        let middle = |k: u32| from - (f64::from(k) + 0.5) * h;
+        (h, (0..n as u32).map(|k| self.thinning(middle(k))).collect())
+    }
+
+    /// `settle`, along steps worked out before.
+    // plumbing: midpoint steps of the creep law.
+    fn settle_along(&self, mut lc: f64, h: f64, thins: &[f64]) -> (f64, f64) {
         let mut gain = 0.0;
-        for k in 0..n as u32 {
-            let u = from - (f64::from(k) + 0.5) * h;
-            let half = self.creep(m::exp(lc), u)[0] * 0.5 * h;
-            let r = self.creep(m::exp(lc + half), u);
+        for t in thins {
+            let half = self.creep_at(m::exp(lc), *t)[0] * 0.5 * h;
+            let r = self.creep_at(m::exp(lc + half), *t);
             lc += r[0] * h;
             gain += r[1] * h;
         }
@@ -227,9 +245,10 @@ impl Supply {
         // Its mass when the feeding stopped, so that it has `mass` today.
         let mut at_stall = 0.0;
         if us > 0.0 {
+            let (h, thins) = laws.settling(us, 0.0);
             for _ in 0..5 {
                 let lc = m::ln(laws.conc(mass * m::exp(at_stall), us));
-                at_stall = -laws.settle(lc, us, 0.0).0;
+                at_stall = -laws.settle_along(lc, h, &thins).0;
             }
         }
         let node = |k: usize| U0 + STEP * k as f64;

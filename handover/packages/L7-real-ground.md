@@ -212,3 +212,69 @@ Generated over real roughness (geometric mean), before and after:
 - **Tests** (`crater_ground_tests.rs`): `old_highlands_are_as_rough_as_the_real_moon` (red at 1.67 with creep at today's rate),
   `a_mare_holds_no_crater_older_than_its_lava` (red with one share for every size),
   `no_crater_the_map_would_show_stands_on_a_mare` (red when the lava's date alone chooses).
+
+## Part 8 (28 Dec): worn pits where impacts shaped the ground (L7g)
+Finer than its map, every real world was filled in the way water carves land: noise as tall as the map is steep, folded into crests on steep
+ground. On the Moon that drew a maze of square corners on the highlands and left the maria bare. The world's own history now chooses.
+- **Impacts** where no water ever ran, the air lets craters that size through and the crust was never renewed (`pitted_share`): the Moon,
+  Mercury, and Mars as the kernel has it. The fill is worn pits in every octave (`worn_pits`), as tall as the ground is full of craters that
+  size (block `sse.crater.pit_height`). The map's roughness dates the ground, as it already does for the drawn craters, and no ground is younger
+  than the world's lava plains.
+- **Water** where it ran: Earth's fill is unchanged. Venus (thick air, renewed crust) keeps the old noise but is no longer folded.
+- **One number is fitted**: pits stand 0.005 of their width tall on full ground, set to LOLA on the Moon (fudge L7-fill).
+
+Generated over real roughness (geometric mean), before and after:
+
+| Ground | Window | Before | After |
+|---|---|---|---|
+| Moon, maria | 0.7 km / 1.3 km / 2.7 km | 0.20 / 0.25 / 0.34 | 1.15 / 1.05 / 1.03 |
+| Moon, roughest highlands | 0.7 km / 1.3 km / 2.7 km | 1.67 / 1.27 / 0.99 | 1.16 / 0.85 / 0.76 |
+| Moon, other highlands | 0.7 km / 1.3 km / 2.7 km | 1.01 / 0.81 / 0.73 | 0.77 / 0.57 / 0.54 |
+| Mars, smooth ground | 5 km / 10 km / 21 km | 0.43 / 0.56 / 0.65 | 0.65 / 0.63 / 0.64 |
+| Mars, middling ground | 5 km / 10 km / 21 km | 0.91 / 1.31 / 1.58 | 1.28 / 1.42 / 1.49 |
+| Mars, roughest (3 places) | 5 km / 10 km / 21 km | 2.96 / 3.65 / 2.86 | 2.99 / 3.44 / 2.86 |
+
+- **How far to trust it.** The usual miss on the Moon falls from 2.7 and 2.5 times to 1.8 and 1.5 on two halves of its places, but all of them
+  were in view when the number was set. Mars was not used: its miss goes from 2.3 and 1.9 to 2.1 and 1.9, little better. LOLA's own noise is part
+  of the maria's roughness below about 1 km, so the maria may now be slightly too rough there.
+- **The Valles Marineris walls** (five places looked at only afterwards) go from 5.0, 3.2 and 1.5 times real over 5, 10 and 21 km to 2.3, 2.0 and
+  1.2. Being less steep, they hold about half as many small landforms (17 to 9 within 1.5 km at 14 S 59 W; seven places off the walls keep
+  theirs). `small_landforms_are_their_keys_from_any_window` reads there, so its two windows are now 1.5 and 3 km instead of 0.6 and 1.5; it
+  still asks for five landforms and the same keys.
+- **Did one cause explain the rest?** The maria, yes. Mars's roughest highlands, no: without the drawn craters they are 0.9 to 1.3 times real, so
+  the excess is the drawn craters, too fresh or too many. The kernel has no wet era for Mars (`WaterHistory::steady` with today's
+  sea, none), so nothing but dry creep and thin wind wears them. Not touched.
+- **Left.** The Moon's middling highlands are about half as rough as real over 1 to 3 km: real highlands are nearly alike whatever the
+  map's slope, and the square of the map's roughness makes them too young.
+- **Cost.** 77 tiles of the Moon and their bare heights: 24 s before, 30 s after, on the cloud machine.
+- Pictures (before, after, real): project files `sse4/handover-screens/L7g-screens/`.
+- **Tests** (`crater_ground_tests.rs`), each red with the old fill: `maria_are_as_rough_as_the_real_moon` (0.15 times real),
+  `dry_ground_is_not_folded_into_crests` (creases 113, now 3 to 5; smooth random ground is 3), `a_worlds_history_chooses_its_fill`.
+- No saved answer moved: the kernel's examples do not read this ground. The epoch note is there because the Moon, Mercury, Mars and Venus do change.
+
+## Part 9 (28 Dec): craters' outer slopes, and no ring round large ones (L7h)
+A crater's outer slope was a bell cut off at 2.2 radii, where it still stood a seventieth of the rim: 10 m on a rim of 750 m, a thin bright ring
+in low sun. It was also far too broad. `profiles::crater` now falls as the cube of the distance (O'Brien and Byrne 2022, 10.3847/PSJ/ac9130) and
+eases to level ground at 2.2 radii, with no step and no kink. What is ours and not the paper's is in the fudge register, L7-apron.
+
+Share of the rim's height left, in crater radii from the centre. Real: the middle of 17 lunar craters 18 to 132 km across on LOLA's 118 m map
+(Copernicus, Tycho, Aristarchus, Kepler, Langrenus, Theophilus, Eratosthenes, Bullialdus, Aristillus, Timocharis, Euler, Lambert, Pytheas,
+Diophantus, Harpalus, Jackson, King), each bearing measured from its own rim, level ground taken at 2.3 to 2.5 radii.
+
+| | 1.1 | 1.2 | 1.3 | 1.5 | 1.8 | 2.0 | Usual miss |
+|---|---|---|---|---|---|---|---|
+| Real | 0.77 | 0.59 | 0.44 | 0.19 | 0.07 | 0.04 | |
+| Bell, before | 0.97 | 0.89 | 0.76 | 0.47 | 0.15 | 0.05 | 0.19 |
+| Now | 0.85 | 0.64 | 0.48 | 0.28 | 0.11 | 0.03 | 0.05 |
+
+- **Every cratered world moves, generated ones too.** Where many large craters overlap, ground drops by up to about 2.3 km in the saved answers
+  (2.1 km on the generated Moon at 0 N 0 E). Traced on the generated Mars at 10 N 30 E: eight craters' outer slopes overlap there, up to 4,100 km across,
+  and together stand 4.0 km high where they stood 5.8. The steps alone were 0.19 km of that; the rest is the slope having been too broad.
+- **Apollo.** The ground under the six landers does not move (to 0.1 m, nor within 250 m of them). The most any place on their tiles moves is 4.3 m,
+  on Apollo 16's, and 0.3 m on Apollo 11's; the other four tiles are the same.
+- **Roughness** (the method of part 8): no band on the Moon moves by more than 0.05 of the real figure. Mars's roughest places go from 2.99, 3.44
+  and 2.86 times real to 2.87, 3.34 and 2.68, so the fault there stays open.
+- Goldens moved: contract.jsonl lines 161, 173, 177, 178; 18 area lines (ground, groundworks, landforms, launch, living); surface-cover,
+  surface-impacts. Some generated names change.
+- Tests (`impacts_tests.rs`): `a_craters_apron_ends_without_a_step` (red with the bare bell), `a_craters_outer_slope_falls_as_real_ones_do` (red
+  with the bell), `a_craters_crest_is_no_sharper_than_its_allowance`. Pictures: project files `sse4/handover-screens/L7h-screens/`.
