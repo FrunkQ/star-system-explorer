@@ -54,6 +54,8 @@ const VIEW_SHARE = 0.1;
 /** Moved a little: by less than this share of a scale height, and this much of the sun's zenith cosine (about 1°). */
 const VIEW_NEAR_H = 0.05;
 const VIEW_NEAR_SUN = 0.02;
+/** The height (sine) of the lowest row of the view tables that is all sky. */
+const SKY_LEVEL = 1 / (VT_EL - 1) ** 2;
 
 export interface SurfaceMesh {
   key: string;
@@ -618,7 +620,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const skyMat = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false });
   skyMat.colorNode = Fn(() => {
     const d = normalize(positionWorld);
-    const sky = skyAlong(d);
+    // An eye above the ground's edge (or a sea that has sunk) sees past level ground and still sees sky: the table's
+    // rows under level are rays that end on the ground, darker, and drew a line along the horizon.
+    const level = select(d.z.lessThan(uSkyLow), d.z, max(d.z, float(SKY_LEVEL)));
+    const sky = skyAlong(vec3(d.x, d.y, level));
     // The star's disc, seen through the air along the eye's own line to it.
     // Dimmed by the air on its way to the eye, its edge soft over a pixel or two. How far out on the disc a ray lands
     // is the sine of its angle from the middle over the disc's own, which holds for a giant that fills the sky too.
@@ -633,7 +638,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // Below the horizon of a flat eye the dome is ground the meshes did not reach: the last light of the air.
     // The lamps' glow in the air: rays well below the horizon end on the near ground, which adds the same glow in its
     // own shading (the log depth buffer shades the dome under it too), so the dome adds it only above that.
-    const c = weather.through(select(d.z.lessThan(0), weather.airGlow(sky, transAt(uEyeZ, max(d.z, float(0)))), sky).add(sunL).add(farSky(d).mul(pastStar(d))).add(shellSky(d)), weather.farEdge(d), float(1e7)).add(lamps.glowAlong(positionWorld, d.z.greaterThan(DOME_GLOW_BELOW))).mul(uExp);
+    const c = weather.through(select(level.lessThan(0), weather.airGlow(sky, transAt(uEyeZ, float(0))), sky).add(sunL).add(farSky(d).mul(pastStar(d))).add(shellSky(d)), weather.farEdge(d), float(1e7)).add(lamps.glowAlong(positionWorld, d.z.greaterThan(DOME_GLOW_BELOW))).mul(uExp);
     return vec4(c, 1);
   })();
   const dome = new Mesh(new SphereGeometry(3e6, 64, 32), skyMat);
@@ -759,7 +764,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const schlick = float(0.02).add(float(0.98).mul(pow(float(1).sub(cosV), 5)));
     const fres = select(uN.greaterThan(1), fresnelNode(uN, cosV), schlick);
     const refl = view.sub(nw.mul(dot(view, nw).mul(2)));
-    const up = vec3(refl.x, refl.y, max(refl.z, float(0.02)));
+    // Never from under level: a slope turned that way mirrors the next wave. The least is the sky's own lowest row, as a
+    // higher one gave all the far water one look at the sky, and a gap in the cloud there stood on it as a square.
+    const up = vec3(refl.x, refl.y, max(refl.z, float(SKY_LEVEL)));
     const mirrored = weather.through(skyAlong(up), up, float(1e7));
     // The sun's disc mirrored, spread by the slopes finer than the trains drawn (a narrow lobe; fudge register).
     const glint = uSunRgb.mul(sunT(positionWorld)).mul(weather.sunShare(positionWorld)).mul(pow(max(dot(refl, uSun), float(0)), 1500)).mul(2000);
