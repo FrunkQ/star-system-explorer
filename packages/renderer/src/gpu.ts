@@ -1226,7 +1226,9 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         const b = (spaceBuilt ??= createSpaceBuilt(renderer, backend));
         if (b.set(o.builts.things, camera.near, o.height / 2 / Math.tan(o.fovY / 2), camera, o.builts.world)) (scene.add(b.group), (crafts = true));
       } else if (spaceBuilt) (spaceBuilt.dispose(), (spaceBuilt = null));
-      renderer.setSize(o.width, o.height, false);
+      // Only when it changes: setting a canvas's size, even to what it is, has the browser make its pictures anew.
+      const [w, h] = [Math.floor(o.width * renderer.getPixelRatio()), Math.floor(o.height * renderer.getPixelRatio())];
+      if (canvas.width !== w || canvas.height !== h) renderer.setSize(o.width, o.height, false);
       let came = "drawn" as "drawn" | "bare" | "part" | "held";
       const standIn = (missed: ReadonlySet<Object3D>) => {
         came = [...missed].every((x) => dress.has(x)) ? "bare" : "part";

@@ -42,6 +42,11 @@ try {
     const bakeOk = colourErr <= 0.03 && normalErr <= 0.02 && tiltMax > 0.003 && lit > 0 && dark === 0;
     console.log(`${bakeOk ? "ok" : "FAIL"} ${label} texture bake: colour within ${colourErr.toFixed(4)}, normal within ${normalErr.toFixed(4)} (largest true tilt ${(tiltMax * 180 / Math.PI).toFixed(2)}°); lit globe ${lit} pixels lit, ${dark} black or not a number`);
     if (!bakeOk) failed = true;
+    // Finer ground laid on one face: the same two cubes, holding what a bake from nothing holds.
+    const q2 = out.part;
+    const partOk = q2.kept && q2.partErr <= 0.002 && q2.moved > 0.05 && JSON.stringify(q2.drawn) === JSON.stringify({ whole: [0], rims: [2, 3, 4, 5] });
+    console.log(`${partOk ? "ok" : "FAIL"} ${label} finer ground on one face: ${q2.kept ? "the same cubes" : "new cubes made"}, within ${q2.partErr.toFixed(4)} of a bake from nothing (the ground moved the picture by up to ${q2.moved.toFixed(2)})`);
+    if (!partOk) failed = true;
     // DN1: a stack level read at texel centres. Colour 0..1 sRGB bytes; the normal is stored as half floats.
     const p = out.patch;
     const patchOk = p.texels > 2000 && p.colourErr <= 0.004 && p.weightErr <= 0.004 && p.normalErr <= 0.004 && p.tiltMax > 0.01;
