@@ -33,8 +33,18 @@ Looks only: no mass, thrust, volume or size changed. Packs: spaceflight-parts 0.
 The plain stand-ins for small satellites (`craft-d...`) and the bases are not in the first check.
 
 Pictures from the app, over the Earth: project files `sse4/handover-screens/HC12-screens/`. `craft-in-place.mjs` can now put a
-lander into orbit. It can't show one round a moon: the flight figures hold no moons, so the app has no "See it in orbit" there
-(told to the coordinator, 29 Dec).
+lander into orbit. A craft round a moon can be shown too since AT5.
+
+## What the PC's second stills showed (29 Dec)
+
+The window, struts and thrusters were right. Four faults were left, all mended:
+
+- **The Earth's air over parts of a craft**, blue and see-through past a hard line. A craft is drawn a few near planes away, not
+  where it is: 44 km out for one 110 km up, and the air's shell starts 25 km below. `nearUnderAir` (`space-built.ts`) brings the
+  near plane in so a craft always ends short of the air; it is asked wherever craft are drawn with a world.
+- **Foil in shade was still dashed.** Film is crumpled at every size, so a crease now spreads its reflection by its own lean.
+  The copper tanks' blocks in half shade were the same fault.
+- **Rods through the lander engine's bell** (`small_bell`) started inside its skin. For-all-mankind-parts 0.1.4.
 
 After the merge `scripts/check.sh` stopped at `build-base-parts.py`: the clip-on braced leg borrowed `leg` from `forms_fam.py`,
 which now asks how wide the hull is. The clip-on leg fits any hull, so it has its own few lines there again; the pack comes out
@@ -42,5 +52,6 @@ the same, byte for byte. The online checks don't run that script, so run `check.
 
 ## Owed
 
-- The same stills on the PC again, with one from the lunar module's ladder side.
+- The same stills on the PC once more, with the sun on the lunar module's front windows and flag.
+- The hatch ring's inner edge shows small facets close up.
 - The LK's landing frame and BOR-4's fin, which have no shape of their own yet.

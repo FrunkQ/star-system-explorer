@@ -229,7 +229,7 @@ def small_bell(L, R, colour="#4e4a48"):
     """A lander's engine: a short bell, its valves above."""
     b, _ = bell(L * 0.72, R, R * 0.24, "drive-metal", colour=colour)
     return form(L, R, [b, hull([(L * 0.7, R * 0.26), (L * 0.76, R * 0.48, {"hard": True}), (L * 0.94, R * 0.48, {"hard": True}), (L, R * 0.3)], material="paint-aluminium"),
-                       rods([[[L * 0.5, 0, R * 0.42], [L * 0.96, 0, R * 0.55], R * 0.06]], R * 0.06, material="paint-aluminium", array=[around(3)])],
+                       rods([[[L * 0.5, 0, R * 0.6], [L * 0.96, 0, R * 0.55], R * 0.06]], R * 0.06, material="paint-aluminium", array=[around(3)])],
                 [{"kind": "rib", "on": 0, "from": r3(L * 0.02), "to": r3(L * 0.6), "high_m": r3(R * 0.025), "wide_m": r3(L * 0.03), "n": 4}], OURS)
 
 
