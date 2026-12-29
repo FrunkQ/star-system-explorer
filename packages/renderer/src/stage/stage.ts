@@ -226,11 +226,16 @@ export function createStage(o: StageOptions): Stage {
   // The last frame waits on shaders being built in the background (builds.ts): it is drawn again as each is ready, and
   // the picture is not at rest until it is whole.
   let late = false;
+  // It lacks only its worlds' clouds and air (`Gpu.draw` "bare"): it comes to rest and sharpens without them, for they can
+  // be a minute in the building, and is drawn afresh once nothing is left to build. It is not settled until then.
+  let bare = false;
   // It was a frame at rest: the same rest frame is drawn again. Taken as a move instead, the picture would leave rest,
   // draw at the moving tier, come to rest and wait on the still tier's shaders once more, without end.
   let lateRest = false;
   const onBuilt = () => {
-    if (!late || disposed) return;
+    if (disposed) return;
+    if (bare && !late && !gpu?.builds.pending) return invalidate();
+    if (!late) return;
     if (!lateRest) return invalidate();
     if (restFrame || restTimer) return;
     restFrame = pageFrame(restStep);
@@ -348,12 +353,15 @@ export function createStage(o: StageOptions): Stage {
 
   let lastStatus = "";
   let lastEmit = -1e9;
+  /** Where rest stands, as told: never "sharp" while a world still waits on its clouds. */
+  const restState = () => (bare && rest().state === "sharp" ? "sharpening" : rest().state);
+
   const tell = (force = false) => {
     if (!o.onstatus) return;
     const r = rest();
     const q = run?.status() ?? null;
-    const s: StageStatus = { backend, reason, frames, rest: r.state, rest_frames: r.frames, work_ms: workMs, quality: q };
-    const sig = `${backend}|${r.state}|${r.frames}|${q?.tier}|${q?.level}|${q?.badge.short ?? ""}`;
+    const s: StageStatus = { backend, reason, frames, rest: restState(), rest_frames: r.frames, work_ms: workMs, quality: q };
+    const sig = `${backend}|${s.rest}|${r.frames}|${q?.tier}|${q?.level}|${q?.badge.short ?? ""}`;
     const now = performance.now();
     // At most four times a second while frames run on, at once when anything but the frame count changed.
     if (!force && sig === lastStatus && now - lastEmit < 250) return;
@@ -398,7 +406,7 @@ export function createStage(o: StageOptions): Stage {
     if (disposed) return true;
     if (frames === 0) return false;
     if (level === "rough") return true;
-    if (late || o.busy?.()) return false;
+    if (late || bare || o.busy?.()) return false;
     if (level === "proper") return true;
     if (travel || running()) return false;
     // At rest: sharpened where the picture sharpens, else drawn and still.
@@ -450,7 +458,7 @@ export function createStage(o: StageOptions): Stage {
     if (o.pixelRatio !== "rest") return;
     if (atRest) (sharp = true), (firstMove = true);
     else if (firstMove) firstMove = false;
-    else if (!late) sharp = false;
+    else if (!late && !bare) sharp = false;
     if (!sharp) return;
     const { width, height } = cssSize();
     if (ratio(width, height, true) > ratio(width, height, false)) notTimed = 4;
@@ -498,7 +506,8 @@ export function createStage(o: StageOptions): Stage {
         ...(finish ? { finish } : {}),
         ...(jitter && (jitter[0] !== 0 || jitter[1] !== 0) ? { jitter } : {}),
       }, "stand-in");
-      late = came !== "drawn";
+      late = came === "held" || came === "part";
+      bare = came === "bare";
       if (came === "held") return false;
     } else if (backend === "canvas2d" && (canvas2d || big2d)) {
       const into = big2d ?? canvas2d!;
@@ -628,7 +637,7 @@ export function createStage(o: StageOptions): Stage {
   /** The live canvas says where rest stands (`data-rest`), whichever way it sharpens. */
   const markRest = () => {
     const live = backend === "canvas2d" ? canvas2d : canvas;
-    if (live) live.dataset.rest = rest().state;
+    if (live) live.dataset.rest = restState();
   };
 
   function stopRest() {

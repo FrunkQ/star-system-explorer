@@ -7,12 +7,12 @@ import { ladderNode } from "../../../packages/renderer/src/ladder-node.ts";
 import { ladderAt, ladderLayer, resolveLayer, rungs, type NoiseKind, type ResolvedLayer } from "../../../packages/renderer/src/ladder.ts";
 
 import { composeFaces, composePatch, faceDirection, reliefNormal, sampleFaces, samplePatch, texelAngle, tilesNear } from "../../../packages/renderer/src/texture-ladder.ts";
-import { createTextureBaker, stackNodes } from "../../../packages/renderer/src/texture-ladder-gpu.ts";
+import { createTextureBaker, facesToDraw, stackNodes } from "../../../packages/renderer/src/texture-ladder-gpu.ts";
 import { cubeTexture, floor, normalize, sRGBTransferEOTF, uniform } from "three/tsl";
 import { DirectionalLight, PerspectiveCamera, SphereGeometry, Vector3 } from "three";
 import type { SurfaceTile } from "../../../packages/ui-contract/src/index.ts";
 
-type Out = { backend?: string; rungs?: number; results?: Record<string, { maxErr: number; maxVal: number }>; bake?: { colourErr: number; normalErr: number; tiltMax: number; lit: number; dark: number }; patch?: { colourErr: number; weightErr: number; normalErr: number; tiltMax: number; texels: number }; error?: string };
+type Out = { backend?: string; rungs?: number; results?: Record<string, { maxErr: number; maxVal: number }>; bake?: { colourErr: number; normalErr: number; tiltMax: number; lit: number; dark: number }; part?: { partErr: number; moved: number; kept: boolean; drawn: unknown }; patch?: { colourErr: number; weightErr: number; normalErr: number; tiltMax: number; texels: number }; error?: string };
 
 /** Made-up deep tiles (level 6, 64 samples) round a point: rolling hills a few hundred metres high. */
 function deepTiles(toward: [number, number, number]): SurfaceTile[] {
@@ -181,6 +181,46 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
         }
       }
       out.bake = { colourErr, normalErr, tiltMax, lit, dark };
+      // Finer ground on one face, then on another at the same fineness: the first changes the atlas (all drawn again),
+      // the second only that face and its neighbours' rims. Either way the world keeps its two cubes, and they hold
+      // what a bake from nothing holds: every direction near and far from the seams, sharp and in a small copy.
+      {
+        const finer = (face: number, y: number): SurfaceTile => {
+          const t = fakeTiles()[face]!;
+          return { ...t, key: { face, level: 1, x: 1, y }, spacing_m: 1.5e5, elevation_dm: t.elevation_dm.map((e, k) => (k % 7 === 0 ? e + 30000 : -e)), cover: t.cover.map((c) => 1 - c), hash: `g${face}${y}` };
+        };
+        const kept = [b.colour, b.normal];
+        const first = composeFaces([...fakeTiles(), finer(0, 0)], [], { faces: comp.faces, touched: new Set([0]) });
+        baker.get("test", first, size, R);
+        const second = composeFaces([...fakeTiles(), finer(0, 0), finer(0, 1)], [], { faces: first.faces, touched: new Set([0]) });
+        const part = baker.get("test", second, size, R);
+        const other = createTextureBaker(r);
+        const all = other.get("test", second, size, R);
+        const d = normalize(dirAt);
+        let partErr = 0;
+        for (const level of [0, 4])
+          for (const of of ["colour", "normal"] as const) {
+            const [x, y] = [await readBack(cubeTexture(part[of].texture, d).level(level)), await readBack(cubeTexture(all[of].texture, d).level(level))];
+            for (let k = 0; k < x.length; k++) partErr = Math.max(partErr, Math.abs(x[k]! - y[k]!));
+          }
+        // Along every edge of the cube, a hair to each side: where a rim left undrawn would show.
+        const t = uv().x.mul(1.98).sub(0.99);
+        const edge = floor(uv().y.mul(24));
+        const half = edge.mod(2).mul(2).sub(1).mul(0.006).add(1);
+        const [sa, sb] = [floor(edge.div(2)).mod(2).mul(2).sub(1), floor(edge.div(4)).mod(2).mul(2).sub(1)];
+        const way = floor(edge.div(8));
+        const e = vec3(sa.mul(half), sb, t);
+        const rim = normalize(way.lessThan(0.5).select(e, way.lessThan(1.5).select(e.zxy, e.yzx)));
+        for (const of of ["colour", "normal"] as const) {
+          const [x, y] = [await readBack(cubeTexture(part[of].texture, rim).level(0)), await readBack(cubeTexture(all[of].texture, rim).level(0))];
+          for (let k = 0; k < x.length; k++) partErr = Math.max(partErr, Math.abs(x[k]! - y[k]!));
+        }
+        const changed = await readBack(cubeTexture(part.colour.texture, d).level(0));
+        let moved = 0;
+        for (let k = 0; k < changed.length; k++) moved = Math.max(moved, Math.abs(changed[k]! - col[k]!));
+        out.part = { partErr, moved, kept: part.colour === kept[0] && part.normal === kept[1], drawn: facesToDraw({ faces: [1, 2, 3, 4, 5, 6], m: 64, radius_m: R }, { faces: [9, 2, 3, 4, 5, 6], m: 64, radius_m: R }) };
+        other.dispose();
+      }
       baker.dispose();
 
       // DN1: the stack's read on the GPU against samplePatch, at texel centres inside its eased edge (one level laid in
