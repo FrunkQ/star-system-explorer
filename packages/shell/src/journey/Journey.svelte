@@ -42,7 +42,7 @@
   import { Segmented } from "../../../chart-grammar/src/index.ts";
   import { savePref } from "../prefs.ts";
   import { SPACE_CSS, type WayFrame, type WayPlace } from "../../../renderer/src/index.ts";
-  import { REDUCED_FADE_S, ROOM_DIP_S, aloneFrom, OVER_TO_WORLD, overToWorld, starAside, starSlides, worldAside, turnsAt, arrival, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, DEFAULT_GOOD, type RungAim, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, type MarkGoal, markGoalAt, markOf, towardAt, type Turn3, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, rungRank, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { REDUCED_FADE_S, ROOM_DIP_S, aloneFrom, OVER_TO_WORLD, overToWorld, starAside, starSlides, worldAside, turnsAt, arrival, roomCam, holdBackground, roomRungsFor, constant, ZOOM_IN_FROM, DEFAULT_GOOD, type RungAim, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, type MarkGoal, markGoalAt, markOf, towardAt, type Turn3, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, rungRank, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -362,6 +362,10 @@
   let matterIs = $state<"reading" | "ready" | "none" | null>(null);
   const atStop = $derived(!!frame?.stop && released <= (plan?.stops.filter((s) => s.hold_s === null).indexOf(frame.stop!) ?? -1));
   const done = $derived(!!frame?.done);
+  // Pictures made ahead for other screens wait while it rides, its stops too: the system behind stirs its giants' faces, long
+  // pieces of the graphics card's time. Let go where a level is still to come, which may need them.
+  const riding = $derived(t > 0 && !done && waiting === null && !dipping);
+  $effect(() => (riding ? holdBackground() : undefined));
   // The hand-over: at the end, the journey fades away onto the chart room behind it (the destination's own screen,
   // read since the start), then closes. Under reduced motion the fade is the plain one used everywhere else.
   const HANDOVER_MS = reduced ? REDUCED_FADE_S * 1000 : 800;

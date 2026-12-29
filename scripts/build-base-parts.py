@@ -243,11 +243,16 @@ SPLAY = (4.0, 2.6)
 
 
 def splayed_form(L, reach):
-    """The For All Mankind landers' braced leg (scripts/for-all-mankind/forms_fam.py), with its hull side on the part's own edge."""
-    import copy
+    """A braced landing leg in the look of the For All Mankind landers', with its hull side on the part's own edge. It clips to
+    any hull, so its struts end just inside that edge; theirs (forms_fam.py `leg`) are told how wide their own hull is drawn."""
     sys.path.insert(0, str(ROOT / "scripts" / "for-all-mankind"))
-    from forms_fam import leg
-    f = copy.deepcopy(leg(L, reach, 0.065))
+    from forms_fam import GOLD, OURS, form, hull, r3, rods
+    r, foot, knee, low = 0.035 * L, 0.17 * L, [r3(L * 0.45), 0, r3(reach * 0.6)], r3(L * 0.948)
+    f = form(L, 0.12, [
+        rods([[[r3(L * 0.97), 0, -0.1], knee, r], [knee, [r3(0.05 * L), 0, r3(reach)], r3(r * 0.75)]], r, **GOLD),
+        rods([[[low, r3(s * 0.1 * reach), -0.16 * L], knee, r3(r * 0.6)] for s in (1, -1)] + [[[r3(L * 0.95), r3(s * 0.24 * reach), -0.12], knee, r3(r * 0.4)] for s in (1, -1)], r3(r * 0.5), material="truss-metal"),
+        hull([(0, r3(foot * 0.72)), (r3(0.012 * L), r3(foot)), (r3(0.03 * L), r3(foot)), (r3(0.05 * L), r3(foot * 0.3)), (r3(0.075 * L), r3(r))], at=[0, 0, r3(reach)], material="paint-aluminium"),
+    ], None, OURS)
     down = lambda at: [at[0], at[1], round(at[2] - reach / 2, 3)]
     for b in f["bodies"]:
         if "rods" in b:

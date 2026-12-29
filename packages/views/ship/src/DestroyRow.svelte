@@ -156,7 +156,7 @@
   .past { color: var(--sse-bench-bad, var(--sse-accent)); }
   .count b { font-size: 28px; font-variant-numeric: tabular-nums; margin-right: 8px; }
   input[type="number"] { width: 72px; }
-  select, input { font: inherit; font-size: 13px; color: inherit; background: var(--sse-paper, transparent); border: 1px solid var(--sse-rule); border-radius: 6px; padding: 4px 6px; max-width: 100%; }
+  select, input { font: inherit; font-size: 13px; color: inherit; background: transparent; border: 1px solid var(--sse-rule); border-radius: 6px; padding: 4px 6px; max-width: 100%; }
   button { font: inherit; font-size: 13px; color: inherit; background: none; border: 1px solid var(--sse-rule); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--sse-accent); }
   button:disabled { opacity: 0.5; }

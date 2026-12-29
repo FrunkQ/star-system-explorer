@@ -313,3 +313,22 @@ test("smoothed edges go where the card stays over budget with them, and nothing 
   for (let i = 0; i < 600; i++) quick.frame(6, 16 * (i + 1), 9);
   assert.equal(quick.settings().samples, EDGE_LOOKS);
 });
+
+test("a film, stepped picture by picture, keeps a chosen Full at the screen's own ratio however slow each picture is", async () => {
+  const { r } = await run(1, "full");
+  const t = frames(r, 90, 200);
+  assert.ok(r.ratio() < 2, "moving, slow frames take it away");
+  assert.equal(r.filmed(), true);
+  assert.equal(r.ratio(), 2);
+  assert.equal(r.settings().render_scale, 1);
+  frames(r, 90, 200, t);
+  assert.ok(r.ratio() < 2, "and running again it is judged as before");
+});
+
+test("a film on Auto changes nothing", async () => {
+  const { r } = await run(1, "auto");
+  frames(r, 90, 200);
+  const was = [r.ratio(), r.settings().tier, r.settings().render_scale];
+  assert.equal(r.filmed(), false);
+  assert.deepEqual([r.ratio(), r.settings().tier, r.settings().render_scale], was);
+});

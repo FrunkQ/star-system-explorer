@@ -61,6 +61,15 @@ try {
   // Flown, its ships are on the map in place of the pack's own; it is one pack of the campaign's, and one press takes it off.
   const flown = (as) => page.locator(`[data-scenario-flown="${as}"]`).waitFor({ timeout: 90000 });
   const tankers = await figure("tankers");
+  // Its words are read off its own ground: a colour name no theme has fell back to ink on ink (29 Dec 2026).
+  const told = await page.locator("[data-scenario-fly]").evaluate((b) => {
+    const light = (c) => c.match(/[\d.]+/g).slice(0, 3).map((v) => ((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))(v / 255)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const [x, y] = [getComputedStyle(b).color, getComputedStyle(b).backgroundColor].map(light).sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  });
+  assert.ok(told > 4.5, `the button's words stand ${told.toFixed(1)} to 1 off it`);
+  await page.locator("[data-scenario-fly]").scrollIntoViewIfNeeded();
+  await shot(page, "6-fly-button");
   await page.locator("[data-scenario-fly]").click();
   await flown("yes");
   assert.equal(await figure("tankers"), tankers, "the plan on the page is still the changed one");

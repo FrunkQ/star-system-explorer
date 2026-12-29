@@ -150,6 +150,8 @@ export class TrueRun {
   #plainEdges = false;
   /** Frames in a row the card itself took longer over than the budget. */
   #over = 0;
+  /** The device is short of memory: the smoothed edges stay off for good. */
+  #short = false;
   /** On Auto: which of the ratios it moves at (the last, 1, until the card shows time to spare), the moving frames in a
    * row that had it, and how many it takes, doubled each time it was taken back. */
   #free = Number.POSITIVE_INFINITY;
@@ -264,7 +266,7 @@ export class TrueRun {
     if (o.tier) tier = o.tier;
     else {
       const caps = o.backend ? await this.#dev.caps().catch(() => null) : null;
-      if (caps?.memory_gb && caps.memory_gb <= SHORT_GB) this.#plainEdges = true;
+      if (caps?.memory_gb && caps.memory_gb <= SHORT_GB) this.#plainEdges = this.#short = true;
       const speed = caps && o.backend ? await this.#dev.speed({ ...caps, backend: o.backend }) : null;
       fresh = !!speed && speed !== this.#speed;
       this.#speed = speed;
@@ -366,6 +368,23 @@ export class TrueRun {
       if (this.#slowRests >= 2 || fits > this.#restMost) this.#restMost = fits;
     }
     this.rest.moved(now);
+  }
+
+  /**
+   * The picture's time is held and stepped, as when a film is captured: nobody waits on a frame. A chosen Full or Ultra
+   * is then drawn at its richest however long each takes, and true is returned: the frame's time is not to be judged.
+   * At 0.5 to 0.8 s a picture, most of it saving the picture, a 4K film of the zoom fell to 1920x1080 in 54 of 73
+   * pictures (29 Dec 2026). On Auto it changes nothing.
+   */
+  filmed(): boolean {
+    if (!this.#held || !sureOf(this.#tier)) return false;
+    if (this.#gov.level > 0 || (this.#plainEdges && !this.#short)) {
+      this.#plainEdges = this.#short;
+      this.#gov.restart(0);
+      this.#replan();
+      this.#o.onChange?.();
+    }
+    return true;
   }
 
   /** The moving picture is drawn at its richest and within the budget (or not timed yet). A smaller ratio is no plainer. */

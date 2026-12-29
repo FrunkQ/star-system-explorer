@@ -6,6 +6,7 @@
 // and size, the oldest let go past a few dozen.
 
 import type { WebGPURenderer } from "three/webgpu";
+import { backgroundFree } from "../../ui-contract/src/index.ts";
 import { openWorkDevice } from "./stage/device.ts";
 import type { TrueTexture } from "./true-look.ts";
 import type { CarryTable } from "./stirred-carry.ts";
@@ -85,6 +86,8 @@ export function stirFace(key: string, face: TrueTexture, table: CarryTable, mixe
   const run = queue.then(async () => {
     const again = kept.get(key);
     if (again) return again;
+    // As the folds: not while a live view rides (stirred-folds-runner.ts).
+    await backgroundFree();
     const r = await renderer();
     if (!r) return null;
     try {

@@ -61,3 +61,8 @@ lost to clipping, so a 4K night shown at 1080p had almost none. It now sets the 
 angle from one sum (`dotAngle`, `screen-dots.ts`), with a test that a star spans the same sky at any number of pixels.
 Seen in a cloud picture of Ixora's last night at two pixels a point: dots two across, the brightest 185 of 255 at half
 size against 68 before.
+
+## Films (29 Dec)
+A film holds the picture's time and steps it, saving each picture. Its frames were judged like any other, so at 0.5 to 0.8 s a
+picture a 4K film of the zoom at Full, on the RTX 4070, was drawn at 1920x1080 in 54 of 73 pictures. While the time is held,
+a chosen Full or Ultra is now drawn at its richest and nothing is judged (`TrueRun.filmed`). Auto is as before.
