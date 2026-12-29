@@ -1594,7 +1594,9 @@ pub(crate) fn bodies_from_facts(
                     same,
                     cat.and_then(|c| equilibrium_of(c, catalogued, s, l_then_w)),
                 ) {
-                    (true, Some(t_eq_then)) if t_eq_then > 0.0 => t * t_eq / t_eq_then,
+                    // The ratio first, so a world nothing moved holds its
+                    // figure to the bit.
+                    (true, Some(t_eq_then)) if t_eq_then > 0.0 => t * (t_eq / t_eq_then),
                     _ => t,
                 }
             }
