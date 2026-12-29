@@ -436,7 +436,7 @@ fn a_world_frozen_all_over_stays_frozen() {
     };
     // One line between sea and ice as the mean falls, and it is not crossed back.
     let wet: Vec<bool> = (210..=280)
-        .map(|t| at(&b, t as f64).liquid.is_some())
+        .map(|mean_k| at(&b, mean_k as f64).liquid.is_some())
         .collect();
     assert_eq!(wet.windows(2).filter(|w| w[0] != w[1]).count(), 1);
     let first = 210.0 + wet.iter().position(|w| *w).unwrap() as f64;

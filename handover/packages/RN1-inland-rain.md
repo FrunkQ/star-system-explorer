@@ -128,6 +128,12 @@ In a browser on the cloud machine (full kernel build), Earth is drawn 6.0 s afte
 in its steadier runs (three loads, twice each; the base's other runs took up to 7.0 s). The kernel file is 22.60 MiB,
 0.02 more than the base.
 
+The drawing's own copy of Earth's mean ground wetness (`LAND_AS_IT_LIES` in `ground-optics.ts`, about which bare land's
+tones are drawn) is measured again from the kernel's fields: 0.35, was 0.25. Its mean share of loose cover stays 0.49.
+With it Earth's bare land is drawn at 0.287 against the kernel's albedo of 0.285; without it, 0.267. The check of this
+(`ground-albedo-sol.test.ts`) asked for Earth's ground by the rows of an airless world, which no view does, and so
+failed on wetter soil; it now asks as the views do, by the world's own record, with its limit unchanged.
+
 ## Recorded answers that moved
 
 Reason for all: rain falls in other places, so ground, rivers, plants, sound and weather that read it move. Core
