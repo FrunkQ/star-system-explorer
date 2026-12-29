@@ -84,8 +84,8 @@ const SPREAD = 0.5;
  * parts are within two stops of each other looks like fog. */
 const GREY = 0.18;
 const PRINT = 1.35;
-/** How much more a hot point counts than what is round it in a soft picture: over a twentieth of its spot, it shows at about half. */
-const HOT_COUNTS = 20;
+/** How much more a hot point counts than what is round it in a soft picture: over a sixtieth of its spot, it shows at about half. */
+const HOT_COUNTS = 60;
 export function startFinish(renderer: WebGPURenderer): Finish {
   const pipe = new RenderPipeline(renderer);
   pipe.outputColorTransform = false;
@@ -138,13 +138,15 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   const softFrom = texture(none);
   const uSoft = uniform(0);
   const uSoftReach = uniform(1);
-  // By a key's colours a point's heat is not in how bright it is, so spread out it would fade to nothing. A hot one counts
-  // for more and fills its spot, as it does a thermal camera's. Yellow and hotter have most in red (ui-contract heat-ramp.ts).
+  // By a key's colours a point's heat is not in how bright it is, so spread out it would fade to nothing. An engine or
+  // a star counts for more and fills its spot, as it does a thermal camera's. A hull does not, or a warm edge thinner than
+  // a pixel would flash as it came and went: it is marked with no cover (gpu-space-heat.ts). Yellow and hotter have most
+  // in red (ui-contract heat-ramp.ts).
   const uMapped = uniform(0);
   const softened = new GlareBlurNode(softFrom, uSoftReach, KERNEL, {}, (c) => {
     const most = max(c.r, max(c.g, c.b));
-    // Its own dim rim counts for little, or it would grey the spot.
-    const hot = smoothstep(0.8, 1, c.r.div(most.max(1e-6))).mul(min(most, 1).pow(2)).mul(uMapped);
+    // Its own dim rim, and what of it a hull shows through, count for little, or they would grey the spot.
+    const hot = smoothstep(0.8, 1, c.r.div(most.max(1e-6))).mul(c.a.clamp(0, 1).pow(4)).mul(min(most, 1).pow(2)).mul(uMapped);
     const counts = hot.mul(HOT_COUNTS - 1).add(1);
     return vec4(min(c.rgb, vec3(TOP / HOT_COUNTS)).mul(counts), counts);
   });

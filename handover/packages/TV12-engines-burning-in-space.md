@@ -48,4 +48,8 @@ foam keeps the cold in: the blue shows on its shaded sides. Tests: `parts_keep_t
 fuzzy is a real camera's: light at 10 µm spreads at an f/8 lens, and 240 lines of detectors are smoothed over (`infraredSoft`, about 2 pixels'
 sigma in a picture 900 high). One more blur in the shared finish (`soft`), over worlds and ships alike; with no `soft` it reads one empty point.
 It is a share of the picture's height, so a 4K film is as soft as a small window. Fudge row F-TV12-infrared-soft.
-A hot point counts for twenty of what is round it (`HOT_COUNTS`), so a distant engine blooms where a plain blur put it out.
+A hot point counts for sixty of what is round it (`HOT_COUNTS`), so a distant engine blooms where a plain blur put it out.
+
+**After the look on the PC (29 Dec).** On the RTX 4070 a warm strip along the hull flickered and a far ship went brown. The bloom had counted any
+yellow or orange pixel, sunlit slivers thinner than a pixel among them. Now only engines and stars bloom: a hull's infrared colour is written with no
+cover (alpha 0), which the finish reads as "not an engine". Engines count for more than they did, so a far ship is orange-red at its engines.
