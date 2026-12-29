@@ -124,6 +124,10 @@ One world's rain takes 90 ms (native, one core, optimised). The solver first too
 it now reads each row's rain law off a table of the block's own answers and works out what joins the cells once. A
 survey asks for it once for the ground, once for the zones and once or more for the wear.
 
+In a browser on the cloud machine (full kernel build), Earth is drawn 6.0 s after the click, against 5.5 s on the base
+in its steadier runs (three loads, twice each; the base's other runs took up to 7.0 s). The kernel file is 22.60 MiB,
+0.02 more than the base.
+
 ## Recorded answers that moved
 
 Reason for all: rain falls in other places, so ground, rivers, plants, sound and weather that read it move. Core
