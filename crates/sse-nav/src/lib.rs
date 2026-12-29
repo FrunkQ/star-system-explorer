@@ -28,6 +28,7 @@ pub mod design;
 pub mod drift;
 pub mod endurance;
 pub mod entry;
+pub mod fleet;
 pub mod flightlog;
 pub mod flightplan;
 pub mod ftl;
@@ -611,6 +612,36 @@ pub struct Belt {
     pub a_out_au: f64,
 }
 
+/// A moon at a date, from its planet's centre.
+#[derive(Clone, PartialEq, Debug)]
+pub struct MoonState {
+    /// The body of the system it goes round (a moon's own moon: the planet they both go round).
+    pub planet: String,
+    pub r_m: V3,
+    pub v_m_s: V3,
+    pub mu: f64,
+}
+
+/// A system's moons, as whoever knows the record places them: the kernel, by the sums the chart draws them from.
+pub trait Moons: std::fmt::Debug {
+    /// The moon a log means by `name`: its own address, one written for another copy of the system, or its name.
+    fn find(&self, name: &str) -> Option<String>;
+    fn at(&self, address: &str, t: sse_core::time::Instant) -> Option<MoonState>;
+    fn name(&self, address: &str) -> Option<String>;
+    /// The body of the system it goes round, whatever it goes round on the way.
+    fn round(&self, address: &str) -> Option<String>;
+}
+
+/// The moons a system carries for the craft at them.
+#[derive(Clone, Debug)]
+pub struct MoonsKnown(pub std::rc::Rc<dyn Moons>);
+
+impl PartialEq for MoonsKnown {
+    fn eq(&self, o: &Self) -> bool {
+        std::rc::Rc::ptr_eq(&self.0, &o.0)
+    }
+}
+
 /// The system as NAV reads it, at a reference time `t0_s` (universe seconds).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct NavSystem {
@@ -629,6 +660,10 @@ pub struct NavSystem {
     /// The campaign's own systems by address, with their names: only for the words of a craft between the stars.
     #[serde(skip)]
     pub system_names: std::collections::BTreeMap<String, String>,
+    /// Its moons, only to place and name a craft that is at one. They are not among `bodies`, so no planner sees them:
+    /// times, fuel and how long a plan takes are the same with them or without.
+    #[serde(skip)]
+    pub moons: Option<MoonsKnown>,
 }
 fn one() -> f64 {
     1.0
@@ -990,6 +1025,8 @@ mod burns_tests;
 mod descent_tests;
 #[cfg(test)]
 mod entry_tests;
+#[cfg(test)]
+mod fleet_tests;
 #[cfg(test)]
 mod flightlog_tests;
 #[cfg(test)]

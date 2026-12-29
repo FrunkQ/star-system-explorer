@@ -72607,6 +72607,140 @@
             ],
             "shown": "ice = e^(−c ΔT / L) L / (L + F), vapour = the rest",
             "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "stowed_mass",
+                "says": "what the tank holds must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "boiled_share",
+                "says": "the share that boils away must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "time_kept",
+                "says": "the time must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 137775.9490304767,
+                  "P": 864000.0,
+                  "b": 0.001,
+                  "m": 1600000.0,
+                  "t": 77760000.0,
+                  "tolerance": 1e-10
+                },
+                {
+                  "L": 2000.0,
+                  "P": 864000.0,
+                  "b": 0.02,
+                  "m": 100000.0,
+                  "t": 864000.0,
+                  "tolerance": 1e-10
+                },
+                {
+                  "L": 0.0,
+                  "P": 864000.0,
+                  "b": 0.0,
+                  "m": 5000.0,
+                  "t": 1000000.0,
+                  "tolerance": 1e-10
+                },
+                {
+                  "L": 10.0,
+                  "P": 864000.0,
+                  "b": 1.0,
+                  "m": 10.0,
+                  "t": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "However well it is wrapped, a tank of liquid oxygen in space warms a little, and some of it boils off. A tenth of a percent a day sounds like nothing, but over three months a full tank loses a tenth of its load.",
+                "science": "If a share b of what is left is lost in each time P, what is left falls as (1 - b)^(t / P). It takes the loss as in step with what the tank holds. In truth the heat comes in through the whole wall, so a nearly empty tank loses a larger share than this."
+              },
+              "formula": "L = if b >= 1 then (if t > 0 then m else 0) else m * (0 - expm1(t / P * ln(1 - b)))",
+              "inputs": {
+                "P": {
+                  "kind": "ship.share_time",
+                  "name": "time that share is lost in, often a day",
+                  "unit": "s"
+                },
+                "b": {
+                  "kind": "ship.boiled_share",
+                  "name": "share of it that boils away in the time P",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "ship.stowed_mass",
+                  "name": "what the tank holds to start with",
+                  "unit": "kg"
+                },
+                "t": {
+                  "kind": "ship.time_kept",
+                  "name": "how long it is kept",
+                  "unit": "s"
+                }
+              },
+              "name": "How much of a cold tank's load boils away",
+              "outputs": {
+                "L": {
+                  "kind": "ship.boiled_mass",
+                  "name": "what has boiled away",
+                  "unit": "kg"
+                }
+              },
+              "source": {
+                "text": "Honour, Kwas, O'Neil and Kutter 2011, Thermal Optimization and Assessment of a Long Duration Cryogenic Propellant Depot",
+                "url": "https://ntrs.nasa.gov/citations/20110013691",
+                "where": "boil-off as a share of the tank each day"
+              }
+            },
+            "id": "sse.ship.boiled_away",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "stowed_mass"
+              },
+              {
+                "letter": "b",
+                "port": "boiled_share"
+              },
+              {
+                "letter": "P",
+                "port": "share_time"
+              },
+              {
+                "letter": "t",
+                "port": "time_kept"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "L",
+                "port": "boiled_mass"
+              }
+            ],
+            "positive": [
+              {
+                "port": "share_time",
+                "says": "the time that share is lost in"
+              }
+            ],
+            "references": [
+              "Honour, R., Kwas, R., O'Neil, G. and Kutter, B. 2011, Thermal Optimization and Assessment of a Long Duration Cryogenic Propellant Depot, NASA and United Launch Alliance (boil-off stated as a share of the tank lost in a day). https://ntrs.nasa.gov/citations/20110013691"
+            ],
+            "shown": "lost = m (1 − (1 − b)^(t / P))",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.ship",
@@ -127954,6 +128088,34 @@
         "range": null
       },
       {
+        "description": "propellant a cold tank has lost to boiling",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.boiled_mass",
+        "range": null
+      },
+      {
+        "description": "share of a cold tank's load that boils away in a set time",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.boiled_share",
+        "range": null
+      },
+      {
         "description": "share of the mass at lighting a burn spends",
         "dim": [
           0,
@@ -128570,6 +128732,20 @@
         "range": null
       },
       {
+        "description": "time in which a tank loses a stated share of its load",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.share_time",
+        "range": null
+      },
+      {
         "description": "share of a hull broken into small pieces",
         "dim": [
           0,
@@ -128777,6 +128953,20 @@
           0
         ],
         "id": "ship.thrust_to_weight",
+        "range": null
+      },
+      {
+        "description": "how long a tank keeps its load",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.time_kept",
         "range": null
       },
       {

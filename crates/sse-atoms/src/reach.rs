@@ -400,6 +400,7 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.ship.link_rate", Reach::Follows(&["k_B"])),
     // Staging (CM5 part 2): a closed form.
     ("sse.ship.stage_dv", Reach::Follows(&[])),
+    ("sse.ship.boiled_away", Reach::Follows(&[])),
     ("sse.ship.blended_exhaust", Reach::Follows(&[])),
     // A world's sea and air under a dying star (GD2): closed forms, the
     // escape reading G.

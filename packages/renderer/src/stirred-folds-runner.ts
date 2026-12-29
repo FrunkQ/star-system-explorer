@@ -9,6 +9,7 @@
 import type { WebGPURenderer } from "three/webgpu";
 import { openWorkDevice } from "./stage/device.ts";
 import type { CarryTable } from "./stirred-carry.ts";
+import { backgroundFree } from "../../ui-contract/src/index.ts";
 import { Folds, type FoldTable } from "./stirred-folds.ts";
 import { composeFolds, facePlaces, foldOnGpu } from "./stirred-folds-gpu.ts";
 import type { TrueTexture } from "./true-look.ts";
@@ -101,6 +102,8 @@ export function foldFace(key: string, face: TrueTexture, table: CarryTable, mixe
     // Asked twice before the first was built (two readers of one world): the second takes the first's picture.
     const done = kept.get(key);
     if (done) return done;
+    // A long piece of the graphics card's time: not while a live view rides (the Grand Zoom stood still, 29 Dec 2026).
+    await backgroundFree();
     const t0 = performance.now();
     const folds = new Folds(table as FoldTable);
     const r = await renderer();

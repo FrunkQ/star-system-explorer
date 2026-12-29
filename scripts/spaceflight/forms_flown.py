@@ -2,7 +2,7 @@
 Falcon 9, Voyager and Hubble, and the station's modules. Read by forms.py, whose head says what a form is."""
 import math
 
-from form_kit import BLACK, RED, WHITE, around, band, bell, flag, form, hull, rods
+from form_kit import BLACK, RED, WHITE, around, band, bell, flag, form, handrail, hull, rods
 from forms_families import FAMILIES, SOURCES as FAMILY_SOURCES
 
 SOURCES = {
@@ -70,7 +70,7 @@ def ssme():
 def oms_engine():
     # The Shuttle's small engine: it stands at its pod's end, which reaches 1.2 m behind the bulkhead it is counted from.
     b, d = bell(2.7, 0.58, 0.15, "drive-metal", chamber=1.3)
-    return form(2.7, 0.58, [b, hull([(1.3, 0.15), (1.4, 0.24), (1.7, 0.24)], material="drive-metal")], d, "photo-shuttle")
+    return form(2.7, 0.58, [b, hull([(1.3, 0.15), (1.4, 0.24), (1.7, 0.24), (1.75, 0.16), (2.72, 0.16)], material="drive-metal")], d, "photo-shuttle")
 
 
 def external_tank():
@@ -114,7 +114,7 @@ def vostok_service():
     return form(2.25, 1.215, [
         hull([(0, 0.55), (0.55, 0.95, {"hard": True}), (0.75, 1.215, {"hard": True}), (1.2, 1.215, {"hard": True}), (2.05, 0.72, {"hard": True}), (2.25, 0.7)], material="paint-smooth", colour="#9c9d96"),
         # Sixteen balls of gas round its neck.
-        hull(ball, at=[1.72, 0, 1.08], material="paint-smooth", colour="#c3c4bd", array=[around(16)]),
+        hull(ball, at=[1.72, 0, 0.98], material="paint-smooth", colour="#c3c4bd", array=[around(16)]),
         rods([[[0.9, 0.9, 0.8], [0.5, 2.0, 1.8]], [[0.9, -0.9, 0.8], [0.5, -2.0, 1.8]], [[0.9, 0.9, -0.8], [0.5, 2.0, -1.8]], [[0.9, -0.9, -0.8], [0.5, -2.0, -1.8]]], 0.012, material="truss-metal"),
     ], [band(0, 0.75, 1.2, material="radiator-white", colour="#c9cac4"), {"kind": "rib", "on": 0, "from": 0.7, "to": 1.25, "high_m": 0.03, "wide_m": 0.05, "n": 2}], "two cones base to base, 2.43 m across")
 
@@ -139,8 +139,6 @@ def gemini_capsule():
     R = 1.15
     return form(3.4, R, [
         hull([(0, 1.12), (0.1, 1.13), (1.95, 0.5, {"hard": True}), (2.25, 0.49, {"hard": True}), (3.36, 0.41), (3.4, 0.36)], material="shingles-black", ends=[None, "dark-opening"]),
-        # The two hatches' hinge line and the horizon sensors by it.
-        hull([(0.3, [0.05, 0.03]), (1.7, [0.05, 0.03])], at=[0, 0, 0], material="truss-metal", array=[{"n": 1}]),
     ], [
         {"kind": "window", "on": 0, "at": [1.28, 28], "wide_m": 0.34, "high_m": 0.28, "frame_m": 0.04, "colour": "#0b0d10", "n": 2, "step_deg": -56},
         {"kind": "patches", "on": 0, "at": [0.95, 24], "run_deg": 270, "material": "paint-smooth", "n": 2, "step_deg": -48, "list": [{"box": [-0.4, -0.65, 0.8, 0.018], "colour": "#8a8b8c"}, {"box": [-0.4, 0.62, 0.5, 0.018], "colour": "#8a8b8c"}, {"box": [-0.4, -0.65, 0.018, 1.27], "colour": "#8a8b8c"}, {"box": [0.38, -0.65, 0.018, 1.0], "colour": "#8a8b8c"}]},
@@ -263,14 +261,15 @@ def us_module(L, R):
     return lambda: form(L, R, [
         hull([(0, 1.0), (0.12, 1.0, {"hard": True}), (c, R * 0.97, {"hard": True}), (c + 0.03, R), (L - c - 0.03, R, {"hard": True}), (L - c, R * 0.97, {"hard": True}), (L - 0.12, 1.0, {"hard": True}), (L, 1.0)], material="shield-plates"),
         # Handrails, for whoever is outside.
-        rods([[[c + 0.2, 0.35, R + 0.09], [L - c - 0.2, 0.35, R + 0.09]], [[c + 0.2, -0.35, R + 0.09], [L - c - 0.2, -0.35, R + 0.09]]], 0.018, material="truss-metal", colour="#c9a13a", array=[around(4)]),
+        handrail(c + 0.2, L - c - 0.2, 0.35, R, 0.09, 0.018, material="truss-metal", colour="#c9a13a", mirror="y", array=[around(4)]),
     ], [band(0, 0, c, material="blanket-white"), band(0, L - c, L, material="blanket-white"), {"kind": "rib", "on": 0, "from": c + 0.02, "to": L - c - 0.02, "high_m": 0.025, "wide_m": 0.06, "n": max(2, round(L / 1.1))}], "photo-iss")
 
 
 def russian_module(stations):
     L, R = stations[-1][0], max(s[1] for s in stations)
+    wide = [s[0] for s in stations if s[1] > 0.97 * R]
     return lambda: form(L, R, [hull(stations, material="blanket-white", colour="#b9b8ab"),
-                               rods([[[L * 0.2, 0.3, R + 0.07], [L * 0.55, 0.3, R + 0.07]]], 0.018, material="truss-metal", array=[around(4)])],
+                               handrail(min(wide) + 0.3, max(wide) - 0.3, 0.3, R, 0.07, 0.018, material="truss-metal", array=[around(4)])],
                         [{"kind": "rib", "on": 0, "from": L * 0.12, "to": L * 0.88, "high_m": 0.03, "wide_m": 0.06, "n": 4}, pane(0, L * 0.4, 120, 0.3, 0.3, round=True, n=3, step_deg=60)], "photo-iss")
 
 
@@ -342,11 +341,11 @@ def hubble():
     return form(13.2, R, [
         hull([(0, R - 0.03), (0.15, R), (3.6, R, {"hard": True}), (3.75, 1.55, {"hard": True}), (13.2, 1.55)], material="film-creased", ends=["film-silver", "dark-opening"]),
         # The door over its mirror, open, and the two high-gain dishes on their masts.
-        hull([(0, 1.5), (0.06, 1.5)], at=[13.6, 0, 1.95], aim=[0.42, 0, 0.91], material="film-creased"),
-        rods([[[4.6, 0, 1.5], [7.4, 0, 3.6], 0.04], [[4.6, 0, -1.5], [7.4, 0, -3.6], 0.04]], 0.04, material="truss-metal"),
+        hull([(0, 1.5), (0.06, 1.5)], at=[12.86, 0, 3.0], aim=[0.966, 0, 0.259], material="film-creased"),
+        rods([[[4.6, 0, 1.5], [7.4, 0, 3.6], 0.04], [[4.6, 0, -1.5], [7.4, 0, -3.6], 0.04], [[13.1, 0.4, 1.4], [13.27, 0.4, 1.7], 0.05], [[13.1, -0.4, 1.4], [13.27, -0.4, 1.7], 0.05]], 0.04, material="truss-metal"),
         {"family": "dish", "at": [7.4, 0, 3.6], "aim": [0, 0, 1], "r": 0.65, "depth": 0.18, "material": "paint-smooth", "colour": "#d9d9d3"},
         {"family": "dish", "at": [7.4, 0, -3.6], "aim": [0, 0, -1], "r": 0.65, "depth": 0.18, "material": "paint-smooth", "colour": "#d9d9d3"},
-        rods([[[2, 0.5, 2.2], [3.4, 0.5, 2.2]], [[5, 0.4, 1.63], [12.4, 0.4, 1.63]]], 0.02, material="paint-smooth", colour="#c9a13a", array=[around(4)]),
+        rods([[[2, 0.5, 2.2], [3.4, 0.5, 2.2]], *[[[x, 0.5, 2.0], [x, 0.5, 2.2]] for x in (2, 3.4)], [[5, 0.4, 1.63], [12.4, 0.4, 1.63]], *[[[x, 0.4, 1.45], [x, 0.4, 1.63]] for x in (5, 8.7, 12.4)]], 0.02, material="paint-smooth", colour="#c9a13a", array=[around(4)]),
     ], [band(0, 0.4, 3.4, [8, 82], n=4, step_deg=90, material="film-creased", colour="#b4b5b8"), {"kind": "rib", "on": 0, "from": 0.2, "to": 3.5, "high_m": 0.03, "wide_m": 0.07, "n": 3}, {"kind": "rib", "on": 0, "from": 4.4, "to": 13.1, "high_m": 0.025, "wide_m": 0.05, "n": 6}, band(0, 13.0, 13.3, colour="#2a2b2e")], "13.2 m long, 4.2 m across its instruments")
 
 

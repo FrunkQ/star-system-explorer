@@ -5,7 +5,7 @@
 // A record for people, never a test gate. Films go to project files, never the repo.
 //
 //   node scripts/trailer/out-and-in.mjs --out DIR [--universe h2] [--halo u:h2/cell:-1.1.-1/halo:1] [--grow seed]
-//        [--fps 30] [--every 1] [--width 1920] [--height 1080] [--scale 1] [--rest 0] [--gpu --channel chrome] [--base URL]
+//        [--fps 30] [--every 1] [--width 1920] [--height 1080] [--scale 1] [--rest 0] [--quality full] [--gpu --channel chrome] [--base URL]
 //
 // --web N films only the start, N seconds of its slow turn, twice over the same angles from straight on: by light
 // (DIR/light) and through the Dark matter and gas lens (DIR/matter), so an edit can go from one to the other and back.
@@ -58,6 +58,9 @@ const records = [];
 let page;
 try {
   page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, reducedMotion: "reduce" })).newPage();
+  // Held at Full on a graphics card: on Auto a view in motion is drawn at one pixel a point, and a 4K film of it enlarged.
+  const quality = arg("--quality", flag("--gpu") ? "full" : "");
+  if (quality) await page.addInitScript((q) => localStorage.setItem("sse4.render.quality", q), quality);
   const workers = [];
   page.on("worker", (w) => workers.push(w));
   page.on("pageerror", (e) => report.errors.push(e.message.split("\n")[0]));
@@ -210,7 +213,7 @@ try {
     const s = await page
       .evaluate(() => {
         const p = document.querySelector("[data-journey-player]");
-        return p && { t: Number(p.getAttribute("data-journey-t") ?? "0"), rung: p.getAttribute("data-journey-rung"), width: document.querySelector("[data-journey-width]")?.textContent ?? "", meter_cd: document.querySelector("[data-meter-cd]")?.getAttribute("data-meter-cd") ?? undefined, go: document.querySelector("[data-journey-go]")?.textContent?.trim(), done: p.hasAttribute("data-journey-done") };
+        return p && { t: Number(p.getAttribute("data-journey-t") ?? "0"), rung: p.getAttribute("data-journey-rung"), width: document.querySelector("[data-journey-width]")?.textContent ?? "", meter_cd: document.querySelector("[data-meter-cd]")?.getAttribute("data-meter-cd") ?? undefined, go: document.querySelector("[data-journey-go]")?.textContent?.trim(), drawn: [...document.querySelectorAll("canvas")].filter((e) => e.checkVisibility()).map((e) => `${e.width}x${e.height}`).join(" "), done: p.hasAttribute("data-journey-done") };
       })
       .catch(() => null);
     if (!s) break;

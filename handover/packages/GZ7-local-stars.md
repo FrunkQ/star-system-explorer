@@ -167,6 +167,19 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   the slowing worked out twice a pass (`supply.rs`), and typical galaxies of sizes nobody asked about (`Estimates::later`).
 - Half of what is left is the growth of each halo by its laws (`Supply::with_tide`, about 17 s), then the typical galaxies.
 
+## The ride on a real graphics card (29 Dec 2026)
+
+- **The picture stood still for 3.8 s between the galaxy and the stars (WebGL2).** One flush held the graphics process: the
+  first draw of the giants' stirred still, a 182,000 character shader, made for the system's screen behind the zoom. Long
+  pictures made ahead (the folds, the stirred still, other worlds) now wait while the zoom rides, its stops too, and go on
+  when it ends or waits for a level (`riding` in `Journey.svelte`, `backgroundFree` in `settle.ts`). One ride each on an
+  RTX 4070: longest gap 3.78 s before and 0.68 s after in WebGL2, 0.74 and 0.70 s in WebGPU; gaps over 0.1 s add up to 7.4
+  and 1.9 s, and 5.5 and 2.1 s.
+- Open: the same shader holds the picture for 4.2 s just after the ride ends, in WebGL2 only. The 0.7 s left in the ride is
+  one world's large material built on the page's own thread.
+- Seen in the trial film (1920 wide, Varrow to Ixora): clusters are groups of stars, the sky's turn stops softly. Left: a few
+  faint round blue spots at 13 to 19 s, and the picture 3.5% brighter within a few pictures at 15.6 s.
+
 ## The galaxy's north (core lane)
 
 - `sky::axes` called the disc's +z north, but our disc turns anticlockwise about its +z and the real galaxy turns clockwise

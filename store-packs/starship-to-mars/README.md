@@ -36,6 +36,14 @@ SpaceX's published plan for Mars, flown as a dated schedule on the real Solar Sy
 
 **The depot sum.** 0.1% a day, wrapped, is the published figure for a simple insulated depot in orbit (NASA and ULA give under 0.1%, and under 0.05% for a better one). For bare steel: 1,000 m² of wall takes in 35% of the sunlight that falls on it and 19% of the Earth's warmth, about 110 kW in all, and a kilogram of the mixture takes 278 kJ to boil. It is an estimate of ours; the app does not yet work boil-off out for itself.
 
+## Adding it up
+
+Each launch in `catalogue.json` says what it was for (`purpose`: tanker, store, cargo, crew or test), its step of the plan (`step`) and the craft it sent up (`construct`). Every `stop` in a log carries the same step in `journey_id`, with `home-2033` and `home-2035` for the two trips back. What boils away in a depot is a `vent` stop just before each ship draws on it. Count launches from the catalogue, because a ship and its booster each log one, and count only one side of each transfer.
+
+## Trying other figures
+
+Mission scenarios (in the app's list for the Solar System) opens on these plans. Each step carries the figures it was worked out from: weights, exhaust, pushes, what a tanker brings, what boils away. Move one and the app works the launches out again; the pack is not changed. The Moon plan's pushes are round figures from Whitley and Martinez 2016 (https://ntrs.nasa.gov/citations/20150019648), and its first landings follow NASA's page of October 2026 (https://www.nasa.gov/missions/artemis/nasa-partners-accelerate-lander-development-for-2028-moon-missions/). What follows them is our guess.
+
 ## Where it differs from what SpaceX has said
 
 - **Legs.** A SpaceX spokesman has said the very first ships may land with none, on the skirt. We give every one legs.
@@ -48,7 +56,7 @@ SpaceX's published plan for Mars, flown as a dated schedule on the real Solar Sy
 
 ## Not here
 
-- The Moon. Artemis comes before Mars in SpaceX's own order; this pack tells only the Mars story. The Moon lander is in the craft pack.
+- Flights to the Moon until you fly them. "A first base on the Moon" is a plan on the Mission scenarios screen: press "Fly it on the map" there and its ships go. Any plan whose figures you have changed can be flown the same way.
 - Real people. The crews are seats, not names.
 - Money. Every flight keeps its days, tonnes, propellant and where that came from (`stop` and `burn` events in each log), so that a later economics engine can read them.
 - Pressing a button to move propellant between two docked ships. The schedule books each transfer at one instant; the app is gaining the button separately.

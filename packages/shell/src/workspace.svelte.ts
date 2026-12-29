@@ -96,9 +96,13 @@ export function createWorkspace(age_yr: number): Workspace {
       const c = follow();
       untrack(() => (ws.clock = c));
     },
+    // Only the rate is written, and only when it changes: a ruler going away stops the clock from its teardown, where
+    // Svelte still reads the date from before the change that sent it away, and writing the whole clock put that back.
     setRate(rate: number) {
+      const to = clockRate(untrack(() => ws.time!), rate).rate;
+      if (to === untrack(() => ws.time!.rate) && to === 0) return;
       ws.clock = withRate(untrack(follow), rate, wallNow());
-      put(clockRate(untrack(() => ws.time!), rate));
+      ws.time!.rate = to;
     },
     setCampaignNow(yr: number) {
       put(makeNowAt(untrack(() => ws.time!), untrack(() => ws.birth_s) ?? PRESENT_S, yr));
