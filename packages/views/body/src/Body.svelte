@@ -270,7 +270,7 @@
     if ((climate && places) || !subject) return;
     mapBusy = true;
     mapFailed = null;
-    const failed = await readClimate(true);
+    const failed = await readClimate(true, true);
     if (failed === GONE) return;
     mapBusy = false;
     mapFailed = failed;
@@ -280,8 +280,14 @@
   /**
    * The chosen world's climate at the date shown (today's, or a look ahead's: TP11), with the map's places when asked;
    * why it could not be read, else null. A date that moved on while it was read is read next, the last one asked for.
+   * `pressed`: a person pressed for it, so it goes ahead of the page's own reads. The answer takes milliseconds, but in
+   * its turn it waited behind the sky's, the weather's and the picture's (2 s on one core in Chromium, 29 Dec 2026).
    */
-  async function readClimate(withPlaces: boolean): Promise<string | null> {
+  async function readClimate(withPlaces: boolean, pressed = false): Promise<string | null> {
+    if (pressed && ctx.session.urgently) return ctx.session.urgently((s) => climateFrom(s, withPlaces));
+    return climateFrom(ctx.session, withPlaces);
+  }
+  async function climateFrom(session: typeof ctx.session, withPlaces: boolean): Promise<string | null> {
     const sub = subject;
     if (!sub) return GONE;
     const system = scene.system;
@@ -294,9 +300,9 @@
         climate = had;
         return null;
       }
-      const r = await ctx.session.surveyClimate(system, sub.address, { ...(needPlaces ? { places: 60 } : {}), ...(under ? { under } : {}) });
+      const r = await session.surveyClimate(system, sub.address, { ...(needPlaces ? { places: 60 } : {}), ...(under ? { under } : {}) });
       // The world's record: hand-made places (NAV5), and whether its ground is measured (L7: no made-up names then).
-      const rs = r.ok && needPlaces ? await ctx.session.resolvedSystem(system) : null;
+      const rs = r.ok && needPlaces ? await session.resolvedSystem(system) : null;
       if (ws.selection !== sub.address || scene.system !== system) return GONE;
       if (!r.ok) return r.message;
       climates.set(key, r.climate);
@@ -334,7 +340,7 @@
     if (climate || !subject) return;
     climateBusy = true;
     climateFailed = null;
-    const failed = await readClimate(false);
+    const failed = await readClimate(false, true);
     if (failed === GONE) return;
     climateBusy = false;
     climateFailed = failed;

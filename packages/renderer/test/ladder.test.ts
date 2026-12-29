@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { profileShare, checkLayer, detailLine, discScale, LADDER_LAYERS, ladderAt, ladderLayer, ladderSeed, MAX_RUNGS, MAX_STRETCH, resolveLayer, rungOrigin, rungs, sizeWords, TIER_RUNGS, type LadderLayer, type ResolvedLayer } from "../src/ladder.ts";
-import { cell, curl, NUM, WRAP, simplex, type V3 } from "../src/ladder-noise.ts";
+import { cell, curl, NUM, WRAP, simplex, simplexTable, SIMPLEX_SCALE, type V3 } from "../src/ladder-noise.ts";
 
 // A Jupiter-like giant's curl figures (round numbers, for the mechanism only).
 // curl_share is the eddy speed over the eddy speed plus the band's shear (giant-detail.ts `curlFacts`): 30 / (30 + 30).
@@ -216,4 +216,42 @@ test("per-latitude profiles (the weather op's jets): resolved at their peak, sha
   assert.deepEqual(profileShare({ fact: "x" }, { x: 3 }), [1]);
   // A profile with nothing in it cuts the layer.
   assert.equal(resolveLayer(ladderLayer("giant.curls")!, { ...jets, curl_share: [null, null, null] }).drawn, false);
+});
+
+test("simplex from its table: the reading the clouds' shader does (ladder-node.ts simplexRead) gives simplex's own numbers", () => {
+  const P = 289;
+  const t = simplexTable();
+  assert.equal(t.length, P * (P + 1) * 4);
+  const wrap = (v: number) => v - Math.floor(v / P) * P;
+  const read = (q: V3<number>): number[] => {
+    const s = (q[0] + q[1] + q[2]) / 3;
+    const c = q.map((v) => Math.floor(v + s));
+    const u = (c[0]! + c[1]! + c[2]!) / 6;
+    const x0 = q.map((v, i) => v - c[i]! + u);
+    const g = [0, 1, 2].map((i) => (x0[i]! >= x0[(i + 1) % 3]! ? 1 : 0));
+    const l = g.map((v) => 1 - v);
+    const zxy = [l[2]!, l[0]!, l[1]!];
+    const corners = [[0, 0, 0], g.map((v, i) => Math.min(v, zxy[i]!)), g.map((v, i) => Math.max(v, zxy[i]!)), [1, 1, 1]];
+    const sum = [0, 0, 0, 0];
+    corners.forEach((off, n) => {
+      const x = x0.map((v, i) => v - off[i]! + n / 6);
+      const at = c.map((v, i) => wrap(v + off[i]!));
+      const h = t[(at[2]! * P + at[1]!) * 4]!;
+      const e = (P * P + wrap(at[0]! + h)) * 4;
+      const w = Math.max(0.5 - x.reduce((a, v) => a + v * v, 0), 0);
+      const gd = x.reduce((a, v, i) => a + v * t[e + i]!, 0);
+      for (let i = 0; i < 3; i++) sum[i]! += w * w * w * (t[e + i]! * w - 8 * gd * x[i]!);
+      sum[3]! += w * w * w * w * gd;
+    });
+    return sum.map((v) => v * SIMPLEX_SCALE);
+  };
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < 5000; n++) {
+    const q: V3<number> = [rnd() * 900 - 450, rnd() * 900 - 450, rnd() * 900 - 450];
+    const want = simplex(NUM, q, 0);
+    const got = read(q);
+    assert.ok(Math.abs(got[3]! - want.value) < 1e-5, `value at ${q}: ${got[3]} for ${want.value}`);
+    want.grad.forEach((v, i) => assert.ok(Math.abs(got[i]! - v) < 1e-5, `gradient ${i} at ${q}`));
+  }
 });

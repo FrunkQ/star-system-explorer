@@ -17,7 +17,8 @@ const DAY = 86400;
 const A = 6.371e6;
 const S = 256;
 
-(async () => {
+if (location.search.includes("rest")) void import("./rest.ts").then((m) => m.restCheck());
+else (async () => {
   const out: Out = {};
   try {
     const canvas = document.getElementById("c") as HTMLCanvasElement;

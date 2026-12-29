@@ -82,3 +82,15 @@ and a star the app grew could be given any light without its worlds feeling it.
   is the model's: it is as wide and as hot as its mass and time make it.
 - Not done: the ageing run itself still ages a star of that mass, so a typed light does not change which worlds are
   swallowed or when seas boil (fudge register, RB7-aged-by-mass).
+
+## 29 Dec 2026: the climate's "Why?" on a world's page goes ahead of the page's own reads
+
+The globe walk went red in Firefox on PR 1452: the panel was not up 20 s after the press.
+
+- The kernel answers in about 25 ms, but `Body.svelte` asked in the ordinary queue, so the press waited behind the
+  sky's, the weather's and the picture's reads. On one core in Chromium the page's other reads kept it over 2 s.
+- The press, and "Show the map", now go through `session.urgently`: behind at most the read already running. A climate
+  followed as the date moves keeps its ordinary place, as nobody is waiting on it.
+- Not this: PR 1467's steps. They run only when a flow is opened, and PR 1452's branch did not have them.
+- Not proven: there is no Firefox on the machine this was mended on, so its 20 s was not reproduced. What an urgent
+  read still waits for is a busy page (Firefox draws the globe in software) and the one read already running.

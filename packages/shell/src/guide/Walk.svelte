@@ -288,6 +288,10 @@
     return { x: clampX(b.x + b.w / 2 - capW / 2), y: Math.max(8, b.y - GAP - capH) };
   });
 
+  // How many of the caption's own slides (left, top) are running.
+  let slides = $state(0);
+  const slid = (by: number) => (e: TransitionEvent) => void (e.target === e.currentTarget && (slides = Math.max(0, slides + by)));
+
   // The curved inked arrow from the caption's nearest edge to the control's.
   const arrow = $derived.by(() => {
     const b = box;
@@ -338,7 +342,7 @@
     <svg width="22" height="26" viewBox="0 0 22 26"><path d="M 2 2 L 2 20 L 7 15.5 L 10.5 23.5 L 14 22 L 10.5 14 L 17 14 Z" /></svg>
   </span>
 
-  <div class="caption" class:sheet={phone} role="dialog" aria-modal="false" aria-label="Walk: {guide.title}" style="left: {cap.x}px; top: {cap.y}px" bind:clientWidth={capW} bind:clientHeight={capH} data-walk-caption>
+  <div class="caption" class:sheet={phone} class:sliding={slides > 0} ontransitionrun={slid(1)} ontransitionend={slid(-1)} ontransitioncancel={slid(-1)} role="dialog" aria-modal="false" aria-label="Walk: {guide.title}" style="left: {cap.x}px; top: {cap.y}px" bind:clientWidth={capW} bind:clientHeight={capH} data-walk-caption>
     <p class="head"><span class="title">{guide.title}</span><span class="count">{finished ? "Done" : `${at + 1} of ${steps.length}`}</span></p>
     {#if finished}
       <p class="say" data-walk-end>{guide.end ?? "That is the walk. Everything you just did is still there to use."}</p>
@@ -438,6 +442,14 @@
     transition:
       left 200ms ease-out,
       top 200ms ease-out;
+  }
+  /* Sliding to a control it can cross it, and took the press meant for it (29 Dec 2026, CI: Drop into the jungle's
+     right-click on Ixora). Its buttons still answer: beside a control that keeps moving, it slides all the time. */
+  .caption.sliding {
+    pointer-events: none;
+  }
+  .caption.sliding button {
+    pointer-events: auto;
   }
   /* A phone's sheet jumps to its place, never slides: sliding up from the foot to above the next step's control, it
      crossed the control for 200 ms and took a tap meant for it (4 Dec 2026, CI: Age the Sun's +20 Gyr tapped as its step

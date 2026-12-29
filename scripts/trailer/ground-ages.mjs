@@ -11,6 +11,7 @@
 //   [--falls 14.2 (a belt of rock starts to fall on the dead star when it is this old, Gyr, and its light passes the gas over it: the dwarf takes a colour)]
 //   [--at lat,lon,heading (stand here; found by "Stand on a shore" when left out, and printed)] [--time dawn|midday|dusk]
 //   [--pitch 4] [--eye 1.7 (how high the eye stands, m: from some way up the whole basin shows)] [--look true|as-is] [--width 1280] [--height 800] [--gpu]
+//   [--scale 2 (this many pixels for each point of the page, so the picture is that many times the width and height, and the stars, sized in points, keep their size)]
 // Writes step-<n>.jpg (step-<n>-<k>.jpg for the pictures of a repeated step) and steps.json (each step's words, age and what is left there). A picture is taken once the page
 // marks it whole for that date ([data-then="<age>"][data-land-whole=whole]).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -23,7 +24,7 @@ const { values: v } = parseArgs({
   options: {
     out: { type: "string" }, starter: { type: "string", default: "varrow" }, world: { type: "string", default: "ixora" }, gyr: { type: "string", default: "45" },
     steps: { type: "string" }, list: { type: "boolean", default: false }, at: { type: "string" }, time: { type: "string", default: "dusk" }, pitch: { type: "string", default: "4" }, eye: { type: "string", default: "1.7" },
-    look: { type: "string", default: "true" }, width: { type: "string", default: "1280" }, height: { type: "string", default: "800" }, gpu: { type: "boolean", default: false }, sharp: { type: "string", default: "8" }, falls: { type: "string" }, lives: { type: "string", default: "0" },
+    look: { type: "string", default: "true" }, width: { type: "string", default: "1280" }, height: { type: "string", default: "800" }, scale: { type: "string", default: "1" }, gpu: { type: "boolean", default: false }, sharp: { type: "string", default: "8" }, falls: { type: "string" }, lives: { type: "string", default: "0" },
     seed: { type: "string" }, quality: { type: "string", default: "full" }, between: { type: "string" }, clock: { type: "string", default: "0" },
   },
 });
@@ -71,7 +72,7 @@ async function feedTheDwarf(page, gyr) {
 const server = await serve();
 const browser = await chromium.launch(v.gpu ? { channel: "chrome", args: ["--force_high_performance_gpu"] } : {});
 try {
-  const page = await (await browser.newContext({ viewport, reducedMotion: "reduce" })).newPage();
+  const page = await (await browser.newContext({ viewport, deviceScaleFactor: Number(v.scale), reducedMotion: "reduce" })).newPage();
   page.on("pageerror", (e) => say("page error", e.message));
   await page.addInitScript((q) => localStorage.setItem("sse4.render.quality", q), v.quality);
   if (v.seed) await page.addInitScript((u) => localStorage.setItem("sse4.campaign.next-universe", u), JSON.stringify(mintUniverse(v.seed)));
@@ -155,7 +156,7 @@ try {
       const marks = await note.evaluate((e) => ({ age_myr: Number(e.dataset.then), sea_left: Number(e.dataset.thenSea), ground_k: Number(e.dataset.thenK) }));
       // The picture's own pixels: a drawing smaller than the page would only be enlarged.
       const drawn = await page.evaluate(() => { const c = [...document.querySelectorAll("[data-surface] canvas")].sort((a, b) => b.width - a.width)[0]; return c ? [c.width, c.height] : null; });
-      const soft = !!drawn && (drawn[0] < viewport.width || drawn[1] < viewport.height);
+      const soft = !!drawn && (drawn[0] < viewport.width * Number(v.scale) || drawn[1] < viewport.height * Number(v.scale));
       steps.push({ step: i, ...(lives > 0 ? { star_lives: k * lives } : {}), ...(clock > 0 ? { clock_s: k * clock } : {}), words: (await said.textContent()).replace(/\s+/g, " ").trim(), ...marks, whole, drawn });
       say(i, whole ? "" : "NOT WHOLE", ...(soft ? [`DRAWN SMALL ${drawn.join("x")}`] : []), JSON.stringify(marks), steps.at(-1).words.slice(0, 90));
     }
