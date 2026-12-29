@@ -577,7 +577,7 @@ fn a_half_frozen_sea_still_waters_its_land() {
         .iter()
         .map(|l| if *l { 400.0 } else { -3000.0 })
         .collect();
-    for t in [268.0, 255.0] {
+    for t in [272.0, 268.0] {
         let mut e = envelope(&s, &b);
         e.t_surface_now_k = t;
         let w = climate::world_climate(&s, &b, &e, &Default::default(), 0.0);

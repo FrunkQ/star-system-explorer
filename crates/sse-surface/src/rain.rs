@@ -207,7 +207,9 @@ pub fn shares(
             rains: &rains,
         };
         settle(&f, &mut w);
-        let mut rain: Vec<f64> = (0..nc).map(|c| f.rain(c, w[c]).0).collect();
+        let mut rain: Vec<f64> = (0..nc)
+            .map(|c| f.rain_at(c / nlon, w[c] / holds[c])[0])
+            .collect();
         // Air the wind lifts past full drops the surplus on the slope, as far
         // as it climbs at all: a slow wind in stable air goes round (block
         // `sse.surface.climb_over`).
@@ -389,15 +391,34 @@ struct Field<'a> {
 }
 
 impl Field<'_> {
-    /// Rain on a cell whose air holds `w`, and how it rises with `w`.
-    fn rain(&self, c: usize, w: f64) -> (f64, f64) {
-        let (i, h) = (c / self.nlon, self.holds[c]);
-        let x = [self.band[i], (w / h).max(1.0e-6), self.stays[i]];
+    /// Rain from row `i`'s air when it is `full` of water, and how it rises
+    /// as the air fills.
+    fn rain_at(&self, i: usize, full: f64) -> [f64; 2] {
         let mut o = [0.0; 2];
+        let x = [self.band[i], full.max(1.0e-6), self.stays[i]];
         match self.rains.run_into(&x, &mut o) {
-            Ok(_) => (o[0], o[1] / h),
-            Err(_) => (0.0, 0.0),
+            Ok(_) => o,
+            Err(_) => [0.0; 2],
         }
+    }
+
+    /// [`Self::rain_at`], and the share of that rain ground keeps.
+    fn ground_at(&self, i: usize, full: f64) -> [f64; 3] {
+        let [rain, steep] = self.rain_at(i, full);
+        let back = sse_climate::water::fu_evaporation(rain, self.could[i], self.fu);
+        let kept = if rain > 0.0 { 1.0 - back / rain } else { 1.0 };
+        [rain, steep, kept]
+    }
+
+    /// [`Self::ground_at`], read off [`table`].
+    fn read(&self, table: &[[f64; 3]], i: usize, full: f64) -> [f64; 3] {
+        let x = full.max(0.0) / FULLEST * POINTS as f64;
+        if x >= POINTS as f64 {
+            return self.ground_at(i, full);
+        }
+        let (k, t) = (x as usize, x - m::floor(x));
+        let (a, b) = (table[i * (POINTS + 1) + k], table[i * (POINTS + 1) + k + 1]);
+        [0, 1, 2].map(|n| a[n] + t * (b[n] - a[n]))
     }
 }
 
@@ -406,60 +427,109 @@ impl Field<'_> {
 const SWEEPS: usize = 60;
 const STILL: f64 = 5.0e-3;
 
+/// Points at which each row's rain law is worked out for the solver, and how
+/// full the air is at the last of them.
+const POINTS: usize = 256;
+const FULLEST: f64 = 2.0;
+
+/// Each row's rain, how it rises with fullness, and the share of it that
+/// ground does not give back (Fu's rule), at even steps from dry air to [`FULLEST`]: the block runs once a point, not once a cell a sweep.
+// plumbing: a table of the block's own answers.
+fn table(f: &Field) -> Vec<[f64; 3]> {
+    (0..f.nlat * (POINTS + 1))
+        .map(|k| {
+            let full = (k % (POINTS + 1)) as f64 / POINTS as f64 * FULLEST;
+            f.ground_at(k / (POINTS + 1), full)
+        })
+        .collect()
+}
+
+/// The share of each neighbour's water that comes over a cell each second,
+/// and of its own that goes, 1/s.
+#[derive(Clone, Copy, Default)]
+struct Sides {
+    west: f64,
+    east: f64,
+    north: f64,
+    south: f64,
+    goes: f64,
+}
+
 /// Bring the water in the air `w` to balance.
 // plumbing: a solver's stepping (upwind differences, whole rows at a time, Newton's step for the rain).
 fn settle(f: &Field, w: &mut [f64]) {
     let n = f.nlon;
     let (mut lo, mut di, mut up, mut r) = (vec![0.0; n], vec![0.0; n], vec![0.0; n], vec![0.0; n]);
+    let laws = table(f);
     // The faces between row i and the one north of it: their width, and the
     // stirring through them.
     let wide = |i: usize| 0.5 * (f.dx_m[i] + f.dx_m[i + 1]);
     let through = |i: usize| 0.5 * (f.stir_m2_s[i] + f.stir_m2_s[i + 1]) * wide(i) / f.dy_m;
+    // What joins each cell to its four neighbours never changes: worked out once.
+    let mut sides = vec![Sides::default(); w.len()];
+    for i in 0..f.nlat {
+        let area = f.dx_m[i] * f.dy_m;
+        let stir = f.stir_m2_s[i] / f.dx_m[i] * f.dy_m;
+        let to_east = f.east_m_s[i].max(0.0) * f.dy_m;
+        let to_west = (-f.east_m_s[i]).max(0.0) * f.dy_m;
+        for j in 0..n {
+            let c = i * n + j;
+            let (west, east) = (i * n + (j + n - 1) % n, i * n + (j + 1) % n);
+            let h = f.holds[c];
+            // Of another cell's air, the share that fits over this one's
+            // ground, and of this one's over the other's.
+            let fits = |o: usize| (h / f.holds[o]).min(1.0);
+            let leaves = |o: usize| (f.holds[o] / h).min(1.0);
+            let mut x = Sides {
+                west: (stir + to_east) * fits(west) / area,
+                east: (stir + to_west) * fits(east) / area,
+                goes: stir * (leaves(west) + leaves(east)) + to_east + to_west,
+                ..Sides::default()
+            };
+            if i + 1 < f.nlat {
+                let (o, a) = (c + n, through(i));
+                let south = -f.north_m_s[i] * wide(i);
+                x.north = (a + south.max(0.0)) * fits(o) / area;
+                x.goes += a * leaves(o) + (-south).max(0.0);
+            }
+            if i > 0 {
+                let (o, a) = (c - n, through(i - 1));
+                let north = f.north_m_s[i - 1] * wide(i - 1);
+                x.south = (a + north.max(0.0)) * fits(o) / area;
+                x.goes += a * leaves(o) + (-north).max(0.0);
+            }
+            x.goes /= area;
+            if f.liquid[c] {
+                x.goes += f.taking[c];
+            }
+            sides[c] = x;
+        }
+    }
     for sweep in 0..SWEEPS {
         let mut moved = 0.0f64;
         for k in 0..f.nlat {
             // North first, then south, so neither way is favoured.
             let i = if sweep % 2 == 0 { k } else { f.nlat - 1 - k };
-            let area = f.dx_m[i] * f.dy_m;
-            let stir = f.stir_m2_s[i] / f.dx_m[i] * f.dy_m;
-            let to_east = f.east_m_s[i].max(0.0) * f.dy_m;
-            let to_west = (-f.east_m_s[i]).max(0.0) * f.dy_m;
             for j in 0..n {
                 let c = i * n + j;
-                let (west, east) = (i * n + (j + n - 1) % n, i * n + (j + 1) % n);
-                let h = f.holds[c];
-                // Of another cell's air, the share that fits over this one's
-                // ground, and of this one's over the other's.
-                let fits = |o: usize| (h / f.holds[o]).min(1.0);
-                let leaves = |o: usize| (f.holds[o] / h).min(1.0);
-                let (rain, steep) = f.rain(c, w[c]);
-                let (mut rate, mut come);
-                if f.liquid[c] {
-                    rate = steep + f.taking[c];
-                    come = steep * w[c] - rain + f.giving[i];
+                let (h, x) = (f.holds[c], &sides[c]);
+                let [rain, steep, kept] = f.read(&laws, i, w[c] / h);
+                let steep = steep / h;
+                // The sea gives by how dry the air is; ground, part of its rain.
+                let (lost, gift) = if f.liquid[c] {
+                    (1.0, f.giving[i])
                 } else {
-                    let back = sse_climate::water::fu_evaporation(rain, f.could[i], f.fu);
-                    let lost = if rain > 0.0 { 1.0 - back / rain } else { 1.0 };
-                    rate = lost * steep;
-                    come = lost * (steep * w[c] - rain);
-                }
-                rate = rate * area + stir * (leaves(west) + leaves(east)) + to_east + to_west;
-                come *= area;
-                lo[j] = -(stir + to_east) * fits(west);
-                up[j] = -(stir + to_west) * fits(east);
+                    (kept, 0.0)
+                };
+                let mut come = lost * (steep * w[c] - rain) + gift;
                 if i + 1 < f.nlat {
-                    let (o, a) = (c + n, through(i));
-                    let south = -f.north_m_s[i] * wide(i);
-                    come += (a + south.max(0.0)) * w[o] * fits(o);
-                    rate += a * leaves(o) + (-south).max(0.0);
+                    come += x.north * w[c + n];
                 }
                 if i > 0 {
-                    let (o, a) = (c - n, through(i - 1));
-                    let north = f.north_m_s[i - 1] * wide(i - 1);
-                    come += (a + north.max(0.0)) * w[o] * fits(o);
-                    rate += a * leaves(o) + (-north).max(0.0);
+                    come += x.south * w[c - n];
                 }
-                (di[j], r[j]) = (rate.max(1.0e-30), come);
+                (lo[j], up[j]) = (-x.west, -x.east);
+                (di[j], r[j]) = ((lost * steep + x.goes).max(1.0e-30), come);
             }
             around(&lo, &mut di, &up, &mut r);
             for (j, x) in r.iter().enumerate() {

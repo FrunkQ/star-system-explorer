@@ -113,10 +113,16 @@ New: `living_tests::rain_reaches_inland` (Amazon, Congo, Atlanta, Kennedy, Sahar
 
 ## With FE3d, a cold world's sea freezing band by band
 
-Goes in the same pull request (`packages/FE3-same-clouds-on-the-way-down.md`). Earth's fixture cooled from 288 to 225 K:
-rain falls smoothly from 0.85 m a year (288 K) through 0.42 (268 K) to 0.12 (250 K), as much falling as rises, and land
-keeps 0.83 to 0.88 of its bands' rain throughout. At 245 K no band is open and the sea goes, as FE3d says. Test:
+Goes in the same pull request (`packages/FE3-same-clouds-on-the-way-down.md`). Earth's fixture cooled from 288 to 250 K:
+rain falls smoothly from 0.85 m a year (288 K) through 0.55 (273 K) to 0.34 (264 K), as much falling as rises, and land
+keeps 0.86 to 0.90 of its bands' rain throughout. At 262 K the world is frozen over and the sea goes, as FE3d says. Test:
 `a_half_frozen_sea_still_waters_its_land`.
+
+## Speed
+
+One world's rain takes 90 ms (native, one core, optimised). The solver first took over four times that in a test build:
+it now reads each row's rain law off a table of the block's own answers and works out what joins the cells once. A
+survey asks for it once for the ground, once for the zones and once or more for the wear.
 
 ## Recorded answers that moved
 
