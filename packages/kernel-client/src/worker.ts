@@ -24,6 +24,15 @@ async function buildId(bytes: ArrayBuffer | Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** The kernel's module from what `init` was given: made already, bytes, or a download compiled as it arrives. */
+async function compiledFrom(source: WebAssembly.Module | Uint8Array | Response): Promise<WebAssembly.Module> {
+  if (source instanceof WebAssembly.Module) return source;
+  if (!(source instanceof Response)) return WebAssembly.compile(source as BufferSource);
+  // A site that sends the file under another type still loads, as it did through the glue.
+  if (source.headers.get("content-type") !== "application/wasm") return WebAssembly.compile(await source.arrayBuffer());
+  return WebAssembly.compileStreaming(source);
+}
+
 const yieldToEvents = () => new Promise<void>((r) => setTimeout(r, 0));
 // Display only (PF1): how long the kernel took, read here, never inside it.
 const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
@@ -53,8 +62,12 @@ async function serve(port: Port) {
         // The build id is the hash of the very bytes compiled: given bytes are hashed as they are; otherwise the wasm is
         // fetched once and the response cloned, one copy to streaming compile, one to the hash.
         let build: Promise<string>;
-        let source: unknown;
-        if (m.wasmBytes) {
+        let source: WebAssembly.Module | Uint8Array | Response;
+        if (m.compiled) {
+          // Another worker on this page fetched, hashed and compiled it.
+          build = Promise.resolve(m.compiled.build);
+          source = m.compiled.module;
+        } else if (m.wasmBytes) {
           build = buildId(m.wasmBytes);
           source = m.wasmBytes;
         } else {
@@ -64,7 +77,9 @@ async function serve(port: Port) {
           source = res;
         }
         const glue = await glued;
-        const exports = await glue.default({ module_or_path: source });
+        // The module is made here rather than by the glue, so that it can be handed on.
+        const module = await compiledFrom(source);
+        const exports = await glue.default({ module_or_path: module });
         // Wherever it came from (the site, its bucket, a cache), it runs only if it is the very kernel this site names.
         if (named && (await build) !== named.sha256) throw new Error("the kernel did not arrive as it was built; reload the page");
         memory = exports?.memory;
@@ -78,7 +93,7 @@ async function serve(port: Port) {
         kernel.set_stamp?.(await build);
         // KR2: the kept-results store's budget from this device's memory (a worker sees navigator.deviceMemory too).
         kernel.set_budget?.(keptBudget((globalThis as { navigator?: { deviceMemory?: number } }).navigator?.deviceMemory));
-        send({ kind: "ready" });
+        send({ kind: "ready", compiled: { module, build: await build } });
       } catch (e) {
         send({ kind: "init_failed", message: String(e) });
       }

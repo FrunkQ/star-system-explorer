@@ -180,11 +180,15 @@ async function kernelCheck(hashes) {
   const areaBad = areas.map(() => []);
   let next = 0;
   const lane = async () => {
+    // One compiled kernel for them all, as the app's second kernel takes the first one's: compiled again for each area,
+    // the copies fill the room WebKit has for machine code and it runs every kernel uncompiled, several times slower.
+    await client.info();
+    const compiled = client.compiled;
     while (next < areas.length) {
       const k = next++;
       const a = areas[k];
       const w = new Worker(new URL("./pkg/client/worker.js", import.meta.url), { type: "module" });
-      const c = new KernelClient(browserPort(w), { jsUrl: KERNEL });
+      const c = new KernelClient(browserPort(w), { jsUrl: KERNEL, compiled });
       const g = await runContract(c, a.requests, packs);
       g.forEach((l, i) => { if (l !== a.golden[i]) areaBad[k].push(`${a.name}:${i}`); });
       if (g.length !== a.golden.length) areaBad[k].push(`${a.name}:length`);

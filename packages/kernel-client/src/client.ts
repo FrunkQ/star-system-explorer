@@ -1,5 +1,5 @@
 import type { Answer, Ask, Cost, JobSpec, Op, Request, Response, TierDef } from "../../contracts/src/index.ts";
-import type { FromWorker, Port, ToWorker } from "./messages.ts";
+import type { CompiledKernel, FromWorker, Port, ToWorker } from "./messages.ts";
 
 export type { Port } from "./messages.ts";
 
@@ -90,13 +90,18 @@ export class KernelClient {
   private ready: Promise<void>;
   private hello?: Extract<Response, { type: "hello" }>;
   capability?: Capability;
+  /** The kernel as this worker compiled it, once it has answered: give it to the next `KernelClient` on this page. */
+  compiled?: CompiledKernel;
 
-  constructor(port: Port, init: { jsUrl: string; wasmBytes?: Uint8Array }) {
+  constructor(port: Port, init: { jsUrl: string; wasmBytes?: Uint8Array; compiled?: CompiledKernel }) {
     this.port = port;
     this.ready = new Promise((resolve, reject) => {
       port.onMessage((raw) => {
         const m = raw as FromWorker;
-        if (m.kind === "ready") return resolve();
+        if (m.kind === "ready") {
+          this.compiled = m.compiled;
+          return resolve();
+        }
         if (m.kind === "init_failed") return reject(new Error(m.message));
         const p = this.pending.get(m.id);
         if (!p) return;
