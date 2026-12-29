@@ -111,6 +111,13 @@ Asked of Alex on a card, 28 Dec; not to merge without the yes.
 
 New: `living_tests::rain_reaches_inland` (Amazon, Congo, Atlanta, Kennedy, Sahara).
 
+## With FE3d, a cold world's sea freezing band by band
+
+Goes in the same pull request (`packages/FE3-same-clouds-on-the-way-down.md`). Earth's fixture cooled from 288 to 225 K:
+rain falls smoothly from 0.85 m a year (288 K) through 0.42 (268 K) to 0.12 (250 K), as much falling as rises, and land
+keeps 0.83 to 0.88 of its bands' rain throughout. At 245 K no band is open and the sea goes, as FE3d says. Test:
+`a_half_frozen_sea_still_waters_its_land`.
+
 ## Recorded answers that moved
 
 Reason for all: rain falls in other places, so ground, rivers, plants, sound and weather that read it move. Core

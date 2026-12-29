@@ -559,3 +559,49 @@ fn starlight_is_known_outside_a_physics_call() {
     let lit = g(&b, 0.3, b.age_gyr, false).expect("starlight alone glows");
     assert!(both > lit, "{both} K with own heat, {lit} K without");
 }
+
+/// RN1 beside FE3d: on a world cooled until most of its sea is ice, the open belt still waters its land. As much falls
+/// as rises, inland ground keeps over half its band's rain, and no share is lost to the solver.
+#[test]
+fn a_half_frozen_sea_still_waters_its_land() {
+    let s = settings();
+    let b = fixtures()
+        .into_iter()
+        .find(|f| f.body.label == "Earth")
+        .unwrap()
+        .body;
+    let g = crate::plates::Grid::new(24);
+    // Two wide continents from pole to pole.
+    let land: Vec<bool> = g.dirs.iter().map(|d| d[0] * d[1] > 0.2).collect();
+    let height: Vec<f64> = land
+        .iter()
+        .map(|l| if *l { 400.0 } else { -3000.0 })
+        .collect();
+    for t in [268.0, 255.0] {
+        let mut e = envelope(&s, &b);
+        e.t_surface_now_k = t;
+        let w = climate::world_climate(&s, &b, &e, &Default::default(), 0.0);
+        let year = &w.climate.annual;
+        let (rain, rise) = (
+            w.climate.mean_of(&year.precip),
+            w.climate.mean_of(&year.evap),
+        );
+        assert!(
+            rain > 0.0 && (rain / rise - 1.0).abs() < 1e-6,
+            "{t} K: {rain} {rise}"
+        );
+        let share = crate::rain::on_cells(&s, &w, e.reference_radius_m, &g, &height, &land);
+        assert!(share.iter().all(|x| x.is_finite() && *x >= 0.0), "{t} K");
+        let on_land: Vec<f64> = share
+            .iter()
+            .zip(&land)
+            .filter(|x| *x.1)
+            .map(|x| *x.0)
+            .collect();
+        let mean = on_land.iter().sum::<f64>() / on_land.len() as f64;
+        assert!(
+            mean > 0.5 && mean < 1.2,
+            "{t} K: land gets {mean} of its bands' rain"
+        );
+    }
+}
