@@ -151,6 +151,16 @@ export async function readCloudPatch(decks: CloudDecks, site: { lat: number; lon
   }
 }
 
+/** The share of cloud and its depth at a point east and north of the site, read between texels as gpu-weather.ts reads it. */
+export function patchAt(p: CloudPatch, x: number, y: number): [number, number] {
+  const [u, v] = patchUv(x, y, p.reach_m).map((c) => Math.min(p.n - 1, Math.max(0, c * p.n - 0.5))) as [number, number];
+  const [x0, y0] = [Math.min(p.n - 2, Math.floor(u)), Math.min(p.n - 2, Math.floor(v))];
+  const [tx, ty] = [u - x0, v - y0];
+  const at = (c: number, i: number, j: number) => p.data[((y0 + j) * p.n + x0 + i) * 2 + c]!;
+  const read = (c: number) => (at(c, 0, 0) * (1 - tx) + at(c, 1, 0) * tx) * (1 - ty) + (at(c, 0, 1) * (1 - tx) + at(c, 1, 1) * tx) * ty;
+  return [read(0), read(1)];
+}
+
 /** The mean share of cloud, and that cloud's mean depth, within `within_m` of the site. */
 export function patchMean(p: CloudPatch, within_m: number): { cover: number; depth: number } {
   let [area, share, depth] = [0, 0, 0];
