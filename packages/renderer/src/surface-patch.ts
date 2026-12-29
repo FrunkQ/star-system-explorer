@@ -430,6 +430,27 @@ export function wetOnly<M extends { positions: Float32Array; wet: Float32Array; 
 }
 
 /**
+ * The sea past the near ground. The baked ground draws the sea's bare floor, over the coarser ring's water, and it reaches
+ * beyond the near ground's square: in between no water showed (a dark band across the sea 6 to 9 km off Kennedy, RTX 4070,
+ * 29 Dec 2026). From inside the near sea's edge (`near_m`) to past the farthest the baked ground can lie (`baked_m`), from
+ * the patch the ring itself is drawn from. Null where the baked ground ends inside the near ground.
+ */
+export function seaPastNear(key: string, ring: Patch, near_m: number, baked_m: number, radius_m: number) {
+  if (!(baked_m > near_m)) return null;
+  const n = ring.n;
+  const past = baked_m + 2 * ring.step_m;
+  const without = new Set<number>();
+  for (let j = 0; j < n - 1; j++)
+    for (let i = 0; i < n - 1; i++) {
+      const x0 = -ring.half_m + i * ring.step_m;
+      const y0 = -ring.half_m + j * ring.step_m;
+      if (x0 > past || y0 > past || x0 + ring.step_m < -past || y0 + ring.step_m < -past) without.add(j * n + i);
+    }
+  const sea = wetOnly(groundMesh(key, n, ring.half_m, near_m - ring.step_m, radius_m, (x, y) => patchPoint(ring, x, y), 1, without));
+  return sea.indices.length ? sea : null;
+}
+
+/**
  * Whether any point of a patch lies under a sea (water or hydrocarbon cover). The weather report a landing reads is
  * for the whole band of latitude, so waves, tide and open water are spoken of only where the ground in view has a sea:
  * Everest's band holds the Bay of Bengal, its patch none.

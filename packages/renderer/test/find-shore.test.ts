@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { SurfaceTile } from "../../ui-contract/src/index.ts";
-import { coastsOnMap, findShore, groundMesh, standOnShore, toWatersEdge, wetOnly, withSeaAt, type Patch } from "../src/index.ts";
+import { coastsOnMap, findShore, groundMesh, seaPastNear, standOnShore, toWatersEdge, wetOnly, withSeaAt, type Patch } from "../src/index.ts";
 import { faceDirection } from "../src/texture-ladder.ts";
 
 const N = 64;
@@ -92,6 +92,25 @@ test("the sea runs level to the ground that rises through it, not up over it", (
   assert.equal(Math.max(...xs), 0, "one sample past the last wet one");
   for (const k of used) assert.ok(Math.abs(sea.positions[k * 3 + 2]!) < 1e-6 && sea.wet[k] === 1, `level at ${sea.positions[k * 3]}`);
   assert.ok(whole.positions.some((v, i) => i % 3 === 2 && v > 1), "the ground's own mesh is left as it was");
+});
+
+test("no water is missing between the near sea's edge and the baked ground's", () => {
+  // The coarser ring's patch, all sea, 200 m apart; the near ground ends at 6 km, the baked ground at 9 km.
+  const n = 151;
+  const one = (v: number, T: typeof Uint8Array | typeof Float32Array = Float32Array) => new T(n * n).fill(v);
+  const ring = { n, half_m: 15000, step_m: 200, spacing_m: 200, level: 5, height_m: one(0), floor_m: one(-20), cover: one(1, Uint8Array), material: one(0, Uint8Array), albedo: one(0.1), missing: 0, tiles: [] } as unknown as Patch;
+  const drawn = (baked: number) => {
+    const m = seaPastNear("s", ring, 6000, baked, 6.4e6);
+    if (!m) return null;
+    const cells = new Set<string>();
+    for (let t = 0; t < m.indices.length; t += 6) cells.add([m.positions[m.indices[t]! * 3]!, m.positions[m.indices[t]! * 3 + 1]!].join());
+    return cells;
+  };
+  const sea = drawn(9000)!;
+  for (let x = -9000; x < 9000; x += 200)
+    for (let y = -9000; y < 9000; y += 200) if (Math.max(Math.abs(x + 100), Math.abs(y + 100)) > 6000) assert.ok(sea.has([x, y].join()), `no water at ${x}, ${y}`);
+  assert.ok(!sea.has("0,0") && !sea.has("12000,0"), "only there: the near sea and the ring draw the rest");
+  assert.equal(drawn(3600), null, "baked ground that ends inside the near ground leaves no gap");
 });
 
 test("with its sea gone the ground is the sea's own floor", () => {
