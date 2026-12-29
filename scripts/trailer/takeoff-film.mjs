@@ -1,0 +1,199 @@
+#!/usr/bin/env node
+// Films a rocket leaving its pad at Cape Canaveral, picture by picture on held picture time (CLK4), as landing-film.mjs
+// films a landing: the takeoff film with its own cuts, or one camera held all the way up. A record for people, never a
+// test gate. Films go to project files, never the repo.
+//
+//   node scripts/trailer/takeoff-film.mjs --out DIR [--takes film,pad,track] [--stills 0.02,0.1,0.3] [--fps 60] [--every 1]
+//        [--width 1920] [--height 1080] [--scale 2] [--rocket "Saturn V with"] [--pad apollo] [--hour 14] [--days 20]
+//        [--from-u 0] [--to-u 1] [--quality full] [--gpu --channel chrome] [--base URL] [--ffmpeg PATH] [--keep]
+//
+// Goes on day by day from the first one at --hour (campaign clock) until the sky is under half cloud and dry, --days at
+// most. `--stills` holds the film at each moment and takes one picture there, before any take; with no --takes, only those.
+// Writes DIR/<take>.mp4, DIR/<take>.json (each picture's `data-film-now`), DIR/still-<u>.jpg and DIR/report.json, which
+// says how many points the 3D was drawn at (`drawn`): 3840x2160 at the sizes above. One page, closed at the end.
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createRequire } from "node:module";
+import "../../tests/ui/chart-first.mjs";
+import { serve, startAt } from "../../tests/ui/harness.mjs";
+import { go, more, view } from "../../tests/ui/nav.mjs";
+import { GPU_ARGS } from "./match-frame.mjs";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const argv = process.argv.slice(2);
+const flag = (k) => argv.includes(k);
+const arg = (k, d) => (flag(k) ? argv[argv.indexOf(k) + 1] : d);
+const n = (k, d) => Number(arg(k, d));
+const list = (k) => arg(k, "").split(",").filter(Boolean);
+const out = resolve(arg("--out", join(tmpdir(), "takeoff-film")));
+const [takes, stills] = [list("--takes"), list("--stills")];
+const [fps, every, width, height, scale, hour, days, fromU, toU] = [n("--fps", 60), n("--every", 1), n("--width", 1920), n("--height", 1080), n("--scale", 2), n("--hour", 14), n("--days", 20), n("--from-u", 0), n("--to-u", 1)];
+mkdirSync(out, { recursive: true });
+const t0 = Date.now();
+const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(5), ...a);
+const report = { at: new Date().toISOString(), fps: fps / every, width, height, scale, takes: {}, drawn: {}, quality: {}, errors: [] };
+const S = "[data-surface]";
+
+const packs = mkdtempSync(join(tmpdir(), "takeoff-"));
+const pack = join(packs, "parts.json");
+execFileSync(process.execPath, ["scripts/pack.mjs", "bundle", "store-packs/spaceflight-parts", pack], { stdio: "pipe" });
+const server = arg("--base") ? null : await serve();
+const browser = await chromium.launch({ headless: !flag("--headed"), ...(arg("--channel") ? { channel: arg("--channel") } : {}), args: flag("--gpu") ? GPU_ARGS : [] });
+let page;
+try {
+  page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: scale })).newPage();
+  page.on("pageerror", (e) => report.errors.push(e.message.split("\n")[0]));
+  // Held (GOV3), or the picture is drawn at fewer points while it moves.
+  if (flag("--gpu") || arg("--quality")) await page.addInitScript(([key, v]) => localStorage.setItem(key, v), ["sse4.render.quality", arg("--quality", "full")]);
+  await startAt(page, arg("--base") ?? server.base, "sol");
+  const earth = page.locator('.area-chart .body[aria-label^="Earth,"]').first();
+  await earth.waitFor({ timeout: 120000 });
+  await more(page, "Campaign…");
+  const file = page.getByRole("dialog", { name: "Campaign" });
+  await file.getByLabel("File", { exact: true }).setInputFiles(pack);
+  await file.locator("[data-pack-check]").waitFor({ timeout: 120000 });
+  await file.getByRole("button", { name: "Add it to this campaign" }).click();
+  await file.getByText(/^Added\./).waitFor({ timeout: 120000 });
+  await file.getByRole("button", { name: "Close", exact: true }).click();
+  await earth.locator(".hit").click({ timeout: 60000 });
+  await go(page, "surface");
+  const map = page.locator(`${S} [data-site-map]`);
+  await map.waitFor({ timeout: 120000 });
+  const box = await map.boundingBox();
+  await map.click({ position: { x: ((-81.2 + 180) / 360) * box.width, y: ((90 - 28.6) / 180) * box.height } });
+  await page.waitForSelector(`${S}:not([data-verdict=''])`, { timeout: 60000 });
+
+  // A dry day under broken cloud at most, by the clock's own steps.
+  const says = async () => {
+    const text = await page.locator("body").innerText();
+    const of = (r) => (r.exec(text)?.[1] ?? "").replace(/\s+/g, " ").slice(0, 80);
+    return { date: of(/(\d+ \w+ \d{4}, \d\d:\d\d)/), falling: of(/Falling\s+([^\n]+)/), cloud: of(/Cloud\s+([^\n]+)/) };
+  };
+  const later = async (h) => {
+    const unit = page.locator("select").filter({ hasText: "hour" }).last();
+    await unit.selectOption({ label: (await unit.locator("option").allInnerTexts()).find((x) => /^hour/.test(x)) });
+    const num = page.locator("input[type=number]:visible, input[inputmode]:visible").last();
+    await num.fill(String(h));
+    await num.press("Enter");
+    await page.getByRole("button", { name: /^(›|.*[Ff]orward.*|.*later.*)$/ }).last().click({ timeout: 10000 });
+    await page.waitForTimeout(3500);
+  };
+  const at0 = /, (\d\d):/.exec((await says()).date);
+  if (at0) await later((((hour - Number(at0[1])) % 24) + 24) % 24 || 24);
+  for (let k = 0; ; k++) {
+    const s = await says();
+    // Drizzle too thin to see is dry: under a fiftieth of a millimetre a day.
+    const mm = /([\d.]+)(?: × 10\S*)? (mm|m) a day/.exec(s.falling);
+    const dry = !mm || mm[0].includes("×") || (mm[2] === "mm" && Number(mm[1]) < 0.02);
+    log("day", k, s.date, "| falling", s.falling, "| cloud", s.cloud);
+    report.day = s;
+    if (k >= days || (Number(/over (\d+)% of the sky/.exec(s.cloud)?.[1] ?? 0) < 45 && dry)) break;
+    await later(24);
+  }
+
+  await page.locator("[data-land]").click();
+  await page.waitForSelector(`${S}[data-phase='flying'], ${S}[data-phase='down']`, { timeout: 120000 });
+  if ((await page.locator(S).getAttribute("data-phase")) === "flying") await page.locator("[data-skip]").click();
+  await page.waitForSelector(`${S}[data-phase='down']`, { timeout: 60000 });
+  await view(page, "View style", "True", page.locator(S));
+  await page.locator("[data-rockets-open]").click();
+  await page.locator("[data-rocket-pick]").waitFor({ timeout: 120000 });
+  await page.locator("[data-rocket-find]").fill(arg("--rocket", "Saturn V with"));
+  await page.locator("[data-pad-pick]").selectOption(arg("--pad", "apollo"));
+  await page.locator("[data-rocket-stand]").click();
+  await page.waitForSelector(`${S}[data-rocket='ready'][data-rocket-drawn]`, { timeout: 180000, state: "attached" });
+  log("stands:", (report.says = await page.locator("[data-rocket-says]").innerText()));
+
+  // The picture alone, in a window of the film's size.
+  await page.evaluate(() => {
+    document.querySelector("[data-info-panel] button.close")?.click();
+    for (let e = document.querySelector("[data-surface] .picture")?.parentElement; e; e = e.parentElement)
+      for (const [k, v] of [["contain", "none"], ["container-type", "normal"], ["transform", "none"], ["filter", "none"], ["backdrop-filter", "none"], ["will-change", "auto"], ["overflow", "visible"]]) e.style.setProperty(k, v, "important");
+  });
+  await page.addStyleTag({
+    content: `html,body{background:#000!important} body *{visibility:hidden!important}
+      ${S} .picture{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:9999!important}
+      ${S} .picture canvas{visibility:visible!important}`,
+  });
+  await page.setViewportSize({ width, height });
+
+  const press = (q) => page.evaluate((s) => document.querySelector(s).click(), q);
+  const put = (q, v) => page.evaluate(([s, x]) => { const e = document.querySelector(s); e.value = x; e.dispatchEvent(new Event("input", { bubbles: true })); }, [q, String(v)]);
+  const wind = (ms) => page.evaluate((by) => globalThis.ssePictureTime.step(by), ms);
+  const now = () => page.evaluate(() => {
+    const c = [...document.querySelectorAll("[data-surface] .picture canvas")].filter((e) => e.checkVisibility({ visibilityProperty: true })).sort((a, b) => b.width - a.width)[0];
+    return { ...JSON.parse(document.querySelector("[data-surface]").getAttribute("data-film-now") ?? "{}"), phase: document.querySelector("[data-surface]").getAttribute("data-rocket"), canvas: c ? `${c.width}x${c.height}` : "none", quality: document.querySelector("[data-surface] canvas[data-quality]")?.getAttribute("data-quality") ?? "" };
+  });
+  const picture = async (path) => {
+    await page.screenshot({ path, type: "jpeg", quality: 95, timeout: 180000 });
+    const s = await now();
+    report.drawn[s.canvas] = (report.drawn[s.canvas] ?? 0) + 1;
+    report.quality[s.quality] = (report.quality[s.quality] ?? 0) + 1;
+    return s;
+  };
+  /** The app's own word that the ground, plants and sky are laid. */
+  const settled = () => page.evaluate(() => globalThis.sse?.settled?.("proper", { timeout_ms: 60000 })).catch((e) => log("not settled:", e.message.split("\n")[0]));
+  const launch = async (camera) => {
+    await page.evaluate(() => globalThis.ssePictureTime.release());
+    await settled();
+    if ((await page.locator(S).getAttribute("data-rocket")) !== "leaving") await press("[data-rocket-launch]");
+    await page.waitForSelector(`${S}[data-rocket='leaving']`, { state: "attached", timeout: 60000 });
+    await press(`[data-takeoff-view="${camera}"]`);
+  };
+
+  await settled();
+  log("before", JSON.stringify(await picture(join(out, "still-stands.jpg"))));
+  if (stills.length) {
+    await launch("film");
+    await put("[data-takeoff-pace]", 0);
+    for (const u of stills) {
+      await put("[data-takeoff-at]", u);
+      await page.waitForTimeout(500);
+      await settled();
+      const s = await picture(join(out, `still-${u}.jpg`));
+      log("still", u, s.shot, `${s.t_s?.toFixed(1)} s`, `${Math.round(s.altitude_m ?? -1)} m`, s.canvas, s.quality);
+    }
+  }
+  for (const take of takes) {
+    const dir = join(out, take);
+    mkdirSync(dir, { recursive: true });
+    await launch(take);
+    await put("[data-takeoff-pace]", 0);
+    await put("[data-takeoff-at]", fromU);
+    await page.waitForTimeout(500);
+    await settled();
+    await page.evaluate(() => globalThis.ssePictureTime.hold());
+    for (let i = 0; i < 2; i++) await wind(0);
+    await put("[data-takeoff-pace]", 1);
+    await wind(0);
+    const records = [];
+    for (let k = 0; k < (300 * fps) / every; k++) {
+      if (k) await wind((1000 / fps) * every);
+      const s = await now();
+      if (s.phase !== "leaving" || s.u >= toU) break;
+      // Drawn again with no time gone: the picture on the canvas can be one step behind.
+      await wind(0);
+      const name = `${String(k).padStart(5, "0")}.jpg`;
+      records.push({ file: name, ...(await picture(join(dir, name))) });
+      if (k % 100 === 0) log(take, k, "u", s.u?.toFixed(3), s.shot, `${Math.round(s.altitude_m ?? -1)} m`, s.canvas, s.quality);
+    }
+    writeFileSync(join(out, `${take}.json`), JSON.stringify(records));
+    report.takes[take] = records.length;
+    log(take, records.length, "pictures");
+    execFileSync(arg("--ffmpeg", "ffmpeg"), ["-y", "-loglevel", "error", "-framerate", String(fps / every), "-i", join(dir, "%05d.jpg"), "-c:v", "libx264", "-crf", "16", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(out, `${take}.mp4`)]);
+    if (!flag("--keep")) rmSync(dir, { recursive: true });
+  }
+} catch (e) {
+  report.errors.push(`script: ${e.message.split("\n").slice(0, 3).join(" ")}`);
+  await page?.screenshot({ path: join(out, "failed.jpg"), type: "jpeg" }).catch(() => {});
+} finally {
+  await browser.close();
+  server?.kill();
+  rmSync(packs, { recursive: true, force: true });
+}
+report.seconds = Math.round((Date.now() - t0) / 1000);
+writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 2));
+log(JSON.stringify(report));
+process.exit(report.errors.length ? 1 : 0);
