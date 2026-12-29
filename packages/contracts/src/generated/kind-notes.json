@@ -1714,7 +1714,7 @@
   "station.spin_rate": "turns a second of a spun hull",
   "station.strength_need": "strength over density a structure needs",
   "station.sunlight": "sunlight falling on a station's panels",
-  "station.taper": "how much a taper eases a tower's foot",
+  "station.taper": "how much a taper eases what a tower's foot or a cable must bear",
   "station.world_radius": "radius of the world a cable hangs over",
   "surface.absorbed_sunlight": "the day's mean sunlight absorbed at the ground (W m-2)",
   "surface.across_wind_distance": "how far to the side of the wind's line",
