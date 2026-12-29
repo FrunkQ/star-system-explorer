@@ -90,8 +90,8 @@ test("the Starship to Mars plans come out at the totals its own script works out
   assert.deepEqual(problems, []);
   const [first, growing] = found[0]!.scenarios.map((s) => countScenario(found[0]!.books, s));
   const totals = (c: typeof first) => [c!.all.launches, c!.all.tankers, c!.all.stores, c!.all.ships, c!.all.people.length, ...[c!.all.poured_t, c!.all.boiled_t, c!.all.landed_t].map(Math.round)];
-  assert.deepEqual(totals(first), [193, 158, 10, 25, 12, 14220, 746, 2460]);
-  assert.deepEqual(totals(growing), [334, 266, 21, 47, 60, 32443, 1575, 6480]);
+  assert.deepEqual(totals(first), [193, 158, 10, 25, 12, 14203, 746, 2460]);
+  assert.deepEqual(totals(growing), [334, 266, 21, 47, 60, 32424, 1575, 6480]);
 });
 
 const starshipScenarios = (): Scenario[] => JSON.parse(readFileSync(new URL("../../../store-packs/starship-to-mars/pack.json", import.meta.url), "utf8")).provides.other.scenarios;

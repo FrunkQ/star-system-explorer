@@ -13,7 +13,7 @@ import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness
 const { screens } = cli();
 const shot = shooter(screens, { settle: 1000 });
 const dir = mkdtempSync(join(tmpdir(), "scenarios-"));
-const packs = ["starship-to-mars-craft", "starship-to-mars"];
+const packs = ["spaceflight-parts", "starship-to-mars-craft", "starship-to-mars"];
 for (const p of packs) execFileSync(process.execPath, ["scripts/pack.mjs", "bundle", `store-packs/${p}`, join(dir, `${p}.json`)], { stdio: "pipe" });
 const server = await serve();
 const browser = await chromium.launch();
@@ -40,7 +40,7 @@ try {
   const answer = page.locator("[data-scenario-answer]");
   const figure = (k) => page.locator(`[data-scenario-figure="${k}"] dd`).innerText();
   assert.equal(await answer.innerText(), "193 launches to put the first 12 people on Mars");
-  assert.deepEqual([await figure("ships"), await figure("tankers"), await figure("poured"), await figure("people")], ["25", "158", "14,220 t", "August 2031"]);
+  assert.deepEqual([await figure("ships"), await figure("tankers"), await figure("poured"), await figure("people")], ["25", "158", "14,203 t", "August 2031"]);
   await shot(page, "1-first-people");
 
   // A figure moved works the flights out again, says what the pack had, and goes back to it.
@@ -49,7 +49,7 @@ try {
   await slider.fill("200");
   await page.locator("[data-scenario-changed]").waitFor({ timeout: 30000 });
   assert.match(await page.locator("[data-scenario-changed]").innerText(), /where the pack has 193/);
-  assert.equal(await figure("tankers"), "86", "14,220 t needs 71 at least; the rest is what boils away and what is left in each store");
+  assert.equal(await figure("tankers"), "86", "14,203 t needs 71 at least; the rest is what boils away and what is left in each store");
   assert.equal(await figure("ships"), "25");
   await page.evaluate(() => globalThis.sse.drive("scenario_set", { figure: "cargo", value: 150 }));
   await page.locator("[data-scenario-warnings]").waitFor({ timeout: 30000 });
@@ -111,6 +111,13 @@ try {
   await go(page, "system");
   await go(page, "scenarios");
   assert.match(await answer.innerText(), /^334 launches/);
+
+  // A command opens the screen on one plan, as a pack's page will; a plan nobody has says so.
+  await go(page, "system");
+  assert.deepEqual(await page.evaluate(() => globalThis.sse.drive("scenario_open", { scenario: "fan.first-people-on-mars" })), { status: "done" });
+  await answer.waitFor({ timeout: 15000 });
+  assert.match(await answer.innerText(), /^193 launches/);
+  assert.match(JSON.stringify(await page.evaluate(() => globalThis.sse.drive("scenario_open", { scenario: "nobodys" }))), /No pack in this campaign has a plan called nobodys/);
 
   await page.evaluate(() => globalThis.sse.drive("theme"));
   await shot(page, "6-dark");

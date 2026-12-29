@@ -4,11 +4,6 @@
   counted from the pack's own flights (ui-contract scenario.ts). Changing a figure (MS2, Figures.svelte) has the kernel
   work each step out again (`fleet_plan`); the pack stays as it is, and one press puts everything back.
 -->
-<script lang="ts" module>
-  // Which plan was open, kept while the page is, so leaving the screen and coming back does not lose it.
-  let last = "";
-</script>
-
 <script lang="ts">
   import { MARK_WORDS, askScenario, canChange, canFly, constant, changedScenario, countPlanned, countScenario, isFlown, keyOf, planWarnings, scenarioSummary, fliesOf, formatDate, lookAtSecond, fromPresent, packScenarios, sayNumber, seenSecond, sincePresent, type Scenario, type ScenarioCount, type StepCount, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import Figures from "./Figures.svelte";
@@ -22,9 +17,7 @@
   const hash = $derived((void ws.revision, ctx.session.stack().hash));
   const read = $derived((void hash, packScenarios(ctx.session.stack().base)));
   const plans = $derived(read.found.flatMap((p) => p.scenarios.map((sc) => ({ key: `${p.pack}/${sc.id}`, pack: p.pack, sc, label: p.label, books: p.books, flown: isFlown(p.books, sc) ? countScenario(p.books, sc) : null }))));
-  let chosen = $state(last);
-  const plan = $derived(plans.find((p) => p.key === chosen) ?? plans[0]);
-  const pick = (key: string) => (chosen = last = key);
+  const plan = $derived(plans.find((p) => p.key === trying.chosen) ?? plans[0]);
 
   // The plan in front, for the commands that change its figures.
   $effect(() => {
@@ -133,7 +126,7 @@
       <div class="pick" role="group" aria-label="Scenarios">
         {#each plans as p (p.key)}
           {@const c = p.flown ?? sums[p.key]}
-          <button type="button" aria-pressed={p === plan} onclick={() => pick(p.key)} data-scenario-pick={p.sc.id}>
+          <button type="button" aria-pressed={p === plan} onclick={() => ctx.openScenario?.(p.key)} data-scenario-pick={p.sc.id}>
             <b>{p.sc.name}</b><span>{c ? many(c.all.launches, "launch", "launches") : "working it out…"}</span>
           </button>
         {/each}

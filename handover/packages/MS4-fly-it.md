@@ -7,6 +7,12 @@
 - `provides.other.flies` names the pack and plan it stands in for, the figures it was flown with, and what of the source's it leaves out. `withFlown(packs)` gives readers one pack with those flights in place of its own. Roll call, the chart and the ground read through it. A new reader of a pack's logs should too.
 - Where ships start, wait and land is each step's `flying` record in the pack, written by `scripts/starship-to-mars/build_timeline.py`.
 
+## Joining main (29 Dec, after PR 1439)
+
+- Starship to Mars is written again from both sides: one Starship V3 from `sse.spaceflight-parts`, dates from March 2027. The V3's exhaust is a little faster, so the first plan pours 14,203 t (was 14,220) and the growing base 32,424 t (was 32,443). Launches are the same: 193 and 334.
+- `scenario_open` opens the screen on one plan, by its id or `pack/id`; the plan buttons go through it, and a pack's own page can (track PP).
+- The body card needs no `withFlown`: a flown plan's pack has its own index, catalogue and models.
+
 ## Checks
 
 - `packages/ui-contract/test/scenario-flights.test.ts`, with a real kernel: for all three plans, and with changed figures, the count over the written logs gives the plan's own launches, tankers, stores, people and tonnes, step by step; the kernel holds every log; on the real Solar System each ship is on its course halfway across.

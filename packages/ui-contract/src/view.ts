@@ -279,6 +279,7 @@ export interface ViewContext {
   /** A view adopted systems into the campaign (e.g. "Grow a system here"): the shell puts them on its list so they open like any other. */
   adopted?(systems: readonly { system: string; title: string }[], note: string, state_hash: string): void;
   /** MS2: try a figure of the scenario in front, or put it back (the `scenario_set` and `scenario_reset` commands). */
+  openScenario?(scenario: string): void;
   setScenario?(figure: string, value: number): void;
   resetScenario?(figure?: string): void;
   /** MS4: put the scenario in front on the map, or take it off (the `scenario_fly` and `scenario_unfly` commands); why not, in words. */

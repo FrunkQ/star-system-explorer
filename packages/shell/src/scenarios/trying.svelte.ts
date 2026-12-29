@@ -1,8 +1,10 @@
 // The figures being tried on Mission scenarios (MS2), kept while the page is and never in the pack or the campaign.
 // The commands `scenario_set` and `scenario_reset` change them; the screen says which plan is in front and reads them.
-import { askScenario, changedScenario, flownId, flyScenario, packFigure, fitFigure, stackPacks, type PackDoc, type Ran, type Scenario, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+import { askScenario, changedScenario, flownId, flyScenario, packFigure, fitFigure, packScenarios, stackPacks, type PackDoc, type Ran, type Scenario, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 
 class Trying {
+  /** The plan asked for, by pack and scenario id, kept while the page is; none asked for is the first. */
+  chosen = $state("");
   /** The plan in front, by pack and scenario id. */
   key = $state("");
   /** Each plan's changed figures. */
@@ -15,6 +17,14 @@ class Trying {
     this.key = key;
     this.#plan = plan;
     this.#pack = pack;
+  }
+
+  /** Ask for a plan, by its id or `pack/id`. */
+  open(session: ViewSession, scenario: string): string | undefined {
+    const keys = packScenarios(session.stack().base).found.flatMap((p) => p.scenarios.map((sc) => ({ id: sc.id, key: `${p.pack}/${sc.id}` })));
+    const hit = keys.find((k) => k.key === scenario) ?? keys.find((k) => k.id === scenario);
+    if (!hit) return `No pack in this campaign has a plan called ${scenario}`;
+    this.chosen = hit.key;
   }
 
   /** Put the plan in front on the map as it stands: its flights go in the campaign as a small pack, over any it had. */

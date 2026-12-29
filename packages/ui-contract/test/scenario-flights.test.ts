@@ -82,7 +82,7 @@ test("the pack's own flights step aside for the plan's, and only those", async (
   const rows = (p: unknown) => (heldFiles(p)!("logs/index.json") as unknown as { logs: { construct: string; path: string }[] }).logs.map((r) => r.construct);
   const [own, now] = [rows(STARSHIP), rows(one)];
   assert.ok(own.filter((c) => !out.includes(c)).every((c) => now.includes(c)) && !now.some((c) => out.includes(c)));
-  for (const kept of ["stm-arcadia-base", "stm-flight-12", "stm-2033-ship-1"]) assert.ok(now.includes(kept), `${kept} stays`);
+  for (const kept of ["stm-arcadia-base", "stm-transfer-target", "stm-2033-ship-1"]) assert.ok(now.includes(kept), `${kept} stays`);
   for (const gone of ["stm-2028-ship-1", "stm-2031-ship-20", "stm-tanker-1", "stm-depot-1", "stm-booster-starbase-1", "stm-rocket-starbase-1"]) assert.ok(out.includes(gone), `${gone} steps aside`);
   const crew = heldFiles(one)!("crews.json") as unknown as { people: { id: string }[]; aboard: { person: string; on: string }[] };
   assert.ok(!crew.aboard.some((a) => out.includes(a.on)) && !crew.people.some((p) => p.id === "STM-first-1"), "the seats on its ships go with them");

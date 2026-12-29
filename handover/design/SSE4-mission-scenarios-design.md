@@ -46,7 +46,7 @@ The rule, tried on the pack's own logs at `9aa592246`:
 | Total | Rule | Result there |
 |---|---|---|
 | Launches from Earth | the pack's launch rows (`catalogue.json`), one each. Not `launch` events: a ship and its booster both log one, and so does a ship leaving Mars | 341 (334 in the plan and 7 test or trial flights); there are 677 events |
-| Fuel poured into ships | `stop` `refuel` with `from_construct_id` a store in orbit | 32,443 t |
+| Fuel poured into ships | `stop` `refuel` with `from_construct_id` a store in orbit | 32,424 t |
 | Fuel taken to stores | `stop` `load` of propellant on a store | 36,400 t |
 | Landed | `stop` `unload` of cargo on the world | 6,480 t |
 | Made there | `stop` `refuel` from a base | 796.5 and 674.9 t |
@@ -87,7 +87,7 @@ New physics arrives only as blocks in a flow, so the tanker and fuel sums are ne
 | MS4 | "Fly it": a plan put on the map, as a small pack of the campaign's own (built) | MS2 |
 | MS5 | make your own, by hand or with Orac; change the window or the road | MS4 |
 
-Checks: MS1's count gives 334, 32,443 and 6,480 on the pack; MS2 gives 193 and 334 from the record alone. Each check is first seen to fail with its rule removed.
+Checks: MS1's count gives 334, 32,424 and 6,480 on the pack; MS2 gives 193 and 334 from the record alone. Each check is first seen to fail with its rule removed.
 
 ## 8. Questions for Alex
 

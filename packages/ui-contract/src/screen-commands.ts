@@ -167,6 +167,8 @@ export interface ScreenSeat {
   publishSend(release: boolean): Promise<Ran>;
   publishRelease(): Promise<Ran>;
   publishClose(): void;
+  /** Open Mission scenarios on one plan, by its id or `pack/id`; why not, in words. */
+  scenarioOpen(scenario: string): Ran;
   /** Set one figure of the plan open on Mission scenarios, or put it (or all of them) back; why not, in words. */
   scenarioSet(figure: string, value: number): Ran;
   scenarioReset(figure?: string): Ran;
@@ -459,6 +461,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "publish_release", words: "Release what was sent privately: every file public in one act, or none.", args: [], why: (s) => (s.publishing ? null : "Open Publish to Explorers first"), run: (s) => s.publishRelease() },
   { id: "publish_close", words: "Close the Publish sheet.", args: [], run: (s) => s.publishClose() },
   // Mission scenarios (MS2): trying a figure changes nothing in the pack or the campaign.
+  { id: "scenario_open", words: "Open Mission scenarios on one plan.", args: [text("scenario", "The scenario's id, as its pack gives it (fan.first-people-on-mars), or the pack's id, a slash and that.")], run: (s, a) => s.scenarioOpen(str(a, "scenario")) },
   {
     id: "scenario_set",
     words: "Try another figure in the plan open on Mission scenarios, and work the flights out again.",
