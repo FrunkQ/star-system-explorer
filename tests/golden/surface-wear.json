@@ -4,14 +4,14 @@
     {
       "body": "Earth",
       "epochs": 1,
-      "eroded_m3": 4.142764019796352e+17,
+      "eroded_m3": 4.142763092448755e+17,
       "lakes": 9,
-      "rivers": 9,
+      "rivers": 8,
       "tiles": [
         "6d707cfb3a748b2ca4e27eb4403c5e81b2d26cad960d2ef03c6469825cd16b79",
-        "9a96f5504049847781632d9da50852037e362fc608e0e3a8db667e980826bfcd"
+        "7391552cb668251005fe76374a19551b21537390cdf5ebd73069e2f516134b04"
       ],
-      "wear": "635dad13a6acbaf54f9fdeb0db18dbae018b78c1686a0bae3b8f820e75ab37b0"
+      "wear": "4ad1ae58805a82c9eef356a5036ef17b5ab400145696191a9a832c79823c8d43"
     },
     {
       "body": "Mars",
