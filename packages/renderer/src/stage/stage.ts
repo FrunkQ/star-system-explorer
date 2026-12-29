@@ -259,6 +259,8 @@ export function createStage(o: StageOptions): Stage {
   let restMs = 0;
   let lastFrame: { scene: StageScene; camera: StageCamera; css_w: number; css_h: number } | null = null;
   let run: TrueRun | null = null;
+  // A film's first picture may be of a view with nothing moving, which no frame would draw again: the hold itself does.
+  const offHeld = pictureTime.onchange((t) => void (t.held() && run?.filmed()));
   let runPixels = 0;
   let runTop = 1;
   const ownRest = new RestClock({ frames: 0 });
@@ -569,6 +571,7 @@ export function createStage(o: StageOptions): Stage {
     runningSince = null;
     rested = 0;
     lateRest = false;
+    const filmed = pictureTime.held() && !!run?.filmed();
     const drew = drawOne(now, null);
     // A view may start moving with the very frame just drawn (a ship told to change its state): it runs on from here.
     // Left to the rest clock to notice, a slow GPU never drew the second frame (HM1: the Hail Mary's 44 parts).
@@ -581,7 +584,7 @@ export function createStage(o: StageOptions): Stage {
       // the land view's moving sea at its richest at 0.7 s a frame, and every press on the page waited on it (surface
       // e2e: 14 s to open the Show chip, 7 Dec 2026).
       restMs = workMs;
-      if (run && (afterRest || notTimed > 0)) {
+      if (run && (afterRest || notTimed > 0 || filmed)) {
         run.moved(wall);
         if (notTimed > 0) notTimed--;
       }
@@ -953,6 +956,7 @@ export function createStage(o: StageOptions): Stage {
       raf = null;
       if (slowTimer) clearTimeout(slowTimer);
       stopRest();
+      offHeld();
       ro?.disconnect();
       run?.dispose();
       gpu?.dispose();
