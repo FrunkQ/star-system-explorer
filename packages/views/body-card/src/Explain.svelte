@@ -4,7 +4,7 @@
   explanation, so the chain can be followed back to what was set or resolved.
 -->
 <script lang="ts">
-  import type { DeriveRef, Explanation, ViewSession } from "../../../ui-contract/src/index.ts";
+  import type { Explanation, SceneFact, ViewSession } from "../../../ui-contract/src/index.ts";
   import { roundTo } from "../../../ui-contract/src/index.ts";
   import { Lenses, Padlock, References, Stamp } from "../../../chart-grammar/src/index.ts";
 
@@ -15,7 +15,7 @@
     onclose,
     onopenflow,
     depth = "curious",
-  }: { depth?: "curious" | "science" | "engine"; session: ViewSession; why: DeriveRef & { kind: string }; label: string; onclose: () => void; onopenflow?: (node: string, change?: boolean) => void } = $props();
+  }: { depth?: "curious" | "science" | "engine"; session: ViewSession; why: NonNullable<SceneFact["why"]>; label: string; onclose: () => void; onopenflow?: (node: string, change?: boolean) => void } = $props();
 
   let trail = $state<{ ref: string; label: string }[]>([]);
   // Opens at the app's depth (top-level design 2.4); its own tabs still move freely.
@@ -52,6 +52,8 @@
   });
 
   const fmt = (v: number) => (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(3) : String(roundTo(v, 4)));
+  /** The card's own figure, where it is more than half a percent from what these steps give. */
+  const apart = (v: number) => (trail.length || why.shown === undefined || Math.abs(v - why.shown) <= 0.005 * Math.abs(why.shown) ? null : why.shown);
   const SI = ["m", "kg", "s", "A", "K", "mol", "cd"];
   const unit = (dim: number[]) =>
     dim
@@ -86,6 +88,9 @@
     {@const e = result.explanation}
     <p class="formula">{e.formula_display}</p>
     <p class="value"><span>{pretty(e.subject)}</span> = {fmt(e.value.value)} {unit(e.value.dim)}</p>
+    {#if apart(e.value.value) !== null}
+      <p class="muted" data-apart>The card shows {fmt(apart(e.value.value)!)} {unit(e.value.dim)}. The world's climate also reads what these steps leave out, such as a measured temperature, a second sun or a giant's own heat.</p>
+    {/if}
     <div class="stamps">
       {#if e.validity !== "in-range"}<Stamp kind="out-of-range" title={e.out_of_range.join("; ")} />{/if}
       {#if e.fictional}<Stamp kind="fictional" />{/if}

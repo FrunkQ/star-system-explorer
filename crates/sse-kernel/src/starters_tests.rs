@@ -278,3 +278,100 @@ fn varrow_is_the_star_its_mass_and_age_make() {
         (&0.0.into(), &0.0.into(), &0.0.into())
     );
 }
+
+/// A world somebody wrote down runs the climate flow with nothing typed in, on
+/// what its own climate was read with, and each value says where it came from:
+/// what the author stated as stated, what nobody stated as assumed.
+#[test]
+fn an_authored_world_runs_its_climate_step_by_step() {
+    const FLOW: &str = "sse.base.planet-climate";
+    let sys = "u:varrow/sys:0";
+    let packs = ["base-reference", "base-physics", "base-time"];
+    let (mut k, addr) = open_with(&packs, "varrow", sys);
+    let world = at(&addr, "ixora");
+    let on = serde_json::json!({"system": sys, "body": world});
+    let steps = |k: &mut crate::Kernel| {
+        let ask = |kind: &str| serde_json::json!({"op": "explain", "flow": FLOW, "inputs": {}, "kind": kind, "world": on});
+        let r = send(
+            k,
+            serde_json::json!({"op": "resolved_system", "system": sys}),
+        );
+        let row = r["surfaces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["address"] == world.as_str());
+        let card = row.unwrap()["t_surface_now_k"].as_f64().unwrap();
+        let ground = send(k, ask("planet.surface_temperature"))["explanation"].clone();
+        let t = ground["value"]["value"]
+            .as_f64()
+            .unwrap_or_else(|| panic!("{ground}"));
+        assert!(
+            (t - card).abs() < 0.2,
+            "{t} K by the steps, {card} K on the card"
+        );
+        let source = |e: &serde_json::Value, q: &str| {
+            let i = e["inputs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["quantity"] == q);
+            let i = i.unwrap_or_else(|| panic!("{q}: {e}"));
+            (
+                i["source"].as_str().unwrap().to_string(),
+                i["value"]["value"].as_f64().unwrap(),
+            )
+        };
+        let light = send(k, ask("planet.insolation"))["explanation"].clone();
+        let bare = send(k, ask("planet.equilibrium_temperature"))["explanation"].clone();
+        (
+            source(&light, "orbit.semi_major_axis").0,
+            source(&bare, "planet.bond_albedo"),
+            source(&ground, "atmosphere.infrared_optical_depth").0,
+        )
+    };
+    let default = sse_surface::settings().albedo_default;
+    let (orbit, albedo, depth) = steps(&mut k);
+    assert_eq!((orbit.as_str(), depth.as_str()), ("catalogued", "derived"));
+    assert_eq!(albedo, ("assumed".into(), default));
+
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_authored_batch", "occurred_at_s": 0, "edits": [
+            {"address": world, "field": "body.albedo", "value": 0.5},
+            {"address": world, "field": "orbit.semi_major_axis", "value": 1.4e11}]}),
+    );
+    assert_eq!(r["type"], "authored", "{r}");
+    let (orbit, albedo, _) = steps(&mut k);
+    assert_eq!(
+        (orbit.as_str(), albedo),
+        ("authored", ("authored".into(), 0.5))
+    );
+
+    // A changed law says what moves there, against what stood before it.
+    let less = serde_json::json!({"said": "A cooler ground", "by": "gm", "items": [
+        {"make": "block", "form": {
+            "id": "local.cooler", "name": "A cooler ground", "formula": "C = 9 * T / 10",
+            "letters": {"T": {"name": "the ground's temperature", "kind": "planet.surface_temperature", "unit": "K", "from": {"is": "input"}}},
+            "outputs": {"C": {"name": "the ground's temperature", "kind": "planet.surface_temperature", "unit": "K"}},
+            "source": {"text": "A test", "url": "https://example.org/", "where": "here"},
+            "curious": "Cooler by a tenth.", "science": "A tenth off.",
+            "examples": [{"T": 300.0, "C": 270.0, "tolerance": 1e-9}]}},
+        {"flow": FLOW, "edits": [
+            {"do": "add_node", "id": "cool", "box": "local.cooler"},
+            {"do": "wire", "from": "surf.surface", "to": "cool.T"},
+            {"do": "publish", "kind": "planet.surface_temperature", "from": "cool.C"}]}]});
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "try_changes", "draft": less, "inputs": {FLOW: {}}, "world": on}),
+    );
+    let of = |v: &serde_json::Value| v["kind"] == "planet.surface_temperature";
+    let moved = r["values"][0]["values"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{r}"));
+    let t = moved.iter().find(|v| of(v)).unwrap();
+    assert!(
+        t["after"].as_f64().unwrap() < t["before"].as_f64().unwrap() - 5.0,
+        "{t}"
+    );
+}

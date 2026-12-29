@@ -9,9 +9,12 @@ import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat, tableSeat } from "../src/seat.ts";
 import { sceneFromResolved, sceneFromFormation } from "../src/make.ts";
+import { benchRef } from "../src/physics-edit.ts";
+import { draftParam, tryDraft } from "../src/changes.ts";
 import { atAge } from "../src/clock.ts";
 import { childrenOf, primaryOf } from "../src/scene.ts";
 import { nodeKernel } from "./node-kernel.ts";
+import { plainWorkspace } from "./workspace.ts";
 
 const root = new URL("../../../", import.meta.url);
 const text = (p: string) => readFileSync(new URL(p, root), "utf8");
@@ -53,6 +56,41 @@ test("a grown system adopts as one event and reads back as the same worlds", asy
     // Evidence from the kernel: a grown system's values are the pipeline's (resolved), never authored.
     assert.ok(r.result.evidence, "resolved_system carries evidence");
     assert.ok(worlds(scene).every((w) => w.facts.filter((x) => x.field !== "name" && x.field !== "surface_k").every((x) => x.source === "resolved")));
+    // Each world's surface opens on its own climate, step by step, the kernel filling in what it read for that world.
+    const surface = (x: typeof scene, a: string) => x.subjects.find((b) => b.address === a)!.facts.find((f) => f.field === "surface_k");
+    const warm = worlds(scene).filter((w) => surface(scene, w.address));
+    assert.ok(warm.length > 0);
+    let near = 0;
+    for (const w of warm) {
+      const { why, value } = surface(scene, w.address)!;
+      const e = await s.explain(why!, why!.kind);
+      assert.ok(e.ok, e.ok ? "" : e.message);
+      const teq = await s.explain(why!, "planet.equilibrium_temperature");
+      assert.ok(teq.ok);
+      assert.deepEqual(teq.explanation.inputs.filter((i) => !i.explanation_ref).map((i) => i.source), ["assumed"], "nobody stated an albedo");
+      if (Math.abs(e.explanation.value.value / Number(value) - 1) < 0.005) near++;
+    }
+    assert.ok(near > 0, "the steps give the card's figure");
+    // A changed law is tried on the world itself.
+    const ws = plainWorkspace();
+    const [w0] = warm;
+    const { why } = surface(scene, w0!.address)!;
+    ws.openFlow(why!.flow, {});
+    ws.selection = w0!.address;
+    const bench = benchRef(scene, ws, why!.flow)!;
+    assert.deepEqual([bench.thing, bench.ref.world], [w0!.address, why!.world]);
+    draftParam(s, ws, why!.flow, "teq", "redistribution", 0.5);
+    const tried = await tryDraft(s, ws, bench.ref);
+    assert.ok(tried.ok, tried.ok ? "" : tried.message);
+    const moved = tried.result.values.find((v) => v.flow === why!.flow)!.values.find((v) => v.kind === "planet.surface_temperature")!;
+    assert.ok(moved.after! > moved.before! * 1.18, JSON.stringify(moved));
+    // One the author stated is shown as stated, with no steps claimed for it.
+    const said = await s.send({ kind: "set_values", evidence: "authored", edits: [{ address: w0!.address, field: "planet.surface_temperature", value: 301 }], at_yr: 0 });
+    assert.equal(said.status, "applied", JSON.stringify(said));
+    const read = await s.resolvedSystem("u:kestrel/sys:40");
+    assert.ok(read.ok);
+    const stated = surface(sceneFromResolved(read.result), w0!.address)!;
+    assert.deepEqual([stated.source, stated.value, stated.why], ["authored", 301, undefined]);
     // The kernel lists it, so the chart's list survives a reload.
     const listed = await s.listSystems();
     assert.ok(listed.ok);

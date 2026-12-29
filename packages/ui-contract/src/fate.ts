@@ -305,7 +305,12 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot, 
   /** A world's figures with its warmth at the date in place of today's (the kernel's, TP11). */
   const warmed = (address: string, facts: readonly SceneFact[]): SceneFact[] => {
     const k = then[address]?.t_surface_k;
-    return facts.map((f) => (f.field === "surface_k" && k ? { ...f, value: k, display: say(k, "temperature").text, editable: false, source: "derived" as const } : f));
+    // No steps to show: the look-ahead worked it out on the air and light of that date, which a flow is not handed.
+    return facts.map((f) => {
+      if (f.field !== "surface_k" || !k) return f;
+      const { why: _now, ...rest } = f;
+      return { ...rest, value: k, display: say(k, "temperature").text, editable: false, source: "derived" as const };
+    });
   };
   const subjects = scene.subjects
     .map((s) => {

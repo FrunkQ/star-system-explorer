@@ -120,7 +120,7 @@ export interface HistoryEvent {
 export interface InputValue {
   value: number;
   unit?: string;
-  source?: "catalogued" | "resolved" | "derived" | "authored" | "authored-impossible";
+  source?: "catalogued" | "resolved" | "derived" | "authored" | "authored-impossible" | "assumed";
 }
 
 /** What to derive: a flow and its inputs. Also the address of a "why?". */
@@ -129,6 +129,8 @@ export interface DeriveRef {
   inputs: Record<string, InputValue>;
   /** RB7: the world a flow that reads a climate is asked for. */
   world?: NonNullable<Ask<"derive">["world"]>;
+  /** The date `world` is read at, universe seconds; left out, the campaign's now. */
+  at_s?: bigint;
   /** CT1: the start point this run is made for (the flow must declare it); left out, it runs because somebody asked. */
   start?: string;
   /** CT1: the address of the thing it runs for, so the flow editor can say when it last ran. */
@@ -138,7 +140,7 @@ export interface DeriveRef {
 }
 
 /** The kernel's `derive` for a ref: a "why?" is one too, and carries more than the op takes. */
-const deriveAsk = (r: DeriveRef) => ({ op: "derive" as const, flow: r.flow, inputs: r.inputs, ...(r.world ? { world: r.world } : {}), ...(r.start ? { start: r.start } : {}), ...(r.thing ? { thing: r.thing } : {}), ...(r.facts ? { facts: r.facts } : {}) });
+const deriveAsk = (r: DeriveRef) => ({ op: "derive" as const, flow: r.flow, inputs: r.inputs, ...(r.world ? { world: r.world } : {}), ...(r.at_s === undefined ? {} : { at_s: r.at_s }), ...(r.start ? { start: r.start } : {}), ...(r.thing ? { thing: r.thing } : {}), ...(r.facts ? { facts: r.facts } : {}) });
 
 /** CT1: the start points in words, and where each flow starts (kernel `flow_starts`). */
 export type FlowStartsRead = Extract<Answer<"flow_starts">, { type: "flow_starts" }>;
@@ -1430,7 +1432,7 @@ export class Session implements ViewSession {
   }
 
   async explain(ref: DeriveRef, kind: string) {
-    const r = await this.#call({ op: "explain", flow: ref.flow, inputs: ref.inputs, ...(ref.world ? { world: ref.world } : {}), kind });
+    const r = await this.#call({ op: "explain", flow: ref.flow, inputs: ref.inputs, ...(ref.world ? { world: ref.world } : {}), ...(ref.at_s === undefined ? {} : { at_s: ref.at_s }), kind });
     if (r.type === "explanation") return { ok: true as const, explanation: { ...(r.explanation as Explanation), fictional: Boolean(r.fictional) } };
     return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
   }

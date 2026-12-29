@@ -528,6 +528,17 @@ impl Body {
         sse_air::ground_k(bare_k, pa, gravity, &self.air, sea, boils_in)
             .unwrap_or_else(|_| sse_physics::warmth::under_air_k(bare_k, pa))
     }
+
+    /// The infrared optical depth its air amounts to: the one grey air that
+    /// keeps the ground as warm as [`Self::under_its_air_k`] says.
+    pub fn infrared_depth(&self, bare_k: f64, light_w_m2: f64) -> f64 {
+        let by_weight = sse_physics::warmth::optical_depth(self.pressure_bar * 1e5);
+        if self.air.is_empty() || self.deep_envelope || by_weight <= 0.0 || bare_k <= 0.0 {
+            return by_weight;
+        }
+        sse_physics::warmth::depth_for_k(bare_k, self.under_its_air_k(bare_k, light_w_m2))
+            .unwrap_or(by_weight)
+    }
 }
 
 /// HF6.1 (tidal orbits design sections 3.1 to 3.6): a moon's tide budget.
