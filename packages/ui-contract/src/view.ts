@@ -306,8 +306,9 @@ export interface ViewContext {
   /**
    * Ships on the chart (TV5): every ship in the system shown, at the date shown (kernel `ships_at`, read by the shell
    * as the clock moves), and the tracks asked for so far (kernel `flight_track`), by construct. Null: none to draw.
+   * `next`: the same a second later, read while a craft of the campaign's own is under way, so that its engines' push shows between whole seconds.
    */
-  ships?(): { now: import("./ships.ts").ShipsAt; at_s: number; tracks: ReadonlyMap<string, import("./ships.ts").Track>; figures?: import("./flight-hud.ts").FlightFiguresRead | null; lightTo?: (construct: string, to: string | null) => void } | null;
+  ships?(): { now: import("./ships.ts").ShipsAt; next?: import("./ships.ts").ShipsAt | null; at_s: number; tracks: ReadonlyMap<string, import("./ships.ts").Track>; figures?: import("./flight-hud.ts").FlightFiguresRead | null; lightTo?: (construct: string, to: string | null) => void } | null;
 }
 
 /** What a shell offers views about style documents. Presentation only: kept on the device, never in the universe. */
