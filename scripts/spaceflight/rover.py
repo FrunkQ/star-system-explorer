@@ -50,12 +50,14 @@ def chassis():
              [[0.04, 0.5, 0], [0.95, 0.5, 0]], [[0.04, -0.5, 0], [0.04, 0.5, 0]], [[2.24, 0.5, 0], [2.93, 0.5, 0]], [[2.93, -0.5, 0], [2.93, 0.5, 0]]]
     # Each wheel on two arms, one over the other, from the chassis's corner to its hub.
     arms = [[[x + d, 0.5, z], [x, HUB_Y, AXLE_Z + 0.4 * z], 0.016] for x in (REAR, FRONT) for d in (-0.2, 0.2) for z in (0.03, -0.09)]
+    # Its fenders' stays, from the hub up inside the tyre's edge.
+    stays = [[[x, HUB_Y - 0.03, AXLE_Z], [x + s * 0.72 * (TYRE_R + 0.06), HUB_Y - 0.01, AXLE_Z + 0.69 * (TYRE_R + 0.06)], 0.008] for x in (REAR, FRONT) for s in (-1, 1)]
     mirrored = [r for r in frame if r[0][1] == r[1][1] and r[0][1] > 0]
     fender = hull([(0, TYRE_R + 0.05), (0.03, TYRE_R + 0.075), (0.24, TYRE_R + 0.075), (0.27, TYRE_R + 0.05)], curved=True, clock=[-78, 84], ends=["open", "open"], at=[REAR, HUB_Y - 0.02, AXLE_Z], aim=[0, 1, 0],
                   mirror="y", array=[{"n": 2, "step": [FRONT - REAR, 0, 0]}], colour=ORANGE, **SHEET)
     return form(L, 0.6, [
         rods([r for r in frame if r not in mirrored], 0.027, **ALLOY),
-        rods(mirrored + arms, 0.027, mirror="y", **ALLOY),
+        rods(mirrored + arms + stays, 0.027, mirror="y", **ALLOY),
         # The floor under the crew's boots, and the deck its electronics and batteries ride on in front under white blankets.
         box(0.97, 2.22, -0.64, 0.64, 0.015, 0.03, material="paint-smooth", colour="#8b8a83"),
         box(2.28, 2.9, -0.47, 0.47, 0.0, 0.17, material="felt-white", colour="#c9c6ba"),
