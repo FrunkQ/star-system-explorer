@@ -46,6 +46,14 @@ export function coverPattern<S>(o: Ops<S>, q: V3<S>): S {
  */
 export const CELL_MIN_PX = 1;
 
+/**
+ * FE3e: an octave is a heap with a lit side and a dark side of its own only from eight pixels a wave, fading out by four
+ * (TOP_MIN_PX times RUNG_FADE). Under that each side is a pixel or two wide, and the flow draws the heaps out, so the
+ * light came out as fine dark and bright strokes, as if engraved (Ixora close up near its night side, 29 Dec 2026).
+ * What fades goes to `steepLost`: tops too fine to draw, lit as their spread. The cover itself is as fine as before.
+ */
+export const TOP_MIN_PX = 4;
+
 /** Every octave's frequency, in waves per weather cell: the largest group first. */
 const FREQS = Array.from({ length: COVER_GROUPS + COVER_OCTAVES }, (_, k) => Math.pow(2, k - COVER_GROUPS));
 /** Each octave's weight in the sum: one cell 1, each smaller half the last, each larger GROUP_GAIN times the last. */
@@ -107,14 +115,16 @@ export function coverDetail<S>(o: CoverOps<S>, q: V3<S>, px_per_cell: S | null):
     grad = n.grad;
     // Pixels across one feature of this octave.
     const keep = px === null ? o.k(1) : hold(octaveKeep(o, o.div(px, f), CELL_MIN_PX, RUNG_FADE));
-    const along = (d: V3<S>) => o.mul(o.add(o.add(o.mul(n.grad[0], d[0]), o.mul(n.grad[1], d[1])), o.mul(n.grad[2], d[2])), o.mul(keep, o.mul(o.mul(a, f), o.k(0.5 / WEIGHT_SUM))));
+    // What of it is drawn as a height of its own in the light on the tops (TOP_MIN_PX).
+    const heap = px === null ? o.k(1) : hold(octaveKeep(o, o.div(px, f), TOP_MIN_PX, RUNG_FADE));
+    const along = (d: V3<S>) => o.mul(o.add(o.add(o.mul(n.grad[0], d[0]), o.mul(n.grad[1], d[1])), o.mul(n.grad[2], d[2])), o.mul(heap, o.mul(o.mul(a, f), o.k(0.5 / WEIGHT_SUM))));
     // The faded octave keeps keep² of its variance; the rest, 1 − keep², is what the pixel lost.
-    const gone = o.mul(o.sub(o.k(1), o.mul(keep, keep)), o.mul(a, a));
+    const gone = (kept: S) => o.mul(o.sub(o.k(1), o.mul(kept, kept)), o.mul(a, a));
     return [
       o.add(sum!, o.mul(n.value, o.mul(keep, a))),
-      o.add(lost!, gone),
+      o.add(lost!, gone(keep)),
       // Its steepness goes as weight times frequency (a·f, the same for every octave of a cell and smaller).
-      o.add(lostSteep!, o.mul(gone, o.mul(f, f))),
+      o.add(lostSteep!, o.mul(gone(heap), o.mul(f, f))),
       over ? o.add(sx!, along(over[0])) : sx!,
       over ? o.add(sy!, along(over[1])) : sy!,
     ];

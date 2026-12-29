@@ -88,6 +88,8 @@ export interface CloudLight {
   lift: N;
   tau: N;
   rough: N;
+  /** The most a top seen from space slopes (rise over run; gpu-cloud-decks.ts `STEEPEST_TOP`). */
+  steepest: number;
   /** The droplets' asymmetry parameter (weather.ts CLOUD_G). */
   g: number;
 }
@@ -186,7 +188,9 @@ export function makeShade(): ShadeState {
       const det = dot(sx, r1);
       // Radii to the scene's units: the world's radius as drawn.
       const h = c.slope.mul(uR);
-      const grad = det.sign().mul(r1.mul(h.x).add(r2.mul(h.y)));
+      const steep = det.sign().mul(r1.mul(h.x).add(r2.mul(h.y)));
+      // No steeper than real tops stand over this width: gentle slopes as they are, steep ones easing to the most.
+      const grad = steep.div(sqrt(dot(steep, steep).div(max(det.mul(det).mul(c.steepest * c.steepest), 1e-30)).add(1)));
       const tilted = normalize(abs(det).mul(nn).sub(grad));
       // The star above this top's own horizon (its centre sets at μ = −sin dip, its disc spans ±its angular radius).
       const rho = float(1).add(max(c.lift, 0));

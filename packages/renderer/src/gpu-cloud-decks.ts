@@ -44,6 +44,12 @@ const PROBE = 0.05;
  * proud of their neighbours), so thick decks stand up and thin ones lie nearly flat.
  */
 export const RELIEF_SHARE = 0.5;
+/**
+ * FE3e: the most a drawn top slopes, rise over run: 1 km in 12. The relief was the same height for a narrow fold as for a
+ * wide bank, so a fold squeezed thin by the flow stood as a wall, bright on one side and black on the other well into the
+ * day. Chosen by eye on Ixora; gentler slopes are left as they are (gpu-shade.ts eases to it).
+ */
+export const STEEPEST_TOP = 0.08;
 /** A deck with no heights from the kernel: its tops at the shell (gpu.ts CLOUD_LIFT) and no relief. */
 const SHELL_LIFT = 0.002;
 
@@ -350,7 +356,7 @@ export function makeDeckMaterial(d: CloudDecks, air?: { shape: AirShape; shell: 
   setHeights(d);
   return {
     material,
-    cloud: { slope: pSlope, lift: pLift, tau: pTau, rough: pRough, g: CLOUD_G, ...(air ? { star: (mu: N) => air.shell.starAt(pAir, mu) } : {}) },
+    cloud: { slope: pSlope, lift: pLift, tau: pTau, rough: pRough, steepest: STEEPEST_TOP, g: CLOUD_G, ...(air ? { star: (mu: N) => air.shell.starAt(pAir, mu) } : {}) },
     set(a, b) {
       setHeights(a);
       load(keys[0]!, a);

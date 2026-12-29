@@ -82,6 +82,10 @@ try {
     const lok = li.pastTerminator >= 0.001 && li.deepNight <= 0.0005 && li.deepNightNoRadius <= 0.0005;
     console.log(`${lok ? "ok" : "FAIL"} ${label} cloud tops past the terminator: ${li.pastTerminator.toFixed(4)} lit within the dip, ${li.deepNight.toFixed(4)} beyond it, ${li.deepNightNoRadius.toFixed(4)} with no radius given`);
     if (!lok) failed = true;
+    // FE3e: with the star 9° to 17° up, no cloud top stands so steep that it is black (the engraved strokes of 29 Dec).
+    const topsOk = li.dayPixels > 500 && li.darkByDay >= 0.5;
+    console.log(`${topsOk ? "ok" : "FAIL"} ${label} cloud tops by day: the darkest one in a hundred keeps ${li.darkByDay.toFixed(2)} of the middle one's light, over ${li.dayPixels} pixels`);
+    if (!topsOk) failed = true;
     // OB1 (detail.ts airCheck): a deck seen from above keeps what the air over its own top lets through, to 1 in 100.
     // Drawn under the whole air, a top at 8 km kept 0.67 of its blue where it should keep 0.86.
     const aok = ["ground", "high"].every((k) => out.air[k].every((x, i) => Math.abs(x - out.air[`${k}Want`][i]) <= 0.01));
