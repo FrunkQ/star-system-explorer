@@ -13,6 +13,7 @@
 // - marches toward the sun over this and coarser levels for the ground's own horizon (soft shadow with the edge
 //   softness of this star's disc), and round four ways for how much sky a point sees.
 // Light and air are the surface view's own (gpu-surface.ts passes them in), so the ground is lit like everything else.
+import { cornerProperty, faceDepth, onFace } from "./corner.ts";
 import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, LineSegments, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, Vector4 } from "three";
 import type { WireLook } from "./wire-look.ts";
 import { wireStride } from "../../ui-contract/src/index.ts";
@@ -571,15 +572,15 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   /** The finest level (≤ k) whose square holds a point at distance r from the eye. */
   const levelFor = (k: N, r: N, s0: N): N => clamp(floor(log2(float(half).mul(s0).div(max(r, 1e-3)))), float(0), k);
 
-  const vNormal = varyingProperty("vec3", "vGroundNormal");
+  const vNormal = cornerProperty("vec3", "vGroundNormal");
   const vUv = varyingProperty("vec2", "vGroundUv");
   const vDelta = varyingProperty("vec2", "vGroundDelta");
-  const vShade = varyingProperty("vec2", "vGroundShade");
+  const vShade = cornerProperty("vec2", "vGroundShade");
   // The reflectance's numbers of the ground's own mix of structures at each corner, carried across the faces. Where the
   // structures are too small to see, the pixels use these: each taking its nearest sample's drew hard-edged patches, one
   // cell to the next, on far crater walls (Moon, sun low, 27 Dec 2026).
-  const vNumbersP = varyingProperty("vec4", "vGroundReflP");
-  const vNumbersQ = varyingProperty("vec4", "vGroundReflQ");
+  const vNumbersP = cornerProperty("vec4", "vGroundReflP");
+  const vNumbersQ = cornerProperty("vec4", "vGroundReflQ");
 
   const makeMaterial = (kind: "true" | "wire" | "flat" | "flat-lit"): MeshBasicNodeMaterial | LineBasicNodeMaterial => {
     const uK = uniform(0).onObjectUpdate(({ object }) => (object?.userData as { level?: number } | undefined)?.level ?? 0);
@@ -588,6 +589,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     ((m.polygonOffset = true), (m.polygonOffsetFactor = -4), (m.polygonOffsetUnits = -8));
     // Filled faces lie a hair behind their own lines instead.
     if (kind === "flat" || kind === "flat-lit") ((m.polygonOffsetFactor = 4), (m.polygonOffsetUnits = 16));
+    if (kind === "true") m.depthNode = faceDepth();
     m.positionNode = Fn(() => {
       const k = int(uK);
       const t8 = P(k, 8);
@@ -749,7 +751,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const lk: N = (texture(look, vUv) as N).depth(int(0));
       const nMesh = normalize(vNormal);
       // The mesh sits at the origin with the eye there, so the world position is the camera-relative point.
-      const p = positionWorld;
+      const p = onFace(positionWorld);
       // GU4 materials. Where on the site: metres east and north of the site (`site`, worked out for the holes above).
       // The recipe of the nearest kernel sample, its edge with the next softened by noise (the dust picture read large).
       const jitter = vec2(kit(site.div(23.7), int(0)).x, kit(site.div(31.3).add(0.37), int(0)).x).sub(0.5).mul(1.2);

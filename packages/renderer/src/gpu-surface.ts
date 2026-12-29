@@ -11,9 +11,10 @@
 // A layer of the world stage (step D): the stage makes the canvas's renderer (with a logarithmic depth buffer, which
 // holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
 // sharpens at rest; this is the ground's scene on it.
+import { corner, faceDepth, onFace } from "./corner.ts";
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, Vector2 } from "three";
 import { startFinish, type Finish } from "./finish.ts";
-import { dotPx, dotSprite, setDots } from "./screen-dots.ts";
+import { dotAngle, dotPx, dotSprite, setDots } from "./screen-dots.ts";
 import { CubeRenderTarget, LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
 import { coarserGrid, flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
@@ -189,7 +190,7 @@ export interface SurfaceFrame {
    * True look, from the view's quality controller (true-run.ts, recipe land-true): the glare ladder's rungs and size,
    * the drawing size, and at rest the running mean's frame index and the sub-pixel shift (VP4 part 2b, VP5).
    */
-  quality?: { rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number; jitter?: [number, number] };
+  quality?: { /** Looks at each pixel's edges (finish.ts `samples`). */ samples?: number; rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number; jitter?: [number, number] };
   /** True look: the aurora over the site (aurora.ts `auroraSky`, VP-AU7), drawn by gpu-aurora-sky.ts. */
   aurora?: AuroraSky | null;
   /**
@@ -677,7 +678,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   dome.frustumCulled = false;
   scene.add(dome);
 
-  // The stars (True): points on the dome, each its light over one pixel's solid angle, dimmed by the air along its
+  // The stars (True): points on the dome, each its light over its dot's solid angle, dimmed by the air along its
   // line of sight, added to the sky so a lit sky hides them and a dark one shows them.
   const uStarScale = uniform(1);
   const starMat = new PointsNodeMaterial({ size: 1, transparent: true, blending: AdditiveBlending, depthWrite: false, sizeAttenuation: false });
@@ -726,7 +727,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
 
   // The ground, true look: albedo lit by the sun through the air and by the sky, seen through the air.
   const trueNode = Fn(() => {
-    const wet = attribute("wet", "float");
+    // Where this look is: on the face, or the far edge of the sea stood beyond the horizon in specks. `positionWorld` itself
+    // only where its rate of change is taken.
+    const at = onFace(positionWorld);
+    const wet = corner("wet", "float");
     const onSheet = uSheet.greaterThan(0).and(wet.lessThan(0.01));
     const here = varying(positionLocal.xy);
     // The coarse sheet gives way to the baked ground inside its square, but for a strip at the rim that hides the join.
@@ -741,21 +745,21 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const onIt = select(onSheet, float(1), float(0));
     const n = normalize(nMesh.sub(vec3(rough.slope.x, rough.slope.y, 0).mul(lies).mul(onIt)));
     const mantled = groundCover(uGrainH.y, rough.rank, float(0.2), px.foot);
-    const alb = attribute("albedo", "vec3").mul(max(vec3(1, 1, 1).add(coverTint(uGrain.xyz, uGrainH.y, mantled).add(rough.rank.sub(0.5).mul(2 * MID_VARY)).mul(onIt)), vec3(0.05)));
-    const sunLight = sunLightOn(n, positionWorld).mul(mix(float(1), landShade, onIt));
-    const skyLight = skyLightOn(n, positionWorld).mul(mix(float(1), rough.open, onIt));
-    const lampLight = lamps.lightOn(n, positionWorld);
+    const alb = corner("albedo", "vec3").mul(max(vec3(1, 1, 1).add(coverTint(uGrain.xyz, uGrainH.y, mantled).add(rough.rank.sub(0.5).mul(2 * MID_VARY)).mul(onIt)), vec3(0.05)));
+    const sunLight = sunLightOn(n, at).mul(mix(float(1), landShade, onIt));
+    const skyLight = skyLightOn(n, at).mul(mix(float(1), rough.open, onIt));
+    const lampLight = lamps.lightOn(n, at);
     // Rock in true 3D (ground-solids.ts): no sun under a roof; in an open cut the sun reaches a point only if its ray
     // leaves through the opening (the cut's cross-section, its rim at the depth given); the rest is light scattered in
     // off the sunlit ground outside, at the vertex's share of daylight (fudge register, GU10-cave-daylight).
-    const cave = attribute("cave", "vec4");
-    const caveSide = attribute("caveSide", "vec3");
+    const cave = corner("cave", "vec4");
+    const caveSide = corner("caveSide", "vec3");
     const isCave = caveSide.z.greaterThan(0.5);
     const reach = cave.x.add(cave.z.mul(dot(vec2(uSun.x, uSun.y), vec2(caveSide.x, caveSide.y))).div(max(uSun.z, float(0.001))));
     const outOfCut = float(1).sub(smoothstep(cave.y, cave.y.add(max(float(0.3), cave.y.mul(0.02))), abs(reach))).mul(select(uSun.z.greaterThan(0), float(1), float(0)));
     const sunShare = select(isCave, select(caveSide.z.greaterThan(1.5), float(0), outOfCut), float(1));
-    const scattered = select(isCave, alb.mul(uSunRgb.mul(sunT(positionWorld)).mul(max(uSun.z, float(0)))).mul(cave.w), vec3(0, 0, 0));
-    const land = weather.wetted(alb).mul(sunLight.mul(sunShare).add(skyLight.mul(select(isCave, cave.w, float(1)))).add(lampLight).add(scattered)).div(Math.PI).add(weather.sheen(n, positionWorld).mul(select(isCave, float(0), float(1)))).add(uGlow);
+    const scattered = select(isCave, alb.mul(uSunRgb.mul(sunT(at)).mul(max(uSun.z, float(0)))).mul(cave.w), vec3(0, 0, 0));
+    const land = weather.wetted(alb).mul(sunLight.mul(sunShare).add(skyLight.mul(select(isCave, cave.w, float(1)))).add(lampLight).add(scattered)).div(Math.PI).add(weather.sheen(n, at).mul(select(isCave, float(0), float(1)))).add(uGlow);
     // The sea: wave slopes on the water's normal, the sky mirrored in it by Fresnel's law and the sun's glint.
     const site = vec2(positionWorld.x.add(uEyeXY.x), positionWorld.y.add(uEyeXY.y));
     let sx: Node<"float"> = float(0);
@@ -773,7 +777,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       sy = sy.add(slope.mul(dy));
     }
     // A river's water: its ripples carried downstream at the flow's speed (none on still water).
-    const flow = attribute("flow", "vec3");
+    const flow = corner("flow", "vec3");
     const moving = select(flow.z.greaterThan(0), float(1), float(0));
     const carried = site.sub(vec2(flow.x, flow.y).mul(flow.z.mul(uFlowTime)));
     for (const rp of RIVER_RIPPLES) {
@@ -788,7 +792,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       sy = sy.add(slope.mul(dy));
     }
     const nw = normalize(vec3(sx.negate(), sy.negate(), 1));
-    const view = normalize(positionWorld);
+    const view = normalize(at);
     const cosV = max(dot(view.negate(), nw), float(0));
     // Fresnel: the exact unpolarised split at the liquid's own index when the kernel sends it; Schlick's water-like
     // curve until then (fudge register).
@@ -800,16 +804,16 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const up = vec3(refl.x, refl.y, max(refl.z, float(SKY_LEVEL)));
     const mirrored = weather.through(skyAlong(up), up, float(1e7));
     // The sun's disc mirrored, spread by the slopes finer than the trains drawn (a narrow lobe; fudge register).
-    const glint = uSunRgb.mul(sunT(positionWorld)).mul(weather.sunShare(positionWorld)).mul(pow(max(dot(refl, uSun), float(0)), 1500)).mul(2000);
+    const glint = uSunRgb.mul(sunT(at)).mul(weather.sunShare(at)).mul(pow(max(dot(refl, uSun), float(0)), 1500)).mul(2000);
     // The water's body: light that went in, came back up from the liquid itself (the kernel's deep reflectance) or from
     // the floor seen through it, faded by the round trip, exp(−2 a z) (Beer–Lambert). Until the kernel sends the
     // liquid's numbers, the ground colour under the sea as before.
-    const depth = attribute("depth", "float");
-    const floorAlb = vec3(attribute("floor", "float"));
+    const depth = corner("depth", "float");
+    const floorAlb = vec3(corner("floor", "float"));
     const through = exp(uAbsorb.mul(depth.mul(-2)));
     const own = uDeep.mul(vec3(1, 1, 1).sub(through)).add(floorAlb.mul(through));
     const seaAlb = select(uHasBody.greaterThan(0.5), own, alb);
-    const body = seaAlb.mul(uSunRgb.mul(sunT(positionWorld)).mul(max(dot(nw, uSun), float(0))).add(skyLight).add(lampLight)).div(Math.PI);
+    const body = seaAlb.mul(uSunRgb.mul(sunT(at)).mul(max(dot(nw, uSun), float(0))).add(skyLight).add(lampLight)).div(Math.PI);
     const clear = body.mul(float(1).sub(fres)).add(mirrored.add(glint).mul(fres));
     // Froth (W-sea4): streaks along the wind, cells 1 m across and 6 m along it; a cell is white when its hash falls
     // under the kernel's whitecap share, so the white area is that share on average (fudge register: where the froth
@@ -820,7 +824,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const fsite = mix(site, carried, moving);
     const along = fsite.x.mul(fdx).add(fsite.y.mul(fdy)).div(6);
     const across = fsite.y.mul(fdx).sub(fsite.x.mul(fdy));
-    const cover = max(uFoamCover, attribute("froth", "float"));
+    const cover = max(uFoamCover, corner("froth", "float"));
     // Each cell holds at most one soft streak, an ellipse filling FOAM_FILL of the cell on average; a cell carries one
     // when its hash falls under cover / FOAM_FILL, so the white area is the kernel's share. The streak sits at a random
     // spot in its cell so the pattern does not read as a grid.
@@ -836,11 +840,11 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // Too far off to make a streak out, across it or along it, the water is as white all over as they make it on average.
     const lost = smoothstep(float(0.25), float(0.75), max(fwidth(across), fwidth(along)));
     const foamy = mix(carries.mul(blob), min(cover, float(FOAM_FILL)), lost);
-    const foamLit = vec3(max(uFoamAlb, moving.mul(RIVER_FOAM_ALBEDO))).mul(uSunRgb.mul(sunT(positionWorld)).mul(max(uSun.z, float(0))).add(skyLight)).div(Math.PI);
+    const foamLit = vec3(max(uFoamAlb, moving.mul(RIVER_FOAM_ALBEDO))).mul(uSunRgb.mul(sunT(at)).mul(max(uSun.z, float(0))).add(skyLight)).div(Math.PI);
     const water = mix(clear, foamLit, foamy);
     const lit = mix(land, water, select(wet.greaterThan(0.5), float(1), float(0)));
-    // Aerial perspective: the eye is at the origin, the point at positionWorld (camera-relative).
-    const c = throughAir(lit, positionWorld).add(lampGlow(positionWorld)).mul(uExp);
+    // Aerial perspective: the eye is at the origin, the point at `at` (camera-relative).
+    const c = throughAir(lit, at).add(lampGlow(at)).mul(uExp);
     return vec4(c, 1);
   })();
 
@@ -933,6 +937,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         // The tide raises and lowers the sea surface (wet vertices) about mean sea level.
         const up = attribute("wet", "float").mul(uTide);
         m.positionNode = positionLocal.add(vec3(0, 0, dip ? up.sub(sheetDip) : up));
+        if (node === trueNode) m.depthNode = faceDepth();
         return m;
       };
       // Wireframe's lines (the grid's rows, wireQuadEdges) and fills, the sea's tide on them as on the ground.
@@ -1418,7 +1423,6 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         for (const m of allMats()) m.needsUpdate = true;
       }
       dome.visible = isTrue;
-      // The stars: one pixel's solid angle sets how bright a point is for its light.
       if (f.stars && f.stars.key !== starKey) {
         starKey = f.stars.key;
         const pos = new Float32Array(f.stars.dirs.length);
@@ -1511,7 +1515,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // Drawn smaller than the view (the tier's render scale), each pixel spans more sky: a star's light spreads over it.
       // The ship's own screen has its tube's lines, however fine the page.
       uPixel.value = (pxAngle / rs) * (!isTrue && f.tube ? Math.max(1, f.height / TUBE_LINES) : 1);
-      uStarScale.value = (rs * rs) / (pxAngle * pxAngle);
+      // Drawn at more pixels a point of the page, a star stays that point across and as bright.
+      starMat.size = dotPx(f.ratio ?? 1, rs);
+      uStarScale.value = 1 / dotAngle(pxAngle, f.ratio ?? 1, rs) ** 2;
       stars.position.set(0, 0, 0);
       renderer.setClearColor(isTrue ? 0x000000 : bg, 1);
       for (const s of order) {
