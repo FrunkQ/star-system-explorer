@@ -7,7 +7,7 @@ use crate::adopt::worlds_at;
 use crate::err;
 use crate::protocol::Response;
 use sse_chronicle::Chronicle;
-use sse_core::quantity::consts::{L_SUN, R_EARTH, R_SUN, STEFAN_BOLTZMANN};
+use sse_core::quantity::consts::{L_SUN, R_EARTH, R_SUN};
 use sse_core::{math as m, Address};
 use sse_formation::pipeline::SystemRun;
 use sse_nav::{Belt, NavBody, NavSettings, NavSystem, RouteRequest, Ship};
@@ -119,17 +119,16 @@ fn from_system(
         .parse::<Address>()
         .ok()
         .and_then(|a| view.get(&a));
-    let lum_w = star.and_then(|v| v.num("star.luminosity"));
-    let teff = star.and_then(|v| v.num("star.effective_temperature"));
-    let lum = lum_w
+    // The star's one light and size (`starshine`); a rough guess from its
+    // mass where nothing says.
+    let lum = star
+        .and_then(|v| crate::starshine::of(v.row))
         .map(|l| l / L_SUN)
         .unwrap_or(m::pow(spec.star_mass, 4.0));
-    let radius = match (lum_w, teff) {
-        (Some(l), Some(t)) if t > 0.0 => {
-            m::sqrt(l / (4.0 * m::PI * STEFAN_BOLTZMANN * t * t * t * t)) / R_SUN
-        }
-        _ => m::pow(spec.star_mass, 0.8),
-    };
+    let radius = star
+        .and_then(|v| v.num("body.radius"))
+        .filter(|r| *r > 0.0)
+        .map_or_else(|| m::pow(spec.star_mass, 0.8), |r| r / R_SUN);
     // The physics in force's Earth mass: NAV's bodies are in Earth masses.
     let earth_kg = sse_physics::constant_or_base("M_earth");
     let bodies = spec

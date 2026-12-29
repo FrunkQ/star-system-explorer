@@ -281,6 +281,9 @@ mod star_light_tests;
 mod star_weather;
 #[cfg(test)]
 mod star_weather_tests;
+mod starshine;
+#[cfg(test)]
+mod starshine_tests;
 #[cfg(test)]
 mod starship_to_mars_tests;
 #[cfg(test)]

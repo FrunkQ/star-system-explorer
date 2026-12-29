@@ -537,6 +537,25 @@ export function listedTitle(x: ListedSystem): string {
   return x.source === "formation" && tail.startsWith("sys:@") ? `Seed "${tail.slice(5).replace(/-/g, " ")}"` : tail;
 }
 /** `resolved_system`'s answer: the system as the universe now holds it. */
+/** Where a fact came from, as `resolved_system` says it. */
+export interface FactEvidence {
+  evidence: string;
+  by: string;
+  /** On a star's luminosity: what its size and heat give instead, W, where they are as well stated and disagree. */
+  size_and_heat_w?: number;
+  /** On a catalogued surface temperature that no longer holds: what has changed since. */
+  scaled_by?: ("star" | "orbit" | "albedo")[];
+}
+
+const SCALED_BY = { star: "its star's light", orbit: "its distance from its star", albedo: "how much light it sends back" };
+
+/** What changed since a world's temperature was catalogued, in words. */
+function scaledWords(by: NonNullable<FactEvidence["scaled_by"]>): string {
+  const what = by.map((x) => SCALED_BY[x]);
+  const list = what.length > 1 ? `${what.slice(0, -1).join(", ")} and ${what.at(-1)}` : (what[0] ?? "something it depends on");
+  return `Catalogued at {other}. Scaled to {now} because ${list} ${what.length > 1 ? "have" : "has"} changed since: worked out, not measured.`;
+}
+
 export interface SystemResolved {
   type: "system_resolved";
   system: string;
@@ -544,7 +563,7 @@ export interface SystemResolved {
   at_s?: number;
   facts: Record<string, Record<string, Json>>;
   /** Per fact: its evidence label and the kind of event that set it (kernel 7c1ed04). */
-  evidence?: Record<string, Record<string, { evidence: string; by: string }>>;
+  evidence?: Record<string, Record<string, FactEvidence>>;
   spec?: import("./fate.ts").SystemSpec;
   /**
    * The universe second the system was born (time design section 4, `system.birth`), exact: a screen that counts
@@ -625,7 +644,9 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
         const t = num(a, "star.effective_temperature");
         if (t !== undefined) out.push(f("teff_k", "Surface", t, "K", srcOf(a, "star.effective_temperature"), at("star.effective_temperature")));
         const l = num(a, "star.luminosity");
-        if (l !== undefined) out.push(f("luminosity_sun", "Luminosity", l / L_SUN_W, "L☉", srcOf(a, "star.luminosity"), at("star.luminosity", L_SUN_W)));
+        const own = evOf(a, "star.luminosity")?.size_and_heat_w;
+        const beside = own === undefined ? {} : { beside: { value: own / L_SUN_W, says: "Stated {now}; its size and heat give {other}. Its worlds are lit by the stated figure." } };
+        if (l !== undefined) out.push({ ...f("luminosity_sun", "Luminosity", l / L_SUN_W, "L☉", srcOf(a, "star.luminosity"), at("star.luminosity", L_SUN_W)), ...beside });
         const ph = str(a, "star.phase");
         if (ph) out.push(f("phase", "Phase", ph.replace(/[-_]/g, " "), undefined, srcOf(a, "star.phase")));
         // A companion's orbit's shape, and the gas a star in a close pair is giving its partner (GP3): what the
@@ -653,8 +674,10 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
           const stated = at_s === undefined && evOf(a, SURFACE_T) && said !== undefined && Math.abs(said - t) <= 1e-3 * t;
           // The value goes on whole: rounded in kelvin first, 32.6 °C would read as 32.9 °C.
           const fact = { ...f("surface_k", "Surface", t, "K", stated ? srcOf(a, SURFACE_T) : "derived"), value: stated ? said! : t };
+          const since = evOf(a, SURFACE_T)?.scaled_by;
+          const beside = since && said !== undefined && !stated ? { beside: { value: said, says: scaledWords(since) } } : {};
           const steps = { flow: "sse.base.planet-climate", inputs: {}, world: { system, body: a }, ...(at_s === undefined ? {} : { at_s }), kind: SURFACE_T, shown: t };
-          out.push(stated ? fact : { ...fact, why: steps });
+          out.push(stated ? fact : { ...fact, ...beside, why: steps });
         }
       }
       // The GM's own pictures and the one it opens on (views/pictures): carried for the card, never shown as facts.
