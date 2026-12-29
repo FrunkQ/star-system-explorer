@@ -28,8 +28,19 @@ export class CraftModels {
   /** When the next change of state under way among those last read ends, seconds from the present: they are read again then. */
   due_s = Infinity;
 
-  /** The craft in orbit or under way at the date shown, their builds still to come. */
-  static placed(now: ShipsAt | null): CraftHere[] {
+  /** The craft in orbit or under way at the date shown, their builds still to come. `next`: the same a moment later, which says how each under way moves until then. */
+  static placed(now: ShipsAt | null, next: ShipsAt | null = null): CraftHere[] {
+    const here = CraftModels.#placed(now);
+    const after_s = now && next ? next.at_s - now.at_s : 0;
+    if (!(after_s > 0)) return here;
+    const later = new Map(CraftModels.#placed(next).map((c) => [c.id, c]));
+    return here.map((c) => {
+      const t = later.get(c.id);
+      return t && t.with === c.with && (c.course || t.course) ? { ...c, then: { ...t.near, after_s } } : c;
+    });
+  }
+
+  static #placed(now: ShipsAt | null): CraftHere[] {
     // Those that hold others and those held come first, so that a crowded dock is drawn whole.
     const ships = now?.ships ?? [];
     const holds = new Set(ships.flatMap((s) => (s.held ? [s.held.on, s.construct] : [])));
