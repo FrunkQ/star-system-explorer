@@ -177,7 +177,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         const paint = p.finish === "hull" || p.finish === "tanks" || p.finish === "rock" ? model.paints[q.key] : undefined;
         const section = model.pose?.turnsWith.get(q.key);
         const plain = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
-        for (const name of Object.keys(plain.attributes)) if (name !== "position" && name !== "normal" && name !== "uv") plain.deleteAttribute(name);
+        for (const name of Object.keys(plain.attributes)) if (name !== "position" && name !== "normal" && name !== "uv" && !(name === "tangent" && p.finish === "window")) plain.deleteAttribute(name);
         const coat = p.material ? null : worn.coat(plain, p.finish, paint);
         if (heat) {
           const tint = plain.attributes.tint;
@@ -219,6 +219,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       return x;
     };
     for (const { of, paint, section, coat, geoms: gs } of by.values()) {
+      if (!gs.every((x) => x.attributes.tangent)) for (const x of gs) x.deleteAttribute("tangent");
       const one = mergeGeometries(gs, false);
       for (const x of gs) x.dispose();
       if (!one) continue;

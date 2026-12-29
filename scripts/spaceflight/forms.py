@@ -110,12 +110,12 @@ def sps_bell():
 
 
 def high_gain():
-    # Four dishes on a bent arm at the stern of the service module.
+    # Four dishes looking aft on a bent arm: it hangs from the service module's stern, which is at its nose end.
     return form(1.6, 0.8, [
-        rods([[[0, 0, 0], [0.75, 0, 0]], [[0.75, 0, 0], [1.2, 0, 0]], [[1.2, -0.42, -0.42], [1.2, 0.42, 0.42]], [[1.2, 0.42, -0.42], [1.2, -0.42, 0.42]]], 0.035, material="paint-smooth", colour="#b5b6b5"),
-        {"family": "dish", "at": [1.24, 0.43, 0.43], "aim": [1, 0, 0], "r": 0.4, "depth": 0.14, "material": "paint-smooth", "colour": "#5b5d60", "back": {"material": "paint-smooth", "colour": "#8c8e90"}, "array": [around(4)]},
-        hull([(1.12, [0.14, 0.14], {"square": 0.95}), (1.36, [0.14, 0.14], {"square": 0.95})], material="paint-smooth", colour=WHITE),
-        rods([[[1.24, 0.43, 0.43], [1.52, 0.43, 0.43]]], 0.02, material="paint-smooth", colour=WHITE, array=[around(4)]),
+        rods([[[1.75, 0, 0], [0.85, 0, 0]], [[0.85, 0, 0], [0.4, 0, 0]], [[0.4, -0.42, -0.42], [0.4, 0.42, 0.42]], [[0.4, 0.42, -0.42], [0.4, -0.42, 0.42]]], 0.035, material="paint-smooth", colour="#b5b6b5"),
+        {"family": "dish", "at": [0.36, 0.43, 0.43], "aim": [-1, 0, 0], "r": 0.4, "depth": 0.14, "material": "paint-smooth", "colour": "#5b5d60", "back": {"material": "paint-smooth", "colour": "#8c8e90"}, "array": [around(4)]},
+        hull([(0.24, [0.14, 0.14], {"square": 0.95}), (0.48, [0.14, 0.14], {"square": 0.95})], material="paint-smooth", colour=WHITE),
+        rods([[[0.36, 0.43, 0.43], [0.08, 0.43, 0.43]]], 0.02, material="paint-smooth", colour=WHITE, array=[around(4)]),
     ], None, "photo-csm")
 
 
@@ -141,7 +141,7 @@ def lm_ascent():
         # A cluster of four jets at each corner, on struts.
         hull([(-0.13, 0.12, {"square": 0.85}), (0.13, 0.12, {"square": 0.85})], at=[1.28, 1.66, 1.66], material="panel-black", colour="#55565a", array=[around(4)]),
         hull([(0.12, 0.03), (0.2, 0.05), (0.36, 0.09)], curved=True, at=[1.28, 1.66, 1.66], ends=[None, "open"], material="drive-metal", colour="#77787c", array=[around(4, about=[0, 1, 1], through=[1.28, 1.66, 1.66]), around(4)]),
-        rods([[[1.28, 1.6, 1.6], [1.5, 0.95, 1.1], 0.03], [[1.2, 1.6, 1.6], [0.7, 0.95, 1.1], 0.03], [[1.2, 1.62, 1.62], [0.02, 1.35, 1.35]], [[2.35, 0.95, 1.25], [0.5, 0.42, 1.98], 0.022]], 0.026, material="panel-nickel", colour="#c4c4c0", array=[around(4)]),
+        rods([[[1.28, 1.6, 1.6], [1.5, 0.95, 1.1], 0.03], [[1.2, 1.6, 1.6], [0.7, 0.95, 1.1], 0.03], [[1.2, 1.62, 1.62], [0.02, 1.35, 1.35]]], 0.026, material="panel-nickel", colour="#c4c4c0", array=[around(4)]),
     ], [
         # The panels no two alike: black ones that lose heat, bright ones that keep the sun's out.
         band(0, 0.1, 1.5, [-24, 24], **PANEL_NICKEL), band(0, 0.1, 1.5, [100, 145], **PANEL_NICKEL), band(0, 1.5, 2.1, [140, 220], **PANEL_SILVER),
@@ -158,12 +158,12 @@ def lm_aerials():
         # The rendezvous radar over the windows, the steerable dish at its shoulder.
         {"family": "dish", "at": [2.78, 0, 1.62], "aim": [0.35, 0, 1], "r": 0.31, "depth": 0.1, "material": "paint-smooth", "colour": WHITE, "back": {"material": "panel-black"}},
         {"family": "dish", "at": [2.75, -1.55, 0.35], "aim": [0.5, -0.8, 0.3], "r": 0.33, "depth": 0.12, "material": "paint-smooth", "colour": "#6a6c70", "back": {"material": "paint-smooth", "colour": WHITE}},
-        rods([[[2.5, 0, 1.4], [2.76, 0, 1.6], 0.06], [[2.45, 0, 1.2], [2.6, 0, 1.45], 0.12], [[2.3, -0.9, 0.2], [2.7, -1.5, 0.34], 0.04], [[2.78, 0, 1.62], [2.88, 0, 1.92], 0.012],
-              [[2.5, 0.75, -0.6], [2.95, 1.2, -0.9]], [[2.82, 1.1, -1.05], [3.08, 1.3, -0.75], 0.012], [[2.5, -0.75, -1.1], [2.95, -1.1, -1.45]], [[2.82, -1.0, -1.6], [3.08, -1.2, -1.3], 0.012], [[2.6, 0.5, -1.7], [3.75, 0.5, -1.7], 0.012]], 0.025, material="film-gold"),
+        rods([[[2.5, 0, 1.4], [2.76, 0, 1.6], 0.06], [[2.45, 0, 1.2], [2.6, 0, 1.45], 0.12], [[2.3, -0.9, 0.2], [2.75, -1.55, 0.35], 0.04], [[2.78, 0, 1.62], [2.88, 0, 1.92], 0.012],
+              [[2.5, 0.75, -0.6], [2.95, 1.2, -0.9]], [[2.82, 1.1, -1.05], [3.08, 1.3, -0.75], 0.012], [[2.5, -0.75, -1.1], [2.95, -1.1, -1.45]], [[2.82, -1.0, -1.6], [3.08, -1.2, -1.3], 0.012], [[2.4, 0.5, -1.7], [3.75, 0.5, -1.7], 0.012]], 0.025, material="film-gold"),
         # The forward hatch, square, its rim gold; the round tracking light above it.
         hull([(1.9, [0.36, 0.38], {"square": 0.95}), (2.06, [0.36, 0.38], {"square": 0.95})], at=[0.86, 0, 0], aim=[0, 0, 1], material="panel-nickel", colour="#9b9a94"),
         {"family": "ring", "at": [1.66, 0, 2.04], "aim": [0, 0, 1], "r": 0.12, "tube": [0.02, 0.035], "material": "paint-smooth", "colour": WHITE},
-        hull([(0.05, 0.62), (0.45, 0.62)], at=[0, 0, -0.1], material="film-amber"),
+        hull([(-0.03, 0.62), (0.5, 0.62)], at=[0, 0, -0.1], material="film-amber"),
     ], None, "photo-lm-orbit, photo-lm-moon")
 
 
@@ -204,7 +204,7 @@ def lm_gear():
         rods([[[0.2, 0.8, 2.05], [top[0] - 0.1, 0.04, top[2]]], [[0.2, -0.8, 2.05], [top[0] - 0.1, -0.04, top[2]]], [[1.45, 0.8, 2.05], [knee[0] + 0.35, 0.05, knee[2] - 0.2], 0.03], [[1.45, -0.8, 2.05], [knee[0] + 0.35, -0.05, knee[2] - 0.2], 0.03]], 0.05, material="film-amber", array=legs),
         # The leg itself, silver above and gold below, sliding one in the other.
         rods([[top, knee, 0.105]], 0.105, material="film-silver", array=legs),
-        rods([[knee, foot, 0.085]], 0.085, material="film-gold", array=legs),
+        rods([[knee, [foot[0] - 0.12, 0, foot[2]], 0.085]], 0.085, material="film-gold", array=legs),
         # The braces from the foot of the body to the knee.
         rods([[[0.1, 0.9, 2.0], [mid[0], 0.06, mid[2] - 0.05], 0.045], [[0.1, -0.9, 2.0], [mid[0], -0.06, mid[2] - 0.05], 0.045], [[0.1, 0.9, 2.0], [-0.12, 0.5, 2.95], 0.075], [[0.1, -0.9, 2.0], [-0.12, -0.5, 2.95], 0.075]], 0.045, material="film-black", colour="#6b6c70", array=legs),
         # The foot pads, 0.94 m across, and a long probe under three of them.

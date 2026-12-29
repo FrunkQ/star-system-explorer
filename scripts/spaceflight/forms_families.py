@@ -1,7 +1,7 @@
 """The shapes and surfaces of the rest of the crewed and cargo families, the stations' modules and the plain solar wing every
 probe carries. Read by forms_flown.py; forms.py's head says what a form is. Simpler than the famous craft: the right
 outline, skins and few marks, each checked against a photograph where NASA has one and said to be estimated where not."""
-from form_kit import BLACK, around, band, form, hull, rods
+from form_kit import BLACK, around, band, form, handrail, hull, rods
 
 SOURCES = {
     "photo-skylab": "NASA photograph SL4-143-4707, Skylab from its last crew's ship, https://images.nasa.gov/details/sl4-143-4707 (public domain)",
@@ -27,7 +27,7 @@ def ribs(a, b, n, high=0.03, wide=0.06):
 
 
 def rails(a, b, R, n=4):
-    return rods([[[a, 0.3, R + 0.07], [b, 0.3, R + 0.07]]], 0.018, material="truss-metal", colour="#a08c4a", array=[around(n)])
+    return handrail(a, b, 0.3, R, 0.07, 0.018, material="truss-metal", colour="#a08c4a", array=[around(n)])
 
 
 def port_ring(x, r):
@@ -47,7 +47,7 @@ def panel_wing():
     """A wing of solar cells on a short arm, one metre by one; it is stretched to each craft's own."""
     return {**form(1, 0.05, [
         {"family": "panel", "outline": [[0, 0.06], [1, 0.06], [1, 1], [0, 1]], "thick_m": 0.004, "material": "solar-cells", "back": {"material": "paint-smooth", "colour": "#a9a79c"}},
-        rods([[[0.5, 0, -0.005], [0.5, 1, -0.005]], [[0.5, 0, 0], [0.2, 0.06, 0]], [[0.5, 0, 0], [0.8, 0.06, 0]]], 0.002, material="truss-metal", colour="#b5b3a8"),
+        rods([[[0.5, -0.09, -0.005], [0.5, 1, -0.005]], [[0.5, 0, 0], [0.2, 0.06, 0]], [[0.5, 0, 0], [0.8, 0.06, 0]]], 0.002, material="truss-metal", colour="#b5b3a8"),
     ]), "flat": True}
 
 
@@ -101,7 +101,7 @@ def round_array():
     pts = [[round(1.85 + 1.85 * math.cos(2 * math.pi * i / 10), 3), round(2.25 + 1.85 * math.sin(2 * math.pi * i / 10), 3)] for i in range(10)]
     return {**form(3.7, 0.05, [
         {"family": "panel", "outline": pts, "thick_m": 0.02, "material": "solar-cells", "back": {"material": "foil-gold", "colour": "#a5782f"}},
-        rods([[[1.85, 0, 0], [1.85, 4.1, 0.02], 0.05]] + [[[1.85, 2.25, 0.02], [p[0], p[1], 0.02]] for p in pts], 0.018, material="truss-metal", colour="#b7a272"),
+        rods([[[1.85, -0.4, 0], [1.85, 4.1, 0.02], 0.05]] + [[[1.85, 2.25, 0.02], [p[0], p[1], 0.02]] for p in pts], 0.018, material="truss-metal", colour="#b7a272"),
     ], None, "photo-cygnus"), "flat": True}
 
 
