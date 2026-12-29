@@ -72,6 +72,10 @@ The toothed shadow edge is gone and portholes look into rooms. Two faults showed
 - a hull sloping toward the eye cut a lamp's glow flat. A lamp now knows the way its hull faces (`out`), and its glow stands as far off
   as that slope needs (`clearOf`). A glow half behind the hull's own edge is right: its lamp is past the edge.
 
+Timed again in rounds taken in turn, card at full power: 89a8b301, this with all since, and this without the tent filter. A hull filling
+the view, ms: 1080p 1.8 to 2.6, now 2.3 to 3.0; 4K 6.9 to 10.1, now 8.0 to 10.8. The filter is about 0.5 at 4K at most and nothing to
+measure at 1080p. The rest came with the other ship work joined in PR 1397 or since; which part of it was not looked for.
+
 ## Owed
 
-- A clean timing on the PC against 89a8b301: the first was uneven (the card was held to low power).
+Nothing. Left as they are: tank fittings that look printed on, and a cockpit's panes whose rooms do not meet at the fold.
