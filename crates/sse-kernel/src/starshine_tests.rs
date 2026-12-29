@@ -74,6 +74,7 @@ fn a_typed_star_reaches_every_catalogued_world() {
         near(ground_k(r, &moon), by * ground_k(&before, &moon), 2e-3);
         let said = &r["evidence"][&earth]["planet.surface_temperature"];
         assert_eq!(said["scaled_by"], json!(["star"]), "{said}");
+        assert_eq!(said["was"], 288.0, "{said}");
     };
 
     set(&mut k, "authored", &sun, &[(LIGHT, (2.0 * l).into())]);

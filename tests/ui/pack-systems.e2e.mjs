@@ -6,7 +6,7 @@
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { desk, go, more } from "./nav.mjs";
+import { depth, desk, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
 
 const { screens } = cli();
@@ -54,6 +54,12 @@ try {
     throw new Error(`no Adrian: ${(await page.locator("body").innerText()).slice(0, 600)} (${e.message})`);
   });
   await shot(page, "tau-ceti");
+  // The catalogue's light for Tau Ceti is not what its size and heat give: its card says both, and which lights its worlds.
+  await page.locator('.area-chart .body[aria-label^="Tau Ceti,"] .hit, .area-chart .body[aria-label="Tau Ceti"] .hit').first().click();
+  await depth(page, "Science");
+  const beside = await page.locator('[data-beside="luminosity_sun"]').innerText({ timeout: 20000 });
+  assert.match(beside, /^Stated 0\.488 L☉; its size and heat give 0\.462 L☉\. Its worlds are lit by the stated figure\.$/);
+  await depth(page, "Curious");
   await adrian.locator(".hit").click();
   await go(page, "body");
   await page.waitForSelector("[data-body] [data-tier]:not([data-tier='']):not([data-facing]) canvas", { timeout: 40000 }).catch(async (e) => {

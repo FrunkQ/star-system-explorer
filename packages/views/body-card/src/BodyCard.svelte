@@ -227,10 +227,7 @@
   const shownOf = (f: SceneFact) => said(f)?.text ?? (curious ? curiousDisplay(f) : f.display);
 
   // The figure a fact stands beside, in the unit the card shows it in.
-  const besideWords = (f: SceneFact) => {
-    const full = (x: SceneFact) => [shownOf(x), said(x)?.unit].filter(Boolean).join(" ");
-    return f.beside!.says.replace("{now}", full(f)).replace("{other}", full({ ...f, value: f.beside!.value, source: "derived" }));
-  };
+  const besideWords = (f: SceneFact) => f.beside!.says.replace("{now}", shownOf(f)).replace("{other}", shownOf({ ...f, value: f.beside!.value, source: "derived" }));
 
   async function commit(f: SceneFact, text: string): Promise<string | null> {
     if (!subject) return null;
@@ -294,7 +291,7 @@
           known={tableKnows && f.field !== "name" ? lineEye : undefined}
           keepKnown={hasException(tableKnows, f.field)}
         />
-        {#if f.beside && !curious}<p class="why" role="note" data-beside={f.field}>{besideWords(f)}</p>{/if}
+        {#if f.beside}<p class="why" role="note" data-beside={f.field}>{besideWords(f)}</p>{/if}
         {#if why === f.field}
           {#if f.why}
             <Explain session={ctx.session} {depth} why={f.why} label={f.label} reads={shownOf(f)} onclose={() => (why = null)} onopenflow={ws.mode === "edit" && hasTool(L, "flows") && ctx.session.seat.authority === "gm" ? (node, change) => ws.openFlow(f.why!.flow, { node, ref: { flow: f.why!.flow, inputs: f.why!.inputs, ...(f.why!.world ? { world: f.why!.world } : {}) }, label: `${subject.label} · ${f.label.toLowerCase()}`, thing: subject.address, ...(change ? { block: ctx.session.flowDoc(f.why!.flow)?.doc.nodes.find((n) => n.id === node)?.atom } : {}) }) : undefined} />

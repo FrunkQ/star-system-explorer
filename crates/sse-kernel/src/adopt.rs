@@ -2095,8 +2095,8 @@ pub(crate) struct Worlds {
     /// How bright each star is, and what gave way to it.
     pub shines: Shines,
     /// Each world whose catalogued temperature answers to something changed
-    /// since: what changed.
-    pub scaled: BTreeMap<Address, Vec<&'static str>>,
+    /// since: the catalogue's figure, K, and what changed.
+    pub scaled: BTreeMap<Address, (f64, Vec<&'static str>)>,
 }
 
 /// The worlds that no longer hold the temperature their catalogue gives
@@ -2106,7 +2106,7 @@ fn scaled_since(
     facts: &Facts,
     catalogued: &Facts,
     bodies: &[sse_surface::Body],
-) -> BTreeMap<Address, Vec<&'static str>> {
+) -> BTreeMap<Address, (f64, Vec<&'static str>)> {
     const LAST_DIGITS: f64 = 1e-6;
     let num = |of: &Facts, a: &Address, k: &str| of.get(a)?.get(k).and_then(as_f64);
     bodies
@@ -2147,7 +2147,7 @@ fn scaled_since(
                     why.push(what);
                 }
             }
-            Some((b.address.clone(), why))
+            Some((b.address.clone(), (said, why)))
         })
         .collect()
 }
@@ -3492,8 +3492,10 @@ pub(crate) fn resolved_system(
     let mut evidence = evidence_of(ch, system, at_s);
     crate::world_chains::mark(&mut evidence, &sets);
     starshine::mark(&mut evidence, &shines);
-    for (a, why) in &scaled {
-        evidence[a.to_string()]["planet.surface_temperature"]["scaled_by"] = serde_json::json!(why);
+    for (a, (was, why)) in &scaled {
+        let said = &mut evidence[a.to_string()]["planet.surface_temperature"];
+        said["scaled_by"] = serde_json::json!(why);
+        said["was"] = (*was).into();
     }
     let facts_json: serde_json::Map<String, serde_json::Value> = facts
         .iter()

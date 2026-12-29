@@ -8744,7 +8744,8 @@ pub enum Response {
     /// as well stated as the other two that disagrees with them carries
     /// `size_and_heat_w`, what they give (W). A catalogued
     /// `planet.surface_temperature` that no longer holds carries `scaled_by`:
-    /// which of `star`, `orbit` and `albedo` changed since. `spec`: an `sse-time`
+    /// which of `star`, `orbit` and `albedo` changed since, with the
+    /// catalogue's figure as `was`. `spec`: an `sse-time`
     /// SystemSpec (absent without a star mass and age). `surfaces`: S0
     /// envelopes. `tiles`: S1 tiles; `refused`: tiles not given, with why.
     /// `clouds`: a formation run's leftovers (F5), each `{address, kind,
