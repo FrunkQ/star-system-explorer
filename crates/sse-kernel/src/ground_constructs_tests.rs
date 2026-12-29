@@ -67,8 +67,8 @@ fn a_landed_craft_says_where_it_stands_and_a_wreck_what_wrecked_it() {
 }
 
 #[test]
-fn what_stands_on_an_imported_moon_is_placed_at_its_planet() {
-    // An SSE3 save's moon has an address of its own that names no planet, and the flight figures hold planets only.
+fn what_stands_on_an_imported_moon_is_placed_there() {
+    // An SSE3 save's moon has an address of its own that names no planet.
     let mut k = kernel();
     let r = send(
         &mut k,
@@ -99,7 +99,7 @@ fn what_stands_on_an_imported_moon_is_placed_at_its_planet() {
         .find(|s| s["construct"] == c.as_str())
         .unwrap_or_else(|| panic!("it is listed as elsewhere: {r}"));
     assert_eq!(s["with"], moon.as_str());
-    assert_eq!(s["stood_in"], true, "drawn at the planet, and said so");
+    assert!(s["stood_in"].is_null(), "at the moon, not its planet: {s}");
     assert!(s["ground"].is_object() && s["r_m"].is_array(), "{s}");
 }
 

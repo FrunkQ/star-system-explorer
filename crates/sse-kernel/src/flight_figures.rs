@@ -276,7 +276,7 @@ pub(crate) fn figures(
     let home = log.at(log.pieces[0].from_s, &eph).with;
     let light_to = a.light_to.map(str::to_string).or(home.clone());
     if let (Some(to), Some(r)) = (&light_to, here.r_m) {
-        if let Some((p, _, _)) = eph.body(to, Instant::seconds(t)) {
+        if let Some((p, _, _)) = eph.place(to, Instant::seconds(t)) {
             let range = norm(sub(r, p));
             out["light"] = json!({
                 "to": to, "name": eph.name_of(to), "home": light_to == home,
@@ -468,7 +468,7 @@ pub(crate) fn figures(
     // Against the target: speed, range, and braking at full thrust.
     let target = destination(&log, e);
     if let (Some(to), Some(r), Some(v)) = (&target, here.r_m, here.v_m_s) {
-        if let Some((p, w, _)) = eph.body(to, Instant::seconds(t)) {
+        if let Some((p, w, _)) = eph.place(to, Instant::seconds(t)) {
             let dr: V3 = sub(r, p);
             let dv: V3 = sub(v, w);
             let (range, speed) = (norm(dr), norm(dv));
