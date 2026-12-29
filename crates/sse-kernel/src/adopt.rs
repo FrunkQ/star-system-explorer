@@ -1986,7 +1986,11 @@ fn starlight_w_m2(l_w: f64, a_m: f64) -> f64 {
 /// The facts as some events left them: only the events `keep` picks (those
 /// with catalogued evidence; formation's adoption), in fold order, the last
 /// value of each field kept.
-fn facts_left_by(ch: &Chronicle, system: &Address, keep: impl Fn(&Event) -> bool) -> Facts {
+pub(crate) fn facts_left_by(
+    ch: &Chronicle,
+    system: &Address,
+    keep: impl Fn(&Event) -> bool,
+) -> Facts {
     let mut sel: Vec<&Event> = ch.events().iter().filter(|e| keep(e)).collect();
     sel.sort_by_key(|e| e.order_key());
     let mut out: Facts = BTreeMap::new();
@@ -2230,33 +2234,26 @@ fn worlds_with(
         .as_ref()
         .map(|sp| star_dates(ch, system, sp, born_s(sp), at_s))
         .unwrap_or_default();
-    // What the catalogue said, its stars' light with it. Where the ageing
-    // model has written the star's light since, the model's own stands on
-    // both sides: only its change moves a world.
+    // What the catalogue said, its stars' light with it, against the star as
+    // it was stated.
     let mut catalogued = facts_left_by(ch, system, |e| e.body.evidence == Evidence::Catalogued);
     starshine::fill(&mut catalogued);
-    if let Some(sp) = spec
-        .as_ref()
-        .filter(|_| star_dates.contains_key("star.luminosity"))
-    {
-        if let Ok(star) = sp.star_address.parse::<Address>() {
-            catalogued.remove(&star);
-        }
-    }
-    let bodies = spec
+    let (bodies, scaled) = spec
         .as_ref()
         .map(|sp| {
-            bodies_from_facts(
-                &star_as_measured(&facts, sp, &star_dates),
+            let measured = star_as_measured(&facts, sp, &star_dates, &shines);
+            let bodies = bodies_from_facts(
+                &measured,
                 &catalogued,
                 &facts_left_by(ch, system, |e| e.body.publisher.pack == "sse.formation"),
                 &shines,
                 sp,
                 s,
-            )
+            );
+            let scaled = scaled_since(&measured, &catalogued, &bodies);
+            (bodies, scaled)
         })
         .unwrap_or_default();
-    let scaled = scaled_since(&facts, &catalogued, &bodies);
     let date_shift_gyr = match (&spec, at_s) {
         (Some(sp), a) if a != i64::MAX => {
             a.saturating_sub(present_of(sp)) as f64 / sse_core::sheet::YR_JULIAN / 1.0e9
@@ -2361,14 +2358,25 @@ pub(crate) fn season_date(at_s: i64, spec: Option<&SystemSpec>) -> Option<i64> {
 }
 
 /// A star's fact, with its part of the star's state on its life line.
-type LifeFact = (&'static str, fn(&sse_formation::StarState) -> f64);
+/// and the data sheet's row for the unit that part is in (none: SI already).
+type LifeFact = (
+    &'static str,
+    fn(&sse_formation::StarState) -> f64,
+    Option<&'static str>,
+);
 
 /// The star's facts that follow its life line.
-const LIFE_FACTS: [LifeFact; 3] = [
-    ("star.luminosity", |s| s.luminosity),
-    ("body.radius", |s| s.radius),
-    ("star.effective_temperature", |s| s.teff),
+pub(crate) const LIFE_FACTS: [LifeFact; 3] = [
+    ("star.luminosity", |s| s.luminosity, Some("L_sun")),
+    ("body.radius", |s| s.radius, Some("R_sun")),
+    ("star.effective_temperature", |s| s.teff, None),
 ];
+
+/// Whether the ageing model wrote this event: a kept look-ahead's steps, or
+/// its write-back.
+pub(crate) fn is_ageing(e: &Event) -> bool {
+    e.body.kind == TIME_AGED || e.body.kind == sse_chronicle::kinds::EVOLVE_TRANSITION
+}
 
 /// Which of the star's life facts the ageing model wrote (a kept look-ahead's
 /// steps, or its write-back) as of `at_s`, with the star's age at the date
@@ -2386,10 +2394,7 @@ fn star_dates(
     let Ok(star) = sp.star_address.parse::<Address>() else {
         return out;
     };
-    let ageing = |e: &Event| {
-        e.body.kind == TIME_AGED || e.body.kind == sse_chronicle::kinds::EVOLVE_TRANSITION
-    };
-    if !system.contains(&star) || !ch.events().iter().any(ageing) {
+    if !system.contains(&star) || !ch.events().iter().any(is_ageing) {
         return out;
     }
     let at = UniverseTime::seconds(at_s);
@@ -2400,11 +2405,11 @@ fn star_dates(
         .collect();
     sel.sort_by_key(|e| e.order_key());
     for e in sel {
-        for (k, _) in LIFE_FACTS {
+        for (k, ..) in LIFE_FACTS {
             if !e.body.payload.set[&star].contains_key(k) {
                 continue;
             }
-            if ageing(e) {
+            if is_ageing(e) {
                 let age_s = e.body.activated_at.s.saturating_sub(birth_s);
                 out.insert(k.to_string(), age_s as f64);
             } else {
@@ -2417,11 +2422,13 @@ fn star_dates(
 
 /// The facts with the star's values that the ageing model wrote taken back
 /// along its life line to the measured date, where the worlds' climates
-/// read them (they carry the star's light on from there themselves).
+/// read them (they carry the star's light on from there themselves): a stated
+/// star as it was stated.
 fn star_as_measured<'a>(
     facts: &'a Facts,
     sp: &SystemSpec,
     dates: &BTreeMap<String, f64>,
+    shines: &Shines,
 ) -> std::borrow::Cow<'a, Facts> {
     if dates.is_empty() {
         return std::borrow::Cow::Borrowed(facts);
@@ -2435,6 +2442,13 @@ fn star_as_measured<'a>(
         |k| dates.get(k).copied().map(line),
         line(measured_s),
     );
+    for (star, shine) in shines {
+        if let Some(row) = out.get_mut(star) {
+            for (k, v) in &shine.measured {
+                row.insert(k.to_string(), f(*v));
+            }
+        }
+    }
     std::borrow::Cow::Owned(out)
 }
 
@@ -2454,7 +2468,7 @@ fn carry_star(facts: &mut Facts, sp: &SystemSpec, from: impl Fn(&str) -> Option<
         return;
     };
     let now = life.state_at(&fits, to);
-    for (k, of) in LIFE_FACTS {
+    for (k, of, _) in LIFE_FACTS {
         let (Some(v), Some(then)) = (row.get(k).and_then(as_f64), from(k)) else {
             continue;
         };

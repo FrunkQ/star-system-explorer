@@ -7,6 +7,10 @@
 //! and heat equally weak the size gives way, so a star keeps its colour. When
 //! all three are equally well stated nothing is changed: the luminosity
 //! lights the worlds, size and heat draw the star, and the answer says so.
+//!
+//! The ageing model works a star out from its mass alone, so what it wrote is
+//! how the star changes, not how bright this one is: a stated star keeps what
+//! was stated, carried by that change.
 
 use std::collections::BTreeMap;
 
@@ -15,7 +19,7 @@ use sse_core::body::Facts;
 use sse_core::cbor::Value;
 use sse_core::Address;
 
-use crate::adopt::{as_f64, f};
+use crate::adopt::{as_f64, f, facts_left_by, is_ageing, LIFE_FACTS};
 use crate::world_chains::Sets;
 
 const LIGHT: &str = "star.luminosity";
@@ -47,6 +51,9 @@ pub(crate) struct Shine {
     size_and_heat_w: Option<f64>,
     /// Its light is stated (catalogued or typed), not its life line's own.
     pub stated: bool,
+    /// Where the ageing model wrote a stated star's facts: what each was as
+    /// stated, on the date its system was measured.
+    pub measured: BTreeMap<&'static str, f64>,
 }
 
 /// Each star of a system, by address.
@@ -95,7 +102,9 @@ pub(crate) fn settle(
         .filter(|(_, r)| sse_core::body::is_star(r))
         .map(|(a, _)| a.clone())
         .collect();
-    let mut ranks = ranks_of(ch, system, at_s, &stars);
+    let events = events_of(ch, system, UniverseTime::seconds(at_s));
+    let mut ranks = ranks_of(&events, &stars);
+    let mut kept = as_stated(facts, ch, system, &events, &stars, sets);
     for (a, row) in sets {
         for k in row.keys() {
             if let Some(r) = ranks.get_mut(a) {
@@ -107,7 +116,16 @@ pub(crate) fn settle(
         .into_iter()
         .map(|a| {
             let row = facts.get_mut(&a).expect("listed from these facts");
-            let shine = settle_one(row, &ranks[&a]);
+            let mut shine = settle_one(row, &ranks[&a]);
+            if let Some(k) = kept.remove(&a) {
+                if k.size_and_heat_w.is_some() && shine.gave_way.is_none() {
+                    shine.size_and_heat_w = value(row, SIZE)
+                        .zip(value(row, HEAT))
+                        .and_then(|(r, t)| luminosity_w(r, t));
+                }
+                shine.stated = true;
+                shine.measured = k.measured;
+            }
             (a, shine)
         })
         .collect()
@@ -121,16 +139,164 @@ pub(crate) fn fill(facts: &mut Facts) {
     }
 }
 
-/// Who set each star's light, size and heat last, as of a date.
-fn ranks_of(
+/// A star stated brighter, wider or hotter than one of its mass and age.
+struct Own {
+    /// What was settled of it on the date its system was measured.
+    shine: Shine,
+    /// Of [`LIFE_FACTS`], in order: the value stated, and that over its own
+    /// life line's at that date.
+    said: Vec<(&'static str, f64, f64)>,
+    /// It had died by then: what was stated is of its remnant.
+    dead: bool,
+}
+
+/// How each stated star stands to its own life line, by what is on record of
+/// it as of `events` (in order), leaving out what the ageing model wrote.
+fn own_of(
     ch: &Chronicle,
     system: &Address,
-    at_s: i64,
+    events: &[&Event],
     stars: &[Address],
-) -> BTreeMap<Address, BTreeMap<String, Rank>> {
-    let mut out: BTreeMap<Address, BTreeMap<String, Rank>> =
-        stars.iter().map(|a| (a.clone(), BTreeMap::new())).collect();
-    let at = UniverseTime::seconds(at_s);
+) -> BTreeMap<Address, Own> {
+    let mut out = BTreeMap::new();
+    let Some(last) = events.iter().map(|e| e.body.activated_at).max() else {
+        return out;
+    };
+    let mut before = facts_left_by(ch, system, |e| !is_ageing(e) && e.body.activated_at <= last);
+    let unaged: Vec<&Event> = events.iter().copied().filter(|e| !is_ageing(e)).collect();
+    let ranks = ranks_of(&unaged, stars);
+    for star in stars {
+        let mut up = Some(star.clone());
+        let age_s = std::iter::from_fn(|| {
+            let a = up.take()?;
+            up = a.parent();
+            Some(a)
+        })
+        .find_map(|a| value(before.get(&a)?, "system.age"));
+        let Some(row) = before.get_mut(star) else {
+            continue;
+        };
+        let shine = settle_one(row, &ranks[star]);
+        if !shine.stated {
+            continue;
+        }
+        let mass = value(row, "star.initial_mass").or_else(|| value(row, "body.mass"));
+        let (Some(age_s), Some(mass), Some(m_sun)) =
+            (age_s, mass, sse_physics::constant_or_base("M_sun"))
+        else {
+            continue;
+        };
+        let z = value(row, "star.metallicity_z").unwrap_or(crate::adopt::DEFAULT_Z);
+        let fits = sse_formation::hurley::Fits::new(z);
+        let Ok(line) = sse_formation::lifeline::LifeLine::new(&fits, mass / m_sun) else {
+            continue;
+        };
+        let then = line.state_at(&fits, age_s / crate::clock::MYR_S);
+        let said = LIFE_FACTS
+            .iter()
+            .filter_map(|(k, of, unit)| {
+                let unit = unit.map_or(Some(1.0), sse_physics::constant_or_base)?;
+                let (said, own) = (value(row, k)?, of(&then) * unit);
+                (own > 0.0).then_some((*k, said, said / own))
+            })
+            .collect();
+        out.insert(
+            star.clone(),
+            Own {
+                shine,
+                said,
+                dead: then.phase.is_remnant(),
+            },
+        );
+    }
+    out
+}
+
+/// Whether a star has died: what is left of it is as wide and as hot as its
+/// mass and time make it, whatever was stated of the star.
+fn dead(phase: &str) -> bool {
+    sse_formation::spectral::phase_of(phase).is_some_and(|p| p.is_remnant())
+}
+
+/// Put back what was stated of each star the ageing model has written since
+/// (`events` in order): the model's value times the star's own share. Gives
+/// what was settled of each such star on the date it was measured.
+fn as_stated(
+    facts: &mut Facts,
+    ch: &Chronicle,
+    system: &Address,
+    events: &[&Event],
+    stars: &[Address],
+    sets: &Sets,
+) -> Shines {
+    let mut out = Shines::new();
+    if !events.iter().any(|e| is_ageing(e)) {
+        return out;
+    }
+    for (star, own) in own_of(ch, system, events, stars) {
+        let Some(now) = facts.get_mut(&star) else {
+            continue;
+        };
+        let over = matches!(now.get("star.phase"), Some(Value::Text(p)) if dead(p) && !own.dead);
+        let mut shine = own.shine;
+        for (k, said, share) in own.said {
+            let aged = events
+                .iter()
+                .rfind(|e| {
+                    let row = e.body.payload.set.get(&star);
+                    row.is_some_and(|r| r.contains_key(k))
+                })
+                .is_some_and(|e| is_ageing(e));
+            if !aged || sets.get(&star).is_some_and(|r| r.contains_key(k)) {
+                continue;
+            }
+            if let Some(v) = value(now, k) {
+                if !over {
+                    now.insert(k.to_string(), f(v * share));
+                }
+                shine.measured.insert(k, said);
+            }
+        }
+        out.insert(star, shine);
+    }
+    out
+}
+
+/// The ages of a look-ahead as its star is stated, for whoever is shown
+/// them: the same star a kept one reads as.
+pub(crate) fn of_ages(
+    ages: &mut [sse_time::epoch::Snapshot],
+    ch: &Chronicle,
+    system: &Address,
+    star: &str,
+    time: &sse_time::epoch::TimeSettings,
+) {
+    let Ok(star) = star.parse::<Address>() else {
+        return;
+    };
+    let events = events_of(ch, system, UniverseTime::seconds(i64::MAX));
+    let mut own = own_of(ch, system, &events, std::slice::from_ref(&star));
+    let Some(own) = own.remove(&star) else {
+        return;
+    };
+    for s in ages.iter_mut().map(|a| &mut a.star) {
+        if dead(&s.phase) && !own.dead {
+            continue;
+        }
+        for (k, _, share) in &own.said {
+            match *k {
+                LIGHT => s.luminosity *= share,
+                SIZE => s.radius_rsun *= share,
+                _ => s.teff *= share,
+            }
+        }
+        s.colour = sse_time::star::colour_name(&time.colours, s.teff);
+        s.rgb = sse_time::star::blackbody_rgb(s.teff);
+    }
+}
+
+/// The events up to a date that set anything of a system, in order.
+fn events_of<'c>(ch: &'c Chronicle, system: &Address, at: UniverseTime) -> Vec<&'c Event> {
     let mut events: Vec<&Event> = ch
         .events()
         .iter()
@@ -139,6 +305,22 @@ fn ranks_of(
         })
         .collect();
     events.sort_by_key(|e| e.order_key());
+    events
+}
+
+/// A row's value of a fact, where it is a number above nothing.
+fn value(row: &BTreeMap<String, Value>, k: &str) -> Option<f64> {
+    row.get(k)
+        .and_then(as_f64)
+        .filter(|x| x.is_finite() && *x > 0.0)
+}
+
+/// How well each star's facts are sourced.
+type Ranks = BTreeMap<Address, BTreeMap<String, Rank>>;
+
+/// Who set each star's light, size and heat last, of `events` in order.
+fn ranks_of(events: &[&Event], stars: &[Address]) -> Ranks {
+    let mut out: Ranks = stars.iter().map(|a| (a.clone(), BTreeMap::new())).collect();
     for e in events {
         let rank = match e.body.evidence {
             Evidence::Derived if e.body.publisher.pack != "sse.formation" => Rank::WorkedOut,
@@ -159,11 +341,7 @@ fn ranks_of(
 }
 
 fn settle_one(row: &mut BTreeMap<String, Value>, ranks: &BTreeMap<String, Rank>) -> Shine {
-    let num = |k: &str| {
-        row.get(k)
-            .and_then(as_f64)
-            .filter(|x| x.is_finite() && *x > 0.0)
-    };
+    let num = |k: &str| value(row, k);
     let rank = |k: &str| ranks.get(k).copied().unwrap_or(Rank::WorkedOut);
     // A star stated dark, or a remnant with no surface, has nothing to settle.
     if [LIGHT, SIZE, HEAT]

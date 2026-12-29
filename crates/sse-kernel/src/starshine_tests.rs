@@ -224,3 +224,78 @@ fn named_star(r: &J) -> String {
     let mut stars = facts.iter().filter(|(_, f)| f["body.kind"] == "star");
     stars.next().expect("a star").0.clone()
 }
+
+/// Keeping a look-ahead writes how the star changes, not another star: at any
+/// date the Sun and its worlds read as they did before it was kept, whether
+/// its light is the catalogue's, was typed before, or is typed after.
+#[test]
+fn a_kept_look_ahead_keeps_a_stated_star() {
+    let time = std::fs::read_to_string(crate::sol_tests::root().join("packs/base-time/pack.json"));
+    let time: J = serde_json::from_str(&time.unwrap()).unwrap();
+    let mut doubled = None;
+    for typed in [2.0, 1.0] {
+        let mut k = crate::sol_tests::open_sol_with(std::slice::from_ref(&time), &[]);
+        let first = read(&mut k, SOL);
+        let (sun, earth) = (named(&first, "Sun"), named(&first, "Earth"));
+        let l = 2.0 * num(&first, &sun, LIGHT);
+        let type_it = |k: &mut Kernel| set(k, "authored", &sun, &[(LIGHT, l.into())]);
+        if typed != 1.0 {
+            type_it(&mut k);
+        }
+        let spec = first["spec"].clone();
+        let (age, birth) = (
+            spec["age_myr"].as_f64().unwrap(),
+            whole(&spec["birth_s"]) as f64,
+        );
+        let myr_s = crate::clock::MYR_S;
+        let dates = [1.0, 900.0, 2500.0].map(|d| (birth + (age + d) * myr_s) as i64);
+        let looks = |k: &mut Kernel| {
+            dates.map(|at| {
+                let r = send(
+                    k,
+                    json!({"op": "resolved_system", "system": SOL, "at_s": at}),
+                );
+                assert_eq!(r["type"], "system_resolved", "{r}");
+                let star = [LIGHT, SIZE, HEAT].map(|f| num(&r, &sun, f));
+                (star, num(&r, &earth, "planet.surface_temperature"))
+            })
+        };
+        let before = looks(&mut k);
+        let same = |now: [([f64; 3], f64); 3], before: &[([f64; 3], f64); 3]| {
+            for ((s, t), (s0, t0)) in now.iter().zip(before) {
+                for (a, b) in s.iter().zip(s0) {
+                    near(*a, *b, 5e-3);
+                }
+                near(*t, *t0, 1e-3);
+            }
+        };
+        let la = send(
+            &mut k,
+            json!({"op": "look_ahead", "system": spec, "target_myr": age + 3000.0}),
+        );
+        assert_eq!(la["type"], "looked_ahead", "{la}");
+        // What it shows is the star that is kept.
+        let shown = &la["snapshots"][0]["star"]["luminosity"];
+        near(
+            shown.as_f64().unwrap() * sse_core::sheet::L_SUN,
+            before[0].0[0],
+            1e-3,
+        );
+        let c = send(
+            &mut k,
+            json!({"op": "commit_look_ahead", "branch": la["branch"], "write_back": true}),
+        );
+        assert_eq!(c["type"], "committed", "{c}");
+        same(looks(&mut k), &before);
+        let doubled = doubled.get_or_insert(before);
+        if typed == 1.0 {
+            type_it(&mut k);
+            same(looks(&mut k), doubled);
+        }
+    }
+}
+
+fn whole(v: &J) -> i64 {
+    v.as_i64()
+        .unwrap_or_else(|| v.as_str().unwrap().parse().unwrap())
+}
