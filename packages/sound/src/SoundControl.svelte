@@ -218,7 +218,7 @@
     display: grid;
     gap: 8px;
     padding: 12px 14px;
-    background: var(--sse-paper, var(--sse-ground, Canvas));
+    background: var(--sse-ground, Canvas);
     color: var(--sse-ink, CanvasText);
     border: var(--sse-line, 1px) solid var(--sse-ink, CanvasText);
     box-shadow: 4px 4px 0 var(--sse-ink, CanvasText);
