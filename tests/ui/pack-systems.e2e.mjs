@@ -33,6 +33,23 @@ try {
   const middle = (b) => ({ x: b.x + b.width / 2 - b.height / 4, y: b.y + b.height / 4, width: b.height / 2, height: b.height / 2 });
   await startAt(page, server.base, "sol");
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
+  // A star whose light, size and heat are all typed and don't fit each other: its card says both, and which lights its worlds.
+  await page.locator('.area-chart .body[aria-label^="Sun"] .hit').first().click();
+  await desk(page, "Edit");
+  await depth(page, "Science");
+  for (const [field, typed] of [["Luminosity", "2"], ["Radius", "1"], ["Surface", "5772"]]) {
+    const row = page.locator(".field").filter({ hasText: new RegExp(`^${field}`, "i") }).first();
+    const input = row.locator("input");
+    await input.fill(typed);
+    await input.press("Enter");
+    // Its label says it was set once the card shows the star as it now is.
+    await row.filter({ hasText: /·\s*set/i }).waitFor({ timeout: 30000 });
+  }
+  const beside = await page.locator('[data-beside="luminosity_sun"]').innerText({ timeout: 20000 });
+  assert.match(beside, /^Stated 2 L☉; its size and heat give 1(\.00?)? L☉\. Its worlds are lit by the stated figure\.$/);
+  await shot(page, "typed-apart");
+  await depth(page, "Curious");
+  await desk(page, "Explore");
   await more(page, "Campaign…");
   const od = page.getByRole("dialog", { name: "Campaign" });
   await od.getByLabel("File", { exact: true }).setInputFiles(file);
