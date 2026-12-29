@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { placeBuild, type BuildRecipe } from "../src/ship-build.ts";
-import { beatAt, lightsSetting, runningLights, shownFrom, SIMPLE_LIGHTS, type ShipLamp } from "../src/running-lights.ts";
+import { beatAt, lightingOrder, lightsSetting, runningLights, shownFrom, SIMPLE_LIGHTS, type ShipLamp } from "../src/running-lights.ts";
 import { lampRgb } from "../src/lights.ts";
 import { flashAt } from "../src/ground-built.ts";
 import { packDesigns } from "../src/assembly.ts";
@@ -49,26 +49,56 @@ test("every ship of the fan pack has its lights without being asked: red to port
   }
 });
 
-test("a long ship has more of every colour, and no side is all one colour", () => {
-  const sets = (id: string) => [red, green, orange, (x: ShipLamp) => white(x) && flashes(x)].map((is) => lightsOf(id).filter(is).length);
-  assert.deepEqual(sets("dunlin"), [1, 1, 1, 1]);
-  assert.deepEqual(sets("metamorphosis"), [2, 2, 2, 2]);
-  assert.deepEqual(sets("northstar-paragon"), [3, 3, 3, 3]);
-  // Between two sets stands a white one on each side.
-  assert.equal(lightsOf("northstar-paragon").filter((x) => white(x) && steady(x) && !x.arc).length, 4);
+const kinds = { red, green, white: (l: ShipLamp) => white(l) && steady(l) && !l.arc, above: (l: ShipLamp) => white(l) && flashes(l), below: orange };
+const counts = (id: string, k?: number) => Object.values(kinds).map((is) => lightsOf(id, k).filter(is).length);
+
+test("a longer ship has more of every kind, and several sets however low the slider", () => {
+  const [short, long, longest] = ["dunlin", "metamorphosis", "northstar-paragon"].map((id) => counts(id));
+  for (let i = 0; i < short!.length; i++) assert.ok(short![i]! < long![i]! && long![i]! <= longest![i]!, `${short} / ${long} / ${longest}`);
+  assert.ok(counts("dunlin", 0.05).slice(0, 2).every((n) => n === 1));
+  assert.ok(counts("metamorphosis", 0.05).every((n) => n >= 2));
 });
 
-test("the slider sets them closer, and only full on makes whole rows", () => {
+test("the slider lights more of each row and never moves a lamp: none at the bottom, no jump at the top", () => {
   assert.equal(lightsOf("metamorphosis", 0).length, 0);
-  const counts = [SIMPLE_LIGHTS, 0.3, 0.6, 0.95, 1].map((k) => lightsOf("metamorphosis", k).length);
-  for (let i = 1; i < counts.length; i++) assert.ok(counts[i]! > counts[i - 1]!, counts.join(" "));
-  assert.ok(counts[3]! < 60 && counts[4]! > 100 && counts[4]! < 200, counts.join(" "));
-  const all = lightsOf("metamorphosis", 1);
-  assert.ok(all.filter(white).length > 2 * all.filter((x) => red(x) || green(x)).length, "mostly white");
+  const at = (k: number) => new Set(lightsOf("metamorphosis", k).map((l) => JSON.stringify([l.at, l.colour_nm, l.flash_s])));
+  const steps = Array.from({ length: 20 }, (_, i) => at((i + 1) / 20));
+  steps.slice(1).forEach((now, i) => {
+    for (const l of steps[i]!) assert.ok(now.has(l));
+    assert.ok(now.size - steps[i]!.size <= 0.12 * steps[19]!.size, `${steps[i]!.size} to ${now.size}`);
+  });
+  assert.ok(steps[9]!.size < 0.4 * steps[19]!.size);
+});
+
+test("each row is one colour, regular when full and irregular when sparse, the same at every drawing", () => {
+  const gaps = (k: number) => {
+    const x = lightsOf("metamorphosis", k).filter(red).map((l) => l.at[0]).sort((a, b) => a - b);
+    return x.slice(1).map((v, i) => v - x[i]!);
+  };
+  const uneven = (g: number[]) => Math.max(...g) / Math.min(...g);
+  assert.ok(uneven(gaps(1)) < 1.05, "full on: one gap throughout");
+  assert.ok(uneven(gaps(0.5)) > 1.4, "at the middle: no two gaps need match");
+  assert.deepEqual(gaps(0.5), gaps(0.5));
+  // One clock angle to a colour, on each side.
+  for (const l of lightsOf("dunlin", 1)) if (red(l) || green(l)) assert.ok(l.at[2] > 0 && Math.sign(l.at[1]) === (red(l) ? 1 : -1));
+});
+
+test("the order a row is lit in takes in every place once, and spreads from the first", () => {
+  const order = lightingOrder(20, 7, 1);
+  assert.deepEqual([...order].sort((a, b) => a - b), Array.from({ length: 20 }, (_, i) => i));
+  assert.equal(order[0], 7);
+  const few = order.slice(0, 5).sort((a, b) => a - b);
+  assert.ok(few.slice(1).every((v, i) => v - few[i]! > 1), "none side by side while the row is sparse");
+  assert.deepEqual(lightingOrder(0, 0, 1), []);
+});
+
+test("a ship that says nothing stands at the middle of the slider", () => {
+  const { build } = DESIGNS.find((d) => d.id.endsWith(".dunlin"))!;
+  assert.equal(lightsSetting(build, placeBuild(build, PALETTE).placed), 0.5);
 });
 
 test("a side light is seen from its own side and ahead, the stern light from behind, a beacon from anywhere", () => {
-  const l = lightsOf("dunlin");
+  const l = lightsOf("dunlin", 0.05);
   const seen = (x: number, y: number) => l.filter((p) => shownFrom(p, [x, y]) > 0.6 && p.arc).map((p) => (red(p) ? "red" : green(p) ? "green" : "white"));
   assert.deepEqual(seen(0, 1), ["red"]);
   assert.deepEqual(seen(0, -1), ["green"]);

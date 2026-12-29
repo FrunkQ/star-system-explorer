@@ -1,13 +1,14 @@
 // A ship's running lights, put where its own shape says, by the rules aircraft fly by (Alex, 29 Dec 2026: "use plane
-// standards they look like xmas trees with so much red and green. top white? bottom orange beacon??", "long vehicles will
-// get more", "have more of all - not full rows unless lighta=max"). A set is red to port and green to starboard, each seen
-// only from its own side, a white beacon flashing above and an orange one below. A ship has one white light aft, and a set
-// for each stretch of its length with a steady white light between two sets, so no side is ever a row of one colour.
-// Nothing is placed by hand: turned up, the slider sets them closer; full on, it adds whole rows of small markers. Each
-// sits on the hull where a line from outside first meets it.
+// standards", "top white? bottom orange beacon??", "rows of the same colour are RIGHT - long boats have multiple sets. the
+// number of lights slider will have full regular rows of each light - quite dense at HIGH, but sparser and more irregular as
+// the slider drops - have it defaul to mid point"). Each kind has a row of its own, all of one colour: red along the port
+// side and green along the starboard, each seen only from its own side, a white one low on both, white beacons flashing on
+// top and orange ones beneath. One white light is right aft. Nothing is placed by hand: each sits on the hull where a line
+// from outside first meets it.
 // Colours, arcs, light and flashes: US 14 CFR 25.1385 to 25.1401 (position and anticollision lights), but for the orange,
 // which is Alex's: those rules have beacons red or white.
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
+import { keyedShare } from "../../ui-contract/src/index.ts";
 import { partShapes } from "./builder-shapes.ts";
 import type { LightNumbers } from "./lights.ts";
 import { isEnvelope, type BuildRecipe, type PlacedPart } from "./ship-build.ts";
@@ -27,8 +28,8 @@ export interface ShipLamp extends LightNumbers {
   arc?: { mid_deg: number; half_deg: number };
 }
 
-/** The slider's place for the plain set, and where a ship that says nothing stands. */
-export const SIMPLE_LIGHTS = 0.1;
+/** Where the slider stands on a ship that says nothing. */
+export const SIMPLE_LIGHTS = 0.5;
 
 // How each burns (fudge register, MS3-running-lights): the least light the rules ask for, sent out evenly. 40 candelas for
 // the red and the green, 20 for the white aft and 400 for a beacon are 500, 250 and 5,000 lumens all round.
@@ -45,29 +46,47 @@ const BEAT = { ...ROUND, flux_lm: 5000, flash_s: 1.4 };
 const ABOVE = { ...BEAT, lit: 0.12 };
 const BELOW = { ...BEAT, colour_nm: ORANGE_NM, lit: 0.25 };
 const ALONG: LightNumbers = { ...ROUND, flux_lm: 250 };
-const MARKER: LightNumbers = { ...ROUND, flux_lm: 60, colour_k: 4500 };
-const TIP: LightNumbers = { ...ROUND, flux_lm: 150, colour_k: 4500 };
+const TIP: LightNumbers = { ...ROUND, flux_lm: 150 };
 
-/** From this long a ship has a second set, and another for about each so many metres; the slider sets them up to so many times closer. */
-const LONG_M = 50;
-const SET_M = 80;
-const SETS = 8;
-const CLOSER = 3;
-/** Turned right up: a marker about this often along the ship, m, and no more stations than this. */
-const MARKER_M = 1.5;
-const STATIONS = 24;
-/** The clock angle of the side lights: a little above the middle, clear of the windows and the name. */
-const SIDE = 72;
-/** The clock angles the marker rows run along, full on: clear of the windows and the name. */
-const ROWS = [60, 300, 120, 240, 0, 180];
+/** A full row has a light about every so many metres, but no fewer or more than this; its beacons stand so many times farther apart. */
+const EVERY_M = 2.5;
+const FULL = [4, 36] as const;
+const BEACONS = 4;
+/** However low the slider, a ship keeps a set for about each so many metres of it. */
+const SET_M = 45;
+/** The clock angles of the rows, port first: the coloured ones a little above the middle, clear of the windows and the name. */
+const SIDES = [72, 288] as const;
+const LOW = [118, 242] as const;
+const MIDDLE = [0, 180] as const;
 
 /** What a light may be fixed to: the ship's body, not its panels, engines, feet, frames or its other lights. */
 const BODY = new Set(["stage", "tank", "habitat", "node", "power", "bay", "deck", "pod", "shell", "store", "sensor"]);
 const isPanel = (q: PlacedPart) => q.part.kind === "radiator" || q.part.kind === "solar" || q.part.kind === "wing";
 
-/** How far up the slider a build stands: its own setting, or the plain set for a craft with engines. */
+/** How far up the slider a build stands: its own setting, or the middle for a craft with engines. */
 export const lightsSetting = (recipe: Pick<BuildRecipe, "running_lights">, placed: readonly PlacedPart[]): number =>
   Math.max(0, Math.min(1, recipe.running_lights ?? (placed.some((q) => q.part.kind === "engine") ? SIMPLE_LIGHTS : 0)));
+
+/**
+ * The order a row's places are lit in as the slider rises, from the one it starts with: each next is far from those already
+ * lit, but not evenly so, by a throw of its own that is always the same. So a sparse row is irregular and never bunched, a
+ * light once lit stays, and full on every place is.
+ */
+export function lightingOrder(places: number, first: number, row: number): number[] {
+  const out = places > 0 ? [first] : [];
+  const left = new Set(Array.from({ length: places }, (_, i) => i).filter((i) => i !== first));
+  while (left.size) {
+    let best = { i: -1, worth: -1 };
+    for (const i of left) {
+      const clear = Math.min(...out.map((j) => Math.abs(i - j)));
+      const worth = Math.min(clear, places / (2 * out.length + 2)) * (0.2 + 0.8 * keyedShare(`lights/${row}/${places}/${i}`));
+      if (worth > best.worth) best = { i, worth };
+    }
+    out.push(best.i);
+    left.delete(best.i);
+  }
+  return out;
+}
 
 /** The lights of a build at a setting, 0 (none) to 1 (as many as fit). */
 export function runningLights(placed: readonly PlacedPart[], setting: number): ShipLamp[] {
@@ -80,7 +99,6 @@ export function runningLights(placed: readonly PlacedPart[], setting: number): S
     if (q.built.unlit) continue;
     const panel = isPanel(q);
     if (!panel && (!BODY.has(q.part.kind) || (q.part.kind === "shell" && q.part.shape.hint === "panel"))) continue;
-    if (panel && setting <= SIMPLE_LIGHTS) continue;
     const pieces = partShapes(q, 12);
     if (panel) {
       // Its tip: the corner furthest from the ship's line.
@@ -128,59 +146,37 @@ export function runningLights(placed: readonly PlacedPart[], setting: number): S
   const put = (hit: ReturnType<typeof meet>, lamp: Omit<ShipLamp, "key" | "at" | "out">) => {
     if (hit) out.push({ ...hit, ...lamp });
   };
-  const LOOKS = 8;
-  const more = Math.max(0, setting - SIMPLE_LIGHTS) / (1 - SIMPLE_LIGHTS);
   // Only a craft that goes somewhere has a left, a right and a stern: a station has beacons and white lights alone.
   const flies = placed.some((q) => q.part.kind === "engine" && !q.built.unlit);
+  const full = Math.round(Math.max(FULL[0], Math.min(FULL[1], long / EVERY_M)));
   // The white one as far aft as there is hull to fix it to.
-  if (flies)
-    for (let i = 0; i < 4 * LOOKS; i++) {
-      const hit = beside(lo.x + ((i + 0.5) / (4 * LOOKS)) * long, 0);
-      if (!hit) continue;
-      put(hit, STERN);
-      break;
-    }
-  const usual = long < LONG_M ? 1 : Math.max(2, Math.min(SETS, Math.round(long / SET_M)));
-  const sets = Math.round(usual * (1 + (CLOSER - 1) * more));
+  for (let i = 0; flies && i < full; i++) {
+    const hit = beside(lo.x + ((i + 0.5) / full) * long, 0);
+    if (!hit) continue;
+    put(hit, STERN);
+    break;
+  }
   const held = placed.find(isEnvelope);
   // On an envelope the name is across the middle, back and front: no beacon sits on it.
   const named = (x: number) => !!held && Math.abs(x - (held.x0 + held.part.shape.length_m / 2)) < 0.4 * held.part.shape.radius_m;
-  /** Hull on both sides at once, in the middle half of a stretch: where it is widest, or nearest the middle. */
-  const both = (mid: number, clocks: readonly [number, number], widest: boolean) => {
-    let best: { hits: [ReturnType<typeof meet>, ReturnType<typeof meet>]; worth: number } | null = null;
-    for (let i = 0; i <= LOOKS; i++) {
-      const off = i / LOOKS - 0.5;
-      const x = lo.x + ((mid + off / 2) / sets) * long;
-      if (!widest && named(x)) continue;
-      const [a, b] = [beside(x, clocks[0]), beside(x, clocks[1])];
-      if (!a || !b) continue;
-      const worth = widest ? Math.round((a.at[1] - b.at[1]) * 20) - Math.abs(off) : -Math.abs(off);
-      if (!best || worth > best.worth) best = { hits: [a, b], worth };
+  /** Two rows facing each other, lit alike, wherever there is hull for both; the first where it is widest, or nearest the middle. */
+  const rows = (row: number, places: number, clocks: readonly [number, number], [a, b]: readonly [Omit<ShipLamp, "key" | "at" | "out">, Omit<ShipLamp, "key" | "at" | "out">], widest: boolean) => {
+    const at: { a: ReturnType<typeof meet>; b: ReturnType<typeof meet>; worth: number }[] = [];
+    for (let i = 0; i < places; i++) {
+      const x = lo.x + ((i + 0.5) / places) * long;
+      if (clocks === MIDDLE && named(x)) continue;
+      const [p, q] = [beside(x, clocks[0]), beside(x, clocks[1])];
+      if (p && q) at.push({ a: p, b: q, worth: (widest ? Math.round((p.at[1] - q.at[1]) * 10) : 0) - Math.abs((i + 0.5) / places - 0.5) });
     }
-    return best?.hits ?? [null, null];
+    const first = at.reduce((best, x, i) => (x.worth > at[best]!.worth ? i : best), 0);
+    const least = Math.min(at.length, Math.max(1, Math.round(long / SET_M)));
+    const lit = Math.round(least + (at.length - least) * setting ** 2);
+    for (const i of lightingOrder(at.length, first, row).slice(0, lit).sort((x, y) => x - y)) put(at[i]!.a, a), put(at[i]!.b, b);
   };
-  const sides = [SIDE, 360 - SIDE] as const;
-  for (let s = 0; s < sets; s++) {
-    if (flies) {
-      const [port, starboard] = both(s + 0.5, sides, true);
-      put(port, PORT);
-      put(starboard, STARBOARD);
-    }
-    const [above, below] = both(s + 0.5, [0, 180], false);
-    put(above, ABOVE);
-    put(below, BELOW);
-    if (s || !flies) for (const hit of both(s, sides, false)) put(hit, ALONG);
-  }
-  if (more > 0) out.push(...tips);
-  if (setting >= 1) {
-    const stations = Math.max(2, Math.round(Math.max(3, Math.min(STATIONS, long / MARKER_M))));
-    for (let i = 0; i < stations; i++)
-      for (const c of ROWS) {
-        // Every third in the colour of its side: a row is mostly white, as is the whole ship.
-        const nm = i % 3 !== 1 ? null : c === 180 ? ORANGE_NM : !flies || c === 0 ? null : c < 180 ? RED_NM : GREEN_NM;
-        put(beside(lo.x + ((i + 0.5) / stations) * long, c), nm ? { ...ROUND, flux_lm: MARKER.flux_lm, colour_nm: nm } : MARKER);
-      }
-  }
+  if (flies) rows(1, full, SIDES, [PORT, STARBOARD], true);
+  rows(2, full, LOW, [ALONG, ALONG], false);
+  rows(3, Math.max(1, Math.round(full / BEACONS)), MIDDLE, [ABOVE, BELOW], false);
+  out.push(...tips.slice(0, Math.round(tips.length * setting ** 2)));
   for (const m of body) m.geometry.dispose();
   paint.dispose();
   return out;

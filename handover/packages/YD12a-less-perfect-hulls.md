@@ -78,13 +78,18 @@ measure at 1080p. The rest came with the other ship work joined in PR 1397 or si
 
 ## Running lights by plane standards (29 Dec)
 
-Alex: "use plane standards they look like xmas trees with so much red and green. top white? bottom orange beacon??", "long vehicles
-will get more", "have more of all - not full rows unless lighta=max". `running-lights.ts` now has sets: red to port and green to
-starboard, each seen only in its own 110 degrees (`arc`, `shownFrom`), a white beacon above, an orange one below, one white light
-aft. Under 50 m a ship has one set, then one for each 80 m or so, with a steady white light between two. The slider sets them up to
-three times closer; at its very end it adds whole rows, two in three of them white. Stations have no port or starboard: beacons and
-white only. Rules read through a search of the published text (14 CFR 25.1385, 1387, 1391, 1401), the site itself being out of reach.
-Left: seen from the ground, a side light shows all round (`Surface.svelte` and `gpu-surface.ts` were held by another change).
+Alex: "use plane standards they look like xmas trees with so much red and green. top white? bottom orange beacon??", then, on a first
+picture, "rows of the same colour are RIGHT - long boats have multiple sets. the number of lights slider will have full regular rows
+of each light - quite dense at HIGH, but sparser and more irregular as the slider drops - have it defaul to mid point", "as real life".
+`running-lights.ts` has a row for each kind, one colour to a row: red to port and green to starboard, each seen only in its own 110
+degrees (`arc`, `shownFrom`), white low on both sides, white beacons on top, orange beneath, and one white light aft. A full row is
+regular, a light about every 2.5 m (at most 36). The slider lights its places in a fixed order (`lightingOrder`), so a lamp never moves
+as it drops, and what is left is irregular but not bunched; it goes as the slider's square. Its middle is the default. A design that
+says a setting keeps it: in the packs that is 0, no lights, on real craft, the For All Mankind ships and the beetle. A base saved
+with the old 0.1 is sparse.
+Stations have no port or starboard: beacons and white only. Rules read through a search of the published text (14 CFR 25.1385, 1387,
+1391, 1401), the site itself being out of reach. Left: seen from the ground, a side light shows all round (`Surface.svelte` and
+`gpu-surface.ts` were held by another change).
 
 ## Owed
 
