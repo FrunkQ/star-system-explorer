@@ -109,6 +109,17 @@ test("today's introduction is read as the intro page, and nothing a page can hol
   assert.deepEqual(introAsPage({ what: "W.", opens: { link: "https://x" } } as never, "T").blocks.map((b) => b.block), ["lead"]);
 });
 
+test("a pack with an introduction and further pages has both, the introduction first and written once", () => {
+  const more = { schema: "sse.page/1", id: "plans", title: "Mission plans", blocks: [{ block: "scenario", id: "first-twelve" }] };
+  const p = { ...pack, provides: { other: { ...pack.provides.other, introduction: { what: "What it is.", how: ["Do this."] }, pages: [more] } } };
+  const got = packPages(p);
+  assert.deepEqual(got.pages.map((x) => x.id), ["intro", "plans"]);
+  assert.deepEqual(got.faults, []);
+  // Its own intro page wins over the introduction.
+  const own = packPages({ ...p, provides: { other: { ...p.provides.other, pages: [page(good), more] } } });
+  assert.deepEqual(own.pages.map((x) => [x.id, x.title]), [["intro", "Test pack"], ["plans", "Mission plans"]]);
+});
+
 test("every store pack shows an introduction page with no fault", () => {
   const dir = new URL("../../../store-packs/", import.meta.url);
   let n = 0;

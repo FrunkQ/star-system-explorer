@@ -10,9 +10,14 @@ Thread "Build intro pages for store packs". Alex, 28 Dec 2026 15:57 UTC (cmsg_01
 - Counted figures use the store's own count of a pack (`push-pictures.ts` `packHolds`), so a page and the pack's card on the store cannot disagree.
 - `crates/sse-pack/pack-contents.json`: keys `pages` and `walks`, neutral, never physics. The store keeps a copy of this table: refresh it in Explorers when this merges.
 
+## Mission plans on a page (29 Dec 2026, after the colony planner's PR 1446)
+- The `scenario` block is drawn by `packages/shell/src/packs/PlanBlock.svelte`. It computes nothing: plans and flights come from `packScenarios(stack.base)`, the sentence and six figures from `scenarioSummary` of `scenarioCount` (both `ui-contract/src/scenario.ts`), so the page and Mission scenarios cannot disagree. Name and what it is about show at once, the count when it arrives. "Open the plan" is `ctx.openScenario("<pack id>/<scenario id>")`, the planner's `scenario_open` command. Agreed with thread "Plan colony missions to Mars and Moon".
+- A pack with an `introduction` and `pages` has both: `packPages` puts the introduction first as the intro page unless the pages carry their own, so nothing is written twice and the front page card still reads `introduction`.
+- Starship to Mars gains a page "Mission plans" with its three plans (`scripts/starship-to-mars/build_timeline.py`). Its version stays 0.1.0: the pack reached main on 29 Dec and the planner's own changes kept 0.1.0, so I took it as not yet on the store. If it is, bump it before upload.
+
 ## Drawn now, and not yet
 - Drawn: lead, heading, words, steps (with "Show me"), figures (counted by the app, or typed with its mark), table, open, walk, link.
-- Checked but not drawn yet (passed over without a word): a lead's picture, postcard, postcards, moments, scenario. They are the design's PP4 and PP5.
+- Checked but not drawn yet (passed over without a word): a lead's picture, postcard, postcards, moments. They are the design's PP4.
 - No editor. Alex, 22:04: "we do need edit. kinda the point. most users will not connect ai"; then 22:05: "perhaps not your job and part of a bigger one". It waits for thread "Design how GMs create and edit everything" (project file `sse4/designs/SSE4-making-and-editing-design.md`), which wants an id on every part and a field sheet per block; neither is here yet.
 - Push to the store does not yet stop for a missing introduction, and the Packs screen does not yet list a pack's page faults (the foot says how many parts could not be shown and sends people there).
 - The store draws none of this yet.

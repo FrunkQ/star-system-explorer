@@ -667,6 +667,17 @@ def build():
             "dates": {"count_from": "present", "about": "Every date in this pack is whole seconds from J2000.0 (2000 January 1, 12:00); the universe's present is J2000.0."},
             "crews": "crews.json", "calendar": calendar,
             "scenarios": scenarios(),
+            # Its second page on About this pack (sse.page/1, track PP): each plan's answer and headline figures,
+            # added up by Mission scenarios itself from the flights above, so the page cannot disagree with it.
+            "pages": [{
+                "schema": "sse.page/1",
+                "id": "plans",
+                "title": "Mission plans",
+                "blocks": [
+                    {"block": "words", "words": "Three plans, each added up from this pack's own flights or worked out from its figures. Open one to see every step, change a figure and fly it."},
+                    *({"block": "scenario", "id": sc["id"]} for sc in scenarios()),
+                ],
+            }],
             "files": {"catalogue": "catalogue.json", "logs": "logs/", "crews": "crews.json", "craft_designs": "craft-designs.json"},
         }},
     }

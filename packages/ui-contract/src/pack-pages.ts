@@ -312,7 +312,7 @@ export function pageHolds(pack: unknown, screens?: ReadonlySet<string>): PackHol
   return { postcards, sets, walks, scenarios, counts, ...(screens ? { screens } : {}) };
 }
 
-/** A pack's pages as the app shows them: its own `pages`, else its `introduction` read as one. Faulty blocks are left
+/** A pack's pages as the app shows them: its `introduction` read as the intro page (unless its pages have their own), then its own `pages`. Faulty blocks are left
  * out and reported; a page left with no block is left out too. */
 export function packPages(pack: unknown, screens?: ReadonlySet<string>): { pages: PackPage[]; faults: PageFault[]; holds: PackHolds } {
   const holds = pageHolds(pack, screens);
@@ -320,7 +320,10 @@ export function packPages(pack: unknown, screens?: ReadonlySet<string>): { pages
   const about = isObject(other.about) ? other.about : {};
   const label = typeof about.label === "string" ? about.label : typeof about.title === "string" ? about.title : isObject(pack) && typeof pack.id === "string" ? pack.id : "This pack";
   let raw: unknown = other.pages;
-  if (raw === undefined && isObject(other.introduction) && typeof other.introduction.what === "string") raw = [introAsPage(other.introduction as unknown as PackIntroduction, label)];
+  // An introduction is the intro page unless the pack's own pages have one, so a pack adds further pages without
+  // writing its introduction twice (the front page card still reads `introduction`).
+  const ownIntro = Array.isArray(raw) && raw.some((p) => isObject(p) && p.id === INTRO_PAGE);
+  if (!ownIntro && (raw === undefined || Array.isArray(raw)) && isObject(other.introduction) && typeof other.introduction.what === "string") raw = [introAsPage(other.introduction as unknown as PackIntroduction, label), ...((raw as unknown[] | undefined) ?? [])];
   if (raw === undefined) return { pages: [], faults: [{ at: "The pack", words: `it does not introduce itself: one page has the id ${INTRO_PAGE}`, need: true }], holds };
   const faults = checkPages(raw, holds);
   const pages: PackPage[] = [];

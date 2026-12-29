@@ -4,14 +4,16 @@
   is never loaded from an address, and an action is one of the app's own (a screen, a desk, a walk). A link leaves the
   app only after a second press that shows where it goes. The foot is the app's: what the pack needs, its credits, its
   notice and its licence are always shown and a pack cannot leave them out.
-  Not drawn yet: postcards, dates and scenarios (their own packages); such a block is passed over.
+  A mission plan (`scenario`) is the colony planner's own summary (PlanBlock). Not drawn yet: postcards and dates
+  (their own package); such a block is passed over.
 -->
 <script lang="ts">
   import Words from "../../../chart-grammar/src/Words.svelte";
-  import { countWords, httpsHost, packFoot, packPages, sayNumber, pagePlain, type PackFoot, type PackPage, type PageBlock, type PageOpens, type PageWords, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { countWords, httpsHost, packFoot, packPages, packScenarios, sayNumber, pagePlain, type PackFoot, type PackPage, type PageBlock, type PageOpens, type PageWords, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { about } from "./about.svelte.ts";
+  import PlanBlock from "./PlanBlock.svelte";
 
-  let { ctx }: { ctx: ViewContext; scene: SystemScene } = $props();
+  let { ctx, scene }: { ctx: ViewContext; scene: SystemScene } = $props();
   const ws = $derived(ctx.workspace);
 
   // Every pack of the stack that has something to show, newest first. Read again when the stack changes.
@@ -26,12 +28,22 @@
     }
     return out;
   });
+  // Mission plans as the colony planner reads them (each pack's flights read once, malformed plans left out).
+  const plans = $derived.by(() => {
+    void ws.revision;
+    return packScenarios(ctx.session.stack().base).found;
+  });
+  const planOf = (packId: string, id: string) => {
+    const f = plans.find((x) => x.pack === packId);
+    const sc = f?.scenarios.find((x) => x.id === id);
+    return f && sc ? { sc, books: f.books } : null;
+  };
   const pack = $derived(shown.find((p) => p.id === about.pack) ?? shown[0] ?? null);
   const page = $derived(pack ? (pack.pages.find((p) => p.id === about.page) ?? pack.pages[0]!) : null);
   const foot = $derived(pack?.foot ?? null);
 
   const parts = (w: PageWords) => (typeof w === "string" ? [w] : w);
-  const DRAWN: ReadonlySet<PageBlock["block"]> = new Set(["lead", "heading", "words", "steps", "figures", "walk", "open", "table", "link"]);
+  const DRAWN: ReadonlySet<PageBlock["block"]> = new Set(["lead", "heading", "words", "steps", "figures", "walk", "open", "table", "link", "scenario"]);
   const blocks = $derived(page ? page.blocks.filter((b) => DRAWN.has(b.block)) : []);
 
   // A link is shown as where it goes; the first press asks, the second leaves.
@@ -108,6 +120,9 @@
           {#if ctx.pages}<p class="acts" data-block="open"><button type="button" class="go" data-page-opens onclick={() => go(b.opens)}>{pagePlain(b.words)} ›</button></p>{/if}
         {:else if b.block === "walk"}
           {#if ctx.pages}<p class="acts" data-block="walk"><button type="button" class="go alt" data-page-walk={b.walk} onclick={() => go({ walk: b.walk })}>Show me how ›</button></p>{/if}
+        {:else if b.block === "scenario"}
+          {@const plan = planOf(pack.id, b.id)}
+          {#if plan}<PlanBlock {ctx} {scene} pack={pack.id} sc={plan.sc} books={plan.books} />{/if}
         {:else if b.block === "link"}
           {@const host = httpsHost(b.href)}
           {#if host}

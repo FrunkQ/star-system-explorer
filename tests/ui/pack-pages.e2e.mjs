@@ -4,14 +4,16 @@
 // the app does not have and one that tries to bring markup. The front page's "Read more" opens the screen on the pack
 // it was pressed for. The page shows the pack's words as words and nothing else: no element the pack named, no picture,
 // no link that leaves before a second press that says where it goes. The foot (credits, notice, licence) is the app's.
+// Last, Starship to Mars with the packs it needs: its page of mission plans shows the colony planner's own answers.
 // Usage: node tests/ui/pack-pages.e2e.mjs [--screens DIR]
 import "./chart-first.mjs";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { more, pinClock } from "./nav.mjs";
-import { chromium, cli, collectErrors, serve } from "./harness.mjs";
+import { chromium, cli, collectErrors, serve, startAt } from "./harness.mjs";
 
 const { screens } = cli();
 if (screens) mkdirSync(screens, { recursive: true });
@@ -128,8 +130,46 @@ try {
   await page.waitForSelector("[data-builder-screen]", { timeout: 30000 }).catch(() => assert.fail("the page's button did not open the ship builder"));
 
   assert.deepEqual(errors, [], "no page errors");
+
+  // Mission plans on a page (the `scenario` block): Starship to Mars keeps its introduction and adds a page of its
+  // three plans. Each shows the colony planner's own answer and figures, and "Open the plan" is the planner's command.
+  const dir = mkdtempSync(join(tmpdir(), "pack-pages-plans-"));
+  const mars = ["spaceflight-parts", "starship-to-mars-craft", "starship-to-mars"];
+  for (const p of mars) execFileSync(process.execPath, ["scripts/pack.mjs", "bundle", `store-packs/${p}`, join(dir, `${p}.json`)], { stdio: "pipe" });
+  const page2 = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const errors2 = collectErrors(page2);
+  await startAt(page2, server.base, "sol");
+  await page2.locator('.area-chart .body[aria-label^="Earth,"]').first().waitFor({ timeout: 60000 });
+  await more(page2, "Campaign…");
+  const od2 = page2.getByRole("dialog", { name: "Campaign" });
+  for (const p of mars) {
+    await od2.getByLabel("File", { exact: true }).setInputFiles(join(dir, `${p}.json`));
+    await od2.locator("[data-opened='pack']").waitFor({ timeout: 60000 });
+    await od2.locator("[data-pack-check]").waitFor({ timeout: 120000 });
+    await od2.getByRole("button", { name: "Add it to this campaign" }).click();
+    await od2.getByText(/^Added\./).waitFor({ timeout: 120000 });
+  }
+  await od2.getByRole("button", { name: "Close", exact: true }).click();
+  await more(page2, "Start sheet");
+  await page2.locator('[data-pack-about="fan.starship-to-mars"]').click();
+  const about2 = page2.locator('[data-about-pack="fan.starship-to-mars"]');
+  await about2.waitFor({ timeout: 30000 });
+  assert.deepEqual(await about2.locator("[data-about-page]").evaluateAll((els) => els.map((e) => e.getAttribute("data-about-page"))), ["intro", "plans"], "its introduction, then its own page");
+  await about2.locator('[data-about-page="plans"]').click();
+  const plans = about2.locator('[data-block="scenario"]');
+  await about2.locator("[data-plan-answer]").nth(2).waitFor({ timeout: 120000 });
+  assert.equal(await plans.count(), 3);
+  const first = about2.locator('[data-scenario="fan.first-people-on-mars"]');
+  assert.equal(await first.locator("[data-plan-answer]").innerText(), "193 launches to put the first 12 people on Mars", "the planner's own answer");
+  assert.equal(await first.locator("[data-plan-figure]").count(), 6);
+  await about2.locator('[data-scenario="fan.first-base-on-the-moon"]').scrollIntoViewIfNeeded();
+  if (screens) await page2.screenshot({ path: `${screens}/pack-pages-plans.png` });
+  await about2.locator('[data-scenario="fan.growing-mars-base"] [data-plan-open]').click();
+  await page2.locator("[data-scenario-answer]").waitFor({ timeout: 60000 });
+  assert.match(await page2.locator("[data-scenario-answer]").innerText(), /^334 launches/, "Open the plan opens Mission scenarios on that plan");
+  assert.deepEqual(errors2, [], "no page errors with the plans");
   await browser.close();
-  console.log("pack-pages e2e: a shipped pack's introduction and a pack's own pages drawn; markup shown as words; a link leaves on the second press; a page opens a screen");
+  console.log("pack-pages e2e: a shipped pack's introduction and a pack's own pages drawn; markup shown as words; a link leaves on the second press; a page opens a screen; three mission plans from the planner's own count");
 } catch (e) {
   failed = true;
   console.error(e);
