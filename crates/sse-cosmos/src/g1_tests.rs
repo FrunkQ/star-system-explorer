@@ -454,3 +454,29 @@ fn present_is_stated_to_the_second() {
     assert_eq!(cp.present_s, present);
     assert_eq!(cp.params.now_gyr, 13.8);
 }
+
+/// The quick way to the scale at a time gives the last bit the plain halving gives.
+#[test]
+fn the_scale_at_a_time_is_the_plain_halvings() {
+    let bent = Params {
+        w0: -0.9,
+        wa: -0.3,
+        ..Params::default()
+    };
+    for c in [planck(), Cosmology::new(bent)] {
+        for i in 1..=60 {
+            let t = 0.4 * f64::from(i);
+            let (mut lo, mut hi) = (-12.0_f64, 3.0_f64);
+            for _ in 0..80 {
+                let mid = 0.5 * (lo + hi);
+                if c.time_of_scale(m::pow(10.0, mid)) < t {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            let plain = m::pow(10.0, 0.5 * (lo + hi));
+            assert_eq!(c.scale_of_time(t).to_bits(), plain.to_bits(), "{t} Gyr");
+        }
+    }
+}

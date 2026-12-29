@@ -318,7 +318,7 @@
     <div class="starts" aria-label="What starts this flow">
       {#if points.length}
         <span class="k">Starts when</span>
-        {#each points as p (p.id)}<span class="start" data-start={p.id} title="Runs for {p.runs_for}">{p.words}{#each p.when as w (w.words)}<span class="if">{w.gives.length ? `${w.gives.map(pretty).join(", ")}: ` : ""}if {w.words}</span>{/each}</span>{/each}
+        {#each points as p (p.id)}<span class="start" data-start={p.id} title="Runs for {p.runs_for}">{p.words}{#each p.when as w}<span class="if">{w.gives.length ? `${w.gives.map(pretty).join(", ")}: ` : ""}if {w.words}</span>{/each}</span>{/each}
         {#if editable && doc}
           <button type="button" class="run" data-change-start onclick={() => (making = { mode: mine ? "own" : "shipped", id: doc.id, feeds: doc, flow: doc })}>Change what starts it</button>
           {#if !mine}<button type="button" class="run" data-make-own onclick={() => (making = { mode: "new", id: doc.id, feeds: doc })}>Make my own from this</button>{/if}
@@ -347,7 +347,7 @@
       {#if examples.length && (faces || !bench || noValues || tried)}
         <select class="try" aria-label="Try it on a worked example" value={tried} onchange={(e) => tryExample(e.currentTarget.value)} data-flow-example>
           <option value="" disabled>Try it on an example…</option>
-          {#each examples as t (t.name)}<option value={t.name}>{t.name}</option>{/each}
+          {#each examples as t}<option value={t.name}>{t.name}</option>{/each}
         </select>
       {/if}
       {#if !editable && session.seat.authority === "gm" && ctx.toEdit && doc?.nodes.some((n) => Object.keys(n.params ?? {}).length)}<button type="button" class="run" onclick={() => ctx.toEdit?.()} data-change-rules>Change its numbers</button>{/if}

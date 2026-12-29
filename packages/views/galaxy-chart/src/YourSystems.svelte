@@ -606,7 +606,7 @@
       <div class="peek" style="left: {peek.x}px; top: {peek.y}px" aria-hidden="true" data-system-peek={peek.system}>
         <b>{peeked.title}</b>{#if PEN_WORDS[penFor(peeked)]}<span class="where">{PEN_WORDS[penFor(peeked)]}</span>{/if}
         <span data-peek-summary>{summaryWords(peeked.summary)}</span>
-        {#each peeked.summary.remarkable as r (r)}<span class="mark">{r}</span>{/each}
+        {#each peeked.summary.remarkable as r}<span class="mark">{r}</span>{/each}
         {#if peeked.position}<span class="where">at {[peeked.position.x, peeked.position.y, peeked.position.z].map((v) => Math.round(v * 100) / 100).join(", ")} {unitWords}</span>{/if}
       </div>
     {/key}

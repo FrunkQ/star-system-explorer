@@ -34,6 +34,7 @@
 //! matters.
 
 use crate::events::{Events, GalaxyEvent, Kind};
+use crate::layers::laplace_share;
 use sse_core::draw::{Draws, Stream};
 use sse_core::math as m;
 use std::collections::BTreeMap;
@@ -104,18 +105,6 @@ pub(crate) fn binomial(d: &Draws, i: u64, n: u64, p: f64) -> u64 {
     k
 }
 
-/// The share of a two-sided exponential profile (scale h) between heights a and b.
-fn laplace_share(h: f64, a: f64, b: f64) -> f64 {
-    let cdf = |z: f64| {
-        if z >= 0.0 {
-            1.0 - 0.5 * m::exp(-z / h)
-        } else {
-            0.5 * m::exp(z / h)
-        }
-    };
-    (cdf(b) - cdf(a)).max(0.0)
-}
-
 /// A height between a and b from a two-sided exponential profile of scale h, by its
 /// inverse CDF at u in [0, 1).
 fn laplace_draw(h: f64, a: f64, b: f64, u: f64) -> f64 {
@@ -168,7 +157,7 @@ impl Events<'_> {
         let e = &self.env.params;
         let r = self.env.disc.rings.last().map_or(20.0, |g| g.outer_kpc) * 1000.0;
         let [thin, thick] = self.env.heights_pc(mid / 1000.0);
-        let z = 8.0 * e.gas_height_pc.max(thin).max(thick);
+        let z = 8.0 * e.birth_height_pc.max(thin).max(thick);
         ([-r, -r, -z], [r, r, z])
     }
 
@@ -228,7 +217,7 @@ impl Events<'_> {
             cc = whole[0] * if even > 0.0 { cc / even } else { 1.0 };
             (ia, area) = (whole[1], 1.0e6);
         }
-        let vc = laplace_share(e.gas_height_pc, lo[2], hi[2]);
+        let vc = laplace_share(e.birth_height_pc, lo[2], hi[2]);
         let [thin, thick] = self.env.heights_pc(t / 1000.0);
         let vi = (1.0 - e.thick_share) * laplace_share(thin, lo[2], hi[2])
             + e.thick_share * laplace_share(thick, lo[2], hi[2]);
@@ -457,7 +446,7 @@ impl Events<'_> {
                 ];
                 let v = |q: u64| (bits[q as usize] as f64 + 0.5) / 33_554_432.0;
                 let z = match kind {
-                    Kind::CoreCollapse => laplace_draw(e.gas_height_pc, lo[2], hi[2], v(0)),
+                    Kind::CoreCollapse => laplace_draw(e.birth_height_pc, lo[2], hi[2], v(0)),
                     _ => {
                         let [low, high] = self.env.heights_pc(tg);
                         let thin = (1.0 - e.thick_share) * laplace_share(low, lo[2], hi[2]);

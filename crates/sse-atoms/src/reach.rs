@@ -75,6 +75,7 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.crater.gravity_size", Reach::Follows(&[])),
     ("sse.crater.impact_focusing", Reach::Follows(&[])),
     ("sse.crater.lava_floor", Reach::Follows(&[])),
+    ("sse.crater.pit_height", Reach::Follows(&[])),
     ("sse.crater.moon_count", Reach::Follows(&[])),
     ("sse.crater.roof_cut", Reach::Follows(&[])),
     ("sse.crater.saturation", Reach::Follows(&[])),
@@ -399,6 +400,7 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.ship.link_rate", Reach::Follows(&["k_B"])),
     // Staging (CM5 part 2): a closed form.
     ("sse.ship.stage_dv", Reach::Follows(&[])),
+    ("sse.ship.boiled_away", Reach::Follows(&[])),
     ("sse.ship.blended_exhaust", Reach::Follows(&[])),
     // A world's sea and air under a dying star (GD2): closed forms, the
     // escape reading G.

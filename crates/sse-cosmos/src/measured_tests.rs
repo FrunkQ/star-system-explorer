@@ -91,7 +91,8 @@ fn the_measured_pull_is_an_ordinary_one() {
 }
 
 /// The Milky Way as measured, in every universe: its disc's scale length
-/// 2.6 +- 0.5 kpc (Bland-Hawthorn and Gerhard 2016), half its mass by z 1.5
+/// 2.6 +- 0.5 kpc and its stars 5 +- 1 x 10^10 Msun (Bland-Hawthorn and
+/// Gerhard 2016), 1.65 +- 0.19 a year made now (Licquia and Newman 2015), half its mass by z 1.5
 /// (Kruijssen et al. 2019), its five known arrivals and nothing greater since
 /// z 4, quiet for 9 Gyr, and a bigger neighbour bound to it 0.76 Mpc off.
 #[test]
@@ -101,8 +102,14 @@ fn the_milky_way_has_its_own_past() {
             let h = choose(hs, &cp.galaxy, &cp.home, c.age_gyr()).unwrap().halo;
             let (op, rp) = (Default::default(), Default::default());
             let fed = crate::feed::evolve_fed(c, hs, &cp.galaxy, &op, &rp, &h, &[]);
-            let disc = fed.unwrap().galaxy.now.disc_kpc;
-            assert!((2.1..=3.1).contains(&disc), "{disc}");
+            let now = fed.unwrap().galaxy.now;
+            println!(
+                "{seed}: disc {:.2} stars {:.2e} gas {:.2e} a year {:.2} hole {:.2e}",
+                now.disc_kpc, now.stars, now.gas, now.sfr, now.black_hole
+            );
+            assert!((2.1..=3.1).contains(&now.disc_kpc), "{}", now.disc_kpc);
+            assert!((4.0e10..6.0e10).contains(&now.stars), "{:e}", now.stars);
+            assert!((1.0..2.1).contains(&now.sfr), "{}", now.sfr);
             assert!((h.z_half - 1.5).abs() < 0.1, "{}", h.z_half);
             println!("a quarter by z = {:.2}", h.supply.z_when(0.25));
             let past = &hs.params.fixed[0].past;
@@ -162,4 +169,28 @@ fn a_bad_fixed_row_is_refused() {
         ..good
     };
     assert!(light.check().is_err());
+}
+
+/// The Milky Way's supernovae: core collapse 1.6 +- 0.5 a century (Rozwadowska
+/// et al. 2021), type Ia 0.54 +- 0.12 (Li et al. 2011).
+#[test]
+fn the_milky_way_has_its_supernovae() {
+    for seed in SEEDS {
+        with_haloes(seed, |hs, cp, c| {
+            let h = choose(hs, &cp.galaxy, &cp.home, c.age_gyr()).unwrap().halo;
+            let (op, rp) = (Default::default(), Default::default());
+            let fed = crate::feed::evolve_fed(c, hs, &cp.galaxy, &op, &rp, &h, &[]).unwrap();
+            let d = crate::rings::evolve(
+                &fed.galaxy,
+                &cp.galaxy,
+                &cp.rings,
+                Seed::from_text(seed),
+                &Address::universe(seed).unwrap(),
+            );
+            let (cc, ia) = (d.core_collapse_rate() * 100.0, d.ia_rate() * 100.0);
+            println!("{seed}: core collapse {cc:.2}, type Ia {ia:.2} a century");
+            assert!((0.8..2.6).contains(&cc), "core collapse {cc:.2}");
+            assert!((0.27..1.1).contains(&ia), "type Ia {ia:.2}");
+        });
+    }
 }

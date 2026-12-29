@@ -25,7 +25,7 @@ const MOST_DRAWS = 12;
 const canvas = () => new OffscreenCanvas(WARM_PX, WARM_PX) as unknown as HTMLCanvasElement;
 let gpu: ReturnType<typeof createGpu> | null = null;
 
-async function until(draw: () => "drawn" | "part" | "held", idle: () => Promise<void>): Promise<void> {
+async function until(draw: () => "drawn" | "bare" | "part" | "held", idle: () => Promise<void>): Promise<void> {
   for (let i = 0; i < MOST_DRAWS && draw() !== "drawn"; i++) await idle();
 }
 

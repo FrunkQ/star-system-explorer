@@ -24,6 +24,15 @@ try {
     await drive(gm, "starter", { id: "varrow" });
     const world = await gm.locator('[data-address$="/body:ixora"]').first().getAttribute("data-address", { timeout: 60000 });
     const system = world.slice(0, world.lastIndexOf("/"));
+    // Her card's surface opens on its steps, and they end on the figure the card shows.
+    await drive(gm, "select", { address: world });
+    await gm.getByRole("button", { name: "Why surface?" }).first().click();
+    const steps = gm.locator(".explain");
+    const reads = (await steps.locator("[data-reads]").innerText({ timeout: 20000 })).replace(" on the card", "");
+    assert.match(reads, /\d °C/);
+    assert.ok((await gm.locator(".field").filter({ hasText: /^surface/i }).first().innerText()).includes(reads), `the card shows ${reads}`);
+    assert.equal(await steps.locator("[data-apart]").count(), 0);
+    await steps.getByRole("button", { name: "Close the explanation" }).click();
     await drive(gm, "place", { place: { scale: "world", system, world, screen: "surface", site: { lat_deg: -11.93343, lon_deg: 24.58686, time: "dawn", arrive: { height_m: 1.7, heading_deg: 117, pitch_deg: 0 } } } });
     const ground = gm.locator("[data-surface][data-phase='down']");
     await ground.waitFor({ timeout: 90000 });

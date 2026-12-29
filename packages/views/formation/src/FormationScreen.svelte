@@ -159,7 +159,7 @@
         <details class="how" data-how-panel>
           <summary>How this was worked out <span class="k">one seed</span></summary>
           <dl>
-            {#each how as r (r.label)}
+            {#each how as r}
               <div title={r.title} data-how={r.value}><dt>{r.label}</dt><dd>{r.value}</dd></div>
             {/each}
           </dl>

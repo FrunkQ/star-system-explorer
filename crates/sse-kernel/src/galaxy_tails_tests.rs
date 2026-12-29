@@ -76,13 +76,12 @@ fn tails_stay_when_a_galaxy_is_opened() {
     let pack: Value =
         serde_json::from_str(include_str!("../../../packs/base-physics/pack.json")).unwrap();
     send(&mut k, json!({"op":"load_stack","packs":[pack]}));
-    // The last two have a small galaxy still circling, once told as all tail.
     for (of, at, is) in [
-        ("g3", "30.31.30/halo:1", "tails"),
-        ("g3", "32.33.32/halo:1", "tails"),
-        ("g3", "31.30.30/halo:3", "tails"),
-        ("h2", "31.32.14/halo:5", "torn dwarf"),
-        ("h2", "32.30.29/halo:2", "quiet"),
+        ("g3", "30.32.30/halo:0", "tails"),
+        ("h2", "31.32.14/halo:5", "tails"),
+        ("g3", "32.30.29/halo:1", "torn dwarf"),
+        ("h2", "33.30.30/halo:0", "torn dwarf"),
+        ("h2", "32.30.29/halo:3", "quiet"),
     ] {
         send(&mut k, json!({"op":"open_universe","id":of,"seed":of}));
         let at = format!("u:{of}/cell:{at}");

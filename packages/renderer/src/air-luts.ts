@@ -5,8 +5,8 @@
 // shell (gpu-air-shell.ts) in a few texture reads a step instead of a march towards the light at every step.
 // Nothing here is typed in: the air is the kernel's, and the shell's top is where the density has fallen to e^-10.
 // Rayleigh, plus the weather's haze where it has one (PQ4, VP-A5): the haze's optical depth and colour are the weather
-// op's, spread up with the gas's own scale height (the op gives no haze height yet); no droplets, and no light bounced
-// off the ground (docs/fudges.md).
+// op's, spread up with the gas's own scale height (the op gives no haze height yet); no droplets. The ground under it
+// sends light back up where the shape says how bright it is (`ground`).
 
 import type { Ops, V3 } from "./ladder-noise.ts";
 
@@ -32,6 +32,11 @@ export interface AirShape {
     /** GU1: grains with a measured size, two lobes per colour (ground-air.ts `grainPhase`); absent, the grey `g` lobe. */
     phase?: { fd: [number, number, number]; gd: [number, number, number]; gb: number };
   };
+  /**
+   * How much of the light that meets it the ground under this air sends back, red, green, blue: over sunlit sand or snow
+   * the air is lit from below too, and its sky is brighter by that. Absent: a black ground.
+   */
+  ground?: [number, number, number];
   /**
    * OB1: how much of this air lies above each height, a share for every `step_m` from the ground, so a cloud deck is
    * seen and lit through the air above it alone (`heightInAir`). A share past 1 is a deck below all the air this
@@ -225,13 +230,13 @@ const DEEP_SUB = 4;
  * good part of the light. Here the flow of light between the layers is solved: the two-stream (Eddington) equation
  *   (1/3) d²J/dτ² = (1 - ω) J - ω B / 4π,
  * J the scattered light's mean radiance and B the star's beam, down the vertical column, with nothing coming in at the
- * top and a black ground. Grains that throw light forward hardly turn it, so the share g of what they scatter is
+ * top, and at the bottom what the ground sends back (`AirShape.ground`; none where it does not say). Grains that throw light forward hardly turn it, so the share g of what they scatter is
  * counted as not scattered at all, as Joseph, Wiscombe and Weinman (1976) do with g²: the depth is τ (1 - ωg), the
  * share scattered on ω (1 - g) / (1 - ωg), and the beam keeps what was only nudged. The beam's own path is the round world's (`column`), so the light fades through dusk.
  * Gives J and its stream (`AirLuts.stream`) on the table's rows, one colour and one sun height, the gas absorbing
  * `absorb` per radius at the ground.
  */
-function deepLight(a: AirShape, c: number, absorb: number, cols: readonly number[], J: Float64Array, stream: Float64Array): void {
+function deepLight(a: AirShape, c: number, absorb: number, cols: readonly number[], muS: number, J: Float64Array, stream: Float64Array): void {
   const n = cols.length;
   const ext = a.beta[c]! + absorb + hazeExt(a);
   const sca = scattering(a, c, 1);
@@ -258,8 +263,14 @@ function deepLight(a: AirShape, c: number, absorb: number, cols: readonly number
     rhs[i]! += src;
     rhs[i + 1]! += src;
   }
-  // No scattered light comes in from space, or back from the ground (Marshak's condition: the stream out is J / 2).
-  mid[0]! += 0.5;
+  // No scattered light comes in from space (Marshak's condition: the stream out is J / 2). The ground sends back its
+  // share `r` of the light coming down on it, the scattered and the star's beam: J (1 - r) / 2 - r μ B / 2π is lost to it,
+  // over 1 + r.
+  const r = a.ground?.[c] ?? 0;
+  const kept = (0.5 * (1 - r)) / (1 + r);
+  const back = (r * Math.max(0, muS) * beam(0)) / (2 * Math.PI * (1 + r));
+  mid[0]! += kept;
+  rhs[0]! += back;
   mid[n - 1]! += 0.5;
   for (let i = 1; i < n; i++) {
     const q = lo[i]! / mid[i - 1]!;
@@ -273,7 +284,7 @@ function deepLight(a: AirShape, c: number, absorb: number, cols: readonly number
     const i = j * DEEP_SUB;
     J[j] = all[i]!;
     // Looking up meets the light coming down: J less its rise with depth (the boundaries' own slope at the ends).
-    const slope = i === 0 ? -1.5 * all[0]! : i === n - 1 ? 1.5 * all[i]! : (all[i - 1]! - all[i + 1]!) / (depth(i - 1) - depth(i + 1));
+    const slope = i === 0 ? -3 * (kept * all[0]! - back) : i === n - 1 ? 1.5 * all[i]! : (all[i - 1]! - all[i + 1]!) / (depth(i - 1) - depth(i + 1));
     stream[j] = -g * slope;
   }
 }
@@ -331,7 +342,7 @@ function read(tab: Float32Array, w: number, hgt: number, u: number, v: number, o
 /**
  * The two tables for a world's air. Multiple scattering after Hillaire (2020) section 5.5: from each point, the
  * second-order light L2 and the share f_ms the air sends on again, gathered over the sphere of directions with an
- * isotropic phase; the infinite series of further orders is L2 / (1 - f_ms). In thick air `deepLight` takes over, by
+ * isotropic phase, the sunlit ground where a direction meets it included (`AirShape.ground`); the infinite series of further orders is L2 / (1 - f_ms). In thick air `deepLight` takes over, by
  * `deepShare`.
  */
 export function airLuts(a: AirShape, dirs = 64, steps = 20): AirLuts {
@@ -366,51 +377,76 @@ export function airLuts(a: AirShape, dirs = 64, steps = 20): AirLuts {
   }
   const iso = 1 / (4 * Math.PI);
   const Ts = [0, 0, 0];
+  // Along one look the air is the same wherever the sun stands, so each row walks its looks once, for every sun height:
+  // where each step is (`at`: across, up and height), what it sends back to the point in each colour (`share`), and what
+  // of the light on the ground at the look's end reaches it (`floor`).
+  const at = new Float64Array(dirs * steps * 3);
+  const share = new Float64Array(dirs * steps * 3);
+  const floor = new Float64Array(dirs * 3);
+  const seen = new Uint8Array(dirs);
+  // The sky's light on the ground is what the air took from the beam and scattered down: half of it, more where grains
+  // throw it on forward.
+  const down = [0, 1, 2].map((c) => (extinction(a, c, 1) > 0 ? (scattering(a, c, 1) + nudged[c]!) / (2 * extinction(a, c, 1)) : 0));
+  // Light off the ground is on its way up, and grains throw it on up: what the eye below gets of it is the share they
+  // turn round, counted as in `deepLight` (the share g of what they scatter not scattered at all).
+  const turned = [0, 1, 2].map((c) => (scattering(a, c, 1) > 0 ? 1 - nudged[c]! / scattering(a, c, 1) : 0));
   for (let j = 0; j < MS_N; j++) {
     const r0 = 1 + (j / (MS_N - 1)) * (top - 1);
-    for (let i = 0; i < MS_N; i++) {
-      const muS = (i / (MS_N - 1)) * 2 - 1;
-      // The point at (0, 0, r0); the sun in the x-z plane.
-      const sun: [number, number, number] = [Math.sqrt(Math.max(0, 1 - muS * muS)), 0, muS];
-      const L2 = [0, 0, 0];
-      const F = [0, 0, 0];
-      for (const d of D) {
-        // A downward direction from the ground row (r0 = 1) meets the ground at distance 0 and gathers nothing. Taken
-        // as missing it, it marched into the world, where the density grows as exp(depth / H): with a scale height
-        // under about a thousandth of the radius that overflowed, the row went NaN, and the air's shell drew every lit
-        // disc black (imported V3 worlds of about 1 bar, 15 Dec 2026). Earth sat just above that edge.
-        const ground = toSphere(r0, d[2], 1, true);
-        const t = ground >= 0 && d[2] < 0 ? ground : toSphere(r0, d[2], top, false);
-        if (!(t > 0)) continue;
+    const F = [0, 0, 0];
+    seen.fill(0);
+    D.forEach((d, q) => {
+      // A downward direction from the ground row (r0 = 1) meets the ground at distance 0 and gathers no air. Taken
+      // as missing it, it marched into the world, where the density grows as exp(depth / H): with a scale height
+      // under about a thousandth of the radius that overflowed, the row went NaN, and the air's shell drew every lit
+      // disc black (imported V3 worlds of about 1 bar, 15 Dec 2026). Earth sat just above that edge.
+      const ground = toSphere(r0, d[2], 1, true);
+      const meets = ground >= 0 && d[2] < 0;
+      const t = meets ? ground : toSphere(r0, d[2], top, false);
+      const tau = [0, 0, 0];
+      if (t > 0) {
+        seen[q] = 1;
         const ds = t / steps;
-        const tau = [0, 0, 0];
-        const l2 = [0, 0, 0];
-        const f = [0, 0, 0];
         for (let s = 0; s < steps; s++) {
           const x = d[0] * (s + 0.5) * ds;
           const y = d[1] * (s + 0.5) * ds;
           const z = r0 + d[2] * (s + 0.5) * ds;
           const r = Math.sqrt(x * x + y * y + z * z);
-          const h = r - 1;
-          const rho = Math.exp(-h / a.scale_height);
-          const mu = (x * sun[0] + y * sun[1] + z * sun[2]) / r;
-          readTransmittance(luts, h, mu, Ts);
+          const o = (q * steps + s) * 3;
+          at[o] = x / r;
+          at[o + 1] = z / r;
+          at[o + 2] = r - 1;
+          const rho = Math.exp(-(r - 1) / a.scale_height);
           for (let c = 0; c < 3; c++) {
             // What scatters sends light on; what absorbs (the haze's coloured share) only takes it out.
-            const sigma = scattering(a, c, rho);
             const ext = extinction(a, c, rho);
-            const half = tau[c]! + 0.5 * ext * ds;
-            const tv = Math.exp(-half);
-            l2[c]! += tv * sigma * Ts[c]! * iso * ds;
-            f[c]! += tv * sigma * ds;
+            share[o + c] = Math.exp(-(tau[c]! + 0.5 * ext * ds)) * scattering(a, c, rho) * ds;
+            F[c]! += share[o + c]! / dirs;
             tau[c]! += ext * ds;
           }
         }
-        for (let c = 0; c < 3; c++) {
-          // Second order: the light reaching the point from this direction, scattered isotropically towards any one.
-          L2[c]! += l2[c]! * iso * ((4 * Math.PI) / dirs);
-          F[c]! += f[c]! * iso * ((4 * Math.PI) / dirs);
-        }
+      }
+      for (let c = 0; c < 3; c++) floor[q * 3 + c] = meets && a.ground ? (Math.exp(-tau[c]!) * a.ground[c]! * turned[c]!) / Math.PI : 0;
+    });
+    for (let i = 0; i < MS_N; i++) {
+      const muS = (i / (MS_N - 1)) * 2 - 1;
+      // The point at (0, 0, r0); the sun in the x-z plane.
+      const sunX = Math.sqrt(Math.max(0, 1 - muS * muS));
+      const L2 = [0, 0, 0];
+      for (let q = 0; q < dirs; q++) {
+        // Second order: the light reaching the point from this direction, scattered isotropically towards any one.
+        if (seen[q])
+          for (let s = 0; s < steps; s++) {
+            const o = (q * steps + s) * 3;
+            readTransmittance(luts, at[o + 2]!, at[o]! * sunX + at[o + 1]! * muS, Ts);
+            for (let c = 0; c < 3; c++) L2[c]! += (share[o + c]! * Ts[c]! * iso) / dirs;
+          }
+        // The ground at the look's end, sending back evenly the star's light and the sky's on it.
+        if (!a.ground || !(floor[q * 3]! + floor[q * 3 + 1]! + floor[q * 3 + 2]! > 0)) continue;
+        const t = Math.max(0, toSphere(r0, D[q]![2], 1, true));
+        const mu = D[q]![0] * t * sunX + (r0 + D[q]![2] * t) * muS;
+        if (!(mu > 0)) continue;
+        readTransmittance(luts, 0, mu, Ts);
+        for (let c = 0; c < 3; c++) L2[c]! += (floor[q * 3 + c]! * mu * (Ts[c]! + down[c]! * (1 - Ts[c]!))) / dirs;
       }
       const o = (j * MS_N + i) * 4;
       for (let c = 0; c < 3; c++) luts.multiple[o + c] = L2[c]! / Math.max(1e-6, 1 - F[c]!);
@@ -430,7 +466,7 @@ export function airLuts(a: AirShape, dirs = 64, steps = 20): AirLuts {
       const bands = a.absorb_bands?.[c] ?? [a.absorb?.[c] ?? 0];
       for (let j = 0; j < MS_N; j++) luts.multiple[(j * MS_N + i) * 4 + c]! *= 1 - deep[c]!;
       for (const absorb of bands) {
-        deepLight(a, c, absorb, cols, J, stream);
+        deepLight(a, c, absorb, cols, muS, J, stream);
         for (let j = 0; j < MS_N; j++) {
           const o = (j * MS_N + i) * 4 + c;
           luts.multiple[o]! += (deep[c]! * J[j]!) / bands.length;

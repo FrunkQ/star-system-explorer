@@ -4,7 +4,7 @@
   explanation, so the chain can be followed back to what was set or resolved.
 -->
 <script lang="ts">
-  import type { DeriveRef, Explanation, ViewSession } from "../../../ui-contract/src/index.ts";
+  import type { Explanation, SceneFact, ViewSession } from "../../../ui-contract/src/index.ts";
   import { roundTo } from "../../../ui-contract/src/index.ts";
   import { Lenses, Padlock, References, Stamp } from "../../../chart-grammar/src/index.ts";
 
@@ -12,10 +12,11 @@
     session,
     why,
     label,
+    reads,
     onclose,
     onopenflow,
     depth = "curious",
-  }: { depth?: "curious" | "science" | "engine"; session: ViewSession; why: DeriveRef & { kind: string }; label: string; onclose: () => void; onopenflow?: (node: string, change?: boolean) => void } = $props();
+  }: { depth?: "curious" | "science" | "engine"; session: ViewSession; why: NonNullable<SceneFact["why"]>; label: string; /** The card's figure as it is written there. */ reads?: string; onclose: () => void; onopenflow?: (node: string, change?: boolean) => void } = $props();
 
   let trail = $state<{ ref: string; label: string }[]>([]);
   // Opens at the app's depth (top-level design 2.4); its own tabs still move freely.
@@ -52,6 +53,8 @@
   });
 
   const fmt = (v: number) => (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(3) : String(roundTo(v, 4)));
+  /** The card's own figure, where these steps end on it, or part from it by more than it can show. */
+  const ends = (v: number) => (trail.length || why.shown === undefined ? null : Math.abs(v - why.shown) <= 1e-4 * Math.abs(why.shown) ? "same" : "apart");
   const SI = ["m", "kg", "s", "A", "K", "mol", "cd"];
   const unit = (dim: number[]) =>
     dim
@@ -85,7 +88,10 @@
   {:else}
     {@const e = result.explanation}
     <p class="formula">{e.formula_display}</p>
-    <p class="value"><span>{pretty(e.subject)}</span> = {fmt(e.value.value)} {unit(e.value.dim)}</p>
+    <p class="value"><span>{pretty(e.subject)}</span> = {fmt(e.value.value)} {unit(e.value.dim)}{#if ends(e.value.value) === "same" && reads}, <span data-reads>{reads} on the card</span>{/if}</p>
+    {#if ends(e.value.value) === "apart"}
+      <p class="muted" data-apart>The card shows {reads ?? `${fmt(why.shown!)} ${unit(e.value.dim)}`}, not this. The world's climate also reads what these steps leave out, such as a measured temperature, a second sun or a giant's own heat.</p>
+    {/if}
     <div class="stamps">
       {#if e.validity !== "in-range"}<Stamp kind="out-of-range" title={e.out_of_range.join("; ")} />{/if}
       {#if e.fictional}<Stamp kind="fictional" />{/if}

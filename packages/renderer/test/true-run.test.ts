@@ -98,12 +98,12 @@ test("Auto lowered to Light on Land says what is no longer drawn, for slow frame
   assert.equal(r.status().lowered, null);
   let t = warm(r);
   while (r.settings().tier === "gpu-high" && t < 120_000) r.frame(40, (t += 40));
-  assert.match(r.status().lowered ?? "", /Dropped to Light: plants and loose rocks are not drawn one by one/);
+  assert.match(r.status().lowered ?? "", /Dropped to Light: at most a few trees are drawn one by one/);
   // The third step inside a minute lowers the visit: Light is now where it is placed, and it still says so.
   await new Promise((res) => setTimeout(res, 0));
   await r.place();
   assert.equal(d.heatCeiling(), "gpu-basic");
-  assert.match(r.status().lowered ?? "", /plants and loose rocks/);
+  assert.match(r.status().lowered ?? "", /other plants and loose rocks/);
   // A device whose own speed earns Light had nothing taken away.
   const slow = new TrueRun({ recipe: LAND, library: LIBRARY, pixels: PIXELS, backend: "webgl2", source: "render.land", device: stub(4) });
   await slow.place();

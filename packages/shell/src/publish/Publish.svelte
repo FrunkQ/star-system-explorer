@@ -94,13 +94,13 @@
       <button type="button" data-publish-postcard onclick={() => void drive("publish_postcard")}>Take a postcard of the view</button>
       <button type="button" data-publish-add-pictures onclick={() => void drive("publish_add_pictures")}>Add pictures…</button>
     </p>
-    {#each sheet.pictureNotes as n (n)}<p class="hint">Left out: {n}.</p>{/each}
+    {#each sheet.pictureNotes as n}<p class="hint">Left out: {n}.</p>{/each}
   </section>
 
   <section data-publish-checks>
     <h3>Checks</h3>
     {#if sheet.status.busy}<p class="hint" aria-live="polite">{sheet.status.busy}…</p>{/if}
-    {#each sheet.status.problems as p (p)}<p role="alert" data-publish-problem>{p}<ReportThis error={p} /></p>{/each}
+    {#each sheet.status.problems as p}<p role="alert" data-publish-problem>{p}<ReportThis error={p} /></p>{/each}
     {#if !sheet.status.busy && !sheet.status.problems.length}<p class="hint">Nothing stops it.</p>{/if}
     {#if sheet.status.note}<p data-publish-note aria-live="polite">{sheet.status.note}</p>{/if}
     {#if sheet.pairing}<p data-publish-code>Your code: <b>{sheet.pairing.user_code}</b>. Approve it at <a href={sheet.pairing.verification_url} target="_blank" rel="noopener">{sheet.pairing.verification_url}</a>.</p>{/if}

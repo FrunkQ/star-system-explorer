@@ -366,7 +366,7 @@
       <p class="quiet floats" data-godown-afloat>Afloat here: {#each afloat as x, i (x.id)}{i ? ", " : ""}<button type="button" class="link" aria-pressed={x.id === beside} onclick={() => goBeside(x)}>{x.name}</button> at {fmtP(x.p_bar)} bar{/each}.</p>
     {/if}
     {#if fh.said.length}
-      <details class="said"><summary>What the kernel stood in for</summary><ul>{#each fh.said as s (s)}<li>{s}</li>{/each}</ul></details>
+      <details class="said"><summary>What the kernel stood in for</summary><ul>{#each fh.said as s}<li>{s}</li>{/each}</ul></details>
     {/if}
   {/if}
 </div>

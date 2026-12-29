@@ -215,7 +215,7 @@
   .hit {
     border: 1px solid var(--sse-ink);
     padding: 12px 16px;
-    background: var(--sse-paper, var(--sse-ground));
+    background: var(--sse-ground);
   }
   .top {
     display: flex;

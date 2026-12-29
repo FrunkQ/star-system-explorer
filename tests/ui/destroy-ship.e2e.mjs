@@ -116,6 +116,16 @@ try {
   await page.waitForTimeout(500);
   if (!(await row.locator("[data-destroy-how]").isVisible())) await row.locator("[data-destroy-open]").click();
   await row.locator("[data-hull-limit]").waitFor({ timeout: 60000 }).catch(said);
+  // As time passes its limits are read again, and what was said stands until then: the button never goes dead.
+  await row.locator("[data-destroy-ask]").evaluate((b) => {
+    globalThis.wentDead = 0;
+    new MutationObserver((changes) => void (globalThis.wentDead += changes.length)).observe(b, { attributes: true, attributeFilter: ["disabled"] });
+  });
+  for (let i = 0; i < 4; i++) {
+    await page.locator('[data-clock-step="hour"]:visible, button[aria-label^="Forward"]:not([data-nav-forward]):visible').first().click();
+    await page.waitForTimeout(800);
+  }
+  assert.equal(await page.evaluate(() => globalThis.wentDead), 0, "the button to destroy it stays ready as time passes");
   await row.locator("[data-destroy-how]").selectOption("hull");
   await row.locator("[data-destroy-when]").selectOption("0");
   await row.locator("[data-destroy-ask]").click();

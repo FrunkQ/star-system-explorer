@@ -116,6 +116,10 @@ export interface LightOut {
   deepNight: number;
   /** The same with the world's radius not given (gpu.ts lays radius 1 then, the clock stopped): beyond the dip too. */
   deepNightNoRadius: number;
+  /** FE3e: by day (the star 9° to 17° up), the darkest one in a hundred of the cloudy pixels against the middle one. */
+  darkByDay: number;
+  /** How many pixels that was read from. */
+  dayPixels: number;
   show?: string[];
 }
 
@@ -185,7 +189,24 @@ export async function lightCheck(r: WebGPURenderer, webgl: boolean, show: boolea
       if (u < -0.15) ((nd += 1), (sdk += lum));
       if (u < -0.15) ((ndn += 1), (sdn += Math.max(pxNoRadius[(y * S + x) * 4]!, pxNoRadius[(y * S + x) * 4 + 1]!, pxNoRadius[(y * S + x) * 4 + 2]!) / 255));
     }
-  const out: LightOut = { pastTerminator: sb / Math.max(1, nb), deepNight: sdk / Math.max(1, nd), deepNightNoRadius: sdn / Math.max(1, ndn) };
+  // FE3e: by day, no top stands so steep that it is dark: the light on each full pixel of cloud against a flat top's,
+  // close in (a cell some 55 pixels wide) on a deck 16 km deep.
+  const deep: CloudDecks = { ...decks, heights: [{ base_m: 0, top_m: 16000 }] };
+  mat.set(deep, null);
+  const HALF = 0.07;
+  const AT = 0.22;
+  const byDay = new OrthographicCamera(AT - HALF, AT + HALF, HALF, -HALF, 0.1, 10);
+  byDay.position.set(0, 0, 3);
+  byDay.lookAt(0, 0, 0);
+  const pd = await grab(byDay);
+  mat.set(decks, null);
+  const day: number[] = [];
+  for (let o = 0; o < pd.length; o += 4) {
+    if (pd[o + 3]! < 190) continue;
+    day.push(pd[o]! / pd[o + 3]! / (AT + ((((o / 4) % S) + 0.5) / S * 2 - 1) * HALF));
+  }
+  day.sort((a, b) => a - b);
+  const out: LightOut = { darkByDay: day[Math.floor(day.length * 0.01)]! / day[Math.floor(day.length / 2)]!, dayPixels: day.length, pastTerminator: sb / Math.max(1, nb), deepNight: sdk / Math.max(1, nd), deepNightNoRadius: sdn / Math.max(1, ndn) };
   if (show) {
     const url = (p: Uint8ClampedArray) => {
       const c = document.createElement("canvas");

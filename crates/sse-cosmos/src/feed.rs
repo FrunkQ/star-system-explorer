@@ -44,7 +44,7 @@ pub struct ResponseParams {
     /// (the Gaia Sausage heated most of the disc it found into the "Splash";
     /// Belokurov et al. 2020, doi:10.1093/mnras/staa876). Stand-in, F47.
     pub heat_merge_k: f64,
-    /// A closest approach squeezes the gas: a burst of `burst_fraction`
+    /// A closest approach squeezes the gas: a burst of `pass_burst`
     /// (G3's) times the bound mass over the host's mass inside the pass.
     /// Off by default: G3's burst share is set for whole mergers, and at
     /// every pass it makes small hosts three times too many stars.
@@ -288,7 +288,7 @@ pub fn members(
             stars_msun: at.stars,
             gas_msun: at.gas,
             disc_kpc: at.disc_kpc,
-            gas_scale: gp.structure.gas_scale_factor,
+            gas_scale: at.gas_scale(gp.structure.gas_scale_factor),
         };
         let body = body_of(c, gp, op, host, p, &d, Some(grip));
         let fate = infall::follow(&pot, &body, t_to, op);
@@ -484,6 +484,9 @@ pub struct Assembled {
 /// The host's running state the feed acts on (galaxy.rs steps it).
 pub(crate) struct Feeding<'a> {
     pub rp: &'a ResponseParams,
+    pub laws: &'a crate::landing::Laws,
+    /// How fast this galaxy's hole grows, over the average law's.
+    pub hole_growth: f64,
     pub arrivals: &'a [Arrival],
     pub next: usize,
     pub out: Assembled,
@@ -569,12 +572,12 @@ impl Feeding<'_> {
         sum
     }
 
-    /// Apply every event before `t_end`.
-    #[allow(clippy::too_many_arguments)]
+    /// Apply every event before `t_end`, in a halo of `mh` solar masses and
+    /// `v_c` km/s at redshift `z`.
     pub fn step(
         &mut self,
         t_end: f64,
-        mh: f64,
+        (mh, v_c, z): (f64, f64, f64),
         gp: &GalaxyParams,
         quiet: &dyn Fn(f64) -> bool,
         pl: &mut Pools,
@@ -617,10 +620,11 @@ impl Feeding<'_> {
                     self.out.merged += 1;
                     let mu = (bound_msun + stars + gas) / mh.max(1.0);
                     let disc = (*pl.stars - *pl.bulge).max(0.0) + *pl.gas;
-                    let f_gas = (*pl.gas + gas) / (*pl.gas + gas + *pl.stars + stars).max(1.0);
-                    // Bulge growth by the mass ratio, less when gas-rich (Hopkins et al. 2009).
                     let thin_before = (*pl.stars - *pl.bulge).max(0.0);
-                    let moved = thin_before * mu.min(1.0) * (1.0 - f_gas);
+                    let host = *pl.stars + *pl.gas;
+                    let [share, moved] =
+                        self.laws
+                            .merger(thin_before, *pl.gas, host, stars + gas, prograde);
                     *pl.bulge += moved;
                     if thin_before > 0.0 {
                         self.out.thick_disc_msun *= 1.0 - moved / thin_before;
@@ -639,7 +643,7 @@ impl Feeding<'_> {
                     let heated = self.heat(pl, fh);
                     // The burst, and the holes merge.
                     let before = *pl.gas;
-                    let burst = (gp.burst_fraction * mu.min(1.0) * *pl.gas).min(*pl.gas);
+                    let burst = share * *pl.gas;
                     if *pl.gas > 0.0 {
                         *pl.metals -= *pl.metals * burst / *pl.gas;
                     }
@@ -657,7 +661,10 @@ impl Feeding<'_> {
                     );
                     *pl.bh += black_hole;
                     if !quiet(t_gyr) {
-                        let feed = gp.black_hole_feed * burst;
+                        let quiet_meal = self.laws.hole_grows(*pl.stars, z) * burst;
+                        let ratio = (stars + gas) / host.max(1.0);
+                        let feed = self.hole_growth
+                            * (quiet_meal + self.laws.hole_gorges(ratio, before, v_c));
                         *pl.bh += feed;
                         pl.agn.push((t_gyr, feed));
                     }
@@ -711,7 +718,7 @@ impl Feeding<'_> {
                         self.mark("leading_arm", &from, p.t_gyr, x, &shape);
                         if self.rp.pass_bursts {
                             let before = *pl.gas;
-                            let burst = (gp.burst_fraction * mu.min(1.0) * *pl.gas).min(*pl.gas);
+                            let burst = (gp.pass_burst * mu.min(1.0) * *pl.gas).min(*pl.gas);
                             if *pl.gas > 0.0 {
                                 *pl.metals -= *pl.metals * burst / *pl.gas;
                             }

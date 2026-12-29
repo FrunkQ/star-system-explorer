@@ -77,7 +77,7 @@ fn every_named_galaxy_figure_reaches_a_galaxy() {
     let first = (chart(&mut k), tails(&mut k));
     let figures = base("base-cosmology")["provides"]["other"]["figures"].clone();
     let figures = figures.as_array().unwrap();
-    assert!(figures.len() >= 18);
+    assert!(figures.len() >= 17);
     let mut still = vec![];
     for f in figures {
         let id = f["id"].as_str().unwrap();

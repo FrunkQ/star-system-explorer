@@ -119,3 +119,35 @@ A craft let go of one that stays off the card no longer names that one.
 Checked: `card-ships.test.ts`; `pack-systems.e2e.mjs` opens "Turning together" and "The beetles go home" in a campaign that has its own Hail Mary over Adrian, and counts four lit engines.
 
 **Whose figures:** since VS4 the Shipyard's own figures say that these ships burn for days, and what push each is built for, so the card script sets one figure only: nothing is kept in reserve. The three flown cards came out the same when made again with them (28 Dec 2026).
+
+## A story says how long has passed (0.2.4, 28 Dec 2026)
+
+Alex: "and yeah... an x-years later...". The cards at Tau Ceti were dated 26 years before she left Earth, each system's cards being taken at the pack's own present. The script now moves the campaign's clock to each card's date first (`ON`), counted from where her own flight legs end, and all but the first three were taken again.
+
+- **A set that tells a story** says so (`story: true`, any pack's), and the wall and the opened card then say how long after the one before each card is. It is read from the cards' dates (`laterThan`, `postcard-sets.ts`), never written by hand; less than an hour is not said.
+- **The light**: the ships' cards at Tau Ceti stand round one point of Adrian's year, so the pictures are framed as they were. The number of days there is ours.
+- **The beetle's card** moved to the start, where it is taken: over Earth, before she leaves.
+- **Taken again on the new air** (28 Dec): every card, on the build that ages worlds' air and seas. Adrian is still green with dark red streaks, in a new pattern; Erid, both systems and the three flown cards look as they did, and her flights take as long. A card names the pack's version, so all sixteen now say 0.2.4.
+- What a star's age means on the time bar is another thread's ("Label star age on the time bar").
+
+## Both stars' measured figures (0.2.5, 29 Dec 2026)
+
+A star's stated light now lights its worlds, and the pack's did not agree with the star's size and heat: 40 Eridani A was stated at 0.457 suns where 0.812 radii and 5,072 K give 0.393; Tau Ceti at 0.488 where they give 0.462. Both stars' radius, temperature and light now come from one measurement, Rains et al. 2020, table 4 (0.804, 5,126 K, 0.40; 0.796, 5,347 K, 0.47). Their masses keep their sources.
+
+Ground temperatures in kelvin, run: before that change, with it on 0.2.4, and with it on 0.2.5.
+
+| World | Before | 0.2.4 | 0.2.5 |
+|---|---|---|---|
+| Tau Ceti h | 1,029.9 | 1,044.1 | 1,034.3 |
+| Tau Ceti g | 575.6 | 583.5 | 578.0 |
+| Adrian | 421.7 | 427.7 | 423.6 |
+| Tau Ceti f | 197.6 | 200.3 | 198.5 |
+| Shepherd | 88.7 | 89.9 | 89.1 |
+| Erid (the book's) | 483 | 483 | 483 |
+| Planet Two | 300.9 | 312.2 | 302.2 |
+| Threeworld | 267.5 | 278.3 | 268.7 |
+| Planet Four | 102.1 | 106.0 | 102.5 |
+
+Threeworld's temperature is worked out, not stated: no source we could read gives one.
+
+All sixteen cards were taken again and laid beside the old: the framing is the same, Adrian is still green with dark red streaks in a new pattern, and the flights take as long. Adrian's close-up first ran out of time, because the picture was asked for before the globe had drawn the day's weather; `build-hail-mary-postcards.mjs` now waits for it.

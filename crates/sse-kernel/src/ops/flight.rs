@@ -647,6 +647,9 @@ impl Kernel {
                 let mut state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
                 let pins = cosmos::star_pins(&state)?;
                 crate::withdraw::drop_withdrawn(&mut state.facts);
+                // Each star's light and size as every reader of its system has them.
+                let none = crate::world_chains::Sets::new();
+                crate::starshine::settle(&mut state.facts, &u.chronicle, &u.root, i64::MAX, &none);
                 let elapsed = clock::elapsed_myr(&u.chronicle);
                 let (visited, surveyed) =
                     (visited.unwrap_or_default(), surveyed.unwrap_or_default());

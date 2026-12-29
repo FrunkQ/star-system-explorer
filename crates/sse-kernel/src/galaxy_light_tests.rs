@@ -257,9 +257,8 @@ fn rings_glow_in_hydrogen_by_their_young_stars() {
 /// measured bars are.
 #[test]
 fn the_rings_hold_what_the_galaxy_has() {
-    // A great galaxy whose black hole keeps all its gas out, by a pack (left
-    // alone, even the greatest holds a little from the last one it
-    // swallowed), and a disc still making stars.
+    // A great galaxy whose black hole keeps nearly all its gas out, by a pack,
+    // and a disc still making stars.
     for (cell, halo, dead) in [
         ([-1, 0, 0], "u:gz/cell:-1.0.0/halo:0", true),
         ([0, 0, 0], "u:gz/cell:0.0.0/halo:1", false),
@@ -270,8 +269,8 @@ fn the_rings_hold_what_the_galaxy_has() {
             let mut pack: Value = serde_json::from_str(text).unwrap();
             pack["id"] = json!("test.quiet");
             let galaxy = &mut pack["provides"]["other"]["cosmology"]["galaxy"];
-            assert!(galaxy["quench_black_hole"].is_number());
-            galaxy["quench_black_hole"] = json!(1.0e-3);
+            assert!(galaxy["seed_black_hole"].is_number());
+            galaxy["seed_black_hole"] = json!(1.6e7);
             let r = send(&mut k, json!({"op":"load_stack","packs":[pack]}));
             assert_eq!(r["type"], "stack_loaded", "{r}");
         }
@@ -548,7 +547,7 @@ fn a_disc_turns_as_its_charts_arms_do() {
     let mut k = open("h2");
     // One whose own arms are much the stronger: where a companion's pass has
     // raised two more, the picture turns between the two sets' speeds.
-    let address = "u:h2/cell:0.-1.-1/halo:7";
+    let address = "u:h2/cell:-1.-1.0/halo:0";
     let r = send(&mut k, json!({"op":"galaxy_motion","address":address}));
     let gyr = 3.15576e16;
     let turns: Vec<[f64; 3]> = r["motion"]["turns"]
@@ -570,7 +569,7 @@ fn a_disc_turns_as_its_charts_arms_do() {
     let mut arm = |t: f64| {
         let r = send(
             &mut k,
-            json!({"op":"galaxy_chart","cell":[0,-1,-1],"halo":"halo:7","at_gyr":t}),
+            json!({"op":"galaxy_chart","cell":[-1,-1,0],"halo":"halo:0","at_gyr":t}),
         );
         let first = &r["chart"]["arms"][0][0];
         (first[0].as_f64().unwrap(), first[1].as_f64().unwrap())

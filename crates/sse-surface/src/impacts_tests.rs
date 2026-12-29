@@ -673,3 +673,48 @@ fn the_quick_halving_changes_no_bit() {
     }
     assert!(asked < 36, "{asked} asks");
 }
+
+/// A crater's apron runs out to level ground where the crater ends. Red with a bare bell, which stops 10 m up on a rim of
+/// 750 m and draws a thin ring round every large crater.
+#[test]
+fn a_craters_apron_ends_without_a_step() {
+    let reach = crate::profiles::CRATER_REACH;
+    let at = |r: f64| crate::profiles::crater(r, 2500.0, 750.0, 0.0, 0);
+    assert_eq!(at(1.0), 750.0);
+    assert!(at(reach - 1e-6) < 0.001, "{} m", at(reach - 1e-6));
+    // Nor a kink: the last hundredth of a radius rises under 10 cm.
+    assert!(at(reach - 0.01) < 0.1, "{} m", at(reach - 0.01));
+    let falls = (0..1200).all(|k| at(1.0 + k as f64 * 0.001) > at(1.001 + k as f64 * 0.001));
+    assert!(falls, "the apron rises again somewhere");
+}
+
+/// L7h: a crater's outer slope falls away as real ones do: the middle of 17 lunar craters 18 to 132 km across (Copernicus,
+/// Tycho, Euler and others) on LOLA's 118 m map, share of the rim's height left every tenth of a radius from the rim.
+/// Checked against them, not fitted to them. Red with the bell drawn before (0.19).
+#[test]
+fn a_craters_outer_slope_falls_as_real_ones_do() {
+    const REAL: [f64; 13] = [
+        1.0, 0.77, 0.59, 0.44, 0.29, 0.19, 0.14, 0.09, 0.07, 0.05, 0.04, 0.02, 0.01,
+    ];
+    let ours = |k: usize| crate::profiles::crater(1.0 + 0.1 * k as f64, 2500.0, 1.0, 0.0, 0);
+    let miss: f64 = (0..13)
+        .map(|k| (ours(k) - REAL[k]) * (ours(k) - REAL[k]))
+        .sum::<f64>()
+        / 13.0;
+    let miss = sse_core::math::sqrt(miss);
+    assert!(miss < 0.08, "usual miss {miss:.3} of the rim's height");
+    assert!(ours(5) < 0.3, "{} left half a radius out", ours(5));
+}
+
+/// The outer slope keeps within the curvature `crater_curvature_err` allows for, so tiles of two sizes agree.
+#[test]
+fn a_craters_crest_is_no_sharper_than_its_allowance() {
+    let (depth, rim) = (0.196, 0.036);
+    let at = |r: f64| crate::profiles::crater(r, depth, rim, 0.0, 0);
+    let e = 1e-3;
+    let most = (0..1300)
+        .map(|k| 0.95 + 0.001 * k as f64)
+        .map(|r| ((at(r + e) - 2.0 * at(r) + at(r - e)) / (e * e)).abs())
+        .fold(0.0, f64::max);
+    assert!(most <= 8.0 * (depth + rim) * 1.001, "{most}");
+}

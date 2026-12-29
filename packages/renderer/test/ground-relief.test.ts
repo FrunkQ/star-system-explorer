@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { coverContrast, GRIT_M, gritSlope, NO_SLOPE, relief, RELIEF_SIZE, slopeAt, slopeAtMetre, SLOPE_RANGE, STEEPEST } from "../src/ground-relief.ts";
 import { GroundClipmap, type ClipmapSetup } from "../src/ground-clipmap.ts";
-import { FAR_LAND_N, farLandTable, landShadow } from "../src/gpu-far-land.ts";
+import { createFarLand, FAR_LAND_N, farLandTable, landShadow } from "../src/gpu-far-land.ts";
 import { skyLean } from "../src/ground-sky.ts";
 import { ROCK_FOOT, rockShapes } from "../src/gpu-rocks.ts";
 import { ROCK_SHAPES } from "../src/ground-rocks.ts";
@@ -144,6 +144,15 @@ test("the land's shadow reaches as far as a ray walked toward the sun says, whic
   }
   const noon = landShadow(t, u, 5);
   assert.deepEqual(noon.top, t.z, "a high sun leaves every place its own ground");
+});
+
+test("the land's shadow by night says nothing on the console: a line for every sample held the page for seconds", (t) => {
+  const said = t.mock.method(console, "warn", () => {});
+  const land = createFarLand();
+  land.set(farLandTable((x) => 500 + x / 100, [120e3, 30e3, 6e3], R));
+  for (const down of [0.5, 0.9, 0.9999, 1]) land.sun(Math.sqrt(1 - down * down), 0, -down), land.set(farLandTable(() => 0, [120e3, 30e3, 6e3], R));
+  land.dispose();
+  assert.equal(said.mock.callCount(), 0);
 });
 
 test("the sky lights a slope that faces its bright side more, to first order exactly; an even sky, all alike", () => {

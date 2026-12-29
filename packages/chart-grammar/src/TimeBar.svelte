@@ -167,7 +167,7 @@
   {/if}
   <div class="line" role="group" aria-label="Marks">
     <span class="rule" aria-hidden="true"></span>
-    {#each placed as m (m.label + m.t)}
+    {#each placed as m}
       <button type="button" class="mark {m.kind}" class:authored={m.authored} class:named={m.named} style:left="{m.x * 100}%" title="{m.label}: {frameDate(m.t, time.unit)}" aria-label="{m.label}, {frameDate(m.t, time.unit)}" disabled={time.readOnly} onclick={() => ((running = false), (winding = null), time.go(m.t))} data-mark-at={m.t}>
         <span class="dot" aria-hidden="true"></span>{#if m.named}<span class="label">{m.label}</span>{/if}
       </button>

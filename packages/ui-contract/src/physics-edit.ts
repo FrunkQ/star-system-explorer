@@ -25,7 +25,8 @@ export function benchRef(scene: SystemScene, ws: Workspace, flow: string, doc?: 
   const subjects = [...scene.subjects].sort((a, b) => Number(b.address === ws.selection) - Number(a.address === ws.selection));
   for (const s of subjects) {
     const f = s.facts.find((x) => x.why?.flow === flow);
-    if (f?.why) return { ref: { flow, inputs: f.why.inputs }, label: s.label, thing: s.address };
+    // Read at the campaign's now, as a draft is tried there.
+    if (f?.why) return { ref: { flow, inputs: f.why.inputs, ...(f.why.world ? { world: f.why.world } : {}) }, label: s.label, thing: s.address };
   }
   // A chain of the campaign's own (CT2): what the kernel read for the selected thing, else for the first it ran for.
   if (doc?.attach) {

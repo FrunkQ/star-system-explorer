@@ -3,10 +3,12 @@
 //! every star's luminosity and temperature in expectation, not one draw.
 //! This is the same quadrature as the count tree's class shares (Y1): the
 //! IMF on three grids (the bulk, the brightest per cent and per mille) by
-//! 48 log-age bins of the birth history at the place's radius. Each point
+//! log-age bins of the birth history at the place's radius. Each point
 //! carries its share of the systems there, its class, luminosity and
 //! temperature. Companions are not in it (fudge F36).
 
+use crate::infall::GYR;
+use crate::layers::{span_of, ByAge};
 use crate::stars::{imf_quantile, Stars};
 use sse_core::math as m;
 
@@ -18,6 +20,9 @@ pub struct LightPoint {
     imf_share: f64,
     /// Its age bin (an index into the grid's).
     age: usize,
+    /// The span of ages it falls in (`layers`), which says how thick a layer
+    /// its stars lie in.
+    pub span: usize,
     pub class: usize,
     pub luminosity_lsun: f64,
     pub teff_k: f64,
@@ -41,16 +46,8 @@ impl Stars<'_> {
         let p = &self.params;
         let t_now = t_myr / 1000.0;
         let oldest = (t_now - self.env.disc.t_start_gyr).max(1e-3);
-        let na = 48;
-        let age_edges: Vec<f64> = (0..=na)
-            .map(|k| {
-                if k == 0 {
-                    0.0
-                } else {
-                    1.0e-4 * m::pow(oldest / 1.0e-4, (k - 1) as f64 / (na - 1) as f64)
-                }
-            })
-            .collect();
+        let age_edges = crate::layers::age_edges(oldest * GYR, 48).into_iter();
+        let age_edges: Vec<f64> = age_edges.map(|e| e / GYR).collect();
         let ages: Vec<f64> = age_edges
             .windows(2)
             .map(|e| {
@@ -61,6 +58,7 @@ impl Stars<'_> {
                 }
             })
             .collect();
+        let spans: Vec<usize> = ages.iter().map(|a| span_of(*a * GYR)).collect();
         let mut points = vec![];
         for (lo, hi, nm) in [(0.0, 0.99, 256), (0.99, 0.999, 128), (0.999, 1.0, 128)] {
             let du = (hi - lo) / nm as f64;
@@ -72,6 +70,7 @@ impl Stars<'_> {
                     points.push(LightPoint {
                         imf_share: du,
                         age: k,
+                        span: spans[k],
                         class: p.class_of(s.luminosity_lsun),
                         luminosity_lsun: s.luminosity_lsun,
                         teff_k: s.teff_k,
@@ -86,8 +85,9 @@ impl Stars<'_> {
         }
     }
 
-    /// Each point's share of the systems at galactocentric radius `r_kpc`,
-    /// from the birth history there (all shares sum to 1; 0 for the unborn).
+    /// Each point's share of the systems of its own span of ages at
+    /// galactocentric radius `r_kpc`, from the birth history there (each
+    /// span's shares sum to 1; 0 for the unborn).
     pub fn light_weights(&self, grid: &LightGrid, r_kpc: f64) -> Vec<f64> {
         let (cdf, acc) = self.birth_cdf_at(r_kpc, grid.t_now);
         let born_by = |t: f64| crate::stars::birth_share(&cdf, acc, t);
@@ -101,10 +101,13 @@ impl Stars<'_> {
             .iter()
             .map(|q| q.imf_share * shares.get(q.age).copied().unwrap_or(0.0))
             .collect();
-        let total: f64 = out.iter().sum();
-        if total > 0.0 {
-            for w in out.iter_mut() {
-                *w /= total;
+        let mut total = ByAge::default();
+        for (q, w) in grid.points.iter().zip(&out) {
+            total[q.span] += w;
+        }
+        for (q, w) in grid.points.iter().zip(out.iter_mut()) {
+            if total[q.span] > 0.0 {
+                *w /= total[q.span];
             }
         }
         out

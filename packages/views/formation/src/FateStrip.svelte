@@ -68,7 +68,7 @@
         <line class="grid" x1={X(k.a)} x2={X(k.a)} y1={T} y2={T + H1 + AFTER} />
         <text class="axis" x={X(k.a)} y={h - 4} text-anchor="middle">{k.label}</text>
       {/each}
-      {#each ticks as k (k.label)}
+      {#each ticks as k}
         <line class="grid" x1={L} x2={L + pw} y1={k.y} y2={k.y} />
         <text class="axis" x={L - 6} y={k.y + 3} text-anchor="end">{k.label.replace(" before", "")}</text>
       {/each}

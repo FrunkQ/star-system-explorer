@@ -17,8 +17,10 @@
         { "name": "loose", "from": "web-cell.loose", "to": "halo", "carries": ["matter"], "about": "Matter falling in on its own." },
         { "name": "cool", "from": "halo.hot", "to": "halo.gas", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Hot gas cooling onto the disc. It loses part of its turning on the way, and the hot gas it leaves keeps that." },
         { "name": "form", "from": "halo.gas", "to": "halo.disc", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Gas turning to stars, in the disc or, in a merger's burst, in the bulge." },
-        { "name": "wind", "from": "halo.gas", "to": "halo.out", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Gas its stars throw out." },
-        { "name": "return", "from": "halo.out", "to": "halo.hot", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Thrown-out gas joining the hot gas again." },
+        { "name": "wind", "from": "halo.gas", "to": "halo.hot", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Gas its stars' winds lift out of the disc, into the hot gas." },
+        { "name": "drive", "from": "halo.hot", "to": "halo.out", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Hot gas the same winds push out of the halo." },
+        { "name": "wait", "from": "halo.hot", "to": "halo.out", "carries": ["matter"], "about": "Gas a halo is too small to pull in, left outside until it is bigger." },
+        { "name": "return", "from": "halo.out", "to": "halo.hot", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Gas from outside, thrown out or left there, joining the hot gas." },
         { "name": "shed", "from": "halo.gas", "to": "halo.hot", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Gas a burst's stars give back at once, too hot to stay." },
         { "name": "stir", "from": "halo.disc", "to": "halo.bulge", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Disc stars a merger scatters into the bulge." }
       ],

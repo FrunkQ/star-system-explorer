@@ -90,7 +90,7 @@
   // UR8: the campaign's craft in orbit and what each is built as, for True to draw beside its world.
   const craftModels = new CraftModels();
   let craftsBuilt = $state.raw<ReadonlyMap<string, SpaceModel | null>>(new Map());
-  const craftsPlaced = $derived(looksTrue ? CraftModels.placed(shipsHere?.now ?? null) : []);
+  const craftsPlaced = $derived(looksTrue ? CraftModels.placed(shipsHere?.now ?? null, shipsHere?.next ?? null) : []);
   // How each one that wears a face feels (SF1), from its readings through the flow; asked again only when they have stirred.
   const craftMoods = new CraftMoods();
   let craftFaces = $state.raw<ReadonlyMap<string, FacePose>>(new Map());
@@ -259,6 +259,16 @@
     const ordered = warmOrder(scene.subjects, sys, sel, worldUses());
     const order = [...ordered.filter((s) => worlds.includes(s)), ...worlds.filter((s) => !ordered.includes(s))];
     keepSystem(sys);
+    // A world some card has read already (its own, or that of a ship over it) wears that face from the first picture: the
+    // reader below asks the kernel the date first, which can be a long queue.
+    untrack(() => {
+      const kept = worlds.flatMap((w) => {
+        const t = trueSurfaces.get(`${sys}|${w.address}`);
+        const face = t && typeof t !== "string" ? t : t === undefined ? trueRough.get(`${sys}|${w.address}`) : undefined;
+        return face && !surfaces.has(w.address) ? [[w.address, face] as const] : [];
+      });
+      if (kept.length) surfaces = new Map([...surfaces, ...kept]);
+    });
     // The reader runs untracked: worlds already kept are put in `surfaces` without waiting, so a tracked read of
     // `surfaces` here would make the effect depend on what it writes and run again without end (the tab froze on
     // choosing a world once one surface was kept, Alex 23 Nov).

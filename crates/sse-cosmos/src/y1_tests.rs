@@ -19,6 +19,7 @@ macro_rules! setup {
             remains: Default::default(),
             texture: Default::default(),
             arms: Default::default(),
+            layers: Default::default(),
         };
         let $st = Stars {
             env: &env,

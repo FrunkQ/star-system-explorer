@@ -2,6 +2,7 @@
 // device has no WebGPU). It is handed camera-relative positions only, already
 // narrowed from f64 (frames.ts), and draws with the camera at the origin, so
 // no large number ever reaches the GPU (rendering rule 3).
+import { HEAT_COUNTS } from "../../ui-contract/src/index.ts";
 import { limbSegments } from "./limb.ts";
 import type { StageLight } from "./lights.ts";
 import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, FrontSide, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, type Object3D, OrthographicCamera, PerspectiveCamera, PointLight, Points, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
@@ -270,9 +271,11 @@ export interface Gpu {
    * Draw a frame. `late`: a picture through the finish builds its shaders in the background (stage/builds.ts), so no
    * tab waits on them. "stand-in": a world whose own are not ready is a plain ball of its colour, and other things are
    * left out until they are. "whole": nothing is put in their place (a still, which draws again until all is there).
-   * Absent: built in line. Says what came of it: all "drawn", "part" of it, or "held" (the canvas left as it was).
+   * Absent: built in line. Says what came of it: all "drawn"; "bare", all but what worlds wear (their
+   * clouds and air), which is long in the building and leaves a picture whole enough to sharpen; "part" of it; or "held"
+   * (the canvas left as it was).
    */
-  draw(o: GpuDraw, late?: "stand-in" | "whole"): "drawn" | "part" | "held";
+  draw(o: GpuDraw, late?: "stand-in" | "whole"): "drawn" | "bare" | "part" | "held";
   /** Shaders being built in the background. */
   readonly builds: Builds;
   dispose(): void;
@@ -663,11 +666,12 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   };
   const discMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide });
   // A body's own light in a mapped band, as grey (linear, so the steps of the log scale read evenly once encoded).
-  const greys = new Map<number, MeshBasicMaterial>();
-  const greyMat = (v: number | readonly [number, number, number]) => {
+  // `counts`: a star in a key's colours is drawn many times over its own, as an engine is (ui-contract heat-ramp.ts).
+  const greys = new Map<string, MeshBasicMaterial>();
+  const greyMat = (v: number | readonly [number, number, number], counts = 1) => {
     const c = typeof v === "number" ? new Color().setScalar(Math.round(Math.max(0, Math.min(1, v)) * 64) / 64) : new Color().setRGB(v[0], v[1], v[2]);
-    const k = c.getHex();
-    return greys.get(k) ?? (greys.set(k, new MeshBasicMaterial({ color: c })), greys.get(k)!);
+    const k = `${c.getHex()}|${counts}`;
+    return greys.get(k) ?? (greys.set(k, new MeshBasicMaterial({ color: c.multiplyScalar(counts) })), greys.get(k)!);
   };
   // Pictures added as light (a star's halo): a texture per key, remade when its version changes; rows turned over.
   const pics = new Map<string, { tex: DataTexture; version: number; width: number }>();
@@ -915,7 +919,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         const m =
           it.chart && it.mesh
             ? new Mesh(chartGeom(it.id, it.mesh, it.chart), chartMat(it.id, it.chart))
-            : new Mesh(it.mesh ? meshGeom(it.mesh) : o.light || it.frame ? globeFor(disc_px, dist, it.radius) : limbSegments(disc_px) <= 32 ? sphere : globeFor(disc_px, dist, it.radius), it.emit !== undefined ? greyMat(it.emit) : lit ? (surfaceMat ?? litMat(it)) : mat(it.colour));
+            : new Mesh(it.mesh ? meshGeom(it.mesh) : o.light || it.frame ? globeFor(disc_px, dist, it.radius) : limbSegments(disc_px) <= 32 ? sphere : globeFor(disc_px, dist, it.radius), it.emit !== undefined ? greyMat(it.emit, o.finish?.mapped && it.shines ? HEAT_COUNTS : 1) : lit ? (surfaceMat ?? litMat(it)) : mat(it.colour));
         m.position.set(it.rel[0], it.rel[1], it.rel[2]);
         m.scale.setScalar(it.radius);
         if (it.frame) {
@@ -1224,10 +1228,12 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         const b = (spaceBuilt ??= createSpaceBuilt(renderer, backend));
         if (b.set(o.builts.things, camera.near, o.height / 2 / Math.tan(o.fovY / 2), camera, o.builts.world)) (scene.add(b.group), (crafts = true));
       } else if (spaceBuilt) (spaceBuilt.dispose(), (spaceBuilt = null));
-      renderer.setSize(o.width, o.height, false);
-      let came = "drawn" as "drawn" | "part" | "held";
+      // Only when it changes: setting a canvas's size, even to what it is, has the browser make its pictures anew.
+      const [w, h] = [Math.floor(o.width * renderer.getPixelRatio()), Math.floor(o.height * renderer.getPixelRatio())];
+      if (canvas.width !== w || canvas.height !== h) renderer.setSize(o.width, o.height, false);
+      let came = "drawn" as "drawn" | "bare" | "part" | "held";
       const standIn = (missed: ReadonlySet<Object3D>) => {
-        came = "part";
+        came = [...missed].every((x) => dress.has(x)) ? "bare" : "part";
         let put = false;
         if (late === "stand-in")
           for (const x of missed) {

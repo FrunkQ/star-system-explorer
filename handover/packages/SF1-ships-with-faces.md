@@ -58,6 +58,11 @@ shut eye is a painted lid. Three traps, all mended there:
   whole.
 - The Moment slider's own steps are coarser than a picture of a slow shot, so the film sets it to take any value.
 
+On main at 7181e853, with the Kittiwake (29 Dec 2026): the eyes read from the glowing belly to the ground. The picture jumped 45%
+brighter 40 m up: the camera's meter took the engine flame's pool on the sunlit ground for a dark patch, because it counted the
+flame's light without the sunlight already there. A light is now never counted as darker than the picture it falls in
+(`ground-air.ts` `adaptedExposureView`), which mends every craft that lands under power by day.
+
 ## Known limits
 
 - In space a craft feels no push: `ships_at` says how hard its engines burn as a share of full, not the acceleration. Its tanks read full

@@ -369,7 +369,7 @@
           {/if}
         {/if}
         <h4>The model's limits</h4>
-        <ul>{#each [...view.model, ...notesHere] as m (m)}<li>{m}</li>{/each}</ul>
+        <ul>{#each [...view.model, ...notesHere] as m}<li>{m}</li>{/each}</ul>
       {/if}
     </aside>
   </div>
@@ -493,7 +493,7 @@
   .ledger {
     border: 1px solid var(--sse-ink);
     padding: 14px 18px;
-    background: var(--sse-paper, var(--sse-ground));
+    background: var(--sse-ground);
     min-width: 0;
     overflow-x: auto;
   }

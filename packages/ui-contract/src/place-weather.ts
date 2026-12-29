@@ -495,6 +495,19 @@ export function weatherWords(p: PlaceWeather, hour: number | null = null): Weath
   return { title: "Weather", now: nowLines(p), sea: seaLines(p), outside, coming: comingLines(p), calm: `No storm in the next ${waitWords(p.ahead_days ?? 0, p.solar_day_days)}.`, year: yearLines(p) };
 }
 
+/**
+ * The air (or, with none, the bare ground) outside, for the box over the picture: this place's own as its card says it,
+ * else the whole world's, said to be its average. The box said the world's mean as if it were the air at the door.
+ */
+export function outsideFigures(p: PlaceWeather | null, world: { t_k: number; pressure_bar: number }, hour: number | null = null): string {
+  const ground = bareGroundK(p, hour);
+  if (ground !== null) return `no air, ground ${warmth(ground)}`;
+  const bar = p ? p.now.pressure_bar : world.pressure_bar;
+  const air = bar > 0 ? say(bar * sheetUnitFactor("bar"), "pressure").text : "no air";
+  const k = p ? p.now.temperature_k : world.t_k;
+  return k > 0 ? `${air}, ${warmth(k)}${p ? "" : " on average over the world"}` : air;
+}
+
 /** "12.3° N, 45.6° W". */
 export function latLonWords(lat: number, lon: number): string {
   const d = (x: number) => sayNumber(Math.abs(x), 3, { decimals: 1 });

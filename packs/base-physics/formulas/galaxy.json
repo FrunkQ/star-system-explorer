@@ -1,7 +1,7 @@
 {
  "format": "sse.formulas/1",
  "family": "sse.galaxy",
- "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it and what arms a passing galaxy raises (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), what its turning is and does (AM1), and how its gas cools, lands, makes stars and blows away, how companions fall in, and when a disc is steady (AM2). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+ "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it and what arms a passing galaxy raises (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), what its turning is and does (AM1), and how its gas cools, lands, makes stars and blows away, how companions fall in, and when a disc is steady (AM2); how winds lift, throw out and bring back gas, how hot gas cools and a black hole keeps it hot, what falls in at all, how holes grow, what mergers do, and how metals spread (AM5). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
  "atoms": [
   {
    "id": "sse.galaxy.dust_depth",
@@ -3512,19 +3512,21 @@
     {
      "param": "turning_kept_cooling",
      "letter": "k",
-     "default": 0.4,
+     "default": 1.0,
      "range": [
       0.2,
       1.0
      ],
-     "description": "share of its turning that hot gas keeps as it cools onto a disc (Stevens et al. 2017: it loses about 60%, much the same at every date they looked at)"
+     "description": "share of its turning that hot gas keeps as it cools onto a disc (Hou et al. 2021 and Hafen et al. 2022: about all; Stevens et al. 2017: 0.4)"
     }
    ],
    "references": [
+    "Hou, J., Lacey, C. G. and Frenk, C. S. 2021, MNRAS 507, 4241: how well is angular momentum accretion modelled in semi-analytic galaxy formation models? doi:10.1093/mnras/stab2454",
+    "Hafen, Z. et al. 2022, MNRAS 514, 5056: hot-mode accretion and the physics of thin-disc galaxy formation. doi:10.1093/mnras/stac1603",
     "Stevens, A. R. H. et al. 2017, MNRAS 467, 2066: how to get cool in the heat, comparing analytic models of hot, cold and cooling gas in haloes and galaxies with EAGLE; gas that cools starts out turning as the hot gas does and loses about 60% of it on the way. doi:10.1093/mnras/stx243",
     "DeFelippis, D., Genel, S., Bryan, G. L. and Fall, S. M. 2017, ApJ 841, 16: the impact of galactic winds on the angular momentum of disk galaxies in the Illustris simulation; gas loses about 0.4 dex between the halo and the galaxy and gains about 0.2 dex in the wind fountain. doi:10.3847/1538-4357/aa6dfc"
    ],
-   "shown": "j = 0.4 j_hot",
+   "shown": "j = j_hot",
    "equation": {
     "name": "How much of its turning hot gas keeps as it cools onto a disc",
     "formula": "j = k * J",
@@ -3548,25 +3550,25 @@
      }
     },
     "source": {
-     "text": "Stevens et al. 2017, MNRAS 467, 2066",
-     "doi": "10.1093/mnras/stx243",
-     "where": "section 4.1: the net loss while cooling, 55 to 64% from one date to another"
+     "text": "Hou, Lacey and Frenk 2021, MNRAS 507, 4241",
+     "doi": "10.1093/mnras/stab2454",
+     "where": "abstract and discussion: gas cooling out of a halo about keeps its turning"
     },
     "explain": {
-     "curious": "Hot gas round a galaxy is held up by its heat. As it cools it sinks, dragging on the hot gas it passes and swinging round to line up with the disc. By the time it lands it has handed on more than half of its turning, so the disc is smaller than the gas around it would suggest.",
-     "science": "An average over galaxies like the Milky Way in the EAGLE simulations. Illustris finds much the same loss, 0.37 dex. Part of the loss is gas that came in at a slant swinging round into the disc's plane. The hot gas keeps what is lost."
+     "curious": "Hot gas round a galaxy is held up by its heat. As it cools it sinks, and like a skater pulling in their arms it goes round faster. It lands where that turning holds it, so how much the gas turns sets how wide the disc is.",
+     "science": "The simulations disagree: Hou et al. 2021 and Hafen et al. 2022 follow the gas and find its turning about kept, Stevens et al. 2017 find 60% lost and Illustris 0.37 dex. All kept is taken here; set 0.4 for the other answer. The hot gas keeps whatever is lost."
     },
     "examples": [
      {
       "J": 9e+25,
-      "k": 0.4,
-      "j": 3.6000000000000006e+25,
+      "k": 1.0,
+      "j": 9e+25,
       "tolerance": 1e-09
      },
      {
       "J": 2e+25,
-      "k": 0.4,
-      "j": 8.000000000000001e+24,
+      "k": 1.0,
+      "j": 2e+25,
       "tolerance": 1e-09
      }
     ]
@@ -3752,370 +3754,6 @@
       "S": 14365.357385172925,
       "R": 9.257032744474101e+19,
       "u": 117.33506660169469,
-      "tolerance": 1e-09
-     }
-    ]
-   }
-  },
-  {
-   "id": "sse.galaxy.inflow_enrichment",
-   "version": "1.0.0",
-   "cost": "trivial",
-   "inputs": [
-    {
-     "port": "galaxy.halo_mass",
-     "letter": "M"
-    }
-   ],
-   "outputs": [
-    {
-     "port": "galaxy.inflow_enrichment",
-     "letter": "e"
-    }
-   ],
-   "params": [
-    {
-     "param": "enrichment_small",
-     "letter": "z1",
-     "default": 3.0,
-     "range": [
-      1.0,
-      4.0
-     ],
-     "description": "metals of gas flowing into a small halo's galaxy over the halo gas's (Oren et al. 2026: a peak of 3)"
-    },
-    {
-     "param": "enrichment_small_mass",
-     "letter": "M1",
-     "default": 5.96522961e+40,
-     "range": [
-      1.98840987e+40,
-      1.98840987e+41
-     ],
-     "description": "the halo mass where it peaks, kg (3e10 solar masses)"
-    },
-    {
-     "param": "enrichment_big",
-     "letter": "z2",
-     "default": 1.5,
-     "range": [
-      1.0,
-      2.0
-     ],
-     "description": "the same for a big halo (Oren et al. 2026: about 1.5 at every date)"
-    },
-    {
-     "param": "enrichment_big_mass",
-     "letter": "M2",
-     "default": 1.193045922e+42,
-     "range": [
-      5.96522961e+41,
-      1.98840987e+42
-     ],
-     "description": "the halo mass from which it stays so, kg (6e11 solar masses)"
-    }
-   ],
-   "references": [
-    "Oren, Y. et al. 2026, ApJ 999, 259: the cosmic baryon cycle in IllustrisTNG, flows of mass, energy, and metals; gas flowing into a galaxy holds 1.5 to 3 times the metals of the halo's gas as a whole. doi:10.3847/1538-4357/ae41bc"
-   ],
-   "shown": "ζ = 3 at 3 × 10¹⁰ M☉ falling to 1.5 at 6 × 10¹¹ M☉ and above",
-   "equation": {
-    "name": "How much richer the gas a galaxy takes in is than its halo",
-    "formula": "e = max(z2, min(z1, z1 * (M / M1) ^ (ln(z2 / z1) / ln(M2 / M1))))",
-    "inputs": {
-     "M": {
-      "kind": "galaxy.halo_mass",
-      "unit": "kg",
-      "name": "mass of the galaxy's halo, dark matter and all"
-     },
-     "z1": {
-      "kind": "model.enrichment_small",
-      "unit": "1",
-      "name": "metals over the halo gas's, for a small halo"
-     },
-     "M1": {
-      "kind": "model.enrichment_small_mass",
-      "unit": "kg",
-      "name": "that small halo's mass"
-     },
-     "z2": {
-      "kind": "model.enrichment_big",
-      "unit": "1",
-      "name": "metals over the halo gas's, for a big halo"
-     },
-     "M2": {
-      "kind": "model.enrichment_big_mass",
-      "unit": "kg",
-      "name": "that big halo's mass"
-     }
-    },
-    "outputs": {
-     "e": {
-      "kind": "galaxy.inflow_enrichment",
-      "unit": "1",
-      "name": "metals in each kilogram flowing in, over those in each kilogram of the halo's gas"
-     }
-    },
-    "source": {
-     "text": "Oren et al. 2026, ApJ 999, 259",
-     "doi": "10.3847/1538-4357/ae41bc",
-     "where": "section 7.2 and figure 15, right panel"
-    },
-    "explain": {
-     "curious": "Winds carry metals out of a galaxy into the great cloud of hot gas round it, where they thin out. They thin out less near the galaxy, and it is that nearer, richer gas that falls back in.",
-     "science": "A straight line in the logarithms between the two values the paper gives in words; below the small mass, where the paper finds it dropping again, it is held. It is an average over galaxies in the IllustrisTNG simulation."
-    },
-    "examples": [
-     {
-      "M": 1.98840987e+40,
-      "z1": 3.0,
-      "M1": 5.96522961e+40,
-      "z2": 1.5,
-      "M2": 1.193045922e+42,
-      "e": 3.0,
-      "tolerance": 1e-09
-     },
-     {
-      "M": 1.98840987e+41,
-      "z1": 3.0,
-      "M1": 5.96522961e+40,
-      "z2": 1.5,
-      "M2": 1.193045922e+42,
-      "e": 2.2705888712761197,
-      "tolerance": 1e-09
-     },
-     {
-      "M": 1.98840987e+42,
-      "z1": 3.0,
-      "M1": 5.96522961e+40,
-      "z2": 1.5,
-      "M2": 1.193045922e+42,
-      "e": 1.5,
-      "tolerance": 1e-09
-     }
-    ]
-   }
-  },
-  {
-   "id": "sse.galaxy.stars_from_gas",
-   "version": "1.0.0",
-   "cost": "trivial",
-   "inputs": [
-    {
-     "port": "galaxy.gas_surface_density",
-     "letter": "S"
-    },
-    {
-     "port": "galaxy.star_making_pace",
-     "letter": "A"
-    },
-    {
-     "port": "galaxy.star_making_power",
-     "letter": "n"
-    },
-    {
-     "port": "galaxy.star_making_floor",
-     "letter": "S0"
-    },
-    {
-     "port": "galaxy.star_making_fall",
-     "letter": "b"
-    }
-   ],
-   "outputs": [
-    {
-     "port": "galaxy.star_making",
-     "letter": "s"
-    }
-   ],
-   "params": [
-    {
-     "param": "one_sun_per_pc2",
-     "letter": "P1",
-     "default": 0.0020883573722268985,
-     "range": [
-      0.0020883573722268985,
-      0.0020883573722268985
-     ],
-     "description": "one solar mass on each square parsec, kg m⁻²: the gas the pace is quoted at"
-    }
-   ],
-   "references": [
-    "Kennicutt, R. C. 1998, ApJ 498, 541: the global Schmidt law in star-forming galaxies; stars form as gas density to the power 1.4 ± 0.15. doi:10.1086/305588",
-    "Martin, C. L. and Kennicutt, R. C. 2001, ApJ 555, 301: star formation thresholds in galactic disks; star formation drops sharply where the gas is too thin to gather. doi:10.1086/321452",
-    "Leroy, A. K. et al. 2008, AJ 136, 2782: the star formation efficiency in nearby galaxies; cold gas moves at about 11 km/s. doi:10.1088/0004-6256/136/6/2782"
-   ],
-   "shown": "Σ_SFR = A (Σ / 1 M☉ pc⁻²)ⁿ × min(1, Σ/Σ₀)ᵇ",
-   "equation": {
-    "name": "How fast gas turns into stars",
-    "formula": "s = A * (S / P1) ^ n * min(1, S / S0) ^ b",
-    "inputs": {
-     "S": {
-      "kind": "galaxy.gas_surface_density",
-      "unit": "kg m-2",
-      "name": "gas on each square metre of the disc"
-     },
-     "A": {
-      "kind": "galaxy.star_making_pace",
-      "unit": "kg m-2 s-1",
-      "name": "stars made where there is one solar mass of gas on a square parsec"
-     },
-     "n": {
-      "kind": "galaxy.star_making_power",
-      "unit": "1",
-      "name": "how steeply more gas makes more stars"
-     },
-     "S0": {
-      "kind": "galaxy.star_making_floor",
-      "unit": "kg m-2",
-      "name": "gas below which it is too thin to gather into clouds"
-     },
-     "b": {
-      "kind": "galaxy.star_making_fall",
-      "unit": "1",
-      "name": "how steeply star making falls off below that"
-     },
-     "P1": {
-      "kind": "model.one_sun_per_pc2",
-      "unit": "kg m-2",
-      "name": "one solar mass on each square parsec"
-     }
-    },
-    "outputs": {
-     "s": {
-      "kind": "galaxy.star_making",
-      "unit": "kg m-2 s-1",
-      "name": "gas made into stars on each square metre each second"
-     }
-    },
-    "source": {
-     "text": "Kennicutt 1998, ApJ 498, 541",
-     "doi": "10.1086/305588",
-     "where": "equation 4, with a fall-off below a floor"
-    },
-    "explain": {
-     "curious": "Stars form where gas can gather into cold, thick clouds. Twice the gas makes more than twice the stars, because it also gathers faster. Where the gas is spread too thin, in a galaxy's outskirts, almost none form.",
-     "science": "The Kennicutt-Schmidt law, n = 1.4 ± 0.15, holds over discs and starbursts. Where the gas is too thin the measured rate drops quickly (Martin and Kennicutt 2001 see it in 32 discs), here from 4 M☉ pc⁻²; the extra power b there is a round figure, not a fit."
-    },
-    "examples": [
-     {
-      "S": 0.0020883573722268985,
-      "A": 1.6544012949550174e-20,
-      "n": 1.4,
-      "S0": 0.008353429488907594,
-      "b": 2.0,
-      "P1": 0.0020883573722268985,
-      "s": 1.0340008093468859e-21,
-      "tolerance": 1e-09
-     },
-     {
-      "S": 0.008353429488907594,
-      "A": 1.6544012949550174e-20,
-      "n": 1.4,
-      "S0": 0.008353429488907594,
-      "b": 2.0,
-      "P1": 0.0020883573722268985,
-      "s": 1.152191983392742e-19,
-      "tolerance": 1e-09
-     },
-     {
-      "S": 0.06265072116680695,
-      "A": 1.6544012949550174e-20,
-      "n": 1.4,
-      "S0": 0.008353429488907594,
-      "b": 2.0,
-      "P1": 0.0020883573722268985,
-      "s": 1.9346865745871667e-18,
-      "tolerance": 1e-09
-     }
-    ]
-   }
-  },
-  {
-   "id": "sse.galaxy.wind_ease",
-   "version": "1.0.0",
-   "cost": "trivial",
-   "inputs": [
-    {
-     "port": "galaxy.radius",
-     "letter": "r"
-    },
-    {
-     "port": "galaxy.halo_edge",
-     "letter": "R"
-    },
-    {
-     "port": "galaxy.wind_speed_power",
-     "letter": "k"
-    }
-   ],
-   "outputs": [
-    {
-     "port": "galaxy.wind_ease",
-     "letter": "w"
-    }
-   ],
-   "params": [],
-   "references": [
-    "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, 2nd edition, Princeton University Press: section 2.3, the pull and the escape speed of simple haloes. doi:10.1515/9781400828722"
-   ],
-   "shown": "w = (v_esc² / 2V²)^(−k/2), v_esc² = 2V² (1 + ln(R/r))",
-   "equation": {
-    "name": "How much more easily a galaxy's outskirts lose their gas",
-    "formula": "w = (1 + ln(max(1, R / r))) ^ (-k / 2)",
-    "inputs": {
-     "r": {
-      "kind": "galaxy.radius",
-      "unit": "m",
-      "name": "distance from the galaxy's centre"
-     },
-     "R": {
-      "kind": "galaxy.halo_edge",
-      "unit": "m",
-      "name": "distance from the middle to the halo's edge"
-     },
-     "k": {
-      "kind": "galaxy.wind_speed_power",
-      "unit": "1",
-      "name": "how steeply winds weaken with the speed needed to leave"
-     }
-    },
-    "outputs": {
-     "w": {
-      "kind": "galaxy.wind_ease",
-      "unit": "1",
-      "name": "wind for each star made there, over what it would be at the halo's edge"
-     }
-    },
-    "source": {
-     "text": "Binney and Tremaine 2008, Galactic Dynamics, 2nd edition",
-     "doi": "10.1515/9781400828722",
-     "where": "section 2.3: the pull of a halo whose orbits all have one speed, cut off at R"
-    },
-    "explain": {
-     "curious": "Exploding stars blow gas out of a galaxy. Near the middle the pull is strong and most of it stays; out in the thin edge a gentler push is enough. So the outskirts lose more gas for every star they make.",
-     "science": "In a halo with one circular speed V out to R, the speed needed to leave is v_esc² = 2V²(1 + ln(R/r)). A galaxy's wind goes as speed to the −k, k = 2 for winds driven by energy, and the same is taken to hold from place to place inside it. The galaxy's whole wind is kept: only its share by place changes."
-    },
-    "examples": [
-     {
-      "r": 6.171355162982734e+19,
-      "R": 7.714193953728418e+21,
-      "k": 2.0,
-      "w": 0.171576213133451,
-      "tolerance": 1e-09
-     },
-     {
-      "r": 2.4685420651930937e+20,
-      "R": 7.714193953728418e+21,
-      "k": 2.0,
-      "w": 0.22512283610510195,
-      "tolerance": 1e-09
-     },
-     {
-      "r": 9.257032744474101e+21,
-      "R": 7.714193953728418e+21,
-      "k": 2.0,
-      "w": 1.0,
       "tolerance": 1e-09
      }
     ]
@@ -4309,6 +3947,2551 @@
       "M": 1.590727896e+41,
       "h": 6.171355162982734e+19,
       "e": 0.4821913947977317,
+      "tolerance": 1e-09
+     }
+    ]
+   },
+   "constants": {
+    "G": "sheet/G"
+   }
+  },
+  {
+   "id": "sse.galaxy.wind_lifted",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.halo_speed",
+     "letter": "V"
+    },
+    {
+     "port": "web.redshift",
+     "letter": "z"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.wind_lifted",
+     "letter": "e"
+    }
+   ],
+   "params": [
+    {
+     "param": "lifted_late",
+     "letter": "c1",
+     "default": 6.4,
+     "range": [
+      5.4,
+      7.4
+     ],
+     "description": "power of ten of the loading at 1 km/s, redshift 0 to 0.5"
+    },
+    {
+     "param": "lifted_middle",
+     "letter": "c2",
+     "default": 5.5,
+     "range": [
+      4.5,
+      6.5
+     ],
+     "description": "power of ten of the loading at 1 km/s, redshift 0.5 to 2"
+    },
+    {
+     "param": "lifted_early",
+     "letter": "c3",
+     "default": 4.6,
+     "range": [
+      3.5999999999999996,
+      5.6
+     ],
+     "description": "power of ten of the loading at 1 km/s, redshift 2 to 4"
+    },
+    {
+     "param": "lifted_fall_late",
+     "letter": "k1",
+     "default": 3.3,
+     "range": [
+      2.3,
+      4.3
+     ],
+     "description": "how steeply it falls with speed, redshift 0 to 0.5"
+    },
+    {
+     "param": "lifted_fall_middle",
+     "letter": "k2",
+     "default": 2.6,
+     "range": [
+      1.6,
+      3.6
+     ],
+     "description": "how steeply it falls with speed, redshift 0.5 to 2"
+    },
+    {
+     "param": "lifted_fall_early",
+     "letter": "k3",
+     "default": 2.0,
+     "range": [
+      1.0,
+      3.0
+     ],
+     "description": "how steeply it falls with speed, redshift 2 to 4"
+    },
+    {
+     "param": "one_km_per_s",
+     "letter": "v0",
+     "default": 1000.0,
+     "range": [
+      1000.0,
+      1000.0
+     ],
+     "description": "one kilometre a second, the speed the lines are quoted at"
+    }
+   ],
+   "references": [
+    "Pandya, V. et al. 2021, MNRAS 508, 2979: characterizing mass, momentum, energy, and metal outflow rates of multiphase galactic winds in the FIRE-2 cosmological simulations. doi:10.1093/mnras/stab2714"
+   ],
+   "shown": "η = 10^6.4 V^−3.3 now, 10^5.5 V^−2.6 at z ≈ 1, 10^4.6 V^−2.0 at z ≈ 3",
+   "equation": {
+    "name": "How much gas a galaxy's winds lift out of its disc",
+    "formula": "u = clamp(ln((1 + z) / (5 / 4)) / ln((9 / 4) / (5 / 4)), 0, 1)\nw = clamp(ln((1 + z) / (9 / 4)) / ln(4 / (9 / 4)), 0, 1)\nl = log10(V / v0)\ny1 = c1 - k1 * l\ny2 = c2 - k2 * l\ny3 = c3 - k3 * l\ne = 10 ^ (y1 + (y2 - y1) * u + (y3 - y2) * w)",
+    "inputs": {
+     "V": {
+      "kind": "galaxy.halo_speed",
+      "unit": "m s-1",
+      "name": "speed of a circular orbit at the edge of the galaxy's halo"
+     },
+     "z": {
+      "kind": "web.redshift",
+      "unit": "1",
+      "name": "redshift: how much the universe has stretched light since"
+     },
+     "c1": {
+      "kind": "model.lifted_late",
+      "unit": "1",
+      "name": "power of ten of the loading at 1 km/s, redshift 0 to 0.5"
+     },
+     "k1": {
+      "kind": "model.lifted_fall_late",
+      "unit": "1",
+      "name": "how steeply it falls with speed, redshift 0 to 0.5"
+     },
+     "c2": {
+      "kind": "model.lifted_middle",
+      "unit": "1",
+      "name": "power of ten of the loading at 1 km/s, redshift 0.5 to 2"
+     },
+     "k2": {
+      "kind": "model.lifted_fall_middle",
+      "unit": "1",
+      "name": "how steeply it falls with speed, redshift 0.5 to 2"
+     },
+     "c3": {
+      "kind": "model.lifted_early",
+      "unit": "1",
+      "name": "power of ten of the loading at 1 km/s, redshift 2 to 4"
+     },
+     "k3": {
+      "kind": "model.lifted_fall_early",
+      "unit": "1",
+      "name": "how steeply it falls with speed, redshift 2 to 4"
+     },
+     "v0": {
+      "kind": "model.one_km_per_s",
+      "unit": "m s-1",
+      "name": "one kilometre a second"
+     }
+    },
+    "outputs": {
+     "e": {
+      "kind": "galaxy.wind_lifted",
+      "unit": "1",
+      "name": "gas lifted into the hot halo for each kilogram of stars made"
+     }
+    },
+    "source": {
+     "text": "Pandya et al. 2021, MNRAS 508, 2979",
+     "doi": "10.1093/mnras/stab2714",
+     "where": "section 4.2: the lines for the wind leaving the galaxy, at three spans of date"
+    },
+    "explain": {
+     "curious": "Exploding stars blow gas out of a galaxy. A small galaxy has little pull, so for every star it makes it may lose ten times as much gas. A big one hardly loses any.",
+     "science": "Read off simulated galaxies in the FIRE-2 runs, where the winds come from the stars themselves. The three spans of date are joined by straight lines in ln(1 + z), and held at the ends."
+    },
+    "examples": [
+     {
+      "V": 45000.0,
+      "z": 0.0,
+      "c1": 6.4,
+      "c2": 5.5,
+      "c3": 4.6,
+      "k1": 3.3,
+      "k2": 2.6,
+      "k3": 2.0,
+      "v0": 1000.0,
+      "e": 8.798298749901287,
+      "tolerance": 1e-09
+     },
+     {
+      "V": 150000.0,
+      "z": 0.7,
+      "c1": 6.4,
+      "c2": 5.5,
+      "c3": 4.6,
+      "k1": 3.3,
+      "k2": 2.6,
+      "k3": 2.0,
+      "v0": 1000.0,
+      "e": 0.3507054309488491,
+      "tolerance": 1e-09
+     },
+     {
+      "V": 200000.0,
+      "z": 5.0,
+      "c1": 6.4,
+      "c2": 5.5,
+      "c3": 4.6,
+      "k1": 3.3,
+      "k2": 2.6,
+      "k3": 2.0,
+      "v0": 1000.0,
+      "e": 0.9952679263837421,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.wind_thrown_out",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.halo_speed",
+     "letter": "V"
+    },
+    {
+     "port": "web.redshift",
+     "letter": "z"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.wind_thrown_out",
+     "letter": "e"
+    }
+   ],
+   "params": [
+    {
+     "param": "thrown_late",
+     "letter": "c1",
+     "default": 8.26,
+     "range": [
+      7.26,
+      9.26
+     ],
+     "description": "power of ten of the loading at 1 km/s, redshift 0 to 0.5"
+    },
+    {
+     "param": "thrown_middle",
+     "letter": "c2",
+     "default": 6.86,
+     "range": [
+      5.86,
+      7.86
+     ],
+     "description": "power of ten of the loading at 1 km/s, redshift 0.5 to 2"
+    },
+    {
+     "param": "thrown_early",
+     "letter": "c3",
+     "default": 5.45,
+     "range": [
+      4.45,
+      6.45
+     ],
+     "description": "power of ten of the loading at 1 km/s, redshift 2 to 4"
+    },
+    {
+     "param": "thrown_fall_late",
+     "letter": "k1",
+     "default": 4.28,
+     "range": [
+      3.2800000000000002,
+      5.28
+     ],
+     "description": "how steeply it falls with speed, redshift 0 to 0.5"
+    },
+    {
+     "param": "thrown_fall_middle",
+     "letter": "k2",
+     "default": 3.24,
+     "range": [
+      2.24,
+      4.24
+     ],
+     "description": "how steeply it falls with speed, redshift 0.5 to 2"
+    },
+    {
+     "param": "thrown_fall_early",
+     "letter": "k3",
+     "default": 2.31,
+     "range": [
+      1.31,
+      3.31
+     ],
+     "description": "how steeply it falls with speed, redshift 2 to 4"
+    },
+    {
+     "param": "one_km_per_s",
+     "letter": "v0",
+     "default": 1000.0,
+     "range": [
+      1000.0,
+      1000.0
+     ],
+     "description": "one kilometre a second, the speed the lines are quoted at"
+    }
+   ],
+   "references": [
+    "Pandya, V. et al. 2021, MNRAS 508, 2979: characterizing mass, momentum, energy, and metal outflow rates of multiphase galactic winds in the FIRE-2 cosmological simulations. doi:10.1093/mnras/stab2714"
+   ],
+   "shown": "η = 10^8.26 V^−4.28 now, 10^6.86 V^−3.24 at z ≈ 1, 10^5.45 V^−2.31 at z ≈ 3",
+   "equation": {
+    "name": "How much gas a galaxy's winds throw out of its halo",
+    "formula": "u = clamp(ln((1 + z) / (5 / 4)) / ln((9 / 4) / (5 / 4)), 0, 1)\nw = clamp(ln((1 + z) / (9 / 4)) / ln(4 / (9 / 4)), 0, 1)\nl = log10(V / v0)\ny1 = c1 - k1 * l\ny2 = c2 - k2 * l\ny3 = c3 - k3 * l\ne = 10 ^ (y1 + (y2 - y1) * u + (y3 - y2) * w)",
+    "inputs": {
+     "V": {
+      "kind": "galaxy.halo_speed",
+      "unit": "m s-1",
+      "name": "speed of a circular orbit at the edge of the galaxy's halo"
+     },
+     "z": {
+      "kind": "web.redshift",
+      "unit": "1",
+      "name": "redshift: how much the universe has stretched light since"
+     },
+     "c1": {
+      "kind": "model.thrown_late",
+      "unit": "1",
+      "name": "power of ten of the loading at 1 km/s, redshift 0 to 0.5"
+     },
+     "k1": {
+      "kind": "model.thrown_fall_late",
+      "unit": "1",
+      "name": "how steeply it falls with speed, redshift 0 to 0.5"
+     },
+     "c2": {
+      "kind": "model.thrown_middle",
+      "unit": "1",
+      "name": "power of ten of the loading at 1 km/s, redshift 0.5 to 2"
+     },
+     "k2": {
+      "kind": "model.thrown_fall_middle",
+      "unit": "1",
+      "name": "how steeply it falls with speed, redshift 0.5 to 2"
+     },
+     "c3": {
+      "kind": "model.thrown_early",
+      "unit": "1",
+      "name": "power of ten of the loading at 1 km/s, redshift 2 to 4"
+     },
+     "k3": {
+      "kind": "model.thrown_fall_early",
+      "unit": "1",
+      "name": "how steeply it falls with speed, redshift 2 to 4"
+     },
+     "v0": {
+      "kind": "model.one_km_per_s",
+      "unit": "m s-1",
+      "name": "one kilometre a second"
+     }
+    },
+    "outputs": {
+     "e": {
+      "kind": "galaxy.wind_thrown_out",
+      "unit": "1",
+      "name": "gas pushed out past the halo's edge for each kilogram of stars made"
+     }
+    },
+    "source": {
+     "text": "Pandya et al. 2021, MNRAS 508, 2979",
+     "doi": "10.1093/mnras/stab2714",
+     "where": "the paper's own tables of each galaxy: loading at the halo's edge against its speed, the galaxies below 10^12.5 solar masses today; the lines are ours"
+    },
+    "explain": {
+     "curious": "Some of the wind does not stop at the hot gas round the galaxy but leaves altogether, pushing some of that hot gas out with it. In a small halo more is thrown out than was lifted. In one like the Milky Way's, next to nothing is.",
+     "science": "Our straight lines through the paper's tables scatter by 0.37, 0.25 and 0.20 powers of ten, from late to early. The same fitting on the wind that leaves the galaxy gives back the paper's own published lines."
+    },
+    "examples": [
+     {
+      "V": 45000.0,
+      "z": 0.0,
+      "c1": 8.26,
+      "c2": 6.86,
+      "c3": 5.45,
+      "k1": 4.28,
+      "k2": 3.24,
+      "k3": 2.31,
+      "v0": 1000.0,
+      "e": 15.28447201280778,
+      "tolerance": 1e-09
+     },
+     {
+      "V": 150000.0,
+      "z": 0.7,
+      "c1": 8.26,
+      "c2": 6.86,
+      "c3": 5.45,
+      "k1": 4.28,
+      "k2": 3.24,
+      "k3": 2.31,
+      "v0": 1000.0,
+      "e": 0.24995112717370296,
+      "tolerance": 1e-09
+     },
+     {
+      "V": 200000.0,
+      "z": 5.0,
+      "c1": 8.26,
+      "c2": 6.86,
+      "c3": 5.45,
+      "k1": 4.28,
+      "k2": 3.24,
+      "k3": 2.31,
+      "v0": 1000.0,
+      "e": 1.3633919016257934,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.wind_metals",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.stellar_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.wind_metals",
+     "letter": "s"
+    }
+   ],
+   "params": [
+    {
+     "param": "wind_metals_at",
+     "letter": "a",
+     "default": -0.005,
+     "range": [
+      -0.3,
+      0.0
+     ],
+     "description": "power of ten of the share at a billion solar masses of stars"
+    },
+    {
+     "param": "wind_metals_small",
+     "letter": "b",
+     "default": 0.04,
+     "range": [
+      0.0,
+      0.2
+     ],
+     "description": "how steeply the share falls with mass below that"
+    },
+    {
+     "param": "wind_metals_big",
+     "letter": "c",
+     "default": 0.44,
+     "range": [
+      0.2,
+      0.7
+     ],
+     "description": "how steeply it falls above"
+    },
+    {
+     "param": "wind_metals_mass",
+     "letter": "M0",
+     "default": 1.98840987e+39,
+     "range": [
+      9.94204935e+38,
+      3.97681974e+39
+     ],
+     "description": "the mass where the line bends, kg (1e9 solar masses)"
+    }
+   ],
+   "references": [
+    "Pandya, V. et al. 2021, MNRAS 508, 2979: characterizing mass, momentum, energy, and metal outflow rates of multiphase galactic winds in the FIRE-2 cosmological simulations. doi:10.1093/mnras/stab2714"
+   ],
+   "shown": "η_Z ≈ 1 up to 10⁹ M☉ of stars, then falls as M^−0.44",
+   "equation": {
+    "name": "What share of fresh metals leaves on the wind",
+    "formula": "l = log10(M / M0)\ns = min(1, 10 ^ (a - (if l > 0 then c else b) * l))",
+    "inputs": {
+     "M": {
+      "kind": "galaxy.stellar_mass",
+      "unit": "kg",
+      "name": "mass of the galaxy's stars"
+     },
+     "a": {
+      "kind": "model.wind_metals_at",
+      "unit": "1",
+      "name": "power of ten of the share where the line bends"
+     },
+     "b": {
+      "kind": "model.wind_metals_small",
+      "unit": "1",
+      "name": "how steeply it falls with mass in small galaxies"
+     },
+     "c": {
+      "kind": "model.wind_metals_big",
+      "unit": "1",
+      "name": "how steeply it falls with mass in big ones"
+     },
+     "M0": {
+      "kind": "model.wind_metals_mass",
+      "unit": "kg",
+      "name": "mass of stars where the line bends"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "galaxy.wind_metals",
+      "unit": "1",
+      "name": "metals leaving on the wind, over the metals the new stars made",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     }
+    },
+    "source": {
+     "text": "Pandya et al. 2021, MNRAS 508, 2979",
+     "doi": "10.1093/mnras/stab2714",
+     "where": "section 4.5"
+    },
+    "explain": {
+     "curious": "Winds are blown by the very explosions that make new metals, so the metals go with them. A small galaxy keeps almost none of what its stars forge until some of it falls back.",
+     "science": "From the FIRE-2 simulations, all dates together. The metals go into the hot gas round the galaxy, and come back as that gas cools."
+    },
+    "examples": [
+     {
+      "M": 1.98840987e+38,
+      "a": -0.005,
+      "b": 0.04,
+      "c": 0.44,
+      "M0": 1.98840987e+39,
+      "s": 1.0,
+      "tolerance": 1e-09
+     },
+     {
+      "M": 1.98840987e+40,
+      "a": -0.005,
+      "b": 0.04,
+      "c": 0.44,
+      "M0": 1.98840987e+39,
+      "s": 0.3589219346450052,
+      "tolerance": 1e-09
+     },
+     {
+      "M": 1.193045922e+41,
+      "a": -0.005,
+      "b": 0.04,
+      "c": 0.44,
+      "M0": 1.98840987e+39,
+      "s": 0.16315990727458057,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.gas_falling_in",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.halo_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.gas_falling_in",
+     "letter": "f"
+    }
+   ],
+   "params": [
+    {
+     "param": "held_out_mass",
+     "letter": "M0",
+     "default": 3.97681974e+41,
+     "range": [
+      1.98840987e+41,
+      7.95363948e+41
+     ],
+     "description": "halo that takes in just its even share, kg (2e11 solar masses)"
+    },
+    {
+     "param": "held_out_small",
+     "letter": "a",
+     "default": 0.22,
+     "range": [
+      0.0,
+      0.4
+     ],
+     "description": "how steeply the share falls below that"
+    },
+    {
+     "param": "held_out_big",
+     "letter": "b",
+     "default": 0.1,
+     "range": [
+      0.0,
+      0.2
+     ],
+     "description": "how steeply it rises above, as gas kept out before comes in"
+    },
+    {
+     "param": "held_out_most",
+     "letter": "l",
+     "default": 0.22,
+     "range": [
+      0.0,
+      0.5
+     ],
+     "description": "the most that is held out, as a power of ten (the runs resolve nothing smaller)"
+    }
+   ],
+   "references": [
+    "Mitchell, P. D., Schaye, J. and Bower, R. G. 2020, MNRAS 497, 4495: galactic inflow and wind recycling rates in the EAGLE simulations. doi:10.1093/mnras/staa2252"
+   ],
+   "shown": "0.6 of the even share at 10¹⁰ M☉, all of it at 2 × 10¹¹, 1.5 times at 10¹³",
+   "equation": {
+    "name": "How much gas falls into a halo for the first time",
+    "formula": "x = log10(M / M0)\nf = 10 ^ max(0 - l, min(a * x, b * x))",
+    "inputs": {
+     "M": {
+      "kind": "galaxy.halo_mass",
+      "unit": "kg",
+      "name": "mass of the galaxy's halo, dark matter and all"
+     },
+     "M0": {
+      "kind": "model.held_out_mass",
+      "unit": "kg",
+      "name": "halo that takes in just its even share"
+     },
+     "a": {
+      "kind": "model.held_out_small",
+      "unit": "1",
+      "name": "how steeply the share falls in smaller halos"
+     },
+     "b": {
+      "kind": "model.held_out_big",
+      "unit": "1",
+      "name": "how steeply it rises in bigger ones"
+     },
+     "l": {
+      "kind": "model.held_out_most",
+      "unit": "1",
+      "name": "the most that is held out, as a power of ten"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "galaxy.gas_falling_in",
+      "unit": "1",
+      "name": "gas falling in, over gas's even share of all that falls in"
+     }
+    },
+    "source": {
+     "text": "Mitchell, Schaye and Bower 2020, MNRAS 497, 4495",
+     "doi": "10.1093/mnras/staa2252",
+     "where": "the figure on preventative feedback, upper panel, read off and joined by straight lines (0.03 powers of ten off on average)"
+    },
+    "explain": {
+     "curious": "Dark matter falls into a small halo freely, but gas is pushed back by the winds blowing out and by the warmth of the light between the galaxies. It waits outside until the halo is big enough to pull it in.",
+     "science": "From the EAGLE simulations; seven spans of date from today to redshift 7 differ by about 0.05, so one line serves. Above the even share the extra is gas kept out earlier: a galaxy's books only let in what is still waiting."
+    },
+    "examples": [
+     {
+      "M": 5.965229610000001e+39,
+      "M0": 3.97681974e+41,
+      "a": 0.22,
+      "b": 0.1,
+      "l": 0.22,
+      "f": 0.6025595860743578,
+      "tolerance": 1e-09
+     },
+     {
+      "M": 9.94204935e+40,
+      "M0": 3.97681974e+41,
+      "a": 0.22,
+      "b": 0.1,
+      "l": 0.22,
+      "f": 0.7371346086455506,
+      "tolerance": 1e-09
+     },
+     {
+      "M": 5.96522961e+42,
+      "M0": 3.97681974e+41,
+      "a": 0.22,
+      "b": 0.1,
+      "l": 0.22,
+      "f": 1.31101942303975,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.lightest_halo",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "web.redshift",
+     "letter": "z"
+    },
+    {
+     "port": "web.reionisation_redshift",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.lightest_halo",
+     "letter": "M"
+    }
+   ],
+   "params": [
+    {
+     "param": "lightest_now",
+     "letter": "a",
+     "default": 9.75,
+     "range": [
+      9.3,
+      10.0
+     ],
+     "description": "power of ten of the lightest halo today, solar masses"
+    },
+    {
+     "param": "lightest_bend",
+     "letter": "b",
+     "default": 0.371,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "how it falls with log(1 + z)"
+    },
+    {
+     "param": "lightest_curve",
+     "letter": "c",
+     "default": 1.228,
+     "range": [
+      0.5,
+      2.0
+     ],
+     "description": "how it falls with the square of log(1 + z)"
+    },
+    {
+     "param": "lightest_before",
+     "letter": "M1",
+     "default": 7.95363948e+37,
+     "range": [
+      3.97681974e+37,
+      1.590727896e+38
+     ],
+     "description": "the lightest at redshift 10 before the light came, kg (4e7 solar masses, where hydrogen can cool)"
+    }
+   ],
+   "references": [
+    "Benitez-Llambay, A. and Frenk, C. 2020, MNRAS 498, 4887: the detailed structure and the onset of galaxy formation in low-mass gaseous dark matter haloes. doi:10.1093/mnras/staa2698"
+   ],
+   "shown": "5.6 × 10⁹ M☉ today, 2 × 10⁹ at z = 2; before reionisation 4 × 10⁷ ((1+z)/11)^−1.5",
+   "equation": {
+    "name": "The lightest halo whose gas can make stars",
+    "formula": "q = log10(1 + z)\nM = if z >= r then M1 * ((1 + z) / 11) ^ (0 - 3 / 2) else Ms * 10 ^ (a - b * q - c * q ^ 2)",
+    "inputs": {
+     "z": {
+      "kind": "web.redshift",
+      "unit": "1",
+      "name": "redshift: how much the universe has stretched light since"
+     },
+     "r": {
+      "kind": "web.reionisation_redshift",
+      "unit": "1",
+      "name": "redshift when starlight had stripped the electrons from the gas between galaxies"
+     },
+     "a": {
+      "kind": "model.lightest_now",
+      "unit": "1",
+      "name": "power of ten of the lightest halo today, in solar masses"
+     },
+     "b": {
+      "kind": "model.lightest_bend",
+      "unit": "1",
+      "name": "how it falls with log(1 + z)"
+     },
+     "c": {
+      "kind": "model.lightest_curve",
+      "unit": "1",
+      "name": "how it falls with the square of log(1 + z)"
+     },
+     "M1": {
+      "kind": "model.lightest_before",
+      "unit": "kg",
+      "name": "the lightest at redshift 10, before that light"
+     },
+     "Ms": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "mass of the Sun"
+     }
+    },
+    "outputs": {
+     "M": {
+      "kind": "galaxy.lightest_halo",
+      "unit": "kg",
+      "name": "mass of the lightest halo whose gas falls in on itself"
+     }
+    },
+    "source": {
+     "text": "Benitez-Llambay and Frenk 2020, MNRAS 498, 4887",
+     "doi": "10.1093/mnras/staa2698",
+     "where": "equation 1 and figure 6, lower panel, the model line read off and fitted to 0.06 powers of ten"
+    },
+    "explain": {
+     "curious": "Ultraviolet light from all the galaxies together keeps the thin gas between them warm. A small halo can't squeeze gas that warm hard enough to make it collapse, so the smallest halos stay dark, or stop making stars once the light arrives.",
+     "science": "Gas at the temperature where ultraviolet heating balances cooling, held in a halo: above this mass there is no steady answer and the gas falls in. For h = 0.678. The ultraviolet is Haardt and Madau's."
+    },
+    "examples": [
+     {
+      "z": 0.0,
+      "r": 7.7,
+      "a": 9.75,
+      "b": 0.371,
+      "c": 1.228,
+      "M1": 7.95363948e+37,
+      "M": 1.1181650413173697e+40,
+      "tolerance": 1e-09
+     },
+     {
+      "z": 2.0,
+      "r": 7.7,
+      "a": 9.75,
+      "b": 0.371,
+      "c": 1.228,
+      "M1": 7.95363948e+37,
+      "M": 3.907925207379927e+39,
+      "tolerance": 1e-09
+     },
+     {
+      "z": 10.0,
+      "r": 7.7,
+      "a": 9.75,
+      "b": 0.371,
+      "c": 1.228,
+      "M1": 7.95363948e+37,
+      "M": 7.95363948e+37,
+      "tolerance": 1e-09
+     }
+    ]
+   },
+   "constants": {
+    "Ms": "sheet/M_sun"
+   }
+  },
+  {
+   "id": "sse.galaxy.halo_gas_cools",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.hot_gas_mass",
+     "letter": "m"
+    },
+    {
+     "port": "galaxy.halo_radius",
+     "letter": "R"
+    },
+    {
+     "port": "galaxy.halo_speed",
+     "letter": "V"
+    },
+    {
+     "port": "gas.cooling_function",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.gas_cooling_rate",
+     "letter": "c"
+    }
+   ],
+   "params": [
+    {
+     "param": "hot_gas_weight",
+     "letter": "n",
+     "default": 0.59,
+     "range": [
+      0.58,
+      0.62
+     ],
+     "description": "mean mass of a particle of hot gas over the proton's"
+    },
+    {
+     "param": "hot_gas_pairs",
+     "letter": "s",
+     "default": 0.207,
+     "range": [
+      0.19,
+      0.22
+     ],
+     "description": "electrons times hydrogen nuclei, over all particles squared: X(1+X)/2 times the particle weight squared, X = 0.7"
+    }
+   ],
+   "references": [
+    "Croton, D. J. et al. 2006, MNRAS 365, 11: the many lives of active galactic nuclei; hot gas cools inside the radius where its cooling time is the halo's own crossing time. doi:10.1111/j.1365-2966.2005.09675.x",
+    "Schure, K. M. et al. 2009, A&A 508, 751: a new radiative cooling curve based on an up-to-date plasma emission code. doi:10.1051/0004-6361/200912495"
+   ],
+   "shown": "ṁ = m V/R × min(1, r_cool/R), where t_cool(r_cool) = R/V",
+   "equation": {
+    "name": "How fast the hot gas round a galaxy cools and falls in",
+    "formula": "t = R / V\nq = n * p * V ^ 2 / 2\nr = sqrt(t * m * L * s / (6 * pi * n * p * q * R))\nc = m / t * min(1, r / R)",
+    "inputs": {
+     "m": {
+      "kind": "galaxy.hot_gas_mass",
+      "unit": "kg",
+      "name": "mass of the hot gas in the halo"
+     },
+     "R": {
+      "kind": "galaxy.halo_radius",
+      "unit": "m",
+      "name": "distance from the galaxy to its halo's edge"
+     },
+     "V": {
+      "kind": "galaxy.halo_speed",
+      "unit": "m s-1",
+      "name": "speed of a circular orbit at the edge of the galaxy's halo"
+     },
+     "L": {
+      "kind": "gas.cooling_function",
+      "unit": "W m3",
+      "name": "light given off by each electron and hydrogen nucleus in a cubic metre, at the gas's heat and metals"
+     },
+     "n": {
+      "kind": "model.hot_gas_weight",
+      "unit": "1",
+      "name": "mean mass of a particle of hot gas over the proton's"
+     },
+     "s": {
+      "kind": "model.hot_gas_pairs",
+      "unit": "1",
+      "name": "electron and hydrogen pairs, over all pairs of particles"
+     },
+     "p": {
+      "kind": "constant.m_p",
+      "unit": "kg",
+      "name": "mass of a proton"
+     }
+    },
+    "outputs": {
+     "c": {
+      "kind": "galaxy.gas_cooling_rate",
+      "unit": "kg s-1",
+      "name": "hot gas that cools and falls to the galaxy each second"
+     }
+    },
+    "source": {
+     "text": "Croton et al. 2006, MNRAS 365, 11",
+     "doi": "10.1111/j.1365-2966.2005.09675.x",
+     "where": "section 3.2, with the cooling curve counted per electron and hydrogen nucleus as Schure et al. 2009 tabulate it"
+    },
+    "explain": {
+     "curious": "The gas round a big galaxy is millions of degrees hot, and shines its heat away. Where it is thick it cools within the time it takes to cross the halo, and rains down on the galaxy; further out it stays hot for longer than the universe is old.",
+     "science": "Hot gas as an isothermal sphere, at the halo's own temperature μ m_p V²/2k. Models often use the cooling curve as if it were per pair of particles, which cools the gas 4.8 times too fast."
+    },
+    "examples": [
+     {
+      "m": 1.391886909e+41,
+      "R": 6.788490679281008e+21,
+      "V": 147000.0,
+      "L": 1e-36,
+      "n": 0.59,
+      "s": 0.207,
+      "c": 4.413677718349349e+23,
+      "tolerance": 1e-09
+     },
+     {
+      "m": 3.97681974e+38,
+      "R": 1.8514065488948203e+21,
+      "V": 45000.0,
+      "L": 4e-35,
+      "n": 0.59,
+      "s": 0.207,
+      "c": 9.665996288434144e+21,
+      "tolerance": 1e-09
+     },
+     {
+      "m": 1.98840987e+42,
+      "R": 1.5428387907456836e+22,
+      "V": 350000.0,
+      "L": 1e-36,
+      "n": 0.59,
+      "s": 0.207,
+      "c": 2.9900851524222496e+24,
+      "tolerance": 1e-09
+     }
+    ]
+   },
+   "constants": {
+    "p": "sheet/m_p"
+   }
+  },
+  {
+   "id": "sse.galaxy.hot_gas_heat",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.halo_speed",
+     "letter": "V"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "gas.temperature",
+     "letter": "T"
+    }
+   ],
+   "params": [
+    {
+     "param": "hot_gas_weight",
+     "letter": "n",
+     "default": 0.59,
+     "range": [
+      0.58,
+      0.62
+     ],
+     "description": "mean mass of a particle of hot gas over the proton's"
+    }
+   ],
+   "references": [
+    "Croton, D. J. et al. 2006, MNRAS 365, 11: the many lives of active galactic nuclei; hot gas cools inside the radius where its cooling time is the halo's own crossing time. doi:10.1111/j.1365-2966.2005.09675.x"
+   ],
+   "shown": "T = μ m_p V² / 2k: 35.9 K × (V / km s⁻¹)²",
+   "equation": {
+    "name": "How hot the gas round a galaxy is",
+    "formula": "T = n * p * V ^ 2 / (2 * k)",
+    "inputs": {
+     "V": {
+      "kind": "galaxy.halo_speed",
+      "unit": "m s-1",
+      "name": "speed of a circular orbit at the edge of the galaxy's halo"
+     },
+     "n": {
+      "kind": "model.hot_gas_weight",
+      "unit": "1",
+      "name": "mean mass of a particle of hot gas over the proton's"
+     },
+     "p": {
+      "kind": "constant.m_p",
+      "unit": "kg",
+      "name": "mass of a proton"
+     },
+     "k": {
+      "kind": "constant.k_B",
+      "unit": "J K-1",
+      "name": "Boltzmann constant"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "gas.temperature",
+      "unit": "K",
+      "name": "temperature of the hot gas in the halo"
+     }
+    },
+    "source": {
+     "text": "Croton et al. 2006, MNRAS 365, 11",
+     "doi": "10.1111/j.1365-2966.2005.09675.x",
+     "where": "section 3.2, T = 35.9 (V / km/s)² K"
+    },
+    "explain": {
+     "curious": "Gas falling into a galaxy's halo crashes into the gas already there, and the crash heats it. The harder the halo pulls, the hotter it gets: round the Milky Way, about a million degrees.",
+     "science": "The halo's own temperature, where the gas's pressure holds it up against the pull of an isothermal halo."
+    },
+    "examples": [
+     {
+      "V": 45000.0,
+      "n": 0.59,
+      "T": 72370.49544557041,
+      "tolerance": 1e-09
+     },
+     {
+      "V": 147000.0,
+      "n": 0.59,
+      "T": 772273.5980658426,
+      "tolerance": 1e-09
+     },
+     {
+      "V": 1000000.0,
+      "n": 0.59,
+      "T": 35738516.269417495,
+      "tolerance": 1e-09
+     }
+    ]
+   },
+   "constants": {
+    "p": "sheet/m_p",
+    "k": "sheet/k_B"
+   }
+  },
+  {
+   "id": "sse.galaxy.hole_keeps_hot",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.hot_gas_mass",
+     "letter": "m"
+    },
+    {
+     "port": "galaxy.black_hole_mass",
+     "letter": "B"
+    },
+    {
+     "port": "galaxy.halo_speed",
+     "letter": "V"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.gas_kept_hot_rate",
+     "letter": "h"
+    }
+   ],
+   "params": [
+    {
+     "param": "hole_quiet_meal",
+     "letter": "k",
+     "default": 7.246024255646817e+19,
+     "range": [
+      1.8902671971252564e+19,
+      3.150445328542095e+20
+     ],
+     "description": "what a hole of 1e8 solar masses in 1e11 of hot gas takes in quietly, kg/s (1.15e-3 solar masses a year)"
+    },
+    {
+     "param": "hole_light_share",
+     "letter": "e",
+     "default": 0.1,
+     "range": [
+      0.05,
+      0.4
+     ],
+     "description": "share of that meal's rest energy given to the hot gas"
+    },
+    {
+     "param": "hole_meal_gas",
+     "letter": "m0",
+     "default": 1.98840987e+41,
+     "range": [
+      1.98840987e+41,
+      1.98840987e+41
+     ],
+     "description": "hot gas the meal is quoted for, kg"
+    },
+    {
+     "param": "hole_meal_hole",
+     "letter": "B0",
+     "default": 1.98840987e+38,
+     "range": [
+      1.98840987e+38,
+      1.98840987e+38
+     ],
+     "description": "hole it is quoted for, kg"
+    }
+   ],
+   "references": [
+    "Croton, D. J. et al. 2006, MNRAS 365, 11: the many lives of active galactic nuclei; hot gas cools inside the radius where its cooling time is the halo's own crossing time. doi:10.1111/j.1365-2966.2005.09675.x",
+    "Henriques, B. M. B. et al. 2020, MNRAS 491, 5795: L-GALAXIES 2020, spatially resolved cold gas phases, star formation, and chemical enrichment in galactic discs. doi:10.1093/mnras/stz3233"
+   ],
+   "shown": "ṁ_heat = 2 × 0.1 (c/V)² κ (m_hot / 10¹¹ M☉)(M_BH / 10⁸ M☉)",
+   "equation": {
+    "name": "How much hot gas a galaxy's black hole stops from cooling",
+    "formula": "h = 2 * e * C ^ 2 / V ^ 2 * k * (m / m0) * (B / B0)",
+    "inputs": {
+     "m": {
+      "kind": "galaxy.hot_gas_mass",
+      "unit": "kg",
+      "name": "mass of the hot gas in the halo"
+     },
+     "B": {
+      "kind": "galaxy.black_hole_mass",
+      "unit": "kg",
+      "name": "mass of the black hole in the galaxy's middle"
+     },
+     "V": {
+      "kind": "galaxy.halo_speed",
+      "unit": "m s-1",
+      "name": "speed of a circular orbit at the edge of the galaxy's halo"
+     },
+     "k": {
+      "kind": "model.hole_quiet_meal",
+      "unit": "kg s-1",
+      "name": "what a hole of 10⁸ solar masses in 10¹¹ of hot gas takes in"
+     },
+     "e": {
+      "kind": "model.hole_light_share",
+      "unit": "1",
+      "name": "share of that meal's rest energy that heats the gas"
+     },
+     "m0": {
+      "kind": "model.hole_meal_gas",
+      "unit": "kg",
+      "name": "hot gas that meal is quoted for"
+     },
+     "B0": {
+      "kind": "model.hole_meal_hole",
+      "unit": "kg",
+      "name": "hole it is quoted for"
+     },
+     "C": {
+      "kind": "constant.c",
+      "unit": "m s-1",
+      "name": "speed of light"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "galaxy.gas_kept_hot_rate",
+      "unit": "kg s-1",
+      "name": "hot gas kept from cooling each second"
+     }
+    },
+    "source": {
+     "text": "Henriques et al. 2020, MNRAS 491, 5795",
+     "doi": "10.1093/mnras/stz3233",
+     "where": "table 1, κ = 2.5e-3 solar masses a year, times √0.207 for the cooling counted right"
+    },
+    "explain": {
+     "curious": "A big black hole sips the hot gas round its galaxy, and jets from those sips warm the rest. The bigger the hole and the more hot gas, the less can cool, until no fresh gas falls in and the galaxy stops making stars.",
+     "science": "The published figure was set against cooling 4.8 times too fast; how much gas cools goes as the root of that, so the figure is scaled by √0.207 to keep the published balance. The heating never does more than stop all cooling."
+    },
+    "examples": [
+     {
+      "m": 1.391886909e+41,
+      "B": 8.550162441e+36,
+      "V": 147000.0,
+      "k": 7.246024255646817e+19,
+      "e": 0.1,
+      "m0": 1.98840987e+41,
+      "B0": 1.98840987e+38,
+      "h": 1.814274560904777e+24,
+      "tolerance": 1e-09
+     },
+     {
+      "m": 1.98840987e+42,
+      "B": 5.9652296100000004e+38,
+      "V": 350000.0,
+      "k": 7.246024255646817e+19,
+      "e": 0.1,
+      "m0": 1.98840987e+41,
+      "B0": 1.98840987e+38,
+      "h": 3.189747832660491e+26,
+      "tolerance": 1e-09
+     }
+    ]
+   },
+   "constants": {
+    "C": "sheet/c"
+   }
+  },
+  {
+   "id": "sse.galaxy.wind_comes_back",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.halo_mass",
+     "letter": "M"
+    },
+    {
+     "port": "web.redshift",
+     "letter": "z"
+    },
+    {
+     "port": "web.age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.wind_return_time",
+     "letter": "r"
+    }
+   ],
+   "params": [
+    {
+     "param": "back_mass",
+     "letter": "a",
+     "default": 0.472,
+     "range": [
+      0.2,
+      0.8
+     ],
+     "description": "how the pace rises with halo mass"
+    },
+    {
+     "param": "back_date",
+     "letter": "b",
+     "default": 1.177,
+     "range": [
+      0.5,
+      2.0
+     ],
+     "description": "how it rises with 1 + z"
+    },
+    {
+     "param": "back_both",
+     "letter": "c",
+     "default": 0.329,
+     "range": [
+      0.0,
+      0.7
+     ],
+     "description": "how the two work together"
+    },
+    {
+     "param": "back_pace",
+     "letter": "d",
+     "default": 0.399,
+     "range": [
+      0.0,
+      0.8
+     ],
+     "description": "power of ten of the pace, times the universe's age, at 1e12 solar masses today"
+    },
+    {
+     "param": "back_halo",
+     "letter": "M0",
+     "default": 1.98840987e+42,
+     "range": [
+      1.98840987e+42,
+      1.98840987e+42
+     ],
+     "description": "halo it is quoted for, kg (1e12 solar masses)"
+    }
+   ],
+   "references": [
+    "Mitchell, P. D., Schaye, J. and Bower, R. G. 2020, MNRAS 497, 4495: galactic inflow and wind recycling rates in the EAGLE simulations. doi:10.1093/mnras/staa2252"
+   ],
+   "shown": "t_back = t / 10^(0.472x + 1.177y − 0.329xy − 0.399), x = log M₁₂, y = log(1+z)",
+   "equation": {
+    "name": "How long gas thrown out of a halo takes to come back",
+    "formula": "x = log10(M / M0)\ny = log10(1 + min(z, 6))\nr = t / 10 ^ (a * x + b * y - c * x * y - d)",
+    "inputs": {
+     "M": {
+      "kind": "galaxy.halo_mass",
+      "unit": "kg",
+      "name": "mass of the galaxy's halo, dark matter and all"
+     },
+     "z": {
+      "kind": "web.redshift",
+      "unit": "1",
+      "name": "redshift: how much the universe has stretched light since"
+     },
+     "t": {
+      "kind": "web.age",
+      "unit": "s",
+      "name": "age of the universe then"
+     },
+     "a": {
+      "kind": "model.back_mass",
+      "unit": "1",
+      "name": "how the pace rises with halo mass"
+     },
+     "b": {
+      "kind": "model.back_date",
+      "unit": "1",
+      "name": "how it rises with 1 + z"
+     },
+     "c": {
+      "kind": "model.back_both",
+      "unit": "1",
+      "name": "how the two work together"
+     },
+     "d": {
+      "kind": "model.back_pace",
+      "unit": "1",
+      "name": "power of ten of the pace for the quoted halo today"
+     },
+     "M0": {
+      "kind": "model.back_halo",
+      "unit": "kg",
+      "name": "halo it is quoted for"
+     }
+    },
+    "outputs": {
+     "r": {
+      "kind": "galaxy.wind_return_time",
+      "unit": "s",
+      "name": "time over which the gas outside falls back in"
+     }
+    },
+    "source": {
+     "text": "Mitchell, Schaye and Bower 2020, MNRAS 497, 4495",
+     "doi": "10.1093/mnras/staa2252",
+     "where": "the figure of return efficiencies, upper panel, read off and fitted to 0.07 powers of ten"
+    },
+    "explain": {
+     "curious": "Gas blown out of a halo is not all lost. Pulled by the halo, much of it slows, turns and falls back, but that takes longer than the universe has been around for all but the biggest halos.",
+     "science": "From the EAGLE simulations. Held beyond redshift 6. Older models had the gas back within a billion years, which is why their galaxies made their stars too late."
+    },
+    "examples": [
+     {
+      "M": 1.98840987e+42,
+      "z": 0.0,
+      "t": 4.3549488e+17,
+      "a": 0.472,
+      "b": 1.177,
+      "c": 0.329,
+      "d": 0.399,
+      "M0": 1.98840987e+42,
+      "r": 1.0913977484161101e+18,
+      "tolerance": 1e-09
+     },
+     {
+      "M": 1.98840987e+41,
+      "z": 2.0,
+      "t": 1.0414008e+17,
+      "a": 0.472,
+      "b": 1.177,
+      "c": 0.329,
+      "d": 0.399,
+      "M0": 1.98840987e+42,
+      "r": 1.479358043383399e+17,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.star_layer",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "star.age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.star_layer_height",
+     "letter": "h"
+    }
+   ],
+   "params": [
+    {
+     "param": "layer_born",
+     "letter": "h0",
+     "default": 1.1447863827332973e+18,
+     "range": [
+      9.966738588217115e+17,
+      1.2928989066448827e+18
+     ],
+     "description": "height of the layer stars are born in, m (37.1 pc)"
+    },
+    {
+     "param": "layer_time",
+     "letter": "tau",
+     "default": 8520552000000001.0,
+     "range": [
+      5364792000000000.0,
+      1.1676312e+16
+     ],
+     "description": "time over which it starts to thicken, s (0.27 billion years)"
+    },
+    {
+     "param": "layer_power",
+     "letter": "n",
+     "default": 0.714,
+     "range": [
+      0.653,
+      0.775
+     ],
+     "description": "how steeply it thickens after that"
+    },
+    {
+     "param": "layer_oldest",
+     "letter": "tm",
+     "default": 3.9762576e+17,
+     "range": [
+      3.9762576e+17,
+      3.9762576e+17
+     ],
+     "description": "oldest stars measured, s (12.6 billion years)"
+    }
+   ],
+   "references": [
+    "Mazzi, A. et al. 2024, MNRAS 527, 583: dissecting the Gaia HR diagram II, the vertical structure of the star formation history across the solar cylinder; h = 37.1 pc (1 + t / 0.27 Gyr)^0.714, ± 4.8, 0.1 and 0.061, for stars 4 million to 12.6 billion years old. doi:10.1093/mnras/stad2952"
+   ],
+   "shown": "h = h₀ (1 + t/τ)^n",
+   "equation": {
+    "name": "How thick a layer stars of one age lie in",
+    "formula": "h = h0 * (1 + min(t, tm) / tau) ^ n",
+    "inputs": {
+     "t": {
+      "kind": "star.age",
+      "unit": "s",
+      "name": "age of the stars"
+     },
+     "h0": {
+      "kind": "model.layer_born",
+      "unit": "m",
+      "name": "height of the layer stars are born in"
+     },
+     "tau": {
+      "kind": "model.layer_time",
+      "unit": "s",
+      "name": "time over which it starts to thicken"
+     },
+     "n": {
+      "kind": "model.layer_power",
+      "unit": "1",
+      "name": "how steeply it thickens after that"
+     },
+     "tm": {
+      "kind": "model.layer_oldest",
+      "unit": "s",
+      "name": "oldest stars measured"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "galaxy.star_layer_height",
+      "unit": "m",
+      "name": "scale height of their layer"
+     }
+    },
+    "source": {
+     "text": "Mazzi et al. 2024, MNRAS 527, 583",
+     "doi": "10.1093/mnras/stad2952",
+     "where": "section 5.2, equations 12 and 13 (exponential layers)"
+    },
+    "explain": {
+     "curious": "Stars are born close to the middle of a disc, where the cold gas is. Passing clouds and spiral arms nudge them, so the longer they live the farther from the middle they wander. The brightest stars die young, so they never get far: that is why the Milky Way's band is so bright.",
+     "science": "Measured round the Sun with Gaia. Other discs are taken to be as thick for their width. Held at its oldest measured age beyond that."
+    },
+    "examples": [
+     {
+      "t": 0.0,
+      "h0": 1.1447863827332973e+18,
+      "tau": 8520552000000001.0,
+      "n": 0.714,
+      "tm": 3.9762576e+17,
+      "h": 1.1447863827332973e+18,
+      "tolerance": 1e-09
+     },
+     {
+      "t": 3.15576e+16,
+      "h0": 1.1447863827332973e+18,
+      "tau": 8520552000000001.0,
+      "n": 0.714,
+      "tm": 3.9762576e+17,
+      "h": 3.45817195140776e+18,
+      "tolerance": 1e-09
+     },
+     {
+      "t": 3.15576e+17,
+      "h0": 1.1447863827332973e+18,
+      "tau": 8520552000000001.0,
+      "n": 0.714,
+      "tm": 3.9762576e+17,
+      "h": 1.5381263915530422e+19,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.hole_grows",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.stellar_mass",
+     "letter": "M"
+    },
+    {
+     "port": "web.redshift",
+     "letter": "z"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.hole_growth_share",
+     "letter": "s"
+    }
+   ],
+   "params": [
+    {
+     "param": "hole_share_slope_1",
+     "letter": "a1",
+     "default": 0.72,
+     "range": [
+      0.42,
+      1.02
+     ],
+     "description": "how the share rises with the mass of stars, at redshift 0.375"
+    },
+    {
+     "param": "hole_share_slope_2",
+     "letter": "a2",
+     "default": 0.58,
+     "range": [
+      0.27999999999999997,
+      0.8799999999999999
+     ],
+     "description": "how the share rises with the mass of stars, at redshift 0.975"
+    },
+    {
+     "param": "hole_share_slope_3",
+     "letter": "a3",
+     "default": 0.65,
+     "range": [
+      0.35000000000000003,
+      0.95
+     ],
+     "description": "how the share rises with the mass of stars, at redshift 1.775"
+    },
+    {
+     "param": "hole_share_slope_4",
+     "letter": "a4",
+     "default": 0.53,
+     "range": [
+      0.23000000000000004,
+      0.8300000000000001
+     ],
+     "description": "how the share rises with the mass of stars, at redshift 2.875"
+    },
+    {
+     "param": "hole_share_at_1",
+     "letter": "b1",
+     "default": -11.6,
+     "range": [
+      -13.1,
+      -10.1
+     ],
+     "description": "power of ten of the share at one solar mass of stars, at redshift 0.375"
+    },
+    {
+     "param": "hole_share_at_2",
+     "letter": "b2",
+     "default": -9.9,
+     "range": [
+      -11.4,
+      -8.4
+     ],
+     "description": "power of ten of the share at one solar mass of stars, at redshift 0.975"
+    },
+    {
+     "param": "hole_share_at_3",
+     "letter": "b3",
+     "default": -10.6,
+     "range": [
+      -12.1,
+      -9.1
+     ],
+     "description": "power of ten of the share at one solar mass of stars, at redshift 1.775"
+    },
+    {
+     "param": "hole_share_at_4",
+     "letter": "b4",
+     "default": -9.3,
+     "range": [
+      -10.8,
+      -7.800000000000001
+     ],
+     "description": "power of ten of the share at one solar mass of stars, at redshift 2.875"
+    },
+    {
+     "param": "hole_share_date_1",
+     "letter": "d1",
+     "default": 0.375,
+     "range": [
+      0.175,
+      0.575
+     ],
+     "description": "middle of the first span of dates measured, as a redshift"
+    },
+    {
+     "param": "hole_share_date_2",
+     "letter": "d2",
+     "default": 0.975,
+     "range": [
+      0.7749999999999999,
+      1.175
+     ],
+     "description": "middle of the second span of dates measured, as a redshift"
+    },
+    {
+     "param": "hole_share_date_3",
+     "letter": "d3",
+     "default": 1.775,
+     "range": [
+      1.575,
+      1.9749999999999999
+     ],
+     "description": "middle of the third span of dates measured, as a redshift"
+    },
+    {
+     "param": "hole_share_date_4",
+     "letter": "d4",
+     "default": 2.875,
+     "range": [
+      2.675,
+      3.075
+     ],
+     "description": "middle of the fourth span of dates measured, as a redshift"
+    }
+   ],
+   "references": [
+    "Carraro, R. et al. 2020, A&A 642, A65: coevolution of black hole accretion and star formation in galaxies up to z = 3.5. doi:10.1051/0004-6361/201936649"
+   ],
+   "shown": "Ṁ_BH / SFR = 10^(0.72 log M★ − 11.6) at z ≈ 0.4 to 10^(0.53 log M★ − 9.3) at z ≈ 2.9",
+   "equation": {
+    "name": "How much a galaxy's black hole takes in for each star made",
+    "formula": "l = log10(M / Ms)\ny1 = a1 * l + b1\ny2 = a2 * l + b2\ny3 = a3 * l + b3\ny4 = a4 * l + b4\nu = ln(1 + z)\np1 = clamp((u - ln(1 + d1)) / ln((1 + d2) / (1 + d1)), 0, 1)\np2 = clamp((u - ln(1 + d2)) / ln((1 + d3) / (1 + d2)), 0, 1)\np3 = clamp((u - ln(1 + d3)) / ln((1 + d4) / (1 + d3)), 0, 1)\ns = 10 ^ (y1 + (y2 - y1) * p1 + (y3 - y2) * p2 + (y4 - y3) * p3)",
+    "inputs": {
+     "M": {
+      "kind": "galaxy.stellar_mass",
+      "unit": "kg",
+      "name": "mass of the galaxy's stars"
+     },
+     "z": {
+      "kind": "web.redshift",
+      "unit": "1",
+      "name": "redshift: how much the universe has stretched light since"
+     },
+     "Ms": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "mass of the Sun"
+     },
+     "a1": {
+      "kind": "model.hole_share_slope_1",
+      "unit": "1",
+      "name": "how the share rises with the mass of stars, at redshift 0.375"
+     },
+     "a2": {
+      "kind": "model.hole_share_slope_2",
+      "unit": "1",
+      "name": "how the share rises with the mass of stars, at redshift 0.975"
+     },
+     "a3": {
+      "kind": "model.hole_share_slope_3",
+      "unit": "1",
+      "name": "how the share rises with the mass of stars, at redshift 1.775"
+     },
+     "a4": {
+      "kind": "model.hole_share_slope_4",
+      "unit": "1",
+      "name": "how the share rises with the mass of stars, at redshift 2.875"
+     },
+     "b1": {
+      "kind": "model.hole_share_at_1",
+      "unit": "1",
+      "name": "power of ten of the share at one solar mass of stars, at redshift 0.375"
+     },
+     "b2": {
+      "kind": "model.hole_share_at_2",
+      "unit": "1",
+      "name": "power of ten of the share at one solar mass of stars, at redshift 0.975"
+     },
+     "b3": {
+      "kind": "model.hole_share_at_3",
+      "unit": "1",
+      "name": "power of ten of the share at one solar mass of stars, at redshift 1.775"
+     },
+     "b4": {
+      "kind": "model.hole_share_at_4",
+      "unit": "1",
+      "name": "power of ten of the share at one solar mass of stars, at redshift 2.875"
+     },
+     "d1": {
+      "kind": "model.hole_share_date_1",
+      "unit": "1",
+      "name": "middle of the first span of dates measured, as a redshift"
+     },
+     "d2": {
+      "kind": "model.hole_share_date_2",
+      "unit": "1",
+      "name": "middle of the second span of dates measured, as a redshift"
+     },
+     "d3": {
+      "kind": "model.hole_share_date_3",
+      "unit": "1",
+      "name": "middle of the third span of dates measured, as a redshift"
+     },
+     "d4": {
+      "kind": "model.hole_share_date_4",
+      "unit": "1",
+      "name": "middle of the fourth span of dates measured, as a redshift"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "galaxy.hole_growth_share",
+      "unit": "1",
+      "name": "mass the hole gains for each kilogram of stars made"
+     }
+    },
+    "source": {
+     "text": "Carraro et al. 2020, A&A 642, A65",
+     "doi": "10.1051/0004-6361/201936649",
+     "where": "table 3, star-forming galaxies"
+    },
+    "explain": {
+     "curious": "Galaxies and the black holes in their middles grow together. For every few thousand suns of new stars the hole gains one, and in bigger galaxies it gains more: that is how a hole ends up big enough to shut its galaxy down.",
+     "science": "The X-ray light of thousands of galaxies, added up by mass and date, so it is an average. Single galaxies scatter about it by about half a power of ten, which each galaxy draws once."
+    },
+    "examples": [
+     {
+      "M": 9.94204935e+40,
+      "z": 0.0,
+      "a1": 0.72,
+      "a2": 0.58,
+      "a3": 0.65,
+      "a4": 0.53,
+      "b1": -11.6,
+      "b2": -9.9,
+      "b3": -10.6,
+      "b4": -9.3,
+      "d1": 0.375,
+      "d2": 0.975,
+      "d3": 1.775,
+      "d4": 2.875,
+      "s": 0.00012684063370346692,
+      "tolerance": 1e-09
+     },
+     {
+      "M": 1.98840987e+40,
+      "z": 1.5,
+      "a1": 0.72,
+      "a2": 0.58,
+      "a3": 0.65,
+      "a4": 0.53,
+      "b1": -11.6,
+      "b2": -9.9,
+      "b3": -10.6,
+      "b4": -9.3,
+      "d1": 0.375,
+      "d2": 0.975,
+      "d3": 1.775,
+      "d4": 2.875,
+      "s": 7.943282347242822e-05,
+      "tolerance": 1e-09
+     },
+     {
+      "M": 5.965229610000001e+39,
+      "z": 4.0,
+      "a1": 0.72,
+      "a2": 0.58,
+      "a3": 0.65,
+      "a4": 0.53,
+      "b1": -11.6,
+      "b2": -9.9,
+      "b3": -10.6,
+      "b4": -9.3,
+      "d1": 0.375,
+      "d2": 0.975,
+      "d3": 1.775,
+      "d4": 2.875,
+      "s": 5.282922808110457e-05,
+      "tolerance": 1e-09
+     }
+    ]
+   },
+   "constants": {
+    "Ms": "sheet/M_sun"
+   }
+  },
+  {
+   "id": "sse.galaxy.stars_from_clouds",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.gas_surface_density",
+     "letter": "S"
+    },
+    {
+     "port": "galaxy.disc_surface_density",
+     "letter": "O"
+    },
+    {
+     "port": "galaxy.disc_scale_length",
+     "letter": "h"
+    },
+    {
+     "port": "web.redshift",
+     "letter": "z"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.star_making",
+     "letter": "s"
+    },
+    {
+     "port": "galaxy.molecular_share",
+     "letter": "f"
+    }
+   ],
+   "params": [
+    {
+     "param": "disc_flatness",
+     "letter": "q",
+     "default": 7.3,
+     "range": [
+      5.0,
+      10.0
+     ],
+     "description": "how many times longer a disc of stars is than it is tall, scale length over scale height (Kregel et al. 2002, as Leroy et al. 2008 use it)"
+    },
+    {
+     "param": "cold_gas_stir",
+     "letter": "v",
+     "default": 8000.0,
+     "range": [
+      5000.0,
+      12000.0
+     ],
+     "description": "speed the gas is stirred at, m/s (Blitz and Rosolowsky 2006: 8 km/s)"
+    },
+    {
+     "param": "cloud_pressure",
+     "letter": "P0",
+     "default": 5.936790700000001e-13,
+     "range": [
+      4.141947e-13,
+      8.283894e-13
+     ],
+     "description": "pressure at which half the gas is in cold clouds, Pa (43,000 K per cubic centimetre)"
+    },
+    {
+     "param": "cloud_power",
+     "letter": "n",
+     "default": 0.92,
+     "range": [
+      0.8,
+      1.0
+     ],
+     "description": "how the clouds' share goes with pressure"
+    },
+    {
+     "param": "cloud_time",
+     "letter": "t",
+     "default": 6.942672000000001e+16,
+     "range": [
+      3.15576e+16,
+      9.46728e+16
+     ],
+     "description": "time cold clouds take to turn into stars today, s (2.2 billion years)"
+    },
+    {
+     "param": "cloud_haste",
+     "letter": "e",
+     "default": 0.6,
+     "range": [
+      0.3,
+      1.0
+     ],
+     "description": "how much faster that went earlier, as a power of 1 + z"
+    }
+   ],
+   "references": [
+    "Blitz, L. and Rosolowsky, E. 2006, ApJ 650, 933: the role of pressure in GMC formation II, the H2-pressure relation. doi:10.1086/505417",
+    "Tacconi, L. J. et al. 2018, ApJ 853, 179: PHIBSS, unified scaling relations of gas depletion time and molecular gas fractions. doi:10.3847/1538-4357/aaa4b4",
+    "Leroy, A. K. et al. 2008, AJ 136, 2782: the star formation efficiency in nearby galaxies; cold gas moves at about 11 km/s. doi:10.1088/0004-6256/136/6/2782"
+   ],
+   "shown": "R_mol = (P / 4.3 × 10⁴ K cm⁻³)^0.92; Σ_SFR = Σ_mol / 2.2 Gyr × (1+z)^0.6",
+   "equation": {
+    "name": "How much of a disc's gas is in cold clouds, and the stars they make",
+    "formula": "P = pi * G * S ^ 2 / 2 + 21 / 25 * sqrt(G * O * q / h) * S * v\nr = (P / P0) ^ n\nf = r / (1 + r)\ns = f * S * (1 + z) ^ e / t",
+    "inputs": {
+     "S": {
+      "kind": "galaxy.gas_surface_density",
+      "unit": "kg m-2",
+      "name": "gas on each square metre of the disc"
+     },
+     "O": {
+      "kind": "galaxy.disc_surface_density",
+      "unit": "kg m-2",
+      "name": "stars on each square metre of the disc"
+     },
+     "h": {
+      "kind": "galaxy.disc_scale_length",
+      "unit": "m",
+      "name": "distance over which the disc's stars thin out by a factor e"
+     },
+     "z": {
+      "kind": "web.redshift",
+      "unit": "1",
+      "name": "redshift: how much the universe has stretched light since"
+     },
+     "q": {
+      "kind": "model.disc_flatness",
+      "unit": "1",
+      "name": "how many times longer the disc is than tall"
+     },
+     "v": {
+      "kind": "model.cold_gas_stir",
+      "unit": "m s-1",
+      "name": "speed the gas is stirred at"
+     },
+     "P0": {
+      "kind": "model.cloud_pressure",
+      "unit": "Pa",
+      "name": "pressure at which half the gas is in cold clouds"
+     },
+     "n": {
+      "kind": "model.cloud_power",
+      "unit": "1",
+      "name": "how the clouds' share goes with pressure"
+     },
+     "t": {
+      "kind": "model.cloud_time",
+      "unit": "s",
+      "name": "time cold clouds take to turn into stars today"
+     },
+     "e": {
+      "kind": "model.cloud_haste",
+      "unit": "1",
+      "name": "how much faster that went earlier, as a power of 1 + z"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "galaxy.molecular_share",
+      "unit": "1",
+      "name": "share of the gas in cold clouds of hydrogen molecules",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "s": {
+      "kind": "galaxy.star_making",
+      "unit": "kg m-2 s-1",
+      "name": "gas made into stars on each square metre each second"
+     }
+    },
+    "source": {
+     "text": "Blitz and Rosolowsky 2006, ApJ 650, 933",
+     "doi": "10.1086/505417",
+     "where": "equations for the outside pressure and the molecular ratio, all galaxies that are not interacting"
+    },
+    "explain": {
+     "curious": "Stars are born in cold, dark clouds of hydrogen molecules. Gas only settles into such clouds where it is squeezed hard, by its own weight and by the pull of the stars around it. So the crowded middle of a disc makes stars, and its thin outskirts keep their gas.",
+     "science": "The gas's own weight, π G Σ²/2, is added to the paper's pressure from the stars, which it leaves out. The time is Leroy et al. 2008's 2 billion years with helium counted; Tacconi et al. 2018 find it shorter earlier as (1 + z)^−0.62, measured back to redshift 4."
+    },
+    "examples": [
+     {
+      "S": 0.020883573722268983,
+      "O": 0.07309250802794144,
+      "h": 8.022761711877554e+19,
+      "z": 0.0,
+      "q": 7.3,
+      "v": 8000.0,
+      "P0": 5.936790700000001e-13,
+      "n": 0.92,
+      "t": 6.942672000000001e+16,
+      "e": 0.6,
+      "f": 0.20845908002186284,
+      "s": 6.270454035150936e-20,
+      "tolerance": 1e-09
+     },
+     {
+      "S": 0.0062650721166806955,
+      "O": 0.0,
+      "h": 2.1599743070439567e+19,
+      "z": 0.0,
+      "q": 7.3,
+      "v": 8000.0,
+      "P0": 5.936790700000001e-13,
+      "n": 0.92,
+      "t": 6.942672000000001e+16,
+      "e": 0.6,
+      "f": 0.010211797718440049,
+      "s": 9.215133474112314e-22,
+      "tolerance": 1e-09
+     },
+     {
+      "S": 0.4176714744453797,
+      "O": 0.8353429488907594,
+      "h": 6.171355162982734e+19,
+      "z": 2.0,
+      "q": 7.3,
+      "v": 8000.0,
+      "P0": 5.936790700000001e-13,
+      "n": 0.92,
+      "t": 6.942672000000001e+16,
+      "e": 0.6,
+      "f": 0.9695038639801499,
+      "s": 1.1275361239028695e-17,
+      "tolerance": 1e-09
+     }
+    ]
+   },
+   "constants": {
+    "G": "sheet/G"
+   }
+  },
+  {
+   "id": "sse.galaxy.merger_burst",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.merger_mass_ratio",
+     "letter": "m"
+    },
+    {
+     "port": "galaxy.disc_gas_share",
+     "letter": "f"
+    },
+    {
+     "port": "galaxy.disc_share",
+     "letter": "d"
+    },
+    {
+     "port": "galaxy.merger_lean",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.merger_burst_share",
+     "letter": "b"
+    },
+    {
+     "port": "galaxy.merger_stirred_share",
+     "letter": "s"
+    }
+   ],
+   "params": [
+    {
+     "param": "merger_side",
+     "letter": "a",
+     "default": 0.6,
+     "range": [
+      0.3,
+      0.8
+     ],
+     "description": "how much a companion going round with the disc does more, and against it less"
+    },
+    {
+     "param": "merger_stirred_power",
+     "letter": "k",
+     "default": 0.45,
+     "range": [
+      0.3,
+      0.6
+     ],
+     "description": "how the stars stirred up go with the mass ratio"
+    }
+   ],
+   "references": [
+    "Hopkins, P. F. et al. 2009, ApJ 691, 1168: how do disks survive mergers? doi:10.1088/0004-637X/691/2/1168"
+   ],
+   "shown": "f_burst = 1 − (1 + x) e^−x, x = (1 − f_gas) f_disc F(θ) 2μ/(1+μ)",
+   "equation": {
+    "name": "What a merger does to a disc's gas and stars",
+    "formula": "x = (1 - f) * d * 2 * m / (1 + m) / (1 - a * p)\nb = 1 - (1 + x) * exp(0 - x)\ns = (1 - f) * d * m / (1 + m ^ (0 - k))",
+    "inputs": {
+     "m": {
+      "kind": "galaxy.merger_mass_ratio",
+      "unit": "1",
+      "name": "the smaller galaxy's stars and gas over the bigger's"
+     },
+     "f": {
+      "kind": "galaxy.disc_gas_share",
+      "unit": "1",
+      "name": "share of the disc that is still gas"
+     },
+     "d": {
+      "kind": "galaxy.disc_share",
+      "unit": "1",
+      "name": "share of the galaxy's stars and gas that is in its disc"
+     },
+     "p": {
+      "kind": "galaxy.merger_lean",
+      "unit": "1",
+      "name": "how the companion goes round: 1 with the disc, −1 against it"
+     },
+     "a": {
+      "kind": "model.merger_side",
+      "unit": "1",
+      "name": "how much that way round matters"
+     },
+     "k": {
+      "kind": "model.merger_stirred_power",
+      "unit": "1",
+      "name": "how the stars stirred up go with the mass ratio"
+     }
+    },
+    "outputs": {
+     "b": {
+      "kind": "galaxy.merger_burst_share",
+      "unit": "1",
+      "name": "share of the disc's gas that falls to the middle and bursts into stars",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "s": {
+      "kind": "galaxy.merger_stirred_share",
+      "unit": "1",
+      "name": "disc stars thrown into the bulge, over all the galaxy's stars and gas"
+     }
+    },
+    "source": {
+     "text": "Hopkins et al. 2009, ApJ 691, 1168",
+     "doi": "10.1088/0004-637X/691/2/1168",
+     "where": "section 7 and equation 7"
+    },
+    "explain": {
+     "curious": "When two galaxies merge, the stars pull the gas out of its circles and it pours to the middle, where it bursts into new stars. A disc that is nearly all gas has few stars to do the pulling, so it can come through a crash and still be a disc.",
+     "science": "From hundreds of simulated mergers. The gas inside a radius that grows with x loses its turning; for an exponential disc that is 1 − (1 + x) e^−x of it."
+    },
+    "examples": [
+     {
+      "m": 0.3,
+      "f": 0.2,
+      "d": 0.8,
+      "p": 0.5,
+      "a": 0.6,
+      "k": 0.45,
+      "b": 0.06754011432099738,
+      "s": 0.0706121858612045,
+      "tolerance": 1e-09
+     },
+     {
+      "m": 1.0,
+      "f": 0.1,
+      "d": 0.7,
+      "p": -0.5,
+      "a": 0.6,
+      "k": 0.45,
+      "b": 0.085574835058988,
+      "s": 0.315,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.hole_gorges",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.merger_mass_ratio",
+     "letter": "m"
+    },
+    {
+     "port": "galaxy.cold_gas_mass",
+     "letter": "g"
+    },
+    {
+     "port": "galaxy.halo_speed",
+     "letter": "V"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.hole_merger_meal",
+     "letter": "d"
+    }
+   ],
+   "params": [
+    {
+     "param": "hole_gorge_share",
+     "letter": "k",
+     "default": 0.066,
+     "range": [
+      0.015,
+      0.1
+     ],
+     "description": "most of the gas the hole can take in a merger of equals"
+    },
+    {
+     "param": "hole_gorge_speed",
+     "letter": "W",
+     "default": 700000.0,
+     "range": [
+      280000.0,
+      900000.0
+     ],
+     "description": "halo speed at which it takes half as much as that, m/s"
+    }
+   ],
+   "references": [
+    "Henriques, B. M. B. et al. 2020, MNRAS 491, 5795: L-GALAXIES 2020, spatially resolved cold gas phases, star formation, and chemical enrichment in galactic discs. doi:10.1093/mnras/stz3233",
+    "Kauffmann, G. and Haehnelt, M. 2000, MNRAS 311, 576: a unified model for the evolution of galaxies and quasars. doi:10.1046/j.1365-8711.2000.03077.x"
+   ],
+   "shown": "ΔM_BH = 0.066 (M_sat / M_cen) M_cold / (1 + (700 km/s / V)²)",
+   "equation": {
+    "name": "What a merger pours into a galaxy's black hole",
+    "formula": "d = k * m * g / (1 + (W / V) ^ 2)",
+    "inputs": {
+     "m": {
+      "kind": "galaxy.merger_mass_ratio",
+      "unit": "1",
+      "name": "the smaller galaxy's stars and gas over the bigger's"
+     },
+     "g": {
+      "kind": "galaxy.cold_gas_mass",
+      "unit": "kg",
+      "name": "cold gas of the two galaxies together"
+     },
+     "V": {
+      "kind": "galaxy.halo_speed",
+      "unit": "m s-1",
+      "name": "speed of a circular orbit at the edge of the galaxy's halo"
+     },
+     "k": {
+      "kind": "model.hole_gorge_share",
+      "unit": "1",
+      "name": "most of the gas the hole can take"
+     },
+     "W": {
+      "kind": "model.hole_gorge_speed",
+      "unit": "m s-1",
+      "name": "halo speed at which it takes half as much"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "galaxy.hole_merger_meal",
+      "unit": "kg",
+      "name": "mass the hole gains in the merger"
+     }
+    },
+    "source": {
+     "text": "Henriques et al. 2020, MNRAS 491, 5795",
+     "doi": "10.1093/mnras/stz3233",
+     "where": "table 1, for the rule of Kauffmann and Haehnelt 2000"
+    },
+    "explain": {
+     "curious": "When two galaxies crash together, some of their gas falls all the way in and feeds the black hole. For a while it can outshine every star around it: a quasar. In a small galaxy most of that gas is blown away first, so its hole stays small.",
+     "science": "The figures were set against how many galaxies of each mass there are and how many have stopped making stars, not against holes. What a hole takes in quietly, with the stars it grows beside, is a law of its own (Carraro et al. 2020 measured it in galaxies that are not merging)."
+    },
+    "examples": [
+     {
+      "m": 0.3,
+      "g": 1.98840987e+40,
+      "V": 150000.0,
+      "k": 0.066,
+      "W": 700000.0,
+      "d": 1.7284616528487806e+37,
+      "tolerance": 1e-09
+     },
+     {
+      "m": 1.0,
+      "g": 1.98840987e+41,
+      "V": 400000.0,
+      "k": 0.066,
+      "W": 700000.0,
+      "d": 3.2304012657230767e+39,
+      "tolerance": 1e-09
+     },
+     {
+      "m": 0.1,
+      "g": 1.98840987e+39,
+      "V": 60000.0,
+      "k": 0.066,
+      "W": 700000.0,
+      "d": 9.571438110048627e+34,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.metal_stirring",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.gas_surface_density",
+     "letter": "S"
+    },
+    {
+     "port": "galaxy.disc_surface_density",
+     "letter": "O"
+    },
+    {
+     "port": "galaxy.radius",
+     "letter": "r"
+    },
+    {
+     "port": "web.redshift",
+     "letter": "z"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.metal_stirring",
+     "letter": "k"
+    }
+   ],
+   "params": [
+    {
+     "param": "gas_stir_now",
+     "letter": "a",
+     "default": 10900.0,
+     "range": [
+      8000.0,
+      13000.0
+     ],
+     "description": "speed a disc's gas is stirred at today, m/s"
+    },
+    {
+     "param": "gas_stir_rise",
+     "letter": "b",
+     "default": 11000.0,
+     "range": [
+      7000.0,
+      15000.0
+     ],
+     "description": "how much faster for each step of redshift, m/s, up to redshift 3"
+    },
+    {
+     "param": "old_star_speed",
+     "letter": "w",
+     "default": 20000.0,
+     "range": [
+      15000.0,
+      40000.0
+     ],
+     "description": "how much faster than the gas the stars go up and down, m/s: their weight counts for less on the thin gas"
+    }
+   ],
+   "references": [
+    "Sharda, P. et al. 2021, MNRAS 502, 5935: the physics of gas phase metallicity gradients in galaxies. doi:10.1093/mnras/stab252",
+    "Übler, H. et al. 2019, ApJ 880, 48: the evolution and origin of ionized gas velocity dispersion from z about 2.6 to 0.6 with KMOS3D. doi:10.3847/1538-4357/ab27cc"
+   ],
+   "shown": "κ = h σ / 3, h = σ² / (π G Σ), σ = 10.9 + 11.0 z km/s",
+   "equation": {
+    "name": "How fast a disc's churning gas spreads metals",
+    "formula": "v = a + b * min(z, 3)\nh = min(v ^ 2 / (pi * G * (S + O * v / (v + w))), r / 2)\nk = h * v / 3",
+    "inputs": {
+     "S": {
+      "kind": "galaxy.gas_surface_density",
+      "unit": "kg m-2",
+      "name": "gas on each square metre of the disc"
+     },
+     "O": {
+      "kind": "galaxy.disc_surface_density",
+      "unit": "kg m-2",
+      "name": "stars on each square metre of the disc"
+     },
+     "r": {
+      "kind": "galaxy.radius",
+      "unit": "m",
+      "name": "distance from the galaxy's centre"
+     },
+     "z": {
+      "kind": "web.redshift",
+      "unit": "1",
+      "name": "redshift: how much the universe has stretched light since"
+     },
+     "a": {
+      "kind": "model.gas_stir_now",
+      "unit": "m s-1",
+      "name": "speed a disc's gas is stirred at today"
+     },
+     "b": {
+      "kind": "model.gas_stir_rise",
+      "unit": "m s-1",
+      "name": "how much faster for each step of redshift"
+     },
+     "w": {
+      "kind": "model.old_star_speed",
+      "unit": "m s-1",
+      "name": "how much faster than the gas the stars go up and down"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     }
+    },
+    "outputs": {
+     "k": {
+      "kind": "galaxy.metal_stirring",
+      "unit": "m2 s-1",
+      "name": "spread of metals: area stirred through each second"
+     }
+    },
+    "source": {
+     "text": "Sharda et al. 2021, MNRAS 502, 5935",
+     "doi": "10.1093/mnras/stab252",
+     "where": "section 2: κ ≈ h σ / 3 and their equation for h; speeds from Übler et al. 2019"
+    },
+    "explain": {
+     "curious": "Exploding stars and swirling arms keep a disc's gas churning like stirred tea. The stir carries metals from where they are made towards where there are few, so neighbouring parts of a galaxy never differ by much.",
+     "science": "Mixing length one third of the height times the stir's speed; where the gas is thin its height is held at half its distance from the middle. The stirring speed is the measured one for cold gas, atomic and molecular, by date."
+    },
+    "examples": [
+     {
+      "S": 0.020883573722268983,
+      "O": 0.07309250802794144,
+      "r": 2.4685420651930937e+20,
+      "z": 0.0,
+      "a": 10900.0,
+      "b": 11000.0,
+      "w": 20000.0,
+      "k": 4.411564359961e+22,
+      "tolerance": 1e-09
+     },
+     {
+      "S": 0.20883573722268986,
+      "O": 0.20883573722268986,
+      "r": 9.257032744474101e+19,
+      "z": 2.0,
+      "a": 10900.0,
+      "b": 11000.0,
+      "w": 20000.0,
+      "k": 1.6713769449745625e+23,
+      "tolerance": 1e-09
+     },
+     {
+      "S": 0.0010441786861134492,
+      "O": 0.0,
+      "r": 1.2342710325965468e+20,
+      "z": 0.0,
+      "a": 10900.0,
+      "b": 11000.0,
+      "w": 20000.0,
+      "k": 2.2422590425503935e+23,
       "tolerance": 1e-09
      }
     ]
