@@ -85,5 +85,7 @@ ship postcard came out right, since a postcard waits for its picture, so no test
   `BodyCard.svelte`, through `readRoughWorld`), as a world's own card does for itself. Someone who presses at once can
   still see the plain ball until that face comes.
 - "See it in orbit" carries `data-world-read` once the face is in.
-- `ship-postcard.e2e.mjs` (PC) now looks for Mars's face within a second and a half of arriving and for Mars redder than it is
-  blue; with the ask taken out it fails. `attach-ships.e2e.mjs` (online) waits for `data-world-read`.
+- The system picture puts on every face already read before it asks the kernel anything (`SystemPicture.svelte`), so the
+  first picture beside the ship has it however busy the kernel is.
+- `ship-postcard.e2e.mjs` (PC) now waits for Mars to have been read, goes beside the ship, and asks that the first picture
+  there has Mars's face and that Mars is redder than it is blue. No time limit in it; with the mend taken out it fails. `attach-ships.e2e.mjs` (online) waits for `data-world-read`.

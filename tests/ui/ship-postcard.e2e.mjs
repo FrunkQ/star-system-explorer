@@ -60,9 +60,20 @@ try {
   await form.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(await form.innerText()));
   // The world it is over is read while the ship's card is open, so Mars has its face on arrival: it stood there as a
   // plain grey-blue ball in every run on the PC (28 Dec 2026), its postcard right and nothing here looking at it.
-  await gm.locator("[data-go-beside][data-world-read]").click({ timeout: 60000 });
+  // An order, not a time: a busy machine may take as long as it likes, but the first picture beside the ship has the face.
+  await gm.locator("[data-go-beside][data-world-read]").waitFor({ timeout: 60000 });
+  await gm.evaluate(() => {
+    const look = new MutationObserver(() => {
+      if (!document.querySelector(".s3d[data-visiting]")) return;
+      look.disconnect();
+      requestAnimationFrame(() => (globalThis.__faceOnArrival = !!document.querySelector(".s3d[data-visiting][data-centre-face]")));
+    });
+    look.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-visiting"] });
+  });
+  await gm.locator("[data-go-beside]").click({ timeout: 60000 });
   await gm.waitForSelector(".s3d[data-visiting]", { timeout: 90000 });
-  await gm.waitForSelector(".s3d[data-visiting][data-centre-face]", { timeout: 1500 }).catch(() => assert.fail("beside the ship, Mars had no face yet: a plain ball"));
+  await gm.waitForFunction(() => globalThis.__faceOnArrival !== undefined);
+  assert.ok(await gm.evaluate(() => globalThis.__faceOnArrival), "the first picture beside the ship had no face on Mars: a plain ball");
   await shot(gm, "1-beside");
   // Mars below and left of the ship, clear of every panel: rust, so redder than it is blue; the plain ball was bluer than red.
   const [r, b] = await gm.evaluate(async (png) => {
