@@ -41,14 +41,16 @@
     const now_s = untrack(() => flightClock(ws));
     read = null;
     if (session.seat.authority !== "gm") return;
-    void navFor(session, c).then((n) => {
+    void (async () => {
+      const n = await navFor(session, c);
       if (mine < answered) return;
       answered = mine;
       nav = n;
-    });
-    void whereShipIs(session, c.address, system, now_s).then((where) => {
+      // Only for the newest: a read already overtaken is not asked for, so refreshes do not pile asks on the kernel.
+      if (mine !== asked) return;
+      const where = await whereShipIs(session, c.address, system, now_s);
       if (mine === asked) read = { now_s, where };
-    });
+    })();
   });
   const isParty = $derived(ws.party?.ship === craft.address);
   /** Players travel in the party's ship, so they know there is one; what it holds stays the game master's to tell. */
@@ -63,7 +65,9 @@
       return void onsaid?.("The party has no ship.");
     }
     const now_s = flightClock(ws);
-    const { at, flight } = read?.now_s === now_s ? read.where : await whereShipIs(session, craft.address, system, now_s);
+    // A person waits on this one: it goes ahead of the refreshes a change to the ship has just queued (dozens of them).
+    const ask = (s: ViewSession) => whereShipIs(s, craft.address, system, now_s);
+    const { at, flight } = read?.now_s === now_s ? read.where : await (session.urgently ? session.urgently(ask) : ask(session));
     const party = { ship: craft.address, name, nav, at };
     ws.setParty(flight && now_s !== null ? { ...partyFlying(party, flight, now_s), at } : party);
     void tellOfParty(craft.address);
