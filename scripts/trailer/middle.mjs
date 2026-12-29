@@ -19,8 +19,8 @@ if (!v.out) throw new Error("--out <dir> is needed");
 const fps = Number(v.fps);
 const VIEW = { width: 1600, height: 900 };
 const FINE = { width: 1920, height: 1080 };
-/** The shots that are a view alone, with nothing of the interface to read. */
-const VIEW_ALONE = ["sandpiper", "undock"];
+/** The shots whose 3D fills the film: drawn at every pixel of it, in a wider window. */
+const WIDE = ["sandpiper", "undock", "law"];
 const ease = (x) => x * x * (3 - 2 * x);
 
 /** The film camera and the hand: every method that takes seconds films that long. */
@@ -508,7 +508,7 @@ try {
     const dir = join(v.out, `.${id}`);
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
-    const context = await browser.newContext(VIEW_ALONE.includes(id) ? { viewport: FINE, deviceScaleFactor: (Number(v.scale) * VIEW.width) / FINE.width } : { viewport: VIEW, deviceScaleFactor: Number(v.scale) });
+    const context = await browser.newContext(WIDE.includes(id) ? { viewport: FINE, deviceScaleFactor: (Number(v.scale) * VIEW.width) / FINE.width } : { viewport: VIEW, deviceScaleFactor: Number(v.scale) });
     const page = await context.newPage();
     const quality = v.quality || (v.gpu ? "full" : "");
     if (quality) await page.addInitScript((q) => localStorage.setItem("sse4.render.quality", q), quality);
