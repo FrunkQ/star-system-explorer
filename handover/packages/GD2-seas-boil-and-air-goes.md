@@ -77,6 +77,12 @@ just before step 1. `--between "0-1*150^0.0002,1-2*100"` gives that slide about 
 its packs: nothing of it ships. Seed "lantern", stirred at 14.2 billion years: the dwarf and the whole shore go from orange to
 blue-green, are grey-green a billion years on, and orange again by 19.6. Looked at in the cloud's software True.
 
+**A dark band on a coast's sea from high up, 29 Dec (seen at Kennedy, RTX 4070).** The near water stopped at the near patch,
+6 km out, while the finest ground setting bakes ground to 9.7 km. Between the two the coarser sheet lies under the baked
+ground with its water, so the bare sea floor showed, square corners and all. The near water now runs as far as the baked ground
+(`nearSea`), with the coarser patch's depths past the near one. The orange streaks in the same pictures were false islands on the
+shelf, already mended by L7-shore.
+
 **A film from the ground waits for its stars, 28 Dec.** The stars are read after the ground, bright ones first, so the first
 pictures of a film had few and the rest seemed to come out later. The ground view now says when its whole sky is in
 (`data-true-sky`, as the system view does) and `ground-ages.mjs` waits for it before its first picture. Seen here: 142 to 152

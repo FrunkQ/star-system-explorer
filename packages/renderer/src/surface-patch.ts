@@ -450,6 +450,18 @@ export function patchPoint(p: Patch, x: number, y: number): GroundPoint {
 }
 
 /**
+ * The near water, a surface of its own over the baked ground (`wetOnly`), out to `reach_m`: the near patch's, then the
+ * coarser patch's. It has to run as far as the baked ground does. Past the near patch the coarser sheet is laid under the
+ * baked ground, its water with it, so without this the bare sea floor showed there as a dark band with square corners
+ * (Kennedy from 500 m up, RTX 4070, 29 Dec 2026).
+ */
+export function nearSea(near: Patch, coarse: Patch, reach_m: number, radius_m: number) {
+  const more = Math.max(0, Math.ceil((reach_m - near.half_m) / near.step_m));
+  const inNear = (x: number, y: number) => Math.max(Math.abs(x), Math.abs(y)) <= near.half_m * (1 + 1e-9);
+  return wetOnly(groundMesh("sea", near.n + 2 * more, near.half_m + more * near.step_m, 0, radius_m, (x, y) => patchPoint(inNear(x, y) ? near : coarse, x, y), 1));
+}
+
+/**
  * Where a flown descent is at each playback moment, 0 to 1: the track is played at a steady apparent motion of the
  * ground (how fast it slides and swells in the eye: the distance moved over the height above it), so a long fall
  * under a parachute and a fast pass high up take their fair share of the screen time. Returns, per sample, its
