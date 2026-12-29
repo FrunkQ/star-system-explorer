@@ -11,7 +11,7 @@ function fakeEl() {
   };
 }
 
-function walker(walking = true) {
+function walker(walking = true, now?: () => number) {
   let cam: OrbitCam = { yaw: 0, pitch: 0, dist: 1, pan: [0, 0], held: { eye: [0, 0, 1.7], head: { yaw: 0, pitch: 0 } } };
   const told: number[] = [];
   const f = fakeEl();
@@ -22,7 +22,7 @@ function walker(walking = true) {
     height: () => 600,
     fovY: () => 1,
     wheel: false,
-    walk: { on: () => walking, onkeys: (h) => told.push(h.size) },
+    walk: { on: () => walking, onkeys: (h) => told.push(h.size), ...(now ? { now } : {}) },
   });
   return { f, c, cam: () => cam, told };
 }
@@ -53,6 +53,25 @@ test("walking, the walk keys are held for the view, the pad presses them too, an
   assert.ok(w.told.length >= 4, "the view hears each change");
   // Other keys are not a walker's.
   assert.equal(w.c.key({ key: "q", target: null, preventDefault() {} } as unknown as KeyboardEvent), false);
+});
+
+test("walking, a key counts for as long as it was down, whatever frames were drawn meanwhile", () => {
+  let ms = 0;
+  const w = walker(true, () => ms);
+  // Down and up again before any frame asks: the whole press counts, once.
+  w.c.press("ArrowUp", true);
+  ms = 1500;
+  w.c.press("ArrowUp", false);
+  assert.equal(w.c.walked().get("ArrowUp"), 1.5);
+  assert.equal(w.c.walked().get("ArrowUp"), undefined);
+  // Held across frames: each asks for its own share, and the shares add up to the press.
+  w.c.press("w", true);
+  let sum = 0;
+  for (const at of [1516, 1700, 3000]) ((ms = at), (sum += w.c.walked().get("w")!));
+  ms = 3100;
+  w.f.fire("blur", {});
+  sum += w.c.walked().get("w")!;
+  assert.ok(Math.abs(sum - 1.6) < 1e-9, `${sum}`);
 });
 
 test("not walking, the same controller looks around as before (the picture follows the hand)", () => {
