@@ -24,7 +24,7 @@ sys.path.append(str(ROOT / "scripts" / "spaceflight"))
 import starship as v3  # noqa: E402
 
 CRAFT = "fan.starship-to-mars-craft"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 SAID, OURS = "planned", "estimated"
 SRC = {SAID: "spacex-plan", OURS: "estimate"}
 

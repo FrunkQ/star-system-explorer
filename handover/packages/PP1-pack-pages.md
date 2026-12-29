@@ -13,7 +13,7 @@ Thread "Build intro pages for store packs". Alex, 28 Dec 2026 15:57 UTC (cmsg_01
 ## Mission plans on a page (29 Dec 2026, after the colony planner's PR 1446)
 - The `scenario` block is drawn by `packages/shell/src/packs/PlanBlock.svelte`. It computes nothing: plans and flights come from `packScenarios(stack.base)`, the sentence and six figures from `scenarioSummary` of `scenarioCount` (both `ui-contract/src/scenario.ts`), so the page and Mission scenarios cannot disagree. Name and what it is about show at once, the count when it arrives. "Open the plan" is `ctx.openScenario("<pack id>/<scenario id>")`, the planner's `scenario_open` command. Agreed with thread "Plan colony missions to Mars and Moon".
 - A pack with an `introduction` and `pages` has both: `packPages` puts the introduction first as the intro page unless the pages carry their own, so nothing is written twice and the front page card still reads `introduction`.
-- Starship to Mars gains a page "Mission plans" with its three plans (`scripts/starship-to-mars/build_timeline.py`). Its version stays 0.1.0: the pack reached main on 29 Dec and the planner's own changes kept 0.1.0, so I took it as not yet on the store. If it is, bump it before upload.
+- Starship to Mars gains a page "Mission plans" with its three plans (`scripts/starship-to-mars/build_timeline.py`). Version 0.1.1: 0.1.0 (project file `sse4/store-uploads/pr-1439/`) was handed to Alex as ready to upload, and a published version never changes.
 
 ## Drawn now, and not yet
 - Drawn: lead, heading, words, steps (with "Show me"), figures (counted by the app, or typed with its mark), table, open, walk, link.
