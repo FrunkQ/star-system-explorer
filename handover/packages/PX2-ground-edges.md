@@ -22,7 +22,13 @@ Each drawn pixel covered 2 x 2 of the screen's, with nothing smoothed, however l
 - With more than one look a pixel a number carried from a shape's corners can be read off its face, far past every corner's
   value. The sea's depth went negative at the horizon, `exp(-2ad)` grew, and red and green lamps shone there (first seen on
   the AMD 890M). Read such numbers with `corner()` (`corner.ts`), never `attribute()`, in a shader that draws with `samples`.
-  Shown at 28.0 N 80.2 W in Chromium on software: there before, gone after.
+  The same for places (`onFace`) and for depth: the ground's buffer is logarithmic, so the shader writes one depth for all of
+  a pixel's looks, and slivers of sea floor came through the water at the horizon (`faceDepth`).
+  Both shown at 28.0 N 80.2 W in Chromium on software: there before, gone after.
+- Gaps between the frames of a rest are often the page's, not the card's. Where the card tells its time, `TrueRun.moved` no
+  longer lets them soften the next rest (Starbase on the AMD 890M: soft for its whole stand at 28 ms a frame).
+- What wakes a settled ground is mostly the night sky still loading, for up to a minute. By day it now wakes it once
+  (`Surface.svelte` `skyWakes`).
 - While the ground is baked the card's time is mostly the baking's. Told to the governor it would step down in the stalls of a
   landing, and Auto would lose its trees again (PRs 1385, 1394): those frames are left out (`StageOptions.keeping`).
 - A change in the number of looks builds every shader of the picture again, so it follows the tier and not what is in view.

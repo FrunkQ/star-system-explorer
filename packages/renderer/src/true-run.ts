@@ -356,7 +356,9 @@ export class TrueRun {
    * be. Twice in a row, as one long gap may be the page at work. */
   moved(now: number): void {
     const ms = this.rest.frame_ms;
-    if (this.rest.frames > 0 && ms > 0) {
+    // Where the card tells its own time, that foresees the next rest (`ratio`), and gaps between the frames of the last one
+    // are the page's: two pauses of 0.9 s held a stand at Starbase soft at 28 ms a frame (AMD 890M, 29 Dec 2026).
+    if (this.rest.frames > 0 && ms > 0 && this.#cardKept === null) {
       const fits = restRatio(this.#ratios, 1, ms / this.#restAt ** 2);
       this.#slowRests = ms > SLOW_REST_MS ? this.#slowRests + 1 : 0;
       if (this.#slowRests >= 2 || fits > this.#restMost) this.#restMost = fits;

@@ -283,3 +283,19 @@ test("at Light on Auto, a card far quicker than its measured speed is measured a
   assert.equal(await tell(0.2, 0.2), 0, "not at Light");
   assert.equal(await tell(2, 3, "light"), 0, "the person chose Light");
 });
+
+test("a page that pauses while the picture rests does not make the next rest soft, where the card tells its own time", async () => {
+  const rests = async (card: number | null) => {
+    const { r } = await run(0.2);
+    let t = 0;
+    for (let i = 0; i < 6; i++) r.frame(16, (t += 16), card);
+    for (let n = 0; n < 3; n++) {
+      t += 600;
+      for (let k = 0; k < 4; k++) (r.rest.next(t), r.rest.done(1), (t += 900));
+      r.moved(t);
+    }
+    return r.ratio(true);
+  };
+  assert.ok((await rests(4)) > 1.4);
+  assert.equal(await rests(null), 1, "with no such time the pauses are all there is to go by");
+});

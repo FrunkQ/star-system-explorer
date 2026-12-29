@@ -3,9 +3,16 @@
 // read, may lie off it. Edge-on, far out near the horizon, that carries a number far past every corner's: the sea's depth
 // came out negative there, the light through it grew instead of fading, and red and green lamps shone along the horizon
 // (AMD 890M, 29 Dec 2026). Read this way it is taken at a look that is on the face; with one look a pixel nothing changes.
-import { attribute, varying } from "three/tsl";
+import { attribute, cameraFar, cameraNear, positionView, varying, viewZToLogarithmicDepth } from "three/tsl";
+import type { Node } from "three/webgpu";
+
+/** Any number worked out at the corners, carried the same way (a place in the world, say, where no rate of change is taken of it). */
+export const onFace = <T extends Node>(n: T): T => varying(n as never).setInterpolation("perspective", "centroid") as unknown as T;
 
 export function corner<T extends "float" | "vec2" | "vec3" | "vec4">(name: string, type: T) {
-  const a = attribute(name, type);
-  return varying(a).setInterpolation("perspective", "centroid") as unknown as typeof a;
+  return onFace(attribute(name, type) as unknown as Node) as unknown as ReturnType<typeof attribute<T>>;
 }
+
+/** The depth a ground view writes (its buffer is logarithmic, so each pixel's shader works it out, once for all its looks),
+ * read on the face. From off it, the sea floor's edge out at the horizon came nearer than the water over it, in slivers. */
+export const faceDepth = () => viewZToLogarithmicDepth(onFace(positionView).z, cameraNear, cameraFar);

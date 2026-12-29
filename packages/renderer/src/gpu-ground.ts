@@ -13,6 +13,7 @@
 // - marches toward the sun over this and coarser levels for the ground's own horizon (soft shadow with the edge
 //   softness of this star's disc), and round four ways for how much sky a point sees.
 // Light and air are the surface view's own (gpu-surface.ts passes them in), so the ground is lit like everything else.
+import { faceDepth } from "./corner.ts";
 import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, LineSegments, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, Vector4 } from "three";
 import type { WireLook } from "./wire-look.ts";
 import { wireStride } from "../../ui-contract/src/index.ts";
@@ -586,6 +587,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     ((m.polygonOffset = true), (m.polygonOffsetFactor = -4), (m.polygonOffsetUnits = -8));
     // Filled faces lie a hair behind their own lines instead.
     if (kind === "flat" || kind === "flat-lit") ((m.polygonOffsetFactor = 4), (m.polygonOffsetUnits = 16));
+    if (kind === "true") m.depthNode = faceDepth();
     m.positionNode = Fn(() => {
       const k = int(uK);
       const t8 = P(k, 8);

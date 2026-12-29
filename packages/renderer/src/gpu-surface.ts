@@ -11,7 +11,7 @@
 // A layer of the world stage (step D): the stage makes the canvas's renderer (with a logarithmic depth buffer, which
 // holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
 // sharpens at rest; this is the ground's scene on it.
-import { corner } from "./corner.ts";
+import { corner, faceDepth, onFace } from "./corner.ts";
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, Vector2 } from "three";
 import { startFinish, type Finish } from "./finish.ts";
 import { dotAngle, dotPx, dotSprite, setDots } from "./screen-dots.ts";
@@ -709,6 +709,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
 
   // The ground, true look: albedo lit by the sun through the air and by the sky, seen through the air.
   const trueNode = Fn(() => {
+    // Where this look is: on the face, or the far edge of the sea stood beyond the horizon in specks. `positionWorld` itself
+    // only where its rate of change is taken.
+    const at = onFace(positionWorld);
     const wet = corner("wet", "float");
     const onSheet = uSheet.greaterThan(0).and(wet.lessThan(0.01));
     const here = varying(positionLocal.xy);
@@ -725,9 +728,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const n = normalize(nMesh.sub(vec3(rough.slope.x, rough.slope.y, 0).mul(lies).mul(onIt)));
     const mantled = groundCover(uGrainH.y, rough.rank, float(0.2), px.foot);
     const alb = corner("albedo", "vec3").mul(max(vec3(1, 1, 1).add(coverTint(uGrain.xyz, uGrainH.y, mantled).add(rough.rank.sub(0.5).mul(2 * MID_VARY)).mul(onIt)), vec3(0.05)));
-    const sunLight = sunLightOn(n, positionWorld).mul(mix(float(1), landShade, onIt));
-    const skyLight = skyLightOn(n, positionWorld).mul(mix(float(1), rough.open, onIt));
-    const lampLight = lamps.lightOn(n, positionWorld);
+    const sunLight = sunLightOn(n, at).mul(mix(float(1), landShade, onIt));
+    const skyLight = skyLightOn(n, at).mul(mix(float(1), rough.open, onIt));
+    const lampLight = lamps.lightOn(n, at);
     // Rock in true 3D (ground-solids.ts): no sun under a roof; in an open cut the sun reaches a point only if its ray
     // leaves through the opening (the cut's cross-section, its rim at the depth given); the rest is light scattered in
     // off the sunlit ground outside, at the vertex's share of daylight (fudge register, GU10-cave-daylight).
@@ -737,8 +740,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const reach = cave.x.add(cave.z.mul(dot(vec2(uSun.x, uSun.y), vec2(caveSide.x, caveSide.y))).div(max(uSun.z, float(0.001))));
     const outOfCut = float(1).sub(smoothstep(cave.y, cave.y.add(max(float(0.3), cave.y.mul(0.02))), abs(reach))).mul(select(uSun.z.greaterThan(0), float(1), float(0)));
     const sunShare = select(isCave, select(caveSide.z.greaterThan(1.5), float(0), outOfCut), float(1));
-    const scattered = select(isCave, alb.mul(uSunRgb.mul(sunT(positionWorld)).mul(max(uSun.z, float(0)))).mul(cave.w), vec3(0, 0, 0));
-    const land = weather.wetted(alb).mul(sunLight.mul(sunShare).add(skyLight.mul(select(isCave, cave.w, float(1)))).add(lampLight).add(scattered)).div(Math.PI).add(weather.sheen(n, positionWorld).mul(select(isCave, float(0), float(1)))).add(uGlow);
+    const scattered = select(isCave, alb.mul(uSunRgb.mul(sunT(at)).mul(max(uSun.z, float(0)))).mul(cave.w), vec3(0, 0, 0));
+    const land = weather.wetted(alb).mul(sunLight.mul(sunShare).add(skyLight.mul(select(isCave, cave.w, float(1)))).add(lampLight).add(scattered)).div(Math.PI).add(weather.sheen(n, at).mul(select(isCave, float(0), float(1)))).add(uGlow);
     // The sea: wave slopes on the water's normal, the sky mirrored in it by Fresnel's law and the sun's glint.
     const site = vec2(positionWorld.x.add(uEyeXY.x), positionWorld.y.add(uEyeXY.y));
     let sx: Node<"float"> = float(0);
@@ -771,7 +774,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       sy = sy.add(slope.mul(dy));
     }
     const nw = normalize(vec3(sx.negate(), sy.negate(), 1));
-    const view = normalize(positionWorld);
+    const view = normalize(at);
     const cosV = max(dot(view.negate(), nw), float(0));
     // Fresnel: the exact unpolarised split at the liquid's own index when the kernel sends it; Schlick's water-like
     // curve until then (fudge register).
@@ -781,7 +784,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const up = vec3(refl.x, refl.y, max(refl.z, float(0.02)));
     const mirrored = weather.through(skyAlong(up), up, float(1e7));
     // The sun's disc mirrored, spread by the slopes finer than the trains drawn (a narrow lobe; fudge register).
-    const glint = uSunRgb.mul(sunT(positionWorld)).mul(weather.sunShare(positionWorld)).mul(pow(max(dot(refl, uSun), float(0)), 1500)).mul(2000);
+    const glint = uSunRgb.mul(sunT(at)).mul(weather.sunShare(at)).mul(pow(max(dot(refl, uSun), float(0)), 1500)).mul(2000);
     // The water's body: light that went in, came back up from the liquid itself (the kernel's deep reflectance) or from
     // the floor seen through it, faded by the round trip, exp(−2 a z) (Beer–Lambert). Until the kernel sends the
     // liquid's numbers, the ground colour under the sea as before.
@@ -790,7 +793,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const through = exp(uAbsorb.mul(depth.mul(-2)));
     const own = uDeep.mul(vec3(1, 1, 1).sub(through)).add(floorAlb.mul(through));
     const seaAlb = select(uHasBody.greaterThan(0.5), own, alb);
-    const body = seaAlb.mul(uSunRgb.mul(sunT(positionWorld)).mul(max(dot(nw, uSun), float(0))).add(skyLight).add(lampLight)).div(Math.PI);
+    const body = seaAlb.mul(uSunRgb.mul(sunT(at)).mul(max(dot(nw, uSun), float(0))).add(skyLight).add(lampLight)).div(Math.PI);
     const clear = body.mul(float(1).sub(fres)).add(mirrored.add(glint).mul(fres));
     // Froth (W-sea4): streaks along the wind, cells 1 m across and 6 m along it; a cell is white when its hash falls
     // under the kernel's whitecap share, so the white area is that share on average (fudge register: where the froth
@@ -815,11 +818,11 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const blob = float(1).sub(smoothstep(float(0.35), float(0.95), fr));
     const carries = select(hash.lessThan(cover.div(FOAM_FILL)), float(1), float(0));
     const foamy = carries.mul(blob).mul(float(1).sub(smoothstep(float(0.5), float(2), fwidth(across))));
-    const foamLit = vec3(max(uFoamAlb, moving.mul(RIVER_FOAM_ALBEDO))).mul(uSunRgb.mul(sunT(positionWorld)).mul(max(uSun.z, float(0))).add(skyLight)).div(Math.PI);
+    const foamLit = vec3(max(uFoamAlb, moving.mul(RIVER_FOAM_ALBEDO))).mul(uSunRgb.mul(sunT(at)).mul(max(uSun.z, float(0))).add(skyLight)).div(Math.PI);
     const water = mix(clear, foamLit, foamy);
     const lit = mix(land, water, select(wet.greaterThan(0.5), float(1), float(0)));
-    // Aerial perspective: the eye is at the origin, the point at positionWorld (camera-relative).
-    const c = throughAir(lit, positionWorld).add(lamps.glowAlong(positionWorld)).mul(uExp);
+    // Aerial perspective: the eye is at the origin, the point at `at` (camera-relative).
+    const c = throughAir(lit, at).add(lamps.glowAlong(at)).mul(uExp);
     return vec4(c, 1);
   })();
 
@@ -891,6 +894,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         // The tide raises and lowers the sea surface (wet vertices) about mean sea level.
         const up = attribute("wet", "float").mul(uTide);
         m.positionNode = positionLocal.add(vec3(0, 0, dip ? up.sub(sheetDip) : up));
+        if (node === trueNode) m.depthNode = faceDepth();
         return m;
       };
       // Wireframe's lines (the grid's rows, wireQuadEdges) and fills, the sea's tide on them as on the ground.
