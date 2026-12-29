@@ -4,9 +4,10 @@
   // reason underneath in words (there is no hover on a phone to carry a title). Other desks' extras are one quiet line
   // each at the foot, which switches desk. Opens from the object it describes; Escape, a press outside or a pick closes
   // it. Arrow keys move, Home and End jump, Enter or Space picks. On a phone it is a sheet along the bottom.
+  import { untrack } from "svelte";
   import { opensFrom } from "../../chart-grammar/src/motion.ts";
   import { keyWords, type ActionTarget, type Desk, type ObjectMenu } from "../../ui-contract/src/index.ts";
-  import { placeMenu } from "./object-menu.ts";
+  import { movedSince, placeMenu, scrollersOf } from "./object-menu.ts";
 
   let {
     target,
@@ -36,6 +37,8 @@
   const sheet = typeof matchMedia === "function" && matchMedia("(max-width: 600px) and (pointer: coarse)").matches;
   const returnTo = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
 
+  // What the object stands in, and how far each was scrolled when the menu opened.
+  const held = scrollersOf(untrack(() => from));
   $effect(() => {
     if (!root) return;
     const r = root.getBoundingClientRect();
@@ -75,7 +78,7 @@
   onpointerdowncapture={(e) => root && !root.contains(e.target as Node) && onclose()}
   onkeydowncapture={(e) => e.key === "Escape" && (e.stopPropagation(), close())}
   onresize={onclose}
-  onscrollcapture={(e) => root && !root.contains(e.target as Node) && onclose()} />
+  onscrollcapture={(e) => movedSince(held, e.target) && onclose()} />
 
 {#if sheet}<div class="scrim" aria-hidden="true"></div>{/if}
 <div
