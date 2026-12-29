@@ -39,10 +39,11 @@
     const now_s = untrack(() => flightClock(ws));
     read = null;
     if (session.seat.authority !== "gm") return;
-    void navFor(session, c).then((v) => {
+    void navFor(session, c).then(async (v) => {
       if (n > answered) (answered = n), (nav = v);
-    });
-    void whereShipIs(session, c.address, system, now_s).then((where) => {
+      // Only for the newest ask, so changes one after another do not pile slow asks on the kernel.
+      if (n !== asked) return;
+      const where = await whereShipIs(session, c.address, system, now_s);
       if (n === asked) read = { now_s, where };
     });
   });
@@ -59,10 +60,15 @@
       return void onsaid?.("The party has no ship.");
     }
     const now_s = flightClock(ws);
-    // Changed since the button was last answered: how it flies now is asked, not how it flew.
-    const flies = answered === asked ? nav : await navFor(session, craft);
+    // Changed since the button was last answered: how it flies now is asked, not how it flew. A person waits on a press,
+    // so what it asks goes ahead of the reads a change has just queued.
+    const ask = async (s: ViewSession) => ({
+      flies: answered === asked ? nav : await navFor(s, craft),
+      where: read?.now_s === now_s ? read.where : await whereShipIs(s, craft.address, system, now_s),
+    });
+    const { flies, where } = await (session.urgently ? session.urgently(ask) : ask(session));
     if (!flies) return;
-    const { at, flight } = read?.now_s === now_s ? read.where : await whereShipIs(session, craft.address, system, now_s);
+    const { at, flight } = where;
     const party = { ship: craft.address, name, nav: flies, at };
     ws.setParty(flight && now_s !== null ? { ...partyFlying(party, flight, now_s), at } : party);
     void tellOfParty(craft.address);

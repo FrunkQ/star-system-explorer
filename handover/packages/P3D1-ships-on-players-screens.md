@@ -127,4 +127,5 @@ Traveller pack's own hash, as its data views say more now (0.1.1).
   asks one after another, and every change of the campaign began the wait again. Measured on the game master's card:
   shown 4 s after the card opened, 9 s with the processor busy. Now it waits only on how the craft flies, and an answer
   counts until a later one is in: 0.3 s and 0.6 s. A press just after a change asks again, so it never takes the old
-  state's flying. A failed scene read no longer empties a ship's card.
+  state's flying. Those asks go in the urgent lane (found on PR 1440, where the press alone passed 15 s online), and where
+  the craft is is read ahead only for the newest change. A failed scene read no longer empties a ship's card.
