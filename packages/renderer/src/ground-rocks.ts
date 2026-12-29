@@ -23,6 +23,8 @@ import { mix32, low32, unit24 } from "./place-noise.ts";
 
 /** Rocks narrower than this are the material's own grain (GU4's structure kit), m. */
 export const ROCK_MIN_M = 0.05;
+/** The most of its own width a rock stands up by (`rockOfCell`: an angular block at its tallest). */
+export const ROCK_TALL = 0.55;
 /** A class holds rocks from CELL_LO to CELL_HI of its cell across (at most one a cell). */
 export const CELL_LO = 1 / 6;
 export const CELL_HI = 1 / 3;

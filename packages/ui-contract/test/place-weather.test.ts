@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { groundUnder, latLonOf, latLonWords, placeOnGlobe, placeWeatherForPlayers, placeWeatherOf, stormAt, stormCard, viewToWorld, waitWords, weatherWords, type PlaceWeather, type StormMark } from "../src/index.ts";
+import { bareGroundK, groundUnder, latLonOf, latLonWords, placeOnGlobe, placeWeatherForPlayers, placeWeatherOf, stormAt, stormCard, viewToWorld, waitWords, weatherWords, type PlaceWeather, type StormMark } from "../src/index.ts";
 
 const golden = readFileSync(new URL("../../../tests/golden/areas/place-weather.jsonl", import.meta.url), "utf8").trim().split("\n").map((l) => JSON.parse(l) as { world: string; data: unknown });
 const at = (i: number): PlaceWeather => placeWeatherOf(golden[i]!.data)!;
@@ -109,6 +109,21 @@ test("a world with no air has star weather: its ground's own heat and the star's
   // No hour in view: the day's range, not one hour passed off as now.
   assert.equal(says("ground", weatherWords(moon)), undefined);
   assert.ok(says("ground-day", weatherWords(moon)));
+});
+
+test("on bare ground the hour decides whether a suit will do, and with no hour in view the hardest one does", () => {
+  const suit = { ...at(3).outside!, why: [] };
+  const none = { ...at(5).outside!, steps: suit.steps };
+  const hot: PlaceWeather = { ...moon, outside: { ...none, by_hour: [suit, none], hour: moon.airless!.ground_k.map((t) => (t > 350 ? 1 : 0)) } };
+  assert.equal(weatherWords(hot, 0).outside!.level, "suit");
+  assert.equal(weatherWords(hot, 12).outside!.level, "deadly");
+  assert.match(weatherWords(hot, 12).outside!.more!, /Judged at this hour/);
+  assert.equal(weatherWords(hot).outside!.level, "deadly");
+  assert.match(weatherWords(hot).outside!.more!, /hardest hour of the day/);
+  assert.doesNotMatch(weatherWords(moon, 12).outside!.more!, /Judged/);
+  assert.equal(bareGroundK(moon, 12), 378);
+  assert.ok(bareGroundK(moon)! > 116 && bareGroundK(moon)! < 300);
+  assert.equal(bareGroundK(at(0)), null);
 });
 
 test("a world in a planet's radiation belts, and one its field covers, say whose", () => {

@@ -2927,6 +2927,765 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.climate.gas_infrared_depth",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "carbon_dioxide",
+     "letter": "uc"
+    },
+    {
+     "port": "water",
+     "letter": "uw"
+    },
+    {
+     "port": "methane",
+     "letter": "um"
+    },
+    {
+     "port": "surface_pressure",
+     "letter": "p"
+    },
+    {
+     "port": "dry",
+     "letter": "dry"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "optical_depth",
+     "letter": "tau"
+    }
+   ],
+   "params": [
+    {
+     "param": "carbon_dioxide_strength",
+     "letter": "kc",
+     "default": 0.101,
+     "range": [
+      0,
+      10
+     ],
+     "description": "how strongly carbon dioxide's bands hold heat in"
+    },
+    {
+     "param": "water_strength",
+     "letter": "kw",
+     "default": 0.299,
+     "range": [
+      0,
+      10
+     ],
+     "description": "how strongly water vapour's do, with the clouds it makes"
+    },
+    {
+     "param": "methane_strength",
+     "letter": "km",
+     "default": 0.089,
+     "range": [
+      0,
+      10
+     ],
+     "description": "how strongly methane's do"
+    },
+    {
+     "param": "methane_band",
+     "letter": "Tm",
+     "default": 1879.0,
+     "range": [
+      500,
+      5000
+     ],
+     "description": "where methane's band lies, as the photon's energy over Boltzmann's constant"
+    },
+    {
+     "param": "quoted_temperature",
+     "letter": "Tq",
+     "default": 288.0,
+     "range": [
+      100,
+      1000
+     ],
+     "description": "ground temperature methane's strength is quoted at"
+    },
+    {
+     "param": "dry_pairs",
+     "letter": "kd",
+     "default": 1.38e-06,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how strongly thick dry carbon dioxide closes the last gaps"
+    },
+    {
+     "param": "exponent",
+     "letter": "n",
+     "default": 0.246,
+     "range": [
+      0.05,
+      1
+     ],
+     "description": "how a crowded band's hold grows with more gas"
+    },
+    {
+     "param": "reference_pressure",
+     "letter": "p0",
+     "default": 100000.0,
+     "range": [
+      1,
+      10000000.0
+     ],
+     "description": "pressure the strengths are quoted at"
+    },
+    {
+     "param": "reference_column",
+     "letter": "u0",
+     "default": 1.0,
+     "range": [
+      0.001,
+      1000000.0
+     ],
+     "description": "column the strengths are quoted at"
+    }
+   ],
+   "checks": [
+    {
+     "port": "carbon_dioxide",
+     "min": 0,
+     "says": "a column is negative"
+    },
+    {
+     "port": "water",
+     "min": 0,
+     "says": "a column is negative"
+    },
+    {
+     "port": "methane",
+     "min": 0,
+     "says": "a column is negative"
+    }
+   ],
+   "references": [
+    "Kopparapu, R. K. et al. 2013, ApJ 765, 131: section 3.3: the maximum greenhouse. doi:10.1088/0004-637X/765/2/131",
+    "Kasting, J. F. and Ackerman, T. P. 1986, Climatic consequences of very high carbon dioxide levels in the Earth's early atmosphere, Science 234, 1383: 85 to 110 °C under 10 to 20 bar, and a sea that lasts under 100. doi:10.1126/science.11539665"
+   ],
+   "shown": "τ = Σ k (u p)^n + collisions",
+   "equation": {
+    "name": "How opaque each gas makes an air to heat",
+    "formula": "b = max(p, 0) / p0 / u0\nx = min(Tm / T, 32)\ny = Tm / Tq\nglow = (x / y) ^ 4 * expm1(y) / expm1(x)\ntau = kc * (uc * b) ^ n + kw * (uw * b) ^ n + km * glow * (um * b) ^ n + kd * uc * b * dry",
+    "inputs": {
+     "uc": {
+      "kind": "atmosphere.column_mass",
+      "unit": "kg m-2",
+      "name": "carbon dioxide over each square metre"
+     },
+     "uw": {
+      "kind": "atmosphere.column_mass",
+      "unit": "kg m-2",
+      "name": "water vapour over each square metre"
+     },
+     "um": {
+      "kind": "atmosphere.column_mass",
+      "unit": "kg m-2",
+      "name": "methane over each square metre"
+     },
+     "p": {
+      "kind": "atmosphere.surface_pressure",
+      "unit": "Pa",
+      "name": "weight of all the air"
+     },
+     "dry": {
+      "kind": "climate.dry_ground",
+      "unit": "1",
+      "name": "1 where no sea lies on the ground, 0 where one does"
+     },
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "ground temperature"
+     },
+     "kc": {
+      "kind": "model.infrared_strength",
+      "unit": "1",
+      "name": "how strongly carbon dioxide's bands hold heat in"
+     },
+     "kw": {
+      "kind": "model.infrared_strength",
+      "unit": "1",
+      "name": "how strongly water vapour's do, with the clouds it makes"
+     },
+     "km": {
+      "kind": "model.infrared_strength",
+      "unit": "1",
+      "name": "how strongly methane's do"
+     },
+     "Tm": {
+      "kind": "model.band_temperature",
+      "unit": "K",
+      "name": "where methane's band lies, as the photon's energy over Boltzmann's constant"
+     },
+     "Tq": {
+      "kind": "model.band_temperature",
+      "unit": "K",
+      "name": "ground temperature methane's strength is quoted at"
+     },
+     "kd": {
+      "kind": "model.infrared_strength",
+      "unit": "1",
+      "name": "how strongly thick dry carbon dioxide closes the last gaps"
+     },
+     "n": {
+      "kind": "model.infrared_exponent",
+      "unit": "1",
+      "name": "how a crowded band's hold grows with more gas"
+     },
+     "p0": {
+      "kind": "model.reference_pressure",
+      "unit": "Pa",
+      "name": "pressure the strengths are quoted at"
+     },
+     "u0": {
+      "kind": "model.reference_column",
+      "unit": "kg m-2",
+      "name": "column the strengths are quoted at"
+     }
+    },
+    "outputs": {
+     "tau": {
+      "kind": "atmosphere.infrared_optical_depth",
+      "unit": "1",
+      "name": "infrared optical depth"
+     }
+    },
+    "source": {
+     "text": "Kopparapu, R. K. et al. 2013, ApJ 765, 131 and Kasting, J. F. and Ackerman, T. P. 1986, Science 234, 1383",
+     "doi": "10.1088/0004-637X/765/2/131",
+     "where": "section 3.3: 273 K under 8 bar of carbon dioxide at 0.325 of Earth's light; Kasting and Ackerman's 85 to 110 °C under 10 to 20 bar; the strengths are fitted here to those, Earth, Mars and Venus"
+    },
+    "explain": {
+     "curious": "A little carbon dioxide warms a lot, and a lot more warms only a little more: its favourite colours of heat are already caught.",
+     "science": "Each gas's bands saturate, so its depth grows as a small power of its column times the pressure. Methane's band is far too blue to matter in the cold, so its share goes by how much of the ground's heat glows there. Thick dry carbon dioxide fills the gaps between, as column times pressure. Under a sea the wet air above holds the gaps open."
+    },
+    "examples": [
+     {
+      "uc": 6.5,
+      "uw": 25.0,
+      "um": 0.0108,
+      "p": 100000.0,
+      "dry": 0.0,
+      "T": 250.0,
+      "Tm": 1879.0,
+      "Tq": 288.0,
+      "kc": 0.101,
+      "kw": 0.299,
+      "km": 0.089,
+      "kd": 1.38e-06,
+      "n": 0.246,
+      "p0": 100000.0,
+      "u0": 1.0,
+      "tau": 0.8391660101406476
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.clear_level",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "teq",
+     "letter": "Tb"
+    },
+    {
+     "port": "optical_depth",
+     "letter": "tau"
+    },
+    {
+     "port": "heat_capacity",
+     "letter": "cp"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "level_temperature",
+     "letter": "Tl"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "params": [
+    {
+     "param": "slant",
+     "letter": "D",
+     "default": 1.66,
+     "range": [
+      1,
+      2
+     ],
+     "description": "how much longer the average path up is than straight up"
+    }
+   ],
+   "checks": [
+    {
+     "port": "optical_depth",
+     "min": 0,
+     "says": "the depth is negative"
+    }
+   ],
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: chapter 4. doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "T_level = T (1 + D τ)^(−R / 2c_p), no colder than the still air above",
+   "equation": {
+    "name": "Where in an air its heat gets away",
+    "formula": "Tl = max(T * (1 + D * tau) ^ (-R / (2 * cp)), Tb / 2 ^ (1 / 4))",
+    "inputs": {
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "ground temperature"
+     },
+     "Tb": {
+      "kind": "planet.equilibrium_temperature",
+      "unit": "K",
+      "name": "ground temperature with no air"
+     },
+     "tau": {
+      "kind": "atmosphere.infrared_optical_depth",
+      "unit": "1",
+      "name": "how opaque the whole air is in one band of colours"
+     },
+     "cp": {
+      "kind": "atmosphere.molar_heat_capacity",
+      "unit": "J mol-1 K-1",
+      "name": "heat to warm a mole of the air by one kelvin"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "the gas constant"
+     },
+     "D": {
+      "kind": "model.slant_path",
+      "unit": "1",
+      "name": "how much longer the average path up is than straight up"
+     }
+    },
+    "outputs": {
+     "Tl": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "temperature where that band gets out to space"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "chapter 4: radiating levels, the skin temperature and the slant path of 1.66; pair absorption deepens as the square of the pressure, hence the half"
+    },
+    "explain": {
+     "curious": "Look at a foggy world from space and you see the top of the fog, not the ground. The top is colder, so it glows less.",
+     "science": "In a colour where the air is opaque, heat leaves from about one optical depth down. The air there is as cold as churning makes it, or as cold as the still air above."
+    },
+    "examples": [
+     {
+      "T": 100.0,
+      "Tb": 85.0,
+      "tau": 3.0,
+      "cp": 29.1,
+      "D": 1.66,
+      "Tl": 77.45337151113932
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.held_heat_depth",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "shed_share",
+     "letter": "s"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "optical_depth",
+     "letter": "tau"
+    }
+   ],
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: chapter 4. doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "τ = 4/3 (1 / s − 1)",
+   "equation": {
+    "name": "How grey an air is that lets this much heat out",
+    "formula": "tau = 4 / 3 * (1 / s - 1)",
+    "inputs": {
+     "s": {
+      "kind": "climate.shed_share",
+      "unit": "1",
+      "name": "heat that gets out to space, over what the ground glows"
+     }
+    },
+    "outputs": {
+     "tau": {
+      "kind": "atmosphere.infrared_optical_depth",
+      "unit": "1",
+      "name": "the even greyness that would hold in as much"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "chapter 4: the grey air, T⁴ = T_bare⁴ (1 + ¾ τ), turned about"
+    },
+    "explain": {
+     "curious": "Two very different skies can keep a world equally warm. This says how grey a plain sky would have to be to match.",
+     "science": "The grey law run backwards: the depth at which an even absorber lets out the same share of the ground's glow."
+    },
+    "examples": [
+     {
+      "s": 0.5,
+      "tau": 1.3333333333333333
+     }
+    ]
+   },
+   "positive": [
+    {
+     "port": "shed_share",
+     "says": "share of the heat"
+    }
+   ]
+  },
+  {
+   "id": "sse.climate.vapour_column",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "vapour_pressure",
+     "letter": "ps"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "column",
+     "letter": "u"
+    }
+   ],
+   "params": [
+    {
+     "param": "humidity",
+     "letter": "rh",
+     "default": 0.77,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how full the air by the ground is"
+    },
+    {
+     "param": "heat_capacity",
+     "letter": "cp",
+     "default": "sheet/dry-air/heat_capacity",
+     "range": [
+      100,
+      20000
+     ],
+     "description": "the air's heat capacity"
+    },
+    {
+     "param": "lapse_share",
+     "letter": "s",
+     "default": 0.66,
+     "range": [
+      0.1,
+      1
+     ],
+     "description": "how fast air cools with height, against dry air"
+    }
+   ],
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "u = RH p_s T c_p / (L g s)",
+   "equation": {
+    "name": "How much vapour hangs over a sea",
+    "formula": "u = rh * ps * T * cp / (L * g * s)",
+    "inputs": {
+     "ps": {
+      "kind": "material.vapour_pressure",
+      "unit": "Pa",
+      "name": "pressure at which its vapour is full, at the ground"
+     },
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "ground temperature"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "surface gravity"
+     },
+     "L": {
+      "kind": "weather.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat that turns a kilogram of the sea to vapour"
+     },
+     "rh": {
+      "kind": "model.humidity",
+      "unit": "1",
+      "name": "how full the air by the ground is"
+     },
+     "cp": {
+      "kind": "air.specific_heat",
+      "unit": "J kg-1 K-1",
+      "name": "the air's heat capacity"
+     },
+     "s": {
+      "kind": "model.lapse_share",
+      "unit": "1",
+      "name": "how fast air cools with height, against dry air"
+     }
+    },
+    "outputs": {
+     "u": {
+      "kind": "atmosphere.column_mass",
+      "unit": "kg m-2",
+      "name": "vapour over each square metre"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "the vapour's own scale height, from how its fullness falls as the air cools with height"
+    },
+    "explain": {
+     "curious": "Warm air holds more water. Ten degrees nearly doubles it.",
+     "science": "Vapour thins with height as the air cools, so its column is its pressure by the ground times its own scale height R T²/(L Γ)."
+    },
+    "examples": [
+     {
+      "ps": 1700.0,
+      "T": 288.0,
+      "g": 10.0,
+      "rh": 0.77,
+      "cp": 1000.0,
+      "L": 2500000.0,
+      "s": 0.66,
+      "u": 22.848
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.wet_air_ceiling",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "dry_pressure",
+     "letter": "pd"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "vapour_pressure",
+     "letter": "pv"
+    }
+   ],
+   "params": [
+    {
+     "param": "steam_alone",
+     "letter": "ps",
+     "default": 3500.0,
+     "range": [
+      1,
+      1000000.0
+     ],
+     "description": "vapour that is a sky opaque to heat by itself"
+    }
+   ],
+   "checks": [
+    {
+     "port": "dry_pressure",
+     "min": 0,
+     "says": "the pressure is negative"
+    }
+   ],
+   "references": [
+    "Goldblatt, C., Robinson, T. D., Zahnle, K. J. and Crisp, D. 2013, Low simulated radiation limit for runaway greenhouse climates, Nature Geosci. 6, 661. doi:10.1038/ngeo1892",
+    "Wordsworth, R. D. and Pierrehumbert, R. T. 2013, Water loss from terrestrial planets with CO₂-rich atmospheres, ApJ 778, 154: thick carbon dioxide over a sea does not by itself boil it. https://arxiv.org/abs/1306.3266"
+   ],
+   "shown": "p_v ≤ max(p_dry, p_steam)",
+   "equation": {
+    "name": "How wet a sea lets its air get",
+    "formula": "pv = max(pd, ps)",
+    "inputs": {
+     "pd": {
+      "kind": "atmosphere.surface_pressure",
+      "unit": "Pa",
+      "name": "weight of all the air but its water"
+     },
+     "ps": {
+      "kind": "model.reference_pressure",
+      "unit": "Pa",
+      "name": "vapour that is a sky opaque to heat by itself"
+     }
+    },
+    "outputs": {
+     "pv": {
+      "kind": "material.vapour_pressure",
+      "unit": "Pa",
+      "name": "the most water vapour a sea's air holds at the ground"
+     }
+    },
+    "source": {
+     "text": "Goldblatt, C., Robinson, T. D., Zahnle, K. J. and Crisp, D. 2013, Nature Geosci. 6, 661",
+     "doi": "10.1038/ngeo1892",
+     "where": "a sky mostly of steam sheds the same 282 W/m² however hot the ground; that it is mostly steam once vapour is half of it is a stand-in"
+    },
+    "explain": {
+     "curious": "A sea keeps its world from boiling: once the air is mostly steam it sheds all the heat that comes in.",
+     "science": "Once vapour outweighs the rest of the air, the sky sheds heat at the wet-air limit whatever else it holds. A world that takes in less than that limit warms no further."
+    },
+    "examples": [
+     {
+      "pd": 100000.0,
+      "ps": 3500.0,
+      "pv": 100000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.churning_ceiling",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "teq",
+     "letter": "Tb"
+    },
+    {
+     "port": "surface_pressure",
+     "letter": "p"
+    },
+    {
+     "port": "heat_capacity",
+     "letter": "cp"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "params": [
+    {
+     "param": "top_pressure",
+     "letter": "pt",
+     "default": 10000.0,
+     "range": [
+      1000.0,
+      100000.0
+     ],
+     "description": "where thick airs start to churn"
+    }
+   ],
+   "references": [
+    "Robinson, T. D. and Catling, D. C. 2014, Common 0.1 bar tropopause in thick atmospheres set by pressure-dependent infrared transparency, Nature Geosci. 7, 12. doi:10.1038/ngeo2020"
+   ],
+   "shown": "T ≤ T_bare (p / 0.1 bar)^(R / c_p)",
+   "equation": {
+    "name": "How hot a deep air can get",
+    "formula": "T = Tb * (max(p, pt) / pt) ^ (R / cp)",
+    "inputs": {
+     "Tb": {
+      "kind": "planet.equilibrium_temperature",
+      "unit": "K",
+      "name": "ground temperature with no air"
+     },
+     "p": {
+      "kind": "atmosphere.surface_pressure",
+      "unit": "Pa",
+      "name": "weight of all the air"
+     },
+     "cp": {
+      "kind": "atmosphere.molar_heat_capacity",
+      "unit": "J mol-1 K-1",
+      "name": "heat to warm a mole of the air by one kelvin"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "the gas constant"
+     },
+     "pt": {
+      "kind": "model.reference_pressure",
+      "unit": "Pa",
+      "name": "where thick airs start to churn"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "the warmest the ground gets"
+     }
+    },
+    "source": {
+     "text": "Robinson, T. D. and Catling, D. C. 2014, Nature Geosci. 7, 12",
+     "doi": "10.1038/ngeo2020",
+     "where": "thick airs of quite different make-up all start to churn near 0.1 bar"
+    },
+    "explain": {
+     "curious": "Pile on all the air you like: once it churns, the ground gets hotter only as fast as falling air warms.",
+     "science": "Air that warmed faster than this going down would turn over and even itself out. The start is taken no warmer than the bare ground, so this is the most it can be."
+    },
+    "examples": [
+     {
+      "Tb": 232.0,
+      "p": 9200000.0,
+      "cp": 45.0,
+      "pt": 10000.0,
+      "T": 818.6433162407351
+     }
+    ]
+   }
   }
  ]
 }

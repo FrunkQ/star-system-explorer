@@ -42,6 +42,7 @@ fn a_grown_world_is_built_from_its_facts() {
         for run in runs(6) {
             let bodies = crate::adopt::run_bodies(&run, &s);
             let now_myr = run.history.inheritance.age_gyr * 1000.0;
+            let seas = seas_today(&run);
             for (w, p) in run.worlds.iter().zip(&run.protoplanets) {
                 let Some(b) = bodies.iter().find(|b| b.address == w.address) else {
                     continue;
@@ -53,7 +54,13 @@ fn a_grown_world_is_built_from_its_facts() {
                 assert!(!b.water_from_density, "{}", b.label);
                 assert_eq!(b.mantle_water_kg, Some(w.mantle_water_kg), "{}", b.label);
                 assert_eq!(b.giant_impact_share, Some(w.giant_impact_share));
-                assert!(near(b.oceans, w.surface_water_oceans), "{}", b.label);
+                // AG2: the sea it has today, never more than it was born with.
+                assert!(near(b.oceans, seas[&w.address]), "{}", b.label);
+                assert!(
+                    b.oceans <= w.surface_water_oceans * (1.0 + 1e-9),
+                    "{}",
+                    b.label
+                );
                 assert!(near(b.radius_earth, w.solid_radius), "{}", b.label);
                 assert!(
                     near(b.age_gyr, ((now_myr - p.formed_myr) / 1000.0).max(0.0)),
@@ -93,6 +100,49 @@ fn a_grown_world_is_built_from_its_facts() {
         assert!(n > 10, "{n} worlds");
         assert!(spun > 0, "no settled spins among {n} worlds");
     });
+}
+
+/// A grown system's stars are written as its own history has them today: a
+/// lone star's light and heat are its life line's at the system's age.
+#[test]
+fn a_grown_systems_stars_are_written_at_its_age() {
+    in_call(|| {
+        let mut alone = 0;
+        for run in runs(6) {
+            let facts = crate::adopt::run_facts(&run);
+            let fits = sse_formation::hurley::Fits::new(run.history.inheritance.z);
+            let age_myr = sse_time::generated::spec_from_run(&run).age_myr;
+            for star in &run.history.stars {
+                let row = &facts[&star.address];
+                let heat = |k: &str| crate::adopt::as_f64(&row[k]).unwrap();
+                let mass = heat("body.mass") / sse_core::sheet::M_SUN;
+                assert!(mass <= star.mass * 1.001, "{}: {mass}", star.address);
+                if run.history.stars.len() > 1 {
+                    continue;
+                }
+                alone += 1;
+                let now = star.life.state_at(&fits, age_myr);
+                let t = heat("star.effective_temperature");
+                assert!((t / now.teff - 1.0).abs() < 1e-9, "{t} {}", now.teff);
+            }
+        }
+        assert!(alone > 0, "no lone star among them");
+    });
+}
+
+/// Each world's sea today as its facts say, in Earth's oceans.
+fn seas_today(
+    run: &sse_formation::pipeline::SystemRun,
+) -> std::collections::BTreeMap<sse_core::Address, f64> {
+    let facts = crate::adopt::run_facts(run);
+    let sea = |w: &sse_formation::early::WorldStart| {
+        let kg = facts.get(&w.address)?.get("hydrosphere.water_mass")?;
+        Some(crate::adopt::as_f64(kg)? / sse_formation::early::EARTH_OCEAN_KG)
+    };
+    let worlds = run.worlds.iter();
+    worlds
+        .filter_map(|w| Some((w.address.clone(), sea(w)?)))
+        .collect()
 }
 
 /// The envelopes of grown worlds (moved here from the surface crate, which

@@ -54,12 +54,12 @@ export async function putBase(session: ViewSession, workspace: Workspace, o: { l
   // One place marks the whole of it: the rest stand at theirs without a mark of their own on the map.
   const r = await putConstructs(session, workspace, { name: o.label, set, since_present_s: await putAt(session, workspace), one_place: true, ...(o.players_know !== undefined ? { players_know: o.players_know } : {}) });
   if (!r.ok) return r;
-  const dug = await dig(session, workspace, o, middle);
+  const dug = await dig(session, workspace, o, middle, r.made[0]!);
   return dug ? { ok: false, message: dug, made: r.made } : moved ? { ...r, moved } : r;
 }
 
 /** Its pit and its tip as records of worked ground, part of the deed that put it down. Says why when one was refused. */
-async function dig(session: ViewSession, workspace: Workspace, o: { label: string; digs?: readonly SetDig[]; world: World }, middle: GroundSpot): Promise<string | null> {
+async function dig(session: ViewSession, workspace: Workspace, o: { label: string; digs?: readonly SetDig[]; world: World }, middle: GroundSpot, made_for: string): Promise<string | null> {
   if (!o.digs?.length) return null;
   if (!session.groundworksOn) return "ground is dug on the game master's machine";
   const at_s = secondsNotAfter(await clockNow(session, workspace));
@@ -73,7 +73,7 @@ async function dig(session: ViewSession, workspace: Workspace, o: { label: strin
       const id = nextGroundworkId(ids);
       ids.push({ id });
       const shape = { line: [[at.lat_deg, at.lon_deg] as [number, number]], half_width_m, side_m, change: { by_m } };
-      const r = await commitGroundwork(session, workspace, null, { world, id, shape, name: `${o.label} ${d.name.trim()}`, kind: d.id === "pit" ? "mine pit" : "spoil tip", made_by: o.label }, at_s, true);
+      const r = await commitGroundwork(session, workspace, null, { world, id, shape, name: `${o.label} ${d.name.trim()}`, kind: d.id === "pit" ? "mine pit" : "spoil tip", made_by: o.label, made_for }, at_s, true);
       if (r.status !== "applied") return r.status === "refused" ? r.reason : r.status === "error" ? r.message : "the digging waits for the game master's screen";
     }
   }

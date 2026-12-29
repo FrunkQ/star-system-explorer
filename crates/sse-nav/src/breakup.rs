@@ -9,6 +9,10 @@
 //! **Joints.** A build is a tree of parts, each clipped to one before it.
 //! A joint carries the push that its two sides need to keep together, the
 //! pull of any turning, and the pressure of what is outside: none in space.
+//! How a push goes through it depends on where the push comes in ([`Push`]):
+//! her own engines push at their mounts, and a push from outside (a launcher,
+//! a tug, whatever she hits) goes through the whole craft. Her joints are built
+//! for both: her engines at full, and the ride up on a launcher.
 //!
 //! **What a break does.** Joints part. A tank torn open gives up the energy
 //! of its pressure where it is. Where what the torn tanks held can react
@@ -25,6 +29,7 @@ use crate::build::{as_built, fuel_density, BuiltPart, MassFrom, Palette, Recipe,
 use crate::kepler::{add, cross, dot, norm, scale, sub, V3};
 use crate::states::{turning_with, Section};
 use crate::sums::{run, Stores};
+use crate::G0;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use std::collections::{BTreeMap, BTreeSet};
@@ -51,6 +56,8 @@ fn cabin_pa() -> f64 {
 pub struct Rules {
     /// How far past what it is built for a joint breaks.
     pub breaking_factor: f64,
+    /// The hardest push of the ride up on a launcher that a craft is built for, g.
+    pub ride_up_g: f64,
     pub crack_m_s: f64,
     pub gas_index: f64,
     /// Share of what could react, of what is spilled, that does before it is gone.
@@ -514,11 +521,61 @@ fn ring(a: &Body, b: &Body) -> f64 {
     a.radius_m.min(b.radius_m)
 }
 
+/// A push along a ship, m/s², and where it comes in.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Push {
+    /// Her own engines, each at its mount.
+    Engines(f64),
+    /// From outside, through the whole craft: the heavier side of a joint is
+    /// pushed, and the lighter one rides on it.
+    Outside(f64),
+}
+
+/// What a joint is as strong as it is for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BuiltFor {
+    /// Her own engines at full, and her turning.
+    Engines,
+    /// The ride up on a launcher.
+    RideUp,
+    /// The pressure inside her.
+    Inside,
+}
+
 /// One joint's part in a push of 1 m/s² along the ship, and its pull from turning.
 struct Carries {
-    kg: f64,
+    /// What her own engines leave for the joint to push, kg.
+    engines_kg: f64,
+    /// What a push from outside leaves for it: the lighter side, kg.
+    outside_kg: f64,
     pull_n: f64,
     radius_m: f64,
+}
+
+impl Carries {
+    /// The load `push` puts on the joint, with `outside_pa` round it, N.
+    fn load(&self, push: Push, outside_pa: f64) -> f64 {
+        let (kg, a) = match push {
+            Push::Engines(a) => (self.engines_kg, a),
+            Push::Outside(a) => (self.outside_kg, a),
+        };
+        let [n] = run(JOINT_LOAD, &[kg, a, self.pull_n, outside_pa, self.radius_m]);
+        n
+    }
+
+    // plumbing: the load block turned round for the push
+    /// The push from outside at which the load reaches `strength_n`, m/s²; none
+    /// where no push would do it.
+    fn gives_way(&self, strength_n: f64, outside_pa: f64) -> Option<f64> {
+        let left = strength_n - (self.load(Push::Outside(0.0), outside_pa) - self.pull_n);
+        (self.outside_kg > 0.0).then(|| {
+            if left <= self.pull_n {
+                0.0
+            } else {
+                m::sqrt(left * left - self.pull_n * self.pull_n) / self.outside_kg
+            }
+        })
+    }
 }
 
 impl Ship {
@@ -557,10 +614,10 @@ impl Ship {
             }
         }
         // Each side is moved by its own engines; the joint makes up the difference.
-        let across = if push > 0.0 {
+        let engines_kg = if push > 0.0 {
             (side - all * side_push / push).abs()
         } else {
-            side.min(all - side)
+            0.0
         };
         // The pull that keeps the lighter side, or the turning one, going round.
         let mut pull = [0.0; 3];
@@ -592,7 +649,8 @@ impl Ship {
             }
         }
         Some(Carries {
-            kg: across,
+            engines_kg,
+            outside_kg: side.min(all - side),
             pull_n: norm(pull),
             radius_m: ring(b, on),
         })
@@ -616,60 +674,63 @@ impl Ship {
         }
     }
 
-    /// Every joint's breaking load. A joint is built for the ship's own
-    /// engines at full, with its tanks as they are and dry, and for its turning.
-    fn strengths(&self, rules: &Rules) -> BTreeMap<String, f64> {
+    /// The push of its own engines, whole, with its tanks `full` (0 to 1), m/s².
+    pub fn push_of_own(&self, full: f64) -> f64 {
+        self.own_push(&self.all(), full)
+    }
+
+    /// Every joint's breaking load, and what set it. A joint is built for the
+    /// ship's own engines at full, for the ride up on a launcher and for its
+    /// turning, with its tanks as they are and dry, and for the pressure inside.
+    fn strengths(&self, rules: &Rules) -> BTreeMap<String, (f64, BuiltFor)> {
         let of = self.all();
+        let ride_up = Push::Outside(rules.ride_up_g * G0);
         self.bodies
             .iter()
             .filter_map(|b| {
-                let mut design = 0.0f64;
-                let mut radius = 0.0;
+                let on = self.body(b.on.as_deref()?)?;
+                let held = b.pressure_pa.min(on.pressure_pa);
+                let strength = |radius: f64, design: f64| {
+                    let [f] = run(
+                        JOINT_STRENGTH,
+                        &[held, radius, design, rules.breaking_factor],
+                    );
+                    f
+                };
+                let mut best = (strength(ring(b, on), 0.0), BuiltFor::Inside);
                 for full in [1.0, 0.0] {
                     let c = self.carries(&b.key, &of, full)?;
-                    let [n] = run(
-                        JOINT_LOAD,
-                        &[c.kg, self.own_push(&of, full), c.pull_n, 0.0, c.radius_m],
-                    );
-                    design = design.max(n);
-                    radius = c.radius_m;
+                    let own = Push::Engines(self.own_push(&of, full));
+                    // Nothing turns on the way up.
+                    let still = Carries { pull_n: 0.0, ..c };
+                    for (n, what) in [
+                        (c.load(own, 0.0), BuiltFor::Engines),
+                        (still.load(ride_up, 0.0), BuiltFor::RideUp),
+                    ] {
+                        let f = strength(c.radius_m, n);
+                        if f > best.0 {
+                            best = (f, what);
+                        }
+                    }
                 }
-                let on = self.body(b.on.as_deref()?)?;
-                let [f] = run(
-                    JOINT_STRENGTH,
-                    &[
-                        b.pressure_pa.min(on.pressure_pa),
-                        radius,
-                        design,
-                        rules.breaking_factor,
-                    ],
-                );
-                Some((b.key.clone(), f))
+                Some((b.key.clone(), best))
             })
             .collect()
     }
 
-    fn joint(&self, key: &str, of: &BTreeSet<&str>, strength_n: f64, push: f64) -> Option<Joint> {
+    fn joint(
+        &self,
+        key: &str,
+        of: &BTreeSet<&str>,
+        strength_n: f64,
+        push: Push,
+        full: f64,
+    ) -> Option<Joint> {
         let b = self.body(key)?;
         let on = self.body(b.on.as_deref()?)?;
-        let c = self.carries(key, of, 1.0)?;
-        let load = |a: f64| {
-            let [n] = run(
-                JOINT_LOAD,
-                &[c.kg, a, c.pull_n, self.outside_pa, c.radius_m],
-            );
-            n
-        };
-        // plumbing: the push at which the load law reaches the strength, by the law turned round
-        let left = strength_n - (load(0.0) - c.pull_n);
-        let breaks = (c.kg > 0.0).then(|| {
-            if left <= c.pull_n {
-                0.0
-            } else {
-                m::sqrt(left * left - c.pull_n * c.pull_n) / c.kg
-            }
-        });
-        let load_n = load(push);
+        let c = self.carries(key, of, full)?;
+        let breaks = c.gives_way(strength_n, self.outside_pa);
+        let load_n = c.load(push, self.outside_pa);
         Some(Joint {
             key: b.key.clone(),
             on: on.key.clone(),
@@ -686,31 +747,48 @@ impl Ship {
         })
     }
 
-    /// How near it is to coming apart, pushed at `push` m/s² along its length,
-    /// or as hard as its own engines can.
+    /// How near it is to coming apart, pushed from outside at `push` m/s² along
+    /// its length, or by its own engines as hard as they can. The pushes it is
+    /// built for and breaks at are pushes from outside.
     pub fn limits(&self, rules: &Rules, push: Option<f64>) -> Limits {
         let of = self.all();
         let own = self.own_push(&of, 1.0);
-        let push = push.unwrap_or(own);
+        let by = push.map_or(Push::Engines(own), Push::Outside);
         let mut joints: Vec<Joint> = self
             .strengths(rules)
             .iter()
-            .filter_map(|(k, f)| self.joint(k, &of, *f, push))
+            .filter_map(|(k, (f, _))| self.joint(k, &of, *f, by, 1.0))
             .collect();
         joints.sort_by(|a, b| b.share.total_cmp(&a.share).then(a.key.cmp(&b.key)));
         let first = |f: f64| {
             joints
                 .iter()
-                .filter_map(|j| self.joint(&j.key, &of, j.strength_n / f, push)?.breaks_m_s2)
+                .filter_map(|j| {
+                    self.joint(&j.key, &of, j.strength_n / f, by, 1.0)?
+                        .breaks_m_s2
+                })
                 .reduce(f64::min)
         };
         Limits {
-            push_m_s2: push,
+            push_m_s2: push.unwrap_or(own),
             own_push_m_s2: own,
             rated_m_s2: first(rules.breaking_factor),
             breaks_m_s2: first(1.0),
             joints,
         }
+    }
+
+    /// The most its makers say it may be pushed with its tanks dry, m/s², when
+    /// its joints carry less, and what the first joint to give way is built for.
+    pub fn rated_dry(&self, rules: &Rules) -> Option<(f64, BuiltFor)> {
+        let of = self.all();
+        self.strengths(rules)
+            .iter()
+            .filter_map(|(k, (f, what))| {
+                let j = self.joint(k, &of, f / rules.breaking_factor, Push::Outside(0.0), 0.0)?;
+                Some((j.breaks_m_s2?, *what))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
     }
 
     /// The pieces the ship is in with `parted` joints gone, each its parts' keys.
@@ -771,31 +849,39 @@ impl Ship {
 
     /// The hull gives way: the joint nearest its limit parts, the tanks beside
     /// it are torn, and whatever that leaves past its own limit goes next.
-    /// `push` is what it was under; less than would break it, and it breaks as
-    /// if it had been pushed just that far.
+    /// `push` is the outside push it was under; less than would break it, and it
+    /// breaks as if it had been pushed just that far. Every joint past its limit
+    /// under that push goes, the furthest past it first.
     pub fn collapse(&self, rules: &Rules, push: Option<f64>, draw: &dyn Fn(u64) -> f64) -> Broken {
         let lim = self.limits(rules, push);
-        let push = lim.push_m_s2.max(lim.breaks_m_s2.unwrap_or(0.0));
+        // Its own engines are what broke it only where they are past what it can carry.
+        let by = if push.is_none() && lim.joints.first().is_some_and(|j| j.share >= 1.0) {
+            Push::Engines(lim.own_push_m_s2)
+        } else {
+            Push::Outside(push.unwrap_or(0.0).max(lim.breaks_m_s2.unwrap_or(0.0)))
+        };
         let strength = self.strengths(rules);
         let whole = self.all();
-        let own = self.own_push(&whole, 1.0);
         let mut parted: BTreeSet<String> = BTreeSet::new();
         let mut torn: BTreeSet<String> = BTreeSet::new();
         let mut steps: Vec<Step> = vec![];
         let mut after = 0.0;
         while parted.len() < strength.len() {
-            // Each piece is pushed on by the engines it still has.
             let mut next: Option<(f64, String)> = None;
             for g in self.groups(&parted) {
-                let a = if parted.is_empty() {
-                    push
-                } else if own > 0.0 {
-                    self.own_push(&g, 1.0) * push / own
-                } else {
-                    0.0
-                };
+                // Each piece is pushed on by the engines it still has.
+                let on = Push::Engines(self.own_push(&g, 1.0));
                 for k in g.iter().filter(|k| !parted.contains(**k)) {
-                    let Some(j) = strength.get(*k).and_then(|f| self.joint(k, &g, *f, a)) else {
+                    let Some((f, _)) = strength.get(*k) else {
+                        continue;
+                    };
+                    let first = self.joint(k, &whole, *f, by, 1.0);
+                    let then = (!parted.is_empty()).then(|| self.joint(k, &g, *f, on, 1.0));
+                    let Some(j) = [first, then.flatten()]
+                        .into_iter()
+                        .flatten()
+                        .max_by(|a, b| a.share.total_cmp(&b.share))
+                    else {
                         continue;
                     };
                     if next.as_ref().is_none_or(|(s, _)| j.share > *s) {

@@ -451,7 +451,7 @@ Grant `audience` the data view `view` of `address` and everything under it, or w
 
 ## `known_to`
 
-SV1: what each audience knows of `address` at `at_s` (absent: now): per audience the rung (the data view in force), the landmark (`gm_only`, `heard_of`, `known`), the thing's one-field exceptions, cover stories (SV5) and a future-dated change still waiting. With `field`, each landmark is that field's. GM only.
+SV1: what each audience knows of `address` at `at_s` (absent: now): per audience the rung (the data view in force), the landmark (`gm_only`, `heard_of`, `known`), the thing's one-field exceptions, cover stories (SV5) and a future-dated change still waiting. With `field`, each landmark is that field's. `roles` are the audiences of roles the table has now; each gets a row after the record's own seats. GM only.
 
 - trivial, reads; needs gm; settling
 - Answers: `known_to`
@@ -461,6 +461,7 @@ SV1: what each audience knows of `address` at `at_s` (absent: now): per audience
 |---|---|---|---|
 | `address` | address | required |  |
 | `field` | text | optional |  |
+| `roles` | list of RoleAudience | optional |  |
 | `at_s` | date (universe seconds) | optional |  |
 
 ## `set_known`
@@ -1619,6 +1620,7 @@ S5's descent scene: survey a world as `survey_surface` does (a `fixture`, or a `
 | `entry` | EntryState | optional |  |
 | `deck` | Deck | optional | GC2: a built deck at the site, judged in place of the bare ground. |
 | `rough` | list of RoughAir | optional | The rough air on the way down (the weather column's bands, metres above the site): the answer then has `ride`, how far the craft rocks and how hard it is jolted at each telemetry line. |
+| `blast` | Blaster | optional | LB1: the ship's nozzles (each one's mouth and their number, how far from the middle they stand, their height above the feet) and its feet: the answer then has `blast`, what the landing does to open ground (a swept dish, a pit, the widest stone rolled away, how far the feet sink), or null where it leaves no mark (a deck, a liquid, no engine, not landed). |
 
 ## `plan_ascent`
 
@@ -1642,6 +1644,37 @@ LP1's climb, the landing's mirror: survey a world as `plan_descent` does, stand 
 | `heading_deg` | number (degrees) | optional | The way it heads, degrees east of north (default 90, east). |
 | `orbit_m` | number (metres) | optional | The orbit's height above the world's mean radius, m (default the lowest clear of the air). |
 | `pad_height_m` | number (metres) | optional | Height of the pad's table above the ground, m. |
+
+## `plan_hop`
+
+Fly a landed craft from one place on a world to another: up, over and down on its own engines, through the world's own air and over the ground between. The answer says whether it gets there, how much propellant to put in for the trip, and holds the flight moment by moment; with no place to go to it says how far the craft could go on what is aboard.
+
+- heavy, reads; needs seat; settling
+- Answers: `hop_planned`
+- Edge: a survey as survey_surface (cached for the same world), two site reads and 240 heights, and some hundreds of trial hops at 0.25 s steps (about a second native; longer for a trip far round the world)
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | optional |  |
+| `body` | text | optional |  |
+| `fixture` | text | optional |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `options` | SurveyOptions | optional |  |
+| `quick` | true or false | optional |  |
+| `craft` | any JSON | required | The craft, as `plan_descent` takes a lander: a template's id, `{ship}` on its own numbers, or the numbers themselves. |
+| `burn` | list of Engines | optional | The engines it leaves on, where they are not the ones it lands on. |
+| `land` | list of Slows | optional | The engines it lands on, lot by lot: each but the last hands over at its `to_m_s`. |
+| `least_thrust` | number | optional | Least share of its full thrust an engine can be held to. |
+| `arms` | Arms | optional | Arms that take it at the end, in place of the ground there: `{rail_m, fitting_m, within_m}`. |
+| `cargo_kg` | number (kilograms) | optional | Cargo added to what the craft weighs, kg (default none). |
+| `propellant_kg` | number (kilograms) | optional | Propellant aboard now, kg (default the craft's own tanks full). |
+| `lat_deg` | number (degrees) | required | Where it stands. |
+| `lon_deg` | number (degrees) | required |  |
+| `to_lat_deg` | number (degrees) | optional | Where it goes. Both left out: how far it could go. |
+| `to_lon_deg` | number (degrees) | optional |  |
+| `start` | Start | optional | Already flying, over the place it leaves from: a dropped booster on its way home (`altitude_m`, `level_m_s` toward the target, `vertical_m_s`, `pitch_deg`, `wait_s` before its engines light, and `takes_s` where it is to be there by a set time). |
+| `reserve` | number | optional | Share of what is put in that is meant to be left at the end (default the pack's, a tenth). |
+| `back_cargo_kg` | number (kilograms) | optional | It comes back too, with this much cargo in it, kg (zero: empty). The trip back is flown on what the trip out leaves, and the reserve is meant to be left at the end of both. |
 
 ## `survey_surface`
 
@@ -1971,7 +2004,7 @@ Lights: the placed lights standing at `at_s` (absent: latest), on or off, hung u
 
 ## `set_groundwork`
 
-Groundworks: dig out or fill in ground on `world`, one dated record event at `<world>/groundwork:<id>`. `shape` is a line of points `[lat_deg, lon_deg]` (one: a round spot), the half width that gets the whole change, the side it fades over, and either `by_m` (metres added, below 0 taken) or `to_m` (the level the ground is brought to, m on the world's datum: one, or one a point), with `only` to dig or to fill alone. The world's own ground is never changed: works are laid over it in the order made. `natural` (a name, or "") has players told it is a natural feature. `kind` says what it is in words ("mine pit", "spoil tip"). A shape with `freeboard_m` is a dam: a wall that holds a lake back (`read_dams`). A later call for the same id replaces it in its place in the order; `withdraw` takes it away.
+Groundworks: dig out or fill in ground on `world`, one dated record event at `<world>/groundwork:<id>`. `shape` is a line of points `[lat_deg, lon_deg]` (one: a round spot), the half width that gets the whole change, the side it fades over, and either `by_m` (metres added, below 0 taken) or `to_m` (the level the ground is brought to, m on the world's datum: one, or one a point), with `only` to dig or to fill alone. The world's own ground is never changed: works are laid over it in the order made. `natural` (a name, or "") has players told it is a natural feature. `kind` says what it is in words ("mine pit", "spoil tip"). `made_for` is the address of the thing it was made for: an audience that does not know of that thing is not told of the work, and has the ground as it was. Left out, a work changed keeps the one it had; null clears it. A shape with `freeboard_m` is a dam: a wall that holds a lake back (`read_dams`). One with `ruts_m` is a vehicle's tracks: a pair of ruts that far apart, one each side of the line. A shape with `under` is a hollow under the ground, `high_m` from its floor (`to_m`) to its roof: a passage along a line, a round chamber at one point, or a shaft (`open` to the sky). It leaves the ground over it as it was, and a cave is all the hollows that overlap, natural or cut. A later call for the same id replaces it in its place in the order; `withdraw` takes it away.
 
 - trivial, writes (shared); touches system, record; needs gm; settling
 - Answers: `groundwork_set`
@@ -1985,6 +2018,7 @@ Groundworks: dig out or fill in ground on `world`, one dated record event at `<w
 | `name` | text | optional |  |
 | `made_by` | text | optional |  |
 | `kind` | text | optional |  |
+| `made_for` | TextOrNull | optional |  |
 | `natural` | text | optional |  |
 | `writer` | text | optional |  |
 | `reason` | text | optional |  |
@@ -2776,7 +2810,7 @@ AT3: which way a free craft points, and how it turns. With `heading` it points s
 
 ## `craft_limits`
 
-DS1: how near a craft's hull is to coming apart: every joint between two parts, what it carries under a push of `push_m_s2` along the ship (absent: its own engines at full), what it breaks at, and the pushes the whole is built for and breaks at. `at_m` says where the middle of each part is on the build as drawn, by its key. The game master's alone: nothing breaks by itself, and what a hull can really take is not told to players.
+DS1: how near a craft's hull is to coming apart: every joint between two parts, what it carries under a push of `push_m_s2` from outside along the ship (absent: its own engines at full), what it breaks at, and the pushes the whole is built for and breaks at. `at_m` says where the middle of each part is on the build as drawn, by its key. The game master's alone: nothing breaks by itself, and what a hull can really take is not told to players.
 
 - light, reads; needs gm; settling
 - Answers: `craft_limits_are`
@@ -3180,6 +3214,7 @@ G5 through the kernel (night sky design, Y7a): one 10 pc star cell of the campai
 |---|---|---|---|
 | `cell` | list of integer | optional |  |
 | `t_myr` | number (million years) | optional |  |
+| `own` | true or false | optional | Also the campaign's own systems that have a place among the stars, wherever they are: `own: [{system, name, star, xyz_pc}]`. |
 
 ## `local_stars`
 

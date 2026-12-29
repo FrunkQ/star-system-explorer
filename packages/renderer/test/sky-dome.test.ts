@@ -304,6 +304,26 @@ test("the store reads the dome once, after the stars: the glow at the same place
   assert.deepEqual(asks, ["stars 4", "stars 5.5", "stars 6.5"]);
 });
 
+test("a sky wanted now does not wait for one that waits for a quiet moment, and what is kept never grows less", async () => {
+  const held: (() => void)[] = [];
+  const reader: SkyReader = {
+    universe: { id: "u", seed: "s" },
+    async skyFromHere(ask) {
+      if (ask.behind) await new Promise<void>((go) => held.push(go));
+      return { ok: true, sky: { observer: { xyz_pc: [1, 2, 3] }, points: { n: 0, address: [], dir: [], distance_pc: [], light_time_yr: [], teff_k: [], luminosity_lsun: [], double: [], pinned: [], mag: { V: [] } }, sun_mag: { V: V_SUN }, limit_mag: Number(ask.limit_mag) } };
+    },
+  };
+  const store = new SkyStore();
+  let last = 0;
+  const stop = store.read(reader, "sys", (k) => void (last = k.limit_mag), { upTo: 4 });
+  assert.equal((await store.until(reader, "sys", 6.5, true)).limit_mag, 6.5);
+  // The quiet moment comes at last, and the first few stars it brings change nothing.
+  while (held.length) (held.shift()!(), await new Promise((ok) => setTimeout(ok, 0)));
+  assert.equal(last, 6.5);
+  assert.equal(store.peek(reader, "sys")!.limit_mag, 6.5);
+  stop();
+});
+
 test("a long exposure lifts the band's core to its share of white, never below the stars' gain", () => {
   const d = skyDome(sky(glowOf((b) => 20 + 6 * Math.abs(b))), null, 128)!;
   assert.ok(d.bright > 0);

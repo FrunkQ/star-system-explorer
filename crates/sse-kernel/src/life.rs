@@ -214,20 +214,11 @@ impl crate::Kernel {
         let ice = sse_surface::ice_ground::ice_ground(&s, &b, &env, None);
         let climate = sse_climate::orbit(&s.climate, &conditions, epoch_myr);
         let age_gyr = epoch_myr / 1000.0;
+        // Past the end of its history, what comes up at the end of it.
+        let last = || env.timeline.last().map(|x| x.heat_flow_w_m2[1]);
         let heat = env
-            .timeline
-            .iter()
-            .find(|x| x.from_gyr <= age_gyr && age_gyr <= x.to_gyr)
-            .or(env.timeline.last())
-            .map(|x| {
-                let span = x.to_gyr - x.from_gyr;
-                let f = if span > 0.0 {
-                    ((age_gyr - x.from_gyr) / span).clamp(0.0, 1.0)
-                } else {
-                    1.0
-                };
-                x.heat_flow_w_m2[0] + f * (x.heat_flow_w_m2[1] - x.heat_flow_w_m2[0])
-            })
+            .heat_flow_at(age_gyr)
+            .or_else(last)
             .unwrap_or(env.tidal_w_m2);
         // The share of it an ice shell makes in itself (HF4c.2): made in the
         // ice and leaving through it, it drives no vents.

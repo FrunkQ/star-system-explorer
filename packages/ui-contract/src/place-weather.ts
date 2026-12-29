@@ -32,6 +32,10 @@ export interface OutsideHere {
   /** What rules out the next easier class. `needs` is the nearest value that would do. */
   why: { axis: string; label: string; unit: string; value: number | null; needs: number | null }[];
   not_counted: string[];
+  /** On bare ground whose hours differ: each different answer once, and which one each part of the day has, evenly from
+   * local midnight. The answer above is then the hardest hour's, which holds all day. */
+  by_hour?: OutsideHere[];
+  hour?: number[];
 }
 
 /** The drops of what falls at a place, for the ground view's picture and sound: metres and seconds. */
@@ -356,7 +360,9 @@ function whyWords(why: OutsideHere["why"]): string {
   return said.length > 1 ? `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}` : (said[0] ?? "");
 }
 
-function outsideWords(o: OutsideHere | undefined): WeatherWords["outside"] {
+/** `hour`: the local hour in view, or null for an answer that holds all day. */
+function outsideWords(all: OutsideHere | undefined, hour: number | null): WeatherWords["outside"] {
+  const o = (hour !== null && all?.hour?.length ? all.by_hour?.[atHour(all.hour, hour)] : null) ?? all;
   if (!o || !num(o.steps)) return null;
   const why = whyWords(o.why ?? []);
   // The scheme's own order: the easiest class needs no gear, the last people can go out in is a suit, then a habitat.
@@ -364,7 +370,8 @@ function outsideWords(o: OutsideHere | undefined): WeatherWords["outside"] {
   const level: OutsideLevel = o.steps_from_easiest === 0 ? "safe" : left <= 1 ? "deadly" : left === 2 ? "suit" : "gear";
   const head = level === "safe" ? "Safe outside" : level === "gear" ? `Safe with ${/^[aeiou]/.test(o.name ?? "") ? "an " : /apparatus/.test(o.name ?? "") ? "" : "a "}${o.name}` : level === "suit" ? "Safe in a suit" : "Not survivable outside, even in a suit";
   const not = o.not_counted?.length ? ` Not counted: ${o.not_counted.join(", ")}, wind.` : " Not counted: wind.";
-  return { level, says: head, why, more: `${o.summary ?? "Nowhere to stand, inside a habitat or out."}${not}` };
+  const when = !all?.hour ? "" : o === all ? " Judged at the hardest hour of the day." : " Judged at this hour: the ground's heat changes it through the day.";
+  return { level, says: head, why, more: `${o.summary ?? "Nowhere to stand, inside a habitat or out."}${when}${not}` };
 }
 
 /** A storm's own figures: how wide it is and its winds. */
@@ -421,6 +428,13 @@ const fast = (v: number) => `${sayNumber(v / 1000, 2)} km/s`;
 /** The entry of an evenly told day at a local hour (0 to 24). */
 const atHour = (v: readonly number[], hour: number): number => v[Math.round((hour / 24) * v.length) % v.length]!;
 
+/** The bare ground's temperature where there is no air, K: at a local hour, or its mean over the day and night. Null where there is air. */
+export function bareGroundK(p: PlaceWeather | null | undefined, hour: number | null = null): number | null {
+  const t = p?.airless?.ground_k;
+  if (!t?.length) return null;
+  return hour !== null ? atHour(t, hour) : t.reduce((a, x) => a + x, 0) / t.length;
+}
+
 /** What it is like on bare ground: its heat and light at this hour (`hour` null: no hour is in view), and what falls on it. */
 function bareLines(p: PlaceWeather, a: AirlessHere, hour: number | null): WeatherLine[] {
   const [low, high] = [Math.min(...a.ground_k), Math.max(...a.ground_k)];
@@ -471,7 +485,7 @@ function starStormLines(p: PlaceWeather, a: AirlessHere): { coming: WeatherWords
 
 /** The card's words for a place. `hour`: the local hour in view, 0 to 24, where the screen has one (bare ground's heat follows it). */
 export function weatherWords(p: PlaceWeather, hour: number | null = null): WeatherWords {
-  const outside = outsideWords(p.outside);
+  const outside = outsideWords(p.outside, hour);
   const a = p.airless;
   if (a?.ground_k?.length) {
     const h = a.hottest_through_year_k;

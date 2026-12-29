@@ -112,6 +112,39 @@ export interface DescentPlan {
   /** Only when asked with `rough`: one line for each of the telemetry's. */
   ride?: RideSample[];
   at_s?: number;
+  /** Only when asked with `blast`: what the landing does to open ground; null on a deck, on a liquid, or when no engine set it down. */
+  blast?: LandingScar | null;
+}
+
+/** A ship's nozzles and feet, for what its landing does to the ground (kernel `plan_descent` `blast`). */
+export interface LandingBlast {
+  /** Width of one engine's mouth, how many burn, how far they stand from the middle, and how high over the feet, m. */
+  exit_width_m: number;
+  engines: number;
+  engine_ring_m: number;
+  nozzle_height_m: number;
+  /** Its feet, how wide each is, and how far its legs give, m; absent where it has none. */
+  feet?: { count: number; width_m: number; give_m: number };
+}
+
+/** What a landing does to the ground: dishes deepest at the middle, m. */
+export interface LandingScar {
+  swept: { depth_m: number; radius_m: number } | null;
+  pit: { depth_m: number; radius_m: number } | null;
+  /** Down to the bare rock. */
+  to_rock: boolean;
+  stones: { stone_m: number; out_m: number } | null;
+  /** How far out dust is still lifted. */
+  dust_m: number;
+  foot_m: number | null;
+  /** The dust it raises on the way down, in time order: feet over the ground, ground carried off a second, how far out it is lifted, and the gas's speed there. */
+  blowing: { height_m: number; kg_s: number; out_m: number; gas_m_s: number }[];
+  /** Size of its grains, m. */
+  grain_m: number;
+  soil_kg: number;
+  /** Hardest the jet pressed, and what the ground bears of it, Pa. */
+  jet_pa: number;
+  bears_pa: number;
 }
 
 /** The app's own designs (base-parts) a landing starts with when nobody has picked a craft: an open one where there is no air, and one that flies on its belly where there is. */
@@ -125,6 +158,11 @@ export function suggestLander(pressure_bar: number): string {
 /** A value written the same way whatever order its keys came in. */
 const written = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
 
+/** Whether a craft is of a design that can be flown down: it names it, or is built as it is. */
+export function flownAs(design: { id: string; made: object }, craft: { design?: string; build?: unknown }): boolean {
+  return design.id === craft.design || (!!craft.build && "build" in design.made && written(design.made.build) === written(craft.build));
+}
+
 /**
  * The craft waiting overhead that can fly the drop, suggested before the app's own: the first in orbit here that
  * names a design with `lander` figures or is built as one, else the first such design in the set the place was found
@@ -132,8 +170,7 @@ const written = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (x
  */
 export function landerOverhead<D extends { id: string; made: object }>(flown: readonly D[], above: readonly { design?: string; build?: unknown }[], set: readonly { design: string; height_km?: number }[]): D | null {
   for (const a of above) {
-    const w = a.build ? written(a.build) : null;
-    const d = flown.find((x) => x.id === a.design || (w !== null && "build" in x.made && written(x.made.build) === w));
+    const d = flown.find((x) => flownAs(x, a));
     if (d) return d;
   }
   for (const t of set) {
@@ -217,8 +254,12 @@ export interface LandingPose {
   yaw: number;
   pitch: number;
   drone: boolean;
+  /** How far under the ground the feet are, m, in a cave or a dug hollow; absent: on the ground. */
+  below_m?: number;
   /** The lander's lamps switched on (LR6); absent: off. */
   lamps?: boolean;
+  /** GV2: the vehicle being driven, where it is and how it leans (metres from the site, radians clockwise from north, rise per metre east and north), and whether it is seen from its seat. */
+  drive?: { id: string; at: [number, number, number]; heading: number; slope: [number, number]; seat?: boolean };
 }
 
 /** A thing's own model as a seat rebuilds it: a ship's numbers and needs with its design's style, or its build. */
@@ -257,6 +298,20 @@ export interface LandingDeck {
   height_m: number;
 }
 
+/** A rocket on its pad at the site, or leaving it (LP3): what a seat needs to draw and fly the same one. */
+export interface LaunchShow {
+  name: string;
+  /** Its build, and the parts of it the app's own parts pack does not have. */
+  build: Json;
+  parts?: Json[];
+  /** Which pad it stands on (renderer launch-pad.ts). */
+  look: string;
+  /** Leaving: how far through the film, how it is watched and how fast. Absent: it stands on the pad. */
+  fly?: { u: number; camera: string; pace: number };
+  /** It has gone. */
+  gone?: boolean;
+}
+
 /** One landing as the table watches it. */
 export interface LandingShow {
   system: string;
@@ -276,6 +331,7 @@ export interface LandingShow {
   /** TV13: the camera the game master has on the way down (the film's own cuts, or one held) and the Play speed, 0 still to 1 the film's own. */
   film?: { camera: string; pace: number };
   pose?: LandingPose;
+  launch?: LaunchShow;
   /**
    * Where the lander set down, metres east and north of the site (LR7: off the aim when the aimed spot was too steep
    * or rough for it), so every seat stands it on the same spot; each seat settles it on its own drawn ground there.
@@ -312,6 +368,8 @@ export interface LandingShow {
   built?: LandingBuilt[];
   /** What was dug out or filled in here, in the order made, as players are told of it. */
   works?: import("./groundworks.ts").Groundwork[];
+  /** The date they were read at, s: what each role is told of them is read again for that date when it is sent. */
+  works_at_s?: number;
   /** The dams among them with their lakes, by the work's id. */
   dams?: Record<string, import("./groundworks.ts").Dam>;
   /**
@@ -350,7 +408,7 @@ export function landingShowOf(x: unknown): LandingShow | null {
 /** The pose rounded for the wire: centimetres and milliradians are far finer than a screen shows. */
 export function roundPose(p: LandingPose): LandingPose {
   const r = (v: number, k: number) => Math.round(v * k) / k;
-  return { x_m: r(p.x_m, 100), y_m: r(p.y_m, 100), yaw: r(p.yaw, 1000), pitch: r(p.pitch, 1000), drone: p.drone, ...(p.lamps ? { lamps: true } : {}) };
+  return { x_m: r(p.x_m, 100), y_m: r(p.y_m, 100), yaw: r(p.yaw, 1000), pitch: r(p.pitch, 1000), drone: p.drone, ...(p.lamps ? { lamps: true } : {}), ...(p.below_m ? { below_m: r(p.below_m, 10) } : {}), ...(p.drive ? { drive: { ...p.drive, at: p.drive.at.map((v) => r(v, 100)) as [number, number, number], heading: r(p.drive.heading, 1000), slope: p.drive.slope.map((v) => r(v, 1000)) as [number, number] } } : {}) };
 }
 
 /** What a player seat may read of one world while the table watches its landing (its own kernel, granted for that body only). */
@@ -358,6 +416,7 @@ export interface LandingGround {
   surfaceTiles: import("./session.ts").ViewSession["surfaceTiles"];
   surfaceTilesAt: import("./session.ts").ViewSession["surfaceTilesAt"];
   planDescent: import("./session.ts").ViewSession["planDescent"];
+  planAscent?: import("./session.ts").ViewSession["planAscent"];
   surveyCaves?: import("./session.ts").ViewSession["surveyCaves"];
   groundCharacter?: import("./session.ts").ViewSession["groundCharacter"];
   livingCover?: import("./session.ts").ViewSession["livingCover"];
@@ -429,6 +488,12 @@ export function landingTitle(show: unknown, world?: string | null): string {
   const deg = (x: number) => Math.round(Math.abs(x) * 10) / 10;
   const where = s.site.label || `${deg(s.site.lat_deg)}° ${s.site.lat_deg >= 0 ? "N" : "S"}, ${deg(s.site.lon_deg)}° ${s.site.lon_deg >= 0 ? "E" : "W"}`;
   return `${world || s.label}, landing at ${where}${time ? `, ${time}` : ""}`;
+}
+
+/** What the table is on, with its landing moved on to `show`: the title says where that is, not where the first one was. */
+export function landingMoved<S extends { title?: string; site?: unknown; landing?: unknown }>(shown: S, show: unknown): S {
+  const l = landingShowOf(show);
+  return { ...shown, title: landingTitle(show), ...(shown.site && l ? { site: { lat_deg: l.site.lat_deg, lon_deg: l.site.lon_deg } } : {}), landing: show };
 }
 
 /** The players' "In orbit" screen (LR4): the world the GM's send names, turning below, on the seat's own kernel. */

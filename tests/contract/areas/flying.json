@@ -827,5 +827,147 @@
    "exhaust_km_s": 290000,
    "sustained": true
   }
+ },
+ {
+  "op": "enter_sheet",
+  "system": "u:fly/sys:tau-ceti",
+  "title": "Tau Ceti",
+  "pack": "test.near",
+  "id": "tau-ceti",
+  "apply": true,
+  "sheet": {
+   "bodies": [
+    {
+     "id": "tau-ceti",
+     "name": "tau-ceti",
+     "kind": "star",
+     "host": null,
+     "values": {
+      "body.mass": {
+       "v": 1.557e+30,
+       "unit": "kg"
+      },
+      "body.radius": {
+       "v": 560000000,
+       "unit": "m"
+      },
+      "star.luminosity": {
+       "v": 1.8e+26,
+       "unit": "W"
+      },
+      "star.effective_temperature": {
+       "v": 5200,
+       "unit": "K"
+      },
+      "system.age_gyr": {
+       "v": 5.7,
+       "unit": "Gyr"
+      },
+      "system.sky.right_ascension": {
+       "v": 26.017,
+       "unit": "deg"
+      },
+      "system.sky.declination": {
+       "v": -15.9375,
+       "unit": "deg"
+      },
+      "system.sky.parallax": {
+       "v": 273.8097,
+       "unit": "mas"
+      },
+      "system.sky.creep_east": {
+       "v": -1721.728,
+       "unit": "mas/yr"
+      },
+      "system.sky.creep_north": {
+       "v": 854.963,
+       "unit": "mas/yr"
+      },
+      "system.sky.receding": {
+       "v": -16.68,
+       "unit": "km/s"
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "op": "enter_sheet",
+  "system": "u:fly/sys:40-eridani",
+  "title": "40 Eridani",
+  "pack": "test.near",
+  "id": "40-eridani",
+  "apply": true,
+  "sheet": {
+   "bodies": [
+    {
+     "id": "40-eridani",
+     "name": "40-eridani",
+     "kind": "star",
+     "host": null,
+     "values": {
+      "body.mass": {
+       "v": 1.551e+30,
+       "unit": "kg"
+      },
+      "body.radius": {
+       "v": 560000000,
+       "unit": "m"
+      },
+      "star.luminosity": {
+       "v": 1.8e+26,
+       "unit": "W"
+      },
+      "star.effective_temperature": {
+       "v": 5200,
+       "unit": "K"
+      },
+      "system.age_gyr": {
+       "v": 5.7,
+       "unit": "Gyr"
+      },
+      "system.sky.right_ascension": {
+       "v": 63.818,
+       "unit": "deg"
+      },
+      "system.sky.declination": {
+       "v": -7.6529,
+       "unit": "deg"
+      },
+      "system.sky.parallax": {
+       "v": 199.608,
+       "unit": "mas"
+      },
+      "system.sky.creep_east": {
+       "v": -2240.085,
+       "unit": "mas/yr"
+      },
+      "system.sky.creep_north": {
+       "v": -3421.809,
+       "unit": "mas/yr"
+      },
+      "system.sky.receding": {
+       "v": -42.47,
+       "unit": "km/s"
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "op": "local_stars",
+  "radius_pc": 1,
+  "systems": [
+   "u:fly/sys:tau-ceti",
+   "u:fly/sys:40-eridani"
+  ]
+ },
+ {
+  "op": "plan_voyage",
+  "from": "u:fly/sys:tau-ceti",
+  "to": "u:fly/sys:40-eridani",
+  "ship": "relativistic-probe"
  }
 ]

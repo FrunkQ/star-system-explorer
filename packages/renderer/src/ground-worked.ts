@@ -17,7 +17,9 @@ const MOST_POINTS = 24000;
 const ACROSS = 3;
 
 /** The near mesh's cells (j * n + i) any work reaches. `local` puts a direction in the site's frame, m. */
-export function workedCells(works: readonly DrawnWork[], g: NearGrid, local: (d: [number, number, number]) => [number, number]): number[] {
+export function workedCells(all: readonly DrawnWork[], g: NearGrid, local: (d: [number, number, number]) => [number, number]): number[] {
+  // A rut is far thinner than these grids go.
+  const works = all.filter((w) => w.ruts_m === undefined);
   const cells = new Set<number>();
   const cell = (v: number) => Math.min(g.n - 2, Math.max(0, Math.floor((v + g.half_m) / g.step_m)));
   for (const w of works) {
@@ -43,6 +45,7 @@ export function workedCells(works: readonly DrawnWork[], g: NearGrid, local: (d:
 
 /** Those cells as finer grids with the works laid over `at`; ground under a liquid keeps the liquid's level. */
 export function workedMesh(key: string, works: readonly DrawnWork[], cells: readonly number[], g: NearGrid, site: { lat: number; lon: number }, radius_m: number, at: (x: number, y: number) => GroundPoint, layer = 0): Mesh {
+  works = works.filter((w) => w.ruts_m === undefined);
   const laid = new GroundWorks(works, radius_m);
   const f = siteFrame(site.lat, site.lon);
   const fine = Math.min(...works.map((w) => Math.max(0.5, Math.min(w.half_width_m || w.side_m, w.side_m || w.half_width_m) / ACROSS)));

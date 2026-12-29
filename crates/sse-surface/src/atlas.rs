@@ -282,6 +282,10 @@ pub struct Atlas {
     /// the same tile drawn at another season, or read by the register, finds
     /// them worked out). Its own lock, held only to look up or put.
     feature_cache: std::sync::Arc<std::sync::Mutex<FeatureCache>>,
+    /// The small craters of each cell of each size band, kept: neighbouring
+    /// tiles, and a tile and its children, gather from the same cells. A pure
+    /// function of the crater field, so only a new field starts it again.
+    cell_cache: std::sync::Arc<std::sync::Mutex<CellCache>>,
     /// GA3: each tile's ground before the season (heights, slopes, material,
     /// cover, age, its own albedo), kept across tile builds: a pure function
     /// of the atlas and the tile key, so a clock step, or the register's
@@ -331,6 +335,26 @@ impl std::fmt::Debug for FeatureCache {
         write!(f, "FeatureCache({} tiles)", self.0.len())
     }
 }
+
+/// The craters of a size band's cell, by band, face and place (see
+/// `Atlas::cell_cache`), and how many craters all of them hold.
+#[derive(Default)]
+struct CellCache {
+    cells: std::collections::BTreeMap<(u32, u8, u32, u32), KeptCell>,
+    craters: usize,
+}
+type KeptCell = std::sync::Arc<Vec<crate::impacts::Crater>>;
+
+impl std::fmt::Debug for CellCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "CellCache({} cells)", self.cells.len())
+    }
+}
+
+/// Most cells and craters kept before the cache starts again: a few
+/// megabytes at about 200 bytes a crater.
+const CACHE_CELLS: usize = 20_000;
+const CACHE_CELL_CRATERS: usize = 20_000;
 
 /// Most tiles' features kept before the cache starts again.
 const CACHE_FEATURE_TILES: usize = 256;
@@ -484,6 +508,20 @@ fn smooth(t: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// The height `filled` that generated relief gives ground measured at `map` m, held to the side of the sea the map puts
+/// it on. The relief is as tall as the map's slope varies round about, so by a shelf's edge it stood taller than the
+/// shelf is deep and broke the surface as islands no map has. It reaches at most as far as the sea's level, and past it
+/// only where the map cannot tell the side itself: within half the `step` its heights are rounded to. Relief up to half
+/// that far is untouched, taller is pressed in smoothly (fudge L7-shore).
+pub(crate) fn kept_ashore(map: f64, filled: f64, step: f64) -> f64 {
+    let far = map.abs().max(0.5 * step);
+    let relief = filled - map;
+    if relief.abs() <= 0.5 * far {
+        return filled;
+    }
+    map + relief.signum() * (far - far * far / (4.0 * relief.abs()))
+}
+
 /// L7: the root mean square of [`value_noise`], measured once on a fixed lattice of points, so a fill octave can
 /// be given a root mean square in metres.
 // plumbing: how big the noise function is on average, measured once
@@ -601,6 +639,7 @@ impl Atlas {
             fill,
             octaves,
             feature_cache: Default::default(),
+            cell_cache: Default::default(),
             ground_cache: Default::default(),
         }
     }
@@ -676,21 +715,29 @@ impl Atlas {
         self.radius_m * (m::PI / 2.0) / (s * (1u64 << level) as f64)
     }
 
-    /// L7: whether a generated crater is drawn: smaller than the map holds, and on a real world kept by a keyed draw
-    /// against the share its place's measured roughness allows ([`crate::measured::Measured::crater_share`]).
-    fn keeps_crater(&self, d_km: f64, dir: [f64; 3], id: &str) -> bool {
-        if !self.fills_at(d_km, dir) {
+    /// L7: whether a generated crater is drawn: smaller than the map holds, and on a real world younger than the ground
+    /// it is on. Lava plains carry their own date. Elsewhere the map's roughness gives one: relief piles up as the
+    /// square root of the craters that made it, so the square of [`crate::measured::Measured::crater_share`] is the
+    /// share of the oldest ground's craters found here at the map's scale, and the crater must be among that many
+    /// newest. Smaller sizes then fill up sooner, as they do on real ground: young plains lack big craters, not small
+    /// ones. A crater two map samples across would show in the map, so the map's roughness answers for it even on dated
+    /// lava (fudge L7-craters).
+    pub(crate) fn keeps_crater(&self, c: &crate::impacts::Crater) -> bool {
+        if !self.fills_at(c.d_km, c.dir) {
             return false;
         }
-        match &self.measured {
-            None => true,
-            Some(mw) => {
-                crate::place_hash::unit(crate::place_hash::fold(
-                    crate::place_hash::fnv1a32(id),
-                    &[0x4c37],
-                )) < mw.crater_share(dir)
+        let (Some(mw), Some(ip)) = (&self.measured, &self.impacts) else {
+            return true;
+        };
+        let spacing_km = self.measured_spacing_m(mw, mw.top()) / 1000.0;
+        if c.d_km < 2.0 * spacing_km {
+            if let Some(laid) = mw.lava_plains_at(c.dir) {
+                return ip.field.age_s(c) < ip.field.since_s(laid);
             }
         }
+        let share = mw.crater_share(c.dir);
+        let at_km = self.settings.nyquist * spacing_km.max(mw.data_spacing_m / 1000.0);
+        ip.field.newer_share(c, at_km) < share * share
     }
 
     /// L7: whether a generated feature this size is drawn (on a measured world, only below what the map resolves).
@@ -901,6 +948,7 @@ impl Atlas {
         self.stamp_cache = Default::default();
         self.feature_cache = Default::default();
         self.ground_cache = Default::default();
+        self.cell_cache = Default::default();
         self.renewal_age_myr = renewal_mean_age_myr(&field);
         self.impacts = Some(Box::new(ImpactLayer { features, field }));
         self
@@ -1083,6 +1131,9 @@ impl Atlas {
         self.stamp_cache = Default::default();
         self.feature_cache = Default::default();
         self.ground_cache = Default::default();
+        if let Some(deck) = &rs.clouds {
+            self.model = self.model.with_jets(deck.jets);
+        }
         self.regime_layer = Some(Box::new(rs));
         self
     }
@@ -1698,6 +1749,9 @@ impl Atlas {
                     let folded = (noise_rms() * 1.6 - 2.0 * n.abs()) * 1.0;
                     h += amp * (n * (1.0 - r) + folded * r);
                 }
+                if self.plates.as_ref().is_some_and(|ps| ps.oceans) {
+                    h = kept_ashore(mw.height(d, lv), h, mw.step_at(d, lt));
+                }
             }
         }
         h
@@ -1896,8 +1950,8 @@ impl Atlas {
             let min = self.min_feature_km(level);
             for c in &ly.craters {
                 if c.d_km >= min
-                    && self.keeps_crater(c.d_km, c.dir, &c.id)
                     && angle(c.dir, centre) <= half + 1.1 * c.d_km / rk
+                    && self.keeps_crater(c)
                 {
                     tf.tags.push(c.id.clone());
                     let mut c = c.clone();
@@ -1926,6 +1980,26 @@ impl Atlas {
         tf
     }
 
+    /// The small craters of one cell of size band `k`, worked out once.
+    fn cell_craters(&self, ip: &ImpactLayer, k: u32, face: u8, i: u32, j: u32) -> KeptCell {
+        let key = (k, face, i, j);
+        let lock = || self.cell_cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(c) = lock().cells.get(&key) {
+            return c.clone();
+        }
+        let made = ip
+            .field
+            .cell_craters(ip.features.listed_d_km, k, face, i, j);
+        let made = std::sync::Arc::new(made);
+        let mut c = lock();
+        if c.cells.len() >= CACHE_CELLS || c.craters >= CACHE_CELL_CRATERS {
+            *c = CellCache::default();
+        }
+        c.craters += made.len();
+        c.cells.insert(key, made.clone());
+        made
+    }
+
     /// S4's craters, shields and plains that can touch a tile at its level.
     // plumbing: gathers the craters, shields and plains whose reach touches a tile
     fn tile_impact_features(&self, key: TileKey, level: u8, small: bool) -> TileFeatures {
@@ -1948,11 +2022,8 @@ impl Atlas {
         let min = self.min_feature_km(level);
         let near = |d: [f64; 3], reach_km: f64| angle(d, centre) <= half + reach_km / rk;
         for c in &f.craters {
-            if !c.ghost
-                && c.d_km >= min
-                && self.keeps_crater(c.d_km, c.dir, &c.id)
-                && near(c.dir, 1.1 * c.d_km)
-            {
+            // Where it is, is asked before how old it is: most of a world's craters are nowhere near the tile.
+            if !c.ghost && c.d_km >= min && near(c.dir, 1.1 * c.d_km) && self.keeps_crater(c) {
                 tf.tags.push(c.id.clone());
                 tf.craters.push(c.clone());
             }
@@ -2042,12 +2113,9 @@ impl Atlas {
                 }
             }
             for (face, i, j) in all {
-                for c in ip.field.cell_craters(f.listed_d_km, k, face, i, j) {
-                    if c.d_km >= min
-                        && self.keeps_crater(c.d_km, c.dir, &c.id)
-                        && near(c.dir, 1.1 * c.d_km)
-                    {
-                        tf.craters.push(c);
+                for c in self.cell_craters(ip, k, face, i, j).iter() {
+                    if c.d_km >= min && near(c.dir, 1.1 * c.d_km) && self.keeps_crater(c) {
+                        tf.craters.push(c.clone());
                     }
                 }
             }
@@ -2064,11 +2132,11 @@ impl Atlas {
                     }
                 }
                 for (face, i, j) in wide {
-                    for c in ip.field.cell_craters(f.listed_d_km, k, face, i, j) {
+                    for c in self.cell_craters(ip, k, face, i, j).iter() {
                         let reach = c.d_km * span;
                         if !c.ghost && c.d_km >= min && near(c.dir, reach) {
                             tf.streak_cut.push(cap_cos(reach / rk));
-                            tf.streaks.push(c);
+                            tf.streaks.push(c.clone());
                         }
                     }
                 }
@@ -3276,8 +3344,16 @@ pub fn downsample_error_m(parent: &Tile, child: &Tile) -> f64 {
 pub struct Heights<'a> {
     atlas: &'a Atlas,
     level: u8,
-    tiles: Vec<(TileKey, TileFeatures, TileLandforms, Vec<stamps::Stamp>)>,
+    tiles: Vec<HeightTile>,
 }
+
+/// A tile's features, landforms and stamps, as [`Heights`] keeps them.
+type HeightTile = (
+    TileKey,
+    std::sync::Arc<TileFeatures>,
+    TileLandforms,
+    Vec<stamps::Stamp>,
+);
 
 impl Heights<'_> {
     /// The ground these heights are read from.
@@ -3294,7 +3370,7 @@ impl Heights<'_> {
                 let mut tags = vec![];
                 let lands = a.tile_landforms(key, &mut tags);
                 let st = stamps::for_tile(a, key);
-                self.tiles.push((key, a.tile_features(key), lands, st));
+                self.tiles.push((key, a.tile_features_kept(key), lands, st));
                 self.tiles.len() - 1
             }
         };

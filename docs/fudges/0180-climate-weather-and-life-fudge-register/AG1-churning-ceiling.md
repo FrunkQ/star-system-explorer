@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| AG1-churning-ceiling. block `sse.climate.churning_ceiling`, `crates/sse-air/src/warmth.rs` | A deep air's ground is held under the adiabat that starts at 0.1 bar at the bare ground's own temperature. Real tops are a little colder, and rain makes the climb gentler | The grey law leaves out churning and makes 1,000 bar of carbon dioxide twice too hot; a true profile needs a column worked layer by layer | The meeting of still and churning air worked out for each world's gases and vapours | upper bound, from Robinson and Catling 2014; nothing tuned |

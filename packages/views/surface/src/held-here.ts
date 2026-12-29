@@ -1,8 +1,8 @@
 // What a pack's flight logs have standing on a world on the date in view: a lander, a base, a rocket on its pad. The
 // pack gives each a place and the days it stood there (`files.logs`), and a model (`files.craft_designs`), a base as it
 // stood on that day (renderer assembly.ts `craftModel`). Pure reads of the packs in the stack; nothing goes in the record.
-import { heldFiles, readPartsFile, type Json, type LandingBuilt, type Part, type PointOfInterest } from "../../../ui-contract/src/index.ts";
-import { craftModel, everyPart, type BuildRecipe } from "../../../renderer/src/index.ts";
+import { heldFiles, readPartsFile, type Json, type LandingBuilt, type Part, type PartsPalette, type PointOfInterest } from "../../../ui-contract/src/index.ts";
+import { buildSize, craftModel, everyPart, placeBuild, type BuildRecipe } from "../../../renderer/src/index.ts";
 
 /** One stay on the ground, from a log. */
 interface Stay {
@@ -16,6 +16,7 @@ interface Stay {
   from_s: number;
   to_s: number;
   wrecked?: string;
+  faces_deg?: number;
   /** The place it is one of (`site` on its row): a space centre's pads and halls are one pin on the map. */
   site?: string;
   /** How far off to land beside it, m (`beside_m` on its row), when it is too big for the usual distance. */
@@ -43,6 +44,23 @@ export function besideSpot(p: Pick<HeldPlace, "lat_deg" | "lon_deg" | "beside_de
   return { lat: p.lat_deg + off * Math.cos(a), lon: p.lon_deg + (off * Math.sin(a)) / Math.max(1e-6, Math.cos((p.lat_deg * Math.PI) / 180)) };
 }
 
+/** How far ahead of a visitor a new thing is put down, m. */
+export const PUT_AHEAD_M = 60;
+/** Room left between the craft one came in and a thing put down, m: a vehicle's length and space to drive off. */
+const PUT_CLEAR_M = 25;
+/** How far ahead a new thing goes, m: the usual way, or short of the craft one came in where that is what is ahead.
+ * Where nowhere nearer is clear of it either, the usual way. */
+export function putAhead(from: { x: number; y: number; yaw: number }, craft: { x: number; y: number; reach_m: number } | null): number {
+  if (!craft) return PUT_AHEAD_M;
+  for (let d = PUT_AHEAD_M; d >= 20; d -= 5) {
+    if (Math.hypot(from.x + d * Math.cos(from.yaw) - craft.x, from.y + d * Math.sin(from.yaw) - craft.y) >= craft.reach_m + PUT_CLEAR_M) return d;
+  }
+  return PUT_AHEAD_M;
+}
+
+/** How far from the craft one steps towards what one came to see, `off_m` away: clear of the craft (`back_m`), but never past the thing. */
+export const stepNearer = (back_m: number, off_m: number): number => Math.min(back_m, off_m / 2);
+
 const isObj = (v: unknown): v is Record<string, Json> => !!v && typeof v === "object" && !Array.isArray(v);
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
@@ -67,7 +85,7 @@ function staysOf(pack: unknown): Stay[] {
       for (const p of isObj(log) && Array.isArray(log.pieces) ? log.pieces : []) {
         const s = isObj(p) && isObj(p.state) ? p.state : null;
         if (!isObj(p) || s?.kind !== "landed" || typeof s.body !== "string" || !num(s.lat_deg) || !num(s.lon_deg) || !num(p.from_s)) continue;
-        out.push({ body: s.body, id: String(row.construct), name: String(row.name ?? row.construct), gcat: row.gcat, lat_deg: s.lat_deg, lon_deg: s.lon_deg, from_s: p.from_s, to_s: num(p.to_s) ? p.to_s : Infinity, ...(typeof s.wrecked === "string" ? { wrecked: s.wrecked } : {}), ...(typeof row.site === "string" && row.site ? { site: row.site } : {}), ...(num(row.beside_m) && row.beside_m > 0 ? { beside_m: row.beside_m } : {}), ...(num(row.beside_deg) ? { beside_deg: row.beside_deg } : {}) });
+        out.push({ body: s.body, id: String(row.construct), name: String(row.name ?? row.construct), gcat: row.gcat, lat_deg: s.lat_deg, lon_deg: s.lon_deg, from_s: p.from_s, to_s: num(p.to_s) ? p.to_s : Infinity, ...(typeof s.wrecked === "string" ? { wrecked: s.wrecked } : {}), ...(typeof row.site === "string" && row.site ? { site: row.site } : {}), ...(num(row.beside_m) && row.beside_m > 0 ? { beside_m: row.beside_m } : {}), ...(num(s.faces_deg) ? { faces_deg: s.faces_deg } : {}), ...(num(row.beside_deg) ? { beside_deg: row.beside_deg } : {}) });
       }
     }
   }
@@ -134,6 +152,16 @@ export async function packParts(packs: readonly unknown[]): Promise<((build: Bui
   return (build) => [...new Set(build.parts.map((p) => p.part))].flatMap((id) => (own.has(id) || !all.has(id) ? [] : [all.get(id)!]));
 }
 
+/** How far across a place from `heldPlaces` is on its day, metres, so that a visitor is put near enough to see it. Null
+ * where it has no model. */
+export function heldAcross(packs: readonly unknown[], id: string, t_s: number, base: PartsPalette | undefined): number | null {
+  const s = packs.flatMap(staysOf).find((x) => `held:${x.id}` === id && x.from_s <= t_s && t_s < x.to_s);
+  const m = s && craftModel(packs, s.gcat, dayAt(t_s));
+  if (!m || !base) return null;
+  const { length_m, across_m } = buildSize(placeBuild(m.build, everyPart(base, packs)).placed);
+  return Math.max(length_m, across_m);
+}
+
 /** What stands within reach of a site at a time, nearest first, each with its model as it was that day. */
 export async function heldRound(packs: readonly unknown[], a: { body: string; radius_m: number; site: { lat: number; lon: number }; t_s: number; reach_m: number; most: number }): Promise<LandingBuilt[]> {
   const rad = Math.PI / 180;
@@ -154,6 +182,6 @@ export async function heldRound(packs: readonly unknown[], a: { body: string; ra
     const m = craftModel(packs, s.gcat, day);
     if (!m) return [];
     const model = { build: m.build, parts: partsFor(m.build) };
-    return [{ id: s.id, name: s.name, lat_deg: s.lat_deg, lon_deg: s.lon_deg, ...(s.wrecked !== undefined ? { wrecked: s.wrecked } : {}), model: JSON.parse(JSON.stringify(model)) }];
+    return [{ id: s.id, name: s.name, lat_deg: s.lat_deg, lon_deg: s.lon_deg, ...(s.wrecked !== undefined ? { wrecked: s.wrecked } : {}), ...(s.faces_deg !== undefined ? { faces_deg: s.faces_deg } : {}), model: JSON.parse(JSON.stringify(model)) }];
   });
 }

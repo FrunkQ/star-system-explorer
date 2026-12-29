@@ -4,8 +4,10 @@
 // its flight log, and a card carries both as the record has them, word for word. Whatever a later part of the app
 // keeps in either comes along unasked. Addresses are the one thing changed: a world or a ship is named by its place on
 // the card ("@n2", "@ship:0"), since where the card is opened they stand at others.
+import { addressSlug } from "./address.ts";
 import type { Json } from "./json.ts";
 import { DESIGN_FIELD } from "./picture.ts";
+import { fromPresent } from "./present.ts";
 import { designById, designRefOf } from "./ship-design.ts";
 import type { ShipNow } from "./ships.ts";
 import type { ViewSession } from "./session.ts";
@@ -60,12 +62,53 @@ export function piecesAbout(pieces: readonly Json[], at_s: number): Json[] {
   const from = (p: Json) => Number((p as { from_s?: unknown }).from_s);
   const i = pieces.reduce<number>((k, p, n) => (from(p) <= at_s ? n : k), 0);
   // Who wrote a piece and why are the campaign's own words, and stay in it.
-  return pieces.slice(Math.max(0, i - 1), i + 2).map((p) => {
-    const { why: _w, writer: _r, src: _s, ...rest } = p as Record<string, Json>;
-    return rest;
-  });
+  return pieces.slice(Math.max(0, i - 1), i + 2).map(bare);
+}
+const bare = (p: Json): Json => {
+  const { why: _w, writer: _r, src: _s, ...rest } = p as Record<string, Json>;
+  return rest;
+};
+
+/** A piece between the stars without the systems it names: what is there is on nobody's card, and its addresses are the maker's own. */
+function placeless(p: Json, goes: ReadonlyMap<string, unknown>): Json {
+  const { state, ...rest } = p as { state?: { kind?: string; leg?: Json } & Record<string, Json> };
+  if (state?.kind === "adrift") {
+    const { from: _f, to: _t, ...on } = state;
+    // Let go of one that stays behind: it is out here on its own.
+    if (isObj(on.off) && !goes.has(String(on.off.of))) delete on.off;
+    return { ...rest, state: on } as Json;
+  }
+  if (state?.kind === "between_stars" && isObj(state.leg)) {
+    // Its words name the systems too.
+    const { words: _w, ...leg } = state.leg;
+    return { ...rest, state: { ...state, leg: { ...leg, from: "a star", to: "a star" } } } as Json;
+  }
+  return p;
 }
 
+/** Where a piece says its craft stood off another it was let go from between the stars, and when. */
+const letGo = (p: Json): { of: string; at_s: number } | null => {
+  const st = (p as { state?: { kind?: unknown; epoch_s?: unknown; off?: { of?: unknown } } }).state;
+  return st?.kind === "adrift" && typeof st.off?.of === "string" ? { of: st.off.of, at_s: Number(st.epoch_s) } : null;
+};
+
+/**
+ * The pieces, by craft, that say where craft beside each other between the stars stand: each one's from the moment the
+ * first of them was let go, since how far apart they are is how each has flown from there.
+ */
+function piecesTogether(logs: ReadonlyMap<string, readonly Json[]>, at_s: number): Map<string, Json[]> {
+  let since = at_s;
+  for (const pieces of logs.values()) {
+    const last = pieces.flatMap((p) => letGo(p) ?? []).filter((x) => x.at_s <= at_s && logs.has(x.of)).at(-1);
+    if (last) since = Math.min(since, last.at_s);
+  }
+  // What they did in some system before is no part of it.
+  const outThere = (p: Json) => ["adrift", "between_stars", "mounted", "docked"].includes(String((p as { state?: { kind?: unknown } }).state?.kind));
+  return new Map([...logs].map(([id, whole]) => [id, whole.filter(outThere)] as const).map(([id, pieces]) => [id, pieces.length ? [...new Set([...piecesAbout(pieces, since), ...pieces.filter((p) => Number((p as { from_s?: unknown }).from_s) >= since && Number((p as { from_s?: unknown }).from_s) <= at_s), ...piecesAbout(pieces, at_s)].map((p) => JSON.stringify(placeless(bare(p), logs))))].map((s) => JSON.parse(s) as Json) : []]));
+}
+
+/** A craft that may go on a card: at a world, or between the stars. */
+type OnCard = Pick<ShipNow, "construct" | "name" | "held">;
 type Reads = Pick<ViewSession, "shipsAt" | "resolvedSystem" | "flightLog">;
 
 /**
@@ -80,15 +123,18 @@ export async function shipsForCard(session: Reads, o: { system: string; at_s: nu
   if (!session.shipsAt) return none;
   const now = await session.shipsAt({ at_s: o.at_s, system: o.system });
   if (!now.ok) return `The ships there could not be read: ${now.message}`;
-  const by = new Map(now.ships.ships.map((s) => [s.construct, s]));
-  let own = now.ships.ships.filter((s) => s.source === "record" && s.near && o.worlds.has(s.near.with ?? s.with ?? ""));
+  // Taken beside one between the stars, those beside it out there are what goes: no world is.
+  const far = now.ships.elsewhere.find((s) => s.construct === o.first && s.near)?.near?.with;
+  const out = far === undefined ? [] : now.ships.elsewhere.filter((s) => s.source === "record" && s.near?.with === far);
+  const by = new Map<string, OnCard>([...now.ships.ships, ...out].map((s) => [s.construct, s]));
+  let own: OnCard[] = far !== undefined ? out : now.ships.ships.filter((s) => s.source === "record" && s.near && o.worlds.has(s.near.with ?? s.with ?? ""));
   // As the players know it: the craft they are shown, by the names they are given.
   const called = new Map<string, string>();
   if (o.hides) {
     const told = await session.shipsAt({ at_s: o.at_s, system: o.system, audience: "everyone" });
     if (!told.ok) return `What players know of the ships there could not be read: ${told.message}`;
-    for (const s of told.ships.ships) called.set(s.construct, s.name);
-    const known: ShipNow[] = [];
+    for (const s of [...told.ships.ships, ...told.ships.elsewhere]) called.set(s.construct, s.name);
+    const known: OnCard[] = [];
     for (const s of own) {
       if (called.has(s.construct) && !(await o.hides(s.construct))) known.push(s);
       else left.push(s.name || "a ship");
@@ -102,21 +148,26 @@ export async function shipsForCard(session: Reads, o: { system: string; at_s: nu
     return false;
   };
   // What holds a craft goes with it, or it would have nothing to be held by; the one the camera is beside goes first.
-  const holder = (s: ShipNow): ShipNow => (s.held && by.has(s.held.on) && own.includes(by.get(s.held.on)!) ? holder(by.get(s.held.on)!) : s);
-  const groups = new Map<ShipNow, ShipNow[]>();
+  const holder = (s: OnCard): OnCard => (s.held && by.has(s.held.on) && own.includes(by.get(s.held.on)!) ? holder(by.get(s.held.on)!) : s);
+  const groups = new Map<OnCard, OnCard[]>();
   for (const s of own) groups.set(holder(s), [...(groups.get(holder(s)) ?? []), s]);
-  const has = (g: ShipNow[]) => g.some((s) => s.construct === o.first);
-  const picked: ShipNow[] = [];
+  const has = (g: OnCard[]) => g.some((s) => s.construct === o.first);
+  const picked: OnCard[] = [];
   for (const g of [...groups.values()].sort((a, b) => Number(has(b)) - Number(has(a)))) if (picked.length + g.length <= CARD_SHIPS_MOST) picked.push(...g);
   if (!picked.length) return none;
-  const rs = await session.resolvedSystem(o.system);
+  // As they were at the card's date: one let go since was still held then, and one let go by then no longer is.
+  const rs = await session.resolvedSystem(o.system, fromPresent(o.at_s));
   if (!rs.ok) return `The ships there could not be read: ${rs.message}`;
   const names = new Map(picked.map((s, i) => [s.construct, `@ship:${i}`]));
   const all = new Map([...o.worlds, ...names]);
   const list: ShipOnCard[] = [];
+  const logs = new Map<string, Json[]>();
   for (const s of picked) {
     const log = await session.flightLog({ construct: s.construct });
-    const pieces = log.ok ? ((log.log as { pieces?: Json[] }).pieces ?? []) : [];
+    logs.set(s.construct, log.ok ? ((log.log as { pieces?: Json[] }).pieces ?? []) : []);
+  }
+  const together = far === undefined ? null : piecesTogether(logs, o.at_s);
+  for (const s of picked) {
     const said = rs.result.evidence?.[s.construct] ?? {};
     const facts: ShipOnCard["facts"] = [];
     for (const [field, value] of Object.entries(rs.result.facts[s.construct] ?? {})) {
@@ -125,7 +176,7 @@ export async function shipsForCard(session: Reads, o: { system: string; at_s: nu
       facts.push({ field, value: renamed(value as Json, all) });
     }
     const about: Json[] = [];
-    for (const p of piecesAbout(pieces, o.at_s)) if (!(await namesHidden(p))) about.push(p);
+    for (const p of together?.get(s.construct) ?? piecesAbout(logs.get(s.construct)!, o.at_s)) if (!(await namesHidden(p))) about.push(p);
     list.push({ id: names.get(s.construct)!, name: called.get(s.construct) || s.name || s.construct, facts, pieces: renamed(about as Json, all) as Json[] });
   }
   const ships = { at_s: o.at_s, list };
@@ -140,7 +191,7 @@ type Lays = Pick<ViewSession, "send" | "logFlight" | "designs" | "stack">;
  * begin again from now. Answers their addresses and, by name, those whose design is not to be had here.
  */
 export async function layShips(session: Lays, ships: ShipsOnCard, o: { system: string; worlds: ReadonlyMap<string, string>; key: string }): Promise<{ at: Map<string, string>; missing: { ship: string; name: string; design: string }[] } | string> {
-  const at = new Map(ships.list.map((s) => [s.id, `${o.system}/ship:@${o.key}-${s.id.slice(6)}`]));
+  const at = new Map(ships.list.map((s) => [s.id, `${o.system}/ship:@${addressSlug(`${o.key}-${s.id.slice(6)}`)}`]));
   const back = new Map([...o.worlds, ...at]);
   const missing: { ship: string; name: string; design: string }[] = [];
   const edits = ships.list.flatMap((s) => s.facts.map((f) => ({ address: at.get(s.id)!, field: f.field, value: renamed(f.value, back) })));

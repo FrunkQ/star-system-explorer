@@ -200,6 +200,7 @@ fn from_system(
                 a_out_au: d.a_out_au,
             })
             .collect(),
+        system_names: Default::default(),
     };
     one_ephemeris(&mut sys, &w.facts, system, Some(seed));
     Ok((sys, t_read))

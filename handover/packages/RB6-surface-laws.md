@@ -5,7 +5,7 @@ The surface engine held 178 laws in Rust, the most of any engine, where nobody c
 
 ## Done
 
-73 formula blocks in `packs/base-physics`, each with words for every port, a source and an example, and the engine runs them:
+73 formula blocks in `packs/base-physics` (71 since 28 Dec, when two were retired for better ones), each with words for every port, a source and an example, and the engine runs them:
 
 - **Craters** (`sse.crater.`, 13): how many the Moon's clock gives, their sizes, bursts, crowding, fading, shapes, gravity's
   part, what air stops, lava floors, roofs cut through.
@@ -37,16 +37,21 @@ Loops hold their laws once (`laws.rs`: `CraterLaws`, `LandLaws`, `held`); rivers
 
 Tests: `sse-surface/src/rb6_tests.rs`.
 
-## Laws that exist twice (accepted by the coordinator 26 Dec 2026, not done here)
+## Laws that existed twice, now one each (28 Dec 2026)
 
-Each was copied exactly, so nothing moves. They go in a later batch of their own, because each moves worlds a little:
+Accepted by the coordinator on 26 Dec 2026 as a batch of their own, because each moves worlds a little:
 
-| Now | Then | Why |
+| Was | Is | What moves |
 |---|---|---|
-| Craters and landforms read heat flow between two dates in a straight line; plates read it in the logarithm | `sse.heat.flow_between` for all three | radioactive heat dies away exponentially |
-| `survey.rs::day_hours` works a locked world's year out in AU and years, with 8,766 hours | `starlight::orbit_days` | it uses the world's own masses, as everything else does |
-| The quick sketch counts a giant's bands by `sse.weather.sketch_bands` | `sse.climate.giant_jet_count`, and `sketch_bands` retired | the weather's count comes from its winds |
-| `plumes.rs` works a plume's height out itself | `sse.surface.plume_flight` | the same law, only its last digits differ |
+| Craters, landforms and life's reading of a world (`sse-kernel/src/life.rs`) read heat flow between two dates in a straight line; plates read it in the logarithm | `sse.heat.flow_between` for all | Craters' and landforms' dates, and lava plains: the Moon 11.3% to 9.7%, Mercury 7.0% to 5.9%, Mars 24.4% to 19.5% |
+| `survey.rs::day_hours` worked a locked world's year out in AU and years, with 8,766 hours | `starlight::orbit_days` | Its day counts its own mass: the Moon's is 655 hours, was 659 |
+| The quick sketch counted a giant's bands by `sse.weather.sketch_bands` | `sse.climate.giant_jet_count`; `sketch_bands` is retired | Jupiter's sketch has 13 bands in each half, as its cloud deck does, not 6 |
+| `plumes.rs` worked a plume's height out itself | `sse.surface.plume_flight` | Last digits |
+
+The logarithm lies nearer the heat worked out date by date than the line did in every span, and is still a little high. The
+Moon's real plains cover about 17%, so the better law leaves them further off: `plains_per_gyr` (0.15) is a rule of thumb and
+was not tuned to hide that. **Open miss**, logged in the fudge register (`docs/fudges/0140-surfaces-a-fudge-register/0120.md`):
+the unproven part is that rate, and melt worked out from the mantle's own heat is what should replace it.
 
 Also found: caves drew their number of passages with a copy of the Poisson draw that never went over 50 on average; they
 now use the shared one, which has no such limit. Below a mean of 30 the two are the same.
@@ -61,14 +66,32 @@ constant out from its parts; the block reads it from the data sheet, as every ot
 Saved answers: no line of `tests/golden/contract.jsonl` moves. `areas/ground.jsonl` (three lines) and `areas/landforms.jsonl`
 (one line) move in `swing_k` alone, for that reason. `reach/` gains a file for each new block.
 
+## One airless day (28 Dec 2026)
+
+`sse.climate.airless_day` is a locked code block over `sse_climate::airless::ground_day`: bare ground followed through its
+day, heat sinking in and glowing out. It has every reader now:
+
+| Reader | Read before | Reads now |
+|---|---|---|
+| A base's walls on a world with no air | the temperature that would shed the mean sunlight (288 K for the whole Moon) | the ground's mean over its days and year at the base's latitude (about 227 K). A world with one face kept to its star keeps the old figure, as nobody says which side the base is on |
+| "Outside" with no air | the same | the ground at each hour. The answer is the hardest hour's; where hours differ, `by_hour` and `hour` give each, and the card follows the hour in view (Mercury: a suit at midnight, nothing at noon) |
+| The daily swing that breaks rock (`swing_k`) | `sse.surface.airless_day_swing`, a straight-line estimate, held to 0.6 of the mean | how far the hottest hour stands above the day's mean, over the year, every 15 degrees of latitude, kept per world (`climate.airless_swings`). The old block is retired and the cap is only for ground under air (fudge GU3-swing-cap) |
+
+"Outside" also counts radiation dose on every world a system is read for, with air or without. Inside a planet's radiation
+belts no dose is known (fudge BM1-moon-dose), so there it still says "not counted".
+
+The app's Moon swings 151 K at 5 degrees north, was about 77 K. The saved ground of the test fixtures' moons (Moon, Io, Europa,
+Enceladus) reads 0: those fixtures have no star distance, so they keep one face to the star and have no day. The old estimate
+gave such ground a swing all the same. `star_weather_tests.rs::the_ground_swings_by_the_same_day` holds the app's own Moon.
+
+Saved answers: `areas/ground.jsonl`, `landforms.jsonl` and `living.jsonl` move, one block's `reach/` file is new, and one line
+of `contract.jsonl` moves (178, the test Mars through time) from the heat law above: its 200 impacts are the same, its lava
+floods go from 113 to 82 and its eruptions from 9 to 5. `areas/world-stack.jsonl` moves in the ninth digit (life's heat).
+
 ## What is left
 
-One surface law stays in Rust, `survey.rs::day_hours`, the second row of the table above.
-
-For the second PR, not the first (coordinator, 27 Dec 2026): bases, the "Outside" verdict and `ground.rs::airless_swing` read
-the mean of day and night on airless worlds (about 15 °C on the Moon), while PR 1384 adds `sse_climate::airless::ground_day`
-for the real daytime ground. Make them one block that both read, and tell the coordinator which answers move (it may need a
-core golden turn). "Outside" also still says radiation dose is not counted, though a dose now exists.
+No surface law stays in Rust. The heat an ice shell makes in itself (`life.rs::shell_heat_at`) is still read in a straight line
+between its history's steps: tides make it, not radioactivity, so it does not die away by the law above.
 
 ## What starts it
 

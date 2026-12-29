@@ -59,6 +59,8 @@ export interface BellyShip {
   hull: [V3, V3];
   /** Its feet's soles when they are down. */
   feet: V3[];
+  /** How wide each foot's sole is, and how tall its legs stand, metres. */
+  sole_m: { width: number; leg: number };
   /** Its nozzles when they are down: each mouth's middle and radius. */
   jets: { at: V3; r_m: number }[];
   /** Its light parts and its running lights, where they are with its feet down. */
@@ -132,7 +134,9 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
     const m = down.moved.get(key);
     return m ? (new Vector3(...at).applyMatrix4(m).toArray() as V3) : at;
   };
-  const feet = placed.filter((q) => q.part.kind === "legs").map((q): V3 => {
+  const legs = placed.filter((q) => q.part.kind === "legs");
+  const sole_m = { width: 2 * Math.max(0, ...legs.map((q) => q.part.shape.radius_m)), leg: Math.max(0, ...legs.map((q) => q.part.shape.length_m)) };
+  const feet = legs.map((q): V3 => {
     const c = carried(q.key, partToBuild(q, [q.part.shape.length_m / 2, 0, 0]));
     return [c[0], c[1], down.ship.bounds[0][2]];
   });
@@ -141,5 +145,5 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
   const lamps = [...partLamps(placed), ...runningLights(placed, lightsSetting(recipe, placed))].map((l) => ({ ...l, at: carried(l.key, l.at) }));
   const mid = feet.reduce((a, f) => a + f[0] / feet.length, 0);
   const bow: [number, number] = [hi[0] - mid + 0.5, (lo[2] + hi[2]) / 2 - down.ship.bounds[0][2]];
-  return { entry: up.ship, landed: down.ship, hull: [lo, hi], feet, jets, lamps, bow };
+  return { entry: up.ship, landed: down.ship, hull: [lo, hi], feet, sole_m, jets, lamps, bow };
 }

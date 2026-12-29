@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| GV2b-one-rut | The ruts a drive leaves (GV2b), `renderer/src/drive-tracks.ts` and a groundwork's `ruts_m` | Two smooth ruts, one each side of the way the vehicle's middle went, each a tread wide and as deep as the flow says a wheel sinks on the level. Front and back wheels run in one rut; bends are kept to within 5 cm; no tread marks, no soil heaped at the sides, no deeper rut under hard driving. Where one drive's ruts cross another's their depths add up | Each is centimetres in a mark seen from metres off | Each wheel's own path, its slip digging deeper, and a second pass over pressed ground sinking less than the first | Open |

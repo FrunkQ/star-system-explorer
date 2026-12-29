@@ -13,6 +13,8 @@ export interface Body3D {
   name: string;
   /** A star (the primary or a companion): drawn by its own light, never lit as a world or given a world's picture. */
   star?: boolean;
+  /** No body at all: a place between the stars, for a craft there to be stood beside. Nothing is drawn at it. */
+  open?: true;
   /** Distance from the parent, metres; null when the audience does not have it. */
   a_m: number | null;
   /** Phase angle, degrees; `phase_known` false when it is spread for display (players are not given phases). */
@@ -54,6 +56,12 @@ export interface Body3D {
   /** Its velocity from its parent (m/s, the same frame), when placed by date: a shadow's caster is read where the light passed it. */
   v_m_s?: [number, number, number];
 }
+
+/**
+ * A place between the stars, for craft with no world near them: the picture stands beside them as it does beside craft
+ * at a world, with nothing at the middle. Its size only sets the drawing's scale, and is a small world's.
+ */
+export const openSpace = (id: string): Body3D => ({ id, parent: "between the stars", name: "Between the stars", open: true, a_m: null, phase_deg: 0, phase_known: false, mark: null, radius_m: 1e6 });
 
 /** A resolved belt member as a body round the star, where its orbit puts it now (True only). */
 export function fromSmallSample(s: SmallSample, star: string): Body3D {

@@ -1,0 +1,736 @@
+{
+ "format": "sse.formulas/1",
+ "family": "drive",
+ "about": "Physics blocks whose maths is a formula: a wheeled vehicle on any world's ground (track GV). The vehicle's figures come from its own design, and the gravity, the air and the ground from the world it stands on; the flow sse.base.ground-drive joins them.",
+ "atoms": [
+  {
+   "id": "sse.drive.wheel_sinkage",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "vehicle_mass",
+     "letter": "m"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "wheel_count",
+     "letter": "N"
+    },
+    {
+     "port": "wheel_width",
+     "letter": "D"
+    },
+    {
+     "port": "tread_width",
+     "letter": "b"
+    },
+    {
+     "port": "sink_cohesive",
+     "letter": "c"
+    },
+    {
+     "port": "sink_frictional",
+     "letter": "f"
+    },
+    {
+     "port": "sink_exponent",
+     "letter": "n"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "wheel_load",
+     "letter": "W"
+    },
+    {
+     "port": "sinkage",
+     "letter": "z"
+    },
+    {
+     "port": "rut_resistance",
+     "letter": "R"
+    },
+    {
+     "port": "contact_length",
+     "letter": "L"
+    }
+   ],
+   "references": [
+    "Bekker, M. G. 1969, Introduction to Terrain-Vehicle Systems, University of Michigan Press, part 1: pressure and sinkage of a wheel in soft ground, and the work of pressing its rut. https://hdl.handle.net/2027.42/5450",
+    "Costes, N. C., Farmer, J. E. and George, E. B. 1972, Mobility performance of the lunar roving vehicle: terrestrial studies, Apollo 15 results, NASA TR R-401: what the lunar rover did. https://ntrs.nasa.gov/citations/19730008090"
+   ],
+   "shown": "z = [3W/((3 − n) b (k_c/b + k_φ) √D)]^(2/(2n+1))",
+   "equation": {
+    "name": "How far a wheel sinks into the ground, and what pressing its rut costs",
+    "formula": "W = m * g / N\nk = c / b + f\nx = (3 * W / ((3 - n) * b * k * sqrt(D * u))) ^ (2 / (2 * n + 1))\nz = u * x\nR = b * k * u * x ^ (n + 1) / (n + 1)\nL = sqrt(D * z)",
+    "inputs": {
+     "m": {
+      "kind": "drive.vehicle_mass",
+      "unit": "kg",
+      "name": "mass of the vehicle and all it carries"
+     },
+     "g": {
+      "kind": "drive.gravity",
+      "unit": "m s-2",
+      "name": "pull of the world's gravity"
+     },
+     "N": {
+      "kind": "drive.wheel_count",
+      "unit": "1",
+      "name": "wheels on the ground"
+     },
+     "D": {
+      "kind": "drive.wheel_width",
+      "unit": "m",
+      "name": "how tall a wheel is, from tread to tread"
+     },
+     "b": {
+      "kind": "drive.tread_width",
+      "unit": "m",
+      "name": "width of the tread"
+     },
+     "c": {
+      "kind": "drive.sink_cohesive",
+      "unit": "N m-1",
+      "name": "how the ground resists sinking by sticking together, a metre down (Bekker's k_c)"
+     },
+     "f": {
+      "kind": "drive.sink_frictional",
+      "unit": "Pa",
+      "name": "how the ground resists sinking by its grains' friction, a metre down (Bekker's k_phi)"
+     },
+     "n": {
+      "kind": "drive.sink_exponent",
+      "unit": "1",
+      "name": "how quickly the ground stiffens with depth"
+     },
+     "u": {
+      "kind": "model.sink_reference_depth",
+      "unit": "m",
+      "name": "a metre, the depth the two stiffnesses are quoted at"
+     }
+    },
+    "outputs": {
+     "W": {
+      "kind": "drive.wheel_load",
+      "unit": "N",
+      "name": "weight on each wheel"
+     },
+     "z": {
+      "kind": "drive.sinkage",
+      "unit": "m",
+      "name": "depth of the rut"
+     },
+     "R": {
+      "kind": "drive.rut_resistance",
+      "unit": "N",
+      "name": "force each wheel spends pressing its rut"
+     },
+     "L": {
+      "kind": "drive.contact_length",
+      "unit": "m",
+      "name": "length of tread on the ground"
+     }
+    },
+    "source": {
+     "text": "Bekker 1969, Introduction to Terrain-Vehicle Systems",
+     "url": "https://hdl.handle.net/2027.42/5450",
+     "where": "part 1, wheel sinkage and compaction resistance"
+    },
+    "explain": {
+     "curious": "A wheel on loose ground sinks until the ground pushes back as hard as the wheel presses down. Then it has to go on pressing a rut ahead of it, and that is what slows it. On the Moon the lunar rover sank a centimetre or two.",
+     "science": "Bekker's pressure and sinkage law p = (k_c/b + k_φ) zⁿ under a rigid wheel, all wheels loaded alike. The rut's resistance is the work of pressing it, a metre at a time. A springy tyre lies flatter and sinks less, so for one this is the upper end; the law was measured under one Earth gravity, and in weaker gravity loose ground may be softer."
+    },
+    "examples": [
+     {
+      "m": 700.0,
+      "g": 1.62,
+      "N": 4.0,
+      "D": 0.8,
+      "b": 0.23,
+      "c": 1400.0,
+      "f": 820000.0,
+      "n": 1.0,
+      "W": 283.5,
+      "z": 0.018431633176049577,
+      "R": 32.27388464596289,
+      "L": 0.12143025381197085,
+      "tolerance": 1e-06
+     },
+     {
+      "m": 16000.0,
+      "g": 9.8,
+      "N": 8.0,
+      "D": 1.2,
+      "b": 0.4,
+      "c": 990.0,
+      "f": 1500000.0,
+      "n": 1.1,
+      "W": 19600.0,
+      "z": 0.14794614734810946,
+      "R": 5174.467189260419,
+      "L": 0.4213494711254914,
+      "tolerance": 1e-06
+     },
+     {
+      "m": 16000.0,
+      "g": 9.8,
+      "N": 8.0,
+      "D": 1.2,
+      "b": 0.4,
+      "c": 0.0,
+      "f": 1000000000.0,
+      "n": 1.0,
+      "W": 19600.0,
+      "z": 0.0016511928931107875,
+      "R": 545.2875940519145,
+      "L": 0.04451327298382972,
+      "tolerance": 1e-06
+     }
+    ]
+   },
+   "models": {
+    "u": {
+     "value": 1.0,
+     "grade": "derived",
+     "source": "definition: Bekker's figures are per metre of depth to the power n"
+    }
+   }
+  },
+  {
+   "id": "sse.drive.wheel_grip",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wheel_load",
+     "letter": "W"
+    },
+    {
+     "port": "contact_length",
+     "letter": "L"
+    },
+    {
+     "port": "tread_width",
+     "letter": "b"
+    },
+    {
+     "port": "ground_cohesion",
+     "letter": "C"
+    },
+    {
+     "port": "ground_friction",
+     "letter": "t"
+    },
+    {
+     "port": "shear_slide",
+     "letter": "K"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "grip",
+     "letter": "H"
+    }
+   ],
+   "params": [
+    {
+     "param": "slip",
+     "letter": "s",
+     "default": 0.5,
+     "range": [
+      0.02,
+      1.0
+     ],
+     "description": "How much faster the tread may turn than the ground passes before the wheel only digs itself in."
+    }
+   ],
+   "references": [
+    "Janosi, Z. and Hanamoto, B. 1961, The analytical determination of drawbar pull as a function of slip for tracked vehicles in deformable soils, Proc. 1st International Conference on the Mechanics of Soil-Vehicle Systems, Turin: how the grip of loose ground builds up as it is sheared.",
+    "Wong, J. Y. 2008, Theory of Ground Vehicles, 4th edition, Wiley, chapters 2 to 5: grip, climbing, top speed and turning of wheeled vehicles. https://www.wiley.com/en-us/Theory+of+Ground+Vehicles%2C+4th+Edition",
+    "Costes, N. C., Farmer, J. E. and George, E. B. 1972, Mobility performance of the lunar roving vehicle: terrestrial studies, Apollo 15 results, NASA TR R-401: what the lunar rover did. https://ntrs.nasa.gov/citations/19730008090"
+   ],
+   "shown": "H = (b L c + W tan φ) [1 − K/(sL) (1 − e^(−sL/K))]",
+   "equation": {
+    "name": "How hard a wheel can push before it digs itself in",
+    "formula": "j = s * L / K\nH = (b * L * C + W * t) * (1 - (1 - exp(-j)) / j)",
+    "inputs": {
+     "W": {
+      "kind": "drive.wheel_load",
+      "unit": "N",
+      "name": "weight on each wheel"
+     },
+     "L": {
+      "kind": "drive.contact_length",
+      "unit": "m",
+      "name": "length of tread on the ground"
+     },
+     "b": {
+      "kind": "drive.tread_width",
+      "unit": "m",
+      "name": "width of the tread"
+     },
+     "C": {
+      "kind": "drive.ground_cohesion",
+      "unit": "Pa",
+      "name": "how strongly the ground sticks together"
+     },
+     "t": {
+      "kind": "drive.ground_friction",
+      "unit": "1",
+      "name": "friction of the ground on itself, or of a tread on rock"
+     },
+     "K": {
+      "kind": "drive.shear_slide",
+      "unit": "m",
+      "name": "how far the ground must slide before it grips fully"
+     },
+     "s": {
+      "kind": "drive.wheel_slip",
+      "unit": "1",
+      "name": "how much faster the tread turns than the ground passes"
+     }
+    },
+    "outputs": {
+     "H": {
+      "kind": "drive.grip",
+      "unit": "N",
+      "name": "most each wheel can push"
+     }
+    },
+    "source": {
+     "text": "Janosi and Hanamoto 1961, 1st International Conference on the Mechanics of Soil-Vehicle Systems",
+     "url": "https://www.istvs.org/",
+     "where": "shear stress against shear displacement"
+    },
+    "explain": {
+     "curious": "Loose ground only pushes back once it has been dragged a little way. So a wheel must spin slightly to pull at all, and a long flat footprint pulls better than a short round one.",
+     "science": "The Mohr-Coulomb strength of the ground under the tread, built up along the contact as it is sheared by the slip s. Beyond about half slip a wheel mostly throws ground backwards and sinks, so the pull is taken there. With tan φ 0.7 and no cohesion this is plain friction where K is far shorter than the footprint."
+    },
+    "examples": [
+     {
+      "W": 283.5,
+      "L": 0.12,
+      "b": 0.23,
+      "C": 170.0,
+      "t": 0.7,
+      "K": 0.018,
+      "H": 144.37346590696424,
+      "tolerance": 1e-06
+     },
+     {
+      "W": 19600.0,
+      "L": 0.42,
+      "b": 0.4,
+      "C": 1000.0,
+      "t": 0.53,
+      "K": 0.025,
+      "H": 9299.61591660405,
+      "tolerance": 1e-06
+     },
+     {
+      "W": 19600.0,
+      "L": 0.045,
+      "b": 0.4,
+      "C": 0.0,
+      "t": 0.75,
+      "K": 1e-05,
+      "H": 14693.466666666667,
+      "tolerance": 1e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.drive.slope_and_turn",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wheel_load",
+     "letter": "W"
+    },
+    {
+     "port": "grip",
+     "letter": "H"
+    },
+    {
+     "port": "rut_resistance",
+     "letter": "R"
+    },
+    {
+     "port": "tyre_loss",
+     "letter": "o"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "track_width",
+     "letter": "B"
+    },
+    {
+     "port": "weight_height",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "steepest_climb",
+     "letter": "G"
+    },
+    {
+     "port": "tipping_slope",
+     "letter": "T"
+    },
+    {
+     "port": "hardest_turn",
+     "letter": "A"
+    },
+    {
+     "port": "hardest_stop",
+     "letter": "Q"
+    }
+   ],
+   "references": [
+    "Wong, J. Y. 2008, Theory of Ground Vehicles, 4th edition, Wiley, chapters 2 to 5: grip, climbing, top speed and turning of wheeled vehicles. https://www.wiley.com/en-us/Theory+of+Ground+Vehicles%2C+4th+Edition"
+   ],
+   "shown": "tan θ_climb = (H − R)/W − c_r, tan θ_tip = B/2h, a_turn = g min(B/2h, H/W)",
+   "equation": {
+    "name": "The slope a vehicle climbs, the one that tips it over, and how hard it can turn and stop",
+    "formula": "G = max(0, (H - R) / W - o)\nT = B / (2 * h)\nA = g * min(T, H / W)\nQ = g * H / W",
+    "inputs": {
+     "W": {
+      "kind": "drive.wheel_load",
+      "unit": "N",
+      "name": "weight on each wheel"
+     },
+     "H": {
+      "kind": "drive.grip",
+      "unit": "N",
+      "name": "most each wheel can push"
+     },
+     "R": {
+      "kind": "drive.rut_resistance",
+      "unit": "N",
+      "name": "force each wheel spends pressing its rut"
+     },
+     "o": {
+      "kind": "drive.tyre_loss",
+      "unit": "1",
+      "name": "force to roll a wheel on hard ground, over the weight on it"
+     },
+     "g": {
+      "kind": "drive.gravity",
+      "unit": "m s-2",
+      "name": "pull of the world's gravity"
+     },
+     "B": {
+      "kind": "drive.track_width",
+      "unit": "m",
+      "name": "distance between the left and right wheels"
+     },
+     "h": {
+      "kind": "drive.weight_height",
+      "unit": "m",
+      "name": "height of the balance point above the ground"
+     }
+    },
+    "outputs": {
+     "G": {
+      "kind": "drive.steepest_climb",
+      "unit": "1",
+      "name": "rise over run of the steepest slope it climbs"
+     },
+     "T": {
+      "kind": "drive.tipping_slope",
+      "unit": "1",
+      "name": "rise over run of the side slope that tips it over"
+     },
+     "A": {
+      "kind": "drive.hardest_turn",
+      "unit": "m s-2",
+      "name": "hardest it can turn without sliding or tipping"
+     },
+     "Q": {
+      "kind": "drive.hardest_stop",
+      "unit": "m s-2",
+      "name": "hardest it can brake"
+     }
+    },
+    "source": {
+     "text": "Wong 2008, Theory of Ground Vehicles, 4th edition",
+     "url": "https://www.wiley.com/en-us/Theory+of+Ground+Vehicles%2C+4th+Edition-p-9780470170380",
+     "where": "chapters 3 and 5"
+    },
+    "explain": {
+     "curious": "Low gravity makes a vehicle clumsy, not nimble. It weighs less, so its wheels grip less, but it is just as hard to turn or stop as at home. The slope it can climb hardly changes.",
+     "science": "All wheels driven and loaded alike. Climbing is grip left over after the rut and the tyres, per unit weight; the sinking on the slope is taken as on the level. A turn is held by the lesser of sideways grip and the pull that lifts the inner wheels, and both go with g, so turning circles and stopping distances at a given speed grow as 1/g."
+    },
+    "examples": [
+     {
+      "W": 283.5,
+      "H": 145.0,
+      "R": 32.0,
+      "o": 0.02,
+      "g": 1.62,
+      "B": 1.83,
+      "h": 0.65,
+      "G": 0.3785890652557319,
+      "T": 1.4076923076923078,
+      "A": 0.8285714285714286,
+      "Q": 0.8285714285714286,
+      "tolerance": 1e-06
+     },
+     {
+      "W": 19600.0,
+      "H": 9300.0,
+      "R": 5100.0,
+      "o": 0.02,
+      "g": 9.8,
+      "B": 2.4,
+      "h": 1.2,
+      "G": 0.19428571428571428,
+      "T": 1.0,
+      "A": 4.65,
+      "Q": 4.65,
+      "tolerance": 1e-06
+     },
+     {
+      "W": 19600.0,
+      "H": 1000.0,
+      "R": 5100.0,
+      "o": 0.02,
+      "g": 9.8,
+      "B": 2.4,
+      "h": 1.2,
+      "G": 0.0,
+      "T": 1.0,
+      "A": 0.5,
+      "Q": 0.5,
+      "tolerance": 1e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.drive.top_speed",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wheel_count",
+     "letter": "N"
+    },
+    {
+     "port": "wheel_power",
+     "letter": "P"
+    },
+    {
+     "port": "drive_efficiency",
+     "letter": "e"
+    },
+    {
+     "port": "rut_resistance",
+     "letter": "R"
+    },
+    {
+     "port": "wheel_load",
+     "letter": "W"
+    },
+    {
+     "port": "tyre_loss",
+     "letter": "o"
+    },
+    {
+     "port": "geared_speed",
+     "letter": "V"
+    },
+    {
+     "port": "air_density",
+     "letter": "r"
+    },
+    {
+     "port": "face_area",
+     "letter": "S"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "rolling_resistance",
+     "letter": "F"
+    },
+    {
+     "port": "top_speed",
+     "letter": "v"
+    },
+    {
+     "port": "energy_per_metre",
+     "letter": "E"
+    }
+   ],
+   "params": [
+    {
+     "param": "drag_coefficient",
+     "letter": "d",
+     "default": 1.0,
+     "range": [
+      0.2,
+      2.0
+     ],
+     "description": "How the vehicle's blunt front meets the air: drag over the air's push on its face."
+    }
+   ],
+   "references": [
+    "Wong, J. Y. 2008, Theory of Ground Vehicles, 4th edition, Wiley, chapters 2 to 5: grip, climbing, top speed and turning of wheeled vehicles. https://www.wiley.com/en-us/Theory+of+Ground+Vehicles%2C+4th+Edition"
+   ],
+   "shown": "P η = (F + ½ ρ C_d S v²) v, v ≤ v_geared",
+   "equation": {
+    "name": "How fast a vehicle goes on level ground, and what each metre costs it",
+    "formula": "F = N * (R + o * W)\nk = max(a, r * S * d / 2)\nq = 3 * N * P * e / (2 * F) * sqrt(3 * k / F)\nw = exp(ln(q + sqrt(q * q + 1)) / 3)\nv = min(V, sqrt(F / (3 * k)) * (w - 1 / w))\nE = (F + k * v * v) / e",
+    "inputs": {
+     "N": {
+      "kind": "drive.wheel_count",
+      "unit": "1",
+      "name": "wheels on the ground"
+     },
+     "P": {
+      "kind": "drive.wheel_power",
+      "unit": "W",
+      "name": "power of each wheel's motor, or its share of the engine"
+     },
+     "e": {
+      "kind": "drive.efficiency",
+      "unit": "1",
+      "name": "share of that power that reaches the ground"
+     },
+     "R": {
+      "kind": "drive.rut_resistance",
+      "unit": "N",
+      "name": "force each wheel spends pressing its rut"
+     },
+     "W": {
+      "kind": "drive.wheel_load",
+      "unit": "N",
+      "name": "weight on each wheel"
+     },
+     "o": {
+      "kind": "drive.tyre_loss",
+      "unit": "1",
+      "name": "force to roll a wheel on hard ground, over the weight on it"
+     },
+     "V": {
+      "kind": "drive.geared_speed",
+      "unit": "m s-1",
+      "name": "fastest its gears let the wheels turn"
+     },
+     "r": {
+      "kind": "drive.air_density",
+      "unit": "kg m-3",
+      "name": "density of the air it drives through"
+     },
+     "S": {
+      "kind": "drive.face_area",
+      "unit": "m2",
+      "name": "size of its front, met head on"
+     },
+     "a": {
+      "kind": "model.least_air_hold",
+      "unit": "kg m-1",
+      "name": "floor that keeps the root finite with no air"
+     },
+     "d": {
+      "kind": "drive.drag_coefficient",
+      "unit": "1",
+      "name": "drag over the air's push on its front"
+     }
+    },
+    "outputs": {
+     "F": {
+      "kind": "drive.rolling_resistance",
+      "unit": "N",
+      "name": "force that holds it back on the level, all wheels together"
+     },
+     "v": {
+      "kind": "drive.top_speed",
+      "unit": "m s-1",
+      "name": "fastest it goes on the level"
+     },
+     "E": {
+      "kind": "drive.energy_per_metre",
+      "unit": "J m-1",
+      "name": "energy each metre takes at that speed"
+     }
+    },
+    "source": {
+     "text": "Wong 2008, Theory of Ground Vehicles, 4th edition",
+     "url": "https://www.wiley.com/en-us/Theory+of+Ground+Vehicles%2C+4th+Edition-p-9780470170380",
+     "where": "chapters 3 and 5"
+    },
+    "explain": {
+     "curious": "Soft ground, not the engine's size, decides how fast most off-road machines go. On hard ground with thick air around, the wind takes over.",
+     "science": "The one real root of k v³ + F v = P η, with k = ½ρC_dS, written with sinh so that it stays exact as the air thins to nothing. Slip on the level is left out: the lunar rover's was two or three parts in a hundred."
+    },
+    "examples": [
+     {
+      "N": 4.0,
+      "P": 186.0,
+      "e": 0.8,
+      "R": 32.0,
+      "W": 283.5,
+      "o": 0.02,
+      "V": 3.9,
+      "r": 0.0,
+      "S": 2.0,
+      "F": 150.68,
+      "v": 3.9,
+      "E": 188.3500000190125,
+      "tolerance": 1e-06
+     },
+     {
+      "N": 8.0,
+      "P": 37500.0,
+      "e": 0.75,
+      "R": 5100.0,
+      "W": 19600.0,
+      "o": 0.02,
+      "V": 28.0,
+      "r": 1.2,
+      "S": 6.0,
+      "F": 43936.0,
+      "v": 5.110151110532498,
+      "E": 58706.678826321215,
+      "tolerance": 1e-06
+     },
+     {
+      "N": 8.0,
+      "P": 40000.0,
+      "e": 0.75,
+      "R": 300.0,
+      "W": 19600.0,
+      "o": 0.015,
+      "V": 60.0,
+      "r": 1.2,
+      "S": 6.0,
+      "F": 4752.0,
+      "v": 30.016577594182653,
+      "E": 10660.775666244423,
+      "tolerance": 1e-06
+     }
+    ]
+   },
+   "models": {
+    "a": {
+     "value": 1e-09,
+     "grade": "assumed",
+     "source": "guard: far below what the thinnest air does"
+    }
+   }
+  }
+ ]
+}

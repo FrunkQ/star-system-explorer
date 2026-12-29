@@ -206,6 +206,120 @@ fn nothing_told_of_a_known_world_names_the_hidden_thing_on_it() {
     }
 }
 
+/// Ground worked for a hidden thing is told to nobody it is hidden from, and
+/// a player's own machine lands them on the ground as it was before.
+#[test]
+fn ground_dug_for_a_hidden_thing_is_as_it_was_to_those_who_do_not_know_of_it() {
+    use super::sol_tests::{open_sol_with, root, SOL};
+    let packs = crate::contract::load_packs(&root().join("tests/fixtures/packs"));
+    let mars = format!("{SOL}/body:mars");
+    let start = || {
+        let mut k = open_sol_with(&[packs["tarn-observe"].clone()], &[]);
+        let q = json!({"op": "create", "under": mars, "name": SECRET, "at_s": 0, "known": "gm_only",
+            "design": {"id": "mine", "kind": "site", "label": "Mine"}});
+        let r = send(&mut k, q);
+        let a = r["address"].as_str().unwrap_or_else(|| panic!("{r}"));
+        let a = a.to_string();
+        (k, a)
+    };
+    let dig = |k: &mut crate::Kernel, made_for: Option<Value>, by_m: f64| {
+        let mut q = json!({"op": "set_groundwork", "world": mars, "id": "pit", "kind": "mine pit", "at_s": 1,
+            "shape": {"line": [[1.0, 2.0]], "half_width_m": 0.0, "side_m": 400.0, "change": {"by_m": by_m}}});
+        if let Some(x) = made_for {
+            q["made_for"] = x;
+        }
+        send(k, q)
+    };
+    let works = |k: &mut crate::Kernel, who: &str| {
+        let r = send(
+            k,
+            json!({"op": "groundworks_on", "world": mars, "audience": who, "at_s": 10}),
+        );
+        assert_eq!(r["type"], "groundworks_listed", "{r}");
+        r
+    };
+    let count = |r: &Value| r["groundworks"].as_array().unwrap().len();
+    let as_player = |k: &mut crate::Kernel| {
+        let r = send(
+            k,
+            json!({"op": "set_caller", "caller": {"seat": "helm", "authority": "player", "audience": "everyone"}}),
+        );
+        assert_eq!(r["type"], "caller_set", "{r}");
+    };
+    let land = |k: &mut crate::Kernel| {
+        let r = send(
+            k,
+            json!({"op": "plan_descent", "system": SOL, "body": mars, "quick": true, "lander": "moon-lander",
+                "lat_deg": 1.0, "lon_deg": 2.0, "at_s": 10}),
+        );
+        assert_eq!(r["type"], "descent_planned", "{r}");
+        r["descent"].clone()
+    };
+
+    let (mut k, mine) = start();
+    let bare = land(&mut k);
+    assert_eq!(
+        dig(&mut k, Some("u:else/sys:1".into()), 300.0)["type"],
+        "error"
+    );
+    assert_eq!(dig(&mut k, Some(7.into()), 300.0)["type"], "error");
+    let r = dig(&mut k, Some(mine.clone().into()), 200.0);
+    assert_ne!(r["type"], "error", "{r}");
+    // Dug deeper with nothing said of what it is for.
+    assert_ne!(dig(&mut k, None, 300.0)["type"], "error");
+    assert_eq!(works(&mut k, "gm")["groundworks"][0]["made_for"], mine);
+    assert_eq!(count(&works(&mut k, "everyone")), 0);
+    let dug = land(&mut k);
+    assert_ne!(dug, bare, "the game master lands on the ground as worked");
+    as_player(&mut k);
+    assert_eq!(land(&mut k), bare, "a player on the ground they know");
+
+    // Shown the mine, they have its ground, and are not told whose it is. The
+    // date looked at is the ground's: shown later than that, they know it still.
+    let (mut k, mine) = start();
+    dig(&mut k, Some(mine.clone().into()), 300.0);
+    set(
+        &mut k,
+        json!({"address": mine, "landmark": "known", "at_s": 50}),
+    );
+    let told = works(&mut k, "everyone");
+    assert_eq!(count(&told), 1, "{told}");
+    assert!(!told.to_string().contains("made_for"), "{told}");
+    let r = send(&mut k, json!({"op": "retire", "address": mine, "at_s": 9}));
+    assert_eq!(r["type"], "retired", "{r}");
+    assert_eq!(count(&works(&mut k, "everyone")), 1, "it outlasts the mine");
+    as_player(&mut k);
+    assert_eq!(land(&mut k), dug);
+
+    // A tunnel under the ground (DG2) goes with its thing the same way.
+    let (mut k, mine) = start();
+    let r = send(
+        &mut k,
+        json!({"op": "set_groundwork", "world": mars, "id": "drift", "kind": "tunnel", "at_s": 1, "made_for": mine,
+            "shape": {"line": [[1.0, 2.0], [1.001, 2.0]], "half_width_m": 3.0, "side_m": 0.0, "only": "dig",
+                "change": {"to_m": [-40.0, -42.0]}, "under": {"high_m": 4.0}}}),
+    );
+    assert_ne!(r["type"], "error", "{r}");
+    assert_eq!(count(&works(&mut k, "gm")), 1);
+    assert_eq!(count(&works(&mut k, "everyone")), 0);
+    set(
+        &mut k,
+        json!({"address": mine, "landmark": "known", "at_s": 50}),
+    );
+    let told = works(&mut k, "everyone");
+    assert_eq!(told["groundworks"][0]["shape"]["under"]["high_m"], 4.0);
+
+    // The mine is gone and its pit is not: still nothing to be told of.
+    let (mut k, mine) = start();
+    dig(&mut k, Some(mine.clone().into()), 300.0);
+    let r = send(&mut k, json!({"op": "retire", "address": mine, "at_s": 5}));
+    assert_eq!(r["type"], "retired", "{r}");
+    assert_eq!(count(&works(&mut k, "everyone")), 0);
+    // Cleared, it is ground like any other.
+    dig(&mut k, Some(Value::Null), 300.0);
+    assert_eq!(count(&works(&mut k, "everyone")), 1);
+}
+
 /// A ship the players know, standing at a place they do not, never names it.
 #[test]
 fn a_known_ship_does_not_name_the_hidden_place_it_stands_at() {
