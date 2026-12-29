@@ -112,6 +112,8 @@ try {
   assert.match(await row.innerText(), /Attached to\s+Long Haul/, "Explore still says so");
   await chooseDesk(page, "Edit");
 
+  // The world below is read while the ship's card is open, before anyone goes beside it (it used to be a plain ball on arrival).
+  await page.locator("[data-go-beside][data-world-read]").waitFor({ timeout: 60000 });
   if (TRUE) {
     await page.locator("[data-go-beside]").click({ timeout: 60000 });
     await page.waitForSelector(".s3d[data-visiting]", { timeout: 90000 });

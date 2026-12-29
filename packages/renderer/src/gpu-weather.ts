@@ -13,7 +13,7 @@ import { tableUv, type AirTables } from "./air-tables.ts";
 import { createFlash } from "./gpu-flash.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { PATCH_N, type CloudPatch } from "./ground-cloud-patch.ts";
-import { cloudLetsThrough, SOAK_PER_DEPTH, DECK_N, UNDER_N, deckPattern, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather, type UnderDeck } from "./ground-weather.ts";
+import { cloudLetsThrough, SOAK_PER_DEPTH, DECK_EDGE, DECK_N, UNDER_N, deckDrift, deckRepeats, deckTable, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather, type UnderDeck } from "./ground-weather.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -23,8 +23,6 @@ const TOPS_FINER = 3;
 /** The broad pattern of the tops: this share of the gaps' repeats a metre, turned by this cosine and sine. */
 const TOPS_BROADER = 0.27;
 const ASKEW = [Math.cos(0.65), Math.sin(0.65)] as const;
-/** The pattern repeats over this many deck thicknesses (fudge register, WX1-deck). */
-const DECK_REPEATS = 14;
 /** About this many lumps cross one repeat of it (`deckPattern`). */
 const LUMPS_PER_REPEAT = 5;
 /** The most light a flash throws on the ground, in the picture's own white times π (fudge register, WX2-flash). */
@@ -33,8 +31,6 @@ const DAZZLE = 5;
 const UNDERSIDE_REPEATS = 9;
 /** The deck is read no further along a ray than this, metres. */
 const FARTHEST_M = 2e6;
-/** How soft a cloud's edge is, as a share of the pattern's range. */
-const DECK_EDGE = 0.14;
 /** How far under the deck's top its far edge is ragged, as a share of its thickness (fudge register, WX1-deck). */
 const RAGGED = 0.12;
 /** How strongly a streak shows where the eye resolves it (fudge register, WX1-streaks). */
@@ -111,7 +107,7 @@ function quads(count: number): InstancedBufferGeometry {
 
 export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: AirTables): WeatherGpu {
   // The deck.
-  const pattern = deckPattern();
+  const pattern = deckTable();
   const bytes = new Uint8Array(pattern.length * 4);
   for (let i = 0; i < pattern.length; i++) bytes.fill(pattern[i]!, i * 4, i * 4 + 4);
   const deckTex = new DataTexture(bytes, DECK_N, DECK_N, RGBAFormat, UnsignedByteType);
@@ -447,10 +443,10 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
       uBase.value = d?.base_m ?? 1e6;
       uTop.value = d?.top_m ?? 1.1e6;
       if (d) {
-        const per = 1 / (DECK_REPEATS * Math.max(200, d.top_m - d.base_m));
+        const per = deckRepeats(d);
         uPer.value = per;
         const w1 = (v: number, k: number) => -v * f.time_s * k - Math.floor(-v * f.time_s * k);
-        uDrift.value.set(w1(w!.wind[0], per), w1(w!.wind[1], per));
+        uDrift.value.set(...deckDrift(w!.wind, f.time_s, per));
         const wide = per * TOPS_BROADER;
         const [wx, wy] = w!.wind;
         uBroad.value.set(wide, w1(wx * ASKEW[0] - wy * ASKEW[1], wide), w1(wx * ASKEW[1] + wy * ASKEW[0], wide));

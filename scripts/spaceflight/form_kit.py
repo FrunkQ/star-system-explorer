@@ -10,6 +10,13 @@ def rods(list_, rod_m, **kw):
     return {"family": "lattice", "rods": [list(r) for r in list_], "rod_m": rod_m, **kw}
 
 
+def handrail(a, b, y, R, out, r, posts=2, **kw):
+    """A rail along a round hull of radius `R`, `out` above it and `y` to one side, on posts that stand in the skin."""
+    top, foot = round(R + out, 3), round((R * R - y * y) ** 0.5 - 0.05, 3)
+    at = [round(a + (b - a) * i / (posts - 1), 3) for i in range(posts)]
+    return rods([[[round(a, 3), y, top], [round(b, 3), y, top]], *[[[x, y, foot], [x, y, top]] for x in at]], r, **kw)
+
+
 def around(n, step=None, **kw):
     return {"n": n, "step_deg": 360 / n if step is None else step, **kw}
 

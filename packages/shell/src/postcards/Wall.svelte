@@ -2,8 +2,9 @@
   // The wall (PC3, design section 6): this campaign's postcards, then postcards opened from outside (visits), then the
   // sets from packs. A row of stamps; press one and it opens as a card. Presentation only.
   import { untrack } from "svelte";
-  import { addCard, withGmOnly, withTravel, isTravelogue, type Approach, chosenLens, envelope, nextCardId, type Card, type Postcard, type PostcardView, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { addCard, constant, laterThan, withGmOnly, withTravel, isTravelogue, type Approach, chosenLens, envelope, nextCardId, type Card, type Postcard, type PostcardSet, type PostcardView, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import CardFace from "./Card.svelte";
+  import { DAY_S, spanWords } from "../../../chart-grammar/src/index.ts";
   import { keepStamp, stampFor, withStamp } from "../../../ui-contract/src/index.ts";
   import { visits, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./visits.svelte.ts";
   import { packForSending } from "./pack.ts";
@@ -43,6 +44,13 @@
     }
     const c = ownCards.find((x) => x.id === openId);
     return c ? { card: c, visiting: false } : null;
+  });
+  // A story's cards say how long after the one before each is: "6.6 years later". Days are told whole, as a story does.
+  const whole = (s: number) => (s >= 0.9 * DAY_S && s < constant("yr_julian") ? Math.round(s / DAY_S) * DAY_S : s);
+  const laterIn = (set: PostcardSet) => new Map([...laterThan(set)].map(([id, s]) => [id, `${spanWords(whole(s) / constant("yr_julian"))} later`]));
+  const openedLater = $derived.by(() => {
+    const set = postcardSets.list.find((x) => openId?.startsWith(`set:${x.id}:`));
+    return set && opened ? (laterIn(set).get(opened.card.id) ?? null) : null;
   });
   let stamps = $state<Record<string, string>>({});
   // Stamps drawn for cards that had none, saved into the campaign's bookmarks when the card is put down.
@@ -101,6 +109,7 @@
           {ctx}
           {scene}
           card={opened.card}
+          later={openedLater}
           visiting={opened.visiting}
           stamp={stampOf(opened.card, opened.visiting)}
           reachable={reachable(opened.card)}
@@ -146,10 +155,11 @@
       </ul>
     {/if}
     {#each postcardSets.list.filter((x) => x.cards.length) as set (set.id)}
+      {@const later = laterIn(set)}
       <h3>{set.title}</h3>
       <ul class="row" data-postcard-row={`set:${set.id}`}>
         {#each set.cards as c (c.id)}
-          <li><button type="button" class="tile" data-postcard-tile={c.id} onclick={() => (openId = `set:${set.id}:${c.id}`)}>{#if c.stamp}<img src={c.stamp} alt="" />{:else}<span class="blank"></span>{/if}<span class="name">{c.name}</span>{#if c.bookmark.gm_only}<span class="hidden-mark" data-postcard-hidden>Hidden from the store</span>{/if}</button></li>
+          <li><button type="button" class="tile" data-postcard-tile={c.id} onclick={() => (openId = `set:${set.id}:${c.id}`)}>{#if c.stamp}<img src={c.stamp} alt="" />{:else}<span class="blank"></span>{/if}{#if later.has(c.id)}<span class="later" data-postcard-later>{later.get(c.id)}</span>{/if}<span class="name">{c.name}</span>{#if c.bookmark.gm_only}<span class="hidden-mark" data-postcard-hidden>Hidden from the store</span>{/if}</button></li>
         {/each}
       </ul>
     {/each}
@@ -217,6 +227,12 @@
   .name {
     padding: 0 6px;
     text-align: left;
+  }
+  .later {
+    padding: 0 6px;
+    text-align: left;
+    font-family: var(--sse-font-display, var(--sse-font-body));
+    font-style: italic;
   }
   .hidden-mark {
     padding: 0 6px;
