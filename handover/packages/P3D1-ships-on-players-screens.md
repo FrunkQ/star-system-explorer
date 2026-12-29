@@ -111,3 +111,7 @@ Traveller pack's own hash, as its data views say more now (0.1.1).
 - **Main joined again, 28 Dec (1430, 1431).** The Moon and Mercury heights (L7d, L7e) met the surface blocks in
   `atlas.rs` and `landforms.rs`: `fills_at` and `finest_within` now use `sse_core::sphere`, whose angle is the same sum,
   so main's own helpers (`to_dir`, `dot`) and one plumbing mark go. No golden moved.
+
+## The button waited for quiet (29 Dec 2026)
+
+"Make this the party's ship" came only when two reads had both finished with nothing changing meanwhile: how the ship flies (about 0.2 s) and where its log has it (0.5 to 3 s on a busy machine). The card reads its craft afresh up to four times in a second after a change, and each time threw both reads away. On the slower online machines the button sometimes took over 15 s and `players-ships` failed (PRs 1435 and 1440, at the same line). Now the button is there as soon as how it flies is known and stays through later reads; a press before the log's read is in asks for itself.

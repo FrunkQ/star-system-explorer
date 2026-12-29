@@ -26,20 +26,29 @@
   } = $props();
 
   let nav = $state.raw<string | NavShip | null>(null);
-  // Where its log has it is read ahead of the press, so the press answers at once; a clock that has moved on is asked again.
+  // Where its log has it is read ahead of the press, so the press answers at once; a press before that read is in, or
+  // after the clock has moved on, asks for itself.
   let read: { now_s: number | null; where: Awaited<ReturnType<typeof whereShipIs>> } | null = null;
+  // The button is there as soon as how it flies is known, and stays while that is read again: the card reads its craft
+  // afresh several times over after each change, and a button that waited for every read to finish undisturbed could
+  // keep a slow machine waiting many seconds. The newest answer in counts; an older one never replaces it.
+  let asked = 0;
+  let answered = 0;
   $effect(() => {
     void ws.revision;
     const c = craft;
-    let on = true;
+    const mine = ++asked;
     const now_s = untrack(() => flightClock(ws));
-    if (session.seat.authority === "gm")
-      void Promise.all([navFor(session, c), whereShipIs(session, c.address, system, now_s)]).then(([n, where]) => {
-        if (!on) return;
-        read = { now_s, where };
-        nav = n;
-      });
-    return () => (on = false);
+    read = null;
+    if (session.seat.authority !== "gm") return;
+    void navFor(session, c).then((n) => {
+      if (mine < answered) return;
+      answered = mine;
+      nav = n;
+    });
+    void whereShipIs(session, c.address, system, now_s).then((where) => {
+      if (mine === asked) read = { now_s, where };
+    });
   });
   const isParty = $derived(ws.party?.ship === craft.address);
   /** Players travel in the party's ship, so they know there is one; what it holds stays the game master's to tell. */
