@@ -107,7 +107,7 @@
   p[data-line-now] span { white-space: normal; }
   .lbl { color: var(--sse-ink-muted); }
   .muted { color: var(--sse-ink-muted); font-size: 12px; }
-  input, select { font: inherit; font-size: 13px; color: inherit; background: var(--sse-paper, transparent); border: 1px solid var(--sse-rule); border-radius: 6px; padding: 4px 6px; max-width: 100%; }
+  input, select { font: inherit; font-size: 13px; color: inherit; background: transparent; border: 1px solid var(--sse-rule); border-radius: 6px; padding: 4px 6px; max-width: 100%; }
   input { width: 64px; }
   button { font: inherit; font-size: 13px; color: inherit; background: none; border: 1px solid var(--sse-rule); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--sse-accent); }

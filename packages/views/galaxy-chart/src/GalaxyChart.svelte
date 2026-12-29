@@ -66,7 +66,8 @@
   const PACES = [{ rate: 0.02, label: "20 million years a second" }, { rate: 0.1, label: "100 million years a second" }, { rate: 0.5, label: "500 million years a second" }, { rate: 2, label: "2 billion years a second" }];
   let pace = $state(0.1);
   let picked = $state<number | null>(null);
-  let chart = $state<GalaxyChart | null>(null);
+  // Raw: it is only ever put in whole, and it crosses to the worker that lays its disc (galaxy-light-runner.ts).
+  let chart = $state.raw<GalaxyChart | null>(null);
   // True's camera meter (UR2): the galaxy's light read under the camera, as the web's is.
   let metered = $state<CameraMetered | null>(null);
   let failed = $state<string | null>(null);
