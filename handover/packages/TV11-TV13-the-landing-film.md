@@ -102,3 +102,9 @@ lines and interference; every Wireframe look must work.
 stops, moves; a player's picture follows a pressed view). Every shot looked at in Wireframe, Chart, the green screen and True on
 software GL: project files `sse4/handover-screens/TV11-screens/`. True on a real graphics card is owed.
 Fudge rows: FILM-shake, FILM-craft, FILM-window, WX1-deck.
+
+## A walk goes by how long the key was down (29 Dec 2026)
+
+PR 1474's online run went red at `run-through.e2e.mjs:167`: the table never saw the GM walk. `poseAt` stepped the walker once a drawn frame, the first frame as no time and the rest as at most 0.1 s, so a picture slower than the press (1.5 s there) moved nobody, and any slow picture walked slowly. The camera controller now counts how long each walk key was down (`walked()`), a press between two frames among it, and the walk goes by that: at most a second at once, in steps of a tenth so no wall is stepped over. Shown by holding each frame back 1.7 s: the old build does not move, the new one walks 1.4 m; at ordinary speed 2.1 m in the 1.5 s press, which is 1.4 m/s. How slow the online machine really was is not measured.
+
+Also: a walker put down past the walk's edge (1,900 m) was pulled 127 m back by the first step. Noted, not mended: just after that landing (Mars, off a landmark) the standing place flips between 1,824 and 2,026 m west a few times before it settles.
