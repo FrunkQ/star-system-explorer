@@ -25,10 +25,10 @@ export interface Shot {
   exposure?: number;
   time_ms: number;
 }
-const w = window as unknown as { __open(width: number, height: number, other: Parameters<typeof readHullTables>[0]): Promise<string>; __shot(s: Shot): Promise<{ ms: number; tiles: number; blocks: number; walk_ms: number; alt_m: number }> };
+const w = window as unknown as { __open(width: number, height: number, other: Parameters<typeof readHullTables>[0], full?: boolean): Promise<string>; __shot(s: Shot): Promise<{ ms: number; tiles: number; blocks: number; walk_ms: number; alt_m: number }> };
 const RAD = Math.PI / 180;
 
-w.__open = async (width, height, other) => {
+w.__open = async (width, height, other, full) => {
   const canvas = document.getElementById("c") as HTMLCanvasElement;
   const d = await openDevice(canvas, { antialias: true });
   if (!d) throw new Error("no picture device");
@@ -36,7 +36,7 @@ w.__open = async (width, height, other) => {
   d.renderer.toneMapping = NeutralToneMapping;
   const { tables, why } = readHullTables(other);
   if (!tables) throw new Error(why.join("; "));
-  const hulls: HullDrawer = createHulls(tables, d.backend);
+  const hulls: HullDrawer = createHulls(tables, full ? "webgpu" : d.backend);
   const scene = new Scene();
   scene.background = new Color(0);
   scene.add(hulls.group);

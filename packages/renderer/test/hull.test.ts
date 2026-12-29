@@ -186,8 +186,22 @@ test("a hull of any size is a few hundred tiles, whole or near", () => {
   const { tiles } = made(BALL);
   const near = tiles.draw({ ...eyeAt([60.22e3 * Math.cos(0.3), 0, 60.22e3 * Math.sin(0.3)]), forward: [-0.6, 0.8, 0] }, free);
   assert.ok(near.tile_count < 1500 && near.block_count > 500 && near.block_count <= free.blocks, `${near.tile_count} tiles, ${near.block_count} blocks`);
-  assert.equal(tiles.draw({ ...eyeAt([60.22e3 * Math.cos(0.3), 0, 60.22e3 * Math.sin(0.3)]), forward: [-0.6, 0.8, 0] }, { ...free, blocks: 200 }).short, false, "a full count is not work still to come");
-  assert.ok(near.tiles.subarray(0, near.tile_count * 40).every(Number.isFinite) && near.blocks.subarray(0, near.block_count * 28).every(Number.isFinite));
+  const all = near.block_count;
+  const eye = { ...eyeAt([60.22e3 * Math.cos(0.3), 0, 60.22e3 * Math.sin(0.3)]), forward: [-0.6, 0.8, 0] as [number, number, number] };
+  const wide = (d: { blocks: Float32Array; block_count: number }) => {
+    let least = Infinity;
+    for (let k = 0; k < d.block_count; k++) {
+      const [x, y, z] = d.blocks.subarray(k * 28, k * 28 + 3);
+      least = Math.min(least, (2 * Math.max(d.blocks[k * 28 + 7]!, d.blocks[k * 28 + 11]!) * eye.px_per_rad) / Math.hypot(x!, y!, z!));
+    }
+    return least;
+  };
+  const few = tiles.draw(eye, { ...free, blocks: 200 });
+  assert.ok(few.block_count < 200 && few.block_count > 60 && !few.short && wide(few) > free.block_px * 1.5, `with room for 200 the smallest are left out: ${few.block_count}, the least ${wide(few)} px`);
+  let again = tiles.draw(eye, free);
+  for (let n = 0; again.short && n < 40; n++) again = tiles.draw(eye, free);
+  assert.ok(!again.short && again.block_count === all, `and come back when there is room: ${again.block_count} of ${all}`);
+  assert.ok(again.tiles.subarray(0, again.tile_count * 40).every(Number.isFinite) && again.blocks.subarray(0, again.block_count * 28).every(Number.isFinite));
 });
 
 test("a dress's docks are ports of its hull, each once, near its skin, and the dress they are kept in reads", () => {

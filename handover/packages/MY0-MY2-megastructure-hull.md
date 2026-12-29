@@ -38,5 +38,26 @@ sunk ... less like a football design!"; 28 Dec 00:04 "lights?"; 00:12 all the ot
 
 ## Left
 
-- Its time on a real card, and True on WebGPU: queued for the PC. Drawn so far only by the WebGL2 path on software.
+- See "Timed, and made faster" below: the faster hull's own time on a real card.
 - Joined to the app in MY4 (`MY4-hull-in-the-app-and-docks.md`).
+
+## Timed, and made faster (28 and 29 Dec 2026)
+
+The RTX 4070 drew 65b73d2f2 on WebGPU at 3840 x 2160 in, ms: whole 19.5, dish 26.1, near30 42.3, near3 77.8, near220 33.4,
+trench 33.3, nightnear 17.8, port 48, portnight 23.1, near900 41.6. The aim is about 21 (one and a half times a ship's hull).
+
+What was done, and the same views before and after on software here (1280 x 720, `--full --time 1`, ms; good for comparing only):
+
+| | near3 | near220 | port | near900 | portnight | trench | dish |
+|---|---|---|---|---|---|---|---|
+| before | 2975 | 1250 | 1680 | 1389 | 752 | 1306 | 1140 |
+| after | 694 | 871 | 468 | 644 | 395 | 886 | 892 |
+
+- Depth first: blocks stand on blocks, so each pixel was worked out several times over. A plain depth pass goes before.
+- A shadow's ray goes from piece to piece (`standFn`) and not by fixed steps: fewer looks, none passed over, straight edges.
+- Faces seen from behind are folded away in the vertex step. They were as deep as the face in front along a shared edge, and
+  came through it as dashed black lines. A block's own pixels are held to the block for the same reason.
+- A smooth sheet (a dish) has no machinery or fittings: that was the speckle.
+- Over the count of blocks, the smallest in view everywhere are left to the paint. Before, whichever came last were dropped.
+
+Left: a shell's far rim shows dashes of its lit inside past the outside's straight-sided tiles, as it did before.

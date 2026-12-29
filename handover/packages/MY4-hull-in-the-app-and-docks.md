@@ -35,6 +35,6 @@
 
 ## Left
 
-- Its time on a real card, and True on WebGPU.
+- The faster hull's time on a real card (the slow one's is in the MY0 to MY2 log), and True looked at on WebGPU in the app.
 - Nothing stops a ship wider than a door from docking there; the panel says what fits.
 - Ports on rings and shells cannot be opened yet; they have MG1's main port.

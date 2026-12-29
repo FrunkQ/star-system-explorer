@@ -45,7 +45,7 @@ export interface Drawn {
   block_count: number;
   /** Which carved places are drawn. */
   cut: boolean[];
-  /** Blocks in view are not worked out yet: another frame brings them. Over the count they are left out for good, which is not this. */
+  /** Blocks in view are not worked out yet: another frame brings them. Those left out for want of room are not this. */
   short: boolean;
 }
 
@@ -186,6 +186,8 @@ export class HullTiles {
   readonly #plots = new KeptStore("hull plots", 3000);
   #tiles = new Float32Array(TILE_FLOATS * 256);
   #blocks = new Float32Array(BLOCK_FLOATS * 1024);
+  /** How many times wider than asked a block is before it is a shape, for all in view to fit. */
+  #coarser = 1;
 
   constructor(hull: Hull, seed: number, districts: readonly District[]) {
     this.hull = hull;
@@ -224,10 +226,25 @@ export class HullTiles {
     return out;
   }
 
-  /** What to draw from `eye`. `now` tells the time, for the budget. */
+  /**
+   * What to draw from `eye`. `now` tells the time, for the budget. Where more blocks are in view than there is room for, the
+   * smallest everywhere are left to the paint, and not whichever would have come last; they come back once there is room.
+   */
   draw(eye: HullEye, lim: HullLimits, now: () => number = () => performance.now()): Drawn {
-    let [tiles, blocks, short] = [0, 0, false];
     const until = now() + lim.budget_ms;
+    for (;;) {
+      const d = this.#walk(eye, { ...lim, block_px: lim.block_px * this.#coarser }, until, now);
+      if (d.block_count >= lim.blocks && this.#coarser < 100) this.#coarser *= 1.2;
+      else {
+        // Well under, for the step back not to fill it again: a fifth finer is about half as many more.
+        if (this.#coarser > 1 && !d.short && d.block_count < lim.blocks * 0.5) (this.#coarser = Math.max(1, this.#coarser / 1.2)), (d.short = true);
+        return d;
+      }
+    }
+  }
+
+  #walk(eye: HullEye, lim: HullLimits, until: number, now: () => number): Drawn {
+    let [tiles, blocks, short] = [0, 0, false];
     let looked = 0;
     const [ex, ey, ez] = eye.at;
     // What is carved shows once it is wider than a pixel; till then the hull runs on over it.

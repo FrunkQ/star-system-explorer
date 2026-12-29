@@ -1,8 +1,8 @@
 // A megastructure's hull alone, as gpu-hull.ts draws it: stills to judge it by, a fly-in, and how long a frame takes. No app
 // and no kernel.
-//   node scripts/trailer/hull.mjs --out DIR [--shots SHOTS.json] [--only NAME] [--size 1920x1080] [--gpu] [--time MS]
+//   node scripts/trailer/hull.mjs --out DIR [--shots SHOTS.json] [--only NAME] [--size 1920x1080] [--gpu] [--full] [--time MS]
 // SHOTS.json: see hull/main.ts `Shot`; a shot with `frames` and `to` goes evenly to it (its distance by equal steps of size)
-// and writes name/001.png onwards. --gpu is for Chrome on Alex's PC (one job at a time, through the PC lock).
+// and writes name/001.png onwards. --full draws all that a good card is given, on whatever there is. --gpu is for Chrome on Alex's PC (one job at a time, through the PC lock).
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,10 +24,10 @@ try {
   const page = await browser.newPage({ viewport: { width, height } });
   page.setDefaultTimeout(600000);
   page.on("pageerror", (e) => (bad++, console.log(`page: ${e.message}`)));
-  page.on("console", (m) => ["error", "warning"].includes(m.type()) && !/No available adapters|not available, running|GPU stall/.test(m.text()) && (bad++, console.log(m.text().slice(0, 3000))));
+  page.on("console", (m) => ["error", "warning"].includes(m.type()) && !/No available adapters|not available, running|GPU stall/.test(m.text()) && !/favicon/.test(m.location().url) && (bad++, console.log(m.text().slice(0, 3000))));
   await page.goto(server.base);
   await page.waitForFunction(() => window.__open);
-  console.log(`drawing on ${await page.evaluate(([w, h, p]) => window.__open(w, h, p), [width, height, { hull_districts: other.hull_districts, hull_styles: other.hull_styles }])}`);
+  console.log(`drawing on ${await page.evaluate(([w, h, p, full]) => window.__open(w, h, p, full), [width, height, { hull_districts: other.hull_districts, hull_styles: other.hull_styles }, process.argv.includes("--full")])}`);
   for (const [name, { frames = 1, to = {}, ...from }] of Object.entries(shots)) {
     if (only && !name.match(only)) continue;
     let r;

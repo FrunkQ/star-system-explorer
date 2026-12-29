@@ -91,11 +91,21 @@ const ruleOf = (u: Set, district: N): DistrictRule<N> & { tone: N; rough: N; met
 };
 const unpack = (r: N): [N, N, N, N] => [r.x, r.y, r.z, r.w];
 
-/** The height of the hull at a point of a plot: what stands in the sun's way. */
-const heightFn = (u: Set, name: string) =>
-  (Fn as N)(([key, at, side, ranks, district, finest]: N[]) => hullPoint(CARD_H, key, at.x, at.y, side, unpack(ranks), ruleOf(u, district), finest).z.get()).setLayout({
+/**
+ * What stands at a point of a plot on the sun's way: its height, and how far along `go` it goes on unchanged, in lengths of
+ * `go`: to the side of the piece it is, or, on a way beside a block, as far as the block's nearest wall could be. So a ray
+ * goes from piece to piece and passes over none, and a shadow's edge is a line and not steps.
+ */
+const standFn = (u: Set, name: string) =>
+  (Fn as N)(([key, at, side, ranks, district, finest, go]: N[]) => {
+    const q = hullPoint(CARD_H, key, at.x, at.y, side, unpack(ranks), ruleOf(u, district), finest);
+    const speed: N = max(abs(go), 1e-6).toVar();
+    const to = (x: N, w: N, g: N, v: N): N => select(g.greaterThan(0), w.sub(x), x).max(0).div(v);
+    const across = min(to(q.x.get(), q.w.get(), go.x, speed.x), to(q.y.get(), q.h.get(), go.y, speed.y));
+    return vec2(q.z.get(), select(q.kind.get().equal(STREET), q.edge.get().div(max(speed.x, speed.y)), across));
+  }).setLayout({
     name,
-    type: "float",
+    type: "vec2",
     inputs: [
       { name: "key", type: "uint" },
       { name: "at", type: "vec2" },
@@ -103,6 +113,7 @@ const heightFn = (u: Set, name: string) =>
       { name: "ranks", type: "vec4" },
       { name: "district", type: "float" },
       { name: "finest", type: "float" },
+      { name: "go", type: "vec2" },
     ],
   });
 
@@ -158,7 +169,7 @@ function lamps(at: N, every: number, r: number, often: N, px: N, seed: N): N {
 }
 
 /** The light a pixel of hull sends to the eye. */
-function skin(u: Set, heightAt: N, s: Spot): N {
+function skin(u: Set, standsAt: N, s: Spot): N {
   const eye: N = normalize(s.p).negate().toVar();
   const away: N = length(s.p).toVar();
   /** A pixel's side on the hull, wider where it is looked along. */
@@ -184,7 +195,7 @@ function skin(u: Set, heightAt: N, s: Spot): N {
 
   // Paint: the hull's one colour, shifted a little in tone square by square; machinery darker, some of it bare metal.
   const tone = rule.tone.mul(s.tone.mul(0.11).add(1)).mul(seed.sub(0.5).mul(whole).mul(0.16).add(1)).toVar();
-  const machine = step(0.86, kin).mul(whole).mul(step(least, 220)).toVar();
+  const machine = step(0.86, kin).mul(ramp(0.2, 0.06, px.div(least))).mul(step(least, 220)).mul(step(0.001, rule.raise)).toVar();
   tone.mulAssign(mix(float(1), float(0.55), machine));
   const metal = mix(rule.metal, float(0.75), machine).toVar();
   const rough = rule.rough.add(kin.sub(0.5).mul(0.24).mul(whole)).toVar();
@@ -206,7 +217,7 @@ function skin(u: Set, heightAt: N, s: Spot): N {
   // pixel's own light, and its mean darkness once it is too fine to see.
   const sort = floor(fract(seed.mul(173.3)).mul(9)).toVar();
   const inset = min(min(flat.x, q.w.get().sub(flat.x)), min(flat.y, q.h.get().sub(flat.y))).sub(least.mul(0.1).add(0.6)).toVar();
-  const fits = step(0, inset).mul(step(9, least)).mul(step(least, 130)).mul(step(float(sort), 3.5)).mul(isPort.oneMinus()).mul(isStreet.oneMinus()).toVar();
+  const fits = step(0, inset).mul(step(9, least)).mul(step(least, 130)).mul(step(float(sort), 3.5)).mul(isPort.oneMinus()).mul(isStreet.oneMinus()).mul(step(0.001, rule.raise)).mul(ramp(0.3, 0.08, px.div(least))).toVar();
   const long = select(q.w.get().greaterThan(q.h.get()), flat.y, flat.x).toVar();
   const round = (v: N): N => sqrt(max(float(1).sub(v.mul(v)), 0));
   const pitch = select(sort.lessThan(0.5), float(2.6), select(sort.lessThan(1.5), max(least.mul(0.22), 6), select(sort.lessThan(2.5), float(4.4), float(1.7)))).toVar();
@@ -331,7 +342,9 @@ function skin(u: Set, heightAt: N, s: Spot): N {
   const r1: N = cross(sy, s.face).toVar();
   const r2: N = cross(s.face, sx).toVar();
   const det = dot(sx, r1).toVar();
-  const grad = r1.mul(clamp(dFdx(h), -0.8, 0.8)).add(r2.mul(clamp(dFdy(h), -0.8, 0.8))).mul(sign(det));
+  // No steeper than a rivet's side: a step let into a plate is one pixel's jump, whose slope would be a black dot.
+  const most = px.mul(0.55).toVar();
+  const grad = r1.mul(clamp(dFdx(h), most.negate(), most)).add(r2.mul(clamp(dFdy(h), most.negate(), most))).mul(sign(det));
   const tilt = normalize(abs(det).max(1e-12).mul(s.face).sub(grad.mul(near)));
   const side: N = normalize(s.ft);
   const n: N = normalize(tilt.add(side.mul(plates.lean[0])).add(cross(s.face, side).mul(plates.lean[1]))).toVar();
@@ -371,17 +384,25 @@ function skin(u: Set, heightAt: N, s: Spot): N {
     // How far this place could be shaded from: the tallest that may stand here, over how high the sun is.
     const go = vec2(dot(sun, s.t).div(dot(s.t, s.t)), dot(sun, s.b).div(dot(s.b, s.b))).toVar();
     const reach = min(rule.cap_m.mul(1.4).sub(z0).max(4).div(max(up, 0.02)), s.side.mul(0.5)).toVar();
-    const from = s.at.add(go.mul(px.mul(0.6).add(0.25))).toVar();
-    const looks = u.windows === 0 ? 5 : 11;
-    Loop(looks, ({ i }: { i: N }) => {
-      const k = float(i).add(1).div(looks);
-      const t = reach.mul(k.mul(k).mul(k)).toVar();
-      const spot = from.add(go.mul(t)).toVar();
-      If(min(min(spot.x, spot.y), s.side.sub(max(spot.x, spot.y))).lessThan(0), () => void Break());
-      const over = heightAt(s.key, spot, s.side, s.ranks, s.district, max(finest, t.mul(0.06))).sub(z0.add(t.mul(up)).add(0.15));
-      vis.mulAssign(float(1).sub(ramp(0, t.mul(0.012).add(px.mul(up.max(0.15)).mul(0.9)).add(0.05), over)));
-      If(vis.lessThan(0.01), () => void Break());
+    /** Metres along the hull to a length of the way. */
+    const flatly = sqrt(max(float(1).sub(up.mul(up)), 1e-4)).toVar();
+    const t = px.mul(0.6).add(0.25).toVar();
+    /** The narrowest piece worth looking into, to a metre of way: a piece no taller than it is wide is under the sun's line past that. */
+    const slight = max(up.mul(0.5), 0.06).toVar();
+    /** How much of a pixel's width of sun has gone behind something. */
+    const hid = float(0).toVar();
+    Loop(u.windows === 0 ? 7 : 12, () => {
+      const spot = s.at.add(go.mul(t)).toVar();
+      If(t.greaterThan(reach).or(min(min(spot.x, spot.y), s.side.sub(max(spot.x, spot.y))).lessThan(0)), () => void Break());
+      const stands = standsAt(s.key, spot, s.side, s.ranks, s.district, max(finest, t.mul(slight)), go).toVar();
+      const on = max(stands.y, px.mul(0.3).add(0.05)).toVar();
+      const over = stands.x.sub(z0.add(t.mul(up)).add(0.15));
+      // A corner that is only just in the way hides only some of the sun.
+      hid.addAssign(ramp(0, t.mul(0.008).add(px.mul(up.max(0.15)).mul(0.9)).add(0.05), over).mul(sat(on.mul(flatly).div(px.mul(0.9).add(t.mul(0.006))))));
+      If(hid.greaterThan(0.99), () => void Break());
+      t.addAssign(on.add(px.mul(0.05).add(0.01)));
     });
+    vis.mulAssign(sat(hid.oneMinus()));
   });
 
   // Lamps are put out where the sun is on them.
@@ -434,7 +455,17 @@ function tileGrid(): BufferGeometry {
   return new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(at), 3)).setIndex(index);
 }
 
-function tileMaterial(u: Set): MeshBasicNodeMaterial {
+/**
+ * A pixel of hull is dear and blocks stand on blocks, so where everything is comes first, by depth alone, and then only what
+ * is seen is worked out. The first is drawn a hair further off, for the two programs' sums to differ in their last figure.
+ */
+function depthOnly(at: N): MeshBasicNodeMaterial {
+  const m = new MeshBasicNodeMaterial({ side: 2, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 0.5, polygonOffsetUnits: 2 });
+  m.positionNode = at;
+  return m;
+}
+
+function tileMaterial(u: Set): [MeshBasicNodeMaterial, MeshBasicNodeMaterial] {
   const a = Array.from({ length: TILE_FLOATS / 4 }, (_, i) => row("tile", i)) as N[];
   const g: N = positionGeometry;
   // From the tile's middle: how far round and along, by angles between, so nothing large is ever subtracted.
@@ -474,8 +505,9 @@ function tileMaterial(u: Set): MeshBasicNodeMaterial {
   const uvv: N = varying(g.xy);
   const [k, l, d, e, up, last]: N[] = [a[4], a[5], a[6], a[7], a[8], a[9]].map(flat);
   m.positionNode = place();
-  const heightAt = heightFn(u, "hullHeightT");
-  m.fragmentNode = (Fn as N)(() => {
+  const first = depthOnly(place());
+  const standsAt = standFn(u, "hullStandsT");
+  const holes = () => {
     // A face is never seen from behind: a shell's two are nearer each other than the depths of a picture can tell.
     Discard(dot(normalize(p), normalize(n)).greaterThan(0.02));
     // Where the hull is cut away nothing is drawn: what is carved there is its own sheets.
@@ -492,6 +524,10 @@ function tileMaterial(u: Set): MeshBasicNodeMaterial {
         });
       });
     });
+  };
+  first.fragmentNode = (Fn as N)(() => (holes(), vec4(0, 0, 0, 1)))();
+  m.fragmentNode = (Fn as N)(() => {
+    holes();
     const at = l.xy.add(uvv.mul(l.z)).clamp(0, 0.9999999).toVar();
     const key = keyOf(k.x, k.y).toVar();
     const zone = keyOf(k.z, k.w).toVar();
@@ -516,12 +552,12 @@ function tileMaterial(u: Set): MeshBasicNodeMaterial {
     const district = select(smoothOnes.greaterThan(0.5), float(MAX_DISTRICTS), districtOf(CARD_H, key, zone, upTo)).toVar();
     const nn = normalize(n).toVar();
     const zero = float(0);
-    return vec4(skin(u, heightAt, { p, t, b, n: nn, face: nn, ft: t, fb: b, key, at: at.mul(d.y), side: d.y, ranks, district, tone, under: zero, tall: zero, seed: zero, wall: zero, top: zero, along: zero, horizon: d.w, part: last.w }), 1);
+    return vec4(skin(u, standsAt, { p, t, b, n: nn, face: nn, ft: t, fb: b, key, at: at.mul(d.y), side: d.y, ranks, district, tone, under: zero, tall: zero, seed: zero, wall: zero, top: zero, along: zero, horizon: d.w, part: last.w }), 1);
   })();
-  return m;
+  return [m, first];
 }
 
-function blockMaterial(u: Set): MeshBasicNodeMaterial {
+function blockMaterial(u: Set): [MeshBasicNodeMaterial, MeshBasicNodeMaterial] {
   const a = Array.from({ length: BLOCK_FLOATS / 4 }, (_, i) => row("block", i)) as N[];
   const g: N = positionGeometry;
   const f: N = normalGeometry;
@@ -529,18 +565,27 @@ function blockMaterial(u: Set): MeshBasicNodeMaterial {
   const x = g.x.mul(2).mul(a[1].w);
   const y = g.y.mul(2).mul(a[2].w);
   const under = float(0.5).sub(g.z).mul(a[3].z);
-  const placed = a[0].xyz.add(a[1].xyz.mul(x)).add(a[2].xyz.mul(y)).sub(out.mul(under));
+  const stood: N = a[0].xyz.add(a[1].xyz.mul(x)).add(a[2].xyz.mul(y)).sub(out.mul(under));
+  const looks: N = normalize(normalize(a[1].xyz).mul(f.x).add(normalize(a[2].xyz).mul(f.y)).add(out.mul(f.z)));
+  // A face seen from behind is folded to nothing: along the edge it shares with a face that is seen, the two are as deep as
+  // each other and it would show through in dots.
+  const placed: N = select(dot(stood, looks).greaterThan(0), a[0].xyz, stood);
   const m = new MeshBasicNodeMaterial({ side: 2 });
   m.positionNode = placed;
-  const [p, at, low]: [N, N, N] = [varying(placed), varying(a[3].xy.add(vec2(x, y))), varying(under)];
+  // An edge's pixel can have its middle just off the face: taken as it falls it would read the way beside the block, a dark
+  // dot on the edge, so it is held to the block.
+  const within: N = flat(vec4(a[3].xy.sub(vec2(a[1].w, a[2].w).mul(0.9995)), a[3].xy.add(vec2(a[1].w, a[2].w).mul(0.9995))));
+  const [p, at, low]: [N, N, N] = [varying(placed), clamp(varying(a[3].xy.add(vec2(x, y))), within.xy, within.zw), clamp(varying(under), 0, flat(a[3].z))];
   const way = varying(select(abs(f.x).greaterThan(0.5), y.mul(length(a[2].xyz)).add(a[2].w), x.mul(length(a[1].xyz)).add(a[1].w)));
   const [t, b, k, ranks, last]: N[] = [vec4(a[1].xyz, a[0].w), vec4(a[2].xyz, a[3].z), a[4], a[5], a[6]].map(flat);
   const n: N = flat(vec4(out, a[3].w));
-  const face: N = flat(vec4(normalize(normalize(a[1].xyz).mul(f.x).add(normalize(a[2].xyz).mul(f.y)).add(out.mul(f.z))), float(1).sub(abs(f.z))));
+  const face: N = flat(vec4(looks, float(1).sub(abs(f.z))));
   const ft: N = flat(select(abs(f.x).greaterThan(0.5), normalize(a[2].xyz), normalize(a[1].xyz)));
-  const heightAt = heightFn(u, "hullHeightB");
-  m.fragmentNode = (Fn as N)(() => vec4(skin(u, heightAt, { p, t: t.xyz, b: b.xyz, n: n.xyz, face: face.xyz, ft: select(face.w.greaterThan(0.5), ft, t.xyz), fb: select(face.w.greaterThan(0.5), n.xyz.negate(), b.xyz), key: keyOf(k.x, k.y), at, side: t.w, ranks, district: k.z, tone: k.w, under: low, tall: b.w, seed: fract(last.x.add(face.x.mul(0.31)).add(face.y.mul(0.17)).abs()), wall: face.w, top: n.w, along: way, horizon: last.y, part: last.z }), 1))();
-  return m;
+  const standsAt = standFn(u, "hullStandsB");
+  m.fragmentNode = (Fn as N)(() => vec4(skin(u, standsAt, { p, t: t.xyz, b: b.xyz, n: n.xyz, face: face.xyz, ft: select(face.w.greaterThan(0.5), ft, t.xyz), fb: select(face.w.greaterThan(0.5), n.xyz.negate(), b.xyz), key: keyOf(k.x, k.y), at, side: t.w, ranks, district: k.z, tone: k.w, under: low, tall: b.w, seed: fract(last.x.add(face.x.mul(0.31)).add(face.y.mul(0.17)).abs()), wall: face.w, top: n.w, along: way, horizon: last.y, part: last.z }), 1))();
+  const first = depthOnly(placed);
+  first.fragmentNode = vec4(0, 0, 0, 1);
+  return [m, first];
 }
 
 /** One dressed megastructure in a frame, placed as gpu-space-built.ts places a craft. */
@@ -575,7 +620,6 @@ interface Held {
   tiles: HullTiles;
   group: Group;
   u: Set;
-  mesh: [Mesh, Mesh];
   put: (d: Drawn) => void;
   drop: () => void;
 }
@@ -618,8 +662,10 @@ export function createHulls(tables: HullTables, backend: "webgpu" | "webgl2"): H
     ];
     const live = kinds.map((k) => {
       let room = 512;
-      const mesh = new Mesh(new BufferGeometry(), k.material);
-      mesh.frustumCulled = false;
+      const mesh = new Mesh(new BufferGeometry(), k.material[0]);
+      const first = new Mesh(mesh.geometry, k.material[1]);
+      first.renderOrder = -1;
+      mesh.frustumCulled = first.frustumCulled = false;
       const build = () => {
         mesh.geometry.dispose();
         const geo = new InstancedBufferGeometry();
@@ -627,13 +673,12 @@ export function createHulls(tables: HullTables, backend: "webgpu" | "webgl2"): H
         for (const [name, at] of Object.entries(k.base.attributes)) if (name !== "uv") geo.setAttribute(name, at as BufferAttribute);
         const r = rows(k.name, k.floats, room);
         r.put(geo);
-        mesh.geometry = geo;
+        mesh.geometry = first.geometry = geo;
         return { geo, data: r.data };
       };
       let at = build();
-      own.add(mesh);
+      own.add(first, mesh);
       return {
-        mesh,
         put(from: Float32Array, count: number) {
           if (count > room) {
             while (room < count) room *= 2;
@@ -644,11 +689,11 @@ export function createHulls(tables: HullTables, backend: "webgpu" | "webgl2"): H
           at.data.addUpdateRange(0, count * k.floats);
           at.data.needsUpdate = true;
           at.geo.instanceCount = count;
-          mesh.visible = count > 0;
+          mesh.visible = first.visible = count > 0;
         },
         drop() {
           mesh.geometry.dispose();
-          k.material.dispose();
+          k.material.forEach((m) => m.dispose());
           k.base.dispose();
         },
       };
@@ -658,7 +703,6 @@ export function createHulls(tables: HullTables, backend: "webgpu" | "webgl2"): H
       tiles,
       group: own,
       u,
-      mesh: [live[0]!.mesh, live[1]!.mesh],
       put(d) {
         live[0]!.put(d.tiles, d.tile_count);
         live[1]!.put(d.blocks, d.block_count);
