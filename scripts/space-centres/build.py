@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "store-packs" / "space-centres"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 EARTH = "u:sol/sys:sun/body:earth"
 RADIUS_M = 6_371_008.8
 KNOWN, GUESS = "recorded", "estimated"
@@ -73,6 +73,9 @@ CLEARED = {"Cape Canaveral LC37B": ("2025-06-12", "news-37")}
 # The pads, set out by the launch pad's own builder (pad_recipes.mjs).
 PAD = json.loads((Path(__file__).resolve().parent / "pad-recipes.json").read_text(encoding="utf-8"))
 
+# One lands beside a thing and first stands up to NEARER metres closer, looking level at it (Surface.svelte `toGround`): its
+# top is in view from SEEN of its own heights away.
+NEARER, SEEN = 70, 1.75
 ALL = []
 SITE = ""
 
@@ -88,7 +91,7 @@ class Thing:
 
     def __init__(self, tid, name, place, day, about, src, mark=KNOWN, why=None):
         self.id, self.name, self.place, self.day, self.about, self.src, self.mark, self.why = tid, name, place, day, about, src, mark, why
-        self.elements, self.ways, self.root, self.site, self.until, self.model, self.reach = [], [], None, SITE, None, None, 0.0
+        self.elements, self.ways, self.root, self.site, self.until, self.model, self.reach, self.open = [], [], None, SITE, None, None, 0.0, None
         ALL.append(self)
 
     def put(self, key, part, high, wide, east=0.0, north=0.0, turn=0, paint=WHITE, day=None, until=None, src=None, mark=None, why=None):
@@ -103,7 +106,7 @@ class Thing:
             k0, h0, r0 = self.root
             row.update(on=k0, place="hull", along=round(high / 2 / h0, 6), clock_deg=round(math.degrees(math.atan2(east, north)) % 360, 6), out_m=round(math.hypot(east, north) - r0 - r, 6))
         # Far enough off that nobody lands on a roof, and the whole of it can be seen.
-        self.reach = max(self.reach, math.hypot(east, north) + r + 1.5 * high)
+        self.reach = max(self.reach, math.hypot(east, north) + r + SEEN * high + NEARER)
         self.elements.append({"key": key, "part": part, "placements": [row], **({"until": until} if until else {}), "src": src or self.src, "mark": mark or self.mark, **({"why": why} if why else {})})
         return self
 
@@ -176,7 +179,8 @@ def kennedy():
 
     for key, name, at, day, why in (("a", "39A", pad_a, "1965-10-01", "the day is ours"), ("b", "39B", pad_b, "1967-04-01", None)):
         pad = Thing(f"ksc-pad-{key}", f"Launch Pad {name}", at, day, f"Pad {name}: a mound over a flame trench, and on it the mount and tower of whichever rocket flew from here at the time.", "nasa-39a" if key == "a" else "nsf-39b", why=why)
-        pad.reach = 230.0
+        # The crawler's ramp runs 348 m south, so one lands to the south-west of it.
+        pad.reach, pad.open = 166 * SEEN + NEARER, 225
         shape = "after the pad's published shape; the sizes of its smaller parts are ours"
         saturn = {p["key"]: p for p in PAD["kennedy"]["apollo"]}
         lasting = [p for k, p in saturn.items() if k in ("slab", "mound", "ramp", "water") or k.startswith(("light-", "lamp-"))]
@@ -247,7 +251,9 @@ def pad_model(kind, recipe=None):
             t.why = m.get("why", t.why)
             t.name = f"Launch pad for a rocket of up to {m['length_m']} m" + (", closed" if kind == "closed" else "")
             t.recipe([p for p in m["parts"] if kind != "closed" or p["key"] in ("slab", "mound")])
-            t.reach = m["radius_m"] + (0 if kind == "closed" else m["length_m"])
+            # Its tower may stand taller than its rocket, on a mound or a table of its own.
+            high = max([m["length_m"], *(p["length_m"] + 15 for p in m["parts"] if p["part"] in ("launch-tower", "launch-clad"))])
+            t.reach = max(m["radius_m"] + 30, 0 if kind == "closed" else SEEN * high) + NEARER
         MODELS[key] = t
     return MODELS[key]
 
@@ -342,7 +348,7 @@ def build():
         if not t.model:
             files[f"builds/{t.id}.json"] = dump(t.assembly())
         files[f"logs/{t.id}.json"] = dump(t.log())
-        index.append({"construct": t.id, "path": f"{t.id}.json", "name": t.name, "gcat": t.id, "from_s": noon(t.day), "to_s": noon(t.until) if t.until else None, "site": t.site, "beside_m": max(220, math.ceil(t.reach / 10) * 10)})
+        index.append({"construct": t.id, "path": f"{t.id}.json", "name": t.name, "gcat": t.id, "from_s": noon(t.day), "to_s": noon(t.until) if t.until else None, "site": t.site, "beside_m": max(220, math.ceil(t.reach / 10) * 10), **({"beside_deg": t.open} if t.open is not None else {})})
     for m in MODELS.values():
         files[f"builds/{m.id}.json"] = dump(m.assembly())
     files["logs/index.json"] = dump({"about": "One row per building, each from the day it was finished.", "logs": index})

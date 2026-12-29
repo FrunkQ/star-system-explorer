@@ -6482,6 +6482,2459 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.surface.roundness",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "water_share",
+     "letter": "w"
+    },
+    {
+     "port": "ice_density",
+     "letter": "ri"
+    },
+    {
+     "port": "rock_density",
+     "letter": "rr"
+    },
+    {
+     "port": "ice_strength",
+     "letter": "si"
+    },
+    {
+     "port": "rock_strength",
+     "letter": "sr"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "roundness",
+     "letter": "q"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "params": [
+    {
+     "param": "one",
+     "letter": "s1",
+     "default": 1,
+     "range": [
+      1,
+      1
+     ],
+     "description": "one pascal, to take logarithms against"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "the radius"
+    },
+    {
+     "port": "mass",
+     "says": "the mass"
+    }
+   ],
+   "references": [
+    "Lineweaver, C. H. and Norman, M. 2010, Proceedings of the 9th Australian Space Science Conference, 67: the potato radius, a lower minimum size for dwarf planets. https://arxiv.org/abs/1004.1091"
+   ],
+   "shown": "x = R √(2πGρ²/3σ)",
+   "equation": {
+    "name": "Whether a world is big enough to pull itself round",
+    "formula": "rho = M / (4 / 3 * pi * R * R * R)\na = w / ri\nb = (1 - w) / rr\nf = if a + b > 0 then a / (a + b) else 0\ns = s1 * exp(f * ln(si / s1) + (1 - f) * ln(sr / s1))\nq = R / sqrt(3 * s / (2 * pi * G * rho * rho))",
+    "inputs": {
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "how far it is from the middle to the ground"
+     },
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "how heavy the world is"
+     },
+     "w": {
+      "kind": "body.water_share",
+      "unit": "1",
+      "name": "how much of its mass is water or ice, 0 to 1"
+     },
+     "ri": {
+      "kind": "material.ice_density",
+      "unit": "kg m-3",
+      "name": "how dense its ice is"
+     },
+     "rr": {
+      "kind": "material.rock_density",
+      "unit": "kg m-3",
+      "name": "how dense its rock is"
+     },
+     "si": {
+      "kind": "material.yield_strength",
+      "unit": "Pa",
+      "name": "how hard a push makes the ice give way"
+     },
+     "sr": {
+      "kind": "material.yield_strength",
+      "unit": "Pa",
+      "name": "how hard a push makes the rock give way"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "s1": {
+      "kind": "material.yield_strength",
+      "unit": "Pa",
+      "name": "one pascal, to take logarithms against"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "body.roundness",
+      "unit": "1",
+      "name": "1 or more and it pulls itself round; less and it stays lumpy"
+     }
+    },
+    "source": {
+     "text": "Lineweaver, C. H. and Norman, M. 2010, Proceedings of the 9th Australian Space Science Conference, 67: the potato radius, a lower minimum size for dwarf planets",
+     "url": "https://arxiv.org/abs/1004.1091",
+     "where": "a body rounds once its own weight beats the strength of what it is made of; ice and rock are mixed by volume in the logarithm of strength"
+    },
+    "explain": {
+     "curious": "Small moons look like potatoes and big ones like balls. The change comes at about two hundred kilometres across the middle for ice, more for rock.",
+     "science": "The pressure at the middle, 2πGρ²R²/3, against the yield strength."
+    },
+    "examples": [
+     {
+      "R": 250000.0,
+      "M": 1e+20,
+      "w": 0.3,
+      "ri": 917.0,
+      "rr": 3500.0,
+      "si": 5600000.0,
+      "sr": 154000000.0,
+      "q": 1.01772638619629
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.haze_yield",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "methane",
+     "letter": "c"
+    },
+    {
+     "port": "oxidant",
+     "letter": "o"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "yield",
+     "letter": "y"
+    }
+   ],
+   "params": [
+    {
+     "param": "half_ratio",
+     "letter": "h",
+     "default": 0.1,
+     "range": [
+      0.001,
+      10
+     ],
+     "description": "methane over oxidants at which half the haze forms"
+    },
+    {
+     "param": "sharpness",
+     "letter": "n",
+     "default": 4,
+     "range": [
+      1,
+      20
+     ],
+     "description": "how sharply haze sets in; a stand-in"
+    }
+   ],
+   "references": [
+    "Trainer, M. G. et al. 2006, Proceedings of the National Academy of Sciences 103, 18035: organic haze on Titan and the early Earth. doi:10.1073/pnas.0608561103"
+   ],
+   "shown": "y = rⁿ/(rⁿ + h^n), r = CH₄/(CO₂ + O₂)",
+   "equation": {
+    "name": "How readily an air turns methane into haze",
+    "formula": "x = if o <= 0 or c <= 0 then 0 else (c / (h * o)) ^ n\ny = if o <= 0 then 1 else if c <= 0 then 0 else x / (1 + x)",
+    "inputs": {
+     "c": {
+      "kind": "stain.gas_share",
+      "unit": "1",
+      "name": "how much of the air is methane"
+     },
+     "o": {
+      "kind": "stain.gas_share",
+      "unit": "1",
+      "name": "how much of the air is carbon dioxide and oxygen"
+     },
+     "h": {
+      "kind": "model.half_ratio",
+      "unit": "1",
+      "name": "methane over oxidants at which half the haze forms"
+     },
+     "n": {
+      "kind": "model.sharpness",
+      "unit": "1",
+      "name": "how sharply haze sets in"
+     }
+    },
+    "outputs": {
+     "y": {
+      "kind": "stain.haze_yield",
+      "unit": "1",
+      "name": "how readily haze forms, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Trainer, M. G. et al. 2006, Proceedings of the National Academy of Sciences 103, 18035: organic haze on Titan and the early Earth",
+     "doi": "10.1073/pnas.0608561103",
+     "where": "haze appears from CH4/CO2 of about 0.1 upward in the laboratory"
+    },
+    "explain": {
+     "curious": "Titan is wrapped in orange smog made from methane and sunlight. Put oxygen in that air and the smog would never form.",
+     "science": "A Hill curve in the ratio of methane to oxidants."
+    },
+    "examples": [
+     {
+      "c": 0.001,
+      "o": 0.01,
+      "y": 0.5
+     },
+     {
+      "c": 0.02,
+      "o": 0.0,
+      "y": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.rust_coat",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "pressure",
+     "letter": "P"
+    },
+    {
+     "port": "oxidants",
+     "letter": "o"
+    },
+    {
+     "port": "reducers",
+     "letter": "r"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    },
+    {
+     "port": "wet_time",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "oxidising",
+     "letter": "n"
+    },
+    {
+     "port": "coat",
+     "letter": "c"
+    },
+    {
+     "port": "wet_coat",
+     "letter": "v"
+    }
+   ],
+   "params": [
+    {
+     "param": "cancel",
+     "letter": "k",
+     "default": 4,
+     "range": [
+      0,
+      20
+     ],
+     "description": "how much rusting gas each part of methane or hydrogen uses up"
+    },
+    {
+     "param": "air_dose",
+     "letter": "A",
+     "default": 0.001,
+     "range": [
+      1e-06,
+      1
+     ],
+     "description": "bar that rusts the ground in a billion years; set by Mars"
+    },
+    {
+     "param": "water_dose",
+     "letter": "B",
+     "default": 0.1,
+     "range": [
+      0.001,
+      10
+     ],
+     "description": "billions of years of standing water that rust it; a stand-in"
+    }
+   ],
+   "references": [
+    "Bibring, J.-P. et al. 2006, Science 312, 400: global mineralogical and aqueous Mars history. doi:10.1126/science.1122659"
+   ],
+   "shown": "c = 1 − e^(−(p/A)t − w/B)",
+   "equation": {
+    "name": "How much of the ground has rusted",
+    "formula": "a = P * o\nb = P * r\nn = max(a - k * b, 0)\nd = n / A * t + w / B\nc = 1 - exp(-d)\nv = 1 - exp(-w / B)",
+    "inputs": {
+     "P": {
+      "kind": "air.pressure_bar",
+      "unit": "1",
+      "name": "how hard the air presses, in bar"
+     },
+     "o": {
+      "kind": "stain.gas_share",
+      "unit": "1",
+      "name": "how much of the air is oxygen, carbon dioxide and water vapour"
+     },
+     "r": {
+      "kind": "stain.gas_share",
+      "unit": "1",
+      "name": "how much of the air is methane and hydrogen"
+     },
+     "t": {
+      "kind": "stain.age_gyr",
+      "unit": "1",
+      "name": "how old the surface is, in billions of years"
+     },
+     "w": {
+      "kind": "stain.age_gyr",
+      "unit": "1",
+      "name": "how long water has stood on it, in billions of years"
+     },
+     "k": {
+      "kind": "model.cancel",
+      "unit": "1",
+      "name": "how much rusting gas each part of methane or hydrogen uses up"
+     },
+     "A": {
+      "kind": "model.air_dose",
+      "unit": "1",
+      "name": "bar that rusts the ground in a billion years"
+     },
+     "B": {
+      "kind": "model.water_dose",
+      "unit": "1",
+      "name": "billions of years of standing water that rust it"
+     }
+    },
+    "outputs": {
+     "n": {
+      "kind": "stain.gas_bar",
+      "unit": "1",
+      "name": "the rusting gas left over, in bar"
+     },
+     "c": {
+      "kind": "stain.coat",
+      "unit": "1",
+      "name": "how much is rusted, 0 to 1"
+     },
+     "v": {
+      "kind": "stain.coat",
+      "unit": "1",
+      "name": "how much water alone has rusted, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Bibring, J.-P. et al. 2006, Science 312, 400: global mineralogical and aqueous Mars history",
+     "doi": "10.1126/science.1122659",
+     "where": "Mars's dust is coated in fine rust; the two doses are set so that Mars comes out right"
+    },
+    "explain": {
+     "curious": "Mars is red because it has rusted. Four billion years of thin air were enough to stain every grain of its dust.",
+     "science": "A dose of oxidising air and standing water, with an even chance of each patch being reached."
+    },
+    "examples": [
+     {
+      "P": 0.006,
+      "o": 0.95,
+      "r": 0.0,
+      "t": 4.5,
+      "w": 0.0,
+      "n": 0.0057,
+      "c": 0.9999999999927499,
+      "v": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.tholin_coat",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "haze_yield",
+     "letter": "y"
+    },
+    {
+     "port": "methane",
+     "letter": "m"
+    },
+    {
+     "port": "starlight",
+     "letter": "F"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "coat",
+     "letter": "c"
+    }
+   ],
+   "params": [
+    {
+     "param": "dose",
+     "letter": "D",
+     "default": 3e-08,
+     "range": [
+      1e-12,
+      1
+     ],
+     "description": "bar times W/m² that stains the ground in a billion years; set by Pluto and Triton"
+    }
+   ],
+   "references": [
+    "Grundy, W. M. et al. 2016, Science 351, aad9189: surface compositions across Pluto and Charon. doi:10.1126/science.aad9189"
+   ],
+   "shown": "c = 1 − e^(−y p F t/D)",
+   "equation": {
+    "name": "How much of the ground tholin has stained",
+    "formula": "d = y * m * F * t / D\nc = 1 - exp(-d)",
+    "inputs": {
+     "y": {
+      "kind": "stain.haze_yield",
+      "unit": "1",
+      "name": "how readily haze forms, 0 to 1"
+     },
+     "m": {
+      "kind": "stain.gas_bar",
+      "unit": "1",
+      "name": "how much methane presses on the ground, in bar"
+     },
+     "F": {
+      "kind": "stain.starlight",
+      "unit": "W m-2",
+      "name": "how much starlight falls on the world"
+     },
+     "t": {
+      "kind": "stain.age_gyr",
+      "unit": "1",
+      "name": "how old the surface is, in billions of years"
+     },
+     "D": {
+      "kind": "model.tholin_dose",
+      "unit": "W m-2",
+      "name": "bar times W/m² that stains the ground in a billion years"
+     }
+    },
+    "outputs": {
+     "c": {
+      "kind": "stain.coat",
+      "unit": "1",
+      "name": "how much is stained, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Grundy, W. M. et al. 2016, Science 351, aad9189: surface compositions across Pluto and Charon",
+     "doi": "10.1126/science.aad9189",
+     "where": "Pluto's red-brown ground; the dose is set so that Pluto is well stained and Triton a little"
+    },
+    "explain": {
+     "curious": "Pluto has a dark red belt, stained by gunk that sunlight cooks out of methane.",
+     "science": "Dose is methane times light times age, with an even chance of each patch being reached."
+    },
+    "examples": [
+     {
+      "y": 1.0,
+      "m": 5e-08,
+      "F": 0.9,
+      "t": 4.5,
+      "c": 0.9988291203792088
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.sulphur_coat",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "coat",
+     "letter": "c"
+    }
+   ],
+   "params": [
+    {
+     "param": "half",
+     "letter": "h",
+     "default": 0.5,
+     "range": [
+      0.001,
+      100
+     ],
+     "description": "heat flow at which half the volcanoes that could be are going, W/m²; a stand-in set by Io"
+    }
+   ],
+   "references": [
+    "Veeder, G. J. et al. 2012, Icarus 219, 701: Io, volcanic thermal sources and global heat flow. doi:10.1016/j.icarus.2012.04.004"
+   ],
+   "shown": "c = (q/(q + h))²",
+   "equation": {
+    "name": "How much of a volcanic world sulphur has painted",
+    "formula": "x = q / (q + h)\nc = if q <= 0 then 0 else x * x",
+    "inputs": {
+     "q": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up through the ground"
+     },
+     "h": {
+      "kind": "model.volcanic_heat_flow",
+      "unit": "W m-2",
+      "name": "heat flow at which half the volcanoes that could be are going, W/m²"
+     }
+    },
+    "outputs": {
+     "c": {
+      "kind": "stain.coat",
+      "unit": "1",
+      "name": "how much is painted, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Veeder, G. J. et al. 2012, Icarus 219, 701: Io, volcanic thermal sources and global heat flow",
+     "doi": "10.1016/j.icarus.2012.04.004",
+     "where": "Io's heat flow of 2 to 3 W/m² coats nearly all of it"
+    },
+    "explain": {
+     "curious": "Io looks like a mouldy pizza. Its volcanoes never stop, and they paint it yellow, orange and white with sulphur.",
+     "science": "A saturating curve in heat flow, squared."
+    },
+    "examples": [
+     {
+      "q": 2.4,
+      "c": 0.6848989298454221
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.outweighs",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "this",
+     "letter": "a"
+    },
+    {
+     "port": "other",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "sure",
+     "letter": "s"
+    }
+   ],
+   "params": [
+    {
+     "param": "least",
+     "letter": "m",
+     "default": 1,
+     "range": [
+      0,
+      1000000.0
+     ],
+     "description": "the least the other may count for"
+    }
+   ],
+   "references": [
+    "Rudolph, M. L. et al. 2022, Geophysical Research Letters 49: cooling crusts create concomitant cryovolcanic cracks. doi:10.1029/2021GL094421"
+   ],
+   "shown": "s = x⁴/(1 + x⁴), x = a/b",
+   "equation": {
+    "name": "How surely one thing outweighs another",
+    "formula": "x = a / max(b, m)\ny = x * x * x * x\ns = y / (1 + y)",
+    "inputs": {
+     "a": {
+      "kind": "surface.contest_side",
+      "unit": "1",
+      "name": "the one asked about"
+     },
+     "b": {
+      "kind": "surface.contest_side",
+      "unit": "1",
+      "name": "what it is weighed against, in the same units"
+     },
+     "m": {
+      "kind": "model.least",
+      "unit": "1",
+      "name": "the least the other may count for"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "surface.contest",
+      "unit": "1",
+      "name": "how surely it wins: half where they are equal"
+     }
+    },
+    "source": {
+     "text": "Rudolph, M. L. et al. 2022, Geophysical Research Letters 49: cooling crusts create concomitant cryovolcanic cracks",
+     "doi": "10.1029/2021GL094421",
+     "where": "cracks cross an ice shell thinner than about 15 km; the smooth fourth power is a stand-in for how sharp that edge is"
+    },
+    "explain": {
+     "curious": "Nature seldom flips like a switch. Ice a little too thick to crack still cracks sometimes, so the answer slides from no to yes.",
+     "science": "A steep, smooth step in the ratio of the two. Used for cracks against an ice shell and for an ocean against the ice above it."
+    },
+    "examples": [
+     {
+      "a": 15000.0,
+      "b": 20000.0,
+      "s": 0.2403560830860534
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.polar_heat",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    },
+    {
+     "port": "tidal_heat",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "polar_heat",
+     "letter": "p"
+    }
+   ],
+   "params": [
+    {
+     "param": "focus",
+     "letter": "k",
+     "default": 4,
+     "range": [
+      1,
+      50
+     ],
+     "description": "how many times more tidal heat the poles get; a stand-in from Enceladus"
+    }
+   ],
+   "references": [
+    "Čadek, O. et al. 2016, Geophysical Research Letters 43, 5653: Enceladus's internal ocean and ice shell constrained from Cassini gravity, shape, and libration data. doi:10.1002/2016GL068634"
+   ],
+   "shown": "q_pole = q − q_t + k q_t",
+   "equation": {
+    "name": "How much heat reaches the poles of an ice moon",
+    "formula": "p = q - t + k * t",
+    "inputs": {
+     "q": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up on average"
+     },
+     "t": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "how much of it the tides make"
+     },
+     "k": {
+      "kind": "model.focus",
+      "unit": "1",
+      "name": "how many times more tidal heat the poles get"
+     }
+    },
+    "outputs": {
+     "p": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up at the poles"
+     }
+    },
+    "source": {
+     "text": "Čadek, O. et al. 2016, Geophysical Research Letters 43, 5653: Enceladus's internal ocean and ice shell constrained from Cassini gravity, shape, and libration data",
+     "doi": "10.1002/2016GL068634",
+     "where": "Enceladus's ice is about a quarter as thick at the south pole as on average"
+    },
+    "explain": {
+     "curious": "Enceladus sprays its sea into space from four cracks at its south pole, where its ice is thinnest.",
+     "science": "Only the heat of the tides gathers at the poles; the rest rises evenly."
+    },
+    "examples": [
+     {
+      "q": 0.04,
+      "t": 0.035,
+      "p": 0.14500000000000002
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.vent_gas_speed",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "gas_speed",
+     "letter": "v"
+    },
+    {
+     "port": "grain_speed",
+     "letter": "u"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "params": [
+    {
+     "param": "heat_ratio",
+     "letter": "g",
+     "default": 1.3333333333333333,
+     "range": [
+      1.01,
+      1.6666666666666667
+     ],
+     "description": "heat capacity of the vapour at steady pressure over steady volume"
+    },
+    {
+     "param": "grain_share",
+     "letter": "k",
+     "default": 0.12,
+     "range": [
+      0.001,
+      1
+     ],
+     "description": "grain speed over gas speed"
+    }
+   ],
+   "positive": [
+    {
+     "port": "molar_mass",
+     "says": "the molar mass"
+    }
+   ],
+   "references": [
+    "Schmidt, J. et al. 2008, Nature 451, 685: slow dust in Enceladus' plume from condensation and wall collisions in tiger stripe fractures. doi:10.1038/nature06491"
+   ],
+   "shown": "v = √(2γ/(γ−1) · RT/M)",
+   "equation": {
+    "name": "How fast vapour and ice grains shoot out of a crack",
+    "formula": "v = sqrt(2 * g / (g - 1) * R * T / M)\nu = k * v",
+    "inputs": {
+     "T": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "how warm the water below is"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "how heavy a mole of the vapour is"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "gas constant"
+     },
+     "g": {
+      "kind": "model.heat_ratio",
+      "unit": "1",
+      "name": "heat capacity of the vapour at steady pressure over steady volume"
+     },
+     "k": {
+      "kind": "model.grain_share",
+      "unit": "1",
+      "name": "grain speed over gas speed"
+     }
+    },
+    "outputs": {
+     "v": {
+      "kind": "plume.gas_speed",
+      "unit": "m s-1",
+      "name": "how fast the vapour leaves"
+     },
+     "u": {
+      "kind": "plume.grain_speed",
+      "unit": "m s-1",
+      "name": "how fast the ice grains leave"
+     }
+    },
+    "source": {
+     "text": "Schmidt, J. et al. 2008, Nature 451, 685: slow dust in Enceladus' plume from condensation and wall collisions in tiger stripe fractures",
+     "doi": "10.1038/nature06491",
+     "where": "gas expanding freely into empty space; grains formed in the cracks lag behind it"
+    },
+    "explain": {
+     "curious": "Water touching empty space boils and freezes at the same time. The vapour leaves Enceladus faster than a rifle bullet.",
+     "science": "All the vapour's heat turned into motion, γ/(γ−1) kT each; grains get a share."
+    },
+    "examples": [
+     {
+      "T": 280.0,
+      "M": 0.02,
+      "v": 964.9973125523009,
+      "u": 115.7996775062761
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.vapour_rate",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    },
+    {
+     "port": "strength",
+     "letter": "s"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "vapour",
+     "letter": "m"
+    }
+   ],
+   "params": [
+    {
+     "param": "vent_share",
+     "letter": "k",
+     "default": 0.05,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the share of the world's heat spent at the vents; set by Enceladus"
+    }
+   ],
+   "positive": [
+    {
+     "port": "latent_heat",
+     "says": "the latent heat"
+    }
+   ],
+   "references": [
+    "Hansen, C. J. et al. 2006, Science 311, 1422: Enceladus' water vapor plume. doi:10.1126/science.1121254"
+   ],
+   "shown": "ṁ = k s 4πR²q / L",
+   "equation": {
+    "name": "How much vapour an ice moon's vents pour out",
+    "formula": "P = 4 * pi * R * R * q\nm = k * s * P / L",
+    "inputs": {
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "how far it is from the middle to the ground"
+     },
+     "q": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up through the ground"
+     },
+     "s": {
+      "kind": "surface.plume_strength",
+      "unit": "1",
+      "name": "how strongly it erupts, 0 to 1"
+     },
+     "L": {
+      "kind": "surface.latent_heat",
+      "unit": "J kg-1",
+      "name": "the heat it takes to boil off a kilogram"
+     },
+     "k": {
+      "kind": "model.vent_share",
+      "unit": "1",
+      "name": "the share of the world's heat spent at the vents"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "plume.vapour_rate",
+      "unit": "kg s-1",
+      "name": "how much vapour leaves each second"
+     }
+    },
+    "source": {
+     "text": "Hansen, C. J. et al. 2006, Science 311, 1422: Enceladus' water vapor plume",
+     "doi": "10.1126/science.1121254",
+     "where": "about 200 kg a second from Enceladus; the share is set by it"
+    },
+    "explain": {
+     "curious": "Enceladus loses a bathtub of water every second. It falls on other moons as snow and makes Saturn's faint E ring.",
+     "science": "A share of all the heat the moon loses goes into boiling water at its cracks."
+    },
+    "examples": [
+     {
+      "R": 250000.0,
+      "q": 0.025,
+      "s": 0.9,
+      "L": 2500000.0,
+      "m": 353.4291735288517
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.season_depth",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "inertia",
+     "letter": "I"
+    },
+    {
+     "port": "heat_per_volume",
+     "letter": "C"
+    },
+    {
+     "port": "year",
+     "letter": "P"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "depth",
+     "letter": "d"
+    }
+   ],
+   "positive": [
+    {
+     "port": "heat_per_volume",
+     "says": "the ground's heat capacity"
+    }
+   ],
+   "references": [
+    "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi:10.1017/CBO9780511843877"
+   ],
+   "shown": "d = √(κP/π), κ = (I/C)²",
+   "equation": {
+    "name": "How deep a year's warmth sinks into the ground",
+    "formula": "k = I * I / (C * C)\nd = sqrt(k * max(P, 0) / pi)",
+    "inputs": {
+     "I": {
+      "kind": "surface.inertia_number",
+      "unit": "1",
+      "name": "how slowly the ground warms and cools, in J per m² per K per root second"
+     },
+     "C": {
+      "kind": "surface.heat_number",
+      "unit": "1",
+      "name": "how much heat a cubic metre holds for each degree, in J/m³/K"
+     },
+     "P": {
+      "kind": "surface.year_seconds",
+      "unit": "1",
+      "name": "how long the year is, in seconds"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "surface.wave_depth",
+      "unit": "1",
+      "name": "how deep the season reaches, in metres"
+     }
+    },
+    "source": {
+     "text": "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press",
+     "doi": "10.1017/CBO9780511843877",
+     "where": "chapter 4: the periodic heating of a half-space, skin depth √(κP/π)"
+    },
+    "explain": {
+     "curious": "A few metres down, a cellar feels neither summer nor winter. The warmth of one season has not got there before the next arrives.",
+     "science": "The skin depth of a heat wave as long as the year."
+    },
+    "examples": [
+     {
+      "I": 1000.0,
+      "C": 1500000.0,
+      "P": 30000000.0,
+      "d": 2.0601290774570113
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.airless_day_swing",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "inertia",
+     "letter": "I"
+    },
+    {
+     "port": "day_frequency",
+     "letter": "om"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "absorbed",
+     "letter": "A"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "swing",
+     "letter": "d"
+    }
+   ],
+   "constants": {
+    "sigma": "constants/sigma_SB"
+   },
+   "params": [
+    {
+     "param": "one",
+     "letter": "u",
+     "default": 1,
+     "range": [
+      1,
+      1
+     ],
+     "description": "one watt a square metre for each degree, the unit of what the ground stores"
+    }
+   ],
+   "positive": [
+    {
+     "port": "temperature",
+     "says": "the temperature"
+    }
+   ],
+   "references": [
+    "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi:10.1017/CBO9780511843877"
+   ],
+   "shown": "ΔT = (π/2)F / √((I√(ω/2) + 4σT³)² + I²ω/2)",
+   "equation": {
+    "name": "How much airless ground warms by day",
+    "formula": "a = I * sqrt(om) / sqrt(2) * u\nr = 4 * sigma * T * T * T\nz = sqrt((a + r) * (a + r) + a * a)\nn = (pi * A / sigma) ^ (1 / 4)\ns = pi / 2 * A / z\nd = if n > T then min(s, n - T) else s",
+    "inputs": {
+     "I": {
+      "kind": "surface.thermal_inertia",
+      "unit": "1",
+      "name": "how slowly the ground warms and cools, in J per m² per K per root second"
+     },
+     "om": {
+      "kind": "surface.day_frequency_number",
+      "unit": "1",
+      "name": "how fast the sun goes round the sky, in radians a second"
+     },
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "how warm the ground is on average"
+     },
+     "A": {
+      "kind": "surface.absorbed_sunlight",
+      "unit": "W m-2",
+      "name": "the sunlight it takes in, averaged over the day"
+     },
+     "sigma": {
+      "kind": "constant.sigma_SB",
+      "unit": "W m-2 K-4",
+      "name": "Stefan-Boltzmann constant"
+     },
+     "u": {
+      "kind": "surface.radiative_slope",
+      "unit": "W m-2 K-1",
+      "name": "one watt a square metre for each degree, the unit of what the ground stores"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "surface.temperature_swing",
+      "unit": "K",
+      "name": "how much warmer than average it gets by day"
+     }
+    },
+    "source": {
+     "text": "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press",
+     "doi": "10.1017/CBO9780511843877",
+     "where": "chapter 4's periodic heating, with the ground's own glow added; noon is held below the ground in balance with the noon sun"
+    },
+    "explain": {
+     "curious": "On the Moon the ground goes from boiling hot to colder than any freezer in a single day. There is no air to carry the warmth away or bring it back.",
+     "science": "The day's heating against what the ground stores and what it radiates."
+    },
+    "examples": [
+     {
+      "I": 50.0,
+      "om": 2.46e-06,
+      "T": 250.0,
+      "A": 290.0,
+      "d": 106.02790069914744
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.air_column",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "surface_temperature",
+     "letter": "T0"
+    },
+    {
+     "port": "surface_pressure",
+     "letter": "p0"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    },
+    {
+     "port": "lapse",
+     "letter": "L"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "tropopause",
+     "letter": "ptop"
+    },
+    {
+     "port": "height",
+     "letter": "z"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "pressure",
+     "letter": "p"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "positive": [
+    {
+     "port": "surface_temperature",
+     "says": "the temperature at the ground"
+    },
+    {
+     "port": "molar_mass",
+     "says": "the molar mass"
+    },
+    {
+     "port": "gravity",
+     "says": "the gravity"
+    }
+   ],
+   "references": [
+    "Robinson, T. D. and Catling, D. C. 2014, Nature Geoscience 7, 12: common 0.1 bar tropopause in thick atmospheres set by pressure-dependent infrared transparency. doi:10.1038/ngeo2020"
+   ],
+   "shown": "p = p₀(T/T₀)^(g/RL), then e^(−z/H) above the tropopause",
+   "equation": {
+    "name": "How cold and thin the air is at a height",
+    "formula": "h0 = R / M * T0 / g\ne = if L <= 0 then 0 else g / (R / M * L)\npt = min(ptop, p0)\ntt = if L <= 0 then T0 else T0 * (pt / p0) ^ (1 / e)\nzt = if L <= 0 then 0 * h0 else (T0 - tt) / L\nT = if L <= 0 then T0 else if z <= zt then T0 - L * z else tt\np = if L <= 0 then p0 * exp(-z / h0) else if z <= zt then p0 * (T / T0) ^ e else pt * exp(-(z - zt) / (R / M * tt / g))",
+    "inputs": {
+     "T0": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "how warm the air is at the ground"
+     },
+     "p0": {
+      "kind": "air.pressure_bar",
+      "unit": "1",
+      "name": "how hard the air presses at the ground, in bar"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "how heavy a mole of the air is"
+     },
+     "L": {
+      "kind": "air.lapse_rate_m",
+      "unit": "K m-1",
+      "name": "how fast it cools with each metre up"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the pull at the ground"
+     },
+     "ptop": {
+      "kind": "air.pressure_bar",
+      "unit": "1",
+      "name": "the pressure where the cooling stops, in bar"
+     },
+     "z": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "how high up"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "gas constant"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "how warm the air is up there"
+     },
+     "p": {
+      "kind": "air.pressure_bar",
+      "unit": "1",
+      "name": "how hard it presses up there, in bar"
+     }
+    },
+    "source": {
+     "text": "Robinson, T. D. and Catling, D. C. 2014, Nature Geoscience 7, 12: common 0.1 bar tropopause in thick atmospheres set by pressure-dependent infrared transparency",
+     "doi": "10.1038/ngeo2020",
+     "where": "air cools as it rises until about 0.1 bar, then stays level"
+    },
+    "explain": {
+     "curious": "Airliners fly where it is minus fifty outside. Climb higher still and it stops getting colder.",
+     "science": "An adiabat up to the tropopause and air of one temperature above it."
+    },
+    "examples": [
+     {
+      "T0": 288.0,
+      "p0": 1.0,
+      "M": 0.029,
+      "L": 0.0065,
+      "g": 9.8,
+      "ptop": 0.1,
+      "z": 5000.0,
+      "T": 255.5,
+      "p": 0.5327708410785426
+     },
+     {
+      "T0": 288.0,
+      "p0": 1.0,
+      "M": 0.029,
+      "L": 0.0065,
+      "g": 9.8,
+      "ptop": 0.1,
+      "z": 30000.0,
+      "T": 185.87911891710374,
+      "p": 0.007224957736634076
+     },
+     {
+      "T0": 90.0,
+      "p0": 0.001,
+      "M": 0.028,
+      "L": 0.0,
+      "g": 1.0,
+      "ptop": 0.1,
+      "z": 5000.0,
+      "T": 90.0,
+      "p": 0.000829368816061399
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.air_memory",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "crossed",
+     "letter": "x"
+    },
+    {
+     "port": "reach",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "kept",
+     "letter": "a"
+    }
+   ],
+   "references": [
+    "McKinnon, K. A., Stine, A. R. and Huybers, P. 2013, Journal of Climate 26, 7852: the spatial structure of the annual cycle in surface temperature. doi:10.1175/JCLI-D-13-00021.1"
+   ],
+   "shown": "a = e^(−x/L)",
+   "equation": {
+    "name": "How much air remembers of where it came from",
+    "formula": "a = if L > 0 then exp(-x / L) else 0",
+    "inputs": {
+     "x": {
+      "kind": "surface.cell_width",
+      "unit": "m",
+      "name": "how far the air has gone over this ground"
+     },
+     "L": {
+      "kind": "surface.air_reach",
+      "unit": "m",
+      "name": "how far it goes before it takes on the ground beneath"
+     }
+    },
+    "outputs": {
+     "a": {
+      "kind": "surface.kept_share",
+      "unit": "1",
+      "name": "how much of its old nature it keeps, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "McKinnon, K. A., Stine, A. R. and Huybers, P. 2013, Journal of Climate 26, 7852: the spatial structure of the annual cycle in surface temperature",
+     "doi": "10.1175/JCLI-D-13-00021.1",
+     "where": "air takes on the nature of the land or sea it crosses"
+    },
+    "explain": {
+     "curious": "A sea breeze keeps a coast mild, but a thousand kilometres inland the sea is forgotten. That is why Siberia freezes and Ireland does not.",
+     "science": "The memory fades exponentially with the distance crossed."
+    },
+    "examples": [
+     {
+      "x": 100000.0,
+      "L": 500000.0,
+      "a": 0.8187307530779818
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.sea_cover",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "oceans",
+     "letter": "o"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "cover",
+     "letter": "f"
+    }
+   ],
+   "params": [
+    {
+     "param": "earth_cover",
+     "letter": "e",
+     "default": 0.71,
+     "range": [
+      0.1,
+      1
+     ],
+     "description": "the share one ocean covers on Earth"
+    }
+   ],
+   "references": [
+    "Charette, M. A. and Smith, W. H. F. 2010, Oceanography 23, 112: the volume of Earth's ocean. doi:10.5670/oceanog.2010.51"
+   ],
+   "shown": "f = 0.71 V^¼",
+   "equation": {
+    "name": "How much of a world its seas cover",
+    "formula": "f = min(e * max(o, 0) ^ (1 / 4), 1)",
+    "inputs": {
+     "o": {
+      "kind": "surface.ocean_volume",
+      "unit": "1",
+      "name": "how much sea it has, in Earth's oceans"
+     },
+     "e": {
+      "kind": "model.earth_cover",
+      "unit": "1",
+      "name": "the share one ocean covers on Earth"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "surface.sea_cover",
+      "unit": "1",
+      "name": "how much of the world is under water, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Charette, M. A. and Smith, W. H. F. 2010, Oceanography 23, 112: the volume of Earth's ocean",
+     "doi": "10.5670/oceanog.2010.51",
+     "where": "one ocean covers about 71 % of Earth; the quarter power is a stand-in, used before the ground's own shape is known"
+    },
+    "explain": {
+     "curious": "Twice the water would not cover twice the world. Sea basins are deep bowls, and much of the extra goes into making them deeper.",
+     "science": "Extra water deepens the seas more than it widens them."
+    },
+    "examples": [
+     {
+      "o": 1.0,
+      "f": 0.71
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.settling_fit",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "slope",
+     "letter": "s"
+    },
+    {
+     "port": "height",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mild",
+     "letter": "c"
+    },
+    {
+     "port": "flat",
+     "letter": "f"
+    },
+    {
+     "port": "low",
+     "letter": "l"
+    }
+   ],
+   "params": [
+    {
+     "param": "best_temperature",
+     "letter": "T0",
+     "default": 288,
+     "range": [
+      20,
+      1000
+     ],
+     "description": "the temperature that suits best, K; people's choice"
+    },
+    {
+     "param": "tolerance",
+     "letter": "dT",
+     "default": 15,
+     "range": [
+      1,
+      200
+     ],
+     "description": "how far from that still suits, K"
+    },
+    {
+     "param": "steepest",
+     "letter": "s0",
+     "default": 10,
+     "range": [
+      1,
+      60
+     ],
+     "description": "slope too steep to build on, degrees"
+    },
+    {
+     "param": "highest",
+     "letter": "h0",
+     "default": 3000,
+     "range": [
+      100,
+      50000
+     ],
+     "description": "height too high to suit, m"
+    }
+   ],
+   "references": [
+    "Small, C. and Cohen, J. E. 2004, Current Anthropology 45, 269: continental physiography, climate, and the global distribution of human population. https://www.ldeo.columbia.edu/~small/PDF/ISDE_SmallCohen.pdf"
+   ],
+   "shown": "c = e^(−((T−288)/15)²)",
+   "equation": {
+    "name": "How well a place suits building",
+    "formula": "w = (T - T0) / dT\nc = exp(-(w * w))\nf = clamp(1 - s / s0, 0, 1)\nl = clamp(1 - max(h, 0) / h0, 0, 1)",
+    "inputs": {
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "how warm it is there"
+     },
+     "s": {
+      "kind": "surface.slope_degrees",
+      "unit": "1",
+      "name": "how steep the ground is, in degrees"
+     },
+     "h": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "how high it stands"
+     },
+     "T0": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "the temperature that suits best, K"
+     },
+     "dT": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "how far from that still suits, K"
+     },
+     "s0": {
+      "kind": "surface.slope_degrees",
+      "unit": "1",
+      "name": "slope too steep to build on, degrees"
+     },
+     "h0": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "height too high to suit, m"
+     }
+    },
+    "outputs": {
+     "c": {
+      "kind": "surface.fit",
+      "unit": "1",
+      "name": "how mild it is, 0 to 1"
+     },
+     "f": {
+      "kind": "surface.fit",
+      "unit": "1",
+      "name": "how flat it is, 0 to 1"
+     },
+     "l": {
+      "kind": "surface.fit",
+      "unit": "1",
+      "name": "how low it lies, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Small, C. and Cohen, J. E. 2004, Current Anthropology 45, 269: continental physiography, climate, and the global distribution of human population",
+     "url": "https://www.ldeo.columbia.edu/~small/PDF/ISDE_SmallCohen.pdf",
+     "where": "people crowd onto low, mild ground; the numbers here are a stand-in for people and can be changed for others"
+    },
+    "explain": {
+     "curious": "Most people on Earth live low down and near water. Few cities sit above three kilometres.",
+     "science": "A bell in temperature and straight lines in slope and height."
+    },
+    "examples": [
+     {
+      "T": 295.0,
+      "s": 2.0,
+      "h": 200.0,
+      "c": 0.8043041560655723,
+      "f": 0.8,
+      "l": 0.9333333333333333
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.bankfull_channel",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "flow",
+     "letter": "Q"
+    },
+    {
+     "port": "grain",
+     "letter": "D"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "width_coefficient",
+     "letter": "a"
+    },
+    {
+     "port": "width_power",
+     "letter": "p"
+    },
+    {
+     "port": "depth_coefficient",
+     "letter": "c"
+    },
+    {
+     "port": "depth_power",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "width",
+     "letter": "w"
+    },
+    {
+     "port": "depth",
+     "letter": "h"
+    }
+   ],
+   "params": [
+    {
+     "param": "one_flow",
+     "letter": "o",
+     "default": 1,
+     "range": [
+      1,
+      1
+     ],
+     "description": "one cubic metre a second, to take a power against"
+    },
+    {
+     "param": "one_gravity",
+     "letter": "e",
+     "default": 1,
+     "range": [
+      1,
+      1
+     ],
+     "description": "one metre a second squared, to take a power against"
+    },
+    {
+     "param": "one_metre",
+     "letter": "m",
+     "default": 1,
+     "range": [
+      1,
+      1
+     ],
+     "description": "one metre, which gives the answer its unit"
+    }
+   ],
+   "positive": [
+    {
+     "port": "flow",
+     "says": "the flow"
+    },
+    {
+     "port": "grain",
+     "says": "the stones' size"
+    },
+    {
+     "port": "gravity",
+     "says": "the gravity"
+    }
+   ],
+   "references": [
+    "Parker, G., Wilcock, P. R., Paola, C., Dietrich, W. E. and Pitlick, J. 2007, Journal of Geophysical Research 112, F04005: physical basis for quasi-universal relations describing bankfull hydraulic geometry of single-thread gravel bed rivers. doi:10.1029/2006JF000549"
+   ],
+   "shown": "w = a Q^0.4 g^−0.2 Q̂^p, Q̂ = Q/(√(gD) D²)",
+   "equation": {
+    "name": "How wide and deep a river cuts its channel",
+    "formula": "x = Q / (sqrt(g * D) * D * D)\nb = (Q / o) ^ (2 / 5) * (g / e) ^ (-1 / 5)\nw = a * b * x ^ p * m\nh = c * b * x ^ r * m",
+    "inputs": {
+     "Q": {
+      "kind": "surface.river_flow",
+      "unit": "m3 s-1",
+      "name": "how much water it carries when it is brim full"
+     },
+     "D": {
+      "kind": "river.bed_grain",
+      "unit": "m",
+      "name": "how big the typical stone on its bed is"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "how hard the world pulls"
+     },
+     "a": {
+      "kind": "river.size_coefficient",
+      "unit": "1",
+      "name": "how wide rivers are"
+     },
+     "p": {
+      "kind": "river.size_power",
+      "unit": "1",
+      "name": "how much wider on finer stones"
+     },
+     "c": {
+      "kind": "river.size_coefficient",
+      "unit": "1",
+      "name": "how deep rivers are"
+     },
+     "r": {
+      "kind": "river.size_power",
+      "unit": "1",
+      "name": "how much deeper on finer stones"
+     },
+     "o": {
+      "kind": "surface.river_flow",
+      "unit": "m3 s-1",
+      "name": "one cubic metre a second, to take a power against"
+     },
+     "e": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "one metre a second squared, to take a power against"
+     },
+     "m": {
+      "kind": "model.one_metre",
+      "unit": "m",
+      "name": "one metre, which gives the answer its unit"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "river.channel_width",
+      "unit": "m",
+      "name": "how wide the full channel is"
+     },
+     "h": {
+      "kind": "river.channel_depth",
+      "unit": "m",
+      "name": "how deep the full channel is"
+     }
+    },
+    "source": {
+     "text": "Parker, G., Wilcock, P. R., Paola, C., Dietrich, W. E. and Pitlick, J. 2007, Journal of Geophysical Research 112, F04005: physical basis for quasi-universal relations describing bankfull hydraulic geometry of single-thread gravel bed rivers",
+     "doi": "10.1029/2006JF000549",
+     "where": "fitted to gravel rivers in Britain, Canada and America; gravity is in the relation, so it is carried to other worlds"
+    },
+    "explain": {
+     "curious": "Give a river ten times the water and it gets about three times wider, not ten. Rivers all over Earth follow the same rule.",
+     "science": "Width and depth made free of units by the flow and gravity, then a weak power of the flow counted in grains."
+    },
+    "examples": [
+     {
+      "Q": 100.0,
+      "D": 0.03,
+      "g": 9.8,
+      "a": 4.63,
+      "p": 0.0667,
+      "c": 0.382,
+      "r": -0.0004,
+      "w": 41.84257632805425,
+      "h": 1.5194748433891594
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.water_below_bankfull",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "channel_width",
+     "letter": "W"
+    },
+    {
+     "port": "channel_depth",
+     "letter": "H"
+    },
+    {
+     "port": "flow",
+     "letter": "q"
+    },
+    {
+     "port": "full_flow",
+     "letter": "Q"
+    },
+    {
+     "port": "width_power",
+     "letter": "a"
+    },
+    {
+     "port": "depth_power",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "width",
+     "letter": "w"
+    },
+    {
+     "port": "depth",
+     "letter": "h"
+    }
+   ],
+   "positive": [
+    {
+     "port": "full_flow",
+     "says": "the full flow"
+    }
+   ],
+   "references": [
+    "Leopold, L. B. and Maddock, T. 1953, USGS Professional Paper 252: the hydraulic geometry of stream channels and some physiographic implications. doi:10.3133/pp252"
+   ],
+   "shown": "w = W (q/Q)^a, h = H (q/Q)^b",
+   "equation": {
+    "name": "How wide and deep a river runs when it is not full",
+    "formula": "k = min(q / Q, 1)\nw = W * k ^ a\nh = H * k ^ b",
+    "inputs": {
+     "W": {
+      "kind": "river.channel_width",
+      "unit": "m",
+      "name": "how wide the full channel is"
+     },
+     "H": {
+      "kind": "river.channel_depth",
+      "unit": "m",
+      "name": "how deep the full channel is"
+     },
+     "q": {
+      "kind": "surface.river_flow",
+      "unit": "m3 s-1",
+      "name": "how much water it carries now"
+     },
+     "Q": {
+      "kind": "surface.river_flow",
+      "unit": "m3 s-1",
+      "name": "how much it carries when it is brim full"
+     },
+     "a": {
+      "kind": "river.size_power",
+      "unit": "1",
+      "name": "how fast it narrows as it falls"
+     },
+     "b": {
+      "kind": "river.size_power",
+      "unit": "1",
+      "name": "how fast it gets shallower as it falls"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "river.channel_width",
+      "unit": "m",
+      "name": "how wide the water is now"
+     },
+     "h": {
+      "kind": "river.channel_depth",
+      "unit": "m",
+      "name": "how deep the water is now"
+     }
+    },
+    "source": {
+     "text": "Leopold, L. B. and Maddock, T. 1953, USGS Professional Paper 252: the hydraulic geometry of stream channels and some physiographic implications",
+     "doi": "10.3133/pp252",
+     "where": "at one place width grows as about the 0.26 power of the flow and depth as the 0.40 power"
+    },
+    "explain": {
+     "curious": "When a river drops in a dry summer it gets shallower faster than it gets narrower.",
+     "science": "Power laws in the share of the full flow, measured at gauging stations in America."
+    },
+    "examples": [
+     {
+      "W": 40.0,
+      "H": 1.5,
+      "q": 25.0,
+      "Q": 100.0,
+      "a": 0.26,
+      "b": 0.4,
+      "w": 27.894873327008106,
+      "h": 0.8615237662477762
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.braid_slope",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "flow",
+     "letter": "Q"
+    },
+    {
+     "port": "coefficient",
+     "letter": "c"
+    },
+    {
+     "port": "power",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "slope",
+     "letter": "S"
+    }
+   ],
+   "params": [
+    {
+     "param": "least",
+     "letter": "m",
+     "default": 1e-06,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the smallest flow counted"
+    },
+    {
+     "param": "one",
+     "letter": "o",
+     "default": 1,
+     "range": [
+      1,
+      1
+     ],
+     "description": "one cubic metre a second, to take a power against"
+    }
+   ],
+   "references": [
+    "Leopold, L. B. and Wolman, M. G. 1957, USGS Professional Paper 282-B: river channel patterns, braided, meandering and straight. doi:10.3133/pp282B"
+   ],
+   "shown": "S = c Q^p",
+   "equation": {
+    "name": "How steep a river must be to split into many",
+    "formula": "S = c * (max(Q, m) / o) ^ p",
+    "inputs": {
+     "Q": {
+      "kind": "surface.river_flow",
+      "unit": "m3 s-1",
+      "name": "how much water it carries when it is brim full"
+     },
+     "c": {
+      "kind": "river.braid_coefficient",
+      "unit": "1",
+      "name": "how steep for one cubic metre a second"
+     },
+     "p": {
+      "kind": "river.size_power",
+      "unit": "1",
+      "name": "how much less steep for a bigger river"
+     },
+     "m": {
+      "kind": "model.least_flow",
+      "unit": "m3 s-1",
+      "name": "the smallest flow counted"
+     },
+     "o": {
+      "kind": "surface.river_flow",
+      "unit": "m3 s-1",
+      "name": "one cubic metre a second, to take a power against"
+     }
+    },
+    "outputs": {
+     "S": {
+      "kind": "river.slope",
+      "unit": "1",
+      "name": "how far it falls for each metre, at the line"
+     }
+    },
+    "source": {
+     "text": "Leopold, L. B. and Wolman, M. G. 1957, USGS Professional Paper 282-B: river channel patterns, braided, meandering and straight",
+     "doi": "10.3133/pp282B",
+     "where": "braided rivers lie above S = 0.012 Q^-0.44 and meandering ones below it; fitted to Earth's rivers"
+    },
+    "explain": {
+     "curious": "Steep, strong rivers cannot settle on one path. They split and join again and again, like a plait.",
+     "science": "A line drawn between braided and meandering rivers on a plot of slope against flow. It is Earth's line, used on every world."
+    },
+    "examples": [
+     {
+      "Q": 100.0,
+      "c": 0.012,
+      "p": -0.44,
+      "S": 0.0015819080862676884
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.bed_drag",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "depth",
+     "letter": "h"
+    },
+    {
+     "port": "slope",
+     "letter": "S"
+    },
+    {
+     "port": "grain",
+     "letter": "D"
+    },
+    {
+     "port": "grain_density",
+     "letter": "s"
+    },
+    {
+     "port": "liquid_density",
+     "letter": "l"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "drag",
+     "letter": "t"
+    }
+   ],
+   "params": [
+    {
+     "param": "least",
+     "letter": "f",
+     "default": 0.001,
+     "range": [
+      1e-06,
+      1
+     ],
+     "description": "the least the stones may outweigh the liquid by"
+    }
+   ],
+   "positive": [
+    {
+     "port": "grain",
+     "says": "the stones' size"
+    },
+    {
+     "port": "liquid_density",
+     "says": "the liquid's density"
+    }
+   ],
+   "references": [
+    "Burr, D. M., Emery, J. P., Lorenz, R. D., Collins, G. C. and Carling, P. A. 2006, Icarus 181, 235: sediment transport by liquid surficial flow, application to Titan. doi:10.1016/j.icarus.2005.11.012"
+   ],
+   "shown": "τ* = h S/(R D), R = ρ_s/ρ_l − 1",
+   "equation": {
+    "name": "Whether a river can move the stones on its bed",
+    "formula": "R = max(s / l - 1, f)\nt = h * S / (R * D)",
+    "inputs": {
+     "h": {
+      "kind": "river.channel_depth",
+      "unit": "m",
+      "name": "how deep the full river is"
+     },
+     "S": {
+      "kind": "river.slope",
+      "unit": "1",
+      "name": "how far it falls for each metre"
+     },
+     "D": {
+      "kind": "river.bed_grain",
+      "unit": "m",
+      "name": "how big the stones are"
+     },
+     "s": {
+      "kind": "river.density",
+      "unit": "kg m-3",
+      "name": "how dense the stones are"
+     },
+     "l": {
+      "kind": "river.density",
+      "unit": "kg m-3",
+      "name": "how dense the liquid is"
+     },
+     "f": {
+      "kind": "model.least",
+      "unit": "1",
+      "name": "the least the stones may outweigh the liquid by"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "river.shields",
+      "unit": "1",
+      "name": "how hard the water drags, against the stones' weight; about 0.045 moves them"
+     }
+    },
+    "source": {
+     "text": "Burr, D. M., Emery, J. P., Lorenz, R. D., Collins, G. C. and Carling, P. A. 2006, Icarus 181, 235: sediment transport by liquid surficial flow, application to Titan",
+     "doi": "10.1016/j.icarus.2005.11.012",
+     "where": "the same rule for rock in water and ice in methane, through how much heavier the stones are than the liquid"
+    },
+    "explain": {
+     "curious": "On Titan rivers of liquid methane roll pebbles of ice along. Ice is so light there that a gentle stream will do it.",
+     "science": "The Shields stress: drag on the bed over the weight of the stones in the liquid. Gravity cancels."
+    },
+    "examples": [
+     {
+      "h": 1.5,
+      "S": 0.002,
+      "D": 0.03,
+      "s": 2650.0,
+      "l": 998.0,
+      "t": 0.06041162227602905
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.river_gravel",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "slope",
+     "letter": "s"
+    },
+    {
+     "port": "reference_grain",
+     "letter": "D0"
+    },
+    {
+     "port": "reference_slope",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "grain",
+     "letter": "D"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_slope",
+     "letter": "m",
+     "default": 1e-06,
+     "range": [
+      1e-09,
+      1
+     ],
+     "description": "the least reference slope, degrees"
+    },
+    {
+     "param": "finest",
+     "letter": "lo",
+     "default": 0.1,
+     "range": [
+      0.001,
+      1
+     ],
+     "description": "the finest, against the reference"
+    },
+    {
+     "param": "coarsest",
+     "letter": "hi",
+     "default": 10,
+     "range": [
+      1,
+      1000
+     ],
+     "description": "the coarsest, against the reference"
+    }
+   ],
+   "references": [
+    "Parker, G., Wilcock, P. R., Paola, C., Dietrich, W. E. and Pitlick, J. 2007, Journal of Geophysical Research 112, F04005: physical basis for quasi-universal relations describing bankfull hydraulic geometry of single-thread gravel bed rivers. doi:10.1029/2006JF000549"
+   ],
+   "shown": "D = D₀ s/s₀, held within limits",
+   "equation": {
+    "name": "How big the stones on a river's bed are",
+    "formula": "D = D0 * clamp(s / max(r, m), lo, hi)",
+    "inputs": {
+     "s": {
+      "kind": "surface.slope_degrees",
+      "unit": "1",
+      "name": "how steep the ground is"
+     },
+     "D0": {
+      "kind": "river.bed_grain",
+      "unit": "m",
+      "name": "how big the stones are at the reference slope"
+     },
+     "r": {
+      "kind": "surface.slope_degrees",
+      "unit": "1",
+      "name": "that slope"
+     },
+     "m": {
+      "kind": "model.least_slope",
+      "unit": "1",
+      "name": "the least reference slope, degrees"
+     },
+     "lo": {
+      "kind": "model.finest",
+      "unit": "1",
+      "name": "the finest, against the reference"
+     },
+     "hi": {
+      "kind": "model.coarsest",
+      "unit": "1",
+      "name": "the coarsest, against the reference"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "river.bed_grain",
+      "unit": "m",
+      "name": "how big the typical stone is"
+     }
+    },
+    "source": {
+     "text": "Parker, G., Wilcock, P. R., Paola, C., Dietrich, W. E. and Pitlick, J. 2007, Journal of Geophysical Research 112, F04005: physical basis for quasi-universal relations describing bankfull hydraulic geometry of single-thread gravel bed rivers",
+     "doi": "10.1029/2006JF000549",
+     "where": "gravel beds of 2 mm to 20 cm; growing in step with the slope is a stand-in (fudge GU3c-bed-grain)"
+    },
+    "explain": {
+     "curious": "Fast mountain streams are full of boulders because everything smaller has been washed away.",
+     "science": "Straight in the slope, between a tenth and ten times the reference. No sorting along the river is worked out."
+    },
+    "examples": [
+     {
+      "s": 3.0,
+      "D0": 0.02,
+      "r": 2.0,
+      "D": 0.03
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.bump_height",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "share",
+     "letter": "a"
+    },
+    {
+     "port": "relief",
+     "letter": "R"
+    },
+    {
+     "port": "halvings",
+     "letter": "k"
+    },
+    {
+     "port": "hurst",
+     "letter": "H"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "height",
+     "letter": "h"
+    }
+   ],
+   "references": [
+    "Shepard, M. K. et al. 2001, Journal of Geophysical Research 106, 32777: the roughness of natural terrain, a planetary and remote sensing perspective. doi:10.1029/2000JE001429"
+   ],
+   "shown": "h = a R 2^(−kH)",
+   "equation": {
+    "name": "How tall the ground's smaller bumps are",
+    "formula": "h = a * R * 2 ^ (-k * H)",
+    "inputs": {
+     "a": {
+      "kind": "ground.relief_share",
+      "unit": "1",
+      "name": "how tall the widest bumps are against the relief"
+     },
+     "R": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "how tall the world's ground stands"
+     },
+     "k": {
+      "kind": "ground.halvings",
+      "unit": "1",
+      "name": "how many times the widest bump has been halved"
+     },
+     "H": {
+      "kind": "ground.hurst",
+      "unit": "1",
+      "name": "how fast they shrink"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "how tall bumps of that width are"
+     }
+    },
+    "source": {
+     "text": "Shepard, M. K. et al. 2001, Journal of Geophysical Research 106, 32777: the roughness of natural terrain, a planetary and remote sensing perspective",
+     "doi": "10.1029/2000JE001429",
+     "where": "natural ground looks alike at every size: height goes as width to a power near 0.5 to 1"
+    },
+    "explain": {
+     "curious": "Stand close to a rock and it can look like a mountain. Rough ground repeats itself at every size.",
+     "science": "Self-affine relief: each halving of width lowers the bumps by 2 to the power H."
+    },
+    "examples": [
+     {
+      "a": 0.02,
+      "R": 8000.0,
+      "k": 3.0,
+      "H": 0.9,
+      "h": 24.62288826689832
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.unseen_height",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "steepness",
+     "letter": "s"
+    },
+    {
+     "port": "widest",
+     "letter": "C"
+    },
+    {
+     "port": "width",
+     "letter": "L"
+    },
+    {
+     "port": "hurst",
+     "letter": "H"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "height",
+     "letter": "h"
+    }
+   ],
+   "positive": [
+    {
+     "port": "widest",
+     "says": "the widest"
+    }
+   ],
+   "references": [
+    "Shepard, M. K. et al. 2001, Journal of Geophysical Research 106, 32777: the roughness of natural terrain, a planetary and remote sensing perspective. doi:10.1029/2000JE001429"
+   ],
+   "shown": "h = s C (λ/C)^H, level above C",
+   "equation": {
+    "name": "How tall bumps too small for a map must be",
+    "formula": "h = s * C * min(L / C, 1) ^ H",
+    "inputs": {
+     "s": {
+      "kind": "ground.steepness",
+      "unit": "1",
+      "name": "how steep the map is there, times what the map misses"
+     },
+     "C": {
+      "kind": "ground.wavelength",
+      "unit": "m",
+      "name": "the width past which the map misses no more height"
+     },
+     "L": {
+      "kind": "ground.wavelength",
+      "unit": "m",
+      "name": "how wide the bumps are"
+     },
+     "H": {
+      "kind": "ground.hurst",
+      "unit": "1",
+      "name": "how fast they shrink"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "how tall bumps of that width are"
+     }
+    },
+    "source": {
+     "text": "Shepard, M. K. et al. 2001, Journal of Geophysical Research 106, 32777: the roughness of natural terrain, a planetary and remote sensing perspective",
+     "doi": "10.1029/2000JE001429",
+     "where": "the ground's own steepness carried below the map as self-affine relief; the gain and the widest are fitted to Earth (fudge L7-fill)"
+    },
+    "explain": {
+     "curious": "A map from space cannot show a boulder. But where the map is steep the ground is rough, so we can guess how rough.",
+     "science": "Self-affine relief tied to the map's local slope, and level above the width where maps stop missing height."
+    },
+    "examples": [
+     {
+      "s": 0.2,
+      "C": 3000.0,
+      "L": 500.0,
+      "H": 0.8,
+      "h": 143.09690811052553
+     }
+    ]
+   }
   }
  ]
 }

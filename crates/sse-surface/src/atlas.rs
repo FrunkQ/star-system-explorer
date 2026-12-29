@@ -21,6 +21,7 @@ use crate::{SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::sphere::{angle, cap_cos, from_lat_lon, lat_lon, slope_deg, unit};
 use sse_core::{Address, ContentHash};
 
 #[path = "rivers.rs"]
@@ -272,6 +273,10 @@ pub struct Atlas {
     measured: Option<std::sync::Arc<crate::measured::Measured>>,
     /// L7: how the fill finer than the measured map is scaled (the measured-ground table's `fill`).
     fill: crate::measured::FillRule,
+    /// How tall the fill is at a wavelength on ground of a steepness, by that rule.
+    fill_law: crate::laws::Fixed,
+    /// Each octave of generated detail's width (radians) and height (m).
+    octaves: Vec<(f64, f64)>,
     /// GA2: each tile's craters, shields, plains and small craters, kept
     /// across tile builds (a pure function of the atlas and the tile key, so
     /// the same tile drawn at another season, or read by the register, finds
@@ -425,19 +430,19 @@ const FACES: [([f64; 3], [f64; 3], [f64; 3]); 6] = [
 
 /// Unit direction of face coordinates (u, v) in [-1, 1], with the tangent
 /// warp that evens out sample spacing across a face.
+// plumbing: a place on the cube-face grid as a direction, geometry
 pub fn direction(face: u8, u: f64, v: f64) -> [f64; 3] {
     let (n, r, t) = FACES[face as usize];
     let (a, b) = (m::tan(u * m::PI / 4.0), m::tan(v * m::PI / 4.0));
-    let d = [
+    unit([
         n[0] + a * r[0] + b * t[0],
         n[1] + a * r[1] + b * t[1],
         n[2] + a * r[2] + b * t[2],
-    ];
-    let l = m::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-    [d[0] / l, d[1] / l, d[2] / l]
+    ])
 }
 
 /// The face and (u, v) a direction falls on.
+// plumbing: a direction as a place on the cube-face grid, geometry
 pub fn face_of(d: [f64; 3]) -> (u8, f64, f64) {
     let (f, a, b) = face_tangents(d);
     (f, m::atan(a) * 4.0 / m::PI, m::atan(b) * 4.0 / m::PI)
@@ -481,6 +486,7 @@ fn smooth(t: f64) -> f64 {
 
 /// L7: the root mean square of [`value_noise`], measured once on a fixed lattice of points, so a fill octave can
 /// be given a root mean square in metres.
+// plumbing: how big the noise function is on average, measured once
 fn noise_rms() -> f64 {
     static RMS: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
     *RMS.get_or_init(|| {
@@ -560,6 +566,8 @@ impl Atlas {
         // The world's own address, not this survey's dated one: what stands at
         // a place is the same thing at every date (R3).
         let place_seed = sse_core::draw::lane32::place_seed(seed, &env.address);
+        let fill = crate::measured::FillRule::default();
+        let octaves = crate::laws::octaves(&s.atlas, model.relief_m());
         Atlas {
             address,
             epoch_myr,
@@ -589,7 +597,9 @@ impl Atlas {
             stamp_kit: None,
             stamp_cache: Default::default(),
             measured: None,
-            fill: crate::measured::FillRule::default(),
+            fill_law: crate::laws::unseen_height(&fill),
+            fill,
+            octaves,
             feature_cache: Default::default(),
             ground_cache: Default::default(),
         }
@@ -612,6 +622,7 @@ impl Atlas {
             if let Some(g) = t.worlds.get(&mw.world).and_then(|e| e.fill_gain) {
                 self.fill.slope_gain = g;
             }
+            self.fill_law = crate::laws::unseen_height(&self.fill);
         }
         self.measured = m;
         // RV1: the map holds the real valleys; the drawn ones go.
@@ -652,11 +663,9 @@ impl Atlas {
             return None;
         }
         let slope = mw.slope_at(d) / self.measured_spacing_m(mw, lt);
-        let corner = self.fill.corner_m;
-        let rms = self.fill.slope_gain
-            * slope
-            * corner
-            * m::pow((wavelength_m / corner).min(1.0), self.fill.hurst);
+        let rms = self
+            .fill_law
+            .ask(&[self.fill.slope_gain * slope, wavelength_m]);
         Some((rms, self.fill.hurst))
     }
 
@@ -670,7 +679,7 @@ impl Atlas {
     /// L7: whether a generated crater is drawn: smaller than the map holds, and on a real world kept by a keyed draw
     /// against the share its place's measured roughness allows ([`crate::measured::Measured::crater_share`]).
     fn keeps_crater(&self, d_km: f64, dir: [f64; 3], id: &str) -> bool {
-        if !self.fills(d_km) {
+        if !self.fills_at(d_km, dir) {
             return false;
         }
         match &self.measured {
@@ -687,6 +696,28 @@ impl Atlas {
     /// L7: whether a generated feature this size is drawn (on a measured world, only below what the map resolves).
     pub fn fills(&self, size_km: f64) -> bool {
         self.resolved_km().is_none_or(|r| size_km < r)
+    }
+
+    /// L7b: the same for a feature centred at a direction: where it reaches a patch of finer measured ground, only below
+    /// what the patch resolves, as the patch holds the real ones.
+    pub fn fills_at(&self, size_km: f64, d: [f64; 3]) -> bool {
+        self.fills(size_km)
+            && self
+                .resolved_near_km(size_km, d)
+                .is_none_or(|r| size_km < r)
+    }
+
+    /// [`Self::fills_at`] for a feature placed by latitude and longitude, degrees.
+    pub fn fills_near(&self, size_km: f64, lat_deg: f64, lon_deg: f64) -> bool {
+        self.fills_at(size_km, from_lat_lon(lat_deg, lon_deg))
+    }
+
+    /// L7b: the smallest feature the map resolves, km, at a direction or within `reach_km` of it.
+    fn resolved_near_km(&self, reach_km: f64, d: [f64; 3]) -> Option<f64> {
+        let mw = self.measured.as_ref()?;
+        let (level, data_m) = mw.finest_within(d, reach_km * 1000.0 / self.radius_m);
+        let sp = self.measured_spacing_m(mw, level).max(data_m);
+        Some(self.settings.nyquist * sp / 1000.0)
     }
 
     /// L7: the level a measured world reads its map at for `octaves` detail octaves: the coarsest level that
@@ -986,7 +1017,7 @@ impl Atlas {
     pub fn stamp_at(&self, cell: [u32; 4]) -> Option<stamps::Stamp> {
         stamps::Run::new(self)?
             .at_cell(cell)
-            .filter(|x| self.fills(x.size_m / 1000.0))
+            .filter(|x| self.fills_at(x.size_m / 1000.0, x.dir))
     }
 
     /// Every stamped landform (all sizes the table stamps) whose centre lies
@@ -1006,7 +1037,7 @@ impl Atlas {
                 let (region, world) = run.scan_work(ang, min_size_m);
                 let mut found = run.stamps_in(d, ang, min_size_m);
                 // L7: on a real world only what the measured map cannot hold.
-                found.retain(|x| self.fills(x.size_m / 1000.0));
+                found.retain(|x| self.fills_at(x.size_m / 1000.0, x.dir));
                 (found, region, world)
             }
             None => (vec![], 0, 0),
@@ -1015,6 +1046,7 @@ impl Atlas {
 
     /// GU3b: the stamped landforms within `radius_m` of a direction, from the
     /// tiles at `level` (most features at the fact floor's level).
+    // plumbing: which tile a direction falls in
     pub fn stamps_near(&self, d: [f64; 3], radius_m: f64, level: u8) -> Vec<stamps::Stamp> {
         let Some(mut run) = stamps::Run::new(self) else {
             return vec![];
@@ -1029,11 +1061,8 @@ impl Atlas {
         let r = self.radius_m;
         run.stamps_for(key)
             .into_iter()
-            .filter(|s| self.fills(s.size_m / 1000.0))
-            .filter(|s| {
-                m::acos((s.dir[0] * d[0] + s.dir[1] * d[1] + s.dir[2] * d[2]).clamp(-1.0, 1.0)) * r
-                    <= radius_m
-            })
+            .filter(|s| self.fills_at(s.size_m / 1000.0, s.dir))
+            .filter(|s| angle(s.dir, d) * r <= radius_m)
             .collect()
     }
 
@@ -1076,10 +1105,7 @@ impl Atlas {
         for p in pins {
             let before = self.height_at(p.dir, level);
             let delta = p.height_m - before;
-            let (la, lo) = (
-                m::asin(p.dir[2].clamp(-1.0, 1.0)).to_degrees(),
-                m::atan2(p.dir[1], p.dir[0]).to_degrees(),
-            );
+            let (la, lo) = lat_lon(p.dir);
             let ly = self.layers.as_mut().expect("just set");
             ly.landforms.push(crate::regimes::Landform {
                 id: p.id.clone(),
@@ -1406,12 +1432,9 @@ impl Atlas {
         l
     }
 
+    /// The width (radians) and height (m) of the `k`th octave of detail.
     fn octave(&self, k: u32) -> (f64, f64) {
-        let a = &self.settings;
-        let lambda = a.detail_wavelength_rad / (1u64 << k) as f64;
-        let amp =
-            a.detail_amplitude * self.model.relief_m() * m::pow(2.0, -(k as f64) * a.detail_hurst);
-        (lambda, amp)
+        self.octaves[k as usize]
     }
 
     /// The shortest wave ground read with this many octaves carries, m.
@@ -1664,11 +1687,9 @@ impl Atlas {
             if k0 < octaves {
                 let slope = mw.slope_at_level(d, lt) / self.measured_spacing_m(mw, lt);
                 let base = self.fill.slope_gain * slope / noise_rms();
-                let corner = self.fill.corner_m;
                 for k in k0..octaves {
                     let (lambda, _) = self.octave(k);
-                    let lm = lambda * self.radius_m;
-                    let amp = base * corner * m::pow((lm / corner).min(1.0), self.fill.hurst);
+                    let amp = self.fill_law.ask(&[base, lambda * self.radius_m]);
                     let f = 1.0 / lambda;
                     let n = value_noise(self.detail_key, k, [d[0] * f, d[1] * f, d[2] * f]);
                     // Ridged on steep ground: folding the noise makes sharp crests and rounded hollows, as erosion
@@ -1705,10 +1726,8 @@ impl Atlas {
         let c = direction(key.face, u, v);
         let half = self.spacing_m(key.level) * self.settings.tile_samples as f64 * 0.75;
         self.sites.iter().any(|s| {
-            let (la, lo) = (s.lat_deg.to_radians(), s.lon_deg.to_radians());
-            let p = [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)];
-            let ang = m::acos(crate::sketch::dot(c, p).clamp(-1.0, 1.0));
-            ang * self.radius_m <= s.radius_km * 1000.0 + half
+            angle(c, from_lat_lon(s.lat_deg, s.lon_deg)) * self.radius_m
+                <= s.radius_km * 1000.0 + half
         })
     }
 
@@ -1815,11 +1834,11 @@ impl Atlas {
         let min = self.min_feature_km(level);
         for l in self.all_landforms() {
             let reach = (0.5 * l.size_km + 2.0 * l.width_km) / rk;
-            if m::acos(crate::sketch::dot(l.dir, centre).clamp(-1.0, 1.0)) > half + reach {
+            if angle(l.dir, centre) > half + reach {
                 continue;
             }
             let relief = l.width_km >= min
-                && self.fills(l.width_km.max(l.size_km))
+                && self.fills_at(l.width_km.max(l.size_km), l.dir)
                 && crate::regimes::landform_curvature(&l.kind) > 0.0;
             if relief {
                 out.relief.push(l.clone());
@@ -1833,11 +1852,8 @@ impl Atlas {
         }
         if let Some(c) = self.regime_layer.as_ref().and_then(|r| r.clouds.as_ref()) {
             for st in &c.storms {
-                let (la, lo) = (st.lat_deg.to_radians(), st.lon_deg.to_radians());
-                let sd = [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)];
-                if m::acos(crate::sketch::dot(sd, centre).clamp(-1.0, 1.0))
-                    <= half + st.size_km / rk
-                {
+                let sd = from_lat_lon(st.lat_deg, st.lon_deg);
+                if angle(sd, centre) <= half + st.size_km / rk {
                     tags.push(st.id.clone());
                 }
             }
@@ -1881,8 +1897,7 @@ impl Atlas {
             for c in &ly.craters {
                 if c.d_km >= min
                     && self.keeps_crater(c.d_km, c.dir, &c.id)
-                    && m::acos(crate::sketch::dot(c.dir, centre).clamp(-1.0, 1.0))
-                        <= half + 1.1 * c.d_km / rk
+                    && angle(c.dir, centre) <= half + 1.1 * c.d_km / rk
                 {
                     tf.tags.push(c.id.clone());
                     let mut c = c.clone();
@@ -1899,14 +1914,10 @@ impl Atlas {
                 let span = crate::streaks::reach_diameters();
                 for c in listed.into_iter().flatten().chain(&ly.craters) {
                     let reach = c.d_km * span;
-                    if !c.ghost
-                        && c.d_km >= min
-                        && m::acos(crate::sketch::dot(c.dir, centre).clamp(-1.0, 1.0))
-                            <= half + reach / rk
-                    {
+                    if !c.ghost && c.d_km >= min && angle(c.dir, centre) <= half + reach / rk {
                         let mut c = c.clone();
                         c.cause.clear();
-                        tf.streak_cut.push(m::cos((reach / rk).min(m::PI)));
+                        tf.streak_cut.push(cap_cos(reach / rk));
                         tf.streaks.push(c);
                     }
                 }
@@ -1916,6 +1927,7 @@ impl Atlas {
     }
 
     /// S4's craters, shields and plains that can touch a tile at its level.
+    // plumbing: gathers the craters, shields and plains whose reach touches a tile
     fn tile_impact_features(&self, key: TileKey, level: u8, small: bool) -> TileFeatures {
         let mut tf = TileFeatures::default();
         let Some(ip) = &self.impacts else { return tf };
@@ -1934,9 +1946,7 @@ impl Atlas {
         let half =
             1.5 * self.spacing_m(key.level) * self.settings.tile_samples as f64 / self.radius_m;
         let min = self.min_feature_km(level);
-        let near = |d: [f64; 3], reach_km: f64| {
-            m::acos(crate::sketch::dot(d, centre).clamp(-1.0, 1.0)) <= half + reach_km / rk
-        };
+        let near = |d: [f64; 3], reach_km: f64| angle(d, centre) <= half + reach_km / rk;
         for c in &f.craters {
             if !c.ghost
                 && c.d_km >= min
@@ -1973,7 +1983,7 @@ impl Atlas {
         }
         for sh in &f.shields {
             if 2.0 * sh.radius_km >= min
-                && self.fills(2.0 * sh.radius_km)
+                && self.fills_at(2.0 * sh.radius_km, sh.dir)
                 && near(sh.dir, sh.radius_km)
             {
                 tf.tags.push(sh.id.clone());
@@ -1981,7 +1991,7 @@ impl Atlas {
             }
         }
         for p in &f.plains {
-            if self.fills(2.0 * p.max_reach_km()) && near(p.dir, p.max_reach_km()) {
+            if self.fills_at(2.0 * p.max_reach_km(), p.dir) && near(p.dir, p.max_reach_km()) {
                 tf.tags.push(p.id.clone());
                 let mut p = p.clone();
                 p.cause.clear();
@@ -2057,7 +2067,7 @@ impl Atlas {
                     for c in ip.field.cell_craters(f.listed_d_km, k, face, i, j) {
                         let reach = c.d_km * span;
                         if !c.ghost && c.d_km >= min && near(c.dir, reach) {
-                            tf.streak_cut.push(m::cos((reach / rk).min(m::PI)));
+                            tf.streak_cut.push(cap_cos(reach / rk));
                             tf.streaks.push(c);
                         }
                     }
@@ -2172,6 +2182,7 @@ impl Atlas {
     /// surface age and the river code, from the plate history or the regime,
     /// the lava plains and the regions (S6, S7) that hold the place. One
     /// sample of [`Self::build`]; GU3b's landform rows read it at any place.
+    // plumbing: packs a river's size into one byte of the tile; the ground itself is read from the layers
     pub(crate) fn ground_base<'l>(
         &self,
         d: [f64; 3],
@@ -2314,6 +2325,7 @@ impl Atlas {
     /// GA3: the season-free part of a tile: heights (with craters,
     /// landforms, stamps and cloud tops), slopes, the ground's material,
     /// cover, age and flow, and its albedo before the cover layers.
+    // plumbing: slopes between neighbouring samples, and the tile's numbers rounded for storing
     fn tile_ground(&self, key: TileKey, s: i64) -> TileGround {
         let n = (1u64 << key.level) as f64;
         let total = s as f64 * n;
@@ -2331,7 +2343,7 @@ impl Atlas {
                 )
             };
             if key.level > mw.top_at(c) {
-                let r = self.resolved_km().unwrap_or(0.0) * 1000.0;
+                let r = self.resolved_near_km(0.0, c).unwrap_or(0.0) * 1000.0;
                 feats
                     .tags
                     .push(format!("fill:generated-below-{}m", m::round(r) as i64));
@@ -2353,7 +2365,7 @@ impl Atlas {
         let relief_blocks = land_reach(&lands.relief);
         // GU3b: the landform table's features this level carries.
         let mut stamps = stamps::for_tile(self, key);
-        stamps.retain(|x| self.fills(x.size_m / 1000.0));
+        stamps.retain(|x| self.fills_at(x.size_m / 1000.0, x.dir));
         let stamp_blocks = stamps::blocks(key, s, &stamps);
         let mut rows: Vec<&str> = stamps.iter().map(|x| x.row.as_str()).collect();
         rows.sort_unstable();
@@ -2427,10 +2439,7 @@ impl Atlas {
         let floors = self.vents.as_deref();
         let floor_blocks = near_blocks(key, s, floors.map_or(0, |v| v.1.vents.len()), |k| {
             let v = &floors.expect("counted").1.vents[k];
-            (
-                v.dir,
-                m::cos((v.patera_radius_m / self.radius_m).min(m::PI)),
-            )
+            (v.dir, cap_cos(v.patera_radius_m / self.radius_m))
         });
         let lava = MATERIALS.iter().position(|x| *x == "lava").expect("lava") as u8;
         let mut k = 0;
@@ -2443,7 +2452,7 @@ impl Atlas {
                 let (l, r, dn, up) = (c - 1, c + 1, c - w, c + w);
                 let gx = (hh[r] - hh[l]) / dist(dirs[r], dirs[l]).max(1e-9);
                 let gy = (hh[up] - hh[dn]) / dist(dirs[up], dirs[dn]).max(1e-9);
-                let sl = m::atan(m::sqrt(gx * gx + gy * gy)).to_degrees();
+                let sl = slope_deg(m::sqrt(gx * gx + gy * gy));
                 slope.push(m::round(sl * 10.0) as u16);
                 elevation_dm.push(m::round(h * 10.0) as i32);
                 let mut g = self.ground_base(
@@ -2462,7 +2471,7 @@ impl Atlas {
                         && floor_blocks.at(i + 1, j + 1).iter().any(|&q| {
                             let vt = &v.1.vents[q as usize];
                             crate::sketch::dot(vt.dir, dirs[c])
-                                >= m::cos((vt.patera_radius_m / self.radius_m).min(m::PI))
+                                >= cap_cos(vt.patera_radius_m / self.radius_m)
                         })
                     {
                         g.material = lava;
@@ -2578,7 +2587,7 @@ impl Atlas {
             let (vs, v) = vents.expect("counted");
             let reach = crate::vents::reach_m(vs, &v.vents[k]);
             let cut = if v.vents[k].ring_radius_m > 0.0 {
-                m::cos((reach / self.radius_m).min(m::PI))
+                cap_cos(reach / self.radius_m)
             } else {
                 2.0
             };
@@ -3016,6 +3025,7 @@ impl NearBlocks {
 /// below that cosine, with a margin far above rounding, so leaving it out
 /// changes no bit; a sample then visits a few features instead of all the
 /// tile's.
+// plumbing: which features can touch a block of samples, geometry
 pub(crate) fn near_blocks(
     key: TileKey,
     s: i64,
@@ -3114,6 +3124,7 @@ impl TileFeatures {
     }
 
     /// [`Self::youngest_crater_at`] over only the listed craters.
+    // plumbing: which listed crater covers a point last, geometry
     fn youngest_crater_of(&self, near: &[u32], d: [f64; 3], radius_km: f64) -> Option<f64> {
         near.iter()
             .map(|&i| (&self.craters[i as usize], &self.reach[i as usize]))
@@ -3137,6 +3148,7 @@ impl TileFeatures {
     /// 2.2 crater radii) covers the point formed, Myr since the world formed
     /// (the reference [`Self::youngest_crater_of`] is checked against).
     #[cfg(test)]
+    // plumbing: the slow check on youngest_crater_of, geometry
     fn youngest_crater_at(&self, d: [f64; 3], radius_km: f64) -> Option<f64> {
         self.craters
             .iter()

@@ -173,6 +173,7 @@ pub fn decode_level(bytes: &[u8], parent: Option<&Level>) -> Result<Level, Strin
 }
 
 /// Root mean square of a tile's residuals (steps of `quantum`) in blocks of [`BLOCK`] samples, inside the border.
+// plumbing: how rough measured heights are, by statistics.
 fn block_slope(hs: &[i32], samples: u32, quantum: i32) -> Vec<f32> {
     // Rounding to whole steps adds q²/12 to the mean square slope (two axes of a central difference); taken off.
     // The block's mean tilt is taken off too: a broad even slope (Mars's northern plains fall gently for thousands of
@@ -242,6 +243,8 @@ struct Patch {
     centre: [f64; 3],
     cos_inner: f64,
     cos_outer: f64,
+    /// Its outer radius seen from the world's middle, radians.
+    outer_rad: f64,
     /// Its finest level.
     last: u8,
     /// Its source's own spacing, metres (finer than the globe's).
@@ -271,6 +274,7 @@ impl Patch {
             ],
             cos_inner: sse_core::math::cos(p.area.inner_m / r),
             cos_outer: sse_core::math::cos(p.area.outer_m / r),
+            outer_rad: p.area.outer_m / r,
             last: full_top + p.files.len() as u8,
             spacing_m: p.spacing_m,
             files: p.files.clone(),
@@ -437,6 +441,22 @@ impl Measured {
         }
     }
 
+    /// The finest level measured anywhere a feature reaches (`reach_rad` round a direction), and its source's spacing in
+    /// metres: a feature that touches a patch is set against the patch.
+    pub fn finest_within(&self, d: [f64; 3], reach_rad: f64) -> (u8, f64) {
+        self.patches
+            .iter()
+            .filter(|p| sse_core::sphere::angle(p.centre, d) < p.outer_rad + reach_rad)
+            .map(|p| (p.last, p.spacing_m))
+            .fold((self.top(), self.data_spacing_m), |a, b| {
+                if b.0 > a.0 {
+                    b
+                } else {
+                    a
+                }
+            })
+    }
+
     /// Samples along a tile's side, on every level.
     pub fn samples(&self) -> u32 {
         self.levels[0].samples
@@ -598,12 +618,13 @@ impl Measured {
     /// L7: the share of the generated craters too small for the map that a place keeps, 0 to 1: as rough as the
     /// measured ground is here against the world's roughest ground. Young smooth plains (Utopia, the maria) keep few,
     /// old rough highlands all; the map's own roughness stands in for the surface age the real world's map does not
-    /// carry (fudge L7-craters).
+    /// carry (fudge L7-craters). Read on the globe's own map inside a patch too: the world's roughest ground is measured there,
+    /// and a slope between closer samples is another figure.
     pub fn crater_share(&self, d: [f64; 3]) -> f64 {
         if self.rough_slope <= 0.0 {
             return 1.0;
         }
-        (self.slope_at(d) / self.rough_slope).clamp(0.0, 1.0)
+        (self.slope_at_level(d, self.top()) / self.rough_slope).clamp(0.0, 1.0)
     }
 
     /// L7: when the lava plains at a direction erupted (Myr after the world formed), if the point is on them.
@@ -613,7 +634,7 @@ impl Measured {
             .plains
             .iter()
             .any(|(c, cos)| c[0] * d[0] + c[1] * d[1] + c[2] * d[2] >= *cos);
-        (inside && self.slope_at(d) < rule.smoother_than * self.rough_slope)
+        (inside && self.slope_at_level(d, self.top()) < rule.smoother_than * self.rough_slope)
             .then_some(rule.formed_myr)
     }
 
@@ -845,6 +866,8 @@ pub fn table() -> std::sync::Arc<GroundTable> {
 ///
 /// # Errors
 /// `Missing` while a file is not held; `Bad` when the id or a file is wrong.
+// plumbing: reads measured heights and the circles of named plains from
+// files.
 pub fn load(id: &str) -> Result<std::sync::Arc<Measured>, Need> {
     static DONE: std::sync::OnceLock<std::sync::Mutex<BTreeMap<String, std::sync::Arc<Measured>>>> =
         std::sync::OnceLock::new();

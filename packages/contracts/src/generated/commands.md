@@ -2147,7 +2147,7 @@ The loaded rules with their effective policies, and the record's `rules.*` trail
 
 ## `orbits_at`
 
-Bodies at or under `system` placed on their orbits at each time (universe seconds, at most 64): position relative to the host in metres, longitude in degrees, period. Reads the universe's facts, or `bodies` (`[{address, facts}]`) when given. A body with no dated phase takes a keyed draw (`phase_source: resolved`); one missing anything else comes back unplaced with `missing` named, never guessed.
+Bodies at or under `system` placed on their orbits at each time (universe seconds, at most 64): position relative to the host in metres, longitude in degrees, period. Reads the universe's facts, or `bodies` (`[{address, facts}]`) when given. A body with no dated phase takes a keyed draw (`phase_source: resolved`); one missing anything else comes back unplaced with `missing` named, never guessed. With `audience` (absent: the GM), only the bodies whose orbits its scene of the system shows at the first time, and nothing said of the rest.
 
 - light, reads; needs seat; settling
 - Answers: `orbits_placed`
@@ -2158,6 +2158,7 @@ Bodies at or under `system` placed on their orbits at each time (universe second
 | `system` | address | required |  |
 | `at_s` | list of date (universe seconds) | required |  |
 | `bodies` | list of any JSON | optional |  |
+| `audience` | text | optional |  |
 
 ## `ship_power`
 

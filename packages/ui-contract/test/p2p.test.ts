@@ -98,6 +98,13 @@ test("players replay the GM's events and agree by state hash; GM drop goes read-
     await settle();
     assert.equal((await phone.p.session!.scene(facts.scope, { data_view: view })).ok, true);
 
+    // The campaign's date and how fast it runs, for the pictures each screen draws itself; a late joiner has it too.
+    const told = { now_s: "435485000000000123", epoch_s: "435485000000000000", rate: 60 };
+    host.setState({ clock: told });
+    await until(() => phone.p.clockTold() !== null, "the clock told");
+    assert.deepEqual(phone.p.clockTold(), told);
+    assert.deepEqual(host.manifest().clock, told);
+
     // What the table is shown (the landing run-through): nothing sent yet, then a place, then screens off; a late joiner
     // gets the latest on its manifest.
     assert.equal(phone.p.shown(), undefined);

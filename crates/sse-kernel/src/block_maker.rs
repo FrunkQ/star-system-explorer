@@ -1198,7 +1198,7 @@ pub fn plain(m: &str) -> String {
 pub(crate) const CODE_BLOCK_NOTE: &str = "This is a code block: hard Rust code, kept that way for performance, so its working cannot be edited here. What it does, what it takes and what it gives are shown below. Its working changes only through a pull request or a fork.";
 
 /// What a quantity kind is, in words: the physics blocks' own table, then
-/// the climate's, formation's and the weather's records' and the light blocks'.
+/// the climate's, formation's, the ground's and the weather's records' and the light blocks'.
 pub(crate) fn kind_says(kind: &str) -> Option<&'static str> {
     let told = |says: &&'static str| !says.is_empty();
     sse_atoms::kind_note(kind).filter(told).or_else(|| {
@@ -1206,6 +1206,7 @@ pub(crate) fn kind_says(kind: &str) -> Option<&'static str> {
             .iter()
             .chain(sse_formation::stages::PORT_SAYS)
             .chain(sse_light::blocks::PORT_SAYS)
+            .chain(sse_surface::profiles::PORT_SAYS)
             .chain(sse_weather::stages::PORT_SAYS)
             .find(|(id, says)| *id == kind && !says.is_empty())
             .map(|(_, says)| *says)
@@ -2220,7 +2221,8 @@ impl Kernel {
                 })
             };
             let before = below.map(|b| compile(b, &base_boxes, &cx)).transpose()?;
-            let after = compile(flows.get(&flow).unwrap_or(b), &all, &cx_after)?;
+            let after_doc = flows.get(&flow).unwrap_or(b);
+            let after = compile(after_doc, &all, &cx_after)?;
             if wants(&after, Some(spec), given) {
                 continue;
             }
@@ -2243,6 +2245,13 @@ impl Kernel {
             let reach = |k: &str| {
                 if below.is_none() {
                     "Your own quantity: shown on the card of each thing it starts for".into()
+                } else if after_doc
+                    .starts
+                    .iter()
+                    .any(|s| s.at == sse_physics::starts::CRAFT_DRAWN)
+                {
+                    // SF1: the picture reads this flow itself, each time.
+                    "Follows: every craft with a face is drawn from it".into()
                 } else if edited || through.is_empty() {
                     reach_of(k)
                 } else {

@@ -1887,6 +1887,84 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.orbit.mean_motion",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "semi_major_axis",
+     "letter": "a"
+    },
+    {
+     "port": "total_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mean_motion",
+     "letter": "n"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "positive": [
+    {
+     "port": "semi_major_axis",
+     "says": "the distance out"
+    }
+   ],
+   "references": [
+    "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press, chapter 2: the two-body problem. doi:10.1017/CBO9781139174817"
+   ],
+   "shown": "n = √(GM/a³)",
+   "equation": {
+    "name": "How fast a world swings round, as an angle each second",
+    "formula": "n = sqrt(G * M / (a * a * a))",
+    "inputs": {
+     "a": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "how far out it goes round"
+     },
+     "M": {
+      "kind": "orbit.total_mass",
+      "unit": "kg",
+      "name": "how heavy the pair are together"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     }
+    },
+    "outputs": {
+     "n": {
+      "kind": "orbit.mean_motion",
+      "unit": "s-1",
+      "name": "the angle it turns through each second"
+     }
+    },
+    "source": {
+     "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press, chapter 2: the two-body problem",
+     "doi": "10.1017/CBO9781139174817",
+     "where": "Kepler's third law, n²a³ = GM"
+    },
+    "explain": {
+     "curious": "The Moon creeps across the stars by its own width every hour. That steady angle is its mean motion.",
+     "science": "Kepler's third law written as a rate: 2π over the time to go round."
+    },
+    "examples": [
+     {
+      "a": 420000000.0,
+      "M": 1.9e+27,
+      "n": 4.1371924808999015e-05
+     }
+    ]
+   }
   }
  ]
 }

@@ -23,8 +23,12 @@
 
 use super::Atlas;
 use crate::ground::{GroundWorld, RiverSettings};
+use crate::laws;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::sphere::{
+    cross, dot, fine_angle as angle, from_lat_lon as dir, lat_lon, slope_deg, unit,
+};
 
 const NONE: u32 = u32::MAX;
 
@@ -205,28 +209,8 @@ pub struct River {
     pub vertices: Vec<Vertex>,
 }
 
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn unit(a: [f64; 3]) -> [f64; 3] {
-    let l = m::sqrt(dot(a, a)).max(1e-300);
-    [a[0] / l, a[1] / l, a[2] / l]
-}
-
-fn angle(a: [f64; 3], b: [f64; 3]) -> f64 {
-    m::atan2(m::sqrt(dot(cross(a, b), cross(a, b))), dot(a, b))
-}
-
 /// The point a share `t` along the great circle from `a` to `b`.
+// plumbing: a point along a great circle, geometry
 fn along(a: [f64; 3], b: [f64; 3], t: f64) -> [f64; 3] {
     let w = angle(a, b);
     if w < 1e-12 {
@@ -258,32 +242,30 @@ fn to_arc(p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> f64 {
     }
 }
 
-fn lat_lon(d: [f64; 3]) -> (f64, f64) {
-    (
-        m::asin(d[2].clamp(-1.0, 1.0)).to_degrees(),
-        m::atan2(d[1], d[0]).to_degrees(),
-    )
-}
-
-fn dir(lat: f64, lon: f64) -> [f64; 3] {
-    let (la, lo) = (lat.to_radians(), lon.to_radians());
-    [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)]
-}
-
 /// Channel size at bankfull flow `q` (m³/s) on grains `d` (m) at gravity
 /// `g`: (width, depth), m (Parker et al. 2007).
 pub fn bankfull(rs: &RiverSettings, q: f64, d: f64, g: f64) -> (f64, f64) {
-    let qhat = q / (m::sqrt(g * d) * d * d);
-    let base = m::pow(q, 0.4) * m::pow(g, -0.2);
-    (
-        rs.width_coeff * base * m::pow(qhat, rs.width_shape),
-        rs.depth_coeff * base * m::pow(qhat, rs.depth_shape),
-    )
+    let [width, depth] = laws::ask_all(
+        &laws::held("sse.surface.bankfull_channel"),
+        &[
+            q,
+            d,
+            g,
+            rs.width_coeff,
+            rs.width_shape,
+            rs.depth_coeff,
+            rs.depth_shape,
+        ],
+    );
+    (width, depth)
 }
 
 /// The style of a reach of slope `s` carrying bankfull `q`.
 pub fn style(rs: &RiverSettings, q: f64, s: f64) -> &'static str {
-    let braid = rs.braid_coeff * m::pow(q.max(1e-6), rs.braid_power);
+    let braid = laws::run(
+        "sse.surface.braid_slope",
+        &[q, rs.braid_coeff, rs.braid_power],
+    );
     if s >= rs.steep_slope {
         "steep"
     } else if s >= braid {
@@ -297,6 +279,7 @@ pub fn style(rs: &RiverSettings, q: f64, s: f64) -> &'static str {
 
 /// The rivers crossing the window of `radius_m` round a site, clipped to it
 /// (each keeps one vertex past the edge so its line reaches it).
+// plumbing: walks the drainage lines near a site and steps along each; every law is a block
 pub fn at_site(world: &GroundWorld, lat_deg: f64, lon_deg: f64, radius_m: f64) -> Vec<River> {
     let a: &Atlas = world.atlas;
     let Some(ps) = a.plates.as_ref() else {
@@ -376,7 +359,6 @@ pub fn at_site(world: &GroundWorld, lat_deg: f64, lon_deg: f64, radius_m: f64) -
         // The liquid's density for the bed's Shields stress: today's where
         // it runs, water's for a dry bed (the past liquid is not recorded).
         let rho_l = freeze_k.map(|x| x.1).filter(|x| *x > 0.0).unwrap_or(1000.0);
-        let big_r = (grain_rho / rho_l - 1.0).max(1e-3);
         let mut verts: Vec<Vertex> = vec![];
         let mut slope_sum = 0.0;
         let mut nseg = 0.0;
@@ -396,9 +378,7 @@ pub fn at_site(world: &GroundWorld, lat_deg: f64, lon_deg: f64, radius_m: f64) -
             let q_mean = net.q_m3_s[c];
             let q_bf = q_mean * rs.bankfull_over_mean;
             let gravel = &world.gs.grains;
-            let slope_deg = m::atan(s_reach).to_degrees();
-            let d50 =
-                gravel.gravel_m * (slope_deg / gravel.gravel_slope_deg.max(1e-6)).clamp(0.1, 10.0);
+            let d50 = world.laws.gravel(gravel, slope_deg(s_reach));
             let (bw, bh) = bankfull(rs, q_bf, d50, g);
             if bw.is_nan() || bw < rs.least_width_m {
                 continue;
@@ -406,15 +386,19 @@ pub fn at_site(world: &GroundWorld, lat_deg: f64, lon_deg: f64, radius_m: f64) -
             slope_sum += s_reach;
             nseg += 1.0;
             q_main = q_bf;
-            let moving = bh * s_reach / (big_r * d50) >= rs.shields_threshold;
+            let drag = laws::run(
+                "sse.surface.bed_drag",
+                &[bh, s_reach, d50, grain_rho, rho_l],
+            );
+            let moving = drag >= rs.shields_threshold;
             let (w_now, h_now, q_now) = match state {
                 "flowing" | "frozen" => {
-                    let k = (q_mean / q_bf.max(1e-30)).min(1.0);
-                    (
-                        bw * m::pow(k, rs.station_width_power),
-                        bh * m::pow(k, rs.station_depth_power),
-                        q_mean,
-                    )
+                    let (wp, dp) = (rs.station_width_power, rs.station_depth_power);
+                    let [w, h] = laws::ask_all(
+                        &laws::held("sse.surface.water_below_bankfull"),
+                        &[bw, bh, q_mean, q_bf, wp, dp],
+                    );
+                    (w, h, q_mean)
                 }
                 _ => (0.0, 0.0, 0.0),
             };

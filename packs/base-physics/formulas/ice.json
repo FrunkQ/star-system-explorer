@@ -1,0 +1,129 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.ice",
+ "about": "Ice lying on the ground.",
+ "atoms": [
+  {
+   "id": "sse.ice.sheet_thickness",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "cells_in",
+     "letter": "n"
+    },
+    {
+     "port": "cell_size",
+     "letter": "s"
+    },
+    {
+     "port": "ice_density",
+     "letter": "rho"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "thickness",
+     "letter": "h"
+    }
+   ],
+   "params": [
+    {
+     "param": "strength",
+     "letter": "y",
+     "default": 100000.0,
+     "range": [
+      1000.0,
+      1000000.0
+     ],
+     "description": "the push at which ice gives way, Pa"
+    },
+    {
+     "param": "least_gravity",
+     "letter": "z",
+     "default": 0.001,
+     "range": [
+      1e-09,
+      1
+     ],
+     "description": "the least gravity asked about, m/s²"
+    }
+   ],
+   "positive": [
+    {
+     "port": "ice_density",
+     "says": "the ice's density"
+    }
+   ],
+   "references": [
+    "Nye, J. F. 1952, Nature 169, 529: a method of calculating the thicknesses of the ice-sheets. doi:10.1038/169529a0"
+   ],
+   "shown": "h = √(2τL/ρg), L = ns",
+   "equation": {
+    "name": "How thick an ice sheet grows in from its edge",
+    "formula": "h = sqrt(2 * y * n * s / (rho * max(g, z)))",
+    "inputs": {
+     "n": {
+      "kind": "ice.steps_from_edge",
+      "unit": "1",
+      "name": "how many map cells in from the edge of the ice"
+     },
+     "s": {
+      "kind": "ice.step_length",
+      "unit": "m",
+      "name": "how wide a cell is"
+     },
+     "rho": {
+      "kind": "material.ice_density",
+      "unit": "kg m-3",
+      "name": "how dense the ice is"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the pull at the ground"
+     },
+     "y": {
+      "kind": "ice.yield_stress",
+      "unit": "Pa",
+      "name": "the push at which ice gives way, Pa"
+     },
+     "z": {
+      "kind": "model.least_gravity",
+      "unit": "m s-2",
+      "name": "the least gravity asked about, m/s²"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "ice.sheet_thickness",
+      "unit": "m",
+      "name": "how thick the ice is"
+     }
+    },
+    "source": {
+     "text": "Nye, J. F. 1952, Nature 169, 529: a method of calculating the thicknesses of the ice-sheets",
+     "doi": "10.1038/169529a0",
+     "where": "a perfectly plastic sheet on level ground"
+    },
+    "explain": {
+     "curious": "In places the ice over Antarctica is nearly five kilometres thick. Ice spreads under its own weight, so a sheet can only be thick if it is wide.",
+     "science": "Ice that gives way at a fixed stress has a parabolic profile: its height goes as the square root of the distance from its edge."
+    },
+    "examples": [
+     {
+      "n": 5.0,
+      "s": 100000.0,
+      "rho": 917.0,
+      "g": 9.8,
+      "h": 3335.8175892450313
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -8,7 +8,7 @@
   import { bodyControlsFor } from "../../../views/body/src/controls.ts";
   import { DEFAULT_VIEW, GLOBE_INSTRUMENT, frontView, type PostcardView } from "../../../ui-contract/src/index.ts";
   import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, someNames, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, postcardPng, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { dateWords, defaultCalendar, formatYears, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
+  import { dateWords, ageClock, dateFrom, defaultCalendar, fromPackCalendar, starsOf } from "../../../chart-grammar/src/index.ts";
   import { DIAL_CHOICES, DIAL_WORDS, RIDE_STOP_WORDS, ZOOM_DIALS, flightEvents, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, fromPresent, isTravelogue, routeEvents, stopCaption, travelFor, travelLine, withAlong, withDial, zoomFroms, type Approach, type ArriveBy, type RideEvent, type TravelDials } from "../../../ui-contract/src/index.ts";
   import { drawStill, stillBlocker } from "./still.ts";
   import Send from "./Send.svelte";
@@ -192,8 +192,10 @@
     const w = about ? scene.subjects.find((s) => s.address === about)?.label : null;
     return b.scope === scene.system ? (w ? `${w}, ${scene.title}` : scene.title) : (w ?? card.name);
   });
-  // In this system, a date on its calendar; from elsewhere, the universe's own clock (its calendar is not ours).
-  const when = $derived(b.scope === scene.system ? dateWords(b.at_yr, calendar, true) : `${formatYears(b.at_yr)} on its system's clock`);
+  const said = (a: { words: string; since: string }) => `${a.words}, ${a.since}`;
+  // In this system, both clocks: a date on its calendar and the star's age. From elsewhere, only the age of its own star:
+  // its calendar is not ours.
+  const when = $derived(b.scope === scene.system ? `${dateWords(b.at_yr, calendar, true)}, ${dateFrom(calendar)}. ${said(ageClock(b.at_yr, starsOf(scene)))}` : said(ageClock(b.at_yr)));
   const view = $derived(b.view);
   // The lens by name where its band has several (LN1): "Infrared band (Thermal infrared)".
   const lensNamed = (v: ViewChoice | undefined) => {

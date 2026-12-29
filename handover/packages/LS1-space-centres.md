@@ -12,6 +12,7 @@ Alex, 27 Dec 2026: "can we use our base tool to actually model the space centres
 
 ## Traps
 
+- One lands `beside_m` off a thing towards the equator, unless its row says which side is open (`beside_deg`). 39A and 39B have their crawler ramp to the south: landing there stood you inside it (mended 28 Dec 2026). How far off comes from the height, so the whole tower is in view from where one first stands, up to 70 m nearer than the lander. Give a new pad with something long beside it a `beside_deg`.
 - The first ask inside a patch answers from the globe and lists the files as wanted; the worker fetches them and asks again. Code that keeps ground of its own must compare `sse_kept::partials()` before and after.
 - Outside a patch, the globe's made-up roughness still raises false islands on a shallow sea shelf. A patch must reach past what the eye sees.
 - Chart style on the ground does not draw built things; look in True or Wireframe.

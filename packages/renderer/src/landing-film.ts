@@ -290,6 +290,33 @@ export function craftUp(velocity: V3, up: V3, lift_to_drag = 0): V3 {
   return norm([up[0] + (back[0] - up[0]) * w, up[1] + (back[1] - up[1]) * w, up[2] + (back[2] - up[2]) * w]);
 }
 
+/** How far a craft that falls belly first has turned onto its tail: 0 on its belly, 1 upright. The turn is over as its engines light. */
+export const flipTurn = (t_s: number, lit_s: number | null, turn_s: number): number => (lit_s === null ? 0 : smooth(lit_s - Math.max(0.1, turn_s), lit_s, t_s));
+
+/**
+ * The same for a craft that falls on its belly and lands on its tail (a lander's `flip`): on its belly its length lies
+ * across the wind, nose ahead and a little raised by the lift it flies on, and flat once it only falls; then it swings
+ * upright by `turned`. `heading` is the way it goes over the ground.
+ */
+export function flipUp(velocity: V3, up: V3, heading: V3, lift_to_drag: number, turned: number): V3 {
+  const tail = craftUp(velocity, up);
+  const speed = Math.hypot(...velocity);
+  if (turned >= 1 || !(speed > 0)) return tail;
+  const wind = norm(velocity);
+  const over: V3 = [heading[0] + up[0], heading[1] + up[1], heading[2] + up[2]];
+  const along = over[0] * wind[0] + over[1] * wind[1] + over[2] * wind[2];
+  const across = norm([over[0] - along * wind[0], over[1] - along * wind[1], over[2] - along * wind[2]]);
+  const lean = Math.atan(lift_to_drag) * smooth(120, 500, speed);
+  const belly = norm([0, 1, 2].map((k) => across[k]! * Math.cos(lean) + wind[k]! * Math.sin(lean)) as V3);
+  // Along the arc from the one to the other.
+  const cos = Math.min(1, Math.max(-1, belly[0] * tail[0] + belly[1] * tail[1] + belly[2] * tail[2]));
+  const arc = Math.acos(cos);
+  const sin = Math.sin(arc);
+  if (sin < 1e-4) return turned > 0.5 ? tail : belly;
+  const [a, b] = [Math.sin((1 - turned) * arc) / sin, Math.sin(turned * arc) / sin];
+  return norm([0, 1, 2].map((k) => belly[k]! * a + tail[k]! * b) as V3);
+}
+
 /** A point on a craft flying with its top along `top`: so far toward its nose and so far up from its base, metres. */
 export function onCraft(at: V3, heading: V3, top: V3, ahead_m: number, up_m: number): V3 {
   const along = heading[0] * top[0] + heading[1] * top[1] + heading[2] * top[2];

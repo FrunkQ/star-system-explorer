@@ -4,9 +4,9 @@
   derived values are read-only and open the kernel's explanation.
 -->
 <script lang="ts">
-  import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
-  import { Card, CardField, KnownTo, Stamp, opensFrom } from "../../../chart-grammar/src/index.ts";
+  import { Card, CardField, KnownTo, Stamp, ageWords, opensFrom, starsOf } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
   import Explain from "./Explain.svelte";
   import NameCard from "./NameCard.svelte";
@@ -14,7 +14,7 @@
   import { craftModel } from "../../../renderer/src/index.ts";
   // Imported, not loaded on demand: the player screens already hold it (the party ship's picture), and a dynamic
   // import here moved the bundler's shared helpers into the player-facts chunk a sealed screen must never fetch.
-  import { AttachRow, DestroyRow, ShipBuilder, StateRow } from "../../ship/src/index.ts";
+  import { AttachRow, DestroyRow, PartyButton, ShipBuilder, StateRow } from "../../ship/src/index.ts";
   import type { BuildRecipe } from "../../../renderer/src/index.ts";
   import { stateWay, type PlayerSubject, type ShipState } from "../../../ui-contract/src/index.ts";
   import BodyPicture from "../../body/src/BodyPicture.svelte";
@@ -211,7 +211,7 @@
     const r = await commitEdit(ctx.session, ws, { address: subject.address, field: e.field, value: e.value, display: p.display, before: { value: e.before, display: shownOf(f) } });
     switch (r.status) {
       case "applied":
-        note = `Inked at ${sayNumber(ws.now_yr / 1e9, 0, { decimals: 2 })} Gyr as event ${r.event_id.slice(0, 8)}`;
+        note = `Inked at ${ageWords(ws.now_yr, starsOf(scene))} as event ${r.event_id.slice(0, 8)}`;
         return null;
       case "pending":
         return "Sent to the GM to approve.";
@@ -345,6 +345,7 @@
           <div class="craft-rows">
           {#key craft.address}<StateRow session={ctx.session} construct={craft} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} now_s={ws.time?.now_s} tick={ws.revision} bind:standing={craftStanding} bind:design={craftDesign} />{/key}
           {#if shipNow}{#key craft.address}<AttachRow session={ctx.session} system={scene.system} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} />{/key}{#if ["set", "begin"].includes(stateWay(ws.desk, ctx.session.seat.authority === "gm"))}{#key craft.address}<DestroyRow {ctx} system={scene.system} ship={shipNow} ships={ctx.ships?.()?.now.ships ?? []} />{/key}{/if}{/if}
+          {#key craft.address}<PartyButton session={ctx.session} {ws} system={scene.system} {craft} name={shipNow?.name || craft.address} />{/key}
           </div>
           {#if craftDesign}{#key craftDesign}<div class="craft-model" data-craft-model={craft.address}><ShipBuilder {ctx} saved={craftDesign.build} states={craftDesign.states} standing={craftStanding} ontrue={beside} readonly /></div>{/key}{/if}
         {/if}

@@ -189,6 +189,12 @@ impl Terrain for sse_surface::atlas::Atlas {
     }
 }
 
+impl Terrain for sse_surface::kept::BroadMap {
+    fn ground(&self, d: [f64; 3]) -> (f64, bool) {
+        sse_surface::kept::BroadMap::ground(self, d)
+    }
+}
+
 fn rad(x: f64) -> f64 {
     x * m::PI / 180.0
 }
@@ -698,8 +704,10 @@ pub fn imprint(
         cell.precip_mm_day = mean_rain * 3.0 * shield * shield;
         cell.temp_offset_k = 45.0 * (day_side - 0.32);
     }
-    // Marine layer: low deck over the sea under sinking subtropical air,
-    // where the water is cold. With a map, that is upwelling water off an
+    // Marine layer: low deck over the sea under sinking subtropical air, all
+    // of the sea there (W7c kept it to the cold water off coasts, and Earth's
+    // seas came out far clearer than MODIS has them; log FE3).
+    // With a map the coldest water is upwelling off an
     // eastern-boundary coast (Klein and Hartmann 1993): the trades' flank
     // of the subtropical high blows along the coast toward the equator,
     // Ekman transport carries the surface water offshore and cold water
@@ -732,7 +740,7 @@ pub fn imprint(
                 cell.temp_offset_k += fs.currents.boundary_warming_k * warm * gyre;
             }
         }
-        let extra = fs.marine_layer * sink * ocean_w * cold;
+        let extra = fs.marine_layer * sink * ocean_w;
         if extra > 0.01 {
             let l = &mut cell.layers[0];
             l.cloud_cover = (l.cloud_cover + extra).min(1.0);
@@ -758,8 +766,12 @@ pub fn imprint(
                 let f = (fs.orography.rain_per_m_s * w).min(4.0);
                 cell.precip_mm_day += mean_rain * f;
                 let l = &mut cell.layers[0];
-                l.cloud_cover = (l.cloud_cover + 0.5 * f.min(1.0)).min(1.0);
-                l.cloud_type = "nimbostratus".into();
+                let banked = 0.5 * f.min(1.0);
+                // The cloud is named for what makes most of it: a plain's slope banks next to none.
+                if banked >= l.cloud_cover {
+                    l.cloud_type = "nimbostratus".into();
+                }
+                l.cloud_cover = (l.cloud_cover + banked).min(1.0);
                 l.condensate = substance.clone();
             } else if w < 0.0 {
                 let dry = (1.0 + fs.orography.rain_per_m_s * (-w)).recip();

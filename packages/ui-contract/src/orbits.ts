@@ -166,9 +166,10 @@ export function withPhases(scene: SystemScene, phases: ReadonlyMap<string, numbe
     const v = s.orbit ? motions?.get(s.address) : undefined;
     const period_s = clock?.periods.get(s.address);
     const ax = s.orbit ? axes?.get(s.address) : undefined;
-    if (p === undefined || !s.orbit || (p === s.orbit.phase_deg && !r && period_s === undefined && !ax)) return s;
+    if (p === undefined || !s.orbit || (p === s.orbit.phase_deg && !s.orbit.spread && !r && period_s === undefined && !ax)) return s;
     moved = true;
-    return { ...s, orbit: { ...s.orbit, phase_deg: p, ...(r ? { r_m: r } : {}), ...(v ? { v_m_s: v } : {}), ...(period_s !== undefined && clock ? { period_s, at_s: clock.at_s } : {}), ...(ax ? { axes: ax } : {}) } };
+    const { spread: _spread, ...orbit } = s.orbit;
+    return { ...s, orbit: { ...orbit, phase_deg: p, ...(r ? { r_m: r } : {}), ...(v ? { v_m_s: v } : {}), ...(period_s !== undefined && clock ? { period_s, at_s: clock.at_s } : {}), ...(ax ? { axes: ax } : {}) } };
   });
   return moved ? { ...scene, subjects } : scene;
 }

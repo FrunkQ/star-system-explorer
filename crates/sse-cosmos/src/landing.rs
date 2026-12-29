@@ -24,6 +24,10 @@ pub(crate) struct Laws {
     size: Law,
     own: Law,
     steady: Law,
+    cooled: Law,
+    among: Law,
+    inward: Law,
+    richer: Law,
     sun: f64,
 }
 
@@ -37,6 +41,10 @@ impl Laws {
             size: law("sse.galaxy.disc_size_from_turning"),
             own: law("sse.galaxy.disc_own_speed"),
             steady: law("sse.galaxy.disc_steadiness"),
+            cooled: law("sse.galaxy.cooled_turning"),
+            among: law("sse.galaxy.lands_among"),
+            inward: law("sse.galaxy.inward_flow"),
+            richer: law("sse.galaxy.inflow_enrichment"),
             sun: sse_physics::constant_or_base("M_sun").expect("the sheet has M_sun"),
         }
     }
@@ -57,6 +65,42 @@ impl Laws {
             .iter()
             .map(|high| high - core::mem::replace(&mut low, *high))
             .collect()
+    }
+
+    /// How much the disc turns per mass where gas turning `mean` comes down.
+    pub fn among(&self, mean: f64) -> f64 {
+        let place = self.among.run1(&[mean * KPC * KMS]);
+        place.unwrap_or_else(|e| panic!("{e}")) / (KPC * KMS)
+    }
+
+    /// How fast, kpc per Gyr, gas `mean` turning drags each place's gas in,
+    /// given what lands there in a Gyr and what lies there (one unit of mass
+    /// for both), and how far out it is (kpc).
+    pub fn drags_in(&self, mean: f64, lands: &[f64], lies: &[f64], at: &[f64]) -> Vec<f64> {
+        let turn = [mean * KPC * KMS];
+        let place = [self.among(mean) * KPC * KMS];
+        let gyr = 1.0e9 * YR_JULIAN;
+        let rate: Vec<f64> = lands.iter().map(|x| x / gyr).collect();
+        let far: Vec<f64> = at.iter().map(|r| r * KPC).collect();
+        let mut out = vec![0.0; at.len()];
+        self.inward
+            .run_many(&[&turn, &place, &rate, lies, &far], &mut out)
+            .unwrap_or_else(|e| panic!("{e}"));
+        out.iter().map(|u| u * gyr / KPC).collect()
+    }
+
+    /// Metals in gas flowing into a galaxy over its halo gas's, for a halo
+    /// of `halo` solar masses.
+    pub fn richer(&self, halo: f64) -> f64 {
+        let e = self.richer.run1(&[halo * self.sun]);
+        e.unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// How much gas turns per mass once it has cooled out of hot gas that
+    /// turns `hot` per mass.
+    pub fn cools(&self, hot: f64) -> f64 {
+        let kept = self.cooled.run1(&[hot * KPC * KMS]);
+        kept.unwrap_or_else(|e| panic!("{e}")) / (KPC * KMS)
     }
 
     /// Stars made a year on each square parsec, for the gas it holds (solar
@@ -132,8 +176,8 @@ pub(crate) struct Left {
 
 pub(crate) struct Gas {
     msun: [f64; BINS],
-    /// What winds threw out of each bin, not yet back.
-    out: [f64; BINS],
+    /// What winds threw out, not yet back.
+    out: Left,
     /// The disc's stars, by the turning they were born with.
     stars: [f64; BINS],
     edges: [f64; BINS + 1],
@@ -152,7 +196,7 @@ impl Gas {
         let at = |i: f64| LEAST * m::pow(MOST / LEAST, i / BINS as f64);
         Gas {
             msun: [0.0; BINS],
-            out: [0.0; BINS],
+            out: Left::default(),
             stars: [0.0; BINS],
             edges: core::array::from_fn(|i| at(i as f64)),
             mid: core::array::from_fn(|i| at(i as f64 + 0.5)),
@@ -178,18 +222,18 @@ impl Gas {
         spread(&self.laws, &mut self.msun, &self.edges, msun, each);
     }
 
-    /// `msun` of what the winds threw out falls back, each part to where it
-    /// left: it kept its turning.
-    // plumbing: moves an even share of every bin back.
-    pub fn fall_back(&mut self, msun: f64) {
-        let had: f64 = self.out.iter().sum();
-        if had > 0.0 {
-            let share = (msun / had).min(1.0);
-            for (gas, out) in self.msun.iter_mut().zip(&mut self.out) {
-                *gas += *out * share;
-                *out -= *out * share;
-            }
-        }
+    /// `msun` of what the winds threw out joins the hot gas round the galaxy,
+    /// with its share of the turning it left with.
+    // plumbing: takes an even share.
+    pub fn gives_back(&mut self, msun: f64) -> Left {
+        let share = (msun / self.out.msun.max(1.0e-30)).min(1.0);
+        let gone = Left {
+            msun: self.out.msun * share,
+            turn: self.out.turn * share,
+        };
+        self.out.msun -= gone.msun;
+        self.out.turn -= gone.turn;
+        gone
     }
 
     /// Stars form for `years` in a disc whose halo is `reach` kpc across.
@@ -238,12 +282,13 @@ impl Gas {
             let stars = left * self.rate[i] * years;
             self.msun[i] = left;
             self.stars[i] += (1.0 - p.return_fraction) * stars;
-            self.out[i] += stars * self.wind[i];
             for (x, msun) in [(&mut made, stars), (&mut blown, stars * self.wind[i])] {
                 x.msun += msun;
                 x.turn += msun * self.mid[i];
             }
         }
+        self.out.msun += blown.msun;
+        self.out.turn += blown.turn;
         [made, blown]
     }
 
@@ -320,14 +365,18 @@ impl Gas {
     /// of it: an even share leaves, or more comes turning `each`.
     // plumbing: scales the bins.
     pub fn now_holds(&mut self, msun: f64, thrown: f64, each: f64) {
-        for (bins, want) in [(&mut self.msun, msun), (&mut self.out, thrown)] {
-            let had: f64 = bins.iter().sum();
-            if want > had {
-                spread(&self.laws, bins, &self.edges, want - had, each);
-            } else if had > 0.0 {
-                *bins = bins.map(|x| x * want / had);
-            }
+        let had = self.total();
+        if msun > had {
+            spread(&self.laws, &mut self.msun, &self.edges, msun - had, each);
+        } else if had > 0.0 {
+            self.msun = self.msun.map(|x| x * msun / had);
         }
+        if thrown > self.out.msun {
+            self.out.turn += (thrown - self.out.msun) * each;
+        } else if self.out.msun > 0.0 {
+            self.out.turn *= thrown / self.out.msun;
+        }
+        self.out.msun = thrown;
     }
 }
 

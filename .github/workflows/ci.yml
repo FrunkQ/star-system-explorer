@@ -264,6 +264,8 @@ jobs:
       - run: node tests/ui/saves.e2e.mjs chromium firefox
       - run: node tests/ui/campaign-file.e2e.mjs
       - run: node tests/ui/fresh.e2e.mjs chromium firefox --screens ui-screens
+      # A page left open across a deploy: says so, keeps the campaign, reloads only when pressed.
+      - run: node tests/ui/site-update.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/biosphere.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/time.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/desk-memory.e2e.mjs chromium firefox --screens ui-screens
@@ -299,6 +301,8 @@ jobs:
       - run: node tests/ui/ship-states.e2e.mjs --screens ui-screens/ship-states
       # Ships attached to one another and let go (AT1), from a ship's card.
       - run: node tests/ui/attach-ships.e2e.mjs --screens ui-screens/attach-ships
+      # The players see those ships in their own 3D view (P3D1), as they know them.
+      - run: node tests/ui/players-ships.e2e.mjs --screens ui-screens/players-ships
       # The game master destroys a ship (DS1): a count stopped, one run out, undone, and a hull giving way.
       - run: node tests/ui/destroy-ship.e2e.mjs --screens ui-screens/destroy-ship
       # The star chooser (PR 615): pick a star for a new system.
@@ -335,7 +339,7 @@ jobs:
             tests: bug-hunt for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through
             expected: "object-menu|Build object selector and menus;view-controls|Build galaxy charts and histories"
           - group: 3
-            tests: route sector start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window
+            tests: route sector ships-with-faces starship-to-mars start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window
             expected: ""
     env: { SSE_TRUE: "off" }
     steps:

@@ -127,6 +127,8 @@
   let soon: ReturnType<typeof setTimeout> | undefined;
   $effect(() => () => clearTimeout(soon));
   function changed(next: NonNullable<typeof made>) {
+    // A base still being laid out must not land on top of what was just changed or opened.
+    gen++;
     made = next;
     clearTimeout(soon);
     soon = setTimeout(() => void size(), 200);

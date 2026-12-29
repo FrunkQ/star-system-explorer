@@ -13,6 +13,8 @@
 
 import type { BellyShip } from "./belly-lander.ts";
 import type { ShipMesh } from "./ship-mesh.ts";
+import { standingShape } from "./solid-pieces.ts";
+import { partToBuild, type PlacedPart } from "./ship-build.ts";
 import { say } from "../../ui-contract/src/index.ts";
 
 /** A craft's footing in its own frame, in units of its height: feet east and north (at heading 0, in order round). */
@@ -20,8 +22,12 @@ export interface LanderFooting {
   feet: readonly (readonly [number, number])[];
   /** The centre of mass's height above the pads. */
   com: number;
-  /** How far each leg can give, up or down, from its rest length. 0: no legs (a hull standing on its tail). */
+  /** How far each leg can give, up or down, from its rest length. 0: no legs (a hull standing on its tail, or on stiff legs). */
   stroke: number;
+  /** Its feet are stiff legs of its own design, not its stern's rim. */
+  on_legs?: boolean;
+  /** It stands on feet of its own that do not give (a craft that lies along the ground). */
+  own_feet?: true;
 }
 
 /** The stock lander's legs (surface-lander.ts builds them from these): radius, how far out the pads reach, pad size. */
@@ -41,24 +47,44 @@ export const STOCK_FOOTING: LanderFooting = {
 };
 
 /**
- * A designed ship standing on its tail (LR6b): it rests on its stern's rim, four points at the hull's half-width,
- * with no legs to give; its centre of mass at the middle of its hull (fudge register, "The lander settles on the
+ * Where a design's own legs meet the ground when it stands on its tail, (y, z) in its build: the middle of each leg's
+ * lowest outline. Null when it has fewer than three, or something else reaches lower than they do (it stands on that).
+ */
+export function tailFeet(placed: readonly PlacedPart[], lowest_m: number): [number, number][] | null {
+  const feet = placed.filter((q) => q.part.kind === "legs").map((q) => {
+    const { solids, radius_m: r } = standingShape(q);
+    const ends = (solids ?? []).map((b) => b.stations[0]!);
+    const at = Math.min(...ends.map((s) => s.at));
+    const corners = ends.filter((s) => s.at === at).flatMap((s) => s.corners);
+    const mid = (k: 0 | 1) => (corners.length ? (corners.reduce((a, c) => a + c[k], 0) / corners.length) * r : 0);
+    return partToBuild(q, [ends.length ? at * q.part.shape.length_m : 0, mid(0), mid(1)]);
+  });
+  return feet.length >= 3 && feet.every((f) => f[0] - lowest_m < 0.1) ? feet.map((f) => [f[1], f[2]]) : null;
+}
+
+/**
+ * A designed ship standing on its tail (LR6b): it rests on its own legs' feet (`tailFeet`), or with none on its
+ * stern's rim, four points at the hull's half-width, with no legs to give; its centre of mass at the middle of its hull (fudge register, "The lander settles on the
  * ground": no mass distribution along the ship yet). Units are the ship's length, as the lander draws it.
  */
-export function shipFooting(mesh: ShipMesh, belly?: BellyShip): LanderFooting {
+export function shipFooting(mesh: ShipMesh, belly?: BellyShip, feet?: readonly (readonly [number, number])[] | null): LanderFooting {
   if (belly) {
     // On its own feet, its middle between them; its hull's middle stands in for its centre of mass.
     const [lo, hi] = belly.landed.bounds;
     const H = hi[2] - lo[2];
     const mid = belly.feet.reduce((a, f) => a + f[0] / belly.feet.length, 0);
     const round = belly.feet.map((f) => [(f[0] - mid) / H, f[1] / H] as const).sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
-    return { feet: round, com: ((belly.hull[0][2] + belly.hull[1][2]) / 2 - lo[2]) / H, stroke: 0 };
+    return { feet: round, com: ((belly.hull[0][2] + belly.hull[1][2]) / 2 - lo[2]) / H, stroke: 0, own_feet: true };
   }
   const [lo, hi] = mesh.bounds;
   const len = hi[0] - lo[0];
   const [hlo, hhi] = mesh.hull_bounds;
   const r = len > 0 ? Math.max(hhi[1] - hlo[1], hhi[2] - hlo[2]) / 2 / len : 0.1;
   const com = len > 0 ? ((hlo[0] + hhi[0]) / 2 - lo[0]) / len : 0.5;
+  if (feet && len > 0) {
+    const round = feet.map(([y, z]) => [y / len, z / len] as const).sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
+    return { feet: round, com, stroke: 0, on_legs: true };
+  }
   return { feet: [0, 1, 2, 3].map((i) => [Math.cos((i * Math.PI) / 2) * r, Math.sin((i * Math.PI) / 2) * r] as const), com, stroke: 0 };
 }
 
@@ -229,8 +255,8 @@ export interface Touchdown {
   /** Every pad on the ground at the rest, and at the aimed spot (always for a rigid base, which rocks on three). */
   down: boolean;
   aimed_down: boolean;
-  /** It has legs (a rigid base stands on its tail). */
-  legs: boolean;
+  /** It has legs that give, stiff ones, or feet of its own under a craft that lies along the ground (a rigid base stands on its tail). */
+  legs: boolean | "stiff" | "feet";
   /** caution or danger once down (the kernel's hazard levels: danger over the limit, caution over 75% of it). */
   level: "ok" | "caution" | "danger";
 }
@@ -257,7 +283,7 @@ const badness = (f: LanderFooting, r: LanderRest, h_m: number, lim: TouchdownLim
  */
 export function touchdown(f: LanderFooting, h_m: number, heading_deg: number, aim: readonly [number, number], ground: Ground, lim: TouchdownLimits): Touchdown {
   const aimed = settle(f, h_m, heading_deg, aim, ground);
-  const told = (rest: LanderRest, moved_m: number, fit: boolean): Touchdown => restedAt({ rest, aimed, moved_m, fit, down: true, aimed_down: !hangs(f, aimed, h_m), legs: f.stroke > 0, level: "ok" }, f, rest, h_m, lim);
+  const told = (rest: LanderRest, moved_m: number, fit: boolean): Touchdown => restedAt({ rest, aimed, moved_m, fit, down: true, aimed_down: !hangs(f, aimed, h_m), legs: f.stroke > 0 || (f.own_feet ? "feet" : f.on_legs ? "stiff" : false), level: "ok" }, f, rest, h_m, lim);
   if (fitOf(f, aimed, h_m, lim)) return told(aimed, 0, true);
   const foot = Math.max(...f.feet.map(([x, y]) => Math.hypot(x, y))) * h_m;
   const reachM = lim.reach_heights * h_m;
@@ -296,7 +322,7 @@ export function restedAt(t: Touchdown, f: LanderFooting, rest: LanderRest, h_m: 
 export function touchdownWords(t: Touchdown): string {
   // A tenth of a degree is flat to a person: under it the sums only leave their own rounding.
   const deg = (v: number) => say(((Math.abs(v) < 0.05 ? 0 : v) * Math.PI) / 180, "angle", undefined, { sig: 2 }).text;
-  const feet = !t.legs ? "on its tail" : t.down ? "every foot down" : "a foot off the ground";
+  const feet = !t.legs ? "on its tail" : t.legs === "feet" ? "on its feet" : t.legs === "stiff" ? "on its legs" : t.down ? "every foot down" : "a foot off the ground";
   if (t.moved_m > 0) {
     const [dx, dy] = [t.rest.at_m[0] - t.aimed.at_m[0], t.rest.at_m[1] - t.aimed.at_m[1]];
     const dir = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(((Math.atan2(dx, dy) * 180) / Math.PI + 360) / 45) % 8];

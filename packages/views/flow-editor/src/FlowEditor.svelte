@@ -13,9 +13,11 @@
     ageYears,
     ownRowsOf,
     benchRef,
+    CRAFT_DRAWN,
     diffFlow,
     draftParam,
     draftParamValue,
+    facesHere,
     flowColumns,
     givenByWorld,
     lastRan,
@@ -27,6 +29,7 @@
     tryDraft,
     type AtomInfo,
     type ChangesTried,
+    type DeriveRef,
     type Derived,
     type Explanation,
     type FlowDoc,
@@ -37,6 +40,7 @@
   } from "../../../ui-contract/src/index.ts";
   import { Lenses, Padlock, References, Stamp, dateWords, defaultCalendarAt, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
   import BlockPage from "./BlockPage.svelte";
+  import FlowFace from "./FlowFace.svelte";
   import StartsForm, { type Making } from "./StartsForm.svelte";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
@@ -106,6 +110,23 @@
     const v = preview?.values.find((x) => x.flow === flow)?.values.find((x) => x.kind === kind)?.after;
     return v === undefined ? null : { value: v };
   };
+
+  // SF1: a flow that says how a craft feels is shown with the face it gives, for the values in force and for the draft's.
+  const faces = $derived(doc?.starts?.some((s) => (typeof s === "string" ? s : s.at) === CRAFT_DRAWN) ? facesHere(session.stack().base) : null);
+  const feelings = $derived(faces && now ? Object.fromEntries(Object.entries(now).map(([k, v]) => [k, v.value])) : null);
+  const drafted = $derived(feelings && preview ? { ...feelings, ...Object.fromEntries(Object.keys(feelings).flatMap((k) => { const v = after(k); return v ? [[k, v.value]] : []; })) } : null);
+
+  // The flow's own worked examples (its tests), to try it on where no body here uses it: each is a moment with its numbers.
+  type Example = { name: string; inputs: DeriveRef["inputs"] };
+  const examples = $derived.by<Example[]>(() => {
+    const all = Array.isArray(doc?.tests) ? (doc.tests as unknown as Partial<Example>[]) : [];
+    return doc?.inputs.some(givenByWorld) ? [] : all.filter((t): t is Example => typeof t?.name === "string" && !!t.inputs && doc!.inputs.every((i) => typeof t.inputs![i.name]?.value === "number"));
+  });
+  const tried = $derived(examples.find((t) => t.name === ws.bench?.label)?.name ?? "");
+  function tryExample(name: string) {
+    const t = examples.find((x) => x.name === name);
+    if (t) ws.bench = { flow, label: t.name, ref: { flow, inputs: t.inputs } };
+  }
 
   // CT1: what starts this flow, and when it last ran for the world on the bench (the kernel's own note of it).
   let starts = $state.raw<FlowStartsRead | null>(null);
@@ -251,7 +272,7 @@
   const num = (v: number) => (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(3) : String(Number(v.toPrecision(4))));
   const pretty = (k: string) => k.replace(/^[a-z]+\./, "").replace(/_/g, " ");
   const short = (atom: string) => atom.split(".").slice(-1)[0]!.replace(/_/g, " ");
-  const UNIT: Record<string, string> = { l_sun: "L☉", m_sun: "M☉", au: "AU", gyr: "Gyr", one: "" };
+  const UNIT: Record<string, string> = { w_m2: "W/m²", m_s: "m/s", l_sun: "L☉", m_sun: "M☉", au: "AU", gyr: "Gyr", one: "" };
   const inputText = (name: string) => {
     if (doc?.inputs.some((i) => i.name === name && givenByWorld(i))) return bench ? "from the world" : "pick a world";
     const v = bench?.ref.inputs[name];
@@ -284,7 +305,7 @@
 </script>
 
 <section class="editor" aria-label="Flow editor">
-  <header class="head">
+  <header class="head" class:faced={faces && feelings}>
     <div class="title">
       <label class="k" for="flow-pick">Flow</label>
       <select id="flow-pick" value={flow} onchange={(e) => ws.openFlow((e.currentTarget as HTMLSelectElement).value)}>
@@ -293,6 +314,7 @@
       {#if doc}<span class="meta">v{doc.version} · from {inForce?.pack}</span>{/if}
       {#if !isBase}<Stamp kind="changed-physics" title="Published by the campaign's own physics pack" />{/if}
     </div>
+    {#if faces && feelings}<div class="its-face"><FlowFace {faces} {feelings} {drafted} /></div>{/if}
     <div class="starts" aria-label="What starts this flow">
       {#if points.length}
         <span class="k">Starts when</span>
@@ -321,7 +343,14 @@
     </div>
     {#if making && starts}{#key making}<StartsForm {making} {starts} {seen} {ctx} onclose={() => (making = null)} />{/key}{/if}
     <div class="for">
-      {#if bench}<span class="k">Values for</span> <span class="who">{bench.label}</span>{#if noValues}<span class="muted"> · {noValues}</span>{/if}{:else}<span class="muted">No body uses this flow yet; values show once one does.</span>{/if}
+      {#if bench}<span class="k">Values for</span> {#if !tried}<span class="who">{bench.label}</span>{/if}{#if noValues}<span class="muted"> · {noValues}</span>{/if}{:else}<span class="muted">No body uses this flow yet; values show once one does.</span>{/if}
+      {#if examples.length && (faces || !bench || noValues || tried)}
+        <select class="try" aria-label="Try it on a worked example" value={tried} onchange={(e) => tryExample(e.currentTarget.value)} data-flow-example>
+          <option value="" disabled>Try it on an example…</option>
+          {#each examples as t (t.name)}<option value={t.name}>{t.name}</option>{/each}
+        </select>
+      {/if}
+      {#if !editable && session.seat.authority === "gm" && ctx.toEdit && doc?.nodes.some((n) => Object.keys(n.params ?? {}).length)}<button type="button" class="run" onclick={() => ctx.toEdit?.()} data-change-rules>Change its numbers</button>{/if}
     </div>
   </header>
 
@@ -441,6 +470,18 @@
     padding: 14px 404px 10px 88px;
     border-bottom: var(--sse-line) solid var(--sse-rule);
   }
+  @media (min-width: 1100px) {
+    .head.faced {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .head.faced > * {
+      grid-column: 1;
+    }
+    .head.faced > .its-face {
+      grid-area: 1 / 2 / span 3;
+    }
+  }
   .title {
     display: flex;
     align-items: center;
@@ -501,6 +542,17 @@
     font-family: var(--sse-font-display);
     font-style: italic;
     font-size: 16px;
+  }
+  .for {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    max-width: 100%;
+  }
+  .try {
+    max-width: min(100%, 34ch);
+    font-family: inherit;
   }
   .pad {
     padding: 24px;
@@ -717,6 +769,16 @@
     }
     .head {
       padding: 10px 12px;
+    }
+    /* The picker takes the room left on its line. Left to itself it is as wide as the longest block's name, and a new
+       block with a long one pushed the whole page sideways. */
+    .title {
+      width: 100%;
+    }
+    .title select {
+      flex: 1 1 0;
+      width: 0;
+      min-width: 0;
     }
     .canvas {
       padding: 0;

@@ -2194,6 +2194,70 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.ocean.coast_warmth_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "boundary_width",
+     "letter": "w"
+    },
+    {
+     "port": "basin_width",
+     "letter": "B"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "s"
+    }
+   ],
+   "references": [
+    "Stommel, H. 1948, Transactions, American Geophysical Union 29, 202: the westward intensification of wind-driven ocean currents. doi:10.1029/TR029i002p00202"
+   ],
+   "shown": "s = (w/B)(1 − e^(−B/w))",
+   "equation": {
+    "name": "How much of a gyre's warmth the open sea takes",
+    "formula": "s = if B > 0 and w > 0 then w / B * (1 - exp(-B / w)) else 0",
+    "inputs": {
+     "w": {
+      "kind": "ocean.boundary_width",
+      "unit": "m",
+      "name": "how wide the fast current along the coast is"
+     },
+     "B": {
+      "kind": "ocean.basin_width",
+      "unit": "m",
+      "name": "how wide the sea is there"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "ocean.contrast_share",
+      "unit": "1",
+      "name": "how much of the warmth or cold the slow return flow shows"
+     }
+    },
+    "source": {
+     "text": "Stommel, H. 1948, Transactions, American Geophysical Union 29, 202: the westward intensification of wind-driven ocean currents",
+     "doi": "10.1029/TR029i002p00202",
+     "where": "the fast current hugs one coast and fades across the sea"
+    },
+    "explain": {
+     "curious": "The Gulf Stream is a narrow river in the sea. The water going home spreads over the whole Atlantic, so it hardly shows.",
+     "science": "The mean across the basin of a current that fades exponentially from the coast."
+    },
+    "examples": [
+     {
+      "w": 100000.0,
+      "B": 5000000.0,
+      "s": 0.02
+     }
+    ]
+   }
   }
  ]
 }

@@ -5,7 +5,8 @@
 // streak is drawn is the shader's.
 import type { FlashAsk, PlaceWeather } from "../../ui-contract/src/index.ts";
 import { meanG, skyOnGround, sunThrough, type GroundAir } from "./ground-air.ts";
-import { patchMean, type CloudPatch, type Shower } from "./ground-cloud-patch.ts";
+import type { CloudDecks } from "./cloud-cover.ts";
+import { patchMean, type CloudPatch, type Shower, type SiteCloud } from "./ground-cloud-patch.ts";
 
 /** The cloud over the site as one deck: heights in the site's frame, metres. */
 export interface CloudDeck {
@@ -56,9 +57,21 @@ export const underDeck = (d: CloudDeck | null): number => (d ? 1 - d.cover * (1 
  * a wet place can stand in one of its gaps. Only where most of the cell is under cloud, and with that cloud's own share
  * and depth: a dry place's trace of rain comes from little cloud and fills no gap.
  */
-export function showerOver(p: PlaceWeather | null): Shower | null {
+function showerOver(p: PlaceWeather | null): Shower | null {
   const w = groundWeather(p, 0);
   return w?.falls && w.deck && w.deck.cover >= UNDER_CLOUD ? { cover: w.deck.cover, depth: w.deck.optical_depth } : null;
+}
+
+/** The site's own cloud for the orbit view's table: its share and depth in each deck, told apart by their tops, and what it rains from. */
+export function siteCloud(p: PlaceWeather | null, decks: Pick<CloudDecks, "heights">): SiteCloud | null {
+  if (!p) return null;
+  const tops = decks.heights?.map((h) => h.top_m) ?? [];
+  const own: Shower[] = tops.map(() => ({ cover: 0, depth: 0 }));
+  for (const c of p.now.clouds) {
+    const k = tops.reduce((best, top, i) => (Math.abs(top - c.top_m) < Math.abs(tops[best]! - c.top_m) ? i : best), 0);
+    if (own[k] && c.cover > own[k].cover) own[k] = { cover: c.cover, depth: c.optical_depth ?? DEPTH_UNKNOWN };
+  }
+  return { decks: tops.some((t) => t > 0) ? own : null, rain: showerOver(p) };
 }
 
 /** The site's weather for the picture; `site_z` is the ground's height at the site in the drawing's frame. Null: nothing to draw. */

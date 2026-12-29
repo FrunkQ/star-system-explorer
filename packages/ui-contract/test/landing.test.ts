@@ -17,10 +17,9 @@ const text = (p: string) => readFileSync(new URL(p, root), "utf8");
 const packs = [JSON.parse(text("packs/base-physics/pack.json")), JSON.parse(text("packs/base-time/pack.json"))];
 
 test("the lander a world's air suggests", () => {
-  assert.equal(suggestLander(0, 250), "moon-lander");
-  assert.equal(suggestLander(0.006, 210), "mars-lander");
-  assert.equal(suggestLander(1.5, 94), "titan-probe");
-  assert.equal(suggestLander(1.013, 288), "capsule");
+  assert.equal(suggestLander(0), "turnstone");
+  assert.equal(suggestLander(1.4e-5), "turnstone", "Triton's trace of air");
+  for (const bar of [0.006, 1.013, 1.5, 92]) assert.equal(suggestLander(bar), "kittiwake");
 });
 
 test("a drop ship overhead is suggested to fly the drop", () => {
@@ -191,7 +190,8 @@ test("the Land screen's own link and title carry the landing (LR5b)", () => {
   assert.equal(landingTimeOf(180), "night");
   assert.equal(landingTimeOf(40), null, "14:40 is no quick hour");
   const capsule = { ...show, lander: "capsule", hour_deg: 40, site: { lat_deg: -3, lon_deg: 12, label: "" } };
-  assert.deepEqual(landingLinkSite(capsule), { lat_deg: -3, lon_deg: 12, lander: "capsule" });
+  assert.deepEqual(landingLinkSite(capsule), { lat_deg: -3, lon_deg: 12 }, "a kernel template is no craft to name");
+  assert.deepEqual(landingLinkSite({ ...capsule, lander: { mass_kg: 1 }, design: "turnstone" }), { lat_deg: -3, lon_deg: 12, lander: "turnstone" });
   assert.equal(landingTitle(capsule, "Mars"), "Mars, landing at 3° S, 12° E");
   assert.equal(landingLinkSite({ nope: 1 }), null);
 });

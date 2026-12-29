@@ -233,6 +233,8 @@ mod ship_states;
 mod ship_sums;
 #[cfg(test)]
 mod ship_sums_tests;
+#[cfg(test)]
+mod ships_told_tests;
 mod sky;
 mod sky_deaths;
 mod sky_nebulae;
@@ -266,6 +268,8 @@ mod star_light_tests;
 mod star_weather;
 #[cfg(test)]
 mod star_weather_tests;
+#[cfg(test)]
+mod starship_to_mars_tests;
 #[cfg(test)]
 mod start_hidden_tests;
 #[cfg(test)]
@@ -1607,12 +1611,14 @@ pub(crate) fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::A
 /// The blocks the kernel adds to the library: the logic set (J2:
 /// `logic.*`, `world.*`, `chance.*`) and the code blocks of crates above
 /// the physics (CB2: the climate's stages, `sse.climate.*`; RB6c:
-/// formation's, `sse.formation.*` and `sse.secular.*`; RB6w: the weather's,
+/// formation's, `sse.formation.*` and `sse.secular.*`; RB6: the
+/// ground's shapes, `sse_surface::profiles`; RB6w: the weather's,
 /// `sse.weather.*`; ND2: light on a wire, `sse_light::blocks`).
 pub(crate) fn kernel_blocks(r: &mut sse_flow::AtomRegistry) {
     sse_logic::register(r);
     sse_climate::stages::register(r);
     sse_formation::stages::register(r);
+    sse_surface::profiles::register(r);
     sse_weather::stages::register(r);
     sse_light::blocks::register(r);
 }
@@ -1745,6 +1751,30 @@ impl Kernel {
         ),
         Response,
     > {
+        self.body_weather(system, body, at_s, false)
+            .map(|(c, epoch_myr, b, moons, _)| (c, epoch_myr, b, moons))
+    }
+
+    /// [`Self::body_conditions`], with the land and sea its weather stands
+    /// over where `map` asks for them: the heights the climate's own land and
+    /// coasts are read from. None where there is no ground or no air.
+    #[allow(clippy::type_complexity)]
+    fn body_weather(
+        &mut self,
+        system: &str,
+        body: &str,
+        at_s: Option<i64>,
+        map: bool,
+    ) -> Result<
+        (
+            serde_json::Value,
+            f64,
+            sse_surface::Body,
+            Vec<sse_climate::forcing::MoonPull>,
+            Option<sse_surface::kept::BroadMap>,
+        ),
+        Response,
+    > {
         let a: Address = system
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
@@ -1786,16 +1816,19 @@ impl Kernel {
         // its measured map's.
         let measured =
             adopt::measured_of(w.facts.get(&b.address)).map_err(|e| err("needs_files", e))?;
-        let x = (*sse_kept::get::<sse_surface::kept::Land>(&sse_surface::kept::LandAsk::new(
+        let land = sse_surface::kept::LandAsk::new(
             &s,
             &env,
             &u.seed,
             epoch_gyr,
             b.oceans,
             measured.as_ref().map(|m| m.world.as_str()),
-        )))
-        .clone();
-        let mut x = x;
+        );
+        let map = (map && env.kind != "cloud-deck" && b.pressure_bar > 0.0)
+            .then(|| sse_surface::kept::BroadMap::of(&land))
+            .transpose()
+            .map_err(|e| err("needs_files", e))?;
+        let mut x = (*sse_kept::get::<sse_surface::kept::Land>(&land)).clone();
         if x.gases.is_none() {
             x.gases = adopt::catalogued_gases(w.facts.get(&b.address));
         }
@@ -1808,6 +1841,7 @@ impl Kernel {
             epoch_myr,
             b,
             moons,
+            map,
         ))
     }
 

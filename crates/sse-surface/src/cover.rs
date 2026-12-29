@@ -33,11 +33,12 @@
 use crate::atlas::{Atlas, COVERS, MATERIALS};
 use crate::climate::WorldClimate;
 use crate::impacts::Crater;
+use crate::laws;
 use crate::regimes::Landform;
 use crate::{Range, SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
-use sse_core::math as m;
+use sse_core::{math as m, sphere};
 use std::collections::BTreeMap;
 
 pub const COVER_VERSION: &str = "surface-cover-v1";
@@ -242,29 +243,17 @@ impl Air {
     /// the adiabat up to the tropopause pressure, isothermal above (Robinson
     /// and Catling 2014). Below the datum (giants) the adiabat continues.
     pub fn profile(&self, s: &CoverSettings, g: f64, z_m: f64) -> (f64, f64) {
-        let gam = self.lapse_k_km(s, g) / 1000.0;
-        let r = R_GAS / self.molar_kg;
-        let (t0, p0) = (self.t_surface_k, self.pressure_bar);
-        if gam <= 0.0 {
-            let h = r * t0 / g;
-            return (t0, p0 * m::exp(-z_m / h));
-        }
-        let ex = g / (r * gam);
-        let at = |z: f64| {
-            let t = t0 - gam * z;
-            (t, p0 * m::pow(t / t0, ex))
-        };
-        let pt = s.tropopause_bar.min(p0);
-        // Height of the tropopause: T where (T/T0)^ex = pt/p0.
-        let t_tr = t0 * m::pow(pt / p0, 1.0 / ex);
-        let z_tr = (t0 - t_tr) / gam;
-        if z_m <= z_tr {
-            let (t, p) = at(z_m);
-            (t, p)
-        } else {
-            let h = r * t_tr / g;
-            (t_tr, pt * m::exp(-(z_m - z_tr) / h))
-        }
+        let x = [
+            self.t_surface_k,
+            self.pressure_bar,
+            self.molar_kg,
+            self.lapse_k_km(s, g) / 1000.0,
+            g,
+            s.tropopause_bar,
+            z_m,
+        ];
+        let [t, p] = laws::ask_all(&laws::held("sse.surface.air_column"), &x);
+        (t, p)
     }
 }
 
@@ -762,25 +751,8 @@ pub struct Layers {
 /// Depths at which a world reads its snow cover share off the block (PQ15c).
 const COVER_STEPS: usize = 256;
 
-fn from_lat_lon(lat_deg: f64, lon_deg: f64) -> [f64; 3] {
-    let (la, lo) = (lat_deg.to_radians(), lon_deg.to_radians());
-    [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)]
-}
-
-fn lat_lon(v: [f64; 3]) -> (f64, f64) {
-    (
-        m::asin(v[2].clamp(-1.0, 1.0)).to_degrees(),
-        m::atan2(v[1], v[0]).to_degrees(),
-    )
-}
-
 fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn norm(a: [f64; 3]) -> [f64; 3] {
-    let l = m::sqrt(dot(a, a)).max(1e-300);
-    [a[0] / l, a[1] / l, a[2] / l]
 }
 
 fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -789,11 +761,6 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
         a[2] * b[0] - a[0] * b[2],
         a[0] * b[1] - a[1] * b[0],
     ]
-}
-
-/// Great-circle angle between two unit vectors, radians.
-fn angle(a: [f64; 3], b: [f64; 3]) -> f64 {
-    m::acos(dot(a, b).clamp(-1.0, 1.0))
 }
 
 /// PQ15: the share of the air over each cell of one band that has come over
@@ -805,17 +772,15 @@ fn angle(a: [f64; 3], b: [f64; 3]) -> f64 {
 /// McKinnon et al. 2013. Round the band the march closes on itself: from
 /// zero a lap ends at S, and from its periodic start c0 it ends at
 /// c0 aᴺ + S = c0.
+// plumbing: marches the air round one band and closes the loop; how much
+// it remembers across a cell is the block's.
 pub fn air_land_row(liquid: &[bool], cell_m: f64, reach_m: f64, easterly: bool) -> Vec<f64> {
     let n = liquid.len();
     let mut out = vec![0.0; n];
     if n == 0 {
         return out;
     }
-    let a = if reach_m > 0.0 {
-        m::exp(-cell_m / reach_m)
-    } else {
-        0.0
-    };
+    let a = laws::run("sse.surface.air_memory", &[cell_m, reach_m]);
     // Downwind order: from the east the air moves west, cell n-1 first.
     let at = |q: usize| if easterly { n - 1 - q } else { q };
     let land = |q: usize| if liquid[at(q)] { 0.0 } else { 1.0 };
@@ -844,6 +809,7 @@ pub fn air_land_row(liquid: &[bool], cell_m: f64, reach_m: f64, easterly: bool) 
 /// north-south width, `cos_lat` shrinks its east-west one; longitude wraps,
 /// and the poles take a one-sided difference.
 #[allow(clippy::too_many_arguments)]
+// plumbing: the slope of a grid by its neighbours, geometry.
 fn slope_at(
     hgt: &[f64],
     liq: &[bool],
@@ -1099,7 +1065,7 @@ pub fn layers(
         for j in 0..nlon {
             let la = -90.0 + (i as f64 + 0.5) * step;
             let lo = -180.0 + (j as f64 + 0.5) * step;
-            let (h, p) = atlas.height(from_lat_lon(la, lo), 0);
+            let (h, p) = atlas.height(sphere::from_lat_lon(la, lo), 0);
             hgt[i * nlon + j] = h;
             liq[i * nlon + j] = p.liquid;
             // Only land is climbed; a sea cell's crest is never read.
@@ -1108,7 +1074,9 @@ pub fn layers(
                 .map(|q| {
                     let f = |k: usize| ((k as f64 + 0.5) / ACROSS as f64 - 0.5) * step;
                     let (y, x) = (la + f(q / ACROSS), lo + f(q % ACROSS));
-                    atlas.height_near(from_lat_lon(y, x), 0, &mut near).0
+                    atlas
+                        .height_near(sphere::from_lat_lon(y, x), 0, &mut near)
+                        .0
                 })
                 .fold(h, f64::max);
         }
@@ -1531,6 +1499,7 @@ fn place_by_rule(
     inp: &CoverInputs,
 ) {
     let step = ly.grid_deg;
+    let fit = laws::held("sse.surface.settling_fit");
     let cell_area = |i: usize| {
         let la0 = (-90.0 + i as f64 * step).to_radians();
         let la1 = (-90.0 + (i + 1) as f64 * step).to_radians();
@@ -1562,7 +1531,7 @@ fn place_by_rule(
                 .any(|&(a, b)| liq[a * nlon + b]);
             let h = hgt[c];
             let t = ly.climate.t_at(la.to_radians(), h);
-            let dir = from_lat_lon(la, lo);
+            let dir = sphere::from_lat_lon(la, lo);
             let deposit = ly.deposit_at(dir, rk) != 0;
             let nb = |a: usize, b: usize| hgt[a * nlon + b];
             let dx = step.to_radians() * rk * 1000.0 * m::cos(la.to_radians()).max(0.05);
@@ -1586,12 +1555,13 @@ fn place_by_rule(
                 continue;
             }
             let wetness = ly.wet[c] as f64 / 255.0;
+            let [mild, flat, low] = laws::ask_all(&fit, &[t, slope_deg, h]);
             let f = |name: &str| match name {
                 "water" => wetness,
                 "coast" => coast as u8 as f64,
-                "flat" => (1.0 - slope_deg / 10.0).clamp(0.0, 1.0),
-                "temperate" => m::exp(-((t - 288.0) / 15.0) * ((t - 288.0) / 15.0)),
-                "low" => (1.0 - h.max(0.0) / 3000.0).clamp(0.0, 1.0),
+                "flat" => flat,
+                "temperate" => mild,
+                "low" => low,
                 "resource" => deposit as u8 as f64,
                 "equator" => m::cos(la.to_radians()),
                 _ => 0.0,
@@ -1619,10 +1589,10 @@ fn place_by_rule(
             };
             let la = -90.0 + (i as f64 + 0.5) * step + jit(0);
             let lo = -180.0 + (j as f64 + 0.5) * step + jit(1);
-            let dir = from_lat_lon(la, lo);
+            let dir = sphere::from_lat_lon(la, lo);
             if placed
                 .iter()
-                .any(|p| angle(*p, dir) * rk < bk.min_spacing_km)
+                .any(|p| sphere::angle(*p, dir) * rk < bk.min_spacing_km)
             {
                 continue;
             }
@@ -1675,14 +1645,14 @@ fn reshape(
             width_km,
             at_myr,
         } => {
-            let a = from_lat_lon(from[0], from[1]);
-            let b = from_lat_lon(to[0], to[1]);
-            let mid = norm([a[0] + b[0], a[1] + b[1], a[2] + b[2]]);
-            let len = angle(a, b) * rk;
+            let a = sphere::from_lat_lon(from[0], from[1]);
+            let b = sphere::from_lat_lon(to[0], to[1]);
+            let mid = sphere::unit([a[0] + b[0], a[1] + b[1], a[2] + b[2]]);
+            let len = sphere::angle(a, b) * rk;
             // Tangent along the great circle at the midpoint, toward `to`.
-            let n = norm(cross(a, b));
-            let axis = norm(cross(n, mid));
-            let (la, lo) = lat_lon(mid);
+            let n = sphere::unit(cross(a, b));
+            let axis = sphere::unit(cross(n, mid));
+            let (la, lo) = sphere::lat_lon(mid);
             if *height_m > ly.max_relief_m {
                 impossible = Some(format!(
                     "a range {:.0} m high cannot stand at {:.2} m/s² (rock supports about {:.0} m)",
@@ -1727,7 +1697,7 @@ fn reshape(
             if shown {
                 ly.craters.push(Crater {
                     id: id.clone(),
-                    dir: from_lat_lon(*lat_deg, *lon_deg),
+                    dir: sphere::from_lat_lon(*lat_deg, *lon_deg),
                     lat_deg: *lat_deg,
                     lon_deg: *lon_deg,
                     d_km: *d_km,
@@ -1794,7 +1764,7 @@ fn reshape(
             if shown {
                 ly.floods.push(Flood {
                     id: id.clone(),
-                    dir: from_lat_lon(*lat_deg, *lon_deg),
+                    dir: sphere::from_lat_lon(*lat_deg, *lon_deg),
                     radius_km: *radius_km,
                     level_m: *level_m,
                     cover,
@@ -1814,7 +1784,7 @@ fn reshape(
             if shown {
                 ly.pins.push(PendingPin {
                     id: id.clone(),
-                    dir: from_lat_lon(*lat_deg, *lon_deg),
+                    dir: sphere::from_lat_lon(*lat_deg, *lon_deg),
                     height_m: *height_m,
                     radius_km: *radius_km,
                     at_myr: *at_myr,
@@ -1840,7 +1810,7 @@ fn reshape(
                 ly.built.push(Built {
                     id: id.clone(),
                     kind: kind.clone(),
-                    dir: from_lat_lon(*lat_deg, *lon_deg),
+                    dir: sphere::from_lat_lon(*lat_deg, *lon_deg),
                     lat_deg: *lat_deg,
                     lon_deg: *lon_deg,
                     radius_km: rad,
@@ -1904,7 +1874,7 @@ impl TileLayer {
 }
 
 /// KR5: whether a direction lies within `r_km` of a centre, answered as
-/// `angle(centre, v) * rk <= r_km` answers it, bit for bit. Two cosines a
+/// `sphere::angle(centre, v) * rk <= r_km` answers it, bit for bit. Two cosines a
 /// hair either side of the edge settle almost every sample with one dot
 /// product; only a sample within that hair of the edge works the angle out.
 /// The hair (a billionth of the angle plus 1e-12 rad) is far above the
@@ -1921,6 +1891,7 @@ pub(crate) struct Cap {
 }
 
 impl Cap {
+    // plumbing: cosines of a cap's edges, geometry.
     pub(crate) fn new(dir: [f64; 3], r_km: f64, rk: f64) -> Self {
         let ang = r_km / rk;
         let wide = ang * (1.0 + 1e-9) + 1e-12;
@@ -1955,7 +1926,7 @@ impl Cap {
         } else if d > self.in_above {
             true
         } else {
-            angle(self.dir, v) * self.rk <= self.r_km
+            sphere::angle(self.dir, v) * self.rk <= self.r_km
         }
     }
 }
@@ -2087,7 +2058,7 @@ impl Layers {
         let (Some(r), Some(p)) = (&self.snow, year_phase) else {
             return 0.0;
         };
-        let lat = m::asin(v[2].clamp(-1.0, 1.0));
+        let lat = sphere::latitude(v);
         let temps = self.climate.season_temps(lat, h, land);
         // Nothing falls as snow anywhere in the year: skip the sums.
         let coldest = temps.iter().cloned().fold(f64::INFINITY, f64::min);
@@ -2147,12 +2118,12 @@ impl Layers {
 
     /// A 0-255 grid value at a direction, 0 to 1 (bilinear, wrapping in longitude).
     pub(crate) fn grid_at(&self, grid: &[u8], v: [f64; 3]) -> f64 {
-        self.grid_at_deg(grid, lat_lon(v))
+        self.grid_at_deg(grid, sphere::lat_lon(v))
     }
 
     /// Any grid's value at a direction, `at` reading a cell by its index.
     pub(crate) fn grid_lerp(&self, v: [f64; 3], at: impl Fn(usize) -> f64) -> f64 {
-        self.lerp_deg(lat_lon(v), at)
+        self.lerp_deg(sphere::lat_lon(v), at)
     }
 
     /// [`Self::grid_at`] at a latitude and longitude, degrees.
@@ -2182,7 +2153,7 @@ impl Layers {
     /// Deposit code at a direction from the plate cells and point deposits.
     pub fn deposit_at(&self, v: [f64; 3], radius_km: f64) -> u8 {
         for dp in &self.deposits {
-            if angle(dp.dir, v) * radius_km <= dp.radius_km {
+            if sphere::angle(dp.dir, v) * radius_km <= dp.radius_km {
                 return DEPOSITS.iter().position(|k| *k == dp.kind).unwrap_or(0) as u8;
             }
         }
@@ -2196,7 +2167,7 @@ impl Layers {
         rk: f64,
         tags: &mut Vec<String>,
     ) -> TileLayer {
-        let near = |d: [f64; 3], r_km: f64| angle(d, centre) <= half + r_km / rk;
+        let near = |d: [f64; 3], r_km: f64| sphere::angle(d, centre) <= half + r_km / rk;
         let mut t = TileLayer::default();
         let rgb = |name: &str| self.colours.get(name).copied().unwrap_or([128, 128, 128]);
         for (c, name) in t.material_rgb.iter_mut().zip(MATERIALS) {
@@ -2276,8 +2247,8 @@ impl Layers {
         let mut ice_albedo = self.ice_albedo;
         // GA2: the place's latitude and longitude once, for every grid read.
         let (lat, ll) = {
-            let lat = m::asin(v[2].clamp(-1.0, 1.0));
-            (lat, (lat.to_degrees(), m::atan2(v[1], v[0]).to_degrees()))
+            let (la, lo) = sphere::lat_lon_rad(v);
+            (la, (la.to_degrees(), lo.to_degrees()))
         };
         let grid = |g: &[u8]| (!g.is_empty()).then(|| self.grid_at_deg(g, ll));
         let wet = grid(&self.wet).unwrap_or(0.0);
@@ -2455,7 +2426,7 @@ impl Layers {
 
     /// Why the ground at a place is covered and built as it is.
     pub fn explain(&self, lat_deg: f64, lon_deg: f64, h_m: f64, radius_km: f64) -> Vec<String> {
-        let v = from_lat_lon(lat_deg, lon_deg);
+        let v = sphere::from_lat_lon(lat_deg, lon_deg);
         let mut out = vec![];
         if self.solid {
             let t = self.climate.t_at(lat_deg.to_radians(), h_m);
@@ -2500,7 +2471,7 @@ impl Layers {
         for d in self
             .deposits
             .iter()
-            .filter(|d| angle(d.dir, v) * radius_km <= d.radius_km)
+            .filter(|d| sphere::angle(d.dir, v) * radius_km <= d.radius_km)
         {
             out.push(format!("{}: {}", d.kind, d.cause));
             any = true;
@@ -2513,7 +2484,7 @@ impl Layers {
             ));
         }
         for b in &self.built {
-            if angle(b.dir, v) * radius_km <= b.radius_km {
+            if sphere::angle(b.dir, v) * radius_km <= b.radius_km {
                 out.push(format!("{} ({}): {}", b.id, b.placed_by, b.why.join("; ")));
             }
         }
