@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| AG4-first-form. blocks `sse.surface.sea_cover`, `sse.atmosphere.land_runoff`, `sse.atmosphere.rock_uptake`, `sse.atmosphere.carbonate_return`, `crates/sse-air/src/rock.rs` | The heat that says whether plates move is only what a world's uranium, thorium and potassium make. Carbon on land rides the plates like carbon on the sea floor. No water goes down with it | Plates are asked before the heat engine has run; its melting is read afterwards (AG4-lava-from-the-heat-engine) | The heat engine's own flow asked for plates too; the deep water cycle (`sse.melt.regassing`) in the same step | first form |

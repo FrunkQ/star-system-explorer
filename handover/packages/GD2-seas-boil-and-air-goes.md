@@ -65,6 +65,23 @@ ground was laid again only for a thousandth of the sea, metres of depth, so a be
 centimetres. The stars and a dying star's cloud stopped at the level line while the land's far edge stands below it, a dark
 strip: all the sky now ends where the star's disc does (`overLand`).
 
+**The giant's edge, 27 Dec.** The ground's sky cut a swollen star to a circle, though its own cells lift and drop its edge
+(`star.ts` `lumps`): where it dropped, a flat sliver stood in the sky. The face now brings its own edge and the glow round it,
+the same picture as from space (`starFaceTexels`, `round`; `star-face-edge.test.ts`). The sea is laid to a millionth.
+
+**Filming a sea that leaves.** Ixora's sea starts to fall at 4,615.7227 million years and is off a beach 14,000 years later,
+just before step 1. `--between "0-1*150^0.0002,1-2*100"` gives that slide about 70 pictures; `^0.5` gave it none.
+
+**The dwarf takes a colour, 28 Dec (for the film only).** `ground-ages.mjs --falls <Gyr>` gives the film's own Varrow a belt of
+0.05 Earth masses, stirred at that age of the star, and puts the gas step into the surface colour flow, both as the page reads
+its packs: nothing of it ships. Seed "lantern", stirred at 14.2 billion years: the dwarf and the whole shore go from orange to
+blue-green, are grey-green a billion years on, and orange again by 19.6. Looked at in the cloud's software True.
+
+**A film from the ground waits for its stars, 28 Dec.** The stars are read after the ground, bright ones first, so the first
+pictures of a film had few and the rest seemed to come out later. The ground view now says when its whole sky is in
+(`data-true-sky`, as the system view does) and `ground-ages.mjs` waits for it before its first picture. Seen here: 142 to 152
+lit sky pixels on both sides of the dwarf's change of colour, where the first picture had had 65 against 138.
+
 **What the next package needs.** One kernel answer to "this world at this date" (Alex, 21:26: "yes to all", question 5): the
 accounts' sea, air, gases and warmth, which today only `read_living_cover` gives, read by the card, the globe, the climate
 and the ground alike.

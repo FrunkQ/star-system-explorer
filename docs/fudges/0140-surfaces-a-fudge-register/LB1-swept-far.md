@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| LB1-swept-far. `sse_nav::blast::scar`, `dust_m` | The ground changes only where the gas itself lifts it: about 13 m round an Apollo lander, where orbit pictures show a faint brightening out to some 96 m (Clegg et al. 2014, doi 10.1016/j.icarus.2013.09.013) | The far part is most likely flying soil scouring ground the gas cannot lift, and following the grains is a job of its own | The blown grains' own paths and what they do where they land | known short, scar's middle checked |

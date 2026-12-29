@@ -187,6 +187,7 @@ pub(crate) fn plan_voyage(
     st: &Stars,
     t_myr: f64,
     pins: &[sse_cosmos::stars::StarSystem],
+    stands: &[crate::sightings::Stand],
     a: Ask,
 ) -> Result<serde_json::Value, Response> {
     let s = sse_nav::settings();
@@ -201,6 +202,26 @@ pub(crate) fn plan_voyage(
         Err(why) => (None, Some(why)),
     };
     let minimise = minimise(a.minimise)?;
+    // A system of the campaign's own answers to its address and to its
+    // slot's star, and is where it stands now, which need not be the cell
+    // its star was drawn in.
+    let stand = |a: &str| {
+        stands
+            .iter()
+            .find(|s| s.system == a || s.star.as_deref() == Some(a))
+    };
+    let own = |a: &str| stand(a).map_or(a.to_string(), |s| s.system.clone());
+    let cell_of = |a: &str| match stand(a) {
+        Some(s) => Some(s.cell),
+        None => cell_of(a),
+    };
+    let from = own(a.from);
+    let to = a.to.map(own);
+    let mut links = a.links.clone();
+    for l in &mut links.links {
+        l.a.at = own(&l.a.at);
+        l.b.at = own(&l.b.at);
+    }
     let c0 = cell_of(a.from).ok_or_else(|| bad(format!("{}: not a star system", a.from)))?;
     let c0 = a.drift.map_or(c0, |d| d.1);
     let c1 = match a.to {
@@ -211,8 +232,7 @@ pub(crate) fn plan_voyage(
     let hi = [0, 1, 2].map(|i| c0[i].max(c1[i]) + 1);
     // A link's far end may lie outside the box, and so may home once a ship is some way from it: their cells are
     // drawn too.
-    let far: Vec<[i64; 3]> = a
-        .links
+    let far: Vec<[i64; 3]> = links
         .links
         .iter()
         .flat_map(|l| [cell_of(&l.a.at), cell_of(&l.b.at)])
@@ -277,12 +297,53 @@ pub(crate) fn plan_voyage(
             id,
         });
     }
+    // The campaign's own systems among them, each once: its slot's star is
+    // it, and one with no slot (the Solar System) is one more.
+    for s in stands {
+        if !box_cells.contains(&s.cell) {
+            continue;
+        }
+        let i = match systems.iter().position(|x| Some(&x.id) == s.star.as_ref()) {
+            Some(i) => i,
+            None => {
+                systems.push(VoyageSystem {
+                    id: String::new(),
+                    name: String::new(),
+                    xyz_pc: s.xyz_pc,
+                    fuel: vec![],
+                    surveyed: false,
+                    fuel_odds: None,
+                    odds_from: String::new(),
+                    star: None,
+                });
+                systems.len() - 1
+            }
+        };
+        let x = &mut systems[i];
+        x.id = s.system.clone();
+        x.xyz_pc = s.xyz_pc;
+        if let Some(n) = &s.name {
+            x.name = n.clone();
+        } else if x.name.is_empty() {
+            x.name = s.system.clone();
+        }
+        x.star = s.well.or(x.star);
+        if let Some(f) = a.known_fuel.get(&s.system) {
+            x.fuel = f.clone();
+            x.surveyed = true;
+        }
+        x.surveyed |= a.surveyed.contains(&s.system);
+        if let Some(&o) = a.sensed_fuel.get(&s.system) {
+            x.fuel_odds = Some(o.clamp(0.0, 1.0));
+            x.odds_from = "the ship's sensors".into();
+        }
+    }
     let find = |id: &str| systems.iter().position(|s| s.id == id);
     let home = match a.home {
-        Some(h) => find(h)
+        Some(h) => find(&own(h))
             .map(|i| systems[i].xyz_pc)
             .ok_or_else(|| bad(format!("{h}: home is not in the cells searched")))?,
-        None => match (a.drift, find(a.from)) {
+        None => match (a.drift, find(&from)) {
             (Some((d, _)), _) => d.at_pc,
             (None, Some(i)) => systems[i].xyz_pc,
             (None, None) => {
@@ -293,8 +354,8 @@ pub(crate) fn plan_voyage(
             }
         },
     };
-    let goal = match a.to {
-        Some(t) => Goal::To(t.to_string()),
+    let goal = match to {
+        Some(t) => Goal::To(t),
         None => Goal::NearestUnvisited {
             visited: a.visited.to_vec(),
             home,
@@ -307,11 +368,9 @@ pub(crate) fn plan_voyage(
     };
     let result = match a.drift {
         Some((d, _)) => {
-            voyage::plan_from_drift(&ship, drive.as_ref(), &systems, d, &goal, &o, a.links)
+            voyage::plan_from_drift(&ship, drive.as_ref(), &systems, d, &goal, &o, &links)
         }
-        None => {
-            voyage::plan_with_links(&ship, drive.as_ref(), &systems, a.from, &goal, &o, a.links)
-        }
+        None => voyage::plan_with_links(&ship, drive.as_ref(), &systems, &from, &goal, &o, &links),
     };
     let means = |ship: &sse_nav::Ship| {
         let mut m: Vec<serde_json::Value> = vec![];

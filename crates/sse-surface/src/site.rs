@@ -80,9 +80,11 @@ pub fn site_over(
     let step = lim.site_radius_m / RINGS as f64;
     let level = a.level_for(step);
     let spacing = a.spacing_m(level);
+    // One reader for the whole site: its samples share a tile or two, and gathering a tile is the slow part.
+    let heights = core::cell::RefCell::new(a.heights(level));
     let h_at = |x: f64, y: f64| {
         let d = offset(lat_deg, lon_deg, x, y, r);
-        over(d, a.height_at(d, level))
+        over(d, heights.borrow_mut().at(d))
     };
     let mut pts = vec![(0.0, 0.0, h_at(0.0, 0.0))];
     for ring in 1..=RINGS {
@@ -128,7 +130,7 @@ pub fn site_over(
         .layers()
         .and_then(|l| l.climate.liquid.clone())
         // A hole dug below the sea's level on dry land stays dry.
-        .filter(|_| h0 < 0.0 && a.height_at(from_lat_lon(lat_deg, lon_deg), level) < 0.0);
+        .filter(|_| h0 < 0.0 && heights.borrow_mut().at(from_lat_lon(lat_deg, lon_deg)) < 0.0);
     let mut why = vec![format!(
         "read at atlas level {level} ({:.0} m samples) across {:.0} m",
         spacing, lim.site_radius_m

@@ -169,6 +169,9 @@ export interface Workspace {
   /** The sensor panel asks the Workshop's Sensors maker (CB3) to open on a new blend started from a lens (`from`), or on
    * a blend of the viewer's own to edit; each ask is new (`n`). Null or absent: the maker opens on its own list. */
   blendAsk?: { from: string; edit: boolean; n: number } | null;
+  /** OS1: open the Ship builder on one of the campaign's own designs, as just kept (Orac's Accept); each ask is new (`n`).
+   * The builder takes it once and clears it. Null or absent: it opens on its own list. */
+  yardAsk?: { design: string; n: number } | null;
   /** FC1: what the view in front says about framing the selection (its ladder's steps and the one in view), for the
    * strip on the place line; null or absent where the view has no framing. */
   framing?: import("./framing.ts").Framing | null;
@@ -269,6 +272,10 @@ export interface ViewContext {
   styles?: StylesHost;
   /** V3 gap 23: hand a subject to Minerva, the storyteller, to describe from what one audience knows (absent where she cannot run). */
   describe?(address: string): void;
+  /** OS1: open Orac with a request written in, for the GM to finish and send (absent where he cannot run). */
+  askOrac?(request: string): void;
+  /** Open a page of Help. */
+  openHelp?(page: import("./screen-commands.ts").HelpPage): void;
   /** A view adopted systems into the campaign (e.g. "Grow a system here"): the shell puts them on its list so they open like any other. */
   adopted?(systems: readonly { system: string; title: string }[], note: string, state_hash: string): void;
   /** CT1: run a flow fresh for the world on the bench (the `run_flow` screen command). It changes nothing. */

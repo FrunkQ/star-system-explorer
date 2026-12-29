@@ -1,0 +1,22 @@
+{
+ "construct": "fam-luna-16-lk-landing-frame",
+ "name": "Luna 16 (LK), landing frame",
+ "about": "The landing frame of Luna 16 (LK), left standing where it landed.",
+ "gcat": "FAM-luna-16-lk-landing-frame",
+ "pieces": [
+  {
+   "from_s": -955497600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": -6.06,
+    "lon_deg": -17.0
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "why": "in Fra Mauro; the exact spot is ours"
+  }
+ ],
+ "events": []
+}

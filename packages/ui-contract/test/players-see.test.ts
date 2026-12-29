@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { campaignGrounds, pickGround } from "../src/grounds.ts";
-import { ORBIT_SCREEN } from "../src/landing.ts";
+import type { Groundwork } from "../src/groundworks.ts";
+import { landingMoved, ORBIT_SCREEN, type LandingShow } from "../src/landing.ts";
 import type { PlayerFact, PlayerScene } from "../src/player-scene.ts";
 import { forAudience, knowsAllPlaced, maySee, playersGet, type Look } from "../src/players-see.ts";
 import type { Shown, ShownPlace } from "../src/seat.ts";
@@ -49,6 +50,53 @@ for (const field of ["name", "name.common"]) test(`a landing named after a hidde
     assert.deepEqual(forAudience(s(label), "crew", named), s(label), "whoever knows it is told");
   }
   assert.deepEqual(forAudience(s("Low Plain"), "everyone", named), s("Low Plain"));
+});
+
+test("a landing that has moved on from a hidden thing takes its words along, and old ones that name it are not sent", () => {
+  const named: Look = (who, scope) => scene(who, scope, { [TARN]: [], ...(who === "everyone" ? {} : { [WRECK]: [{ field: "name", value: SECRET }] }) });
+  const land = (lat_deg: number, label: string) => ({ body: TARN, label: "Tarn", system: SYS, phase: "down", lander: "x", hour_deg: 0, world: { radius_m: 1, star_k: 1, sun_radius: 1 }, site: { lat_deg, lon_deg: 20, label } });
+  const old = send({ selected: TARN, title: `Tarn, landing at ${SECRET}`, site: { lat_deg: 10, lon_deg: 20 }, landing: land(10, SECRET) as never });
+  const moved = landingMoved(old, land(-20, ""));
+  assert.match(moved.title!, /^Tarn, landing at 20° S, 20° E/);
+  assert.deepEqual(moved.site, { lat_deg: -20, lon_deg: 20 });
+  // Should words from before still ride with it, whoever does not know the thing gets neither them nor the photograph.
+  const stale = { ...moved, title: old.title!, photo: { picture: "x", audience: "gm", taken: "", what: `Beside ${SECRET}` } };
+  const out = forAudience(stale, "everyone", named) as ShownPlace;
+  assert.ok(!JSON.stringify(out).includes(SECRET), JSON.stringify(out));
+  assert.equal(out.title, moved.title);
+  assert.deepEqual(forAudience(stale, "crew", named), stale);
+});
+
+test("the game master standing in a hollow someone is not told of is not said to be under the ground", () => {
+  const room: Groundwork = { groundwork: `${TARN}/groundwork:room`, world: TARN, id: "room", artificial: true, name: "", shape: { line: [[1, 0]], half_width_m: 9, side_m: 0, change: { to_m: [-20] }, only: "dig", under: { high_m: 5 } } };
+  const s = send({ selected: TARN, landing: { body: TARN, label: "Tarn", works: [room], pose: { x_m: 1, y_m: 2, yaw: 0, pitch: 0, drone: false, below_m: 20 } } as never });
+  const pose = (works: Groundwork[]) => ((forAudience(s, "everyone", look, () => works) as ShownPlace).landing as unknown as LandingShow).pose;
+  assert.equal(pose([room])!.below_m, 20);
+  assert.deepEqual(pose([]), { x_m: 1, y_m: 2, yaw: 0, pitch: 0, drone: false });
+});
+
+test("each role is sent the ground it knows of, and nothing says that some was left out", () => {
+  const pit = (id: string, lat: number, to_m?: number): Groundwork => ({ groundwork: `${TARN}/groundwork:${id}`, world: TARN, id, artificial: true, name: id, shape: { line: [[lat, 0]], half_width_m: 5, side_m: 5, change: to_m === undefined ? { by_m: -9 } : { to_m: [to_m] } } as never });
+  const wall: Groundwork = { ...pit("wall", 1, 40), name: "", shape: { line: [[1, 0], [1, 1]], half_width_m: 5, side_m: 5, change: { to_m: [40] }, freeboard_m: 2 } as never };
+  const breaks = (n: number) => ({ cuts: [], places: Array.from({ length: n }, (_, i) => ({ level_m: i, deep_m: i, after_s: i })) });
+  const dam = { crest_m: 40, flood: { breaks: breaks(2) } } as never;
+  const table = [pit("open", 2), wall, pit("first", 3, 1), pit("second", 4, 1)];
+  const s = send({ selected: TARN, landing: { body: TARN, label: "Tarn", works: table, dams: { wall: dam } } as never });
+  const sees = (list: Groundwork[] | null, who = "crew") => forAudience(s, who, look, () => list) as ShownPlace | null;
+  const land = (x: ShownPlace | null) => x!.landing as unknown as LandingShow;
+
+  assert.ok(!("works" in land(sees([], "everyone"))), "hidden again since it was made up: the ground goes too");
+  assert.deepEqual(sees(table), s);
+  assert.equal(sees(null), null, "nothing goes while it is being read");
+  const less = land(sees([pit("open", 2)]));
+  assert.deepEqual(less.works!.map((w) => w.id), ["open"]);
+  assert.ok(!("dams" in less), "a wall they do not know of holds no lake");
+  assert.ok(!("works" in land(sees([]))));
+  // A wall passed off as natural has another id, and its flood speaks only of the places they know.
+  const told = land(sees([{ ...wall, id: "1", artificial: false }, pit("second", 4, 1)]));
+  assert.deepEqual(Object.keys(told.dams!), ["1"]);
+  assert.deepEqual(told.dams!["1"]!.flood!.breaks.places.map((p) => p!.level_m), [1]);
+  assert.ok(!("works" in land(forAudience(s, "crew", look) as ShownPlace)), "with no way to ask, the ground as it was");
 });
 
 test("a role that has found a world but not the system it is in is shown the world, and the system is not named", () => {

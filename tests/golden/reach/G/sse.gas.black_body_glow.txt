@@ -1,0 +1,1 @@
+G follows {"block":"sse.gas.black_body_glow","reads":["h","c","k_B"],"uses_it":false}

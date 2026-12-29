@@ -13,6 +13,7 @@ sse-chronicle.workspace = true
 sse-pack.workspace = true
 sse-reference.workspace = true
 sse-physics.workspace = true
+sse-air.workspace = true
 sse-world.workspace = true
 sse-atoms.workspace = true
 sse-climate.workspace = true

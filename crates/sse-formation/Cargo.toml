@@ -18,6 +18,7 @@ sse-flow.workspace = true
 sse-pack.workspace = true
 sse-atoms.workspace = true
 sse-physics.workspace = true
+sse-air.workspace = true
 
 [dev-dependencies]
 sse-reference.workspace = true

@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| HP2-starship-booster. `tests/launch/starship-flight-16.json` | Super Heavy falls with a drag figure of 1.7 on its round end, may be pushed to 5 g by its engines, and goes from 13 engines to 3 at 50 m/s; it is let go with 420 t aboard, and the arms' rails are 100 m up | None of these is published. A flat-ended cylinder meeting air end on, faster than sound, has a drag figure near 1.7 (Newton's rule gives at most about 1.8). The times are checked against SpaceX's plan and not fitted to it | Published figures, or a flow worked out round the real shape with its fins | stand-in, a test's figures only |

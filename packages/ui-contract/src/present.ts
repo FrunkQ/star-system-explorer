@@ -57,13 +57,14 @@ function mapOut(v: unknown, key: string, top: boolean): unknown {
 }
 
 function mapIn(v: unknown): unknown {
+  // A bare date in a list (a track's `gaps`).
+  if (typeof v === "bigint") return sincePresent(v);
   if (Array.isArray(v)) return v.map(mapIn);
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, mapInAt(x, k)]));
   return v;
 }
 
 function mapInAt(v: unknown, key: string): unknown {
-  if (typeof v === "bigint") return sincePresent(v);
   // A date the kernel keeps as a double (a planner's departure): read as a difference, to the double's grain there.
   // An offset from a departure is far below 2^53 and is left alone.
   if (typeof v === "number") return key.endsWith("_s") && Math.abs(v) >= TWO_53 ? v - Number(PRESENT_S) : v;

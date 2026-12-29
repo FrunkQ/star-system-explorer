@@ -63,3 +63,22 @@ fn the_bump_index_changes_no_bit() {
     // It must also do its job: most fine bumps are left out of most samples.
     assert!(skipped * 2 > total, "index skips {skipped} of {total}");
 }
+
+/// The quick sketch and the cloud deck count a giant's bands by one law:
+/// Jupiter's in ten hours, and more on a giant that turns faster.
+#[test]
+fn the_sketch_counts_a_giants_bands_as_its_deck_does() {
+    let s = settings();
+    let f = fixtures()
+        .into_iter()
+        .find(|f| f.body.label == "Jupiter")
+        .unwrap();
+    let e = crate::envelope(&s, &f.body);
+    let seed = Seed::from_text("sse4-surface-tests");
+    let note = crate::sketch::sketch(&s, &e, &seed, SurveyState::Scanned).note;
+    let usual = crate::regimes::giant_jets(&s, e.reference_radius_m, None, false).1;
+    assert!((8..20).contains(&usual), "{usual}");
+    assert!(note.starts_with(&format!("{usual} cloud bands")), "{note}");
+    let fast = crate::regimes::giant_jets(&s, e.reference_radius_m, Some(2.0), false).1;
+    assert!(fast > usual, "{fast} at two hours, {usual} usually");
+}

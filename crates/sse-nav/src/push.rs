@@ -15,7 +15,7 @@ use sse_core::time::Instant;
 /// A steady push on the craft.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Push {
-    /// The way it is pushed: its nose, in the star's frame, one long.
+    /// The way it is pushed: its nose, in the star's frame (between the stars, the star map's), one long.
     pub along: V3,
 }
 
@@ -35,10 +35,19 @@ fn one_long(v: V3) -> Option<V3> {
 /// The steady push of a piece at `t_s`; none while it coasts, and none for a
 /// piece that is no flight.
 pub fn push_at(p: &Piece, t_s: i64, eph: &dyn Ephemeris) -> Option<Push> {
-    let State::Course { course } = &p.state else {
-        return None;
-    };
     let into = (t_s - p.from_s) as f64;
+    let course = match &p.state {
+        State::Course { course } => course,
+        State::BetweenStars { leg } => {
+            let now = crate::flightplan::star_pushes(leg, p)?
+                .into_iter()
+                .find(|b| b.begins_in_s <= into && into < b.ends_in_s)?;
+            return Some(Push {
+                along: one_long(now.push_m_s2)?,
+            });
+        }
+        _ => return None,
+    };
     let left = p.to_s.map_or(f64::INFINITY, |e| (e - t_s) as f64);
     match course {
         Course::TwoBurns { .. } => {

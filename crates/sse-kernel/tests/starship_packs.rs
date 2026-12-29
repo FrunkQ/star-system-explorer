@@ -56,7 +56,7 @@ fn every_ship_is_summed() {
     let m2_per_n =
         rule["v"].as_f64().unwrap() / drive["figures"]["thrust_n"]["v"].as_f64().unwrap();
     let designs = ships["provides"]["other"]["designs"].as_array().unwrap();
-    assert_eq!(designs.len(), 16);
+    assert_eq!(designs.len(), 17);
     let ours = parts["provides"]["other"]["designs"].as_array().unwrap();
     for d in designs.iter().chain(ours) {
         let r = ask(&mut k, json!({"op": "ship_sums", "design": d["id"]}));
@@ -68,6 +68,14 @@ fn every_ship_is_summed() {
             t["dry_t"], t["propellant_t"], t["radiator_m2"], t["thrust_n"], rec["accel_g"]
         );
         assert_eq!(t["gaps"], json!([]), "{id}: {t}");
+        // The ground vehicle has weight and wheels, and no push or tankful to ask about.
+        if d["class"] == "vehicle" {
+            assert_eq!(d["vehicle"]["moves"], "rolls", "{id}");
+            let dry = t["dry_t"].as_f64().unwrap();
+            assert!((20.0..27.0).contains(&dry), "{id}: {dry} t");
+            assert_eq!(t["thrust_n"].as_f64().unwrap_or(0.0), 0.0, "{id}");
+            continue;
+        }
         assert!(t["propellant_t"].as_f64().unwrap() > 0.1, "{id}: {t}");
         let long = t["exhaust_km_s"].as_f64().unwrap() > 100.0;
         let (least, most) = if long { LONG } else { SMALL };

@@ -22,6 +22,7 @@ import type { Hole } from "./ground-solids.ts";
 import { cubeDirection as direction, type LiquidOptics, type LivingLook, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { PLANT_REACH } from "./ground-plants.ts";
 import { offStrip, type WornStrip } from "./ground-tracks.ts";
+import { nearestRuts, rutGroups, type RutGroup, type RutRun } from "./ground-tracks.ts";
 import { bareAt, groundColours, plantsAt, siteFrame, wetCover, type GroundPoint } from "./surface-patch.ts";
 import { bump, low32, mix32 } from "./place-noise.ts";
 import { coverContrast, NO_SLOPE, slopeAtMetre } from "./ground-relief.ts";
@@ -39,9 +40,9 @@ function smooth(a: number, b: number, x: number): number {
 }
 import { LANDFORM_RESOLVE_NODES, LandformStamps, NONE16, NONE8, type GroundCharacterTile, type Landform } from "./ground-landforms.ts";
 import { RiverCarves, type River } from "./ground-rivers.ts";
-import { GroundWorks, changedShapes, workWidth, type DrawnWork } from "./ground-works.ts";
+import { GroundWorks, changedShapes, stoneSwept, workReach, workWidth, type DrawnWork } from "./ground-works.ts";
 import { cliffOf, packRecipe, recipeOf, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
-import { rockOfCell, cellsOver, CELL_HI, cellGround, rockClasses, rockProfile, rocksIn, stampWeight, type CellAt, type CellGround, type Rock, type RockGround } from "./ground-rocks.ts";
+import { rockOfCell, cellsOver, CELL_HI, cellGround, ROCK_TALL, rockClasses, rockProfile, ROCK_MIN_M, rocksIn, stampWeight, type CellAt, type CellGround, type Rock, type RockGround } from "./ground-rocks.ts";
 
 type V3 = [number, number, number];
 
@@ -118,6 +119,13 @@ const SLOPE_DAMP_TAN2 = TAN2_30;
  */
 export const FIRST_BUMP_CAP = 0.25;
 
+/** A groundwork as the levels lay it: alone, the width a level must resolve to show it, and level 0's nodes it reaches. */
+interface LaidWork {
+  shape: DrawnWork;
+  one: GroundWorks;
+  wide_m: number;
+  box: [number, number, number, number];
+}
 /** The three drawing tiers' settings (design 3.2, 7): nodes a side per level (odd, so edges sit on parent nodes), finest spacing, triangle aim. */
 export const CLIPMAP_TIERS = {
   ultra: { n: 255, finest_m: 0.02 },
@@ -307,7 +315,11 @@ export class GroundClipmap {
   /** Whether anything is drawn on top of the chain of levels (landforms, rivers, rocks). */
   private onTop: boolean;
   /** What was dug out or filled in, laid last. Each work alone, with the width a level must resolve to show it. */
-  private works: { shape: DrawnWork; one: GroundWorks; wide_m: number }[] = [];
+  private works: LaidWork[] = [];
+  /** Each work as it is laid, kept while its shape is: a drive adds one every few metres and the rest are as they were. */
+  private readonly laidAs = new WeakMap<DrawnWork, LaidWork>();
+  /** The vehicles' tracks among them, as the ground's own shading draws them where its nodes are too far apart. */
+  private ruts: RutGroup[] = [];
   private laid: DrawnWork[] = [];
   private charByKey = new Map<string, GroundCharacterTile>();
   readonly frame: ReturnType<typeof siteFrame>;
@@ -427,6 +439,17 @@ export class GroundClipmap {
     return c === undefined || c === NONE16 ? fallback : c / 100;
   }
 
+  /** The ground's own colour at a point: linear reflectance, from the node nearest it; null off level 0. */
+  colourAt(x: number, y: number): [number, number, number] | null {
+    const [px, py] = this.nodeOfLocal(x, y);
+    const [i, j] = [Math.round(px), Math.round(py)];
+    const L = this.levels[0]!;
+    const n = this.s.n;
+    if (!L.filled || i < L.ox || j < L.oy || i > L.ox + n - 1 || j > L.oy + n - 1) return null;
+    const q = (mod(j, n) * n + mod(i, n)) * 4;
+    return [this.look[q]!, this.look[q + 1]!, this.look[q + 2]!];
+  }
+
   /** What grows at a point (level-0 node units), from the node nearest it; null under a liquid, where nothing does, or off level 0. */
   growthAt(px: number, py: number): { closure: number; low: number; moist: number; canopy_m: number } | null {
     const L = this.levels[0]!;
@@ -447,7 +470,11 @@ export class GroundClipmap {
 
   /** A point in level-0 node units, in the site's local frame (m east, north: the tangent plane's own projection). */
   localOfNode(px: number, py: number): [number, number] {
-    const d = this.dirOfNode(px, py);
+    return this.localOfDir(this.dirOfNode(px, py));
+  }
+
+  /** A direction from the world's centre, in the same frame. */
+  private localOfDir(d: V3): [number, number] {
     const f = this.frame;
     const R = this.s.radius_m;
     const up = d[0] * f.up[0] + d[1] * f.up[1] + d[2] * f.up[2];
@@ -560,7 +587,7 @@ export class GroundClipmap {
     for (const w of this.works) {
       const nodes = w.wide_m / this.spacing(k);
       const weight = Math.min(1, Math.max(0, (nodes - LANDFORM_RESOLVE_NODES) / LANDFORM_RESOLVE_NODES));
-      const box = weight > 0 ? this.boxOf(w.shape, k) : null;
+      const box = weight > 0 ? this.boxOf(w, k) : null;
       if (!box) continue;
       const sc = 2 ** k;
       for (let j = Math.max(y0, box[1]); j <= Math.min(y1, box[3]); j++)
@@ -572,11 +599,23 @@ export class GroundClipmap {
     }
   }
 
+  private laidWork(shape: DrawnWork): LaidWork {
+    let w = this.laidAs.get(shape);
+    if (!w) this.laidAs.set(shape, (w = { shape, one: new GroundWorks([shape], this.s.radius_m), wide_m: workWidth(shape), box: this.box0(shape) }));
+    return w;
+  }
+
   /** The nodes of level k a groundwork can reach, inclusive. */
-  private boxOf(s: DrawnWork, k: number): [number, number, number, number] {
+  private boxOf({ box: [x0, y0, x1, y1] }: LaidWork, k: number): [number, number, number, number] {
+    const sc = 2 ** k;
+    return [Math.floor(x0 * sc), Math.floor(y0 * sc), Math.ceil(x1 * sc), Math.ceil(y1 * sc)];
+  }
+
+  /** The same, in level 0's node units. */
+  private box0(s: DrawnWork): [number, number, number, number] {
     // A straight run between two points bows off the face's own straight line by its length squared over 8 radii.
     const run = s.line.reduce((most, p, i) => (i ? Math.max(most, Math.hypot(p[0] - s.line[i - 1]![0], ((p[1] - s.line[i - 1]![1] + 540) % 360) - 180) * (Math.PI / 180) * this.s.radius_m) : 0), 0);
-    const pad = ((s.half_width_m + s.side_m + (run * run) / (8 * this.s.radius_m)) / this.s.spacing_m) * WORK_BOX_SLACK + 1;
+    const pad = ((workReach(s, ROCK_MIN_M) + (run * run) / (8 * this.s.radius_m)) / this.s.spacing_m) * WORK_BOX_SLACK + 1;
     let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const [la, lo] of s.line) {
       const f = siteFrame(la, lo).up;
@@ -585,8 +624,7 @@ export class GroundClipmap {
       const y = ((v + 1) / 2) * this.N0 - 0.5;
       ((x0 = Math.min(x0, x)), (y0 = Math.min(y0, y)), (x1 = Math.max(x1, x)), (y1 = Math.max(y1, y)));
     }
-    const sc = 2 ** k;
-    return [Math.floor((x0 - pad) * sc), Math.floor((y0 - pad) * sc), Math.ceil((x1 + pad) * sc), Math.ceil((y1 + pad) * sc)];
+    return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
   }
 
   /**
@@ -600,14 +638,20 @@ export class GroundClipmap {
     const here = this.frame.up;
     // A work past the horizon of the site's face cannot be in any level's window.
     const near = (s: DrawnWork) => s.line.some(([la, lo]) => dot(siteFrame(la, lo).up, here) > 0.5);
-    this.works = now.filter(near).map((shape) => ({ shape, one: new GroundWorks([shape], this.s.radius_m), wide_m: workWidth(shape) }));
+    this.works = now.filter(near).map((shape) => this.laidWork(shape));
+    this.ruts = rutGroups(this.works.flatMap(({ shape: s }): RutRun[] => {
+      if (s.ruts_m === undefined || !("by_m" in s.change)) return [];
+      const more = { apart: s.ruts_m / 2, half: s.half_width_m, side: s.side_m, depth: -s.change.by_m };
+      const at = s.line.map((p) => this.localOfDir(siteFrame(...p).up));
+      return at.slice(1).map(([bx, by], i) => ({ ax: at[i]![0], ay: at[i]![1], bx, by, ...more }));
+    }));
     this.onTop ||= this.works.length > 0;
     const n = this.s.n;
     let laid = 0;
     for (const L of this.levels) {
       if (!L.filled) continue;
       for (const s of changed) {
-        const b = this.boxOf(s, L.k);
+        const b = this.boxOf(this.laidWork(s), L.k);
         const [x0, y0, x1, y1] = [Math.max(b[0], L.ox), Math.max(b[1], L.oy), Math.min(b[2], L.ox + n - 1), Math.min(b[3], L.oy + n - 1)];
         if (x0 > x1 || y0 > y1) continue;
         // What grows is level 0's own look: cleared where the ground is fresh, back where it is not.
@@ -903,16 +947,57 @@ export class GroundClipmap {
     if (!cut && !this.s.clear?.length && !this.s.worn?.length && !this.works.length && !this.s.drowned) return all;
     return all.filter((r) => {
       const [x, y] = this.localOfNode(r.px, r.py);
-      return !(cut && cut.at(x, y) > 0) && !this.cleared(x, y, r.d / 2);
+      return !(cut && cut.at(x, y) > 0) && !this.cleared(x, y, r.d / 2, r.d / 2, r.d);
     });
   }
 
-  /** Is this spot on ground freshly dug or filled, where nothing grows and no rock lies yet? */
-  private fresh(x: number, y: number): boolean {
+  /** The highest rock that stands over `least_m` high within `r_m` of a spot, m (0: none). */
+  boulderAt(x: number, y: number, r_m: number, least_m: number): number {
+    // No rock stands more than ROCK_TALL of its width.
+    const classes = this.rockClasses.filter((c) => (this.s.spacing_m / 2 ** c) * CELL_HI * ROCK_TALL > least_m);
+    if (!classes.length || !this.levels[0]!.filled) return 0;
+    const [px, py] = this.nodeOfLocal(x, y);
+    const span = (r_m / this.s.spacing_m) * WORK_BOX_SLACK;
+    let high = 0;
+    for (const r of this.rocksIn(px - span, py - span, px + span, py + span, classes)) {
+      if (!(r.h > Math.max(least_m, high))) continue;
+      const [rx, ry] = this.localOfNode(r.px, r.py);
+      if (Math.hypot(rx - x, ry - y) < r_m + r.b / 2) high = r.h;
+    }
+    return high;
+  }
+
+  /**
+   * Is this spot on ground freshly dug or filled, where nothing grows and no rock lies yet? Ground that was only swept
+   * keeps the stones too big to move: `stone_m` is the width of the one asked about (0: a plant).
+   */
+  private fresh(x: number, y: number, stone_m = 0): boolean {
     if (!this.works.length) return false;
     const [px, py] = this.nodeOfLocal(x, y);
     const d = this.dirOfNode(px, py);
-    return this.works.some((w) => !w.shape.grown && w.one.share(d) > 0.1);
+    return this.works.some((w) => !w.shape.grown && (w.shape.sweeps && stone_m > 0 ? stone_m <= stoneSwept(w.shape.sweeps, w.one.off(d)) : w.one.share(d) > 0.1));
+  }
+
+  /** The vehicles' tracks nearest to a local point (ground-tracks.ts). */
+  rutsNear(x: number, y: number): readonly RutGroup[] {
+    return nearestRuts(this.ruts, x, y);
+  }
+
+  /** How far from the eye the levels up to `finest` still show a rut this wide as shape, m (0: none does). */
+  rutsShaped(wide_m: number, finest: number): number {
+    for (let k = finest; k > 0; k--) if (wide_m / this.spacing(k) < 1.5 * LANDFORM_RESOLVE_NODES) return k === finest ? 0 : (this.s.n / 2) * this.spacing(k + 1);
+    return (this.s.n / 2) * this.spacing(0);
+  }
+
+  /** The nearest blast zones to a local point, at most `most`: the middle and how far out the ground's old skin is gone, m. */
+  sweptNear(x: number, y: number, most: number): { x: number; y: number; r: number }[] {
+    const out: { x: number; y: number; r: number; d: number }[] = [];
+    for (const { shape: s } of this.works) {
+      if (s.grown || !s.sweeps?.bared_m) continue;
+      const [ax, ay] = this.localOfDir(siteFrame(...s.line[0]!).up);
+      out.push({ x: ax, y: ay, r: s.sweeps.bared_m, d: Math.hypot(ax - x, ay - y) });
+    }
+    return out.sort((a, b) => a.d - b.d).slice(0, most);
   }
 
   /** The drawn ground's height at a local point before anyone dug or filled there, m; NaN where nothing is baked. */
@@ -937,8 +1022,8 @@ export class GroundClipmap {
   }
 
   /** Is this spot (and `more` metres round it) on ground cleared for something built? Worn ground asks only for `foot`. */
-  cleared(x: number, y: number, more = 0, foot = more): boolean {
-    return !!this.s.clear?.some((c) => Math.hypot(x - c.x, y - c.y) < c.r + more) || !!this.s.worn?.some((w) => offStrip(w, x, y) < foot) || this.fresh(x, y) || !!this.s.drowned?.(x, y);
+  cleared(x: number, y: number, more = 0, foot = more, stone_m = 0): boolean {
+    return !!this.s.clear?.some((c) => Math.hypot(x - c.x, y - c.y) < c.r + more) || !!this.s.worn?.some((w) => offStrip(w, x, y) < foot) || this.fresh(x, y, stone_m) || !!this.s.drowned?.(x, y);
   }
 
   /** Metres east and north per level-0 node unit along i and along j, at a point: [dxdi, dxdj, dydi, dydj]. */
@@ -1123,7 +1208,7 @@ export class GroundClipmap {
         if (dist > per_m * r.d) continue;
         const x = lx + eye_x;
         const y = ly + eye_y;
-        if ((cut && cut.at(x, y) > 0) || this.cleared(x, y, r.d / 2)) continue;
+        if ((cut && cut.at(x, y) > 0) || this.cleared(x, y, r.d / 2, r.d / 2, r.d)) continue;
         const z = this.rockFoot(r);
         if (!Number.isFinite(z)) continue;
         const q0 = mod(Math.round(r.py), n) * n + mod(Math.round(r.px), n);

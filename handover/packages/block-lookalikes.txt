@@ -65,7 +65,6 @@ crates/sse-time/src/white_dwarf.rs::default sse.plasma.charge_exchange Koester 2
 crates/sse-time/src/white_dwarf.rs::default sse.remnant.from_core Koester 2009's table of sinking times holds two of the same figures by chance; no sum is worked out
 crates/sse-nav/src/lib.rs::reserve sse.base.reserve the default share of propellant a craft holds back, a number; nothing kept in tanks
 crates/sse-climate/src/air_heat.rs::adiabat_top sse.weather.adiabat_top steps up in metres through air whose heat capacity changes with temperature, to a height; the block gives a pressure on one dry adiabat
-crates/sse-surface/src/survey.rs::day_hours sse.weather.thunder_heard the hours in a year by chance; it reads a locked world's day off its orbit
 crates/sse-weather/src/eddies.rs::speed sse.convection.speed runs sse.weather.cascade_speed, the wind round an eddy of one size
 crates/sse-weather/src/eddies.rs::speed sse.plate.speed the wind round an eddy, not a plate of crust
 crates/sse-weather/src/formations.rs::speed sse.plate.speed a wind's speed, not a plate of crust

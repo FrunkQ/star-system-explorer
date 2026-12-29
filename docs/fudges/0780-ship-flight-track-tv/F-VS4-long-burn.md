@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-VS4-long-burn | `sse-nav/src/endurance.rs`, base-ships `ship_design.long_burn`; `courses.rs` `too_gentle` | A drive is "sustained" or not by one line: 1.5 hours of burn, about one low orbit round a rocky world, at the push she is flown at. A straight torch flight is offered whenever that push beats the star's pull at the nearer end, though a push only a little stronger than the pull would still fly a bent path | The planner has two kinds of flight, short kicks with a coast and one long straight burn, so a ship must be one or the other | A powered flight integrated with the star's gravity for any push, so nothing needs to be sorted into two kinds | stand-in |

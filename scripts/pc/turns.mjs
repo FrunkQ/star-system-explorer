@@ -176,6 +176,9 @@ export function lock(what, opts = {}) {
   for (;;) {
     const line = waiting();
     const at = line.findIndex((t) => t.pid === process.pid);
+    // Put first from outside, it stays first when its ticket has to be written again.
+    const first = (at < 0 ? read(path) : line[at])?.merge;
+    if (first !== undefined) ticket.merge = first;
     if (at < 0) orLater(put);
     if (at === 0 && take({ pid: process.pid, what, since: new Date().toISOString(), who: ticket.who, minutes, asked: ticket.since })) {
       clear(path);

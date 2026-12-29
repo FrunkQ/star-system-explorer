@@ -1,0 +1,34 @@
+{
+ "construct": "starship-flight-15-rocket",
+ "name": "Starship V3 for Flight 15",
+ "about": "Ship 42 on Booster 22, standing on Pad 2 at Starbase before Flight 15. From launch each has its own log.",
+ "pieces": [
+  {
+   "from_s": 847795689,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 25.9971,
+    "lon_deg": -97.1581
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "stacked a day or so before launch; the hour is not given",
+   "to_s": 847882125
+  },
+  {
+   "from_s": 847882125,
+   "state": {
+    "kind": "docked",
+    "to": "starship-flight-15"
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "flying: its ship and its booster have their own logs"
+  }
+ ],
+ "events": [],
+ "gcat": "starship-flight-15-rocket"
+}
