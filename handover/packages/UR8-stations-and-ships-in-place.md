@@ -48,3 +48,14 @@ The rest of UR8 as designed (craft as nodes of the one tree, drawn from every le
 - A timed change of state is not animated in orbit: it goes from one to the next when it is due.
 - Names on ships and stations seen in orbit.
 - True photographs on a real graphics card.
+
+## A line across a hazy world (29 Dec)
+
+Seen in the 4K stills over Adrian: a thin curved line from the limb downwards, the colours stepping across it. Layers were
+drawn one at a time: it was in the haze picture and in the colour filter it lays on the ground, both 128 across. The
+pictures themselves join up; the textures were held at their edges, so each end stood flat for half a pixel and a step
+ran from pole to pole at longitude 180. They now repeat across (`packages/renderer/src/world-map.ts`, used for the
+face, the haze and the filter). The same view drawn again has no line.
+
+The stepped shadow on the Blip-A's tanks, seen in the same stills, is no fault: it is the true shadow of the fluted
+collar behind each tank. With four times the hull's sides and twice the shadow picture it keeps its size and place.
