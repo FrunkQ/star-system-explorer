@@ -630,6 +630,7 @@ galaxy, and no answer about a world itself.
   the dark halo it drags out of shape is not, which I suspect is the rest (fudge `GH7-disc-swings-too-little`).
 - Gaia-Enceladus takes two billion years to be torn apart. Its debris is usually dated at 8 to 11 billion years ago.
 - The Large Cloud's halo counts as part of the Milky Way's from the day it falls in, as for every companion, so the Milky Way's dark matter reads 1.0e12 M☉, not 0.9.
+- Sagittarius still holds about 7e8 M☉ of stars, and about 1e8 is measured, so it is drawn too bright. Four close passes strip its dark matter to a hundredth and its stars by under a half.
 - Helmi's galaxy lives on in two of the six and Sequoia in one: how round they came in is drawn.
 
 ## Found on the way, owed
