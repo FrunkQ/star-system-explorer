@@ -20,6 +20,7 @@ triple point to 0.95 of the critical temperature, read through CoolProp 8.1.0
 uses) into handover/packages/MP32-data/sat-liquids.csv by make_sat_liquids.py
 there. The builder reads only the CSV. Each column cites its correlation's
 paper. Ethane and propane get substance rows of their own here.
+Sulphur dioxide's viscosity is the VDI Heat Atlas's, since CoolProp has none.
 
 Cold-liquid absorption (methane, ethane) still waits for a readable table
 (handover/packages/MP32-sea-liquids.md).
@@ -60,6 +61,12 @@ SOURCES.update({
     "lemmon2009-propane": ("Lemmon, E. W., McLinden, M. O. and Wagner, W. 2009, J. Chem. Eng. Data 54, 3141: thermodynamic properties of propane III, a reference equation of state from the melting line to 650 K and pressures up to 1000 MPa" + CP_NOTE, "10.1021/je900217v", None, V),
     "vogel1998-propane": ("Vogel, E., Kuechenmeister, C., Bich, E. and Laesecke, A. 1998, J. Phys. Chem. Ref. Data 27, 947: reference correlation of the viscosity of propane" + CP_NOTE, "10.1063/1.556025", None, V),
 })
+# Sulphur dioxide (PU7). CoolProp has no viscosity for it, so that column alone is read from the VDI Heat Atlas.
+SOURCES.update({
+    "gao2016-so2": ("Gao, K., Wu, J., Zhang, P. and Lemmon, E. W. 2016, J. Chem. Eng. Data 61, 2859: a Helmholtz energy equation of state for sulfur dioxide" + CP_NOTE, "10.1021/acs.jced.6b00195", None, V),
+    "sshade-so2": ("SSHADE (GhoSST) solid database, SOLID_SO2_I: sulphur dioxide ice, phase I, orthorhombic Aba2; density 1.98 g/cm3 at 77 K, triple point 197.64 K and 16.7 mbar. Read from a search engine's excerpt of the page on 30 Dec 2026, not from the page", None, "https://www.sshade.eu/data/solid/SOLID_SO2_I", V),
+    "vdi-heat-atlas2010": ("VDI Heat Atlas, 2nd edition 2010, Springer, part D3.1: dynamic viscosity of saturated liquids, the PPDS9 equation's coefficients; read through the open-source library chemicals 1.5.2 (handover/packages/MP32-data/sat-liquids.csv), the book not read", "10.1007/978-3-540-77877-6", "https://github.com/CalebBell/chemicals", V),
+})
 # CoolProp's BibTeX key for each correlation, as written into the CSV's comment lines.
 BY_KEY = {
     "Wagner-JPCRD-2002": "wagner-pruss2002", "Huber-JPCRD-2009": "huber2009-water", "Mulero-JPCRD-2012": "mulero2012",
@@ -71,6 +78,7 @@ BY_KEY = {
     "Span-JPCRD-1996": "span-wagner1996-co2", "Laesecke-JPCRD-2017-CO2": "laesecke-muzny2017-co2",
     "Tegeler-JPCRD-1999": "tegeler1999-argon", "Lemmon-IJT-2004": "lemmon-jacobsen2004",
     "Lemmon-JCED-2009": "lemmon2009-propane", "Vogel-JPCRD-1998": "vogel1998-propane",
+    "Gao-JCED-2016": "gao2016-so2", "VDI-PPDS9": "vdi-heat-atlas2010",
 }
 NEW_SUBSTANCES = {
     "c2h6": ({"c": 2, "h": 6}, "ethane"),

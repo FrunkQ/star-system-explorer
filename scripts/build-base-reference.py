@@ -771,7 +771,19 @@ SUBSTANCES = [
               ]}),
     substance("kr", {"kr": 1}, "krypton"),
     substance("xe", {"xe": 1}, "xenon"),
-    substance("so2", {"s": 1, "o": 2}, "sulphur dioxide", optical=gas_optics(6.86e-4, [1.0, 0.0, 0.0], "kaye-laby", "unverified", *KING_ONE)),
+    # PU7: sulphur dioxide freezes, melts and boils like any other volatile. The solid's curve is Fray and Schmitt's,
+    # which meets the equation of state's triple point within 4 %; the latent heats follow from those two.
+    substance("so2", {"s": 1, "o": 2}, "sulphur dioxide",
+              phases={
+                  "triple_point_k": val(197.7, "K", "gao2016-so2", "unverified", note="NIST's WebBook lists 197.64 K"),
+                  "triple_point_pa": val(1666.14, "Pa", "gao2016-so2", "unverified", note="SSHADE lists 16.7 mbar"),
+                  "critical_point_k": val(430.64, "K", "gao2016-so2", "unverified"),
+                  "latent_vaporisation": val(4.443e5, "J kg-1", "gao2016-so2", "unverified", at_k=197.7),
+                  "density_liquid": val(1627.9, "kg m-3", "gao2016-so2", "unverified", at_k=197.7, note="saturated liquid at the triple point"),
+                  "density_solid": val(1980.0, "kg m-3", "sshade-so2", "unverified", at_k=77.0),
+                  "vapour_pressure": fs_fit([15.60, -3508.0, -9.401e4, 4.152e6, -6.946e7], 90.0, 197.7, "SO2-1; Lisse et al. print A1 as -3.5.08x10+3, read here as -3.508e3, which meets the triple point (1729 against 1666 Pa) and is about twice Wagman 1979's law at Io's 110 K. The fit's lower limit is not printed there: 90 K is taken, about Io's coldest ground, and the slope is held below it"),
+              },
+              optical={**gas_optics(6.86e-4, [1.0, 0.0, 0.0], "kaye-laby", "unverified", *KING_ONE), "condensed_colour_rgb": val([0.97, 0.97, 0.97], "1", "fudge-register", "authored", note="white: its frost is clear in the visible (mixture so2-frost)")}),
     substance("co", {"c": 1, "o": 1}, "carbon monoxide",
               phases={
                   "triple_point_k": val(68.13, "K", NIST, "unverified"),

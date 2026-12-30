@@ -930,7 +930,9 @@ fn sea_liquids_carry_density_viscosity_and_surface_tension() {
             .map(|x| x.as_f64().unwrap())
             .collect()
     };
-    for id in ["h2o", "ch4", "c2h6", "nh3", "n2", "he", "co2", "ar", "c3h8"] {
+    for id in [
+        "h2o", "ch4", "c2h6", "nh3", "n2", "he", "co2", "ar", "c3h8", "so2",
+    ] {
         assert_eq!(first(id).len(), 5, "{id}");
     }
     let w = first("h2o");
@@ -939,6 +941,12 @@ fn sea_liquids_carry_density_viscosity_and_surface_tension() {
             && (w[3] - 1.79e-3).abs() < 2e-5
             && (w[4] - 0.0757).abs() < 2e-4
     );
+    // Sulphur dioxide's frost curve and its liquid's meet at the triple point, and it boils near 263 K at one bar.
+    let so2 = r.row("substances", "so2").unwrap()["phases"]
+        .as_object()
+        .unwrap();
+    let meet = sublimation_pa(so2, 197.7).unwrap() / first("so2")[1];
+    assert!((meet - 1.0).abs() < 0.05, "{meet}");
     let m = first("ch4");
     assert!(m[2] < 0.5 * w[2] && m[3] < 0.2 * w[3] && m[4] < 0.3 * w[4]);
 }
