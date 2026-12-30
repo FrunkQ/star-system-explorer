@@ -7,8 +7,10 @@
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { cellsOf, coveredBy, fits, joinsOf, quarter, roomChanged, snapped, withoutRoom, WAY_HALF_M, withRoom, type BasePlan, type BuiltWay, type PlanRoom } from "../../../renderer/src/index.ts";
+  import { cellsOf, coveredBy, fits, joinsOf, quarter, roomChanged, roomsOnDug, snapped, withoutRoom, WAY_HALF_M, withRoom, type BasePlan, type BuiltWay, type PlanRoom } from "../../../renderer/src/index.ts";
   import { drawn, sayNumber, type PartsPalette } from "../../../ui-contract/src/index.ts";
+
+  import type { StandsApart } from "./put-base.ts";
 
   let {
     plan,
@@ -24,8 +26,8 @@
     palette: PartsPalette;
     /** The style and paints new blocks are given. */
     style?: { id: string; paints?: readonly string[] } | null;
-    /** What stands apart from the rooms: pads, a field of panels. Metres from the first room. */
-    beyond?: { id: string; name: string; east_m: number; north_m: number; r_m: number }[];
+    /** What stands apart from the rooms: pads, a field of panels, a mine. Metres from the first room. */
+    beyond?: StandsApart[];
     onchange: (p: BasePlan) => void;
     onmove?: (id: string, east_m: number, north_m: number) => void;
     /** More to choose from, under the blocks. */
@@ -96,6 +98,11 @@
     const r = { part: tool.part, turn, e: at.e, n: at.n };
     return { ...r, ...placeFor(r, at.e, at.n) };
   });
+
+  // A block may stand on dug or heaped ground, but whoever puts it there is told.
+  const dug = $derived(beyond.flatMap((b) => (b.dug ? [{ ...b, name: b.dug }] : [])));
+  const onDug = $derived(roomsOnDug(plan, palette, dug));
+  const wouldBe = $derived(ghost?.ok && plan.rooms[0] ? roomsOnDug({ cell_m: plan.cell_m, rooms: [...plan.rooms.slice(0, 1), { key: "", ...ghost }] }, palette, dug)[0] : undefined);
 
   function press(ev: PointerEvent) {
     const q = where(ev);
@@ -239,7 +246,7 @@
       {#each beyond as b (b.id)}
         {@const [e, n] = cells(b.east_m, b.north_m)}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <g class="beyond" onpointerdown={(ev) => grabBeyond(ev, b)} data-beyond={b.id}><circle cx={e} cy={-n} r={b.r_m / plan.cell_m} /><text x={e} y={-n} font-size={Math.max(0.6, box.w / 45)}>{b.name}</text></g>
+        <g class="beyond" class:dug={b.dug} class:still={!onmove} onpointerdown={(ev) => grabBeyond(ev, b)} data-beyond={b.id}><circle cx={e} cy={-n} r={b.r_m / plan.cell_m} /><text x={e} y={-n} font-size={Math.max(0.6, box.w / 45)}>{b.name}</text></g>
       {/each}
       {#each plan.rooms as r (r.key)}
         {@const p = parts.get(r.part)}
@@ -257,9 +264,15 @@
       {/each}
       {#if ghost}
         {@const [w, h] = cellsOf(parts.get(ghost.part)!, ghost.turn)}
-        <rect class="ghost" class:no={!ghost.ok} x={ghost.e - w / 2} y={-ghost.n - h / 2} width={w} height={h} rx="0.12" pointer-events="none" />
+        <rect class="ghost" class:no={!ghost.ok} class:warn={!!wouldBe} x={ghost.e - w / 2} y={-ghost.n - h / 2} width={w} height={h} rx="0.12" pointer-events="none" />
       {/if}
     </svg>
+    {#if wouldBe || onDug.length}
+      <p class="says warn" aria-live="polite" data-floor-dug>
+        {#if wouldBe}Here it would stand on the {wouldBe.name}, where the ground is not level.
+        {:else}{onDug.map((d) => `${d.rooms === 1 ? "One block stands" : `${sayNumber(d.rooms)} blocks stand`} on the ${d.name}`).join(". ")}, where the ground is not level. {onDug.length === 1 && onDug[0]!.rooms === 1 ? "It" : "They"} can stay there.{/if}
+      </p>
+    {/if}
     <p class="says" aria-live="polite">
       {#if tool.kind === "put"}Press where it goes. Hold Shift to put down several. R turns it.
       {:else if tool.kind === "way"}Press along the way it takes; press the last point again, or Enter, to finish.
@@ -405,6 +418,18 @@
     stroke: var(--sse-ink-muted);
     stroke-width: 0.08;
     cursor: grab;
+  }
+  .beyond.still circle {
+    cursor: default;
+  }
+  .beyond.dug circle {
+    stroke-dasharray: 0.5 0.3;
+  }
+  .says.warn {
+    color: var(--sse-ink);
+  }
+  .ghost.warn {
+    stroke-width: 0.2;
   }
   .ghost {
     fill: color-mix(in srgb, var(--sse-accent) 30%, transparent);

@@ -6,8 +6,9 @@
   import { buildOfPlan, planOfBuild, restyled, type BasePlan, type BuildRecipe } from "../../../renderer/src/index.ts";
   import type { PartsPalette } from "../../../ui-contract/src/index.ts";
   import FloorPlan from "./FloorPlan.svelte";
+  import type { StandsApart } from "./put-base.ts";
 
-  let { build, palette, said = null, onkeep }: { build: BuildRecipe; palette: PartsPalette; said?: string | null; onkeep: (b: BuildRecipe) => Promise<boolean> } = $props();
+  let { build, palette, said = null, mine = [], onkeep }: { build: BuildRecipe; palette: PartsPalette; said?: string | null; /** Its pit and its tip. */ mine?: StandsApart[]; onkeep: (b: BuildRecipe) => Promise<boolean> } = $props();
   const first = $derived(planOfBuild(build, palette));
   let changed = $state.raw<BasePlan | null>(null);
   let busy = $state(false);
@@ -35,7 +36,7 @@
       {#if changed}<button type="button" class="quiet" onclick={() => (changed = null)}>Put it back</button>{/if}
     </div>
     {#if said && !changed}<p aria-live="polite" data-blocks-said>{said}</p>{/if}
-    <FloorPlan {plan} {palette} {style} onchange={(p) => (changed = p)} />
+    <FloorPlan {plan} {palette} {style} beyond={mine} onchange={(p) => (changed = p)} />
   </section>
 {/if}
 

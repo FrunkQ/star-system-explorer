@@ -42,7 +42,12 @@ The same pictures showed the reactor's track running straight over the pit's edg
 mine it could find none and went straight. It now looks as far as whatever is in its way reaches (`base-ways.ts`). What is added in the Base yard,
 and its new power, keep off the mine too (`offMine`): they did not know it was there.
 
+The plan on a standing base's card now marks its pit and tip ("Show what stands apart" brings them all into view). A block held over either, or put on
+it, is warned of and never refused; the maker and the Base yard say the same (`roomsOnDug`, `mineOf`).
+
 ## Checks
+
+- `mine-growth.test.ts`: which rooms are over an edge, to 0.1 m. `base-maker.e2e.mjs`: the pit marked, the warning before and after the press.
 
 - `base-maker.test.ts`: a way round a pit 280 m across. `mine-growth.test.ts`: pads and a reactor added by a mine. Each red without its mend.
 
