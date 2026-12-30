@@ -44,6 +44,7 @@
     const sub = subject;
     const ex = example;
     const own = sub !== undefined && askedOver !== sub.address;
+    void ws.revision;
     const g = ++gen;
     failed = null;
     (async () => {

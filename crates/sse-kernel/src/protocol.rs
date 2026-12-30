@@ -1440,6 +1440,10 @@ pub enum Request {
         #[ts(optional, type = "unknown")]
         #[arg(code = "bad_world_stack")]
         stack: Option<sse_world::WorldStack>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// Weather from the rule-based weather block (weather track): `want` is
     /// `climate`, `systems`, `field` (a cube-sphere `tile` [face, level, x,
@@ -1529,6 +1533,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         sea: Option<bool>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// Light from bodies (O2): each body's spectrum (own glow, reflected
     /// light, auroral radio, discs, coronae, radiators, transmitters, lamps)
@@ -2134,6 +2142,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<i64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// A body's elements (MP6): every element's kilograms, worked out on a
     /// click from the body's materials and the sheet (each element rides in
@@ -2225,6 +2237,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         window: Option<[f64; 2]>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// SB2: a small body a GM adds by hand (the Add list), made of the
     /// system's own nearest cloud: `kind` asteroid, comet-nucleus,
@@ -3130,6 +3146,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         frames_max: Option<u32>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// S14a's cave survey (Site level): survey a world as `survey_surface`
     /// does (a `fixture`, or a `body` of an adopted `system` at `at_s`) and
@@ -3166,6 +3186,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         radius_km: Option<f64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// VG2's living cover: what grows on a world's ground, from the life its
     /// own history left it and the climate at each place. For a `body` of an
@@ -3232,6 +3256,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         steam_pa: Option<f64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// GU3's ground character (Site level): survey a world as
     /// `survey_surface` does (a `fixture`, or a `body` of an adopted `system`
@@ -3280,6 +3308,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         site: Option<GroundSite>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// DM1: walls across river valleys and the lakes they hold, on the ground
     /// as it stands (what was dug out or filled in by `at_s` included, other
@@ -3412,6 +3444,10 @@ pub enum Request {
             type = "{ exit_width_m: number; engines?: number; engine_ring_m?: number; nozzle_height_m: number; feet?: { count: number; width_m: number; give_m: number } }"
         )]
         blast: Option<sse_nav::blast::Blaster>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// LP1's climb, the landing's mirror: survey a world as `plan_descent`
     /// does, stand `rocket` on a pad at `lat_deg`, `lon_deg` and fly it to
@@ -3463,6 +3499,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         pad_height_m: Option<f64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// Fly a landed craft from one place on a world to another: up, over and
     /// down on its own engines, through the world's own air and over the ground
@@ -3550,6 +3590,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         back_cargo_kg: Option<f64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// S2 to S7 in order for one world: a surface `fixture` (`Earth`,
     /// `Moon`, ...; no universe needed) or a `body` of an adopted `system`
@@ -3614,6 +3658,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         steam_pa: Option<f64>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// The open universe's systems: every `<root>/sys:*` with facts, where it
     /// came from (`v3`, `formation` or `facts`), its name and adopt event.
@@ -3642,6 +3690,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         fixture: Option<String>,
+        /// A what-if branch to read the world on instead of the main line, as in `resolved_system`.
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// The open universe as a saveable log: root, seed text, manifest and
     /// stack ids, and every event body in order with its id.
