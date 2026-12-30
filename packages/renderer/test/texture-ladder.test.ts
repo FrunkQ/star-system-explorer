@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { composeFaces, directionFace, faceDirection, faceSize, faceWords, levelFor, reliefNormal, sampleFaces, texelAngle, tilesFacing, TILE_SAMPLES, withFiner, patchLevel, tilesNear, patchFor, PATCH_TILES } from "../src/texture-ladder.ts";
-import { faceOf, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { faceOf, topHeight, waterDepth, type SurfaceTile } from "../../ui-contract/src/index.ts";
 
 /** A tile filled from a height function of direction (metres), sea below `sea`. */
 function tile(face: number, level: number, x: number, y: number, h: (d: [number, number, number]) => number, s = 8, sea = -Infinity): SurfaceTile {
@@ -206,4 +206,21 @@ test("PQ7: a change of bare ground is drawn as a crisp rough edge, and every sam
   }
   // Rough: the edge wanders from row to row rather than running straight down a column.
   assert.ok(edges.size >= 3, `edge columns ${[...edges]}`);
+});
+
+test("L7i: a lake up on high ground lies flat at its own level, not as a pit down to the sea, and has its own depth", () => {
+  // Ground at 4,000 m with a bed 50 m under it on one half, filled to the brim; a shallow sea beside for comparison.
+  const g = globe(() => 4000, 16);
+  const t = g[0]!;
+  const lake = new Array(256).fill(0);
+  for (let k = 0; k < 256; k++) if (k % 16 < 8) ((t.elevation_dm as number[])[k] = 39_500, (t.cover as number[])[k] = 1, (lake[k] = 500));
+  t.lake_dm = lake;
+  const f = composeFaces(g).faces[0]!;
+  assert.ok(f.liquid.some((x) => x === 1) && f.liquid.some((x) => x === 0));
+  const [lo, hi] = [Math.min(...f.height_m), Math.max(...f.height_m)];
+  assert.ok(lo > 3999.9 && hi < 4000.1, `${lo} to ${hi} m`);
+  assert.equal(waterDepth(t, 0), 50);
+  const sea = tile(0, 0, 0, 0, () => -200, 4, 0);
+  assert.equal(waterDepth(sea, 0), 200);
+  assert.equal(topHeight(sea, 0), 0);
 });
