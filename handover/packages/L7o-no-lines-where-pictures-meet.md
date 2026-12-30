@@ -1,4 +1,4 @@
-# L7m: no hair-thin lines where a globe's pictures meet
+# L7o: no hair-thin lines where a globe's pictures meet
 
 30 Dec 2026, thread "Fix speckled clouds and flat land from space". The PC look and the film's takes showed hair-thin dark
 lines on Samsa VI's land from orbit. Renderer only: no kernel answer moves. They came from how a globe's pictures are

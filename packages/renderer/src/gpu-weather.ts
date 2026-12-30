@@ -13,7 +13,7 @@ import { tableUv, type AirTables } from "./air-tables.ts";
 import { createFlash } from "./gpu-flash.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { PATCH_N, type CloudPatch } from "./ground-cloud-patch.ts";
-import { LUMP_HAIR, cloudLetsThrough, SOAK_PER_DEPTH, DECK_CELLS, DECK_EDGE, DECK_MIX, DECK_N, UNDER_N, deckDrift, deckRepeats, deckTable, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather, type UnderDeck } from "./ground-weather.ts";
+import { LUMP_HAIR, cloudLetsThrough, SOAK_PER_DEPTH, BELL_END, DECK_CELLS, DECK_EDGE, DECK_MIX, DECK_N, UNDER_N, deckDrift, deckRepeats, deckTable, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather, type UnderDeck } from "./ground-weather.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -206,7 +206,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
       const turned = (v: N): N => vec2(v.x.mul(c).sub(v.y.mul(sn)), v.x.mul(sn).add(v.y.mul(c)));
       const read: N = texture(deckTex, turned(f.sub(corner)).add(slid));
       const u: N = (gx ? read.grad(turned(gx), turned(gy)) : read.level(lod)).x.toVar();
-      sum = sum.add(w.mul(pow(max(u, float(1e-6)), 0.14).sub(pow(max(float(1).sub(u), float(1e-6)), 0.14)).mul(4.91)));
+      sum = sum.add(w.mul(pow(max(u, float(BELL_END)), 0.14).sub(pow(max(float(1).sub(u), float(BELL_END)), 0.14)).mul(4.91)));
       squares = squares.add(w.mul(w));
     }
     const g = sum.div(sqrt(squares)).toVar();

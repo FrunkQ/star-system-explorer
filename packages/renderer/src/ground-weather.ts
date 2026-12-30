@@ -448,8 +448,13 @@ export function laidAt(i: number, j: number): [number, number, number] {
   const [x, y] = [m(s * s * 7 + b * b * b * 3 + a * 13) / P, m(r * r * 11 + a * a * a * 5 + b * 31) / P];
   return [x, y, 2 * Math.PI * (x * 7 + y * 3)];
 }
+/**
+ * The pattern's last level at either end stands for half a level more, not for the bell curve's far tail: taken for the
+ * tail, the few texels at the very bottom dropped off a cliff, as square-edged holes seen from above (30 Dec 2026).
+ */
+export const BELL_END = 0.5 / 255;
 /** An even spread from 0 to 1 as heights off a bell curve, near enough, and back again (gpu-weather.ts has both). */
-export const toBell = (u: number): number => 4.91 * (Math.max(u, 1e-6) ** 0.14 - Math.max(1 - u, 1e-6) ** 0.14);
+export const toBell = (u: number): number => 4.91 * (Math.max(u, BELL_END) ** 0.14 - Math.max(1 - u, BELL_END) ** 0.14);
 export const fromBell = (g: number): number => 1 / (1 + Math.exp(-g * (0.07056 * g * g + 1.5976)));
 /** How far the wind has carried a pattern of `per` repeats a metre by a time, in repeats, 0 to DECK_CELLS each way. */
 export const deckDrift = (wind: readonly [number, number], time_s: number, per: number): [number, number] =>

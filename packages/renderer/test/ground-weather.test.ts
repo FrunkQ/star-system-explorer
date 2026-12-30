@@ -1,7 +1,7 @@
 // The weather over the ground view (WX1): the kernel's cloud and falling drops as the shaders take them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { airUnderDeck, deckAt, deckDrift, DECK_CELLS, cloudLetsThrough, cloudOverhead, lumpEdge, deckExposure, deckMeter, deckPattern, deckSeen, DECK_N, groundWeather, landing, pastDrops, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
+import { airUnderDeck, deckAt, toBell, deckDrift, DECK_CELLS, cloudLetsThrough, cloudOverhead, lumpEdge, deckExposure, deckMeter, deckPattern, deckSeen, DECK_N, groundWeather, landing, pastDrops, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere, shellPath } from "../src/ground-weather.ts";
 import { adaptedExposureView, groundAir, skyOnGround, sunLux, sunThrough, type ViewSample } from "../src/ground-air.ts";
 import { patchAt, type CloudPatch } from "../src/ground-cloud-patch.ts";
 import type { PlaceWeather } from "../../ui-contract/src/index.ts";
@@ -100,6 +100,11 @@ test("laid each corner its own way, the pattern keeps the share of sky and never
   const alike = (dx: number, dy: number) => at.slice(0, 8000).reduce((sum, [x, y], i) => sum + (v[i]! - 0.5) * (deckAt(x + dx, y + dy) - 0.5), 0) / 8000 / (1 / 12);
   assert.ok(alike(0, 0) > 0.9);
   for (const [x, y] of [[1, 0], [0, 1], [1, 1], [2, 0], [0, 3], [5, -2]] as const) assert.ok(Math.abs(alike(x, y)) < 0.1, `${x}, ${y} repeats on: ${alike(x, y)}`);
+  // No cliff at the pattern's ends: its last level is no further from the next than those are from each other.
+  for (const [end, next, third] of [[0, 1, 2], [255, 254, 253]] as const) {
+    const step = (a: number, b: number) => Math.abs(toBell(a / 255) - toBell(b / 255));
+    assert.ok(step(end, next) < 1.2 * step(next, third), `${end}: ${step(end, next)} against ${step(next, third)}`);
+  }
   // It goes on smoothly over the grid's lines, and round again where the drift does.
   for (let i = 0; i < 2000; i++) for (const e of [-1e-7, 1e-7]) assert.ok(Math.abs(deckAt(Math.round(at[i]![0]), at[i]![1]) - deckAt(Math.round(at[i]![0]) + e, at[i]![1])) < 1e-3);
   assert.ok(Math.abs(deckAt(3.3, 60.9) - deckAt(3.3 + DECK_CELLS, 60.9 - DECK_CELLS)) < 1e-6);

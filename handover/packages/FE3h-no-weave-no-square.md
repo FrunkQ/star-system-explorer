@@ -39,6 +39,14 @@ An approximation: the sheets take the site's mean, though ground 50 km off may b
 
 ## Seen
 
-In software drawing only: Starbase from 2 km, before and after; the middle Pacific and Belgium from 11 km, before and
-after (with the arrival's 3 km limit lifted in both builds for the picture). Not yet on a real graphics card. Pictures:
+In software drawing: Starbase from 2 km, before and after; the middle Pacific and Belgium from 11 km, before and
+after (with the arrival's 3 km limit lifted in both builds for the picture). Pictures:
 `sse4/handover-screens/FE3h-screens/`.
+
+On the RTX 4070 (30 Dec, 1f3186f3b against 53a970c84): the repeat (36 to 39 pixels apart) is gone, at 1920 x 1200 and at
+4K, and so is the paler square (a step of 11 to 15 levels before, under 1 after). The clouds cost 0.6 to 0.9 ms more a
+frame at 1920 x 1200; 4K is still being timed.
+
+It also showed small square-edged holes from straight above. The pattern's lowest level was taken for the bell curve's
+far tail, 1.5 of its spreads below the next level where the others stand 0.2 apart, so the few texels at the bottom fell
+off a cliff with a texel's edges. The end levels now stand for half a level more (`BELL_END`); the cover holds.
