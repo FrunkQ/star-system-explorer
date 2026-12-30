@@ -3,7 +3,7 @@
 // Only this file and host-browser.ts may import the kernel client (checked by
 // tests/ui/boundary.test.ts).
 import type { OrbitPlaced } from "./orbits.ts";
-import { facesOpen, systemKnown } from "./player-system.ts";
+import { systemKnown } from "./player-system.ts";
 import { shipsFrom } from "./ships.ts";
 /** One orbital stability check (kernel `orbit_stability`): level 0 lasts, 1 watch, 2 will not last, 3 the orbits cross. */
 export interface StabilityCheck {
@@ -897,6 +897,18 @@ export type ChangesTried = Extract<Answer<"try_changes">, { type: "changes_tried
 export const APPLIED = Symbol("sse.session.applied");
 export const REPLAY = Symbol("sse.session.replay");
 export const GRANT_VIEWS = Symbol("sse.session.grant-views");
+/**
+ * MAKE_COPY asks the GM's kernel for one audience's copy of the campaign, or for what changed in it since the copy a
+ * screen holds; TAKE_COPY puts one on a player's kernel, in place of what it had (SV8, kernel copy.rs).
+ */
+export const MAKE_COPY = Symbol("sse.session.make-copy");
+export const TAKE_COPY = Symbol("sse.session.take-copy");
+/** Whose copy: an audience, the lens on its screen, and the worlds whose ground it is shown. */
+export interface Whose {
+  audience: string;
+  lens?: string;
+  grounds?: string[];
+}
 /** REOPENED watches the session's universe being replaced by a kept campaign (import_chronicle): the GM host starts players afresh. */
 export const REOPENED = Symbol("sse.session.reopened");
 export type AppliedListener = (intent: Intent, result: Extract<IntentResult, { status: "applied" }>) => void;
@@ -1063,10 +1075,10 @@ export class Session implements ViewSession {
   }
 
   /** A request that may write is on its way: move the eras of the scopes it touches (every scope for an op unknown here). */
-  #touch(op: unknown): void {
+  #touch(op: unknown, only?: readonly Scope[]): void {
     this.#era++;
-    const t: readonly Scope[] = op === "redo_world" ? ["system"] : typeof op === "string" ? touchesOf(op) : ALL_SCOPES;
-    for (const sc of t.length ? t : ALL_SCOPES) {
+    const t: readonly Scope[] = only ?? (op === "redo_world" ? ["system"] : typeof op === "string" ? touchesOf(op) : ALL_SCOPES);
+    for (const sc of t.length || only ? t : ALL_SCOPES) {
       this.#scopeEras.set(sc, (this.#scopeEras.get(sc) ?? 0) + 1);
       this.#touched.add(sc);
     }
@@ -1473,6 +1485,33 @@ export class Session implements ViewSession {
     return () => void this.#reopened.splice(this.#reopened.indexOf(listener) >>> 0, 1);
   }
 
+  async [MAKE_COPY](whose: Whose, since?: string): Promise<{ head: string; copy: Json }> {
+    // Counted with the background's reads: no view of the GM's waits on it, and a press goes ahead of it.
+    const r = await this.#track(() => this.#serial(() => call(this.#client, { op: "audience_copy", ...whose, ...(since ? { since } : {}) } as Json)), true);
+    if (r.type !== "copy_made") throw new Error(String(r.message ?? JSON.stringify(r)));
+    return { head: String(r.head), copy: r.copy as Json };
+  }
+
+  async [TAKE_COPY](copy: Json, stack?: { added: unknown[]; campaign: unknown }): Promise<{ ok: true; head: string } | { ok: false; message: string }> {
+    const over = stack ? JSON.stringify([stack.added, stack.campaign]) : "";
+    if (stack && over !== JSON.stringify([this.#added, this.#campaign])) {
+      const [added, campaign] = JSON.parse(over) as [PackDoc[], PackDoc | null];
+      const st = await this.#call({ op: "load_stack", packs: this.#packs(added, campaign) }, true);
+      if (st.type !== "stack_loaded") return { ok: false, message: String(st.report ?? st.message ?? JSON.stringify(st)) };
+      this.#added = added;
+      this.#campaign = campaign;
+      this.#flows = st.flows as string[];
+      this.#stackHash = String(st.stack_hash);
+    }
+    const r = await this.#track(() => this.#serial(() => call(this.#client, { op: "take_copy", copy } as Json)));
+    if (r.type !== "copy_taken") return { ok: false, message: String(r.message ?? JSON.stringify(r)) };
+    this.#copyFaces = r.faces as string[];
+    // Only what this change can have moved is read again: a ship's log does not redraw a world.
+    this.#touch("take_copy", r.touched as Scope[]);
+    this.#moved();
+    return { ok: true, head: String(r.head) };
+  }
+
   [GRANT_VIEWS](views: readonly string[]): void {
     this.#grantedViews = [...views];
   }
@@ -1759,25 +1798,14 @@ export class Session implements ViewSession {
   #mayChart(): boolean {
     return this.seat.authority === "gm" || this.#journey;
   }
-  // The worlds whose faces this seat's own audience knows (`openFaces`), as `system|body`.
-  #faces = new Set<string>();
+  // The worlds whose faces this seat's own audience knows: the GM's machine says so with its copy.
+  #copyFaces: readonly string[] = [];
   async openFaces(system: string): Promise<string[]> {
-    if (this.seat.authority === "gm") return [];
-    const scene = async (audience: string) => {
-      const r = await this.#call({ op: "scene", audience, scope: system, at_s: 9_223_372_036_854_775_807n });
-      return r.type === "scene" ? (r.scene as PlayerScene) : null;
-    };
-    // Compared here and never handed out: a world with anything its face would show kept back stays plain, unsaid.
-    const [own, all] = await Promise.all([scene(audienceOf(this.seat)), scene("gm")]);
-    if (!own || !all) return [];
-    const open = facesOpen(own, all);
-    for (const k of [...this.#faces]) if (k.startsWith(`${system}|`)) this.#faces.delete(k);
-    for (const a of open) this.#faces.add(`${system}|${a}`);
-    return open;
+    return this.#copyFaces.filter((a) => a === system || a.startsWith(`${system}/`));
   }
   /** The face of a world: its landing's, or one its audience knows. Going down to its ground needs the landing. */
   #maySeeFace(system: string, body: string): boolean {
-    return this.#mayLand(system, body) || this.#faces.has(`${system}|${body}`);
+    return this.#mayLand(system, body) || (body.startsWith(`${system}/`) && this.#copyFaces.includes(body));
   }
   #mayLand(system: string, body: string): boolean {
     return this.seat.authority === "gm" || (this.#landing !== null && this.#landing.system === system && this.#landing.body === body);

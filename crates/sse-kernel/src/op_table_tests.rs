@@ -66,8 +66,8 @@ type Step = (String, usize, String, String, bool);
 /// Run every contract sequence as `contract::run` does, noting each step.
 fn steps() -> Vec<Step> {
     let packs = crate::contract::load_packs(&root().join("tests/fixtures/packs"));
-    let mut out = Vec::new();
-    for (name, reqs) in sequences() {
+    let ran = sse_each::each(sequences(), |(name, reqs)| {
+        let mut out = Vec::new();
         let mut k = Kernel::new();
         let mut branch = String::new();
         for (i, r) in reqs.as_array().unwrap().iter().enumerate() {
@@ -82,8 +82,9 @@ fn steps() -> Vec<Step> {
             let ty = resp["type"].as_str().unwrap_or("").to_string();
             out.push((name.clone(), i, op, ty, changed));
         }
-    }
-    out
+        out
+    });
+    ran.into_iter().flatten().collect()
 }
 
 fn row(op: &str) -> Option<&'static OpDef> {
@@ -124,11 +125,12 @@ fn response_types() -> BTreeSet<String> {
 /// write that a player may send is a decision, made here, never a default.
 #[test]
 fn every_op_says_who_may_ask_it() {
-    const PLAYER_WRITES: [&str; 14] = [
+    const PLAYER_WRITES: [&str; 15] = [
         "set_caller",
         "load_stack",
         "open_universe",
         "import_chronicle",
+        "take_copy",
         "branch",
         "branch_set",
         "discard",

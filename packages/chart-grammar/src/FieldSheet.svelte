@@ -7,6 +7,7 @@
   let {
     sheet,
     value,
+    within,
     doc,
     holds,
     faults = [],
@@ -15,6 +16,8 @@
     sheet: readonly FieldRow[];
     /** The part, or the thing itself. */
     value: Json;
+    /** The part an item sits in. */
+    within?: Json;
     /** The whole thing, for picks that read it. */
     doc: MadeDoc;
     holds?: unknown;
@@ -26,7 +29,7 @@
   const uid = $props.id();
   /** What was typed and could not be read, by field, with why. */
   let odd = $state<Record<string, { text: string; why: string }>>({});
-  const has = (r: FieldRow): Json | undefined => (r.read ? r.read(value) : getAt(value, r.at));
+  const has = (r: FieldRow): Json | undefined => (r.read ? r.read(value, within) : getAt(value, r.at));
   function typed(r: FieldRow, text: string) {
     const got = readField(r, text);
     if ("why" in got) return void (odd[r.at] = { text, why: got.why });
@@ -44,48 +47,74 @@
   }
 </script>
 
-<div class="sheet">
-  {#each sheet as r, i (r.at)}
-    {@const v = has(r)}
-    {@const filled = v === undefined ? (r.decides?.(value, doc) ?? null) : null}
-    {@const id = `${uid}-${i}`}
-    {@const text = odd[r.at]?.text ?? fieldText(r, v)}
-    {@const fault = faults.find((f) => f.field === r.at)}
-    <div class="field" class:tick={r.kind === "tick"} data-field={r.at} data-field-kind={r.kind}>
-      <div class="top">
-        <label for={id}>{r.word}</label>
-        {#if filled}<span class="tag">{filled.mark}</span>{:else if r.decides}<span class="tag">yours</span><button type="button" onclick={() => (delete odd[r.at], onset(r.at, undefined))} data-field-auto>Let the app decide</button>{/if}
-        {#if r.kind === "words"}
-          {#if r.most !== undefined}<span class="count" class:over={text.length > r.most} data-field-count>{text.length} of {r.most}</span>{/if}
-          {#if text}<button type="button" class="clear" aria-label="Clear {r.word}" onclick={(e) => clear(r, e)} data-field-clear>Clear</button>{/if}
-        {/if}
-      </div>
-      {#if r.kind === "words" && (r.long || (r.most ?? 0) > 80)}
-        <textarea {id} rows={Math.min(10, Math.ceil(text.length / 45) || 1)} value={text} placeholder={filled ? fieldText(r, filled.value) : ""} aria-invalid={fault?.level === "broken" ? true : undefined} oninput={(e) => typed(r, e.currentTarget.value)}></textarea>
-      {:else if r.kind === "words"}
-        <input {id} type="text" value={text} placeholder={filled ? fieldText(r, filled.value) : ""} aria-invalid={fault?.level === "broken" ? true : undefined} oninput={(e) => typed(r, e.currentTarget.value)} />
-      {:else if r.kind === "figure" || r.kind === "date"}
-        <span class="unit"><input {id} type="text" class="short" inputmode={r.kind === "figure" && !r.figure ? "decimal" : undefined} value={text} placeholder={filled ? fieldText(r, filled.value) : ""} aria-invalid={odd[r.at] || fault?.level === "broken" ? true : undefined} onchange={(e) => typed(r, e.currentTarget.value)} />{#if r.kind === "figure" && r.unit}{r.unit_word ?? r.unit}{/if}</span>
-      {:else if r.kind === "tick"}
-        <input {id} type="checkbox" checked={(v ?? filled?.value) === true} onchange={(e) => onset(r.at, e.currentTarget.checked)} />
-      {:else}
-        <select {id} value={String(v ?? filled?.value ?? "")} aria-invalid={fault?.level === "broken" ? true : undefined} onchange={(e) => onset(r.at, e.currentTarget.value === "" ? undefined : e.currentTarget.value)}>
-          {#if r.optional || v === undefined || v === ""}<option value="">{r.optional ? "None" : "Choose…"}</option>{/if}
-          {#each choices(r, v) as c (c.value)}<option value={c.value}>{c.word}</option>{/each}
-        </select>
+{#snippet field(r: FieldRow, i: number)}
+  {@const v = has(r)}
+  {@const filled = v === undefined ? (r.decides?.(value, doc) ?? null) : null}
+  {@const id = `${uid}-${i}`}
+  {@const text = odd[r.at]?.text ?? fieldText(r, v)}
+  {@const fault = faults.find((f) => f.field === r.at)}
+  <div class="field" class:tick={r.kind === "tick"} data-field={r.at} data-field-kind={r.kind}>
+    <div class="top">
+      <label for={id}>{r.word}</label>
+      {#if filled}<span class="tag">{filled.mark}</span>{:else if r.decides}<span class="tag">yours</span><button type="button" onclick={() => (delete odd[r.at], onset(r.at, undefined))} data-field-auto>Let the app decide</button>{/if}
+      {#if r.kind === "words"}
+        {#if r.most !== undefined}<span class="count" class:over={text.length > r.most} data-field-count>{text.length} of {r.most}</span>{/if}
+        {#if text}<button type="button" class="clear" aria-label="Clear {r.word}" onclick={(e) => clear(r, e)} data-field-clear>Clear</button>{/if}
       {/if}
-      {#if odd[r.at]}<p class="why" role="status">{odd[r.at]!.why}</p>{/if}
     </div>
-  {/each}
+    {#if r.kind === "words" && (r.long || (r.most ?? 0) > 80)}
+      <textarea {id} rows={Math.min(10, Math.ceil(text.length / 45) || 1)} value={text} placeholder={filled ? fieldText(r, filled.value) : ""} aria-invalid={fault?.level === "broken" ? true : undefined} oninput={(e) => typed(r, e.currentTarget.value)}></textarea>
+    {:else if r.kind === "words"}
+      <input {id} type="text" value={text} placeholder={filled ? fieldText(r, filled.value) : ""} aria-invalid={fault?.level === "broken" ? true : undefined} oninput={(e) => typed(r, e.currentTarget.value)} />
+    {:else if r.kind === "figure" || r.kind === "date"}
+      <span class="unit"><input {id} type="text" class="short" inputmode={r.kind === "figure" && !r.figure ? "decimal" : undefined} value={text} placeholder={filled ? fieldText(r, filled.value) : ""} aria-invalid={odd[r.at] || fault?.level === "broken" ? true : undefined} onchange={(e) => typed(r, e.currentTarget.value)} />{#if r.kind === "figure" && r.unit}{r.unit_word ?? r.unit}{/if}</span>
+    {:else if r.kind === "tick"}
+      <input {id} type="checkbox" checked={(v ?? filled?.value) === true} onchange={(e) => onset(r.at, e.currentTarget.checked)} />
+    {:else}
+      <select {id} value={String(v ?? filled?.value ?? "")} aria-invalid={fault?.level === "broken" ? true : undefined} onchange={(e) => onset(r.at, e.currentTarget.value === "" ? undefined : e.currentTarget.value)}>
+        {#if r.optional || v === undefined || v === ""}<option value="">{r.optional ? "None" : "Choose…"}</option>{/if}
+        {#each choices(r, v) as c (c.value)}<option value={c.value}>{c.word}</option>{/each}
+      </select>
+    {/if}
+    {#if odd[r.at]}<p class="why" role="status">{odd[r.at]!.why}</p>{/if}
+  </div>
+{/snippet}
+
+<div class="sheet">
+  {#each sheet as r, i (r.at)}{#if !r.more}{@render field(r, i)}{/if}{/each}
+  {#if sheet.some((r) => r.more)}
+    <details open={faults.some((f) => sheet.some((r) => r.more && r.at === f.field)) || undefined} data-more>
+      <summary>More</summary>
+      <div class="sheet">{#each sheet as r, i (r.at)}{#if r.more}{@render field(r, i)}{/if}{/each}</div>
+    </details>
+  {/if}
 </div>
 
 <style>
   .sheet {
     display: grid;
+    /* Figures and dates sit side by side where there is room; words and picks take the line. */
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    align-items: end;
     gap: 10px;
     font-family: var(--sse-font-body);
     font-size: 14px;
     color: var(--sse-ink);
+  }
+  .field[data-field-kind="words"],
+  .field[data-field-kind="pick"],
+  .field[data-field-kind="tick"],
+  details {
+    grid-column: 1 / -1;
+  }
+  summary {
+    width: fit-content;
+    font-size: 13px;
+    color: var(--sse-ink-muted);
+    cursor: pointer;
+  }
+  details .sheet {
+    margin-top: 8px;
   }
   .top {
     display: flex;

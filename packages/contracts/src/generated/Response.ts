@@ -121,7 +121,7 @@ places?: unknown[],
  * facts (notes, links, tags, hidden), by count, and anything that
  * could not be written, in words.
  */
-record?: unknown, } | { "type": "life_viewed", source: string, view: unknown, held?: Array<string>, } | { "type": "chronicle_exported", export: unknown, } | { "type": "chronicle_imported", root: string, events: number, head: string, state_hash: string, manifest_id: string, stack_matches: boolean, 
+record?: unknown, } | { "type": "life_viewed", source: string, view: unknown, held?: Array<string>, } | { "type": "chronicle_exported", export: unknown, } | { "type": "copy_made", head: string, parts: number, copy: unknown, } | { "type": "copy_taken", root: string, head: string, state_hash: string, faces: Array<string>, touched: Array<string>, } | { "type": "chronicle_imported", root: string, events: number, head: string, state_hash: string, manifest_id: string, stack_matches: boolean, 
 /**
  * The build that wrote the export (absent from exports made before
  * builds had ids).

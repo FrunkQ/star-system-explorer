@@ -29,8 +29,8 @@ secrets design (section 9). `PLACED_IS_KNOWN` in `ui-contract/src/by-hand.ts` is
 - A note, link, light or holding told to players is held back, or drops the name, where it is about a thing they have not
   been shown (`kept_from`, and a note's `links` in the scene): the item's own audience is not a way round the thing's.
 - A postcard taken on the ground goes behind a held screen only for a role that knows everything placed on that world.
-- An ordinary player's screen still replays the campaign's record ("hidden, not secret", as the design says): its kernel
-  tells it nothing, but the name is in the record it holds. Only a sealed seat never receives it.
+- An ordinary player's screen no longer replays the campaign's record: since SV8 (`SV8-players-copy.md`) it holds its
+  audience's own copy, and a secret's name is nowhere in it.
 - Not changed: worlds and systems placed by hand, and links and lights, which already start GM only.
 
 ## Ground worked for a hidden thing (second pull request)

@@ -1,8 +1,8 @@
 // U10 in Node: a campaign kept and reopened. The GM's universe (facts
 // entered, an edit, the sample Sol adopted) is exported, written out as
 // text, and imported into a fresh kernel: the same state hash and the same
-// systems. A player's screen joining the reopened campaign imports the same
-// export from the manifest and agrees by state hash. Saves that belong to
+// systems. A player's screen joining the reopened campaign is given its copy
+// of it, never the export. Saves that belong to
 // another universe, or are not saves, are refused before anything changes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -15,6 +15,7 @@ import { campaignVersion, checkCampaignSave, makeCampaignSave, publicExport, sav
 import { creditId, creditsFrom } from "../src/credits.ts";
 import type { Json } from "../src/json.ts";
 import type { PackDoc } from "../src/physics.ts";
+import { inStep } from "./in-step.ts";
 import { nodeKernel } from "./node-kernel.ts";
 
 const root = new URL("../../../", import.meta.url);
@@ -61,7 +62,7 @@ test("a campaign exported as text reopens in a fresh kernel with the same state 
     // The reopened campaign keeps working: a further edit applies.
     assert.equal((await again.send({ kind: "set_value", address: TARN, field: "a_au", value: 0.55, at_yr: 0 })).status, "applied");
 
-    // A player joining the reopened campaign starts from the same export.
+    // A player joining the reopened campaign is given its audience's copy.
     const room = memoryRoom();
     const version = await again.kernelVersion();
     const host = new GmHost(again, room.hub("gm"), { run: "r", kernel: version, app: "a", universe, packs: [base, playerData], opening_export: publicExport(kept.export), opening_hash: im.state_hash, clock_yr: 0 });
@@ -71,7 +72,10 @@ test("a campaign exported as text reopens in a fresh kernel with the same state 
     p.join();
     await until(() => p.status.state === "live" || p.status.state === "reload", "the player's screen settles");
     assert.equal(p.status.state, "live", JSON.stringify(p.status));
-    assert.equal((p.status as { state_hash: string }).state_hash, host.state().state_hash, "the player agrees by state hash");
+    await inStep(host, "p", p, "the player in step");
+    const [theirs, ours] = [await p.session!.scene("u:kestrel"), await again.scene("u:kestrel", { audience: "everyone" })];
+    assert.ok(theirs.ok && ours.ok);
+    assert.deepEqual(theirs.scene, ours.scene);
     host.close?.();
   } finally {
     for (const k of ks) k.close();

@@ -1,0 +1,7 @@
+[package]
+name = "sse-each"
+description = "SSE4 for tests only: many independent items worked out on every core, answers in the items' order"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true

@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { campaignGrounds, pickGround } from "../src/grounds.ts";
 import type { Groundwork } from "../src/groundworks.ts";
 import { landingMoved, ORBIT_SCREEN, type LandingShow } from "../src/landing.ts";
+import type { PartyShip } from "../src/party.ts";
 import type { PlayerFact, PlayerScene } from "../src/player-scene.ts";
-import { forAudience, knowsAllPlaced, maySee, playersGet, type Look } from "../src/players-see.ts";
+import { forAudience, partyFor, knowsAllPlaced, maySee, playersGet, type Look } from "../src/players-see.ts";
 import type { Shown, ShownPlace } from "../src/seat.ts";
 
 const SYS = "u:k/sys:0";
@@ -132,4 +133,22 @@ test("a postcard taken on the ground waits behind a held screen only for a role 
   const pick = (who: string) => pickGround(list, 0, (_s, _a, ground) => !ground || knowsAllPlaced(look, who, ground));
   assert.equal(pick("everyone"), null);
   assert.equal(pick("crew")?.id, "c");
+});
+
+test("the party's ship is told to each role with no word of a place it does not know", () => {
+  const ferry: PartyShip = {
+    ship: `${SYS}/ship:9`, name: "Ferry", nav: "sse.ship.kestrel", at: WRECK,
+    voyage: { from: TARN, to: WRECK, days: 3 },
+    flight: { id: "f", ship: `${SYS}/ship:9`, from: TARN, stops: [WRECK], depart_s: 0, arrive_s: 9, legs: [{ from: TARN, to: WRECK, from_s: 0, leave_s: 1, to_s: 9 }] },
+  };
+  const out = partyFor(ferry, "everyone", look)!;
+  assert.ok(!JSON.stringify(out).includes(WRECK), JSON.stringify(out));
+  assert.deepEqual(out, { ship: ferry.ship, name: "Ferry", nav: ferry.nav, at: TARN }, "at the nearest place they know");
+  const crew = partyFor(ferry, "crew", look)!;
+  assert.equal(crew.at, WRECK);
+  assert.deepEqual([crew.voyage, crew.flight!.stops, crew.flight!.legs], [ferry.voyage, [WRECK], []]);
+  assert.deepEqual(partyFor({ ...ferry, note: "the duke pays" } as PartyShip, "crew", look), crew, "a new kind of word about it stays with the game master");
+  assert.equal(partyFor(ferry, "gm", look), ferry);
+  assert.equal(partyFor(ferry, "everyone", () => null), undefined, "still being asked");
+  assert.equal(partyFor(null, "everyone", look), null);
 });

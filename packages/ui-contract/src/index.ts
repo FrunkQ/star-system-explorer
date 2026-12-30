@@ -383,7 +383,7 @@ export { missionOf, type Mission, type MissionFact, type HeldRead } from "./miss
 export { PARTS_PACK, readPartsFile, readShipsFile, type DesignGroup, type PartsFile } from "./built-in-designs.ts";
 export type { BuiltFrom, LandingBuilt, LandingDeck, LaunchShow } from "./landing.ts";
 export { addressSlug, isAuthored, isWithin, keyOf, kindOf, lastOf, parentAddress, readAddress, rootOf, systemOf } from "./address.ts";
-export { canPlaceWorlds, forAudience, knowsAllPlaced, maySee, playersGet, type Look, type WorksOf } from "./players-see.ts";
+export { canPlaceWorlds, forAudience, partyFor, knowsAllPlaced, maySee, playersGet, type Look, type WorksOf } from "./players-see.ts";
 export { newestOnly } from "./newest.ts";
 export { someNames, speaksOf, tableHides, type Hides } from "./card-secrets.ts";
 export { layShips, missingWords, shipsForCard, type ShipOnCard, type ShipsOnCard } from "./card-ships.ts";
@@ -392,4 +392,6 @@ export type { Doc as MadeDoc, Draft, Fault as MakeFault, FieldRow, MadeFault, Ma
 export { MakingDesk } from "./making-desk.ts";
 export { pageDraftFaults, pageKind, typedWords, wordsTyped } from "./page-kind.ts";
 export type { PageKindHolds } from "./page-kind.ts";
+export { keptPlan, planDraftFaults, planDrawn, planKind, planTells, settlePlan } from "./plan-kind.ts";
+export type { DraftStep, PlanHere, PlanWorld } from "./plan-kind.ts";
 export { fieldText, readField, readYmd } from "./field-text.ts";

@@ -1,6 +1,6 @@
 // What players are sent of a thing the GM has put down for themselves alone (Alex's table test, 27 Dec 2026): checked on
-// the data that arrives, not on what is drawn. A sealed screen's wire never holds it; an ordinary screen, which runs the
-// campaign for itself from the GM's record, is told nothing of it by its own kernel, whatever it reads.
+// the data that arrives, not on what is drawn. A sealed screen is sent finished scenes and an ordinary one its audience's
+// copy of the campaign: neither is ever sent a thing its audience has not been told of, so nobody can dig it out.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,6 +11,7 @@ import { addSeat, defaultPlan, startIntents } from "../../packages/ui-contract/s
 import { enterFacts, type AuthoredFacts } from "../../packages/ui-contract/src/data-views.ts";
 import { groundworkIntent } from "../../packages/ui-contract/src/groundworks.ts";
 import { whoLanded } from "../../packages/views/surface/src/built-here.ts";
+import { inStep as abreast } from "../../packages/ui-contract/test/in-step.ts";
 import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
 
 const root = new URL("../../", import.meta.url);
@@ -21,6 +22,11 @@ const universe = { id: "kestrel", seed: "kestrel reach campaign" };
 const SYS = "u:kestrel/sys:1";
 const TARN = `${SYS}/body:3`;
 const SECRET = "Wreck of the Sallow Hand";
+
+/** What a message says in plain text, its copies' packed parts too (canonical CBOR as hex: its texts are UTF-8 as they are). */
+function plainly(m: Wire): string {
+  return JSON.stringify(m, (_, v) => (typeof v === "string" && v.length > 16 && v.length % 2 === 0 && /^[0-9a-f]+$/.test(v) ? Buffer.from(v, "hex").toString("utf8") : v));
+}
 
 async function until(f: () => boolean, what: string) {
   for (let i = 0; i < 1500; i++) {
@@ -58,7 +64,10 @@ test("a thing only the GM knows of is in nothing a player's screen is sent, unti
     device.onMessage((m: Wire) => heard.push(JSON.stringify(m)));
     const sealed = new SealedReplica(device, seat.id, { app: "a", now: () => 0 });
     sealed.join();
-    const table = new PlayerReplica(shared.hub("table"), (m: Manifest) => {
+    const phone = shared.hub("table");
+    const sent: string[] = [];
+    phone.onMessage((m: Wire) => sent.push(plainly(m)));
+    const table = new PlayerReplica(phone, (m: Manifest) => {
       const k = kernel();
       return Session.open(k.client, sharedTableSeat(), m.universe, m.packs, k.scratch);
     }, { kernel: version, app: "a", now: () => 0 });
@@ -69,8 +78,7 @@ test("a thing only the GM knows of is in nothing a player's screen is sent, unti
     assert.ok(made.ok, JSON.stringify(made));
     const it = made.result.address;
     const inStep = async (what: string) => {
-      const h = await gm.stateHash();
-      await until(() => table.status.state === "live" && (table.status as { state_hash: string }).state_hash === h, what);
+      await abreast(host, "table", table, what);
       await new Promise((r) => setTimeout(r, 200));
     };
     // The pit dug for it, by the game master's own hand.
@@ -94,6 +102,8 @@ test("a thing only the GM knows of is in nothing a player's screen is sent, unti
     assert.ok((await told()).includes("Tarn"), "the world it lies on is known");
     assert.ok(!names(await told()), "an ordinary screen reads of it");
     assert.ok(!names(heard.join("\n")), "a sealed screen was sent it");
+    assert.ok(!names(sent.join("\n")) && !/Sallow/i.test(sent.join("\n")), "an ordinary screen was sent it");
+    assert.ok(sent.join("\n").includes("Tarn"), "what it was sent can be read here at all");
     // Renamed while hidden, with the place dug for it: a new name is told to those who know the thing, so to nobody yet.
     const RENAMED = "Bride of Ormsk";
     const den = `${TARN}/feature:@sallow-den`;
@@ -104,7 +114,7 @@ test("a thing only the GM knows of is in nothing a player's screen is sent, unti
       const r = await table.session!.readNames(address);
       return r.ok ? JSON.stringify(r.value.names) : "";
     };
-    assert.ok(!(await told()).includes(RENAMED) && !heard.join("\n").includes(RENAMED), "a hidden thing's new name reached a player");
+    assert.ok(!(await told()).includes(RENAMED) && !heard.join("\n").includes(RENAMED) && !sent.join("\n").includes(RENAMED), "a hidden thing's new name reached a player");
     for (const address of [it, den]) assert.ok(!(await called(address)).includes(RENAMED), "or its names did");
     const all = await table.session!.scene(SYS, { audience: "gm" });
     assert.ok(!all.ok || !names(JSON.stringify(all.scene)), "asking as the GM gets a player nowhere");

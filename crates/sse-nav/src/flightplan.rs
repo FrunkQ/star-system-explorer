@@ -1982,7 +1982,7 @@ impl Ephemeris for Lenient<'_> {
         match self.resolve(name) {
             // A moon drawn at its planet keeps its own name in words.
             Some((n, false)) => self.inner.name_of(&n),
-            _ => name.to_string(),
+            _ => self.inner.name_of(name),
         }
     }
     fn system_name(&self, address: &str) -> String {

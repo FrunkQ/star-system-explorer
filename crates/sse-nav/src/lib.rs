@@ -663,7 +663,8 @@ pub struct NavSystem {
     /// Structures a ship can hold to (MG1), with where each dock is.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub structures: Vec<docks::Structure>,
-    /// The campaign's own systems by address, with their names: only for the words of a craft between the stars.
+    /// Names by address of what is not among `bodies`, only for words: the campaign's own systems, for a craft between
+    /// the stars, and this one's worlds with no orbit to fly to.
     #[serde(skip)]
     pub system_names: std::collections::BTreeMap<String, String>,
     /// Its moons, only to place and name a craft that is at one. They are not among `bodies`, so no planner sees them:
