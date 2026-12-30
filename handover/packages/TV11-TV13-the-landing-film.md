@@ -194,3 +194,7 @@ Of the final film: "An inside view of the intrumenets dueing that sequence to sh
 
 - The glowing air's streaks jumped from picture to picture in the hottest shot instead of streaming. They ran by the flight's second, and that shot flies nearly nine seconds in one: the pattern moved a whole repeat a picture. They run by the picture's second now, as rain does, the engines' flames too.
 - A strike 17 km off stood as a sharp little hook in the window while she was inside thick cloud. A strike's channel now comes through cloud and rain as a lamp does (`straight`, `gpu-weather.ts`), and only its light fills the cloud. `weather-light.e2e.mjs` asks both: lost in thick cloud, dimmed and not lost through 5 km of rain.
+
+## Words for a burn out of orbit (30 Dec 2026)
+
+A craft that leaves its orbit with one burn against its motion, and falls to the air on the arc that leaves it, can be logged today as two pieces (`orbit`, then a `coast` round the same world, meeting at the burn). The burn is timed and pointed rightly; only the words were wrong: "falling past Earth for a slingshot". An arc still held by the world now reads "falling from orbit towards Earth". `flying_burn_tests.rs` flies one.
