@@ -20,5 +20,6 @@
   {"op": "warm_to", "world": "u:mega/sys:7/body:0", "t_k": 230.0},
   {"op": "warm_to", "world": "u:mega/sys:7/body:0", "t_k": 3000.0},
   {"op": "built_ground", "system": "u:mega/sys:7", "try_at": "u:mega/sys:7/star:0", "try_form": {"type": "dyson-sphere"}},
-  {"op": "built_ground", "system": "u:mega/sys:7"}
+  {"op": "built_ground", "system": "u:mega/sys:7"},
+  {"op": "built_ground", "system": "u:mega/sys:7", "try_at": "u:mega/sys:7/star:0", "try_form": {"type": "ringworld"}}
 ]
