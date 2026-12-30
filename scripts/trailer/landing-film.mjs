@@ -187,6 +187,9 @@ try {
     // The card beside the picture keeps room for itself: closed, the picture has the whole window.
     await card(false);
     await page.evaluate(() => globalThis.ssePictureTime.hold());
+    // The flight begins before the detailed ground is read (some ten seconds), and nothing grows until it is laid.
+    const there = () => page.evaluate(() => Number(document.querySelector("[data-surface]").dataset.groundLevels) > 0);
+    for (const until = Date.now() + 60000; !(await there()); await wind(0), await page.waitForTimeout(250)) if (Date.now() > until) return void report.errors.push("the detailed ground never came");
   };
   await launch();
   await bare();
