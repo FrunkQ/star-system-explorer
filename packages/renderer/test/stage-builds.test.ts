@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { WebGPURenderer } from "three/webgpu";
-import { buildsOf } from "../src/stage/builds.ts";
+import Pipelines from "three/src/renderers/common/Pipelines.js";
+import { buildsOf, KEPT } from "../src/stage/builds.ts";
 
 /** A renderer with only the insides the builder uses: pipelines made in the background are ready when `finish` is called. */
 function fake(card = "NVIDIA GeForce RTX 4070") {
@@ -92,12 +93,49 @@ test("outside a live frame, and on a device drawn in software, shaders are built
   assert.deepEqual([...f.made, ...s.made], ["in line", "in line"]);
 });
 
+test("a pipeline nothing draws with any more is kept for the next that asks, and the longest unused goes when there are many", () => {
+  // three.js's own bookkeeping, over a backend that only counts.
+  const log = { made: 0, gone: 0, programs: 0, programsGone: 0 };
+  const backend = {
+    device: { adapterInfo: { vendor: "", architecture: "", description: "SwiftShader" } },
+    createProgram: () => void log.programs++,
+    destroyProgram: () => void log.programsGone++,
+    createRenderPipeline: () => void log.made++,
+    destroyPipeline: () => void log.gone++,
+    needsRenderUpdate: () => false,
+    getRenderCacheKey: () => "",
+    get: () => ({}),
+  };
+  const info = { createProgram() {}, destroyProgram() {} };
+  const pipes = new (Pipelines as unknown as new (b: unknown, n: unknown, i: unknown) => { getForRender(o: object): object; delete(o: object): void })(backend, {}, info);
+  buildsOf({ backend, _pipelines: pipes } as unknown as WebGPURenderer);
+  // Every one shares a vertex program, as a scene's do.
+  const drawn = (fragmentShader: string) => {
+    const o = { material: { name: "" }, getNodeBuilderState: () => ({ vertexShader: "v", fragmentShader }) };
+    return { o, pipeline: pipes.getForRender(o) };
+  };
+  const first = drawn("world");
+  pipes.delete(first.o);
+  assert.deepEqual(log, { made: 1, gone: 0, programs: 2, programsGone: 0 });
+  const again = drawn("world");
+  assert.equal(again.pipeline, first.pipeline, "the same one, not built again");
+  assert.equal(log.made, 1);
+  for (let i = 0; i < KEPT + 5; i++) pipes.delete(drawn(`other ${i}`).o);
+  assert.equal(log.gone, 5, "the oldest go; the one in use again only leaves the list");
+  assert.equal(log.programsGone, log.gone, "their own fragment programs, never the vertex program the rest share");
+  pipes.delete(again.o);
+  assert.equal(drawn("world").pipeline, first.pipeline);
+  assert.equal(log.made, 1 + KEPT + 5);
+});
+
 test("three.js still has the insides the builder uses", () => {
   const src = (p: string) => readFileSync(new URL(`../../../node_modules/three/src/renderers/${p}`, import.meta.url), "utf8");
   assert.match(src("common/Pipelines.js"), /this\.backend\.createRenderPipeline\( renderObject, promises \)/);
   assert.match(src("common/Pipelines.js"), /isReady\( renderObject \)/);
   assert.match(src("common/Renderer.js"), /if \( this\._pipelines\.isReady\( renderObject \) \)/);
   assert.match(src("common/Pipelines.js"), /this\.backend\.destroyPipeline\( pipeline \)/);
+  assert.match(src("common/Pipelines.js"), /_releasePipeline\( pipeline \) \{/);
+  assert.match(src("common/Pipelines.js"), /_releaseProgram\( program \) \{/);
   assert.match(src("webgl-fallback/WebGLBackend.js"), /this\._completeCompile\( renderObject, pipeline \);\s*resolve\(\)/);
   assert.match(src("webgpu/utils/WebGPUTextureUtils.js"), /texture\.internalFormat \|\| options\.format/);
 });

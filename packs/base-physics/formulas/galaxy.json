@@ -6499,6 +6499,149 @@
    "constants": {
     "G": "sheet/G"
    }
+  },
+  {
+   "id": "sse.galaxy.pull",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "height",
+     "letter": "z"
+    },
+    {
+     "port": "circular_speed",
+     "letter": "v"
+    },
+    {
+     "port": "home_radius",
+     "letter": "D"
+    },
+    {
+     "port": "speed_slope",
+     "letter": "s"
+    },
+    {
+     "port": "height_rate",
+     "letter": "n"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "inward",
+     "letter": "p"
+    },
+    {
+     "port": "down",
+     "letter": "q"
+    }
+   ],
+   "params": [
+    {
+     "param": "disc_height",
+     "letter": "h",
+     "default": 9.257032744474102e+18,
+     "range": [
+      1000000000000000.0,
+      1e+20
+     ],
+     "description": "height over which the disc's pull stops growing"
+    }
+   ],
+   "references": [
+    "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, 2nd edition, Princeton University Press: section 3.2.3, orbits near a circular one. doi:10.1515/9781400828722"
+   ],
+   "shown": "p = v² (S/D²)ˢ / S;  q = p + (ν² - v²/D²) / √(1 + (z/h)²)",
+   "equation": {
+    "name": "A galaxy's pull on a star, at any place",
+    "formula": "S = R * R + z * z\np = v * v * (S / (D * D)) ^ s / S\nq = p + max(n * n - v * v / (D * D), 0) / sqrt(1 + (z / h) ^ 2)",
+    "inputs": {
+     "R": {
+      "kind": "galaxy.radius",
+      "unit": "m",
+      "name": "distance from the galaxy's axis"
+     },
+     "z": {
+      "kind": "galaxy.height",
+      "unit": "m",
+      "name": "height above the middle of the disc"
+     },
+     "v": {
+      "kind": "galaxy.circular_speed",
+      "unit": "m/s",
+      "name": "speed of a circular orbit at the star's home distance"
+     },
+     "D": {
+      "kind": "galaxy.home_radius",
+      "unit": "m",
+      "name": "the star's home distance: the middle of its swing in and out"
+     },
+     "s": {
+      "kind": "galaxy.speed_slope",
+      "unit": "1",
+      "name": "how the circular speed changes with distance"
+     },
+     "n": {
+      "kind": "galaxy.height_rate",
+      "unit": "s-1",
+      "name": "how fast stars bob through the disc there"
+     },
+     "h": {
+      "kind": "galaxy.disc_height",
+      "unit": "m",
+      "name": "height over which the disc's pull stops growing"
+     }
+    },
+    "outputs": {
+     "p": {
+      "kind": "galaxy.pull_rate_inward",
+      "unit": "s-2",
+      "name": "pull toward the axis for each metre from it"
+     },
+     "q": {
+      "kind": "galaxy.pull_rate_down",
+      "unit": "s-2",
+      "name": "pull toward the disc for each metre above it"
+     }
+    },
+    "source": {
+     "text": "Binney, J. and Tremaine, S. 2008, Galactic Dynamics, 2nd edition, Princeton University Press",
+     "doi": "10.1515/9781400828722",
+     "where": "section 3.2.3, orbits near a circular one"
+    },
+    "explain": {
+     "curious": "Push a star and the galaxy pushes back: it swings round on a new path instead of flying off in a straight line.",
+     "science": "A round pull that gives the circular speed v at the home distance D, rising or falling as distance to the power s, with the disc's own pull laid over it so that a star near the middle bobs at the rate the disc sets. The disc's part stops growing about one thickness up. It is good near the home distance; the pull never runs out, so no star is ever thrown clear of the galaxy by it."
+    },
+    "examples": [
+     {
+      "R": 2.4685420651930937e+20,
+      "z": 6.171355162982734e+17,
+      "v": 230000.0,
+      "D": 2.5234671261436402e+20,
+      "s": -0.05,
+      "n": 2.4e-15,
+      "p": 8.700164605773761e-31,
+      "q": 5.788367999429185e-30,
+      "tolerance": 1e-09
+     },
+     {
+      "R": 2.7771098233422302e+20,
+      "z": 1.5428387907456836e+19,
+      "v": 230000.0,
+      "D": 2.5234671261436402e+20,
+      "s": -0.05,
+      "n": 2.4e-15,
+      "p": 6.7718098391629175e-31,
+      "q": 3.2132690089932806e-30,
+      "tolerance": 1e-09
+     }
+    ]
+   }
   }
  ]
 }

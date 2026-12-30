@@ -1383,8 +1383,8 @@
           <ShipStates {states} hits={hits.filter((h) => h.state === shownState)} rows={stateRows} sums={sums?.states ?? []} shown={shownState} {selected} picked={groupOf(selected)} axisOf={(keys) => (layout ? sectionAxis(layout.placed, keys) : [1, 0, 0])} onshow={showState} onselect={(k) => (selected = k)} onchange={(s, fresh) => { if (fresh) push(); ownStates = s; }} />
         {:else if tab === "fit"}
           <div class="sect" data-fit-lights>
-            <div class="row"><label for="b-lights">Running lights</label><input id="b-lights" type="range" min="0" max="1" step="0.05" value={lightsNow} onpointerdown={push} oninput={(e) => setLights(+e.currentTarget.value)} data-lights /><output>{lightsNow === 0 ? "none" : lightsNow <= SIMPLE_LIGHTS ? "simple" : lightsNow < 0.6 ? "more" : "many"}</output></div>
-            <p class="note">Red to port, green to starboard, white at the stern and flashing beacons. A long ship gets several sets, and more adds rows of markers. They find their own places as the ship changes.</p>
+            <div class="row"><label for="b-lights">Running lights</label><input id="b-lights" type="range" min="0" max="1" step="0.05" value={lightsNow} onpointerdown={push} oninput={(e) => setLights(+e.currentTarget.value)} data-lights /><output>{lightsNow === 0 ? "none" : lightsNow < SIMPLE_LIGHTS ? "sparse" : lightsNow === SIMPLE_LIGHTS ? "usual" : lightsNow < 1 ? "more" : "full rows"}</output></div>
+            <p class="note">Red to port, green to starboard, white low on the sides and aft, and beacons that flash: white on top, orange beneath. Each has a row of its own, longer on a longer ship. Turn it down for fewer, up for full rows. They find their own places as the ship changes.</p>
           </div>
           <div class="sect" data-fit-crew>
             <div class="row fitrow"><label for="b-crew">Crew aboard</label><input id="b-crew" type="number" class="inp num" min="0" max="10000" step="1" value={recipe.crew ?? 0} onfocus={push} oninput={(e) => setCrew(+e.currentTarget.value)} data-fit-crew-count /></div>

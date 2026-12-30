@@ -82,6 +82,7 @@ pub fn spec_from_run(run: &SystemRun) -> SystemSpec {
         // The kernel reads what each has left from its facts (GD2).
         worlds: vec![],
         seed: Some(h.manifest.seed.clone()),
+        engines: vec![],
     }
 }
 

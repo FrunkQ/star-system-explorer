@@ -1,9 +1,14 @@
-// A ship's running lights, put where its own shape says (Alex, 26 Dec 2026: "just a slider to simple running lights to
-// many more. save hand placement"; "default to running lights - long ships would have several sets"). Nothing is placed
-// by hand: a set is red to port, green to starboard and a red beacon flashing above and below; a ship has one white light
-// at its stern, a white strobe at its bow, and a set for each stretch of its length; turned up, rows of small white
-// markers and red ones at the tips of its panels. Each sits on the hull where a line from outside first meets it.
+// A ship's running lights, put where its own shape says, by the rules aircraft fly by (Alex, 29 Dec 2026: "use plane
+// standards", "top white? bottom orange beacon??", "rows of the same colour are RIGHT - long boats have multiple sets. the
+// number of lights slider will have full regular rows of each light - quite dense at HIGH, but sparser and more irregular as
+// the slider drops - have it defaul to mid point"). Each kind has a row of its own, all of one colour: red along the port
+// side and green along the starboard, each seen only from its own side, a white one low on both, white beacons flashing on
+// top and orange ones beneath. One white light is right aft. Nothing is placed by hand: each sits on the hull where a line
+// from outside first meets it.
+// Colours, arcs, light and flashes: US 14 CFR 25.1385 to 25.1401 (position and anticollision lights), but for the orange,
+// which is Alex's: those rules have beacons red or white.
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
+import { keyedShare } from "../../ui-contract/src/index.ts";
 import { partShapes } from "./builder-shapes.ts";
 import type { LightNumbers } from "./lights.ts";
 import { isEnvelope, type BuildRecipe, type PlacedPart } from "./ship-build.ts";
@@ -19,41 +24,69 @@ export interface ShipLamp extends LightNumbers {
   /** Flashes once in this many seconds, lit for `lit` of it (half when not given). Absent: steady. */
   flash_s?: number;
   lit?: number;
+  /** It is seen only from this arc round the ship: its middle and its half, degrees from the nose toward port. Absent: all round. */
+  arc?: { mid_deg: number; half_deg: number };
 }
 
-/** The slider's place for the plain set, and where a ship that says nothing stands. */
-export const SIMPLE_LIGHTS = 0.1;
+/** Where the slider stands on a ship that says nothing. */
+export const SIMPLE_LIGHTS = 0.5;
 
-// How each burns: authored for the picture (fudge register, MS3-running-lights). Nothing flashes above twice a second.
+// How each burns (fudge register, MS3-running-lights): the least light the rules ask for, sent out evenly. 40 candelas for
+// the red and the green, 20 for the white aft and 400 for a beacon are 500, 250 and 5,000 lumens all round.
 const RED_NM = 625;
 const GREEN_NM = 525;
+const ORANGE_NM = 590;
 const ROUND = { beam_deg: 180 };
-const PORT: LightNumbers = { ...ROUND, flux_lm: 500, colour_nm: RED_NM };
-const STARBOARD: LightNumbers = { ...ROUND, flux_lm: 500, colour_nm: GREEN_NM };
-const STERN: LightNumbers = { ...ROUND, flux_lm: 500 };
-const BEACON = { ...ROUND, flux_lm: 2000, colour_nm: RED_NM, flash_s: 1.4, lit: 0.35 };
-const STROBE = { ...ROUND, flux_lm: 5000, flash_s: 1.4, lit: 0.1 };
-const MARKER: LightNumbers = { ...ROUND, flux_lm: 60, colour_k: 4500 };
-const TIP: LightNumbers = { ...ROUND, flux_lm: 150, colour_nm: RED_NM };
+/** The arcs of 25.1387: from dead ahead round to 110 degrees on each side, and 70 to each side of dead astern. */
+const PORT = { ...ROUND, flux_lm: 500, colour_nm: RED_NM, arc: { mid_deg: 55, half_deg: 55 } };
+const STARBOARD = { ...ROUND, flux_lm: 500, colour_nm: GREEN_NM, arc: { mid_deg: -55, half_deg: 55 } };
+const STERN = { ...ROUND, flux_lm: 250, arc: { mid_deg: 180, half_deg: 70 } };
+/** 43 flashes a minute: the rule is 40 to 100. */
+const BEAT = { ...ROUND, flux_lm: 5000, flash_s: 1.4 };
+const ABOVE = { ...BEAT, lit: 0.12 };
+const BELOW = { ...BEAT, colour_nm: ORANGE_NM, lit: 0.25 };
+const ALONG: LightNumbers = { ...ROUND, flux_lm: 250 };
+const TIP: LightNumbers = { ...ROUND, flux_lm: 150 };
 
-/** One set of side lights and beacons for about this much ship, m, and no more than this many sets. */
+/** A full row has a light about every so many metres, but no fewer or more than this; its beacons stand so many times farther apart. */
+const EVERY_M = 2.5;
+const FULL = [4, 36] as const;
+const BEACONS = 4;
+/** However low the slider, a ship keeps a set for about each so many metres of it. */
 const SET_M = 45;
-const SETS = 6;
-/** Turned right up: a marker about this often along the ship, m, and no more stations than this. */
-const MARKER_M = 1.5;
-const STATIONS = 24;
-/** The clock angle of the side lights: a little above the middle, clear of the windows and the name. */
-const SIDE = 72;
-/** The clock angles the marker rows run along, two at first and then six: clear of the windows and the name. */
-const ROWS = [60, 300, 120, 240, 0, 180];
+/** The clock angles of the rows, port first: the coloured ones a little above the middle, clear of the windows and the name. */
+const SIDES = [72, 288] as const;
+const LOW = [118, 242] as const;
+const MIDDLE = [0, 180] as const;
 
 /** What a light may be fixed to: the ship's body, not its panels, engines, feet, frames or its other lights. */
 const BODY = new Set(["stage", "tank", "habitat", "node", "power", "bay", "deck", "pod", "shell", "store", "sensor"]);
 const isPanel = (q: PlacedPart) => q.part.kind === "radiator" || q.part.kind === "solar" || q.part.kind === "wing";
 
-/** How far up the slider a build stands: its own setting, or the plain set for a craft with engines. */
+/** How far up the slider a build stands: its own setting, or the middle for a craft with engines. */
 export const lightsSetting = (recipe: Pick<BuildRecipe, "running_lights">, placed: readonly PlacedPart[]): number =>
   Math.max(0, Math.min(1, recipe.running_lights ?? (placed.some((q) => q.part.kind === "engine") ? SIMPLE_LIGHTS : 0)));
+
+/**
+ * The order a row's places are lit in as the slider rises, from the one it starts with: each next is far from those already
+ * lit, but not evenly so, by a throw of its own that is always the same. So a sparse row is irregular and never bunched, a
+ * light once lit stays, and full on every place is.
+ */
+export function lightingOrder(places: number, first: number, row: number): number[] {
+  const out = places > 0 ? [first] : [];
+  const left = new Set(Array.from({ length: places }, (_, i) => i).filter((i) => i !== first));
+  while (left.size) {
+    let best = { i: -1, worth: -1 };
+    for (const i of left) {
+      const clear = Math.min(...out.map((j) => Math.abs(i - j)));
+      const worth = Math.min(clear, places / (2 * out.length + 2)) * (0.2 + 0.8 * keyedShare(`lights/${row}/${places}/${i}`));
+      if (worth > best.worth) best = { i, worth };
+    }
+    out.push(best.i);
+    left.delete(best.i);
+  }
+  return out;
+}
 
 /** The lights of a build at a setting, 0 (none) to 1 (as many as fit). */
 export function runningLights(placed: readonly PlacedPart[], setting: number): ShipLamp[] {
@@ -66,7 +99,6 @@ export function runningLights(placed: readonly PlacedPart[], setting: number): S
     if (q.built.unlit) continue;
     const panel = isPanel(q);
     if (!panel && (!BODY.has(q.part.kind) || (q.part.kind === "shell" && q.part.shape.hint === "panel"))) continue;
-    if (panel && setting <= SIMPLE_LIGHTS) continue;
     const pieces = partShapes(q, 12);
     if (panel) {
       // Its tip: the corner furthest from the ship's line.
@@ -114,53 +146,37 @@ export function runningLights(placed: readonly PlacedPart[], setting: number): S
   const put = (hit: ReturnType<typeof meet>, lamp: Omit<ShipLamp, "key" | "at" | "out">) => {
     if (hit) out.push({ ...hit, ...lamp });
   };
-  // The sets: each at the widest place of its stretch, where the side lights stand clear.
-  const sets = Math.max(1, Math.min(SETS, Math.round(long / SET_M)));
-  const LOOKS = 8;
-  let last = -Infinity;
+  // Only a craft that goes somewhere has a left, a right and a stern: a station has beacons and white lights alone.
+  const flies = placed.some((q) => q.part.kind === "engine" && !q.built.unlit);
+  const full = Math.round(Math.max(FULL[0], Math.min(FULL[1], long / EVERY_M)));
+  // The white one as far aft as there is hull to fix it to.
+  for (let i = 0; flies && i < full; i++) {
+    const hit = beside(lo.x + ((i + 0.5) / full) * long, 0);
+    if (!hit) continue;
+    put(hit, STERN);
+    break;
+  }
   const held = placed.find(isEnvelope);
-  for (let s = 0; s < sets; s++) {
-    let best: { x: number; wide: number } | null = null;
-    for (let i = 0; i < LOOKS; i++) {
-      const x = lo.x + ((s + (i + 0.5) / LOOKS) / sets) * long;
-      // Two sets stand at least half a stretch apart.
-      if (x - last < (0.5 * long) / sets) continue;
-      const hit = beside(x, SIDE);
-      if (hit && (!best || hit.at[1] > best.wide + 0.02)) best = { x, wide: hit.at[1] };
+  // On an envelope the name is across the middle, back and front: no beacon sits on it.
+  const named = (x: number) => !!held && Math.abs(x - (held.x0 + held.part.shape.length_m / 2)) < 0.4 * held.part.shape.radius_m;
+  /** Two rows facing each other, lit alike, wherever there is hull for both; the first where it is widest, or nearest the middle. */
+  const rows = (row: number, places: number, clocks: readonly [number, number], [a, b]: readonly [Omit<ShipLamp, "key" | "at" | "out">, Omit<ShipLamp, "key" | "at" | "out">], widest: boolean) => {
+    const at: { a: ReturnType<typeof meet>; b: ReturnType<typeof meet>; worth: number }[] = [];
+    for (let i = 0; i < places; i++) {
+      const x = lo.x + ((i + 0.5) / places) * long;
+      if (clocks === MIDDLE && named(x)) continue;
+      const [p, q] = [beside(x, clocks[0]), beside(x, clocks[1])];
+      if (p && q) at.push({ a: p, b: q, worth: (widest ? Math.round((p.at[1] - q.at[1]) * 10) : 0) - Math.abs((i + 0.5) / places - 0.5) });
     }
-    if (!best) continue;
-    last = best.x;
-    put(beside(best.x, SIDE), PORT);
-    put(beside(best.x, 360 - SIDE), STARBOARD);
-    // On an envelope the name is across the middle, back and front: no beacon sits on it.
-    if (held && Math.abs(best.x - (held.x0 + held.part.shape.length_m / 2)) < 0.4 * held.part.shape.radius_m) continue;
-    put(beside(best.x, 0), BEACON);
-    put(beside(best.x, 180), BEACON);
-  }
-  /** On top of the ship, as near one end as there is hull to fix it to. */
-  const atEnd = (end: "bow" | "stern") => {
-    for (let i = 0; i < 4 * LOOKS; i++) {
-      const in_m = ((i + 0.5) / (4 * LOOKS)) * long;
-      const hit = beside(end === "bow" ? hi.x - in_m : lo.x + in_m, 0);
-      if (hit) return hit;
-    }
-    return null;
+    const first = at.reduce((best, x, i) => (x.worth > at[best]!.worth ? i : best), 0);
+    const least = Math.min(at.length, Math.max(1, Math.round(long / SET_M)));
+    const lit = Math.round(least + (at.length - least) * setting ** 2);
+    for (const i of lightingOrder(at.length, first, row).slice(0, lit).sort((x, y) => x - y)) put(at[i]!.a, a), put(at[i]!.b, b);
   };
-  // At the bow the strobe is on the nose itself, where there is one: the foremost place on the middle line, high or low.
-  let nose: ReturnType<typeof meet> = null;
-  for (let i = 0; i <= LOOKS; i++) {
-    const hit = meet(new Vector3(hi.x + reach, 1e-3, 2e-3 + (i % 2 ? 1 : -1) * (Math.ceil(i / 2) / LOOKS) * (hi.z - lo.z)), new Vector3(-1, 0, 0));
-    if (hit && (!nose || hit.at[0] > nose.at[0] + 1e-3)) nose = hit;
-  }
-  put(nose ?? atEnd("bow"), STROBE);
-  put(atEnd("stern"), STERN);
-  const more = (setting - SIMPLE_LIGHTS) / (1 - SIMPLE_LIGHTS);
-  if (more > 0) {
-    out.push(...tips);
-    const stations = Math.max(2, Math.round(more * Math.max(3, Math.min(STATIONS, long / MARKER_M))));
-    const rows = ROWS.slice(0, more < 0.4 ? 2 : more < 0.75 ? 4 : 6);
-    for (let i = 0; i < stations; i++) for (const c of rows) put(beside(lo.x + ((i + 0.5) / stations) * long, c), MARKER);
-  }
+  if (flies) rows(1, full, SIDES, [PORT, STARBOARD], true);
+  rows(2, full, LOW, [ALONG, ALONG], false);
+  rows(3, Math.max(1, Math.round(full / BEACONS)), MIDDLE, [ABOVE, BELOW], false);
+  out.push(...tips.slice(0, Math.round(tips.length * setting ** 2)));
   for (const m of body) m.geometry.dispose();
   paint.dispose();
   return out;
@@ -172,6 +188,16 @@ export function partLamps(placed: readonly PlacedPart[]): ShipLamp[] {
     const l = q.part.light!;
     return { key: q.key, at: q.c ? ([...q.c] as V3) : [q.x0 + q.part.shape.length_m / 2, q.y, q.z], flux_lm: l.flux_lm, beam_deg: l.beam_deg, ...(l.colour_k !== undefined ? { colour_k: l.colour_k } : {}), ...(l.flash_s ? { flash_s: l.flash_s } : {}) };
   });
+}
+
+/** The edge of a lamp's arc, degrees: it fades over this, so none snaps on. */
+const EDGE_DEG = 4;
+
+/** How much of a lamp is seen, 0 to 1, from a way off it in the build's frame (x to the nose, y to port). */
+export function shownFrom(l: Pick<ShipLamp, "arc">, [x, y]: readonly [number, number, ...number[]]): number {
+  if (!l.arc) return 1;
+  const off = Math.abs(((((Math.atan2(y, x) * 180) / Math.PI - l.arc.mid_deg) % 360) + 540) % 360 - 180);
+  return Math.max(0, Math.min(1, (l.arc.half_deg + EDGE_DEG / 2 - off) / EDGE_DEG));
 }
 
 /** Whether a flashing lamp is lit at a moment, and how long until that changes, s. Null time (reduced motion): steady. */

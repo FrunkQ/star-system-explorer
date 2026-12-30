@@ -99,10 +99,39 @@ pub struct Conditions {
     /// SH1: bodies and rings that pass between the world and its star.
     #[serde(default, skip_serializing_if = "crate::shade::Shade::is_empty")]
     pub shade: crate::shade::Shade,
+    /// MG1: what sunshades and mirrors people built do to the light, already
+    /// in `flux_w_m2`: kept beside it so the climate can say why.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub built: Vec<BuiltFlux>,
     /// P3: the air came from the world's own record (a catalogued, measured air) rather than a pack's default,
     /// so a layer only observations explain can be limited to worlds that were observed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub air_on_record: bool,
+}
+
+/// One built thing's part in the light falling on a world, W/m² facing the
+/// star: more than nothing sent onto it, less than nothing kept off it.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct BuiltFlux {
+    pub label: String,
+    pub w_m2: f64,
+}
+
+impl BuiltFlux {
+    /// It in a sentence.
+    pub fn why(&self) -> String {
+        if self.w_m2 >= 0.0 {
+            format!(
+                "{} sends {:.4} W/m² of starlight onto it that would have gone past",
+                self.label, self.w_m2
+            )
+        } else {
+            format!(
+                "{} keeps {:.4} W/m² of its star's light off it",
+                self.label, -self.w_m2
+            )
+        }
+    }
 }
 
 impl Conditions {

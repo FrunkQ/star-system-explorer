@@ -322,8 +322,6 @@ pub(crate) fn collapses(p: Phase) -> bool {
 #[derive(Clone)]
 struct Star {
     address: String,
-    z: f64,
-    settings: StarSettings,
     star: AgeingStar,
     /// Effective age minus the pair's age, Myr.
     offset: f64,
@@ -363,8 +361,6 @@ impl Star {
         let star = AgeingStar::new(mass, z, settings.clone())?;
         Ok(Star {
             address: address.into(),
-            z,
-            settings: settings.clone(),
             wind_ref: star.mass_at(0.0),
             star,
             offset: 0.0,
@@ -499,14 +495,12 @@ impl Star {
         if !matches!(ph, Phase::MainSequence | Phase::PreMainSequence) {
             return Ok(());
         }
-        let share = (te / self.star.line.t_tms).clamp(0.0, 1.0);
         let fresh = if accreting {
             self.built_at / self.mass
         } else {
             1.0
         };
-        let star = AgeingStar::new(self.mass, self.z, self.settings.clone())?;
-        let te_new = (share * fresh).min(0.999) * star.line.t_tms;
+        let (star, te_new) = self.star.rebuilt(te, self.mass, fresh)?;
         self.offset = te_new - t;
         self.wind_ref = star.mass_at(te_new);
         self.star = star;
@@ -527,9 +521,7 @@ impl Star {
         {
             return Ok(self.star.state_with_mass(te, m).radius);
         }
-        let share = (te / self.star.line.t_tms).clamp(0.0, 1.0);
-        let star = AgeingStar::new(m, self.z, self.settings.clone())?;
-        let te_new = share.min(0.999) * star.line.t_tms;
+        let (star, te_new) = self.star.rebuilt(te, m, 1.0)?;
         Ok(star.state_with_mass(te_new, m).radius)
     }
 

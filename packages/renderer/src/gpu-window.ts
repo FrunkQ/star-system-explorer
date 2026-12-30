@@ -106,7 +106,9 @@ export function createWindow(ink: N, ground: N): WindowGpu {
     const way = p.div(max(r, 1e-3));
     const tongues = sin(way.x.mul(9).add(way.y.mul(5)).add(uT.mul(7)))
       .mul(sin(way.y.mul(13).sub(way.x.mul(4)).sub(uT.mul(11)).add(r.mul(9))))
-      .mul(sin(r.mul(23).sub(uT.mul(31)).add(way.x.mul(6))).mul(0.4).add(1));
+      .mul(sin(r.mul(23).sub(uT.mul(31)).add(way.x.mul(6))).mul(0.4).add(1))
+      // Torn as it streams: where it comes from ahead every way out meets, and tongues told apart by theirs pinched to a star.
+      .mul(smoothstep(0.02, 0.35, r));
     const near = exp(e.mul(7)).mul(tongues.mul(0.35).add(0.85));
     const fire = uGlow.mul(clamp(near.add(0.12), 0, 1.4));
     // The frame: dark paint, catching the light that comes in, brightest on the bevel at the glass.

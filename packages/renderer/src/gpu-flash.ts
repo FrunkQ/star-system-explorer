@@ -1,7 +1,7 @@
 // Lightning over the ground on the GPU (WX2): the channel of each flash, drawn from the shape the sound's thunder is
 // made from too (ui-contract flash.ts), and the light it throws on cloud, drops and ground, handed to gpu-weather.ts as
 // one short-lived lamp. In the diagram looks the channel is a line in the look's ink.
-import { BufferGeometry, DoubleSide, InstancedInterleavedBuffer, InterleavedBufferAttribute, InstancedBufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, Vector3 } from "three";
+import { BufferGeometry, DoubleSide, InstancedInterleavedBuffer, InterleavedBufferAttribute, InstancedBufferGeometry, BufferAttribute, CustomBlending, DynamicDrawUsage, Mesh, OneFactor, OneMinusSrcAlphaFactor, Vector3 } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { Fn, attribute, cross, float, length, max, mix, normalize, positionLocal, select, uniform, uv, varying, vec3, vec4 } from "three/tsl";
 import { flashesBetween, flashGlow, flashShape, withinCap, type Flash, type FlashAsk } from "../../ui-contract/src/index.ts";
@@ -75,7 +75,7 @@ export function createFlash(): FlashGpu {
   g.setAttribute("more", new InterleavedBufferAttribute(buffer, 4, 4));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   g.instanceCount = 0;
-  const mat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
+  const mat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
   const seen = varying(float(0), "vFlashSeen") as N;
   mat.positionNode = Fn(() => {
     const e: N = attribute("ends", "vec4");
@@ -94,8 +94,10 @@ export function createFlash(): FlashGpu {
   mat.colorNode = Fn(() => {
     const x = uv().x.mul(2).sub(1);
     const core = float(1).sub(x.mul(x));
-    // Light, not paint: how strong it is goes in the colour, how much of the pixel it fills in the alpha.
-    return vec4(uGlow.mul(mix(seen, float(1), uFlat)), core.mul(mix(float(1), seen, uFlat)));
+    // True: light, not paint. It only adds to what is behind it, so a stretch not lit yet, or fainter than the sky,
+    // hides nothing. The diagrams draw it in ink, which covers.
+    const on: N = core.mul(seen);
+    return vec4(uGlow.mul(on), on.mul(uFlat));
   })();
   const mesh = new Mesh(g as BufferGeometry, mat);
   mesh.frustumCulled = false;
