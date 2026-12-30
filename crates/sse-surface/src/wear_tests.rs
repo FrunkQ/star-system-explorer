@@ -400,6 +400,39 @@ fn the_sea_ends_where_the_ground_rises() {
     );
 }
 
+/// L7n: two faces of the grid read the same ground where they meet. Each looked past its edge for the cell nearest to
+/// where its own next cell would lie, and near a corner of the cube that was another cell than the one beside it, so the
+/// ground stepped along the edge.
+#[test]
+fn faces_meet_without_a_step() {
+    let s = settings();
+    let (_, e, h, w) = earth(&s);
+    let a = Atlas::from_worn(&s, &e, &seed(), &h, &w, vec![]);
+    let (mut worst, mut slope) = (0.0f64, 0.0f64);
+    let near = 1e-9;
+    for f in 0..6u8 {
+        for k in 0..2000 {
+            let v = -1.0 + 2.0 * (k as f64 + 0.5) / 2000.0;
+            for side in [-1.0, 1.0] {
+                for turn in [false, true] {
+                    let at = |u: f64| {
+                        let (u, v) = if turn { (v, u) } else { (u, v) };
+                        a.height(crate::atlas::direction(f, u, v), 0).0
+                    };
+                    let step = (at(side * (1.0 - near)) - at(side * (1.0 + near))).abs();
+                    worst = worst.max(step);
+                    slope = slope.max((at(side * 0.999) - at(side)).abs());
+                }
+            }
+        }
+    }
+    assert!(slope > 1.0, "the edges cross real ground: {slope} m");
+    assert!(
+        worst < 0.01,
+        "the ground steps {worst} m where two faces meet"
+    );
+}
+
 #[test]
 fn golden_wear() {
     let got = crate::scenario::wear_golden();

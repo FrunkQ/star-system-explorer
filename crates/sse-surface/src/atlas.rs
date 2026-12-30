@@ -642,10 +642,20 @@ impl PlateSurface {
         let corners = match last.0 {
             Some((sq, corners)) if sq == square => corners,
             _ => {
+                // L7n: past the face's edge, the cell just over it in the same row, which is the one the face
+                // across reads there too, so both draw the same ground where they meet. Three faces meet at a
+                // corner of the cube, where no fourth cell is: all three take the same one of theirs again.
+                let over = 1.0 + 1e-6;
                 let cell = |i: f64, j: f64| {
-                    let uu = -1.0 + 2.0 * (i + 0.5) / n;
-                    let vv = -1.0 + 2.0 * (j + 0.5) / n;
-                    self.grid.cell_at(direction(f, uu, vv))
+                    let uu = (-1.0 + 2.0 * (i + 0.5) / n).clamp(-over, over);
+                    let vv = (-1.0 + 2.0 * (j + 0.5) / n).clamp(-over, over);
+                    let at = |u: f64, v: f64| self.grid.cell_at(direction(f, u, v));
+                    if uu.abs() > 1.0 && vv.abs() > 1.0 {
+                        let inside = 1.0 / over;
+                        let (iu, iv) = (uu * inside * inside, vv * inside * inside);
+                        return at(iu, iv).min(at(uu, iv)).min(at(iu, vv));
+                    }
+                    at(uu, vv)
                 };
                 let corners = [
                     cell(i0, j0),

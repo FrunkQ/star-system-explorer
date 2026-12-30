@@ -22,3 +22,18 @@ exception for water away from a lake.
 `ground` line 12: a fixture point 61 m up, once "under a liquid", is ground to stand on. `surface-cover`: one tile.
 
 **Left.** A coarse tile carries less detail, so its shore differs a little from a finer tile's, as its heights do.
+
+## The step where two faces of the grid meet
+
+**Seen.** A thin dark line at a cube corner on Samsa VI, where heights stepped about 70 m.
+
+**Cause.** Between plate cells the ground is read from the four cells round a place. Past its own edge a face looked for
+the cell nearest to where its next one would lie. The grid's rows bend at the edge, so near a corner of the cube that was
+a row off, and the two faces read different cells for the same place: up to 253 m apart on a generated Earth.
+
+**Mend.** `corners_near` takes the cell just over the edge in the same row. At a cube's corner three faces meet and no
+fourth cell exists; all three take the same one of theirs again. `faces_meet_without_a_step` holds it under 1 cm
+(12 edges, 2,000 places each). The plate history, the wear and which cells are neighbours do not change.
+
+**Stored answers.** Core line 161 again (one move for both), `landforms` lines 6, 8, 10, 12 and 14, `surface-cover`,
+`surface-plates` and `surface-wear`.
