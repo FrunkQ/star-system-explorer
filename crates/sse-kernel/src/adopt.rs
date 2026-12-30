@@ -2163,6 +2163,40 @@ pub(crate) fn worlds_at(
     worlds_with(ch, system, at_s, run, s, &sets)
 }
 
+/// The second a system is read at when no date is named, or none for its
+/// latest event. Once the one clock has moved this system (its own age shift,
+/// or campaign time elapsed), "now" is its present on its own dates, not the
+/// latest event: a kept look-ahead's future must not read as the present.
+fn present_second(
+    ch: &Chronicle,
+    all: &sse_chronicle::State,
+    system: &Address,
+    run: Option<&SystemRun>,
+    s: &sse_surface::SurfaceSettings,
+) -> Result<Option<i64>, Response> {
+    let moved =
+        crate::clock::age_shift_myr(all, system) != 0.0 || crate::clock::elapsed_myr(ch) != 0.0;
+    if !moved {
+        return Ok(None);
+    }
+    Ok(
+        worlds_with(ch, system, Some(i64::MAX), run, s, &Sets::new())?
+            .spec
+            .and_then(|sp| season_date(i64::MAX, Some(&sp))),
+    )
+}
+
+/// The second a plain read of a system is read at (`i64::MAX`: its latest).
+pub(crate) fn read_second(
+    ch: &Chronicle,
+    system: &Address,
+    run: Option<&SystemRun>,
+) -> Result<i64, Response> {
+    let all = ch.state_at(UniverseTime::seconds(i64::MAX));
+    let s = sse_surface::settings();
+    Ok(present_second(ch, &all, system, run, &s)?.unwrap_or(i64::MAX))
+}
+
 /// [`worlds_at`] with the values in `sets` laid over the record's.
 fn worlds_with(
     ch: &Chronicle,
@@ -2173,15 +2207,8 @@ fn worlds_with(
     sets: &Sets,
 ) -> Result<Worlds, Response> {
     let all = ch.state_at(UniverseTime::seconds(i64::MAX));
-    // Once the one clock has moved this system (its own age shift, or campaign
-    // time elapsed), "now" is its present on its own dates, not the latest
-    // event: a kept look-ahead's future must not read as the present.
-    let moved =
-        crate::clock::age_shift_myr(&all, system) != 0.0 || crate::clock::elapsed_myr(ch) != 0.0;
     let present_s = match at_s {
-        None if moved => worlds_with(ch, system, Some(i64::MAX), run, s, &Sets::new())?
-            .spec
-            .and_then(|sp| season_date(i64::MAX, Some(&sp))),
+        None => present_second(ch, &all, system, run, s)?,
         _ => None,
     };
     let at_s = at_s.or(present_s).unwrap_or(i64::MAX);

@@ -231,6 +231,17 @@
   // The figure a fact stands beside, in the unit the card shows it in.
   const besideWords = (f: SceneFact) => f.beside!.says.replace("{now}", shownOf(f)).replace("{other}", shownOf({ ...f, value: f.beside!.value, source: "derived" }));
 
+  // The figure last set here, until the world is read back: read back with another, the card says so (ED16).
+  let asked = $state.raw<{ address: string; field: string; label: string; value: number; display: string; scene: SystemScene } | null>(null);
+  const unheld = $derived.by(() => {
+    if (!asked || !subject || subject.address !== asked.address || scene === asked.scene) return null;
+    const f = subject.facts.find((x) => x.field === asked!.field);
+    // Undone or set again since: not this one's to answer for.
+    const last = ws.applied[`${asked.address}#${f?.kernel?.field ?? asked.field}`];
+    if (!f || typeof f.value !== "number" || last?.display !== asked.display) return null;
+    return Math.abs(f.value - asked.value) > Math.abs(asked.value) * 1e-6 ? `${asked.label} was set to ${asked.display}, but this still reads ${shownOf(f)}: something else in the campaign decides it.` : null;
+  });
+
   async function commit(f: SceneFact, text: string): Promise<string | null> {
     if (!subject) return null;
     const p = parseFact(f, text, said(f)?.unitId, host);
@@ -240,6 +251,7 @@
     const r = await commitEdit(ctx.session, ws, { address: subject.address, field: e.field, value: e.value, display: p.display, before: { value: e.before, display: shownOf(f) } });
     switch (r.status) {
       case "applied":
+        asked = typeof p.value === "number" ? { address: subject.address, field: f.field, label: f.label, value: p.value, display: p.display, scene } : null;
         note = `Inked at ${ageWords(ws.now_yr, starsOf(scene))} as event ${r.event_id.slice(0, 8)}`;
         return null;
       case "pending":
@@ -352,6 +364,7 @@
       {/if}
       {#if params.prose && depth !== "curious" && rule.density === "full" && subject.prose && !through}<p class="prose">{subject.prose}</p>{/if}
       {#if note}<p class="note" aria-live="polite">{note}</p>{/if}
+      {#if unheld}<p class="note" role="alert" data-unheld>{unheld}</p>{/if}
     </Card>
   {:else if farShip}
     <Card title={farShip.name || farShip.construct}>

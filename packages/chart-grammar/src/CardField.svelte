@@ -4,7 +4,7 @@
   text into an intent; this component never edits anything itself.
 -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   let {
     label,
     display,
@@ -56,25 +56,44 @@
   let busy = $state(false);
   const id = $props.id();
 
-  // Only a value that really changed is put in the field: the card re-reads its world often, and the same value coming
-  // round again must not wipe what is half typed.
-  let last: string | undefined;
+  // A figure read back while another is being typed here never takes its place (ED16): the entry follows the value shown
+  // until it is typed in, and again once what was typed is set or put back with Esc.
+  let shown = "";
   $effect(() => {
-    if (display === last) return;
-    draft = last = display;
+    const now = display;
+    untrack(() => {
+      if (draft === shown || !typing) draft = now;
+      shown = now;
+    });
   });
+  let typing = false;
+
+  let again = false;
 
   async function commit() {
-    if (!oncommit || draft === display || busy) return;
+    if (!oncommit) return;
+    // Another typed while this one is being set goes next.
+    if (busy) return void (again = true);
+    if (draft === display) return void ((typing = false), (error = null));
     busy = true;
-    error = await oncommit(draft);
+    const sent = draft;
+    try {
+      error = await oncommit(sent);
+    } catch (e) {
+      error = `It was not set: ${e instanceof Error ? e.message : String(e)}`;
+    }
     busy = false;
-    if (error) draft = display;
+    // What could not be taken stays as typed, with why, to be put right; Esc puts the value back.
+    typing = !!error || draft !== sent;
+    const next = again && draft !== sent;
+    again = false;
+    if (next) void commit();
   }
 
   function onkeydown(e: KeyboardEvent) {
     if (e.key === "Escape") {
       draft = display;
+      typing = false;
       error = null;
       (e.currentTarget as HTMLInputElement).select();
     }
@@ -94,11 +113,12 @@
         {id}
         class="v"
         bind:value={draft}
+        oninput={() => (typing = true)}
         onchange={commit}
         {onkeydown}
         aria-invalid={error ? "true" : undefined}
         aria-describedby={error ? `${id}-err` : undefined}
-        disabled={busy}
+        aria-busy={busy || undefined}
         autocomplete="off"
         spellcheck="false"
       />

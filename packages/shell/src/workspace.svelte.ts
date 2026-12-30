@@ -133,7 +133,11 @@ export function createWorkspace(age_yr: number): Workspace {
       } else if (as === "undo") ws.redo.push(e);
       else ws.undo.push(e);
       // No revision bump: the edit's own write moved the session's system
-      // stamp, and App's watch already refreshes the screens (KR2c).
+      // stamp, and App's watch already refreshes the screens (KR2c). One it
+      // is holding back for a run of writes goes now: a figure typed within a
+      // quarter second of the last was read from before it, and showed the
+      // old value again (ED16).
+      ws.reviseNow?.();
     },
   });
   return ws;
