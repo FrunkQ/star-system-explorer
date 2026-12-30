@@ -84,8 +84,10 @@ async function reverseOne(session: ViewSession, ws: Workspace, from: "undo" | "r
   // Undo and redo work on the main line; a what-if branch is kept or thrown away whole.
   if (ws.branch) return null;
   const stack = from === "undo" ? ws.undo : ws.redo;
-  const e = stack[stack.length - 1];
-  if (!e) return null;
+  const last = stack[stack.length - 1];
+  if (!last) return null;
+  // A screen's list is reactive: a whole build in it goes on as plain data, or the players' log cannot copy it.
+  const e = JSON.parse(JSON.stringify(last)) as AppliedEdit;
   // A paste or a cut is kept as the presence of its top bodies: taking it back withdraws them, or brings them back.
   const r =
     e.field === GROUNDWORK
@@ -94,10 +96,10 @@ async function reverseOne(session: ViewSession, ws: Workspace, from: "undo" | "r
       ? await session.send({ kind: "set_values", edits: Object.entries(e.before.value as Record<string, Json>).map(([k, value]) => ({ ...splitKey(k, e.address), value })), at_yr: editedAt(ws) })
       : e.field === PRESENCE
       ? await sendAll(session, ((e.before.value ?? e.after.value) as unknown as Present[]).map((a) => presence(ws, a, e.before.value !== null)))
-      : await session.send({ kind: "set_value", address: e.address, field: e.field, value: e.before.value, at_yr: editedAt(ws) });
+      : await session.send({ kind: "set_value", address: e.address, field: e.field, value: e.before.value, at_yr: Math.max(editedAt(ws), e.at_yr ?? -Infinity) });
   if (r.status === "applied") {
     stack.pop();
-    const back: AppliedEdit = { address: e.address, field: e.field, before: e.after, after: e.before, event_id: r.event_id, ...(e.joined ? { joined: true as const } : {}) };
+    const back: AppliedEdit = { address: e.address, field: e.field, before: e.after, after: e.before, event_id: r.event_id, ...(e.joined ? { joined: true as const } : {}), ...(e.at_yr !== undefined ? { at_yr: e.at_yr } : {}) };
     ws.noteApplied(back, from);
   }
   return r;

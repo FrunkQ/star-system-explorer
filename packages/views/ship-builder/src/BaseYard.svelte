@@ -7,9 +7,9 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { buildOfPlan, isSized, linkWords, linksOf, loadsOf, makeBase, planOfBuild, powerWords, shipsFuelled, storeWords, groundReach, restyled, shellOf, withPiece, withPower, type BasePlan, type BuildRecipe, type MadeBase, type SetPiece } from "../../../renderer/src/index.ts";
+  import { buildOfPlan, isSized, linkWords, linksOf, loadsOf, makeBase, planOfBuild, powerWords, shipsFuelled, storeWords, groundReach, restyled, shellOf, waresOf, withPiece, withPower, type BasePlan, type BuildRecipe, type MadeBase, type SetPiece } from "../../../renderer/src/index.ts";
   import { designIdOf, designOfSet, findSite, PLACED_IS_KNOWN, firstHeightKm, keptSet, kindOfDesign, packDesigns, readBaseSpot, readPartsFile, say, sayNumber, worldRadiusM, type BaseDesignRules, type BaseSpot, type BaseSums, type PartsFile, type RoomStyle, type ShipDesign, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { BasePicture, FloorPlan, fuelled, POWER_CHOICES, movedApart, putBase, standsApart } from "../../constructs/src/index.ts";
+  import { BasePicture, FloorPlan, fuelled, POWER_CHOICES, movedApart, putBase, standsApart, withPlan } from "../../constructs/src/index.ts";
 
   let { ctx, scene = null }: { ctx: ViewContext; scene?: SystemScene | null } = $props();
   const session = untrack(() => ctx.session);
@@ -118,7 +118,7 @@
     if (!now || !pal || !at) return;
     const g = ++gen;
     const { shell_m2 } = shellOf(now.plan, pal);
-    const a = await session.baseSums({ population: crowd(), ...at.ask, power: fuelled(power), shell_m2, loads: loadsOf(now.plan, now.pieces), ships_fuelled: shipsFuelled(rules?.purposes.find((p) => p.id === purpose), now.pieces.filter((p) => p.design === "landing-pad").length), wares: rules?.purposes.find((p) => p.id === purpose)?.wares ?? [], links: rules ? linksOf(rules, rules.purposes.find((p) => p.id === purpose)) : [] });
+    const a = await session.baseSums({ population: crowd(), ...at.ask, power: fuelled(power), shell_m2, loads: loadsOf(now.plan, now.pieces), ships_fuelled: shipsFuelled(rules?.purposes.find((p) => p.id === purpose), now.pieces.filter((p) => p.design === "landing-pad").length), wares: rules ? waresOf(rules, rules.purposes.find((p) => p.id === purpose), true) : [], links: rules ? linksOf(rules, rules.purposes.find((p) => p.id === purpose)) : [] });
     if (g !== gen || made !== now) return;
     if (!a.ok) return void (note = a.message);
     sums = a.sums;
@@ -144,7 +144,7 @@
   function planned(plan: BasePlan) {
     if (!made || !palette) return;
     handOn();
-    changed({ ...made, plan, pieces: made.pieces.map((p, i) => (i ? p : { ...p, recipe: buildOfPlan(plan, palette) })) });
+    changed(withPlan(made, plan, palette));
   }
   function moved(id: string, east_m: number, north_m: number) {
     if (!made) return;
@@ -166,8 +166,7 @@
     const to = palette?.room_styles?.find((s) => s.id === id);
     if (!made || !to || !palette) return;
     remember();
-    const plan = restyled(made.plan, made.style, to);
-    changed({ plan, style: to, pieces: made.pieces.map((p, i) => (i ? p : { ...p, recipe: buildOfPlan(plan, palette) })) });
+    changed({ ...withPlan(made, restyled(made.plan, made.style, to), palette), style: to });
   }
   function fromNothing() {
     if (!made || !palette) return;
