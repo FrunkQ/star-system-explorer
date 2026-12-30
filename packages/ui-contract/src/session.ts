@@ -941,6 +941,8 @@ export class Session implements ViewSession {
   #added: PackDoc[] = [];
   #campaign: PackDoc | null = null;
   #stackHash = "";
+  /** What `stack` last answered, and the stack it was copied from. */
+  #stackTold: { of: readonly unknown[]; info: StackInfo } | null = null;
   /**
    * Requests run one after another, so a trial's temporary stack is never seen by another call. Four lanes, taken in
    * order whenever the kernel is free: asks a person is waiting on (`urgently`), every other ask in its turn, world
@@ -1314,7 +1316,15 @@ export class Session implements ViewSession {
   }
 
   stack(): StackInfo {
-    return { base: structuredClone([...this.#opening, ...this.#added]), added: structuredClone(this.#added), campaign: structuredClone(this.#campaign), hash: this.#stackHash };
+    const of = [this.#opening, this.#added, this.#campaign, this.#stackHash] as const;
+    // Copied once for each stack in force, so nobody can reach the session's own, and shared until the stack changes: it
+    // is asked for all over the app at every change, and copying tens of megabytes of packs each time held a page for 12
+    // of its 65 busy seconds (29 Dec 2026). Read it, never write in it.
+    if (!this.#stackTold || this.#stackTold.of.some((v, i) => v !== of[i])) {
+      const [opening, added, campaign] = structuredClone([this.#opening, this.#added, this.#campaign] as const);
+      this.#stackTold = { of, info: { base: [...opening, ...added], added, campaign, hash: this.#stackHash } };
+    }
+    return this.#stackTold.info;
   }
 
   flowDoc(flow: string) {

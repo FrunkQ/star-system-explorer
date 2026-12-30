@@ -28,6 +28,8 @@
   let templates = $state<ConstructTemplate[]>([]);
   let listed = $state<PlayerSubject[]>([]);
   let note = $state<string | null>(null);
+  /** What `note` says when the list could not be read. */
+  let unread: string | null = null;
   let picked = $state<string | null>(null);
   const kinds = $derived([...new Set(templates.map((t) => t.kind))]);
   const groups = $derived(byKind(templates));
@@ -36,17 +38,20 @@
     const now = await session.campaignNow();
     return now.ok && now.at_s !== undefined ? now.at_s : 0n;
   }
+  let listedIn = "";
   async function load() {
     const t = await session.templates?.();
     if (t?.ok) templates = t.templates;
     const s = await session.scene(scene.system);
-    if (!s.ok) return void (note = s.message);
-    note = null;
+    if (!s.ok) return void (note = unread = s.message);
+    // Only its own words are taken back: what an act just said ("Kittiwake added") stays, whichever comes first.
+    if (note === unread) note = null;
+    unread = null;
     listed = constructsIn(s.scene, [...new Set((t?.ok ? t.templates : templates).map((x) => x.kind))]);
   }
   $effect(() => {
     void ws.revision;
-    void scene.system;
+    if (listedIn !== scene.system) ((listedIn = scene.system), (note = null));
     untrack(() => void load());
   });
 
