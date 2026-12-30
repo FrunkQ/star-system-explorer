@@ -249,6 +249,9 @@ export function factAbout(field: string, cls: string): About {
 export function factUnit(symbol: string | undefined): FactUnit | null {
   const s = symbol?.trim().replace(/μ/g, "µ");
   if (!s) return null;
+  // A scene counts a size in Earth's mean radii (make.ts R_EARTH_M, the fact table's radius_earth); the sheet's unit is
+  // the nominal equatorial one, a thousandth more, so a size said or typed in km was a thousandth out (ED16).
+  if (s === "R⊕") return { kind: "length", unit: "r_earth", factor: constant("R_earth_mean"), offset: 0 };
   const of = (kind: FigureKind, r: Resolved): FactUnit => ({ kind, unit: r.id, factor: r.factor, offset: r.offset });
   for (const kind of FIGURE_KINDS) {
     const k = kindRow(kind);
@@ -265,6 +268,15 @@ export function factUnit(symbol: string | undefined): FactUnit | null {
 /** Strip float noise from a stored value before counting its figures (0.10700000000000001 is 0.107). */
 const clean = (v: number): string => String(Number(v.toPrecision(12)));
 
+/** How many figures (up to six) write a value whole in a unit; null where six do not. */
+function typedFigures(si: number, unit: string | undefined): number | null {
+  const row = unit ? ROWS.get(unit) : undefined;
+  if (!row) return null;
+  const v = (si - (row.offset ?? 0)) / row.factor;
+  for (let n = 1; n <= 6; n++) if (Math.abs(roundTo(v, n) - v) <= 1e-9 * Math.abs(v)) return n;
+  return null;
+}
+
 /**
  * A card's fact said by the units engine, or null when it is not a number in a unit the sheet holds (a name, a dex,
  * a ratio): the caller then shows the scene's own text. `cls` is the body's scale class; `choices` the remembered
@@ -278,11 +290,15 @@ export function sayFact(f: FactLike, cls: string, opts: SayOptions & { choices?:
   const si = f.value * u.factor + u.offset;
   const kept = (f.source === "authored" || f.source === "catalogued") && opts.depth !== "curious";
   const { choices, host: _host, ...rest } = opts;
-  const said = say(si, u.kind, about, {
-    ...rest,
-    reading: opts.reading ?? chosenReading(choices, u.kind, about),
-    ...(kept ? { source: "catalogued" as const, sig: Math.min(6, f.digits ?? significantFigures(/[-+−]?[\d,]*\.?\d+/.exec(f.display ?? "")?.[0] ?? clean(f.value))) } : {}),
-  });
+  const reading = opts.reading ?? chosenReading(choices, u.kind, about);
+  const sig = kept ? Math.min(6, f.digits ?? significantFigures(/[-+−]?[\d,]*\.?\d+/.exec(f.display ?? "")?.[0] ?? clean(f.value))) : undefined;
+  const at = (n: number | undefined) => say(si, u.kind, about, { ...rest, reading, ...(n ? { source: "catalogued" as const, sig: n } : {}) });
+  let said = at(sig);
+  // A figure a person typed shows every digit they gave, in the unit they gave it in (ED16).
+  if (kept && sig && f.source === "authored" && f.digits === undefined) {
+    const n = typedFigures(si, said.unitId);
+    if (n !== null && n > sig) said = at(n);
+  }
   return { ...said, kind: u.kind, about };
 }
 
@@ -604,6 +620,8 @@ function normalise(text: string): string {
   return text
     .trim()
     .replace(/^(about|roughly|~|≈)\s*/i, "")
+    // A decimal comma ("0,63") is not a thousands comma ("412,000").
+    .replace(/^([-+−–]?\d+),(\d{1,2}|\d{4,})(?![\d,])/, "$1.$2")
     .replace(/[−–]/g, "-")
     .replace(/10([⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_, e: string) => `10^${e.replace(/./g, (c) => UNSUP[c] ?? c)}`)
     .replace(/(\d)\s*[×x*·]\s*10\s*\^\s*([+-]?\d+)/g, "$1e$2")

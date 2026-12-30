@@ -298,10 +298,11 @@ pub fn heavy(
     if tree.progenitors.is_empty() {
         return Ok(unfed);
     }
-    let (pull, members) = crate::feed::members(c, hs, gp, op, host, &unfed, &tree, gyr_of(now))?;
+    let (pull, members) =
+        crate::feed::members(c, hs, gp, op, host, &unfed, (&tree, &small), gyr_of(now))?;
     // The rest still feed its halo and turn it, and so its gas and disc.
     let light = crate::feed::light(c, hs, gp, op, host, &small)?;
-    let mut fed = crate::feed::fed_by(c, hs, gp, rp, host, &[], tree, members, pull, light);
+    let mut fed = crate::feed::fed_by(c, gp, rp, host, &[], tree, members, pull, light);
     crate::feed::with_remains(&mut fed, c, gp, op, with.rings, with.remains, hs.seed);
     Ok(fed.galaxy)
 }

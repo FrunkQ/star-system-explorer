@@ -31,7 +31,8 @@
   const DEG = Math.PI / 180;
   const CATCH = 4 * DEG;
   let pencil = $state<number | null>(null);
-  let busy = $state(false);
+  // A late answer never takes away an angle typed or dragged since (ED16, as the strip's).
+  let turn = 0;
   let problem = $state<string | null>(null);
   let svg: SVGSVGElement | undefined = $state();
   const shown = $derived(pencil ?? value);
@@ -53,8 +54,9 @@
   }
   let dragging = false;
   function down(e: PointerEvent) {
-    if (!editable || busy) return;
+    if (!editable) return;
     dragging = true;
+    turn++;
     svg!.setPointerCapture(e.pointerId);
     pencil = angleAt(e);
     problem = null;
@@ -65,10 +67,16 @@
   async function settle(how: { source: "computed" | "typed"; sig?: number } = { source: "computed" }) {
     const v = pencil;
     if (v === null) return;
-    busy = true;
-    problem = await oncommit(v, how);
-    busy = false;
-    pencil = null;
+    const mine = ++turn;
+    problem = null;
+    let why: string | null;
+    try {
+      why = await oncommit(v, how);
+    } catch (e) {
+      why = `It was not set: ${e instanceof Error ? e.message : String(e)}`;
+    }
+    if (why) problem = why;
+    if (mine === turn) pencil = null;
   }
   async function up() {
     if (!dragging) return;
@@ -87,6 +95,7 @@
     if (!editable) return;
     const step = (e.shiftKey ? 10 : 1) * DEG;
     if (e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "ArrowDown") {
+      turn++;
       pencil = wrap((pencil ?? value ?? 0) + (e.key === "ArrowRight" || e.key === "ArrowUp" ? step : -step));
       e.preventDefault();
       e.stopPropagation();
@@ -97,15 +106,30 @@
   }
   let entry = $state("");
   let editing = $state(false);
-  async function typedIn(e: KeyboardEvent) {
+  let opened = "";
+  function startTyping() {
+    entry = opened = said?.number ?? "";
+    problem = null;
+    editing = true;
+  }
+  const takeKeys = (el: HTMLInputElement) => (el.focus({ preventScroll: true }), el.select());
+  function entryKey(e: KeyboardEvent) {
     e.stopPropagation();
     if (e.key === "Escape") {
       editing = false;
       e.preventDefault();
-      return;
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      void takeEntry();
     }
-    if (e.key !== "Enter") return;
-    e.preventDefault();
+  }
+  // Leaving the entry sets what was typed; only Esc drops it (as the strip's).
+  function entryLeft(e: FocusEvent) {
+    if (!editing || e.currentTarget === document.activeElement) return;
+    if (dragging || entry.trim() === opened || !entry.trim()) return void (editing = false);
+    void takeEntry();
+  }
+  async function takeEntry() {
     const text = entry.trim();
     const r = readFigure(/^[-+−]?\d[\d.,]*$/.test(text) ? `${text}°` : text, "angle");
     if (!r.ok) {
@@ -162,9 +186,9 @@
   <div class="side">
     <span class="name">{name}</span>
     {#if editing}
-      <input class="entry" data-ring-entry bind:value={entry} onkeydown={typedIn} onblur={() => (editing = false)} aria-label={`Type an angle for ${name}`} />
+      <input class="entry" data-ring-entry bind:value={entry} use:takeKeys onkeydown={entryKey} onblur={entryLeft} aria-label={`Type an angle for ${name}`} />
     {:else}
-      <button type="button" class="figure" class:pencil={pencil !== null} data-ring-figure disabled={!editable} onclick={() => ((entry = said?.number ?? ""), (editing = true))} title={editable ? "Type an angle" : undefined}>
+      <button type="button" class="figure" class:pencil={pencil !== null} data-ring-figure disabled={!editable} onclick={startTyping} title={editable ? "Type an angle" : undefined}>
         {said?.text ?? "not set"}
       </button>
     {/if}

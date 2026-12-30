@@ -78,6 +78,9 @@ mod dust;
 mod dust_tests;
 #[cfg(test)]
 mod eclipse_tests;
+mod edit_date;
+#[cfg(test)]
+mod edit_date_tests;
 #[cfg(test)]
 mod faces_tests;
 #[cfg(test)]
@@ -2106,6 +2109,12 @@ impl Kernel {
                         format!("{} is not a write an intent can carry", d.op),
                     ));
                 }
+                // What a person typed stands (ED16); a `write` keeps the date it names.
+                let req = if matches!(k.doc.kind.as_str(), "set_value" | "set_values") {
+                    self.dated_to_hold(req)
+                } else {
+                    req
+                };
                 let r = self.dispatch(req)?;
                 (
                     "kernel".into(),

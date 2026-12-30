@@ -114,7 +114,7 @@ impl Grown {
         for h in pasts {
             let mut h = h.clone();
             (h.spin, h.hole) = (spin, hole);
-            let g = grow(hs.cosmo, gp, &h, with, &[], None, None);
+            let g = grow(hs.cosmo, gp, &h, with, &[], None, None, None);
             thrown_out += g.outside / g.now.halo.max(1.0) * each;
             if line.is_empty() {
                 line = vec![Shares::default(); g.history.len()];

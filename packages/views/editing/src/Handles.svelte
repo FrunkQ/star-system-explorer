@@ -123,6 +123,8 @@
   // `undo` is how deep the undo stack was with this change on it: once Undo takes the change back the stack is
   // shallower and the card no longer says it (4 Dec 2026, a phone: "1.52 AU → 0.502 AU" stayed after the Undo).
   let followed = $state<{ handle: string; change: Followed; rest: Followed[] | null; undo: number } | null>(null);
+  /** A figure that did not take after its strip was closed: said on the card until another is opened. */
+  let untaken = $state<{ address: string; label: string; why: string } | null>(null);
   $effect(() => {
     if (followed && ws.undo.length < followed.undo) followed = null;
   });
@@ -134,6 +136,7 @@
     openFor = a;
     open = null;
     followed = null;
+    untaken = null;
   });
 
   function dotsFor(id: string): StripDot[] {
@@ -263,7 +266,7 @@
   // `undo` depth above).
   let followSeq = 0;
   let following = $state(0);
-  async function follow(system: string, before: ReturnType<typeof resultsOf>, handle: string, change: Followed) {
+  async function follow(system: string, before: ReturnType<typeof resultsOf>, handle: string, change: Followed): Promise<boolean> {
     const rev = ws.revision;
     const undoDepth = ws.undo.length;
     const seq = ++followSeq;
@@ -276,8 +279,9 @@
         facts = again.result.facts as Record<string, Record<string, Json>>;
         surfaces = (again.result as { surfaces?: unknown }).surfaces ?? null;
       }
-      if (seq !== followSeq) return;
+      if (seq !== followSeq) return again.ok;
       followed = { handle, change, rest: again.ok ? whatFollowed(before, resultsOf(surfaces, subject.address), cls, { depth }) : null, undo: undoDepth };
+      return again.ok;
     } finally {
       following--;
     }
@@ -302,8 +306,21 @@
       display,
       before: { value: old === null ? null : fieldValue(h, old), display: old === null ? "not set" : sayIt(old) },
     });
-    if (r.status !== "applied") return r.status === "pending" ? "Sent to the GM to approve." : r.status === "refused" ? r.reason : r.message;
-    await follow(system, before, id, { label: depth === "curious" ? h.names.curious : h.names.science, before: shown !== undefined ? "" : old === null ? "not set" : sayIt(old), after: display });
+    const label = depth === "curious" ? h.names.curious : h.names.science;
+    // Why it did not take is said on the card, not only in the strip, which may be closed by then (ED16).
+    if (r.status !== "applied") {
+      const why = r.status === "pending" ? "Sent to the GM to approve." : `Not set to ${display}: ${r.status === "refused" ? r.reason : r.message}`;
+      if (untrack(() => open) !== id) untaken = { address: subject.address, label, why };
+      return why;
+    }
+    const read = await follow(system, before, id, { label, before: shown !== undefined ? "" : old === null ? "not set" : sayIt(old), after: display });
+    // The world read back with another figure than the one just set (and nothing set since): the card says so.
+    const held = handleValue(h, facts[address] ?? {});
+    if (read && ws.revision === readAt && ws.applied[`${address}#${h.part.field}`]?.value === fieldValue(h, si) && held !== null && Math.abs(held - si) > Math.abs(si) * 1e-6) {
+      const why = `Set to ${display}, but this world still reads ${sayIt(held)}: something else in the campaign decides it.`;
+      if (untrack(() => open) !== id) untaken = { address, label, why };
+      return why;
+    }
     return null;
   }
 </script>
@@ -326,6 +343,7 @@
         onclick={() => {
           open = open === h.id ? null : h.id;
           followed = null;
+          untaken = null;
         }}
       >
         <span class="label">{depth === "curious" ? h.names.curious : h.names.science}</span>
@@ -341,7 +359,7 @@
   </div>
   <!-- On a phone the open strip docks across the full width above the time ruler, with the verdict over it (design
        section 15, "Phone"). -->
-  <div class="dock" data-dock class:docked={open !== null || followed !== null}>
+  <div class="dock" data-dock class:docked={open !== null || followed !== null || untaken !== null}>
   {#if open === "sheet"}
     <Sheet {handles} facts={mine} {cls} {depth} {editable} apply={(edits, display, was, source) => commitMix(edits, display, was, "Typed in", source)} bodies={sheetBodies} rowsFor={(b) => sheetRows(handlesFor(handleSubject(scene.subjects.find((x) => x.address === b.address)?.kind ?? "") ?? "world"), depth)} applyTable={(edits, display, was, source) => commitMix(edits, display, was, "Typed in for the system", source)} onclose={() => (open = null)} />
   {:else if open}
@@ -366,6 +384,9 @@
     {/if}
     {#if sweeping && sweeping.key.endsWith(`|${open}|${handleValue(h, mine)}`)}<p class="sweeping" role="status" data-sweeping>Running {h.names[depth === "curious" ? "curious" : "science"].toLowerCase()} across the strip{sweeping.total ? ` (${sweeping.done} of ${sweeping.total})` : ""}…</p>{/if}
     {#if swept?.why && swept.key.endsWith(`|${open}|${handleValue(h, mine)}`)}<p class="sweeping" role="status" data-sweep-why>The strip's marks could not be worked out: {swept.why}</p>{/if}
+  {/if}
+  {#if untaken && untaken.address === subject.address}
+    <div class="followed" data-untaken role="alert"><p class="what"><strong>{untaken.label}</strong> {untaken.why}</p></div>
   {/if}
   {#if followed}
     <div class="followed" data-followed aria-live="polite">
