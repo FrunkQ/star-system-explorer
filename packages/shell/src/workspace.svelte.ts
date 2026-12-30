@@ -115,6 +115,8 @@ export function createWorkspace(age_yr: number): Workspace {
     playbook: emptyPlaybook(),
     unit_choices: {},
     could_quiet: [],
+    drafts: [],
+    making: null,
     setUnitChoice(kind, about, reading) {
       ws.unit_choices = withChoice(ws.unit_choices, kind, about, reading);
     },

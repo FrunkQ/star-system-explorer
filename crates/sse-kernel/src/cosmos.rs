@@ -1398,14 +1398,23 @@ pub(crate) fn web_slice(a: SliceAsk) -> Result<serde_json::Value, Response> {
             ..cp.web_light.clone()
         };
         let es = estimates(&hs, &cp)?;
+        let haloes = sse_kept::get::<CubeHaloesStage>(&CubeHaloesAsk {
+            cosmology: &c.p,
+            web: &w.params,
+            haloes: &hs.params,
+            seed: a.seed,
+            root: a.root,
+            floor_msun: lp.floor_msun,
+            centre: a.centre,
+            extent_mpc: a.extent_mpc,
+        });
         let galaxies = sse_cosmos::web_light::cube_galaxies(
             &hs,
+            &haloes.0,
             &cp.galaxy,
             &es,
             lp,
             scale,
-            a.centre,
-            a.extent_mpc,
             octaves - 1,
             fine.as_ref().map(|(f, g)| (f, g.as_slice())),
         );
@@ -1438,6 +1447,53 @@ pub(crate) fn web_slice(a: SliceAsk) -> Result<serde_json::Value, Response> {
         "slice": s,
         "model": ["the cosmic web from seeded Gaussian fields, grown linearly and moved by the Zel'dovich approximation (G1); a picture of the large-scale pattern, not an N-body simulation"],
     }))
+}
+
+/// The record of a web cube's haloes: what makes the web and its haloes, the
+/// smallest wanted and the cube. Not the time: the haloes are the same at
+/// every step, and each step only weighs and moves them.
+#[derive(serde::Serialize)]
+struct CubeHaloesAsk<'a> {
+    cosmology: &'a Params,
+    web: &'a WebParams,
+    haloes: &'a sse_cosmos::haloes::HaloParams,
+    seed: &'a Seed,
+    root: &'a Address,
+    floor_msun: f64,
+    centre: [f64; 3],
+    extent_mpc: f64,
+}
+
+#[derive(serde::Serialize)]
+struct CubeHaloes(Vec<sse_cosmos::haloes::Halo>);
+
+sse_kept::weigh_by_serde!(CubeHaloes);
+
+/// A web cube's haloes (stage `web.cube_haloes`).
+struct CubeHaloesStage;
+
+impl sse_kept::Stage for CubeHaloesStage {
+    const ID: &'static str = "web.cube_haloes";
+    const VERSION: u32 = 1;
+    type Ask<'a> = CubeHaloesAsk<'a>;
+    type Out = CubeHaloes;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |a| {
+        let c = cosmology(a.cosmology);
+        let w = Web::new(&c, a.web.clone(), a.seed, a.root).expect("a web already made once");
+        let hs = Haloes {
+            cosmo: &c,
+            web: &w,
+            params: a.haloes.clone(),
+            seed: *a.seed,
+            universe: a.root.clone(),
+        };
+        CubeHaloes(sse_cosmos::web_light::cube_haloes(
+            &hs,
+            a.floor_msun,
+            a.centre,
+            a.extent_mpc,
+        ))
+    };
 }
 
 thread_local! {

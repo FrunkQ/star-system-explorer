@@ -54,6 +54,8 @@ export interface CampaignSave {
     overlay_anchors?: Record<string, import("./overlay.ts").OverlayAnchor>;
     /** "Could be…" suggestions stopped, as "address#record" (older saves have none). */
     could_quiet?: string[];
+    /** Things being made by hand and not saved yet (older saves have none). Never published: push-goes.json does not name them. */
+    drafts?: import("./making.ts").Draft[];
     /** The readings chosen by pressing a unit, per kind and scale class (older saves have none). */
     unit_choices?: import("./figures.ts").UnitChoices;
     /** The party's ship (older saves have none). */
@@ -65,7 +67,7 @@ export interface CampaignSave {
     /** Layouts the GM made, `sse.screen/1` with `mine.` ids (older saves have none). */
     layouts?: import("./screen.ts").ScreenDoc[];
     /** What a reopening could not read (a newer kind of bookmark, layout or playbook), carried forward untouched. */
-    unread?: { bookmarks?: Json[]; layouts?: Json[]; playbook?: Json };
+    unread?: { bookmarks?: Json[]; layouts?: Json[]; playbook?: Json; drafts?: Json[] };
     /** Whose work is in the campaign (credits.ts): pasted or imported content, and systems' authors. */
     credits?: import("./credits.ts").Credit[];
     /** Where each of the campaign's things was published, so the next push grows the same pack (push.ts PushHome). */
