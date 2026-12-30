@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { DescentPlan, DescentSample } from "../../ui-contract/src/index.ts";
-import { descentTrack, diamondsAhead, displayView, flashOn, flownAt, landingAlarms, landingCraft, landingFigures, legOf, pastHorizon, pathLeft, redAlert, reliefRange, SCREEN_RED, SHIP_SCREEN, tapeMarks } from "../src/index.ts";
+import { descentTrack, diamondsAhead, displayView, flashOn, flownAt, landingAlarms, landingCraft, landingFigures, legOf, pastHorizon, pathLeft, redAlert, reliefRange, SCREEN_RED, SHIP_SCREEN, SKIN_HOT_K, skinAt, tapeMarks } from "../src/index.ts";
 
 type V3 = [number, number, number];
 const R = 3e6;
@@ -99,6 +99,16 @@ test("a red alert comes from the figures of the moment, and only then", () => {
   assert.equal(landingFigures(dead, undefined, 210).fuel, null);
   const strained = craftRide(1.2);
   assert.ok(ids(flown().craft, 100, strained).includes("hull danger"));
+});
+
+test("the hull's own temperature is on the screen: hottest at the nose, and at its limit where the heating is at its limit", () => {
+  const at = (over: object, t: number) => landingFigures(flown(over as never).craft, undefined, t).skin_k;
+  const [nose, mid, stern] = at({ belly_down: true }, 78) as [number, number, number];
+  assert.ok(nose > mid && mid > stern && stern > 0.75 * nose, `${nose} ${mid} ${stern}`);
+  assert.equal(at({}, 78).length, 1, "a craft that falls on its base has one face to read");
+  // 36 W/cm2 off a dark tile is about 1,650 K (the flight filmed on 30 Dec 2026), and 66, its limit, about 1,920 K.
+  assert.ok(Math.abs(skinAt(36) - 1653) < 5 && Math.abs(skinAt(66) - 1923) < 8, `${skinAt(36)} ${skinAt(66)}`);
+  assert.ok(skinAt(0) < SKIN_HOT_K);
 });
 const craftRide = (load: number) => flight().descent.telemetry.map(() => ({ gust_m_s: 0, rock_deg: 0, swing_s: 0, jolt_g: 0, load, load_jolt: 0 }));
 

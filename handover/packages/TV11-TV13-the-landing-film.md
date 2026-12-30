@@ -176,3 +176,12 @@ Of the first moving cut: "the screen looks frozen as teh ship appears from the c
 - The ship's screen said ENTRY down to the last burn, as the kernel's phase does. It says DESCENT once the air no longer heats her (`legOf`).
 - The page plays its film in `flight_s` (60 s unless its link says otherwise), and the shots' own seconds are shares of that; the film script reckoned with 57, so `--from-u` with `--storm-at` put the lightning 2 s out and the report's `film_s` ran early. It reckons with 60 now.
 - The Dunlin's belly tiles end in the same plane as its blunt nose, and the two flickered in the first glow shot. Tiles lap the hull's ends by 2 cm (`TILE_LIP`, `ship-build.ts`).
+
+## Her instruments in the fire, and hot bells (Alex, 30 Dec 2026)
+
+Of the final film: "An inside view of the intrumenets dueing that sequence to show teh hull temp would be nice too", and "maybe have teh enginesglowinbg red hot at the end?"
+
+- A shot "gauges" (the ship's screen, 4 s) stands between the window's view of the fire and the hottest moment, which is still seen from outside. The shots round it gave up its seconds, so nothing from the later screen shot on has moved.
+- The ship's screen shows the hull's skin while it is over 600 K: at the nose, half way and at the stern, against the limit its tiles are stated to take. It is the kernel's heating glowed away (`skinAt`) and the belly's own fall from nose to stern (`bellyShare`), the two the hull's glow is drawn from.
+- Bells glow while they burn and cool by their own light once the flame is out (`bellNow`, fudge row F-TV13-bells): about 1,250 K at the touch, 1,000 K a quarter of a minute later. `data-film-now` says `bell_k` and `shot`.
+- The film's storm can be started anywhere: a stretch with three bolts within 5 km on the way down (`--storm-at 20800.5`) lets their thunder arrive before the film ends.

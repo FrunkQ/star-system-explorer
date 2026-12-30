@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| F-TV13-bells. `BELL_K`, `BELL_HOLDS`, `BELL_SHEDS` and `bellNow` in `packages/renderer/src/landing-film.ts` | Every lander's bells run at 1,300 K at full push (their mean; hotter at the throat by `bellHeat`), warm in about 1.5 s, and once the flame is out cool by their own glow off a thin wall. An engine that cools its bell with its own fuel would show little of this | Alex, 30 Dec 2026: "maybe have teh enginesglowinbg red hot at the end?" Picture only; no figure of the flight reads it | Each engine's own wall: what its coolant takes while it burns, what a reactor's leftover heat gives it afterwards, and the rain on it | stand-in |
