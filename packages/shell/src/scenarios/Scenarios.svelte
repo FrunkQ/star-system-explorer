@@ -3,8 +3,14 @@
   and six figures, see its flights drawn against the distance between the worlds, then each step. Every number is
   counted from the pack's own flights (ui-contract scenario.ts). Changing a figure (MS2, Figures.svelte) has the kernel
   work each step out again (`fleet_plan`); the pack stays as it is, and one press puts everything back.
+  Plans of your own (MS5) are made here by hand on the Edit desk with the shared editor (chart-grammar Maker, track MK):
+  the plan in pencil stands beside it as this same screen, worked out again as it is changed.
 -->
 <script lang="ts">
+  import { draftKey, draftName, MAKING_ON, NO_FLIGHTS, planDrawn, planText, planTells, shipDesignsHere, shows, YOURS_PACK, type Json } from "../../../ui-contract/src/index.ts";
+  import Maker from "../../../chart-grammar/src/Maker.svelte";
+  import FleetHelp from "./FleetHelp.svelte";
+  import { planHere } from "./here.svelte.ts";
   import { MARK_WORDS, askScenario, canChange, canFly, constant, changedScenario, countPlanned, countScenario, isFlown, keyOf, planWarnings, scenarioSummary, fliesOf, formatDate, lookAtSecond, fromPresent, packScenarios, sayNumber, seenSecond, sincePresent, type Scenario, type ScenarioCount, type StepCount, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import Figures from "./Figures.svelte";
   import Plan from "./Plan.svelte";
@@ -17,11 +23,79 @@
   const hash = $derived((void ws.revision, ctx.session.stack().hash));
   const read = $derived((void hash, packScenarios(ctx.session.stack().base)));
   const plans = $derived(read.found.flatMap((p) => p.scenarios.map((sc) => ({ key: `${p.pack}/${sc.id}`, pack: p.pack, sc, label: p.label, books: p.books, flown: isFlown(p.books, sc) ? countScenario(p.books, sc) : null }))));
-  const plan = $derived(plans.find((p) => p.key === trying.chosen) ?? plans[0]);
+  const saved = $derived(plans.find((p) => p.key === trying.chosen) ?? plans[0]);
+
+  // Plans of your own, by hand (MS5). One in pencil is in front: the editor, and the plan as it stands.
+  const desk = $derived(ctx.making?.desk);
+  const kind = $derived(desk?.kind("plan"));
+  const canMake = $derived(!!kind && shows(MAKING_ON, ws.desk ?? "explore"));
+  const drafts = $derived(canMake ? (desk?.drafts ?? []).filter((d) => d.kind === "plan") : []);
+  const draft = $derived(drafts.length && desk?.front?.kind === "plan" ? desk.front : null);
+  // What a plan picks from. As text, so a scene replaced as its bodies move changes nothing.
+  const worlds = $derived(
+    JSON.stringify(
+      scene.subjects
+        .filter((s) => s.address.includes("/body:") && s.kind !== "belt" && s.kind !== "zone")
+        .map((s) => {
+          const r = s.facts.find((f) => f.field === "radius_earth")?.value;
+          return { value: s.address, word: s.label, moon: s.kind === "moon", ...(typeof r === "number" ? { radius_m: r * constant("R_earth_mean") } : {}) };
+        }),
+    ),
+  );
+  $effect(() => void (planHere.worlds = JSON.parse(worlds)));
+  $effect(() => void (planHere.at_s = at));
+  $effect(() => {
+    void hash;
+    if (!canMake) return;
+    let live = true;
+    void shipDesignsHere(ctx.session).then((all) => live && (planHere.ships = all.map((d) => ({ value: `design:${d.id}`, word: d.name }))));
+    return () => (live = false);
+  });
+  // Worked out when the typing rests. While it cannot be, the last that could stays.
+  let pencil = $state.raw<{ key: string; sc: Scenario; count: ScenarioCount; warnings: string[] } | null>(null);
+  $effect(() => {
+    const d = draft;
+    void hash;
+    if (!d) return void (pencil = null);
+    if (!planTells(d.doc)) return;
+    let live = true;
+    const wait = setTimeout(() => {
+      const sc = $state.snapshot(planDrawn(d.doc)) as Scenario;
+      work(sc).then(
+        (a) => live && ((failed = ""), (pencil = { key: draftKey(d), sc, count: countPlanned(sc, a), warnings: planWarnings(sc, a, tonnes) })),
+        (e: Error) => live && (failed = e.message),
+      );
+    }, 150);
+    return () => {
+      live = false;
+      clearTimeout(wait);
+    };
+  });
+  const drawn = $derived(draft && pencil?.key === draftKey(draft) ? pencil : null);
+  const plan = $derived(draft ? (drawn ? { key: "", pack: YOURS_PACK, sc: drawn.sc, label: "Yours", books: NO_FLIGHTS, flown: null } : undefined) : saved);
+  const mine = $derived(!draft && plan?.pack === YOURS_PACK);
+
+  let why = $state("");
+  async function make(command: string, args: Record<string, Json> = {}) {
+    why = (await ctx.making?.run(command, args)) ?? "";
+  }
+  /** The editor's door: a saved plan is the one in front afterwards. */
+  async function run(command: string, args?: Record<string, Json>) {
+    const id = draft ? String(draft.doc.id) : "";
+    const said = await ctx.making?.run(command, args);
+    if (command === "draft_save" && said === undefined && id) trying.chosen = `${YOURS_PACK}/${id}`;
+    return said;
+  }
+  /** Its ships leave the map with it. */
+  async function takeOut(id: string) {
+    if (flies) await fly(false);
+    await make("yours_remove", { kind: "plan", id });
+  }
 
   // The plan in front, for the commands that change its figures.
   $effect(() => {
-    trying.front(plan?.key ?? "", plan?.sc ?? null, plan?.pack);
+    trying.front(draft ? "" : (plan?.key ?? ""), draft ? null : (plan?.sc ?? null), plan?.pack);
+    why = "";
     return () => trying.front("", null);
   });
   const changes = $derived(plan ? (trying.all[plan.key] ?? {}) : {});
@@ -30,10 +104,10 @@
   // The plan as it flies on the map, when it does (MS4): the figures it was flown with come back with a saved campaign.
   const flies = $derived((void hash, ctx.session.stack().base.map(fliesOf).find((f) => f && f.pack === plan?.pack && f.scenario === plan.sc.id) ?? null));
   $effect(() => {
-    if (flies && plan && trying.all[plan.key] === undefined) trying.all[plan.key] = { ...flies.figures };
+    if (flies && plan && !draft && trying.all[plan.key] === undefined) trying.all[plan.key] = { ...flies.figures };
   });
   const same = (a: Record<string, number>, b: Record<string, number>) => Object.keys({ ...a, ...b }).every((k) => a[k] === b[k]);
-  const flown = $derived(!!flies && same(flies.figures, changes));
+  const flown = $derived(!!flies && same(flies.figures, changes) && (!flies.plan || !plan || flies.plan === planText(plan.sc)));
   let busy = $state<"on" | "off" | null>(null);
   let notFlown = $state("");
   async function fly(on: boolean) {
@@ -70,7 +144,7 @@
         );
     return () => (live = false);
   });
-  const own = $derived(plan ? (plan.flown ?? sums[plan.key]) : undefined);
+  const own = $derived(drawn ? drawn.count : plan ? (plan.flown ?? sums[plan.key]) : undefined);
   let worked = $state.raw<{ key: string; sc: Scenario; count: ScenarioCount; warnings: string[] } | null>(null);
   $effect(() => {
     const [p, c] = [plan, changes];
@@ -93,6 +167,7 @@
   const days = (s: number) => (plan ? Math.round(s / plan.books.calendar.day_s) : 0);
   const names = $derived(new Map(scene.subjects.map((s) => [s.address, s.label])));
   const nameOf = (a: string) => {
+    if (!a) return "another world";
     const name = names.get(a) ?? keyOf(a).replace(/^./, (c) => c.toUpperCase());
     return name === "Moon" ? "the Moon" : name;
   };
@@ -116,13 +191,44 @@
   const squares = (c: StepCount) => [["tanker", c.tankers], ["store", c.stores], ["ship", c.ships]] as const;
 </script>
 
-<section class="scenarios" data-scenarios aria-label="Mission scenarios">
-  {#if !plan}
+{#snippet making()}
+  {#if canMake}
+    <p class="make" data-plan-make>
+      {#if plan && mine}
+        <button type="button" data-plan-change onclick={() => make("draft_open", { kind: "plan", id: plan.sc.id })}>Change this plan</button>
+        <button type="button" data-plan-remove onclick={() => takeOut(plan.sc.id)}>Take it out</button>
+      {:else if plan}
+        <button type="button" data-plan-copy onclick={() => make("start_from", { kind: "plan", thing: plan.key })}>Make my own from this</button>
+      {/if}
+      <button type="button" data-plan-new onclick={() => make("make_new", { kind: "plan" })}>New plan of your own</button>
+      {#each drafts as d (draftKey(d))}
+        <button type="button" class="pencil" data-plan-draft={String(d.doc.id)} onclick={() => make("draft_open", { kind: "plan", id: String(d.doc.id) })}>Go back to {draftName(kind!, d.doc)}, not saved yet</button>
+      {/each}
+      {#if why}<span class="warn" role="status" data-plan-why>{why}</span>{/if}
+    </p>
+  {:else if kind && ctx.toEdit}
+    <p class="make"><button type="button" class="link" data-plan-to-edit onclick={() => ctx.toEdit?.()}>Make plans of your own on the Edit desk</button></p>
+  {/if}
+{/snippet}
+
+<div class="desk" class:editing={!!draft}>
+{#if draft && kind && desk}
+  <div class="edit" data-plan-editor>
+    <Maker {kind} {draft} part={desk.part} holds={desk.holds(kind)} faults={desk.faults(draft)} canUndo={desk.canUndo(draft)} {run}>
+      {#snippet own(x)}{#if x.within}<FleetHelp {ctx} {scene} doc={draft.doc} step={x.within} fleet={x.value} set={(field, value) => run("draft_set", { part: x.id, field, value })} />{/if}{/snippet}
+    </Maker>
+  </div>
+{/if}
+<section class="scenarios" data-scenarios data-plan-live={draft ? "" : undefined} aria-label="Mission scenarios">
+  {#if draft && !plan}
+    <p class="muted" data-plan-waits>{failed ? `This could not be worked out: ${failed}` : planTells(draft.doc) ? "Working it out…" : "The plan shows here once every step has ships."}</p>
+  {:else if !plan}
     <h2>Mission scenarios</h2>
+    {@render making()}
     <p class="muted" data-scenarios-none>{read.problems[0] ?? "No pack in this campaign carries a plan to count. Add one that does, such as Starship to Mars, from Campaign."}</p>
   {:else}
     {@const sc = plan.sc}
-    {#if plans.length > 1}
+    {#if plans.length > 1 && !draft}
       <div class="pick" role="group" aria-label="Scenarios">
         {#each plans as p (p.key)}
           {@const c = p.flown ?? sums[p.key]}
@@ -132,6 +238,7 @@
         {/each}
       </div>
     {/if}
+    {#if !draft}{@render making()}{/if}
     {#if failed}<p class="warn" data-scenario-failed>These figures could not be worked out: {failed}</p>{/if}
     {#if own && short}
     {@const c = tried?.count ?? own}
@@ -142,8 +249,8 @@
         {#if tried}
           <p class="tags" data-scenario-changed>Your figures: {many(tried.count.all.launches, "launch", "launches")} where the pack has {n(own.all.launches)}. <button type="button" class="link" onclick={() => ctx.resetScenario?.()} data-scenario-reset>Put it all back</button></p>
         {/if}
-        {#if !tried && c.marks.length === 1}<p class="tags"><span class="tag" data-scenario-mark>The flights are {MARK_WORDS[c.marks[0]!] ?? c.marks[0]}{plan.flown || flown ? "" : ", and not on the map yet"}</span></p>{/if}
-        {#if ctx.flyScenario && canFly(sc)}
+        {#if !draft && !tried && c.marks.length === 1}<p class="tags"><span class="tag" data-scenario-mark>The flights are {MARK_WORDS[c.marks[0]!] ?? c.marks[0]}{plan.flown || flown ? "" : ", and not on the map yet"}</span></p>{/if}
+        {#if ctx.flyScenario && !draft && canFly(sc)}
           {@const wants = !flown && (changed || !plan.flown)}
           {#if wants || flies || busy}
             <p class="fly" data-scenario-flown={flown ? "yes" : flies ? "other" : "no"} aria-live="polite">
@@ -165,12 +272,17 @@
 
     <Plan {ctx} {scene} {sc} count={c} calendar={plan.books.calendar} {nameOf} at_s={at} ongo={go} />
 
+    {#if drawn?.warnings.length}
+      <ul class="warn" data-plan-warnings>
+        {#each drawn.warnings as w, i (i)}<li>{w}</li>{/each}
+      </ul>
+    {/if}
     {#if tried?.warnings.length}
       <ul class="warn" data-scenario-warnings>
         {#each tried.warnings as w (w)}<li>{w}</li>{/each}
       </ul>
     {/if}
-    {#if canChange(sc)}<Figures {ctx} {sc} {changes} {work} />{/if}
+    {#if canChange(sc) && !draft}<Figures {ctx} {sc} {changes} {work} />{/if}
 
     <div class="head">
       <h3>Step by step</h3>
@@ -218,12 +330,67 @@
         </li>
       {/each}
     </ol>
-    <p class="foot">{tried ? `Worked out again from your figures. The flights in ${plan.label} are as they were.` : plan.flown ? `Counted from the flights in ${plan.label}.` : `Worked out from the figures in ${plan.label}${flown ? "" : "; no ship on the map flies this plan yet"}.`} Launches are from {nameOf(sc.from)}; the way home is not in them.</p>
+    <p class="foot">{draft ? "Worked out from the plan as it stands." : tried ? `Worked out again from your figures. The flights in ${plan.label} are as they were.` : plan.flown ? `Counted from the flights in ${plan.label}.` : `Worked out from the figures in ${plan.label}${flown ? "" : "; no ship on the map flies this plan yet"}.`} Launches are from {nameOf(sc.from)}; the way home is not in them.</p>
     {/if}
   {/if}
 </section>
+</div>
 
 <style>
+  /* The editor and the plan each scroll by themselves, as a page of your own does (PackPages). */
+  .editing {
+    display: grid;
+    grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 28px;
+    height: 100%;
+    overflow: hidden;
+  }
+  .editing .edit,
+  .editing .scenarios {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+  }
+  .edit {
+    border-right: var(--sse-line) solid var(--sse-rule);
+    padding-right: 18px;
+  }
+  @media (max-width: 900px) {
+    .editing {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+      height: auto;
+      overflow: visible;
+    }
+    .editing .edit,
+    .editing .scenarios {
+      overflow: visible;
+    }
+    .edit {
+      border-right: 0;
+      padding-right: 0;
+    }
+  }
+  .make {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0 0 14px;
+  }
+  .make button:not(.link) {
+    padding: 3px 10px;
+    border: var(--sse-line) solid var(--sse-rule);
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .make .pencil {
+    border-style: dashed;
+  }
   .scenarios {
     max-width: 1240px;
     color: var(--sse-ink);
