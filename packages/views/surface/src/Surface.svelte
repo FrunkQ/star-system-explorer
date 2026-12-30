@@ -1559,7 +1559,7 @@
   /** Where no trees stand: round all of that, and round the craft that comes down here. */
   const woodsList: { x: number; y: number; r: number; low?: number }[] = [];
   /** The yards and tracks worn round what stands here (ground-tracks.ts). */
-  const wornHere = $derived(wornGround(things.filter((t) => (t.model.slab || t.model.legs) && !t.model.field && !t.wrecked).map((t) => ({ at_m: t.at_m, radius_m: t.model.slab?.radius_m ?? t.model.legs!.radius_m, doors: t.model.doors.map((d) => onTheGround(t, d)), ways: t.model.ways }))));
+  const wornHere = $derived(wornGround(things.filter((t) => (t.model.slab || t.model.legs) && !t.model.field && !t.wrecked).map((t) => ({ at_m: t.at_m, radius_m: t.model.slab?.radius_m ?? t.model.legs!.radius_m, ...(t.model.ground && !t.model.slab ? { ground: t.model.ground.map((g) => { const [x, y] = onTheGround(t, g.at); return { x, y, r: g.r }; }) } : {}), doors: t.model.doors.map((d) => onTheGround(t, d)), ways: t.model.ways }))));
   /** The top of a slab under a point, metres; NaN off every slab. */
   function slabTop(x: number, y: number): number {
     for (const { thing: t, stand } of stands) {

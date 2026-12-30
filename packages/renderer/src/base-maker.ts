@@ -744,14 +744,20 @@ const MINE_OFF_M = 40;
 /** Which way from its front door a base's works lie, radians: to the side, out of the way of the pads. */
 const WORKS_SIDE = 1.9;
 
+/** Nothing new stands on ground a base has dug or heaped, and no new way crosses it. A metre inside its edge, so that what stands at it stays. */
+function offMine(yard: ReturnType<typeof yardOf>, digs: readonly SetDig[] = []): void {
+  for (const d of digs) yard.took({ id: d.id, name: d.name, recipe: { format: "sse.build/1", name: "", parts: [] }, east_m: d.east_m, north_m: d.north_m }, digReach(d.digs) - 1);
+}
+
 /** What the kernel sizes: its power and its tanks. */
 export const isSized = (id: string) => /^(solar|reactor|tanks-\d+|fuel-\d+|ware-.+|dishes-.+)$/.test(id);
 /** The same set with its power and its tanks sized afresh, for a plan changed by hand: what stood where it was stays there. */
-export function withPower(set: Pick<MadeBase, "plan" | "pieces" | "style">, s: BaseSums, palette: PartsPalette, latitude_deg = 0): { plan: BasePlan; pieces: SetPiece[] } {
+export function withPower(set: Pick<MadeBase, "plan" | "pieces" | "style" | "digs">, s: BaseSums, palette: PartsPalette, latitude_deg = 0): { plan: BasePlan; pieces: SetPiece[] } {
   const was = new Map(set.pieces.filter((p) => isSized(p.id)).map((p) => [p.id, p]));
   const [base, ...rest] = set.pieces.filter((p) => !was.has(p.id));
   if (!base || !set.plan.rooms.length) return { plan: set.plan, pieces: [...set.pieces] };
   const yard = yardOf(set.plan, rest, palette, rng32(1));
+  offMine(yard, set.digs);
   putPower(yard, "", s, palette, set.style, latitude_deg, was);
   putStores(yard, "", s, palette, set.style, was);
   putDishes(yard, "", s, palette, was);
@@ -765,9 +771,10 @@ export function withPower(set: Pick<MadeBase, "plan" | "pieces" | "style">, s: B
 }
 
 /** Another thing stood by a base, clear of everything there. */
-export function withPiece(set: Pick<MadeBase, "plan" | "pieces">, design: string, recipe: BuildRecipe, palette: PartsPalette): SetPiece[] {
+export function withPiece(set: Pick<MadeBase, "plan" | "pieces" | "digs">, design: string, recipe: BuildRecipe, palette: PartsPalette): SetPiece[] {
   const [base, ...rest] = set.pieces;
   const yard = yardOf(set.plan, rest, palette, rng32(1));
+  offMine(yard, set.digs);
   const taken = new Set(rest.map((p) => p.id));
   let n = 1;
   while (taken.has(`${design}-${n}`)) n++;
