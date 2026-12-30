@@ -106,6 +106,14 @@ test("players follow the GM on their own copies and see what their audience is t
     assert.deepEqual(phone.p.clockTold(), told);
     assert.deepEqual(host.manifest().clock, told);
 
+    // How the campaign's old screens look goes to every screen, and to one that joins late.
+    assert.equal(phone.p.oldScreens.kind, "tube");
+    const vector = { kind: "vector" as const, ink: "#FFB547", second: "#7FD4FF", level: 0.2 };
+    host.setState({ old_screens: vector });
+    await until(() => phone.p.oldScreens.kind === "vector", "the old screens' look");
+    assert.deepEqual(phone.p.oldScreens, vector);
+    assert.deepEqual(host.manifest().old_screens, vector);
+
     // What the table is shown (the landing run-through): nothing sent yet, then a place, then screens off; a late joiner
     // gets the latest on its manifest.
     assert.equal(phone.p.shown(), undefined);

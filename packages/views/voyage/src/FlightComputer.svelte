@@ -321,7 +321,7 @@
     top: 0;
     right: 0;
     height: 5px;
-    background: var(--sse-alert, var(--sse-accent));
+    background: var(--sse-alert);
     opacity: 0.7;
   }
   .mark {
@@ -352,7 +352,7 @@
     color: var(--sse-ink);
   }
   .mark.red b {
-    color: var(--sse-alert, var(--sse-accent));
+    color: var(--sse-alert);
   }
   .small {
     font-size: 12px;
@@ -422,10 +422,10 @@
   }
   .risk[data-risk="high"],
   .risk[data-risk="deadly"] {
-    color: var(--sse-alert, var(--sse-accent));
+    color: var(--sse-alert);
   }
   .warn {
-    color: var(--sse-alert, var(--sse-accent));
+    color: var(--sse-alert);
   }
   .muted {
     color: var(--sse-ink-muted);

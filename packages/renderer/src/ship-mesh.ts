@@ -400,7 +400,7 @@ export function shipMesh(l: Pick<ShipLayout, "pieces">, o: { segments: number; p
     const b = builders.get(surface) ?? (builders.set(surface, new Builder()), builders.get(surface)!);
     const start = b.p.length;
     if (p.shape === "body") body(b, p, o.segments, o.panel_m);
-    else panelPiece(b, p, Math.max(0.05, 0.01 * big), o.panel_m);
+    else panelPiece(b, p, p.thick_m ?? Math.max(0.05, 0.01 * big), o.panel_m);
     for (let k = start; k < b.p.length; k += 3)
       for (let d = 0; d < 3; d++) {
         const v = b.p[k + d]!;
