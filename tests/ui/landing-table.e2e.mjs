@@ -114,6 +114,20 @@ try {
   await pl.waitForSelector("[data-landing-display][data-alert='red']", { timeout: 15000 });
   assert.match(await pl.locator("[data-landing-display] [data-red-alert]").textContent(), /RED ALERT/, "said in words, not by colour alone");
   await shot(pl, "landing-player-red-alert");
+  // A screen may hold a view of its own (several displays, one landing): the game master looks from elsewhere and it stays,
+  // red alert and all, through a reload; "As the game master" goes back with them.
+  const seatView = pl.locator("[data-seat-view]");
+  await seatView.selectOption("screen");
+  await film.locator('[data-film-view="chase"]').click();
+  await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-shot") === "chase", null, { timeout: 15000 });
+  await pl.waitForTimeout(1500);
+  assert.equal(await display(pl).getAttribute("data-alert"), "red", "the display stays up, still in red alert");
+  await pl.reload();
+  await display(pl).waitFor({ timeout: 60000 });
+  assert.equal(await seatView.inputValue(), "screen", "kept for this display");
+  await seatView.selectOption("");
+  await pl.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-shot") === "chase", null, { timeout: 15000 });
+  await film.locator('[data-film-view="screen"]').click();
   await gm.locator("[data-call-alert]").click();
   await pl.waitForSelector("[data-landing-display]:not([data-alert])", { timeout: 15000 });
   await gm.locator("[data-skip]").click();

@@ -215,8 +215,8 @@
     cursor: pointer;
   }
   .unplaced button[aria-pressed="true"] {
-    border-color: var(--sse-accent);
-    color: var(--sse-accent-ink);
+    border: calc(2 * var(--sse-line)) solid var(--sse-target);
+    color: var(--sse-target);
   }
   /* On a phone in the frame the card's tab has the corner. */
   @media (max-width: 760px) {

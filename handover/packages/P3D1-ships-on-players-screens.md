@@ -129,3 +129,32 @@ Traveller pack's own hash, as its data views say more now (0.1.1).
   counts until a later one is in: 0.3 s and 0.6 s. A press just after a change asks again, so it never takes the old
   state's flying. Those asks go in the urgent lane (found on PR 1440, where the press alone passed 15 s online), and where
   the craft is is read ahead only for the newest change. A failed scene read no longer empties a ship's card.
+
+## The pauses that were left in True (29 Dec)
+
+The PC's runs of the evening passed, but still showed the page's own script holding it: 4.4 to 5.8 s after landing in
+`aurora`, up to 2.8 s in `players-ships`. A processor profile of both, taken here:
+
+- **The ground was laid again on every frame until its fine tiles came.** `buildMeshes` compared the tier with that of the
+  baked ground, and there is none before its tiles arrive, so the two never agreed: eight layings of about half a second
+  each on the way down. It now remembers the tier it was laid for. `data-ground-laid` counts the layings, and
+  `hollows.e2e` holds it to six.
+- **All the caves within 25 km were shaped, twice.** At the aurora test's site there are 131, the nearest 2.8 km off,
+  1.3 million triangles, 3.4 s of a 5.3 s laying here. Only what the baked ground can reach is shaped now (`cavesWithin`;
+  9 there on the basic tier), once each, after the ground character is in; a change of tier shapes only those it brings
+  within reach. The cuts of caves further off were never seen: the ground opens only where it is baked. Seen from high
+  on the way down, a pit more than that far from the site is no longer drawn. `welded` does the same sums with numbers in
+  place of text keys, in half the time, to the same bits.
+- **Wireframe's lines were found for every mesh, in every look.** They are made when Wireframe first draws them.
+- Together: the longest laying here from 5.3 s to 0.8 s, and all of them from about 14 s to under 2 s.
+- **`session.stack()` copied every pack at every call**, and about a hundred places ask it, many at each change: 11.8 s of the
+  65 s the game master's page was busy in `players-ships`. It is copied once for each stack in force and shared. Nothing
+  writes in what it is given: the interface tests and 21 browser tests were run with writing in it forbidden. One screen
+  had leaned on the slowness: "Kittiwake added" on Ships and stations was wiped by the list's own read landing after it;
+  that read now takes back only its own words.
+- **Shaders built twice** (`players-ships`, the game master's page; 104 of 157 programs here). 95 are the same shader in another
+  canvas: each 3D view opens a graphics device of its own, and nothing built on one can be used on another. The browser
+  keeps the built code for those (that is how True is prepared ahead), so what is left is three.js writing the shader's
+  text again. Left as it is: sharing one device between the views is a change to the world stage, for its owner. The other
+  9 were in the same canvas, the world's own 53 KB shader among them, thrown away and built again two seconds after each
+  opening. `stage/builds.ts` now keeps the last 24 nothing draws with: none is built twice.

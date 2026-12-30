@@ -350,6 +350,8 @@ export interface PlayerContext {
   mark?(subject: import("./player-scene.ts").PlayerSubject): Mark;
   /** The landing the table is watching now (landing.ts `LandingShow`, as the GM sent it), or null. Read it in an effect: it changes. */
   landing?(): import("./landing.ts").LandingShow | null;
+  /** Where this screen sees a landing from, when that is its own and not the game master's; null to go with the game master. */
+  landing_view?: { get(): string | null; set?(v: string | null): void };
   /**
    * The system this screen is at, set out for the picture the game master's chart draws (system-chart SystemPicture):
    * what this seat's own kernel answers for its own audience, at the campaign's date. Null while it is being read.

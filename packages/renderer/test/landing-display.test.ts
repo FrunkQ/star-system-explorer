@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { DescentPlan, DescentSample } from "../../ui-contract/src/index.ts";
-import { descentTrack, diamondsAhead, displayView, flashOn, flownAt, landingAlarms, landingCraft, landingFigures, pastHorizon, pathLeft, redAlert, SCREEN_RED, SHIP_SCREEN, tapeMarks } from "../src/index.ts";
+import { descentTrack, diamondsAhead, displayView, flashOn, flownAt, landingAlarms, landingCraft, landingFigures, pastHorizon, pathLeft, redAlert, reliefRange, SCREEN_RED, SHIP_SCREEN, tapeMarks } from "../src/index.ts";
 
 type V3 = [number, number, number];
 const R = 3e6;
@@ -154,4 +154,12 @@ const protan = (c: number[]) => [0.11238 * c[0]! + 0.88762 * c[1]!, 0.11238 * c[
 test("both colours read on the screen's black, for an eye that sees no red too", () => {
   const against = (c: string, eye: (v: number[]) => number[]) => (lum(eye(lin(c))) + 0.05) / (lum(eye(lin(SHIP_SCREEN.ground))) + 0.05);
   for (const eye of [(v: number[]) => v, protan]) for (const c of [SHIP_SCREEN.ink, SCREEN_RED]) assert.ok(against(c, eye) > 3, `${c}: ${against(c, eye)}`);
+});
+
+test("the ground's tone runs from the valley floor to the ridges near the site, and a plain stays even", () => {
+  const n = 41;
+  const at = (f: (x: number, y: number) => number) => ({ n, half_m: 40000, step_m: 2000, height_m: Float32Array.from({ length: n * n }, (_, k) => f((k % n) * 2000 - 40000, Math.floor(k / n) * 2000 - 40000)) });
+  const [low, high] = reliefRange(at((x, y) => (Math.hypot(x, y) > 31000 ? 9000 : 1650 + Math.min(1400, Math.abs(x) / 10))), 30000);
+  assert.ok(low >= 1650 && low < 1900 && high > 2900 && high <= 3050, `${low} to ${high}`);
+  assert.deepEqual(reliefRange(at(() => 12), 30000), [12, 62]);
 });

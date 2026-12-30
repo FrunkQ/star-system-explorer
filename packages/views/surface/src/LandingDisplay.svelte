@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import type { RideSample, TubeInks } from "../../../ui-contract/src/index.ts";
-  import { ontoGlass, say } from "../../../ui-contract/src/index.ts";
+  import { drawn, ontoGlass, say, sayNumber } from "../../../ui-contract/src/index.ts";
   import { diamondsAhead, flashOn, landingFigures, onTape, pastHorizon, siteRing, tapeMarks, upAt, type Alarm, type LandingCraft, type LandingFigures } from "../../../renderer/src/index.ts";
 
   type V3 = [number, number, number];
@@ -82,7 +82,7 @@
       for (let k = 1; k <= n; k++) {
         const s = k / n;
         const [x, y] = onto(q ? q[0]! + (p![0]! - q[0]!) * s : p![0]!, q ? q[1]! + (p![1]! - q[1]!) * s : p![1]!);
-        d += `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+        d += `${i ? "L" : "M"}${drawn(x)} ${drawn(y)}`;
       }
     });
     return close ? d + "Z" : d;
@@ -90,7 +90,7 @@
   /** Where words stand, turned as the glass turns a level line there. */
   function stand(x: number, y: number): string {
     const [a, b, c] = [onto(x - 8, y), onto(x + 8, y), onto(x, y)];
-    return `translate(${c[0].toFixed(1)} ${c[1].toFixed(1)}) rotate(${((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI).toFixed(2)})`;
+    return `translate(${drawn(c[0])} ${drawn(c[1])}) rotate(${drawn((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, 2)})`;
   }
   const box = (x: number, y: number, wide: number, high: number) => draw([[x, y], [x + wide, y], [x + wide, y + high], [x, y + high]], true);
 
@@ -113,7 +113,7 @@
   const diamonds = $derived.by(() => {
     if (!path) return [];
     const all = diamondsAhead(track, left, t_s, place, lens.eye, radius_m, reach_m).map((d) => ({ d, p: d.corners.map((c) => seen(from(c))) }));
-    return all.map(({ d, p }, i) => ({ path: draw(p, true), width: p[0] && p[2] ? Math.abs(p[0][0] - p[2][0]) : Infinity, side: p[0], o: Math.min(1, (1 - d.near) * 5) * (1 - 0.09 * i), t_s: d.t_s })).filter((x) => x.path);
+    return all.map(({ d, p }, i) => ({ path: draw(p, true), width: p[0] && p[2] ? Math.abs(p[0][0] - p[2][0]) : Infinity, side: p[0], ends: p.flatMap((c) => (c ? [onto(...c)] : [])), o: Math.min(1, (1 - d.near) * 5) * (1 - 0.09 * i), t_s: d.t_s })).filter((x) => x.path);
   });
   /** The one diamond worth reading: near enough to tell from the rest, far enough to be whole. */
   const next = $derived(diamonds.find((d) => d.width < 0.34 * h && d.width > 6 * u) ?? null);
@@ -207,7 +207,7 @@
   <!-- Nothing is drawn past the edge of the tube. -->
   <clipPath id={tube}><path d={box(0, 0, w, h)} /></clipPath>
   <g clip-path="url(#{tube})">
-  {#each diamonds as d (d.t_s)}<path class="diamond" class:next={d === next} d={d.path} opacity={d.o} data-diamond />{/each}
+  {#each diamonds as d (d.t_s)}<path class="diamond" class:next={d === next} d={d.path} opacity={d.o} data-diamond />{#if vector}{#each d.ends as c, i (i)}<circle class="point" cx={c[0]} cy={c[1]} r={0.42 * u} opacity={d.o} />{/each}{/if}{/each}
   {#if next?.side && nextIs && !narrow}
     {@render word(next.side[0] + u, next.side[1] - 0.2 * fs, metres(nextIs.height_m), "small")}
     {@render word(next.side[0] + u, next.side[1] + 0.8 * fs, speed(nextIs.speed_m_s), "small")}
@@ -265,7 +265,7 @@
           {#if Math.abs(y(safeAt) - tape.mid) > 1.6 * fs}<path d={draw([[lx, y(safeAt)], [lx + 3 * u, y(safeAt)]])} />{@render word(lx + 3.6 * u, y(safeAt) + 0.3 * fs, "SAFE TO LAND", "small")}{/if}
         </g>
       {/if}
-      {#each heightMarks as m (m.says)}
+      {#each heightMarks as m, i (i)}
         <path class="solid" d={draw([[rx, y(m.at)], [rx + 1.8 * u, y(m.at) - 1.1 * u], [rx + 1.8 * u, y(m.at) + 1.1 * u]], true)} />
         {#if Math.abs(y(m.at) - tape.mid) > 1.6 * fs}<path class="thin" d={draw([[rx, y(m.at)], [rx - 3 * u, y(m.at)]])} />{@render word(rx - 3.6 * u, y(m.at) + 0.3 * fs, m.says, "small", "end")}{/if}
       {/each}
@@ -274,7 +274,7 @@
         {@render word(lx + 1.6 * u + bw - 0.4 * fs, tape.mid + 0.46 * fs, speed(f.speed_m_s), "figure", "end", 1.35 * fs)}
         {@render word(lx, tape.top - 0.8 * fs, "SPEED")}
         {@render word(lx, tape.foot + 1.6 * fs, `${f.sink_m_s >= 0 ? "SINKING" : "CLIMBING"} ${speed(Math.abs(f.sink_m_s))}`)}
-        {@render word(lx, tape.foot + 2.8 * fs, `${f.g > 0.75 ? "▲ " : ""}${f.felt_g.toFixed(1)} g`, f.g > 0.75 ? "red" : "")}
+        {@render word(lx, tape.foot + 2.8 * fs, `${f.g > 0.75 ? "▲ " : ""}${sayNumber(f.felt_g, 3, { decimals: 1 })} g`, f.g > 0.75 ? "red" : "")}
       </g>
       <g data-tape="height">
         <path class="box" d={draw([[rx, tape.mid], [rx - 1.6 * u, tape.mid - 1.05 * fs], [rx - 1.6 * u - bw, tape.mid - 1.05 * fs], [rx - 1.6 * u - bw, tape.mid + 1.05 * fs], [rx - 1.6 * u, tape.mid + 1.05 * fs]], true)} />
@@ -335,7 +335,7 @@
     width: 100%;
     height: 100%;
     pointer-events: none;
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-family: var(--sse-font-mono);
     font-weight: 600;
     --now: var(--ink);
   }
@@ -353,6 +353,11 @@
   path {
     fill: none;
     stroke: var(--now);
+  }
+  /* Where the beam turns it dwells, and burns whiter. */
+  .point {
+    fill: color-mix(in srgb, var(--now) 40%, white);
+    filter: drop-shadow(0 0 3px var(--now)) drop-shadow(0 0 7px var(--now));
   }
   .thin {
     opacity: 0.6;

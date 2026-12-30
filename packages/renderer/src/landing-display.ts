@@ -6,6 +6,7 @@
 import type { DescentPlan, DescentSample, RideSample } from "../../ui-contract/src/index.ts";
 import { GREEN_TUBE, landingReadings } from "../../ui-contract/src/index.ts";
 import { rideAt, telemetryAt, upAt, type FilmView, type FlownPoint } from "./landing-film.ts";
+import type { Patch } from "./surface-patch.ts";
 
 type V3 = [number, number, number];
 const sub = (a: readonly number[], b: readonly number[]): V3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
@@ -20,8 +21,6 @@ const norm = (a: V3): V3 => {
 
 /** The red of a two-colour tube: bright enough to read on near black, and lighter than a pure red for eyes that see little red. */
 export const SCREEN_RED: string = GREEN_TUBE.second;
-/** The ground's lines in a red alert: the same red held back, so that what is written over it stands out. */
-export const ALERT_GROUND = "#C22F20";
 
 // ── Where the screen looks ──────────────────────────────────────────────────────────────────────────────────────────
 
@@ -271,3 +270,18 @@ export function tapeMarks(value: number, decades: number, least: number): { v: n
 export function onTape(value: number, mark: number, decades: number, least: number): number {
   return Math.min(1.02, Math.max(-1.02, (Math.log10(Math.max(least, mark)) - Math.log10(Math.max(least, value))) / decades));
 }
+
+/**
+ * The heights the ground's tone runs between round the site, m over the datum: nearly the lowest and highest land within
+ * `within_m`, one peak or pit in fifty left out. Never less than 50 m apart, so a plain stays an even tone.
+ */
+export function reliefRange(p: Pick<Patch, "n" | "half_m" | "step_m" | "height_m">, within_m: number): [number, number] {
+  const z: number[] = [];
+  for (let j = 0; j < p.n; j++) for (let i = 0; i < p.n; i++) if (Math.hypot(i * p.step_m - p.half_m, j * p.step_m - p.half_m) <= within_m) z.push(p.height_m[j * p.n + i]!);
+  if (!z.length) return [0, 0];
+  z.sort((a, b) => a - b);
+  const [low, high] = [z[Math.floor(z.length * 0.02)]!, z[Math.min(z.length - 1, Math.floor(z.length * 0.98))]!];
+  return [low, Math.max(high, low + 50)];
+}
+/** How far round the site its hills are judged high or low by. */
+export const RELIEF_WITHIN_M = 40e3;
