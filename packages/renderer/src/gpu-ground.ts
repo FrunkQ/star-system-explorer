@@ -1070,7 +1070,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       params.needsUpdate = true;
       const drawn = finest + 1;
       const rocksDrawn = finest >= 0 ? rocks.place(c, f.eye, f.sun, f.look === "true", f.sun_radius) : 0;
-      const grown = plants.place(c, f.eye, f.sun, f.look === "true" && finest >= 0, f.sun_radius);
+      const grown = plants.place(c, f.eye, f.sun, f.look === "true" && finest >= 0, f.sun_radius, want);
       if (grown.far_m > 0) uCarpet.value.set(CARPET_FROM * grown.far_m, grown.far_m);
       // The rock's ground structure from the kernel's recipe once level 0 is baked (and again when it bakes anew).
       if (c.levels[0]!.filled && standingRefined !== c.levels[0]!.version) {

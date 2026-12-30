@@ -123,3 +123,11 @@ Also: a walker put down past the walk's edge (1,900 m) was pulled 127 m back by 
 The kernel's samples can stand ten seconds apart, and the page joined them by straight lines, so a craft fell at one steady 35 m/s all through its burn and stopped dead on the pad. The last 3 km are now joined by a curve that keeps the speed each sample states (`slowedAsStated`).
 
 It falls on as it was falling until its engines light, and is slowed only from there (`withLighting`). When they light after the kernel's last sample, nothing said they burned and no flame was drawn. The burn is then worked out from the weight, the slowing left to do and the air's drag, against what the engine can give (`LandingEngine`). The kernel sampling its own burn more finely would do this better; that is a kernel change, not made.
+
+## The same place grows the same wood (30 Dec 2026)
+
+Three runs down to one spot drew 2,807, 2,932 and 2,807 trees, so two takes of one landing need not match. What stood depended on how the eye came there, in three ways: a chunk of trees kept the ground it was first read from, finer or coarser than another run's; the reach of the trees came in when there were too many and went out again only with plenty to spare; and the low plants were not laid again when finer ground came in under them.
+
+Now a chunk is read from the finest level that holds all of it, the reach is worked out from the trees themselves, and once the eye rests everything is laid for exactly that eye. `plants-same-place.test.ts` comes to one spot four ways, with cards to spare and with too few; it fails on the old code. The film script waits for the ground to be laid before each picture (`data-ground-laying`).
+
+Not covered: a tree's sun and its near or far shape while the eye is moving still follow the last few steps, as before.

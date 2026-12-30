@@ -261,6 +261,8 @@ try {
       if (s ? s.u >= toU : ++after > (tailS * fps) / every) break;
       // Drawn again with no time gone: the picture on the canvas can be one step behind.
       await wind(0);
+      // And until the ground round the camera is all laid, so that every take of a moment shows the same trees.
+      for (let w = 0; w < 60 && (await page.evaluate(() => !!document.querySelector("[data-surface][data-ground-laying]"))); w++) await wind(0);
       const file = `${String(k++).padStart(5, "0")}.jpg`;
       await picture(join(out, take, file));
       records.push({ file, ...s });
