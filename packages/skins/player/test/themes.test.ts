@@ -3,7 +3,7 @@
 // capabilities; filter chains turn into overlays and honour the viewer.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TOKENS, resolveTheme, themeCss, contrast } from "../../chart-room/src/index.ts";
+import { SECOND_INK, TOKENS, resolveTheme, themeCss, contrast } from "../../chart-room/src/index.ts";
 import { ALL_THEMES, PLAYER_THEMES, filterLayers } from "../src/index.ts";
 
 test("six player themes with generic names, each complete", () => {
@@ -32,11 +32,11 @@ test("text reaches WCAG AA and lines 3:1 in every player theme", () => {
   }
 });
 
-test("a one-colour theme draws with one hue", () => {
+test("a one-colour theme draws with one hue, but for the second ink kept for targets and warnings", () => {
   for (const t of PLAYER_THEMES.filter((x) => x.supports.colours === 1)) {
     const r = resolveTheme(t.id, ALL_THEMES);
     const hues = new Set(
-      TOKENS.filter((s) => s.type === "colour" && /^#/.test(String(r[s.name])))
+      TOKENS.filter((s) => s.type === "colour" && !(SECOND_INK as readonly string[]).includes(s.name) && /^#/.test(String(r[s.name])))
         .map((s) => String(r[s.name]))
         .filter((c) => {
           const n = parseInt(c.slice(1), 16);

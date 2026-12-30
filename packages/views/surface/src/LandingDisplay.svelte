@@ -1,18 +1,18 @@
 <!--
   The landing display (RG1): what the ship's own two-colour screen lays over its picture on the way down. Diamonds down
-  the real path, the site in red, the craft's figures against its own limits, and a red alert when one is past its limit or
-  the game master calls it. Every figure is the kernel's descent (renderer landing-display.ts). Red never stands alone: the
+  the real path, the site in the second colour, the craft's figures against its own limits, and an alert when one is past its limit or
+  the game master calls it. Every figure is the kernel's descent (renderer landing-display.ts). The second colour never stands alone: the
   site has brackets and its name, a warning has a sign and words, an alert has bars, words and a slow flash.
 -->
 <script lang="ts">
-  import type { RideSample } from "../../../ui-contract/src/index.ts";
+  import type { RideSample, TubeInks } from "../../../ui-contract/src/index.ts";
   import { ontoGlass, say } from "../../../ui-contract/src/index.ts";
-  import { SCREEN_RED, SHIP_SCREEN, diamondsAhead, flashOn, landingFigures, onTape, pastHorizon, siteRing, tapeMarks, upAt, type Alarm, type LandingCraft, type LandingFigures } from "../../../renderer/src/index.ts";
+  import { diamondsAhead, flashOn, landingFigures, onTape, pastHorizon, siteRing, tapeMarks, upAt, type Alarm, type LandingCraft, type LandingFigures } from "../../../renderer/src/index.ts";
 
   type V3 = [number, number, number];
   type Pt = [number, number];
   let {
-    craft, ride, t_s, lens, w, h, radius_m, site, track, left, place, reach_m, cloud = null, names, f, alarms, alert, seconds, glass = 0, still = false, path = true, horizon = true, figures = true,
+    craft, ride, t_s, lens, w, h, radius_m, site, track, left, place, reach_m, cloud = null, names, f, alarms, alert, seconds, inks, vector = false, glass = 0, still = false, path = true, horizon = true, figures = true,
   }: {
     craft: LandingCraft;
     ride?: RideSample[];
@@ -36,6 +36,9 @@
     alert: boolean;
     /** The picture's own clock, for the flash. */
     seconds: number;
+    /** The campaign's old screens (ui-contract tube.ts): this display's colours, and whether the beam draws it with no raster. */
+    inks: TubeInks;
+    vector?: boolean;
     /** How curved the glass is that this is drawn on, 0 to 1. */
     glass?: number;
     still?: boolean;
@@ -188,11 +191,11 @@
     const m = i < 0 ? 0 : i === 0 ? left[0]! : left[i - 1]! + (left[i]! - left[i - 1]!) * k;
     return side.at(Math.max(1, m), f.height_m);
   });
-  const said = $derived(alert ? `Red alert. ${alarms.filter((a) => a.level === "danger").map((a) => a.why).join(". ")}` : alarms.map((a) => `${a.says}. ${a.why}`).join(". "));
+  const said = $derived(alert ? `${inks.alertWords}. ${alarms.filter((a) => a.level === "danger").map((a) => a.why).join(". ")}` : alarms.map((a) => `${a.says}. ${a.why}`).join(". "));
   const shown = $derived(alarms.slice(0, 3));
 </script>
 
-<svg class="display" viewBox="0 0 {Math.max(1, w)} {Math.max(1, h)}" style:--ink={SHIP_SCREEN.ink} style:--red={SCREEN_RED} style:--ground={SHIP_SCREEN.ground} style:--line="{Math.max(1.2, 0.28 * u)}px" style:font-size="{fs}px" stroke-width={Math.max(1.2, 0.28 * u)} aria-hidden="true" data-landing-display data-diamonds={diamonds.length} data-site={spot.inside ? "in" : "out"} data-alert={alert ? "red" : undefined} data-alarms={alarms.map((a) => a.id).join(" ") || undefined}>
+<svg class="display" viewBox="0 0 {Math.max(1, w)} {Math.max(1, h)}" class:vector style:--ink={inks.ink} style:--red={inks.alert} style:--aim={inks.target} style:--ground={inks.ground} style:--line="{Math.max(1.2, 0.28 * u)}px" style:font-size="{fs}px" stroke-width={Math.max(1.2, 0.28 * u)} aria-hidden="true" data-landing-display data-diamonds={diamonds.length} data-site={spot.inside ? "in" : "out"} data-alert={alert ? "red" : undefined} data-alarms={alarms.map((a) => a.id).join(" ") || undefined}>
   {#snippet word(x: number, y: number, says: string, cls = "", anchor: "start" | "middle" | "end" = "start", size: number | null = null)}
     <text class={cls} transform={stand(x, y)} text-anchor={anchor} style:font-size={size ? `${size}px` : undefined}>{says}</text>
   {/snippet}
@@ -213,7 +216,7 @@
   {#if spot.inside && spot.p}
     {@const [sx, sy] = spot.p}
     {@const under = sy + spot.r + 1.2 * fs}
-    <g class="red" data-landing-site>
+    <g class="aim" data-landing-site>
       {#if spot.ring && !spot.hidden}<path d={spot.ring} />{/if}
       <path class="thick" d={brackets} stroke-dasharray={spot.hidden ? `${u} ${0.7 * u}` : undefined} />
       <path d={draw([[sx - 0.9 * u, sy], [sx + 0.9 * u, sy]]) + draw([[sx, sy - 0.9 * u], [sx, sy + 0.9 * u]])} />
@@ -222,7 +225,7 @@
   {:else}
     {@const c = [w / 2 + spot.way[0] * 0.3 * h, h / 2 + spot.way[1] * 0.3 * h] as const}
     {@const tip = (along: number, over: number) => [c[0] + (along * spot.way[0] - over * spot.way[1]) * u, c[1] + (along * spot.way[1] + over * spot.way[0]) * u]}
-    <g class="red" data-landing-site="way">
+    <g class="aim" data-landing-site="way">
       <path class="thick" d={draw([tip(-2.2, -2.2), tip(0, 0), tip(-2.2, 2.2)]) + draw([tip(-4.6, -2.2), tip(-2.4, 0), tip(-4.6, 2.2)])} />
       {@render word(c[0], c[1] - 3.4 * u, "SITE", "", "middle")}
     </g>
@@ -257,7 +260,7 @@
       {@render scale(lx, 1, speeds, Math.abs(safeAt) <= 1 ? [safeAt] : [])}
       {@render scale(rx, -1, heights, heightMarks.map((m) => m.at))}
       {#if Math.abs(safeAt) <= 1}
-        <g class="red">
+        <g class="aim">
           <path class="solid" d={draw([[lx, y(safeAt)], [lx - 1.8 * u, y(safeAt) - 1.1 * u], [lx - 1.8 * u, y(safeAt) + 1.1 * u]], true)} />
           {#if Math.abs(y(safeAt) - tape.mid) > 1.6 * fs}<path d={draw([[lx, y(safeAt)], [lx + 3 * u, y(safeAt)]])} />{@render word(lx + 3.6 * u, y(safeAt) + 0.3 * fs, "SAFE TO LAND", "small")}{/if}
         </g>
@@ -303,7 +306,7 @@
       <g data-side-view>
         <path class="thin" d={draw([[side.X, ey], [ex, ey]])} />
         <path d={draw(side.all.map((a) => side.at(a.r, a.z)))} />
-        <g class="red"><path class="thick" d={box(ex - 1.3 * u, ey - 1.3 * u, 2.6 * u, 2.6 * u)} /></g>
+        <g class="aim"><path class="thick" d={box(ex - 1.3 * u, ey - 1.3 * u, 2.6 * u, 2.6 * u)} /></g>
         <path class="solid" d={draw([[sideNow[0], sideNow[1] - 1.4 * u], [sideNow[0] + 1.4 * u, sideNow[1]], [sideNow[0], sideNow[1] + 1.4 * u], [sideNow[0] - 1.4 * u, sideNow[1]]], true)} />
       </g>
     {/if}
@@ -314,7 +317,7 @@
     <g class="red" clip-path="url(#{tube})" data-red-alert opacity={lit ? 1 : 0.45}>
       {#each [0, h - 3.4 * u] as by, k (k)}{#each Array.from({ length: Math.ceil(w / (4 * u)) + 1 }) as _, i (i)}<path class="solid" d={draw([[(i - 1) * 4 * u, by + 3.4 * u], [((i - 1) * 4 + 3.4) * u, by], [((i - 1) * 4 + 5.4) * u, by], [((i - 1) * 4 + 2) * u, by + 3.4 * u]], true)} />{/each}{/each}
       <path class={lit ? "solid" : "box"} d={box(w / 2 - bw / 2, alertY - bh / 2, bw, bh)} />
-      {@render word(w / 2, alertY + 1.9 * au, "RED ALERT", lit ? "alert on" : "alert", "middle", 5.4 * au)}
+      {@render word(w / 2, alertY + 1.9 * au, inks.alertWords.toUpperCase(), lit ? "alert on" : "alert", "middle", 5.4 * au)}
     </g>
   {/if}
   {#each shown as a, i (a.id)}
@@ -338,6 +341,14 @@
   }
   .red {
     --now: var(--red);
+  }
+  .aim {
+    --now: var(--aim);
+  }
+  /* The beam's own glow; the picture under it has its bright points already. */
+  .vector g > path,
+  .vector > path {
+    filter: drop-shadow(0 0 2px var(--now));
   }
   path {
     fill: none;

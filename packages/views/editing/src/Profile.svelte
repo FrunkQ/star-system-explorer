@@ -524,7 +524,7 @@
     font-size: 11px;
   }
   .verdict.warn {
-    color: var(--sse-warn, var(--sse-ink));
+    color: var(--sse-alert);
   }
   .pencil {
     font-style: italic;

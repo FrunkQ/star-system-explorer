@@ -32,7 +32,7 @@
   import { PLAYER_STACK, ScreenRuntime } from "../../views/player-stack/src/index.ts";
   import { themeCss } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES, PLAYER_THEMES, filterLayers } from "../../skins/player/src/index.ts";
-  import { crtGlass, curvedGlass, FilterChain, GlassSlider, Segmented, onPhone, opensFrom } from "../../chart-grammar/src/index.ts";
+  import { crtGlass, curvedGlass, oldScreens, FilterChain, GlassSlider, Segmented, onPhone, opensFrom } from "../../chart-grammar/src/index.ts";
   import { PartyShipCard } from "../../views/manifest/src/index.ts";
   import { deliver, deliverOut } from "../../chart-grammar/src/deliver.ts";
   import { resolveDelivery, type DeliveryPlan } from "../../ui-contract/src/index.ts";
@@ -46,7 +46,7 @@
   import { perf } from "../../ui-contract/src/index.ts";
   import { EmbedBridge, embedAsked, embedMode, framingOrigin } from "../../ui-contract/src/index.ts";
   import { STATE_FIELD, craftStateOf, type Intent, groundGrant, landingShowOf, type LandingGround, type PartyShip, type TableClock } from "../../ui-contract/src/index.ts";
-  import { kitLookOf } from "./atlas/kitlook.ts";
+  import { isOldScreen, kitLookOf, oldScreenLook } from "./atlas/kitlook.ts";
   import { SeatSystem } from "./players/seat-system.svelte.ts";
   import { DEFAULT_JOIN, joinLine, joinWordsOf, seatKeyOf, type JoinWords, type SeatBrand } from "../../ui-contract/src/index.ts";
 
@@ -61,7 +61,7 @@
   let seatKit = $state<string | undefined>(undefined);
   // The kit's look in the palette chosen on the role card (AT15 part 2): the role wears it over the player's own theme.
   let seatPalette = $state<string | undefined>(undefined);
-  const kitLook = $derived(kitLookOf(seatKit, seatPalette));
+  const kitLook = $derived(kitLookOf(seatKit, seatPalette, oldScreens.now));
   const controlSet = $derived(seatKit ? controlSetOf((() => { try { return resolveKit(seatKit); } catch { return undefined; } })()) : undefined);
   async function loadScreen(): Promise<ScreenDoc> {
     // What the GM sent names its own screen (a landing is watched on the Landing screen), else the link's, else the
@@ -300,6 +300,7 @@
       replica.onStatus = (st) => (link = st);
       let first = true;
       replica.onScene = (sc, hash) => {
+        oldScreens.now = replica.oldScreens;
         const seat = replica.seat!;
         audience = audienceOf(seat);
         seatLabel = seat.label;
@@ -367,6 +368,7 @@
       };
       let layoutKey = "";
       replica.onSession = (s) => {
+        oldScreens.now = replica.oldScreens;
         session = s;
         readFrom = null;
         viewsTold = replica.dataViews;
@@ -388,6 +390,7 @@
         return `${asked ?? ""}|${kitWay}|${sentPart(shown) ?? ""}|${asked?.startsWith("mine.") ? JSON.stringify(replica.layouts.find((d) => (d as unknown as ScreenDoc).id === asked) ?? null) : ""}`;
       };
       replica.onUpdate = () => {
+        oldScreens.now = replica.oldScreens;
         viewsTold = replica.dataViews;
         const mine = replica.seats().find((x) => x.id === seatId);
         if (!new URLSearchParams(location.search).get("screen")) seatScreen = mine ? (mine.screens?.[0] ?? null) : seatScreen;
@@ -516,7 +519,10 @@
   }
   const saved = loadPref("player-theme");
   let theme = $state(PLAYER_THEMES.some((t) => t.id === saved) ? saved! : "chart");
-  const themeDoc = $derived(kitLook?.doc ?? PLAYER_THEMES.find((t) => t.id === theme)!);
+  // An old screen the player picked for themselves wears the campaign's setting too (tube.ts).
+  const picked = $derived(PLAYER_THEMES.find((t) => t.id === theme)!);
+  const wornLook = $derived(kitLook ?? (isOldScreen(picked) ? oldScreenLook(picked, oldScreens.now) : null));
+  const themeDoc = $derived(wornLook?.doc ?? picked);
   const vocabId = $derived(themeDoc.vocab && VOCABS[themeDoc.vocab] ? themeDoc.vocab : screenDoc && screenDoc.vocab in VOCABS ? screenDoc.vocab : "plain");
   const vocab = $derived(VOCABS[vocabId]!);
   // Symbols are the player's choice, apart from the theme; the theme says what it can carry.
@@ -564,9 +570,9 @@
   const powerOff = () => (shown && "off" in shown && themeDoc.delivery ? resolveDelivery(themeDoc.delivery, "power_off", { reducedMotion: reducedNow() }) : null);
   $effect(() => {
     const root = document.documentElement;
-    root.setAttribute("style", kitLook ? kitLook.css : themeCss(theme, ALL_THEMES));
+    root.setAttribute("style", wornLook ? wornLook.css : themeCss(theme, ALL_THEMES));
     root.style.colorScheme = themeDoc.mode;
-    root.dataset.theme = kitLook ? kitLook.theme : theme;
+    root.dataset.theme = wornLook ? wornLook.theme : theme;
     savePref("player-theme", theme);
     savePref("effects", effects ? "on" : "off");
   });
@@ -597,7 +603,9 @@
     void sendKey;
     seatView = null;
   });
-  const choice = $derived(seatView ?? (fill?.controls ? (fill.view ?? DEFAULT_VIEW) : null));
+  // On a vector old screen Wireframe is the one Vector look, unless this seat turned it to another.
+  const sent = $derived<ViewChoice | null>(fill?.controls ? (fill.view ?? DEFAULT_VIEW) : null);
+  const choice = $derived(seatView ?? (sent && wornLook && oldScreens.vector && (sent.wire ?? "lines") === "lines" ? { ...sent, wire: "vector" as const } : sent));
   const standBy = $derived(!!shown && "off" in shown);
   const level = $derived(seatLevel(shown));
   const chosen = $derived(scene && selection && selection !== scene.scope ? scene.subjects.find((x) => x.address === selection) : undefined);
@@ -890,7 +898,7 @@
   }
   .ask .err {
     margin: 4px 0 0;
-    color: var(--sse-alert, currentColor);
+    color: var(--sse-alert);
   }
   .banner {
     flex-basis: 100%;

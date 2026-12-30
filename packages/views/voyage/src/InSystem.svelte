@@ -612,6 +612,7 @@
       <g class="place" class:here={p.address === from} class:dest={v && p.address === v.to} class:seen={visited.includes(p.address)}>
         {#if p.fuel.length}<circle class="fuel" cx={px} cy={AXIS_Y} r="8" />{/if}
         <circle class="dot" cx={px} cy={AXIS_Y} r={p.address === from || (v && p.address === v.to) ? 5 : 3} />
+        {#if v && p.address === v.to}<circle class="goal" cx={px} cy={AXIS_Y} r="11" />{/if}
         {#if lanes[i] !== null && lanes[i] !== undefined}<text x={px} y={AXIS_Y + 22 + lanes[i]! * 14} text-anchor="middle" data-label-lane={lanes[i]}>{p.name}</text>{/if}
         <title>{p.name}</title>
         <circle class="hit" role="button" tabindex="-1" aria-label={p.name} data-place={p.address} cx={px} cy={AXIS_Y} r="12" onclick={() => pick(p.address)} onkeydown={(e) => e.key === "Enter" && pick(p.address)} />
@@ -748,7 +749,7 @@
     margin: 4px 0;
   }
   .power.nowhere {
-    color: var(--sse-alert, var(--sse-accent));
+    color: var(--sse-alert);
   }
   .scale-note {
     font-size: 11px;
@@ -977,7 +978,7 @@
   }
   .risk[data-risk="high"],
   .risk[data-risk="deadly"] {
-    color: var(--sse-alert, var(--sse-accent));
+    color: var(--sse-alert);
   }
   .stops {
     display: flex;
@@ -1007,9 +1008,16 @@
   .place.seen .dot {
     fill: var(--sse-ink);
   }
-  .place.here .dot,
-  .place.dest .dot {
+  .place.here .dot {
     fill: var(--sse-accent);
+  }
+  .place.dest .dot {
+    fill: var(--sse-target);
+  }
+  .place .goal {
+    fill: none;
+    stroke: var(--sse-target);
+    stroke-width: 1.5;
   }
   .place .fuel {
     fill: none;

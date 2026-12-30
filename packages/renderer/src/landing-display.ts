@@ -4,7 +4,7 @@
 // word or a flash. Everything here is worked out from the kernel's descent (telemetry, the craft, the outcome). Pure:
 // positions in the site's frame in metres, seconds of the flight; nothing here draws.
 import type { DescentPlan, DescentSample, RideSample } from "../../ui-contract/src/index.ts";
-import { landingReadings } from "../../ui-contract/src/index.ts";
+import { GREEN_TUBE, landingReadings } from "../../ui-contract/src/index.ts";
 import { rideAt, telemetryAt, upAt, type FilmView, type FlownPoint } from "./landing-film.ts";
 
 type V3 = [number, number, number];
@@ -19,7 +19,7 @@ const norm = (a: V3): V3 => {
 };
 
 /** The red of a two-colour tube: bright enough to read on near black, and lighter than a pure red for eyes that see little red. */
-export const SCREEN_RED = "#FF5B45";
+export const SCREEN_RED: string = GREEN_TUBE.second;
 /** The ground's lines in a red alert: the same red held back, so that what is written over it stands out. */
 export const ALERT_GROUND = "#C22F20";
 

@@ -47,11 +47,11 @@
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
   import FilmHud from "./FilmHud.svelte";
-  import { ALERT_GROUND, displayView, landingAlarms, landingCraft, landingFigures, pathLeft, redAlert } from "../../../renderer/src/index.ts";
+  import { displayView, landingAlarms, landingCraft, landingFigures, pathLeft, redAlert } from "../../../renderer/src/index.ts";
   import LandingDisplay from "./LandingDisplay.svelte";
   import BuiltNames from "./BuiltNames.svelte";
   import { filterLayers } from "../../../skins/player/src/filters.ts";
-  import { crtGlass, curvedGlass, DAY_S, FilterChain, GlassSlider, InfoPanel, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
+  import { crtGlass, curvedGlass, DAY_S, FilterChain, GlassSlider, InfoPanel, oldScreens, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
   import { hearHere } from "../../../sound/src/here.ts";
   import ListenPanel from "../../../sound/src/ListenPanel.svelte";
   import { landerHull } from "../../../sound/src/lander-hull.ts";
@@ -3696,7 +3696,7 @@
     if (p) drawLines(g, f.dpr, p.eye, p.fwd);
   }
   /** The green screen's colours, and its look: the filled Wireframe chosen, else Flat lit (never Lines or Vector: a vector screen has no scan lines). */
-  const screenWire = $derived<"flat" | "flat-lit">(shown.wire === "flat" ? "flat" : "flat-lit");
+  const screenWire = $derived<"flat" | "flat-lit">(oldScreens.vector || shown.wire === "flat" ? "flat" : "flat-lit");
   /** How much longer the picture is exposed under the deck, coming in as the eye goes down through it. */
   function deckExposed(eye_z: number, top_over_clear: number, glow_over_clear = 0): number {
     const d = skyHere?.deck;
@@ -3959,9 +3959,9 @@
       ...(lookNow === "true" && siteShell ? { shell: siteShell } : {}),
       ...(lookNow === "true" ? { starSky: starLight, ...(nearAlbedo !== null ? { groundAlbedo: nearAlbedo } : {}) } : {}),
       ...(lookNow === "true" && auroraPlan?.layers.length && world.air && world.host_lsun && world.orbit_m ? { aurora: skyAurora(auroraPlan, world.host_lsun, world.orbit_m) } : {}),
-      ...(screen ? { tube: { glass: screenGlass, rim: SHIP_SCREEN.rim } } : {}),
-      ground: screen ? SHIP_SCREEN.ground : tok("--sse-ground"),
-      ink: screen ? (display?.alert ? ALERT_GROUND : SHIP_SCREEN.ink) : tok("--sse-ink"),
+      ...(screen ? { tube: { glass: screenGlass, rim: SHIP_SCREEN.rim, vector: oldScreens.vector } } : {}),
+      ground: screen ? oldScreens.inks.ground : tok("--sse-ground"),
+      ink: screen ? (display?.alert ? oldScreens.inks.alertPicture : oldScreens.inks.ink) : tok("--sse-ink"),
       contour_m: contourFor(eyeL[2] - siteZ),
       ...(skyHere ? { weather: { here: skyHere, time_s: flashTime, gravity_m_s2: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, ...(inAir && shotOn.camera !== "ground" ? { eye_m_s: over ? over.turn(inAir.velocity) : inAir.velocity } : {}), ...(phase === "down" ? { ground_z: groundZ } : {}), ...(lightningHere ? { lightning: { ask: lightningHere, site_z: siteZ, lux_per_unit: luxUnit, colour: linear(thermalColour(CHANNEL_K)), calm, time_s: flashTime } } : {}) } } : {}),
       ...(lookNow === "true" ? { fire: fireNow(flashTime), dust: dustHere(now) } : {}),
@@ -4063,16 +4063,20 @@
   const FILM_CHOICES: { id: FilmChoice; label: string; says: string }[] = [
     { id: "film", label: "Film", says: "Cuts between the views by itself as the flight goes" },
     ...FILM_CAMERAS.map((id) => ({ id, ...FILM_CAMERA_WORDS[id] })),
-    { id: "screen", label: "Ship's screen", says: "The view ahead as the ship's own green screen draws it" },
+    { id: "screen", label: "Ship's screen", says: "The view ahead as the ship's own old screen draws it" },
   ];
   /** The Play speed's slider: stopped at the left, then real time, then on up to the film's own pace. */
   const REAL_AT = 0.12;
   let paceAt = $state(1);
   $effect(() => void (pacePick = paceAt < REAL_AT / 2 ? 0 : Math.max(1e-6, (paceAt - REAL_AT) / (1 - REAL_AT))));
   const paceSays = $derived(pace <= 0 ? "stopped" : playRateNow < 1.5 ? "real time" : `${sayNumber(playRateNow, 2)} times real time`);
-  /** The green screen's faults: the theme filters' own (skins/player filters.ts). */
-  // Its lines keep to the picture: on a tall one three pixels each would be too fine to see.
-  const screenFeed = $derived(filterLayers([{ kind: "scanlines", strength: 0.7, spacing: Math.max(3, Math.round(h / 360)) }, { kind: "grain", strength: 0.5 }, { kind: "vignette", strength: 0.8 }, { kind: "flicker", strength: 0.8 }], { reducedMotion: reducedMotion() }));
+  /** The ship's screen's faults, by the campaign's CRT level (ui-contract tube.ts): its usual ones at the middle, none at the clean end. */
+  // Its lines keep to the picture: on a tall one three pixels each would be too fine to see. A vector screen has no raster.
+  const screenFeed = $derived.by(() => {
+    const s = (usual: number) => Math.min(1, usual * 2 * oldScreens.now.level);
+    const raster = oldScreens.vector ? [] : ([{ kind: "scanlines", strength: s(0.7), spacing: Math.max(3, Math.round(h / 360)) }, { kind: "grain", strength: s(0.5) }, { kind: "flicker", strength: s(0.8) }] as const);
+    return filterLayers([...raster, { kind: "vignette", strength: s(oldScreens.vector ? 0.4 : 0.8) }], { reducedMotion: reducedMotion() });
+  });
   /** The ship's own screen is a CRT: its glass is curved (Alex, 27 Dec 2026), unless the players' whole screen is one already, or more contrast is asked for. */
   const onScreen = $derived(phase === "flying" && shotOn.screen);
   const moreContrast = typeof matchMedia === "function" && matchMedia("(prefers-contrast: more)").matches;
@@ -4461,14 +4465,14 @@
       {#if display && landerCraft && filmLens?.screen && world}
         {@const at = filmLens.screen}
         <!-- Drawn bent, not bent by the page: its lines are as smooth as the picture's. With no graphics card the page bends all of it. -->
-        <LandingDisplay craft={landerCraft} {ride} t_s={flyT} lens={filmLens} {w} {h} radius_m={world.radius_m} site={{ at: at.site, ring_m: deckHere?.deck.radius_m ?? landerSize, label: deckHere?.deck.name ?? "Landing site" }} {track} left={trackLeft} place={(t) => craftAt(t, at.rest).at} reach_m={Math.max(2, 0.7 * landerSize)} cloud={cloudOver} names={{ craft: flownPick?.name ?? plan?.lander.name ?? "", phase: tel?.phase ?? "" }} f={display.f} alarms={display.alarms} alert={display.alert} seconds={at.at_s} glass={using === "canvas" ? 0 : screenGlass} still={calm} path={el("trajectory")} horizon={el("horizon")} figures={el("landing")} />
+        <LandingDisplay craft={landerCraft} {ride} t_s={flyT} lens={filmLens} {w} {h} radius_m={world.radius_m} site={{ at: at.site, ring_m: deckHere?.deck.radius_m ?? landerSize, label: deckHere?.deck.name ?? "Landing site" }} {track} left={trackLeft} place={(t) => craftAt(t, at.rest).at} reach_m={Math.max(2, 0.7 * landerSize)} cloud={cloudOver} names={{ craft: flownPick?.name ?? plan?.lander.name ?? "", phase: tel?.phase ?? "" }} f={display.f} alarms={display.alarms} alert={display.alert} seconds={at.at_s} inks={oldScreens.inks} vector={oldScreens.vector} glass={using === "canvas" ? 0 : screenGlass} still={calm} path={el("trajectory")} horizon={el("horizon")} figures={el("landing")} />
       {/if}
       <!-- The graphics card bends its own picture (gpu-tube.ts); this bends what the page lays over it to match. -->
       <div class="tube over" class:crt={screenGlass > 0 && using !== "canvas"} use:curvedGlass={{ strength: using === "canvas" ? 0 : screenGlass }}>
       {#if phase === "flying" && shotOn.screen}<div class="feed" data-film-screen={screenWire}><FilterChain layers={screenFeed} within /></div>{/if}
       {#if fallingHere && (look !== "true" || (phase === "flying" && shotOn.screen))}
         {#if look === "wireframe" || (phase === "flying" && shotOn.screen)}
-          <span class="falling said" class:in-frame={phase === "flying" && shotOn.screen} class:on-dark={shown.wire === "vector"} role="status" style:color={phase === "flying" && shotOn.screen ? SHIP_SCREEN.ink : undefined} data-falling="text">[{fallingHere.name.toUpperCase()}]</span>
+          <span class="falling said" class:in-frame={phase === "flying" && shotOn.screen} class:on-dark={shown.wire === "vector"} role="status" style:color={phase === "flying" && shotOn.screen ? oldScreens.inks.ink : undefined} data-falling="text">[{fallingHere.name.toUpperCase()}]</span>
         {:else}
           <span class="falling" role="img" aria-label={fallingHere.name} title={fallingHere.name} data-falling="icon"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19.5a5.5 5.5 0 0 1 .6-11A7.5 7.5 0 0 1 24 10.6a4.5 4.5 0 0 1-.6 8.9z" />{#if fallingHere.flakes}<path d="M10 23v4M8.3 24l3.4 2M11.7 24l-3.4 2M16.5 25v4M14.8 26l3.4 2M18.2 26l-3.4 2M23 23v4M21.3 24l3.4 2M24.7 24l-3.4 2" />{:else}<path d="M11 23l-1.6 4M17 23l-2.4 6M23 23l-1.6 4" />{/if}</svg></span>
         {/if}
@@ -4774,7 +4778,7 @@
     width: 16px;
     height: 16px;
     margin: -8px 0 0 -8px;
-    border: 2px solid var(--sse-accent);
+    border: 2px solid var(--sse-target);
     border-radius: 50%;
     pointer-events: none;
   }
@@ -4828,10 +4832,10 @@
   }
   .hazards .danger .lv,
   .says.danger strong {
-    color: var(--sse-danger, var(--sse-accent));
+    color: var(--sse-alert);
   }
   .hazards .caution .lv {
-    color: var(--sse-caution, var(--sse-accent));
+    color: var(--sse-alert);
   }
   .land {
     margin-top: 6px;

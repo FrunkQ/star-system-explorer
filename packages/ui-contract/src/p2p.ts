@@ -16,6 +16,7 @@ import { checkIntent, type Intent } from "./intent.ts";
 import { audienceOf, type Seat, type Shown } from "./seat.ts";
 import type { PlayerScene } from "./player-scene.ts";
 import type { Json } from "./json.ts";
+import { readOldScreens, type OldScreens } from "./tube.ts";
 import { publicExport } from "./campaign.ts";
 import { EVERYONE, audienceList, sees } from "./access.ts";
 import { gunzipText, gzipText } from "./zip.ts";
@@ -90,6 +91,8 @@ export interface Manifest {
   screens?: Record<string, Shown>;
   /** The layouts the GM made (PB13): screen documents a seat or a send may name by id; absent: only the shipped ones. */
   layouts?: Json[];
+  /** How the campaign's old screens look (tube.ts); absent: the usual green and red. */
+  old_screens?: OldScreens;
 }
 
 export type Wire =
@@ -99,7 +102,7 @@ export type Wire =
   | { t: "manifest"; to: string; manifest: Manifest }
   | { t: "event"; run: string; to?: string; entry: LogEntry }
   /** Session state for screens: the clock, the data views granted, and (V10) the seats when the GM changes them. */
-  | { t: "state"; run: string; to?: string; clock_yr: number; clock_words?: string; clock?: import("./clock.ts").TableClock; data_views: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; screens?: Record<string, Shown>; layouts?: Json[] }
+  | { t: "state"; run: string; to?: string; clock_yr: number; clock_words?: string; clock?: import("./clock.ts").TableClock; data_views: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; screens?: Record<string, Shown>; layouts?: Json[]; old_screens?: OldScreens }
   | { t: "beat"; run: string; seq: number; state_hash: string }
   | { t: "snapshot"; from: string; to?: string }
   | { t: "bye"; run: string }
@@ -109,7 +112,7 @@ export type Wire =
   /** V10 sealed seat: what joining gives, with no seed, packs or log. */
   | { t: "sealed"; to: string; sealed: SealedManifest }
   /** V10 sealed seat: a finished, filtered scene built on the GM's machine. */
-  | { t: "scene"; run: string; seq: number; scene: PlayerScene; scene_hash: string; clock_yr: number; held?: string }
+  | { t: "scene"; run: string; seq: number; scene: PlayerScene; scene_hash: string; clock_yr: number; held?: string; old_screens?: OldScreens }
   /** A screen's word on a travelogue it was sent (TL5): getting its levels ready, ready, or could not; `key` names the send (`travelKey`). To the GM's machine only. */
   | { t: "ready"; from: string; to?: string; screen: string; key: string; state: "getting" | "ready" | "failed" }
   /** The room would not pass a message this screen sent (worker/index.js says why): never dropped in silence. */
@@ -225,6 +228,8 @@ export interface SealedManifest {
   clock_yr: number;
   /** Held (Switchboard): the card's words ("" for blank); the scene is then empty, so nothing of a place is on the device. */
   held?: string;
+  /** How the campaign's old screens look (tube.ts). */
+  old_screens?: OldScreens;
 }
 
 /** A player's request as the GM sees it. */
@@ -458,11 +463,12 @@ export class GmHost {
   /** Requests being judged in the kernel just now (from, id), so a repeat is not judged twice. */
   readonly #judging = new Set<string>();
   #hub: Hub | null = null;
-  #base: Omit<Manifest, "log" | "state_hash" | "clock_yr" | "clock_words" | "clock" | "data_views" | "seats" | "shown" | "party" | "screens" | "layouts">;
+  #base: Omit<Manifest, "log" | "state_hash" | "clock_yr" | "clock_words" | "clock" | "data_views" | "seats" | "shown" | "party" | "screens" | "layouts" | "old_screens">;
   /** How many times the GM reopened a kept campaign since this host began (each starts a new run). */
   #reopenings = 0;
   #screens: Record<string, Shown> = {};
   #layouts: Json[] = [];
+  #oldScreens: OldScreens | undefined;
   #shown: Shown | undefined;
   #party: Json | undefined;
   readonly #log: LogEntry[] = [];
@@ -647,13 +653,19 @@ export class GmHost {
   manifest(peer?: string): Manifest {
     const you = peer === undefined ? undefined : (this.#players.get(peer) ?? "table");
     const log = you === undefined ? structuredClone(this.#log) : this.#log.map((e) => this.#entryFor(e, you));
-    return { ...structuredClone(this.#base), log, state_hash: this.#hash(), clock_yr: this.#clock, ...(this.#clockWords ? { clock_words: this.#clockWords } : {}), ...(this.#clockTold ? { clock: { ...this.#clockTold } } : {}), data_views: [...this.#views], seats: this.#seatsFor(you), ...(you !== undefined ? { you } : {}), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(this.#party !== undefined ? { party: structuredClone(this.#party) } : {}), ...(Object.keys(this.#screens).length ? { screens: structuredClone(this.#screens) } : {}), ...(this.#layouts.length ? { layouts: structuredClone(this.#layouts) } : {}) };
+    return { ...structuredClone(this.#base), log, state_hash: this.#hash(), clock_yr: this.#clock, ...(this.#clockWords ? { clock_words: this.#clockWords } : {}), ...(this.#clockTold ? { clock: { ...this.#clockTold } } : {}), data_views: [...this.#views], seats: this.#seatsFor(you), ...(you !== undefined ? { you } : {}), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(this.#party !== undefined ? { party: structuredClone(this.#party) } : {}), ...(Object.keys(this.#screens).length ? { screens: structuredClone(this.#screens) } : {}), ...(this.#layouts.length ? { layouts: structuredClone(this.#layouts) } : {}), ...(this.#oldScreens ? { old_screens: { ...this.#oldScreens } } : {}) };
+  }
+
+  /** How the campaign's old screens look, as last set. */
+  get oldScreens(): OldScreens {
+    return readOldScreens(this.#oldScreens);
   }
 
   /** The session clock, the data views players' screens may use, (V10) the seats and what the table is shown. */
-  setState(s: { clock_yr?: number; clock_words?: string; clock?: import("./clock.ts").TableClock; data_views?: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; screens?: Record<string, Shown>; layouts?: Json[] }) {
+  setState(s: { clock_yr?: number; clock_words?: string; clock?: import("./clock.ts").TableClock; data_views?: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; screens?: Record<string, Shown>; layouts?: Json[]; old_screens?: OldScreens }) {
     if (s.screens) this.#screens = structuredClone(s.screens);
     if (s.layouts) this.#layouts = structuredClone(s.layouts);
+    if (s.old_screens) this.#oldScreens = { ...s.old_screens };
     if (s.clock_yr !== undefined) this.#clock = s.clock_yr;
     if (s.clock_words !== undefined) this.#clockWords = s.clock_words;
     if (s.clock) this.#clockTold = { ...s.clock };
@@ -661,7 +673,7 @@ export class GmHost {
     if (s.seats) this.#seats.splice(0, this.#seats.length, ...structuredClone(s.seats));
     if (s.shown) this.#shown = structuredClone(s.shown);
     if (s.party !== undefined) this.#party = s.party === null ? undefined : structuredClone(s.party);
-    const state = (seats?: Seat[], to?: string): Wire => ({ t: "state", run: this.#base.run, ...(to ? { to } : {}), clock_yr: this.#clock, ...(this.#clockWords ? { clock_words: this.#clockWords } : {}), ...(this.#clockTold ? { clock: { ...this.#clockTold } } : {}), data_views: [...this.#views], ...(seats ? { seats } : {}), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(s.party !== undefined ? { party: s.party === null ? null : structuredClone(s.party) } : {}), ...(s.screens ? { screens: structuredClone(this.#screens) } : {}), ...(s.layouts ? { layouts: structuredClone(this.#layouts) } : {}) });
+    const state = (seats?: Seat[], to?: string): Wire => ({ t: "state", run: this.#base.run, ...(to ? { to } : {}), clock_yr: this.#clock, ...(this.#clockWords ? { clock_words: this.#clockWords } : {}), ...(this.#clockTold ? { clock: { ...this.#clockTold } } : {}), data_views: [...this.#views], ...(seats ? { seats } : {}), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(s.party !== undefined ? { party: s.party === null ? null : structuredClone(s.party) } : {}), ...(s.screens ? { screens: structuredClone(this.#screens) } : {}), ...(s.layouts ? { layouts: structuredClone(this.#layouts) } : {}), ...(s.old_screens ? { old_screens: { ...s.old_screens } } : {}) });
     // New seats go to each screen as its own seat only; anything else goes to the room at once.
     if (!s.seats) return this.#hub?.send(state());
     for (const [peer, seat] of this.#players) this.#hub?.send(state(this.#seatsFor(seat), peer));
@@ -781,6 +793,7 @@ export class PlayerReplica {
   #party: Json | undefined;
   #screens: Record<string, Shown> = {};
   #layouts: Json[] = [];
+  #oldScreens: OldScreens | undefined;
   #nextId = 1;
   onStatus: (s: ReplicaStatus) => void = () => {};
   /** The player's own requests changed (sent, approved, declined). */
@@ -868,6 +881,10 @@ export class PlayerReplica {
    * What one screen shows (Switchboard, PB1): its own line if the GM gave it one, else its seat's, else the table's.
    * On a held line this is `{off: true, card}` and nothing of the place.
    */
+  /** How the campaign's old screens look. */
+  get oldScreens(): OldScreens {
+    return readOldScreens(this.#oldScreens);
+  }
   /** The layouts the GM made (PB13), as screen documents; a seat or a send names one by id. */
   get layouts(): readonly Json[] {
     return this.#layouts;
@@ -967,6 +984,7 @@ export class PlayerReplica {
       if (m.party !== undefined) this.#party = m.party === null ? undefined : structuredClone(m.party);
       if (m.screens) this.#screens = structuredClone(m.screens);
       if (m.layouts) this.#layouts = structuredClone(m.layouts);
+      if (m.old_screens) this.#oldScreens = { ...m.old_screens };
       this.#live();
       this.onUpdate();
     } else if (m.t === "beat") {
@@ -1015,6 +1033,7 @@ export class PlayerReplica {
     this.#party = man.party === undefined ? undefined : structuredClone(man.party);
     this.#screens = man.screens ? structuredClone(man.screens) : {};
     this.#layouts = man.layouts ? structuredClone(man.layouts) : [];
+    this.#oldScreens = man.old_screens;
     this.#lastHeard = this.#now();
     this.onSession(s);
     this.#live();
@@ -1080,17 +1099,18 @@ export class SealedHost {
   async #welcome(to: string) {
     this.#last ??= await this.#build();
     const sealed: SealedManifest = { protocol: P2P_PROTOCOL, run: this.#host.run, app: this.#app, seat: structuredClone(this.#seat), data_views: [...this.#views], seq: this.#seq, scene: this.#last.scene, scene_hash: this.#last.hash, clock_yr: this.#clock, ...(this.#held !== null ? { held: this.#held } : {}) };
+    sealed.old_screens = this.#host.oldScreens;
     this.#hub.send({ t: "sealed", to, sealed });
   }
 
-  /** Rebuild the seat's scene and send it if it changed (called after every applied intent, and by the host when the clock moves). */
-  refresh(): Promise<void> {
+  /** Rebuild the seat's scene and send it if it changed, or if the campaign's old screens did (`restyled`) (called after every applied intent, and by the host when the clock moves). */
+  refresh(restyled = false): Promise<void> {
     this.#serial(async () => {
       const next = await this.#build();
-      if (this.#last && next.hash === this.#last.hash) return;
+      if (this.#last && next.hash === this.#last.hash && !restyled) return;
       this.#last = next;
       this.#seq += 1;
-      this.#hub.send({ t: "scene", run: this.#host.run, seq: this.#seq, scene: next.scene, scene_hash: next.hash, clock_yr: this.#clock, ...(this.#held !== null ? { held: this.#held } : {}) });
+      this.#hub.send({ t: "scene", run: this.#host.run, seq: this.#seq, scene: next.scene, scene_hash: next.hash, clock_yr: this.#clock, ...(this.#held !== null ? { held: this.#held } : {}), old_screens: this.#host.oldScreens });
     });
     return this.#queue;
   }
@@ -1148,6 +1168,7 @@ export class SealedReplica {
   #seat: Seat | null = null;
   #scene: PlayerScene | null = null;
   #held: string | null = null;
+  #oldScreens: OldScreens | undefined;
   #views: string[] = [];
   #status: ReplicaStatus = { state: "joining" };
   readonly #own: OwnRequest[] = [];
@@ -1178,6 +1199,10 @@ export class SealedReplica {
   /** Held by the GM (Switchboard): the card's words ("" for blank), or null. */
   get held(): string | null {
     return this.#held;
+  }
+  /** How the campaign's old screens look. */
+  get oldScreens(): OldScreens {
+    return readOldScreens(this.#oldScreens);
   }
   get dataViews(): readonly string[] {
     return this.#views;
@@ -1242,12 +1267,14 @@ export class SealedReplica {
       this.#seat = structuredClone(man.seat);
       this.#views = [...man.data_views];
       this.#held = man.held ?? null;
+      this.#oldScreens = man.old_screens;
       return this.#show(man.scene, man.scene_hash, man.seq, man.clock_yr);
     }
     if (!("run" in m) || m.run !== this.#run) return;
     if (m.t === "scene") {
       if (m.seq <= this.#seq) return;
       this.#held = m.held ?? null;
+      if (m.old_screens) this.#oldScreens = m.old_screens;
       return this.#show(m.scene, m.scene_hash, m.seq, m.clock_yr);
     }
     if (m.t === "answer") {

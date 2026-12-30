@@ -12,12 +12,12 @@
 // holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
 // sharpens at rest; this is the ground's scene on it.
 import { corner, faceDepth, onFace } from "./corner.ts";
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, Vector2 } from "three";
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, type Sprite, Vector2 } from "three";
 import { startFinish, type Finish } from "./finish.ts";
 import { dotAngle, dotPx, dotSprite, setDots } from "./screen-dots.ts";
 import { CubeRenderTarget, LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
-import { coarserGrid, flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
+import { coarserGrid, vectorSpot, vectorSpotColour, flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
 import { wireStride } from "../../ui-contract/src/index.ts";
 import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
 import type { AuroraSky } from "./aurora.ts";
@@ -891,6 +891,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uWireGround = uniform(new Vector3(1, 1, 1));
   const uWireFill = uniform(new Vector3(0.6, 0.6, 0.6));
   const uPixel = uniform(1e-3); // one pixel's angle, radians
+  const uSpotInk = uniform(new Vector3(1, 1, 1)); // Vector's bright points
+  const uSpotEye = uniform(new Vector3()); // the eye, where the grids' own points are measured from
   const wireShows = (p: Node<"vec3">, n: Node<"vec3">, cell_m: Node<"float">) => {
     const far = max(length(p), float(1e-3));
     const across = cell_m.div(far.mul(uPixel));
@@ -1072,7 +1074,39 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   /** Grids with fewer cells for Wireframe, made when first drawn so: how many cells go into one, its rows and its faces. */
   const coarse = new Map<string, { s: number; rows: LineSegments; faces: Mesh }>();
   let order: SurfaceMesh[] = [];
+  /** Vector's bright points: one where each grid's rows cross, made when first drawn so, for the rows it was made from. */
+  const spots = new Map<string, Sprite>();
+  const spotMat = new PointsNodeMaterial({ map: vectorSpot(), sizeAttenuation: false, transparent: true, blending: AdditiveBlending, depthWrite: false });
+  {
+    const at = attribute("spotAt", "vec3") as Node<"vec3">;
+    const up = attribute("spotUp", "vec3") as Node<"vec3">;
+    const how = attribute("spotHow", "vec3") as Node<"vec3">; // its cell's size, its share of the tide, unused
+    const stands = at.add(vec3(0, 0, how.y.mul(uTide)));
+    const seen = stands.sub(uSpotEye);
+    // Nearer along the same look, as the lines are, so the slope it stands on does not cut the spot in half.
+    const far = max(length(seen), float(1e-3));
+    const pull = min(uPixel.mul(8).div(max(abs(dot(seen, up)).div(far), float(1e-3))), float(0.05));
+    spotMat.positionNode = stands.sub(seen.mul(pull));
+    spotMat.colorNode = vec4(vec3(uSpotInk), varying(wireShows(seen, up, how.x)));
+  }
+  const spotsOf = (key: string, rows: LineSegments): Sprite => {
+    const had = spots.get(key);
+    if (had?.userData.rows === rows.geometry) return had;
+    if (had) (site.remove(had), had.geometry.dispose());
+    const g = rows.geometry;
+    const used = [...new Set(g.getIndex()!.array)];
+    const list = (of: (i: number) => readonly [number, number, number]) => Float32Array.from(used.flatMap(of));
+    const [p, n, wet, cell] = ["position", "normal", "wet", "cell"].map((k) => g.getAttribute(k)) as [BufferAttribute, BufferAttribute, BufferAttribute, BufferAttribute];
+    const made = dotSprite({ spotAt: list((i) => [p.getX(i), p.getY(i), p.getZ(i)]), spotUp: list((i) => [n.getX(i), n.getY(i), n.getZ(i)]), spotHow: list((i) => [cell.getX(i), wet.getX(i), 0]) }, spotMat);
+    made.userData.rows = g;
+    made.renderOrder = rows.renderOrder + 1;
+    spots.set(key, made);
+    site.add(made);
+    return made;
+  };
   const drop = (key: string) => {
+    const dots = spots.get(key);
+    if (dots) (site.remove(dots), dots.geometry.dispose(), spots.delete(key));
     for (const m of [meshes.get(key), edges.get(key), coarse.get(key)?.rows, coarse.get(key)?.faces]) if (m) (site.remove(m), m.geometry.dispose());
     meshes.delete(key);
     edges.delete(key);
@@ -1514,9 +1548,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       );
       // Drawn smaller than the view (the tier's render scale), each pixel spans more sky: a star's light spreads over it.
       // The ship's own screen has its tube's lines, however fine the page.
-      uPixel.value = (pxAngle / rs) * (!isTrue && f.tube ? Math.max(1, f.height / TUBE_LINES) : 1);
+      uPixel.value = (pxAngle / rs) * (!isTrue && f.tube && !f.tube.vector ? Math.max(1, f.height / TUBE_LINES) : 1);
       // Drawn at more pixels a point of the page, a star stays that point across and as bright.
       starMat.size = dotPx(f.ratio ?? 1, rs);
+      spotMat.size = 5 * starMat.size;
+      const dotInk = new Color(vectorSpotColour(f.ink));
+      uSpotInk.value.set(dotInk.r, dotInk.g, dotInk.b);
+      uSpotEye.value.set(asked.eye[0], asked.eye[1], asked.eye[2]);
       uStarScale.value = 1 / dotAngle(pxAngle, f.ratio ?? 1, rs) ** 2;
       stars.position.set(0, 0, 0);
       renderer.setClearColor(isTrue ? 0x000000 : bg, 1);
@@ -1528,9 +1566,14 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         m.material = isTrue ? ms.true : wl === "flat" ? ms.fill : wl === "flat-lit" ? ms.fillLit : wl ? ms.wire : ms.chart;
         m.visible = (!s.looks || s.looks.includes(f.look)) && (wl === null || wl === "flat" || wl === "flat-lit");
         const e = edges.get(s.key);
+        if (!e || f.look !== "wireframe") {
+          const dots = spots.get(s.key);
+          if (dots) dots.visible = false;
+        }
         if (e) {
           e.position.copy(m.position);
-          e.material = wl === "vector" ? ms.lineAdd : ms.line;
+          const beam = wl === "vector" || (wl !== null && !!f.tube?.vector);
+          e.material = beam ? ms.lineAdd : ms.line;
           e.visible = wl !== null && (!s.looks || s.looks.includes(f.look));
           const step = e.visible && s.grid ? wireStride(s.grid - 1, f.wire_detail) : 1;
           const few = step > 1 ? coarserOf(s, step) : coarse.get(s.key);
@@ -1541,6 +1584,14 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
               to.visible = step > 1 && from.visible;
               if (step > 1) from.visible = false;
             }
+          }
+          const rows = step > 1 ? few!.rows : e;
+          const had = spots.get(s.key);
+          if (had) had.visible = false;
+          if (beam && rows.visible) {
+            const dots = spotsOf(s.key, rows);
+            dots.position.copy(e.position);
+            dots.visible = true;
           }
         }
       }
@@ -1609,6 +1660,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       fire?.dispose();
       dust?.dispose();
       starMat.dispose();
+      spotMat.dispose();
       for (const m of allMats()) m.dispose();
     },
   };
