@@ -14,7 +14,7 @@
 import { corner, faceDepth, onFace } from "./corner.ts";
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, Vector2 } from "three";
 import { startFinish, type Finish } from "./finish.ts";
-import { dotAngle, dotPx, dotSprite, setDots } from "./screen-dots.ts";
+import { dotAngle, dotPx, dotSprite, roundDots, setDots } from "./screen-dots.ts";
 import { CubeRenderTarget, LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
 import { coarserGrid, flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
@@ -684,10 +684,11 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const starMat = new PointsNodeMaterial({ size: 1, transparent: true, blending: AdditiveBlending, depthWrite: false, sizeAttenuation: false });
   const starAt = attribute("dotAt", "vec3");
   starMat.positionNode = starAt;
+  const starDot = roundDots(starMat);
   starMat.colorNode = Fn(() => {
     const d = normalize(varying(modelWorldMatrix.mul(vec4(starAt, 0)).xyz));
     const T = transAt(uEyeZ, max(d.z, float(0.02)));
-    const c = attribute("light", "vec3").mul(T).mul(uStarScale).mul(uExp).mul(weather.clearAlong(d)).mul(pastStar(d)).mul(overLand(d));
+    const c = attribute("light", "vec3").mul(T).mul(uStarScale).mul(uExp).mul(weather.clearAlong(d)).mul(pastStar(d)).mul(overLand(d)).mul(starDot.fall);
     return vec4(c, 1);
   })();
   const stars = dotSprite({ dotAt: new Float32Array(3), light: new Float32Array(3) }, starMat);
@@ -1522,7 +1523,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // The ship's own screen has its tube's lines, however fine the page.
       uPixel.value = (pxAngle / rs) * (!isTrue && f.tube ? Math.max(1, f.height / TUBE_LINES) : 1);
       // Drawn at more pixels a point of the page, a star stays that point across and as bright.
-      starMat.size = dotPx(f.ratio ?? 1, rs);
+      starDot.size(dotPx(f.ratio ?? 1, rs));
       uStarScale.value = 1 / dotAngle(pxAngle, f.ratio ?? 1, rs) ** 2;
       stars.position.set(0, 0, 0);
       renderer.setClearColor(isTrue ? 0x000000 : bg, 1);

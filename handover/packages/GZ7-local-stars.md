@@ -188,6 +188,10 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
 - A film is therefore taken from a small page at many pixels a point (960x540 at 4 is a 3840x2160 picture). The stage drew at
   most 2 pixels a point; while the picture's time is held it now draws up to 4 (`FILM_RATIO`), never past the same largest
   picture. Outside a film nothing changes.
+- Filmed so on an RTX 4070 (3840x2160, all 33 pictures): over 800 stars a picture at 15 to 19 s, each a hard square of 4x4
+  pixels, and still few from 24 s. A star of more than two drawn pixels is now a soft round spot of the same light
+  (`roundDots`), and the long exposure behind a system's worlds fills 600 stars and not 150 (`LONG_STARS`), in the zoom's end
+  and in System True alike. That second change is seen outside films too.
 
 ## The galaxy's north (core lane)
 

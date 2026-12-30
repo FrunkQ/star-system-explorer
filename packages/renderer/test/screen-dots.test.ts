@@ -1,7 +1,7 @@
 // Dots and lines keep their size in points of the page whatever the picture is drawn at (screen-dots.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dotAngle, dotPx, ribbon } from "../src/screen-dots.ts";
+import { dotAngle, dotPx, ribbon, roundDots } from "../src/screen-dots.ts";
 
 const wide = (g: ReturnType<typeof ribbon>, i: number) => {
   const p = g.getAttribute("position").array;
@@ -42,4 +42,13 @@ test("a line that passes close to the eye stays thin there", () => {
 test("one point, or none, draws nothing and breaks nothing", () => {
   assert.equal(ribbon([], 1).getIndex()!.count, 0);
   assert.equal(ribbon([[0, 0, -1]], 1).getIndex()!.count, 0);
+});
+
+test("a star past two pixels is drawn round in a wider square, and as it was below that", () => {
+  const m = { size: 1 };
+  const dots = roundDots(m as unknown as Parameters<typeof roundDots>[0]);
+  for (const [px, size] of [[1, 1], [2, 2], [4, 12]] as const) {
+    dots.size(px);
+    assert.equal(m.size, size);
+  }
 });
