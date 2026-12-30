@@ -21,6 +21,10 @@ import { GIVEN, LEVEL } from "./soft-volumes.ts";
 /** How far off the picture's middle a cloud is still seen along its own line of sight, as a slope (63°): past any frame's
  * corner, and it keeps what is level with the eye from being drawn out without end. */
 const LEAN_MOST = 2;
+/** From what size, over its distance, a cloud is seen less and less so, and from what size as from the picture's middle.
+ * Summed exactly along 60 lines of sight from inside our galaxy, no line then gives over 1% too much light; with no such
+ * limit they gave up to 2.9 times what they should, a brown haze over half the sky (30 Dec 2026). */
+const LEAN_NEAR = [0.15, 0.5] as const;
 
 /**
  * How far out each emitter is drawn, in its own widths (sigma). The Gaussian is eased to nothing there (its value at
@@ -381,7 +385,9 @@ export function makeLightClouds(): LightClouds {
       // with what a step in depth moves its place on the picture.
       const mv = modelViewMatrix as unknown as { [i: number]: { x: Node<"float">; y: Node<"float">; z: Node<"float"> } };
       const eye = modelViewMatrix.mul(vec4(at, 1)).xyz;
-      const off = eye.xy.div(max(eye.z.negate(), length(eye.xy).div(LEAN_MOST)).max(float(1e-9)));
+      // A flat picture of a cloud holds while it is small for its distance: a near, wide one would be smeared over the view.
+      const near = sqrt(max(dg.x.add(dg.y).add(dg.z), float(0))).mul(uSize).div(max(length(eye), float(1e-9)));
+      const off = eye.xy.div(max(eye.z.negate(), length(eye.xy).div(LEAN_MOST)).max(float(1e-9))).mul(float(1).sub(smoothstep(float(LEAN_NEAR[0]), float(LEAN_NEAR[1]), near)));
       const back = vec3(mv[0]!.z, mv[1]!.z, mv[2]!.z);
       const r = vec3(mv[0]!.x, mv[1]!.x, mv[2]!.x).add(back.mul(off.x));
       const u = vec3(mv[0]!.y, mv[1]!.y, mv[2]!.y).add(back.mul(off.y));

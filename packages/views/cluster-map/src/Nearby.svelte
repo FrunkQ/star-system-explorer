@@ -593,7 +593,9 @@
               {:else if isTrue && m.r > 2}
                 <image href={pictureOf(m.g)} x={m.x - 4 * m.r} y={m.y - 4 * m.r} width={8 * m.r} height={8 * m.r} opacity={lightOf(m.g)} style="mix-blend-mode: screen" data-type-picture data-aftermath={aftermaths[m.g.address]?.label} />
               {:else if isTrue}
-                <circle cx={m.x} cy={m.y} r={Math.max(3, 2.5 * m.r + 1)} fill={m.colour} opacity={0.22 * lightOf(m.g)} /><circle cx={m.x} cy={m.y} r={Math.max(1.1, m.r)} fill={m.colour} opacity={lightOf(m.g)} data-galaxy-light />
+                <!-- Its soft edge; not on a journey, where thousands are drawn and a crowd's discs added up to solid orange. -->
+                {#if !aim}<circle cx={m.x} cy={m.y} r={Math.max(3, 2.5 * m.r + 1)} fill={m.colour} opacity={0.22 * lightOf(m.g)} />{/if}
+                <circle cx={m.x} cy={m.y} r={Math.max(1.1, m.r)} fill={m.colour} opacity={lightOf(m.g)} data-galaxy-light />
               {:else if isWire && m.r > 2.5}
                 <ellipse cx={m.x} cy={m.y} rx={m.r} ry={Math.max(1, m.r * m.g.axis_ratio)} transform="rotate({-m.g.position_angle_deg} {m.x} {m.y})" style="fill: {ink.face(0.8).fill}; fill-opacity: {ink.face(0.8).fillOpacity}; stroke: {ink.line.stroke}; stroke-width: {ink.line.strokeWidth}" data-wire-galaxy />
               {:else if isWire}
