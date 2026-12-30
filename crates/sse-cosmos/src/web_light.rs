@@ -19,7 +19,7 @@
 use crate::cosmology::Cosmology;
 use crate::estimate::Estimates;
 use crate::galaxy::GalaxyParams;
-use crate::haloes::Haloes;
+use crate::haloes::{Halo, Haloes};
 use crate::web::{Cache, Web};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -67,20 +67,47 @@ pub struct WebGalaxy {
     pub address: String,
 }
 
-/// The galaxies in a cube of the web at scale factor `a` (the same cube as
-/// `Web::volume(cosmo, a, centre, extent, n, upto)`), biggest first: those
-/// that started inside it, where the step has moved them. With `strands` (a web
+/// The haloes of `floor` solar masses up that started inside a cube of the web,
+/// cell by cell: nearly all the work of the cube's galaxies, and the same at
+/// every time the cube is read.
+///
+/// As with the cube's parcels, those whose matter started inside: the field
+/// outside it was not read, so what would have moved in is not there either
+/// (and the renderer leaves out what moved well outside, as it does the
+/// parcels).
+pub fn cube_haloes(hs: &Haloes, floor: f64, centre: [f64; 3], extent: f64) -> Vec<Halo> {
+    let side = hs.params.cell_mpc;
+    let half = 0.5 * extent;
+    let lo = |k: usize| m::floor((centre[k] - half) / side) as i64;
+    let hi = |k: usize| m::floor((centre[k] + half) / side) as i64;
+    let bins = hs.bin_table();
+    let mut cache = Cache::default();
+    let mut out = vec![];
+    for iz in lo(2)..=hi(2) {
+        for iy in lo(1)..=hi(1) {
+            for ix in lo(0)..=hi(0) {
+                let mut cell = hs.cell_above_with(&mut cache, [ix, iy, iz], &bins, floor);
+                cell.retain(|h| (0..3).all(|k| (h.position[k] - centre[k]).abs() <= half));
+                out.append(&mut cell);
+            }
+        }
+    }
+    out
+}
+
+/// The galaxies of a cube's haloes (`cube_haloes`) at scale factor `a` (the
+/// same cube as `Web::volume(cosmo, a, centre, extent, n, upto)`), biggest
+/// first, where the step has moved them. With `strands` (a web
 /// holding finer octaves and each one's growth, `Web::octave_growths`) they are
 /// moved onto the fine strands instead.
 #[allow(clippy::too_many_arguments)]
 pub fn cube_galaxies(
     hs: &Haloes,
+    haloes: &[Halo],
     gp: &GalaxyParams,
     es: &Estimates,
     lp: &WebLightParams,
     a: f64,
-    centre: [f64; 3],
-    extent: f64,
     upto: u32,
     strands: Option<(&Web, &[f64])>,
 ) -> Vec<WebGalaxy> {
@@ -89,61 +116,43 @@ pub fn cube_galaxies(
     let d = c.growth(a);
     let t = web.truncation(d).min(upto);
     let z = 1.0 / a - 1.0;
-    let side = hs.params.cell_mpc;
-    let half = 0.5 * extent;
-    // As with the cube's parcels, the galaxies are those whose matter
-    // started inside the cube: the field outside it was not read, so what
-    // would have moved in is not there either (and the renderer leaves out
-    // what moved well outside, as it does the parcels).
-    let lo = |k: usize| m::floor((centre[k] - half) / side) as i64;
-    let hi = |k: usize| m::floor((centre[k] + half) / side) as i64;
-    let bins = hs.bin_table();
     let mut cache = Cache::default();
     let safe = sse_physics::law("sse.web.safe_share").unwrap_or_else(|e| panic!("{e}"));
     let sun = sse_physics::constant_or_base("M_sun").expect("the sheet has M_sun");
     let mut out = vec![];
-    for iz in lo(2)..=hi(2) {
-        for iy in lo(1)..=hi(1) {
-            for ix in lo(0)..=hi(0) {
-                let cell = [ix, iy, iz];
-                for h in hs.cell_above_with(&mut cache, cell, &bins, lp.floor_msun) {
-                    let mh = h.mass_at(z);
-                    if mh < lp.floor_msun
-                        || (0..3).any(|k| (h.position[k] - centre[k]).abs() > half)
-                    {
-                        continue;
-                    }
-                    let p = match strands {
-                        Some((fine, growths)) => fine.stranded(&mut cache, h.position, growths),
-                        None => web.displaced(&mut cache, h.position, t, d),
-                    };
-                    // Its age counts, not just its mass: a halo that came
-                    // together early (dense places) holds a galaxy further
-                    // along than one that came late (voids).
-                    let half = 1.0 / (1.0 + h.z_half);
-                    es.work_out(hs, gp, h.mass);
-                    let g = es.at(h.mass, half, (h.spin, h.hole), 1.0 / (1.0 + z));
-                    let (stars, sfr) = (g.stars, g.sfr);
-                    let quenched = g.quenched(gp);
-                    // plumbing: solar masses and years to SI.
-                    let si = [stars * mh * sun, sfr * mh * sun / YR_S];
-                    let safe_share = if si[0] > 0.0 {
-                        safe.run1(&si).unwrap_or_else(|e| panic!("{e}"))
-                    } else {
-                        0.0
-                    };
-                    out.push(WebGalaxy {
-                        position: p,
-                        halo_msun: mh,
-                        stars_msun: stars * mh,
-                        sfr_msun_yr: sfr * mh,
-                        quenched,
-                        safe_share,
-                        address: h.address,
-                    });
-                }
-            }
+    for h in haloes {
+        let mh = h.mass_at(z);
+        if mh < lp.floor_msun {
+            continue;
         }
+        let p = match strands {
+            Some((fine, growths)) => fine.stranded(&mut cache, h.position, growths),
+            None => web.displaced(&mut cache, h.position, t, d),
+        };
+        // Its age counts, not just its mass: a halo that came
+        // together early (dense places) holds a galaxy further
+        // along than one that came late (voids).
+        let half = 1.0 / (1.0 + h.z_half);
+        es.work_out(hs, gp, h.mass);
+        let g = es.at(h.mass, half, (h.spin, h.hole), 1.0 / (1.0 + z));
+        let (stars, sfr) = (g.stars, g.sfr);
+        let quenched = g.quenched(gp);
+        // plumbing: solar masses and years to SI.
+        let si = [stars * mh * sun, sfr * mh * sun / YR_S];
+        let safe_share = if si[0] > 0.0 {
+            safe.run1(&si).unwrap_or_else(|e| panic!("{e}"))
+        } else {
+            0.0
+        };
+        out.push(WebGalaxy {
+            position: p,
+            halo_msun: mh,
+            stars_msun: stars * mh,
+            sfr_msun_yr: sfr * mh,
+            quenched,
+            safe_share,
+            address: h.address.clone(),
+        });
     }
     out.sort_by(|x, y| {
         y.halo_msun.total_cmp(&x.halo_msun).then_with(|| {

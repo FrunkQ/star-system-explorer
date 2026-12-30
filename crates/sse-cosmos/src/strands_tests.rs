@@ -6,7 +6,7 @@ use crate::haloes::Haloes;
 use crate::scenario::{base_cosmology_pack, CosmologyPack};
 use crate::strands::{crowding, halo_gas, thin_gas, GasTable};
 use crate::web::{Cache, Web, WebParams};
-use crate::web_light::{cube_galaxies, WebLightParams};
+use crate::web_light::{cube_galaxies, cube_haloes, WebLightParams};
 use sse_core::{Address, Seed};
 
 fn world(octaves: u32) -> (Cosmology, CosmologyPack, Web) {
@@ -151,7 +151,8 @@ fn galaxies_sit_on_the_fine_strands() {
     };
     let es = Estimates::new(&hs, &cp.galaxy, lp.floor_msun, cp.haloes.max_mass);
     let g = fine.octave_growths(c.growth(1.0), fine.finest_octave(60.0 / 48.0));
-    let read = |s| cube_galaxies(&hs, &cp.galaxy, &es, &lp, 1.0, [0.0; 3], 60.0, 3, s);
+    let own = cube_haloes(&hs, lp.floor_msun, [0.0; 3], 60.0);
+    let read = |s| cube_galaxies(&hs, &own, &cp.galaxy, &es, &lp, 1.0, 3, s);
     let (plain, on) = (read(None), read(Some((&fine, g.as_slice()))));
     assert_eq!(plain.len(), on.len(), "the same galaxies");
     let grid = crowding(&fine.strands([0.0; 3], 60.0, 48, &g), 60.0, 48);
