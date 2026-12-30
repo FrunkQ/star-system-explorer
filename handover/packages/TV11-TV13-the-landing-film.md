@@ -157,3 +157,15 @@ The first moving cut from the PC (RTX 4070, 1,780 pictures) showed what stills h
 ## Three seconds less grey before the engines (30 Dec 2026)
 
 In the first moving cut the ground camera watched her come out of the mist well, and then fall for four seconds more with nothing changing before the engines lit. The ground shot is now two shots from one camera, joined with no cut to see: "mist" to 450 m in 3.5 s (it took about 5), and "down" from there in 10.5 s (about 12). With every shot in, the film is 57 seconds rather than 60, and the film script says so (`--flight-s 57`); the app still plays any landing in 60 unless told otherwise. Worked out from the first cut's figures, not yet filmed.
+
+## The ground's camera has a hand on it, and a late hard burn (Alex, 30 Dec 2026)
+
+Of the first moving cut: "the screen looks frozen as teh ship appears from the cloud as the zoom and tracking is too perfect. cinemantic needs to have slightly differing views. perhaps show it emerging frm clouds as it appears and a zpppm back to see the edge of teh trees to watch it come in. needs a quick last blast to retro to slow final apprach to look natural. just an effect rather than full physics", then "a bit of camera wobble from a distance". He was right about why: the lens opened as fast as she neared and never left her middle, so her size on screen changed by less than 3% in eight seconds.
+
+- `ground-hand.ts`: a long lens finds her a moment late and keeps its width, so she grows; at 26 of her own sizes up it is pulled back once, a little too far and then settled, with the picture's foot near the level so that the trees' edge shows; then it follows a little behind. The wobble is a share of the picture, most with the long lens. All of it goes by the film's second, so a stepped take repeats. Reduced motion has no wobble and no kick.
+- `late-blast.ts`: fudge row FILM-blast. Only the ground's camera sees it. The film's report gives `seen_burn` and `seen_height_m` beside the kernel's own, for the sound.
+- `ground-hand.test.ts` fails on the old camera (one size for seconds on end, the ground's edge never in sight).
+- The film's clock ran fastest where she was slowest: 2.6 times life in the last metre (`playbackKeys` counts motion in the eye, and there is hardly any). The last 30 m keep a pace of their own.
+- A craft on a raised pad landed on the ground under it, 60 cm into the pad. It lands on the pad's top. A pad is also set again when the ground under its rim changes and not only under its middle, and the ground's camera is held over a pad's edge.
+- Seen in software pictures at full quality: pulled back, she is small over the trees' edge; at touchdown she stands on the pad. The motion itself is for the PC.
+- On WebGPU the ground's shaders asked for 17 textures a pixel, one over the limit, so it would have gone undrawn: cloud seen from above reads the air's four view tables at every pixel. The four are one texture now, 14 a pixel. Found by `tests/ui/texture-room/check.mjs` and a run on a real card; run that check after any change to what the ground or its weather reads.
