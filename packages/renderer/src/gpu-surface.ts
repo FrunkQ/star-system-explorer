@@ -1067,7 +1067,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   };
 
   const meshes = new Map<string, Mesh>();
-  // Each mesh's grid lines for Wireframe: the same vertices (so the tide moves them too), their own index.
+  // Each mesh's grid lines for Wireframe (`linesOf`): the same vertices (so the tide moves them too), their own index.
   const edges = new Map<string, LineSegments>();
   /** Grids with fewer cells for Wireframe, made when first drawn so: how many cells go into one, its rows and its faces. */
   const coarse = new Map<string, { s: number; rows: LineSegments; faces: Mesh }>();
@@ -1122,20 +1122,26 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       m.userData.sheet = s.sheet ?? 0;
       meshes.set(s.key, m);
       site.add(m);
-      const eg = new BufferGeometry();
-      for (const name of ["position", "normal", "wet"]) eg.setAttribute(name, g.getAttribute(name));
-      const rows = wireQuadEdges(s.positions, s.indices);
-      eg.setIndex(new BufferAttribute(rows, 1));
-      eg.setAttribute("cell", new BufferAttribute(cellsOf(s.positions, rows), 1));
-      eg.boundingSphere = g.boundingSphere;
-      const ls = new LineSegments(eg, matsFor(s.layer).line);
-      ls.frustumCulled = false;
-      ls.renderOrder = s.layer;
-      ls.visible = false;
-      ls.userData.sheet = s.sheet ?? 0;
-      edges.set(s.key, ls);
-      site.add(ls);
     }
+  };
+  /** Mesh `s`'s grid lines, made when Wireframe first draws them: True never does, and finding them took as long as the ground itself. */
+  const linesOf = (s: SurfaceMesh) => {
+    const had = edges.get(s.key);
+    if (had) return had;
+    const g = meshes.get(s.key)!.geometry;
+    const eg = new BufferGeometry();
+    for (const name of ["position", "normal", "wet"]) eg.setAttribute(name, g.getAttribute(name));
+    const rows = wireQuadEdges(s.positions, s.indices);
+    eg.setIndex(new BufferAttribute(rows, 1));
+    eg.setAttribute("cell", new BufferAttribute(cellsOf(s.positions, rows), 1));
+    eg.boundingSphere = g.boundingSphere;
+    const ls = new LineSegments(eg, matsFor(s.layer).line);
+    ls.frustumCulled = false;
+    ls.renderOrder = s.layer;
+    ls.userData.sheet = s.sheet ?? 0;
+    edges.set(s.key, ls);
+    site.add(ls);
+    return ls;
   };
   /** Mesh `s` with `step` by `step` of its cells drawn as one, sharing its points. */
   const coarserOf = (s: SurfaceMesh, step: number) => {
@@ -1526,22 +1532,21 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         const ms = matsFor(s.layer);
         const wl = f.look === "wireframe" ? (f.wire ?? "lines") : null;
         m.material = isTrue ? ms.true : wl === "flat" ? ms.fill : wl === "flat-lit" ? ms.fillLit : wl ? ms.wire : ms.chart;
-        m.visible = (!s.looks || s.looks.includes(f.look)) && (wl === null || wl === "flat" || wl === "flat-lit");
-        const e = edges.get(s.key);
-        if (e) {
-          e.position.copy(m.position);
-          e.material = wl === "vector" ? ms.lineAdd : ms.line;
-          e.visible = wl !== null && (!s.looks || s.looks.includes(f.look));
-          const step = e.visible && s.grid ? wireStride(s.grid - 1, f.wire_detail) : 1;
-          const few = step > 1 ? coarserOf(s, step) : coarse.get(s.key);
-          if (few) {
-            for (const [to, from] of [[few.rows, e], [few.faces, m]] as const) {
-              to.position.copy(from.position);
-              to.material = from.material;
-              to.visible = step > 1 && from.visible;
-              if (step > 1) from.visible = false;
-            }
-          }
+        const shown = !s.looks || s.looks.includes(f.look);
+        m.visible = shown && (wl === null || wl === "flat" || wl === "flat-lit");
+        const lined = wl !== null && shown;
+        const step = lined && s.grid ? wireStride(s.grid - 1, f.wire_detail) : 1;
+        const line = wl === "vector" ? ms.lineAdd : ms.line;
+        const e = lined && step === 1 ? linesOf(s) : edges.get(s.key);
+        if (e) (e.position.copy(m.position), (e.material = line), (e.visible = lined && step === 1));
+        const few = step > 1 ? coarserOf(s, step) : coarse.get(s.key);
+        if (few) {
+          for (const o of [few.rows, few.faces]) o.position.copy(m.position);
+          few.rows.material = line;
+          few.faces.material = m.material;
+          few.rows.visible = step > 1;
+          few.faces.visible = step > 1 && m.visible;
+          if (step > 1) m.visible = false;
         }
       }
       const wire = { look: f.wire ?? "lines", ...(f.wire_detail !== undefined ? { detail: f.wire_detail } : {}) } as const;
