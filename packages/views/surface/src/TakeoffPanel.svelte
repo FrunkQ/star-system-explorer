@@ -22,7 +22,7 @@
     if (await takeoff.stand(choice, look, packs)) onstand();
     else said = "That one has no build to stand here.";
   }
-  const VIEWS: { id: TakeoffChoice; label: string; says: string }[] = [{ id: "film", label: "Film", says: "Cuts between the views by itself as the climb goes" }, ...TAKEOFF_CAMERAS.map((id) => ({ id, ...TAKEOFF_CAMERA_WORDS[id] }))];
+  const VIEWS: { id: TakeoffChoice; label: string; says: string }[] = [{ id: "film", label: "Film", says: "Cuts between the views by itself as the climb goes" }, ...TAKEOFF_CAMERAS.map((id) => ({ id, ...TAKEOFF_CAMERA_WORDS[id] })), { id: "screen", label: "Ship's screen", says: "The way up as the ship's own old screen draws it, all the way to orbit" }];
   /** The slider: stopped at the left, then life's own pace, then on up to the film's. */
   const REAL_AT = 0.12;
   let paceAt = $state(1);
@@ -39,7 +39,7 @@
 
 {#if takeoff.flying}
   <div class="views" role="group" aria-label="Seen from">
-    {#each VIEWS as c (c.id)}<button aria-pressed={takeoff.camera === c.id} class:on-air={takeoff.camera === "film" && c.id === takeoff.shot.camera} title={c.says} onclick={() => ((takeoff.camera = c.id), onchange())} data-takeoff-view={c.id}>{c.label}</button>{/each}
+    {#each VIEWS as c (c.id)}<button aria-pressed={takeoff.camera === c.id} class:on-air={takeoff.camera === "film" && c.id === takeoff.shot.camera} title={c.says} onclick={() => (takeoff.choose(c.id), onchange())} data-takeoff-view={c.id}>{c.label}</button>{/each}
   </div>
   <label>Moment <input type="range" min="0" max="1" step="0.001" value={takeoff.u} oninput={(e) => ((takeoff.u = Math.min(0.999, Number(e.currentTarget.value))), onchange())} aria-valuetext="{Math.round(takeoff.t_s)} s" data-takeoff-at /></label>
   <label>Play speed <input type="range" min="0" max="1" step="0.02" value={paceAt} oninput={(e) => ((paceAt = Number(e.currentTarget.value)), (takeoff.pace = paceAt < REAL_AT / 2 ? 0 : Math.max(1e-6, (paceAt - REAL_AT) / (1 - REAL_AT))), onchange())} aria-valuetext={paceSays} data-takeoff-pace /> <span class="says">{paceSays}</span></label>

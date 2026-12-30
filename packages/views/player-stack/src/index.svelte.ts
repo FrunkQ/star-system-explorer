@@ -15,6 +15,7 @@ import PlayerStill from "./PlayerStill.svelte";
 import { playerSystem3d } from "../../system-3d/src/index.svelte.ts";
 import { playerSurface } from "../../surface/src/index.svelte.ts";
 import { playerBody } from "../../body/src/index.svelte.ts";
+import { ShipDisplay } from "../../ship-display/src/index.ts";
 import { playerAtlas } from "../../atlas/src/index.svelte.ts";
 
 type PlayerView = ViewModule<PlayerScene, PlayerContext>;
@@ -110,4 +111,16 @@ export const playerStill: PlayerView = {
   mount: (el, ctx, scene) => mountPlayer(PlayerStill, el, ctx, scene),
 };
 
-export const PLAYER_STACK: readonly PlayerView[] = [playerChart, playerCard, playerTable, playerText, playerReadout, playerSystem3d, playerSurface, playerPicture, playerLink, playerBody, playerAtlas, playerStill];
+// The ship's own two-colour screen (RG2), for a display left on it all voyage. It reads the party's ship, not the scene.
+export const playerShip: PlayerView = {
+  id: "sse.view.ship-display",
+  version: "0.1.0",
+  scene: "player",
+  box: "fill",
+  tiers: ["text"],
+  inputs: [],
+  params: [],
+  mount: (el, ctx, scene) => mountPlayer(ShipDisplay, el, ctx, scene),
+};
+
+export const PLAYER_STACK: readonly PlayerView[] = [playerChart, playerCard, playerTable, playerText, playerReadout, playerSystem3d, playerSurface, playerPicture, playerLink, playerBody, playerAtlas, playerStill, playerShip];
