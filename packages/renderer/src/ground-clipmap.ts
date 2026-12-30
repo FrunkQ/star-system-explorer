@@ -627,11 +627,11 @@ export class GroundClipmap {
     return this.levels.slice(0, finest + 1).every((l) => l.filled);
   }
 
-  /** What the open ground of a rock sends back here, thousandths, worked out once for the tiles. */
-  private open(material: number): number | null {
+  /** What the open ground of a rock looks like here, worked out once for the tiles. */
+  private open(material: number): ReturnType<ReturnType<typeof openGround>> {
     return (this.opens ??= openGround(this.s.tiles))(material);
   }
-  private opens: ((material: number) => number | null) | undefined;
+  private opens: ReturnType<typeof openGround> | undefined;
 
   /** Level 0: the kernel's own sample at node (i, j); where no tile was given, from `beyond`. */
   private bakeKernel(i: number, j: number) {
@@ -746,7 +746,9 @@ export class GroundClipmap {
     // Its bumps and rocks come out over the last of the water, not at once; deeper they stay flat, or a rough shelf
     // would grow islands. A lake's own level is not known here, so its bed stays flat.
     const out = !wet ? 1 : floor && z <= (s.sea_m ?? 0) ? Math.max(0, 1 - depth / SHOAL_M) : 0;
-    const c = groundColours(floor ? { z, cover: 0, material, albedo: (this.open(material) ?? albedo * 1000) / 1000, depth: 0, ...(bare ? { bare } : {}) } : { z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}), ...(bare && !wet ? { bare } : {}), ...(plants && !wet ? { plants } : {}) });
+    const shown = floor ? this.open(material) : null;
+    if (shown?.bare && !bare) ((bare = shown.bare), (rock = shown.rock));
+    const c = groundColours(floor ? { z, cover: 0, material, albedo: shown ? shown.albedo / 1000 : albedo, depth: 0, ...(bare ? { bare } : {}) } : { z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}), ...(bare && !wet ? { bare } : {}), ...(plants && !wet ? { plants } : {}) });
     this.look.set([c.albedo[0], c.albedo[1], c.albedo[2], !wet ? -canopy : out > 0 ? 0 : 1], q * 4);
     const over = snow > 0.02 ? snow : s.air ? dust : 0;
     const contrast = bare && rock && (!wet || floor) ? coverContrast(bare, rock, over) : ([0, 0, 0] as const);

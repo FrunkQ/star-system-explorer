@@ -314,28 +314,39 @@ export const isSea = (cover: number): boolean => cover === COVER_WATER || cover 
 
 const ANY_ROCK = -1;
 /**
- * What this world's own open ground of a rock sends back, thousandths (of any rock where none of it is open; null where
- * no ground is open at all): the mean over the tiles' places with nothing lying on them.
+ * What this world's own open ground of a rock looks like (of any rock where none of it is open; null where no ground is
+ * open at all), the mean over the tiles' places with nothing lying on them: what it sends back, thousandths, and its own
+ * colour and its rock's where the tiles carry them (`bareAt`).
  */
-export function openGround(tiles: readonly SurfaceTile[]): (material: number) => number | null {
-  const open = new Map<number, [number, number]>();
-  const add = (m: number, a: number) => {
-    const [sum, n] = open.get(m) ?? [0, 0];
-    open.set(m, [sum + a, n + 1]);
+export function openGround(tiles: readonly SurfaceTile[]): (material: number) => { albedo: number; bare?: [number, number, number]; rock?: [number, number, number] } | null {
+  // Albedo and its count, then the colour's sums and their count.
+  const open = new Map<number, Float64Array>();
+  const add = (m: number, a: number, c: ReturnType<typeof bareAt>) => {
+    let o = open.get(m);
+    if (!o) open.set(m, (o = new Float64Array(9)));
+    ((o[0] = o[0]! + a), (o[1] = o[1]! + 1));
+    if (!c) return;
+    for (let i = 0; i < 3; i++) ((o[2 + i] = o[2 + i]! + c.bare[i]!), (o[5 + i] = o[5 + i]! + c.rock[i]!));
+    o[8] = o[8]! + 1;
   };
   for (const t of tiles)
     for (let k = 0; k < t.cover.length; k++)
-      if (t.cover[k] === 0 && !(t.snow?.[k]! > 0)) (add(t.material[k]!, t.albedo[k]!), add(ANY_ROCK, t.albedo[k]!));
+      if (t.cover[k] === 0 && !(t.snow?.[k]! > 0)) {
+        const c = bareAt(t, k);
+        (add(t.material[k]!, t.albedo[k]!, c), add(ANY_ROCK, t.albedo[k]!, c));
+      }
   return (m) => {
     const o = open.get(m) ?? open.get(ANY_ROCK);
-    return o ? Math.round(o[0] / o[1]) : null;
+    if (!o) return null;
+    const mean = (at: number) => [o[at]! / o[8]!, o[at + 1]! / o[8]!, o[at + 2]! / o[8]!] as [number, number, number];
+    return { albedo: Math.round(o[0]! / o[1]!), ...(o[8]! > 0 ? { bare: mean(2), rock: mean(5) } : {}) };
   };
 }
 
 /**
  * Whether a liquid is drawn over a point where the drawn ground stands at `z`, and the kernel's sample that says what is
- * seen there. The liquid runs level across every cell with a wet corner (`wetOnly`), so its edge is where the ground
- * rises through it, not where the nearest sample turns wet: samples are tens of metres apart.
+ * seen there. The liquid runs level past its last wet sample (`wetOnly`), so its edge is where the ground rises through
+ * it, not where the nearest sample turns wet: samples are tens of metres apart.
  */
 export function seenAt(p: Patch, x: number, y: number, z: number): { point: GroundPoint; wet: boolean } {
   const i = Math.min(p.n - 2, Math.max(0, Math.floor((x + p.half_m) / p.step_m)));
@@ -351,8 +362,19 @@ export function seenAt(p: Patch, x: number, y: number, z: number): { point: Grou
     const d = (cx - x) ** 2 + (cy - y) ** 2;
     if (d < far[w]!) ((far[w] = d), (best[w] = g));
   }
+  // And over the next cell, as the sheet does, unless ground there lies dry below the water.
+  if (!wet && !best[1])
+    for (let c = 0; c < 16 && !wet; c++) {
+      const g = patchPoint(p, -p.half_m + (i - 1 + (c & 3)) * p.step_m, -p.half_m + (j - 1 + (c >> 2)) * p.step_m);
+      if (!wetCover(g.cover, g.depth) || !(g.z > z)) continue;
+      let dryBelow = false;
+      for (let k = 0; k < 4; k++) if (p.height_m[(j + (k >> 1)) * p.n + i + (k & 1)]! < g.z - LEVEL_TOL_M) dryBelow = true;
+      if (!dryBelow) ((wet = true), (best[1] = g));
+    }
   return { point: best[wet ? 1 : 0] ?? best[wet ? 0 : 1]!, wet };
 }
+/** Heights come in tenths of a metre, and a cell's far side falls a little with the world's curve: closer than this is level, m. */
+const LEVEL_TOL_M = 0.1;
 
 /** One point of ground for a mesh: height above the datum, and what lies there. */
 export interface GroundPoint {
@@ -446,7 +468,10 @@ export function groundMesh(key: string, n: number, half_m: number, hole_m: numbe
 /**
  * Only the cells of a mesh that touch a liquid (GU2: in True the sea is its own surface over the baked ground, which
  * draws the floor beneath it; where they meet is the shore). The liquid runs level to the far side of the cells it
- * touches, so its edge is where the drawn ground rises through it and not the side of a cell.
+ * touches, so its edge is where the drawn ground rises through it and not the side of a cell. And one cell further, under
+ * ground that stands above it: the drawn ground is smoothed, so it can lie a little lower than the samples either side,
+ * and a cell's water went out in one picture as a falling sea left its last sample. Never over dry ground that lies
+ * below the water: the kernel says no water reaches there.
  */
 export function wetOnly<M extends { positions: Float32Array; wet: Float32Array; indices: Uint32Array }>(m: M): M {
   const keep: number[] = [];
@@ -471,6 +496,23 @@ export function wetOnly<M extends { positions: Float32Array; wet: Float32Array; 
           }
   }
   for (const [d, [sum, n]] of level) ((positions[d * 3 + 2] = sum / n), (wet[d] = 1));
+  const over = (d: number, z: number) => m.positions[d * 3 + 2]! >= z - LEVEL_TOL_M;
+  const next = new Map<number, [number, number]>();
+  for (let t = 0; t < m.indices.length; t += 3) {
+    const cell = [m.indices[t]!, m.indices[t + 1]!, m.indices[t + 2]!];
+    if (cell.some((k) => m.wet[k]! > 0.5)) continue;
+    const from = cell.filter((k) => level.has(k));
+    if (!from.length) continue;
+    const z = from.reduce((s, k) => s + positions[k * 3 + 2]!, 0) / from.length;
+    if (!cell.every((k) => over(k, z))) continue;
+    keep.push(...cell);
+    for (const k of cell)
+      if (!level.has(k)) {
+        const l = next.get(k) ?? [0, 0];
+        next.set(k, [l[0] + z, l[1] + 1]);
+      }
+  }
+  for (const [d, [sum, n]] of next) ((positions[d * 3 + 2] = sum / n), (wet[d] = 1));
   return { ...m, positions, wet, indices: new Uint32Array(keep) };
 }
 
