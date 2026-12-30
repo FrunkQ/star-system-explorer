@@ -633,5 +633,8 @@ galaxy, and no answer about a world itself.
 - Sagittarius still holds about 7e8 M☉ of stars, and about 1e8 is measured, so it is drawn too bright. Four close passes strip its dark matter to a hundredth and its stars by under a half.
 - Helmi's galaxy lives on in two of the six and Sequoia in one: how round they came in is drawn.
 
+Found by the browser walks: Voyages chose its first star from where the stars stood at the start of the frame, and the planner flies from where they stand now, 0.09 Myr on. With the new
+stars near home the chosen star's neighbour had gone from 1.3 to 2.1 pc, out of a Jump-2 ship's reach, so no voyage was charted. The page now reads the stars at the planner's own time.
+
 ## Found on the way, owed
 - Nothing left from AM2 but the faults above.
