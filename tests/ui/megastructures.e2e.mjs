@@ -7,7 +7,7 @@
 import "./chart-first.mjs";
 import { TRUE } from "./true.mjs";
 import assert from "node:assert/strict";
-import { desk, go, view } from "./nav.mjs";
+import { desk, go, kernelAsk, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, drive, serve, settled, shooter, startAt } from "./harness.mjs";
 
 const { screens } = cli();
@@ -170,6 +170,35 @@ try {
   await afar.waitFor({ timeout: 30000 });
   assert.match(await afar.locator("[data-afar-true]").innerText(), /heat the eye can't see/);
   assert.match(await afar.locator("[data-afar-told]").innerText(), /an ordinary star, until they know of Night Shell/);
+  // A player at the table, whose own machine works from the copy it was sent (their sky: afar_tests.rs).
+  await desk(gm, "Play");
+  await go(gm, "switchboard");
+  await gm.locator("[data-go-on-air]").click();
+  const link = await gm.locator("[data-switchboard] [data-players-link]").getAttribute("data-players-link");
+  const player = await gm.context().newPage();
+  /** @type {import("playwright").Worker[]} */
+  const theirs = [];
+  const LATER = 4.4e17; // past the date in play, on the one time axis from the Big Bang
+  player.on("worker", (w) => theirs.push(w));
+  await player.goto(link + "&name=Mira");
+  await player.waitForSelector("footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
+  /** What the player's own copy says the Sun looks like from afar, once `is` holds of it: nothing, unless they are told a look. */
+  const theirSun = async (/** @type {string} */ what, /** @type {(look: any) => boolean} */ is) => {
+    let r;
+    for (let i = 0; i < 40; i++) {
+      r = await kernelAsk(theirs, { op: "scene", audience: "everyone", scope: root, at_s: LATER });
+      const star = r.scene?.subjects.find((/** @type {any} */ x) => x.facts.some((/** @type {any} */ f) => f.field === "star.luminosity"));
+      const look = star?.facts.find((/** @type {any} */ f) => f.field === "star.seen_from_afar")?.value;
+      if (star && is(look)) return;
+      await player.waitForTimeout(1000);
+    }
+    assert.fail(`${what}: ${JSON.stringify(r).slice(0, 1500)}`);
+  };
+  await theirSun("nothing said of a star that only the game master sees dimmed", (l) => !l);
+  await desk(gm, "Edit");
+  await go(gm, "system");
+  await drive(gm, "select", { address: await shell.getAttribute("data-chart-form") });
+  await afar.waitFor({ timeout: 30000 });
   await afar.locator("[data-afar-begin]").click();
   await afar.locator("[data-afar-light]").fill("0.02");
   await afar.locator("[data-afar-heat]").fill("3000 K");
@@ -178,12 +207,17 @@ try {
   await afar.locator("[data-afar-stop]").waitFor({ timeout: 30000 }).catch(async () => assert.fail(await afar.innerText()));
   assert.match(await afar.locator("[data-afar-told]").innerText(), /0\.02 times the Sun's light, glowing at .*until they know of Night Shell/);
   await shot(gm, "10-appears-as");
+  await theirSun("they are told the cover", (l) => l?.temperature_k === 3000 && Math.abs(l.luminosity_w / 3.828e26 - 0.02) < 1e-4);
+  assert.ok(!(await player.content()).includes("Night Shell"), "nothing on their page says why");
   await afar.locator("[data-afar-stop]").click();
   await afar.locator("[data-afar-stop]").waitFor({ state: "hidden", timeout: 30000 });
   assert.match(await afar.locator("[data-afar-told]").innerText(), /an ordinary star/);
+  await theirSun("the cover taken off", (l) => !l);
   // Placed, only the game master knows of it; one press on its eye and the table sees the star as it is.
   await gm.locator('[data-form-card] [data-known="gm_only"] [data-known-eye]').click();
   await afar.locator("[data-afar-told]", { hasText: "as it really looks" }).waitFor({ timeout: 30000 }).catch(async () => assert.fail(await afar.innerText()));
+  await player.waitForFunction(() => document.documentElement.outerHTML.includes("Night Shell"), null, { timeout: 40000 }).catch(() => {});
+  assert.match(JSON.stringify(await kernelAsk(theirs, { op: "scene", audience: "everyone", scope: root, at_s: LATER })), /Night Shell/, "shown, the shell is in their copy");
   assert.deepEqual(errors, []);
   console.log("megastructures: put, worked out, held to and drawn");
 
