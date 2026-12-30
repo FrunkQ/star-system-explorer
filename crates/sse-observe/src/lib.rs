@@ -22,7 +22,7 @@ pub use known::{set_known, undo_known, Cover, KnownChange, Landmark, Landmarks, 
 pub use pack::ObserveSetup;
 pub use scene::{
     build_scene, build_scene_through, diff, told_instead, Scene, SceneDelta, SceneFact, SceneInput,
-    SceneNote, SceneSubject,
+    SceneNote, SceneSubject, THE_GMS_DOING,
 };
 pub use view::{
     effective_view, effective_view_tagged, grant, no_tags, players_field, scan_toggle, withheld,

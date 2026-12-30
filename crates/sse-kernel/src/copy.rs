@@ -648,6 +648,7 @@ impl Kernel {
                     && ((pictured.contains(a) && PICTURE.iter().any(|p| f.starts_with(p)))
                         || (moving.contains(a) && MOTION.iter().any(|p| f.starts_with(p))))
                     && names.knows(f)
+                    && !sse_observe::THE_GMS_DOING.contains(&f)
                     && main
                         .get(a, &sse_observe::known::except_field(&whose.audience, f))
                         .is_none()
@@ -760,7 +761,12 @@ impl Kernel {
                         recognised_at: SessionStamp(0),
                         causes: vec![],
                         payload,
-                        evidence: e.evidence,
+                        // That the GM called it impossible is told by the
+                        // marks on what they are shown, or not at all.
+                        evidence: match e.evidence {
+                            Evidence::AuthoredImpossible => Evidence::Authored,
+                            other => other,
+                        },
                         publisher: plain(&e.publisher.pack),
                     },
                 );

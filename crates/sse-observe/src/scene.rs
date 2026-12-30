@@ -162,6 +162,18 @@ fn gm_view(d: &Disclosure) -> DataView {
     }
 }
 
+/// Facts that say only what the GM did to a thing: who chose a system's place
+/// among the stars and whether it suits it, what was written over, what was
+/// asked for. Whatever a data view says, they are for the GM alone.
+pub const THE_GMS_DOING: [&str; 6] = [
+    "galaxy.history_edits",
+    "star.authored_over",
+    "star.drawn",
+    "system.age_impossible",
+    "system.star_slot_by",
+    "system.star_slot_fits",
+];
+
 fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Option<SceneSubject> {
     let d = inp.disclosure;
     // SV1: GM only means nothing at all, not even a note or a tag.
@@ -187,7 +199,10 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
         marks: Vec::new(),
     };
     for (f, val) in inp.state.facts.get(a).into_iter().flatten() {
-        if d.is_internal(f) || told.contains_key(f) {
+        if d.is_internal(f)
+            || told.contains_key(f)
+            || (audience != GM && THE_GMS_DOING.contains(&f.as_str()))
+        {
             continue;
         }
         let tier = d.field_tier(f);

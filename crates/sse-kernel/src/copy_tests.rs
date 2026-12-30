@@ -1019,7 +1019,13 @@ fn a_known_system_has_its_place_among_the_stars() {
     assert_eq!(here(&a), here(&b));
     let n = |r: &J| r["local"]["stars"].as_array().unwrap().len();
     assert_eq!(n(&a), n(&b));
-    for s in ["star.drawn", "authored_over"] {
+    for s in [
+        "star.drawn",
+        "authored_over",
+        "star_slot_by",
+        "star_slot_fits",
+        "impossible",
+    ] {
         assert!(!all.contains(s), "{s}: {all}");
     }
     // Its mass kept back by hand: the star the galaxy drew there, in its place.

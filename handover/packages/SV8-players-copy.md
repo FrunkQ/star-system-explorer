@@ -115,3 +115,10 @@ are not: they come of the pull of the other planets, which a table may not have 
 there (only the GM's climate page reads it). Renaming opened a leak: a secret thing renamed at a later date than it was
 placed, then revealed, still had its old name in its history in the copy. A thing now goes by the name its audience is
 told at every date. So a player who looks back sees the present name, where the GM sees the one it had.
+
+After the merge (PR 1491), 30 Dec. A known system's place among the galaxy's stars was not in the copy, so a player's
+machine had no stars round a system away from home (found by the megastructures' thread, who wrote the mend): the slot
+goes now, with the star drawn there laid over only by what they are told. And a player could read how the slot was
+picked ("gm") and that it did not suit the star. Such facts say only what the GM did, so no audience is shown them,
+whatever a data view says (`THE_GMS_DOING` in sse-observe's scene.rs). That the GM called a value impossible goes only as
+the mark on a value they are shown.
