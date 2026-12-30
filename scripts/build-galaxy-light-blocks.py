@@ -1448,6 +1448,91 @@ atoms.append(atom(
     "Mixing length one third of the height times the stir's speed; where the gas is thin its height is held at half its distance from the middle. The stirring speed is the measured one for cold gas, atomic and molecular, by date.",
     ex, constants={"G": "sheet/G"}))
 
+GG72 = "Gunn, J. E. and Gott, J. R. 1972, ApJ 176, 1: on the infall of matter into clusters of galaxies and some effects on their evolution; section V, a galaxy's gas is pushed off where the wind it meets beats its disc's pull. doi:10.1086/151605"
+RB06 = "Roediger, E. and Brüggen, M. 2006, MNRAS 369, 567: ram pressure stripping of disc galaxies, the role of the inclination angle; a tilt matters little until within about 30 degrees of edge on. doi:10.1111/j.1365-2966.2006.10335.x"
+RB07 = "Roediger, E. and Brüggen, M. 2007, MNRAS 380, 1399: ram pressure stripping of disc galaxies orbiting in clusters I; the rule of Gunn and Gott follows the edge of the gas along a whole orbit well, though the gas leaves more slowly. doi:10.1111/j.1365-2966.2007.12241.x"
+KUL23 = "Kulier, A. et al. 2023, ApJ 954, 177: ram pressure stripping in the EAGLE simulation; the disc rule loses cold gas somewhat slower than whole simulated galaxies do. doi:10.3847/1538-4357/aceda3"
+
+ex = [dict(S=S_ * PER_PC2, O=O_ * PER_PC2, p=2 * math.pi * G6 * S_ * O_ * PER_PC2 ** 2) for S_, O_ in [(10.0, 60.0), (1.0, 3.0), (100.0, 1000.0)]]
+atoms.append(atom(
+    "sse.galaxy.gas_held",
+    [("galaxy.gas_surface_density", "S"), ("galaxy.disc_surface_density", "O")],
+    [("galaxy.gas_hold", "p")],
+    [],
+    [GG72, RB06, RB07, KUL23], "ρ v² > 2π G Σ_disc Σ_gas",
+    "The push it takes to blow the gas off a galaxy's disc",
+    "p = 2 * pi * G * O * S",
+    {"S": {"kind": "galaxy.gas_surface_density", "unit": "kg m-2", "name": "gas on each square metre of the disc"},
+     "O": {"kind": "galaxy.disc_surface_density", "unit": "kg m-2", "name": "stars and gas on each square metre of the disc"},
+     "G": {"kind": "constant.G", "unit": "m3 kg-1 s-2", "name": "gravitational constant"}},
+    {"p": {"kind": "galaxy.gas_hold", "unit": "Pa", "name": "push of a wind that the disc's pull on its gas can just withstand"}},
+    {"text": "Gunn and Gott 1972, ApJ 176, 1", "doi": "10.1086/151605", "where": "section V"},
+    "A small galaxy falling into a big one flies through the thin hot gas round it, and feels a wind. The wind peels its cold gas away from the outside in, for there the disc's pull is weakest. Each time it swings close the wind is stronger, and a little more goes.",
+    "The wind's push is its density times its speed squared. The rule is for a disc that meets the wind face on; one tilted to it fares much the same until it flies within about 30 degrees of edge on. The pull of the galaxy's dark halo and bulge is left out, and so is the gas its own exploding stars loosen, which work against each other.",
+    ex, constants={"G": "sheet/G"}))
+
+MCC08 = "McCarthy, I. G. et al. 2008, MNRAS 383, 593: ram pressure stripping the hot gaseous haloes of galaxies in groups and clusters; the rule of Gunn and Gott for a ball of hot gas, and how long the stripping takes. doi:10.1111/j.1365-2966.2007.12577.x"
+
+def hot_edge(m_, R, V, P, a=2.0, b=2 / 3):
+    return V * math.sqrt(a * m_ / (4 * math.pi * R * P)), b * R / (V * math.sqrt(5 / 6))
+
+ex = []
+for m_, R_, V_, P_ in [(5e9, 100.0, 7e4, 1e-14), (1e9, 60.0, 4e4, 1e-15), (1e8, 30.0, 2.5e4, 1e-13)]:
+    E_, T_ = hot_edge(m_ * MSUN, R_ * KPC, V_, P_)
+    ex.append(dict(m=m_ * MSUN, R=R_ * KPC, V=V_, P=P_, a=2.0, b=2 / 3, r=E_, t=T_))
+atoms.append(atom(
+    "sse.galaxy.hot_gas_edge",
+    [("galaxy.hot_gas_mass", "m"), ("galaxy.halo_radius", "R"), ("galaxy.halo_speed", "V"), ("galaxy.wind_push", "P")],
+    [("galaxy.hot_gas_edge", "r"), ("galaxy.hot_gas_strip_time", "t")],
+    [par("hot_gas_grip", "a", 2.0, [1.5, 3.0], "how firmly a halo holds its hot gas, over G M ρ / R (a ball whose mass goes as its radius: π/2)"),
+     par("hot_gas_haste", "b", 2 / 3, [0.5, 0.7], "how long the stripping takes, over the time sound takes to cross the gas")],
+    [MCC08], "ρ v² > 2 G M(R) ρ_gas(R) / R, over 2/3 of a sound crossing",
+    "How far out a galaxy keeps its hot gas in a wind",
+    "r = V * sqrt(a * m / (4 * pi * R * P))\nt = b * R / (V * sqrt(5 / 6))",
+    {"m": {"kind": "galaxy.hot_gas_mass", "unit": "kg", "name": "mass of the galaxy's own hot gas"},
+     "R": {"kind": "galaxy.halo_radius", "unit": "m", "name": "how far out that gas goes now"},
+     "V": SPEED,
+     "P": {"kind": "galaxy.wind_push", "unit": "Pa", "name": "push of the wind it meets: the thin gas's density times the speed squared"},
+     "a": {"kind": "model.hot_gas_grip", "unit": "1", "name": "how firmly the halo holds its gas"},
+     "b": {"kind": "model.hot_gas_haste", "unit": "1", "name": "how long the stripping takes, over a sound crossing"}},
+    {"r": {"kind": "galaxy.hot_gas_edge", "unit": "m", "name": "how far out the gas can stay"},
+     "t": {"kind": "galaxy.hot_gas_strip_time", "unit": "s", "name": "time in which all that lies further out is swept off"}},
+    {"text": "McCarthy et al. 2008, MNRAS 383, 593", "doi": "10.1111/j.1365-2966.2007.12577.x", "where": "sections 3.1 and 3.2"},
+    "Every big galaxy sits in a cloud of thin hot gas, from which its new stars will be made. When it falls into a bigger one, a wind strips that cloud from the outside. What is left keeps feeding it for billions of years, so a large companion can go on shining blue long after it was caught.",
+    "Hot gas as an isothermal sphere in a halo whose mass goes as its radius, so G M / R is the halo's speed squared, and sound goes at √(5/6) of that speed. The two figures were set once against computer runs of one galaxy and then matched the others to a tenth, for companions under about a tenth of the bigger one's mass.",
+    ex))
+
+HUA97 = "Huang, S. and Carlberg, R. G. 1997, ApJ 480, 503: sinking satellites and tilting disk galaxies; a disc leans as one, and by how much. doi:10.1086/303977"
+WAN26 = "Wang, Y. et al. 2026, ApJ 1006, 160: a universal dance of galactic disks; how a distant mass twists a ring of matter, 3/2 G m M r² sin β cos β / R³ (appendix F). doi:10.3847/1538-4357/ae80a2"
+
+def twist(m_, M, R, r, c, s=2.2):
+    return 9 * G6 * m_ * M * R * R * c * math.sqrt(1 - c * c) / (r * r + (s * R) ** 2) ** 1.5
+
+ex = []
+for m_, M_, R_, r_, c_ in [(1e10, 5e10, 3.0, 30.0, 0.7), (3e9, 4e10, 2.5, 12.0, -0.4), (2e11, 6e10, 3.5, 60.0, 0.1)]:
+    v = dict(m=m_ * MSUN, M=M_ * MSUN, R=R_ * KPC, r=r_ * KPC, c=c_)
+    ex.append(dict(v, s=2.2, T=twist(v["m"], v["M"], v["R"], v["r"], v["c"])))
+atoms.append(atom(
+    "sse.galaxy.companion_twist",
+    [("galaxy.satellite_held_mass", "m"), ("galaxy.disc_mass", "M"), ("galaxy.disc_scale_length", "R"), ("galaxy.companion_distance", "r"), ("galaxy.companion_overhead", "c")],
+    [("galaxy.companion_twist", "T")],
+    [par("twist_softens", "s", 2.2, [1.0, 4.0], "how far out the twist stops growing as the companion comes closer, in disc scale lengths")],
+    [WAN26, HUA97], "9 G m M R_d² (n·z)(n × z) / r³",
+    "How hard a companion twists a disc over",
+    "T = 9 * G * m * M * R * R * c * sqrt(1 - c * c) / ((r * r + s * R * s * R) * sqrt(r * r + s * R * s * R))",
+    {"m": {"kind": "galaxy.satellite_held_mass", "unit": "kg", "name": "what the companion still holds"},
+     "M": {"kind": "galaxy.disc_mass", "unit": "kg", "name": "mass of the disc"},
+     "R": {"kind": "galaxy.disc_scale_length", "unit": "m", "name": "the disc's scale length"},
+     "r": {"kind": "galaxy.companion_distance", "unit": "m", "name": "distance of the companion from the disc's middle"},
+     "c": {"kind": "galaxy.companion_overhead", "unit": "1", "name": "where it stands over the disc: 1 over a pole, 0 level with it, -1 over the other pole"},
+     "G": {"kind": "constant.G", "unit": "m3 kg-1 s-2", "name": "gravitational constant"},
+     "s": {"kind": "model.twist_softens", "unit": "1", "name": "where the twist stops growing"}},
+    {"T": {"kind": "galaxy.companion_twist", "unit": "kg m2 s-2", "name": "the twist: how fast it changes the disc's turning"}},
+    {"text": "Wang et al. 2026, ApJ", "doi": "10.3847/1538-4357/ae80a2", "where": "appendix F, summed over an exponential disc"},
+    "A companion pulls harder on the near side of a disc than on the far side. If it stands above or below the disc, that tips the disc over, a little on each pass, and the whole sheet of stars swings round like a spinning top. Over the poles, or level with the disc, it does not tip it at all.",
+    "A thin exponential disc, whose stars lie 6 R_d² from the middle on average (squared), and a companion far outside it. Closer than a couple of scale lengths the far-off rule would run away, so there it is held back; that figure is a choice, not a measurement. The disc leans as one sheet, as computer runs find for all but its outermost edge.",
+    ex, constants={"G": "sheet/G"}))
+
 # SX1: what steps a pushed star's path (crates/sse-cosmos/src/pushed.rs).
 def pull(R, z, v, D, s, n, h=0.3 * KPC):
     S = R * R + z * z
@@ -1473,7 +1558,7 @@ atoms.append(atom(
     [pull(8 * KPC, 0.02 * KPC, 2.3e5, 8.178 * KPC, -0.05, 2.4e-15), pull(9 * KPC, 0.5 * KPC, 2.3e5, 8.178 * KPC, -0.05, 2.4e-15)]))
 
 d = {"format": "sse.formulas/1", "family": "sse.galaxy",
-     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it and what arms a passing galaxy raises (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), what its turning is and does (AM1), and how its gas cools, lands, makes stars and blows away, how companions fall in, and when a disc is steady (AM2); how winds lift, throw out and bring back gas, how hot gas cools and a black hole keeps it hot, what falls in at all, how holes grow, what mergers do, and how metals spread (AM5). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it and what arms a passing galaxy raises (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), what its turning is and does (AM1), and how its gas cools, lands, makes stars and blows away, how companions fall in, and when a disc is steady (AM2); how winds lift, throw out and bring back gas, how hot gas cools and a black hole keeps it hot, what falls in at all, how holes grow, what mergers do, and how metals spread (AM5); and what push blows a companion's cold and hot gas away (AM6), and how a companion tips a disc over (AM3). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
      "atoms": atoms}
 text = json.dumps(d, indent=1, ensure_ascii=False) + "\n"
 if "--check" in sys.argv:

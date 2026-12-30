@@ -51,6 +51,17 @@ fn every_shipped_world_decodes_to_the_packed_totals() {
                 "{id} shelf level {l} decodes to other shares than were packed"
             );
         }
+        // L7m: the coast's own heights and the level its water stands at.
+        assert_eq!(e.coast_sums.len(), e.coast_files.len(), "{id}");
+        assert_eq!(e.water_sums.len(), e.water_files.len(), "{id}");
+        for l in 0..e.coast_files.len().max(e.water_files.len()) {
+            let (coast, water) = mw.coast_levels(l as u8);
+            assert_eq!(
+                (coast.map(|x| x.sum()), water.map(|x| x.sum())),
+                (e.coast_sums.get(l).copied(), e.water_sums.get(l).copied()),
+                "{id} coast level {l} decodes to other heights than were packed"
+            );
+        }
         // L7b: a patch's levels hold only their area's tiles, each decoded exactly as packed.
         for (i, p) in e.patches.iter().enumerate() {
             let held = mw.patch_levels(i).expect("patch held");

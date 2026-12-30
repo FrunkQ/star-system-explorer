@@ -384,7 +384,6 @@ fn seen(
         Look {
             rel_pc: rel,
             g,
-            quench_gyr: None,
             address: &h.address,
             halo_mass: h.mass,
             stars_kept: 1.0,
@@ -400,11 +399,10 @@ fn seen(
 }
 
 /// One galaxy to look at: where it is from the observer (pc), its grown
-/// history, and when (if ever) its star formation stopped.
+/// history.
 struct Look<'a> {
     rel_pc: [f64; 3],
     g: &'a Galaxy,
-    quench_gyr: Option<f64>,
     address: &'a str,
     halo_mass: f64,
     /// GH2: the share of its stars still bound (tidal stripping).
@@ -455,10 +453,7 @@ fn look(
     if t_emit <= 0.0 {
         return Ok(None);
     }
-    // A satellite stops forming stars a while after it falls in (its gas
-    // is stripped): its stars are those born by then, aged to t_emit.
-    let t_stop = lk.quench_gyr.map_or(t_emit, |q| q.min(t_emit));
-    let then = state_at(g, t_stop);
+    let then = state_at(g, t_emit);
     if then.stars <= 0.0 || lk.stars_kept <= 0.0 {
         return Ok(None);
     }
@@ -507,7 +502,7 @@ fn look(
         "stellar_mass_now_msun": g.now.stars * kept,
         // G3's envelope: the galaxy chart follows its tree (GH3).
         "about": true,
-        "sfr_msun_yr": if t_stop < t_emit { 0.0 } else { then.sfr },
+        "sfr_msun_yr": then.sfr,
         "morphology": morph,
         "half_light_kpc": r_half_kpc,
         "half_light_arcmin": ang_arcmin,
@@ -519,7 +514,7 @@ fn look(
         // Nearest first.
         return Ok(Some((d_mpc, out)));
     }
-    let formed = births(g, t_stop);
+    let formed = births(g, t_emit);
     // Stars brought in by mergers and smooth accretion (G3's ex-situ stars)
     // are in `then.stars` but not in its own star formation history, so the
     // history alone leaves them dark: a group's central elliptical, mostly
@@ -534,7 +529,7 @@ fn look(
     };
     let born: Vec<(f64, f64)> = formed
         .into_iter()
-        .map(|(age, mass)| (age + (t_emit - t_stop), mass * kept * lit))
+        .map(|(age, mass)| (age, mass * kept * lit))
         .collect();
     // Rest-frame L_λ (W per m).
     let l_rest = |lam: f64| -> f64 {
@@ -647,8 +642,14 @@ pub(crate) fn satellites_seen(
     // slice (GH2 cut 3), built once for every satellite; each member's own
     // galaxy and orbit in it (shared with GH3's feed).
     let host_galaxy = sse_cosmos::galaxy::evolve(c, gp, host);
-    let (_, members) = sse_cosmos::feed::members(c, hs, gp, op, host, &host_galaxy, &tree, t_obs)
-        .map_err(|e| err("bad_address", e))?;
+    let (_, mut members) =
+        sse_cosmos::feed::members(c, hs, gp, op, host, &host_galaxy, (&tree, &[]), t_obs)
+            .map_err(|e| err("bad_address", e))?;
+    // Seen from our own disc, as it stands today (AM3).
+    let ours = st.env.galaxy.assembled.as_ref();
+    if let Some(q) = ours.and_then(|a| a.frame.as_ref()) {
+        members.iter_mut().for_each(|mb| mb.turned(q));
+    }
     let mut out = vec![];
     let (mut drawn, mut merged) = (0u64, 0u64);
     let mut remains: std::collections::BTreeMap<String, u64> = Default::default();
@@ -694,7 +695,6 @@ pub(crate) fn satellites_seen(
             Look {
                 rel_pc: rel,
                 g,
-                quench_gyr: fate.quench_gyr,
                 address: &halo.address,
                 halo_mass: p.mass_at_infall_msun,
                 stars_kept: fate.stars_kept,

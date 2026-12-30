@@ -124,8 +124,8 @@ Every row is a dated transfer with two ends. Nearly every number is already work
 Row 5, the twist of a pass: a thin disc of mass M and scale length R, with a body of mass m at distance r in direction n,
 feels a twisting force 9 G m M R^2 (n.z)(n x z) / r^3, summed over the stored path points near the pass. The companion's orbit
 loses the same amount. For a companion with 0.3 of the mass inside its distance, passing at ten scale lengths, that is about
-five degrees. Inside the disc the formula is softened (a fudge, named in section 11). **This closed form is mine and must be
-checked** against a published one before AM3 is built.
+five degrees. Inside the disc the formula is softened (a fudge, named in section 11). The closed form was checked
+before AM3 was built (29 Dec 2026): it is Wang et al. 2026's pull on a ring (appendix F) summed over an exponential disc, and a star-by-star sum agrees.
 
 Rows 12 and 13 need the gas and the stars kept as separate entries. That is what lets a gas-poor galaxy end up with gas
 turning against its stars.
@@ -231,7 +231,8 @@ the galaxy design already lists): each is one authored entry in the account, act
 | AM0 measure | The survey as a kept, ignored test and scoreboard. Find out why the summed orbits give twice the simulated halo spin and twice the spread: the orbit draw is two flat ranges where the cited paper has a peaked spread; mass and angular momentum that end beyond the halo's edge; how big the tree's biggest members are. Settles question 1 | none | 1 day |
 | AM1 the ledger, read only | The record, the entries, flows 2 to 4 and 6 to 11 worked out beside today's loop; the closure test; op `galaxy_spin`; a row on the galaxy chart. Nothing reads it, no galaxy changes | none | 2 days |
 | AM2 disc size from the account | `disc_kpc` read off the account; `disc_factor` goes; halo entry by question 1; home wish checked; before and after pictures of the showcase on the PC | core, once; generator epoch | 2 to 3 days |
-| AM3 the moving axis | Flow 5; axis through time; passes and tails read against it; tilt and warp marks carry angles; the lean draw goes; the picture reads the axis (render thread, small) | core, once | 3 days |
+| AM3 the moving axis | Flow 5; axis through time; passes and tails read against it; tilt and warp marks carry angles; the lean draw goes; the picture reads the axis (render thread, small). Built 29 Dec 2026, but for the lean draw, which stays as a companion's own spin | core, once | done |
+| AM6 a companion's gas, pass by pass (added) | Built with AM3, 29 Dec 2026: rows 4 and 10 carry a companion's gas at the dates its orbit loses it. Log: `handover/packages/R6-galaxies-on-the-engine.md` | core, once | done |
 | AM4 gas and stars apart | Flows 12 and 13; counter-rotating and misaligned gas; bulge rotation; chart words; a mark the picture can draw (dust lane at an angle, polar ring) | core, once | 3 days |
 | AM5 hooks | The figures of section 8 in the pack and in Orac's list; history edits; the engine's stock when R6 lands | pack hash | 1 to 2 days |
 

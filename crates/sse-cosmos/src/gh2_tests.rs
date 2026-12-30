@@ -1,7 +1,7 @@
 //! GH2: orbits and the four processes after infall (design 7.3 and 10).
 
 use super::*;
-use crate::assembly::{mass_today_for, tree, AssemblyParams, Level};
+use crate::assembly::{tree, AssemblyParams, Level};
 use crate::haloes::{HaloParams, Haloes};
 use sse_core::{Address, Seed};
 
@@ -130,7 +130,7 @@ fn leapfrog_energy_drifts_less_than_a_thousandth_over_a_hubble_time() {
 fn chart(w: &World, name: &str, op: &OrbitParams) -> Vec<(crate::assembly::Progenitor, Fate)> {
     let hs = haloes(w);
     let h = hs.median(1.0e12, name);
-    let (host, gp, _) = host_of(w, &h, op);
+    let (_, gp, galaxy) = host_of(w, &h, op);
     let t = tree(
         &w.c,
         hs.seed,
@@ -140,48 +140,11 @@ fn chart(w: &World, name: &str, op: &OrbitParams) -> Vec<(crate::assembly::Proge
         Level::Chart,
     )
     .unwrap();
-    let d = sse_core::Draws::new(
-        hs.seed,
-        h.address.parse().unwrap(),
-        sse_core::Stream::new(crate::assembly::FILL_STREAM).unwrap(),
-    );
-    t.progenitors
-        .iter()
-        .map(|p| {
-            let k = p.draw_base;
-            let u = [
-                d.unit(k + 2),
-                d.unit(k + 3),
-                d.unit(k + 4),
-                d.unit(k + 5),
-                d.unit(k + 6),
-            ];
-            let ph = hs.median_at(
-                mass_today_for(&w.c, p.mass_at_infall_msun, p.z_infall),
-                &p.address.parse().unwrap(),
-            );
-            let pg = crate::galaxy::evolve(&w.c, &gp, &ph);
-            let s = state_at(&pg, p.t_infall_gyr);
-            let grip = Grip {
-                stars_msun: s.stars,
-                gas_msun: s.gas,
-                disc_kpc: s.disc_kpc,
-                gas_scale: s.gas_scale(gp.structure.gas_scale_factor),
-            };
-            let b = infall(
-                &w.c,
-                &gp,
-                op,
-                h.mass_at(p.z_infall),
-                &p.address,
-                p.mass_at_infall_msun,
-                p.z_infall,
-                p.t_infall_gyr,
-                u,
-                Some(grip),
-            );
-            (p.clone(), follow(&host, &b, w.c.age_gyr(), op))
-        })
+    crate::feed::members(&w.c, &hs, &gp, op, &h, &galaxy, (&t, &[]), w.c.age_gyr())
+        .unwrap()
+        .1
+        .into_iter()
+        .map(|mb| (mb.progenitor, mb.fate))
         .collect()
 }
 
@@ -418,6 +381,7 @@ fn still_host(mass_msun: f64, c: f64) -> (Host, f64) {
         n,
         radii,
         g,
+        axis: Default::default(),
     };
     (host, edge)
 }
@@ -652,4 +616,70 @@ fn a_jolt_frees_part_of_a_halo_and_never_all() {
         let ours = 1.0 - unshaken(heat);
         assert!((ours - freed).abs() < 0.07, "{heat}: {ours}");
     }
+}
+
+/// A companion hands over just the matter it fell in with, whichever way its
+/// gas goes, and small ones run out of it first: those of 1e7 to 1e8 solar
+/// masses of stars stop within about 2 Gyr, bigger ones go on for longer
+/// (Fillingham et al. 2015, doi:10.1093/mnras/stv2058; Wetzel, Tollerud and
+/// Weisz 2015, doi:10.1088/2041-8205/808/1/L27).
+#[test]
+fn companions_hand_over_what_they_had_and_small_ones_stop_first() {
+    use crate::feed::Arrival::*;
+    let w = world();
+    let op = OrbitParams::default();
+    let cosmic = w.c.p.omega_b / w.c.p.omega_m;
+    let mut waits: [Vec<f64>; 2] = Default::default();
+    let mut slowly = 0;
+    for name in ["mw0", "mw1", "mw2", "mw3"] {
+        let hs = haloes(&w);
+        let h = hs.median(1.0e12, name);
+        let (_, gp, galaxy) = host_of(&w, &h, &op);
+        let p = AssemblyParams::default();
+        let t = tree(&w.c, hs.seed, &h, 0.0, &p, Level::Chart).unwrap();
+        let now = w.c.age_gyr();
+        let (_, all) =
+            crate::feed::members(&w.c, &hs, &gp, &op, &h, &galaxy, (&t, &[]), now).unwrap();
+        for mb in &all {
+            let (fell, at) = (mb.fell(), &mb.galaxy.now);
+            let mut gave = 0.0;
+            let mut lots = 0;
+            for a in crate::feed::arrivals(&w.c, std::slice::from_ref(mb)) {
+                gave += match a {
+                    Halo { stars, .. } => stars,
+                    Hot { gas, .. } => gas,
+                    Merge { stars, gas, .. } => stars + gas,
+                    Infall { gas, .. } => gas,
+                    Pass { .. } => 0.0,
+                };
+                lots += usize::from(matches!(a, Hot { .. }));
+            }
+            if mb.fate.ended().1 == crate::infall::SURVIVES {
+                let kept = mb.fate.kept.last().copied().unwrap_or(1.0);
+                gave += kept * at.stars + at.gas + at.hot_msun;
+            }
+            let had = cosmic * mb.progenitor.mass_at_infall_msun;
+            let had = had.max(fell.stars + fell.gas + fell.hot_msun);
+            assert!((gave / had - 1.0).abs() < 1.0e-6, "{gave:e} of {had:e}");
+            slowly += usize::from(lots > 3);
+            // How long it went on for, or has so far.
+            let bin = match fell.stars {
+                x if (1.0e7..1.0e8).contains(&x) => 0,
+                x if x >= 3.0e8 => 1,
+                _ => continue,
+            };
+            let to = mb.fate.quench_gyr.unwrap_or(mb.ends());
+            if mb.fate.quench_gyr.is_some() || to - fell.t_gyr > 2.0 {
+                waits[bin].push(to - fell.t_gyr);
+            }
+        }
+    }
+    for w in &mut waits {
+        w.sort_by(f64::total_cmp);
+    }
+    println!("Gyr until they stop: {waits:.2?}; {slowly} gave gas in over three lots");
+    let [small, big] = waits.map(|w| w[w.len() / 2]);
+    assert!((0.3..2.5).contains(&small), "{small}");
+    assert!(big > 1.5 * small, "{big} against {small}");
+    assert!(slowly > 10, "{slowly}");
 }

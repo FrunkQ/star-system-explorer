@@ -221,19 +221,13 @@ pub struct Whitecaps {
     pub source: String,
 }
 
-/// W7c part 1: land and sea as two columns in each band, coupled by the
-/// band's own diffusion across its coasts.
+/// W7c part 1: land and sea as two columns in each band, coupled by
+/// the air that crosses its coasts.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct LandSeaSettings {
     /// Coasts a line along a band crosses when the world does not say
     /// (2: one continent and one sea per band).
     pub coasts_per_band: f64,
-    /// Upper bound on the land-sea coupling per square metre of band,
-    /// W m⁻² K⁻¹ (the formula grows as 1 / cos² φ toward the poles).
-    pub max_coupling_w_m2_k: f64,
-    /// Column-mean zonal wind as a share of the thermal wind at the top of
-    /// the thermal depth (a wind rising linearly with height gives ½).
-    pub column_wind_ratio: f64,
     pub source: String,
 }
 

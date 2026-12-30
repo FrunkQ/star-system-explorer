@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `ebm.rs` outgoing heat `A + B T` over land in winter (SE1) | The ground's air and the air column are at one temperature | Still, dark winters pool cold air on the ground below a warmer layer: Verkhoyansk is -14 C in January (real -45), Yakutsk -19 (real -37). South Siberia's summers are too hot for want of evaporation (Irkutsk 35 C in July, real 20) | A surface layer under the column, joined by an exchange that weakens as it grows stable; and heat spent on evaporation over land | Open |
