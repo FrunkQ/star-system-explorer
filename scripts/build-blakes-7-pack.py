@@ -131,12 +131,13 @@ def liberator():
         {"id": "pod-grey", "name": "Pod grey", "base": "paint-white", "colour": [0.36, 0.37, 0.38]},
         {"id": DRIVE_GREEN, "name": "Drive green", "colour": [0.02, 0.38, 0.05], "roughness": 0.5, "glow": 0.5, "glow_colour": [0.05, 0.9, 0.12], "glow_is": "always"},
     ]}
+    # No running lights (Alex, 30 Dec 2026): the build says none, as any design may.
     return {
         "format": "sse.design/1", "id": f"{NS}.liberator", "name": "Liberator", "class": "ship",
         "about": "Found adrift with nobody aboard, and quicker than anything the Federation could send after her. Nobody knows who "
                  "built her, the computer is choosy about which questions it answers, and the crew mostly want to be somewhere "
                  "else. Every figure is ours: the programme gives none.",
-        "made": {"build": {"format": "sse.build/1", "name": "Liberator", "fuels": ["deuterium"], "crew": 6, "looks": looks, "parts": parts}},
+        "made": {"build": {"format": "sse.build/1", "name": "Liberator", "fuels": ["deuterium"], "crew": 6, "running_lights": 0, "looks": looks, "parts": parts}},
         "year": 2800, "fit_out": {"crew": 6},
     }
 

@@ -221,6 +221,7 @@
         "deuterium"
        ],
        "crew": 6,
+       "running_lights": 0,
        "looks": {
         "materials": [
          {
