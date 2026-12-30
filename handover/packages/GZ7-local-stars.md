@@ -197,12 +197,16 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   edge of every fade and dropped the rest of that step. A step shorter than a third of the fade now goes straight in
   (`journeyStep`); slow devices still stop there first.
 
-## A small neighbour's streaks (30 Dec 2026)
+## A neighbour galaxy's streaks (30 Dec 2026)
 
-- In the 4K film (Varrow in cell 1199,0,0) a companion galaxy at the right edge was streaked at 25 to 27 s. A companion's
-  disc is laid by our own galaxy's drawing, which gave it our disc's heights in kpc, and its few wide cells in many
-  different heights: each tall one showed as a bar across the arms. A companion's heights now go with its scale length
-  (`heights_rd_kpc`) and its cells stand level (`flat`). Our own galaxy's drawing is unchanged.
+- In the 4K film (Varrow in cell 1199,0,0) a companion galaxy at the right edge was streaked at 25 to 27 s: parallel cream
+  needles, all lying one way, across its arms. Every shaped cloud was flattened as seen along the middle of the picture,
+  though it was placed in true perspective. Far off the middle the two lines of sight differ, so a disc whose sheet lies
+  edge on to the picture's axis had flat cells drawn as needles. Each is now seen along its own line of sight
+  (`gpu-light-cloud.ts` `seen`, `lean`), light and dust alike, so near an edge every shaped cloud changes a little.
+- Found on the way: a companion's disc is laid by our own galaxy's drawing, which gave it our disc's heights in kpc, and its
+  few wide cells in many different heights, so small ones were streaked however they were seen. The heights now go with its
+  scale length (`heights_rd_kpc`) and its cells stand level (`flat`). Our own galaxy's cells are laid as before.
 - Ixora came in over the whole rest of the fade after Varrow had gone, so at 27 s it had about 15% of its light. It now
   comes in quickly as soon as Varrow is out (`TURNS.world`).
 - Open: at 28 s that galaxy becomes a plain oval lying another way. The system's sky draws it from the kernel's tilt and
