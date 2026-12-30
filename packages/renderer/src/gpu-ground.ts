@@ -136,7 +136,7 @@ export interface GroundGpu {
   readonly group: Group;
   /** What on the ground casts the sun's shadow (gpu-shadow.ts): the rocks and plants drawn as shapes. */
   readonly casters: Group;
-  /** Re-centre on the eye, bake what is new (a whole new level only while under `budget` nodes this frame; at least one), upload what changed. */
+  /** `c`: any baked ground of the size this was made for. Re-centre on the eye, bake what is new (a whole new level only while under `budget` nodes this frame; at least one), upload what changed. */
   place(c: GroundClipmap, f: GroundFrame, budget?: number): { finest: number; drawn: number; triangles: number; baked: number; rocks: number; rocks_version: number; busy: boolean; standing: number; plants: PlantsDrawn & { version: number } };
   /** The standing rock to draw in the ground's material (ground-standing.ts; null: none). */
   setStanding(m: StandingMesh | null): void;
@@ -913,6 +913,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const uploaded = new Int32Array(levels).fill(-1);
   let lookVersion = -1;
   let wornKey = "";
+  /** The baked ground last placed: another one has counts of its own, so all that was sent for the last is sent again. */
+  let placed: GroundClipmap | null = null;
   return {
     group,
     casters,
@@ -922,6 +924,15 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       standingFollowed = "";
     },
     place(c, f, budget = 0) {
+      if (c !== placed) {
+        placed = c;
+        uploaded.fill(-1);
+        lookVersion = standingRefined = -1;
+        standingFollowed = "";
+        used = [];
+        // Some caves' cuts can stand in the same places with other rims.
+        if (holeKey) holeKey = "another ground";
+      }
       const above = f.eye[2] - (Number.isFinite(c.heightAt(f.eye[0], f.eye[1])) ? c.heightAt(f.eye[0], f.eye[1]) : f.eye[2]);
       const want = finestFor(c, above);
       const baked = c.update(f.eye[0], f.eye[1], want, budget);

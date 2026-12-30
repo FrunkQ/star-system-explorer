@@ -449,7 +449,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
         busy = false;
         return 0;
       }
-      if (c !== lastMap) ((widths = SHAPE_REACH), byClass.clear(), stale.clear(), (job = null), (lastMap = c), (lastVersion = -1));
+      if (c !== lastMap) ((widths = SHAPE_REACH), byClass.clear(), stale.clear(), (job = null), (lastMap = c), (lastVersion = -1), meshes.forEach((m) => (m.count = 0)));
       const v0 = c.levels[0]!.version;
       if (sun[0] * lastSun[0] + sun[1] * lastSun[1] + sun[2] * lastSun[2] < 0.99985) {
         lastSun = [sun[0], sun[1], sun[2]];

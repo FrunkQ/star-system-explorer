@@ -158,3 +158,10 @@ The PC's runs of the evening passed, but still showed the page's own script hold
   text again. Left as it is: sharing one device between the views is a change to the world stage, for its owner. The other
   9 were in the same canvas, the world's own 53 KB shader among them, thrown away and built again two seconds after each
   opening. `stage/builds.ts` now keeps the last 24 nothing draws with: none is built twice.
+
+**On the PC (30 Dec, RTX 4070, `aurora`, one profiled run each):** the longest pause went from 7.2 s to 1.1 s in WebGL2.
+In Chrome's WebGPU it went from 5.7 s to 2.8 s only, four times over: each time the ground was laid again (as its caves
+and its character come in) its graphics half was made anew, and three.js wrote all its shaders out again, 1.7 to 2.0 s.
+The ground's shaders depend on its size and the device's tier alone, never on what was baked, so `setGround` now keeps
+them and hands them the new ground (`place` sends everything again when the ground is another one). Here it is made once
+a landing in place of three times. `ground-laid-again.test.ts` holds that nothing of the ground before stays.
