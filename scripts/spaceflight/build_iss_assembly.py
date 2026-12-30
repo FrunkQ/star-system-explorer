@@ -172,7 +172,7 @@ MASS={"iss-zarya":19323,"iss-pma":1589,"iss-unity":11612,"iss-zvezda":19051,"iss
 for p in parts:
     m=MASS.get(p["id"])
     if m: p["figures"]["dry_t"]={"v":m/1000,"unit":"t","src":p["credit"],"mark":"cited","check":"unverified","why":"its mass as launched, from the agency's element page"}
-open('store-packs/spaceflight-parts/builds/parts.json','w').write(json.dumps({"about":"Historic craft parts (track HC): station modules, trusses and arrays at the size they flew, drawn as plain shapes. Sizes from the agencies' pages, marked unverified until the paper search (1 Dec 2026). Masses as launched for the modules and trusses; arrays and radiators weighed per square metre by their kind.","sources":sources,"parts":forms.dress(parts)},indent=1))
+open('store-packs/spaceflight-parts/builds/parts.json','w').write(json.dumps({"about":"Historic craft parts: station modules, trusses and arrays at the size they flew, drawn as plain shapes. Sizes from the agencies' pages, marked unverified until the paper search (1 Dec 2026). Masses as launched for the modules and trusses; arrays and radiators weighed per square metre by their kind.","sources":sources,"parts":forms.dress(parts)},indent=1))
 # Every array and radiator went up on the module or truss it is on, whose launch mass counts it.
 for e in els:
     if e["part"] in ("iss-saw","iss-radiator","iss-zarya-wing","iss-zvezda-wing"):

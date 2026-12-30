@@ -806,7 +806,7 @@ def studies():
     rockets = [{"id": "sea-dragon", "name": "Sea Dragon", "family": "Sea Dragon", "year": 1962, "launches": 0, "flown": False,
                 "about": "Robert Truax's 1962 design at Aerojet: 150 m tall and 23 m across, floated out and launched from the sea, to put about 550 t in orbit. Never built or flown.",
                 "stack": [{"no": 1, "stage": "sd-stage-1", "count": 1}, {"no": 2, "stage": "sd-stage-2", "count": 1}]}]
-    return {"about": "Rockets designed but never flown, built from the same kind of parts as the flown ones (Alex 15 Dec 2026: Sea Dragon in the pack as not flown). Authored by scripts/spaceflight/build_craft.py.",
+    return {"about": "Rockets designed but never flown, built from the same kind of parts as the flown ones. Authored by scripts/spaceflight/build_craft.py.",
             "sources": {"sea-dragon": src}, "parts": forms.dress(parts), "rockets": rockets}
 
 
