@@ -606,6 +606,7 @@ crates/sse-kernel/src/living.rs plumbing 1
 crates/sse-kernel/src/nav.rs plumbing 1 grew 2026-12-28: MG1, a world's turn timed by counting turns of its own drawn axes between two dates
 crates/sse-kernel/src/orbits.rs plumbing 1 grew 2026-12-27: the direction of a place on an ellipse, read off its two axes (geometry)
 crates/sse-kernel/src/sightings.rs plumbing 2 grew 2026-12-27: VS3, a star's direction and motion turned from the catalogue's axes to the sky's, and from those to the galaxy's
+crates/sse-kernel/src/slot.rs plumbing 1 grew 2026-12-30: SV8, a slot star pinned again from what an audience is told: the date its age was counted back from
 crates/sse-kernel/src/star_engines.rs plumbing 2 grew 2026-12-28: what a kept course left of a star over what it had, and the course and path said in a screen's units; the laws are blocks
 crates/sse-kernel/src/survey.rs plumbing 1
 crates/sse-nav/src/ascent.rs plumbing 6 grew 2026-12-28: how fast a place on a turning ball goes, the way through its air and over its ground as a stage is let go (geometry), a round face's width, reading between table rows, and the search over trial climbs; every law of the climb is a block (sse.launch.*)

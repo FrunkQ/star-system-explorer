@@ -25,7 +25,7 @@
 
 use crate::protocol::args;
 use crate::protocol::Response;
-use crate::{err, flights, orbits, tags, world_chains, Kernel, Universe};
+use crate::{err, flights, orbits, slot, tags, world_chains, Kernel, Universe};
 use serde::{Deserialize, Serialize};
 use sse_chronicle::{
     kinds, Chronicle, Event, EventBody, Evidence, Payload, Publisher, SessionStamp, State,
@@ -501,6 +501,25 @@ impl Kernel {
                 }
             }
             rows.insert(a.clone(), row);
+        }
+        for (a, facts) in seats_among_the_stars(u, &told, &main, &whose.audience) {
+            // Nobody's doing: where a system is, and the star the sky has there.
+            let mut payload = Payload::default();
+            payload.set.insert(a.clone(), facts);
+            mains.put(
+                0,
+                EventBody {
+                    kind: kinds::AUTHORED_SET.into(),
+                    subject: vec![a],
+                    occurred_at: UniverseTime::seconds(0),
+                    activated_at: UniverseTime::seconds(0),
+                    recognised_at: SessionStamp(0),
+                    causes: vec![],
+                    payload,
+                    evidence: Evidence::Resolved,
+                    publisher: plain("sse.kernel"),
+                },
+            );
         }
         for (a, facts) in only_told {
             // As old as the thing itself.
@@ -1515,6 +1534,73 @@ fn key_of(bytes: &[u8]) -> ContentHash {
 
 fn same_note(x: &SceneNote, n: &sse_record::Note) -> bool {
     x.at_s == n.at_s && x.text == n.text && x.by == n.by
+}
+
+/// Where each system they know of stands among the galaxy's stars, and the
+/// star their sky has there: the one the galaxy drew in that place, with the
+/// system's own laid over it as far as they have been told of it or the
+/// universe made it. What the GM set and has not told is no part of it.
+fn seats_among_the_stars(
+    u: &crate::Universe,
+    told: &BTreeMap<Address, SceneSubject>,
+    main: &State,
+    audience: &str,
+) -> BTreeMap<Address, BTreeMap<String, Value>> {
+    let mut seats = BTreeMap::new();
+    let of: Vec<(&Address, Address)> = told
+        .keys()
+        .filter(|a| main.get(a, slot::STAR_SLOT).is_some())
+        .filter_map(|a| Some((a, slot::slot_of(main, a)?.0)))
+        .collect();
+    if of.is_empty() {
+        return seats;
+    }
+    // What the universe last made each fact of theirs that a star is read by.
+    let mut made: BTreeMap<(&Address, &str), &Value> = BTreeMap::new();
+    let mut grew: BTreeSet<&Address> = BTreeSet::new();
+    let mut order: Vec<&Event> = u.chronicle.events().iter().collect();
+    order.sort_by_key(|e| e.order_key());
+    for e in order.into_iter().filter(|e| grown(e)) {
+        for (a, facts) in &e.body.payload.set {
+            grew.insert(a);
+            for (f, v) in facts {
+                if slot::READS.contains(&f.as_str()) {
+                    made.insert((a, f), v);
+                }
+            }
+        }
+    }
+    for (system, star) in of {
+        let mut seen = State::default();
+        for (a, s) in told
+            .range(system.clone()..)
+            .take_while(|(a, _)| system.contains(a))
+        {
+            for f in slot::READS {
+                let shown = s.facts.iter().find(|x| x.field == f);
+                let hand = sse_observe::known::except_field(audience, f);
+                let v = match shown {
+                    Some(x) => x.value.as_ref(),
+                    None if main.get(a, &hand).is_some() => None,
+                    // A star the GM made has only the facts they gave it.
+                    None if !grew.contains(a) => main.get(a, f),
+                    None => made.get(&(a, f)).copied(),
+                };
+                if let Some(v) = v {
+                    let row = seen.facts.entry(a.clone()).or_default();
+                    row.insert(f.to_string(), v.clone());
+                }
+            }
+        }
+        seats.insert(
+            system.clone(),
+            BTreeMap::from([(slot::STAR_SLOT.to_string(), Value::Text(star.to_string()))]),
+        );
+        if let Some(facts) = slot::pin_as_told(main, &star, system, &seen) {
+            seats.insert(star, facts);
+        }
+    }
+    seats
 }
 
 /// The system a place is in: the outermost, as `sets_around` reads it.

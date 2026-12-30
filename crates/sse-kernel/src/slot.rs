@@ -81,10 +81,7 @@ pub(crate) fn authored(state: &State, system: &Address) -> Authored {
     let stars = stars_of(state, system);
     let mass = |r: &BTreeMap<String, Value>| r.get("body.mass").and_then(as_f64).unwrap_or(0.0);
     let row = state.facts.get(system);
-    let age_gyr = row
-        .and_then(|r| r.get("system.age"))
-        .and_then(as_f64)
-        .map(|s| s / JULIAN_YEAR_S / 1.0e9);
+    let age_s = row.and_then(|r| r.get("system.age")).and_then(as_f64);
     let feh = row
         .and_then(|r| r.get("star.metallicity_z"))
         .and_then(as_f64)
@@ -106,7 +103,9 @@ pub(crate) fn authored(state: &State, system: &Address) -> Authored {
     Authored {
         wanted: Wanted {
             mass_msun: primary.filter(|x| *x > 0.0),
-            age_gyr: age_gyr.filter(|x| *x >= 0.0),
+            age_gyr: age_s
+                .map(|s| s / JULIAN_YEAR_S / 1.0e9)
+                .filter(|x| *x >= 0.0),
             companions: primary.map(|_| companions.len()),
         },
         feh,
@@ -242,6 +241,43 @@ pub(crate) fn pin_facts(
     let mut t = crate::levels::star_thing(&star.address, sse_resolve::How::Pinned, f);
     t.kept_by = vec![sse_resolve::Keep::Pin];
     t.to_facts()
+}
+
+/// The facts of a system's own that its slot's star is laid over from.
+pub(crate) const READS: [&str; 7] = [
+    "body.mass",
+    "orbit.eccentricity",
+    "orbit.host",
+    "orbit.semi_major_axis",
+    "star.effective_temperature",
+    "star.metallicity_z",
+    "system.age",
+];
+
+/// SV8: the pin of a slot's star as an audience may have it, laid over again
+/// from only what `seen` holds of its system: the drawn star, in the place
+/// the campaign gives it. None where the pin doesn't say what was drawn.
+// plumbing: the date the ages were counted back from, out of one that is known
+pub(crate) fn pin_as_told(
+    main: &State,
+    star: &Address,
+    system: &Address,
+    seen: &State,
+) -> Option<BTreeMap<String, Value>> {
+    let text = |f: &str| match main.get(star, f) {
+        Some(Value::Text(t)) => sse_core::json::from_text::<StarSystem>(t).ok(),
+        _ => None,
+    };
+    let (kept, drawn) = (text(STAR_DESCRIPTION)?, text(DRAWN)?);
+    let a = authored(seen, system);
+    let now = kept.birth_gyr + authored(main, system).wanted.age_gyr.unwrap_or(0.0);
+    let (mut s, _) = lay_over(&drawn, &a, now);
+    s.orbit = kept.orbit;
+    let mut f = crate::levels::star_facts(&s);
+    f.insert(SLOT_OF.to_string(), Value::Text(system.to_string()));
+    let mut t = crate::levels::star_thing(star, sse_resolve::How::Pinned, f);
+    t.kept_by = vec![sse_resolve::Keep::Pin];
+    Some(t.to_facts())
 }
 
 /// The facts that release a slot star back to the fill.

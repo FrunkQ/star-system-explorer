@@ -886,3 +886,68 @@ fn coasts_and_colours_are_the_same_on_a_players_machine() {
         }
     }
 }
+
+/// Where a known system stands among the stars goes with it, so a player's
+/// sky is the GM's; what is kept back of its star, and that it replaced the
+/// one drawn there, do not.
+#[test]
+fn a_known_system_has_its_place_among_the_stars() {
+    const SYS: &str = "u:push/sys:@sn-sol";
+    let views = pack("packages/shell/src/documents/kestrel.player-data.pack.json");
+    let packs = [pack("packs/base-time/pack.json"), views];
+    let mut k = screen(&packs);
+    for q in [
+        json!({"op":"open_universe","id":"push","seed":"push"}),
+        json!({"op":"adopt","import_v3":std::fs::read_to_string(root().join("tests/fixtures/v3/synthetic-sol.json")).unwrap()}),
+    ] {
+        let r = send(&mut k, q);
+        assert_ne!(r["type"], "error", "{r}");
+    }
+    let tell = |k: &mut Kernel, a: &str, more: J| {
+        let mut q = json!({"op":"set_known","audience":"everyone","address":a,"at_s":0});
+        q.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        done(k, q, "known_set");
+    };
+    let sun = format!("{SYS}/star:@sun");
+    let theirs = |k: &mut Kernel| {
+        let r = made(k, json!({"audience":"everyone"}));
+        let mut p = screen(&packs);
+        take(&mut p, &r["copy"]);
+        (p, readable(&r["copy"]))
+    };
+    let near = |k: &mut Kernel| send(k, json!({"op":"local_stars","centre":SYS,"radius_pc":3.0}));
+    let here = |r: &J| {
+        let all = r["local"]["stars"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{r}"));
+        all.iter().find(|s| s["centre"] == true).unwrap().clone()
+    };
+    // Not a word of a system they do not know.
+    tell(&mut k, SYS, json!({"landmark":"gm_only"}));
+    let (mut p, all) = theirs(&mut k);
+    assert_eq!(near(&mut p)["type"], "error");
+    assert!(!all.contains("slot"), "{all}");
+    for a in [SYS, sun.as_str()] {
+        tell(&mut k, a, json!({"landmark":"known"}));
+    }
+    let (mut p, all) = theirs(&mut k);
+    let (a, b) = (near(&mut p), near(&mut k));
+    assert_eq!(here(&a), here(&b));
+    let n = |r: &J| r["local"]["stars"].as_array().unwrap().len();
+    assert_eq!(n(&a), n(&b));
+    for s in ["star.drawn", "authored_over"] {
+        assert!(!all.contains(s), "{s}: {all}");
+    }
+    // Its mass kept back by hand: the star the galaxy drew there, in its place.
+    tell(
+        &mut k,
+        &sun,
+        json!({"field":"body.mass","landmark":"gm_only"}),
+    );
+    let (mut p, _) = theirs(&mut k);
+    let c = here(&near(&mut p));
+    assert_ne!(c["luminosity_lsun"], here(&b)["luminosity_lsun"]);
+    assert_eq!(c["system"], here(&b)["system"]);
+}
