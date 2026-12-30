@@ -3339,6 +3339,7 @@ Y3: the glow of every star the sky draw does not show, as a HEALPix map (RING or
 | `bands` | list of text | optional |  |
 | `nside` | integer | optional |  |
 | `part` | integer | optional | One eighth of the map (0 to 7, default all): `mag_arcsec2`, `intensity` and `a_v` hold that run of the pixels in RING order, so a long picture read is asked as eight short ones and laid end to end. The whole-sky figures are the part's. |
+| `strands_apart` | true or false | optional | For a picture that adds the strands of torn galaxies up itself: the map without them, and `strands` with what they would add (default false: the whole glow). |
 
 ## `plan_voyage`
 

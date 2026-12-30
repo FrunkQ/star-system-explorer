@@ -290,6 +290,8 @@ jobs:
       - run: node tests/ui/ladder-gpu.e2e.mjs
       - run: node tests/ui/grey-card.e2e.mjs
       - run: node tests/ui/settle-kit.e2e.mjs
+      # The sky picture's strands of torn galaxies on the graphics card (DL4), against the same sum in float64.
+      - run: node tests/ui/strand-light.e2e.mjs
       - run: node tests/ui/deck-folds.e2e.mjs
       - run: node tests/ui/hazard.e2e.mjs --screens ui-screens
       # The Formation screen (F10a): how a grown system was made, read from its record; the slice moves the ruler.
