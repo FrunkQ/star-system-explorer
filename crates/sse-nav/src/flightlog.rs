@@ -684,7 +684,10 @@ impl Ephemeris for NavSystem {
                 .and_then(|k| k.0.name(&m))
                 .map_or(m, |n| said(&n));
         }
-        NavSystem::body(self, name).map_or_else(|| name.to_string(), |b| b.name.clone())
+        NavSystem::body(self, name)
+            .map(|b| &b.name)
+            .or_else(|| self.system_names.get(name))
+            .map_or_else(|| name.to_string(), String::clone)
     }
     fn system_name(&self, address: &str) -> String {
         self.system_names

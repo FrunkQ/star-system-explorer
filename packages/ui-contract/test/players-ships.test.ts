@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Session } from "../src/session.ts";
+import { MAKE_COPY, Session, TAKE_COPY } from "../src/session.ts";
 import { gmSeat, tableSeat, type Seat } from "../src/seat.ts";
 import { enterFacts, type AuthoredFacts } from "../src/data-views.ts";
 import { GmHost, PlayerReplica, memoryRoom, type Manifest } from "../src/p2p.ts";
@@ -13,6 +13,7 @@ import { systemFromPlayer } from "../src/player-system.ts";
 import { orbitBodies } from "../src/orbits.ts";
 import type { PackDoc } from "../src/physics.ts";
 import type { Json } from "../src/json.ts";
+import { inStep } from "./in-step.ts";
 import { nodeKernel } from "./node-kernel.ts";
 
 const root = new URL("../../../", import.meta.url);
@@ -55,25 +56,20 @@ test("two players who know different things each see the game master's ships as 
     const gk = kernel();
     const gm = await Session.open(gk.client, gmSeat(), universe, packs, gk.scratch);
     const version = await gm.kernelVersion();
-    const host = new GmHost(gm, room.hub("gm"), { run: "r", kernel: version, app: "a", universe, packs, opening_hash: await gm.stateHash() });
+    const seatOf = (id: string): Seat => ({ ...tableSeat(), id, label: id, audience: id });
+    const host = new GmHost(gm, room.hub("gm"), { run: "r", kernel: version, app: "a", universe, packs, opening_hash: await gm.stateHash(), seats: ["crew", "spies"].map(seatOf) });
     const join = (id: string) => {
-      const seat: Seat = { ...tableSeat(), id, label: id, audience: id };
       const open = async (m: Manifest) => {
         const k = kernel();
-        return Session.open(k.client, seat, m.universe, m.packs, k.scratch);
+        return Session.open(k.client, seatOf(m.you!), m.universe, m.packs, k.scratch);
       };
       const p = new PlayerReplica(room.hub(id), open, { kernel: version, app: "a", now: () => 0, offlineAfterMs: 6000 });
-      p.join();
+      p.join({ id: `scr-${id}`, name: id, role: id }, host.seatKey(id));
       return p;
     };
     const both = { crew: join("crew"), spies: join("spies") };
     const caughtUp = async () => {
-      const at = (p: PlayerReplica) => p.status.state === "live" && (p.status as { seq: number }).seq === host.state().seq;
-      for (let i = 0; i < 4000; i++) {
-        if (at(both.crew) && at(both.spies)) return;
-        await new Promise((r) => setTimeout(r, 10));
-      }
-      assert.fail(`not caught up: ${JSON.stringify([both.crew.status, both.spies.status])}`);
+      for (const [id, p] of Object.entries(both)) await inStep(host, id, p, `${id} caught up`);
     };
 
     const { SYS, EARTH, MARS, FERRY, LURK } = await sky(gm);
@@ -204,8 +200,8 @@ test("a campaign whose data views tell no design still shows a known ship as a m
     assert.equal(await enterFacts(gm, { scope: SYS, at_yr: 0, facts } as unknown as AuthoredFacts), null);
     assert.ok((await gm.logFlight({ construct: FERRY, at_s: 0, piece: { from_s: 0, mark: "authored", state: { kind: "orbit", around: EARTH, elements: { a_m: 7.1e6, e: 0, epoch_s: 0 } } } as unknown as Json })).ok);
     for (const address of [EARTH, FERRY]) assert.equal((await gm.send({ kind: "set_known", address, audience: "crew", landmark: "known", scope: "this", at_yr: 0, at_s: "0" } as Parameters<typeof gm.send>[0])).status, "applied");
-    const kept = await gm.exportChronicle();
-    assert.ok(kept.ok && (await player.importChronicle(kept.export)).ok);
+    const made = await gm[MAKE_COPY]({ audience: "crew" });
+    assert.ok((await player[TAKE_COPY](made.copy)).ok);
     const [scene, ships] = [await player.scene(SYS), await player.shipsAt({ at_s: 10, system: SYS })];
     assert.ok(scene.ok && ships.ok, JSON.stringify([ships, scene]).slice(0, 900));
     assert.equal(ships.ships.ships[0]?.construct, FERRY);

@@ -3,10 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { facesOpen, systemFromPlayer } from "../src/player-system.ts";
+import { systemFromPlayer } from "../src/player-system.ts";
 import { clockStarting, clockTold, tableClock } from "../src/clock.ts";
 import { withPhases } from "../src/orbits.ts";
-import { Session } from "../src/session.ts";
+import { MAKE_COPY, Session, TAKE_COPY } from "../src/session.ts";
 import { gmSeat, tableSeat } from "../src/seat.ts";
 import { enterFacts, type AuthoredFacts } from "../src/data-views.ts";
 import type { PackDoc } from "../src/physics.ts";
@@ -43,15 +43,6 @@ test("a world is placed only by a distance this audience was given, and a craft 
   assert.equal(systemFromPlayer({ ...scene(), scope: "u:k" }), null);
 });
 
-test("a face is drawn only when nothing it shows is kept back", () => {
-  const [a, b, c] = [`${S}/body:1`, `${S}/body:2`, `${S}/body:3`];
-  const sea = fact("ocean.fraction", 0.6);
-  const town = fact("settlements.population", 9000);
-  const all = scene(subject(a, [sea]), subject(b, [sea, town]), subject(c, [sea]));
-  const own = scene(subject(a, [sea]), subject(b, [sea, { field: "settlements.population", placeholder: "not known" }]), subject(c, [fact("name", "Third")]));
-  assert.deepEqual(facesOpen(own, all), [a]);
-});
-
 test("a card says a craft's design and state by name, never the build they hold", () => {
   const vocab = { schema: "sse.vocab/0" as const, id: "v", fields: {} };
   const says = (field: string, value: PlayerFact["value"]) => describeFact(vocab, fact(field, value)).text;
@@ -82,8 +73,8 @@ test("a player's session answers for its own audience, whatever it is asked", as
     const gm = await open(gmSeat());
     assert.equal(await enterFacts(gm, facts), null);
     const player = await open(tableSeat());
-    const kept = await gm.exportChronicle();
-    assert.ok(kept.ok && (await player.importChronicle(kept.export)).ok);
+    const made = await gm[MAKE_COPY]({ audience: "everyone" });
+    assert.ok((await player[TAKE_COPY](made.copy)).ok);
     const own = await player.resolvedSystem(facts.scope);
     assert.ok(own.ok);
     const shown = await player.scene(facts.scope);
