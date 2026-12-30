@@ -102,9 +102,10 @@ export const LONG_CLIP = 4;
 /**
  * The gain a long exposure takes: enough that the `n`th brightest star fills its pixel to white (π · share / Ω_pixel
  * times the gain is 1), never below 1. A camera choice, not the eye's (camera effect grade). `LONG_STARS` is the
- * number filled: 150 (it was 40 until Alex's look on 2 Dec, "boost stars"), so the fainter stars stand out of the band.
+ * number filled: 600, so the fainter stars stand out of the band and the sky stays full behind a world. It was 40 until
+ * Alex's look on 2 Dec ("boost stars"), then 150, at which a film of Varrow and Ixora read as empty (30 Dec 2026).
  */
-export const LONG_STARS = 150;
+export const LONG_STARS = 600;
 export function longGain(share: Float32Array, pixel_rad: number, n = LONG_STARS): number {
   const lum: number[] = [];
   for (let i = 0; i < share.length; i += 3) lum.push((share[i]! + share[i + 1]! + share[i + 2]!) / 3);

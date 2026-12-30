@@ -219,9 +219,12 @@ export interface Chunk {
   x: number;
   y: number;
   plants: Plant[];
-  /** The share of its plants kept, and the finest level its feet were read from. */
+  /** The share of its plants kept, and the level its feet were read from. */
   keep: number;
   level: number;
+  /** The lowest foot and the highest top of its plants, m. */
+  low: number;
+  high: number;
 }
 
 /** The share of a chunk's tall plants kept at a distance: all to 300 m, then fewer, wider crowns (never so few that a crown grows past belief). */
@@ -257,17 +260,17 @@ export class PlantField {
   }
 
   /** A plant with its foot set on the drawn ground, or null where none can stand. */
-  private stand(p: ReturnType<typeof plantOfCell>, storey: Storey): Plant | null {
+  private stand(p: ReturnType<typeof plantOfCell>, storey: Storey, finest: number): Plant | null {
     if (!p) return null;
     const m = this.map;
     const [x, y] = m.localOfNode(p.px, p.py);
     if (m.unwooded(x, y, p.w / 2, storey !== "tall" && storey !== "bush")) return null;
-    const z = m.heightAtNode(p.px, p.py, m.levels.length - 1, x, y);
+    const z = m.heightAtNode(p.px, p.py, finest, x, y);
     if (!Number.isFinite(z)) return null;
     // The slope over a stride (a tall plant's over its own foot): nothing big stands on a face.
     const e = storey === "tall" ? 1.5 : storey === "bush" ? 0.8 : 0.4;
-    const dx = m.heightAt(x + e, y) - z;
-    const dy = m.heightAt(x, y + e) - z;
+    const dx = m.heightAt(x + e, y, finest) - z;
+    const dy = m.heightAt(x, y + e, finest) - z;
     if (Math.hypot(dx, dy) > e * (storey === "tall" || storey === "bush" ? STEEP_TALL : STEEP_LOW)) return null;
     if (m.s.holes?.some((h) => inHole(h, x, y))) return null;
     if (m.s.cut && m.s.cut.at(x, y) > 0) return null;
@@ -277,57 +280,98 @@ export class PlantField {
     return { ...rest, x, y, z };
   }
 
-  /** Keep the tall plants' chunks within `reach_m` of the eye up to date, working for at most `budget_ms`. */
-  tall(eye_x: number, eye_y: number, reach_m: number, budget_ms: number, now: () => number = () => performance.now()): readonly Chunk[] {
+  /**
+   * Keep the tall plants' chunks within `reach_m` of the eye up to date, nearest first, working for at most `budget_ms`.
+   *
+   * Once nothing waits, what stands depends on where the eye is and on nothing before it: a chunk is read from one level,
+   * the finest that holds all of it. Two runs that came down on one spot by different frames had grown 2,807 and 2,932
+   * trees, each chunk keeping the ground it first happened to be read from (30 Dec 2026).
+   *
+   * `finest`: the finest level drawn now (finer ones may be left from another place). `enough`: once this many plants are
+   * sure to stand nearer than the next chunk, thinned by at most `thin`, the rest are not asked for.
+   */
+  tall(eye: readonly [number, number, number], reach_m: number, budget_ms: number, o: { finest?: number; enough?: number; thin?: number } = {}, now: () => number = () => performance.now()): readonly Chunk[] {
     const m = this.map;
     if (!m.levels[0]!.filled || !this.life.storeys.tall.length) return [];
+    const { finest = m.levels.length - 1, enough = Infinity, thin = 1 } = o;
+    const settled = m.ready(finest);
     const sc = 2 ** this.life.level.tall;
-    const [ex, ey] = m.nodeOfLocal(eye_x, eye_y);
+    const [ex, ey] = m.nodeOfLocal(eye[0], eye[1]);
     const size = CHUNK_CELLS / sc;
     const span = Math.ceil(reach_m / (m.s.spacing_m * size));
     const ci = Math.floor(ex / size);
     const cj = Math.floor(ey / size);
     const half = 0.71 * size * m.s.spacing_m;
-    const todo: { key: string; i: number; j: number; d: number; keep: number; level: number; x: number; y: number }[] = [];
+    // The finest level holding a chunk's every plant, and the stride its slope is read over.
+    const levelOf = (i: number, j: number) => {
+      const [a, b] = [-1 / CHUNK_CELLS, 1 + 1 / CHUNK_CELLS];
+      let level = Math.min(finest, FEET_LEVEL);
+      for (const [u, v] of [[a, a], [b, a], [a, b], [b, b]] as const) level = Math.min(level, m.levelAtNode((i + u) * size, (j + v) * size, level));
+      return level;
+    };
+    const round: { key: string; i: number; j: number; d: number; to: number; x: number; y: number }[] = [];
     const wanted = new Set<string>();
     for (let j = cj - span; j <= cj + span; j++)
       for (let i = ci - span; i <= ci + span; i++) {
         const [x, y] = m.localOfNode((i + 0.5) * size, (j + 0.5) * size);
-        const d = Math.max(0, Math.hypot(x - eye_x, y - eye_y) - half);
+        const to = Math.hypot(x - eye[0], y - eye[1]);
+        const d = Math.max(0, to - half);
         if (d > reach_m) continue;
         const key = `${i}/${j}`;
         wanted.add(key);
-        const had = this.chunks.get(key);
-        const keep = keepAt(d);
-        const level = Math.min(m.levelAtNode((i + 0.5) * size, (j + 0.5) * size), FEET_LEVEL);
-        // A chunk once worked at a nearer distance or on finer ground is as good or better until it is dropped.
-        if (level < 0 || (had && had.keep === keep && had.level >= level)) continue;
-        todo.push({ key, i, j, d, keep, level, x, y });
+        round.push({ key, i, j, d, to, x, y });
       }
     let changed = false;
     for (const key of [...this.chunks.keys()]) if (!wanted.has(key)) (this.chunks.delete(key), (changed = true));
-    todo.sort((a, b) => a.d - b.d);
+    round.sort((a, b) => a.to - b.to || a.i - b.i || a.j - b.j);
     const t0 = now();
     let done = 0;
-    for (const t of todo) {
-      if (done && now() - t0 > budget_ms) break;
+    let sure = 0;
+    let counted = 0;
+    this.waiting = 0;
+    for (const t of round) {
+      if (enough < Infinity && !this.waiting) {
+        for (; counted < round.length; counted++) {
+          const q = round[counted]!;
+          const c = this.chunks.get(q.key);
+          if (q.to >= t.to) break;
+          const up = c?.plants.length ? Math.max(Math.abs(eye[2] - c.low), Math.abs(eye[2] - c.high)) : 0;
+          if (Math.hypot(q.to + half, up) > thin * t.d) break;
+          sure += c?.plants.length ?? 0;
+        }
+        if (sure > enough) break;
+      }
+      const had = this.chunks.get(t.key);
+      const keep = keepAt(t.d);
+      const level = levelOf(t.i, t.j);
+      // Off the ground's own square nothing is known of what grows.
+      if (level < 0) {
+        if (had && settled) (this.chunks.delete(t.key), (changed = true));
+        continue;
+      }
+      // While finer ground is still on its way, a chunk read from it before is kept rather than read again coarser.
+      if (had && had.keep === keep && (had.level === level || (!settled && had.level > level))) continue;
+      if (done && now() - t0 > budget_ms) {
+        this.waiting++;
+        continue;
+      }
       done++;
       const plants: Plant[] = [];
+      let [low, high] = [Infinity, -Infinity];
       for (let b = 0; b < CHUNK_CELLS; b++)
         for (let a = 0; a < CHUNK_CELLS; a++) {
-          const p = this.stand(plantOfCell(this.life, m.s.seed, m.face, "tall", t.i * CHUNK_CELLS + a, t.j * CHUNK_CELLS + b, m.s.spacing_m, this.growth, t.keep), "tall");
-          if (p) plants.push(p);
+          const p = this.stand(plantOfCell(this.life, m.s.seed, m.face, "tall", t.i * CHUNK_CELLS + a, t.j * CHUNK_CELLS + b, m.s.spacing_m, this.growth, keep), "tall", level);
+          if (p) (plants.push(p), (low = Math.min(low, p.z)), (high = Math.max(high, p.z + p.h)));
         }
-      this.chunks.set(t.key, { key: t.key, x: t.x, y: t.y, plants, keep: t.keep, level: t.level });
+      this.chunks.set(t.key, { key: t.key, x: t.x, y: t.y, plants, keep, level, low, high });
       changed = true;
     }
-    this.waiting = todo.length - done;
     if (changed) this.version++;
     return [...this.chunks.values()];
   }
 
   /** The bushes, tufts or fungi within `reach_m` of the eye, nearest first, at most `cap`. */
-  near(storey: Exclude<Storey, "tall">, eye_x: number, eye_y: number, reach_m: number, cap: number): Plant[] {
+  near(storey: Exclude<Storey, "tall">, eye_x: number, eye_y: number, reach_m: number, cap: number, finest = this.map.levels.length - 1): Plant[] {
     const m = this.map;
     if (!m.levels[0]!.filled || !this.life.storeys[storey].length || !(reach_m > 0)) return [];
     const sc = 2 ** this.life.level[storey];
@@ -339,7 +383,7 @@ export class PlantField {
     for (let b = -R; b <= R; b++)
       for (let a = -R; a <= R; a++) {
         if (a * a + b * b > r * r) continue;
-        const p = this.stand(plantOfCell(this.life, m.s.seed, m.face, storey, i0 + a, j0 + b, m.s.spacing_m, this.growth), storey);
+        const p = this.stand(plantOfCell(this.life, m.s.seed, m.face, storey, i0 + a, j0 + b, m.s.spacing_m, this.growth), storey, finest);
         if (!p) continue;
         const d = Math.hypot(p.x - eye_x, p.y - eye_y);
         if (this.life.look.growth && storey === "bush" && d < p.w / 2 + PART_M) continue;
