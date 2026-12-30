@@ -5,9 +5,9 @@
   the other can. It asks its context's session for what it draws, and the session answers for its own seat.
 -->
 <script lang="ts" module>
-  import { composeFaces, withFiner, TILE_SAMPLES, type FieldReadJson, type LiveStar } from "../../../renderer/src/index.ts";
+  import { composeFaces, TILE_SAMPLES, type FieldReadJson, type LiveStar } from "../../../renderer/src/index.ts";
   // Every world's True look, read once for the page and shared with the body card's globe (body/src/true-store.ts).
-  import { trueSurfaces, truePlumes, trueSaid, trueAirs, finerGround, readRoughWorld, readTrueWorld, roughAir, trueRough, onStirred, onTrue, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
+  import { trueSurfaces, truePlumes, trueSaid, trueAirs, layFiner, readRoughWorld, readTrueWorld, roughAir, trueRough, onStirred, onTrue, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
   /** read_field's Solar System fixture, read once for the page (Mag, V10e). */
   let solFields: Promise<FieldReadJson[]> | null = null;
 </script>
@@ -531,17 +531,13 @@
   // PQ0: finer ground for every world drawn large (renderer ground-wants.ts, noted by the drawing), largest first,
   // a few times a second; worlds not on screen are warmed to level 1 when the page is idle (finer-tiles.ts holds
   // back on a hot device, data saver, Light, or a slow measured read). One reader for the page; kept for this system.
-  function laidFiner(sys: string, address: string, fine: Parameters<typeof withFiner>[1]) {
+  async function laidFiner(sys: string, address: string, fine: Parameters<typeof layFiner>[1]) {
     const key = `${sys}|${address}`;
-    const now = trueSurfaces.get(key);
-    if (!now || typeof now === "string") return;
-    const t = withFiner(now, fine);
-    if (t !== now) {
-      trueSurfaces.set(key, t);
-      surfaces = new Map(surfaces).set(address, t);
-    }
-    const a = finerGround(key, fine);
-    if (a) airs = new Map(airs).set(address, a);
+    const { face, air } = await layFiner(key, fine);
+    // The view may have gone to another system, or the look moved on, while it was laid.
+    if (scene.system !== sys) return;
+    if (face && trueSurfaces.get(key) === face) surfaces = new Map(surfaces).set(address, face);
+    if (air && trueAirs.get(key)?.ground === air.ground) airs = new Map(airs).set(address, trueAirs.get(key)!);
   }
   /** Worlds whose finer ground is being read now, for the note ("Focussing"). */
   let focussing = $state<string[]>([]);

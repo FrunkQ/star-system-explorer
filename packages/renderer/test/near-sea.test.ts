@@ -36,5 +36,7 @@ test("a near patch that reaches past the baked ground is as it was, and dry land
   assert.equal(nearSea(patch(6000, 100, 10), patch(30000, 300, 40), 6000, 6.371e6).grid, 121);
   const sea = nearSea(patch(6000, 100, 10), patch(30000, 300, 40, 0), 9686, 6.371e6);
   const west = Math.min(...[...new Set(sea.indices)].map((k) => sea.positions[k * 3]!));
-  assert.ok(west >= -6101, `no water over the land to the west: ${west}`);
+  // The sheet runs on under the land for two cells past its last wet sample (`wetOnly`), 5 m down, and shows over none of it.
+  assert.ok(west >= -6201, `no water far in under the land to the west: ${west}`);
+  for (const k of new Set(sea.indices)) if (sea.positions[k * 3]! < -6001) assert.ok(sea.positions[k * 3 + 2]! < 0, "under the land, which stands at 5 m");
 });

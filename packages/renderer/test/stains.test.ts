@@ -50,14 +50,14 @@ test("stains tint bare ground by their share and leave water alone; a row withou
 test("the GPU's face pictures are stained like the flat picture, finer tiles too; sea is not", () => {
   const h = stainHue({ kind: "tholin", material_id: "titan-tholin", share: 1, why: "…" }, tholinRow)!;
   const tile = (level: number, cover: number): SurfaceTile => ({ address: "x", key: { face: 0, level, x: 0, y: 0 }, samples: 1, spacing_m: 1000, epoch_myr: 0, elevation_dm: [0], material: [2], cover: [cover], albedo: [0.3], slope_ddeg: [0], surface_age_myr: [0], pending: [], hash: `${level}${cover}` });
-  const plain = composeFaces([tile(0, 0)]).faces[0]!.rgb;
+  const plain = composeFaces([tile(0, 0)]).faces[0]!.rgba;
   const c = composeFaces([tile(0, 0)], [h]);
-  const red = c.faces[0]!.rgb;
+  const red = c.faces[0]!.rgba;
   assert.ok(red[0]! - red[2]! > plain[0]! - plain[2]!, `${red} vs ${plain}`);
   const finer = withFiner({ faces: c }, [tile(1, 0)]).faces!;
-  assert.deepEqual([...finer.faces[0]!.rgb.slice(0, 3)], [...red.slice(0, 3)]);
-  const sea = composeFaces([tile(0, 1)], [h]).faces[0]!.rgb;
-  assert.deepEqual([...sea], [...composeFaces([tile(0, 1)]).faces[0]!.rgb]);
+  assert.deepEqual([...finer.faces[0]!.rgba.slice(0, 3)], [...red.slice(0, 3)]);
+  const sea = composeFaces([tile(0, 1)], [h]).faces[0]!.rgba;
+  assert.deepEqual([...sea], [...composeFaces([tile(0, 1)]).faces[0]!.rgba]);
 });
 
 test("Io's sulphur comes from its measured reflectance (MP36): bright and yellow, laid on brightness and all", () => {
