@@ -250,3 +250,124 @@ fn generated_relief_makes_no_islands_in_a_shallow_sea() {
     assert_eq!(islands, 0, "open Atlantic read as land");
     assert!(told > 250 && crossed == 0, "{crossed} of {told}");
 }
+
+/// A world of the fixtures with this much sea of this liquid, surveyed on its generated ground.
+fn sea_world(label: &str, oceans: f64, liquid: &str, hours: f64) -> Survey {
+    let s = settings();
+    let mut b = fixtures()
+        .into_iter()
+        .find(|f| f.body.label == label)
+        .unwrap()
+        .body;
+    b.oceans = oceans;
+    b.sea_liquid = Some(liquid.into());
+    let opts = SurveyOptions {
+        rotation_hours: Some(hours),
+        ..Default::default()
+    };
+    ground_measured(
+        &s,
+        Level::Orbit,
+        &b,
+        &Seed::from_text("oc3"),
+        b.age_gyr,
+        &opts,
+        None,
+    )
+    .unwrap()
+}
+
+/// OC3: with no coast to turn a gyre, the sea runs right round the world with the wind: west in the trades, east under
+/// the westerlies (Marshall and others 2007 ran such an ocean and found the same). Whatever the sea is made of.
+#[test]
+fn a_world_that_is_all_sea_has_currents_right_round_it() {
+    for (label, liquid, hours) in [("Earth", "h2o", 23.93), ("Titan", "ch4", 382.7)] {
+        let sv = sea_world(label, 4.0, liquid, hours);
+        let ly = sv.atlas.layers().unwrap();
+        assert!(ly.currents.len() >= 6, "{label}: {}", ly.currents.len());
+        for l in &ly.currents {
+            assert_eq!(l.part, "round", "{label} {}", l.gyre);
+            let v = l.speed_m_s.unwrap();
+            assert!((1e-3..1.5).contains(&v.abs()), "{label} {} {v} m/s", l.gyre);
+            assert_eq!(v > 0.0, l.transport_m3_s > 0.0);
+            // Drawn the way it flows, once round, on the map.
+            let (a, b) = (l.points[0], l.points[l.points.len() - 1]);
+            assert_eq!(b[1] - a[1], if v > 0.0 { 360.0 } else { -360.0 });
+            assert!(l.points.iter().all(|p| p[0].abs() < 87.0));
+        }
+        let kc = &ly.climate.world.climate;
+        let why = kc.why.join(" ");
+        assert!(!why.contains("gyres"), "{label}: {why}");
+        assert!(why.contains("right round the world"), "{label}: {why}");
+        // The wind's own way at each line.
+        for l in &ly.currents {
+            let mid = l.points.iter().map(|p| p[0]).sum::<f64>() / l.points.len() as f64;
+            let push = kc.lerp(&kc.ocean.as_ref().unwrap().stress_n_m2, mid);
+            if push.abs() > 0.01 {
+                assert_eq!(push > 0.0, l.speed_m_s.unwrap() > 0.0, "{label} at {mid}");
+            }
+        }
+    }
+}
+
+/// OC3: the one place Earth's sea runs all the way round is south of Cape Horn, and there it runs east. Observed: 173 Sv
+/// at Drake Passage (Donohue and others 2016); ours is far weaker (fudge OC3-weak-southern-ring), so only its place and way
+/// are held.
+#[test]
+fn earths_southern_ocean_runs_east_round_antarctica() {
+    let ring: Vec<_> = layers()
+        .currents
+        .iter()
+        .filter(|l| l.part == "round" && l.points[0][0] < 0.0)
+        .collect();
+    assert_eq!(ring.len(), 1);
+    assert!(ring[0].speed_m_s.unwrap() > 0.0);
+    assert!(
+        (1.0e7..3.0e8).contains(&ring[0].transport_m3_s),
+        "{}",
+        ring[0].transport_m3_s
+    );
+    assert!(ring[0]
+        .points
+        .iter()
+        .all(|p| (-66.0..-54.0).contains(&p[0])));
+}
+
+/// OC3: the sea floor brakes a current with its ridges and turns it where the depth changes, and does less of both the
+/// deeper the sea is.
+#[test]
+fn the_sea_floor_brakes_and_turns_a_current_less_in_a_deep_sea() {
+    let sv = sea_world("Earth", 4.0, "h2o", 23.93);
+    let kc = &sv.atlas.layers().unwrap().climate.world.climate;
+    let cs = settings().climate;
+    let at =
+        |depth: f64, relief: f64| sse_climate::ocean::round_current(&cs, kc, 45.0, depth, relief);
+    let (flat, ridged) = (at(4000.0, 0.0).unwrap(), at(4000.0, 1000.0).unwrap());
+    assert!(
+        ridged.speed_m_s < 0.8 * flat.speed_m_s,
+        "{ridged:?} {flat:?}"
+    );
+    let kept = |d: f64| at(d, 1000.0).unwrap().speed_m_s / at(d, 0.0).unwrap().speed_m_s;
+    assert!(kept(40_000.0) > kept(4000.0) + 0.1);
+    // Over the same thousand-metre rise it swings toward the equator, further in the shallower sea.
+    let turned = |d: f64| {
+        let x = at(d, 1000.0).unwrap();
+        let q = sse_physics::run(
+            "sse.ocean.round_steering",
+            &[
+                45f64.to_radians(),
+                x.speed_m_s,
+                x.transport_m2_s,
+                d,
+                d - 1000.0,
+            ],
+        )
+        .unwrap()[0];
+        45.0 - q.to_degrees()
+    };
+    let (shallow, deep) = (turned(4000.0), turned(40_000.0));
+    assert!(
+        shallow > 1.0 && deep > 0.0 && deep < 0.5 * shallow,
+        "{shallow} {deep}"
+    );
+}

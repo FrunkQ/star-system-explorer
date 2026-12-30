@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| OC3 no warm or cold side (`crates/sse-surface/src/ocean_cover.rs` `round_lines`) | A current round the world is drawn neither warm nor cold, though the sea floor bends it across latitudes | It runs along its circle, so to first order its water is its latitude’s own; the heat across latitudes is the eddies’ and is already in the climate at the same mixing K. A bend of several degrees really would carry a little warmth or cold with it | The bend’s own anomaly from the band temperatures either side | open, 30 Dec 2026 |

@@ -1355,7 +1355,9 @@ pub fn layers(
         impact_settings: s.impacts.clone(),
         gravity: g,
         current,
-        currents: crate::ocean_cover::current_lines(kc, &liq, nlat, nlon, step, rk, 3),
+        currents: crate::ocean_cover::current_lines(
+            &s.climate, kc, &liq, &hgt, nlat, nlon, step, rk, 3,
+        ),
         air_land,
         snow,
         frost_m,
