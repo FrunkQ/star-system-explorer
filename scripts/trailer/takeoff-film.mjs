@@ -178,7 +178,6 @@ try {
   await hold();
   log("before", JSON.stringify(await picture(join(out, "still-stands.jpg"))));
   if (stills.length) {
-    let sky;
     await launch("film");
     await put("[data-takeoff-pace]", 0);
     for (const u of stills) {
@@ -188,7 +187,7 @@ try {
       await hold();
       const s = await picture(join(out, `still-${u}.jpg`));
       await page.evaluate(() => globalThis.ssePictureTime.release());
-      log("still", u, sky ??= await page.locator(S).getAttribute("data-cloud-from"), s.shot, `${s.t_s?.toFixed(1)} s`, `${Math.round(s.altitude_m ?? -1)} m`, s.canvas, s.quality);
+      log("still", u, await page.locator(S).getAttribute("data-cloud-from"), s.shot, `${s.t_s?.toFixed(1)} s`, `${Math.round(s.altitude_m ?? -1)} m`, s.canvas, s.quality);
     }
   }
   for (const take of takes) {
