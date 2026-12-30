@@ -3047,6 +3047,197 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.ocean.sea_grip",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wind_speed",
+     "letter": "U"
+    },
+    {
+     "port": "drag_coefficient",
+     "letter": "C"
+    },
+    {
+     "port": "air_viscosity",
+     "letter": "n"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "charnock",
+     "letter": "a"
+    },
+    {
+     "port": "karman",
+     "letter": "k"
+    },
+    {
+     "port": "height",
+     "letter": "z"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "drag_coefficient",
+     "letter": "D"
+    },
+    {
+     "port": "exchange_speed",
+     "letter": "E"
+    }
+   ],
+   "params": [
+    {
+     "param": "smooth_water",
+     "letter": "m",
+     "default": 0.11,
+     "range": [
+      0.01,
+      1.0
+     ],
+     "description": "roughness of smooth water, in lengths of the air's stickiness over its friction speed"
+    },
+    {
+     "param": "vapour_skin",
+     "letter": "q",
+     "default": 0.62,
+     "range": [
+      0.01,
+      5.0
+     ],
+     "description": "the same for the vapour leaving it"
+    }
+   ],
+   "references": [
+    "Beljaars, A. C. M. 1995, Quarterly Journal of the Royal Meteorological Society 121, 255: the parametrization of surface fluxes in large-scale models under free convection. doi:10.1002/qj.49712152203",
+    "Charnock, H. 1955, Quarterly Journal of the Royal Meteorological Society 81, 639: wind stress on a water surface. doi:10.1002/qj.49708135027",
+    "Fairall, C. W. et al. 1996, Journal of Geophysical Research 101, 3747: bulk parameterization of air-sea fluxes. doi:10.1029/95JC03205"
+   ],
+   "positive": [
+    {
+     "port": "wind_speed",
+     "says": "wind speed"
+    },
+    {
+     "port": "drag_coefficient",
+     "says": "drag coefficient"
+    },
+    {
+     "port": "air_viscosity",
+     "says": "the air's stickiness"
+    },
+    {
+     "port": "gravity",
+     "says": "gravity"
+    }
+   ],
+   "shown": "u* = √C_D U, z₀ = 0.11 ν/u* + α u*²/g, z_q = 0.62 ν/u*, C_D = (κ / ln(z/z₀))², E = κ² U / (ln(z/z₀) ln(z/z_q))",
+   "equation": {
+    "name": "How fast the wind takes heat and vapour off a sea",
+    "formula": "s = sqrt(C) * U\nz0 = m * n / s + a * s * s / g\nzq = q * n / s\nl = max(ln(z / z0), 1)\nv = max(ln(z / zq), 1)\nD = (k / l) * (k / l)\nE = k * k * U / (l * v)",
+    "inputs": {
+     "U": {
+      "kind": "ocean.wind_speed",
+      "unit": "m s-1",
+      "name": "mean wind speed over the sea, gusts counted"
+     },
+     "C": {
+      "kind": "ocean.drag_coefficient",
+      "unit": "1",
+      "name": "the sea's drag coefficient so far"
+     },
+     "n": {
+      "kind": "ocean.air_stickiness",
+      "unit": "m2 s-1",
+      "name": "viscosity of the air over its density"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the world's surface gravity"
+     },
+     "a": {
+      "kind": "ocean.charnock",
+      "unit": "1",
+      "name": "Charnock's constant, alpha"
+     },
+     "k": {
+      "kind": "ocean.karman",
+      "unit": "1",
+      "name": "von Kármán's constant"
+     },
+     "z": {
+      "kind": "ocean.wind_height",
+      "unit": "m",
+      "name": "height the wind is given at"
+     },
+     "m": {
+      "kind": "model.smooth_water_roughness",
+      "unit": "1",
+      "name": "roughness of smooth water, in lengths of the air's stickiness over its friction speed"
+     },
+     "q": {
+      "kind": "model.vapour_roughness",
+      "unit": "1",
+      "name": "the same for the vapour leaving it"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "ocean.drag_coefficient",
+      "unit": "1",
+      "name": "the sea's drag coefficient at that height"
+     },
+     "E": {
+      "kind": "ocean.exchange_speed",
+      "unit": "m s-1",
+      "name": "how fast the sea and the air trade heat and vapour"
+     }
+    },
+    "source": {
+     "text": "Beljaars, A. C. M. 1995, Quarterly Journal of the Royal Meteorological Society 121, 255",
+     "doi": "10.1002/qj.49712152203",
+     "where": "roughness lengths over the sea for the wind and for vapour, as the ECMWF weather model writes them (IFS documentation, part IV, chapter 3)"
+    },
+    "explain": {
+     "curious": "Twice the wind dries the washing about twice as fast. A sea is no different, and its waves add only a little.",
+     "science": "One step to the fixed point of a log wind profile over a sea. The wind feels waves (Charnock) and, in light winds, the smooth skin of the water; vapour must cross that skin by the air's own viscosity whatever the waves do, so C_E stays near 1.1e-3 on Earth while C_D grows with the wind. The viscosity, density and gravity are the world's own."
+    },
+    "examples": [
+     {
+      "U": 8.0,
+      "C": 0.0012,
+      "n": 2e-05,
+      "g": 3.7,
+      "a": 0.011,
+      "k": 0.4,
+      "z": 10.0,
+      "m": 0.11,
+      "q": 0.62,
+      "D": 0.001409820612198937,
+      "E": 0.009754894966842433
+     },
+     {
+      "U": 0.5,
+      "C": 0.0012,
+      "n": 2e-06,
+      "g": 1.4,
+      "a": 0.011,
+      "k": 0.4,
+      "z": 10.0,
+      "m": 0.11,
+      "q": 0.62,
+      "D": 0.000890252368788331,
+      "E": 0.0005037021084041155
+     }
+    ]
+   }
   }
  ]
 }
