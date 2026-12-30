@@ -239,8 +239,7 @@ fn leading_arms_are_rare() {
         // A population claim, so a population: about 2% of spirals lead now
         // (46 of 2,379 swept, 7 Dec 2026), and a few hundred spirals keep a
         // share that far under the data's bound from failing by chance.
-        for i in 0..150 {
-            let f = fed(&w, "lead0", mass, &format!("l{i}"));
+        for f in sse_each::each(0..150, |i| fed(&w, "lead0", mass, &format!("l{i}"))) {
             use crate::galaxy::Morphology::{Barred, Disc};
             if !matches!(f.galaxy.morphology, Disc | Barred) {
                 continue;

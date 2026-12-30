@@ -30,7 +30,7 @@
   import { groundAhead, nearOut } from "../../../renderer/src/close-up.ts";
   import { rangeRingLines } from "./range-rings.ts";
   import { shipNames } from "../../system-chart/src/ship-names.ts";
-  import { besideOf, CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere, carried } from "./crafts.ts";
+  import { besideOf, CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, visitFrom, type CraftHere, carried } from "./crafts.ts";
   import { docksDrawn, formAnchor, formDrawn, formLines, formMiddle, formShapes, hasHull, HULL_NEAR, lightAfter, NO_FORMS, type FormHere, type FormMiddle, type FormPlace } from "./forms.ts";
   import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D, openSpace } from "./bodies.ts";
   import { keepFigures, keepWorn, mayBeSeen, type Figure, type Worn } from "./worn.ts";
@@ -730,7 +730,7 @@
     const v = visited.way?.v ?? [1, 0, 0];
     const at = between ? { yaw: Math.atan2(v[1], v[0]) + 0.9, pitch: 0.3 } : firstLook(visited.near.r_m, centreBody.radius_m, FOV, lightOf(centreBody));
     ({ yaw, pitch } = at);
-    dist = (visitR / Math.sin((Math.min(1, clearW / clearH) * FOV) / 2)) * 0.95;
+    dist = visitFrom(visitR, FOV, Math.min(clearW, clearH) / Math.max(1, h));
     handMoved = false;
   }
   /** Go to a megastructure's hull: its host comes to the centre, and the camera stands off it on its lit side. */

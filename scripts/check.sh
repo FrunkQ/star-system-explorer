@@ -136,4 +136,6 @@ python3 scripts/test-status-vs-merges.py >/dev/null
 python3 scripts/status-vs-merges.py
 # The importer must still build without formation (the converter module).
 cargo build -q -p sse-convert-wasm
+# The store's copy of the pack key table: a printed reminder when it is behind, never a failure.
+node scripts/store-table-reminder.mjs
 echo "all checks passed"

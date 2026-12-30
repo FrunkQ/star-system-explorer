@@ -279,7 +279,7 @@ fn a_shattered_world_leaves_its_core_as_a_notable_metal_body() {
         std::iter::once("f3-golden".to_string()).chain((1..=60).map(|k| format!("sb-psyche-{k}")));
     'outer: for text in texts {
         let seed = Seed::from_text(&text);
-        for n in 0..24u64 {
+        let grown = sse_each::each(0..24u64, |n| {
             let sys = scenario::system(n);
             let dsc = disc::Disc::new(disc::disc_params(
                 &seed,
@@ -294,6 +294,9 @@ fn a_shattered_world_leaves_its_core_as_a_notable_metal_body() {
             let g = growth::grow(&seed, &sys, &dsc);
             let u = violent::upheave(&seed, &sys, &dsc, &g);
             let l = leftovers::leftovers(&seed, &sys, &dsc, &u);
+            (u, l)
+        });
+        for (u, l) in grown {
             for nb in notables(&u, &l) {
                 let c = l
                     .clouds

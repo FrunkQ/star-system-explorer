@@ -56,4 +56,5 @@ serde_json.workspace = true
 ts-rs = { version = "=12.0.1", features = ["serde-json-impl"] }
 
 [dev-dependencies]
+sse-each.workspace = true
 sse-place = { path = "../sse-place" }

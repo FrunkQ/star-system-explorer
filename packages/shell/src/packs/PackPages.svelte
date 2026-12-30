@@ -6,9 +6,14 @@
   notice and its licence are always shown and a pack cannot leave them out.
   A mission plan (`scenario`) is the colony planner's own summary (PlanBlock). Not drawn yet: postcards and dates
   (their own package); such a block is passed over.
+  Pages of your own (PP2) are made here by hand on the Edit desk, with the shared editor (chart-grammar Maker, track
+  MK): the page in pencil is drawn beside it by the same blocks, as it will read. They are kept in the campaign's own
+  pack ("Yours"), which shows here like any pack.
 -->
 <script lang="ts">
+  import Maker from "../../../chart-grammar/src/Maker.svelte";
   import Words from "../../../chart-grammar/src/Words.svelte";
+  import { blockFaults, draftKey, draftName, MAKING_ON, PAGE_SCHEMA, shows, YOURS_PACK, type Json, type PageKindHolds } from "../../../ui-contract/src/index.ts";
   import { countWords, httpsHost, packFoot, packPages, packScenarios, sayNumber, pagePlain, type PackFoot, type PackPage, type PageBlock, type PageOpens, type PageWords, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { about } from "./about.svelte.ts";
   import PlanBlock from "./PlanBlock.svelte";
@@ -20,11 +25,13 @@
   const shown = $derived.by(() => {
     void ws.revision;
     const st = ctx.session.stack();
-    const out: { id: string; foot: PackFoot; pages: PackPage[]; faults: number; counts: ReadonlyMap<string, number> }[] = [];
+    const out: { id: string; foot: PackFoot; pages: PackPage[]; faults: number; counts: ReadonlyMap<string, number>; own: ReadonlySet<string> }[] = [];
     for (const p of [...st.base].reverse()) {
       const got = packPages(p, ctx.pages?.screens);
       if (!got.pages.length || out.some((o) => o.id === p.id)) continue;
-      out.push({ id: p.id, foot: packFoot(p, st), pages: got.pages, faults: got.faults.length, counts: got.holds.counts });
+      // The two things a published pack owes (`need`) are not parts that could not be shown.
+      const own = (p as { provides?: { other?: { pages?: unknown } } }).provides?.other?.pages;
+      out.push({ id: p.id, foot: packFoot(p, st), pages: got.pages, faults: got.faults.filter((f) => !f.need).length, counts: got.holds.counts, own: new Set(Array.isArray(own) ? own.map((x) => String((x as { id?: unknown } | null)?.id)) : []) });
     }
     return out;
   });
@@ -44,42 +51,57 @@
 
   const parts = (w: PageWords) => (typeof w === "string" ? [w] : w);
   const DRAWN: ReadonlySet<PageBlock["block"]> = new Set(["lead", "heading", "words", "steps", "figures", "walk", "open", "table", "link", "scenario"]);
-  const blocks = $derived(page ? page.blocks.filter((b) => DRAWN.has(b.block)) : []);
+  const drawn = (p: PackPage) => p.blocks.filter((b) => DRAWN.has(b.block));
+
+  // Pages of your own, by hand (PP2). A page in pencil is in front: the editor, and the page as it will read.
+  const desk = $derived(ctx.making?.desk);
+  const kind = $derived(desk?.kind("page"));
+  const canMake = $derived(!!kind && shows(MAKING_ON, ws.desk ?? "explore"));
+  const draft = $derived.by(() => {
+    const d = canMake ? desk?.front : undefined;
+    return d && d.kind === "page" ? d : null;
+  });
+  const drafts = $derived(canMake ? (desk?.drafts ?? []).filter((d) => d.kind === "page") : []);
+  const pencil = $derived.by(() => {
+    void ws.revision;
+    if (!draft || !kind || !desk) return null;
+    const holds = desk.holds(kind) as PageKindHolds;
+    const all = Array.isArray(draft.doc.blocks) ? draft.doc.blocks : [];
+    const good = all.filter((b) => !blockFaults(b, holds).length) as unknown as PageBlock[];
+    return { holds, page: { schema: PAGE_SCHEMA, id: String(draft.doc.id), title: draftName(kind, draft.doc), blocks: good } as PackPage, left: all.length - good.length };
+  });
+  let why = $state<string | null>(null);
+  async function make(command: string, args: Record<string, Json> = {}) {
+    why = (await ctx.making?.run(command, args)) ?? null;
+    return why;
+  }
+  /** The editor's door: a saved page is the one in front afterwards. */
+  async function run(command: string, args?: Record<string, Json>) {
+    const id = draft ? String(draft.doc.id) : null;
+    const said = await ctx.making?.run(command, args);
+    if (command === "draft_save" && said === undefined && id) (about.pack = YOURS_PACK), (about.page = id);
+    return said;
+  }
+  const mine = $derived(pack?.id === YOURS_PACK);
+  type Table = { block?: string; columns?: string[]; rows?: string[][] };
 
   // A link is shown as where it goes; the first press asks, the second leaves.
   let leaving = $state<string | null>(null);
   $effect(() => {
     void page;
     leaving = null;
+    why = null;
   });
   function go(o: PageOpens | { walk: string }) {
     ctx.pages?.open(o);
   }
 </script>
 
-<section class="about" aria-label="About this pack" data-about-pack={pack?.id ?? ""}>
-  {#if !pack || !page || !foot}
-    <p class="none" data-about-none>No pack has pages yet. Add one from <b>Packs</b>.</p>
-  {:else}
-    {#if shown.length > 1}
-      <nav class="which" aria-label="Packs">
-        {#each shown as p (p.id)}
-          <button type="button" class:on={p.id === pack.id} aria-pressed={p.id === pack.id} data-about-pick={p.id} onclick={() => ((about.pack = p.id), (about.page = null))}>{p.foot.title}</button>
-        {/each}
-      </nav>
-    {/if}
-    {#if pack.pages.length > 1}
-      <nav class="tabs" aria-label="Pages of this pack">
-        {#each pack.pages as p (p.id)}
-          <button type="button" class:on={p.id === page.id} aria-pressed={p.id === page.id} data-about-page={p.id} onclick={() => (about.page = p.id)}>{p.title}</button>
-        {/each}
-      </nav>
-    {/if}
-
-    <article class="page" data-page={page.id}>
-      {#if foot.title !== page.title}<p class="eyebrow">{foot.title}</p>{/if}
-      <h1>{page.title}</h1>
-      {#each blocks as b, i (i)}
+{#snippet sheet(pg: PackPage, packId: string, counts: ReadonlyMap<string, number>, over: string | null)}
+    <article class="page" data-page={pg.id}>
+      {#if over && over !== pg.title}<p class="eyebrow">{over}</p>{/if}
+      <h1>{pg.title}</h1>
+      {#each drawn(pg) as b, i (i)}
         {#if b.block === "lead"}
           <p class="lead" data-block="lead"><Words words={parts(b.words)} /></p>
         {:else if b.block === "heading"}
@@ -102,7 +124,7 @@
           <dl class="figures" data-block="figures">
             {#each b.figures as g, n (n)}
               {#if "count" in g}
-                {@const v = pack.counts.get(g.count) ?? 0}
+                {@const v = counts.get(g.count) ?? 0}
                 <div><dt>{sayNumber(v, 3, { decimals: 0 })}</dt><dd>{countWords(g.count, v)}<span class="mark">counted</span></dd></div>
               {:else}
                 <div><dt>{g.value}</dt><dd>{g.of}<span class="mark" data-mark={g.mark}>{g.mark}</span></dd></div>
@@ -121,8 +143,8 @@
         {:else if b.block === "walk"}
           {#if ctx.pages}<p class="acts" data-block="walk"><button type="button" class="go alt" data-page-walk={b.walk} onclick={() => go({ walk: b.walk })}>Show me how ›</button></p>{/if}
         {:else if b.block === "scenario"}
-          {@const plan = planOf(pack.id, b.id)}
-          {#if plan}<PlanBlock {ctx} {scene} pack={pack.id} sc={plan.sc} books={plan.books} />{/if}
+          {@const plan = planOf(packId, b.id)}
+          {#if plan}<PlanBlock {ctx} {scene} pack={packId} sc={plan.sc} books={plan.books} />{/if}
         {:else if b.block === "link"}
           {@const host = httpsHost(b.href)}
           {#if host}
@@ -137,6 +159,80 @@
         {/if}
       {/each}
     </article>
+{/snippet}
+
+{#snippet making()}
+  {#if canMake}
+    <p class="make" data-page-make>
+      {#if pack && page && mine}
+        <button type="button" data-page-change onclick={() => make("draft_open", { kind: "page", id: page.id })}>Change this page</button>
+        {#if pack.pages.length > 1}
+          <button type="button" data-page-earlier disabled={pack.pages[0] === page} onclick={() => make("yours_move", { kind: "page", id: page.id, by: -1 })}>Earlier</button>
+          <button type="button" data-page-later disabled={pack.pages.at(-1) === page} onclick={() => make("yours_move", { kind: "page", id: page.id, by: 1 })}>Later</button>
+        {/if}
+        <button type="button" data-page-remove onclick={() => make("yours_remove", { kind: "page", id: page.id })}>Take it out</button>
+      {:else if pack && page && pack.own.has(page.id)}
+        <button type="button" data-page-copy onclick={() => make("start_from", { kind: "page", thing: `${pack.id}/${page.id}` })}>Make my own from this</button>
+      {/if}
+      <button type="button" data-page-new onclick={() => make("make_new", { kind: "page" })}>New page of your own</button>
+      {#each drafts as d (draftKey(d))}
+        <button type="button" class="pencil" data-page-draft={String(d.doc.id)} onclick={() => make("draft_open", { kind: "page", id: String(d.doc.id) })}>Go back to {draftName(kind!, d.doc)}, not saved yet</button>
+      {/each}
+      {#if why}<span class="why" role="status" data-page-why>{why}</span>{/if}
+    </p>
+  {:else if kind && ctx.toEdit}
+    <p class="make"><button type="button" class="linkbtn" data-page-to-edit onclick={() => ctx.toEdit?.()}>Write pages of your own on the Edit desk</button></p>
+  {/if}
+{/snippet}
+
+<section class="about" class:editing={!!draft} aria-label="About this pack" data-about-pack={draft ? YOURS_PACK : (pack?.id ?? "")}>
+  {#if draft && kind && pencil && desk}
+    <div class="edit" data-page-editor>
+      <Maker {kind} {draft} part={desk.part} holds={pencil.holds} faults={desk.faults(draft)} canUndo={desk.canUndo(draft)} {run}>
+        {#snippet own(p)}
+          {@const t = p.value as Table}
+          {#if t.block === "table" && Array.isArray(t.columns) && Array.isArray(t.rows)}
+            <div class="scroll cells" data-table-cells>
+              <table>
+                <thead><tr>{#each t.columns as c, n (n)}<th scope="col"><input type="text" aria-label="Column {n + 1}" value={c} oninput={(e) => run("draft_set", { part: p.id, field: `columns.${n}`, value: e.currentTarget.value })} /></th>{/each}</tr></thead>
+                <tbody>
+                  {#each t.rows as r, m (m)}
+                    <tr>{#each r as c, n (n)}<td><input type="text" aria-label="Row {m + 1}, {t.columns[n] || `column ${n + 1}`}" value={c} oninput={(e) => run("draft_set", { part: p.id, field: `rows.${m}.${n}`, value: e.currentTarget.value })} /></td>{/each}</tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+          {/if}
+        {/snippet}
+      </Maker>
+      <p class="small marks">Put <b>**</b> round words to make them bold, <b>~~</b> to make them quiet.</p>
+    </div>
+    <div class="live" data-page-live>
+      <p class="eyebrow">As it will read</p>
+      {@render sheet(pencil.page, YOURS_PACK, pencil.holds.counts, null)}
+      {#if pencil.left}<p class="small" data-page-left>{pencil.left === 1 ? "One part is not shown until it is put right." : `${pencil.left} parts are not shown until they are put right.`}</p>{/if}
+    </div>
+  {:else if !pack || !page || !foot}
+    <p class="none" data-about-none>No pack has pages yet. Add one from <b>Packs</b>.</p>
+    {@render making()}
+  {:else}
+    {#if shown.length > 1}
+      <nav class="which" aria-label="Packs">
+        {#each shown as p (p.id)}
+          <button type="button" class:on={p.id === pack.id} aria-pressed={p.id === pack.id} data-about-pick={p.id} onclick={() => ((about.pack = p.id), (about.page = null))}>{p.foot.title}</button>
+        {/each}
+      </nav>
+    {/if}
+    {#if pack.pages.length > 1}
+      <nav class="tabs" aria-label="Pages of this pack">
+        {#each pack.pages as p (p.id)}
+          <button type="button" class:on={p.id === page.id} aria-pressed={p.id === page.id} data-about-page={p.id} onclick={() => (about.page = p.id)}>{p.title}</button>
+        {/each}
+      </nav>
+    {/if}
+    {@render making()}
+
+    {@render sheet(page, pack.id, pack.counts, foot.title)}
 
     <!-- The app's own foot: never the pack's to write or to leave out. -->
     <footer class="foot" data-about-foot>
@@ -161,6 +257,78 @@
     color: var(--sse-ink);
     font-size: 15px;
     line-height: 1.5;
+  }
+  /* The editor and the page each scroll by themselves, so the page stays in sight while a long list is worked on. */
+  .editing {
+    display: grid;
+    grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 28px;
+    overflow: hidden;
+  }
+  .edit,
+  .live {
+    min-height: 0;
+    overflow: auto;
+  }
+  .edit {
+    border-right: var(--sse-line) solid var(--sse-rule);
+    padding-right: 18px;
+  }
+  @media (max-width: 900px) {
+    .editing {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+      overflow: auto;
+    }
+    .edit,
+    .live {
+      overflow: visible;
+    }
+    .edit {
+      border-right: 0;
+      padding-right: 0;
+    }
+  }
+  .marks {
+    padding: 0 10px;
+  }
+  .make {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0 0 14px;
+  }
+  .make button:not(.linkbtn) {
+    padding: 3px 10px;
+    border: var(--sse-line) solid var(--sse-rule);
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .make button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .make .pencil {
+    border-style: dashed;
+  }
+  .make .why {
+    color: var(--sse-warn, var(--sse-ink));
+    font-size: 13px;
+  }
+  .cells input {
+    width: 100%;
+    min-width: 7ch;
+    box-sizing: border-box;
+    padding: 2px 4px;
+    border: var(--sse-line) solid var(--sse-rule);
+    background: none;
+    color: inherit;
+    font: inherit;
   }
   .none {
     color: var(--sse-ink-muted);

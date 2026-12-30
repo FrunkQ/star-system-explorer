@@ -1582,6 +1582,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("launch.jet_turn", "angle the jet's edge turns outward by at the mouth, radians"),
     // What a ship's jet and feet do to open ground (LB1).
     ("blast.sorted_share", "how far the wind has carried the fine dust away, 0 to 1"),
+    ("blast.damp", "how damp the ground is, 0 for dry to 1 for all it holds once drained"),
+    ("blast.damp_grip", "how much harder the liquid in damp ground holds its grains together"),
     ("blast.repose", "steepest slope loose ground stands at, radians"),
     ("ground.soil_density", "density of the loose ground, its gaps included"),
     ("blast.width", "width of what presses on the ground"),
