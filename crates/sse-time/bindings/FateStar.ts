@@ -8,4 +8,10 @@ export type FateStar = { phase: string,
 /**
  * Solar units.
  */
-luminosity: number, radius_rsun: number, teff: number, mass: number, colour: string, rgb: [number, number, number], };
+luminosity: number, radius_rsun: number, teff: number, mass: number, colour: string, rgb: [number, number, number], 
+/**
+ * ND2: the share of its glow's own red, green and blue that its air lets
+ * out, where the chain in force takes some away (the kernel says it of a
+ * step it shows; a run keeps none).
+ */
+light_left?: [number, number, number], };

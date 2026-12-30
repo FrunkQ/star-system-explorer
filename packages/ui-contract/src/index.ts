@@ -99,6 +99,7 @@ export * from "./picker.ts";
 export * from "./system-summary.ts";
 export * from "./your-systems.ts";
 export * from "./local-map.ts";
+export * from "./star-engines.ts";
 export * from "./chart-labels.ts";
 export * from "./overlay.ts";
 export * from "./placed-lights.ts";
@@ -367,6 +368,9 @@ export { massFromWords, gapWords, shieldWords, sensorLimits, sensorWords } from 
 export type { AloftAir, BaseDesignRules, BaseLift, BaseAerial, BaseLink, BasePurpose, BaseRoomRule, BaseSums, BaseSumsAsk, PowerKind } from "./base-sums.ts";
 export { designOfSet, keptSet, type KeptSet, type SetThing } from "./base-set.ts";
 export { baseOrders, findSite, readBaseSpot, sitesFor, type BaseOrderRow, type BaseSite, type BaseSpot } from "./base-site.ts";
+export { editedAt } from "./edit.ts";
+export type { BuiltForm, FormAsk, FormHere, FormKind, FormPart, WarmedTo, FormDock, FormReach, FormRuns } from "./built-forms.ts";
+export { ofFilm } from "./built-forms.ts";
 export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } from "./station-sums.ts";
 // FR1: the fact table (each stored name's SI unit, shape and stability), for words and units on screen.
 export { factRow, FACTS, FACT_FAMILIES } from "../../contracts/src/generated/facts.ts";

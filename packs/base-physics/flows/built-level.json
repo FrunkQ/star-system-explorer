@@ -1,0 +1,167 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.built-level",
+  "version": "0.1.0",
+  "hook": "built.level",
+  "starts": [
+    "built.worked"
+  ],
+  "inputs": [
+    {
+      "name": "mass",
+      "kind": "body.mass"
+    },
+    {
+      "name": "distance",
+      "kind": "built.distance"
+    },
+    {
+      "name": "turn",
+      "kind": "built.turn"
+    },
+    {
+      "name": "climb",
+      "kind": "launch.climb_speed"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "at",
+      "atom": "sse.built.let_go"
+    },
+    {
+      "id": "path",
+      "atom": "sse.launch.orbit_reached"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.mass",
+      "to": "at.mass"
+    },
+    {
+      "from": "in.distance",
+      "to": "at.distance"
+    },
+    {
+      "from": "in.turn",
+      "to": "at.turn"
+    },
+    {
+      "from": "in.distance",
+      "to": "path.centre_distance"
+    },
+    {
+      "from": "at.along_speed",
+      "to": "path.along_speed"
+    },
+    {
+      "from": "in.climb",
+      "to": "path.climb_speed"
+    },
+    {
+      "from": "at.gravity_strength",
+      "to": "path.gravity_strength"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "built.felt",
+      "from": "at.felt"
+    },
+    {
+      "kind": "launch.along_speed",
+      "from": "at.along_speed"
+    },
+    {
+      "kind": "built.escape_distance",
+      "from": "at.escape_distance"
+    },
+    {
+      "kind": "launch.lowest",
+      "from": "path.lowest"
+    },
+    {
+      "kind": "launch.highest",
+      "from": "path.highest"
+    }
+  ],
+  "tests": [
+    {
+      "name": "let go at the still point over the Earth a thing stays put",
+      "inputs": {
+        "mass": {
+          "value": 5.9722e+24,
+          "unit": "kg"
+        },
+        "distance": {
+          "value": 42164000.0,
+          "unit": "m"
+        },
+        "turn": {
+          "value": 86164.1,
+          "unit": "s"
+        },
+        "climb": {
+          "value": 0,
+          "unit": "m_s"
+        }
+      },
+      "expect": {
+        "launch.along_speed": {
+          "value": 3074.7,
+          "unit": "m_s",
+          "tol": 3.07
+        },
+        "launch.lowest": {
+          "value": 42164000.0,
+          "unit": "m",
+          "tol": 84300.0
+        },
+        "launch.highest": {
+          "value": 42164000.0,
+          "unit": "m",
+          "tol": 84300.0
+        },
+        "built.escape_distance": {
+          "value": 53123000.0,
+          "unit": "m",
+          "tol": 53100.0
+        }
+      }
+    },
+    {
+      "name": "let go 400 km up it falls to the ground",
+      "inputs": {
+        "mass": {
+          "value": 5.9722e+24,
+          "unit": "kg"
+        },
+        "distance": {
+          "value": 6771000.0,
+          "unit": "m"
+        },
+        "turn": {
+          "value": 86164.1,
+          "unit": "s"
+        },
+        "climb": {
+          "value": 0,
+          "unit": "m_s"
+        }
+      },
+      "expect": {
+        "launch.along_speed": {
+          "value": 493.75,
+          "unit": "m_s",
+          "tol": 0.494
+        },
+        "launch.lowest": {
+          "value": 13936.0,
+          "unit": "m",
+          "tol": 139.0
+        }
+      }
+    }
+  ]
+}

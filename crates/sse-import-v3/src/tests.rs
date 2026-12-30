@@ -467,3 +467,86 @@ fn hydrosphere_and_pressure_become_facts() {
         .get(&moon)
         .is_none_or(|f| !f.contains_key("body.oceans")));
 }
+
+#[test]
+fn megastructures_hang_from_what_they_were_at() {
+    let node = |id: &str, t: &str, at: &str, a: f64, params: Json| {
+        serde_json::json!({"id": id, "name": id, "kind": "construct", "roleHint": "construct", "megaType": t, "parentId": at,
+            "megaParams": params, "gmNotes": "A secret.",
+            "orbit": {"hostId": at, "t0": 0, "elements": {"a_AU": a, "e": 0, "i_deg": 0, "Omega_deg": 0, "omega_deg": 0, "M0_rad": 0}}})
+    };
+    let mut save: Json = serde_json::from_str(&ringed_save()).unwrap();
+    let nodes = save["nodes"].as_array_mut().unwrap();
+    // Before its world in the file, and at a world, a star and nothing.
+    nodes.insert(
+        0,
+        node(
+            "mirror",
+            "soletta",
+            "giant",
+            0.01,
+            serde_json::json!({"mirrorDiameterKm": 5000.0}),
+        ),
+    );
+    nodes.push(node(
+        "ring",
+        "ringworld",
+        "star",
+        1.2,
+        serde_json::json!({"radiusAU": 1.0, "widthKm": 2.0e6, "rotationPeriodHours": 200.0}),
+    ));
+    nodes.push(node(
+        "moonlet",
+        "death-star",
+        "giant",
+        0.002,
+        serde_json::json!({}),
+    ));
+    nodes.push(node(
+        "lost",
+        "dyson-swarm",
+        "nowhere",
+        1.0,
+        serde_json::json!({}),
+    ));
+    let im = import_json(&save.to_string(), "r").unwrap();
+    let design = |a: &str| im.facts[&a.parse().unwrap()]["construct.design"].value["form"].clone();
+    let near = |v: &Json, want: f64| {
+        assert!(
+            (v.as_f64().unwrap() / want - 1.0).abs() < 1e-6,
+            "{v} is not {want}"
+        )
+    };
+    let m = design("u:r/sys:@s/body:@giant/construct:@mirror");
+    assert_eq!(m["type"], "soletta");
+    near(&m["settings"]["radius_m"], 2.5e6);
+    near(&m["settings"]["distance_m"], 1.495978707e9);
+    // Where it stands is its orbit's to say, over the kind's own start.
+    let r = design("u:r/sys:@s/star:@star/construct:@ring");
+    near(&r["settings"]["radius_m"], 1.2 * 1.495978707e11);
+    near(&r["settings"]["width_m"], 2.0e9);
+    assert!(
+        im.report
+            .warnings
+            .iter()
+            .any(|w| w.contains("rotationPeriodHours 200")),
+        "{:?}",
+        im.report.warnings
+    );
+    // Never by a film's name.
+    assert_eq!(
+        design("u:r/sys:@s/body:@giant/construct:@moonlet")["type"],
+        "battle-station"
+    );
+    assert!(im
+        .report
+        .left_out
+        .iter()
+        .any(|l| l.name == "lost" && l.kind == "structure"));
+    assert_eq!(im.report.carried["megastructures"], 3);
+    assert!(im
+        .record
+        .notes
+        .iter()
+        .any(|n| n.text == "A secret." && n.address.ends_with("construct:@ring")));
+}

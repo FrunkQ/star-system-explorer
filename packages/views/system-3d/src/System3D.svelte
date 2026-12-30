@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { firstLook, darkLight, darkLux, starlight, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, infraredSoft, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
+  import { firstLook, darkLight, darkLux, starlight, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, infraredSoft, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow, type HullTables } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ShedShell, SkyLight, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, heatRgb, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
@@ -31,6 +31,7 @@
   import { rangeRingLines } from "./range-rings.ts";
   import { shipNames } from "../../system-chart/src/ship-names.ts";
   import { besideOf, CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere, carried } from "./crafts.ts";
+  import { docksDrawn, formAnchor, formDrawn, formLines, formMiddle, formShapes, hasHull, HULL_NEAR, lightAfter, NO_FORMS, type FormHere, type FormMiddle, type FormPlace } from "./forms.ts";
   import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D, openSpace } from "./bodies.ts";
 
   let {
@@ -84,11 +85,14 @@
     range = [],
     clock = null,
     epoch_s = undefined,
+    since_s = 0,
     ships = null,
     tracks = true,
     course = null,
     crafts: craftsGiven = NO_CRAFTS,
     craftsAt_s,
+    forms = NO_FORMS,
+    hullTables = null,
     onbetween,
     onship,
     pressFrames = true,
@@ -201,6 +205,8 @@
     clock?: PictureClock | null;
     /** The campaign's epoch on the kernel's clock, seconds: a giant's face carries the kernel's date it is for (JB7). */
     epoch_s?: number | undefined;
+    /** The same epoch in seconds from the present, exact: what goes round in hours is placed by it. */
+    since_s?: number;
     /** Ships and their tracks (TV5), as the shell reads them for this system at the date shown; drawn in the star's frame. */
     ships?: { now: ShipsAt; tracks: ReadonlyMap<string, Track>; at_s: number } | null;
     /** Whether ships' tracks are drawn with the HUD (the HUD's Tracks tick, TV6). */
@@ -212,6 +218,10 @@
     crafts?: readonly CraftHere[];
     /** The moment they were read at, on the picture clock: they are carried on from it while the clock runs. */
     craftsAt_s?: number;
+    /** MG1: the system's megastructures, as the kernel works them out (`built_forms`). */
+    forms?: readonly FormHere[];
+    /** MY1: the districts and styles a hull is dressed from. */
+    hullTables?: HullTables | null;
     /** Whether the camera stands beside a craft between the stars: the sky is then wanted on the star map's axes, as that craft's place is told. */
     onbetween?: (is: boolean) => void;
     /** A ship pressed: follow it. */
@@ -391,8 +401,17 @@
   const standsBetween = $derived(between && !!visited);
   $effect(() => onbetween?.(standsBetween));
   const beside = $derived(visited ? besideOf(visited, crafts) : null);
-  const visitAt = $derived<Vec3 | null>(beside ? [beside.at_m[0] * perM, beside.at_m[1] * perM, beside.at_m[2] * perM] : null);
-  const visitR = $derived(beside ? beside.reach_m * perM : 0);
+  // MY1: a megastructure with a hull is gone to as a craft is, and stands far bigger than the camera's way round it.
+  const visitedForm = $derived.by<({ f: FormHere } & FormMiddle) | null>(() => {
+    if (!visiting || visited || !isTrue || !lay || !centreBody) return null;
+    const f = forms.find((x) => x.address === visiting && x.host === centreId);
+    const place = f && formPlace(f, centreBody, null);
+    const g = place && formDrawn(f, place);
+    const middle = g && formMiddle(g);
+    return f && middle ? { f, ...middle } : null;
+  });
+  const visitAt = $derived<Vec3 | null>(beside ? [beside.at_m[0] * perM, beside.at_m[1] * perM, beside.at_m[2] * perM] : visitedForm?.at ?? null);
+  const visitR = $derived(beside ? beside.reach_m * perM : (visitedForm?.r ?? 0));
   // Two on a line that is let out (AT2): the camera draws back with them, so both stay as they were in the frame.
   let framed: { id: string; r: number } | null = null;
   $effect(() => {
@@ -439,7 +458,7 @@
   // FC5: Follow (design 4.4): the camera keeps a body framed as the clock runs; null when it follows nothing.
   let following = $state<string | null>(null);
   const closeUp = $derived(isTrue && centreR > 0 && pan[0] === 0 && pan[1] === 0 && !lookingAround && !visitAt);
-  const MIN = $derived(visitAt ? visitR * VISIT_NEAR : closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
+  const MIN = $derived(visitedForm ? visitR * HULL_NEAR : visitAt ? visitR * VISIT_NEAR : closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
   const MAX = $derived(visitAt ? visitR * VISIT_FAR : 60);
   let w = $state(0);
   let h = $state(0);
@@ -473,7 +492,7 @@
     centre,
   });
   // The near plane comes down under the camera's height, so the ground is never clipped.
-  const nearPlane = $derived(closeUp ? Math.min(1e-3, Math.max(1e-9, (dist - centreR) * 0.2)) : visitAt ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.05)) : lookingAround && centreR > 0 ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.2)) : 1e-3);
+  const nearPlane = $derived(closeUp ? Math.min(1e-3, Math.max(1e-9, (dist - centreR) * 0.2)) : visitedForm ? Math.min(1e-3, Math.max(1e-9, visitedForm.gap(eyeAt) * 0.2)) : visitAt ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.05)) : lookingAround && centreR > 0 ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.2)) : 1e-3);
   // The ground under the camera, for the detail ladder's deep tiles (VP3 part 4), at most five times a second.
   let groundAt = 0;
   let groundSent: string | null = null;
@@ -653,6 +672,7 @@
     untrack(() => {
       const id = a.id === "@system" ? root : a.id;
       if (crafts.some((c) => c.id === id)) (onship?.(id), void visit(id));
+      else if (forms.some((f) => f.address === id)) void visitForm(id);
       else if (byId(id) && a.move) cameraMove(id, a.move);
       else if (byId(id)) {
         if (a.step) (a.id !== "@system" && onselect(id), void frameAt(id, a.step));
@@ -707,6 +727,34 @@
     const at = between ? { yaw: Math.atan2(v[1], v[0]) + 0.9, pitch: 0.3 } : firstLook(visited.near.r_m, centreBody.radius_m, FOV, lightOf(centreBody));
     ({ yaw, pitch } = at);
     dist = (visitR / Math.sin((Math.min(1, clearW / clearH) * FOV) / 2)) * 0.95;
+    handMoved = false;
+  }
+  /** Go to a megastructure's hull: its host comes to the centre, and the camera stands off it on its lit side. */
+  async function visitForm(id: string) {
+    const f = forms.find((x) => x.address === id);
+    if (!f || !isTrue || !byId(f.host)) return;
+    flying += 1;
+    const run = ++framings;
+    tweening = false;
+    ladder = null;
+    dropHead();
+    roll = 0;
+    following = null;
+    visiting = id;
+    frame = f.host === root ? null : f.host;
+    pan = [0, 0];
+    fovDeg = LENS_DEG;
+    for (let i = 0; i < 60 && !visitedForm; i++) {
+      await new Promise((r) => setTimeout(r, 16));
+      if (run !== framings || visiting !== id) return;
+    }
+    if (!visitedForm || !centreBody) return void (visiting = null);
+    const at = visitedForm.at;
+    const away = Math.hypot(...at) || 1;
+    // A little to the side of the star, so its relief shows. A ring round a star is lit on its inside alone: from there,
+    // over its rim.
+    ({ yaw, pitch } = centreStar ? { yaw: Math.atan2(-at[1], -at[0]) + 0.6, pitch: 0.7 } : firstLook([at[0] / away, at[1] / away, at[2] / away], 1 / 3, FOV, lightOf(centreBody)));
+    dist = (visitR / Math.sin((Math.min(1, clearW / clearH) * FOV) / 2)) * 1.15;
     handMoved = false;
   }
   function endVisit() {
@@ -1112,6 +1160,7 @@
       const b = byId(n.id);
       if (b && n.id !== centreId) out.push({ at: [n.local[0], n.local[1], n.local[2]], r: Math.max(1e-9, sizeOf(b, false)) });
     }
+    if (visitedForm?.solid) out.push({ at: visitedForm.at, r: visitedForm.r });
     return out;
   }
   /** Fly's speed from an eye: how near the nearest thing drawn is (free-camera.ts `flySpeed`), display units a second. */
@@ -1470,6 +1519,12 @@
   }
   const plumeNotes = $derived(isTrue && trueBand === "visible" && !mag ? shown.filter((b) => plumes.has(b.id)).map((b) => plumeNote(b.name, plumes.get(b.id)!)).join(" ") : "");
 
+  /** The star's light from there, with what shades and mirrors at the world in the middle do to it (MG1). */
+  function built3(from: Vec3): GpuLight {
+    if (!forms.length || trueBand !== "visible" || mag) return { from };
+    const { left, mirrors } = lightAfter(forms, centreId, from);
+    return { from, ...(left < 1 ? { left } : {}), ...(mirrors.length ? { mirrors } : {}) };
+  }
   function lightFor(): GpuLight {
     const c = lay!.centre;
     if (c.parent === null) return { at: relOf(c.id) };
@@ -1479,7 +1534,7 @@
     // Where the rest of the system has the star, the light comes from it, so its disc and the day sides agree.
     const st = rest.find((r) => r.b.parent === null);
     const sd = st ? Math.hypot(...st.local) : 0;
-    if (st && sd > 0) return { from: [st.local[0] / sd, st.local[1] / sd, st.local[2] / sd] };
+    if (st && sd > 0) return built3([st.local[0] / sd, st.local[1] / sd, st.local[2] / sd]);
     let top = c;
     for (let up = byId(top.parent); up && up.parent !== null; up = byId(up.parent)) top = up;
     const a = (top.phase_deg * Math.PI) / 180;
@@ -1752,6 +1807,73 @@
       : "",
   );
 
+  // Megastructures round the worlds of this frame (MG1). Their ink is the chart's; the one selected takes the accent.
+  const pixelOf = $derived((2 * Math.tan(cam.fovY / 2)) / Math.max(1, h));
+  /** One as this frame draws it; `eye` null says only where it stands, which the camera itself goes by. */
+  function formPlace(f: FormHere, b: Body3D, eye: { rel: Vec3; light: Vec3; pixel: number } | null): FormPlace | null {
+    if (!lay || !b.radius_m) return null;
+    const l = eye?.light ?? [0, 0, 1];
+    const d = Math.hypot(...l) || 1;
+    const host = {
+      rel: eye?.rel ?? ([0, 0, 0] as Vec3),
+      radius_m: b.radius_m,
+      radius: b.id === centreId ? centreR : sizeOf(b, false),
+      axes: ownAxes(b) as [Vec3, Vec3, Vec3],
+      star: [l[0] / d, l[1] / d, l[2] / d] as Vec3,
+      is_star: b.parent === null || !!b.star,
+      ...(b.t_k ? { star_k: b.t_k } : {}),
+      ...(b.parent ? { hostward: towardHost(b.id, b.parent) } : {}),
+    };
+    return { host, dist: lay.dist, real: realScale, centre: b.id === centreId, first: b.id === centreId && lay.placed[0] ? { r_m: lay.placed[0].a_m!, drawn: lay.dist(lay.placed[0].a_m!) } : null, t_s: since_s + (Number.isFinite(pictureT) ? pictureT : 0), pixel: eye?.pixel ?? 0, colour: token(f.address === selection ? "--sse-accent" : "--sse-ink"), selected: f.address === selection, tables: hullTables };
+  }
+  const formsDrawn = $derived.by(() => {
+    if (!lay || !forms.length || h === 0) return [];
+    return forms.flatMap((f) => {
+      const b = shown.find((x) => x.id === f.host);
+      if (!b) return [];
+      const eye = { rel: relOf(b.id), light: lightOf(b), pixel: pixelOf };
+      const place = formPlace(f, b, eye);
+      const g = place && formDrawn(f, place);
+      if (!g) return [];
+      // Its docks are marked at its own world, and wherever it is the one chosen.
+      return [{ f, g, docks: f.address === selection || f.host === centreId ? docksDrawn(f, g, place) : [] }];
+    });
+  });
+  // Each has its name where it can be read, and is pressed there.
+  const formPins = $derived(lay ? formsDrawn.flatMap(({ f, g }) => {
+    const a = formAnchor(g);
+    const p = a && project(t, cam, lay!.centre.id, [a[0] + g.rel[0] + cam.eye[0], a[1] + g.rel[1] + cam.eye[1], a[2] + g.rel[2] + cam.eye[2]]);
+    const q = p && project(t, cam, lay!.centre.id, [g.rel[0] + cam.eye[0], g.rel[1] + cam.eye[1], g.rel[2] + cam.eye[2]]);
+    // Its name goes on the side away from its host, clear of a cable that runs back to it.
+    // Off at another world the names would lie over the worlds' own: they wait for a pointer or for the world.
+    const named = f.address === selection || f.host === centreId || lay!.centre.id === f.host || shown.find((b) => b.id === f.host)?.parent === null;
+    return p ? [{ f, p, named, up: !!q && p.y < q.y }] : [];
+  }) : []);
+  // Where a ship can hold to one. Names that would lie over one another wait for a pointer: the first keeps its place.
+  const dockPins = $derived.by(() => {
+    if (!lay || mag) return [];
+    // Boxes on the screen that names already fill: the structures' own, and the worlds'.
+    type Box = { x: number; y: number; w: number };
+    const wide = (words: string) => words.length * 6.5;
+    const kept: Box[] = [
+      ...formPins.filter((x) => x.named).map((x) => ({ x: x.p.x + 14, y: x.p.y + (x.up ? -8 : 12), w: wide(x.f.label) })),
+      ...pins.flatMap(({ b, p }) => (p ? [{ x: p.x + 8, y: p.y, w: wide(b.name) * 1.5 }] : [])),
+    ];
+    return formsDrawn.flatMap(({ f, g, docks }) => {
+      const mid = project(t, cam, lay!.centre.id, [g.rel[0] + cam.eye[0], g.rel[1] + cam.eye[1], g.rel[2] + cam.eye[2]]);
+      return docks.flatMap((d) => {
+        const p = project(t, cam, lay!.centre.id, [d.at[0] + cam.eye[0], d.at[1] + cam.eye[1], d.at[2] + cam.eye[2]]);
+        if (!p || p.x < 0 || p.x > w || p.y < 0 || p.y > h) return [];
+        // Off to the side of the cable it is on: under one that lies across the screen, beside one that stands.
+        const under = !!mid && Math.abs(p.x - mid.x) > Math.abs(p.y - mid.y);
+        const box: Box = under ? { x: p.x - wide(d.name) / 2, y: p.y + 14, w: wide(d.name) } : { x: p.x + 8, y: p.y, w: wide(d.name) };
+        const named = !kept.some((k) => k.x < box.x + box.w && box.x < k.x + k.w && Math.abs(k.y - box.y) < 14);
+        if (named) kept.push(box);
+        return [{ key: `${f.address}#${d.id}`, form: f, d, p, named, under }];
+      });
+    });
+  });
+
   // The scene, built whenever anything it reads changes (Svelte follows every value read here), then drawn by the
   // stage: on the next frame, and again each frame while the clock runs. The stage adds the controller's settings and
   // the jitter and running mean of a sharpening frame.
@@ -1886,6 +2008,8 @@
           ground,
           light: lightFor(),
           ...(craftsShow && !mag ? { builts: craftsDrawn() } : {}),
+          // In the other bands a structure is as dark as what gives off nothing there.
+          ...(formsDrawn.length && !mag ? { forms: formsDrawn.map(({ g }) => (trueBand === "visible" ? g : { ...g, emit: 0.02 })) } : {}),
           // The shared finish (VP1). While the star draws its own glow (SG1's sprite) the eye's glare stays off, so
           // the star is not glared twice; the glow moves onto the finish when the star is drawn at its real brightness.
           // Beside a craft it stays off as well where the star has not been read, as on a player's screen (no sprite is
@@ -1910,10 +2034,10 @@
             ...shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })),
             ...bandLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : faint })),
             ...orbitsDrawn.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })),
-          ])],
+          ]), ...(wire ? [] : formsDrawn.flatMap(({ g }) => formLines(g).map((points) => ({ points, colour: g.colour }))))],
           dots: [...(hud ? shellLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : haze })) : []), ...shipsLocal.marks.map((m) => ({ points: [rel(m.local)], colour: m.strong ? accent : faint, size: 4 }))],
           ground,
-          ...(wire ? { wire: { look: wire, line: token("--sse-ink") } } : {}),
+          ...(wire ? { wire: { look: wire, line: token("--sse-ink"), ...(formsDrawn.length ? { shapes: formsDrawn.flatMap(({ g }) => formShapes(g)) } : {}) } } : {}),
       },
       camera: { forward: f, up: u, fovY: cam.fovY, centre },
     };
@@ -2075,6 +2199,21 @@
       g.strokeStyle = b.id === selection ? accent : faint;
       g.lineWidth = b.id === selection ? 2 : 1;
       g.stroke();
+    }
+    for (const { g: f } of formsDrawn) {
+      g.strokeStyle = f.colour;
+      g.lineWidth = 1;
+      for (const l of formLines(f)) {
+        g.beginPath();
+        let started = false;
+        for (const q of l) {
+          const p = project(t, cam, lay.centre.id, [q[0] + cam.eye[0], q[1] + cam.eye[1], q[2] + cam.eye[2]]);
+          if (!p) continue;
+          if (started) g.lineTo(p.x, p.y);
+          else (g.moveTo(p.x, p.y), (started = true));
+        }
+        g.stroke();
+      }
     }
     const k = h / 2 / Math.tan(cam.fovY / 2);
     for (const { b, p } of [...pins].sort((x, y) => (y.p?.depth ?? 0) - (x.p?.depth ?? 0))) {
@@ -2324,7 +2463,7 @@
   onkeydown={key}
   data-tier={using}
   data-frame={centreId}
-  data-visiting={visited?.id}
+  data-visiting={visited?.id ?? visitedForm?.f.address}
   data-visiting-burn={visited?.burn?.throttle}
   data-visiting-spin={visited?.model?.pose?.spin?.rpm}
   data-visiting-sections={visited?.model?.pose?.sections.map((x) => sayNumber(x.rpm, 3)).join(" ") || undefined}
@@ -2403,8 +2542,17 @@
       <button type="button" class="ship-pin" class:sel={m.id === selection} class:strong={m.strong} style="left: {p.x}px; top: {p.y}px" aria-pressed={m.id === selection} aria-label="{m.name}, {m.words}" title="{m.name}: {m.words}" data-ship={m.id} onclick={() => (onship?.(m.id), pressFrames && void visit(m.id))}>{#if n && p}<span class="name" style="left: {n.x - p.x + 5}px; top: {n.y - p.y - 6}px">{n.text}</span>{/if}</button>
     {/if}
   {/each}
+  {#each dockPins as { key, form, d, p, named, under } (key)}
+    <button type="button" class="dock-pin" class:under style="left: {p.x}px; top: {p.y}px" aria-label="{form.label}: {d.name}" title="{form.label}: {d.name}" data-dock-pin={d.id} onclick={() => onselect(form.address)}><i></i>{#if named}<span>{d.name}</span>{/if}</button>
+  {/each}
+  {#each formPins as { f, p, named, up } (f.address)}
+    {#if p.x > -20 && p.x < w + 20 && p.y > -20 && p.y < h + 20}
+      <button type="button" class="ship-pin form-pin" class:up class:sel={f.address === selection} style="left: {p.x}px; top: {p.y}px" aria-pressed={f.address === selection} aria-label="{f.label}, {f.name}" title="{f.label}: {f.name}" data-form={f.address} onclick={() => (onselect(f.address), pressFrames && hasHull(f) && void visitForm(f.address))}>{#if labels && named}<span class="name">{f.label}</span>{/if}</button>
+    {/if}
+  {/each}
   <div class="bar">
     {#if visited}<button type="button" onclick={endVisit}>‹ {between ? (byId(root)?.name ?? title) : centreBody?.name}</button><span>Beside <b>{visited.name}</b></span>
+    {:else if visitedForm}<button type="button" onclick={endVisit}>‹ {centreBody?.name}</button><span>At <b>{visitedForm.f.label}</b></span>
     {:else if centreId !== root}<button type="button" onclick={leave}>‹ {byId(root)?.name ?? title}</button><span>{hasChildren(bodies, centreId) ? "Moons of" : "Close up of"} <b>{byId(centreId)?.name}</b></span>{/if}
     {#if canEnter}<button type="button" onclick={() => enter(canEnter.id)}>Moons of {canEnter.name} ›</button>{/if}
   </div>
@@ -2674,6 +2822,36 @@
     color: var(--sse-ink);
     pointer-events: none;
   }
+  .form-pin.up .name {
+    top: -12px;
+  }
+  .dock-pin {
+    position: absolute;
+    transform: translate(-7px, -50%);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px;
+    border: 0;
+    background: transparent;
+    font: 11px var(--sse-font-body);
+    color: var(--sse-ink-muted);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .dock-pin.under span {
+    position: absolute;
+    left: 7px;
+    top: 14px;
+    transform: translateX(-50%);
+  }
+  .dock-pin i {
+    width: 6px;
+    height: 6px;
+    border: 1.5px solid var(--sse-accent);
+    border-radius: 50%;
+    background: var(--sse-ground);
+  }
   .pin {
     position: absolute;
     transform: translate(-50%, -50%);
@@ -2750,6 +2928,7 @@
   }
   .true-look .pin .name,
   .true-look .ship-pin .name,
+  .true-look .dock-pin span,
   .true-look .bar > span {
     background: var(--sse-ground);
     padding: 0 4px;

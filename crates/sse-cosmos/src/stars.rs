@@ -25,6 +25,7 @@ use crate::layers::{laplace_share, weigh_births, ByAge};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use sse_core::{Address, Draws, Seed, Stream};
+use std::sync::Arc;
 
 /// Settings (`provides.other.cosmology.stars`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -182,6 +183,10 @@ pub struct Orbit {
     pub omega: f64,
     pub kappa: f64,
     pub nu: f64,
+    /// What has pushed the star off this orbit, and the path that gave it
+    /// (`crate::pushed`). Worked out from what pushes, never stored.
+    #[serde(skip)]
+    pub pushed: Option<std::sync::Arc<crate::pushed::Pushed>>,
 }
 
 impl Orbit {
@@ -199,11 +204,18 @@ impl Orbit {
             omega: rate[0],
             kappa: rate[1],
             nu: rate[2],
+            pushed: None,
         }
     }
-    /// Galactocentric (R pc, phi rad, z pc) at universe time t (Myr).
-    pub fn at(&self, t_myr: f64) -> (f64, f64, f64) {
-        let dt = t_myr - self.t0_myr;
+    /// This orbit with dated pushes on it, in place of any it had.
+    pub fn with_pushes(mut self, pushes: &[crate::pushed::Push]) -> Result<Self, String> {
+        self.pushed = crate::pushed::Pushed::new(&self, pushes)?;
+        Ok(self)
+    }
+    /// The undisturbed orbit's galactocentric (R pc, phi rad, z pc) at
+    /// universe time t (Myr).
+    pub(crate) fn free_at(&self, t: f64) -> (f64, f64, f64) {
+        let dt = t - self.t0_myr;
         let pr = self.kappa * dt + self.phase_r;
         let r = self.r_guide_pc + self.amp_r_pc * m::cos(pr);
         let phi = self.phi0 + self.omega * dt
@@ -211,17 +223,32 @@ impl Orbit {
         let z = self.amp_z_pc * m::cos(self.nu * dt + self.phase_z);
         (r, phi, z)
     }
+    /// Where the star is at universe time t (Myr), pushes and all (pc).
     pub fn xyz(&self, t: f64) -> [f64; 3] {
-        let (r, phi, z) = self.at(t);
+        match &self.pushed {
+            None => self.free_xyz(t),
+            Some(p) => p.place(self, t),
+        }
+    }
+    /// How it moves at universe time t (Myr), pushes and all (pc per Myr).
+    pub fn velocity(&self, t: f64) -> [f64; 3] {
+        match &self.pushed {
+            None => self.free_velocity(t),
+            Some(p) => p.moving(self, t),
+        }
+    }
+    /// Where the star would be at universe time t (Myr) with nothing pushing it (pc).
+    pub fn free_xyz(&self, t: f64) -> [f64; 3] {
+        let (r, phi, z) = self.free_at(t);
         [r * m::cos(phi), r * m::sin(phi), z]
     }
     /// Galactocentric Cartesian velocity (pc per Myr) at universe time t
-    /// (Myr): the time derivative of `xyz`, in closed form, so a star's
+    /// (Myr), undisturbed: the time derivative of `free_xyz`, in closed form, so a star's
     /// motion is its own orbit's and never a difference of two reads.
-    pub fn velocity(&self, t_myr: f64) -> [f64; 3] {
-        let dt = t_myr - self.t0_myr;
+    pub fn free_velocity(&self, t: f64) -> [f64; 3] {
+        let dt = t - self.t0_myr;
         let pr = self.kappa * dt + self.phase_r;
-        let (r, phi, _) = self.at(t_myr);
+        let (r, phi, _) = self.free_at(t);
         let dr = -self.amp_r_pc * self.kappa * m::sin(pr);
         let dphi = self.omega - 2.0 * self.omega * self.amp_r_pc / self.r_guide_pc * m::cos(pr);
         let dz = -self.amp_z_pc * self.nu * m::sin(self.nu * dt + self.phase_z);
@@ -247,6 +274,7 @@ mod orbit_velocity_tests {
             omega: 0.0285,
             kappa: 0.0381,
             nu: 0.072,
+            pushed: None,
         };
         for t in [9_000.0, 11_234.5, 13_800.0] {
             let v = o.velocity(t);
@@ -292,6 +320,42 @@ pub struct StarSystem {
     /// GH4: a star of the stellar halo, born in a galaxy this one tore apart.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub born_in: Option<BornIn>,
+    /// What something draws from the star while it lives, worked out from the
+    /// record and laid on where a star is read. Never stored.
+    #[serde(skip)]
+    pub drawn: Option<Arc<Vec<DrawnAt>>>,
+}
+
+/// A star something draws gas from, at one date.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct DrawnAt {
+    /// Seconds on the galaxy's own line.
+    pub at_s: i64,
+    pub mass_msun: f64,
+    /// Its age on the line of a star of that mass, less its age from birth, seconds.
+    pub older_s: f64,
+}
+
+impl StarSystem {
+    /// Its mass at a date (seconds on the galaxy's own line), and how much
+    /// older than its age from birth a star of that mass is read; None where
+    /// nothing has drawn on it by then.
+    // plumbing: a straight line between two kept rows.
+    fn drawn_to(&self, at: i64) -> Option<(f64, f64)> {
+        let r = self.drawn.as_ref().filter(|r| r.len() > 1)?;
+        if at <= r[0].at_s {
+            return None;
+        }
+        let i = r.partition_point(|x| x.at_s <= at).clamp(1, r.len() - 1);
+        let (a, b) = (r[i - 1], r[i]);
+        let into = at.saturating_sub(a.at_s) as f64;
+        let long = b.at_s.saturating_sub(a.at_s).max(1) as f64;
+        let u = (into / long).min(1.0);
+        Some((
+            a.mass_msun + (b.mass_msun - a.mass_msun) * u,
+            a.older_s + (b.older_s - a.older_s) * u,
+        ))
+    }
 }
 
 /// Where a halo star was born (GH4): the galaxy it came from, and what is
@@ -873,6 +937,7 @@ impl<'a> Stars<'a> {
             omega,
             kappa,
             nu,
+            pushed: None,
         };
         let (op, rp) = a.shapes_with.as_ref().ok_or("no remains here")?;
         let kind = self.env.remains.kind_at(
@@ -1078,9 +1143,11 @@ impl<'a> Stars<'a> {
                 omega,
                 kappa,
                 nu,
+                pushed: None,
             },
             pinned: false,
             born_in: None,
+            drawn: None,
         })
     }
 
@@ -1213,11 +1280,15 @@ impl<'a> Stars<'a> {
 
     /// A system at any time: closed form, so the same in any order.
     pub fn at(&self, s: &StarSystem, t_myr: f64) -> SystemAt {
+        let t = t_myr;
+        let age = t / 1000.0 - s.birth_gyr;
+        let (mass, age) = match s.drawn_to(m::round(t * crate::pushed::MYR_S) as i64) {
+            Some((mass, older)) => (mass, age + older / crate::pushed::MYR_S / 1000.0),
+            None => (s.mass_msun, age),
+        };
         SystemAt {
-            xyz_pc: s.orbit.xyz(t_myr),
-            state: self
-                .params
-                .state_at_feh(s.mass_msun, t_myr / 1000.0 - s.birth_gyr, s.feh),
+            xyz_pc: s.orbit.xyz(t),
+            state: self.params.state_at_feh(mass, age, s.feh),
         }
     }
 

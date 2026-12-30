@@ -227,6 +227,23 @@ pub fn time_table(c: &Cosmology, z_start: f64) -> Vec<(f64, f64)> {
     out
 }
 
+/// A galaxy's steps from its first date `t0` to the present: how long each is
+/// (Gyr), and how many whole ones fit.
+// plumbing: whole steps from the first date to the present.
+fn whole_steps(c: &Cosmology, p: &GalaxyParams, t0: f64) -> (f64, f64) {
+    let dt = p.step_myr / 1000.0;
+    (dt, m::floor((c.p.now_gyr - t0) / dt))
+}
+
+/// The date a galaxy's own line ends on, Gyr: the end of its last whole step
+/// before the present, so up to one step short of it. `Galaxy::now` is here,
+/// and star paths are dated from it.
+pub fn grown_to(c: &Cosmology, p: &GalaxyParams) -> f64 {
+    let t0 = c.time_of_scale(1.0 / (1.0 + p.z_start));
+    let (dt, n) = whole_steps(c, p, t0);
+    t0 + dt * (n - 1.0) + dt
+}
+
 pub fn a_of_t(table: &[(f64, f64)], t: f64) -> f64 {
     let i = table
         .partition_point(|r| r.0 <= t)
@@ -388,8 +405,8 @@ impl Line {
             time_table(c, p.z_start)
         });
         let t0 = table[0].0;
-        let dt = p.step_myr / 1000.0;
-        let n = m::floor((c.p.now_gyr - t0) / dt) as u32;
+        let (dt, n) = whole_steps(c, p, t0);
+        let n = n as u32;
         let step = |k: u32| {
             let t = t0 + dt * f64::from(k);
             let a = a_of_t(&table, t);
