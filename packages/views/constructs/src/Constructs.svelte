@@ -11,7 +11,9 @@
   import { planOfBuild, type BuildRecipe } from "../../../renderer/src/index.ts";
   import BaseBlocks from "./BaseBlocks.svelte";
   import WhoKnows from "./WhoKnows.svelte";
-  import { designById, PLACED_IS_KNOWN, readPartsFile, type PartsPalette, BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, STATE_FIELD, type ShipState, stateWay, shipDesignsHere, sumsAskOf, navFor, secondsToYears, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { keepGrown } from "./put-base.ts";
+  import { builtRound } from "../../surface/src/built-here.ts";
+  import { designById, PLACED_IS_KNOWN, readPartsFile, type PartsPalette, BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, STATE_FIELD, type ShipState, stateWay, shipDesignsHere, sumsAskOf, navFor, secondsToYears, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, sincePresent, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { KnownTo, dateWords, defaultCalendar, fromPackCalendar, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { fieldWords, valueWords } from "./words.ts";
   import { Aboard, Picture } from "../../manifest/src/index.ts";
@@ -182,6 +184,8 @@
   let blocksOpen = $state(false);
   let palette = $state.raw<PartsPalette | null>(null);
   let blocks = $state.raw<BuildRecipe | null>(null);
+  /** What came of keeping a base's blocks, said beside them. */
+  let blocksSaid = $state.raw<{ of: string; words: string } | null>(null);
   $effect(() => {
     const own = current ? buildOf(factOf(current, DESIGN_FIELD)) : null;
     const ref = builtTo;
@@ -196,10 +200,21 @@
     return () => (live = false);
   });
   async function keepBlocks(b: BuildRecipe): Promise<boolean> {
-    if (!current) return false;
-    const r = await session.send({ kind: "set_value", address: current.address, field: DESIGN_FIELD, value: JSON.parse(JSON.stringify({ build: b })) as Json, at_yr: secondsToYears(await campaignAt()) });
-    note = r.status === "applied" ? null : why(r);
-    return r.status === "applied";
+    if (!current || !blocks || !palette) return false;
+    const [c, at] = [current, await campaignAt()];
+    // Its mine is dug on as it grows, clear of whatever stands round it.
+    const world = bodyAt(c.address);
+    const [ships, system] = await Promise.all([session.shipsAt?.({ at_s: sincePresent(ws.time?.view_s ?? at), system: scene.system }), session.resolvedSystem(scene.system)]);
+    const spot = ships?.ok ? ships.ships.ships.find((s) => s.construct === c.address)?.ground : undefined;
+    const read = system.ok ? system.result : null;
+    const surface = read?.surfaces.find((x) => x.address === world) as { reference_radius_m?: number } | undefined;
+    const radius_m = Number((read?.facts as Record<string, Record<string, Json>> | undefined)?.[world ?? ""]?.["body.radius"] ?? surface?.reference_radius_m ?? 0);
+    const round = world && spot && radius_m ? await builtRound(session, { system: scene.system, body: world, radius_m, site: { lat: spot.lat_deg, lon: spot.lon_deg }, since_present_s: sincePresent(ws.time?.view_s ?? at), choices: [] }) : [];
+    const r = await keepGrown(session, ws, { address: c.address, name: nameOf(c), world: world ?? "", radius_m, was: (factOf(c, DESIGN_FIELD) ?? null) as Json, old: blocks, build: b, palette, at_yr: secondsToYears(at), round });
+    // Shown as kept at once: the record is read back a moment later.
+    if (r.build && current?.address === c.address) blocks = r.build;
+    blocksSaid = r.message ? { of: c.address, words: r.message } : null;
+    return r.ok;
   }
   const builtTo = $derived(current ? designRefOf(factOf(current, DESIGN_FIELD)) : null);
   async function buildTo(id: string) {
@@ -406,7 +421,7 @@
           {/if}
           {#if blocksOpen && blocks && palette && editing}
             <div use:opensFrom={() => document.querySelector("[data-blocks-toggle]")}>
-              {#key current.address}<BaseBlocks build={blocks} {palette} onkeep={keepBlocks} />{/key}
+              {#key current.address}<BaseBlocks build={blocks} {palette} said={blocksSaid?.of === current.address ? blocksSaid.words : null} onkeep={keepBlocks} />{/key}
             </div>
           {/if}
           {#if aboardOpen}

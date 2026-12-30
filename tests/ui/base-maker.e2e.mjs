@@ -89,6 +89,13 @@ try {
   await maker.locator("[data-base-people]").fill("20");
   await gm.waitForFunction((n) => Number(document.querySelector("[data-base-picture]")?.getAttribute("data-rooms")) < n, await rooms(), { timeout: 30000 });
 
+  // An outpost digs only when it is asked to; then its pit grows with it.
+  const pitText = () => gm.evaluate(() => /out of a pit/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""));
+  assert.equal(await maker.locator("[data-base-mine]").isChecked(), false);
+  assert.equal(await pitText(), false);
+  await maker.locator("[data-base-mine]").check();
+  await gm.waitForFunction(() => /out of a pit/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
+
   // One block more, by hand.
   await maker.locator("[data-base-by-hand]").click();
   const before = await rooms();
@@ -157,6 +164,8 @@ try {
   // Undo takes the ground and all that stood on it back together.
   const stood = await gm.locator(surface).getAttribute("data-built");
   const dug = async () => (await kernelAsk(own, { op: "groundworks_on", world: mars })).groundworks;
+  const first = await dug();
+  assert.ok(first.some((g) => g.kind === "mine pit" && g.name === "Ares Deep mine pit"), JSON.stringify(first));
   await gm.locator("[data-put-here]").click();
   await gm.locator("[data-construct-make]").click();
   await maker.locator("[data-base-people]").fill("60", { timeout: 30000 });
@@ -165,7 +174,7 @@ try {
   await maker.locator("[data-base-name]").fill("Deep Cut");
   await maker.locator("[data-base-put]").click();
   await maker.waitFor({ state: "hidden", timeout: 120000 }).catch(async () => assert.fail(await maker.innerText()));
-  const works = await dug();
+  const works = (await dug()).filter((g) => /^Deep Cut/.test(g.name));
   const pit = works.filter((g) => g.kind === "mine pit");
   assert.ok(pit.length > 1 && pit.every((g) => g.name === "Deep Cut mine pit" && g.shape.change.by_m < 0 && String(g.shape.line) === String(pit[0].shape.line)), JSON.stringify(works));
   assert.equal(works.filter((g) => g.kind === "spoil tip" && g.shape.change.by_m > 0).length, 1);
@@ -179,7 +188,7 @@ try {
   await gm.locator("[data-map-open]").click();
   await gm.keyboard.press("Control+z");
   await gm.waitForFunction((n) => document.querySelector("[data-surface]")?.getAttribute("data-built") === n, stood, { timeout: 60000 });
-  assert.deepEqual(await dug(), [], "the ground is as it was");
+  assert.deepEqual(await dug(), first, "the ground is as it was");
 
   // Its blocks open again from its card, on the desk that edits.
   await go(gm, "constructs");
@@ -187,10 +196,25 @@ try {
   await desk(gm, "Edit");
   const blocks = gm.locator("[data-blocks-toggle]");
   await blocks.click({ timeout: 30000 });
+  const plan = gm.locator("[data-base-blocks] [data-floor-svg]");
+  const parts = await plan.locator("[data-room]").count();
   await pressPlan(gm.locator("[data-base-blocks]"), "room-lab");
   await shot(gm, "6-blocks");
   await gm.locator("[data-blocks-keep]").click();
-  await gm.waitForFunction(() => document.querySelector("[data-blocks-keep]")?.disabled, undefined, { timeout: 15000 });
+  await gm.waitForFunction(() => /It has grown, so its pit is dug on: [\d.,]+ m deep/.test(document.querySelector("[data-blocks-said]")?.textContent ?? ""), undefined, { timeout: 60000 });
+  // It has grown, so its pit has too, still its own and as secret as it is; one Undo takes back the rooms and the digging.
+  const deep = (gs) => gs.filter((g) => g.kind === "mine pit").reduce((t, g) => t - g.shape.change.by_m, 0);
+  const grown = await dug();
+  assert.ok(deep(grown) > deep(first), `${deep(grown)} m, was ${deep(first)}`);
+  assert.ok(grown.every((g) => g.made_for === first[0].made_for && /^Ares Deep/.test(g.name)), JSON.stringify(grown));
+  assert.deepEqual((await kernelAsk(own, { op: "groundworks_on", world: mars, audience: "everyone" })).groundworks, []);
+  await shot(gm, "7-dug-on");
+  assert.notEqual(await plan.locator("[data-room]").count(), parts);
+  await gm.keyboard.press("Control+z");
+  const ground = (gs) => JSON.stringify(gs.map((g) => [g.id, g.kind, g.name, g.made_for, g.shape]));
+  for (let i = 0; i < 60 && ground(await dug()) !== ground(first); i++) await gm.waitForTimeout(250);
+  assert.equal(ground(await dug()), ground(first), "one Undo takes it all back");
+  await gm.waitForFunction((n) => document.querySelectorAll("[data-base-blocks] [data-floor-svg] [data-room]").length === n, parts, { timeout: 30000 });
 
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
   await browser.close();

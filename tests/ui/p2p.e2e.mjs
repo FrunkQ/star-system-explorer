@@ -2,14 +2,14 @@
 // (scripts/build-shell.sh first). Usage:
 //   node tests/ui/p2p.e2e.mjs [chromium firefox webkit] [--screens <dir>]
 // The GM shares the session; a desktop window and a phone-sized window join
-// the room, each running its own kernel; after the GM moves Tarn's orbit, all
-// three agree by state hash; when the GM's page goes, the players show the
+// the room, each running its own kernel on its audience's copy of the campaign;
+// what the GM changes that they may know reaches both; when the GM's page goes, the players show the
 // read-only banner on the last state.
 // (Scanned, data-view grants, version mismatch and snapshot repair are proved in ui-contract/test/p2p.test.ts.)
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk as chooseDesk } from "./nav.mjs";
-import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { beatsOf, chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens, args, engines } = cli();
 // --relay <url>: run against the Worker (e.g. `wrangler dev`) and join players through its relay.
@@ -27,6 +27,7 @@ try {
     const gm = await context.newPage({ viewport: { width: 1440, height: 1000 } });
     gm.setViewportSize({ width: 1440, height: 1000 });
     collectErrors(gm, errors, "gm");
+    const inStep = await beatsOf(gm);
     await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
     await chooseDesk(gm, "Edit");
@@ -54,18 +55,21 @@ try {
     if (relay) assert.equal(await desk.getAttribute("footer[data-via]", "data-via"), "relay", "joined through the site's relay");
     const phone = await join("phone", { width: 390, height: 844 });
     const playerHash = (p) => p.getAttribute("footer[data-state-hash]", "data-state-hash");
-    assert.equal(await playerHash(desk), await gmHash(), "desk agrees with the GM on joining");
-    assert.equal(await playerHash(phone), await gmHash(), "phone agrees with the GM on joining");
+    await inStep(desk, phone);
+    const joined = await playerHash(desk);
+    assert.equal(await playerHash(phone), joined, "two screens of the table hold the same copy");
+    assert.notEqual(joined, await gmHash(), "and it is not the GM's own campaign");
     await gm.waitForSelector("[data-players='2']");
     assert.equal(await phone.getByRole("group", { name: "Sensor data" }).count(), 0, "a joined screen has no stand-in Scanned control");
 
-    // The GM moves Tarn's orbit (keyboard) and the players follow.
+    // The GM moves Tarn's orbit (keyboard). The table has not been told its orbit: nothing of theirs moves.
     const before = await gmHash();
     await gm.locator("[role=button][aria-label^='Tarn']").focus();
     await gm.keyboard.press("PageUp");
     await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, before);
     const after = await gmHash();
-    for (const p of [desk, phone]) await p.waitForFunction((h) => document.querySelector("footer[data-state-hash]")?.getAttribute("data-state-hash") === h, after, { timeout: 15000 });
+    await inStep(desk, phone);
+    assert.equal(await playerHash(desk), joined, "no sign on a player's screen that the GM changed something");
     await shot(phone, "p2p-phone-live");
     await shot(desk, "p2p-desk-live");
 
@@ -90,7 +94,8 @@ try {
     const named = await gmHash();
     let discovered = "";
     let orun = null;
-    for (const p of [desk, phone]) await p.waitForFunction((h) => document.querySelector("footer[data-state-hash]")?.getAttribute("data-state-hash") === h, named, { timeout: 15000 });
+    await inStep(desk, phone);
+    assert.notEqual(await playerHash(desk), joined, "the new name is on the table's copy");
 
     // V10: the GM adds a fog-of-war seat; its windows see only what it has discovered.
     // PB7: roles are made on the Switchboard's role card.
@@ -125,7 +130,8 @@ try {
     await panel.getByLabel(/Tarn known to Empire: Vesh/).check();
     await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, seated);
     discovered = await gmHash();
-    for (const p of [vesh1, vesh2, desk, phone]) await p.waitForFunction((h) => document.querySelector("footer[data-state-hash]")?.getAttribute("data-state-hash") === h, discovered, { timeout: 15000 });
+    await inStep(vesh1, vesh2, desk, phone);
+    assert.notEqual(await playerHash(vesh1), await playerHash(desk), "each audience has its own copy");
     for (const p of [vesh1, vesh2]) {
       await p.waitForFunction(() => /Haven/.test(document.querySelector("main")?.innerText ?? ""), null, { timeout: 15000 });
       assert.doesNotMatch(await shows(p), /Vault/, "only Vesh's own discovery");
@@ -168,8 +174,8 @@ try {
     assert.ok(pw <= 390, `phone scrolls sideways (${pw}px)`);
 
     // The GM leaves: the players go read-only with a banner, on the last state.
-    const last = await gmHash();
-    for (const p of [desk, phone]) await p.waitForFunction((h) => document.querySelector("footer[data-state-hash]")?.getAttribute("data-state-hash") === h, last, { timeout: 15000 });
+    await inStep(desk, phone);
+    const last = await playerHash(desk);
     const orunLast = await orun.getAttribute("footer", "data-scene-hash");
     await gm.close({ runBeforeUnload: true });
     await orun.waitForSelector("[role=status][aria-label='Game master'][data-link='offline']", { timeout: 15000 });
