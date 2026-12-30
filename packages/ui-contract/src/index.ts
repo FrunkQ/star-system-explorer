@@ -165,7 +165,7 @@ export type { Table, TableAxis, TableChannel, TableSampling, Spacing } from "./t
 // What a star's own air leaves of its light, as a colour.
 export { chromaticity, lightLeftOf } from "./light.ts";
 export type { LightLeft } from "./light.ts";
-export { importedSystems, sceneFromImport, reportSummary, leftOutLines, sceneFromFormation, worldWords, noWorldsWhy, companionWorlds, sceneFromResolved, listedTitle, cloudShape, cloudSubjects, v3BeltShape, R_EARTH_M, R_SUN_M } from "./make.ts";
+export { importedSystems, heldName, nameFact, sceneFromImport, reportSummary, leftOutLines, sceneFromFormation, worldWords, noWorldsWhy, companionWorlds, sceneFromResolved, listedTitle, cloudShape, cloudSubjects, v3BeltShape, R_EARTH_M, R_SUN_M } from "./make.ts";
 export type { V3Imported, ImportReport, ImportDifference, ImportLeftOut, ImportedSystem, FormationRan, FormationRequest, FormationWorld, Adopted, SystemResolved, ListedSystem, LeftoverCloud } from "./make.ts";
 export { specFromScene, sceneAt, happensTo, standsFor, snapshotAt, snapshotAge, lightDisagrees, beltsMoved, deathOf, shedAsks, shedShell, LEAVING_SEEN_TO, fateEvents, subjectNames, fmtAge, fmtAgeAmong, starWords, BLACK_HOLE, KIND_WORDS, PHASE_WORDS, Z_SUN } from "./fate.ts";
 export type { SystemSpec, LookedAhead, FateEvent, FateSnapshot } from "./fate.ts";
@@ -336,6 +336,7 @@ export type { SweepAsk, Swept, SweepStep, SweepTip } from "./sweep.ts";
 export { STAR_FAMILY_WORDS, starClassWords } from "./star-class.ts";
 export * from "./approach.ts";
 export * from "./galaxy-names.ts";
+export { NAME_LETTERS, formerNames, readName, renameThing, typedName } from "./rename.ts";
 export * from "./journey.ts";
 export * from "./journey-play.ts";
 export * from "./travelogue.ts";

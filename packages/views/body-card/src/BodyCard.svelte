@@ -7,7 +7,7 @@
   import { untrack } from "svelte";
   import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
-  import { Card, CardField, KnownTo, Stamp, ageWords, opensFrom, starsOf } from "../../../chart-grammar/src/index.ts";
+  import { Card, CardField, KnownTo, NameField, Stamp, ageWords, opensFrom, starsOf } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
   import Explain from "./Explain.svelte";
   import NameCard from "./NameCard.svelte";
@@ -125,7 +125,7 @@
   // The GM's lens (U9): which fields, in what order, how dense. A field it hides is untouched.
   const L = $derived(ws.lens);
   const rule = $derived(cardFor(L, subject?.kind ?? "*"));
-  const shown = $derived(subject ? cardFacts(rule, subject.facts.filter((f) => (f.field !== "name" || ws.mode === "edit") && !PICTURE_FIELDS.includes(f.field))) : []);
+  const shown = $derived(subject ? cardFacts(rule, subject.facts.filter((f) => f.field !== "name" && !PICTURE_FIELDS.includes(f.field))) : []);
   // Depth (top-level design 2.4): Curious leads with a sentence and four headline facts in words, one tap from the rest;
   // Science is every value; Engine adds addresses and who published each value. On the Edit desk the card keeps every
   // field it can edit, in the units you type, whatever the depth.
@@ -137,6 +137,8 @@
   const drawnViews = $derived(
     subject?.kind === "star" ? [{ id: "disc", label: "Disc" }] : subject?.kind === "planet" || subject?.kind === "moon" ? [{ id: "globe", label: "Globe" }, { id: "map", label: "Map" }] : [],
   );
+  // Its name stands first on the Edit desk, at every depth and under every lens, typed over where it is (ED15).
+  const nameLine = $derived(ws.mode === "edit" ? subject?.facts.find((f) => f.field === "name") : undefined);
   const picturesEditing = $derived(ws.mode === "edit" && ctx.session.seat.authority === "gm");
   // Names (NM6): when a pack on the stack carries name schemes, "Names" opens every name the body has, by layer.
   const namesInPlay = $derived.by(() => {
@@ -286,9 +288,9 @@
           fictional={f.fictional}
           editable={f.editable && ws.mode === "edit"}
           oncommit={(t) => commit(f, t)}
-          onwhy={f.field === "name" ? undefined : () => (why = why === f.field ? null : f.field)}
+          onwhy={() => (why = why === f.field ? null : f.field)}
           pencil={pencilled(f.field)}
-          known={tableKnows && f.field !== "name" ? lineEye : undefined}
+          known={tableKnows ? lineEye : undefined}
           keepKnown={hasException(tableKnows, f.field)}
         />
         {#if f.beside}<p class="why" role="note" data-beside={f.field}>{besideWords(f)}</p>{/if}
@@ -320,6 +322,7 @@
         <p class="as" data-through={L?.id}>{L?.label}{through.subjects.some((x) => x.address === theirs) ? "" : ": not known to them"}</p>
         {#if pctx && through.subjects.some((x) => x.address === theirs)}<div class="theirs"><PlayerCard ctx={pctx} scene={through} /></div>{/if}
       {:else}
+      {#if nameLine && subject}<div class="its-name"><NameField session={ctx.session} workspace={ws} address={subject.address} fact={nameLine} /></div>{/if}
       {#if namesInPlay}
         <button type="button" class="names-open" aria-expanded={namesOpen} data-names-open onclick={() => (namesOpen = !namesOpen)}>{namesOpen ? "Hide names" : "Names ›"}</button>
         {#if namesOpen}<NameCard session={ctx.session} workspace={ws} address={subject.address} label={subject.label} {depth} onclose={() => (namesOpen = false)} />{/if}
@@ -409,6 +412,9 @@
 
 <style>
   .craft-rows { padding: 0 18px; }
+  .its-name {
+    margin: 0 18px;
+  }
   .names-open {
     display: block;
     height: auto;

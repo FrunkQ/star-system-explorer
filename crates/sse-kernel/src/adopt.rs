@@ -1302,11 +1302,7 @@ fn shade_of(
     let num = |r: &BTreeMap<String, Value>, k: &str| r.get(k).and_then(as_f64);
     let deg = |r: &BTreeMap<String, Value>, k: &str| num(r, k).map(|x| x * 180.0 / m::PI);
     let name = |x: &Address, r: &BTreeMap<String, Value>| {
-        r.get("name")
-            .or_else(|| r.get("v3.name"))
-            .and_then(as_text)
-            .map(str::to_string)
-            .unwrap_or_else(|| x.to_string())
+        crate::names::typed_common(r).unwrap_or_else(|| x.to_string())
     };
     let is_ring =
         |r: &BTreeMap<String, Value>| r.get("body.kind").and_then(as_text) == Some("ring");
@@ -1689,12 +1685,7 @@ pub(crate) fn bodies_from_facts(
         };
         let mut body = sse_surface::Body {
             address: a.clone(),
-            label: r
-                .get("name")
-                .or_else(|| r.get("v3.name"))
-                .and_then(as_text)
-                .map(str::to_string)
-                .unwrap_or_else(|| a.to_string()),
+            label: crate::names::typed_common(r).unwrap_or_else(|| a.to_string()),
             mass_earth,
             radius_earth: radius / R_EARTH,
             // A measured core share (catalogued or typed) wins; else K3's typed
@@ -2779,13 +2770,9 @@ pub(crate) fn belt_of(
     )
 }
 
-/// A body's name from its facts (`name`, else `v3.name`).
+/// A body's name from its facts, as every other reader has it.
 pub(crate) fn name_of(facts: &Facts, a: Option<&Address>) -> Option<String> {
-    let r = facts.get(a?)?;
-    r.get("name")
-        .or_else(|| r.get("v3.name"))
-        .and_then(as_text)
-        .map(str::to_string)
+    crate::names::typed_common(facts.get(a?)?)
 }
 
 /// PQ12: fresh ice settling on a world from its own plumes and the rings its
@@ -3818,9 +3805,7 @@ pub(crate) fn systems_of(ch: &Chronicle, root: &Address) -> Vec<serde_json::Valu
                 Some(ADOPT_FORMATION) => "formation",
                 _ => "facts",
             };
-            let name = ["name", "v3.name"]
-                .iter()
-                .find_map(|k| st.get(&sys, k).and_then(as_text).map(str::to_string));
+            let name = name_of(&st.facts, Some(&sys));
             serde_json::json!({
                 "system": sys.to_string(),
                 "source": source,

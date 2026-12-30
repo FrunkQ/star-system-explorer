@@ -60,6 +60,7 @@ Only the owner thread edits this file. Logs are in `handover/packages/`. Index a
 | ED9 part 2 the cutaway wedge (layers as results), dragging the joins with tipping points from a sweep, heat and redox strips at Science depth | next (the cutaway needs kernel K9 for layers per sweep sample) | packages/ED9.md |
 | ED11, ED10a | queued, in the design's order | |
 | ED0b the Solar System experiment for real, against `packs/base-sol`, log in project files | after ED1 to ED13 | |
+| ED15 anything placed is renamed on its card: star, world, moon, belt, and the system on the system edit screen; one Undo; one order for reading a name in app and kernel (thread "Rename worlds after placing them") | done | packages/ED15-rename.md |
 
 ## Decisions and agreements that live only in threads (written down 24 Nov for the handover)
 

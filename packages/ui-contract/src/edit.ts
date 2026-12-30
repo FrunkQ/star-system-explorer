@@ -21,7 +21,7 @@ export const editedAt = (ws: Pick<Workspace, "now_yr">): number => ws.now_yr;
 export function factEdit(f: SceneFact, value: Json): { field: string; value: Json; before: Json } {
   const k = f.kernel;
   const si = (v: Json) => (k && typeof v === "number" ? v * k.per_unit : v);
-  return { field: k?.field ?? f.field, value: si(value), before: si(f.value) };
+  return { field: k?.field ?? f.field, value: si(value), before: k?.unset ? null : si(f.value) };
 }
 
 export async function commitEdit(

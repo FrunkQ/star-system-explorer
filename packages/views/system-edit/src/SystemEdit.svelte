@@ -18,8 +18,8 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { Mark } from "../../../chart-grammar/src/index.ts";
-  import { STRETCH_WORDS, auWords, linesAround, primaryOf, stretchAt, stripRows, zoneTicks, type Json, type SceneSubject, type StarZones, type Stretch, type StripBody, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { Mark, NameField } from "../../../chart-grammar/src/index.ts";
+  import { STRETCH_WORDS, auWords, linesAround, nameFact, primaryOf, stretchAt, stripRows, zoneTicks, type Json, type SceneSubject, type StarZones, type Stretch, type StripBody, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import NewWorld from "./NewWorld.svelte";
   import StarPage from "./StarPage.svelte";
   import { AddConstruct } from "../../constructs/src/index.ts";
@@ -133,6 +133,7 @@
 
 <div class="edit" data-system-edit use:fitArea style:--fit-h={fitH ? `${fitH}px` : undefined}>
   <aside class="strip" aria-label="The system, from the star outward">
+    {#if scene.system}<div class="its-name"><NameField session={ctx.session} workspace={ws} address={scene.system} fact={nameFact(facts[scene.system], scene.title ?? "This system")} label="System" /></div>{/if}
     <div class="list">
     {#if star}
       {@const m = ctx.mark(star)}
@@ -174,6 +175,11 @@
 
   <section class="page" aria-live="polite">
     {#if note}<p class="note" role="status" data-edit-note>{note}</p>{/if}
+    {#if (page === "star" && star) || world}
+      {@const it = subjectOf(world?.address ?? star!.address)}
+      {@const line = it?.facts.find((f) => f.field === "name")}
+      {#if it && line}<div class="its-name"><NameField session={ctx.session} workspace={ws} address={it.address} fact={line} /></div>{/if}
+    {/if}
     {#if page === "star" && star}
       <StarPage {ctx} {star} {starFacts} systemFacts={facts[scene.system ?? ""] ?? {}} system={scene.system ?? ""} onadd={() => open("add")} />
     {:else if page === "construct" && star}
@@ -220,6 +226,10 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
+  }
+  .its-name {
+    max-width: 320px;
+    margin-bottom: 10px;
   }
   .list {
     display: grid;

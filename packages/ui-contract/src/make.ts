@@ -197,18 +197,26 @@ export function v3BeltShape(name: string, band: [number, number] | undefined): "
  * ring per world, whose zones and gaps the kernel's `ring_structure` works out from the run). Trojans belong to their
  * worlds and are not drawn here.
  */
-export function cloudSubjects(clouds: readonly LeftoverCloud[], star: string | undefined): SceneSubject[] {
+export function cloudSubjects(clouds: readonly LeftoverCloud[], star: string | undefined, facts?: Readonly<Record<string, Record<string, Json>>>): SceneSubject[] {
   const out: SceneSubject[] = [];
+  // A preview's clouds are not in the universe yet, so they cannot be named; one it holds goes by its given name.
+  const called = (address: string, plain: string): { label: string; name: SceneFact } => {
+    if (!facts) return { label: plain, name: { field: "name", label: "Name", value: plain, display: plain, editable: false, source: "derived" } };
+    const label = heldName(facts[address]) ?? plain;
+    return { label, name: nameFact(facts[address], label) };
+  };
+  let oort: SceneSubject | undefined;
   for (const c of clouds) {
     if (c.kind === "ring" && c.around_address && c.a_max_au > c.a_min_au) {
+      const rings = called(c.address, "Rings");
       out.push({
         address: c.address,
         kind: "belt",
-        label: "Rings",
+        label: rings.label,
         subtitle: "Leftovers of formation · a ring round its world",
         parent: c.around_address,
         ring: { inner_m: c.a_min_au * AU_M, outer_m: c.a_max_au * AU_M, tau: null, albedo: null, cloud: c.address },
-        facts: [{ field: "name", label: "Name", value: "Rings", display: "Rings", editable: false, source: "derived" }],
+        facts: [rings.name],
         stamps: ["generated"],
         tags: [],
       });
@@ -218,25 +226,27 @@ export function cloudSubjects(clouds: readonly LeftoverCloud[], star: string | u
     const name = c.kind === "oort" ? "Oort cloud" : c.kind.replace(/-/g, " ").replace(/^./, (x) => x.toUpperCase());
     const shape = cloudShape(c);
     // A system has one Oort cloud: F5 can fill it from several stirred belts, and those reservoirs are drawn as one shell.
-    const same = c.kind === "oort" ? out.find((x) => x.label === name) : undefined;
+    const same = c.kind === "oort" ? oort : undefined;
     if (same) {
       same.band_au = [Math.min(same.band_au![0], c.a_min_au), Math.max(same.band_au![1], c.a_max_au)];
       same.subtitle = `Leftovers of formation · a sphere round the system, ${roughAu(same.band_au[0])} to ${roughAu(same.band_au[1])} AU`;
       continue;
     }
+    const its = called(c.address, name);
     const span = `${roughAu(c.a_min_au)} to ${roughAu(c.a_max_au)} AU`;
     out.push({
       address: c.address,
       kind: "belt",
-      label: name,
+      label: its.label,
       subtitle: `Leftovers of formation · ${shape === "sphere" ? `a sphere round the system, ${span}` : span}`,
       ...((c.host ?? star) ? { parent: c.host ?? star } : {}),
       band_au: [c.a_min_au, c.a_max_au],
       shape,
-      facts: [{ field: "name", label: "Name", value: name, display: name, editable: false, source: "derived" }],
+      facts: [its.name],
       stamps: ["generated"],
       tags: [],
     });
+    if (c.kind === "oort") oort = out[out.length - 1];
   }
   return out;
 }
@@ -262,6 +272,26 @@ function f(field: string, label: string, value: number | string, unit?: string, 
 /** The kernel field a shown value is held at, and how many SI units one shown unit is. */
 const at = (field: string, per_unit = 1): SceneFact["kernel"] => ({ field, per_unit });
 const SURFACE_T = "planet.surface_temperature";
+/** Where a thing's name is held, the one that wins first (the kernel's `typed_common`): a typed common name, its own, a V3 save's. */
+const NAME_HELD = ["name.common", "name", "v3.name"] as const;
+/** The name a thing's facts hold, or null when nobody has given it one. */
+export function heldName(row: Readonly<Record<string, Json>> | undefined): string | null {
+  for (const k of NAME_HELD) {
+    const v = row?.[k];
+    if (typeof v === "string" && v) return v;
+  }
+  return null;
+}
+/**
+ * A thing's name as its card's own line, typed over like any figure: a star, a world, a moon, a belt or the system
+ * itself. `shown` is what it goes by. A thing nobody has named has nothing to go back to, so Undo takes the name away
+ * again (`unset`) rather than writing the stand-in down.
+ */
+export function nameFact(row: Readonly<Record<string, Json>> | undefined, shown: string): SceneFact {
+  const field = typeof row?.["name.common"] === "string" && row["name.common"] ? "name.common" : "name";
+  const unset = !(typeof row?.[field] === "string" && row[field]);
+  return { field: "name", label: "Name", value: shown, display: shown, editable: true, source: "authored", kernel: { field, per_unit: 1, ...(unset ? { unset } : {}) } };
+}
 /** Spread phases so bodies do not stack: a deterministic step of the golden angle. */
 const phase = (i: number) => (i * 137.507764) % 360;
 const sizeTag = (m_earth: number) => (m_earth < 0.5 ? "size:small" : m_earth < 10 ? "size:medium" : "size:large");
@@ -609,7 +639,7 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
   const grown = r.source === "formation";
   const worldOrder = bodies.filter((a) => role(a) !== "star").sort((x, y) => (num(x, "orbit.semi_major_axis") ?? 0) - (num(y, "orbit.semi_major_axis") ?? 0));
   const surf = new Map(r.surfaces.map((s) => [s.address, s]));
-  const nameOf = (a: string) => str(a, "name") ?? str(a, "v3.name") ?? (role(a) === "star" ? (stars.length > 1 ? `Star ${stars.indexOf(a) + 1}` : "Star") : `World ${worldOrder.indexOf(a) + 1}`);
+  const nameOf = (a: string) => heldName(facts[a]) ?? (role(a) === "star" ? (stars.length > 1 ? `Star ${stars.indexOf(a) + 1}` : "Star") : `World ${worldOrder.indexOf(a) + 1}`);
   // Each value is marked by the evidence the kernel holds for it: set in the save (authored, or authored against the
   // physics), from a real catalogue, or the physics' own (resolved by formation, derived by ageing).
   const evOf = (a: string, k: string) => r.evidence?.[a]?.[k];
@@ -622,7 +652,7 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
   // The save's own bookkeeping (v3.name, v3.id and so on) is authored by definition, so only physical values decide the
   // stamps, except V3's overrides and anomalies, which carry the honesty mark (authored-impossible).
   // Bookkeeping (names, text, provenance, labels, the parked V3 fields) says nothing about where a value came from.
-  const bookkeeping = (k: string) => k === "name" || k === "body.kind" || k === "description" || k.startsWith("description.") || k.startsWith("import.") || k.startsWith("tag.") || k.startsWith("v3.");
+  const bookkeeping = (k: string) => k === "name" || k.startsWith("name.") || k === "body.kind" || k === "description" || k.startsWith("description.") || k.startsWith("import.") || k.startsWith("tag.") || k.startsWith("v3.");
   const classes = (a: string) => new Set(Object.entries(r.evidence?.[a] ?? {}).filter(([k, e]) => !bookkeeping(k) || e.evidence === "authored-impossible").map(([, e]) => e.evidence));
   let i = 0;
   const subjects: SceneSubject[] = bodies
@@ -639,7 +669,7 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
       const recordParent = str(a, "parent");
       const parent = (recordParent && recordParent !== system ? recordParent : undefined) ?? str(a, "orbit.host");
       const s = surf.get(a);
-      const out: SceneFact[] = [f("name", "Name", name)];
+      const out: SceneFact[] = [nameFact(facts[a], name)];
       if (kind === "star") {
         // Its formal class as the kernel reads it at this date (sse_formation::spectral): a label, never physics.
         const sc = str(a, "star.spectral_class");
@@ -723,7 +753,7 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
       };
     });
   // A grown system's belts, discs and Oort cloud, from F5's clouds as the universe holds them.
-  subjects.push(...cloudSubjects((r.clouds ?? []).filter((c) => !subjects.some((x) => x.address === c.address)), primary));
+  subjects.push(...cloudSubjects((r.clouds ?? []).filter((c) => !subjects.some((x) => x.address === c.address)), primary, facts));
   const age = num(system, "system.age");
   const now_yr = age !== undefined ? age / Number(YEAR_S) : 4.6e9;
   const far = Math.max(1, ...subjects.filter((s) => s.orbit && s.parent === primary).map((s) => s.orbit!.a_au));
@@ -732,7 +762,7 @@ export function sceneFromResolved(r: SystemResolved, title?: string, at_s?: bigi
     fixture: false,
     universe: { id: keyOf(rootOf(system)), seed: str(system, "v3.seed") ?? system },
     system,
-    title: title ?? str(system, "name") ?? str(system, "v3.name") ?? lastOf(system),
+    title: title ?? heldName(facts[system]) ?? lastOf(system),
     subtitle: `In the campaign · ${grown ? "grown by the formation pipeline" : r.source === "v3" ? "imported from V3" : "from its facts"} · read back from the universe`,
     now_yr,
     span_yr: [0, Math.max(now_yr * 2, 1e10)],
