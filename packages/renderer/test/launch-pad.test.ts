@@ -108,3 +108,38 @@ test("a known tower and arms come out at the size asked for, and the rails stay 
   assert.ok(Math.abs(launchPad({ look: "catch", rocket: stack }).clear_m - 146.3) < 0.5);
   assert.equal(launchPad({ look: "modern", rocket: stack }).moves.catch, undefined);
 });
+
+test("no two pieces of different colours have their tops in one plane, which flickers as the eye moves", () => {
+  type P = readonly (readonly [number, number])[];
+  const inside = (q: P, y: number, z: number) => {
+    let odd = false;
+    for (const [i, [y0, z0]] of q.entries()) {
+      const [y1, z1] = q[(i + 1) % q.length]!;
+      if (z0 > z !== z1 > z && y < y0 + ((z - z0) / (z1 - z0)) * (y1 - y0)) odd = !odd;
+    }
+    return odd;
+  };
+  for (const look of PAD_LOOKS) {
+    const tops = buildPieces(placeBuild(launchPad({ look, rocket: saturn }).build, palette).placed).flatMap((p) => {
+      if (!p.prism) return [];
+      const at = p.prism.head.map(([y, z]) => [p.y + y, p.z + z] as const);
+      const [ys, zs] = [at.map((a) => a[0]), at.map((a) => a[1])];
+      return [{ p, at, y: [Math.min(...ys), Math.max(...ys)] as const, z: [Math.min(...zs), Math.max(...zs)] as const }];
+    });
+    const bad = new Set<string>();
+    for (const [i, a] of tops.entries())
+      for (const b of tops.slice(i + 1)) {
+        if (Math.abs(a.p.x1 - b.p.x1) > 0.004 || a.p.tone === b.p.tone) continue;
+        const [y0, y1, z0, z1] = [Math.max(a.y[0], b.y[0]), Math.min(a.y[1], b.y[1]), Math.max(a.z[0], b.z[0]), Math.min(a.z[1], b.z[1])];
+        if (!(y1 - y0 > 0.02 && z1 - z0 > 0.02)) continue;
+        let both = 0;
+        for (let j = 0; j < 100; j++) {
+          const [y, z] = [y0 + ((j % 10) + 0.5) * 0.1 * (y1 - y0), z0 + (Math.floor(j / 10) + 0.5) * 0.1 * (z1 - z0)];
+          if (inside(a.at, y, z) && inside(b.at, y, z)) both++;
+        }
+        const m2 = (both / 100) * (y1 - y0) * (z1 - z0);
+        if (m2 > 0.5) bad.add(`${a.p.part} and ${b.p.part} at ${a.p.x1.toFixed(2)} m: ${m2.toFixed(1)} m2, ${a.p.tone} and ${b.p.tone}`);
+      }
+    assert.deepEqual([...bad], [], look);
+  }
+});

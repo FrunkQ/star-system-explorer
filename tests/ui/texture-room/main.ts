@@ -73,18 +73,39 @@ async function run(): Promise<Out> {
   const tier = scene as ClipmapTier;
   row = { scene, shaders: 0, vertex: 0, fragment: 0 };
   let backend: string;
-  if (tier in CLIPMAP_TIERS) {
+  // A rocket's flame and cloud (LP3) are drawn over the ground, through its light and air.
+  const launching = scene === "launch";
+  if (tier in CLIPMAP_TIERS || launching) {
     const d = await openDevice(canvas(), { logDepth: true });
     if (d?.backend !== "webgpu") return { backend: d?.backend ?? "none" };
     backend = d.backend;
     d.renderer.setSize(WARM_PX, WARM_PX, false);
     const layer = surfaceLayer(d);
-    const s = groundScene(tier);
+    const s = groundScene(launching ? "basic" : tier);
     layer.setMeshes(s.meshes);
     layer.setGround(s.clip, s.march);
     layer.setStanding(s.standing);
     layer.setLander(s.lander);
+    if (launching) {
+      const [x, y, z] = s.frame.eye;
+      const flame = { exhaust: "sooty" as const, thrust: 1, jets: [[0, 0, 2]] as [number, number, number][], open: 0.12, wide_m: 6, length_m: 40, thick: 2 };
+      layer.setLaunch([], { lit: false, rgb: [0, 0, 0] });
+      layer.launchFrame({
+        stands: [],
+        flames: [{ flame, at: [x, y + 60, z + 30], along: [0, 0, -1], east: [1, 0, 0], north: [0, 1, 0], bright: 1e4 }],
+        puffs: [{ at: [x + 15, y + 60, z + 10], r_m: 15, hides: 0.8, seed: 0.3, white: 0.5 }],
+        ground_z: z - 2,
+        t_s: 3,
+      });
+    }
     await until(() => layer.draw(s.frame), () => buildsOf(d.renderer).idle());
+    // The rocket's own shaders are built one after another as they are first drawn: drawn until no more are asked for.
+    if (launching)
+      for (let had = 0, still = 0; still < 4; still = row.shaders === had ? still + 1 : 0, had = row.shaders) {
+        layer.draw(s.frame);
+        await buildsOf(d.renderer).idle();
+        await new Promise((r) => setTimeout(r, 400));
+      }
   } else if (scene === "craft") {
     // A craft beside a world in its whole livery: plate, tiles, bands and number, shadowed, with its lamps.
     const d = await openDevice(canvas());
@@ -108,7 +129,9 @@ async function run(): Promise<Out> {
     const asked = scene === "system" ? systemScene() : worldScene(scene === "globe");
     await until(() => g.draw(asked, "whole"), () => g.builds.idle());
   }
-  await new Promise((r) => setTimeout(r, 500)); // the device's errors arrive after the draw
+  // The device's errors arrive after the draw; a rocket's are the last asked for, and a refused shader's took over half a
+  // second (shader-words.test.ts holds the usual cause without waiting).
+  await new Promise((r) => setTimeout(r, launching ? 4000 : 500));
   return { backend, limit, row, errors: [...new Set(errors)] };
 }
 run().then(

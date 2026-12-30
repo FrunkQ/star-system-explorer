@@ -118,6 +118,16 @@ test("every camera sees the rocket at every moment it is used", () => {
     }
 });
 
+test("no camera hangs upside down", () => {
+  const p = { plan, rocket, foot_z: 40, ground_z: 10, clear_m: 125, pad_m: 122, ground: () => 10 };
+  for (const camera of TAKEOFF_CAMERAS)
+    for (const t of [30, 100, 158, 230]) {
+      const v = takeoffView(camera, p, t, 0.5);
+      const { up } = rocketAt(plan, 40, t);
+      assert.ok(v.up[0] * up[0] + v.up[1] * up[1] + v.up[2] * up[2] > -1e-6, `${camera} at ${t} s has the ground over it`);
+    }
+});
+
 test("the pad and the rocket's pieces are things of their own, and turn as one frame", () => {
   const s = launchScene(rocket, saturn, "apollo", palette, {}, { hi: 10, lo: 9 })!;
   assert.equal(s.things[0]!.id, "pad");
