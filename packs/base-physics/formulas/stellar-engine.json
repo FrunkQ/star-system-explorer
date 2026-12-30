@@ -1,0 +1,614 @@
+{
+  "format": "sse.formulas/1",
+  "family": "stellar-engine",
+  "about": "Physics blocks whose maths is a formula: engines that move a star, and what their push does to the worlds round it (stellar engines, track MG). The flows sse.base.mirror-engine, sse.base.jet-engine and sse.base.star-push run them.",
+  "atoms": [
+    {
+      "id": "sse.engine.mirror_thrust",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+        {
+          "port": "luminosity",
+          "letter": "L"
+        },
+        {
+          "port": "half_angle",
+          "letter": "psi"
+        },
+        {
+          "port": "reflectance",
+          "letter": "q"
+        }
+      ],
+      "outputs": [
+        {
+          "port": "thrust",
+          "letter": "F"
+        }
+      ],
+      "params": [],
+      "references": [
+        "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy. doi:10.1016/j.actaastro.2005.09.005",
+        "Forgan, D. H. 2013, Journal of the British Interplanetary Society 66, 144: on the possibility of detecting class A stellar engines using exoplanet transit curves. https://arxiv.org/abs/1306.1672"
+      ],
+      "shown": "F = q L (1 - cos ψ) / 2c",
+      "equation": {
+        "name": "The push of starlight a mirror turns back",
+        "formula": "F = q * L * (1 - cos(psi)) / (2 * c)",
+        "inputs": {
+          "L": {
+            "kind": "star.luminosity",
+            "unit": "W",
+            "name": "the star's light"
+          },
+          "psi": {
+            "kind": "engine.mirror_half_angle",
+            "unit": "1",
+            "name": "half the angle the mirror spans, seen from the star, in radians"
+          },
+          "q": {
+            "kind": "engine.mirror_reflectance",
+            "unit": "1",
+            "name": "share of the light the mirror sends straight back"
+          },
+          "c": {
+            "kind": "constant.c",
+            "unit": "m/s",
+            "name": "speed of light"
+          }
+        },
+        "outputs": {
+          "F": {
+            "kind": "engine.mirror_thrust",
+            "unit": "N",
+            "name": "push on the star, toward the mirror"
+          }
+        },
+        "source": {
+          "text": "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy",
+          "doi": "10.1016/j.actaastro.2005.09.005",
+          "where": "the thrust of a class A engine, L (1 - cos psi) / 2c"
+        },
+        "explain": {
+          "curious": "A star shines equally in all directions, so its light pushes it nowhere. Hang a huge mirror on one side and the light escapes only on the other, like a very gentle rocket.",
+          "science": "The mirror hangs where the star's pull on it balances the light's push, so the two move together. With a mirror over half the sky the push is L/2c, 6.4e17 N for the Sun. The often quoted 1.28e18 N is L/c, the limit of a mirror that leaves only a pinhole. The push runs along the line from star to mirror and nowhere else. Light the mirror absorbs is taken to be shed evenly and to push nothing."
+        },
+        "examples": [
+          {
+            "L": 4e+26,
+            "psi": 1.5707963267948966,
+            "q": 1.0,
+            "F": 6.67128190396304e+17,
+            "tolerance": 1e-09
+          },
+          {
+            "L": 4e+26,
+            "psi": 3.141592653589793,
+            "q": 0.5,
+            "F": 6.67128190396304e+17,
+            "tolerance": 1e-09
+          }
+        ]
+      },
+      "constants": {
+        "c": "sheet/c"
+      }
+    },
+    {
+      "id": "sse.engine.open_side_light",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+        {
+          "port": "half_angle",
+          "letter": "psi"
+        },
+        {
+          "port": "reflectance",
+          "letter": "q"
+        }
+      ],
+      "outputs": [
+        {
+          "port": "brightening",
+          "letter": "b"
+        }
+      ],
+      "params": [],
+      "references": [
+        "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy. doi:10.1016/j.actaastro.2005.09.005"
+      ],
+      "shown": "b = 1 + q (1 - cos ψ) / (1 + cos ψ)",
+      "equation": {
+        "name": "Extra light on the side a mirror leaves open",
+        "formula": "b = 1 + q * (1 - cos(psi)) / (1 + cos(psi))",
+        "inputs": {
+          "psi": {
+            "kind": "engine.mirror_half_angle",
+            "unit": "1",
+            "name": "half the angle the mirror spans, seen from the star, in radians"
+          },
+          "q": {
+            "kind": "engine.mirror_reflectance",
+            "unit": "1",
+            "name": "share of the light the mirror sends straight back"
+          }
+        },
+        "outputs": {
+          "b": {
+            "kind": "engine.open_side_brightening",
+            "unit": "1",
+            "name": "light reaching a world on the open side, over what it had"
+          }
+        },
+        "source": {
+          "text": "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy",
+          "doi": "10.1016/j.actaastro.2005.09.005",
+          "where": "the star takes back the mirror's light and sheds it again"
+        },
+        "explain": {
+          "curious": "The light a star mirror catches has to leave somewhere. It goes back into the star and out again on the open side, so worlds there grow brighter.",
+          "science": "All the light the mirror returns is taken up by the star and leaves through the open part of the sky, share (1 + cos psi)/2. A mirror over half the sky doubles the light on the open side; worlds behind the mirror get none of the star's own."
+        },
+        "examples": [
+          {
+            "psi": 1.0471975511965976,
+            "q": 1.0,
+            "b": 1.3333333333333333,
+            "tolerance": 1e-09
+          },
+          {
+            "psi": 1.5707963267948966,
+            "q": 0.5,
+            "b": 1.5,
+            "tolerance": 1e-09
+          }
+        ]
+      }
+    },
+    {
+      "id": "sse.engine.lifted_flow",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+        {
+          "port": "wanted",
+          "letter": "w"
+        },
+        {
+          "port": "luminosity",
+          "letter": "L"
+        },
+        {
+          "port": "mass",
+          "letter": "M"
+        },
+        {
+          "port": "radius",
+          "letter": "R"
+        }
+      ],
+      "outputs": [
+        {
+          "port": "mass_flow",
+          "letter": "m"
+        },
+        {
+          "port": "most",
+          "letter": "top"
+        }
+      ],
+      "params": [
+        {
+          "param": "efficiency",
+          "letter": "e",
+          "default": 0.1,
+          "range": [
+            0.0,
+            1.0
+          ],
+          "description": "share of the star's light that goes into lifting gas"
+        }
+      ],
+      "references": [
+        "Caplan, M. E. 2019, Acta Astronautica 165, 96: stellar engines, design considerations for maximizing acceleration. doi:10.1016/j.actaastro.2019.08.027",
+        "Matloff, G. L. 2017, Journal of the British Interplanetary Society 70, 458: star lifting, an application for alien megastructures https://ui.adsabs.harvard.edu/abs/2017JBIS...70..458M"
+      ],
+      "shown": "ṁ = min(ṁ wanted, η L R / G M)",
+      "equation": {
+        "name": "How much gas a star's own light can lift off it",
+        "formula": "top = e * L * R / (G * M)\nm = min(w, top)",
+        "inputs": {
+          "w": {
+            "kind": "engine.wanted_mass_flow",
+            "unit": "kg/s",
+            "name": "gas the engine is set to throw"
+          },
+          "L": {
+            "kind": "star.luminosity",
+            "unit": "W",
+            "name": "the star's light"
+          },
+          "M": {
+            "kind": "star.mass",
+            "unit": "kg",
+            "name": "mass of the star"
+          },
+          "R": {
+            "kind": "star.radius",
+            "unit": "m",
+            "name": "radius of the star"
+          },
+          "G": {
+            "kind": "constant.G",
+            "unit": "m3 kg-1 s-2",
+            "name": "gravitational constant"
+          },
+          "e": {
+            "kind": "engine.lifting_share",
+            "unit": "1",
+            "name": "share of the star's light that goes into lifting gas"
+          }
+        },
+        "outputs": {
+          "m": {
+            "kind": "engine.star_mass_flow",
+            "unit": "kg/s",
+            "name": "gas the engine gets, and the star loses"
+          },
+          "top": {
+            "kind": "engine.most_mass_flow",
+            "unit": "kg/s",
+            "name": "most the light could lift"
+          }
+        },
+        "source": {
+          "text": "Caplan, M. E. 2019, Acta Astronautica 165, 96: stellar engines, design considerations for maximizing acceleration",
+          "doi": "10.1016/j.actaastro.2019.08.027",
+          "where": "mass is lifted from the star with the star's own light; energy to lift m from the surface is G M m / R"
+        },
+        "explain": {
+          "curious": "A star holds its gas tightly. Lifting it takes energy, and the only supply big enough is the star itself.",
+          "science": "Each kilogram costs G M / R, 1.9e11 J for the Sun, so all the Sun's light could lift about 2e15 kg/s. The share put to work is a setting."
+        },
+        "examples": [
+          {
+            "w": 1000000000000000.0,
+            "L": 4e+26,
+            "M": 2e+30,
+            "R": 700000000.0,
+            "top": 209759825000374.62,
+            "m": 209759825000374.62,
+            "tolerance": 1e-09
+          },
+          {
+            "w": 1000000000000.0,
+            "L": 4e+26,
+            "M": 2e+30,
+            "R": 700000000.0,
+            "top": 209759825000374.62,
+            "m": 1000000000000.0,
+            "tolerance": 1e-09
+          }
+        ]
+      },
+      "constants": {
+        "G": "sheet/G"
+      }
+    },
+    {
+      "id": "sse.engine.jet_thrust",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+        {
+          "port": "mass_flow",
+          "letter": "m"
+        },
+        {
+          "port": "jet_speed",
+          "letter": "v"
+        }
+      ],
+      "outputs": [
+        {
+          "port": "thrust",
+          "letter": "F"
+        }
+      ],
+      "params": [],
+      "references": [
+        "Caplan, M. E. 2019, Acta Astronautica 165, 96: stellar engines, design considerations for maximizing acceleration. doi:10.1016/j.actaastro.2019.08.027",
+        "Svoronos, A. A. 2020, Acta Astronautica 176, 306: the star tug, an active stellar engine capable of accelerating a star to relativistic velocities. doi:10.1016/j.actaastro.2020.07.005"
+      ],
+      "shown": "F = ṁ v",
+      "equation": {
+        "name": "The push of a jet",
+        "formula": "F = m * v",
+        "inputs": {
+          "m": {
+            "kind": "engine.star_mass_flow",
+            "unit": "kg/s",
+            "name": "gas thrown clear of the star each second"
+          },
+          "v": {
+            "kind": "engine.jet_speed",
+            "unit": "m/s",
+            "name": "speed of the jet far from the star"
+          }
+        },
+        "outputs": {
+          "F": {
+            "kind": "engine.jet_thrust",
+            "unit": "N",
+            "name": "push on the star, away from the jet"
+          }
+        },
+        "source": {
+          "text": "Caplan, M. E. 2019, Acta Astronautica 165, 96: stellar engines, design considerations for maximizing acceleration",
+          "doi": "10.1016/j.actaastro.2019.08.027",
+          "where": "the active engine; its size from the abstract, up to 1e-9 m/s^2 for the Sun"
+        },
+        "explain": {
+          "curious": "Throw gas one way and you are pushed the other. Throw enough and a star will move.",
+          "science": "Only gas that leaves for good counts. A second jet aimed back at the star keeps the engine from falling in; it moves momentum between the two and adds nothing to the pair. The often quoted 1e12 kg/s cannot give 1e-9 m/s^2 on the Sun, which needs 2e21 N: even at the speed of light that takes 7e12 kg/s. Fusing helium to carbon gives at most 3.6 percent of light speed."
+        },
+        "examples": [
+          {
+            "m": 100000000000000.0,
+            "v": 10000000.0,
+            "F": 1e+21,
+            "tolerance": 1e-09
+          }
+        ]
+      }
+    },
+    {
+      "id": "sse.engine.star_push",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+        {
+          "port": "thrust",
+          "letter": "F"
+        },
+        {
+          "port": "mass",
+          "letter": "M"
+        }
+      ],
+      "outputs": [
+        {
+          "port": "push",
+          "letter": "a"
+        }
+      ],
+      "params": [],
+      "references": [
+        "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy. doi:10.1016/j.actaastro.2005.09.005"
+      ],
+      "shown": "a = F / M",
+      "equation": {
+        "name": "How hard an engine pushes its star",
+        "formula": "a = F / M",
+        "inputs": {
+          "F": {
+            "kind": "engine.star_thrust",
+            "unit": "N",
+            "name": "push on the star"
+          },
+          "M": {
+            "kind": "star.mass",
+            "unit": "kg",
+            "name": "mass of the star"
+          }
+        },
+        "outputs": {
+          "a": {
+            "kind": "engine.star_push",
+            "unit": "m s-2",
+            "name": "how fast the star's speed changes"
+          }
+        },
+        "source": {
+          "text": "Badescu, V. and Cathcart, R. B. 2006, Acta Astronautica 58, 119: use of class A and class C stellar engines to control Sun movement in the galaxy",
+          "doi": "10.1016/j.actaastro.2005.09.005",
+          "where": "Newton's second law, applied to the star"
+        },
+        "explain": {
+          "curious": "A star is so heavy that even a great push barely stirs it. What makes a star engine work is patience.",
+          "science": "The engine's own mass is left out: a mirror is a hundred-billionth of its star."
+        },
+        "examples": [
+          {
+            "F": 6.38441678209263e+17,
+            "M": 2e+30,
+            "a": 3.1922083910463154e-13,
+            "tolerance": 1e-09
+          }
+        ]
+      }
+    },
+    {
+      "id": "sse.engine.hold_limit",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+        {
+          "port": "mass",
+          "letter": "M"
+        },
+        {
+          "port": "push",
+          "letter": "a"
+        }
+      ],
+      "outputs": [
+        {
+          "port": "distance",
+          "letter": "d"
+        }
+      ],
+      "params": [
+        {
+          "param": "share",
+          "letter": "k",
+          "default": 0.25,
+          "range": [
+            0.01,
+            1.0
+          ],
+          "description": "share of the distance where push and pull are equal"
+        }
+      ],
+      "references": [
+        "Namouni, F. and Guzzo, M. 2007, Celestial Mechanics and Dynamical Astronomy 99, 31: the accelerated Kepler problem. doi:10.1007/s10569-007-9087-4"
+      ],
+      "shown": "d = k √(G M / a)",
+      "equation": {
+        "name": "How far out a pushed star keeps its worlds",
+        "formula": "d = k * sqrt(G * M / a)",
+        "inputs": {
+          "M": {
+            "kind": "star.mass",
+            "unit": "kg",
+            "name": "mass of the star"
+          },
+          "a": {
+            "kind": "engine.star_push",
+            "unit": "m s-2",
+            "name": "how hard the star is pushed"
+          },
+          "G": {
+            "kind": "constant.G",
+            "unit": "m3 kg-1 s-2",
+            "name": "gravitational constant"
+          },
+          "k": {
+            "kind": "engine.hold_share",
+            "unit": "1",
+            "name": "share of the distance where push and pull are equal"
+          }
+        },
+        "outputs": {
+          "d": {
+            "kind": "engine.hold_limit",
+            "unit": "m",
+            "name": "worlds nearer than this go with the star"
+          }
+        },
+        "source": {
+          "text": "Namouni, F. and Guzzo, M. 2007, Celestial Mechanics and Dynamical Astronomy 99, 31: the accelerated Kepler problem",
+          "doi": "10.1007/s10569-007-9087-4",
+          "where": "section 6, the boundary of initially circular orbits; the share is a safe one inside it"
+        },
+        "explain": {
+          "curious": "Only the star is pushed. Its worlds follow because it pulls them along, and the farthest ones are held most weakly.",
+          "science": "At √(GM/a) the push equals the star's pull. Orbits that start round come loose at 0.3 to 0.5 of that distance, by how they are tilted to the push. A quarter, where the push is a sixteenth of the pull, is inside all of them."
+        },
+        "examples": [
+          {
+            "M": 2e+30,
+            "a": 1e-09,
+            "d": 91339339826823.78,
+            "tolerance": 1e-09
+          },
+          {
+            "M": 2e+30,
+            "a": 3.2e-13,
+            "d": 5106024321818297.0,
+            "tolerance": 1e-09
+          }
+        ]
+      },
+      "constants": {
+        "G": "sheet/G"
+      }
+    },
+    {
+      "id": "sse.engine.stir_time",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+        {
+          "port": "mass",
+          "letter": "M"
+        },
+        {
+          "port": "distance",
+          "letter": "d"
+        },
+        {
+          "port": "push",
+          "letter": "a"
+        }
+      ],
+      "outputs": [
+        {
+          "port": "time",
+          "letter": "t"
+        }
+      ],
+      "params": [],
+      "references": [
+        "Namouni, F. and Guzzo, M. 2007, Celestial Mechanics and Dynamical Astronomy 99, 31: the accelerated Kepler problem. doi:10.1007/s10569-007-9087-4"
+      ],
+      "shown": "t = π √(G M / d) / 3a",
+      "equation": {
+        "name": "How soon a steady push stretches an orbit",
+        "formula": "t = pi * sqrt(G * M / d) / (3 * a)",
+        "inputs": {
+          "M": {
+            "kind": "star.mass",
+            "unit": "kg",
+            "name": "mass of the star"
+          },
+          "d": {
+            "kind": "orbit.semi_major_axis",
+            "unit": "m",
+            "name": "the world's distance from the star"
+          },
+          "a": {
+            "kind": "engine.star_push",
+            "unit": "m s-2",
+            "name": "how hard the star is pushed"
+          },
+          "G": {
+            "kind": "constant.G",
+            "unit": "m3 kg-1 s-2",
+            "name": "gravitational constant"
+          }
+        },
+        "outputs": {
+          "t": {
+            "kind": "engine.stir_time",
+            "unit": "s",
+            "name": "time for a round orbit to become as stretched as it will"
+          }
+        },
+        "source": {
+          "text": "Namouni, F. and Guzzo, M. 2007, Celestial Mechanics and Dynamical Astronomy 99, 31: the accelerated Kepler problem",
+          "doi": "10.1007/s10569-007-9087-4",
+          "where": "section 5, the secular resonance: a round orbit's eccentricity swings between 0 and the sine of its tilt to the push"
+        },
+        "explain": {
+          "curious": "A push that never lets up slowly pulls round orbits into long ones, even where it could never tear a world away.",
+          "science": "Averaged over an orbit, a steady push swings the eccentricity from 0 to the sine of the angle between the push and the orbit's axis, and back. A push along the axis does no harm. Worlds that turn each other's orbits faster than this are partly protected, so it is the soonest it can happen."
+        },
+        "examples": [
+          {
+            "M": 2e+30,
+            "d": 4495000000000.0,
+            "a": 1e-09,
+            "t": 5706655155690.585,
+            "tolerance": 1e-09
+          }
+        ]
+      },
+      "constants": {
+        "G": "sheet/G"
+      }
+    }
+  ]
+}

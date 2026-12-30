@@ -225,6 +225,7 @@ jobs:
       - run: node tests/ui/base-afloat.e2e.mjs --screens ui-screens/base-afloat
       - run: node tests/ui/base-yard.e2e.mjs --screens ui-screens/base-yard
       - run: node tests/ui/local-galaxy.e2e.mjs --screens ui-screens/local-galaxy
+      - run: node tests/ui/star-engines.e2e.mjs --screens ui-screens/star-engines
       - run: node tests/ui/lenses.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/sound.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/whatif.e2e.mjs chromium firefox --screens ui-screens
@@ -305,6 +306,8 @@ jobs:
       - run: node tests/ui/ship-states.e2e.mjs --screens ui-screens/ship-states
       # Ships attached to one another and let go (AT1), from a ship's card.
       - run: node tests/ui/attach-ships.e2e.mjs --screens ui-screens/attach-ships
+      # Megastructures (MG1): put at a world by hand, worked out, drawn, set to a chain and taken back.
+      - run: node tests/ui/megastructures.e2e.mjs --screens ui-screens/megastructures
       # The players see those ships in their own 3D view (P3D1), as they know them.
       - run: node tests/ui/players-ships.e2e.mjs --screens ui-screens/players-ships
       # The game master destroys a ship (DS1): a count stopped, one run out, undone, and a hull giving way.
@@ -316,6 +319,8 @@ jobs:
       # Every shipped walk played to its end on the build (GW2), so no walk promises what the app does not do.
       - run: node tests/ui/walks.e2e.mjs --screens ui-screens/walks
       - run: node tests/ui/pack-intro.e2e.mjs --screens ui-screens/pack-intro
+      # A pack's pages (PP1): About this pack draws them from the app's own blocks; a pack's markup is shown as words.
+      - run: node tests/ui/pack-pages.e2e.mjs --screens ui-screens/pack-pages
       # Editing on a phone (3 Dec 2026): the chart ends above the stuck ruler, Undo and Redo in More, Undo shows at once.
       - run: node tests/ui/phone-edit.e2e.mjs --screens ui-screens/phone-edit
       # The acknowledgements page (ACK1): every source with its check's state, from a "why?" to its papers and back.

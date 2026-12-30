@@ -1,0 +1,180 @@
+// MG1: megastructures' plain whole shapes on the GPU, in the world layer's scene (True). The surfaces are forms.ts's;
+// this keeps their materials. A ring's floor wears a made-up map of seas, land and cloud (a picture of the idea, said
+// so in the view's notes: its ground is not worked out yet) and has its nights where the panels stand; a mirror and a
+// shade are thin film, bright toward the star and dark behind.
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, Color, Vector3, type Scene } from "three";
+import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
+import { abs, clamp, dot, float, floor, fract, mix, mx_fractal_noise_float, normalize, normalLocal, positionLocal, select, smoothstep, sin, uniform, uv, vec3 } from "three/tsl";
+import { formMeshes, type FormDraw, type FormMesh } from "./forms.ts";
+import { dotLook, type FormDress } from "./form-hull.ts";
+import type { Vec3 } from "./frames.ts";
+
+/** A structure in one frame of True. */
+export interface GpuForm extends FormDraw {
+  /** Its star from its host's middle, the drawing's units; at a ring's own middle, nothing. */
+  star_at: Vec3;
+  /** A ring's nights (forms.ts `nightsOf`). */
+  nights?: { count: number; share: number; edge: number; zero: number } | null;
+  /** How brightly its outside glows of its own heat (hot-glow.ts). */
+  glow?: [number, number, number] | null;
+  /** In True's other bands: a flat level instead of the star's light. */
+  emit?: number;
+  /** What its hull wears (form-hull.ts); absent, it is plain. */
+  hull?: FormDress;
+  /** It goes round a star, not a world; else how big its world is. */
+  at_star?: boolean;
+  host_radius_m?: number;
+  /** Parts drawn as a hull in this frame, left out here: all of one but a ring's floor. */
+  instead?: readonly string[];
+}
+
+export interface FormsLayer {
+  add(scene: Scene, forms: readonly GpuForm[]): void;
+  dispose(): void;
+}
+
+const TAU = 2 * Math.PI;
+/** A picked colour as linear light. */
+const rgb = (hex: string) => {
+  const c = new Color(hex);
+  return vec3(c.r, c.g, c.b);
+};
+type Rgb = Node<"vec3">;
+
+/** One structure's own materials and what drives them, and its surfaces while nothing about them changes. */
+function kit() {
+  const n = { count: uniform(0), share: uniform(0), edge: uniform(0.01), zero: uniform(0), star: uniform(new Vector3(0, 0, 1)), emit: uniform(-1), eye: uniform(new Vector3()), glow: uniform(new Vector3()), paint: uniform(new Vector3()), lamps: uniform(new Vector3()), dressed: uniform(0), floor: uniform(0) };
+  // How squarely the star falls on it, from the side it is on.
+  const inside = dot(normalLocal, n.eye.sub(positionLocal)).greaterThan(0);
+  const face = normalLocal.mul(select(inside, float(1), float(-1)));
+  const falls = clamp(dot(normalize(face), normalize(n.star.sub(positionLocal))), 0, 1);
+  const out = (lit: Rgb) => select(n.emit.greaterThanEqual(0), vec3(n.emit), lit);
+
+  const mat = (node: Rgb) => {
+    const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+    m.colorNode = out(node);
+    return m;
+  };
+  const jet = () => {
+    // Fusion exhaust: far hotter than any star's face, thinning as it goes.
+    const m = mat(rgb("#a9c4ff").mul(3));
+    m.transparent = true;
+    m.depthWrite = false;
+    m.opacityNode = float(1).sub(uv().x).pow(1.6).mul(0.8);
+    return m;
+  };
+  // Seas, land and cloud along a floor hundreds of times longer than it is wide: noise on the drum itself, so there is no seam.
+  const u = uv().x;
+  const v = uv().y;
+  const LONG = 60;
+  const round = vec3(sin(u.mul(TAU).add(Math.PI / 2)).mul(LONG), sin(u.mul(TAU)).mul(LONG), v.mul(2.4));
+  const land = mx_fractal_noise_float(round.mul(0.9), 5, 2.1, 0.52);
+  const dry = mx_fractal_noise_float(round.mul(0.45).add(31), 3);
+  const cloud = mx_fractal_noise_float(round.mul(vec3(1.5, 1.5, 2.6)).add(77), 5, 2.2, 0.55);
+  const sea = mix(rgb("#0b2a4a"), rgb("#1b5a78"), smoothstep(-0.35, 0.02, land));
+  const ground = mix(rgb("#3f6a35"), rgb("#b89a62"), smoothstep(-0.05, 0.3, dry));
+  const high = mix(ground, rgb("#8b7f70"), smoothstep(0.32, 0.5, land));
+  const floorC = mix(mix(sea, high, smoothstep(0.02, 0.05, land)), rgb("#f2f4f6"), smoothstep(0.05, 0.4, cloud).mul(0.85));
+  const turn = fract(u.sub(n.zero.div(TAU)).mul(n.count).add(0.5)).sub(0.5);
+  const night = select(n.count.greaterThan(0.5), smoothstep(n.share.div(2).sub(n.edge.div(2)), n.share.div(2).add(n.edge.div(2)), abs(turn)), float(1));
+  const hull = rgb("#565b62");
+  const mats: Record<FormMesh["what"], MeshBasicNodeMaterial> = {
+    // Its floor faces the star; the outside of it is bare hull that no star lights.
+    band: mat(select(inside, vec3(floorC).mul(falls).mul(night), vec3(hull).mul(0.02))),
+    wall: mat(rgb("#9aa0a6").mul(night).mul(0.35)),
+    panel: mat(rgb("#20242b").mul(falls.mul(0.9).add(0.01))),
+    // Collectors: dark blue glass toward the star, bare metal behind that no star lights, but for the heat it gives back.
+    plate: mat(select(inside, mix(rgb("#16233f"), rgb("#39486a"), u.mul(u)).mul(falls), vec3(hull).mul(0.012).add(vec3(n.glow)))),
+    // Bare ground lit by nothing but its own heat: a stand-in until its face is worked out. What stands higher is a little cooler.
+    ground: mat(vec3(n.glow).mul(mx_fractal_noise_float(normalize(normalLocal).mul(5), 6, 2.1, 0.55).mul(0.45).add(0.85)).add(vec3(hull).mul(0.004))),
+    // Plating in bands and blocks with a trench at its middle: a stand-in until its hull is designed.
+    ball: mat(select(n.dressed.greaterThan(0.5), vec3(n.paint).mul(falls).add(vec3(n.lamps)), (() => {
+      const block = fract(sin(floor(u.mul(36)).mul(12.99).add(floor(v.mul(72)).mul(78.2))).mul(43758.5));
+      const trench = smoothstep(0.006, 0.01, abs(u.sub(0.5)));
+      return rgb("#8d939b").mul(block.mul(0.28).add(0.72)).mul(mix(float(0.25), float(1), trench)).mul(falls.add(0.004));
+    })())),
+    jet: jet(),
+    cable: mat(rgb("#c9d2dc").mul(0.6)),
+    mirror: mat((() => {
+      // Film on a frame: rings and ribs, a few hundredths of the light scattered to the side.
+      const ribs = smoothstep(0.46, 0.49, abs(fract(v.mul(24)).sub(0.5))).max(smoothstep(0.44, 0.48, abs(fract(u.mul(6)).sub(0.5))));
+      const cell = fract(sin(floor(u.mul(6)).mul(12.99).add(floor(v.mul(24)).mul(78.2))).mul(43758.5));
+      return rgb("#dfe7ee").mul(mix(cell.mul(0.18).add(0.5), float(0.2), ribs)).mul(falls);
+    })()),
+    shade: mat((() => {
+      const ribs = smoothstep(0.46, 0.49, abs(fract(v.mul(12)).sub(0.5))).max(smoothstep(0.44, 0.48, abs(fract(u.mul(6)).sub(0.5))));
+      return rgb("#c8b27a").mul(mix(float(0.7), float(0.3), ribs)).mul(falls);
+    })()),
+  };
+  // Its outside is a hull of its own, a hand's breadth off.
+  mats.band.maskNode = inside.or(n.floor.lessThan(0.5));
+  return { n, mats, built: "", surfaces: [] as { what: FormMesh["what"]; geometry: BufferGeometry }[] };
+}
+type Kit = ReturnType<typeof kit>;
+
+const free = (k: Kit) => {
+  for (const x of k.surfaces) x.geometry.dispose();
+  k.surfaces = [];
+};
+
+/** What its surfaces are made from: the same again, and they are kept. A cable faces the eye, so it follows it. */
+const madeOf = (f: GpuForm) => JSON.stringify([f.instead ?? 0, f.parts, f.per_m, f.axes, f.star, f.hostward ?? 0, f.pixel, f.parts.some((p) => p.shape === "panels" || p.shape === "ball" || (p.shape === "shell" && p.turn_s > 0)) ? f.t_s : 0, f.rel]);
+
+export function createForms(): FormsLayer {
+  const kits = new Map<string, Kit>();
+  return {
+    add(scene, forms) {
+      for (const [id, k] of kits)
+        if (!forms.some((f) => f.id === id)) {
+          free(k);
+          for (const m of Object.values(k.mats)) m.dispose();
+          kits.delete(id);
+        }
+      for (const f of forms) {
+        let k = kits.get(f.id);
+        if (!k) kits.set(f.id, (k = kit()));
+        k.n.star.value.set(...f.star_at);
+        k.n.emit.value = f.emit ?? -1;
+        k.n.eye.value.set(-f.rel[0], -f.rel[1], -f.rel[2]);
+        k.n.glow.value.set(...(f.glow ?? [0, 0, 0]));
+        k.n.count.value = f.nights?.count ?? 0;
+        k.n.share.value = f.nights?.share ?? 0;
+        k.n.edge.value = f.nights?.edge ?? 0.01;
+        k.n.zero.value = f.nights?.zero ?? 0;
+        const look = f.hull && dotLook(f.hull);
+        k.n.dressed.value = look ? 1 : 0;
+        if (look) (k.n.paint.value.set(...look.colour), k.n.lamps.value.set(...look.glow));
+        const off = new Set(f.instead);
+        k.n.floor.value = f.parts.some((p) => p.shape === "band" && off.has(p.id)) ? 1 : 0;
+        const made = madeOf(f);
+        if (k.built !== made) {
+          free(k);
+          k.built = made;
+          k.surfaces = formMeshes(off.size ? { ...f, parts: f.parts.filter((p) => p.shape === "band" || !off.has(p.id)) } : f).filter((m) => m.what !== "wall" || !k!.n.floor.value).map((m) => {
+            const geometry = new BufferGeometry();
+            geometry.setAttribute("position", new BufferAttribute(m.positions, 3));
+            geometry.setAttribute("normal", new BufferAttribute(m.normals, 3));
+            geometry.setAttribute("uv", new BufferAttribute(m.uv, 2));
+            geometry.setIndex(new BufferAttribute(m.index, 1));
+            return { what: m.what, geometry };
+          });
+        }
+        const group = new Group();
+        group.position.set(...f.rel);
+        for (const x of k.surfaces) {
+          const mesh = new Mesh(x.geometry, k.mats[x.what]);
+          mesh.frustumCulled = false;
+          group.add(mesh);
+        }
+        scene.add(group);
+      }
+    },
+    dispose() {
+      for (const k of kits.values()) {
+        free(k);
+        for (const m of Object.values(k.mats)) m.dispose();
+      }
+      kits.clear();
+    },
+  };
+}

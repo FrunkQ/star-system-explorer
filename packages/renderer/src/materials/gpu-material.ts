@@ -17,7 +17,7 @@
 // exposure. The lamp set stays the layer's; a material only reads it.
 import { Color, DoubleSide, FrontSide, Vector3, type Side } from "three";
 import { MeshPhysicalNodeMaterial, type Node } from "three/webgpu";
-import { abs, acos, cameraPosition, cameraViewMatrix, clamp, cross, dot, faceDirection, float, floor, fwidth, length, max, min, mix, normalView, normalize, positionView, positionWorld, sqrt, step, uniform, uv, vec3, vec4, cos, sin, normalWorld, pow, reflect, sign, exp, log } from "three/tsl";
+import { abs, acos, cameraPosition, cameraViewMatrix, clamp, cross, dot, faceDirection, float, floor, fwidth, length, max, min, mix, normalView, normalize, positionView, positionWorld, sqrt, step, uniform, uv, vec3, vec4, cos, sin, normalWorld, normalWorldGeometry, pow, reflect, sign, exp, log } from "three/tsl";
 import type { Library } from "./library.ts";
 import type { Material, Resolved } from "./material.ts";
 import { BARE, platingAt, USUAL_WEAR, type HullState, type Plated } from "./plating.ts";
@@ -107,8 +107,10 @@ function mirrored(s: Surround, colour: N, metal: N, rough: N): N {
   const wide = acos(clamp(s.cos as N, -1, 1));
   const inside = wide.sub(acos(clamp(dot(reflect(eye, normalWorld), s.down as N), -1, 1)));
   // A bounce turns twice as far as the surface leans. Creased film turns its own a long way from one pixel to the next, so
-  // the edge is never sharper than that.
-  const soft = rough.mul(rough).mul(2).add(0.01).add(min(fwidth(inside), 0.5));
+  // the edge is never sharper than that. And film is crumpled at every size: a crease drawn has finer ones on it that lean
+  // about as much again, so its bounce is spread by its own lean.
+  const lean = length(normalWorld.sub(normalWorldGeometry)).mul(2);
+  const soft = rough.mul(rough).mul(2).add(0.01).add(max(min(fwidth(inside), 0.5), lean));
   // How much of what the pixel gathers the disc can fill: nearly all for a world close by, next to none for one far off.
   const disc = float(1).sub(s.cos as N);
   const share = clamp(disc.div(disc.add(rough.mul(rough).add(0.01))), 0, 1);

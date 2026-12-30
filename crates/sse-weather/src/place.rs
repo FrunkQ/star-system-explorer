@@ -7,7 +7,7 @@
 //! their own tracks; the year is the one climate's seasons.
 
 use crate::contract::*;
-use crate::formations::{distance_km, falls_as, position_at, t_at, Terrain};
+use crate::formations::{amounts_to_something, distance_km, falls_as, position_at, t_at, Terrain};
 use crate::rules::{Prepared, RuleBlock};
 use crate::Conditions;
 use serde::{Deserialize, Serialize};
@@ -86,7 +86,7 @@ pub struct Now {
     pub clouds: Vec<CloudHere>,
     /// Share of the sky the cloudiest layer covers, 0 to 1.
     pub cloud_cover: f64,
-    /// `none`, `rain`, `drizzle`, `snow`.
+    /// `none`, `rain`, `drizzle`, `snow`. A trace is `none` ([`TRACE_MM_DAY`]); `falling_mm_day` still says how much.
     pub falling: String,
     /// What it is made of (`water`, `methane`).
     pub falling_of: String,
@@ -321,7 +321,9 @@ pub fn place(
         gustiness: cell.layers[0].turbulence,
         cloud_cover: report.cloud_cover,
         clouds,
-        falling: if c.liquid.as_deref() == Some("water") && cell.precip_mm_day > 0.0 {
+        falling: if !amounts_to_something(&cell.precip_kind, cell.precip_mm_day) {
+            "none".into()
+        } else if c.liquid.as_deref() == Some("water") && cell.precip_mm_day > 0.0 {
             falls_as(t_now, &cell.precip_kind).into()
         } else {
             cell.precip_kind.clone()

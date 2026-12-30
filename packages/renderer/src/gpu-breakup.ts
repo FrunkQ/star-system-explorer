@@ -92,7 +92,7 @@ export function breakupCloud(b: BrokenDrawn): BreakupCloud {
       const size = ice ? 0.02 + 0.03 * rnd() : Math.min(1.2, 0.01 * (c.over_1cm / (i + 1)) ** (1 / 1.6));
       look.set([size / 2, rnd(), ice ? 0.5 + 2 * rnd() : 0.2 + 4 * rnd(), ice ? 1 : 0], i * 4);
     }
-    g.setAttribute("from", new InstancedBufferAttribute(from, 3));
+    g.setAttribute("goes_from", new InstancedBufferAttribute(from, 3));
     g.setAttribute("goes", new InstancedBufferAttribute(goes, 3));
     g.setAttribute("look", new InstancedBufferAttribute(look, 4));
     const mat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
@@ -100,7 +100,7 @@ export function breakupCloud(b: BrokenDrawn): BreakupCloud {
     const kind = varying(float(0), "vBitIce") as N;
     mat.positionNode = Fn(() => {
       const l: N = attribute("look", "vec4");
-      const at: N = (attribute("from", "vec3") as N).add((attribute("goes", "vec3") as N).mul(uAfter));
+      const at: N = (attribute("goes_from", "vec3") as N).add((attribute("goes", "vec3") as N).mul(uAfter));
       // The group stands the build before the camera; these are turned to face it there.
       const glint = abs(cos(uAfter.mul(l.z).add(l.y).mul(6.2832)) as N) as N;
       const dist = max(length(at.sub(eye)), float(1e-6));

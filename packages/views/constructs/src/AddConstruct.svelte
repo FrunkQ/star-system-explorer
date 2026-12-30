@@ -10,6 +10,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import BaseMaker from "./BaseMaker.svelte";
+  import FormMaker from "./FormMaker.svelte";
   import WhoKnows from "./WhoKnows.svelte";
   import { plainJson } from "./put-base.ts";
   import { byKind, firstHeightKm, GROUND_KINDS, kindOfDesign, orbitSet, packDesigns, packGroups, placeWords, PLACED_IS_KNOWN, poisFromPlaces, PRESENT_S, putConstructs, readPartsFile, sayNumber, scatterSpots, SCATTER_MOST, sincePresent, spotBeside, systemOfPlace, templatesFor, type ConstructPlace, type DesignGroup, keptSet, type KeptSet, type ShipDesign, type ConstructTemplate, type GroundSpot, type Json, type MadeFrom, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
@@ -20,6 +21,7 @@
     workspace,
     place: start,
     star,
+    starAt = "",
     onadded,
     oncancel,
   }: {
@@ -29,13 +31,16 @@
     place: ConstructPlace;
     /** The star's name, for the words. */
     star: string;
+    /** The star's address, for what goes right round it. */
+    starAt?: string;
     /** `secret`: only the game master knows of it as yet. */
     onadded: (address: string, words: string, secret?: boolean) => void;
     oncancel?: () => void;
   } = $props();
 
   /** Pick something made already, or have one laid out for so many people (BM1). */
-  let making = $state(false);
+  let making = $state<false | "base" | "mega">(false);
+  const megaAt = $derived(start.around === "world" ? start.world : starAt);
   let templates = $state<ConstructTemplate[] | null>(null);
   let failed = $state<string | null>(null);
   $effect(() => {
@@ -172,9 +177,12 @@
   <h3>Put a ship, station{world ? ", site or vehicle" : " or site"} {place.around === "world" ? `at ${place.label}` : `round ${star}`}</h3>
   <div class="row" role="group" aria-label="How">
     <button type="button" class="how" aria-pressed={!making} onclick={() => (making = false)} data-construct-pick>Pick one</button>
-    <button type="button" class="how" aria-pressed={making} onclick={() => (making = true)} data-construct-make>{world ? "Lay out a base or station" : "Lay out a station"}</button>
+    <button type="button" class="how" aria-pressed={making === "base"} onclick={() => (making = "base")} data-construct-make>{world ? "Lay out a base or station" : "Lay out a station"}</button>
+    {#if megaAt}<button type="button" class="how" aria-pressed={making === "mega"} onclick={() => (making = "mega")} data-construct-mega>Build a megastructure</button>{/if}
   </div>
-  {#if making}
+  {#if making === "mega"}
+    <FormMaker {session} {workspace} at={megaAt} label={world?.label ?? star} on={world ? "world" : "star"} {onadded} />
+  {:else if making}
     <BaseMaker {session} {workspace} {place} {star} taken={marked} bind:known {onadded} />
   {:else if failed}
     <p class="problem" role="alert">{failed}</p>

@@ -39,6 +39,8 @@ pub const WORLD_RESOLVED: &str = "world.resolved";
 pub const LIGHT_ASKED: &str = "light.asked";
 pub const MAKEUP_ASKED: &str = "makeup.asked";
 pub const SHIP_SUMMED: &str = "ship.summed";
+/// A megastructure worked out where it stands (MG1).
+pub const BUILT_WORKED: &str = "built.worked";
 pub const GALAXY_DRAWN: &str = "galaxy.drawn";
 pub const PAGE_BUILT: &str = "page.built";
 pub const PICTURE_DRAWN: &str = "picture.drawn";
@@ -68,7 +70,7 @@ impl StartPoint {
 }
 
 /// Every start point, in the order things happen to a world, then the galaxy's, then the screen's.
-pub const TABLE: [StartPoint; 11] = [
+pub const TABLE: [StartPoint; 12] = [
     row(
         SYSTEM_FORMED,
         "When a system is formed",
@@ -106,6 +108,13 @@ pub const TABLE: [StartPoint; 11] = [
         SHIP_SUMMED,
         "When a ship's sums are worked out",
         "each tank of a ship",
+        false,
+    )
+    .not_own(),
+    row(
+        BUILT_WORKED,
+        "When a built thing is worked out",
+        "each megastructure",
         false,
     )
     .not_own(),

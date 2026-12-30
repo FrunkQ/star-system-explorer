@@ -28,6 +28,15 @@ fn earth_is_warm_at_the_equator_and_wet_in_the_tropics() {
     assert!(e.t_k[n / 2] > e.t_k[0] + 25.0 && e.t_k[n / 2] > e.t_k[n - 1] + 25.0);
     let mean = e.mean_of(&e.precip_m_yr);
     assert!(mean > 0.5 && mean < 2.0, "Earth's mean rain {mean} m/yr");
+    // The dry belts are drier than the equator, not rainless: the sea near 20
+    // degrees rains a good part of a metre a year. With the water's heat
+    // counted twice (block `sse.climate.moist_spread`) they got under 0.1.
+    for j in 0..n {
+        let (la, p) = (e.lat_deg[j].abs(), e.precip_m_yr[j]);
+        if (15.0..25.0).contains(&la) {
+            assert!(p > 0.3 && p < 0.6 * e.precip_m_yr[n / 2], "{la}: {p} m/yr");
+        }
+    }
     // Seasons: the poles swing more than the equator.
     let swing = |j: usize| e.t_max_k[j] - e.t_min_k[j];
     assert!(swing(2) > swing(n / 2) && swing(n - 3) > swing(n / 2));

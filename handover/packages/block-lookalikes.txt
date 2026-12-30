@@ -17,12 +17,15 @@ crates/sse-cosmos/src/haloes.rs::correa sse.web.feeding_ends the collapse thresh
 crates/sse-cosmos/src/haloes.rs::dn_dlnm sse.web.feeding_ends the collapse threshold 1.686 in the count of haloes; the block is when the tide starves one
 crates/sse-cosmos/src/haloes.rs::st_bias sse.web.feeding_ends the collapse threshold 1.686 in the count of haloes; the block is when the tide starves one
 crates/sse-cosmos/src/home.rs::halo_at sse.light.halo a dark matter halo, not a halo of light
+crates/sse-cosmos/src/infall.rs::pull_at sse.galaxy.pull reads a grown halo's own table of pull and mass; the block is the pull of a galaxy of a given circular speed
+crates/sse-cosmos/src/measured.rs::pull sse.galaxy.pull the web's tide in linear theory, not a galaxy's pull
 crates/sse-cosmos/src/pairs.rs::mass_ratio sse.ship.mass_ratio two stars' mass ratio, drawn; the block is a rocket's
 crates/sse-cosmos/src/remains.rs::shells sse.galaxy.stream_crossings only turns a spread into the width holding the middle 80 percent; the crossings are the block's, run in `strand`
 crates/sse-cosmos/src/remains.rs::strand sse.galaxy.stream_crossings turns the block's 80 percent width into a spread; the crossings come from the block, run through its held laws
 crates/sse-cosmos/src/remains.rs::threads sse.galaxy.stream_crossings turns the block's 80 percent width into a spread, as `strand` does; the crossings come from the block, run through its held laws
 crates/sse-cosmos/src/rings.rs::default sse.heat.radiogenic_heating potassium-40's half-life, a measured number, in the galaxy's chemistry
 crates/sse-cosmos/src/supply.rs::average_growth sse.web.average_growth runs the block it is handed
+crates/sse-cosmos/src/supply.rs::pull_at sse.galaxy.pull the web's tide where a halo's matter started, not a galaxy's pull
 crates/sse-formation/src/accrete.rs::critical_mass sse.accrete.critical_mass runs the block, held by crates/sse-formation/src/laws.rs
 crates/sse-formation/src/accrete.rs::dust_density sse.accrete.dust_density runs the block, held by crates/sse-formation/src/laws.rs
 crates/sse-formation/src/disc.rs::irradiation_temperature sse.disc.irradiation_temperature runs the block, held by crates/sse-formation/src/laws.rs
@@ -75,3 +78,7 @@ crates/sse-activity/src/lib.rs::sound_speed sse.launch.sound_speed a star's own 
 crates/sse-cosmos/src/landing.rs::hole_gorges sse.galaxy.hole_gorges runs the block, from a handle kept in the struct
 crates/sse-cosmos/src/landing.rs::hole_grows sse.galaxy.hole_grows runs the block, from a handle kept in the struct
 crates/sse-time/src/white_dwarf.rs::default sse.launch.rocket_drag a table of sinking times; two of its figures agree by chance
+crates/sse-nav/src/forms.rs::sized_for sse.cave.tube_forming a structure's size turned round from the light asked of it; 1.0001 and 0.9999 are its margins at a limit, met by chance
+crates/sse-nav/src/forms.rs::sized_for sse.chance.mean_even_in_log the same margin at a limit, met by chance
+crates/sse-nav/src/hop.rs::pull sse.galaxy.pull one name for two things: a world's gravity at a height over that at its ground; the block is a galaxy's pull on a star
+crates/sse-kernel/src/flights.rs::pull_of sse.galaxy.pull reads the pull (GM) of the world or moon a craft goes round; the block is a galaxy's pull on a star

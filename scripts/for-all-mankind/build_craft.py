@@ -22,7 +22,7 @@ from forms_fam import LOOKS, OWN as OWN_FORMS, form_for, tidy  # noqa: E402
 ROOT = HERE.parent.parent
 OUT = ROOT / "store-packs" / "for-all-mankind-parts"
 NS = "fan.for-all-mankind-parts"
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 # How the pack introduces itself on the front page once it is added (Alex, 28 Dec 2026: every pack has at least an
 # intro and a how to use). Checked by tests/ui/store-packs.test.ts.
 INTRODUCTION = {

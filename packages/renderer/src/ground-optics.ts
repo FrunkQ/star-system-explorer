@@ -177,8 +177,8 @@ export function groundAtAlbedo(hue: readonly number[], albedo: number): V3 | nul
  * it darkens its survey colour with a place's wetness (cover.rs). A test holds this copy to the pack.
  */
 export const WET_DARKENING = 0.3;
-/** A living world's land as it lies: its mean wetness and the mean share of it under loose soil and sand (the kernel's own fields for Earth). */
-export const LAND_AS_IT_LIES: Readonly<{ wet: number; mantle: number }> = { wet: 0.25, mantle: 0.5 };
+/** A living world's land as it lies: its mean wetness and the mean share of it under loose soil and sand (the kernel's own fields for Earth, measured again when RN1 brought its rain inland). */
+export const LAND_AS_IT_LIES: Readonly<{ wet: number; mantle: number }> = { wet: 0.35, mantle: 0.5 };
 /** Bare rock and loose sand or soil against the land's one mean reflectance (fudge register, FE2-land-tones). */
 export const LAND_TONES: Readonly<{ rock: number; mantle: number }> = { rock: 0.65, mantle: 1.35 };
 

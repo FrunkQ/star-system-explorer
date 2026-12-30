@@ -380,10 +380,10 @@ fn rivers_glaciers_and_dunes_read_the_one_climates_water_and_wind() {
         w.river.iter().filter(|x| **x).count()
     );
     assert!(!dunes.is_empty(), "Earth's deserts have dunes");
-    assert!(
-        dunes.iter().all(|l| l.abs() < 45.0),
-        "dunes in the dry belts"
-    );
+    // Nearly all in the dry belts; a few in a range's lee further out, as in
+    // Patagonia.
+    let belts = dunes.iter().filter(|l| l.abs() < 45.0).count();
+    assert!(belts * 20 >= dunes.len() * 19, "dunes in the dry belts");
     // Glaciers: a larger share of the land poleward, and near the equator
     // only on high mountains (the tropical snow line is near 5 km).
     let share = |lo: f64, hi: f64| {
@@ -446,7 +446,9 @@ fn climate_zones_and_extremes_read_the_worlds_own_land() {
     assert!((0..nc).all(|c| (w.heights[c] >= 0.0) == (cm.code[c] > 0)));
     assert!((cm.shares().iter().sum::<f64>() - 1.0).abs() < 1e-9);
     let lat = |c: usize| sse_core::math::asin(g.dirs[c][2].clamp(-1.0, 1.0)).to_degrees();
-    let here = |c: usize| cl.water_at(&s.climate, lat(c), w.heights[c]);
+    let dry: Vec<bool> = w.heights.iter().map(|h| *h >= 0.0).collect();
+    let share = crate::rain::on_cells(&s, &cl, e.reference_radius_m, &g, &w.heights, &dry);
+    let here = |c: usize| cl.water_with(&s.climate, lat(c), w.heights[c], share[c]);
     let roles: Vec<&str> = cm.extremes.iter().map(|x| x.role.as_str()).collect();
     assert_eq!(
         roles,
