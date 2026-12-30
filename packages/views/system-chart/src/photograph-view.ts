@@ -36,6 +36,8 @@ export interface ViewPhotoOptions {
   /** Pixels across and down. */
   width: number;
   height: number;
+  /** Pixels drawn for each point of the page (default 1): a 4K still at 2 is laid out as 1920 by 1080, so stars, lines and names keep their size. */
+  ratio?: number;
   /** Longest to wait for the world's surface and a sharp frame, ms (default 30 s); the last frame is kept then. */
   budget_ms?: number;
   /** Once frames have come, how long without a new one means the view is done (the finish stopped sharpening), ms. */
@@ -54,7 +56,10 @@ export async function photographView(o: ViewPhotoOptions): Promise<ViewPhoto> {
   host.setAttribute("aria-hidden", "true");
   host.dataset.stillOf = o.pose.about;
   // Off the page but laid out and painted, so the view sizes itself and its frames run.
-  host.style.cssText = `position:fixed;left:-${o.width + 100}px;top:0;width:${o.width}px;height:${o.height}px;overflow:hidden;pointer-events:none;`;
+  const ratio = o.ratio ?? 1;
+  const [css_w, css_h] = [o.width / ratio, o.height / ratio];
+  host.dataset.stillRatio = String(ratio);
+  host.style.cssText = `position:fixed;left:-${css_w + 100}px;top:0;width:${css_w}px;height:${css_h}px;overflow:hidden;pointer-events:none;`;
   document.body.append(host);
   const view = { ...DEFAULT_VIEW, ...(o.view ?? {}), style: "true" as const, seen: "free" as const, hud: o.view?.hud === true, exposure: o.pose.exposure.mode };
   const ws = { ...o.ctx.workspace, selection: o.pose.about, view, aim: null, camera: null, select: () => {}, turned: () => {} };
@@ -143,7 +148,7 @@ export async function photographView(o: ViewPhotoOptions): Promise<ViewPhoto> {
       names = [...host.querySelectorAll<HTMLElement>("[aria-roledescription='3D chart'] .pin")].map((b) => {
         const label = b.querySelector<HTMLElement>(".name");
         const cs = label ? getComputedStyle(label) : getComputedStyle(b);
-        return { name: b.getAttribute("aria-label")?.split(",")[0] ?? "", x: Number(b.dataset.x), y: Number(b.dataset.y), ink: cs.color, ground: cs.backgroundColor };
+        return { name: b.getAttribute("aria-label")?.split(",")[0] ?? "", x: Number(b.dataset.x) * ratio, y: Number(b.dataset.y) * ratio, ink: cs.color, ground: cs.backgroundColor };
       }).filter((n) => n.name && Number.isFinite(n.x) && Number.isFinite(n.y) && n.x >= 0 && n.y >= 0 && n.x <= o.width && n.y <= o.height);
   } finally {
     host.removeEventListener("sse-frame", onFrame);

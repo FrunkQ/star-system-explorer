@@ -1026,7 +1026,7 @@
       <!-- True: black space with the sky's stars behind the world, turning with it (Alex, 2 Dec), across the whole
            picture (UF3), centred on the globe: it runs on under the card, whose room is to the right. -->
       <div class="space-at" style:left="-{cardRoom}px" style:width="{picW + cardRoom}px">
-        <SpaceBehind {ctx} system={scene.system} lon={gs?.lon ?? lon} lat={gs?.lat ?? lat} {size} width={picW + cardRoom} height={picH} ready={(gs?.frames ?? 0) > 0} light={shownView.skyLight} exposure={exposureNow} stars={shownView.sky} axes={subject.orbit?.axes ?? null} />
+        <SpaceBehind {ctx} system={scene.system} lon={gs?.lon ?? lon} lat={gs?.lat ?? lat} {size} width={picW + cardRoom} height={picH} ready={(gs?.frames ?? 0) > 0} light={shownView.skyLight} exposure={exposureNow} stars={shownView.sky} behind={shownView.behind} axes={subject.orbit?.axes ?? null} />
       </div>
     {/if}
     <div class="centre" style:right="{cardRoom}px">

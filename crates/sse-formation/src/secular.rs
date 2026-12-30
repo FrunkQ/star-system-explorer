@@ -44,16 +44,20 @@ use std::sync::{Arc, Mutex};
 
 /// Laplace coefficient b_s^(j)(alpha) = (1/pi) integral over 0..2pi of
 /// cos(j psi) / (1 - 2 alpha cos psi + alpha^2)^s, by the trapezoid rule on
-/// 1024 points (exponentially convergent for a periodic integrand).
+/// 1024 points (exponentially convergent for a periodic integrand). Two j at
+/// once share each point's power.
 // code block: sse.secular.laplace_coefficient
-pub fn laplace(s: f64, j: f64, alpha: f64) -> f64 {
+pub fn laplace(s: f64, js: [f64; 2], alpha: f64) -> [f64; 2] {
     let n = 1024;
-    let mut sum = 0.0;
+    let mut sums = [0.0; 2];
     for k in 0..n {
         let psi = 2.0 * m::PI * k as f64 / n as f64;
-        sum += m::cos(j * psi) / m::pow(1.0 - 2.0 * alpha * m::cos(psi) + alpha * alpha, s);
+        let d = m::pow(1.0 - 2.0 * alpha * m::cos(psi) + alpha * alpha, s);
+        for (sum, j) in sums.iter_mut().zip(js) {
+            *sum += m::cos(j * psi) / d;
+        }
     }
-    2.0 * sum / n as f64
+    sums.map(|sum| 2.0 * sum / n as f64)
 }
 
 /// Passes that settle each world's own rate at its own amplitude: across the
@@ -272,8 +276,10 @@ pub struct Planet {
     pub node: f64,
 }
 
-/// Symmetric eigen-decomposition by cyclic Jacobi rotations, a fixed 60
-/// sweeps (far more than an 8 by 8 needs). Returns (values, vectors by column).
+/// Symmetric eigen-decomposition by cyclic Jacobi rotations, 60 sweeps (far
+/// more than an 8 by 8 needs) or until one changes no bit: a sweep reads only
+/// what the last one left, so every later sweep would change none either.
+/// Returns (values, vectors by column).
 // plumbing: solving a matrix
 pub fn jacobi(mut a: Vec<Vec<f64>>) -> (Vec<f64>, Vec<Vec<f64>>) {
     let n = a.len();
@@ -281,6 +287,8 @@ pub fn jacobi(mut a: Vec<Vec<f64>>) -> (Vec<f64>, Vec<Vec<f64>>) {
     for (i, row) in v.iter_mut().enumerate() {
         row[i] = 1.0;
     }
+    let bits = |x: &[Vec<f64>]| -> Vec<u64> { x.iter().flatten().map(|y| y.to_bits()).collect() };
+    let mut was = (bits(&a), bits(&v));
     for _ in 0..60 {
         for p in 0..n {
             for q in (p + 1)..n {
@@ -309,6 +317,11 @@ pub fn jacobi(mut a: Vec<Vec<f64>>) -> (Vec<f64>, Vec<Vec<f64>>) {
                 }
             }
         }
+        let now = (bits(&a), bits(&v));
+        if now == was {
+            break;
+        }
+        was = now;
     }
     ((0..n).map(|i| a[i][i]).collect(), v)
 }
@@ -348,6 +361,9 @@ impl Secular {
         // on the mutual tilt, so the invariable plane stays a mode of zero
         // frequency (the total angular momentum is kept).
         let mut selfs: Vec<Vec<Option<RingSelf>>> = vec![vec![None; n]; n];
+        // A pair's Laplace coefficients read only the ratio of its orbits, which
+        // is the same from either side unless an edited block says otherwise.
+        let mut asked = vec![vec![(f64::NAN, [0.0; 2]); n]; n];
         for j in 0..n {
             for k in 0..n {
                 if j == k {
@@ -356,8 +372,11 @@ impl Secular {
                 let [al, f, ring] = laws
                     .pull
                     .get(&[star_mass, ps[j].mass, ps[j].a, ps[k].mass, ps[k].a]);
-                let b1 = laplace(1.5, 1.0, al);
-                let b2 = laplace(1.5, 2.0, al);
+                asked[j][k] = match asked[k][j] {
+                    (was, both) if was.to_bits() == al.to_bits() => (al, both),
+                    _ => (al, laplace(1.5, [1.0, 2.0], al)),
+                };
+                let [b1, b2] = asked[j][k].1;
                 a[j][j] += f * b1;
                 a[j][k] = -f * b2;
                 b[j][j] -= f * b1;

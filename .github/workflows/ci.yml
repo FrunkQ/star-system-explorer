@@ -279,6 +279,7 @@ jobs:
       - run: node tests/ui/time.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/desk-memory.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/stepper.e2e.mjs chromium firefox --screens ui-screens
+      - run: node tests/ui/fill-picture.e2e.mjs --screens ui-screens/fill-picture
       - run: node tests/ui/rollcall.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/pack-needs.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/tactile.e2e.mjs chromium firefox --screens ui-screens
@@ -330,6 +331,7 @@ jobs:
       - run: node tests/ui/phone-edit.e2e.mjs --screens ui-screens/phone-edit
       # The acknowledgements page (ACK1): every source with its check's state, from a "why?" to its papers and back.
       - run: node tests/ui/acknowledgements.e2e.mjs --screens ui-screens/acknowledgements
+      - run: node tests/ui/use-it.e2e.mjs --screens ui-screens/use-it
       - uses: actions/upload-artifact@v4
         with: { name: ui-two-screens, path: ui-screens }
 
