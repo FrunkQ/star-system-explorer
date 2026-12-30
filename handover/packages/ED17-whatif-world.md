@@ -15,7 +15,7 @@ A what-if that changed a world's seas showed on the chart's card, but the World 
 
 ## Not done
 
-Dams (`read_dams`) and the ground works of bases read the campaign only: a what-if takes value edits, never works.
+Megastructures (`built_forms`, `warm_to`, `star_engines`), dams (`read_dams`) and the ground works of bases read the campaign only: a what-if takes value edits, never things built.
 
 ## Checks
 
