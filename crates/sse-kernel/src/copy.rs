@@ -301,6 +301,29 @@ impl Hidden {
     }
 }
 
+/// What an audience can say where a ship is by.
+struct Knows {
+    shown: Vec<String>,
+    placed: Vec<String>,
+    /// The worlds known of without their orbits, by address and name.
+    unplaced: BTreeSet<String>,
+}
+
+impl Knows {
+    /// Whether a flight log's course names a world their machine can't place.
+    fn unplaced(&self, piece: &serde_json::Value) -> bool {
+        fn any(v: &serde_json::Value, of: &BTreeSet<String>) -> bool {
+            match v {
+                serde_json::Value::String(s) => of.contains(s),
+                serde_json::Value::Array(a) => a.iter().any(|x| any(x, of)),
+                serde_json::Value::Object(m) => m.values().any(|x| any(x, of)),
+                _ => false,
+            }
+        }
+        piece["state"]["kind"] == "course" && any(&piece["state"], &self.unplaced)
+    }
+}
+
 fn plain(pack: &str) -> Publisher {
     Publisher::new(pack, "", "")
 }
@@ -973,10 +996,30 @@ impl Kernel {
             .filter(|c| told.contains_key(c))
             .collect();
         let shown: Vec<String> = told.keys().map(|a| a.to_string()).collect();
+        // Worlds they know of with no orbit told have no place on their machine: a course to one goes as its numbers.
+        let is_world = |a: &Address| a.last().kind() == "body";
+        let (placed, afar): (Vec<_>, Vec<_>) = told
+            .iter()
+            .partition(|(a, _)| !is_world(a) || moving.contains(*a) || pictured.contains(*a));
+        let placed: Vec<String> = placed.iter().map(|(a, _)| a.to_string()).collect();
+        let mut unplaced = BTreeSet::new();
+        for (a, s) in afar {
+            unplaced.insert(a.to_string());
+            let names = s.facts.iter().filter(|f| f.field.starts_with("name"));
+            unplaced.extend(names.filter_map(|f| match &f.value {
+                Some(Value::Text(t)) => Some(t.to_string()),
+                _ => None,
+            }));
+        }
+        let knows = Knows {
+            shown,
+            placed,
+            unplaced,
+        };
         for c in logged {
             let entries = sse_record::flights::entries(self.universe()?.record.events(), &c, ever);
             for e in entries {
-                for d in self.told_entry(&c, &e, &hidden, &shown) {
+                for d in self.told_entry(&c, &e, &hidden, &knows) {
                     written(&mut records, late, vec![(e.written_s, d)], |ch, d, at| {
                         sse_record::flights::write(ch, d, at, &plain(GM)).map(|_| ())
                     })?;
@@ -1050,7 +1093,7 @@ impl Kernel {
         c: &Address,
         e: &sse_record::flights::FlightEntry,
         hidden: &Hidden,
-        shown: &[String],
+        knows: &Knows,
     ) -> Vec<sse_record::flights::FlightDraft> {
         use sse_record::flights::{Entry, FlightDraft};
         let Ok(mut body) = serde_json::from_str::<serde_json::Value>(&e.body) else {
@@ -1060,10 +1103,13 @@ impl Kernel {
         if let Some(m) = body.as_object_mut() {
             m.retain(|k, _| !["why", "writer", "src", "about"].contains(&k.as_str()));
         }
-        let told = match (hidden.json(&body), e.entry) {
+        let told = match (
+            hidden.json(&body) || (e.entry == Entry::Piece && knows.unplaced(&body)),
+            e.entry,
+        ) {
             (false, _) => vec![body],
             (true, Entry::Piece) => self
-                .retold(c, e, shown)
+                .retold(c, e, knows)
                 .into_iter()
                 .filter(|p| !hidden.json(p))
                 .collect(),
@@ -1088,7 +1134,7 @@ impl Kernel {
         &mut self,
         c: &Address,
         e: &sse_record::flights::FlightEntry,
-        shown: &[String],
+        knows: &Knows,
     ) -> Vec<serde_json::Value> {
         let named = |s: &str| {
             let i = s.find("/sys:")?;
@@ -1109,7 +1155,7 @@ impl Kernel {
         let Some(u) = self.universe.as_ref() else {
             return vec![];
         };
-        flights::told_pieces(u, &nav, shown, c, &e.body)
+        flights::told_pieces(u, &nav, (&knows.shown, &knows.placed), c, &e.body)
             .iter()
             .map(|p| serde_json::to_value(p).expect("plain"))
             .collect()

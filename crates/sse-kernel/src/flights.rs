@@ -1614,6 +1614,7 @@ fn dock_of(p: &Piece, at_s: i64, eph: &dyn Ephemeris) -> Option<sse_nav::docks::
 /// they have not been shown is never named, and nothing says that it was
 /// left out: a known ship at a secret station is told as a ship on that
 /// orbit, and one at a secret world by the nearest thing they do know.
+#[derive(Clone, Copy)]
 struct Told<'a> {
     addresses: &'a [String],
     nav: &'a sse_nav::NavSystem,
@@ -1771,7 +1772,7 @@ impl Told<'_> {
 pub(crate) fn told_pieces(
     u: &crate::Universe,
     nav: &sse_nav::NavSystem,
-    shown: &[String],
+    (shown, placed): (&[String], &[String]),
     c: &Address,
     body: &str,
 ) -> Vec<Piece> {
@@ -1784,25 +1785,30 @@ pub(crate) fn told_pieces(
         nav,
         eph: &eph,
     };
+    // Of what they know, what their own machine can place.
+    let there = Told {
+        addresses: placed,
+        ..told
+    };
     let ever = UniverseTime::seconds(i64::MAX);
     let (log, _) = assemble(&u.record, c, ever);
-    // A course planned to somewhere they do not know of is told as the numbers it is flown by.
-    if matches!(p.state, State::Course { .. }) && told.piece_names_hidden(&p) {
-        let flown = log.solved(&eph, parking_radii(), None).0.pieces;
+    // A course planned to somewhere they do not know of, or know of without its orbit, is told as the numbers it is flown by.
+    if matches!(p.state, State::Course { .. }) && there.piece_names_hidden(&p) {
+        let log = log.solved(&eph, parking_radii(), None).0;
         let its = |q: &&Piece| q.from_s >= p.from_s && p.to_s.is_none_or(|e| q.from_s < e);
-        let parts: Vec<Piece> = flown.iter().filter(its).cloned().collect();
+        let parts: Vec<Piece> = log.pieces.iter().filter(its).cloned().collect();
         return parts
             .iter()
-            .flat_map(|q| told_piece(u, &told, &log, c, q))
+            .flat_map(|q| told_piece(u, (&told, &there), &log, c, q))
             .collect();
     }
-    told_piece(u, &told, &log, c, &p)
+    told_piece(u, (&told, &there), &log, c, &p)
 }
 
 /// One piece of a log, with a course as the numbers it is flown by (`told_pieces`).
 fn told_piece(
     u: &crate::Universe,
-    told: &Told,
+    (told, there): (&Told, &Told),
     log: &FlightLog,
     c: &Address,
     p: &Piece,
@@ -1831,18 +1837,30 @@ fn told_piece(
             State::Docked { .. } | State::Mounted { .. } => root_piece(&u.record, &u.root, c, t)?.2,
             _ => p.clone(),
         };
-        if !told.piece_names_hidden(&q) {
+        let course = matches!(q.state, State::Course { .. });
+        if !(if course { there } else { told }).piece_names_hidden(&q) {
             return Some(q.state);
         }
-        // Where it is bound is left out; how it flies stands on its own.
+        // Where it is bound is left out, unless they know of it; how it flies stands on its own.
+        let mut bound = None;
         if let State::Course { course } = &q.state {
             let mut course = course.clone();
             if let Course::Coast { to, .. }
             | Course::TwoBurns { to, .. }
             | Course::Spiral { to, .. } = &mut course
             {
-                *to = None;
+                bound = to.take().filter(|w| !told.hidden(w));
             }
+            let named = {
+                let mut named = course.clone();
+                if let Course::Coast { to, .. }
+                | Course::TwoBurns { to, .. }
+                | Course::Spiral { to, .. } = &mut named
+                {
+                    to.clone_from(&bound);
+                }
+                State::Course { course: named }
+            };
             let state = State::Course { course };
             let bare = Piece { state, ..q.clone() };
             let numbers = !matches!(
@@ -1851,8 +1869,8 @@ fn told_piece(
                     course: Course::Lambert { .. } | Course::Planned { .. }
                 }
             );
-            if numbers && !told.piece_names_hidden(&bare) {
-                return Some(bare.state);
+            if numbers && !there.piece_names_hidden(&bare) {
+                return Some(named);
             }
         }
         let with = match &q.state {
@@ -1876,10 +1894,22 @@ fn told_piece(
                 (sub(r, there), sub(v, going), mu)
             }
         };
-        Some(State::Orbit {
-            around,
-            elements: elements_from_state(r, v, mu, t)?,
-        })
+        let elements = elements_from_state(r, v, mu, t)?;
+        // The last of the way to a world with no orbit here: round the star, to where it gets there.
+        if let (Some(to), "star", Some(end)) = (bound, around.as_str(), p.to_s) {
+            let there = where_followed(&u.record, &u.root, log, end - 1, eph).r_m;
+            let gap = there.map(|r| sub(r, elements.state(mu, (end - 1 - t) as f64).0));
+            return Some(State::Course {
+                course: Course::Coast {
+                    around,
+                    elements,
+                    to: Some(to),
+                    from_off_m: [0.0; 3],
+                    to_off_m: gap.unwrap_or_default(),
+                },
+            });
+        }
+        Some(State::Orbit { around, elements })
     };
     starts
         .iter()
