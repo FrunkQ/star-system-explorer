@@ -77,6 +77,37 @@ export function directionFace(d: readonly number[]): { face: number; u: number; 
   return { face, u: Math.atan((d[0]! * r[0] + d[1]! * r[1] + d[2]! * r[2]) / k) / Q, v: Math.atan((d[0]! * t[0] + d[1]! * t[1] + d[2]! * t[2]) / k) / Q };
 }
 
+/**
+ * How much each face says at a direction, own face first: all of it, but for the half texel along its rim. Each face's
+ * samples stop half a texel short of its edge, so there the reading goes over from one face's last to the next's
+ * first. Held at the last until the edge instead, the whole step between them fell on the edge itself, and the ground's
+ * slope there came out many times too steep: a hair-thin dark or bright line along every edge of the cube (30 Dec 2026).
+ * `n` gives a face's texels across, 0 where it has no picture. Null: the direction's own face has none.
+ */
+export function facesAt(d: readonly number[], n: (face: number) => number): { face: number; u: number; v: number; w: number }[] | null {
+  const own = directionFace(d);
+  const n0 = n(own.face);
+  if (!n0) return null;
+  const inside = 1 - Math.max(Math.abs(own.u), Math.abs(own.v));
+  const out = [{ ...own, w: Math.min(1, 0.5 + (inside * n0) / 2) }];
+  let sum = out[0]!.w;
+  for (let axis = 0; axis < 3; axis++) {
+    if (axis === own.face >> 1 || Math.abs(d[axis]!) < 0.4) continue;
+    const face = axis * 2 + (d[axis]! >= 0 ? 0 : 1);
+    const m = n(face);
+    // Where the direction stands on that face's grid, carried on past its edge.
+    const [, r, t] = FACES[face]!;
+    const k = Math.abs(d[axis]!);
+    const u = Math.atan((d[0]! * r[0] + d[1]! * r[1] + d[2]! * r[2]) / k) / Q;
+    const v = Math.atan((d[0]! * t[0] + d[1]! * t[1] + d[2]! * t[2]) / k) / Q;
+    const w = 0.5 - ((Math.max(Math.abs(u), Math.abs(v)) - 1) * m) / 2;
+    if (m && w > 0) (out.push({ face, u, v, w }), (sum += w));
+  }
+  if (out.length > 1) for (const f of out) f.w /= sum;
+  else out[0]!.w = 1;
+  return out;
+}
+
 export interface TileKey {
   face: number;
   level: number;
@@ -298,7 +329,7 @@ export function* withFinerSteps<T extends { faces?: Composite }>(tex: T, fine: r
   return { ...tex, faces: yield* composeFacesSteps([...tex.faces.tiles, ...more], tex.faces.stains, { faces: tex.faces.faces, added: new Set(more) }) };
 }
 
-/** Bilinear inside a face picture at cube coordinates (u, v), clamped to the face (no bleeding across an edge). */
+/** Bilinear inside a face picture at cube coordinates (u, v), held at its last samples past them (`facesAt` carries on to the next face). */
 function bilinear(f: FacePicture, u: number, v: number, read: (o: number) => number): number {
   const n = f.n;
   const x = Math.min(n - 1, Math.max(0, ((u + 1) / 2) * n - 0.5));
@@ -316,12 +347,12 @@ function bilinear(f: FacePicture, u: number, v: number, read: (o: number) => num
 
 /** The composed surface at a direction: sRGB colour 0..255 and height in metres, or null where no tile was read. */
 export function sampleFaces(c: Composite, d: readonly number[]): { rgb: V3; height_m: number } | null {
-  const { face, u, v } = directionFace(d);
-  const f = c.faces[face];
-  if (!f) return null;
+  const at = facesAt(d, (face) => c.faces[face]?.n ?? 0);
+  if (!at) return null;
+  const all = (read: (f: FacePicture, o: number) => number) => at.reduce((sum, p) => sum + p.w * bilinear(c.faces[p.face]!, p.u, p.v, (o) => read(c.faces[p.face]!, o)), 0);
   return {
-    rgb: [bilinear(f, u, v, (o) => f.rgba[o * 4]!), bilinear(f, u, v, (o) => f.rgba[o * 4 + 1]!), bilinear(f, u, v, (o) => f.rgba[o * 4 + 2]!)],
-    height_m: bilinear(f, u, v, (o) => f.height_m[o]!),
+    rgb: [all((f, o) => f.rgba[o * 4]!), all((f, o) => f.rgba[o * 4 + 1]!), all((f, o) => f.rgba[o * 4 + 2]!)],
+    height_m: all((f, o) => f.height_m[o]!),
   };
 }
 
@@ -533,9 +564,7 @@ function levelReader(tiles: readonly SurfaceTile[], level: number) {
     return ((iy % S) * S + (ix % S)) * 5;
   };
   let cur: Float32Array = new Float32Array(0);
-  return (d: readonly number[]) => {
-    if (!S) return null;
-    const f = directionFace(d);
+  const readFace = (f: { face: number; u: number; v: number }) => {
     const gx = ((f.u + 1) / 2) * n * S - 0.5;
     const gy = ((f.v + 1) / 2) * n * S - 0.5;
     const x0 = Math.floor(gx);
@@ -553,6 +582,23 @@ function levelReader(tiles: readonly SurfaceTile[], level: number) {
     if (o00 < 0 || o10 < 0 || o01 < 0 || o11 < 0) return null;
     const mix = (k: number) => (a00[o00 + k]! * (1 - fx) + a10[o10 + k]! * fx) * (1 - fy) + (a01[o01 + k]! * (1 - fx) + a11[o11 + k]! * fx) * fy;
     return { rgb: [mix(0), mix(1), mix(2)] as V3, h: mix(3), wet: a00[o00 + 4]! + a10[o10 + 4]! + a01[o01 + 4]! + a11[o11 + 4]! === 4 };
+  };
+  return (d: readonly number[]) => {
+    if (!S) return null;
+    const at = facesAt(d, () => N);
+    const own = at && readFace(at[0]!);
+    if (!own || at.length === 1) return own;
+    // Over the edge. Where the next face was not read there, this one ends half a sample short, as it does beside a
+    // tile not read: held level to the edge instead, its last strip lay flat and showed as a line.
+    const o = { rgb: [0, 0, 0] as V3, h: 0, wet: true };
+    for (const f of at) {
+      const r = f === at[0] ? own : readFace(f);
+      if (!r) return null;
+      for (let k = 0; k < 3; k++) o.rgb[k]! += r.rgb[k]! * f.w;
+      o.h += r.h * f.w;
+      o.wet &&= r.wet;
+    }
+    return o;
   };
 }
 

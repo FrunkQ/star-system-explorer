@@ -12,7 +12,7 @@ import { cubeTexture, floor, normalize, sRGBTransferEOTF, uniform } from "three/
 import { DirectionalLight, PerspectiveCamera, SphereGeometry, Vector3 } from "three";
 import type { SurfaceTile } from "../../../packages/ui-contract/src/index.ts";
 
-type Out = { backend?: string; rungs?: number; results?: Record<string, { maxErr: number; maxVal: number }>; bake?: { colourErr: number; normalErr: number; tiltMax: number; lit: number; dark: number }; part?: { partErr: number; moved: number; kept: boolean; drawn: unknown }; kept?: { remade: number; both: boolean; after: boolean }; patch?: { colourErr: number; weightErr: number; normalErr: number; tiltMax: number; texels: number }; error?: string };
+type Out = { backend?: string; rungs?: number; results?: Record<string, { maxErr: number; maxVal: number }>; bake?: { colourErr: number; normalErr: number; tiltMax: number; lit: number; dark: number }; part?: { partErr: number; moved: number; kept: boolean; drawn: unknown }; kept?: { remade: number; both: boolean; after: boolean }; patch?: { colourErr: number; weightErr: number; normalErr: number; tiltMax: number; texels: number; rim: { colourErr: number; between: number } }; error?: string };
 
 /** Made-up deep tiles (level 6, 64 samples) round a point: rolling hills a few hundred metres high. */
 function deepTiles(toward: [number, number, number]): SurfaceTile[] {
@@ -292,7 +292,22 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
         pTilt = Math.max(pTilt, Math.acos(Math.min(1, cpu.normal[0] * d[0] + cpu.normal[1] * d[1] + cpu.normal[2] * d[2])));
         texels++;
       }
-      out.patch = { colourErr: pColour, weightErr: pWeight, normalErr: pNormal, tiltMax: pTilt, texels };
+      // Where the ground read ends, between a texel read and one not: the colour stays the ground's own (a black line
+      // ran round it, 30 Dec 2026). One even grey over the left part, nothing over the rest.
+      const half = { ...p, rgba: new Uint8Array(p.n * p.n * 4) };
+      for (let y = 0; y < p.n; y++) for (let x = 0; x < p.n * 0.55; x++) half.rgba.set([200, 200, 200, 255], (y * p.n + x) * 4);
+      const across = stackNodes(normalize(uC.add(uE.mul(uv().x.mul(8).sub(4).add(p.n * 0.05).mul(stepP))).add(uN.mul(uv().y.sub(0.5).mul(p.half)))), { screenFade: false });
+      across.set({ levels: [null, null, half, null, null, null], signature: "rim" });
+      const rc = await readG(vec4(across.colour, 1));
+      const rw = await readG(vec4(across.weight, 0, 0, 1));
+      const rim = { colourErr: 0, between: 0 };
+      for (let o = 0; o < G * G * 4; o += 4) {
+        if (rw[o]! < 0.02) continue;
+        rim.colourErr = Math.max(rim.colourErr, Math.abs(rc[o]! - 200 / 255));
+        if (rw[o]! < 0.98) rim.between++;
+      }
+      across.dispose();
+      out.patch = { rim, colourErr: pColour, weightErr: pWeight, normalErr: pNormal, tiltMax: pTilt, texels };
       nodes.dispose();
     }
   } catch (e) {
