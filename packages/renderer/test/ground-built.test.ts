@@ -65,8 +65,8 @@ test("one rule keeps the woods off a base, a pad and a craft, sized by what stan
   const [base, deck] = [model("ground-base"), model("landing-pad")];
   const high = base.bounds[1][0] - Math.max(0, base.bounds[0][0]);
   assert.ok(Math.abs(far(base) - footprint(thing(base)) - 3 * high) < 1e-6, "three of its own heights past its ground");
-  // A flat deck has no height of its own: the craft it is wide enough for has.
-  assert.ok(far(deck) >= footprint(thing(deck)) + 6 * deck.deck!.radius_m - 1e-6, `${far(deck)} m`);
+  // A deck with nothing on it has room for a craft and no more: a jungle stands close round its pad.
+  assert.ok(far(deck) >= footprint(thing(deck)) + deck.deck!.radius_m - 1e-6 && far(deck) < 30, `${far(deck)} m`);
   assert.equal(far(base, { wrecked: true }), 0, "nobody clears the ground for a wreck");
   // The same shape at twice the size clears twice as far, whatever it is.
   for (const kept of [true, false]) assert.equal(clearedTo(8, 30, kept), 2 * clearedTo(4, 15, kept));

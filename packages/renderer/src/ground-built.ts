@@ -448,7 +448,7 @@ export function footprint(t: BuiltThing): number {
 /**
  * How far from its middle no tree or bush is let stand, metres: one rule for a base, a pad, a craft and the place one
  * comes down, on every world with plants. It is the ground the thing covers and some of its own heights past that: three
- * where people keep the ground (room to see it whole, for fire and for a flame), one where a craft only stands (a
+ * where people keep the ground (room to see it whole, for fire and for a flame), one where a craft only stands or lands (a
  * tree beside it can't lie across it). Fudge register, LP2-cleared.
  */
 export function clearedTo(reach_m: number, height_m: number, kept = true): number {
@@ -459,11 +459,12 @@ export function clearedTo(reach_m: number, height_m: number, kept = true): numbe
 export function clearing(t: BuiltThing): { x: number; y: number; r: number }[] {
   if (t.wrecked) return [];
   const [lo, hi] = t.model.bounds;
-  const lying = (t.model.winged || t.model.wheels) && !t.model.slab;
-  const craft = !!(lying || t.model.feet);
-  // A flat deck is sized by the craft it is wide enough for.
-  const high = Math.max(lying ? hi[2] - lo[2] : hi[0] - Math.max(0, lo[0]), 2 * (t.model.deck?.radius_m ?? 0));
-  return [{ x: t.at_m[0], y: t.at_m[1], r: clearedTo(footprint(t), high, !craft) }];
+  const { winged, wheels, slab, legs, skirts, floors, table, deck } = t.model;
+  const high = (winged || wheels) && !slab ? hi[2] - lo[2] : hi[0] - Math.max(0, lo[0]);
+  // Founded for good, or only stood there. A deck is a place to land and keeps no more than a craft in the wild does, one
+  // about as tall as the deck reaches out: a jungle stands close round its pad.
+  const kept = !deck && !!(slab || legs || skirts?.length || floors || table);
+  return [{ x: t.at_m[0], y: t.at_m[1], r: clearedTo(footprint(t), Math.max(high, deck?.radius_m ?? 0), kept) }];
 }
 
 /** Which way a wreck with nothing under it lies, radians clockwise from north: as it was laid, else its own way. */

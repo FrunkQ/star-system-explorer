@@ -34,7 +34,8 @@
 - The film script stands the pad at Launch Complex 39A, 28.6084 N 80.6043 W, at 17:00 UTC on a dry day it looks for.
 - The Cape has had a forest since RN1 (29 Dec 2026), and it grew up to the mount and hid the rocket. One rule now keeps woods
   off everything built and every landing place (`clearedTo`, `clearing` in `ground-built.ts`; fudge LP2-cleared), on any
-  world with plants: a thing's own ground and three of its heights, one height for a craft in the wild. It replaces a
+  world with plants: a thing's own ground and three of its heights, one height for a craft in the wild or a landing deck (Alex wants the
+  jungle close round its pad, 25 Dec 2026). It replaces a
   fixed 9 m round a landing. Grass and stones may still lie there. The camera 3.5 km off stands on a mast over the tops.
 
 ## Not done
