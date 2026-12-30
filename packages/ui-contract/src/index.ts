@@ -128,6 +128,9 @@ export { GUIDE_PHONE_W, GUIDE_SCHEMA, WALKED_PREF, checkGuide, guideShown, guide
 export type { GuideDoc, GuideDone, GuideGesture, GuideSeen, GuideStep, GuideTarget } from "./guide.ts";
 export { POSTCARDS_OPENS, checkIntroduction, packIntros } from "./pack-intro.ts";
 export type { PackIntro, PackIntroduction } from "./pack-intro.ts";
+// A pack's pages (track PP): lists of blocks from a fixed set the app owns; the page `intro` is the introduction.
+export { BLOCK_KEYS, FIGURE_MARKS, INTRO_PAGE, PAGE_LIMITS, PAGE_SCHEMA, blockFaults, checkPages, httpsHost, countWords, introAsPage, packFoot, pageHolds, packPages, pagePlain } from "./pack-pages.ts";
+export type { PageFigureMark, PackFoot, PackHolds, PackPage, PageBlock, PageFault, PageFigure, PageOpens, PageStep, PageWords } from "./pack-pages.ts";
 export { KEEP_ALL, POSE_FOV_MAX, POSE_FOV_MIN, POSE_FRAMES, checkPose, fovToFit, globeOfPose, lookDir, poseFrom, poseOfGlobe } from "./pose.ts";
 export type { Pose, PoseExposure, PoseFrame, PoseLook, Vec3 } from "./pose.ts";
 export * from "./free-camera.ts";
@@ -226,7 +229,7 @@ export { SIGNIFICANCE_PARTS, valueWords, fieldWords, evidenceWords, storyBrief }
 export type { SifterDoc, StoryEvidence, StoryHit, SiftAsk, SiftResult } from "./story.ts";
 export * from "./orbits.ts";
 export * from "./sky-clock.ts";
-export { climateBelts, currentTone, isExtrapolation, regimeWords } from "./climate.ts";
+export { climateBelts, currentKinds, currentTone, isExtrapolation, regimeWords } from "./climate.ts";
 export { HEAT_BOOK_FIELDS, HEAT_COLUMNS, HEAT_NODES, SUN_COLUMNS, ladderLengths, lifeLadder, lifePace, lifeWhy, SUN_NODES, booksClose, heatBooks, heatCaveats, heatColumn, heatMarksBy, heatRank, heatStepAt, heatWatts, heatWhen, heatWhy, sharePercent, sunBooks, sunColumn, sunRank, sunWhy, surfaceArea } from "./heat-flow.ts";
 export type { HeatBooks, HeatCaveat, HeatEnvelope, HeatEvent, HeatHistory, HeatStep, LifeRung, SunBooks, Sunlight } from "./heat-flow.ts";
 export type { ClimateBelt, ClimateSummary, CurrentLine } from "./climate.ts";

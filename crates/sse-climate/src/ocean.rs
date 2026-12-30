@@ -18,7 +18,7 @@
 //!   the boundary current brings cold water down (the Labrador Current) and
 //!   the warm water rides up the far side (the Norwegian Current). Gyres
 //!   need coasts: a latitude circle with no land has no boundary to close
-//!   them on.
+//!   them on, and the sea runs right round it instead ([`round_current`]).
 //! - **Wind-driven overturning cells** under the easterlies (Held 2001;
 //!   Klinger and Marotzke 2000; Czaja and Marshall 2006). The Ekman
 //!   transport M = −τ_x / (ρ f) carries warm surface water poleward and
@@ -829,6 +829,65 @@ impl Gyres {
     }
 }
 
+/// The sea's surface water running right round a latitude no land breaks.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct RoundCurrent {
+    /// Speed of the surface water, m/s, eastward positive.
+    pub speed_m_s: f64,
+    /// Water carried eastward per metre from south to north, floor to
+    /// surface, m²/s.
+    pub transport_m2_s: f64,
+}
+
+/// OC3: the current round the world at a latitude whose circle is all sea,
+/// `depth_m` deep with a floor that strays `relief_m` from that. No coast stands there for a gyre to close on, so the
+/// wind's push leaves the water only at the floor, handed down by the
+/// eddies (Johnson and Bryden 1989; Marshall and others 2017) and taken up
+/// mostly by its ridges (Munk and Palmén 1951). It runs along
+/// its circle and so carries no heat from one latitude to the next: that is
+/// the eddies' work, at the same diffusivity as in [`Gyres::heat_w`].
+///
+/// The law is block `sse.ocean.round_current`; none where it refuses.
+pub fn round_current(
+    cs: &ClimateSettings,
+    kc: &crate::Climate,
+    lat_deg: f64,
+    depth_m: f64,
+    relief_m: f64,
+) -> Option<RoundCurrent> {
+    let (oc, g) = (cs.ocean.as_ref()?, kc.ocean.as_ref()?);
+    let c = &kc.conditions;
+    let n = kc.lat_deg.len();
+    if g.stress_n_m2.len() != n || kc.wind10_m_s.len() != n || kc.annual.t_sea_k.len() != n {
+        return None;
+    }
+    let (omega, phi) = (c.omega(), ebm::rad(lat_deg));
+    let beta = sse_physics::run("sse.ocean.beta", &[omega, phi, c.radius_m]).ok()?[0];
+    // The deep water is what sank at the freezing point.
+    let warmth = (kc.lerp(&kc.annual.t_sea_k, lat_deg) - g.freeze_k).max(0.0);
+    let out = sse_physics::run(
+        "sse.ocean.round_current",
+        &[
+            kc.lerp(&g.stress_n_m2, lat_deg),
+            kc.lerp(&kc.wind10_m_s, lat_deg),
+            ebm::liquid(cs, c)?.condensed_kg_m3,
+            omega,
+            phi,
+            beta,
+            c.gravity_m_s2,
+            warmth,
+            depth_m,
+            relief_m,
+            oc.eddy_diffusivity_m2_s,
+        ],
+    )
+    .ok()?;
+    Some(RoundCurrent {
+        speed_m_s: out[0],
+        transport_m2_s: out[1],
+    })
+}
+
 /// How much more a sea `depth_m` deep swings through the year than the
 /// climate's open sea, whose mixed layer is `mixed_m` deep: a shallow sea
 /// holds less heat, so the same air moves it further,
@@ -869,12 +928,39 @@ pub fn why(g: &Gyres, seasons: &[ebm::Season]) -> Option<String> {
     if north.0 <= 0.0 && south.0 <= 0.0 {
         return None;
     }
+    // Only what runs here is named.
+    let runs = |v: &[f64]| v.iter().any(|x| *x != 0.0);
+    let gyres = runs(&g.gyre_m3_s);
+    let mut by = vec![];
+    if gyres {
+        by.push(
+            "wind-driven gyres with warm and cold boundary currents (Sverdrup 1947; Stommel 1948)",
+        );
+    }
+    if runs(&g.overturn_m3_s) {
+        by.push("water the wind drives off an open ring of sea, which sinks in the far hemisphere (Toggweiler and Samuels 1995)");
+    }
+    if runs(&g.ekman_m3_s) {
+        by.push("overturning under the easterlies (Held 2001)");
+    }
+    if runs(&g.eddy_w_k) {
+        by.push("the sea's eddies (Marshall and Radko 2003)");
+    }
+    let by = match by.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => by.concat(),
+    };
+    let round = if gyres {
+        ""
+    } else {
+        " With no coast to turn against, its currents run right round the world with the wind (Marshall and others 2017)."
+    };
     Some(format!(
-        "The sea's currents carry heat poleward into the sea itself: at most {:.1} PW northward near {:.0}° and {:.1} PW southward near {:.0}°, by wind-driven gyres with warm and cold boundary currents (Sverdrup 1947; Stommel 1948) and overturning under the easterlies (Held 2001).",
+        "The sea's currents carry heat poleward into the sea itself: at most {:.1} PW northward near {:.0}° N and {:.1} PW southward near {:.0}° S, by {by}.{round}",
         north.0 / 1e15,
-        north.1,
+        north.1.abs(),
         south.0 / 1e15,
-        south.1
+        south.1.abs()
     ))
 }
 

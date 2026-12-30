@@ -26,6 +26,13 @@
   asked for three times and took 76 s to be shown in two runs of three, so `takeoff.e2e.mjs` went red online (60 s
   allowed; run 52541490735, 29 Dec 2026). Now the first answer counts, and it is asked for ahead of the page's other reads.
 
+- **Names in shader code.** A real card (WebGPU) refuses a buffer called `where`, `from` or any other word its language
+  keeps, and draws nothing; WebGL2 online takes it. The takeoff's cloud and a broken ship's debris were both missing on a
+  real card for this (29 Dec 2026). `shader-words.test.ts` reads every name; the texture room's `launch` scene draws them.
+- Two plates of the mount shared one top plane and flickered. `launch-pad.test.ts` now looks for that in every pad.
+- The camera on the hull rode on the side facing the ground and showed the Earth over the sky. It rides on the other side.
+- The film script stands the pad at Launch Complex 39A, 28.6084 N 80.6043 W, at 17:00 UTC on a dry day it looks for.
+
 ## Not done
 
 Sound (`handover/design/SSE4-engine-sound.md`), launching on the campaign's own clock, and the film in True on a real card.

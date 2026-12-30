@@ -1,7 +1,7 @@
 //! RB2: the climate's laws are blocks in force, so an edit to one reaches
 //! the climate that reads it.
 
-const RB2: [&str; 19] = [
+const RB2: [&str; 21] = [
     "sse.climate.easterly_share",
     "sse.climate.sea_ice_share",
     "sse.climate.surface_torque_weight",
@@ -16,6 +16,8 @@ const RB2: [&str; 19] = [
     "sse.ocean.gyre_transport_west",
     "sse.ocean.neutral_drag",
     "sse.ocean.overturning_transport_west",
+    "sse.ocean.round_current",
+    "sse.ocean.round_steering",
     "sse.ocean.sea_air_exchange_flow",
     "sse.ocean.sea_air_exchange_rate",
     "sse.ocean.shelf_swing_gain",

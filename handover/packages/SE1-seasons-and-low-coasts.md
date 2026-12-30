@@ -105,7 +105,7 @@ Alex chose "Yes, change the four checks" on the card, 30 Dec 2026 00:50 UTC (cms
 - `wear_tests::rivers_glaciers_and_dunes_read_the_one_climates_water_and_wind`: ice on more than 0.85 of polar land (was
   0.9; it is 0.897).
 
-Three more, put to Alex on a card, 30 Dec 01:40 UTC (cmsg_01GfHXPYo5jriztTyorb19BHX6seR8FneN2eH11RiQ63jP):
+Three more: Alex chose "Yes, move the three limits" on the card, 30 Dec 2026 01:34 UTC (cmsg_01GfHXPYo5jriztTyorb19BHX6seR8FneN2eH11RiQ63jP):
 
 - `the_real_earth_grows_where_it_should` and `a_world_set_to_jungle_is_read_as_one`: the middle of the Sahara below 0.2
   covered (was 0.12; it is 0.19, real under 0.05), Nagpur below 0.8 (was 0.7; it is 0.78, nearer its real rain).
