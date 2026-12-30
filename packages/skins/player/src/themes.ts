@@ -2,8 +2,8 @@
 // in a genre's spirit with a generic name; none copies a franchise's artwork,
 // fonts, colours or logos. A theme is tokens, frame parts and a filter chain:
 // it restyles every view without the view knowing, and never changes data.
-import { CHART_ROOM, DARK_BENCH, NIGHT_CHART, type ThemeDoc } from "../../chart-room/src/index.ts";
-import { STARTER_DELIVERIES } from "../../../ui-contract/src/index.ts";
+import { CHART_ROOM, DARK_BENCH, NIGHT_CHART, type Filter, type ThemeDoc } from "../../chart-room/src/index.ts";
+import { GREEN_TUBE, STARTER_DELIVERIES, type TubeKind } from "../../../ui-contract/src/index.ts";
 
 const MONO = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace";
 
@@ -63,6 +63,8 @@ export const PAPER: ThemeDoc = {
     "origin-human-made": "#CFCFCF",
     accent: "#111111",
     "accent-ink": "#111111",
+    alert: "#111111",
+    target: "#111111",
     "on-ink": "#FFFFFF",
     zone: "rgba(0, 0, 0, 0.06)",
     "zone-ink": "#333333",
@@ -131,6 +133,8 @@ export const DECK: ThemeDoc = {
     "origin-human-made": "#5A6672",
     accent: "#F0A23B",
     "accent-ink": "#F6B860",
+    alert: "#F6B860",
+    target: "#F0A23B",
     "on-ink": "#0D0F14",
     zone: "rgba(59, 180, 169, 0.16)",
     "zone-ink": "#7FD8CF",
@@ -171,41 +175,46 @@ export const DECK: ThemeDoc = {
   },
 };
 
-/** A green phosphor terminal: one colour, capitals, scanlines and glow. */
+/** An old screen's faults at a CRT level (ui-contract tube.ts): none at 0, the usual ones at 0.5. A vector screen has no
+ * raster, so no scan lines and no flicker of whole pictures; its beam glows more instead. */
+export function oldScreenFilters(kind: TubeKind, level: number): Filter[] {
+  const s = (usual: number) => Math.min(1, Math.round(usual * 2 * level * 1000) / 1000);
+  if (!(level > 0)) return [];
+  return kind === "tube"
+    ? [{ kind: "glow", strength: s(0.5) }, { kind: "scanlines", strength: s(0.35), spacing: 3 }, { kind: "vignette", strength: s(0.55) }, { kind: "flicker", strength: s(0.12) }, { kind: "glass" }]
+    : [{ kind: "glow", strength: s(0.85) }, { kind: "vignette", strength: s(0.35) }, { kind: "glass" }];
+}
+
+/** A green phosphor terminal: one colour, capitals, scanlines and glow, and red for the target and for trouble. */
 export const PHOSPHOR: ThemeDoc = {
   schema: "sse.theme/1",
   id: "phosphor",
   delivery: STARTER_DELIVERIES.hauler,
   name: "Phosphor",
-  description: "A green-screen terminal: one colour, scanlines and glow.",
+  description: "A green-screen terminal: scanlines, glow, and red for targets and warnings.",
   extends: "chart-room",
   mode: "dark",
+  // One colour for data: the second ink is kept for targets and trouble, so symbols never take it.
   supports: { colours: 1, patterns: true, shapes: true },
   vocab: "plain",
-  filters: [
-    { kind: "glow", strength: 0.5 },
-    { kind: "scanlines", strength: 0.35, spacing: 3 },
-    { kind: "vignette", strength: 0.55 },
-    { kind: "flicker", strength: 0.12 },
-    { kind: "glass" },
-  ],
+  filters: oldScreenFilters("tube", 0.5),
   tokens: {
     ground: "#050A06",
     // The workbench in one colour: the screen's own green.
-    "bench-ground": "#050A06", "bench-raised": "#07100A", "bench-raised-2": "#0C1A10", "bench-ink": "#5CFF8A", "bench-ink-muted": "#2FBF5C", "bench-ink-faint": "#1F8A42", "bench-line": "#134D25",
-    "bench-accent": "#5CFF8A", "bench-accent-ink": "#8DFFAE", "bench-on-accent": "#050A06", "bench-good": "#5CFF8A", "bench-warn": "#2FBF5C", "bench-bad": "#8DFFAE", "bench-violet": "#2FBF5C",
-    "bench-stage": "#050A06", "bench-stage-line": "#5CFF8A", "bench-stage-ink": "#8DFFAE",
+    "bench-ground": "#050A06", "bench-raised": "#07100A", "bench-raised-2": "#0C1A10", "bench-ink": GREEN_TUBE.ink, "bench-ink-muted": "#2FBF5C", "bench-ink-faint": "#1F8A42", "bench-line": "#134D25",
+    "bench-accent": GREEN_TUBE.ink, "bench-accent-ink": "#8DFFAE", "bench-on-accent": "#050A06", "bench-good": GREEN_TUBE.ink, "bench-warn": GREEN_TUBE.second, "bench-bad": GREEN_TUBE.second, "bench-violet": "#2FBF5C",
+    "bench-stage": "#050A06", "bench-stage-line": GREEN_TUBE.ink, "bench-stage-ink": "#8DFFAE",
     // One colour: every map slot is the ink, and the slot's pattern carries the answer (OV4).
-    "map-1": "#5CFF8A",
-    "map-2": "#5CFF8A",
-    "map-3": "#5CFF8A",
-    "map-4": "#5CFF8A",
-    "map-5": "#5CFF8A",
-    "map-6": "#5CFF8A",
-    "map-7": "#5CFF8A",
-    "map-8": "#5CFF8A",
+    "map-1": GREEN_TUBE.ink,
+    "map-2": GREEN_TUBE.ink,
+    "map-3": GREEN_TUBE.ink,
+    "map-4": GREEN_TUBE.ink,
+    "map-5": GREEN_TUBE.ink,
+    "map-6": GREEN_TUBE.ink,
+    "map-7": GREEN_TUBE.ink,
+    "map-8": GREEN_TUBE.ink,
     "ground-raised": "#07100A",
-    ink: "#5CFF8A",
+    ink: GREEN_TUBE.ink,
     "ink-muted": "#2FBF5C",
     "ink-faint": "#1F8A42",
     grid: "#0B1A10",
@@ -221,9 +230,12 @@ export const PHOSPHOR: ThemeDoc = {
     "origin-human-made": "#123A1C",
     accent: "#B4FFC8",
     "accent-ink": "#B4FFC8",
+    // The second ink: where the crew is going, and what is wrong.
+    alert: GREEN_TUBE.second,
+    target: GREEN_TUBE.second,
     "on-ink": "#050A06",
     zone: "rgba(92, 255, 138, 0.08)",
-    "zone-ink": "#5CFF8A",
+    "zone-ink": GREEN_TUBE.ink,
     hatch: "#2FBF5C",
     focus: "#B4FFC8",
     "font-display": MONO,
@@ -231,14 +243,14 @@ export const PHOSPHOR: ThemeDoc = {
     "font-mono": MONO,
     "card-shadow": "none",
     "panel-ground": "#07100A",
-    "panel-ink": "#5CFF8A",
+    "panel-ink": GREEN_TUBE.ink,
     "panel-muted": "#2FBF5C",
     "frame-line": "#2FBF5C",
     "frame-shadow": "0 0 14px rgba(92, 255, 138, 0.22)",
     "cap-ground": "#07100A",
-    "cap-ink": "#5CFF8A",
+    "cap-ink": GREEN_TUBE.ink,
     "cap-rule": "#2FBF5C",
-    "cap-end-colour": "#5CFF8A",
+    "cap-end-colour": GREEN_TUBE.ink,
     "title-font": MONO,
     "title-case": "uppercase",
     "title-size": "20px",
@@ -249,7 +261,7 @@ export const PHOSPHOR: ThemeDoc = {
     "unknown-style": "normal",
     "row-rule": "#134D26",
     "row-rule-style": "dashed",
-    "tag-ground": "#5CFF8A",
+    "tag-ground": GREEN_TUBE.ink,
     "tag-ink": "#050A06",
     "text-glow": "0 0 6px rgba(92, 255, 138, 0.55)",
     "chart-ground": "#050A06",
@@ -277,6 +289,8 @@ export const GLASS: ThemeDoc = {
     rule: "#E3E8EE",
     accent: "#0A6CFF",
     "accent-ink": "#0050C8",
+    alert: "#0050C8",
+    target: "#0A6CFF",
     "on-ink": "#FFFFFF",
     zone: "rgba(10, 108, 255, 0.08)",
     "zone-ink": "#0050C8",
@@ -336,6 +350,8 @@ export const GUIDE: ThemeDoc = {
     rule: "#EAD7A4",
     accent: "#D2462E",
     "accent-ink": "#A8321E",
+    alert: "#A8321E",
+    target: "#D2462E",
     "on-ink": "#FFF4D6",
     zone: "rgba(76, 160, 90, 0.18)",
     "zone-ink": "#245A4A",

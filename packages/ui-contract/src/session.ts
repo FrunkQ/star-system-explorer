@@ -657,7 +657,7 @@ export interface ViewSession {
    * the node store: the Grand Zoom's stars on the way in to a system. */
   skyAt?(ask: { position_pc: readonly [number, number, number]; limit_mag: number; part: number }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }>;
   /** Y3: the light of every star the sky draw leaves out, as a HEALPix map per band (kernel `sky_glow`); read only. */
-  skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }>;
+  skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean; strands_apart?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }>;
   weather(ask: WeatherAsk): Promise<{ ok: true; want: string; world: string; provenance: Json; data: Json } | { ok: false; code: string; message: string }>;
   readActivity(ask: { stars: Json[]; seed?: string; at_s?: number; window?: { from_s: number; to_s: number; min_energy_j?: number }; prominences?: { from_s: number; to_s: number } }, o?: { background?: boolean }): Promise<{ ok: true; stars: Json[] } | { ok: false; code: string; message: string }>;
   /** XO19: a star's light now and its light curve (kernel `read_light_curve`): whether a heat valve works in it, its
@@ -1321,8 +1321,8 @@ export class Session implements ViewSession {
   }
 
   /** A sky read: behind every click, edit and world picture when it only feeds the backdrop (`#backdrop`), else in its turn. */
-  #read(request: Json, behind: boolean): Promise<Raw> {
-    return behind ? this.#track(() => this.#backdrop(() => call(this.#client, request)), true) : this.#call(request);
+  #read(request: Json, behind: boolean, lane = false): Promise<Raw> {
+    return behind ? this.#track(() => this.#backdrop(() => call(this.#client, request, lane)), true) : this.#call(request, false, { lane });
   }
 
   flows(): readonly string[] {
@@ -2294,9 +2294,10 @@ export class Session implements ViewSession {
     return this.#node("sky_from_here", lit, on, take);
   }
 
-  async skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }> {
+  async skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean; strands_apart?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }> {
     const { behind, ...rest } = ask;
-    const r = await this.#read({ op: "sky_glow", ...rest } as Json, !!behind);
+    // The strands' tables come as raw numbers on the binary lane (OT2).
+    const r = await this.#read({ op: "sky_glow", ...rest } as Json, !!behind, !!ask.strands_apart);
     return r.type === "sky_glowed" ? { ok: true, glow: (r as unknown as { glow: Json }).glow } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 

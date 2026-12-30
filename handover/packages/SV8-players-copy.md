@@ -52,6 +52,7 @@ record stays with the GM (test: `a_new_kind_of_fact_or_record_is_kept_back`).
 - Copies are made one at a time behind the GM's work, changes within a tenth of a second share one, and screens with the
   same audience, lens and ground share one. Where copies are slow the wait grows to twice what one took, two seconds at
   most.
+- Every screen is told the campaign's old-screen look (`old_screens`, TB1): colours, a level and a kind, nothing else.
 - A screen is told only its own seat, only the layouts it may be asked to wear, and the party's ship as its audience may
   have it (`partyFor`: a place they do not know is told as the nearest one round it that they do).
 - Packs stacked on a campaign go without the parts that say what is coming (groups, scenarios, designs, postcards, pages),

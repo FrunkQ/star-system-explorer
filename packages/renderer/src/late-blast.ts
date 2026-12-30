@@ -24,6 +24,8 @@ const BURN_SHARE = 0.25;
 const SINK_SHARE = 0.21;
 /** The slow end begins at this share of the height it parted at. */
 const SINK_FROM = 0.03;
+/** It touches at this share of the slow end's mean speed: at one steady speed it was set down, not landed. */
+const TOUCHES = 0.35;
 /** The flame before, at the start and at the end of the hard burn, and while it sinks. */
 const [EASED, HARD, HARD_END, SINKS] = [0.7, 1.9, 1.3, 0.8];
 
@@ -49,8 +51,8 @@ export function lateBlast(tel: readonly DescentSample[], size_m: number): LateBl
   const [burn_s, sink_s] = [BURN_SHARE * left, SINK_SHARE * left];
   const fall_s = left - burn_s - sink_s;
   const h2 = SINK_FROM * h0;
-  // Its speeds where the burn begins and ends, each stretch slowing evenly; the last ends as fast as the kernel lands it.
-  const v3 = Math.min(Math.abs(end.vertical_m_s), h2 / sink_s);
+  // Its speeds where the burn begins and ends, each stretch slowing evenly; the last goes on slowing to the touch.
+  const v3 = Math.min(Math.abs(end.vertical_m_s), (TOUCHES * h2) / sink_s);
   const v2 = (2 * h2) / sink_s - v3;
   const v1 = (2 * (h0 - h2) - v0 * fall_s - v2 * burn_s) / (fall_s + burn_s);
   if (!(left > 1.5) || !(v1 > 2 * v2) || !(v1 <= v0)) return null;

@@ -17,6 +17,7 @@
   import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
+  import OldScreens from "./OldScreens.svelte";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, latestProblem, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { SAMPLE_UNIVERSE, mintUniverse, reroot, listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
@@ -74,7 +75,7 @@
   import { ATLAS_CONTROLS } from "../../views/atlas/src/controls.ts";
   import { partsOf } from "../../ui-contract/src/index.ts";
   import { dataViewEntries, dataViewTarget, lookEntries, screenTarget, styleTarget, symbologyTarget } from "../../agents/src/orac-looks.ts";
-  import { orbitScene, voicesFromSystem, cardReachable, cardRefusal, cardsFrom, layoutsFrom, makeCard, playbookFrom, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Card, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
+  import { orbitScene, voicesFromSystem, cardReachable, cardRefusal, cardsFrom, layoutsFrom, oldScreensArgs, readOldScreens, makeCard, playbookFrom, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Card, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
   import { anchorOf, skyCalendar, universeSecondOf, yearsToSeconds, epochSecond, seenSecond, tableClock } from "../../ui-contract/src/index.ts";
   import { compareScenes, dropWhatIf, keepWhatIf, onWhatIf, openWhatIf } from "../../ui-contract/src/index.ts";
   import { readStarFacts, withStarFacts, type StarFacts } from "../../ui-contract/src/index.ts";
@@ -86,7 +87,7 @@
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES } from "../../skins/player/src/index.ts";
-  import { CampaignClock, Segmented, TimeBar, ToolButton, ViewControls, ageClock, ageWords, dateWords, defaultCalendar, defaultCalendarAt, fromPackCalendar, pictureNotes, readDate, setNotesAlways, starsOf } from "../../chart-grammar/src/index.ts";
+  import { CampaignClock, oldScreens, Segmented, TimeBar, ToolButton, ViewControls, ageClock, ageWords, dateWords, defaultCalendar, defaultCalendarAt, fromPackCalendar, pictureNotes, readDate, setNotesAlways, starsOf } from "../../chart-grammar/src/index.ts";
   import LevelLine from "./nav/LevelLine.svelte";
   import Stage from "./chart/Stage.svelte";
   import { develop, expose, photograph } from "./run/photograph.ts";
@@ -915,6 +916,12 @@
     const l = $state.snapshot(ws.layouts ?? []) as unknown as Json[];
     if (share) share.host.setState({ layouts: l });
   });
+  // How the campaign's old screens look (tube.ts): kept with it, drawn here, and sent to every players' screen.
+  $effect(() => {
+    const o = readOldScreens($state.snapshot(ws.old_screens));
+    oldScreens.now = o;
+    share?.setOldScreens(o);
+  });
   // The table for the Switchboard (PB2): the share, with the live view as its first source.
   $effect(() => {
     ws.table = share && session
@@ -1048,6 +1055,7 @@
     ws.bookmarks = cardsFrom(rawMarks);
     ws.playbook = playbookFrom(save.workspace.playbook ?? u.playbook);
     ws.layouts = layoutsFrom(rawLayouts);
+    ws.old_screens = save.workspace.old_screens ? readOldScreens(save.workspace.old_screens) : undefined;
     const idOf = (x: unknown) => (x && typeof x === "object" ? (x as { id?: unknown }).id : undefined);
     const markIds = new Set<unknown>(ws.bookmarks.map((b) => b.id));
     const layoutIds = new Set<unknown>(ws.layouts.map((l) => l.id));
@@ -1093,7 +1101,7 @@
   /** The workspace as the campaign file keeps it: the one list, so the autosave watches exactly what is saved. */
   function workspaceNow(): CampaignSave["workspace"] {
     void madeChanges;
-    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() })) as CampaignSave["workspace"];
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], ...(ws.drafts?.length ? { drafts: ws.drafts } : {}), party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.old_screens ? { old_screens: ws.old_screens } : {}), ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() })) as CampaignSave["workspace"];
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
@@ -3182,6 +3190,7 @@
     shareOpen: () => void (share && window.open(share.start(here()), "_blank", "noopener")),
     undo,
     whatIf,
+    oldScreens: (change) => void (ws.old_screens = readOldScreens({ ...readOldScreens($state.snapshot(ws.old_screens)), ...change })),
     copy: copyBody,
     cut: cutBody,
     paste: pasteFromMenu,
@@ -3743,6 +3752,7 @@
       {/if}
     </div>
   {/if}
+  <OldScreens value={oldScreens.now} onchange={(c) => void drive("old_screens", oldScreensArgs(c))} />
   <h3>New campaign</h3>
   <p class="hint" data-universe>This campaign's universe is {ROOT}{universe.id === SAMPLE_UNIVERSE.id ? ", the sample" : ""}, made from the seed “{universe.seed}”. The same seed always makes the same universe.</p>
   {#if confirmFresh}

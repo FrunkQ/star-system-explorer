@@ -211,7 +211,7 @@
     margin: 8px 0;
   }
   .aero strong[data-level="dangerous"] {
-    color: var(--sse-alert, var(--sse-accent));
+    color: var(--sse-alert);
   }
   svg .orbit {
     fill: none;

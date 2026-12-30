@@ -89,7 +89,7 @@
   /* The whole hex takes a press, not just its outline (it has no fill). */
   polygon { fill: none; stroke: var(--sse-rule); stroke-width: 0.6; cursor: pointer; pointer-events: all; }
   .range polygon { fill: color-mix(in srgb, var(--sse-accent) 14%, transparent); }
-  .selected polygon { stroke: var(--sse-accent); stroke-width: 1.6; }
+  .selected polygon { stroke: var(--sse-target); stroke-width: 1.6; }
   .num { font-size: 5px; fill: var(--sse-ink-muted); text-anchor: middle; }
   .name { font-size: 6px; fill: var(--sse-ink); text-anchor: middle; }
   .mark { font-size: 7px; text-anchor: middle; fill: var(--sse-ink); stroke: var(--sse-ink); }
@@ -100,8 +100,8 @@
   .tone-ink { color: var(--sse-ink); }
   .tone-muted { color: var(--sse-ink-muted); fill: var(--sse-ink-muted); }
   .tone-accent { color: var(--sse-accent); stroke: var(--sse-accent); }
-  .tone-caution { color: var(--sse-caution, var(--sse-accent)); stroke: var(--sse-caution, var(--sse-accent)); stroke-dasharray: 4 3; }
-  .tone-danger { color: var(--sse-alert, var(--sse-accent)); stroke: var(--sse-alert, var(--sse-accent)); }
+  .tone-caution { color: var(--sse-alert); stroke: var(--sse-alert); stroke-dasharray: 4 3; }
+  .tone-danger { color: var(--sse-alert); stroke: var(--sse-alert); }
   .hex-table { font-family: var(--sse-font-mono); color: var(--sse-ink); border-collapse: collapse; }
   .hex-table td, .hex-table th { padding: 2px 8px; border-bottom: 1px solid var(--sse-rule); text-align: left; }
 </style>

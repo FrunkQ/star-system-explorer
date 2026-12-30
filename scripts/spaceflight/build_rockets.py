@@ -15,6 +15,7 @@ import math, json, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import forms  # noqa: E402  (its folder is not on the path under -I)
+from form_kit import ORBITER_WINGS  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SHEET = json.load(open(os.path.join(ROOT, "packs/base-reference/pack.json"), encoding="utf-8"))["provides"]["reference"]
@@ -39,8 +40,8 @@ HAND_STACK = {
     "Space Shuttle": {
         "ET": {"engines": []},
         "OV": {"ride": {"clock_deg": 0}, "engines": [{"engine": "lv-engine-ssme", "count": 3}, {"engine": "lv-engine-aj10-190", "count": 2}],
-               "extras": [{"key": "wing-r", "part": "lv-orbiter-wing", "along": 0.3, "clock_deg": 90},
-                          {"key": "wing-l", "part": "lv-orbiter-wing", "along": 0.3, "clock_deg": 270},
+               "extras": [{"key": "wing-r", "part": "lv-orbiter-wing", "along": 0.3, **ORBITER_WINGS[0]},
+                          {"key": "wing-l", "part": "lv-orbiter-wing", "along": 0.3, **ORBITER_WINGS[1]},
                           {"key": "fin", "part": "lv-orbiter-fin", "along": 0.12, "clock_deg": 0}]},
     },
 }

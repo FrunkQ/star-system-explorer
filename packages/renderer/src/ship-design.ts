@@ -153,6 +153,8 @@ export interface Piece {
   tone?: RoomTone;
   /** That tone's own colour (#rrggbb), where the way it is built gives one. */
   hue?: string;
+  /** A panel's half thickness, metres, where it is paint on what lies under it. Missing is the build's own plate. */
+  thick_m?: number;
   /** The part id, for a bay. */
   part?: string;
   /** In a compound, which construct the piece belongs to (its address). */
