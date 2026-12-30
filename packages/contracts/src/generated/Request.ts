@@ -224,7 +224,13 @@ light_t_k?: number,
  * `want: "place"`: the height pressed on above the datum, m, and
  * whether it is under the sea. Neither given: the band's own mix.
  */
-height_m?: number, sea?: boolean, } | { "op": "read_light", fixture?: string, bodies?: unknown[], } | { "op": "bake", table: string, subject?: unknown, tier?: string, values?: boolean, } | { "op": "read_light_paths", fixture?: string, bodies?: unknown[], table?: boolean, } | { "op": "detect", targets: unknown[], sensors: unknown[], radar?: unknown, 
+height_m?: number, sea?: boolean, 
+/**
+ * `want: "place"`: whether ice covers it. Ice below the datum of a
+ * world with a sea is that sea frozen over: the weather is on the
+ * ice, not at `height_m`, which is the sea's floor.
+ */
+ice?: boolean, } | { "op": "read_light", fixture?: string, bodies?: unknown[], } | { "op": "bake", table: string, subject?: unknown, tier?: string, values?: boolean, } | { "op": "read_light_paths", fixture?: string, bodies?: unknown[], table?: boolean, } | { "op": "detect", targets: unknown[], sensors: unknown[], radar?: unknown, 
 /**
  * The setting's range bands (a measure, RK11): each detection's
  * distance and range are labelled with them.

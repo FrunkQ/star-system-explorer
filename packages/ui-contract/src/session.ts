@@ -46,6 +46,8 @@ export interface WeatherAsk {
   /** `place`: the ground pressed on, its height above the datum and whether it is under the sea. */
   height_m?: number;
   sea?: boolean;
+  /** `place`: ice covers it; below the datum of a world with a sea, that sea is frozen over. */
+  ice?: boolean;
   /** A world given as conditions alone (a lab giant), in place of `system` and `body`. */
   conditions?: Json;
 }
